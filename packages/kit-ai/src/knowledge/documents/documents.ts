@@ -67,7 +67,7 @@ import {
   realtimeEvent,
 } from '@rocketflare/kit-core/realtime/internal/realtime'
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
-import { and, count, desc, eq, isNotNull, max, min } from 'drizzle-orm'
+import { and, asc, count, desc, eq, isNotNull, max, min, sql } from 'drizzle-orm'
 import type { AiConfig } from '../../config'
 import { AiNotConfiguredError } from '../../models/internal/errors'
 import { resolveEmbeddingsModel } from '../../models/internal/resolve'
@@ -608,4 +608,71 @@ export async function setDocumentVisibility(
   nudge(realtime, realtimeEvent('entity.changed', tenantId, { entity: 'documents', id }))
   const updated = await findVisibleDocument(db, { ...scope, bypass: true }, id)
   return toDocument(updated, await groupsOf(db, tenantId, id))
+}
+
+// ---- reads for a unit over the documents it (or a sync) wrote ---------------------------------------
+
+/** One document as a unit's list shows it: never its text. */
+export interface SourceDocumentSummary {
+  id: string
+  title: string
+  source: string | null
+  externalId: string | null
+  createdAt: Date
+  updatedAt: Date
+}
+
+/**
+ * The reader's tenant documents whose `source` starts with `sourcePrefix`, as its `AccessScope`
+ * may read them (tenant AND `visibleDocuments`, so a hidden document is simply absent), by title.
+ * For a unit presenting documents it or a sync wrote (a reader over a synced wiki); kit-sdk's
+ * `listKnowledgeDocuments` is its entry.
+ */
+export async function listSourceDocuments(
+  db: AiKnowledgeDatabase,
+  scope: AccessScope,
+  input: { sourcePrefix: string; limit: number }
+): Promise<SourceDocumentSummary[]> {
+  return db
+    .select({
+      id: documents.id,
+      title: documents.title,
+      source: documents.source,
+      externalId: documents.externalId,
+      createdAt: documents.createdAt,
+      updatedAt: documents.updatedAt,
+    })
+    .from(documents)
+    .where(
+      and(
+        eq(documents.tenantId, scope.tenantId),
+        visibleDocuments(scope),
+        sql`starts_with(${documents.source}, ${input.sourcePrefix})`
+      )
+    )
+    .orderBy(asc(documents.title), asc(documents.createdAt))
+    .limit(input.limit)
+}
+
+/**
+ * One document's whole text under the reader's scope, window by window through the one reader
+ * (`readDocumentWindow`), up to `maxChars`. `null` when it does not exist for this reader or has
+ * no text yet: the same answer, so it is no existence oracle. kit-sdk's
+ * `readKnowledgeDocumentText` is its entry.
+ */
+export async function readDocumentText(
+  db: AiKnowledgeDatabase,
+  scope: AccessScope,
+  documentId: string,
+  maxChars: number
+): Promise<string | null> {
+  let text = ''
+  let offset: number | null = 0
+  while (offset !== null && text.length < maxChars) {
+    const window = await readDocumentWindow(db, scope, { documentId, offset })
+    if (!window.ok) return null
+    text += window.content.text
+    offset = window.content.nextOffset
+  }
+  return text
 }

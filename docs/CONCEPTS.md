@@ -2371,7 +2371,12 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   not in the HTTP contract; `searchKnowledge(ctx, { filters })` and `knowledgeSearchTool(ctx,
   { name, description, filters })` (`@rocketflare/kit-sdk/knowledge`) take it — the latter a narrowed
   `search_knowledge` under the unit's own tool name, whose filter the model cannot widen and whose
-  empty answer lists no other document. The kit chat's tool is unchanged. `GET /api/ai/documents/facets` lists the
+  empty answer lists no other document. The kit chat's tool is unchanged. A unit that presents
+  the documents it (or a sync) wrote reads them with `listKnowledgeDocuments(ctx, { sourcePrefix,
+  limit? })` (a required prefix, else 400 `invalid_source`; the limit held to 1–500; by title,
+  never the text) and `readKnowledgeDocumentText(ctx, id)` (the whole text through the window
+  reader, `null` for absent, hidden or not yet converted alike), both under the caller's
+  `AccessScope` (kit-ai's `listSourceDocuments` / `readDocumentText`). `GET /api/ai/documents/facets` lists the
   sources and content types (with counts) and the date span of the indexed documents the reader
   may see, which is what the Search page's filter column offers; the page keeps every filter in the
   URL (`?source=&type=&from=&to=&documentId=`). The facets also carry `staleEmbeddings` — the

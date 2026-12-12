@@ -53,7 +53,7 @@ one. The modules:
 | `ai.ts` | agent tools and agents as a unit writes them (`AgentCtx`, `ToolCtx`, `Tool`), and `ctx.ai.structured`, a unit's one-shot structured model call (`UnitAi`, `JobAi`); the errors a model call throws (`AiError` with `AiErrorCode`, `isRetryableAiError`, `StructuredOutputError`, `AiNotConfiguredError`) |
 | `agent-runs.ts` | `startAgentRun` from somewhere with no request (a job, a cron task, an email, a webhook), and event triggers |
 | `chat.ts` | `streamChat`: a scoped, streamed chat turn for a unit's route, in AG-UI |
-| `knowledge.ts` | putting text into the knowledge base from a unit (a connector's synced message or file) |
+| `knowledge.ts` | putting text into the knowledge base from a unit (a connector's synced message or file), and reading back the documents it wrote (`listKnowledgeDocuments`, `readKnowledgeDocumentText`) |
 | `storage.ts` | `storage()`: the one body behind every context's method of that name |
 | `uploads.ts`, `upload-targets.ts` | a unit's upload target (`ServerPlugin.uploadTargets`): files uploaded straight to the unit's bucket, adapted to kit-core's own upload targets; and `storeUploadedFile` / `recordStoredFile`, a document a unit stores itself as the kit's `files` row |
 | `secrets.ts` | `sealSecret` / `openSecret`: a tenant's credentials at rest, with the kit's own key |
