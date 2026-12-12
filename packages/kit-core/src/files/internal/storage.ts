@@ -11,6 +11,7 @@
  */
 import {
   AVATAR_MIME_TYPES,
+  FILE_SCOPES,
   type FileScope,
   filePath,
   isAvatarMimeType,
@@ -22,6 +23,7 @@ import { newId } from '../../crypto/internal/ids'
 import type { KitDatabase } from '../../db/client'
 import type { StorageListPage, StorageService } from '../../platform/types'
 import { type FileRow, files } from '../../schema'
+import type { StoredFileScope } from './tables/files'
 
 // The seam types are the platform's; re-exported so callers keep importing them from here.
 export {
@@ -156,7 +158,8 @@ export async function storeUploadedFile(
 export interface RecordStoredFileInput {
   tenantId: string
   ownerUserId: string
-  scope: FileScope
+  /** A kit-core scope, or the confirming upload target's id (its `owner` then answers for the row). */
+  scope: StoredFileScope
   /** Already in storage, under `tenants/<tenantId>/`. */
   key: string
   /** Already sanitised. */
@@ -198,13 +201,18 @@ export async function recordStoredFile(
   }
 }
 
-/** The API's view of a `files` row: the download URL, never the key. */
+/**
+ * The API's view of a `files` row: the download URL, never the key. Only kit-core's own scopes
+ * are answered this way; a unit target's row is the unit's to present.
+ */
 export function toStoredFile(row: FileRow): StoredFile {
+  const scope = FILE_SCOPES.find(s => s === row.scope)
+  if (!scope) throw new Error(`files: scope ${row.scope} is a unit's, not the kit's`)
   return {
     id: row.id,
     tenantId: row.tenantId,
     ownerUserId: row.ownerUserId,
-    scope: row.scope,
+    scope,
     filename: row.filename,
     contentType: row.contentType,
     sizeBytes: row.sizeBytes,

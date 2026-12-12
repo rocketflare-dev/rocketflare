@@ -39,6 +39,11 @@ export function deploymentFeatures(cfg: CoreConfig, units: readonly CoreUnit[]):
 export interface FeatureSubjectContext {
   tenantId: string | null
   userId: string | null
+  /**
+   * The person's membership role runs ahead of rollout (`runsAheadOfRolloutIn` over the app's
+   * role contracts). Only a member's request sets it; an organisation-wide read never does.
+   */
+  aheadOfRollout?: boolean
 }
 
 /**
@@ -64,5 +69,6 @@ export async function resolveFeatures(
     tenantId: subject.tenantId,
     userId: subject.userId,
     environmentEnabled: deploymentFeatures(cfg, host.units),
+    aheadOfRollout: subject.aheadOfRollout === true,
   })
 }

@@ -219,6 +219,12 @@ export interface FeatureEvaluationContext {
   userId: string | null
   /** Keys this deployment permits at all (`FEATURES_ENABLED`). Only consulted for gated flags. */
   environmentEnabled: readonly string[]
+  /**
+   * The person's role runs ahead of rollout (`RoleContractOptions.aheadOfRollout`): a flag the
+   * deployment ships and the organisation has not overridden is on for them whatever its state,
+   * percentage or default. Absent means no.
+   */
+  aheadOfRollout?: boolean
 }
 
 /** The unit a percentage rollout counts; `null` means the rollout cannot apply and answers false. */
@@ -264,9 +270,12 @@ export function evaluateFlagIn<Name extends string>(
   if (!definition) return false
   // Layer 1. An environment that has not opted in never reaches the database state at all.
   if (definition.environmentGated && !ctx.environmentEnabled.includes(key)) return false
-  // Layer 2.
+  // Layer 2. The organisation's override first: the one decision about ONE organisation, which
+  // outranks a role the organisation gives its own people.
+  if (row && row.override !== null) return row.override
+  // The cohort runs ahead of the rollout: of `off`, any percentage and an `off` default.
+  if (ctx.aheadOfRollout) return true
   if (!row) return definition.defaultState === 'on'
-  if (row.override !== null) return row.override
   if (row.state === 'on') return true
   if (row.state === 'off') return false
   const unitId = unitIdFor(row.rolloutUnit, ctx)

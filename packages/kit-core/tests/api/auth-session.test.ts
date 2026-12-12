@@ -5,6 +5,7 @@
 
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
+import { runsAheadOfRolloutIn } from '@rocketflare/kit-contracts/registry/roles'
 import {
   bearerHeader,
   createTestApiKey,
@@ -17,6 +18,7 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { contracts } from '@rocketflare/shared/contracts'
 import { FEATURE_FLAGS, FEATURE_KEYS } from '@rocketflare/shared/features'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, inject, it, vi } from 'vitest'
@@ -52,9 +54,12 @@ describe('GET /auth/session', () => {
     expect(body.permissions.length).toBeGreaterThan(0)
     // A fresh database is every flag at its registry default — so an installed plugin whose flag
     // defaults ON is on here, and a bare checkout has none.
+    // An owner the app runs ahead of rollout (`aheadOfRollout` on its role contracts; none in the
+    // kit) sees every flag the deployment ships, whatever its default.
+    const ahead = runsAheadOfRolloutIn(contracts.roles, 'owner')
     expect(body.features).toEqual(
       FEATURE_KEYS.filter(
-        k => FEATURE_FLAGS[k].defaultState === 'on' && !FEATURE_FLAGS[k].environmentGated
+        k => (ahead || FEATURE_FLAGS[k].defaultState === 'on') && !FEATURE_FLAGS[k].environmentGated
       )
     )
     expect(body).toMatchObject({

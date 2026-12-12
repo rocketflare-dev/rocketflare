@@ -140,7 +140,10 @@ suites on vitest 4, §9 — never part of the gate).
   `checkMatrix` refuses an added role governing the organisation (`Tenant` beyond `read`), marked
   as the platform's, or a rank at or above owner's; the owner backstops stay code. A unit's grants
   reach an added role through its `unitGrantsAs` (its base by default) unless the unit names the
-  role itself. No migration: roles are stored as text. **A stored role the app no longer
+  role itself. No migration: roles are stored as text. **A cohort ahead of rollout**: the third
+  argument of `buildKitContracts` may name roles in `aheadOfRollout` (built-in or added, never
+  `support`), whose members see every feature flag the deployment ships ahead of its rollout
+  (§15); it grants no permission and opens no domain. **A stored role the app no longer
   declares** grants nothing (an empty ability, never another role's rules), is logged once per
   isolate and recorded as a `member.role_unknown` activity row, and stays in the roster for an
   owner to give a role that exists. **Which role tests an app runs**: the roles conformance
@@ -414,6 +417,15 @@ suites on vitest 4, §9 — never part of the gate).
   may open the unit, and for `groups` only while one of their groups holds a grant in it. A hidden
   prompt is left out of the list and is the same 404 `prompt_not_found` as an unknown key. Writing
   stays `manage Prompt`. With no grants and no settings every member reads every prompt, as before.
+- **The app's own prompt text** is an app-owned file, `apps/web/src/app-prompts.ts` (`AppPrompts`,
+  `@rocketflare/kit-contracts/ai/prompts`), handed to kit-ai's base unit in `src/kit.ts`
+  (`createKitAiUnit(appPrompts)`), as the role matrix is handed to kit-core's. `defaults` gives a
+  KIT prompt (`chat`, …) the app's default text: the prompt stays `core`, Settings → Prompts shows
+  it as the default and "revert" returns to it. `appendix` appends text whenever a prompt runs, by
+  key or `'*'` for every prompt not named, after a tenant's override too; the prompt list shows it
+  read-only as `appendedText`. `resolvePrompt`'s order: the tenant's override, else the app's
+  default, else the kit's; then the appendix; `{{vars}}` over the whole. A unit's own prompt is
+  its unit's to write (`prompts`), never an app default. The scaffold's file is empty.
 - **Tenants managed by the OIDC issuer (IdP-managed tenancy, `OIDC_MANAGED_TENANCY`, §2).**
   `tenants.external_org_id` (unique, NULL for every tenant the app made) ties a tenant to an org at
   the issuer, and `tenant_users.source` (`manual | idp`) says who manages a membership. The
@@ -1342,10 +1354,14 @@ inbound email handler is still typed against Cloudflare's `ForwardableEmailMessa
   images); tenant-scoped read (another
   tenant's file is 404) with ETag/304; **only allowlisted types render inline, everything else is
   an attachment**. Uploaders can delete their own files, admins any. A document-owned file is 409
-  `owned_by_document`. Every one of those decisions — and the inline/attachment and framing
+  `owned_by_document` to a reader its document admits, and the same 404 as no file to one it is
+  hidden from (on DELETE as on GET, so a refusal never confirms the file exists). Every one of those decisions — and the inline/attachment and framing
   choice — is `packages/kit-core/src/files/files.ts` (`openFile`, `deleteFile`); the route only applies its answer.
   kit-core never names the documents table: the upload target named by a file's `scope` may carry
-  an `owner` (`FileOwner`), and kit-ai's `documents` target does. A scope no installed unit claims
+  an `owner` (`FileOwner`), and kit-ai's `documents` target does; a unit's own target may too
+  (`PluginUploadTarget.owner`, §16), its rows then carrying the target's id as their `scope`
+  (`StoredFileScope`: a kit scope or `<unit>.<name>`, a TypeScript type over the plain `text`
+  column, no migration). A scope no installed unit claims
   (an original left after knowledge was removed) reads as 404 and deletes by the ordinary rules.
 - **Framing is opt-in per response**: only a route that proved the type (`isEmbeddableMimeType`, PDF)
   sets `embeddable`, which relaxes `DENY` to `SAMEORIGIN` for that one response. It is set before
@@ -3516,9 +3532,10 @@ it cannot compare (a release with no ledger, or a plugin with no `"kit"` range) 
 | Database | a migration file written by `drizzle-kit generate` when a table changed (never a database); SQL supplements run at the next `db:migrate` (§4) |
 | `.rocketflare.json` | only `kit`, `history` and the keys the release owns; the app's keys are never taken from the release. The retired keys (`ownership`, `overrides`, `neverPort`, `manual`, with their `$` notes) are removed |
 
-The app's assembly (`src/kit.ts`), the unit lists and the app's guidance (`CLAUDE.md`,
-`.claude/rules/app/`, `docs/app/`) are never written: a kit change to one is a diff in the report,
-even while the app has not changed it. A kit guidance file (`KIT.md`, `.claude/rules/kit/`, an `rf-*` skill, a kit document) is
+The app's assembly (`src/kit.ts`), its prompt text (`src/app-prompts.ts`), the unit lists and the
+app's guidance (`CLAUDE.md`, `.claude/rules/app/`, `docs/app/`) are never written: a kit change to
+one is a diff in the report, even while the app has not changed it. A release that first ships one
+the app already has leaves the app's file and reports the release's as a diff, never a collision. A kit guidance file (`KIT.md`, `.claude/rules/kit/`, an `rf-*` skill, a kit document) is
 scaffold like any other: replaced while the app has not changed it, left alone with the diff
 otherwise.
 
@@ -3751,8 +3768,15 @@ The full gate stays green at every step. `SETUP.md` is the walkthrough.
 
 - **Two layers**: `FEATURES_ENABLED` in `[vars]`, joined by what each unit's own config switches
   on (`deploymentFeatures(cfg, units)` over the request's unit list), is the fail-closed release
-  gate, consulted only for `environmentGated` flags. Then the admin rollout: tenant override → `on`/`off` → `rollout`
-  percentage → registry default.
+  gate, consulted only for `environmentGated` flags. Then the admin rollout: tenant override → the
+  role cohort → `on`/`off` → `rollout` percentage → registry default.
+- **A role cohort runs ahead of rollout.** A role the app names in `aheadOfRollout` (the third
+  argument of `buildKitContracts`, `RoleContractOptions`; none in the kit, `support` refused) sees
+  a flag the deployment ships while it is `off`, at any percentage and at an `off` default. The
+  environment gate and an organisation's override still decide: the cohort runs ahead of the
+  rollout, never of a switch. The three member paths read it from the role contracts (the cookie
+  session, `tenantAuthContext` for an API key or MCP token, `memberAbility` off request); an
+  organisation-wide read (a job, an event) does not.
 - **Keys are code** (`FEATURES` + metadata). No migration is needed to add one; orphaned rows are
   inert. Core ships three: `knowledge-facts` and `knowledge-context` (§9, rollout flags, off by
   default) and `mcp` (§19, environment-gated, on wherever the deployment ships it); `example-feature`'s belongs to its
@@ -4384,7 +4408,12 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
     further check and may return `{ key?, contentType?, state? }`;
   - `confirm(ctx, { uploadId, key, filename, contentType, size, state, bucket, read() })` →
     `{ status?, body }`;
-  - optional `bucket: { binding, name(env) }`, which defaults to `FILES` and `FILES_BUCKET_NAME`.
+  - optional `bucket: { binding, name(env) }`, which defaults to `FILES` and `FILES_BUCKET_NAME`;
+  - optional `owner` (`PluginFileOwner { canRead(db, scope, fileId), deleteRefusal }`), for files
+    that belong to a record of the unit's own: `confirm` records each `files` row with the
+    target's id as its `scope` (`recordStoredFile`), and `/api/files/:id` asks the owner, as it
+    asks kit-ai's `documents` target (§6): 404 on GET and DELETE to a reader `canRead` refuses, the
+    owner's 409 on DELETE to one it admits. The unit's own route deletes the record and its file.
 
   The default key is `tenants/<t>/<plugin id>/<uploadId>-<name>`. A key of the plugin's own must
   sit under `tenants/<t>/<plugin id>/` and contain the `uploadId`, in plain path segments; any

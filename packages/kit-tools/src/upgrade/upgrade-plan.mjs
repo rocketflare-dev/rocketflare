@@ -970,6 +970,16 @@ function planScaffold(
         scaffold[rel] = hashOf(rel, nextNormalised(rel, app))
         continue
       }
+      // An app-owned file the app already wrote (its prompt text, before the kit shipped the
+      // file): the app's, as if the kit had always had it; the release's file is the diff.
+      if (app && !variant && app.kind !== 'directory' && APP_OWNED_PATHS.includes(rel)) {
+        plan.scaffold.ownSinceBirth.push({
+          path: rel,
+          diff: kitDiff(),
+          why: "the app's own file, which the release now ships too",
+        })
+        continue
+      }
       if (app) {
         const keep = `diffs/scaffold/${rel}.new`
         plan.diffs.push({ path: keep, bytes: after.bytes })

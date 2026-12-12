@@ -528,7 +528,8 @@ export const SHELL = Object.freeze({
   id: 'shell',
   files: [
     // `kit.ts`: the app's assembly of the kit, handed to the entry points (env → config, platform).
-    ...files(W, ['app', 'app-ui', 'app-schema', 'worker', 'kit']),
+    // `app-prompts.ts`: the app's own prompt text, handed to kit-ai's unit by `kit.ts`.
+    ...files(W, ['app', 'app-ui', 'app-schema', 'app-prompts', 'worker', 'kit']),
     // The app's brand: its name, tagline and dev accounts' domain as plain data (the seed reads
     // it too), and its mark and sign-in drawing (`ui/brand/`), handed to `createKitUi`.
     `${W}/brand.ts`,

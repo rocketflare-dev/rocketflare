@@ -300,6 +300,17 @@ describe('who may delete a file', () => {
     ).rejects.toMatchObject({ statusCode: 409, code: 'owned_by_document' })
   })
 
+  it('a knowledge-base original is 404 to a reader its document is hidden from, as on GET (F63)', async () => {
+    // A 409 would confirm the file exists to someone who may not see its document.
+    await expect(
+      deleteFile({ ...scopeOf(outsider), storage, defer: noDefer }, restrictedFile.id)
+    ).rejects.toMatchObject({ statusCode: 404, message: 'File not found' })
+    // A reader the document admits still gets the 409: delete the document instead.
+    await expect(
+      deleteFile({ ...scopeOf(inGroup), storage, defer: noDefer }, restrictedFile.id)
+    ).rejects.toMatchObject({ statusCode: 409, code: 'owned_by_document' })
+  })
+
   it('an upload: another member is 403, an admin may, and it is recorded', async () => {
     const file = await insertFile({
       tenantId: tenantA.id,

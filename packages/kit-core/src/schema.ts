@@ -58,6 +58,7 @@ export {
   files,
   filesRelations,
   type NewFileRow,
+  type StoredFileScope,
 } from './files/internal/tables/files'
 export { type PendingUploadRow, pendingUploads } from './files/tables/pending-uploads'
 export {

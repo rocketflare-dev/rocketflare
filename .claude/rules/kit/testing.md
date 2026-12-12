@@ -161,7 +161,9 @@ than the attack.
   => createTestEnv({ FEATURES_ENABLED: '…' })` and passes it everywhere. Layer 1 wins outright, so
   no override can stand in for it. A flag that is NOT environment-gated (or one already shipped)
   is turned on or off for one organisation with `setTestFeature(db, key, tenantId, enabled,
-  byUserId)` (`@rocketflare/kit-testkit/fixtures/auth`), the global admin's override
+  byUserId)` (`@rocketflare/kit-testkit/fixtures/auth`), the global admin's override. A role the
+  app runs ahead of rollout (`aheadOfRollout`, CONCEPTS §15) sees an `off` flag: a package test
+  that expects one absent for a role asks `runsAheadOfRolloutIn(contracts.roles, role)` first
 - `cloudflare:workers` is aliased to kit-platform-cloudflare's `testing/internal/cloudflare-workers.ts` (stub `DurableObject`,
   `WorkflowEntrypoint`, plus `createFakeWorkflowStep(options)` → `{ step, calls, waits, names }` —
   runs each `step.do` callback inline and records `{ name, config? }`; `waitForEvent` is a RECORDER,

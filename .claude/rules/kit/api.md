@@ -216,7 +216,9 @@ Response is returned, and there is no `defer` after it. **Never `streamSSE`.**
   kit-ai's `packages/kit-ai/src/models/internal/resolve.ts` is the only seam; 503 `ai_not_configured` is thrown before any row is
   written or any stream opens. **Never log or return a credential** (`hasCredential`,
   `redactSecrets`). A prompt is a registry entry (the kit's in `CORE_PROMPT_REGISTRY`, an agent's or a unit's in its
-  unit's `prompts`), never a string in a route
+  unit's `prompts`), never a string in a route. The app's own text for a kit prompt, or text
+  appended to prompts, is `src/app-prompts.ts` (`AppPrompts`: `defaults`, `appendix`), never an
+  edit to `CORE_PROMPT_REGISTRY`
 - Services are plain modules `(db, cfg, logger, …args)` — dependencies are passed, never read from
   `c.env`, `process.env` or a module-level `config` (`packages/kit-core/README.md`, "A service's
   shape")

@@ -156,8 +156,9 @@ export async function openFile(
 }
 
 /**
- * Delete a file (`DELETE /api/files/:id`): `read File`, the id, the tenant's row (404), 409 for a file
- * that belongs to a record (`owned_by_document`), then its uploader or `delete File` (403),
+ * Delete a file (`DELETE /api/files/:id`): `read File`, the id, the tenant's row (404), for a file
+ * that belongs to a record the same 404 when its owner hides the record from this reader, else 409
+ * (`owned_by_document`, or the owning target's code), then its uploader or `delete File` (403),
  * storage (503). The object and the row go; the caller's `avatarUrl` is cleared when it pointed
  * here. One `file.deleted` activity row through `defer`.
  */
@@ -170,8 +171,13 @@ export async function deleteFile(
   const id = requireUuid(fileId, 'id')
   const row = await findTenantFile(db, tenantId, id)
   // A file that belongs to a record (a knowledge-base original) goes with it: delete the record.
+  // A reader the owner hides the record from gets the 404 `openFile` gives, never the 409 that
+  // would confirm the file exists.
   const owner = ownerOf(units, row.scope)
   if (owner && owner !== 'unclaimed') {
+    if (!(await owner.canRead(db, accessScopeOf(auth), row.id))) {
+      throw new NotFoundError('File not found')
+    }
     throw new ConflictError(owner.deleteRefusal.message, owner.deleteRefusal.code)
   }
   // `delete` on THIS file: by default its uploader, or a role holding `delete File` (admin+).

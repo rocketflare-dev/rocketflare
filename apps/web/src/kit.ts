@@ -16,7 +16,7 @@
 import { createKitAgentsUnit } from '@rocketflare/kit-agents/unit'
 import { kitChatUnit } from '@rocketflare/kit-ai/chat/unit'
 import { kitKnowledgeUnit } from '@rocketflare/kit-ai/knowledge/unit'
-import { kitAiUnit } from '@rocketflare/kit-ai/unit'
+import { createKitAiUnit } from '@rocketflare/kit-ai/unit'
 import { platformWithContracts } from '@rocketflare/kit-core/jobs/validated-jobs'
 import { kitRoles, type RoleMatrix, withAppRoles } from '@rocketflare/kit-core/permissions/roles'
 import type { CoreHost, EnvHost } from '@rocketflare/kit-core/platform/host'
@@ -28,6 +28,7 @@ import { cloudflareDatabase } from '@rocketflare/kit-platform-cloudflare/databas
 import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platform'
 import { contracts } from '@rocketflare/shared/contracts'
 import { AGENT_PROMPTS, agentDirectory } from './api/services/agents/registry'
+import { appPrompts } from './app-prompts'
 import { type AppConfig, loadConfig } from './config'
 import { registeredSchema } from './db/registered-schema'
 import type { AppBindings } from './env'
@@ -50,7 +51,7 @@ const roles = withAppRoles(kitRoles, contracts.roles)
  */
 const kitUnits = [
   createKitCoreUnit(roles),
-  kitAiUnit,
+  createKitAiUnit(appPrompts),
   kitChatUnit,
   kitKnowledgeUnit,
   createKitAgentsUnit(agentDirectory, AGENT_PROMPTS),

@@ -9,6 +9,7 @@
  * same registry.
  */
 import {
+  type AppPrompts,
   interpolatePrompt,
   type PromptDefinition,
   type PromptKey,
@@ -236,9 +237,32 @@ export const CORE_PROMPT_REGISTRY = {
   },
 } as const satisfies PromptRegistry
 
-/** What the prompt registry reads from a unit: the prompts it registers. */
+/**
+ * What the prompt registry reads from a unit: the prompts it registers, and, on kit-ai's base unit
+ * alone, the app's own prompt text (`createKitAiUnit(appPrompts)`, from an app-owned file).
+ */
 export interface PromptUnit extends CoreUnit {
   readonly prompts?: Readonly<Record<string, PromptDefinition>>
+  readonly appPrompts?: AppPrompts
+}
+
+/** The app's prompt text, carried by the `kit:ai` unit; none when the app hands it nothing. */
+function appPromptsOf(units: readonly PromptUnit[]): AppPrompts {
+  return units.find(u => u.id === KIT_UNIT_IDS.ai)?.appPrompts ?? {}
+}
+
+/**
+ * What the app appends to `key` whenever it runs, or null: its own entry, else the app's `'*'`.
+ * Shown read-only beside the prompt (`appendedText`); no override replaces it.
+ */
+export function promptAppendix(units: readonly PromptUnit[], key: string): string | null {
+  const { appendix } = appPromptsOf(units)
+  if (!appendix) return null
+  return (Object.hasOwn(appendix, key) ? appendix[key] : appendix['*']) ?? null
+}
+
+function withAppendix(text: string, appendix: string | null): string {
+  return appendix ? `${text.trimEnd()}\n\n${appendix}` : text
 }
 
 /**
@@ -284,14 +308,25 @@ const CORE_PROMPT_UNITS: Readonly<Partial<Record<keyof typeof CORE_PROMPT_REGIST
   'knowledge-decide': KIT_UNIT_IDS.knowledge,
 }
 
-/** {@link CORE_PROMPT_REGISTRY} without the prompts of an optional unit missing from `units`. */
+/**
+ * {@link CORE_PROMPT_REGISTRY} without the prompts of an optional unit missing from `units`, each
+ * with the app's default text where it gives one (`AppPrompts.defaults`): the prompt stays core,
+ * and that text is its default everywhere, Settings → Prompts and "revert" included.
+ */
 function corePrompts(units: readonly PromptUnit[]): Partial<typeof CORE_PROMPT_REGISTRY> {
   const present = new Set(units.map(unit => unit.id))
+  const { defaults } = appPromptsOf(units)
   return Object.fromEntries(
-    Object.entries(CORE_PROMPT_REGISTRY).filter(([key]) => {
-      const owner = CORE_PROMPT_UNITS[key as keyof typeof CORE_PROMPT_REGISTRY]
-      return owner === undefined || present.has(owner)
-    })
+    Object.entries(CORE_PROMPT_REGISTRY)
+      .filter(([key]) => {
+        const owner = CORE_PROMPT_UNITS[key as keyof typeof CORE_PROMPT_REGISTRY]
+        return owner === undefined || present.has(owner)
+      })
+      .map(([key, definition]) =>
+        defaults && Object.hasOwn(defaults, key)
+          ? [key, { ...definition, defaultText: defaults[key] }]
+          : [key, definition]
+      )
   )
 }
 
@@ -330,7 +365,11 @@ export async function getPromptOverride(
   return row ?? null
 }
 
-/** The text an agent runs with: override or default, `{{vars}}` interpolated. */
+/**
+ * The text an agent runs with: the tenant's override, else the default (the app's for a kit
+ * prompt it gives one, else the kit's), then the app's appendix for the key; `{{vars}}`
+ * interpolated over the whole.
+ */
 export async function resolvePrompt(
   db: AiInferenceDatabase,
   units: readonly PromptUnit[],
@@ -339,7 +378,8 @@ export async function resolvePrompt(
   vars: Record<string, string | undefined> = {}
 ): Promise<string> {
   const override = await getPromptOverride(db, tenantId, key)
-  return interpolatePrompt(override?.text ?? promptRegistry(units)[key].defaultText, vars)
+  const text = override?.text ?? promptRegistry(units)[key].defaultText
+  return interpolatePrompt(withAppendix(text, promptAppendix(units, key)), vars)
 }
 
 /** The unit a prompt belongs to: the unit that registers it, else `core`. */
@@ -371,6 +411,7 @@ function toResolved(
       : null,
     isOverridden: override !== null,
     effectiveText: override?.text ?? definition.defaultText,
+    appendedText: promptAppendix(units, definition.key),
   }
 }
 
