@@ -380,7 +380,9 @@ then `db-check … --remove-superseded`. A statement it refuses is destructive: 
 and their reason goes in `<n>_replant.explained.json`. Nothing runs against a real database.
 Read the generated SQL before you accept it, statement by statement: drizzle-kit only knows the
 schema, not what the rows mean. A table that moves to a plugin's name with the same shape is a
-rename (answer drizzle-kit's prompt so), not a drop and a create that empties it; a column a later
+rename (answer drizzle-kit's prompt so, and explain the `ALTER TABLE … RENAME TO …` in the
+explained file: `parity compare --added-by` reads the rename from it, or `--rename old=new`), not
+a drop and a create that empties it; a column a later
 data migration still reads waits to be dropped in that migration, after the fill. The recipes are
 `docs/replant/database.md` ("Reading the generated migration").
 

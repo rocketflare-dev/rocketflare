@@ -25,7 +25,19 @@ export function diffParity(
 export function compareParity(
   before: ParitySnapshot,
   after: ParitySnapshot,
-  options?: { roleMap?: Record<string, string>; added?: Set<string> }
+  options?: {
+    roleMap?: Record<string, string>
+    added?: Set<string>
+    /** A table the migration renamed, `{ old: new }`: before's read as the new name. */
+    renames?: Record<string, string>
+  }
 ): { differences: string[]; added: string[] }
 export function tablesCreatedBy(sql: string): Set<string>
+/** The tables a migration's SQL renames, `{ old: new }`. */
+export function tablesRenamedBy(sql: string): Record<string, string>
+/** A snapshot with each renamed table read under its new name; its policies without their own names. */
+export function renameTables(
+  snapshot: ParitySnapshot,
+  renames: Record<string, string>
+): ParitySnapshot
 export function summarise(snapshot: ParitySnapshot): string

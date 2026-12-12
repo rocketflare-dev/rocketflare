@@ -12,6 +12,9 @@
  *
  * `--added-by` names the replant's own migration: a table it creates may be only after, with no
  * rows, with its policies and grants (listed as added); anything else only after is a difference.
+ * A table it renames (a 0.x table moved to a plugin's name, its rows kept) is declared with
+ * `--rename old=new`, or read from the migration's `<n>_replant.explained.json` (an explained
+ * `ALTER TABLE … RENAME TO …`): before's table is read as the new name before anything is compared.
  *
  * The connection follows `DATABASE_DRIVER` (`postgres`, or `neon` with `NEON_LOCAL_PROXY` locally),
  * through kit-tools' own script driver. The URL is read from the environment, never an argument,
@@ -25,25 +28,45 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isEntry } from './common.mjs'
-import { collectParity, compareParity, summarise, tablesCreatedBy } from './parity-lib.mjs'
+import { EXPLAINED_SUFFIX, readExplanations } from './destructive-sql.mjs'
+import {
+  collectParity,
+  compareParity,
+  summarise,
+  tablesCreatedBy,
+  tablesRenamedBy,
+} from './parity-lib.mjs'
 
 const ROOT = path.resolve(import.meta.dirname, '../..')
 const USAGE = [
   'usage: DATABASE_URL=… node scripts/replant/parity.mjs snapshot <out.json>',
-  '       node scripts/replant/parity.mjs compare <before.json> <after.json> [--role-map old=new] [--added-by <migration.sql>]…',
+  '       node scripts/replant/parity.mjs compare <before.json> <after.json> [--role-map old=new] [--rename old=new]… [--added-by <migration.sql>]…',
+  '',
+  '  --rename old=new   a table the migration renamed (a 0.x table moved to a plugin’s name with its',
+  '                     rows): before’s table is read as the new name. A rename the migration’s',
+  '                     <n>_replant.explained.json explains is taken from it with --added-by.',
 ]
 
-/** `old=new` pairs from `--role-map` arguments, or a string saying what is wrong. */
-export function parseRoleMap(argv) {
+/** `old=new` pairs from `flag`'s arguments (`--role-map`, `--rename`), or a string saying what is wrong. */
+export function parseRoleMap(argv, flag = '--role-map', what = 'two role names') {
   const map = {}
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] !== '--role-map') continue
+    if (argv[i] !== flag) continue
     const pair = argv[i + 1] ?? ''
     const m = /^([a-z_][a-z0-9_$]*)=([a-z_][a-z0-9_$]*)$/.exec(pair)
-    if (!m) return `--role-map takes old=new (two role names), got '${pair}'`
+    if (!m) return `${flag} takes old=new (${what}), got '${pair}'`
     map[/** @type {string} */ (m[1])] = /** @type {string} */ (m[2])
   }
   return map
+}
+
+/**
+ * The table renames the explanations beside `migration` declare (`<n>_replant.explained.json`,
+ * `destructive-sql.mjs`): each explained `ALTER TABLE … RENAME TO …`. Empty when there is none.
+ */
+export function explainedRenames(migration) {
+  const { entries } = readExplanations(migration.replace(/\.sql$/, EXPLAINED_SUFFIX))
+  return Object.assign({}, ...entries.map(e => tablesRenamedBy(e.statement)))
 }
 
 /** Take a snapshot of `url` over kit-tools' script driver. */
@@ -71,12 +94,15 @@ export async function parity(argv, env = process.env) {
     return { code: 0, lines: [`✔ ${rest[0]}: ${summarise(snapshot)}`] }
   }
   if (command === 'compare') {
-    const valued = new Set(['--role-map', '--added-by'])
+    const valued = new Set(['--role-map', '--added-by', '--rename'])
     const files = rest.filter((a, i) => !a.startsWith('--') && !valued.has(rest[i - 1] ?? ''))
     const roleMap = parseRoleMap(rest)
     if (typeof roleMap === 'string') return { code: 2, lines: [`✖ ${roleMap}`] }
+    const given = parseRoleMap(rest, '--rename', 'two table names')
+    if (typeof given === 'string') return { code: 2, lines: [`✖ ${given}`] }
     const addedBy = rest.flatMap((a, i) => (a === '--added-by' ? [rest[i + 1] ?? ''] : []))
     const addedTables = new Set()
+    const renames = {}
     for (const file of addedBy) {
       if (!file || !existsSync(file))
         return {
@@ -84,7 +110,9 @@ export async function parity(argv, env = process.env) {
           lines: [`✖ --added-by takes the replant's migration file, got '${file}'`],
         }
       for (const t of tablesCreatedBy(readFileSync(file, 'utf8'))) addedTables.add(t)
+      Object.assign(renames, explainedRenames(file))
     }
+    Object.assign(renames, given)
     if (files.length !== 2) return { code: 2, lines: USAGE }
     let before
     let after
@@ -100,7 +128,11 @@ export async function parity(argv, env = process.env) {
     const { differences: lines, added } = compareParity(before, after, {
       roleMap,
       added: addedTables,
+      renames,
     })
+    const renamedLines = Object.entries(renames).map(
+      ([from, to]) => `renamed: table ${from} is ${to} (compared as one table)`
+    )
     const from = addedBy.map(f => path.basename(f)).join(', ')
     const addedLines = added.length
       ? [
@@ -113,13 +145,19 @@ export async function parity(argv, env = process.env) {
         code: 0,
         lines: [
           `✔ equal${added.length ? ' apart from what the replant migration adds' : ''}: ${summarise(after)}`,
+          ...renamedLines,
           ...addedLines,
         ],
       }
     }
     return {
       code: 1,
-      lines: [...lines.map(l => `✖ ${l}`), `${lines.length} difference(s)`, ...addedLines],
+      lines: [
+        ...lines.map(l => `✖ ${l}`),
+        `${lines.length} difference(s)`,
+        ...renamedLines,
+        ...addedLines,
+      ],
     }
   }
   return { code: 2, lines: USAGE }

@@ -154,7 +154,9 @@ app's own `db:migrate`.
 - **On the live system, by a person, later:** rehearse first on a copy of production (a Neon
   branch, or a restored dump): a parity snapshot before, `pnpm db:migrate`, a snapshot after, and
   the compare (row counts, tenant counts, policies, grants, role attributes; exit 0 only when all
-  are equal). Then staging, then production. `finish` prints these commands for the app; the full
+  are equal). A table the migration renamed to a plugin's name, its rows kept, compares as one
+  table: explained in the migration's `.explained.json` (read with `--added-by`), or given as
+  `--rename old=new`. Then staging, then production. `finish` prints these commands for the app; the full
   runbook is `docs/replant/database.md` in the workbench.
 - **Rollback:** `ALTER ROLE rocketflare_app RENAME TO <app>_app;` as the migration owner, then
   redeploy the 0.x Worker. The 0.x Worker keeps working against the migrated database meanwhile.
