@@ -1115,7 +1115,7 @@
     "kit-sdk": {
       "name": "@rocketflare/kit-sdk",
       "version": "1.3.0",
-      "digest": "f5fb5f54a389056b9f9e1dec94c4c6b28d94b5e210b8a774af07dacffcda2bc2",
+      "digest": "5829f7d8dd667721674b8a347884d5690539f50b821fab21f2e90c5e12f9cbde",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1131,11 +1131,11 @@
       },
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
-        "README.md": "3bb3d65768060cb957b25455764deb16dfb93001be44bbf08c17db81985ac306",
+        "README.md": "21a1e4a4d210dd15bc3b64faafd0f32c8eda5c3ddb8e7c4fb385609ac4ed7720",
         "package.json": "1225942d0ee3233db26334b07aeaa7f77c7ed6d1ac5f084ffd40d6034b3540ea",
         "src/access.ts": "32dd8d9120cae80a8a13aee343e63fb2810f349f3d80d33f45ef994a6c088598",
-        "src/agent-runs.ts": "a51b60474ab6fccc52987a8bb0a6d2c10f38dff30a575c8febf5b8e0ffee5646",
-        "src/ai.ts": "d822e1c5fa68ed0d15885d10fad7d456aac37a2c0ee80de2881de945d64fe82c",
+        "src/agent-runs.ts": "0df5f2b910418ad4e5fb8ecb07dce2138ede2d2a8914b5ff7daa49538386a1e5",
+        "src/ai.ts": "6af4962d4e1b1198aa52f1c922e33710849c32b0e7633ca2ecc61477f99542e2",
         "src/assembly.ts": "f4037c19e10df5b35809e476db970e7c43f57c4b8d331844c0473d6582616663",
         "src/auth.ts": "6c1b28541989f970ee81809f23fb9015b2b75059f1103eece19d7751d3fbac6d",
         "src/chat.ts": "b3b55ad24387a4072e0927c5cd83ea08a16708415f38f2dc1972b87f1e374845",
@@ -1145,7 +1145,7 @@
         "src/emit.ts": "050693307930695cff378254f045196cda0816b568ccb9333f14ffbb2dfd99b9",
         "src/errors.ts": "1fb974293d80a9b4b594264b3165ce0f3ad1001b5f4f75e998af306480e979d5",
         "src/events.ts": "e5fe9513ff56f3447b1b9ce570a1e404ed4c08140233252a36474a7ca5e469b9",
-        "src/http.ts": "1c7bdb3ed5c1a7951f3ec27b269383930b33751ee5d447793fcaf043a64f2b4b",
+        "src/http.ts": "f5bc0a6516a9d28c618dd720ddedf05c2e90dc18238510312833ddfc79e19bec",
         "src/identity.ts": "3e8866b27ace1c8f00fe384290946bde1353f44e6dad48f119d4f8b16e5bc0df",
         "src/jobs.ts": "df098e8ba7f074991d148a4102d127fb16800afb86031ae6d9765775bd762bed",
         "src/knowledge.ts": "ec882b0336acc1bc7f5761b747a547163b67e30a2cdf4ef6557356aff367c8ee",
@@ -1177,6 +1177,7 @@
         "tests/api/queue-email.test.ts": "567fb0bb0f20f9101a6e273694e4fd476d6676dd3dd037ee7d26a4544655889c",
         "tests/api/route-agent-run-door.test.ts": "b5574e5c33381957d471ad912caf60f9ced7d2c5b6fc55d6ab4e3354fc9524c2",
         "tests/api/route-agent-runs.test.ts": "2badbff4483f16e29392ecda194100e2713dec79315221c6d2710ffd5adf5ba1",
+        "tests/api/route-settle-agent-runs.test.ts": "949e6de2765b155327b58ee121fd600bd01218caaa2459f03f3887b276fdbed9",
         "tests/api/security/like-search-literal.test.ts": "5d46ef9ed5782a45674412c4f8ee0ee5cb5f8b4c145e47f171508575dd8b744c",
         "tests/api/security/plugin-upload-confirm-rechecks-permission.test.ts": "bd881d34110549e1bf20af844e0178471907a034211b411ca808037b6a1d732a",
         "tests/api/security/stream-chat-tool-judgement.test.ts": "9b820806e1bd2d1ae7babed85e29518cb222cb4e72cddc42f29386860f8be40b",
@@ -1199,7 +1200,7 @@
     "kit-testkit": {
       "name": "@rocketflare/kit-testkit",
       "version": "1.3.0",
-      "digest": "0bf33a45964791f500c5fb38805480be44382c514c6b9a40bab5906b5dc2bc96",
+      "digest": "e270dad5a8e5a47c96748f2abb0338ea1d913d48c41ee7e42c0ee8024beb7eab",
       "dependencies": {
         "@modelcontextprotocol/client": "2.4.0",
         "@tanstack/react-query": "5.105.1",
@@ -1313,7 +1314,7 @@
         "src/setup/network-guard.ts": "ebea6da122ce9af13ba8f750c2d9272712348b9c7ea0420fdee246ca8af8fbf3",
         "src/setup/setup.ts": "12d4b12e1352f39c1bebf11b05548887c7769e6903faf1d7b36f9e61c5dafecb",
         "src/startup-error.ts": "93d3beb449207f3c013b63d68e3f6327fc6f02b3798da6ba9b5a11d7c32fad92",
-        "src/unit.ts": "3511942cdaabee28230a911ad254b07ed70b5a2989340de09d545a2fa94398c0",
+        "src/unit.ts": "9f9ebb35f8ac1eba24caaac3b106413104b0bbe6258b5cd31c79e6ad37e3db48",
         "tests/api/roles-conformance-matrices.test.ts": "ddd99b8cf519aef4f5d3e06fd11f66861756190885f0194ca927755d342ea9d5",
         "tests/api/test-database.test.ts": "5ace88e7f48b1b44feb80271be04006e98b41ac9e5d3f7b3d624d6a41acbea72",
         "tests/api/testkit-unit-doors.test.ts": "2f16d45fc47c4b9d4f7d7204b37f0b6f3b7723b071a191f710ffa12b9fbd4233",

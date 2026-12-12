@@ -1954,7 +1954,8 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   route's `RequestCtx`, an event handler's `EventCtx` and a job's `JobCtx` (which names its
   `tenantId` per call, a job carrying none). One `callStructuredTool` call (one forced
   `submit_answer` tool; a reply failing `schema` is asked again once, then `StructuredOutputError`;
-  a provider failure is an `AiError`, exported with `AiErrorCode` and `isRetryableAiError` from
+  a provider failure is an `AiError`, exported with `AiErrorCode`, `isRetryableAiError` and
+  `describeAiError` (the sentence a person reads, from the code, never the vendor body) from
   `@rocketflare/kit-sdk/ai`, so a unit retries `rate_limit` / `unavailable` and fails a bad answer)
   in the context's organisation, outside any agent run. `promptKey` must be registered by an
   installed unit, and that unit is the one charged (on a route it must also be the answering
@@ -4535,6 +4536,17 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   subject: a subject there would have to widen who SEES the run, the inbox and the notifications
   as well, where a unit's door widens only the action its own route guards.
   `makeRequestCtx({ unitId })` carries the same door.
+- **Settling a stale run from a unit's route**: `settleAgentRun(ctx, runId)`
+  (`@rocketflare/kit-sdk/agent-runs`, over `RequestCtx.settleAgentRun`) settles one run against the
+  run engine now rather than at the hourly sweep, as the kit's own run read does (`settleOnRead`):
+  a `queued`/`running` run whose instance ended is settled (`failed` with the engine's message, …),
+  an `awaiting_input` run whose every ask expired is expired, and a run the engine still holds is
+  untouched; it answers the status after. Another organisation's run and none are the same 404; an
+  agent of a unit the answering unit neither is nor `dependsOn` is 403 `agent_outside_unit`. No
+  permission of the person's is asked: the unit decides by the record it reads. One engine call per
+  active run, so a unit calls it for a run it has reason to think dead (active past its own
+  deadline), not on every read. `makeRequestCtx` takes a `settleAgentRun` option; without it the
+  call throws, and `request(...)` proves the real door.
 - **Plugin events (D42)**: "something happened in a plugin" as a declared, durable, tenant-scoped
   fact — the way an inbound email is something that happened outside. **Declare** in the shared
   entry, `events: { '<id>.<thing>.<happened>': zodSchema }` (never `kit.`; listed in `plugin.json`

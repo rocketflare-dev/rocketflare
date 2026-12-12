@@ -33,6 +33,7 @@ import type { GroupRef, ResourceVisibility } from '@rocketflare/kit-contracts/or
 import type { PaginationMeta, PaginationQuery } from '@rocketflare/kit-contracts/pagination'
 import {
   type AgentRun,
+  type AgentRunStatus,
   type RunSubject,
   runSubjectSchema,
 } from '@rocketflare/kit-contracts/registry/agents'
@@ -68,6 +69,7 @@ import type { SetResourceGroupsInput } from '@rocketflare/kit-core/permissions/i
 import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access-sql'
 import { accessScopeOf } from '@rocketflare/kit-core/permissions/internal/access-sql'
 import { actorOfAuth } from '@rocketflare/kit-core/permissions/internal/actor'
+import { requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import { unitRoleOf } from '@rocketflare/kit-core/permissions/internal/domains'
 import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
@@ -274,6 +276,13 @@ export interface RequestCtx extends PluginContext, PluginAuth {
    * `agent_run.cancelled` / `agent_run.cancel_requested` activity row.
    */
   cancelAgentRun(runId: string): Promise<AgentRun>
+  /**
+   * Settle one of this organisation's runs against the run engine now (`settleAgentRun` in
+   * `./agent-runs`, which says what settles): 404 for a run of another organisation or none, 403
+   * `agent_outside_unit` for an agent of a unit this one neither is nor `dependsOn`. No permission
+   * of the person's is asked: the unit decides, by the record it reads.
+   */
+  settleAgentRun(runId: string): Promise<AgentRunStatus>
   /**
    * One structured model call in this organisation, on this unit's own prompt, as the signed-in
    * person: budgeted to the unit and the organisation, ledgered, traced under the request
@@ -564,6 +573,31 @@ export function requestCtx(c: AppContext): RequestCtx {
     cancelAgentRun: async runId => {
       const { cancelUnitRun } = await import('@rocketflare/kit-agents/runs/internal/unit-door')
       return cancelUnitRun({ ...unitRunDeps(), unitId: ownUnit(unitId), units }, runId)
+    },
+    settleAgentRun: async runId => {
+      // Function-scope, as `startAgentRun`: the agent runtime is reached only when a run settles.
+      const [{ agentDirectoryOf }, { getRun }, { settleOnRead }] = await Promise.all([
+        import('@rocketflare/kit-agents/unit'),
+        import('@rocketflare/kit-agents/runs/internal/runs'),
+        import('@rocketflare/kit-agents/runs/run-reads'),
+      ])
+      // Tenant-scoped: another organisation's run is the same 404 as none.
+      const row = await getRun(route.db, route.tenantId, requireUuid(runId, 'runId'))
+      if (!row) throw new NotFoundError('Agent run not found')
+      const agents = agentDirectoryOf(units)
+      assertUnitReachesAgent(units, unitId, agents.unitOf(row.agentKey))
+      const settled = await settleOnRead(
+        {
+          db: route.db,
+          runs: platform.runs,
+          agents,
+          realtime: route.realtime,
+          settled: { jobs: platform.jobs, units, logger: route.logger },
+          defer: route.defer,
+        },
+        row
+      )
+      return settled.status
     },
 
     notFound: (message = 'Not found', code = ERROR_CODES.notFound) => {

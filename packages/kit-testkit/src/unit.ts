@@ -67,7 +67,7 @@ import {
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { createFakeWorkflowStep } from '@rocketflare/kit-platform-cloudflare/testing/internal/cloudflare-workers'
 import type { AccessScope } from '@rocketflare/kit-sdk/access'
-import { agentRunStarter } from '@rocketflare/kit-sdk/agent-runs'
+import { type AgentRunSettler, agentRunStarter } from '@rocketflare/kit-sdk/agent-runs'
 import type { ToolCtx } from '@rocketflare/kit-sdk/ai'
 import { toolCtx, unitAi } from '@rocketflare/kit-sdk/ai'
 import type { EmailCtx } from '@rocketflare/kit-sdk/email'
@@ -253,6 +253,11 @@ export interface RequestCtxOptions extends BaseOptions {
    * those.
    */
   startAgentRun?: StartAgentRun
+  /**
+   * Answer `ctx.settleAgentRun(runId)`. Without it the call throws: settling needs the request's
+   * unit and run engine, so `request(...)` proves the real one.
+   */
+  settleAgentRun?: AgentRunSettler['settleAgentRun']
 }
 
 /**
@@ -521,6 +526,13 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
       const { cancelUnitRun } = await import('@rocketflare/kit-agents/runs/internal/unit-door')
       return cancelUnitRun({ ...unitRunDeps(), units }, runId)
     },
+    settleAgentRun:
+      options.settleAgentRun ??
+      (async () => {
+        throw new Error(
+          'makeRequestCtx: pass `settleAgentRun` to answer it; request(...) proves the real one'
+        )
+      }),
     // The REAL emitter over the real handle: a test of a route that emits proves the row and the
     // queued deliveries (`stubs(env).queue.messages`), not a recording.
     emit: tenantEmitter({ db, logger, platform, units, actor }, options.tenantId),

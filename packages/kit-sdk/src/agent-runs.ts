@@ -86,6 +86,28 @@ export interface StartedAgentRun {
   deduplicated: boolean
 }
 
+/** What `settleAgentRun` is handed: a route's context (`RequestCtx`) carries it. */
+export interface AgentRunSettler {
+  settleAgentRun(runId: string): Promise<AgentRunStatus>
+}
+
+/**
+ * Settle one of this organisation's runs against the run engine NOW, rather than at the hourly
+ * sweep: a `queued`/`running` run whose instance has ended (errored, terminated, complete, gone) is
+ * settled as the runs read settles it (kit-agents' `settleOnRead`: the subject nudged, the settle
+ * announced after the response), and an `awaiting_input` run whose every ask has expired is
+ * expired. A run the engine still holds (a slow step, a park) is untouched. Answers the run's
+ * status after settling.
+ *
+ * Whether the caller may is the unit's to decide (the record it reads); the kit refuses a run of
+ * another organisation (404, as an absent one) and an agent of a unit this one neither is nor
+ * `dependsOn` (403 `agent_outside_unit`). Costs one engine status call per active run: call it for
+ * a run the unit has reason to think is dead (active past its own deadline), not on every read.
+ */
+export function settleAgentRun(ctx: AgentRunSettler, runId: string): Promise<AgentRunStatus> {
+  return ctx.settleAgentRun(runId)
+}
+
 /** A subject from trusted code, still held to the contract: a malformed one is a 400. */
 function checkedSubject(subject: RunSubject): RunSubject {
   const parsed = runSubjectSchema.safeParse(subject)
