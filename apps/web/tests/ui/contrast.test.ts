@@ -11,7 +11,9 @@
  * `docs/design/brand.css`: one rule set, so a brand that passes there passes here.
  *
  * The shell's own pairs — the rail, the chart series, the selection, the flare — are part of
- * `contrastPairs()` (`SHELL_PAIRS`), so the brand step checks them as well.
+ * `contrastPairs()` (`SHELL_PAIRS`), so the brand step checks them as well. The kit's choice of
+ * `--color-secondary` equal to `--text-secondary` (`EQUAL_TOKENS`) is the kit's look, pinned
+ * kit-only (`tests/kit-only/kit-look-pins.test.ts`): an app may pick a secondary colour of its own.
  *
  * Reads the CSS files, so a recolour (the rename's `--colour`, brand.css, or by hand) fails here
  * naming the token pair and the ratio. A token written as `var(--other)` is checked on the colour it
@@ -22,7 +24,6 @@ import path from 'node:path'
 import {
   checkPair,
   contrastPairs,
-  EQUAL_TOKENS,
   resolveToken,
   themeTokens,
 } from '@rocketflare/kit-testkit/fixtures/theme'
@@ -48,11 +49,6 @@ describe.each(['light', 'dark'] as const)('the %s theme meets its WCAG AA floors
     expect(r.ratio, `${fg} ${t[fg]} on ${bg} ${t[bg]} is ${r.ratio}:1`).toBeGreaterThanOrEqual(
       floor
     )
-  })
-
-  it.each(EQUAL_TOKENS)('%s equals %s (DaisyUI `text-secondary` must mean the token)', (a, b) => {
-    const value = (name: string) => resolveToken(name, t, root).value?.toLowerCase()
-    expect(value(a)).toBe(value(b))
   })
 })
 

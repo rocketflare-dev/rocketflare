@@ -1379,12 +1379,17 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   built from DaisyUI's colours; `kit.css` opens with those fallbacks in a zero-specificity
   `:where(:root)` block, so the app's `[data-theme]` blocks always win and a token a theme leaves
   out degrades instead of breaking. `tests/ui/kit-tokens.test.ts` holds the list, the block and
-  `theme.css` in step, and holds the fallbacks alone to the contrast floors.
+  `theme.css` in step, and the order of `index.css`'s imports (an app may add its own, a font); it
+  holds the fallbacks alone to the contrast floors only while `theme.css` leaves a token to its
+  fallback. The kit's exact import list and its fallbacks under the kit's brand are pinned
+  kit-only (`tests/kit-only/kit-look-pins.test.ts`).
   **The theme names are fixed**: `rocketflare-light` and `rocketflare-dark` in every app, like a
   role name. `THEMES` (`packages/kit-ui/src/components/shell/ThemeToggle.tsx`) is the list; the rename, `--colour` and
   `design:docs --adopt-default-look` keep the names; `tests/config/theme-names.test.ts` holds the
-  other four files that name them (`index.html`, `public/assets/theme-init.js`, `theme.css`,
-  `theme-tokens.css`) to it and fails on a sixth. A saved `localStorage['theme']` naming any
+  files that name them (`index.html`, `public/assets/theme-init.js`, `theme.css`,
+  `theme-tokens.css`) to it, lets any other file of the app's `src/` name one (an override in
+  `ui/index.css`), and fails a name outside `THEMES` or a kit package file naming one. That the
+  kit's own five files are the only ones is kit-only (`tests/kit-only/kit-look-pins.test.ts`). A saved `localStorage['theme']` naming any
   other theme falls back to the OS preference, and the toggle then saves a fixed name.
   The default look is ember: a warm rust hue (35) with quiet neutrals, IBM Plex Sans, and the
   logo's gold as the flare. It is a tinted shell on ONE hue at low chroma, a default any brand

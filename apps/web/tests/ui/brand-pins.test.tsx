@@ -9,12 +9,15 @@
  * from there: the panel a deployment that says nothing gets is the app's choice, not the kit's.
  */
 
+import { roleLabelIn } from '@rocketflare/kit-contracts/registry/roles'
+import { devAccountLabel } from '@rocketflare/kit-ui/components/identity/dev-account-label'
 import SideNav from '@rocketflare/kit-ui/components/shell/SideNav'
 import { screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { BRAND } from '@/brand'
 import { brand } from '@/ui/brand'
+import { kitUi } from '@/ui/kit'
 import Login from '@/ui/pages/Login'
 import {
   type FetchLike,
@@ -69,12 +72,18 @@ const cardBrand = (name: string = BRAND.name) => {
   return row
 }
 
-/** A mark: the configured `<img>` or the bundled `<svg>`, never both. */
+/**
+ * A mark: the configured `<img data-brand-logo>`, else the app's bundled mark (`brand.Mark`, an
+ * `<svg>` or an `<img>`, whichever the app draws), never both.
+ */
 function markOf(scope: Element) {
   const img = scope.querySelector('img[data-brand-logo]')
-  const svg = scope.querySelector('svg')
-  return img ? `img ${img.getAttribute('src')}` : svg ? 'svg' : 'none'
+  const bundled = scope.querySelector('svg, img')
+  return img ? `img ${img.getAttribute('src')}` : bundled ? 'mark' : 'none'
 }
+
+/** What `LogoMark` draws with no logo configured: the app's mark, or an empty box without one. */
+const BUNDLED_MARK = brand.Mark ? 'mark' : 'none'
 
 /** What the sign-in panel shows: `none` with no panel, else its art and the type text. */
 function panelOf() {
@@ -82,7 +91,7 @@ function panelOf() {
   if (!panel) return 'none'
   const art = panel.getAttribute('data-art')
   // The app's drawing (`brand.LoginArt`), whatever it draws: a copy replaces the kit's.
-  if (art === 'rocket') return panel.querySelector('svg') ? 'rocket drawing' : 'rocket'
+  if (art === 'rocket') return panel.querySelector('svg, img') ? 'rocket drawing' : 'rocket'
   return `${art}: ${panel.textContent}`
 }
 
@@ -102,13 +111,13 @@ describe('the sign-in card', () => {
     renderSignIn(DEFAULTS)
     // The name is in the card's brand row, and on the panel too when the app's is the type one.
     await screen.findAllByText(BRAND.name)
-    expect(markOf(cardBrand())).toBe('svg')
+    expect(markOf(cardBrand())).toBe(BUNDLED_MARK)
     expect(panelOf()).toBe(BUNDLED_PANEL)
   })
 
   it('APP_NAME: the configured name', async () => {
     renderSignIn({ name: 'Front Desk' })
-    await waitFor(() => expect(markOf(cardBrand('Front Desk'))).toBe('svg'))
+    await waitFor(() => expect(markOf(cardBrand('Front Desk'))).toBe(BUNDLED_MARK))
     expect(screen.queryByText(BRAND.name)).toBeNull()
   })
 
@@ -117,7 +126,7 @@ describe('the sign-in card', () => {
     await waitFor(() => expect(panelOf()).toBe('type: Front DeskRooms.'))
     first.unmount()
     renderSignIn({ name: 'Front Desk', loginPanelArt: 'type' })
-    await waitFor(() => expect(panelOf()).toBe(`type: Front Desk${BRAND.tagline}`))
+    await waitFor(() => expect(panelOf()).toBe(`type: Front Desk${BRAND.tagline ?? ''}`))
   })
 
   it('APP_LOGO_URL: the configured logo in place of the bundled mark', async () => {
@@ -131,7 +140,7 @@ describe('the sign-in card', () => {
     await waitFor(() => expect(panelOf()).toBe('none'))
     none.unmount()
     const type = renderSignIn({ ...DEFAULTS, loginPanelArt: 'type' })
-    await waitFor(() => expect(panelOf()).toBe(`type: ${BRAND.name}${BRAND.tagline}`))
+    await waitFor(() => expect(panelOf()).toBe(`type: ${BRAND.name}${BRAND.tagline ?? ''}`))
     type.unmount()
     renderSignIn({ ...DEFAULTS, loginPanelArt: 'rocket' })
     await screen.findAllByText(BRAND.name)
@@ -150,7 +159,7 @@ describe('the sign-in card', () => {
       expect(fetch.mock.calls.some(([u]) => String(u).includes('/api/health'))).toBe(true)
     )
     await screen.findAllByText(BRAND.name)
-    expect(markOf(cardBrand())).toBe('svg')
+    expect(markOf(cardBrand())).toBe(BUNDLED_MARK)
     expect(panelOf()).toBe(BUNDLED_PANEL)
   })
 
@@ -161,7 +170,7 @@ describe('the sign-in card', () => {
     })
     renderSignIn(() => pending)
     await screen.findAllByText(BRAND.name)
-    expect(markOf(cardBrand())).toBe('svg')
+    expect(markOf(cardBrand())).toBe(BUNDLED_MARK)
     expect(panelOf()).toBe(BUNDLED_PANEL)
     answer(
       new Response(
@@ -179,7 +188,7 @@ describe('the side nav', () => {
   it('a deployment that sets nothing: the name and the bundled mark', async () => {
     renderNav(DEFAULTS)
     const link = await screen.findByRole('link', { name: BRAND.name })
-    expect(markOf(link)).toBe('svg')
+    expect(markOf(link)).toBe(BUNDLED_MARK)
   })
 
   it('APP_NAME and APP_LOGO_URL: the configured name and logo', async () => {
@@ -191,7 +200,7 @@ describe('the side nav', () => {
   it('health failing: the bundled name and mark', async () => {
     renderNav(new Response('{}', { status: 503 }))
     const link = await screen.findByRole('link', { name: BRAND.name })
-    expect(markOf(link)).toBe('svg')
+    expect(markOf(link)).toBe(BUNDLED_MARK)
   })
 })
 
@@ -203,12 +212,12 @@ describe('the dev quick-login buttons', () => {
     await screen.findByText('Dev quick login')
     const section = screen.getByRole('region', { name: 'Dev quick login' })
     const buttons = within(section).getAllByRole('button')
-    expect(buttons.map(b => [b.textContent, b.getAttribute('title')])).toEqual([
-      ['Owner', 'owner@example.test'],
-      ['Admin', 'admin@example.test'],
-      ['Member', 'member@example.test'],
-      ['Global admin', `admin@${BRAND.devAccountDomain}`],
-    ])
+    // The app's seeded accounts, each named by the app's own label for its role.
+    const label = (role: string) => roleLabelIn(kitUi.contracts.roles, role)
+    expect(buttons.map(b => [b.textContent, b.getAttribute('title')])).toEqual(
+      kitUi.devAccounts.map(a => [devAccountLabel(a, label), a.email])
+    )
+    expect(buttons.at(-1)?.getAttribute('title')).toBe(`admin@${BRAND.devAccountDomain}`)
   })
 
   it('are absent when it does not (staging, production)', async () => {

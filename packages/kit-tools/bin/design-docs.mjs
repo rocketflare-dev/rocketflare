@@ -239,20 +239,25 @@ function contrast(root) {
       continue
     }
     const result = checkTheme(theme.tokens, theme.root)
-    failures += result.failures
-    if (!result.failures) {
+    // An equality the kit keeps (`EQUAL_TOKENS`) is the kit's look, not a floor: an app may pick
+    // its own secondary colour, so a difference is a warning and only a pair below its floor fails.
+    for (const e of result.equal.filter(x => !x.ok))
+      console.error(
+        `warning: ${kind}: ${e.a} ${e.aValue} differs from ${e.b} ${e.bValue} (the kit keeps them equal: DaisyUI's \`text-secondary\` utility shows ${e.a})`
+      )
+    const failing = result.pairs.filter(x => !x.ok)
+    failures += failing.length
+    if (!failing.length) {
       console.log(`${kind} (${theme.name}): all ${result.pairs.length} pairs pass`)
       continue
     }
-    console.log(`${kind} (${theme.name}): ${result.failures} failing`)
-    for (const p of result.pairs.filter(x => !x.ok))
+    console.log(`${kind} (${theme.name}): ${failing.length} failing`)
+    for (const p of failing)
       console.log(
         p.problem
           ? `  ${p.fg} on ${p.bg}: ${p.problem}`
           : `  ${p.fg} ${p.fgValue} on ${p.bg} ${p.bgValue}: ${p.ratio.toFixed(2)}:1, minimum ${p.floor}:1`
       )
-    for (const e of result.equal.filter(x => !x.ok))
-      console.log(`  ${e.a} ${e.aValue} must equal ${e.b} ${e.bValue}`)
   }
   return failures ? 1 : 0
 }

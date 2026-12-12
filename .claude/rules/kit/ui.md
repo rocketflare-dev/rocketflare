@@ -36,10 +36,13 @@ a dependency of the app: install it in a scratch directory outside the repositor
   `@import` after a rule is refused) — and an app's own rule goes at its end. `kit.css` holds the
   structure and primitives and no colour: never edit it to rebrand. A token the kit reads is in
   `KIT_TOKENS` (`packages/kit-ui/src/styles/internal/tokens.ts`), the `:where(:root)` fallbacks at the top of `kit.css` and both
-  blocks of `theme.css`; `tests/ui/kit-tokens.test.ts` fails when the three drift
+  blocks of `theme.css`; `tests/ui/kit-tokens.test.ts` fails when the three drift. An app may add
+  its own `@import` (a font) and pick its own `--color-secondary`: the app's tests hold only that
+  its pieces agree, and the kit's exact look is pinned in `tests/kit-only/kit-look-pins.test.ts`
 - Theme state is `data-theme` on `<html>` (`ThemeToggle`), mirrored to `localStorage['theme']`.
   The two names are fixed in every app (the rename keeps them); `THEMES` is the list, and a new
-  theme name or a file naming one fails `tests/config/theme-names.test.ts`
+  theme name, or a kit package file naming one, fails `tests/config/theme-names.test.ts` (the
+  app's own `src/` may name one, as an override in `ui/index.css` does)
 - Tailwind scanning is scoped (`source(none)` + explicit `@source` lines in `index.css`, including
   `../plugins/**/ui/**`, `../../../../packages/plugin-*/src/ui/**` for every plugin package's UI half
   and `../*/ui/**` for every app domain, without which a plugin or domain page

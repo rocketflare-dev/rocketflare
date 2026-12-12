@@ -26,22 +26,30 @@ function show(opts: { features?: string[]; domains?: string[]; globalAdmin?: boo
 
 const leave = async () => {
   const nav = await screen.findByRole('navigation', { name: 'Main' })
-  await within(nav).findByRole('link', { name: /^Home/ })
+  await within(nav).findAllByRole('link')
   return within(nav).queryByRole('link', { name: /^Leave/ })
 }
 
 afterEach(() => vi.unstubAllGlobals())
 
 describe("example-hr's nav item", () => {
-  it('shows with the flag on, after the kit’s first-group items', async () => {
+  it('shows with the flag on, in its own section above the Organisation group', async () => {
     show({ features: [EXAMPLE_HR_FLAG] })
-    expect(await leave()).toBeInTheDocument()
+    const item = await leave()
+    expect(item).toBeInTheDocument()
+    // Read from the rendered nav, not named: the app orders and labels its own items (`ui/nav.ts`).
+    // The group names no anchor, so it lands above the group labelled "Organisation" (the kit's
+    // default anchor), or at the end when the app's nav has none.
     const nav = screen.getByRole('navigation', { name: 'Main' })
-    const labels = within(nav)
-      .getAllByRole('link')
-      .map(a => a.textContent)
-    expect(labels.indexOf('Leave')).toBeGreaterThan(labels.indexOf('Search'))
-    expect(labels.indexOf('Leave')).toBeLessThan(labels.indexOf('Settings'))
+    const follows = (a: Node, b: Node) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_PRECEDING)
+    const section = within(nav).getByRole('heading', { name: 'Examples' })
+    expect(follows(item as Node, section), 'Leave under its Examples heading').toBe(true)
+    const links = within(nav).getAllByRole('link')
+    expect(links.indexOf(item as HTMLElement), 'Leave is not the first item').toBeGreaterThan(0)
+    const organisation = within(nav).queryByRole('group', { name: 'Organisation' })
+    if (organisation)
+      expect(follows(organisation, item as Node), 'Leave above the Organisation group').toBe(true)
   })
 
   it('hides with the flag off', async () => {

@@ -6,7 +6,11 @@ import { fireEvent, screen } from '@testing-library/react'
 import { Route, Routes, useLocation } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { kitUi } from '@/ui/kit'
-import HomeComposer, { friendlyTitle, suggestedPrompts } from '@/ui/pages/chat/HomeComposer'
+import HomeComposer, {
+  friendlyTitle,
+  suggestedPrompts,
+  TITLE_MAX,
+} from '@/ui/pages/chat/HomeComposer'
 import { at, DOC, member, renderSection, summary } from './helpers/home-summary'
 import {
   IDS,
@@ -25,24 +29,31 @@ describe('HomeComposer', () => {
     expect(friendlyTitle('2026-09-17')).toBeNull()
     expect(friendlyTitle('fleet_maintenance_schedule.pdf')).toBe('fleet maintenance schedule')
     expect(friendlyTitle('Board minutes 2026-09-17')).toBe('Board minutes 2026-09-17')
-    expect(friendlyTitle('A'.repeat(60))).toHaveLength(40)
+    const long = friendlyTitle('A'.repeat(TITLE_MAX + 20))
+    expect(long).toHaveLength(TITLE_MAX)
+    expect(long?.endsWith('…')).toBe(true)
   })
+
+  // The prompts' wording is the app's: these hold their shape, one prompt per readable title,
+  // built from that title, never from a machine-made one.
+  const MACHINE = 'Summary 2026-09-17 08:31'
 
   it('skips machine-made titles, and falls back to one plain prompt', () => {
     const doc = DOC
-    expect(suggestedPrompts([{ ...doc, id: 'a', title: 'Summary 2026-09-17 08:31' }, doc])).toEqual(
-      ['Summarise “Fire safety audit”']
-    )
-    expect(suggestedPrompts([{ ...doc, title: 'Summary 2026-09-17 08:31' }])).toEqual([
-      'What is in our newest documents?',
-    ])
+    const fromTitle = suggestedPrompts([{ ...doc, id: 'a', title: MACHINE }, doc])
+    expect(fromTitle).toHaveLength(1)
+    expect(fromTitle[0]).toContain(DOC.title)
+    const plain = suggestedPrompts([{ ...doc, title: MACHINE }])
+    expect(plain).toHaveLength(1)
+    expect(plain[0]?.trim()).not.toBe('')
+    expect(plain[0]).not.toContain(MACHINE)
   })
 
   it('suggests prompts from indexed documents only', () => {
     const doc = DOC
-    expect(suggestedPrompts([doc, { ...doc, id: 'x', title: 'Draft', status: 'pending' }])).toEqual(
-      ['Summarise “Fire safety audit”']
-    )
+    const prompts = suggestedPrompts([doc, { ...doc, id: 'x', title: 'Draft', status: 'pending' }])
+    expect(prompts).toHaveLength(1)
+    expect(prompts[0]).toContain(DOC.title)
     expect(suggestedPrompts(undefined)).toEqual([])
   })
 

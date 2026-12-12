@@ -100,42 +100,57 @@ describe('KIT_TOKENS', () => {
 })
 
 describe("the app's entry stylesheet", () => {
-  it('imports the brand, then the theme tokens, then the kit', () => {
+  it('imports Tailwind, then the theme tokens, then theme.css, then the kit', () => {
     // The tokens must come before the kit's rules: with the kit's stylesheet first, shared rules
-    // are emitted in another order, and an `@import` after a rule is refused outright.
-    const imports = [...stripComments(read('ui/index.css')).matchAll(/^@import\s+"([^"]+)"/gm)]
-    expect(imports.map(m => m[1]).slice(0, 3)).toEqual([
-      'tailwindcss',
-      '../shared/theme-tokens.css',
-      './theme.css',
-    ])
-    // The kit's stylesheet last, wherever kit-ui is: by a relative path in place, by the
-    // package's `styles.css` export once it has moved.
-    expect(imports).toHaveLength(4)
-    expect(importTarget('apps/web/src/ui/index.css', imports[3][1])).toBe(
-      kitFile('kit-ui/styles/kit.css')
+    // are emitted in another order, and an `@import` after a rule is refused outright. The app may
+    // import more (a font): only the order of these four is held. The kit's exact list is pinned
+    // kit-only (`tests/kit-only/kit-look-pins.test.ts`).
+    const imports = [...stripComments(read('ui/index.css')).matchAll(/^@import\s+"([^"]+)"/gm)].map(
+      m => m[1] as string
     )
+    // The kit's stylesheet wherever kit-ui is: by a relative path in place, by the package's
+    // `styles.css` export once it has moved.
+    const kit = imports.findIndex(
+      target =>
+        importTarget('apps/web/src/ui/index.css', target) === kitFile('kit-ui/styles/kit.css')
+    )
+    const order = [
+      imports.indexOf('tailwindcss'),
+      imports.indexOf('../shared/theme-tokens.css'),
+      imports.indexOf('./theme.css'),
+      kit,
+    ]
+    expect(order, `imports: ${imports.join(', ')}`).not.toContain(-1)
+    expect(order, `imports: ${imports.join(', ')}`).toEqual([...order].sort((a, b) => a - b))
   })
 })
 
 describe.each(['light', 'dark'] as const)('the %s theme', kind => {
   const theme = themeTokens(`${BRAND_CSS}\n${THEME_CSS}`)[kind]
+  /**
+   * The kit's fallbacks render only for a token theme.css leaves undeclared: with every one
+   * declared, the floors below are theme.css's (`contrast.test.ts`), and the fallbacks under the
+   * kit's own brand are pinned kit-only (`tests/kit-only/kit-look-pins.test.ts`).
+   */
+  const allDeclared = NAMES.every(n => n in theme.tokens)
+  const fallbacks = allDeclared
+    ? 'skipped: theme.css declares every kit token, so no fallback renders'
+    : 'under the brand (a fallback renders)'
 
   it('declares every token in theme.css, so the kit never shows a fallback', () => {
     expect(NAMES.filter(n => !(n in theme.tokens))).toEqual([])
   })
 
-  it('meets every contrast floor on the fallbacks alone (a theme.css that declares none)', () => {
+  it.skipIf(allDeclared)(`meets every contrast floor on the fallbacks, ${fallbacks}`, () => {
     const daisy = themeTokens(BRAND_CSS)[kind]
     const r = checkTheme(daisy.tokens, { ...daisy.root, ...KIT_TOKENS })
     const failing = r.pairs
       .filter(p => !p.ok)
       .map(p => `${p.fg} on ${p.bg}: ${p.problem ?? `${p.ratio}:1 < ${p.floor}:1`}`)
     expect(failing).toEqual([])
-    expect(r.equal.filter(e => !e.ok)).toEqual([])
   })
 
-  it('keeps the five fallback series apart as colours', () => {
+  it.skipIf(allDeclared)(`keeps the five fallback series apart as colours, ${fallbacks}`, () => {
     const daisy = themeTokens(BRAND_CSS)[kind]
     const rgb = [1, 2, 3, 4, 5].map(i => {
       const v = resolveToken(`--series-${i}`, daisy.tokens, { ...daisy.root, ...KIT_TOKENS }).value
