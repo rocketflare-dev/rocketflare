@@ -163,11 +163,18 @@ describe('research-topic agent', () => {
     expect(output.turns).toBe(2)
 
     // The search really ran: the model was given the built-in tools and got hits back. An
-    // installed plugin's tools arrive on `ctx.tools` too, between the three built-in ones and the
-    // agent's own, so the assertion is "these, in this order, all present" rather than equality.
+    // installed plugin's tools arrive on `ctx.tools` too, and the app may give the agent more of
+    // its own, so the assertion is "these all present" rather than equality or position.
     const offered = client.calls[0]?.tools?.map(t => t.name) ?? []
-    expect(offered.slice(0, 3)).toEqual(['search_knowledge', 'get_document', 'list_documents'])
-    expect(offered.slice(-3)).toEqual(['ask_human', 'index_finding', 'submit_answer'])
+    for (const tool of [
+      'search_knowledge',
+      'get_document',
+      'list_documents',
+      'ask_human',
+      'index_finding',
+      'submit_answer',
+    ])
+      expect(offered, tool).toContain(tool)
     const events = (await readRun(db, tenant.id, runId)).events
     const toolRows = events.filter(e => e.type === 'tool.start' || e.type === 'tool.end')
     const toolNames = toolRows

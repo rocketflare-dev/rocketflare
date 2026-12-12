@@ -27,7 +27,10 @@ a dependency of the app: install it in a scratch directory outside the repositor
   (`bg-base-200`, `badge-warning`) or the kit's tokens (`--surface-*`, `--border-*`, `--text-*`,
   `--tone-*`; `.surface-panel`, `.data-table`, `.status-badge`, `.text-muted`); **never
   `bg-blue-50`-style palette utilities**
-- `apps/web/tests/ui/contrast.test.ts` gates the emitted tokens (WCAG); if you change a colour, run it
+- `apps/web/tests/ui/contrast.test.ts` checks the emitted tokens against the WCAG floors; if you
+  change a colour, run it. In an app a pair below its floor is a printed warning (pair, ratio,
+  floor) and the test passes; a missing or unresolvable token fails. The kit's own tokens are held
+  strictly in `tests/kit-only/kit-look-pins.test.ts`
 - The brand is the app's: `src/brand.ts` (name, tagline, dev-account domain; plain data the seed
   reads too) and `ui/brand/` (the mark, the sign-in drawing), handed in as `createKitUi({ brand })`.
   Kit components read it through `useBrand()` and never name a brand value
@@ -36,10 +39,13 @@ a dependency of the app: install it in a scratch directory outside the repositor
   `@import` after a rule is refused) — and an app's own rule goes at its end. `kit.css` holds the
   structure and primitives and no colour: never edit it to rebrand. A token the kit reads is in
   `KIT_TOKENS` (`packages/kit-ui/src/styles/internal/tokens.ts`), the `:where(:root)` fallbacks at the top of `kit.css` and both
-  blocks of `theme.css`; `tests/ui/kit-tokens.test.ts` fails when the three drift
+  blocks of `theme.css`; `tests/ui/kit-tokens.test.ts` fails when the three drift. An app may add
+  its own `@import` (a font) and pick its own `--color-secondary`: the app's tests hold only that
+  its pieces agree, and the kit's exact look is pinned in `tests/kit-only/kit-look-pins.test.ts`
 - Theme state is `data-theme` on `<html>` (`ThemeToggle`), mirrored to `localStorage['theme']`.
   The two names are fixed in every app (the rename keeps them); `THEMES` is the list, and a new
-  theme name or a file naming one fails `tests/config/theme-names.test.ts`
+  theme name, or a kit package file naming one, fails `tests/config/theme-names.test.ts` (the
+  app's own `src/` may name one, as an override in `ui/index.css` does)
 - Tailwind scanning is scoped (`source(none)` + explicit `@source` lines in `index.css`, including
   `../plugins/**/ui/**`, `../../../../packages/plugin-*/src/ui/**` for every plugin package's UI half
   and `../*/ui/**` for every app domain, without which a plugin or domain page
@@ -276,9 +282,15 @@ kit-ui's `streams/internal/websocketStore.ts` (written by `streams/internal/webs
   a first visit, and for Home's lazy sections beyond it; a plugin's share and its chunk are not
   counted, nor the stylesheet). In an app a ceiling crossed is a **warning** (the build passes and
   prints it: look at what reached start-up, then trim it or raise the ceiling with the reason in the
-  commit); in the kit repository it fails. It fails everywhere on a start-up module only a lazy
-  import reaches, on a plugin's module in the entry chunk, and on a second copy of a shared library
-  among the bundle's modules. One copy is held at resolution too: a
+  commit), and so is a view naming a module the build no longer contains (point it at the page or drop
+  it). Chunk discipline warns in an app the same way: a heavy library (`recharts`, `drizzle-cube`,
+  `react-markdown`) in the entry chunk, the run workspace not its own chunk, a start-up module only
+  a lazy import reaches, a plugin's module in the entry chunk, and (at the source,
+  `tests/config/ui-bundle.test.ts`) a markdown renderer imported by `components/shared`. In the kit
+  repository every one of these fails (`tests/kit-only/ui-bundle-discipline.test.ts` for the
+  source half). It fails everywhere on protobuf in any chunk, on not exactly one entry, on a
+  second copy of a shared library among the bundle's modules, and on a missing or stale build
+  report. One copy is held at resolution too: a
   library the app and a UI package share (`UI_SHARED_LIBRARIES`, `packages/kit-tools/src/repository/source-roots.mjs`)
   is the package's `peerDependency`, and `tests/config/ui-single-copy.test.ts` fails a package
   that resolves its own copy

@@ -123,6 +123,34 @@ describe('check-ui-bundle: the eager entry chunk', () => {
     writeFileSync(path.join(dist, 'index.html'), '<!doctype html><html></html>')
     expect(checkUiBundle(dist)).toEqual(['expected one eager entry chunk, found 0'])
   })
+
+  it('only warns of a heavy library in the entry in an app; protobuf anywhere still fails', () => {
+    const dist = build('index-Entry1.js', {
+      'index-Entry1.js': 'the shell, with recharts',
+      'Chat-Lazy3.js': 'lazy chat with @ag-ui/proto',
+    })
+    const warnings: string[] = []
+    expect(checkUiBundle(dist, { budget: 'warn', warnings })).toEqual([
+      'Chat-Lazy3.js ships @ag-ui/proto',
+    ])
+    expect(warnings).toEqual(['the eager entry chunk carries recharts'])
+  })
+
+  it('fails on a missing entry or a stale report even in an app', () => {
+    const dist = build('index-Entry1.js', { 'index-Entry1.js': 'shell' })
+    writeFileSync(path.join(dist, 'index.html'), '<!doctype html><html></html>')
+    expect(checkUiBundle(dist, { budget: 'warn', warnings: [] })).toEqual([
+      'expected one eager entry chunk, found 0',
+    ])
+    const stale = build(
+      'index-Entry1.js',
+      { 'index-Entry1.js': 'shell' },
+      { chunks: [{ file: 'assets/index-Old0.js', isEntry: true }] }
+    )
+    expect(checkUiBundle(stale, { budget: 'warn', warnings: [] })).toEqual([
+      expect.stringMatching(/is not the report of this build/),
+    ])
+  })
 })
 
 describe('check-ui-bundle: the run workspace', () => {
@@ -133,6 +161,14 @@ describe('check-ui-bundle: the run workspace', () => {
       'the run workspace is not its own lazy chunk (RunPage-*.js)',
     ])
     expect(checkUiBundle(dist, { runPage: false })).toEqual([])
+  })
+
+  it('only warns when it is not its own chunk in an app (budget: warn)', () => {
+    const dist = build('index-Entry1.js', { 'index-Entry1.js': 'shell' })
+    rmSync(path.join(dist, 'assets', 'RunPage-Zz99.js'))
+    const warnings: string[] = []
+    expect(checkUiBundle(dist, { budget: 'warn', warnings })).toEqual([])
+    expect(warnings).toEqual(['the run workspace is not its own lazy chunk (RunPage-*.js)'])
   })
 })
 
@@ -183,9 +219,12 @@ describe('check-ui-bundle: one copy of each shared library', () => {
         chunks: chunks(store('react', '18.3.1')),
       }
     )
-    expect(checkUiBundle(two)).toEqual([
+    const copies = [
       '2 copies of react in the bundle: node_modules/.pnpm/react@18.3.1/node_modules/react, node_modules/.pnpm/react@19.3.1/node_modules/react',
-    ])
+    ]
+    expect(checkUiBundle(two)).toEqual(copies)
+    // A second copy fails in an app too: it is a broken build, not a budget.
+    expect(checkUiBundle(two, { budget: 'warn', warnings: [] })).toEqual(copies)
   })
 })
 
@@ -395,6 +434,24 @@ describe('check-ui-bundle: the start-up budget', () => {
       'view home names apps/web/src/ui/pages/gone.ts, which the build does not contain',
     ])
   })
+
+  it('only warns of a view naming a missing module in an app (budget: warn)', () => {
+    const dist = build(
+      entry,
+      { [entry]: 'shell' },
+      {
+        budget: {
+          startUp: null,
+          views: { home: { modules: ['src/ui/pages/gone.ts'], jsGzipBytes: 1 } },
+        },
+      }
+    )
+    const warnings: string[] = []
+    expect(checkUiBundle(dist, { budget: 'warn', warnings })).toEqual([])
+    expect(warnings).toEqual([
+      'view home names apps/web/src/ui/pages/gone.ts, which the build does not contain',
+    ])
+  })
 })
 
 describe('check-ui-bundle: nothing misplaced at start', () => {
@@ -425,6 +482,20 @@ describe('check-ui-bundle: nothing misplaced at start', () => {
   it('holds when the entry is the app’s and every start-up module is reached statically', () => {
     const dist = build(entry, { [entry]: 'shell' }, { chunks: shell([]), modules: graph })
     expect(checkUiBundle(dist)).toEqual([])
+  })
+
+  it('only warns of a lazy-only module or a plugin module at start in an app (budget: warn)', () => {
+    const lazy = build(
+      entry,
+      { [entry]: 'shell' },
+      { chunks: shell([{ id: editor, size: 10 }]), modules: graph }
+    )
+    const warnings: string[] = []
+    expect(checkUiBundle(lazy, { budget: 'warn', warnings })).toEqual([])
+    expect(warnings).toEqual([
+      `the start-up set carries 1 module(s) only a lazy import reaches: ${editor}`,
+      `the entry chunk carries 1 module(s) of installed plugins (keep the \`plugins\` group in vite.config.ts): ${editor}`,
+    ])
   })
 
   it('fails on a module only a lazy import reaches, and on a plugin module in the entry', () => {

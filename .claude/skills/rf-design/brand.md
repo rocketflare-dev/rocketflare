@@ -113,8 +113,10 @@ pnpm design:docs --contrast
 This checks the tokens with `brand.css` layered on, using the same pairs and floors as
 `tests/ui/contrast.test.ts`: text on every surface, the rail's text on the rail, its hover and its
 selection, each chart series on a panel, ink on the selection, and the flare on the sign-in panel.
-It prints each failing pair with its ratio. To fix a failure, move the tone's lightness and keep
-the hue. A brand colour too light for white text usually needs a darker shade for buttons and
+It prints each pair below its floor with its ratio and the floor. In an app these are warnings
+and the command exits 0 (the palette is the app's); in the kit repository they fail it. A token
+that is missing or not a colour fails everywhere. To fix a warning, move the tone's lightness and
+keep the hue. A brand colour too light for white text usually needs a darker shade for buttons and
 links, with the original kept for large surfaces.
 
 Show them a before and after for every tone you moved:
@@ -122,7 +124,8 @@ Show them a before and after for every tone you moved:
 | Token | Their colour | Adjusted | Why |
 |---|---|---|---|
 
-Re-run until it exits 0, then render the pages (`rf-design` §7). They judge the result in their own
+Re-run and fix the warnings you can. A warning you leave is the app's choice: tell the user which
+pairs stay below their floor and by how much, then render the pages (`rf-design` §7). They judge the result in their own
 style, and that, not the table, is when they say yes.
 
 ## Record it

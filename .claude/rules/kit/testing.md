@@ -92,6 +92,12 @@ the app's test file calls every suite and keeps no list. A seed that writes a un
 `composes` first (route conformance's `answer` and `restrictTo`). A pin of the kit's own makeup (a
 tool by name, the platform-read tables, a core prompt) is a kit-only test: when you loosen an app
 test, keep the kit's exact default pinned there (`tests/kit-only/app-tests-composition.test.ts`).
+The same holds for a default the app is meant to adjust (theme CSS, fonts, brand, nav labels and
+order, roles, copy, example code): an app test checks that the app's pieces AGREE (the toggle and
+the CSS name the same themes, a token is declared, a nav item's label is read from `ui/nav.ts`),
+never that they still hold the kit's values, and skips with a reason when the app removed the
+piece; the exact default is kit-only (`tests/kit-only/kit-look-pins.test.ts`,
+`app-config-defaults.test.ts`).
 
 **`pnpm test` is the one full test run** (`packages/kit-tools/bin/test.mjs`, the plan in
 `packages/kit-tools/src/gate/internal/test-plan.mjs`, unit-tested in `packages/kit-tools/tests/config/gate.test.ts`), and the `test` step of
@@ -287,7 +293,7 @@ with a plugin's tests and the host's plugin suite.
 
 `apps/web/tests/ui/setup.ts` (jest-dom). `renderWithProviders()` gives QueryClient + Auth + Ability + Router.
 The `ui` project resolves with Vite's `defaultClientConditions`, as the browser bundle does: without them `react-router` loads as CommonJS and an ESM importer (`react-router-dom`, which plugins still use) gets a second copy with its own context — `router-instance.test.tsx` holds it.
-Shallow component tests; mock `fetch` where needed, no MSW. `contrast.test.ts` gates the design tokens.
+Shallow component tests; mock `fetch` where needed, no MSW. `contrast.test.ts` checks the design tokens (a pair below its floor warns in an app; strict kit-only).
 Polling hooks (`agents-page`, `run-page`, `documents-page`): test the pure decision
 (`runPollInterval(status)` over `runOwesAnswer`, so a parked run polls NEVER), not `refetchInterval`
 with fake timers; `run-page` mounts inside `WebSocketProvider` with the `FakeSocket` to prove an

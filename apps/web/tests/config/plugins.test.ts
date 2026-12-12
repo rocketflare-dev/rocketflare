@@ -155,6 +155,9 @@ describe('public mounts', () => {
     expect(
       publicMountOptionIssues('orders', at, { bodyLimitBytes: MAX_PUBLIC_MOUNT_BODY_BYTES + 1 })[0]
     ).toMatch(/exceeds/)
+    // The ceiling is the app's: a raised one admits what the default refuses.
+    const big = { bodyLimitBytes: MAX_PUBLIC_MOUNT_BODY_BYTES * 2 }
+    expect(publicMountOptionIssues('orders', at, big, MAX_PUBLIC_MOUNT_BODY_BYTES * 2)).toEqual([])
     expect(publicMountOptionIssues('orders', at, { bodyLimitBytes: 0 })).toHaveLength(1)
     expect(publicMountOptionIssues('orders', at, { bodyLimitBytes: 1.5 })).toHaveLength(1)
   })
@@ -840,10 +843,11 @@ describe('installed plugins', () => {
     expect(serverPlugins.flatMap(p => uploadTargetIssues(p.shared.id, p.uploadTargets))).toEqual([])
   })
 
-  it('declares public-mount guards within the host ceilings', () => {
+  it('declares public-mount guards within the host ceilings (the app’s PUBLIC_BODY_MAX_BYTES)', () => {
+    const ceiling = loadConfig(createTestEnv()).PUBLIC_BODY_MAX_BYTES
     const issues = serverPlugins.flatMap(p =>
       (p.publicMounts ?? []).flatMap(([prefix, , options]) =>
-        publicMountOptionIssues(p.shared.id, prefix, options)
+        publicMountOptionIssues(p.shared.id, prefix, options, ceiling)
       )
     )
     expect(issues).toEqual([])
@@ -852,7 +856,11 @@ describe('installed plugins', () => {
   it('claims only well-formed public site hosts, forms and CSP sources', () => {
     const cfg = loadConfig(createTestEnv())
     expect(
-      publicSiteIssues(publicSiteClaims(serverPlugins, cfg), new URL(cfg.APP_URL).hostname)
+      publicSiteIssues(
+        publicSiteClaims(serverPlugins, cfg),
+        new URL(cfg.APP_URL).hostname,
+        cfg.PUBLIC_BODY_MAX_BYTES
+      )
     ).toEqual([])
   })
 

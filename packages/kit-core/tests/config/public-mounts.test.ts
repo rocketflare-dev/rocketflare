@@ -16,7 +16,11 @@ import { MemoryKV } from '@rocketflare/kit-platform-cloudflare/testing/internal/
 import type { PluginPublicMount } from '@rocketflare/kit-sdk/plugin-types'
 import type { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
-import { apiBodyLimit, MAX_JSON_BODY_BYTES } from '../../src/http/middleware/body-limit'
+import {
+  apiBodyLimit,
+  MAX_JSON_BODY_BYTES,
+  MAX_PUBLIC_MOUNT_BODY_BYTES,
+} from '../../src/http/middleware/body-limit'
 import { errorHandler } from '../../src/http/middleware/error-handler'
 import { platformMiddleware } from '../../src/http/middleware/platform'
 import {
@@ -208,5 +212,43 @@ describe('public mount body limit', () => {
       expect(res.status, path).toBe(413)
     }
     expect((await post('/api/hooks/plain', 'application/json', '{"a":1}')).status).toBe(200)
+  })
+})
+
+describe('the host ceiling on a public mount’s body (PUBLIC_BODY_MAX_BYTES)', () => {
+  const MIB = 1024 * 1024
+  /** The host app with the request's config carrying `ceiling` (or no config at all). */
+  function withCeiling(ceiling: number | undefined) {
+    const app = createRouter()
+    app.onError(errorHandler)
+    if (ceiling !== undefined)
+      app.use('*', (c, next) => {
+        c.set('config', { PUBLIC_BODY_MAX_BYTES: ceiling } as AppEnv['Variables']['config'])
+        return next()
+      })
+    const mounts: PluginPublicMount[] = [
+      ['/api/hooks/big', echoRouter(), { rateLimit: false, bodyLimitBytes: 16 * MIB }],
+    ]
+    app.use('/api/*', apiBodyLimit({ overrides: publicBodyLimitOverrides(mounts) }))
+    mountPublicRoutes(app, mounts)
+    return app
+  }
+  const post = (app: Hono<AppEnv>, bytes: number) =>
+    app.request('/api/hooks/big', { method: 'POST', body: 'x'.repeat(bytes) }, env())
+
+  it('defaults to 10 MiB: a mount declaring more is clamped there', async () => {
+    expect(MAX_PUBLIC_MOUNT_BODY_BYTES).toBe(10 * MIB)
+    for (const app of [withCeiling(undefined), withCeiling(MAX_PUBLIC_MOUNT_BODY_BYTES)]) {
+      expect((await post(app, 10 * MIB)).status).toBe(200)
+      expect((await post(app, 10 * MIB + 1)).status).toBe(413)
+    }
+  })
+
+  it('follows the app’s ceiling: a raised one admits a larger body, still under the mount’s own', async () => {
+    const raised = withCeiling(20 * MIB)
+    expect((await post(raised, 12 * MIB)).status).toBe(200)
+    expect((await post(raised, 16 * MIB + 1)).status).toBe(413)
+    const lowered = withCeiling(2 * MIB)
+    expect((await post(lowered, 2 * MIB + 1)).status).toBe(413)
   })
 })

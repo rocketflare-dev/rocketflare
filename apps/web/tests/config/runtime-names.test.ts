@@ -71,13 +71,15 @@ describe('the relay', () => {
 })
 
 describe('config defaults', () => {
-  it('name the app when the env sets no APP_NAME, EMAIL_FROM or APP_SLUG', () => {
+  it('name the app when the env sets no APP_NAME or APP_SLUG, and send from a mailbox', () => {
     const env = createTestEnv()
     const { APP_NAME: _name, EMAIL_FROM: _from, ...rest } = env as Record<string, unknown>
     const defaults = loadConfig({ ...rest })
     expect(defaults.APP_SLUG).toBe(BRAND.slug)
     expect(defaults.APP_NAME).toBe(BRAND.name)
-    expect(defaults.EMAIL_FROM).toBe(`${BRAND.name} <noreply@example.com>`)
+    // The sender is the app's to choose (`src/config.ts`): a mailbox, bare or with a display name.
+    // The kit's own default is pinned kit-only (`tests/kit-only/app-config-defaults.test.ts`).
+    expect(defaults.EMAIL_FROM).toMatch(/^(?:[^<>]+ <[^\s@<>]+@[^\s@<>]+>|[^\s@<>]+@[^\s@<>]+)$/)
   })
 
   it('come from the app’s brand file, so the names it shows and runs under are one decision', () => {

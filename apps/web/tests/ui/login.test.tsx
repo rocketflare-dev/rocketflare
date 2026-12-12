@@ -1,9 +1,12 @@
+import { roleLabelIn } from '@rocketflare/kit-contracts/registry/roles'
+import { devAccountLabel } from '@rocketflare/kit-ui/components/identity/dev-account-label'
 import { useToastStore } from '@rocketflare/kit-ui/components/shared'
 import { overrideHardNavigateForTests } from '@rocketflare/kit-ui/navigation/navigation'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { Route, Routes, useLocation } from 'react-router'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { BRAND } from '@/brand'
+import { kitUi } from '@/ui/kit'
 import Login, { LOGIN_ERROR_COPY } from '@/ui/pages/Login'
 import {
   makeSession,
@@ -56,7 +59,10 @@ describe('Login', () => {
     ).not.toBeInTheDocument()
     expect(screen.getByLabelText('Email address')).toBeInTheDocument()
     expect(screen.getByText('Dev quick login')).toBeInTheDocument()
-    for (const label of ['Owner', 'Admin', 'Member', 'Global admin']) {
+    // One button per seeded account, named by the app's label for its role.
+    const roleLabel = (role: string) => roleLabelIn(kitUi.contracts.roles, role)
+    for (const account of kitUi.devAccounts) {
+      const label = devAccountLabel(account, roleLabel)
       expect(screen.getByRole('button', { name: label })).toBeInTheDocument()
     }
   })

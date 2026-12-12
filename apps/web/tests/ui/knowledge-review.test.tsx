@@ -7,8 +7,11 @@
  */
 
 import SideNav from '@rocketflare/kit-ui/components/shell/SideNav'
+import { KIT_NAV } from '@rocketflare/kit-ui/navigation/kit-nav'
+import { isNavGroup } from '@rocketflare/kit-ui/navigation/nav-config'
 import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { NAV } from '@/ui/nav'
 import DocumentsPage from '@/ui/pages/documents/DocumentsPage'
 import { withoutRepeatedConflicts } from '@/ui/pages/documents/ReviewList'
 import {
@@ -109,6 +112,15 @@ const COUNT = { items: [ITEMS[0]], pagination: { page: 1, pageSize: 1, total: 3,
 
 const ON = makeSession({ features: ['knowledge-facts'] })
 
+/**
+ * The kit's Knowledge item as the app's nav (`ui/nav.ts`) labels it: an app may relabel it
+ * (`{ ...KIT_NAV.knowledge, label: … }`) or drop it, which takes the badge with it.
+ */
+const KNOWLEDGE_LABEL = NAV.flatMap(n => (isNavGroup(n) ? n.items : [n])).find(
+  item => item.to === KIT_NAV.knowledge.to
+)?.label
+const knowledgeLink = new RegExp((KNOWLEDGE_LABEL ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+
 function stub(routes: RouteTable = {}) {
   return stubFetch({
     '/api/health': { status: 'ok', version: '1.2.3', env: 'staging' },
@@ -126,26 +138,29 @@ const knowledgeCalls = (fetchMock: ReturnType<typeof stub>) =>
 
 afterEach(() => vi.unstubAllGlobals())
 
-describe('the Knowledge nav badge', () => {
-  it('counts MY open items, from the review list’s total', async () => {
-    const fetchMock = stub()
-    renderWithProviders(<SideNav />, { session: ON })
-    const link = await screen.findByRole('link', { name: /Knowledge/ })
-    await waitFor(() => expect(within(link).getByText('3')).toBeInTheDocument())
-    expect(within(link).getByText('3 waiting for you')).toBeInTheDocument()
-    const url = String(knowledgeCalls(fetchMock)[0]?.[0])
-    expect(url).toContain('mine=true')
-    expect(url).toContain('pageSize=1')
-  })
+describe.skipIf(!KNOWLEDGE_LABEL)(
+  `the Knowledge nav badge${KNOWLEDGE_LABEL ? '' : ' (skipped: ui/nav.ts has no Knowledge item)'}`,
+  () => {
+    it('counts MY open items, from the review list’s total', async () => {
+      const fetchMock = stub()
+      renderWithProviders(<SideNav />, { session: ON })
+      const link = await screen.findByRole('link', { name: knowledgeLink })
+      await waitFor(() => expect(within(link).getByText('3')).toBeInTheDocument())
+      expect(within(link).getByText('3 waiting for you')).toBeInTheDocument()
+      const url = String(knowledgeCalls(fetchMock)[0]?.[0])
+      expect(url).toContain('mine=true')
+      expect(url).toContain('pageSize=1')
+    })
 
-  it('is absent, and never asked for, without the feature', async () => {
-    const fetchMock = stub()
-    renderWithProviders(<SideNav />, { session: makeSession() })
-    const link = await screen.findByRole('link', { name: /Knowledge/ })
-    expect(within(link).queryByText('3')).not.toBeInTheDocument()
-    expect(knowledgeCalls(fetchMock)).toEqual([])
-  })
-})
+    it('is absent, and never asked for, without the feature', async () => {
+      const fetchMock = stub()
+      renderWithProviders(<SideNav />, { session: makeSession() })
+      const link = await screen.findByRole('link', { name: knowledgeLink })
+      expect(within(link).queryByText('3')).not.toBeInTheDocument()
+      expect(knowledgeCalls(fetchMock)).toEqual([])
+    })
+  }
+)
 
 describe('the To review view on the Knowledge page', () => {
   it('without the feature: no view switch, no request', async () => {

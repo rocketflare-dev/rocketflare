@@ -26,6 +26,7 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { searchOrganisation } from '@rocketflare/kit-testkit/fixtures/knowledge-facts'
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { SUBMIT_SUMMARY_TOOL } from '@/api/services/agents/examples/summarize-text'
 import { agentDirectory } from '@/api/services/agents/registry'
 import { agentRunEffects, agentRuns, aiUsage } from '@/db/schema'
 import { kit } from '@/kit'
@@ -42,7 +43,7 @@ const db = setupTestDatabase()
 const TOOL_TURN = {
   toolUses: [
     {
-      name: 'submit_summary',
+      name: SUBMIT_SUMMARY_TOOL,
       input: { summary: 'Volcanoes are mountains that erupt.', keyPoints: ['Erupt', 'Mountains'] },
     },
   ],
@@ -159,7 +160,8 @@ describe('AgentRunWorkflow', () => {
       name: 'fake-model',
       kind: 'model',
       toolCallId: expect.stringMatching(/^model:0\.[0-9a-f]{8}:1$/),
-      input: { tool: 'submit_summary', messages: 1, tools: 1, maxTokens: 2048 },
+      // The output cap is the agent's to choose (the example passes the resolved model's).
+      input: { tool: SUBMIT_SUMMARY_TOOL, messages: 1, tools: 1, maxTokens: expect.any(Number) },
     })
     // The answer's SHAPE, never its text.
     expect(events.find(e => e.type === 'tool.end')?.data).toMatchObject({
@@ -170,7 +172,7 @@ describe('AgentRunWorkflow', () => {
       result: {
         model: 'fake-model',
         stopReason: 'tool_use',
-        toolCalls: ['submit_summary'],
+        toolCalls: [SUBMIT_SUMMARY_TOOL],
         answer: { summary: '35 chars', keyPoints: '2 items' },
       },
     })
@@ -178,11 +180,11 @@ describe('AgentRunWorkflow', () => {
       text: 'Volcanoes are mountains that erupt.',
     })
 
-    // The model was asked with the registry prompt (style interpolated) and a forced tool choice.
+    // The model was asked with a system prompt and a forced tool choice. The prompt's wording is
+    // the app's (Settings → Prompts may override it), so only its presence is held here.
     const params: ChatParams | undefined = client.calls[0]
-    expect(String(params?.system)).toContain(`working for ${tenant.name}`)
-    expect(String(params?.system)).toContain('(bullets)')
-    expect(params?.toolChoice).toEqual({ type: 'tool', name: 'submit_summary' })
+    expect(String(params?.system ?? '').trim()).not.toBe('')
+    expect(params?.toolChoice).toEqual({ type: 'tool', name: SUBMIT_SUMMARY_TOOL })
 
     const ledger = await db.select().from(aiUsage).where(eq(aiUsage.tenantId, tenant.id))
     expect(ledger).toHaveLength(1)

@@ -31,6 +31,11 @@
  * - **Nothing misplaced at start**: no module in a start-up chunk that only a lazy import
  *   reaches (a lazy page's code every visit would pay for), and no installed plugin's module in
  *   the entry chunk (the `plugins` group in `vite.config.ts` gives them their own).
+ *
+ * In an app, chunk discipline (a heavy library in the entry, the run workspace not its own chunk,
+ * nothing misplaced at start) only WARNS too, as the ceilings do: it makes a first visit slower,
+ * not the app broken. Protobuf in the browser, not exactly one entry, a second copy of a shared
+ * library and a missing or stale build report fail everywhere.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -249,6 +254,13 @@ export function checkUiBundle(dist, { runPage = true, budget = 'fail', warnings 
   const chunks = readdirSync(assets).filter(f => f.endsWith('.js'))
   const read = f => readFileSync(path.join(assets, f), 'utf8')
   const problems = []
+  // What the app decides is a problem in the kit repository and a warning in an app (`budget`):
+  // the ceilings, a stale budget view, and chunk discipline (a heavy library in the entry, the run
+  // workspace folded into another chunk, a lazy-only module at start, a plugin in the entry) — a
+  // slower first visit, not a broken one. What breaks the bundle stays a problem everywhere:
+  // protobuf in the browser, not exactly one entry, a second copy of a shared library, and a
+  // missing or stale build report.
+  const appWarns = budget === 'warn' ? warnings : problems
 
   // The entry is the module script `index.html` loads — not "the `index-*` chunk": Rollup names a
   // shared chunk after its own entry module, so a dependency whose entry file is `index.js`
@@ -264,13 +276,13 @@ export function checkUiBundle(dist, { runPage = true, budget = 'fail', warnings 
   else {
     const source = read(entry[0])
     for (const needle of EAGER_FORBIDDEN) {
-      if (source.includes(needle)) problems.push(`the eager entry chunk carries ${needle}`)
+      if (source.includes(needle)) appWarns.push(`the eager entry chunk carries ${needle}`)
     }
   }
   // The run workspace is reached from a notification by people who may never open any other AI
   // surface, so the shell must not pay for it.
   if (runPage && chunks.filter(f => f.startsWith('RunPage-')).length !== 1) {
-    problems.push('the run workspace is not its own lazy chunk (RunPage-*.js)')
+    appWarns.push('the run workspace is not its own lazy chunk (RunPage-*.js)')
   }
   for (const file of chunks) {
     const source = read(file)
@@ -287,20 +299,16 @@ export function checkUiBundle(dist, { runPage = true, budget = 'fail', warnings 
       problems.push(`${roots.length} copies of ${lib} in the bundle: ${roots.join(', ')}`)
     }
   }
-  // A ceiling crossed is a problem in the kit repository and a warning in an app (`budget`): the
-  // ceilings are the app's to set, and a few hundred bytes over one is a prompt to look, not a
-  // broken build. What is misplaced (a lazy-only module at start, a plugin in the entry, a second
-  // copy of a library) stays a problem everywhere.
-  const overBudget = budget === 'warn' ? warnings : problems
+  // The ceilings are the app's to set, and a few hundred bytes over one is a prompt to look. A
+  // view naming a module the build lacks is the budget's own entry gone stale (the app moved or
+  // removed the page). Both go to `appWarns`.
   const over = (label, measured, ceiling) => {
     if (!ceiling) return
     if (ceiling.files !== undefined && measured.files > ceiling.files) {
-      overBudget.push(
-        `${label} loads ${measured.files} files, above its ceiling of ${ceiling.files}`
-      )
+      appWarns.push(`${label} loads ${measured.files} files, above its ceiling of ${ceiling.files}`)
     }
     if (ceiling.jsGzipBytes !== undefined && measured.kitGzipBytes > ceiling.jsGzipBytes) {
-      overBudget.push(
+      appWarns.push(
         `${label} loads ${measured.kitGzipBytes} gzip bytes of JavaScript, above its ceiling of ${ceiling.jsGzipBytes}`
       )
     }
@@ -308,18 +316,18 @@ export function checkUiBundle(dist, { runPage = true, budget = 'fail', warnings 
   const some = ids =>
     `${ids.slice(0, 5).join(', ')}${ids.length > 5 ? `, and ${ids.length - 5} more` : ''}`
   if (m.lazyOnly.length > 0) {
-    problems.push(
+    appWarns.push(
       `the start-up set carries ${m.lazyOnly.length} module(s) only a lazy import reaches: ${some(m.lazyOnly)}`
     )
   }
   if (m.pluginsInEntry.length > 0) {
-    problems.push(
+    appWarns.push(
       `the entry chunk carries ${m.pluginsInEntry.length} module(s) of installed plugins (keep the \`plugins\` group in vite.config.ts): ${some(m.pluginsInEntry)}`
     )
   }
   over('the start-up set (what index.html loads)', m.startUp, m.budget.startUp)
   for (const [name, view] of Object.entries(m.views)) {
-    if (view.problem) problems.push(view.problem)
+    if (view.problem) appWarns.push(view.problem)
     else over(`the ${name} view, beyond the start-up set,`, view, m.budget.views[name])
   }
   return problems
@@ -366,7 +374,11 @@ if (isEntry(import.meta.url)) {
   for (const l of describeUiBundle(measureUiBundle(DIST))) console.log(`  ${l}`)
   for (const w of warnings) {
     console.log(
-      `  ⚠ ${w}: the ceiling is this app's (startUp / views in apps/web/vite.config.ts). Look at what reached start-up before raising it with a reason`
+      w.startsWith('view ')
+        ? `  ⚠ ${w}: the view is this app's (views in apps/web/vite.config.ts). Point it at the page's module, or remove it`
+        : w.includes('above its ceiling')
+          ? `  ⚠ ${w}: the ceiling is this app's (startUp / views in apps/web/vite.config.ts). Look at what reached start-up before raising it with a reason`
+          : `  ⚠ ${w}: chunk discipline (.claude/rules/kit/ui.md). Every first visit pays for it; move the import behind a lazy one`
     )
   }
 }

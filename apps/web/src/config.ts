@@ -27,6 +27,10 @@ const slices = [
     APP_SLUG: BRAND.slug,
     APP_NAME: BRAND.name,
     EMAIL_FROM: `${BRAND.name} <noreply@example.com>`,
+    // The host ceiling on a plugin public mount's or public site form's body (413 above it): the
+    // app's to raise for a protocol that needs more (a SCIM bulk request, a signed SAML POST);
+    // `PUBLIC_BODY_MAX_BYTES` in `[vars]` overrides it per deployment.
+    PUBLIC_BODY_MAX_BYTES: 10 * 1024 * 1024,
     // The roles `OIDC_ROLE_MAP` may map to: the app's, its added ones included.
     idpRoles: contracts.roles,
   }),

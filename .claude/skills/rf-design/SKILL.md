@@ -152,7 +152,7 @@ time:
 
 They may give you a pasted image, a website address or a brand-guide PDF. You borrow the palette
 and the type feel, never their logo or font files. You write `docs/design/brand.css` and nudge it
-until it passes the kit's contrast floors. No brand yet is fine: the kit's neutral look stands,
+toward the kit's contrast floors; a pair left below one is a warning the user accepts, told. No brand yet is fine: the kit's neutral look stands,
 and `/rf-design --brand <file>` adds one later. Density, tone and shape still get an answer.
 
 ## 5. Write it down

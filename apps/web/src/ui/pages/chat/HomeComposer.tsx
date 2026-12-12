@@ -26,7 +26,8 @@ const TEMPLATES = [
 /** Asked when every document title is machine-made (\"Summary 2026-09-17 08:31\"). */
 const GENERIC_PROMPT = 'What is in our newest documents?'
 
-const TITLE_MAX = 40
+/** The longest a document title runs inside a suggested prompt; a longer one is cut with `…`. */
+export const TITLE_MAX = 40
 
 /**
  * A title fit to read inside a prompt, or `null` when it is machine-made: the file extension and

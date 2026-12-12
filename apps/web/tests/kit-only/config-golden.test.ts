@@ -21,7 +21,8 @@
  * exactly that key's entries; and for `NO_INDEX` (the response-headers seam), the same; and for
  * `ALLOWED_EMAIL_DOMAINS` (the email-domain fence), the same; and for `AI_IMAGE_MAX_BYTES` (image
  * content blocks), the same; and for `AI_IMAGE_MAX_TOTAL_BYTES` (the per-call image cap), the
- * same; and for `DATA_JURISDICTION` (the storage jurisdiction, blank in both tomls), the same.
+ * same; and for `DATA_JURISDICTION` (the storage jurisdiction, blank in both tomls), the same; and for
+ * `PUBLIC_BODY_MAX_BYTES` (the host ceiling on a public body), the same.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -109,6 +110,7 @@ const VALID: Record<string, string> = {
   MAX_OWNED_TENANTS_PER_USER: '3',
   INVITATION_EMAILS_PER_USER_PER_DAY: '20',
   INVITATION_EMAILS_PER_TENANT_PER_DAY: '40',
+  PUBLIC_BODY_MAX_BYTES: '20971520',
   MCP_GRANT_IDLE_DAYS: '5',
   MCP_GRANT_MAX_DAYS: '15',
   MCP_CALL_RETENTION_DAYS: '25',
@@ -205,6 +207,7 @@ const INVALID_STRINGS: Record<string, string[]> = {
   MAX_OWNED_TENANTS_PER_USER: ['0'],
   INVITATION_EMAILS_PER_USER_PER_DAY: ['0'],
   INVITATION_EMAILS_PER_TENANT_PER_DAY: ['0'],
+  PUBLIC_BODY_MAX_BYTES: ['0'],
   MCP_GRANT_IDLE_DAYS: ['0'],
   MCP_GRANT_MAX_DAYS: ['0'],
   MCP_CALL_RETENTION_DAYS: ['0'],

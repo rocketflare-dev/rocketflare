@@ -35,7 +35,7 @@ import type { MountedRouter } from '../lazy-router'
 import { loadOnce } from '../load-once'
 import { createRouter } from '../router'
 import type { AppContext, AppEnv, AppVariables } from '../types'
-import { MAX_PUBLIC_MOUNT_BODY_BYTES } from './body-limit'
+import { publicBodyCeiling } from './body-limit'
 import { deferOrAwait } from './database'
 import { errorHandler, notFoundHandler } from './error-handler'
 import type {
@@ -226,7 +226,7 @@ async function answerForm(
   const limit = bodyLimit({
     maxSize: Math.min(
       Math.max(0, form.bodyLimitBytes ?? DEFAULT_PUBLIC_FORM_BODY_BYTES),
-      MAX_PUBLIC_MOUNT_BODY_BYTES
+      publicBodyCeiling(c)
     ),
     onError: tooLarge => tooLarge.text('Payload Too Large', 413),
   })

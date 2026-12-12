@@ -1367,7 +1367,10 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
 
 - **Design tokens (D20)**: two DaisyUI themes in `shared/theme-tokens.css` (read by `ui/index.css`
   and by public-site stylesheets) and the semantic tokens in the two `[data-theme]` blocks of
-  `ui/theme.css`; colour literals live nowhere else, and `contrast.test.ts` gates both files.
+  `ui/theme.css`; colour literals live nowhere else, and `contrast.test.ts` checks both files
+  against the WCAG floors. In an app a pair below its floor is a printed warning (the palette is
+  the app's; a missing token still fails); the kit's own tokens are held to every floor strictly
+  in `tests/kit-only/kit-look-pins.test.ts`.
   **The stylesheet is four files**: `ui/index.css` is the app's entry and imports, in this order,
   `../shared/theme-tokens.css` (the brand), `./theme.css` (the tokens) and `./styles/kit.css`
   (the kit's structure and primitives, with its own `@source` lines for the kit's folders and
@@ -1379,12 +1382,17 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   built from DaisyUI's colours; `kit.css` opens with those fallbacks in a zero-specificity
   `:where(:root)` block, so the app's `[data-theme]` blocks always win and a token a theme leaves
   out degrades instead of breaking. `tests/ui/kit-tokens.test.ts` holds the list, the block and
-  `theme.css` in step, and holds the fallbacks alone to the contrast floors.
+  `theme.css` in step, and the order of `index.css`'s imports (an app may add its own, a font); it
+  holds the fallbacks alone to the contrast floors only while `theme.css` leaves a token to its
+  fallback. The kit's exact import list and its fallbacks under the kit's brand are pinned
+  kit-only (`tests/kit-only/kit-look-pins.test.ts`).
   **The theme names are fixed**: `rocketflare-light` and `rocketflare-dark` in every app, like a
   role name. `THEMES` (`packages/kit-ui/src/components/shell/ThemeToggle.tsx`) is the list; the rename, `--colour` and
   `design:docs --adopt-default-look` keep the names; `tests/config/theme-names.test.ts` holds the
-  other four files that name them (`index.html`, `public/assets/theme-init.js`, `theme.css`,
-  `theme-tokens.css`) to it and fails on a sixth. A saved `localStorage['theme']` naming any
+  files that name them (`index.html`, `public/assets/theme-init.js`, `theme.css`,
+  `theme-tokens.css`) to it, lets any other file of the app's `src/` name one (an override in
+  `ui/index.css`), and fails a name outside `THEMES` or a kit package file naming one. That the
+  kit's own five files are the only ones is kit-only (`tests/kit-only/kit-look-pins.test.ts`). A saved `localStorage['theme']` naming any
   other theme falls back to the OS preference, and the toggle then saves a fixed name.
   The default look is ember: a warm rust hue (35) with quiet neutrals, IBM Plex Sans, and the
   logo's gold as the flare. It is a tinted shell on ONE hue at low chroma, a default any brand
@@ -1530,8 +1538,8 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   goes in `docs/design/brand.css`, written in the token files' own block shapes (`@theme`,
   `@plugin "daisyui/theme"`, `[data-theme]`, matched by the `-light`/`-dark` suffix) and holding
   only what it changes. `packages/kit-tools/src/design/brand.mjs` layers it per property over `theme-tokens.css`
-  and `theme.css`: the pages' stylesheet, `--contrast` (the gate's floors, failing pairs printed per
-  theme) and `--apply-brand` (writes each property into whichever file defines it, plus
+  and `theme.css`: the pages' stylesheet, `--contrast` (the gate's floors, pairs below them printed per
+  theme; warnings and exit 0 in an app, exit 1 in the kit repository) and `--apply-brand` (writes each property into whichever file defines it, plus
   `<meta name="theme-color">`) all read that one result, and each warns about a derived tone
   (`--focus-ring`, `--surface-active`, `--tone-*`, `--rail-active`, `--rail-focus-ring`,
   `--selection-surface`) that a changed colour left at the kit's value. A brand may set any token
@@ -1621,7 +1629,8 @@ footnotes, task lists or reference-style links. It inlines only SVGs under `docs
 and a brand font is linked from Google Fonts whenever it is not a known system font, without
 checking that Google serves it. A hue turn keeps lightness, not WCAG luminance: the light
 `--color-primary` on `--surface-active` falls just under 4.5:1 for hues near 165–210 (cyan), which
-the contrast gate catches and a brand.css nudge fixes. `--adopt-default-look` never ports the new
+the contrast check reports (`--contrast`, and the app's tests: a warning in an app, a failure in
+the kit repository) and a brand.css nudge fixes. `--adopt-default-look` never ports the new
 look's components (they arrive with the upgrade's patch) and never writes a font import or
 dependency: it names them, and a family outside `@fontsource` gets a guessed package name.
 `--add-missing-tokens` derives a value by its nearest colour, so a token with no near relative in
@@ -4139,7 +4148,9 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   window in a bucket named after the prefix — default 120 / 60 s, `rateLimit: false` to opt out
   (a webhook sender with fixed IPs that batches), a no-op without `RATE_LIMIT_KV` like every kit
   limit — and the body cap, chosen at middleware step 5 before any parsing: 1 MB unless the
-  mount declares `bodyLimitBytes` (≤ 10 MB; the config test refuses more), which then replaces
+  mount declares `bodyLimitBytes` (≤ the app's host ceiling, `PUBLIC_BODY_MAX_BYTES`: 10 MiB unless
+  the app's `src/config.ts` or the var raises it; the config test refuses more and the host clamps
+  to it), which then replaces
   it beneath that prefix for every content type, so a ~200 KB SAML form POST or a SCIM bulk body
   is neither refused nor unbounded. Both are the optional third tuple element,
   `[prefix, router, { rateLimit?, bodyLimitBytes? }]`; a path is throttled by the longest public
@@ -4185,7 +4196,7 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   then serve it once more while a fresh read runs in `waitUntil` (up to 30× the age; older is
   awaited): the generation read leaves the hot path, and a publish shows within about that window. A cacheable request reaches the router without `Cookie` or `Authorization`, so a cached site is anonymous. Only a 200 with no `Set-Cookie`, and with no `Vary` beyond `Accept-Encoding` and the `cache.variantHeaders` of a request that has a variant, is stored, and HEAD is
   served from the GET entry. A form POST bypasses the cache and has its own body limit (default
-  64 KiB, at most `MAX_PUBLIC_MOUNT_BODY_BYTES`) and rate-limit bucket. Two plugins claiming one
+  64 KiB, at most the app's `PUBLIC_BODY_MAX_BYTES`) and rate-limit bucket. Two plugins claiming one
   host, or a claim on `APP_URL`'s host, fail the gate (`publicSiteIssues`); at runtime the claim is
   ignored and logged. A site host always gets the strict public CSP from
   `packages/kit-core/src/http/middleware/security-headers.ts`, on hits and misses alike: no script, frame, connection or

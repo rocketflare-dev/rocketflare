@@ -262,6 +262,27 @@ describe('brand.css', () => {
 })
 
 describe('--contrast', () => {
+  /** Make the copied root the kit repository (`.rocketflare.json` `app: null`): strict there. */
+  const asKit = () => writeFileSync(path.join(root, '.rocketflare.json'), '{ "app": null }\n')
+  /** Make it an app (`app` set): a pair below its floor only warns. */
+  const asApp = () =>
+    writeFileSync(path.join(root, '.rocketflare.json'), '{ "app": { "slug": "acme" } }\n')
+  const BAD_BRAND =
+    '[data-theme="z-dark"] {\n  --text-muted: #3f3f46;\n}\n@plugin "daisyui/theme" { name: "z-light"; --color-primary: #93c5fd; }\n'
+
+  it('in an app, warns of a pair below its floor and exits 0', () => {
+    asApp()
+    write('brand.css', BAD_BRAND)
+    const r = run('--contrast')
+    expect(r.status, r.stdout).toBe(0)
+    expect(r.stdout).toMatch(
+      /light \(\S+\): \d+ below its floor \(warnings: the palette is the app's\)/
+    )
+    expect(r.stdout).toMatch(
+      /--color-primary #93c5fd on --surface-panel .+: \d\.\d\d:1, minimum 4\.5:1/
+    )
+  })
+
   it("passes on the app's own tokens", () => {
     const r = run('--contrast')
     expect(r.status, r.stdout).toBe(0)
@@ -270,6 +291,7 @@ describe('--contrast', () => {
   })
 
   it("follows a token written as a var() alias of the copy's own token, per theme", () => {
+    asKit()
     const own = ownTokens()
     const theme = path.join(root, 'apps/web/src/ui/theme.css')
     const alias = (navy: string) =>
@@ -292,11 +314,9 @@ describe('--contrast', () => {
     expect(bad.stdout).toMatch(/dark \(\S+\): all \d+ pairs pass/)
   })
 
-  it('fails on a bad brand, naming the pair, its ratio and the minimum, per theme', () => {
-    write(
-      'brand.css',
-      '[data-theme="z-dark"] {\n  --text-muted: #3f3f46;\n}\n@plugin "daisyui/theme" { name: "z-light"; --color-primary: #93c5fd; }\n'
-    )
+  it('fails on a bad brand in the kit repository, naming the pair, its ratio and the minimum, per theme', () => {
+    asKit()
+    write('brand.css', BAD_BRAND)
     const r = run('--contrast')
     expect(r.status).toBe(1)
     expect(r.stdout).toMatch(/light \(\S+\): \d+ failing/)

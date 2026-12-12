@@ -34,12 +34,12 @@ describe('devAccounts', () => {
 
   it('labels each tenant account by its role label, and the platform account "Global admin"', () => {
     const label = (role: string) => roleLabelIn(kitUi.contracts.roles, role)
-    expect(ACME.map(a => devAccountLabel(a, label))).toEqual([
-      'Owner',
-      'Admin',
-      'Member',
-      'Global admin',
-    ])
+    expect(ACME.map(a => devAccountLabel(a, label))).toEqual(
+      ACME.map(a => (a.isGlobalAdmin ? 'Global admin' : label(a.role ?? '')))
+    )
+    // A label, never the raw key: the app's roles name every seeded role.
+    for (const a of ACME.filter(a => !a.isGlobalAdmin))
+      expect(devAccountLabel(a, label), a.email).not.toBe(a.role)
   })
 
   it('allows exactly the listed addresses, case-insensitively', () => {
