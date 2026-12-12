@@ -20,7 +20,7 @@ import { useAppInfo } from '../../hooks/useAppInfo'
 import { useBooleanPreference } from '../../hooks/useLocalStoragePreference'
 import { type NavBadges, useNavBadges } from '../../hooks/useNavBadges'
 import { useNavGuard } from '../../hooks/useNavGuard'
-import { useKitUi } from '../../kit-ui'
+import { useBrand, useKitUi } from '../../kit-ui'
 import {
   activeNavTarget,
   filterNavConfig,
@@ -309,6 +309,7 @@ function NestedNavItem({
 
 export default function SideNav({ items, footer, forceCollapsed }: SideNavProps) {
   const kitUi = useKitUi()
+  const { NavBrand } = useBrand()
   const location = useLocation()
   const canAccess = useNavGuard()
   const { name, version } = useAppInfo()
@@ -588,9 +589,15 @@ export default function SideNav({ items, footer, forceCollapsed }: SideNavProps)
         className={`app-nav-brand hidden lg:flex items-center gap-2.5 h-14 px-4 ${isCollapsed ? 'justify-center' : ''}`}
       >
         <Link to="/" className="flex items-center gap-2.5 truncate" aria-label={name}>
-          <LogoMark />
-          {!isCollapsed && (
-            <span className="text-[15px] font-semibold tracking-tight truncate">{name}</span>
+          {NavBrand ? (
+            <NavBrand collapsed={isCollapsed} name={name} />
+          ) : (
+            <>
+              <LogoMark />
+              {!isCollapsed && (
+                <span className="text-[15px] font-semibold tracking-tight truncate">{name}</span>
+              )}
+            </>
           )}
         </Link>
       </div>

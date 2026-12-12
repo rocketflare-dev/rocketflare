@@ -1463,6 +1463,11 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   deployment's name, tagline and panel art) and `@rocketflare/kit-ui/components/shell/ThemeToggle`.
   The pages stay the kit's; the frame is set once in `ui/brand/index.ts`.
   `brand.authHeaderTagline: true` puts the tagline beside the name in the kit frame's header.
+- **The side nav's brand row is the app's to replace too**: `brand.NavBrand`
+  (`ComponentType<{ collapsed, name }>`) renders inside the row's link in place of `LogoMark` and
+  the name, told whether the rail is collapsed (a mark with another drawing for the rail) and
+  handed the app's name. The link keeps that name as its accessible label, so the row may render
+  no text (a logo that already spells the name). Unset, the kit's row.
 - **Branding is deployment configuration** (`@rocketflare/kit-contracts/branding`): the name, the sign-in
   tagline, the panel art and the mark are `[vars]` — `APP_NAME`, `APP_TAGLINE`, `LOGIN_PANEL_ART`
   (`rocket|type|none`), `APP_LOGO_URL`, `APP_FAVICON_URL` — read through `loadConfig` and served by the

@@ -33,7 +33,9 @@ a dependency of the app: install it in a scratch directory outside the repositor
   strictly in `tests/kit-only/kit-look-pins.test.ts`
 - The brand is the app's: `src/brand.ts` (name, tagline, dev-account domain; plain data the seed
   reads too) and `ui/brand/` (the mark, the sign-in drawing), handed in as `createKitUi({ brand })`.
-  Kit components read it through `useBrand()` and never name a brand value
+  Kit components read it through `useBrand()` and never name a brand value. The brand's
+  components replace kit chrome without editing it: `AuthFrame` (the sign-in frame) and
+  `NavBrand` (the side nav's brand row, `{ collapsed, name }`)
 - The stylesheet: `ui/index.css` is the app's entry — it imports `theme-tokens.css`, `theme.css`,
   then the kit's `packages/kit-ui/src/styles/kit.css`, in that order (the tokens before the kit's rules; an
   `@import` after a rule is refused) — and an app's own rule goes at its end. `kit.css` holds the
