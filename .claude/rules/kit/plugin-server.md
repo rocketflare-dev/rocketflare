@@ -89,6 +89,11 @@ Paths below are under `apps/web/src/`; the reference plugin's engine is
   covers (`account_exists`), and a `BOOTSTRAP_ADMIN_EMAILS` address is refused always. A
   suspended tenant answers 403 `tenant_suspended` from every tenant-taking method. `loginMethods` `startPath` must be under `/api/hooks/<id>/`. Semantics
   (leaver vs block, `single` mode, error codes): `rf-plugin/reference.md` § Identity and SSO.
+- **An auth flow's own state (an OAuth connect's state, PKCE verifier, return path) is a flow
+  cookie**: `setFlowCookie(cookieJar(c), '__Host-<id>_<name>', value)`, then `readFlowCookie` /
+  `clearFlowCookie` on the callback (`@rocketflare/kit-sdk/http`). The name must start
+  `__Host-<id>_` (your unit's id): another unit's prefix, a bare name and the kit's session and
+  OAuth-state cookies throw, and the jar reads no other cookie. `docs/CONCEPTS.md` §16.
 - **`ssoPolicy`** answers `{ required: true, methodId }` only for a domain your connection proved; a
   throw fails CLOSED. A plugin with several tenants' connections sets `connectionId` on the answer
   and passes the same id to `signIn`, or another tenant's connection satisfies the claim. Set

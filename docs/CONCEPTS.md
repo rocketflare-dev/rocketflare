@@ -4419,8 +4419,13 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
 - **A unit's own auth flow cookie (`@rocketflare/kit-sdk/http`)**: `cookieJar(c)`,
   `setFlowCookie(jar, name, value)`, `readFlowCookie(jar, name)` and `clearFlowCookie(jar, name)`
   hold an OAuth connect's state, PKCE verifier and return path in the 10-minute HttpOnly,
-  SameSite=Lax cookie the kit's own sign-in uses. Name it `__Host-<unit id>_…`; on a local http
-  app the jar writes it under the port's dev name, without `Secure`.
+  SameSite=Lax cookie the kit's own sign-in uses. The name must be `__Host-<unit id>_…` (the
+  unit whose mount answered, a public or outside mount included): the helpers throw on another
+  unit's prefix, a bare name and the kit's `__Host-session` and `__Host-oauth_state`, and the jar
+  itself (`UnitCookieJar`) reads, writes and clears only the unit's own names, so a unit never
+  reads the session cookie's value. A core route (no unit stamped) gets no jar. kit-core's own
+  `cookieJar` and helpers, which the kit's sign-in uses, are unscoped. On a local http app the jar
+  writes the cookie under the port's dev name, without `Secure`.
 - **Framing a response (`ctx.embeddable(contentType)`)**: a plugin route that has proved its body
   is an `EMBEDDABLE_MIME_TYPES` type (PDF) or an `EMBEDDABLE_IMAGE_MIME_TYPES` raster image (PNG,
   JPEG, GIF, WebP — never SVG; an attachment preview) — from its own row, never the request — lets a

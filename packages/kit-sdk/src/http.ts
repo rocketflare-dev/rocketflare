@@ -64,6 +64,15 @@ import { createRouter } from '@rocketflare/kit-core/http/router'
 import type { AppContext, AppEnv } from '@rocketflare/kit-core/http/types'
 import { validate } from '@rocketflare/kit-core/http/validate'
 import { apiKeyIdOf } from '@rocketflare/kit-core/identity/api-keys/internal/api-key-session'
+import {
+  type CookieJar as CoreCookieJar,
+  clearFlowCookie as coreClearFlowCookie,
+  cookieJar as coreCookieJar,
+  readFlowCookie as coreReadFlowCookie,
+  setFlowCookie as coreSetFlowCookie,
+  OAUTH_STATE_COOKIE_NAME,
+  SESSION_COOKIE_NAME,
+} from '@rocketflare/kit-core/identity/sessions/cookies'
 import { enqueueJob, enqueueJobs } from '@rocketflare/kit-core/jobs/internal/producer'
 import type { SetResourceGroupsInput } from '@rocketflare/kit-core/permissions/internal/access'
 import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access-sql'
@@ -83,20 +92,86 @@ import { filesStorage } from './storage'
 import type { PluginContext } from './types'
 
 export type { AppRouter } from '@rocketflare/kit-core/http/router'
+export type { CookieJar } from '@rocketflare/kit-core/identity/sessions/cookies'
+
+/**
+ * A unit's own cookies, as {@link cookieJar} hands them out: every `get`, `set` and `delete` names
+ * a cookie under `__Host-<unitId>_`, or throws. `unitId` is the unit whose mount answered.
+ */
+export interface UnitCookieJar extends CoreCookieJar {
+  readonly unitId: string
+}
+
+/** The kit's own cookies: never a unit's, whatever its id (a unit `oauth` owns no `__Host-oauth_state`). */
+const KIT_COOKIE_NAMES: ReadonlySet<string> = new Set([
+  SESSION_COOKIE_NAME,
+  OAUTH_STATE_COOKIE_NAME,
+])
+
+/** Throws unless `name` is `__Host-<unitId>_<something>` and not one of the kit's own cookies. */
+function assertUnitCookieName(unitId: string, name: string): void {
+  const prefix = `__Host-${unitId}_`
+  if (KIT_COOKIE_NAMES.has(name) || !name.startsWith(prefix) || name.length === prefix.length) {
+    throw new Error(
+      `Cookie '${name}' is not the ${unitId} unit's own: name it '${prefix}…' (the kit's session and OAuth-state cookies are never a unit's)`
+    )
+  }
+}
+
+/**
+ * The request's cookies and the response's `Set-Cookie`, scoped to the unit whose mount is
+ * answering (a domain's, a plugin's, its public or outside mount): it reads, writes and clears only
+ * cookies named `__Host-<unitId>_…`, so a unit never reads the session cookie's value nor writes
+ * over a kit cookie. A core route (no unit stamped) gets none: it throws. On a local http app the
+ * name is written under the port's dev name, as the session's.
+ */
+export function cookieJar(c: AppContext): UnitCookieJar {
+  const unitId = c.get('unitId')
+  if (unitId === undefined) {
+    throw new Error("cookieJar: only a unit's own route has a cookie jar (no unit is stamped here)")
+  }
+  const jar = coreCookieJar(c)
+  return {
+    unitId,
+    get: name => {
+      assertUnitCookieName(unitId, name)
+      return jar.get(name)
+    },
+    set: (name, value, options) => {
+      assertUnitCookieName(unitId, name)
+      jar.set(name, value, options)
+    },
+    delete: (name, options) => {
+      assertUnitCookieName(unitId, name)
+      jar.delete(name, options)
+    },
+  }
+}
+
 /**
  * A unit's own in-flight auth flow (an OAuth connect's state, PKCE verifier, return path), held in
  * a short-lived cookie the kit's own sign-in uses too: `setFlowCookie(cookieJar(c), name, value)`
  * writes a 10-minute HttpOnly, SameSite=Lax cookie, `readFlowCookie` reads it on the callback and
- * `clearFlowCookie` removes it. Name it `__Host-<unit id>_…` so it is the unit's own; on a local
- * http app `cookieJar` writes it under the port's dev name, as the session's.
+ * `clearFlowCookie` removes it. The name must be `__Host-<unit id>_…`, the unit's own: another
+ * unit's prefix, a bare name and the kit's session and OAuth-state cookies throw.
  */
-export {
-  type CookieJar,
-  clearFlowCookie,
-  cookieJar,
-  readFlowCookie,
-  setFlowCookie,
-} from '@rocketflare/kit-core/identity/sessions/cookies'
+export function setFlowCookie(jar: UnitCookieJar, name: string, value: string): void {
+  assertUnitCookieName(jar.unitId, name)
+  coreSetFlowCookie(jar, name, value)
+}
+
+/** Read a unit's own flow cookie (`setFlowCookie` says which names). */
+export function readFlowCookie(jar: UnitCookieJar, name: string): string | undefined {
+  assertUnitCookieName(jar.unitId, name)
+  return coreReadFlowCookie(jar, name)
+}
+
+/** Clear a unit's own flow cookie (`setFlowCookie` says which names). */
+export function clearFlowCookie(jar: UnitCookieJar, name: string): void {
+  assertUnitCookieName(jar.unitId, name)
+  coreClearFlowCookie(jar, name)
+}
+
 export type {
   PluginMount,
   PluginPublicMount,
