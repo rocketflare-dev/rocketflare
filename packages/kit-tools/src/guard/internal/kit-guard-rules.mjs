@@ -209,7 +209,7 @@ export const GUARD_RULES = [
     paths: ['apps/web/src/api/index.ts'],
     why: 'The middleware order and the mount table every request passes through.',
     instead:
-      "A route: `ServerPlugin.mounts` (`[prefix, router, middleware?]`, behind the session) or `ServerPlugin.publicMounts` (no session, with `rateLimit` / `bodyLimitBytes`); a prefix outside `/api`: `apiPrefixes`; a whole public host: `publicSites`. An app's own core route is `api/routes/<feature>.ts` plus one mount line here (docs/ADAPTING.md §3): that one line is the edit.",
+      "A route: `ServerPlugin.mounts` (`[prefix, router, middleware?]`, behind the session) or `ServerPlugin.publicMounts` (no session, with `rateLimit` / `bodyLimitBytes`); an exact path below `/api` another party fixes (a vendor's webhook URL): the unit's `outsideMounts`, with a `reason`, never a hand-mounted router here; a prefix outside `/api`: `apiPrefixes`; a whole public host: `publicSites`. An app's own core route is `api/routes/<feature>.ts` plus one mount line here (docs/ADAPTING.md §3): that one line is the edit.",
   },
   {
     id: 'auth-routes',

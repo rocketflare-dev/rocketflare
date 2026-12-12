@@ -543,7 +543,7 @@ export interface RouteClaimPlugin {
   id: string
   apiPrefixes?: readonly { path: string; file: string; line?: number | null }[]
   mounts?: readonly {
-    key: 'mounts' | 'publicMounts'
+    key: 'mounts' | 'publicMounts' | 'outsideMounts'
     prefix: string | null
     file: string
     line?: number | null

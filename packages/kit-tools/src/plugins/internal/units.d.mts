@@ -122,6 +122,8 @@ export function publicFunctionsJson(
   options?: { manifest?: unknown; units?: readonly Unit[] | null }
 ): string
 export function publicDoorFindings(repoRoot: string, units: readonly Unit[]): UnitFinding[]
+/** Each declared `outsideMounts` entry, as a `warn` (`outside-mount`) naming path and reason. */
+export function outsideMountFindings(repoRoot: string, units: readonly Unit[]): UnitFinding[]
 export function coreSourceFiles(repoRoot: string, units: readonly Unit[]): string[]
 /** A resolved module path inside a kit package's `internal/`. */
 export function isKitInternalPath(target: string): boolean
