@@ -89,7 +89,8 @@ the rollback brought back a working 0.51.4.
    (`next --kind <kind> --all` lists them one row each; `done --batch` closes many in one commit,
    after one Biome run and one run of the kit tests they touch). A close that changes no file
    commits nothing: it is a record the next commit carries. A close takes only its own files, so
-   work on another item beside it does not block it (`--scope <path>` narrows it further), and
+   work on another item beside it does not block it (`--scope <path>` narrows it further; a phase
+   such as `phase:rewrite` takes every change, the files its own items review among them), and
    `done --made-in <commit>` closes an item whose change an earlier commit already holds. `next`
    first closes, with no commit, and prints, what the item and the worktree decide alone: a dependency range the app moved
    within its major while 1.x kept its own, an import whose file is gone or no longer holds it, the
