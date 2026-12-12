@@ -582,7 +582,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.3.0",
-      "digest": "5165429ee47334cf735d49f0e15ab0636a511b3ec5ecb3f5375535ef64fc10f7",
+      "digest": "b92b571fe5a877780740802ea5fa8a9dd89781204f46a22cdd1ece3c7dfd6fa0",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -683,7 +683,7 @@
         "src/http/route-helpers.ts": "ddef99a2dd668e1d653567ee9bfc8f70deabf9756072dea39abf79588a33610b",
         "src/http/router.ts": "e3c62583a96cd37f1e1fe5f46f4dc7e3259e909853f8005a40197beb79e0b2f4",
         "src/http/types.ts": "8de957aa04ad2df84491ba35ba70f5b838c16f256610e9d6629427c3e6e2c031",
-        "src/http/validate.ts": "ef687ce3e7acf1a861b5ae7122a4014a808a968b59bf00cc0bbee5a90dff673b",
+        "src/http/validate.ts": "f22eef02d4f1c3a64c1928789b334dee6ebd5a3d218ea339fb040f1a2edf45b2",
         "src/identity/admission.ts": "20e38b589afd7e1c5d9558d684d82576502c16ea93c4724ded2316e9f38078f5",
         "src/identity/api-keys/api-key-admin.ts": "459ab6252aa5d513982e536267f90d9b8e60e8695cb396eac98ad92ac6cd3d39",
         "src/identity/api-keys/internal/api-key-session.ts": "3fd16be2a821037ceac8c04ebe1ca95c8c4ce2c8e5e42e14f662397b247b1067",
@@ -950,7 +950,7 @@
         "tests/config/units-dispatch.test.ts": "5c03caa7a65457b7b0c286be8a04402d48c210c0c4695e3f65c7f887bdbfa7a6",
         "tests/config/units-grants.test.ts": "33bd0711592866dc293c6d5e52eccbcb358fd95fc5809de1177be13f7dad1547",
         "tests/config/units-import-order.test.ts": "6c5691378fa69a970106de9e77e4b38d4be82011fc7e6ee6795d0411447fe28f",
-        "tests/config/validate.test.ts": "155e7054767ad645fc501e53bdf5c295b7a4e4b58aaed3022cfe1f2ed10f69de",
+        "tests/config/validate.test.ts": "b7793c415d881e637d777a11cc10492e4634957ade2cb887fb4d9aae15f0c4a6",
         "tests/config/visibility-resources.test.ts": "5066fdf799e4e31e18794325a83b151f51292b101a9a421bcf2b7f5b4a1bfa04",
         "tsconfig.json": "74a06b559d95544d487219d2ec74967ef9d0946fed0817b50acb70fc7649c801"
       }
@@ -2016,7 +2016,7 @@
     "plugin-example-feature": {
       "name": "@rocketflare/plugin-example-feature",
       "version": "1.3.0",
-      "digest": "af6affb234aa905312906134c9730aca15056c358c20022e3dc9b98341339c7d",
+      "digest": "016dba42aa1301585b7790efd30904dcc1216204ce64ab6b7d5e5da4edfe8ccc",
       "dependencies": {
         "@tanstack/react-query": "5.105.1",
         "drizzle-orm": "0.45.4",
@@ -2037,7 +2037,7 @@
         "scaffold/apps/web/src/plugins/example-feature/api/sso.ts": "b7967eee65f79ef9c615adc9d278aaf408535c4dcc76a8d7946dcf05eb514940",
         "scaffold/apps/web/src/plugins/example-feature/server.ts": "c0822296800207848d6385274c3524f61dd3cca72a1bf82a9ca06e05bd37ed6d",
         "scaffold/apps/web/src/plugins/example-feature/tests/api/routes/assembly.test.ts": "f82a9df91c01ad3579471f318d5b8613237660dbc79e5e8c24dede8cc6e7a84b",
-        "scaffold/apps/web/src/plugins/example-feature/tests/api/routes/notes-order.test.ts": "450db02fd0c16dadbef4ac6f8f9e97b31f5cd93f546a5fd1cab1380561f9cb67",
+        "scaffold/apps/web/src/plugins/example-feature/tests/api/routes/notes-order.test.ts": "4dadf8e7806c7afc3367dcd780135ee119cbe6ca470e9a3e3f8794ef64638a24",
         "scaffold/apps/web/src/plugins/example-feature/tests/api/routes/notes.test.ts": "111ac0e7fa25ce4a4d78c4c404d91f55b56b27e85604476c0357152451aafd7a",
         "scaffold/apps/web/src/plugins/example-feature/tests/api/routes/sso-required.test.ts": "8446b0f9d4e960f72529383e8ad065f323bfc21f1d02f27bee3519f9dc29207b",
         "scaffold/apps/web/src/plugins/example-feature/tests/api/routes/sso.test.ts": "f16058e18fcd34a47e1eca93c91908ec64506d9812959b0279f85048dcc29ed1",
