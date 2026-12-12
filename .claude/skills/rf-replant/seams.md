@@ -41,6 +41,7 @@ The theme names `rocketflare-light` and `rocketflare-dark` are fixed: rename not
 | Keep out of search engines | `NO_INDEX = "true"` in both tomls' `[vars]` (never on a public site) | a hand-added `X-Robots-Tag` | `docs/DEPLOY.md` |
 | Static-asset headers | a `_headers` file in `apps/web/src/ui/public/` (the Worker never sees those requests) | | `docs/CONCEPTS.md` §3 |
 | Routes | a domain's `mounts`; a plugin's `publicMounts` and `apiPrefixes` | the kit mount table | `docs/ADAPTING.md` §3 |
+| A route whose URL another party fixes (a vendor's webhook) | the unit's `outsideMounts` (`{ path, router, access, reason }`), releases after 1.3.0; on an older plant, ask the owner | a router hand-mounted in `api/index.ts`, or a changed URL the vendor's console still holds | `docs/CONCEPTS.md` §16, "Outside mounts" |
 
 ## AI and knowledge
 
@@ -62,6 +63,31 @@ shape for `[vars]`), `events`. Its UI (`defineDomainUi`): `routes`, `nav`, `sett
 `homeLinks`, `homeCards`, `header`, `queryKeys`, `navBadges`, `userMenu`, `agentForms`. A new
 table is the domain's `db/schema.ts`. The kit-sdk subpaths a domain imports are listed in
 `docs/KIT-API.md` §1. `docs/CONCEPTS.md` §20 is the reference.
+
+**A plugin that needs a domain** never imports it (a plugin must work with the domain off, or in
+another app). Pick by what the plugin needs:
+
+- a query or a contribution: an extension key the plugin declares and reads (`extensions(ctx,
+  key)`, `useUiExtensions(key)` in the UI), which the domain fills;
+- work that must happen in the domain's own transaction (clearing a link to a row it deletes):
+  a function the plugin publishes (`definePublic`, from its server entry), which the domain calls
+  inside that transaction (the domain lists the plugin in `dependsOn`; while the plugin is off the
+  call is refused, so say what skipping it leaves behind);
+- a reaction after the commit: an event, the plugin's own, which the domain handles (a plugin
+  handling the domain's event would depend on its contracts). Never for work that must commit
+  with the change.
+
+A 0.x foreign key from a plugin's table to a domain's becomes the second: the domain calls the
+plugin's function in every path that deletes the row, with a test; the generated migration's
+drop of that key is then intended, and its entry in the explained file says so.
+
+**Code several domains share** (`docs/CONCEPTS.md` §20, "Code two domains share"): server code
+in the domain that owns it, behind its `public.ts`; UI helpers (a picker, a hook, an error state)
+behind the `ui/public.ts` of the hub domain the others already depend on; pure code (zod only) in
+a folder of the app's own under `packages/shared/src/`. A domain that must stay standalone (it
+works while the hub is off) keeps its own copy, with a line in each copy naming the other, rather
+than gain a `dependsOn` edge that ties it to the hub (whose doors refuse while it is off,
+`DomainUnavailableError`).
 
 ## CLI, names, config, tests
 

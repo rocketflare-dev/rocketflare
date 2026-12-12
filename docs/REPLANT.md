@@ -133,7 +133,9 @@ app's own `db:migrate`.
 
 - **In the worktree:** `pnpm db:generate --name replant`, then `db-check` on the result. It
   refuses any statement that is not additive until a person writes why it is intended, in a file
-  committed beside the migration.
+  committed beside the migration. Read the SQL whole first: a table that only changed its name
+  is a rename (its rows kept), and a column a later data migration reads is dropped there, after
+  the fill (`docs/replant/database.md`, "Reading the generated migration").
 - **On the live system, by a person, later:** rehearse first on a copy of production (a Neon
   branch, or a restored dump): a parity snapshot before, `pnpm db:migrate`, a snapshot after, and
   the compare (row counts, tenant counts, policies, grants, role attributes; exit 0 only when all

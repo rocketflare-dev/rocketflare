@@ -109,6 +109,10 @@ Before `done`, run the acceptance `next` printed, narrowest first:
   `kit-core` for a kit package, `plugin-<id>` for an installed (published) plugin's. An app-owned
   plugin package's tests are the app's own, always collected: no variable (the runner refuses to
   name one).
+- **Which server**: when `.env.test` and the compose file read the port from a variable
+  (`localhost:${TEST_DB_PORT:-<default>}`), a shell without it aims every run at the committed
+  default, which on this machine may be another app's server. Export it, and assert it, in every
+  shell before the first `done`, `pnpm test`, gate or `finish`.
 - A test that fails for a change of an item already closed belongs to that change: fix the test
   only when it is this item's test file (and say which earlier item it follows); otherwise set
   this item aside (`--deferred`) and take that test's item.
@@ -242,6 +246,15 @@ then the same ladder from rung 1.
   the test kit (`@testkit/*`, `@rocketflare/kit-testkit/fixtures/*`).
 - Never remove an assertion, skip a test, or widen what it accepts. If the app's intent cannot
   hold in 1.x, ask the owner.
+- A test that pins a kit default (the theme, the look, the nav, the roles, a plugin's seed data)
+  and fails on the app's own choice is the kit's defect, not the app's: narrow the assertion to
+  what the kit actually promises (every portlet still runs; "has rows" only over the plugin's own
+  seed), keep the rest, and say in the note that it is a kit defect to report. Deleting it loses
+  the promise; keeping it pins the app to the kit's look.
+- "1.x removed the feature" is never enough to drop a test or close it as obsolete. Check kit
+  main and its porting notes (`docs/upgrades/`, `docs/upgrades/unreleased/` in the workbench)
+  first: the feature may have landed after the release you planted, and the test is then carried
+  with the kit's change, made as a kit gap (the edit rung, below).
 
 **`guidance-skill-edit`**: text the copy added to a kit skill (`rf-*`), parked in
 `docs/app/kit-edits/`. It is no longer loaded: 1.x replaces kit skills whole and has no slot to
@@ -274,7 +287,13 @@ app-owned package, regenerate its manifest, `pnpm plugin export packages/plugin-
 `plugin check` and `plugin export --check` name), and commit `plugin.json` and `release.json`
 with the fix (in `"files"` when the item's paths do not hold them). The same holds for any change
 to an app-owned package that adds a kit import, a test's included: its `uses` changes, so export
-before `done` (a `done` whose test run names `plugin export` says so). A changed signature in one
+before `done` (a `done` whose test run names `plugin export` says so). The six plugin barrels
+(`apps/web/src/plugins/server.ts`, `ui.ts`, `schema.ts`, `worker-exports.ts`,
+`packages/shared/src/plugins/index.ts`, `apps/cli/src/plugins/index.ts`) are written by `pnpm
+plugin` alone, and the guard refuses a hand edit: an app-owned package that gains an assembly is
+wired by a `pnpm plugin` command. When none re-wires an installed package, the gap is in `pnpm
+plugin`: report it (SKILL.md, "Blocked"), and close it there as a kit gap (the edit rung), never
+in a barrel. A changed signature in one
 app-owned package reaches the packages that import it. Working alone, run plain `pnpm plugin
 check` (every package) before closing. A sub-agent working one package (SKILL.md) leaves the
 importers alone, as its brief says: the main loop runs plain `pnpm plugin check` once the
@@ -327,6 +346,11 @@ the ladder like any edit.
 item edits a kit table; the item says which): `pnpm db:generate --name replant`,
 then `db-check … --remove-superseded`. A statement it refuses is destructive: the owner decides,
 and their reason goes in `<n>_replant.explained.json`. Nothing runs against a real database.
+Read the generated SQL before you accept it, statement by statement: drizzle-kit only knows the
+schema, not what the rows mean. A table that moves to a plugin's name with the same shape is a
+rename (answer drizzle-kit's prompt so), not a drop and a create that empties it; a column a later
+data migration still reads waits to be dropped in that migration, after the fill. The recipes are
+`docs/replant/database.md` ("Reading the generated migration").
 
 ## The ladder: evidence for each rung
 
@@ -354,6 +378,12 @@ Take the first rung the evidence supports; write that evidence in your summary a
    release's changes into it). Say in the note what the app changed and why; when the edit fixes
    a kit bug, say so: the owner should report it upstream. An edit so wide it reshapes the package
    (tens of files) is the owner's call: close with `--owner` and the question.
+   A **kit gap** found mid-replant (the app needs something 1.x offers only through an `internal/`
+   module, or not at all) is built here too, never by importing internals: the note names the gap;
+   the diff touches only what the gap needs, so it can be taken upstream verbatim (when kit main
+   already has the fix, copy main's text byte for byte); and its test goes in the package's own
+   tests (`packages/<folder>/tests/`), run with `TEST_KIT_PACKAGES=<folder>`. The app's code then
+   calls it as it would call the kit's: reshaping the app to dodge the gap hides it.
 
 ## Asking the owner
 

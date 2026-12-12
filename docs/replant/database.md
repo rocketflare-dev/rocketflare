@@ -35,6 +35,29 @@ has `replanted: { from, at, legacyRole }`:
    reported as stale. Comments, strings and dollar-quoted bodies cannot hide a statement: the
    lexer reads them as Postgres does, and an unterminated one refuses the file.
 
+## Reading the generated migration
+
+`db-check` proves a statement is additive or explained; it cannot say the statement is what the
+app means. Read the generated SQL whole before accepting it, and give every refused statement its
+own entry in `<n>_replant.explained.json`, saying what it does to the rows and why that is meant.
+Three cases the real replants met:
+
+- **A table that moves to a plugin's name** (a 0.x table the plugin's 1.x package now declares
+  under its prefix) with the same columns, keys and indexes: a rename, not a drop and a create.
+  drizzle-kit asks whether the new table was created or renamed from the old: answer rename, and
+  the rows stay. Then prove it: `pnpm db:generate` again reports no changes (the shapes match), and
+  the renamed table's policy and grants are the plugin's, as on a table it created (the parity
+  compare lists the rename). A drop and create would leave the table empty until whatever fills
+  it runs again.
+- **A column a later data migration still reads** (a key split into two columns): take its `DROP
+  COLUMN` out of the replant's migration and put it in the data migration, after the fill. That
+  migration's reverse script restores the column before it reverses the fill.
+- **A foreign key from a plugin's table to a domain's**: a plugin may not name a domain's table,
+  so the generated migration drops it. Carry the behaviour as app logic (the domain calls the
+  plugin's published function in every transaction that deletes the row, with a test:
+  `.claude/skills/rf-replant/seams.md`, "A plugin that needs a domain"); the drop is then intended,
+  its explained entry says so, and the parity compare shows it as the only constraint difference.
+
 The dispatch lines for the replant's command (R3 owns it and its dispatch):
 
 ```
