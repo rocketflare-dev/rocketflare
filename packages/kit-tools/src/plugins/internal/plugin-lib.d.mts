@@ -192,6 +192,8 @@ export const KIT_CRONS: readonly string[]
 export function scheduledTaskKeys(source: string): string[]
 /** The crons the kit units under `packages/kit-*\/src` declare, always with KIT_CRONS; null with no kit packages. */
 export function kitCronsIn(repoRoot: string): string[] | null
+/** The `sweepCron` an assembly passes to `createKitAgentsUnit`: a literal or a same-file const. */
+export function sweepCronsIn(source: string): string[]
 /** The expressions a manifest's `crons` declare. */
 export function manifestCrons(manifest: unknown): string[]
 /** Does a five-field cron fire more often than once an hour (any minute field but one value)? */

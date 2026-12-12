@@ -1341,6 +1341,8 @@ export function scheduledTaskKeys(source) {
  * variable holding the object) must not make a kit cron look like a plugin's to strip, so this
  * only ever adds to the shipped list. Null when the checkout holds no kit packages, so a caller
  * falls back to {@link KIT_CRONS}. Never a plugin's or a domain's: those have their own records.
+ * The agent sweep an app moves with `createKitAgentsUnit(…, { sweepCron })` is the kit's too: read
+ * from the app's `src/kit.ts` ({@link sweepCronsIn}), where the kit unit's own key is computed.
  */
 export function kitCronsIn(repoRoot) {
   // Tooling and test fixtures, not units the Worker runs.
@@ -1372,7 +1374,30 @@ export function kitCronsIn(repoRoot) {
   }
   for (const d of dirs) visit(d)
   for (const c of KIT_CRONS) found.add(c)
+  const kitTs = path.join(repoRoot, 'apps/web/src/kit.ts')
+  if (fs.existsSync(kitTs))
+    for (const c of sweepCronsIn(fs.readFileSync(kitTs, 'utf8'))) found.add(c)
   return [...found].sort()
+}
+
+/**
+ * The `sweepCron` an assembly passes to `createKitAgentsUnit`: a string literal, or the name of a
+ * `const` the same file sets to one. Anything else (an imported name, an expression) is not read,
+ * which only ever leaves the shipped list as it is.
+ */
+export function sweepCronsIn(source) {
+  const text = String(source)
+  const out = []
+  for (const m of text.matchAll(/\bsweepCron\s*:\s*(?:(['"`])([^'"`]+)\1|([A-Za-z_$][\w$]*))/g)) {
+    if (m[2]) {
+      out.push(m[2].trim())
+      continue
+    }
+    const name = m[3].replace(/[$]/g, '\\$')
+    const set = text.match(new RegExp(`\\bconst\\s+${name}\\s*=\\s*(['"\`])([^'"\`]+)\\1`))
+    if (set) out.push(set[2].trim())
+  }
+  return out
 }
 
 /** The expressions a manifest's `crons` declare (a string, or `{ cron }`). */

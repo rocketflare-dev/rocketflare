@@ -1175,7 +1175,10 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   (`relayScheduled`, above: `platform.dispatch` when there is one) to kit-core's
   `dispatchScheduled(inv, cron)` with an `Invocation` (config, platform, database opener and a recorded
   `waitUntil`, `packages/kit-core/src/platform/host.ts`); a task gets `ctx.platform`, required. `0 4 * * *` prunes; `16 * * * *`
-  (hourly, so an idle Neon compute can suspend between sweeps) runs `sweepLostRuns` — up to 100
+  (hourly, so an idle Neon compute can suspend between sweeps; an app moves it with
+  `createKitAgentsUnit(agents, prompts, { sweepCron })` in `src/kit.ts`, carries the expression
+  in both tomls' `[triggers] crons` in place of `16 * * * *`, and `kitCronsIn` reads it from there
+  so a plugin removal never strips it) runs `sweepLostRuns` — up to 100
   active runs untouched for 10 minutes, oldest first, each
   through `sweepRun`: a `queued` row that never got its instance gets one, `queued`/`running`
   goes through `reconcileRun` (settles only what the runtime says has ended), `awaiting_input`
