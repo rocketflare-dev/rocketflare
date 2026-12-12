@@ -5117,8 +5117,10 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
   deeper into the owner's `ui/` is `internal-import`.
 - **Kit rows a domain points at**: a domain table's foreign key to a kit row names the kit's table
   through `@rocketflare/kit-sdk/schema-symbols` at module scope: `tenants`, `users`, `groups`,
-  `files` (a document it stored) and `agentRuns` (the run that read it; nullable, `onDelete: 'set
-  null'`, so a pruned run leaves the row). A document the domain stores itself (a mailbox
+  `files` (a document it stored), `agentRuns` (the run that read it; nullable, `onDelete: 'set
+  null'`, so a pruned run leaves the row) and `documents` (the knowledge-base document a row was
+  ingested as; nullable and `set null` likewise, and only where the knowledge unit is composed).
+  A document the domain stores itself (a mailbox
   attachment, a confirmed upload) gets the kit's `files` row from `storeUploadedFile` /
   `recordStoredFile` (`@rocketflare/kit-sdk/uploads`), so `/api/files/:id`, deletion and the
   tenant purge treat it as any upload.

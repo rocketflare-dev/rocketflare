@@ -19,12 +19,15 @@
  * nothing and invites an ambiguous name. Nothing is lost — a plugin imports this module directly.
  *
  * The core tables here serve two distinct needs. `tenants`,
- * `users`, `groups`, `files` and `agentRuns` are **FK and relation targets** — what a plugin's own
- * table points AT: `files` for a document the unit stored (`storeUploadedFile`, `./uploads`),
- * `agentRuns` for the run that read or produced a row (a nullable column, `ON DELETE SET NULL`, so a
- * pruned run leaves the row). They are the app schema's own objects, so drizzle-kit generates the
- * same constraint it would for a kit table. `agentRuns` is kit-agents' table: an app that left the
- * agents unit out has no `agent_runs`, and a unit referencing it needs the agents surface.
+ * `users`, `groups`, `files`, `agentRuns` and `documents` are **FK and relation targets** — what a
+ * plugin's own table points AT: `files` for a document the unit stored (`storeUploadedFile`,
+ * `./uploads`), `agentRuns` for the run that read or produced a row (a nullable column,
+ * `ON DELETE SET NULL`, so a pruned run leaves the row), `documents` for the knowledge-base document
+ * a row was ingested as (`ingestDocument`, `./knowledge`; nullable, `ON DELETE SET NULL` likewise). They
+ * are the app schema's own objects, so drizzle-kit generates the same constraint it would for a kit
+ * table. `agentRuns` is kit-agents' table and `documents` kit-ai's knowledge table: an app that left
+ * the agents or the knowledge unit out has no `agent_runs` or `documents`, and a unit referencing
+ * one needs that surface.
  * `activityEvents`, `tenantUsers`, `groupTypes` and `groupMembers` are **query targets**: a plugin
  * that aggregates the core rows (a cube, a fact table, a report) names them at module scope,
  * where no context exists yet and `allTables()` cannot be called. Both are legitimate; neither is a
@@ -44,6 +47,7 @@
  */
 
 export { agentRuns } from '@rocketflare/kit-agents/schema'
+export { documents } from '@rocketflare/kit-ai/schema'
 export { activityEvents } from '@rocketflare/kit-core/activity/internal/tables/activity-events'
 export {
   RESOURCE_VISIBILITY_VALUES,
