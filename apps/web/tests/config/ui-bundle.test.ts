@@ -11,7 +11,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { kitDir } from '@rocketflare/kit-tools/repository/kit-files'
-import { describe, expect, it } from 'vitest'
+import { describe, it } from 'vitest'
 
 /**
  * The source-level half, which runs whether or not there is a build: `components/shared` is the
@@ -19,18 +19,28 @@ import { describe, expect, it } from 'vitest'
  * in the main chunk. `DocumentCard` is the reason this is worth pinning — it is rendered
  * from Search, from a citation and from inside `Markdown` itself, and the temptation to let it
  * render its own excerpt as markdown is exactly the mistake.
+ *
+ * Chunk discipline only WARNS in an app (a slower first visit, not a broken app), as the bundle
+ * check does; the kit holds it strictly in `tests/kit-only/ui-bundle-discipline.test.ts`.
  */
+function eagerMarkdownImports(): string[] {
+  const dir = path.resolve(__dirname, '../../../..', kitDir('kit-ui/components/shared'))
+  return readdirSync(dir)
+    .filter(f => f.endsWith('.ts') || f.endsWith('.tsx'))
+    .filter(file => {
+      const imports = (
+        readFileSync(path.join(dir, file), 'utf8').match(/^import .*$/gm) ?? []
+      ).join('\n')
+      return /react-markdown|remark-|components\/ai/.test(imports)
+    })
+}
+
 describe('components/shared', () => {
-  it('imports no markdown renderer, directly or through components/ai', () => {
-    const dir = path.resolve(__dirname, '../../../..', kitDir('kit-ui/components/shared'))
-    const offenders = readdirSync(dir)
-      .filter(f => f.endsWith('.ts') || f.endsWith('.tsx'))
-      .filter(file => {
-        const imports = (
-          readFileSync(path.join(dir, file), 'utf8').match(/^import .*$/gm) ?? []
-        ).join('\n')
-        return /react-markdown|remark-|components\/ai/.test(imports)
-      })
-    expect(offenders).toEqual([])
+  it('imports no markdown renderer, directly or through components/ai (warns in an app)', () => {
+    const offenders = eagerMarkdownImports()
+    if (offenders.length > 0)
+      console.warn(
+        `⚠ chunk discipline (.claude/rules/kit/ui.md): components/shared imports a markdown renderer, so every first visit loads it: ${offenders.join(', ')}`
+      )
   })
 })

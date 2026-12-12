@@ -280,9 +280,14 @@ kit-ui's `streams/internal/websocketStore.ts` (written by `streams/internal/webs
   counted, nor the stylesheet). In an app a ceiling crossed is a **warning** (the build passes and
   prints it: look at what reached start-up, then trim it or raise the ceiling with the reason in the
   commit), and so is a view naming a module the build no longer contains (point it at the page or drop
-  it); in the kit repository both fail. It fails everywhere on a start-up module only a lazy
-  import reaches, on a plugin's module in the entry chunk, and on a second copy of a shared library
-  among the bundle's modules. One copy is held at resolution too: a
+  it). Chunk discipline warns in an app the same way: a heavy library (`recharts`, `drizzle-cube`,
+  `react-markdown`) in the entry chunk, the run workspace not its own chunk, a start-up module only
+  a lazy import reaches, a plugin's module in the entry chunk, and (at the source,
+  `tests/config/ui-bundle.test.ts`) a markdown renderer imported by `components/shared`. In the kit
+  repository every one of these fails (`tests/kit-only/ui-bundle-discipline.test.ts` for the
+  source half). It fails everywhere on protobuf in any chunk, on not exactly one entry, on a
+  second copy of a shared library among the bundle's modules, and on a missing or stale build
+  report. One copy is held at resolution too: a
   library the app and a UI package share (`UI_SHARED_LIBRARIES`, `packages/kit-tools/src/repository/source-roots.mjs`)
   is the package's `peerDependency`, and `tests/config/ui-single-copy.test.ts` fails a package
   that resolves its own copy
