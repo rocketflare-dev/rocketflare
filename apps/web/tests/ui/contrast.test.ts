@@ -1,5 +1,5 @@
 /**
- * The contrast floors `src/ui/theme.css` promises in its header, asserted over the tokens the app
+ * The contrast floors `src/ui/theme.css` promises in its header, checked over the tokens the app
  * actually emits — `src/shared/theme-tokens.css`, then `src/ui/theme.css`, in the order
  * `src/ui/index.css` imports them (WCAG 2.x relative luminance): text ≥ 4.5:1 on every surface it sits on, each
  * DaisyUI colour ≥ 4.5:1 against its `-content`, each semantic colour readable as text on the
@@ -15,8 +15,10 @@
  * `--color-secondary` equal to `--text-secondary` (`EQUAL_TOKENS`) is the kit's look, pinned
  * kit-only (`tests/kit-only/kit-look-pins.test.ts`): an app may pick a secondary colour of its own.
  *
- * Reads the CSS files, so a recolour (the rename's `--colour`, brand.css, or by hand) fails here
- * naming the token pair and the ratio. A token written as `var(--other)` is checked on the colour it
+ * Reads the CSS files, so a recolour (the rename's `--colour`, brand.css, or by hand) that drops a
+ * pair below its floor is printed here as a warning naming the pair, its ratio and its floor: the
+ * palette is the app's, so the test passes; a token that is missing or no colour still fails. The
+ * kit's own tokens are held to every floor strictly in `tests/kit-only/kit-look-pins.test.ts`. A token written as `var(--other)` is checked on the colour it
  * resolves to in that theme (`resolveToken`). Pure parsing — the jsdom project only because it lives in tests/ui.
  */
 import { readFileSync } from 'node:fs'
@@ -35,6 +37,11 @@ const css = ['../../src/shared/theme-tokens.css', '../../src/ui/theme.css']
   .join('\n')
 const themes = themeTokens(css)
 
+/** The warning for a pair below its floor: the pair, its ratio and its floor. */
+function belowFloor(kind: string, r: ReturnType<typeof checkPair>): string {
+  return `⚠ contrast (${kind}): ${r.fg} ${r.fgValue} on ${r.bg} ${r.bgValue} is ${r.ratio}:1, below its ${r.floor}:1 floor`
+}
+
 describe.each(['light', 'dark'] as const)('the %s theme meets its WCAG AA floors', kind => {
   const t = themes[kind].tokens
   const root = themes[kind].root
@@ -43,12 +50,13 @@ describe.each(['light', 'dark'] as const)('the %s theme meets its WCAG AA floors
     expect(themes[kind].name, `no theme named *-${kind}`).toBeTruthy()
   })
 
-  it.each(contrastPairs())('%s on %s ≥ %s:1', (fg, bg, floor) => {
+  // A token that is missing or no colour fails: the pieces must agree. A ratio below its floor is
+  // the app's palette, so it only warns here; the kit's own tokens meet every floor strictly
+  // (`tests/kit-only/kit-look-pins.test.ts`).
+  it.each(contrastPairs())('%s on %s ≥ %s:1 (warns below it)', (fg, bg, floor) => {
     const r = checkPair(t, fg, bg, floor, root)
     expect(r.problem, r.problem).toBeUndefined()
-    expect(r.ratio, `${fg} ${t[fg]} on ${bg} ${t[bg]} is ${r.ratio}:1`).toBeGreaterThanOrEqual(
-      floor
-    )
+    if (r.ratio !== null && r.ratio < floor) console.warn(belowFloor(kind, r))
   })
 })
 

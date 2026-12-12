@@ -27,7 +27,10 @@ a dependency of the app: install it in a scratch directory outside the repositor
   (`bg-base-200`, `badge-warning`) or the kit's tokens (`--surface-*`, `--border-*`, `--text-*`,
   `--tone-*`; `.surface-panel`, `.data-table`, `.status-badge`, `.text-muted`); **never
   `bg-blue-50`-style palette utilities**
-- `apps/web/tests/ui/contrast.test.ts` gates the emitted tokens (WCAG); if you change a colour, run it
+- `apps/web/tests/ui/contrast.test.ts` checks the emitted tokens against the WCAG floors; if you
+  change a colour, run it. In an app a pair below its floor is a printed warning (pair, ratio,
+  floor) and the test passes; a missing or unresolvable token fails. The kit's own tokens are held
+  strictly in `tests/kit-only/kit-look-pins.test.ts`
 - The brand is the app's: `src/brand.ts` (name, tagline, dev-account domain; plain data the seed
   reads too) and `ui/brand/` (the mark, the sign-in drawing), handed in as `createKitUi({ brand })`.
   Kit components read it through `useBrand()` and never name a brand value

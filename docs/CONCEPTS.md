@@ -1367,7 +1367,10 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
 
 - **Design tokens (D20)**: two DaisyUI themes in `shared/theme-tokens.css` (read by `ui/index.css`
   and by public-site stylesheets) and the semantic tokens in the two `[data-theme]` blocks of
-  `ui/theme.css`; colour literals live nowhere else, and `contrast.test.ts` gates both files.
+  `ui/theme.css`; colour literals live nowhere else, and `contrast.test.ts` checks both files
+  against the WCAG floors. In an app a pair below its floor is a printed warning (the palette is
+  the app's; a missing token still fails); the kit's own tokens are held to every floor strictly
+  in `tests/kit-only/kit-look-pins.test.ts`.
   **The stylesheet is four files**: `ui/index.css` is the app's entry and imports, in this order,
   `../shared/theme-tokens.css` (the brand), `./theme.css` (the tokens) and `./styles/kit.css`
   (the kit's structure and primitives, with its own `@source` lines for the kit's folders and
@@ -1626,7 +1629,7 @@ footnotes, task lists or reference-style links. It inlines only SVGs under `docs
 and a brand font is linked from Google Fonts whenever it is not a known system font, without
 checking that Google serves it. A hue turn keeps lightness, not WCAG luminance: the light
 `--color-primary` on `--surface-active` falls just under 4.5:1 for hues near 165–210 (cyan), which
-the contrast gate catches and a brand.css nudge fixes. `--adopt-default-look` never ports the new
+the contrast check reports (`--contrast`; a warning in an app's tests) and a brand.css nudge fixes. `--adopt-default-look` never ports the new
 look's components (they arrive with the upgrade's patch) and never writes a font import or
 dependency: it names them, and a family outside `@fontsource` gets a guessed package name.
 `--add-missing-tokens` derives a value by its nearest colour, so a token with no near relative in

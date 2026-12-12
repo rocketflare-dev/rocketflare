@@ -11,6 +11,8 @@
  * - the kit's fallback tokens (`KIT_TOKENS`) meet every contrast floor and keep the five chart
  *   series apart under the kit's own brand, which `ui/kit-tokens` checks in an app only when its
  *   `theme.css` leaves a token to its fallback;
+ * - the kit's tokens meet every WCAG contrast floor (`contrastPairs()`), which `ui/contrast` only
+ *   warns about in an app;
  * - `--color-secondary` equals `--text-secondary` in both themes (`EQUAL_TOKENS`).
  *
  * Kit-only: in an app these files are the app's.
@@ -18,7 +20,9 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import {
+  checkPair,
   checkTheme,
+  contrastPairs,
   EQUAL_TOKENS,
   KIT_TOKENS,
   parseColour,
@@ -122,6 +126,15 @@ describe.each(['light', 'dark'] as const)("the kit's %s theme", kind => {
       return parseColour(v ?? '')?.join(',')
     })
     expect(new Set(rgb).size).toBe(5)
+  })
+
+  it.each(contrastPairs())('the kit’s own %s on %s ≥ %s:1', (fg, bg, floor) => {
+    const r = checkPair(all.tokens, fg, bg, floor, all.root)
+    expect(r.problem, r.problem).toBeUndefined()
+    expect(
+      r.ratio,
+      `${fg} ${r.fgValue} on ${bg} ${r.bgValue} is ${r.ratio}:1`
+    ).toBeGreaterThanOrEqual(floor)
   })
 
   it.each(EQUAL_TOKENS)('%s equals %s (DaisyUI `text-secondary` must mean the token)', (a, b) => {
