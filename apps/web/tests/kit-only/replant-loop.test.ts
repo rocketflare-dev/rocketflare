@@ -1867,6 +1867,36 @@ describe("replant done: only the close's own files", () => {
     expect(none.code, none.out).toBe(0)
   })
 
+  it("commits a phase's every write, the files its own open items name among them", async () => {
+    // An earlier replant: the rewriter wrote own files that its open import items name, `done
+    // phase:rewrite` left them as another item's, and `next` then refused them as no item's.
+    const w = world()
+    await run(next, [w.wt, '--all'])
+    const s = w.stateOf()
+    const phase = s.items.find((i: Item) => i.id === 'phase:rewrite')
+    Object.assign(phase, { state: 'doing', source: { step: 'rewrite', applied: true } })
+    writeFileSync(path.join(w.wt, `.upgrade/replant-${V}/state.json`), JSON.stringify(s))
+    expect(
+      s.items.find((i: Item) => i.id === 'app-added-to-kit-module-1')?.state,
+      'the import item is open'
+    ).toBe('todo')
+    write(
+      w.wt,
+      'apps/web/src/orders/routes.ts',
+      "import { orderNo } from '../acme/api/utils/text'\n"
+    )
+    const r = await run(done, [w.wt, 'phase:rewrite', '--note', "the own code's imports rewritten"])
+    expect(r.code, r.out).toBe(0)
+    expect(r.out).not.toContain('Left uncommitted')
+    expect(git(w.wt, 'show', '--name-only', '--format=', 'HEAD')).toBe(
+      'apps/web/src/orders/routes.ts'
+    )
+    expect(git(w.wt, 'status', '--porcelain')).toBe('')
+    const after = await run(next, [w.wt])
+    expect(after.out).not.toContain('belong to no item')
+    expect(after.code, after.out).toBe(0)
+  })
+
   it('takes only the files under --scope, for parallel work no item names', async () => {
     const w = world()
     await run(next, [w.wt, '--id', 'guidance-1'])

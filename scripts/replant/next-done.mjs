@@ -313,7 +313,8 @@ export function claimedBy(items, closing, files = []) {
  * The changed files a close takes (`mine`) and those it leaves (`left`): with `scope`, every file
  * outside it (and outside `files`) is left; without, the files another open item names as its own
  * (a file of its paths, never a folder: parallel work on that item) are left, unless the closing
- * items claim them too. What is left is neither linted, tested nor committed.
+ * items claim them too or one of them is a phase (`phase:rewrite`), which takes every change.
+ * What is left is neither linted, tested nor committed.
  * @param {readonly import('./state.mjs').Item[]} items
  * @param {readonly string[]} closing
  * @param {readonly string[]} changed
@@ -323,7 +324,11 @@ export function scopeChanges(items, closing, changed, { files = [], scope = [] }
   const ours = claimedBy(items, closing, files)
   const ids = new Set(closing)
   const theirs = new Set()
-  if (!scope.length) {
+  // A phase (the rewriter's writes, a step's) takes every change: its writes are its work, and the
+  // items it opened are reviews of files it already wrote, not parallel work on them. Left behind,
+  // they would belong to no item, and `next` refuses those.
+  const phase = items.some(i => ids.has(i.id) && i.kind === 'phase')
+  if (!scope.length && !phase) {
     for (const i of items) {
       if ((i.state !== 'todo' && i.state !== 'doing') || ids.has(i.id)) continue
       for (const p of [...ownPaths(i), ...importTargets(i)]) if (!p.endsWith('/')) theirs.add(p)

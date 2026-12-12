@@ -170,7 +170,8 @@ pass (a package's own tests when the item edits it, the roles suites for a role 
 the test database must be up). It regenerates the units' `public-functions.json`, then commits with
 `Replant-Item: <id>`; with no file changed, it records the close instead (above). A close takes
 only its own files: another open item's changed files are left as they are, unlinted, untested
-and uncommitted, so parallel work does not block it; `--scope <path>` narrows it further, for
+and uncommitted, so parallel work does not block it (a phase, `phase:rewrite`, takes every
+change: the items it opened are reviews of files it wrote); `--scope <path>` narrows it further, for
 work in files no item names. A change already committed (by hand, or with another item's
 close): `done <id> --made-in <commit>` runs the item's checks on that commit's files and records
 it citing the commit. A kit test that fails because of another open item's change: close with
