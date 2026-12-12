@@ -274,7 +274,7 @@ for you to settle). A kit bug is worth reporting upstream.
 | page + route | `App.tsx` (lazy) | `UiPlugin.routes` (always `lazy()`) |
 | nav item | the app's nav (`apps/web/src/ui/nav.ts`, items from `KIT_NAV`) | `UiPlugin.nav` (a group placed `before` a core one; `section`, `action`, `rows`, `activeOn`; a count is `navBadges` + `badgeKey`) |
 | account-menu link | `createKitUi({ userMenu })` in `apps/web/src/ui/kit.ts` | `UiPlugin.userMenu` |
-| response header | `APP_RESPONSE_HEADERS` in `apps/web/src/api/index.ts`; `NO_INDEX` in both tomls; a `_headers` file in `apps/web/src/ui/public/` for static files | `ServerPlugin.responseHeaders` |
+| response header | `APP_RESPONSE_HEADERS` in `apps/web/src/api/response-headers.ts` (the app's file: an upgrade never writes it); `NO_INDEX` in both tomls; a `_headers` file in `apps/web/src/ui/public/` for static files | `ServerPlugin.responseHeaders` |
 | settings tab | `SettingsLayout.tsx` | `UiPlugin.settingsTabs(ctx)` (a tab's `guard` gates it on a feature) |
 | query keys | the app's own: `createKitUi({ queryKeys })` in `ui/kit.ts` (the kit's are `packages/kit-ui/src/api/query-keys.ts`) | `UiPlugin.queryKeys` (roots `<id>:…`) |
 | agent form | `CORE_AGENT_FORMS` (`pages/agents/forms/index.ts`) | `UiPlugin.agentForms` |

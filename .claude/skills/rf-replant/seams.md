@@ -36,7 +36,7 @@ The theme names `rocketflare-light` and `rocketflare-dark` are fixed: rename not
 
 | Seam | The app writes | Replaces | Doc |
 | --- | --- | --- | --- |
-| Any response header | `APP_RESPONSE_HEADERS` in `apps/web/src/api/index.ts` | editing `security-headers.ts` | `docs/CONCEPTS.md` §3 |
+| Any response header | `APP_RESPONSE_HEADERS` in `apps/web/src/api/response-headers.ts` | editing `security-headers.ts` | `docs/CONCEPTS.md` §3 |
 | A unit's headers | `responseHeaders` in `defineDomain` | the same | `docs/ADAPTING.md` §3 |
 | Keep out of search engines | `NO_INDEX = "true"` in both tomls' `[vars]` (never on a public site) | a hand-added `X-Robots-Tag` | `docs/DEPLOY.md` |
 | Static-asset headers | a `_headers` file in `apps/web/src/ui/public/` (the Worker never sees those requests) | | `docs/CONCEPTS.md` §3 |

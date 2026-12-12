@@ -777,7 +777,8 @@ signed-in account is not checked, and the host trusts the plugin's word that it 
 - **Middleware order is deliberate** (error envelope → logger → config → security headers → body
   limit → CORS → CSRF → DB → tracing → mounts). Auth is per mount. **Response headers**:
   `responseHeaders(units, APP_RESPONSE_HEADERS)` runs right after the security headers and adds
-  the app's (`APP_RESPONSE_HEADERS` in `api/index.ts`) and each unit's (`ServerPlugin` /
+  the app's (`APP_RESPONSE_HEADERS` in `api/response-headers.ts`, an app-owned file an upgrade
+  never writes) and each unit's (`ServerPlugin` /
   `defineDomain` `responseHeaders`) to every Worker response that lacks the name — never a
   public site's, never a 101. A kit-owned name (CSP, HSTS, `X-Frame-Options`,
   `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `Set-Cookie`,

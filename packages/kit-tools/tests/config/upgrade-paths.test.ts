@@ -96,6 +96,35 @@ describe('paths and shapes', () => {
     expect(copy.read('apps/web/src/app-prompts.ts')).toBe('export const appPrompts = {}\n')
   })
 
+  it('the app’s own response headers, src/api/response-headers.ts, are kept when a release first ships the file', () => {
+    const { kit, copy } = scene()
+    const mine =
+      "export const APP_RESPONSE_HEADERS: Readonly<Record<string, string>> = { 'X-Robots-Tag': 'noindex' }\n"
+    copy.write('apps/web/src/api/response-headers.ts', mine)
+    copy.commit('the app’s own response headers')
+    kit.release('1.0.1', {
+      'apps/web/src/api/response-headers.ts':
+        'export const APP_RESPONSE_HEADERS: Readonly<Record<string, string>> = {}\n',
+    })
+    const r = upgrade(copy, ['--to', '1.0.1', '--apply'])
+    expect(r.exitCode, r.out).toBe(0)
+    expect(r.plan.scaffold.appFileThere).toEqual([])
+    expect(r.plan.scaffold.ownSinceBirth.map((x: any) => x.path)).toEqual([
+      'apps/web/src/api/response-headers.ts',
+    ])
+    expect(copy.read('apps/web/src/api/response-headers.ts')).toBe(mine)
+  })
+
+  it('a release that first ships src/api/response-headers.ts adds it to an app without one', () => {
+    const { kit, copy } = scene()
+    const empty = 'export const APP_RESPONSE_HEADERS: Readonly<Record<string, string>> = {}\n'
+    kit.release('1.0.1', { 'apps/web/src/api/response-headers.ts': empty })
+    const r = upgrade(copy, ['--to', '1.0.1', '--apply'])
+    expect(r.exitCode, r.out).toBe(0)
+    expect(r.plan.scaffold.added).toEqual([{ path: 'apps/web/src/api/response-headers.ts' }])
+    expect(copy.read('apps/web/src/api/response-headers.ts')).toBe(empty)
+  })
+
   it('a release writing where the app’s .gitignore hides it is refused: git could not undo it', () => {
     const { kit, copy } = scene()
     copy.write('.gitignore', 'node_modules/\n.upgrade/\n*.local.md\n')

@@ -6,6 +6,7 @@
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { describe, expect, it } from 'vitest'
+import { APP_RESPONSE_HEADERS } from '@/api/response-headers'
 import { NO_INDEX_ROBOTS } from '../../src/http/middleware/security-headers'
 
 describe('NO_INDEX on the app', () => {
@@ -14,7 +15,8 @@ describe('NO_INDEX on the app', () => {
     expect(on.status).toBe(200)
     expect(on.headers.get('X-Robots-Tag')).toBe(NO_INDEX_ROBOTS)
     const off = await request('/api/health', {}, { env: createTestEnv() })
-    expect(off.headers.get('X-Robots-Tag')).toBeNull()
+    // Unset, the kit adds nothing: what is left is the app's own value, if it sets one.
+    expect(off.headers.get('X-Robots-Tag')).toBe(APP_RESPONSE_HEADERS['X-Robots-Tag'] ?? null)
     // The kit's own security headers are still there.
     expect(on.headers.get('X-Frame-Options')).toBe('DENY')
   })
