@@ -87,7 +87,7 @@ for (const unitId of [FIXTURE_UNIT, 'fixture-consumer', 'fixture-stranger']) {
     return c.json(started, 202)
   })
 }
-/** A core route using the context: no unit stamped, so no edge to check. */
+/** A core route using the context: no unit stamped, so it may start no agent at all. */
 app.use('/core/*', authMiddleware)
 app.post('/core/start', async c =>
   c.json(await requestCtx(c).startAgentRun(await c.req.json()), 202)
@@ -168,9 +168,8 @@ describe('RequestCtx.startAgentRun', () => {
       .values({ tenantId: p.tenantId, domain: FIXTURE_UNIT, enabled: false })
     const kit = await refusal(await viaKit(p, good))
     expect(kit).toEqual({ status: 404, code: 'domain_unavailable' })
-    // The unit's own route is behind its door too; a core route reaching the agent is refused by
-    // the same check inside the start.
-    expect(await refusal(await viaUnit(p, good, createTestEnv(), 'core'))).toEqual(kit)
+    // A route of a unit that dependsOn the agent's is refused by the same check inside the start.
+    expect(await refusal(await viaUnit(p, good, createTestEnv(), 'fixture-consumer'))).toEqual(kit)
   })
 
   it('refuses a person outside the groups a restricted unit admits, on both paths, starting nothing', async () => {
@@ -347,6 +346,20 @@ describe('the unit edge', () => {
       code: 'agent_outside_unit',
     })
     expect((await viaUnit(p, body, createTestEnv(), 'fixture-consumer')).status).toBe(202)
+  })
+
+  it('a core route (no unit stamped) starts nothing: a unit-only agent least of all', async () => {
+    AGENTS[FIXTURE_AGENT] = {
+      ...originalAgent,
+      meta: { ...originalAgent.meta, exclusive: false, startedBy: 'unit' },
+    } as AnyAgentDefinition
+    const p = await person()
+    const unitOnly = await viaUnit(p, good, createTestEnv(), 'core')
+    expect(await refusal(unitOnly)).toEqual({ status: 403, code: 'agent_outside_unit' })
+    installNonExclusive()
+    const plain = await viaUnit(p, good, createTestEnv(), 'core')
+    expect(await refusal(plain)).toEqual({ status: 403, code: 'agent_outside_unit' })
+    expect(await db.select().from(agentRuns).where(eq(agentRuns.tenantId, p.tenantId))).toEqual([])
   })
 })
 

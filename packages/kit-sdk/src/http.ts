@@ -257,7 +257,8 @@ export interface RequestCtx extends PluginContext, PluginAuth {
    * input validation (400), the active-run cap (429 `agent_runs_limit`), the budgets (429
    * `ai_budget_exceeded`), no run engine (503); an exclusive agent's run held by another member is
    * 409 `agent_run_active`. On top, this unit may start only its own agents, the core ones and
-   * those of a unit it `dependsOn` (403 `agent_outside_unit`). The input is the unit's, not typed
+   * those of a unit it `dependsOn` (403 `agent_outside_unit`); a core route (no unit) starts
+   * nothing, the same 403. The input is the unit's, not typed
    * by the person, so its URLs grant the run's tools nothing. A `concurrencyKey` narrows the slot
    * to one active run per key: an exclusive agent becomes exclusive per key (no key, its one slot
    * for the whole organisation), a non-exclusive one gains a slot per key. An `idempotencyKey` is the
@@ -293,8 +294,9 @@ export interface RequestCtx extends PluginContext, PluginAuth {
   /**
    * Settle one of this organisation's runs against the run engine now (`settleAgentRun` in
    * `./agent-runs`, which says what settles): 404 for a run of another organisation or none, 403
-   * `agent_outside_unit` for an agent of a unit this one neither is nor `dependsOn`. No permission
-   * of the person's is asked: the unit decides, by the record it reads.
+   * `agent_outside_unit` for an agent of a unit this one neither is nor `dependsOn`, and on a core
+   * route (no unit), before the run is read. No permission of the person's is asked: the unit
+   * decides, by the record it reads.
    */
   settleAgentRun(runId: string): Promise<AgentRunStatus>
   /**
@@ -354,16 +356,16 @@ export interface DetachedCtx extends PluginContext {
 }
 
 /**
- * 403 `agent_outside_unit` unless the unit answering (`unitId`, absent on a core route) may start
- * an agent of `agentUnit`: its own, a core agent, or one of a unit it `dependsOn` — the edge a
- * domain reaches another through.
+ * 403 `agent_outside_unit` unless the unit answering (`unitId`, from {@link ownUnit}) may start or
+ * settle a run of an agent of `agentUnit`: its own, a core agent, or one of a unit it `dependsOn` —
+ * the edge a domain reaches another through.
  */
 function assertUnitReachesAgent(
   units: readonly CoreUnit[],
-  unitId: string | undefined,
+  unitId: string,
   agentUnit: string
 ): void {
-  if (unitId === undefined || agentUnit === CORE_UNIT_ID || agentUnit === unitId) return
+  if (agentUnit === CORE_UNIT_ID || agentUnit === unitId) return
   if (units.find(u => u.id === unitId)?.dependsOn?.includes(agentUnit)) return
   throw new ForbiddenError(
     `The ${unitId} unit does not depend on ${agentUnit}, so it cannot start its agents`,
@@ -371,11 +373,16 @@ function assertUnitReachesAgent(
   )
 }
 
-/** The unit answering: a core route has none, so it acts on no unit's runs (403). */
+/**
+ * The unit answering: a core route has none, so it starts, answers, cancels and settles no run
+ * (403). The kit's own routes act on runs through kit-agents' `run-actions`, never this context;
+ * without the refusal a core route would pass `door: 'unit'` past `startedBy: 'unit'`, and settle
+ * any run of the organisation.
+ */
 function ownUnit(unitId: string | undefined): string {
   if (unitId === undefined) {
     throw new ForbiddenError(
-      "Only a unit's own route may answer or cancel its agents' runs",
+      "Only a unit's own route may start, answer, cancel or settle agent runs",
       ERROR_CODES.agentOutsideUnit
     )
   }
@@ -528,6 +535,7 @@ export function requestCtx(c: AppContext): RequestCtx {
     ),
     durableObject: (namespace, key) => durableObject(namespace, route.tenantId, key),
     startAgentRun: async input => {
+      const own = ownUnit(unitId)
       // Function-scope, as `./agent-runs`: the agent runtime is reached only when a run starts.
       const [{ agentDirectoryOf }, { startRun }] = await Promise.all([
         import('@rocketflare/kit-agents/unit'),
@@ -541,7 +549,7 @@ export function requestCtx(c: AppContext): RequestCtx {
           { agentKey: input.agentKey }
         )
       }
-      assertUnitReachesAgent(units, unitId, agents.unitOf(input.agentKey))
+      assertUnitReachesAgent(units, own, agents.unitOf(input.agentKey))
       let subject: RunSubject | null = null
       if (input.subject) {
         const parsed = runSubjectSchema.safeParse(input.subject)
@@ -590,6 +598,7 @@ export function requestCtx(c: AppContext): RequestCtx {
       return cancelUnitRun({ ...unitRunDeps(), unitId: ownUnit(unitId), units }, runId)
     },
     settleAgentRun: async runId => {
+      const own = ownUnit(unitId)
       // Function-scope, as `startAgentRun`: the agent runtime is reached only when a run settles.
       const [{ agentDirectoryOf }, { getRun }, { settleOnRead }] = await Promise.all([
         import('@rocketflare/kit-agents/unit'),
@@ -600,7 +609,7 @@ export function requestCtx(c: AppContext): RequestCtx {
       const row = await getRun(route.db, route.tenantId, requireUuid(runId, 'runId'))
       if (!row) throw new NotFoundError('Agent run not found')
       const agents = agentDirectoryOf(units)
-      assertUnitReachesAgent(units, unitId, agents.unitOf(row.agentKey))
+      assertUnitReachesAgent(units, own, agents.unitOf(row.agentKey))
       const settled = await settleOnRead(
         {
           db: route.db,

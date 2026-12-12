@@ -4580,7 +4580,8 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   validation (400), the cap and the budgets (429), the engine (503) and the exclusive slot (409
   when another member holds it) are the route's. On top, the unit answering (its stamped
   `unitId`) may start only its own agents, the core ones and those of a unit in its `dependsOn`
-  (403 `agent_outside_unit`). The input is the unit's code's, not the person's typing, so the run
+  (403 `agent_outside_unit`); a core route, with no unit stamped, starts nothing (the same 403):
+  its `door: 'unit'` would otherwise pass a `startedBy: 'unit'` agent. The input is the unit's code's, not the person's typing, so the run
   is stored with `input_from_requester = false` and its URLs grant the tools nothing. A
   `concurrencyKey` narrows the slot to one active run per key, as for every `enqueueRun` caller:
   an exclusive agent becomes exclusive per key (no key, its one slot for the organisation), a
@@ -4611,7 +4612,8 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   a `queued`/`running` run whose instance ended is settled (`failed` with the engine's message, …),
   an `awaiting_input` run whose every ask expired is expired, and a run the engine still holds is
   untouched; it answers the status after. Another organisation's run and none are the same 404; an
-  agent of a unit the answering unit neither is nor `dependsOn` is 403 `agent_outside_unit`. No
+  agent of a unit the answering unit neither is nor `dependsOn` is 403 `agent_outside_unit`, and so
+  is any call from a core route (no unit stamped), before the run is read. No
   permission of the person's is asked: the unit decides by the record it reads. One engine call per
   active run, so a unit calls it for a run it has reason to think dead (active past its own
   deadline), not on every read. `makeRequestCtx` takes a `settleAgentRun` option; without it the

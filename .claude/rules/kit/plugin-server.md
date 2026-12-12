@@ -121,7 +121,8 @@ Paths below are under `apps/web/src/`; the reference plugin's engine is
   first (`ctx.guard`), because that guard is the only permission asked (CONCEPTS §16). A run a
   unit's record shows active past the unit's own deadline is settled now with
   `settleAgentRun(ctx, runId)` (kit-sdk `agent-runs`; its own, core and `dependsOn` agents), never
-  by writing `agent_runs`; an `AiError` a person reads is `describeAiError(err)`. **A job always passes an
+  by writing `agent_runs`. All four need the unit's own route: on a core route (no unit stamped)
+  each is 403 `agent_outside_unit`; an `AiError` a person reads is `describeAiError(err)`. **A job always passes an
   `idempotencyKey` naming the work** (`receipt:<documentId>`, never the message id). Never insert
   into `agent_runs` or call `AGENT_RUN_WORKFLOW`. It finds the agent in the app's agents as the
   context's `units` carry them (the agents unit's directory): a context a test assembles with a
