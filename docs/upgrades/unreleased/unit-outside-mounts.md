@@ -41,6 +41,7 @@ A domain or a plugin may now mount a route at an exact path below `/api` outside
   - move the authed mount table's core entries (`['/api/me', meRouter]` … `['/api/evals', evalsRouter]`, with your own additions) into a module constant `CORE_MOUNTS`, and add `KIT_API_PATHS` beside it;
   - in `createApp`, add `const outside = outsideMountTables(units)`, append `...outside.public` to `publicMounts`, and call `assertOutsideMounts(units, KIT_API_PATHS)` after `assertNoReservedPluginPaths(units)`;
   - build the authed table as `[...CORE_MOUNTS, ...units' mounts, ...outside.authed]`.
+- In `.rocketflare.json`, an example's removal edit on `apps/web/src/api/index.ts` with `"in": "mounts"` (`feature-chat`, `feature-knowledge`) now names the list `"in": "CORE_MOUNTS"`.
 - If the app hand-mounts a unit's router in `api/index.ts` to keep a path that someone else fixes (`app.route('/api/<vendor>/webhook', …)` before or after the table), move it to the unit's declaration:
   - a plugin: an `outsideMounts` entry in its `server.ts` `withRoutes(…)`;
   - a domain: an `outsideMounts` entry in its `defineDomain({ … })`;
