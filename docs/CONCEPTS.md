@@ -797,7 +797,11 @@ signed-in account is not checked, and the host trusts the plugin's word that it 
   - A public mount's `bodyLimitBytes` replaces the cap beneath its prefix (§16).
 - **Contracts (D13)**: zod schemas from `@rocketflare/shared` are used by the server, UI and CLI.
   There is no `hono/client` RPC. Errors are `{ error, statusCode, code?, details? }` everywhere,
-  and success bodies are bare.
+  and success bodies are bare. A `validate()` refusal is 400 `validation_failed` whose `error`
+  counts what failed and names the first field in words (`1 field is not valid — Email: Enter a
+  valid email address`, then `(and n more)`; kit-core `http/validate.ts`'s `fieldLabel` and
+  `validationMessage`), so a client showing only the message still says what to fix; `details`
+  keeps every zod issue.
 - **Routes are thin** and never run long work (§5).
 - **Local dev**: one process. `@cloudflare/vite-plugin` runs the Worker in workerd inside Vite
   (`packages/kit-tools/src/setup/dev-worker.mjs`), so the UI with HMR, the API, `/ws`, Queues,
