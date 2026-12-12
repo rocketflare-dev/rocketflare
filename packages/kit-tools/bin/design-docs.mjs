@@ -57,6 +57,7 @@ import { designTokens, GENERATOR_META, planPages } from '../src/design/design-do
 import { checkTheme } from '../src/design/internal/contrast.mjs'
 import { mirror } from '../src/repository/git-lib.mjs'
 import { applyReplacements, deriveNames } from '../src/setup/internal/rename-lib.mjs'
+import { isKitRepository } from '../src/upgrade/release-manifest.mjs'
 
 const USAGE = `Usage: node packages/kit-tools/bin/design-docs.mjs [--open | --check | --contrast | --apply-brand |
                                      --adopt-default-look | --add-missing-tokens
@@ -65,7 +66,9 @@ const USAGE = `Usage: node packages/kit-tools/bin/design-docs.mjs [--open | --ch
   (no flag)       build docs/design/html/ from docs/design/*.md and print its index.html
   --open          build, then open index.html in the default browser
   --check         exit 1 if docs/design/html/ is out of date with its inputs (builds nothing)
-  --contrast      check the tokens with docs/design/brand.css layered on; exit 1 on a failure
+  --contrast      check the tokens with docs/design/brand.css layered on; in an app a pair
+                  below its floor is a warning (exit 0), in the kit repository a failure (exit 1);
+                  a missing or unresolvable token fails everywhere
   --apply-brand   write docs/design/brand.css into the app's token files, in place
   --adopt-default-look
                   replace the app's token files with the kit release's default look (this copy's
@@ -230,6 +233,8 @@ function contrast(root) {
   for (const u of brand?.unknown ?? [])
     console.error(`warning: brand.css: ${u} is not an app token; ignored`)
   for (const w of brand?.warnings ?? []) console.error(`warning: ${w}`)
+  const manifest = readIfExists(root, '.rocketflare.json')
+  const strict = isKitRepository(manifest === null ? null : JSON.parse(manifest))
   let failures = 0
   for (const kind of ['light', 'dark']) {
     const theme = themes[kind]
@@ -245,18 +250,25 @@ function contrast(root) {
       console.error(
         `warning: ${kind}: ${e.a} ${e.aValue} differs from ${e.b} ${e.bValue} (the kit keeps them equal: DaisyUI's \`text-secondary\` utility shows ${e.a})`
       )
-    const failing = result.pairs.filter(x => !x.ok)
+    // A token that is missing or no colour fails everywhere. A pair below its floor fails in the
+    // kit repository; in an app it is a warning, because the palette is the app's to choose.
+    const broken = result.pairs.filter(x => !x.ok && x.problem)
+    const below = result.pairs.filter(x => !x.ok && !x.problem)
+    const failing = strict ? [...broken, ...below] : broken
     failures += failing.length
-    if (!failing.length) {
+    if (!broken.length && !below.length) {
       console.log(`${kind} (${theme.name}): all ${result.pairs.length} pairs pass`)
       continue
     }
-    console.log(`${kind} (${theme.name}): ${failing.length} failing`)
-    for (const p of failing)
+    if (failing.length) console.log(`${kind} (${theme.name}): ${failing.length} failing`)
+    for (const p of broken) console.log(`  ${p.fg} on ${p.bg}: ${p.problem}`)
+    if (!strict && below.length)
       console.log(
-        p.problem
-          ? `  ${p.fg} on ${p.bg}: ${p.problem}`
-          : `  ${p.fg} ${p.fgValue} on ${p.bg} ${p.bgValue}: ${p.ratio.toFixed(2)}:1, minimum ${p.floor}:1`
+        `${kind} (${theme.name}): ${below.length} below its floor (warnings: the palette is the app's)`
+      )
+    for (const p of below)
+      console.log(
+        `  ${p.fg} ${p.fgValue} on ${p.bg} ${p.bgValue}: ${p.ratio.toFixed(2)}:1, minimum ${p.floor}:1`
       )
   }
   return failures ? 1 : 0

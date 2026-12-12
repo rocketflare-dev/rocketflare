@@ -1538,8 +1538,8 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   goes in `docs/design/brand.css`, written in the token files' own block shapes (`@theme`,
   `@plugin "daisyui/theme"`, `[data-theme]`, matched by the `-light`/`-dark` suffix) and holding
   only what it changes. `packages/kit-tools/src/design/brand.mjs` layers it per property over `theme-tokens.css`
-  and `theme.css`: the pages' stylesheet, `--contrast` (the gate's floors, failing pairs printed per
-  theme) and `--apply-brand` (writes each property into whichever file defines it, plus
+  and `theme.css`: the pages' stylesheet, `--contrast` (the gate's floors, pairs below them printed per
+  theme; warnings and exit 0 in an app, exit 1 in the kit repository) and `--apply-brand` (writes each property into whichever file defines it, plus
   `<meta name="theme-color">`) all read that one result, and each warns about a derived tone
   (`--focus-ring`, `--surface-active`, `--tone-*`, `--rail-active`, `--rail-focus-ring`,
   `--selection-surface`) that a changed colour left at the kit's value. A brand may set any token
@@ -1629,7 +1629,8 @@ footnotes, task lists or reference-style links. It inlines only SVGs under `docs
 and a brand font is linked from Google Fonts whenever it is not a known system font, without
 checking that Google serves it. A hue turn keeps lightness, not WCAG luminance: the light
 `--color-primary` on `--surface-active` falls just under 4.5:1 for hues near 165–210 (cyan), which
-the contrast check reports (`--contrast`; a warning in an app's tests) and a brand.css nudge fixes. `--adopt-default-look` never ports the new
+the contrast check reports (`--contrast`, and the app's tests: a warning in an app, a failure in
+the kit repository) and a brand.css nudge fixes. `--adopt-default-look` never ports the new
 look's components (they arrive with the upgrade's patch) and never writes a font import or
 dependency: it names them, and a family outside `@fontsource` gets a guessed package name.
 `--add-missing-tokens` derives a value by its nearest colour, so a token with no near relative in

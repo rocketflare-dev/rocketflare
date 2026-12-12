@@ -1111,7 +1111,7 @@
     "kit-sdk": {
       "name": "@rocketflare/kit-sdk",
       "version": "1.3.0",
-      "digest": "a0c3a620aff4b2c3168ef702d01b98ea7eca86b182fba473841f330a1119f4a1",
+      "digest": "0ef5339ac94ea98e36a38395277b653f43636d39caa2194be5494cf767c53d9c",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1183,7 +1183,7 @@
         "tests/config/knowledge-not-installed.test.ts": "9fdb7d752c4543e496e7986b7fd9d3d0083f9b83ca6b2e3c841f2757895ac876",
         "tests/config/plugin-context-platform.test.ts": "567539699ab3e53a51a75379e28c58c093a1b6de845e8a2c5b72e8b0640538b4",
         "tests/config/plugin-signed-state.test.ts": "4ad2822457f75963bb667c162833485cc27b3a8e425ab0f52dc09f880a6c1697",
-        "tests/config/roles-that-can.test.ts": "715baa5d074af3fb85251d1da95ad9b3d295098f31cfd1a28c90db81a86f5765",
+        "tests/config/roles-that-can.test.ts": "0d401ba4265e94536b59d7eb29d6504930da057cc1a74e843261616602524606",
         "tests/config/schema-symbols-kit-tables.test.ts": "90f01002acbb0312e2b16eb5ff9cce8a1b35ce839e6102e98e860fba38f08ab4",
         "tests/config/unit-rate-limit.test.ts": "58ec2d53615e669c845bf818d0dbcd59c3850f66555937d02f70c6ff119e605b",
         "tests/ui/plugin-home-cards.test.tsx": "c780300e7d6e4274ccb3c1d871d3217e049f107c0d5a321db340ee02670ca0b6",
@@ -1335,7 +1335,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.3.0",
-      "digest": "e405e8aff9e665f1955a400f2806ef959478d341b6d8ec9964b474cffc751651",
+      "digest": "83e82859c2f890d26f1ba65694bd252fea360cf22c25dff073e3b405256afc54",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1367,7 +1367,7 @@
         "bin/db-generate.ts": "661f36e88fdde751d260df99df2db05a72112ef1d2f64142ed8558e73f45ead8",
         "bin/db-roles.ts": "21ededd5539422ec5207754851f480402ff1c650a68e88a411f73333796f147a",
         "bin/deployer.mjs": "2637065d1fd192eb9c96edb4223a1d0cdf2402fe1916c0188fd5b33f7616f220",
-        "bin/design-docs.mjs": "5f3fbba6390e48e67ef8d951ca6e352c8b9855a14e9eb884021112fa93044989",
+        "bin/design-docs.mjs": "dff59ae105af52ddedb3edad0b3200de8bfb52615eca6a222a78a2ff6949fc65",
         "bin/design-lint.d.mts": "9fcc4387c2a2b9aade1269af6489e5692e17a496bbb285ba0ff9d04c7916b4b6",
         "bin/design-lint.mjs": "31a25ecc3bf34cdf6eb50bebf404e0d4d403569bdfe09387ab83ae88c183b4b3",
         "bin/detach.sh": "b85fa89d729fda6e9c593deaaf467a03115995a67e0d789410a950d8d3b9da19",
@@ -1593,7 +1593,7 @@
         "tests/config/cloudflared.test.ts": "550abe6ca3857862330144aead155ce18fb5df14d5757832588adb429c54b8aa",
         "tests/config/deploy-startup.test.ts": "548d904275934eb0175e21eb765817008cc61517de4b0f8e813d4802acfbce72",
         "tests/config/deployer.test.ts": "182db0e544536b3e8b64eaa2731a794c88b3c3d62dfad68a8d9565e466329a60",
-        "tests/config/design-docs.test.ts": "aae157ccabf86c87ab4244eb8548bd8e197369d0b45fe040b9517ade31bfdb1c",
+        "tests/config/design-docs.test.ts": "7e7b2ae9bcf301cfd5f64193fe2bd89a85b7bc421efe3460ffe512d10677b77e",
         "tests/config/detach-sh.test.ts": "b612cb0213a2506389acce4dcb4ef9199c57cc2ffb598fc5d4a79a461fd4987b",
         "tests/config/dev-ai.test.ts": "e85b9fd0ae486f8273360569a70e8ae228f2fe74fed4294e536bf0866c366b5b",
         "tests/config/dev-db-port.test.ts": "bf1e4c2f31c6bc3752672363bbd7378a48525cd51cbcb2bdbf48fe31d190fecf",
