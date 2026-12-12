@@ -51,7 +51,7 @@ import {
   testPorts,
   WEB_DIR,
 } from '../src/gate/internal/test-plan.mjs'
-import { applyCheckoutDatabase } from '../src/gate/test-db.mjs'
+import { applyCheckoutDatabase, envTestDatabaseUrl } from '../src/gate/test-db.mjs'
 import { acquireTestLock, lockFile } from '../src/gate/test-lock.mjs'
 import {
   buildRecord,
@@ -131,7 +131,7 @@ function reuseSharedTestServers() {
         'stop that pair.'
     )
   }
-  const url = new URL(/^DATABASE_URL=(\S+)/m.exec(ENV_TEST_TEXT)?.[1] ?? '')
+  const url = new URL(envTestDatabaseUrl(ENV_TEST_TEXT) ?? '')
   const user = decodeURIComponent(url.username)
   const psql = sql => ['docker', 'exec', pg, 'psql', '-U', user, '-d', 'postgres', '-tAc', sql]
   if (capture(psql('select 1')) === null) {
@@ -276,7 +276,7 @@ try {
 if (plan.target === 'local') {
   // What apps/web/vitest.config.ts will choose: shown, not set — vitest sets it for itself.
   const chosen = applyCheckoutDatabase(
-    { DATABASE_URL: /^DATABASE_URL=(\S+)/m.exec(ENV_TEST_TEXT)?.[1] },
+    { DATABASE_URL: envTestDatabaseUrl(ENV_TEST_TEXT) ?? undefined },
     { envTestText: ENV_TEST_TEXT }
   )
   if (chosen) console.log(`· test database: ${chosen.name} (this checkout's, ${chosen.path})`)

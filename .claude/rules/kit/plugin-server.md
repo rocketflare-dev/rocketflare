@@ -169,6 +169,10 @@ Paths below are under `apps/web/src/`; the reference plugin's engine is
   agent `knowledgeSearchTool(ctx, { name: '<id>_search_…', description, filters })` from your
   `tools`: a narrowed `search_knowledge` the model cannot widen. Filters only narrow; tenant and
   visibility still apply. `example-hr/server/tools.ts` is the example.
+- **List and read your documents** (a reader over a synced source): `listKnowledgeDocuments(ctx,
+  { sourcePrefix: '<id>:', limit? })` (no text; the prefix is required) and
+  `readKnowledgeDocumentText(ctx, id)` (`null` when absent, hidden or not converted yet), from
+  `@rocketflare/kit-sdk/knowledge`, under `ctx.scope`: a hidden document is simply absent.
 - **Response headers**: `responseHeaders: { 'X-<Thing>': '…' }` on the plugin or domain, added to
   Worker responses that lack the name. The kit's security headers, cookies, caching and CORS
   names are refused at start; noindex is the app's `NO_INDEX`, not a plugin's job.

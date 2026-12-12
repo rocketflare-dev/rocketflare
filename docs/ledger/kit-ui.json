@@ -541,7 +541,7 @@
     "kit-ui/./hooks/useUnitInventory#useSetAutonomyLimit": { "kind": "function", "tier": "public", "hash": "68abe7e95513", "refs": ["AutonomyLimitScope"] },
     "kit-ui/./hooks/useUnitInventory#useUnitInventory": { "kind": "function", "tier": "public", "hash": "4b29194ef504", "refs": ["AutonomyTier","InventorySurface"] },
     "kit-ui/./kit-ui#AppQueryKeys": { "kind": "type", "tier": "public", "hash": "39125794317b", "refs": ["KitQueryKeys","QueryFamilies"] },
-    "kit-ui/./kit-ui#KitBrand": { "kind": "interface", "tier": "public", "hash": "d2c2e2044571", "refs": ["AuthCardProps","LoginPanelArt"] },
+    "kit-ui/./kit-ui#KitBrand": { "kind": "interface", "tier": "public", "hash": "cc39d8952f33", "refs": ["AuthCardProps","LoginPanelArt"] },
     "kit-ui/./kit-ui#KitSettings": { "kind": "interface", "tier": "public", "hash": "c026ee2009d7", "refs": ["NavGuard","SettingsTabInfo"] },
     "kit-ui/./kit-ui#KitUi": { "kind": "interface", "tier": "public", "hash": "ab2ef6af6372", "refs": ["DevAccount","KitBrand","KitQueryKeys","KitSettings","KitUiUnit","NavBadgeSource","NavConfig","NotificationLinks","QuickLink","UiContracts","UserMenuLink"] },
     "kit-ui/./kit-ui#KitUiInput": { "kind": "interface", "tier": "public", "hash": "4729d7dff426", "refs": ["AppQueryKeys","KitBrand","KitSettings","KitUiUnit","NavBadgeSource","NavConfig","QuickLink","UiContracts","UserMenuLink"] },

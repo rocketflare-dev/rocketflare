@@ -53,7 +53,7 @@ one. The modules:
 | `ai.ts` | agent tools and agents as a unit writes them (`AgentCtx`, `ToolCtx`, `Tool`), and `ctx.ai.structured`, a unit's one-shot structured model call (`UnitAi`, `JobAi`); the errors a model call throws (`AiError` with `AiErrorCode`, `isRetryableAiError`, `StructuredOutputError`, `AiNotConfiguredError`) |
 | `agent-runs.ts` | `startAgentRun` from somewhere with no request (a job, a cron task, an email, a webhook), and event triggers |
 | `chat.ts` | `streamChat`: a scoped, streamed chat turn for a unit's route, in AG-UI |
-| `knowledge.ts` | putting text into the knowledge base from a unit (a connector's synced message or file) |
+| `knowledge.ts` | putting text into the knowledge base from a unit (a connector's synced message or file), and reading back the documents it wrote (`listKnowledgeDocuments`, `readKnowledgeDocumentText`) |
 | `storage.ts` | `storage()`: the one body behind every context's method of that name |
 | `uploads.ts`, `upload-targets.ts` | a unit's upload target (`ServerPlugin.uploadTargets`): files uploaded straight to the unit's bucket, adapted to kit-core's own upload targets; and `storeUploadedFile` / `recordStoredFile`, a document a unit stores itself as the kit's `files` row |
 | `secrets.ts` | `sealSecret` / `openSecret`: a tenant's credentials at rest, with the kit's own key |
@@ -63,7 +63,7 @@ one. The modules:
 | `domain.ts` | `defineDomain`: how an app domain declares its server half, the same slots a plugin fills |
 | `plugin-types.ts` | `ServerPlugin`, `UiPlugin`, their domain forms (`AnyServerDomain`, `AnyUiDomain`) and `PluginRouteTier`: generic over the unit's `SharedPlugin`, so `jobHandlers`, `agents` and `prompts` are checked against the keys it declares |
 | `assembly.ts` | `withRoutes` / `withPages`: a plugin's scaffold attaches its routes and pages to its engine (`server.ts`, `ui.ts` beside it) and gets back the `ServerPlugin` / `UiPlugin` the barrels list, so the engine never imports app files. Types only at module scope, so `ui-wiring.ts` can re-export `withPages` |
-| `schema-symbols.ts` | the build-time symbols a table file needs at module scope (`tenantRef`, `timestamps`, `tenantIsolation`, `membershipIsolation`, and the kit tables a foreign key points at: `tenants`, `users`, `tenantUsers`, the group tables, `activityEvents`, `files`, `agentRuns`): one of the two things that cannot be injected |
+| `schema-symbols.ts` | the build-time symbols a table file needs at module scope (`tenantRef`, `timestamps`, `tenantIsolation`, `membershipIsolation`, and the kit tables a foreign key points at: `tenants`, `users`, `tenantUsers`, the group tables, `activityEvents`, `files`, `agentRuns`, `documents`): one of the two things that cannot be injected |
 | `ui-wiring.ts` | the wiring half of the plugin UI kit (`NavItem`, `NavGroup`, `NavGuard`, `TabConfig`, `QuickLink`, `useNavGuard`, `featureGuard`, `defineDomainUi`): the only kit module a unit's UI entry imports, because that file ships in the main bundle |
 | `ui-kit.ts` | the components half of the plugin UI kit (the shared blocks, `showToast`…), for a unit's pages only |
 | `registry.test-d.ts` | the type registrations this package's own typecheck compiles against, in place of an app's `apps/web/src/env.ts`. Test-only |

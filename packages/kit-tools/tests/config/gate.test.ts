@@ -358,6 +358,25 @@ describe('the test ports are read, never assumed (#178)', () => {
     expect(envTestDatabasePort('DATABASE_URL=postgresql://t:t@localhost/x_test\n')).toBe(5432)
     expect(envTestDatabasePort('NODE_ENV=test\n')).toBeNull()
   })
+
+  it('reads a port the files take from the environment, as Compose and dotenv do', () => {
+    // biome-ignore-start lint/suspicious/noTemplateCurlyInString: `${…}` is the file text under test, not a template
+    const compose = [
+      'services:',
+      '  postgres-test:',
+      '    ports:',
+      '      - "${TEST_DB_PORT:-5435}:5432"',
+    ].join('\n')
+    const envTest = 'DATABASE_URL=postgresql://t:t@localhost:${TEST_DB_PORT:-5435}/x_test\n'
+    // biome-ignore-end lint/suspicious/noTemplateCurlyInString: the two fixtures above
+    // Unset (or empty): the files' default, never the kit's :5433.
+    expect(testPorts(compose, {}).postgres).toBe(5435)
+    expect(testPorts(compose, { TEST_DB_PORT: '' }).postgres).toBe(5435)
+    expect(envTestDatabasePort(envTest, {})).toBe(5435)
+    // Set: both readers follow it, so they still agree.
+    expect(testPorts(compose, { TEST_DB_PORT: '5433' }).postgres).toBe(5433)
+    expect(envTestDatabasePort(envTest, { TEST_DB_PORT: '5433' })).toBe(5433)
+  })
 })
 
 describe("a failed step under neon prints the proxy's own errors", () => {

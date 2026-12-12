@@ -1039,6 +1039,9 @@ the proxy image is pulled by every local `pnpm test` (the narrow scripts never p
 database is on :5433 and the proxy on :4433 unless a copy moves them in
 `apps/web/docker-compose.test.yml` (`pnpm test` reads the published ports there, refuses a
 `.env.test` that connects elsewhere, and reuses another checkout's servers only on those ports;
+a port may come from the environment, `"${TEST_DB_PORT:-5435}:5432"` in the compose file and
+`localhost:${TEST_DB_PORT:-5435}` in `.env.test`'s `DATABASE_URL`, and every reader expands it as
+Compose and dotenv do: an unset or empty variable takes the default, `expandVars` in `test-db.mjs`;
 the security sandbox listens where `.env.test` connects); two checkouts on the same ports share
 one server, a database each (above; each app has its own Compose project,
 `<slug>-test`, so switching checkouts no longer recreates the other's container). `--db-url` with a loopback URL (a native
@@ -1460,6 +1463,11 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   deployment's name, tagline and panel art) and `@rocketflare/kit-ui/components/shell/ThemeToggle`.
   The pages stay the kit's; the frame is set once in `ui/brand/index.ts`.
   `brand.authHeaderTagline: true` puts the tagline beside the name in the kit frame's header.
+- **The side nav's brand row is the app's to replace too**: `brand.NavBrand`
+  (`ComponentType<{ collapsed, name }>`) renders inside the row's link in place of `LogoMark` and
+  the name, told whether the rail is collapsed (a mark with another drawing for the rail) and
+  handed the app's name. The link keeps that name as its accessible label, so the row may render
+  no text (a logo that already spells the name). Unset, the kit's row.
 - **Branding is deployment configuration** (`@rocketflare/kit-contracts/branding`): the name, the sign-in
   tagline, the panel art and the mark are `[vars]` — `APP_NAME`, `APP_TAGLINE`, `LOGIN_PANEL_ART`
   (`rocket|type|none`), `APP_LOGO_URL`, `APP_FAVICON_URL` — read through `loadConfig` and served by the
@@ -2371,7 +2379,12 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   not in the HTTP contract; `searchKnowledge(ctx, { filters })` and `knowledgeSearchTool(ctx,
   { name, description, filters })` (`@rocketflare/kit-sdk/knowledge`) take it — the latter a narrowed
   `search_knowledge` under the unit's own tool name, whose filter the model cannot widen and whose
-  empty answer lists no other document. The kit chat's tool is unchanged. `GET /api/ai/documents/facets` lists the
+  empty answer lists no other document. The kit chat's tool is unchanged. A unit that presents
+  the documents it (or a sync) wrote reads them with `listKnowledgeDocuments(ctx, { sourcePrefix,
+  limit? })` (a required prefix, else 400 `invalid_source`; the limit held to 1–500; by title,
+  never the text) and `readKnowledgeDocumentText(ctx, id)` (the whole text through the window
+  reader, `null` for absent, hidden or not yet converted alike), both under the caller's
+  `AccessScope` (kit-ai's `listSourceDocuments` / `readDocumentText`). `GET /api/ai/documents/facets` lists the
   sources and content types (with counts) and the date span of the indexed documents the reader
   may see, which is what the Search page's filter column offers; the page keeps every filter in the
   URL (`?source=&type=&from=&to=&documentId=`). The facets also carry `staleEmbeddings` — the
@@ -5104,8 +5117,10 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
   deeper into the owner's `ui/` is `internal-import`.
 - **Kit rows a domain points at**: a domain table's foreign key to a kit row names the kit's table
   through `@rocketflare/kit-sdk/schema-symbols` at module scope: `tenants`, `users`, `groups`,
-  `files` (a document it stored) and `agentRuns` (the run that read it; nullable, `onDelete: 'set
-  null'`, so a pruned run leaves the row). A document the domain stores itself (a mailbox
+  `files` (a document it stored), `agentRuns` (the run that read it; nullable, `onDelete: 'set
+  null'`, so a pruned run leaves the row) and `documents` (the knowledge-base document a row was
+  ingested as; nullable and `set null` likewise, and only where the knowledge unit is composed).
+  A document the domain stores itself (a mailbox
   attachment, a confirmed upload) gets the kit's `files` row from `storeUploadedFile` /
   `recordStoredFile` (`@rocketflare/kit-sdk/uploads`), so `/api/files/:id`, deletion and the
   tenant purge treat it as any upload.

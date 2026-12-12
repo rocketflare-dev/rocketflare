@@ -16,6 +16,8 @@ import {
   checkoutHash,
   checkoutPath,
   envTestDatabaseName,
+  envTestDatabaseUrl,
+  expandVars,
   parseCheckoutComment,
   planPrune,
   rewriteDatabaseUrl,
@@ -53,6 +55,22 @@ describe('the per-checkout test database', () => {
     expect(envTestDatabaseName(ENV_TEST)).toBe('myapp_test')
     expect(envTestDatabaseName('NODE_ENV=test')).toBeNull()
   })
+
+  // biome-ignore-start lint/suspicious/noTemplateCurlyInString: `${…}` is the text under test, not a template
+  it('expands ${NAME} and ${NAME:-default} in .env.test as dotenv-expand does', () => {
+    expect(expandVars('a${X}b', { X: '1' })).toBe('a1b')
+    expect(expandVars('a${X}b', {})).toBe('ab')
+    expect(expandVars('${X:-5435}', {})).toBe('5435')
+    expect(expandVars('${X:-5435}', { X: '' })).toBe('5435')
+    expect(expandVars('${X:-5435}', { X: '5433' })).toBe('5433')
+    expect(expandVars('no vars here', { X: '1' })).toBe('no vars here')
+    const text = 'DATABASE_URL=postgresql://test:test@localhost:${TEST_DB_PORT:-5435}/myapp_test\n'
+    expect(envTestDatabaseUrl(text, {})).toBe('postgresql://test:test@localhost:5435/myapp_test')
+    expect(envTestDatabaseUrl(text, { TEST_DB_PORT: '5433' })).toBe(LOCAL)
+    expect(envTestDatabaseName(text, {})).toBe('myapp_test')
+    expect(envTestDatabaseUrl('NODE_ENV=test', {})).toBeNull()
+  })
+  // biome-ignore-end lint/suspicious/noTemplateCurlyInString: the block above
 
   it('rewrites only a local URL naming the base database', () => {
     expect(rewriteDatabaseUrl(LOCAL, 'myapp_test', 'myapp_test_ab')).toBe(

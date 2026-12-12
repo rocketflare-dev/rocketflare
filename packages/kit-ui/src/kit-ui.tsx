@@ -129,6 +129,13 @@ export interface KitBrand {
   readonly AuthFrame?: ComponentType<AuthCardProps>
   /** The kit frame's header shows the tagline beside the name (default: the name alone). */
   readonly authHeaderTagline?: boolean
+  /**
+   * The side nav's brand row, in place of the kit's (`LogoMark` and the name beside it): for a
+   * mark that needs another drawing in the collapsed rail, or a name that must not repeat what
+   * the logo spells. It gets the rail's state and the app's name (`APP_NAME`, else `name`); the
+   * row's link keeps that name as its label, so it may render no text. None = the kit's row.
+   */
+  readonly NavBrand?: ComponentType<{ collapsed: boolean; name: string }>
 }
 
 /** What `useBrand()` answers with no assembly mounted: no app's name, mark or drawing. */

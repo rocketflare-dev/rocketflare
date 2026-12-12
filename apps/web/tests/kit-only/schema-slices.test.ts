@@ -93,9 +93,10 @@ const ADDED_SINCE = new Set([
 
 /**
  * Names the declared plugin entry gained after the split, on purpose: the kit tables a unit's own
- * table holds a foreign key to (a stored document, the run that read it).
+ * table holds a foreign key to (a stored document, the run that read it, the knowledge-base
+ * document a row was ingested as).
  */
-const KIT_ADDED_SINCE = new Set(['agentRuns const', 'files const'])
+const KIT_ADDED_SINCE = new Set(['agentRuns const', 'documents const', 'files const'])
 
 /** Tables the barrel gained after the split, by their export name: kit-core's email outbox. */
 const TABLES_ADDED_SINCE = new Set(['emailOutbox'])

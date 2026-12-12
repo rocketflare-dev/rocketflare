@@ -21,6 +21,7 @@
 
 import { parseYaml } from '../../repository/yaml-lite.mjs'
 import { globToRegExp } from '../gate-changed.mjs'
+import { envTestDatabaseUrl, expandVars } from '../test-db.mjs'
 
 /** The host ports the kit's `docker-compose.test.yml` publishes; a copy may move both. */
 export const DEFAULT_TEST_PORTS = Object.freeze({ postgres: 5433, proxy: 4433 })
@@ -43,10 +44,11 @@ function publishedPort(service) {
  * does not say falls back to the kit's ports.
  * @param {string} composeText
  */
-export function testPorts(composeText) {
+export function testPorts(composeText, env = process.env) {
   let services = {}
   try {
-    services = parseYaml(composeText)?.services ?? {}
+    // `${TEST_DB_PORT:-5435}:5432` reads as Compose reads it.
+    services = parseYaml(expandVars(composeText, env))?.services ?? {}
   } catch {
     services = {}
   }
@@ -57,8 +59,8 @@ export function testPorts(composeText) {
 }
 
 /** The port in `.env.test`'s `DATABASE_URL`, or null when there is none to read. */
-export function envTestDatabasePort(envTestText) {
-  const raw = /^DATABASE_URL=(\S+)/m.exec(envTestText)?.[1]
+export function envTestDatabasePort(envTestText, env = process.env) {
+  const raw = envTestDatabaseUrl(envTestText, env)
   if (!raw) return null
   try {
     const url = new URL(raw)

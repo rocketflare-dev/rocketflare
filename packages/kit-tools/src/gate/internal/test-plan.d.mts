@@ -11,9 +11,9 @@ export const DEFAULT_TEST_PORTS: Readonly<{ postgres: number; proxy: number }>
 export function proxyUrl(port: number): string
 export const PROXY_URL: string
 /** The host ports `docker-compose.test.yml` publishes (the kit's when it does not say). */
-export function testPorts(composeText: string): { postgres: number; proxy: number }
+export function testPorts(composeText: string, env?: Env): { postgres: number; proxy: number }
 /** The port of `.env.test`'s `DATABASE_URL`, or null. */
-export function envTestDatabasePort(envTestText: string): number | null
+export function envTestDatabasePort(envTestText: string, env?: Env): number | null
 export const COMPOSE_FILE: string
 export const WEB_DIR: string
 export const TARGET_HINT: string

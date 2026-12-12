@@ -159,7 +159,8 @@ the notifications page. `settings-path.ts`: `settingsTabPath(id)`.
   live count is `NavItem.badgeKey` resolved by `useNavBadges()` inside it, from the kit's two keys
   or the assembly's `navBadges` sources; a group's `section`, `action` and data `rows` render
   there too, and an item's nested or drill children, the drilled level held by `useNavDrill`
-  beside it), `UserMenu` (the assembly's `userMenu` links after Notifications), the realtime trio
+  beside it; its brand row is the brand's `NavBrand` when it has one, else `LogoMark` and the
+  name), `UserMenu` (the assembly's `userMenu` links after Notifications), the realtime trio
   (`WebSocketProvider`, `WebSocketStatus`, `ConnectionBanner`), `ErrorBoundary`, `BrandFavicon`,
   `EnvironmentBadge` and `ThemeToggle`. `THEMES` in `ThemeToggle.tsx` is the one list of the two
   theme names, which are the same in every app.

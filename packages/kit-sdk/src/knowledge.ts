@@ -514,6 +514,63 @@ export async function searchKnowledge(
   }
 }
 
+// ---- Reading -------------------------------------------------------------------------------------
+
+/** One knowledge document as a list shows it: never its text. */
+export interface KnowledgeDocumentSummary {
+  id: string
+  title: string
+  source: string | null
+  externalId: string | null
+  createdAt: Date
+  updatedAt: Date
+}
+
+export interface ListKnowledgeDocumentsInput {
+  /** Only documents whose `source` starts with this (`wiki:`). Required: a unit lists ITS documents. */
+  sourcePrefix: string
+  /** Most rows answered (default and ceiling 500). */
+  limit?: number
+}
+
+const LIST_DOCUMENTS_MAX = 500
+
+/**
+ * The caller's tenant documents whose `source` starts with `sourcePrefix`, as its `AccessScope` may
+ * read them (the same predicate as the document viewer, so a hidden document is simply absent),
+ * by title. For a unit that presents documents it (or a sync) wrote: a reader over a synced wiki.
+ */
+export async function listKnowledgeDocuments(
+  ctx: Pick<PluginContext, 'db'> & { scope: AccessScope },
+  input: ListKnowledgeDocumentsInput
+): Promise<KnowledgeDocumentSummary[]> {
+  if (!input.sourcePrefix) throw new BadRequestError('sourcePrefix is required', 'invalid_source')
+  const limit = Math.min(
+    Math.max(Math.trunc(input.limit ?? LIST_DOCUMENTS_MAX), 1),
+    LIST_DOCUMENTS_MAX
+  )
+  // Loaded at CALL time, as `searchKnowledge` loads retrieval: kit-ai's document module reaches
+  // the plugin barrel through kit-core's access registry.
+  const { listSourceDocuments } = await import('@rocketflare/kit-ai/knowledge/documents/documents')
+  return listSourceDocuments(ctx.db, ctx.scope, { sourcePrefix: input.sourcePrefix, limit })
+}
+
+/** No document is anywhere near this; it stops a runaway loop, not a real document. */
+const READ_DOCUMENT_MAX_CHARS = 2_000_000
+
+/**
+ * One document's whole text, read window by window through the kit's one reader under the
+ * caller's scope. `null` when it does not exist for this reader, or has no text yet (still
+ * converting, or failed): the same answer, so it is no existence oracle.
+ */
+export async function readKnowledgeDocumentText(
+  ctx: Pick<PluginContext, 'db'> & { scope: AccessScope },
+  documentId: string
+): Promise<string | null> {
+  const { readDocumentText } = await import('@rocketflare/kit-ai/knowledge/documents/documents')
+  return readDocumentText(ctx.db, ctx.scope, documentId, READ_DOCUMENT_MAX_CHARS)
+}
+
 // ---- A narrowed search tool ----------------------------------------------------------------------
 
 /** What `knowledgeSearchTool` builds a tool from. */

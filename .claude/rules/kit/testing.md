@@ -183,7 +183,10 @@ than the attack.
   `<.env.test's database>_<8 hex of SHA-256(realpath of the checkout)>`, chosen in
   `vitest.config.ts` (`packages/kit-tools/src/gate/test-db.mjs`) and created by global setup on first use, so a
   worktree's run never truncates another checkout's tables. Never hard-code `rocketflare_test` in
-  a test: read `DATABASE_URL`. `pnpm test:db:prune` drops the databases of removed checkouts
+  a test: read `DATABASE_URL`. `pnpm test:db:prune` drops the databases of removed checkouts.
+  A copy that moved its test server may take the port from the environment in both files
+  (`${TEST_DB_PORT:-5435}` in `docker-compose.test.yml` and in `.env.test`'s `DATABASE_URL`):
+  the runner's readers expand it as Compose and dotenv do (`expandVars`, `envTestDatabaseUrl`)
 - `packages/kit-testkit/src/setup/setup.ts` (globalSetup, memoised on `globalThis` because two projects share it):
   this checkout's database (created if new) → roles → migrate → grants → **truncate once** → seed one user/tenant/API key exposed via `provide()`/`inject()`.
   A failure there (no `.env.test` loaded, a migration Postgres refuses) is printed as itself by

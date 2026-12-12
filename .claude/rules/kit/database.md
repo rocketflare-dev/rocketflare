@@ -114,7 +114,8 @@ and the RLS coverage test all read it, and `apps/web/src/env.ts` registers its t
   relatively and reach the kit's tables and helpers through `@rocketflare/kit-sdk/schema-symbols`:
   drizzle-kit bundles them and resolves no tsconfig path. A foreign key to a kit row points at
   the table that file names (`tenants`, `users`, `groups`, `files` for a stored document,
-  `agentRuns` for the run that read it, nullable with `onDelete: 'set null'`); a document the unit
+  `agentRuns` for the run that read it, nullable with `onDelete: 'set null'`, `documents` for the
+  knowledge-base document a row was ingested as, nullable and `set null` likewise); a document the unit
   stores itself gets its `files` row from `storeUploadedFile` / `recordStoredFile`
   (`@rocketflare/kit-sdk/uploads`), never an insert of its own.
 - **`relations.ts` composes, it never redeclares.** Each kit package's fields on the hub tables
