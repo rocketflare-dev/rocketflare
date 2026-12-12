@@ -1043,6 +1043,8 @@ export function planPackageAdd(input) {
         ? 'Fix it in your package, then run the command again. Nothing has been written.'
         : 'That is a bug in the plugin. Nothing has been written.',
     ])
+  if ((input.installedIds ?? []).includes(id) && appOwned)
+    return planAppOwnedRewire(plan, { root, id, pluginJson, packageJson, format })
   if ((input.installedIds ?? []).includes(id))
     return refuse(
       plan,
@@ -1208,6 +1210,56 @@ export function planPackageAdd(input) {
   if (plan.status === 'refused') return plan
   plan.commands = commandsFor(root, pluginJson, { declarations: declaresToml(pluginJson) })
   plan.runsCode.sort((a, b) => byteOrder(a.path, b.path))
+  return plan
+}
+
+/**
+ * `plugin add` of the app's own package when it is already installed: its barrel lines re-written
+ * from its manifest as it is now (`barrelTarget`), so a package that gained (or dropped) a scaffold
+ * assembly file is wired to it. Nothing else is written — no scaffold, records, hooks or
+ * dependencies — and a line already right is left alone. A released plugin never comes here: it
+ * moves by `plugin upgrade`. Each assembly file must be in the app (the scaffold's copy), or the
+ * line would import nothing.
+ */
+function planAppOwnedRewire(plan, { root, id, pluginJson, packageJson, format }) {
+  plan.command = 'rewire'
+  const view = packageBarrelView(pluginJson, packageJson)
+  const missing = assemblyOf(view)
+    .map(([, file]) => file)
+    .filter(file => !existsSync(path.join(root, file)))
+  if (missing.length > 0)
+    return refuse(
+      plan,
+      'assembly-missing',
+      `${id}'s manifest names scaffold assembly files this app does not have, so a barrel line would import nothing`,
+      missing,
+      ['create each file (the package keeps a copy under scaffold/), then run the command again']
+    )
+  // The line as wired before: by the package's own subpaths (no assembly) or by an assembly file.
+  const unassembled = { ...view, scaffold: { ...(view.scaffold ?? {}), assembly: {} } }
+  const kinds = packageBarrelKinds(view)
+  const texts = new Map()
+  for (const kind of BARREL_KINDS) {
+    const file = BARRELS[kind].file
+    if (!existsSync(path.join(root, file))) continue
+    const before = readFileSync(path.join(root, file), 'utf8')
+    if (kinds.includes(kind) && hasBarrelLine(before, kind, id, view)) continue
+    let text = before
+    for (const was of [unassembled, view])
+      if (hasBarrelLine(text, kind, id, was)) text = removeBarrelLine(text, kind, id, was)
+    if (kinds.includes(kind)) text = addBarrelLine(text, kind, id, view)
+    if (text === before) continue
+    texts.set(file, text)
+    plan.barrels.push({
+      path: file,
+      lines: kinds.includes(kind) ? barrelLines(kind, id, view) : [],
+      removed: [unassembled, view]
+        .flatMap(was => barrelLines(kind, id, was))
+        .filter(l => before.includes(l) && !text.includes(l)),
+    })
+  }
+  if (texts.size === 0) plan.notes.push(`${id} is wired as its manifest says: nothing to write`)
+  finishWrites(plan, { root, format, texts, records: new Map(), sidecar: null })
   return plan
 }
 
@@ -1863,7 +1915,7 @@ function packageScaffoldBorn(root, into, pluginJson) {
 
 /** The plan as lines a person reads before `--apply`. */
 export function renderPackagePlan(plan, { label = 'this app', source = null } = {}) {
-  const verb = { add: 'Add', upgrade: 'Upgrade', remove: 'Remove' }[plan.command]
+  const verb = { add: 'Add', upgrade: 'Upgrade', remove: 'Remove', rewire: 'Rewire' }[plan.command]
   const lines = []
   const version =
     plan.command === 'upgrade' ? `${plan.from} → ${plan.to}` : (plan.to ?? plan.from ?? '?')

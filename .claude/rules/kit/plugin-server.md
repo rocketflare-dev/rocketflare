@@ -74,6 +74,9 @@ Paths below are under `apps/web/src/`; the reference plugin's engine is
   (`.claude/rules/kit/worker-startup.md`).
 - **`appOwned` manifest paths are the developer's**: `plugin upgrade` leaves them alone, and
   `plugin remove` needs `--force-app-owned` to delete files changed or added there.
+- **The app's own package changed its wiring** (it gained or dropped a scaffold assembly): run
+  `pnpm plugin add packages/plugin-<id>` again. Installed, it re-wires that package's barrel lines
+  from its manifest and writes nothing else; never edit a barrel by hand.
 - **It signs people in through `identityFor(c, '<id>').signIn(...)` and provisions through
   `provisionFor(ctx, '<id>')`, never by writing a session** — no `user_sessions` row, cookie,
   `admitUser` or `tenant_users` write of its own. Both trust the caller about the tenant — prove it

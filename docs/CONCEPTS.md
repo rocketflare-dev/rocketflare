@@ -4777,7 +4777,13 @@ required one becomes a dependency, any other an `optional-peer-table` item.
 becomes a `"kit"` range; recorded `hashes` are dropped).
 **The app's own plugin package** (its surface recorded `appOwned`, or `source.repo` `.`):
 `upgrade` says it is the app's own and there is nothing to upgrade it from (edit it in place),
-exit 0; `list` shows its source as "this app's own".
+exit 0; `list` shows its source as "this app's own". `add packages/plugin-<id>` of it once
+installed re-wires it (`Rewire plugin <id>`): each barrel's line for the package is taken out as
+it was wired (by a package subpath or an assembly file) and put back from the manifest as it is
+now, so a package that gained or dropped a scaffold assembly is wired to it. It writes the barrels
+and nothing else (no scaffold, records, lock row, hooks or dependencies); a line already right is
+left, and an assembly file missing from the app refuses `assembly-missing`. A published plugin
+already installed is still refused (`installed`: `plugin upgrade` moves it).
 **`plugin check <id>`** shows that plugin's findings and exits on them alone: every plugin is still
 read, so a collision with another (a table, an event, a tool) is in scope for both, and a closing
 line counts what the other plugins have (`pnpm plugin check` shows it). With no id, every finding.

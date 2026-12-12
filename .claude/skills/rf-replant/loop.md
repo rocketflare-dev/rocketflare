@@ -292,10 +292,11 @@ to an app-owned package that adds a kit import, a test's included: its `uses` ch
 before `done` (a `done` whose test run names `plugin export` says so). The six plugin barrels
 (`apps/web/src/plugins/server.ts`, `ui.ts`, `schema.ts`, `worker-exports.ts`,
 `packages/shared/src/plugins/index.ts`, `apps/cli/src/plugins/index.ts`) are written by `pnpm
-plugin` alone, and the guard refuses a hand edit: an app-owned package that gains an assembly is
-wired by a `pnpm plugin` command. When none re-wires an installed package, the gap is in `pnpm
-plugin`: report it (SKILL.md, "Blocked"), and close it there as a kit gap (the edit rung), never
-in a barrel. A changed signature in one
+plugin` alone, and the guard refuses a hand edit: an app-owned package that gains (or drops) an
+assembly is re-wired by `pnpm plugin add packages/plugin-<id> --apply` (it writes that package's
+barrel lines from its manifest and nothing else; a published plugin is still refused). Any other
+barrel change no command writes is a gap in `pnpm plugin`: report it (SKILL.md, "Blocked"), and
+close it there as a kit gap (the edit rung), never in a barrel. A changed signature in one
 app-owned package reaches the packages that import it. Working alone, run plain `pnpm plugin
 check` (every package) before closing. A sub-agent working one package (SKILL.md) leaves the
 importers alone, as its brief says: the main loop runs plain `pnpm plugin check` once the

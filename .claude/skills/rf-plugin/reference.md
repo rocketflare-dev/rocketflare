@@ -116,7 +116,7 @@ githubAccounts }` and a check that `t` is there before the query (convert leaves
 | 3 | unreachable with no cached mirror | a bad repo URL, or offline with nothing under `.upgrade/plugins/` — `--no-fetch` reuses the cache. For `list --available`, unreachable at all: it never answers from the cache |
 | 5 | no plugin package at the SOURCE | the path or repo holds no `plugin.json` beside a `package.json`. A plugin copied as files (`rocketflare-plugin.json`) is refused here too: convert it (`pnpm plugin convert`) |
 | 6 | a requirement is unmet | `requires.surfaces`, `requires.plugins` or a declared secret (`add`), or another plugin requires it (`remove`). **Nothing is written**. A kit outside the `"kit"` range, or a name the ledger lacks, is a warning, never this |
-| 7 | the target path exists | most often "plugin '<id>' is already installed — `pnpm plugin upgrade <id>` moves it forward" |
+| 7 | the target path exists | most often "plugin '<id>' is already installed — `pnpm plugin upgrade <id>` moves it forward" (a published plugin; the app's own package, `packages/plugin-<id>`, is re-wired instead: `Rewire plugin <id>`, its barrels only) |
 | 8 | applied, but the plugin fails `plugin check <id>` (`add`, `upgrade`) | the files are written; fix what the check names. Another plugin's failures are counted in its scope line and never set this code |
 
 ## The catalogue — `plugin list --available`
