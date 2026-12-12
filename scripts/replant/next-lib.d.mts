@@ -77,4 +77,8 @@ export const SEAM_HINTS: readonly { test: (p: string) => boolean; seam: string; 
 export function seamHints(item: Item): { seam: string; where: string; doc: string }[]
 export function ownPiece(home: { package?: string; path?: string } | null | undefined): string | null
 export function nearestTests(wt: string, home: { package?: string; path?: string } | null, max?: number): string[]
-export function linkedItems(state: ReplantState, item: Item): Item[]
+export function linkedItems(
+  state: ReplantState,
+  item: Item,
+  options?: { done?: boolean }
+): Item[]

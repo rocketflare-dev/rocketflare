@@ -44,6 +44,8 @@ export const AUTO_RULES = Object.freeze({
   'range-kept': "a dependency's caret range the app changed within its major; 1.x's range kept",
   'import-gone': 'an import whose file is gone, or no longer holds it',
   'no-dev-vars': 'the copy has no .dev.vars to carry',
+  'test-mechanical':
+    "a copy of a kit test that differs from the kit's text at the pin only in formatting and import moves (the tests step)",
 })
 
 /** `^X`, `^X.Y`, `^X.Y.Z` (no prerelease, no build): `{ major, minor, patch }`, else null. */

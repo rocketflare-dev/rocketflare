@@ -1636,6 +1636,41 @@ describe('replant done', () => {
       'not settled by this change'
     )
     expect(alsoProblem(edit, { ...importer, state: 'done' } as Item)).toContain('not open')
+    // A linked test the tests step closed already (a mechanical copy) is accepted, left as it is.
+    const test = mk('test-mail', 'test-with-edit', ['apps/web/tests/api/mail.test.ts'])
+    expect(alsoProblem(edit, { ...test, state: 'done' } as Item, { linked: ['test-mail'] })).toBe(
+      null
+    )
+  })
+
+  it("closes an edit --also its linked test the tests step already closed, leaving the test's record", async () => {
+    const w = world()
+    await run(next, [w.wt, '--all'])
+    const s = w.stateOf()
+    s.items.push({
+      id: 'test-mail',
+      kind: 'test-with-edit',
+      paths: ['apps/web/tests/api/mail.test.ts'],
+      state: 'done',
+      rung: 'obsolete',
+      auto: 'test-mechanical',
+      source: { linked: ['edited-ui'] },
+    })
+    writeFileSync(path.join(w.wt, `.upgrade/replant-${V}/state.json`), JSON.stringify(s))
+    const r = await run(done, [
+      w.wt,
+      'edited-ui',
+      '--rung',
+      'obsolete',
+      '--nothing',
+      '--also',
+      'test-mail',
+      '--note',
+      '1.x draws the empty state so',
+    ])
+    expect(r.code, r.out).toBe(0)
+    expect(r.out).toContain('Already done, left as they are: test-mail.')
+    expect(readClosed(w.wt, V).map(x => x.id)).toEqual(['edited-ui'])
   })
 
   it('accepts an import closed by a new file its specifier now resolves to, not one elsewhere', () => {

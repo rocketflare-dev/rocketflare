@@ -120,6 +120,57 @@ export function resolveAtPin(spec, from, { has, scope }) {
   return null
 }
 
+/**
+ * A test's text with its import moves folded away: `{ names, rest }`, `names` the sorted local
+ * names its import declarations bind (a split, merged, reordered or re-pointed import binds the
+ * same names), `rest` the text without those declarations and with every module a `vi.mock`-style
+ * call or a dynamic `import()` names blanked. Null when the text does not parse.
+ */
+export function importFold(code, file) {
+  let parsed
+  try {
+    parsed = parseSync(file, code, { sourceType: 'module' })
+  } catch {
+    return null
+  }
+  if (parsed.errors.length) return null
+  const names = []
+  const cuts = []
+  for (const s of parsed.program.body) {
+    if (s.type !== 'ImportDeclaration') continue
+    for (const sp of s.specifiers ?? []) names.push(sp.local?.name ?? '')
+    if (!s.specifiers?.length) names.push('(side effect)')
+    cuts.push([s.start, s.end])
+  }
+  let rest = ''
+  let at = 0
+  for (const [a, b] of cuts) {
+    rest += code.slice(at, a)
+    at = b
+  }
+  rest += code.slice(at)
+  rest = rest
+    .replace(MOCKS_BLANK, (_, call) => `${call}''`)
+    .replace(/\bimport\(\s*(['"])[^'"]*\1/g, "import(''")
+  return { names: names.sort(), rest }
+}
+
+const MOCKS_BLANK = /(vi\.(?:mock|doMock|unmock|importActual|importMock)\(\s*)['"][^'"]+['"]/g
+
+/**
+ * Whether a copy of a kit test differs from the kit's text at the pin only mechanically: both
+ * already through the normaliser (the pin's rename, then Biome), nothing is left once the import
+ * moves are folded (`importFold`) and the whitespace too (`fold`, the normaliser's
+ * `whitespaceFold`). Such a copy carries no intent of the app's, so 1.x's own test holds it.
+ */
+export function mechanicalOnly(copyNormal, kitNormal, file, fold) {
+  if (copyNormal === kitNormal) return true
+  const c = importFold(copyNormal, file)
+  const k = importFold(kitNormal, file)
+  if (!c || !k) return false
+  return c.names.join('\0') === k.names.join('\0') && fold(c.rest) === fold(k.rest)
+}
+
 const isTestFile = p => /\.(test|spec|eval)\.[cm]?[jt]sx?$/.test(p)
 
 /**

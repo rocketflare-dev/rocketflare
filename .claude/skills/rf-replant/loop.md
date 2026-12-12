@@ -254,7 +254,10 @@ then the same ladder from rung 1.
   file stays as 1.x has it. The app's own assertions (its roles, routes, config, domains) move
   first into an app test, `<name>.app.test.ts`. A mechanical change (an import path, a renamed
   helper) carries no intent and goes with the file. A test linked to an edit is closed with that
-  edit (`--also`).
+  edit (`--also`). A `test-with-edit` copy that differs from the kit's text at the pin only in
+  formatting and import moves (both through the normaliser) is closed by the tests step itself,
+  at rung obsolete, nothing planted, no commit (`test-mechanical` in the report); the edit's
+  `--also` accepts it done.
 - `test-decide`, `test-remainder`: the kit's test of something the app changed. The app's intent
   stays, in an app test (`apps/web/tests/`), never in a package's tests; the 0.x file is deleted.
   `test-deleted-returns`: the app had deleted the kit's test; delete it again.

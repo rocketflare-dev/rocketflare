@@ -38,7 +38,11 @@ import {
   writeReport,
 } from '../../../../scripts/replant/inventory.mjs'
 import { pathMap } from '../../../../scripts/replant/sort-context.mjs'
-import { extractAddedBlocks, extractedPathOf } from '../../../../scripts/replant/tests-sort-lib.mjs'
+import {
+  extractAddedBlocks,
+  extractedPathOf,
+  mechanicalOnly,
+} from '../../../../scripts/replant/tests-sort-lib.mjs'
 import { git, replant, replantWorld, snapshot } from './fixtures/replant-kit'
 
 const TINY_RENAME = `export function deriveNames(slug, display) {
@@ -103,6 +107,9 @@ const ACTIVITY_KIT = TEST(
   "  it('lists', () => {\n    expect([1].length).toBe(1)\n  })\n"
 )
 const MAILBOX_KIT = `import { describe, expect, it } from 'vitest'\nimport { mailbox } from '@/api/services/mailbox'\n\ndescribe('mailbox', () => {\n  it('opens', () => {\n    expect(mailbox).toBe('inbox')\n  })\n})\n`
+const MAILER_KIT = `import { describe, expect, it } from 'vitest'\nimport { mailbox } from '@/api/services/mailbox'\n\ndescribe('mailer', () => {\n  it('sends', () => {\n    expect(mailbox.length).toBeGreaterThan(0)\n  })\n})\n`
+/** The kit's mailer test, formatted otherwise and its imports moved: nothing of the app's in it. */
+const MAILER_COPY = `import { mailbox } from "../../src/api/services/mailbox";\nimport {\n  it,\n  describe,\n  expect,\n} from "vitest";\ndescribe("mailer", () => {\n  it("sends", () => { expect(mailbox.length).toBeGreaterThan(0) });\n});\n`
 const HEALTH_KIT = TEST('health', "  it('is ok', () => {\n    expect(true).toBe(true)\n  })\n")
 const PERMISSIONS_KIT = TEST(
   'permissions',
@@ -142,6 +149,7 @@ const OLD = {
   'apps/web/tests/api/members.test.ts': MEMBERS_KIT,
   'apps/web/tests/api/activity.test.ts': ACTIVITY_KIT,
   'apps/web/tests/api/mailbox.test.ts': MAILBOX_KIT,
+  'apps/web/tests/api/mailer.test.ts': MAILER_KIT,
   'apps/web/tests/config/permissions.test.ts': PERMISSIONS_KIT,
   'apps/web/tests/ui/sidenav.test.tsx': SIDENAV_KIT,
 }
@@ -157,6 +165,7 @@ const MOVED: Record<string, string> = {
   'apps/web/tests/api/members.test.ts': 'packages/kit-core/tests/api/members.test.ts',
   'apps/web/tests/api/activity.test.ts': 'packages/kit-core/tests/api/activity.test.ts',
   'apps/web/tests/api/mailbox.test.ts': 'packages/kit-core/tests/api/mailbox.test.ts',
+  'apps/web/tests/api/mailer.test.ts': 'packages/kit-core/tests/api/mailer.test.ts',
   'apps/web/tests/config/permissions.test.ts': 'packages/kit-core/tests/config/permissions.test.ts',
   'apps/web/tests/ui/sidenav.test.tsx': 'packages/kit-core/tests/ui/sidenav.test.tsx',
 }
@@ -246,6 +255,7 @@ beforeAll(async () => {
     'apps/web/tests/api/members.test.ts': MEMBERS_COPY,
     'apps/web/tests/api/activity.test.ts': ACTIVITY_COPY,
     'apps/web/tests/api/mailbox.test.ts': MAILBOX_KIT.replace("'inbox'", "'outbox'"),
+    'apps/web/tests/api/mailer.test.ts': MAILER_COPY,
     'apps/web/tests/config/permissions.test.ts': PERMISSIONS_KIT.replace(
       'members read',
       'managers read'
@@ -301,6 +311,7 @@ const ITEMS = {
   activity: id('test', 'apps/web/tests/api/activity.test.ts'),
   sidenav: id('test', 'apps/web/tests/ui/sidenav.test.tsx'),
   mailbox: id('test', 'apps/web/tests/api/mailbox.test.ts'),
+  mailer: id('test', 'apps/web/tests/api/mailer.test.ts'),
   ownTest: id('own', 'apps/web/tests/api/invoices.test.ts'),
   ownFixture: id('own', 'apps/web/tests/fixtures/invoices.json'),
   mailboxEdit: id('edited', 'apps/web/src/api/services/mailbox.ts'),
@@ -470,6 +481,7 @@ describe('replant tests', () => {
         `${ITEMS.sidenav} test-extracted done`,
         `${ITEMS.sidenav}:helpers test-helpers todo`,
         `${ITEMS.mailbox} test-with-edit todo`,
+        `${ITEMS.mailer} test-with-edit done`,
         `${ITEMS.ownTest} test-own done`,
         `${ITEMS.ownTest}:helpers test-helpers todo`,
         `${ITEMS.ownFixture} test-own done`,
@@ -479,6 +491,52 @@ describe('replant tests', () => {
     expect(testsOut).toMatch(
       /^Tests: 4 kit test file\(s\) \(tests, helpers, fixtures\) the copy left alone, dropped/m
     )
+  })
+})
+
+describe('replant tests: a copy changed only mechanically', () => {
+  it('closes a formatting-and-import-move copy at rung obsolete, plants nothing and commits nothing', () => {
+    const item = (
+      JSON.parse(readFileSync(path.join(wt, '.upgrade/replant-1.0.0/state.json'), 'utf8')) as {
+        items: { id: string; state: string; rung?: string; auto?: string; commit?: string }[]
+      }
+    ).items.find(i => i.id === ITEMS.mailer)
+    expect(item).toMatchObject({ state: 'done', rung: 'obsolete', auto: 'test-mechanical' })
+    expect(item?.commit).toBeUndefined()
+    // Not planted at its 0.x path, and not in the tests step's commit.
+    expect(() => read('apps/web/tests/api/mailer.test.ts')).toThrow()
+    expect(git(wt, 'log', '-1', '--format=%(trailers:key=Replant-Item,valueonly)')).not.toContain(
+      ITEMS.mailer
+    )
+    // A record the loop's next commit carries.
+    const closed = JSON.parse(
+      readFileSync(path.join(wt, '.upgrade/replant-1.0.0/closed.json'), 'utf8')
+    ) as { records: { id: string; rung: string; auto: string }[] }
+    expect(closed.records).toEqual([
+      expect.objectContaining({ id: ITEMS.mailer, rung: 'obsolete', auto: 'test-mechanical' }),
+    ])
+    expect(testsOut).toContain(
+      `done      ${ITEMS.mailer}  test-with-edit (rule 5): only formatting`
+    )
+    // The mailbox copy changed a value: still an item, linked to its edit.
+    expect(stateItems()).toContain(`${ITEMS.mailbox} test-with-edit todo`)
+  })
+
+  it('folds import moves and formatting, and nothing else', () => {
+    const fold = (t: string) => t.replace(/[\s;,]+/g, '')
+    const kit = "import { a } from '@/x'\nimport { b } from '@/y'\n\nit('t', () => a(b))\n"
+    const moved = "import { a, b } from '../../src/z'\n\nit('t', () => a(b))\n"
+    expect(mechanicalOnly(moved, kit, 'x.test.ts', fold)).toBe(true)
+    expect(mechanicalOnly(moved.replace('a(b)', 'a(b, 1)'), kit, 'x.test.ts', fold)).toBe(false)
+    expect(mechanicalOnly(`import { c } from '@/c'\n${moved}`, kit, 'x.test.ts', fold)).toBe(false)
+    expect(
+      mechanicalOnly(
+        "vi.mock('../../src/q')\nit('t', () => 1)\n",
+        "vi.mock('@/q')\nit('t', () => 1)\n",
+        'x.test.ts',
+        fold
+      )
+    ).toBe(true)
   })
 })
 

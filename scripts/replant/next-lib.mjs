@@ -808,13 +808,16 @@ export function nearestTests(wt, home, max = 3) {
     : []
 }
 
-/** Other open items settled with `item` (tests that travel with its edit; imports of its names). */
-export function linkedItems(state, item) {
+/**
+ * Other open items settled with `item` (tests that travel with its edit; imports of its names);
+ * with `done`, those already closed too (a test copy the tests step found mechanical).
+ */
+export function linkedItems(state, item, { done = false } = {}) {
   if (!item.kind?.startsWith('edit-')) return []
   return state.items.filter(
     i =>
       i.id !== item.id &&
-      (i.state === 'todo' || i.state === 'doing') &&
+      (i.state === 'todo' || i.state === 'doing' || (done && i.state === 'done')) &&
       ((i.source?.linked ?? []).includes(item.id) || i.source?.definedIn === item.paths[0])
   )
 }

@@ -953,7 +953,7 @@ export async function main(argv, io = consoleIo()) {
     return EXIT.refused
   }
   const allChanged = changedPaths(wt)
-  const linked = linkedItems(state, item).map(i => i.id)
+  const linked = linkedItems(state, item, { done: true }).map(i => i.id)
   // A test or import the tests step (or another close) already closed needs no closing again:
   // `--also` accepts it, and it is left as it is.
   const alsoOpen = also.filter(a => {
@@ -1426,7 +1426,7 @@ export async function doneBatch(wtArg, file, io, { allowDefault = false, scope =
     const ignoredPlaced = (item.paths ?? []).filter(
       p => existsSync(path.join(wt, p)) && git(wt, ['check-ignore', '-q', '--', p]).ok
     )
-    const linked = linkedItems(state, item).map(i => i.id)
+    const linked = linkedItems(state, item, { done: true }).map(i => i.id)
     for (const a of d.alsoAll) {
       const p = alsoProblem(item, itemOf(a) ?? null, { linked, changed: mine })
       if (p) problems.push(`${d.id}: also ${a} ${p}`)
