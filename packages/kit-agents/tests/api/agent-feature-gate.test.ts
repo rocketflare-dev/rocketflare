@@ -10,6 +10,7 @@
 
 import type { AgentKey } from '@rocketflare/kit-contracts/registry/agents'
 import type { FeatureName } from '@rocketflare/kit-contracts/registry/features'
+import { runsAheadOfRolloutIn } from '@rocketflare/kit-contracts/registry/roles'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestSession,
@@ -23,6 +24,7 @@ import {
   FIXTURE_FLAG,
 } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { contracts } from '@rocketflare/shared/contracts'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AGENTS } from '@/api/services/agents/registry'
@@ -42,8 +44,19 @@ afterEach(() => {
   AGENTS[FIXTURE_AGENT] = original
 })
 
-async function owner(flagOn: boolean) {
-  const { user, tenant } = await createTestTenantWithUser(db, 'owner')
+/**
+ * A role the app runs ahead of rollout (`aheadOfRollout` on its role contracts; none in the kit)
+ * sees the flag on without it, so "where the flag is off" is asked as the highest role outside that
+ * cohort: the owner in the kit.
+ */
+const aheadOfRollout = (role: string) => runsAheadOfRolloutIn(contracts.roles, role)
+const DARK_ROLE = (['owner', 'admin', 'member'] as const).find(r => !aheadOfRollout(r)) ?? 'member'
+
+async function owner(
+  flagOn: boolean,
+  role: 'owner' | 'admin' | 'member' = flagOn ? 'owner' : DARK_ROLE
+) {
+  const { user, tenant } = await createTestTenantWithUser(db, role)
   if (flagOn) {
     await db.insert(featureFlags).values({ key: FIXTURE_FLAG, state: 'off' }).onConflictDoNothing()
     await db
@@ -84,6 +97,13 @@ describe('an agent gated on a feature flag', () => {
     expect(keys).not.toContain(FIXTURE_AGENT)
     expect(keys).toContain(FIXTURE_AGENT_B)
   })
+
+  it.skipIf(!aheadOfRollout('owner'))(
+    'is listed, with the flag off, to an owner the app runs ahead of rollout',
+    async () => {
+      expect(await listed(await owner(false, 'owner'))).toContain(FIXTURE_AGENT)
+    }
+  )
 
   it('answers 404 feature_disabled to a start where the flag is off, and starts nothing', async () => {
     const p = await owner(false)

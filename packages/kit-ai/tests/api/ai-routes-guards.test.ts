@@ -16,6 +16,7 @@
  * not-found and changes nothing; the few writes that do succeed are idempotent per role.
  */
 
+import { runsAheadOfRolloutIn } from '@rocketflare/kit-contracts/registry/roles'
 import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
@@ -192,6 +193,8 @@ const DARK_MCP: Probe[] = [
 let tenantId: string
 const cookies = {} as Record<Role, Record<string, string>>
 let darkCookies: Record<string, string>[] = []
+/** The dark tenant's people whose role the app runs ahead of rollout: none in the kit. */
+let aheadCookies: Record<string, string>[] = []
 /** An owner of another tenant, and that tenant's rows. */
 let foreignConversationId: string
 let foreignChatConfigId: string
@@ -213,10 +216,18 @@ beforeAll(async () => {
   await linkUserToTenant(db, owner.id, tenantId, 'owner')
   await setTenantOverride(db, contracts, 'knowledge-facts', tenantId, true, owner.id)
 
-  // A tenant with the knowledge flag off: every role gets the dark 404.
+  // A tenant with the knowledge flag off: every role gets the dark 404, but a role the app runs
+  // ahead of rollout (`aheadOfRollout` on its role contracts; none in the kit), which sees the
+  // flag on and is asked apart.
   const dark = await createTestTenant(db)
   darkCookies = []
-  for (const role of ROLES) darkCookies.push(await person(dark.id, role))
+  aheadCookies = []
+  for (const role of ROLES) {
+    const tenantRole = role === 'globalAdmin' ? 'member' : role
+    const cookie = await person(dark.id, role)
+    if (runsAheadOfRolloutIn(contracts.roles, tenantRole)) aheadCookies.push(cookie)
+    else darkCookies.push(cookie)
+  }
 
   // Another tenant's conversation and chat config, read by ids from this one.
   const other = await createTestTenant(db)
@@ -323,5 +334,10 @@ describe('the AI, budget and MCP routes', () => {
       asks.map(async a => `${label(a)} ${await answer(a.probe, a.cookie, a.env)}`)
     )
     expect(seen).toEqual(asks.map(a => `${label(a)} 404 feature_disabled`))
+    // Someone the app runs ahead of rollout is let past the flag (whatever the route then answers).
+    const ahead = await Promise.all(
+      aheadCookies.flatMap(cookie => DARK.map(probe => answer(probe, cookie, env)))
+    )
+    expect(ahead.filter(a => a === '404 feature_disabled')).toEqual([])
   })
 })

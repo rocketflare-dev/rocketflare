@@ -27,6 +27,7 @@ import {
   kitRoles,
   type RoleCells,
   type RoleMatrix,
+  withAppRoles,
   withCells,
 } from '../../src/permissions/internal'
 import { createKitCoreUnit } from '../../src/unit'
@@ -35,7 +36,13 @@ import { KIT_UNIT_IDS } from '../../src/units/units'
 const db = setupTestDatabase()
 
 const appNarrowing = (cells: RoleCells) => {
-  const roles: RoleMatrix<string> = withCells(kitRoles, 'member', cells)
+  // Over the app's role contracts, as the matrix it is compared with carries them, so the roles an
+  // app runs ahead of rollout (`aheadOfRollout`) are the same on both sides.
+  const roles: RoleMatrix<string> = withCells(
+    withAppRoles(kitRoles, kit.contracts.roles),
+    'member',
+    cells
+  )
   return createApp(
     kit.units.map(u => (u.id === KIT_UNIT_IDS.core ? createKitCoreUnit(roles) : u)) as never
   )

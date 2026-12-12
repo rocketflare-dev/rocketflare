@@ -23,6 +23,7 @@ import {
   kitRoles,
   type RoleMatrix,
   RoleMatrixInvariantError,
+  withAppRoles,
   withCells,
 } from '@rocketflare/kit-core/permissions/internal'
 import { createKitCoreUnit } from '@rocketflare/kit-core/unit'
@@ -48,16 +49,24 @@ import { documents } from '../../src/schema'
 const db = setupTestDatabase()
 const env = createTestEnv()
 
-/** The app's one change: the member's cells for runs, documents, the roster and AI settings. */
-const CHAT_ONLY: RoleMatrix<string> = withCells(kitRoles, 'member', {
-  AgentRun: [
-    { actions: ['create'], when: { agentKey: FIXTURE_AGENT } },
-    { actions: ['read', 'update'], when: { requestedByUserId: actorRef('userId') } },
-  ],
-  Document: ['read'],
-  TenantMember: [{ actions: ['read'], fields: ['userId', 'name', 'role', 'avatarUrl'] }],
-  AiConfig: [],
-})
+/**
+ * The app's one change: the member's cells for runs, documents, the roster and AI settings. Over
+ * the app's role contracts, as the matrix it is compared with carries them, so the roles an app
+ * runs ahead of rollout (`aheadOfRollout`) are the same on both sides.
+ */
+const CHAT_ONLY: RoleMatrix<string> = withCells(
+  withAppRoles(kitRoles, kit.contracts.roles),
+  'member',
+  {
+    AgentRun: [
+      { actions: ['create'], when: { agentKey: FIXTURE_AGENT } },
+      { actions: ['read', 'update'], when: { requestedByUserId: actorRef('userId') } },
+    ],
+    Document: ['read'],
+    TenantMember: [{ actions: ['read'], fields: ['userId', 'name', 'role', 'avatarUrl'] }],
+    AiConfig: [],
+  }
+)
 
 const chatOnlyApp = createApp(
   kit.units.map(u => (u.id === KIT_UNIT_IDS.core ? createKitCoreUnit(CHAT_ONLY) : u)) as never
