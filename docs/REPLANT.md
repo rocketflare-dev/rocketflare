@@ -100,6 +100,12 @@ the rollback brought back a working 0.51.4.
    worktree's test database, the report (`docs/app/replant-<release>.md`) committed. Then the person:
    the review, the database rehearsal, a staging deploy, the owner's sign-off, the hand-over.
 
+`done` and `finish` print the test database's host and port before they run the app's tests. An
+app whose `apps/web/.env.test` takes the port from a variable (`localhost:${TEST_DB_PORT:-5435}`)
+must have it set in the shell: unset, the run would reach the committed default, which on the
+machine running the replant may be another app's server, so both refuse, and nothing runs.
+`--allow-default-port` takes the default on purpose.
+
 ### The kit's 1.0.0 cut again before the hand-over
 
 Before 1.0.0 ships, the kit may cut it again at a later commit after a replant planted the old

@@ -91,7 +91,18 @@ export function assignFiles(
   changed: readonly string[]
 ): { byDecision: Map<string, string[]>; problems: string[] }
 /** `done --batch <file>`: many closes, one check of each kind, one commit per decision. */
-export function doneBatch(wt: string, file: string, io: Io): Promise<number>
+export function doneBatch(
+  wt: string,
+  file: string,
+  io: Io,
+  options?: { allowDefault?: boolean }
+): Promise<number>
+/** Print the test database a run of `changed`'s kit tests reaches; false when it is refused. */
+export function testRunMayStart(
+  wt: string,
+  changed: readonly string[],
+  options: { allowDefault?: boolean; io: Io }
+): boolean
 /**
  * The open import items whose importing file is among `deleted`: closed with the change, unless
  * `stillHeld` says a surviving file (the moved one) still imports the specifier.

@@ -112,7 +112,9 @@ Before `done`, run the acceptance `next` printed, narrowest first:
 - **Which server**: when `.env.test` and the compose file read the port from a variable
   (`localhost:${TEST_DB_PORT:-<default>}`), a shell without it aims every run at the committed
   default, which on this machine may be another app's server. Export it, and assert it, in every
-  shell before the first `done`, `pnpm test`, gate or `finish`.
+  shell before the first `done`, `pnpm test`, gate or `finish`. `done` and `finish` print the host
+  and port they will test against and refuse an unset variable; `--allow-default-port` takes the
+  default on purpose.
 - A test that fails for a change of an item already closed belongs to that change: fix the test
   only when it is this item's test file (and say which earlier item it follows); otherwise set
   this item aside (`--deferred`) and take that test's item.

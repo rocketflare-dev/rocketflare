@@ -95,6 +95,7 @@ import {
 } from '../../../../scripts/replant/public-forms.mjs'
 import { goneDetail } from '../../../../scripts/replant/rewrite-lib.mjs'
 import type { Item } from '../../../../scripts/replant/state.mjs'
+import { testDatabaseTarget, testPortCheck } from '../../../../scripts/replant/test-port.mjs'
 import { ENV, fakePnpm, git, replantWorld } from './fixtures/replant-kit'
 
 const REPO = path.resolve(__dirname, '../../../..')
@@ -1926,6 +1927,165 @@ describe('replant done: the kit tests an item touches', () => {
       const plain = await run(done, [w.wt, 'guidance-1', '--note', 'own text kept in CLAUDE.md'])
       expect(plain.code, plain.out).toBe(0)
       expect(pnpm.calls()).toBe(before)
+    } finally {
+      process.env.PATH = PATH
+    }
+  })
+})
+
+describe('replant done and finish: the test database they reach', () => {
+  // The port as an app writes it: Compose's and dotenv's `${NAME:-default}`.
+  const PORT = '$' + '{TEST_DB_PORT:-5435}'
+  const PORTED = [
+    `DATABASE_URL=postgresql://test:test@localhost:${PORT}/acme_test`,
+    `APP_DATABASE_URL=postgresql://rocketflare_app:test_app@localhost:${PORT}/acme_test`,
+    '',
+  ].join('\n')
+
+  /** Run `fn` with TEST_DB_PORT as given (undefined: unset), then put the caller's back. */
+  async function withPort<T>(value: string | undefined, fn: () => Promise<T>): Promise<T> {
+    const before = process.env.TEST_DB_PORT
+    if (value === undefined) delete process.env.TEST_DB_PORT
+    else process.env.TEST_DB_PORT = value
+    try {
+      return await fn()
+    } finally {
+      if (before === undefined) delete process.env.TEST_DB_PORT
+      else process.env.TEST_DB_PORT = before
+    }
+  }
+
+  it('reads the host and port from .env.test, and names a variable that left them at its default', () => {
+    const wt = tmp('rf-loop-port-')
+    expect(testDatabaseTarget(wt, {})).toBeNull()
+    expect(testPortCheck(wt, { command: 'done', env: {} })).toEqual({ line: null, problem: null })
+
+    write(
+      wt,
+      'apps/web/.env.test',
+      'DATABASE_URL=postgresql://test:test@localhost:5433/acme_test\n'
+    )
+    expect(testDatabaseTarget(wt, {})).toEqual({ host: 'localhost', port: '5433', defaulted: [] })
+    expect(testPortCheck(wt, { command: 'done', env: {} })).toEqual({
+      line: 'the test database: localhost:5433, from apps/web/.env.test',
+      problem: null,
+    })
+
+    write(wt, 'apps/web/.env.test', PORTED)
+    // Unset, or empty: the default, as dotenv and Compose read it.
+    for (const env of [{}, { TEST_DB_PORT: '' }]) {
+      expect(testDatabaseTarget(wt, env)).toEqual({
+        host: 'localhost',
+        port: '5435',
+        defaulted: [{ name: 'TEST_DB_PORT', fallback: '5435' }],
+      })
+      const refused = testPortCheck(wt, { command: 'finish', env })
+      expect(refused.line).toBe(
+        'the test database: localhost:5435, from apps/web/.env.test (the default: TEST_DB_PORT not set)'
+      )
+      expect(refused.problem).toContain('replant finish: apps/web/.env.test takes')
+      expect(refused.problem).toContain('export TEST_DB_PORT=<port>')
+      expect(refused.problem).toContain('--allow-default-port to use localhost:5435 on purpose')
+    }
+    expect(testPortCheck(wt, { command: 'done', env: {}, allowDefault: true }).problem).toBeNull()
+    expect(testPortCheck(wt, { command: 'done', env: { TEST_DB_PORT: '5433' } })).toEqual({
+      line: 'the test database: localhost:5433, from apps/web/.env.test',
+      problem: null,
+    })
+  })
+
+  it('done names it before the kit tests run, and refuses an unset port variable unless told', async () => {
+    const w = world()
+    withKitTests(w.wt)
+    write(w.wt, 'apps/web/.env.test', PORTED)
+    git(w.wt, 'add', '-A')
+    git(w.wt, 'commit', '-q', '-m', 'the test port from the environment')
+    const pnpm = testPnpm()
+    const PATH = process.env.PATH
+    process.env.PATH = `${pnpm.bin}${path.delimiter}${PATH}`
+    try {
+      await run(next, [w.wt, '--id', 'edited-core'])
+      write(w.wt, 'packages/kit-core/src/text/slug.ts', 'export const slug = (s: string) => s\n')
+      const args = [w.wt, 'edited-core', '--rung', 'edit', '--note', 'slugs keep their case']
+      const refused = await withPort(undefined, () => run(done, args))
+      expect(refused.code).toBe(1)
+      expect(refused.out).toContain('(the default: TEST_DB_PORT not set)')
+      expect(refused.out).toContain('Nothing was run.')
+      expect(pnpm.calls()).not.toMatch(/^test /m)
+      expect(w.stateOf().items.find((i: Item) => i.id === 'edited-core').state).toBe('doing')
+      expect(git(w.wt, 'status', '--porcelain')).toContain('slug.ts')
+
+      // The batch refuses the same way, before its run.
+      const file = path.join(tmp('rf-loop-batch-'), 'decisions.json')
+      writeFileSync(
+        file,
+        JSON.stringify([{ id: 'edited-core', rung: 'edit', note: 'slugs keep their case' }])
+      )
+      const batch = await withPort(undefined, () => run(done, [w.wt, '--batch', file]))
+      expect(batch.code).toBe(1)
+      expect(batch.out).toContain('--allow-default-port')
+      expect(pnpm.calls()).not.toMatch(/^test /m)
+
+      // Set, it names the port and runs.
+      const set = await withPort('5433', () => run(done, args))
+      expect(set.code, set.out).toBe(0)
+      expect(set.out).toContain('the test database: localhost:5433, from apps/web/.env.test')
+      expect(pnpm.calls()).toMatch(/^test /m)
+
+      // The default on purpose.
+      await run(next, [w.wt, '--id', 'edited-scaffold'])
+      write(w.wt, 'apps/web/src/api/routes/health.ts', COPY_SCAFFOLD)
+      const meant = await withPort(undefined, () =>
+        run(done, [
+          w.wt,
+          'edited-scaffold',
+          '--rung',
+          'scaffold',
+          '--note',
+          'the region in the health answer',
+          '--allow-default-port',
+        ])
+      )
+      expect(meant.code, meant.out).toBe(0)
+      expect(meant.out).toContain('localhost:5435, from apps/web/.env.test (the default')
+    } finally {
+      process.env.PATH = PATH
+    }
+  })
+
+  it('finish names it first, and refuses an unset port variable before it changes anything', async () => {
+    const w = world()
+    for (let n = 0; n < 20; n++) {
+      const step = await run(next, [w.wt, '--json'])
+      if (!step.out.startsWith('{')) break
+      const id = JSON.parse(step.out).item.id
+      const closed = await run(done, [w.wt, id, '--deferred', 'not this test’s concern'])
+      expect(closed.code, closed.out).toBe(0)
+    }
+    write(w.wt, 'apps/web/.env.test', PORTED)
+    git(w.wt, 'add', '-A')
+    git(w.wt, 'commit', '-q', '-m', 'the test port from the environment')
+    const pnpmBin = fakePnpm()
+    made.push(pnpmBin)
+    const PATH = process.env.PATH
+    process.env.PATH = `${pnpmBin}${path.delimiter}${PATH}`
+    try {
+      const plan = await withPort(undefined, () => run(finish, [w.wt]))
+      expect(plan.code, plan.out).toBe(0)
+      expect(plan.out).toContain('`finish --apply` will refuse: replant finish:')
+      const refused = await withPort(undefined, () => run(finish, [w.wt, '--apply']))
+      expect(refused.code).toBe(1)
+      expect(refused.out).toContain('(the default: TEST_DB_PORT not set)')
+      // Refused before the install: nothing ran, nothing was written.
+      expect(existsSync(path.join(w.wt, 'node_modules/.modules.yaml'))).toBe(false)
+      expect(existsSync(path.join(w.wt, 'pnpm-lock.yaml'))).toBe(false)
+      expect(git(w.wt, 'status', '--porcelain')).toBe('')
+      // Without the gate there is no test run to aim.
+      const noGate = await withPort(undefined, () => run(finish, [w.wt, '--no-gate']))
+      expect(noGate.out).not.toContain('the test database:')
+      const set = await withPort('5433', () => run(finish, [w.wt]))
+      expect(set.out).toContain('the test database: localhost:5433, from apps/web/.env.test')
+      expect(set.out).not.toContain('will refuse')
     } finally {
       process.env.PATH = PATH
     }

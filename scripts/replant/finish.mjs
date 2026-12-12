@@ -8,6 +8,9 @@
  *    units' `public-functions.json` regenerated (committed on its own when it changed),
  *    `pnpm kit:verify`, and `pnpm gate` (`--no-gate` skips it and the report says so). The gate
  *    uses the worktree's own test database; its name is printed so it can be dropped by name.
+ *    Before anything runs, the test database's host and port are printed, and a port `.env.test`
+ *    takes from a variable the shell does not set refuses the run (`test-port.mjs`;
+ *    `--allow-default-port` takes the default on purpose).
  *    The database step itself is never run: it needs a copy of production data, which is the
  *    person's.
  * 3. Write the replant report, `docs/app/replant-<version>.md` (`finish-lib.mjs`), and commit it as
@@ -29,15 +32,20 @@ import { changedPaths, loadLoop, orderedOpen, pendingPhases, readInventory } fro
 import { removeSkill } from './next-skill.mjs'
 import { STEP_SUBJECT } from './sort-context.mjs'
 import { replantHistory, writeState } from './state.mjs'
+import { ALLOW_DEFAULT_PORT, testPortCheck } from './test-port.mjs'
 
-export const USAGE = `usage: node scripts/replant.mjs finish <worktree> [--apply] [--no-gate]
+export const USAGE = `usage: node scripts/replant.mjs finish <worktree> [--apply] [--no-gate] [--allow-default-port]
 
 The end of the item loop: refuses while an item is open; runs install, kit:verify and the gate in
 the worktree; writes and commits the replant report (docs/app/replant-<version>.md); removes the
 temporary skill; prints what the person does next. Never pushes, never touches a real database.
 
   --apply     run the checks, write the report, remove the skill (without: what it would do)
-  --no-gate   skip \`pnpm gate\` (the report says it was not run)`
+  --no-gate   skip \`pnpm gate\` (the report says it was not run)
+  --allow-default-port  run the gate although apps/web/.env.test takes the test database's
+              port from a variable (\${TEST_DB_PORT:-<port>}) this shell does not set: its
+              default is meant. Without it, finish names the host and port first and refuses
+              that case before it changes anything`
 
 /** The worktree's root `package.json` `version`, or null when it cannot be read. */
 function rootVersionOf(wt) {
@@ -102,7 +110,7 @@ export async function finishProblem(state, wt) {
 }
 
 export async function main(argv, io = consoleIo()) {
-  const parsed = parseArgs(argv, { flags: ['apply', 'no-gate'] })
+  const parsed = parseArgs(argv, { flags: ['apply', 'no-gate', ALLOW_DEFAULT_PORT] })
   if (parsed.error) {
     io.warn(`replant finish: ${parsed.error}\n\n${USAGE}`)
     return EXIT.usage
@@ -130,6 +138,20 @@ export async function main(argv, io = consoleIo()) {
   const version = state.release.version
   const report = reportPathOf(version)
   const gate = !parsed.flags['no-gate']
+  // The gate's test database, named before anything runs; an unset port variable refuses here,
+  // before the install, so a refusal leaves the worktree as it was.
+  const port = gate
+    ? testPortCheck(wt, {
+        command: 'finish',
+        allowDefault: Boolean(parsed.flags[ALLOW_DEFAULT_PORT]),
+      })
+    : { line: null, problem: null }
+  if (port.line) io.log(port.line)
+  if (port.problem && parsed.flags.apply) {
+    io.warn(port.problem)
+    return EXIT.refused
+  }
+  if (port.problem) io.warn(`\`finish --apply\` will refuse: ${port.problem}`)
   if (!parsed.flags.apply) {
     io.log(
       `Every item is closed. \`finish --apply\` will, in ${wt}:`,

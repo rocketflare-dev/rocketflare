@@ -63,11 +63,12 @@ import {
   readInventory,
 } from './next-lib.mjs'
 import { stateDirOf, writeState } from './state.mjs'
+import { ALLOW_DEFAULT_PORT, testPortCheck } from './test-port.mjs'
 
-export const USAGE = `usage: node scripts/replant.mjs done <worktree> <id> --note "<one line>" [--rung <rung>] [--also <id>]… [--files <path>]… [--nothing] [--tests-failing "<reason>"]
+export const USAGE = `usage: node scripts/replant.mjs done <worktree> <id> --note "<one line>" [--rung <rung>] [--also <id>]… [--files <path>]… [--nothing] [--tests-failing "<reason>"] [--allow-default-port]
        node scripts/replant.mjs done <worktree> <id> --deferred "<reason>"
        node scripts/replant.mjs done <worktree> <id> --owner "<question>"
-       node scripts/replant.mjs done <worktree> --batch <decisions.json>
+       node scripts/replant.mjs done <worktree> --batch <decisions.json> [--allow-default-port]
 
 Close one item: commit the worktree's changes as that item, after Biome on what changed and
 the kit tests the change touches. Never pushes.
@@ -82,6 +83,10 @@ the kit tests the change touches. Never pushes.
   --nothing         nothing was needed (with --note saying why); nothing may be uncommitted
   --tests-failing "<…>"  close it although the kit tests it brings into the gate fail: why
                     (the open item whose change they wait on); the commit and the report say so
+  --allow-default-port  run the kit tests although apps/web/.env.test takes the test
+                    database's port from a variable (\${TEST_DB_PORT:-<port>}) this shell does
+                    not set: its default is meant. Without it, done names the host and port
+                    before a run and refuses that case
   --deferred "<…>"  set the item aside, with the reason
   --owner "<…>"     the item waits on the app's owner, with the question to ask
   --batch <file>    close many items at once: a JSON array of { "id", "note", "rung"?,
@@ -156,6 +161,23 @@ export function runItemTests(wt, changed) {
     })
   }
   return { ran, failed: ran.filter(r => !r.ok), reasons: tests.reasons }
+}
+
+/**
+ * Before the kit tests of `changed` run: print the test database they reach, and refuse (nothing
+ * run, nothing committed) when its port is the default of a variable this shell does not set
+ * (`test-port.mjs`). True when the run may go ahead, or there is none.
+ */
+export function testRunMayStart(wt, changed, { allowDefault = false, io }) {
+  const tests = itemTests(wt, changed)
+  if (!tests.web.length && !tests.apps.length) return true
+  const check = testPortCheck(wt, { command: 'done', allowDefault })
+  if (check.line) io.log(check.line)
+  if (check.problem) {
+    io.warn(check.problem)
+    return false
+  }
+  return true
 }
 
 /** Biome over the changed files it reads (the app's own config decides what it skips). */
@@ -687,7 +709,7 @@ function writeTestLog(state, wt, failed) {
 export async function main(argv, io = consoleIo()) {
   const parsed = parseArgs(argv, {
     values: ['note', 'rung', 'deferred', 'owner', 'also', 'files', 'tests-failing', 'batch'],
-    flags: ['nothing'],
+    flags: ['nothing', ALLOW_DEFAULT_PORT],
   })
   // `--also` and `--files` repeat: parseArgs keeps the last, so collect them here.
   const also = []
@@ -725,7 +747,9 @@ export async function main(argv, io = consoleIo()) {
       )
       return EXIT.usage
     }
-    return doneBatch(realish(parsed.positional[0]), parsed.values.batch, io)
+    return doneBatch(realish(parsed.positional[0]), parsed.values.batch, io, {
+      allowDefault: Boolean(parsed.flags[ALLOW_DEFAULT_PORT]),
+    })
   }
   const [wtArg, id] = parsed.positional
   if (!wtArg || !id || parsed.positional.length !== 2) {
@@ -874,6 +898,10 @@ export async function main(argv, io = consoleIo()) {
     }
   }
   // The kit tests this change brings into the app's gate: run now, not found by `finish`.
+  if (
+    !testRunMayStart(wt, changed, { allowDefault: Boolean(parsed.flags[ALLOW_DEFAULT_PORT]), io })
+  )
+    return EXIT.refused
   const tests = runItemTests(wt, changed)
   if (tests.ran.length) {
     io.log(
@@ -1107,7 +1135,7 @@ function blame(decisions, out, of, file = null) {
 }
 
 /** `done --batch <file>`: many closes, one check of each kind, one commit per decision. */
-export async function doneBatch(wtArg, file, io) {
+export async function doneBatch(wtArg, file, io, { allowDefault = false } = {}) {
   if (!existsSync(file)) {
     io.warn(`replant done: no batch file ${file}`)
     return EXIT.usage
@@ -1225,6 +1253,7 @@ export async function doneBatch(wtArg, file, io) {
       return EXIT.refused
     }
   }
+  if (!testRunMayStart(wt, changed, { allowDefault, io })) return EXIT.refused
   const tests = runItemTests(wt, changed)
   if (tests.ran.length) {
     io.log(
