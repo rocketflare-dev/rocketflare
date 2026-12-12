@@ -10,6 +10,7 @@ import {
   InformationCircleIcon,
   XMarkIcon,
 } from '@heroicons/react/24/outline'
+import { isSameOriginPath } from '@rocketflare/kit-contracts/identity/auth'
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
@@ -20,7 +21,9 @@ export type ToastType = 'success' | 'error' | 'warning' | 'info'
 
 /**
  * What a toast carries: a link to an in-app path ("Acme added · Open", a router `Link`), or a
- * button that runs `onClick` ("Finding rejected · Undo"). Either one dismisses the toast.
+ * button that runs `onClick` ("Finding rejected · Undo"). Either one dismisses the toast. A `to`
+ * that is not an in-app path (`/…`; never `//…`, a URL, a scheme, or a backslash or control
+ * character: `isSameOriginPath`) renders no link, and the toast shows without its action.
  */
 export type ToastAction = { label: string; to: string } | { label: string; onClick: () => void }
 
@@ -87,7 +90,13 @@ const alertClassMap: Record<ToastType, string> = {
 
 function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: string) => void }) {
   const Icon = iconMap[toast.type]
-  const { action } = toast
+  // A link goes only to an in-app path (`/…`, never `//…`, a URL or a scheme): a toast's `to` may
+  // be built from a server's answer, and it must not send the reader off the site. Anything else
+  // drops the action; the message still shows.
+  const action =
+    toast.action && 'to' in toast.action && !isSameOriginPath(toast.action.to)
+      ? undefined
+      : toast.action
 
   // `onDismiss` is the store's own (stable) action: a fresh closure here would restart every
   // toast's timer whenever the stack re-renders — a new toast arriving, a modal opening.

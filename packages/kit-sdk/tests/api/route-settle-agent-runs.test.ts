@@ -83,6 +83,11 @@ for (const unitId of [FIXTURE_UNIT, 'fixture-consumer', 'fixture-stranger']) {
     c.json({ status: await settleAgentRun(requestCtx(c), c.req.param('id')) })
   )
 }
+/** A core route using the context: no unit stamped, so it settles no unit's run. */
+app.use('/core/*', authMiddleware)
+app.post('/core/settle/:id', async c =>
+  c.json({ status: await settleAgentRun(requestCtx(c), c.req.param('id')) })
+)
 
 async function person() {
   const tenantId = (await createTestTenant(db)).id
@@ -180,6 +185,19 @@ describe('settleAgentRun', () => {
     expect(stubs(env).workflow?.statusCalls).not.toContain(run.id)
 
     expect((await settle(p, run.id, env, 'fixture-consumer')).status).toBe(200)
+  })
+
+  it('a core route (no unit stamped) settles nothing', async () => {
+    const env = createTestEnv()
+    const p = await person()
+    const run = await runningRun(p.tenantId)
+    stubs(env).workflow?.setStatus(run.id, crashed)
+
+    const refused = await settle(p, run.id, env, 'core')
+    expect(refused.status).toBe(403)
+    expect(await json(refused)).toMatchObject({ code: 'agent_outside_unit' })
+    expect(stubs(env).workflow?.statusCalls).not.toContain(run.id)
+    expect((await rowOf(run.id)).status).toBe('running')
   })
 
   it('describeAiError is reachable from kit-sdk/ai: the kit’s own sentence', () => {

@@ -10,9 +10,11 @@
  *     )
  *
  * It declares two events, subscribes two handlers to the first (one of which fails on demand, to
- * prove a failing subscriber retries alone) and registers three agents: one TRIGGERED by the event
+ * prove a failing subscriber retries alone) and registers four agents: one TRIGGERED by the event
  * (`where` skips `kind: 'skip'`; `input` builds `{ text }`, so an empty `text` is invalid input),
- * one BINDABLE to it, and one that opts in to nothing — the forged-key case.
+ * one BINDABLE to it, one that opts in to nothing — the forged-key case — and one that declares a
+ * binding but is `startedBy: 'unit'`, a declaration the app's checks refuse, here to prove the
+ * start refuses it too.
  *
  * Imported from inside `vi.mock` factories, so it imports nothing at runtime but `zod`.
  */
@@ -34,6 +36,7 @@ export const OTHER_EVENT = 'fixture-ev.other.happened'
 export const TRIGGERED_AGENT = 'fixture-ev.auto' as string as AgentKey
 export const BINDABLE_AGENT = 'fixture-ev.bound' as string as AgentKey
 export const PLAIN_AGENT = 'fixture-ev.plain' as string as AgentKey
+export const UNIT_ONLY_BOUND_AGENT = 'fixture-ev.unit-bound' as string as AgentKey
 
 export const thingPayloadSchema = z.object({
   thingId: z.string().uuid(),
@@ -55,8 +58,8 @@ export const flaky = { fail: false }
 export const fixtureEventsShared: SharedPlugin = {
   id: FIXTURE_EVENTS_ID,
   label: 'Fixture events (tests)',
-  agentKeys: [TRIGGERED_AGENT, BINDABLE_AGENT, PLAIN_AGENT],
-  promptKeys: ['fixture-ev-auto', 'fixture-ev-bound', 'fixture-ev-plain'],
+  agentKeys: [TRIGGERED_AGENT, BINDABLE_AGENT, PLAIN_AGENT, UNIT_ONLY_BOUND_AGENT],
+  promptKeys: ['fixture-ev-auto', 'fixture-ev-bound', 'fixture-ev-plain', 'fixture-ev-unit-bound'],
   events: {
     [THING_HAPPENED]: thingPayloadSchema,
     [OTHER_EVENT]: z.object({ n: z.number() }),
@@ -114,11 +117,20 @@ export const fixtureEventsServer = {
       ],
     }),
     [PLAIN_AGENT as string]: agent(PLAIN_AGENT, 'fixture-ev-plain'),
+    [UNIT_ONLY_BOUND_AGENT as string]: (() => {
+      const def = agent(UNIT_ONLY_BOUND_AGENT, 'fixture-ev-unit-bound', {
+        bindable: [
+          { event: THING_HAPPENED, input: (p: ThingPayload) => ({ text: p.text }) } as never,
+        ],
+      })
+      return { ...def, meta: { ...def.meta, startedBy: 'unit' as const } }
+    })(),
   },
   prompts: {
     'fixture-ev-auto': prompt('fixture-ev-auto'),
     'fixture-ev-bound': prompt('fixture-ev-bound'),
     'fixture-ev-plain': prompt('fixture-ev-plain'),
+    'fixture-ev-unit-bound': prompt('fixture-ev-unit-bound'),
   },
 }
 

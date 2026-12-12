@@ -2028,8 +2028,11 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   on when its flag turns off. **An agent its unit alone starts** (`meta.startedBy: 'unit'`), as a
   domain's page starts its own agents, is kept off the kit's generic doors for everyone but a run
   admin of its unit (owner, admin, support, a member granted the unit's admin): `GET /api/agents`
-  and the bindable picker do not list it, and `POST /runs` / `/runs/batch` answer 403
-  `agent_unit_only` before any row, whatever the person's `create AgentRun` cell allows. Its unit's
+  does not list it, and `POST /runs` / `/runs/batch` answer 403 `agent_unit_only` before any row,
+  whatever the person's `create AgentRun` cell allows. It is never bindable, to anyone: the
+  bindable picker does not list it, `EventCtx.startBoundAgent` answers 403 `agent_not_bindable` for
+  it (a form's stored choice is not its unit's code), and `plugins.test.ts` refuses an agent that
+  declares both. Its unit's
   code still starts it as the person (`RequestCtx.startAgentRun` passes `door: 'unit'`, from its
   own unit or one that `dependsOn` it), and a job's, trigger's or child's start is untouched. So a
   member a role's cell lets start the agent from a domain page cannot start it from the Agents
@@ -4416,8 +4419,13 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
 - **A unit's own auth flow cookie (`@rocketflare/kit-sdk/http`)**: `cookieJar(c)`,
   `setFlowCookie(jar, name, value)`, `readFlowCookie(jar, name)` and `clearFlowCookie(jar, name)`
   hold an OAuth connect's state, PKCE verifier and return path in the 10-minute HttpOnly,
-  SameSite=Lax cookie the kit's own sign-in uses. Name it `__Host-<unit id>_…`; on a local http
-  app the jar writes it under the port's dev name, without `Secure`.
+  SameSite=Lax cookie the kit's own sign-in uses. The name must be `__Host-<unit id>_…` (the
+  unit whose mount answered, a public or outside mount included): the helpers throw on another
+  unit's prefix, a bare name and the kit's `__Host-session` and `__Host-oauth_state`, and the jar
+  itself (`UnitCookieJar`) reads, writes and clears only the unit's own names, so a unit never
+  reads the session cookie's value. A core route (no unit stamped) gets no jar. kit-core's own
+  `cookieJar` and helpers, which the kit's sign-in uses, are unscoped. On a local http app the jar
+  writes the cookie under the port's dev name, without `Secure`.
 - **Framing a response (`ctx.embeddable(contentType)`)**: a plugin route that has proved its body
   is an `EMBEDDABLE_MIME_TYPES` type (PDF) or an `EMBEDDABLE_IMAGE_MIME_TYPES` raster image (PNG,
   JPEG, GIF, WebP — never SVG; an attachment preview) — from its own row, never the request — lets a
@@ -4577,7 +4585,8 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   validation (400), the cap and the budgets (429), the engine (503) and the exclusive slot (409
   when another member holds it) are the route's. On top, the unit answering (its stamped
   `unitId`) may start only its own agents, the core ones and those of a unit in its `dependsOn`
-  (403 `agent_outside_unit`). The input is the unit's code's, not the person's typing, so the run
+  (403 `agent_outside_unit`); a core route, with no unit stamped, starts nothing (the same 403):
+  its `door: 'unit'` would otherwise pass a `startedBy: 'unit'` agent. The input is the unit's code's, not the person's typing, so the run
   is stored with `input_from_requester = false` and its URLs grant the tools nothing. A
   `concurrencyKey` narrows the slot to one active run per key, as for every `enqueueRun` caller:
   an exclusive agent becomes exclusive per key (no key, its one slot for the organisation), a
@@ -4608,7 +4617,8 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   a `queued`/`running` run whose instance ended is settled (`failed` with the engine's message, …),
   an `awaiting_input` run whose every ask expired is expired, and a run the engine still holds is
   untouched; it answers the status after. Another organisation's run and none are the same 404; an
-  agent of a unit the answering unit neither is nor `dependsOn` is 403 `agent_outside_unit`. No
+  agent of a unit the answering unit neither is nor `dependsOn` is 403 `agent_outside_unit`, and so
+  is any call from a core route (no unit stamped), before the run is read. No
   permission of the person's is asked: the unit decides by the record it reads. One engine call per
   active run, so a unit calls it for a run it has reason to think dead (active past its own
   deadline), not on every read. `makeRequestCtx` takes a `settleAgentRun` option; without it the
@@ -4639,8 +4649,8 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   submit, start" picker): an agent opts in with `bindable: [eventBinding(event, { input })]`;
   `GET /api/agents/bindable?event=` (any member) and `listBindableAgents(event)` list them;
   `EventCtx.startBoundAgent(key)` starts one for the DELIVERED event and re-checks the opt-in on
-  the server — an unknown key, a plain agent and a merely triggered one are all 403
-  `agent_not_bindable`, so a forged key starts nothing. `@testkit/integration`'s
+  the server — an unknown key, a plain agent, a merely triggered one and a `startedBy: 'unit'`
+  one are all 403 `agent_not_bindable`, so a forged or stale key starts nothing. `@testkit/integration`'s
   `deliverEvents(env, db)` runs the queued deliveries through the real consumer. **The kit's
   own events** (`kit.…`, today `kit.agent-run.settled`, §9) are subscribed to the same way and
   never emitted by a unit: `Emit` takes a plugin's names only, and `emitEvent` refuses a `kit.`

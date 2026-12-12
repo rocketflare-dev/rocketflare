@@ -519,7 +519,8 @@ calls another plugin, and never starts an agent it does not own by key from a re
 - **A picker** ("On submit, start …"): the agent opts in with `bindable: [eventBinding(event,
   { input })]`; the editor lists choices from `GET /api/agents/bindable?event=` (or
   `listBindableAgents(ctx, event)` from `@rocketflare/kit-sdk/ai`); the emitting plugin's own handler reads the STORED choice and calls
-  `eventCtx(ctx).startBoundAgent(key)`, which re-checks the opt-in (403 `agent_not_bindable`).
+  `eventCtx(ctx).startBoundAgent(key)`, which re-checks the opt-in (403 `agent_not_bindable`;
+  a `startedBy: 'unit'` agent never opts in, whatever it declares).
 - **Test** with `deliverEvents(env, db)` from `@testkit/integration` after the emitting request.
   Worked example: `packages/plugin-example-feature/src/events/` and `src/agents/note-stats.ts`.
 

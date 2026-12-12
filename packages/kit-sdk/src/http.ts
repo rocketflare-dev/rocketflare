@@ -64,6 +64,15 @@ import { createRouter } from '@rocketflare/kit-core/http/router'
 import type { AppContext, AppEnv } from '@rocketflare/kit-core/http/types'
 import { validate } from '@rocketflare/kit-core/http/validate'
 import { apiKeyIdOf } from '@rocketflare/kit-core/identity/api-keys/internal/api-key-session'
+import {
+  type CookieJar as CoreCookieJar,
+  clearFlowCookie as coreClearFlowCookie,
+  cookieJar as coreCookieJar,
+  readFlowCookie as coreReadFlowCookie,
+  setFlowCookie as coreSetFlowCookie,
+  OAUTH_STATE_COOKIE_NAME,
+  SESSION_COOKIE_NAME,
+} from '@rocketflare/kit-core/identity/sessions/cookies'
 import { enqueueJob, enqueueJobs } from '@rocketflare/kit-core/jobs/internal/producer'
 import type { SetResourceGroupsInput } from '@rocketflare/kit-core/permissions/internal/access'
 import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access-sql'
@@ -83,20 +92,86 @@ import { filesStorage } from './storage'
 import type { PluginContext } from './types'
 
 export type { AppRouter } from '@rocketflare/kit-core/http/router'
+export type { CookieJar } from '@rocketflare/kit-core/identity/sessions/cookies'
+
+/**
+ * A unit's own cookies, as {@link cookieJar} hands them out: every `get`, `set` and `delete` names
+ * a cookie under `__Host-<unitId>_`, or throws. `unitId` is the unit whose mount answered.
+ */
+export interface UnitCookieJar extends CoreCookieJar {
+  readonly unitId: string
+}
+
+/** The kit's own cookies: never a unit's, whatever its id (a unit `oauth` owns no `__Host-oauth_state`). */
+const KIT_COOKIE_NAMES: ReadonlySet<string> = new Set([
+  SESSION_COOKIE_NAME,
+  OAUTH_STATE_COOKIE_NAME,
+])
+
+/** Throws unless `name` is `__Host-<unitId>_<something>` and not one of the kit's own cookies. */
+function assertUnitCookieName(unitId: string, name: string): void {
+  const prefix = `__Host-${unitId}_`
+  if (KIT_COOKIE_NAMES.has(name) || !name.startsWith(prefix) || name.length === prefix.length) {
+    throw new Error(
+      `Cookie '${name}' is not the ${unitId} unit's own: name it '${prefix}…' (the kit's session and OAuth-state cookies are never a unit's)`
+    )
+  }
+}
+
+/**
+ * The request's cookies and the response's `Set-Cookie`, scoped to the unit whose mount is
+ * answering (a domain's, a plugin's, its public or outside mount): it reads, writes and clears only
+ * cookies named `__Host-<unitId>_…`, so a unit never reads the session cookie's value nor writes
+ * over a kit cookie. A core route (no unit stamped) gets none: it throws. On a local http app the
+ * name is written under the port's dev name, as the session's.
+ */
+export function cookieJar(c: AppContext): UnitCookieJar {
+  const unitId = c.get('unitId')
+  if (unitId === undefined) {
+    throw new Error("cookieJar: only a unit's own route has a cookie jar (no unit is stamped here)")
+  }
+  const jar = coreCookieJar(c)
+  return {
+    unitId,
+    get: name => {
+      assertUnitCookieName(unitId, name)
+      return jar.get(name)
+    },
+    set: (name, value, options) => {
+      assertUnitCookieName(unitId, name)
+      jar.set(name, value, options)
+    },
+    delete: (name, options) => {
+      assertUnitCookieName(unitId, name)
+      jar.delete(name, options)
+    },
+  }
+}
+
 /**
  * A unit's own in-flight auth flow (an OAuth connect's state, PKCE verifier, return path), held in
  * a short-lived cookie the kit's own sign-in uses too: `setFlowCookie(cookieJar(c), name, value)`
  * writes a 10-minute HttpOnly, SameSite=Lax cookie, `readFlowCookie` reads it on the callback and
- * `clearFlowCookie` removes it. Name it `__Host-<unit id>_…` so it is the unit's own; on a local
- * http app `cookieJar` writes it under the port's dev name, as the session's.
+ * `clearFlowCookie` removes it. The name must be `__Host-<unit id>_…`, the unit's own: another
+ * unit's prefix, a bare name and the kit's session and OAuth-state cookies throw.
  */
-export {
-  type CookieJar,
-  clearFlowCookie,
-  cookieJar,
-  readFlowCookie,
-  setFlowCookie,
-} from '@rocketflare/kit-core/identity/sessions/cookies'
+export function setFlowCookie(jar: UnitCookieJar, name: string, value: string): void {
+  assertUnitCookieName(jar.unitId, name)
+  coreSetFlowCookie(jar, name, value)
+}
+
+/** Read a unit's own flow cookie (`setFlowCookie` says which names). */
+export function readFlowCookie(jar: UnitCookieJar, name: string): string | undefined {
+  assertUnitCookieName(jar.unitId, name)
+  return coreReadFlowCookie(jar, name)
+}
+
+/** Clear a unit's own flow cookie (`setFlowCookie` says which names). */
+export function clearFlowCookie(jar: UnitCookieJar, name: string): void {
+  assertUnitCookieName(jar.unitId, name)
+  coreClearFlowCookie(jar, name)
+}
+
 export type {
   PluginMount,
   PluginPublicMount,
@@ -257,7 +332,8 @@ export interface RequestCtx extends PluginContext, PluginAuth {
    * input validation (400), the active-run cap (429 `agent_runs_limit`), the budgets (429
    * `ai_budget_exceeded`), no run engine (503); an exclusive agent's run held by another member is
    * 409 `agent_run_active`. On top, this unit may start only its own agents, the core ones and
-   * those of a unit it `dependsOn` (403 `agent_outside_unit`). The input is the unit's, not typed
+   * those of a unit it `dependsOn` (403 `agent_outside_unit`); a core route (no unit) starts
+   * nothing, the same 403. The input is the unit's, not typed
    * by the person, so its URLs grant the run's tools nothing. A `concurrencyKey` narrows the slot
    * to one active run per key: an exclusive agent becomes exclusive per key (no key, its one slot
    * for the whole organisation), a non-exclusive one gains a slot per key. An `idempotencyKey` is the
@@ -293,8 +369,9 @@ export interface RequestCtx extends PluginContext, PluginAuth {
   /**
    * Settle one of this organisation's runs against the run engine now (`settleAgentRun` in
    * `./agent-runs`, which says what settles): 404 for a run of another organisation or none, 403
-   * `agent_outside_unit` for an agent of a unit this one neither is nor `dependsOn`. No permission
-   * of the person's is asked: the unit decides, by the record it reads.
+   * `agent_outside_unit` for an agent of a unit this one neither is nor `dependsOn`, and on a core
+   * route (no unit), before the run is read. No permission of the person's is asked: the unit
+   * decides, by the record it reads.
    */
   settleAgentRun(runId: string): Promise<AgentRunStatus>
   /**
@@ -354,16 +431,16 @@ export interface DetachedCtx extends PluginContext {
 }
 
 /**
- * 403 `agent_outside_unit` unless the unit answering (`unitId`, absent on a core route) may start
- * an agent of `agentUnit`: its own, a core agent, or one of a unit it `dependsOn` — the edge a
- * domain reaches another through.
+ * 403 `agent_outside_unit` unless the unit answering (`unitId`, from {@link ownUnit}) may start or
+ * settle a run of an agent of `agentUnit`: its own, a core agent, or one of a unit it `dependsOn` —
+ * the edge a domain reaches another through.
  */
 function assertUnitReachesAgent(
   units: readonly CoreUnit[],
-  unitId: string | undefined,
+  unitId: string,
   agentUnit: string
 ): void {
-  if (unitId === undefined || agentUnit === CORE_UNIT_ID || agentUnit === unitId) return
+  if (agentUnit === CORE_UNIT_ID || agentUnit === unitId) return
   if (units.find(u => u.id === unitId)?.dependsOn?.includes(agentUnit)) return
   throw new ForbiddenError(
     `The ${unitId} unit does not depend on ${agentUnit}, so it cannot start its agents`,
@@ -371,11 +448,16 @@ function assertUnitReachesAgent(
   )
 }
 
-/** The unit answering: a core route has none, so it acts on no unit's runs (403). */
+/**
+ * The unit answering: a core route has none, so it starts, answers, cancels and settles no run
+ * (403). The kit's own routes act on runs through kit-agents' `run-actions`, never this context;
+ * without the refusal a core route would pass `door: 'unit'` past `startedBy: 'unit'`, and settle
+ * any run of the organisation.
+ */
 function ownUnit(unitId: string | undefined): string {
   if (unitId === undefined) {
     throw new ForbiddenError(
-      "Only a unit's own route may answer or cancel its agents' runs",
+      "Only a unit's own route may start, answer, cancel or settle agent runs",
       ERROR_CODES.agentOutsideUnit
     )
   }
@@ -528,6 +610,7 @@ export function requestCtx(c: AppContext): RequestCtx {
     ),
     durableObject: (namespace, key) => durableObject(namespace, route.tenantId, key),
     startAgentRun: async input => {
+      const own = ownUnit(unitId)
       // Function-scope, as `./agent-runs`: the agent runtime is reached only when a run starts.
       const [{ agentDirectoryOf }, { startRun }] = await Promise.all([
         import('@rocketflare/kit-agents/unit'),
@@ -541,7 +624,7 @@ export function requestCtx(c: AppContext): RequestCtx {
           { agentKey: input.agentKey }
         )
       }
-      assertUnitReachesAgent(units, unitId, agents.unitOf(input.agentKey))
+      assertUnitReachesAgent(units, own, agents.unitOf(input.agentKey))
       let subject: RunSubject | null = null
       if (input.subject) {
         const parsed = runSubjectSchema.safeParse(input.subject)
@@ -590,6 +673,7 @@ export function requestCtx(c: AppContext): RequestCtx {
       return cancelUnitRun({ ...unitRunDeps(), unitId: ownUnit(unitId), units }, runId)
     },
     settleAgentRun: async runId => {
+      const own = ownUnit(unitId)
       // Function-scope, as `startAgentRun`: the agent runtime is reached only when a run settles.
       const [{ agentDirectoryOf }, { getRun }, { settleOnRead }] = await Promise.all([
         import('@rocketflare/kit-agents/unit'),
@@ -600,7 +684,7 @@ export function requestCtx(c: AppContext): RequestCtx {
       const row = await getRun(route.db, route.tenantId, requireUuid(runId, 'runId'))
       if (!row) throw new NotFoundError('Agent run not found')
       const agents = agentDirectoryOf(units)
-      assertUnitReachesAgent(units, unitId, agents.unitOf(row.agentKey))
+      assertUnitReachesAgent(units, own, agents.unitOf(row.agentKey))
       const settled = await settleOnRead(
         {
           db: route.db,

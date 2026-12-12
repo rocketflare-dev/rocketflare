@@ -154,7 +154,8 @@ follows the rules, but a style the app chose is never forced to change.
   The one exception is a toast that carries something to do, where the result is not on screen:
   `showToast(message, type, { action: { label: 'Open', to } })` (a router `Link`) or
   `{ action: { label: 'Undo', onClick } }`. The action dismisses the toast, and the third argument
-  may still be a bare duration
+  may still be a bare duration. `to` is an in-app path only (`/…`, `isSameOriginPath`): a `//…`,
+  a URL or a scheme renders no link, and the toast shows without its action
 - **Polling rules**: poll only while the server still owes an answer, the decision a pure function
   on the cached row — `refetchInterval: q => runPollInterval(q.state.data?.status)` (`RUN_POLL_MS`
   while **`runOwesAnswer`** = `queued || running`, deliberately NOT `isRunActive`, which includes

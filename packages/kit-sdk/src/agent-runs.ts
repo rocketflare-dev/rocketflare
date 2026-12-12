@@ -101,7 +101,8 @@ export interface AgentRunSettler {
  *
  * Whether the caller may is the unit's to decide (the record it reads); the kit refuses a run of
  * another organisation (404, as an absent one) and an agent of a unit this one neither is nor
- * `dependsOn` (403 `agent_outside_unit`). Costs one engine status call per active run: call it for
+ * `dependsOn` (403 `agent_outside_unit`, as is a core route's call: only a unit's own route
+ * settles). Costs one engine status call per active run: call it for
  * a run the unit has reason to think is dead (active past its own deadline), not on every read.
  */
 export function settleAgentRun(ctx: AgentRunSettler, runId: string): Promise<AgentRunStatus> {

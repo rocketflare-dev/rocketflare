@@ -220,10 +220,20 @@ async function startFollowUp(
   return startForEvent(ctx, agent.meta.key, event, input, 'follow-up', { userId, subject })
 }
 
+/**
+ * The binding through which `event` may start `agent`, or `undefined`. A `startedBy: 'unit'` agent
+ * has none, whatever it declares: only its unit's code starts it, and a subject's stored choice
+ * (a form block's) is not its unit's code.
+ */
+function bindingFor(agent: AnyAgentEntry | undefined, event: string) {
+  if (!agent || agent.meta.startedBy === 'unit') return undefined
+  return agent.bindable?.find(b => b.event === event)
+}
+
 /** The agents that opt in to being started by `event` — the "On submit, start" picker's list. */
 export function bindableAgents(event: string, agents: AgentDirectory): BindableAgent[] {
   return agentDefinitions(agents)
-    .filter(agent => (agent.bindable ?? []).some(b => b.event === event))
+    .filter(agent => bindingFor(agent, event) !== undefined)
     .map(agent => ({
       key: agent.meta.key,
       title: agent.meta.title,
@@ -234,16 +244,17 @@ export function bindableAgents(event: string, agents: AgentDirectory): BindableA
 /**
  * Start the agent a SUBJECT named for this event — a form block's "On submit, start" choice.
  * The key is re-checked here, on the server, against the agent's own `bindable` list: an unknown
- * key and an agent that does not opt in to THIS event are the same 403 `agent_not_bindable`, so a
- * forged key starts nothing and learns nothing. `event` is the delivery's own, read from
- * `plugin_events` under its tenant — never one the caller supplied.
+ * key, an agent that does not opt in to THIS event and one its unit alone starts
+ * (`startedBy: 'unit'`) are the same 403 `agent_not_bindable`, so a forged or stale key starts
+ * nothing and learns nothing. `event` is the delivery's own, read from `plugin_events` under its
+ * tenant — never one the caller supplied.
  */
 export async function startBoundAgent(
   ctx: StartContext,
   event: DeliveredEvent,
   agentKey: string
 ): Promise<EventRunResult> {
-  const binding = ctx.agents.get(agentKey)?.bindable?.find(b => b.event === event.name)
+  const binding = bindingFor(ctx.agents.get(agentKey), event.name)
   if (!binding) {
     throw new ForbiddenError(
       `That agent cannot be started by ${event.name}`,

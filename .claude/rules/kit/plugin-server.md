@@ -32,7 +32,9 @@ Paths below are under `apps/web/src/`; the reference plugin's engine is
 - **An agent only the unit's own routes start** declares `meta.startedBy: 'unit'`: `GET
   /api/agents` omits it and `POST /api/agents/runs` / `/runs/batch` answer 403 `agent_unit_only`
   to anyone but a run admin of the unit, so a member's `create AgentRun` cell opens the unit's
-  `ctx.startAgentRun` and not the Agents page. Background starts are unaffected.
+  `ctx.startAgentRun` and not the Agents page. Background starts are unaffected. Such an agent
+  declares no `bindable`: a form's stored choice is not its unit's code, so the picker never lists
+  it, `startBoundAgent` answers 403 `agent_not_bindable`, and `plugins.test.ts` refuses the pair.
 - **A prefix outside `/api`** goes in `apiPrefixes` (else the SPA catch-all answers `index.html`)
   and needs `[assets] run_worker_first` in BOTH tomls (provision writes it); in development the
   Worker runs inside Vite, so the same entry routes it there with nothing to proxy.
@@ -87,6 +89,11 @@ Paths below are under `apps/web/src/`; the reference plugin's engine is
   covers (`account_exists`), and a `BOOTSTRAP_ADMIN_EMAILS` address is refused always. A
   suspended tenant answers 403 `tenant_suspended` from every tenant-taking method. `loginMethods` `startPath` must be under `/api/hooks/<id>/`. Semantics
   (leaver vs block, `single` mode, error codes): `rf-plugin/reference.md` § Identity and SSO.
+- **An auth flow's own state (an OAuth connect's state, PKCE verifier, return path) is a flow
+  cookie**: `setFlowCookie(cookieJar(c), '__Host-<id>_<name>', value)`, then `readFlowCookie` /
+  `clearFlowCookie` on the callback (`@rocketflare/kit-sdk/http`). The name must start
+  `__Host-<id>_` (your unit's id): another unit's prefix, a bare name and the kit's session and
+  OAuth-state cookies throw, and the jar reads no other cookie. `docs/CONCEPTS.md` §16.
 - **`ssoPolicy`** answers `{ required: true, methodId }` only for a domain your connection proved; a
   throw fails CLOSED. A plugin with several tenants' connections sets `connectionId` on the answer
   and passes the same id to `signIn`, or another tenant's connection satisfies the claim. Set
@@ -119,7 +126,8 @@ Paths below are under `apps/web/src/`; the reference plugin's engine is
   first (`ctx.guard`), because that guard is the only permission asked (CONCEPTS §16). A run a
   unit's record shows active past the unit's own deadline is settled now with
   `settleAgentRun(ctx, runId)` (kit-sdk `agent-runs`; its own, core and `dependsOn` agents), never
-  by writing `agent_runs`; an `AiError` a person reads is `describeAiError(err)`. **A job always passes an
+  by writing `agent_runs`. All four need the unit's own route: on a core route (no unit stamped)
+  each is 403 `agent_outside_unit`; an `AiError` a person reads is `describeAiError(err)`. **A job always passes an
   `idempotencyKey` naming the work** (`receipt:<documentId>`, never the message id). Never insert
   into `agent_runs` or call `AGENT_RUN_WORKFLOW`. It finds the agent in the app's agents as the
   context's `units` carry them (the agents unit's directory): a context a test assembles with a
