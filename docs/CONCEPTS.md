@@ -140,7 +140,10 @@ suites on vitest 4, §9 — never part of the gate).
   `checkMatrix` refuses an added role governing the organisation (`Tenant` beyond `read`), marked
   as the platform's, or a rank at or above owner's; the owner backstops stay code. A unit's grants
   reach an added role through its `unitGrantsAs` (its base by default) unless the unit names the
-  role itself. No migration: roles are stored as text. **A stored role the app no longer
+  role itself. No migration: roles are stored as text. **A cohort ahead of rollout**: the third
+  argument of `buildKitContracts` may name roles in `aheadOfRollout` (built-in or added, never
+  `support`), whose members see every feature flag the deployment ships ahead of its rollout
+  (§15); it grants no permission and opens no domain. **A stored role the app no longer
   declares** grants nothing (an empty ability, never another role's rules), is logged once per
   isolate and recorded as a `member.role_unknown` activity row, and stays in the roster for an
   owner to give a role that exists. **Which role tests an app runs**: the roles conformance
@@ -3751,8 +3754,15 @@ The full gate stays green at every step. `SETUP.md` is the walkthrough.
 
 - **Two layers**: `FEATURES_ENABLED` in `[vars]`, joined by what each unit's own config switches
   on (`deploymentFeatures(cfg, units)` over the request's unit list), is the fail-closed release
-  gate, consulted only for `environmentGated` flags. Then the admin rollout: tenant override → `on`/`off` → `rollout`
-  percentage → registry default.
+  gate, consulted only for `environmentGated` flags. Then the admin rollout: tenant override → the
+  role cohort → `on`/`off` → `rollout` percentage → registry default.
+- **A role cohort runs ahead of rollout.** A role the app names in `aheadOfRollout` (the third
+  argument of `buildKitContracts`, `RoleContractOptions`; none in the kit, `support` refused) sees
+  a flag the deployment ships while it is `off`, at any percentage and at an `off` default. The
+  environment gate and an organisation's override still decide: the cohort runs ahead of the
+  rollout, never of a switch. The three member paths read it from the role contracts (the cookie
+  session, `tenantAuthContext` for an API key or MCP token, `memberAbility` off request); an
+  organisation-wide read (a job, an event) does not.
 - **Keys are code** (`FEATURES` + metadata). No migration is needed to add one; orphaned rows are
   inert. Core ships three: `knowledge-facts` and `knowledge-context` (§9, rollout flags, off by
   default) and `mcp` (§19, environment-gated, on wherever the deployment ships it); `example-feature`'s belongs to its

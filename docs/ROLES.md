@@ -195,6 +195,13 @@ roles. No migration: roles are stored as text.
 argument of `buildKitContracts`:
 `buildKitContracts(CONTRACT_UNITS, APP_ROLES, { joinRole: 'reviewer' })`.
 
+**A role that sees flags ahead of rollout.** The same argument's `aheadOfRollout` names the roles
+whose members see a feature flag while it is `off`, at any rollout percentage and at an `off`
+default: `{ aheadOfRollout: ['reviewer', 'owner', 'admin'] }`. A flag the deployment does not ship
+(`environmentGated`, not in `FEATURES_ENABLED`) stays off, and an organisation's override still
+decides. It is flags only: the role's cells, its domains and its grants are unchanged. `support`
+may not be named. None by default (`CONCEPTS.md` §15).
+
 **An identity provider.** Map an issuer's role to it in `OIDC_ROLE_MAP`, for example
 `org_admin:admin,org_reviewer:reviewer,org_member:member` (`SETUP.md` 2.3c). A role with
 `idp: false`, `owner`, `support` or a role the app does not declare is refused when the config
@@ -253,6 +260,7 @@ list of every reason. Three errors, each listing every problem at once:
 | `x: like is "admin" or "member"` | any other base |
 | `x: no label` | an empty label |
 | `joinRole "owner" is not a role a person may be given` | a join role that is not assignable and IdP-mappable |
+| `aheadOfRollout names "x", which is not a role` / `…, the platform's visiting role` | a cohort role nobody declared, or `support` |
 
 **`RoleMatrixInvariantError`** ("The role matrix (kit.roles) was refused"), when `kit.ts` builds
 kit-core's unit (`checkMatrix`):

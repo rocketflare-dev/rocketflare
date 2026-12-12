@@ -9,6 +9,7 @@
  * here runs for an owner AND for a global admin, and the API test is where that is pinned.
  */
 
+import { runsAheadOfRolloutIn } from '@rocketflare/kit-contracts/registry/roles'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestApiKey,
@@ -21,6 +22,7 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { contracts } from '@rocketflare/shared/contracts'
 import { FEATURE_FLAGS, FEATURE_KEYS, type FeatureDefinition } from '@rocketflare/shared/features'
 import type { FeatureName } from '@rocketflare/shared/permissions'
 import { eq } from 'drizzle-orm'
@@ -98,6 +100,17 @@ async function adminList() {
   return json<{ items: { key: string; state: string; overrideCount: number }[] }>(res)
 }
 
+/**
+ * A flag at `off` (or its `off` default, no override) is absent for `role`, unless the app's role
+ * contracts put that role ahead of rollout (`aheadOfRollout`), for whom it is present: the same
+ * contracts the auth path reads, so the test agrees with the app rather than pinning the kit's
+ * empty cohort.
+ */
+function expectDefaultOff(features: readonly string[], role: string): void {
+  if (runsAheadOfRolloutIn(contracts.roles, role)) expect(features).toContain(KEY)
+  else expect(features).not.toContain(KEY)
+}
+
 beforeAll(async () => {
   ;(FEATURE_FLAGS as Record<string, FeatureDefinition>)[KEY] = FIXTURE
   FEATURE_KEYS.push(KEY)
@@ -165,8 +178,14 @@ describe('GET /api/admin/feature-flags', () => {
 describe('the flag reaches every credential the same way', () => {
   it('is absent by default, on when switched on — for owner, member AND global admin', async () => {
     await resetFlag()
-    for (const headers of [ownerCookie, memberCookie, adminCookie]) {
-      expect(await featuresFor(headers)).not.toContain(KEY)
+    // Absent for everyone the app does not run ahead of rollout (`aheadOfRollout` on its role
+    // contracts: none in the kit); an app whose cohort includes owners sees it for them.
+    for (const [headers, role] of [
+      [ownerCookie, 'owner'],
+      [memberCookie, 'member'],
+      [adminCookie, 'owner'],
+    ] as const) {
+      expectDefaultOff(await featuresFor(headers), role)
     }
 
     await setState({ state: 'on' })
@@ -229,7 +248,7 @@ describe('precedence', () => {
       headers: adminCookie,
     })
     expect(cleared.status).toBe(204)
-    expect(await featuresFor(ownerCookie)).not.toContain(KEY)
+    expectDefaultOff(await featuresFor(ownerCookie), 'owner')
   })
 
   it('counts overrides in the admin list', async () => {

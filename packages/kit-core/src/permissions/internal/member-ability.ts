@@ -15,6 +15,7 @@ import type {
   ShapedSubject,
   Subjects,
 } from '@rocketflare/kit-contracts/registry/permissions'
+import { runsAheadOfRolloutIn } from '@rocketflare/kit-contracts/registry/roles'
 import { and, eq } from 'drizzle-orm'
 import type { CoreConfig } from '../../config'
 import type { KitDatabase } from '../../db/client'
@@ -123,8 +124,12 @@ async function memberGrant(
     listDomainSettings(db, tenantId),
     listUserGroups(db, tenantId, userId),
   ])
-  const features = await resolveFeatures(cfg, host, flagRows, { tenantId, userId })
   const { units } = host
+  const features = await resolveFeatures(cfg, host, flagRows, {
+    tenantId,
+    userId,
+    aheadOfRollout: runsAheadOfRolloutIn(roleContractsOf(roleMatrixOf(units)), row.role),
+  })
   const domainRoles = resolveDomainRoles(row.role, grants, roleContractsOf(roleMatrixOf(units)))
   const { domains } = openDomainsFor(units, {
     tenantRole: declaredRole(roleMatrixOf(units), row.role),

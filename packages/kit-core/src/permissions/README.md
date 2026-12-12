@@ -58,7 +58,8 @@ An app adds a tenant role in one place, `APP_ROLES = defineRoles({ reviewer: { l
 … } })` in `packages/shared/src/units.ts` (`@rocketflare/kit-contracts/registry/roles`: `tone`,
 `invite`, `idp`, `countsAsMember`, `seesAllRows`, `unitGrantsAs`). `buildKitContracts(units,
 APP_ROLES)` carries it as `contracts.roles` (keys by rank, labels, `assignableRoleSchema`,
-`idpRoleSchema`, `joinRole`), and `RegisteredRole` is the app's union. `apps/web/src/kit.ts` builds
+`idpRoleSchema`, `joinRole`, `aheadOfRollout`: the roles that see feature flags ahead of rollout,
+read by `runsAheadOfRolloutIn` on the three member paths), and `RegisteredRole` is the app's union. `apps/web/src/kit.ts` builds
 the matrix as `withAppRoles(kitRoles, contracts.roles)`: each added role is a copy of its `like`
 base's cells and properties, then `withCells` like any role; the matrix carries the contracts
 (`roleContractsOf(matrix)`). `checkMatrix` also refuses a role nobody declared, a declared one

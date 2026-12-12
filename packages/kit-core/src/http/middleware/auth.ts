@@ -20,6 +20,7 @@ import type { GroupRef } from '@rocketflare/kit-contracts/org/groups'
 import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
 import type { KitContractsSlice } from '@rocketflare/kit-contracts/registry/contracts'
 import type { FeatureFlagEvaluationBase } from '@rocketflare/kit-contracts/registry/features'
+import { runsAheadOfRolloutIn } from '@rocketflare/kit-contracts/registry/roles'
 import { createMiddleware } from 'hono/factory'
 import { recordActivityAs } from '../../activity/activity'
 import type { CoreConfig } from '../../config'
@@ -171,6 +172,10 @@ async function resolveCookie(
   const features = await resolveFeatures(c.get('config'), host, flagRows, {
     tenantId: membership?.tenantId ?? null,
     userId: user.id,
+    aheadOfRollout: runsAheadOfRolloutIn(
+      roleContractsOf(roleMatrixIfAny(units)),
+      membership?.role ?? null
+    ),
   })
   const domainRoles = resolveDomainRoles(
     membership?.role ?? null,
@@ -313,6 +318,7 @@ export async function tenantAuthContext(
   const features = await resolveFeatures(cfg, input, input.flagRows, {
     tenantId: input.tenant.id,
     userId: input.user.id,
+    aheadOfRollout: runsAheadOfRolloutIn(roleContractsOf(roleMatrixOf(input.units)), input.role),
   })
   const domainRoles = resolveDomainRoles(
     input.role,

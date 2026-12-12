@@ -148,12 +148,27 @@ export interface RoleContracts<R extends string = string> {
   readonly idpRoleSchema: z.ZodType<Exclude<R, 'owner' | 'support'>>
   /** The role a person joins a single-tenant organisation with. */
   readonly joinRole: Exclude<R, 'owner' | 'support'>
+  /**
+   * The roles whose members see feature flags ahead of rollout (`RoleContractOptions`); empty
+   * unless the app names some.
+   */
+  readonly aheadOfRollout: readonly Exclude<R, 'support'>[]
 }
 
 /** Options for {@link buildRoleContracts}. */
 export interface RoleContractOptions<R extends string> {
   /** The role a person joins a single-tenant organisation with: `member` unless the app says. */
   readonly joinRole?: R
+  /**
+   * The roles whose members see a feature flag ahead of its rollout: on while the flag is `off`,
+   * at any rollout percentage, and when it has no row and an `off` default. A tenant's override
+   * still decides for that organisation, and a flag this deployment does not ship
+   * (`environmentGated`, not in `FEATURES_ENABLED`) stays off: the cohort runs ahead of the
+   * rollout, never of a switch. Flags only: it opens no domain an organisation switched off, and
+   * grants no permission. Built-in roles may be named (an app's cohort may include its owners);
+   * `support`, the platform's visiting role, may not. None by default.
+   */
+  readonly aheadOfRollout?: readonly R[]
 }
 
 /**
@@ -213,6 +228,14 @@ export function buildRoleContracts<const A extends AddedRoles = Record<never, Ad
   if (!idp.includes(joinRole) || !assignable.includes(joinRole)) {
     problems.push(`joinRole "${joinRole}" is not a role a person may be given`)
   }
+  const aheadOfRollout = [...new Set(options.aheadOfRollout ?? [])]
+  for (const key of aheadOfRollout) {
+    if (!Object.hasOwn(definitions, key)) {
+      problems.push(`aheadOfRollout names "${key}", which is not a role`)
+    } else if (definitions[key]?.platform) {
+      problems.push(`aheadOfRollout names "${key}", the platform's visiting role`)
+    }
+  }
   if (problems.length > 0) throw new RoleDeclarationError(problems)
   return {
     keys: keys as R[],
@@ -221,7 +244,19 @@ export function buildRoleContracts<const A extends AddedRoles = Record<never, Ad
     assignableRoleSchema: z.enum(assignable) as unknown as z.ZodType<Exclude<R, 'support'>>,
     idpRoleSchema: z.enum(idp) as unknown as z.ZodType<Exclude<R, 'owner' | 'support'>>,
     joinRole: joinRole as Exclude<R, 'owner' | 'support'>,
+    aheadOfRollout: aheadOfRollout as Exclude<R, 'support'>[],
   }
+}
+
+/**
+ * Whether a member holding `role` sees feature flags ahead of rollout
+ * (`RoleContractOptions.aheadOfRollout`). No role, or a role the app no longer has, never does.
+ */
+export function runsAheadOfRolloutIn(
+  roles: Pick<RoleContracts, 'aheadOfRollout'>,
+  role: string | null | undefined
+): boolean {
+  return !!role && (roles.aheadOfRollout as readonly string[]).includes(role)
 }
 
 /** What a role is called: its label, or the stored key itself for a role the app no longer has. */
