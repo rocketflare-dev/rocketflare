@@ -25,6 +25,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { commitCarrying, pendingCommit, readClosed } from './closed.mjs'
 import { consoleIo, EXIT, git, gitOut, parseArgs, realish, TRAILER } from './common.mjs'
 import { databaseSteps, handOverSteps, itemCommits, renderReport } from './finish-lib.mjs'
 import { regenerateUnitDoors, UNIT_DOORS } from './next-done.mjs'
@@ -232,7 +233,10 @@ export async function main(argv, io = consoleIo()) {
   const rf = JSON.parse(readFileSync(path.join(wt, '.rocketflare.json'), 'utf8'))
   const legacyRole = rf.replanted?.legacyRole ?? `${state.copy.app.slug.replaceAll('-', '_')}_app`
   const rootVersion = rootVersionOf(wt)
-  const { commits } = replantHistory(wt, 'HEAD')
+  // The closes no commit carries yet (`closed.mjs`) read after the branch's; the report's own
+  // commit carries them.
+  const pending = pendingCommit(readClosed(wt, version))
+  const commits = [...replantHistory(wt, 'HEAD').commits, ...(pending ? [pending] : [])]
   const subjects = new Map(
     gitOut(wt, ['log', '--format=%H%x1f%s', 'HEAD'])
       .split('\n')
@@ -259,9 +263,12 @@ export async function main(argv, io = consoleIo()) {
   mkdirSync(path.dirname(file), { recursive: true })
   writeFileSync(file, text)
   git(wt, ['add', '--', report])
-  gitOut(wt, ['commit', '--no-verify', '-q', '-F', '-'], {
-    input: `Replant ${version}: the report\n\n${report}: what was carried, re-made, dropped and left.\n\n${TRAILER.phase}: finish\n`,
-  })
+  commitCarrying(
+    wt,
+    version,
+    `Replant ${version}: the report\n\n${report}: what was carried, re-made, dropped and left.\n\n${TRAILER.phase}: finish\n`,
+    message => gitOut(wt, ['commit', '--no-verify', '-q', '-F', '-'], { input: message })
+  )
   const sha = gitOut(wt, ['rev-parse', 'HEAD']).trim()
   state.head = sha
   state.loop = { ...(state.loop ?? {}), finished: sha }

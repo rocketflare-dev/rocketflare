@@ -20,6 +20,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import path from 'node:path'
 import { autoClose, observeImports } from './auto-close.mjs'
 import { scanBehaviour } from './behaviour.mjs'
+import { dropClosed } from './closed.mjs'
 import { consoleIo, EXIT, git, parseArgs, quote, realish } from './common.mjs'
 import { addedLines, knownChanges, knownObsolete } from './known-obsolete.mjs'
 import {
@@ -678,7 +679,7 @@ export async function main(argv, io = consoleIo()) {
     if (item.state === 'done') {
       if (!parsed.flags.reopen) {
         io.warn(
-          `replant next: ${item.id} is done in ${item.commit?.slice(0, 12)}; a follow-up fix to it: \`next --id ${item.id} --reopen\``
+          `replant next: ${item.id} is done ${item.commit ? `in ${item.commit.slice(0, 12)}` : '(recorded in closed.json, no commit yet)'}; a follow-up fix to it: \`next --id ${item.id} --reopen\``
         )
         return EXIT.refused
       }
@@ -687,6 +688,8 @@ export async function main(argv, io = consoleIo()) {
       item.reopened = [...(item.reopened ?? []), item.commit].filter(Boolean)
       item.state = 'todo'
       delete item.commit
+      // A close no commit carries yet is taken back whole.
+      dropClosed(wt, state.release.version, [item.id])
     }
     // Another item is doing with uncommitted changes: this one is shown to read, never taken
     // (a sibling's text, mid-work). Nothing is marked and nothing is written.
@@ -938,7 +941,7 @@ export function autoClosedLines(autoClosed) {
   const { closed = [], commit } = autoClosed ?? {}
   if (closed.length === 0) return []
   return [
-    `Closed by rule, nothing changed (${commit?.slice(0, 12)}; the report lists them): ${closed.length} item(s)`,
+    `Closed by rule, nothing changed (${commit ? commit.slice(0, 12) : 'no commit: recorded in closed.json, which the next commit carries'}; the report lists them): ${closed.length} item(s)`,
     ...closed.map(c => `  ${c.id} (${c.rule}): ${c.reason}`),
     '',
   ]

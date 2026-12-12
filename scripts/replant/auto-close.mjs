@@ -3,9 +3,11 @@
  * worktree alone decide them with certainty and nothing is to be changed. The rehearsal spent most
  * of its loop on such items, each read in full and closed with `--nothing` by hand.
  *
- * Never silent: `next` closes them in one commit per run, with `Replant-Item: <id>` and
- * `Replant-Auto: <id> — <reason>` for each, prints them, and `finish`'s report lists them in a
- * section of their own. Conservative by design: a rule that cannot be sure leaves the item to the
+ * Never silent: `next` closes them with no commit, each a record in `closed.json`
+ * (`closed.mjs`, with its rule and reason) that the loop's next commit carries, prints them, and
+ * `finish`'s report lists them in a section of their own. (A branch from before carries them in
+ * one commit per run, `Replant-Item: <id>` and `Replant-Auto: <id> — <rule>: <reason>`, still
+ * read.) Conservative by design: a rule that cannot be sure leaves the item to the
  * agent. The rules:
  *
  * - **`range-kept`**: a config leftover where the app only changed (or added) a dependency's
@@ -32,7 +34,8 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { lintFloorNote } from './carry-config.mjs'
-import { gitOut, TRAILER } from './common.mjs'
+import { addClosed, closedRecord } from './closed.mjs'
+import { TRAILER } from './common.mjs'
 import { currentHome, LOOP_TRAILER, orderedOpen } from './next-lib.mjs'
 import { writeState } from './state.mjs'
 
@@ -253,26 +256,29 @@ export function autoCloseMessage(version, closed) {
 }
 
 /**
- * Close what the rules decide, in one empty commit: `{ closed: [{ id, rule, reason }], commit }`
- * (`commit` null when nothing closed). The caller makes sure no item is doing and nothing is
- * uncommitted.
+ * Close what the rules decide, with no commit: each a record in `closed.json` (`closed.mjs`),
+ * which the loop's next commit carries. `{ closed: [{ id, rule, reason }], commit: null }`. The
+ * caller makes sure no item is doing and nothing is uncommitted.
  */
 export function autoClose(state, wt) {
   const found = closableByRule(state, wt)
   if (found.length === 0) return { closed: [], commit: null }
-  gitOut(wt, ['commit', '--no-verify', '-q', '--allow-empty', '-F', '-'], {
-    input: autoCloseMessage(state.release.version, found),
-  })
-  const sha = gitOut(wt, ['rev-parse', 'HEAD']).trim()
+  addClosed(
+    wt,
+    state.release.version,
+    found.map(({ item, rule, reason }) =>
+      closedRecord({ id: item.id, note: reason, auto: rule, nothing: true })
+    )
+  )
   for (const { item, rule, reason } of found) {
-    Object.assign(item, { state: 'done', commit: sha, note: reason, auto: rule })
+    Object.assign(item, { state: 'done', note: reason, auto: rule })
+    delete item.commit
     delete item.reason
   }
-  state.head = sha
   writeState(state)
   return {
     closed: found.map(f => ({ id: f.item.id, rule: f.rule, reason: f.reason })),
-    commit: sha,
+    commit: null,
   }
 }
 

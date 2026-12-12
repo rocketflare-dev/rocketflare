@@ -9,10 +9,14 @@
  *       item's intent in one line; it goes into the commit and the report.
  *   done <wt> <id> --deferred "<reason>"   set it aside (nothing may be uncommitted)
  *   done <wt> <id> --owner "<question>"    it waits on the app's owner (the same)
+ *   done <wt> <id> --made-in <commit> --note "<one line>"
+ *       the change is in an earlier commit: its files that are the item's checked as a close's,
+ *       then the item recorded citing that commit, with no commit of its own
  *   done <wt> --batch <decisions.json>
  *       many closes at once (`doneBatch`): each decision checked as one close is, every changed
- *       file owned by exactly one decision, Biome and the kit tests once over the union, then one
- *       commit per decision in the shape above, so the history reads as single closes do.
+ *       file owned by exactly one decision, Biome and the kit tests once over the union, then ONE
+ *       commit for the decisions that changed files (a `Replant-Item` and a `Replant-Closed`
+ *       record per item), the others riding in it as records (none changed: no commit).
  *
  * The checks, cheap and decisive, before the commit:
  * - something changed, or `--nothing` says nothing was needed (and nothing changed);
@@ -32,14 +36,26 @@
  *
  * The commit carries `Replant-Item: <id>` (and one per `--also` id), `Replant-Rung` when given; a
  * deferred or owner item is an empty commit with `Replant-Deferred` / `Replant-Owner` and the
- * reason in its body, so `status` and the report rebuild from the branch alone. Nothing is pushed.
- * Kit repository only.
+ * reason in its body, so `status` and the report rebuild from the branch alone. A close that
+ * changes no file (`--nothing`, an obsolete close, `--made-in`) makes no commit: it is a record in
+ * `closed.json` (`closed.mjs`) until the next commit carries it. Only the close's own files are
+ * taken: another open item's (parallel work), and with `--scope` everything outside it, are left
+ * unlinted, untested and uncommitted. Nothing is pushed. Kit repository only.
  */
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { dependencyOf, holdsSpecifier, importRefs } from './auto-close.mjs'
 import { isLintTool } from './carry-config.mjs'
+import {
+  addClosed,
+  closedLine,
+  closedPathOf,
+  closedRecord,
+  closedTrailers,
+  commitCarrying,
+  foldClosed,
+} from './closed.mjs'
 import {
   consoleIo,
   EXIT,
@@ -65,29 +81,39 @@ import {
 import { stateDirOf, writeState } from './state.mjs'
 import { ALLOW_DEFAULT_PORT, testPortCheck } from './test-port.mjs'
 
-export const USAGE = `usage: node scripts/replant.mjs done <worktree> <id> --note "<one line>" [--rung <rung>] [--also <id>]… [--files <path>]… [--nothing] [--tests-failing "<reason>"] [--allow-default-port]
+export const USAGE = `usage: node scripts/replant.mjs done <worktree> <id> --note "<one line>" [--rung <rung>] [--also <id>]… [--files <path>]… [--scope <path>]… [--nothing] [--tests-failing "<reason>"] [--allow-default-port]
+       node scripts/replant.mjs done <worktree> <id> --made-in <commit> --note "<one line>" [--rung <rung>] [--also <id>]… [--files <path>]…
        node scripts/replant.mjs done <worktree> <id> --deferred "<reason>"
        node scripts/replant.mjs done <worktree> <id> --owner "<question>"
-       node scripts/replant.mjs done <worktree> --batch <decisions.json> [--allow-default-port]
+       node scripts/replant.mjs done <worktree> --batch <decisions.json> [--scope <path>]… [--allow-default-port]
 
-Close one item: commit the worktree's changes as that item, after Biome on what changed and
-the kit tests the change touches. Never pushes.
+Close one item: commit its changes as that item, after Biome on what changed and the kit tests
+the change touches. A close that changes no file makes no commit: it is recorded in
+.upgrade/replant-<version>/closed.json, and the next commit the loop makes carries it (its
+Replant-Item trailer and its note), or finish's report commit. Never pushes.
 
   --note "<…>"      what was done, in one line (the commit and the report keep it)
   --rung <rung>     for an edit to sealed code: ${RUNGS.join(', ')}; scaffold for a scaffold
                     edit
   --also <id>       an item settled by the same change: linked (as next listed), sharing a file
-                    with this one (one import line), or one whose files the change touches
+                    with this one (one import line), or one whose files the change touches; one
+                    already done (a test copy the tests step closed) is accepted and left as it is
   --files <path>    a file (or folder, as a batch decision's "files") outside the item's paths
                     where its change landed; repeat for more
-  --nothing         nothing was needed (with --note saying why); nothing may be uncommitted
+  --scope <path>    take only the changed files under these paths (repeat for more): lint, test
+                    and commit them, and leave the rest of the worktree as it is. Without it, a
+                    close already leaves another open item's files alone (parallel work)
+  --nothing         nothing was needed (with --note saying why); none of the item's files changed
+  --made-in <commit>  the change is in an earlier commit of the branch already (made by hand, or
+                    with another item): its files that are this item's are linted and their kit
+                    tests run, then the item is recorded citing that commit, with no commit
   --tests-failing "<…>"  close it although the kit tests it brings into the gate fail: why
                     (the open item whose change they wait on); the commit and the report say so
   --allow-default-port  run the kit tests although apps/web/.env.test takes the test
                     database's port from a variable (\${TEST_DB_PORT:-<port>}) this shell does
                     not set: its default is meant. Without it, done names the host and port
                     before a run and refuses that case
-  --deferred "<…>"  set the item aside, with the reason
+  --deferred "<…>"  set the item aside, with the reason (a commit: nothing may be uncommitted)
   --owner "<…>"     the item waits on the app's owner, with the question to ask
   --batch <file>    close many items at once: a JSON array of { "id", "note", "rung"?,
                     "nothing"?, "tests-failing"?, "also"?: [ids], "files"?: [paths] }, each
@@ -97,9 +123,10 @@ the kit tests the change touches. Never pushes.
                     check's fix); a file two items share goes in one decision with "also".
                     Biome and the kit tests run once over the union; any failure commits
                     nothing and names the items; one "tests-failing" covers every decision the
-                    same failing test is attributed to. Then one commit per decision, as
-                    \`done\` makes it. A change that deletes a file closes the open import
-                    items of that file with it, in its commit`
+                    same failing test is attributed to. Then ONE commit for every decision that
+                    changed files, a Replant-Item trailer per item; the decisions that changed
+                    none ride in it as records (none changed: no commit, closed.json). A change
+                    that deletes a file closes the open import items of that file with it`
 
 const RUNG_VALUES = [...RUNGS, 'scaffold']
 
@@ -251,14 +278,91 @@ export function importTargets(item) {
  */
 export function alsoProblem(item, other, { linked = [], changed = [] } = {}) {
   if (!other) return 'is not an item'
-  if (other.state !== 'todo' && other.state !== 'doing') return `is not open (${other.state})`
+  // Done already (a test copy the tests step closed as mechanical): accepted when it is this
+  // item's, and left as it is.
+  const done = other.state === 'done'
+  if (!done && other.state !== 'todo' && other.state !== 'doing')
+    return `is not open (${other.state})`
   if (other.id === item.id) return 'is the item itself'
   if (linked.includes(other.id)) return null
   const mine = ownPaths(item)
   const theirs = ownPaths(other)
   if ([...theirs].some(p => mine.has(p))) return null
   if (changed.some(p => theirs.has(p))) return null
+  if (done) return `is not open (${other.state}), and not this item's`
   return `is not settled by this change: not linked to ${item.id}, no file in common, and the change touches none of its files`
+}
+
+/**
+ * Whether a changed file is one of `closing`'s: its items' own paths (a folder among them covers
+ * the files under it), their imports' targets, or a path `files` declares.
+ * @param {readonly import('./state.mjs').Item[]} items
+ * @param {readonly string[]} closing
+ * @param {readonly string[]} [files]
+ */
+export function claimedBy(items, closing, files = []) {
+  const ids = new Set(closing)
+  const own = new Set()
+  for (const i of items)
+    if (ids.has(i.id)) for (const p of [...ownPaths(i), ...importTargets(i)]) own.add(p)
+  const dirs = [...own].filter(p => p.endsWith('/'))
+  return p => own.has(p) || dirs.some(d => pathCovers(d, p)) || files.some(f => pathCovers(f, p))
+}
+
+/**
+ * The changed files a close takes (`mine`) and those it leaves (`left`): with `scope`, every file
+ * outside it (and outside `files`) is left; without, the files another open item names as its own
+ * (a file of its paths, never a folder: parallel work on that item) are left, unless the closing
+ * items claim them too. What is left is neither linted, tested nor committed.
+ * @param {readonly import('./state.mjs').Item[]} items
+ * @param {readonly string[]} closing
+ * @param {readonly string[]} changed
+ * @param {{ files?: readonly string[], scope?: readonly string[] }} [options]
+ */
+export function scopeChanges(items, closing, changed, { files = [], scope = [] } = {}) {
+  const ours = claimedBy(items, closing, files)
+  const ids = new Set(closing)
+  const theirs = new Set()
+  if (!scope.length) {
+    for (const i of items) {
+      if ((i.state !== 'todo' && i.state !== 'doing') || ids.has(i.id)) continue
+      for (const p of [...ownPaths(i), ...importTargets(i)]) if (!p.endsWith('/')) theirs.add(p)
+    }
+  }
+  const mine = []
+  const left = []
+  for (const p of changed) {
+    const take = scope.length
+      ? scope.some(s => pathCovers(s, p)) || files.some(f => pathCovers(f, p))
+      : ours(p) || !theirs.has(p)
+    ;(take ? mine : left).push(p)
+  }
+  return { mine, left }
+}
+
+/**
+ * The commit `ref` names, when it is on the replant branch after the plant: `{ sha, files,
+ * deleted }` (the paths it changed against its first parent, and those it deleted) or `{ problem }`.
+ */
+export function madeInChange(state, wt, ref) {
+  const sha = git(wt, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]).out.trim()
+  if (!sha) return { problem: 'names no commit' }
+  if (!git(wt, ['merge-base', '--is-ancestor', sha, 'HEAD']).ok)
+    return { problem: `${sha.slice(0, 12)} is not on the replant branch` }
+  const plant = state.phases?.find(p => p.id === 'plant')?.commit
+  if (plant && (sha === plant || !git(wt, ['merge-base', '--is-ancestor', plant, sha]).ok))
+    return { problem: `${sha.slice(0, 12)} is not after the plant` }
+  const diff = git(wt, ['diff', '--name-status', '--no-renames', '-z', `${sha}^`, sha])
+  if (!diff.ok) return { problem: `its change cannot be read: ${diff.err.trim()}` }
+  const parts = diff.out.split('\0').filter(Boolean)
+  const files = []
+  const deleted = []
+  for (let i = 0; i + 1 < parts.length; i += 2) {
+    files.push(parts[i + 1])
+    if (parts[i] === 'D') deleted.push(parts[i + 1])
+  }
+  if (files.length === 0) return { problem: `${sha.slice(0, 12)} changed no file` }
+  return { sha, files, deleted }
 }
 
 /**
@@ -545,6 +649,34 @@ export function closeMessage({
   ].join('\n')
 }
 
+/**
+ * A batch's one commit, when two or more of its decisions changed files: a line per item, and
+ * `Replant-Item` and `Replant-Closed` (its note, rung, files) per item, so the report reads each
+ * item's own close back (`closed.mjs`).
+ */
+export function batchMessage({ version, records, doors = false, failingOf = new Map() }) {
+  const acting = records.filter(r => r.files)
+  const failing = [...failingOf.entries()]
+  return [
+    `Replant ${version}: ${records.length} item(s) closed in one batch, ${acting.length} with a change`,
+    '',
+    ...records.map(closedLine),
+    ...(doors ? ['', `${UNIT_DOORS.file} regenerated.`] : []),
+    ...(failing.length
+      ? [
+          '',
+          ...failing.map(
+            ([id, f]) =>
+              `Kit tests left failing for ${id} (${f.labels.join('; ')}): ${f.reason.trim()}`
+          ),
+        ]
+      : []),
+    '',
+    ...closedTrailers(records),
+    '',
+  ].join('\n')
+}
+
 /** A test file: under a `tests/` folder, or named `*.test.*` / `*.spec.*`. */
 const TEST_PATH = /(?:^|\/)tests?\/|\.(?:test|spec)\.[cm]?[jt]sx?$/
 
@@ -708,16 +840,29 @@ function writeTestLog(state, wt, failed) {
 
 export async function main(argv, io = consoleIo()) {
   const parsed = parseArgs(argv, {
-    values: ['note', 'rung', 'deferred', 'owner', 'also', 'files', 'tests-failing', 'batch'],
+    values: [
+      'note',
+      'rung',
+      'deferred',
+      'owner',
+      'also',
+      'files',
+      'scope',
+      'tests-failing',
+      'batch',
+      'made-in',
+    ],
     flags: ['nothing', ALLOW_DEFAULT_PORT],
   })
-  // `--also` and `--files` repeat: parseArgs keeps the last, so collect them here.
+  // `--also`, `--files` and `--scope` repeat: parseArgs keeps the last, so collect them here.
   const also = []
   const files = []
+  const scope = []
   for (let i = 0; i < argv.length; i++) {
     for (const [flag, list] of [
       ['--also', also],
       ['--files', files],
+      ['--scope', scope],
     ]) {
       if (argv[i] === flag && argv[i + 1]) list.push(argv[++i])
       else if (argv[i].startsWith(`${flag}=`)) list.push(argv[i].slice(flag.length + 1))
@@ -732,7 +877,7 @@ export async function main(argv, io = consoleIo()) {
     return EXIT.ok
   }
   if (parsed.values.batch !== undefined) {
-    const others = ['note', 'rung', 'deferred', 'owner', 'tests-failing'].filter(
+    const others = ['note', 'rung', 'deferred', 'owner', 'tests-failing', 'made-in'].filter(
       k => parsed.values[k] !== undefined
     )
     if (
@@ -749,6 +894,7 @@ export async function main(argv, io = consoleIo()) {
     }
     return doneBatch(realish(parsed.positional[0]), parsed.values.batch, io, {
       allowDefault: Boolean(parsed.flags[ALLOW_DEFAULT_PORT]),
+      scope: scope.map(f => f.replace(/^\.\//, '')),
     })
   }
   const [wtArg, id] = parsed.positional
@@ -757,6 +903,7 @@ export async function main(argv, io = consoleIo()) {
     return EXIT.usage
   }
   const { note, rung, deferred, owner } = parsed.values
+  const madeInArg = parsed.values['made-in']
   let testsFailing = parsed.values['tests-failing']
   const modes = [note !== undefined, deferred !== undefined, owner !== undefined].filter(Boolean)
   if (modes.length !== 1) {
@@ -765,6 +912,12 @@ export async function main(argv, io = consoleIo()) {
   }
   if (testsFailing !== undefined && note === undefined) {
     io.warn('replant done: --tests-failing goes with --note: an item set aside commits no change')
+    return EXIT.usage
+  }
+  if (madeInArg !== undefined && (note === undefined || parsed.flags.nothing || scope.length)) {
+    io.warn(
+      'replant done: --made-in goes with --note, never with --nothing or --scope: it names the commit that holds the change'
+    )
     return EXIT.usage
   }
   for (const [flag, v] of [
@@ -794,11 +947,27 @@ export async function main(argv, io = consoleIo()) {
     return EXIT.refused
   }
   if (item.state === 'done') {
-    io.warn(`replant done: ${id} is already done in ${item.commit?.slice(0, 12)}`)
+    io.warn(
+      `replant done: ${id} is already done ${item.commit ? `in ${item.commit.slice(0, 12)}` : '(recorded in closed.json)'}`
+    )
     return EXIT.refused
   }
-  let changed = changedPaths(wt)
+  const allChanged = changedPaths(wt)
   const linked = linkedItems(state, item).map(i => i.id)
+  // A test or import the tests step (or another close) already closed needs no closing again:
+  // `--also` accepts it, and it is left as it is.
+  const alsoOpen = also.filter(a => {
+    const st = state.items.find(i => i.id === a)?.state
+    return st !== 'done'
+  })
+  const alsoDone = also.filter(a => !alsoOpen.includes(a))
+  // The close's own changes: another open item's files (parallel work) and, with --scope, every
+  // file outside it are left as they are, unlinted, untested, uncommitted.
+  const scoped = scopeChanges(state.items, [id, ...alsoOpen], allChanged, {
+    files: files.map(f => f.replace(/^\.\//, '')),
+    scope: scope.map(f => f.replace(/^\.\//, '')),
+  })
+  let changed = scoped.mine
   for (const a of also) {
     const problem = alsoProblem(item, state.items.find(i => i.id === a) ?? null, {
       linked,
@@ -817,9 +986,9 @@ export async function main(argv, io = consoleIo()) {
   )
 
   if (deferred !== undefined || owner !== undefined) {
-    if (changed.length) {
+    if (allChanged.length) {
       io.warn(
-        `replant done: the worktree has uncommitted changes (${changed.slice(0, 5).join(', ')}): an item set aside leaves none. Undo this item's changes (\`git checkout -- <path>\`, \`git clean -f <path>\`) first.`
+        `replant done: the worktree has uncommitted changes (${allChanged.slice(0, 5).join(', ')}): an item set aside leaves none. Undo this item's changes (\`git checkout -- <path>\`, \`git clean -f <path>\`) first.`
       )
       return EXIT.refused
     }
@@ -835,7 +1004,9 @@ export async function main(argv, io = consoleIo()) {
       `${trailer}: ${id}`,
       '',
     ].join('\n')
-    gitOut(wt, ['commit', '--no-verify', '-q', '--allow-empty', '-F', '-'], { input: message })
+    commitCarrying(wt, state.release.version, message, m =>
+      gitOut(wt, ['commit', '--no-verify', '-q', '--allow-empty', '-F', '-'], { input: m })
+    )
     const sha = gitOut(wt, ['rev-parse', 'HEAD']).trim()
     Object.assign(item, {
       state: deferred !== undefined ? 'deferred' : 'owner',
@@ -850,9 +1021,34 @@ export async function main(argv, io = consoleIo()) {
     return EXIT.ok
   }
 
+  // `--made-in <sha>`: the change is in an earlier commit already; this close checks it and
+  // records it, citing that commit, and commits nothing.
+  let madeIn = null
+  if (madeInArg !== undefined) {
+    const made = madeInChange(state, wt, madeInArg)
+    if (made.problem) {
+      io.warn(`replant done: ${id}: --made-in ${madeInArg}: ${made.problem}`)
+      return EXIT.refused
+    }
+    const own = claimedBy(
+      state.items,
+      [id, ...alsoOpen],
+      files.map(f => f.replace(/^\.\//, ''))
+    )
+    const mine = made.files.filter(own)
+    if (mine.length === 0) {
+      io.warn(
+        `replant done: ${id}: none of the files ${made.sha.slice(0, 12)} changed is this item's (${made.files.slice(0, 5).join(', ')}${made.files.length > 5 ? ', …' : ''}): name the ones that are with --files`
+      )
+      return EXIT.refused
+    }
+    madeIn = { ...made, mine }
+    changed = mine
+  }
+
   for (const it of [
     ...(parsed.flags.nothing ? [] : [item]),
-    ...also.map(a => state.items.find(i => i.id === a)).filter(Boolean),
+    ...alsoOpen.map(a => state.items.find(i => i.id === a)).filter(Boolean),
   ]) {
     const left = groupProblem(state, wt, it)
     if (left) {
@@ -867,7 +1063,7 @@ export async function main(argv, io = consoleIo()) {
     nothing: Boolean(parsed.flags.nothing),
     rung,
     files: files.map(f => f.replace(/^\.\//, '')),
-    deleted: deletedOf(wt, changed),
+    deleted: madeIn ? madeIn.deleted.filter(p => changed.includes(p)) : deletedOf(wt, changed),
     kitTestCopy: kitTestCopies(state.items, readInventory(state).report),
   })
   if (problem) {
@@ -875,14 +1071,16 @@ export async function main(argv, io = consoleIo()) {
     return EXIT.refused
   }
   // The units' public functions follow the source the item changed (an own domain's `public.ts`,
-  // an import of one, a carried unit): written here so no item leaves the file behind.
-  const doors = regenerateUnitDoors(wt)
+  // an import of one, a carried unit): written here so no item leaves the file behind. A close
+  // that commits nothing leaves them to the next one that does.
+  const doors =
+    changed.length && !madeIn ? regenerateUnitDoors(wt) : { changed: false, problem: null }
   if (doors.problem) {
     io.warn(
       `replant done: ${id}: ${UNIT_DOORS.file} not regenerated (the source does not read yet: ${doors.problem}); a later item's close writes it`
     )
   }
-  if (doors.changed) changed = changedPaths(wt)
+  if (doors.changed && !changed.includes(UNIT_DOORS.file)) changed = [...changed, UNIT_DOORS.file]
   const lintable = lintPaths(wt, [item], changed)
   if (lintable.length) {
     const biome = path.join(wt, 'node_modules', '.bin', 'biome')
@@ -912,7 +1110,7 @@ export async function main(argv, io = consoleIo()) {
   }
   // A run that fails only because another open item's file does not load is that item's.
   if (tests.failed.length && testsFailing === undefined) {
-    const closing = new Set([id, ...also])
+    const closing = new Set([id, ...alsoOpen])
     const reasons = tests.failed.map(r => loadFailureReason(wt, state.items, r, closing))
     if (reasons.every(Boolean)) {
       testsFailing = [...new Set(reasons)].join('; ')
@@ -928,54 +1126,82 @@ export async function main(argv, io = consoleIo()) {
     )
     return EXIT.refused
   }
-  const failingNote =
+  const failing =
     tests.failed.length && testsFailing !== undefined
-      ? [
-          `Kit tests left failing (${tests.failed.map(r => r.label).join('; ')}): ${testsFailing.trim()}`,
-          '',
-        ]
-      : []
-  const dropped = droppedImportItems(
-    state.items,
-    deletedOf(wt, changed),
-    new Set([id, ...also]),
-    heldIn(wt, changed)
-  ).map(i => i.id)
-  const ids = [id, ...also, ...dropped]
-  const message = closeMessage({
-    version: state.release.version,
-    item,
-    also,
-    dropped,
-    note,
-    rung,
-    nothing: Boolean(parsed.flags.nothing),
-    doors: doors.changed,
-    failing: failingNote.length
       ? { labels: tests.failed.map(r => r.label), reason: testsFailing }
-      : null,
-  })
-  if (changed.length) gitOut(wt, ['add', '-A'])
-  gitOut(
-    wt,
-    ['commit', '--no-verify', '-q', ...(changed.length ? [] : ['--allow-empty']), '-F', '-'],
-    {
-      input: message,
-    }
-  )
-  const sha = gitOut(wt, ['rev-parse', 'HEAD']).trim()
+      : null
+  const dropped = madeIn
+    ? []
+    : droppedImportItems(
+        state.items,
+        deletedOf(wt, changed),
+        new Set([id, ...alsoOpen]),
+        heldIn(wt, changed)
+      ).map(i => i.id)
+  const ids = [id, ...alsoOpen, ...dropped]
+  const version = state.release.version
+  let sha = null
+  if (changed.length && !madeIn) {
+    const message = closeMessage({
+      version,
+      item,
+      also: alsoOpen,
+      dropped,
+      note,
+      rung,
+      nothing: Boolean(parsed.flags.nothing),
+      doors: doors.changed,
+      failing,
+    })
+    // Only this close's files: another item's work in progress stays in the worktree.
+    gitOut(wt, ['reset', '-q'])
+    gitOut(wt, ['add', '-A', '--', ...changed], { env: { GIT_LITERAL_PATHSPECS: '1' } })
+    commitCarrying(wt, version, message, m =>
+      gitOut(wt, ['commit', '--no-verify', '-q', '-F', '-'], { input: m })
+    )
+    sha = gitOut(wt, ['rev-parse', 'HEAD']).trim()
+    state.head = sha
+  } else {
+    // Nothing to commit: a record each, which the next commit carries (`closed.mjs`).
+    addClosed(
+      wt,
+      version,
+      ids.map(i =>
+        closedRecord({
+          id: i,
+          note,
+          rung,
+          nothing: Boolean(parsed.flags.nothing),
+          testsFailing: failing?.reason.trim(),
+          madeIn: madeIn?.sha,
+          with: i === id ? null : id,
+        })
+      )
+    )
+  }
   for (const i of ids) {
     const it = state.items.find(x => x.id === i)
-    Object.assign(it, { state: 'done', commit: sha, note: note.trim(), ...(rung ? { rung } : {}) })
-    if (failingNote.length) it.testsFailing = testsFailing.trim()
+    Object.assign(it, { state: 'done', note: note.trim(), ...(rung ? { rung } : {}) })
+    if (sha) it.commit = sha
+    else delete it.commit
+    if (madeIn) it.madeIn = madeIn.sha
+    if (failing) it.testsFailing = testsFailing.trim()
     else delete it.testsFailing
     delete it.reason
   }
-  state.head = sha
-  const rederived = await rederive(state, wt, changed)
+  const rederived = sha ? await rederive(state, wt, changed) : []
   writeState(state)
+  const how = sha
+    ? `done in ${sha.slice(0, 12)}${dropped.length ? ` (${dropped.length} import item(s) closed with the file(s) it deletes)` : ''} (${changed.length} file(s))`
+    : `done, no commit (${madeIn ? `its change is in ${madeIn.sha.slice(0, 12)}` : ignoredPlaced.length ? `${ignoredPlaced.join(', ')}: ignored by git, never committed` : 'nothing changed'}): recorded in ${path.relative(wt, closedPathOf(wt, version))}, which the next commit carries`
   io.log(
-    `${ids.join(', ')}: done in ${sha.slice(0, 12)}${dropped.length ? ` (${dropped.length} import item(s) closed with the file(s) it deletes)` : ''}${changed.length ? ` (${changed.length} file(s))` : ignoredPlaced.length ? ` (${ignoredPlaced.join(', ')}: ignored by git, never committed)` : ' (nothing changed)'}. ${orderedOpen(state.items).length} open item(s) left: \`next\`.`,
+    `${ids.join(', ')}: ${how}. ${orderedOpen(state.items).length} open item(s) left: \`next\`.`,
+    ...(alsoDone.length ? [`Already done, left as they are: ${alsoDone.join(', ')}.`] : []),
+    ...(scoped.left.length && !madeIn
+      ? [
+          `Left uncommitted, not this close's (${scope.length ? 'outside --scope' : "another open item's files"}): ${scoped.left.slice(0, 8).join(', ')}${scoped.left.length > 8 ? ', …' : ''}.`,
+        ]
+      : []),
     ...rederivedLines(rederived)
   )
   return EXIT.ok
@@ -1135,7 +1361,7 @@ function blame(decisions, out, of, file = null) {
 }
 
 /** `done --batch <file>`: many closes, one check of each kind, one commit per decision. */
-export async function doneBatch(wtArg, file, io, { allowDefault = false } = {}) {
+export async function doneBatch(wtArg, file, io, { allowDefault = false, scope = [] } = {}) {
   if (!existsSync(file)) {
     io.warn(`replant done: no batch file ${file}`)
     return EXIT.usage
@@ -1173,10 +1399,24 @@ export async function doneBatch(wtArg, file, io, { allowDefault = false } = {}) 
     return EXIT.refused
   }
   const itemOf = id => state.items.find(i => i.id === id)
+  // An `also` item done already (a test copy the tests step closed) is accepted and left as it is.
+  const alsoDone = []
+  for (const d of decisions) {
+    d.alsoAll = d.also
+    d.also = d.also.filter(a => itemOf(a)?.state !== 'done')
+    alsoDone.push(...d.alsoAll.filter(a => !d.also.includes(a)))
+  }
 
   // Every changed file to exactly one decision; then each decision checked as one `done` is.
-  // The units' public functions are the tool's to write (below), never a decision's.
-  let changed = changedPaths(wt).filter(p => p !== UNIT_DOORS.file)
+  // The units' public functions are the tool's to write (below), never a decision's. Another
+  // open item's files (parallel work) and, with --scope, every file outside it are left alone.
+  const scoped = scopeChanges(
+    state.items,
+    decisions.flatMap(d => [d.id, ...d.also]),
+    changedPaths(wt).filter(p => p !== UNIT_DOORS.file),
+    { files: decisions.flatMap(d => d.files), scope }
+  )
+  let changed = scoped.mine
   const assigned = assignFiles(decisions, state.items, changed)
   problems.push(...assigned.problems)
   const filesOf = d => assigned.byDecision.get(d.id) ?? []
@@ -1187,7 +1427,7 @@ export async function doneBatch(wtArg, file, io, { allowDefault = false } = {}) 
       p => existsSync(path.join(wt, p)) && git(wt, ['check-ignore', '-q', '--', p]).ok
     )
     const linked = linkedItems(state, item).map(i => i.id)
-    for (const a of d.also) {
+    for (const a of d.alsoAll) {
       const p = alsoProblem(item, itemOf(a) ?? null, { linked, changed: mine })
       if (p) problems.push(`${d.id}: also ${a} ${p}`)
     }
@@ -1228,7 +1468,7 @@ export async function doneBatch(wtArg, file, io, { allowDefault = false } = {}) 
       if (!filesOf(carrier).includes(UNIT_DOORS.file)) filesOf(carrier).push(UNIT_DOORS.file)
     } else gitOut(wt, ['checkout', '--', UNIT_DOORS.file])
   }
-  changed = changedPaths(wt)
+  changed = decisions.flatMap(filesOf)
 
   // One Biome run over the union (the whole tree when a decision's item asks), one run of the kit
   // tests the union touches.
@@ -1295,12 +1535,15 @@ export async function doneBatch(wtArg, file, io, { allowDefault = false } = {}) 
     for (const [id, f] of covered.failingOf) failingOf.set(id, f)
   }
 
-  // One commit per decision, the index rebuilt for each from its own files.
+  // One commit for every decision that changed files, a `Replant-Item` per item; the decisions
+  // that changed none ride in it as records (`closed.mjs`), or, when no decision changed a file,
+  // wait in closed.json for the next commit. Never an empty commit.
   gitOut(wt, ['reset', '-q'])
-  const lines = []
+  const version = state.release.version
   const closing = new Set(decisions.flatMap(d => [d.id, ...d.also]))
+  const acting = []
+  const records = []
   for (const d of decisions) {
-    const item = itemOf(d.id)
     const mine = filesOf(d)
     const dropped = droppedImportItems(
       state.items,
@@ -1309,46 +1552,70 @@ export async function doneBatch(wtArg, file, io, { allowDefault = false } = {}) 
       heldIn(wt, changed)
     ).map(i => i.id)
     for (const i of dropped) closing.add(i)
-    if (mine.length) gitOut(wt, ['add', '-A', '--', ...mine])
-    const message = closeMessage({
-      version: state.release.version,
-      item,
-      also: d.also,
-      dropped,
-      note: d.note,
-      rung: d.rung,
-      nothing: d.nothing,
-      doors: doors.changed && d === carrier,
-      failing: failingOf.get(d.id) ?? null,
-    })
-    gitOut(
-      wt,
-      ['commit', '--no-verify', '-q', ...(mine.length ? [] : ['--allow-empty']), '-F', '-'],
-      { input: message }
-    )
-    const sha = gitOut(wt, ['rev-parse', 'HEAD']).trim()
-    for (const i of [d.id, ...d.also, ...dropped]) {
-      const it = itemOf(i)
-      Object.assign(it, {
-        state: 'done',
-        commit: sha,
+    const failing = failingOf.get(d.id) ?? null
+    const own = [d.id, ...d.also, ...dropped].map(i =>
+      closedRecord({
+        id: i,
         note: d.note,
-        ...(d.rung ? { rung: d.rung } : {}),
+        rung: d.rung,
+        nothing: d.nothing,
+        testsFailing: failing?.reason,
+        files: mine.length,
+        with: i === d.id ? null : d.id,
       })
-      if (failingOf.has(d.id)) it.testsFailing = failingOf.get(d.id).reason
-      else delete it.testsFailing
-      delete it.reason
-    }
-    state.head = sha
-    lines.push(
-      `  ${[d.id, ...d.also, ...dropped].join(', ')}: ${sha.slice(0, 12)} (${mine.length ? `${mine.length} file(s)` : 'nothing changed'})`
     )
+    records.push(...own)
+    if (mine.length) acting.push({ d, mine, dropped, failing, own })
   }
-  const rederived = await rederive(state, wt, changed)
+  let sha = null
+  if (acting.length) {
+    const files = [...new Set(acting.flatMap(a => a.mine))]
+    gitOut(wt, ['add', '-A', '--', ...files], { env: { GIT_LITERAL_PATHSPECS: '1' } })
+    const message =
+      acting.length === 1
+        ? foldClosed(
+            closeMessage({
+              version,
+              item: itemOf(acting[0].d.id),
+              also: acting[0].d.also,
+              dropped: acting[0].dropped,
+              note: acting[0].d.note,
+              rung: acting[0].d.rung,
+              nothing: acting[0].d.nothing,
+              doors: doors.changed,
+              failing: acting[0].failing,
+            }),
+            records.filter(r => !acting[0].own.includes(r))
+          )
+        : batchMessage({ version, records, doors: doors.changed, failingOf })
+    commitCarrying(wt, version, message, m =>
+      gitOut(wt, ['commit', '--no-verify', '-q', '-F', '-'], { input: m })
+    )
+    sha = gitOut(wt, ['rev-parse', 'HEAD']).trim()
+    state.head = sha
+  } else addClosed(wt, version, records)
+  for (const r of records) {
+    const it = itemOf(r.id)
+    Object.assign(it, { state: 'done', note: r.note, ...(r.rung ? { rung: r.rung } : {}) })
+    if (sha) it.commit = sha
+    else delete it.commit
+    if (r.testsFailing) it.testsFailing = r.testsFailing
+    else delete it.testsFailing
+    delete it.reason
+  }
+  const rederived = sha ? await rederive(state, wt, changed) : []
   writeState(state)
   io.log(
-    `${decisions.length} decision(s) closed, a commit each:`,
-    ...lines,
+    sha
+      ? `${decisions.length} decision(s) closed in one commit, ${sha.slice(0, 12)} (${acting.length} with a change, ${changed.length} file(s)):`
+      : `${decisions.length} decision(s) closed, no commit (nothing changed): recorded in ${path.relative(wt, closedPathOf(wt, version))}, which the next commit carries:`,
+    ...records.map(r => `  ${closedLine(r).slice(2)}`),
+    ...(alsoDone.length ? [`Already done, left as they are: ${alsoDone.join(', ')}.`] : []),
+    ...(scoped.left.length
+      ? [
+          `Left uncommitted, not the batch's (${scope.length ? 'outside --scope' : "another open item's files"}): ${scoped.left.slice(0, 8).join(', ')}${scoped.left.length > 8 ? ', …' : ''}.`,
+        ]
+      : []),
     `${orderedOpen(state.items).length} open item(s) left: \`next\`.`,
     ...rederivedLines(rederived)
   )

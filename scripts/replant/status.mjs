@@ -11,6 +11,7 @@
  */
 import { existsSync, readdirSync } from 'node:fs'
 import path from 'node:path'
+import { applyClosed, readClosed } from './closed.mjs'
 import {
   consoleIo,
   EXIT,
@@ -87,6 +88,10 @@ export function loadWorktreeState(wtPath, { main } = {}) {
     }
   }
   const { changed } = reconcile(state, history, head)
+  // The closes no commit carries yet (`closed.mjs`): done, after the branch's own record.
+  const recorded = applyClosed(state, readClosed(wt, version))
+  if (recorded.length)
+    changed.push(`item(s) ${recorded.join(', ')} done in closed.json, no commit yet`)
   if (changed.length && read.state) {
     notes.push(`the state file was stale: ${changed.join('; ')}`)
     state.rebuilt = 'stale: brought into line with the commit trailers'

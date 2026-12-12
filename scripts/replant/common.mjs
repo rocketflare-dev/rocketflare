@@ -71,7 +71,9 @@ export const EXIT = Object.freeze({ ok: 0, refused: 1, usage: 2 })
 /**
  * The commit trailers that make the branch's history the durable record. `status` rebuilds the
  * state from them when the state file is gone; every phase's commit carries the first six, and
- * every item's commit carries `Replant-Item: <id>` (one line per item it finishes).
+ * every item's commit carries `Replant-Item: <id>` (one line per item it finishes). An item closed
+ * with no file changed has no commit of its own: the next commit carries its `Replant-Item` with
+ * a `Replant-Closed` record, and until then `closed.json` holds it (`closed.mjs`).
  */
 export const TRAILER = Object.freeze({
   release: 'Replant-Release',

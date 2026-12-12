@@ -119,11 +119,19 @@ done <worktree> --batch <decisions.json>    [{ "id", "note", "rung"?, "nothing"?
                                             "tests-failing"?, "also"?, "files"? }, …]
 
 next <worktree> [--id <id>] [--full]        one item, marked doing, with everything it needs
-done <worktree> <id> --note "<the intent, in one line>" [--rung <rung>] [--also <id>]… [--files <path>]…
+done <worktree> <id> --note "<the intent, in one line>" [--rung <rung>] [--also <id>]… [--files <path>]… [--scope <path>]…
+done <worktree> <id> --made-in <commit> --note "<…>" [--rung <rung>]   its change is in an earlier commit
 ```
 
+**Commits only for changes.** A close that changes no file (`--nothing`, an obsolete close, a rule's
+close, `--made-in`) makes no commit: it is a record in `.upgrade/replant-<version>/closed.json`,
+and the next commit the loop makes (a close with a change, a set-aside, `finish`'s report) carries
+it, a `Replant-Item` and a `Replant-Closed` line each. `status`, `next`, `refresh`, `done` and
+`finish` read the records as done; `next --id <id> --reopen` takes one back. A batch is one commit
+for every decision that changed files. Expect a branch of tens of commits, not one per item.
+
 **Closed by rule.** Before it prints anything, `next` closes what the item and the worktree
-decide alone, in one commit, and prints each with its reason: a dependency range the app moved
+decide alone, with no commit (a record each), and prints each with its reason: a dependency range the app moved
 within its major while 1.x kept its own, an import item whose file is gone or no longer holds the
 import, the `.dev.vars` leftover of an app that has none. Read the lines it prints; one that should
 have been worked is taken back with `next --id <id> --reopen`. `finish`'s report lists them.
@@ -135,7 +143,8 @@ checks it, every changed file must belong to exactly one decision (its item's pa
 paths it names in `"files"`, which any decision may give, a folder ending in `/` covering the files
 under it when it is inside the item's own paths or a package's, `packages/<name>/`; two items sharing a file are one decision with `"also"`, and a `"nothing": true` decision
 claims no file another decision changed), Biome and the kit tests run once, and any failure commits nothing and names the
-items. Each decision is a commit of its own, as `done` makes it. Mechanical kinds (carry
+items. The decisions that changed files are one commit, a `Replant-Item` per item and each
+item's note and rung in its `Replant-Closed` line; those that changed nothing ride in it. Mechanical kinds (carry
 leftovers, imports, plugin edits to docs) go in large batches; judgement items one at a time or a
 few together, each with its own note.
 
@@ -146,7 +155,12 @@ rung's evidence and exact commands, the acceptance, and the `done` line.
 kit code names its rung, Biome passes on the changed files, and the kit tests the change touches
 pass (a package's own tests when the item edits it, the roles suites for a role cell, the route conformance suite for a scaffold route;
 the test database must be up). It regenerates the units' `public-functions.json`, then commits with
-`Replant-Item: <id>`. A kit test that fails because of another open item's change: close with
+`Replant-Item: <id>`; with no file changed, it records the close instead (above). A close takes
+only its own files: another open item's changed files are left as they are, unlinted, untested
+and uncommitted, so parallel work does not block it; `--scope <path>` narrows it further, for
+work in files no item names. A change already committed (by hand, or with another item's
+close): `done <id> --made-in <commit>` runs the item's checks on that commit's files and records
+it citing the commit. A kit test that fails because of another open item's change: close with
 `--tests-failing "<that item, and why>"`, which the report lists (in a batch, on one decision: it
 covers every decision that test is attributed to). A change that deletes a file closes the open
 import items of that file with it. Per-kind steps and the evidence each rung

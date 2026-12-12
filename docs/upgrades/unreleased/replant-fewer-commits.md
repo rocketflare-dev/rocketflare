@@ -1,0 +1,29 @@
+---
+breaking: false
+migrations: []
+areas: [tooling]
+touches_surfaces: []
+requires_surfaces: []
+manual: false
+---
+
+## What changed
+
+A replant's item closes that change no file make no commit; a batch is one commit; `done` takes only its own files, and closes an item already committed with `--made-in`.
+
+- `done --nothing`, an obsolete close, a rule's close at `next` and `done --made-in` record the item in `.upgrade/replant-<version>/closed.json`. The next commit the loop makes carries it as `Replant-Item` and `Replant-Closed` trailers; `finish`'s report commit carries what is left. `status`, `next`, `done`, `refresh` and the report read the records as done, and `next --id <id> --reopen` takes one back.
+- `done --batch` makes one commit for every decision that changed files, with a trailer per item; the decisions that changed nothing ride in it, or wait in `closed.json` when none changed a file.
+- `done` lints, tests and commits only the item's own changed files: another open item's are left as they are. `--scope <path>` takes only the files under it.
+- `done <id> --made-in <commit>` runs the item's checks on an earlier commit's files and records it citing that commit.
+
+## How to apply
+
+- Nothing to do. The change is in the replant's scripts, which run from the kit checkout. A replant branch made before keeps working: its empty commits are read as before.
+
+## Conflicts to expect
+
+None.
+
+## Verify
+
+- `pnpm test kit-only apps/web/tests/kit-only/replant-loop.test.ts` passes.
