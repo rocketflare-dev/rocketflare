@@ -550,7 +550,7 @@
           {
             "file": "apps/web/src/api/index.ts",
             "entries": ["/api/chat", "/api/agui"],
-            "in": "CORE_MOUNTS"
+            "in": "mounts"
           },
           {
             "file": "apps/web/src/ui/App.tsx",
@@ -667,7 +667,7 @@
           {
             "file": "apps/web/src/api/index.ts",
             "entries": ["/api/ai/documents", "/api/knowledge"],
-            "in": "CORE_MOUNTS"
+            "in": "mounts"
           },
           {
             "file": "apps/web/src/ui/App.tsx",

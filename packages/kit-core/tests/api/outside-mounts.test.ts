@@ -133,9 +133,29 @@ describe('building the app', () => {
       /outside-fixture: outside mount '\/api\/me' overlaps the kit's \/api\/me/
     )
     expect(() => createApp([at('/api/admin/x'), ...kit.units] as never)).toThrow(/the kit's/)
+    // Mounted by a router at `/api`, read from the app's own routes.
+    expect(() => createApp([at('/api/ready'), ...kit.units] as never)).toThrow(
+      /overlaps the kit's \/api\/ready/
+    )
     const other = { shared: { id: 'outside-other' }, id: 'outside-other', kind: 'plugin' }
     expect(() => createApp([at('/api/outside-other/hook'), other, ...kit.units] as never)).toThrow(
       /overlaps unit 'outside-other''s \/api\/outside-other/
     )
+  })
+
+  it('reads the kit’s routes from the app, so a kit route no list names is covered, wherever it is mounted', () => {
+    // A kit unit's mount: registered in the authed table, after the public mounts, and named by
+    // no hand-kept list of kit paths.
+    const lateKit = {
+      shared: { id: 'kit-late' },
+      id: 'kit:late-fixture',
+      kind: 'kit',
+      mounts: [['/api/kit-late-fixture', createRouter()]],
+    }
+    expect(() =>
+      createApp([lateKit, at('/api/kit-late-fixture/webhook'), ...kit.units] as never)
+    ).toThrow(/overlaps the kit's \/api\/kit-late-fixture/)
+    // With no outside mount the same units build.
+    expect(() => createApp([lateKit, ...kit.units] as never)).not.toThrow()
   })
 })

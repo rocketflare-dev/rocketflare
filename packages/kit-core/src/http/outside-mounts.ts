@@ -158,12 +158,53 @@ export function outsideMountProblems(
   return out
 }
 
-/** Throw, naming every problem, when any unit's outside mounts break a rule above. */
+/**
+ * The kit's route prefixes below `/api`, read from a built Hono app's registered routes: each
+ * route's path up to its first parameter or wildcard, `/api` itself left out (the global
+ * middleware there covers every path). Nothing is listed by hand, so a kit route added anywhere in
+ * `createApp` is covered.
+ */
+export function kitApiPrefixes(app: { readonly routes: readonly { readonly path: string }[] }) {
+  const out = new Set<string>()
+  for (const { path } of app.routes) {
+    const segments: string[] = []
+    for (const segment of path.split('/').slice(1)) {
+      if (segment === '' || segment.startsWith(':') || segment.includes('*')) break
+      segments.push(segment)
+    }
+    const prefix = `/${segments.join('/')}`
+    if (prefix !== '/api' && under(prefix, '/api')) out.add(prefix)
+  }
+  return [...out]
+}
+
+/** True while `assertOutsideMounts` builds the kit's own app, so that build checks nothing. */
+let derivingKitPaths = false
+
+/**
+ * Throw, naming every problem, when any unit's outside mounts break a rule above. `kitPaths` may be
+ * a function, read only when some unit declares an outside mount: the app's `createApp` hands one
+ * that builds the app over the kit's units alone and reads its routes (`kitApiPrefixes`), because
+ * a unit's public outside mount is mounted before the kit's authed table, so no single point of
+ * the real build has every kit route and no unit route registered.
+ */
 export function assertOutsideMounts(
   units: readonly OutsideMountUnit[],
-  kitPaths: readonly string[]
+  kitPaths: readonly string[] | (() => readonly string[])
 ): void {
-  const problems = outsideMountProblems(units, kitPaths)
+  if (derivingKitPaths || !units.some(u => u.outsideMounts?.length)) return
+  let paths: readonly string[]
+  if (typeof kitPaths === 'function') {
+    derivingKitPaths = true
+    try {
+      paths = kitPaths()
+    } finally {
+      derivingKitPaths = false
+    }
+  } else {
+    paths = kitPaths
+  }
+  const problems = outsideMountProblems(units, paths)
   if (problems.length === 0) return
   throw new Error(
     `outside mounts refused:\n  ${problems.join('\n  ')}\n` +

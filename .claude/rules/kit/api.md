@@ -67,10 +67,10 @@ guides beside the code they describe.
    `/api/admin/*` (`globalAdminMiddleware`); `/ws` (resolves the cookie: a browser cannot set
    headers on an upgrade); unit `publicMounts` under `/api/hooks/<id>` and each public outside
    mount (per-IP rate limit, the handler proves the caller before it touches a row). **Every other
-   entry gets `authMiddleware`**: the mount table (`CORE_MOUNTS`), then unit authed mounts and
+   entry gets `authMiddleware`**: the mount table, then unit authed mounts and
    authed outside mounts, last (Hono matches in registration order, so a unit can never shadow a
    kit prefix). An outside mount (`outsideMounts`: an exact path below `/api` another party
-   fixes, with a reason) overlapping a kit route (`KIT_API_PATHS`), another unit's prefix or
+   fixes, with a reason) overlapping a kit route (read from the routes of the app built over the kit's units alone, `kitApiPrefixes`), another unit's prefix or
    another outside path stops the app at load (`assertOutsideMounts`). A plugin claiming `/mcp`, `/oauth` or
    `/.well-known/oauth-*` stops the app at load (`assertNoReservedPluginPaths`)
 10. `app.all('*')` ASSETS catch-all, with a JSON 404 for `/api|/auth|/ws|/mcp|/oauth`, the three OAuth discovery documents and every `API_PREFIXES`

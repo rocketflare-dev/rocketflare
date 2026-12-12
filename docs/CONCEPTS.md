@@ -4189,7 +4189,8 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   and the path (`assertOutsideMounts`): a path that is not exact and safe (segments of letters,
   digits, `-`, `_`, `.`, `~`; no wildcard, parameter, `.` segment or trailing `/`), no reason, a
   path inside the unit's own prefix or under `/api/hooks` (those have their slots), and any
-  overlap — on it, below it or above it, ignoring case — with a kit route below `/api`, another
+  overlap — on it, below it or above it, ignoring case — with a kit route below `/api` (read from
+  the routes the app registers when built over the kit's units alone, never a hand-kept list), another
   unit's `/api/<id>` or declared mounts, or another outside path. They stay visible:
   `pnpm plugin check` and `tests/config/units.test.ts` list each as a `warn`
   (`<unit>:unit-outside-mount:<file>:<line>`) naming the unit, the path, its access and the
@@ -4811,9 +4812,9 @@ expires, so a plugin whose callback must run once records that itself; an ingest
 upsert reads the previous row before writing, so two racing re-ingests of a FILE may leave one
 replaced original behind in R2; nothing validates what a plugin skill says — a stale command in a SKILL.md is caught only by reading it.
 An outside mount's collision with the kit's routes is refused when the app is built, not by
-`plugin check` (which sees only the plugins' declared claims), and the kit's list of its own
-routes below `/api` lives in the app's `api/index.ts` (`KIT_API_PATHS`), so a core route an app
-adds there by hand is covered only if it joins `CORE_MOUNTS`.
+`plugin check` (which sees only the plugins' declared claims); to read the kit's routes,
+`createApp` builds the app once more over the kit's units alone (`kitApiPrefixes`), only when
+some unit declares an outside mount.
 The catalogue reads only the two published repositories (a third-party plugin is installed by URL
 and listed nowhere; `PLUGIN_CATALOGUES` replaces the list but does not extend it), describes a
 plugin from its README until manifests carry a `description`, lists only each repository's newest

@@ -26,6 +26,7 @@ import { platformMiddleware } from '../../src/http/middleware/platform'
 import { mountPublicRoutes } from '../../src/http/middleware/public-mounts'
 import {
   assertOutsideMounts,
+  kitApiPrefixes,
   type OutsideMountUnit,
   outsideMountProblems,
   outsideMountTables,
@@ -163,6 +164,44 @@ describe('outside mounts — what the app refuses when it is built', () => {
         KIT_PATHS
       )
     ).not.toThrow()
+  })
+
+  it('reads the kit paths only when a unit declares an outside mount', () => {
+    let read = 0
+    const kitPaths = () => {
+      read += 1
+      return ['/api/me']
+    }
+    assertOutsideMounts([{ id: 'orders' }], kitPaths)
+    expect(read).toBe(0)
+    expect(() =>
+      assertOutsideMounts([{ id: 'payments', outsideMounts: [webhook('/api/me/x')] }], kitPaths)
+    ).toThrow(/overlaps the kit's \/api\/me/)
+    expect(read).toBe(1)
+  })
+})
+
+describe('kitApiPrefixes — the kit routes, read from the app', () => {
+  it('takes each route below /api up to its first parameter or wildcard, whenever it was added', () => {
+    const app = createRouter()
+    app.use('*', (_c, next) => next())
+    app.use('/api/*', (_c, next) => next())
+    const health = createRouter()
+    health.get('/health', c => c.text('ok'))
+    app.route('/api', health)
+    app.use('/api/invite/:token/accept', (_c, next) => next())
+    app.get('/auth/session', c => c.text('ok'))
+    const tenants = createRouter()
+    tenants.get('/:id', c => c.text('ok'))
+    app.route('/api/tenants', tenants)
+    // Registered last, as the authed table is: still read.
+    app.get('/api/late/route', c => c.text('ok'))
+    expect(kitApiPrefixes(app).sort()).toEqual([
+      '/api/health',
+      '/api/invite',
+      '/api/late/route',
+      '/api/tenants',
+    ])
   })
 })
 

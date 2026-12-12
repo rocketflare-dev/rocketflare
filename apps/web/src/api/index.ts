@@ -53,7 +53,11 @@ import { responseHeaders } from '@rocketflare/kit-core/http/middleware/response-
 import { securityHeaders } from '@rocketflare/kit-core/http/middleware/security-headers'
 import { tracerMiddleware } from '@rocketflare/kit-core/http/middleware/tracing'
 import { unitsMiddleware, unitsOf } from '@rocketflare/kit-core/http/middleware/units'
-import { assertOutsideMounts, outsideMountTables } from '@rocketflare/kit-core/http/outside-mounts'
+import {
+  assertOutsideMounts,
+  kitApiPrefixes,
+  outsideMountTables,
+} from '@rocketflare/kit-core/http/outside-mounts'
 import { createRouter } from '@rocketflare/kit-core/http/router'
 import type { AppEnv } from '@rocketflare/kit-core/http/types'
 import { identityEventsRouter } from '@rocketflare/kit-core/identity/idp/identity-events-router'
@@ -110,66 +114,6 @@ import { localUploadRouter, uploadsRouter } from './routes/uploads'
 const APP_RESPONSE_HEADERS: Readonly<Record<string, string>> = {}
 
 /**
- * The kit's authed mount table: each entry gets `authMiddleware`, then its optional gate. Read
- * twice: by `createApp` (mounted before the units' mounts, so a unit never shadows one) and by
- * {@link KIT_API_PATHS}, the kit routes a unit's outside mount may not overlap.
- */
-const CORE_MOUNTS: readonly (readonly [string, MountedRouter, MiddlewareHandler?])[] = [
-  ['/api/me', meRouter],
-  ['/api/tenant', tenantRouter],
-  ['/api/tenants', tenantsRouter],
-  ['/api/members', membersRouter],
-  ['/api/groups', groupsRouter],
-  ['/api/domain-grants', domainGrantsRouter],
-  ['/api/budget-overrides', budgetOverridesRouter],
-  ['/api/features', featuresRouter],
-  ['/api/invitations', invitationsRouter],
-  ['/api/keys', keysRouter],
-  ['/api/notifications', notificationsRouter],
-  ['/api/activity', activityRouter],
-  ['/api/home', homeRouter],
-  ['/api/access-requests', accessRequestsRouter],
-  ['/api/files', filesRouter],
-  ['/api/uploads', uploadsRouter],
-  ['/api/ai/config', aiConfigRouter],
-  ['/api/ai/prompts', aiPromptsRouter],
-  ['/api/ai/usage', aiUsageRouter],
-  ['/api/ai/agent-models', aiAgentModelsRouter],
-  ['/api/ai/documents', aiDocumentsRouter],
-  // Knowledge facts review (D43): dark unless the tenant has the flag — a 404 `feature_disabled`.
-  ['/api/knowledge', knowledgeRouter, requireFeature('knowledge-facts')],
-  // The MCP server's settings (admin+), dark unless the deployment ships `mcp`.
-  ['/api/mcp', mcpSettingsRouter, requireFeature('mcp')],
-  // A person's own AI-client connections across organisations — the deployment gate only.
-  ['/api/mcp-connections', mcpConnectionsRouter, mcpDeploymentGate],
-  ['/api/chat', chatRouter],
-  // A protocol surface with its own auth story, mounted beside chat rather than under it: this
-  // list is the enumerable auth surface.
-  ['/api/agui', aguiRouter],
-  ['/api/agents', agentsRouter],
-  // The local AI trace store, read by `rocketflare traces` — admin+ (`read Trace`).
-  ['/api/traces', tracesRouter],
-  // Thumbs on AI answers (member create; admin+ read) and the eval-case export (admin+).
-  ['/api/feedback', feedbackRouter],
-  ['/api/evals', evalsRouter],
-]
-
-/**
- * Every kit route prefix below `/api`, whatever its auth: the authed table and the ones mounted
- * beside it. A unit's outside mount on, under or above one is refused when the app is built.
- */
-const KIT_API_PATHS: readonly string[] = [
-  '/api/health',
-  '/api/ready',
-  '/api/identity',
-  '/api/invite',
-  LOCAL_UPLOAD_PREFIX,
-  '/api/admin',
-  '/api/hooks',
-  ...CORE_MOUNTS.map(([prefix]) => prefix),
-]
-
-/**
  * The Hono app over `units` (`kit.units`): every route, the plugin mounts and the prefixes are
  * read from the list here, when the app is BUILT — never at import, so importing this module
  * reads no unit list (`tests/config/units-import-order.test.ts`).
@@ -177,21 +121,17 @@ const KIT_API_PATHS: readonly string[] = [
 export function createApp(units: readonly AppUnit[]): Hono<AppEnv> {
   const app = createRouter()
 
-  /**
-   * The units' outside mounts (`outsideMounts`: an exact path below `/api`, outside the unit's own
-   * prefix, declared with a reason), split into the two tables below: a public one beside the
-   * public mounts, an authed one beside the units' authed mounts, each carrying its unit's id.
-   */
+  // A unit's outside mounts (an exact path below /api, with a reason): a public one joins the
+  // public mounts, an authed one the authed table. One on a kit route (read from the app built over
+  // the kit's units alone), another unit's prefix or another outside path stops the app here.
   const outside = outsideMountTables(units)
-  /** Every unit's unauthenticated mounts — read twice below (body cap, then routes). */
+  assertOutsideMounts(units, () => kitApiPrefixes(createApp(units.filter(u => u.kind === 'kit'))))
+  /** Every installed plugin's unauthenticated mounts — read twice below (body cap, then routes). */
   const publicMounts = [...units.flatMap(p => p.publicMounts ?? []), ...outside.public]
 
   // The MCP server and its authorization server own `/mcp`, `/oauth` and the OAuth `.well-known`
   // documents; a plugin claiming any of them would shadow or impersonate them. Refused at load.
   assertNoReservedPluginPaths(units)
-  // An outside mount on a kit route, another unit's prefix or another outside path, or with no
-  // reason: refused at load, naming the unit and the path (`http/outside-mounts.ts`).
-  assertOutsideMounts(units, KIT_API_PATHS)
   // A unit granting on a subject it does not declare is reported once per app built, not refused
   // yet: the rule still runs (`permissions/unit-grants.ts`).
   warnUnitGrantScope(units)
@@ -306,24 +246,58 @@ export function createApp(units: readonly AppUnit[]): Hono<AppEnv> {
   // `['/api/thing', thingRouter, requireFeature('thing')]`.
   // Remember the other doors too: a surface with no nav entry (an analytics cube, a dashboard
   // template, a CLI command) leaks independently of this one.
-  // A unit's PUBLIC mounts — consent callbacks and webhooks a third party calls with no
-  // session. Under `/api/hooks/<unit id>` (the config test refuses anything else, and refuses an
-  // authed mount there), plus each public OUTSIDE mount a unit declares with a reason, so this line
-  // is the whole of the unit-owned unauthenticated surface. Before the authed table, which never
-  // claims `/api/hooks` and which no outside path overlaps (refused above). Each is rate-limited
-  // per IP in its own bucket unless it opts out (`middleware/public-mounts.ts`).
+  // A plugin's PUBLIC mounts — consent callbacks and webhooks a third party calls with no
+  // session. Only under `/api/hooks/<plugin id>` (the config test refuses anything else, and refuses
+  // an authed mount there), so this line is the whole of the plugin-owned unauthenticated surface.
+  // Before the authed table, which never claims `/api/hooks`, so order is belt and braces. Each is
+  // rate-limited per IP in its own bucket unless it opts out (`middleware/public-mounts.ts`).
   mountPublicRoutes(app, publicMounts)
   const mounts: readonly (readonly [string, MountedRouter, MiddlewareHandler?, string?])[] = [
-    ...CORE_MOUNTS,
-    // Installed plugins and domains, last, so a unit can never shadow a core prefix — Hono matches
-    // in registration order. Each mount gets `authMiddleware` and its own optional gate exactly
-    // like a core mount; the convention is `/api/<unit id>`, and `tests/config/plugins.test.ts` is
-    // what keeps two plugins from claiming the same one.
+    ['/api/me', meRouter],
+    ['/api/tenant', tenantRouter],
+    ['/api/tenants', tenantsRouter],
+    ['/api/members', membersRouter],
+    ['/api/groups', groupsRouter],
+    ['/api/domain-grants', domainGrantsRouter],
+    ['/api/budget-overrides', budgetOverridesRouter],
+    ['/api/features', featuresRouter],
+    ['/api/invitations', invitationsRouter],
+    ['/api/keys', keysRouter],
+    ['/api/notifications', notificationsRouter],
+    ['/api/activity', activityRouter],
+    ['/api/home', homeRouter],
+    ['/api/access-requests', accessRequestsRouter],
+    ['/api/files', filesRouter],
+    ['/api/uploads', uploadsRouter],
+    ['/api/ai/config', aiConfigRouter],
+    ['/api/ai/prompts', aiPromptsRouter],
+    ['/api/ai/usage', aiUsageRouter],
+    ['/api/ai/agent-models', aiAgentModelsRouter],
+    ['/api/ai/documents', aiDocumentsRouter],
+    // Knowledge facts review (D43): dark unless the tenant has the flag — a 404 `feature_disabled`.
+    ['/api/knowledge', knowledgeRouter, requireFeature('knowledge-facts')],
+    // The MCP server's settings (admin+), dark unless the deployment ships `mcp`.
+    ['/api/mcp', mcpSettingsRouter, requireFeature('mcp')],
+    // A person's own AI-client connections across organisations — the deployment gate only.
+    ['/api/mcp-connections', mcpConnectionsRouter, mcpDeploymentGate],
+    ['/api/chat', chatRouter],
+    // A protocol surface with its own auth story, mounted beside chat rather than under it: this
+    // list is the enumerable auth surface.
+    ['/api/agui', aguiRouter],
+    ['/api/agents', agentsRouter],
+    // The local AI trace store, read by `rocketflare traces` — admin+ (`read Trace`).
+    ['/api/traces', tracesRouter],
+    // Thumbs on AI answers (member create; admin+ read) and the eval-case export (admin+).
+    ['/api/feedback', feedbackRouter],
+    ['/api/evals', evalsRouter],
+    // Installed plugins, last, so a plugin can never shadow a core prefix — Hono matches in
+    // registration order. Each mount gets `authMiddleware` and its own optional gate exactly like a
+    // core mount; the convention is `/api/<plugin id>`, and `tests/config/plugins.test.ts` is what
+    // keeps two plugins from claiming the same one.
     // Each carries its unit's id, stamped beside auth so `requestCtx` knows whose role to read.
     ...units.flatMap(p =>
       (p.mounts ?? []).map(([prefix, router, gate]) => [prefix, router, gate, p.id] as const)
     ),
-    // Each authed OUTSIDE mount, with its unit's id: the same auth, stamp, door and gate.
     ...outside.authed,
   ]
   // `${prefix}/*` also matches the prefix itself (Hono), so each middleware is registered once: on
