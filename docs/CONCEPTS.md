@@ -1039,6 +1039,9 @@ the proxy image is pulled by every local `pnpm test` (the narrow scripts never p
 database is on :5433 and the proxy on :4433 unless a copy moves them in
 `apps/web/docker-compose.test.yml` (`pnpm test` reads the published ports there, refuses a
 `.env.test` that connects elsewhere, and reuses another checkout's servers only on those ports;
+a port may come from the environment, `"${TEST_DB_PORT:-5435}:5432"` in the compose file and
+`localhost:${TEST_DB_PORT:-5435}` in `.env.test`'s `DATABASE_URL`, and every reader expands it as
+Compose and dotenv do: an unset or empty variable takes the default, `expandVars` in `test-db.mjs`;
 the security sandbox listens where `.env.test` connects); two checkouts on the same ports share
 one server, a database each (above; each app has its own Compose project,
 `<slug>-test`, so switching checkouts no longer recreates the other's container). `--db-url` with a loopback URL (a native

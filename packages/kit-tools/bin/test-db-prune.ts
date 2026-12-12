@@ -14,12 +14,13 @@ import {
   checkoutPath,
   ENV_TEST_FILE,
   envTestDatabaseName,
+  envTestDatabaseUrl,
   planPrune,
 } from '../src/gate/test-db.mjs'
 
 const dryRun = process.argv.includes('--dry-run')
 const envTest = readFileSync(ENV_TEST_FILE, 'utf8')
-const raw = /^DATABASE_URL=(\S+)/m.exec(envTest)?.[1]
+const raw = envTestDatabaseUrl(envTest)
 const base = envTestDatabaseName(envTest)
 if (!raw || !base) {
   console.error(`✖ ${ENV_TEST_FILE} names no DATABASE_URL`)

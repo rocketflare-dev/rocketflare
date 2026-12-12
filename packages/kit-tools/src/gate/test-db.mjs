@@ -53,9 +53,33 @@ export function checkoutHash(realPath) {
   return createHash('sha256').update(String(realPath), 'utf8').digest('hex').slice(0, 8)
 }
 
-/** The database `.env.test`'s `DATABASE_URL` names, or null. */
-export function envTestDatabaseName(envTestText) {
+/**
+ * `text` with each `${NAME}` and `${NAME:-default}` replaced from `env`, as dotenv-cli (through
+ * dotenv-expand) and Docker Compose read `.env.test` and `docker-compose.test.yml`: an unset or
+ * empty `NAME` takes the default, or `''` without one. So a copy may publish its test database on
+ * `${TEST_DB_PORT:-5435}` and every reader of the two files sees the port the run uses.
+ * @param {string} text
+ * @param {Record<string, string | undefined>} [env]
+ */
+export function expandVars(text, env = process.env) {
+  return String(text).replace(
+    /\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}/g,
+    (_, name, fallback) => {
+      const value = env[name]
+      return value !== undefined && value !== '' ? value : (fallback ?? '')
+    }
+  )
+}
+
+/** `.env.test`'s `DATABASE_URL`, its `${NAME:-default}` expanded from `env`, or null. */
+export function envTestDatabaseUrl(envTestText, env = process.env) {
   const raw = /^DATABASE_URL=(\S+)/m.exec(envTestText ?? '')?.[1]
+  return raw ? expandVars(raw, env) : null
+}
+
+/** The database `.env.test`'s `DATABASE_URL` names, or null. */
+export function envTestDatabaseName(envTestText, env = process.env) {
+  const raw = envTestDatabaseUrl(envTestText, env)
   if (!raw) return null
   try {
     return decodeURIComponent(new URL(raw).pathname.slice(1)) || null

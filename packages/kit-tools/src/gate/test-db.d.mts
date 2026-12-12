@@ -9,7 +9,9 @@ export const ENV_TEST_FILE: string
 export const COMMENT_PREFIX: string
 export function checkoutPath(root?: string): string
 export function checkoutHash(realPath: string): string
-export function envTestDatabaseName(envTestText: string | null | undefined): string | null
+export function expandVars(text: string, env?: Env): string
+export function envTestDatabaseUrl(envTestText: string | null | undefined, env?: Env): string | null
+export function envTestDatabaseName(envTestText: string | null | undefined, env?: Env): string | null
 export function checkoutDatabaseName(base: string, realPath: string): string
 export function rewriteDatabaseUrl<T extends string | undefined>(url: T, base: string, name: string): T
 export function applyCheckoutDatabase(
