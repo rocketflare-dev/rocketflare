@@ -7,6 +7,31 @@ copy of the kit forward without recreating anything its owner deleted.
 If you are running a copy: `pnpm kit:upgrade` tells you which of these you are missing. The 0.x
 notes are on the [`0.52` branch](https://github.com/rocketflare-dev/rocketflare/tree/0.52/docs/upgrades).
 
+## 1.4.0 — 2026-12-12
+
+In an app, the kit's limits warn and its defaults are the app's to change: a design-lint ban, the kit's "flag off" tests and the tests that pinned kit defaults no longer fail an app that adjusts them, and the kit pins its own defaults in kit-only tests. Domains and plugins reach more of the kit through public entries:
+- **Routes:** exact routes outside a unit's prefix (outside mounts, with a reason).
+- **Agents:** unit-only agents (`startedBy: 'unit'`); settling a stale run; the agent sweep's schedule.
+- **Knowledge:** document listing and reading.
+- **Files:** upload targets that own their files.
+- **SQL:** `definePublicSql`.
+- **Other entries:** `documents` in the schema symbols, notification settling, and the flow cookie.
+
+Apps gain:
+- **App-owned files:** `src/app-prompts.ts` for prompt text and `api/response-headers.ts` for response headers.
+- **Early access:** roles that see feature flags ahead of rollout (`aheadOfRollout`).
+- **Chat model:** an optional `AI_PLATFORM_CHAT_MODEL`.
+- **kit-ui additions:** `brand.NavBrand`, a toast action, value labels on run inputs, and **a `PageHeader` that wraps instead of truncating**.
+
+**Four low-severity security fixes:**
+- a unit-only agent is never bindable;
+- a core route starts and settles no run;
+- a unit's cookies are its own, so **a plugin's flow cookie must be named `__Host-<unitId>_…`**;
+- a toast links only in-app.
+
+Tooling: a replant makes far fewer commits and guards its test port, `pnpm plugin add` re-wires an installed app-owned package, and `provision` survives a `]` in a toml comment.
+[Porting note](docs/upgrades/1.4.0.md).
+
 ## 1.3.0 — 2026-12-12
 
 The relay works on Cloudflare: its POST reaches the Worker through `run_worker_first`, and the gate admits a queue consumer's self-call by its host (#418), so an app adds two patterns to both tomls. Domains reach more of the kit through public entries: foreign keys to `files` and `agent_runs`, stored documents, UI lent along a `dependsOn` edge, `ctx.answerAgentRun` and `ctx.cancelAgentRun`, agents behind a feature flag, `AiError` from `@rocketflare/kit-sdk/ai`, and test kit entries for uploads, agent tools and the agent Workflow. Also: route conformance follows the tenancy mode, a sub-hourly domain cron and a UI bundle over its ceiling warn in an app instead of failing, and the replant carries brand, theme, plugins and tests more faithfully.
