@@ -33,7 +33,9 @@ the release: `status` prints it, and every command `next` prints names it in ful
    its file handling to `ctx.storage()`, when 1.x asks for it. A kit gap (1.x has no public way to
    do what the app needs) is such an edit too: its note names the gap, its diff stays whole so it
    can go upstream unchanged, and its test goes in the package's own tests. Never reshape the
-   app's code around a gap without saying so.
+   app's code around a gap without saying so. App code that does not fit 1.x is not a gap: change
+   it to the idiomatic 1.x shape (a seam, a unit's slot) rather than add kit surface for it. Add
+   surface only where 1.x truly cannot do what the app needs, and report it.
 3. **Never weaken or delete a test** to make it pass. A failing test is evidence: find whose item
    it is, and carry its intent. A test that pins a kit default is narrowed to what the kit
    promises, and reported; one for a feature "1.x removed" is checked against kit main first
@@ -65,6 +67,17 @@ the release: `status` prints it, and every command `next` prints names it in ful
 9. **Stop at an item boundary** when asked, or when the session must end: close or set aside the
    item in hand, then say in one line where it stopped (`stopped after <id>; <n> open; next:
    <id>`).
+10. **A number the kit chose never fails the app.** Kit budgets (bundle ceilings, contrast, chunk
+   discipline, design-lint bans) warn in an app, and kit defaults (theme, look, nav, roles, copy,
+   example code, CI timeouts) are the app's to change (`docs/CONCEPTS.md` §13.6). Only a real
+   platform limit fails. A kit check that fails the app over either is a kit defect: fix the kit
+   (warn in an app, or move the pin to a kit-only test) as a kit gap, never raise the app's number
+   or restyle the app to pass.
+11. **Kit rules are guides.** Where honouring a rule's letter costs real work for no gain, take the
+   pragmatic fix and record the exception (the reason, and where it is) in the item's note and the
+   code. Never loosen the rule itself.
+12. **Verify by risk**: scale checks to the change's size and how well tests cover it. Hand-check
+   what no test covers or what moved; never crawl every route or screenshot every page.
 
 ## Phases 0–3: a plan shown, then applied
 
@@ -255,10 +268,11 @@ whole, so add it after.
 app; this does. Copy `apps/web/.dev.vars.example` to `apps/web/.dev.vars` (unless the carry put
 one there) with `DEV_WORKERS_AI=off`, a free `DEV_PORT` and `APP_URL` on that port; then `pnpm
 dev:db:up`, `pnpm db:migrate`, `pnpm seed --demo` and `pnpm dev` (one process: the Worker runs
-inside Vite on `DEV_PORT`). For each role the seed prints (owner, admin, member), dev-login
-(`/login?as=<email>`) and check:
+inside Vite on `DEV_PORT`). Scale it to risk (rule 12): the pages whose code the replant moved or
+edited, and what no test covers, not every route. For each role the seed prints (owner, admin,
+member), dev-login (`/login?as=<email>`) and check:
 
-- every page of every plugin and domain renders (no error boundary, no blank page);
+- those pages render (no error boundary, no blank page);
 - no API call answers 4xx or 5xx while those pages load;
 - the plugins' pages are styled (their classes reach the stylesheet);
 - a member gets 403 on an admin write.

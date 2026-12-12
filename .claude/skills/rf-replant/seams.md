@@ -64,6 +64,9 @@ shape for `[vars]`), `events`. Its UI (`defineDomainUi`): `routes`, `nav`, `sett
 table is the domain's `db/schema.ts`. The kit-sdk subpaths a domain imports are listed in
 `docs/KIT-API.md` §1. `docs/CONCEPTS.md` §20 is the reference.
 
+Domains follow the business's areas. A 0.x feature flag is a rollout switch (a unit's
+`features`), never a reason to split its code into a domain of its own.
+
 **A plugin that needs a domain** never imports it (a plugin must work with the domain off, or in
 another app). Pick by what the plugin needs:
 

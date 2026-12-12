@@ -91,7 +91,10 @@ pnpm gate
 `pnpm gate` runs `kit:verify`, lint, typecheck, test and build, and starts the test database itself
 (Docker must be running). Expect every step green, including
 `tests/config/wrangler-parity.test.ts` (staging suffixes) and `tests/ui/contrast.test.ts` (if the
-colour changed). The kit's names stay in the kit packages and in imports of them
+colour changed). A contrast floor or other kit budget only warns in an app, and the brand, theme
+and copy are the app's to change (`docs/CONCEPTS.md` §13.6): a test that fails on that choice is
+a kit defect to report, not a reason to change the brand. Never weaken or delete a test to pass:
+one goes only when a kit package test asserts the exact case, or it guards nothing. The kit's names stay in the kit packages and in imports of them
 (`@rocketflare/kit-*`, `@rocketflare/plugin-*`, `@rocketflare/shared`); any other
 `@rocketflare/` left in `apps/` is a name the pass could not see:
 `grep -rn "@rocketflare/" apps --include=*.ts --include=*.tsx | grep -v "@rocketflare/kit-\|@rocketflare/plugin-\|@rocketflare/shared"`

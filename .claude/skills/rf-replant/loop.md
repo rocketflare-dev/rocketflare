@@ -269,7 +269,10 @@ then the same ladder from rung 1.
   and fails on the app's own choice is the kit's defect, not the app's: narrow the assertion to
   what the kit actually promises (every portlet still runs; "has rows" only over the plugin's own
   seed), keep the rest, and say in the note that it is a kit defect to report. Deleting it loses
-  the promise; keeping it pins the app to the kit's look.
+  the promise; keeping it pins the app to the kit's look. The same holds for a kit check that
+  fails the app over a budget the kit chose (a bundle ceiling, a contrast floor, a lint ban): the
+  fix is in the kit (it warns in an app; the strict pin is kit-only), never a raised number or a
+  restyled app ([SKILL.md](SKILL.md) rule 10).
 - "1.x removed the feature" is never enough to drop the app's own assertions. Check kit
   main and its porting notes (`docs/upgrades/`, `docs/upgrades/unreleased/` in the workbench)
   first: the feature may have landed after the release you planted, and the assertion is then

@@ -99,6 +99,13 @@ never that they still hold the kit's values, and skips with a reason when the ap
 piece; the exact default is kit-only (`tests/kit-only/kit-look-pins.test.ts`,
 `app-config-defaults.test.ts`).
 
+**A package test pins no default an app may change** either: package tests run in an app that
+edits the package, so they read what the app composed (its role cohort, its crons, its response
+headers) rather than assert the kit's values. The kit repository stays strict about its own
+defaults through kit-only tests. A kit check that fails an app over a number the kit chose or a
+default the app changed is a kit defect: fix the check (warn in an app, or move the pin to
+`tests/kit-only/`), never the app's number or look (`docs/CONCEPTS.md` §13.6).
+
 **`pnpm test` is the one full test run** (`packages/kit-tools/bin/test.mjs`, the plan in
 `packages/kit-tools/src/gate/internal/test-plan.mjs`, unit-tested in `packages/kit-tools/tests/config/gate.test.ts`), and the `test` step of
 `pnpm gate`. It prints its target first. On a **local** target (the default) it starts the compose
