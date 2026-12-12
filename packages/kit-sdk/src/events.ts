@@ -57,8 +57,6 @@ export function nudgeEntity(
  * ctx.actor)`. Fire it through `ctx.defer(...)` from a route — it is a side effect that must never
  * fail the response — and `await` it everywhere else.
  */
-export { notify, notifyMany, nudge, nudgeUser, nudgeUsers, realtimeEvent, recordActivityAs }
-
 /**
  * Settle a unit's own notifications once what they asked for is done, by a key in their `data`:
  * `markNotificationsReadByData(db, tenantId, type, key, values, realtime?)` marks every one of
@@ -66,7 +64,17 @@ export { notify, notifyMany, nudge, nudgeUser, nudgeUsers, realtimeEvent, record
  * `rewordNotificationsByData(db, tenantId, type, key, values, { body, data })` rewrites their
  * words (an approval request that has been answered). Both are tenant-scoped and answer the count.
  */
-export { markNotificationsReadByData, rewordNotificationsByData }
+export {
+  markNotificationsReadByData,
+  notify,
+  notifyMany,
+  nudge,
+  nudgeUser,
+  nudgeUsers,
+  realtimeEvent,
+  recordActivityAs,
+  rewordNotificationsByData,
+}
 
 /**
  * A Durable Object stub for one tenant, **with the tenant prefix built here rather than by the
