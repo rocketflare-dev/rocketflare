@@ -814,6 +814,118 @@ describe('an app-owned plugin package', () => {
   })
 })
 
+describe('plugin add of an installed app-owned package: the barrels re-wired (F58)', () => {
+  const UI_BARREL = 'apps/web/src/plugins/ui.ts'
+  const PACKAGE_LINE = "import { ordersUi } from '@rocketflare/plugin-orders/ui'"
+  const ASSEMBLY_LINE = "import { ordersUi } from './orders/ui'"
+
+  /** The app's own package as on disk: `plugin.json` with or without a UI assembly. */
+  function ownRelease(t: SealedTree, files: string[]) {
+    return {
+      id: ID,
+      appOwned: true,
+      dir: t.root,
+      files,
+      pluginJson: JSON.parse(read(t, `${PKG}/plugin.json`)),
+      packageJson: JSON.parse(read(t, `${PKG}/package.json`)),
+      problems: [],
+    }
+  }
+  function planOwn(t: SealedTree, files: string[], installedIds: string[] = []) {
+    return planPackageAdd({
+      root: t.root,
+      release: ownRelease(t, files),
+      names,
+      format: identityFormatter,
+      source: { repo: '.', subdir: PKG, version: '0.1.0', commit: null },
+      today: TODAY,
+      installedIds,
+    })
+  }
+
+  /** Installed with its UI from the package's `./ui`, then given a scaffold assembly file. */
+  function gainedAssembly() {
+    const t = app()
+    const pkg = JSON.parse(release('0.1.0')['package.json'] as string)
+    pkg.exports['./ui'] = './src/ui.ts'
+    const manifest = JSON.parse(release('0.1.0')['plugin.json'] as string)
+    delete manifest.scaffold
+    const files: Record<string, string> = {
+      'package.json': `${JSON.stringify(pkg, null, 2)}\n`,
+      'plugin.json': `${JSON.stringify(manifest, null, 2)}\n`,
+      'src/server.ts': V100['src/server.ts'] as string,
+      'src/schema.ts': V100['src/schema.ts'] as string,
+      'src/contracts.ts': V100['src/contracts.ts'] as string,
+      'src/ui.ts': "export const ordersUiEngine = { id: 'orders' }\n",
+    }
+    for (const [rel, text] of Object.entries(files)) t.write(`${PKG}/${rel}`, text)
+    commit(t, 'my own plugin')
+    expect(apply(t, planOwn(t, Object.keys(files))).exitCode).toBe(0)
+    expect(read(t, UI_BARREL)).toContain(PACKAGE_LINE)
+    commit(t, 'wire')
+    // The package gains a scaffold assembly: the pages move into the app.
+    manifest.scaffold = { assembly: { ui: UI } }
+    const uiText =
+      "import { ordersUiEngine } from '@rocketflare/plugin-orders/ui'\nexport const ordersUi = ordersUiEngine\n"
+    t.write(`${PKG}/plugin.json`, `${JSON.stringify(manifest, null, 2)}\n`)
+    t.write(`${PKG}/scaffold/${UI}`, uiText)
+    t.write(UI, uiText)
+    commit(t, 'gain an assembly')
+    return { t, files: [...Object.keys(files), `scaffold/${UI}`] }
+  }
+
+  it('rewires a gained UI assembly, writing the barrel and nothing else', () => {
+    const { t, files } = gainedAssembly()
+    const plan = unchanged(t, () => planOwn(t, files, [ID]))
+    expect(plan.status).toBe('plan')
+    expect(plan.command).toBe('rewire')
+    expect(plan.writes.map((w: any) => w.path)).toEqual([UI_BARREL])
+    expect(plan.records).toEqual([])
+    expect(plan.barrels).toEqual([
+      {
+        path: UI_BARREL,
+        lines: [ASSEMBLY_LINE, 'UI_PLUGINS entry: ordersUi'],
+        removed: [PACKAGE_LINE],
+      },
+    ])
+    expect(renderPackagePlan(plan)[0]).toMatch(/^Rewire plugin orders/)
+    expect(apply(t, plan).exitCode).toBe(0)
+    const barrel = read(t, UI_BARREL)
+    expect(barrel).toContain(ASSEMBLY_LINE)
+    expect(barrel).not.toContain(PACKAGE_LINE)
+    expect(barrel).toMatch(/UI_PLUGINS = \[ordersUi\]/)
+    expect(status(t).split('\n').filter(Boolean)).toEqual([` M ${UI_BARREL}`])
+  })
+
+  it('is a no-op when the barrels are already right', () => {
+    const { t, files } = gainedAssembly()
+    expect(apply(t, planOwn(t, files, [ID])).exitCode).toBe(0)
+    commit(t, 'rewired')
+    const again = unchanged(t, () => planOwn(t, files, [ID]))
+    expect(again.status).toBe('plan')
+    expect(again.writes).toEqual([])
+    expect(again.notes).toContain('orders is wired as its manifest says: nothing to write')
+  })
+
+  it('refuses when the assembly file is not in the app', () => {
+    const { t, files } = gainedAssembly()
+    rmSync(path.join(t.root, UI))
+    commit(t, 'lost the assembly')
+    const plan = unchanged(t, () => planOwn(t, files, [ID]))
+    expect(plan.status).toBe('refused')
+    expect(plan.refusals[0].code).toBe('assembly-missing')
+    expect(plan.refusals[0].details).toEqual([UI])
+  })
+
+  it('leaves a published plugin alone: already installed is still a refusal', () => {
+    const t = installed()
+    const plan = unchanged(t, () => planAdd(t, '1.0.0', { installedIds: [ID] }))
+    expect(plan.status).toBe('refused')
+    expect(plan.command).toBe('add')
+    expect(plan.refusals[0].code).toBe('installed')
+  })
+})
+
 describe('plugin export and check (a package)', () => {
   it('export writes uses and the release manifest; --check (write false) changes nothing', () => {
     const t = installed()

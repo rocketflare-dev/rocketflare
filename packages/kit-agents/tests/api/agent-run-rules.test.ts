@@ -206,10 +206,7 @@ describe('the pure rules', () => {
   })
 
   it('an agent starts only when its unit is open to the person; core always is', () => {
-    const open = (domains: string[]) => {
-      const who = actor('a', 'member')
-      return { domains, ability: who.ability, user: who.user }
-    }
+    const open = (domains: string[]) => actor('a', 'member', { domains })
     expect(() => assertMayStart({ domains: [] }, agents, OPEN)).not.toThrow()
     expect(() => assertMayStart({ domains: ['hr'] }, agents, HR)).not.toThrow()
     expect(() => assertMayStart({ domains: [] }, agents, HR)).toThrow(

@@ -1469,10 +1469,13 @@ function cmdAddPackage(args, host, source) {
       'error: --local is for a plugin copied into the app; a plugin package is recorded in .rocketflare.json and its lock row in .rocketflare.lock'
     )
   const at = path.resolve(source.origin, source.subdir ?? '')
+  // The app's own package: never released (no release.json), or installed and recorded as the
+  // app's (`plugin export` writes a release.json for it too) — `plugin add` then re-wires it (F58).
+  const recordedOwn = host.plugins.some(s => s.id === id && s.appOwned === true)
   const appOwned =
     source.kind === 'local' &&
     at === abs(packageDirOf(id)) &&
-    !existsSync(path.join(at, 'release.json'))
+    (!existsSync(path.join(at, 'release.json')) || recordedOwn)
   const repo = pluginJson.repo ?? source.remote ?? (source.kind === 'local' ? source.origin : null)
   const sourceRecord = {
     repo: appOwned ? '.' : repo,

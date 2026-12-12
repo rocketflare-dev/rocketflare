@@ -35,6 +35,7 @@ import {
   AiError,
   type AiErrorCode,
   AiNotConfiguredError,
+  describeAiError,
   isRetryableAiError,
 } from '@rocketflare/kit-ai/models/internal/errors'
 import {
@@ -179,12 +180,14 @@ export type { BindableAgent }
  * loop, `ctx.chat`): `code` is `rate_limit`, `unavailable`, `auth`, `invalid_request` or
  * `unknown`, the message redacted. Tell it apart from a bad answer (`StructuredOutputError`) with
  * `instanceof`; `isRetryableAiError(err)` is the kit's own retry rule (`rate_limit` and
- * `unavailable`, what an agent run's step retries).
+ * `unavailable`, what an agent run's step retries). `describeAiError(err)` is the sentence a
+ * person reads for one, derived from its code (never the vendor body): the one a failed run stores.
  */
 export {
   AiError,
   type AiErrorCode,
   AiNotConfiguredError,
+  describeAiError,
   isRetryableAiError,
   recordUsage,
   StructuredOutputError,

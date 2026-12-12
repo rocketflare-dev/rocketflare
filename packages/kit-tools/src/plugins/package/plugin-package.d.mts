@@ -86,7 +86,8 @@ export interface Refusal {
 }
 export interface PackagePlan {
   format: 1
-  command: 'add' | 'upgrade' | 'remove'
+  /** `rewire`: `plugin add` of the app's own package, already installed (its barrels only). */
+  command: 'add' | 'upgrade' | 'remove' | 'rewire'
   id: string
   status: 'plan' | 'refused'
   from: string | null

@@ -60,7 +60,9 @@ import {
   type AgentDirectory,
   canActOnRun,
   canSeeRun,
+  isRunAdmin,
   type RunCaller,
+  type RunViewer,
   runToStart,
 } from './internal/visibility'
 import type { RunRealtime } from './run-reads'
@@ -126,13 +128,37 @@ export function assertMayStart(auth: StartGate, agents: AgentDirectory, agentKey
 }
 
 /**
+ * The kit's generic doors (`GET /api/agents`, `POST /api/agents/runs`, `/runs/batch`) are closed to
+ * this person for this agent: its unit's code alone starts it (`AgentMeta.startedBy: 'unit'`) and
+ * they are not a run admin of its unit (`isRunAdmin`: owner, admin, support, or a member granted
+ * the unit's admin), who still starts it from the Agents page.
+ */
+function unitOnlyFor(auth: RunViewer, agents: AgentDirectory, agentKey: string): boolean {
+  return (
+    agents.get(agentKey)?.meta.startedBy === 'unit' &&
+    !isRunAdmin(auth, { domain: agents.unitOf(agentKey) })
+  )
+}
+
+/** 403 `agent_unit_only`: a generic door named an agent its unit starts, to a non-admin. */
+function assertGenericStart(auth: RunViewer, agents: AgentDirectory, agentKey: string): void {
+  if (unitOnlyFor(auth, agents, agentKey)) {
+    throw new ForbiddenError(
+      `${agentKey} is started by its own unit, not through the agent routes`,
+      ERROR_CODES.agentUnitOnly
+    )
+  }
+}
+
+/**
  * The agents of `list` this person may start (`GET /api/agents`): `read AgentRun` (403), then a
  * unit closed to them lists none of its agents, nor does an agent whose flag is off here
- * (`AgentMeta.feature`), nor one the matrix does not let them start (`create` on the run they
+ * (`AgentMeta.feature`), nor one its unit alone starts (`AgentMeta.startedBy`) unless they are a
+ * run admin of that unit, nor one the matrix does not let them start (`create` on the run they
  * would start: a cell may name the agents a role starts).
  */
 export function agentsOpenTo<T extends { key: string }>(
-  auth: Pick<RunActor, 'domains' | 'features' | 'ability' | 'user'>,
+  auth: Pick<RunActor, 'domains' | 'features' | 'ability' | 'user'> & RunViewer,
   agents: AgentDirectory,
   list: readonly T[]
 ): T[] {
@@ -140,6 +166,7 @@ export function agentsOpenTo<T extends { key: string }>(
   return list.filter(
     a =>
       mayStartAgent(auth, agents, a.key) &&
+      !unitOnlyFor(auth, agents, a.key) &&
       auth.ability.can('create', runToStart(auth, agents, a.key))
   )
 }
@@ -151,7 +178,7 @@ export function agentsOpenTo<T extends { key: string }>(
  * agent here grants nothing: the start re-checks it. `read AgentRun` (403) comes first.
  */
 export function bindableAgentsOpenTo(
-  auth: Pick<RunActor, 'domains' | 'features' | 'ability' | 'user'>,
+  auth: Pick<RunActor, 'domains' | 'features' | 'ability' | 'user'> & RunViewer,
   agents: AgentDirectory,
   /** Every unit (`unitsOf(c)`): the declared events are theirs. */
   units: readonly EventSourceUnit[],
@@ -189,6 +216,12 @@ export async function startRun(
      * `requesterUrls`). Default `true`, the kit's route; `false` when a unit's code built it.
      */
     inputFromRequester?: boolean
+    /**
+     * Which door starts it: `'kit'` (default) the kit's run route, `'unit'` a unit's own code
+     * (`RequestCtx.startAgentRun`, which checked the unit edge). Only the kit's door refuses an
+     * agent its unit alone starts (`AgentMeta.startedBy`).
+     */
+    door?: 'kit' | 'unit'
   }
 ): Promise<CreateAgentRunResponse> {
   const { db, cfg, runs, tenantId, auth, realtime, defer, agents, units } = deps
@@ -196,6 +229,7 @@ export async function startRun(
   assertCan(auth.ability, 'create', 'AgentRun')
   assertCanOn(auth.ability, 'create', runToStart(auth, agents, agentKey))
   assertMayStart(auth, agents, agentKey)
+  if (request.door !== 'unit') assertGenericStart(auth, agents, agentKey)
   const { run, deduplicated } = await enqueueRun(db, cfg, runs, {
     agents,
     units,
@@ -257,6 +291,7 @@ export async function startRunBatch(
   assertCan(auth.ability, 'create', 'AgentRun')
   assertCanOn(auth.ability, 'create', runToStart(auth, agents, agentKey))
   assertMayStart(auth, agents, agentKey)
+  assertGenericStart(auth, agents, agentKey)
   const { batchId, items } = await enqueueRunBatch(db, cfg, runs, {
     agents,
     units,

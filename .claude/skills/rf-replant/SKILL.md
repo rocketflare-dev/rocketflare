@@ -51,7 +51,8 @@ the release: `status` prints it, and every command `next` prints names it in ful
 7. **Never hand-edit a generated file** (the plugin barrels, `public-functions.json`, the
    migration journal, a plugin's `release.json`, the lock files): run the command that writes it.
    The guard's refusal names it (`pnpm plugin add|remove`, `pnpm plugin export`, `pnpm
-   db:generate`; `done` writes `public-functions.json`). When no command writes what you need,
+   db:generate`; `done` writes `public-functions.json`). An installed app-owned package's barrel
+   lines are re-wired from its manifest by `pnpm plugin add packages/plugin-<id>`. When no command writes what you need,
    the gap is the command's: report it (**Blocked**, below) and, once the person agrees, close it
    in the command as a kit gap (rule 2), never in the file.
 8. **Record what you improvised.** Every step this skill or an item did not cover (a command you

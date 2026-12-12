@@ -1954,7 +1954,8 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   route's `RequestCtx`, an event handler's `EventCtx` and a job's `JobCtx` (which names its
   `tenantId` per call, a job carrying none). One `callStructuredTool` call (one forced
   `submit_answer` tool; a reply failing `schema` is asked again once, then `StructuredOutputError`;
-  a provider failure is an `AiError`, exported with `AiErrorCode` and `isRetryableAiError` from
+  a provider failure is an `AiError`, exported with `AiErrorCode`, `isRetryableAiError` and
+  `describeAiError` (the sentence a person reads, from the code, never the vendor body) from
   `@rocketflare/kit-sdk/ai`, so a unit retries `rate_limit` / `unavailable` and fails a bad answer)
   in the context's organisation, outside any agent run. `promptKey` must be registered by an
   installed unit, and that unit is the one charged (on a route it must also be the answering
@@ -1997,7 +1998,15 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   a scheduled task's `feature` does) and is refused with the same 404 before any row
   (`runs/internal/feature-gate.ts`): a caller gets it thrown (a parent may catch it), an event
   delivery logs and acknowledges it. A run already started, a parked run's restart included, runs
-  on when its flag turns off. A plugin agent
+  on when its flag turns off. **An agent its unit alone starts** (`meta.startedBy: 'unit'`), as a
+  domain's page starts its own agents, is kept off the kit's generic doors for everyone but a run
+  admin of its unit (owner, admin, support, a member granted the unit's admin): `GET /api/agents`
+  and the bindable picker do not list it, and `POST /runs` / `/runs/batch` answer 403
+  `agent_unit_only` before any row, whatever the person's `create AgentRun` cell allows. Its unit's
+  code still starts it as the person (`RequestCtx.startAgentRun` passes `door: 'unit'`, from its
+  own unit or one that `dependsOn` it), and a job's, trigger's or child's start is untouched. So a
+  member a role's cell lets start the agent from a domain page cannot start it from the Agents
+  page. A plugin agent
   reaches `ctx.interrupt`, the resolved `chatModel` and `storage()` through `AgentCtx` (`@rocketflare/kit-sdk/ai`).
   **A run needs a chat provider only to call the model**: `execute` resolves one up front, and with
   none (`ai_not_configured`) the run goes on with a `ctx.chat` whose model, provider and client
@@ -4535,6 +4544,17 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   subject: a subject there would have to widen who SEES the run, the inbox and the notifications
   as well, where a unit's door widens only the action its own route guards.
   `makeRequestCtx({ unitId })` carries the same door.
+- **Settling a stale run from a unit's route**: `settleAgentRun(ctx, runId)`
+  (`@rocketflare/kit-sdk/agent-runs`, over `RequestCtx.settleAgentRun`) settles one run against the
+  run engine now rather than at the hourly sweep, as the kit's own run read does (`settleOnRead`):
+  a `queued`/`running` run whose instance ended is settled (`failed` with the engine's message, …),
+  an `awaiting_input` run whose every ask expired is expired, and a run the engine still holds is
+  untouched; it answers the status after. Another organisation's run and none are the same 404; an
+  agent of a unit the answering unit neither is nor `dependsOn` is 403 `agent_outside_unit`. No
+  permission of the person's is asked: the unit decides by the record it reads. One engine call per
+  active run, so a unit calls it for a run it has reason to think dead (active past its own
+  deadline), not on every read. `makeRequestCtx` takes a `settleAgentRun` option; without it the
+  call throws, and `request(...)` proves the real door.
 - **Plugin events (D42)**: "something happened in a plugin" as a declared, durable, tenant-scoped
   fact — the way an inbound email is something that happened outside. **Declare** in the shared
   entry, `events: { '<id>.<thing>.<happened>': zodSchema }` (never `kit.`; listed in `plugin.json`
@@ -4757,7 +4777,13 @@ required one becomes a dependency, any other an `optional-peer-table` item.
 becomes a `"kit"` range; recorded `hashes` are dropped).
 **The app's own plugin package** (its surface recorded `appOwned`, or `source.repo` `.`):
 `upgrade` says it is the app's own and there is nothing to upgrade it from (edit it in place),
-exit 0; `list` shows its source as "this app's own".
+exit 0; `list` shows its source as "this app's own". `add packages/plugin-<id>` of it once
+installed re-wires it (`Rewire plugin <id>`): each barrel's line for the package is taken out as
+it was wired (by a package subpath or an assembly file) and put back from the manifest as it is
+now, so a package that gained or dropped a scaffold assembly is wired to it. It writes the barrels
+and nothing else (no scaffold, records, lock row, hooks or dependencies); a line already right is
+left, and an assembly file missing from the app refuses `assembly-missing`. A published plugin
+already installed is still refused (`installed`: `plugin upgrade` moves it).
 **`plugin check <id>`** shows that plugin's findings and exits on them alone: every plugin is still
 read, so a collision with another (a table, an event, a tool) is in scope for both, and a closing
 line counts what the other plugins have (`pnpm plugin check` shows it). With no id, every finding.
@@ -5188,7 +5214,10 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
   is never a reason to split a domain, and the kill switch above applies to the same agent anyway.
 - **A unit's own runs**: a domain's route answers and cancels the runs of its own agents with
   `ctx.answerAgentRun` / `ctx.cancelAgentRun` under its own route guard (§16), not through the
-  kit's run routes, which ask who started the run.
+  kit's run routes, which ask who started the run. An agent that only the domain's pages should
+  start declares `meta.startedBy: 'unit'` (§9): the generic agent doors then refuse it to members
+  (403 `agent_unit_only`; a run admin of the domain still starts it there), and the domain's
+  `ctx.startAgentRun` remains its door.
 - **The boundary check** (`packages/kit-tools/src/plugins/internal/units.mjs`, run by `tests/config/units.test.ts` and
   `pnpm plugin check`; `plugin add` runs its id/table half before copying anything) fails: a domain
   importing the kit outside the declared entries, another domain's internals (its `ui/public.ts` is

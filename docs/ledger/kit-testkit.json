@@ -518,7 +518,7 @@
     "kit-testkit/./unit#RecordingRealtimeHub": { "kind": "class", "tier": "public", "hash": "44c98f3dc694", "refs": ["BroadcastResult","MemoryRealtimeConnection","RealtimeEvent","RealtimeHub","RealtimeMember","RecordedSend","SocketCloseTarget"] },
     "kit-testkit/./unit#RecordingRunEngine": { "kind": "class", "tier": "public", "hash": "369d58e0be72", "refs": ["FakeInstanceStatus","RecordedWorkflowEvent","RecordedWorkflowInstance","RunEngine","RunInvocation","Step"] },
     "kit-testkit/./unit#RecordsAgentRuns": { "kind": "interface", "tier": "public", "hash": "ed8e3221542d", "refs": ["RecordedAgentRun"] },
-    "kit-testkit/./unit#RequestCtxOptions": { "kind": "interface", "tier": "public", "hash": "b27327ce6709", "refs": ["Actor","AppConfig","Database","DomainRoles","GroupRef","PluginLogger","RegisteredRole","StartAgentRun","TestEnv","Tracer","User"] },
+    "kit-testkit/./unit#RequestCtxOptions": { "kind": "interface", "tier": "public", "hash": "d53e76422f97", "refs": ["Actor","AgentRunSettler","AppConfig","Database","DomainRoles","GroupRef","PluginLogger","RegisteredRole","StartAgentRun","TestEnv","Tracer","User"] },
     "kit-testkit/./unit#ToolCtxOptions": { "kind": "interface", "tier": "public", "hash": "b2b97f29079a", "refs": ["Actor","AgentToolContext","AppConfig","Database","PluginLogger","RegisteredRole","TestEnv","Tracer"] },
     "kit-testkit/./unit#WorkflowCtxOptions": { "kind": "interface", "tier": "public", "hash": "41a8f7ad8c97", "refs": ["Actor","AppConfig","Database","PluginLogger","TestEnv","Tracer","createFakeWorkflowStep"] },
     "kit-testkit/./unit#buildAgentTools": { "kind": "function", "tier": "public", "hash": "9a078e07bb41", "refs": ["AgentToolContext","Tool"] },

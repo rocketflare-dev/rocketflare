@@ -104,6 +104,15 @@ export interface AgentMeta<Input = unknown, Output = unknown> {
    */
   feature?: FeatureName
   /**
+   * `'unit'`: only its unit's code starts this agent (`RequestCtx.startAgentRun` from its own unit
+   * or one that `dependsOn` it, a job's or a trigger's start), as a domain's page starts its own
+   * agents. The kit's generic doors leave it out for everyone but a run admin of its unit (owner,
+   * admin, support, a member granted the unit's admin): `GET /api/agents` does not list it and
+   * `POST /api/agents/runs` / `/runs/batch` answer 403 `agent_unit_only`, whatever the person's
+   * `create AgentRun` cell allows. Absent: any door that person may use starts it.
+   */
+  startedBy?: 'unit'
+  /**
    * What ONE run of this agent may spend (`maxTokens` / `maxCostUsd`), overriding
    * `AGENT_RUN_MAX_TOKENS` / `AGENT_RUN_MAX_COST_USD`, and what all its runs may spend per day or
    * hold at once (`dailyCostUsd` / `maxActiveRuns`). Checked before every model call and decision the run makes; a run
