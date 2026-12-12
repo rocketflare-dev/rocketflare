@@ -77,23 +77,42 @@ interface KitAgentsUnit extends CoreUnit {
   readonly prompts: Readonly<Record<string, PromptDefinition>>
 }
 
+/** The sweep's default schedule: hourly at :16, so a deployed database compute can suspend. */
+export const DEFAULT_AGENT_SWEEP_CRON = '16 * * * *'
+
+/** What an app may choose about the agents unit beyond its agents and prompts. */
+export interface KitAgentsUnitOptions {
+  /**
+   * When lost runs are settled and pending asks reminded (`sweepLostRuns`, `sendReminders`), as a
+   * cron expression both tomls carry. Default {@link DEFAULT_AGENT_SWEEP_CRON}. An app that wants
+   * a lost run settled, or an approver reminded, sooner names a tighter one (`'*\/10 * * * *'`),
+   * accepting that a sub-hourly trigger keeps the database compute awake.
+   */
+  readonly sweepCron?: string
+}
+
 /**
  * The unit over the app's agents, and the prompts the app's own agents run with (a plugin's or a
  * domain's agents bring theirs in their own unit's `prompts`).
  */
 export function createKitAgentsUnit(
   agents: AgentDirectory<AnyAgentDefinition>,
-  prompts: Readonly<Record<string, PromptDefinition>> = {}
+  prompts: Readonly<Record<string, PromptDefinition>> = {},
+  options: KitAgentsUnitOptions = {}
 ) {
+  const sweepCron = options.sweepCron ?? DEFAULT_AGENT_SWEEP_CRON
+  const sweep = [sweepLostRunsTask(agents), sendRemindersTask(agents)]
   return {
     id: KIT_UNIT_IDS.agents,
     kind: 'kit',
     agentDirectory: agents,
     prompts,
-    scheduledTasks: {
-      '0 4 * * *': [pruneAgentTurns, pruneAuditEvents],
-      '16 * * * *': [sweepLostRunsTask(agents), sendRemindersTask(agents)],
-    },
+    // One expression may carry both the nightly prunes and the sweep: an app's choice of
+    // `'0 4 * * *'` runs all four there rather than dropping either pair.
+    scheduledTasks:
+      sweepCron === '0 4 * * *'
+        ? { '0 4 * * *': [pruneAgentTurns, pruneAuditEvents, ...sweep] }
+        : { '0 4 * * *': [pruneAgentTurns, pruneAuditEvents], [sweepCron]: sweep },
     homeSections: {
       agents: ({ db, auth, now }) => homeAgents(db, agents, auth, now),
     },

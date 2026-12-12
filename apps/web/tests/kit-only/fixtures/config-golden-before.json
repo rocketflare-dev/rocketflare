@@ -12,6 +12,7 @@
     "AGENT_TRANSCRIPT_RETENTION_DAYS",
     "AI_IMAGE_MAX_BYTES",
     "AI_IMAGE_MAX_TOTAL_BYTES",
+    "AI_PLATFORM_CHAT_MODEL",
     "ALLOWED_EMAIL_DOMAINS",
     "ANTHROPIC_API_KEY",
     "APP_ENV",
@@ -267,6 +268,7 @@
       "AGENT_TRANSCRIPT_RETENTION_DAYS": 9,
       "AI_IMAGE_MAX_BYTES": 1000000,
       "AI_IMAGE_MAX_TOTAL_BYTES": 4000000,
+      "AI_PLATFORM_CHAT_MODEL": "claude-sonnet-5-5",
       "ALLOWED_EMAIL_DOMAINS": ["acme.com", "acme.co.uk"],
       "ANTHROPIC_API_KEY": "sk-ant",
       "APP_ENV": "staging",
@@ -790,6 +792,11 @@
     "AI_IMAGE_MAX_TOTAL_BYTES": {
       "ok": {
         "AI_IMAGE_MAX_TOTAL_BYTES": 4000000
+      }
+    },
+    "AI_PLATFORM_CHAT_MODEL": {
+      "ok": {
+        "AI_PLATFORM_CHAT_MODEL": "claude-sonnet-5-5"
       }
     },
     "ALLOWED_EMAIL_DOMAINS": {
@@ -1323,6 +1330,20 @@
     },
     "AI_IMAGE_MAX_TOTAL_BYTES='  '": {
       "ok": {}
+    },
+    "AI_PLATFORM_CHAT_MODEL=''": {
+      "ok": {
+        "AI_PLATFORM_CHAT_MODEL": {
+          "$undefined": true
+        }
+      }
+    },
+    "AI_PLATFORM_CHAT_MODEL='  '": {
+      "ok": {
+        "AI_PLATFORM_CHAT_MODEL": {
+          "$undefined": true
+        }
+      }
     },
     "ALLOWED_EMAIL_DOMAINS=''": {
       "ok": {}
@@ -2988,6 +3009,58 @@
             "path": ["AI_IMAGE_MAX_TOTAL_BYTES"],
             "code": "invalid_type",
             "message": "Invalid input: expected number, received NaN"
+          }
+        ]
+      }
+    },
+    "AI_PLATFORM_CHAT_MODEL=<number 0>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - AI_PLATFORM_CHAT_MODEL: Invalid input: expected string, received number",
+        "issues": [
+          {
+            "path": ["AI_PLATFORM_CHAT_MODEL"],
+            "code": "invalid_type",
+            "message": "Invalid input: expected string, received number"
+          }
+        ]
+      }
+    },
+    "AI_PLATFORM_CHAT_MODEL=<object>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - AI_PLATFORM_CHAT_MODEL: Invalid input: expected string, received object",
+        "issues": [
+          {
+            "path": ["AI_PLATFORM_CHAT_MODEL"],
+            "code": "invalid_type",
+            "message": "Invalid input: expected string, received object"
+          }
+        ]
+      }
+    },
+    "AI_PLATFORM_CHAT_MODEL=\"claude-sonet-5-5\"": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - AI_PLATFORM_CHAT_MODEL: must be a Claude model id the kit prices (MODEL_PRICES.anthropic), e.g. claude-sonnet-5-5",
+        "issues": [
+          {
+            "path": ["AI_PLATFORM_CHAT_MODEL"],
+            "code": "custom",
+            "message": "must be a Claude model id the kit prices (MODEL_PRICES.anthropic), e.g. claude-sonnet-5-5"
+          }
+        ]
+      }
+    },
+    "AI_PLATFORM_CHAT_MODEL=\"gpt-5\"": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - AI_PLATFORM_CHAT_MODEL: must be a Claude model id the kit prices (MODEL_PRICES.anthropic), e.g. claude-sonnet-5-5",
+        "issues": [
+          {
+            "path": ["AI_PLATFORM_CHAT_MODEL"],
+            "code": "custom",
+            "message": "must be a Claude model id the kit prices (MODEL_PRICES.anthropic), e.g. claude-sonnet-5-5"
           }
         ]
       }

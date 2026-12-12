@@ -150,7 +150,11 @@ follows the rules, but a style the app chose is never forced to change.
 - Mutations live in the resource hook and invalidate via `queryKeys`. Write methods toast errors by
   default (`showErrorToast`). **Toasts are for errors only**: success shows in the UI itself (the
   row updates or goes, the form is clean again, the button reads "Copied" or "Sent", a
-  `role="status"` line beside it); `showSuccessToast` / `successMessage` are deprecated, never pass them
+  `role="status"` line beside it); `showSuccessToast` / `successMessage` are deprecated, never pass them.
+  The one exception is a toast that carries something to do, where the result is not on screen:
+  `showToast(message, type, { action: { label: 'Open', to } })` (a router `Link`) or
+  `{ action: { label: 'Undo', onClick } }`. The action dismisses the toast, and the third argument
+  may still be a bare duration
 - **Polling rules**: poll only while the server still owes an answer, the decision a pure function
   on the cached row — `refetchInterval: q => runPollInterval(q.state.data?.status)` (`RUN_POLL_MS`
   while **`runOwesAnswer`** = `queued || running`, deliberately NOT `isRunActive`, which includes
@@ -244,6 +248,11 @@ kit-ui's `streams/internal/websocketStore.ts` (written by `streams/internal/webs
   (a registry, a callback) as a prop
 - Check `components/shared/` before writing a modal, empty state, toast, pagination control or
   section panel
+- **A header never cuts anything off.** `PageHeader`'s title wraps at every width. Its badges and
+  actions are rows of their own that drop under the title when there is no room, so pass several as
+  a fragment, letting each wrap. `SectionPanel` keeps its actions at the right end the same way
+  and takes an `id` for a `#fragment`. `SearchInput` reports a trimmed search, reports at once on
+  blur, and takes `inputRef`
 - **A surface somebody is asked to ACT on is a page, not a modal** (own route and lazy chunk, no
   `role="dialog"`): the decision panel pinned ABOVE the content, **focus lands on its heading and
   never on the destructive button**, a non-approver sees one sentence rather than a disabled

@@ -6,6 +6,7 @@
 
 import { documents } from '@rocketflare/kit-ai/schema'
 import { homeSummarySchema } from '@rocketflare/kit-contracts/home'
+import { runsAheadOfRolloutIn } from '@rocketflare/kit-contracts/registry/roles'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestSession,
@@ -17,6 +18,7 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import type { AgentKey } from '@rocketflare/shared/ai/agents'
+import { contracts } from '@rocketflare/shared/contracts'
 import { describe, expect, it } from 'vitest'
 import { activityEvents, agentRuns, aiUsage } from '@/db/schema'
 
@@ -121,7 +123,12 @@ describe('GET /api/home/summary', () => {
     ])
     expect(body.agents?.byAgent[0]?.daily.at(-1)).toBe(2)
     expect(body.knowledge).toMatchObject({ total: 1, pending: 0 })
-    expect(body.knowledge?.recent[0]).toMatchObject({ title: 'Handbook', factCount: null })
+    // Facts are counted only where `knowledge-facts` is on: off for this owner by default, on for
+    // one the app runs ahead of rollout (`aheadOfRollout`; none in the kit), with none extracted.
+    expect(body.knowledge?.recent[0]).toMatchObject({
+      title: 'Handbook',
+      factCount: runsAheadOfRolloutIn(contracts.roles, 'owner') ? 0 : null,
+    })
     expect(body.team).toMatchObject({
       total: 2,
       roles: { owner: 1, admin: 0, member: 1 },

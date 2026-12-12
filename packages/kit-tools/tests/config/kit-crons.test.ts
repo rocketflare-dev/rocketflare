@@ -69,6 +69,28 @@ describe('kitCronsIn', () => {
     expect(droppedCrons(plugin, null, { kitCrons: KIT_CRONS })).toEqual(['23 * * * *', '5 5 * * *'])
   })
 
+  it("reads the sweep an app moves through createKitAgentsUnit's sweepCron, a literal or a const", () => {
+    const unit = "const u = { scheduledTasks: { '0 4 * * *': [a], [sweepCron]: sweep } }\n"
+    const named = checkout({
+      'packages/kit-agents/src/unit.ts': unit,
+      'apps/web/src/kit.ts': [
+        "export const AGENT_SWEEP_CRON = '*/10 * * * *'",
+        'createKitAgentsUnit(agents, prompts, { sweepCron: AGENT_SWEEP_CRON })',
+      ].join('\n'),
+    })
+    expect(kitCronsIn(named)).toEqual(['*/10 * * * *', '0 4 * * *', '16 * * * *'])
+    const literal = checkout({
+      'packages/kit-agents/src/unit.ts': unit,
+      'apps/web/src/kit.ts': 'createKitAgentsUnit(agents, prompts, { sweepCron: "*/5 * * * *" })\n',
+    })
+    expect(kitCronsIn(literal)).toEqual(['*/5 * * * *', '0 4 * * *', '16 * * * *'])
+    // A plugin removed that also ran on the app's sweep leaves it in the tomls.
+    const plugin = { id: 'orders', crons: ['*/10 * * * *', '5 5 * * *'] }
+    expect(droppedCrons(plugin, null, { kitCrons: kitCronsIn(named) as string[] })).toEqual([
+      '5 5 * * *',
+    ])
+  })
+
   it('reads a key with an escaped quote in it', () => {
     expect(
       scheduledTaskKeys(

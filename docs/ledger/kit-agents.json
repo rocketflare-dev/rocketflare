@@ -344,8 +344,10 @@
     "kit-agents/./schema#auditEvents": { "kind": "const", "tier": "public", "hash": "d23081e33c74", "refs": ["ActorKind","ActorVia","AuditEventType"] },
     "kit-agents/./schema#budgetOverrides": { "kind": "const", "tier": "public", "hash": "e5dddf1d96ee", "refs": ["AutonomyLimitScope"] },
     "kit-agents/./unit#AgentDirectoryMissingError": { "kind": "class", "tier": "public", "hash": "662123ee66da", "refs": [] },
+    "kit-agents/./unit#DEFAULT_AGENT_SWEEP_CRON": { "kind": "const", "tier": "public", "hash": "982a53864018", "refs": [] },
+    "kit-agents/./unit#KitAgentsUnitOptions": { "kind": "interface", "tier": "public", "hash": "94ce618aa0f5", "refs": [] },
     "kit-agents/./unit#agentDirectoryOf": { "kind": "function", "tier": "public", "hash": "5c3d235bf33b", "refs": ["AgentDirectory","AnyAgentDefinition","CoreUnit"] },
-    "kit-agents/./unit#createKitAgentsUnit": { "kind": "function", "tier": "public", "hash": "2d64e01a102a", "refs": ["AgentDirectory","AnyAgentDefinition","Database","EventSubscriber","HomeContext","PromptDefinition","ScheduledTask","TenantSuspendedContext"] },
+    "kit-agents/./unit#createKitAgentsUnit": { "kind": "function", "tier": "public", "hash": "12014e03dc4d", "refs": ["AgentDirectory","AnyAgentDefinition","Database","EventSubscriber","HomeContext","KitAgentsUnitOptions","PromptDefinition","ScheduledTask","TenantSuspendedContext"] },
     "kit-agents/./unit#sweepLostRunsTask": { "kind": "function", "tier": "public", "hash": "56a722c538f7", "refs": ["AgentDirectory","ScheduledTask"] }
   }
 }

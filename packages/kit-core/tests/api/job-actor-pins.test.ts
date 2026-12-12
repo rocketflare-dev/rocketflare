@@ -258,7 +258,16 @@ describe('what the record readers answer', () => {
 })
 
 describe('cron ticks run every task as they always did', () => {
-  for (const cron of ['0 4 * * *', '16 * * * *']) {
+  // Every expression the kit's units schedule in this app (an app may move one: the agent sweep's
+  // `sweepCron`), never a fixed list of the kit's defaults.
+  const kitCrons = [
+    ...new Set(
+      kit.units
+        .filter(unit => unit.kind === 'kit')
+        .flatMap(unit => Object.keys(unit.scheduledTasks ?? {}))
+    ),
+  ]
+  for (const cron of kitCrons) {
     it(`${cron}: every kit task reports ok`, async () => {
       const ctx = createExecutionContext()
       // The kit units' tasks: an installed plugin's task on the same expression is its own to test.

@@ -332,7 +332,18 @@ export function addBarrelLine(text, kind, id, manifest = null) {
   const spec = barrelTarget(kind, id, manifest).specifier
   const name = barrelExportName(kind, id)
   const newLine = b.constName ? `import { ${name} } from '${spec}'` : `export * from '${spec}'`
+  let next = insertImportLine(text, newLine, spec)
+  if (b.constName) {
+    const entries = [...tupleEntries(next, b.constName), name].sort()
+    next = replaceTuple(next, b.constName, entries)
+  }
+  return next
+}
 
+const specOf = line => line.match(/from '([^']+)'$/)?.[1] ?? ''
+
+/** One import (or `export *`) line put where Biome's import sorting would put it. */
+function insertImportLine(text, newLine, spec) {
   // Biome sorts by specifier across EVERY import, the `import type … from './types'` included — so
   // a plugin whose id sorts after `types` (`web-knowledge`) lands BELOW it, not above. Sorting
   // against the plugin lines alone put it above and failed the round trip the moment one existed.
@@ -347,11 +358,34 @@ export function addBarrelLine(text, kind, id, manifest = null) {
     const before = existing.find(e => importOrder(e.specifier, spec) > 0)
     lines.splice(before ? before.index : existing[existing.length - 1].index + 1, 0, newLine)
   }
-  let next = lines.join('\n')
-  if (b.constName) {
-    const entries = [...tupleEntries(next, b.constName), name].sort()
-    next = replaceTuple(next, b.constName, entries)
+  return lines.join('\n')
+}
+
+/**
+ * A barrel's text as the writer (`addBarrelLine`) would have written it: every plugin line taken
+ * out and put back where the writer puts it, the tuple sorted, no run of blank lines and one
+ * newline at the end. A barrel the writer wrote comes back byte-identical; one that drifted — a
+ * line re-pointed in place and then sorted by a formatter, which leaves a blank line after the
+ * header the writer never writes — comes back as the writer's. The lines themselves are kept as
+ * they are: this re-lays them, it re-points nothing.
+ */
+export function normaliseBarrel(text, kind) {
+  const b = BARRELS[kind]
+  const found = pluginImports(text)
+  const entries = b.constName ? tupleEntries(text, b.constName).sort() : []
+  let next = text
+  for (const f of found) next = dropLine(next, f.line)
+  if (b.empty) next = dropLine(next, b.empty)
+  if (b.constName) next = replaceTuple(next, b.constName, [])
+  next = next.replace(/\n{3,}/g, '\n\n').replace(/\n*$/, '\n')
+  // An `export *` barrel with no header comment is its lines alone.
+  if (next.trim() === '') {
+    const sorted = found.map(f => f.line).sort((x, y) => importOrder(specOf(x), specOf(y)))
+    return `${(sorted.length > 0 ? sorted : [b.empty ?? '']).join('\n')}\n`
   }
+  for (const f of found) next = insertImportLine(next, f.line, f.specifier)
+  if (b.constName) next = replaceTuple(next, b.constName, entries)
+  if (b.empty && found.length === 0) next = appendAfterHeader(next, b.empty)
   return next
 }
 
@@ -1307,6 +1341,8 @@ export function scheduledTaskKeys(source) {
  * variable holding the object) must not make a kit cron look like a plugin's to strip, so this
  * only ever adds to the shipped list. Null when the checkout holds no kit packages, so a caller
  * falls back to {@link KIT_CRONS}. Never a plugin's or a domain's: those have their own records.
+ * The agent sweep an app moves with `createKitAgentsUnit(…, { sweepCron })` is the kit's too: read
+ * from the app's `src/kit.ts` ({@link sweepCronsIn}), where the kit unit's own key is computed.
  */
 export function kitCronsIn(repoRoot) {
   // Tooling and test fixtures, not units the Worker runs.
@@ -1338,7 +1374,30 @@ export function kitCronsIn(repoRoot) {
   }
   for (const d of dirs) visit(d)
   for (const c of KIT_CRONS) found.add(c)
+  const kitTs = path.join(repoRoot, 'apps/web/src/kit.ts')
+  if (fs.existsSync(kitTs))
+    for (const c of sweepCronsIn(fs.readFileSync(kitTs, 'utf8'))) found.add(c)
   return [...found].sort()
+}
+
+/**
+ * The `sweepCron` an assembly passes to `createKitAgentsUnit`: a string literal, or the name of a
+ * `const` the same file sets to one. Anything else (an imported name, an expression) is not read,
+ * which only ever leaves the shipped list as it is.
+ */
+export function sweepCronsIn(source) {
+  const text = String(source)
+  const out = []
+  for (const m of text.matchAll(/\bsweepCron\s*:\s*(?:(['"`])([^'"`]+)\1|([A-Za-z_$][\w$]*))/g)) {
+    if (m[2]) {
+      out.push(m[2].trim())
+      continue
+    }
+    const name = m[3].replace(/[$]/g, '\\$')
+    const set = text.match(new RegExp(`\\bconst\\s+${name}\\s*=\\s*(['"\`])([^'"\`]+)\\1`))
+    if (set) out.push(set[2].trim())
+  }
+  return out
 }
 
 /** The expressions a manifest's `crons` declare (a string, or `{ cron }`). */

@@ -31,6 +31,11 @@ import {
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import {
+  BARRELS as BARREL_FILES,
+  BARREL_KINDS,
+  normaliseBarrel,
+} from '../../../../packages/kit-tools/src/plugins/internal/plugin-lib.mjs'
 import { importGoneReason, observeImports } from '../../../../scripts/replant/auto-close.mjs'
 import {
   copyRepoKeys,
@@ -573,6 +578,18 @@ describe('replant plugins', () => {
     expect(byId.get('glossary')).not.toHaveProperty('appOwned')
     // The plant removed 1.0's reference plugin, which the copy had removed.
     expect(existsSync(path.join(wt, 'packages/plugin-example-feature'))).toBe(false)
+  })
+
+  it('plants every barrel as the barrel writer writes it, byte for byte', () => {
+    // The planted lines go through `addBarrelLine` (the plugin command's own writer); a barrel laid
+    // out any other way — a blank line after the header, lines out of order — would be re-written
+    // by the next `plugin add` of an app-owned package, an edit nobody made.
+    const planted = BARREL_KINDS.filter(kind => existsSync(path.join(wt, BARREL_FILES[kind].file)))
+    expect(planted.length).toBeGreaterThan(0)
+    for (const kind of planted) {
+      const text = read(BARREL_FILES[kind].file)
+      expect(normaliseBarrel(text, kind), BARREL_FILES[kind].file).toBe(text)
+    }
   })
 
   it('carries a diverged published plugin as the app’s own on --own, and records the choice', () => {

@@ -73,7 +73,7 @@ names the level, the module and the reason. Write no code here.
   (`NavRowsSource`: path, queryKey, `select`, `max`, `empty`, `more`); `activeOn` / `notActiveOn`
   on an item. Model: `apps/web/src/example-sales/ui/index.ts`.
 - **A response header / noindex:** `NO_INDEX = "true"` in a toml; another header is
-  `responseHeaders` on the unit or `APP_RESPONSE_HEADERS` in `src/api/index.ts` (the kit's
+  `responseHeaders` on the unit or `APP_RESPONSE_HEADERS` in `src/api/response-headers.ts` (the kit's
   security headers are refused); static files and the SPA shell take a `_headers` file in `apps/web/src/ui/public/`.
 - **Search only these documents:** `knowledgeSearchTool(ctx, { name, description, filters })` in
   the unit's `tools`, or `searchKnowledge(ctx, { query, filters })` in its own code

@@ -36,7 +36,15 @@ export {
 export { SearchInput } from './SearchInput'
 export { SectionPanel, SectionPanelSkeleton, SkeletonRows } from './SectionPanel'
 export { SettingInput, SettingRow, SettingToggle } from './SettingRow'
-export { showToast, type Toast, ToastContainer, type ToastType, useToastStore } from './Toast'
+export {
+  showToast,
+  type Toast,
+  type ToastAction,
+  ToastContainer,
+  type ToastOptions,
+  type ToastType,
+  useToastStore,
+} from './Toast'
 export { TrendLine, type TrendLineProps } from './TrendLine'
 export { type TabConfig, URLTabs } from './URLTabs'
 export { VisibilityModal, type VisibilityModalProps } from './VisibilityModal'

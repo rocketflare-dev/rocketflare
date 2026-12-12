@@ -11,8 +11,10 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { and, eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { notify } from '../../src/notifications/notifications'
+import { notify, rewordNotificationsByData } from '../../src/notifications/notifications'
+import { notifications } from '../../src/notifications/tables/notifications'
 
 const db = setupTestDatabase()
 
@@ -105,5 +107,70 @@ describe('/api/notifications', () => {
     )
     expect(res.status).toBe(400)
     expect(await json(res)).toMatchObject({ code: 'validation_failed' })
+  })
+})
+
+describe('rewordNotificationsByData', () => {
+  it('rewords the unread ones about the value, and nothing read, about another value or in another tenant', async () => {
+    const { user, tenant } = await createTestTenantWithUser(db, 'member')
+    const { user: elsewhere, tenant: other } = await createTestTenantWithUser(db, 'member')
+    const type = `reword_${tenant.id.slice(0, 8)}`
+    const ask = (tenantId: string, userId: string, thingId: string) =>
+      notify(db, {
+        tenantId,
+        userId,
+        type,
+        title: 'Approve',
+        body: 'Approve all of it',
+        data: { thingId },
+      })
+    await ask(tenant.id, user.id, 'a')
+    await ask(tenant.id, user.id, 'a')
+    await ask(tenant.id, user.id, 'b')
+    await ask(other.id, elsewhere.id, 'a')
+    // One of the two about `a` here is already read: it keeps its words.
+    const [read] = await db
+      .select({ id: notifications.id })
+      .from(notifications)
+      .where(
+        and(
+          eq(notifications.tenantId, tenant.id),
+          eq(notifications.type, type),
+          sql`${notifications.data} ->> 'thingId' = 'a'`
+        )
+      )
+      .limit(1)
+    await db
+      .update(notifications)
+      .set({ readAt: new Date() })
+      .where(eq(notifications.id, read?.id as string))
+
+    const n = await rewordNotificationsByData(db, tenant.id, type, 'thingId', ['a'], {
+      body: 'Approve the terms',
+      data: { thingId: 'a', tab: 'terms' },
+    })
+    expect(n).toBe(1)
+
+    const rows = await db
+      .select({
+        tenantId: notifications.tenantId,
+        body: notifications.body,
+        data: notifications.data,
+        readAt: notifications.readAt,
+      })
+      .from(notifications)
+      .where(eq(notifications.type, type))
+    const reworded = rows.filter(r => r.body === 'Approve the terms')
+    expect(reworded).toHaveLength(1)
+    expect(reworded[0]).toMatchObject({
+      tenantId: tenant.id,
+      readAt: null,
+      data: { thingId: 'a', tab: 'terms' },
+    })
+    // The read one, the one about `b` and the other tenant's keep their words.
+    expect(rows.filter(r => r.body === 'Approve all of it')).toHaveLength(3)
+    expect(
+      await rewordNotificationsByData(db, tenant.id, type, 'thingId', [], { body: 'x', data: {} })
+    ).toBe(0)
   })
 })

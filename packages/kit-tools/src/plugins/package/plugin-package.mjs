@@ -110,6 +110,7 @@ import {
   hostFileTarget,
   kitRangeOf,
   kitRangeProblem,
+  normaliseBarrel,
   PACKAGE_BARREL_SUBPATHS,
   PLUGIN_MANIFEST_FILE,
   parseClaudeHookCommand,
@@ -1217,7 +1218,9 @@ export function planPackageAdd(input) {
  * `plugin add` of the app's own package when it is already installed: its barrel lines re-written
  * from its manifest as it is now (`barrelTarget`), so a package that gained (or dropped) a scaffold
  * assembly file is wired to it. Nothing else is written — no scaffold, records, hooks or
- * dependencies — and a line already right is left alone. A released plugin never comes here: it
+ * dependencies — and a line already right is left alone. A barrel whose bytes are not what the
+ * barrel writer would write (`normaliseBarrel`: a stray blank line, lines out of order) is
+ * re-written as the writer's, and a note says what moved. A released plugin never comes here: it
  * moves by `plugin upgrade`. Each assembly file must be in the app (the scaffold's copy), or the
  * line would import nothing.
  */
@@ -1243,16 +1246,24 @@ function planAppOwnedRewire(plan, { root, id, pluginJson, packageJson, format })
     const file = BARRELS[kind].file
     if (!existsSync(path.join(root, file))) continue
     const before = readFileSync(path.join(root, file), 'utf8')
-    if (kinds.includes(kind) && hasBarrelLine(before, kind, id, view)) continue
-    let text = before
-    for (const was of [unassembled, view])
-      if (hasBarrelLine(text, kind, id, was)) text = removeBarrelLine(text, kind, id, was)
-    if (kinds.includes(kind)) text = addBarrelLine(text, kind, id, view)
+    let rewired = before
+    if (!(kinds.includes(kind) && hasBarrelLine(before, kind, id, view))) {
+      for (const was of [unassembled, view])
+        if (hasBarrelLine(rewired, kind, id, was))
+          rewired = removeBarrelLine(rewired, kind, id, was)
+      if (kinds.includes(kind)) rewired = addBarrelLine(rewired, kind, id, view)
+    }
+    // Then the bytes the writer would have written: a barrel laid out otherwise (a blank line after
+    // the header, lines out of order, which a planted line re-pointed and then formatted leaves)
+    // is re-written, and the plan says what moved.
+    const text = normaliseBarrel(rewired, kind)
     if (text === before) continue
     texts.set(file, text)
+    const layout = barrelLayoutChange(rewired, text)
+    if (layout) plan.notes.push(`${file}: re-written as the barrel writer writes it (${layout})`)
     plan.barrels.push({
       path: file,
-      lines: kinds.includes(kind) ? barrelLines(kind, id, view) : [],
+      lines: rewired !== before && kinds.includes(kind) ? barrelLines(kind, id, view) : [],
       removed: [unassembled, view]
         .flatMap(was => barrelLines(kind, id, was))
         .filter(l => before.includes(l) && !text.includes(l)),
@@ -1261,6 +1272,22 @@ function planAppOwnedRewire(plan, { root, id, pluginJson, packageJson, format })
   if (texts.size === 0) plan.notes.push(`${id} is wired as its manifest says: nothing to write`)
   finishWrites(plan, { root, format, texts, records: new Map(), sidecar: null })
   return plan
+}
+
+/** What re-laying a barrel changed, in words (`n blank lines removed`, `lines re-ordered`), or ''. */
+function barrelLayoutChange(from, to) {
+  const blanks = text => text.split('\n').filter(l => l.trim() === '').length
+  const lines = text =>
+    text
+      .split('\n')
+      .filter(l => l.trim() !== '')
+      .join('\n')
+  const what = []
+  const removed = blanks(from) - blanks(to)
+  if (removed > 0) what.push(`${removed} blank line${removed === 1 ? '' : 's'} removed`)
+  if (removed < 0) what.push(`${-removed} blank line${removed === -1 ? '' : 's'} added`)
+  if (lines(from) !== lines(to)) what.push('lines re-ordered')
+  return what.join(', ')
 }
 
 /** One line per toml declaration a manifest makes. */

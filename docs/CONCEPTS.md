@@ -331,7 +331,10 @@ suites on vitest 4, §9 — never part of the gate).
   query the caller runs in its own tenant-scoped transaction — so there is nothing to refuse, and
   `definePublic` (async) would make it unusable inside a query; the caller reads those tables as
   its own read of another unit's tables, which the switch does not stop. An inferred return type
-  is not read, so the exemption is always written down; **its cron tasks skip those organisations** — `perTenantTask(name, fn)` is called once per
+  is not read, so the exemption is always written down. Publish one as
+  `definePublicSql('<id>', fn)` (`@rocketflare/kit-sdk/auth`): it stays sync with `fn`'s signature
+  and is tagged for its unit, so the app's runtime publish check (`units.test.ts`,
+  `publicUnitOf(fn) === id`) reads it as that unit's, and an untagged builder fails it; **its cron tasks skip those organisations** — `perTenantTask(name, fn)` is called once per
   organisation and never where the unit is off, and a task that must span every organisation (a
   cleanup that also clears where the unit is off, one statement over every tenant) is a plain
   `run` marked `allTenants: true` — the one explicit opt-out — which receives `ctx.tenantsOff` and
@@ -774,7 +777,8 @@ signed-in account is not checked, and the host trusts the plugin's word that it 
 - **Middleware order is deliberate** (error envelope → logger → config → security headers → body
   limit → CORS → CSRF → DB → tracing → mounts). Auth is per mount. **Response headers**:
   `responseHeaders(units, APP_RESPONSE_HEADERS)` runs right after the security headers and adds
-  the app's (`APP_RESPONSE_HEADERS` in `api/index.ts`) and each unit's (`ServerPlugin` /
+  the app's (`APP_RESPONSE_HEADERS` in `api/response-headers.ts`, an app-owned file an upgrade
+  never writes) and each unit's (`ServerPlugin` /
   `defineDomain` `responseHeaders`) to every Worker response that lacks the name — never a
   public site's, never a 101. A kit-owned name (CSP, HSTS, `X-Frame-Options`,
   `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `Set-Cookie`,
@@ -1168,7 +1172,10 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   (`relayScheduled`, above: `platform.dispatch` when there is one) to kit-core's
   `dispatchScheduled(inv, cron)` with an `Invocation` (config, platform, database opener and a recorded
   `waitUntil`, `packages/kit-core/src/platform/host.ts`); a task gets `ctx.platform`, required. `0 4 * * *` prunes; `16 * * * *`
-  (hourly, so an idle Neon compute can suspend between sweeps) runs `sweepLostRuns` — up to 100
+  (hourly, so an idle Neon compute can suspend between sweeps; an app moves it with
+  `createKitAgentsUnit(agents, prompts, { sweepCron })` in `src/kit.ts`, carries the expression
+  in both tomls' `[triggers] crons` in place of `16 * * * *`, and `kitCronsIn` reads it from there
+  so a plugin removal never strips it) runs `sweepLostRuns` — up to 100
   active runs untouched for 10 minutes, oldest first, each
   through `sweepRun`: a `queued` row that never got its instance gets one, `queued`/`running`
   goes through `reconcileRun` (settles only what the runtime says has ended), `awaiting_input`
@@ -1715,7 +1722,11 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
 - **One resolver (D17)**: `resolveChat` / `resolveEmbeddings` are the only readers of `ai_configs`
   / `agent_models` and the only place credentials are decrypted. Chat order: per-agent assignment →
   tenant default → platform `ANTHROPIC_API_KEY` → **Workers AI `glm-4.7-flash` via `[ai]`** → 503
-  `ai_not_configured`. Embeddings order: tenant → Workers AI `bge-m3` (1024-dim) →
+  `ai_not_configured`. The platform key answers with `platformChatModel(cfg)`: the optional
+  `AI_PLATFORM_CHAT_MODEL` var (a `[vars]` entry; blank is unset; a value must be a Claude model id
+  `MODEL_PRICES.anthropic` prices, or config loading fails naming the key), else
+  `DEFAULT_MODELS.anthropic`. The same reader seeds the provider catalogue's Anthropic
+  `defaultModel`, so Settings → AI offers it first. Embeddings order: tenant → Workers AI `bge-m3` (1024-dim) →
   `EMBEDDINGS_API_KEY` → 503. Rerank order (`resolveRerank`, never a 503): tenant `rerank` row
   (a Cohere-style `/rerank` as `openai_compatible`, or `workers_ai`) → Workers AI
   `bge-reranker-base` via `[ai]` → none (search keeps its fused order). Workers AI calls are **billed** to the account; removing `[ai]` from
@@ -4395,6 +4406,18 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   types or another unit's; an answer that is not a same-origin path (`isSameOriginPath`: `/…`, never
   `//…`, a URL, or a control character or backslash anywhere, which a browser strips or folds into
   `//host`) reads as no link. Known gap: the link is not gated by the unit's domain (the page it opens is).
+- **Settling a unit's own notifications (`@rocketflare/kit-sdk/events`)**: beside `notify` /
+  `notifyMany`, `markNotificationsReadByData(db, tenantId, type, key, values, realtime?)` marks
+  read every unread one of `type` whose `data[key]` is among `values` (an approval answered, so
+  the bell stops counting it) and nudges each reader's bell, and
+  `rewordNotificationsByData(db, tenantId, type, key, values, { body, data })` rewrites the unread
+  ones' words (half answered: what is left). Both are tenant-scoped and answer the count; only
+  kit-core writes the `notifications` rows.
+- **A unit's own auth flow cookie (`@rocketflare/kit-sdk/http`)**: `cookieJar(c)`,
+  `setFlowCookie(jar, name, value)`, `readFlowCookie(jar, name)` and `clearFlowCookie(jar, name)`
+  hold an OAuth connect's state, PKCE verifier and return path in the 10-minute HttpOnly,
+  SameSite=Lax cookie the kit's own sign-in uses. Name it `__Host-<unit id>_…`; on a local http
+  app the jar writes it under the port's dev name, without `Secure`.
 - **Framing a response (`ctx.embeddable(contentType)`)**: a plugin route that has proved its body
   is an `EMBEDDABLE_MIME_TYPES` type (PDF) or an `EMBEDDABLE_IMAGE_MIME_TYPES` raster image (PNG,
   JPEG, GIF, WebP — never SVG; an attachment preview) — from its own row, never the request — lets a
@@ -4817,7 +4840,12 @@ installed re-wires it (`Rewire plugin <id>`): each barrel's line for the package
 it was wired (by a package subpath or an assembly file) and put back from the manifest as it is
 now, so a package that gained or dropped a scaffold assembly is wired to it. It writes the barrels
 and nothing else (no scaffold, records, lock row, hooks or dependencies); a line already right is
-left, and an assembly file missing from the app refuses `assembly-missing`. A published plugin
+left, and an assembly file missing from the app refuses `assembly-missing`. A barrel whose bytes
+are not what the barrel writer would write (`normaliseBarrel`: a blank line after the header it
+never writes, lines out of order) is re-written as the writer's, and the plan's notes say what
+moved (`re-written as the barrel writer writes it (1 blank line removed)`); a barrel already right
+is a no-op. `plugin convert` lays a re-pointed line out the same way, so a package name that sorts
+before the tree's relative one leaves nothing for a formatter to move. A published plugin
 already installed is still refused (`installed`: `plugin upgrade` moves it).
 **`plugin check <id>`** shows that plugin's findings and exits on them alone: every plugin is still
 read, so a collision with another (a table, an event, a tool) is in scope for both, and a closing

@@ -82,7 +82,9 @@ resolved here.
 
 ## Resolution (`internal/resolve.ts`)
 
-- Chat: the tenant's default row → `platformChat(cfg, platform)` (`ANTHROPIC_API_KEY`, else
+- Chat: the tenant's default row → `platformChat(cfg, platform)` (`ANTHROPIC_API_KEY` with
+  `platformChatModel(cfg)`, i.e. `AI_PLATFORM_CHAT_MODEL` else `DEFAULT_MODELS.anthropic`, which
+  also seeds the catalogue's Anthropic `defaultModel`; else
   `workers_ai` with `WORKERS_AI_CHAT_MODEL` when `platform.ai` exists) → `AiNotConfiguredError`
   (503 `ai_not_configured`). Per-agent assignment (`agent_models`) is the `promptKey` branch
   (`planChat`, shared with `agent-models.ts`). While a cost cap applies (`costCapApplies`: a

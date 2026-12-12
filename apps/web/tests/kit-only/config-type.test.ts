@@ -37,6 +37,7 @@ interface AppConfigBefore {
   AGENT_TRANSCRIPT_RETENTION_DAYS: number
   AI_IMAGE_MAX_BYTES: number
   AI_IMAGE_MAX_TOTAL_BYTES: number
+  AI_PLATFORM_CHAT_MODEL?: string | undefined
   ANTHROPIC_API_KEY?: string | undefined
   APP_ENV: 'development' | 'staging' | 'production'
   APP_FAVICON_URL?: string | undefined

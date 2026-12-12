@@ -540,6 +540,8 @@ export const SHELL = Object.freeze({
     // so kit code sees it only as `RegisteredBindings`.
     `${W}/env.ts`,
     `${API}/index.ts`,
+    // The headers the app adds to every response, read by `api/index.ts`.
+    `${API}/response-headers.ts`,
     `${API}/routes/**`,
     ...Object.keys(PROTOCOL_ROUTERS).map(f => `!${f}`),
     `${SVC}/agents/registry.ts`,

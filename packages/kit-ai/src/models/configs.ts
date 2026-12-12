@@ -45,7 +45,7 @@ import { assertCan, requireUuid } from '@rocketflare/kit-core/permissions/intern
 import type { Platform, RateLimiter } from '@rocketflare/kit-core/platform/types'
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
 import { and, eq, ne } from 'drizzle-orm'
-import type { AiConfig as KitAiConfig } from '../config'
+import { type AiConfig as KitAiConfig, platformChatModel } from '../config'
 import { testConfig } from './connection-test'
 import type { AiInferenceDatabase } from './internal/database'
 import { readiness, resolveEmbeddingsModel } from './internal/resolve'
@@ -249,10 +249,13 @@ export async function listAiConfigs(
  */
 export function aiProviderCatalog(
   auth: Pick<AuthContext, 'ability'>,
-  cfg: Pick<KitAiConfig, 'AGENT_MAX_OUTPUT_TOKENS'>
+  cfg: Pick<KitAiConfig, 'AGENT_MAX_OUTPUT_TOKENS' | 'AI_PLATFORM_CHAT_MODEL'>
 ) {
   assertCan(auth.ability, 'read', 'AiConfig')
-  return { items: PROVIDERS, defaultMaxOutputTokens: cfg.AGENT_MAX_OUTPUT_TOKENS }
+  // A new Anthropic config is offered the model the platform tier runs (`platformChatModel`).
+  const anthropic = platformChatModel(cfg)
+  const items = PROVIDERS.map(p => (p.id === 'anthropic' ? { ...p, defaultModel: anthropic } : p))
+  return { items, defaultMaxOutputTokens: cfg.AGENT_MAX_OUTPUT_TOKENS }
 }
 
 /** What the resolvers WOULD pick (`GET /readiness`) — no client, no decrypt, no 503. `read`. */

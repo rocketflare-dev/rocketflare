@@ -1,5 +1,6 @@
 import { act, render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { MemoryRouter, useLocation } from 'react-router'
+import { describe, expect, it, vi } from 'vitest'
 import { showToast, ToastContainer, useToastStore } from '../../src/components/shared/Toast'
 
 describe('Toast', () => {
@@ -32,5 +33,92 @@ describe('Toast', () => {
       screen.getByRole('button', { name: 'Dismiss' }).click()
     })
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})
+
+describe('Toast actions', () => {
+  function Here() {
+    return <p>{useLocation().pathname}</p>
+  }
+
+  function mount() {
+    render(
+      <MemoryRouter initialEntries={['/start']}>
+        <Here />
+        <ToastContainer />
+      </MemoryRouter>
+    )
+  }
+
+  it('a link action follows the in-app path and takes the toast with it', () => {
+    mount()
+    act(() => {
+      showToast('Acme added', 'success', { action: { label: 'Open', to: '/companies/acme' } })
+    })
+    const link = screen.getByRole('link', { name: 'Open' })
+    expect(link).toHaveAttribute('href', '/companies/acme')
+    act(() => {
+      link.click()
+    })
+    expect(screen.getByText('/companies/acme')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('a button action runs once and takes the toast with it', () => {
+    mount()
+    const undo = vi.fn()
+    act(() => {
+      showToast('Finding rejected', 'info', { action: { label: 'Undo', onClick: undo } })
+    })
+    act(() => {
+      screen.getByRole('button', { name: 'Undo' }).click()
+    })
+    expect(undo).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('takes a duration in the options as well as bare, and 0 keeps it', () => {
+    vi.useFakeTimers()
+    try {
+      mount()
+      act(() => {
+        showToast('Kept', 'warning', { duration: 0 })
+        showToast('Short', 'info', { duration: 1000 })
+        showToast('Bare', 'info', 2000)
+      })
+      act(() => {
+        vi.advanceTimersByTime(1500)
+      })
+      expect(screen.queryByText('Short')).not.toBeInTheDocument()
+      expect(screen.getByText('Bare')).toBeInTheDocument()
+      act(() => {
+        vi.advanceTimersByTime(1000)
+      })
+      expect(screen.queryByText('Bare')).not.toBeInTheDocument()
+      expect(screen.getByText('Kept')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a new toast does not restart the timer of one already showing', () => {
+    vi.useFakeTimers()
+    try {
+      mount()
+      act(() => {
+        showToast('First', 'info', 1000)
+      })
+      act(() => {
+        vi.advanceTimersByTime(600)
+        showToast('Second', 'info', 5000)
+      })
+      act(() => {
+        vi.advanceTimersByTime(500)
+      })
+      expect(screen.queryByText('First')).not.toBeInTheDocument()
+      expect(screen.getByText('Second')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

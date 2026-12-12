@@ -76,7 +76,9 @@ Paths below are under `apps/web/src/`; the reference plugin's engine is
   `plugin remove` needs `--force-app-owned` to delete files changed or added there.
 - **The app's own package changed its wiring** (it gained or dropped a scaffold assembly): run
   `pnpm plugin add packages/plugin-<id>` again. Installed, it re-wires that package's barrel lines
-  from its manifest and writes nothing else; never edit a barrel by hand.
+  from its manifest and writes nothing else; never edit a barrel by hand. A barrel laid out
+  otherwise than the writer writes it (a stray blank line, lines out of order) is re-written too,
+  and the plan says what moved.
 - **It signs people in through `identityFor(c, '<id>').signIn(...)` and provisions through
   `provisionFor(ctx, '<id>')`, never by writing a session** — no `user_sessions` row, cookie,
   `admitUser` or `tenant_users` write of its own. Both trust the caller about the tenant — prove it
@@ -252,7 +254,8 @@ Paths below are under `apps/web/src/`; the reference plugin's engine is
 - **A function another unit calls is `definePublic(MY_ID, async (caller, …) => …)`** (every
   function a domain's `public.ts` or a plugin's server entry exports — the boundary check fails
   one that is not, in both), except a sync function whose written return type is Drizzle's
-  `SQL` (a pure SQL builder). The
+  `SQL` (a pure SQL builder), which is `definePublicSql(MY_ID, (…): SQL => …)`: sync, unchanged,
+  tagged for the runtime publish check (`units.test.ts`). The
   inventory lists each one with its callers from `units/public-functions.json`: run
   `node packages/kit-tools/bin/unit-doors.mjs` after adding, removing or importing one. Such a
   call is not gated by your grants or access mode (the caller's door decided), but an admin may

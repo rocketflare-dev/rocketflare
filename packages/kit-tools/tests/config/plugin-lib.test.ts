@@ -40,6 +40,7 @@ import {
   isVendored,
   jsonKeyLine,
   nextPluginMigrationTag,
+  normaliseBarrel,
   PLUGIN_MANIFEST_FILE,
   parsePluginRequirement,
   pluginIdProblem,
@@ -280,6 +281,58 @@ describe('the barrel writer', () => {
       }
     }
   )
+
+  it('leaves every REAL barrel as it is: each is already as the writer writes it', () => {
+    for (const kind of BARREL_KINDS) {
+      const real = read(BARRELS[kind].file)
+      expect(normaliseBarrel(real, kind), BARRELS[kind].file).toBe(real)
+    }
+  })
+
+  it('re-writes an `export *` barrel as the writer would: no blank line it never writes, sorted', () => {
+    const header = '/**\n * The schema barrel.\n */\n'
+    const written = addBarrelLine(
+      addBarrelLine(`${header}export {}\n`, 'schema', 'zebras'),
+      'schema',
+      'orders'
+    )
+    expect(written).toBe(
+      `${header}export * from './orders/db/schema'\nexport * from './zebras/db/schema'\n`
+    )
+    // A blank line after the header, the lines out of order and a blank line at the end: what a
+    // line re-pointed in place and then sorted by a formatter leaves.
+    const stray = `${header}\nexport * from './zebras/db/schema'\nexport * from './orders/db/schema'\n\n`
+    expect(normaliseBarrel(stray, 'schema')).toBe(written)
+    expect(normaliseBarrel(written, 'schema')).toBe(written)
+    // With no plugin left, the module marker is what stays.
+    expect(normaliseBarrel(`${header}\n\n`, 'schema')).toBe(`${header}export {}\n`)
+    // A barrel with no header comment is its lines alone.
+    expect(normaliseBarrel('export {}\n', 'worker')).toBe('export {}\n')
+    expect(
+      normaliseBarrel(
+        "\nexport * from './zebras/db/schema'\nexport * from './orders/db/schema'\n",
+        'schema'
+      )
+    ).toBe("export * from './orders/db/schema'\nexport * from './zebras/db/schema'\n")
+  })
+
+  it('re-writes a tuple barrel as the writer would: imports and tuple sorted, one blank line', () => {
+    const written = addBarrelLine(
+      addBarrelLine(fixtureBarrel, 'server', 'zebras'),
+      'server',
+      'orders'
+    )
+    const stray = written
+      .replace("import { ordersServer } from './orders'\n", '')
+      .replace(
+        "import { zebrasServer } from './zebras'",
+        "import { zebrasServer } from './zebras'\nimport { ordersServer } from './orders'"
+      )
+      .replace('[ordersServer, zebrasServer]', '[zebrasServer, ordersServer]')
+      .replace('\n\n', '\n\n\n')
+    expect(stray).not.toBe(written)
+    expect(normaliseBarrel(stray, 'server')).toBe(written)
+  })
 
   it('writes one `export *` into the schema barrel and no tuple entry', () => {
     expect(barrelLines('schema', 'orders')).toEqual(["export * from './orders/db/schema'"])

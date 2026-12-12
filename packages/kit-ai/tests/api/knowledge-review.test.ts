@@ -20,6 +20,7 @@ import {
   factReviewResponseSchema,
   knowledgeReviewListSchema,
 } from '@rocketflare/kit-contracts/ai/knowledge-facts'
+import { runsAheadOfRolloutIn } from '@rocketflare/kit-contracts/registry/roles'
 import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import {
   createTestEnv,
@@ -118,11 +119,18 @@ beforeAll(async () => {
 
 describe('the gate and the guards', () => {
   it('is a 404 feature_disabled for a tenant without the flag', async () => {
+    // Asked as the highest role the app does not run ahead of rollout (`aheadOfRollout` on its
+    // role contracts; none in the kit, so the owner there): one in that cohort sees the flag.
+    const ahead = (role: string) => runsAheadOfRolloutIn(contracts.roles, role)
+    const darkRole = (['owner', 'admin', 'member'] as const).find(role => !ahead(role)) ?? 'member'
     const dark = await createTestTenant(db)
-    const someone = await person(dark.id, 'owner')
+    const someone = await person(dark.id, darkRole)
     const res = await get('/api/knowledge/review', someone)
     expect(res.status).toBe(404)
     expect(await json(res)).toMatchObject({ statusCode: 404, code: 'feature_disabled' })
+    if (ahead('owner')) {
+      expect((await get('/api/knowledge/review', await person(dark.id, 'owner'))).status).toBe(200)
+    }
   })
 
   it('is a 401 without a session', async () => {

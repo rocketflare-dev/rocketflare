@@ -62,6 +62,8 @@ export type {
   ProvenanceWork,
   TabConfig,
   Toast,
+  ToastAction,
+  ToastOptions,
   ToastType,
   VisibilityModalProps,
 } from '@rocketflare/kit-ui/components/shared'

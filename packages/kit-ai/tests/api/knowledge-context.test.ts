@@ -13,10 +13,13 @@ import {
   contextualizeBackfillResponseSchema,
   documentFacetsSchema,
 } from '@rocketflare/kit-contracts/ai/embeddings'
+import { runsAheadOfRolloutIn } from '@rocketflare/kit-contracts/registry/roles'
 import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import type { JobContext } from '@rocketflare/kit-core/jobs/internal/consumer'
 import { buildJobEnvelope } from '@rocketflare/kit-core/jobs/internal/producer'
+import { kitRoles, withAppRoles } from '@rocketflare/kit-core/permissions/internal'
 import { systemActor } from '@rocketflare/kit-core/permissions/internal/system-actor'
+import { createKitCoreUnit } from '@rocketflare/kit-core/unit'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import {
   createTestEnv,
@@ -39,6 +42,7 @@ import { contracts } from '@rocketflare/shared/contracts'
 import type { JobEnvelope } from '@rocketflare/shared/jobs'
 import { and, asc, eq, sql } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createApp } from '@/api/index'
 import { loadConfig } from '@/config'
 import { aiUsage } from '@/db/schema'
 import { kit } from '@/kit'
@@ -103,8 +107,20 @@ beforeEach(() => {
   state.client = null
 })
 
-async function world(options: { flag?: boolean } = {}) {
-  const { user, tenant } = await createTestTenantWithUser(db, 'owner')
+/**
+ * A role the app runs ahead of rollout (`aheadOfRollout` on its role contracts; none in the kit)
+ * sees the flag on without it. "Without the flag" is asked as the highest role outside that cohort:
+ * the owner in the kit.
+ */
+const aheadOfRollout = (role: string) => runsAheadOfRolloutIn(contracts.roles, role)
+const DARK_ROLE =
+  (['owner', 'admin', 'member'] as const).find(role => !aheadOfRollout(role)) ?? 'member'
+
+async function world(options: { flag?: boolean; role?: 'owner' | 'admin' | 'member' } = {}) {
+  const { user, tenant } = await createTestTenantWithUser(
+    db,
+    options.role ?? (options.flag === false ? DARK_ROLE : 'owner')
+  )
   if (options.flag !== false) {
     await setTenantOverride(db, contracts, 'knowledge-context', tenant.id, true, user.id)
   }
@@ -410,12 +426,35 @@ describe('POST /api/ai/documents/contextualize', () => {
     expect(await facets(off.cookie)).toBe(0)
   })
 
+  // Asked as an owner (a member is the 403 below) of an app that runs no one ahead of rollout: the
+  // app's own units and role contracts with `aheadOfRollout` emptied, which the session reads its
+  // cohort from. In the kit that is the app itself; in an app whose cohort holds every role that may
+  // contextualise, it is the only owner left to ask.
+  const noCohortApp = createApp(
+    kit.units.map(unit =>
+      unit.id === KIT_UNIT_IDS.core
+        ? createKitCoreUnit(withAppRoles(kitRoles, { ...kit.contracts.roles, aheadOfRollout: [] }))
+        : unit
+    ) as never
+  )
   it('is a 404 feature_disabled without the flag', async () => {
-    const w = await world({ flag: false })
-    const res = await post(w.cookie)
+    const w = await world({ flag: false, role: 'owner' })
+    const res = await request(
+      '/api/ai/documents/contextualize',
+      { method: 'POST', headers: w.cookie },
+      { env, app: noCohortApp }
+    )
     expect(res.status).toBe(404)
     expect(await json(res)).toMatchObject({ statusCode: 404, code: 'feature_disabled' })
   })
+
+  it.skipIf(!aheadOfRollout('owner'))(
+    'lets an owner the app runs ahead of rollout past the flag',
+    async () => {
+      const res = await post((await world({ flag: false, role: 'owner' })).cookie)
+      expect(await json(res)).not.toMatchObject({ code: 'feature_disabled' })
+    }
+  )
 
   it('is a 403 for a member and a 401 without a session', async () => {
     const w = await world()

@@ -195,6 +195,13 @@
     box-shadow: none;
   }
 
+  /* `SearchInput` draws its own clear button; the browser's on a `type="search"` field would be a
+     second × beside it. */
+  .search-input-field::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
   /* Elevation is declared ONCE per surface, as `--shadow-panel` (an offset, blurred shadow in
      light, `none` in dark where the panel is raised by lightness). A panel never also has a
      border: a component that needs an edge uses `.surface-inset` or a divider instead. */
