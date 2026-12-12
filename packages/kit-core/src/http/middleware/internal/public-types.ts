@@ -24,8 +24,9 @@ export interface PluginPublicMountOptions {
   rateLimit?: { max: number; windowSeconds: number } | false
   /**
    * Replaces the global 1 MB body cap for everything beneath this prefix, whatever the content
-   * type (JSON, `application/x-www-form-urlencoded`, `application/scim+json`…). At most
-   * `MAX_PUBLIC_MOUNT_BODY_BYTES` (10 MB) — the config test refuses more, the host clamps.
+   * type (JSON, `application/x-www-form-urlencoded`, `application/scim+json`…). At most the
+   * app's `PUBLIC_BODY_MAX_BYTES` (10 MiB by default) — the config test refuses more, the host
+   * clamps.
    */
   bodyLimitBytes?: number
 }
@@ -42,7 +43,7 @@ export type PluginPublicMount = readonly [string, MountedRouter, PluginPublicMou
 export interface PublicSiteFormPath {
   /** Exact path, e.g. `/forms/contact`. POST only. */
   path: string
-  /** Own body cap. At most `MAX_PUBLIC_MOUNT_BODY_BYTES`; default 64 KiB. */
+  /** Own body cap. At most the app's `PUBLIC_BODY_MAX_BYTES` (10 MiB by default); default 64 KiB. */
   bodyLimitBytes?: number
   /** Per-IP window; own bucket. Default `PUBLIC_MOUNT_RATE_LIMIT`. */
   rateLimit?: { max: number; windowSeconds: number }

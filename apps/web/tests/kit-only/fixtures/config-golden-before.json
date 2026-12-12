@@ -85,6 +85,7 @@
     "OTEL_EXPORTER_OTLP_HEADERS",
     "OTEL_EXPORTER_OTLP_PROTOCOL",
     "PREVIEW_DATABASE_URL",
+    "PUBLIC_BODY_MAX_BYTES",
     "R2_ACCESS_KEY_ID",
     "R2_ACCOUNT_ID",
     "R2_SECRET_ACCESS_KEY",
@@ -149,6 +150,7 @@
     "OIDC_SCOPES": "openid email profile",
     "OIDC_SESSION_MAX_AGE_DAYS": 7,
     "OIDC_TRUST_EMAIL": false,
+    "PUBLIC_BODY_MAX_BYTES": 10485760,
     "RELEASE_VERSION": "dev",
     "SIGNUP_MODE": "invite_only",
     "TENANCY_MODE": "multi",
@@ -341,6 +343,7 @@
       "OTEL_EXPORTER_OTLP_HEADERS": "x-a=1,x-b=2",
       "OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf",
       "PREVIEW_DATABASE_URL": "postgres://u:p@preview.example.org/app",
+      "PUBLIC_BODY_MAX_BYTES": 20971520,
       "R2_ACCESS_KEY_ID": "akid",
       "R2_ACCOUNT_ID": "acct",
       "R2_SECRET_ACCESS_KEY": "secret",
@@ -428,6 +431,7 @@
         "OIDC_SCOPES": "openid email profile",
         "OIDC_SESSION_MAX_AGE_DAYS": 7,
         "OIDC_TRUST_EMAIL": false,
+        "PUBLIC_BODY_MAX_BYTES": 10485760,
         "R2_ACCOUNT_ID": {
           "$undefined": true
         },
@@ -497,6 +501,7 @@
         "OIDC_SESSION_MAX_AGE_DAYS": 7,
         "OIDC_TRUST_EMAIL": false,
         "PREVIEW_DATABASE_URL": "postgres://u:p@preview.example.org/app",
+        "PUBLIC_BODY_MAX_BYTES": 10485760,
         "R2_ACCOUNT_ID": {
           "$undefined": true
         },
@@ -579,6 +584,7 @@
         "OIDC_SCOPES": "openid email profile",
         "OIDC_SESSION_MAX_AGE_DAYS": 7,
         "OIDC_TRUST_EMAIL": false,
+        "PUBLIC_BODY_MAX_BYTES": 10485760,
         "R2_ACCOUNT_ID": {
           "$undefined": true
         },
@@ -648,6 +654,7 @@
         "OIDC_SESSION_MAX_AGE_DAYS": 7,
         "OIDC_TRUST_EMAIL": false,
         "PREVIEW_DATABASE_URL": "postgres://u:p@preview.example.org/app",
+        "PUBLIC_BODY_MAX_BYTES": 10485760,
         "R2_ACCOUNT_ID": {
           "$undefined": true
         },
@@ -717,6 +724,7 @@
       "OIDC_SCOPES": "openid email profile",
       "OIDC_SESSION_MAX_AGE_DAYS": 7,
       "OIDC_TRUST_EMAIL": false,
+      "PUBLIC_BODY_MAX_BYTES": 10485760,
       "RELEASE_VERSION": "dev",
       "SIGNUP_MODE": "invite_only",
       "TENANCY_MODE": "multi",
@@ -1144,6 +1152,11 @@
     "PREVIEW_DATABASE_URL": {
       "ok": {
         "PREVIEW_DATABASE_URL": "postgres://u:p@preview.example.org/app"
+      }
+    },
+    "PUBLIC_BODY_MAX_BYTES": {
+      "ok": {
+        "PUBLIC_BODY_MAX_BYTES": 20971520
       }
     },
     "R2_ACCESS_KEY_ID": {
@@ -2241,6 +2254,12 @@
         }
       }
     },
+    "PUBLIC_BODY_MAX_BYTES=''": {
+      "ok": {}
+    },
+    "PUBLIC_BODY_MAX_BYTES='  '": {
+      "ok": {}
+    },
     "R2_ACCESS_KEY_ID=''": {
       "ok": {
         "R2_ACCESS_KEY_ID": {
@@ -2490,6 +2509,7 @@
         "OIDC_SCOPES": "openid email profile",
         "OIDC_SESSION_MAX_AGE_DAYS": 7,
         "OIDC_TRUST_EMAIL": false,
+        "PUBLIC_BODY_MAX_BYTES": 10485760,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
@@ -2549,6 +2569,7 @@
         "OIDC_SCOPES": "openid email profile",
         "OIDC_SESSION_MAX_AGE_DAYS": 7,
         "OIDC_TRUST_EMAIL": false,
+        "PUBLIC_BODY_MAX_BYTES": 10485760,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
@@ -3401,6 +3422,7 @@
         "OIDC_SCOPES": "openid email profile",
         "OIDC_SESSION_MAX_AGE_DAYS": 7,
         "OIDC_TRUST_EMAIL": false,
+        "PUBLIC_BODY_MAX_BYTES": 10485760,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
@@ -3551,6 +3573,7 @@
         "OIDC_SCOPES": "openid email profile",
         "OIDC_SESSION_MAX_AGE_DAYS": 7,
         "OIDC_TRUST_EMAIL": false,
+        "PUBLIC_BODY_MAX_BYTES": 10485760,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
@@ -3610,6 +3633,7 @@
         "OIDC_SCOPES": "openid email profile",
         "OIDC_SESSION_MAX_AGE_DAYS": 7,
         "OIDC_TRUST_EMAIL": false,
+        "PUBLIC_BODY_MAX_BYTES": 10485760,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
@@ -5008,6 +5032,7 @@
         "OIDC_SCOPES": "openid email profile",
         "OIDC_SESSION_MAX_AGE_DAYS": 7,
         "OIDC_TRUST_EMAIL": false,
+        "PUBLIC_BODY_MAX_BYTES": 10485760,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
@@ -5067,6 +5092,7 @@
         "OIDC_SCOPES": "openid email profile",
         "OIDC_SESSION_MAX_AGE_DAYS": 7,
         "OIDC_TRUST_EMAIL": false,
+        "PUBLIC_BODY_MAX_BYTES": 10485760,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
@@ -5165,6 +5191,7 @@
         "OIDC_SCOPES": "openid email profile",
         "OIDC_SESSION_MAX_AGE_DAYS": 7,
         "OIDC_TRUST_EMAIL": false,
+        "PUBLIC_BODY_MAX_BYTES": 10485760,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
@@ -5224,6 +5251,7 @@
         "OIDC_SCOPES": "openid email profile",
         "OIDC_SESSION_MAX_AGE_DAYS": 7,
         "OIDC_TRUST_EMAIL": false,
+        "PUBLIC_BODY_MAX_BYTES": 10485760,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
@@ -5595,6 +5623,7 @@
         "OIDC_SCOPES": "openid email profile",
         "OIDC_SESSION_MAX_AGE_DAYS": 7,
         "OIDC_TRUST_EMAIL": false,
+        "PUBLIC_BODY_MAX_BYTES": 10485760,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
@@ -5849,6 +5878,7 @@
         "OIDC_SCOPES": "openid email profile",
         "OIDC_SESSION_MAX_AGE_DAYS": 7,
         "OIDC_TRUST_EMAIL": false,
+        "PUBLIC_BODY_MAX_BYTES": 10485760,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
@@ -5908,6 +5938,7 @@
         "OIDC_SCOPES": "openid email profile",
         "OIDC_SESSION_MAX_AGE_DAYS": 7,
         "OIDC_TRUST_EMAIL": true,
+        "PUBLIC_BODY_MAX_BYTES": 10485760,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
@@ -6040,6 +6071,45 @@
             "path": ["PREVIEW_DATABASE_URL"],
             "code": "invalid_type",
             "message": "Invalid input: expected string, received object"
+          }
+        ]
+      }
+    },
+    "PUBLIC_BODY_MAX_BYTES=<number 0>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - PUBLIC_BODY_MAX_BYTES: Too small: expected number to be >0",
+        "issues": [
+          {
+            "path": ["PUBLIC_BODY_MAX_BYTES"],
+            "code": "too_small",
+            "message": "Too small: expected number to be >0"
+          }
+        ]
+      }
+    },
+    "PUBLIC_BODY_MAX_BYTES=<object>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - PUBLIC_BODY_MAX_BYTES: Invalid input: expected number, received NaN",
+        "issues": [
+          {
+            "path": ["PUBLIC_BODY_MAX_BYTES"],
+            "code": "invalid_type",
+            "message": "Invalid input: expected number, received NaN"
+          }
+        ]
+      }
+    },
+    "PUBLIC_BODY_MAX_BYTES=\"0\"": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - PUBLIC_BODY_MAX_BYTES: Too small: expected number to be >0",
+        "issues": [
+          {
+            "path": ["PUBLIC_BODY_MAX_BYTES"],
+            "code": "too_small",
+            "message": "Too small: expected number to be >0"
           }
         ]
       }
@@ -6266,6 +6336,7 @@
         "OIDC_SCOPES": "openid email profile",
         "OIDC_SESSION_MAX_AGE_DAYS": 7,
         "OIDC_TRUST_EMAIL": false,
+        "PUBLIC_BODY_MAX_BYTES": 10485760,
         "RELEASE_VERSION": "dev",
         "RERANK_MIN_SCORE": 0,
         "SIGNUP_MODE": "invite_only",

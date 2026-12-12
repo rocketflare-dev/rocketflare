@@ -4147,7 +4147,9 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   window in a bucket named after the prefix — default 120 / 60 s, `rateLimit: false` to opt out
   (a webhook sender with fixed IPs that batches), a no-op without `RATE_LIMIT_KV` like every kit
   limit — and the body cap, chosen at middleware step 5 before any parsing: 1 MB unless the
-  mount declares `bodyLimitBytes` (≤ 10 MB; the config test refuses more), which then replaces
+  mount declares `bodyLimitBytes` (≤ the app's host ceiling, `PUBLIC_BODY_MAX_BYTES`: 10 MiB unless
+  the app's `src/config.ts` or the var raises it; the config test refuses more and the host clamps
+  to it), which then replaces
   it beneath that prefix for every content type, so a ~200 KB SAML form POST or a SCIM bulk body
   is neither refused nor unbounded. Both are the optional third tuple element,
   `[prefix, router, { rateLimit?, bodyLimitBytes? }]`; a path is throttled by the longest public
@@ -4193,7 +4195,7 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   then serve it once more while a fresh read runs in `waitUntil` (up to 30× the age; older is
   awaited): the generation read leaves the hot path, and a publish shows within about that window. A cacheable request reaches the router without `Cookie` or `Authorization`, so a cached site is anonymous. Only a 200 with no `Set-Cookie`, and with no `Vary` beyond `Accept-Encoding` and the `cache.variantHeaders` of a request that has a variant, is stored, and HEAD is
   served from the GET entry. A form POST bypasses the cache and has its own body limit (default
-  64 KiB, at most `MAX_PUBLIC_MOUNT_BODY_BYTES`) and rate-limit bucket. Two plugins claiming one
+  64 KiB, at most the app's `PUBLIC_BODY_MAX_BYTES`) and rate-limit bucket. Two plugins claiming one
   host, or a claim on `APP_URL`'s host, fail the gate (`publicSiteIssues`); at runtime the claim is
   ignored and logged. A site host always gets the strict public CSP from
   `packages/kit-core/src/http/middleware/security-headers.ts`, on hits and misses alike: no script, frame, connection or

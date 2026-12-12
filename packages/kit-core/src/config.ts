@@ -26,6 +26,7 @@ import {
   optionalSecret,
   optionalString,
 } from './config/internal/vars'
+import { MAX_PUBLIC_MOUNT_BODY_BYTES } from './http/middleware/body-limit'
 import type { Mailer } from './platform/types'
 
 export const LOG_LEVELS = ['trace', 'debug', 'info', 'warn', 'error', 'fatal', 'silent'] as const
@@ -49,6 +50,11 @@ export interface CoreConfigDefaults {
   readonly APP_NAME: string
   /** `EMAIL_FROM` when the env sets none. */
   readonly EMAIL_FROM: string
+  /**
+   * `PUBLIC_BODY_MAX_BYTES` when the env sets none: the host ceiling on a public mount's or a public
+   * site form's body. Absent, 10 MiB (`MAX_PUBLIC_MOUNT_BODY_BYTES`).
+   */
+  readonly PUBLIC_BODY_MAX_BYTES?: number
   /**
    * The roles an issuer's role may map to (`OIDC_ROLE_MAP`): the app's (`contracts.roles`,
    * `idpRoleSchema`), so an added role is mappable and an unregistered one is refused when the
@@ -168,6 +174,15 @@ const coreShape = (defaults: CoreConfigDefaults) => ({
   INVITATION_EMAILS_PER_USER_PER_DAY: optionalPositiveInt(500),
   /** Invitation emails one tenant may queue per UTC day, whoever sends them (429 above it). */
   INVITATION_EMAILS_PER_TENANT_PER_DAY: optionalPositiveInt(1000),
+  /**
+   * The host ceiling on an unauthenticated public body, in bytes: a plugin public mount's
+   * `bodyLimitBytes` and a public site form's are clamped to it (413 above), and the app's plugin
+   * test refuses a declaration above it. The app's default (`coreConfig({ PUBLIC_BODY_MAX_BYTES })`),
+   * else 10 MiB (`MAX_PUBLIC_MOUNT_BODY_BYTES`, `http/middleware/body-limit.ts`).
+   */
+  PUBLIC_BODY_MAX_BYTES: optionalPositiveInt(
+    defaults.PUBLIC_BODY_MAX_BYTES ?? MAX_PUBLIC_MOUNT_BODY_BYTES
+  ),
   /**
    * Layer 1: the feature keys this deployment ships AT ALL. Only consulted for a flag whose
    * registry entry sets `environmentGated` — everything else is decided by the rollout state in the

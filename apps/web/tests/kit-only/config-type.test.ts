@@ -6,7 +6,8 @@
  * its own. Two members were added since, on purpose: `APP_SLUG` (the app's machine name, which the
  * jobs queue and the API-key prefix derive from) `EMAIL_SENDER` (0.52.0: the deployment's
  * email sender), `NO_INDEX` (1.0: ask search engines not to index the app) and
- * `ALLOWED_EMAIL_DOMAINS` (1.0: the email domains that may sign in).
+ * `ALLOWED_EMAIL_DOMAINS` (1.0: the email domains that may sign in), and `PUBLIC_BODY_MAX_BYTES`
+ * (the host ceiling on a public body, the app's to raise).
  *
  * `OIDC_ROLE_MAP`'s value is the app's roles an issuer may map to (`IdpAppRole`), so an app role
  * added the documented way (`APP_ROLES`, docs/ROLES.md §5) widens it. The member is pinned to that
@@ -88,6 +89,7 @@ interface AppConfigBefore {
   INTERNAL_DISPATCH_SECRET?: string | undefined
   OBSERVABILITY_CAPTURE_CONTENT: boolean
   OBSERVABILITY_PRESET?: 'langfuse' | 'phoenix' | 'generic' | undefined
+  PUBLIC_BODY_MAX_BYTES: number
   OBSERVABILITY_SPAN_RETENTION_DAYS: number
   OBSERVABILITY_TRACE_URL?: string | undefined
   OIDC_ADMIT_CLAIM?: string | undefined

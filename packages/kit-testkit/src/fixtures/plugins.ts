@@ -252,12 +252,14 @@ export function uploadTargetIssues(
  * The guards a public mount may declare (`PluginPublicMount`'s third element). `rateLimit` is
  * `false` or two positive integers — a zero `max` would refuse everything, and a fractional one
  * reads as a limit it does not enforce; `bodyLimitBytes` is a positive integer no larger than
- * `MAX_PUBLIC_MOUNT_BODY_BYTES`, so no plugin can make an unauthenticated prefix unbounded.
+ * `ceiling` — the app's `PUBLIC_BODY_MAX_BYTES` (`loadConfig(env)`), 10 MiB when not handed one
+ * (`MAX_PUBLIC_MOUNT_BODY_BYTES`) — so no plugin can make an unauthenticated prefix unbounded.
  */
 export function publicMountOptionIssues(
   id: string,
   prefix: string,
-  options: PluginPublicMountOptions | undefined
+  options: PluginPublicMountOptions | undefined,
+  ceiling: number = MAX_PUBLIC_MOUNT_BODY_BYTES
 ): string[] {
   if (options === undefined) return []
   const at = `${id}: public mount '${prefix}'`
@@ -273,10 +275,8 @@ export function publicMountOptionIssues(
   if (bodyLimitBytes !== undefined) {
     if (!positiveInt(bodyLimitBytes)) {
       issues.push(`${at}: bodyLimitBytes must be a positive integer`)
-    } else if (bodyLimitBytes > MAX_PUBLIC_MOUNT_BODY_BYTES) {
-      issues.push(
-        `${at}: bodyLimitBytes ${bodyLimitBytes} exceeds the ${MAX_PUBLIC_MOUNT_BODY_BYTES}-byte ceiling`
-      )
+    } else if (bodyLimitBytes > ceiling) {
+      issues.push(`${at}: bodyLimitBytes ${bodyLimitBytes} exceeds the ${ceiling}-byte ceiling`)
     }
   }
   return issues
@@ -395,9 +395,14 @@ export function publicSiteClaims(
 /**
  * What a plugin's public hosts must obey. A host is lowercase DNS with no port, claimed by one
  * plugin only and never the app's own. A form path is exact and absolute, with the same guards as
- * a public mount. A CSP source may not reopen what the public policy closes (`isForbiddenCspSource`).
+ * a public mount (under `ceiling`, the app's `PUBLIC_BODY_MAX_BYTES`). A CSP source may not reopen
+ * what the public policy closes (`isForbiddenCspSource`).
  */
-export function publicSiteIssues(claims: readonly PublicSiteClaim[], appHost?: string): string[] {
+export function publicSiteIssues(
+  claims: readonly PublicSiteClaim[],
+  appHost?: string,
+  ceiling: number = MAX_PUBLIC_MOUNT_BODY_BYTES
+): string[] {
   const issues: string[] = []
   const owner = new Map<string, string>()
   for (const { id, hosts, forms, csp } of claims) {
@@ -415,10 +420,12 @@ export function publicSiteIssues(claims: readonly PublicSiteClaim[], appHost?: s
         issues.push(`${id}: public site form path '${form.path}' must be an exact absolute path`)
       }
       issues.push(
-        ...publicMountOptionIssues(id, form.path, {
-          rateLimit: form.rateLimit,
-          bodyLimitBytes: form.bodyLimitBytes,
-        })
+        ...publicMountOptionIssues(
+          id,
+          form.path,
+          { rateLimit: form.rateLimit, bodyLimitBytes: form.bodyLimitBytes },
+          ceiling
+        )
       )
     }
     for (const [index, declared] of (csp ?? []).entries()) {
