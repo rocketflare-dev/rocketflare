@@ -248,6 +248,11 @@ kit-ui's `streams/internal/websocketStore.ts` (written by `streams/internal/webs
   (a registry, a callback) as a prop
 - Check `components/shared/` before writing a modal, empty state, toast, pagination control or
   section panel
+- **A header never cuts anything off.** `PageHeader`'s title wraps at every width. Its badges and
+  actions are rows of their own that drop under the title when there is no room, so pass several as
+  a fragment, letting each wrap. `SectionPanel` keeps its actions at the right end the same way
+  and takes an `id` for a `#fragment`. `SearchInput` reports a trimmed search, reports at once on
+  blur, and takes `inputRef`
 - **A surface somebody is asked to ACT on is a page, not a modal** (own route and lazy chunk, no
   `role="dialog"`): the decision panel pinned ABOVE the content, **focus lands on its heading and
   never on the destructive button**, a non-approver sees one sentence rather than a disabled

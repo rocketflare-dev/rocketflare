@@ -394,7 +394,7 @@
     "kit-sdk/./ui-kit#ProvenanceQuote": { "kind": "function", "tier": "public", "hash": "66ecf660499c", "refs": [] },
     "kit-sdk/./ui-kit#ProvenanceSource": { "kind": "interface", "tier": "public", "hash": "8e200f9ff3d1", "refs": ["DocumentStatus"] },
     "kit-sdk/./ui-kit#ProvenanceWork": { "kind": "interface", "tier": "public", "hash": "09ff12daae47", "refs": [] },
-    "kit-sdk/./ui-kit#SearchInput": { "kind": "function", "tier": "public", "hash": "2de1b404b81d", "refs": [] },
+    "kit-sdk/./ui-kit#SearchInput": { "kind": "function", "tier": "public", "hash": "546421ec1389", "refs": [] },
     "kit-sdk/./ui-kit#SectionPanel": { "kind": "function", "tier": "public", "hash": "5472586dfa77", "refs": [] },
     "kit-sdk/./ui-kit#SectionPanelSkeleton": { "kind": "function", "tier": "public", "hash": "98b608530d79", "refs": [] },
     "kit-sdk/./ui-kit#SettingInput": { "kind": "function", "tier": "public", "hash": "08090ee55cb6", "refs": [] },

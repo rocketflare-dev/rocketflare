@@ -192,7 +192,7 @@
     "kit-ui/./components/shared#ProvenanceWork": { "kind": "interface", "tier": "public", "hash": "09ff12daae47", "refs": [] },
     "kit-ui/./components/shared#RunsChart": { "kind": "function", "tier": "public", "hash": "a8914653ba69", "refs": ["RunsChartProps"] },
     "kit-ui/./components/shared#RunsChartProps": { "kind": "interface", "tier": "public", "hash": "e0ef9a85f592", "refs": ["ChartDay","ChartSeries"] },
-    "kit-ui/./components/shared#SearchInput": { "kind": "function", "tier": "public", "hash": "2de1b404b81d", "refs": [] },
+    "kit-ui/./components/shared#SearchInput": { "kind": "function", "tier": "public", "hash": "546421ec1389", "refs": [] },
     "kit-ui/./components/shared#SectionPanel": { "kind": "function", "tier": "public", "hash": "5472586dfa77", "refs": [] },
     "kit-ui/./components/shared#SectionPanelSkeleton": { "kind": "function", "tier": "public", "hash": "98b608530d79", "refs": [] },
     "kit-ui/./components/shared#SettingInput": { "kind": "function", "tier": "public", "hash": "08090ee55cb6", "refs": [] },
