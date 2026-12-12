@@ -276,7 +276,8 @@ kit-ui's `streams/internal/websocketStore.ts` (written by `streams/internal/webs
   a first visit, and for Home's lazy sections beyond it; a plugin's share and its chunk are not
   counted, nor the stylesheet). In an app a ceiling crossed is a **warning** (the build passes and
   prints it: look at what reached start-up, then trim it or raise the ceiling with the reason in the
-  commit); in the kit repository it fails. It fails everywhere on a start-up module only a lazy
+  commit), and so is a view naming a module the build no longer contains (point it at the page or drop
+  it); in the kit repository both fail. It fails everywhere on a start-up module only a lazy
   import reaches, on a plugin's module in the entry chunk, and on a second copy of a shared library
   among the bundle's modules. One copy is held at resolution too: a
   library the app and a UI package share (`UI_SHARED_LIBRARIES`, `packages/kit-tools/src/repository/source-roots.mjs`)

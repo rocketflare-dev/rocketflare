@@ -395,6 +395,24 @@ describe('check-ui-bundle: the start-up budget', () => {
       'view home names apps/web/src/ui/pages/gone.ts, which the build does not contain',
     ])
   })
+
+  it('only warns of a view naming a missing module in an app (budget: warn)', () => {
+    const dist = build(
+      entry,
+      { [entry]: 'shell' },
+      {
+        budget: {
+          startUp: null,
+          views: { home: { modules: ['src/ui/pages/gone.ts'], jsGzipBytes: 1 } },
+        },
+      }
+    )
+    const warnings: string[] = []
+    expect(checkUiBundle(dist, { budget: 'warn', warnings })).toEqual([])
+    expect(warnings).toEqual([
+      'view home names apps/web/src/ui/pages/gone.ts, which the build does not contain',
+    ])
+  })
 })
 
 describe('check-ui-bundle: nothing misplaced at start', () => {

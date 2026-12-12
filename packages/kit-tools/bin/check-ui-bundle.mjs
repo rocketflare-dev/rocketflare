@@ -289,8 +289,9 @@ export function checkUiBundle(dist, { runPage = true, budget = 'fail', warnings 
   }
   // A ceiling crossed is a problem in the kit repository and a warning in an app (`budget`): the
   // ceilings are the app's to set, and a few hundred bytes over one is a prompt to look, not a
-  // broken build. What is misplaced (a lazy-only module at start, a plugin in the entry, a second
-  // copy of a library) stays a problem everywhere.
+  // broken build. A view naming a module the build lacks is the budget's own entry gone stale (the
+  // app moved or removed the page), so it follows the ceilings. What is misplaced (a lazy-only
+  // module at start, a plugin in the entry, a second copy of a library) stays a problem everywhere.
   const overBudget = budget === 'warn' ? warnings : problems
   const over = (label, measured, ceiling) => {
     if (!ceiling) return
@@ -319,7 +320,7 @@ export function checkUiBundle(dist, { runPage = true, budget = 'fail', warnings 
   }
   over('the start-up set (what index.html loads)', m.startUp, m.budget.startUp)
   for (const [name, view] of Object.entries(m.views)) {
-    if (view.problem) problems.push(view.problem)
+    if (view.problem) overBudget.push(view.problem)
     else over(`the ${name} view, beyond the start-up set,`, view, m.budget.views[name])
   }
   return problems
@@ -366,7 +367,9 @@ if (isEntry(import.meta.url)) {
   for (const l of describeUiBundle(measureUiBundle(DIST))) console.log(`  ${l}`)
   for (const w of warnings) {
     console.log(
-      `  ⚠ ${w}: the ceiling is this app's (startUp / views in apps/web/vite.config.ts). Look at what reached start-up before raising it with a reason`
+      w.startsWith('view ')
+        ? `  ⚠ ${w}: the view is this app's (views in apps/web/vite.config.ts). Point it at the page's module, or remove it`
+        : `  ⚠ ${w}: the ceiling is this app's (startUp / views in apps/web/vite.config.ts). Look at what reached start-up before raising it with a reason`
     )
   }
 }
