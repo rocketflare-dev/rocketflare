@@ -7,6 +7,11 @@ copy of the kit forward without recreating anything its owner deleted.
 If you are running a copy: `pnpm kit:upgrade` tells you which of these you are missing. The 0.x
 notes are on the [`0.52` branch](https://github.com/rocketflare-dev/rocketflare/tree/0.52/docs/upgrades).
 
+## 1.3.0 — 2026-12-12
+
+The relay works on Cloudflare: its POST reaches the Worker through `run_worker_first`, and the gate admits a queue consumer's self-call by its host (#418), so an app adds two patterns to both tomls. Domains reach more of the kit through public entries: foreign keys to `files` and `agent_runs`, stored documents, UI lent along a `dependsOn` edge, `ctx.answerAgentRun` and `ctx.cancelAgentRun`, agents behind a feature flag, `AiError` from `@rocketflare/kit-sdk/ai`, and test kit entries for uploads, agent tools and the agent Workflow. Also: route conformance follows the tenancy mode, a sub-hourly domain cron and a UI bundle over its ceiling warn in an app instead of failing, and the replant carries brand, theme, plugins and tests more faithfully.
+[Porting note](docs/upgrades/1.3.0.md).
+
 ## 1.2.1 — 2026-12-11
 
 Fixes from the first replants and upgrades of real apps: `pnpm kit:upgrade --held <path> --reason "…" [--resolved]` records a held file resolved by hand, so its next merge starts from the right release, and a merge that would declare a name twice is held instead of written. The replant refuses a stale `main`, keeps an app's own `LICENSE` (the kit's MIT notice beside it), passes parity on a release that adds tables, rebases moved guidance links and names the release it plants.

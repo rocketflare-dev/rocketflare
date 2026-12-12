@@ -1,6 +1,6 @@
 ---
 version: unreleased
-previous: 1.2.1
+previous: 1.3.0
 date: null
 breaking: false
 migrations: []
