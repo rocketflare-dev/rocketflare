@@ -303,4 +303,15 @@ on `DEV_PORT`, default 3000), **upgrade the plugins** (step 6),
 - **Never write a resource id into a wrangler toml.**
 - **Never add an example's files the report skipped**, unless the person asks for that example.
 - **Never squash several releases into one commit.**
+- **Never weaken or delete a test to make the gate pass.** A failing test is evidence. An
+  app-written test is deleted only when a kit package test asserts the exact case (named in the
+  commit), or when it guards nothing (it always passes, asserts only a mock, or repeats another);
+  a security, tenancy or permission test only when the exact kit case is named. List every
+  deletion in the commit.
+- **A number the kit chose never fails the app.** Kit budgets warn in an app and kit defaults are
+  the app's to change (`docs/CONCEPTS.md` §13.6); only a real platform limit fails. A release
+  check that fails the app over either is a kit defect: report it, never raise the app's number
+  or restyle the app.
+- **Adapt the app to the release's idiom** rather than add kit surface for old code; a real gap
+  is an edit to the package file, reported.
 - `rm -rf .upgrade` is always safe: it is a cache.

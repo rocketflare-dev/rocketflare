@@ -15,6 +15,14 @@ push. It is the judge: a gentler check (Biome without `--error-on-warnings`, one
 typecheck) passes what it fails. `typecheck` regenerates `apps/web/worker-configuration.d.ts`:
 commit it if it changed.
 
+In an app, a budget the kit chose (bundle sizes, contrast, chunk discipline, design-lint bans)
+warns and never fails the gate; only a real platform limit (Cloudflare's) fails. The kit
+repository is strict about its own numbers, in kit-only tests (`docs/CONCEPTS.md` §13.6).
+
+Kit rules are guides: where a rule's letter costs real work for no gain, take the pragmatic fix
+and record the exception (the reason, beside the code or in the commit). Never loosen the rule
+itself to make a case fit.
+
 ## Style and TypeScript
 
 - Biome (`biome.json`): `pnpm lint:fix` before fixing by hand; a warning fails `pnpm lint`.
