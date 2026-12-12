@@ -30,19 +30,34 @@ the release: `status` prints it, and every command `next` prints names it in ful
    has, a seam, or the app's own file. The guard pauses the first edit to a package file once;
    read its note, then make the edit again (`kit:verify` lists it). The app's own files are the
    app's to change: an item may thread `ctx.units` through the app's own seed or reset code, or move
-   its file handling to `ctx.storage()`, when 1.x asks for it.
+   its file handling to `ctx.storage()`, when 1.x asks for it. A kit gap (1.x has no public way to
+   do what the app needs) is such an edit too: its note names the gap, its diff stays whole so it
+   can go upstream unchanged, and its test goes in the package's own tests. Never reshape the
+   app's code around a gap without saying so.
 3. **Never weaken or delete a test** to make it pass. A failing test is evidence: find whose item
-   it is, and carry its intent.
+   it is, and carry its intent. A test that pins a kit default is narrowed to what the kit
+   promises, and reported; one for a feature "1.x removed" is checked against kit main first
+   ([loop.md](loop.md), `test-*`).
 4. **Never push.** Never open a PR, never deploy.
 5. **The gate is the judge.** Run every check the way `pnpm gate` runs it (its Biome flags,
    `pnpm typecheck` (every package's script), the whole suite under its project): a check that
    passes another way proves nothing at `finish`.
 6. **Never touch the app's own checkout** (its files, branches, `.dev.vars`) or any database but
    the worktree's own local or test one. The live database is the person's (`finish` prints how).
-7. **Record what you improvised.** Every step this skill or an item did not cover (a command you
+   When `apps/web/.env.test` takes the test port from a variable (`${TEST_DB_PORT:-<default>}`),
+   export it and assert it in every shell before `done`, `pnpm test`, the gate or `finish`
+   (`export TEST_DB_PORT=<port> && [ "$TEST_DB_PORT" = <port> ] || exit 1`): the committed
+   default may be another server on this machine.
+7. **Never hand-edit a generated file** (the plugin barrels, `public-functions.json`, the
+   migration journal, a plugin's `release.json`, the lock files): run the command that writes it.
+   The guard's refusal names it (`pnpm plugin add|remove`, `pnpm plugin export`, `pnpm
+   db:generate`; `done` writes `public-functions.json`). When no command writes what you need,
+   the gap is the command's: report it (**Blocked**, below) and, once the person agrees, close it
+   in the command as a kit gap (rule 2), never in the file.
+8. **Record what you improvised.** Every step this skill or an item did not cover (a command you
    had to guess, a workaround, a check you added) is a gap: say it in the item's note as you go,
    and keep a running list outside the worktree for the report (Finish).
-8. **Stop at an item boundary** when asked, or when the session must end: close or set aside the
+9. **Stop at an item boundary** when asked, or when the session must end: close or set aside the
    item in hand, then say in one line where it stopped (`stopped after <id>; <n> open; next:
    <id>`).
 
@@ -183,6 +198,11 @@ its diff, its commit or its tests. One question, answerable with a choice. An it
 now but needs no owner: `--deferred "<reason>"`. Once answered, or once it can be done,
 `next --id <id>` takes it back (open again, so a single `done` or a batch closes it).
 
+**Blocked** (a command fails in a way no item explains, the tool, the kit or this skill looks
+wrong, or you would have to guess a command): stop, and patch nothing around it. Report the exact
+command, its output, the ways out with the one you recommend, and what is uncommitted (`git
+status`), so the person can fix the cause and you resume where you stopped.
+
 ## Resume
 
 A new session: `status <worktree>`, then `next <worktree>`. An item left `doing` is shown again
@@ -208,7 +228,7 @@ items set aside or left for the owner, the test database's name, and the person'
 review, the database step on a branch of production, staging, the hand-over `git merge -s ours`).
 Run none of those yourself.
 
-**Then add what you improvised** (rule 7) to the report as a section of its own, `## Improvised`,
+**Then add what you improvised** (rule 8) to the report as a section of its own, `## Improvised`,
 one line per gap (what was missing, what you did), and commit it: `finish` writes the report
 whole, so add it after.
 
