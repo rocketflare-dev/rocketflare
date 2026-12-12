@@ -9,6 +9,7 @@
     "kit-platform-cloudflare/./database#DatabaseBindings": { "kind": "interface", "tier": "public", "hash": "dcb50585a714", "refs": [] },
     "kit-platform-cloudflare/./database#cloudflareDatabase": { "kind": "function", "tier": "public", "hash": "2f6ae63fa02e", "refs": ["DatabaseBindings","DatabaseEnv","DatabaseHandle","DatabaseSchema"] },
     "kit-platform-cloudflare/./database#cloudflareDatabaseEnv": { "kind": "function", "tier": "public", "hash": "6e4e09825965", "refs": ["DatabaseBindings","DatabaseEnv"] },
+    "kit-platform-cloudflare/./dispatch#DISPATCH_HOST": { "kind": "const", "tier": "public", "hash": "1828073d2d01", "refs": [] },
     "kit-platform-cloudflare/./dispatch#DISPATCH_PATH": { "kind": "const", "tier": "public", "hash": "34ec159856f8", "refs": [] },
     "kit-platform-cloudflare/./dispatch#DISPATCH_SECRET_HEADER": { "kind": "const", "tier": "public", "hash": "806d1df73f52", "refs": [] },
     "kit-platform-cloudflare/./dispatch#DispatchBindings": { "kind": "interface", "tier": "public", "hash": "74415bb38489", "refs": [] },

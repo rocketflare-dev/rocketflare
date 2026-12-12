@@ -25,7 +25,9 @@
     "/.well-known/oauth-authorization-server",
     "/.well-known/oauth-authorization-server/*",
     "/.well-known/openid-configuration",
-    "/.well-known/openid-configuration/*"
+    "/.well-known/openid-configuration/*",
+    "/__internal",
+    "/__internal/*"
   ],
   "routes": [
     "ALL /cdn-cgi/*",

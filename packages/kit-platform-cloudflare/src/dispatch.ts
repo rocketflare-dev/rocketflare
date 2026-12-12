@@ -15,9 +15,10 @@
  * - `withInternalDispatch(host, fetch)` wraps the Worker's `fetch` (`worker.ts`) and answers that
  *   path BEFORE the Hono app, so no middleware, CORS or auth sees it. It admits a request only when
  *   its `x-internal-dispatch` header equals the secret (compared in constant time, over SHA-256
- *   digests) AND it has no `request.cf` (a service-binding call has none; a request from the
- *   internet always does). Anything else is handed to the app unchanged, which answers it as it
- *   answers any unknown path: a refused request cannot be told from a path that does not exist.
+ *   digests) AND its URL's host is `DISPATCH_HOST`. A request from the internet carries a hostname
+ *   routed to the Worker, never a `.internal` one. `request.cf` proves nothing: a queue consumer's
+ *   self-call carries it (#418). Anything else is handed to the app unchanged, which answers it as
+ *   it answers any unknown path: a refused request cannot be told from a path that does not exist.
  *
  * The admitted request runs kit-core's own `runJob` / `dispatchScheduled`, never `platform.dispatch`
  * again, so a relayed message is never relayed twice.
@@ -34,6 +35,9 @@ import { invocationOf } from './internal/invocation'
 
 /** The route the relay posts to. Answered by `withInternalDispatch`, never by the app. */
 export const DISPATCH_PATH = '/__internal/dispatch'
+
+/** The relay's host: `.internal` is reserved, so only a call over a binding carries it. */
+export const DISPATCH_HOST = 'dispatch.internal'
 
 /** The header carrying `INTERNAL_DISPATCH_SECRET`. */
 export const DISPATCH_SECRET_HEADER = 'x-internal-dispatch'
@@ -60,8 +64,8 @@ export function cloudflareDispatch(
   const secret = config.INTERNAL_DISPATCH_SECRET
   if (!worker || !secret) return null
   const post = async (body: DispatchBody): Promise<unknown> => {
-    // The host is never read: a service binding reaches the Worker whatever the URL names.
-    const res = await worker.fetch(`https://dispatch.internal${DISPATCH_PATH}`, {
+    // A service binding reaches the Worker whatever the URL names; the gate reads the host.
+    const res = await worker.fetch(`https://${DISPATCH_HOST}${DISPATCH_PATH}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', [DISPATCH_SECRET_HEADER]: secret },
       body: JSON.stringify(body),
@@ -109,11 +113,11 @@ function dispatchBodyOf(value: unknown): DispatchBody | null {
 }
 
 /**
- * Whether `request` may run relayed work: no `request.cf` (only a service-binding call lacks it)
- * and the secret header equal to the configured secret. No secret configured admits nothing.
+ * Whether `request` may run relayed work: the relay's host, and the secret header equal to the
+ * configured secret. No secret configured admits nothing.
  */
 async function admitsDispatch(request: Request, secret: string | undefined): Promise<boolean> {
-  if ((request as { cf?: unknown }).cf !== undefined) return false
+  if (new URL(request.url).hostname !== DISPATCH_HOST) return false
   const given = request.headers.get(DISPATCH_SECRET_HEADER)
   if (!secret || given === null) return false
   // Digests first: equal lengths whatever was sent, so the compare's time says nothing.

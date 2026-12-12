@@ -87,8 +87,13 @@ a `fetch`, never RPC or a named entrypoint, because placement ignores both. The 
 in front of the Hono app (kit-platform-cloudflare's `dispatch.ts`, wrapped around `fetch` in
 `src/worker.ts`): no middleware, CORS or auth sees it, and it admits a request only with the
 `INTERNAL_DISPATCH_SECRET` Worker secret in its `x-internal-dispatch` header (compared in constant
-time) and no `request.cf`, which only a service-binding call lacks. Anything else gets exactly the
-answer an unknown path gets. `pnpm provision secrets <env>` generates and puts the secret; without
+time) on the relay's own host, `dispatch.internal`. A request from the internet always names a
+hostname routed to the Worker, and `.internal` is reserved, so none can carry it. `request.cf`
+proves nothing: a queue consumer's self-call carries it. Anything else gets exactly the
+answer an unknown path gets. The path must be in `[assets] run_worker_first` (`"/__internal"`,
+`"/__internal/*"`, both tomls): a service-binding request goes through the asset router like any
+other, and the router answers a POST to a path it owns with 405, so without them every relayed job
+and tick fails. `pnpm provision secrets <env>` generates and puts the secret; without
 it, or without the binding, the work runs in the consumer as before. Workflow steps are not
 relayed (the probe saw them near the database).
 

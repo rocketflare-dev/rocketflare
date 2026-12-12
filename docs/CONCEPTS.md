@@ -1079,8 +1079,11 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   with the backoff) and touches no message, and the consumer hands it to the platform's relay,
   `platform.dispatch` (`Dispatcher`), when there is one: on Cloudflare a `POST
   /__internal/dispatch` to the Worker's own entry over the `SELF` service binding, answered before
-  the Hono app and admitted only with `INTERNAL_DISPATCH_SECRET` and no `request.cf`
-  (`packages/kit-platform-cloudflare/src/dispatch.ts`). The consumer runs a batch's messages at
+  the Hono app and admitted only with `INTERNAL_DISPATCH_SECRET` on the relay's own host,
+  `dispatch.internal` (`packages/kit-platform-cloudflare/src/dispatch.ts`). `request.cf` is no
+  sign of the internet: a queue consumer's self-call carries it (#418). `/__internal` is in `run_worker_first`
+  (`workerFirstPatternsOf`) but not an API prefix: the asset router would answer the relay's POST
+  with 405, and a refused request still gets the catch-all's answer. The consumer runs a batch's messages at
   once and applies each verdict; a relay that fails is a retry. A cron tick goes the same way
   (`relayScheduled`). No `SELF` binding or no secret (tests, plain Node, `testPlatform`) = the work
   runs in-process. It works under a region hint (the one `pnpm provision neon` writes), as

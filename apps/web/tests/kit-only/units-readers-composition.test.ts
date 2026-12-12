@@ -8,7 +8,8 @@
  * more `ALL /*` after the security headers), `example-hr`'s policy search tool (its rows in
  * the tool lists, the inventory and the egress report), and each mount's middleware registered on
  * `prefix/*` alone (Hono's `/x/*` matches `/x` too, so the bare `ALL /x` twin ran it twice), and
- * the example-feature mount given as a loader (one `ALL /api/example-feature/*` for its routes).
+ * the example-feature mount given as a loader (one `ALL /api/example-feature/*` for its routes),
+ * and the relay's `/__internal` in the worker-first patterns (#418).
  */
 
 import { readFileSync } from 'node:fs'

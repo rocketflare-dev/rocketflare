@@ -82,8 +82,10 @@ and `not_found_handling = "single-page-application"` answers anything it treats 
 an `<object>`/`<iframe>` embed and an `<a download>` click are navigations too — so a server prefix
 missing from `run_worker_first` is silently served the app shell for exactly those requests. No test
 of the Hono app can see this (they never reach the asset router), so the list is derived from
-`apiPrefixes(units)` (`packages/kit-core/src/http/api-prefixes.ts`) and `wrangler-parity.test.ts` asserts both tomls
-equal it. Add a top-level route prefix → add it there. While a plugin declares `publicSites` the
+`apiPrefixes(units)` plus `/__internal`, the relay's (`workerFirstPatternsOf`,
+`packages/kit-core/src/http/api-prefixes.ts`), and `wrangler-parity.test.ts` asserts both tomls
+equal it. A service-binding request goes through the asset router too, which answers a POST to a
+path it owns with 405. Add a top-level route prefix → add it there. While a plugin declares `publicSites` the
 value is `["/*", "!/assets/*", "!/site-assets/*"]` and `not_found_handling` is `"none"` instead (a
 miss under either prefix is a 404, never the shell): the catch-all in `api/index.ts` fetches the
 shell for a navigation. `apps/web/tests/config/wrangler-parity.test.ts` enforces

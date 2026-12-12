@@ -10,7 +10,7 @@
  *    navigations too — so without `run_worker_first` these routes are silently served the app shell
  *    for exactly those requests. That is invisible to the test suite, which drives the Hono app
  *    directly and never goes near the asset router, so `wrangler-parity.test.ts` asserts the tomls
- *    mirror this list instead.
+ *    mirror this list, plus {@link INTERNAL_PATH_PREFIX}, instead.
  *
  * `/ws` is the realtime upgrade; `/mcp` is the MCP server; `/oauth` and the three OAuth discovery
  * documents are its authorization server (the consent PAGE is the SPA's `/consent`, outside them). The analytics plugin adds `/cubejs-api`.
@@ -107,10 +107,21 @@ export function workerFirstPatterns(
   return hasPublicSites ? [...PUBLIC_SITES_WORKER_FIRST] : prefixes.flatMap(p => [p, `${p}/*`])
 }
 
-/** `run_worker_first` for this unit list: its prefixes, or every path when one serves sites. */
+/**
+ * The Worker's internal routes: the relay's `POST /__internal/dispatch` (kit-platform-cloudflare's
+ * `DISPATCH_PATH`), reached over the `SELF` service binding. Worker-first, because the asset router
+ * answers a POST it owns with 405 before `fetch` runs; never an API prefix, so a request the relay's
+ * gate refuses gets the catch-all's answer, the same as every other path under it.
+ */
+const INTERNAL_PATH_PREFIX = '/__internal'
+
+/**
+ * `run_worker_first` for this unit list: its prefixes and {@link INTERNAL_PATH_PREFIX}, or every
+ * path when one serves sites.
+ */
 export function workerFirstPatternsOf(units: readonly CoreUnit[]): string[] {
   return workerFirstPatterns(
-    apiPrefixes(units),
+    [...apiPrefixes(units), INTERNAL_PATH_PREFIX],
     units.some(p => p.publicSites)
   )
 }
