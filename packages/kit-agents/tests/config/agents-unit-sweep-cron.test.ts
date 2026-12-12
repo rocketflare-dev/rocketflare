@@ -1,9 +1,26 @@
+import type { PromptDefinition } from '@rocketflare/kit-contracts/ai/prompts'
 import { describe, expect, it } from 'vitest'
-import { createAgentDirectory } from '../../src/definition'
-import { createKitAgentsUnit, DEFAULT_AGENT_SWEEP_CRON } from '../../src/unit'
+import { type AnyAgentDefinition, createAgentDirectory } from '../../src/definition'
+import {
+  createKitAgentsUnit as createUnit,
+  DEFAULT_AGENT_SWEEP_CRON,
+  type KitAgentsUnitOptions,
+} from '../../src/unit'
 
-const agents = createAgentDirectory({})
+const agents = createAgentDirectory<AnyAgentDefinition>({})
 const names = (tasks: readonly { name: string }[] | undefined) => (tasks ?? []).map(t => t.name)
+
+/** The unit's crons, read by any expression: the sweep's key is the app's choice. */
+const createKitAgentsUnit = (
+  directory: typeof agents,
+  prompts: Readonly<Record<string, PromptDefinition>> = {},
+  options: KitAgentsUnitOptions = {}
+) => ({
+  scheduledTasks: createUnit(directory, prompts, options).scheduledTasks as Record<
+    string,
+    readonly { name: string }[]
+  >,
+})
 
 describe('createKitAgentsUnit({ sweepCron })', () => {
   it('sweeps hourly at :16 by default, beside the nightly prunes', () => {
