@@ -3992,7 +3992,8 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   core and every plugin), each tool's `egress` and the trifecta, a multipart route's body cap,
   table names (no other plugin, domain or the kit defining one), routes (a mount under `/api/<id>`,
   `/api/hooks/<id>` or the plugin's own `apiPrefixes`, clear of the kit's prefixes and every other
-  plugin's) and event names. Each finding names file, line and exact edit. It runs
+  plugin's; a declared outside mount is exempt from the namespace, never from a collision, and is
+  listed as a warning — "Outside mounts", below) and event names. Each finding names file, line and exact edit. It runs
   where a finding can still be acted on: at the end of `plugin add|upgrade --apply` (exit 8 when
   the tree it wrote fails), in the plugin's own CI (`plugin-ci.yml`) and in `kit.yml` — not in an
   app's `pnpm gate`, whose `pnpm -r typecheck` covers the plugin package as well.
@@ -4035,7 +4036,9 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   `ServerPlugin` / `UiPlugin`, and the barrel lines import them (`barrelTarget`). Their types hold
   every authed mount to `/api/<id>` or below and every public one to `/api/hooks/<id>`, and refuse
   an empty assembly; the same is checked when the unit is read, with a prefix or page the engine
-  and the scaffold both claim. A router whose paths an outside specification fixes (a protocol)
+  and the scaffold both claim. A path another party fixes below `/api` (a vendor's webhook URL) is
+  an `outsideMounts` entry instead, an exact path with a reason ("Outside mounts", below), which
+  `withRoutes` joins after the engine's own. A router whose paths an outside specification fixes (a protocol)
   stays in the engine's own `mounts`. With an assembly the engine imports NO scaffold file: the
   boundary check fails one that does (`engine-imports-scaffold`, `units.mjs`, run by `plugin check`
   and `tests/config/units.test.ts`), the assembly being the one file allowed to import both halves.
@@ -4169,6 +4172,30 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   `[prefix, router, { rateLimit?, bodyLimitBytes? }]`; a path is throttled by the longest public
   prefix it falls under only. The router may be a loader, loaded once both guards let a request
   through (§10, "Worker startup").
+- **Outside mounts**: a unit — a plugin or an app domain — may mount routes at an exact path
+  below `/api` outside its own `/api/<id>` and `/api/hooks/<id>` when another party fixes the
+  path: a third-party webhook whose URL the vendor's console holds (`POST /api/<vendor>/webhook`),
+  a path an older client still calls. Declared, never by accident: `outsideMounts: [{ path,
+  router, access: 'public' | 'authed', reason }]` on the `ServerPlugin`, the `withRoutes`
+  assembly or `defineDomain` (types `UnitOutsideMount` / `PublicOutsideMount` /
+  `AuthedOutsideMount`, `@rocketflare/kit-sdk/plugin-types`). The host puts each in the table
+  it already has (`packages/kit-core/src/http/outside-mounts.ts`), so it is protected as a mount
+  inside the prefix is: a **public** one joins the public mounts — before the authed table, no
+  session, the same per-IP rate limit and body cap (`rateLimit`, `bodyLimitBytes` on the entry),
+  stamped with its unit so `publicCtx(c).requireOn` reads that unit's kill switch, and its handler
+  proves the caller as a public mount's does (the provider's HMAC); an **authed** one joins the
+  units' authed mounts — `authMiddleware`, the unit's stamp and door (who may open it, its kill
+  switch), then its optional `gate` (`requireFeature(...)`). `createApp` refuses, naming the unit
+  and the path (`assertOutsideMounts`): a path that is not exact and safe (segments of letters,
+  digits, `-`, `_`, `.`, `~`; no wildcard, parameter, `.` segment or trailing `/`), no reason, a
+  path inside the unit's own prefix or under `/api/hooks` (those have their slots), and any
+  overlap — on it, below it or above it, ignoring case — with a kit route below `/api`, another
+  unit's `/api/<id>` or declared mounts, or another outside path. They stay visible:
+  `pnpm plugin check` and `tests/config/units.test.ts` list each as a `warn`
+  (`<unit>:unit-outside-mount:<file>:<line>`) naming the unit, the path, its access and the
+  reason, and never fail on one; `tests/config/plugins.test.ts` keeps refusing a public mount
+  outside `/api/hooks/<id>` that is not declared so. Being under `/api`, it needs no
+  `apiPrefixes` entry and no toml edit.
 - **Mounts loaded on first use**: in `mounts`, `publicMounts` and `publicSites.router` a router
   may be given as a loader, `() => import('./api/routes').then(m => m.router)`: the routes and what
   only they import cost nothing at Worker startup, and answer as an eager mount does (§10, "Worker
@@ -4783,6 +4810,10 @@ on the client IP — a sender behind a shared egress shares one bucket; `verifyS
 expires, so a plugin whose callback must run once records that itself; an ingested document's
 upsert reads the previous row before writing, so two racing re-ingests of a FILE may leave one
 replaced original behind in R2; nothing validates what a plugin skill says — a stale command in a SKILL.md is caught only by reading it.
+An outside mount's collision with the kit's routes is refused when the app is built, not by
+`plugin check` (which sees only the plugins' declared claims), and the kit's list of its own
+routes below `/api` lives in the app's `api/index.ts` (`KIT_API_PATHS`), so a core route an app
+adds there by hand is covered only if it joins `CORE_MOUNTS`.
 The catalogue reads only the two published repositories (a third-party plugin is installed by URL
 and listed nowhere; `PLUGIN_CATALOGUES` replaces the list but does not extend it), describes a
 plugin from its README until manifests carry a `description`, lists only each repository's newest
@@ -5098,7 +5129,10 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
 - **One domain per feature, everything named from its id**: each feature of the app is its own
   domain, and everything it registers starts with that id — job types and events `<id>.x`, mounts
   under `/api/<id>`, query-key roots `<id>:…`, tables from its prefix (the config test checks the
-  names; the boundary check the tables). A domain imports only its own folders, the declared kit
+  names; the boundary check the tables). A route whose path another party fixes is the one
+  exception, and a declared one: `defineDomain({ outsideMounts: [{ path, router, access, reason }]
+  })` mounts it at that exact path below `/api`, public or behind auth and the domain's door, and
+  the units check lists it as a warning (§16, "Outside mounts"). A domain imports only its own folders, the declared kit
   entries, `packages/shared/src`, and, along a `dependsOn` edge, another domain's `public.ts` (or,
   from its own `ui/` folder, the other's `ui/public.ts`) or a plugin's published entries.
 - **Code two domains share** has one home per kind. Server code (a query, a rule, a calculation

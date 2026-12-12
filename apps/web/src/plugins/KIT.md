@@ -23,7 +23,9 @@ then the app's). **The engine imports no scaffold file**; `plugin check` fails o
 Composition runs the other way, through the scaffold's assembly files: `server.ts`
 (`withRoutes`, `@rocketflare/kit-sdk/assembly`) and `ui.ts` (`withPages`,
 `@rocketflare/kit-sdk/ui-wiring`). A mount outside `/api/<id>` (public: `/api/hooks/<id>`) does
-not compile. A protocol router (paths fixed by an outside specification) stays in the engine's own
+not compile; a path another party fixes (a vendor's webhook URL) is an `outsideMounts` entry, an
+exact path below `/api` with `access` and a `reason`, which the app checks when it is built and
+`plugin check` lists as a warning (`docs/CONCEPTS.md` §16, "Outside mounts"). A protocol router (paths fixed by an outside specification) stays in the engine's own
 `mounts`. Edit a package file directly when no seam fits: `kit:verify` lists it and `plugin
 upgrade` merges it.
 
@@ -72,7 +74,8 @@ The id is `^[a-z][a-z0-9-]*$`, never contains `rocketflare` (the rename rewrites
 filename or `api`, and everything carries it. Tables are prefixed with the id's first
 hyphen-separated segment (`example-feature` → `example_*`; no two installed plugins may declare one
 table name); job types `<id>.verb`; CASL subjects; prompt, agent and feature keys; query-key roots
-`<id>:…`; `/api/<id>`; public routes `/api/hooks/<id>`; the CLI command `<id>`; skills `<id>` /
+`<id>:…`; `/api/<id>`; public routes `/api/hooks/<id>` (a path another party fixes: a declared
+outside mount); the CLI command `<id>`; skills `<id>` /
 `<id>-<what>`; AG-UI CUSTOM events `<id>.`. **Never `kit.`**, the core namespace.
 
 The server slots are `.claude/rules/kit/plugin-server.md`; the UI's are
