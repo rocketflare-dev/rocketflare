@@ -14,7 +14,26 @@
  * hide. A half-described input is worse than a JSON blob, because it reads as complete.
  */
 import type { JsonSchema } from '@rocketflare/kit-contracts/ai/interrupts'
-import { fieldsFromJsonSchema } from './fields/internal/schemaFields'
+import { type FieldSpec, fieldsFromJsonSchema } from './fields/internal/schemaFields'
+
+/**
+ * Words for enum values, by field name, then value: `{ target: { executive_summary: 'Executive
+ * summary' } }`. A JSON Schema enum carries no labels, so a page that knows what a value means
+ * hands them in. Only a value the field's own enum offers is replaced; anything else is shown as is.
+ */
+export type InputValueLabels = Readonly<Record<string, Readonly<Record<string, string>>>>
+
+function enumValueLabel(
+  field: FieldSpec,
+  value: unknown,
+  valueLabels: InputValueLabels | undefined
+): string | undefined {
+  const labels =
+    valueLabels && Object.hasOwn(valueLabels, field.name) ? valueLabels[field.name] : undefined
+  if (!labels || field.type !== 'select' || typeof value !== 'string') return undefined
+  if (!field.options?.some(option => option.value === value)) return undefined
+  return Object.hasOwn(labels, value) ? labels[value] : undefined
+}
 
 /** Past this a value is clipped behind a "Show more"; `research-topic`'s question is the case. */
 export const INPUT_VALUE_PREVIEW_CHARS = 240
@@ -57,7 +76,8 @@ export function jsonText(value: unknown): string {
 
 export function summariseInput(
   input: unknown,
-  schema: JsonSchema | null | undefined
+  schema: JsonSchema | null | undefined,
+  valueLabels?: InputValueLabels
 ): InputSummary {
   const record = asRecord(input)
   if (input === null || input === undefined || (record && Object.keys(record).length === 0)) {
@@ -75,7 +95,8 @@ export function summariseInput(
   return {
     kind: 'fields',
     values: fields.map(field => {
-      const text = display(record[field.name])
+      const raw = record[field.name]
+      const text = enumValueLabel(field, raw, valueLabels) ?? display(raw)
       return {
         name: field.name,
         label: field.label,

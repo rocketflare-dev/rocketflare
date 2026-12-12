@@ -14,17 +14,30 @@
 import { ChevronDownIcon, ChevronRightIcon } from '@heroicons/react/24/outline'
 import type { JsonSchema } from '@rocketflare/kit-contracts/ai/interrupts'
 import { useMemo, useState } from 'react'
-import { INPUT_VALUE_PREVIEW_CHARS, type InputValue, summariseInput } from './inputSummary'
+import {
+  INPUT_VALUE_PREVIEW_CHARS,
+  type InputValue,
+  type InputValueLabels,
+  summariseInput,
+} from './inputSummary'
+
+export type { InputValueLabels } from './inputSummary'
 
 export function RunInputSummary({
   input,
   schema,
+  valueLabels,
 }: {
   input: unknown
   /** The agent's own `inputJsonSchema`; absent (or out of the closed set) → the JSON fallback. */
   schema?: JsonSchema | null
+  /** Words for enum values the page knows (`InputValueLabels`); keep the object stable. */
+  valueLabels?: InputValueLabels
 }) {
-  const summary = useMemo(() => summariseInput(input, schema), [input, schema])
+  const summary = useMemo(
+    () => summariseInput(input, schema, valueLabels),
+    [input, schema, valueLabels]
+  )
   if (summary.kind === 'empty') return null
 
   return (
