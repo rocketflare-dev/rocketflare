@@ -22,8 +22,9 @@
 import type { Actions, Subjects } from '@rocketflare/kit-contracts/registry/permissions'
 import type { RegisteredObjectBucket } from '@rocketflare/kit-contracts/registry/registry'
 import type { z } from 'zod'
+import type { AccessScope } from './access'
 import type { RequestCtx } from './http'
-import type { PluginBindings, StorageService } from './types'
+import type { Database, PluginBindings, StorageService } from './types'
 
 /**
  * A document a unit stores itself — bytes it holds (a mailbox attachment, a generated PDF), or an
@@ -88,6 +89,17 @@ export interface PluginConfirmedUpload {
   bucket: RegisteredObjectBucket
 }
 
+/** A unit target's `owner` (kit-core's `FileOwner`, with the app's database). */
+export interface PluginFileOwner {
+  /**
+   * May this reader open the record the file belongs to? `false` answers the same 404 as no file
+   * at all; an orphan (the record gone, the row left) must answer `false`.
+   */
+  canRead(db: Database, scope: AccessScope, fileId: string): Promise<boolean>
+  /** A direct delete is a 409 with this message and code. */
+  deleteRefusal: { message: string; code: string }
+}
+
 export interface PluginUploadTarget<F = unknown> {
   /** `<pluginId>.<name>` — what the client sends as `target`. */
   id: string
@@ -113,6 +125,17 @@ export interface PluginUploadTarget<F = unknown> {
   contentTypes?: readonly string[]
   /** Validates the request's `fields`; omitted = `fields` must be absent or empty. */
   fields?: z.ZodType<F>
+  /**
+   * Set when the files this target stores belong to a record of the unit's own (a domain's
+   * attachments), as kit-core's `documents` target's do. `confirm` then records each file's `files`
+   * row with `scope: <this target's id>` (`recordStoredFile`), and the kit's file service asks this
+   * owner about such a row. A reader `canRead` refuses gets the same 404 as no file, on
+   * `GET /api/files/:id` and `DELETE /api/files/:id` alike. A reader it admits is served on GET,
+   * and gets a 409 with `deleteRefusal` on DELETE (delete the owning record, through the unit's
+   * own route, instead). `canRead` answering `false` for everyone leaves the unit's own route as
+   * the only way to the bytes.
+   */
+  owner?: PluginFileOwner
   prepare?(ctx: RequestCtx, input: PluginUploadPrepareInput<F>): Promise<PluginUploadPrepared>
   confirm(
     ctx: RequestCtx,

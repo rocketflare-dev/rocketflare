@@ -12,6 +12,7 @@
  */
 
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
+import { asAppDatabase } from '@rocketflare/kit-core/db/client'
 import { tenantStoragePrefix } from '@rocketflare/kit-core/files/internal/storage'
 import {
   FILES_BINDING,
@@ -50,8 +51,16 @@ export function adaptPluginUploadTarget(
 ): UploadTarget {
   const binding = declared.bucket?.binding ?? FILES_BINDING
   const fieldsSchema: ZodType | undefined = declared.fields
+  const owner = declared.owner
   return {
     id: declared.id,
+    // The declared owner, handed the app's database as every unit callback is.
+    ...(owner && {
+      owner: {
+        canRead: (db, scope, fileId) => owner.canRead(asAppDatabase(db), scope, fileId),
+        deleteRefusal: owner.deleteRefusal,
+      },
+    }),
     binding,
     bucketName: c =>
       declared.bucket ? declared.bucket.name(c.env) : c.get('config').FILES_BUCKET_NAME,

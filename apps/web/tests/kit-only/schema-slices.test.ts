@@ -80,7 +80,8 @@ interface Before {
 
 /**
  * Names the barrel gained after the split, on purpose: kit-agents' SQL supplements, which the
- * migrator reads from the composed schema, and kit-core's email outbox (#389).
+ * migrator reads from the composed schema, kit-core's email outbox (#389), and the type of a
+ * `files` row's scope (a kit scope or a unit target's id).
  */
 const ADDED_SINCE = new Set([
   'AGENTS_SQL_SUPPLEMENTS const',
@@ -89,6 +90,7 @@ const ADDED_SINCE = new Set([
   'EmailOutboxRow type',
   'emailOutboxStatusEnum const',
   'NewEmailOutboxRow type',
+  'StoredFileScope type',
 ])
 
 /**

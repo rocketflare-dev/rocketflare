@@ -159,7 +159,12 @@ Paths below are under `apps/web/src/`; the reference plugin's engine is
   the response. The client is `api.upload('<id>.<name>', file, { fields })` (UI) /
   `upload('<id>.<name>', file, { fields })` (CLI). CONCEPTS §16. **A multipart route keeps the
   1 MB body cap** — a larger file is a 413 before the route's own `bodyLimit` runs (`pnpm plugin
-  check` warns: `upload-body-cap`); move it to `uploadTargets`.
+  check` warns: `upload-body-cap`); move it to `uploadTargets`. **Files that belong to a record
+  of the unit's own**: give the target an `owner` (`PluginFileOwner`: `canRead(db, scope, fileId)`,
+  `deleteRefusal`) and record each row in `confirm` with `recordStoredFile({ scope: <target id>,
+  … })`. `/api/files/:id` then answers 404 to a reader `canRead` refuses (GET and DELETE) and
+  `deleteRefusal`'s 409 to a DELETE by one it admits; the unit's own route deletes the record,
+  the bytes and the row.
 - **Storage is `ctx.storage()`** (keyed `tenants/<tenantId>/<id>/…`, so `tenant.purge` removes it),
   never `env.FILES` with a hand-built prefix.
 - **Knowledge goes through `ingestDocument` / `ingestDocumentFile`**, never a `documents` insert:

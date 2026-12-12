@@ -1354,10 +1354,14 @@ inbound email handler is still typed against Cloudflare's `ForwardableEmailMessa
   images); tenant-scoped read (another
   tenant's file is 404) with ETag/304; **only allowlisted types render inline, everything else is
   an attachment**. Uploaders can delete their own files, admins any. A document-owned file is 409
-  `owned_by_document`. Every one of those decisions — and the inline/attachment and framing
+  `owned_by_document` to a reader its document admits, and the same 404 as no file to one it is
+  hidden from (on DELETE as on GET, so a refusal never confirms the file exists). Every one of those decisions — and the inline/attachment and framing
   choice — is `packages/kit-core/src/files/files.ts` (`openFile`, `deleteFile`); the route only applies its answer.
   kit-core never names the documents table: the upload target named by a file's `scope` may carry
-  an `owner` (`FileOwner`), and kit-ai's `documents` target does. A scope no installed unit claims
+  an `owner` (`FileOwner`), and kit-ai's `documents` target does; a unit's own target may too
+  (`PluginUploadTarget.owner`, §16), its rows then carrying the target's id as their `scope`
+  (`StoredFileScope`: a kit scope or `<unit>.<name>`, a TypeScript type over the plain `text`
+  column, no migration). A scope no installed unit claims
   (an original left after knowledge was removed) reads as 404 and deletes by the ordinary rules.
 - **Framing is opt-in per response**: only a route that proved the type (`isEmbeddableMimeType`, PDF)
   sets `embeddable`, which relaxes `DENY` to `SAMEORIGIN` for that one response. It is set before
@@ -4404,7 +4408,12 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
     further check and may return `{ key?, contentType?, state? }`;
   - `confirm(ctx, { uploadId, key, filename, contentType, size, state, bucket, read() })` →
     `{ status?, body }`;
-  - optional `bucket: { binding, name(env) }`, which defaults to `FILES` and `FILES_BUCKET_NAME`.
+  - optional `bucket: { binding, name(env) }`, which defaults to `FILES` and `FILES_BUCKET_NAME`;
+  - optional `owner` (`PluginFileOwner { canRead(db, scope, fileId), deleteRefusal }`), for files
+    that belong to a record of the unit's own: `confirm` records each `files` row with the
+    target's id as its `scope` (`recordStoredFile`), and `/api/files/:id` asks the owner, as it
+    asks kit-ai's `documents` target (§6): 404 on GET and DELETE to a reader `canRead` refuses, the
+    owner's 409 on DELETE to one it admits. The unit's own route deletes the record and its file.
 
   The default key is `tenants/<t>/<plugin id>/<uploadId>-<name>`. A key of the plugin's own must
   sit under `tenants/<t>/<plugin id>/` and contain the `uploadId`, in plain path segments; any
