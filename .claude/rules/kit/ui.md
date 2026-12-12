@@ -66,6 +66,9 @@ a dependency of the app: install it in a scratch directory outside the repositor
 over the defaults below. `pnpm design:lint` checks what a heuristic can see (`packages/kit-tools/src/design/ui-lint.mjs`),
 and the guard reports it after every edit under `ui/**` or `plugins/*/ui/**`. An earned exception
 is `// ui-allow <rule>: <reason>` on the line above; an allow with no reason is itself a finding.
+In the kit repository a ban fails `design:lint` (exit 1). In an app every ban is a **warning**
+(a `⚠` line naming the rule, file:line, reason and fix; exit 0): the look is the app's, so new UI
+follows the rules, but a style the app chose is never forced to change.
 
 **The craft floor** — every screen, before it ships:
 
