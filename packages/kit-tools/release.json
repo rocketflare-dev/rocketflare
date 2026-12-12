@@ -1121,7 +1121,7 @@
     "kit-sdk": {
       "name": "@rocketflare/kit-sdk",
       "version": "1.3.0",
-      "digest": "f0fbb936e18742a2beeef351157cf77c93bda48ab6782f78399a6c89c5700a02",
+      "digest": "83907949243b0cdbf32e0dc3082b0c4a150241f5ff78eaa14a0ed5cb2975aebe",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1151,7 +1151,7 @@
         "src/emit.ts": "050693307930695cff378254f045196cda0816b568ccb9333f14ffbb2dfd99b9",
         "src/errors.ts": "1fb974293d80a9b4b594264b3165ce0f3ad1001b5f4f75e998af306480e979d5",
         "src/events.ts": "88ef0bf350e7db8af81535ebe6ffec5f1a1534d6d95783b5899b8896fe1ae87c",
-        "src/http.ts": "ef7cc8df054d2752cc08c72afeada2cafd203bf2cb5f98bf8b84c9997837ebf4",
+        "src/http.ts": "55f47c38d89a04b5054b89ef3d48a2d886eba29fe16678486b9e24a5cdf19a98",
         "src/identity.ts": "3e8866b27ace1c8f00fe384290946bde1353f44e6dad48f119d4f8b16e5bc0df",
         "src/jobs.ts": "df098e8ba7f074991d148a4102d127fb16800afb86031ae6d9765775bd762bed",
         "src/knowledge.ts": "ec882b0336acc1bc7f5761b747a547163b67e30a2cdf4ef6557356aff367c8ee",
@@ -1194,7 +1194,7 @@
         "tests/api/unit-ai-structured.test.ts": "71c2ac2206ab42a7f997c8c940645838b29767fc07b572723cc8ace63a5e9255",
         "tests/config/assembly.test.ts": "32f3fae4baf3cc86de7672ea502e1d7d94192109817f6e0fc044bd4a77dc347d",
         "tests/config/define-public-sql.test.ts": "ff4acec7d3aa92514202261fc839a1d594e04ea61aa93996012fae97826d7d12",
-        "tests/config/flow-cookie.test.ts": "b0518a1ec59799eef3da92d45d0001b6e2490d1ce447e22e637c79b2b273432f",
+        "tests/config/flow-cookie.test.ts": "d337d085b462de8a2d4a198d58778edaf00f02b962f86e6c77864c6b2f7a7ee4",
         "tests/config/kit-contexts-carry-actor.test.ts": "158ef74d9d5eede0e74513f2d34ee400170940a34a32f711b48d88479d51e038",
         "tests/config/knowledge-not-installed.test.ts": "9fdb7d752c4543e496e7986b7fd9d3d0083f9b83ca6b2e3c841f2757895ac876",
         "tests/config/plugin-context-platform.test.ts": "567539699ab3e53a51a75379e28c58c093a1b6de845e8a2c5b72e8b0640538b4",
@@ -1726,7 +1726,7 @@
     "kit-ui": {
       "name": "@rocketflare/kit-ui",
       "version": "1.3.0",
-      "digest": "49b6e294a0bd9978c2289127830d4e6d73543381d7c567168587ec126d6eca17",
+      "digest": "ecde048ba1ca49e0a53c34107fc2b50e371b795d28271b0fd811282dc113aaf2",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@heroicons/react": "2.2.0",
@@ -1836,7 +1836,7 @@
         "src/components/shared/SearchInput.tsx": "bf3c075c7a158b6fa7cb4913e37623c1005a4921e0a4d4cec0c8b1f973ff1f9d",
         "src/components/shared/SectionPanel.tsx": "94a51d3ea90db5e99178621f0c30511ea91cc62b9fb3e5e9b27af3cc2c40a07d",
         "src/components/shared/SettingRow.tsx": "38e8f0461c8cefd6a23b21074e36506ea94810f60cb69c529abaec7f3eea6c13",
-        "src/components/shared/Toast.tsx": "3ca13e6e4ecc0648bd6c82230a24219dfb28b1cd2ee727b5d64bbf131bc6aba2",
+        "src/components/shared/Toast.tsx": "375e6b8e08a9086b9a9b9ae227e55fbc32e0ca3a122d7c43cc0a6884e141709b",
         "src/components/shared/TrendLine.tsx": "89e98c9198dfec61c18bb8b1334af33ac4c75fa50561b41f73f15dc431171d7e",
         "src/components/shared/URLTabs.tsx": "368970cdf7386e82ca536a5b51c259bf14edb7fbca9e427df96d7cf36fe00693",
         "src/components/shared/VisibilityModal.tsx": "7cd6568df07836dfb89dc6503aac2a63f300ea56789a12dccf4fb8d0c674290f",
@@ -2001,7 +2001,7 @@
         "tests/ui/theme-fallback.test.tsx": "e6c426bc607b58f1cd851f9ceb2d4342590934091a524394019bd7ccb42f4416",
         "tests/ui/theme-toggle.test.tsx": "b7da5c9a8783ebc95be8092b9d9a0ab16748cc7579860393a3cf580b3f406b49",
         "tests/ui/toast-over-modal.test.tsx": "abeab43b761b698e9425744b71d71c7ab429e1f0e36ce50df12269d5e9e86d52",
-        "tests/ui/toast.test.tsx": "3eb4196caac3404b2cd1846d9d4b3d78f52de97e84c4d4d7730bfe2f12b4c261",
+        "tests/ui/toast.test.tsx": "c7ad28a8b48df022d9605dfcc457e703b8892a7943bfc7a00373cddf0fb40f45",
         "tests/ui/ui-contracts.test.tsx": "47b096d8c6d1e7794221cabb9bd10f68ebb64c9681bfc16bc06ef9c74903516d",
         "tests/ui/unit-chat-cards.test.tsx": "e1189cfab2f777f30414c04f4ac028e5088be0bcbd4d700ebae872d947790219",
         "tests/ui/unit-sections.test.tsx": "a8d206995d4cd6a52cd91f7ad50357126a1c1a483c6f92bd2d8a624587de8354",
