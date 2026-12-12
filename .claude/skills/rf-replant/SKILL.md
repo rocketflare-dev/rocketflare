@@ -37,7 +37,11 @@ the release: `status` prints it, and every command `next` prints names it in ful
 3. **Never weaken or delete a test** to make it pass. A failing test is evidence: find whose item
    it is, and carry its intent. A test that pins a kit default is narrowed to what the kit
    promises, and reported; one for a feature "1.x removed" is checked against kit main first
-   ([loop.md](loop.md), `test-*`).
+   ([loop.md](loop.md), `test-*`). The one exception is the deletion rule ([loop.md](loop.md),
+   "Deleting a test"). A test file the kit shipped into the app in 0.x is always deleted, at rung
+   obsolete, once the assertions the app added about its own behaviour have moved into an app test.
+   An app-written test is deleted only when a kit package test asserts the exact case, or when it
+   guards nothing. Every deletion is listed in the test accounting and the PR.
 4. **Never push.** Never open a PR, never deploy.
 5. **The gate is the judge.** Run every check the way `pnpm gate` runs it (its Biome flags,
    `pnpm typecheck` (every package's script), the whole suite under its project): a check that

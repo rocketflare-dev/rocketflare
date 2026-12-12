@@ -74,7 +74,10 @@ the rollback brought back a working 0.51.4.
    `SECURITY.md` the app changed (the kit's MIT notice kept in `LICENSES/kit-MIT.txt`), brand, theme,
    runtime names, hooks, CI, the app's units, the provenance file, and the app's own files.
 5. **Guidance, tests, rewrite, plugins**: the app's own text in its 1.x homes; its tests sorted
-   (unchanged kit tests dropped, changed ones by their 1.x home, its own carried); the imports of
+   (unchanged kit tests dropped, changed ones by their 1.x home, its own carried; a changed 0.x kit
+   test becomes an item, and the loop deletes it at rung obsolete once the app's own assertions in
+   it have moved to an app test; an app-written test is deleted only when a kit package test holds
+   the exact case or it guards nothing, each deletion listed in the report and the PR); the imports of
    its own code rewritten onto 1.x's modules (an own file in a kit folder 1.x emptied, or kept
    fewer than one in ten of the files of, moves under `apps/web/src/<slug>/` or its one domain);
    its installed plugins carried as packages, one commit each (below). The guidance step writes the
