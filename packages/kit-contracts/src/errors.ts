@@ -53,6 +53,12 @@ export const ERROR_CODES = {
    * that it does not list in `dependsOn`. Its own agents and the core agents need no edge.
    */
   agentOutsideUnit: 'agent_outside_unit',
+  /**
+   * 403: `POST /api/agents/runs` or `/runs/batch` named an agent its unit's code alone starts
+   * (`AgentMeta.startedBy: 'unit'`) and the person is no run admin of its unit; its unit's routes
+   * start it through `RequestCtx.startAgentRun`.
+   */
+  agentUnitOnly: 'agent_unit_only',
   /** 400: `POST /api/agents/runs/batch` named an exclusive agent — one run at a time cannot batch. */
   agentExclusive: 'agent_exclusive',
   /** 400: an event name no installed plugin declares. */

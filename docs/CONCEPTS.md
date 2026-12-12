@@ -1998,7 +1998,15 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   a scheduled task's `feature` does) and is refused with the same 404 before any row
   (`runs/internal/feature-gate.ts`): a caller gets it thrown (a parent may catch it), an event
   delivery logs and acknowledges it. A run already started, a parked run's restart included, runs
-  on when its flag turns off. A plugin agent
+  on when its flag turns off. **An agent its unit alone starts** (`meta.startedBy: 'unit'`), as a
+  domain's page starts its own agents, is kept off the kit's generic doors for everyone but a run
+  admin of its unit (owner, admin, support, a member granted the unit's admin): `GET /api/agents`
+  and the bindable picker do not list it, and `POST /runs` / `/runs/batch` answer 403
+  `agent_unit_only` before any row, whatever the person's `create AgentRun` cell allows. Its unit's
+  code still starts it as the person (`RequestCtx.startAgentRun` passes `door: 'unit'`, from its
+  own unit or one that `dependsOn` it), and a job's, trigger's or child's start is untouched. So a
+  member a role's cell lets start the agent from a domain page cannot start it from the Agents
+  page. A plugin agent
   reaches `ctx.interrupt`, the resolved `chatModel` and `storage()` through `AgentCtx` (`@rocketflare/kit-sdk/ai`).
   **A run needs a chat provider only to call the model**: `execute` resolves one up front, and with
   none (`ai_not_configured`) the run goes on with a `ctx.chat` whose model, provider and client
@@ -5200,7 +5208,10 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
   is never a reason to split a domain, and the kill switch above applies to the same agent anyway.
 - **A unit's own runs**: a domain's route answers and cancels the runs of its own agents with
   `ctx.answerAgentRun` / `ctx.cancelAgentRun` under its own route guard (§16), not through the
-  kit's run routes, which ask who started the run.
+  kit's run routes, which ask who started the run. An agent that only the domain's pages should
+  start declares `meta.startedBy: 'unit'` (§9): the generic agent doors then refuse it to members
+  (403 `agent_unit_only`; a run admin of the domain still starts it there), and the domain's
+  `ctx.startAgentRun` remains its door.
 - **The boundary check** (`packages/kit-tools/src/plugins/internal/units.mjs`, run by `tests/config/units.test.ts` and
   `pnpm plugin check`; `plugin add` runs its id/table half before copying anything) fails: a domain
   importing the kit outside the declared entries, another domain's internals (its `ui/public.ts` is

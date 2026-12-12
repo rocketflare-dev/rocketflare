@@ -552,6 +552,7 @@ export function requestCtx(c: AppContext): RequestCtx {
           subject,
           strict: false,
           inputFromRequester: false,
+          door: 'unit',
           // The person's own: another member's key never answers (or reveals) this one's run.
           ...(input.idempotencyKey !== undefined && {
             idempotencyKey: `user:${auth.user.id}:${input.idempotencyKey}`,

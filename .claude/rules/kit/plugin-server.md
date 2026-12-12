@@ -29,6 +29,10 @@ Paths below are under `apps/web/src/`; the reference plugin's engine is
   agent behind the flag declares `meta.feature: '<id>'`: `GET /api/agents` omits it, and every
   start where it is off is the same 404 — a person's (the session's features), and a job's or an
   event's `ctx.startAgentRun`, an event trigger or a `ctx.spawn` child (the organisation's).
+- **An agent only the unit's own routes start** declares `meta.startedBy: 'unit'`: `GET
+  /api/agents` omits it and `POST /api/agents/runs` / `/runs/batch` answer 403 `agent_unit_only`
+  to anyone but a run admin of the unit, so a member's `create AgentRun` cell opens the unit's
+  `ctx.startAgentRun` and not the Agents page. Background starts are unaffected.
 - **A prefix outside `/api`** goes in `apiPrefixes` (else the SPA catch-all answers `index.html`)
   and needs `[assets] run_worker_first` in BOTH tomls (provision writes it); in development the
   Worker runs inside Vite, so the same entry routes it there with nothing to proxy.
