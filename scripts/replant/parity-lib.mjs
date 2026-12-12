@@ -125,6 +125,51 @@ function mapRoles(text, map) {
   return out
 }
 
+/**
+ * The tables a migration renames (`ALTER TABLE [IF EXISTS] ["schema".]"old" RENAME TO "new"`), as
+ * `{ old: new }`: drizzle-kit's answer when a 0.x table moves to a plugin's name with its rows.
+ */
+export function tablesRenamedBy(sql) {
+  const out = {}
+  const name = '(?:"?[A-Za-z_][\\w$]*"?\\.)?"?([A-Za-z_][\\w$]*)"?'
+  const re = new RegExp(
+    `ALTER\\s+TABLE\\s+(?:IF\\s+EXISTS\\s+)?(?:ONLY\\s+)?${name}\\s+RENAME\\s+TO\\s+${name}`,
+    'gi'
+  )
+  for (const m of sql.matchAll(re)) out[/** @type {string} */ (m[1])] = /** @type {string} */ (m[2])
+  return out
+}
+
+/**
+ * `snapshot` with each table `renames` names (`{ old: new }`) read under its new name: its counts,
+ * its tenants, the table of each policy and grant. A policy on a renamed table is compared without
+ * its own name (`<table>.*`): the plugin's migration names it its way, and what it allows is what
+ * must be equal.
+ * @param {ParitySnapshot} snapshot
+ * @param {Record<string, string>} renames
+ * @returns {ParitySnapshot}
+ */
+export function renameTables(snapshot, renames) {
+  const to = t => renames[t] ?? t
+  const renamed = new Set(Object.values(renames))
+  const keyed = rec => Object.fromEntries(Object.entries(rec).map(([k, v]) => [to(k), v]))
+  return {
+    ...snapshot,
+    tables: keyed(snapshot.tables),
+    tenants: keyed(snapshot.tenants),
+    policies: snapshot.policies.map(line => {
+      const m = /^([^.\s]+)\.(\S+)( .*)$/.exec(line)
+      if (!m) return line
+      const table = to(/** @type {string} */ (m[1]))
+      return renamed.has(table) ? `${table}.*${m[3]}` : `${table}.${m[2]}${m[3]}`
+    }),
+    grants: snapshot.grants.map(line => {
+      const m = / ON (\S+)$/.exec(line)
+      return m ? `${line.slice(0, m.index)} ON ${to(/** @type {string} */ (m[1]))}` : line
+    }),
+  }
+}
+
 /** The tables a migration's SQL creates (`CREATE TABLE [IF NOT EXISTS] ["schema".]"name"`). */
 export function tablesCreatedBy(sql) {
   const names = new Set()
@@ -152,10 +197,17 @@ export function diffParity(before, after, options = {}) {
  * table and anything only before, is still a difference.
  * @param {ParitySnapshot} before
  * @param {ParitySnapshot} after
- * @param {{ roleMap?: Record<string, string>, added?: Set<string> }} [options]
+ * `renames` (`{ old: new }`, a table the migration renamed) reads the BEFORE snapshot's table as
+ * the new name (`renameTables`) before anything is compared.
+ * @param {{ roleMap?: Record<string, string>, added?: Set<string>, renames?: Record<string, string> }} [options]
  * @returns {{ differences: string[], added: string[] }}
  */
-export function compareParity(before, after, options = {}) {
+export function compareParity(rawBefore, rawAfter, options = {}) {
+  const renames = options.renames ?? {}
+  const before = renameTables(rawBefore, renames)
+  // After the migration a renamed table has its new name already: only its policies' own names
+  // are set aside, as before's are.
+  const after = renameTables(rawAfter, Object.fromEntries(Object.values(renames).map(t => [t, t])))
   const map = options.roleMap ?? {}
   const addedTables = options.added ?? new Set()
   const newTables = new Set()

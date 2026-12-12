@@ -2,7 +2,9 @@
 import type { Dependency } from './carry-lib.mjs'
 import type { Item, ReplantState } from './state.mjs'
 
-export const AUTO_RULES: Readonly<Record<'range-kept' | 'import-gone' | 'no-dev-vars', string>>
+export const AUTO_RULES: Readonly<
+  Record<'range-kept' | 'import-gone' | 'no-dev-vars' | 'test-mechanical', string>
+>
 export function caretRange(
   range: string | null | undefined
 ): { major: number; minor: number | null; patch: string | undefined } | null

@@ -46,8 +46,10 @@ Three cases the real replants met:
   under its prefix) with the same columns, keys and indexes: a rename, not a drop and a create.
   drizzle-kit asks whether the new table was created or renamed from the old: answer rename, and
   the rows stay. Then prove it: `pnpm db:generate` again reports no changes (the shapes match), and
-  the renamed table's policy and grants are the plugin's, as on a table it created (the parity
-  compare lists the rename). A drop and create would leave the table empty until whatever fills
+  the renamed table's policy and grants are the plugin's, as on a table it created. The parity
+  compare reads the rename from the statement's entry in the explained file (`--added-by`), or
+  from `--rename <old>=<new>`: the old table's rows, tenants and grants are compared under the new
+  name, and its policies by what they allow (their own names set aside). It prints the rename. A drop and create would leave the table empty until whatever fills
   it runs again.
 - **A column a later data migration still reads** (a key split into two columns): take its `DROP
   COLUMN` out of the replant's migration and put it in the data migration, after the fill. That

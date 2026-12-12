@@ -31,3 +31,12 @@ export function extractAddedBlocks(
   file: string
 ): { added: string[]; other: string[]; text: string | null }
 export function extractedPathOf(old: string): string
+/** A test's imports folded away: the names they bind, sorted, and the text without them. */
+export function importFold(code: string, file: string): { names: string[]; rest: string } | null
+/** Whether a normalised copy differs from the normalised kit text only by formatting and import moves. */
+export function mechanicalOnly(
+  copyNormal: string,
+  kitNormal: string,
+  file: string,
+  fold: (text: string) => string
+): boolean

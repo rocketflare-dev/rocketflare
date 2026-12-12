@@ -18,6 +18,10 @@ export interface Item {
   note?: string
   /** Closed by the tool, by this rule (`auto-close.mjs`). */
   auto?: string
+  /** Closed with `done --made-in`: the commit that holds its change. */
+  madeIn?: string
+  /** Earlier commits that closed it, taken back with `next --reopen`. */
+  reopened?: string[]
   /** An import item: whether its file held its specifier when the loop first saw it. */
   importSeen?: { file: string; held: boolean }
   source?: Record<string, unknown>
@@ -80,6 +84,11 @@ export function readState(
 export function writeState(state: ReplantState): string
 export function phaseOf(state: ReplantState, id: Phase['id']): Phase
 export function stateFromHistory(cwd: string, ref: string): History | null
+/** The trailers of every commit from the plant on, oldest first. */
+export function replantHistory(
+  cwd: string,
+  ref: string
+): { plant: string | null; commits: { sha: string; trailers: Record<string, string[]> }[] }
 export function reconcile(
   state: ReplantState,
   history: History | null,

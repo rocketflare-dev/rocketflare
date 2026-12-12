@@ -340,6 +340,86 @@ describe('the destructive-SQL check', () => {
 
 // ------------------------------------------------------------------ the carry
 
+describe('parity compare: a table the migration renamed', () => {
+  const snap = {
+    tables: {
+      orders: { rows: 3, rls: true, force: true },
+      t: { rows: 1, rls: true, force: false },
+    },
+    tenants: { orders: { x: 2, y: 1 } },
+    policies: [
+      'orders.orders_tenant_isolation PERMISSIVE ALL TO rocketflare_app USING (tenant_id = x) WITH CHECK (tenant_id = x)',
+      't.p PERMISSIVE ALL TO rocketflare_app USING (x) WITH CHECK (x)',
+    ],
+    grants: ['rocketflare_app SELECT ON orders', 'rocketflare_app SELECT ON t'],
+    defaults: [],
+    roles: ['rocketflare_app'],
+  }
+  // The same rows under the plugin's name, its policy named the plugin's way.
+  const moved = {
+    ...snap,
+    tables: { shop_orders: snap.tables.orders, t: snap.tables.t },
+    tenants: { shop_orders: snap.tenants.orders },
+    policies: [
+      'shop_orders.shop_orders_tenant PERMISSIVE ALL TO rocketflare_app USING (tenant_id = x) WITH CHECK (tenant_id = x)',
+      snap.policies[1],
+    ],
+    grants: ['rocketflare_app SELECT ON shop_orders', 'rocketflare_app SELECT ON t'],
+  }
+  const files = (after: unknown) => {
+    const dir = tempDir()
+    const a = path.join(dir, 'a.json')
+    const b = path.join(dir, 'b.json')
+    fs.writeFileSync(a, JSON.stringify(snap))
+    fs.writeFileSync(b, JSON.stringify(after))
+    return { dir, a, b }
+  }
+
+  it('compares clean with --rename old=new, and still finds a lost row or a looser policy', async () => {
+    const { a, b } = files(moved)
+    expect((await parity(['compare', a, b])).code).toBe(1)
+    const r = await parity(['compare', a, b, '--rename', 'orders=shop_orders'])
+    expect(r.code, r.lines.join('\n')).toBe(0)
+    expect(r.lines).toContain('renamed: table orders is shop_orders (compared as one table)')
+    expect((await parity(['compare', a, b, '--rename', 'orders=x"'])).code).toBe(2)
+    const lost = files({ ...moved, tenants: { shop_orders: { x: 2 } } })
+    expect(
+      (await parity(['compare', lost.a, lost.b, '--rename', 'orders=shop_orders'])).lines
+    ).toContain('✖ table shop_orders, tenant y: 1 rows before, 0 after')
+    const loose = files({
+      ...moved,
+      policies: [
+        moved.policies[0]?.replace('USING (tenant_id = x)', 'USING (true)'),
+        snap.policies[1],
+      ],
+    })
+    expect(
+      (await parity(['compare', loose.a, loose.b, '--rename', 'orders=shop_orders'])).code
+    ).toBe(1)
+  })
+
+  it("takes the rename from the migration's explained file with --added-by", async () => {
+    const { dir, a, b } = files(moved)
+    const migration = path.join(dir, '0099_replant.sql')
+    const statement = 'ALTER TABLE "orders" RENAME TO "shop_orders";'
+    fs.writeFileSync(migration, `${statement}\n`)
+    fs.writeFileSync(
+      path.join(dir, '0099_replant.explained.json'),
+      JSON.stringify({
+        statements: [
+          {
+            statement,
+            reason: 'the orders plugin declares the table under its own prefix; rows kept',
+          },
+        ],
+      })
+    )
+    const r = await parity(['compare', a, b, '--added-by', migration])
+    expect(r.code, r.lines.join('\n')).toBe(0)
+    expect(r.lines).toContain('renamed: table orders is shop_orders (compared as one table)')
+  })
+})
+
 describe("the carry's role rewrite", () => {
   it("gives back the kit's own bytes from a 0.51 copy's folder", () => {
     const dir = copyFolder('fixture_desk_app')

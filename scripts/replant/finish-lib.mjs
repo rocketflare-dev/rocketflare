@@ -6,6 +6,7 @@
  * `docs/app/replant-<version>.md`. Kit repository only.
  */
 import { AUTO_RULES, autoTrailers } from './auto-close.mjs'
+import { closedOf } from './closed.mjs'
 import { TRAILER } from './common.mjs'
 import { groupOf, LOOP_TRAILER } from './next-lib.mjs'
 
@@ -22,7 +23,10 @@ const row = cells =>
 /**
  * Every item commit of the branch: `{ id → { commit, note, rung, testsFailing, auto } }`, from the
  * trailers (`testsFailing`: closed with `--tests-failing`, its reason; else null; `auto`: the rule
- * that closed it, `Replant-Auto`, whose reason is its note; else null).
+ * that closed it, `Replant-Auto`, whose reason is its note; else null). A record a commit carries
+ * (`Replant-Closed`, `closed.mjs`), or one no commit carries yet (`pendingCommit`, sha null), says
+ * its own: `commit` is the commit that changed its files, the one its change was made in
+ * (`--made-in`), or null when nothing changed.
  */
 export function itemCommits(commits) {
   const out = {}
@@ -31,7 +35,19 @@ export function itemCommits(commits) {
     const testsFailing = c.trailers[LOOP_TRAILER.testsFailing]?.[0] ?? null
     const note = (c.subject ?? '').replace(/^Replant [^:]+: /, '')
     const auto = autoTrailers(c.trailers)
+    const records = closedOf(c.trailers)
     for (const id of c.trailers[TRAILER.item] ?? []) {
+      const r = records[id]
+      if (r) {
+        out[id] = {
+          commit: r.files ? c.sha : (r.madeIn ?? null),
+          note: r.note,
+          rung: r.rung ?? null,
+          testsFailing: r.testsFailing ?? null,
+          auto: r.auto ?? null,
+        }
+        continue
+      }
       out[id] = auto[id]
         ? { commit: c.sha, note: auto[id].reason, rung, testsFailing, auto: auto[id].rule }
         : { commit: c.sha, note, rung, testsFailing, auto: null }
@@ -222,7 +238,7 @@ export function renderReport({
           [...new Set(group.map(i => i.kind))].join(', '),
           c.auto ? 'by rule' : (c.rung ?? ''),
           c.note,
-          `\`${c.commit.slice(0, 12)}\``,
+          c.commit ? `\`${c.commit.slice(0, 12)}\`` : 'none: nothing changed',
         ])
       )
     }

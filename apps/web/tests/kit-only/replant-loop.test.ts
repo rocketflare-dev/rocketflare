@@ -30,6 +30,7 @@ import {
 import { behaviourItems, navFindings } from '../../../../scripts/replant/behaviour.mjs'
 import { carryPackageJson, lockedVersions } from '../../../../scripts/replant/carry-config.mjs'
 import { USAGE as CHECK_USAGE } from '../../../../scripts/replant/check.mjs'
+import { pendingCommit, readClosed } from '../../../../scripts/replant/closed.mjs'
 import { main as finish } from '../../../../scripts/replant/finish.mjs'
 import { itemCommits, renderReport } from '../../../../scripts/replant/finish-lib.mjs'
 import { USAGE as INVENTORY_USAGE } from '../../../../scripts/replant/inventory.mjs'
@@ -93,8 +94,10 @@ import {
   publicFormsOf,
   publicFormsOfModule,
 } from '../../../../scripts/replant/public-forms.mjs'
+import { main as refresh } from '../../../../scripts/replant/refresh.mjs'
 import { goneDetail } from '../../../../scripts/replant/rewrite-lib.mjs'
-import type { Item } from '../../../../scripts/replant/state.mjs'
+import { type Item, replantHistory } from '../../../../scripts/replant/state.mjs'
+import { main as status } from '../../../../scripts/replant/status.mjs'
 import { testDatabaseTarget, testPortCheck } from '../../../../scripts/replant/test-port.mjs'
 import { ENV, fakePnpm, git, replantWorld } from './fixtures/replant-kit'
 
@@ -159,7 +162,13 @@ function io() {
     },
   }
 }
-async function run(cmd: typeof next, argv: string[]) {
+async function run(
+  cmd: (
+    argv: readonly string[],
+    sink: { log: (...l: unknown[]) => void; warn: (...l: unknown[]) => void }
+  ) => number | Promise<number>,
+  argv: string[]
+) {
   const c = io()
   const code = await cmd(argv, c.io)
   return { code, out: c.text() }
@@ -1627,6 +1636,41 @@ describe('replant done', () => {
       'not settled by this change'
     )
     expect(alsoProblem(edit, { ...importer, state: 'done' } as Item)).toContain('not open')
+    // A linked test the tests step closed already (a mechanical copy) is accepted, left as it is.
+    const test = mk('test-mail', 'test-with-edit', ['apps/web/tests/api/mail.test.ts'])
+    expect(alsoProblem(edit, { ...test, state: 'done' } as Item, { linked: ['test-mail'] })).toBe(
+      null
+    )
+  })
+
+  it("closes an edit --also its linked test the tests step already closed, leaving the test's record", async () => {
+    const w = world()
+    await run(next, [w.wt, '--all'])
+    const s = w.stateOf()
+    s.items.push({
+      id: 'test-mail',
+      kind: 'test-with-edit',
+      paths: ['apps/web/tests/api/mail.test.ts'],
+      state: 'done',
+      rung: 'obsolete',
+      auto: 'test-mechanical',
+      source: { linked: ['edited-ui'] },
+    })
+    writeFileSync(path.join(w.wt, `.upgrade/replant-${V}/state.json`), JSON.stringify(s))
+    const r = await run(done, [
+      w.wt,
+      'edited-ui',
+      '--rung',
+      'obsolete',
+      '--nothing',
+      '--also',
+      'test-mail',
+      '--note',
+      '1.x draws the empty state so',
+    ])
+    expect(r.code, r.out).toBe(0)
+    expect(r.out).toContain('Already done, left as they are: test-mail.')
+    expect(readClosed(w.wt, V).map(x => x.id)).toEqual(['edited-ui'])
   })
 
   it('accepts an import closed by a new file its specifier now resolves to, not one elsewhere', () => {
@@ -1682,6 +1726,234 @@ describe('replant done', () => {
     expect(w.stateOf().items.find((i: Item) => i.id === 'edited-ui').state).toBe('owner')
     const n = await run(next, [w.wt, '--json'])
     expect(JSON.parse(n.out).item.id).not.toBe('edited-ui')
+  })
+})
+
+describe('replant done: a close that changes nothing makes no commit', () => {
+  it('records it, keeps it through refresh, and finish lists it and commits the record', async () => {
+    const w = world()
+    const plantSha = git(w.wt, 'rev-parse', 'HEAD')
+    // The copy's main, one commit after the branch point, so refresh has an item to add.
+    const base = git(w.wt, 'rev-parse', 'HEAD~1')
+    const blob = spawnSync('git', ['hash-object', '-w', '--stdin'], {
+      cwd: w.wt,
+      input: 'later\n',
+      encoding: 'utf8',
+    }).stdout.trim()
+    const tree = spawnSync('git', ['mktree'], {
+      cwd: w.wt,
+      input: `100644 blob ${blob}\tlater.txt\n`,
+      encoding: 'utf8',
+    }).stdout.trim()
+    const later = git(w.wt, 'commit-tree', tree, '-p', base, '-m', 'later work')
+    git(w.wt, 'update-ref', 'refs/heads/main', later)
+    const s = w.stateOf()
+    s.copy.base = base
+    writeFileSync(path.join(w.wt, `.upgrade/replant-${V}/state.json`), JSON.stringify(s))
+    const invFile = path.join(w.wb, '.upgrade/replant', SLUG, 'inventory.json')
+    const inv = JSON.parse(readFileSync(invFile, 'utf8'))
+    inv.copy.head = base
+    writeFileSync(invFile, JSON.stringify(inv))
+
+    await run(next, [w.wt, '--id', 'test-reconcile-1'])
+    const r = await run(done, [
+      w.wt,
+      'test-reconcile-1',
+      '--nothing',
+      '--note',
+      "1.x's test already holds the app's case",
+    ])
+    expect(r.code, r.out).toBe(0)
+    expect(r.out).toContain('no commit (nothing changed)')
+    expect(git(w.wt, 'rev-parse', 'HEAD')).toBe(plantSha)
+    expect(readClosed(w.wt, V)).toEqual([
+      { id: 'test-reconcile-1', note: "1.x's test already holds the app's case", nothing: true },
+    ])
+
+    const fresh = await run(refresh, [w.wt, '--apply'])
+    expect(fresh.code, fresh.out).toBe(0)
+    expect(fresh.out).toContain(`main:${later.slice(0, 12)}:later.txt`)
+    const st = await run(status, [w.wt])
+    expect(st.out).toMatch(/done +test-reconcile-1 /)
+    expect(st.out).toMatch(new RegExp(`todo +main:${later.slice(0, 12)}:later.txt `))
+    const n = await run(next, [w.wt, '--id', 'test-reconcile-1'])
+    expect(n.code).toBe(1)
+    expect(n.out).toContain('is done (recorded in closed.json, no commit yet)')
+
+    // Close the rest with nothing to change: still not one commit.
+    for (let k = 0; k < 20; k++) {
+      const step = await run(next, [w.wt, '--json'])
+      if (!step.out.startsWith('{')) break
+      const id = JSON.parse(step.out).item.id
+      const closed = await run(done, [
+        w.wt,
+        id,
+        ...(id.startsWith('edited-') ? ['--rung', 'obsolete'] : []),
+        '--nothing',
+        '--note',
+        `nothing needed for ${id}`,
+      ])
+      expect(closed.code, closed.out).toBe(0)
+    }
+    expect(git(w.wt, 'rev-parse', 'HEAD')).toBe(plantSha)
+    const pnpmBin = fakePnpm()
+    made.push(pnpmBin)
+    const PATH = process.env.PATH
+    process.env.PATH = `${pnpmBin}${path.delimiter}${PATH}`
+    let f: { code: number; out: string }
+    try {
+      f = await run(finish, [w.wt, '--apply', '--no-gate'])
+    } finally {
+      process.env.PATH = PATH
+    }
+    expect(f.code, f.out).toBe(0)
+    const report = readFileSync(path.join(w.wt, `docs/app/replant-${V}.md`), 'utf8')
+    expect(report).toContain(
+      "| `test-reconcile-1` | test-reconcile |  | 1.x's test already holds the app's case | none: nothing changed |"
+    )
+    expect(report).toContain(
+      '| `edited-core` | edit-sealed | obsolete | nothing needed for edited-core |'
+    )
+    // The report's commit carries every record; the file is empty.
+    expect(git(w.wt, 'rev-list', '--count', `${plantSha}..HEAD`)).toBe('1')
+    const carried = git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Item,valueonly)')
+    expect(carried.split('\n')).toContain('test-reconcile-1')
+    expect(carried.split('\n')).toContain(`main:${later.slice(0, 12)}:later.txt`)
+    expect(readClosed(w.wt, V)).toEqual([])
+  })
+
+  it('takes a recorded close back with --reopen, and its record goes', async () => {
+    const w = world()
+    await run(next, [w.wt, '--id', 'guidance-1'])
+    const r = await run(done, [w.wt, 'guidance-1', '--nothing', '--note', 'no own text to keep'])
+    expect(r.code, r.out).toBe(0)
+    const back = await run(next, [w.wt, '--id', 'guidance-1', '--reopen'])
+    expect(back.code, back.out).toBe(0)
+    expect(readClosed(w.wt, V)).toEqual([])
+    expect(w.stateOf().items.find((i: Item) => i.id === 'guidance-1').state).toBe('doing')
+  })
+})
+
+describe("replant done: only the close's own files", () => {
+  it("lints, tests and commits the item's files, leaving another open item's work alone", async () => {
+    const w = world()
+    await run(next, [w.wt, '--all'])
+    // Parallel work on another open item's file, one Biome fails on: not this close's.
+    const s = w.stateOf()
+    s.items.push({
+      id: 'edited-lint',
+      kind: 'edit-sealed',
+      paths: ['packages/kit-core/src/lint-fails.ts'],
+      state: 'todo',
+    })
+    writeFileSync(path.join(w.wt, `.upgrade/replant-${V}/state.json`), JSON.stringify(s))
+    write(w.wt, 'packages/kit-core/src/lint-fails.ts', 'half done\n')
+    write(w.wt, 'CLAUDE.md', '# App\n\nOwn text.\n')
+    const r = await run(done, [w.wt, 'guidance-1', '--note', 'own text kept in CLAUDE.md'])
+    expect(r.code, r.out).toBe(0)
+    expect(r.out).toContain(
+      "Left uncommitted, not this close's (another open item's files): packages/kit-core/src/lint-fails.ts"
+    )
+    expect(git(w.wt, 'show', '--name-only', '--format=', 'HEAD')).toBe('CLAUDE.md')
+    expect(git(w.wt, 'status', '--porcelain')).toBe('?? packages/kit-core/src/lint-fails.ts')
+    // A --nothing close passes beside it too.
+    const none = await run(done, [
+      w.wt,
+      'test-reconcile-1',
+      '--nothing',
+      '--note',
+      'no app case left',
+    ])
+    expect(none.code, none.out).toBe(0)
+  })
+
+  it('takes only the files under --scope, for parallel work no item names', async () => {
+    const w = world()
+    await run(next, [w.wt, '--id', 'guidance-1'])
+    write(w.wt, 'CLAUDE.md', '# App\n\nOwn text.\n')
+    write(w.wt, 'apps/web/src/lint-fails.ts', 'x\n')
+    const unscoped = await run(done, [w.wt, 'guidance-1', '--note', 'own text kept in CLAUDE.md'])
+    expect(unscoped.code).toBe(1)
+    expect(unscoped.out).toContain('Biome finds problems')
+    const scoped = await run(done, [
+      w.wt,
+      'guidance-1',
+      '--scope',
+      'CLAUDE.md',
+      '--note',
+      'own text kept in CLAUDE.md',
+    ])
+    expect(scoped.code, scoped.out).toBe(0)
+    expect(scoped.out).toContain("Left uncommitted, not this close's (outside --scope)")
+    expect(git(w.wt, 'show', '--name-only', '--format=', 'HEAD')).toBe('CLAUDE.md')
+    expect(git(w.wt, 'status', '--porcelain')).toBe('?? apps/web/src/lint-fails.ts')
+  })
+})
+
+describe('replant done --made-in', () => {
+  it('records an item whose change an earlier commit holds, after its tests, citing that commit', async () => {
+    const w = world()
+    withKitTests(w.wt)
+    const pnpm = testPnpm()
+    const PATH = process.env.PATH
+    process.env.PATH = `${pnpm.bin}${path.delimiter}${PATH}`
+    try {
+      await run(next, [w.wt, '--all'])
+      // Made by hand in a commit of its own (or with another item's).
+      write(w.wt, 'packages/kit-core/src/text/slug.ts', 'export const slug = (s: string) => s\n')
+      git(w.wt, 'commit', '-q', '-am', 'slugs keep their case')
+      const made = git(w.wt, 'rev-parse', 'HEAD')
+      // Work in progress elsewhere stays as it is.
+      write(w.wt, 'CLAUDE.md', '# App\n\nhalf written\n')
+      const bad = await run(done, [
+        w.wt,
+        'edited-core',
+        '--made-in',
+        'HEAD~3',
+        '--rung',
+        'edit',
+        '--note',
+        'slugs keep their case',
+      ])
+      expect(bad.code).toBe(1)
+      expect(bad.out).toContain('is not after the plant')
+      const other = await run(done, [
+        w.wt,
+        'guidance-1',
+        '--made-in',
+        made,
+        '--note',
+        'the own text was kept',
+      ])
+      expect(other.code).toBe(1)
+      expect(other.out).toContain(`none of the files ${made.slice(0, 12)} changed is this item's`)
+      const r = await run(done, [
+        w.wt,
+        'edited-core',
+        '--made-in',
+        made.slice(0, 12),
+        '--rung',
+        'edit',
+        '--note',
+        'slugs keep their case',
+      ])
+      expect(r.code, r.out).toBe(0)
+      expect(pnpm.calls()).toContain('test')
+      expect(r.out).toContain(`no commit (its change is in ${made.slice(0, 12)})`)
+      expect(git(w.wt, 'rev-parse', 'HEAD')).toBe(made)
+      expect(git(w.wt, 'status', '--porcelain')).toBe('M CLAUDE.md')
+      expect(readClosed(w.wt, V)).toEqual([
+        { id: 'edited-core', note: 'slugs keep their case', rung: 'edit', madeIn: made },
+      ])
+      const c = itemCommits([pendingCommit(readClosed(w.wt, V))].filter(c => c !== null))
+      expect(c['edited-core']).toMatchObject({ commit: made, rung: 'edit' })
+      expect(w.stateOf().items.find((i: Item) => i.id === 'edited-core')).toMatchObject({
+        state: 'done',
+        madeIn: made,
+      })
+    } finally {
+      process.env.PATH = PATH
+    }
   })
 })
 
@@ -2433,7 +2705,7 @@ describe('replant next: items closed by rule', () => {
     })
   })
 
-  it('closes in one commit what the rules decide at next, prints it, and leaves the rest', async () => {
+  it('closes what the rules decide at next with no commit, prints it, and leaves the rest', async () => {
     const w = world()
     const statePath = path.join(w.wt, `.upgrade/replant-${V}/state.json`)
     // Own files with imports the rewriter could not settle; a plugin file convert moves later.
@@ -2500,9 +2772,11 @@ describe('replant next: items closed by rule', () => {
     })
     for (const id of ['private-a', 'private-b', 'private-c', 'private-d', 'plugin-rewrite-e'])
       expect(seen(id).state, id).toBe('todo')
-    expect(git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Item,valueonly)')).toBe(
-      'carry:config:apps/web/package.json:devDependencies.vitest'
-    )
+    // No commit: a record in closed.json, which the next commit carries (F85).
+    expect(git(w.wt, 'log', '-1', '--format=%s')).toBe('the rewrite left these')
+    expect(readClosed(w.wt, V).map(r => r.id)).toEqual([
+      'carry:config:apps/web/package.json:devDependencies.vitest',
+    ])
 
     // Other items' changes: a.ts dropped, b.ts re-pointed, c.ts moved with its import, the
     // plugin file moved into its package with the import rewritten, never.ts dropped.
@@ -2535,26 +2809,15 @@ describe('replant next: items closed by rule', () => {
     // Moved and still importing it, untouched, or never seen holding it: the agent's.
     for (const id of ['private-c', 'private-d', 'private-never'])
       expect(seen(id).state, id).toBe('todo')
-    expect(git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Auto,valueonly)')).toContain(
-      'private-a — import-gone: apps/web/src/a.ts is no longer in the worktree'
-    )
+    expect(git(w.wt, 'log', '-1', '--format=%s')).toBe('the other items')
+    expect(readClosed(w.wt, V).find(r => r.id === 'private-a')).toMatchObject({
+      auto: 'import-gone',
+      note: expect.stringContaining('apps/web/src/a.ts is no longer in the worktree'),
+    })
     expect(git(w.wt, 'status', '--porcelain')).toBe('')
 
-    // The report reads them back from the trailers, with their reasons, in a section of their own.
-    const commits = itemCommits([
-      {
-        sha: git(w.wt, 'rev-parse', 'HEAD'),
-        subject: git(w.wt, 'log', '-1', '--format=%s'),
-        trailers: {
-          'Replant-Item': git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Item,valueonly)')
-            .split('\n')
-            .filter(Boolean),
-          'Replant-Auto': git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Auto,valueonly)')
-            .split('\n')
-            .filter(Boolean),
-        },
-      },
-    ])
+    // The report reads them back from the records, with their reasons, in a section of their own.
+    const commits = itemCommits([pendingCommit(readClosed(w.wt, V))].filter(c => c !== null))
     expect(commits['private-b']).toMatchObject({
       auto: 'import-gone',
       note: "apps/web/src/b.ts no longer imports '@/gone/b' (another item's change re-pointed or removed it)",
@@ -2891,17 +3154,16 @@ describe('replant done --batch', () => {
   }
   const head = (wt: string) => git(wt, 'rev-parse', 'HEAD')
 
-  it('closes many items, one commit each with its trailers, after one check of each kind', async () => {
+  it('closes five items, two of them with a change, in exactly one commit, and every one reads done', async () => {
     const w = await world2()
-    // The edit's move and the import it settles, a carry leftover and a guidance text, all at
-    // once; and a test item with nothing needed.
+    // The edit's move and the import it settles, and a guidance text: two decisions that change
+    // files. A test item, an obsolete edit and a retired file's edit with nothing needed.
     write(w.wt, 'apps/web/src/acme/api/utils/text.ts', 'export const orderNo = 1\n')
     write(
       w.wt,
       'apps/web/src/orders/routes.ts',
       "import { orderNo } from '../acme/api/utils/text'\n"
     )
-    write(w.wt, 'apps/web/wrangler.toml', 'X = "app"\n')
     write(w.wt, 'CLAUDE.md', '# App\n\nOwn text.\n')
     const before = head(w.wt)
     const r = await batch(w, [
@@ -2911,48 +3173,98 @@ describe('replant done --batch', () => {
         also: ['app-added-to-kit-module-1'],
         note: 'orderNo moved to the app',
       },
-      { id: 'carry:tomls:conflict:X', note: "kept the app's X value" },
       { id: 'guidance-1', note: 'own text kept in CLAUDE.md' },
       { id: 'test-reconcile-1', nothing: true, note: "1.x's test already holds the app's case" },
+      { id: 'edited-ui', rung: 'obsolete', nothing: true, note: '1.x draws the empty state so' },
+      {
+        id: 'edited-gone',
+        rung: 'obsolete',
+        nothing: true,
+        note: 'the retired file’s job is 1.x’s',
+      },
     ])
     expect(r.code, r.out).toBe(0)
-    expect(r.out).toContain('4 decision(s) closed, a commit each:')
-    const log = git(
-      w.wt,
-      'log',
-      '--format=%s%x1f%(trailers:key=Replant-Item,valueonly,separator=%x2C)%x1f%(trailers:key=Replant-Rung,valueonly,separator=%x2C)',
-      `${before}..HEAD`,
-      '--reverse'
-    )
-      .split('\n')
-      .map(l => l.split('\x1f'))
-    expect(log).toEqual([
-      [`Replant ${V}: orderNo moved to the app`, 'edited-core,app-added-to-kit-module-1', 'move'],
-      [`Replant ${V}: kept the app's X value`, 'carry:tomls:conflict:X', ''],
-      [`Replant ${V}: own text kept in CLAUDE.md`, 'guidance-1', ''],
-      [`Replant ${V}: 1.x's test already holds the app's case`, 'test-reconcile-1', ''],
-    ])
-    // Each commit holds its own decision's files, and only those.
-    const filesOf = (n: number) =>
-      git(w.wt, 'show', '--name-only', '--format=', `HEAD~${n}`).split('\n').filter(Boolean).sort()
-    expect(filesOf(3)).toEqual([
+    expect(r.out).toContain('5 decision(s) closed in one commit')
+    // Exactly one commit, holding the two decisions' files and nothing else.
+    expect(git(w.wt, 'rev-list', '--count', `${before}..HEAD`)).toBe('1')
+    expect(git(w.wt, 'show', '--name-only', '--format=', 'HEAD').split('\n').sort()).toEqual([
+      'CLAUDE.md',
       'apps/web/src/acme/api/utils/text.ts',
       'apps/web/src/orders/routes.ts',
     ])
-    expect(filesOf(2)).toEqual(['apps/web/wrangler.toml'])
-    expect(filesOf(1)).toEqual(['CLAUDE.md'])
-    expect(filesOf(0)).toEqual([])
-    expect(git(w.wt, 'status', '--porcelain')).toBe('')
-    const items = w.stateOf().items
-    for (const id of [
+    const ids = [
       'edited-core',
       'app-added-to-kit-module-1',
-      'carry:tomls:conflict:X',
       'guidance-1',
       'test-reconcile-1',
-    ])
-      expect(items.find((i: Item) => i.id === id).state, id).toBe('done')
+      'edited-ui',
+      'edited-gone',
+    ]
+    expect(
+      git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Item,valueonly)').split('\n')
+    ).toEqual(ids)
+    expect(git(w.wt, 'status', '--porcelain')).toBe('')
+    expect(readClosed(w.wt, V)).toEqual([])
+    // Done in the state, in status, gone from next, and in the report with each item's own note.
+    const items = w.stateOf().items
+    for (const id of ids) expect(items.find((i: Item) => i.id === id).state, id).toBe('done')
     expect(items.find((i: Item) => i.id === 'edited-core').rung).toBe('move')
+    const st = await run(status, [w.wt])
+    for (const id of ids) expect(st.out, id).toMatch(new RegExp(`done +${id} `))
+    const all = await run(next, [w.wt, '--all', '--json'])
+    const open = JSON.parse(all.out).rows.map((row: { id: string }) => row.id)
+    for (const id of ids) expect(open, id).not.toContain(id)
+    const commits = itemCommits(replantHistory(w.wt, 'HEAD').commits)
+    const report = renderReport({
+      state: w.stateOf(),
+      inventory: null,
+      items: w.stateOf().items,
+      commits,
+      legacyRole: 'acme_app',
+    })
+    const sha = head(w.wt).slice(0, 12)
+    expect(report).toContain(
+      `| \`edited-core\`, \`app-added-to-kit-module-1\` | edit-sealed, import-app-added-to-kit-module | move | orderNo moved to the app | \`${sha}\` |`
+    )
+    expect(report).toContain(
+      "| `test-reconcile-1` | test-reconcile |  | 1.x's test already holds the app's case | none: nothing changed |"
+    )
+    expect(report).toContain(
+      '| `edited-ui` | edit-sealed | obsolete | 1.x draws the empty state so | none: nothing changed |'
+    )
+  })
+
+  it('records a batch that changes nothing with no commit, and the next commit carries it', async () => {
+    const w = await world2()
+    const before = head(w.wt)
+    const r = await batch(w, [
+      { id: 'test-reconcile-1', nothing: true, note: "1.x's test already holds the app's case" },
+      { id: 'edited-ui', rung: 'obsolete', nothing: true, note: '1.x draws the empty state so' },
+    ])
+    expect(r.code, r.out).toBe(0)
+    expect(head(w.wt)).toBe(before)
+    expect(readClosed(w.wt, V).map(x => x.id)).toEqual(['test-reconcile-1', 'edited-ui'])
+    write(w.wt, 'CLAUDE.md', '# App\n\nOwn text.\n')
+    const one = await run(done, [w.wt, 'guidance-1', '--note', 'own text kept in CLAUDE.md'])
+    expect(one.code, one.out).toBe(0)
+    expect(git(w.wt, 'rev-list', '--count', `${before}..HEAD`)).toBe('1')
+    expect(
+      git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Item,valueonly)').split('\n')
+    ).toEqual(['test-reconcile-1', 'edited-ui', 'guidance-1'])
+    expect(git(w.wt, 'log', '-1', '--format=%s')).toBe(`Replant ${V}: own text kept in CLAUDE.md`)
+    expect(readClosed(w.wt, V)).toEqual([])
+    // Read back from the commit alone (the state file gone), each keeps its own note and rung.
+    rmSync(path.join(w.wt, `.upgrade/replant-${V}/state.json`))
+    const c = itemCommits(replantHistory(w.wt, 'HEAD').commits)
+    expect(c['edited-ui']).toMatchObject({
+      note: '1.x draws the empty state so',
+      rung: 'obsolete',
+      commit: null,
+    })
+    // The commit's own item: its note is the subject (finish reads it).
+    expect(c['guidance-1']).toMatchObject({
+      commit: head(w.wt),
+    })
   })
 
   it('refuses, committing nothing, a file no decision or two decisions own, and each close a single done refuses', async () => {
@@ -3126,10 +3438,11 @@ describe('replant done --batch', () => {
     const items = w.stateOf().items
     for (const id of ['former-kit', 'private-a', 'private-b'])
       expect(items.find((i: Item) => i.id === id).state, id).toBe('done')
-    // private-b was not in the batch: it closed with the file, in the former-kit commit.
-    expect(
-      git(w.wt, 'log', '-1', '--skip=1', '--format=%(trailers:key=Replant-Item,valueonly)')
-    ).toBe('former-kit\nprivate-b')
+    // private-b was not in the batch: it closed with the file, in the former-kit commit, which
+    // carries private-a's record too (one commit for the batch).
+    expect(git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Item,valueonly)')).toBe(
+      'private-a\nformer-kit\nprivate-b'
+    )
     expect(git(w.wt, 'status', '--porcelain')).toBe('')
   })
 
@@ -3290,18 +3603,18 @@ describe('replant done --batch', () => {
       )
       expect(failed.out).not.toContain('changes of guidance-1')
       expect(closed.code, closed.out).toBe(0)
-      expect(
-        git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Tests-Failing,valueonly)')
-      ).toBe('config-builder waits on carry:config, the app slice')
-      expect(
-        git(
-          w.wt,
-          'log',
-          '-1',
-          '--skip=1',
-          '--format=%(trailers:key=Replant-Tests-Failing,valueonly)'
-        )
-      ).toBe('')
+      // One commit: each item's record says whether it closed with tests failing.
+      expect(head(w.wt)).not.toBe(before)
+      expect(git(w.wt, 'rev-parse', 'HEAD~1')).toBe(before)
+      const records = git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Closed,valueonly)')
+        .split('\n')
+        .filter(Boolean)
+        .map(l => JSON.parse(l))
+      expect(records.find(r => r.id === 'edited-core')).toMatchObject({
+        testsFailing: 'config-builder waits on carry:config, the app slice',
+        rung: 'edit',
+      })
+      expect(records.find(r => r.id === 'guidance-1').testsFailing).toBeUndefined()
       expect(w.stateOf().items.find((i: Item) => i.id === 'edited-core').testsFailing).toBe(
         'config-builder waits on carry:config, the app slice'
       )

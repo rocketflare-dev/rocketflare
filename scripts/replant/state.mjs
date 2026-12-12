@@ -8,7 +8,8 @@
  * never committed and the copy's own checkout never sees it.
  *
  * **Never the only record.** Every phase's commit carries trailers (`TRAILER` in `common.mjs`),
- * and every item's commit carries `Replant-Item: <id>`. `stateFromHistory` reads them back, so a
+ * and every item's commit carries `Replant-Item: <id>` (an item closed with no file changed rides
+ * in the next commit, and until then in `closed.json` beside this file: `closed.mjs`). `stateFromHistory` reads them back, so a
  * lost or stale file is rebuilt from `git log`, on this machine or on another that has the
  * branch. The file adds what history cannot hold: items not done yet, the workbench's path, and a
  * phase that was running when the process stopped.

@@ -11,7 +11,10 @@ this guide before cloning anything.
 
 - **Its own branch, in its own worktree.** `plant` makes the branch `replant/<release>` (`replant/1.2.1`) from the app's
   `main` in a new worktree beside the app (`<app>-replant`). Everything happens there, one commit
-  per step, each with a `Replant-*` trailer, so a stopped replant resumes from the branch alone.
+  per step that changes files, each with a `Replant-*` trailer, so a stopped replant resumes from
+  the branch alone. An item closed with nothing to change makes no commit: it is recorded beside
+  the state (`closed.json`) until the next commit carries its trailer, so a replant of hundreds of
+  items is a branch of tens of commits.
 - **Never touched:** the app's checkout, its branches, its untracked files, and every database
   but the worktree's own local or test one. Nothing is pushed. The undo is printed at every step
   (remove the worktree and the branch).
@@ -83,9 +86,12 @@ the rollback brought back a working 0.51.4.
    its installed plugins carried as packages, one commit each (below). The guidance step writes the
    plugins' own guidance first, as the app had it; the plugins step gives it the kit's names back.
 6. **The item loop** (`next`, then `done`): the items in a fixed order, a kind at a time
-   (`next --kind <kind> --all` lists them one row each; `done --batch` closes many, a commit each,
-   after one Biome run and one run of the kit tests they touch). `next` first closes, in one
-   commit it prints, what the item and the worktree decide alone: a dependency range the app moved
+   (`next --kind <kind> --all` lists them one row each; `done --batch` closes many in one commit,
+   after one Biome run and one run of the kit tests they touch). A close that changes no file
+   commits nothing: it is a record the next commit carries. A close takes only its own files, so
+   work on another item beside it does not block it (`--scope <path>` narrows it further), and
+   `done --made-in <commit>` closes an item whose change an earlier commit already holds. `next`
+   first closes, with no commit, and prints, what the item and the worktree decide alone: a dependency range the app moved
    within its major while 1.x kept its own, an import whose file is gone or no longer holds it, the
    `.dev.vars` of an app that has none; the report lists them. The order: what the carries
    left, the files at a former kit path to drop, the database (last instead when an item edits a kit table: until then kit tests that
@@ -148,7 +154,9 @@ app's own `db:migrate`.
 - **On the live system, by a person, later:** rehearse first on a copy of production (a Neon
   branch, or a restored dump): a parity snapshot before, `pnpm db:migrate`, a snapshot after, and
   the compare (row counts, tenant counts, policies, grants, role attributes; exit 0 only when all
-  are equal). Then staging, then production. `finish` prints these commands for the app; the full
+  are equal). A table the migration renamed to a plugin's name, its rows kept, compares as one
+  table: explained in the migration's `.explained.json` (read with `--added-by`), or given as
+  `--rename old=new`. Then staging, then production. `finish` prints these commands for the app; the full
   runbook is `docs/replant/database.md` in the workbench.
 - **Rollback:** `ALTER ROLE rocketflare_app RENAME TO <app>_app;` as the migration owner, then
   redeploy the 0.x Worker. The 0.x Worker keeps working against the migrated database meanwhile.

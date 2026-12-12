@@ -24,9 +24,10 @@
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import { addClosed, closedRecord, readClosed } from './closed.mjs'
 import { consoleIo, EXIT, parseArgs, WORKBENCH } from './common.mjs'
 import { isSealedPath } from './guidance-lib.mjs'
-import { createFormatter, normaliserConfig } from './normalise.mjs'
+import { createFormatter, normaliserConfig, whitespaceFold } from './normalise.mjs'
 import {
   blobBytes,
   blobText,
@@ -44,6 +45,7 @@ import {
   extractedPathOf,
   helperImports,
   makeupPinOf,
+  mechanicalOnly,
   resolveAtPin,
   specifiersOf,
 } from './tests-sort-lib.mjs'
@@ -84,6 +86,10 @@ export async function planTests({ wt, state, report, plant, kit, formatter }) {
   )
   const release = state.release.version
   const ext = p => path.posix.extname(p) || '.txt'
+
+  // Rule 5's copies compared with the kit's text at the pin, both through the normaliser (the
+  // pin's rename in `kit.pinText`, then one Biome run): which differ only mechanically.
+  const mechanical = mechanicalCopies(wt, report, kit, formatter)
 
   const writes = []
   const items = []
@@ -232,8 +238,26 @@ export async function planTests({ wt, state, report, plant, kit, formatter }) {
         .map(s => resolveAtPin(s, f.path, { has: pinHas, scope }))
         .filter(p => p && editedSealed.has(p))
       if (linked.length) {
-        const dir = threeTexts(f, copyText, pkgRows[0].to)
         const ids = [...new Set(linked.map(p => editedSealed.get(p).id))]
+        // Nothing left but formatting and import moves: the copy carries no intent of the app's,
+        // and 1.x's own test holds it. Done at rung obsolete, nothing planted, no commit (a record
+        // in closed.json, `closed.mjs`); the edit's `--also` accepts it done.
+        if (mechanical.has(f.id)) {
+          items.push({
+            id: f.id,
+            kind: 'test-with-edit',
+            paths: [f.path, pkgRows[0].to],
+            state: 'done',
+            rung: 'obsolete',
+            auto: 'test-mechanical',
+            note: `the copy differs from the kit's text at the pin only in formatting and import moves: ${pkgRows[0].to} holds it in 1.x`,
+            rule: 5,
+            reason: `only formatting and import moves against the kit's text at the pin: done at rung obsolete, nothing planted (it imports ${[...new Set(linked)].join(', ')}, which the copy edited: ${ids.join(', ')})`,
+            source: { linked: ids, mechanical: true },
+          })
+          continue
+        }
+        const dir = threeTexts(f, copyText, pkgRows[0].to)
         items.push({
           id: f.id,
           kind: 'test-with-edit',
@@ -331,6 +355,42 @@ export async function planTests({ wt, state, report, plant, kit, formatter }) {
   return { writes: judged, items, dropped, texts, counts }
 }
 
+/**
+ * The ids of the changed kit tests whose copy differs from the kit's text at the pin only in
+ * formatting and import moves (`mechanicalOnly`): every code test the copy changed, through one
+ * Biome run. Empty without a formatter.
+ */
+export function mechanicalCopies(wt, report, kit, formatter) {
+  const out = new Set()
+  if (!formatter) return out
+  const pairs = []
+  for (const f of report.files) {
+    if (f.class !== 'test' || !CODE.test(f.path)) continue
+    const kitText = kit.pinText(f.path)
+    const copyText = blobText(wt, f.evidence?.copyOid)
+    if (kitText === null || copyText === null || copyText === undefined) continue
+    pairs.push({ f, kitText, copyText })
+  }
+  if (!pairs.length) return out
+  const formatted = formatter.formatAll(
+    pairs.flatMap(({ f, kitText, copyText }) => [
+      { key: `k\0${f.id}`, rel: f.path, text: kitText },
+      { key: `c\0${f.id}`, rel: f.path, text: copyText },
+    ])
+  )
+  for (const { f } of pairs) {
+    const k = formatted.get(`k\0${f.id}`)
+    const c = formatted.get(`c\0${f.id}`)
+    if (
+      typeof k === 'string' &&
+      typeof c === 'string' &&
+      mechanicalOnly(c, k, f.path, whitespaceFold)
+    )
+      out.add(f.id)
+  }
+  return out
+}
+
 /** The plan as lines for a person. */
 export function planLines(plan, { apply, commit, stateDir }) {
   const by = a => plan.writes.filter(w => w.action === a).length
@@ -413,6 +473,8 @@ export async function main(argv, io = consoleIo()) {
         phase: 'tests',
         done: doneHere.map(i => i.id),
       })
+      const doneBefore = new Set(state.items.filter(i => i.state === 'done').map(i => i.id))
+      const closedIds = new Set(readClosed(wt, state.release.version).map(r => r.id))
       mergeItems(
         state,
         plan.items.map(({ rule, ...i }) => ({
@@ -423,6 +485,19 @@ export async function main(argv, io = consoleIo()) {
       for (const i of doneHere) {
         const had = state.items.find(x => x.id === i.id)
         if (had && commit) Object.assign(had, { state: 'done', commit })
+      }
+      // A mechanical copy closes with no commit: a record the loop's next commit carries.
+      const recorded = plan.items.filter(
+        i => i.auto === 'test-mechanical' && !closedIds.has(i.id) && !doneBefore.has(i.id)
+      )
+      if (recorded.length) {
+        addClosed(
+          wt,
+          state.release.version,
+          recorded.map(i =>
+            closedRecord({ id: i.id, note: i.note, rung: i.rung, auto: i.auto, nothing: true })
+          )
+        )
       }
       writeState(state)
     }

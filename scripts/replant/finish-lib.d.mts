@@ -2,11 +2,12 @@
 import type { Item, ReplantState } from './state.mjs'
 
 export function itemCommits(
-  commits: readonly { sha: string; subject?: string; trailers: Record<string, string[]> }[]
+  commits: readonly { sha: string | null; subject?: string; trailers: Record<string, string[]> }[]
 ): Record<
   string,
   {
-    commit: string
+    /** The commit that changed its files, or the one `--made-in` cited; null when nothing changed. */
+    commit: string | null
     note: string
     rung: string | null
     testsFailing?: string | null
@@ -38,7 +39,7 @@ export function renderReport(args: {
   commits: Record<
     string,
     {
-    commit: string
+    commit: string | null
     note: string
     rung: string | null
     testsFailing?: string | null

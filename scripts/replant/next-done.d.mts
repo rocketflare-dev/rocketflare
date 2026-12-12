@@ -90,13 +90,39 @@ export function assignFiles(
   items: readonly Item[],
   changed: readonly string[]
 ): { byDecision: Map<string, string[]>; problems: string[] }
-/** `done --batch <file>`: many closes, one check of each kind, one commit per decision. */
+/** `done --batch <file>`: many closes, one check of each kind, one commit for those that change files. */
 export function doneBatch(
   wt: string,
   file: string,
   io: Io,
-  options?: { allowDefault?: boolean }
+  options?: { allowDefault?: boolean; scope?: readonly string[] }
 ): Promise<number>
+/** A batch's one commit message, when two or more decisions changed files. */
+export function batchMessage(args: {
+  version: string
+  records: readonly import('./closed.mjs').ClosedRecord[]
+  doors?: boolean
+  failingOf?: ReadonlyMap<string, { labels: readonly string[]; reason: string }>
+}): string
+/** Whether a changed file is one of `closing`'s: their paths, imports' targets, or `files`. */
+export function claimedBy(
+  items: readonly Item[],
+  closing: readonly string[],
+  files?: readonly string[]
+): (path: string) => boolean
+/** The changed files a close takes, and those it leaves (another open item's, or outside `scope`). */
+export function scopeChanges(
+  items: readonly Item[],
+  closing: readonly string[],
+  changed: readonly string[],
+  options?: { files?: readonly string[]; scope?: readonly string[] }
+): { mine: string[]; left: string[] }
+/** The commit `--made-in` names, on the branch after the plant: its files, or why not. */
+export function madeInChange(
+  state: import('./state.mjs').ReplantState,
+  wt: string,
+  ref: string
+): { sha: string; files: string[]; deleted: string[]; problem?: undefined } | { problem: string }
 /** Print the test database a run of `changed`'s kit tests reaches; false when it is refused. */
 export function testRunMayStart(
   wt: string,

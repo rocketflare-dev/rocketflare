@@ -4,7 +4,13 @@
  */
 import type { ParitySnapshot } from './parity-lib.mjs'
 
-export function parseRoleMap(argv: string[]): Record<string, string> | string
+export function parseRoleMap(
+  argv: string[],
+  flag?: string,
+  what?: string
+): Record<string, string> | string
+/** The table renames the explanations beside a migration declare. */
+export function explainedRenames(migration: string): Record<string, string>
 export function snapshotDatabase(
   url: string,
   env?: { readonly [key: string]: string | undefined }

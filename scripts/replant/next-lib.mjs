@@ -59,6 +59,7 @@ import path from 'node:path'
 import { KIT } from '../../packages/kit-tools/src/setup/internal/rename-lib.mjs'
 import { KIT_PACKAGES } from '../lib/kit-packages.mjs'
 import { threeWay } from './carry-lib.mjs'
+import { applyClosed, closedOf, readClosed } from './closed.mjs'
 import { git, gitOut, quote, TRAILER } from './common.mjs'
 import { readBlobs } from './git-read.mjs'
 import { pathSelectsTests } from './item-tests.mjs'
@@ -345,8 +346,12 @@ export function loopHistory(wt, ref = 'HEAD') {
   const out = {}
   const bodies = asideBodies(wt, commits)
   for (const c of commits) {
-    const rung = c.trailers[LOOP_TRAILER.rung]?.[0] ?? null
+    const commitRung = c.trailers[LOOP_TRAILER.rung]?.[0] ?? null
+    // A record a commit carries (`closed.mjs`) says its own rung: it was closed apart from the
+    // commit's own decision.
+    const records = closedOf(c.trailers)
     for (const id of c.trailers[TRAILER.item] ?? []) {
+      const rung = records[id] ? (records[id].rung ?? null) : commitRung
       out[id] = { state: 'done', commit: c.sha, ...(rung ? { rung } : {}) }
     }
     for (const [key, state] of [
@@ -382,6 +387,8 @@ export function loadLoop(wtPath, { intake: doIntake = true } = {}) {
       changed = true
     }
   }
+  // The closes no commit carries yet come after the branch's (`closed.mjs`).
+  if (applyClosed(state, readClosed(wt, state.release.version)).length) changed = true
   let inventory = null
   if (doIntake) {
     const taken = intake(state)
@@ -801,13 +808,16 @@ export function nearestTests(wt, home, max = 3) {
     : []
 }
 
-/** Other open items settled with `item` (tests that travel with its edit; imports of its names). */
-export function linkedItems(state, item) {
+/**
+ * Other open items settled with `item` (tests that travel with its edit; imports of its names);
+ * with `done`, those already closed too (a test copy the tests step found mechanical).
+ */
+export function linkedItems(state, item, { done = false } = {}) {
   if (!item.kind?.startsWith('edit-')) return []
   return state.items.filter(
     i =>
       i.id !== item.id &&
-      (i.state === 'todo' || i.state === 'doing') &&
+      (i.state === 'todo' || i.state === 'doing' || (done && i.state === 'done')) &&
       ((i.source?.linked ?? []).includes(item.id) || i.source?.definedIn === item.paths[0])
   )
 }
