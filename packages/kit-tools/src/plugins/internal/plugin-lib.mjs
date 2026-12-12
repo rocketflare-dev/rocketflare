@@ -1021,8 +1021,8 @@ const keptBegin = key => `# BEGIN original ${key} (\`pnpm plugin remove\` restor
 const keptEnd = key => `# END original ${key}`
 
 /**
- * The byte range of a top-level `key = [ … ]`, skipping strings and comments, or null. The regex
- * patchers elsewhere stop at the first `]`; an array whose comments mention one needs this.
+ * The byte range of a top-level `key = [ … ]`, skipping strings and comments, or null. Every toml
+ * array writer finds its array here: a regex stops at the first `]`, even one inside a comment.
  */
 export function tomlArrayExtent(text, key) {
   const head = new RegExp(`^${key}\\s*=\\s*\\[`, 'm').exec(text)

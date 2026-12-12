@@ -536,6 +536,30 @@ describe('plugin crons, vars and run_worker_first', () => {
   it('throws when the array it was asked to append to does not exist', () => {
     expect(() => patchToml('name = "x"\n', { crons: ['0 0 * * *'] })).toThrowError(TomlPatchError)
   })
+
+  describe('a comment inside the array that holds a `]` (#419)', () => {
+    const bracketComment = '  # the SELF binding ([[services]] below) relays here\n'
+    const withBracket = (text: string, key: string) =>
+      text.replace(new RegExp(`^(${key}\\s*=\\s*\\[\\n)`, 'm'), `$1${bracketComment}`)
+    const commented = withBracket(withBracket(prodText, 'crons'), 'run_worker_first')
+
+    it('appends after the array’s real closing bracket, and the toml still parses', () => {
+      expect(commented.split(bracketComment)).toHaveLength(3)
+      const doc = TOML.parse(patchToml(commented, patch)) as any
+      expect(doc.triggers.crons).toEqual([...before.triggers.crons, '7 3 * * *'])
+      expect(doc.assets.run_worker_first).toEqual([
+        ...before.assets.run_worker_first,
+        '/tomlfixture-hook',
+        '/tomlfixture-hook/*',
+      ])
+    })
+
+    it('keeps the comment, and is idempotent', () => {
+      const once = patchToml(commented, patch)
+      expect(once.split(bracketComment)).toHaveLength(3)
+      expect(patchToml(once, patch)).toBe(once)
+    })
+  })
 })
 
 /**

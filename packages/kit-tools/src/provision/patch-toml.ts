@@ -434,10 +434,9 @@ function upsertBindingBlock(text: string, block: BindingBlock, force: boolean): 
  * a single-line array stays single-line.
  */
 function appendToArray(text: string, key: string, values: string[]): string {
-  const re = new RegExp(`^${escapeRe(key)}\\s*=\\s*\\[([\\s\\S]*?)\\]`, 'm')
-  const m = re.exec(text)
-  if (!m) throw new TomlPatchError(`no \`${key} = [...]\` array found`)
-  const inner = m[1]
+  const extent = tomlArrayExtent(text, escapeRe(key))
+  if (!extent) throw new TomlPatchError(`no \`${key} = [...]\` array found`)
+  const inner = text.slice(text.indexOf('[', extent.start) + 1, extent.end - 1)
   // The array's VALUES: a string named in a comment (the kit's crons comment quotes the analytics
   // plugin's "15 * * * *") is not one, and counting it skipped writing that very cron.
   const present = new Set(
@@ -459,7 +458,7 @@ function appendToArray(text: string, key: string, values: string[]): string {
     const items = [...present, ...missing].map(v => `"${v}"`).join(', ')
     replacement = `${key} = [${items}]`
   }
-  return text.slice(0, m.index) + replacement + text.slice(m.index + m[0].length)
+  return text.slice(0, extent.start) + replacement + text.slice(extent.end)
 }
 
 /**
