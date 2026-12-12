@@ -2028,8 +2028,11 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   on when its flag turns off. **An agent its unit alone starts** (`meta.startedBy: 'unit'`), as a
   domain's page starts its own agents, is kept off the kit's generic doors for everyone but a run
   admin of its unit (owner, admin, support, a member granted the unit's admin): `GET /api/agents`
-  and the bindable picker do not list it, and `POST /runs` / `/runs/batch` answer 403
-  `agent_unit_only` before any row, whatever the person's `create AgentRun` cell allows. Its unit's
+  does not list it, and `POST /runs` / `/runs/batch` answer 403 `agent_unit_only` before any row,
+  whatever the person's `create AgentRun` cell allows. It is never bindable, to anyone: the
+  bindable picker does not list it, `EventCtx.startBoundAgent` answers 403 `agent_not_bindable` for
+  it (a form's stored choice is not its unit's code), and `plugins.test.ts` refuses an agent that
+  declares both. Its unit's
   code still starts it as the person (`RequestCtx.startAgentRun` passes `door: 'unit'`, from its
   own unit or one that `dependsOn` it), and a job's, trigger's or child's start is untouched. So a
   member a role's cell lets start the agent from a domain page cannot start it from the Agents
@@ -4639,8 +4642,8 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   submit, start" picker): an agent opts in with `bindable: [eventBinding(event, { input })]`;
   `GET /api/agents/bindable?event=` (any member) and `listBindableAgents(event)` list them;
   `EventCtx.startBoundAgent(key)` starts one for the DELIVERED event and re-checks the opt-in on
-  the server — an unknown key, a plain agent and a merely triggered one are all 403
-  `agent_not_bindable`, so a forged key starts nothing. `@testkit/integration`'s
+  the server — an unknown key, a plain agent, a merely triggered one and a `startedBy: 'unit'`
+  one are all 403 `agent_not_bindable`, so a forged or stale key starts nothing. `@testkit/integration`'s
   `deliverEvents(env, db)` runs the queued deliveries through the real consumer. **The kit's
   own events** (`kit.…`, today `kit.agent-run.settled`, §9) are subscribed to the same way and
   never emitted by a unit: `Emit` takes a plugin's names only, and `emitEvent` refuses a `kit.`

@@ -341,6 +341,26 @@ describe('plugin events (D42)', () => {
       "agent crm.qualify: bindable names undeclared event 'crm.lead.made'",
     ])
   })
+
+  it('refuses a binding on an agent only its unit starts (startedBy: unit)', () => {
+    expect(
+      eventDeclarationIssues({
+        declared,
+        handlers: [],
+        agentEvents: [
+          {
+            agentKey: 'crm.score',
+            event: 'sites.form.submitted',
+            kind: 'bindable',
+            unitOnly: true,
+          },
+          { agentKey: 'crm.score', event: 'sites.form.submitted', kind: 'trigger', unitOnly: true },
+        ],
+      })
+    ).toEqual([
+      "agent crm.score: bindable on 'sites.form.submitted', but startedBy: 'unit' — a binding lets a form's stored choice start it; drop one",
+    ])
+  })
 })
 
 describe('sso policy', () => {
@@ -945,6 +965,7 @@ describe('installed plugins', () => {
           agentKey: a.meta.key,
           event: b.event,
           kind: 'bindable' as const,
+          unitOnly: a.meta.startedBy === 'unit',
         })),
       ]),
     })

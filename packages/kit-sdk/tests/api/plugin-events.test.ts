@@ -12,8 +12,9 @@
  *   - triggers: a run per matching event with the event on the row and its activity, no requester,
  *     idempotent across redelivery; `where` skips; an invalid `input(...)` is acknowledged, not
  *     retried;
- *   - bindable: the list (function and route), the start — and a forged, unknown or merely
- *     triggered agent key refused 403 `agent_not_bindable`, starting nothing;
+ *   - bindable: the list (function and route), the start — and a forged, unknown, merely
+ *     triggered or unit-only (`startedBy: 'unit'`) agent key refused 403 `agent_not_bindable`,
+ *     starting nothing; a unit-only agent is never listed;
  *   - tenant isolation: a delivery naming another tenant finds nothing, and every handler context
  *     is bound to the event's own tenant;
  *   - retention: the nightly prune drops old events across tenants; a delivery after it is acked;
@@ -50,6 +51,7 @@ import {
   PLAIN_AGENT,
   THING_HAPPENED,
   TRIGGERED_AGENT,
+  UNIT_ONLY_BOUND_AGENT,
 } from '@rocketflare/kit-testkit/internal/fixture-events'
 import { makeJobCtx } from '@rocketflare/kit-testkit/unit'
 import { and, eq } from 'drizzle-orm'
@@ -449,7 +451,14 @@ describe('bindable agents', () => {
       },
     })
 
-    for (const forged of [PLAIN_AGENT, TRIGGERED_AGENT, 'summarize-everything']) {
+    // A form record's stored key naming a unit-only agent: its binding does not open it to a
+    // submit, so it is refused like a forged key and starts nothing.
+    for (const forged of [
+      PLAIN_AGENT,
+      TRIGGERED_AGENT,
+      UNIT_ONLY_BOUND_AGENT,
+      'summarize-everything',
+    ]) {
       await expect(ctx.startBoundAgent(forged)).rejects.toMatchObject({
         statusCode: 403,
         code: ERROR_CODES.agentNotBindable,

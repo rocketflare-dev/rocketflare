@@ -109,7 +109,9 @@ export interface AgentMeta<Input = unknown, Output = unknown> {
    * agents. The kit's generic doors leave it out for everyone but a run admin of its unit (owner,
    * admin, support, a member granted the unit's admin): `GET /api/agents` does not list it and
    * `POST /api/agents/runs` / `/runs/batch` answer 403 `agent_unit_only`, whatever the person's
-   * `create AgentRun` cell allows. Absent: any door that person may use starts it.
+   * `create AgentRun` cell allows. It is never bindable: a `bindable` entry on it is refused by the
+   * app's checks, and `startBoundAgent` answers 403 `agent_not_bindable` for it. Absent: any door
+   * that person may use starts it.
    */
   startedBy?: 'unit'
   /**

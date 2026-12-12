@@ -32,7 +32,9 @@ Paths below are under `apps/web/src/`; the reference plugin's engine is
 - **An agent only the unit's own routes start** declares `meta.startedBy: 'unit'`: `GET
   /api/agents` omits it and `POST /api/agents/runs` / `/runs/batch` answer 403 `agent_unit_only`
   to anyone but a run admin of the unit, so a member's `create AgentRun` cell opens the unit's
-  `ctx.startAgentRun` and not the Agents page. Background starts are unaffected.
+  `ctx.startAgentRun` and not the Agents page. Background starts are unaffected. Such an agent
+  declares no `bindable`: a form's stored choice is not its unit's code, so the picker never lists
+  it, `startBoundAgent` answers 403 `agent_not_bindable`, and `plugins.test.ts` refuses the pair.
 - **A prefix outside `/api`** goes in `apiPrefixes` (else the SPA catch-all answers `index.html`)
   and needs `[assets] run_worker_first` in BOTH tomls (provision writes it); in development the
   Worker runs inside Vite, so the same entry routes it there with nothing to proxy.

@@ -314,8 +314,16 @@ export interface EventDeclarations {
   declared: readonly { id: string; events: readonly string[] }[]
   /** Each subscription: `owner` is the id of the unit that declares the handler. */
   handlers: readonly { owner: string; event: string; name: string }[]
-  /** Each agent's `triggers` and `bindable` entries. */
-  agentEvents: readonly { agentKey: string; event: string; kind: 'trigger' | 'bindable' }[]
+  /**
+   * Each agent's `triggers` and `bindable` entries; `unitOnly` when the agent is
+   * `meta.startedBy: 'unit'`.
+   */
+  agentEvents: readonly {
+    agentKey: string
+    event: string
+    kind: 'trigger' | 'bindable'
+    unitOnly?: boolean
+  }[]
 }
 
 const HANDLER_NAME_RE = /^[a-z][a-z0-9-]*$/
@@ -327,7 +335,10 @@ const HANDLER_NAME_RE = /^[a-z][a-z0-9-]*$/
  * trigger or a binding naming an event nobody declares never fires: that is the "undeclared" case,
  * and it is only visible here. Handler names are part of each delivery's id, so they are unique
  * per owner and well formed. The kit's own events (`KIT_EVENTS`) are declared too: a unit
- * subscribes to them, never declares one.
+ * subscribes to them, never declares one. An agent only its unit starts (`startedBy: 'unit'`)
+ * declares no binding: a binding lets a subject's stored choice (a form block's) start it, which
+ * `startBoundAgent` refuses anyway — so the declaration is a mistake, said here. A trigger is the
+ * unit's own start and stays allowed.
  */
 export function eventDeclarationIssues(d: EventDeclarations): string[] {
   const issues: string[] = []
@@ -356,6 +367,11 @@ export function eventDeclarationIssues(d: EventDeclarations): string[] {
   for (const a of d.agentEvents) {
     if (!owner.has(a.event)) {
       issues.push(`agent ${a.agentKey}: ${a.kind} names undeclared event '${a.event}'`)
+    }
+    if (a.kind === 'bindable' && a.unitOnly) {
+      issues.push(
+        `agent ${a.agentKey}: bindable on '${a.event}', but startedBy: 'unit' — a binding lets a form's stored choice start it; drop one`
+      )
     }
   }
   return issues
