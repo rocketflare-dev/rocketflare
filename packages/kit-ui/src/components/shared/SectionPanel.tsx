@@ -10,6 +10,8 @@ interface SectionPanelProps {
   className?: string
   /** Remove the inner padding (tables that bleed to the edge) */
   flush?: boolean
+  /** The section's id — a `#fragment` a contents list links to */
+  id?: string
 }
 
 /** The default content container: `.surface-panel` with an optional header row. */
@@ -20,10 +22,11 @@ export function SectionPanel({
   children,
   className = '',
   flush = false,
+  id,
 }: SectionPanelProps) {
   const hasHeader = Boolean(title || actions)
   return (
-    <section className={`surface-panel ${flush ? 'p-0 overflow-hidden' : ''} ${className}`}>
+    <section id={id} className={`surface-panel ${flush ? 'p-0 overflow-hidden' : ''} ${className}`}>
       {hasHeader && (
         <div
           className={`flex flex-wrap items-start justify-between gap-3 ${flush ? 'px-5 pt-5 pb-3' : 'mb-4'}`}
@@ -32,7 +35,10 @@ export function SectionPanel({
             {title && <h2 className="text-base font-semibold leading-6">{title}</h2>}
             {description && <p className="text-sm text-secondary mt-0.5">{description}</p>}
           </div>
-          {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+          {/* Wrapped under a long title, the actions stay on the right, as they sit on one row. */}
+          {actions && (
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{actions}</div>
+          )}
         </div>
       )}
       {children}

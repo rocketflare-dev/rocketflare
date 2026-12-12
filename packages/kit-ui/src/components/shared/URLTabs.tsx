@@ -6,7 +6,11 @@ export interface TabConfig {
   label: string
   content: ReactNode
   icon?: ReactNode
-  badge?: string | number
+  /**
+   * A count beside the label — drawn as a small badge — or a node that draws its own (a tab that
+   * shows two counts, each in its own colour and words).
+   */
+  badge?: ReactNode
 }
 
 interface URLTabsProps {
@@ -17,6 +21,11 @@ interface URLTabsProps {
   className?: string
   /** Rendered at the end of the tab bar */
   actions?: ReactNode
+  /**
+   * Keep every tab's content mounted and hide the inactive ones, so what a tab holds — an unsaved
+   * edit — outlives a switch to another tab. Off by default: only the active tab renders.
+   */
+  keepMounted?: boolean
 }
 
 /** Tabs whose active state lives in `?tab=`, so deep links and back/forward work. */
@@ -26,6 +35,7 @@ export function URLTabs({
   param = 'tab',
   className = '',
   actions,
+  keepMounted = false,
 }: URLTabsProps) {
   const [searchParams, setSearchParams] = useSearchParams()
   const activeId = searchParams.get(param) ?? defaultTab ?? tabs[0]?.id
@@ -54,14 +64,29 @@ export function URLTabs({
               >
                 {tab.icon}
                 <span>{tab.label}</span>
-                {tab.badge !== undefined && <span className="badge badge-sm">{tab.badge}</span>}
+                {/* A text node, so the tab's name reads "Documents 3", not "Documents3": a name is
+                    its children's text joined as written, with no space between two spans. */}
+                {tab.badge != null && tab.badge !== false && ' '}
+                {typeof tab.badge === 'string' || typeof tab.badge === 'number' ? (
+                  <span className="badge badge-sm">{tab.badge}</span>
+                ) : (
+                  tab.badge
+                )}
               </button>
             )
           })}
         </div>
         {actions && <div className="shrink-0 pb-1">{actions}</div>}
       </div>
-      <div role="tabpanel">{active?.content}</div>
+      {keepMounted ? (
+        tabs.map(tab => (
+          <div key={tab.id} role="tabpanel" hidden={tab.id !== active?.id}>
+            {tab.content}
+          </div>
+        ))
+      ) : (
+        <div role="tabpanel">{active?.content}</div>
+      )}
     </div>
   )
 }
