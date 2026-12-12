@@ -30,6 +30,7 @@ import {
   barrelExportName,
   barrelTarget,
   hasBarrelLine,
+  normaliseBarrel,
   pluginHostFiles,
 } from '../internal/plugin-lib.mjs'
 import {
@@ -1046,7 +1047,9 @@ export function planConvert(root, id, { scope = DEFAULT_SCOPE, version = null } 
     const name = barrelExportName(kind, id)
     const line = s => (name ? `import { ${name} } from '${s}'` : `export * from '${s}'`)
     barrels.push({ file: b.file, before: line(from), after: line(to) })
-    if (from !== to) writes.set(b.file, repointBarrelLine(text, from, to))
+    // Re-pointed, then laid out as the barrel writer would: a package name sorts before the tree's
+    // relative one, and a formatter moving the line up leaves a blank line the writer never writes.
+    if (from !== to) writes.set(b.file, normaliseBarrel(repointBarrelLine(text, from, to), kind))
   }
 
   // 6. The surface record and the host's package.json files.

@@ -291,6 +291,7 @@
     "kit-tools/./plugins/internal/plugin-lib#manifestPathProblems": { "kind": "function", "tier": "kit-internal", "hash": "7b663969a96c", "refs": [] },
     "kit-tools/./plugins/internal/plugin-lib#missingWorkerFirstPatterns": { "kind": "function", "tier": "kit-internal", "hash": "0481e827d0be", "refs": [] },
     "kit-tools/./plugins/internal/plugin-lib#nextPluginMigrationTag": { "kind": "function", "tier": "kit-internal", "hash": "82ff37c392ca", "refs": [] },
+    "kit-tools/./plugins/internal/plugin-lib#normaliseBarrel": { "kind": "function", "tier": "kit-internal", "hash": "31a62b374290", "refs": ["BarrelKind"] },
     "kit-tools/./plugins/internal/plugin-lib#ownedClaudeHooks": { "kind": "function", "tier": "kit-internal", "hash": "09b00e8a4f32", "refs": ["ClaudeHook"] },
     "kit-tools/./plugins/internal/plugin-lib#parseClaudeHookCommand": { "kind": "function", "tier": "kit-internal", "hash": "67955ca51c60", "refs": [] },
     "kit-tools/./plugins/internal/plugin-lib#parsePluginRequirement": { "kind": "function", "tier": "kit-internal", "hash": "7c8bae2d0027", "refs": ["PluginRequirement"] },

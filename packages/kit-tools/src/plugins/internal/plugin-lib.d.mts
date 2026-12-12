@@ -54,6 +54,8 @@ export function removeBarrelLine(
   id: string,
   manifest?: unknown
 ): string
+/** The barrel as the writer would have written it: its plugin lines re-laid, nothing re-pointed. */
+export function normaliseBarrel(text: string, kind: BarrelKind): string
 
 /** One line a plugin declares for a core file it may not edit itself (D31). */
 export interface CoreEdit {

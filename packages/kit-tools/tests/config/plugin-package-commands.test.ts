@@ -907,6 +907,31 @@ describe('plugin add of an installed app-owned package: the barrels re-wired (F5
     expect(again.notes).toContain('orders is wired as its manifest says: nothing to write')
   })
 
+  it('re-writes a barrel the writer would not have written, and says what it changed', () => {
+    const { t, files } = gainedAssembly()
+    expect(apply(t, planOwn(t, files, [ID])).exitCode).toBe(0)
+    commit(t, 'rewired')
+    const SCHEMA_BARREL = 'apps/web/src/plugins/schema.ts'
+    const right = read(t, SCHEMA_BARREL)
+    expect(right).toBe(
+      "/** The schema barrel. */\nexport * from '@rocketflare/plugin-orders/schema'\n"
+    )
+    // A blank line after the header comment, which the writer never writes.
+    t.write(SCHEMA_BARREL, right.replace('*/\n', '*/\n\n'))
+    commit(t, 'a stray blank line')
+    const plan = unchanged(t, () => planOwn(t, files, [ID]))
+    expect(plan.status).toBe('plan')
+    expect(plan.writes.map((w: any) => w.path)).toEqual([SCHEMA_BARREL])
+    expect(plan.barrels).toEqual([{ path: SCHEMA_BARREL, lines: [], removed: [] }])
+    expect(plan.notes).toContain(
+      `${SCHEMA_BARREL}: re-written as the barrel writer writes it (1 blank line removed)`
+    )
+    expect(apply(t, plan).exitCode).toBe(0)
+    expect(read(t, SCHEMA_BARREL)).toBe(right)
+    commit(t, 'normalised')
+    expect(unchanged(t, () => planOwn(t, files, [ID])).writes).toEqual([])
+  })
+
   it('refuses when the assembly file is not in the app', () => {
     const { t, files } = gainedAssembly()
     rmSync(path.join(t.root, UI))

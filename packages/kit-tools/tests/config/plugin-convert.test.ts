@@ -460,6 +460,54 @@ describe('the plan', () => {
     )
   })
 
+  it('re-points a barrel line where the barrel writer puts it, so a formatter has nothing to move', () => {
+    root = mkdtempSync(path.join(tmpdir(), 'plugin-convert-barrel-'))
+    write(
+      '.rocketflare.json',
+      JSON.stringify({
+        kit: { version: '0.52.3', repo: 'x' },
+        app: null,
+        surfaces: [
+          {
+            id: 'gamma',
+            kind: 'plugin',
+            anchor: `${W}/plugin.json`,
+            paths: [`${W}/**`, `${S}/**`],
+            source: { repo: 'https://example.com/gamma.git', version: '0.3.0', commit: 'abc' },
+          },
+        ],
+      })
+    )
+    write('package.json', JSON.stringify({ name: 'kit', version: '0.52.3' }))
+    write('apps/web/package.json', JSON.stringify({ dependencies: {} }))
+    const { anchor: _a, ...onDisk } = manifest({ dependencies: {}, uses: {} })
+    write(`${W}/plugin.json`, JSON.stringify(onDisk))
+    write(`${W}/index.ts`, 'export const gammaEngine = {}\n')
+    write(
+      `${W}/server.ts`,
+      "import { gammaEngine } from './index'\nexport const gammaServer = gammaEngine\n"
+    )
+    write(`${S}/index.ts`, 'export const gammaShared = { id: "gamma" }\n')
+    // The tree's line sorts after an installed package's (a relative specifier follows a package
+    // one); the package's own name sorts before it. Re-pointed in place, Biome would move it up and
+    // leave a blank line after the header the barrel writer never writes.
+    const barrel = 'packages/shared/src/plugins/index.ts'
+    const header = '/** The shared barrel. */\n'
+    const tail =
+      '\nexport const SHARED_PLUGINS = [gammaShared, zetaShared] as const satisfies readonly SharedPlugin[]\n'
+    write(
+      barrel,
+      `${header}import type { SharedPlugin } from '@rocketflare/kit-contracts/plugins/types'\nimport { zetaShared } from '@rocketflare/plugin-zeta/contracts'\nimport { gammaShared } from './gamma/index'\n${tail}`
+    )
+
+    const plan = planConvert(root, 'gamma')
+
+    expect(plan.problems).toEqual([])
+    expect(plan.writes.get(barrel)).toBe(
+      `${header}import type { SharedPlugin } from '@rocketflare/kit-contracts/plugins/types'\nimport { gammaShared } from '@rocketflare/plugin-gamma/contracts'\nimport { zetaShared } from '@rocketflare/plugin-zeta/contracts'\n${tail}`
+    )
+  })
+
   it('rewrites every import, counts what it leaves, and writes nothing', () => {
     root = mkdtempSync(path.join(tmpdir(), 'plugin-convert-plan-'))
     write(

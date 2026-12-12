@@ -332,7 +332,18 @@ export function addBarrelLine(text, kind, id, manifest = null) {
   const spec = barrelTarget(kind, id, manifest).specifier
   const name = barrelExportName(kind, id)
   const newLine = b.constName ? `import { ${name} } from '${spec}'` : `export * from '${spec}'`
+  let next = insertImportLine(text, newLine, spec)
+  if (b.constName) {
+    const entries = [...tupleEntries(next, b.constName), name].sort()
+    next = replaceTuple(next, b.constName, entries)
+  }
+  return next
+}
 
+const specOf = line => line.match(/from '([^']+)'$/)?.[1] ?? ''
+
+/** One import (or `export *`) line put where Biome's import sorting would put it. */
+function insertImportLine(text, newLine, spec) {
   // Biome sorts by specifier across EVERY import, the `import type … from './types'` included — so
   // a plugin whose id sorts after `types` (`web-knowledge`) lands BELOW it, not above. Sorting
   // against the plugin lines alone put it above and failed the round trip the moment one existed.
@@ -347,11 +358,34 @@ export function addBarrelLine(text, kind, id, manifest = null) {
     const before = existing.find(e => importOrder(e.specifier, spec) > 0)
     lines.splice(before ? before.index : existing[existing.length - 1].index + 1, 0, newLine)
   }
-  let next = lines.join('\n')
-  if (b.constName) {
-    const entries = [...tupleEntries(next, b.constName), name].sort()
-    next = replaceTuple(next, b.constName, entries)
+  return lines.join('\n')
+}
+
+/**
+ * A barrel's text as the writer (`addBarrelLine`) would have written it: every plugin line taken
+ * out and put back where the writer puts it, the tuple sorted, no run of blank lines and one
+ * newline at the end. A barrel the writer wrote comes back byte-identical; one that drifted — a
+ * line re-pointed in place and then sorted by a formatter, which leaves a blank line after the
+ * header the writer never writes — comes back as the writer's. The lines themselves are kept as
+ * they are: this re-lays them, it re-points nothing.
+ */
+export function normaliseBarrel(text, kind) {
+  const b = BARRELS[kind]
+  const found = pluginImports(text)
+  const entries = b.constName ? tupleEntries(text, b.constName).sort() : []
+  let next = text
+  for (const f of found) next = dropLine(next, f.line)
+  if (b.empty) next = dropLine(next, b.empty)
+  if (b.constName) next = replaceTuple(next, b.constName, [])
+  next = next.replace(/\n{3,}/g, '\n\n').replace(/\n*$/, '\n')
+  // An `export *` barrel with no header comment is its lines alone.
+  if (next.trim() === '') {
+    const sorted = found.map(f => f.line).sort((x, y) => importOrder(specOf(x), specOf(y)))
+    return `${(sorted.length > 0 ? sorted : [b.empty ?? '']).join('\n')}\n`
   }
+  for (const f of found) next = insertImportLine(next, f.line, f.specifier)
+  if (b.constName) next = replaceTuple(next, b.constName, entries)
+  if (b.empty && found.length === 0) next = appendAfterHeader(next, b.empty)
   return next
 }
 

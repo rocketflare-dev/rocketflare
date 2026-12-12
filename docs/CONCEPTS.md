@@ -4817,7 +4817,12 @@ installed re-wires it (`Rewire plugin <id>`): each barrel's line for the package
 it was wired (by a package subpath or an assembly file) and put back from the manifest as it is
 now, so a package that gained or dropped a scaffold assembly is wired to it. It writes the barrels
 and nothing else (no scaffold, records, lock row, hooks or dependencies); a line already right is
-left, and an assembly file missing from the app refuses `assembly-missing`. A published plugin
+left, and an assembly file missing from the app refuses `assembly-missing`. A barrel whose bytes
+are not what the barrel writer would write (`normaliseBarrel`: a blank line after the header it
+never writes, lines out of order) is re-written as the writer's, and the plan's notes say what
+moved (`re-written as the barrel writer writes it (1 blank line removed)`); a barrel already right
+is a no-op. `plugin convert` lays a re-pointed line out the same way, so a package name that sorts
+before the tree's relative one leaves nothing for a formatter to move. A published plugin
 already installed is still refused (`installed`: `plugin upgrade` moves it).
 **`plugin check <id>`** shows that plugin's findings and exits on them alone: every plugin is still
 read, so a collision with another (a table, an event, a tool) is in scope for both, and a closing
