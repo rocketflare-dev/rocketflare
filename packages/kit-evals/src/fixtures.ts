@@ -13,10 +13,13 @@ import { contextualizeDocument } from '@rocketflare/kit-ai/knowledge/documents/i
 import { agentModels, documents, messages } from '@rocketflare/kit-ai/schema'
 import type { EvalCase } from '@rocketflare/kit-contracts/ai/evals'
 import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
+import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
 import type { TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestSession,
   createTestTenantWithUser,
+  createTestUser,
+  linkUserToTenant,
   sessionCookieHeader,
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
@@ -29,6 +32,7 @@ import {
   EVAL_MODEL,
   EVAL_PROVIDER,
   EVAL_RERANK,
+  EVAL_TENANT,
   evalConfig,
   evalWorkerEnv,
 } from './env'
@@ -46,6 +50,22 @@ export interface CaseWorld {
   cookie: Record<string, string>
 }
 
+/**
+ * A fresh tenant and owner for the case. With `EVAL_TENANT=<slug>` (and `DATABASE_URL` at a LOCAL
+ * copy of real data) the case joins that existing tenant as a new owner instead, so a suite can be
+ * run over real rows; the case adds to that tenant only its own owner, the run's provider and
+ * model rows and its context documents (docs/EVALS.md).
+ */
+async function caseTenant(db: ReturnType<typeof setupTestDatabase>) {
+  const slug = EVAL_TENANT
+  if (!slug) return createTestTenantWithUser(db, 'owner')
+  const [tenant] = await db.select().from(tenants).where(eq(tenants.slug, slug))
+  if (!tenant) throw new Error(`EVAL_TENANT: no tenant "${slug}" in this database`)
+  const user = await createTestUser(db)
+  await linkUserToTenant(db, user.id, tenant.id, 'owner')
+  return { user, tenant }
+}
+
 export async function caseWorld(
   evalCase: EvalCase,
   promptKeys: readonly string[]
@@ -53,7 +73,7 @@ export async function caseWorld(
   const db = evalDb()
   const env = evalWorkerEnv()
   const cfg = evalConfig(env)
-  const { user, tenant } = await createTestTenantWithUser(db, 'owner')
+  const { user, tenant } = await caseTenant(db)
   const cookie = sessionCookieHeader(await createTestSession(db, user.id, tenant.id))
   await useProvider(db, cfg, tenant.id, EVAL_PROVIDER, EVAL_MODEL)
   if (EVAL_MODEL) {

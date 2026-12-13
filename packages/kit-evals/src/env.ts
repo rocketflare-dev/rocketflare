@@ -38,6 +38,12 @@ export const EVAL_RERANK = evalReranker(process.env.EVAL_RERANK)
  * nothing else. Costs one model call per passage, once per process.
  */
 export const EVAL_CONTEXT = process.env.EVAL_CONTEXT === '1'
+/**
+ * `EVAL_TENANT=<slug>`: each case joins that EXISTING tenant as a new owner instead of creating
+ * one (`caseWorld`), so a suite can run over real rows in a local copy of a database. Unset = a
+ * fresh tenant per case.
+ */
+export const EVAL_TENANT = process.env.EVAL_TENANT || undefined
 
 /** Why suites cannot run here, or null when both the target's and the judge's models resolve. */
 export function evalSkipReason(): string | null {

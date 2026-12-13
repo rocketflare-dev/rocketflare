@@ -50,7 +50,9 @@ recorded run; `--compare` reads a run against it.
 - **A judge every app could use:** `judges.ts`, exported from `index.ts`, with a line in the
   skill's reference.
 - **A new kind of target:** `<name>-target.ts`, beside the three, exported from `index.ts`.
-- **An app's own judge, dataset or suite:** not here, in `apps/evals/`.
+- **An app's own judge, dataset or suite:** not here, in `apps/evals/`. An app's own target is
+  too: it builds on the front door's `caseWorld`, `withEvalScope`, `tenantSpend` and `promptHash`
+  (docs/EVALS.md "Write a suite").
 
 ## Rules you must not break
 

@@ -960,7 +960,7 @@
     "kit-evals": {
       "name": "@rocketflare/kit-evals",
       "version": "1.4.0",
-      "digest": "f5b0488b666e3e7438057165699069cbf7fd3ef8f8dbc500f2a386d98f6e71ca",
+      "digest": "7275799b8ad9035fd75b3f3793a15470df2f88e1d32f617ceaf429d884e9e0a9",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "vitest": "4.1.12",
@@ -975,7 +975,7 @@
       },
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
-        "README.md": "1782904c4e74727bad0f7001f10412441d06f9471f0fada32dea443433aeea7a",
+        "README.md": "bbdf164283b42b712a58b2ace7115ec8e4b88a69374c309719e31e9494c89783",
         "package.json": "45c2ecbd7bdfb0cd773bb16c3153af5a0d395b2f858653650222aa4b5f286639",
         "src/agent-target.ts": "775c88ab0ce5a51ad9de9c0d67e16181c31cab3e4f9a72f0b52802f5627da2a8",
         "src/chat-target.ts": "f4f98e69593f1e761b5d10b60fa12123e84f53e9bfd0fa4e0f7a6fb3ee25266e",
@@ -983,10 +983,10 @@
         "src/corpus.ts": "706d1a9fb6b4df8e4944a123b7e4e3076042348327e6fbcdd102d7cd49629af4",
         "src/dataset.ts": "6b7e17195a7177073411645d6b26fa5bdb648b540cb004e77ffdd44b2f5c44a5",
         "src/describe.ts": "e89c493776c78d288e5fec7484749819a16df83f015b6a237d0c8590543982de",
-        "src/env.ts": "4e968c60ff015222989291877c0b48ebb20b62caaf3c5dcb2fbe51dcd6954cff",
+        "src/env.ts": "d00897054c39b073e0ffa51d00ad5f3a1debf70501d4df02357aef0414c9d9ee",
         "src/facts.ts": "8c0237e066a81e66dbd35f72f92f34c86b8f69f9de7a73c89ae24e77d131eb74",
-        "src/fixtures.ts": "ad10d13a51fa2762fe4dab58c5f2fc3af56c4e7de54ae3960db5901623b795c3",
-        "src/index.ts": "938078b1ed9644e07b731eead5f41591050cdaf77fc18a0f2140c4b07e97349b",
+        "src/fixtures.ts": "c365170d1606636a1f9746797b7b36c157409eba0584d3a0ebc3a92ce6fe6ef1",
+        "src/index.ts": "0786f9a78ee70bbd1c8ef3d8e2dd1790e1fa7e2cd69dcd4d18095ea64c6d2ad7",
         "src/judge-harness.ts": "417a8e36bfdc0b17de399cd7779df60d9efa3ded669bb4dd3daa42f46e6a39f7",
         "src/judges.ts": "8369aa01e6609081754df4855de7b7616b02b23ad475c16187b2b51a74cf8375",
         "src/providers.ts": "d9494fbf00e21cbbef4889f39d37fed2836dd43949f03274b42f6f881d391087",
