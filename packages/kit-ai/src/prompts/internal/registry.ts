@@ -15,6 +15,7 @@ import {
   type PromptKey,
   type PromptRegistry,
   type PromptWithResolved,
+  type UnitPromptDefinition,
 } from '@rocketflare/kit-contracts/ai/prompts'
 import { CORE_UNIT_ID, type RowVisibility } from '@rocketflare/kit-contracts/org/domain-grants'
 import type { RegisteredUnits } from '@rocketflare/kit-contracts/registry/registry'
@@ -242,8 +243,25 @@ export const CORE_PROMPT_REGISTRY = {
  * alone, the app's own prompt text (`createKitAiUnit(appPrompts)`, from an app-owned file).
  */
 export interface PromptUnit extends CoreUnit {
-  readonly prompts?: Readonly<Record<string, PromptDefinition>>
+  readonly prompts?: Readonly<Record<string, UnitPromptDefinition>>
   readonly appPrompts?: AppPrompts
+}
+
+/**
+ * The model a unit's prompt runs on at the platform tier, when the unit declared one
+ * (`UnitPromptDefinition.platformModel`); `undefined` for a kit prompt or none declared. Callers
+ * hand it to `resolveChat` as `platformModel`, which uses it only there (F87).
+ */
+export function promptPlatformModel(
+  units: readonly PromptUnit[],
+  key: string | undefined
+): UnitPromptDefinition['platformModel'] {
+  if (!key) return undefined
+  for (const unit of units) {
+    const entry = unit.prompts && Object.hasOwn(unit.prompts, key) ? unit.prompts[key] : undefined
+    if (entry?.platformModel) return entry.platformModel
+  }
+  return undefined
 }
 
 /** The app's prompt text, carried by the `kit:ai` unit; none when the app hands it nothing. */

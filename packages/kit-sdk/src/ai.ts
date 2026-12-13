@@ -776,12 +776,15 @@ async function structuredUnitCall<S extends ZodType>(
 ): Promise<z.infer<S>> {
   const { db, config, units } = deps
   // Function-scope, for the cycle `./chat` names: the registry and the budgets read the units.
-  const [{ promptOwner, resolvePrompt }, { assertDomainSpend }, { assertTenantDailyBudget }] =
-    await Promise.all([
-      import('@rocketflare/kit-ai/prompts/internal/registry'),
-      import('@rocketflare/kit-agents/budgets/budgets'),
-      import('@rocketflare/kit-agents/budgets/internal/meter'),
-    ])
+  const [
+    { promptOwner, promptPlatformModel, resolvePrompt },
+    { assertDomainSpend },
+    { assertTenantDailyBudget },
+  ] = await Promise.all([
+    import('@rocketflare/kit-ai/prompts/internal/registry'),
+    import('@rocketflare/kit-agents/budgets/budgets'),
+    import('@rocketflare/kit-agents/budgets/internal/meter'),
+  ])
   const { assertChatPriced, resolveChat } = await import(
     '@rocketflare/kit-ai/models/internal/resolve'
   )
@@ -827,6 +830,8 @@ async function structuredUnitCall<S extends ZodType>(
   const costCapped = unit?.budget?.dailyCostUsd !== undefined
   const resolved = await resolveChat(db, config, deps.platform, tenantId, {
     promptKey: options.promptKey as PromptKey,
+    // The model the unit chose for this prompt on the platform tier (F87), when it chose one.
+    platformModel: promptPlatformModel(units, options.promptKey),
     // The unit's own daily cap counts priced rows only: an unpriced model it pays for is refused.
     costCapped,
     ...(options.requireConfigured && { requireConfigured: true }),

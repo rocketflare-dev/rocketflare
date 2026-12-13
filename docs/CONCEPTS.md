@@ -1726,7 +1726,14 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   `AI_PLATFORM_CHAT_MODEL` var (a `[vars]` entry; blank is unset; a value must be a Claude model id
   `MODEL_PRICES.anthropic` prices, or config loading fails naming the key), else
   `DEFAULT_MODELS.anthropic`. The same reader seeds the provider catalogue's Anthropic
-  `defaultModel`, so Settings → AI offers it first. Embeddings order: tenant → Workers AI `bge-m3` (1024-dim) →
+  `defaultModel`, so Settings → AI offers it first. **A unit's prompt may choose its platform
+  model**: a `prompts` entry is a `UnitPromptDefinition`, whose server-only `platformModel?:
+  { provider, model }` is the model that prompt runs on when the call falls to the platform tier,
+  that tier's provider is the one named, and no assignment names a model (a tenant's own row or an
+  `agent_models` assignment always wins; another provider keeps its own model). `ctx.ai.structured`,
+  agent runs and replay pass it as `resolveChat`'s `platformModel` (`promptPlatformModel(units,
+  key)`; a unit's `streamChat` does not); it never reaches the UI-safe `PromptDefinition`.
+  Embeddings order: tenant → Workers AI `bge-m3` (1024-dim) →
   `EMBEDDINGS_API_KEY` → 503. Rerank order (`resolveRerank`, never a 503): tenant `rerank` row
   (a Cohere-style `/rerank` as `openai_compatible`, or `workers_ai`) → Workers AI
   `bge-reranker-base` via `[ai]` → none (search keeps its fused order). Workers AI calls are **billed** to the account; removing `[ai]` from

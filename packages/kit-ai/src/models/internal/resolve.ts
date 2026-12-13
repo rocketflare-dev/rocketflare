@@ -97,6 +97,12 @@ export interface ResolveOptions {
   /** Per-agent config/model lookup keyed on the prompt registry (`agent_models`). Chat only. */
   promptKey?: PromptKey
   /**
+   * Chat: the model the prompt's unit chose for the PLATFORM tier (`promptPlatformModel`, F87).
+   * Used only when the call falls to the platform's own key, that tier's provider is the one named,
+   * and no assignment names a model: a tenant's own row or an assignment always wins.
+   */
+  platformModel?: { readonly provider: AiProvider; readonly model: string }
+  /**
    * Chat and the decisions chain: only a model the organisation configured (an `agent_models`
    * assignment's config or the default `ai_configs` row; for decisions, also its own `decisions`
    * row) — never `ANTHROPIC_API_KEY`, `TYPESAFE_API_KEY` or Workers AI. None → 503
@@ -556,7 +562,11 @@ async function resolveChatFromConfig(
     if (options.privacy === 'strict' && fallback.provider === 'workers_ai') {
       throw new AiNotConfiguredError('chat', 'strict_privacy')
     }
-    const model = override ?? fallback.model
+    const unitChoice =
+      options.platformModel?.provider === fallback.provider
+        ? options.platformModel.model
+        : undefined
+    const model = override ?? unitChoice ?? fallback.model
     assertChatPriced(
       cfg,
       { provider: fallback.provider, model, billedToPlatform: true },

@@ -407,6 +407,7 @@
     "kit-contracts/./ai/prompts#PromptKey": { "kind": "type", "tier": "public", "hash": "50d3440e182a", "refs": ["promptKeySchema"] },
     "kit-contracts/./ai/prompts#PromptRegistry": { "kind": "type", "tier": "public", "hash": "964ea58a1310", "refs": ["PromptDefinition"] },
     "kit-contracts/./ai/prompts#PromptWithResolved": { "kind": "type", "tier": "public", "hash": "cb5b8bd1f97e", "refs": ["promptWithResolvedSchema"] },
+    "kit-contracts/./ai/prompts#UnitPromptDefinition": { "kind": "interface", "tier": "public", "hash": "f29a0020645d", "refs": ["AiProvider","PromptDefinition"] },
     "kit-contracts/./ai/prompts#UpdatePromptRequest": { "kind": "type", "tier": "public", "hash": "8c6b4fedaa20", "refs": ["updatePromptRequestSchema"] },
     "kit-contracts/./ai/prompts#interpolatePrompt": { "kind": "function", "tier": "public", "hash": "5d751b5c8d57", "refs": [] },
     "kit-contracts/./ai/prompts#promptKeySchema": { "kind": "const", "tier": "public", "hash": "29861950eca5", "refs": [] },

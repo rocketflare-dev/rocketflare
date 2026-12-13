@@ -19,7 +19,7 @@
 import type { AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
 import type { EntityTypeRegistration } from '@rocketflare/kit-ai/knowledge/facts/types'
 import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
-import type { PromptDefinition } from '@rocketflare/kit-contracts/ai/prompts'
+import type { UnitPromptDefinition } from '@rocketflare/kit-contracts/ai/prompts'
 import type { UnitBudget } from '@rocketflare/kit-contracts/budgets'
 import type { DomainAccess } from '@rocketflare/kit-contracts/org/domain-grants'
 import type {
@@ -225,7 +225,7 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
   /** Agent definitions, one per key in `shared.agentKeys`. */
   agents?: { [K in AgentKeyOf<S> & string]: AnyAgentDefinition }
   /** Prompt registry entries, one per key in `shared.promptKeys`. */
-  prompts?: { [K in PromptKeyOf<S> & string]: PromptDefinition }
+  prompts?: { [K in PromptKeyOf<S> & string]: UnitPromptDefinition }
   /**
    * Tools added beside the built-in knowledge tools, on every surface each tool names
    * (`surfaces`: chat, agents, the MCP server; absent = all — `defineTool` in `@rocketflare/kit-sdk/ai`).

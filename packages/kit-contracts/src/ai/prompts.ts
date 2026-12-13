@@ -6,6 +6,7 @@
  */
 import { z } from 'zod'
 import { rowVisibilitySchema } from '../org/domain-grants'
+import type { AiProvider } from './config'
 
 /** Kebab-case registry key, e.g. `chat`, `summarize-text`. */
 export const promptKeySchema = z
@@ -28,6 +29,17 @@ const promptDefinitionSchema = z.object({
   defaultText: z.string(),
 })
 export type PromptDefinition = z.infer<typeof promptDefinitionSchema>
+
+/**
+ * A unit's prompt entry (its `prompts` slot): the definition, plus what the server alone reads.
+ * `platformModel` is the model this prompt runs on when the call falls to the PLATFORM tier (no
+ * `agent_models` assignment, no tenant row) and that tier's provider is the one named: a cost and
+ * quality choice the unit made for its own work. A tenant's own provider or an assignment always
+ * wins. Never part of the UI-safe definition above.
+ */
+export interface UnitPromptDefinition extends PromptDefinition {
+  readonly platformModel?: { readonly provider: AiProvider; readonly model: string }
+}
 
 /** The registry TYPE — the registry itself lives server-side. */
 export type PromptRegistry = Record<string, PromptDefinition>

@@ -10,7 +10,7 @@
     "kit-agents": {
       "name": "@rocketflare/kit-agents",
       "version": "1.4.0",
-      "digest": "04c4920be1dd2dfbafd89033822b3f0bfed76d5fcf6e85c9b1798eec5b04cbca",
+      "digest": "8caf6f02fa80556dd0bd16e907a4121d4543497df72308d0625ad38c4a24e814",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -76,8 +76,8 @@
         "src/runtime/fanout.ts": "f81faf1ba4c31317142a575acd6d554580464dc8e6e73ccc7bf8673e6e598398",
         "src/runtime/internal/agent-run-body.ts": "9c5b08b1bba118400a5f587e3827bd5c144f2bbc958f9c829715819f436ffbd9",
         "src/runtime/internal/decisions.ts": "a39f4ef1fe1978d190dad53b0263e82efd6d19d319cd74ae330728e2a99d2974",
-        "src/runtime/internal/replay.ts": "ba5b29d4bcda03143ee8b03a797ce835b1978c024f60bee4fcd7dfa1cc2baa68",
-        "src/runtime/internal/runtime.ts": "bdb155c36ff53705367042f3deaf5c980c4875a849dfc549aa852b4a21ceec2a",
+        "src/runtime/internal/replay.ts": "2f39e36ec5d67bad67c18e8bde128a1316f0f0acb120c594072604c2bdfdc6b0",
+        "src/runtime/internal/runtime.ts": "5b0c2274c8bf882a8eb6bf0d3de01c8521c000414a2c1c5d7dcdc51b564ecccc",
         "src/runtime/keys.ts": "36b058e21407461f181ff60e720fda45a617fcf0c3088b55e03c589e4154c2e9",
         "src/runtime/recording.ts": "9e071e44e79b2fd4327b935f6b48f1f4f48f734254aa22d90d7b74cf9d63dda1",
         "src/runtime/tables/agent-run-decisions.ts": "30bb1a05c10b9084008a97a3f4881044dda0ac563001869efe0200ab71c05408",
@@ -153,7 +153,7 @@
     "kit-ai": {
       "name": "@rocketflare/kit-ai",
       "version": "1.4.0",
-      "digest": "2e503149845be939e0a77a55d6ec0a4251793d69df86089107ab5514fed4e5c0",
+      "digest": "fe56bba21e828d066fc18eef0212af1c628c791b0774d25680dfc631f8d14b93",
       "dependencies": {
         "@ag-ui/encoder": "1.0.4",
         "@anthropic-ai/sdk": "1.3.0",
@@ -169,7 +169,7 @@
       },
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
-        "README.md": "cf38fabd1eb2a7b31c42d1c8bbdc2577ece3cd679a7b98ff4d28df439ffad87c",
+        "README.md": "c833e8c6df6b8d5e48dbd800baafc0dbe310bc5ae954fbb33ec5355779f23a9f",
         "package.json": "da908ad8d772854929da702e2f66e92c032504461842a0a27105efb234277d89",
         "src/chat/agui-router.ts": "9328877e3da59aea067bb510613bd6d40a880ee40aa6a32cccf4d13477da5202",
         "src/chat/chat-compact.ts": "ee0dd1885fef39feafebc921039aa42645b82127e41d4edbcf37f5c2f707c9e0",
@@ -258,7 +258,7 @@
         "src/models/internal/errors.ts": "83eb57681ec7b67fc3ae6a7e0588dcf29c1d5dc83979a103c53b6f54504458dc",
         "src/models/internal/images.ts": "e50226388b2b1d41a7f02032222f722469c21058e2d2fee7debf54ffaac673b0",
         "src/models/internal/rerank.ts": "8055693fc77556de9b38eecc4b2809cdd6c7e04786efb9cd16e19b7a639ddb76",
-        "src/models/internal/resolve.ts": "a34ebcd73e5a9b497ab9626951a962c2dfb7d1f6df4b1a034889ddfccaea0957",
+        "src/models/internal/resolve.ts": "e73491fbb3d311a20a259ceb03e868bfdfa496dde9bf6d8143d8b95449fa6d20",
         "src/models/internal/tracing.ts": "4d7243cf76fa768de784cde93416b31cecda3b688b30e2fd74b413b7dff89d82",
         "src/models/providers.ts": "063974f9aec3425c51a24bad8c8bbf2ec605117c255c0c422b99c465fcccbdf5",
         "src/models/relations.ts": "1be732d102f0c182341c48be3002c55f42ba4f0c0dace461990a7e48ec4ffbad",
@@ -267,7 +267,7 @@
         "src/models/tables/ai-configs.ts": "1561650a18a4029fffcc6550bce39a010ca5cd63d7ccd470316e344ba4232e99",
         "src/models/types.ts": "23a720013b77e3926ceacabbe891eac9eda49c101cff17741afde88810921b4f",
         "src/models/usage-tap.ts": "b7299cf317d96016dd5d1c6a2b456c79ddc0bdc7b859cbe8f67e1335e868ca37",
-        "src/prompts/internal/registry.ts": "74604845c129b1f3347986cefc0486d64e3e07ce38c270fd1f4b2e992773e874",
+        "src/prompts/internal/registry.ts": "3c2ac823af5d5b38d9d30b7b5368436c3b8f788c5a28231bc687fbb68363a050",
         "src/prompts/prompt-admin.ts": "a1f1073590d6e2daed3e6c9553b6dc48e00c4c09379bb771c9d3e2b193b0e425",
         "src/prompts/prompt-visibility.ts": "d183515bb12592db09ccf11712abed7766712fba2ad44ff92f4257d304887c79",
         "src/prompts/tables/prompt-overrides.ts": "2af4db7731f5035d7d3fd955c0c4470a9ca48bebdd9a423b109fe7637ad23ee3",
@@ -337,6 +337,7 @@
         "tests/api/knowledge-unit-collections.test.ts": "1d8f69b906f017683d599dc543e30ffacf658f04b8201e28106b0e800aa24ba5",
         "tests/api/model-call-resolve.test.ts": "eb608397101397734a593378741a7618d6806fdff58e5298cde3cf94b1aaa80f",
         "tests/api/platform-knowledge.test.ts": "9bfe7abf3499388718a22be80689967624ea43f072c07b0a9301829ca467b992",
+        "tests/api/platform-model.test.ts": "f155601bf0d7dae15b6115de5a58f60ab63833f7ad82d47cf842cafd824e0c3a",
         "tests/api/plugin-ingest.test.ts": "c269dcd490329869fff50108b9a420a34fb3df43ed18ae6c8b5fa9814dc2e8f9",
         "tests/api/plugin-tools.test.ts": "924a9c49f0bf91fcbc9db94cf72550019fc8269a722700bb2e4621fa0369e3b6",
         "tests/api/prompt-visibility-rules.test.ts": "162e7c7b55310b85252f0f4f5800d4bb8b2fc23b8275e0609765447203f34b04",
@@ -461,7 +462,7 @@
     "kit-contracts": {
       "name": "@rocketflare/kit-contracts",
       "version": "1.4.0",
-      "digest": "2ea5c82e5e48e8772b50f1ad7e66b436703d46fc787b0353984e7a9c96d3cea7",
+      "digest": "e3887ccb3fd74cd365b60b26f6eaebd3fe4c6704a2dcf78a25e102e9f93d99a7",
       "dependencies": {
         "@ag-ui/core": "1.0.4",
         "@casl/ability": "7.1.1",
@@ -492,7 +493,7 @@
         "src/ai/interrupts.ts": "b7a2b32737cf7fbe923a90a176d66d65c68f2510985ffbfa1cb9b6e547432626",
         "src/ai/knowledge-facts.ts": "7490f69d8de3be068223f97a2feb2ee7b8c4c33bd13392574d43f9cb500019af",
         "src/ai/pricing.ts": "dfd129fa6958ddf86941bc0ca7ff8c78da2ceb76c154867d7f1753b0eda51230",
-        "src/ai/prompts.ts": "f72db17f00007ce7a3e2f253d3511a8afe4a089d1caae1157e2e910477e8fd57",
+        "src/ai/prompts.ts": "8d45b0e88ddf62de8e51d8f6d7918a3d2da539b2b736b3663a54c70ee2ceab57",
         "src/ai/usage.ts": "36e222e4d6a37dd2cc885336103698ded111705837d039c5e67988c3a61eb61b",
         "src/branding.ts": "6d7e474c54f9c5c0ecdb8342318ea79a6cb7665b2b3ab1a3e49ec66c075d65a2",
         "src/budgets.ts": "a61b0f65b499fadb7beb9815dbf6214e9f99cfabc6599e98805cd9aaefbcda3e",
@@ -1122,7 +1123,7 @@
     "kit-sdk": {
       "name": "@rocketflare/kit-sdk",
       "version": "1.4.0",
-      "digest": "a5fa0c0da3f1f44b8bc1586632cdbfa603455288c608a2cdb6e5edefbe0339f7",
+      "digest": "f385d338c8b21f4275885c6345c6d6351ee18fd1be43dbe9249b3fb61858dea5",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1142,7 +1143,7 @@
         "package.json": "3e53597e875ed46a598a5da1a71838c873444f8eb595e95adbea177418b0edb6",
         "src/access.ts": "32dd8d9120cae80a8a13aee343e63fb2810f349f3d80d33f45ef994a6c088598",
         "src/agent-runs.ts": "038906d83c6d5c4beb0d4a842f4dfd1e18bb26131e834d15d0647caaf0c4bbc7",
-        "src/ai.ts": "6af4962d4e1b1198aa52f1c922e33710849c32b0e7633ca2ecc61477f99542e2",
+        "src/ai.ts": "b32459afba8fafad1f187daa747455f0b67e266ae12f73976131a79c76481d90",
         "src/assembly.ts": "f4037c19e10df5b35809e476db970e7c43f57c4b8d331844c0473d6582616663",
         "src/auth.ts": "914945450264b2c38ebd6ec6d6240c40e6b0956cd833e7815a60dac9a60b20ff",
         "src/chat.ts": "b3b55ad24387a4072e0927c5cd83ea08a16708415f38f2dc1972b87f1e374845",
@@ -1157,7 +1158,7 @@
         "src/jobs.ts": "df098e8ba7f074991d148a4102d127fb16800afb86031ae6d9765775bd762bed",
         "src/knowledge.ts": "ec882b0336acc1bc7f5761b747a547163b67e30a2cdf4ef6557356aff367c8ee",
         "src/observability.ts": "302f8da4602dff4e15bc51680cb7f882ef49365c9e67f208e8752650c5df9961",
-        "src/plugin-types.ts": "c29d601525277f1ab62550ef4eb9a16f7693949ad4111bf4c91cfc248d0a5930",
+        "src/plugin-types.ts": "0e36aa261eb973999f22d2212f7906936a3415c402c65203618dc33acc337aa7",
         "src/public.ts": "f394ada4948f65477e6903a711bb14dba75ad68503482f14cebeb2d93628a57d",
         "src/realtime-step.ts": "5c1adc6ac0c4c5439d9bc3e015a87f3f03a540d6743e8d2eb372373364cb4d56",
         "src/registry.test-d.ts": "96cf1c0874aaf6d36d3e0e0dab42c51a2894e96e536aa92c304eb942f1388586",
