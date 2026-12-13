@@ -29,6 +29,7 @@ import {
   ForbiddenError,
   NotFoundError,
 } from '@rocketflare/kit-core/http/errors'
+import { refuseConfinedRole } from '@rocketflare/kit-core/http/middleware/auth'
 import type { Defer } from '@rocketflare/kit-core/http/route-helpers'
 import {
   DomainUnavailableError,
@@ -226,6 +227,8 @@ export async function startRun(
 ): Promise<CreateAgentRunResponse> {
   const { db, cfg, runs, tenantId, auth, realtime, defer, agents, units } = deps
   const { agentKey, input, subject, strict, idempotencyKey, concurrencyKey } = request
+  // A confined role starts no run, from any door: a run acts for the person off-request.
+  refuseConfinedRole(units, auth.tenantUser?.role ?? null, auth.isGlobalAdmin)
   assertCan(auth.ability, 'create', 'AgentRun')
   assertCanOn(auth.ability, 'create', runToStart(auth, agents, agentKey))
   assertMayStart(auth, agents, agentKey)
@@ -288,6 +291,7 @@ export async function startRunBatch(
 ): Promise<CreateAgentRunBatchResponse> {
   const { db, cfg, runs, tenantId, auth, realtime, defer, agents, units } = deps
   const { agentKey, inputs } = request
+  refuseConfinedRole(units, auth.tenantUser?.role ?? null, auth.isGlobalAdmin)
   assertCan(auth.ability, 'create', 'AgentRun')
   assertCanOn(auth.ability, 'create', runToStart(auth, agents, agentKey))
   assertMayStart(auth, agents, agentKey)

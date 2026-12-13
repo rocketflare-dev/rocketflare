@@ -103,13 +103,59 @@ describe('outside mounts — what the app refuses when it is built', () => {
     ).toMatch(/access must be 'public' or 'authed'/)
   })
 
-  it('refuses a path inside its own prefix or under /api/hooks: those have their own slots', () => {
+  it('refuses an authed path inside its own prefix or any under /api/hooks: those have their own slots', () => {
     expect(
-      problems([{ id: 'payments', outsideMounts: [webhook('/api/payments/webhook')] }])[0]
+      problems([
+        {
+          id: 'payments',
+          outsideMounts: [webhook('/api/payments/webhook', { access: 'authed' } as never)],
+        },
+      ])[0]
     ).toMatch(/inside its own \/api\/payments/)
     expect(
       problems([{ id: 'payments', outsideMounts: [webhook('/api/hooks/vendor')] }])[0]
     ).toMatch(/under \/api\/hooks/)
+  })
+
+  it('passes a public path inside its own prefix: a vendor-held URL older than /api/hooks/<id> (F86)', () => {
+    expect(problems([{ id: 'payments', outsideMounts: [webhook('/api/payments/media')] }])).toEqual(
+      []
+    )
+    // Still one table with everything else: another unit's path, or its own declared twice, is refused.
+    expect(
+      problems([
+        { id: 'payments', outsideMounts: [webhook('/api/payments/media')] },
+        { id: 'billing', outsideMounts: [webhook('/api/payments/media/x')] },
+      ]).join('\n')
+    ).toMatch(
+      /billing: outside mount '\/api\/payments\/media\/x' overlaps unit 'payments''s \/api\/payments/
+    )
+  })
+
+  it('refuses a public path at exactly its own prefix: the whole unit would be public', () => {
+    for (const path of ['/api/payments', '/api/Payments'] as const) {
+      expect(problems([{ id: 'payments', outsideMounts: [webhook(path)] }])[0], path).toMatch(
+        /is its unit's whole prefix \/api\/payments/
+      )
+    }
+  })
+
+  it("refuses a public path over its own unit's deeper mounts: it would take their auth away", () => {
+    const unit = (path: `/api/${string}`): OutsideMountUnit => ({
+      id: 'payments',
+      mounts: [
+        ['/api/payments', router()],
+        ['/api/payments/media/admin', router()],
+      ],
+      outsideMounts: [webhook(path)],
+    })
+    for (const path of ['/api/payments/media', '/api/payments/media/admin/x'] as const) {
+      expect(problems([unit(path)]), path).toEqual([
+        expect.stringMatching(/overlaps its own unit's mount \/api\/payments\/media\/admin/),
+      ])
+    }
+    // Beside it, and under the prefix's own mount, is fine.
+    expect(problems([unit('/api/payments/media/public')])).toEqual([])
   })
 
   it('refuses a collision with a kit route, on it, below it or above it', () => {

@@ -20,7 +20,10 @@ import type { GroupRef } from '@rocketflare/kit-contracts/org/groups'
 import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
 import type { KitContractsSlice } from '@rocketflare/kit-contracts/registry/contracts'
 import type { FeatureFlagEvaluationBase } from '@rocketflare/kit-contracts/registry/features'
-import { runsAheadOfRolloutIn } from '@rocketflare/kit-contracts/registry/roles'
+import {
+  CONFINED_ROLE_SESSION_PATHS,
+  runsAheadOfRolloutIn,
+} from '@rocketflare/kit-contracts/registry/roles'
 import { createMiddleware } from 'hono/factory'
 import { recordActivityAs } from '../../activity/activity'
 import type { CoreConfig } from '../../config'
@@ -62,6 +65,7 @@ import type { User } from '../../schema'
 import type { CoreUnit } from '../../units/units'
 import { ForbiddenError, UnauthorizedError } from '../errors'
 import type { AppContext, AppEnv, AuthContext } from '../types'
+import { isUnderPrefix } from './body-limit'
 import { deferOrAwait } from './database'
 import { hostOf } from './host'
 import { seesAllRows } from './internal/permissions'
@@ -169,6 +173,13 @@ async function resolveCookie(
     : resolved.flagRows
   const host = hostOf(c)
   const { units } = host
+  // Shut by default: a confined role's session resolves only on its own paths and the plumbing.
+  refuseConfinedRole(
+    units,
+    membership?.role ?? null,
+    user.isGlobalAdmin,
+    new URL(c.req.url).pathname
+  )
   const features = await resolveFeatures(c.get('config'), host, flagRows, {
     tenantId: membership?.tenantId ?? null,
     userId: user.id,
@@ -315,6 +326,9 @@ export async function tenantAuthContext(
   cfg: CoreConfig,
   input: TenantAuthInput
 ): Promise<AuthContext> {
+  // An API key and an MCP token are credentials a person mints for a program: a confined role has
+  // no business with either, and one minted before the role changed stops working.
+  refuseConfinedRole(input.units, input.role, input.isGlobalAdmin)
   const features = await resolveFeatures(cfg, input, input.flagRows, {
     tenantId: input.tenant.id,
     userId: input.user.id,
@@ -435,6 +449,31 @@ function reportUnknownRole(c: AppContext, auth: AuthContext): void {
         null
       ),
     'record an unknown role'
+  )
+}
+
+/**
+ * 403 `role_confined` for a confined role (`AddedRole.confinedTo`) — outside its own paths and
+ * `CONFINED_ROLE_SESSION_PATHS` when a `pathname` is given; always when none is (an API key, an MCP
+ * token, the WebSocket of the organisation it is confined in). A global admin is never confined:
+ * their authority is the platform flag. Every door that turns a credential into an `AuthContext`
+ * calls it, so a route added later is shut to the role without anyone remembering to shut it.
+ */
+export function refuseConfinedRole(
+  units: readonly CoreUnit[],
+  role: string | null,
+  isGlobalAdmin: boolean,
+  pathname?: string
+): void {
+  if (!role || isGlobalAdmin) return
+  const { definitions } = roleContractsOf(roleMatrixIfAny(units))
+  const confinedTo = Object.hasOwn(definitions, role) ? definitions[role]?.confinedTo : null
+  if (!confinedTo) return
+  const allowed = [...confinedTo, ...CONFINED_ROLE_SESSION_PATHS]
+  if (pathname !== undefined && allowed.some(prefix => isUnderPrefix(pathname, prefix))) return
+  throw new ForbiddenError(
+    'This account can only use what was shared with it',
+    ERROR_CODES.roleConfined
   )
 }
 

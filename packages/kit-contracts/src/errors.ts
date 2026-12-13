@@ -183,6 +183,11 @@ export const ERROR_CODES = {
    * outside the organisation's "who can connect" policy. Never 401: signing in again changes nothing.
    */
   mcpNotAllowed: 'mcp_not_allowed',
+  /**
+   * 403: a confined role (`AddedRole.confinedTo`) reached outside its paths, through the
+   * WebSocket, or with an API key or an MCP token. Never 401: signing in again changes nothing.
+   */
+  roleConfined: 'role_confined',
   /** 400 on `POST /api/uploads`: no core target and no installed plugin's has that id. */
   unknownUploadTarget: 'unknown_upload_target',
   /** 410 on confirm (or the local `PUT`): the upload's URL expired; the object, if any, is gone. */

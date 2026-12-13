@@ -129,7 +129,7 @@ suites on vitest 4, §9 — never part of the gate).
 - **An app adds roles.** Beside the kit's four, an app declares its own tenant roles once,
   `APP_ROLES = defineRoles({ reviewer: { label: 'Reviewer', rank: 150, like: 'member' } })` in
   `packages/shared/src/units.ts` (key, label, rank, the built-in role it starts as, and optional
-  `tone`, `invite`, `idp`, `countsAsMember`, `seesAllRows`, `unitGrantsAs`). `contracts.roles`
+  `tone`, `invite`, `idp`, `countsAsMember`, `seesAllRows`, `unitGrantsAs`, `confinedTo`). `contracts.roles`
   carries it to every surface: the matrix (`withAppRoles(kitRoles, contracts.roles)` in
   `src/kit.ts`, then `withCells` like any role), invitations, role changes, access-request
   approvals, `OIDC_ROLE_MAP` (refused at config load when it names a role the app has not
@@ -140,7 +140,21 @@ suites on vitest 4, §9 — never part of the gate).
   `checkMatrix` refuses an added role governing the organisation (`Tenant` beyond `read`), marked
   as the platform's, or a rank at or above owner's; the owner backstops stay code. A unit's grants
   reach an added role through its `unitGrantsAs` (its base by default) unless the unit names the
-  role itself. No migration: roles are stored as text. **A cohort ahead of rollout**: the third
+  role itself. No migration: roles are stored as text. **A confined role** (an outside party's,
+  `confinedTo: ['/api/<prefix>', …]`) is shut by default: its session resolves only under those
+  prefixes and the session plumbing (`CONFINED_ROLE_SESSION_PATHS`: `/auth/session`,
+  `/auth/select-tenant`, `/auth/logout`, `/api/invite`); every other door — each authed mount, a
+  kit route, a route added later, the CLI handoff, the OAuth consent, `/ws` for an organisation
+  where the person holds it — answers 403 `role_confined`, and an API key or an MCP token held in
+  it never resolves (`refuseConfinedRole`, `http/middleware/auth.ts`). A global admin is never
+  confined, and no group's domain grant raises it. No unit's code acts for it either, even inside
+  its prefixes: `startAgentRun` (and the kit's run starts), a run's requester (`runRequester`), a
+  tool loop's (`authRequester`) and `memberCan` refuse it with the same 403. `buildRoleContracts` refuses an empty list, a
+  prefix not below `/api/` (whole segments, no trailing `/`), and a confined role `like: 'admin'`,
+  granted as `admin` or `owner`, or ranked at admin or above; `checkMatrix` refuses it any cell
+  beyond a member's; a prefix not under an app unit's `/api/<id>` or outside mount is refused on
+  the first request. Its cells are still the matrix's: confinement shuts doors, it grants
+  nothing. **A cohort ahead of rollout**: the third
   argument of `buildKitContracts` may name roles in `aheadOfRollout` (built-in or added, never
   `support`), whose members see every feature flag the deployment ships ahead of its rollout
   (§15); it grants no permission and opens no domain. **A stored role the app no longer
@@ -2833,6 +2847,21 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   nothing extra is built. **Gaps**: a logger made deep in kit code from config alone (the knowledge
   tools' warnings) has no transmit; under Node (scripts, tests) pino ignores `transmit`.
 
+  **A logged error is scrubbed.** The logger serialises `err` and `error` with `serializeError`
+  (`packages/kit-core/src/observability/log-error.ts`), never pino's
+  `stdSerializers.err`, which writes the whole message and every enumerable property: a failed
+  drizzle query carries its `params` (people's data) on the object and in its message, and a
+  Postgres cause quotes the row in `detail`. Only `type`, `message`, `code`, `status`, the stack
+  frames under a scrubbed header and the cause (depth 3) are written; a query's params, email
+  addresses, URL credentials and query strings and credential-shaped text (a 32+ character run
+  mixing letters and digits, UUIDs aside) are removed, while UUIDs and plain ids stay; the message
+  is capped at 500 characters. A lone Error (`logger.error(err)`, on the logger or a child) is logged
+  as `{ err }` under its scrubbed message, so it takes the same path. An Error under any other
+  top-level key is serialised the same way, and a query-shaped object (`query` or `params`) and a
+  cause that is not an error are written as their type only (`scrubLogFields`). Log a value you need under its
+  own field, never on the error; a field a caller writes itself (`{ reason: err.message }`) is
+  written as given.
+
   **D32 decisions** (design grilling, 2026-09-25): our own OTLP exporter behind the existing seam —
   not Cloudflare's native tracing, not the Langfuse SDK · the backend is platform-wide only ·
   content capture was decided on by default but SHIPPED off (`OBSERVABILITY_CAPTURE_CONTENT`
@@ -4239,7 +4268,12 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
 - **Outside mounts**: a unit — a plugin or an app domain — may mount routes at an exact path
   below `/api` outside its own `/api/<id>` and `/api/hooks/<id>` when another party fixes the
   path: a third-party webhook whose URL the vendor's console holds (`POST /api/<vendor>/webhook`),
-  a path an older client still calls. Declared, never by accident: `outsideMounts: [{ path,
+  a path an older client still calls. A **public** one may also sit inside the unit's own
+  `/api/<id>`: a link a vendor already holds (a signed media URL issued before the unit had
+  `/api/hooks/<id>`). It is mounted before the authed table, so the prefix's auth never runs for
+  that path and below it; its handler proves the caller (the link's signature), and its reason
+  says why the path cannot move. Never `/api/<id>` itself, which would make the whole unit
+  public: refused when the app is built. Declared, never by accident: `outsideMounts: [{ path,
   router, access: 'public' | 'authed', reason }]` on the `ServerPlugin`, the `withRoutes`
   assembly or `defineDomain` (types `UnitOutsideMount` / `PublicOutsideMount` /
   `AuthedOutsideMount`, `@rocketflare/kit-sdk/plugin-types`). The host puts each in the table
@@ -4251,11 +4285,12 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   units' authed mounts — `authMiddleware`, the unit's stamp and door (who may open it, its kill
   switch), then its optional `gate` (`requireFeature(...)`). `createApp` refuses, naming the unit
   and the path (`assertOutsideMounts`): a path that is not exact and safe (segments of letters,
-  digits, `-`, `_`, `.`, `~`; no wildcard, parameter, `.` segment or trailing `/`), no reason, a
-  path inside the unit's own prefix or under `/api/hooks` (those have their slots), and any
+  digits, `-`, `_`, `.`, `~`; no wildcard, parameter, `.` segment or trailing `/`), no reason, an
+  **authed** path inside the unit's own prefix (that is a mount) or any path under `/api/hooks`
+  (those have their slots), and any
   overlap — on it, below it or above it, ignoring case — with a kit route below `/api` (read from
-  the routes the app registers when built over the kit's units alone, never a hand-kept list), another
-  unit's `/api/<id>` or declared mounts, or another outside path. They stay visible:
+  the routes the app registers when built over the kit's units alone, never a hand-kept list), its
+  own unit's deeper mounts, another unit's `/api/<id>` or declared mounts, or another outside path. They stay visible:
   `pnpm plugin check` and `tests/config/units.test.ts` list each as a `warn`
   (`<unit>:unit-outside-mount:<file>:<line>`) naming the unit, the path, its access and the
   reason, and never fail on one; `tests/config/plugins.test.ts` keeps refusing a public mount

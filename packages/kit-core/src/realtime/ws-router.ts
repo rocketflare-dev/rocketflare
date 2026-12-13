@@ -14,10 +14,11 @@
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import { and, eq } from 'drizzle-orm'
 import { ApiError, ForbiddenError, UnauthorizedError } from '../http/errors'
-import { resolveCookieAuth } from '../http/middleware/auth'
+import { refuseConfinedRole, resolveCookieAuth } from '../http/middleware/auth'
 import { allowedOrigins } from '../http/middleware/cors'
 import { isAllowedOrigin } from '../http/middleware/csrf'
 import { platformOf } from '../http/middleware/platform'
+import { unitsOf } from '../http/middleware/units'
 import { createRouter } from '../http/router'
 import { tenants, tenantUsers } from '../schema'
 
@@ -43,12 +44,15 @@ wsRouter.get('/', async c => {
 
   const db = c.get('db')
   const [membership] = await db
-    .select({ tenantId: tenantUsers.tenantId, status: tenants.status })
+    .select({ tenantId: tenantUsers.tenantId, status: tenants.status, role: tenantUsers.role })
     .from(tenantUsers)
     .innerJoin(tenants, eq(tenants.id, tenantUsers.tenantId))
     .where(and(eq(tenantUsers.userId, auth.user.id), eq(tenantUsers.tenantId, requested)))
     .limit(1)
   if (!membership) throw new ForbiddenError('Not a member of this organisation')
+  // `resolveCookieAuth` judged the session's own organisation; the socket is for the REQUESTED
+  // one, whose tenant-wide nudges a confined role there must not hear, whatever it is elsewhere.
+  refuseConfinedRole(unitsOf(c), membership.role, auth.isGlobalAdmin)
   if (membership.status === 'suspended') {
     throw new ForbiddenError('Organisation is suspended', ERROR_CODES.tenantSuspended)
   }

@@ -39,6 +39,8 @@ export function resolveDomainRoles(
   roles: Pick<RoleContracts, 'definitions'> = KIT_ROLE_CONTRACTS
 ): DomainRoles {
   if (!tenantRole || !Object.hasOwn(roles.definitions, tenantRole)) return {}
+  // A confined role (`AddedRole.confinedTo`) is an outside party: no group's grant raises it.
+  if (roles.definitions[tenantRole]?.confinedTo) return {}
   const out: Record<string, MembershipRole> = {}
   for (const grant of grants) {
     const current = out[grant.domain] ?? tenantRole

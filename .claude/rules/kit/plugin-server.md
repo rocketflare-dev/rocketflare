@@ -257,7 +257,9 @@ Paths below are under `apps/web/src/`; the reference plugin's engine is
   there names the CALLER's unit. Grants are keyed by role, and an app may add roles
   (`docs/ROLES.md`): an added role runs the entry of its `unitGrantsAs` built-in role unless you
   name it, and `ctx.isAdmin` / `isUnitAdmin` are the role property `seesAllRows`, not a role name.
-  Never compare `ctx.role` with a built-in name to decide a power; ask `ctx.can`. A plugin cannot
+  A CONFINED added role (`confinedTo`, an outside party's) never reaches your routes unless the app
+  lists your prefix: the kit answers 403 `role_confined` before your handler, and refuses its API
+  keys and MCP tokens; never open a route to it in your router. Never compare `ctx.role` with a built-in name to decide a power; ask `ctx.can`. A plugin cannot
   offer a role or narrow a built-in one.
 - **A function another unit calls is `definePublic(MY_ID, async (caller, …) => …)`** (every
   function a domain's `public.ts` or a plugin's server entry exports — the boundary check fails

@@ -5,6 +5,7 @@
  */
 import { buildRoleContracts, RoleDeclarationError } from '@rocketflare/kit-contracts/registry/roles'
 import { describe, expect, it } from 'vitest'
+import { unitsMiddleware } from '../../src/http/middleware/units'
 import {
   checkMatrix,
   kitRoles,
@@ -13,6 +14,8 @@ import {
   withAppRoles,
   withCells,
 } from '../../src/permissions/internal'
+import { createKitCoreUnit } from '../../src/unit'
+import type { CoreUnit } from '../../src/units/units'
 
 const REVIEWER = { label: 'Reviewer', rank: 150, like: 'member' } as const
 const added = () => withAppRoles(kitRoles, buildRoleContracts({ reviewer: REVIEWER }))
@@ -77,6 +80,89 @@ describe('an added role is refused', () => {
     expect(refused({ ...m, roles: rest } as unknown as RoleMatrix<string>)).toEqual([
       'role "reviewer" is declared (APP_ROLES) but not in the matrix (withAppRoles)',
     ])
+  })
+
+  it('when it is confined to nothing, to a path outside /api/, or with an admin’s authority', () => {
+    const confined = (extra: Record<string, unknown>) => () =>
+      buildRoleContracts({ outsider: { ...REVIEWER, ...extra } as never })
+    expect(confined({ confinedTo: [] })).toThrow(/outsider: confinedTo lists at least one/)
+    for (const prefix of [
+      '/api',
+      '/api/',
+      '/auth/session',
+      '/api/x/',
+      '/api/../members',
+      'api/x',
+    ]) {
+      expect(confined({ confinedTo: [prefix] }), prefix).toThrow(/is not a path below \/api\//)
+    }
+    expect(confined({ like: 'admin', confinedTo: ['/api/x'] })).toThrow(/never an admin/)
+    expect(confined({ unitGrantsAs: 'admin', confinedTo: ['/api/x'] })).toThrow(/never an admin/)
+    const ok = buildRoleContracts({ outsider: { ...REVIEWER, confinedTo: ['/api/x', '/api/y/z'] } })
+    expect(ok.definitions.outsider.confinedTo).toEqual(['/api/x', '/api/y/z'])
+    expect(ok.definitions.member.confinedTo).toBeNull()
+  })
+
+  it('when confined with an owner’s or admin’s unit grants, or ranked at admin or above', () => {
+    const confined = (extra: Record<string, unknown>) => () =>
+      buildRoleContracts({ outsider: { ...REVIEWER, confinedTo: ['/api/x'], ...extra } as never })
+    expect(confined({ unitGrantsAs: 'owner' })).toThrow(/never an admin/)
+    expect(confined({ rank: 200 })).toThrow(/not below admin's \(200\)/)
+    expect(confined({ unitGrantsAs: null, rank: 199 })).not.toThrow()
+    // An unconfined role never receives an owner's unit grants either.
+    expect(() =>
+      buildRoleContracts({ boss: { ...REVIEWER, unitGrantsAs: 'owner' } as never })
+    ).toThrow(/unitGrantsAs is "admin", "member" or null/)
+  })
+
+  it('when confined and the matrix gives it an admin cell, every row or admin unit grants', () => {
+    const outsider = () =>
+      withAppRoles(
+        kitRoles,
+        buildRoleContracts({ outsider: { ...REVIEWER, confinedTo: ['/api/x'] } })
+      )
+    expect(refused(outsider())).toEqual([])
+    expect(refused(withCells(outsider(), 'outsider', { ApiKey: ['manage'] }))).toEqual([
+      expect.stringMatching(/^outsider on ApiKey: a confined role holds no admin cell/),
+    ])
+    expect(refused(withCells(outsider(), 'outsider', { TenantMember: ['update'] }))).toEqual([
+      expect.stringMatching(/^outsider on TenantMember: a confined role holds no admin cell/),
+    ])
+    const m = outsider()
+    const rows = {
+      ...m,
+      roles: { ...m.roles, outsider: { ...m.roles.outsider, seesAllRows: true } },
+    } as RoleMatrix<string>
+    expect(refused(rows)).toEqual([expect.stringMatching(/never sees every row/)])
+    const grants = {
+      ...m,
+      roles: { ...m.roles, outsider: { ...m.roles.outsider, unitGrantsAs: 'admin' } },
+    } as RoleMatrix<string>
+    expect(refused(grants)).toEqual([expect.stringMatching(/unitGrantsAs is "member" or null/)])
+  })
+
+  it('when confined to a prefix no app unit answers: a kit route, or nothing', async () => {
+    const units = (confinedTo: string[]) =>
+      [
+        createKitCoreUnit(
+          checkMatrix(
+            withAppRoles(kitRoles, buildRoleContracts({ outsider: { ...REVIEWER, confinedTo } }))
+          )
+        ),
+        { id: 'cases', kind: 'plugin' },
+        {
+          id: 'vendor',
+          kind: 'domain',
+          outsideMounts: [{ path: '/api/v1/vendor', access: 'authed', reason: 'r' }],
+        },
+      ] as unknown as CoreUnit[]
+    // Checked on the app's first request (the list may be live: nothing is read at import).
+    const first = (list: CoreUnit[]) =>
+      unitsMiddleware(list)({ set: () => {} } as never, async () => {})
+    for (const prefix of ['/api/keys', '/api/members', '/api/admin', '/api/chat', '/api/agents']) {
+      await expect(first(units([prefix])), prefix).rejects.toThrow(/under no app unit/)
+    }
+    await expect(first(units(['/api/cases/shared', '/api/v1/vendor/x']))).resolves.toBeUndefined()
   })
 
   it('and a declared one, with none of that, is accepted', () => {

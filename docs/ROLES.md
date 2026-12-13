@@ -182,6 +182,7 @@ the added role to start from your change, after it for the added role to keep th
 | `idp` | `OIDC_ROLE_MAP` (and an identity plugin) may map an issuer's role to it | `true` |
 | `countsAsMember`, `seesAllRows` | As the properties above | its base's |
 | `unitGrantsAs` | Which built-in role's grants it receives from each plugin and domain; `null` for none | its base |
+| `confinedTo` | An outside party's role: the API path prefixes its session may reach (below) | not confined |
 
 An added role is never `platform`, never holds more than `read` on `Tenant`, and is never `owner`:
 who governs the organisation stays the owner's. Rank decides no authority. Who may give a role is
@@ -190,6 +191,31 @@ who governs the organisation stays the owner's. Rank decides no authority. Who m
 **Where it reaches.** Invitations and role changes, access requests, API keys, MCP, a run's
 requester, the session, People, badges, Home's counts and the activity log all read the declared
 roles. No migration: roles are stored as text.
+
+**A role for an outside party: `confinedTo`.** A role given to someone outside the organisation (a
+contractor who sees one shared surface) is shut by default, rather than opened route by route:
+
+```ts
+outsider: { label: 'Outsider', rank: 50, like: 'member', idp: false, countsAsMember: false,
+  unitGrantsAs: null, confinedTo: ['/api/orders/shared', '/api/notifications'] },
+```
+
+Its session resolves only under those prefixes and on the session plumbing
+(`CONFINED_ROLE_SESSION_PATHS`: `/auth/session`, `/auth/select-tenant`, `/auth/logout`,
+`/api/invite`). Everywhere else — every other authed mount, the kit's routes, a route added later,
+the CLI handoff, the OAuth consent, and `/ws` for an organisation where the person holds the role —
+answers 403 `role_confined`, and an API key or an MCP token held in the role never resolves. A
+global admin is never confined. No group's domain grant raises it. No unit's code acts for it,
+even inside its prefixes: starting an agent run, a run's or a tool loop's requester and `memberCan`
+answer the same 403. The prefixes are not a grant:
+what the role may do there is still its cells and its units' grants. `buildRoleContracts` refuses an
+empty list, a prefix that is not a path below `/api/` (whole segments, no `.` segment or trailing
+`/`), and a confined role that is `like: 'admin'`, has `unitGrantsAs` other than `'member'` or
+`null`, or ranks at `admin` (200) or above. `checkMatrix` refuses a confined role holding a cell
+action the kit's `member` does not hold on that subject, or `seesAllRows`. Each prefix must sit
+under an app unit's own `/api/<id>` or one of its outside mounts, never a kit route such as
+`/api/keys`: the app's first request refuses it otherwise. Add a prefix here with a reason, never in
+a router.
 
 **The role a person joins with** in a single-tenant app is `member`; another role is the third
 argument of `buildKitContracts`:
@@ -259,6 +285,10 @@ list of every reason. Three errors, each listing every problem at once:
 | `boss: rank 300 is not below owner's (300)` / `rank is a number` | a rank at or above owner's, or not a number |
 | `x: like is "admin" or "member"` | any other base |
 | `x: no label` | an empty label |
+| `x: confinedTo lists at least one path prefix` / `x: confinedTo prefix "…" is not a path below /api/ (…)` / `x: a confined role is never an admin (…)` | an empty `confinedTo`, a prefix outside `/api/` (or with a trailing `/` or `.` segment), or a confined role `like: 'admin'`, with `unitGrantsAs` other than `member`/`null`, or ranked 200 or above |
+| `x: unitGrantsAs is "admin", "member" or null, never …` | any other `unitGrantsAs`, `owner` included |
+| `x on S: a confined role holds no admin cell (…)` / `x: a confined role never sees every row` (`checkMatrix`) | a confined role's cell beyond the kit member's on that subject, or `seesAllRows` |
+| `confined roles refused: x: confinedTo prefix … is under no app unit's /api/<id> or outside mount` (first request) | a confined prefix on a kit route or on no unit |
 | `joinRole "owner" is not a role a person may be given` | a join role that is not assignable and IdP-mappable |
 | `aheadOfRollout names "x", which is not a role` / `…, the platform's visiting role` | a cohort role nobody declared, or `support` |
 
