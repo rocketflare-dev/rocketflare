@@ -1975,6 +1975,7 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   (`withToolHints`, `packages/kit-ai/src/tool-loop/agent-loop.ts`) on every request whose tool set
   offers that tool: chat (`runStreamingChat`, which withholds a gated tool and so its hint),
   `streamChat` and agent loops (`runToolLoop`). A set with no hint sends the prompt unchanged.
+  The chat inspector (`/stats`) counts the hints in its `systemPrompt` share, as the turn sends them.
   Known gap: a reloaded thread's past calls are not relabelled (the tool steps are the live turn's).
 - **A plugin's chat turn**: `streamChat` (`@rocketflare/kit-sdk/chat`, §16) streams a conversation the
   PLUGIN owns — no `conversations` row, no compaction, only the plugin's tools — over the same

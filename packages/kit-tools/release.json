@@ -153,7 +153,7 @@
     "kit-ai": {
       "name": "@rocketflare/kit-ai",
       "version": "1.4.0",
-      "digest": "fe56bba21e828d066fc18eef0212af1c628c791b0774d25680dfc631f8d14b93",
+      "digest": "4c3bd27e6c86b42c6046d3af08976a72f9e7c82c9e6cca25a867f029b754ebc5",
       "dependencies": {
         "@ag-ui/encoder": "1.0.4",
         "@anthropic-ai/sdk": "1.3.0",
@@ -174,7 +174,7 @@
         "src/chat/agui-router.ts": "9328877e3da59aea067bb510613bd6d40a880ee40aa6a32cccf4d13477da5202",
         "src/chat/chat-compact.ts": "ee0dd1885fef39feafebc921039aa42645b82127e41d4edbcf37f5c2f707c9e0",
         "src/chat/chat-history.ts": "134a3f493427ea533d40355077c90f1ac2b1a60942146a3c8a196eaa3f52ce96",
-        "src/chat/chat-stats.ts": "0e8ccbb3785a1b5778d46b5ca7c11e269a35a2d3a7d323aba3a344025ba015bd",
+        "src/chat/chat-stats.ts": "37bad3a5cd8891da4b1d5c3b9006eb5242a96ed2ef9f38e2d2b8a5e30201ff47",
         "src/chat/chat-turn.ts": "8047ec2a50e0e1bd67b84240f6a4f5c7246f79ecc9e9c4659c62ded29ccde6b2",
         "src/chat/conversations.ts": "d78627374de551816483cd7a26d0a35fdb64b6e351e3f06a29fb2ef5fea909b9",
         "src/chat/internal/agui.ts": "193a4e1c027540105744ad38b9524ef0b43a725c4d0b56665e1b4dbe91b4ba3e",
