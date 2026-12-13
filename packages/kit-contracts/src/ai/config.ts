@@ -344,6 +344,15 @@ export const PROVIDER_PRESETS: readonly ProviderPreset[] = [
     note: 'China region: https://api.moonshot.cn/anthropic',
   },
   {
+    id: 'openrouter',
+    name: 'OpenRouter',
+    provider: 'openai_compatible',
+    baseUrl: 'https://openrouter.ai/api/v1',
+    defaultModel: 'openai/gpt-6-luna',
+    note: 'Vision-capable. A strict-privacy call also asks OpenRouter for zero-retention providers with no fallback routing.',
+    scopes: ['chat'],
+  },
+  {
     id: 'openai_compatible',
     name: 'OpenAI-compatible (generic)',
     provider: 'openai_compatible',

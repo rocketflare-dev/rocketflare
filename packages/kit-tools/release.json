@@ -462,7 +462,7 @@
     "kit-contracts": {
       "name": "@rocketflare/kit-contracts",
       "version": "1.4.0",
-      "digest": "e3887ccb3fd74cd365b60b26f6eaebd3fe4c6704a2dcf78a25e102e9f93d99a7",
+      "digest": "f99454b712787a17f1c91d463ca3f0a27a11c605ffd91ea519a597e1cc6cf6e7",
       "dependencies": {
         "@ag-ui/core": "1.0.4",
         "@casl/ability": "7.1.1",
@@ -483,7 +483,7 @@
         "src/ai/artifacts.ts": "59d1c91689cd2190682cd6c6a1c66ccd2a33c2cf326bc6ab0611fce1103d3618",
         "src/ai/audit.ts": "e69c445f2c20218b80aa2e169b9632fd08b6a10b7c3fe5949df739f5d8eeb62b",
         "src/ai/chat.ts": "a9f8f271a006e5dde5bf7e1579f376859a750b48619e6d4be18c5d8291f07386",
-        "src/ai/config.ts": "9cc137d3db9dabb84ada31df172377f547412b3f37260aaffd2120fffb94fd2f",
+        "src/ai/config.ts": "cbc7113ec40e3b17846be5f8bff172b8b1dca2cf2bc9902675adbd6b9becd026",
         "src/ai/embeddings.ts": "b0a832045d7f68c5052a53c8eeabae2f7e0385f05679cd1fbc6be9ad529aab30",
         "src/ai/evals.ts": "6d8268e3e693a4d3ea6d3124e2491bebc8b5c5a9faeeab94f52b269f82ee9f53",
         "src/ai/governance.ts": "1c1b9f17545507a2edb4e53b10eb84f1cb06766db98e94a8463a394d71c7f0b8",
