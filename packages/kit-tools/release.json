@@ -1210,7 +1210,7 @@
     "kit-testkit": {
       "name": "@rocketflare/kit-testkit",
       "version": "1.4.0",
-      "digest": "0b83fbbb2792236273fc22c7bc996c8bb9be8710e18c131ea24fd7ed1b75fc20",
+      "digest": "6626286dde612f8eefd5412413890f785e65530d3b669b27cd68ac65505d46d3",
       "dependencies": {
         "@modelcontextprotocol/client": "2.4.0",
         "@tanstack/react-query": "5.105.1",
@@ -1306,7 +1306,7 @@
         "src/internal/agent-directory.ts": "f37fd3a2dd461d16a0d2dc5516882cc17f946d29ee9442a6539dbf053d8f838a",
         "src/internal/agent-keys.ts": "623c669d8509aa6bd5fb229f4e91e0ce58e487255bc34503c44ce01121fb0f6f",
         "src/internal/agent-runs.ts": "dd39e51817c7d97ab2cb87ff76d84aa35c292701e2a49258af284e007701f51d",
-        "src/internal/db-safety.ts": "5a10a8d003caa55db3d411f63432ff79755e0d64dd46381ed5adf11d79ce54de",
+        "src/internal/db-safety.ts": "feac195c6c19d0a2892ab40e6e560cbf7384856b69a1f7515da741ab72b5ff88",
         "src/internal/events.ts": "ab035a5047447252ff1766bb98139cb3af5ada125a150ca1447b8dbd5aeaed38",
         "src/internal/fixture-events.ts": "02fa9a81b2bc20a8c6ebfda8599c918cfdc09d89487b60d112bee758e2834759",
         "src/internal/oauth.ts": "ef31dc4e0723a2fae0f5a220f1dc0047bb19bc5efe25b83482ae3bf50ec50d1c",
@@ -1332,7 +1332,7 @@
         "tests/config/cli-fixture.test.ts": "79e31f2fea77defedf415055fe8593c3c8b4e687150dedc056780f2d34709027",
         "tests/config/conformance-marker.test.ts": "a28ff351fbd48deddeed764cf4f93a854e6f561c63dc0133c32702cd171e484f",
         "tests/config/conformance-suites-skip-nothing.test.ts": "0d1779fe349fa71c0c409f0b380b338c8b664c2310e3d4f9e5793b48c205fc4c",
-        "tests/config/db-safety.test.ts": "f78e8e0581caffc3e6ca2b065b686dd7a031a40d205880063f9ef2d2de48d3d5",
+        "tests/config/db-safety.test.ts": "685b5ea002d40c3cd0d9ce186dc66f7b24f90700f303eda1bd6b4705e27f2fa1",
         "tests/config/kit-roles-app-matrix.test.ts": "c909d5fba2633411a4843c972942b672f2d3a07be90fecbe1dee8e42d76bf155",
         "tests/config/kit-roles-default.test.ts": "1924c6477e0b6cf2e81c82e3fd7eb6dd595f914f49b3bd66f4f3bed84381a320",
         "tests/config/latency-factor.test.ts": "56df0b524856949b3f5ca25265818d264174ce06599f98374ef90d4dc27d106c",

@@ -430,6 +430,7 @@
     "kit-testkit/./internal/db-safety#checkTestDatabaseEnv": { "kind": "function", "tier": "kit-internal", "hash": "f2cc23342217", "refs": [] },
     "kit-testkit/./internal/db-safety#isEphemeralTestRun": { "kind": "function", "tier": "kit-internal", "hash": "c27c6f8e4ff0", "refs": [] },
     "kit-testkit/./internal/db-safety#isLocalDatabaseUrl": { "kind": "function", "tier": "kit-internal", "hash": "6c2ad5efb37d", "refs": [] },
+    "kit-testkit/./internal/db-safety#isTestDatabaseName": { "kind": "function", "tier": "kit-internal", "hash": "6c2ad5efb37d", "refs": [] },
     "kit-testkit/./internal/db-safety#neonEndpointId": { "kind": "function", "tier": "kit-internal", "hash": "b279363ede5d", "refs": [] },
     "kit-testkit/./internal/events#EventDelivery": { "kind": "interface", "tier": "kit-internal", "hash": "4b2cf76b46ff", "refs": [] },
     "kit-testkit/./internal/events#deliverEvents": { "kind": "function", "tier": "kit-internal", "hash": "e9b41c6b286c", "refs": ["Database","EventDelivery","TestEnv"] },

@@ -48,6 +48,22 @@ export function isLocalDatabaseUrl(url: string): boolean {
   return host !== null && LOCAL_HOSTS.has(host)
 }
 
+/**
+ * Is this a test database by its NAME: `test`, `…_test`, or a checkout's own `…_test_<8 hex>`
+ * (the runner suffixes the name before this runs). The suite truncates every table it reaches, and
+ * a local host alone cannot tell the dev database from the test one: a `DATABASE_URL` left
+ * exported from `.dev.vars` is local too, and dotenv never overrides a variable the shell already
+ * set. `…_test_old` or `…_dev` is refused.
+ */
+export function isTestDatabaseName(url: string): boolean {
+  try {
+    const name = decodeURIComponent(new URL(url).pathname.replace(/^\//, ''))
+    return name === 'test' || /_test(_[0-9a-f]{8})?$/.test(name)
+  } catch {
+    return false
+  }
+}
+
 /** `ep-cool-darkness-123456-pooler.us-east-2.aws.neon.tech` → `ep-cool-darkness-123456`. */
 export function neonEndpointId(url: string): string | null {
   const host = hostOf(url)
@@ -99,6 +115,18 @@ export function checkTestDatabaseEnv(env: Env): void {
   if (!isLocalDatabaseUrl(DATABASE_URL)) {
     const refusal = ephemeralRefusal(env, DATABASE_URL, 'DATABASE_URL')
     if (refusal) fail(`${refusal}. Current host: ${target(DATABASE_URL)}`)
+  } else if (!isTestDatabaseName(DATABASE_URL)) {
+    fail(
+      "DATABASE_URL is local but its database name does not end in '_test': the suite truncates " +
+        'every table it reaches (a DATABASE_URL exported from .dev.vars wins over .env.test)'
+    )
+  }
+  if (
+    APP_DATABASE_URL &&
+    isLocalDatabaseUrl(APP_DATABASE_URL) &&
+    !isTestDatabaseName(APP_DATABASE_URL)
+  ) {
+    fail("APP_DATABASE_URL is local but its database name does not end in '_test'")
   }
   if (APP_DATABASE_URL && !isLocalDatabaseUrl(APP_DATABASE_URL)) {
     const sameEndpoint =

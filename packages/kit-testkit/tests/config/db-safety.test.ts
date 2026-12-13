@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest'
 import {
   checkTestDatabaseEnv,
   isLocalDatabaseUrl,
+  isTestDatabaseName,
   neonEndpointId,
 } from '../../src/internal/db-safety'
 
@@ -36,8 +37,43 @@ describe('safetyCheck: local Postgres', () => {
       checkTestDatabaseEnv({ NODE_ENV: 'test', DATABASE_URL: LOCAL, TEST_DATABASE_EPHEMERAL: '1' })
     ).not.toThrow()
     expect(() =>
-      checkTestDatabaseEnv({ NODE_ENV: 'test', DATABASE_URL: 'postgresql://u:p@127.0.0.1/x' })
+      checkTestDatabaseEnv({ NODE_ENV: 'test', DATABASE_URL: 'postgresql://u:p@127.0.0.1/x_test' })
     ).not.toThrow()
+  })
+
+  it("accepts a checkout's own database (`_test_<8 hex>`) and refuses a look-alike", () => {
+    const at = (name: string) => `postgresql://u:p@localhost:5433/${name}`
+    expect(isTestDatabaseName(at('rocketflare_test_9217f374'))).toBe(true)
+    expect(isTestDatabaseName(at('test'))).toBe(true)
+    for (const name of [
+      'rocketflare_test_9217F374',
+      'rocketflare_test_9217f37',
+      'rocketflare_test_9217f3745',
+      'rocketflare_test_old',
+      'rocketflare_dev_9217f374',
+    ]) {
+      expect(isTestDatabaseName(at(name)), name).toBe(false)
+    }
+  })
+
+  it("refuses a LOCAL database whose name does not end in '_test' (the dev database is local too)", () => {
+    expect(isTestDatabaseName('postgresql://u:p@localhost:5433/rocketflare_dev')).toBe(false)
+    refuses(
+      { NODE_ENV: 'test', DATABASE_URL: 'postgresql://u:p@localhost:5433/rocketflare_dev' },
+      /does not end in '_test'/
+    )
+    refuses(
+      { NODE_ENV: 'test', DATABASE_URL: 'postgresql://u:p@localhost:5433/testing' },
+      /does not end in '_test'/
+    )
+    refuses(
+      {
+        NODE_ENV: 'test',
+        DATABASE_URL: LOCAL,
+        APP_DATABASE_URL: 'postgresql://app:p@localhost:5433/rocketflare_dev',
+      },
+      /APP_DATABASE_URL is local but/
+    )
   })
 
   it('refuses without NODE_ENV=test or a DATABASE_URL', () => {
