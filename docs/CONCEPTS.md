@@ -1955,7 +1955,10 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   changing a `public.ts`, an import of one, or the installed plugins; `kit:upgrade --apply` runs it
   after a clean apply, since the kit's copy names the kit's examples). **Long threads are compacted**: a
   character-budget window (`CHAT_HISTORY_MAX_CHARS`), with the dropped prefix folded into
-  `conversations.summary` by the `chat.compact` job (compare-and-set). Document cards come from
+  `conversations.summary` by the `chat.compact` job (compare-and-set). A reply asks for
+  `AGENT_MAX_OUTPUT_TOKENS` output tokens, or fewer when `CHAT_MAX_OUTPUT_TOKENS` is set (unset by
+  default; set it, 4096 say, where a tenant's small-window provider refuses a 16k output
+  reservation; agents keep their ceiling, and the inspector reports the same cap). Document cards come from
   `kit.document` events produced by a pure mapper, so nothing about a card is stored. **A unit's
   cards**: a unit's tool may declare `cards(result, input)` (`Tool.cards`), a pure mapper of the
   call's result to `{ name: '<unit id>.<name>', value }[]`. The kit chat (`chat-turn.ts`, through

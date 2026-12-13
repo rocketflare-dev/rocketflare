@@ -113,8 +113,13 @@ interface ChatTurnParams {
 }
 
 export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response {
-  const { tenantId, user, tracer, logger } = withAuthAndDb(c)
+  const { tenantId, user, tracer, logger, cfg } = withAuthAndDb(c)
   const { conversation, userMessage, resolved } = params
+  // `CHAT_MAX_OUTPUT_TOKENS` caps a chat reply below the agents' ceiling, when set.
+  const maxTokens = Math.min(
+    resolved.maxOutputTokens,
+    cfg.CHAT_MAX_OUTPUT_TOKENS ?? resolved.maxOutputTokens
+  )
   const assistantMessageId = crypto.randomUUID()
   const runId = params.runId ?? crypto.randomUUID()
   const content = userMessage.content
@@ -215,7 +220,7 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
           )
           return runStreamingChat(client, {
             model: resolved.model,
-            maxTokens: resolved.maxOutputTokens,
+            maxTokens,
             system: params.system,
             messages: params.chatMessages,
             tools,

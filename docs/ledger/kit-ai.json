@@ -43,7 +43,7 @@
     "kit-ai/./chat/unit#kitChatUnit": { "kind": "const", "tier": "public", "hash": "d5d00c84f3c2", "refs": ["HomeSections","JobHandler"] },
     "kit-ai/./config#AiConfig": { "kind": "type", "tier": "public", "hash": "e8adfe414e3f", "refs": ["AiSliceConfig","CoreConfig"] },
     "kit-ai/./config#AiSliceConfig": { "kind": "type", "tier": "public", "hash": "92c1f9847044", "refs": ["SliceConfig","aiConfig"] },
-    "kit-ai/./config#aiConfig": { "kind": "const", "tier": "public", "hash": "31ba62bcf8a2", "refs": ["ConfigSlice"] },
+    "kit-ai/./config#aiConfig": { "kind": "const", "tier": "public", "hash": "988ee3ffcf39", "refs": ["ConfigSlice"] },
     "kit-ai/./config#platformChatModel": { "kind": "function", "tier": "public", "hash": "83cae33e013c", "refs": ["AiSliceConfig"] },
     "kit-ai/./decisions/internal/llm#DECIDE_TOOL": { "kind": "const", "tier": "kit-internal", "hash": "0e9a1e839ea0", "refs": [] },
     "kit-ai/./decisions/internal/llm#LlmDecisionClientOptions": { "kind": "interface", "tier": "kit-internal", "hash": "56d457afde4b", "refs": ["ChatClient","SystemPrompt"] },

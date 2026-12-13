@@ -174,7 +174,11 @@ export async function buildConversationStats(
       model: chat.ready ? (chat.model ?? null) : null,
       // `fallback` is a decisions-only source; chat readiness never reports it.
       source: chat.source === 'fallback' ? 'none' : chat.source,
-      maxOutputTokens: cfg.AGENT_MAX_OUTPUT_TOKENS,
+      // The same cap the turn applies (`CHAT_MAX_OUTPUT_TOKENS`, when set).
+      maxOutputTokens: Math.min(
+        cfg.AGENT_MAX_OUTPUT_TOKENS,
+        cfg.CHAT_MAX_OUTPUT_TOKENS ?? cfg.AGENT_MAX_OUTPUT_TOKENS
+      ),
       knowledgeTools,
       // The same cap the turn applies: the interactive ceiling, not the Workflow one.
       maxToolTurns:

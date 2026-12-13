@@ -51,6 +51,7 @@ interface AppConfigBefore {
   BOOTSTRAP_ADMIN_EMAILS: string[]
   CHAT_HISTORY_MAX_CHARS: number
   CHAT_KNOWLEDGE_TOOLS: boolean
+  CHAT_MAX_OUTPUT_TOKENS?: number | undefined
   CHAT_TENANT_DAILY_COST_USD?: number | undefined
   CHAT_USER_DAILY_COST_USD?: number | undefined
   DATA_JURISDICTION?: 'eu' | 'us' | 'fedramp' | undefined

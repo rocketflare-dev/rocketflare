@@ -24,7 +24,8 @@
  * same; and for `DATA_JURISDICTION` (the storage jurisdiction, blank in both tomls), the same; and for
  * `PUBLIC_BODY_MAX_BYTES` (the host ceiling on a public body), the same; and for
  * `AI_PLATFORM_CHAT_MODEL` (the platform tier's Anthropic model), the same; and for
- * `VALIDATION_MESSAGES` (the 400 message's wording), the same.
+ * `VALIDATION_MESSAGES` (the 400 message's wording), the same; and for
+ * `CHAT_MAX_OUTPUT_TOKENS` (a chat reply's output cap), the same.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -131,6 +132,7 @@ const VALID: Record<string, string> = {
   CHAT_KNOWLEDGE_TOOLS: 'off',
   AGENT_INTERRUPT_TIMEOUT: '30 minutes',
   CHAT_HISTORY_MAX_CHARS: '48000',
+  CHAT_MAX_OUTPUT_TOKENS: '4096',
   AI_IMAGE_MAX_BYTES: '1000000',
   AI_IMAGE_MAX_TOTAL_BYTES: '4000000',
   FEATURES_ENABLED: ' MCP, Example-Sales ,,',
@@ -224,6 +226,7 @@ const INVALID_STRINGS: Record<string, string[]> = {
   AGENT_TENANT_DAILY_COST_USD: ['-1'],
   CHAT_TENANT_DAILY_COST_USD: ['0'],
   CHAT_USER_DAILY_COST_USD: ['0'],
+  CHAT_MAX_OUTPUT_TOKENS: ['0', '1.5'],
   KNOWLEDGE_TENANT_DAILY_COST_USD: ['0'],
   RERANK_CANDIDATES: ['4', '101', '7.5'],
   RERANK_MIN_SCORE: ['1.5', '-0.1'],

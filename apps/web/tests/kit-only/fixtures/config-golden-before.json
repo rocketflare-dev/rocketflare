@@ -26,6 +26,7 @@
     "BOOTSTRAP_ADMIN_EMAILS",
     "CHAT_HISTORY_MAX_CHARS",
     "CHAT_KNOWLEDGE_TOOLS",
+    "CHAT_MAX_OUTPUT_TOKENS",
     "CHAT_TENANT_DAILY_COST_USD",
     "CHAT_USER_DAILY_COST_USD",
     "DATABASE_DRIVER",
@@ -284,6 +285,7 @@
       "BOOTSTRAP_ADMIN_EMAILS": ["ada@example.org", "bob@example.org"],
       "CHAT_HISTORY_MAX_CHARS": 48000,
       "CHAT_KNOWLEDGE_TOOLS": false,
+      "CHAT_MAX_OUTPUT_TOKENS": 4096,
       "CHAT_TENANT_DAILY_COST_USD": 10.5,
       "CHAT_USER_DAILY_COST_USD": 0.75,
       "DATABASE_DRIVER": "postgres",
@@ -868,6 +870,11 @@
     "CHAT_KNOWLEDGE_TOOLS": {
       "ok": {
         "CHAT_KNOWLEDGE_TOOLS": false
+      }
+    },
+    "CHAT_MAX_OUTPUT_TOKENS": {
+      "ok": {
+        "CHAT_MAX_OUTPUT_TOKENS": 4096
       }
     },
     "CHAT_TENANT_DAILY_COST_USD": {
@@ -1539,6 +1546,20 @@
     },
     "CHAT_KNOWLEDGE_TOOLS='  '": {
       "ok": {}
+    },
+    "CHAT_MAX_OUTPUT_TOKENS=''": {
+      "ok": {
+        "CHAT_MAX_OUTPUT_TOKENS": {
+          "$undefined": true
+        }
+      }
+    },
+    "CHAT_MAX_OUTPUT_TOKENS='  '": {
+      "ok": {
+        "CHAT_MAX_OUTPUT_TOKENS": {
+          "$undefined": true
+        }
+      }
     },
     "CHAT_TENANT_DAILY_COST_USD=''": {
       "ok": {
@@ -3735,6 +3756,58 @@
         "TENANCY_MODE": "multi",
         "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
+      }
+    },
+    "CHAT_MAX_OUTPUT_TOKENS=<number 0>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - CHAT_MAX_OUTPUT_TOKENS: Too small: expected number to be >0",
+        "issues": [
+          {
+            "path": ["CHAT_MAX_OUTPUT_TOKENS"],
+            "code": "too_small",
+            "message": "Too small: expected number to be >0"
+          }
+        ]
+      }
+    },
+    "CHAT_MAX_OUTPUT_TOKENS=<object>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - CHAT_MAX_OUTPUT_TOKENS: Invalid input: expected number, received NaN",
+        "issues": [
+          {
+            "path": ["CHAT_MAX_OUTPUT_TOKENS"],
+            "code": "invalid_type",
+            "message": "Invalid input: expected number, received NaN"
+          }
+        ]
+      }
+    },
+    "CHAT_MAX_OUTPUT_TOKENS=\"0\"": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - CHAT_MAX_OUTPUT_TOKENS: Too small: expected number to be >0",
+        "issues": [
+          {
+            "path": ["CHAT_MAX_OUTPUT_TOKENS"],
+            "code": "too_small",
+            "message": "Too small: expected number to be >0"
+          }
+        ]
+      }
+    },
+    "CHAT_MAX_OUTPUT_TOKENS=\"1.5\"": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - CHAT_MAX_OUTPUT_TOKENS: Invalid input: expected int, received number",
+        "issues": [
+          {
+            "path": ["CHAT_MAX_OUTPUT_TOKENS"],
+            "code": "invalid_type",
+            "message": "Invalid input: expected int, received number"
+          }
+        ]
       }
     },
     "CHAT_TENANT_DAILY_COST_USD=<number 0>": {
