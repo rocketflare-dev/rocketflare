@@ -174,8 +174,13 @@ the notifications page. `settings-path.ts`: `settingsTabPath(id)`.
 - `components/shared/`: generic primitives, the visibility trio (`AccessPicker`, `AccessBadge`,
   `VisibilityModal`: the one wording of who can see a thing), `Provenance`, `DocumentCard` and
   `DocumentLink`, all free of markdown: this barrel is in the eager bundle.
-- `components/chat/` (`Markdown`, `ChatBubble`, `StatRows`, `FeedbackThumbs`, `ChatStatsPanel`)
-  is for lazy chunks only: it carries the markdown renderer.
+- `components/chat/` (`Markdown`, `ChatBubble`, `StatRows`, `FeedbackThumbs`, `ChatStatsPanel`,
+  `UnitChatCards`: the cards units' tools put under an answer) is for lazy chunks only: it carries
+  the markdown renderer.
+- An app that rebuilds its top bar from public modules has the kit's pieces: `EnvironmentBadge`,
+  `useEnvironmentTitle` (the `[dev] ` / `[staging] ` title prefix `Layout` keeps) and
+  `useNavBadges` (the counts `SideNav` shows). `PageHeader`'s `.page-header` and
+  `.page-header-title` are class hooks an app's `index.css` may style.
 - `components/agents/`: the blocks the agent pages compose: `RunTimeline` and its model, the
   action panel and its interrupts, `SchemaForm` / `JsonForm` / `FieldSet`, `RunsTable`,
   `RunStatusBadge`, `RunInputSummary`, `RunAgentModal` and `createFormFor` (the caller passes the

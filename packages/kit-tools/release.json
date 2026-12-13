@@ -1726,7 +1726,7 @@
     "kit-ui": {
       "name": "@rocketflare/kit-ui",
       "version": "1.4.0",
-      "digest": "ce04e02efd6e542d7fdbd6012adbb84881bea799f81ff17b0cace9b6bd6c6fb5",
+      "digest": "bb840115f4cf0a3813b329e44b5b82519f9c711fc346140783c25c701184e02d",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@heroicons/react": "2.2.0",
@@ -1749,8 +1749,8 @@
       },
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
-        "README.md": "0f2de3feefc03f4eeca8020d44b8edaaff4ee39e3a74d0dfc34f534c557a84e0",
-        "package.json": "e32b2cd6f30169bc792bff03c99f73cc2016d04f3bc0a786170ee863d6671fc9",
+        "README.md": "06ab518c6ea01410373e422b43f8bd7184c8edaa82fd81c836cf4dd5be3b9bac",
+        "package.json": "0ce8aa95a196874f8f0b75f14f795a5f22d2bacf09454b91d69af18c3624913b",
         "src/api/api-client.ts": "3b4d66da5f7852e3e6eb289e47565fc07eaa0bd5aaeef4f5e2c9a54a37c76480",
         "src/api/query-key-merge.ts": "c0b4d48d4369f6dec52762feca61d93b9f4eeec6f72a3b01b6c17ab01c93cb6f",
         "src/api/query-keys.ts": "028e8596fb7c8726fbfa9b8b6d76d7e9c82a77b9a757f0d4b92d1c9c8830a47d",
@@ -1829,7 +1829,7 @@
         "src/components/shared/LogoMark.tsx": "678834849d7c29638b9e099a55e1dd22f04f4ad5222bd14c90b4749c639ac0fa",
         "src/components/shared/MarkdownImageLink.tsx": "a9c480a8d977a2acac9ad603338326e61d41af15b506a1e51a5bbee7bd92c617",
         "src/components/shared/Modal.tsx": "295ee8e8c00bb0ecc127f93952db1e450c7bdbc23d9edc0a6eb262af46b4b771",
-        "src/components/shared/PageHeader.tsx": "44833e2744e4fa987c05c09ccca1d413316b675024e38a57f88cd8356e5416fa",
+        "src/components/shared/PageHeader.tsx": "e1af4232d5dd36182af30cf78c7f3e8e4afa016eb0137e0002556cfb6c2bc7eb",
         "src/components/shared/PaginationControls.tsx": "01dcc48246ce6f2db0815ddbf54b52c4d9b028ca444344b2dfe99a8b406f7aec",
         "src/components/shared/Provenance.tsx": "ca615cb4a44860dae6ef9e4e3e6ab52db52a407dae30acd0a2b7e986b732e7e4",
         "src/components/shared/RunsChart.tsx": "af29d740eaccb59bce454acc9eb96464457e2608bc1e608aedd2593bd7587125",

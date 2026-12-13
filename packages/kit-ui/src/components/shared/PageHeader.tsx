@@ -59,6 +59,9 @@ export function Breadcrumbs({
  * their own the same way. So a phone shows "Northwind Trading Ltd." over its badges and buttons,
  * where a one-line row cut it to "Nort…", and a title that fits beside its badges reads as it
  * always did.
+ *
+ * `.page-header` (the block) and `.page-header-title` (the `h1`) are class hooks with no rules of
+ * their own: an app restyles every page title from its `index.css`, never by editing this file.
  */
 export function PageHeader({
   title,
@@ -69,7 +72,7 @@ export function PageHeader({
   className = '',
 }: PageHeaderProps) {
   return (
-    <div className={`mb-6 ${className}`}>
+    <div className={`page-header mb-6 ${className}`}>
       {breadcrumbs && breadcrumbs.length > 0 && (
         <Breadcrumbs items={breadcrumbs} className="mb-1.5" />
       )}
@@ -80,7 +83,9 @@ export function PageHeader({
         <div className="min-w-0 flex-1 basis-[28rem]">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
             {/* `min-w-0` lets an unbroken word shrink to the line too, where `break-words` splits it. */}
-            <h1 className="min-w-0 text-xl font-semibold tracking-tight break-words">{title}</h1>
+            <h1 className="page-header-title min-w-0 text-xl font-semibold tracking-tight break-words">
+              {title}
+            </h1>
             {badge && <div className="flex flex-wrap items-center gap-2">{badge}</div>}
           </div>
           {description && <p className="text-sm text-secondary mt-1">{description}</p>}

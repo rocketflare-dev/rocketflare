@@ -733,12 +733,14 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'navigation/feature-guards',
   'components/plugins/plugin-slots',
   'components/shell/SideNav',
+  'hooks/useNavBadges',
   'hooks/useNavigationEntries',
   'hooks/useNavGuard',
 
   // frame: what `App.tsx` mounts: providers, route guards, the header's parts, the query client.
   'components/shell/BrandFavicon',
   'components/shell/ConnectionBanner',
+  'components/shell/EnvironmentBadge',
   'components/shell/ErrorBoundary',
   'components/shell/Layout',
   'components/shell/LoadingIndicator',
@@ -755,6 +757,7 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'components/shell/UserMenu',
   'components/shell/WebSocketProvider',
   'components/shell/WebSocketStatus',
+  'hooks/useEnvironmentTitle',
   'components/permissions/AbilityContext',
   'api/queryClient',
   'navigation/navigation',
@@ -854,8 +857,10 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'hooks/useFeedback',
   'hooks/usePrompts',
 
-  // chat: the bubble, the conversation hooks, the stream, citations and the hand-over.
+  // chat: the bubble, the units' cards under an answer, the conversation hooks, the stream,
+  // citations and the hand-over.
   'components/chat/ChatBubble',
+  'components/chat/UnitChatCards',
   'hooks/useChat',
   'hooks/useCitationSources',
   'hooks/useHandOver',
@@ -1438,6 +1443,14 @@ export const DELIBERATE_PUBLIC = Object.freeze({
       "an app's own `brand.AuthFrame` rebuilds the sign-in header (the kit frame's theme switch) through public entries, never an edit to `AuthCard`",
     'hooks/useAppInfo':
       "an app's own `brand.AuthFrame` reads the deployment's name, tagline and panel art as the kit frame does, never an edit to `AuthCard`",
+    'components/shell/EnvironmentBadge':
+      "an app that rebuilds its top bar from public entries shows the kit's dev / staging badge, never an edit to `Layout`",
+    'hooks/useEnvironmentTitle':
+      'an app that rebuilds its shell from public entries keeps the `[dev] ` / `[staging] ` title prefix `Layout` applies, never an edit to `Layout`',
+    'hooks/useNavBadges':
+      "an app's own nav or top bar reads the counts `SideNav` shows beside an item (`NavItem.badgeKey`), never an edit to `SideNav`",
+    'components/chat/UnitChatCards':
+      "an app's own chat surface renders the cards units' tools put in a turn as the kit's chat page does, never an edit to the kit's chat",
   }),
   'kit-core': Object.freeze({
     'observability/telemetry':
