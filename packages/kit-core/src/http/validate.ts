@@ -19,8 +19,8 @@ import { type Hook, zValidator } from '@hono/zod-validator'
 import type { Context, Next, ValidationTargets } from 'hono'
 import type { ZodSchema } from 'zod'
 import { ValidationError } from './errors'
-import { type ValidationMessages, validationMessage } from './internal/validation-message'
 import type { AppEnv } from './types'
+import { type ValidationMessages, validationMessage } from './validation-message'
 
 export type { ValidationMessages }
 

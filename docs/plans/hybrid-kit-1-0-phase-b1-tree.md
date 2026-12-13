@@ -170,8 +170,7 @@ The multi-tenant server foundation every app runs: database, HTTP, identity, the
 | `files/internal/tables/` | 1 | the kit-internal tables of `files/`, one file each |
 | `files/tables/` | 1 | the tables of `files/`, one file each |
 | `home/` | 1 | the signed-in Home: the summary that gathers each unit’s sections *Size: Home is a page every package adds a section to; this is the summary that gathers them, where a reader looks for "home".* |
-| `http/` | 10 | the HTTP layer: router, route helpers, validation, pagination, typed errors, the Hono types |
-| `http/internal/` | 1 | kit-internal modules of `http/` |
+| `http/` | 11 | the HTTP layer: router, route helpers, validation, pagination, typed errors, the Hono types |
 | `http/middleware/` | 19 | every middleware, one file each, mounted in the order api/index.ts gives *Size: one middleware per file, in the order api/index.ts mounts them (its README is that table): a reader looks for a middleware by its step, not by a sub-area.* |
 | `http/middleware/internal/` | 2 | kit-internal modules of `http/middleware/` |
 | `identity/` | 3 | who a person is and how they prove it: admission, profile, users |
@@ -257,7 +256,6 @@ The multi-tenant server foundation every app runs: database, HTTP, identity, the
 | `home/home.ts` | `apps/web/src/api/services/home.ts` | public | `@rocketflare/kit-core/home/home` |
 | `http/api-prefixes.ts` | `apps/web/src/api/utils/routes/api-prefixes.ts` | public | `@rocketflare/kit-core/http/api-prefixes` |
 | `http/errors.ts` | `apps/web/src/api/utils/core/errors.ts` | public | `@rocketflare/kit-core/http/errors` |
-| `http/internal/validation-message.ts` | (added) | private |  |
 | `http/lazy-router.ts` | (added) | public | `@rocketflare/kit-core/http/lazy-router` |
 | `http/load-once.ts` | (added) | private |  |
 | `http/middleware/auth.ts` | `apps/web/src/api/middleware/auth.ts` | public | `@rocketflare/kit-core/http/middleware/auth` |
@@ -287,6 +285,7 @@ The multi-tenant server foundation every app runs: database, HTTP, identity, the
 | `http/router.ts` | `apps/web/src/api/utils/routes/router.ts` | public | `@rocketflare/kit-core/http/router` |
 | `http/types.ts` | `apps/web/src/api/types.ts` | public | `@rocketflare/kit-core/http/types` |
 | `http/validate.ts` | `apps/web/src/api/utils/routes/validate.ts` | public | `@rocketflare/kit-core/http/validate` |
+| `http/validation-message.ts` | (added) | private |  |
 | `identity/admission.ts` | `apps/web/src/api/services/auth.ts` | public | `@rocketflare/kit-core/identity/admission` |
 | `identity/api-keys/api-key-admin.ts` | `apps/web/src/api/services/api-keys.ts` | public | `@rocketflare/kit-core/identity/api-keys/api-key-admin` |
 | `identity/api-keys/internal/api-key-session.ts` | `apps/web/src/api/auth/api-key-session.ts` | kit-internal | `@rocketflare/kit-core/identity/api-keys/internal/api-key-session` |
@@ -438,7 +437,7 @@ Placements that are a judgement:
 
 Added after the move (no 0.x path):
 
-- `http/internal/validation-message.ts`: the words of a 400 validation_failed message in the app's chosen wording (`VALIDATION_MESSAGES`), private beside `validate`, which is its only caller.
+- `http/validation-message.ts`: the words of a 400 validation_failed message in the app's chosen wording (`VALIDATION_MESSAGES`), private beside `validate`, which is its only caller.
 - `http/lazy-router.ts`: a mount whose router is a loader, loaded on its first request and dispatched in the same context, public: the app mounts with it (worker-startup plan §2.4).
 - `http/outside-mounts.ts`: a unit's outside mounts (an exact path below /api outside its own prefix, with a reason), public: the app's `api/index.ts` checks them and splits them into its public and authed mount tables.
 - `http/load-once.ts`: one load per isolate for a slot given as a loader, retried after a failure, private: the lazy router, public sites and lazy handlers share it.

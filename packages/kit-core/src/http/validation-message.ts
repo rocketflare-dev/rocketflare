@@ -1,5 +1,5 @@
 /**
- * The words of a 400 `validation_failed` message (`../validate.ts`), in the wording the app chose
+ * The words of a 400 `validation_failed` message (`./validate.ts`), in the wording the app chose
  * (`VALIDATION_MESSAGES`). Private to kit-core: callers get the message through `validate()`.
  */
 import type { ValidationTargets } from 'hono'
