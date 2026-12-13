@@ -7,6 +7,23 @@ copy of the kit forward without recreating anything its owner deleted.
 If you are running a copy: `pnpm kit:upgrade` tells you which of these you are missing. The 0.x
 notes are on the [`0.52` branch](https://github.com/rocketflare-dev/rocketflare/tree/0.52/docs/upgrades).
 
+## 1.5.0 — 2026-12-13
+
+**Privacy fix for every 1.x app:** a logged error, including the per-request log line, no longer carries a failed query's values (names, emails, phone numbers). Check your logs and purge any that hold them; the porting note says how.
+
+**A role can be confined to a few paths** (`AddedRole.confinedTo`) for an outside party. It is refused at every other door: cookie, API key, MCP, `/ws`, and background runs on its behalf. Routes added later are shut to it by default.
+
+**Units and apps gain:**
+- **Signed URLs:** a public route inside a unit's own prefix, for an issued signed URL.
+- **Models:** a per-prompt `platformModel` on the platform key, and a `CHAT_MAX_OUTPUT_TOKENS` cap.
+- **Opt-ins:** validation messages that name the failing fields (`VALIDATION_MESSAGES: 'fields'`), and `setDateWording` for the app's own date wording.
+- **kit-ui:** four shell exports and `PageHeader` class hooks.
+- **Close requests:** a Modal close request.
+- **Providers:** an OpenRouter preset, and a retry without `temperature` for chat-completions providers.
+- **Evals:** an eval front door for an app's own targets (`EVAL_TENANT`).
+- **Test database guard:** a local test database must be named `*_test`.
+[Porting note](docs/upgrades/1.5.0.md).
+
 ## 1.4.0 — 2026-12-12
 
 In an app, the kit's limits warn and its defaults are the app's to change: a design-lint ban, the kit's "flag off" tests and the tests that pinned kit defaults no longer fail an app that adjusts them, and the kit pins its own defaults in kit-only tests. Domains and plugins reach more of the kit through public entries:
