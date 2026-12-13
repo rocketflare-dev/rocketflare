@@ -197,6 +197,44 @@ describe('OpenAI-compatible chat client', () => {
     ])
   })
 
+  it('sends the temperature, and retries once without it when the model refuses it', async () => {
+    let n = 0
+    const { fetch, calls } = fakeFetch(() => {
+      n += 1
+      return n === 1
+        ? new Response(
+            '{"error":{"message":"Unsupported value: \'temperature\' does not support 0 with this model."}}',
+            { status: 400 }
+          )
+        : new Response(
+            JSON.stringify({
+              model: 'm',
+              choices: [
+                { index: 0, finish_reason: 'stop', message: { role: 'assistant', content: 'ok' } },
+              ],
+              usage: { prompt_tokens: 1, completion_tokens: 1 },
+            }),
+            { headers: { 'content-type': 'application/json' } }
+          )
+    })
+    const client = createChatClient({
+      provider: 'openai_compatible',
+      apiKey: 'k',
+      baseUrl: 'http://mock/v1',
+      fetch,
+    })
+    const result = await client.complete({
+      model: 'm',
+      maxTokens: 5,
+      temperature: 0,
+      messages: [{ role: 'user', content: 'x' }],
+    })
+    expect(result.content).toEqual([{ type: 'text', text: 'ok' }])
+    expect(calls).toHaveLength(2)
+    expect(calls[0]?.body.temperature).toBe(0)
+    expect(calls[1]?.body).not.toHaveProperty('temperature')
+  })
+
   it.each([
     [401, 'auth'],
     [403, 'auth'],
