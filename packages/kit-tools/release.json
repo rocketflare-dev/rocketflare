@@ -582,7 +582,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.4.0",
-      "digest": "862772e856a09e8e93d326da76a494a13df3b151c3c3c6746687a447ba5c02a4",
+      "digest": "9eaf6aff2ada7a6028cb28de41f3fc5c478b06234c5097daaef691798459eb3a",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -653,6 +653,7 @@
         "src/home/home.ts": "4df14f20a1f96569417d8cc298c24684e40e93090211b3d73d4d9b1d77613d43",
         "src/http/api-prefixes.ts": "44b9eb6752927c86f31b9abd2be13ded6837a87bc270fb72dc1381c34a3ec29a",
         "src/http/errors.ts": "9126872219acd168a454927443c01a660d264df7edeed69d69aee5bfba1e6be1",
+        "src/http/internal/validation-message.ts": "da1d96b8e04763291b3c9d774d76a87c8a5fdae9b7ab6ccdc7701b4e4883b165",
         "src/http/lazy-router.ts": "b3dee502b051365ea50e61a186a66894827c28a8116e55b2cd4fe88171f7238a",
         "src/http/load-once.ts": "9be1a121987f34af83d394e110b71962e94a72596be9318309a252c6aec2677c",
         "src/http/middleware/CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
@@ -683,7 +684,7 @@
         "src/http/route-helpers.ts": "ddef99a2dd668e1d653567ee9bfc8f70deabf9756072dea39abf79588a33610b",
         "src/http/router.ts": "e3c62583a96cd37f1e1fe5f46f4dc7e3259e909853f8005a40197beb79e0b2f4",
         "src/http/types.ts": "8de957aa04ad2df84491ba35ba70f5b838c16f256610e9d6629427c3e6e2c031",
-        "src/http/validate.ts": "f202de98cb37b1c56667ca96fa85cd785e23879ab84a85ae0494b15df93cb6bc",
+        "src/http/validate.ts": "56335d88b92df6f19bd8ecf62d3b52ab84296987ced96c9995de9037c33a5fbd",
         "src/identity/admission.ts": "20e38b589afd7e1c5d9558d684d82576502c16ea93c4724ded2316e9f38078f5",
         "src/identity/api-keys/api-key-admin.ts": "459ab6252aa5d513982e536267f90d9b8e60e8695cb396eac98ad92ac6cd3d39",
         "src/identity/api-keys/internal/api-key-session.ts": "3fd16be2a821037ceac8c04ebe1ca95c8c4ce2c8e5e42e14f662397b247b1067",
@@ -950,7 +951,7 @@
         "tests/config/units-dispatch.test.ts": "5c03caa7a65457b7b0c286be8a04402d48c210c0c4695e3f65c7f887bdbfa7a6",
         "tests/config/units-grants.test.ts": "33bd0711592866dc293c6d5e52eccbcb358fd95fc5809de1177be13f7dad1547",
         "tests/config/units-import-order.test.ts": "6c5691378fa69a970106de9e77e4b38d4be82011fc7e6ee6795d0411447fe28f",
-        "tests/config/validate.test.ts": "1893d67a61be027f63694df74eba5f1eb3599149573f4d3bdc1534ea374cd18c",
+        "tests/config/validate.test.ts": "b19cf1bbb521356414f8e3c03dc08f5fbe9efa1634fef7c3fedfe1295eac58bb",
         "tests/config/visibility-resources.test.ts": "5066fdf799e4e31e18794325a83b151f51292b101a9a421bcf2b7f5b4a1bfa04",
         "tsconfig.json": "74a06b559d95544d487219d2ec74967ef9d0946fed0817b50acb70fc7649c801"
       }

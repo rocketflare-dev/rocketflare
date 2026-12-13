@@ -19,7 +19,7 @@ An app may opt into a 400 `validation_failed` message that counts what failed an
 - New config key `VALIDATION_MESSAGES`: `paths` (the default, `Invalid json: name: …`) or `fields`.
 - The app chooses it in `src/config.ts`, `coreConfig({ VALIDATION_MESSAGES: 'fields' })`; `[vars]` may override it per deployment.
 - `fields` labels a path by its last named segment (`contacts.0.email` → "Email", `unitSellAmount` → "Unit sell amount") and counts by field: `2 fields are not valid — Email: … (and 1 more)`.
-- kit-core's `http/validate` exports `validationMessage`, `fieldLabel` and the `ValidationMessages` type.
+- kit-core's `http/validate` exports the `ValidationMessages` type; the wording itself is private to kit-core.
 - Found in an app's replant, whose screens show the message as it comes. Opt-in because API clients and a published plugin's test match the default wording.
 
 ## How to apply

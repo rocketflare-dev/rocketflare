@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { errorHandler } from '../../src/http/middleware/error-handler'
 import { createRouter } from '../../src/http/router'
-import { fieldLabel, validate, validationMessage } from '../../src/http/validate'
+import { fieldLabel, validationMessage } from '../../src/http/internal/validation-message'
+import { validate } from '../../src/http/validate'
 
 const router = createRouter()
 router.onError(errorHandler)
