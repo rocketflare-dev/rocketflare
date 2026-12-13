@@ -174,8 +174,13 @@ the notifications page. `settings-path.ts`: `settingsTabPath(id)`.
 - `components/shared/`: generic primitives, the visibility trio (`AccessPicker`, `AccessBadge`,
   `VisibilityModal`: the one wording of who can see a thing), `Provenance`, `DocumentCard` and
   `DocumentLink`, all free of markdown: this barrel is in the eager bundle.
-- `components/chat/` (`Markdown`, `ChatBubble`, `StatRows`, `FeedbackThumbs`, `ChatStatsPanel`)
-  is for lazy chunks only: it carries the markdown renderer.
+- `components/chat/` (`Markdown`, `ChatBubble`, `StatRows`, `FeedbackThumbs`, `ChatStatsPanel`,
+  `UnitChatCards`: the cards units' tools put under an answer) is for lazy chunks only: it carries
+  the markdown renderer.
+- An app that rebuilds its top bar from public modules has the kit's pieces: `EnvironmentBadge`,
+  `useEnvironmentTitle` (the `[dev] ` / `[staging] ` title prefix `Layout` keeps) and
+  `useNavBadges` (the counts `SideNav` shows). `PageHeader`'s `.page-header` and
+  `.page-header-title` are class hooks an app's `index.css` may style.
 - `components/agents/`: the blocks the agent pages compose: `RunTimeline` and its model, the
   action panel and its interrupts, `SchemaForm` / `JsonForm` / `FieldSet`, `RunsTable`,
   `RunStatusBadge`, `RunInputSummary`, `RunAgentModal` and `createFormFor` (the caller passes the
@@ -204,7 +209,9 @@ which the server nudges, except the nav badge's count (`useKnowledgeReviewCount`
 `['knowledge-review-count']`), nudged to the affected reviewers only; `useLiveRun` (a run's stream
 as a re-read cadence), `useMayAnswer` (the approver policy), `useCitationSources`.
 
-**Display (`display/`).** `format.ts` (dates and sizes), `activity-words.ts` (an activity row as a
+**Display (`display/`).** `format.ts` (dates and sizes; the app picks the date vocabulary once
+with `setDateWording({ year: 'always', timeAgo: 'long' })` in `ui/kit.ts`, never by editing the
+file), `activity-words.ts` (an activity row as a
 sentence), `group-in-use.ts` (the counts a 409 `group_in_use` carries), `domain-flows.ts` (the
 layers of the domain-flow diagram: readers first, each layer ordered by its readers).
 

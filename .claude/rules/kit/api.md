@@ -91,7 +91,9 @@ router is a `['/api/x', xRouter]` entry in the mount table — never auth inside
   every tenant's SSO requirement
 - Validate with `validate('json'|'query'|'param', schema)` (`packages/kit-core/src/http/validate.ts`) over a schema from the contracts (`@rocketflare/kit-contracts`, or the app's `packages/shared/src/`); never `zValidator` directly; a bad input is the
   shared 400 `validation_failed`, its `error` naming the failing fields (`Invalid json: name: …`)
-  and `details` the zod issues
+  and `details` the zod issues. An app whose screens show the message as it comes may opt into
+  `VALIDATION_MESSAGES: 'fields'` in `coreConfig({ … })` (`1 field is not valid — Email: …`);
+  a plugin's test asserts the `code` and `details`, not the wording, which the app chooses
 - **A domain's or a plugin's route reads everything through `requestCtx(c)`**
   (`@rocketflare/kit-sdk/http`): the auth, `db`, `guard`, `uuid`, `defer`, `enqueue`, `nudge`,
   `emit` and the typed errors. Never `c.get('auth'|'session'|'db'|'tracer')` by hand:

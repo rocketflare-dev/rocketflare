@@ -207,7 +207,8 @@ than the attack.
   file's own Workflow stub), hold `itSweeps`/`withSweepLock` (`packages/kit-testkit/src/internal/sweeps.ts`) from the
   backdate to the last assertion
 - `packages/kit-testkit/src/fixtures/db.ts` `safetyCheck()` refuses to run unless `NODE_ENV=test` and `DATABASE_URL`'s
-  host is local. Never point tests at Neon, except `pnpm test` on a throwaway gate branch, which
+  host is local, and a local `DATABASE_URL` / `APP_DATABASE_URL` names a test database (`test`,
+  `…_test` or a checkout's `…_test_<8 hex>`: the dev database is local too). Never point tests at Neon, except `pnpm test` on a throwaway gate branch, which
   needs `TEST_DATABASE_BRANCH=gate-<short>-<attempt>` and `TEST_DATABASE_ENDPOINT` = the URL's
   `ep-…` id (rules and reasons: `packages/kit-testkit/src/internal/db-safety.ts`, unit-tested in
   `packages/kit-testkit/tests/config/db-safety.test.ts`). The runner sets `TEST_DATABASE_EPHEMERAL=1` for that target;

@@ -2,11 +2,40 @@
  * Date formatting for tables and cards (every timestamp on the wire is a `z.coerce.date`). One
  * vocabulary everywhere: a relative time is the short form ("3h ago"), and an absolute date leaves
  * out the year while it is the current one ("25 Nov, 18:32"; "3 Dec 2025, 09:10").
+ *
+ * The vocabulary is the app's to choose, never by editing this file: `setDateWording` once, where
+ * the app builds its UI assembly (`ui/kit.ts`), so every page, the kit's included, says it the
+ * same way.
  */
-import { format } from 'date-fns'
+import { format, formatDistanceToNow } from 'date-fns'
 
-function sameYear(value: Date, now: Date): boolean {
-  return value.getFullYear() === now.getFullYear()
+/** How the kit words a date (`setDateWording`). Each member absent keeps the kit's default. */
+export interface DateWording {
+  /**
+   * `notThisYear` (the default) leaves the current year out ("25 Nov, 18:32"); `always` writes it
+   * ("25 Nov 2026, 18:32").
+   */
+  readonly year?: 'notThisYear' | 'always'
+  /**
+   * `timeAgo` in an activity feed or "last seen": `short` (the default, "3h ago", as
+   * `timeAgoShort`) or `long` ("about 3 hours ago"). A column of times stays `timeAgoShort`.
+   */
+  readonly timeAgo?: 'short' | 'long'
+}
+
+const KIT_WORDING: Required<DateWording> = { year: 'notThisYear', timeAgo: 'short' }
+let wording: Required<DateWording> = KIT_WORDING
+
+/**
+ * The app's date vocabulary, for every date the kit and the app write from now on. Called once, at
+ * start (`ui/kit.ts`); a member left out, or no argument, is the kit's default.
+ */
+export function setDateWording(choice: DateWording = {}): void {
+  wording = { ...KIT_WORDING, ...choice }
+}
+
+function withYear(value: Date, now: Date): boolean {
+  return wording.year === 'always' || value.getFullYear() !== now.getFullYear()
 }
 
 export function formatDate(
@@ -15,7 +44,7 @@ export function formatDate(
   now = new Date()
 ): string {
   if (!value) return fallback
-  return format(value, sameYear(value, now) ? 'd MMM' : 'd MMM yyyy')
+  return format(value, withYear(value, now) ? 'd MMM yyyy' : 'd MMM')
 }
 
 export function formatDateTime(
@@ -24,12 +53,15 @@ export function formatDateTime(
   now = new Date()
 ): string {
   if (!value) return fallback
-  return format(value, sameYear(value, now) ? 'd MMM, HH:mm' : 'd MMM yyyy, HH:mm')
+  return format(value, withYear(value, now) ? 'd MMM yyyy, HH:mm' : 'd MMM, HH:mm')
 }
 
-/** "3h ago" — for activity feeds and "last seen"; the same short form as `timeAgoShort`. */
+/** "3h ago" — for activity feeds and "last seen": `timeAgoShort`, or the long form by choice. */
 export function timeAgo(value: Date | null | undefined, fallback = 'never'): string {
-  return value ? timeAgoShort(value) : fallback
+  if (!value) return fallback
+  return wording.timeAgo === 'long'
+    ? formatDistanceToNow(value, { addSuffix: true })
+    : timeAgoShort(value)
 }
 
 /**

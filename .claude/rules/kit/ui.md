@@ -57,8 +57,12 @@ a dependency of the app: install it in a scratch directory outside the repositor
   measuring. Safelist (`@source inline(...)`, in `kit.css`) only prop-built classes, never data or a dependency
 - Heroicons only (kit-ui's `components/identity/ProviderIcons.tsx` marks use `currentColor`); `<details>/<summary>` dropdowns;
   `<dialog>` `Modal` capped at `max-h-[85vh]` — the BODY scrolls, title and actions stay; a child's
-  `autoFocus` gets focus when it opens (React sets no attribute, so `showModal()` alone would not). No new
-  UI library without a stated reason in the PR
+  `autoFocus` gets focus when it opens (React sets no attribute, so `showModal()` alone would not),
+  or `initialFocus` (an id) names the field. Every way out (Escape, the backdrop, ×) is a request:
+  it calls `onClose` and the dialog stays up until the caller sets `open` false, so a form with a
+  draft can confirm first. The title names the dialog (`aria-labelledby`), `description` describes
+  it, and `placement: 'end'` makes it a side panel. No new UI library without a stated reason in
+  the PR
 
 ## Visual quality
 
@@ -277,6 +281,9 @@ kit-ui's `streams/internal/websocketStore.ts` (written by `streams/internal/webs
   `headerStart` item shrinks (`min-w-0`, a truncating label), the controls after it do not
 - **A notification's `data` is its deep link** (kit-ui's `navigation/notificationLink.ts`, unknown → `null`),
   shared by the bell AND the list
+- **Dates are written by kit-ui's `display/format.ts`** (`formatDate`, `formatDateTime`,
+  `timeAgo`, `timeAgoShort`). The vocabulary is the app's: `setDateWording({ year, timeAgo })`
+  once in `ui/kit.ts`, never an edit to the kit file
 - kit-ui's `components/chat/` (`Markdown`, `ChatBubble`, `StatRows`) is NOT in the eager `components/shared`
   barrel. Import it by path ONLY from `pages/chat/**`, `pages/agents/**`, `components/agents/**` (reached
   only from those lazy pages) and `pages/documents/DocumentViewPage.tsx`; nothing under `components/shared` may import a markdown

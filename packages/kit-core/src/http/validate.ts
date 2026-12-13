@@ -2,40 +2,35 @@
  * `validate(target, schema)`: `@hono/zod-validator` with a hook that throws
  * `ValidationError`, so a bad body/query/param becomes the shared 400 envelope
  * `{ error, statusCode: 400, code: 'validation_failed', details: issues }` through `onError`
- * instead of zod's raw `{ success: false, error }`. `error` names the failing fields:
- * `Invalid json: name: Too small…; email: Invalid email` (the first three, then `(+n more)`), so a
- * caller that shows only the message still learns what to fix; `details` keeps every issue.
+ * instead of zod's raw `{ success: false, error }`. `error` names the failing fields, so a caller
+ * that shows only the message (a toast, the CLI, a script) still learns what to fix; `details`
+ * keeps every issue for a form that maps them onto its fields.
+ *
+ * Two wordings, chosen by the app (`VALIDATION_MESSAGES`, `coreConfig({ VALIDATION_MESSAGES })`):
+ *
+ * - `paths` (the default): `Invalid json: name: Too small…; email: Invalid email`, the first three
+ *   by their code path, then `(+n more)`. Unchanged since 1.0: an API client or a plugin's test
+ *   may match it.
+ * - `fields`: `1 field is not valid — Email: Invalid email`, then `(and n more)`: how many failed,
+ *   and the first by its field in words (`contacts.0.email` → "Email", `unitSellAmount` → "Unit
+ *   sell amount"), for an app whose screens show the message as it comes.
  */
 import { type Hook, zValidator } from '@hono/zod-validator'
 import type { Context, Next, ValidationTargets } from 'hono'
 import type { ZodSchema } from 'zod'
 import { ValidationError } from './errors'
 import type { AppEnv } from './types'
+import { type ValidationMessages, validationMessage } from './validation-message'
 
-const NAMED_ISSUES = 3
+export type { ValidationMessages }
 
-/** `Invalid <target>: <path>: <message>; …` over the first few issues. */
-function validationMessage(
-  target: string,
-  issues: readonly { path: readonly PropertyKey[]; message: string }[]
-): string {
-  const named = issues
-    .slice(0, NAMED_ISSUES)
-    .map(issue =>
-      issue.path.length > 0
-        ? `${issue.path.map(String).join('.')}: ${issue.message}`
-        : issue.message
-    )
-  if (named.length === 0) return `Invalid ${target}`
-  const more = issues.length > NAMED_ISSUES ? ` (+${issues.length - NAMED_ISSUES} more)` : ''
-  return `Invalid ${target}: ${named.join('; ')}${more}`
-}
-
-const hook: Hook<unknown, AppEnv, string> = result => {
+const hook: Hook<unknown, AppEnv, string> = (result, c) => {
   if (!result.success) {
+    // A router mounted without `configMiddleware` (a unit's own test) has no config: the default.
+    const style = c.get('config')?.VALIDATION_MESSAGES
     throw new ValidationError(
       result.error.issues,
-      validationMessage(result.target, result.error.issues)
+      validationMessage(result.target, result.error.issues, style)
     )
   }
 }

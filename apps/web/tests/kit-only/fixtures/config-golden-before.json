@@ -97,7 +97,8 @@
     "SIGNUP_MODE",
     "TENANCY_MODE",
     "TENANT_SCOPE_MODE",
-    "TYPESAFE_API_KEY"
+    "TYPESAFE_API_KEY",
+    "VALIDATION_MESSAGES"
   ],
   "minimal": {
     "AGENT_AUDIT_FULL_ARGS": false,
@@ -155,7 +156,8 @@
     "RELEASE_VERSION": "dev",
     "SIGNUP_MODE": "invite_only",
     "TENANCY_MODE": "multi",
-    "TENANT_SCOPE_MODE": "off"
+    "TENANT_SCOPE_MODE": "off",
+    "VALIDATION_MESSAGES": "paths"
   },
   "none": {
     "undefined": {
@@ -356,7 +358,8 @@
       "SIGNUP_MODE": "open",
       "TENANCY_MODE": "single",
       "TENANT_SCOPE_MODE": "enforce",
-      "TYPESAFE_API_KEY": "ts"
+      "TYPESAFE_API_KEY": "ts",
+      "VALIDATION_MESSAGES": "fields"
     }
   },
   "tomls": {
@@ -440,7 +443,8 @@
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
-        "TENANT_SCOPE_MODE": "off"
+        "TENANT_SCOPE_MODE": "off",
+        "VALIDATION_MESSAGES": "paths"
       }
     },
     "wrangler.toml + PREVIEW_DATABASE_URL": {
@@ -510,7 +514,8 @@
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
-        "TENANT_SCOPE_MODE": "off"
+        "TENANT_SCOPE_MODE": "off",
+        "VALIDATION_MESSAGES": "paths"
       }
     },
     "wrangler.staging.toml": {
@@ -593,7 +598,8 @@
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
-        "TENANT_SCOPE_MODE": "off"
+        "TENANT_SCOPE_MODE": "off",
+        "VALIDATION_MESSAGES": "paths"
       }
     },
     "wrangler.staging.toml + PREVIEW_DATABASE_URL": {
@@ -663,7 +669,8 @@
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
-        "TENANT_SCOPE_MODE": "off"
+        "TENANT_SCOPE_MODE": "off",
+        "VALIDATION_MESSAGES": "paths"
       }
     }
   },
@@ -730,7 +737,8 @@
       "RELEASE_VERSION": "dev",
       "SIGNUP_MODE": "invite_only",
       "TENANCY_MODE": "multi",
-      "TENANT_SCOPE_MODE": "off"
+      "TENANT_SCOPE_MODE": "off",
+      "VALIDATION_MESSAGES": "paths"
     }
   },
   "oneKey": {
@@ -1219,6 +1227,11 @@
     "TYPESAFE_API_KEY": {
       "ok": {
         "TYPESAFE_API_KEY": "ts"
+      }
+    },
+    "VALIDATION_MESSAGES": {
+      "ok": {
+        "VALIDATION_MESSAGES": "fields"
       }
     }
   },
@@ -2474,6 +2487,12 @@
           "$undefined": true
         }
       }
+    },
+    "VALIDATION_MESSAGES=''": {
+      "ok": {}
+    },
+    "VALIDATION_MESSAGES='  '": {
+      "ok": {}
     }
   },
   "invalid": {
@@ -2534,7 +2553,8 @@
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
-        "TENANT_SCOPE_MODE": "off"
+        "TENANT_SCOPE_MODE": "off",
+        "VALIDATION_MESSAGES": "paths"
       }
     },
     "AGENT_AUDIT_FULL_ARGS=<object>": {
@@ -2594,7 +2614,8 @@
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
-        "TENANT_SCOPE_MODE": "off"
+        "TENANT_SCOPE_MODE": "off",
+        "VALIDATION_MESSAGES": "paths"
       }
     },
     "AGENT_AUDIT_RETENTION_DAYS=<number 0>": {
@@ -3499,7 +3520,8 @@
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
-        "TENANT_SCOPE_MODE": "off"
+        "TENANT_SCOPE_MODE": "off",
+        "VALIDATION_MESSAGES": "paths"
       }
     },
     "AUTH_OIDC_ONLY=<object>": {
@@ -3650,7 +3672,8 @@
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
-        "TENANT_SCOPE_MODE": "off"
+        "TENANT_SCOPE_MODE": "off",
+        "VALIDATION_MESSAGES": "paths"
       }
     },
     "CHAT_KNOWLEDGE_TOOLS=<object>": {
@@ -3710,7 +3733,8 @@
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
-        "TENANT_SCOPE_MODE": "off"
+        "TENANT_SCOPE_MODE": "off",
+        "VALIDATION_MESSAGES": "paths"
       }
     },
     "CHAT_TENANT_DAILY_COST_USD=<number 0>": {
@@ -5109,7 +5133,8 @@
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
-        "TENANT_SCOPE_MODE": "off"
+        "TENANT_SCOPE_MODE": "off",
+        "VALIDATION_MESSAGES": "paths"
       }
     },
     "NO_INDEX=<object>": {
@@ -5169,7 +5194,8 @@
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
-        "TENANT_SCOPE_MODE": "off"
+        "TENANT_SCOPE_MODE": "off",
+        "VALIDATION_MESSAGES": "paths"
       }
     },
     "OAUTH_ENCRYPTION_KEY=<number 0>": {
@@ -5268,7 +5294,8 @@
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
-        "TENANT_SCOPE_MODE": "off"
+        "TENANT_SCOPE_MODE": "off",
+        "VALIDATION_MESSAGES": "paths"
       }
     },
     "OBSERVABILITY_CAPTURE_CONTENT=<object>": {
@@ -5328,7 +5355,8 @@
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
-        "TENANT_SCOPE_MODE": "off"
+        "TENANT_SCOPE_MODE": "off",
+        "VALIDATION_MESSAGES": "paths"
       }
     },
     "OBSERVABILITY_PRESET=<number 0>": {
@@ -5700,7 +5728,8 @@
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
-        "TENANT_SCOPE_MODE": "off"
+        "TENANT_SCOPE_MODE": "off",
+        "VALIDATION_MESSAGES": "paths"
       }
     },
     "OIDC_MANAGED_TENANCY=<object>": {
@@ -5955,7 +5984,8 @@
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
-        "TENANT_SCOPE_MODE": "off"
+        "TENANT_SCOPE_MODE": "off",
+        "VALIDATION_MESSAGES": "paths"
       }
     },
     "OIDC_TRUST_EMAIL=<object>": {
@@ -6015,7 +6045,8 @@
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
-        "TENANT_SCOPE_MODE": "off"
+        "TENANT_SCOPE_MODE": "off",
+        "VALIDATION_MESSAGES": "paths"
       }
     },
     "OTEL_EXPORTER_OTLP_ENDPOINT=<number 0>": {
@@ -6414,7 +6445,8 @@
         "RERANK_MIN_SCORE": 0,
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
-        "TENANT_SCOPE_MODE": "off"
+        "TENANT_SCOPE_MODE": "off",
+        "VALIDATION_MESSAGES": "paths"
       }
     },
     "RERANK_MIN_SCORE=<object>": {
@@ -6621,6 +6653,45 @@
             "path": ["TYPESAFE_API_KEY"],
             "code": "invalid_type",
             "message": "Invalid input: expected string, received object"
+          }
+        ]
+      }
+    },
+    "VALIDATION_MESSAGES=<number 0>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - VALIDATION_MESSAGES: Invalid option: expected one of \"paths\"|\"fields\"",
+        "issues": [
+          {
+            "path": ["VALIDATION_MESSAGES"],
+            "code": "invalid_value",
+            "message": "Invalid option: expected one of \"paths\"|\"fields\""
+          }
+        ]
+      }
+    },
+    "VALIDATION_MESSAGES=<object>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - VALIDATION_MESSAGES: Invalid option: expected one of \"paths\"|\"fields\"",
+        "issues": [
+          {
+            "path": ["VALIDATION_MESSAGES"],
+            "code": "invalid_value",
+            "message": "Invalid option: expected one of \"paths\"|\"fields\""
+          }
+        ]
+      }
+    },
+    "VALIDATION_MESSAGES=\"words\"": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - VALIDATION_MESSAGES: Invalid option: expected one of \"paths\"|\"fields\"",
+        "issues": [
+          {
+            "path": ["VALIDATION_MESSAGES"],
+            "code": "invalid_value",
+            "message": "Invalid option: expected one of \"paths\"|\"fields\""
           }
         ]
       }
