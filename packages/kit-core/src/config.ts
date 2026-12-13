@@ -27,6 +27,7 @@ import {
   optionalString,
 } from './config/internal/vars'
 import { MAX_PUBLIC_MOUNT_BODY_BYTES } from './http/middleware/body-limit'
+import type { ValidationMessages } from './http/validate'
 import type { Mailer } from './platform/types'
 
 export const LOG_LEVELS = ['trace', 'debug', 'info', 'warn', 'error', 'fatal', 'silent'] as const
@@ -55,6 +56,11 @@ export interface CoreConfigDefaults {
    * site form's body. Absent, 10 MiB (`MAX_PUBLIC_MOUNT_BODY_BYTES`).
    */
   readonly PUBLIC_BODY_MAX_BYTES?: number
+  /**
+   * `VALIDATION_MESSAGES` when the env sets none: how a 400 `validation_failed` message is worded
+   * (`http/validate.ts`). Absent, `paths`, the wording API clients may already match.
+   */
+  readonly VALIDATION_MESSAGES?: ValidationMessages
   /**
    * The roles an issuer's role may map to (`OIDC_ROLE_MAP`): the app's (`contracts.roles`,
    * `idpRoleSchema`), so an added role is mappable and an unregistered one is refused when the
@@ -182,6 +188,16 @@ const coreShape = (defaults: CoreConfigDefaults) => ({
    */
   PUBLIC_BODY_MAX_BYTES: optionalPositiveInt(
     defaults.PUBLIC_BODY_MAX_BYTES ?? MAX_PUBLIC_MOUNT_BODY_BYTES
+  ),
+  /**
+   * How a 400 `validation_failed` message is worded (`http/validate.ts`): `paths` names the first
+   * three issues by their code path (`Invalid json: name: Too small…`), `fields` counts them and
+   * names the first by its field in words (`1 field is not valid — Email: Invalid email`). The
+   * app's choice (`coreConfig({ VALIDATION_MESSAGES })`), else `paths`; blank is the default.
+   */
+  VALIDATION_MESSAGES: z.preprocess(
+    value => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.enum(['paths', 'fields']).default(defaults.VALIDATION_MESSAGES ?? 'paths')
   ),
   /**
    * Layer 1: the feature keys this deployment ships AT ALL. Only consulted for a flag whose
