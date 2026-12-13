@@ -79,6 +79,14 @@ export const aiConfig = configSlice({
    */
   CHAT_HISTORY_MAX_CHARS: optionalPositiveInt(24_000),
   /**
+   * Output tokens one kit chat reply may ask for. Unset = off: a turn asks for
+   * `AGENT_MAX_OUTPUT_TOKENS`, as an agent does. Set, the turn asks for the smaller of the two, so
+   * agents keep their ceiling. A small-window provider a tenant may configure refuses a request
+   * that reserves 16 384 tokens for output once the knowledge tools' passages are in the input
+   * (Workers AI's 24k-token llama answers `maximum context length`); 4096 is a fair cap there.
+   */
+  CHAT_MAX_OUTPUT_TOKENS: optionalCap('int'),
+  /**
    * Decoded bytes one image content block may hold (a document photo, a receipt), checked by every
    * chat client before the call (`models/internal/images.ts`). 5 000 000 is Anthropic's own limit;
    * lower it to keep large uploads off the model, never raise it past what the provider takes.

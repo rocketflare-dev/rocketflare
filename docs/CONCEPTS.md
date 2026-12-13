@@ -1726,7 +1726,14 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   `AI_PLATFORM_CHAT_MODEL` var (a `[vars]` entry; blank is unset; a value must be a Claude model id
   `MODEL_PRICES.anthropic` prices, or config loading fails naming the key), else
   `DEFAULT_MODELS.anthropic`. The same reader seeds the provider catalogue's Anthropic
-  `defaultModel`, so Settings → AI offers it first. Embeddings order: tenant → Workers AI `bge-m3` (1024-dim) →
+  `defaultModel`, so Settings → AI offers it first. **A unit's prompt may choose its platform
+  model**: a `prompts` entry is a `UnitPromptDefinition`, whose server-only `platformModel?:
+  { provider, model }` is the model that prompt runs on when the call falls to the platform tier,
+  that tier's provider is the one named, and no assignment names a model (a tenant's own row or an
+  `agent_models` assignment always wins; another provider keeps its own model). `ctx.ai.structured`,
+  agent runs and replay pass it as `resolveChat`'s `platformModel` (`promptPlatformModel(units,
+  key)`; a unit's `streamChat` does not); it never reaches the UI-safe `PromptDefinition`.
+  Embeddings order: tenant → Workers AI `bge-m3` (1024-dim) →
   `EMBEDDINGS_API_KEY` → 503. Rerank order (`resolveRerank`, never a 503): tenant `rerank` row
   (a Cohere-style `/rerank` as `openai_compatible`, or `workers_ai`) → Workers AI
   `bge-reranker-base` via `[ai]` → none (search keeps its fused order). Workers AI calls are **billed** to the account; removing `[ai]` from
@@ -1948,7 +1955,10 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   changing a `public.ts`, an import of one, or the installed plugins; `kit:upgrade --apply` runs it
   after a clean apply, since the kit's copy names the kit's examples). **Long threads are compacted**: a
   character-budget window (`CHAT_HISTORY_MAX_CHARS`), with the dropped prefix folded into
-  `conversations.summary` by the `chat.compact` job (compare-and-set). Document cards come from
+  `conversations.summary` by the `chat.compact` job (compare-and-set). A reply asks for
+  `AGENT_MAX_OUTPUT_TOKENS` output tokens, or fewer when `CHAT_MAX_OUTPUT_TOKENS` is set (unset by
+  default; set it, 4096 say, where a tenant's small-window provider refuses a 16k output
+  reservation; agents keep their ceiling, and the inspector reports the same cap). Document cards come from
   `kit.document` events produced by a pure mapper, so nothing about a card is stored. **A unit's
   cards**: a unit's tool may declare `cards(result, input)` (`Tool.cards`), a pure mapper of the
   call's result to `{ name: '<unit id>.<name>', value }[]`. The kit chat (`chat-turn.ts`, through
@@ -1968,6 +1978,7 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   (`withToolHints`, `packages/kit-ai/src/tool-loop/agent-loop.ts`) on every request whose tool set
   offers that tool: chat (`runStreamingChat`, which withholds a gated tool and so its hint),
   `streamChat` and agent loops (`runToolLoop`). A set with no hint sends the prompt unchanged.
+  The chat inspector (`/stats`) counts the hints in its `systemPrompt` share, as the turn sends them.
   Known gap: a reloaded thread's past calls are not relabelled (the tool steps are the live turn's).
 - **A plugin's chat turn**: `streamChat` (`@rocketflare/kit-sdk/chat`, §16) streams a conversation the
   PLUGIN owns — no `conversations` row, no compaction, only the plugin's tools — over the same

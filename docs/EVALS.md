@@ -67,7 +67,16 @@ describeCases('agent · triage-ticket', {
   to cases that declare something for it, because vitest-evals averages a `null` score as 0.
 - **Each case runs in a tenant of its own**, with its `context` documents ingested first, so
   retrieval can only find what the case put there. Chat `messages` are seeded as the thread's
-  earlier turns.
+  earlier turns. `EVAL_TENANT=<slug> pnpm eval <suite>` joins that EXISTING tenant as a new owner
+  instead (with `DATABASE_URL` at a local copy of real data), so a suite can run over real rows.
+  The case still adds its owner, the run's provider and model rows and its `context` documents to
+  that tenant, so never point it at a database you keep. An unknown slug fails the case.
+- **An app's own target** (one that drives a domain service rather than an agent, a chat turn or a
+  skill) builds a harness from the pieces the kit's own use, all on `@rocketflare/kit-evals`:
+  `caseWorld(case, promptKeys)` (the case's tenant, owner, cookie and provider rows),
+  `withEvalScope` (the eval scope its spans carry), `tenantSpend` and `promptHash`. An eval
+  script that measures a provider directly (a bake-off) builds its client with
+  `createChatClient` (`ChatClientOptions`, `ChatClient`), as the kit does.
 - 5–10 cases per suite: happy paths, one the model should refuse or not know, one that should call
   **no** tool (`"tools": [], "toolsMatch": "strict"`), and one edge case.
 

@@ -48,6 +48,7 @@ import type {
   ModelPrivacy,
 } from '@rocketflare/kit-ai/models/types'
 import {
+  promptPlatformModel,
   type RegistryPromptKey,
   resolvePrompt,
 } from '@rocketflare/kit-ai/prompts/internal/registry'
@@ -572,6 +573,7 @@ export async function executeRun(
     const strict = modelCall?.privacy === 'strict'
     const resolved = await resolveChat(db, cfg, options.platform, tenantId, {
       promptKey: agent.meta.promptKey,
+      platformModel: promptPlatformModel(units, agent.meta.promptKey),
       ...(modelCall?.requireConfigured && { requireConfigured: true }),
       ...(strict && { privacy: 'strict' as const }),
     }).catch((err: unknown) => {

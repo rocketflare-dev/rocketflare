@@ -839,13 +839,34 @@ function createOpenAiChatClient(opts: ChatClientOptions): ChatClient {
     provider,
     async complete(params) {
       try {
-        const res = await postJson(
-          fetchImpl,
-          url,
-          apiKey,
-          openAiBody(params, false, base),
-          params.signal
-        )
+        let res: Response
+        try {
+          res = await postJson(
+            fetchImpl,
+            url,
+            apiKey,
+            openAiBody(params, false, base),
+            params.signal
+          )
+        } catch (err) {
+          // Reasoning models (o-series, gpt-5) only accept the default temperature and answer 400
+          // "Unsupported value: 'temperature'". Determinism is a preference, not a requirement:
+          // retry once without it.
+          if (
+            params.temperature === undefined ||
+            !(err instanceof OpenAiHttpError) ||
+            err.status !== 400 ||
+            !/temperature/i.test(err.message)
+          )
+            throw err
+          res = await postJson(
+            fetchImpl,
+            url,
+            apiKey,
+            openAiBody({ ...params, temperature: undefined }, false, base),
+            params.signal
+          )
+        }
         const json = (await res.json()) as OpenAiCompletion
         const choice = json.choices?.[0]
         const content: ContentBlock[] = []

@@ -18,6 +18,7 @@ import {
   conversationSchema,
   conversationWithMessagesSchema,
 } from '@rocketflare/kit-contracts/ai/chat'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   aguiFrames,
   aguiTypes,
@@ -44,7 +45,11 @@ import type { ChatParams } from '../../src/models/types'
 import { conversations, messages } from '../../src/schema'
 
 /** What the mocked `resolveChat` hands out; tests reassign per case. */
-const state: { client: FakeChatClient | null; error: Error | null } = { client: null, error: null }
+const state: {
+  client: FakeChatClient | null
+  error: Error | null
+  maxOutputTokens: number
+} = { client: null, error: null, maxOutputTokens: 2048 }
 
 overrideResolveChatForTests(async () => {
   if (state.error) throw state.error
@@ -55,7 +60,7 @@ overrideResolveChatForTests(async () => {
     model: 'fake-model',
     source: 'tenant',
     billedToPlatform: false,
-    maxOutputTokens: 2048,
+    maxOutputTokens: state.maxOutputTokens,
   }
 })
 
@@ -63,6 +68,7 @@ const db = setupTestDatabase()
 
 function script(s: FakeScript) {
   state.error = null
+  state.maxOutputTokens = 2048
   state.client = new FakeChatClient(s, 'anthropic_compatible')
   return state.client
 }
@@ -86,11 +92,16 @@ async function createConversation(cookie: Record<string, string>, title?: string
   return conversationSchema.parse(await json(res))
 }
 
-const send = (cookie: Record<string, string>, id: string, content: string) =>
+const send = (
+  cookie: Record<string, string>,
+  id: string,
+  content: string,
+  env?: ReturnType<typeof createTestEnv>
+) =>
   request(
     `/api/chat/conversations/${id}/messages`,
     { method: 'POST', headers: cookie },
-    { json: { content } }
+    { json: { content }, ...(env && { env }) }
   )
 
 beforeEach(() => {
@@ -341,6 +352,34 @@ describe('POST /api/chat/conversations/:id/messages (AG-UI stream)', () => {
     const conv = await createConversation(a.cookie)
     expect((await send(a.cookie, conv.id, '')).status).toBe(400)
     expect((await send(a.cookie, 'nope', 'hi')).status).toBe(404)
+  })
+
+  it('caps a reply at CHAT_MAX_OUTPUT_TOKENS when set, and asks for the model cap when not', async () => {
+    // A turn that forwards `AGENT_MAX_OUTPUT_TOKENS` (16 384) verbatim is fatal on a small-window
+    // provider: a 24 000-token window reserving 16 384 for output leaves too little for the
+    // knowledge tools' passages, and the provider answers `maximum context length`.
+    const a = await actor()
+    const unset = script([{ text: 'Long answer.', usage: { inputTokens: 10, outputTokens: 3 } }])
+    state.maxOutputTokens = 16_384 // after script(), which resets it to the default
+    const conv = await createConversation(a.cookie)
+    await aguiFrames(await send(a.cookie, conv.id, 'What does GDV stand for?'))
+    expect(unset.calls[0]?.maxTokens).toBe(16_384)
+
+    const capped = createTestEnv({ CHAT_MAX_OUTPUT_TOKENS: '4096' })
+    const clamped = script([{ text: 'Short answer.', usage: { inputTokens: 10, outputTokens: 3 } }])
+    state.maxOutputTokens = 16_384
+    const conv2 = await createConversation(a.cookie)
+    const res = await send(a.cookie, conv2.id, 'And again?', capped)
+    expect(res.status).toBe(200)
+    await aguiFrames(res)
+    expect(clamped.calls[0]?.maxTokens).toBe(4096)
+
+    // A smaller cap than the clamp is kept: the smaller of the two, never a raised floor.
+    const small = script([{ text: 'Ok.', usage: { inputTokens: 5, outputTokens: 1 } }])
+    state.maxOutputTokens = 1_024
+    const conv3 = await createConversation(a.cookie)
+    await aguiFrames(await send(a.cookie, conv3.id, 'Once more?', capped))
+    expect(small.calls[0]?.maxTokens).toBe(1_024)
   })
 })
 

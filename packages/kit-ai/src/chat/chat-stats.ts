@@ -32,7 +32,7 @@ import { readiness } from '../models/internal/resolve'
 import type { SystemPrompt } from '../models/types'
 import { resolvePrompt } from '../prompts/internal/registry'
 import type { ConversationRow, MessageRow } from '../schema'
-import { toToolDefinition } from '../tool-loop/agent-loop'
+import { toToolDefinition, withToolHints } from '../tool-loop/agent-loop'
 import { pendingCompaction, selectHistoryWindow, withSummary } from './chat-history'
 
 const ZERO: TokenUsage = { inputTokens: 0, outputTokens: 0 }
@@ -152,8 +152,10 @@ export async function buildConversationStats(
 
   // `withSummary` wraps the summary in a preamble, and that preamble is sent too, so the delta is
   // the honest cost of having a summary rather than the raw summary length.
-  const promptChars = systemPromptChars(prompt)
-  const withSummaryChars = systemPromptChars(withSummary(prompt, conversation.summary))
+  // The tools' prompt hints are part of the system prompt the turn sends (`withToolHints`).
+  const sent = withToolHints(prompt, tools)
+  const promptChars = systemPromptChars(sent)
+  const withSummaryChars = systemPromptChars(withSummary(sent, conversation.summary))
   const composition = {
     systemPrompt: promptChars,
     summary: withSummaryChars - promptChars,
@@ -172,7 +174,11 @@ export async function buildConversationStats(
       model: chat.ready ? (chat.model ?? null) : null,
       // `fallback` is a decisions-only source; chat readiness never reports it.
       source: chat.source === 'fallback' ? 'none' : chat.source,
-      maxOutputTokens: cfg.AGENT_MAX_OUTPUT_TOKENS,
+      // The same cap the turn applies (`CHAT_MAX_OUTPUT_TOKENS`, when set).
+      maxOutputTokens: Math.min(
+        cfg.AGENT_MAX_OUTPUT_TOKENS,
+        cfg.CHAT_MAX_OUTPUT_TOKENS ?? cfg.AGENT_MAX_OUTPUT_TOKENS
+      ),
       knowledgeTools,
       // The same cap the turn applies: the interactive ceiling, not the Workflow one.
       maxToolTurns:

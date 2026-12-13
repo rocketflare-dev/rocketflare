@@ -57,6 +57,7 @@ import {
 } from '@rocketflare/kit-ai/models/internal/resolve'
 import { addUsage, type ChatClient, ZERO_USAGE } from '@rocketflare/kit-ai/models/types'
 import {
+  promptPlatformModel,
   type RegistryPromptKey,
   resolvePrompt,
 } from '@rocketflare/kit-ai/prompts/internal/registry'
@@ -1008,6 +1009,7 @@ async function liveSeams(
 ) {
   const resolved = await resolveChat(db, cfg, platform, run.tenantId, {
     promptKey: agent.meta.promptKey,
+    platformModel: promptPlatformModel(units, agent.meta.promptKey),
   })
   let engine: ReturnType<typeof resolveDecisions> | undefined
   return {

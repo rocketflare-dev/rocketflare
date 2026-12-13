@@ -72,7 +72,9 @@ resolved here.
   (`AnthropicQuirks` / `ResponsesQuirks`): a refused `thinking` (a vendor's "Invalid reasoning
   effort: none", a misread Claude id), a refused sampling value, a refused forced tool, a refused
   OpenAI effort (`none` → `low`). A replayed reasoning block the API rejects (signature or prefix
-  check) is stripped for that one call.
+  check) is stripped for that one call. An `openai_compatible` `/chat/completions` `complete()`
+  that gets a 400 naming `temperature` (a reasoning model's "Unsupported value") retries that one
+  call once without it.
 - **Images** go out as each API spells them: Anthropic's `image` block (base64 or URL source),
   Chat Completions' `image_url` part, the Responses API's `input_image`, and Workers AI's
   `image_url` with a `data:` URI on `WORKERS_AI_VISION_MODELS` (`@rocketflare/kit-contracts/ai/internal/models`,

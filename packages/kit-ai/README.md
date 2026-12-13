@@ -145,7 +145,9 @@ The smaller areas:
   (`.claude/rules/kit/tools.md`). Only the kit's own knowledge tools are in `knowledge/tools/`.
 - **A new prompt:** the kit's own is a `CORE_PROMPT_REGISTRY` entry (title, description,
   `variables`, `defaultText`); an agent's or a unit's is its unit's `prompts`. All are read through
-  `resolvePrompt`; no migration.
+  `resolvePrompt`; no migration. A unit's entry (`UnitPromptDefinition`) may add a server-only
+  `platformModel: { provider, model }`, the model it runs on at the platform tier when that tier's
+  provider matches and nothing assigns a model (`promptPlatformModel`, CONCEPTS §9 "One resolver").
 - **A new job:** in the area that owns it, named after its type (`document.index` →
   `knowledge/documents/document-index.ts`), registered on the unit that owns the area
   (`chat/unit.ts`, `knowledge/unit.ts`, else `unit.ts`).
