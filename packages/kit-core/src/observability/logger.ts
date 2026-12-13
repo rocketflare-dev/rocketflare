@@ -9,6 +9,7 @@ import { createHandler as debugLog } from 'hono-pino/debug-log'
 import pino from 'pino'
 import type { CoreConfig } from '../config'
 import type { AppConfig } from '../config/registry'
+import { type LoggedError, scrubLogFields, serializeError } from './log-error'
 import type { Telemetry } from './telemetry'
 
 export type Logger = pino.Logger
@@ -36,14 +37,22 @@ export interface LogTransmit {
   send: (level: string, event: any) => void
 }
 
-export function createLogger(options: LoggerOptions): Logger {
-  return pino({
+/**
+ * What pino is built with. Exported so a test can drive the browser build (the Worker's) with these
+ * settings. Errors go through `serializeError`: named fields only, a failed query's values and
+ * anything credential-shaped scrubbed, never pino's every-property `stdSerializers.err`.
+ */
+export function loggerSettings(options: LoggerOptions) {
+  return {
     level: options.level,
     base: options.base ?? {},
     timestamp: pino.stdTimeFunctions.isoTime,
-    serializers: { err: pino.stdSerializers.err, error: pino.stdSerializers.err },
+    serializers: { err: serializeError, error: serializeError },
+    // An Error under any other key, and a query-shaped object, never written as it is.
+    formatters: { log: scrubLogFields },
     browser: {
       asObject: true,
+      formatters: { log: scrubLogFields },
       ...(options.transmit && { transmit: options.transmit }),
       // Run the serializers in a Worker too: without this an Error reaches console.* raw and logs as `{}`.
       serialize: true,
@@ -66,6 +75,45 @@ export function createLogger(options: LoggerOptions): Logger {
             }),
           }
         : {}),
+    },
+  }
+}
+
+export function createLogger(options: LoggerOptions): Logger {
+  return guardLoneErrors(pino(loggerSettings(options)))
+}
+
+const LEVELS = new Set(['fatal', 'error', 'warn', 'info', 'debug', 'trace'])
+
+/**
+ * A lone Error (`logger.error(err)`) is logged as `{ err }` under its scrubbed message, on the
+ * logger and every child. Left to pino, the browser build (the Worker's) sends a lone Error through
+ * its own every-property serializer, and the Node build writes its raw message as `msg`: either
+ * would write a failed query's values that `serializeError` keeps out.
+ */
+function guardLoneErrors(logger: Logger): Logger {
+  return new Proxy(logger, {
+    get(target, prop, receiver) {
+      const value = Reflect.get(target, prop, receiver)
+      if (typeof value !== 'function') return value
+      if (prop === 'child') {
+        return (...args: unknown[]) => guardLoneErrors(value.apply(target, args))
+      }
+      if (typeof prop !== 'string' || !LEVELS.has(prop)) return value
+      return (...args: unknown[]) => {
+        const [first, ...rest] = args
+        if (!(first instanceof Error)) {
+          // The fields scrubbed here too, so a log transmit (which never sees `formatters.log`)
+          // receives them as the line is written.
+          const fields =
+            typeof first === 'object' && first !== null && !Array.isArray(first)
+              ? scrubLogFields(first as Record<string, unknown>)
+              : first
+          return value.apply(target, fields === first ? args : [fields, ...rest])
+        }
+        const { message } = serializeError(first) as LoggedError
+        return value.apply(target, [{ err: first }, ...(rest.length > 0 ? rest : [message])])
+      }
     },
   })
 }

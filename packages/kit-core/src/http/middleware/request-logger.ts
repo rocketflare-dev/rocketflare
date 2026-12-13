@@ -12,6 +12,8 @@
 import type { MiddlewareHandler } from 'hono'
 import { requestId } from 'hono/request-id'
 import { pinoLogger } from 'hono-pino'
+import type { LoggedError } from '../../observability/log-error'
+import { serializeError } from '../../observability/log-error'
 import { createLogger, type Logger, loggerOptionsFor } from '../../observability/logger'
 import type { Telemetry } from '../../observability/telemetry'
 import type { ConfigLoader, PlatformFactory } from '../../platform/host'
@@ -70,5 +72,9 @@ export const requestLogger = <E>(
       // One compact line per request; the defaults dump every request/response header.
       onReqBindings: c => ({ req: { method: c.req.method, url: requestLogPath(c.req.path) } }),
       onResBindings: c => ({ res: { status: c.res.status } }),
+      // hono-pino's default message is the raw `c.error.message`: a failed query's values. The
+      // error's scrubbed message instead (`serializeError`).
+      onResMessage: c =>
+        c.error ? (serializeError(c.error) as LoggedError).message : 'Request completed',
     },
   }) as unknown as MiddlewareHandler<AppEnv>

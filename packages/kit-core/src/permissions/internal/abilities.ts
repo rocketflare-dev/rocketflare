@@ -20,7 +20,7 @@ import {
 } from '@rocketflare/kit-contracts/registry/permissions'
 import { type CoreUnit, KIT_UNIT_IDS, ownerUnitId } from '../../units/units'
 import type { Actor } from '../conditions'
-import { compileRole, isCheckedMatrix, type RoleMatrix } from '../roles'
+import { compileRole, isCheckedMatrix, type RoleMatrix, roleContractsOf } from '../roles'
 import { type DomainRoles, unitRoleOf } from './domains'
 
 type Can = AbilityBuilder<AppAbility>['can']
@@ -161,6 +161,10 @@ function grantOf(
   const as =
     matrix && Object.hasOwn(matrix.roles, role) ? matrix.roles[role]?.unitGrantsAs : undefined
   if (!as || !Object.hasOwn(grants, as)) return undefined
+  // A confined role never receives an admin's or an owner's unit grants, whatever its matrix says.
+  if ((as === 'admin' || as === 'owner') && roleContractsOf(matrix).definitions[role]?.confinedTo) {
+    return undefined
+  }
   const grant = grants[as]
   return grant ? (can, cannot, ctx) => grant(can, cannot, { ...ctx, role: as }) : undefined
 }

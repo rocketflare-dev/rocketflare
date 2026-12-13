@@ -724,6 +724,35 @@ function addedRoleProblems(matrix: RoleMatrix<string>): string[] {
     if (grantsAs !== undefined && grantsAs !== null && !builtIn(grantsAs)) {
       v.push(`${role}: unitGrantsAs "${String(grantsAs)}" is not a built-in role`)
     }
+    if (contract.confinedTo) v.push(...confinedCellProblems(role, definition))
+  }
+  return v
+}
+
+/**
+ * A confined role holds no admin cell: on every core subject only actions the kit's `member` holds
+ * there (under any condition), never seeing every row, and its unit grants a member's at most.
+ */
+function confinedCellProblems(role: string, definition: RoleDefinition): string[] {
+  const v: string[] = []
+  const member = kitRoles.roles.member.cells as Readonly<Record<string, RoleCell | undefined>>
+  for (const [subject, cell] of Object.entries(definition.cells ?? {})) {
+    const held = new Set(cellRules(member[subject]).flatMap(r => r.actions))
+    const beyond = cellRules(cell as RoleCell | undefined)
+      .flatMap(r => r.actions)
+      .filter(a => !held.has(a) && !held.has('manage'))
+    if (beyond.length > 0) {
+      v.push(
+        `${role} on ${subject}: a confined role holds no admin cell (${[...new Set(beyond)].join(', ')} is beyond a member's)`
+      )
+    }
+  }
+  if (definition.seesAllRows) v.push(`${role}: a confined role never sees every row`)
+  const grantsAs = definition.unitGrantsAs
+  if (grantsAs !== undefined && grantsAs !== null && grantsAs !== 'member') {
+    v.push(
+      `${role}: a confined role's unitGrantsAs is "member" or null, never "${String(grantsAs)}"`
+    )
   }
   return v
 }

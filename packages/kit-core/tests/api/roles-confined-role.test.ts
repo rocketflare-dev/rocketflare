@@ -1,0 +1,224 @@
+/**
+ * A CONFINED role (`AddedRole.confinedTo`): an outside party's, shut by default. The "app" is the
+ * real Hono app over the real unit list with kit-core's unit rebuilt from a matrix that adds
+ * `fixtureOutsider`, confined to one unit's prefix, and two fixture units: that one, and another
+ * whose route nobody shut for the role (a route added later). Through every door:
+ *
+ * - a cookie outside its prefixes and the session plumbing is 403 `role_confined` — the later
+ *   route and a kit route alike — while a member of the same organisation is answered;
+ * - its own prefix and the session paths (`CONFINED_ROLE_SESSION_PATHS`) answer;
+ * - an API key and an MCP token held in the role never resolve, even on its own prefix;
+ * - `/ws` is refused, both for the organisation it is confined in and when the socket asked for is
+ *   that organisation's while the session is another's.
+ *
+ * The role's declaration checks are `tests/config/added-role-refusals.test.ts`; a group's domain
+ * grant never raising it, `tests/config/domain-roles.test.ts`.
+ */
+
+import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
+import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
+import { buildRoleContracts } from '@rocketflare/kit-contracts/registry/roles'
+import { resolveMcpMember } from '@rocketflare/kit-mcp/internal/caller'
+import { updateMcpSettings } from '@rocketflare/kit-mcp/internal/settings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { createRouter, requestCtx } from '@rocketflare/kit-sdk/http'
+import { memberCan } from '@rocketflare/kit-sdk/public'
+import {
+  bearerHeader,
+  createTestApiKey,
+  createTestSession,
+  createTestTenant,
+  createTestUser,
+  linkUserToTenant,
+  sessionCookieHeader,
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { describe, expect, it } from 'vitest'
+import { createApp } from '@/api/index'
+import { AGENTS } from '@/api/services/agents/registry'
+import { loadConfig } from '@/config'
+import { kit } from '@/kit'
+import { checkMatrix, kitRoles, withAppRoles } from '../../src/permissions/internal'
+import { authRequester, runRequester } from '../../src/permissions/internal/member-ability'
+import { createKitCoreUnit } from '../../src/unit'
+import { type CoreUnit, KIT_UNIT_IDS } from '../../src/units/units'
+
+const db = setupTestDatabase()
+const env = createTestEnv()
+const cfg = { ...loadConfig(env), FEATURES_ENABLED: ['mcp'] }
+
+const OWN = '/api/confined-fixture'
+const LATER = '/api/confined-fixture-later'
+
+const APP_ROLES = buildRoleContracts({
+  fixtureOutsider: { label: 'Outsider', rank: 50, like: 'member', confinedTo: [OWN] },
+})
+
+const fixtureUnit = (id: string): CoreUnit => {
+  const router = createRouter()
+  router.get('/', c => c.json({ unit: id }))
+  // A unit's code inside the prefix acting for the person off-request: an agent run. The key is
+  // the app's first agent, if it has one; the refusal comes before the agent is looked up.
+  router.post('/start', async c =>
+    c.json(
+      await requestCtx(c).startAgentRun({
+        agentKey: (Object.keys(AGENTS)[0] ?? 'no-agent') as never,
+        input: { text: 'hello' },
+      }),
+      202
+    )
+  )
+  return {
+    id,
+    kind: 'plugin',
+    shared: { id, label: id },
+    mounts: [[`/api/${id}`, router]],
+  } as unknown as CoreUnit
+}
+
+const UNITS = [
+  ...kit.units.map(u =>
+    u.id === KIT_UNIT_IDS.core
+      ? createKitCoreUnit(checkMatrix(withAppRoles(kitRoles, APP_ROLES)))
+      : u
+  ),
+  fixtureUnit('confined-fixture'),
+  // A route added later, with no thought of the confined role: shut to it by default.
+  fixtureUnit('confined-fixture-later'),
+]
+const app = createApp(UNITS as never)
+const call = (path: string, init: RequestInit = {}, options: { json?: unknown } = {}) =>
+  request(path, init, { app: app as never, env, ...options })
+
+async function outsider() {
+  const tenant = await createTestTenant(db)
+  const user = await createTestUser(db)
+  await linkUserToTenant(db, user.id, tenant.id, 'fixtureOutsider' as never)
+  const member = await createTestUser(db)
+  await linkUserToTenant(db, member.id, tenant.id, 'member')
+  return {
+    tenant,
+    user,
+    cookie: sessionCookieHeader(await createTestSession(db, user.id, tenant.id)),
+    memberCookie: sessionCookieHeader(await createTestSession(db, member.id, tenant.id)),
+  }
+}
+
+const refused = async (res: Response, what: string) => {
+  expect(res.status, what).toBe(403)
+  expect(await json(res), what).toMatchObject({ code: ERROR_CODES.roleConfined })
+}
+
+describe('a confined role is shut by default', () => {
+  it('is refused outside its prefixes with a cookie, on a route added later and a kit route', async () => {
+    const o = await outsider()
+    for (const path of [LATER, '/api/me', '/api/members']) {
+      await refused(await call(path, { headers: o.cookie }), path)
+    }
+    // The same routes answer a member of the same organisation: the refusal is the role's.
+    expect((await call(LATER, { headers: o.memberCookie })).status).toBe(200)
+    expect((await call('/api/me', { headers: o.memberCookie })).status).toBe(200)
+  })
+
+  it('is answered on its own prefix and the session paths', async () => {
+    const o = await outsider()
+    const own = await call(OWN, { headers: o.cookie })
+    expect(own.status).toBe(200)
+    expect(await json(own)).toEqual({ unit: 'confined-fixture' })
+
+    const session = await call('/auth/session', { headers: o.cookie })
+    expect(session.status).toBe(200)
+    expect((await json<SessionResponse>(session)).tenant?.id).toBe(o.tenant.id)
+
+    const switched = await call(
+      '/auth/select-tenant',
+      { method: 'POST', headers: o.cookie },
+      { json: { tenantId: o.tenant.id } }
+    )
+    expect(switched.status).toBe(200)
+
+    expect((await call('/auth/logout', { method: 'POST', headers: o.cookie })).status).toBe(204)
+  })
+
+  it('never resolves an API key, even on its own prefix', async () => {
+    const o = await outsider()
+    const { key } = await createTestApiKey(db, o.tenant.id, o.user.id, { scopes: ['*'] })
+    for (const path of [OWN, LATER, '/api/me']) {
+      await refused(await call(path, { headers: bearerHeader(key) }), path)
+    }
+  })
+
+  it('never resolves an MCP token', async () => {
+    const o = await outsider()
+    await updateMcpSettings(db, o.tenant.id, o.user.id, {
+      enabled: true,
+      connectPolicy: 'everyone',
+      connectGroupIds: [],
+    })
+    await expect(
+      resolveMcpMember(db, cfg, {
+        units: UNITS,
+        contracts: kit.contracts,
+        userId: o.user.id,
+        tenantId: o.tenant.id,
+        sessionId: 'mcp-confined',
+      })
+    ).rejects.toMatchObject({ statusCode: 403, code: ERROR_CODES.roleConfined })
+  })
+
+  it('is refused the WebSocket of the organisation it is confined in', async () => {
+    const UPGRADE = { Upgrade: 'websocket', Connection: 'Upgrade' }
+    const o = await outsider()
+    await refused(
+      await call(`/ws?tenantId=${o.tenant.id}`, { headers: { ...o.cookie, ...UPGRADE } }),
+      'its session'
+    )
+
+    // A member elsewhere, signed in there: the socket asked for is the confined organisation's.
+    const home = await createTestTenant(db)
+    await linkUserToTenant(db, o.user.id, home.id, 'member')
+    const homeCookie = sessionCookieHeader(await createTestSession(db, o.user.id, home.id))
+    await refused(
+      await call(`/ws?tenantId=${o.tenant.id}`, { headers: { ...homeCookie, ...UPGRADE } }),
+      'the requested organisation'
+    )
+    // Their own organisation's socket is theirs: the request reaches the hub.
+    const own = await call(`/ws?tenantId=${home.id}`, { headers: { ...homeCookie, ...UPGRADE } })
+    expect(own.status).not.toBe(403)
+  })
+})
+
+describe("a confined role is never acted for by a unit's code", () => {
+  it('starts no agent run from a route inside its own prefix', async () => {
+    const o = await outsider()
+    await refused(await call(`${OWN}/start`, { method: 'POST', headers: o.cookie }), 'start')
+    // A member reaches the start itself: the refusal is the role's.
+    const started = await call(`${OWN}/start`, { method: 'POST', headers: o.memberCookie })
+    expect(await json(started)).not.toMatchObject({ code: ERROR_CODES.roleConfined })
+  })
+
+  it('has no run requester, no tool requester and no memberCan answer', async () => {
+    const o = await outsider()
+    const host = { units: UNITS, contracts: kit.contracts }
+    const confined = { statusCode: 403, code: ERROR_CODES.roleConfined }
+    await expect(runRequester(db, cfg, host, o.tenant.id, o.user.id)).rejects.toMatchObject(
+      confined
+    )
+    const ctx = { db, config: cfg, env, units: UNITS, contracts: kit.contracts } as never
+    await expect(
+      memberCan(ctx, { tenantId: o.tenant.id, userId: o.user.id }, 'read', 'Document' as never)
+    ).rejects.toMatchObject(confined)
+    const session = await call('/auth/session', { headers: o.cookie })
+    expect(session.status).toBe(200)
+    const auth = {
+      user: { id: o.user.id },
+      isGlobalAdmin: false,
+      tenantUser: { role: 'fixtureOutsider' },
+      groups: [],
+      domainRoles: {},
+      domains: [],
+    } as never
+    expect(() => authRequester(auth, UNITS)).toThrow(/only use what was shared/)
+  })
+})

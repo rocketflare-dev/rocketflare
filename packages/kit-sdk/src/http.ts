@@ -612,10 +612,13 @@ export function requestCtx(c: AppContext): RequestCtx {
     startAgentRun: async input => {
       const own = ownUnit(unitId)
       // Function-scope, as `./agent-runs`: the agent runtime is reached only when a run starts.
-      const [{ agentDirectoryOf }, { startRun }] = await Promise.all([
+      const [{ agentDirectoryOf }, { startRun }, { refuseConfinedRole }] = await Promise.all([
         import('@rocketflare/kit-agents/unit'),
         import('@rocketflare/kit-agents/runs/run-actions'),
+        import('@rocketflare/kit-core/http/middleware/auth'),
       ])
+      // A confined role has no run act for it, whatever the agent: refused before the lookup.
+      refuseConfinedRole(units, auth.tenantUser?.role ?? null, auth.isGlobalAdmin)
       const agents = agentDirectoryOf(units)
       if (!agents.get(input.agentKey)) {
         throw new BadRequestError(

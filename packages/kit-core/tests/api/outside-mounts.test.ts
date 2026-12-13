@@ -119,6 +119,54 @@ describe('an authed outside mount', () => {
   })
 })
 
+describe('a public outside mount inside its own prefix (a vendor-held link)', () => {
+  const OWN_ID = 'outside-media-fixture'
+  const media = createRouter()
+  media.get('/', c => c.json({ unit: publicCtx(c).unitId ?? null }))
+  const own = createRouter()
+  own.get('/', c => c.json({ ok: true }))
+  own.get('/other', c => c.json({ ok: true }))
+  const unit = {
+    shared: { id: OWN_ID, label: 'Outside media fixture' },
+    id: OWN_ID,
+    kind: 'plugin',
+    mounts: [[`/api/${OWN_ID}`, own]],
+    outsideMounts: [
+      {
+        path: `/api/${OWN_ID}/media`,
+        router: media,
+        access: 'public',
+        reason: 'signed links issued before /api/hooks existed',
+      },
+    ],
+  } as unknown as CoreUnit
+  const mediaApp = createApp([unit, ...kit.units] as never)
+
+  it('answers with no session at its path, and the rest of the prefix stays behind auth', async () => {
+    const open = await request(`/api/${OWN_ID}/media`, {}, { app: mediaApp })
+    expect(open.status).toBe(200)
+    expect(await json(open)).toEqual({ unit: OWN_ID })
+    for (const path of [`/api/${OWN_ID}/other`, `/api/${OWN_ID}`]) {
+      expect((await request(path, {}, { app: mediaApp })).status, path).toBe(401)
+    }
+    // A member is answered there, so the 401 is the prefix's auth, not a missing route.
+    const { user, tenant } = await createTestTenantWithUser(db, 'member')
+    const headers = sessionCookieHeader(await createTestSession(db, user.id, tenant.id))
+    const other = await request(`/api/${OWN_ID}/other`, { headers }, { app: mediaApp })
+    expect(other.status).toBe(200)
+  })
+
+  it('is refused at exactly its own prefix: that would make the whole unit public', () => {
+    const whole = {
+      ...unit,
+      outsideMounts: [{ path: `/api/${OWN_ID}`, router: media, access: 'public', reason: 'x' }],
+    } as unknown as CoreUnit
+    expect(() => createApp([whole, ...kit.units] as never)).toThrow(
+      /outside mount '\/api\/outside-media-fixture' is its unit's whole prefix/
+    )
+  })
+})
+
 describe('building the app', () => {
   const at = (path: string) =>
     ({

@@ -16,9 +16,10 @@
  *     kill switch and who may open it), then its own `gate` (`requireFeature(...)`).
  *
  * The app refuses, when it is built (`assertOutsideMounts`), a path that is not exact and safe, one
- * with no reason, one inside the unit's own prefix or under `/api/hooks` (those have their slots),
- * and one overlapping a kit route, another unit's `/api/<id>` or declared mounts, or another
- * outside path. Every comparison ignores case.
+ * with no reason, an authed one inside the unit's own prefix (that is a mount) or any under
+ * `/api/hooks` (those have their slots),
+ * and one overlapping a kit route, its own unit's deeper mounts, another unit's `/api/<id>` or
+ * declared mounts, or another outside path. Every comparison ignores case.
  */
 import type { MiddlewareHandler } from 'hono'
 import type { MountedRouter } from './lazy-router'
@@ -26,7 +27,8 @@ import type { PluginPublicMountOptions } from './middleware/internal/public-type
 
 interface OutsideMountBase {
   /**
-   * The exact path, below `/api` and outside `/api/<id>` and `/api/hooks`: segments of letters,
+   * The exact path, below `/api` and outside `/api/hooks` (and outside `/api/<id>`, unless the
+   * mount is `public`: a vendor-held public path under the unit's own prefix): segments of letters,
    * digits, `-`, `_`, `.` and `~`, none starting with `.`; no wildcard, parameter or trailing `/`.
    * The router answers this path and below it, as a mount's does.
    */
@@ -129,8 +131,27 @@ export function outsideMountProblems(
         )
         continue
       }
-      if (under(path, `/api/${u.id}`)) {
+      // Inside its own prefix only a PUBLIC route needs this slot: an authed one is a mount. A public
+      // path under `/api/<id>` is one a vendor already holds (a signed link issued before the unit
+      // had `/api/hooks/<id>`); the host mounts it before the authed table, so the prefix's auth
+      // never runs for it (F86). Never the prefix itself: that would make the whole unit public.
+      if (m.access === 'public' && lower(path) === lower(`/api/${u.id}`)) {
+        out.push(
+          `${at} is its unit's whole prefix /api/${u.id}: a public route of its own goes in publicMounts at /api/hooks/${u.id}`
+        )
+        continue
+      }
+      if (under(path, `/api/${u.id}`) && m.access !== 'public') {
         out.push(`${at} is inside its own /api/${u.id}: mount it in mounts`)
+        continue
+      }
+      // Nor over the unit's own deeper mounts: mounted first, it would take their auth away.
+      const ownPrefix = lower(`/api/${u.id}`)
+      const own = [...(u.mounts ?? []), ...(u.publicMounts ?? [])]
+        .map(t => t[0])
+        .find(c => typeof c === 'string' && lower(c) !== ownPrefix && overlaps(path, c))
+      if (own) {
+        out.push(`${at} overlaps its own unit's mount ${own}`)
         continue
       }
       const kitHit = kit.find(k => overlaps(path, k))

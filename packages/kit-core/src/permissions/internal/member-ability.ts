@@ -20,6 +20,7 @@ import { and, eq } from 'drizzle-orm'
 import type { CoreConfig } from '../../config'
 import type { KitDatabase } from '../../db/client'
 import { listFeatureFlagRows } from '../../features/internal/features'
+import { refuseConfinedRole } from '../../http/middleware/auth'
 import { seesAllRows } from '../../http/middleware/internal/permissions'
 import type { AuthContext } from '../../http/types'
 import { listUserDomainGrants } from '../../org/internal/domain-grants'
@@ -84,7 +85,10 @@ export async function memberAbility(
   tenantId: string,
   userId: string
 ): Promise<AppAbility | null> {
-  return (await memberGrant(db, cfg, host, tenantId, userId, 'callback'))?.ability ?? null
+  const grant = await memberGrant(db, cfg, host, tenantId, userId, 'callback')
+  // A confined role acts only through its own paths, never through a unit's code acting for it.
+  if (grant) refuseConfinedRole(host.units, grant.role, grant.isGlobalAdmin)
+  return grant?.ability ?? null
 }
 
 async function memberGrant(
@@ -244,6 +248,8 @@ export async function runRequester(
     domains: grant?.domains ?? [],
   }
   if (!grant) return { scope, can: () => false }
+  // A confined role never has a run or a tool loop act for it: 403 `role_confined`.
+  refuseConfinedRole(host.units, grant.role, grant.isGlobalAdmin)
   const role = grant.role
   return {
     scope,
@@ -266,6 +272,7 @@ export async function runRequester(
 
 /** The `ToolRequester` of a request that already holds its auth context (chat, the MCP server). */
 export function authRequester(auth: AuthContext, units: readonly CoreUnit[]): ToolRequester {
+  refuseConfinedRole(units, auth.tenantUser?.role ?? null, auth.isGlobalAdmin)
   return {
     userId: auth.user.id,
     role: auth.tenantUser?.role ?? null,

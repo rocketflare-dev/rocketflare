@@ -6,6 +6,7 @@
  * with and without the platform flag. Holds for any role matrix: what the kit's matrix SAYS is
  * pinned in `tests/kit-only/default-matrix.test.ts` and the kit's own golden.
  */
+import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import { ACTIONS, CORE_SUBJECTS } from '@rocketflare/kit-contracts/registry/permissions'
 import { resolveMcpMember } from '@rocketflare/kit-mcp/internal/caller'
@@ -119,7 +120,16 @@ describe('one ability per membership, on every surface', () => {
         expect(await of(abilityFromPackedRules(viaCookie.permissions))).toEqual(expected)
 
         const { key } = await createTestApiKey(db, tenant.id, user.id, { scopes: ['*'] })
-        expect(await of(await bearerAbility(key))).toEqual(expected)
+        // A confined role (`AddedRole.confinedTo`) is refused outside its paths with a key, unless
+        // the platform flag lifts it; an MCP token never carries the flag, so it is refused there.
+        const confined = kit.contracts.roles.definitions[role]?.confinedTo != null
+        if (confined && !isGlobalAdmin) {
+          const res = await request('/api/me', { headers: bearerHeader(key) }, { env })
+          expect(res.status).toBe(403)
+          expect(await json(res)).toMatchObject({ code: ERROR_CODES.roleConfined })
+        } else {
+          expect(await of(await bearerAbility(key))).toEqual(expected)
+        }
 
         const run = await runRequester(db, cfg, kit, tenant.id, user.id)
         // Read at execute time from the membership row, the platform flag as stored. (The answers
@@ -141,7 +151,7 @@ describe('one ability per membership, on every surface', () => {
           tenantId: tenant.id,
           sessionId: 'mcp:roles',
         })
-        if (role === 'support') {
+        if (role === 'support' || confined) {
           await expect(mcp).rejects.toMatchObject({ statusCode: 403 })
         } else {
           const member = await mcp

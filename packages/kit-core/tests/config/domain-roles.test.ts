@@ -3,6 +3,7 @@
  * member → admin, and nothing at all without a membership.
  */
 
+import { buildRoleContracts } from '@rocketflare/kit-contracts/registry/roles'
 import { describe, expect, it } from 'vitest'
 import { resolveDomainRoles, unitRoleOf } from '../../src/permissions/internal'
 
@@ -28,6 +29,23 @@ describe('resolveDomainRoles', () => {
     for (const role of ['admin', 'owner', 'support'] as const) {
       expect(resolveDomainRoles(role, [{ domain: 'hr', role: 'admin' }])).toEqual({})
     }
+  })
+
+  it('never raises a confined role (an outside party), while another added role is raised', () => {
+    const roles = buildRoleContracts({
+      outsider: { label: 'Outsider', rank: 50, like: 'member', confinedTo: ['/api/x'] },
+      helper: { label: 'Helper', rank: 50, like: 'member' },
+    })
+    const grants = [
+      { domain: 'hr', role: 'admin' as const },
+      { domain: 'sales', role: 'member' as const },
+    ]
+    // The kit's registry declares no added role, so these keys are cast to the role type.
+    expect(resolveDomainRoles('outsider' as never, grants, roles)).toEqual({})
+    expect(resolveDomainRoles('helper' as never, grants, roles)).toEqual({
+      hr: 'admin',
+      sales: 'member',
+    })
   })
 
   it('gives nothing without a membership', () => {

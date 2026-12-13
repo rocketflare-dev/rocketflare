@@ -82,15 +82,32 @@ const ALLOWED: Record<string, Allowed> = {
     fate: 'p',
     reason: 'checkMatrix: only support may hold a platform subject (its `access all`)',
   },
-  'kit-contracts/registry/roles: admin': {
+  'kit-core/permissions/roles: member': {
     count: 1,
     fate: 'v',
-    reason: 'a declared role’s `like` names the built-in it is based on; only admin or member',
+    reason: 'checkMatrix: a confined role’s unit grants are a member’s at most',
+  },
+  'kit-core/permissions/internal/abilities: admin': {
+    count: 1,
+    fate: 'v',
+    reason: 'a confined role never receives an admin’s unit grants',
+  },
+  'kit-core/permissions/internal/abilities: owner': {
+    count: 1,
+    fate: 'v',
+    reason: 'a confined role never receives an owner’s unit grants',
+  },
+  'kit-contracts/registry/roles: admin': {
+    count: 2,
+    fate: 'v',
+    reason:
+      'a declared role’s `like` and `unitGrantsAs` name the built-in it is based on; only admin or member',
   },
   'kit-contracts/registry/roles: member': {
-    count: 1,
+    count: 4,
     fate: 'v',
-    reason: 'a declared role’s `like` names the built-in it is based on; only admin or member',
+    reason:
+      'a declared role’s `like` names the built-in it is based on; a confined role is `like` and `unitGrantsAs` member only',
   },
   'kit-core/home/home: owner': {
     count: 1,

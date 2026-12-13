@@ -60,7 +60,26 @@ export interface AddedRole {
    * A unit that names the role in its `grants` is read for it first.
    */
   readonly unitGrantsAs?: RoleBase | null
+  /**
+   * An outside party's role, shut by default: its session resolves only on these path prefixes
+   * and on the session plumbing every signed-in person needs (`CONFINED_ROLE_SESSION_PATHS`); every
+   * other door (each authed mount, the WebSocket, the CLI handoff, the OAuth consent) answers 403
+   * `role_confined`, and an API key or an MCP token held in the role never resolves. A route added
+   * later is shut to it without anyone remembering to shut it. Absent: not confined.
+   */
+  readonly confinedTo?: readonly string[]
 }
+
+/**
+ * The paths a confined role's session always resolves on: who am I, switch organisation, sign out,
+ * accept an invitation.
+ */
+export const CONFINED_ROLE_SESSION_PATHS = [
+  '/auth/session',
+  '/auth/select-tenant',
+  '/auth/logout',
+  '/api/invite',
+] as const
 
 /** One role, resolved: every role, built-in or added, has every field. */
 export interface RoleContract {
@@ -77,6 +96,8 @@ export interface RoleContract {
   readonly like: RoleBase | null
   /** Which built-in role's unit grants it receives; a built-in role its own. */
   readonly unitGrantsAs: BuiltInRole | null
+  /** The path prefixes a confined role's session resolves on (`AddedRole.confinedTo`); else null. */
+  readonly confinedTo: readonly string[] | null
 }
 
 /** The kit's four. `owner` is never mapped from an issuer; `support` is never given at all. */
@@ -109,6 +130,7 @@ function role(
     seesAllRows,
     like: null,
     unitGrantsAs,
+    confinedTo: null,
   }
 }
 
@@ -171,10 +193,51 @@ export interface RoleContractOptions<R extends string> {
   readonly aheadOfRollout?: readonly R[]
 }
 
+/** A confined role's prefix: below `/api`, whole safe segments, no `.` segment or trailing `/`. */
+const CONFINED_PREFIX_RE = /^\/api(\/[A-Za-z0-9_~-][A-Za-z0-9._~-]*)+$/
+
+/**
+ * What is wrong with an added role's `confinedTo`. A confined role is an outside party's: its
+ * prefixes are API paths (`/api/<segment>…`; the session plumbing is the kit's), there is at least
+ * one, and it never carries an admin's authority: `like` is `member`, `unitGrantsAs` is `member`
+ * or `null` (never `admin` or `owner`, checked at run time too), and its rank is below `admin`'s.
+ */
+function confinementProblems(key: string, decl: AddedRole): string[] {
+  const out: string[] = []
+  const prefixes: unknown = decl.confinedTo
+  if (!Array.isArray(prefixes) || prefixes.length === 0) {
+    out.push(`${key}: confinedTo lists at least one path prefix`)
+  } else {
+    for (const p of prefixes) {
+      if (typeof p !== 'string' || !CONFINED_PREFIX_RE.test(p)) {
+        out.push(
+          `${key}: confinedTo prefix ${JSON.stringify(p)} is not a path below /api/ (whole segments; no '.' segment or trailing '/')`
+        )
+      }
+    }
+  }
+  const grantsAs: unknown = decl.unitGrantsAs
+  if (
+    (decl.like as unknown) !== 'member' ||
+    (grantsAs !== undefined && grantsAs !== null && grantsAs !== 'member')
+  ) {
+    out.push(
+      `${key}: a confined role is never an admin (like is "member"; unitGrantsAs is "member" or null)`
+    )
+  }
+  if (typeof decl.rank === 'number' && decl.rank >= BUILT_IN_ROLE_CONTRACTS.admin.rank) {
+    out.push(
+      `${key}: a confined role's rank ${decl.rank} is not below admin's (${BUILT_IN_ROLE_CONTRACTS.admin.rank})`
+    )
+  }
+  return out
+}
+
 /**
  * The contracts for the kit's four and `added`. Throws {@link RoleDeclarationError} listing every
  * problem: a key named like a built-in role (or `globalAdmin`), a malformed key, a rank at or above
- * `owner`'s or not a number, an unknown base, a join role nobody may be given.
+ * `owner`'s or not a number, an unknown base, a join role nobody may be given, a `confinedTo` that
+ * is empty, lists a prefix outside `/api/`, or is on a role carrying an admin's authority.
  */
 export function buildRoleContracts<const A extends AddedRoles = Record<never, AddedRole>>(
   added: A = {} as A,
@@ -202,6 +265,18 @@ export function buildRoleContracts<const A extends AddedRoles = Record<never, Ad
     }
     if (typeof decl.label !== 'string' || decl.label.trim() === '')
       problems.push(`${key}: no label`)
+    const grantsAs: unknown = decl.unitGrantsAs
+    if (
+      grantsAs !== undefined &&
+      grantsAs !== null &&
+      grantsAs !== 'admin' &&
+      grantsAs !== 'member'
+    ) {
+      problems.push(
+        `${key}: unitGrantsAs is "admin", "member" or null, never ${JSON.stringify(grantsAs)}`
+      )
+    }
+    if (decl.confinedTo !== undefined) problems.push(...confinementProblems(key, decl))
     if (!base) continue
     definitions[key] = {
       label: decl.label,
@@ -214,6 +289,7 @@ export function buildRoleContracts<const A extends AddedRoles = Record<never, Ad
       seesAllRows: decl.seesAllRows ?? base.seesAllRows,
       like: decl.like,
       unitGrantsAs: decl.unitGrantsAs === undefined ? decl.like : decl.unitGrantsAs,
+      confinedTo: decl.confinedTo ? [...decl.confinedTo] : null,
     }
   }
   const keys = Object.keys(definitions)
