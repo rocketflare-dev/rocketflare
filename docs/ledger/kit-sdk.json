@@ -382,7 +382,7 @@
     "kit-sdk/./ui-kit#LogoMark": { "kind": "function", "tier": "public", "hash": "ef898d18ac8c", "refs": [] },
     "kit-sdk/./ui-kit#MarkdownImageLink": { "kind": "function", "tier": "public", "hash": "35ab8b3f7abf", "refs": [] },
     "kit-sdk/./ui-kit#Modal": { "kind": "function", "tier": "public", "hash": "6ac72a6d5ab8", "refs": ["ModalProps"] },
-    "kit-sdk/./ui-kit#ModalProps": { "kind": "interface", "tier": "public", "hash": "5d61da3c596c", "refs": [] },
+    "kit-sdk/./ui-kit#ModalProps": { "kind": "interface", "tier": "public", "hash": "1d0f6af8736f", "refs": [] },
     "kit-sdk/./ui-kit#NavGuard": { "kind": "type", "tier": "public", "hash": "5a7d190527e9", "refs": [] },
     "kit-sdk/./ui-kit#NavigationChecks": { "kind": "interface", "tier": "public", "hash": "2719352ad4bc", "refs": ["NavGuard"] },
     "kit-sdk/./ui-kit#NavigationEntry": { "kind": "interface", "tier": "public", "hash": "02ec3fb7fcda", "refs": [] },

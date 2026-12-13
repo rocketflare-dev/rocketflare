@@ -182,7 +182,7 @@
     "kit-ui/./components/shared#LogoMark": { "kind": "function", "tier": "public", "hash": "ef898d18ac8c", "refs": [] },
     "kit-ui/./components/shared#MarkdownImageLink": { "kind": "function", "tier": "public", "hash": "35ab8b3f7abf", "refs": [] },
     "kit-ui/./components/shared#Modal": { "kind": "function", "tier": "public", "hash": "6ac72a6d5ab8", "refs": ["ModalProps"] },
-    "kit-ui/./components/shared#ModalProps": { "kind": "interface", "tier": "public", "hash": "5d61da3c596c", "refs": [] },
+    "kit-ui/./components/shared#ModalProps": { "kind": "interface", "tier": "public", "hash": "1d0f6af8736f", "refs": [] },
     "kit-ui/./components/shared#PageHeader": { "kind": "function", "tier": "public", "hash": "6d229220324e", "refs": ["Breadcrumb"] },
     "kit-ui/./components/shared#PaginationControls": { "kind": "function", "tier": "public", "hash": "d39e73e32b95", "refs": ["PaginationMeta"] },
     "kit-ui/./components/shared#Provenance": { "kind": "function", "tier": "public", "hash": "3b875df0c8f3", "refs": ["ProvenanceProps"] },

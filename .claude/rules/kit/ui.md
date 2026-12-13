@@ -57,8 +57,12 @@ a dependency of the app: install it in a scratch directory outside the repositor
   measuring. Safelist (`@source inline(...)`, in `kit.css`) only prop-built classes, never data or a dependency
 - Heroicons only (kit-ui's `components/identity/ProviderIcons.tsx` marks use `currentColor`); `<details>/<summary>` dropdowns;
   `<dialog>` `Modal` capped at `max-h-[85vh]` — the BODY scrolls, title and actions stay; a child's
-  `autoFocus` gets focus when it opens (React sets no attribute, so `showModal()` alone would not). No new
-  UI library without a stated reason in the PR
+  `autoFocus` gets focus when it opens (React sets no attribute, so `showModal()` alone would not),
+  or `initialFocus` (an id) names the field. Every way out (Escape, the backdrop, ×) is a request:
+  it calls `onClose` and the dialog stays up until the caller sets `open` false, so a form with a
+  draft can confirm first. The title names the dialog (`aria-labelledby`), `description` describes
+  it, and `placement: 'end'` makes it a side panel. No new UI library without a stated reason in
+  the PR
 
 ## Visual quality
 
