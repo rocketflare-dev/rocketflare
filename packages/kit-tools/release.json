@@ -582,7 +582,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.4.0",
-      "digest": "9eaf6aff2ada7a6028cb28de41f3fc5c478b06234c5097daaef691798459eb3a",
+      "digest": "3c84fb6f687ce5c2eb3b0fcd9a4f136f346a19825c1144e7cda1bd2a5a39ddf6",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -951,7 +951,7 @@
         "tests/config/units-dispatch.test.ts": "5c03caa7a65457b7b0c286be8a04402d48c210c0c4695e3f65c7f887bdbfa7a6",
         "tests/config/units-grants.test.ts": "33bd0711592866dc293c6d5e52eccbcb358fd95fc5809de1177be13f7dad1547",
         "tests/config/units-import-order.test.ts": "6c5691378fa69a970106de9e77e4b38d4be82011fc7e6ee6795d0411447fe28f",
-        "tests/config/validate.test.ts": "b19cf1bbb521356414f8e3c03dc08f5fbe9efa1634fef7c3fedfe1295eac58bb",
+        "tests/config/validate.test.ts": "0d589aea5d0631d716507cd39ea3018277e0eae756241e94b9209a6f81b78d18",
         "tests/config/visibility-resources.test.ts": "5066fdf799e4e31e18794325a83b151f51292b101a9a421bcf2b7f5b4a1bfa04",
         "tsconfig.json": "74a06b559d95544d487219d2ec74967ef9d0946fed0817b50acb70fc7649c801"
       }
