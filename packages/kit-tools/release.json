@@ -1726,7 +1726,7 @@
     "kit-ui": {
       "name": "@rocketflare/kit-ui",
       "version": "1.4.0",
-      "digest": "bb840115f4cf0a3813b329e44b5b82519f9c711fc346140783c25c701184e02d",
+      "digest": "df40996337b60dd8984df112ba35946f5a842fefee83594c2c8e57d83e83f180",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@heroicons/react": "2.2.0",
@@ -1749,7 +1749,7 @@
       },
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
-        "README.md": "06ab518c6ea01410373e422b43f8bd7184c8edaa82fd81c836cf4dd5be3b9bac",
+        "README.md": "fbcdacbad9c74da02ea80d91e25572270c85c7efa821bd862a0e0ba77b3019bc",
         "package.json": "0ce8aa95a196874f8f0b75f14f795a5f22d2bacf09454b91d69af18c3624913b",
         "src/api/api-client.ts": "3b4d66da5f7852e3e6eb289e47565fc07eaa0bd5aaeef4f5e2c9a54a37c76480",
         "src/api/query-key-merge.ts": "c0b4d48d4369f6dec52762feca61d93b9f4eeec6f72a3b01b6c17ab01c93cb6f",
@@ -1862,7 +1862,7 @@
         "src/components/shell/useNavDrill.ts": "982e231e7dedefd9163a2f396ed95ecd83663c0adfd4f006eda278076340a19b",
         "src/display/activity-words.ts": "58ccd155333d583b48d9694cde18240d1d163dc9b8a9109ea9fb2b89c52a710d",
         "src/display/domain-flows.ts": "ae040913d0a9089ccb7dc2e185cfdc8e4856d640b476cd4527fea8662155dcdb",
-        "src/display/format.ts": "41147493bf88d4966c153ad4c34c539678f84c9a98fa9700963f706f6d990900",
+        "src/display/format.ts": "2c337538f6b3405f21f079958399861fc251e01c39fbd575fd36b6d413c535c8",
         "src/display/group-in-use.ts": "f781427379635ee59ce3b5d6ebe167f41467098319af9b5810efd15405e84056",
         "src/hooks/useAccessRequests.ts": "ce7bbe2ff855a5f0c4abb1fc920261a38d47f918e61feef709bc4375140e41e3",
         "src/hooks/useActivity.ts": "69b1d93d3a092c658addbf46e7a6394ae4f6395b8d59ea610446eb1686d29256",
@@ -1937,6 +1937,7 @@
         "src/styles/internal/tokens.ts": "8a7ea53d8437a683a2d65d4bc6a4aae20c0513cfecc4773c5dbdf6037718224c",
         "src/styles/kit.css": "bd849e5c6990f328cdda2ba12a391ba7f70daf1aa4714dc1a2844b2f49148743",
         "src/styles/stacked-table.ts": "d1a6c0bae6050daa036f01d4a192b4aa176a87a2b4c42b992ec839e4beadf83c",
+        "tests/config/date-wording.test.ts": "519673d9d10ea46f26e6612e94063d15a3c4376fbdc93c43540d5fb6fa3e8dbe",
         "tests/config/document-helpers.test.ts": "08da8cafbba3b60ab395f4de7e8eb18279efb75bd2fc4f4c719d21c2f851bce5",
         "tests/config/input-value-labels.test.ts": "ef5b3d46c52aa7c2380a567dabe33eca69054482963fc89d2f7dd3fe541e0cd0",
         "tests/config/run-fields.test.ts": "e4c5b7df8eeaea8826b8c5bfa0d3d861e08f9ad20c77719eb0b276f7e8d23739",

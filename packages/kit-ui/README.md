@@ -209,7 +209,9 @@ which the server nudges, except the nav badge's count (`useKnowledgeReviewCount`
 `['knowledge-review-count']`), nudged to the affected reviewers only; `useLiveRun` (a run's stream
 as a re-read cadence), `useMayAnswer` (the approver policy), `useCitationSources`.
 
-**Display (`display/`).** `format.ts` (dates and sizes), `activity-words.ts` (an activity row as a
+**Display (`display/`).** `format.ts` (dates and sizes; the app picks the date vocabulary once
+with `setDateWording({ year: 'always', timeAgo: 'long' })` in `ui/kit.ts`, never by editing the
+file), `activity-words.ts` (an activity row as a
 sentence), `group-in-use.ts` (the counts a 409 `group_in_use` carries), `domain-flows.ts` (the
 layers of the domain-flow diagram: readers first, each layer ordered by its readers).
 

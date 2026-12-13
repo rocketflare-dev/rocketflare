@@ -281,6 +281,9 @@ kit-ui's `streams/internal/websocketStore.ts` (written by `streams/internal/webs
   `headerStart` item shrinks (`min-w-0`, a truncating label), the controls after it do not
 - **A notification's `data` is its deep link** (kit-ui's `navigation/notificationLink.ts`, unknown → `null`),
   shared by the bell AND the list
+- **Dates are written by kit-ui's `display/format.ts`** (`formatDate`, `formatDateTime`,
+  `timeAgo`, `timeAgoShort`). The vocabulary is the app's: `setDateWording({ year, timeAgo })`
+  once in `ui/kit.ts`, never an edit to the kit file
 - kit-ui's `components/chat/` (`Markdown`, `ChatBubble`, `StatRows`) is NOT in the eager `components/shared`
   barrel. Import it by path ONLY from `pages/chat/**`, `pages/agents/**`, `components/agents/**` (reached
   only from those lazy pages) and `pages/documents/DocumentViewPage.tsx`; nothing under `components/shared` may import a markdown
