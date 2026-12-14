@@ -13,6 +13,9 @@
  * - either way the kit's own `ai_spans` store records the whole run, as with no telemetry.
  */
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { agentDirectory } from '@kit-app/api/services/agents/registry'
+import { loadConfig } from '@kit-app/config'
+import { kit } from '@kit-app/kit'
 import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import type { Telemetry, TraceOrigin } from '@rocketflare/kit-core/observability/telemetry'
 import type { Platform, Step, StepOptions } from '@rocketflare/kit-core/platform/types'
@@ -30,9 +33,6 @@ import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { RecordingRunEngine } from '@rocketflare/kit-testkit/unit'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { kit } from '@/kit'
 import { type AgentRunParams, enqueueRun, getRun } from '../../src/runs/internal/runs'
 import { runAgentRun } from '../../src/runtime/internal/agent-run-body'
 

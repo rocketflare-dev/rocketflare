@@ -92,7 +92,7 @@ describe('the divergent recipe', () => {
 
 describe('the wiring', () => {
   it('is kit-only: its files are kitOnly and the root script names it', () => {
-    const manifest = JSON.parse(read('.rocketflare.json'))
+    const manifest = JSON.parse(read('packages/kit-tools/kit.json'))
     for (const file of [
       'scripts/divergent.mjs',
       'scripts/lib/divergent-recipe.mjs',

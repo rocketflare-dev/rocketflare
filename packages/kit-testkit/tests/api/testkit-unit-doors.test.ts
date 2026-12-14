@@ -7,6 +7,9 @@
  * read from `@testkit/integration` or `@testkit/unit`, the entries a unit's test may import.
  */
 
+import { AGENTS } from '@kit-app/api/services/agents/registry'
+import { agentRuns, files } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import { startRun } from '@rocketflare/kit-testkit/fixtures/agent-runs'
 import {
   createTestSession,
@@ -16,9 +19,6 @@ import {
 import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it } from 'vitest'
-import { AGENTS } from '@/api/services/agents/registry'
-import { agentRuns, files } from '@/db/schema'
-import { kit } from '@/kit'
 import * as integration from '../../src/integration'
 import * as unit from '../../src/unit'
 

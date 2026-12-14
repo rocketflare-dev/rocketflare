@@ -5,6 +5,7 @@
  * search for `%` lists every row, and a pattern of wildcards is an unbounded scan.
  */
 
+import { accessRequests } from '@kit-app/db/schema'
 import {
   listAccessRequests,
   listAdminTenants,
@@ -14,7 +15,6 @@ import { containsPattern, escapeLike, prefixPattern } from '@rocketflare/kit-cor
 import { createTestTenant, createTestUser, uniqueId } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { describe, expect, it } from 'vitest'
-import { accessRequests } from '@/db/schema'
 import * as sdkDb from '../../../src/db'
 
 const db = setupTestDatabase()

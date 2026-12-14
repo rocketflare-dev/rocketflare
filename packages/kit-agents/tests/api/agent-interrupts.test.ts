@@ -17,6 +17,9 @@
  *   with no row hangs with nothing for anybody to answer.
  */
 
+import { AGENTS, agentDirectory } from '@kit-app/api/services/agents/registry'
+import { loadConfig } from '@kit-app/config'
+import { agentRuns, notifications } from '@kit-app/db/schema'
 import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
 import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import type { ChatClient } from '@rocketflare/kit-ai/models/types'
@@ -43,9 +46,6 @@ import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { agentRuns, notifications } from '@/db/schema'
 import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
 import {
   approvalsForRun,

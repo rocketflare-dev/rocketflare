@@ -9,6 +9,7 @@
  * what the runtime puts on `ctx.tools`.
  */
 
+import { loadConfig } from '@kit-app/config'
 import {
   createTestEnv,
   stubs,
@@ -21,7 +22,6 @@ import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { makeAgentToolContext } from '@rocketflare/kit-testkit/unit'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
 import { ingestText } from '../../src/knowledge/documents/ingest'
 import { buildAgentTools } from '../../src/knowledge/tools'
 import {

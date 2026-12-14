@@ -55,7 +55,7 @@ the release: `status` prints it, and every command `next` prints names it in ful
    (`export TEST_DB_PORT=<port> && [ "$TEST_DB_PORT" = <port> ] || exit 1`): the committed
    default may be another server on this machine.
 7. **Never hand-edit a generated file** (the plugin barrels, `public-functions.json`, the
-   migration journal, a plugin's `release.json`, the lock files): run the command that writes it.
+   migration journal, a plugin's `release.json`, `pnpm-lock.yaml`): run the command that writes it.
    The guard's refusal names it (`pnpm plugin add|remove`, `pnpm plugin export`, `pnpm
    db:generate`; `done` writes `public-functions.json`). An installed app-owned package's barrel
    lines are re-wired from its manifest by `pnpm plugin add packages/plugin-<id>`. When no command writes what you need,

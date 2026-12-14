@@ -8,7 +8,8 @@
  * The upgrader reads it twice:
  *
  * - **the why**: a moved file the app never changed is deleted and the report says where it went; a
- *   copy the app edited is kept (scaffold is never merged) and the report says what to do with it:
+ *   copy the app edited is kept (a file the release removes is never merged) and the report says
+ *   what to do with it:
  *   the app's own cases to a test of its own, its exemptions to `apps/web/src/kit-checks.ts`, then
  *   delete the file;
  * - **the exemptions**: where a kept copy declares an allow-list the kit check now reads from
@@ -252,10 +253,7 @@ export const MOVED_TESTS = Object.freeze([
     `${KO}/config/agent-directory.test.ts`,
     'packages/kit-agents/tests/config/agent-directory.test.ts',
   ]),
-  pkg(
-    config('agent-docs-rule-globs.test.ts'),
-    'packages/kit-tools/tests/config/agent-docs-rule-globs.test.ts'
-  ),
+  kitOnly(config('agent-docs-rule-globs.test.ts'), `${KO}/kit-tools/agent-docs-rule-globs.test.ts`),
   kitOnly(config('agent-replay-script.test.ts'), `${KO}/config/agent-replay-script.test.ts`),
   kitOnly(config('app-prompts.test.ts'), `${KO}/config/app-prompts.test.ts`),
   kitOnly(config('bindings-registry.test.ts'), [
@@ -264,7 +262,7 @@ export const MOVED_TESTS = Object.freeze([
   ]),
   kitOnly(config('guidance-split.test.ts'), [
     `${KO}/config/guidance-split.test.ts`,
-    'packages/kit-tools/tests/config/guard-guidance-paths.test.ts',
+    `${KO}/kit-tools/guard-guidance-paths.test.ts`,
   ]),
   pkg(config('plugin-list-agents.test.ts'), 'packages/kit-sdk/tests/config/list-agents.test.ts'),
   kitOnly(config('plugin-ui-kit-graph.test.ts'), `${KO}/config/plugin-ui-kit-graph.test.ts`),

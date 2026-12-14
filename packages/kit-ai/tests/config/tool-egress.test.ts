@@ -6,12 +6,12 @@
  * run time. The check over the app's own units is the app's (`packages/kit-testkit/checks/config/tool-egress.test.ts`).
  */
 
+import { loadConfig } from '@kit-app/config'
 import { isRetryableRunError } from '@rocketflare/kit-agents/runtime/internal/runtime'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { egressProblems } from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { loadConfig } from '@/config'
 import { buildAgentTools } from '../../src/knowledge/tools'
 import {
   coreToolUnit,

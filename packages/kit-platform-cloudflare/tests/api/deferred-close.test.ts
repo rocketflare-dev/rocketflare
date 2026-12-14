@@ -7,6 +7,9 @@
  * answers by reconnecting — one connection leaked per request.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { registeredSchema as appSchema } from '@kit-app/db/registered-schema'
+import { contracts } from '@kit-app/shared/contracts'
 import type { Database, DatabaseHandle } from '@rocketflare/kit-core/db/client'
 import { dispatchEmail } from '@rocketflare/kit-core/email/internal/inbound'
 import { configMiddleware } from '@rocketflare/kit-core/http/middleware/config'
@@ -22,12 +25,9 @@ import type { CoreHost, EnvHost } from '@rocketflare/kit-core/platform/host'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
-import { contracts } from '@rocketflare/shared/contracts'
 import { sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { registeredSchema as appSchema } from '@/db/registered-schema'
 import { cloudflareDatabase } from '../../src/database'
 import { invocationOf } from '../../src/internal/invocation'
 import {

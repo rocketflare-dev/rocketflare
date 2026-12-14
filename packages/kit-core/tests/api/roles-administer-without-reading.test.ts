@@ -12,6 +12,9 @@
  * they are not in — and keeps the rest.
  */
 
+import { createApp } from '@kit-app/api/index'
+import { agentRuns, domainSettings, groups, groupTypes } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import { recipientsFor } from '@rocketflare/kit-agents/interrupts/internal/hitl'
 import { requestInterrupt } from '@rocketflare/kit-agents/interrupts/internal/interrupts'
 import { documentGroups, documents } from '@rocketflare/kit-ai/schema'
@@ -28,9 +31,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { createApp } from '@/api/index'
-import { agentRuns, domainSettings, groups, groupTypes } from '@/db/schema'
-import { kit } from '@/kit'
 import {
   kitRoles,
   type RoleMatrix,

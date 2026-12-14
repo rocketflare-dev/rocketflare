@@ -11,6 +11,10 @@
  * - never the read's failure: with no queue to deliver on, the read still answers 200 and settles.
  */
 
+import { AGENTS, agentDirectory } from '@kit-app/api/services/agents/registry'
+import { loadConfig } from '@kit-app/config'
+import { agentRuns, pluginEvents } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import { KIT_RUN_SETTLED_EVENT } from '@rocketflare/kit-contracts/registry/agents'
 import type { AgentEventTrigger } from '@rocketflare/kit-core/events/internal/types'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
@@ -37,10 +41,6 @@ import { withSweepLock } from '@rocketflare/kit-testkit/internal/sweeps'
 import { and, eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { agentRuns, pluginEvents } from '@/db/schema'
-import { kit } from '@/kit'
 import type { AnyAgentDefinition } from '../../src/definition'
 import { requestInterrupt } from '../../src/interrupts/internal/interrupts'
 import { claimRun, enqueueRun, getRun, parkRun } from '../../src/runs/internal/runs'

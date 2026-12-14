@@ -5,6 +5,8 @@
  * unauthenticated; tenant isolation; readiness tenant / platform / none; provider validation 400s.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { aiConfigs } from '@kit-app/db/schema'
 import {
   aiConfigSchema,
   aiReadinessSchema,
@@ -25,8 +27,6 @@ import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { aiConfigs } from '@/db/schema'
 import { resolveDecisions } from '../../src/models/internal/resolve'
 
 const db = setupTestDatabase()

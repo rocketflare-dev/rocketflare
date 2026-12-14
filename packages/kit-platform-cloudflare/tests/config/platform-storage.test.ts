@@ -14,17 +14,16 @@
  * - `put(…, { ifAbsent: true })` is ONE conditional write (R2's `onlyIf`), never a check then a
  *   write, and a plain put carries no condition; an object written without a type reads as
  *   `application/octet-stream`;
- * - a guard that the neutral files name no R2 type, read no bucket binding and import nothing
- *   from `platform/cloudflare/`.
+ *
+ * The guard that the neutral files name no R2 type reads across the kit's tree:
+ * `apps/web/tests/kit-only/platform/platform-storage-neutral.test.ts`.
  */
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
+
+import { loadConfig } from '@kit-app/config'
+import { kit } from '@kit-app/kit'
 import { StorageObjectExistsError } from '@rocketflare/kit-core/platform/types'
 import { MemoryStorage } from '@rocketflare/kit-core/testing/internal/storage'
-import { fileOf } from '@rocketflare/kit-tools/repository/kit-files'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import { kit } from '@/kit'
 import { cloudflarePlatform } from '../../src/platform'
 import { cloudflareBucket, cloudflareStorage, createR2Storage } from '../../src/storage'
 import { createTestEnv, MemoryR2Bucket, stubs } from '../../src/testing/internal/bindings'
@@ -172,44 +171,5 @@ describe('the in-memory store', () => {
   it('signs only when asked to, so a test reaches the Worker upload fallback by default', () => {
     expect(new MemoryStorage().presignPut).toBeUndefined()
     expect(new MemoryStorage({ presign: true }).presignPut).toBeTypeOf('function')
-  })
-})
-
-describe('the neutral side names no R2', () => {
-  // These hold the upload policy and its callers; only `src/platform/cloudflare/` may know it is
-  // R2. The upload service's nightly prune reaches its buckets through the cron's platform too.
-  const NEUTRAL = [
-    'kit-core/platform/types',
-    'kit-core/files/internal/storage',
-    'kit-core/files/uploads',
-    'kit-core/files/upload-targets',
-    'apps/web/src/api/routes/files.ts',
-    'apps/web/src/api/routes/ai-documents.ts',
-    'apps/web/src/api/routes/uploads.ts',
-    'kit-core/org/tenant-purge',
-    'kit-ai/knowledge/documents/document-convert',
-  ]
-  /** A kit key's or an app path's text (`packages/kit-tools/src/repository/kit-files.mjs`), wherever the file is. */
-  const source = (file: string) =>
-    readFileSync(fileURLToPath(new URL(`../../../../${fileOf(file)}`, import.meta.url)), 'utf8')
-
-  it.each(NEUTRAL)('%s', file => {
-    const text = source(file)
-    expect(text).not.toMatch(/\bR2(Bucket|Object|Objects|ObjectBody|Conditional)\b/)
-    expect(text).not.toMatch(/\.FILES\b/)
-    expect(text).not.toMatch(/\bcreateR2Storage\b|\bpresignUrl\b|\bonlyIf\b/)
-    expect(text).not.toMatch(/from '[^']*(platform\/cloudflare|kit-platform-cloudflare)(\/|')/)
-    // No binding read by name and no runtime env type: a store comes from the platform.
-    expect(text).not.toMatch(/\bCloudflare\.Env\b|\benv\[/)
-  })
-
-  it('the R2 implementation loads outside the Workers runtime', () => {
-    // `pnpm seed` and the plugin API reach `cloudflarePlatform` under Node.
-    for (const file of [
-      'kit-platform-cloudflare/storage',
-      'kit-platform-cloudflare/internal/sigv4',
-    ]) {
-      expect(source(file)).not.toMatch(/from 'cloudflare:workers'/)
-    }
   })
 })

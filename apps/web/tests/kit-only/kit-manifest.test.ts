@@ -14,6 +14,11 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import rawManifest from '../../../../.rocketflare.json'
 import root from '../../../../package.json'
+import kitLists from '../../../../packages/kit-tools/kit.json'
+import {
+  KIT_LIST_KEYS,
+  KIT_LISTS_FILE,
+} from '../../../../packages/kit-tools/src/repository/internal/kit-lists.mjs'
 import { readManifest } from '../../../../packages/kit-tools/src/repository/internal/manifest.mjs'
 import { isKitRepository } from '../../../../packages/kit-tools/src/repository/kit-repository.mjs'
 import type { Manifest } from '../../../../packages/kit-tools/src/upgrade/internal/upgrade-lib.d.mts'
@@ -28,6 +33,8 @@ import {
 
 // A JSON import widens every literal to `string`; the manifest's shape is the lib's contract.
 const committed = rawManifest as unknown as Manifest
+// The kit's lists (`packages/kit-tools/kit.json`): `kitOnly`, `core`, the kit's surfaces…
+const lists = kitLists as unknown as Manifest
 // The committed manifest with the git-ignored sidecar folded in (D31) — what the tooling sees.
 const manifest = (readManifest().manifest ?? committed) as Manifest
 
@@ -55,6 +62,24 @@ describe('.rocketflare.json in the kit', () => {
     // In an app the root version is the APP's release, while `kit.version` records the kit release
     // it last absorbed — different numbers on purpose, which is why this file is kit-only.
     expect(committed.kit.version).toBe(root.version)
+  })
+})
+
+describe('the kit’s lists', () => {
+  it(`are in ${KIT_LISTS_FILE}, and .rocketflare.json holds only the app's keys`, () => {
+    for (const key of KIT_LIST_KEYS) {
+      if (key !== 'surfaces') expect(committed, key).not.toHaveProperty(key)
+      expect(committed, `$${key}`).not.toHaveProperty(`$${key}`)
+      expect(lists, key).toHaveProperty(key)
+    }
+  })
+
+  it('keep the installed plugins in .rocketflare.json and the kit’s own surfaces in kit.json', () => {
+    // A plugin's record is the app's (the reference plugin a fresh copy carries included): `plugin
+    // remove` deletes it there. An example or a feature is the kit's.
+    expect(committed.surfaces.every(s => s.kind === 'plugin')).toBe(true)
+    expect(lists.surfaces.some(s => s.kind === 'plugin')).toBe(false)
+    expect(lists.surfaces.length).toBeGreaterThan(0)
   })
 })
 
@@ -110,20 +135,20 @@ describe('the kit-only list in the kit', () => {
     // A copy reads only released `X.Y.Z.md` notes: the rename deletes what `kitOnly` names and
     // `kit:upgrade` never ports it, so a fragment written in the kit can never land in an app.
     for (const pending of ['docs/upgrades/unreleased.md', 'docs/upgrades/unreleased/x-y.md']) {
-      expect(matchesAny(pending, kitOnlyGlobs(committed)), pending).toBe(true)
+      expect(matchesAny(pending, kitOnlyGlobs(lists)), pending).toBe(true)
       expect(
         classifyPath(pending, { manifest, change: 'added' }).class,
         `${pending} is never ported`
       ).toBe('skipped-kit-only')
     }
     // Released notes are not caught by it.
-    expect(matchesAny('docs/upgrades/0.46.0.md', kitOnlyGlobs(committed))).toBe(false)
+    expect(matchesAny('docs/upgrades/0.46.0.md', kitOnlyGlobs(lists))).toBe(false)
   })
 
   it('declares the kit-only floor, so a copy made today inherits the whole list', () => {
-    // The rename keeps `.rocketflare.json` verbatim, so a copy's list is the one written here.
-    for (const glob of KIT_ONLY_PATHS) expect(committed.kitOnly ?? []).toContain(glob)
-    expect(new Set(kitOnlyGlobs(committed))).toEqual(new Set(committed.kitOnly))
+    // `kit.json` is a kit-tools package file, so a copy's list is the one written here.
+    for (const glob of KIT_ONLY_PATHS) expect(lists.kitOnly ?? []).toContain(glob)
+    expect(new Set(kitOnlyGlobs(lists))).toEqual(new Set(lists.kitOnly))
   })
 })
 
@@ -148,7 +173,7 @@ describe('the tooling the kit ships', () => {
     // `scripts/` is the kit repository's own: the maintainer commands, and the refuser a 0.x
     // copy's upgrader reaches in the kit's history (in the fetched release, never in a copy). A
     // copy's `kit:upgrade` is kit-tools' own command.
-    const globs = kitOnlyGlobs(committed)
+    const globs = kitOnlyGlobs(lists)
     const shipped = tracked.filter(f => f.startsWith('scripts/') && !matchesAny(f, globs))
     expect(shipped.sort()).toEqual([])
     expect(root.scripts['kit:upgrade']).toBe('node packages/kit-tools/bin/upgrade.mjs')
@@ -156,7 +181,7 @@ describe('the tooling the kit ships', () => {
 
   it("strips exactly the maintainer hooks the kit's own settings name", () => {
     const own = readFileSync(path.join(REPO_ROOT, '.claude/settings.json'), 'utf8')
-    const { text } = stripKitOnlyHooks(own, kitOnlyGlobs(committed))
+    const { text } = stripKitOnlyHooks(own, kitOnlyGlobs(lists))
     const commands = JSON.stringify(JSON.parse(text))
     expect(commands).not.toMatch(/nudge/)
     expect(commands).toContain('update-check.mjs')
@@ -192,7 +217,10 @@ describe('coverage', () => {
       ...manifest.core,
     ]
     const unclassified = tracked.filter(f => !matchesAny(f, all))
-    expect(unclassified, 'add these to a surface, kitOnly or core in .rocketflare.json').toEqual([])
+    expect(
+      unclassified,
+      'add these to a surface, kitOnly or core in packages/kit-tools/kit.json'
+    ).toEqual([])
   })
 
   it('places every file of a kit package in core, and none of a plugin package', () => {

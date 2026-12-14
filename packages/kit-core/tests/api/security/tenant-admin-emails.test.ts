@@ -12,6 +12,9 @@
  *   would never let sign in.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { activityEvents, type Tenant, tenantUsers, users } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestTenant,
@@ -23,9 +26,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { activityEvents, type Tenant, tenantUsers, users } from '@/db/schema'
-import { kit } from '@/kit'
 import { admitUser } from '../../../src/identity/admission'
 import { getSingleTenant } from '../../../src/org/internal/tenant-creation'
 

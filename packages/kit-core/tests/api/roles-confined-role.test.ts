@@ -15,6 +15,10 @@
  * grant never raising it, `tests/config/domain-roles.test.ts`.
  */
 
+import { createApp } from '@kit-app/api/index'
+import { AGENTS } from '@kit-app/api/services/agents/registry'
+import { loadConfig } from '@kit-app/config'
+import { kit } from '@kit-app/kit'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import { buildRoleContracts } from '@rocketflare/kit-contracts/registry/roles'
@@ -35,10 +39,6 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { describe, expect, it } from 'vitest'
-import { createApp } from '@/api/index'
-import { AGENTS } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { kit } from '@/kit'
 import { notify } from '../../src/notifications/notifications'
 import { checkMatrix, kitRoles, withAppRoles } from '../../src/permissions/internal'
 import { authRequester, runRequester } from '../../src/permissions/internal/member-ability'

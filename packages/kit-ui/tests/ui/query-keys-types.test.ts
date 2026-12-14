@@ -6,11 +6,11 @@
  * are typed, a kit root among them refused. A unit's own test pins its family in the app's merge.
  */
 
+import { kitUi } from '@kit-app/ui/kit'
+import { type AppUiUnit, uiUnits } from '@kit-app/units/ui'
 import { defineDomainUi } from '@rocketflare/kit-sdk/ui-wiring'
 import { testKitUi } from '@rocketflare/kit-testkit/integration'
 import { describe, expectTypeOf, it } from 'vitest'
-import { kitUi } from '@/ui/kit'
-import { type AppUiUnit, uiUnits } from '@/units/ui'
 import type { UnitQueryKeys } from '../../src/api/query-key-merge'
 import { type KitQueryKeys, queryKeys } from '../../src/api/query-keys'
 import { createKitUi, type KitUiUnit } from '../../src/kit-ui'

@@ -7,6 +7,9 @@
  * another organisation's run, and a core route, and keeps the answer's own rules: one answer wins.
  */
 
+import { agentDirectory } from '@kit-app/api/services/agents/registry'
+import { loadConfig } from '@kit-app/config'
+import { activityEvents, agentRunInterrupts, agentRuns } from '@kit-app/db/schema'
 import { requestInterrupt } from '@rocketflare/kit-agents/interrupts/internal/interrupts'
 import { enqueueRun, parkRun } from '@rocketflare/kit-agents/runs/internal/runs'
 import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
@@ -45,9 +48,6 @@ import { makeRequestCtx } from '@rocketflare/kit-testkit/unit'
 import { and, eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
-import { agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { activityEvents, agentRunInterrupts, agentRuns } from '@/db/schema'
 import { requestCtx } from '../../src/http'
 
 const db = setupTestDatabase()

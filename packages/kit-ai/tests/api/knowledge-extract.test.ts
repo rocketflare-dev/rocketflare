@@ -9,6 +9,11 @@
  * `tests/config/knowledge-extraction.test.ts`.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { aiUsage } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
+import { contracts } from '@kit-app/shared/contracts'
+import type { JobEnvelope } from '@kit-app/shared/jobs'
 import { preferredFact } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import type { JobContext } from '@rocketflare/kit-core/jobs/internal/consumer'
@@ -28,14 +33,9 @@ import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
-import { contracts } from '@rocketflare/shared/contracts'
-import type { JobEnvelope } from '@rocketflare/shared/jobs'
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { loadConfig } from '@/config'
-import { aiUsage } from '@/db/schema'
-import { kit } from '@/kit'
 import { handleDocumentIndex } from '../../src/knowledge/documents/document-index'
 import { ingestText } from '../../src/knowledge/documents/ingest'
 import {

@@ -8,6 +8,9 @@
  * the session's `features`, never the ability, so an owner is refused like a member.
  */
 
+import { AGENTS } from '@kit-app/api/services/agents/registry'
+import { agentRuns, featureFlags, tenantFeatureOverrides } from '@kit-app/db/schema'
+import { contracts } from '@kit-app/shared/contracts'
 import type { AgentKey } from '@rocketflare/kit-contracts/registry/agents'
 import type { FeatureName } from '@rocketflare/kit-contracts/registry/features'
 import { runsAheadOfRolloutIn } from '@rocketflare/kit-contracts/registry/roles'
@@ -24,11 +27,8 @@ import {
   FIXTURE_FLAG,
 } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { contracts } from '@rocketflare/shared/contracts'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { AGENTS } from '@/api/services/agents/registry'
-import { agentRuns, featureFlags, tenantFeatureOverrides } from '@/db/schema'
 import type { AnyAgentDefinition } from '../../src/definition'
 
 const db = setupTestDatabase()

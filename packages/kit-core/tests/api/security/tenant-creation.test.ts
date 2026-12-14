@@ -4,6 +4,9 @@
  * and nobody past the ceiling of organisations one person may own.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { accessRequests, emailOutbox, tenants, tenantUsers } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import {
   createTestEnv,
   stubs,
@@ -21,9 +24,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq, inArray } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import { accessRequests, emailOutbox, tenants, tenantUsers } from '@/db/schema'
-import { kit } from '@/kit'
 import { createTenantForUser } from '../../../src/org/internal/tenant-creation'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.

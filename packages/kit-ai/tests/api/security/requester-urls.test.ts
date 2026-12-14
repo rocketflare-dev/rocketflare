@@ -6,6 +6,10 @@
  * cannot be pointed at it by text the person never typed.
  */
 
+import { AGENTS, agentDirectory } from '@kit-app/api/services/agents/registry'
+import { loadConfig } from '@kit-app/config'
+import { agentRuns } from '@kit-app/db/schema'
+import type { AnyServerPlugin } from '@kit-app/plugins/server'
 import type { AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
 import { claimStep, executeRun } from '@rocketflare/kit-agents/runtime/internal/runtime'
 import { conversationSchema } from '@rocketflare/kit-contracts/ai/chat'
@@ -33,10 +37,6 @@ import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plug
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { agentRuns } from '@/db/schema'
-import type { AnyServerPlugin } from '@/plugins/server'
 import type { AgentToolContext } from '../../../src/knowledge/tools'
 import { AiNotConfiguredError } from '../../../src/models/internal/errors'
 import { overrideResolveChatForTests } from '../../../src/models/internal/resolve'

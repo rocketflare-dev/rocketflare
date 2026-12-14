@@ -12,6 +12,8 @@
  * And `describeAiError` is reachable from `@rocketflare/kit-sdk/ai`: the kit's own function.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { agentRuns } from '@kit-app/db/schema'
 import {
   AiError as KitAiError,
   describeAiError as kitDescribeAiError,
@@ -51,8 +53,6 @@ import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { agentRuns } from '@/db/schema'
 import { settleAgentRun } from '../../src/agent-runs'
 import { requestCtx } from '../../src/http'
 

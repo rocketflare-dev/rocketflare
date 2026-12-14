@@ -2,6 +2,8 @@
  * `/api/members` permission matrix: owner / admin / member / support × list, role change,
  * remove; ownership invariants (owner-only owner changes, the last owner stays).
  */
+
+import { tenantUsers } from '@kit-app/db/schema'
 import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
 import {
   createTestSession,
@@ -14,7 +16,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { tenantUsers } from '@/db/schema'
 
 const db = setupTestDatabase()
 

@@ -16,6 +16,9 @@
  *   holds no state.
  */
 
+import { AGENTS, agentDirectory } from '@kit-app/api/services/agents/registry'
+import { loadConfig } from '@kit-app/config'
+import { agentRunTurns } from '@kit-app/db/schema'
 import { AiNotConfiguredError } from '@rocketflare/kit-ai/models/internal/errors'
 import type { ResolveDecisionsOptions } from '@rocketflare/kit-ai/models/internal/resolve'
 import {
@@ -43,9 +46,6 @@ import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { agentRunTurns } from '@/db/schema'
 import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
 import { enqueueRun, getRun } from '../../src/runs/internal/runs'
 import { claimStep, executeRun, finishStep } from '../../src/runtime/internal/runtime'

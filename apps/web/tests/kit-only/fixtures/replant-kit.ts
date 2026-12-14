@@ -48,7 +48,9 @@ const RENAME_FILES = [
   'packages/kit-tools/src/repository/source-roots.mjs',
   'packages/kit-tools/src/repository/json-format.mjs',
   'packages/kit-tools/src/repository/kit-repository.mjs',
+  'packages/kit-tools/src/repository/internal/kit-lists.mjs',
   'packages/kit-tools/src/upgrade/release-manifest.mjs',
+  'packages/kit-tools/src/upgrade/legacy-lock.mjs',
   'packages/kit-tools/src/upgrade/verify-lib.mjs',
   'packages/kit-tools/src/repository/yaml-lite.mjs',
   'packages/kit-tools/src/plugins/convert/places.mjs',
@@ -57,6 +59,7 @@ const RENAME_FILES = [
   'packages/kit-tools/src/design/brand.mjs',
   'packages/kit-tools/src/design/internal/contrast.mjs',
   'packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs',
+  'packages/kit-tools/src/upgrade/step-conditions.mjs',
   'packages/kit-tools/src/upgrade/tree-lock.mjs',
 ]
 

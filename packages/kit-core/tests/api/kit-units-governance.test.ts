@@ -8,6 +8,10 @@
  * app that has removed every example.
  */
 
+import { agentDirectory } from '@kit-app/api/services/agents/registry'
+import { loadConfig } from '@kit-app/config'
+import { kit } from '@kit-app/kit'
+import { contracts } from '@kit-app/shared/contracts'
 import { assertBudgetTarget, budgetOverview } from '@rocketflare/kit-agents/budgets/budgets'
 import { assertAutonomyTarget } from '@rocketflare/kit-agents/governance/autonomy-limits'
 import { buildInventory } from '@rocketflare/kit-agents/governance/inventory'
@@ -29,11 +33,7 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { contracts } from '@rocketflare/shared/contracts'
 import { describe, expect, it } from 'vitest'
-import { agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { kit } from '@/kit'
 import { assertGrantableUnit, setDomainGrant } from '../../src/org/internal/domain-grants'
 import { openDomainsFor, unitSettingsView } from '../../src/org/internal/domain-settings'
 import { systemActor } from '../../src/permissions/internal/system-actor'

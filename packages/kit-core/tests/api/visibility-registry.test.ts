@@ -4,13 +4,13 @@
  * a resource's grants are written and read back through the registry by its key.
  */
 
+import { groups, groupTypes } from '@kit-app/db/schema'
 import { documentGroups, documents } from '@rocketflare/kit-ai/schema'
 import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { groups, groupTypes } from '@/db/schema'
 import {
   countGroupGrants,
   grantsForResources,

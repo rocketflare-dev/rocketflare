@@ -16,6 +16,16 @@
  * - `ctx.nudge` sends the agent's own unit's entities, tenant-wide, and refuses another unit's.
  */
 
+import { AGENTS, agentDirectory } from '@kit-app/api/services/agents/registry'
+import { loadConfig } from '@kit-app/config'
+import { agentRuns, domainSettings } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
+import {
+  agentRunSchema,
+  createAgentRunRequestSchema,
+  parseRunSubject,
+  type RunSubject,
+} from '@kit-app/shared/ai/agents'
 import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import { paginatedResponse } from '@rocketflare/kit-contracts/pagination'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
@@ -43,19 +53,9 @@ import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import {
-  agentRunSchema,
-  createAgentRunRequestSchema,
-  parseRunSubject,
-  type RunSubject,
-} from '@rocketflare/shared/ai/agents'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { agentRuns, domainSettings } from '@/db/schema'
-import { kit } from '@/kit'
 import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
 import { requestInterrupt } from '../../src/interrupts/internal/interrupts'
 import {

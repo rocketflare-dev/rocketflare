@@ -21,7 +21,7 @@ import {
   CLAIMABLE_RUN_STATUSES,
   isRunActive,
   WORKFLOW_EVENT_TYPE_PATTERN,
-} from '@rocketflare/shared/ai/agents'
+} from '@kit-app/shared/ai/agents'
 import { describe, expect, it } from 'vitest'
 import {
   ARTIFACT_JSON_MAX_CHARS,

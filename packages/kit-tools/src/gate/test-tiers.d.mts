@@ -4,6 +4,10 @@
  */
 type Env = Record<string, string | undefined>
 
+/** The kit packages whose tests run over the test kit's fixture app, never the checkout's. */
+export const FIXTURE_APP_PACKAGES: readonly string[]
+/** Whether `id`'s tests run over the fixture app. */
+export function runsOverFixtureApp(id: string): boolean
 /** The variable that adds kit packages' tests to one run: a comma list of ids, or `all`. */
 export const KIT_TESTS_ENV: 'TEST_KIT_PACKAGES'
 /** `pnpm test`'s flag for the same switch: `--kit <id>[,<id>…]|all`. */
@@ -17,6 +21,7 @@ export function takeKitFlag(
 export const TYPECHECK_PROGRAMS: readonly {
   config: string
   kinds: readonly string[]
+  over?: 'app' | 'fixture'
   always?: boolean
 }[]
 export const BIOME_CONFIG: string
@@ -34,8 +39,13 @@ export interface TestTiers {
    * `pnpm test --kit <ids>`, never collected by the gate.
    */
   edited?: string[]
-  /** Whose tests this run collects: every package in the kit; the requested and the own in an app. */
+  /**
+   * Whose tests the app's projects collect: every package in the kit not over the fixture app;
+   * the requested and the own in an app.
+   */
   collected: string[]
+  /** Whose tests the package projects collect over the test kit's fixture app. */
+  fixture?: string[]
   /** Not collected. */
   skipped: string[]
   /** The variable the request was read from, or null. */
@@ -110,9 +120,16 @@ export function testTiers(
 ): TestTiers
 export function tiersLine(tiers: TestTiers): string
 export function packageTestDirs(root: string, kind: string, tiers?: TestTiers): string[]
+/** The folders of one kind of test the package projects collect, over the fixture app. */
+export function fixtureTestDirs(root: string, kind: string, tiers?: TestTiers): string[]
 export function typecheckIncludes(
   root: string,
-  program: { config: string; kinds: readonly string[]; always?: boolean },
+  program: {
+    config: string
+    kinds: readonly string[]
+    over?: 'app' | 'fixture'
+    always?: boolean
+  },
   tiers: TestTiers,
   hasTests?: (id: string, kind: string) => boolean
 ): string[]

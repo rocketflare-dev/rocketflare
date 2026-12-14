@@ -6,6 +6,8 @@
  * `autonomy_limited` instead of running, and a set holding a content reader and an unanswered
  * egress tool makes that tool answer `trifecta_refused`. With no limit, the write runs.
  */
+
+import { autonomyLimits } from '@kit-app/db/schema'
 import {
   aguiFrames,
   createTestEnv,
@@ -18,12 +20,11 @@ import {
 } from '@rocketflare/kit-testkit/integration'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { autonomyLimits } from '@/db/schema'
 
 const ran: string[] = []
 
-vi.mock('@/plugins/server', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/plugins/server')>()
+vi.mock('@kit-app/plugins/server', async importOriginal => {
+  const actual = await importOriginal<typeof import('@kit-app/plugins/server')>()
   const { z } = await import('zod')
   const api = {
     ...(await import('@rocketflare/kit-sdk/http')),

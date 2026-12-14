@@ -43,6 +43,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { globToRegExp } from '../../packages/kit-tools/src/gate/gate-changed.mjs'
+import { readTreeManifest } from '../../packages/kit-tools/src/repository/internal/kit-lists.mjs'
 import { importSpecifiers } from '../../packages/kit-tools/src/repository/source-roots.mjs'
 
 /** The kit packages, lowest first: the order "highest" is read in (`KIT_PACKAGES`). */
@@ -514,9 +515,7 @@ export function testFilesOf(repoRoot) {
 
 /** The whole classification of a checkout before the move: one row per test file. */
 export function classifyTests(repoRoot) {
-  const surfaces = JSON.parse(
-    fs.readFileSync(path.join(repoRoot, '.rocketflare.json'), 'utf8')
-  ).surfaces
+  const surfaces = readTreeManifest(repoRoot)?.surfaces ?? []
   return testFilesOf(repoRoot).map(file => {
     const home = homeOf(file, { targets: importTargets(repoRoot, file) }, surfaces)
     return { from: file, to: destinationOf(file, home), ...home }

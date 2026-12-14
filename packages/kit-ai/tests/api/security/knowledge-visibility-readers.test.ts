@@ -9,6 +9,9 @@
  *   documents answers exactly like a name nobody knows.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { groupMembers, groups, groupTypes } from '@kit-app/db/schema'
+import { contracts } from '@kit-app/shared/contracts'
 import {
   documentFactsResponseSchema,
   entityCardSchema,
@@ -39,11 +42,8 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/knowledge-facts'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { contracts } from '@rocketflare/shared/contracts'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { groupMembers, groups, groupTypes } from '@/db/schema'
 import { buildAgentTools } from '../../../src/knowledge/tools'
 import { knowledgeFacts } from '../../../src/schema'
 

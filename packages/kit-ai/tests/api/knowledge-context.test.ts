@@ -8,6 +8,12 @@
  * member, 401, tenant isolation). The pure halves are `tests/config/knowledge-context.test.ts`.
  */
 
+import { createApp } from '@kit-app/api/index'
+import { loadConfig } from '@kit-app/config'
+import { aiUsage } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
+import { contracts } from '@kit-app/shared/contracts'
+import type { JobEnvelope } from '@kit-app/shared/jobs'
 import {
   type ContextualizeBackfillResponse,
   contextualizeBackfillResponseSchema,
@@ -38,14 +44,8 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { contracts } from '@rocketflare/shared/contracts'
-import type { JobEnvelope } from '@rocketflare/shared/jobs'
 import { and, asc, eq, sql } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createApp } from '@/api/index'
-import { loadConfig } from '@/config'
-import { aiUsage } from '@/db/schema'
-import { kit } from '@/kit'
 import { handleDocumentContextualize } from '../../src/knowledge/documents/document-contextualize'
 import { indexDocument, ingestText } from '../../src/knowledge/documents/ingest'
 import { contextualizeDocument } from '../../src/knowledge/documents/internal/contextualize'

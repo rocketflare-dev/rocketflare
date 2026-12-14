@@ -12,6 +12,9 @@
  * - the rater is derived from `auth`: a member cannot rate another member's run, an admin can.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { agentRuns, aiFeedback } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import { conversations, messages } from '@rocketflare/kit-ai/schema'
 import { usageSummaryAs } from '@rocketflare/kit-ai/spend/usage'
 import type { Database } from '@rocketflare/kit-core/db/client'
@@ -27,9 +30,6 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { agentRuns, aiFeedback } from '@/db/schema'
-import { kit } from '@/kit'
 import { exportEvalCaseAs } from '../../src/evals/evals'
 import {
   listFeedbackAs,

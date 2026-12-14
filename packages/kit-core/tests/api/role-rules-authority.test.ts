@@ -8,6 +8,7 @@
  */
 
 import path from 'node:path'
+import { notifications, teamInvitations, tenantUsers } from '@kit-app/db/schema'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestSession,
@@ -21,7 +22,6 @@ import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { pinFile } from '@rocketflare/kit-testkit/internal/pins'
 import { and, eq, isNull } from 'drizzle-orm'
 import { afterAll, describe, it } from 'vitest'
-import { notifications, teamInvitations, tenantUsers } from '@/db/schema'
 import { hashToken } from '../../src/crypto/internal/hash'
 import { randomToken } from '../../src/crypto/internal/ids'
 import type { MembershipRole } from '../../src/org/internal/tables/tenant-users'

@@ -34,8 +34,7 @@ import {
 import { applyReplacements, deriveNames } from '../../src/setup/internal/rename-lib.mjs'
 import { type KitLookPath, kitLookCheckout, readKitLook } from './fixtures/kit-look'
 
-const REPO = path.resolve(__dirname, '../../../..')
-const SCRIPT = path.join(REPO, 'packages/kit-tools/bin/design-docs.mjs')
+const SCRIPT = path.resolve(__dirname, '../../bin/design-docs.mjs')
 const TOKENS = 'apps/web/src/shared/theme-tokens.css'
 const THEME = 'apps/web/src/ui/theme.css'
 const HTML = 'apps/web/src/ui/index.html'
@@ -423,6 +422,6 @@ describe('pnpm design:docs --adopt-default-look', () => {
     const kitItself = run('--adopt-default-look')
     expect(kitItself.status).toBe(2)
     expect(kitItself.stderr).toMatch(/this is the kit/)
-    expect(run('--from', REPO).stderr).toMatch(/go with --adopt-default-look/)
+    expect(run('--from', kitDir).stderr).toMatch(/go with --adopt-default-look/)
   })
 })

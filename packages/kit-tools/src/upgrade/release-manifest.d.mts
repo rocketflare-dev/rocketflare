@@ -13,7 +13,6 @@ export const RELEASE_MANIFEST: string
 export const PLUGIN_RELEASE_FILE: string
 /** `scaffold`: inside a plugin package, the files laid into the app at their path below it. */
 export const PLUGIN_SCAFFOLD_DIR: string
-export const LOCK_FILE: string
 export const KIT_MANIFEST: string
 export const WALK_SKIP: readonly string[]
 export const GENERATED_FILES: readonly string[]
@@ -45,24 +44,6 @@ export interface ReleaseManifest {
   [key: string]: unknown
 }
 
-export interface LockPackage {
-  shipped: string
-  [key: string]: unknown
-}
-
-/** One installed plugin's row in the lock, keyed by its id (`orders`). */
-export interface LockPlugin {
-  version: string
-  source: { repo: string | null; commit: string | null; [key: string]: unknown }
-  /** sha256 of `packages/plugin-<id>/release.json`'s bytes. */
-  manifest: string
-  /** The package's digest as shipped. */
-  shipped: string
-  /** The scaffold files as born: app path → sha256. */
-  scaffold: FileHashes
-  [key: string]: unknown
-}
-
 /** A plugin release's manifest: the kit manifest's format, `plugin` in place of `kit`. */
 export interface PluginReleaseManifest {
   $purpose?: string
@@ -75,29 +56,6 @@ export interface PluginReleaseManifest {
   scaffold: FileHashes
   [key: string]: unknown
 }
-
-export interface Lock {
-  $purpose?: string
-  format: number
-  hash: 'sha256'
-  kit: { version: string | null; [key: string]: unknown }
-  /** sha256 of `packages/kit-tools/release.json`'s bytes. */
-  manifest: string
-  packages: Record<string, LockPackage>
-  /** Installed plugins, by id: absent until one is installed. A kit upgrade carries it as it is. */
-  plugins?: Record<string, LockPlugin>
-  scaffold: FileHashes
-  /** Package files the app holds against a release (a conflicted merge), with that release. */
-  held?: Record<string, HeldRecord>
-  [key: string]: unknown
-}
-
-/** One held package file: the release it was last merged from, and why the app keeps its own. */
-export interface HeldRecord {
-  base: string
-  reason: string
-}
-export function sortedHeld(held: Record<string, HeldRecord>): Record<string, HeldRecord>
 
 export type RecordError = { error: 'missing' | 'unreadable' | 'format'; message: string }
 
@@ -157,42 +115,13 @@ export function readPluginReleaseManifest(
 /** The package ids the kit's release manifest at `root` lists; none when it cannot be read. */
 export function kitPackageIds(root: string): string[]
 export function kitPluginRemoved(kitManifest: unknown, id: string): boolean
+export function installedPluginIds(kitManifest: unknown): Set<string>
 export function classifyPluginFolders(
   root: string,
-  options?: { kitIds?: string[]; lock?: Lock | null }
+  options?: { kitIds?: string[] }
 ): { kit: string[]; sealed: string[]; appOwned: string[] }
 export function scaffoldFiles(root: string): string[]
 export function scaffoldHash(rel: string, bytes: Uint8Array): string
-export function hashScaffold(root: string, files?: string[]): FileHashes
-export function buildLock(input: {
-  manifest: ReleaseManifest
-  manifestText: string
-  packages: Record<string, LockPackage>
-  /** The plugins half, carried as given; absent: `extra.plugins`; null: none. */
-  plugins?: Record<string, LockPlugin> | null
-  scaffold: FileHashes
-  /** The held files; absent: `extra.held`. Written only when one is held. */
-  held?: Record<string, HeldRecord>
-  extra?: Record<string, unknown>
-}): Lock
-export function shippedPackages(manifest: ReleaseManifest): Record<string, LockPackage>
-export function formatLock(lock: Lock): string
-export function readLock(root: string): { lock: Lock; text: string } | RecordError
-export function orderPluginRow(row: Record<string, unknown>): LockPlugin
-export function pluginLockRow(input: {
-  manifest: PluginReleaseManifest
-  text: string
-  source?: { repo: string | null; commit: string | null }
-  scaffold?: Record<string, string>
-}): LockPlugin
-export function lockPluginRow(lock: Lock | null | undefined, id: string): LockPlugin | null
-export function setLockPlugin(
-  root: string,
-  pluginId: string,
-  row: LockPlugin | null
-): { written: string | null } | RecordError
-export function lockTextWithPlugin(lock: Lock, pluginId: string, row: LockPlugin | null): string
-export function bornLock(root: string): Lock
 export function readKitManifest(root: string): Record<string, unknown> | null
 export const KIT_MANIFEST_FORMAT: number
 export function kitManifestProblem(kitManifest: unknown): string | null

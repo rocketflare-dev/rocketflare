@@ -2,22 +2,22 @@
  * Which kit packages' tests this repository runs (docs/CONCEPTS.md §13.6, "The gate in an app").
  *
  * A kit package (`packages/kit-*`, and an installed plugin's `packages/plugin-*`) keeps its tests
- * in `packages/<id>/tests/<kind>/`, and they run in the app's own vitest projects, because the app
- * is the host they drive. Which packages:
+ * in `packages/<id>/tests/<kind>/`. A kit package's run in the package projects over the test
+ * kit's fixture app (`fixture`, below); a plugin package's in the app's own vitest projects
+ * (`collected`). Which packages:
  *
  * - in the kit repository (`.rocketflare.json` `app` is null), every package;
  * - in an app, none by default, an edited one included: a package's tests prove the kit's code
  *   over the kit's app, and ran when the kit released them. An edit the app makes (`kit:verify`
- *   lists the package: a file edited, added, removed or held, a Markdown file aside) is said on
+ *   lists the package: a file edited, added or removed, a Markdown file aside) is said on
  *   every run with the command that runs its tests, never collected by the gate. The app's gate
  *   runs its own tests and the kit checks (the always tier, below);
  * - `pnpm test --kit <id>[,<id>…]|all` (or `TEST_KIT_PACKAGES`, the same switch) adds packages for
- *   one run: a person or an agent checking an edited package against this app, and `/rf-upgrade`
- *   after an upgrade merged a release into one. Their host tests run over this app (the checkout),
- *   so a test of a unit the app removed or a default it changed can fail: each failure is judged
- *   (the intended change, or a bug), never a gate failure;
+ *   one run: a person or an agent checking an edited package, and `/rf-upgrade` after an upgrade
+ *   merged a release into one. Each failure is judged (the intended change, or a bug), never a
+ *   gate failure;
  * - a plugin package the app wrote itself (`classifyPluginFolders`' `appOwned`: no release
- *   manifest and no lock row, or a converted one `.rocketflare.json` records as the app's) is not
+ *   manifest, or a converted one `.rocketflare.json` records as the app's) is not
  *   in the tiers: it is the app's code, so Biome lints it, and its tests are the app's own: always
  *   collected and typechecked (`own`), like a domain's.
  *
@@ -43,6 +43,30 @@ import {
   sealedPackageFolders,
 } from '../upgrade/release-manifest.mjs'
 import { editedPackageIds, verifyTree } from '../upgrade/verify-lib.mjs'
+
+/**
+ * The kit packages whose tests run over the test kit's fixture app
+ * (`packages/kit-testkit/kit-app/`, a snapshot of the kit's own scaffold) in the
+ * package projects (`packages/kit-testkit/src/setup/pkg-vitest.config.ts`), never over the
+ * checkout's app: every kit package but kit-evals, whose tests name no app module and run in the
+ * evals' own unit project.
+ */
+export const FIXTURE_APP_PACKAGES = Object.freeze([
+  'kit-agents',
+  'kit-ai',
+  'kit-cli',
+  'kit-contracts',
+  'kit-core',
+  'kit-mcp',
+  'kit-platform-cloudflare',
+  'kit-sdk',
+  'kit-testkit',
+  'kit-tools',
+  'kit-ui',
+])
+
+/** Whether `id`'s tests run over the fixture app rather than the checkout's app. */
+export const runsOverFixtureApp = id => FIXTURE_APP_PACKAGES.includes(id)
 
 /** The variable that adds kit packages' tests to one run: a comma list of ids, or `all`. */
 export const KIT_TESTS_ENV = 'TEST_KIT_PACKAGES'
@@ -87,18 +111,28 @@ const MANIFEST_FILE = '.rocketflare.json'
 
 /**
  * The programs that typecheck package tests, and the test kinds each holds. Every package test is
- * in exactly one: the web app's projects run `api`, `ui` and `config`; the cli's `cli`; the eval
- * app's `evals`. A config that does not exist (an app without a cli) is skipped.
+ * in exactly one: a package that runs over the fixture app (`FIXTURE_APP_PACKAGES`) in the fixture
+ * app's program (`over: 'fixture'`), under the fixture's type registry, never the app's, so no
+ * choice an app makes (its units, roles, prompts, bindings, removed examples) reaches them; any
+ * other package's `api`, `ui` and `config` in the web app's, its `cli` in the cli's (`over: 'app'`);
+ * `evals` in the eval app's. The fixture app's program always holds the fixture itself, in the kit
+ * and in every app. A config that does not exist (an app without a cli) is skipped.
  */
 export const TYPECHECK_PROGRAMS = Object.freeze([
   Object.freeze({
     config: 'apps/web/tsconfig.json',
     kinds: Object.freeze(['api', 'ui', 'config']),
+    over: 'app',
     // The kit checks (`ALWAYS_PACKAGE`'s `checks/`) run in the web projects, in the kit and in
     // every app, so this program typechecks them everywhere.
     always: true,
   }),
-  Object.freeze({ config: 'apps/cli/tsconfig.json', kinds: Object.freeze(['cli']) }),
+  Object.freeze({
+    config: 'apps/web/tsconfig.kit-app.json',
+    kinds: Object.freeze(['api', 'ui', 'config', 'cli']),
+    over: 'fixture',
+  }),
+  Object.freeze({ config: 'apps/cli/tsconfig.json', kinds: Object.freeze(['cli']), over: 'app' }),
   Object.freeze({ config: 'apps/evals/tsconfig.json', kinds: Object.freeze(['evals']) }),
 ])
 
@@ -186,6 +220,7 @@ export function readManifestFile(root) {
  *   forced: string[],
  *   edited: string[],
  *   collected: string[],
+ *   fixture: string[],
  *   skipped: string[],
  *   variable: string | null,
  *   always: AlwaysDir[],
@@ -195,7 +230,9 @@ export function readManifestFile(root) {
  *   `packages` every kit package and installed plugin package; `own` the app's own plugin
  *   packages (none in the kit, where every package is in `packages`); `forced` those the variable
  *   added; `edited` those `kit:verify` lists an edit to (said, never collected for it);
- *   `collected` whose tests this run collects (the asked for, and the app's own always); `skipped` not
+ *   `collected` whose tests the app's projects collect (the asked for, and the app's own always);
+ *   `fixture` whose tests the package projects collect, over the test kit's fixture app
+ *   ({@link FIXTURE_APP_PACKAGES}: every listed package in the kit, the asked for in an app); `skipped` not
  *   collected; `variable` the name the request was read from, null for none; `always` the kit
  *   checks' folders every run collects, in the kit and in every app (never `TEST_KIT_PACKAGES`'s
  *   business); `platform` the platform factory `src/kit.ts` calls when it is not the kit's
@@ -233,7 +270,8 @@ export function testTiers(root, options = {}) {
       own: [],
       forced: [],
       edited: [],
-      collected: [...packages],
+      collected: packages.filter(id => !runsOverFixtureApp(id)),
+      fixture: packages.filter(runsOverFixtureApp),
       skipped: [],
       variable: null,
       always,
@@ -246,7 +284,8 @@ export function testTiers(root, options = {}) {
   const report = options.manifest === undefined ? verifyTree(path.resolve(root)) : null
   const edited = report ? editedPackageIds(report).filter(id => packages.includes(id)) : []
   // An edited package's tests are not collected (CONCEPTS §13.6): they are asked for.
-  const collected = [...new Set([...forced, ...own])].sort()
+  const collected = [...new Set([...forced.filter(id => !runsOverFixtureApp(id)), ...own])].sort()
+  const fixture = forced.filter(runsOverFixtureApp)
   return {
     repository: 'app',
     packages,
@@ -254,7 +293,8 @@ export function testTiers(root, options = {}) {
     forced,
     edited,
     collected,
-    skipped: packages.filter(id => !collected.includes(id)),
+    fixture,
+    skipped: packages.filter(id => !collected.includes(id) && !fixture.includes(id)),
     variable: forced.length > 0 ? KIT_TESTS_ENV : null,
     always,
     platform,
@@ -332,7 +372,7 @@ export function alwaysDirs(root, kind, tiers = testTiers(root)) {
     .filter(dir => existsSync(dir))
 }
 
-/** The edited, added, removed or held files of a check's code in a `kit:verify` report. */
+/** The edited, added or removed files of a check's code in a `kit:verify` report. */
 function checkCodeEdits(report) {
   return (report.packages ?? [])
     .flatMap(p => p.differences ?? [])
@@ -499,7 +539,15 @@ export function tiersLine(tiers) {
     ? `; the ${tiers.skipped.length} other packages' are not (${how})`
     : ''
   const also = own ? `, and the app's own (${own})` : ''
-  return `package tests: ${tiers.forced.join(', ')} collected (${KIT_TESTS_FLAG} / ${KIT_TESTS_ENV})${also}, over this app${rest}${editedNote}`
+  // A kit package's tests run over the test kit's fixture app, never this app's composition.
+  const overFixture = tiers.fixture ?? []
+  const where =
+    overFixture.length === 0
+      ? 'over this app'
+      : overFixture.length === tiers.forced.length
+        ? "over the test kit's fixture app"
+        : `over this app (${overFixture.join(', ')} over the test kit's fixture app)`
+  return `package tests: ${tiers.forced.join(', ')} collected (${KIT_TESTS_FLAG} / ${KIT_TESTS_ENV})${also}, ${where}${rest}${editedNote}`
 }
 
 /**
@@ -511,6 +559,19 @@ export function tiersLine(tiers) {
  */
 export function packageTestDirs(root, kind, tiers = testTiers(root)) {
   return tiers.collected
+    .map(id => path.join(path.resolve(root), 'packages', id, 'tests', kind))
+    .filter(dir => existsSync(dir))
+}
+
+/**
+ * The folders of one kind of test the package projects collect, over the test kit's fixture app:
+ * `packages/<id>/tests/<kind>` for each of `tiers.fixture` that has one, absolute, in package order.
+ * @param {string} root
+ * @param {string} kind `api`, `ui`, `config`, `cli`, `evals`
+ * @param {TestTiers} [tiers]
+ */
+export function fixtureTestDirs(root, kind, tiers = testTiers(root)) {
+  return (tiers.fixture ?? [])
     .map(id => path.join(path.resolve(root), 'packages', id, 'tests', kind))
     .filter(dir => existsSync(dir))
 }
@@ -536,9 +597,10 @@ function writtenPackages(tiers) {
 
 /**
  * The package-test entries one tsconfig's `include` holds. In the kit, one glob per kind over
- * every package; in an app, none.
+ * every package (a program with `over` takes the packages on its side only: a glob where every
+ * package of the prefix with tests of the kind is, else each one by name); in an app, none.
  * @param {string} root
- * @param {{ config: string, kinds: readonly string[] }} program
+ * @param {{ config: string, kinds: readonly string[], over?: 'app' | 'fixture', always?: boolean }} program
  * @param {TestTiers} tiers
  * @param {(id: string, kind: string) => boolean} [hasTests] whether a package has tests of a kind
  *   (default: its folder under `root`; the upgrader asks across a release tree and the app)
@@ -552,20 +614,40 @@ export function typecheckIncludes(root, program, tiers, hasTests = undefined) {
     program.always && tiers.packages.includes(ALWAYS_PACKAGE)
       ? [at(`${ALWAYS_PACKAGE}/checks/**/*`)]
       : []
+  // Whether a package's tests are this program's: a side's, or every one when it names none.
+  const ours = id => program.over == null || (program.over === 'fixture') === runsOverFixtureApp(id)
   if (tiers.repository === 'kit') {
     // One glob per kind and package kind present (`kit-*`, and `plugin-*` once the kit vendors one).
     const prefixes = Object.values(PACKAGE_KINDS).filter(prefix =>
       tiers.packages.some(id => id.startsWith(prefix))
     )
+    if (program.over == null) {
+      return [
+        ...prefixes.flatMap(prefix =>
+          program.kinds.map(kind => at(`${prefix}*/tests/${kind}/**/*`))
+        ),
+        ...always,
+      ]
+    }
     return [
-      ...prefixes.flatMap(prefix => program.kinds.map(kind => at(`${prefix}*/tests/${kind}/**/*`))),
+      ...prefixes.flatMap(prefix =>
+        program.kinds.flatMap(kind => {
+          const all = tiers.packages.filter(id => id.startsWith(prefix) && has(id, kind))
+          const mine = all.filter(ours)
+          if (mine.length === 0) return []
+          if (mine.length === all.length) return [at(`${prefix}*/tests/${kind}/**/*`)]
+          return mine.map(id => at(`${id}/tests/${kind}/**/*`))
+        })
+      ),
       ...always,
     ]
   }
   return [
-    ...writtenPackages(tiers).flatMap(id =>
-      program.kinds.filter(kind => has(id, kind)).map(kind => at(`${id}/tests/${kind}/**/*`))
-    ),
+    ...writtenPackages(tiers)
+      .filter(ours)
+      .flatMap(id =>
+        program.kinds.filter(kind => has(id, kind)).map(kind => at(`${id}/tests/${kind}/**/*`))
+      ),
     ...always,
   ]
 }

@@ -9,6 +9,16 @@
  */
 
 import {
+  type AgentRunRow,
+  agentRunEvents,
+  agentRuns,
+  apiKeys,
+  tenants,
+  tenantUsers,
+  userSessions,
+  users,
+} from '@kit-app/db/schema'
+import {
   bearerHeader,
   createTestApiKey,
   createTestSession,
@@ -22,16 +32,6 @@ import { FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agent
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import {
-  type AgentRunRow,
-  agentRunEvents,
-  agentRuns,
-  apiKeys,
-  tenants,
-  tenantUsers,
-  userSessions,
-  users,
-} from '@/db/schema'
 import {
   RUN_STREAM_RECHECK_MS,
   type RunStreamSink,

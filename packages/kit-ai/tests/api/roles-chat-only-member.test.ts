@@ -15,6 +15,9 @@
  * `read Document` — asserted at the end.
  */
 
+import { createApp } from '@kit-app/api/index'
+import { agentRuns } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import type { AgentKey } from '@rocketflare/kit-contracts/registry/agents'
 import {
@@ -41,9 +44,6 @@ import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixture
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq, inArray } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { createApp } from '@/api/index'
-import { agentRuns } from '@/db/schema'
-import { kit } from '@/kit'
 import { documents } from '../../src/schema'
 
 const db = setupTestDatabase()

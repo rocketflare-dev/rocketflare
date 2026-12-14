@@ -5,6 +5,10 @@
  * its Workflow reaches it, with no model call; and suspending ends the runs nothing is executing.
  */
 
+import { AGENTS, agentDirectory } from '@kit-app/api/services/agents/registry'
+import { loadConfig } from '@kit-app/config'
+import { agentRuns, tenants } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import { createAgentRunWorkflow } from '@rocketflare/kit-platform-cloudflare/agent-run'
@@ -27,10 +31,6 @@ import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixture
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { agentRuns, tenants } from '@/db/schema'
-import { kit } from '@/kit'
 import { enqueueRun, enqueueRunBatch, getRun, listEvents } from '../../../src/runs/internal/runs'
 
 /** The app's Workflow class, declared as `worker.ts` declares it. */

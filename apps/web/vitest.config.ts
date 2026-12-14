@@ -115,10 +115,10 @@ const KIT_ONLY_API_DIR = path.join(KIT_ONLY_DIR, 'api')
 /**
  * A plugin keeps its tests inside its own directory — `src/plugins/<id>/tests/{api,ui,config}` —
  * so that installing or removing one moves its tests with it and never touches `tests/`; a kit
- * package keeps its own in `packages/<id>/tests/{api,ui,config}`, run here because the app is the
- * host its tests drive. `testDirs` lists the app's directory, every plugin's, every domain's and
- * each collected package's (every package in the kit; in an app, the ones a run asks for
- * with `pnpm test --kit` or `TEST_KIT_PACKAGES`: kit-tools' `gate/test-tiers`) and the kit checks of the kind
+ * package's own run over the test kit's fixture app, never here
+ * (`packages/kit-testkit/src/setup/pkg-vitest.config.ts`). `testDirs` lists the app's directory,
+ * every plugin's, every domain's and each collected plugin package's (in an app, the ones a run
+ * asks for with `pnpm test --kit`: kit-tools' `gate/test-tiers`) and the kit checks of the kind
  * (`packages/kit-testkit/checks/<kind>`, the always tier, collected in the kit and every app), the
  * same list the isolation contract test walks, because the `// @vitest-isolate` marker decides
  * which api project a file joins.
@@ -153,7 +153,7 @@ function splitTestFiles(kind: 'ui' | 'config', isolated: boolean): string[] {
 }
 
 /**
- * Last in every project's `setupFiles`: a kit package's test runs under the kit's default role
+ * Last in every project's `setupFiles`: a plugin package's test runs under the kit's default role
  * matrix, an app's own under the app's (`packages/kit-testkit/src/setup/kit-roles.ts`).
  */
 const KIT_ROLES_SETUP = '../../packages/kit-testkit/src/setup/kit-roles.ts'

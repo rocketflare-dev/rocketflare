@@ -7,7 +7,7 @@
  * (undici rejects status 101); `wrangler dev` proves it.
  */
 
-import type { RealtimeEvent } from '@rocketflare/shared/realtime'
+import type { RealtimeEvent } from '@kit-app/shared/realtime'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { HUB_HEADERS } from '../../src/internal/hub-headers'
 import { createNotificationsHub } from '../../src/notifications-hub'

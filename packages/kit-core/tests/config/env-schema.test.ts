@@ -1,5 +1,4 @@
-import { describe, expect, it } from 'vitest'
-import { BRAND } from '@/brand'
+import { BRAND } from '@kit-app/brand'
 import {
   ConfigError,
   configuredOAuthProviders,
@@ -9,7 +8,8 @@ import {
   isOidcOnly,
   loadConfig,
   oauthRedirectUri,
-} from '@/config'
+} from '@kit-app/config'
+import { describe, expect, it } from 'vitest'
 import { RecordingMailer } from '../../src/testing/internal/email'
 
 const base = {

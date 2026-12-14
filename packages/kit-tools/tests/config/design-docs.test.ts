@@ -3,19 +3,13 @@
  * tokens with `docs/design/brand.css` layered on, its `--check`, `--contrast` and `--apply-brand`.
  *
  * The CLI runs as a child process against a throwaway checkout in the OS temp directory holding
- * copies of this checkout's token files and logo, so a copy's own palette is what is exercised. The
- * renderer and the sanitiser are also called directly for the untrusted-input cases. No network.
+ * the kit's look (`fixtures/kit-look/`, held to the kit's own files by a kit-only test) and a logo,
+ * never the token files of the checkout it runs in. The renderer and the sanitiser are also called
+ * directly for the untrusted-input cases. No network. That `pnpm design:docs` resolves from the
+ * workspace root is kit-only: `apps/web/tests/kit-only/kit-tools/design-docs.test.ts`.
  */
-import { execFileSync, spawnSync } from 'node:child_process'
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -25,22 +19,24 @@ import { themeTokens } from '../../src/design/internal/contrast.mjs'
 import { renderMarkdown } from '../../src/design/markdown-lite.mjs'
 import { sanitizeSvg } from '../../src/design/svg-sanitize.mjs'
 import { readKitFile } from '../../src/repository/kit-files.mjs'
-import { readKitLook } from './fixtures/kit-look'
+import { type KitLookPath, readKitLook } from './fixtures/kit-look'
 
-const REPO = path.resolve(__dirname, '../../../..')
-const SCRIPT = path.join(REPO, 'packages/kit-tools/bin/design-docs.mjs')
-const COPIED = [
+const SCRIPT = path.resolve(__dirname, '../../bin/design-docs.mjs')
+const COPIED: KitLookPath[] = [
   'apps/web/src/shared/theme-tokens.css',
   'apps/web/src/ui/theme.css',
   'apps/web/src/ui/index.html',
-  'apps/web/src/ui/public/logo.svg',
 ]
+const LOGO = 'apps/web/src/ui/public/logo.svg'
+/** A logo of the throwaway checkout: the pages carry it as it is. */
+const LOGO_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="#3B82C4"/></svg>\n'
 
-/** This checkout's own token values, per theme: what the copied files start from. */
+/** The look's own token values, per theme: what the written files start from. */
 const ownTokens = () =>
   themeTokens(
     COPIED.slice(0, 2)
-      .map(rel => readFileSync(path.join(REPO, rel), 'utf8'))
+      .map(rel => readKitLook(rel))
       .join('\n')
   )
 const reEscape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -59,8 +55,10 @@ beforeEach(() => {
   root = mkdtempSync(path.join(tmpdir(), 'design-docs-'))
   for (const rel of COPIED) {
     mkdirSync(path.dirname(path.join(root, rel)), { recursive: true })
-    copyFileSync(path.join(REPO, rel), path.join(root, rel))
+    writeFileSync(path.join(root, rel), readKitLook(rel))
   }
+  mkdirSync(path.dirname(path.join(root, LOGO)), { recursive: true })
+  writeFileSync(path.join(root, LOGO), LOGO_SVG)
 })
 afterEach(() => rmSync(root, { recursive: true, force: true }))
 
@@ -85,9 +83,7 @@ describe('pages', () => {
     expect(rail).toEqual(['index.html', '02-shape.html', 'notes.html'])
     expect(readFileSync(html('notes.html'), 'utf8')).toContain('<h1>Notes</h1>')
     expect(existsSync(html('styles.css'))).toBe(true)
-    expect(readFileSync(html('logo.svg'), 'utf8')).toBe(
-      readFileSync(path.join(REPO, 'apps/web/src/ui/public/logo.svg'), 'utf8')
-    )
+    expect(readFileSync(html('logo.svg'), 'utf8')).toBe(LOGO_SVG)
   })
 
   it('rewrites a link to another design file to its page, keeping the fragment', () => {
@@ -297,7 +293,7 @@ describe('--contrast', () => {
     const alias = (navy: string) =>
       writeFileSync(
         theme,
-        `${readFileSync(path.join(REPO, 'apps/web/src/ui/theme.css'), 'utf8')}
+        `${readKitLook('apps/web/src/ui/theme.css')}
 :root { --my-navy: ${navy}; }
 [data-theme="${own.light.name}"] { --rail-surface: var(--my-navy); }
 `
@@ -368,13 +364,5 @@ describe('output', () => {
     const r = run()
     expect(r.status).toBe(2)
     expect(r.stderr).toMatch(/no docs\/design\/\*\.md/)
-  })
-
-  it('resolves from the workspace root as `pnpm design:docs`', () => {
-    const pkg = JSON.parse(readFileSync(path.join(REPO, 'package.json'), 'utf8'))
-    expect(pkg.scripts['design:docs']).toBe('node packages/kit-tools/bin/design-docs.mjs')
-    expect(execFileSync(process.execPath, [SCRIPT, '--help'], { encoding: 'utf8' })).toMatch(
-      /--contrast/
-    )
   })
 })

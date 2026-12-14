@@ -8,6 +8,7 @@
  * after it commits; a refused one sends nothing.
  */
 
+import { contracts } from '@kit-app/shared/contracts'
 import type {
   EntityActionResponse,
   EntityCard,
@@ -41,7 +42,6 @@ import {
   seedFact,
 } from '@rocketflare/kit-testkit/fixtures/knowledge-facts'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { contracts } from '@rocketflare/shared/contracts'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { knowledgeEntities, knowledgeFacts } from '../../src/schema'

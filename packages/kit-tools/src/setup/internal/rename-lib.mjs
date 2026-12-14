@@ -58,8 +58,8 @@ export const KIT = Object.freeze({
    * name in a renamed app.
    *
    * `.rocketflare.json` is deliberately not renamed — it describes the KIT, and a fixed path is
-   * what lets `kit:upgrade` and `pnpm plugin` find it (D27, D31). Its sidecar and the lock file
-   * (`.rocketflare.lock.json`, which the sealed `kit:verify` reads) follow it, and
+   * what lets `kit:upgrade` and `pnpm plugin` find it (D27, D31). Its sidecar and the retired lock
+   * file (`.rocketflare.lock.json`, which the upgrade from 1.0–1.5 reads once) follow it, and
    * `rocketflare-plugin.json` is the ECOSYSTEM's filename, identical in every plugin repository.
    * Without these three, a copy renamed to `acme` looked for `.acme.json`, `.gitignore` stopped
    * ignoring the sidecar, and an app could never install any plugin at all.
@@ -359,7 +359,7 @@ export const EXCLUDED_PATHS = Object.freeze([
  * Excluded whole directories, matched by prefix. `docs/upgrades/` holds the kit's release notes —
  * an app accumulates them verbatim as a record of what it has absorbed, so they keep talking about
  * the kit's names. `.claude/skills/rf-upgrade/` drives the tool and names its files literally.
- * `apps/web/tests/kit-only/` is the kit's OWN tests (`kitOnly` in `.rocketflare.json`): they assert
+ * `apps/web/tests/kit-only/` is the kit's OWN tests (`kitOnly` in `packages/kit-tools/kit.json`): they assert
  * on the kit's token strings, and `packages/kit-tools/bin/rename.mjs` deletes them before the pass anyway.
  */
 export const EXCLUDED_PREFIXES = Object.freeze([
@@ -580,7 +580,6 @@ export function restartAppVersion(packageJson, kitVersion) {
 
 export const USAGE = `usage: node packages/kit-tools/bin/rename.mjs [--dry-run] [--force] [--skip-install]
                               [--domain <apex>] [--colour <#hex|hue>] <slug> ["Display Name"]
-       node packages/kit-tools/bin/rename.mjs --lock
 
   <slug>            lowercase, digits, hyphens (my-app); becomes @<slug>/*, the worker, bin
   "Display Name"    what people see (APP_NAME, titles); default: Title Case of the slug
@@ -589,8 +588,7 @@ export const USAGE = `usage: node packages/kit-tools/bin/rename.mjs [--dry-run] 
   --dry-run         print the table of replacements per file and change nothing
   --force           run on a dirty git tree (commit or stash first, normally)
   --skip-install    do not run pnpm install / biome at the end (offline; run them yourself)
-  --lock            after --skip-install, once install and lint:fix have run: write the lock
-                    file (.rocketflare.lock.json) the rename otherwise writes as its last step
+  --lock            accepted for older scripts, and does nothing: a copy keeps no lock file
 
 exit 0 ok · 1 error · 2 usage`
 

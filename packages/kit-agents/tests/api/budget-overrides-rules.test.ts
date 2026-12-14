@@ -11,6 +11,9 @@
  * - a change and its audit row commit together; the activity row goes through the caller's `defer`.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { activityEvents, auditEvents, budgetOverrides } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import type { Database } from '@rocketflare/kit-core/db/client'
 import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
 import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
@@ -25,9 +28,6 @@ import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { stubAgentDirectory } from '@rocketflare/kit-testkit/internal/agent-directory'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { activityEvents, auditEvents, budgetOverrides } from '@/db/schema'
-import { kit } from '@/kit'
 import {
   budgetOverviewAs,
   removeBudgetOverrideAs,

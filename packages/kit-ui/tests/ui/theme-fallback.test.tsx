@@ -21,7 +21,7 @@ const getInitialTheme = () =>
     window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false
   )
 const THEME_INIT = readFileSync(
-  path.resolve(__dirname, '../../../../apps/web/src/ui/public/assets/theme-init.js'),
+  path.resolve(__dirname, '../../../kit-testkit/kit-app/web/src/ui/public/assets/theme-init.js'),
   'utf8'
 )
 

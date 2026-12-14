@@ -16,6 +16,8 @@
  * Fixture plugins, not installed ones: `acme` claims `@acme-sso.test`, `scim` claims nothing.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { type Tenant, tenantUsers, userSessions, users } from '@kit-app/db/schema'
 import {
   createTestEnv,
   type TestEnv,
@@ -38,8 +40,6 @@ import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import { type Tenant, tenantUsers, userSessions, users } from '@/db/schema'
 import { configMiddleware } from '../../src/http/middleware/config'
 import { contractsMiddleware } from '../../src/http/middleware/contracts'
 import { errorHandler } from '../../src/http/middleware/error-handler'
@@ -68,7 +68,7 @@ const SSO_FIXTURES = vi.hoisted(() => [
   },
 ])
 
-vi.mock('@/units/sso', async () => {
+vi.mock('@kit-app/units/sso', async () => {
   const { evaluateSsoPolicyForAll } = await import('../../src/identity/sign-in/sso-policy')
   return {
     ssoDecisionFor: (db: any, cfg: any, emails: any, logger: any) =>

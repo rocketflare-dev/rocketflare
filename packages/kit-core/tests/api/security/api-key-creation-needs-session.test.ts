@@ -5,6 +5,8 @@
  * rewritten route cannot skip the check. A session cookie still creates keys.
  */
 
+import { apiKeys } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import {
   bearerHeader,
   createTestApiKey,
@@ -16,8 +18,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { apiKeys } from '@/db/schema'
-import { kit } from '@/kit'
 import { createApiKeyAs } from '../../../src/identity/api-keys/api-key-admin'
 import { buildAbility } from '../../../src/permissions/internal/abilities'
 

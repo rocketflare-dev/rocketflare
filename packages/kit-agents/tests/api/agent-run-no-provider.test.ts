@@ -10,6 +10,10 @@
  *   exclusive slot free for the next run — and nothing after its first model use runs.
  */
 
+import { AGENTS, agentDirectory } from '@kit-app/api/services/agents/registry'
+import { loadConfig } from '@kit-app/config'
+import { agentRunEffects, aiSpans, aiUsage, auditEvents } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import { AiNotConfiguredError } from '@rocketflare/kit-ai/models/internal/errors'
 import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import { createAgentRunWorkflow } from '@rocketflare/kit-platform-cloudflare/agent-run'
@@ -28,10 +32,6 @@ import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { agentRunEffects, aiSpans, aiUsage, auditEvents } from '@/db/schema'
-import { kit } from '@/kit'
 import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
 import { enqueueRun, getRun, listEvents, runOnce } from '../../src/runs/internal/runs'
 import { runTimeline } from '../../src/runs/timeline'

@@ -2,6 +2,8 @@
  * `/api/keys`: admin+ list/create/revoke; plaintext once; soft revoke; tenant isolation.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { apiKeys } from '@kit-app/db/schema'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   bearerHeader,
@@ -15,8 +17,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { apiKeys } from '@/db/schema'
 import { API_KEY_HANDLE_CHARS, apiKeyPrefix } from '../../src/crypto/internal/hash'
 
 /** The app's key prefix (its slug, snake-cased, then `_`): the slug is the app's, not this package's. */

@@ -22,7 +22,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import rawManifest from '../../../../.rocketflare.json'
+import { readTreeManifest } from '../../../../packages/kit-tools/src/repository/internal/kit-lists.mjs'
 
 interface Surface {
   id: string
@@ -34,7 +34,8 @@ interface Surface {
 }
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
-const surfaces = (rawManifest as unknown as { surfaces: Surface[] }).surfaces
+// The kit's surfaces (`packages/kit-tools/kit.json`) with the installed plugins'.
+const surfaces = (readTreeManifest(REPO_ROOT) as unknown as { surfaces: Surface[] }).surfaces
 // A kept example (`remove.keep`: the demo seed, the threat model) is never removed, so no test can
 // be stranded by its removal.
 const examples = surfaces.filter(s => s.kind === 'example' && !s.remove?.keep)

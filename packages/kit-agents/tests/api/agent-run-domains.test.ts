@@ -9,11 +9,14 @@
  * - a group granted `admin` of a unit sees THAT unit's runs (list, read, stats, Home, cancel) and
  *   no other unit's; a `member` grant reveals nothing;
  * - the tenant predicate is never replaced: a grant never reaches another tenant's runs;
- * - the migration's backfill maps `<unit>.<name>` keys to the unit and leaves the rest `core`.
+ *
+ * The migration's backfill (`<unit>.<name>` keys to the unit, the rest `core`) reads the checkout's
+ * migrations: `apps/web/tests/kit-only/api/run-domain-backfill.test.ts`.
  */
 
-import { readdirSync, readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
+import { unitOfAgent } from '@kit-app/api/services/agents/registry'
+import { agentRuns, domainGrants, groupMembers, groups, groupTypes } from '@kit-app/db/schema'
+import { agentRunSchema, agentStatsResponseSchema } from '@kit-app/shared/ai/agents'
 import { conversations } from '@rocketflare/kit-ai/schema'
 import { conversationSchema } from '@rocketflare/kit-contracts/ai/chat'
 import { paginatedResponse } from '@rocketflare/kit-contracts/pagination'
@@ -28,12 +31,8 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import type { AgentKey } from '@rocketflare/shared/ai/agents'
-import { agentRunSchema, agentStatsResponseSchema } from '@rocketflare/shared/ai/agents'
-import { eq, inArray, sql } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { unitOfAgent } from '@/api/services/agents/registry'
-import { agentRuns, domainGrants, groupMembers, groups, groupTypes } from '@/db/schema'
 
 const db = setupTestDatabase()
 const agentRunListResponseSchema = paginatedResponse(agentRunSchema)
@@ -224,45 +223,5 @@ describe('who sees a run', () => {
 
     expect(await listIds(unitAdmin.cookie)).toEqual([])
     expect(await statusOf(unitAdmin.cookie, foreign)).toBe(404)
-  })
-})
-
-const BACKFILL = 'UPDATE "agent_runs" SET "domain" = split_part('
-
-describe('the migration backfill', () => {
-  it("maps a '<unit>.<name>' key to the unit and leaves every other row core", async () => {
-    // Found by its text, not by file name: a copy never takes the kit's migration files, it
-    // generates its own and hand-ports this statement into it (`docs/upgrades/`, run-domain).
-    const dir = fileURLToPath(new URL('../../../../apps/web/migrations/', import.meta.url))
-    const update = readdirSync(dir)
-      .filter(name => name.endsWith('.sql'))
-      .sort()
-      .flatMap(name => readFileSync(`${dir}${name}`, 'utf8').split('\n'))
-      .find(line => line.startsWith(BACKFILL))
-    expect(
-      update,
-      `no migration carries the run-domain backfill (a line starting ${BACKFILL}): hand-port it from the kit's 0040_kit-run-domain.sql`
-    ).toBeDefined()
-
-    const o = await org()
-    const keys = ['acme-hr.leave-review', 'plain-key', 'acme-crm.refresh']
-    const rows = await db
-      .insert(agentRuns)
-      .values(keys.map(key => ({ tenantId: o.tenantId, agentKey: key as AgentKey, input: {} })))
-      .returning({ id: agentRuns.id })
-    const ids = rows.map(r => r.id)
-    // The statement as shipped, narrowed to these rows so the shared database is untouched.
-    await db.execute(
-      sql.raw(`${update?.replace(/;$/, '')} AND "id" IN (${ids.map(id => `'${id}'`).join(', ')})`)
-    )
-    const after = await db
-      .select({ agentKey: agentRuns.agentKey, domain: agentRuns.domain })
-      .from(agentRuns)
-      .where(inArray(agentRuns.id, ids))
-    expect(Object.fromEntries(after.map(r => [r.agentKey, r.domain]))).toEqual({
-      'acme-hr.leave-review': 'acme-hr',
-      'plain-key': 'core',
-      'acme-crm.refresh': 'acme-crm',
-    })
   })
 })

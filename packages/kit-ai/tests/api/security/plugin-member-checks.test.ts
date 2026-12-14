@@ -7,6 +7,9 @@
  * the `can` it is handed.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { tenants, tenantUsers, users } from '@kit-app/db/schema'
+import type { AnyServerPlugin } from '@kit-app/plugins/server'
 import { accessScopeForUser } from '@rocketflare/kit-core/permissions/internal/access'
 import { PUBLIC_ACTOR } from '@rocketflare/kit-core/permissions/internal/actor'
 import {
@@ -31,9 +34,6 @@ import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { tenants, tenantUsers, users } from '@/db/schema'
-import type { AnyServerPlugin } from '@/plugins/server'
 import { buildAgentTools } from '../../../src/knowledge/tools'
 import { overrideResolveChatForTests } from '../../../src/models/internal/resolve'
 

@@ -18,6 +18,11 @@
  *   host once per `run()` and hands them to the body.
  */
 
+import { AGENTS, agentDirectory } from '@kit-app/api/services/agents/registry'
+import { type AppConfig, loadConfig } from '@kit-app/config'
+import { agentRuns } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
+import { AGENT_RESUME_EVENT } from '@kit-app/shared/ai/agents'
 import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
@@ -41,14 +46,9 @@ import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { RecordingRunEngine } from '@rocketflare/kit-testkit/unit'
-import { AGENT_RESUME_EVENT } from '@rocketflare/shared/ai/agents'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { type AppConfig, loadConfig } from '@/config'
-import { agentRuns } from '@/db/schema'
-import { kit } from '@/kit'
 import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
 import { listInterrupts, resolveInterrupt } from '../../src/interrupts/internal/interrupts'
 import {

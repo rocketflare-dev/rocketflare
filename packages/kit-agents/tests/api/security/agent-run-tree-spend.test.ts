@@ -7,15 +7,15 @@
  * An agent's daily cap reads every run of THAT agent in the tenant, and no other.
  */
 
+import { agentDirectory } from '@kit-app/api/services/agents/registry'
+import { loadConfig } from '@kit-app/config'
+import { agentRuns, aiUsage } from '@kit-app/db/schema'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { describe, expect, it, vi } from 'vitest'
-import { agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { agentRuns, aiUsage } from '@/db/schema'
 import {
   AgentBudgetExceededError,
   createRunMeter,

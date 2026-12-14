@@ -19,8 +19,8 @@ A CLI command that fails under `--json` now writes the error envelope to stdout,
 
 ## How to apply
 
-- Take the kit's `apps/cli/src/cli.ts`. Where the app edited it, replace the local `report()` function and its call in `action()` with `reportError(error, { json: globals.json ?? false, debug: Boolean(process.env[ENV.debug]) })`, imported from `@rocketflare/kit-cli/report`, and drop whichever of the `createLogger`, `formatJson` and `CliError` imports nothing else in the file uses.
-- A script that read the old JSON from stderr reads stdout instead: `.code` in place of `.body.code`, `.statusCode` in place of `.body.statusCode`; the exit code is unchanged and stays in `$?`.
+- Take the kit's `apps/cli/src/cli.ts`. Where the app edited it, replace the local `report()` function and its call in `action()` with `reportError(error, { json: globals.json ?? false, debug: Boolean(process.env[ENV.debug]) })`, imported from `@rocketflare/kit-cli/report`, and drop whichever of the `createLogger`, `formatJson` and `CliError` imports nothing else in the file uses. <!-- applies: edited apps/cli/src/cli.ts -->
+- A script that read the old JSON from stderr reads stdout instead: `.code` in place of `.body.code`, `.statusCode` in place of `.body.statusCode`; the exit code is unchanged and stays in `$?`. <!-- applies: info -->
 
 ## Conflicts to expect
 

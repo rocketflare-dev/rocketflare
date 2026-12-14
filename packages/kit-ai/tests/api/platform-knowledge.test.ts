@@ -16,6 +16,7 @@
  *   never shows a platform document; `search_knowledge` shows it only with `platformSources`.
  */
 
+import { loadConfig } from '@kit-app/config'
 import { affected, rows } from '@rocketflare/kit-core/db/client'
 import { APP_ROLE } from '@rocketflare/kit-core/db/internal/rls'
 import { fullAccessScope } from '@rocketflare/kit-core/permissions/internal/access'
@@ -47,7 +48,6 @@ import {
 } from '@rocketflare/kit-testkit/unit'
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
 import { ingestText } from '../../src/knowledge/documents/ingest'
 import { searchChunks } from '../../src/knowledge/internal/retrieval'
 import { getDocumentTool } from '../../src/knowledge/tools/get-document'

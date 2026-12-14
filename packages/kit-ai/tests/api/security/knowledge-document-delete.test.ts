@@ -5,6 +5,7 @@
  * gone upstream (`deleteExternalDocument`).
  */
 
+import { contracts } from '@kit-app/shared/contracts'
 import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
@@ -22,7 +23,6 @@ import {
   seedFact,
 } from '@rocketflare/kit-testkit/fixtures/knowledge-facts'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
-import { contracts } from '@rocketflare/shared/contracts'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { deleteExternalDocument } from '../../../src/knowledge/documents/ingest'

@@ -15,6 +15,8 @@
  * Each tenant case uses one person who belongs to TWO tenants.
  */
 
+import { activityEvents, apiKeys, notifications } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import {
   createTestApiKey,
   createTestTenant,
@@ -24,8 +26,6 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { activityEvents, apiKeys, notifications } from '@/db/schema'
-import { kit } from '@/kit'
 import { listActivity } from '../../src/activity/activity'
 import {
   type ApiKeyCreateDeps,

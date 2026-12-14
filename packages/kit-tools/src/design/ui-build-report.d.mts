@@ -24,7 +24,9 @@ export interface UiViewBudget extends UiBudget {
 
 /**
  * The build's report (`dist/ui-build.json`), and the app's theme list written onto `index.html`
- * in dev and in the build (`src/ui/themes.ts`, `./theme-list.mjs`).
+ * in dev and in the build (`src/ui/themes.ts`, `./theme-list.mjs`). It also dedupes the database
+ * drivers beside the app's own `resolve.dedupe`, and fails a build whose Worker bundles a driver
+ * other than the copy the app resolves (`./driver-dedupe.mjs`).
  */
 export function uiBuildReport(options: {
   webDir: string

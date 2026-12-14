@@ -13,6 +13,8 @@
  *   through the transaction, never the outer handle); the activity row goes through `defer`.
  */
 
+import { activityEvents, auditEvents, autonomyLimits } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import type { Database } from '@rocketflare/kit-core/db/client'
 import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
 import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
@@ -27,8 +29,6 @@ import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { stubAgentDirectory } from '@rocketflare/kit-testkit/internal/agent-directory'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { activityEvents, auditEvents, autonomyLimits } from '@/db/schema'
-import { kit } from '@/kit'
 import type { AnyAgentEntry } from '../../src/definition'
 import { exportAuditAs, recordAudit } from '../../src/governance/audit'
 import { removeAutonomyLimitAs, setAutonomyLimitAs } from '../../src/governance/autonomy-limits'

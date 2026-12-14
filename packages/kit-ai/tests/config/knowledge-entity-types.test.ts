@@ -4,6 +4,7 @@
  * nothing), then the installed set itself, then the shared contract's pure helpers.
  */
 
+import { serverUnits } from '@kit-app/units/server'
 import {
   ENTITY_TYPE_RE,
   entityCardParamSchema,
@@ -20,7 +21,6 @@ import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { pgTable, text, uuid } from 'drizzle-orm/pg-core'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { serverUnits } from '@/units/server'
 import {
   composeEntityTypes,
   type EntityTypeSource,

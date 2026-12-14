@@ -88,9 +88,19 @@ export function envTestDatabaseName(envTestText, env = process.env) {
   }
 }
 
-/** `<base>_<hash>` — `base` is `.env.test`'s database, the hash the checkout's. */
-export function checkoutDatabaseName(base, realPath) {
-  return `${base}_${checkoutHash(realPath)}`
+/**
+ * The suffix of the package tests' database (`<base>_<hash>_kit`): the kit's packages run over the
+ * test kit's fixture app, whose schema and migrations are its own, so it never shares the app's
+ * database (`packages/kit-testkit/src/setup/pkg-vitest.config.ts`).
+ */
+export const KIT_APP_DATABASE_SUFFIX = '_kit'
+
+/**
+ * `<base>_<hash>`, plus `suffix` — `base` is `.env.test`'s database, the hash the checkout's, and
+ * `suffix` empty for the app's suite or {@link KIT_APP_DATABASE_SUFFIX} for the package tests'.
+ */
+export function checkoutDatabaseName(base, realPath, suffix = '') {
+  return `${base}_${checkoutHash(realPath)}${suffix}`
 }
 
 function databaseOf(url) {
@@ -121,7 +131,9 @@ export function rewriteDatabaseUrl(url, base, name) {
  * null when nothing was rewritten (a remote target, no `.env.test`, a URL naming another database).
  * A local or remote URL naming another database also sets `TEST_DATABASE_GIVEN` to its name.
  * @param {Record<string, string | undefined>} env
- * @param {{ root?: string, envTestText?: string }} [options]
+ * `options.suffix` names the package tests' database instead ({@link KIT_APP_DATABASE_SUFFIX}), and
+ * is recorded in `TEST_DATABASE_SUFFIX` for the global setup that creates it.
+ * @param {{ root?: string, envTestText?: string, suffix?: string }} [options]
  */
 export function applyCheckoutDatabase(env, options = {}) {
   if (env.TEST_DATABASE_EPHEMERAL === '1' || env.TEST_DATABASE_BRANCH) return null
@@ -139,7 +151,8 @@ export function applyCheckoutDatabase(env, options = {}) {
   const base = envTestDatabaseName(text)
   if (!base) return null
   const realPath = checkoutPath(options.root ?? CHECKOUT_ROOT)
-  const name = checkoutDatabaseName(base, realPath)
+  const suffix = options.suffix ?? ''
+  const name = checkoutDatabaseName(base, realPath, suffix)
   // Idempotent: a URL already naming this checkout's database (a child process of a run that
   // rewrote it) counts as chosen.
   const url = rewriteDatabaseUrl(env.DATABASE_URL, base, name)
@@ -150,6 +163,8 @@ export function applyCheckoutDatabase(env, options = {}) {
     return null
   }
   delete env.TEST_DATABASE_GIVEN
+  if (suffix) env.TEST_DATABASE_SUFFIX = suffix
+  else delete env.TEST_DATABASE_SUFFIX
   env.DATABASE_URL = url
   if (env.APP_DATABASE_URL) {
     env.APP_DATABASE_URL = rewriteDatabaseUrl(env.APP_DATABASE_URL, base, name)

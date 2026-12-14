@@ -1,15 +1,15 @@
 /**
- * The release manifest and the lock file: the two records `pnpm kit:verify` reads, and the one
- * place their formats, their hash rule and their file rules are written down.
+ * The release manifest: the one place its format, its hash rule and its file rules are written
+ * down. `pnpm kit:verify` and `pnpm kit:upgrade` read it.
  *
  * - **The release manifest**, `packages/kit-tools/release.json`: every file of every sealed package
  *   as the kit shipped it (one sha256 each), each package's digest, and the third-party versions
  *   each package was tested with (from `pnpm-lock.yaml`). It ships inside kit-tools, so it is
  *   available offline and swapped whole by an upgrade. It does not list itself.
- * - **The lock file**, `.rocketflare.lock.json` (a copy only; the kit repository has none): the
- *   manifest's own hash, every package's digest as shipped, the hash of every scaffold file as the
- *   copy was born or last upgraded, and the package files an upgrade held. Written by the rename
- *   and `kit:upgrade`; `pnpm plugin add|upgrade|remove` rewrite their plugin's row.
+ * - **No lock.** A copy keeps no record of its own state: an upgrade compares the app with the
+ *   release it is on (`.rocketflare.json` `kit.version`), fetched and verified. The
+ *   `.rocketflare.lock.json` a 1.0–1.5 release wrote is read once, by the upgrade that deletes it
+ *   (`./legacy-lock.mjs`).
  *
  * **The hash rule.** sha256 of a file's bytes as git stores them, as 64 lowercase hex digits. On a
  * checkout git does not rewrite, those are the bytes on disk; a checkout whose line endings git
@@ -25,38 +25,31 @@
  * tracks plus those it would track (untracked and not ignored), or, outside a git checkout, every
  * file found by walking the folder (`WALK_SKIP` left out). Tests, `README.md`, `CLAUDE.md` and
  * `package.json` count like any other file: a copy receives every byte. The manifest itself is the
- * one file left out of its own list; its integrity is the lock's `manifest` hash.
+ * one file left out of its own list; `kit:verify` holds its `kit.version` to `.rocketflare.json`'s.
  *
  * **Plugin packages.** A plugin's engine is a sealed package too, `packages/plugin-<id>/`, released
  * on the plugin's own clock: it carries its own manifest (`packages/plugin-<id>/release.json`, the
- * same format with a `plugin` key, `buildPluginRelease`), and the lock records each installed one
- * under `plugins` (`pluginLockRow`), apart from the kit's `packages` half, which an upgrade rebuilds
- * from the kit's manifest alone. A plugin folder the kit's manifest lists (the vendored example) is
- * the kit's. A plugin folder with neither a manifest nor a lock row is the app's own plugin:
- * unsealed, never verified (`classifyPluginFolders`); so is one with a manifest and no lock row
- * that `.rocketflare.json` records as the app's own (`plugin convert` writes the manifest).
+ * same format with a `plugin` key, `buildPluginRelease`), and `.rocketflare.json` records each
+ * installed one as a surface. A plugin folder the kit's manifest lists (the vendored example) is
+ * the kit's. A plugin folder with neither a manifest nor an installed-plugin record is the app's
+ * own plugin: unsealed, never verified (`classifyPluginFolders`); so is one with a manifest that
+ * `.rocketflare.json` records as the app's own (`plugin convert` writes the manifest).
  *
- * **Formats.** Both files carry `format` (an integer, 1 today). A reader accepts any key it does not
- * know; a change that alters the meaning of an existing key raises `format`, and an older reader
+ * **Formats.** The manifest carries `format` (an integer, 1 today). A reader accepts any key it
+ * does not know; a change that alters the meaning of an existing key raises `format`, and an older reader
  * refuses a newer format rather than guess. Keys are written in a fixed order and maps sorted by
  * key, so two runs over the same tree write identical bytes on any platform.
  */
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import {
-  existsSync,
-  lstatSync,
-  readdirSync,
-  readFileSync,
-  readlinkSync,
-  writeFileSync,
-} from 'node:fs'
+import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync } from 'node:fs'
 import path from 'node:path'
 import { packageScaffoldRoots } from '../plugins/convert/places.mjs'
 import { formatJson } from '../repository/json-format.mjs'
 import { isKitRepository } from '../repository/kit-repository.mjs'
 import { repoPathProblem, writePathProblem } from '../repository/repo-paths.mjs'
 import { PACKAGE_KINDS } from '../repository/source-roots.mjs'
+import { LEGACY_LOCK_FILE } from './legacy-lock.mjs'
 
 /** The format both files are written in; a reader refuses a higher one. */
 export const FORMAT = 1
@@ -75,12 +68,11 @@ export const RELEASE_MANIFEST = 'packages/kit-tools/release.json'
 /**
  * A plugin package's own release manifest, at the package's root (`packages/plugin-<id>/release.json`),
  * in the kit manifest's format with a `plugin` key in place of `kit`. Like the kit's, it is the
- * one file left out of its own list; the lock's `plugins.<id>.manifest` is its hash.
+ * one file left out of its own list.
  */
 export const PLUGIN_RELEASE_FILE = 'release.json'
 /** Inside a plugin package, the folder whose files are laid into the app: `scaffold/<app path>`. */
 export const PLUGIN_SCAFFOLD_DIR = 'scaffold'
-export const LOCK_FILE = '.rocketflare.lock.json'
 export const KIT_MANIFEST = '.rocketflare.json'
 
 /** Folders and files a walk without git leaves out: what the kit's `.gitignore` ignores there. */
@@ -113,7 +105,7 @@ export const GENERATED_FILES = Object.freeze([
  * and the generated files above.
  */
 export const SCAFFOLD_EXCLUDED = Object.freeze({
-  files: [KIT_MANIFEST, LOCK_FILE, 'pnpm-lock.yaml', 'CHANGELOG.md', ...GENERATED_FILES],
+  files: [KIT_MANIFEST, LEGACY_LOCK_FILE, 'pnpm-lock.yaml', 'CHANGELOG.md', ...GENERATED_FILES],
   prefixes: ['apps/web/migrations/'],
 })
 
@@ -129,8 +121,6 @@ export function isScaffoldPath(rel) {
 
 const MANIFEST_PURPOSE =
   'The kit packages as this kit release shipped them: read by `pnpm kit:verify`, and by `kit:upgrade`, which merges a file the app edited. Generated: never edit it.'
-const LOCK_PURPOSE =
-  'This app as it was born or last upgraded: the release manifest it verifies against, its packages as shipped, its scaffold files as born, and the package files an upgrade held. Written by the rename, `kit:upgrade` and `pnpm plugin`: never edit it.'
 
 // ------------------------------------------------------------------ hashing
 
@@ -833,38 +823,47 @@ export function readPluginReleaseManifest(root, id) {
 }
 
 /**
+ * The plugin package ids (`plugin-<id>`) `.rocketflare.json` records as installed from a release:
+ * a surface with `package`, not `appOwned`, its `source.repo` not `.`. None in the kit repository.
+ * @param {any} kitManifest the parsed `.rocketflare.json`, or null
+ * @returns {Set<string>}
+ */
+export function installedPluginIds(kitManifest) {
+  return new Set(
+    (isKitRepository(kitManifest) ? [] : (kitManifest?.surfaces ?? []))
+      .filter(
+        s =>
+          typeof s?.package === 'string' &&
+          s.package !== '' &&
+          !s.appOwned &&
+          s.source?.repo !== '.' &&
+          typeof s.id === 'string'
+      )
+      .map(s => pluginPackageId(s.id))
+  )
+}
+
+/**
  * The plugin folders under `packages/`, sorted into three: `kit`, those the kit's own manifest
- * lists (`kitIds`: the vendored example, upgraded with the kit); `sealed`, installed plugins (a
- * row in the lock's `plugins`, or a `release.json` of their own: either seals the folder, so
- * deleting one alone unseals nothing); `appOwned`, the app's own plugins (neither: never
- * verified, open to edit). A folder `.rocketflare.json` records as a plugin package installed
- * from a release (a surface with `package`, not `appOwned`, its `source.repo` not `.`) is sealed
- * too. `lock` is the parsed lock, read from `root` when not given and needed; `kitIds`, read from
- * the kit's manifest at `root` when not given (none when it cannot be read), so a caller that asks
- * without them (the guard, the test tiers) still sees the vendored example as the kit's.
+ * lists (`kitIds`: the vendored example, upgraded with the kit); `sealed`, installed plugins;
+ * `appOwned`, the app's own plugins (never verified, open to edit). Two witnesses make a folder
+ * installed, and either alone is enough, so deleting one unseals nothing: a `release.json` of its
+ * own, and a record in `.rocketflare.json` of a plugin package installed from a release (a surface
+ * with `package`, not `appOwned`, its `source.repo` not `.`). A folder with a `release.json` that
+ * `.rocketflare.json` records as the app's own (`appOwned`, or `source.repo: '.'`: `plugin
+ * convert` wrote it) is the app's. `kitIds`, read from the kit's manifest at `root` when not given
+ * (none when it cannot be read), so a caller that asks without them (the guard, the test tiers)
+ * still sees the vendored example as the kit's.
  * @param {string} root
- * @param {{ kitIds?: string[], lock?: object | null }} [options]
+ * @param {{ kitIds?: string[] }} [options]
  */
 export function classifyPluginFolders(root, options = {}) {
   const kitIds = options.kitIds ?? kitPackageIds(root)
   const out = { kit: [], sealed: [], appOwned: [] }
-  let lock = options.lock
   let installed = null
   /** The ids `.rocketflare.json` records as plugin packages installed from a release. */
   const installedIds = () => {
-    const kitManifest = readKitManifest(root)
-    installed ??= new Set(
-      (isKitRepository(kitManifest) ? [] : (kitManifest?.surfaces ?? []))
-        .filter(
-          s =>
-            typeof s?.package === 'string' &&
-            s.package !== '' &&
-            !s.appOwned &&
-            s.source?.repo !== '.' &&
-            typeof s.id === 'string'
-        )
-        .map(s => pluginPackageId(s.id))
-    )
+    installed ??= installedPluginIds(readKitManifest(root))
     return installed
   }
   /**
@@ -888,13 +887,6 @@ export function classifyPluginFolders(root, options = {}) {
     )
     return recordedOwn
   }
-  const lockRow = id => {
-    if (lock === undefined) {
-      const read = readLock(root)
-      lock = 'error' in read ? null : read.lock
-    }
-    return lockPluginRow(lock, id)
-  }
   for (const id of sealedPackageFolders(root)) {
     if (packageKindOf(id) !== 'plugin') continue
     if (kitIds.includes(id)) {
@@ -905,19 +897,18 @@ export function classifyPluginFolders(root, options = {}) {
     try {
       own = lstatSync(path.join(root, PACKAGES_DIR, id, PLUGIN_RELEASE_FILE)) != null
     } catch {}
-    // A manifest with no lock row, on a package the record says is the app's own, is a converted
-    // plugin's: the app's, not installed.
-    if (own && recordedOwnIds().has(id) && lockRow(id) == null) own = false
-    else if (!own) own = lockRow(id) != null
-    // The surface record is the third witness: deleting the manifest and the lock row of a plugin
-    // installed from a release does not make it the app's own while `.rocketflare.json` says so.
+    // A manifest on a package the record says is the app's own is a converted plugin's: the
+    // app's, not installed.
+    if (own && recordedOwnIds().has(id)) own = false
+    // The surface record is the second witness: deleting the manifest of a plugin installed from
+    // a release does not make it the app's own while `.rocketflare.json` says so.
     if (!own) own = installedIds().has(id)
     ;(own ? out.sealed : out.appOwned).push(id)
   }
   return out
 }
 
-// ------------------------------------------------------------------ the lock file
+// ------------------------------------------------------------------ the scaffold
 
 /**
  * The scaffold as born: every file git tracks or would track outside the sealed packages, less
@@ -929,7 +920,7 @@ export function scaffoldFiles(root) {
 }
 
 /**
- * The hash a scaffold file is recorded under: its bytes, except that the root `package.json`'s
+ * The hash a scaffold file is compared by: its bytes, except that the root `package.json`'s
  * top-level `version` is read as `0.0.0`. The app numbers its own releases there (the rename starts
  * it at 0.1.0), and a version bump is not a change to the kit's file.
  */
@@ -942,199 +933,6 @@ export function scaffoldHash(rel, bytes) {
       'utf8'
     )
   )
-}
-
-/** `{ [path]: hash }` for the scaffold files that exist (a staged deletion is left out). */
-export function hashScaffold(root, files = scaffoldFiles(root)) {
-  const out = {}
-  for (const rel of files) {
-    const abs = path.join(root, rel)
-    let st
-    try {
-      st = lstatSync(abs)
-    } catch {
-      continue
-    }
-    if (st.isSymbolicLink()) out[rel] = hashBytes(Buffer.from(readlinkSync(abs), 'utf8'))
-    else if (st.isFile()) out[rel] = scaffoldHash(rel, readFileSync(abs))
-  }
-  return sortedHashes(out)
-}
-
-/**
- * A lock: the release it verifies against (`manifestText`, the manifest's bytes), the package half
- * (`packages`: `{ [id]: { shipped } }`), the scaffold half (`scaffold`) and the package
- * files the app holds against a release (`held`: `{ [path]: { base, reason } }`, written by an
- * upgrade whose merge of the file conflicted; absent when none is held). Keys a later kit-tools
- * wrote and this one does not know survive in `extra`.
- */
-export function buildLock({
-  manifest,
-  manifestText,
-  packages,
-  plugins,
-  scaffold,
-  held = undefined,
-  extra = {},
-}) {
-  const known = [
-    '$purpose',
-    'format',
-    'hash',
-    'kit',
-    'manifest',
-    'packages',
-    'plugins',
-    'scaffold',
-    'held',
-  ]
-  const kept = Object.fromEntries(Object.entries(extra).filter(([key]) => !known.includes(key)))
-  const ordered = {}
-  for (const id of Object.keys(packages).sort(byteOrder)) {
-    // A 1.0 pre-release lock may carry a patched digest: no tool reads one now.
-    const { shipped, patched: _retired, ...rest } = packages[id]
-    ordered[id] = { shipped, ...rest }
-  }
-  // The plugins half is carried as it is: only `plugin add|upgrade|remove` write it
-  // (`setLockPlugin`), never a kit upgrade.
-  const pluginsHalf = plugins !== undefined ? plugins : extra.plugins
-  const heldHalf = held !== undefined ? held : extra.held
-  return {
-    $purpose: LOCK_PURPOSE,
-    format: FORMAT,
-    hash: HASH_ALGORITHM,
-    kit: { version: manifest.kit?.version ?? null },
-    manifest: hashBytes(Buffer.from(manifestText, 'utf8')),
-    packages: ordered,
-    ...(pluginsHalf !== undefined && pluginsHalf !== null ? { plugins: pluginsHalf } : {}),
-    scaffold: sortedHashes(scaffold),
-    ...(heldHalf && Object.keys(heldHalf).length > 0 ? { held: sortedHeld(heldHalf) } : {}),
-    ...kept,
-  }
-}
-
-/** The `held` records in byte order, each `{ base, reason }` in that order. */
-export function sortedHeld(held) {
-  const out = {}
-  for (const rel of Object.keys(held).sort(byteOrder)) {
-    const { base, reason, ...rest } = held[rel]
-    out[rel] = { base, reason: typeof reason === 'string' ? reason : '', ...rest }
-  }
-  return out
-}
-
-/** The package half of a lock straight from the manifest: every package as shipped. */
-export function shippedPackages(manifest) {
-  return Object.fromEntries(
-    Object.entries(manifest.packages).map(([id, pkg]) => [id, { shipped: pkg.digest }])
-  )
-}
-
-export function formatLock(lock) {
-  return formatJson(lock)
-}
-
-/** The lock at `root`: `{ lock, text }` or `{ error, message }`. */
-export function readLock(root) {
-  const read = readRecord(path.join(root, LOCK_FILE), LOCK_FILE)
-  if ('error' in read) return read
-  return { lock: read.value, text: read.text }
-}
-
-/** The order a lock `plugins` row's known fields are written in; unknown ones follow. */
-const PLUGIN_ROW_ORDER = ['version', 'source', 'manifest', 'shipped', 'scaffold']
-/** A row's fields no tool reads now, dropped when it is written. */
-const RETIRED_ROW_FIELDS = ['patched']
-
-/** A `plugins` row with its fields in the written order and its scaffold sorted. */
-export function orderPluginRow(row) {
-  const out = {}
-  for (const field of PLUGIN_ROW_ORDER) {
-    if (row[field] === undefined || row[field] === null) continue
-    out[field] = field === 'scaffold' ? sortedHashes(row[field]) : row[field]
-  }
-  for (const [field, value] of Object.entries(row))
-    if (!(field in out) && value != null && !RETIRED_ROW_FIELDS.includes(field)) out[field] = value
-  return out
-}
-
-/**
- * The lock row of an installed plugin, from its release manifest as installed: `{ version,
- * source: { repo, commit }, manifest: <sha256 of release.json>, shipped: <package digest>,
- * scaffold: { <app path>: <sha256 as born> } }`. `scaffold` is each file as `plugin add` laid it
- * into this app (`scaffoldHash` of the bytes written: translated into the app's names and
- * formatted, like the kit's own scaffold half); without it, the manifest's hashes as shipped,
- * which is what an app with nothing to translate is born with.
- * @param {{ manifest: any, text: string, source?: { repo: string | null, commit: string | null },
- *   scaffold?: Record<string, string> }} input
- */
-export function pluginLockRow({ manifest, text, source = { repo: null, commit: null }, scaffold }) {
-  const id = pluginPackageId(manifest.plugin.id)
-  return orderPluginRow({
-    version: manifest.plugin.version,
-    source: { repo: source.repo ?? null, commit: source.commit ?? null },
-    manifest: hashBytes(Buffer.from(text, 'utf8')),
-    shipped: manifest.packages[id].digest,
-    scaffold: scaffold ?? manifest.scaffold ?? {},
-  })
-}
-
-/** The lock's row for plugin package `id` (`plugin-orders` → `plugins.orders`), or null. */
-export function lockPluginRow(lock, id) {
-  const pluginId = pluginIdOf(id)
-  const row = pluginId === null ? null : lock?.plugins?.[pluginId]
-  return row && typeof row === 'object' ? row : null
-}
-
-/**
- * Write (or, with `row` null, remove) one plugin's row in the lock, every other key as it is.
- * What `plugin add|upgrade|remove` will write. `{ written }`, or `{ error, message }` (no lock).
- */
-export function setLockPlugin(root, pluginId, row) {
-  const read = readLock(root)
-  if ('error' in read) return read
-  const text = lockTextWithPlugin(read.lock, pluginId, row)
-  if (text !== read.text) writeFileSync(path.join(root, LOCK_FILE), text)
-  return { written: text !== read.text ? LOCK_FILE : null }
-}
-
-/**
- * The lock's text with one plugin's row written (or, with `row` null, removed), every other key as
- * it is: what `setLockPlugin` writes, computed without writing, so `plugin add|upgrade|remove` can
- * plan the bytes before the first write.
- */
-export function lockTextWithPlugin(lock, pluginId, row) {
-  const read = { lock }
-  const plugins = { ...(read.lock.plugins ?? {}) }
-  if (row) plugins[pluginId] = orderPluginRow(row)
-  else delete plugins[pluginId]
-  const sorted = {}
-  for (const key of Object.keys(plugins).sort(byteOrder)) sorted[key] = plugins[key]
-  const keep = Object.keys(sorted).length > 0
-  // Every other key where it stands; `plugins` right after `packages`, as `buildLock` writes it.
-  const next = {}
-  for (const [key, value] of Object.entries(read.lock)) {
-    if (key === 'plugins') continue
-    next[key] = value
-    if (key === 'packages' && keep) next.plugins = sorted
-  }
-  if (keep && !('plugins' in next)) next.plugins = sorted
-  return formatLock(next)
-}
-
-/**
- * The lock a newly renamed copy starts with: every package as shipped, every scaffold file as it
- * stands. Throws when the release manifest cannot be read.
- */
-export function bornLock(root) {
-  const read = readReleaseManifest(root)
-  if ('error' in read) throw new Error(read.message)
-  return buildLock({
-    manifest: read.manifest,
-    manifestText: read.text,
-    packages: shippedPackages(read.manifest),
-    scaffold: hashScaffold(root),
-  })
 }
 
 // ------------------------------------------------------------------ .rocketflare.json

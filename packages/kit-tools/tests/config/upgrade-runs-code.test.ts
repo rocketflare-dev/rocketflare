@@ -186,16 +186,17 @@ describe('in the plan and the report', () => {
       'scripts/setup.mjs': ['scripts', 'added'],
     })
     const ci = r.plan.runsCode.find((e: any) => e.path === '.github/workflows/ci.yml')
+    // The app and the release changed neighbouring lines: no clean merge, so a suggestion.
     expect(ci).toMatchObject({
-      scaffold: 'changedByApp',
-      diff: 'diffs/scaffold/.github/workflows/ci.yml.diff',
+      scaffold: 'suggestions',
+      diff: 'suggestions/.github/workflows/ci.yml.diff',
     })
     // Printed with the plan, after the summary and before the line that offers `--apply`.
     const at = r.out.indexOf('Files that run code (13):')
     expect(at, r.out).toBeGreaterThan(r.out.indexOf('porting notes:'))
     expect(at).toBeLessThan(r.out.indexOf('`--apply` writes it'))
     expect(r.out).toContain(
-      "- `.github/workflows/ci.yml`: left alone (the app changed it); the kit's change is .upgrade/1.0.2/diffs/scaffold/.github/workflows/ci.yml.diff. Runs: GitHub Actions"
+      "- `.github/workflows/ci.yml`: left alone (the app changed it, and the kit's change did not merge cleanly); the kit's change is .upgrade/1.0.2/suggestions/.github/workflows/ci.yml.diff. Runs: GitHub Actions"
     )
     // The report: the section first of the classes, and the same list in the JSON.
     const md = read(r, 'md')
@@ -222,12 +223,13 @@ describe('in the plan and the report', () => {
       change: 'replaced',
       scripts: [{ script: 'dev', from: 'vite', to: 'vite --strictPort' }],
     })
-    // The root package.json is the app's since birth (the rename numbered it and dropped a
-    // kit-only script): left alone, and the kit's script change still shown.
+    // The root package.json is not the base release rendered (this copy kept the kit-only script
+    // the render drops, on the line after the one the release changes): the merge conflicts, the
+    // app's file is kept, and the kit's script change is still shown.
     const root = r.plan.runsCode.find((e: any) => e.path === 'package.json')
     expect(root).toMatchObject({
       change: 'leftAlone',
-      scaffold: 'ownSinceBirth',
+      scaffold: 'suggestions',
       scripts: [{ script: 'gate', from: 'echo gate', to: 'node gate.mjs' }],
     })
     const md = read(r, 'md')

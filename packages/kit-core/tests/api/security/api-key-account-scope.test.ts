@@ -5,6 +5,7 @@
  * creator's own profile stays reachable, and a session cookie keeps every one of these.
  */
 
+import { accessRequests, mcpGrants, teamInvitations, tenants } from '@kit-app/db/schema'
 import {
   bearerHeader,
   createTestApiKey,
@@ -21,7 +22,6 @@ import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { seedOAuthClient } from '@rocketflare/kit-testkit/internal/oauth'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { accessRequests, mcpGrants, teamInvitations, tenants } from '@/db/schema'
 
 const db = setupTestDatabase()
 

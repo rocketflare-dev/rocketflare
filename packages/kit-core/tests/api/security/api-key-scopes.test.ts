@@ -3,6 +3,7 @@
  * write or wildcard key can, and session cookies are not scoped at all.
  */
 
+import { apiKeys, users } from '@kit-app/db/schema'
 import {
   bearerHeader,
   createTestApiKey,
@@ -14,7 +15,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { apiKeys, users } from '@/db/schema'
 
 const db = setupTestDatabase()
 

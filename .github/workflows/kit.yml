@@ -96,8 +96,8 @@ jobs:
       #   committed files are the previous snapshot, so a member that went away fails HERE. It
       #   protects plugins in OTHER repositories — "it compiles and the tests pass" only speaks for
       #   the ones installed here — which is why it is the kit's check and not a copy's.
-      # - The ledger (`docs/ledger/<package>.json`): one hash per export of every kit package's
-      #   entries. A copy publishes no ledger.
+      # - The ledger (`packages/kit-tools/ledger/<package>.json`): one hash per export of every kit
+      #   package's entries.
       # - The release manifest (`packages/kit-tools/release.json`): every file of every sealed
       #   package with its sha256, and the versions each was tested with. A copy cut from any
       #   commit verifies against it (`pnpm kit:verify`), so it is committed with every package
@@ -174,11 +174,15 @@ jobs:
           # The rename's own install is frozen on a runner and the workspace names just changed.
           pnpm install --no-frozen-lockfile
           node packages/kit-tools/bin/plugin-api-doc.mjs
+          # "A copy carries no kit-only file, and nothing calls one" is a kit-only test the rename
+          # has just deleted: put it back as one of the copy's own config tests, so the gate below
+          # runs it over the renamed checkout.
+          mkdir -p apps/web/tests/config/kit-tools
+          git show HEAD:apps/web/tests/kit-only/kit-tools/checkout-manifest.test.ts \
+            > apps/web/tests/config/kit-tools/checkout-manifest.test.ts
           pnpm lint:fix
-          # What the rename writes last when it runs the install itself: the copy as born.
-          node packages/kit-tools/bin/rename.mjs --lock
-          # Every kitOnly path, read from the manifest rather than listed twice.
-          for path in $(node -p 'require("./.rocketflare.json").kitOnly.map(g => g.replace(/\/\*\*$/, "")).join(" ")'); do
+          # Every kitOnly path, read from the kit's lists rather than listed twice.
+          for path in $(node -p 'require("./packages/kit-tools/kit.json").kitOnly.map(g => g.replace(/\/\*\*$/, "")).join(" ")'); do
             if [ -e "$path" ]; then
               echo "::error::the renamed copy still carries $path (kitOnly)"
               exit 1
@@ -190,10 +194,6 @@ jobs:
           fi
           if node -e 'process.exit(require("./package.json").scripts["kit:release"] ? 0 : 1)'; then
             echo "::error::the renamed copy still has the kit:release script"
-            exit 1
-          fi
-          if node -e 'process.exit("retiredSurfaces" in require("./.rocketflare.json") ? 0 : 1)'; then
-            echo "::error::the renamed copy still carries retiredSurfaces"
             exit 1
           fi
           if grep -n -- '--project kit-only' package.json apps/web/package.json; then
@@ -246,7 +246,6 @@ jobs:
           pnpm install --no-frozen-lockfile
           node packages/kit-tools/bin/plugin-api-doc.mjs
           pnpm lint:fix
-          node packages/kit-tools/bin/rename.mjs --lock
           git add -A
           git -c user.name=ci -c user.email=ci@example.com -c commit.gpgsign=false \
             commit --quiet --no-verify -m "Rename to my-app"
@@ -272,13 +271,11 @@ jobs:
 
   exit:
     # An edited package: an app edits a kit package file directly, `kit:verify` reports the edit
-    # (and exits 0), and the package tests asked for (`TEST_KIT_PACKAGES=all`) run over the copy's
-    # app: the edited package's, and every package test that reads a fact this job moves (the
-    # list, scripts/lib/copy-tests.mjs). Green with NO further edit: a package test that only holds
-    # in the kit belongs in tests/kit-only. The copy first takes on what real copies have (moved
-    # test ports, its own code folder, a replant record, a package file edited and one added), so
-    # a package test that reads the kit's facts instead of the checkout's fails here, not in the
-    # first app that asks for its package's tests.
+    # (and exits 0), and every kit package's tests, asked for (`TEST_KIT_PACKAGES=all`, what
+    # `pnpm test --kit all` sets), run over the test kit's fixture app beside the copy's own
+    # suite: green with NO further edit. A package test reads only its package, the test kit and
+    # its own temporary trees (apps/web/tests/kit-only/package-tests-scope.test.ts), so a copy's
+    # facts (its ports, its folders, its records) cannot reach one.
     name: Gate on a renamed copy with an edited package
     needs: kit-checks
     if: needs.kit-checks.outputs.exit != 'false'
@@ -295,10 +292,6 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # The tests this copy can fail differently from the kit's gate, listed before the rename
-      # deletes the list's source (scripts/lib/copy-tests.mjs, which says why each is there).
-      - name: The tests this copy runs
-        run: node scripts/copy-tests.mjs exit > "$RUNNER_TEMP/copy-tests.txt"
       - name: Rename the checkout to my-app, then edit a kit package
         run: | # jactionlint ignore=unlocked-install
           set -euo pipefail
@@ -306,54 +299,21 @@ jobs:
           pnpm install --no-frozen-lockfile
           node packages/kit-tools/bin/plugin-api-doc.mjs
           pnpm lint:fix
-          node packages/kit-tools/bin/rename.mjs --lock
           git add -A
           git -c user.name=ci -c user.email=ci@example.com -c commit.gpgsign=false \
             commit --quiet --no-verify -m "Rename to my-app"
-          # What a real copy has and the kit has not, so a package test that holds only in the kit
-          # fails here: test ports moved off :5433/:4433, the app's own code in a folder of its
-          # own (where a replant puts it), and the record a replant leaves.
-          node -e '
-            const fs = require("node:fs")
-            const edit = (f, ...subs) => {
-              let s = fs.readFileSync(f, "utf8")
-              for (const [a, b] of subs) s = s.replaceAll(a, b)
-              fs.writeFileSync(f, s)
-            }
-            edit("apps/web/docker-compose.test.yml", [`"5433:5432"`, `"5743:5432"`], [`"4433:4444"`, `"4743:4444"`])
-            edit("apps/web/.env.test", ["localhost:5433", "localhost:5743"])
-            fs.mkdirSync("apps/web/src/my-app/lib", { recursive: true })
-            fs.writeFileSync("apps/web/src/my-app/lib/own.ts", "export const own = (n: number): number => n + 1\n")
-            const m = JSON.parse(fs.readFileSync(".rocketflare.json", "utf8"))
-            m.replanted = { from: "0.51.4", at: "2026-12-04", legacyRole: "my_desk_app" }
-            fs.writeFileSync(".rocketflare.json", JSON.stringify(m, null, 2) + "\n")
-          '
-          # JSON.stringify spreads short arrays over lines; Biome keeps them on one, so the gate's
-          # lint would fail on a file only this step wrote.
-          pnpm exec biome format --write .rocketflare.json
-          grep -q '"5743:5432"' apps/web/docker-compose.test.yml
-          # An app's edits to a kit package, made directly: one file changed and one added. kit:verify
-          # names both and exits 0, and kit-tools' own verify test agrees over this copy.
+          # An app's edit to a kit package, made directly: kit:verify names it and exits 0.
           echo 'export const exitProof = 1' >> packages/kit-core/src/config.ts
-          echo 'export const exitProofAdded = 1' > packages/kit-core/src/exit-proof.ts
           pnpm -s kit:verify | tee verify.txt
           grep -q 'edited .*packages/kit-core/src/config.ts' verify.txt
-          grep -q 'added .*packages/kit-core/src/exit-proof.ts' verify.txt
           rm verify.txt
-          TEST_KIT_PACKAGES=kit-tools pnpm test config packages/kit-tools/tests/config/verify.test.ts
           git add -A
           git -c user.name=ci -c user.email=ci@example.com -c commit.gpgsign=false \
-            commit --quiet --no-verify -m "Look like a real copy; edit kit-core"
-      # Package tests are opt-in in an app: ask for every package's, over this copy, and run the
-      # listed ones: the edited package's, the copy's own, and every package test that reads a
-      # fact this job moved. ci.yml's gate runs the rest, unchanged here.
-      # `verify test` only: lint, typecheck and build cannot differ from renamed's, which runs on
-      # the same rename whenever this job does (scripts/lib/job-paths.mjs: exit's rule is
-      # renamed's plus the test list). The edits above are inert to all three: an unused export
-      # appended to kit-core's config.ts, a file nothing imports in kit-core and in the app, the
-      # test ports in compose and `.env.test`, and the replant record in .rocketflare.json
-      # (formatted above, so lint would pass anyway).
-      - run: TEST_KIT_PACKAGES=all TEST_FILES_FROM="$RUNNER_TEMP/copy-tests.txt" pnpm gate verify test
+            commit --quiet --no-verify -m "Edit kit-core"
+      # `pnpm test --kit all` behind kit:verify: `verify test` only, since lint, typecheck and
+      # build cannot differ from renamed's, which runs on the same rename whenever this job does
+      # (scripts/lib/job-paths.mjs), and the edit above (an unused export) is inert to all three.
+      - run: TEST_KIT_PACKAGES=all pnpm gate verify test
 
   plugins:
     name: Gate with the CI plugins

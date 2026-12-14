@@ -13,6 +13,15 @@
  *   is past `AGENT_AUDIT_RETENTION_DAYS`; deleting the tenant removes it.
  */
 
+import { AGENTS, agentDirectory } from '@kit-app/api/services/agents/registry'
+import { loadConfig } from '@kit-app/config'
+import {
+  type AgentRunDecisionRow,
+  agentRuns,
+  agentRunTurns,
+  auditEvents,
+  tenants,
+} from '@kit-app/db/schema'
 import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import type { ChatClient } from '@rocketflare/kit-ai/models/types'
 import { runToolLoop, type Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
@@ -42,15 +51,6 @@ import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import {
-  type AgentRunDecisionRow,
-  agentRuns,
-  agentRunTurns,
-  auditEvents,
-  tenants,
-} from '@/db/schema'
 import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
 import {
   auditedTools,

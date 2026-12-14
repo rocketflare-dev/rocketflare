@@ -1,3 +1,6 @@
+import { domainSettings } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
+import type { AnyServerPlugin } from '@kit-app/plugins/server'
 import type { ScheduledTask } from '@rocketflare/kit-core/jobs/internal/scheduled'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { perTenantTask } from '@rocketflare/kit-sdk/jobs'
@@ -7,9 +10,6 @@ import { runCron, SCHEDULED_TASKS } from '@rocketflare/kit-testkit/fixtures/entr
 import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
 import * as integration from '@rocketflare/kit-testkit/integration'
 import { describe, expect, it } from 'vitest'
-import { domainSettings } from '@/db/schema'
-import { kit } from '@/kit'
-import type { AnyServerPlugin } from '@/plugins/server'
 import { scheduledHandler } from '../../src/scheduled'
 import {
   createExecutionContext,

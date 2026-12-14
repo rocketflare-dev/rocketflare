@@ -8,6 +8,8 @@
  * (`packages/kit-testkit/src/fixtures/mcp.ts`), so every check `/mcp` makes is made for real.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { aiSpans, mcpGrants, mcpToolCalls, tenants, tenantUsers, users } from '@kit-app/db/schema'
 import {
   createTestEnv,
   stubs,
@@ -34,8 +36,6 @@ import {
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { aiSpans, mcpGrants, mcpToolCalls, tenants, tenantUsers, users } from '@/db/schema'
 
 const db = setupTestDatabase()
 const env = mcpTestEnv()

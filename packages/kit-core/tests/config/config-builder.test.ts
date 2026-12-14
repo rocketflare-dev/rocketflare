@@ -7,6 +7,7 @@
  * slice. It holds in any app: an app's own `appConfig` keys are in the composition too.
  */
 
+import { type AppConfig, type ComposedConfig, ConfigError, loadConfig } from '@kit-app/config'
 import type { AgentsConfig, AgentsSliceConfig } from '@rocketflare/kit-agents/config'
 import type { AiConfig, AiSliceConfig } from '@rocketflare/kit-ai/config'
 import type { McpConfig, McpSliceConfig } from '@rocketflare/kit-mcp/config'
@@ -14,7 +15,6 @@ import type { TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/inter
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import { z } from 'zod'
-import { type AppConfig, type ComposedConfig, ConfigError, loadConfig } from '@/config'
 import type { CoreConfig } from '../../src/config'
 import {
   buildConfig,
@@ -100,7 +100,7 @@ describe('buildConfig', () => {
 
 describe('the app’s composition', () => {
   it('is the loader the app hands the kit: kit.config, and the test kit’s through it', async () => {
-    const { kit } = await import('@/kit')
+    const { kit } = await import('@kit-app/kit')
     expect(kit.config).toBe(loadConfig)
     const env = { APP_URL: 'http://localhost:3001' } as unknown as TestEnv
     expect(testHost.config(env)).toBe(loadConfig(env))

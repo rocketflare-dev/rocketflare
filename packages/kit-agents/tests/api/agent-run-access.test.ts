@@ -11,6 +11,17 @@
  *   its next step.
  */
 
+import { agentDirectory } from '@kit-app/api/services/agents/registry'
+import { loadConfig } from '@kit-app/config'
+import {
+  agentRuns,
+  domainGrants,
+  domainSettings,
+  groupMembers,
+  groups,
+  groupTypes,
+} from '@kit-app/db/schema'
+import { agentRunSchema } from '@kit-app/shared/ai/agents'
 import { paginatedResponse } from '@rocketflare/kit-contracts/pagination'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
@@ -30,19 +41,8 @@ import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { agentRunSchema } from '@rocketflare/shared/ai/agents'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import {
-  agentRuns,
-  domainGrants,
-  domainSettings,
-  groupMembers,
-  groups,
-  groupTypes,
-} from '@/db/schema'
 import { requestInterrupt } from '../../src/interrupts/internal/interrupts'
 import { enqueueRun } from '../../src/runs/internal/runs'
 import { claimStep, executeRun } from '../../src/runtime/internal/runtime'

@@ -1,7 +1,7 @@
 /**
  * What `kit:upgrade --apply` does after the install: the scaffold files it wrote are formatted by
- * the Biome the install left (the release's, not the app's old one) and the lock records them as
- * formatted, so the next upgrade finds them untouched; and `drizzle-kit generate` runs with no
+ * the Biome the install left (the release's, not the app's old one), and the next upgrade, rendering
+ * the release with that Biome, finds them untouched; and `drizzle-kit generate` runs with no
  * terminal, a question it would ask (or a run stopped as stuck) becoming an item, and every
  * statement of the migration it writes that is not plainly additive an item too. Local git only.
  */
@@ -9,7 +9,6 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { reviewStatements } from '../../src/upgrade/destructive-sql.mjs'
-import { scaffoldHash } from '../../src/upgrade/release-manifest.mjs'
 import { biomeOutcome, spawnRunner } from '../../src/upgrade/upgrade-run.mjs'
 import { type Copy, type Kit, kitRepo, renamedCopy } from './fixtures/upgrade-kit'
 import { upgrade } from './fixtures/upgrade-run'
@@ -33,7 +32,7 @@ function scene(): { kit: Kit; copy: Copy } {
 const reformat = (text: string) => text.replaceAll("'", '"')
 
 describe("the scaffold the upgrade wrote, formatted by the release's Biome", () => {
-  it('formats the written files after the install and records them in the lock as formatted', () => {
+  it('formats the written files after the install; the next upgrade finds them untouched', () => {
     const { kit, copy } = scene()
     kit.release('1.0.1', {
       [HOME]: "export const title = 'Rocketflare'\nexport const home = '/start'\n",
@@ -54,11 +53,8 @@ describe("the scaffold the upgrade wrote, formatted by the release's Biome", () 
     // Only the text files it wrote, after the install.
     expect(asked).toEqual([['apps/web/src/fresh.ts', HOME]])
     expect(r.out.indexOf('pnpm install')).toBeLessThan(r.out.indexOf('--format-written'))
-    const lock = JSON.parse(copy.read('.rocketflare.lock.json'))
-    for (const rel of [HOME, 'apps/web/src/fresh.ts']) {
-      expect(copy.read(rel)).not.toContain("'")
-      expect(lock.scaffold[rel]).toBe(scaffoldHash(rel, readFileSync(path.join(copy.root, rel))))
-    }
+    for (const rel of [HOME, 'apps/web/src/fresh.ts']) expect(copy.read(rel)).not.toContain("'")
+    expect(copy.exists('.rocketflare.lock.json')).toBe(false)
     copy.commit('upgrade to 1.0.1')
 
     // The next release, planned with the app's formatter now the newer one: the file is untouched
@@ -88,9 +84,8 @@ describe("the scaffold the upgrade wrote, formatted by the release's Biome", () 
       `Stopped: node packages/kit-tools/bin/upgrade.mjs --format-written ${HOME} failed`
     )
     expect(r.commands).toEqual(['pnpm install --no-frozen-lockfile'])
-    // Not formatted, so not hashed again: the lock holds the hash of the file as written.
-    const lock = JSON.parse(copy.read('.rocketflare.lock.json'))
-    expect(lock.scaffold[HOME]).toBe(scaffoldHash(HOME, readFileSync(path.join(copy.root, HOME))))
+    // Written as the release has it, not formatted.
+    expect(copy.read(HOME)).toBe("export const title = 'Acme Desk'\nexport const home = '/s'\n")
     expect(r.plan.items.find((i: { kind: string }) => i.kind === 'format-failed')).toMatchObject({
       files: [HOME],
       command: `node packages/kit-tools/bin/upgrade.mjs --format-written ${HOME}`,

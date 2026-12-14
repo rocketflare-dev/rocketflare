@@ -4,10 +4,11 @@
  * stray one is dropped at runtime and the rest are namespaced on the wire. Then every installed
  * plugin's, in every APP_ENV. No database.
  */
+
+import { loadConfig } from '@kit-app/config'
+import { serverPlugins } from '@kit-app/plugins/server'
 import { createTestEnv } from '@rocketflare/kit-testkit/fixtures/bindings'
 import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { serverPlugins } from '@/plugins/server'
 import {
   loginMethodIssue,
   type PluginLoginMethodDeclaration,

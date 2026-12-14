@@ -51,12 +51,17 @@ describe('kit.yml', () => {
   it('renamed: renames to a hyphenated slug, proves the kit-only files are gone, runs pnpm gate', () => {
     const renamed = job('renamed')
     expect(renamed).toContain('node packages/kit-tools/bin/rename.mjs my-app')
-    // The lock the rename writes after its install, so the gate's `kit:verify` checks it.
-    expect(renamed).toContain('node packages/kit-tools/bin/rename.mjs --lock')
+    // No lock: the rename writes none, and `--lock` is a no-op kept for older scripts.
+    expect(renamed).not.toContain('rename.mjs --lock')
     // Every kitOnly path, read from the manifest in the job itself, plus the wiring that calls one.
-    expect(renamed).toContain('require("./.rocketflare.json").kitOnly')
+    expect(renamed).toContain('require("./packages/kit-tools/kit.json").kitOnly')
     expect(renamed).toMatch(/changelog-nudge\|release-site-nudge/)
     expect(renamed).toContain('scripts["kit:release"]')
+    // The kit-only claim that a copy carries no kit-only file runs in the copy's own gate.
+    expect(renamed).toContain(
+      'git show HEAD:apps/web/tests/kit-only/kit-tools/checkout-manifest.test.ts \\\n' +
+        '            > apps/web/tests/config/kit-tools/checkout-manifest.test.ts'
+    )
     expect(renamed).toMatch(/- run: pnpm gate\s*$/)
   })
 
@@ -68,26 +73,17 @@ describe('kit.yml', () => {
     expect(removed).toMatch(/- run: pnpm gate\s*$/)
   })
 
-  it('exit: renames, edits a kit package directly, checks verify names the edits, runs the gate', () => {
+  it('exit: renames, edits a kit package directly, checks verify names the edit, runs every package test', () => {
     const exit = job('exit')
     expect(exit).toContain('node packages/kit-tools/bin/rename.mjs my-app')
-    expect(exit).toContain('node packages/kit-tools/bin/rename.mjs --lock')
-    // The copy looks like a real one: moved test ports, its own code folder, a replant record, and
-    // a kit package file edited and one added, which verify and its test must agree on.
-    expect(exit).toContain('`"5433:5432"`, `"5743:5432"`')
-    expect(exit).toContain('apps/web/src/my-app/lib')
-    expect(exit).toContain('m.replanted = {')
+    expect(exit).not.toContain('rename.mjs --lock')
     expect(exit).toContain('>> packages/kit-core/src/config.ts')
     expect(exit).toContain("grep -q 'edited .*packages/kit-core/src/config.ts'")
-    expect(exit).toContain("grep -q 'added .*packages/kit-core/src/exit-proof.ts'")
-    expect(exit).toContain(
-      'TEST_KIT_PACKAGES=kit-tools pnpm test config packages/kit-tools/tests/config/verify.test.ts'
-    )
-    // Its tests are a declared list (scripts/lib/copy-tests.mjs; tests/kit-only/copy-tests.test.ts).
-    // Only `verify test`: its lint, typecheck and build are renamed's (job-paths.test.ts).
-    expect(exit).toMatch(
-      /- run: TEST_KIT_PACKAGES=all TEST_FILES_FROM="\$RUNNER_TEMP\/copy-tests.txt" pnpm gate verify test\s*$/
-    )
+    // No list: every kit package's tests over the fixture app, and the copy's own (`pnpm test
+    // --kit all` behind kit:verify). Only `verify test`: its lint, typecheck and build are
+    // renamed's (job-paths.test.ts).
+    expect(exit).not.toContain('copy-tests')
+    expect(exit).toMatch(/- run: TEST_KIT_PACKAGES=all pnpm gate verify test\s*$/)
   })
 
   it('plugins: installs the CI plugins (defaults + .github/ci-plugins.json), then the same gate', () => {
@@ -108,7 +104,9 @@ describe('kit.yml', () => {
   })
 
   it('is kitOnly, with the other two workflows a copy has no use for', () => {
-    const manifest = JSON.parse(readFileSync(path.join(REPO_ROOT, '.rocketflare.json'), 'utf8'))
+    const manifest = JSON.parse(
+      readFileSync(path.join(REPO_ROOT, 'packages/kit-tools/kit.json'), 'utf8')
+    )
     expect(manifest.kitOnly).toEqual(
       expect.arrayContaining([
         '.github/workflows/kit.yml',

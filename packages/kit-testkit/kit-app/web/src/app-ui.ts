@@ -1,0 +1,5 @@
+// The test kit's fixture app: a snapshot of the kit's `apps/web/src/app-ui.ts`. Do not edit: it is written from the kit's own file.
+import type { AnyUiDomain } from '@rocketflare/kit-sdk/plugin-types'
+
+/** The fixture app has no domains of its own. */
+export const APP_DOMAIN_UIS = [] as const satisfies readonly AnyUiDomain[]

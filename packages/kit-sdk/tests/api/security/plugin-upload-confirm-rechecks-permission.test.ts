@@ -3,6 +3,8 @@
  * AND again at confirm, so a person whose role changed in between is refused before the plugin's
  * `confirm` runs, and the stored bytes are deleted.
  */
+
+import { tenantUsers } from '@kit-app/db/schema'
 import {
   createTestEnv,
   stubs,
@@ -24,7 +26,6 @@ import {
 } from '@rocketflare/kit-testkit/internal/uploads'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { tenantUsers } from '@/db/schema'
 
 const confirmedBy: string[] = []
 

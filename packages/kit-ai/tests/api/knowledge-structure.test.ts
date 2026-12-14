@@ -14,6 +14,8 @@
  */
 
 import { createHash } from 'node:crypto'
+import { loadConfig } from '@kit-app/config'
+import { files } from '@kit-app/db/schema'
 import { documentSchema, searchResponseSchema } from '@rocketflare/kit-contracts/ai/embeddings'
 import {
   createTestEnv,
@@ -32,8 +34,6 @@ import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { directUpload } from '@rocketflare/kit-testkit/internal/uploads'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { files } from '@/db/schema'
 import { ingestText } from '../../src/knowledge/documents/ingest'
 import { chunks, documents } from '../../src/schema'
 

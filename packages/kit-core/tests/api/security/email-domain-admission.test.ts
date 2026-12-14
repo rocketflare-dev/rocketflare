@@ -7,6 +7,16 @@
  * `auth-oauth.test.ts` and `auth-oidc.test.ts` ("ALLOWED_EMAIL_DOMAINS").
  */
 
+import { loadConfig } from '@kit-app/config'
+import {
+  accessRequests,
+  magicLinkTokens,
+  oauthProviders,
+  teamInvitations,
+  tenantUsers,
+  users,
+} from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import {
   createTestEnv,
   RecordingSendEmail,
@@ -28,16 +38,6 @@ import { RecordingJobsQueue, testPlatform } from '@rocketflare/kit-testkit/fixtu
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import {
-  accessRequests,
-  magicLinkTokens,
-  oauthProviders,
-  teamInvitations,
-  tenantUsers,
-  users,
-} from '@/db/schema'
-import { kit } from '@/kit'
 import { decideAccessRequest } from '../../../src/admin/internal/admin'
 import { contractsMiddleware } from '../../../src/http/middleware/contracts'
 import { unitsMiddleware } from '../../../src/http/middleware/units'

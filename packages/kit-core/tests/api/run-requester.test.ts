@@ -5,6 +5,9 @@
  * person no longer able to act (blocked), holds nothing.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { groupMembers, groups, groupTypes, users } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestTenant,
@@ -15,9 +18,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { groupMembers, groups, groupTypes, users } from '@/db/schema'
-import { kit } from '@/kit'
 import { unitAccessDefaults } from '../../src/org/internal/domain-settings'
 import { accessScopeForUser } from '../../src/permissions/internal/access'
 import { runRequester } from '../../src/permissions/internal/member-ability'

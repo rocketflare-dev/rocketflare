@@ -3,6 +3,9 @@
  * whichever way it clears, ends every support row and what the row gave.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { activityEvents, tenantUsers, users } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import {
   createTestEnv,
   stubs,
@@ -17,9 +20,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { activityEvents, tenantUsers, users } from '@/db/schema'
-import { kit } from '@/kit'
 import { reconcileIdpClaims } from '../../../src/identity/idp/internal/idp-tenancy'
 
 const db = setupTestDatabase()

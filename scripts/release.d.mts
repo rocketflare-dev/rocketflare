@@ -111,6 +111,8 @@ export const PLUGINS_GATE_SCRIPT: string
 export function runPluginsGate(options: {
   root: string
   dryRun?: boolean
+  /** The reason given with `--skip-plugins-gate`: nothing run, said loudly. */
+  skip?: string | null
   run?: (
     cmd: string,
     args: string[],

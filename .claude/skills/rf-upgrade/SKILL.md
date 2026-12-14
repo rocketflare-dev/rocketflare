@@ -1,6 +1,6 @@
 ---
 name: rf-upgrade
-description: Take a later Rocketflare kit release into this app — plans it with `pnpm kit:upgrade` (kit package files merged with the app's edits, a conflicting one held, untouched scaffold replaced, scaffold the app changed left alone with the kit's diff), walks the report's items and its refusals with the person, applies it, settles the held files and carries the diffs over by hand, then runs the gate. Use when someone asks to upgrade Rocketflare, pull in kit improvements, check what is new in the kit, or acts on the update check's message.
+description: Take a later Rocketflare kit release into this app — plans it with `pnpm kit:upgrade` (kit package files merged with the app's edits, a conflicting one written with its markers, untouched scaffold replaced, scaffold the app changed merged with the kit's change or, where that conflicts, left alone with the change as a suggestion), walks the report's items and its refusals with the person, applies it, resolves the conflicts and carries the suggestions over by hand, then runs the gate. Use when someone asks to upgrade Rocketflare, pull in kit improvements, check what is new in the kit, or acts on the update check's message.
 argument-hint: "[--to <version>]"
 ---
 
@@ -10,12 +10,22 @@ argument-hint: "[--to <version>]"
 
 The app has two kinds of kit code (`docs/CONCEPTS.md` §13). **Kit packages** (`packages/kit-*`):
 a file the app has not changed is replaced by the release's; one it edited is merged three ways
-with the release's change, and a conflict keeps the app's file and holds it in
-`.rocketflare.lock.json`. The **scaffold** is the app's: an upgrade replaces a scaffold file only
-while the app has not changed it (it is still the base release's file in the app's names, whatever
-the lock's hash says), and otherwise leaves it alone and writes the kit's diff beside a report. A
-file that already is the release's is current: no item, no diff. **Scaffold is never merged.** Your job: plan, read the report with the person, apply,
-settle the held files, and carry the diffs over by hand where they want them.
+with the release's change, against the release the app is on (`kit.version`), and a conflict is
+written into the file with its markers, as in a git merge, to resolve before the gate. Nothing
+records a conflict: once resolved and committed, the next upgrade merges from the release taken.
+The **scaffold** is the app's: an upgrade replaces a scaffold file while the app has not changed
+it (it is still the base release's file in the app's names). One the app changed is merged three
+ways (the base release and the target rendered into the app's names, the app's file between): a
+clean merge is written (`merged`); a conflict leaves the app's file as it was, never with markers,
+and offers the kit's change as a suggestion (`scaffold-suggestion`). A file the app owns (the unit
+lists, its own guidance) is never written. A file that already is the release's is current: no
+item, no diff. Your job: plan, read the report with the person, apply, resolve the conflicts,
+review the merges, and carry the suggestions over by hand where they want them.
+
+**Read the target release's own copy of this skill first.** A release may change the report's
+item kinds, and this file is the app's release's. Once the plan has fetched the target, the plan's
+first line names `.upgrade/<version>/tree/.claude/skills/rf-upgrade/SKILL.md`: read it, and follow
+it where it differs from this one.
 
 **Often you arrive here from the update check.** A `SessionStart` hook
 (`packages/kit-tools/bin/update-check.mjs`) tells Claude once per session that `kit.repo` has a
@@ -33,21 +43,23 @@ pnpm plugin list
 ```
 
 Expect a clean tree, the kit version and commit, the `kit:verify` report (clean, or the package
-files the app edited and any held from the last upgrade), and the installed plugins. Tell the
+files the app edited), and the installed plugins. Tell the
 person all three before planning.
 
 - **Below 1.0.0** (`kit.version` 0.x): stop. A 0.x app does not upgrade to 1.0: it **replants**
   (a new 1.0 app, the old app's own code carried in; `docs/upgrades/README.md`). Do not try to
   port 1.0 by hand. With no `--to` it offers the newest 0.x
   release, which the app may still take.
-- **No `.rocketflare.lock.json`**: `kit:upgrade` refuses. The refusal table below
-  (`.rocketflare.lock.json is missing`) gives the way out.
+- **A `.rocketflare.lock.json`** (an app 1.0–1.5 left): the upgrade to 1.6 or later retires it.
+  It merges each file the lock `held` from the release its record names, so no change the file
+  missed is lost, deletes the lock, and lists what it held under "Retired records". Tell the person.
 - **A dirty tree**: ask them to commit or stash first. The undo of an upgrade is git, so
   `kit:upgrade` refuses a dirty tree, even to plan.
-- **`kit:verify` lists edited or held files**: nothing to fix first. The upgrade merges each
-  edited package file with the kit's change and holds one whose merge conflicts; a file already
-  held merges again from its recorded base. Name them to the person so the report's held items
-  are no surprise. **`kit:verify` exits 2**: it cannot read the tree; fix what it names first.
+- **`kit:verify` lists edited files**: nothing to fix first. The upgrade merges each edited
+  package file with the kit's change. Name them to the person so the report's conflicts are no
+  surprise. **`kit:verify` exits 1 on conflict markers**: a conflict of an earlier upgrade was
+  never resolved; resolve it and commit before planning. **Exits 2**: it cannot read the tree; fix
+  what it names first.
 - **Plugins** have their own repositories and releases: each is a separate
   `pnpm plugin upgrade <id>` after this (step 6). The vendored reference plugin `example-feature`
   is scaffold and moves with the kit.
@@ -75,19 +87,18 @@ it. Tell the person the commit, and that the plan they are about to read was mad
 
 **A refusal** prints `kit:upgrade: refused: <reason>`, the ways out, and `Nothing was written.`
 Exit 1. These are every refusal the code can print, in the order it checks, each with its way out.
-Never work around one by editing a record, the lock or `release.json` by hand.
+Never work around one by editing a record or `release.json` by hand.
 
 *Before the fetch* (the app's own upgrader, `upgrade-run.mjs`):
 
 | Refusal | What to do |
 | --- | --- |
 | `.rocketflare.json is missing or unreadable` | restore it from git (`git checkout -- .rocketflare.json`) |
-| `.rocketflare.json is format N, newer than this kit-tools reads`, or `` `format` must be a whole number `` | the record was written by a later kit-tools than the app has: a half-undone upgrade. Restore `.rocketflare.json`, the lock and `packages/` from one commit (`git checkout <commit> -- …`); never edit the number |
+| `.rocketflare.json is format N, newer than this kit-tools reads`, or `` `format` must be a whole number `` | the record was written by a later kit-tools than the app has: a half-undone upgrade. Restore `.rocketflare.json` and `packages/` from one commit (`git checkout <commit> -- …`); never edit the number |
 | `this is the kit repository (… app is null)` | nothing to upgrade: run it in an app |
 | `` `kit.version` is not a release `` | restore `.rocketflare.json` from git: the upgrade writes `kit` |
 | `this app is on 0.x; an app below 1.0.0 replants` | step 1: a 0.x app replants |
-| `.rocketflare.lock.json is missing` | a 0.x app: step 1. A 1.x copy renamed with `--skip-install` writes it once with `node packages/kit-tools/bin/rename.mjs --lock` |
-| `.rocketflare.lock.json` cannot be read, has no format, is a newer format, or names a hash other than sha256 | restore it from git; a newer format means a half-undone upgrade (as above) |
+| `.rocketflare.lock.json` cannot be read, is not JSON, or `held` records a file with no release to merge it from | restore it from git; a file with no recorded release: settle it by hand and delete its record from `held` in a commit first |
 | `<root> is not a git checkout` | upgrade inside the app's git checkout: git is the undo |
 | `the git tree is not clean` | commit or stash (`git stash -u`), run again |
 | `.upgrade/ is not ignored by git` | add `.upgrade/` to `.gitignore`, commit, run again |
@@ -103,7 +114,6 @@ Never work around one by editing a record, the lock or `release.json` by hand.
 | `<repo> has neither the commit this app records nor the tag …` | `kit.repo` does not hold this app's own release (a mirror missing it): fix `kit.repo` or the mirror |
 | `release X.Y.Z's tree has paths that may not be written` (`..`, `.git`, absolute, a backslash or NUL, a submodule, an unknown git mode) | stop and tell the person: no kit release holds these; report it to the kit |
 | `release X.Y.Z does not match its own release.json` (a file missing, changed or extra, a digest, another version's manifest, two paths that differ only by case) | stop: the download is not what the release says it is |
-| `release X.Y.Z as fetched is not the release this app's lock records` | compare `git log` of `packages/kit-tools/release.json` and the lock; if the tag moved upstream, ask the kit's maintainers |
 
 *At the hand-over* (the release's own upgrader takes the run):
 
@@ -117,7 +127,8 @@ Never work around one by editing a record, the lock or `release.json` by hand.
 
 | Refusal | What to do |
 | --- | --- |
-| `app`: the record or the lock again (as above), or `` `app` cannot be read `` | as above; `app` holds the names the rename used |
+| `app`: the record or the retired lock again (as above), or `` `app` cannot be read `` | as above; `app` holds the names the rename used |
+| `held-base-missing`: `.rocketflare.lock.json holds a package file at a release that cannot be read` (each file with its release) | pass `--repo` a clone of the kit that holds that tag, and run again; or settle the file by hand (the release's lines taken into the app's file) and delete its record from the lock's `held` in a commit first. Never delete the record without settling the file: the changes it missed would be lost |
 | `release`: `a release manifest cannot be read` | stop: tell the person |
 | `plugin-clash`: `release X.Y.Z ships packages/plugin-<id>, the folder of the installed plugin <id>` | the release took over a plugin's folder name: stop, tell the person and the kit; `pnpm plugin remove <id>` first only if the person chooses to drop the plugin |
 | `case-rename`: `release X.Y.Z renames files by case only` | stay on this release and tell the kit: git on macOS or Windows records such a rename as no change |
@@ -134,16 +145,17 @@ write is not a refusal: the run stops, the report's "Where it got to" says how f
 undo is git (step 3).
 
 **Not refusals** (each is an item in `report.json` `items`, and the upgrade goes ahead): a kit
-package file the app edited (merged; a conflict is held), an installed plugin that does not fit the release (`kind:
+package file the app edited (merged; a conflict is marked), an installed plugin that does not fit the release (`kind:
 'plugin'`, the members named, the ways: `pnpm plugin upgrade <id>`, fix it, or `pnpm plugin remove
 <id>`; ask the person which), a package the release removes while the app changed some of its
 files (those are kept).
 
 **Read the plan's report with the person.** Say in a few lines: which release, how many files it
 writes, and what is left for them. `report.json` `items` is the list to work through, in its
-order: a moved test's exemptions (`kit-checks-moved`, `kit-checks-by-hand`) first, then held
-package files (`conflict`, `held`), then plugins, then the other package files kept, then the
-edited packages' tests to run (`package-tests`), then scaffold diffs, then the rest. The sections
+order: a moved test's exemptions (`kit-checks-moved`, `kit-checks-by-hand`) first, then package
+conflicts (`conflict`, `conflict-kept`), then plugins, then the other package files kept, then the
+edited packages' tests to run (`package-tests`), then scaffold suggestions (`scaffold-suggestion`)
+and diffs, then the rest. The sections
 that matter most:
 
 - **Exemptions moved to kit-checks.ts**, first, when present. A test the app had edited was taken
@@ -154,15 +166,27 @@ that matter most:
   read: move its entries by hand under the key it names, each with its reason. Read each with the
   person.
 
-- **Held package files (conflicts)**, next. Both the app and the release changed the same lines
-  of a kit package file, so the app's file was kept as it is and recorded in
-  `.rocketflare.lock.json` `held` with the release it was merged from. Each names the merge with
-  its conflict markers (`.upgrade/<version>/diffs/<path>.conflict`) and the kit's diff. A file
-  held at an earlier upgrade is listed too: it is merged from its recorded release every time, so
-  every change it missed is offered again (step 4). A `held-base-missing` item is a held file
-  whose recorded release could not be read: it was not merged at all and its record kept its old
-  base. Make that release readable (fetch its tag, or `--repo` a clone that has it) and upgrade
-  again, or merge it by hand from the two releases' files and remove its record.
+- **Conflicts (resolve before the gate)**, next. Both the app and the release changed the same
+  lines of a kit package file. A `conflict` item is written into the file with git's markers
+  (`<<<<<<< this app`, `=======`, `>>>>>>> release <version>`), every other change of the release
+  merged in around them; `base` is the release it was merged from, and `diff` the release's change
+  (`.upgrade/<version>/conflicts/<path>.diff`). `.upgrade/<version>/state.json` `conflicted` lists
+  them, and `kit:verify` (the gate's first step) fails until no marker is left. A `conflict-kept`
+  item is one that cannot be written with markers (a binary file, a link or folder, a merge that
+  places a name twice or does not parse): the app's file is kept, the release's side is beside the
+  report (`diff`, the merge in `conflict`, the release's file in `kit`), and **the kit's change is
+  not offered again after this upgrade**: take what the app wants of it now (step 4).
+
+- **Retired records**, when the app had a `.rocketflare.lock.json`: the lock is deleted, and each
+  file it held was merged from the release its record named (which may be older than the app's),
+  so a change it missed since is offered now, cleanly or as a conflict above. Each plugin row was
+  compared once with the plugin's `release.json`; a difference is a warning to read.
+
+- **`kit-list-edited`**: a key of the kit's lists (`kitOnly`, `core`, `guidance`,
+  `retiredSurfaces`, or a kit surface, `surfaces.<id>`) the app had changed in `.rocketflare.json`.
+  The lists live in `packages/kit-tools/kit.json` from 1.6.0 and the upgrade removed the key from
+  the app's file; `app` is the value it had. Re-make the change in `kit.json` with the person (a
+  package edit) or drop it.
 
 - **Files that run code: read this section before you apply.** It comes first in the plan's
   output and the report (and is `runsCode` in `report.json`); it is absent when the list is
@@ -172,7 +196,9 @@ that matter most:
   shell scripts, Dockerfiles and compose files, a wrangler toml's `[build]`. A file *replaced* or
   *added* runs the release's content on its own trigger (an agent hook at the next session, a
   workflow at the next push): open each with the person in `.upgrade/<version>/tree/` and say what
-  it will run. One *left alone* keeps the app's; its diff is the kit's change.
+  it will run. One *merged* runs the merge of the app's file and the kit's change: read the merge
+  (`git diff` after `--apply`) with the kit's `diff`. One *left alone* keeps the app's; its diff
+  is the kit's change.
 
 - **Kit packages**. A file the app had not changed is the release's; one it changed was merged
   with the release's change (listed as merged).
@@ -184,9 +210,16 @@ that matter most:
   its exemptions to `kit-checks.ts` (done for you where the first section says so), then delete
   the kept copy: it runs beside the kit check, frozen at the old kit. An edit made only to pass a
   test that is now kit-only is no longer needed.
-- **Scaffold files the app changed (left alone)**, **the app's own since birth** and **the app
-  deleted**: each names a
-  diff under `.upgrade/<version>/diffs/`. These are the person's decisions (step 4).
+- **Scaffold files merged with the app's edits** (`scaffold.merged`): the app's file with the
+  kit's change merged in, written as merged (Biome is not run over it). Not an item, but read each
+  in `git diff` with the person after `--apply`: a clean merge is git's judgement, not a review.
+- **Scaffold suggestions** (`scaffold-suggestion` items): the app's file kept as it was, because
+  the merge conflicted or could not be made (its `why` says which). The kit's change is
+  `.upgrade/<version>/suggestions/<path>.diff`, and the merge with its markers, when there is one,
+  `<path>.conflict`, which shows where the two sides met. Nothing records it: the next upgrade
+  merges from this release, so what is not carried now is not offered again.
+- **The app's own since birth** and **the app deleted**: each names a diff under
+  `.upgrade/<version>/diffs/`. These are the person's decisions (step 4).
 - **New files skipped**: they belong to an example or a feature the app removed, or to an example
   new in the release. Examples reach a fresh app only: never add one by hand unless asked.
 - **Dependencies**, **Database**, **Export changes** (public names the release added, removed or
@@ -203,12 +236,16 @@ each committed, is easier to review.
 pnpm kit:upgrade --to <version> --apply
 ```
 
-It checks the tree is still clean, writes every file (each one whole, the lock last), then runs
-`pnpm install`, formats the scaffold files it wrote with the release's Biome (recording them in
-the lock as formatted), the generators, `drizzle-kit generate` (a migration file when a table
+It checks the tree is still clean, writes every file (each one whole), then runs
+`pnpm install`, formats the scaffold files it replaced or added (never one it merged) with the release's Biome, the generators, `drizzle-kit generate` (a migration file when a table
 changed; it never connects to a database, and runs with no terminal) and the test tiers, stopping
 at the first failure. It never commits
 and never runs the gate: its last line says how many items are left and that the gate has not run.
+
+**With conflict markers written**, the commands that parse the sources (`plugin-api-doc`,
+`unit-doors`, `drizzle-kit generate`) are deferred, the rest run, and `--apply` exits 0: a
+`commands-deferred` item, and the report's "Once every conflict marker is resolved, run:" line,
+name them. Resolve every conflict first, then run that line (and read a new migration as below).
 
 **When a command fails**, the report's "Where it got to" names it, with a "To finish" line. Fix
 the cause (usually the app's own code against a changed public name), then run what it says.
@@ -223,30 +260,27 @@ Open each diff the report names with the person. `porting.md` beside this file h
 migrations, the wrangler tomls, `.dev.vars.example`, `package.json` and the unit lists: read it
 before touching any of them.
 
-- **A held package file** (first): read its `.conflict` file with the person. Check the merge
-  outside the markers too: a block placed twice (a name declared or exported more often than
-  either side, a key twice in one object such as a config's vars schema, a member twice in one
-  interface or class) is held, not written, and named in its `why` with its lines: keep one copy.
-  So is a merge that does not parse. Then record the
-  decision with the command (never by editing the lock):
-  - **Resolved** (the release's lines taken into the app's file, keeping the app's change where it
-    still matters, no markers left): `pnpm kit:upgrade --held <path> --resolved --reason "<what the
-    app keeps and why>"`. The base moves to the release the app is now on, so the next upgrade
-    merges from it and offers only later changes; a file that is now the release's exactly is no
-    longer held. `--resolved X.Y.Z` names an earlier release the file was resolved against.
-  - **The app's version stands**: `pnpm kit:upgrade --held <path> --reason "<why>"`. The base
-    stays, so the next upgrade offers every change since it again.
-  The reason is one line, written for this release: an upgrade that holds the file again keeps
-  the old one marked with the release it was written at (`reasonAt`; a record written before 1.2.1
-  has none, and the report says only that the reason predates the upgrade), and asks for it again. When the report says a held file's base is older than the release the app was on, its
-  conflicts may be spurious (it was resolved by hand before this command existed): record the
-  release it was resolved against with `--resolved X.Y.Z`, then plan again. Never delete a record
-  to make it go away: a change declined silently is lost.
-- **A scaffold file the app changed**: the kit's change between the two releases, in the app's
-  names. Carry over what applies, by hand. Never copy the kit's whole file over the app's.
+- **A `conflict`** (first): resolve it in the file with the person, as in a git merge. Between
+  the markers, `this app` is the app's lines and `release <version>` the release's: keep the
+  release's change and the app's where it still matters, and delete the markers. Read the `diff`
+  to see what the release meant. Check the merge outside the markers too (it was written as git
+  merged it). Then `pnpm kit:verify` reports no conflict markers. Nothing is recorded: committed,
+  the file is the app's edit, and the next upgrade merges from this release.
+- **A `conflict-kept`**: the app's file was kept. Its `why` says why it could not be marked (a
+  block placed twice names the name and its lines: in its `conflict` file keep one copy). Open the
+  `kit` file (the release's) and the `diff` with the person, and take into the app's file what it
+  wants now: **this change is not offered again**, because the next upgrade merges from this
+  release. Say plainly what is declined, if anything.
+- **A file the retired lock held** ("Retired records"): settled as a `conflict` or
+  `conflict-kept` above when it conflicts; a clean merge needs nothing, but tell the person which
+  of the release's changes it took that the lock had held back.
+- **A `scaffold-suggestion`**: the kit's change between the two releases, in the app's names,
+  that did not merge into the app's file. Carry over what applies, by hand, with the `.conflict`
+  as a guide. Never copy the kit's whole file over the app's, and never leave markers in it.
+- **A merged scaffold file**: read the merge with the person; undo with git what they do not want.
 - **A file the app deleted**: usually nothing; say what the kit changed in case it matters.
-- **A kit guidance file the app changed** (a `KIT.md`, a kit rule or skill, a kit document): left
-  alone like any changed scaffold file. Better: move the app's own text into the app's file beside
+- **A kit guidance file the app changed** (a `KIT.md`, a kit rule or skill, a kit document):
+  merged, or a suggestion, like any changed scaffold file. Better: move the app's own text into the app's file beside
   it (`CLAUDE.md`, `.claude/rules/app/`, `docs/app/`; for a kit skill's `SKILL.md`,
   `docs/app/skills/<skill>.md`, which the skill reads before it starts) and restore the kit's file
   from the release tree, `.upgrade/<version>/tree/`, so the next upgrade replaces it.
@@ -259,16 +293,20 @@ before touching any of them.
   a kit unit, add the line by hand.
 
 Then the porting notes' steps ("What a person must do"), top to bottom: each step is
-self-contained.
+self-contained, and each is a `porting-note` item. A step whose condition is false for this app is
+not an item: the report counts it in one line ("Not applicable: …"), so do not look for it. A
+step marked take-kit (its item has `takeKit` and `saved`) is a package file the upgrade wrote as
+the release has it, the app's edit not merged: the app's version is in
+`.upgrade/<version>/<saved>`, and the step says what of it to carry back, by the seam it names.
 
 **The edited packages' tests** (each `package-tests` item). The release was merged into a kit
 package the app had edited, and an app's gate never runs a kit package's own tests. Once the
-database is migrated (below), run each item's command, `pnpm test --kit <folder>`, over this app.
+database is migrated (below), run each item's command, `pnpm test --kit <folder>` (it runs over
+the test kit's fixture app, not this app).
 A failure is not a gate failure: it is an item to judge with the person. Either the app's edit
 meant it (the kit's test pins the behaviour the edit changed): say so, and make sure the app's own
 tests pin the edit; or it is a bug, in the edit or in the merge: fix it in the package file. Never
-edit the kit's test to make it pass. A failure in a test of a unit the app removed, or of a default
-it changed, is the app's choice (the package's tests read this checkout): say so and move on.
+edit the kit's test to make it pass.
 
 **Database.** A `migration-prompt` item means `drizzle-kit generate` stopped on a question (a
 table or column it cannot tell created from renamed) and wrote nothing: run `pnpm db:generate` in
@@ -290,8 +328,8 @@ Never edit a migration the upgrade did not write, and never touch `apps/web/migr
 
 ## 5. The gate and the commit
 
-The upgrade is **done** when every item in `report.json` `items` is settled, every held file has a
-`reason`, and `pnpm gate` passes. The tool never runs the gate: run it now. A failing typecheck in
+The upgrade is **done** when every item in `report.json` `items` is settled, no conflict marker is
+left (`pnpm kit:verify`), and `pnpm gate` passes. The tool never runs the gate: run it now. A failing typecheck in
 a plugin the report listed as not fitting is that item: settle it as the person chose. After a
 fix to an app-owned plugin package, run the command `pnpm plugin check` names, `pnpm plugin export
 packages/plugin-<id>`, and commit its `plugin.json` and `release.json` with the upgrade. A
@@ -300,7 +338,7 @@ a default cell the app's matrix inherits: run `pnpm web roles:table`, read the d
 `docs/roles-table.md` with the person (`docs/ROLES.md`), and commit it with the upgrade.
 
 Commit once per release: `Upgrade Rocketflare to <version>`. The upgrade already wrote
-`.rocketflare.json` (`kit`, `history`) and `.rocketflare.lock.json`: commit them with the rest.
+`.rocketflare.json` (`kit`, `history`) and deleted a retired `.rocketflare.lock.json`: commit them with the rest.
 
 ## 6. Then each plugin, separately
 
@@ -325,11 +363,11 @@ on `DEV_PORT`, default 3000), **upgrade the plugins** (step 6),
 
 ## Rules
 
-- **Never carry a diff over without the person.** A changed scaffold file is theirs; the diff is a
-  suggestion.
-- **Never edit `release.json` or the lock by hand**: a held file's record is written by
-  `pnpm kit:upgrade --held` (the guard refuses a hand edit to the lock). A kit package
-  file the app needs changed is edited directly; the next upgrade merges it.
+- **Never carry a diff over without the person.** A changed scaffold file is theirs; a
+  suggestion is the kit's offer, and a merge is undone with git where they do not want it.
+- **Never edit `release.json` by hand.** A kit package file the app needs changed is edited
+  directly; the next upgrade merges it. There are no held records: `pnpm kit:upgrade --held` is
+  refused.
 - **Never edit `kit` or `history` in `.rocketflare.json`.** The upgrade writes them.
 - **Never copy a kit migration.** `drizzle-kit generate` wrote the app's.
 - **Never write a resource id into a wrangler toml.**

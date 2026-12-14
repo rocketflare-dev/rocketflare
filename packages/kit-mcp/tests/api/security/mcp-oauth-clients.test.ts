@@ -5,6 +5,8 @@
  * to; and a `resource` that does not decode is `invalid_target`, not a server error.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { oauthClients, oauthRequests } from '@kit-app/db/schema'
 import {
   createTestTenant,
   createTestUser,
@@ -21,8 +23,6 @@ import {
 } from '@rocketflare/kit-testkit/internal/oauth'
 import { eq, inArray, like } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { oauthClients, oauthRequests } from '@/db/schema'
 import {
   CIMD_UNUSABLE,
   OAuthClientError,

@@ -19,6 +19,7 @@
  *   included; a flag no unit declares fails the parse.
  */
 
+import { contracts } from '@kit-app/shared/contracts'
 import type { FeatureName } from '@rocketflare/kit-contracts/registry/features'
 import {
   IDS,
@@ -28,7 +29,6 @@ import {
   renderWithProviders,
   stubFetch,
 } from '@rocketflare/kit-testkit/integration'
-import { contracts } from '@rocketflare/shared/contracts'
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RunsTable } from '../../src/components/agents/RunsTable'
@@ -39,7 +39,7 @@ import { useFeatureFlags, useFlagOverrides } from '../../src/hooks/useFeatureFla
 import { websocketClient } from '../../src/streams/internal/websocketClient'
 import { useWebSocketStore } from '../../src/streams/internal/websocketStore'
 
-vi.mock('@rocketflare/shared/plugins', async importOriginal => {
+vi.mock('@kit-app/shared/plugins', async importOriginal => {
   const actual = await importOriginal<{ sharedPlugins: readonly unknown[] }>()
   const pin = {
     id: 'pin',

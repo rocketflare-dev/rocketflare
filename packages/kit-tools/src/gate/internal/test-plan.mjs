@@ -187,7 +187,21 @@ export const SUITES = {
   config: ['config', 'config-isolated'],
   driver: ['driver'],
   'kit-only': ['kit-only', 'kit-only-ui', 'kit-only-ui-isolated', 'kit-only-api'],
+  // The kit packages' own tests over the test kit's fixture app (`PKG_VITEST_CONFIG`).
+  pkg: [
+    'pkg-api',
+    'pkg-api-isolated',
+    'pkg-api-fixtures',
+    'pkg-config',
+    'pkg-config-isolated',
+    'pkg-ui',
+    'pkg-ui-isolated',
+    'pkg-cli',
+  ],
 }
+
+/** The package projects after the shared-registry `pkg-api`: run together, as the web ones are. */
+const PKG_REST = SUITES.pkg.filter(p => p !== 'pkg-api')
 
 /**
  * The config every web vitest run is handed, relative to apps/web: the test kit's, which loads the
@@ -196,8 +210,18 @@ export const SUITES = {
  */
 export const VITEST_CONFIG = '../../packages/kit-testkit/src/setup/app-vitest.config.ts'
 
-/** `vitest <command>` in apps/web over the kit's config, with `.env.test` loaded. */
-export function vitestCommand(command, args = []) {
+/**
+ * The package projects' config, relative to apps/web: the kit packages' tests over the test kit's
+ * fixture app, never the checkout's app (`packages/kit-testkit/src/setup/pkg-vitest.config.ts`).
+ */
+export const PKG_VITEST_CONFIG = '../../packages/kit-testkit/src/setup/pkg-vitest.config.ts'
+
+/** Whether every one of `projects` is a package project (`pkg-*`), run over `PKG_VITEST_CONFIG`. */
+export const isPkgStep = projects =>
+  projects.length > 0 && projects.every(p => p.startsWith('pkg-'))
+
+/** `vitest <command>` in apps/web over the kit's config (or `config`), with `.env.test` loaded. */
+export function vitestCommand(command, args = [], config = VITEST_CONFIG) {
   return [
     'pnpm',
     'exec',
@@ -208,14 +232,46 @@ export function vitestCommand(command, args = []) {
     'vitest',
     command,
     '--config',
-    VITEST_CONFIG,
+    config,
     ...args,
   ]
 }
 
-/** `vitest run` over `projects` in apps/web, with `.env.test` loaded; `extra` are files or filters. */
+/**
+ * `vitest run` over `projects` in apps/web, with `.env.test` loaded; `extra` are files or filters.
+ * Package projects (`pkg-*`) run over `PKG_VITEST_CONFIG`; a step never mixes the two.
+ */
 export function vitest(projects, extra = []) {
-  return vitestCommand('run', [...projects.flatMap(p => ['--project', p]), ...extra])
+  return vitestCommand(
+    'run',
+    [...projects.flatMap(p => ['--project', p]), ...extra],
+    isPkgStep(projects) ? PKG_VITEST_CONFIG : VITEST_CONFIG
+  )
+}
+
+/**
+ * The two steps that run the kit packages' tests over the fixture app (`tree.fixture`): the shared
+ * `pkg-api`, then the rest together. None on a remote target, whose one database the web suite
+ * migrates for the app (said in the notes).
+ */
+function pkgSteps(target, suiteDriver, suiteEnv) {
+  if (target !== 'local') return []
+  return [
+    {
+      label: `packages over the fixture app: pkg-api (shared registry) under ${suiteDriver}`,
+      cwd: WEB_DIR,
+      command: vitest(['pkg-api']),
+      projects: ['pkg-api'],
+      env: suiteEnv,
+    },
+    {
+      label: `packages over the fixture app: ${PKG_REST.join(', ')} under ${suiteDriver}`,
+      cwd: WEB_DIR,
+      command: vitest(PKG_REST),
+      projects: PKG_REST,
+      env: suiteEnv,
+    },
+  ]
 }
 
 /**
@@ -266,10 +322,11 @@ function secondDriverPass({ target, otherDriver, seam, proxy, files = [] }) {
 
 /**
  * @param {Record<string, string | undefined>} env
- * @param {{ kitOnly: boolean, webOnly?: boolean, proxy?: string,
+ * @param {{ kitOnly: boolean, webOnly?: boolean, fixture?: boolean, proxy?: string,
  *   seam?: { drivers: string[], severity: 'fail' | 'warn' } }} tree what the checkout carries
  *   (`apps/web/tests/kit-only/` exists); `webOnly` (`pnpm test web`) skips the other packages;
- *   `seam` whether the driver seam is harm here (`secondDriverPass`)
+ *   `fixture` whether a kit package's tests run over the fixture app (`testTiers(root).fixture`:
+ *   the package steps); `seam` whether the driver seam is harm here (`secondDriverPass`)
  */
 export function planTests(env, tree) {
   const resolved = resolveTarget(env)
@@ -324,6 +381,14 @@ export function planTests(env, tree) {
     },
   ]
   const notes = []
+  if (tree.fixture && !tree.webOnly) {
+    steps.push(...pkgSteps(target, suiteDriver, suiteEnv))
+    if (target !== 'local') {
+      notes.push(
+        "the packages' tests over the fixture app: skipped — remote target, whose one database the web suite migrates"
+      )
+    }
+  }
   const pass = secondDriverPass({ target, otherDriver, seam: tree.seam, proxy: tree.proxy })
   if (pass.step) steps.push(pass.step)
   if (pass.note) notes.push(pass.note)
@@ -336,9 +401,13 @@ export function planTests(env, tree) {
  * other package, no second driver pass and no compose management (the database is expected up:
  * `pnpm test:db:up`, or any earlier `pnpm test`): that is the full run's job.
  * @param {Record<string, string | undefined>} env
- * @param {{ suites: string[], files: string[], kitOnly: boolean, proxy?: string }} input
+ * A kit package whose tests run over the fixture app (`fixture`, its ids) runs in the package
+ * projects: `api`, `ui` and `config` take their `pkg-` counterparts, and a file under such a
+ * package goes to them alone (a file elsewhere to the web projects alone).
+ * @param {{ suites: string[], files: string[], kitOnly: boolean, proxy?: string,
+ *   fixture?: readonly string[] }} input
  */
-export function planSuites(env, { suites, files, kitOnly, proxy }) {
+export function planSuites(env, { suites, files, kitOnly, proxy, fixture = [] }) {
   const resolved = resolveTarget(env)
   if ('error' in resolved) return resolved
   const { target, suiteDriver } = resolved
@@ -353,28 +422,59 @@ export function planSuites(env, { suites, files, kitOnly, proxy }) {
   }
   const named = suites.length
     ? suites
-    : Object.keys(SUITES).filter(s => s !== 'kit-only' || kitOnly)
-  const projects = named.flatMap(s => SUITES[s])
+    : Object.keys(SUITES).filter(s => (s !== 'kit-only' || kitOnly) && s !== 'pkg')
+  const isFixtureFile = f => fixture.some(id => f.replaceAll('\\', '/').includes(`packages/${id}/`))
+  const pkgFiles = files.filter(isFixtureFile)
+  const webFiles = files.filter(f => !isFixtureFile(f))
+  const counterparts = fixture.length
+    ? named.flatMap(s =>
+        ['api', 'ui', 'config'].includes(s) ? SUITES.pkg.filter(p => p.startsWith(`pkg-${s}`)) : []
+      )
+    : []
+  const all = [...new Set([...named.flatMap(s => SUITES[s]), ...counterparts])]
+  const env2 = driverEnv(target, suiteDriver, proxy)
+  // The package projects run over their own config: a step of their own. Given files, each step
+  // takes its own and a step with none is left out.
+  const web = all.filter(p => !p.startsWith('pkg-'))
+  const pkg = all.filter(p => p.startsWith('pkg-'))
+  const groups = (
+    files.length === 0
+      ? [
+          [web, []],
+          [pkg, []],
+        ]
+      : [
+          [web, webFiles],
+          [pkg, pkgFiles],
+        ].filter(([projects, own]) => own.length > 0 || (projects === web && pkg.length === 0))
+  ).filter(([projects]) => projects.length > 0)
   return {
     target,
     suiteDriver,
     compose: false,
     banner: `test target: ${target}, ${named.join(' + ')} under ${suiteDriver}${files.length ? `, ${files.length} filter(s)` : ''}`,
-    steps: [
-      {
-        label: `web: ${projects.join(', ')} under ${suiteDriver}`,
-        cwd: WEB_DIR,
-        command: vitest(projects, files),
-        projects,
-        env: driverEnv(target, suiteDriver, proxy),
-      },
-    ],
+    steps: groups.map(([projects, own]) => ({
+      label: `${isPkgStep(projects) ? 'packages over the fixture app' : 'web'}: ${projects.join(', ')} under ${suiteDriver}`,
+      cwd: WEB_DIR,
+      command: vitest(projects, own),
+      projects,
+      env: env2,
+    })),
     notes: [],
   }
 }
 
 /** The projects that open the test database (`packages/kit-testkit/src/setup/setup.ts` is their global setup). */
-const DATABASE_PROJECTS = ['api', 'api-isolated', 'api-fixtures', 'driver', 'kit-only-api']
+const DATABASE_PROJECTS = [
+  'api',
+  'api-isolated',
+  'api-fixtures',
+  'driver',
+  'kit-only-api',
+  'pkg-api',
+  'pkg-api-isolated',
+  'pkg-api-fixtures',
+]
 
 /**
  * `pnpm test --changed`: the same shape as `planTests`, over the files `selectTests` chose
@@ -399,25 +499,34 @@ export function planSelectedTests(env, selection) {
     command: ['pnpm', '--filter', `./${dir}`, 'test'],
     env: {},
   }))
-  if (files('api').length) {
-    steps.push({
-      label: `web: api, ${files('api').length} file(s) under ${suiteDriver}`,
-      cwd: WEB_DIR,
-      command: vitest(['api'], files('api')),
-      projects: ['api'],
-      env: suiteEnv,
-    })
-  }
-  const isolated = Object.keys(selection.projects).filter(p => p !== 'api' && files(p).length)
-  if (isolated.length) {
-    const chosen = isolated.flatMap(files)
-    steps.push({
-      label: `web: ${isolated.join(', ')}, ${chosen.length} file(s) under ${suiteDriver}`,
-      cwd: WEB_DIR,
-      command: vitest(isolated, chosen),
-      projects: isolated,
-      env: suiteEnv,
-    })
+  // The web projects, then the package projects (their own config), each as the full run splits them.
+  for (const [shared, kind] of [
+    ['api', 'web'],
+    ['pkg-api', 'packages over the fixture app'],
+  ]) {
+    const ofKind = p => (kind === 'web' ? !p.startsWith('pkg-') : p.startsWith('pkg-'))
+    if (files(shared).length) {
+      steps.push({
+        label: `${kind}: ${shared}, ${files(shared).length} file(s) under ${suiteDriver}`,
+        cwd: WEB_DIR,
+        command: vitest([shared], files(shared)),
+        projects: [shared],
+        env: suiteEnv,
+      })
+    }
+    const isolated = Object.keys(selection.projects).filter(
+      p => p !== shared && ofKind(p) && files(p).length
+    )
+    if (isolated.length) {
+      const chosen = isolated.flatMap(files)
+      steps.push({
+        label: `${kind}: ${isolated.join(', ')}, ${chosen.length} file(s) under ${suiteDriver}`,
+        cwd: WEB_DIR,
+        command: vitest(isolated, chosen),
+        projects: isolated,
+        env: suiteEnv,
+      })
+    }
   }
   const notes = []
   if (files('driver').length) {

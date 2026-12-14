@@ -14,6 +14,10 @@
  */
 
 import path from 'node:path'
+import { loadConfig } from '@kit-app/config'
+import { agentRuns, domainGrants, groupMembers, groups, groupTypes } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
+import { contracts } from '@kit-app/shared/contracts'
 import { recipientsFor } from '@rocketflare/kit-agents/interrupts/internal/hitl'
 import { requestInterrupt } from '@rocketflare/kit-agents/interrupts/internal/interrupts'
 import { parkRun } from '@rocketflare/kit-agents/runs/internal/runs'
@@ -47,12 +51,8 @@ import {
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { pinFile } from '@rocketflare/kit-testkit/internal/pins'
-import { contracts } from '@rocketflare/shared/contracts'
 import { Hono } from 'hono'
 import { afterAll, beforeAll, describe, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { agentRuns, domainGrants, groupMembers, groups, groupTypes } from '@/db/schema'
-import { kit } from '@/kit'
 import { setTenantOverride } from '../../src/features/internal/features'
 import { authMiddleware } from '../../src/http/middleware/auth'
 import { configMiddleware } from '../../src/http/middleware/config'

@@ -5,11 +5,11 @@
  * `string` (there is nothing to narrow to; the runtime refuses every key). The `expectTypeOf` lines are checked by `pnpm typecheck`.
  */
 
+import type { AgentKey } from '@kit-app/shared/ai/agents'
+import type { CONTRACT_UNITS } from '@kit-app/shared/units'
 import type { AgentKeyFrom } from '@rocketflare/kit-contracts/registry/agents'
 import type { StartAgentRunInput } from '@rocketflare/kit-sdk/jobs'
 import type { ClosedAgentKey, DeclaresAgents } from '@rocketflare/kit-testkit/internal/agent-keys'
-import type { AgentKey } from '@rocketflare/shared/ai/agents'
-import type { CONTRACT_UNITS } from '@rocketflare/shared/units'
 import { describe, expectTypeOf, it } from 'vitest'
 import { type AgentDirectory, isInstalledAgent } from '../../src/definition'
 

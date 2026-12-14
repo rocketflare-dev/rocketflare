@@ -14,6 +14,8 @@
  * nothing while the kit's own `ai_spans` store still records the same trace.
  */
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { loadConfig } from '@kit-app/config'
+import { registeredSchema } from '@kit-app/db/registered-schema'
 import { invocationOf } from '@rocketflare/kit-platform-cloudflare/internal/invocation'
 import {
   createExecutionContext,
@@ -27,8 +29,6 @@ import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { eq, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import { registeredSchema } from '@/db/registered-schema'
 import { type DatabaseInstrumentation, openDatabase } from '../../src/db/client'
 import { configMiddleware } from '../../src/http/middleware/config'
 import { databaseMiddleware } from '../../src/http/middleware/database'

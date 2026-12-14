@@ -8,6 +8,9 @@
  * kit-agents' `ai_usage.agent_run_id` → `agent_runs.id` foreign key.
  */
 import { randomBytes } from 'node:crypto'
+import * as schema from '@kit-app/db/schema'
+import { AI_USAGE_AGENT_RUN_FK, agentRuns, aiUsage } from '@kit-app/db/schema'
+import type { AgentKey } from '@kit-app/shared/ai/agents'
 import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase, testDatabaseUrl } from '@rocketflare/kit-testkit/fixtures/db'
 import { openScriptSql } from '@rocketflare/kit-tools/database/internal/sql'
@@ -16,11 +19,8 @@ import {
   loadSqlSupplements,
   runMigrations,
 } from '@rocketflare/kit-tools/database/migrate'
-import type { AgentKey } from '@rocketflare/shared/ai/agents'
 import { eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import * as schema from '@/db/schema'
-import { AI_USAGE_AGENT_RUN_FK, agentRuns, aiUsage } from '@/db/schema'
 import { rows } from '../../src/db/client'
 import { APP_ROLE } from '../../src/db/internal/rls'
 import { composedSqlSupplements, KIT_UNIT_ORDER, sqlSupplements } from '../../src/db/supplements'

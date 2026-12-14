@@ -4,6 +4,9 @@
  */
 
 export const LEDGER_DIR: string
+export const OLD_LEDGER_DIR: string
+/** The ledger folder of the tree at `root` (the current one, or a pre-1.6 tree's), or null. */
+export function ledgerDirOf(root: string): string | null
 
 export interface KitNames {
   /** Every public name of the kit, by entry (`@rocketflare/<package>/<subpath>`). */

@@ -14,6 +14,11 @@
  * whether it ran on a transaction, and can make one of them throw.
  */
 
+import { agentDirectory } from '@kit-app/api/services/agents/registry'
+import { loadConfig } from '@kit-app/config'
+import { activityEvents, mcpGrants, tenants, tenantUsers, users } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
+import type { AnyServerPlugin } from '@kit-app/plugins/server'
 import { enqueueRun, getRun } from '@rocketflare/kit-agents/runs/internal/runs'
 import {
   createTestEnv,
@@ -31,11 +36,6 @@ import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
 import { eq, getTableName, sql, type Table } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { activityEvents, mcpGrants, tenants, tenantUsers, users } from '@/db/schema'
-import { kit } from '@/kit'
-import type { AnyServerPlugin } from '@/plugins/server'
 import { setTenantSuspended, setUserBlocked } from '../../src/admin/internal/admin'
 import type { Database } from '../../src/db/client'
 import type { AuthContext } from '../../src/http/types'

@@ -29,18 +29,18 @@ Why: you are about to rename packages, delete examples and rewrite docs; a fork 
 only invites merge conflicts with a kit that will keep evolving independently.
 
 **Detached is not frozen.** `.rocketflare.json` at the root records which kit version and commit this
-copy came from, and `/rf-adapt` writes your names into it; the rename also writes
-`.rocketflare.lock.json`, the hashes of what the app was born with. Later, `/rf-upgrade` (or `pnpm
+copy came from, and `/rf-adapt` writes your names into it. Later, `/rf-upgrade` (or `pnpm
 kit:upgrade`) merges the next release into the kit packages (a file you edited is merged three
-ways; one that conflicts keeps your version and is listed for you to settle), replaces each
-scaffold file you have not changed, and leaves every scaffold file you changed or deleted alone,
-with the kit's diff in its report. It never merges scaffold, and never adds back an example you removed, so delete freely in §2 below
+ways; one that conflicts is written with git's conflict markers for you to resolve), replaces each
+scaffold file you have not changed, merges the kit's change into one you changed (where the two
+collide, your file stays as it is and the kit's change is a suggestion in the report), leaves one
+you deleted deleted, and never adds back an example you removed, so delete freely in §2 below
 (`docs/CONCEPTS.md` §13). A hook, workflow or script you have not changed is replaced like any
 other file and then runs on its own trigger, so the plan lists those first: read them before
 `--apply`. A release is checked whole, but releases are not signed yet: the plan names the commit
 whose code runs.
 
-Keep `.rocketflare.json` and `.rocketflare.lock.json`. Deleting either costs you the upgrade path.
+Keep `.rocketflare.json`. Deleting it costs you the upgrade path.
 
 **Examples, scaffold and kit packages.** Three words for what the kit gives you. **Examples**
 are demo content you delete or replace: the example domains, the example agents and CLI commands,
@@ -71,8 +71,8 @@ CI — is preserved as upstream, as is the plugin catalogue page `rocketflare.de
 `rocketflare_` → `<snake>_`, `rocketflare-` → `<slug>-` (except the two fixed theme names), `Rocketflare` → the display name, bare
 `rocketflare` → `<slug>` — refuses a dirty tree without `--force`, then runs `pnpm install`,
 `node packages/kit-tools/bin/plugin-api-doc.mjs` (the plugin API's entry labels carry the package name) and
-`biome check --write`, and writes `.rocketflare.lock.json`, the hashes of what the app is born with
-(`--skip-install` defers all four; `--lock` writes the lock afterwards). Exit `0` ok · `1` error · `2` usage. Delete
+`biome check --write` (`--skip-install` defers all three; `--lock`, which wrote a lock up to 1.5,
+does nothing). Exit `0` ok · `1` error · `2` usage. Delete
 `apps/web/.provision.json` (the git-ignored provisioning cache) when re-adapting a copy that was
 already provisioned — the rename never rewrites it (`.dev.vars` is the only git-ignored file it
 opts in), so its cached app name and ids would be the old ones. The rename also restarts the root
@@ -533,8 +533,8 @@ because `kit:upgrade` keeps CONCEPTS current in an app and never touches this fi
 `CLAUDE.md` is auto-loaded by every agent session, and imports the kit's `KIT.md`;
 `docs/CONCEPTS.md` is what it points to for "does this exist"; `SETUP.md` is what it *runs*. Those
 three, every `KIT.md`, `.claude/rules/kit/` and the kit's other documents are the KIT's: `kit:upgrade`
-replaces each one you have not changed, and leaves one you changed with the kit's diff, so it stops
-receiving the kit's corrections. Write your text in your own files (`docs/CONCEPTS.md` §13). Yours
+replaces each one you have not changed, and merges the kit's corrections into one you changed,
+offering them as a suggestion where they collide with your text. Write your text in your own files (`docs/CONCEPTS.md` §13). Yours
 are every `CLAUDE.md` (below its `@KIT.md` line), `.claude/rules/app/`, your own skills and
 `docs/app/`. When you add a subsystem or a domain, add a section with a "Known gaps" list to
 `docs/app/CONCEPTS.md`; when you add an env name, a command or a setup step, put it in

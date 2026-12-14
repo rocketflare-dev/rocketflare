@@ -38,9 +38,11 @@ import {
   diffJson,
   diffLedgers,
   formatDiff,
+  LEDGER_DIR,
   type LiveRow,
   ledgerGate,
   noteExports,
+  OLD_LEDGER_DIR,
   readLedgerAt,
   releaseTags,
   removableFrom,
@@ -58,6 +60,9 @@ import {
 import { releaseLedger } from '../../../../scripts/release.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
+/** Where the ledger lives from 1.6.0, and where a release before it kept it. */
+const LEDGER = 'packages/kit-tools/ledger'
+const OLD_LEDGER = 'docs/ledger'
 const FX = path.join(REPO_ROOT, 'apps/web/tests/kit-only/__ledger_diff_fixture__')
 const ts = loadTypeScript()
 const LIB_CACHE = new Map()
@@ -737,13 +742,15 @@ export function generate() {
   return { rows, timings: [], packages: ['kit-fx'] }
 }
 export function render({ rows }) {
-  return [['docs/ledger/kit-fx.json', JSON.parse(readFileSync(path.join(ROOT, 'fixture-render.json'), 'utf8'))]]
+  return [['packages/kit-tools/ledger/kit-fx.json', JSON.parse(readFileSync(path.join(ROOT, 'fixture-render.json'), 'utf8'))]]
 }
 `
 
 /**
  * A kit with tags: 0.9.0 (no ledger), 1.0.0 (alpha and beta public), 1.1.0 and 1.1.1 (alpha
- * deprecated), each with its porting note; the generator stand-in answers `now`.
+ * deprecated), each with its porting note; the generator stand-in answers `now`. 1.0.0 and 1.1.0
+ * keep the ledger where a release before 1.6.0 did (`docs/ledger/`); 1.1.1 moves it into
+ * kit-tools (`LEDGER`), so a reader of the older tags reads the old place.
  */
 function history(now: LiveRow[]) {
   const dir = mkdtempSync(path.join(tmpdir(), 'ledger-diff-'))
@@ -756,6 +763,12 @@ function history(now: LiveRow[]) {
       `---\nversion: ${version}\nprevious: ${previous}\ndate: 2026-12-01\nbreaking`
     )
   put(dir, 'package.json', `${JSON.stringify({ name: 'kit', version: '0.9.0' }, null, 2)}\n`)
+  // The package the ledger lives in from 1.6.0 (a release manifest lists it).
+  put(
+    dir,
+    'packages/kit-tools/package.json',
+    `${JSON.stringify({ name: '@rocketflare/kit-tools', version: '0.9.0' }, null, 2)}\n`
+  )
   put(
     dir,
     '.rocketflare.json',
@@ -777,7 +790,8 @@ function history(now: LiveRow[]) {
     ['1.1.0', [deprecatedAlpha, beta], '1.0.0'],
     ['1.1.1', [deprecatedAlpha, beta], '1.1.0'],
   ] as const) {
-    put(dir, 'docs/ledger/kit-fx.json', ledgerFile([...list]))
+    if (version === '1.1.1') rmSync(path.join(dir, OLD_LEDGER), { recursive: true })
+    put(dir, `${version === '1.1.1' ? LEDGER : OLD_LEDGER}/kit-fx.json`, ledgerFile([...list]))
     put(dir, `docs/upgrades/${version}.md`, note(version, prev))
     git('add', '-A')
     git('commit', '-q', '-m', version)
@@ -789,7 +803,7 @@ function history(now: LiveRow[]) {
   put(
     dir,
     'fixture-render.json',
-    JSON.stringify(readFileSync(path.join(dir, 'docs/ledger/kit-fx.json'), 'utf8'))
+    JSON.stringify(readFileSync(path.join(dir, LEDGER, 'kit-fx.json'), 'utf8'))
   )
   put(
     dir,
@@ -814,6 +828,22 @@ describe('released ledgers are the files at the tag', () => {
     expect(readLedgerAt(dir, '1.1.1')?.get(A)?.deprecated).toEqual({ use: 'beta' })
     expect(readLedgerAt(dir, '1.0.0')?.get(A)?.deprecated).toBeUndefined()
     expect(() => readLedgerAt(dir, '7.7.7')).toThrow(/7\.7\.7 does not resolve here/)
+  })
+
+  it('reads a tag from before 1.6.0 in docs/ledger/, and a later one in kit-tools', () => {
+    const { dir } = history([])
+    const at = (ref: string, rel: string) =>
+      execFileSync('git', ['ls-tree', '--name-only', ref, `${rel}/`], {
+        cwd: dir,
+        encoding: 'utf8',
+      })
+    expect(at('1.1.0', OLD_LEDGER)).toContain('kit-fx.json')
+    expect(at('1.1.0', LEDGER)).toBe('')
+    expect(at('1.1.1', OLD_LEDGER)).toBe('')
+    expect(LEDGER_DIR).toBe(LEDGER)
+    expect(OLD_LEDGER_DIR).toBe(OLD_LEDGER)
+    expect(readLedgerAt(dir, '1.1.0')?.get(A)?.deprecated).toEqual({ use: 'beta' })
+    expect(readLedgerAt(dir, '1.1.1')?.get(A)?.deprecated).toEqual({ use: 'beta' })
   })
 
   it('reads the package ledgers at the ref, never the plugin entries’ ledger', () => {
@@ -951,7 +981,7 @@ describe('release-check --unreleased and kit:release hold the rule', () => {
     expect(lines.join('\n')).toMatch(
       /0\.9\.0 shipped no ledger: the export rule starts with the first release/
     )
-    rmSync(path.join(dir, 'docs/ledger'), { recursive: true })
+    rmSync(path.join(dir, LEDGER), { recursive: true })
     expect(await checkUnreleasedExports(dir, problems)).toBeNull()
   })
 
@@ -961,13 +991,15 @@ describe('release-check --unreleased and kit:release hold the rule', () => {
       version: '1.2.0',
       previous: '1.1.1',
       parts: [],
-      stale: () => ['docs/ledger/kit-fx.json'],
+      stale: () => ['packages/kit-tools/ledger/kit-fx.json'],
       gate: () => {
         throw new Error('not reached')
       },
     })
     expect(stale.problems).toEqual([
-      expect.stringMatching(/the ledger is out of date \(docs\/ledger\/kit-fx\.json\)/),
+      expect.stringMatching(
+        /the ledger is out of date \(packages\/kit-tools\/ledger\/kit-fx\.json\)/
+      ),
     ])
 
     const { dir } = history([live(B, { hash: 'h9' })])
@@ -1024,7 +1056,7 @@ describe('release-check --unreleased and kit:release hold the rule', () => {
 
   it('a tree without a ledger releases exactly as before (the 0.51 line)', () => {
     const { dir, git } = history([])
-    rmSync(path.join(dir, 'docs/ledger'), { recursive: true })
+    rmSync(path.join(dir, LEDGER), { recursive: true })
     rmSync(path.join(dir, 'scripts'), { recursive: true })
     for (const v of ['1.0.0', '1.1.0', '1.1.1']) rmSync(path.join(dir, `docs/upgrades/${v}.md`))
     put(dir, 'docs/upgrades/unreleased/first.md', fragment(''))

@@ -12,6 +12,10 @@
  * The units are fixtures (`withServerPlugins`), not the example domains an app may delete.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { domainGrants, groupMembers, groups, groupTypes } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
+import type { AnyServerPlugin } from '@kit-app/plugins/server'
 import { pluginTools } from '@rocketflare/kit-ai/knowledge/tools'
 import { PUBLIC_ACTOR } from '@rocketflare/kit-core/permissions/internal/actor'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
@@ -38,10 +42,6 @@ import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
 import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { domainGrants, groupMembers, groups, groupTypes } from '@/db/schema'
-import { kit } from '@/kit'
-import type { AnyServerPlugin } from '@/plugins/server'
 import { authMiddleware, unitMiddleware } from '../../src/http/middleware/auth'
 import { configMiddleware } from '../../src/http/middleware/config'
 import { seesAllRows } from '../../src/http/middleware/internal/permissions'

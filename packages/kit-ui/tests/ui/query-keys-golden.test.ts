@@ -10,8 +10,9 @@
  * the unit's own object. A unit's own golden lives with the unit (its own `query-keys` test), so
  * removing a unit never fails this file.
  */
+
+import { kitUi } from '@kit-app/ui/kit'
 import { describe, expect, it } from 'vitest'
-import { kitUi } from '@/ui/kit'
 import { queryKeys } from '../../src/api/query-keys'
 import { flattenFamilies } from './helpers/query-key-golden'
 

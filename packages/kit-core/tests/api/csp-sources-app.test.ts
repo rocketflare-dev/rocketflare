@@ -4,11 +4,12 @@
  * itself (`APP_CSP_SOURCES`), and a refused source stops the app where it is built. The rules
  * themselves are `tests/config/csp-sources.test.ts`.
  */
+
+import { createApp } from '@kit-app/api/index'
+import { kit } from '@kit-app/kit'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { describe, expect, it } from 'vitest'
-import { createApp } from '@/api/index'
-import { kit } from '@/kit'
 
 const env = createTestEnv()
 

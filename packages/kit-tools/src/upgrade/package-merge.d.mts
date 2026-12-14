@@ -6,11 +6,14 @@ export interface FileEntry {
   bytes: Buffer
 }
 
-/** A held file at the release it was held at: its entry (null: not shipped then), or why not. */
-export type HeldBaseResult = { entry: FileEntry | null } | { error: string }
-export type HeldBaseReader = (version: string, rel: string) => HeldBaseResult
+/** Another release to merge a file from: its entry there (null: not shipped then). */
+export interface BaseOverride {
+  version: string
+  entry: FileEntry | null
+}
 
 export const PACKAGE_DIFFS: string
+export const CONFLICTS_DIR: string
 
 /** Names a merged text declares or exports (top level, outside conflict markers) more often than either side. */
 export function duplicatedDeclarations(
@@ -24,14 +27,14 @@ export function duplicatedDeclarations(
 export interface MergeDuplicate {
   name: string
   count: number
-  kind: 'declares' | 'exports' | 'properties' | 'members'
+  kind: 'declares' | 'exports' | 'properties' | 'members' | 'tables' | 'keys'
   /** The container, in words (`the object at \`vars › z.object()\``); empty at the top level. */
   where: string
   /** The merged file's lines that hold the name. */
   lines: number[]
 }
 
-/** What a clean merge of a code file broke that neither side had (the parser's view). */
+/** What a clean merge of a code, TOML or JSON file broke that neither side had. */
 export function mergeBreaks(
   rel: string,
   merged: Buffer,
@@ -58,17 +61,35 @@ export function mergeFile(
   | { state: 'conflict'; bytes: Buffer }
   | { state: 'binary' }
 
-/** A package file the merge kept as the app's against a conflict. */
-export interface HeldConflict {
+/** A three-way merge never written with markers (the scaffold's). */
+export function mergeOrKeep(
+  rel: string,
+  input: {
+    dir: string
+    base: Buffer
+    ours: Buffer
+    theirs: Buffer
+    labels?: [string, string, string]
+    parse?: ((filename: string, text: string, options: object) => any) | null
+    missing?: string
+  }
+):
+  | { state: 'same' }
+  | { state: 'clean'; bytes: Buffer; lineCountOnly?: string }
+  | { state: 'kept'; why: string; conflict: Buffer | null; lineCountOnly?: string }
+
+/**
+ * A package file whose merge conflicted: `conflict` (written with its markers) or `conflict-kept`
+ * (the app's file kept; the merge, `conflict`, and the release's file, `kit`, beside the report).
+ */
+export interface PackageConflict {
   path: string
+  kind: 'conflict' | 'conflict-kept'
   base: string
   why: string
-  conflict: string | null
   diff: string
-  heldSince?: string
-  /** The reason the record carried into this hold, and the release it was written at. */
-  reason?: string
-  reasonAt?: string
+  conflict?: string
+  kit?: string
 }
 
 export function decidePackageFiles(input: {
@@ -85,8 +106,7 @@ export function decidePackageFiles(input: {
     read(file: string): FileEntry | null
   }
   app: (file: string) => FileEntry | null
-  held?: Record<string, { base: string; reason?: string; reasonAt?: string }>
-  heldBase?: HeldBaseReader
+  baseOverride?: (rel: string) => BaseOverride | null
   scratch: string
   /** Replaces the parser of clean merges (null: none, and `missing` says why). */
   parse?: ((filename: string, text: string, options: object) => any) | null
@@ -95,14 +115,11 @@ export function decidePackageFiles(input: {
   writes: { path: string; entry: FileEntry }[]
   deletes: string[]
   merged: { path: string; base: string }[]
-  conflicts: HeldConflict[]
-  held: Record<string, { base: string; reason: string; reasonAt?: string }>
+  conflicts: PackageConflict[]
   deletedByApp: { path: string; diff: string }[]
   keptRemovedByKit: { path: string; diff: string }[]
   appFileThere: { path: string; kit: string }[]
   notes: { path: string; note: string }[]
-  /** Held files whose recorded base release cannot be read: not merged, so nothing is lost. */
-  heldBaseMissing: { path: string; base: string; error: string }[]
   /** Clean merges of code files checked by the top-level line count alone, and why. */
   lineCountOnly: { path: string; why: string }[]
   diffs: { path: string; text?: string; bytes?: Buffer }[]

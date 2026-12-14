@@ -1,0 +1,104 @@
+// The test kit's fixture app: a snapshot of the kit's `apps/web/src/api/routes/chat.ts`. Do not edit: it is written from the kit's own file.
+/**
+ * `/api/chat`: persisted conversations + one streaming route. Ownership is the `userId`
+ * filter on EVERY query (with the tenant predicate): another member's thread is a 404, admins
+ * included.
+ *
+ * Thin: every rule — the CASL actions, the raw id, the ownership read, the 503 before a row, the
+ * 409 before a compaction job — is `services/ai/conversations.ts`'s. Only the stream is here.
+ *
+ * `POST /conversations/:id/messages` asks the service for the caller's own conversation, then
+ * `prepareChatTurn` does everything else that can fail as a JSON envelope (resolve the client — a
+ * 503 `ai_not_configured` arrives before any row exists — build the prompt, read the history,
+ * persist the user turn), then `streamChatTurn` streams the answer in **AG-UI**
+ * (`services/ai/chat-turn.ts`, the one implementation the protocol endpoint `POST /api/agui/run`
+ * also calls). Both take the Hono context — the stream's transport, database and flush are the
+ * request's — so they stay where the stream is. Frames are spec AG-UI: `data: <json>` with no
+ * `event:` line, or protobuf when the client negotiates it.
+ */
+
+import { prepareChatTurn, streamChatTurn } from '@rocketflare/kit-ai/chat/chat-turn'
+import {
+  compactConversationAs,
+  conversationForTurnAs,
+  conversationStatsAs,
+  createConversationAs,
+  deleteConversationAs,
+  getConversationAs,
+  listConversationsAs,
+} from '@rocketflare/kit-ai/chat/conversations'
+import {
+  conversationListQuerySchema,
+  createConversationRequestSchema,
+  sendMessageRequestSchema,
+} from '@rocketflare/kit-contracts/ai/chat'
+import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
+import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
+import { paginated } from '@rocketflare/kit-core/http/pagination'
+import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import { validate } from '@rocketflare/kit-core/http/validate'
+
+export const chatRouter = createRouter()
+
+chatRouter.get('/conversations', validate('query', conversationListQuerySchema), async c => {
+  const { db, tenantId, auth } = withAuthAndDb(c)
+  const query = c.req.valid('query')
+  const { items, total } = await listConversationsAs({ db, tenantId, auth }, query)
+  return c.json(paginated(items, total, query))
+})
+
+chatRouter.post('/conversations', validate('json', createConversationRequestSchema), async c => {
+  const { db, tenantId, auth, cfg, defer } = withAuthAndDb(c)
+  const conversation = await createConversationAs(
+    { db, tenantId, auth, cfg, platform: platformOf(c), defer },
+    c.req.valid('json')
+  )
+  return c.json(conversation, 201)
+})
+
+chatRouter.get('/conversations/:id', async c => {
+  const { db, tenantId, auth } = withAuthAndDb(c)
+  return c.json(await getConversationAs({ db, tenantId, auth }, c.req.param('id')))
+})
+
+// The chat inspector: admin+ on top of the same ownership filter — it widens WHAT an owner sees
+// about their own thread, never WHOSE threads are visible.
+chatRouter.get('/conversations/:id/stats', async c => {
+  const { db, tenantId, auth, cfg } = withAuthAndDb(c)
+  const invocation = {
+    env: c.env,
+    platform: platformOf(c),
+    ...hostOf(c),
+  }
+  return c.json(
+    await conversationStatsAs({ db, tenantId, auth, cfg, invocation }, c.req.param('id'))
+  )
+})
+
+// Summarise now: ENQUEUES (`force`), 409 when nothing has left the context window.
+chatRouter.post('/conversations/:id/compact', async c => {
+  const { db, tenantId, auth, cfg, logger } = withAuthAndDb(c)
+  const body = await compactConversationAs(
+    { db, tenantId, auth, cfg, logger, jobs: platformOf(c).jobs },
+    c.req.param('id')
+  )
+  return c.json(body, 202)
+})
+
+chatRouter.delete('/conversations/:id', async c => {
+  const { db, tenantId, auth } = withAuthAndDb(c)
+  await deleteConversationAs({ db, tenantId, auth }, c.req.param('id'))
+  return c.body(null, 204)
+})
+
+chatRouter.post(
+  '/conversations/:id/messages',
+  validate('json', sendMessageRequestSchema),
+  async c => {
+    const { db, tenantId, auth } = withAuthAndDb(c)
+    const conversation = await conversationForTurnAs({ db, tenantId, auth }, c.req.param('id'))
+    const params = await prepareChatTurn(c, conversation, c.req.valid('json').content)
+    return streamChatTurn(c, params)
+  }
+)

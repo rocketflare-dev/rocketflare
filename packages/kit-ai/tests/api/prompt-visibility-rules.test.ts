@@ -12,6 +12,8 @@
  * - hidden is left out of the list and is the unknown-key 404, never a 403.
  */
 
+import { promptOverrides } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import { buildAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
 import type { DomainRoles } from '@rocketflare/kit-core/permissions/internal/domains'
 import { createTestTenant } from '@rocketflare/kit-testkit/fixtures/auth'
@@ -19,8 +21,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { promptOverrides } from '@/db/schema'
-import { kit } from '@/kit'
 import { getPromptAs, listPromptsAs } from '../../src/prompts/prompt-admin'
 import { canSeePrompt, type PromptViewer } from '../../src/prompts/prompt-visibility'
 

@@ -7,6 +7,7 @@ import type ts from 'typescript6'
 export const SHAPE_VERSION: number
 export const HASH_LENGTH: number
 export const LEDGER_DIR: string
+export const OLD_LEDGER_DIR: string
 export const LEDGER_SCHEMA_VERSION: number
 export const REGISTRY_INTERFACES: readonly string[]
 

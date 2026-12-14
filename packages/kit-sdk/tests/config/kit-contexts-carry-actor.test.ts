@@ -15,6 +15,8 @@
  * No database: the job has no tenant and the units are kit-kind, so nothing is read.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { kit } from '@kit-app/kit'
 import type { Database } from '@rocketflare/kit-core/db/client'
 import type { EventContext } from '@rocketflare/kit-core/events/internal/types'
 import { type JobContext, processJobsBatch } from '@rocketflare/kit-core/jobs/internal/consumer'
@@ -31,8 +33,6 @@ import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import { kit } from '@/kit'
 import { agentCtx, toolCtx } from '../../src/ai'
 import { emailCtx } from '../../src/email'
 import { eventCtx } from '../../src/emit'

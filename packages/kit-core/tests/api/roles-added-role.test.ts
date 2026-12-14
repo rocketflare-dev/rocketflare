@@ -10,6 +10,10 @@
  * three, never a count of units, prompts or permissions.
  */
 
+import { createApp } from '@kit-app/api/index'
+import { loadConfig } from '@kit-app/config'
+import { activityEvents, agentRuns, emailOutbox, tenantUsers } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import { requestCancel } from '@rocketflare/kit-agents/runs/internal/runs'
 import { runAudience } from '@rocketflare/kit-agents/runs/internal/subject'
 import { cancelRunAs } from '@rocketflare/kit-agents/runs/run-actions'
@@ -35,10 +39,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq, inArray } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { createApp } from '@/api/index'
-import { loadConfig } from '@/config'
-import { activityEvents, agentRuns, emailOutbox, tenantUsers } from '@/db/schema'
-import { kit } from '@/kit'
 import { coreConfig } from '../../src/config'
 import { readIdpClaims, reconcileIdpClaims } from '../../src/identity/idp/internal/idp-tenancy'
 import {

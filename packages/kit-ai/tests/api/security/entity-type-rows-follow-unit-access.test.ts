@@ -9,6 +9,9 @@
  * are real and tenant-scoped without a fixture table.
  */
 
+import { domainSettings, groups, groupTypes } from '@kit-app/db/schema'
+import type { AnyServerPlugin } from '@kit-app/plugins/server'
+import { contracts } from '@kit-app/shared/contracts'
 import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
@@ -28,11 +31,8 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/knowledge-facts'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
-import { contracts } from '@rocketflare/shared/contracts'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { domainSettings, groups, groupTypes } from '@/db/schema'
-import type { AnyServerPlugin } from '@/plugins/server'
 import { factsForQuery, lookupFacts } from '../../../src/knowledge/facts/internal/lookup'
 import type { EntityTypeRegistration } from '../../../src/knowledge/facts/types'
 

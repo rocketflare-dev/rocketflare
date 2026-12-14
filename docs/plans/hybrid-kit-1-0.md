@@ -1453,7 +1453,7 @@ plugin out of an app for reuse is *export*.
 
 ## 22. Progress
 
-Updated 2026-12-13. This section is the handover: read "Kit 1.6" below first, then "Where the
+Updated 2026-12-14. This section is the handover: read the two "Kit 1.6" entries below first, then "Where the
 work is" and `hybrid-kit-1-0-finish.md` for the 1.0 history. The dated entries further down are
 the record of how each slice was built; where an older paragraph and these disagree, these are
 right.
@@ -1497,20 +1497,37 @@ blocked) and `ci:local` (every job green after the UI start-up ceiling went to 2
 merged seams measured 201 846 with the CI plugins). Next on 1.6: the owner's review, then `pnpm kit:release 1.6.0`, then the
 apps' upgrade plans.
 
-**Next, 1.7:**
+### Kit 1.6, second half: the upgrade model (integration branch `kit/1.6-upgrade-model`, 2026-12-14)
 
-- **No lock**: retire `.rocketflare.lock.json` (its design is 1.7's first decision: what replaces
-  the scaffold hashes and the `held` records).
-- **Scaffold merge-or-suggest**: an upgrade merges a scaffold file the app changed where the merge
-  is clean and suggests the kit's diff where it is not, instead of leaving every changed file to
-  be carried by hand.
-- **Package tests kit-only and fetched**: an app holds no package tests; `pnpm test --kit` fetches
-  the release's and runs them over a kit-owned fixture app
-  (`packages/kit-testkit/src/fixtures/kit-app/`, `kit-1-6-testing-scope.md` §2c: own barrels,
-  own migrations and database), so they stop reading the checkout.
-- **`agents-removable`** needs the agents unit split into governance (routes, tables, the
-  Workflow) and runtime before `pnpm examples remove feature-agents` can exist; until then the
-  divergent recipe's `agents-removed` stays blocked.
+What was planned as 1.7 ships in 1.6.0 with the testing scope, one release. The goal: an upgrade
+that costs an app little when the kit only adds features. Each piece's fragment is in
+`docs/upgrades/unreleased/`; CONCEPTS §13 is the reference.
+
+- **No lock** (`no-lock`): the base release at `kit.version` is the record. A package conflict is
+  written with git's markers (`conflict`) or, where markers cannot go, kept with the kit's side
+  beside the report (`conflict-kept`, not offered again); `kit:verify` fails on a marker; nothing
+  is held. A 1.5 app's lock is read once (held files merged from their recorded base) and
+  deleted ("Retired records").
+- **Scaffold merge** (`scaffold-merge`): scaffold the app changed, rename-written files included,
+  merges three ways from the base release rendered; a conflict leaves the app's file and is a
+  `scaffold-suggestion`. App-owned files and the app's guidance are never written. `plugin
+  upgrade` merges a plugin's scaffold the same way.
+- **Gated porting steps** (`gated-porting-steps`): `<!-- applies: … -->` on a step
+  (`always`, `info`, `edited`, `exists`, `grep`, `absent`; `resolve: take-kit`); a false one is a line, not
+  an item. Every 1.6 fragment's steps are gated.
+- **Kit lists in kit-tools** (`kit-json-ledger`): `packages/kit-tools/kit.json`, the ledger in
+  `packages/kit-tools/ledger/`; `.rocketflare.json` holds the app's keys.
+- **Package tests over the fixture app** (`package-tests-fixture-app`): every kit package's tests
+  run over `packages/kit-testkit/kit-app/` on `<test db>_kit`, never the checkout; claims about a
+  checkout moved to kit-only. Package tests are not fetched (dropped): they stay in the packages,
+  outside an app's gate. `kit-roles.ts` serves plugin-package tests only.
+- **Driver peers** (`driver-peer-deps`): kit-core peers the two drivers; an app's pin wins.
+- The kit-only `checkout-manifest.test.ts` (a copy carries no kit-only file) runs again in a
+  copy: kit.yml's `renamed` job puts it back as a config test.
+
+**Next:** **`agents-removable`** needs the agents unit split into governance (routes, tables, the
+Workflow) and runtime before `pnpm examples remove feature-agents` can exist; until then the
+divergent recipe's `agents-removed` stays blocked (1.8).
 
 ### The model changed on 2026-12-05: no sealing
 

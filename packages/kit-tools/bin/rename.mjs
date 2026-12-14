@@ -21,12 +21,11 @@
  *       `APP_TAGLINE` is set from the design; `src/brand.ts` (the slug, the UI's fallback name and
  *       tagline, the dev accounts' domain) is WRITTEN from the names, never translated (`applyBrand`)
  *
- * First it DELETES what only the kit is — every file under a `kitOnly` glob in `.rocketflare.json`
+ * First it DELETES what only the kit is — every file under a `kitOnly` glob in `packages/kit-tools/kit.json`
  * (the kit's own tests, workflows and maintainer scripts) — unwires their vitest project, and drops
  * every package.json script and `.claude/settings.json` hook that names one (`docs/CONCEPTS.md` §13).
  * `SECURITY.md` becomes the app's own (the kit's points reporters at the kit's advisories), and
- * `.rocketflare.json` loses `retiredSurfaces` (only the kit's own note checks read it) and gains
- * `kitOnlyScripts`, the script names it removed (kit text still names them; `/rf-agent-docs`
+ * `.rocketflare.json` gains `kitOnlyScripts`, the script names it removed (kit text still names them; `/rf-agent-docs`
  * reads the list so a copy's docs check expects them to be missing).
  *
  * It also detaches the copy's version: the root `package.json` restarts at 0.1.0 and `CHANGELOG.md`
@@ -37,8 +36,9 @@
  * The real run refuses a dirty tree without `--force`, writes, runs `pnpm install` (the lockfile
  * follows the package names), regenerates the plugin surface (`docs/plugin-surface.json` and
  * `docs/plugin-api.md`, so the copy's surface is built from its own renamed source) and `biome check --write` (a shorter or longer name re-wraps lines),
- * then writes `.rocketflare.lock.json` (the sealed packages as shipped, the scaffold as born) and
- * prints the verify line. It never touches a sealed package (`packages/kit-*`, `packages/plugin-*`):
+ * then prints the verify line. It writes no lock file: an upgrade compares the copy with the
+ * release it was born from (`kit.version`). `--lock`, which wrote one, is accepted and does
+ * nothing. It never touches a sealed package (`packages/kit-*`, `packages/plugin-*`):
  * their bytes are the release's in every app, and `pnpm kit:verify` checks them. Exit 0 ok · 1 error · 2 usage.
  * Zero dependencies, Node ≥ 24.
  */
@@ -55,8 +55,8 @@ import {
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { testTiers, writtenFormEdits } from '../src/gate/test-tiers.mjs'
+import { readKitLists } from '../src/repository/internal/kit-lists.mjs'
 import { formatJson } from '../src/repository/json-format.mjs'
-import { isKitRepository } from '../src/repository/kit-repository.mjs'
 import {
   applyBrand,
   applyColour,
@@ -82,12 +82,7 @@ import {
   stripKitOnlyHooks,
   stripKitOnlyWiring,
 } from '../src/upgrade/internal/upgrade-lib.mjs'
-import {
-  bornLock,
-  formatLock,
-  kitManifestProblem,
-  LOCK_FILE,
-} from '../src/upgrade/release-manifest.mjs'
+import { kitManifestProblem } from '../src/upgrade/release-manifest.mjs'
 import { TreeLockBusy, takeTreeLock } from '../src/upgrade/tree-lock.mjs'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -140,12 +135,12 @@ function readKitManifest() {
 }
 
 /**
- * The kit's own tests (`kitOnly` in `.rocketflare.json`, `docs/CONCEPTS.md` §13): every file git
+ * The kit's own tests (`kitOnly` in `packages/kit-tools/kit.json`, `docs/CONCEPTS.md` §13): every file git
  * knows about under one of those globs. They assert things only the kit is — its version chain, its
  * release and rename machinery — so a copy never carries them, and this is where a copy is born.
  */
 function kitOnlyFiles() {
-  const globs = kitOnlyGlobs(readKitManifest())
+  const globs = kitOnlyGlobs(readKitLists(REPO_ROOT))
   return git(['ls-files', '-z', '--cached', '--others', '--exclude-standard'])
     .split('\0')
     .filter(rel => rel && matchesAny(rel, globs) && existsSync(path.join(REPO_ROOT, rel)))
@@ -221,8 +216,15 @@ function main(argv) {
     warn(`error: ${args.error}`, '', USAGE)
     return 2
   }
+  // `--lock` wrote the lock up to 1.5: now it writes nothing, and touches nothing.
+  if ('lock' in args) {
+    out(
+      '--lock: nothing to write. A copy keeps no lock file from this release on (an upgrade compares it with the release it is on); the flag is accepted for older scripts.'
+    )
+    return 0
+  }
   // A `.rocketflare.json` of a newer format is refused before anything is written: the rename
-  // rewrites it (`app`, `surfaces`, `retiredSurfaces`), and would rewrite it in the old meaning.
+  // rewrites it (`app`, `kitOnlyScripts`), and would rewrite it in the old meaning.
   const manifestProblem = kitManifestProblem(readKitManifest())
   if (manifestProblem) {
     warn(`error: ${manifestProblem}`)
@@ -238,7 +240,6 @@ function main(argv) {
       return 1
     }
   }
-  if ('lock' in args) return writeLockOnly()
   let names
   try {
     names = deriveNames(args.slug, args.display, { domain: args.domain, colour: args.colour })
@@ -286,7 +287,7 @@ function main(argv) {
   // imports them; the only wiring is the `kit-only` vitest project in a package.json script, which
   // is unwired below. `vitest.config.ts` registers that project only while its directory exists.
   const kitOnly = kitOnlyFiles()
-  const kitOnlyGlobList = kitOnlyGlobs(readKitManifest())
+  const kitOnlyGlobList = kitOnlyGlobs(readKitLists(REPO_ROOT))
 
   // ------------------------------------------------------------- the pass
   const rows = []
@@ -336,7 +337,10 @@ function main(argv) {
   // A copy owns no kit package yet: its tsconfigs name none of their tests and Biome skips every
   // package whole, the app's form of `gate/test-tiers` (its vitest configs ask the same answer).
   const asApp = testTiers(REPO_ROOT, { manifest: { app: {} } })
-  for (const edit of writtenFormEdits(REPO_ROOT, asApp, { read: current })) {
+  // A program's config the tree does not hold (a release before it) is skipped, not an error.
+  const currentIfAny = rel =>
+    edits.has(rel) || existsSync(path.join(REPO_ROOT, rel)) ? current(rel) : null
+  for (const edit of writtenFormEdits(REPO_ROOT, asApp, { read: currentIfAny })) {
     edits.set(edit.file, edit.text)
   }
 
@@ -580,10 +584,7 @@ function main(argv) {
     out(
       'then `node packages/kit-tools/bin/plugin-api-doc.mjs` (the plugin surface, rebuilt from the renamed source)'
     )
-    out('and `pnpm lint:fix` (the new name re-wraps some lines) yourself,')
-    out(
-      `then \`node packages/kit-tools/bin/rename.mjs --lock\` (${LOCK_FILE}: the packages and files as born), then:`
-    )
+    out('and `pnpm lint:fix` (the new name re-wraps some lines) yourself, then:')
   } else {
     out('$ pnpm install')
     const install = spawnSync('pnpm', ['install'], { cwd: REPO_ROOT, stdio: 'inherit' })
@@ -615,9 +616,6 @@ function main(argv) {
       warn('note: biome reported problems it could not fix — `pnpm lint` will show them.')
     }
     out('')
-    // Last, so it records the files as the copy is born: renamed, installed, regenerated, linted.
-    if (writeLock() !== 0) return 1
-    out('')
   }
   out(
     'Verify (the gate: `kit:verify` first, then it starts the test database itself):',
@@ -626,39 +624,6 @@ function main(argv) {
     'Then review the diff (`git diff --stat`), commit, and update docs/ADAPTING.md §1 for your app.'
   )
   return 0
-}
-
-/**
- * Write `.rocketflare.lock.json`: every kit package as the release shipped it, and every
- * scaffold file as it stands now, which is as the copy is born. The upgrader reads the scaffold
- * half to tell a file the app changed from one it did not; `kit:verify` reads the manifest hash.
- */
-function writeLock() {
-  try {
-    writeFileSync(path.join(REPO_ROOT, LOCK_FILE), formatLock(bornLock(REPO_ROOT)))
-  } catch (err) {
-    warn(`error: ${LOCK_FILE} not written: ${err instanceof Error ? err.message : String(err)}`)
-    return 1
-  }
-  out(`wrote ${LOCK_FILE} — the kit packages and the scaffold files as born.`)
-  return 0
-}
-
-/** `--lock`: the lock alone, for a rename run with `--skip-install` once the copy is installed. */
-function writeLockOnly() {
-  const kitManifest = readKitManifest()
-  if (kitManifest == null || isKitRepository(kitManifest)) {
-    warn('error: --lock is for a renamed copy, and .rocketflare.json has no `app` block yet.')
-    return 1
-  }
-  if (existsSync(path.join(REPO_ROOT, LOCK_FILE))) {
-    warn(
-      `error: ${LOCK_FILE} already exists. It records the copy as born; writing it again would`,
-      '       record later edits as the kit’s. `kit:upgrade` and `pnpm plugin` keep it from here.'
-    )
-    return 1
-  }
-  return writeLock()
 }
 
 /**
@@ -713,9 +678,6 @@ function stampManifest(names, kitOnlyScripts = []) {
   manifest.app = { slug: names.slug, display: names.display, domain: names.domain }
   // The package.json scripts deleted with the kit-only files — see `removedScripts` in main.
   if (kitOnlyScripts.length > 0) manifest.kitOnlyScripts = kitOnlyScripts
-  // Ids older kit notes still name — read only by the kit's own note checks, never by a copy.
-  delete manifest.$retiredSurfaces
-  delete manifest.retiredSurfaces
   writeFileSync(file, formatJson(manifest))
   out(`stamped .rocketflare.json — app ${names.slug}, kit ${manifest.kit.version}.`)
 }

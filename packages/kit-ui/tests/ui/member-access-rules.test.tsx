@@ -4,8 +4,8 @@
  * whole column, or because every built-in role holds both abilities.
  */
 
+import { contracts } from '@kit-app/shared/units'
 import { makeSession, renderWithProviders } from '@rocketflare/kit-testkit/integration'
-import { contracts } from '@rocketflare/shared/units'
 import { describe, expect, it } from 'vitest'
 import {
   canRemoveMember,

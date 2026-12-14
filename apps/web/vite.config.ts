@@ -182,6 +182,7 @@ export default defineConfig(({ command }) => ({
       // peer, and Rolldown fails the build without the package).
       ...devAliases(plugins, { webDir }),
     },
+    // The database drivers (kit-core's peers) are deduped by `uiBuildReport`, beside this list.
     dedupe: ['react', 'react-dom'],
   },
 }))

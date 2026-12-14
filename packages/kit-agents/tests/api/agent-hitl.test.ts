@@ -10,6 +10,17 @@
  *     woken — not cancelled.
  */
 
+import { AGENTS, agentDirectory } from '@kit-app/api/services/agents/registry'
+import { loadConfig } from '@kit-app/config'
+import {
+  agentRunInterrupts,
+  agentRuns,
+  groupMembers,
+  groups,
+  groupTypes,
+  notifications,
+} from '@kit-app/db/schema'
+import type { AgentKey } from '@kit-app/shared/ai/agents'
 import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { kitRoles } from '@rocketflare/kit-core/permissions/internal'
@@ -32,20 +43,9 @@ import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { itSweeps } from '@rocketflare/kit-testkit/internal/sweeps'
-import type { AgentKey } from '@rocketflare/shared/ai/agents'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import {
-  agentRunInterrupts,
-  agentRuns,
-  groupMembers,
-  groups,
-  groupTypes,
-  notifications,
-} from '@/db/schema'
 import type { AnyAgentDefinition } from '../../src/definition'
 import { askTiming, TIMEOUT_REJECTION_NOTE } from '../../src/interrupts/internal/hitl'
 import { listInterrupts, requestInterrupt } from '../../src/interrupts/internal/interrupts'

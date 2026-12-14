@@ -110,19 +110,19 @@ writes the config file. The key is never printed in full.
 
 ## Testing it
 
-The package's tests live in it, under `tests/cli/` , and run in the app's CLI
-(`apps/cli/vitest.config.ts` collects them beside its own): vitest, Node environment, no server
-needed (mocked `fetch`, a temporary config directory, a real loopback server for the login). A
-test reaches the package's private modules by a relative path; the entry tests run the app's
-`apps/cli/src/cli.ts` as a process. In the kit repository, a kit-only
+The package's tests live in it, under `tests/cli/`, and run in the package project `pkg-cli`
+over the test kit's fixture app (`packages/kit-testkit/kit-app/`), never over the app's CLI:
+vitest, Node environment, no server needed (mocked `fetch`, a temporary config directory, a real
+loopback server for the login). A test reaches the package's private modules by a relative path
+and the fixture's contracts by `@kit-app/shared/<module>`. In the kit repository, a kit-only
 test holds the import rule.
 
 In the kit repository every package's tests run in `pnpm test` and the gate. In an app the
 gate never runs them, an edited package's included: they ran when the kit released it
-(`docs/CONCEPTS.md` §13.6). To run them over an app (after editing the package, or after an upgrade merged a release into the edit): `TEST_KIT_PACKAGES=kit-cli pnpm --filter ./apps/cli test`
-(`all` names every package); a host test of a unit the app removed can then fail.
+(`docs/CONCEPTS.md` §13.6). To run them in an app (after editing the package, or after an upgrade merged a release into the edit): `pnpm test --kit kit-cli`
+(`all` names every package).
 `@rocketflare/kit-tools/gate/test-tiers` answers which packages run.
 
-- All of them, with the app's own: `pnpm --filter ./apps/cli test`.
-- One file: `pnpm --filter ./apps/cli exec vitest run ../../packages/kit-cli/tests/cli/login.test.ts`.
+- All of them: `pnpm test pkg packages/kit-cli/tests/cli`.
+- One file: `pnpm test pkg packages/kit-cli/tests/cli/login.test.ts`.
 - The package alone: `pnpm --filter @rocketflare/kit-cli typecheck`.

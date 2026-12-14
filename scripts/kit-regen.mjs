@@ -11,7 +11,7 @@
  *
  * 1. `layout`: the reviewed tree (`docs/plans/hybrid-kit-1-0-phase-b1-tree.md`) and each package's
  *    `exports`, from the layout and the lists (`node scripts/codemod/layout.mjs --write`).
- * 2. `ledger`: `docs/ledger/<package>.json` (`pnpm kit:ledger`), which reads the `exports` above.
+ * 2. `ledger`: `packages/kit-tools/ledger/<package>.json` (`pnpm kit:ledger`), which reads the `exports` above.
  * 3. `plugin-api`: `docs/plugin-surface.json` and `docs/plugin-api.md`
  *    (`node packages/kit-tools/bin/plugin-api-doc.mjs`).
  * 4. `example-plugin`: the vendored reference plugin's `plugin.json` `uses`

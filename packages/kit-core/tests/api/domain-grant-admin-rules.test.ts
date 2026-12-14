@@ -15,6 +15,17 @@
  * The units are fixtures (`withServerPlugins`), not the example domains an app may delete.
  */
 
+import {
+  activityEvents,
+  auditEvents,
+  domainGrants,
+  groupMembers,
+  groups,
+  groupTypes,
+} from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
+import type { AnyServerPlugin } from '@kit-app/plugins/server'
+import type { RealtimeEvent } from '@kit-app/shared/realtime'
 import { recordAudit } from '@rocketflare/kit-agents/governance/audit'
 import {
   createTestEnv,
@@ -29,19 +40,8 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
-import type { RealtimeEvent } from '@rocketflare/shared/realtime'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import {
-  activityEvents,
-  auditEvents,
-  domainGrants,
-  groupMembers,
-  groups,
-  groupTypes,
-} from '@/db/schema'
-import { kit } from '@/kit'
-import type { AnyServerPlugin } from '@/plugins/server'
 import {
   type DomainGrantAdminScope,
   type GovernanceAuditWriter,

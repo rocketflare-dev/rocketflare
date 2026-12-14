@@ -5,6 +5,7 @@
 import type { Deprecation, MemberDeprecation, Tier } from './ledger-hash.mjs'
 
 export const LEDGER_DIR: string
+export const OLD_LEDGER_DIR: string
 
 /** `git <args>` in `root`: stdout, or null when git refuses. */
 export type GitRead = (root: string, args: readonly string[]) => string | null

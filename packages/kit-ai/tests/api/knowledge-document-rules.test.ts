@@ -15,6 +15,9 @@
  *   forgot, or wrote inline instead of deferring, fails here whatever a route does around it.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { activityEvents, files, groupMembers, groups, groupTypes } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import { documentContentQuerySchema } from '@rocketflare/kit-contracts/ai/embeddings'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type { StorageService } from '@rocketflare/kit-core/files/internal/storage'
@@ -37,9 +40,6 @@ import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { testPlatform, testStorage } from '@rocketflare/kit-testkit/fixtures/platform'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { activityEvents, files, groupMembers, groups, groupTypes } from '@/db/schema'
-import { kit } from '@/kit'
 import {
   deleteDocument,
   documentFacets,

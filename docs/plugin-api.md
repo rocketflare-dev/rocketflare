@@ -10,7 +10,7 @@ app: **it imports the kit's PUBLIC subpaths, and receives everything else as inj
 (`ctx.units`, `ctx.contracts`, `ctx.platform`, `ctx.actor`). The kit SDK,
 `@rocketflare/kit-sdk`, is the surface written for it; the entries below are its subpaths and the
 handful beside them a plugin reaches for. Any other public subpath of a kit package is importable too
-(`docs/KIT-API.md`; every public name is a row of `docs/ledger/`). An internal or private module
+(`docs/KIT-API.md`; every public name is a row of `packages/kit-tools/ledger/`). An internal or private module
 never is: `pnpm plugin check` fails it (`packages/kit-testkit/src/fixtures/plugins.ts` holds the
 rule, and every diagnostic carries the replacement import).
 

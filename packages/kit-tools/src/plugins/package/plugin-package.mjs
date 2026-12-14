@@ -15,7 +15,7 @@
  * - the plan holds the exact bytes of every file it writes and every path it deletes: the package
  *   byte for byte (never translated), the scaffold translated into the app's names and formatted
  *   as the rename formats the kit's scaffold, the barrel lines, the workspace dependency, the
- *   surface record and the lock's `plugins` row;
+ *   surface record (no lock: the plugin's record is its surface and its own `release.json`);
  * - each target is checked again on the disk as it is (`writeProblem`, `notWritable`), and a write
  *   the app's `.gitignore` would hide is refused (`ignoredWrites`), so git alone undoes a run that
  *   dies between two writes;
@@ -23,16 +23,21 @@
  *   naming it;
  * - the package's files are taken by the kit upgrade's rule (`decidePackageFiles`): a file the
  *   app has not changed is the release's, one it changed is merged three ways with the release's
- *   change, and a conflict keeps the app's file and records it in the lock's `held`, merged again
- *   from that release at the next upgrade;
+ *   change; a text conflict is written with its markers (resolved before the gate: `kit:verify`
+ *   fails on one), and a conflict that cannot be written so keeps the app's file, the release's
+ *   side beside the plan, not offered again;
  * - the files that run code are named before `--apply` is offered (`runsCodeEntry`).
  *
- * The scaffold after an upgrade follows the kit's rule: a file still as it was born is replaced; a
- * file the app changed is left alone and the release's diff, in the app's names, is written beside
- * the report; a file the app deleted stays deleted; a new file is added unless the app has one
- * there; a file the release drops is left and named. Never merged, never a `.rej`.
+ * The scaffold after an upgrade follows the kit's rule (`../../upgrade/upgrade-plan.mjs`
+ * `planScaffold`): a file still as it was born is replaced; a file the app changed is merged three
+ * ways (base: the installed release's file rendered into the app's names; target: the release's,
+ * rendered) with `mergeOrKeep`, a clean merge written (`scaffold.merged`), anything else leaving the
+ * app's file as it is, never with markers, and the release's change beside the plan
+ * (`scaffold.suggestions`: `suggestions/<path>.diff`, `.conflict`); a file the app deleted stays
+ * deleted; a new file is added unless the app has one there; a file the release drops is left and
+ * named. Never a `.rej`.
  *
- * An app-owned plugin (`packages/plugin-<id>/` the app wrote: no `release.json`, no lock row) has
+ * An app-owned plugin (`packages/plugin-<id>/` the app wrote: no `release.json`, no installed record) has
  * nothing to fetch and nothing to verify: `add` wires it (barrels, dependency, surface) and lays
  * out any scaffold it carries; `remove` unwires it and leaves its package, which is the app's code.
  */
@@ -58,30 +63,23 @@ import {
   isLicenceFile,
 } from '../../setup/internal/rename-lib.mjs'
 import { compareVersions } from '../../upgrade/internal/upgrade-lib.mjs'
-import { decidePackageFiles } from '../../upgrade/package-merge.mjs'
+import { decidePackageFiles, mergeOrKeep } from '../../upgrade/package-merge.mjs'
 import {
   buildPluginRelease,
   byteOrder,
   classifyPluginFolders,
-  formatLock,
   formatReleaseManifest,
   hashBytes,
   KIT_MANIFEST,
-  LOCK_FILE,
-  lockPluginRow,
-  lockTextWithPlugin,
   PACKAGES_DIR,
   PLUGIN_RELEASE_FILE,
   PLUGIN_SCAFFOLD_DIR,
   packageDigest,
-  pluginLockRow,
   pluginPackageId,
   pluginScaffoldPathProblem,
   pluginScaffoldRoots,
-  readLock,
   readPluginReleaseManifest,
   scaffoldHash,
-  sortedHeld,
   WALK_SKIP,
 } from '../../upgrade/release-manifest.mjs'
 import { extractTree, verifyReleaseTree } from '../../upgrade/release-tree.mjs'
@@ -640,16 +638,19 @@ function newPlan(command, id) {
       removed: 0,
       appOwned: false,
       merged: [],
-      held: [],
+      // Files whose merge conflicted: `conflict` (written with markers) or `conflict-kept`.
+      conflicts: [],
       kept: [],
     },
-    held: null,
     scaffold: {
       added: [],
       already: [],
       replaced: [],
       removed: [],
-      changedByApp: [],
+      // Changed by the app and the release: merged three ways (`merged`), or the app's file kept
+      // and the release's change offered beside the plan (`suggestions`).
+      merged: [],
+      suggestions: [],
       deletedByApp: [],
       appFileThere: [],
       droppedByRelease: [],
@@ -915,7 +916,7 @@ function recordsText(root, file, id, surface) {
  * Format the text writes of a plan (`format`, the batch formatter), add the records, then check
  * every target on the disk as it is: deletes first, then writes; a path that escapes, passes
  * through a symlink, needs a file to be a folder, is read-only or is ignored by the app's
- * `.gitignore` refuses the plan. The records (`.rocketflare.json`, the lock) are written last.
+ * `.gitignore` refuses the plan. The records (`.rocketflare.json`, a sidecar) are written last.
  */
 function finishWrites(plan, { root, format, texts, records, sidecar }) {
   const formatted = texts.size > 0 ? format(texts, 'wiring') : new Map()
@@ -1090,7 +1091,6 @@ export function planPackageAdd(input) {
     [...sources].map(([app, file]) => [app, readEntry(release.dir, `${into}/${file}`).bytes])
   )
   const rendered = renderScaffold(entries, { names, format, label: 'scaffold' })
-  const asBorn = {}
   const taken = []
   for (const [rel, bytes] of rendered) {
     const bad = repoPathProblem(rel)
@@ -1115,7 +1115,6 @@ export function planPackageAdd(input) {
       )
       continue
     }
-    asBorn[rel] = scaffoldHash(rel, bytes)
     if (app) {
       plan.scaffold.already.push({ path: rel })
       continue
@@ -1187,24 +1186,6 @@ export function planPackageAdd(input) {
   if (recordsFile === input.sidecar) records.set(recordsFile, Buffer.from(recordText, 'utf8'))
   else texts.set(recordsFile, recordText)
   plan.records.push({ path: recordsFile, what: `surface '${id}'` })
-  if (!appOwned) {
-    const lock = readLock(root)
-    if ('error' in lock) {
-      plan.notes.push(
-        `${LOCK_FILE} is ${lock.error === 'missing' ? 'not here (the kit repository has none)' : 'unreadable'}: no lock row is written, so kit:verify does not hold ${into} to its release`
-      )
-    } else {
-      const row = pluginLockRow({
-        manifest: release.manifest,
-        text: release.text,
-        source: { repo: input.source.repo, commit: input.source.commit },
-        scaffold: asBorn,
-      })
-      plan.lockRow = row
-      records.set(LOCK_FILE, Buffer.from(lockTextWithPlugin(lock.lock, id, row), 'utf8'))
-      plan.records.push({ path: LOCK_FILE, what: `plugins.${id}` })
-    }
-  }
   plan.tables = pluginJson.schema?.tables ?? []
   plan.declarations = declarationsOf(pluginJson)
   finishWrites(plan, { root, format, texts, records, sidecar: input.sidecar ?? null })
@@ -1303,59 +1284,18 @@ function declarationsOf(m) {
 
 /**
  * The installed package as the base of an upgrade or the subject of a removal: its release
- * manifest, checked against the lock row (`kit:verify`'s rule for a plugin package).
- * `{ manifest, text, pluginJson, packageJson } | { error }`.
+ * manifest (`kit:verify` checks the package against it). `{ manifest, text, pluginJson,
+ * packageJson } | { error }`.
  */
 export function installedPackage(root, id) {
   const pkgId = pluginPackageId(id)
   const read = readPluginReleaseManifest(root, pkgId)
   if ('error' in read) return { error: read.message }
-  const lock = readLock(root)
-  const row = 'error' in lock ? null : lockPluginRow(lock.lock, pkgId)
-  if (row && row.manifest !== hashBytes(Buffer.from(read.text, 'utf8')))
-    return {
-      error: `${packageDirOf(id)}/${PLUGIN_RELEASE_FILE} does not hash as ${LOCK_FILE} records: run \`pnpm kit:verify\``,
-    }
   return {
     ...read,
-    row,
     pluginJson: tryJson(path.join(root, packageDirOf(id), PACKAGE_PLUGIN_MANIFEST)) ?? {},
     packageJson: tryJson(path.join(root, packageDirOf(id), 'package.json')) ?? {},
   }
-}
-
-/**
- * A held file of plugin `id` at the release it was held at (`release`, `readPackageRelease`'s, of
- * `version`): `{ entry }` (null when that release did not ship the file) or `{ error }`. What
- * `heldBase` returns for a plugin package upgrade.
- */
-export function heldReleaseEntry(release, id, version, rel) {
-  if (
-    !release?.manifest ||
-    release.problems?.length > 0 ||
-    release.manifest.plugin?.version !== version
-  )
-    return { error: `release ${version} of ${id} cannot be read from its repository` }
-  const pkgId = pluginPackageId(id)
-  const file = rel.slice(`${packageDirOf(id)}/`.length)
-  if (!(file in (release.manifest.packages[pkgId]?.files ?? {}))) return { entry: null }
-  const e = readEntry(release.dir, rel)
-  return e
-    ? { entry: { kind: e.kind, bytes: e.bytes } }
-    : { error: `release ${version} of ${id} has no ${rel}` }
-}
-
-/**
- * The lock with its `held` records under `prefix` replaced by `held` (sorted; the key dropped when
- * none is left), every other key as it is.
- */
-function withHeld(lock, prefix, held) {
-  const kept = Object.entries(lock.held ?? {}).filter(([rel]) => !rel.startsWith(prefix))
-  const all = sortedHeld(Object.fromEntries([...kept, ...Object.entries(held)]))
-  const next = { ...lock }
-  if (Object.keys(all).length > 0) next.held = all
-  else delete next.held
-  return next
 }
 
 /**
@@ -1364,11 +1304,10 @@ function withHeld(lock, prefix, held) {
  * @param {{ root: string, id: string, installed: any, target: any, base?: any, names: any,
  *   format: Function, api?: { warn: string[], note: string[] }, verify: any,
  *   kitManifest: any, today: string, source: { repo: string|null, commit: string|null },
- *   recordsFile?: string, rehearsal?: string|null, scratch?: string,
- *   heldBase?: (version: string, rel: string) => { entry: any } | { error: string } }} input
- *   `base` is the installed release fetched again (the merge's base); without
- *   it, a file the app changed is held unmerged. `heldBase` reads a held file at the release it
- *   was held at. `verify` is no longer read: an app's edits to the package are merged.
+ *   recordsFile?: string, rehearsal?: string|null, scratch?: string }} input
+ *   `base` is the installed release fetched again (the merge's base); without it, a file the app
+ *   changed is kept unmerged (`conflict-kept`). `verify` is no longer read: an app's edits to the
+ *   package are merged.
  */
 export function planPackageUpgrade(input) {
   const { root, id, installed, target, names, format } = input
@@ -1425,36 +1364,23 @@ export function planPackageUpgrade(input) {
     plan.warnings.push(`${w.field}: ${w.problem}`)
   }
 
-  // The package: merged file by file (a held file, or an app's edit, is never written over).
+  // The package: merged file by file (an app's edit is never written over without a merge).
   const targetEntry = file => ({
     kind: target.source?.modes?.[`${into}/${file}`] === 'exec' ? 'exec' : 'file',
     bytes: readEntry(target.dir, `${into}/${file}`).bytes,
   })
   const prefix = `${into}/`
-  const lockRead = readLock(root)
-  const heldNow = 'error' in lockRead ? {} : (lockRead.lock.held ?? {})
-  const heldHere = Object.fromEntries(
-    Object.entries(heldNow).filter(
-      ([rel, r]) => rel.startsWith(prefix) && r && typeof r.base === 'string'
-    )
-  )
   // The installed release fetched again, when it is the one installed here: the merge's base.
   const baseUsable = Boolean(
     input.base &&
       !(input.base.problems?.length > 0) &&
       input.base.manifest &&
-      !(
-        installed.row?.manifest &&
-        hashBytes(Buffer.from(input.base.text ?? '', 'utf8')) !== installed.row.manifest
-      )
+      input.base.manifest.plugin?.version === installed.manifest?.plugin?.version
   )
+  const scratch = input.scratch ?? path.join(tmpdir(), `rf-plugin-merge-${process.pid}`)
   const decided = decidePackageFiles({
     prefix,
-    files: [
-      ...Object.keys(baseFiles),
-      ...Object.keys(targetFiles),
-      ...Object.keys(heldHere).map(rel => rel.slice(prefix.length)),
-    ],
+    files: [...Object.keys(baseFiles), ...Object.keys(targetFiles)],
     base: {
       version: plan.from,
       hash: f => baseFiles[f] ?? null,
@@ -1477,15 +1403,13 @@ export function planPackageUpgrade(input) {
       read: f => (f in targetFiles ? targetEntry(f) : null),
     },
     app: f => readEntry(root, `${into}/${f}`),
-    held: heldHere,
-    heldBase: input.heldBase,
-    scratch: input.scratch ?? path.join(tmpdir(), `rf-plugin-merge-${process.pid}`),
+    scratch,
   })
   for (const w of decided.writes) put(plan, w.path, w.entry, 'package')
   for (const rel of decided.deletes) put(plan, rel, { kind: 'delete' }, 'package')
   plan.diffs.push(...decided.diffs)
   plan.package.merged = decided.merged
-  plan.package.held = decided.conflicts
+  plan.package.conflicts = decided.conflicts
   plan.package.kept = [
     ...decided.keptRemovedByKit.map(f => ({
       ...f,
@@ -1498,11 +1422,6 @@ export function planPackageUpgrade(input) {
     })),
   ]
   for (const n of decided.notes) plan.warnings.push(`${n.path}: ${n.note}`)
-  for (const m of decided.heldBaseMissing)
-    plan.warnings.push(
-      `${m.path}: held since ${m.base}, which cannot be read (${m.error}), so it was not merged and its record stays at ${m.base}: upgrade from a source that has ${m.base} (the plugin's git repository), or merge it by hand and remove its record from .rocketflare.lock.json held`
-    )
-  const heldAfter = decided.held
   put(
     plan,
     `${into}/${PLUGIN_RELEASE_FILE}`,
@@ -1527,9 +1446,7 @@ export function planPackageUpgrade(input) {
         diff: null,
       })
   }
-  // The scaffold, by the kit's rule.
-  const row = installed.row ?? { scaffold: {} }
-  const scaffold = { ...(row.scaffold ?? {}) }
+  // The scaffold, by the kit's rule: a file is as born when it is the base release's, rendered.
   const baseDir = baseUsable ? input.base.dir : root
   const baseSources = scaffoldSources(Object.keys(baseFiles), installed.pluginJson)
   const targetSources = scaffoldSources(Object.keys(targetFiles), target.pluginJson)
@@ -1555,36 +1472,35 @@ export function planPackageUpgrade(input) {
     const after = renderedTarget.get(rel) ?? null
     const app = readEntry(root, rel)
     const spelled = app ? onDiskPath(root, rel) : null
+    // As born: the base release's file, rendered into the app's names.
     const untouched =
       app &&
       app.kind !== 'directory' &&
       spelled === rel &&
-      scaffold[rel] === scaffoldHash(rel, app.bytes)
+      before !== null &&
+      sameBytes(app.bytes, before)
     const diffPath = `diffs/scaffold/${rel}.diff`
-    const diff = () => {
+    const diff = (at = diffPath) => {
       plan.diffs.push({
-        path: diffPath,
+        path: at,
         text: createFilePatch(rel, before ? latin1(before) : null, after ? latin1(after) : null),
       })
-      return diffPath
+      return at
     }
-    const code = change => {
-      const c = runsCodeEntry(
-        rel,
-        before?.toString('utf8') ?? null,
-        after?.toString('utf8') ?? null
-      )
+    // What runs now and after: the release's file before and after, or (merged) the app's file
+    // and the merge.
+    const code = (change, at = diffPath, now = before, next = after) => {
+      const c = runsCodeEntry(rel, now?.toString('utf8') ?? null, next?.toString('utf8') ?? null)
       if (c)
         plan.runsCode.push({
           ...c,
           change,
           scaffold: change,
-          diff: change === 'leftAlone' ? diffPath : null,
+          diff: change === 'leftAlone' || change === 'merged' ? at : null,
         })
     }
     if (!before) {
       if (app && app.kind !== 'directory' && spelled === rel && sameBytes(app.bytes, after)) {
-        scaffold[rel] = scaffoldHash(rel, after)
         plan.scaffold.already.push({ path: rel })
         continue
       }
@@ -1596,14 +1512,12 @@ export function planPackageUpgrade(input) {
         continue
       }
       put(plan, rel, { kind: 'file', bytes: after }, 'scaffold')
-      scaffold[rel] = scaffoldHash(rel, after)
       plan.scaffold.added.push({ path: rel })
       code('added')
       continue
     }
     if (!after) {
       // The release no longer ships it: the app's from now on, named, never deleted.
-      delete scaffold[rel]
       if (app) plan.scaffold.droppedByRelease.push({ path: rel, untouched: Boolean(untouched) })
       continue
     }
@@ -1612,11 +1526,55 @@ export function planPackageUpgrade(input) {
       continue
     }
     if (!untouched) {
-      plan.scaffold.changedByApp.push({ path: rel, diff: diff() })
-      code('leftAlone')
+      // The app changed it: the release's change merged into the app's file, or offered beside it
+      // (never written with markers). The base is the installed release's file rendered; read
+      // from the app's own package copy, it serves only while it hashes as installed.
+      const suggest = (why, conflict = null) => {
+        const entry = { path: rel, base: plan.from, diff: diff(`suggestions/${rel}.diff`), why }
+        if (conflict) {
+          entry.conflict = `suggestions/${rel}.conflict`
+          plan.diffs.push({ path: entry.conflict, bytes: conflict })
+        }
+        plan.scaffold.suggestions.push(entry)
+        code('leftAlone', entry.diff)
+      }
+      if (app.kind === 'directory' || app.kind === 'symlink') {
+        suggest(`a ${app.kind === 'symlink' ? 'symbolic link' : 'folder'} in the app: not merged`)
+        continue
+      }
+      if (spelled !== rel) {
+        suggest(`spelled ${spelled} on this disk: not merged`)
+        continue
+      }
+      if (!baseUsable && hashBytes(needBase.get(rel)) !== baseFiles[baseSources.get(rel)]) {
+        suggest(
+          `the installed release's copy under ${into}/scaffold/ was changed and its release could not be fetched again: no base to merge from`
+        )
+        continue
+      }
+      const r = mergeOrKeep(rel, {
+        dir: path.join(scratch, 'scaffold', rel),
+        base: before,
+        ours: app.bytes,
+        theirs: after,
+        labels: ['this app', `release ${plan.from}`, `release ${plan.to}`],
+      })
+      // The app's file holds the release's change already: nothing to carry over.
+      if (r.state === 'same') continue
+      if (r.state === 'kept') {
+        suggest(r.why, r.conflict)
+        continue
+      }
+      put(plan, rel, { kind: app.kind, bytes: r.bytes }, 'scaffold')
+      plan.scaffold.merged.push({
+        path: rel,
+        base: plan.from,
+        diff: diff(),
+        ...(r.lineCountOnly ? { lineCountOnly: r.lineCountOnly } : {}),
+      })
+      code('merged', diffPath, app.bytes, r.bytes)
       continue
     }
-    scaffold[rel] = scaffoldHash(rel, after)
     if (sameBytes(app.bytes, after)) continue
     put(plan, rel, { kind: 'file', bytes: after }, 'scaffold')
     plan.scaffold.replaced.push({ path: rel })
@@ -1648,7 +1606,8 @@ export function planPackageUpgrade(input) {
   // Barrels and dependencies: the old lines out, the release's in (an assembly may come or go).
   const oldView = packageBarrelView(installed.pluginJson, installed.packageJson)
   const newView = packageBarrelView(target.pluginJson, target.packageJson)
-  const appPaths = Object.keys(scaffold)
+  // The plugin's scaffold paths in the app: every one the release lays in.
+  const appPaths = [...targetSources.keys()].sort(byteOrder)
   const texts = new Map()
   for (const e of wiringEdits(root, id, {
     add: newView,
@@ -1660,7 +1619,7 @@ export function planPackageUpgrade(input) {
     if (e.kind === 'barrel') plan.barrels.push({ path: e.path, lines: e.lines, removed: e.removed })
     else plan.dependencies.push({ path: e.path, dependency: e.dependency, add: e.add })
   }
-  // Records: the surface moves on, the lock row is the release's.
+  // Records: the surface moves on.
   const recordsFile = input.recordsFile ?? KIT_MANIFEST
   const raw = readJsonFile(path.join(root, recordsFile))
   const surface = (raw.surfaces ?? []).find(s => s.id === id) ?? {}
@@ -1693,26 +1652,7 @@ export function planPackageUpgrade(input) {
   }
   texts.set(recordsFile, recordsText(root, recordsFile, id, next))
   plan.records.push({ path: recordsFile, what: `surface '${id}'` })
-  const lock = readLock(root)
   const records = new Map()
-  if (!('error' in lock)) {
-    const lockRow = pluginLockRow({
-      manifest: target.manifest,
-      text: target.text,
-      source: {
-        repo: row.source?.repo ?? surface.source?.repo ?? null,
-        commit: input.source.commit,
-      },
-      scaffold,
-    })
-    plan.lockRow = lockRow
-    plan.held = heldAfter
-    records.set(
-      LOCK_FILE,
-      Buffer.from(lockTextWithPlugin(withHeld(lock.lock, prefix, heldAfter), id, lockRow), 'utf8')
-    )
-    plan.records.push({ path: LOCK_FILE, what: `plugins.${id}` })
-  }
   plan.tables = target.pluginJson.schema?.tables ?? []
   plan.declarations = declarationsOf(target.pluginJson)
   finishWrites(plan, { root, format, texts, records, sidecar: null })
@@ -1784,16 +1724,15 @@ function ignoredUnder(root, rel) {
 /**
  * The plan for removing a package plugin: its package (unless the app owns it), each scaffold file
  * still at its born hash (a changed one is listed and kept), its barrel lines, its workspace
- * dependency, its surface and its lock row. Tables, toml bindings and live resources are named,
+ * dependency and its surface. Tables, toml bindings and live resources are named,
  * never touched. The app's edits to an installed package go with it (git still has them).
  *
- * @param {{ root: string, id: string, surface: any, format: Function, force?: boolean,
+ * @param {{ root: string, id: string, surface: any, names?: any, format: Function, force?: boolean,
  *   kitManifest: any, recordsFile?: string, sidecar?: string|null }} input
  */
 export function planPackageRemove(input) {
   const { root, id, surface, format } = input
   const plan = newPlan('remove', id)
-  const pkgId = pluginPackageId(id)
   const into = packageDirOf(id)
   const appOwned = Boolean(surface.appOwned)
   plan.package.appOwned = appOwned
@@ -1818,29 +1757,17 @@ export function planPackageRemove(input) {
   // The folder goes whole at the end (its install links are not git's): every other file git
   // ignores in it is named here, since the undo cannot bring it back.
   plan.package.ignored = ignoredUnder(root, into)
-  // Scaffold files at their born hash go. A file the app changed or added in the plugin's own
-  // folders cannot stay behind (a plugin folder with no surface fails the app's own checks), so
-  // it is deleted only when acknowledged; one elsewhere (a skill) is the app's and stays.
-  const lock = readLock(root)
-  const row = 'error' in lock ? null : lockPluginRow(lock.lock, pkgId)
+  // Scaffold files as born go. A file the app changed or added in the plugin's own folders cannot
+  // stay behind (a plugin folder with no surface fails the app's own checks), so it is deleted
+  // only when acknowledged; one elsewhere (a skill) is the app's and stays.
   const roots = SCAFFOLD_ROOTS(id)
   const inRoots = rel => roots.some(r => rel.startsWith(r))
-  // The kit's own plugin package (the vendored example) has no plugin row: the lock holds it as a
-  // kit package, and its scaffold and skill with the kit's scaffold, as born.
-  const kitSealed = !row && !appOwned && !('error' in lock) && pkgId in (lock.lock.packages ?? {})
-  const skillRoot = `${SKILLS_ROOT}${id}/`
-  const kitBorn = kitSealed
-    ? Object.fromEntries(
-        Object.entries(lock.lock.scaffold ?? {}).filter(
-          ([rel]) => inRoots(rel) || rel.startsWith(skillRoot)
-        )
-      )
-    : {}
-  // A package with no baseline recorded (converted in place by `plugin convert`, or added where
-  // there is no lock): its own `scaffold/` copy is the scaffold as born, so a file still equal to
-  // it is the package's, not the app's.
-  const ownBorn = !row && !kitSealed && !appOwned ? packageScaffoldBorn(root, into, pluginJson) : {}
-  const born = row?.scaffold ?? (kitSealed ? kitBorn : ownBorn)
+  // A plugin's scaffold as born (the kit's vendored example's too) is its package's own
+  // `scaffold/` copy rendered into the app's names, as it was laid in: a file still equal to it is
+  // the package's, not the app's.
+  const born = appOwned
+    ? {}
+    : packageScaffoldBorn(root, into, pluginJson, { names: input.names ?? null, format })
   const appFiles = []
   const candidates = new Set([
     ...Object.keys(born),
@@ -1902,18 +1829,6 @@ export function planPackageRemove(input) {
     records.set(sidecar, Buffer.from(recordsText(root, sidecar, id, null), 'utf8'))
     plan.records.push({ path: sidecar, what: `surface '${id}' dropped` })
   }
-  if (row && !('error' in lock)) {
-    records.set(LOCK_FILE, Buffer.from(lockTextWithPlugin(lock.lock, id, null), 'utf8'))
-    plan.records.push({ path: LOCK_FILE, what: `plugins.${id} dropped` })
-  }
-  if (kitSealed) {
-    const packages = { ...lock.lock.packages }
-    delete packages[pkgId]
-    const scaffold = { ...(lock.lock.scaffold ?? {}) }
-    for (const rel of Object.keys(kitBorn)) delete scaffold[rel]
-    records.set(LOCK_FILE, Buffer.from(formatLock({ ...lock.lock, packages, scaffold }), 'utf8'))
-    plan.records.push({ path: LOCK_FILE, what: `packages.${pkgId} and its scaffold dropped` })
-  }
   plan.tables = pluginJson.schema?.tables ?? []
   plan.declarations = declarationsOf(pluginJson)
   finishWrites(plan, { root, format, texts, records, sidecar: input.sidecar ?? null })
@@ -1925,16 +1840,20 @@ export function planPackageRemove(input) {
 }
 
 /**
- * The scaffold a package carries, by app path, hashed as `plugin add` hashes what it lays down:
- * each `scaffold/` file (and each declared skill's) of the package at `into`, read from the disk.
+ * The scaffold a package carries, by app path, hashed as `plugin add` lays it down: each
+ * `scaffold/` file (and each declared skill's) of the package at `into`, read from the disk and,
+ * given a `format`, rendered into the app's `names` (`renderScaffold`).
  */
-function packageScaffoldBorn(root, into, pluginJson) {
+function packageScaffoldBorn(root, into, pluginJson, { names = null, format = null } = {}) {
   const files = trackedUnder(root, into).map(f => f.slice(into.length + 1))
-  const out = {}
+  const entries = new Map()
   for (const [app, file] of scaffoldSources(files, pluginJson)) {
     const entry = readEntry(root, `${into}/${file}`)
-    if (entry && entry.kind !== 'directory') out[app] = scaffoldHash(app, entry.bytes)
+    if (entry && entry.kind !== 'directory') entries.set(app, entry.bytes)
   }
+  const rendered = format ? renderScaffold(entries, { names, format, label: 'scaffold' }) : entries
+  const out = {}
+  for (const [app, bytes] of rendered) out[app] = scaffoldHash(app, bytes)
   return out
 }
 
@@ -1981,12 +1900,13 @@ export function renderPackagePlan(plan, { label = 'this app', source = null } = 
       ...(p.merged ?? []).map(m => `${m.path}  merged with your edits`),
       ...(p.kept ?? []).map(k => `${k.path}  kept as yours (${k.why})`),
     ])
-    // Held first among what is left: the app's file kept against a conflict, recorded in the lock.
+    // Conflicts first among what is left: resolved now, as in a git merge; nothing records them.
     section(
-      'Held (conflict: your file kept, recorded in .rocketflare.lock.json `held`)',
-      (p.held ?? []).map(
-        h =>
-          `${h.path}  ${h.why}; merged from ${h.base}${h.conflict ? `, the merge in ${h.conflict}` : ''}, the release's diff in ${h.diff}`
+      'Conflicts (resolve before the gate)',
+      (p.conflicts ?? []).map(c =>
+        c.kind === 'conflict'
+          ? `${c.path}  ${c.why}; written with its conflict markers (merged from ${c.base}), the release's diff in ${c.diff}. \`kit:verify\` fails until they are resolved`
+          : `${c.path}  ${c.why}; your file kept (merged from ${c.base}), the release's diff in ${c.diff}${c.conflict ? `, the merge in ${c.conflict}` : ''}${c.kit ? `, its file in ${c.kit}` : ''}. Not offered again after this upgrade: take what you want of it now`
       )
     )
   }
@@ -2011,8 +1931,17 @@ export function renderPackagePlan(plan, { label = 'this app', source = null } = 
     s.replaced.map(f => f.path)
   )
   section(
-    'Scaffold you changed: left alone, the release’s diff written',
-    s.changedByApp.map(f => `${f.path}  → .upgrade/…/${f.diff}`)
+    'Scaffold you changed, merged with the release’s change (read it in git diff)',
+    s.merged.map(
+      f => `${f.path}  (merged from ${f.base}; the release’s diff in .upgrade/…/${f.diff})`
+    )
+  )
+  section(
+    'Scaffold you changed, kept as yours: the release’s change offered beside it',
+    s.suggestions.map(
+      f =>
+        `${f.path}  ${f.why}; the release’s diff in .upgrade/…/${f.diff}${f.conflict ? `, the merge in .upgrade/…/${f.conflict}` : ''}`
+    )
   )
   section(
     'Scaffold you deleted: stays deleted',
@@ -2386,8 +2315,8 @@ export function ownSubpathImports(root, id, packageName) {
  * The package rules `plugin check` holds a plugin package to (Part 1.2), as findings `{ severity,
  * key, file, problem, fix }`: `plugin.json` against `package.json`; exports only the subpaths the
  * kit wires or the plugin's own files import, each to a file under `src/` that exists; a README and a `CLAUDE.md` that is
- * `@README.md`; no `internal/` tier; and, for an installed one, the lock row against its
- * `release.json`.
+ * `@README.md`; no `internal/` tier; and, for an installed one, a readable `release.json` of the
+ * package's own `package.json` version.
  */
 export function packageFindings(root, id, { appOwned = false } = {}) {
   const into = packageDirOf(id)
@@ -2519,17 +2448,14 @@ export function packageFindings(root, id, { appOwned = false } = {}) {
       'move it out; what is not exported is private already'
     )
   if (appOwned) return out
-  // Sealed means it has its own release manifest, a lock row, or a surface that records it
-  // installed from a release (`classifyPluginFolders`). With none, it is a package nobody
-  // installed: the author's own checkout after `plugin convert`, or the app's own plugin.
-  if (!existsSync(path.join(root, into, PLUGIN_RELEASE_FILE))) {
-    const held = readLock(root)
-    if (
-      ('error' in held || !lockPluginRow(held.lock, pkgId)) &&
-      !classifyPluginFolders(root).sealed.includes(pkgId)
-    )
-      return out
-  }
+  // Sealed means it has its own release manifest, or a surface that records it installed from a
+  // release (`classifyPluginFolders`). With neither, it is a package nobody installed: the
+  // author's own checkout after `plugin convert`, or the app's own plugin.
+  if (
+    !existsSync(path.join(root, into, PLUGIN_RELEASE_FILE)) &&
+    !classifyPluginFolders(root).sealed.includes(pkgId)
+  )
+    return out
   const read = readPluginReleaseManifest(root, pkgId)
   if ('error' in read) {
     f(
@@ -2541,28 +2467,14 @@ export function packageFindings(root, id, { appOwned = false } = {}) {
     )
     return out
   }
-  const lock = readLock(root)
-  if ('error' in lock) return out
-  const row = lockPluginRow(lock.lock, pkgId)
-  if (!row)
+  const packageVersion = tryJson(path.join(root, into, 'package.json'))?.version
+  if (typeof packageVersion === 'string' && packageVersion !== read.manifest.plugin.version)
     f(
       'fail',
-      'lock',
-      LOCK_FILE,
-      `has no plugins.${id} row for the installed ${into}`,
-      'pnpm kit:verify names the way out'
-    )
-  else if (
-    row.manifest !== hashBytes(Buffer.from(read.text, 'utf8')) ||
-    row.shipped !== read.manifest.packages[pkgId].digest ||
-    row.version !== read.manifest.plugin.version
-  )
-    f(
-      'fail',
-      'lock',
-      LOCK_FILE,
-      `plugins.${id} does not match ${into}/${PLUGIN_RELEASE_FILE}`,
-      'pnpm kit:verify names the difference'
+      'release',
+      `${into}/${PLUGIN_RELEASE_FILE}`,
+      `is plugin ${id} ${read.manifest.plugin.version}, and ${into}/package.json is ${packageVersion}`,
+      `restore it: git checkout -- ${into}/${PLUGIN_RELEASE_FILE}`
     )
   return out
 }

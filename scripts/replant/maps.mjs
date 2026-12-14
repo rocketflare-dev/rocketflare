@@ -365,7 +365,7 @@ export function stubSource(file, text) {
 function ledgerRows(readText, files) {
   const rows = new Map()
   for (const p of files) {
-    if (!/^docs\/ledger\/kit-[a-z-]+\.json$/.test(p)) continue
+    if (!/^(docs\/ledger|packages\/kit-tools\/ledger)\/kit-[a-z-]+\.json$/.test(p)) continue
     let json
     try {
       json = JSON.parse(readText(p))

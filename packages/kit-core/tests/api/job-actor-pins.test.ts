@@ -12,6 +12,9 @@
  * test per kit job type.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { activityEvents, tenantUsers } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import { exportAudit, recordAudit } from '@rocketflare/kit-agents/governance/audit'
 import type { CoreJobType } from '@rocketflare/kit-contracts/registry/jobs'
 import {
@@ -34,9 +37,6 @@ import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import { activityEvents, tenantUsers } from '@/db/schema'
-import { kit } from '@/kit'
 import { processJobsBatch } from '../../src/jobs/internal/consumer'
 import { buildJobEnvelope } from '../../src/jobs/internal/producer'
 import type { Logger } from '../../src/observability/logger'

@@ -12,7 +12,11 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseYaml } from '../../../../packages/kit-tools/src/repository/yaml-lite.mjs'
-import { COPY_TESTS, WHOLE_GATE_JOBS } from '../../../../scripts/lib/copy-tests.mjs'
+import {
+  COPY_TESTS,
+  PACKAGE_TEST_JOBS,
+  WHOLE_GATE_JOBS,
+} from '../../../../scripts/lib/copy-tests.mjs'
 import {
   type CopyJob,
   changedFiles,
@@ -41,7 +45,11 @@ const selected = (changed: string[]) =>
 describe('every copy job in kit.yml has a path rule, and its if: reads it', () => {
   it('the rules name exactly the copy jobs (the ones copy-tests.mjs declares)', () => {
     expect([...JOBS].sort()).toEqual(
-      [...Object.keys(WHOLE_GATE_JOBS), ...Object.keys(COPY_TESTS)].sort()
+      [
+        ...Object.keys(WHOLE_GATE_JOBS),
+        ...Object.keys(PACKAGE_TEST_JOBS),
+        ...Object.keys(COPY_TESTS),
+      ].sort()
     )
   })
 
@@ -110,7 +118,7 @@ describe('representative changes select the jobs they can reach', () => {
     ['this rule', ['scripts/lib/job-paths.mjs'], ALL],
     ['the CI plugin list (kit-only)', ['.github/ci-plugins.json'], ['plugins']],
     ["the CI plugin list's reader (kit-only)", ['scripts/default-plugins.mjs'], ['plugins']],
-    ['the copy test lists (kit-only)', ['scripts/lib/copy-tests.mjs'], ['exit', 'plugins']],
+    ['the copy test lists (kit-only)', ['scripts/lib/copy-tests.mjs'], ['plugins']],
     ['ci.yml (shipped)', ['.github/workflows/ci.yml'], RENAME_JOBS],
     [
       'plugin-ci.yml (kit-only; plugin repositories run it)',
@@ -148,12 +156,11 @@ describe('representative changes select the jobs they can reach', () => {
 describe('exit drops lint, typecheck and build because renamed runs them', () => {
   it("exit's gate runs verify and test only, and renamed's the whole gate", () => {
     const text = readFileSync(path.join(REPO_ROOT, '.github/workflows/kit.yml'), 'utf8')
-    expect(text).toMatch(/TEST_FILES_FROM="\$RUNNER_TEMP\/copy-tests.txt" pnpm gate verify test\n/)
+    expect(text).toMatch(/- run: TEST_KIT_PACKAGES=all pnpm gate verify test\n/)
   })
 
-  it('no change runs exit without renamed, but one confined to the test lists', () => {
-    // Every path exit's rule names, and every kitOnly glob: renamed runs for each unless the
-    // path is exit's test list, which changes no file lint, typecheck or build reads.
+  it('no change runs exit without renamed', () => {
+    // Every path exit's rule names, and every kitOnly glob: renamed runs for each.
     const probes = [
       ...JOB_PATHS.exit.run.flatMap(e => ('glob' in e ? [e.glob.replace(/\*\*$/, 'x.ts')] : [])),
       ...KIT_ONLY.map(g => g.replace(/\*\*$/, 'x.md')),
@@ -162,11 +169,7 @@ describe('exit drops lint, typecheck and build because renamed runs them', () =>
     ]
     for (const file of probes) {
       const v = jobVerdicts([file], { kitOnly: KIT_ONLY })
-      if (v.exit.run && !v.renamed.run) {
-        expect(file, `${file} runs exit without renamed`).toMatch(
-          /^scripts\/(lib\/)?copy-tests\.mjs$/
-        )
-      }
+      expect(v.exit.run && !v.renamed.run, `${file} runs exit without renamed`).toBe(false)
     }
   })
 })

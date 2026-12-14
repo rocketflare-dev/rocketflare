@@ -13,6 +13,9 @@
  * - the session cookie's attributes, and select-tenant's membership check.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { magicLinkTokens, oauthProviders, userSessions, users } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import {
   createTestEnv,
   testHub,
@@ -21,9 +24,6 @@ import { createTestTenant, createTestUser, uniqueId } from '@rocketflare/kit-tes
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import { magicLinkTokens, oauthProviders, userSessions, users } from '@/db/schema'
-import { kit } from '@/kit'
 import { assertSameOrigin } from '../../src/http/middleware/csrf'
 import type { AuthContext } from '../../src/http/types'
 import {

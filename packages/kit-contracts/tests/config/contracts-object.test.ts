@@ -7,24 +7,24 @@
  * checked by `pnpm typecheck`.
  */
 
-import type { ClosedAgentKey } from '@rocketflare/kit-testkit/internal/agent-keys'
-import type { AgentKey as ComposedAgentKey } from '@rocketflare/shared/ai/agents'
-import * as agents from '@rocketflare/shared/ai/agents'
-import { contracts } from '@rocketflare/shared/contracts'
-import * as features from '@rocketflare/shared/features'
+import type { AgentKey as ComposedAgentKey } from '@kit-app/shared/ai/agents'
+import * as agents from '@kit-app/shared/ai/agents'
+import { contracts } from '@kit-app/shared/contracts'
+import * as features from '@kit-app/shared/features'
 import type {
   JobEnvelope as ComposedEnvelope,
   JobInput as ComposedInput,
   JobType as ComposedJobType,
-} from '@rocketflare/shared/jobs'
-import * as jobs from '@rocketflare/shared/jobs'
+} from '@kit-app/shared/jobs'
+import * as jobs from '@kit-app/shared/jobs'
 import type {
   FeatureName as ComposedFeature,
   Subjects as ComposedSubjects,
-} from '@rocketflare/shared/permissions'
-import * as permissions from '@rocketflare/shared/permissions'
-import * as realtime from '@rocketflare/shared/realtime'
-import type { CONTRACT_UNITS } from '@rocketflare/shared/units'
+} from '@kit-app/shared/permissions'
+import * as permissions from '@kit-app/shared/permissions'
+import * as realtime from '@kit-app/shared/realtime'
+import type { CONTRACT_UNITS } from '@kit-app/shared/units'
+import type { ClosedAgentKey } from '@rocketflare/kit-testkit/internal/agent-keys'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import type { z } from 'zod'
 import type { AgentKey, AgentKeyFrom, AgentRun } from '../../src/registry/agents'
@@ -98,7 +98,7 @@ describe('the composers publish the object’s members', () => {
   })
 
   it('carries the unit tuple it was built from', async () => {
-    const { CONTRACT_UNITS } = await import('@rocketflare/shared/units')
+    const { CONTRACT_UNITS } = await import('@kit-app/shared/units')
     expect(contracts.units).toBe(CONTRACT_UNITS)
   })
 })

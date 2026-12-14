@@ -13,7 +13,9 @@
  *     plugin's wiring into every copy made from that commit.
  *
  * So `readManifest()` returns the MERGED view plus the two facts a caller needs to write back
- * correctly: whether this is the kit, and whether a sidecar exists. Writers use `isKit` (or an
+ * correctly: whether this is the kit, and whether a sidecar exists. The merged view also carries
+ * the kit's own lists (`surfaces`, `kitOnly`, `core`, `guidance`, `retiredSurfaces`), which live
+ * in `packages/kit-tools/kit.json` (`./kit-lists.mjs`) and never in a file a writer rewrites. Writers use `isKit` (or an
  * explicit `--local`) to choose the file; readers should not care which one a surface came from.
  *
  * Pure except for `readManifest` itself, which reads the two files.
@@ -24,6 +26,7 @@ import { fileURLToPath } from 'node:url'
 import { KIT } from '../../setup/internal/rename-lib.mjs'
 import { kitManifestProblem } from '../../upgrade/release-manifest.mjs'
 import { isKitRepository } from '../kit-repository.mjs'
+import { mergeKitLists, readKitLists } from './kit-lists.mjs'
 
 /**
  * Both names are BUILT from `KIT.slug` rather than written as literals, and that is not style.
@@ -71,8 +74,8 @@ export const REPO_ROOT = path.resolve(
 
 /**
  * Fold the sidecar into the manifest. Only `surfaces` merges: everything else in the manifest
- * (kit provenance, the app's names, the core and kit-only lists) describes the checkout
- * and is not something a local install may restate.
+ * (kit provenance, the app's names, the kit's lists) describes the checkout and is not something
+ * a local install may restate.
  *
  * A sidecar surface with an id the manifest already has REPLACES it, because the local file is the
  * more specific statement — that is what lets an author point a vendored plugin at a working copy
@@ -103,7 +106,9 @@ function readJson(file) {
 }
 
 /**
- * `{ manifest, isKit, sidecar }` for a checkout.
+ * `{ manifest, isKit, sidecar }` for a checkout. `manifest` is `.rocketflare.json` with the kit's
+ * lists (`readKitLists`) and then the sidecar folded in: a writer reads the raw file at
+ * `manifestPath`, never this view.
  *
  * Throws `ManifestFormatError` when either file is of a `format` newer than these tools read.
  *
@@ -122,7 +127,7 @@ export function readManifest(rootDir = REPO_ROOT) {
   const problem = kitManifestProblem(manifest) ?? sidecarProblem(sidecar)
   if (problem) throw new ManifestFormatError(problem)
   return {
-    manifest: mergeSidecar(manifest, sidecar),
+    manifest: mergeSidecar(mergeKitLists(manifest, readKitLists(rootDir)), sidecar),
     isKit: isKitRepository(manifest),
     sidecar,
     manifestPath,

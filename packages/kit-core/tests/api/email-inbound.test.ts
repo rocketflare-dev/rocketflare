@@ -4,6 +4,7 @@
  * rethrown (a temporary failure the sender retries) rather than turned into a bounce.
  */
 
+import { kit } from '@kit-app/kit'
 import { emailHandler } from '@rocketflare/kit-platform-cloudflare/email'
 import {
   createExecutionContext,
@@ -13,7 +14,6 @@ import {
 import type { EmailHandler as PluginEmailHandler } from '@rocketflare/kit-sdk/email'
 import { receiveEmail } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { describe, expect, it, vi } from 'vitest'
-import { kit } from '@/kit'
 import {
   EMAIL_CATCH_ALL,
   type EmailHandler,

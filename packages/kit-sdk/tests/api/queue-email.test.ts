@@ -3,6 +3,8 @@
  * the kit's `email_outbox` row, the queued `email.send` carries only the row's id and tenant, and a
  * deployment without `JOBS_QUEUE` throws before anything is written.
  */
+
+import { emailOutbox } from '@kit-app/db/schema'
 import { systemActor } from '@rocketflare/kit-core/permissions/internal/system-actor'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import {
@@ -14,7 +16,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { emailOutbox } from '@/db/schema'
 import { queueEmail } from '../../src/email'
 
 const db = setupTestDatabase()

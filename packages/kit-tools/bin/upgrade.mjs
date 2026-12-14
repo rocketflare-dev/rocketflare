@@ -4,18 +4,15 @@
  * default; `--apply` writes it, then installs, regenerates, verifies and runs the gate.
  *
  *     pnpm kit:upgrade [--to X.Y.Z] [--apply] [--no-gate] [--no-fetch]
- *     pnpm kit:upgrade --held <path> --reason "<one line>" [--resolved [X.Y.Z]]
  *     node packages/kit-tools/bin/upgrade.mjs --verify-release <dir>
  *     node packages/kit-tools/bin/upgrade.mjs --format-written <file…>
  *
  * `--format-written <file…>` finishes an applied upgrade's `format` step when it failed: Biome
- * over those files, then their hashes in `.rocketflare.lock.json` taken again (the resume line
- * an upgrade that stopped there prints).
+ * over those files (the resume line an upgrade that stopped there prints).
  *
- * `--held <path> --reason "…" [--resolved [X.Y.Z]]` writes a held package file's record in
- * `.rocketflare.lock.json` (why the app keeps it; with `--resolved`, the release it was resolved
- * against, which the next upgrade merges from): `../src/upgrade/held-record.mjs`. It runs here, on
- * this app's lock, never handed over to a release.
+ * `--held`, `--reason` and `--resolved` wrote a held file's record in the lock of a 1.0–1.5 app.
+ * This release keeps no record: a conflict is resolved in the file, during the upgrade. They are
+ * refused with that said, never handed over.
  *
  * `--verify-release <dir>` checks a release tree (a checkout at a tag) against its own
  * `release.json`, as an upgrade checks what it fetched: `pnpm kit:release` names it.
@@ -32,18 +29,22 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { parseHeldArgs, recordHeld } from '../src/upgrade/held-record.mjs'
 import { listTree, verifyReleaseTree } from '../src/upgrade/release-tree.mjs'
 import { TreeLockBusy, takeTreeLock } from '../src/upgrade/tree-lock.mjs'
 import {
   biomeInPlace,
   EXIT,
-  formatAndRelock,
+  formatWrittenFiles,
   runUpgrade,
   UPGRADE_ROOT_ENV,
 } from '../src/upgrade/upgrade-run.mjs'
 
 const TOOLS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+
+/** The flags of the 1.0–1.5 held records, refused (`HELD_REFUSAL`). */
+const HELD_FLAGS = ['--held', '--reason', '--resolved']
+const HELD_REFUSAL =
+  'this release has no held records: resolve the conflict in the file; the upgrade is done when `pnpm gate` passes'
 
 function ownVersion() {
   try {
@@ -94,33 +95,17 @@ function main(argv) {
       return EXIT.usage
     }
     const root = path.resolve(TOOLS_DIR, '..', '..')
-    const r = formatAndRelock(root, files, biomeInPlace(root))
+    const r = formatWrittenFiles(root, files, biomeInPlace(root))
     if (r.status !== 0) {
       console.error(`kit:upgrade: the files were not formatted: ${r.error ?? `exit ${r.status}`}`)
       return EXIT.refused
     }
-    console.log(
-      `✔ ${files.length} file${files.length === 1 ? '' : 's'} formatted, and their hashes taken again in .rocketflare.lock.json`
-    )
+    console.log(`✔ ${files.length} file${files.length === 1 ? '' : 's'} formatted`)
     return EXIT.ok
   }
-  if (argv.includes('--held')) {
-    const parsed = parseHeldArgs(argv)
-    if ('error' in parsed) {
-      console.error(parsed.error)
-      return EXIT.usage
-    }
-    const root = path.resolve(TOOLS_DIR, '..', '..')
-    try {
-      takeTreeLock(root, `pnpm kit:upgrade ${argv.join(' ')}`)
-    } catch (err) {
-      if (!(err instanceof TreeLockBusy)) throw err
-      console.error(err.message)
-      return EXIT.refused
-    }
-    const r = recordHeld(root, parsed)
-    for (const line of r.lines) (r.exitCode === 0 ? console.log : console.error)(line)
-    return r.exitCode === 0 ? EXIT.ok : EXIT.refused
+  if (argv.some(a => HELD_FLAGS.some(f => a === f || a.startsWith(`${f}=`)))) {
+    console.error(`kit:upgrade: refused: ${HELD_REFUSAL}`)
+    return EXIT.usage
   }
   const handedOver = Boolean(process.env[UPGRADE_ROOT_ENV])
   const root = handedOver

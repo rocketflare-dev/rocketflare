@@ -9,10 +9,7 @@
  */
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import {
-  AGENT_RUN_BATCH_MAX,
-  createAgentRunBatchResponseSchema,
-} from '@rocketflare/shared/ai/agents'
+import { AGENT_RUN_BATCH_MAX, createAgentRunBatchResponseSchema } from '@kit-app/shared/ai/agents'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   runAgentRunsList,
@@ -33,8 +30,8 @@ import {
   USER_ID,
 } from './helpers'
 
-vi.mock('@rocketflare/shared/plugins', async importOriginal => {
-  const actual = await importOriginal<typeof import('@rocketflare/shared/plugins')>()
+vi.mock('@kit-app/shared/plugins', async importOriginal => {
+  const actual = await importOriginal<typeof import('@kit-app/shared/plugins')>()
   const fixture = {
     id: 'fixture',
     label: 'Fixture agents (tests)',

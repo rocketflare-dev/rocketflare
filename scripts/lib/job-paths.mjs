@@ -17,14 +17,13 @@
  * selects it. Every decision fails OPEN: no base to diff against (a ref that does not resolve, an
  * all-zero sha) runs every job, and a file no rule names runs every job whose `otherwise` is `run`.
  *
- * `{ kitOnly: true }` in a `skip` list stands for every glob in `.rocketflare.json`'s `kitOnly`:
+ * `{ kitOnly: true }` in a `skip` list stands for every glob in `packages/kit-tools/kit.json`'s `kitOnly`:
  * the files the rename deletes before a copy's gate, so they cannot reach it. The list is read
  * from the checkout, so a new kit-only file needs no line here.
  */
 import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
-import path from 'node:path'
 import { globToRegExp } from '../../packages/kit-tools/src/gate/gate-changed.mjs'
+import { readKitLists } from '../../packages/kit-tools/src/repository/internal/kit-lists.mjs'
 
 /** The job and this declaration: a change to either changes what the job is. */
 const SELF = [
@@ -33,11 +32,11 @@ const SELF = [
   { glob: 'scripts/lib/job-paths.mjs', why: 'this decision' },
 ]
 
-/** What the rename deletes before a copy's gate: `.rocketflare.json`'s `kitOnly`. */
+/** What the rename deletes before a copy's gate: `kitOnly` in `packages/kit-tools/kit.json`. */
 const KIT_ONLY = {
   kitOnly: true,
   why:
-    "kitOnly (.rocketflare.json): the rename deletes it before the copy's gate, so it cannot " +
+    "kitOnly (packages/kit-tools/kit.json): the rename deletes it before the copy's gate, so it cannot " +
     'reach the copy (the kit-only tests, docs/plans, CONTRIBUTING.md, the porting-note fragments, ' +
     "the kit's scripts and workflows)",
 }
@@ -57,7 +56,7 @@ const PLUGINS_RUN = [
   { glob: 'apps/cli/src/plugins/**', why: "the CLI's plugin barrel" },
   { glob: 'packages/shared/src/plugins/**', why: "the shared contracts' plugin barrel" },
   // The published plugin API, generated from those entries.
-  { glob: 'docs/ledger/**', why: 'the published plugin API' },
+  { glob: 'packages/kit-tools/ledger/**', why: 'the published plugin API' },
   { glob: 'docs/plugin-api.md', why: 'the published plugin API' },
   { glob: 'docs/plugin-surface.json', why: 'the published plugin API' },
   // What the job's own steps run: `pnpm plugin add` and its audit, the CI plugin list and its
@@ -69,6 +68,11 @@ const PLUGINS_RUN = [
     glob: 'packages/kit-tools/src/repository/internal/manifest.mjs',
     why: 'the manifest the install writes',
   },
+  {
+    glob: 'packages/kit-tools/src/repository/internal/kit-lists.mjs',
+    why: "the kit's lists the manifest's reader folds in",
+  },
+  { glob: 'packages/kit-tools/kit.json', why: "the kit's lists (its surfaces, kitOnly)" },
   {
     glob: 'packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs',
     why: "the install's version checks",
@@ -88,7 +92,13 @@ export const JOB_PATHS = Object.freeze({
     proves:
       'a copy renamed to a hyphenated slug gates green: every file the rename leaves reaches it ' +
       "(the copy's lint, typecheck, build and own tests read the whole shipped tree)",
-    run: SELF,
+    run: [
+      ...SELF,
+      {
+        glob: 'apps/web/tests/kit-only/kit-tools/checkout-manifest.test.ts',
+        why: "kit-only, but the job puts it back and runs it in the copy's gate",
+      },
+    ],
     skip: [KIT_ONLY],
     otherwise: 'run',
   },
@@ -102,14 +112,9 @@ export const JOB_PATHS = Object.freeze({
   },
   exit: {
     proves:
-      "a renamed copy with an edited kit package and a real copy's facts (test ports, own-code " +
-      'folder, replant record) passes its package tests: every shipped file can reach them, and ' +
-      'the test list is written from the kit before the rename',
-    run: [
-      ...SELF,
-      { glob: 'scripts/copy-tests.mjs', why: 'the list of tests the job runs' },
-      { glob: 'scripts/lib/copy-tests.mjs', why: 'the list of tests the job runs' },
-    ],
+      "a renamed copy with an edited kit package passes every kit package's tests over the test " +
+      "kit's fixture app, and its own: every shipped file can reach them",
+    run: SELF,
     skip: [KIT_ONLY],
     otherwise: 'run',
   },
@@ -125,8 +130,8 @@ export const JOB_PATHS = Object.freeze({
 
 /** The kitOnly globs of the checkout at `root`. */
 export function kitOnlyGlobs(root) {
-  const manifest = JSON.parse(readFileSync(path.join(root, '.rocketflare.json'), 'utf8'))
-  return Array.isArray(manifest.kitOnly) ? manifest.kitOnly : []
+  const lists = readKitLists(root)
+  return Array.isArray(lists.kitOnly) ? lists.kitOnly : []
 }
 
 /** `[pattern, why, regexps]` for one list of a rule, `{ kitOnly }` expanded. */

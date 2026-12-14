@@ -13,6 +13,9 @@
  *   - `storage()` on `ToolCtx` and `AgentCtx` is the `FILES` bucket, 503 without it.
  */
 
+import { AGENTS } from '@kit-app/api/services/agents/registry'
+import { activityEvents, agentRuns } from '@kit-app/db/schema'
+import type { AgentKey } from '@kit-app/shared/ai/agents'
 import type { AgentContext, AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
 import { idempotentRunId } from '@rocketflare/kit-agents/runs/internal/runs'
 import { traceIdForRun } from '@rocketflare/kit-core/observability/internal/trace-ids'
@@ -26,12 +29,9 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { makeCronCtx, makeEmailCtx, makeJobCtx, makeToolCtx } from '@rocketflare/kit-testkit/unit'
-import type { AgentKey } from '@rocketflare/shared/ai/agents'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { AGENTS } from '@/api/services/agents/registry'
-import { activityEvents, agentRuns } from '@/db/schema'
 import { agentCtx } from '../../src/ai'
 import type { JobCtx } from '../../src/jobs'
 

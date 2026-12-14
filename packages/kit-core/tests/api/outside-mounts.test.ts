@@ -13,6 +13,9 @@
  * The checks themselves, with no database, are `tests/config/outside-mounts.test.ts`.
  */
 
+import { createApp } from '@kit-app/api/index'
+import { domainSettings } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { createRouter } from '@rocketflare/kit-sdk/http'
 import type { AnyServerPlugin } from '@rocketflare/kit-sdk/plugin-types'
@@ -26,9 +29,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import type { MiddlewareHandler } from 'hono'
 import { describe, expect, it } from 'vitest'
-import { createApp } from '@/api/index'
-import { domainSettings } from '@/db/schema'
-import { kit } from '@/kit'
 import type { CoreUnit } from '../../src/units/units'
 
 const ID = 'outside-fixture'

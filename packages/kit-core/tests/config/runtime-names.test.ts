@@ -10,12 +10,12 @@
  * (`packages/kit-testkit/checks/config/runtime-names.test.ts`). No database.
  */
 
+import { loadConfig } from '@kit-app/config'
 import { isPluginId } from '@rocketflare/kit-contracts/plugins/types'
 import { KIT_NAME } from '@rocketflare/kit-contracts/registry/internal/name'
 import { signState, verifyState } from '@rocketflare/kit-sdk/secrets'
 import { createTestEnv } from '@rocketflare/kit-testkit/fixtures/bindings'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
 import { apiKeyPrefix, generateApiKey, hashToken } from '../../src/crypto/internal/hash'
 import { APP_ROLE } from '../../src/db/internal/rls'
 import {

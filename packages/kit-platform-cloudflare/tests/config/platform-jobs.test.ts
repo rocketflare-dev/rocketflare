@@ -3,13 +3,15 @@
  * builder with and without the `JOBS_QUEUE` binding, Queues' 100-message `sendBatch` chunks — and
  * that every producer a caller is handed (the app's `kit.platform`, the test kit's
  * `testPlatform(env)` and `RecordingJobsQueue`, a plugin context's) carries the app's contracts;
- * and a source guard that the consumer and the producers stay platform-neutral — no
- * `cloudflare:workers` import and no Cloudflare queue type in the files the queue entry calls.
+ * the source guard that the consumer and the producers stay platform-neutral reads across the
+ * kit's tree (`apps/web/tests/kit-only/platform/platform-jobs-neutral.test.ts`).
  * The capability's rules themselves are the conformance suite's
  * (`platform-jobs-conformance.test.ts`), run on Cloudflare and on the in-memory recorder.
  */
-import { readFileSync } from 'node:fs'
-import path from 'node:path'
+
+import { loadConfig } from '@kit-app/config'
+import { kit } from '@kit-app/kit'
+import { contracts } from '@kit-app/shared/contracts'
 import type { Database } from '@rocketflare/kit-core/db/client'
 import {
   buildJobEnvelope,
@@ -34,13 +36,8 @@ import {
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { jobCtx } from '@rocketflare/kit-sdk/jobs'
 import { RecordingJobsQueue, testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
-import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
-import { contracts } from '@rocketflare/shared/contracts'
-import ts from 'typescript6'
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { ZodError } from 'zod'
-import { loadConfig } from '@/config'
-import { kit } from '@/kit'
 import { cloudflareJobs } from '../../src/jobs'
 import { cloudflarePlatform } from '../../src/platform'
 import { createTestEnv, stubs } from '../../src/testing/internal/bindings'
@@ -172,92 +169,4 @@ describe('the jobs capability carries the app’s contracts', () => {
       parse.mockRestore()
     }
   })
-})
-
-// ---- The neutral side never names a Cloudflare queue type ----------------------------------
-
-const REPO = path.resolve(__dirname, '../../../..')
-
-/**
- * What `queueHandler` (the Cloudflare entry) calls, and every producer that takes a queue:
- * repo-relative, by package and subpath (`packages/kit-tools/src/repository/kit-files.mjs`).
- */
-const NEUTRAL_FILES = [
-  kitFile('kit-core/platform/types'),
-  kitFile('kit-core/platform/host'),
-  kitFile('kit-core/jobs/internal/consumer'),
-  // The job handlers, each in the area that owns its job.
-  ...[
-    'kit-core/email/email-send',
-    'kit-core/email/internal/outbox',
-    'kit-core/events/event-deliver',
-    'kit-core/org/tenant-purge',
-    'kit-ai/chat/chat-compact',
-    'kit-ai/knowledge/documents/document-contextualize',
-    'kit-ai/knowledge/documents/document-convert',
-    'kit-ai/knowledge/documents/document-index',
-    'kit-ai/knowledge/documents/document-reembed',
-    'kit-ai/knowledge/facts/knowledge-extract',
-  ].map(key => kitFile(key)),
-  kitFile('kit-core/jobs/internal/producer'),
-  kitFile('kit-core/events/internal/emit'),
-]
-
-/** The Workers runtime's queue and invocation globals (`worker-configuration.d.ts`). */
-const CLOUDFLARE_TYPES = new Set([
-  'Queue',
-  'MessageBatch',
-  'Message',
-  'MessageSendRequest',
-  'QueueSendOptions',
-  'QueueSendBatchOptions',
-  'QueueRetryOptions',
-  'ExecutionContext',
-])
-
-/** Every module specifier and every type name a file references, read from its AST. */
-function referencesOf(file: string): { modules: string[]; types: string[] } {
-  const source = ts.createSourceFile(
-    file,
-    readFileSync(path.join(REPO, file), 'utf8'),
-    ts.ScriptTarget.Latest,
-    true
-  )
-  const modules: string[] = []
-  const types: string[] = []
-  const visit = (node: ts.Node) => {
-    if (
-      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
-      node.moduleSpecifier &&
-      ts.isStringLiteral(node.moduleSpecifier)
-    ) {
-      modules.push(node.moduleSpecifier.text)
-    }
-    if (ts.isTypeReferenceNode(node) && ts.isIdentifier(node.typeName)) {
-      types.push(node.typeName.text)
-    }
-    ts.forEachChild(node, visit)
-  }
-  visit(source)
-  return { modules, types }
-}
-
-describe('the jobs consumer and producers are platform-neutral', () => {
-  it('the guard sees a Cloudflare type where there is one', () => {
-    expect(referencesOf(kitFile('kit-platform-cloudflare/queue')).types).toContain('MessageBatch')
-    expect(referencesOf(kitFile('kit-platform-cloudflare/jobs')).types).toContain('Queue')
-  })
-
-  it.each(NEUTRAL_FILES)(
-    '%s imports no Workers module and names no Cloudflare queue type',
-    file => {
-      const { modules, types } = referencesOf(file)
-      expect(modules.filter(m => m.startsWith('cloudflare:'))).toEqual([])
-      // The Cloudflare implementation in place or as its package, by name or by a relative path.
-      expect(
-        modules.filter(m => /(^|\/)(platform\/cloudflare|kit-platform-cloudflare)(\/|$)/.test(m))
-      ).toEqual([])
-      expect(types.filter(t => CLOUDFLARE_TYPES.has(t))).toEqual([])
-    }
-  )
 })

@@ -49,12 +49,13 @@ export function swapRoleMatrix(matrix: RoleMatrix<string>): () => void {
 }
 
 /**
- * A kit package's test (in the `tests/` folder of a `kit-` or `plugin-` package): it runs under
- * the kit's default matrix unless it says otherwise. An app's own tests (`apps/…`, a domain's, a
- * 1.x plugin's under `src/plugins/`) run under the app's matrix.
+ * A plugin package's test (in the `tests/` folder of a `plugin-` package), collected in the app's
+ * projects: it runs under the kit's default matrix unless it says otherwise. A kit package's tests
+ * run over the fixture app (`pkg-vitest.config.ts`), never here; an app's own tests (`apps/…`, a
+ * domain's, a 1.x plugin's under `src/plugins/`) run under the app's matrix.
  */
-export function isKitPackageTest(file: string): boolean {
-  return /[\\/]packages[\\/](?:kit|plugin)-[^\\/]+[\\/]tests[\\/]/.test(file)
+export function isPluginPackageTest(file: string): boolean {
+  return /[\\/]packages[\\/]plugin-[^\\/]+[\\/]tests[\\/]/.test(file)
 }
 
 /**

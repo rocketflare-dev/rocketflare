@@ -22,7 +22,10 @@ import { describe, expect, it } from 'vitest'
 const REPO = path.resolve(__dirname, '../../../..')
 
 type Surface = { id: string; kind: string; paths: string[] }
-const manifest = JSON.parse(readFileSync(path.join(REPO, '.rocketflare.json'), 'utf8')) as {
+// The kit's lists (`packages/kit-tools/kit.json`), its example surfaces among them.
+const manifest = JSON.parse(
+  readFileSync(path.join(REPO, 'packages/kit-tools/kit.json'), 'utf8')
+) as {
   surfaces: Surface[]
 }
 

@@ -9,6 +9,8 @@
  * is the same 503 envelope as before, a tenant's row never answers another tenant, and 401 anon.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { agentModels, aiConfigs } from '@kit-app/db/schema'
 import { DEFAULT_MODELS, WORKERS_AI_CHAT_MODEL } from '@rocketflare/kit-contracts/ai/config'
 import type { ModelRuntime } from '@rocketflare/kit-core/platform/types'
 import { RecordingModelRuntime } from '@rocketflare/kit-core/testing/internal/models'
@@ -21,8 +23,6 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { agentModels, aiConfigs } from '@/db/schema'
 import {
   readiness,
   resolveChat,

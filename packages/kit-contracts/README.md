@@ -310,11 +310,12 @@ the app's agents or flags is a function of `KitContractsSlice<…>`.
 
 ## Testing it
 
-The package's tests live in it, under `tests/<project>/`, and run in the web app's vitest
-projects (`api`, `ui`, `config`): the app is their host. A test reaches its own package by a
+The package's tests live in it, under `tests/<project>/`, and run in the package projects
+(`pkg-*`, the counterparts of `api`, `ui`, `config`) over the test kit's fixture app
+(`packages/kit-testkit/kit-app/`), never over the checkout's app. A test reaches its own package by a
 relative path (its private modules included), another kit package by name (a public or
 `internal/` entry, never a relative path out), the test kit by `@rocketflare/kit-testkit/…`, and
-the app's shell by `@/…`. `devDependencies` names the kit packages the tests import beyond the
+the fixture app by `@kit-app/<module>` (never `@/…`). `devDependencies` names the kit packages the tests import beyond the
 package's own dependencies. In the kit repository, kit-only
 tests hold that list and the import rule. The API tests need the test database (`pnpm test` starts it).
 
@@ -323,8 +324,8 @@ agents' interrupts). The app's own contract guard (`shared-imports`) stays in th
 
 In the kit repository every package's tests run in `pnpm test` and the gate. In an app the
 gate never runs them, an edited package's included: they ran when the kit released it
-(`docs/CONCEPTS.md` §13.6). To run them over an app (after editing the package, or after an upgrade merged a release into the edit): `pnpm test --kit kit-contracts config packages/kit-contracts/tests`
-(`all` names every package); a host test of a unit the app removed can then fail.
+(`docs/CONCEPTS.md` §13.6). To run them in an app (after editing the package, or after an upgrade merged a release into the edit): `pnpm test --kit kit-contracts config packages/kit-contracts/tests`
+(`all` names every package).
 `@rocketflare/kit-tools/gate/test-tiers` answers which packages run.
 
 - All of them: `pnpm test config packages/kit-contracts/tests`.

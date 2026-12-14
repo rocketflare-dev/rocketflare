@@ -10,6 +10,10 @@
  * the consumer turns into a retry.
  */
 
+import { app } from '@kit-app/api/index'
+import { loadConfig } from '@kit-app/config'
+import { emailOutbox } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import { writeOutboxEmail } from '@rocketflare/kit-core/email/internal/outbox'
 import {
   apiPrefixes,
@@ -24,10 +28,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { and, eq, ne } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { app } from '@/api/index'
-import { loadConfig } from '@/config'
-import { emailOutbox } from '@/db/schema'
-import { kit } from '@/kit'
 import {
   cloudflareDispatch,
   DISPATCH_HOST,

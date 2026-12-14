@@ -14,6 +14,8 @@
  *   unset: the chain is exactly as before (the ai-resolve-order suite is the full pin).
  */
 
+import { loadConfig } from '@kit-app/config'
+import { agentModels, aiConfigs } from '@kit-app/db/schema'
 import {
   encrypt,
   requireEncryptionKey,
@@ -23,8 +25,6 @@ import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/inte
 import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { agentModels, aiConfigs } from '@/db/schema'
 import { AiNotConfiguredError } from '../../src/models/internal/errors'
 import { resolveChat, resolveDecisions } from '../../src/models/internal/resolve'
 

@@ -91,7 +91,7 @@ export function sealedPieceOf(rel) {
 
 /**
  * Whether the guard leaves package `id` alone: a plugin package the app wrote itself
- * (`appOwned(id)`: no release manifest and no lock row, so no release ships it).
+ * (`appOwned(id)`: no release manifest and no installed-plugin record, so no release ships it).
  */
 function openPackage(id, appOwned) {
   return packageKindOf(id) === 'plugin' && appOwned(id) === true
@@ -131,7 +131,7 @@ export function packageNote(rel, { repo = null } = {}) {
   return [
     `Note: ${rel} is in the ${id} ${kind}. Editing it is allowed and supported, though not preferred,`,
     "and needs no record: `pnpm kit:upgrade` merges the kit's later changes into your version, and",
-    'keeps yours (listed as held) where the two conflict.',
+    'lists each file where the two conflict.',
     `  1. Prefer the public API or the scaffold (${SEAMS}).${advice ? ` ${advice.instead}` : ''}`,
     `  2. If you keep the edit, run the package's own tests over this app: \`${packageTestCommand(id)}\`. The gate does not run them. Judge each failure: the change you meant (the kit's test pinned the old behaviour), or a bug in the edit.`,
     "  3. Pin the edit in the app's own tests (`apps/web/tests/`), so the app's gate proves what it changed.",
@@ -178,8 +178,8 @@ export function sessionStartText({ core }) {
       "release's code. Extend them through their seams first (unit slots, `@rocketflare/kit-sdk`, public",
       'subpaths, config, theme tokens; docs/CONCEPTS.md §13). An edit to a package file is allowed and',
       'supported, though not preferred: the first one to a path in a session goes through with a note.',
-      "`pnpm kit:upgrade` merges the kit's later changes into an edited file and holds one that conflicts;",
-      "`pnpm kit:verify` lists the edited and held files. The gate never runs a kit package's own tests:",
+      "`pnpm kit:upgrade` merges the kit's later changes into an edited file and lists one that conflicts;",
+      "`pnpm kit:verify` lists the edited files. The gate never runs a kit package's own tests:",
       "`pnpm test --kit <package>` does; judge each failure and pin the edit in the app's own tests.",
       "Kit scaffold (the Worker entry, the API shell, the kit routes) is the app's too: the first edit",
       'to one is paused once with the seam that usually fits, and the retry goes through.',

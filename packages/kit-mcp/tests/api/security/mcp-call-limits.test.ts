@@ -5,6 +5,8 @@
  * an answer's size cap holds for its structured copy too.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { mcpToolCalls } from '@kit-app/db/schema'
 import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import { noopTracer } from '@rocketflare/kit-core/observability/internal/tracer'
 import type { TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
@@ -27,8 +29,6 @@ import {
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { loadConfig } from '@/config'
-import { mcpToolCalls } from '@/db/schema'
 import type { McpCaller } from '../../../src/internal/caller'
 import { MCP_RESULT_MAX_CHARS, type McpServerContext, runMcpToolCall } from '../../../src/server'
 

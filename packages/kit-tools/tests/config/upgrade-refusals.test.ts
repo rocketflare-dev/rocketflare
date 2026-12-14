@@ -4,7 +4,7 @@
  * act safely: a dirty tree, a release that does not match its own manifest, and the path cases (an
  * entry under `.git`, a climbing `..`, a write through the app's symlink), with the ordinary add
  * beside them. An edited package file the release also changed is not a refusal: the files are
- * merged, and a conflict is held. Local git only.
+ * merged, and a conflict is written with its markers, to resolve. Local git only.
  */
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
 import os from 'node:os'
@@ -81,21 +81,21 @@ function refused(copy: Copy, argv: string[]) {
 }
 
 describe('refusals', () => {
-  it('an edited file the release changed on the same lines: not refused; merged, the conflict held', () => {
+  it('an edited file the release changed on the same lines: not refused; merged, the conflict marked', () => {
     const copy = fresh()
     const r = upgrade(copy, ['--to', '1.0.1', '--apply', '--no-fetch'])
     expect(r.exitCode, r.out).toBe(0)
     expect(r.plan.refusals).toEqual([])
-    // Both changed alpha5: the app's line stands, and the file is held from 1.0.0.
-    expect(copy.read('packages/kit-alpha/src/alpha.ts')).toContain('alpha5 = 50\n')
+    // Both changed alpha5: both lines stand, between conflict markers, to resolve now.
+    const text = copy.read('packages/kit-alpha/src/alpha.ts')
+    expect(text).toContain('<<<<<<< this app\n')
+    expect(text).toContain('alpha5 = 50\n')
     expect(r.plan.items[0]).toMatchObject({
       kind: 'conflict',
       files: ['packages/kit-alpha/src/alpha.ts'],
       base: '1.0.0',
     })
-    expect(JSON.parse(copy.read('.rocketflare.lock.json')).held).toEqual({
-      'packages/kit-alpha/src/alpha.ts': { base: '1.0.0', reason: '' },
-    })
+    expect(copy.exists('.rocketflare.lock.json')).toBe(false)
   })
 
   it('an edit to a kit package the release does not change: not refused, the file left as the app has it', () => {

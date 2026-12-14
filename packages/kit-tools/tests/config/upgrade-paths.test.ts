@@ -2,7 +2,7 @@
  * The upgrader against the shapes a release or an app can take that the central case does not:
  * a file renamed by case only, a file that becomes a folder and back, a release writing where the
  * app's .gitignore hides it, a read-only folder, a patch hunk whose lines appear twice, a release
- * tag that moved, a lock and manifest edited together, a `.rocketflare.json` of a newer format, an
+ * tag that moved, a manifest edited to match an edit, a `.rocketflare.json` of a newer format, an
  * ignored file of the app's at a path the release adds, and a jump across two releases. Each says
  * what must hold: refused with nothing written, or applied with the right bytes. Local git only.
  */
@@ -10,11 +10,9 @@ import { chmodSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
-  formatLock,
   formatReleaseManifest,
   hashBytes,
   packageDigest,
-  readLock,
 } from '../../src/upgrade/release-manifest.mjs'
 import { verifyTree } from '../../src/upgrade/verify-lib.mjs'
 import {
@@ -23,6 +21,7 @@ import {
   gitIn,
   type Kit,
   kitRepo,
+  legacyLock,
   renamedCopy,
 } from './fixtures/upgrade-kit'
 import { gitStatus, snapshot, upgrade } from './fixtures/upgrade-run'
@@ -229,14 +228,14 @@ describe('trust', () => {
     expect(r.out).toMatch(/release 1\.0\.1's tag moved: this app's mirror of .+ holds it at \w{12}/)
   })
 
-  it('the tag of a release a file is held at moved upstream: refused, as for the base and target', () => {
+  it('the tag of a release a retired lock holds a file at moved upstream: refused, as for the base and target', () => {
     const alpha = 'packages/kit-alpha/src/alpha.ts'
     const { kit, copy } = scene()
-    copy.write(alpha, copy.read(alpha).replace('alpha5 = 5', 'alpha5 = 50'))
-    copy.commit('edit alpha5')
     kit.release('1.0.1', { [alpha]: kit.read(alpha).replace('alpha5 = 5', 'alpha5 = 500') })
     expect(upgrade(copy, ['--to', '1.0.1', '--apply']).exitCode).toBe(0)
-    expect(JSON.parse(copy.read('.rocketflare.lock.json')).held[alpha].base).toBe('1.0.0')
+    // As a 1.5 upgrade left it: alpha.ts kept at the app's, held at 1.0.0.
+    copy.write(alpha, copy.read(alpha).replace('alpha5 = 500', 'alpha5 = 50'))
+    legacyLock(copy, { held: { [alpha]: '1.0.0' } })
     copy.commit('upgrade to 1.0.1 (alpha.ts held at 1.0.0)')
     kit.release('1.0.2', { 'README.md': '# two\n' })
     // 1.0.0, the release alpha.ts is held at, is cut again upstream.
@@ -249,7 +248,7 @@ describe('trust', () => {
     expect(r.out).toMatch(/release 1\.0\.0's tag moved: .*a file of this app is held at 1\.0\.0/)
   })
 
-  it('a release.json and lock edited together pass verify, and the upgrade names that cause', () => {
+  it('a release.json edited to match an edit passes verify; the upgrade merges from the release and says so', () => {
     const { kit, copy } = scene()
     kit.release('1.0.1', { 'README.md': '# x\n' })
     const rel = 'packages/kit-alpha/src/beta.ts'
@@ -261,19 +260,19 @@ describe('trust', () => {
     m.packages['kit-alpha'].digest = packageDigest(m.packages['kit-alpha'].files)
     const text = formatReleaseManifest(m)
     copy.write('packages/kit-tools/release.json', text)
-    const read = readLock(copy.root)
-    if (!('lock' in read)) throw new Error('the copy has no lock')
-    const lock = read.lock
-    lock.manifest = hashBytes(Buffer.from(text, 'utf8'))
-    lock.packages['kit-alpha'].shipped = m.packages['kit-alpha'].digest
-    copy.write('.rocketflare.lock.json', formatLock(lock))
-    copy.commit('a sealed edit with its manifest and lock rewritten to match')
+    copy.commit('a package edit with its manifest rewritten to match')
     // Nothing local tells them apart from a release: both are the app's files.
     expect(verifyTree(copy.root).status).toBe('clean')
-    const r = refused(copy, ['--to', '1.0.1'])
-    expect(r.out).toContain(
-      "this app's packages/kit-tools/release.json and lock were edited together"
+    // The upgrade reads the release as fetched: the edit is an edit, kept, and the manifest named.
+    const r = upgrade(copy, ['--to', '1.0.1', '--apply'])
+    expect(r.exitCode, r.out).toBe(0)
+    expect(r.plan.packages.warnings.map((w: { warning: string }) => w.warning)).toContainEqual(
+      expect.stringContaining("packages/kit-tools/release.json differs from release 1.0.0's own")
     )
+    expect(copy.read(rel)).toBe("export const beta = 'forged'\n")
+    expect(verifyTree(copy.root).packages?.find(p => p.id === 'kit-alpha')?.differences).toEqual([
+      expect.objectContaining({ kind: 'edited', path: rel }),
+    ])
   })
 
   it('a .rocketflare.json of a newer format is refused with the reason, never guessed at', () => {

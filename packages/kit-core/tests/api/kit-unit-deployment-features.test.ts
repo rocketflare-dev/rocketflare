@@ -9,6 +9,13 @@
  * this file shares the `api` registry.
  */
 
+import { createApp } from '@kit-app/api/index'
+import { loadConfig } from '@kit-app/config'
+import { kit } from '@kit-app/kit'
+import { contracts } from '@kit-app/shared/contracts'
+import { FEATURE_FLAGS, FEATURE_KEYS, type FeatureDefinition } from '@kit-app/shared/features'
+import type { FeatureName } from '@kit-app/shared/permissions'
+import { featureSubject } from '@kit-app/shared/permissions'
 import { resolveMcpMember } from '@rocketflare/kit-mcp/internal/caller'
 import { updateMcpSettings } from '@rocketflare/kit-mcp/internal/settings'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
@@ -22,14 +29,7 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { contracts } from '@rocketflare/shared/contracts'
-import { FEATURE_FLAGS, FEATURE_KEYS, type FeatureDefinition } from '@rocketflare/shared/features'
-import type { FeatureName } from '@rocketflare/shared/permissions'
-import { featureSubject } from '@rocketflare/shared/permissions'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { createApp } from '@/api/index'
-import { loadConfig } from '@/config'
-import { kit } from '@/kit'
 import { onNoTenant } from '../../src/identity/admission'
 import { createLogger } from '../../src/observability/logger'
 import { runRequester } from '../../src/permissions/internal/member-ability'

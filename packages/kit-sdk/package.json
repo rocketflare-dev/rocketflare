@@ -55,7 +55,6 @@
   "devDependencies": {
     "@rocketflare/kit-platform-cloudflare": "workspace:*",
     "@rocketflare/kit-testkit": "workspace:*",
-    "@rocketflare/kit-tools": "workspace:*",
     "@rocketflare/shared": "workspace:*",
     "@testing-library/react": "^16.3.3",
     "@types/react": "^19.3.0",

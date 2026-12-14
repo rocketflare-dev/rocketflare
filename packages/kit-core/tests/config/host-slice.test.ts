@@ -9,6 +9,7 @@
  * is its host, the contracts alone or the units alone are not.
  */
 
+import { kit } from '@kit-app/kit'
 import type { AgentRunDeps } from '@rocketflare/kit-agents/runtime/internal/agent-run-body'
 import type { AiConfig } from '@rocketflare/kit-ai/config'
 import { enqueueKnowledgeExtraction } from '@rocketflare/kit-ai/knowledge/facts/internal/enqueue'
@@ -17,7 +18,6 @@ import { buildKitContracts } from '@rocketflare/kit-contracts/registry/contracts
 import type { PluginContext } from '@rocketflare/kit-sdk/types'
 import { Hono } from 'hono'
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import { kit } from '@/kit'
 import type { CoreConfig } from '../../src/config'
 import type { KitDatabase } from '../../src/db/client'
 import { tenantFeatures } from '../../src/features/internal/features'

@@ -2,21 +2,28 @@
  * The one rule for taking a release's package files into an app that may have edited them, shared
  * by `pnpm kit:upgrade` (the kit's packages) and `pnpm plugin upgrade` (a plugin package). Per file:
  *
- * - the release did not change it, and the app holds nothing back: nothing to do;
+ * - the release did not change it: nothing to do;
  * - the app's file is the base release's (untouched): the target's file is written;
  * - the app's file is already the target's: nothing to write;
  * - otherwise a three-way merge (`git merge-file`: base, the app's, the target's). A clean result
  *   is written, unless it breaks what neither side broke (`mergeBreaks`: a code file is parsed,
  *   and a name repeated in one object literal, interface, class, top level or export list more
- *   often than on either side, or a merge that does not parse, is held as a conflict). A conflict
- *   keeps the app's file as it is, and the file is HELD: recorded in the
- *   lock's `held` with the release it was merged from, and the merge with its conflict markers and
- *   the kit's diff are written beside the report (`diffs/packages/<path>.conflict|.diff`).
+ *   often than on either side, or a merge that does not parse; a TOML file is read for a table
+ *   or a key a table repeats, a JSON file for a key an object repeats or a merge that does not
+ *   parse).
  *
- * A held file merges from its RECORDED base at every later upgrade, so every change it missed is
- * offered again, and its record goes when it takes a release cleanly. New and removed files follow
- * the scaffold's rule: a new file where the app has its own is kept (the release's beside the
- * report), a removed file the app changed is kept, one the app deleted stays deleted.
+ * A conflict is resolved during the upgrade, as in a git merge. A text conflict (`conflict`) is
+ * written into the app's file WITH its markers (`this app` / `release <base>` /
+ * `release <target>`), the kit's diff beside the report (`conflicts/<path>.diff`): `kit:verify`
+ * fails on the markers until a person resolves them. Anything else (a binary file, a symbolic
+ * link, a folder where the release has a file, a clean merge `mergeBreaks` objects to) keeps the
+ * app's file as it is (`conflict-kept`), the kit's side beside the report
+ * (`conflicts/<path>.conflict|.diff|.new`). Nothing is recorded: the next upgrade merges from the
+ * release the app is on, so a change kept out now is not offered again, and the report says so.
+ *
+ * New and removed files follow the scaffold's rule: a new file where the app has its own is kept
+ * (the release's beside the report), a removed file the app changed is kept, one the app deleted
+ * stays deleted.
  *
  * Nothing here writes into the app: the caller turns `writes` into its plan.
  */
@@ -32,13 +39,22 @@ const latin1 = buf => Buffer.from(buf).toString('latin1')
 const sameBytes = (a, b) => a != null && b != null && Buffer.compare(a, b) === 0
 
 /**
- * Where the conflict and diff of a package file are written, under the report's folder: the file's
- * path follows, so they land under `diffs/packages/<id>/`.
+ * Where the kit's diff of a package file the upgrade leaves to the app is written, under the
+ * report's folder: the file's path follows, so it lands under `diffs/packages/<id>/`.
  */
 export const PACKAGE_DIFFS = 'diffs'
+/**
+ * Where a conflict's kit side is written, under the report's folder: `conflicts/<path>.diff` (the
+ * kit's change), and for a file kept as the app's, `.conflict` (the merge) and `.new` (the
+ * release's file).
+ */
+export const CONFLICTS_DIR = 'conflicts'
 
 /** Files whose names are counted after a merge (`mergeBreaks`, `duplicatedDeclarations`). */
 const CODE_FILE = /\.(?:[cm]?[jt]sx?|mts|cts)$/
+/** Data files read for a name repeated in one table or object (`mergeBreaks`). */
+const TOML_FILE = /\.toml$/
+const JSON_FILE = /\.jsonc?$/
 const DECLARATION =
   /^(?:export\s+)?(?:default\s+)?(?:declare\s+)?(?:async\s+)?(?:function\*?|const|let|var|class|interface|type|enum)\s+([A-Za-z_$][\w$]*)/
 const CONFLICT_LINE = /^(?:<{7}|>{7}|={7}|\|{7})(?: |$)/
@@ -238,6 +254,43 @@ function pathLabel(node, text) {
   }
 }
 
+/** `offset => line` (1-based) over `text`. */
+function lineIndex(text) {
+  const lineStarts = [0]
+  for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) === 10) lineStarts.push(i + 1)
+  return offset => {
+    let lo = 0
+    let hi = lineStarts.length - 1
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1
+      if (lineStarts[mid] <= offset) lo = mid
+      else hi = mid - 1
+    }
+    return lo + 1
+  }
+}
+
+/**
+ * A list of name groups over `text`, as `nameGroups`, `tomlGroups` and `jsonGroups` fill one:
+ * `group(key, kind, where)` opens a container, `add(g, name, offset)` records a name at an offset.
+ */
+function groupsOf(text) {
+  const lineOf = lineIndex(text)
+  const groups = []
+  const group = (key, kind, where) => {
+    const g = { key, kind, where, names: new Map() }
+    groups.push(g)
+    return g
+  }
+  const add = (g, name, offset) => {
+    if (name == null) return
+    const lines = g.names.get(name) ?? []
+    lines.push(lineOf(offset))
+    g.names.set(name, lines)
+  }
+  return { groups, group, add }
+}
+
 /**
  * Every name a parsed file holds where a second copy is an error (TS1117, TS2300, TS2451…), one
  * group per container: `[{ key, kind, where, names: Map<name, lines[]> }]`. The containers: the top
@@ -249,30 +302,8 @@ function pathLabel(node, text) {
  * array's elements) are two groups with that key.
  */
 function nameGroups(program, text) {
-  const lineStarts = [0]
-  for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) === 10) lineStarts.push(i + 1)
-  const lineOf = offset => {
-    let lo = 0
-    let hi = lineStarts.length - 1
-    while (lo < hi) {
-      const mid = (lo + hi + 1) >> 1
-      if (lineStarts[mid] <= offset) lo = mid
-      else hi = mid - 1
-    }
-    return lo + 1
-  }
-  const groups = []
-  const group = (key, kind, where) => {
-    const g = { key, kind, where, names: new Map() }
-    groups.push(g)
-    return g
-  }
-  const add = (g, name, node) => {
-    if (name == null) return
-    const lines = g.names.get(name) ?? []
-    lines.push(lineOf(node.start))
-    g.names.set(name, lines)
-  }
+  const { groups, group, add: addAt } = groupsOf(text)
+  const add = (g, name, node) => addAt(g, name, node.start)
   // The top level and the exports.
   const values = group('declares', 'declares', '')
   const types = group('declares type', 'declares', '')
@@ -370,6 +401,217 @@ function parsedGroups(parse, rel, bytes) {
   return { groups: nameGroups(program, text) }
 }
 
+// ------------------------------------------------------------------ data files
+
+/** A TOML key or table name as written (`a . "b"`), its parts joined by dots, quotes kept. */
+const TOML_KEY_PART = String.raw`(?:[A-Za-z0-9_-]+|"(?:[^"\\]|\\.)*"|'[^']*')`
+const TOML_KEY = new RegExp(String.raw`^\s*(${TOML_KEY_PART}(?:\s*\.\s*${TOML_KEY_PART})*)\s*=`)
+const TOML_TABLE = new RegExp(
+  String.raw`^\s*\[\s*(${TOML_KEY_PART}(?:\s*\.\s*${TOML_KEY_PART})*)\s*\]`
+)
+const TOML_ARRAY_TABLE = new RegExp(
+  String.raw`^\s*\[\[\s*(${TOML_KEY_PART}(?:\s*\.\s*${TOML_KEY_PART})*)\s*\]\]`
+)
+const tomlName = raw => raw.replace(/\s*\.\s*/g, '.')
+
+/**
+ * A TOML file's names where a second copy is an error, read line by line: each `[table]` header
+ * (`tables`), and each key of one table (`keys`, the top level and every `[table]` or
+ * `[[array]]` entry apart). A multi-line string's lines are skipped, and an array over several
+ * lines holds no `key =` at a line's start. `{ groups }`; it never fails.
+ */
+function tomlGroups(text) {
+  const { groups, group, add } = groupsOf(text)
+  const tables = group('tables', 'tables', 'the table headers')
+  const keysOf = new Map()
+  const arrays = new Map()
+  const keys = (key, where) => {
+    if (!keysOf.has(key)) keysOf.set(key, group(key, 'keys', where))
+    return keysOf.get(key)
+  }
+  let current = keys('keys', '')
+  let open = null
+  let offset = 0
+  for (const line of text.split('\n')) {
+    const at = offset
+    offset += line.length + 1
+    if (open) {
+      if (line.includes(open)) open = null
+      continue
+    }
+    const array = line.match(TOML_ARRAY_TABLE)
+    if (array) {
+      const name = tomlName(array[1])
+      const n = arrays.get(name) ?? 0
+      arrays.set(name, n + 1)
+      current = keys(`keys [[${name}]] ${n}`, `the table \`[[${name}]]\``)
+      continue
+    }
+    const table = line.match(TOML_TABLE)
+    if (table) {
+      const name = tomlName(table[1])
+      add(tables, `[${name}]`, at)
+      current = keys(`keys [${name}]`, `the table \`[${name}]\``)
+      continue
+    }
+    const key = line.match(TOML_KEY)
+    if (!key) continue
+    add(current, tomlName(key[1]), at)
+    // A value that opens a multi-line string and does not close it on this line.
+    const value = line.slice(key[0].length).trim()
+    for (const delimiter of ['"""', "'''"]) {
+      if (value.startsWith(delimiter) && !value.slice(3).includes(delimiter)) open = delimiter
+    }
+  }
+  return { groups }
+}
+
+/**
+ * A JSON file's keys, one group per object (`properties`, keyed by the path of keys to it, an
+ * array's elements under one path), read by a small parser that takes comments and trailing
+ * commas (a `tsconfig.json`, `biome.json`). `{ groups }`, or `{ error }` when it does not parse.
+ */
+function jsonGroups(text) {
+  const { groups, group, add } = groupsOf(text)
+  let i = 0
+  const fail = what => {
+    const error = new Error(`${what} (line ${text.slice(0, i).split('\n').length})`)
+    error.json = true
+    throw error
+  }
+  const space = () => {
+    for (;;) {
+      const c = text[i]
+      if (c === ' ' || c === '\t' || c === '\n' || c === '\r' || c === '\uFEFF') i++
+      else if (c === '/' && text[i + 1] === '/') {
+        while (i < text.length && text[i] !== '\n') i++
+      } else if (c === '/' && text[i + 1] === '*') {
+        const end = text.indexOf('*/', i + 2)
+        if (end === -1) fail('a comment is not closed')
+        i = end + 2
+      } else return
+    }
+  }
+  const string = () => {
+    if (text[i] !== '"') fail('a string was expected')
+    const start = i
+    i++
+    while (i < text.length && text[i] !== '"') {
+      if (text[i] === '\n') fail('a string runs past its line')
+      i += text[i] === '\\' ? 2 : 1
+    }
+    if (i >= text.length) fail('a string is not closed')
+    i++
+    try {
+      return JSON.parse(text.slice(start, i))
+    } catch {
+      return fail('a string holds a bad escape')
+    }
+  }
+  const LITERAL = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null/y
+  const value = trail => {
+    space()
+    const c = text[i]
+    if (c === '{') return object(trail)
+    if (c === '[') return array(trail)
+    if (c === '"') return string()
+    LITERAL.lastIndex = i
+    const m = LITERAL.exec(text)
+    if (!m) fail('a value was expected')
+    i += m[0].length
+  }
+  const object = trail => {
+    const at = trail.length ? trail.join(' › ') : null
+    const g = group(
+      `object ${trail.join(' › ')}`,
+      'properties',
+      at ? `the object at \`${at}\`` : 'the top-level object'
+    )
+    i++
+    for (;;) {
+      space()
+      if (text[i] === '}') {
+        i++
+        return
+      }
+      const start = i
+      const key = string()
+      add(g, key, start)
+      space()
+      if (text[i] !== ':') fail('a `:` was expected')
+      i++
+      value([...trail, key])
+      space()
+      if (text[i] === ',') i++
+      else if (text[i] !== '}') fail('a `,` or `}` was expected')
+    }
+  }
+  const array = trail => {
+    i++
+    for (;;) {
+      space()
+      if (text[i] === ']') {
+        i++
+        return
+      }
+      value([...trail, '[]'])
+      space()
+      if (text[i] === ',') i++
+      else if (text[i] !== ']') fail('a `,` or `]` was expected')
+    }
+  }
+  try {
+    value([])
+    space()
+    if (i < text.length) fail('something follows the value')
+  } catch (e) {
+    if (e?.json) return { error: e.message }
+    throw e
+  }
+  return { groups }
+}
+
+/**
+ * Each name `after`'s groups hold more often, in one container, than both `a`'s and `b`'s do (a
+ * name both declared and exported twice listed once), sorted.
+ */
+function repeatedNames(after, a, b) {
+  const twice = []
+  for (const g of after) {
+    for (const [name, lines] of g.names) {
+      if (lines.length < 2) continue
+      if (lines.length <= Math.max(mostIn(a, g.key, name), mostIn(b, g.key, name))) continue
+      if (
+        g.kind === 'exports' &&
+        twice.some(d => d.kind === 'declares' && d.name === name && `${d.lines}` === `${lines}`)
+      )
+        continue
+      twice.push({ name, count: lines.length, kind: g.kind, where: g.where, lines })
+    }
+  }
+  const order = ['declares', 'exports', 'properties', 'members', 'tables', 'keys']
+  const byText = (x, y) => (x < y ? -1 : x > y ? 1 : 0)
+  return twice.sort(
+    (x, y) =>
+      order.indexOf(x.kind) - order.indexOf(y.kind) ||
+      byText(x.where, y.where) ||
+      byText(x.name, y.name)
+  )
+}
+
+/** `mergeBreaks` for a TOML or JSON file: read by `read`, never by line count alone. */
+function dataBreaks(read, merged, mine, theirs) {
+  const text = bytes => Buffer.from(bytes).toString('utf8')
+  const a = read(text(mine))
+  const b = read(text(theirs))
+  const none = { twice: [], unparsable: null, lineCountOnly: null }
+  // A side that does not parse: nothing to hold the merge to.
+  if ('error' in a || 'error' in b) return none
+  const after = read(text(merged))
+  if ('error' in after) return { ...none, unparsable: after.error }
+  return { ...none, twice: repeatedNames(after.groups, a.groups, b.groups) }
+}
+
 /** The most often `name` appears in any one container whose key is `key`. */
 function mostIn(groups, key, name) {
   let most = 0
@@ -385,15 +627,21 @@ function mostIn(groups, key, name) {
  * vars object both sides added a var to, in different places), a member of one interface, type
  * literal or class (`members`). `unparsable` is the parser's first error when the merge does not
  * parse and both sides do. `git merge-file` places one side's addition beside the other's when the
- * two made it in different places, and calls the result clean.
+ * two made it in different places, and calls the result clean. A TOML file (`.toml`) is held to a
+ * `[table]` header (`tables`) or a key of one table (`keys`) repeated so; a JSON file (`.json`,
+ * comments and trailing commas taken) to a key of one object (`properties`) and to parsing when
+ * both sides parse. Neither is ever checked by line count.
  *
  * Without the parser, or when a side itself does not parse, the top-level line count stands in
  * (`duplicatedDeclarations`), `unparsable` is null, and `lineCountOnly` says why (a key repeated
  * in one object, type or class goes unseen); it is null when the file was parsed. `missing` is
  * why the parser is absent, when a caller passes `parse: null` itself.
  */
-export function mergeBreaks(rel, merged, mine, theirs, { parse = loadParser(), missing } = {}) {
+export function mergeBreaks(rel, merged, mine, theirs, { parse = undefined, missing } = {}) {
+  if (TOML_FILE.test(rel)) return dataBreaks(tomlGroups, merged, mine, theirs)
+  if (JSON_FILE.test(rel)) return dataBreaks(jsonGroups, merged, mine, theirs)
   if (!CODE_FILE.test(rel)) return { twice: [], unparsable: null, lineCountOnly: null }
+  if (parse === undefined) parse = loadParser()
   const fallback = why => ({
     twice: duplicatedDeclarations(rel, merged, mine, theirs),
     unparsable: null,
@@ -413,30 +661,11 @@ export function mergeBreaks(rel, merged, mine, theirs, { parse = loadParser(), m
     return fallback(`the parser failed: ${String(e?.message ?? e).split('\n')[0]}`)
   }
   if ('error' in after) return { twice: [], unparsable: after.error, lineCountOnly: null }
-  const twice = []
-  for (const g of after.groups) {
-    for (const [name, lines] of g.names) {
-      if (lines.length < 2) continue
-      if (lines.length <= Math.max(mostIn(a.groups, g.key, name), mostIn(b.groups, g.key, name)))
-        continue
-      // A name both declared and exported twice (`export const x` twice) is listed once.
-      if (
-        g.kind === 'exports' &&
-        twice.some(d => d.kind === 'declares' && d.name === name && `${d.lines}` === `${lines}`)
-      )
-        continue
-      twice.push({ name, count: lines.length, kind: g.kind, where: g.where, lines })
-    }
+  return {
+    twice: repeatedNames(after.groups, a.groups, b.groups),
+    unparsable: null,
+    lineCountOnly: null,
   }
-  const order = ['declares', 'exports', 'properties', 'members']
-  const byText = (x, y) => (x < y ? -1 : x > y ? 1 : 0)
-  twice.sort(
-    (x, y) =>
-      order.indexOf(x.kind) - order.indexOf(y.kind) ||
-      byText(x.where, y.where) ||
-      byText(x.name, y.name)
-  )
-  return { twice, unparsable: null, lineCountOnly: null }
 }
 
 /**
@@ -501,19 +730,75 @@ export function mergeFile(dir, { base, ours, theirs, labels = ['this app', 'base
 }
 
 /**
- * Decide every file of one package. `files` is every package-relative path to consider (the base's,
- * the target's and the held ones); `base` and `target` read a release's file (`{ kind, bytes }` or
- * null, or `{ unknown: true }` when the base's bytes cannot be read) and say its hash (null when
- * it does not ship it); `app(file)` reads the app's (null when missing). `held` is the lock's records of this package's held files (by repository path),
- * `heldBase(version, rel)` reads the file at a recorded base release (`{ entry }`, entry null when
- * that release had none, or `{ error }`).
+ * One three-way merge that is never written with markers (the scaffold's, `./upgrade-plan.mjs`
+ * `planScaffold`): `{ state: 'same' }` when the app already holds the result, `{ state: 'clean',
+ * bytes }` when the merge is clean and `mergeBreaks` finds nothing, else `{ state: 'kept', why,
+ * conflict }` (the merge, markers and all, or null when there is none to show). `lineCountOnly`,
+ * on either, says why a code file was checked by line count alone. The inputs are text or bytes;
+ * `dir` is scratch space.
  *
- * Returns `{ writes: [{ path, entry }], deletes: [path], merged, conflicts, held, deletedByApp,
- * keptRemovedByKit, appFileThere, heldBaseMissing, lineCountOnly, diffs }`; `held` is the package's
- * records as the upgrade leaves them (every other file's record gone). A held file whose recorded base cannot be
- * read is not merged at all: the app's file stays, its record keeps its old base, and it is listed
- * in `heldBaseMissing` (`{ path, base, error }`) so the person can supply that release. A clean
- * merge of a code file checked by the top-level line count alone (no parser) is listed in
+ * @param {string} rel
+ * @param {{ dir: string, base: Buffer, ours: Buffer, theirs: Buffer,
+ *   labels?: [string, string, string], parse?: Function | null, missing?: string }} input
+ */
+export function mergeOrKeep(rel, input) {
+  const { dir, base, ours, theirs, labels } = input
+  const merged = mergeFile(dir, { base, ours, theirs, labels })
+  if (merged.state === 'same') return { state: 'same' }
+  if (merged.state === 'binary')
+    return { state: 'kept', why: 'not text: not merged', conflict: null }
+  if (merged.state === 'conflict') {
+    const twice = duplicatedDeclarations(rel, merged.bytes, ours, theirs)
+    return {
+      state: 'kept',
+      why: twice.length
+        ? `both changed the same lines; the merge ${duplicatesText(twice)} outside any conflict marker`
+        : 'both changed the same lines',
+      conflict: merged.bytes,
+    }
+  }
+  const broke = mergeBreaks(
+    rel,
+    merged.bytes,
+    ours,
+    theirs,
+    'parse' in input ? { parse: input.parse, missing: input.missing } : {}
+  )
+  const lineCountOnly = broke.lineCountOnly ? { lineCountOnly: broke.lineCountOnly } : {}
+  if (broke.twice.length > 0) {
+    return {
+      state: 'kept',
+      why: `the merge is clean, but ${duplicatesText(broke.twice)}, more than either side has (the same block placed twice)`,
+      conflict: merged.bytes,
+      ...lineCountOnly,
+    }
+  }
+  if (broke.unparsable) {
+    return {
+      state: 'kept',
+      why: `the merge does not parse, though each side does: ${broke.unparsable}`,
+      conflict: merged.bytes,
+      ...lineCountOnly,
+    }
+  }
+  return { state: 'clean', bytes: merged.bytes, ...lineCountOnly }
+}
+
+/**
+ * Decide every file of one package. `files` is every package-relative path to consider (the base's
+ * and the target's, and any `baseOverride` names); `base` and `target` read a release's file
+ * (`{ kind, bytes }` or null, or `{ unknown: true }` when the base's bytes cannot be read) and say
+ * its hash (null when it does not ship it); `app(file)` reads the app's (null when missing).
+ * `baseOverride(rel)` names, for a file, another release to merge it from (`{ version, entry }`,
+ * entry null when that release had no such file), or null: the one-time migration of a file an
+ * older upgrader held at an earlier release (`./legacy-lock.mjs`), so no change it missed is lost.
+ *
+ * Returns `{ writes: [{ path, entry }], deletes: [path], merged, conflicts, deletedByApp,
+ * keptRemovedByKit, appFileThere, lineCountOnly, notes, diffs }`. Each conflict is
+ * `{ path, kind, base, why, diff, conflict?, kit? }`: `kind` `conflict` when the file is written
+ * WITH its conflict markers (its `writes` entry is the merge), `conflict-kept` when the app's file
+ * is kept as it is (the merge's `conflict` and the release's file, `kit`, beside the report). A
+ * clean merge of a code file checked by the top-level line count alone (no parser) is listed in
  * `lineCountOnly` (`{ path, why }`). `parse` replaces the parser (null: none, `missing` says why).
  *
  * @param {{
@@ -522,8 +807,7 @@ export function mergeFile(dir, { base, ours, theirs, labels = ['this app', 'base
  *   base: { version: string, hash(file: string): string|null, read(file: string): any },
  *   target: { version: string, hash(file: string): string|null, read(file: string): any },
  *   app: (file: string) => any,
- *   held?: Record<string, { base: string, reason?: string }>,
- *   heldBase?: (version: string, rel: string) => { entry: any } | { error: string },
+ *   baseOverride?: (rel: string) => { version: string, entry: any } | null,
  *   scratch: string,
  *   parse?: Function | null,
  *   missing?: string,
@@ -531,86 +815,80 @@ export function mergeFile(dir, { base, ours, theirs, labels = ['this app', 'base
  */
 export function decidePackageFiles(input) {
   const { prefix, base, target, app, scratch } = input
-  const heldIn = input.held ?? {}
   const out = {
     writes: [],
     deletes: [],
     merged: [],
     conflicts: [],
-    held: {},
     deletedByApp: [],
     keptRemovedByKit: [],
     appFileThere: [],
-    heldBaseMissing: [],
     lineCountOnly: [],
     notes: [],
     diffs: [],
   }
   for (const file of [...new Set(input.files)].sort()) {
     const rel = `${prefix}${file}`
-    const record = heldIn[rel] ?? null
+    const override = input.baseOverride?.(rel) ?? null
     const baseHash = base.hash(file)
     const targetHash = target.hash(file)
-    if (!record && baseHash === targetHash) continue
-    // The base the app's file is merged from: the release it was held at, else the base release.
-    let fromVersion = base.version
-    let before = base.read(file)
+    if (!override && baseHash === targetHash) continue
+    // The release the app's file is merged from: the base release, or the one `baseOverride` names.
+    const fromVersion = override ? override.version : base.version
+    let before = override ? override.entry : base.read(file)
     const after = target.read(file)
     const mine = app(file)
-    if (record && record.base !== base.version) {
-      const got = input.heldBase ? input.heldBase(record.base, rel) : { error: 'not readable' }
-      if ('error' in got) {
-        // Merging from a later base would drop every change between the two for good, and a
-        // conflict would move the record forward past them. The app's file stays as it is, its
-        // record at its old base, until that release can be read.
-        if (mine && after && mine.kind !== 'directory' && sameBytes(mine.bytes, after.bytes))
-          continue
-        out.held[rel] = record
-        out.heldBaseMissing.push({ path: rel, base: record.base, error: got.error })
-        continue
-      }
-      fromVersion = record.base
-      before = got.entry
-    }
     const unknownBase = before?.unknown === true
     if (unknownBase) before = null
     const kitDiffPath = `${PACKAGE_DIFFS}/${rel}.diff`
-    const kitDiff = () => {
+    const kitDiff = (at = kitDiffPath) => {
       out.diffs.push({
-        path: kitDiffPath,
+        path: at,
         text: createFilePatch(
           rel,
           before ? latin1(before.bytes) : null,
           after ? latin1(after.bytes) : null
         ),
       })
-      return kitDiffPath
+      return at
     }
-    const hold = (why, conflictBytes = null) => {
-      const conflictPath = conflictBytes ? `${PACKAGE_DIFFS}/${rel}.conflict` : null
-      if (conflictBytes) out.diffs.push({ path: conflictPath, bytes: conflictBytes })
-      // A reason carried into a new hold was written for an earlier release: `reasonAt` says
-      // which. A record from before reasonAt existed keeps none: when it was written is unknown,
-      // and the report says only that it predates this upgrade.
-      const reason = record?.reason ?? ''
-      const reasonAt = reason ? record?.reasonAt : undefined
-      out.held[rel] = { base: fromVersion, reason, ...(reasonAt ? { reasonAt } : {}) }
+    /** A text conflict: the merge, markers and all, written over the app's file. */
+    const markers = (why, bytes) => {
+      const kind = mine.kind !== before.kind ? mine.kind : after.kind
+      out.writes.push({ path: rel, entry: { kind: kind === 'symlink' ? 'file' : kind, bytes } })
       out.conflicts.push({
         path: rel,
+        kind: 'conflict',
         base: fromVersion,
         why,
-        conflict: conflictPath,
-        diff: kitDiff(),
-        ...(record ? { heldSince: record.base } : {}),
-        ...(reason ? { reason } : {}),
-        ...(reasonAt ? { reasonAt } : {}),
+        diff: kitDiff(`${CONFLICTS_DIR}/${rel}.diff`),
+      })
+    }
+    /**
+     * The app's file kept as it is: the kit's side (the merge, when there is one, the kit's diff and
+     * the release's file) beside the report. Nothing records it: the release's change is not
+     * offered again by a later upgrade.
+     */
+    const keep = (why, conflictBytes = null) => {
+      const conflictPath = conflictBytes ? `${CONFLICTS_DIR}/${rel}.conflict` : null
+      if (conflictBytes) out.diffs.push({ path: conflictPath, bytes: conflictBytes })
+      const kitPath = after ? `${CONFLICTS_DIR}/${rel}.new` : null
+      if (after) out.diffs.push({ path: kitPath, bytes: after.bytes })
+      out.conflicts.push({
+        path: rel,
+        kind: 'conflict-kept',
+        base: fromVersion,
+        why,
+        diff: kitDiff(`${CONFLICTS_DIR}/${rel}.diff`),
+        ...(conflictPath ? { conflict: conflictPath } : {}),
+        ...(kitPath ? { kit: kitPath } : {}),
       })
     }
     if (unknownBase) {
-      // The release the app's file came from cannot be read: nothing to merge from.
+      // The release it came from cannot be read: nothing to merge from.
       if (mine && after && mine.kind !== 'directory' && sameBytes(mine.bytes, after.bytes)) continue
       if (!mine && !after) continue
-      hold('the release it came from cannot be read, so it was not merged')
+      keep('the release it came from cannot be read, so it was not merged')
       continue
     }
     if (!after) {
@@ -629,11 +907,11 @@ export function decidePackageFiles(input) {
       continue
     }
     if (mine.kind === 'directory') {
-      hold('a folder in the app where the release has a file')
+      keep('a folder in the app where the release has a file')
       continue
     }
     if (sameBytes(mine.bytes, after.bytes)) {
-      // Already the release's file (an exec bit aside): nothing to merge, and nothing held.
+      // Already the release's file (an exec bit aside): nothing to merge.
       if (mine.kind !== after.kind && before && mine.kind === before.kind) {
         out.writes.push({ path: rel, entry: after })
       }
@@ -645,13 +923,13 @@ export function decidePackageFiles(input) {
     }
     if (!before) {
       // New in the release, and the app has a file of its own there.
-      const keep = `${PACKAGE_DIFFS}/${rel}.new`
-      out.diffs.push({ path: keep, bytes: after.bytes })
-      out.appFileThere.push({ path: rel, kit: keep })
+      const kit = `${PACKAGE_DIFFS}/${rel}.new`
+      out.diffs.push({ path: kit, bytes: after.bytes })
+      out.appFileThere.push({ path: rel, kit })
       continue
     }
     if (mine.kind === 'symlink' || after.kind === 'symlink' || before.kind === 'symlink') {
-      hold('a symbolic link on one side: not merged')
+      keep('a symbolic link on one side: not merged')
       continue
     }
     const merged = mergeFile(path.join(scratch, rel), {
@@ -683,11 +961,11 @@ export function decidePackageFiles(input) {
       ? `the merge ${duplicatesText(broke.twice)} outside any conflict marker, more than either side has (the same block placed twice: keep one)`
       : null
     if (merged.state === 'clean' && duplicates) {
-      hold(duplicates, merged.bytes)
+      keep(duplicates, merged.bytes)
       continue
     }
     if (merged.state === 'clean' && broke.unparsable) {
-      hold(`the merge does not parse, though each side does: ${broke.unparsable}`, merged.bytes)
+      keep(`the merge does not parse, though each side does: ${broke.unparsable}`, merged.bytes)
       continue
     }
     if (merged.state === 'clean') {
@@ -698,10 +976,10 @@ export function decidePackageFiles(input) {
       continue
     }
     if (merged.state === 'binary') {
-      hold('not text: not merged')
+      keep('not text: not merged')
       continue
     }
-    hold(
+    markers(
       duplicates ? `both changed the same lines; ${duplicates}` : 'both changed the same lines',
       merged.bytes
     )

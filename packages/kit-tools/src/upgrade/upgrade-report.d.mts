@@ -15,6 +15,14 @@ export const RUNS_CODE_HEADING: string
 export const RUNS_CODE_INTRO: string
 export const PLUGINS_HEADING: string
 export const PLUGINS_INTRO: string
+export const TAKE_KIT_HEADING: string
+export const TAKE_KIT_INTRO: string
+export const NEW_IN_RELEASE_HEADING: string
+export const CONFLICTS_HEADING: string
+export const CONFLICTS_INTRO: string
+export const RETIRED_HEADING: string
+export function retiredLines(plan: Pick<UpgradePlan, 'retired' | 'from'>): string[]
+export function portingCountLine(c: import('./upgrade-plan.mjs').PortingSummary): string
 export function pluginLines(plan: Pick<UpgradePlan, 'plugins' | 'to'>): string[]
 export function runsCodeLines(
   entries: UpgradePlan['runsCode'],

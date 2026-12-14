@@ -315,6 +315,8 @@ export function classifyFile(
 /** What a stub re-exports, or null when the text is not a stub. */
 export function stubTarget(file: string, text: string): StubTarget | null
 export function checkoutScope(repoRoot: string, scope?: readonly string[]): string[]
+/** Scaffold snapshots a package carries as test data (the test kit's fixture app): never classified. */
+export const SNAPSHOTS: readonly string[]
 export function scopeFiles(
   repoRoot: string,
   scope?: readonly string[],

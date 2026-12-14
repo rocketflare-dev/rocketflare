@@ -6,7 +6,7 @@
  * test kit). Beside `known-obsolete.mjs`, which does the same for whole edits.
  *
  * Each entry: the 0.x `names`, the public form to `use`, the 1.0 ledger rows that prove it is
- * public (`ledger`: `<package>/<module>#<export>`, each `tier: public` in `docs/ledger/`; a test
+ * public (`ledger`: `<package>/<module>#<export>`, each `tier: public` in the ledger; a test
  * checks them), and `from`, where the finding came from. `modules`, when present, are the 0.x
  * modules (as a plugin imported them) the names were taken from: `plugin convert` leaves an import
  * of a module 1.0 no longer has with no names, and the forms of that module are its candidates. A

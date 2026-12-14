@@ -10,6 +10,9 @@
  *   - `pinned` with any other policy is refused by `assertVersionMeta`.
  */
 
+import { AGENTS, agentDirectory } from '@kit-app/api/services/agents/registry'
+import { loadConfig } from '@kit-app/config'
+import { agentRunEffects } from '@kit-app/db/schema'
 import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import type { ChatClient } from '@rocketflare/kit-ai/models/types'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
@@ -29,9 +32,6 @@ import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { agentRunEffects } from '@/db/schema'
 import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
 import { enqueueRun, getRun, idempotentRunId, listEvents } from '../../src/runs/internal/runs'
 import { claimStep, executeRun } from '../../src/runtime/internal/runtime'

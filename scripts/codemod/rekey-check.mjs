@@ -25,7 +25,10 @@ import { KIT_PACKAGES, packageEntries } from '../lib/kit-packages.mjs'
 import { movedFiles, subpathBeforeLayout } from './layout.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../..')
+/** Where an old ref holds its ledgers: `docs/ledger` before kit 1.6. */
 const LEDGER_DIR = 'docs/ledger'
+/** Where this checkout holds its ledgers (kit 1.6: beside the kit tooling). */
+const CURRENT_LEDGER_DIR = 'packages/kit-tools/ledger'
 
 /**
  * `old key → new key` per package (`<pkg>/<subpath>`), and the problems building it. Only
@@ -74,7 +77,7 @@ function ledgerAt(ref, name, repoRoot) {
 }
 
 const readLedger = (name, repoRoot) =>
-  JSON.parse(fs.readFileSync(path.join(repoRoot, LEDGER_DIR, name), 'utf8'))
+  JSON.parse(fs.readFileSync(path.join(repoRoot, CURRENT_LEDGER_DIR, name), 'utf8'))
 
 /** A row key's module part: `kit-core/./org/members#listMembers` → `kit-core/./org/members`. */
 const moduleOf = key => key.slice(0, key.lastIndexOf('#'))
@@ -124,7 +127,9 @@ function main(argv) {
   const val = f => (argv.includes(f) ? argv[argv.indexOf(f) + 1] : null)
   const ref = val('--ref') ?? 'kit/1.0-phase-b'
   const { map, problems } = keyMap(REPO_ROOT, val('--packages')?.split(',') ?? LAYOUT_PACKAGES)
-  const names = fs.readdirSync(path.join(REPO_ROOT, LEDGER_DIR)).filter(f => f.endsWith('.json'))
+  const names = fs
+    .readdirSync(path.join(REPO_ROOT, CURRENT_LEDGER_DIR))
+    .filter(f => f.endsWith('.json'))
   const report = []
   let ok = problems.length === 0
   for (const name of names.sort()) {

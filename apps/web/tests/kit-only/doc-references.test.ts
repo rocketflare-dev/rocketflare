@@ -90,7 +90,10 @@ const APP_CREATED: { prefix: string; why: string }[] = [
   { prefix: 'docs/app/', why: "an app's own documents (guidance.app)" },
   { prefix: '.claude/rules/app/', why: "an app's own rules (guidance.app)" },
   { prefix: 'docs/design/', why: '/rf-design writes the design in an app' },
-  { prefix: '.rocketflare.lock.json', why: 'the rename writes the lock when an app is born' },
+  {
+    prefix: '.rocketflare.lock.json',
+    why: 'a 1.0–1.5 app holds the retired lock until the upgrade to 1.6 deletes it',
+  },
   {
     prefix: 'apps/web/tests/plugins/',
     why: "a plugin package's scaffold tests land here in an app",

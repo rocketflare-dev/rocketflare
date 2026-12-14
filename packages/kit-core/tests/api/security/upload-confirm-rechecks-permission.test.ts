@@ -3,6 +3,8 @@
  * confirm is long enough for a role to change. The core `uploads` and `avatars` targets ask
  * `create File`; a refused confirm records no file and deletes the stored bytes.
  */
+
+import { files, tenantUsers } from '@kit-app/db/schema'
 import {
   createTestEnv,
   stubs,
@@ -21,7 +23,6 @@ import {
 } from '@rocketflare/kit-testkit/internal/uploads'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { files, tenantUsers } from '@/db/schema'
 
 const db = setupTestDatabase()
 

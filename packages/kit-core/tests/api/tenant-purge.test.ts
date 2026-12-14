@@ -6,6 +6,9 @@
  * and a plugin's `onTenantDeleted` runs without one bad hook costing the next its turn.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { tenants } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import {
   createTestEnv,
   stubs,
@@ -21,9 +24,6 @@ import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import { tenants } from '@/db/schema'
-import { kit } from '@/kit'
 import { purgeTenantObjects, tenantStoragePrefix } from '../../src/files/internal/storage'
 import { processJobsBatch } from '../../src/jobs/internal/consumer'
 import { buildJobEnvelope } from '../../src/jobs/internal/producer'

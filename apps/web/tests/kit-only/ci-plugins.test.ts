@@ -16,6 +16,8 @@ import {
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const manifest = JSON.parse(readFileSync(path.join(REPO_ROOT, '.rocketflare.json'), 'utf8'))
+// The kit's lists (`kitOnly`…) are `packages/kit-tools/kit.json`.
+const lists = JSON.parse(readFileSync(path.join(REPO_ROOT, 'packages/kit-tools/kit.json'), 'utf8'))
 const A = { id: 'a', repo: 'https://x.test/a.git', ref: '1.0.0' }
 const B = { id: 'b', repo: 'https://x.test/b.git', ref: '2.0.0', subdir: 'plugins/b' }
 
@@ -49,6 +51,6 @@ describe('the committed lists', () => {
   })
 
   it('is kitOnly, so a renamed copy carries no CI list of the kit', () => {
-    expect(manifest.kitOnly).toContain(CI_PLUGINS_FILE)
+    expect(lists.kitOnly).toContain(CI_PLUGINS_FILE)
   })
 })

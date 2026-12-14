@@ -9,6 +9,9 @@
  * the flag is on, each starts the run. `agent-feature-gate.test.ts` holds the person doors.
  */
 
+import { AGENTS, agentDirectory } from '@kit-app/api/services/agents/registry'
+import { loadConfig } from '@kit-app/config'
+import { agentRuns, featureFlags, tenantFeatureOverrides } from '@kit-app/db/schema'
 import { KIT_RUN_SETTLED_EVENT } from '@rocketflare/kit-contracts/plugins/api'
 import type { FeatureName } from '@rocketflare/kit-contracts/registry/features'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
@@ -36,9 +39,6 @@ import { makeJobCtx } from '@rocketflare/kit-testkit/unit'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { agentRuns, featureFlags, tenantFeatureOverrides } from '@/db/schema'
 import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
 import { enqueueRun } from '../../src/runs/internal/runs'
 import { claimStep, executeRun } from '../../src/runtime/internal/runtime'

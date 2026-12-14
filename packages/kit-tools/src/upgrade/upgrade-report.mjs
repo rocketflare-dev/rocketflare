@@ -4,14 +4,13 @@
  * the files it names; a class with nothing in it is left out of the Markdown and kept, empty, in
  * the JSON. The JSON's shape is fixed in 1.0.0 (`format: 1`): a field may be added, never renamed
  * or given another meaning. Its `items` is the contract with the agent applying the upgrade: what
- * is left, each with a kind, its files and the diff or conflict, held package files first, then
+ * is left, each with a kind, its files and the diff or conflict, package conflicts first, then
  * plugins, then scaffold diffs (`planItems` in `./upgrade-plan.mjs`).
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { formatJson } from '../repository/json-format.mjs'
 import { repoPathProblem } from '../repository/repo-paths.mjs'
-import { compareVersions } from './internal/upgrade-lib.mjs'
 
 /** Undo for an upgrade that wrote files: git alone, since the tree was clean when it began. */
 export const UNDO = 'git checkout -- . && git clean -fd'
@@ -20,11 +19,17 @@ export const UNDO = 'git checkout -- . && git clean -fd'
 export const AUTHENTICATION =
   "The release was checked against its own release.json: every kit package's files present, none extra, each hashing as listed. That proves the download is whole; it does not prove who published it, because kit releases are not signed (signing is planned with the long-term-support versions). Compare the commit above with the release's published commit if that matters here."
 
-/** The report as JSON: the plan less the bytes it would write. */
+/**
+ * The report as JSON: the plan less the bytes it would write. The held records' fields (`held`,
+ * `packages.held`, `packages.heldBaseMissing`) are kept, always empty, for readers of format 1:
+ * nothing is held now (a conflict is `packages.conflicts` and an item).
+ */
 export function reportJson(plan, extra = {}) {
   const { writes, diffs, ...rest } = plan
   return {
     ...rest,
+    packages: { held: [], heldBaseMissing: [], ...rest.packages },
+    held: {},
     writes: writes.map(w => ({ path: w.path, kind: w.kind, section: w.section })),
     diffs: diffs.map(d => d.path),
     authentication: AUTHENTICATION,
@@ -48,6 +53,7 @@ const code = s => `\`${s}\``
 
 /** Where a left-alone file sits, in the words of the report's scaffold sections. */
 const LEFT_ALONE = Object.freeze({
+  suggestions: "the app changed it, and the kit's change did not merge cleanly",
   changedByApp: 'the app changed it',
   ownSinceBirth: "it is the app's own since birth",
   keptRemovedByKit: 'the release removes it, and the app changed it',
@@ -57,7 +63,7 @@ const LEFT_ALONE = Object.freeze({
 /** The heading of the section listing the files that run code, in the report and the plan's output. */
 export const RUNS_CODE_HEADING = 'Files that run code'
 export const RUNS_CODE_INTRO =
-  "These files run on their own trigger, not through the app's imports. One replaced or added runs the release's content the next time its trigger fires; one left alone keeps the app's, and the kit's change is in its diff. Read each before `--apply`."
+  "These files run on their own trigger, not through the app's imports. One replaced or added runs the release's content the next time its trigger fires, one merged runs the merge of the app's file and the kit's change; one left alone keeps the app's, and the kit's change is in its diff. Read each before `--apply`."
 
 /**
  * The lines of the "Files that run code" section, one item per file (with the scripts or the build
@@ -73,7 +79,11 @@ export function runsCodeLines(entries, at = p => code(p)) {
           ? 'added by the release'
           : e.change === 'removed'
             ? 'removed (the app had not changed it)'
-            : `left alone (${LEFT_ALONE[e.scaffold] ?? e.scaffold}); the kit's change is ${e.diff ? at(e.diff) : 'not written'}`
+            : e.change === 'taken'
+              ? "taken from the kit for a porting note's step (the app's version saved)"
+              : e.change === 'merged'
+                ? `merged with the app's edits (the merge runs from now on); the kit's change is ${e.diff ? at(e.diff) : 'not written'}`
+                : `left alone (${LEFT_ALONE[e.scaffold] ?? e.scaffold}); the kit's change is ${e.diff ? at(e.diff) : 'not written'}`
     out.push(`- ${code(e.path)}: ${what}. Runs: ${e.trigger}.`)
     for (const c of e.scripts ?? []) {
       out.push(
@@ -89,10 +99,52 @@ export function runsCodeLines(entries, at = p => code(p)) {
   return out
 }
 
+/** The heading of the package conflicts, and what they mean. */
+export const CONFLICTS_HEADING = 'Conflicts (resolve before the gate)'
+export const CONFLICTS_INTRO =
+  "Both the app and the release changed these package files. Nothing records them, as in a git merge: each is resolved now. A text conflict is written into the file with its markers (`<<<<<<< this app` … `>>>>>>> release <target>`): resolve each, keeping the app's lines and taking the release's; `kit:verify`, the gate's first step, fails while a marker is left. A file that could not be written so (not text, a link, a folder, or a clean merge that places a name twice or does not parse) keeps the app's version, with the kit's side beside this report: take what you want of it now, since the next upgrade merges from this release and does not offer the change again."
+
+/** The heading of the records an older release kept, which this upgrade retires. */
+export const RETIRED_HEADING = 'Retired records'
+
+/** The lines of "Retired records": the lock deleted, the files it held, its plugin rows. */
+export function retiredLines(plan) {
+  const r = plan.retired
+  if (!r?.lock) return []
+  const out = [
+    `- ${code('.rocketflare.lock.json')}: deleted. Nothing records the app's state now: an upgrade compares the app with the release it is on (\`kit.version\`).`,
+  ]
+  for (const h of r.held ?? []) {
+    out.push(
+      `- ${code(h.path)}: held at ${h.base}; ${
+        h.taken
+          ? "taken from the kit for a porting note's step"
+          : !h.kit
+            ? "not a kit package file: its record goes, and the plugin's next upgrade merges from the release installed now"
+            : h.base === plan.from
+              ? `merged from ${h.base}, the release this app was on`
+              : `merged from ${h.base}, so every change it missed since is offered`
+      }`
+    )
+  }
+  for (const x of r.plugins ?? []) {
+    out.push(
+      `- plugin row ${code(x.id)}${x.version ? ` ${x.version}` : ''}: ${
+        x.state === 'matches'
+          ? 'dropped; its release.json is as recorded'
+          : x.state === 'manifest-differs'
+            ? 'dropped; its release.json no longer hashes as recorded (a warning under Kit packages)'
+            : 'dropped; the plugin is not installed'
+      }`
+    )
+  }
+  return out
+}
+
 /** The heading of the plugins section, in the report and the plan's output. */
 export const PLUGINS_HEADING = 'Installed plugins'
 export const PLUGINS_INTRO =
-  "A kit upgrade never writes a plugin package or its row in the lock. Each installed plugin is checked against the release's kit members: one that uses a member the release removed or broke is an item to settle (upgrade the plugin, fix it, or remove it); the gate's typecheck shows where."
+  "A kit upgrade never writes a plugin package. Each installed plugin is checked against the release's kit members: one that uses a member the release removed or broke is an item to settle (upgrade the plugin, fix it, or remove it); the gate's typecheck shows where."
 
 /** One line per installed plugin: its fit with the release, the members named where it fails. */
 export function pluginLines(plan) {
@@ -105,6 +157,18 @@ export function pluginLines(plan) {
     const ways = (p.ways ?? []).map(w => `\n  - ${w}`).join('')
     return `- ${name}: does not fit ${plan.to}${members ? `: ${members}` : ''}${p.reason ? ` (${p.reason})` : ''}${ways}`
   })
+}
+
+/** The heading of the files a porting note said to take whole, and what it means. */
+export const TAKE_KIT_HEADING = "Files taken from the kit (a porting note's resolution)"
+export const TAKE_KIT_INTRO =
+  "A porting note's step said to take the kit's file whole where the app had edited it (`resolve: take-kit`): the release's file was written instead of a merge, and the app's version saved under `released-edits/` beside this report. The step's text, an item, says what to carry back."
+/** The heading of the steps a porting note marks for information only (`info`). */
+export const NEW_IN_RELEASE_HEADING = 'New in this release'
+
+/** One line counting what the porting notes' steps came to. */
+export function portingCountLine(c) {
+  return `Porting-note steps: ${c.items} item${c.items === 1 ? '' : 's'}, ${c.done} done by the upgrade, ${c.none} asking nothing, ${c.notApplicable} not applicable (condition false for this app), ${c.info} new in this release.`
 }
 
 /** One step under a new number, its continuation lines indented beneath it. */
@@ -151,6 +215,13 @@ export function howToApplyLines(note) {
       ''
     )
   }
+  const na = note.steps.filter(s => s.state === 'not-applicable')
+  if (na.length) {
+    out.push(
+      `Not applicable: ${na.length} step${na.length === 1 ? '' : 's'} whose condition is false for this app: ${na.map(s => code(s.applies)).join(', ')}.`,
+      ''
+    )
+  }
   return out
 }
 
@@ -165,6 +236,12 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
         ? `# Upgrade ${plan.from} → ${plan.to}: the plan`
         : `# Upgrade ${plan.from} → ${plan.to}`
   out.push(title, '')
+  if (plan.skill) {
+    out.push(
+      `**First read release ${plan.to}'s own \`/rf-upgrade\` skill, ${code(plan.skill)}, not the one installed in this app: a release may change this report's item kinds.**`,
+      ''
+    )
+  }
   out.push(`Release ${plan.to} is commit ${code(plan.commit ?? 'unknown')}. ${AUTHENTICATION}`, '')
   if (plan.from === plan.to && plan.fromCommit && plan.fromCommit !== plan.commit) {
     out.push(
@@ -198,6 +275,16 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
   if (run) {
     out.push(`## Where it got to`, '', run.summary, '')
     if (run.resume) out.push('To finish:', '', '```', run.resume, '```', '')
+    else if (run.afterConflicts) {
+      out.push(
+        'Once every conflict marker is resolved, run:',
+        '',
+        '```',
+        run.afterConflicts,
+        '```',
+        ''
+      )
+    }
     out.push(
       'To undo everything it wrote (the tree was clean when it began):',
       '',
@@ -221,20 +308,10 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
   const items = plan.items ?? []
   if (plan.status !== 'refused') {
     out.push(
-      `${items.length} item${items.length === 1 ? '' : 's'} ${plan.status === 'plan' ? 'will be' : 'are'} left (\`report.json\` \`items\`, in this order: exemptions moved to kit-checks.ts, held package files, plugins, the edited packages' tests to run, then scaffold diffs). The gate has not run: the upgrade is done when every item is settled, every held file has a reason written for this release (\`pnpm kit:upgrade --held <path> --reason "<why>"\`, with \`--resolved\` once its release's lines are in), and \`pnpm gate\` passes.`,
+      `${items.length} item${items.length === 1 ? '' : 's'} ${plan.status === 'plan' ? 'will be' : 'are'} left (\`report.json\` \`items\`, in this order: exemptions moved to kit-checks.ts, package conflicts, plugins, the edited packages' tests to run, then scaffold suggestions and diffs). The gate has not run: the upgrade is done when every item is settled, every conflict marker is resolved, and \`pnpm gate\` passes.`,
       ''
     )
   }
-  // A held file merged from a base older than the release the app was on: if a person resolved it
-  // by hand against a later release, the merge re-offers what the app already took.
-  const staleBase = h =>
-    h.heldSince && plan.from && compareVersions(h.heldSince, plan.from) < 0
-      ? `. Its base ${h.heldSince} is older than ${plan.from}, the release this app was on: if the file was resolved by hand against a later release, these conflicts may be spurious (changes the app already took, offered again, and a block placed twice): record the release with \`pnpm kit:upgrade --held ${h.path} --resolved <release> --reason "<why>"\` and plan again`
-      : ''
-  const staleReason = h =>
-    h.reason
-      ? `. Its reason was written ${h.reasonAt ? `at ${h.reasonAt}, before this upgrade` : `before ${plan.to ?? 'this upgrade'} (the record has no reasonAt)`} ("${h.reason}"): once settled, write it again with \`pnpm kit:upgrade --held ${h.path} --reason "<why>"\``
-      : ''
   // First: a moved test's exemptions, carried into kit-checks.ts or left for a person: the kit
   // check that reads them fails until they are there.
   const kc = plan.kitChecks ?? { moved: [], byHand: [] }
@@ -249,26 +326,38 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
     ],
     "A test the app edited, which the release moved into a kit check, declared exemptions of the app's own. The kit check reads them from `apps/web/src/kit-checks.ts` and fails until they are there: the upgrade wrote the ones it could read (each group marked `// carried from <file>`), and lists the rest to move by hand. Read each, then delete the kept copy once its other cases are moved."
   )
-  // Then: the package files the app keeps against a conflict, and those held before.
-  const heldBefore = Object.entries(plan.held ?? {}).filter(
-    ([rel]) => !(p.held ?? []).some(h => h.path === rel)
-  )
+  // Then: the package files whose merge conflicted.
+  const conflicts = p.conflicts ?? []
   section(
-    'Held package files (conflicts)',
+    CONFLICTS_HEADING,
     [
       ...list(
-        p.held ?? [],
-        h =>
-          `${code(h.path)}: ${h.why}, merged from ${h.base}${h.heldSince ? ` (held since ${h.heldSince})` : ''}; ${h.conflict ? `the merge with its conflict markers is ${at(h.conflict)}, ` : ''}the kit's diff ${at(h.diff)}${staleBase(h)}${staleReason(h)}`
+        conflicts.filter(c => c.kind === 'conflict'),
+        c =>
+          `${code(c.path)}: ${c.why}, merged from ${c.base}; written with its conflict markers. The kit's diff: ${at(c.diff)}`
       ),
-      ...list(heldBefore, ([rel, r]) => {
-        const missing = (p.heldBaseMissing ?? []).find(m => m.path === rel)
-        return missing
-          ? `${code(rel)}: held since ${r.base}, which cannot be read (${missing.error}), so it was NOT merged and its record stays at ${r.base}; make ${r.base} readable (fetch its tag, or pass \`--repo\` a clone that has it) and upgrade again, or merge it by hand`
-          : `${code(rel)}: held since ${r.base}${r.reason ? ` (${r.reason})` : ''}`
-      }),
+      ...list(
+        conflicts.filter(c => c.kind === 'conflict-kept'),
+        c =>
+          `${code(c.path)}: ${c.why}, merged from ${c.base}; **the app's file was kept, and the kit's change is not offered again after this upgrade**. The kit's diff: ${at(c.diff)}${c.conflict ? `; the merge: ${at(c.conflict)}` : ''}${c.kit ? `; the release's file: ${at(c.kit)}` : ''}`
+      ),
     ],
-    "The app's file is kept as it is and recorded in `.rocketflare.lock.json` `held` with the release it was merged from, so the next upgrade offers every change it missed. Resolve each by hand (take the release's lines into the app's file, keeping the app's own), then record it: `pnpm kit:upgrade --held <path> --resolved --reason \"<what the app keeps and why>\"`, so the next upgrade merges from this release. Or keep the app's version: `pnpm kit:upgrade --held <path> --reason \"<why>\"`. The lock is never edited by hand."
+    CONFLICTS_INTRO
+  )
+  section(
+    RETIRED_HEADING,
+    retiredLines(plan),
+    'This release keeps no lock: the upgrade from a release that did reads it once and deletes it.'
+  )
+  // Files a porting note's step said to take whole: the app's edit is not in them any more.
+  section(
+    TAKE_KIT_HEADING,
+    list(
+      plan.takeKit ?? [],
+      t =>
+        `${code(t.path)}: the kit's file ${t.change === 'deleted' ? 'deleted (the release removes it)' : 'written'} (${t.version} porting note)${t.saved ? `; the app's version ${plan.status === 'plan' ? 'will be' : 'is'} saved to ${at(t.saved)}` : ''}`
+    ),
+    TAKE_KIT_INTRO
   )
   // These run on their own once written, so they are read before the rest.
   section(RUNS_CODE_HEADING, runsCodeLines(plan.runsCode ?? [], at), RUNS_CODE_INTRO)
@@ -279,7 +368,7 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
       ...list(
         p.swapped,
         s =>
-          `${s.id}: ${s.changed} file${s.changed === 1 ? '' : 's'} changed, ${s.removed} removed${s.merged ? `; ${s.merged} merged with the app's edits` : ''}${s.held ? `; ${s.held} held` : ''}`
+          `${s.id}: ${s.changed} file${s.changed === 1 ? '' : 's'} changed, ${s.removed} removed${s.merged ? `; ${s.merged} merged with the app's edits` : ''}${s.conflicts ? `; ${s.conflicts} in conflict` : ''}`
       ),
       ...list(p.added, s => `${s.id}: new in ${plan.to} (${s.files} files)`),
       ...list(
@@ -340,12 +429,30 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
     "Files the upgrade otherwise leaves to the app, edited where the lines a release's step names were still the kit's. Read the change in `git diff`."
   )
   section(
+    "Scaffold files merged with the app's edits",
+    list(
+      s.merged ?? [],
+      f =>
+        `${code(f.path)}: the kit's change is ${at(f.diff)}${f.lineCountOnly ? ` (checked for a name placed twice by line count only: ${f.lineCountOnly})` : ''}`
+    ),
+    "The app had changed these; the kit's change merged cleanly into the app's file (base release, the app's file, the target, all in this app's names) and was written. Read each in `git diff`: the app's lines are kept as the app wrote them, and Biome was not run over them."
+  )
+  section(
+    "Scaffold suggestions: the app's file kept",
+    list(
+      s.suggestions ?? [],
+      f =>
+        `${code(f.path)}: ${f.why}; the kit's change is ${at(f.diff)}${f.conflict ? `, the merge with its markers ${at(f.conflict)}` : ''}`
+    ),
+    "The app had changed these and the kit's change did not merge cleanly into them, or could not be merged (a link, a folder, a file the merge would break): the app's file is as it was, never with markers. Carry over what applies by hand. Nothing records them: the next upgrade merges from this release and does not offer the change again."
+  )
+  section(
     'Scaffold files the app changed (left alone)',
     list(
-      s.changedByApp,
+      s.changedByApp ?? [],
       f => `${code(f.path)}: the kit's change is ${at(f.diff)}${f.why ? ` (${f.why})` : ''}`
     ),
-    'Read each diff and carry over what applies. No file was merged.'
+    'Read each diff and carry over what applies.'
   )
   section(
     "Scaffold files that are the app's own since birth (left alone)",
@@ -380,6 +487,16 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
     ...list(
       plan.manifestKeys.kept,
       k => `${code(k)}: the app changed it, so it was kept; the release changed it too`
+    ),
+    ...list(
+      plan.manifestKeys.moved ?? [],
+      k =>
+        `${code(k)}: removed, now in ${code('packages/kit-tools/kit.json')} with the kit's other lists`
+    ),
+    ...list(
+      plan.manifestKeys.edited ?? [],
+      e =>
+        `${code(e.key)}: the app had changed it, and it is now in ${code('packages/kit-tools/kit.json')}: re-make it there or drop it (an item)`
     ),
   ])
   section('Regenerated files', [
@@ -439,6 +556,9 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
   )
   if (plan.notes.length) {
     out.push('## What a person must do (porting notes)', '')
+    if (plan.porting) out.push(portingCountLine(plan.porting), '')
+    for (const w of plan.porting?.warnings ?? []) out.push(`- warning: ${w.warning}`)
+    if (plan.porting?.warnings?.length) out.push('')
     for (const n of plan.notes) {
       out.push(
         `### ${n.version}${n.breaking ? ' (breaking)' : ''}`,
@@ -450,6 +570,14 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
       if (n.conflicts) out.push('Conflicts to expect:', '', n.conflicts, '')
     }
   }
+  section(
+    NEW_IN_RELEASE_HEADING,
+    (plan.porting?.newInRelease ?? []).map(x => {
+      const [first, ...rest] = x.text.split('\n')
+      return [`- ${x.version}: ${first}`, ...rest].join('\n')
+    }),
+    'Steps a porting note marks for information: nothing to do, listed once here and not as items.'
+  )
   if (plan.commands.length) {
     out.push('## Commands', '')
     for (const c of plan.commands) {

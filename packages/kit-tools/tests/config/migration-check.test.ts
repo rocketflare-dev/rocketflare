@@ -5,10 +5,9 @@
  * FOREIGN KEY before the UNIQUE it needed, and the failure surfaced only when it was applied —
  * and the static order check for a generated column read before its input column is added; and,
  * before drizzle-kit runs at all, two schema objects with one SQL name; and, after it, a run that
- * wrote nothing because it had a question and no terminal to ask it on.
+ * wrote nothing because it had a question and no terminal to ask it on. The order check over the
+ * migrations this checkout ships is kit-only: `apps/web/tests/kit-only/kit-tools/migration-check.test.ts`.
  */
-import { readdirSync, readFileSync } from 'node:fs'
-import path from 'node:path'
 import { pgSchema, pgTable, text } from 'drizzle-orm/pg-core'
 import { describe, expect, it } from 'vitest'
 import {
@@ -103,11 +102,6 @@ describe('generatedColumnOrderIssues', () => {
       'ALTER TABLE "notes" ADD COLUMN "context" text;',
     ].join('\n--> statement-breakpoint\n')
     expect(generatedColumnOrderIssues(ordered)).toEqual([])
-    // Every migration this checkout ships applies, so none reads a column before adding it.
-    const dir = path.resolve(import.meta.dirname, '../../../../apps/web/migrations')
-    for (const file of readdirSync(dir).filter(f => f.endsWith('.sql'))) {
-      expect(generatedColumnOrderIssues(readFileSync(path.join(dir, file), 'utf8'))).toEqual([])
-    }
     // A word inside a string literal is not a column reference.
     expect(
       generatedColumnOrderIssues(

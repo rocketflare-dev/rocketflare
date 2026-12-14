@@ -9,6 +9,10 @@
  * requester is in none of; the run body records the names in `ctx.tools`.
  */
 
+import { AGENTS, agentDirectory } from '@kit-app/api/services/agents/registry'
+import { loadConfig } from '@kit-app/config'
+import { domainSettings, users } from '@kit-app/db/schema'
+import type { AnyServerPlugin } from '@kit-app/plugins/server'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
 import {
@@ -33,10 +37,6 @@ import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plug
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { domainSettings, users } from '@/db/schema'
-import type { AnyServerPlugin } from '@/plugins/server'
 import type { AnyAgentDefinition } from '../../../src/definition'
 import { enqueueRun } from '../../../src/runs/internal/runs'
 import { claimStep, executeRun } from '../../../src/runtime/internal/runtime'

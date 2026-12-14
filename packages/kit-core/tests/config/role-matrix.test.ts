@@ -13,14 +13,13 @@
  * - a unit granting outside its own subjects is reported (confinement), not refused.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { kit } from '@kit-app/kit'
 import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
 import { ACTIONS, CORE_SUBJECTS } from '@rocketflare/kit-contracts/registry/permissions'
 import type { RegisteredRole } from '@rocketflare/kit-contracts/registry/registry'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { withAppRoleMatrix } from '@rocketflare/kit-testkit/fixtures/roles'
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { kit } from '@/kit'
 import { tenantAuthContext } from '../../src/http/middleware/auth'
 import {
   type AbilityContext,
@@ -49,9 +48,8 @@ import { authRequester } from '../../src/permissions/internal/member-ability'
 import { createKitCoreUnit } from '../../src/unit'
 import { type CoreUnit, KIT_UNIT_IDS } from '../../src/units/units'
 
-// About the app's composed matrix itself (it passes the check and rides on kit-core's unit): the
-// app's, not the kit's default every other package test runs under. Every other case builds its own.
-withAppRoleMatrix()
+// About the composed matrix itself (it passes the check and rides on kit-core's unit): the fixture
+// app's, which is the kit's own. Every other case builds its own.
 
 type Matrix = RoleMatrix<string>
 const ROLES = ['owner', 'admin', 'member', 'support'] as const

@@ -15,6 +15,7 @@ import {
   ENV_TEST_FILE,
   envTestDatabaseName,
   envTestDatabaseUrl,
+  KIT_APP_DATABASE_SUFFIX,
   planPrune,
 } from '../src/gate/test-db.mjs'
 
@@ -35,10 +36,16 @@ try {
      FROM pg_database d ORDER BY d.datname`
   )
   const { live, stale } = planPrune(databases, existsSync)
-  const ours = checkoutDatabaseName(base, checkoutPath())
+  // This checkout's two: the app's suite's, and the package tests' over the fixture app (`_kit`).
+  const ours = [
+    checkoutDatabaseName(base, checkoutPath()),
+    checkoutDatabaseName(base, checkoutPath(), KIT_APP_DATABASE_SUFFIX),
+  ]
   console.log(`test databases on ${admin.host} (${live.length + stale.length} per-checkout):`)
   for (const db of live) {
-    console.log(`  keep  ${db.name}  ${db.checkout}${db.name === ours ? '  (this checkout)' : ''}`)
+    console.log(
+      `  keep  ${db.name}  ${db.checkout}${ours.includes(db.name) ? '  (this checkout)' : ''}`
+    )
   }
   for (const db of stale) console.log(`  ${dryRun ? 'stale' : 'drop '} ${db.name}  ${db.checkout}`)
   if (!dryRun) {

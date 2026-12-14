@@ -13,6 +13,12 @@
  * - `features.changed` nudged to exactly the tenant whose override moved.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { featureFlags, tenantFeatureOverrides, tenants, type User, users } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
+import { contracts } from '@kit-app/shared/contracts'
+import { FEATURE_FLAGS, FEATURE_KEYS, type FeatureDefinition } from '@kit-app/shared/features'
+import type { RealtimeEvent } from '@kit-app/shared/realtime'
 import {
   createTestEnv,
   MemoryKV,
@@ -27,14 +33,8 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { RecordingJobsQueue } from '@rocketflare/kit-testkit/fixtures/platform'
-import { contracts } from '@rocketflare/shared/contracts'
-import { FEATURE_FLAGS, FEATURE_KEYS, type FeatureDefinition } from '@rocketflare/shared/features'
-import type { RealtimeEvent } from '@rocketflare/shared/realtime'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import { featureFlags, tenantFeatureOverrides, tenants, type User, users } from '@/db/schema'
-import { kit } from '@/kit'
 import {
   clearTenantOverrideAs,
   decideAccessRequestAs,

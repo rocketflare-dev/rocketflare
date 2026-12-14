@@ -393,8 +393,16 @@ export function checkoutScope(repoRoot, scope = SCOPE) {
   return [...scope, ...listPackages(repoRoot).map(p => `${p.dir}/`)]
 }
 
-/** Every file under the scope, repo-relative and sorted, minus `IGNORED`. */
-export function scopeFiles(repoRoot, scope = SCOPE, ignored = IGNORED) {
+/**
+ * Snapshots of the scaffold a package carries as test data: the test kit's fixture app
+ * (`packages/kit-testkit/kit-app/`, the kit's server, UI assembly and harness as the package tests
+ * run over them). It is the shell's code, held to the shell's rules where it was written, and no
+ * module of the package: never classified here.
+ */
+export const SNAPSHOTS = Object.freeze(['packages/kit-testkit/kit-app/**'])
+
+/** Every file under the scope, repo-relative and sorted, minus `IGNORED` and `SNAPSHOTS`. */
+export function scopeFiles(repoRoot, scope = SCOPE, ignored = [...IGNORED, ...SNAPSHOTS]) {
   const ignore = ignored.map(globToRegExp)
   const out = []
   const walk = rel => {

@@ -11,10 +11,13 @@
  * - the POLICY in `middleware/rate-limit.ts` and `testAiConfigAs` over the neutral in-memory
  *   fakes: the 429 body and `Retry-After`, the 409 while a lock is held, the release when the work
  *   throws, and "nothing bound = nothing limited";
- * - a guard that the neutral files name no KV type and read no binding.
+ *
+ * The guard that the neutral files name no KV type reads across the kit's tree:
+ * `apps/web/tests/kit-only/platform/platform-rate-limits-neutral.test.ts`.
  */
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
+
+import { loadConfig } from '@kit-app/config'
+import { kit } from '@kit-app/kit'
 import { AI_CONFIG_TEST_RATE_LIMIT, testAiConfigAs } from '@rocketflare/kit-ai/models/configs'
 import { errorHandler } from '@rocketflare/kit-core/http/middleware/error-handler'
 import { platformMiddleware } from '@rocketflare/kit-core/http/middleware/platform'
@@ -31,10 +34,7 @@ import {
 } from '@rocketflare/kit-core/identity/sign-in/magic-link-sign-in'
 import { EMPTY_PLATFORM, type Locks, type RateLimiter } from '@rocketflare/kit-core/platform/types'
 import { MemoryLocks, MemoryRateLimiter } from '@rocketflare/kit-core/testing/internal/limits'
-import { fileOf } from '@rocketflare/kit-tools/repository/kit-files'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import { kit } from '@/kit'
 import { kvLocks, kvRateLimiter } from '../../src/internal/rate-limits'
 import { cloudflarePlatform } from '../../src/platform'
 import { createTestEnv, MemoryKV } from '../../src/testing/internal/bindings'
@@ -359,43 +359,5 @@ describe('the per-recipient sign-in mail budget over a neutral limiter', () => {
     for (let i = 0; i < RECIPIENT_MAIL_MAX + 3; i++) {
       expect(await recipientMailAllowed(null, 'someone@example.test')).toBe(true)
     }
-  })
-})
-
-describe('the neutral side names no KV', () => {
-  // These hold the policy and its callers; only `src/platform/cloudflare/` may know it is KV.
-  const NEUTRAL = [
-    'kit-core/platform/types',
-    'kit-core/http/middleware/rate-limit',
-    'kit-core/identity/sign-in/magic-link-sign-in',
-    'kit-core/org/tenant-admin',
-    'kit-core/admin/admin-console',
-    'kit-mcp/server',
-    'kit-ai/models/configs',
-    'kit-mcp/oauth-router',
-    'kit-mcp/mcp-router',
-    'apps/web/src/api/routes/ai-config.ts',
-    'apps/web/src/api/routes/auth/magic-link.ts',
-    'apps/web/src/api/routes/tenant.ts',
-    'apps/web/src/api/routes/tenants.ts',
-    'apps/web/src/api/routes/admin.ts',
-  ]
-  /** A kit key's or an app path's text (`packages/kit-tools/src/repository/kit-files.mjs`), wherever the file is. */
-  const source = (file: string) =>
-    readFileSync(fileURLToPath(new URL(`../../../../${fileOf(file)}`, import.meta.url)), 'utf8')
-
-  it.each(NEUTRAL)('%s', file => {
-    const text = source(file)
-    expect(text).not.toMatch(/\bKVNamespace\b/)
-    expect(text).not.toMatch(/\bRateLimitKv\b/)
-    expect(text).not.toMatch(/\.RATE_LIMIT_KV\b/)
-    expect(text).not.toMatch(/from '[^']*(platform\/cloudflare|kit-platform-cloudflare)(\/|')/)
-  })
-
-  it('the KV implementation loads outside the Workers runtime', () => {
-    // Like the hub's files: `pnpm seed` and the plugin API reach `cloudflarePlatform` under Node.
-    const text = source('kit-platform-cloudflare/internal/rate-limits')
-    expect(text).not.toMatch(/from 'cloudflare:workers'/)
-    expect(text).not.toMatch(/^import (?!type )/m)
   })
 })

@@ -17,8 +17,8 @@ import {
   USER_ID,
 } from '../helpers'
 
-vi.mock('@rocketflare/shared/plugins', async importOriginal => {
-  const actual = await importOriginal<typeof import('@rocketflare/shared/plugins')>()
+vi.mock('@kit-app/shared/plugins', async importOriginal => {
+  const actual = await importOriginal<typeof import('@kit-app/shared/plugins')>()
   const fixture = { id: 'fixture', label: 'Fixture agents (tests)', agentKeys: ['fixture-agent'] }
   const plugins = [...actual.sharedPlugins, fixture]
   return { ...actual, SHARED_PLUGINS: plugins, sharedPlugins: plugins }

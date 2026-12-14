@@ -8,10 +8,14 @@
  * - `renamed` and `examples-removed` run the copy's whole gate. That is already a subset: a copy
  *   collects only its own tests (no kit package's, no `tests/kit-only/`), about a tenth of the
  *   kit's test time, and every one of them reads the app's names, units or tree.
- * - `exit` and `plugins` would run the kit's whole suite again (`TEST_KIT_PACKAGES=all`, or the
- *   kit itself with plugins in it), so they run a LIST: `node scripts/copy-tests.mjs <job>` writes
- *   it before the job changes the tree, and the gate reads it through `TEST_FILES_FROM`
- *   (packages/kit-tools/bin/test.mjs), which fails on a line that matches no test.
+ * - `exit` runs the renamed copy's tests and every kit package's over the test kit's fixture app
+ *   (`TEST_KIT_PACKAGES=all pnpm gate verify test`, `PACKAGE_TEST_JOBS`): a package test reads
+ *   nothing of the copy, so the package tests are the same set as the kit's, over an edited
+ *   package.
+ * - `plugins` would run the kit's whole suite again (the kit itself with plugins in it), so it
+ *   runs a LIST: `node scripts/copy-tests.mjs <job>` writes it before the job changes the tree,
+ *   and the gate reads it through `TEST_FILES_FROM` (packages/kit-tools/bin/test.mjs), which
+ *   fails on a line that matches no test.
  *
  * A list is globs (each with why), files a RULE picks from the kit's tests (a rule is a reason
  * written as a test over a file's path and source), and EXTRA files with why. `CAUGHT` records the
@@ -26,17 +30,25 @@ import { globToRegExp } from '../../packages/kit-tools/src/gate/gate-changed.mjs
 export const WHOLE_GATE_JOBS = Object.freeze({
   renamed:
     "a renamed copy's gate collects only the copy's own tests (no kit package's, no kit-only), " +
-    'and each reads the names the rename changed',
+    'and each reads the names the rename changed; the job adds back one kit-only test, ' +
+    'checkout-manifest, whose claim (no kit-only file left) only a copy can prove',
   'examples-removed':
     'the same copy with the examples removed: its own tests are the ones the removal can break',
 })
 
 /**
- * What a package test reads that `exit` moves: the test ports and `.env.test`, the replant
- * record, the source roots (the copy's own code folder).
+ * The copy jobs that run the copy's tests and every kit package's (`TEST_KIT_PACKAGES=all`) over
+ * the gate steps named, and why that is the proof.
  */
-const CHECKOUT_FACTS =
-  /docker-compose\.test|\.env\.test|testPorts|replanted|sourceRoots\(|sourceFiles\(/
+export const PACKAGE_TEST_JOBS = Object.freeze({
+  exit: {
+    env: 'TEST_KIT_PACKAGES=all',
+    steps: 'verify test',
+    why:
+      "a renamed copy with an edited kit package: kit:verify reports the edit, and every kit package's " +
+      "tests pass over the test kit's fixture app unchanged (renamed runs lint, typecheck and build)",
+  },
+})
 
 /** A config or kit-only test: the repository's guards, which read the tree rather than a database. */
 const TREE_GUARD = /^(?:packages\/[^/]+\/tests\/config\/|apps\/web\/tests\/kit-only\/)/
@@ -49,55 +61,6 @@ const THROWAWAY = /mkdtemp|from '\.\/fixtures\//
  * `(file, source)`; `extra` names files the rule does not pick.
  */
 export const COPY_TESTS = Object.freeze({
-  exit: {
-    env: 'TEST_KIT_PACKAGES=all',
-    globs: [
-      { glob: 'apps/web/**', why: "the copy's own tests, which its gate always runs" },
-      { glob: 'packages/plugin-*/tests/**', why: 'the installed plugin packages over the copy' },
-      { glob: 'packages/kit-core/tests/**', why: 'the package the job edits' },
-      {
-        glob: 'packages/kit-testkit/checks/config/**',
-        why: "the kit's config checks (the always tier), over the copy's moved ports and own-code folder",
-      },
-    ],
-    rule: {
-      why:
-        "another package's test that reads a checkout fact the job moves (test ports, " +
-        '`.env.test`, the replant record, the source roots): one that holds only in the kit fails here',
-      test: (file, source) =>
-        file.startsWith('packages/') &&
-        !file.startsWith('packages/kit-core/') &&
-        CHECKOUT_FACTS.test(source),
-    },
-    // Copy guards that moved out of the app into the packages: a copy's gate no longer runs
-    // them, so the job that runs package tests over a copy does.
-    extra: [
-      {
-        file: 'packages/kit-tools/tests/config/checkout-manifest.test.ts',
-        why: "the copy's .rocketflare.json: its names, surfaces and kitOnly files",
-      },
-      {
-        file: 'packages/kit-tools/tests/config/guard-guidance-paths.test.ts',
-        why: "the copy's guidance files, as the guard steers them",
-      },
-      {
-        file: 'packages/kit-testkit/tests/config/platform-conformance-imports.test.ts',
-        why: "the copy's platform conformance suites import what they prove",
-      },
-      {
-        file: 'packages/kit-testkit/tests/config/conformance-suites-skip-nothing.test.ts',
-        why: "the copy's conformance suites skip nothing",
-      },
-      {
-        file: 'packages/kit-testkit/tests/api/roles-conformance-matrices.test.ts',
-        why: "the copy's role matrices conform",
-      },
-      {
-        file: 'packages/kit-ui/tests/ui/sidenav-markup.test.tsx',
-        why: "a snapshot of the shell's markup, which must hold under the copy's own brand",
-      },
-    ],
-  },
   plugins: {
     env: '',
     globs: [
@@ -139,7 +102,7 @@ export const COPY_TESTS = Object.freeze({
         why: 'its `plugin check` output covers every installed plugin',
       },
       {
-        file: 'packages/kit-tools/tests/config/checkout-manifest.test.ts',
+        file: 'apps/web/tests/kit-only/kit-tools/checkout-manifest.test.ts',
         why: 'reads .rocketflare.json, where each installed plugin records its surface',
       },
       {

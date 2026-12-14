@@ -9,6 +9,8 @@
  * member in a group granted `member` of it, and a member of a group granted in ANOTHER unit only.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { domainGrants, domainSettings, groupMembers, groups, groupTypes } from '@kit-app/db/schema'
 import { PUBLIC_ACTOR } from '@rocketflare/kit-core/permissions/internal/actor'
 import { runRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
 import {
@@ -32,8 +34,6 @@ import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { domainGrants, domainSettings, groupMembers, groups, groupTypes } from '@/db/schema'
 import { ingestText } from '../../src/knowledge/documents/ingest'
 import { toolsFor } from '../../src/knowledge/tools'
 import { AiNotConfiguredError } from '../../src/models/internal/errors'

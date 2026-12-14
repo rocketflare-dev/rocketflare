@@ -12,6 +12,10 @@
  * alone, because `feature_flags` is platform state.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { featureFlags, tenantFeatureOverrides } from '@kit-app/db/schema'
+import { contracts } from '@kit-app/shared/contracts'
+import { FEATURE_FLAGS, FEATURE_KEYS, type FeatureDefinition } from '@kit-app/shared/features'
 import {
   createExecutionContext,
   createTestEnv,
@@ -21,12 +25,8 @@ import { perTenantTask } from '@rocketflare/kit-sdk/jobs'
 import { createTestTenant } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { runCron, testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
-import { contracts } from '@rocketflare/shared/contracts'
-import { FEATURE_FLAGS, FEATURE_KEYS, type FeatureDefinition } from '@rocketflare/shared/features'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { featureFlags, tenantFeatureOverrides } from '@/db/schema'
 import { tenantFeatures } from '../../src/features/internal/features'
 import type { ScheduledTask } from '../../src/jobs/internal/scheduled'
 

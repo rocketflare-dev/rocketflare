@@ -3,6 +3,9 @@
  * logout, select-tenant.
  */
 
+import { tenants, tenantUsers, userSessions, users } from '@kit-app/db/schema'
+import { contracts } from '@kit-app/shared/contracts'
+import { FEATURE_FLAGS, FEATURE_KEYS } from '@kit-app/shared/features'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import { runsAheadOfRolloutIn } from '@rocketflare/kit-contracts/registry/roles'
@@ -18,11 +21,8 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { contracts } from '@rocketflare/shared/contracts'
-import { FEATURE_FLAGS, FEATURE_KEYS } from '@rocketflare/shared/features'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, inject, it, vi } from 'vitest'
-import { tenants, tenantUsers, userSessions, users } from '@/db/schema'
 import { hashToken } from '../../src/crypto/internal/hash'
 import { SESSION_COOKIE_NAME } from '../../src/identity/sessions/cookies'
 

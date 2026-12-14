@@ -15,6 +15,11 @@
  * The plugin is a fixture (`withServerPlugins`), not an installed one.
  */
 
+import { type AppConfig, loadConfig } from '@kit-app/config'
+import { domainSettings, users } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
+import type { AnyServerPlugin } from '@kit-app/plugins/server'
+import { ssoDecisionFor } from '@kit-app/units/sso'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { identityFor } from '@rocketflare/kit-sdk/identity'
 import {
@@ -29,11 +34,6 @@ import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
 import { and, eq } from 'drizzle-orm'
 import { afterAll, describe, expect, it, vi } from 'vitest'
-import { type AppConfig, loadConfig } from '@/config'
-import { domainSettings, users } from '@/db/schema'
-import { kit } from '@/kit'
-import type { AnyServerPlugin } from '@/plugins/server'
-import { ssoDecisionFor } from '@/units/sso'
 import type { Database } from '../../src/db/client'
 import { configMiddleware } from '../../src/http/middleware/config'
 import { contractsMiddleware } from '../../src/http/middleware/contracts'

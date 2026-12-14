@@ -5,6 +5,7 @@
  * refused), and the call log listed without arguments.
  */
 
+import { activityEvents, groups, groupTypes, mcpToolCalls } from '@kit-app/db/schema'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestSession,
@@ -18,7 +19,6 @@ import { connectMcp, mcpClient, mcpTestEnv } from '@rocketflare/kit-testkit/fixt
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { activityEvents, groups, groupTypes, mcpToolCalls } from '@/db/schema'
 import { runPruneMcp } from '../../src/retention'
 
 const db = setupTestDatabase()

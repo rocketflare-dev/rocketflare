@@ -6,7 +6,10 @@ export interface CopyTestSpec {
   extra: { file: string; why: string }[]
 }
 export const WHOLE_GATE_JOBS: Readonly<Record<string, string>>
-export const COPY_TESTS: Readonly<Record<'exit' | 'plugins', CopyTestSpec>>
+export const PACKAGE_TEST_JOBS: Readonly<
+  Record<string, { env: string; steps: string; why: string }>
+>
+export const COPY_TESTS: Readonly<Record<'plugins', CopyTestSpec>>
 export const CAUGHT: readonly { job: string; file: string; run: number }[]
 export function webTestFiles(root: string): string[]
 export function copyTestSelection(

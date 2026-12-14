@@ -1033,7 +1033,7 @@ export const LAYOUT = Object.freeze({
       guard:
         'the edit guard the agent hooks run: its tiers (generated, package, open, steer), rules and the seam advice the package note gives',
       upgrade:
-        'the update check, the release manifest, the lock file and `kit:verify`, the unified diffs the reports write, `kit:upgrade` (a release fetched and checked, the plan, the run, the report and the rules for the files that run code), the upgrade library the other commands share (release notes, globs, the rename’s kit-only stripping) and the guidance split',
+        'the update check, the release manifest and `kit:verify`, the retired lock read once, the unified diffs the reports write, `kit:upgrade` (a release fetched and checked, the plan, the run, the report and the rules for the files that run code), the upgrade library the other commands share (release notes, globs, the rename’s kit-only stripping) and the guidance split',
       setup:
         'a new checkout: the bootstrap’s steps, its prerequisites, the rename, the local dev port, the Workers AI switch and the Vite plugin options the Worker runs under',
       design:
@@ -1189,7 +1189,7 @@ export const LAYOUT = Object.freeze({
     },
     large: {
       upgrade:
-        'one family over one record: verify and upgrade both read the release manifest and the lock, and the upgrader runs from a fetched release by relative imports alone, so a split would make every module import across it',
+        'one family over one record: verify and upgrade both read the release manifest, and the upgrader runs from a fetched release by relative imports alone, so a split would make every module import across it',
       repository:
         'one module per question about the checkout (git, paths, JSON and YAML as the kit writes them, the kit files, the source roots, the module exports, the kit/app switch), each beside its hand-written types',
       gate: 'one module per step of `pnpm gate` and `pnpm test` (the changed files, the tiers, the plan, the locks, the records, the per-checkout test database and its history): a reader finds a step by its name, and the internal ones are kit-internal so the test kit may import them',
@@ -1211,6 +1211,9 @@ export const LAYOUT = Object.freeze({
       'plugins/internal/kit-names.mjs':
         'what a plugin may import from the kit, by name: the public rows of the kit’s ledger, which `plugin check|add|upgrade` and `kit:upgrade` compare a plugin’s `uses` with',
       'plugins/internal/kit-names.d.mts': 'with its module',
+      'repository/internal/kit-lists.mjs':
+        'the kit’s lists (`packages/kit-tools/kit.json`: its surfaces, kit-only and core globs, guidance owners), read with an older tree’s `.rocketflare.json` as the fallback and folded into the manifest',
+      'repository/internal/kit-lists.d.mts': 'with its module',
       'plugins/package/plugin-package.mjs':
         '`plugin add|upgrade|remove|export|check` for a plugin that is a package: the release fetched and checked against its own release.json, every write planned before the first, the scaffold by the kit’s rule',
       'plugins/package/plugin-package.d.mts': 'with its module',
@@ -1220,6 +1223,9 @@ export const LAYOUT = Object.freeze({
       'design/theme-list.mjs':
         'writes the app’s theme list onto `index.html`’s `<html>` at build, where the no-flash script reads it (the `createKitUi({ themes })` seam); public: the app’s vite config imports it',
       'design/theme-list.d.mts': 'with its module',
+      'design/driver-dedupe.mjs':
+        'the database drivers in the Worker’s bundle: `uiBuildReport` dedupes them beside the app’s list and fails a build bundling another copy than the app resolves',
+      'design/driver-dedupe.d.mts': 'with its module',
       'gate/test-tiers.mjs':
         'which kit packages’ tests a checkout collects (every one in the kit, the ones asked for in an app), public: the app’s vitest configs ask it',
       'gate/test-tiers.d.mts': 'with its module',
@@ -1239,7 +1245,7 @@ export const LAYOUT = Object.freeze({
         'whether a per-checkout test database’s applied migrations are a prefix of the checkout’s journal; kit-internal: the test kit’s setup reads it',
       'gate/internal/test-db-history.d.mts': 'with its module',
       'upgrade/release-manifest.mjs':
-        'the release manifest and the lock file: the hash rule, which files count, the two formats, read and written',
+        'the release manifest: the hash rule, which files count, its format, read and written',
       'upgrade/release-manifest.d.mts': 'with its module',
       'upgrade/moved-tests.mjs':
         'the tests kit 1.6 took out of an app’s scaffold, each with where it went: the upgrade’s why for a deleted or kept copy, and a kept copy’s own exemptions carried into `kit-checks.ts`',
@@ -1248,13 +1254,13 @@ export const LAYOUT = Object.freeze({
         'writes a unified diff of one file and a patch of several, as git does, for the upgrade’s and the plugin tooling’s reports',
       'upgrade/unified-diff.d.mts': 'with its module',
       'upgrade/verify-lib.mjs':
-        "`kit:verify`'s checks (the package files against the release, held files, dependency drift) and its report",
+        "`kit:verify`'s checks (the package files against the release, dependency drift, the conflict markers an upgrade left) and its report",
       'upgrade/verify-lib.d.mts': 'with its module',
       'upgrade/release-tree.mjs':
         'a release as `kit:upgrade` reads it: the mirror, its tags, the tree written out with every path checked, and checked against its own release manifest',
       'upgrade/release-tree.d.mts': 'with its module',
       'upgrade/upgrade-plan.mjs':
-        '`kit:upgrade`’s decisions, all made before a write: the package files merged, the scaffold files against the lock, `.rocketflare.json` and the report’s sections',
+        '`kit:upgrade`’s decisions, all made before a write: the package files merged, the scaffold files against the base release, `.rocketflare.json`, the retired lock and the report’s sections',
       'upgrade/upgrade-plan.d.mts': 'with its module',
       'upgrade/upgrade-run.mjs':
         '`kit:upgrade` end to end: the preconditions, the fetch, the hand-over to the target release’s upgrader, the writes and the commands after them',
@@ -1262,7 +1268,7 @@ export const LAYOUT = Object.freeze({
       'upgrade/upgrade-report.mjs': '`kit:upgrade`’s report, `report.md` and its JSON twin',
       'upgrade/upgrade-report.d.mts': 'with its module',
       'upgrade/package-merge.mjs':
-        'the one rule for a release’s package files in an app that edited them, `kit:upgrade`’s and `plugin upgrade`’s: untouched replaced, edited merged three ways, a conflict held in the lock',
+        'the one rule for a release’s package files in an app that edited them, `kit:upgrade`’s and `plugin upgrade`’s: untouched replaced, edited merged three ways, a conflict written with its markers or kept with the kit’s side beside the report',
       'upgrade/package-merge.d.mts': 'with its module',
       'upgrade/anchored-edits.mjs':
         'the porting-note steps `kit:upgrade` makes itself in a file it leaves to the app (a toml, `src/kit.ts`), each where its anchor lines are still the kit’s',
@@ -1288,9 +1294,12 @@ export const LAYOUT = Object.freeze({
       'upgrade/tree-lock.mjs':
         'the one lock every command that writes the tree takes (`plugin add|upgrade|remove|convert`, `kit:upgrade` with `--apply`, the rename): a second refuses naming the first, a stale one is taken over',
       'upgrade/tree-lock.d.mts': 'with its module',
-      'upgrade/held-record.mjs':
-        '`kit:upgrade --held`: the one writer of a held package file’s record in the lock (its reason, and the release it was resolved against, which the next merge starts from)',
-      'upgrade/held-record.d.mts': 'with its module',
+      'upgrade/legacy-lock.mjs':
+        'the retired `.rocketflare.lock.json` of a 1.0–1.5 app, read once by the upgrade that deletes it: its held files (merged from their recorded release) and its plugin rows',
+      'upgrade/legacy-lock.d.mts': 'with its module',
+      'upgrade/step-conditions.mjs':
+        'a porting-note step’s `<!-- applies: … -->` condition: the grammar the release check, the fold and `kit:upgrade` read',
+      'upgrade/step-conditions.d.mts': 'with its module',
       'plugins/convert/places.mjs':
         'where a plugin’s files are as a tree and as a package, with no parser, so `bin/plugin.mjs` reads it wherever it runs',
       'plugins/convert/places.d.mts': 'with its module',
@@ -1403,6 +1412,8 @@ export const LAYOUT = Object.freeze({
         'the one role-matrix swap a test file runs under (the package default and the per-file forms) and the kit’s default matrix, read from kit-core: private, reached through `fixtures/roles` and its setup file',
       'setup/app-vitest.config.ts':
         'the vitest config `pnpm test` runs: the app’s own, with every kit check its projects leave out added to the project of its kind, so the always tier never rests on a line of the app’s config; private, named by path from kit-tools’ test plan',
+      'setup/pkg-vitest.config.ts':
+        "the vitest config of the package projects: every kit package's tests over the test kit's fixture app (`kit-app/`), never the checkout's app; private, named by path from kit-tools' test plan",
       'setup/kit-roles.ts':
         'the per-file setup that runs every kit package test under the kit’s default role matrix by rule, named last in each web project’s setup files',
       'fixtures/kit-checks.ts':

@@ -33,10 +33,13 @@ export const GATE_STEPS = Object.freeze([
     database: false,
   },
   // `pnpm -r typecheck`: web runs `wrangler types` first, so it always compiles against fresh types.
+  // Then (`after`) the kit's own program, the fixture app: the kit wires it here, never in an app's
+  // script (`kitAppTypecheckPlan`).
   {
     id: 'typecheck',
     command: ['pnpm', 'typecheck'],
-    display: 'pnpm -r typecheck',
+    after: ['node', 'packages/kit-tools/bin/kit-app-typecheck.mjs'],
+    display: "pnpm -r typecheck, then the kit's fixture app program",
     database: false,
   },
   // packages/kit-tools/bin/test.mjs: the target, the database and the conformance pass (lib/test-plan.mjs).
@@ -44,6 +47,63 @@ export const GATE_STEPS = Object.freeze([
   // web: vite build (the UI and the Worker) + a dry-run `wrangler deploy -c dist/api/wrangler.json`; cli: tsc.
   { id: 'build', command: ['pnpm', 'build'], display: 'pnpm -r build', database: false },
 ])
+
+/**
+ * The kit's fixture app program (`packages/kit-testkit/kit-app/` and the package tests run over
+ * it): its own TypeScript program, so an app's types never reach it.
+ */
+export const KIT_APP_PROGRAM = 'apps/web/tsconfig.kit-app.json'
+
+/**
+ * Whether the gate typechecks the fixture app's program, and why: `{ run, why, edited }`.
+ *
+ * The program is the kit's code (the fixture, the packages' tests) over the checkout's packages.
+ * The kit repository runs it always: it is the kit's check. In an app the release typechecked it
+ * over the very same packages, so it can fail only through an edit to one: an app that edited no
+ * kit package skips it; one that did runs it, and a failure is the edit's (`kitAppFailureLines`).
+ * A checkout `kit:verify` cannot read runs it (strict when unsure). No program, nothing to run.
+ * @param {{ hasProgram: boolean, kitRepository: boolean, edited: string[] | null }} input
+ *   `edited`: the kit packages the app edited (`kit:verify`), null when it cannot tell
+ */
+export function kitAppTypecheckPlan({ hasProgram, kitRepository, edited }) {
+  if (!hasProgram) return { run: false, why: `no ${KIT_APP_PROGRAM}`, edited: [] }
+  if (kitRepository) return { run: true, why: 'the kit repository', edited: [] }
+  if (edited === null) {
+    return { run: true, why: 'kit:verify cannot tell which kit packages are edited', edited: [] }
+  }
+  if (edited.length === 0) {
+    return {
+      run: false,
+      why: 'no kit package is edited, and the release typechecked it over these packages',
+      edited: [],
+    }
+  }
+  return { run: true, why: `the app edited ${edited.join(', ')}`, edited }
+}
+
+/**
+ * What the gate says under a failed fixture app program in an app: the packages the errors name,
+ * each marked when the app edited it, and that the failure is the edit's to fix. `output` is
+ * tsc's.
+ * @param {string} output
+ * @param {string[]} edited
+ */
+export function kitAppFailureLines(output, edited) {
+  const named = new Set()
+  for (const m of output.matchAll(/(?:^|[\s/])packages\/([a-z0-9-]+)\/[^\s(:]+\(\d+,\d+\)/gm)) {
+    named.add(m[1])
+  }
+  const where = [...named]
+    .sort()
+    .map(id => (edited.includes(id) ? `${id} (edited)` : id))
+    .join(', ')
+  return [
+    `✖ The kit's fixture app program (${KIT_APP_PROGRAM}) does not typecheck over this app's edits to ${edited.join(', ')}.`,
+    "  The release typechecks it over its own packages, so each error comes from an edit: in the edited file, or in the kit's code or tests that rely on what it changed.",
+    ...(where ? [`  Errors in: ${where}.`] : []),
+    `  Fix the edit; for a change you meant, run the package's tests (\`pnpm test --kit ${edited.join(',')}\`) and carry the change into what fails.`,
+  ]
+}
 
 /** The verify step's command in the kit repository: any difference means a stale release.json. */
 export const KIT_VERIFY_COMMAND = Object.freeze(['pnpm', 'kit:verify', '--strict'])

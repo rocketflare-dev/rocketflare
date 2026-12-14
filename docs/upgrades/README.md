@@ -6,8 +6,8 @@ works (both are `kitOnly`: an app never has them, and writes no porting note). `
 instructions, and the upgrader reads their frontmatter.
 
 They exist because a copy of the kit is detached and renamed, so it can never merge from upstream.
-The upgrader merges package files and replaces untouched scaffold files whole, and the notes carry
-what a person must still do (below).
+The upgrader merges package files and scaffold the app changed, replaces untouched scaffold files
+whole, and the notes carry what a person must still do (below).
 
 The 0.x notes are on the `0.52` branch: <https://github.com/rocketflare-dev/rocketflare/tree/0.52/docs/upgrades>.
 
@@ -22,12 +22,19 @@ never from the app's own `docs/upgrades/`:
   sentence asking for something), or only says to take what this upgrade took whole ("Take the
   kit packages (`packages/kit-core`)"), is counted and left out; a step every path of which (its
   code spans holding a `/`, `{a,b}` expanded) is a file this upgrade replaced or added whole, or a
-  package it replaced, is listed apart as done; the rest are numbered for the person. So name the
+  package it replaced, is listed apart as done (a file it merged with the app's edit is not: the
+  edit is still in it); the rest are numbered for the person. So name the
   files a step is about by their full path, and write the steps a person or agent takes that the
-  upgrader does not: it already merges the packages, adds and replaces
-  untouched scaffold files, regenerates the generated files and writes the migration.
+  upgrader does not: it already merges the packages and the scaffold the app changed, adds and
+  replaces untouched scaffold files, regenerates the generated files and writes the migration.
+- A step may end with `<!-- applies: <condition> -->` (`always`, `info`, `edited <path>`,
+  `exists <path>`, `grep <glob> <regex>`, `absent <glob> <regex>`): the upgrader evaluates it against the app first, and a
+  step whose condition is false is counted as not applicable instead of listed; `info` is listed
+  once under "New in this release". `edited <path>; resolve: take-kit` takes the release's file
+  whole where the app edited it, saving the app's version under `.upgrade/<version>/released-edits/`
+  (the grammar: `packages/kit-tools/src/upgrade/step-conditions.mjs`).
 - A note that names a package file an app may have edited says what changed in it, so the agent
-  settling a held file knows what the release meant.
+  resolving a conflict in it knows what the release meant.
 - **`## Conflicts to expect`** goes into the report as it is.
 - **`migrations`** is listed under "Database": the upgrader runs `drizzle-kit generate --name
   kit-<version>` and connects to no database, so a step says what the generated SQL should hold
@@ -68,7 +75,7 @@ A release must therefore have, at its tag (`pnpm kit:release` writes or checks e
   `node packages/kit-tools/bin/upgrade.mjs --verify-release .` before the tag, the check every
   upgrade makes of what it fetched;
 - `docs/upgrades/<version>.md`, this shape, `previous` chaining to the last release;
-- `docs/ledger/<package>.json`, current at the tag: the report's "Export changes" compares the
+- `packages/kit-tools/ledger/<package>.json`, current at the tag: the report's "Export changes" compares the
   two releases' public rows.
 
 ## The shape
@@ -99,7 +106,7 @@ manual: false
 | `breaking` | an adopter has to change their own code, not just accept ours |
 | `migrations` | human descriptions of the schema change, **never file names**. An app never copies a kit migration: from 1.0 the upgrader replaces the packages' table definitions and runs `drizzle-kit generate` into the app's own journal. Several read better as a block sequence (`migrations:` then one `  - "…"` per line) than crammed into one inline list |
 | `areas` | `api` · `ui` · `shared` · `db` · `cli` · `config` · `docs` — what to read first |
-| `touches_surfaces` | surface ids from `.rocketflare.json` the change touches. The 0.x upgrader dropped files under an absent surface; the 1.x upgrader does not read it (it skips the files of an example the app removed by itself) |
+| `touches_surfaces` | surface ids from `packages/kit-tools/kit.json` the change touches. The 0.x upgrader dropped files under an absent surface; the 1.x upgrader does not read it (it skips the files of an example the app removed by itself) |
 | `requires_surfaces` | surface ids the whole change needs. The 0.x upgrader skipped a note whose surface the copy lacked; the 1.x upgrader does not read it |
 | `manual` | true when the change cannot be applied mechanically and the body is the only instruction |
 | `replant` | optional, `true` only, and only on 1.0.0 (`REPLANT_RELEASE` in `packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs`): the release a 0.x copy replants onto and never ports. `kit:upgrade` refuses to cross it, and its note opens with a notice saying so. A fragment carries it; the release writes it into the note |
@@ -132,7 +139,8 @@ A fragment is a note cut down to one change (`unreleased/README.md` has an examp
   ahead of every other part. A step every copy must take before anything else is `order: first`.
 - **Body**: the same four headings in the same order, and nothing else. Steps in "How to apply" and
   "Verify" are written **unnumbered** (`- `), because the release numbers them; a number a step
-  does carry is ignored.
+  does carry is ignored. A step only some apps take ends with its condition,
+  `<!-- applies: … -->` (`unreleased/README.md` has the grammar), which the fold keeps.
 - `release-check --unreleased` (CI) checks every fragment a pull request adds or edits, and refuses
   a malformed one by name (`fragmentProblems` in `packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs`).
 

@@ -6,6 +6,8 @@
  * The first save is played by the test's own transaction, held open until the route's save is
  * waiting on it, so the interleaving is the same on every run.
  */
+
+import { aiConfigs } from '@kit-app/db/schema'
 import { aiConfigSchema } from '@rocketflare/kit-contracts/ai/config'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
@@ -18,7 +20,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { aiConfigs } from '@/db/schema'
 import { rows } from '../../../src/db/client'
 
 const db = setupTestDatabase()

@@ -60,11 +60,9 @@ node packages/kit-tools/bin/rename.mjs $ARGUMENTS
 
 Use a 10-minute timeout: the script runs `pnpm install` (relinks `@<slug>/*`, rewrites the
 lockfile), `node packages/kit-tools/bin/plugin-api-doc.mjs` and `pnpm lint:fix` (the new name re-wraps some
-lines) at the end, then writes `.rocketflare.lock.json` (the kit packages as shipped, every
-other file as born). Expect `wrote N files.`, the install and biome output, then the verify line.
+lines) at the end. Expect `wrote N files.`, the install and biome output, then the verify line.
 If `pnpm install` fails (offline), re-run with `--skip-install` and tell the user to run
-`pnpm install && node packages/kit-tools/bin/plugin-api-doc.mjs && pnpm lint:fix && node
-packages/kit-tools/bin/rename.mjs --lock` later.
+`pnpm install && node packages/kit-tools/bin/plugin-api-doc.mjs && pnpm lint:fix` later.
 
 The rename never touches `packages/kit-*`. Those are the kit packages: every app starts with the
 release's bytes under the kit's names (`@rocketflare/kit-*`, `@rocketflare/shared`), and
@@ -105,7 +103,7 @@ Never edit a file under `packages/kit-*` to finish the rename. To change kit beh
 neither carries it.
 
 Then `git diff --stat` and commit: `git add -A && git commit -m "Rename to <slug>"` (`-a` would
-leave the new `.rocketflare.lock.json` out).
+leave out a file the rename added).
 
 **The app's own guidance.** The root `CLAUDE.md` is the app's (it opens with `@KIT.md`, the kit's
 text, which `kit:upgrade` replaces while the app has not changed it). Under its `## This app` heading, write two or three lines:

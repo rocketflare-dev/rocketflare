@@ -13,14 +13,14 @@
  *   every file, their `CLAUDE.md` and `README.md` included. An app may edit them: the first edit
  *   to a path in a session goes through with a note beside it, never a refusal (the seam that
  *   usually fits, `SEAM_ADVICE`; that an upgrade merges the edit; the command that runs the
- *   package's tests). Silent for a plugin package the app wrote itself (no release manifest, no lock
- *   row: `classifyPluginFolders`).
+ *   package's tests). Silent for a plugin package the app wrote itself (no release manifest, no
+ *   installed-plugin record in `.rocketflare.json`: `classifyPluginFolders`).
  * - `open`: no friction: the examples, Home and its registries, the theme tokens and the logo,
  *   the Login image, the design docs, the app's guidance, and anything that is the app's own.
  * - `steer`: scaffold the kit ships and most often changes (the Worker entry, the API shell, the
  *   kit's routes, its guidance). The file is the app's: the first edit in a session
  *   is paused once with the seam that usually fits, and the retry goes through. No record is
- *   needed; an upgrade compares a scaffold file with its hash as born (`.rocketflare.lock.json`).
+ *   needed; an upgrade compares a scaffold file with the release the app is on (`kit.version`).
  *
  * Every `instead` names a seam that exists in this kit: a member of `ServerPlugin` / `UiPlugin` /
  * `SharedPlugin` (`@rocketflare/kit-sdk/plugin-types`, `@rocketflare/kit-contracts/plugins/api`),
@@ -84,16 +84,8 @@ export const GUARD_RULES = [
     id: 'plugin-release-manifest',
     tier: 'generated',
     paths: ['packages/plugin-*/release.json'],
-    why: "An installed plugin's package as its release shipped it, whose hash `.rocketflare.lock.json` records: `pnpm kit:verify` and `pnpm plugin upgrade` read it.",
+    why: "An installed plugin's package as its release shipped it: `pnpm kit:verify` checks the package against it, and `pnpm plugin upgrade` merges from it.",
     regenerate: 'pnpm plugin upgrade <id>',
-  },
-  {
-    id: 'kit-lock',
-    tier: 'generated',
-    paths: ['.rocketflare.lock.json'],
-    why: "This app as it was born or last upgraded, written by the rename, `kit:upgrade` and `pnpm plugin add|upgrade|remove`. A held package file's record (`held`: its reason, the release it was resolved against) is written by `pnpm kit:upgrade --held <path> --reason \"<why>\"`, with `--resolved` once the release's lines are in the app's file.",
-    regenerate:
-      'pnpm kit:upgrade (a held file: pnpm kit:upgrade --held <path> --reason "<why>" [--resolved])',
   },
   {
     id: 'plugin-barrels',
@@ -162,7 +154,7 @@ export const GUARD_RULES = [
   {
     id: 'app-guidance',
     tier: 'open',
-    // `guidance.app` in `.rocketflare.json`: the app's half of every guidance pair. A per-directory
+    // `guidance.app` in `packages/kit-tools/kit.json`: the app's half of every guidance pair. A per-directory
     // `CLAUDE.md` sits inside steered directories (`api/routes/`), and is the
     // app's all the same.
     paths: ['CLAUDE.md', '**/CLAUDE.md', '.claude/rules/app/**', 'docs/app/**'],
@@ -173,7 +165,7 @@ export const GUARD_RULES = [
   {
     id: 'kit-guidance',
     tier: 'steer',
-    // `guidance.kit` in `.rocketflare.json` (a config test keeps the two equal). First among the
+    // `guidance.kit` in `packages/kit-tools/kit.json` (a config test keeps the two equal). First among the
     // steer rules, so a `KIT.md` inside a steered directory is answered with the app's file.
     paths: [
       'KIT.md',

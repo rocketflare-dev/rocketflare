@@ -133,13 +133,15 @@ Tests run under Node against the real Hono app and a **real Postgres** on port 5
 | `kit-only`, `kit-only-ui`, `kit-only-ui-isolated` | no | the kit repository's own tests (`apps/web/tests/kit-only/`), its scaffold pages' and config among them, never in a copy |
 | `kit-only-api` | yes | the kit repository's own tests of its routes and schema assembly (`apps/web/tests/kit-only/api/`), never in a copy |
 
-A kit package's tests live in it, `packages/<id>/tests/{api,ui,config}`, and run in these
-projects beside the app's (kit-cli's run in `apps/cli`, kit-evals' in `apps/evals`). A test
+A kit package's tests live in it, `packages/<id>/tests/{api,ui,config,cli}`, and run in the
+package projects (`pkg-*`, `packages/kit-testkit/src/setup/pkg-vitest.config.ts`) over the test
+kit's fixture app, `packages/kit-testkit/kit-app/` (kit-evals' in `apps/evals`). A test
 reaches its own package by a relative path and another package only by its public or `internal/`
 entries; `tests/kit-only/test-imports.test.ts` holds that. Each package README's "Testing it"
 names its commands, e.g. `pnpm test api config packages/kit-mcp/tests`. Here every package's
 tests run; a copy collects only the packages `pnpm test --kit` (`TEST_KIT_PACKAGES`) names, an edited one's
-neither (`gate/test-tiers` in kit-tools, `docs/CONCEPTS.md` §13), so the "Gate on a renamed copy" jobs run the app's tests alone.
+neither (`gate/test-tiers` in kit-tools, `docs/CONCEPTS.md` §13), so the "Gate on a renamed copy" jobs run the app's tests alone
+(and `renamed` one kit-only test it puts back, `checkout-manifest`: a copy carries no kit-only file).
 
 ```bash
 pnpm test                       # every package
@@ -164,8 +166,8 @@ own, in `packages/kit-tools/tests/`. `packages/kit-tools/bin/rename.mjs` deletes
 `kitOnly` path: the maintainer scripts, their package.json scripts and `.claude/settings.json`
 hooks — when a copy is born and unwires `--project kit-only`; both kit-only projects are
 registered only while the directory exists;
-`kit:upgrade` never adds one; kit-tools' `tests/config/checkout-manifest.test.ts` fails a copy that
-carries one.
+`kit:upgrade` never adds one; `apps/web/tests/kit-only/kit-tools/checkout-manifest.test.ts` holds
+the kit's side of it.
 
 Conventions (`.claude/rules/kit/testing.md`): tests never truncate tables — create unique data and let
 it stay; a file that uses `vi.mock` / `vi.stubGlobal` / `vi.spyOn(globalThis…)` starts with exactly
@@ -208,12 +210,12 @@ recipes) or `.github/workflows/`, and after a change that made one job fail.
   `scripts/lib/job-paths.mjs`. A new kind of file a job depends on joins its rule.
 - **The full suite runs once**, in ci.yml's `gate`. A copy job runs what can come out differently
   on its tree: `renamed` and `examples-removed` run the copy's whole gate, which already collects
-  only the copy's own tests (no kit package's, no kit-only); `exit` and `plugins` run a list,
-  declared in `scripts/lib/copy-tests.mjs` with why each line is there, written by
-  `node scripts/copy-tests.mjs <job>` before the job changes the tree and read by the gate through
-  `TEST_FILES_FROM`. `exit`: the copy's own tests, the edited package's (kit-core), and every
-  package test that reads a fact the job moves (test ports, `.env.test`, the replant record, the
-  source roots), and the copy guards that moved from the app into the packages. `plugins`: the plugins' own tests, the app's, and the tree guards that scan this
+  only the copy's own tests (no kit package's, no kit-only); `exit` runs those and every kit
+  package's over the test kit's fixture app, on the renamed copy with one kit-core file edited
+  (`TEST_KIT_PACKAGES=all pnpm gate verify test`, `PACKAGE_TEST_JOBS` in
+  `scripts/lib/copy-tests.mjs`); `plugins` runs a list, declared there with why each line is
+  there, written by `node scripts/copy-tests.mjs plugins` before the job changes the tree and read
+  by the gate through `TEST_FILES_FROM`. `plugins`: the plugins' own tests, the app's, and the tree guards that scan this
   checkout (config and kit-only tests that build no throwaway world). `CAUGHT` there records every
   test a copy job caught while the gate passed; `tests/kit-only/copy-tests.test.ts` keeps each
   selected, every glob matching, every copy job in `kit.yml` declared, and a list from growing
@@ -228,8 +230,7 @@ recipes) or `.github/workflows/`, and after a change that made one job fail.
 - **Each job** gets its own scratch worktree (`rf-ci-local/<run>/<job>` beside the checkout), its
   own `pnpm install --frozen-lockfile` and its own test database on the shared test server
   (started when nothing holds :5433/:4433). A CI job has a runner to itself; here the jobs share
-  one machine, so each gate's vitest gets its share of the forks (`TEST_MAX_WORKERS`, at least 3): the full suite, when it runs, ci.yml's `gate` and the run's longest job, half the machine, the copy jobs the other half between them; with it reused, every job runs at once and they share the machine evenly (three at once while the full suite runs; `--jobs` sets it). The `exit` job's copy moves its test ports to
-  :5743/:4743 and starts its own containers there. Logs go to `$TMPDIR/rf-ci-local-<run>/`.
+  one machine, so each gate's vitest gets its share of the forks (`TEST_MAX_WORKERS`, at least 3): the full suite, when it runs, ci.yml's `gate` and the run's longest job, half the machine, the copy jobs the other half between them; with it reused, every job runs at once and they share the machine evenly (three at once while the full suite runs; `--jobs` sets it). Logs go to `$TMPDIR/rf-ci-local-<run>/`.
 - **Cleanup**: each job's worktree, the containers whose compose directory is inside it and the
   databases labelled with its path are removed on every exit, unless `--keep` (the logs stay); the
   next run sweeps what a killed run left. It never stops or removes a container it did not start.
@@ -280,6 +281,23 @@ shared test server or its volume). `--keep` leaves the copy, `--no-gate` stops a
   commit, as `{ id, reason, source, apply, needs?, expect?, blocked? }` (`source` the field row).
   A choice that needs a seam the kit lacks is `blocked: '<missing seam>'`: printed, never applied,
   never faked by editing the kit.
+- **Checks over the copy** (`CHECKS` in the recipe) run before its gate: `gated-steps` plans the
+  copy's upgrade to the next release over the pending fragments (`scripts/lib/note-gates.mjs`) and
+  fails on an unreadable step condition, or on a gated-out step listed as an item.
+
+### <a name="rehearse-upgrade"></a> Upgrade rehearsals (`scripts/rehearse-upgrade.mjs`)
+
+The copy cannot express an upgrade (it gates this tree, not an older release's). Before a release,
+`node scripts/rehearse-upgrade.mjs --out <dir> <app checkout>…` cuts a scratch release from HEAD
+(a clone under `../rf-rehearse/`, `kit:release` with its gates skipped loudly, `--verify-release`,
+a local tag) and, per app, upgrades a throwaway worktree of its HEAD (`pnpm install`, the plan,
+`--apply`, `pnpm gate`). `rehearsal.json` and `rehearsal.md` in `--out` (never in the kit or an
+app) give per app the porting-note items with the step conditions stripped and as gated, the
+conflicts, merged scaffold, suggestions, files taken whole, items by kind and the gate's result.
+An app checkout is only read: the worktree, its containers and test databases are removed
+(`--keep` leaves them; `--kit <repo>` reuses a built release; `--no-gate`, `--plan-only`). Its
+fixture test, `apps/web/tests/kit-only/rehearse-upgrade.test.ts`, holds the merged-scaffold and
+suggestion cases over an app born at 1.5.0.
 
 ### <a name="commit-message-guidelines"></a> Commit message guidelines
 
@@ -337,7 +355,8 @@ adds one step, because rocketflare.dev keeps its own copy of the release list.
    `pnpm ci:local plugins`, the gate with every CI plugin installed, which CI runs only when a
    change reaches a plugin path (["Every CI job, locally"](#ci-local)). It takes about ten
    minutes; a failure stops the release with nothing written, naming the step and its log. Fix
-   it and run `kit:release` again. A dry run says it would run it.
+   it and run `kit:release` again. A dry run says it would run it. `--skip-plugins-gate
+   "<reason>"` skips it, loudly: for an upgrade rehearsal's scratch release, never a real one.
    **Then the divergent copy** (`pnpm kit:divergent`, ["The divergent copy"](#kit-divergent)):
    a copy taking every legitimate app choice in the recipe must gate green. A failure stops the
    release; `--skip-divergent "<reason>"` skips it, loudly.
@@ -520,7 +539,7 @@ or a relative climb out — is an error of its own, never baselined), the source
 `tests/config/` through `packages/kit-testkit/src/fixtures/source-files.ts` (the driver seam, the tenant-query scan, the
 `@testkit` scan; `shared-imports` holds `kit-contracts` to the contract allow-list), the plugin
 surface parser and `pnpm plugin check` (`surface.mjs`, `units.mjs`), `pnpm design:lint` and the edit
-guard (`packages/kit-*/**` is its package tier), and `.rocketflare.json` (`packages/kit-*/**` is
+guard (`packages/kit-*/**` is its package tier), and `packages/kit-tools/kit.json` (`packages/kit-*/**` is
 core). The app alias is refused twice: `packageBoundaryPlugin` in `vite.config.ts` and
 `vitest.config.ts` fails a package file importing it, at build and in tests, and each package
 typechecks on its own in the gate (`pnpm -r typecheck`): `packages/kit-tools/tests/config/package-typecheck.test.ts`
@@ -558,7 +577,7 @@ tool.
 ### <a name="kit-ledger"></a> The ledger (`pnpm kit:ledger`)
 
 Kit-repository-only (plan `docs/plans/hybrid-kit-1-0-step-8.md` §1, "As built").
-`docs/ledger/<package>.json` holds one row per export of each kit package's entries: its key
+`packages/kit-tools/ledger/<package>.json` holds one row per export of each kit package's entries: its key
 `<package>/<subpath>#<name>` (the subpath the name is imported from, never the file), its kind, its tier (`public` or `kit-internal`), a 12-hex hash of its shape,
 the kit types it names (`refs`), and `deprecated` where the declaration carries a `@deprecated`
 tag. Which modules are entries, and their tiers, is the boundary map's lists (`PACKAGE_ENTRIES`,
@@ -590,7 +609,7 @@ says what a hash sees and cannot see).
   release that ships a ledger there is no baseline, and nothing is enforced.
 - A plugin is checked against these files by name (`packages/kit-tools/src/plugins/internal/kit-names.mjs`
   reads the public rows): `pnpm plugin add|upgrade|check|list` and `kit:upgrade`'s plugin items
-  read the copy's own `docs/ledger/`, so a name a release removes is found in an app as here
+  read the copy's own `packages/kit-tools/ledger/`, so a name a release removes is found in an app as here
   (`docs/KIT-API.md`). There is no per-member hash in a plugin's manifest and no separate API
   table: the gate's typecheck is the proof of a signature.
 
@@ -613,7 +632,7 @@ package lists in `scripts/lib/kit-packages.mjs`, before the commit:
    of date (`scripts/kit-regen.mjs`):
    1. the reviewed tree (`docs/plans/hybrid-kit-1-0-phase-b1-tree.md`) and each package's
       `exports`, from the layout and the lists (`node scripts/codemod/layout.mjs --write`);
-   2. the ledger, `docs/ledger/*.json` (`pnpm kit:ledger`);
+   2. the ledger, `packages/kit-tools/ledger/*.json` (`pnpm kit:ledger`);
    3. the plugin API, `docs/plugin-surface.json` and `docs/plugin-api.md`
       (`node packages/kit-tools/bin/plugin-api-doc.mjs`);
    4. the reference plugin's `plugin.json` `uses` (`pnpm plugin export example-feature --in-place`);
@@ -648,7 +667,7 @@ What an app may rely on is written for app authors in `docs/KIT-API.md`; this is
 side. Every rule below runs in the kit repository only.
 
 **Adding, changing or removing a public name.** Change the source, run `pnpm kit:regen`, and
-commit the regenerated `docs/ledger/*.json` (and whatever else it wrote) with the change. Then:
+commit the regenerated `packages/kit-tools/ledger/*.json` (and whatever else it wrote) with the change. Then:
 
 - **Added** (a new export of a public module, or a module moved from kit-internal to public):
   nothing to declare.
@@ -710,7 +729,7 @@ hand-merge one: resolve the source, run the command, commit what it writes. The 
 | File | Command |
 |---|---|
 | `docs/plans/hybrid-kit-1-0-phase-b1-tree.md`, `packages/kit-*/package.json` (`exports`) | `node scripts/codemod/layout.mjs --write` |
-| `docs/ledger/<package>.json` | `pnpm kit:ledger` |
+| `packages/kit-tools/ledger/<package>.json` | `pnpm kit:ledger` |
 | `docs/plugin-surface.json`, `docs/plugin-api.md` | `node packages/kit-tools/bin/plugin-api-doc.mjs` |
 | `packages/plugin-example-feature/plugin.json` (`uses`) | `pnpm plugin export example-feature --in-place` |
 | `packages/kit-tools/release.json` | `pnpm kit:manifest`, last |
@@ -726,7 +745,7 @@ hand-merge one: resolve the source, run the command, commit what it writes. The 
 promises, the names or route module it `offers`, its caller packages and status). Write the suite
 in `packages/kit-testkit/src/conformance/` as a function of the implementation, wrapped in
 `conformance('<id>', title, body)` from the test kit's `conformance/index.ts`; it reaches only the neutral
-interface it proves (`packages/kit-testkit/tests/config/platform-conformance-imports.test.ts`
+interface it proves (`apps/web/tests/kit-only/platform/platform-conformance-imports.test.ts`
 holds the platform suites to that). Add a run file that hands it each implementation: `tests/config/` for a platform
 capability (the Cloudflare one and the in-memory fake), `tests/api/` for one that needs the app
 and the database. `pnpm kit:boundaries` then reports it covered. A contract with callers and no
@@ -794,7 +813,8 @@ seams), both `kitOnly`.
 - **What plant writes.** A branch `replant/<version>` from the copy's `main`, checked out in a
   new worktree beside the copy (`<copy>-replant`, or `--worktree`), and commits on that branch:
   `plant` (the release's tree, checked against its `release.json`, renamed by the release's own
-  rename with the names in the copy's provenance file, formatted, the lock as born, and
+  rename with the names in the copy's provenance file, formatted (a release before 1.6 also
+  writes its lock), and
   `.rocketflare.json` given the release commit and `replanted: { from, at, legacyRole }`), then
   `install` and `examples`. The copy's HEAD, index, working tree and existing refs are never
   written, nothing is pushed, and the only remote read is the kit's (`--kit <url>` mirrors it into

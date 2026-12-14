@@ -12,6 +12,9 @@
  *   context, tools, observed answer, feedback) and from a run — admin+ only;
  * - spans recorded inside `withEvalScope` carry `rocketflare.eval=true`, and only those.
  */
+
+import { loadConfig } from '@kit-app/config'
+import { agentRunEvents, agentRuns, aiFeedback, aiSpans } from '@kit-app/db/schema'
 import { conversations, messages } from '@rocketflare/kit-ai/schema'
 import {
   evalExportResponseSchema,
@@ -36,8 +39,6 @@ import { FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agent
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { agentRunEvents, agentRuns, aiFeedback, aiSpans } from '@/db/schema'
 
 const db = setupTestDatabase()
 const cfg = loadConfig(createTestEnv())

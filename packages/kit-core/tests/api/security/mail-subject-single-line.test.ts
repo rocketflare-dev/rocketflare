@@ -1,5 +1,8 @@
 /** A mail subject is one line, for a new organisation name and for one stored before the rule. */
 
+import { loadConfig } from '@kit-app/config'
+import { tenants } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import {
   createTestEnv,
   RecordingSendEmail,
@@ -16,9 +19,6 @@ import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import { tenants } from '@/db/schema'
-import { kit } from '@/kit'
 import { processJobsBatch } from '../../../src/jobs/internal/consumer'
 import type { Logger } from '../../../src/observability/logger'
 

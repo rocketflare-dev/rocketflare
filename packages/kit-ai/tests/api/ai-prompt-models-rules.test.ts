@@ -12,6 +12,9 @@
  * - each write records its activity row through the caller's `defer`, never inline.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { activityEvents, agentModels, aiConfigs } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import type { Database } from '@rocketflare/kit-core/db/client'
 import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
 import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
@@ -26,9 +29,6 @@ import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { activityEvents, agentModels, aiConfigs } from '@/db/schema'
-import { kit } from '@/kit'
 import {
   assignAgentModelAs,
   listAgentModelsAs,

@@ -6,6 +6,10 @@
  * never the features of another organisation the creator happens to have selected.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { accessRequests, tenants } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
+import { contracts } from '@kit-app/shared/contracts'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestGlobalAdmin,
@@ -16,12 +20,8 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { RecordingJobsQueue } from '@rocketflare/kit-testkit/fixtures/platform'
-import { contracts } from '@rocketflare/shared/contracts'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import { accessRequests, tenants } from '@/db/schema'
-import { kit } from '@/kit'
 import { decideAccessRequest } from '../../../src/admin/internal/admin'
 import { tenantFeatures } from '../../../src/features/internal/features'
 import { onNoTenant } from '../../../src/identity/admission'
