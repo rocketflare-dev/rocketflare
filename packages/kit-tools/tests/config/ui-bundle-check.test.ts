@@ -6,7 +6,7 @@
  * shared library, the start-up and view ceilings with an installed plugin's share left out, and
  * nothing misplaced at start (a lazy-only module, a plugin's module in the entry).
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -34,6 +34,8 @@ interface Report {
   }
   chunks?: FixtureChunk[]
   modules?: Record<string, { importers?: string[]; imports?: string[]; dynamicImports?: string[] }>
+  /** The theme names the build read (`uiBuildReport`); `null`, none found. */
+  themes?: string[] | null
 }
 
 const LIBERAL = { startUp: { files: 100, jsGzipBytes: 10_000_000 }, views: {} }
@@ -91,6 +93,7 @@ function build(entry: string, chunks: Record<string, string>, report: Report | n
       ...c,
     })),
     modules: report.modules ?? {},
+    ...(report.themes !== undefined && { themes: report.themes }),
   }
   writeFileSync(path.join(root, 'ui-build.json'), JSON.stringify(full))
   return dist
@@ -184,6 +187,41 @@ describe('check-ui-bundle: the build report', () => {
       { chunks: [{ file: 'assets/index-Old0.js', isEntry: true }] }
     )
     expect(checkUiBundle(stale)).toEqual([expect.stringMatching(/is not the report of this build/)])
+  })
+})
+
+describe('check-ui-bundle: the theme list on the built index.html', () => {
+  /** A build whose report read `themes`, its page's `<html>` carrying `attributes`. */
+  const themed = (themes: string[] | null, attributes: string) => {
+    const dist = build('index-Entry1.js', { 'index-Entry1.js': 'shell' }, { themes })
+    const file = path.join(dist, 'index.html')
+    writeFileSync(file, readFileSync(file, 'utf8').replace('<html>', `<html${attributes}>`))
+    return dist
+  }
+  const LIST =
+    ' data-theme="acme-day" data-themes="acme-day acme-night" data-theme-dark="acme-night"'
+
+  it('holds when the page carries the list the build read', () => {
+    expect(checkUiBundle(themed(['acme-day', 'acme-night'], LIST))).toEqual([])
+  })
+
+  it('fails in the kit when the page carries none, or another list', () => {
+    expect(checkUiBundle(themed(['acme-day', 'acme-night'], ''))).toEqual([
+      expect.stringMatching(/^the built index\.html carries no theme list/),
+    ])
+    expect(checkUiBundle(themed(['acme-day', 'acme-night', 'acme-contrast'], LIST))).toEqual([
+      expect.stringMatching(/carries the themes acme-day acme-night, not/),
+    ])
+  })
+
+  it('only warns in an app (budget: warn), and when the build found no list', () => {
+    const warnings: string[] = []
+    expect(checkUiBundle(themed(['acme-day'], ''), { budget: 'warn', warnings })).toEqual([])
+    expect(checkUiBundle(themed(null, ''), { budget: 'warn', warnings })).toEqual([])
+    expect(warnings).toEqual([
+      expect.stringMatching(/^the built index\.html carries no theme list/),
+      expect.stringMatching(/^the build found no theme list \(src\/ui\/themes\.ts\)/),
+    ])
   })
 })
 

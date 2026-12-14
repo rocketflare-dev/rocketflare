@@ -6,7 +6,8 @@
  *
  * App-owned: it names the app's units (`units/ui.ts`: the installed plugins, then the app's
  * domains), its nav (`./nav`), its core quick links and settings tabs, its brand (`./brand`: the
- * name, the mark, the sign-in panel's drawing, the dev accounts' domain) and its contracts (the
+ * name, the mark, the sign-in panel's drawing, the dev accounts' domain), its themes (`./themes`)
+ * and its contracts (the
  * closed agent, flag and realtime sets, read through `useContracts()`). Eager, in the main bundle:
  * it must import no page — the two `pages/` modules here are data.
  */
@@ -18,6 +19,7 @@ import { brand } from './brand'
 import { NAV } from './nav'
 import { CORE_QUICK_LINKS } from './pages/home-links'
 import { CORE_SETTINGS_TABS, SETTINGS_PAGE_GUARD } from './pages/settings/tabs'
+import { themes } from './themes'
 
 export const kitUi = createKitUi({
   units: uiUnits,
@@ -26,4 +28,5 @@ export const kitUi = createKitUi({
   settings: { guard: SETTINGS_PAGE_GUARD, tabs: CORE_SETTINGS_TABS },
   brand,
   contracts,
+  themes,
 })

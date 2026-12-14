@@ -20,8 +20,8 @@ import {
   splitFindings,
   UI_ROOTS,
 } from '../src/design/ui-lint.mjs'
+import { checkSeverity } from '../src/repository/kit-repository.mjs'
 import { isEntry } from '../src/repository/repo-paths.mjs'
-import { isKitRepository, readKitManifest } from '../src/upgrade/release-manifest.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 
@@ -63,7 +63,7 @@ export function lintFiles(root, files) {
 /**
  * The command over the repository at `root`: writes its report with `write` and returns the exit
  * code. This is the one switch between failing and warning, for every rule: in the kit repository
- * (`isKitRepository`) a ban fails (exit 1); in an app each ban prints as a `⚠` warning and the
+ * (`checkSeverity('kit-choice')`) a ban fails (exit 1); in an app each ban prints as a `⚠` warning and the
  * command exits 0, because the look is the app's to choose.
  */
 export function designLint(root, argv, write) {
@@ -73,7 +73,7 @@ export function designLint(root, argv, write) {
     write('usage: pnpm design:lint [path…] [--json]\n')
     return 0
   }
-  const strict = isKitRepository(readKitManifest(root))
+  const strict = checkSeverity('kit-choice', root) === 'fail'
   const files = lintedFiles(root, args)
   const { bans, reflexes } = lintFiles(root, files)
   const code = strict && bans.length > 0 ? 1 : 0

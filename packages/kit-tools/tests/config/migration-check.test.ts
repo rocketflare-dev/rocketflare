@@ -4,7 +4,8 @@
  * plain-words report of the migration Postgres refused — drizzle-kit once wrote a composite
  * FOREIGN KEY before the UNIQUE it needed, and the failure surfaced only when it was applied —
  * and the static order check for a generated column read before its input column is added; and,
- * before drizzle-kit runs at all, two schema objects with one SQL name.
+ * before drizzle-kit runs at all, two schema objects with one SQL name; and, after it, a run that
+ * wrote nothing because it had a question and no terminal to ask it on.
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -18,6 +19,7 @@ import {
   newMigrationFiles,
   scratchCheckRefusal,
   scratchDatabaseName,
+  unansweredGenerate,
   withDatabase,
 } from '../../src/database/migration-check'
 
@@ -226,5 +228,36 @@ describe('droppedIndexIssues', () => {
         exports: ['analyticsPageGroups', 'exampleNotes', 'notesAlias'],
       },
     ])
+  })
+})
+
+describe('unansweredGenerate', () => {
+  const NO_TTY =
+    'Error: Interactive prompts require a TTY terminal (process.stdin.isTTY or process.stdout.isTTY is false).'
+
+  it('names a run that wrote nothing because drizzle-kit could not ask its question', () => {
+    const why = unansweredGenerate({ added: [], output: `Reading config file\n${NO_TTY}\n` })
+    expect(why).toMatch(/wrote no migration/)
+    expect(why).toMatch(/terminal/)
+    expect(why).toMatch(/pnpm db:generate/)
+  })
+
+  it('names a run that wrote nothing and did not say the schema is unchanged', () => {
+    expect(unansweredGenerate({ added: [], output: 'Reading config file\n' })).toMatch(
+      /wrote no migration/
+    )
+  })
+
+  it('passes a run that found nothing to migrate', () => {
+    expect(
+      unansweredGenerate({
+        added: [],
+        output: 'No schema changes, nothing to migrate \u{1F634}\n',
+      })
+    ).toBeNull()
+  })
+
+  it('passes a run that wrote a migration', () => {
+    expect(unansweredGenerate({ added: ['0042_x.sql'], output: '' })).toBeNull()
   })
 })

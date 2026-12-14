@@ -11,9 +11,9 @@
  *   so the guard refuses and names the command (`regenerate`) instead.
  * - `package`: the kit's packages (`packages/kit-*`, and installed plugins' `packages/plugin-*`),
  *   every file, their `CLAUDE.md` and `README.md` included. An app may edit them: the first edit
- *   to a path in a session is paused once with a note (the seam that usually fits, `SEAM_ADVICE`;
- *   that an upgrade merges the edit; the command that runs the package's tests), and the retry
- *   goes through. Silent for a plugin package the app wrote itself (no release manifest, no lock
+ *   to a path in a session goes through with a note beside it, never a refusal (the seam that
+ *   usually fits, `SEAM_ADVICE`; that an upgrade merges the edit; the command that runs the
+ *   package's tests). Silent for a plugin package the app wrote itself (no release manifest, no lock
  *   row: `classifyPluginFolders`).
  * - `open`: no friction: the examples, Home and its registries, the theme tokens and the logo,
  *   the Login image, the design docs, the app's guidance, and anything that is the app's own.
@@ -267,14 +267,6 @@ export const GUARD_RULES = [
     why: 'A route the kit ships; a later kit release changes it in place.',
     instead:
       "A new route: a plugin's `ServerPlugin.mounts` (`[prefix, router, middleware?]`), or an app's own `api/routes/<feature>.ts` plus one mount line in `api/index.ts` (docs/ADAPTING.md §3). Extra behaviour on a kit route usually belongs in a service, a tool (`ServerPlugin.tools`) or a hook (`ServerPlugin.hooks`) rather than in the route file.",
-  },
-  {
-    id: 'config-tests',
-    tier: 'steer',
-    paths: ['apps/web/tests/config/**'],
-    why: 'The invariants the kit holds itself to (isolation, the driver seam, bundle rules).',
-    instead:
-      'There is no seam: add a test file of your own. A config test that fails after your change usually means the change belongs behind a seam, not that the test is wrong.',
   },
 ]
 

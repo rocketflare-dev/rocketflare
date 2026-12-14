@@ -4,7 +4,8 @@
  * for `invited@example.test`, one API key printed ONCE on a line labelled `api key:` (only its hash
  * is stored; both it and the invite link are labelled as local demo values) and a global
  * admin `admin@<devAccountDomain>` (`src/brand.ts`; `admin@rocketflare.local` in the kit) — the
- * accounts the login page's quick-login buttons show, `devAccounts(domain)`. `TENANCY_MODE=single`:
+ * accounts the login page's quick-login buttons show, `brandDevAccounts(BRAND)` (with the brand's
+ * `devAccountsExtra`, one per role the app adds). `TENANCY_MODE=single`:
  * the single tenant is named after `APP_NAME` (else the brand's name) with slug `default` instead. Node-only script; the Worker never imports it.
  *
  * `pnpm seed --demo` (or `SEED_DEMO=1`) additionally fills the workspace with a realistic picture
@@ -24,7 +25,7 @@
 
 import { getScriptDatabase } from '@rocketflare/kit-core/db/client'
 import { runSeed } from '@rocketflare/kit-tools/seed/seed'
-import { devAccounts } from '@rocketflare/kit-ui/components/identity/dev-accounts'
+import { brandDevAccounts } from '@rocketflare/kit-ui/components/identity/dev-accounts'
 import {
   researchTopicInputSchema,
   researchTopicOutputSchema,
@@ -57,5 +58,5 @@ void runSeed({
   },
   appName: BRAND.name,
   appSlug: BRAND.slug,
-  devAccounts: devAccounts(BRAND.devAccountDomain),
+  devAccounts: brandDevAccounts(BRAND),
 })

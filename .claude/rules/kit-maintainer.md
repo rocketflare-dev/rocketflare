@@ -12,6 +12,49 @@ Text about a tool or step that only the kit has belongs here, in `CONTRIBUTING.m
 text about a tool it does not have tells its agent to run something that is not there. `tests/kit-only/kit-only-mentions.test.ts`
 fails on a new mention; the fix is to move the text, not to add to its allowlist.
 
+## What the kit may assert in an app
+
+The kit proves the kit; an app's gate asserts only what the app's own choices can break. Before
+adding a check that runs in an app, name the app choice that would fail it. If you cannot, the
+check is kit-only.
+
+- **Harm fails everywhere**: tenant isolation and RLS, the unscoped allow-list, instance checks,
+  route and role conformance, Node APIs, global scope, job payload ids, tool egress and
+  governance, secrets, binding parity, tenant cascade, real platform limits.
+- **Opinion warns in an app** and fails only here: a kit-chosen number (bundle ceilings, chunk
+  discipline), the look (design lint, contrast floors), unit boundaries between the app's own
+  domains (plugins and the kit still fail), shared-imports, thin routes and pages, single-copy,
+  naming conventions, uuid/timestamptz on app tables, the module registry. The driver seam fails
+  only where the app runs more than one driver.
+- One switch decides it: `isKitRepository` and `checkSeverity` in
+  `packages/kit-tools/src/repository/kit-repository.mjs`. Never read `.rocketflare.json` `app`
+  inline (`tests/kit-only/kit-switch.test.ts` fails on it).
+- Every failure in the field over a legitimate app choice joins the divergent-copy recipe
+  (`scripts/lib/divergent-recipe.mjs`) in the commit that fixes it. `pnpm kit:divergent` makes a
+  copy that takes every choice in it and requires its own `pnpm gate` green and each expected
+  `⚠ [kit-check] <id>` line printed; a failure there is a kit defect (warn in an app, read the
+  app's own value, or move the pin kit-only), never a recipe edit. A choice that needs a seam the
+  kit lacks is recorded `blocked: '<missing seam>'`, never faked by editing the kit. It is not a
+  CI job: `kit:release` runs it before every tag (`--skip-divergent <reason>` is the loud escape),
+  `pnpm ci:local --divergent` on demand (`CONTRIBUTING.md`, "The divergent copy").
+- Harm suites run as kit checks, the always tier (`packages/kit-testkit/checks/<kind>/`,
+  CONCEPTS §13.6): their bodies live in the kit packages, their app inputs and exemptions (each
+  with a reason) in the app's own `apps/web/src/kit-checks.ts`, and an app's edit to one is a
+  `⚠` line on every run, never a block. The driver and config checks are in; how a later one
+  joins is `docs/plans/kit-1-6-testing-scope.md` §6. An opinion check goes through `kitChoice`; a
+  pin of the kit's own scaffold goes to `apps/web/tests/kit-only/`.
+- A package's own tests (`packages/<id>/tests/`) never run in an app's gate, an edited package's
+  included (`gate/test-tiers.mjs`): `pnpm test --kit <id>` asks for them, `/rf-upgrade` runs them
+  after a release is merged into an edit (the plan's `package-tests` items), and a failure there
+  is judged, never a gate failure. Here every package's run.
+
+The config and api checks joined the always tier (`checks/config/`, `checks/api/`). An app
+receives no test of the kit's scaffold: the kit's tests of its own routes, pages and assembly are
+kit-only (`apps/web/tests/kit-only/{api,ui,config}/`, projects `kit-only-api`, `kit-only-ui`,
+`kit-only-ui-isolated`, `kit-only`). `apps/web/tests/kit-only/app-tests-scope.test.ts` fails any
+test file under `apps/*/tests/` that is not an example surface's: a new kit test goes kit-only, to
+a package's `tests/`, or (an app choice can fail it) to the always tier.
+
 ## Guidance in the kit repository
 
 The kit's guidance is every `KIT.md` and `.claude/rules/kit/`: edit those. Each `CLAUDE.md` beside
@@ -138,9 +181,11 @@ hand-merge it: take either side, finish the merge of the sources, and run `pnpm 
 
 ## Package tests run in copies
 
-A test under `packages/<id>/tests/` runs in any app that asks for it (`TEST_KIT_PACKAGES=<id>`), so
+A test under `packages/<id>/tests/` runs in any app that asks for it (`pnpm test --kit <id>`; an
+app's gate never collects one, an edited package's included), so
 it asserts the checkout's own facts (its test ports from its compose file, its `replanted`
-record, its units, its package files as the app edited them), never the kit repository's. A
+record, its units, its package files as the app edited them), never the kit repository's. (A
+kit-owned fixture app for package tests is 1.7: until then they read the checkout.) A
 claim only the kit holds (the default ports, the kit's own tree, its exact makeup) goes in
 `apps/web/tests/kit-only/`; there is no per-test kit-only switch. kit.yml's `exit` job proves it:
 a renamed copy with moved test ports, an own-code folder, a replant record and an edited kit-core

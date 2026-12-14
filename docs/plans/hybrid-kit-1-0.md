@@ -1453,10 +1453,64 @@ plugin out of an app for reuse is *export*.
 
 ## 22. Progress
 
-Updated 2026-12-07. This section is the handover: read "Where the work is" and
-`hybrid-kit-1-0-finish.md` (what is left, in order) first when picking the work up. The dated
-entries further down are the record of how each slice was built; where an older paragraph and
-these disagree, these are right.
+Updated 2026-12-13. This section is the handover: read "Kit 1.6" below first, then "Where the
+work is" and `hybrid-kit-1-0-finish.md` for the 1.0 history. The dated entries further down are
+the record of how each slice was built; where an older paragraph and these disagree, these are
+right.
+
+### Kit 1.6: what an app's gate may assert (integration branch `kit/1.6`, 2026-12-13)
+
+The plan and each slice's "as built" note: `kit-1-6-testing-scope.md`. The rule behind every row:
+name the app choice that would fail the check; none means it is the kit's (kit-only or a package
+test), harm fails in an app, opinion warns.
+
+**Landed on `kit/1.6`** (about a dozen slices, merged and verified together):
+
+- **One kit/app switch with a severity**: `isKitRepository` and `checkSeverity(kind)` in
+  `packages/kit-tools/src/repository/kit-repository.mjs`; harm and real limits fail everywhere, a
+  kit choice fails in the kit and prints `⚠ [kit-check] <id>` in an app. Whole-tree scans take a
+  time limit that grows with the tree (F94).
+- **The always tier**: kit checks in `packages/kit-testkit/checks/{api,config,driver}` (7, 26, 3
+  files) run in every app with no file of the app's; the app's exemptions are
+  `apps/web/src/kit-checks.ts` keys, each with its reason. The driver seam is harm only where an
+  app runs two drivers. The platform suites are kit-only unless an app builds its own platform.
+- **Scaffold tests are kit-only**: a fresh copy's `apps/*/tests/` holds the harness and the
+  examples' tests (`tests/kit-only/app-tests-scope.test.ts`).
+- **Package tests leave an app's gate**, an edited package's included: `pnpm test --kit
+  <folder>|all` runs them on request; the guard notes a package edit and never refuses it;
+  `kit:upgrade` lists `package-tests` items, gives every moved test its why
+  (`moved-tests.mjs`) and carries a kept copy's exemptions into `kit-checks.ts`.
+- **`pnpm kit:divergent`** (`scripts/divergent.mjs`, recipe in `scripts/lib/divergent-recipe.mjs`):
+  one copy taking every legitimate app choice must gate green; `kit:release` runs it. Blocked:
+  `agents-removed` only.
+- **Seams the field asked for**: the theme list (`createKitUi({ themes })`), `shell: { sideNav:
+  false }`, `cspSources`, confinable kit routes, dev accounts for an app's roles,
+  `TENANT_ADMIN_EMAILS`, `allowedEmailDomains` on `/auth/methods`, `AuthBrand`, nav `badgeLabel`,
+  chat cards' `ChatCardContext`, chat Markdown app links, chat tool labels, `AgentForm` types,
+  optional `SeedApp.exampleAgents`, `db:generate` failing without a terminal, and the upgrader
+  making anchored porting-note steps and holding a merge that exports a name twice (F95, F98).
+- **The actor rule** names the five exemptions 1.4.0's notification and knowledge reads needed.
+
+**Verified on the merged head** (2026-12-13): `kit:regen --check`, `kit:boundaries`,
+`release-check --unreleased`, the full gate, `kit:divergent` (green, only `agents-removed`
+blocked) and `ci:local` (every job green after the UI start-up ceiling went to 202 500: the
+merged seams measured 201 846 with the CI plugins). Next on 1.6: the owner's review, then `pnpm kit:release 1.6.0`, then the
+apps' upgrade plans.
+
+**Next, 1.7:**
+
+- **No lock**: retire `.rocketflare.lock.json` (its design is 1.7's first decision: what replaces
+  the scaffold hashes and the `held` records).
+- **Scaffold merge-or-suggest**: an upgrade merges a scaffold file the app changed where the merge
+  is clean and suggests the kit's diff where it is not, instead of leaving every changed file to
+  be carried by hand.
+- **Package tests kit-only and fetched**: an app holds no package tests; `pnpm test --kit` fetches
+  the release's and runs them over a kit-owned fixture app
+  (`packages/kit-testkit/src/fixtures/kit-app/`, `kit-1-6-testing-scope.md` §2c: own barrels,
+  own migrations and database), so they stop reading the checkout.
+- **`agents-removable`** needs the agents unit split into governance (routes, tables, the
+  Workflow) and runtime before `pnpm examples remove feature-agents` can exist; until then the
+  divergent recipe's `agents-removed` stays blocked.
 
 ### The model changed on 2026-12-05: no sealing
 

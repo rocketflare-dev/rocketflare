@@ -21,14 +21,17 @@
  * adds arrives; one it removes goes, file by file, keeping what the app changed.
  *
  * **Scaffold** (every other file the release ships, less what `isScaffoldPath` and the release's
- * `kitOnly` leave out). A file is untouched when its bytes still hash as the lock recorded (as born,
- * or as the last upgrade wrote it). It is the kit's file when, besides, the base release's file
- * rendered into the app (the rename's translation and its per-file edits, then the app's formatter)
- * gives those same bytes: that is the file the rename made. Then, and only then, the target's file
- * rendered the same way replaces it. A file the app changed is left alone and the kit's diff,
- * rendered into the app's names, is written beside the report; so is a file the rename wrote
- * itself (`brand.ts`, `SECURITY.md`, a root `package.json` the app has numbered): untouched, but not
- * the kit's. A file the app deleted stays deleted. A file new in the target is added, unless it
+ * `kitOnly` leave out). A file is the kit's when the base release's file rendered into the app (the
+ * rename's translation and its per-file edits, then the app's formatter) gives its bytes: that is
+ * the file the rename (or the last upgrade) made, whatever hash the lock holds for it. Then, and
+ * only then, the target's file rendered the same way replaces it. A file that already is the
+ * target's, rendered, is current: nothing to write, no item. Either way the lock's hash is written
+ * again, so a hash recorded at an older release does not outlive the upgrade. The lock's hash
+ * (as born, or as the last upgrade wrote it) still says a file is untouched where it is not the
+ * kit's: a file the rename wrote itself (`brand.ts`, `SECURITY.md`, a root `package.json` the app
+ * has numbered) is untouched, but not the kit's. A file the app changed is left alone and the
+ * kit's diff, rendered into the app's names, is written beside the report; so is a file the rename
+ * wrote itself. A file the app deleted stays deleted. A file new in the target is added, unless it
  * belongs to an example or feature the app removed, or the app has a file of its own there.
  *
  * Scaffold is never merged: a file is replaced whole or left alone. Package files are.
@@ -50,11 +53,13 @@ import {
 import path from 'node:path'
 import {
   BIOME_CONFIG,
+  kitTestsCommand,
   TYPECHECK_PROGRAMS,
   testTiers,
   writtenFormEdits,
 } from '../gate/test-tiers.mjs'
 import { formatJson } from '../repository/json-format.mjs'
+import { isKitRepository } from '../repository/kit-repository.mjs'
 import { repoPathProblem } from '../repository/repo-paths.mjs'
 import {
   applyReplacements,
@@ -63,6 +68,7 @@ import {
   isExcluded,
   KIT,
 } from '../setup/internal/rename-lib.mjs'
+import { ANCHORED_EDITS } from './anchored-edits.mjs'
 import { skillAdditionsFor } from './guidance-split.mjs'
 import {
   APP_OWNED_PATHS,
@@ -74,6 +80,13 @@ import {
   stripKitOnlyHooks,
   stripKitOnlyWiring,
 } from './internal/upgrade-lib.mjs'
+import {
+  KIT_CHECKS_FILE,
+  movedTest,
+  movedTestWhy,
+  ownExemptions,
+  withKitChecks,
+} from './moved-tests.mjs'
 import { decidePackageFiles } from './package-merge.mjs'
 import { comparePluginWithKit } from './plugin-compat.mjs'
 import {
@@ -293,7 +306,7 @@ function renderAll(entries, side, format, label) {
 export function appState(root) {
   const kitManifest = readKitManifest(root)
   if (!kitManifest) return { error: `${KIT_MANIFEST} is missing or unreadable` }
-  if (kitManifest.app == null) {
+  if (isKitRepository(kitManifest)) {
     return {
       error:
         'this is the kit repository (`.rocketflare.json` `app` is null): it has nothing to upgrade',
@@ -369,6 +382,8 @@ export function planUpgrade(input) {
       keptRemovedByKit: [],
       appFileThere: [],
       heldBaseMissing: [],
+      // Clean merges checked by line count alone (`./package-merge.mjs` `mergeBreaks`), and why.
+      lineCountOnly: [],
       warnings: [],
     },
     // The lock's `held` as the upgrade leaves it: each package file the app keeps against a
@@ -387,7 +402,14 @@ export function planUpgrade(input) {
       skippedSurface: [],
       appFileThere: [],
       keptRemovedByKit: [],
+      // Porting-note steps the upgrade made in a file it leaves to the app (`./anchored-edits.mjs`).
+      patched: [],
     },
+    // Each anchored edit this upgrade crosses: done (`settled`) or left to a person, per file.
+    anchoredEdits: [],
+    // A moved test's exemptions carried into the app's `kit-checks.ts` (`./moved-tests.mjs`), and
+    // those it could not read, for a person: listed first among the items.
+    kitChecks: { moved: [], byHand: [] },
     manifestKeys: { updated: [], kept: [] },
     regenerated: [],
     dependencies: { packages: [], packageJson: [] },
@@ -502,6 +524,7 @@ export function planUpgrade(input) {
     seen,
     pluginIds,
   })
+  planAnchoredEdits(plan, { root, base, target })
   planRunsCode(plan, seen)
   planManifest(plan, { base, target, kitManifest, today })
   planReport(plan, { root, base, target })
@@ -848,6 +871,7 @@ function planPackages(
     plan.packages.keptRemovedByKit.push(...tag(decided.keptRemovedByKit))
     plan.packages.appFileThere.push(...tag(decided.appFileThere))
     plan.packages.heldBaseMissing.push(...tag(decided.heldBaseMissing))
+    plan.packages.lineCountOnly.push(...tag(decided.lineCountOnly))
     for (const n of decided.notes)
       plan.packages.warnings.push({ id, warning: `${n.path}: ${n.note}`, details: [] })
     if (!inTarget) {
@@ -917,8 +941,11 @@ function planScaffold(
     const spelled = app ? onDiskPath(root, rel) : null
     const variant = spelled !== null && spelled !== rel ? spelled : null
     const appNorm = app && app.kind !== 'directory' ? normalised(rel, app) : null
-    const untouched = !variant && appNorm != null && scaffold[rel] === hashOf(rel, appNorm)
-    decisions.push({ rel, kitBefore, kitAfter, app, appNorm, untouched, variant })
+    // The lock's hash says untouched; so does the base release's file rendered into the app, below,
+    // whatever the lock says (a hash recorded at an older release goes stale while the file stays
+    // the kit's).
+    const lockSays = !variant && appNorm != null && scaffold[rel] === hashOf(rel, appNorm)
+    decisions.push({ rel, kitBefore, kitAfter, app, appNorm, lockSays, variant })
   }
   // Files the release removes are decided first, so a file new in the release can take the place
   // of one it removes (a rename by case only, a folder that becomes a file).
@@ -934,13 +961,21 @@ function planScaffold(
   }
   const renderedBase = renderAll(needBase, base, format, 'base')
   const renderedTarget = renderAll(needTarget, target, format, 'target')
+  /** The files judged the kit's (the base's or the target's, rendered), whatever the lock said. */
+  const judgedKits = new Set()
 
   for (const d of decisions) {
-    const { rel, kitBefore, kitAfter, appNorm, untouched, variant } = d
+    const { rel, kitBefore, kitAfter, appNorm, lockSays, variant } = d
     let { app } = d
     const before = kitBefore ? renderedBase.get(rel) : null
     const after = kitAfter ? renderedTarget.get(rel) : null
-    const isKits = untouched && before && sameBytes(before.bytes, appNorm.bytes)
+    // The kit's file: the base release's, rendered into the app's names, byte for byte. That is
+    // the record; the lock's hash only stands in when the base cannot be rendered. A file the lock
+    // calls untouched that is not the base's is one the rename wrote itself (`brand.ts`).
+    const isKits =
+      !variant && appNorm != null && before != null && sameBytes(before.bytes, appNorm.bytes)
+    const untouched = lockSays || isKits
+    if (isKits) judgedKits.add(rel)
     // The kit's file before and after, in the app's names, for the files that run code.
     seen.set(rel, {
       before: before?.bytes ?? kitBefore?.bytes ?? null,
@@ -1006,10 +1041,26 @@ function planScaffold(
         write(plan, rel, { kind: 'delete' }, 'scaffold')
         deleting.add(rel)
         delete scaffold[rel]
-        plan.scaffold.removed.push({ path: rel })
+        const why = movedTestWhy(rel, { kept: false })
+        plan.scaffold.removed.push({ path: rel, ...(why && { why }) })
       } else {
-        plan.scaffold.keptRemovedByKit.push({ path: rel, diff: kitDiff() })
+        const why = movedTestWhy(rel, { kept: true })
+        plan.scaffold.keptRemovedByKit.push({ path: rel, diff: kitDiff(), ...(why && { why }) })
       }
+      continue
+    }
+    // Already the release's file, rendered into this app (the app took the change by hand, or its
+    // lock's hash is stale): nothing to write and nothing to carry over; the lock records it.
+    if (
+      app &&
+      !variant &&
+      app.kind !== 'directory' &&
+      after &&
+      sameBytes(app.bytes, after.bytes) &&
+      app.kind === after.kind
+    ) {
+      scaffold[rel] = hashOf(rel, nextNormalised(rel, app))
+      judgedKits.add(rel)
       continue
     }
     // Changed in the target, but rendered into this app the release's file is the base's (a root
@@ -1077,10 +1128,11 @@ function planScaffold(
     write(plan, rel, written, 'scaffold')
     plan.scaffold.replaced.push({ path: rel })
   }
+  planKitChecksMoves(plan, { root, base, target, scaffold })
   const wasUntouched = rel => {
     const app = readEntry(root, rel)
     const appNorm = app && app.kind !== 'directory' ? normalised(rel, app) : null
-    return appNorm != null && lock.scaffold?.[rel] === hashOf(rel, appNorm)
+    return judgedKits.has(rel) || (appNorm != null && lock.scaffold?.[rel] === hashOf(rel, appNorm))
   }
   for (const rel of planTiersForm(plan, { root, target, kitManifest, pluginIds })) {
     // The tool's entries are not the app's change: a file untouched before stays untouched.
@@ -1090,6 +1142,153 @@ function planScaffold(
     }
   }
   return scaffold
+}
+
+/**
+ * The anchored edits (`./anchored-edits.mjs`) of the releases this upgrade crosses, made in the
+ * app's files where their anchors are the kit's lines. A file the plan writes whole already has the
+ * release's change; a file the app lacks, or whose lines differ, leaves the edit to a person. A
+ * scaffold file listed as the app's, whose whole kit change the edits make (the base release's file
+ * edited is the release's), is no longer listed: nothing is left to carry over.
+ */
+function planAnchoredEdits(plan, { root, base, target }) {
+  const recut = base.version === target.version
+  const crossed = ANCHORED_EDITS.filter(e => {
+    const after = compareVersions(e.version, base.version)
+    return (recut ? after >= 0 : after > 0) && compareVersions(e.version, target.version) <= 0
+  })
+  if (crossed.length === 0) return
+  const written = rel => plan.writes.find(w => w.path === rel && w.kind !== 'delete')
+  const textAfter = rel => {
+    const w = written(rel)
+    if (w) return w.bytes ? w.bytes.toString('utf8') : null
+    const e = readEntry(root, rel)
+    return e && e.kind !== 'directory' && e.kind !== 'symlink' ? e.bytes.toString('utf8') : null
+  }
+  const appPrompts = /\bexport\s+const\s+appPrompts\b/.test(
+    textAfter('apps/web/src/app-prompts.ts') ?? ''
+  )
+  const edited = new Map()
+  for (const edit of crossed) {
+    const files = []
+    for (const rel of edit.files) {
+      if (written(rel) && !edited.has(rel)) {
+        files.push({ path: rel, state: 'taken' })
+        continue
+      }
+      const entry = readEntry(root, rel)
+      if (!entry || entry.kind === 'directory' || entry.kind === 'symlink') {
+        files.push({ path: rel, state: 'differs', why: 'the app has no such file' })
+        continue
+      }
+      const text = edited.get(rel)?.text ?? entry.bytes.toString('utf8')
+      const r = edit.apply(text, { appPrompts })
+      if (r.state === 'applied') {
+        edited.set(rel, { text: r.text, kind: entry.kind })
+        plan.scaffold.patched.push({
+          path: rel,
+          version: edit.version,
+          edit: edit.id,
+          what: edit.what,
+        })
+      }
+      files.push({ path: rel, state: r.state, ...(r.why ? { why: r.why } : {}) })
+    }
+    plan.anchoredEdits.push({
+      id: edit.id,
+      version: edit.version,
+      what: edit.what,
+      settled: files.every(f => f.state !== 'differs'),
+      files,
+    })
+  }
+  for (const [rel, { text, kind }] of edited) {
+    write(plan, rel, { kind, bytes: Buffer.from(text, 'utf8') }, 'patched')
+    // The kit's whole change to the file, made by the edits: nothing left to carry by hand.
+    const before = readEntry(base.dir, rel)
+    const after = readEntry(target.dir, rel)
+    if (!before || !after) continue
+    let kitText = before.bytes.toString('utf8')
+    for (const edit of crossed.filter(e => e.files.includes(rel))) {
+      const r = edit.apply(kitText, { appPrompts: true })
+      if (r.state === 'applied') kitText = r.text
+    }
+    if (kitText !== after.bytes.toString('utf8')) continue
+    for (const cls of ['changedByApp', 'ownSinceBirth']) {
+      const gone = plan.scaffold[cls].filter(f => f.path === rel)
+      if (gone.length === 0) continue
+      plan.scaffold[cls] = plan.scaffold[cls].filter(f => f.path !== rel)
+      const diffs = new Set(gone.map(f => f.diff))
+      plan.diffs = plan.diffs.filter(d => !diffs.has(d.path))
+    }
+  }
+}
+
+/**
+ * A moved test the app edited and kept (`./moved-tests.mjs`) whose allow-list a kit check now reads
+ * from `kit-checks.ts`: the entries the app added to it (those the base release's file did not
+ * hold) are written into the app's `kit-checks.ts` under the check's key, the release's file when
+ * this upgrade adds it, the app's otherwise. Recorded in `plan.kitChecks`; one it cannot read as
+ * plain entries, a key the release does not know, or a `kit-checks.ts` with nowhere to write is
+ * left for a person (`byHand`). The file then holds the app's entries, so the lock stops calling it
+ * the kit's.
+ */
+function planKitChecksMoves(plan, { root, base, target, scaffold }) {
+  const text = (dir, rel) => {
+    const entry = readEntry(dir, rel)
+    return entry && entry.kind !== 'directory' ? entry.bytes.toString('utf8') : null
+  }
+  const keys = text(target.dir, 'packages/kit-contracts/src/checks.ts') ?? ''
+  const moves = []
+  for (const kept of plan.scaffold.keptRemovedByKit) {
+    const row = movedTest(kept.path)
+    if (!row?.input) continue
+    const appCopy = text(root, kept.path)
+    if (appCopy == null) continue
+    const own = ownExemptions(row, appCopy, text(base.dir, kept.path))
+    if (!own) continue
+    if ('error' in own) {
+      plan.kitChecks.byHand.push({ from: kept.path, key: own.key, why: own.error })
+      continue
+    }
+    if (own.entries.length === 0) continue
+    if (!keys.includes(`'${own.key}'`)) {
+      plan.kitChecks.byHand.push({
+        from: kept.path,
+        key: own.key,
+        why: `release ${target.version} has no \`${own.key}\` key in kit-contracts' checks`,
+      })
+      continue
+    }
+    moves.push({ key: own.key, from: kept.path, entries: own.entries })
+  }
+  if (moves.length === 0) return
+  const planned = plan.writes.find(w => w.path === KIT_CHECKS_FILE && w.kind !== 'delete')
+  const current = planned ? planned.bytes.toString('utf8') : text(root, KIT_CHECKS_FILE)
+  const written =
+    current == null ? { error: `there is no ${KIT_CHECKS_FILE}` } : withKitChecks(current, moves)
+  if ('error' in written) {
+    for (const m of moves)
+      plan.kitChecks.byHand.push({ from: m.from, key: m.key, why: written.error })
+    return
+  }
+  if (planned) planned.bytes = Buffer.from(written.text, 'utf8')
+  else
+    write(
+      plan,
+      KIT_CHECKS_FILE,
+      { kind: 'file', bytes: Buffer.from(written.text, 'utf8') },
+      'scaffold'
+    )
+  delete scaffold[KIT_CHECKS_FILE]
+  for (const m of moves) {
+    plan.kitChecks.moved.push({
+      from: m.from,
+      to: KIT_CHECKS_FILE,
+      key: m.key,
+      entries: m.entries.map(e => e.name),
+    })
+  }
 }
 
 /**
@@ -1339,7 +1538,7 @@ function planReport(plan, { root, base, target }) {
       manual: data.manual === true,
       migrations: Array.isArray(data.migrations) ? data.migrations : [],
       howToApply,
-      steps: noteSteps(howToApply, taken),
+      steps: withAnchoredEdits(noteSteps(howToApply, taken), version, plan.anchoredEdits),
       conflicts: inAppNames(sectionOf(parsed.body, '## Conflicts to expect') ?? '', target.names),
     })
     for (const m of Array.isArray(data.migrations) ? data.migrations : []) {
@@ -1494,7 +1693,38 @@ export function noteSteps(howToApply, taken) {
   })
 }
 
+/**
+ * A note's steps with each one an anchored edit settled marked done (`by: 'edit'`), and each one
+ * an edit could not make left to a person with why (`left`), whatever its paths said.
+ */
+export function withAnchoredEdits(steps, version, edits = []) {
+  const mine = (edits ?? []).filter(e => e.version === version)
+  if (mine.length === 0) return steps
+  const byId = new Map(ANCHORED_EDITS.map(e => [e.id, e]))
+  return steps.map(step => {
+    if (step.state === 'none') return step
+    const edit = mine.find(e => byId.get(e.id)?.step.test(step.text))
+    if (!edit) return step
+    if (edit.settled) return { ...step, state: 'done', by: 'edit' }
+    const left = edit.files.filter(f => f.state === 'differs').map(f => `${f.path}: ${f.why}`)
+    return { ...step, state: 'todo', left }
+  })
+}
+
 // ------------------------------------------------------------------ what is left
+
+/**
+ * The kit packages the upgrade merged a release into where the app had edited them (a file merged,
+ * held, kept against the release's removal, or the app's own file where the release adds one),
+ * sorted: each one's own tests are for `/rf-upgrade` to run (`pnpm test --kit <id>`), since an
+ * app's gate never collects them (`../gate/test-tiers.mjs`).
+ */
+export function packagesToTest(plan) {
+  const p = plan.packages
+  const removed = new Set((p.removed ?? []).map(r => r.id))
+  const ids = [...p.merged, ...p.held, ...p.keptRemovedByKit, ...p.appFileThere].map(f => f.id)
+  return [...new Set(ids)].filter(id => id && !removed.has(id)).sort(byteOrder)
+}
 
 /**
  * What the upgrade leaves for a person or an agent, in order: the package files it held (a
@@ -1509,6 +1739,25 @@ export function noteSteps(howToApply, taken) {
  */
 export function planItems(plan) {
   const items = []
+  // First: a moved test's exemptions, carried into `kit-checks.ts` or left for a person. Until
+  // they are there, the kit check that reads them fails.
+  for (const m of plan.kitChecks?.moved ?? []) {
+    items.push({
+      kind: 'kit-checks-moved',
+      files: [m.to, m.from],
+      key: m.key,
+      entries: m.entries,
+      why: `the entries ${m.from} added were written into ${m.to} \`${m.key}\`, which the kit check reads; read them, then delete the kept copy once its other cases are moved`,
+    })
+  }
+  for (const m of plan.kitChecks?.byHand ?? []) {
+    items.push({
+      kind: 'kit-checks-by-hand',
+      files: [m.from, KIT_CHECKS_FILE],
+      key: m.key,
+      why: `move the app's entries in ${m.from} to ${KIT_CHECKS_FILE} \`${m.key}\` by hand (${m.why}): the kit check fails without them`,
+    })
+  }
   const p = plan.packages
   const conflicts = new Set(p.held.map(c => c.path))
   for (const c of p.held) {
@@ -1600,6 +1849,15 @@ export function planItems(plan) {
     items.push({ kind: 'package-deleted-by-app', files: [f.path], diff: f.diff })
   for (const f of p.appFileThere)
     items.push({ kind: 'package-app-file-there', files: [f.path], kit: f.kit })
+  for (const id of packagesToTest(plan)) {
+    items.push({
+      kind: 'package-tests',
+      files: [`${PACKAGES_DIR}/${id}`],
+      package: id,
+      command: kitTestsCommand(id),
+      why: "the release was merged into the app's edits to this package: run its own tests over this app; judge each failure (the edit's intended change, then pin it in the app's own tests; or a bug), never a gate failure",
+    })
+  }
   const s = plan.scaffold
   for (const [cls, kind] of [
     ['changedByApp', 'scaffold-changed-by-app'],
@@ -1620,7 +1878,13 @@ export function planItems(plan) {
   }
   for (const n of plan.notes) {
     for (const step of (n.steps ?? []).filter(x => x.state === 'todo')) {
-      items.push({ kind: 'porting-note', files: [n.path], version: n.version, step: step.text })
+      items.push({
+        kind: 'porting-note',
+        files: [n.path],
+        version: n.version,
+        step: step.text,
+        ...(step.left ? { left: step.left } : {}),
+      })
     }
   }
   for (const d of plan.dependencies.packageJson) {
@@ -1715,7 +1979,7 @@ function formattedAfterInstall(plan) {
   return (plan.writes ?? [])
     .filter(
       w =>
-        w.section === 'scaffold' &&
+        (w.section === 'scaffold' || w.section === 'patched') &&
         (w.kind === 'file' || w.kind === 'exec') &&
         FORMATTED.test(w.path) &&
         !TIERS_FILES.includes(w.path) &&

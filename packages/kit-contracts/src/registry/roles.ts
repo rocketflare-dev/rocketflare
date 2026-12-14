@@ -81,6 +81,18 @@ export const CONFINED_ROLE_SESSION_PATHS = [
   '/api/invite',
 ] as const
 
+/**
+ * The kit's routes a confined role's `confinedTo` may name besides an app unit's own: each answers
+ * only the signed-in person's own rows in the organisation — the inbox (`/api/notifications`: list,
+ * unread count, mark read) and their profile and preferences (`/api/me`). The kit's list, checked
+ * on the app's first request (`unitsMiddleware`); every other kit route stays unconfinable. A
+ * route joins it only when nothing under it answers another person's or the organisation's rows.
+ */
+export const CONFINABLE_KIT_PREFIXES: readonly string[] = Object.freeze([
+  '/api/notifications',
+  '/api/me',
+])
+
 /** One role, resolved: every role, built-in or added, has every field. */
 export interface RoleContract {
   readonly label: string

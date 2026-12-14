@@ -18,7 +18,7 @@
 
 /* ------------------------------------------------ The tokens' fallbacks
    Every token this stylesheet and the kit's components read, with a fallback built from DaisyUI's
-   colours: `KIT_TOKENS` in `../lib/tokens.ts`, kept in step by `tests/ui/kit-tokens.test.ts`.
+   colours: `KIT_TOKENS` in `../lib/tokens.ts`, kept in step by `tests/config/kit-tokens.test.ts`.
    `:where()` gives the block zero specificity, so the app's `[data-theme]` blocks (`../theme.css`)
    always win, whatever the order; a token a theme leaves out falls back here instead of breaking. */
 :where(:root) {
@@ -397,6 +397,11 @@
     background: var(--surface-header);
     border-color: var(--border-subtle);
   }
+  /* `sidebarFooter` in the top bar (no side nav): what it draws in the rail's tones reads on the bar */
+  .app-header-footer {
+    --rail-text: var(--text-primary);
+    --rail-text-muted: var(--text-muted);
+  }
 
   /* The rail and the login panel: the hue's deepest tone, light text */
   .app-nav,
@@ -500,7 +505,7 @@
 /* ---------------------------------------------- DaisyUI overrides (unlayered)
    The rules below must beat DaisyUI's own, which ship in layers inside `utilities`: a rule in
    `@layer components` loses to them whatever its specificity, so these sit outside every layer.
-   `tests/ui/contrast.test.ts` holds them here. */
+   `packages/kit-testkit/checks/config/contrast.test.ts` holds them here. */
 
 /* While the side nav is a drawer (below the drawer's own `lg`), it opens under the top bar
    (`h-14`), so the menu button that opened it stays in reach and closes it (`Layout`). */

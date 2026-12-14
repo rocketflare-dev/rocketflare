@@ -55,9 +55,11 @@
         mark and the login art (brand/BrandMark.tsx, brand/LoginArt.tsx: the art takes its
         colours from the rail and flare tokens through the `.login-art` rules in index.css) or
         `LOGIN_PANEL_ART` in [vars]: `"type"` for the name set large, `"none"` for no panel.
-   Theme NAMES (`rocketflare-light` / `rocketflare-dark`) are fixed, the same in every app (the
-   rename keeps them): keep both selectors below as they are. `THEMES` in ThemeToggle.tsx is the
-   list, and tests/config/theme-names.test.ts holds this file to it.
+   Theme NAMES are the app's: `themes.ts` is the list (`createKitUi({ themes })`, and the build
+   writes it onto index.html for the no-flash script). Each listed theme has one block below and
+   a DaisyUI theme in `../shared/theme-tokens.css` under the same name; to rename one, add one
+   (high contrast) or drop one, change the three together. packages/kit-testkit/checks/config/theme-agreement.test.ts
+   holds that every listed theme has both.
 
    Contrast floors (WCAG AA): text ≥ 4.5:1 on its surface, `--border-control` ≥ 3:1 on the
    panel, `--focus-ring` ≥ 3:1, rail text ≥ 4.5:1 on the rail and on its hover and active

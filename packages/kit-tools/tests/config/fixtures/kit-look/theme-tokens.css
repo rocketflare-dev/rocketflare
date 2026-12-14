@@ -2,7 +2,7 @@
    ONE file, read by the admin stylesheet (`ui/index.css`) and by any public-site stylesheet, so a
    rebrand is one edit. Colour literals appear here and in the token blocks of `ui/theme.css` and
    nowhere else; the rebrand steps and the contrast floors are in the header of `ui/theme.css`, and
-   `tests/ui/contrast.test.ts` gates both files.
+   `packages/kit-testkit/checks/config/contrast.test.ts` gates both files.
    Imported from outside `ui/` on purpose: a public site bundle never imports admin UI code.
 
    The default is ember: every hued colour is a literal `oklch(L C H)` on ONE brand hue, 35 (a

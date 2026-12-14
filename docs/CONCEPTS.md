@@ -43,7 +43,14 @@ suites on vitest 4, §9 — never part of the gate).
   (`requireMultiTenant`) and hidden via `useTenancyMode()`. Switching to `multi` needs no migration.
   The auto-join (`onNoTenant`) runs for a NEW person `SIGNUP_MODE` admits, for dev login and for a
   `BOOTSTRAP_ADMIN_EMAILS` admin (who creates the tenant on an empty database); a returning person
-  with no membership gets a tenant-less session instead. Enterprise identity in single mode: the
+  with no membership gets a tenant-less session instead. **`TENANT_ADMIN_EMAILS`** (single only, the
+  config refuses it under `multi` and for an address outside `ALLOWED_EMAIL_DOMAINS`) makes that
+  auto-join `admin` instead of the join role, for an address matched whole and case-insensitively
+  whose sign-in was the kit's own and verified (`onNoTenant`'s `proof: 'kit'` and
+  `users.email_verified_at`; a plugin's identity provider and an unverified admission get the join
+  role, and a caller of `onNoTenant` that names no proof grants nothing). It is read at the first
+  join only: an existing membership is never promoted or demoted by the list. It admits nobody;
+  `member.joined`'s metadata records the role, and the join is logged. Enterprise identity in single mode: the
   one tenant IS the deployment, so the identity seam takes only its id (another is a tenant that
   does not exist), a plugin's `deprovision` BLOCKS the leaver (§16), `OIDC_MANAGED_TENANCY` refuses
   to load (it creates one tenant per issuer org), and the admin console's issuer-org link and
@@ -79,7 +86,10 @@ suites on vitest 4, §9 — never part of the gate).
   it. A plugin's provisioning (`upsertUser`, `setMembership`) refuses a person outside it, existing
   or not. What a sign-in left behind is checked at each use: an API key made by a person outside
   the fence, and an MCP grant of one (each call and the consent screen), answer 403
-  `email_domain_not_allowed`. With exactly one domain the sign-in redirect carries
+  `email_domain_not_allowed`. `GET /auth/methods` names the domains (`allowedEmailDomains`), so
+  the login page (`useSignIn`) asks for an address in one and stops the first magic-link request for
+  another; the same address again is sent, because the page is a hint (a bootstrap admin may use any
+  address) and the server checks. With exactly one domain the sign-in redirect carries
   a hint (Google `hd`, Microsoft `domain_hint`); the hint only picks the account, the server checks.
   Google must also return an `hd` claim (its Workspace) in the list, since a consumer Google account
   can carry a company address; only a bootstrap admin whose domain is not listed is spared it.
@@ -152,8 +162,9 @@ suites on vitest 4, §9 — never part of the gate).
   tool loop's (`authRequester`) and `memberCan` refuse it with the same 403. `buildRoleContracts` refuses an empty list, a
   prefix not below `/api/` (whole segments, no trailing `/`), and a confined role `like: 'admin'`,
   granted as `admin` or `owner`, or ranked at admin or above; `checkMatrix` refuses it any cell
-  beyond a member's; a prefix not under an app unit's `/api/<id>` or outside mount is refused on
-  the first request. Its cells are still the matrix's: confinement shuts doors, it grants
+  beyond a member's; a prefix not under an app unit's `/api/<id>` or outside mount, nor under one
+  of the kit's per-person routes (`CONFINABLE_KIT_PREFIXES`: `/api/notifications`, `/api/me`), is
+  refused on the first request. Its cells are still the matrix's: confinement shuts doors, it grants
   nothing. **A cohort ahead of rollout**: the third
   argument of `buildKitContracts` may name roles in `aheadOfRollout` (built-in or added, never
   `support`), whose members see every feature flag the deployment ships ahead of its rollout
@@ -161,8 +172,8 @@ suites on vitest 4, §9 — never part of the gate).
   declares** grants nothing (an empty ability, never another role's rules), is logged once per
   isolate and recorded as a `member.role_unknown` activity row, and stays in the roster for an
   owner to give a role that exists. **Which role tests an app runs**: the roles conformance
-  suite (`@testkit/conformance/roles`, run over the app's matrix by
-  `tests/api/roles-conformance.test.ts`) checks what holds under ANY matrix and derives every
+  suite (`@testkit/conformance/roles`, run over the app's matrix by the roles kit check,
+  `packages/kit-testkit/checks/api/roles-conformance.test.ts`) checks what holds under ANY matrix and derives every
   expectation from the matrix it is handed; the kit's default cells are pinned in
   `tests/kit-only/default-matrix.test.ts`, and **every kit package's test runs under the kit's
   default cells by rule** (`packages/kit-testkit/src/setup/kit-roles.ts`, named in every web
@@ -181,8 +192,8 @@ suites on vitest 4, §9 — never part of the gate).
   `isAdmin`) ignores an added role there, and the vendored example plugin's SSO route accepts only
   `admin | member`; the built-in roles' labels and tones are fixed (no app setting renames
   `admin`); the CLI prints the raw key; the kit's route conformance suites assume the kit's
-  default member and run under the kit's cells (`withKitDefaultRoles()` in the app's
-  `route-conformance.test.ts`), so they prove enforcement, never the app's matrix — an app's own
+  default member and run under the kit's cells (`withKitDefaultRoles()` in the route kit check's
+  host), so they prove enforcement, never the app's matrix — an app's own
   routes need their own tests; the unit-hooks conformance suite states
   `onJobDropped` and the seed hooks without driving them; a kit release that adds a core subject
   gives it to a narrowed or added role by the kit's default (the planned fail-closed upgrade rule,
@@ -804,6 +815,27 @@ signed-in account is not checked, and the host trusts the plugin's word that it 
   crawling for a noindex to be seen. The ASSETS catch-all 404s every
   API prefix, so a missing route never returns `index.html`. Order and exceptions:
   `.claude/rules/kit/api.md`.
+- **Security headers and the CSP**: `createSecurityHeaders(units, APP_CSP_SOURCES)` sets HSTS,
+  `nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` and the
+  content security policy on every Worker response (a public site's has its own, §16). The
+  policy is the kit's list (`script-src 'self'`, no inline script outside development's HTML);
+  an app or a unit that loads from a third party (a payment provider's script and frames, a tag
+  manager) adds https origins to a named directive through **`cspSources`**: the app's in
+  `APP_CSP_SOURCES` (`api/csp-sources.ts`, an app-owned file an upgrade never writes), a unit's
+  as `cspSources` on its definition. The keys are `scriptSrc`, `styleSrc`, `imgSrc`, `fontSrc`,
+  `connectSrc`, `frameSrc` (`CSP_SOURCE_DIRECTIVES`); `frame-src`, absent from the kit's list, is
+  added as `'self'` plus the sources. The sources reach the strict, the embeddable and the
+  development-HTML policies alike, page-wide (a unit's script loads on every page). Each source
+  is checked when the app is built (`contentSecurityPolicies`), and the app stops naming the
+  source and its declarer on: anything but a lower-case `https://host[:port]` origin with a public
+  DNS name (so no keyword — `'unsafe-inline'`, `'unsafe-eval'`, a nonce, a hash, `'self'`,
+  `'strict-dynamic'` —, no wildcard, not even a leading `*.`, no `data:`, `blob:`, `http:`,
+  `wss:` or bare scheme, no path, query, credentials, IP literal or `localhost`, no whitespace,
+  `;` or `,`), a key outside the six (`default-src`, `base-uri`, `form-action`, `object-src` and
+  `frame-ancestors` stay the kit's), a value that is not a list, and a source in one directive
+  that two declarations name or one names twice. The `Content-Security-Policy` header itself
+  stays refused to `responseHeaders`. Known gap: no nonce or hash seam, so an inline script a
+  vendor's snippet needs must be moved into a file the app serves.
 - **Body limits**: 1 MB on `/api/*`, `/auth/*` and a plugin's prefixes outside `/api`, before any
   parsing (413 `payload_too_large`). No core route takes a file (§6, uploads). The exceptions:
   - `/api/upload-content/:id`, the Worker's own upload URL when the R2 key pair is not set. It is
@@ -823,7 +855,7 @@ signed-in account is not checked, and the host trusts the plugin's word that it 
   or an address): then the ready banner says it is on the network and shows Vite's `Network:`
   addresses. `server.fs.deny` writes Vite's defaults out and adds `.dev.vars`, `.dev.vars.*`,
   `.provision.env` and `.provision.env.*`, so no request, `/@fs/` included, reads a local secrets
-  file (`apps/web/tests/config/dev-server-files.test.ts`). Vite's own CORS is off, so the Worker answers every preflight; in development the
+  file (`packages/kit-testkit/checks/config/dev-server-files.test.ts`). Vite's own CORS is off, so the Worker answers every preflight; in development the
   app's HTML adds `'unsafe-inline'` to `script-src` for Vite's React Refresh preamble
   (`DEVELOPMENT_HTML_CONTENT_SECURITY_POLICY`). `vite build` writes the client to `dist/ui` and
   the Worker with its deployable config to `dist/api/wrangler.json`, which every deploy names.
@@ -885,19 +917,21 @@ path); no per-PR previews.
   `{ rows, rowCount }`; raw arrays parse to arrays under both (Neon's own parsers installed on
   postgres.js, `ARRAY_PARSERS`); a SQLSTATE is read with `pgErrorCode()` / `isUniqueViolation(err, constraint?)` (the constraint
   is postgres.js's `constraint_name`, Neon's `constraint`).
-  Raw timestamps are Postgres's text under both. Banned by `tests/config/driver-results.test.ts`
+  Raw timestamps are Postgres's text under both. Banned by `packages/kit-testkit/checks/config/driver-results.test.ts`
   (an AST scan over `src/`, installed plugins included): a cast, index or `.rows`/`.count` read on
   a raw result, a driver import, a SQLSTATE compared by hand, session state (a statement `SET`,
   `set_config(…, false)`, a session advisory lock, a temp table) outside a transaction callback —
   neon-http runs every other query on a fresh connection — and `LISTEN` anywhere.
 - **Proved under both drivers.** The `driver` vitest project runs the seam's conformance suites:
-  `@testkit/conformance/database`, each marked `conformance('database:driver', …)` and run over
-  the database `tests/driver/implementation.ts` hands in (`openDatabase` under the driver the
-  environment selects). Each test states one equivalence and passes unchanged under both drivers
-  (`tests/config/driver-conformance.test.ts` fails a skip or a per-driver expectation there, and
+  `@testkit/conformance/database`, each marked `conformance('database:driver', …)` and run, as a
+  kit check (`packages/kit-testkit/checks/driver/`, 13.6), over the database
+  `src/conformance/database-host.ts` hands in (`openDatabase` under the driver the environment
+  selects). Each test states one equivalence and passes unchanged under both drivers (the kit's
+  `tests/kit-only/driver-conformance.test.ts` fails a skip or a per-driver expectation there, and
   kit-testkit's `conformance-suites-skip-nothing.test.ts` in the suites).
   `pnpm test` runs the suite under `postgres`, then the `driver` project under `neon` through the
-  local proxy — so every gate, a copy's CI included, proves the deployed path. No CI job runs the
+  local proxy wherever the app runs both drivers — so every such gate, a copy's CI included,
+  proves the deployed path; an app on one driver skips that pass with a warning (13.6). No CI job runs the
   whole suite under `neon`: locally `GATE_SUITE_DRIVER=neon pnpm gate test` does, on demand, and `pnpm dev:db:up --neon` runs the
   deployed driver on the local database. Time limits scale by one latency factor per target
   (`vitest.config.ts`: 1 local `postgres`, 4 through the proxy, 12 on a real Neon branch); no test
@@ -916,7 +950,9 @@ path); no per-PR previews.
   A full gate that passes records the tree it ran on (`packages/kit-tools/src/gate/gate-record.mjs`).
 - **`pnpm gate --changed[=<ref>]`, the local inner loop** (`packages/kit-tools/src/gate/gate-changed.mjs`, a pure
   plan over the changed paths): everything that differs from the merge base with `origin/main`
-  (or `<ref>`), committed, staged, modified or untracked. Lint checks those files; typecheck,
+  (or `<ref>`), committed, staged, modified or untracked. Lint checks those files with the flags
+  of the checkout's own `lint` script, so it never holds an app to more than its full gate (a
+  script that is not one `biome check .` runs whole); typecheck,
   test and build run only in the packages they reach, following workspace dependencies; the web
   tests are vitest's own import-graph answer, plus any changed test file and every test that
   reads the repository (its inputs are invisible to the graph): one that imports `fs` or a child
@@ -947,10 +983,10 @@ path); no per-PR previews.
   `driver` project under `neon`. `pnpm test <suite…> [file…]` (`api|ui|config|driver`, the
   `pnpm web test:*` aliases) is the inner loop: `postgres`, no compose management.
 - **Package tests.** A kit package's tests live in `packages/<id>/tests/<project>/` and run in the
-  app's vitest projects, over the app: every package's in the kit repository, in an app the ones
-  it edits (`kit:verify` lists a file other than Markdown), and
-  `TEST_KIT_PACKAGES=<folder>[,<folder>…]|all` adds packages to one run, each named by
-  its folder under `packages/` (`kit-ai`, `plugin-<id>`, never a plugin's bare id). The rule, its
+  app's vitest projects, over the app: every package's in the kit repository, in an app none
+  (an edited one included), and `pnpm test --kit <folder>[,<folder>…]|all` (or
+  `TEST_KIT_PACKAGES`, the same switch) adds packages to one run, each named by its folder under
+  `packages/` (`kit-ai`, `plugin-<id>`, never a plugin's bare id). The rule, its
   written form and its known gap: §13.6.
 - **One test database per checkout** (`packages/kit-tools/src/gate/test-db.mjs`). Every checkout on a machine —
   the main one, each worktree, each copy — reaches the same test Postgres on :5433, and global
@@ -1029,6 +1065,9 @@ path); no per-PR previews.
   local dev Postgres whenever it writes one, and names the statement Postgres refused (drizzle-kit
   can order a composite FK before the UNIQUE it needs); outside the gate, skipped for a non-local URL.
   Before drizzle-kit runs, it refuses two tables with one SQL name (drizzle-kit keeps one and drops the other).
+  Without a terminal it fails (exit 1) when drizzle-kit wrote nothing and did not say the schema is
+  unchanged: drizzle-kit had a question (a table or column new, or renamed?) it could not ask, and
+  exits 0 itself. Run it in a terminal, or generate the removal and the addition separately.
 - **SQL supplements**: an object a table file cannot declare (a function, trigger, view,
   extension, grant, or a constraint naming a higher package's table) is kept as idempotent SQL by
   the unit that owns it (`sqlSupplements`, `@rocketflare/kit-core/db/supplements`), exported from
@@ -1040,7 +1079,7 @@ path); no per-PR previews.
   supplements with it. A failure fails the run, naming unit and supplement, and applies none.
   Today there is one, kit-agents' `ai_usage.agent_run_id` foreign key
   (`packages/kit-core/tests/api/schema-supplements.test.ts`; the authoring rule is `.claude/rules/kit/database.md`).
-- **Cross-tenant allow-list**: `tests/config/unscoped-allowlist.test.ts` fails a function that
+- **Cross-tenant allow-list**: `packages/kit-testkit/checks/config/unscoped-allowlist.test.ts` fails a function that
   queries a `tenant_id` table without naming a tenant. Each exception carries a reason. It does
   not prove `admin.ts` is the only cross-tenant surface.
 - **RLS** ships inert: every tenant table has `tenantIsolation()` (enforced by `rls-coverage`),
@@ -1159,7 +1198,7 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
 - **Queues and Workflows hold ids, never content.** A queue message and a Workflow step's
   result are stored by Cloudflare outside the database's region (`docs/DEPLOY.md` § Data
   residency). A job payload carries ids, numbers, enums, times and identifiers of at most 200
-  characters, and the gate (`apps/web/tests/config/job-payloads.test.ts`) refuses one that could
+  characters, and the gate (`packages/kit-testkit/checks/config/job-payloads.test.ts`) refuses one that could
   hold free text; `pnpm plugin check` warns about a plugin's job in this release
   (`packages/kit-core/src/jobs/README.md`). Content that must
   travel goes in a row first: `email.send` carries the id of an `email_outbox` row, which the
@@ -1405,9 +1444,9 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
 
 ## 7. UI shell
 
-- **Design tokens (D20)**: two DaisyUI themes in `shared/theme-tokens.css` (read by `ui/index.css`
-  and by public-site stylesheets) and the semantic tokens in the two `[data-theme]` blocks of
-  `ui/theme.css`; colour literals live nowhere else, and `contrast.test.ts` checks both files
+- **Design tokens (D20)**: a DaisyUI theme per app theme in `shared/theme-tokens.css` (read by
+  `ui/index.css` and by public-site stylesheets; the kit ships two) and the semantic tokens in a
+  `[data-theme]` block per theme of `ui/theme.css`; colour literals live nowhere else, and `contrast.test.ts` checks both files
   against the WCAG floors. In an app a pair below its floor is a printed warning (the palette is
   the app's; a missing token still fails); the kit's own tokens are held to every floor strictly
   in `tests/kit-only/kit-look-pins.test.ts`.
@@ -1421,19 +1460,34 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   `kit.css`. Every token the kit reads is in `KIT_TOKENS` (`packages/kit-ui/src/styles/internal/tokens.ts`) with a fallback
   built from DaisyUI's colours; `kit.css` opens with those fallbacks in a zero-specificity
   `:where(:root)` block, so the app's `[data-theme]` blocks always win and a token a theme leaves
-  out degrades instead of breaking. `tests/ui/kit-tokens.test.ts` holds the list, the block and
-  `theme.css` in step, and the order of `index.css`'s imports (an app may add its own, a font); it
-  holds the fallbacks alone to the contrast floors only while `theme.css` leaves a token to its
-  fallback. The kit's exact import list and its fallbacks under the kit's brand are pinned
+  out degrades instead of breaking. kit-ui's own `tests/config/kit-tokens.test.ts` holds the list and the block in step; the
+  `kit-tokens` kit check (`packages/kit-testkit/checks/config/kit-tokens.test.ts`) fails a token
+  the kit reads that nothing declares and `index.css`'s imports out of order (an app may add its
+  own, a font), and warns in an app when `theme.css` leaves a token to its fallback (then holding
+  the fallbacks to the contrast floors). The kit's exact import list and its fallbacks under the kit's brand are pinned
   kit-only (`tests/kit-only/kit-look-pins.test.ts`).
-  **The theme names are fixed**: `rocketflare-light` and `rocketflare-dark` in every app, like a
-  role name. `THEMES` (`packages/kit-ui/src/components/shell/ThemeToggle.tsx`) is the list; the rename, `--colour` and
-  `design:docs --adopt-default-look` keep the names; `tests/config/theme-names.test.ts` holds the
-  files that name them (`index.html`, `public/assets/theme-init.js`, `theme.css`,
-  `theme-tokens.css`) to it, lets any other file of the app's `src/` name one (an override in
-  `ui/index.css`), and fails a name outside `THEMES` or a kit package file naming one. That the
-  kit's own five files are the only ones is kit-only (`tests/kit-only/kit-look-pins.test.ts`). A saved `localStorage['theme']` naming any
-  other theme falls back to the OS preference, and the toggle then saves a fixed name.
+  **The themes are the app's**: `apps/web/src/ui/themes.ts` is the list (each theme's `name`,
+  the switch's `label`, which are `dark`, which is the `default`), handed to
+  `createKitUi({ themes })`; none handed means `KIT_THEMES` (`rocketflare-light`, the default,
+  then `rocketflare-dark`). An app may rename them, add a third (high contrast) or ship one.
+  `ThemeToggle` reads `useThemes()` and steps through the list (with the kit's two, a light/dark
+  toggle; with one, it renders nothing). The no-flash script `public/assets/theme-init.js` cannot
+  import, so the list is written onto `index.html`'s `<html>` in dev and at build by
+  `uiBuildReport` (the kit's plugin every app's `vite.config.ts` calls, which reads `ui/themes.ts`;
+  `applyThemeList`, `@rocketflare/kit-tools/design/theme-list`: `data-theme` the default,
+  `data-themes` every name, `data-theme-dark` the theme an OS preferring dark starts on; no line of
+  the app's config carries it, so an edited config keeps it), and the build's bundle check reads
+  the built page back (`⚠ [kit-check] theme-list` in an app when it carries no list or another;
+  a flash, not a broken page), and the
+  script and the switch decide the first theme the same way (`initialTheme`): a saved
+  `localStorage['theme']` outside the list falls back to the OS preference, and the switch then
+  saves a listed name. In an app, `packages/kit-testkit/checks/config/theme-agreement.test.ts` fails only what breaks a theme
+  it ships: a listed theme with no DaisyUI theme in `theme-tokens.css` or no block in `theme.css`,
+  and a first paint that differs from the switch's; `ui/contrast` and `ui/kit-tokens` check every
+  listed theme by name. The kit's own names, and that its four files are the only ones naming them,
+  are kit-only (`tests/kit-only/kit-look-pins.test.ts`). The rename, `--colour` and
+  `design:docs --adopt-default-look` keep the kit's names; the brand step recolours a theme found
+  by its `-light` / `-dark` suffix, so a third theme is recoloured by hand.
   The default look is ember: a warm rust hue (35) with quiet neutrals, IBM Plex Sans, and the
   logo's gold as the flare. It is a tinted shell on ONE hue at low chroma, a default any brand
   recolours from that one hue: every hued colour is a literal `oklch(L C 35)` — the tinted canvas
@@ -1455,7 +1509,7 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   every app domain's the `../*/ui/**` line (so a new domain needs no edit), and precompiled
   dependency CSS gets none; the dev server, which also reloads the Worker, skips only what neither
   half reads (`devWatchIgnored`, `packages/kit-tools/src/setup/dev-worker.mjs`), and
-  `tests/config/ui-sources.test.ts` holds both. The floors and pairs live in
+  `packages/kit-testkit/checks/config/ui-sources.test.ts` holds both. The floors and pairs live in
   `packages/kit-tools/src/design/internal/contrast.mjs` — text on every surface, the semantic fills, and the shell's
   `SHELL_PAIRS` (rail text on the rail and its hover and active fills, the rail focus ring, each
   series ≥3:1 on a panel, ink on the selection and the active row, the flare on the rail) —
@@ -1479,7 +1533,10 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   `App.tsx` mounts it outermost (`KitUiProvider`); the kit's chrome reads it with `useKitUi()`
   (`SideNav`, `Home`, `SettingsLayout`, `useNavigationEntries`, `useUiExtensions`), which throws
   `KitUiMissingError` with no provider; `useBrand()` falls back to a neutral brand (the name
-  `App`, no mark, no drawing), so a leaf rendered alone never throws. A kit page's
+  `App`, no mark, no drawing), so a leaf rendered alone never throws. `shell: { sideNav: false }`
+  drops the side nav (and its drawer and menu button) at every width, for an app that draws its own
+  nav in the top bar (`Layout`'s `headerCenter`), and moves `sidebarFooter` into the top bar before
+  `headerEnd` from `md` up; none given, the shell is the kit's. A kit page's
   route guard is the const its `KIT_NAV` item carries (`CHAT_GUARD`, `SETTINGS_GUARD`…), so a link
   never points at a page its reader cannot open. A copy edits its nav in `ui/nav.ts` (order, groups,
   dropping an item) and adds pages in `App.tsx`; tests mount the app's assembly through
@@ -1499,7 +1556,9 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   own, or rebuild its header from the public `@rocketflare/kit-ui/hooks/useAppInfo` (the
   deployment's name, tagline and panel art) and `@rocketflare/kit-ui/components/shell/ThemeToggle`.
   The pages stay the kit's; the frame is set once in `ui/brand/index.ts`.
-  `brand.authHeaderTagline: true` puts the tagline beside the name in the kit frame's header.
+  `brand.authHeaderTagline: true` puts the tagline beside the name in the kit frame's header, and
+  `brand.AuthBrand` (`ComponentType<{ name, size }>`, `size` `split` on the sign-in page, else
+  `card`) draws that header's mark and name in the brand's own type, the frame staying the kit's.
 - **The side nav's brand row is the app's to replace too**: `brand.NavBrand`
   (`ComponentType<{ collapsed, name }>`) renders inside the row's link in place of `LogoMark` and
   the name, told whether the rail is collapsed (a mark with another drawing for the rail) and
@@ -1627,12 +1686,14 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   list is AND, `{ any: [...] }` is OR; `RequireGuard`'s `fallback` replaces the redirect for a
   reader who fails it.
   `/login?as=` dev sign-in only works when the server reports `devLogin` and the email is a seeded
-  account — one of `devAccounts(domain)` (`packages/kit-ui/src/components/identity/dev-accounts.ts`) over the app's
-  `devAccountDomain` (`src/brand.ts`): the assembly builds the list for the quick-login buttons
+  account — one of `brandDevAccounts(BRAND)` (`devAccounts(domain, extra)`,
+  `packages/kit-ui/src/components/identity/dev-accounts.ts`) over the app's `devAccountDomain` and
+  `devAccountsExtra` (`src/brand.ts`): the assembly builds the list for the quick-login buttons
   (`useKitUi().devAccounts`) and the seed's entry hands the same call to `pnpm seed`, so the two
   cannot drift. The three tenant accounts are `@example.test`; the global admin is
   `admin@<devAccountDomain>` (`admin@rocketflare.local` in the kit, the copy's `--domain` after the
-  rename).
+  rename). A role the app adds (`APP_ROLES`) gets its account from `devAccountsExtra`, listed after
+  the three (`{ email, name, role }`, a tenant role and an address of its own, or the list throws).
 - **Role labels**: a role reaches the screen through `useRoleLabel()` / `RoleBadge`, which read
   the app's role contracts (`useContracts().roles`: the built-in four and every role in
   `APP_ROLES`, with its label and tone) — badges, pickers, menus, the quick-login buttons
@@ -1662,7 +1723,10 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   which grows the hit area and leaves the look), the environment badge is its icon alone below
   `sm`, and the organisation switcher shrinks and truncates first: the header fits a 360 px row.
 
-**Known gaps:** no route preloading; no "system" theme or cross-tab sync; a plugin's `end`
+**Known gaps:** no route preloading; no "system" theme or cross-tab sync; the theme switch is
+one button stepping through the list, never a menu (an app with many themes draws its own from
+`useThemes()`); the brand step (`brand.css`, `--colour`) recolours only a `-light` and a `-dark`
+theme; a plugin's `end`
 header items can still push a 360 px top bar past the edge (the kit's own controls fit); a
 `checked` set on `#drawer-toggle` without a `change` event leaves the menu button's label stale
 until the next render; every dev account is
@@ -1878,7 +1942,7 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   `Tool` object compiles without it, a terminal tool included (it answers `false`), and since an
   `as unknown as Tool` cast compiles anyway, the **value check** (`packages/kit-ai/src/tool-loop/internal/egress.ts`) CALLS every unit's `tools(ctx)`
   with a stub context (every flag on, every permission, no database) and reads `egress` off the
-  values; a tool without it FAILS the gate (`tests/config/tool-egress.test.ts`, naming the unit,
+  values; a tool without it FAILS the gate (`packages/kit-testkit/checks/config/tool-egress.test.ts`, naming the unit,
   the tool and the file) and `pnpm plugin check` (`<unit>:egress:<tool>`). A builder that queries
   the database is unreadable there, and one gated on something the stub lacks (a connection, a
   configured secret) returns fewer tools than it defines, so both also read every plugin's and
@@ -1924,7 +1988,7 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   `ADMIT_ALL` (`packages/kit-testkit/src/fixtures/ai.ts`); a replay judges nothing again. The trifecta is **refused** (since 0.51): an agent loop fails before its first turn
   (`AgentTrifectaError`, event code `trifecta_refused`, never retried); chat's set is judged in
   `toolsFor('chat')` and each unanswered egress tool stays listed but answers `{ error:
-  'trifecta_refused' }`; the gate (`tests/config/tool-governance.test.ts`) and `pnpm plugin
+  'trifecta_refused' }`; the gate (`packages/kit-testkit/checks/config/tool-governance.test.ts`) and `pnpm plugin
   check` (`<unit>:trifecta`) fail it. There is no warn-only switch (`TRIFECTA_ENFORCEMENT` is
   gone): an emergency off would be one config value between a planted instruction and the data,
   and the fix for a refused tool is one line on it. The gate
@@ -1965,7 +2029,7 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   SOURCE: a bundled function does not know the name it was exported under, so
   `node packages/kit-tools/bin/unit-doors.mjs` writes them with the boundary check's parser
   (`publicFunctions` in `packages/kit-tools/src/plugins/internal/units.mjs`) to `apps/web/src/units/public-functions.json`,
-  which the inventory serves and `tests/config/units.test.ts` fails on when stale (run it after
+  which the inventory serves and `packages/kit-testkit/checks/config/units.test.ts` fails on when stale (run it after
   changing a `public.ts`, an import of one, or the installed plugins; `kit:upgrade --apply` runs it
   after a clean apply, since the kit's copy names the kit's examples). **Long threads are compacted**: a
   character-budget window (`CHAT_HISTORY_MAX_CHARS`), with the dropped prefix folded into
@@ -1987,8 +2051,10 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   `streamChat` do not emit them (not built). The admin inspector (`/stats`) is derived per request.
 - **A tool's words for people and for the model**: `Tool.label` is what the chat UI shows for a
   call (`kit.tool.label`, emitted after its `TOOL_CALL_START` by `aguiToolEvents`; kit-ui's
-  `useChat` swaps it into the row), with kit-ui's own map for the kit's tools and the wire name
-  as the fallbacks. `Tool.promptHint` is one sentence appended to the system prompt's stable part
+  `useChat` swaps it into the row), with kit-ui's own map for the kit's tools and a generic label
+  from the wire name (`toolLabel`: `crm_list_deals` → "Looking up deals"; a name with no read or
+  propose verb keeps itself) as the fallbacks; a JSON result's top-level `summary` string becomes the finished row's
+  label (`toolResultLabel`). `Tool.promptHint` is one sentence appended to the system prompt's stable part
   (`withToolHints`, `packages/kit-ai/src/tool-loop/agent-loop.ts`) on every request whose tool set
   offers that tool: chat (`runStreamingChat`, which withholds a gated tool and so its hint),
   `streamChat` and agent loops (`runToolLoop`). A set with no hint sends the prompt unchanged.
@@ -3125,7 +3191,7 @@ the toml the deployer receives — and GitHub Releases stay the external record.
 build (`docs/DEPLOYER.md` → Build once).
 
 Cloudflare evaluates the bundle's top level when it is uploaded and refuses a random value, a
-timer or I/O there (error 10021); nothing local does, so `tests/config/global-scope.test.ts`
+timer or I/O there (error 10021); nothing local does, so `packages/kit-testkit/checks/config/global-scope.test.ts`
 loads the Worker with them made to throw.
 
 **Worker startup.** Each isolate compiles and runs what `worker.js` imports statically before
@@ -3220,7 +3286,7 @@ CPU; error 10021). One upload's "Worker Startup Time" is one noisy sample: the s
   one (`new_module_registry`, the default from `compatibility_date` 2026-11-17) compiles a module
   when it is first imported. Measured on Cloudflare with today's startup graph, the new one was
   slower (median 1.5–1.9×), so the tomls stay on a date that selects the legacy registry, with no
-  flag pinned. `tests/config/module-registry.test.ts` fails when a toml's date is 2026-11-17 or
+  flag pinned. `packages/kit-testkit/checks/config/module-registry.test.ts` fails when a toml's date is 2026-11-17 or
   later and sets neither flag: moving the date must not change the registry unseen. Move when
   `pnpm startup --cloud --registry new` reads no worse than `--registry legacy`.
 - *Writing code that starts cheap* (nothing heavy at module scope, `import()` for a library one
@@ -3358,7 +3424,7 @@ agent: `/rf-upgrade`.
 | Word | Means |
 | --- | --- |
 | **kit package** | A `packages/kit-*` package: vendored as source, the release's bytes until the app edits a file, which `kit:verify` lists and `kit:upgrade` merges |
-| **scaffold** | Every other file the kit ships into an app: routes, pages, the assembly files, the app's tests, the tomls, the guidance. The app owns it from birth |
+| **scaffold** | Every other file the kit ships into an app: routes, pages, the assembly files, the test harness, the tomls, the guidance. The app owns it from birth |
 | **example** | Demo content an app deletes or replaces with `pnpm examples remove`: the example domains (`example-hr`, `example-sales`), the example agents and CLI commands, the reference plugin `example-feature` |
 | **edited file** | A kit package file whose bytes are not the release's: the app's edit, made directly, no record needed |
 | **held file** | An edited file whose merge with a release conflicted: the app's version kept, recorded in the lock's `held` and merged again at the next upgrade |
@@ -3383,7 +3449,7 @@ agent: `/rf-upgrade`.
   0.x merge slow and error-prone.
 - **The scaffold.** Every route and page, the files that assemble the app (`src/kit.ts`,
   `api/index.ts`, `worker.ts`, `ui/App.tsx`, `apps/cli/src/cli.ts`), the unit lists, the tomls,
-  `package.json`, the app's tests and the guidance. Routes and pages are thin: the security checks
+  `package.json`, the test harness (no test of the kit's own scaffold, 13.6) and the guidance. Routes and pages are thin: the security checks
   sit in the packages (`.claude/rules/kit/api.md`). An app edits, rewrites or deletes scaffold
   without asking anyone; an upgrade replaces a scaffold file only while the app has not changed it
   (13.7).
@@ -3430,7 +3496,8 @@ It reports:
    difference.
 
 An edited file is the app's to keep: `pnpm kit:upgrade` merges the kit's later changes into it
-(13.7), and the report names the edited packages, whose own tests the app's gate runs (13.6). It counts every file under a
+(13.7), and the report names the edited packages, whose own tests `pnpm test --kit <folder>`
+runs over the app (the gate does not; 13.6). It counts every file under a
 package, git-ignored ones included (an ignored `x.js` beside `x.ts` would shadow it), less build
 output and dependencies. Exit 0: clean, or differences reported. Exit 1 only under `--strict`,
 when anything differs. Exit 2 means it cannot verify: no manifest, a `release.json`, lock or
@@ -3452,19 +3519,25 @@ Prefer, in this order:
   (`docs/ROLES.md`), the theme tokens.
 - **The scaffold.** It is already the app's: change a route, a page or `kit.ts` directly, or add a
   file of the app's own beside it, wired in with one line.
-- **The package file itself**, when neither carries the change. Edit it in place: there is no
-  command to run and no record to write. Tell the person what changed and why; a kit bug is worth
+- **The package file itself**, when neither carries the change. Editing a kit package is allowed
+  and supported, though not preferred: edit it in place, with no record to write. Then run the
+  package's own tests over the app, `pnpm test --kit <folder>`, and judge each failure: the change
+  you meant (the kit's test pinned the old behaviour) or a bug in the edit. Pin the edit in the
+  app's own tests (`apps/web/tests/`), which the gate runs; the package's tests it never does.
+  `kit:upgrade` merges the edit (13.7). Tell the person what changed and why; a kit bug is worth
   reporting upstream.
 
 ### 13.4 An edited package file
 
 An edit to a kit package file costs the app a merge at each upgrade, nothing more:
 
-- the guard pauses the first edit to the path in a session with a note, then lets it through
+- the guard lets the first edit to the path in a session through with a note, never a refusal
   (13.5);
 - `kit:verify` lists it as `edited` and exits 0 (13.2);
-- the package's own tests join the app's gate, over this app (a Markdown edit alone pulls in
-  none; 13.6);
+- the package's own tests stay out of the app's gate (13.6): `pnpm test --kit <folder>` runs them
+  over this app, after the edit and after each upgrade that merges a release into it
+  (`/rf-upgrade` does: 13.7). Each failure is judged, the intended change or a bug, never a gate
+  failure; what the edit changed is pinned in the app's own tests, which the gate runs;
 - `kit:upgrade` merges the release's change into it three ways; a conflict keeps the app's file
   and holds it in the lock until a later release merges cleanly (13.7).
 
@@ -3482,15 +3555,16 @@ has four tiers, checked in this order:
 | Tier | Paths | What happens |
 | --- | --- | --- |
 | **generated** | worker types, `docs/plugin-api.md`, the unit doors, the migration journal, `pnpm-lock.yaml`, `release.json` (the kit's and each installed plugin's), the lock, the plugin barrels | refused every time, naming the command that regenerates it |
-| **package** | every file under `packages/kit-*/` and `packages/plugin-*/`, their `README.md` and `CLAUDE.md` included | the first edit to a path in a session is paused once with a note: prefer the public API or the scaffold (the seam that usually fits), `kit:upgrade` merges the edit, and `TEST_KIT_PACKAGES=<folder> pnpm test` runs the package's tests; made again, it goes through. Silent for the app's own plugin |
+| **package** | every file under `packages/kit-*/` and `packages/plugin-*/`, their `README.md` and `CLAUDE.md` included | never refused: the first edit to a path in a session goes through with a note beside it (PreToolUse context): editing a package is allowed and supported, though not preferred; prefer the public API or the scaffold (the seam that usually fits); run `pnpm test --kit <folder>` and judge each failure; pin the edit in the app's own tests; `kit:upgrade` merges the edit. Silent for the app's own plugin |
 | **open** | the examples, Home and its registries, the theme tokens and logo, `docs/design/`, the app's guidance, and every path no rule names | no friction |
-| **steer** | scaffold the kit ships and an app often changes: the Worker entry, `api/index.ts`, the auth routes, the plugin seam files, the kit's route files, `apps/web/tests/config/**`, the kit's guidance | the first edit in a session is refused once with the seam that usually fits; made again, it goes through. No record: the file is the app's |
+| **steer** | scaffold the kit ships and an app often changes: the Worker entry, `api/index.ts`, the auth routes, the plugin seam files, the kit's route files, the kit's guidance | the first edit in a session is refused once with the seam that usually fits; made again, it goes through. No record: the file is the app's |
 
 At `Stop`, package files changed in the working tree (by any tool, Bash included) are a notice,
 said once: they are the app's edits, `kit:upgrade` merges them, and it names the command that runs
 their packages' tests; it never holds the turn. The same hook runs the UI lint (`pnpm design:lint`, `.claude/rules/kit/ui.md`):
-a ban in a file changed in the session holds the `Stop` once. Run as a command, a ban fails only in
-the kit repository; in an app it prints as a `⚠` warning and exits 0. The core half runs in an
+in the kit repository a ban in a file changed in the session holds the `Stop` once; in an app it is
+a `⚠` warning at `Stop`, said once, and never holds it. Run as a command, a ban likewise fails only
+in the kit repository; in an app it prints as a `⚠` warning and exits 0. The core half runs in an
 app (`app != null`) or with `ROCKETFLARE_GUARD=1`; the UI lint wherever the guard is on.
 `guard.enabled: false` in `.rocketflare.json`, or `ROCKETFLARE_GUARD=0`, turns both off.
 
@@ -3499,43 +3573,112 @@ app (`app != null`) or with `ROCKETFLARE_GUARD=1`; the UI lint wherever the guar
 `pnpm gate` runs verify → lint → typecheck → test → build, the same command in the kit, in an app
 and in CI. What it reads differs:
 
-- **The app's own tests always run**: conformance (the route, roles, RLS and driver suites over the
-  app as composed), the scaffold's tests, and the examples' tests, all under `apps/`. An app test
+- **The app's own tests always run**: the examples' tests and the tests it writes, all under
+  `apps/` (the conformance suites over the app as composed are kit checks, below). An app test
   asserts over what the app composes, never over the kit's list: `@rocketflare/kit-testkit`'s
   `fixtures/composition` gives `composes(unit)` and `composedUnits()`, and a conformance suite named
   for a unit (`conformance(…, { unit })`) runs only when the app composes it.
-- **A package's own tests** (`packages/<id>/tests/<project>/`) run in the kit for every package.
-  In an app they run for each package `kit:verify` lists an edit to (a file edited, added, removed
-  or held; a Markdown file alone does not count): the app changed that code, every upgrade merges
-  over it, and the tests beside it (the app's own cases among them, which may not live in the
-  app's tests when they import the package's internal modules) are what prove the edit. A package
-  the app left alone is not collected: its tests ran when the kit released it (kit-core alone has
-  over a hundred test files driving the app's routes). `TEST_KIT_PACKAGES=<folder>[,<folder>…]|all
-  pnpm test` adds others for one pass, over this app. The answer is
+- **A package's own tests** (`packages/<id>/tests/<project>/`) run in the kit for every package,
+  and never in an app's gate, an edited package's included: they prove the kit's code over the
+  kit's app, and ran when the kit released it (kit-core alone has over a hundred test files
+  driving the app's routes). `pnpm test --kit <folder>[,<folder>…]|all` (or
+  `TEST_KIT_PACKAGES`, the same switch) runs them for one pass, over this app: after an app edits
+  a package (`kit:verify` lists a file edited, added, removed or held; a Markdown file alone does
+  not count), and after an upgrade merges a release into the edit (`/rf-upgrade` runs them, 13.7).
+  A failure there is judged, not a gate failure: the change the edit meant (the kit's test pinned
+  the old behaviour), or a bug in the edit or the merge. What the edit changed is pinned in the
+  app's own tests, which the gate runs. The answer is
   `packages/kit-tools/src/gate/test-tiers.mjs`, which reads `kit:verify`'s report when the tests
-  are collected; `pnpm test`, `pnpm gate` and `pnpm gate --list` print it in one line (`edited` in
-  `--list --json`). In writing, an app's tsconfig includes name no package tests and Biome's skip list names
+  are collected; `pnpm test`, `pnpm gate` and `pnpm gate --list` print it in one line, naming each
+  edited package with its `pnpm test --kit` command (`edited` in `--list --json`). In writing, an app's tsconfig includes name no package tests and Biome's skip list names
   every kit and installed plugin package (`node packages/kit-tools/bin/test-tiers.mjs --write`
   rewrites them from the repository and its packages). Because they run
   in apps, they read the app's own facts (its test ports, its `replanted` record, its folders,
   its package files as it edited them); a claim true only of the kit repository is a kit-only
   test.
+- **The kit checks always run: the always tier.** Harm checks whose bodies are the kit's run in the
+  kit and in every app from `packages/kit-testkit/checks/<kind>/`, with no file of the app's and
+  whatever `--kit` asks for: `testTiers(root).always` lists the folders, the test kit's
+  `testDirs` appends each to the web projects of its kind (`api`, `config`, `driver`), and the web tsconfig
+  includes `../../packages/kit-testkit/checks/**/*` in the kit and in every app. The collection
+  does not rest on the app's `vitest.config.ts`: `pnpm test` hands vitest the test kit's config
+  (`setup/app-vitest.config.ts`), which loads the app's and puts every check its projects leave
+  out into the project of its kind (`collectAlwaysTier`), with a `⚠ [kit-check] always-tier` line
+  naming the include to take (a config edited before 1.6, its `driver` project naming only
+  the app's own driver folder); a project a check needs that the config lacks fails the run. A check reads the
+  app only through the test kit (`testApp()`, `composedUnits()`); what only the app can say goes in
+  `apps/web/src/kit-checks.ts` (`export default defineKitChecks({ … })`, kit-contracts' `checks`),
+  one key per check that reads an input, each entry with its reason, loaded by `tests/test-app.ts`
+  (`checks`) and read through the test kit's `kitChecks()`. A key no check reads, or an entry
+  without a reason, fails; an app whose `tests/test-app.ts` hands no loader reads none, with a
+  warning. `pnpm test`, `pnpm gate` and `pnpm gate --list` print what the tier collects and the
+  inputs it read (`kitChecks` in `--list --json`), and one `⚠` line per file of a check's code
+  (`checks/`, the test kit's `src/conformance/`, kit-tools' `src/checks/`) `kit:verify` lists an
+  edit to: the check's verdict is then the app's, which is never a failure in itself.
+  - **The driver seam is harm only where the app runs two drivers.** The `driver` project runs the
+    database suites (`checks/driver/`) under the suite driver. The drivers an app runs are each
+    toml's `DATABASE_DRIVER` (missing = postgres) and its tests' (`GATE_SUITE_DRIVER`, else
+    postgres): with two, a hole passes the tests and fails a deployment, so `pnpm test` runs the
+    project again under the other driver and its failure fails the run (the kit: `neon` deployed,
+    `postgres` tested). With one, that pass is skipped and a `⚠ [kit-check] driver-seam` line says
+    why (`driverSeam` in `test-tiers.mjs`, `checkSeverity('kit-choice')`: the kit runs it anyway).
+  - **The api checks** (`checks/api/`, the `api` projects) run over the app's database and routes:
+    RLS coverage (`rls-coverage`), the roles suite over the app's matrix (`roles-conformance`), the
+    route suites over its routes (`route-conformance`, in `api-fixtures`; input `routeWaivers`, a
+    case the app changed on purpose by its key → why), every prefix the composed units own answering
+    the JSON envelope (`api-prefixes`), the schema invariants (`schema-invariants`) and the agents'
+    recorded runs (`agent-recordings`; input `agentRecordings`, the folders, default
+    `tests/agent-recordings`). All fail, except two kit choices: a middleware registered twice on a
+    mount (`middleware-once`), and on the app's OWN tables (not the kit packages' schema slices) a
+    naive `timestamp` or a non-uuid `id` (`schema-invariants`), each a `⚠ [kit-check] <id>` line in
+    an app. The sign-in uniques and the tenant cascade in `schema-invariants` fail everywhere.
+  - **The platform suites are the kit's** (its Cloudflare platform and the in-memory fakes, run
+    by the kit's own tests): no app choice fails them. An app whose `src/kit.ts`
+    builds another platform (`<name>Platform(…)`, `platformOf`) collects `checks/platform/` too,
+    which runs every suite over the implementations its `tests/test-app.ts` hands in (`platform`)
+    and fails a suite it says nothing of (`null` says its platform has no such capability).
+  - **The config checks are harm or opinion** (`checks/config/`; their scanners are kit-tools'
+    `src/checks/`). Harm fails everywhere: the Worker's global scope, Node-only APIs in the Worker's
+    source, the driver seam (where two drivers run), tenant queries off the unscoped allow-list, a
+    NEW unguarded instance check, content in a job payload, tool egress and governance, binding and
+    queue parity between the tomls, the test-kit alias, the shell's CSP, the dev server's files,
+    the isolation contract, the unit boundaries of a plugin or kit code, the installed plugins'
+    slots. Opinion, the kit's choice of how an app is built, fails in the kit and in an app is a
+    `⚠ [kit-check] <id>` line (`checkSeverity('kit-choice')`, the test kit's `kitChoice`): an
+    import between the app's own domains past `dependsOn` or `public.ts`, what `packages/shared`
+    imports and reaches, the single copy of React and its chunks, the UI sources, the module
+    registry's flags, the queue and Worker naming conventions, the roles table, a stale entry in a
+    list the kit owns. The app's own exemptions are `kit-checks.ts` keys, each failure naming its
+    key: `unscopedAllowlist` and `nodeApiExempt` (a file, relative to `apps/web`),
+    `jobPayloadAllowlist` (`<type>.<field>`), `instanceCheckGates` (`'<file>: <action>
+    <Subject>'`), `sharedImports` (a package), `wranglerParity` (a top-level key or `vars.<NAME>`).
+    An exemption no finding uses fails. A pin of the kit's own scaffold (its seed entry, its agent
+    forms, its brand's config defaults, the `@KIT.md` line of its `CLAUDE.md` stubs) is kit-only.
 - **The app's own plugin packages' tests always run** (`packages/plugin-<id>/tests/`, a plugin the
   app wrote or converted, 13.5): they are the app's code, like a domain's. The tiers list them as
   `own`, the web tsconfig includes them, and `pnpm test` prints them at the end of its line.
 - **Biome** lints the scaffold and the app's own plugin packages: every kit and installed plugin
   package is skipped, edited or not, so the app's lint settings cannot fail the kit's code.
 - **A package's tests can fail where the app removed a unit they test** (kit-ai's knowledge tests
-  in an app without knowledge). A run that asks for them reads such a failure as the removed
-  unit's; an app that edits such a package meets the failure in its gate, with no switch to leave
-  those tests out (Known gaps).
-- **Tests that pin the kit's own makeup** (its default nav, its exact units) are kit-only and
-  never reach an app. An app that wants its own nav pinned writes
-  its own scaffold test.
+  in an app without knowledge), or changed a default they assume: they read the checkout, not a
+  fixture app of the kit's (Known gaps). A run that asks for them reads such a failure as the
+  app's choice, never a gate failure.
+- **An app receives no tests of the kit's scaffold.** The kit's tests of its own pages, routes and
+  assembly (its sign-in, settings and agent pages, its default nav and exact units, its shell's
+  identity) run in the kit repository only: no app choice can fail them except changing the
+  thing they pin, so in an app they would only pin the kit's choices. A fresh copy's `apps/*/tests/`
+  holds the examples' tests (deleted with them) and the harness (`tests/test-app.ts`, the setups,
+  `renderWithProviders`). An app that changes a page writes its own test for it, in its own
+  `tests/` folder; the kit's test of that page in the release it came from is a starting point to
+  copy (`/rf-how-do-i` finds it). An app upgraded from 1.5 or earlier loses each scaffold test it
+  never edited; one it edited stays, and is the app's own test from then on.
 - **The kit's look rules warn in an app** and fail only in the kit repository: UI bundle ceilings
-  and chunk discipline (7), contrast below a floor (`contrast.test.ts`, `design:docs --contrast`),
+  and chunk discipline (7), contrast below a floor (the `contrast` kit check, `design:docs --contrast`),
   and a `pnpm design:lint` ban (`.claude/rules/kit/ui.md` "Visual quality"), each printed as a `⚠`
-  line. Only a real limit fails an app (a missing token, protobuf in a chunk, a stale build report).
+  line, and the guard's `Stop` says it without holding the turn (13.5). Only a real limit fails an
+  app (a missing token, protobuf in a chunk, a stale build report). One switch decides which side a
+  check is on: `checkSeverity` in `packages/kit-tools/src/repository/kit-repository.mjs` (harm and
+  real limits fail everywhere; a kit choice fails only in the kit repository).
 
 ### 13.7 Upgrading within 1.x
 
@@ -3583,8 +3726,8 @@ it cannot compare (a release with no ledger, or a plugin with no `"kit"` range) 
 | Kind | On upgrade |
 | --- | --- |
 | Kit package file the app has not changed | replaced by the target's file (it hashes as the base release lists it) |
-| Kit package file the app changed | merged three ways (`git merge-file`: the base release's file, the app's, the target's) and the clean result written. A conflict keeps the app's file as it is and **holds** it: `.rocketflare.lock.json` `held: { "<path>": { "base": "<release>", "reason": "" } }`, the merge with its markers and the kit's diff under `.upgrade/<version>/diffs/`. A held file is merged from its recorded base at every later upgrade, so each change it missed is offered again; its record goes when it takes a release cleanly. One whose recorded base cannot be read is not merged: the file and its record stay, listed as a `held-base-missing` item. The agent resolves it or writes in `reason` why the app's version stands (`packages/kit-tools/src/upgrade/package-merge.mjs`; `plugin upgrade` applies the same rule to a plugin package) |
-| Scaffold file the app has not changed | replaced by the target's file in the app's names, when the lock hash and the base release's file (rendered as the rename rendered it) both say it is still the kit's |
+| Kit package file the app changed | merged three ways (`git merge-file`: the base release's file, the app's, the target's) and the clean result written. A clean merge of a code file is parsed (`oxc-parser`, from the app's `node_modules`), and one that holds a name more often than both sides do (a block, a config var, a member the app and the release each added, in different places) is a conflict, each name and its lines in its why: a top-level declaration or import, an export, a key of one object literal (a vars schema's `z.object({ … })`), a member of one interface, type literal or class; so is a merge that does not parse when each side does. Without the parser (or when a side does not parse), the top-level declarations and exports are counted by line, and the plan says so once and the report lists each such file and why (`packages.lineCountOnly`). A conflict keeps the app's file as it is and **holds** it: `.rocketflare.lock.json` `held: { "<path>": { "base": "<release>", "reason": "" } }`, the merge with its markers and the kit's diff under `.upgrade/<version>/diffs/`. A held file is merged from its recorded base at every later upgrade, so each change it missed is offered again; its record goes when it takes a release cleanly. One whose recorded base cannot be read is not merged: the file and its record stay, listed as a `held-base-missing` item. The agent resolves it or writes in `reason` why the app's version stands (`packages/kit-tools/src/upgrade/package-merge.mjs`; `plugin upgrade` applies the same rule to a plugin package) |
+| Scaffold file the app has not changed | replaced by the target's file in the app's names, when it is the base release's file rendered as the rename rendered it, whatever hash the lock holds (one an older release wrote goes stale; the lock's hash only says untouched where the rename wrote the file itself). A file that already is the target's, rendered, is current: no item, no diff. The lock's hash of each is written again |
 | Scaffold file the app changed, wrote at birth, or deleted | left alone (deleted stays deleted); the kit's diff is written |
 | New file in the release | added, unless the app already has a file there, or it belongs to an example or feature the app removed, or to an example new in the release |
 | File the release deleted | deleted if untouched; kept, with the diff, if the app changed it |
@@ -3595,7 +3738,14 @@ it cannot compare (a release with no ledger, or a plugin with no `"kit"` range) 
 The app's assembly (`src/kit.ts`), its prompt text (`src/app-prompts.ts`), the unit lists and the
 app's guidance (`CLAUDE.md`, `.claude/rules/app/`, `docs/app/`) are never written: a kit change to
 one is a diff in the report, even while the app has not changed it. A release that first ships one
-the app already has leaves the app's file and reports the release's as a diff, never a collision. A kit guidance file (`KIT.md`, `.claude/rules/kit/`, an `rf-*` skill, a kit document) is
+the app already has leaves the app's file and reports the release's as a diff, never a collision. **One
+exception, a porting-note step that is one exact edit** in a file the upgrade never writes (a
+wrangler toml, `src/kit.ts`): the upgrade makes it where the lines it anchors on are still the
+kit's (`packages/kit-tools/src/upgrade/anchored-edits.mjs`: 1.3.0's `/__internal` patterns in both
+tomls, 1.4.0's `createKitAiUnit(appPrompts)`), lists it under "Porting-note steps the upgrade
+made" (JSON `scaffold.patched`, `anchoredEdits`) and the step as done, and drops a file whose whole
+kit change it made from the diffs to carry over. Where the app's lines differ the step stays the
+person's, with why (`left` on its `porting-note` item). A kit guidance file (`KIT.md`, `.claude/rules/kit/`, an `rf-*` skill, a kit document) is
 scaffold like any other: replaced while the app has not changed it, left alone with the diff
 otherwise.
 
@@ -3611,9 +3761,10 @@ does nothing. `.upgrade/<version>/state.json` records how far it got.
 
 **The report**, `.upgrade/<version>/report.md` for a person and `report.json` for an agent (its
 shape is fixed: fields may be added, none renamed). `report.json` `items` is the contract with the
-agent: what is left, each with a `kind`, its `files` and the diff or conflict to read; held package
-files first, then plugins, then the other package files kept, then scaffold diffs, then the rest
-(porting-note steps, dependencies). The Markdown opens with
+agent: what is left, each with a `kind`, its `files` and the diff or conflict to read; a moved
+test's exemptions first (below), then held package files, then plugins, then the other package
+files kept, then each edited package's tests to run (`package-tests`), then scaffold diffs, then
+the rest (porting-note steps, dependencies). The Markdown opens with
 the count and the held files, then one section per class, each naming its files. **Files that run
 code** comes next (JSON `runsCode`), and the plan prints it too, before
 `--apply` is asked for: every scaffold file the upgrade replaces, adds, removes, or leaves alone
@@ -3630,6 +3781,28 @@ old and new), `.npmrc` and `pnpm-workspace.yaml`, tool configs (`*.config.ts` an
 is empty. Then: plugins, kit packages (merged, kept), scaffold replaced, added, removed, changed by the app, own since birth, deleted by
 the app, new files skipped, `.rocketflare.json`, regenerated files, dependencies, database, export changes, the porting notes' steps, and the commands with their state. Every diff it
 names is under `.upgrade/<version>/diffs/`.
+
+**Edited packages' tests.** For each kit package a release was merged into where the app had
+edited it (a file merged, held, kept against the release's removal, or the app's own file where
+the release adds one), the report names `pnpm test --kit <folder>` (item `package-tests`), since
+the gate never runs them (13.6). `/rf-upgrade` runs each after `--apply` and walks every failure
+with the person as an item to judge: the edit's intended change (then pinned in the app's own
+tests), or a bug in the edit or the merge.
+
+**Moved tests** (onto 1.6). A test file the release took out of the app's scaffold (a harm check
+now in the always tier, a test of the kit's own scaffold now kit-only, a package's own test) is a
+file the release deleted: removed when untouched, kept when the app changed it. Either way the
+report gives its why from `packages/kit-tools/src/upgrade/moved-tests.mjs`: where it went, and for
+a kept copy what to do (its own cases to a test of the app's own, its exemptions to
+`apps/web/src/kit-checks.ts`, then delete it). Where a kept copy declares an allow-list the kit
+check now reads from `kit-checks.ts` (job payloads' `APP_ALLOWLIST`, the unscoped allow-list's
+`APP_UNSCOPED_ALLOWLIST`, the instance checks' `GATES`, the route host's `waive`), the upgrade
+writes the entries the app added (those the base release's file did not hold) into
+`kit-checks.ts` under the check's key (`jobPayloadAllowlist`, `unscopedAllowlist`,
+`instanceCheckGates`, `routeWaivers`), each group marked `// carried from <file>`, and lists the
+move first (`kit-checks-moved`, JSON `kitChecks`): until the entries are there the kit check
+fails. A list it cannot read as plain string entries (a spread, a computed value) is a
+`kit-checks-by-hand` item, never guessed.
 
 **Undo:** `git checkout -- . && git clean -fd`, then `pnpm install`. The tree was clean when it
 began and nothing outside it but the ignored `.upgrade/` was written. Once the gate runs (after
@@ -3685,7 +3858,7 @@ of the kit at 1.0.0, never in an app. What an app sees of it:
   contributor documents and the pending porting notes. The rename deletes them, with every `package.json` script and `.claude/settings.json` hook
   that names one, and records the removed scripts as `kitOnlyScripts` (which `/rf-agent-docs`
   reads). `packages/kit-tools/tests/config/checkout-manifest.test.ts` fails an app that still carries
-  one (`TEST_KIT_PACKAGES=kit-tools`). The
+  one (`pnpm test --kit kit-tools`). The
   tooling an app runs is kit-tools', tested in `packages/kit-tools/tests/`.
 - **Guidance has one owner per file** (`guidance` in `.rocketflare.json`). The kit's: the root and
   every per-directory `KIT.md`, `.claude/rules/kit/`, the `rf-*` skills, and the kit's documents
@@ -3711,7 +3884,8 @@ of the kit at 1.0.0, never in an app. What an app sees of it:
   CLI's command, env prefix and config directory are the `NAMES` literal in `apps/cli/src/cli.ts`.
   The kit's own names are the same in every app (`KIT.fixed`, `KIT.fixedPatterns`): `KIT_NAME`,
   the `rocketflare.<x>` span attributes and Symbols, the signed-state label, the eval targets, the
-  tooling switches, the two theme names. The kit-only `runtime-names-guard.test.ts` fails on any
+  tooling switches, the kit's two default theme names (an app's own list renames them in
+  `ui/themes.ts`, §7). The kit-only `runtime-names-guard.test.ts` fails on any
   other mention of the kit in package source.
 - **An app's version is its own.** The rename restarts the root `package.json` version at `0.1.0`
   and empties `CHANGELOG.md`. Which kit it came from lives in `.rocketflare.json` `kit.version`
@@ -3787,9 +3961,14 @@ of the kit at 1.0.0, never in an app. What an app sees of it:
   handled), two upgrades at once on one checkout, a network failure part way through a fetch.
 - **Merging** is text only: a binary package file the app changed is held whenever the release
   changes it too. An editor backup inside a package (`x.ts~`) is reported as an added file.
-- **Package tests in an app** run for the packages it edits and when asked (`TEST_KIT_PACKAGES`),
-  and then over the app, even for units it removed: an app that edits kit-ai and removed knowledge
-  has failing knowledge tests in its gate, and nothing to skip them by (13.6).
+- **Package tests read the checkout.** In an app they run only when asked (`pnpm test --kit`), and
+  then over the app, not over a fixture app of the kit's: an app that removed knowledge and asks
+  for kit-ai's tests meets failing knowledge tests, and one that changed a default they assume
+  meets those too, each to be judged by a person (13.6). A kit-owned fixture app for package tests
+  is planned for 1.7.
+- **The always tier holds the driver, config and api checks** (and the platform check where an
+  app swaps its platform). An app upgraded with an edited copy of a moved test keeps it beside the
+  kit check, frozen. A swapped platform's check has run on no real app.
 - **The guard** is Claude Code only: an editor, a terminal or another agent never sees it, and
   `kit:verify` in the gate is what lists their package edits. An edit made through Bash is seen only
   at `Stop`, through `git status`. The steer pause costs one refused tool call per path per
@@ -3797,6 +3976,10 @@ of the kit at 1.0.0, never in an app. What an app sees of it:
   working tree, so in a checkout shared by two sessions one can be held for the other's change.
   The UI lint is text heuristics.
 - **The update check** gives summaries only for a GitHub-hosted kit.
+- **Kit or app** is one switch (`isKitRepository` in
+  `packages/kit-tools/src/repository/kit-repository.mjs`: `.rocketflare.json` `app` null). A fresh
+  clone of the kit before its rename answers "the kit", so a kit choice fails there rather than
+  warns until the rename writes `app`.
 
 ## 14. Definition of done for the kit
 
@@ -4007,7 +4190,7 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   files name (a `typeof import('…')` included). An import outside the declared entries warns
   (`<id>:api-outside`), and the same rule, `pluginImportFindings` over `isDeclaredForPlugins`
   (`packages/kit-tools/src/plugins/internal/surface.mjs`), is the host's
-  `tests/config/plugins.test.ts`. A recorded `uses` the source no longer matches warns: re-export.
+  `packages/kit-testkit/checks/config/plugins.test.ts`. A recorded `uses` the source no longer matches warns: re-export.
   `pnpm plugin export` writes `uses` as Biome-formatted bytes, so re-exporting an untouched plugin
   rewrites nothing.
 - **Who acts reaches every context.** `ctx.actor` (`Actor`, from `@rocketflare/kit-sdk/types`) is
@@ -4134,7 +4317,7 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   `withRoutes` joins after the engine's own. A router whose paths an outside specification fixes (a protocol)
   stays in the engine's own `mounts`. With an assembly the engine imports NO scaffold file: the
   boundary check fails one that does (`engine-imports-scaffold`, `units.mjs`, run by `plugin check`
-  and `tests/config/units.test.ts`), the assembly being the one file allowed to import both halves.
+  and `packages/kit-testkit/checks/config/units.test.ts`), the assembly being the one file allowed to import both halves.
   The shape before it, `mounts`, named the two files the engine's `ServerPlugin` / `UiPlugin`
   indexes imported the scaffold through; such a plugin (every published plugin at its current
   major) loads as before, with one `no-assembly` warning naming the assembly files to create.
@@ -4247,7 +4430,7 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
 - **Public mounts (D34)**: `publicMounts` are routes a third party calls with no session — an
   admin-consent callback, a webhook. Only under `/api/hooks/<id>` (so no toml edit and one
   enumerable prefix per plugin), mounted before the authed table with no `authMiddleware` and no
-  gate; `tests/config/plugins.test.ts` refuses one anywhere else and any authed mount there. The
+  gate; `packages/kit-testkit/checks/config/plugins.test.ts` refuses one anywhere else and any authed mount there. The
   handler gets `publicCtx(c)` — no tenant, no auth fields, `enqueue`, `features(tenantId)` — and
   proves the caller before naming a tenant. `signState` / `verifyState` are the proof for a
   round-trip the plugin started: HMAC-SHA256 under a key HKDF-derived from
@@ -4291,9 +4474,9 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   overlap — on it, below it or above it, ignoring case — with a kit route below `/api` (read from
   the routes the app registers when built over the kit's units alone, never a hand-kept list), its
   own unit's deeper mounts, another unit's `/api/<id>` or declared mounts, or another outside path. They stay visible:
-  `pnpm plugin check` and `tests/config/units.test.ts` list each as a `warn`
+  `pnpm plugin check` and `packages/kit-testkit/checks/config/units.test.ts` list each as a `warn`
   (`<unit>:unit-outside-mount:<file>:<line>`) naming the unit, the path, its access and the
-  reason, and never fail on one; `tests/config/plugins.test.ts` keeps refusing a public mount
+  reason, and never fail on one; `packages/kit-testkit/checks/config/plugins.test.ts` keeps refusing a public mount
   outside `/api/hooks/<id>` that is not declared so. Being under `/api`, it needs no
   `apiPrefixes` entry and no toml edit.
 - **Mounts loaded on first use**: in `mounts`, `publicMounts` and `publicSites.router` a router
@@ -4391,7 +4574,9 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   imports the Home page (`plugin-ui-kit-graph.test.ts`).
 - **Chat cards (`UiPlugin.chatCards`)**: `{ '<id>.<name>': lazy(() => import(...)) }`, the
   component for each card the unit's tools make (`Tool.cards`, §11 chat), handed `ChatCardProps`
-  (`name`, `value`: unparsed, the card narrows it with the unit's own schema). Looked up only in the
+  (`name`, `value`: unparsed, the card narrows it with the unit's own schema; and where it sits,
+  `ChatCardContext`: `conversationId`, and `current`, true only on the latest turn, so a card that
+  acts renders read-only once the person has written again). Looked up only in the
   registry of the unit the name starts with, so one unit cannot render under another's name;
   `createKitUi` stops the app at start on a registered name outside `<id>.` or in `kit.`.
 - **Page sections (`UiPlugin.sections`)**: `{ id, slot, Component, guard?, order? }[]` — a section
@@ -4576,7 +4761,7 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   close one door of six, where `blocked_at` is already checked by every sign-in, the session
   middleware and API keys. In single mode every tenant-taking method also accepts only THE tenant
   (`getSingleTenant`), `packages/kit-core/tests/api/tenancy-single-identity.test.ts` proves the mode end to end.
-  `tests/driver/identity.test.ts` runs sign-in, provisioning and the single-mode block under both
+  The driver kit check's `identity.test.ts` runs sign-in, provisioning and the single-mode block under both
   drivers. Every tenant-taking method 404s a missing tenant; the CALLER must have proved its right
   to that tenant, the `PublicCtx` contract. `loginMethods(cfg)` contributes login-page buttons whose `startPath`
   must sit under `/api/hooks/<id>/`, and whose `errors` copy is keyed `<id>.<name>` —
@@ -5343,7 +5528,7 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
   start declares `meta.startedBy: 'unit'` (§9): the generic agent doors then refuse it to members
   (403 `agent_unit_only`; a run admin of the domain still starts it there), and the domain's
   `ctx.startAgentRun` remains its door.
-- **The boundary check** (`packages/kit-tools/src/plugins/internal/units.mjs`, run by `tests/config/units.test.ts` and
+- **The boundary check** (`packages/kit-tools/src/plugins/internal/units.mjs`, run by `packages/kit-testkit/checks/config/units.test.ts` and
   `pnpm plugin check`; `plugin add` runs its id/table half before copying anything) fails: a domain
   importing the kit outside the declared entries, another domain's internals (its `ui/public.ts` is
   its UI door, for the importer's own `ui/` files and tests only), or a domain not in
@@ -5436,7 +5621,7 @@ names it in `requires.plugins`, moves with it or first. Start from a clean branc
    `app-schema.ts` (`export * from './<id>/db/schema'`), `packages/shared/src/app.ts`,
    `apps/cli/src/app.ts`. These files are app-owned; nothing else names the domain.
 6. **Check**, in this order: `pnpm lint:fix`, `pnpm typecheck`, `pnpm db:generate` (it must print
-   "No schema changes, nothing to migrate"), `pnpm test config apps/web/tests/config/units.test.ts`
+   "No schema changes, nothing to migrate"), `pnpm test config packages/kit-testkit/checks/config/units.test.ts`
    (the boundary check), `pnpm test api apps/web/tests/<id>`, then `pnpm gate`.
 
 What the checks say when a step is missed:
@@ -5523,8 +5708,11 @@ conformance suite per contract proves the kit's parts keep their rules.** The gu
   `HostSlice<K>`; a route passes `hostOf(c)`.
 - **Conformance.** 39 contracts, each with a suite in `@testkit/conformance/*` declared by
   `conformance('<contract>', …)`: the database driver, ten platform capabilities, the role matrix,
-  the unit hooks, and 26 route areas. The app's gate runs them all (`tests/driver/`,
-  `tests/config/platform-*-conformance.test.ts`, `tests/api/{route,roles,units-hooks}-conformance.test.ts`).
+  the unit hooks, and 26 route areas. The app's gate runs them as kit checks
+  (`packages/kit-testkit/checks/driver/`, and `checks/api/{route,roles}-conformance.test.ts`); the
+  unit hooks suite is the test kit's own test (its subject is the kit's dispatchers);
+  the platform suites run in the kit's own tests and in an app only when it builds its own
+  platform (13.6).
   A route the CLI or the UI calls is a `defineRoute` contract (§12); the clients are built from it
   (`callRoute`, `routeUrl`), and a route an app edits must still answer it.
 - **Waiving one route case.** An app that changed a scaffold route's behaviour on purpose waives

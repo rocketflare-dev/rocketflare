@@ -137,7 +137,6 @@ const FILES: Record<string, string> = {
   'packages/kit-tools/src/repository/json-format.mjs': 'kit tooling',
   'packages/kit-tools/src/gate/biome-run.mjs': 'kit tooling',
   'packages/kit-tools/src/design/brand.mjs': 'the brand tooling names the kit’s palette',
-  'packages/kit-tools/src/design/internal/contrast.mjs': 'kit tooling',
   'packages/kit-tools/src/setup/prereqs.sh': 'kit tooling',
   'packages/kit-tools/bin/dev-db.mjs': 'the dev database tooling names the kit’s containers',
   'packages/kit-tools/src/provision/cloudflare-dns.ts': 'provisioning tooling',

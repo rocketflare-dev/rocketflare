@@ -1,0 +1,122 @@
+/**
+ * Porting-note steps the upgrade does itself, in files it otherwise leaves to the app: a toml that
+ * carries the app's ids, an app-owned `src/kit.ts`. Each edit belongs to the release whose note
+ * asks for it, and is made only where the lines it anchors on are still the kit's: an app whose
+ * lines differ keeps the step, for a person. The step is then listed as done in the report, and a
+ * scaffold file whose whole kit change the edits make is no longer listed as one to carry by hand.
+ *
+ * An edit is `{ id, version, step, files, what, apply }`: `step` matches the text of the step in
+ * release `version`'s "How to apply" that the edit does; `apply(text, ctx)` answers
+ * `{ state: 'applied', text }`, `{ state: 'present' }` (the app has it already) or
+ * `{ state: 'differs', why }`. Only an exact anchored edit belongs here; anything that reads the
+ * app's intent is a person's step.
+ */
+
+const TOMLS = ['apps/web/wrangler.toml', 'apps/web/wrangler.staging.toml']
+const KIT_TS = 'apps/web/src/kit.ts'
+const APP_PROMPTS = 'apps/web/src/app-prompts.ts'
+
+const count = (text, needle) => text.split(needle).length - 1
+
+/** The lines 1.3.0 added to `run_worker_first`, after the kit's last OAuth discovery pattern. */
+const WORKER_FIRST_ANCHOR = '  "/.well-known/openid-configuration/*",\n'
+const WORKER_FIRST_INTERNAL = [
+  "  # The Worker's internal routes: the relay's POST /__internal/dispatch over the SELF service",
+  '  # binding (below). Without these the asset router answers every relayed job and cron',
+  '  # tick with 405 before the Worker runs.',
+  '  "/__internal",',
+  '  "/__internal/*",',
+  '',
+].join('\n')
+
+/** `/__internal` and `/__internal/*` in `[assets] run_worker_first` (1.3.0). */
+export function workerFirstInternal(text) {
+  const list = text.match(/^run_worker_first = \[\n([\s\S]*?)^\]/m)
+  if (!list) return { state: 'differs', why: 'no `run_worker_first = [` list over several lines' }
+  const body = list[1]
+  const has = p => new RegExp(`^\\s*"${p.replace(/[*/]/g, '\\$&')}",?\\s*(?:#.*)?$`, 'm').test(body)
+  if (has('/__internal') && has('/__internal/*')) return { state: 'present' }
+  if (has('/*')) {
+    return {
+      state: 'differs',
+      why: 'its `run_worker_first` sends every path to the Worker already',
+    }
+  }
+  if (has('/__internal') || has('/__internal/*'))
+    return { state: 'differs', why: 'it holds one of the two patterns' }
+  if (count(body, WORKER_FIRST_ANCHOR) !== 1) {
+    return { state: 'differs', why: `its list has no line \`${WORKER_FIRST_ANCHOR.trim()}\`` }
+  }
+  const start = list.index + list[0].indexOf(body)
+  const at = start + body.indexOf(WORKER_FIRST_ANCHOR) + WORKER_FIRST_ANCHOR.length
+  return { state: 'applied', text: `${text.slice(0, at)}${WORKER_FIRST_INTERNAL}${text.slice(at)}` }
+}
+
+const AI_IMPORT_BEFORE = "import { kitAiUnit } from '@rocketflare/kit-ai/unit'\n"
+const AI_IMPORT_AFTER = "import { createKitAiUnit } from '@rocketflare/kit-ai/unit'\n"
+const AI_UNIT_BEFORE = '\n  kitAiUnit,\n'
+const AI_UNIT_AFTER = '\n  createKitAiUnit(appPrompts),\n'
+const PROMPTS_IMPORT = "import { appPrompts } from './app-prompts'\n"
+
+/**
+ * `text` with `line` (one import) among its imports, before the first relative import whose
+ * source sorts after `source`, else after the last import; Biome's import order for the kit's file.
+ */
+function withImport(text, line, source) {
+  const lines = text.split('\n')
+  let last = -1
+  let before = -1
+  let start = -1
+  for (let i = 0; i < lines.length; i++) {
+    if (start === -1 && /^import\b/.test(lines[i])) start = i
+    if (start === -1) continue
+    const from =
+      lines[i].match(/from\s+'([^']+)'\s*;?\s*$/) ?? lines[i].match(/^import\s+'([^']+)'/)
+    if (!from) continue
+    last = i
+    if (before === -1 && from[1].startsWith('./') && from[1] > source) before = start
+    start = -1
+  }
+  const at = before !== -1 ? before : last + 1
+  return [...lines.slice(0, at), line.replace(/\n$/, ''), ...lines.slice(at)].join('\n')
+}
+
+/** `createKitAiUnit(appPrompts)` in the kit's unit list (1.4.0). */
+export function kitAiAppPrompts(text, ctx = {}) {
+  if (text.includes('createKitAiUnit(appPrompts)') && text.includes(PROMPTS_IMPORT)) {
+    return { state: 'present' }
+  }
+  if (ctx.appPrompts === false) {
+    return { state: 'differs', why: `\`${APP_PROMPTS}\` does not export \`appPrompts\`` }
+  }
+  if (count(text, AI_IMPORT_BEFORE) !== 1 || count(text, AI_UNIT_BEFORE) !== 1) {
+    return { state: 'differs', why: "its kit-ai import or unit-list line is not the kit's" }
+  }
+  if ((text.match(/\bkitAiUnit\b/g) ?? []).length !== 2) {
+    return { state: 'differs', why: 'it names `kitAiUnit` elsewhere too' }
+  }
+  if (/\bappPrompts\b/.test(text)) return { state: 'differs', why: 'it names `appPrompts` already' }
+  const edited = text
+    .replace(AI_IMPORT_BEFORE, AI_IMPORT_AFTER)
+    .replace(AI_UNIT_BEFORE, AI_UNIT_AFTER)
+  return { state: 'applied', text: withImport(edited, PROMPTS_IMPORT, './app-prompts') }
+}
+
+export const ANCHORED_EDITS = Object.freeze([
+  {
+    id: 'worker-first-internal',
+    version: '1.3.0',
+    step: /^(?=[\s\S]*run_worker_first)(?=[\s\S]*"\/__internal")/,
+    files: TOMLS,
+    what: 'added `"/__internal"` and `"/__internal/*"` to `[assets] run_worker_first`',
+    apply: workerFirstInternal,
+  },
+  {
+    id: 'kit-ai-app-prompts',
+    version: '1.4.0',
+    step: /createKitAiUnit\(appPrompts\)/,
+    files: [KIT_TS],
+    what: '`createKitAiUnit(appPrompts)` in place of `kitAiUnit`, `appPrompts` imported from `./app-prompts`',
+    apply: kitAiAppPrompts,
+  },
+])

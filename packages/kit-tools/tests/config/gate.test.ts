@@ -14,14 +14,18 @@ import {
   DEFAULT_TEST_PORTS,
   envTestDatabasePort,
   explainProxyLog,
+  failureHint,
   PROXY_URL,
   parseTestList,
   planListedTests,
+  planSelectedTests,
   planSuites,
   planTests,
   resolveTarget,
   testPorts,
+  VITEST_CONFIG,
 } from '../../src/gate/internal/test-plan.mjs'
+import { kitChecksSummary } from '../../src/gate/test-tiers.mjs'
 
 const REPO = path.resolve(__dirname, '../../../..')
 const GATE_BRANCH = {
@@ -45,6 +49,37 @@ function webRuns(p: TestPlan): string[] {
       return `${projects.join('+')} @ ${s.env.DATABASE_DRIVER}`
     })
 }
+
+describe('pnpm test: the always tier is collected by the kit, not by the app config', () => {
+  it("hands every web vitest run the test kit's config, which adds the kit checks", () => {
+    expect(VITEST_CONFIG).toBe('../../packages/kit-testkit/src/setup/app-vitest.config.ts')
+    expect(
+      existsSync(path.resolve(import.meta.dirname, '../../../../apps/web', VITEST_CONFIG))
+    ).toBe(true)
+    const steps = [
+      ...plan({}).steps,
+      ...plan(GATE_BRANCH).steps,
+      ...(planSuites({}, { suites: ['driver'], files: [], kitOnly: false }) as TestPlan).steps,
+    ].filter(s => s.command.includes('vitest'))
+    expect(steps.length).toBeGreaterThan(3)
+    for (const step of steps) {
+      expect(
+        step.command.slice(step.command.indexOf('vitest') + 2, step.command.indexOf('vitest') + 4)
+      ).toEqual(['--config', VITEST_CONFIG])
+    }
+  })
+
+  it('explains a driver run that found no test file; says nothing for another step', () => {
+    const driverPass = plan({}).steps.find(
+      s => s.projects?.length === 1 && s.projects[0] === 'driver'
+    )
+    expect(failureHint(driverPass ?? {})).toMatch(
+      /No test files found.*packages\/kit-testkit\/checks\/driver/
+    )
+    expect(failureHint({ projects: ['api'] })).toBeNull()
+    expect(failureHint({})).toBeNull()
+  })
+})
 
 describe('pnpm gate', () => {
   it('lists verify → lint → typecheck → test → build, in the shape the shared schema parses', () => {
@@ -83,19 +118,53 @@ describe('pnpm gate', () => {
       edited: [],
       notCollected: ['kit-ai'],
       override: 'TEST_KIT_PACKAGES',
-      line: expect.stringMatching(/^package tests: kit-mcp collected \(TEST_KIT_PACKAGES\)/),
+      line: expect.stringMatching(
+        /^package tests: kit-mcp collected \(--kit \/ TEST_KIT_PACKAGES\)/
+      ),
     })
-    // A package the app edited is collected, and the list says which and why.
+    // A package the app edited is not collected: the list says so, with the command that runs it.
     const edited = gateListSchema.parse(
-      gateList({ ...tiers, forced: [], edited: ['kit-ai'], collected: ['kit-ai'], skipped: [] })
+      gateList({ ...tiers, forced: [], edited: ['kit-ai'], collected: [], skipped: ['kit-ai'] })
     )
     expect(edited.packageTests).toMatchObject({
-      collected: ['kit-ai'],
+      collected: [],
       edited: ['kit-ai'],
-      line: expect.stringContaining('kit-ai collected (the app edits it: kit:verify)'),
+      line: expect.stringContaining(
+        'kit-ai edited by the app (kit:verify), not collected: `pnpm test --kit kit-ai`'
+      ),
     })
     // A reader of the version-1 document without the field still parses it.
     expect(gateListSchema.parse(gateList()).packageTests).toBeUndefined()
+  })
+
+  it('--list --json says what the always tier collects, its app inputs and the driver seam', () => {
+    const kitChecks = kitChecksSummary(
+      {
+        repository: 'app',
+        always: [{ kind: 'driver', dir: 'packages/kit-testkit/checks/driver' }],
+        platform: null,
+        alwaysEdited: ['packages/kit-tools/src/checks/x.mjs'],
+      },
+      {
+        root: REPO,
+        inputs: { unscopedAllowlist: 2 },
+        seam: { drivers: ['postgres'], severity: 'warn' },
+      }
+    )
+    const list = gateListSchema.parse(gateList(undefined, { kitChecks }))
+    expect(list.kitChecks).toEqual({
+      dirs: ['packages/kit-testkit/checks/driver'],
+      files: expect.any(Number),
+      inputs: { unscopedAllowlist: 2 },
+      edited: ['packages/kit-tools/src/checks/x.mjs'],
+      drivers: ['postgres'],
+      driverSeam: 'warn',
+      lines: [
+        expect.stringMatching(/^kit checks: always \(packages\/kit-testkit\/checks: driver \d+\)/),
+        expect.stringMatching(/^⚠ kit checks: packages\/kit-tools\/src\/checks\/x\.mjs edited/),
+      ],
+    })
+    expect(list.kitChecks?.files).toBeGreaterThan(0)
   })
 
   it('has no step for generated files (the four owners live elsewhere)', () => {
@@ -236,9 +305,41 @@ describe('pnpm test: the plan', () => {
     expect(p.steps).toHaveLength(3)
   })
 
+  it('an app on one driver: no second pass, and a kit-check warning saying why', () => {
+    const seam = { drivers: ['postgres'], severity: 'warn' as const }
+    const p = planTests({}, { kitOnly: false, seam })
+    if ('error' in p) throw new Error(p.error)
+    expect(webRuns(p)).toEqual([
+      'api @ postgres',
+      'api-isolated+api-fixtures+driver+ui+ui-isolated+config+config-isolated @ postgres',
+    ])
+    expect(p.notes).toEqual([
+      expect.stringMatching(
+        /^⚠ \[kit-check\] driver-seam: the driver project under neon skipped — this app runs one driver \(postgres\)/
+      ),
+    ])
+    expect(p.banner).toBe(
+      'test target: local compose (the suite under postgres; this app runs one driver, so no neon pass)'
+    )
+    // Two drivers, or the kit: the pass runs, and fails the run when it fails.
+    for (const fails of [{ drivers: ['neon', 'postgres'], severity: 'fail' as const }, undefined]) {
+      const both = planTests({}, { kitOnly: false, seam: fails })
+      if ('error' in both) throw new Error(both.error)
+      expect(webRuns(both).at(-1)).toBe('driver @ neon')
+    }
+    // A run narrowed to driver files says the same.
+    const selected = planSelectedTests(
+      {},
+      { projects: { driver: ['/w/d.test.ts'] }, packages: [], seam }
+    )
+    if ('error' in selected) throw new Error(selected.error)
+    expect(webRuns(selected)).toEqual(['driver @ postgres'])
+    expect(selected.notes.join('\n')).toMatch(/\[kit-check\] driver-seam/)
+  })
+
   it('names the kit-only project only when the checkout carries it', () => {
     expect(webRuns(plan({}, true))[1]).toBe(
-      'api-isolated+api-fixtures+driver+ui+ui-isolated+config+config-isolated+kit-only+kit-only-ui @ postgres'
+      'api-isolated+api-fixtures+driver+ui+ui-isolated+config+config-isolated+kit-only+kit-only-ui+kit-only-ui-isolated+kit-only-api @ postgres'
     )
     expect(webRuns(plan({}, false)).join('\n')).not.toMatch(/kit-only/)
     expect(existsSync(path.join(REPO, 'packages/kit-tools/bin/test.mjs'))).toBe(true)

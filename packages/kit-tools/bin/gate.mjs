@@ -14,9 +14,10 @@
  * gate that fails deletes the record.
  */
 import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { planChanged } from '../src/gate/gate-changed.mjs'
+import { changedLint, planChanged } from '../src/gate/gate-changed.mjs'
 import { changedFiles, resolveBase, workspacePackages } from '../src/gate/gate-changed-git.mjs'
 import { GATE_USAGE, gateList, gateSteps, parseGateArgs } from '../src/gate/gate-lib.mjs'
 import {
@@ -29,12 +30,19 @@ import {
   workingTree,
   writeGateRecord,
 } from '../src/gate/gate-record.mjs'
-import { testTiers, tiersLine } from '../src/gate/test-tiers.mjs'
-import { isKitRepository, readKitManifest } from '../src/upgrade/release-manifest.mjs'
+import {
+  alwaysLines,
+  driverSeam,
+  kitChecksInputs,
+  kitChecksSummary,
+  testTiers,
+  tiersLine,
+} from '../src/gate/test-tiers.mjs'
+import { isKitRepository } from '../src/repository/kit-repository.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 /** The kit repository's gate runs verify `--strict` (`gateSteps`). */
-const KIT_REPOSITORY = isKitRepository(readKitManifest(ROOT))
+const KIT_REPOSITORY = isKitRepository(ROOT)
 
 const args = parseGateArgs(process.argv.slice(2))
 if ('help' in args) {
@@ -57,11 +65,25 @@ function packageTests() {
 }
 
 if (args.list) {
-  const list = gateList(packageTests(), { kitRepository: KIT_REPOSITORY })
+  const tiers = packageTests()
+  const kitChecks = kitChecksSummary(tiers, {
+    root: ROOT,
+    inputs: await kitChecksInputs(ROOT),
+    seam: driverSeam(ROOT, process.env),
+  })
+  const list = gateList(tiers, { kitRepository: KIT_REPOSITORY, kitChecks })
   if (args.json) console.log(JSON.stringify(list, null, 2))
   else {
     for (const s of list.steps) console.log(`${s.id.padEnd(10)} ${s.command}`)
     console.log(`\n${list.packageTests.line}`)
+    for (const line of kitChecks.lines) console.log(line)
+    console.log(
+      `driver seam: ${kitChecks.drivers.join(', ')} — ${
+        kitChecks.driverSeam === 'fail'
+          ? 'the driver project runs under each'
+          : 'one driver, so its second pass is skipped with a warning'
+      }`
+    )
   }
   process.exit(0)
 }
@@ -112,27 +134,39 @@ if (args.changed !== null) {
   }
 }
 
+/** The root `package.json` `lint` script: what the full gate's lint step runs. */
+function lintScript() {
+  try {
+    return JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8')).scripts?.lint
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * The lint step over the changed files, with the flags of the checkout's own `lint` script
+ * (`changedLint`), so `--changed` never holds an app to more than its full gate; a script it
+ * cannot read runs whole.
+ */
+function changedLintStep(files) {
+  if (files.length === 0) return { display: 'biome check on 0 file(s)', runs: [] }
+  const lint = changedLint(lintScript(), files)
+  if ('full' in lint) {
+    return {
+      display: `pnpm lint (${lint.full})`,
+      runs: [{ cwd: '.', command: ['pnpm', 'lint'] }],
+    }
+  }
+  return {
+    display: `biome ${lint.args.slice(0, lint.args.length - files.length).join(' ')} on ${files.length} file(s)`,
+    runs: [{ cwd: '.', command: [path.join(ROOT, 'node_modules/.bin/biome'), ...lint.args] }],
+  }
+}
+
 /** The steps over a `--changed` plan; a step with no runs is reported as skipped. */
 function changedSteps(plan, base) {
   return {
-    lint: {
-      display: `biome check on ${plan.lint.length} file(s)`,
-      runs: plan.lint.length
-        ? [
-            {
-              cwd: '.',
-              command: [
-                path.join(ROOT, 'node_modules/.bin/biome'),
-                'check',
-                '--error-on-warnings',
-                '--no-errors-on-unmatched',
-                '--files-ignore-unknown=true',
-                ...plan.lint,
-              ],
-            },
-          ]
-        : [],
-    },
+    lint: changedLintStep(plan.lint),
     typecheck: {
       display: `typecheck in ${plan.typecheck.join(', ') || 'no package'}`,
       runs: plan.typecheck.map(dir => ({
@@ -193,7 +227,13 @@ for (const id of args.steps) {
 }
 
 console.log(`\ngate: ${timings.join(' · ')}`)
-if (args.steps.includes('test')) console.log(`· ${tiersLine(packageTests())}`)
+if (args.steps.includes('test')) {
+  const tiers = packageTests()
+  console.log(`· ${tiersLine(tiers)}`)
+  for (const line of alwaysLines(tiers, { root: ROOT, inputs: await kitChecksInputs(ROOT) })) {
+    console.log(`· ${line}`)
+  }
+}
 if (failed.length) {
   if (full) clearGateRecord(ROOT)
   console.error(`✖ pnpm gate failed: ${failed.join(', ')}`)

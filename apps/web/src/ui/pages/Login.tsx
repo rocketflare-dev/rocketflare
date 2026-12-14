@@ -104,11 +104,13 @@ export default function Login() {
     devLogin,
     signInWith,
     requestMagicLink,
+    domainHint,
   } = useSignIn({
     returnUrl,
     setSearchParams,
     autoLoginEmail,
     authenticated: status === 'authenticated',
+    allowedEmailDomains: methods?.allowedEmailDomains,
   })
 
   // OIDC-only: the one SSO button, never an automatic redirect (see the header comment).
@@ -252,9 +254,18 @@ export default function Login() {
                   onChange={e => setEmail(e.target.value)}
                   disabled={busy !== null}
                   aria-invalid={fieldError ? true : undefined}
-                  aria-describedby={fieldError ? 'login-email-error' : undefined}
+                  aria-describedby={
+                    [fieldError && 'login-email-error', domainHint && 'login-email-hint']
+                      .filter(Boolean)
+                      .join(' ') || undefined
+                  }
                 />
               </label>
+              {domainHint && (
+                <p id="login-email-hint" className="mt-1 text-xs text-muted">
+                  {domainHint}
+                </p>
+              )}
               <FieldError id="login-email-error" message={fieldError} />
             </div>
             {submitError && (

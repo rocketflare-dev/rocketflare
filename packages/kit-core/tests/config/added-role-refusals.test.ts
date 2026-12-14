@@ -3,7 +3,11 @@
  * where the matrix is checked (`checkMatrix`): a built-in's name, the platform's role, a rank at or
  * above owner's, a cell governing the organisation, a definition without its three properties.
  */
-import { buildRoleContracts, RoleDeclarationError } from '@rocketflare/kit-contracts/registry/roles'
+import {
+  buildRoleContracts,
+  CONFINABLE_KIT_PREFIXES,
+  RoleDeclarationError,
+} from '@rocketflare/kit-contracts/registry/roles'
 import { describe, expect, it } from 'vitest'
 import { unitsMiddleware } from '../../src/http/middleware/units'
 import {
@@ -159,10 +163,48 @@ describe('an added role is refused', () => {
     // Checked on the app's first request (the list may be live: nothing is read at import).
     const first = (list: CoreUnit[]) =>
       unitsMiddleware(list)({ set: () => {} } as never, async () => {})
-    for (const prefix of ['/api/keys', '/api/members', '/api/admin', '/api/chat', '/api/agents']) {
+    for (const prefix of [
+      '/api/keys',
+      '/api/members',
+      '/api/admin',
+      '/api/chat',
+      '/api/agents',
+      // Whole segments: a sibling of a confinable kit route is not under it.
+      '/api/notificationsx',
+      '/api/me-too',
+    ]) {
       await expect(first(units([prefix])), prefix).rejects.toThrow(/under no app unit/)
     }
     await expect(first(units(['/api/cases/shared', '/api/v1/vendor/x']))).resolves.toBeUndefined()
+  })
+
+  it("except the kit's per-person routes, which answer only the person's own rows", async () => {
+    // The kit's list, pinned: a route joins it only when every answer under it is the caller's own.
+    expect(CONFINABLE_KIT_PREFIXES).toEqual(['/api/notifications', '/api/me'])
+    expect(Object.isFrozen(CONFINABLE_KIT_PREFIXES)).toBe(true)
+    const units = (confinedTo: string[]) =>
+      [
+        createKitCoreUnit(
+          checkMatrix(
+            withAppRoles(kitRoles, buildRoleContracts({ outsider: { ...REVIEWER, confinedTo } }))
+          )
+        ),
+        { id: 'cases', kind: 'plugin' },
+      ] as unknown as CoreUnit[]
+    const first = (list: CoreUnit[]) =>
+      unitsMiddleware(list)({ set: () => {} } as never, async () => {})
+    for (const prefix of [
+      '/api/notifications',
+      '/api/notifications/unread-count',
+      '/api/me',
+      '/api/me/preferences',
+    ]) {
+      await expect(first(units(['/api/cases/shared', prefix])), prefix).resolves.toBeUndefined()
+    }
+    // Only a kit unit's routes: an app unit named like one claims its own /api/<id>, nothing more.
+    await expect(first(units(['/api/notifications', '/api/keys']))).rejects.toThrow(
+      /\/api\/keys is under no app unit/
+    )
   })
 
   it('and a declared one, with none of that, is accepted', () => {

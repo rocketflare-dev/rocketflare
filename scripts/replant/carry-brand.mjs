@@ -60,7 +60,8 @@ export const PUBLIC = Object.freeze([`${UI}/public/logo.svg`, `${UI}/public/favi
 const REST = Object.freeze({
   appInfo: 'in kit-ui (`src/hooks/useAppInfo.ts`)',
   loginPanel: 'gone (its values are `src/brand.ts` and `ui/brand/index.ts`)',
-  devAccounts: 'in kit-ui (`src/components/identity/dev-accounts.ts`)',
+  devAccounts:
+    'in kit-ui (`src/components/identity/dev-accounts.ts`); an account the app added for its own role is `devAccountsExtra` in `src/brand.ts`',
   logoMark:
     'in kit-ui (`src/components/shared/LogoMark.tsx`); the drawing is `ui/brand/BrandMark.tsx`',
   loginArt: 'the scaffold’s `ui/brand/LoginArt.tsx`',

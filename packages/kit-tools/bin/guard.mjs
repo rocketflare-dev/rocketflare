@@ -5,15 +5,17 @@
  * - `SessionStart`: about ten lines on what the guard does.
  * - `PreToolUse` (Edit/Write/MultiEdit/NotebookEdit): a generated file is refused, naming the
  *   command that regenerates it. The first edit in a session to a file of a kit package
- *   (`packages/kit-*`, or an installed plugin's `packages/plugin-*`) is paused once with a note
- *   (prefer the public API or the scaffold; an upgrade merges the edit; the command that runs the
- *   package's tests), and the retry goes through; so is the first edit to an existing steered
- *   scaffold file, with the seam that usually fits. An allowed edit's context would reach the
- *   model only after the edit landed, which is why a note is a pause.
+ *   (`packages/kit-*`, or an installed plugin's `packages/plugin-*`) goes through with a note,
+ *   never a refusal (prefer the public API or the scaffold; `pnpm test --kit <id>` runs the
+ *   package's tests, each failure judged; pin the edit in the app's own tests; an upgrade merges
+ *   the edit): it reaches the model with the edit's result. The first edit to an existing steered
+ *   scaffold file is paused once, with the seam that usually fits, and the retry goes through (an
+ *   allowed edit's context would reach the model only after the edit landed).
  * - `PostToolUse` (Edit/Write/MultiEdit): a UI file is linted (`src/design/ui-lint.mjs`) and its
  *   findings are reported as a review, each with its fix.
- * - `Stop`: UI bans still present hold the turn ONCE; package files changed through Bash are a
- *   notice; reflexes are asked once and never hold it. `stop_hook_active` is honoured.
+ * - `Stop`: UI bans still present hold the turn ONCE in the kit repository and are a warning,
+ *   said once, in an app; package files changed through Bash are a notice; reflexes are asked once
+ *   and never hold it. `stop_hook_active` is honoured.
  *
  * Every decision is in `src/guard/kit-guard-lib.mjs`; the rules are
  * `src/guard/internal/kit-guard-rules.mjs`. The core
@@ -157,9 +159,13 @@ function main() {
         appOwned,
       })
       if (!decision) return
-      // A steer pause records the path BEFORE it answers, so the retry goes through.
+      // A steer pause, or a note said once, records the path BEFORE it answers.
       if (decision.steer) saveState(sessionId, next)
-      process.stdout.write(denyOutput(decision.reason))
+      process.stdout.write(
+        decision.kind === 'note'
+          ? guideOutput('PreToolUse', decision.context)
+          : denyOutput(decision.reason)
+      )
       return
     }
     if (!isUiPath(rel)) return

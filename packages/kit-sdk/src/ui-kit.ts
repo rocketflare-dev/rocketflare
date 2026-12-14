@@ -47,6 +47,7 @@ export {
  * `UnitSectionProps` (the slot and the record's type and id, never the record).
  */
 export type {
+  ChatCardContext,
   ChatCardProps,
   UnitSectionProps,
 } from '@rocketflare/kit-ui/components/plugins/plugin-slots'

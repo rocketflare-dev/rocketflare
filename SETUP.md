@@ -346,14 +346,14 @@ pnpm test             # starts Postgres on :5433 + the Neon proxy on :4433 (apps
 Verify: all projects green — including every installed plugin's own tests, which run in the host's
 projects (`src/plugins/*/tests/{api,ui,config}`). With analytics added, its `cube-isolation.test.ts`
 is the one to watch: two tenants, every cube, disjoint rows.
-`apps/web/tests/config/wrangler-parity.test.ts` passes with the
+`packages/kit-testkit/checks/config/wrangler-parity.test.ts` passes with the
 placeholder ids still in the tomls — the placeholder check only runs with `REQUIRE_PROVISIONED=1`
 (Part 3). Single web projects: `pnpm web test:api`, `pnpm web test:ui`, `pnpm web test:config`.
 The kit packages' own tests (`packages/<id>/tests/`) run in the same projects: every package's in
-the kit, in an app the ones it edits (`kit:verify` lists a file other than Markdown) and those
-asked for. `pnpm test` prints one line saying which;
-`TEST_KIT_PACKAGES=<folder>[,<folder>…]|all` adds packages for one run, each named by its folder
-under `packages/` (`kit-ai`, `plugin-<id>`; `docs/CONCEPTS.md` §13.6).
+the kit, in an app only those asked for (an edited package's included: `pnpm test` prints one
+line saying which, naming each edited one with its command);
+`pnpm test --kit <folder>[,<folder>…]|all` (or `TEST_KIT_PACKAGES`) adds packages for one run, each
+named by its folder under `packages/` (`kit-ai`, `plugin-<id>`; `docs/CONCEPTS.md` §13.6).
 
 ### 1.9 The gate
 ```bash
@@ -586,7 +586,24 @@ organisation's directory. A refused sign-in lands on `/login?error=email_domain_
 Turning it on stops the API keys and AI-client connections of people outside it, but does not end
 their sessions: block them in `/admin` to sign them out now. Absent: every domain, as
 before. Verify: a magic link requested for another domain never arrives, and inviting one answers
-"Only addresses at … can be invited".
+"Only addresses at … can be invited". `/auth/methods` names the domains (`allowedEmailDomains`), so
+the login page asks for an address in one and stops the first request for another; pressing again
+sends it, since the page is only a hint (a bootstrap admin may use any address) and the server is
+the control.
+
+### 2.4c Who joins a single tenant as admin (`TENANT_ADMIN_EMAILS`)
+Under `TENANCY_MODE=single`, `TENANT_ADMIN_EMAILS=ada@acme.com,bob@acme.com` (comma-separated, any
+case) names the people who auto-join the one tenant as `admin`; everyone else joins with the app's
+join role (`member` unless `docs/ROLES.md` says otherwise). The whole address must match, and only
+the kit's own verified sign-in earns it (a magic link, Google, Microsoft, the OIDC issuer, dev
+login), never a plugin's identity provider. It decides the role at the FIRST join only: someone
+already in the tenant is not promoted when added (make them admin in Settings → People), and nobody
+is demoted when removed. It admits nobody on its own: `SIGNUP_MODE` must let the person in (`open`
+for an auto-join; an invitation's role or an approval decides the rest), and `ALLOWED_EMAIL_DOMAINS`
+still applies. It refuses to boot under `multi` or for an address outside `ALLOWED_EMAIL_DOMAINS`.
+Set it as a `[vars]` entry in both tomls, or as a secret (`wrangler secret put TENANT_ADMIN_EMAILS`)
+to keep the addresses out of git; `.dev.vars` locally. Verify: a listed person's first sign-in
+shows them as Admin in Settings → People, and the activity log's `member.joined` says `role: admin`.
 
 ### 2.5 AI — chat, agents, embeddings
 Resolution (`docs/CONCEPTS.md` §9): a per-agent assignment → the tenant's default provider in
@@ -687,8 +704,8 @@ and doubtful facts sent to a person for review): off until two things are true.
    `knowledgeEntityTypes` in `defineDomain` (type `<domain id>.<name>`; the header of
    `packages/kit-ai/src/knowledge/facts/types.ts` shows a type over one of your tables and one
    with no table), or from a plugin through `ServerPlugin.knowledgeEntityTypes`. kit-ai's `knowledge-entity-types.test.ts` refuses a bad registration.
-   In an app it runs in the gate once the app edits kit-ai; otherwise run it for one pass with
-   `TEST_KIT_PACKAGES=kit-ai pnpm test config packages/kit-ai/tests/config/knowledge-entity-types.test.ts`.
+   In an app the gate never runs it; run it for one pass with
+   `pnpm test --kit kit-ai config packages/kit-ai/tests/config/knowledge-entity-types.test.ts`.
 2. **The `knowledge-facts` flag is on for the tenant** — default off. As a global admin, open
    **Admin → Feature flags → Knowledge facts** and set it On (every tenant), to Rollout, or force it
    on for one organisation (§2.8).
@@ -1112,7 +1129,7 @@ prints the same version.
 Verify: `/auth/session` shows the expected version; `pnpm web exec wrangler tail` shows healthy requests.
 
 ### 3.9 What the parity test demands, in one place
-`apps/web/tests/config/wrangler-parity.test.ts` runs in `pnpm test` (placeholders allowed) and in
+`packages/kit-testkit/checks/config/wrangler-parity.test.ts` runs in `pnpm test` (placeholders allowed) and in
 `deploy.yml` with `REQUIRE_PROVISIONED=1` (placeholders forbidden). It reads both tomls relative to
 `apps/web` (not the process cwd), so it behaves the same from the root and from the package. It
 requires: identical binding names and DO `class_name`s, `compatibility_date`/`flags`, `[limits]`,

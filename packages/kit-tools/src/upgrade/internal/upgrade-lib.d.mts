@@ -94,7 +94,6 @@ export interface Manifest {
   core: string[]
 }
 
-export function isKitManifest(manifest: Manifest | null): boolean
 export const KIT_ONLY_PATHS: readonly string[]
 export const KIT_ONLY_PROJECT: string
 export const UPGRADE_ROOT_ENV: string

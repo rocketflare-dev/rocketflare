@@ -25,7 +25,8 @@
  * `PUBLIC_BODY_MAX_BYTES` (the host ceiling on a public body), the same; and for
  * `AI_PLATFORM_CHAT_MODEL` (the platform tier's Anthropic model), the same; and for
  * `VALIDATION_MESSAGES` (the 400 message's wording), the same; and for
- * `CHAT_MAX_OUTPUT_TOKENS` (a chat reply's output cap), the same.
+ * `CHAT_MAX_OUTPUT_TOKENS` (a chat reply's output cap), the same; and for `TENANT_ADMIN_EMAILS`
+ * (who joins the single tenant as admin), the same.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -92,6 +93,7 @@ const VALID: Record<string, string> = {
   TENANCY_MODE: 'single',
   SIGNUP_MODE: 'open',
   ALLOWED_EMAIL_DOMAINS: '@Acme.com, acme.co.uk',
+  TENANT_ADMIN_EMAILS: 'Ada@Acme.com, bob@acme.co.uk',
   TENANT_SCOPE_MODE: 'enforce',
   DEV_COOKIE_SCOPE: 'host',
   DATABASE_DRIVER: 'postgres',
@@ -196,6 +198,7 @@ const INVALID_STRINGS: Record<string, string[]> = {
   TENANCY_MODE: ['many'],
   SIGNUP_MODE: ['anyone'],
   ALLOWED_EMAIL_DOMAINS: ['acme', 'a@acme.com'],
+  TENANT_ADMIN_EMAILS: ['not-an-email', 'a@b.org,nope'],
   TENANT_SCOPE_MODE: ['pin'],
   DEV_COOKIE_SCOPE: ['domain'],
   DATABASE_DRIVER: ['mysql'],

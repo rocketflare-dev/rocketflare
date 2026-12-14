@@ -429,4 +429,17 @@ describe('GET /auth/methods', () => {
     const { pluginMethods: _plugins, ...body } = await json<Record<string, unknown>>(res)
     expect(body).toEqual({ magicLink: true, providers: ['microsoft'], devLogin: false })
   })
+
+  it('names ALLOWED_EMAIL_DOMAINS, as they parse, so the login page can ask for one', async () => {
+    const { createTestEnv } = await import(
+      '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+    )
+    const res = await request(
+      '/auth/methods',
+      {},
+      { env: createTestEnv({ ALLOWED_EMAIL_DOMAINS: '@Acme.test, acme.co.test' }) }
+    )
+    const body = await json<{ allowedEmailDomains?: string[] }>(res)
+    expect(body.allowedEmailDomains).toEqual(['acme.test', 'acme.co.test'])
+  })
 })

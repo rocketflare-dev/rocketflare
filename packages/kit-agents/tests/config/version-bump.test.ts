@@ -1,8 +1,8 @@
 /**
  * When a recorded run says its agent's `meta.version` must be bumped: a moved, new or dropped
  * once, decide or interrupt key at the same version fails; an older recording, or a changed model
- * turn, does not. The app's recordings are replayed through it by the app's
- * `tests/api/agent-recordings.test.ts`. No database.
+ * turn, does not. The app's recordings are replayed through it by the agent-recordings kit check
+ * (`packages/kit-testkit/checks/api/agent-recordings.test.ts`). No database.
  */
 import { describe, expect, it } from 'vitest'
 import { type ReplayResult, versionBumpNeeded } from '../../src/runtime/internal/replay'

@@ -37,6 +37,7 @@ import { seam as releaseSeam } from '../../../../scripts/replant/carry-release.m
 import {
   carryTheme,
   carryThemeToggle,
+  carryWhole,
   fallbackFloors,
   INDEX_CSS,
   KIT_CSS,
@@ -878,6 +879,43 @@ describe('theme', () => {
         prefix: 'acme',
       })?.paths
     ).toEqual(['apps/web/src/ui/components/ThemeToggle.tsx'])
+  })
+})
+
+describe('theme: index.html and theme-init.js', () => {
+  const html = (theme: string, title: string) =>
+    `<!DOCTYPE html>\n<html lang="en"${theme}>\n  <head><title>${title}</title></head>\n</html>\n`
+  const at = (name: string) => ` data-theme="${name}"`
+  const args = (old: string, pin: string, now: string) => ({
+    path: 'apps/web/src/ui/index.html',
+    old,
+    pin,
+    now,
+    slug: 'acme-desk',
+    prefix: 'acme-desk',
+  })
+
+  it("takes the app's page whole without the theme attributes the build now writes", () => {
+    const r = carryWhole(
+      args(html(at('acme-desk-light'), 'Acme'), html(at('acme-desk-light'), 'Kit'), html('', 'Kit'))
+    )
+    expect(r.leftover).toBeNull()
+    expect(r.write).toBe(html('', 'Acme'))
+  })
+
+  it('carries nothing for a page the app left as the kit had it', () => {
+    const r = carryWhole(
+      args(html(at('acme-desk-light'), 'Kit'), html(at('acme-desk-light'), 'Kit'), html('', 'Kit'))
+    )
+    expect(r).toEqual({ write: null, leftover: null })
+  })
+
+  it('leaves an item when the app and 1.x both changed the page beyond the attributes', () => {
+    const r = carryWhole(
+      args(html(at('acme-desk-light'), 'Acme'), html(at('acme-desk-light'), 'Kit'), html('', 'New'))
+    )
+    expect(r.write).toBeNull()
+    expect(r.leftover?.paths).toEqual(['apps/web/src/ui/index.html'])
   })
 })
 

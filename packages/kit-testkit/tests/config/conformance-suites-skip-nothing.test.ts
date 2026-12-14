@@ -1,5 +1,5 @@
 /**
- * The database conformance suites stay conformance suites (`apps/web/tests/driver/KIT.md`).
+ * The database conformance suites stay conformance suites (`packages/kit-testkit/README.md`, "Driver conformance").
  *
  * `@testkit/conformance/database` and the marker it registers through
  * (`packages/kit-testkit/src/conformance/index.ts`) run over an app's database under `postgres` and
@@ -14,9 +14,9 @@
  * 2. no conditional on the driver (`if`, `?:`, `&&`, `||`, `??`, `switch` naming `driver`,
  *    `DATABASE_DRIVER` or `databaseDriver(…)`) INSIDE a test.
  *
- * The app's own driver tests (`apps/web/tests/driver/`) are held to the same rule by the app's
- * `tests/config/driver-conformance.test.ts`. And the suites ship to every copy: no `kitOnly` glob in
- * this checkout's `.rocketflare.json` may reach them.
+ * The driver checks that run them (`checks/driver/`, the always tier) are held to the same rule by
+ * the kit's `apps/web/tests/kit-only/driver-conformance.test.ts`. And the suites ship to every copy:
+ * no `kitOnly` glob in this checkout's `.rocketflare.json` may reach them.
  */
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -24,7 +24,7 @@ import ts from 'typescript6'
 import { describe, expect, it } from 'vitest'
 
 const REPO = path.resolve(__dirname, '../../../..')
-/** The suites an app's `tests/driver/` runs. */
+/** The suites the driver checks (`checks/driver/`) run. */
 const SUITES = [
   path.resolve(__dirname, '../../src/conformance/index.ts'),
   path.resolve(__dirname, '../../src/conformance/database.ts'),

@@ -213,13 +213,16 @@ empty list, a prefix that is not a path below `/api/` (whole segments, no `.` se
 `/`), and a confined role that is `like: 'admin'`, has `unitGrantsAs` other than `'member'` or
 `null`, or ranks at `admin` (200) or above. `checkMatrix` refuses a confined role holding a cell
 action the kit's `member` does not hold on that subject, or `seesAllRows`. Each prefix must sit
-under an app unit's own `/api/<id>` or one of its outside mounts, never a kit route such as
-`/api/keys`: the app's first request refuses it otherwise. Add a prefix here with a reason, never in
+under an app unit's own `/api/<id>` or one of its outside mounts, or under one of the kit's
+per-person routes, `CONFINABLE_KIT_PREFIXES` (`/api/notifications`, the inbox; `/api/me`, the
+person's profile and preferences: each answers only the person's own rows) — never another kit
+route such as `/api/keys`: the app's first request refuses it otherwise. Add a prefix here with a reason, never in
 a router.
 
 **The role a person joins with** in a single-tenant app is `member`; another role is the third
 argument of `buildKitContracts`:
-`buildKitContracts(CONTRACT_UNITS, APP_ROLES, { joinRole: 'reviewer' })`.
+`buildKitContracts(CONTRACT_UNITS, APP_ROLES, { joinRole: 'reviewer' })`. The addresses in
+`TENANT_ADMIN_EMAILS` join as `admin` instead, at their first verified sign-in only (`SETUP.md` 2.4c).
 
 **A role that sees flags ahead of rollout.** The same argument's `aheadOfRollout` names the roles
 whose members see a feature flag while it is `off`, at any rollout percentage and at an `off`
@@ -288,7 +291,7 @@ list of every reason. Three errors, each listing every problem at once:
 | `x: confinedTo lists at least one path prefix` / `x: confinedTo prefix "…" is not a path below /api/ (…)` / `x: a confined role is never an admin (…)` | an empty `confinedTo`, a prefix outside `/api/` (or with a trailing `/` or `.` segment), or a confined role `like: 'admin'`, with `unitGrantsAs` other than `member`/`null`, or ranked 200 or above |
 | `x: unitGrantsAs is "admin", "member" or null, never …` | any other `unitGrantsAs`, `owner` included |
 | `x on S: a confined role holds no admin cell (…)` / `x: a confined role never sees every row` (`checkMatrix`) | a confined role's cell beyond the kit member's on that subject, or `seesAllRows` |
-| `confined roles refused: x: confinedTo prefix … is under no app unit's /api/<id> or outside mount` (first request) | a confined prefix on a kit route or on no unit |
+| `confined roles refused: x: confinedTo prefix … is under no app unit's /api/<id> or outside mount, nor a kit per-person route (…)` (first request) | a confined prefix on a kit route other than `CONFINABLE_KIT_PREFIXES`, or on no unit |
 | `joinRole "owner" is not a role a person may be given` | a join role that is not assignable and IdP-mappable |
 | `aheadOfRollout names "x", which is not a role` / `…, the platform's visiting role` | a cohort role nobody declared, or `support` |
 
@@ -331,8 +334,8 @@ not be given, naming the roles it may.
 
 | Run | What a failure means |
 |---|---|
-| `pnpm web roles:table`, then commit `docs/roles-table.md` | The table is your matrix as a document, so a change to who may do what shows in review. `tests/config/roles-table.test.ts` fails while the committed file is stale; `pnpm web roles:table --check` exits 2 then |
-| `pnpm test api apps/web/tests/api/roles-conformance.test.ts` | The roles conformance suite (`@testkit/conformance/roles`), over your matrix. Every expectation comes from the matrix itself, so it never needs editing. A failure names the invariant broken: R1 to R13 over the compiled abilities (owner governs, no platform subject, support only narrowed, no inverted rule, a condition never widens its cell, nothing conditional without a person, an unknown role gets nothing, the global admin manages all, the browser answers as the server, another tenant refused first, field rules), D1 to D3 over the database (list SQL agrees with the instance check, only an owner makes an owner and the last owner stays, each role reads only its own roster). `checkMatrix` refuses most of these first, so a failure here means a matrix reached the app past the check, or a change to the kit's own code (an app edit to a kit file): treat it as a security bug |
+| `pnpm web roles:table`, then commit `docs/roles-table.md` | The table is your matrix as a document, so a change to who may do what shows in review. `packages/kit-testkit/checks/config/roles-table.test.ts` warns (`⚠ [kit-check] roles-table`; the kit repository fails) while the committed file is stale; `pnpm web roles:table --check` exits 2 then |
+| `pnpm test api packages/kit-testkit/checks/api/roles-conformance.test.ts` | The roles conformance suite (`@testkit/conformance/roles`), over your matrix. Every expectation comes from the matrix itself, so it never needs editing. A failure names the invariant broken: R1 to R13 over the compiled abilities (owner governs, no platform subject, support only narrowed, no inverted rule, a condition never widens its cell, nothing conditional without a person, an unknown role gets nothing, the global admin manages all, the browser answers as the server, another tenant refused first, field rules), D1 to D3 over the database (list SQL agrees with the instance check, only an owner makes an owner and the last owner stays, each role reads only its own roster). `checkMatrix` refuses most of these first, so a failure here means a matrix reached the app past the check, or a change to the kit's own code (an app edit to a kit file): treat it as a security bug |
 | `pnpm gate` | The rest. The kit packages' tests run under the kit's default cells by rule, so they pass whatever your matrix says. The scaffold's tests ask the matrix for the role that may or may not act (`roleThatCan`), so they follow yours. A failure is in a test that names a role whose cells you changed: your own domain's or plugin's tests, which should follow your matrix the same way |
 
 Then test what you changed through your own routes: a member refused what you took away, a role

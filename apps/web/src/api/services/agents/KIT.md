@@ -19,7 +19,7 @@ this folder.
 ## Rules
 
 - **Kit code never imports `registry.ts`.** A kit service takes `agents: AgentDirectory` and its
-  caller passes `agentDirectory` on (`apps/web/tests/config/agent-directory.test.ts`).
+  caller passes `agentDirectory` on (`packages/kit-agents/tests/config/agent-directory.test.ts`).
 - **Routes enqueue, never run:** never call an agent's `run()` from a route.
 - **Model options are declared, never implied:** an agent whose data must not be kept by the
   provider or the traces declares `meta.modelCall: { privacy: 'strict' }` (and `requireConfigured:

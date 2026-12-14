@@ -186,11 +186,18 @@ export const SUITES = {
   ui: ['ui', 'ui-isolated'],
   config: ['config', 'config-isolated'],
   driver: ['driver'],
-  'kit-only': ['kit-only', 'kit-only-ui'],
+  'kit-only': ['kit-only', 'kit-only-ui', 'kit-only-ui-isolated', 'kit-only-api'],
 }
 
-/** `vitest run` over `projects` in apps/web, with `.env.test` loaded; `extra` are files or filters. */
-export function vitest(projects, extra = []) {
+/**
+ * The config every web vitest run is handed, relative to apps/web: the test kit's, which loads the
+ * app's `vitest.config.ts` and adds the kit checks (the always tier) its projects leave out, so
+ * they run whatever the app's config says (`collectAlwaysTier`).
+ */
+export const VITEST_CONFIG = '../../packages/kit-testkit/src/setup/app-vitest.config.ts'
+
+/** `vitest <command>` in apps/web over the kit's config, with `.env.test` loaded. */
+export function vitestCommand(command, args = []) {
   return [
     'pnpm',
     'exec',
@@ -199,16 +206,70 @@ export function vitest(projects, extra = []) {
     '.env.test',
     '--',
     'vitest',
-    'run',
-    ...projects.flatMap(p => ['--project', p]),
-    ...extra,
+    command,
+    '--config',
+    VITEST_CONFIG,
+    ...args,
   ]
+}
+
+/** `vitest run` over `projects` in apps/web, with `.env.test` loaded; `extra` are files or filters. */
+export function vitest(projects, extra = []) {
+  return vitestCommand('run', [...projects.flatMap(p => ['--project', p]), ...extra])
+}
+
+/**
+ * What a failed web step adds to vitest's own words, or null. A step running the `driver` project
+ * that failed with "No test files found" collected not even the kit's driver checks, which every
+ * run adds to it through {@link VITEST_CONFIG}: the project is gone, or vitest ran without it.
+ */
+export function failureHint(step) {
+  if (!step.projects?.includes('driver')) return null
+  return (
+    'If vitest said "No test files found": the `driver` project collected no file, not even the ' +
+    "kit's driver checks (packages/kit-testkit/checks/driver), which `pnpm test` adds to it " +
+    `through the test kit's config (${VITEST_CONFIG}). Keep a \`driver\` project in ` +
+    'apps/web/vitest.config.ts, and run it as `pnpm test driver`, never `vitest --project driver`.'
+  )
+}
+
+/**
+ * The second driver pass, or the warning that stands for it. The driver seam is harm only where
+ * the app runs more than one driver (`driverSeam` in `../test-tiers.mjs`, which the runner passes
+ * as `seam`; missing is `fail`): there a hole fails a deployment the tests passed, so the `driver`
+ * project runs under the other driver too and its failure fails the run. An app on one driver
+ * meets no hole the second driver has: the pass is skipped and a kit-check warning says so.
+ * @returns {{ step?: object, note?: string }}
+ */
+function secondDriverPass({ target, otherDriver, seam, proxy, files = [] }) {
+  if (seam?.severity === 'warn') {
+    return {
+      note:
+        `⚠ [kit-check] driver-seam: the driver project under ${otherDriver} skipped — this app ` +
+        `runs one driver (${seam.drivers.join(', ')}), in both wrangler tomls and in its tests, so no ` +
+        `hole only ${otherDriver} has can reach it. Name ${otherDriver} in a toml's ` +
+        'DATABASE_DRIVER and the pass runs, and fails the run when it fails.',
+    }
+  }
+  if (target !== 'local')
+    return { note: 'driver conformance under postgres: skipped — remote target, no TCP' }
+  return {
+    step: {
+      label: `web: driver conformance under ${otherDriver}`,
+      cwd: WEB_DIR,
+      command: vitest(['driver'], files),
+      projects: ['driver'],
+      env: driverEnv(target, otherDriver, proxy),
+    },
+  }
 }
 
 /**
  * @param {Record<string, string | undefined>} env
- * @param {{ kitOnly: boolean, webOnly?: boolean, proxy?: string }} tree what the checkout carries
- *   (`apps/web/tests/kit-only/` exists); `webOnly` (`pnpm test web`) skips the other packages
+ * @param {{ kitOnly: boolean, webOnly?: boolean, proxy?: string,
+ *   seam?: { drivers: string[], severity: 'fail' | 'warn' } }} tree what the checkout carries
+ *   (`apps/web/tests/kit-only/` exists); `webOnly` (`pnpm test web`) skips the other packages;
+ *   `seam` whether the driver seam is harm here (`secondDriverPass`)
  */
 export function planTests(env, tree) {
   const resolved = resolveTarget(env)
@@ -226,13 +287,15 @@ export function planTests(env, tree) {
     'ui-isolated',
     'config',
     'config-isolated',
-    ...(tree.kitOnly ? ['kit-only', 'kit-only-ui'] : []),
+    ...(tree.kitOnly ? ['kit-only', 'kit-only-ui', 'kit-only-ui-isolated', 'kit-only-api'] : []),
   ]
 
   const banner =
     target === 'remote'
       ? `test target: remote Neon branch ${env.TEST_DATABASE_BRANCH} (no Docker; the whole suite under neon)`
-      : `test target: local compose (the suite under ${suiteDriver}, then the driver project under ${otherDriver})`
+      : tree.seam?.severity === 'warn'
+        ? `test target: local compose (the suite under ${suiteDriver}; this app runs one driver, so no ${otherDriver} pass)`
+        : `test target: local compose (the suite under ${suiteDriver}, then the driver project under ${otherDriver})`
 
   const steps = [
     ...(tree.webOnly
@@ -261,17 +324,9 @@ export function planTests(env, tree) {
     },
   ]
   const notes = []
-  if (target === 'local') {
-    steps.push({
-      label: `web: driver conformance under ${otherDriver}`,
-      cwd: WEB_DIR,
-      command: vitest(['driver']),
-      projects: ['driver'],
-      env: driverEnv(target, otherDriver, tree.proxy),
-    })
-  } else {
-    notes.push('driver conformance under postgres: skipped — remote target, no TCP')
-  }
+  const pass = secondDriverPass({ target, otherDriver, seam: tree.seam, proxy: tree.proxy })
+  if (pass.step) steps.push(pass.step)
+  if (pass.note) notes.push(pass.note)
   return { target, suiteDriver, compose: target === 'local', banner, steps, notes }
 }
 
@@ -319,7 +374,7 @@ export function planSuites(env, { suites, files, kitOnly, proxy }) {
 }
 
 /** The projects that open the test database (`packages/kit-testkit/src/setup/setup.ts` is their global setup). */
-const DATABASE_PROJECTS = ['api', 'api-isolated', 'api-fixtures', 'driver']
+const DATABASE_PROJECTS = ['api', 'api-isolated', 'api-fixtures', 'driver', 'kit-only-api']
 
 /**
  * `pnpm test --changed`: the same shape as `planTests`, over the files `selectTests` chose
@@ -327,7 +382,8 @@ const DATABASE_PROJECTS = ['api', 'api-isolated', 'api-fixtures', 'driver']
  * driver conformance pass runs only when a driver file was chosen — the seam is proven on every
  * full run, and a change that reaches it reaches the `driver` project's files.
  * @param {Record<string, string | undefined>} env
- * @param {{ projects: Record<string, string[]>, packages: string[], proxy?: string }} selection web files are
+ * @param {{ projects: Record<string, string[]>, packages: string[], proxy?: string,
+ *   seam?: { drivers: string[], severity: 'fail' | 'warn' } }} selection web files are
  *   paths relative to apps/web; packages are repo-relative dirs
  */
 export function planSelectedTests(env, selection) {
@@ -364,16 +420,16 @@ export function planSelectedTests(env, selection) {
     })
   }
   const notes = []
-  if (files('driver').length && target === 'local') {
-    steps.push({
-      label: `web: driver conformance under ${otherDriver}`,
-      cwd: WEB_DIR,
-      command: vitest(['driver'], files('driver')),
-      projects: ['driver'],
-      env: driverEnv(target, otherDriver, selection.proxy),
+  if (files('driver').length) {
+    const pass = secondDriverPass({
+      target,
+      otherDriver,
+      seam: selection.seam,
+      proxy: selection.proxy,
+      files: files('driver'),
     })
-  } else if (files('driver').length) {
-    notes.push('driver conformance under postgres: skipped — remote target, no TCP')
+    if (pass.step) steps.push(pass.step)
+    if (pass.note) notes.push(pass.note)
   }
   const total = Object.values(selection.projects).reduce((n, f) => n + f.length, 0)
   return {
@@ -407,10 +463,11 @@ export function parseTestList(text) {
  * that collects it, the database started only when one needs it. A line that matches no
  * collected file is an error naming it, so a list that went stale fails instead of shrinking.
  * @param {Record<string, string | undefined>} env
- * @param {{ all: { file: string, project: string }[], patterns: string[], root: string, proxy?: string }} input
+ * @param {{ all: { file: string, project: string }[], patterns: string[], root: string, proxy?: string,
+ *   seam?: { drivers: string[], severity: 'fail' | 'warn' } }} input
  *   `all`: every file the web projects collect, repo-relative (`vitest list`)
  */
-export function planListedTests(env, { all, patterns, root, proxy }) {
+export function planListedTests(env, { all, patterns, root, proxy, seam }) {
   if (patterns.length === 0) return { error: `${TEST_FILES_ENV} names no test file` }
   const compiled = patterns.map(p => [p, globToRegExp(p)])
   const used = new Set()
@@ -428,7 +485,7 @@ export function planListedTests(env, { all, patterns, root, proxy }) {
       error: `${TEST_FILES_ENV}: no collected test file matches ${unmatched.join(', ')} (a stale line, or a package TEST_KIT_PACKAGES does not collect)`,
     }
   }
-  const selected = planSelectedTests(env, { projects, packages: [], proxy })
+  const selected = planSelectedTests(env, { projects, packages: [], proxy, seam })
   if ('error' in selected) return selected
   const total = Object.values(projects).reduce((n, f) => n + f.length, 0)
   return {

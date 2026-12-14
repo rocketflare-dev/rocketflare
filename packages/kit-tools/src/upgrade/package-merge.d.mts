@@ -12,13 +12,42 @@ export type HeldBaseReader = (version: string, rel: string) => HeldBaseResult
 
 export const PACKAGE_DIFFS: string
 
-/** Names a merged text declares (at a line's start, outside conflict markers) more often than either side. */
+/** Names a merged text declares or exports (top level, outside conflict markers) more often than either side. */
 export function duplicatedDeclarations(
   rel: string,
   merged: Buffer,
   mine: Buffer,
   theirs: Buffer
-): { name: string; count: number }[]
+): { name: string; count: number; kind: 'declares' | 'exports' }[]
+
+/** A name a merged file repeats in one container more often than either side does. */
+export interface MergeDuplicate {
+  name: string
+  count: number
+  kind: 'declares' | 'exports' | 'properties' | 'members'
+  /** The container, in words (`the object at \`vars › z.object()\``); empty at the top level. */
+  where: string
+  /** The merged file's lines that hold the name. */
+  lines: number[]
+}
+
+/** What a clean merge of a code file broke that neither side had (the parser's view). */
+export function mergeBreaks(
+  rel: string,
+  merged: Buffer,
+  mine: Buffer,
+  theirs: Buffer,
+  options?: {
+    parse?: ((filename: string, text: string, options: object) => any) | null
+    /** Why the parser is absent, when `parse` is null. */
+    missing?: string
+  }
+): {
+  twice: (MergeDuplicate | { name: string; count: number; kind: 'declares' | 'exports' })[]
+  unparsable: string | null
+  /** Why the file was checked by the top-level line count alone; null when it was parsed. */
+  lineCountOnly: string | null
+}
 
 export function mergeFile(
   dir: string,
@@ -59,6 +88,9 @@ export function decidePackageFiles(input: {
   held?: Record<string, { base: string; reason?: string; reasonAt?: string }>
   heldBase?: HeldBaseReader
   scratch: string
+  /** Replaces the parser of clean merges (null: none, and `missing` says why). */
+  parse?: ((filename: string, text: string, options: object) => any) | null
+  missing?: string
 }): {
   writes: { path: string; entry: FileEntry }[]
   deletes: string[]
@@ -71,5 +103,7 @@ export function decidePackageFiles(input: {
   notes: { path: string; note: string }[]
   /** Held files whose recorded base release cannot be read: not merged, so nothing is lost. */
   heldBaseMissing: { path: string; base: string; error: string }[]
+  /** Clean merges of code files checked by the top-level line count alone, and why. */
+  lineCountOnly: { path: string; why: string }[]
   diffs: { path: string; text?: string; bytes?: Buffer }[]
 }

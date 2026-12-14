@@ -10,10 +10,11 @@
  * colour literal, so the kit's stylesheet carries no look of its own. Over the default DaisyUI
  * themes the fallbacks alone meet the same contrast floors as the default look.
  *
- * `tests/ui/kit-tokens.test.ts` keeps three things in step: every token the kit's stylesheet and
- * its components read is here (or is DaisyUI's, Tailwind's or the stylesheet's own), the
- * `:where(:root)` block is exactly this list, and the app's `theme.css` declares every one in both
- * themes. A new token the kit reads goes here, in that block, and in `theme.css`.
+ * Three things are kept in step: the `:where(:root)` block is exactly this list (kit-ui's
+ * `tests/config/kit-tokens.test.ts`), every token the kit's stylesheet and its components read is
+ * here (or is DaisyUI's, Tailwind's, the stylesheet's own or the app's brand tokens), and the app's
+ * `theme.css` declares every one in each theme (the test kit's `kit-tokens` check). A new token the
+ * kit reads goes here, in that block, and in `theme.css`.
  */
 export const KIT_TOKENS: Readonly<Record<`--${string}`, string>> = Object.freeze({
   '--surface-app': 'var(--color-base-200)',

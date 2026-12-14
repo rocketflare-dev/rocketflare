@@ -596,9 +596,11 @@ describe('the surface an install records', () => {
     expect(sql).toContain(
       'CREATE TABLE IF NOT EXISTS archive."orders_orders" AS TABLE public."orders_orders";'
     )
-    // `rls-coverage.test.ts` scopes every catalog query to `public`, so the copies are invisible
+    // The rls-coverage kit check scopes every catalog query to `public`, so the copies are invisible
     // to it — which is the whole reason for a second schema rather than a rename in place.
-    expect(read('apps/web/tests/api/rls-coverage.test.ts')).toContain("table_schema = 'public'")
+    expect(read('packages/kit-testkit/src/conformance/rls-coverage.ts')).toContain(
+      "table_schema = 'public'"
+    )
   })
 })
 

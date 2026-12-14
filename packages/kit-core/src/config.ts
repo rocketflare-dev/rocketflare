@@ -28,6 +28,7 @@ import {
 } from './config/internal/vars'
 import { MAX_PUBLIC_MOUNT_BODY_BYTES } from './http/middleware/body-limit'
 import type { ValidationMessages } from './http/validate'
+import { emailDomainAllowed } from './identity/email-domains'
 import type { Mailer } from './platform/types'
 
 export const LOG_LEVELS = ['trace', 'debug', 'info', 'warn', 'error', 'fatal', 'silent'] as const
@@ -122,6 +123,18 @@ const coreShape = (defaults: CoreConfigDefaults) => ({
    * `BOOTSTRAP_ADMIN_EMAILS` are admitted whatever their domain. Unset or blank: no restriction.
    */
   ALLOWED_EMAIL_DOMAINS: csvDomains,
+  /**
+   * `TENANCY_MODE=single` only: the addresses (`ada@acme.com,bob@acme.com`) that auto-join the one
+   * tenant as `admin` instead of the app's join role. Matched on the whole address,
+   * case-insensitively, and earned only by the kit's own verified sign-in (a magic link, Google,
+   * Microsoft, the OIDC issuer, dev login), never by a plugin's identity provider. It decides the
+   * role at the first join only: a member already in the tenant is not promoted when added, and
+   * nobody is demoted when removed (the members page changes a role). It admits nobody:
+   * `SIGNUP_MODE` and `ALLOWED_EMAIL_DOMAINS` still decide who gets in. Refused under `multi` and
+   * for an address outside `ALLOWED_EMAIL_DOMAINS`. A var in both tomls, or a secret to keep the
+   * addresses out of git. Unset or blank: everyone joins with the join role.
+   */
+  TENANT_ADMIN_EMAILS: csvList,
   /** `enforce` wraps tenant-scoped work in a transaction with `set_config(..., true)`. */
   TENANT_SCOPE_MODE: z.enum(['off', 'enforce']).default('off'),
   /**
@@ -418,6 +431,24 @@ export function coreConfig(defaults: CoreConfigDefaults) {
         code: z.ZodIssueCode.custom,
         path: ['OIDC_MANAGED_TENANCY'],
         message: 'OIDC_MANAGED_TENANCY=true needs OIDC_ISSUER and OIDC_CLIENT_ID',
+      })
+    }
+    // A tenant admin list names people joining THE tenant: multi has none, and an address the
+    // domain fence refuses would never sign in to join it.
+    if (cfg.TENANT_ADMIN_EMAILS.length > 0 && cfg.TENANCY_MODE !== 'single') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['TENANT_ADMIN_EMAILS'],
+        message:
+          'TENANT_ADMIN_EMAILS needs TENANCY_MODE=single (it names who joins the one tenant as admin)',
+      })
+    }
+    const fenced = cfg.TENANT_ADMIN_EMAILS.filter(email => !emailDomainAllowed(cfg, email))
+    if (fenced.length > 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['TENANT_ADMIN_EMAILS'],
+        message: `TENANT_ADMIN_EMAILS lists ${fenced.join(', ')}, outside ALLOWED_EMAIL_DOMAINS: they could never sign in`,
       })
     }
     // One tenant per issuer org: single-tenant mode has exactly one, so the two cannot both hold.

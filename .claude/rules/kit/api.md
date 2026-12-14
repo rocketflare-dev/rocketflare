@@ -237,7 +237,7 @@ Response is returned, and there is no `defer` after it. **Never `streamSSE`.**
   not a compile error. A plugin or a domain imports kit packages only, never the app's assembly, so
   nothing it imports reaches back for the unit list: `apps/web/src/units/server.ts` joins the list
   once, at import, and `src/kit.ts` holds it. An `undefined` entry fails at that join as
-  `UnitListError` naming the list and position (`apps/web/tests/config/units-import-order.test.ts`).
+  `UnitListError` naming the list and position (`packages/kit-core/tests/config/units-import-order.test.ts`).
   No kit module reads a unit list at import: every reader takes the list as a required argument
   (`unitsOf(c)`, `ctx.units`), and a registry a unit's code imports back is a FUNCTION over the
   list (`visibilityResources(units)`)

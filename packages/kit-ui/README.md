@@ -84,7 +84,8 @@ merges every query-key family into `kitUi.queryKeys`. Blocks read it back: `useK
 mark, no drawing, so a leaf rendered alone never throws), `useContracts()` (the app's agent, flag,
 realtime and role contracts, `UiContracts`; throws `KitUiMissingError` with no provider) and
 `useDevBuild()` (the `dev` prop, false with no provider). `kitUi.devAccounts` is
-`devAccounts(brand.devAccountDomain)` (`components/identity/dev-accounts.ts`, type imports only:
+`brandDevAccounts(brand)`, `devAccounts(brand.devAccountDomain, brand.devAccountsExtra)`
+(`components/identity/dev-accounts.ts`, type imports only:
 the assembly puts it in the main bundle; the buttons' labels are `dev-account-label.ts`, the
 sign-in page's). kit-ui reads no `import.meta.env`: the app passes `dev={import.meta.env.DEV}`.
 
@@ -149,7 +150,10 @@ the notifications page. `settings-path.ts`: `settingsTabPath(id)`.
 
 - The shell (`components/shell/`): `Layout` (slots `headerStart` = `OrgSwitcher`, `headerCenter`
   = the `center` plugin header items, `headerEnd` = the `end` plugin header items, then
-  `NotificationsBell` and `UserMenu`, and `sidebarFooter`; its `workspace` prop gives a
+  `NotificationsBell` and `UserMenu`, and `sidebarFooter`; with `createKitUi({ shell: { sideNav:
+  false } })` (`KitShell`, read by `useShell()`) it renders no side nav at any width, no drawer
+  and no menu button, the brand in the top bar at every width and `sidebarFooter` in it before
+  `headerEnd` from `md` up, for an app whose nav is its own in `headerCenter`; its `workspace` prop gives a
   workspace-tier route the icon rail, no padding and the full height; below `lg` it draws the
   brand in the top bar, yielding to `headerStart` as `brandBesideHeaderStart` says (the drawer
   shows it where the bar does not), and its
@@ -162,8 +166,8 @@ the notifications page. `settings-path.ts`: `settingsTabPath(id)`.
   beside it; its brand row is the brand's `NavBrand` when it has one, else `LogoMark` and the
   name), `UserMenu` (the assembly's `userMenu` links after Notifications), the realtime trio
   (`WebSocketProvider`, `WebSocketStatus`, `ConnectionBanner`), `ErrorBoundary`, `BrandFavicon`,
-  `EnvironmentBadge` and `ThemeToggle`. `THEMES` in `ThemeToggle.tsx` is the one list of the two
-  theme names, which are the same in every app.
+  `EnvironmentBadge` and `ThemeToggle`, which steps through the app's themes (`useThemes()`:
+  `createKitUi({ themes })`, else `KIT_THEMES` in `kit-ui.tsx`).
 - Plugins (`components/plugins/`): `PluginHeaderSlot` renders a placement's `UiPlugin.header`
   items, each guarded and isolated; `PluginHomeCards` renders `UiPlugin.homeCards` on Home the
   same way; `plugin-extensions.ts` has `uiExtensionsOf(units, key)` and `useUiExtensions(key)`.
@@ -246,21 +250,22 @@ classes a table uses to stack below `sm` with one set of DOM nodes. The app's `i
 - **No server package, no platform API.** kit-ui imports `@rocketflare/kit-contracts` and the
   shared UI libraries only; it runs in the browser. One copy of each shared library (React, React
   Router, TanStack Query, zustand, zod, CASL, the icons) across the app and every UI package:
-  they are peers here. Test: `apps/web/tests/config/ui-single-copy.test.ts`.
+  they are peers here. Test: `packages/kit-testkit/checks/config/ui-single-copy.test.ts`.
 - **Server data lives only in the query cache.** Chat's in-flight text is the one exception, kept
   in local state until `RUN_FINISHED`; a read-stream carrying durable rows writes them into the
   cache. The WebSocket is a nudge: it invalidates roots and never carries a payload.
 - **The start-up bundle stays small.** Nothing in the eager set (the `components/shared` barrel,
   the shell, the assembly, the wiring hooks) imports markdown, chat or `@ag-ui/core` at runtime;
   `sse.ts` takes its parser from the caller for that reason. Tests:
-  `apps/web/tests/config/ui-bundle.test.ts`, `packages/kit-tools/tests/config/ui-bundle-check.test.ts`.
+  `packages/kit-testkit/checks/config/ui-bundle.test.ts`, `packages/kit-tools/tests/config/ui-bundle-check.test.ts`.
 - **Every UI folder is scanned by Tailwind.** `kit.css` carries this package's `@source` lines, or
-  a class used only here is never generated. Test: `apps/web/tests/config/ui-sources.test.ts`.
-- **The two theme names are fixed** (`THEMES` in `components/shell/ThemeToggle.tsx`). Test:
-  `apps/web/tests/config/theme-names.test.ts`.
+  a class used only here is never generated. Test: `packages/kit-testkit/checks/config/ui-sources.test.ts`.
+- **The themes are the app's list** (`createKitUi({ themes })`; `ThemeToggle`'s `initialTheme`
+  decides the first theme as `theme-init.js` does). Tests: `tests/ui/theme-toggle.test.tsx`,
+  `tests/ui/theme-fallback.test.tsx`, `packages/kit-testkit/checks/config/theme-agreement.test.ts`.
 - **Token fallbacks are the token list.** Every token `kit.css` reads has a fallback in
-  `styles/internal/tokens.ts`. Tests: `apps/web/tests/ui/kit-tokens.test.ts`,
-  `apps/web/tests/ui/contrast.test.ts`.
+  `styles/internal/tokens.ts`. Tests: `packages/kit-testkit/checks/config/kit-tokens.test.ts`,
+  `packages/kit-testkit/checks/config/contrast.test.ts`.
 - **A hook never writes a path.** Requests are built from route contracts (`callRoute`). Tests:
   `packages/kit-ui/tests/ui/route-pins-*.test.tsx`.
 - **A query-key root is declared once.** Test: `packages/kit-ui/tests/ui/query-keys-collisions.test.ts`.
@@ -280,13 +285,13 @@ tests hold that list and the import rule. The API tests need the test database (
 and hook pins with their helpers in `tests/ui/helpers/`) and `tests/config/`. The app's
 pages, theme and bundle guards stay in the app.
 
-In the kit repository every package's tests run in `pnpm test` and the gate. In an app they
-run in the gate only once the app edits the package (`kit:verify` lists a file other than
-Markdown); otherwise they ran when the kit released it (`docs/CONCEPTS.md` §13.6). To run them over an app: `TEST_KIT_PACKAGES=kit-ui pnpm test ui config packages/kit-ui/tests`
+In the kit repository every package's tests run in `pnpm test` and the gate. In an app the
+gate never runs them, an edited package's included: they ran when the kit released it
+(`docs/CONCEPTS.md` §13.6). To run them over an app (after editing the package, or after an upgrade merged a release into the edit): `pnpm test --kit kit-ui ui config packages/kit-ui/tests`
 (`all` names every package); a host test of a unit the app removed can then fail.
 `@rocketflare/kit-tools/gate/test-tiers` answers which packages run.
 
 - All of them: `pnpm test ui config packages/kit-ui/tests`.
 - One file: `pnpm test ui packages/kit-ui/tests/ui/sse.test.ts` (no database needed).
-- A guard: `pnpm test config apps/web/tests/config/ui-single-copy.test.ts`.
+- A guard: `pnpm test config packages/kit-testkit/checks/config/ui-single-copy.test.ts`.
 - The package alone: `pnpm --filter @rocketflare/kit-ui typecheck`.

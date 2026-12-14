@@ -708,6 +708,13 @@ export const SEAM_HINTS = Object.freeze([
     doc: 'docs/CONCEPTS.md §3 "Response headers"',
   },
   {
+    test: p => /middleware\/security-headers\.ts$/.test(p),
+    seam: 'CSP sources',
+    where:
+      "`APP_CSP_SOURCES` in apps/web/src/api/csp-sources.ts, or a unit's `cspSources` (https origins by directive: scriptSrc, frameSrc, connectSrc…)",
+    doc: 'docs/CONCEPTS.md §3 "Security headers and the CSP"',
+  },
+  {
     test: p => /useNavBadges\.ts$/.test(p),
     seam: 'nav badges',
     where: '`navBadges` on a unit, or `createKitUi({ navBadges })` in apps/web/src/ui/kit.ts',

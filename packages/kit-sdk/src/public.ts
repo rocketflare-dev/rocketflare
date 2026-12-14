@@ -7,7 +7,7 @@
  * the host mounts it with NO `authMiddleware` — every other global still applies (request id,
  * logger, config, security headers, the JSON body limit, CORS, cookie-only CSRF, the per-request
  * database, the tracer). The prefix is structural rather than conventional because it is what
- * keeps the unauthenticated surface ENUMERABLE: `tests/config/plugins.test.ts` refuses a public
+ * keeps the unauthenticated surface ENUMERABLE: `packages/kit-testkit/checks/config/plugins.test.ts` refuses a public
  * mount anywhere else, and refuses an authed mount under `/api/hooks`. The one exception is
  * declared: a public OUTSIDE mount (`ServerPlugin.outsideMounts`, `access: 'public'`, with a
  * reason) at an exact path a vendor fixes, which the host guards and stamps exactly as it does a

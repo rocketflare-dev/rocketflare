@@ -19,40 +19,47 @@ a dependency of the app: install it in a scratch directory outside the repositor
 
 ## Design tokens, not raw colours
 
-- Themes are two `@plugin "daisyui/theme"` blocks in `apps/web/src/shared/theme-tokens.css`
-  (`rocketflare-light` default, `rocketflare-dark` prefersdark), imported by `ui/index.css` and by
-  any public-site stylesheet; the semantic tokens are the two `[data-theme]` blocks of
-  `ui/theme.css`. Those two files are the look and the only place a colour literal appears
+- Themes are the app's list, `ui/themes.ts` (`createKitUi({ themes })`; the kit ships
+  `rocketflare-light`, the default, and `rocketflare-dark`): each is a `@plugin "daisyui/theme"`
+  block in `apps/web/src/shared/theme-tokens.css`, imported by `ui/index.css` and by any
+  public-site stylesheet, and a `[data-theme]` block of semantic tokens in `ui/theme.css`. Those two files are the look and the only place a colour literal appears
   (rebrand steps: the header comment in `ui/theme.css`). Use DaisyUI semantic classes
   (`bg-base-200`, `badge-warning`) or the kit's tokens (`--surface-*`, `--border-*`, `--text-*`,
   `--tone-*`; `.surface-panel`, `.data-table`, `.status-badge`, `.text-muted`); **never
   `bg-blue-50`-style palette utilities**
-- `apps/web/tests/ui/contrast.test.ts` checks the emitted tokens against the WCAG floors; if you
-  change a colour, run it. In an app a pair below its floor is a printed warning (pair, ratio,
-  floor) and the test passes; a missing or unresolvable token fails. The kit's own tokens are held
+- `packages/kit-testkit/checks/config/contrast.test.ts` (a kit check, `pnpm test config`) checks the
+  emitted tokens against the WCAG floors; if you change a colour, run it. In an app a pair below
+  its floor is a `⚠ [kit-check] contrast` line (pair, ratio, floor) and the test passes; a missing
+  or unresolvable token fails. The kit's own tokens are held
   strictly in `tests/kit-only/kit-look-pins.test.ts`
 - The brand is the app's: `src/brand.ts` (name, tagline, dev-account domain; plain data the seed
   reads too) and `ui/brand/` (the mark, the sign-in drawing), handed in as `createKitUi({ brand })`.
   Kit components read it through `useBrand()` and never name a brand value. The brand's
-  components replace kit chrome without editing it: `AuthFrame` (the sign-in frame) and
-  `NavBrand` (the side nav's brand row, `{ collapsed, name }`)
+  components replace kit chrome without editing it: `AuthFrame` (the sign-in frame), `AuthBrand`
+  (the mark and name in the kit sign-in frame's header, `{ name, size }`) and `NavBrand` (the side
+  nav's brand row, `{ collapsed, name }`)
 - The stylesheet: `ui/index.css` is the app's entry — it imports `theme-tokens.css`, `theme.css`,
   then the kit's `packages/kit-ui/src/styles/kit.css`, in that order (the tokens before the kit's rules; an
   `@import` after a rule is refused) — and an app's own rule goes at its end. `kit.css` holds the
   structure and primitives and no colour: never edit it to rebrand. A token the kit reads is in
   `KIT_TOKENS` (`packages/kit-ui/src/styles/internal/tokens.ts`), the `:where(:root)` fallbacks at the top of `kit.css` and both
-  blocks of `theme.css`; `tests/ui/kit-tokens.test.ts` fails when the three drift. An app may add
+  blocks of `theme.css`; the `kit-tokens` kit check (`packages/kit-testkit/checks/config/kit-tokens.test.ts`)
+  fails a token the kit reads that nothing declares, and warns in an app when `theme.css` leaves one
+  to its fallback. An app may add
   its own `@import` (a font) and pick its own `--color-secondary`: the app's tests hold only that
   its pieces agree, and the kit's exact look is pinned in `tests/kit-only/kit-look-pins.test.ts`
-- Theme state is `data-theme` on `<html>` (`ThemeToggle`), mirrored to `localStorage['theme']`.
-  The two names are fixed in every app (the rename keeps them); `THEMES` is the list, and a new
-  theme name, or a kit package file naming one, fails `tests/config/theme-names.test.ts` (the
-  app's own `src/` may name one, as an override in `ui/index.css` does)
+- Theme state is `data-theme` on `<html>` (`ThemeToggle`, stepping through `useThemes()`),
+  mirrored to `localStorage['theme']`. To rename a theme, add one (high contrast) or ship one,
+  change `ui/themes.ts`, `theme-tokens.css` and `theme.css` together;
+  `packages/kit-testkit/checks/config/theme-agreement.test.ts` fails a listed theme either file lacks. The no-flash
+  `public/assets/theme-init.js` names no theme: the build writes the list onto `<html>`
+  (`uiBuildReport`, the kit plugin `vite.config.ts` calls, reads `ui/themes.ts`; the bundle check
+  reads the built page back). Kit components never name a theme: read `useThemes()`
 - Tailwind scanning is scoped (`source(none)` + explicit `@source` lines in `index.css`, including
   `../plugins/**/ui/**`, `../../../../packages/plugin-*/src/ui/**` for every plugin package's UI half
   and `../*/ui/**` for every app domain, without which a plugin or domain page
   renders unstyled; the kit's stylesheet scans the kit's own folders itself, relative to
-  `kit.css`, and `tests/config/ui-sources.test.ts` holds both); unscoped, v4 scans the whole
+  `kit.css`, and `packages/kit-testkit/checks/config/ui-sources.test.ts` holds both); unscoped, v4 scans the whole
   repo and DaisyUI emits a component per stray class-like word. Never `@source` node_modules without
   measuring. Safelist (`@source inline(...)`, in `kit.css`) only prop-built classes, never data or a dependency
 - Heroicons only (kit-ui's `components/identity/ProviderIcons.tsx` marks use `currentColor`); `<details>/<summary>` dropdowns;
@@ -287,11 +294,12 @@ kit-ui's `streams/internal/websocketStore.ts` (written by `streams/internal/webs
 - kit-ui's `components/chat/` (`Markdown`, `ChatBubble`, `StatRows`) is NOT in the eager `components/shared`
   barrel. Import it by path ONLY from `pages/chat/**`, `pages/agents/**`, `components/agents/**` (reached
   only from those lazy pages) and `pages/documents/DocumentViewPage.tsx`; nothing under `components/shared` may import a markdown
-  renderer (`tests/config/ui-bundle.test.ts` checks the source, and `packages/kit-tools/bin/check-ui-bundle.mjs`
+  renderer (`packages/kit-testkit/checks/config/ui-bundle.test.ts` checks the source, and `packages/kit-tools/bin/check-ui-bundle.mjs`
   checks the built chunks after every `pnpm build`). `Markdown` shows images as links
   (`MarkdownImageLink`, also for a plugin's own renderer): text from a model or document must not make the
   browser fetch anything by itself. Model output renders through `Markdown`
-  (`skipHtml`, links `noopener`), never `dangerouslySetInnerHTML`; user text verbatim
+  (`skipHtml`; a link to an app page navigates in the app, `appPathOf`; every other link opens a
+  new tab, `noopener`), never `dangerouslySetInnerHTML`; user text verbatim
   (`whitespace-pre-wrap`)
 - Heavy dependencies stay in a lazy chunk, never reached from the shared barrel, `App.tsx`,
   `SideNav` or an eager hook; when you touch an import, compare `pnpm web build` before/after
@@ -308,13 +316,13 @@ kit-ui's `streams/internal/websocketStore.ts` (written by `streams/internal/webs
   it). Chunk discipline warns in an app the same way: a heavy library (`recharts`, `drizzle-cube`,
   `react-markdown`) in the entry chunk, the run workspace not its own chunk, a start-up module only
   a lazy import reaches, a plugin's module in the entry chunk, and (at the source,
-  `tests/config/ui-bundle.test.ts`) a markdown renderer imported by `components/shared`. In the kit
+  `packages/kit-testkit/checks/config/ui-bundle.test.ts`) a markdown renderer imported by `components/shared`. In the kit
   repository every one of these fails (`tests/kit-only/ui-bundle-discipline.test.ts` for the
   source half). It fails everywhere on protobuf in any chunk, on not exactly one entry, on a
   second copy of a shared library among the bundle's modules, and on a missing or stale build
   report. One copy is held at resolution too: a
   library the app and a UI package share (`UI_SHARED_LIBRARIES`, `packages/kit-tools/src/repository/source-roots.mjs`)
-  is the package's `peerDependency`, and `tests/config/ui-single-copy.test.ts` fails a package
+  is the package's `peerDependency`, and `packages/kit-testkit/checks/config/ui-single-copy.test.ts` fails a package
   that resolves its own copy
 - **Visibility**: `AccessPicker` / `AccessBadge` / `VisibilityModal` are the ONE wording of
   "who can see this". Render them only where the save would succeed; offer an admin every group, a

@@ -56,4 +56,5 @@ a domain or plugin declares `nav` on its UI half (`defineDomainUi`, `withPages`)
 - A count stays on the item that declares its `badgeKey`; a parent never sums its children's
   and may declare its own. A unit's keys and query-key roots are `<unit id>:…` (`createKitUi`
   refuses others, inside children and templates too), and a count is refreshed by the unit's
-  nudge, never a poll.
+  nudge, never a poll. `badgeLabel` words a quiet count (`'open'`: "5 open", shown and spoken in
+  place of "5 items"); a `warning` count keeps "waiting for you", an `accent` one speaks it only.

@@ -1,7 +1,7 @@
 /**
  * Chunk discipline at the source, held strictly in the kit: `components/shared` is the barrel
  * `App.tsx` imports EAGERLY, so one markdown import anywhere under it puts `react-markdown` in the
- * main chunk. In an app the same check only warns (`tests/config/ui-bundle.test.ts`), as the
+ * main chunk. In an app the same check only warns (`packages/kit-testkit/checks/config/ui-bundle.test.ts`), as the
  * bundle check does (`packages/kit-tools/bin/check-ui-bundle.mjs`). Kit-only: the kit's own bundle.
  */
 import { readdirSync, readFileSync } from 'node:fs'

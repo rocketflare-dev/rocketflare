@@ -111,7 +111,7 @@ export function carryTheme({ old, pin, now, slug, prefix = slug }) {
         leftover(
           'floors',
           TOKENS,
-          `${TOKENS}: the carried brand fails 1.x's contrast floors on the fallbacks alone (tests/ui/kit-tokens.test.ts): ${f.failing.join('; ')}. Declare the surface the app means in ${TOKENS} (a [data-theme] block), or adjust the colour`,
+          `${TOKENS}: the carried brand fails 1.x's contrast floors on the fallbacks alone (packages/kit-testkit/checks/config/kit-tokens.test.ts): ${f.failing.join('; ')}. Declare the surface the app means in ${TOKENS} (a [data-theme] block), or adjust the colour`,
           f.failing.join('\n')
         )
       )
@@ -166,7 +166,7 @@ export function fallbackFloors({ tokens, theme, kitCss }) {
   }
   if (blocks.length === 0) return { text: null, added, failing }
   const head =
-    "\n/* The app's own surfaces, as ui/theme.css declares them, so the brand alone (without theme.css)\n   meets 1.x's contrast floors (tests/ui/kit-tokens.test.ts): written by the replant's theme carry. */\n"
+    "\n/* The app's own surfaces, as ui/theme.css declares them, so the brand alone (without theme.css)\n   meets 1.x's contrast floors (packages/kit-testkit/checks/config/kit-tokens.test.ts): written by the replant's theme carry. */\n"
   return {
     text: `${String(tokens).replace(/\n*$/, '\n')}${head}${blocks.join('')}`,
     added,
@@ -191,6 +191,45 @@ export function carryThemeToggle({ old, pin, slug, prefix = slug, inventory = nu
     unifiedDiff(base, ours, { from: 'the kit at the pin', to: 'the app' }),
     inventory ? { inventory } : {}
   )
+}
+
+/**
+ * `index.html` without the theme attributes on its `<html>` tag: since 1.6 the build writes them
+ * from `ui/themes.ts` (`uiBuildReport`), so they are no part of the page a carry compares or takes.
+ */
+const withoutBuiltThemes = (path, text) =>
+  text !== null && path.endsWith('/index.html')
+    ? text.replace(/<html\b[^>]*>/i, tag =>
+        tag.replace(/\s+data-theme(?:s|-dark)?\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+      )
+    : text
+
+/**
+ * One of `WHOLE`, pure: `{ write, leftover }`. Nothing when the app left it as the kit had it;
+ * the app's text (fixed names, the build's theme attributes dropped) when 1.x left it as the pin
+ * had it; otherwise an item with a three-way proposal.
+ */
+export function carryWhole({ path: p, old, pin, now, slug, prefix = slug, inventory }) {
+  const fix = t => withoutBuiltThemes(p, fixThemeNames(t, slug))
+  const fixOld = t => withoutBuiltThemes(p, fixThemeNames(t, prefix))
+  const theirs = withoutBuiltThemes(p, now)
+  if (old === null || theirs === null || sameText(fixOld(old), fix(pin)))
+    return { write: null, leftover: null }
+  if (sameText(fix(pin), theirs)) return { write: fixOld(old), leftover: null }
+  const proposal = threeWay({ base: fix(pin), ours: fixOld(old), theirs })
+  return {
+    write: null,
+    leftover: leftover(
+      p,
+      p,
+      `${p}: the app edited it and 1.x changed it too: re-apply the app's edit`,
+      unifiedDiff(fix(pin), fixOld(old), { from: 'the kit at the pin', to: 'the app' }),
+      {
+        ...(inventory ? { inventory } : {}),
+        proposal: { path: p, text: proposal.text, conflicts: proposal.conflicts },
+      }
+    ),
+  }
 }
 
 export const seam = {
@@ -230,28 +269,20 @@ export const seam = {
     })
     if (toggle) leftovers.push(toggle)
     for (const p of WHOLE) {
-      const ours = ctx.old(p)
-      const base = ctx.pin(p)
-      const theirs = ctx.now(p)
-      if (ours === null || theirs === null || sameText(fixOld(ours), fix(base))) continue
-      if (sameText(fix(base), theirs)) {
-        writes.push({ path: p, text: fixOld(ours), format: false })
+      const r = carryWhole({
+        path: p,
+        old: ctx.old(p),
+        pin: ctx.pin(p),
+        now: ctx.now(p),
+        slug,
+        prefix,
+        inventory: ctx.inventoryId(p),
+      })
+      if (r.write) {
+        writes.push({ path: p, text: r.write, format: false })
         notes.push(`${p}: the app's, taken whole with the fixed theme names`)
-      } else {
-        const proposal = threeWay({ base: fix(base), ours: fixOld(ours), theirs })
-        leftovers.push(
-          leftover(
-            p,
-            p,
-            `${p}: the app edited it and 1.x changed it too: re-apply the app's edit`,
-            unifiedDiff(fix(base), fixOld(ours), { from: 'the kit at the pin', to: 'the app' }),
-            {
-              inventory: ctx.inventoryId(p),
-              proposal: { path: p, text: proposal.text, conflicts: proposal.conflicts },
-            }
-          )
-        )
       }
+      if (r.leftover) leftovers.push(r.leftover)
     }
     // An installed plugin's files are the plugin step's: it fixes their theme names by rule.
     const pluginFiles = new Set(
@@ -276,7 +307,7 @@ export const seam = {
         leftover(
           'other-files',
           naming,
-          `${naming.length} other file(s) name the old theme names (\`${prefix}-light\`/\`${prefix}-dark\`): the app's own code is fixed by the import rewrite (an installed plugin's files are the plugin step's); tests/config/theme-names.test.ts holds them after`
+          `${naming.length} other file(s) name the old theme names (\`${prefix}-light\`/\`${prefix}-dark\`): the app's own code is fixed by the import rewrite (an installed plugin's files are the plugin step's); packages/kit-testkit/checks/config/theme-agreement.test.ts holds them after`
         )
       )
     }

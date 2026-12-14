@@ -284,7 +284,7 @@ Field notes, in the order they bite:
   changed upstream, and seeds only an entry the release ADDS, where absent; `remove` leaves them
   all and lists them for you to delete by hand. `from` is a folder of the package (`seed/`). Only
   the plugin's scaffold may import `apps/web/src/host/<id>/…`, as **`@/host/<id>/…`** (its own id
-  only — `tests/config/plugins.test.ts`), so the assembly (`server.ts`) hands the engine what it
+  only — `packages/kit-testkit/checks/config/plugins.test.ts`), so the assembly (`server.ts`) hands the engine what it
   reads there.
 - **`schema.tables`** drives the "generate a migration" step and the cross-plugin collision check
   below — so a table missing from it is a table nothing verifies;
@@ -440,7 +440,7 @@ rename deletes the file.
 named after the prefix, default 120 requests / 60 s, a no-op without `RATE_LIMIT_KV` — and the 1 MB
 body cap. `options` changes either: `{ rateLimit: { max, windowSeconds } | false, bodyLimitBytes }`.
 `false` is for a sender with fixed IPs that batches, whose signature is the gate; `bodyLimitBytes`
-(≤ 10 MB — `tests/config/plugins.test.ts` refuses more) REPLACES the 1 MB cap beneath the prefix for
+(≤ 10 MB — `packages/kit-testkit/checks/config/plugins.test.ts` refuses more) REPLACES the 1 MB cap beneath the prefix for
 every content type (JSON, form-encoded SAML POST, `application/scim+json`). The same test refuses a
 public mount outside the plugin's own `/api/hooks/<id>` and any authed mount under `/api/hooks`.
 
@@ -479,7 +479,7 @@ The contract is in `apps/web/src/plugins/KIT.md` (never write a session; prove t
   (never an admin's); `upsertUser` and `signIn` do not.
 - **`ServerPlugin.loginMethods(cfg)`** feeds `GET /auth/methods` `pluginMethods` — a login-page
   button whose `startPath` must be under `/api/hooks/<id>/` (dropped and logged at runtime
-  otherwise, and `tests/config/plugins.test.ts` fails). Its `errors` give the login page copy for
+  otherwise, and `packages/kit-testkit/checks/config/plugins.test.ts` fails). Its `errors` give the login page copy for
   the plugin's own `?error=<id>.<name>` codes: redirect a failed sign-in navigation to
   `/login?error=<id>.x&email=` rather than answering JSON to a browser.
 - **`ServerPlugin.ssoPolicy(db, email, { config })`** answers `{ required: true, methodId }` (one of

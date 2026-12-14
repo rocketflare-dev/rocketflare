@@ -1,0 +1,192 @@
+/**
+ * Porting-note steps the upgrade makes itself in files it otherwise leaves to the app
+ * (`anchored-edits.mjs`): 1.3.0's `/__internal` patterns in both tomls' `run_worker_first`, and
+ * 1.4.0's `createKitAiUnit(appPrompts)` in an app-owned `src/kit.ts`. Made only where the anchor
+ * lines are the kit's; listed as done; a person's step where the app's lines differ. The fixtures
+ * are the kit's own files at 1.2.1 and 1.5.0 (`fixtures/app-<version>/`). Local git only.
+ */
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { kitAiAppPrompts, workerFirstInternal } from '../../src/upgrade/anchored-edits.mjs'
+import { type Copy, type Kit, kitRepo, renamedCopy } from './fixtures/upgrade-kit'
+import { upgrade } from './fixtures/upgrade-run'
+
+const FIXTURES = path.join(import.meta.dirname, 'fixtures')
+const at = (version: string, file: string) =>
+  readFileSync(path.join(FIXTURES, `app-${version}`, file), 'utf8')
+
+const TOML = 'apps/web/wrangler.toml'
+const STAGING = 'apps/web/wrangler.staging.toml'
+const KIT_TS = 'apps/web/src/kit.ts'
+const APP_PROMPTS = 'apps/web/src/app-prompts.ts'
+
+const files = (version: string) => ({
+  [TOML]: at(version, 'wrangler.toml'),
+  [STAGING]: at(version, 'wrangler.staging.toml'),
+  [KIT_TS]: at(version, 'kit.ts.txt'),
+})
+
+const note = (version: string, previous: string, steps: string[]) =>
+  `---\nversion: ${version}\nprevious: ${previous}\ndate: 2026-12-05\nbreaking: false\nmigrations: []\nareas: []\ntouches_surfaces: []\nrequires_surfaces: []\nmanual: true\n---\n\n## What changed\n\nx\n\n## How to apply\n\n${steps.join('\n')}\n\n## Conflicts to expect\n\nNone.\n\n## Verify\n\n1. \`pnpm gate\` passes.\n`
+
+// The two steps as the released notes word them.
+const STEP_130 =
+  '21. In both `apps/web/wrangler.toml` and `apps/web/wrangler.staging.toml`, add `"/__internal"` and `"/__internal/*"` to `[assets] run_worker_first`. An app whose `run_worker_first` is `["/*", "!/assets/*", "!/site-assets/*"]` (a plugin serving public sites) already sends the path to the Worker: leave it.'
+const STEP_140 = [
+  '8. Add `apps/web/src/app-prompts.ts`, taken from the kit: `export const appPrompts: AppPrompts = {}`. The upgrade adds it to an app without one.',
+  "9. In `apps/web/src/kit.ts`, import `createKitAiUnit` from `@rocketflare/kit-ai/unit` instead of `kitAiUnit`, import `appPrompts` from `./app-prompts`, and replace `kitAiUnit` in the kit's unit list with `createKitAiUnit(appPrompts)`.",
+]
+
+let made: { cleanup(): void }[] = []
+afterEach(() => {
+  for (const m of made) m.cleanup()
+  made = []
+})
+
+/** A kit at 1.2.1 with the real tomls and kit.ts, a copy born there, and 1.5.0 released. */
+function scene(editApp: (copy: Copy) => void): { kit: Kit; copy: Copy } {
+  const kit = kitRepo(files('1.2.1'))
+  kit.release('1.2.1')
+  const copy = renamedCopy(kit, '1.2.1')
+  made.push(copy, kit)
+  editApp(copy)
+  copy.commit('the app')
+  kit.release('1.5.0', {
+    ...files('1.5.0'),
+    [APP_PROMPTS]: at('1.5.0', 'app-prompts.ts.txt'),
+    'docs/upgrades/1.3.0.md': note('1.3.0', '1.2.1', [STEP_130]),
+    'docs/upgrades/1.4.0.md': note('1.4.0', '1.3.0', STEP_140),
+  })
+  return { kit, copy }
+}
+
+/** What a real app does to these files: its own ids in the tomls, its own domain in kit.ts. */
+function realApp(copy: Copy) {
+  for (const toml of [TOML, STAGING]) {
+    copy.write(toml, `${copy.read(toml)}\n[[kv_namespaces]]\nbinding = "APP_KV"\nid = "0123abcd"\n`)
+  }
+  copy.write(
+    KIT_TS,
+    copy
+      .read(KIT_TS)
+      .replace(
+        "import { type AppUnit, serverUnits } from './units/server'\n",
+        "import { type AppUnit, serverUnits } from './units/server'\nimport { billing } from './billing'\n"
+      )
+  )
+}
+
+describe('the anchored edits, on the kit’s own 1.2.1 files', () => {
+  it('make exactly the kit’s 1.3.0 and 1.4.0 changes, and know when they are there', () => {
+    for (const toml of ['wrangler.toml', 'wrangler.staging.toml']) {
+      const r = workerFirstInternal(at('1.2.1', toml))
+      expect(r).toEqual({ state: 'applied', text: at('1.5.0', toml) })
+      expect(workerFirstInternal(at('1.5.0', toml))).toEqual({ state: 'present' })
+    }
+    expect(kitAiAppPrompts(at('1.2.1', 'kit.ts.txt'), { appPrompts: true })).toEqual({
+      state: 'applied',
+      text: at('1.5.0', 'kit.ts.txt'),
+    })
+    expect(kitAiAppPrompts(at('1.5.0', 'kit.ts.txt'))).toEqual({ state: 'present' })
+  })
+
+  it('leave lines that are not the kit’s alone, with why', () => {
+    const toml = at('1.2.1', 'wrangler.toml')
+    const sites = toml.replace(/^run_worker_first = \[[\s\S]*?^\]/m, () =>
+      ['run_worker_first = [', '  "/*",', '  "!/assets/*",', '  "!/site-assets/*",', ']'].join('\n')
+    )
+    expect(workerFirstInternal(sites)).toMatchObject({ state: 'differs' })
+    const noAnchor = toml.replace('  "/.well-known/openid-configuration/*",\n', '')
+    expect(workerFirstInternal(noAnchor)).toMatchObject({ state: 'differs' })
+
+    const kitTs = at('1.2.1', 'kit.ts.txt')
+    expect(kitAiAppPrompts(kitTs, { appPrompts: false })).toMatchObject({ state: 'differs' })
+    const wrapped = kitTs.replace('\n  kitAiUnit,\n', '\n  withTracing(kitAiUnit),\n')
+    expect(kitAiAppPrompts(wrapped, { appPrompts: true })).toMatchObject({ state: 'differs' })
+    const twice = `${kitTs}export const ai = kitAiUnit\n`
+    expect(kitAiAppPrompts(twice, { appPrompts: true })).toMatchObject({ state: 'differs' })
+  })
+})
+
+describe('a 1.2.1 app upgraded to 1.5.0', () => {
+  it('in the kit’s shape: both steps made, listed as done, nothing left to carry by hand', () => {
+    const { copy } = scene(realApp)
+    const before = { toml: copy.read(TOML), kitTs: copy.read(KIT_TS) }
+    const r = upgrade(copy, ['--to', '1.5.0', '--apply'])
+    expect(r.exitCode, r.out).toBe(0)
+
+    for (const toml of [TOML, STAGING]) {
+      const text = copy.read(toml)
+      expect(text).toContain('  "/__internal",\n  "/__internal/*",\n')
+      expect(text).toContain('id = "0123abcd"')
+    }
+    const kitTs = copy.read(KIT_TS)
+    expect(kitTs).toContain("import { createKitAiUnit } from '@rocketflare/kit-ai/unit'")
+    expect(kitTs).toContain(
+      "import { AGENT_PROMPTS, agentDirectory } from './api/services/agents/registry'\nimport { appPrompts } from './app-prompts'\n"
+    )
+    expect(kitTs).toContain('  createKitAiUnit(appPrompts),\n')
+    expect(kitTs).toContain("import { billing } from './billing'")
+    expect(kitTs).not.toMatch(/\bkitAiUnit\b/)
+    expect(copy.exists(APP_PROMPTS)).toBe(true)
+    expect(before.kitTs).not.toEqual(kitTs)
+    expect(before.toml).not.toEqual(copy.read(TOML))
+
+    const plan = r.plan
+    expect(plan.scaffold.patched.map((p: { path: string }) => p.path).sort()).toEqual(
+      [KIT_TS, STAGING, TOML].sort()
+    )
+    const leftAlone = [...plan.scaffold.changedByApp, ...plan.scaffold.ownSinceBirth].map(
+      (f: { path: string }) => f.path
+    )
+    expect(leftAlone).not.toContain(TOML)
+    expect(leftAlone).not.toContain(STAGING)
+    expect(leftAlone).not.toContain(KIT_TS)
+    const notes = plan.items.filter((i: { kind: string }) => i.kind === 'porting-note')
+    expect(notes).toEqual([])
+
+    const md = readFileSync(r.report?.md ?? '', 'utf8')
+    expect(md).toContain('## Porting-note steps the upgrade made')
+    const v130 = md.slice(md.indexOf('### 1.3.0'), md.indexOf('### 1.4.0'))
+    expect(v130).toContain('Nothing is left for a person to do.')
+    expect(v130).toMatch(/Done by this upgrade[\s\S]*"\/__internal"/)
+    const v140 = md.slice(md.indexOf('### 1.4.0'))
+    expect(v140).toContain('Nothing is left for a person to do.')
+    expect(v140).toMatch(/Done by this upgrade[\s\S]*createKitAiUnit\(appPrompts\)/)
+  })
+
+  it('where the app’s shape differs: its file untouched, the step left to a person with why', () => {
+    const { copy } = scene(c => {
+      realApp(c)
+      // The staging toml sends every path to the Worker (a plugin serving public sites).
+      c.write(
+        STAGING,
+        c
+          .read(STAGING)
+          .replace(/^run_worker_first = \[[\s\S]*?^\]/m, () =>
+            ['run_worker_first = [', '  "/*",', '  "!/assets/*",', ']'].join('\n')
+          )
+      )
+      // kit.ts wraps the kit-ai unit.
+      c.write(KIT_TS, c.read(KIT_TS).replace('\n  kitAiUnit,\n', '\n  traced(kitAiUnit),\n'))
+    })
+    const staging = copy.read(STAGING)
+    const kitTs = copy.read(KIT_TS)
+    const r = upgrade(copy, ['--to', '1.5.0', '--apply'])
+    expect(r.exitCode, r.out).toBe(0)
+    expect(copy.read(STAGING)).toBe(staging)
+    expect(copy.read(KIT_TS)).toBe(kitTs)
+    // The production toml is still the kit's shape: made.
+    expect(copy.read(TOML)).toContain('  "/__internal",\n')
+
+    const notes = r.plan.items.filter((i: { kind: string }) => i.kind === 'porting-note')
+    expect(notes.map((n: { version: string }) => n.version)).toEqual(['1.3.0', '1.4.0'])
+    expect(notes[0].left.join('\n')).toContain(`${STAGING}: its \`run_worker_first\``)
+    expect(notes[1].left.join('\n')).toContain(KIT_TS)
+    const leftAlone = r.plan.scaffold.ownSinceBirth.map((f: { path: string }) => f.path)
+    expect(leftAlone).toContain(KIT_TS)
+    const md = readFileSync(r.report?.md ?? '', 'utf8')
+    expect(md).toContain("Not done by the upgrade, the app's lines differ")
+  })
+})

@@ -199,7 +199,9 @@ Bump it (an integer, default 1) when a change would hand a run that is **in flig
 deploy** the wrong record: a top-level `ctx.once` or `ctx.decide` key renamed, removed or moved; a
 decision asked about different state; a `ctx.spawn` key changed. Not for a prompt edit, a new tool
 or a bug fix with unchanged keys (`continue` is sound). The recordings check
-(`apps/web/tests/api/agent-recordings.test.ts` over `apps/web/tests/agent-recordings/*.json`) fails
+(the agent-recordings kit check, `packages/kit-testkit/checks/api/agent-recordings.test.ts`, over
+`apps/web/tests/agent-recordings/*.json`; other folders: `agentRecordings` in
+`apps/web/src/kit-checks.ts`) fails
 with "bump `meta.version`" when a key-moving change arrives at the same version; record a run with
 `pnpm web agent:replay <agent> --tenant <slug> --run <id> --record tests/agent-recordings` (dev or
 seeded tenants only: it holds the input and the model turns). Then choose `onVersionChange`:
@@ -211,7 +213,7 @@ Under `packages/kit-agents/tests/api/`: `agent-run-engine.test.ts`, `agent-run-r
 `agent-durable-loop.test.ts`, `agent-decisions.test.ts`, `agent-children.test.ts`,
 `agent-versions.test.ts` and `agent-run-no-provider.test.ts`. Under
 `packages/kit-agents/tests/config/`: `agent-recording.test.ts` and `agent-loop-journal.test.ts`. In
-an app they run in the gate once the app edits kit-agents, else when asked:
-`TEST_KIT_PACKAGES=kit-agents pnpm test api packages/kit-agents/tests/api/agent-run-engine.test.ts`.
-The app's own, under `apps/web/tests/api/`: `agent-run-workflow.test.ts`, `agent-replay.test.ts`
-and `agent-recordings.test.ts`.
+an app the gate never runs them; run them over an app with
+`pnpm test --kit kit-agents api packages/kit-agents/tests/api/agent-run-engine.test.ts`.
+The app's own, under `apps/web/tests/api/`: `agent-run-workflow.test.ts` and `agent-replay.test.ts`
+(with their example agents); the recordings check is a kit check every app runs.

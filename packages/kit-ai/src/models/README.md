@@ -140,6 +140,6 @@ resolved here.
 
 Under `packages/kit-ai/tests/config/`: `ai-client.test.ts`, `image-blocks.test.ts`,
 `rerank.test.ts` and `decisions.test.ts`. Also `packages/kit-ai/tests/api/agent-models.test.ts`, and
-the model traits in `packages/kit-contracts/tests/config/model-traits.test.ts`. In an app they run
-in the gate once the app edits kit-ai, else when asked:
-`TEST_KIT_PACKAGES=kit-ai pnpm test config packages/kit-ai/tests/config/ai-client.test.ts`.
+the model traits in `packages/kit-contracts/tests/config/model-traits.test.ts`. In an app the gate
+never runs them; run them over an app with
+`pnpm test --kit kit-ai config packages/kit-ai/tests/config/ai-client.test.ts`.

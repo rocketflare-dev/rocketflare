@@ -6,12 +6,16 @@
  * is the host they drive. Which packages:
  *
  * - in the kit repository (`.rocketflare.json` `app` is null), every package;
- * - in an app, the packages `kit:verify` lists an edit to (a file edited, added, removed or held,
- *   a Markdown file aside): the app changed them, so its gate proves them. The others' tests ran
- *   when the kit released them. The app's gate runs its own tests and the conformance suites too;
- * - `TEST_KIT_PACKAGES=<id>[,<id>…]` or `=all` adds packages for one run (a person checking an
- *   edited package against this app). Their host tests run over this app, so a test of a unit the
- *   app removed can fail;
+ * - in an app, none by default, an edited one included: a package's tests prove the kit's code
+ *   over the kit's app, and ran when the kit released them. An edit the app makes (`kit:verify`
+ *   lists the package: a file edited, added, removed or held, a Markdown file aside) is said on
+ *   every run with the command that runs its tests, never collected by the gate. The app's gate
+ *   runs its own tests and the kit checks (the always tier, below);
+ * - `pnpm test --kit <id>[,<id>…]|all` (or `TEST_KIT_PACKAGES`, the same switch) adds packages for
+ *   one run: a person or an agent checking an edited package against this app, and `/rf-upgrade`
+ *   after an upgrade merged a release into one. Their host tests run over this app (the checkout),
+ *   so a test of a unit the app removed or a default it changed can fail: each failure is judged
+ *   (the intended change, or a bug), never a gate failure;
  * - a plugin package the app wrote itself (`classifyPluginFolders`' `appOwned`: no release
  *   manifest and no lock row, or a converted one `.rocketflare.json` records as the app's) is not
  *   in the tiers: it is the app's code, so Biome lints it, and its tests are the app's own: always
@@ -23,12 +27,14 @@
  * a written form of what kind of repository this is: the three tsconfig `include`s (the kit
  * typechecks every package's tests, an app none) and Biome's `files.includes` (an app lints no kit
  * or installed plugin package). `writtenFormEdits` derives both from the repository and its
- * packages, never from the variable; the app's `tests/config/test-tiers.test.ts`
+ * packages, never from the variable; the app's `packages/kit-testkit/checks/config/test-tiers.test.ts`
  * holds them equal, and `node packages/kit-tools/bin/test-tiers.mjs --write` rewrites them (the
  * rename and `plugin add` run it).
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { checkSeverity, isKitRepository } from '../repository/kit-repository.mjs'
 import { PACKAGE_KINDS } from '../repository/source-roots.mjs'
 import {
   classifyPluginFolders,
@@ -41,6 +47,42 @@ import { editedPackageIds, verifyTree } from '../upgrade/verify-lib.mjs'
 /** The variable that adds kit packages' tests to one run: a comma list of ids, or `all`. */
 export const KIT_TESTS_ENV = 'TEST_KIT_PACKAGES'
 
+/** `pnpm test`'s flag for the same: `--kit <id>[,<id>…]|all` sets `KIT_TESTS_ENV` for the run. */
+export const KIT_TESTS_FLAG = '--kit'
+
+/** The command that runs packages' own tests over this app: `pnpm test --kit <ids>`. */
+export const kitTestsCommand = ids =>
+  `pnpm test ${KIT_TESTS_FLAG} ${Array.isArray(ids) ? ids.join(',') : ids}`
+
+/**
+ * `pnpm test`'s arguments with `--kit <ids>` / `--kit=<ids>` taken out, and its value (null when
+ * absent). A `--kit` with no value is an error, so a run never collects less than was asked.
+ * @param {readonly string[]} argv
+ * @returns {{ argv: string[], kit: string | null } | { error: string }}
+ */
+export function takeKitFlag(argv) {
+  const rest = []
+  let kit = null
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]
+    if (a === KIT_TESTS_FLAG) {
+      const value = argv[i + 1]
+      if (value == null || value.startsWith('-')) {
+        return { error: `${KIT_TESTS_FLAG} takes a package folder, a comma list of them, or all` }
+      }
+      kit = kit ? `${kit},${value}` : value
+      i++
+    } else if (a.startsWith(`${KIT_TESTS_FLAG}=`)) {
+      const value = a.slice(KIT_TESTS_FLAG.length + 1)
+      if (!value) {
+        return { error: `${KIT_TESTS_FLAG} takes a package folder, a comma list of them, or all` }
+      }
+      kit = kit ? `${kit},${value}` : value
+    } else rest.push(a)
+  }
+  return { argv: rest, kit }
+}
+
 const MANIFEST_FILE = '.rocketflare.json'
 
 /**
@@ -52,6 +94,9 @@ export const TYPECHECK_PROGRAMS = Object.freeze([
   Object.freeze({
     config: 'apps/web/tsconfig.json',
     kinds: Object.freeze(['api', 'ui', 'config']),
+    // The kit checks (`ALWAYS_PACKAGE`'s `checks/`) run in the web projects, in the kit and in
+    // every app, so this program typechecks them everywhere.
+    always: true,
   }),
   Object.freeze({ config: 'apps/cli/tsconfig.json', kinds: Object.freeze(['cli']) }),
   Object.freeze({ config: 'apps/evals/tsconfig.json', kinds: Object.freeze(['evals']) }),
@@ -105,6 +150,7 @@ export function sealedOverride(value, packages, name = KIT_TESTS_ENV) {
     .split(',')
     .map(s => s.trim())
     .filter(Boolean)
+  if (ids.includes('all')) return [...packages]
   const unknown = ids.filter(id => !packages.includes(id))
   if (unknown.length) {
     throw new Error(
@@ -142,11 +188,19 @@ export function readManifestFile(root) {
  *   collected: string[],
  *   skipped: string[],
  *   variable: string | null,
+ *   always: AlwaysDir[],
+ *   platform: string | null,
+ *   alwaysEdited: string[],
  * }} TestTiers
  *   `packages` every kit package and installed plugin package; `own` the app's own plugin
  *   packages (none in the kit, where every package is in `packages`); `forced` those the variable
- *   added; `edited` those `kit:verify` lists an edit to; `collected` whose tests this run collects (the app's own always); `skipped` not
- *   collected; `variable` the name the request was read from, null for none
+ *   added; `edited` those `kit:verify` lists an edit to (said, never collected for it);
+ *   `collected` whose tests this run collects (the asked for, and the app's own always); `skipped` not
+ *   collected; `variable` the name the request was read from, null for none; `always` the kit
+ *   checks' folders every run collects, in the kit and in every app (never `TEST_KIT_PACKAGES`'s
+ *   business); `platform` the platform factory `src/kit.ts` calls when it is not the kit's
+ *   Cloudflare one, else null; `alwaysEdited` the files of a
+ *   check's code `kit:verify` lists an edit to (an app only: a warning on every run, never a failure)
  */
 
 /**
@@ -163,13 +217,16 @@ export function testTiers(root, options = {}) {
   const env = options.env ?? process.env
   const manifest =
     options.manifest !== undefined ? options.manifest : readManifestFile(path.resolve(root))
-  const m = /** @type {{ app?: unknown } | null} */ (manifest)
+  const kit = isKitRepository(manifest)
   const packages = tieredPackages(path.resolve(root), {
-    kit: m != null && m.app == null,
+    kit,
     extra: options.plugins ?? [],
   })
+  const named = platformOf(path.resolve(root))
+  const platform = named && named !== KIT_PLATFORM ? named : null
+  const always = alwaysTier(platform)
   // The kit always has its manifest; a checkout without one is read as an app.
-  if (m != null && m.app == null) {
+  if (kit) {
     return {
       repository: 'kit',
       packages,
@@ -179,15 +236,17 @@ export function testTiers(root, options = {}) {
       collected: [...packages],
       skipped: [],
       variable: null,
+      always,
+      platform,
+      alwaysEdited: [],
     }
   }
   const forced = sealedOverride(env[KIT_TESTS_ENV], packages, KIT_TESTS_ENV)
   const own = ownPluginPackages(path.resolve(root), options.own ?? [])
-  const edited =
-    options.manifest === undefined
-      ? editedPackageIds(verifyTree(path.resolve(root))).filter(id => packages.includes(id))
-      : []
-  const collected = [...new Set([...forced, ...edited, ...own])].sort()
+  const report = options.manifest === undefined ? verifyTree(path.resolve(root)) : null
+  const edited = report ? editedPackageIds(report).filter(id => packages.includes(id)) : []
+  // An edited package's tests are not collected (CONCEPTS §13.6): they are asked for.
+  const collected = [...new Set([...forced, ...own])].sort()
   return {
     repository: 'app',
     packages,
@@ -197,6 +256,219 @@ export function testTiers(root, options = {}) {
     collected,
     skipped: packages.filter(id => !collected.includes(id)),
     variable: forced.length > 0 ? KIT_TESTS_ENV : null,
+    always,
+    platform,
+    alwaysEdited: report ? checkCodeEdits(report) : [],
+  }
+}
+
+// ---------------------------------------------------------------- the always tier
+
+/**
+ * The package whose `checks/<kind>/` folders hold the kit checks: the harm checks that run in the
+ * kit AND in every app, collected with no file of the app's (`docs/CONCEPTS.md` §13.6, "The always
+ * tier"). A check file is thin: it calls a suite or a scanner and reads the app only through the
+ * test kit (`testApp()`, `composedUnits()`, `kitChecks()`).
+ */
+export const ALWAYS_PACKAGE = 'kit-testkit'
+
+/** The kinds of kit check, each joining the web projects of the same name. */
+export const ALWAYS_KINDS = Object.freeze(['api', 'config', 'driver'])
+
+/**
+ * Where a check's code lives, so an app's edit to it is said on every run: the check files, the
+ * suites they call, the scanners.
+ */
+const CHECK_CODE = Object.freeze([
+  `packages/${ALWAYS_PACKAGE}/checks/`,
+  `packages/${ALWAYS_PACKAGE}/src/conformance/`,
+  'packages/kit-tools/src/checks/',
+])
+
+/** The platform the kit's own `src/kit.ts` builds, whose suites are the kit's (kit-only). */
+export const KIT_PLATFORM = 'cloudflarePlatform'
+
+/**
+ * @typedef {{ kind: string, dir: string }} AlwaysDir `dir` repo-relative; `kind` the web projects
+ *   that collect it
+ */
+
+/** @returns {AlwaysDir[]} */
+function alwaysTier(platform) {
+  const dir = kind => `packages/${ALWAYS_PACKAGE}/checks/${kind}`
+  return [
+    ...ALWAYS_KINDS.map(kind => ({ kind, dir: dir(kind) })),
+    // The platform conformance suites are the kit's proof of its own platform (kit-only), and an
+    // app's only when it builds another: then they run over the app's (`TestApp.platform`).
+    ...(platform ? [{ kind: 'config', dir: dir('platform') }] : []),
+  ]
+}
+
+/**
+ * The platform factory `apps/web/src/kit.ts` calls (`cloudflarePlatform`, or another runtime's
+ * `<name>Platform(`), or null when the file is missing or names none.
+ * @param {string} root
+ */
+export function platformOf(root) {
+  const file = path.join(root, 'apps/web/src/kit.ts')
+  if (!existsSync(file)) return null
+  const text = readFileSync(file, 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/.*$/gm, '')
+  return /\b([a-z][A-Za-z0-9]*Platform)\s*\(/.exec(text)?.[1] ?? null
+}
+
+/**
+ * The always-tier folders of one kind that exist, absolute, in tier order. Appended by `testDirs`
+ * after the app's and the collected packages' folders, so the isolation contract walks them too.
+ * @param {string} root
+ * @param {string} kind
+ * @param {TestTiers} [tiers]
+ */
+export function alwaysDirs(root, kind, tiers = testTiers(root)) {
+  return (tiers.always ?? [])
+    .filter(a => a.kind === kind)
+    .map(a => path.join(path.resolve(root), a.dir))
+    .filter(dir => existsSync(dir))
+}
+
+/** The edited, added, removed or held files of a check's code in a `kit:verify` report. */
+function checkCodeEdits(report) {
+  return (report.packages ?? [])
+    .flatMap(p => p.differences ?? [])
+    .map(d => d.path)
+    .filter(file => CHECK_CODE.some(prefix => file.startsWith(prefix)))
+    .sort()
+}
+
+/** The test files under `dir`, recursively. */
+function countTests(dir) {
+  if (!existsSync(dir)) return 0
+  let n = 0
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    if (e.isDirectory()) n += countTests(path.join(dir, e.name))
+    else if (/\.(test|spec)\.tsx?$/.test(e.name)) n++
+  }
+  return n
+}
+
+/** The app's inputs to the kit checks, repo-relative. */
+export const KIT_CHECKS_FILE = 'apps/web/src/kit-checks.ts'
+
+/**
+ * The entries of each key of the app's `kit-checks.ts`, for the printed line: null when the file
+ * is missing, `{ error }` when Node cannot load it. Loaded as Node loads TypeScript (the file and
+ * `defineKitChecks` import nothing else).
+ * @param {string} root
+ * @returns {Promise<Record<string, number> | { error: string } | null>}
+ */
+export async function kitChecksInputs(root) {
+  const file = path.join(path.resolve(root), KIT_CHECKS_FILE)
+  if (!existsSync(file)) return null
+  try {
+    const checks = (await import(pathToFileURL(file).href)).default ?? {}
+    return Object.fromEntries(
+      Object.entries(checks).map(([key, entries]) => [
+        key,
+        entries && typeof entries === 'object' ? Object.keys(entries).length : 1,
+      ])
+    )
+  } catch (err) {
+    return { error: String(err?.message ?? err).split('\n')[0] }
+  }
+}
+
+/**
+ * The lines `pnpm test`, `pnpm gate` and `pnpm gate --list` print about the kit checks: what the
+ * always tier collects and the app inputs it reads, then one warning per edited file of a check's
+ * code.
+ * @param {TestTiers} tiers
+ * @param {{ root: string, inputs: Record<string, number> | { error: string } | null }} options
+ */
+export function alwaysLines(tiers, { root, inputs }) {
+  const counts = (tiers.always ?? []).map(a => {
+    const name = a.dir.split('/').pop()
+    const why = name === 'platform' ? `: src/kit.ts names ${tiers.platform}` : ''
+    return `${name} ${countTests(path.join(path.resolve(root), a.dir))}${why}`
+  })
+  const where = `packages/${ALWAYS_PACKAGE}/checks: ${counts.join(', ')}`
+  const kit = tiers.repository === 'kit' ? ", over the kit's app" : ''
+  const read =
+    inputs == null
+      ? `app inputs: no ${KIT_CHECKS_FILE}`
+      : 'error' in inputs
+        ? `app inputs ${KIT_CHECKS_FILE} unreadable (${inputs.error})`
+        : `app inputs ${KIT_CHECKS_FILE} (${
+            Object.keys(inputs).length
+              ? Object.entries(inputs)
+                  .map(([k, n]) => `${k} ${n}`)
+                  .join(', ')
+              : 'none'
+          })`
+  return [
+    `kit checks: always (${where})${kit}; ${read}`,
+    ...(tiers.alwaysEdited ?? []).map(
+      file => `⚠ kit checks: ${file} edited by the app (kit:verify) — its verdict is the app's`
+    ),
+  ]
+}
+
+/**
+ * The always tier as `pnpm gate --list --json` gives it (`gateKitChecksSchema` in kit-contracts'
+ * `internal/gate`).
+ * @param {Pick<TestTiers, 'repository' | 'always' | 'platform' | 'alwaysEdited'>} tiers
+ * @param {{ root: string, inputs: Record<string, number> | { error: string } | null,
+ *   seam: { drivers: string[], severity: 'fail' | 'warn' } }} options
+ */
+export function kitChecksSummary(tiers, { root, inputs, seam }) {
+  return {
+    dirs: (tiers.always ?? []).map(a => a.dir),
+    files: (tiers.always ?? []).reduce(
+      (n, a) => n + countTests(path.join(path.resolve(root), a.dir)),
+      0
+    ),
+    inputs,
+    edited: tiers.alwaysEdited ?? [],
+    drivers: seam.drivers,
+    driverSeam: seam.severity,
+    lines: alwaysLines(tiers, { root, inputs }),
+  }
+}
+
+// ---------------------------------------------------------------- the driver seam
+
+/** The deployments' configs, whose `DATABASE_DRIVER` is the driver each runs. */
+const DEPLOY_CONFIGS = Object.freeze(['apps/web/wrangler.toml', 'apps/web/wrangler.staging.toml'])
+
+/** A toml's `DATABASE_DRIVER` (an uncommented assignment), or `postgres` when it sets none. */
+function tomlDriver(text) {
+  return /^\s*DATABASE_DRIVER\s*=\s*"([^"]*)"/m.exec(text)?.[1] || 'postgres'
+}
+
+/**
+ * The drivers this app runs, and so whether the driver seam is harm here. The drivers are each
+ * deployment's (`DATABASE_DRIVER` in each toml, missing = postgres) and its tests' (the suite
+ * driver: `GATE_SUITE_DRIVER`, or postgres; neon on a remote branch). Two drivers: a hole in the
+ * seam passes the tests and fails a deployment, so the seam FAILS, and `pnpm test` runs the driver
+ * project under both. One: nothing the app runs can meet a hole, so the second pass is skipped with
+ * a warning (`checkSeverity('kit-choice')`: in the kit it fails, and runs, all the same).
+ * @param {string} root
+ * @param {Record<string, string | undefined>} env
+ */
+export function driverSeam(root, env = process.env) {
+  const deployed = DEPLOY_CONFIGS.filter(file => existsSync(path.join(root, file))).map(file => ({
+    file,
+    driver: tomlDriver(readFileSync(path.join(root, file), 'utf8')),
+  }))
+  // The suite driver as `internal/test-plan.mjs`'s `resolveTarget` decides it (a remote branch is
+  // neon), read here without importing the plan: the rename and the replant load this file alone.
+  const suite = env.TEST_DATABASE_BRANCH ? 'neon' : env.GATE_SUITE_DRIVER || 'postgres'
+  const drivers = [...new Set([...deployed.map(d => d.driver), suite])].sort()
+  return {
+    drivers,
+    deployed,
+    suite,
+    severity: drivers.length > 1 ? 'fail' : checkSeverity('kit-choice', root),
   }
 }
 
@@ -208,26 +480,26 @@ export function tiersLine(tiers) {
   if (tiers.repository === 'kit') {
     return `package tests: every package's (${tiers.packages.length}), the kit repository`
   }
-  const how = `${KIT_TESTS_ENV}=<id>[,<id>…]|all runs a package's`
+  const how = `${kitTestsCommand('<id>[,<id>…]|all')} runs a package's`
   // The app's own plugin packages are collected by every run: said first, as collected, so the
   // line never reads as if they were among the packages left out.
   const own = tiers.own?.length ? tiers.own.join(', ') : null
+  // An edited package is not collected: said, with the command that runs its tests.
   const edited = (tiers.edited ?? []).filter(id => !tiers.forced.includes(id))
-  const asked = [
-    ...(tiers.forced.length ? [`${tiers.forced.join(', ')} collected (${KIT_TESTS_ENV})`] : []),
-    ...(edited.length ? [`${edited.join(', ')} collected (the app edits it: kit:verify)`] : []),
-  ]
-  if (asked.length === 0) {
+  const editedNote = edited.length
+    ? `; ${edited.join(', ')} edited by the app (kit:verify), not collected: \`${kitTestsCommand(edited)}\` runs ${edited.length === 1 ? 'its' : 'their'} tests over this app`
+    : ''
+  if (tiers.forced.length === 0) {
     const kit = `the ${tiers.skipped.length} kit packages' tests ran in the kit's release; ${how}`
     return own
-      ? `package tests: the app's own collected (${own}); not collected — ${kit}`
-      : `package tests: not collected — ${kit}`
+      ? `package tests: the app's own collected (${own}); not collected — ${kit}${editedNote}`
+      : `package tests: not collected — ${kit}${editedNote}`
   }
   const rest = tiers.skipped.length
     ? `; the ${tiers.skipped.length} other packages' are not (${how})`
     : ''
   const also = own ? `, and the app's own (${own})` : ''
-  return `package tests: ${asked.join('; ')}${also}, over this app${rest}`
+  return `package tests: ${tiers.forced.join(', ')} collected (${KIT_TESTS_FLAG} / ${KIT_TESTS_ENV})${also}, over this app${rest}${editedNote}`
 }
 
 /**
@@ -247,8 +519,8 @@ export function packageTestDirs(root, kind, tiers = testTiers(root)) {
 
 const KIND_PREFIXES = Object.values(PACKAGE_KINDS).join('|')
 
-/** A tsconfig `include` entry this file writes: anything under a sealed package's `tests/`. */
-const TEST_INCLUDE = new RegExp(`^(?:\\.\\./)*packages/(?:${KIND_PREFIXES})[^/]+/tests/`)
+/** A tsconfig `include` entry this file writes: anything under a sealed package's `tests/` or `checks/`. */
+const TEST_INCLUDE = new RegExp(`^(?:\\.\\./)*packages/(?:${KIND_PREFIXES})[^/]+/(?:tests|checks)/`)
 
 /** A Biome `files.includes` entry this file writes: one whole sealed package left out. */
 const BIOME_SKIP = new RegExp(`^!packages/(?:${KIND_PREFIXES})[a-z0-9-]+$`)
@@ -275,18 +547,27 @@ export function typecheckIncludes(root, program, tiers, hasTests = undefined) {
   const has = hasTests ?? ((id, kind) => existsSync(path.join(root, 'packages', id, 'tests', kind)))
   const up = path.relative(path.dirname(path.join(root, program.config)), root) || '.'
   const at = rest => path.posix.join(up.split(path.sep).join('/'), 'packages', rest)
+  // The kit checks, in the kit and in every app, wherever the test kit is a package.
+  const always =
+    program.always && tiers.packages.includes(ALWAYS_PACKAGE)
+      ? [at(`${ALWAYS_PACKAGE}/checks/**/*`)]
+      : []
   if (tiers.repository === 'kit') {
     // One glob per kind and package kind present (`kit-*`, and `plugin-*` once the kit vendors one).
     const prefixes = Object.values(PACKAGE_KINDS).filter(prefix =>
       tiers.packages.some(id => id.startsWith(prefix))
     )
-    return prefixes.flatMap(prefix =>
-      program.kinds.map(kind => at(`${prefix}*/tests/${kind}/**/*`))
-    )
+    return [
+      ...prefixes.flatMap(prefix => program.kinds.map(kind => at(`${prefix}*/tests/${kind}/**/*`))),
+      ...always,
+    ]
   }
-  return writtenPackages(tiers).flatMap(id =>
-    program.kinds.filter(kind => has(id, kind)).map(kind => at(`${id}/tests/${kind}/**/*`))
-  )
+  return [
+    ...writtenPackages(tiers).flatMap(id =>
+      program.kinds.filter(kind => has(id, kind)).map(kind => at(`${id}/tests/${kind}/**/*`))
+    ),
+    ...always,
+  ]
 }
 
 /**

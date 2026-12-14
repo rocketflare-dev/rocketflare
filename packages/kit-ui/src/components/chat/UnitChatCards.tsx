@@ -7,7 +7,7 @@
  */
 import { Suspense } from 'react'
 import { useKitUi } from '../../kit-ui'
-import type { ChatCardProps, ChatCards } from '../plugins/plugin-slots'
+import type { ChatCardContext, ChatCardProps, ChatCards } from '../plugins/plugin-slots'
 import { ErrorBoundary } from '../shell/ErrorBoundary'
 
 interface ChatCardsUnit {
@@ -24,10 +24,12 @@ export function chatCardComponent(units: readonly ChatCardsUnit[], name: string)
 }
 
 export interface UnitChatCardsProps {
-  cards: readonly ChatCardProps[]
+  cards: readonly Pick<ChatCardProps, 'name' | 'value'>[]
+  /** Handed to every card (`ChatCardContext`). */
+  context?: ChatCardContext
 }
 
-export function UnitChatCards({ cards }: UnitChatCardsProps) {
+export function UnitChatCards({ cards, context }: UnitChatCardsProps) {
   const { units } = useKitUi()
   const placed = cards.flatMap((card, i) => {
     const Card = chatCardComponent(units, card.name)
@@ -45,7 +47,7 @@ export function UnitChatCards({ cards }: UnitChatCardsProps) {
           }
         >
           <Suspense fallback={null}>
-            <Card name={card.name} value={card.value} />
+            <Card {...context} name={card.name} value={card.value} />
           </Suspense>
         </ErrorBoundary>
       ))}

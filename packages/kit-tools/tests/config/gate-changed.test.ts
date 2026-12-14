@@ -9,6 +9,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   affectedPackages,
+  changedLint,
   globToRegExp,
   planChanged,
   readsFiles,
@@ -273,5 +274,50 @@ describe('pnpm gate --changed: the flag', () => {
     })
     expect(parseGateArgs(['--changed='])).toMatchObject({ error: expect.any(String) })
     expect(parseGateArgs(['--list', '--changed'])).toMatchObject({ error: expect.any(String) })
+  })
+})
+
+describe('pnpm gate --changed: the lint step', () => {
+  const files = ['apps/web/src/a.ts', 'packages/shared/src/b.ts']
+
+  it("takes the root `lint` script's own flags, never adding its own strictness", () => {
+    expect(changedLint('biome check . --error-on-warnings', files)).toEqual({
+      args: [
+        'check',
+        '--error-on-warnings',
+        '--no-errors-on-unmatched',
+        '--files-ignore-unknown=true',
+        ...files,
+      ],
+    })
+    // An app whose full lint is gentler is held to the same over its changed files.
+    expect(changedLint('biome check .', files)).toEqual({
+      args: ['check', '--no-errors-on-unmatched', '--files-ignore-unknown=true', ...files],
+    })
+    expect(changedLint('biome check --diagnostic-level=error ./', files)).toEqual({
+      args: [
+        'check',
+        '--diagnostic-level=error',
+        '--no-errors-on-unmatched',
+        '--files-ignore-unknown=true',
+        ...files,
+      ],
+    })
+    // A flag the script already sets is not repeated.
+    expect(changedLint('biome check . --no-errors-on-unmatched', files)).toEqual({
+      args: ['check', '--no-errors-on-unmatched', '--files-ignore-unknown=true', ...files],
+    })
+  })
+
+  it('runs the whole `pnpm lint` when it cannot read the script as one biome check over the tree', () => {
+    for (const script of [
+      undefined,
+      'eslint .',
+      'biome lint .',
+      'biome check src',
+      'biome check . && tsc',
+      'biome check --max-diagnostics 50 .',
+    ])
+      expect(changedLint(script, files), String(script)).toEqual({ full: expect.any(String) })
   })
 })

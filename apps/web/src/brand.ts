@@ -16,8 +16,11 @@
  *   deployment's `APP_TAGLINE` answers. Write it in the product's own words.
  * - `devAccountDomain` is the domain of the seeded global admin, `admin@<domain>`: `pnpm seed`
  *   creates that user and the sign-in page's "Global admin" quick-login button signs in as it, both
- *   from `devAccounts(domain)` (`ui/lib/dev-accounts.ts`). Changing it after a seed leaves the old
+ *   from `brandDevAccounts(BRAND)` (kit-ui's `components/identity/dev-accounts.ts`). Changing it after a seed leaves the old
  *   user in the database without a button; seed again.
+ * - `devAccountsExtra` (optional, absent in the kit) adds an account per role the app declares
+ *   (`APP_ROLES`), seeded into the tenant and offered as a quick login after the kit's three:
+ *   `devAccountsExtra: [{ email: 'reviewer@example.test', name: 'Rae Reviewer', role: 'reviewer' as const }]`.
  *
  * Plain data, importing nothing: the seed reads it under Node, the UI through `ui/brand/`. The
  * drawings (the mark, the sign-in panel's art) are `ui/brand/`.

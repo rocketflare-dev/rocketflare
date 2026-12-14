@@ -1,6 +1,6 @@
 ---
 name: rf-how-do-i
-description: Coach someone through adding a feature to this kit — where each layer goes, the decisions the kit forces, and the traps it will fail them on. Use when the user asks how to add or build a feature, resource or screen ("how do I add orders", "add expense approvals to my app", "I want approvals and a dashboard"), or wants a plan before writing code; also how to add a role or change what a role can do ("a member who may only chat", "add a reviewer role"), how to change what a kit package does ("change how the chat stream formats tool calls"), and how to run or pin tests ("run kit-ai's tests", "a kit test fails after I removed knowledge", "pin my own nav"). Produces a plan, never an implementation.
+description: Coach someone through adding a feature to this kit — where each layer goes, the decisions the kit forces, and the traps it will fail them on. Use when the user asks how to add or build a feature, resource or screen ("how do I add orders", "add expense approvals to my app", "I want approvals and a dashboard"), or wants a plan before writing code; also how to add a role or change what a role can do ("a member who may only chat", "add a reviewer role"), how to change what a kit package does ("change how the chat stream formats tool calls"), and how to run, pin or write tests ("run kit-ai's tests", "a kit test fails after I removed knowledge", "pin my own nav", "test the settings page I changed"). Produces a plan, never an implementation.
 argument-hint: "[what you want to build]"
 ---
 
@@ -49,11 +49,13 @@ tests for what was taken away or given.
 1. **Use the public API or the scaffold.** Is there a slot, a config var, a public subpath, a
    prop, or a route or page in the app (scaffold, the app's own) that already decides this? Then
    change that, and the package stays as released.
-2. **Edit the package file directly**, when nothing above carries the change. No command and no
-   record: the guard pauses the first edit once with a note, `pnpm kit:verify` lists the file,
-   and every `pnpm kit:upgrade` merges the release's changes into it (a conflict keeps the app's
-   file, held for the agent to settle). The package's own tests run with
-   `TEST_KIT_PACKAGES=<folder> pnpm test`. A kit bug is worth reporting upstream.
+2. **Edit the package file directly**, when nothing above carries the change (allowed and
+   supported, though not preferred). No record: the guard notes the first edit, never refusing
+   it, `pnpm kit:verify` lists the file, and every `pnpm kit:upgrade` merges the release's changes
+   into it (a conflict keeps the app's file, held for the agent to settle). Then run the package's
+   own tests over the app, `pnpm test --kit <folder>` (the gate never does), judge each failure as
+   the change you meant or a bug, and pin the edit in the app's own tests. A kit bug is worth
+   reporting upstream.
 
 The chat stream example: the page is scaffold (`apps/web/src/ui/pages/chat/ChatPage.tsx`, the
 app's: level 1); a bubble's rendering of a tool call is kit-ui's `components/chat/ChatBubble.tsx`,
@@ -85,20 +87,20 @@ names the level, the module and the reason. Write no code here.
 - **Run a package's tests:** they live in `packages/<id>/tests/<project>/` and run through the
   root runner: `pnpm test config packages/kit-mcp/tests/config`, `pnpm test api
   packages/kit-ai/tests/api/<file>`, `pnpm test ui packages/kit-ui/tests/ui`. In an app the
-  gate collects the tests of a package the app edited (`kit:verify` lists a file other than
-  Markdown) and no other's: `TEST_KIT_PACKAGES=<folder> pnpm test …` adds one for a
-  run, named by its folder under `packages/` (`kit-ai`, `plugin-<id>`) (`docs/CONCEPTS.md` §13.6, the package's `README.md` "Testing it").
-- **A kit package's test fails in an app:** the package's tests run because the app edited it
-  (the gate says `collected (the app edits it: kit:verify)`) or the run asked for it
-  (`TEST_KIT_PACKAGES`). First rule out the app's own edit to that package: a failure it causes
-  is the app's to fix (a failing test under `apps/` is the app's own too: fix it there). Only a
-  failure caused by a unit the app removed (knowledge, chat) is an accepted 1.0 limit, not a bug
-  in the app: say so, and offer the choices in `docs/CONCEPTS.md` §13.6.
+  gate collects no kit package's tests, an edited one's included: `pnpm test --kit <folder> …`
+  adds one for a run, named by its folder under `packages/` (`kit-ai`, `plugin-<id>`)
+  (`docs/CONCEPTS.md` §13.6, the package's `README.md` "Testing it").
+- **A kit package's test fails in an app:** it ran because the run asked for it (`pnpm test
+  --kit`, or `/rf-upgrade` after a merge), never in the gate. Judge it: if the app edited that
+  package, the failure is either the change the edit meant (the kit's test pins the old
+  behaviour: keep the edit and pin it in the app's own tests) or a bug in the edit (fix it).
+  A failure caused by a unit the app removed (knowledge, chat) or a default it changed is the
+  app's choice, not a bug: the package's tests read the checkout (`docs/CONCEPTS.md` §13.6).
 - **I changed a kit route's behaviour on purpose and its conformance case fails:** waive that
-  one case, never the suite. In `apps/web/tests/api/route-conformance.test.ts`, add the case's
-  key (the failing test's name starts with its id; the keys are in
-  `packages/kit-testkit/ROUTE-CASES.md`) to the host's `waive` with a reason a reviewer can check:
-  `waive: { 'route:documents D3': 'Uploads are versioned here, so the same text answers 201' }`.
+  one case, never the suite. In `apps/web/src/kit-checks.ts`, add the case's key (the failing
+  test's name starts with its id; the keys are in `packages/kit-testkit/ROUTE-CASES.md`) to
+  `routeWaivers` with a reason a reviewer can check:
+  `routeWaivers: { 'route:documents D3': 'Uploads are versioned here, so the same text answers 201' }`.
   The case is skipped with `waived: …` in the output and every other case keeps running; a waiver
   that stops matching a case fails, so remove it when the case goes. A **permission** case (a
   member's 403, a disabled feature's 404) also needs the app's own test of the new rule:
@@ -117,6 +119,13 @@ names the level, the module and the reason. Write no code here.
   `apps/web/tests/ui/` (model: `apps/web/tests/example-hr/ui/leave-nav.test.tsx`). An app test
   asserts over what the app composes: `@testkit/fixtures/composition` (`composes`,
   `composedUnits`), never a hard-coded list of the kit's units.
+- **Test a kit page the app changed:** an app receives no tests of the kit's scaffold (its pages,
+  routes and assembly are tested in the kit repository only; `docs/CONCEPTS.md` §13.6), so the
+  test is the app's own, under `apps/web/tests/ui/`, with `renderWithProviders` from
+  `tests/ui/helpers/`. Start from the kit's test of that page at the release the app is on: the
+  kit repository (`.rocketflare.json` `kit.repo`) at tag `kit.version`, file
+  `tests/kit-only/ui/<page>.test.tsx` under `apps/web/`. Copy it, drop the cases about what the
+  app removed, and assert what the app's page now does.
 
 ## 0. First question: does a plugin already do this?
 
@@ -239,7 +248,7 @@ These are the kit's invariants — it fails the build or leaks data when they ar
 ones their slice touches, and say what enforces each, so the rule is a test and not your opinion:
 
 - **Every domain query filters by `tenantId`** from the auth context, and every tenant table calls
-  `tenantIsolation()` in its `extraConfig` — `tests/api/rls-coverage.test.ts` fails the build without
+  `tenantIsolation()` in its `extraConfig` — the rls-coverage kit check fails the build without
   it. Cross-tenant reads live only in `routes/admin.ts` and the pre-tenant auth path.
 - **A domain's or plugin's noun** is the unit's subject (`subjects`) with a `grants` entry per role
   — additive, over its own subjects only (a grant on a core subject is logged at start). A change
@@ -369,7 +378,7 @@ ones their slice touches, and say what enforces each, so the rule is a test and 
     For quality, `pnpm eval facts` over a corpus of their own documents with a `facts.jsonl` (hand
     over to `rf-evals`).
 
-Two more when the answer to step 0 was "domain", both enforced by `tests/config/units.test.ts`:
+Two more when the answer to step 0 was "domain", both enforced by `packages/kit-testkit/checks/config/units.test.ts`:
 
 - **Another domain is reached through its `public.ts` only, and only along a `dependsOn` edge.**
   An import past `public.ts`, an edge not declared and a cycle each fail the gate. Using another
@@ -383,12 +392,12 @@ Two more when the answer to step 0 was "domain", both enforced by `tests/config/
 Four more when the answer to step 0 was "plugin", and every one of them is a test rather than
 advice:
 
-- **`tests/config/plugins.test.ts`** is the structural gate: the id is a namespace and never the
+- **`packages/kit-testkit/checks/config/plugins.test.ts`** is the structural gate: the id is a namespace and never the
   kit's, query-key roots carry the id, nothing reaches into a plugin except through its
   package's `exports`, and the plugin's `ui.ts` imports only from a small allowlist with every
   page reached as `lazy(() => import(...))` — that file ships in the MAIN bundle, for every reader,
   including the ones who never open the plugin.
-- **`tests/config/shared-imports.test.ts`** pins the leaf rule: nothing under
+- **`packages/kit-testkit/checks/config/shared-imports.test.ts`** pins the leaf rule: nothing under
   `packages/shared/src/plugins/` may import one of the five composers (`ai/agents.ts`, `jobs.ts`,
   `permissions.ts`, `features.ts`, `realtime.ts`) at runtime. They read the plugin barrel, so
   importing one back closes a cycle — and two zod modules in a cycle do not fail to compile, they

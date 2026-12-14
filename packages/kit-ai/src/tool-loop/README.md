@@ -13,7 +13,7 @@ unit for the rest; `.claude/rules/kit/tools.md`).
 | `agent-loop.ts` | the loop and its building blocks (below): `cachedSystem`, `withRollingCacheBreakpoints`, `Tool`, `callStructuredTool`, `runToolLoop`, `parseToolLoopCheckpoint`, `runStreamingChat`, the approval gate |
 | `internal/context.ts` | `AgentToolContext` and `ToolSourceUnit`, what a tool builder is handed (the tools barrel re-exports them). In inference so no context imports a later one |
 | `internal/surfaces.ts` | `offeredOn`: `Tool.surfaces`, and never a terminal or approval-gated tool on `mcp` |
-| `internal/egress.ts` | the `egress` VALUE check: `readToolEgress(units)` calls each unit's `tools(ctx)` with `stubToolContext()` (every flag on, `can` always true, a database that throws) and reads `egress` / `readsContent` off the returned values, so an `as Tool` cast hides nothing. A unit is `{ kind, id, tools(ctx) }`, handed in by the caller (`knowledge/tools/internal/tool-units.ts` assembles them); a builder that throws is `unreadable`, never guessed. `apps/web/scripts/tool-egress.ts` prints it for `pnpm plugin check`; `apps/web/tests/config/tool-egress.test.ts` unions it with every unit's static `defineTool` read and FAILS a tool without an answer |
+| `internal/egress.ts` | the `egress` VALUE check: `readToolEgress(units)` calls each unit's `tools(ctx)` with `stubToolContext()` (every flag on, `can` always true, a database that throws) and reads `egress` / `readsContent` off the returned values, so an `as Tool` cast hides nothing. A unit is `{ kind, id, tools(ctx) }`, handed in by the caller (`knowledge/tools/internal/tool-units.ts` assembles them); a builder that throws is `unreadable`, never guessed. `apps/web/scripts/tool-egress.ts` prints it for `pnpm plugin check`; `packages/kit-testkit/checks/config/tool-egress.test.ts` unions it with every unit's static `defineTool` read and FAILS a tool without an answer |
 | `internal/egress-required.ts` | the runtime half: `refuseUnansweredEgress` throws `ToolEgressUnansweredError` (`tool_egress_unanswered`, naming the tools and their units). `buildAgentTools` calls it on the whole list, so chat, agent runs (settled `failed`, never retried) and the MCP server refuse alike |
 | `internal/egress-guard.ts` | the source rule on an egress tool (`Tool.egressGuard`) and the recorded acceptance (`Tool.egressAccepted`), pure: `judgeEgressCall` (no URL, a credential in the URL, unsourced), `sourcedUrls` (the person's URLs, plus `url` values in successful results of listed tools that carry an acceptance, never the guarded tool's own), `transcriptCalls`, `urlCredentialProblem`. `runToolLoop` refuses a credential in `authorize` and gates an unsourced URL in `collectGates` (`onReject: 'tell_model'`); `runStreamingChat` answers `egress_refused` (`opts.egress` carries the window's provenance); `toolsFor('mcp')` refuses through `guardMcpEgress` |
 | `internal/requester-urls.ts` | the URLs the REQUESTER wrote (`ToolCtx.requesterUrls`, the `'user'` source of a source rule), so text arriving from elsewhere cannot point a guarded tool at an address the person never asked for |
@@ -68,7 +68,7 @@ unit for the rest; `.claude/rules/kit/tools.md`).
 - **A tool call a RULE forbids is `authorizeTool`**, not a check in the handler.
 - **A loop's limits are a `policy`**, never a hand-rolled turn counter or salvage.
 - **Every tool answers whether it can send data out** (`egress`); a tool without an answer is
-  refused at build time and fails `apps/web/tests/config/tool-egress.test.ts`.
+  refused at build time and fails `packages/kit-testkit/checks/config/tool-egress.test.ts`.
 - How an agent drives the loop (journal, checkpoint, admission, approvals) is kit-agents'
   `packages/kit-agents/src/runtime/README.md`.
 
@@ -77,8 +77,8 @@ unit for the rest; `.claude/rules/kit/tools.md`).
 Under `packages/kit-ai/tests/config/`: `agent-loop.test.ts`, `agent-tool-loop-interrupt.test.ts`,
 `agent-concurrent-tools.test.ts`, `agent-policy.test.ts`, `egress-guard.test.ts`,
 `tool-egress.test.ts`, `tool-governance.test.ts` and `tool-surfaces.test.ts`. The journal is
-kit-agents': `packages/kit-agents/tests/config/agent-loop-journal.test.ts`. In an app they run
-in the gate once the app edits kit-ai, else when asked:
-`TEST_KIT_PACKAGES=kit-ai pnpm test config packages/kit-ai/tests/config/agent-loop.test.ts`. The
-app's own checks over its units are `apps/web/tests/config/tool-egress.test.ts` and
-`apps/web/tests/config/tool-governance.test.ts`, which the gate always runs.
+kit-agents': `packages/kit-agents/tests/config/agent-loop-journal.test.ts`. In an app the gate
+never runs them; run them over an app with
+`pnpm test --kit kit-ai config packages/kit-ai/tests/config/agent-loop.test.ts`. The
+app's own checks over its units are `packages/kit-testkit/checks/config/tool-egress.test.ts` and
+`packages/kit-testkit/checks/config/tool-governance.test.ts`, which the gate always runs.

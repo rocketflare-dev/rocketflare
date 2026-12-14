@@ -4,7 +4,8 @@ name: Kit
 # `kitOnly` (.rocketflare.json): the rename deletes it and `pnpm kit:upgrade` never ports it. A
 # copy's CI is ci.yml's one job; this file proves what only the kit can prove about itself:
 #
-#   kit-checks  the published plugin API is current, the vendored plugin audits clean, a behaviour
+#   kit-checks  the published plugin API is current, the package boundaries hold (`pnpm
+#               kit:boundaries`), the vendored plugin audits clean, a behaviour
 #               change carries its porting note, the plugin lists are well formed, and which copy
 #               jobs the change reaches — no database;
 #   renamed     the gate on the checkout renamed to a HYPHENATED slug, as every copy is born;
@@ -108,6 +109,15 @@ jobs:
         run: |
           node scripts/kit-regen.mjs --check
           node scripts/kit-ledger.mjs --registries
+
+      # The package boundaries (`pnpm kit:boundaries`, scripts/kit-boundaries.mjs): the import,
+      # binding-read, context and internal-tier ratchets, the conformance rule and the actor rule,
+      # each against its baseline under scripts/ (each only shrinks). The gate's
+      # kit-boundaries.test.ts repeats the import, context and binding ratchets; the conformance
+      # and actor rules, which build the whole TypeScript program, run only here (and in
+      # `pnpm ci:local`): a test of the checkout would build it again in every gate.
+      - name: pnpm kit:boundaries
+        run: node scripts/kit-boundaries.mjs
 
       # The same audit `plugin add|upgrade --apply` ends with, over the vendored reference plugin.
       - name: pnpm plugin check

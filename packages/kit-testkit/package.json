@@ -55,6 +55,7 @@
     "./fixtures/db": "./src/fixtures/db.ts",
     "./fixtures/entry-points": "./src/fixtures/entry-points.ts",
     "./fixtures/fixture-agents": "./src/fixtures/fixture-agents.ts",
+    "./fixtures/kit-checks": "./src/fixtures/kit-checks.ts",
     "./fixtures/kit-name": "./src/fixtures/kit-name.ts",
     "./fixtures/knowledge-facts": "./src/fixtures/knowledge-facts.ts",
     "./fixtures/mcp": "./src/fixtures/mcp.ts",
@@ -93,6 +94,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@iarna/toml": "^2.2.5",
     "@modelcontextprotocol/client": "2.4.0",
     "@rocketflare/kit-agents": "workspace:*",
     "@rocketflare/kit-ai": "workspace:*",
@@ -106,6 +108,7 @@
     "@rocketflare/kit-ui": "workspace:*",
     "@testing-library/react": "^16.3.3",
     "hono-pino": "^0.10.3",
+    "vite": "^8.3.5",
     "vitest": "^5.0.5"
   },
   "peerDependencies": {

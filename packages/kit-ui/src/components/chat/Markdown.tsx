@@ -12,12 +12,16 @@
  * inside the answer's own panel doubles every edge. The document's card is fetched by id for its
  * type; the link works while it loads, and after the document has been deleted.
  *
+ * A link to another page of this app (`/sales/deals/1`, or this origin's full URL) navigates in
+ * the app, in the same tab, through the router (`appPathOf`); every other link opens in a new tab.
+ *
  * An image renders as a link (`MarkdownImageLink`): this text comes from a model or a document, and
  * an `<img>` would have the browser fetch whatever address it names as soon as the page is open.
  *
  * Lives in `components/ai/` on purpose — NOT the `components/shared` barrel App.tsx imports
  * eagerly — so the markdown dependency ships only in the lazy chat / agents / documents chunks.
  */
+import { isSameOriginPath } from '@rocketflare/kit-contracts/identity/auth'
 import { isValidElement, memo } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import { Link } from 'react-router'
@@ -31,6 +35,41 @@ const DOCUMENT_HREF =
 
 function documentIdFromHref(href: string | undefined): string | null {
   return href ? (DOCUMENT_HREF.exec(href)?.[1] ?? null) : null
+}
+
+/**
+ * The server's own paths (the Worker answers them before the app's pages: `run_worker_first`):
+ * a link there is a download or an endpoint, never a page the router has.
+ */
+const SERVER_PATH = /^\/(?:api|auth|ws|mcp|oauth|\.well-known|__internal)(?:[/?#]|$)/i
+
+/**
+ * The in-app path a link names, or `null`: a same-origin path (`/x…`, by `isSameOriginPath`, so
+ * never `//host`, `/\\host` or a control character) or a full URL on `origin` (this page's), and
+ * never one of the server's own paths. Pure.
+ */
+export function appPathOf(href: string | undefined, origin: string): string | null {
+  if (!href) return null
+  let path: string | null = null
+  if (href.startsWith('/')) path = href
+  else if (/^https?:\/\//i.test(href)) {
+    try {
+      const url = new URL(href)
+      if (url.origin === origin) path = `${url.pathname}${url.search}${url.hash}`
+    } catch {
+      return null
+    }
+  }
+  return path !== null && isSameOriginPath(path) && !SERVER_PATH.test(path) ? path : null
+}
+
+/** A same-origin app path: `/x…` or this page's own full URL, never `//host` (protocol-relative) or `/\\host`. */
+export function isAppPath(href: string | undefined): boolean {
+  return appPathOf(href, currentOrigin()) !== null
+}
+
+function currentOrigin(): string {
+  return typeof window === 'undefined' ? '' : window.location.origin
 }
 
 function DocumentLink({ href, children }: { href: string; children: React.ReactNode }) {
@@ -95,14 +134,22 @@ const COMPONENTS: Components = {
       {children}
     </td>
   ),
-  a: ({ node: _node, href, children, ...props }) =>
-    documentIdFromHref(href) ? (
-      <DocumentLink href={href as string}>{children}</DocumentLink>
+  a: ({ node: _node, href, children, ...props }) => {
+    if (documentIdFromHref(href))
+      return <DocumentLink href={href as string}>{children}</DocumentLink>
+    const path = appPathOf(href, currentOrigin())
+    return path !== null ? (
+      // A record a tool linked (`/sales/deals/:id`): an in-app navigation, never a new tab, and
+      // never a protocol-relative `//host` URL, which `appPathOf` refuses.
+      <Link to={path} className="link link-primary">
+        {children}
+      </Link>
     ) : (
       <a {...props} href={href} target="_blank" rel="noopener noreferrer">
         {children}
       </a>
-    ),
+    )
+  },
 }
 
 const PROSE =

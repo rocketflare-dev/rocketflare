@@ -9,13 +9,20 @@
  *                                                       and its installed packages
  *
  * The written forms follow the kind of repository (the kit typechecks every package's tests; an
- * app none, and Biome skips every package) and the installed plugin packages.
+ * app none, and Biome skips every package; both typecheck the kit checks, the always tier) and the
+ * installed plugin packages.
  * The rename and `plugin add|upgrade|remove` run `--write`.
  */
 import { writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { testTiers, tiersLine, writtenFormEdits } from '../src/gate/test-tiers.mjs'
+import {
+  alwaysLines,
+  kitChecksInputs,
+  testTiers,
+  tiersLine,
+  writtenFormEdits,
+} from '../src/gate/test-tiers.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 const USAGE = 'usage: node packages/kit-tools/bin/test-tiers.mjs [--write]'
@@ -39,6 +46,9 @@ try {
   process.exit(1)
 }
 console.log(tiersLine(tiers))
+for (const line of alwaysLines(tiers, { root: ROOT, inputs: await kitChecksInputs(ROOT) })) {
+  console.log(line)
+}
 
 const edits = writtenFormEdits(ROOT, tiers)
 if (edits.length === 0) {

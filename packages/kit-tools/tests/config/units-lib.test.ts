@@ -5,7 +5,7 @@
  * table use (a warning), id and table collisions between a plugin and a domain, the examples'
  * shared namespace, a plugin importing a domain and core importing one, and a public function not
  * wrapped in `definePublic` (a failure in a domain, a warning in a plugin). The check over THIS
- * checkout is `tests/config/units.test.ts`.
+ * checkout is `packages/kit-testkit/checks/config/units.test.ts`.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'

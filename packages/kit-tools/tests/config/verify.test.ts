@@ -58,7 +58,7 @@ describe('an edited package file', () => {
     expect(text2).toContain('kit:verify: 1 difference in 1 package from release 1.0.0')
     expect(text2).toContain(`kit-alpha\n  edited    ${ALPHA}`)
     expect(text2).toContain('`pnpm kit:upgrade` merges each edited file')
-    expect(text2).toContain("The app's gate runs the tests of each package it edits: kit-alpha.")
+    expect(text2).toContain('`pnpm test --kit kit-alpha` runs those of each package it edits')
     expect(text2).toContain('docs/CONCEPTS.md §13')
     expect(text2).not.toContain('sealed')
   })

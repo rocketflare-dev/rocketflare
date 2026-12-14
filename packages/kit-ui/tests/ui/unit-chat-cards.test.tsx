@@ -3,7 +3,9 @@
  * the component its OWN unit registered under the card's name; a name nobody registers, one
  * another unit registered, a `kit.` name and a card that throws render nothing (its neighbours
  * still do); the assembly refuses a registered name outside the unit's namespace at start; and a
- * chat bubble with no cards renders as before.
+ * chat bubble with no cards renders as before. A card is handed where it sits (`ChatCardContext`:
+ * the conversation, and whether its turn is the current one), so a card that acts can go
+ * read-only once the person has written again.
  */
 import { renderWithProviders, testKitUi } from '@rocketflare/kit-testkit/integration'
 import { screen } from '@testing-library/react'
@@ -119,6 +121,52 @@ describe('<UnitChatCards>', () => {
     )
     expect(await screen.findByText(/Lead card/)).toBeInTheDocument()
     expect(screen.getAllByTestId('chat-unit-cards')).toHaveLength(1)
+  })
+})
+
+describe('the chat card context', () => {
+  const contextCard = lazy(async () => ({
+    default: ({ name, conversationId, current }: ChatCardProps) => (
+      <p>
+        {name} in {conversationId ?? 'none'} {current === undefined ? 'unknown' : String(current)}
+      </p>
+    ),
+  }))
+  const us = () => [unit('sales', { 'sales.proposal': contextCard })]
+
+  it('hands every card the bubble’s context: the conversation and whether its turn is current', async () => {
+    renderWithProviders(
+      <KitUiProvider value={createKitUi({ ...base, units: us() })}>
+        <ChatBubble
+          speaker="assistant"
+          content="Proposed"
+          cards={[{ name: 'sales.proposal', value: 1 }]}
+          cardContext={{ conversationId: 'c1', current: false }}
+        />
+      </KitUiProvider>
+    )
+    expect(await screen.findByText('sales.proposal in c1 false')).toBeInTheDocument()
+  })
+
+  it('leaves both absent where a card is shown outside a conversation', async () => {
+    renderWithProviders(
+      <KitUiProvider value={createKitUi({ ...base, units: us() })}>
+        <UnitChatCards cards={[{ name: 'sales.proposal', value: 1 }]} />
+      </KitUiProvider>
+    )
+    expect(await screen.findByText('sales.proposal in none unknown')).toBeInTheDocument()
+  })
+
+  it('never lets the context replace the card’s own name or value', async () => {
+    renderWithProviders(
+      <KitUiProvider value={createKitUi({ ...base, units: units() })}>
+        <UnitChatCards
+          cards={[{ name: 'sales.lead', value: { id: 'l1' } }]}
+          context={{ conversationId: 'c1', current: true }}
+        />
+      </KitUiProvider>
+    )
+    expect(await screen.findByText('Lead card sales.lead {"id":"l1"}')).toBeInTheDocument()
   })
 })
 

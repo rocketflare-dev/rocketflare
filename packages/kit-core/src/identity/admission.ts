@@ -189,7 +189,7 @@ export async function admitUser(
       user = updated ?? existing
     }
     if (bootstrap && (await membershipCount(db, user.id)) === 0) {
-      await onNoTenant(db, cfg, user, logger, host)
+      await onNoTenant(db, cfg, user, logger, host, { proof: input.proof })
     }
     return { ok: true, user, created: false }
   }
@@ -200,7 +200,7 @@ export async function admitUser(
       { email },
       'BOOTSTRAP_ADMIN_EMAILS: created the first GLOBAL ADMIN on verified login'
     )
-    await onNoTenant(db, cfg, user, logger, host)
+    await onNoTenant(db, cfg, user, logger, host, { proof: input.proof })
     return { ok: true, user, created: true }
   }
 
@@ -221,7 +221,7 @@ export async function admitUser(
       return { ok: false, reason: 'not_invited' }
     case 'open': {
       const user = await createUser(db, { ...input, email }, { isGlobalAdmin: false })
-      await onNoTenant(db, cfg, user, logger, host)
+      await onNoTenant(db, cfg, user, logger, host, { proof: input.proof })
       return { ok: true, user, created: true }
     }
     case 'approval': {
@@ -304,7 +304,9 @@ export async function requestAccessAs(
 /**
  * What a member-less user gets:
  *   single           → join the one tenant at the app's join role (`member` unless its role
- *                      declaration says otherwise; a bootstrap admin creates it if missing)
+ *                      declaration says otherwise), or as `admin` for a `TENANT_ADMIN_EMAILS`
+ *                      address the kit's own login verified (`joinsAsTenantAdmin`); a bootstrap admin
+ *                      creates the tenant if missing
  *   multi + open     → a personal workspace as `owner`
  *   otherwise        → nothing; the session has no tenant (→ /pending or /select-tenant)
  */
@@ -313,13 +315,30 @@ function joinRoleOf(units: HostSlice<'features'>['units']): TenantRole {
   return roleContractsOf(roleMatrixOf(units)).joinRole as TenantRole
 }
 
+/**
+ * Whether a member-less person joins THE single tenant as `admin` rather than the join role: an
+ * address on `TENANT_ADMIN_EMAILS` (the whole address, any case) that the kit's own login verified.
+ * A plugin's identity provider may assert any address, and an unverified one proves nothing, so
+ * neither earns it. Only the first join reads it: an existing membership is never changed here, so
+ * nobody is promoted or demoted by the list changing.
+ */
+function joinsAsTenantAdmin(cfg: CoreConfig, user: User, proof: AdmitInput['proof']): boolean {
+  const listed = cfg.TENANT_ADMIN_EMAILS.includes(user.email.trim().toLowerCase())
+  return listed && proof === 'kit' && user.emailVerifiedAt !== null
+}
+
 export async function onNoTenant(
   db: KitDatabase,
   cfg: CoreConfig,
   user: User,
   logger: AdmitLogger,
   /** The app's units and contracts (`kit`): a tenant created here runs their `onTenantCreated`. */
-  host: HostSlice<'features'>
+  host: HostSlice<'features'>,
+  /**
+   * Who proved the address (`AdmitInput.proof`). Only `kit` can earn `TENANT_ADMIN_EMAILS`'s
+   * `admin`; missing is `plugin`, so a caller that does not say never grants it.
+   */
+  opts: { proof?: AdmitInput['proof'] } = {}
 ): Promise<string | null> {
   if (cfg.TENANCY_MODE === 'single') {
     const single = await getSingleTenant(db)
@@ -341,10 +360,18 @@ export async function onNoTenant(
       )
       return created.id
     }
+    const asAdmin = joinsAsTenantAdmin(cfg, user, opts.proof ?? 'plugin')
+    const role: TenantRole = asAdmin ? 'admin' : joinRoleOf(host.units)
     await db
       .insert(tenantUsers)
-      .values({ tenantId: single.id, userId: user.id, role: joinRoleOf(host.units) })
+      .values({ tenantId: single.id, userId: user.id, role })
       .onConflictDoNothing()
+    if (asAdmin) {
+      logger.warn(
+        { tenantId: single.id, userId: user.id },
+        'TENANT_ADMIN_EMAILS: joined the tenant as admin on verified login'
+      )
+    }
     await recordActivityAs(
       db,
       {
@@ -353,7 +380,7 @@ export async function onNoTenant(
         type: 'member.joined',
         subjectType: 'TenantMember',
         subjectId: user.id,
-        metadata: { via: 'single_tenant_auto_join' },
+        metadata: { via: 'single_tenant_auto_join', role },
       },
       null
     )

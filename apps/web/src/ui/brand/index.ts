@@ -15,7 +15,9 @@
  *
  * `AuthFrame` replaces the frame every page outside the shell draws in (sign-in, invitation,
  * pending…): a component taking `AuthCardProps`, which may draw the kit's `KitAuthFrame` inside
- * its own. `authHeaderTagline: true` shows the tagline beside the name in the kit frame's header.
+ * its own. `authHeaderTagline: true` shows the tagline beside the name in the kit frame's header,
+ * and `AuthBrand` (`{ name, size }`) draws the mark and name in that header (the name's own
+ * letter-spacing, a wordmark); `NavBrand` (`{ collapsed, name }`) does the same for the side nav.
  */
 
 import type { KitBrand } from '@rocketflare/kit-ui/kit-ui'

@@ -160,10 +160,8 @@ async function main(argv) {
     console.error(`kit:regen: unknown argument ${unknown[0]} (usage: pnpm kit:regen [--check])`)
     return 2
   }
-  const { isKitRepository, readKitManifest } = await load(
-    'packages/kit-tools/src/upgrade/release-manifest.mjs'
-  )
-  if (!isKitRepository(readKitManifest(REPO_ROOT))) {
+  const { isKitRepository } = await load('packages/kit-tools/src/repository/kit-repository.mjs')
+  if (!isKitRepository(REPO_ROOT)) {
     console.error('kit:regen: this is not the kit repository; a copy receives these files.')
     return 2
   }

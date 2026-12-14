@@ -15,7 +15,11 @@
  * Never part of the gate. It never touches the dev database's own data, nor the test database: it
  * creates `<dev db>_gencheck_<random>` beside it and drops it. A non-local `DATABASE_URL` (a Neon
  * branch) skips the check with a note — creating databases there is not this script's call.
- * Exit 0 ok (or check skipped) · 1 drizzle-kit failed, or a migration does not apply.
+ * Without a terminal (CI, an agent, a script) drizzle-kit's output is read: a run that wrote nothing
+ * and did not say the schema is unchanged had a question it could not ask, and fails
+ * (`unansweredGenerate`) where drizzle-kit itself exits 0.
+ * Exit 0 ok (or check skipped) · 1 drizzle-kit failed or could not ask, or a migration does not
+ * apply.
  */
 import { spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -34,6 +38,7 @@ import {
   type SnapshotIndexes,
   scratchCheckRefusal,
   scratchDatabaseName,
+  unansweredGenerate,
   withDatabase,
 } from '../src/database/migration-check'
 
@@ -170,13 +175,30 @@ async function main(argv: string[]): Promise<number> {
   if (argv.includes('--check')) return orderCheck(listMigrations()) || scratchCheck([])
   if ((await duplicateTableCheck()) !== 0) return 1
   const before = listMigrations()
+  // With a terminal drizzle-kit asks its questions on it; without one its output is read.
+  const interactive = Boolean(process.stdin.isTTY && process.stdout.isTTY)
   const generate = spawnSync('drizzle-kit', ['generate', ...argv], {
     cwd: WEB_DIR,
-    stdio: 'inherit',
+    stdio: interactive ? 'inherit' : ['inherit', 'pipe', 'pipe'],
+    encoding: 'utf8',
     shell: process.platform === 'win32',
   })
+  if (!interactive) {
+    process.stdout.write(generate.stdout ?? '')
+    process.stderr.write(generate.stderr ?? '')
+  }
   if (generate.status !== 0) return generate.status ?? 1
   const added = newMigrationFiles(before, listMigrations())
+  if (!interactive) {
+    const why = unansweredGenerate({
+      added,
+      output: `${generate.stdout ?? ''}${generate.stderr ?? ''}`,
+    })
+    if (why) {
+      console.error(`✖ ${why}`)
+      return 1
+    }
+  }
   if (added.length === 0) return 0
   return orderCheck(added) || scratchCheck(added)
 }

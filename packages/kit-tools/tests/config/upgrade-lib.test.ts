@@ -26,7 +26,6 @@ import {
   defaultPluginProblems,
   globToRegExp,
   isDeployable,
-  isKitManifest,
   isVendored,
   KIT_ONLY_PATHS,
   kitOnlyGlobs,
@@ -54,23 +53,6 @@ describe('globs', () => {
   it('matchesAny is an or over globs', () => {
     expect(matchesAny('LICENSE', ['LICENSE', 'README.md'])).toBe(true)
     expect(matchesAny('CHANGELOG.md', ['LICENSE', 'README.md'])).toBe(false)
-  })
-})
-
-describe('the manifest predicate', () => {
-  it('says the kit is the kit and a copy is not', () => {
-    // The predicate, both ways, on values rather than on whichever checkout is running this —
-    // `app === null` IS the question, so a renamed copy answers `false` and is RIGHT to. Asserting
-    // `isKitManifest(manifest) === true` against the repo's own file made every adopted copy's
-    // `pnpm test` red on its first run, which is the opposite of what adopting a copy promises.
-    const manifest = { kit: { name: KIT.slug, repo: 'r', version: '1.0.0', commit: null } }
-    expect(isKitManifest({ ...manifest, app: null } as unknown as Manifest)).toBe(true)
-    expect(
-      isKitManifest({
-        ...manifest,
-        app: { slug: 'acme', display: 'Acme', domain: 'acme.io' },
-      } as unknown as Manifest)
-    ).toBe(false)
   })
 })
 

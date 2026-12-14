@@ -30,6 +30,7 @@ rules (Node APIs, the driver seam, theme and class names) leave it out by name.
 | Folder | What lives there |
 |---|---|
 | (root) | the registry its own typecheck compiles against (`registry.test-d.ts`) |
+| `checks/` | the source scanners the kit checks run over a checkout (`packages/kit-testkit/checks/config/`): each returns findings, and its rules are tested here over fixtures |
 | `database/` | migrations, the database roles, SQL helpers, the migration check, and the `with:` rule a package’s queries keep |
 | `deploy/` | the deploy bundle the deploy workflow packs, attaches and fetches, and the Worker startup budget: the build report, the check, `pnpm startup` and the deploy’s reading of the startup figure |
 | `design/` | the UI and brand tools: the design lint, contrast, the design documents and their renderer, a brand being tried, the page identity, the UI build report |
@@ -155,8 +156,8 @@ package file that is not the release's bytes is `edited`, `removed` or `added`; 
 never a difference. Exit 0: clean or reported; 1: a difference under `--strict` (the kit repository's gate
 step, `gateSteps`: a stale `release.json`); 2: cannot verify (no manifest, a newer format, line
 endings git rewrote). The report names
-the edited packages, whose tests the app's gate collects (`gate/test-tiers`; a Markdown edit
-alone collects none). It counts git-ignored files inside a
+the edited packages; the app's gate never collects their tests (`gate/test-tiers` says each, with
+`pnpm test --kit <id>`, which runs them; a Markdown edit alone names none). It counts git-ignored files inside a
 package (an ignored `x.js` beside `x.ts` would shadow it). `--json` prints the report (format 2).
 Without git it walks the folders.
 
@@ -234,7 +235,8 @@ usage.
    merged per file (`src/upgrade/package-merge.mjs`; `plugin upgrade` uses the same rule): a file
    that hashes as the base release lists it is replaced by the target's; a file the app changed is
    merged three ways (`git merge-file`: the base release's, the app's, the target's) and the clean
-   result written; a conflict keeps the app's file as it is, records it in the lock's `held`
+   result written, unless it declares or exports a top-level name more often than both sides
+   (`duplicatedDeclarations`: a block both added in different places), which is a conflict; a conflict keeps the app's file as it is, records it in the lock's `held`
    (`{ "<path>": { "base": "<release>", "reason": "" } }`) and writes the merge with its markers
    and the kit's diff to `.upgrade/<version>/diffs/<path>.conflict|.diff`. A held file merges from
    its recorded base (that release's file, read from the mirror and checked against that
@@ -252,7 +254,10 @@ usage.
    birth (the rename wrote it, a unit list, the app's guidance), deleted by the app. A file new
    in the release is added unless the app has one there or it belongs to an example (one the app
    removed, or one new in the release). A file the release deletes is deleted only when the app
-   left it untouched. Scaffold is never merged. The plan also refuses (each a `code` in the
+   left it untouched. Scaffold is never merged; a porting-note step that is one exact edit in a
+   file the upgrade leaves to the app (a toml, `apps/web/src/kit.ts`) is made where its anchor
+   lines are the kit's (`src/upgrade/anchored-edits.mjs`, one entry per step, under the release
+   whose note asks for it) and reported as done. The plan also refuses (each a `code` in the
    report): a release renaming a file by case only (`case-rename`); a path it cannot write as the disk will be once its deletions (which go first) are done: through a
    symlink, a file where a folder must be, a folder in the app, a read-only folder (`path`); and a
    write the app's `.gitignore` hides, which git would neither show nor undo (`ignored-path`).
@@ -393,9 +398,9 @@ the seed's features). They ship with the copy, as the package does. The kit repo
 tests of its maintainer tooling (the release, the codemods, the ledger, the kit manifest) stay
 in the kit repository; a copy never has them.
 
-In the kit repository every package's tests run in `pnpm test` and the gate. In an app they
-run in the gate only once the app edits the package (`kit:verify` lists a file other than
-Markdown); otherwise they ran when the kit released it (`docs/CONCEPTS.md` §13.6). To run them over an app: `TEST_KIT_PACKAGES=kit-tools pnpm test api config packages/kit-tools/tests`
+In the kit repository every package's tests run in `pnpm test` and the gate. In an app the
+gate never runs them, an edited package's included: they ran when the kit released it
+(`docs/CONCEPTS.md` §13.6). To run them over an app (after editing the package, or after an upgrade merged a release into the edit): `pnpm test --kit kit-tools api config packages/kit-tools/tests`
 (`all` names every package); a host test of a unit the app removed can then fail.
 `@rocketflare/kit-tools/gate/test-tiers` answers which packages run.
 

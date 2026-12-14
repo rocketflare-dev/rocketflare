@@ -12,8 +12,9 @@ The app has two kinds of kit code (`docs/CONCEPTS.md` §13). **Kit packages** (`
 a file the app has not changed is replaced by the release's; one it edited is merged three ways
 with the release's change, and a conflict keeps the app's file and holds it in
 `.rocketflare.lock.json`. The **scaffold** is the app's: an upgrade replaces a scaffold file only
-while the app has not changed it, and otherwise leaves it alone and writes the kit's diff beside
-a report. **Scaffold is never merged.** Your job: plan, read the report with the person, apply,
+while the app has not changed it (it is still the base release's file in the app's names, whatever
+the lock's hash says), and otherwise leaves it alone and writes the kit's diff beside a report. A
+file that already is the release's is current: no item, no diff. **Scaffold is never merged.** Your job: plan, read the report with the person, apply,
 settle the held files, and carry the diffs over by hand where they want them.
 
 **Often you arrive here from the update check.** A `SessionStart` hook
@@ -140,10 +141,20 @@ files (those are kept).
 
 **Read the plan's report with the person.** Say in a few lines: which release, how many files it
 writes, and what is left for them. `report.json` `items` is the list to work through, in its
-order: held package files (`conflict`, `held`) first, then plugins, then the other package files
-kept, then scaffold diffs, then the rest. The sections that matter most:
+order: a moved test's exemptions (`kit-checks-moved`, `kit-checks-by-hand`) first, then held
+package files (`conflict`, `held`), then plugins, then the other package files kept, then the
+edited packages' tests to run (`package-tests`), then scaffold diffs, then the rest. The sections
+that matter most:
 
-- **Held package files (conflicts)**, first. Both the app and the release changed the same lines
+- **Exemptions moved to kit-checks.ts**, first, when present. A test the app had edited was taken
+  out of the scaffold by the release (into a kit check that runs in every app) and declared the
+  app's own exemptions (an allow-list entry, a route waiver). The kit check reads them from
+  `apps/web/src/kit-checks.ts` and fails until they are there: the upgrade wrote those it could
+  read, each group marked `// carried from <file>`; a `kit-checks-by-hand` item is one it could not
+  read: move its entries by hand under the key it names, each with its reason. Read each with the
+  person.
+
+- **Held package files (conflicts)**, next. Both the app and the release changed the same lines
   of a kit package file, so the app's file was kept as it is and recorded in
   `.rocketflare.lock.json` `held` with the release it was merged from. Each names the merge with
   its conflict markers (`.upgrade/<version>/diffs/<path>.conflict`) and the kit's diff. A file
@@ -165,7 +176,14 @@ kept, then scaffold diffs, then the rest. The sections that matter most:
 
 - **Kit packages**. A file the app had not changed is the release's; one it changed was merged
   with the release's change (listed as merged).
-- **Scaffold files replaced / added / removed**: files the app never changed. Nothing to do.
+- **Scaffold files replaced / added / removed**: files the app never changed. Nothing to do. A
+  removed test carries its why: where the release moved it (a kit check, a kit-only test, a
+  package's own test).
+- **Files the release removed that the app changed (kept)**: a moved test the app had edited
+  carries its why. Move the app's own cases to a test of the app's own under `apps/web/tests/` and
+  its exemptions to `kit-checks.ts` (done for you where the first section says so), then delete
+  the kept copy: it runs beside the kit check, frozen at the old kit. An edit made only to pass a
+  test that is now kit-only is no longer needed.
 - **Scaffold files the app changed (left alone)**, **the app's own since birth** and **the app
   deleted**: each names a
   diff under `.upgrade/<version>/diffs/`. These are the person's decisions (step 4).
@@ -206,7 +224,10 @@ migrations, the wrangler tomls, `.dev.vars.example`, `package.json` and the unit
 before touching any of them.
 
 - **A held package file** (first): read its `.conflict` file with the person. Check the merge
-  outside the markers too: a block placed twice is reported in its `why`. Then record the
+  outside the markers too: a block placed twice (a name declared or exported more often than
+  either side, a key twice in one object such as a config's vars schema, a member twice in one
+  interface or class) is held, not written, and named in its `why` with its lines: keep one copy.
+  So is a merge that does not parse. Then record the
   decision with the command (never by editing the lock):
   - **Resolved** (the release's lines taken into the app's file, keeping the app's change where it
     still matters, no markers left): `pnpm kit:upgrade --held <path> --resolved --reason "<what the
@@ -233,10 +254,21 @@ before touching any of them.
   both tomls with its `<PLACEHOLDER>`, never a resource id (`pnpm provision cloudflare <env>`
   fills it). A dependency the report lists goes into the `package.json` it names.
 - **The unit lists** (`src/kit.ts`, `src/app.ts` and its twins, the plugin barrels): never written
-  by the upgrade. If a porting note adds a kit unit, add the line by hand.
+  by the upgrade, but for a porting-note step that is one exact edit whose anchor lines are still
+  the kit's ("Porting-note steps the upgrade made": read it in `git diff`). If a porting note adds
+  a kit unit, add the line by hand.
 
 Then the porting notes' steps ("What a person must do"), top to bottom: each step is
 self-contained.
+
+**The edited packages' tests** (each `package-tests` item). The release was merged into a kit
+package the app had edited, and an app's gate never runs a kit package's own tests. Once the
+database is migrated (below), run each item's command, `pnpm test --kit <folder>`, over this app.
+A failure is not a gate failure: it is an item to judge with the person. Either the app's edit
+meant it (the kit's test pins the behaviour the edit changed): say so, and make sure the app's own
+tests pin the edit; or it is a bug, in the edit or in the merge: fix it in the package file. Never
+edit the kit's test to make it pass. A failure in a test of a unit the app removed, or of a default
+it changed, is the app's choice (the package's tests read this checkout): say so and move on.
 
 **Database.** A `migration-prompt` item means `drizzle-kit generate` stopped on a question (a
 table or column it cannot tell created from renamed) and wrote nothing: run `pnpm db:generate` in
@@ -262,10 +294,10 @@ The upgrade is **done** when every item in `report.json` `items` is settled, eve
 `reason`, and `pnpm gate` passes. The tool never runs the gate: run it now. A failing typecheck in
 a plugin the report listed as not fitting is that item: settle it as the person chose. After a
 fix to an app-owned plugin package, run the command `pnpm plugin check` names, `pnpm plugin export
-packages/plugin-<id>`, and commit its `plugin.json` and `release.json` with the upgrade. A failing
-`roles-table.test.ts` means the release changed a default cell the app's matrix inherits: run
-`pnpm web roles:table`, read the diff of `docs/roles-table.md` with the person (`docs/ROLES.md`),
-and commit it with the upgrade.
+packages/plugin-<id>`, and commit its `plugin.json` and `release.json` with the upgrade. A
+`⚠ [kit-check] roles-table` line (a warning, never a failure in an app) means the release changed
+a default cell the app's matrix inherits: run `pnpm web roles:table`, read the diff of
+`docs/roles-table.md` with the person (`docs/ROLES.md`), and commit it with the upgrade.
 
 Commit once per release: `Upgrade Rocketflare to <version>`. The upgrade already wrote
 `.rocketflare.json` (`kit`, `history`) and `.rocketflare.lock.json`: commit them with the rest.
@@ -306,8 +338,11 @@ on `DEV_PORT`, default 3000), **upgrade the plugins** (step 6),
 - **Never weaken or delete a test to make the gate pass.** A failing test is evidence. An
   app-written test is deleted only when a kit package test asserts the exact case (named in the
   commit), or when it guards nothing (it always passes, asserts only a mock, or repeats another);
-  a security, tenancy or permission test only when the exact kit case is named. List every
-  deletion in the commit.
+  a security, tenancy or permission test only when the exact kit case is named. A kept copy of a
+  test the release moved is deleted once its own cases and exemptions are moved, as its why says.
+  List every deletion in the commit.
+- **A kit package's test failing after the merge is judged, never silenced**: the edit's intended
+  change (pinned in the app's own tests) or a bug (fixed). It is not a gate failure.
 - **A number the kit chose never fails the app.** Kit budgets warn in an app and kit defaults are
   the app's to change (`docs/CONCEPTS.md` §13.6); only a real platform limit fails. A release
   check that fails the app over either is a kit defect: report it, never raise the app's number

@@ -32,7 +32,7 @@
  * is older. Run from inside another checkout without `--root`, it refuses rather than quietly
  * working on its own.
  * The rendering is `packages/kit-tools/src/design/design-docs-lib.mjs`; the contrast rules are
- * `packages/kit-tools/src/design/internal/contrast.mjs`, shared with `apps/web/tests/ui/contrast.test.ts`.
+ * `packages/kit-tools/src/design/internal/contrast.mjs`, shared with `packages/kit-testkit/checks/config/contrast.test.ts`.
  */
 import { spawn } from 'node:child_process'
 import {
@@ -56,8 +56,8 @@ import {
 import { designTokens, GENERATOR_META, planPages } from '../src/design/design-docs-lib.mjs'
 import { checkTheme } from '../src/design/internal/contrast.mjs'
 import { mirror } from '../src/repository/git-lib.mjs'
+import { checkSeverity, isKitRepository } from '../src/repository/kit-repository.mjs'
 import { applyReplacements, deriveNames } from '../src/setup/internal/rename-lib.mjs'
-import { isKitRepository } from '../src/upgrade/release-manifest.mjs'
 
 const USAGE = `Usage: node packages/kit-tools/bin/design-docs.mjs [--open | --check | --contrast | --apply-brand |
                                      --adopt-default-look | --add-missing-tokens
@@ -233,8 +233,8 @@ function contrast(root) {
   for (const u of brand?.unknown ?? [])
     console.error(`warning: brand.css: ${u} is not an app token; ignored`)
   for (const w of brand?.warnings ?? []) console.error(`warning: ${w}`)
-  const manifest = readIfExists(root, '.rocketflare.json')
-  const strict = isKitRepository(manifest === null ? null : JSON.parse(manifest))
+  // The palette is the app's: a pair below its floor is a kit choice (`checkSeverity`).
+  const strict = checkSeverity('kit-choice', root) === 'fail'
   let failures = 0
   for (const kind of ['light', 'dark']) {
     const theme = themes[kind]
@@ -300,7 +300,7 @@ function applyBrandFiles(root) {
   }
   console.log(
     `Applied ${r.applied.length} propert${r.applied.length === 1 ? 'y' : 'ies'}. ` +
-      'Check them: `pnpm web test:ui` (tests/ui/contrast.test.ts).'
+      'Check them: `pnpm test config` (packages/kit-testkit/checks/config/contrast.test.ts).'
   )
   reportFonts(root)
   return 0
@@ -328,7 +328,7 @@ function readDefaults(root, { from, kitRef }) {
     source = dir
   } else {
     if (!manifest) throw new Error('no .rocketflare.json: pass --from <a kit checkout>')
-    if (!manifest.app)
+    if (isKitRepository(manifest))
       throw new Error(
         `this is the kit (${root}): its token files ARE the default look. Use --apply-brand ` +
           'for brand.css; to work on a copy, pass --root <copy>.'

@@ -16,7 +16,9 @@ typecheck) passes what it fails. `typecheck` regenerates `apps/web/worker-config
 commit it if it changed.
 
 In an app, a budget the kit chose (bundle sizes, contrast, chunk discipline, design-lint bans)
-warns and never fails the gate; only a real platform limit (Cloudflare's) fails. The kit
+warns and never fails the gate, nor holds the guard's `Stop`; only harm or a real platform limit
+(Cloudflare's) fails (`checkSeverity`, `packages/kit-tools/src/repository/kit-repository.mjs`).
+`pnpm gate --changed` lints with the flags of the app's own `lint` script. The kit
 repository is strict about its own numbers, in kit-only tests (`docs/CONCEPTS.md` §13.6).
 
 Kit rules are guides: where a rule's letter costs real work for no gain, take the pragmatic fix

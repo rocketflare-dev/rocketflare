@@ -43,8 +43,16 @@ The test kit runs under vitest in Node. Nothing a Worker or a browser bundle loa
 | `internal/` | what the kit's own tests share and an app's do not: agent runs and their directory stub, the database safety rules, events, OAuth, pins, sweeps, uploads, the WebSocket relay |
 | `setup/` | what vitest runs around the tests: the global and per-file setup, which files share a registry, the latency factor, the network guard |
 
+Beside `src/`, `checks/` holds the kit checks: test files every app's gate collects with no file
+of its own (the always tier, below), one folder per web project kind (`api/`, `driver/`;
+`platform/` only where the app builds its own platform).
+
 Inside `conformance/`, `platform/` holds one suite per platform capability, run over the app's
 platform, and `routes/` one suite per route contract, run over the app's routes, with their host.
+`database-host.ts` is the database the driver checks hand their suites, and `platform-app.ts` the
+platform suites over an app's own platform. The api checks' bodies sit beside them:
+`rls-coverage.ts`, `schema-invariants.ts`, `agent-recordings.ts`, the roles suite's host
+`roles-host.ts` and the route suites' `routes/app-host.ts`.
 
 ## Public, kit-internal and private
 
@@ -101,13 +109,13 @@ may not" asks the matrix in force for that role instead of naming `member` or `a
 
 **An app may waive one route conformance case** it changed on purpose
 (`conformance/waivers.ts`, the case table `conformance/routes/cases.ts`, listed for an app in
-[`ROUTE-CASES.md`](ROUTE-CASES.md)). The route host carries `waive`, a map from
-`'<contract> <case id>'` to why:
+[`ROUTE-CASES.md`](ROUTE-CASES.md)). The route kit check (`checks/api/route-conformance.test.ts`)
+hands the suites the app's `routeWaivers`, from `apps/web/src/kit-checks.ts`, as the host's
+`waive`: a map from `'<contract> <case id>'` to why:
 
 ```ts
-describeDocumentsRoutes({
-  ...host,
-  waive: {
+export default defineKitChecks({
+  routeWaivers: {
     'route:documents D3': 'Uploads are versioned in this app, so the same name answers 201 again',
   },
 })
@@ -185,6 +193,42 @@ imports a kit-internal module (the kit-only `test-imports` check holds it to tha
   `resetKitUiState` clears the kit UI's stores between tests, and `fakeRealtimeSocket` hands the
   realtime client a socket.
 
+### Kit checks (the always tier)
+
+`checks/<kind>/*.test.ts` run in the kit and in every app, whatever `pnpm test --kit` (`TEST_KIT_PACKAGES`) asks for:
+kit-tools' `gate/test-tiers` lists the folders (`always`), `setup/isolation`'s `testDirs` appends
+them to the web projects of the same kind, and the web tsconfig typechecks them everywhere. An
+app's config that leaves one out (edited before 1.6) loses nothing: `pnpm test` runs vitest over
+`setup/app-vitest.config.ts`, which loads the app's config and adds each missing check to the
+project of its kind (`collectAlwaysTier`), printing `⚠ [kit-check] always-tier`. A
+check file is thin: it calls a suite here or a scanner in kit-tools and reads the app only through
+the test kit (`testApp()`, `composedUnits()`, and `kitChecks()` from `fixtures/kit-checks` for the
+app's own inputs, `apps/web/src/kit-checks.ts`, which `apps/web/tests/test-app.ts` hands in as
+`checks`).
+`pnpm gate --list` prints what the tier collects. An app's edit to a check's code is a warning on
+every run, never a failure. `docs/CONCEPTS.md` §13.6.
+
+### Driver conformance
+
+`checks/driver/` runs the database suites (`conformance/database.ts`) over the app's database
+through `openDatabase`, under the driver the environment selects (`conformance/database-host.ts`).
+`pnpm test` runs the `driver` project under the suite driver, then again under the other where
+the app runs two drivers (a toml's `DATABASE_DRIVER` and its tests'; kit-tools' `driverSeam`);
+an app on one driver skips that pass with a `⚠ [kit-check] driver-seam` line.
+
+- **Each test states ONE equivalence** and passes **unchanged** under both drivers: the same
+  input, the same expected value. Setup may pick what to dial per driver; an expectation may not.
+- **A test that fails under one driver means the seam has a hole.** Fix
+  `packages/kit-core/src/db/client.ts` (normalise it) or `packages/kit-testkit/checks/config/driver-results.test.ts`
+  (ban the pattern). Never weaken the test to match one driver.
+- **Probe a plain query and the same thing inside `db.transaction(…)`**: under `neon` they are two
+  different clients (neon-http, then the WebSocket pool). Always through `openDatabase`, never the
+  pool-only handle scripts and fixtures get.
+
+A test of an app's own driver code goes in a `driver` folder of its own tests, which the `driver`
+project collects too. Under `neon` by hand: `pnpm web test:db:up:neon && DATABASE_DRIVER=neon
+NEON_LOCAL_PROXY=http://localhost:4433 pnpm web test:driver`.
+
 ## Where a new thing goes
 
 - **A helper the app's tests need:** a module in `fixtures/`, exported; re-exported from
@@ -192,6 +236,9 @@ imports a kit-internal module (the kit-only `test-imports` check holds it to tha
 - **A helper only the kit's own tests share:** `internal/`.
 - **A new contract's suite:** `conformance/` (a platform capability under `platform/`, a route
   contract under `routes/`), declared in the kit's contract list and run by the app.
+- **A new kit check:** a thin test file in `checks/<kind>/`, its body a suite here or a scanner in
+  kit-tools; an input only the app can give is a key of kit-contracts' `checks`, read through
+  `kitCheckInput`.
 - **Anything that needs the app's code:** not an import. Add it to what `provideTestApp` takes.
 
 ## Rules you must not break
@@ -218,9 +265,9 @@ tests hold that list and the import rule. The API tests need the test database (
 conformance marker, the database safety, the latency factor, the network guard, the source
 files, the start-up error, the factories, the contributions, the WebSocket relay). Beyond those, every suite is its test, since every test runs on it.
 
-In the kit repository every package's tests run in `pnpm test` and the gate. In an app they
-run in the gate only once the app edits the package (`kit:verify` lists a file other than
-Markdown); otherwise they ran when the kit released it (`docs/CONCEPTS.md` §13.6). To run them over an app: `TEST_KIT_PACKAGES=kit-testkit pnpm test api config packages/kit-testkit/tests`
+In the kit repository every package's tests run in `pnpm test` and the gate. In an app the
+gate never runs them, an edited package's included: they ran when the kit released it
+(`docs/CONCEPTS.md` §13.6). To run them over an app (after editing the package, or after an upgrade merged a release into the edit): `pnpm test --kit kit-testkit api config packages/kit-testkit/tests`
 (`all` names every package); a host test of a unit the app removed can then fail.
 `@rocketflare/kit-tools/gate/test-tiers` answers which packages run.
 

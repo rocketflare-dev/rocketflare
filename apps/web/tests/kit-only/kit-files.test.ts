@@ -193,8 +193,8 @@ describe('every key a test or script names', () => {
   it('finds the callers', () => {
     expect(files).toEqual(
       expect.arrayContaining([
-        'apps/web/tests/config/driver-results.test.ts',
-        'apps/web/tests/config/unscoped-allowlist.test.ts',
+        'packages/kit-tools/src/checks/driver-results.ts',
+        'packages/kit-testkit/checks/config/unscoped-allowlist.test.ts',
       ])
     )
   })

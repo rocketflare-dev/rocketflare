@@ -320,7 +320,7 @@ function Transcript({
       ) : (
         messages
           ?.filter(m => m.role === 'user' || m.role === 'assistant')
-          .map(message => (
+          .map((message, index, shown) => (
             <ChatBubble
               key={message.id}
               speaker={message.role as 'user' | 'assistant'}
@@ -331,6 +331,14 @@ function Transcript({
               documents={documentCardsFromToolCalls(message.toolCalls)}
               entities={facts ? entityCardsFromToolCalls(message.toolCalls) : undefined}
               cards={unitChatCardsFromToolCalls(message.toolCalls)}
+              // A card that acts (a proposal) is live only on the latest turn: read-only once the
+              // person has written again, or while the row is still the optimistic one.
+              cardContext={{
+                conversationId,
+                current:
+                  !shown.slice(index + 1).some(m => m.role === 'user') &&
+                  !message.id.startsWith('optimistic-'),
+              }}
               actions={
                 message.role === 'assistant' ? (
                   <FeedbackThumbs
@@ -355,6 +363,7 @@ function Transcript({
           documents={turn.documents}
           entities={facts ? turn.entities : undefined}
           cards={turn.cards}
+          cardContext={{ conversationId, current: true }}
           error={turn.error?.message}
         />
       )}

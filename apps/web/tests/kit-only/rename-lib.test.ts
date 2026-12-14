@@ -254,7 +254,7 @@ describe('applyReplacements', () => {
   })
 
   /**
-   * The theme names are the kit's in every app (`THEMES`, `tests/config/theme-names.test.ts`).
+   * The theme names are the kit's in every app (`THEMES`, `packages/kit-testkit/checks/config/theme-agreement.test.ts`).
    * Rewritten, a copy's stylesheets and toggle said `acme-light` while the kit's own UI and the
    * plugins said `rocketflare-light`. Only the whole name is kept: a longer kebab name moves.
    */

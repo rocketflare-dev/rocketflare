@@ -24,6 +24,7 @@
  *     content is translated, and their absence makes `git apply --3way` fail loudly rather than
  *     silently merge against the wrong preimage.
  */
+import { isKitRepository } from '../../repository/kit-repository.mjs'
 import { applyReplacements, isExcluded } from '../../setup/internal/rename-lib.mjs'
 
 // ---------------------------------------------------------------- globs
@@ -53,13 +54,6 @@ export function globToRegExp(glob) {
 /** True when `relPath` matches any glob in `globs`. */
 export function matchesAny(relPath, globs) {
   return globs.some(g => globToRegExp(g).test(relPath))
-}
-
-// ---------------------------------------------------------------- manifest
-
-/** `app === null` means this checkout IS the kit, not a copy of it. */
-export function isKitManifest(manifest) {
-  return manifest != null && manifest.app == null
 }
 
 // ---------------------------------------------------------------- kit-only tests
@@ -404,7 +398,7 @@ export function absentSurfaces(manifest, presentPaths) {
 export function isDeployable(manifest, tomls) {
   if (manifest == null)
     return { deployable: true, reason: 'no .rocketflare.json — treating this as an app' }
-  if (!isKitManifest(manifest)) return { deployable: true, reason: 'this is an app, not the kit' }
+  if (!isKitRepository(manifest)) return { deployable: true, reason: 'this is an app, not the kit' }
   const unprovisioned = Object.entries(tomls)
     .filter(([, text]) => PLACEHOLDER_RE.test(text))
     .map(([file]) => file)
@@ -442,7 +436,8 @@ export const CLASSES = Object.freeze([
 /**
  * The app's assembly (`src/kit.ts`) and its unit lists — which of its own domains exist
  * (docs/CONCEPTS.md §20), its own prompt text (`src/app-prompts.ts`) and the headers it adds to
- * every response (`src/api/response-headers.ts`). The app writes them and
+ * every response (`src/api/response-headers.ts`) and the sources it adds to the CSP
+ * (`src/api/csp-sources.ts`). The app writes them and
  * the kit never does: an upgrade never overwrites one, and reports a kit change to one with its
  * diff. A release that first ships one adds it to an app without it, and leaves an app's own
  * (reported, never a collision). The kit's own copies list its example domains, which an existing
@@ -452,6 +447,7 @@ export const APP_OWNED_PATHS = Object.freeze([
   'apps/web/src/kit.ts',
   'apps/web/src/app-prompts.ts',
   'apps/web/src/api/response-headers.ts',
+  'apps/web/src/api/csp-sources.ts',
   'apps/web/src/app.ts',
   'apps/web/src/app-ui.ts',
   'apps/web/src/app-schema.ts',

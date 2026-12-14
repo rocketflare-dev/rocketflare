@@ -82,7 +82,7 @@ export {
  *
  * This is the whole reason the method exists. `docs/CONCEPTS.md` §9 rejects Cloudflare's Agents SDK
  * partly because a DO's instance name is a client-supplied string, which converts tenant isolation
- * "from structure into convention" — `tests/config/unscoped-allowlist.test.ts` parses queries and
+ * "from structure into convention" — `packages/kit-testkit/checks/config/unscoped-allowlist.test.ts` parses queries and
  * cannot see a name string. A plugin calling `idFromName` itself reintroduces exactly that: one
  * forgotten prefix is a cross-tenant object with nothing in the repo able to notice.
  *

@@ -38,9 +38,9 @@ export function classifyGuardPath(
 export function sealedPieceOf(rel: string): { id: string; file: string } | null
 export function seamAdviceFor(rel: string, advice?: readonly SeamAdvice[]): SeamAdvice | null
 export const RETRY_LINE: string
-/** `TEST_KIT_PACKAGES=<id> pnpm test`: a package's own tests, without waiting for the gate. */
+/** `pnpm test --kit <id>`: a package's own tests over this app (the gate never runs them). */
 export function packageTestCommand(id: string): string
-/** The once-per-path note before the first edit to a kit or plugin package file. */
+/** The once-per-path note beside the first edit to a kit or plugin package file (never a refusal). */
 export function packageNote(rel: string, options?: { repo?: string | null }): string
 export function steerGuidance(
   rule: GuardRule,
@@ -65,7 +65,10 @@ export function preToolDecision(input: {
   settings: GuardSettings
   exists: boolean
 }): {
-  decision: { kind: 'deny'; reason: string; steer?: true } | null
+  decision:
+    | { kind: 'deny'; reason: string; context?: undefined; steer?: true }
+    | { kind: 'note'; context: string; reason?: undefined; steer?: true }
+    | null
   state: GuardState
 }
 export function postToolDecision(input: {

@@ -277,7 +277,7 @@ export type ChatRunResult = z.infer<typeof chatRunResultSchema>
  * An interrupt row as AG-UI's own `Interrupt`, for `RUN_FINISHED.outcome`.
  *
  * This mapper lives HERE and not in `ai/interrupts.ts` because `@ag-ui/core` is confined to this
- * file (`tests/config/shared-imports.test.ts`). The direction is deliberate: the row is the
+ * file (`packages/kit-testkit/checks/config/shared-imports.test.ts`). The direction is deliberate: the row is the
  * truth and the protocol shape is a projection of it, never the other way round.
  *
  * `metadata` carries the row's `kind` and `key` so a client that wants a richer panel can have

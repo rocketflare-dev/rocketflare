@@ -5,7 +5,7 @@
  *     pnpm web roles:table --check    exit 2 if it is out of date, write nothing
  *
  * The table is `rolesTable(kit.roles)` (`src/permissions/roles-table.ts`): every role with its
- * properties, every core subject against every role. `tests/config/roles-table.test.ts` fails when
+ * properties, every core subject against every role. `packages/kit-testkit/checks/config/roles-table.test.ts` fails when
  * the committed file no longer matches the matrix, naming this command. Run it after changing a
  * cell, a property or a role (`src/kit.ts`, `APP_ROLES`), and commit what it writes.
  *

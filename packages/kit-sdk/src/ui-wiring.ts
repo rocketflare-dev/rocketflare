@@ -19,7 +19,17 @@
  * form, which would show them a nav item whose routes the server 404s.
  */
 
+/**
+ * A unit's own form for one of its agents (`agentForms`): the draft, the schema whose output is
+ * posted as the run's input, and the component. Types only: the component itself belongs in a lazy
+ * module, as a page does.
+ */
 export type {
+  AgentForm,
+  AgentFormProps,
+} from '@rocketflare/kit-ui/components/agents/forms/types'
+export type {
+  ChatCardContext,
   ChatCardProps,
   ChatCards,
   QuickLink,

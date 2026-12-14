@@ -109,15 +109,17 @@ describe('the guard in a renamed copy', () => {
     )
   })
 
-  it('pauses the first edit to a kit package file once with the note, then lets the retry through', () => {
+  it('never refuses an edit to a kit package file: the first carries the note, said once', () => {
     const rel = 'packages/kit-core/src/db/client.ts'
     const out = edit('PreToolUse', rel)
-    expect(out.hookSpecificOutput.permissionDecision).toBe('deny')
-    const reason = out.hookSpecificOutput.permissionDecisionReason
-    expect(reason).toContain(`${rel} is in the kit-core kit package. Editing it is allowed`)
-    expect(reason).toContain('`TEST_KIT_PACKAGES=kit-core pnpm test`')
-    expect(reason).toContain('tenantIsolation()')
-    expect(reason).toContain('make it again; it will go through')
+    expect(out.hookSpecificOutput.hookEventName).toBe('PreToolUse')
+    // No permission decision at all: neither a refusal nor an `allow` that skips the prompt.
+    expect(out.hookSpecificOutput.permissionDecision).toBeUndefined()
+    const note = out.hookSpecificOutput.additionalContext
+    expect(note).toContain(`${rel} is in the kit-core kit package. Editing it is allowed`)
+    expect(note).toContain('`pnpm test --kit kit-core`')
+    expect(note).toContain('tenantIsolation()')
+    expect(note).not.toContain('make it again')
     expect(edit('PreToolUse', rel)).toBeNull()
   })
 
@@ -125,29 +127,30 @@ describe('the guard in a renamed copy', () => {
     symlinkSync(path.join(copy, 'packages/kit-core/src'), path.join(copy, 'apps/web/src/core-link'))
     let session = 0
     // A fresh session each time: the note is said once per path per session.
-    const deny = (file: string) =>
+    const noted = (file: string) =>
       hook({
         hook_event_name: 'PreToolUse',
         session_id: `spelled-${++session}`,
         tool_name: 'Edit',
         tool_input: { file_path: file, old_string: 'a', new_string: 'b' },
-      })?.hookSpecificOutput?.permissionDecision
-    expect(deny(path.join(copy, 'apps/../packages/kit-core/src/db/client.ts'))).toBe('deny')
-    expect(deny(path.join(copy, 'apps/web/src/core-link/db/client.ts'))).toBe('deny')
-    expect(deny(path.join(copy, 'apps/web/src/core-link/db/new.ts'))).toBe('deny')
+      })?.hookSpecificOutput?.additionalContext ?? ''
+    const NOTE = 'is in the kit-core kit package'
+    expect(noted(path.join(copy, 'apps/../packages/kit-core/src/db/client.ts'))).toContain(NOTE)
+    expect(noted(path.join(copy, 'apps/web/src/core-link/db/client.ts'))).toContain(NOTE)
+    expect(noted(path.join(copy, 'apps/web/src/core-link/db/new.ts'))).toContain(NOTE)
     // On a case-insensitive disk (macOS, Windows) `Packages/Kit-Core` is the package.
     const folded = path.join(copy, 'Packages/Kit-Core/src/db/client.ts')
-    if (existsSync(folded)) expect(deny(folded)).toBe('deny')
+    if (existsSync(folded)) expect(noted(folded)).toContain(NOTE)
     rmSync(path.join(copy, 'apps/web/src/core-link'))
   })
 
   it('notes the first edit to an installed plugin package, naming its test command', () => {
     const rel = 'packages/plugin-orders/src/server.ts'
     const out = edit('PreToolUse', rel)
-    expect(out.hookSpecificOutput.permissionDecision).toBe('deny')
-    const reason = out.hookSpecificOutput.permissionDecisionReason
-    expect(reason).toContain(`${rel} is in the plugin-orders plugin package`)
-    expect(reason).toContain('`TEST_KIT_PACKAGES=plugin-orders pnpm test`')
+    expect(out.hookSpecificOutput.permissionDecision).toBeUndefined()
+    const note = out.hookSpecificOutput.additionalContext
+    expect(note).toContain(`${rel} is in the plugin-orders plugin package`)
+    expect(note).toContain('`pnpm test --kit plugin-orders`')
     expect(edit('PreToolUse', rel)).toBeNull()
     // Its release manifest is generated: refused every time.
     for (const attempt of [1, 2]) {
@@ -197,15 +200,14 @@ describe('the guard in a renamed copy', () => {
     expect(out.hookSpecificOutput.additionalContext).toContain('palette-utility')
   })
 
-  it('holds the Stop once for the ban, with a package file changed through Bash beside it as a note, then lets it go', () => {
+  it('never holds the Stop for the ban in an app: a warning, beside a package file changed through Bash, said once', () => {
     write('packages/kit-core/src/db/client.ts', 'export const db = 2\n')
     write('packages/kit-mcp/src/tools.ts', 'export const tools = 2\n')
     const first = hook({ hook_event_name: 'Stop', stop_hook_active: false })
-    expect(first.decision).toBe('block')
-    expect(first.reason).toContain('palette-utility')
-    expect(first.reason).toContain('packages/kit-core/src/db/client.ts')
-    expect(first.reason).toContain('packages/kit-mcp/src/tools.ts')
-    expect(first.reason).toContain('(Not a blocker.)')
+    expect(first.decision).toBeUndefined()
+    expect(first.systemMessage).toContain('palette-utility')
+    expect(first.systemMessage).toContain('packages/kit-core/src/db/client.ts')
+    expect(first.systemMessage).toContain('packages/kit-mcp/src/tools.ts')
     expect(hook({ hook_event_name: 'Stop', stop_hook_active: true })).toBeNull()
     expect(hook({ hook_event_name: 'Stop', stop_hook_active: false })).toBeNull()
   })
@@ -223,7 +225,7 @@ describe('the guard in a renamed copy', () => {
     expect(first.systemMessage).toContain('packages/plugin-orders/src/server.ts')
     expect(first.systemMessage).toContain('packages/plugin-billing/src/server.ts')
     expect(first.systemMessage).toContain(
-      'TEST_KIT_PACKAGES=kit-core,kit-mcp,plugin-billing,plugin-orders pnpm test'
+      'pnpm test --kit kit-core,kit-mcp,plugin-billing,plugin-orders'
     )
     expect(first.systemMessage).not.toContain('packages/plugin-mine')
   })

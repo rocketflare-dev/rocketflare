@@ -109,7 +109,8 @@ on a person right now is what that run meets when it resumes.
 
 `--record <dir>` writes each selected run as `<dir>/<agent>-<runId>.json` (the run plus its
 decisions, effects, asks, steering and turns). Every file under `apps/web/tests/agent-recordings/`
-is replayed by `tests/api/agent-recordings.test.ts` on every gate: a change that moves, renames or
+is replayed by the agent-recordings kit check (`packages/kit-testkit/checks/api/agent-recordings.test.ts`;
+other folders: `agentRecordings` in `apps/web/src/kit-checks.ts`) on every gate: a change that moves, renames or
 drops a top-level `once`/`decide` key at the SAME `meta.version` fails with "bump `meta.version`".
 When it fails, tell the user which agent and key, and ask whether runs in flight should `continue`,
 `fail` or `rerun` across the change — then bump `meta.version` and set `onVersionChange`. Record

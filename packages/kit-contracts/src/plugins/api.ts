@@ -19,7 +19,7 @@
  * evaluates. That is not a workaround: it is how `SharedPlugin.features` is typed
  * against the ONE `FeatureDefinition` rather than a restatement that drifts. `export { type X }`
  * would NOT do — eliding every specifier leaves an empty clause whose fate is the bundler's — and
- * `tests/config/shared-imports.test.ts` checks all three spellings.
+ * `packages/kit-testkit/checks/config/shared-imports.test.ts` checks all three spellings.
  */
 
 export type { ApiErrorBody, ErrorCode } from '../errors'

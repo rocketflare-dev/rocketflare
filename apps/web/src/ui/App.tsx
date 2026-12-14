@@ -107,7 +107,7 @@ const ReactQueryDevtools =
  * Routes contributed by the units (installed plugins and the app's domains), for one tier. Rendered from the SAME `RequireGuard`
  * the nav item uses, so a plugin link can no more point at a page its reader cannot open than a
  * core one can. `Component` is always a `lazy()` wrapper — checked in the source by
- * `tests/config/plugins.test.ts` — so a plugin's pages never reach the main bundle.
+ * `packages/kit-testkit/checks/config/plugins.test.ts` — so a plugin's pages never reach the main bundle.
  */
 function pluginRoutes(tier: PluginRouteTier) {
   return kitUi.units

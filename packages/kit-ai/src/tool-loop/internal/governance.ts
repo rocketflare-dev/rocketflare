@@ -1,6 +1,6 @@
 /**
  * The autonomy tier and the trifecta check, computed from each tool's own facts. Pure: no
- * database, no config — the gate (`tests/config/tool-governance.test.ts`, `pnpm plugin check`
+ * database, no config — the gate (`packages/kit-testkit/checks/config/tool-governance.test.ts`, `pnpm plugin check`
  * through `scripts/tool-egress.ts`), the runtime (every agent tool loop, every chat turn) and the
  * inventory (`@rocketflare/kit-agents/governance/inventory`) all judge a tool set here, so the
  * three can never disagree.

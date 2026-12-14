@@ -22,8 +22,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { KIT } from '../../setup/internal/rename-lib.mjs'
-import { isKitManifest } from '../../upgrade/internal/upgrade-lib.mjs'
 import { kitManifestProblem } from '../../upgrade/release-manifest.mjs'
+import { isKitRepository } from '../kit-repository.mjs'
 
 /**
  * Both names are BUILT from `KIT.slug` rather than written as literals, and that is not style.
@@ -123,7 +123,7 @@ export function readManifest(rootDir = REPO_ROOT) {
   if (problem) throw new ManifestFormatError(problem)
   return {
     manifest: mergeSidecar(manifest, sidecar),
-    isKit: isKitManifest(manifest),
+    isKit: isKitRepository(manifest),
     sidecar,
     manifestPath,
     sidecarPath,

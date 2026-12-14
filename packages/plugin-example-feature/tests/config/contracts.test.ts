@@ -4,7 +4,7 @@
  * What it pins is the half of a plugin that the HOST cannot check for it: that every key this
  * plugin declares carries its id, that its declarations actually reach the core merged registries
  * once the barrel line exists, and that its request contracts refuse the bodies its routes rely on
- * being refused. `tests/config/plugins.test.ts` proves the structural rules for every plugin; this
+ * being refused. `packages/kit-testkit/checks/config/plugins.test.ts` proves the structural rules for every plugin; this
  * proves this one's.
  */
 
@@ -103,7 +103,7 @@ describe('the note contracts', () => {
 /**
  * What this plugin contributes to the core closed sets, at the TYPE level.
  *
- * These belong here rather than in `tests/config/plugins.test.ts` because they name
+ * These belong here rather than in `packages/kit-testkit/checks/config/plugins.test.ts` because they name
  * `example-feature`, and `expectTypeOf` compiles to nothing — so a host assertion naming this
  * plugin is a `pnpm typecheck` that fails the moment somebody uninstalls it, which is the one thing
  * this plugin exists for. Here they are deleted along with the directory that makes them true.

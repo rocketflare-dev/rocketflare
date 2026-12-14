@@ -61,7 +61,7 @@ It is set in two layers:
 - **`loadConfig`** — `DATABASE_DRIVER` (enum, default `postgres`), `NEON_LOCAL_PROXY` (URL);
   `neon` without `DATABASE_URL`/`PREVIEW_DATABASE_URL` is a `ConfigError` at startup.
   `AppBindings = Cloudflare.Env & { HYPERDRIVE?: Hyperdrive }` (`src/env.ts`).
-- **The guard** — `tests/config/driver-results.test.ts` (TypeScript AST over `src/`, plugins
+- **The guard** — `packages/kit-testkit/checks/config/driver-results.test.ts` (TypeScript AST over `src/`, plugins
   included): no cast, index or `.rows`/`.rowCount`/`.count`/`.length` on an `execute()` result, no
   cast to a `{ count | rowCount | rows }` literal, no driver import outside `db/client.ts`, no
   SQLSTATE read by hand (`err.code === '23505'`, a `case` on a `.code`), and no session state
@@ -83,13 +83,15 @@ It is set in two layers:
 - **Local** — `pnpm dev:db:up --neon|--postgres` (per-checkout proxy port from :4444, writes
   `DATABASE_DRIVER` + `NEON_LOCAL_PROXY`); the bootstrap writes `DATABASE_DRIVER=postgres` when
   absent, `neon` for a `*.neon.tech` `--db-url`, and takes `--driver`.
-- **Tests** — the suite runs `postgres`. The `driver` vitest project (`tests/driver/`) is the
-  CONFORMANCE suite for the seam: each test states one equivalence through `openDatabase`, over
-  HTTP and inside a transaction, and passes unchanged under both drivers
-  (`tests/config/driver-conformance.test.ts` fails a skip or a per-driver expectation, and
-  kit-testkit's `conformance-suites-skip-nothing.test.ts` the same in the suites). `pnpm test`
-  runs it under `postgres` with the suite, then again under `neon` through the proxy — in every
-  gate, a copy's CI included; on a remote Neon gate branch the whole suite runs under `neon`
+- **Tests** — the suite runs `postgres`. The `driver` vitest project (the driver kit check,
+  `packages/kit-testkit/checks/driver/`) is the CONFORMANCE suite for the seam: each test states
+  one equivalence through `openDatabase`, over HTTP and inside a transaction, and passes unchanged
+  under both drivers (the kit's `tests/kit-only/driver-conformance.test.ts` fails a skip or a
+  per-driver expectation, and kit-testkit's `conformance-suites-skip-nothing.test.ts` the same in
+  the suites). `pnpm test` runs it under `postgres` with the suite, then again under `neon`
+  through the proxy — in every gate of an app that runs both drivers (its tomls' `DATABASE_DRIVER`
+  and its tests'; one driver: the second pass is skipped with a warning); on a remote Neon gate
+  branch the whole suite runs under `neon`
   instead. No CI job runs the whole suite under `neon`; `GATE_SUITE_DRIVER=neon` does it
   locally, on demand.
 
@@ -135,7 +137,7 @@ both platforms build without emulation), then pin the new index digest in both c
 - **Error codes** — each driver hangs `code` on its own error and drizzle wraps it, so a SQLSTATE
   is read with `pgErrorCode()` / `isUniqueViolation()`, never by hand (the guard).
 
-`tests/driver/driver.test.ts` pins every one with a single expectation for both drivers, read over
+`packages/kit-testkit/checks/driver/driver.test.ts` pins every one with a single expectation for both drivers, read over
 HTTP and inside a transaction.
 
 ## 6. Costs and risks (as shipped)

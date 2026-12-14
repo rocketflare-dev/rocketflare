@@ -289,7 +289,7 @@ the app's agents or flags is a function of `KitContractsSlice<…>`.
   enter. `@ag-ui/core` is allowed because it is zod schemas with no platform API, and because AG-UI
   is a wire format the server and the UI must validate with the same runtime schema. A fifth
   dependency needs the same written justification. Test:
-  `apps/web/tests/config/shared-imports.test.ts`.
+  `packages/kit-testkit/checks/config/shared-imports.test.ts`.
 - **`registry/` never reaches the app.** Its import closure, type-only edges included, stays
   clear of the unit lists, the plugin barrel, a plugin's or domain's tree, the example agents and
   the composers. Need something app-shaped? Take it as an argument or a type parameter. Tests:
@@ -321,9 +321,9 @@ tests hold that list and the import rule. The API tests need the test database (
 `tests/config/` (the route contracts, the contracts object, model traits, pricing, the
 agents' interrupts). The app's own contract guard (`shared-imports`) stays in the app.
 
-In the kit repository every package's tests run in `pnpm test` and the gate. In an app they
-run in the gate only once the app edits the package (`kit:verify` lists a file other than
-Markdown); otherwise they ran when the kit released it (`docs/CONCEPTS.md` §13.6). To run them over an app: `TEST_KIT_PACKAGES=kit-contracts pnpm test config packages/kit-contracts/tests`
+In the kit repository every package's tests run in `pnpm test` and the gate. In an app the
+gate never runs them, an edited package's included: they ran when the kit released it
+(`docs/CONCEPTS.md` §13.6). To run them over an app (after editing the package, or after an upgrade merged a release into the edit): `pnpm test --kit kit-contracts config packages/kit-contracts/tests`
 (`all` names every package); a host test of a unit the app removed can then fail.
 `@rocketflare/kit-tools/gate/test-tiers` answers which packages run.
 

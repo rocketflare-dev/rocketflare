@@ -8,7 +8,7 @@
  * (`queryKeys['example-feature:notes']`) reads worse than the object it came from. The merge is for
  * the HOST's benefit, not the plugin's.
  *
- * **Every root starts with `<id>:`** — `tests/config/plugins.test.ts` is the check — so one plugin's
+ * **Every root starts with `<id>:`** — `packages/kit-testkit/checks/config/plugins.test.ts` is the check — so one plugin's
  * invalidation can never reach another's cache, and `EXAMPLE_NOTES_ENTITY` is the same string the
  * server puts in its `entity.changed` nudge, which is what makes the socket wiring free.
  */

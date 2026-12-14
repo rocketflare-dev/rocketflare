@@ -65,6 +65,8 @@ export async function authMethods(
   // Only when a plugin contributes one; shown under `oidcOnly` too — they are SSO as well.
   const pluginMethods = await offeredPluginMethods(deps, units)
   if (pluginMethods.length > 0) methods.pluginMethods = pluginMethods
+  // The domain fence, named so the page can ask for an address in it (the server enforces it).
+  if (cfg.ALLOWED_EMAIL_DOMAINS.length > 0) methods.allowedEmailDomains = cfg.ALLOWED_EMAIL_DOMAINS
   return methods
 }
 

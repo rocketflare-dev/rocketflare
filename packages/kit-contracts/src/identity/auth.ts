@@ -118,6 +118,12 @@ export const authMethodsSchema = z.object({
    * plugin's method is single sign-on too, and `AUTH_OIDC_ONLY` hides the kit's NON-SSO methods.
    */
   pluginMethods: z.array(pluginLoginMethodSchema).optional(),
+  /**
+   * Present only when `ALLOWED_EMAIL_DOMAINS` is set: the domains that may sign in, so the login
+   * page can ask for an address in one before sending a link that never arrives. A hint, not the
+   * control: the server refuses another domain at every sign-in path whatever the page does.
+   */
+  allowedEmailDomains: z.array(z.string()).optional(),
 })
 export type AuthMethods = z.infer<typeof authMethodsSchema>
 

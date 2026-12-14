@@ -64,7 +64,7 @@ one. The modules:
 | `plugin-types.ts` | `ServerPlugin`, `UiPlugin`, their domain forms (`AnyServerDomain`, `AnyUiDomain`) and `PluginRouteTier`: generic over the unit's `SharedPlugin`, so `jobHandlers`, `agents` and `prompts` are checked against the keys it declares |
 | `assembly.ts` | `withRoutes` / `withPages`: a plugin's scaffold attaches its routes and pages to its engine (`server.ts`, `ui.ts` beside it) and gets back the `ServerPlugin` / `UiPlugin` the barrels list, so the engine never imports app files. Types only at module scope, so `ui-wiring.ts` can re-export `withPages` |
 | `schema-symbols.ts` | the build-time symbols a table file needs at module scope (`tenantRef`, `timestamps`, `tenantIsolation`, `membershipIsolation`, and the kit tables a foreign key points at: `tenants`, `users`, `tenantUsers`, the group tables, `activityEvents`, `files`, `agentRuns`, `documents`): one of the two things that cannot be injected |
-| `ui-wiring.ts` | the wiring half of the plugin UI kit (`NavItem`, `NavGroup`, `NavGuard`, `TabConfig`, `QuickLink`, `useNavGuard`, `featureGuard`, `defineDomainUi`): the only kit module a unit's UI entry imports, because that file ships in the main bundle |
+| `ui-wiring.ts` | the wiring half of the plugin UI kit (`NavItem`, `NavGroup`, `NavGuard`, `TabConfig`, `QuickLink`, `AgentForm` / `AgentFormProps` for a unit's `agentForms`, `useNavGuard`, `featureGuard`, `defineDomainUi`): the only kit module a unit's UI entry imports, because that file ships in the main bundle |
 | `ui-kit.ts` | the components half of the plugin UI kit (the shared blocks, `showToast`…), for a unit's pages only |
 | `registry.test-d.ts` | the type registrations this package's own typecheck compiles against, in place of an app's `apps/web/src/env.ts`. Test-only |
 
@@ -123,16 +123,17 @@ same slots through `defineDomain`.
 - **A unit imports the kit's public subpaths only, and receives everything else as injected
   context.** Changing a member of an entry changes the plugin API: regenerate
   `docs/plugin-api.md` and `docs/plugin-surface.json` (`node packages/kit-tools/bin/plugin-api-doc.mjs`). Test:
-  `apps/web/tests/config/plugins.test.ts`.
+  `packages/kit-testkit/checks/config/plugins.test.ts`.
 - **The SDK imports nothing of the platform.** Its files take the neutral `Platform` from the
   context; `@rocketflare/kit-platform-cloudflare` is where the Cloudflare objects are accepted. Test:
   `packages/kit-sdk/tests/config/plugin-context-platform.test.ts`.
 - **`ui-wiring.ts` stays light.** It ships in the main bundle for every reader; it carries the nav
   and guard vocabulary and nothing that renders. The plugin UI kit never reaches the Home page
-  through any import, type-only included. Test: `apps/web/tests/config/plugin-ui-kit-graph.test.ts`.
+  through any import, type-only included; the kit's own tests hold it.
 - **Every context carries the tenant.** Every query a context issues is scoped to the tenant of the
   auth context, job or run it was built for; a table file calls `tenantIsolation()` (from
-  `schema-symbols.ts`) for every tenant table. Test: `apps/web/tests/api/rls-coverage.test.ts`.
+  `schema-symbols.ts`) for every tenant table. Test: the rls-coverage kit check
+  (`packages/kit-testkit/checks/api/rls-coverage.test.ts`).
 - **Module-evaluation order:** a module here never reads a unit barrel's value at module scope (a
   cycle leaves one side `undefined`); type-only imports for what is only a type.
 
@@ -147,12 +148,12 @@ package's own dependencies. In the kit repository, kit-only
 tests hold that list and the import rule. The API tests need the test database (`pnpm test` starts it).
 
 `tests/api/` (the contexts end to end), `tests/config/` (the seam's shape) and
-`tests/ui/`. The app's plugin guard (`apps/web/tests/config/plugins.test.ts`) stays in the
+`tests/ui/`. The app's plugin guard (`packages/kit-testkit/checks/config/plugins.test.ts`) stays in the
 app. A plugin's own tests use `@testkit/integration` and `@testkit/unit`.
 
-In the kit repository every package's tests run in `pnpm test` and the gate. In an app they
-run in the gate only once the app edits the package (`kit:verify` lists a file other than
-Markdown); otherwise they ran when the kit released it (`docs/CONCEPTS.md` §13.6). To run them over an app: `TEST_KIT_PACKAGES=kit-sdk pnpm test api config ui packages/kit-sdk/tests`
+In the kit repository every package's tests run in `pnpm test` and the gate. In an app the
+gate never runs them, an edited package's included: they ran when the kit released it
+(`docs/CONCEPTS.md` §13.6). To run them over an app (after editing the package, or after an upgrade merged a release into the edit): `pnpm test --kit kit-sdk api config ui packages/kit-sdk/tests`
 (`all` names every package); a host test of a unit the app removed can then fail.
 `@rocketflare/kit-tools/gate/test-tiers` answers which packages run.
 

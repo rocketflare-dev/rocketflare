@@ -27,7 +27,7 @@ kit's own UI conventions (`.claude/rules/kit/ui.md`) apply to a plugin's pages a
   `@heroicons/react/24/outline`, `@rocketflare/shared/*` (an app-owned package only: a published
   plugin never imports the app's contracts), the plugin package's own `./ui` and
   `./contracts`, and `@rocketflare/kit-sdk/ui-wiring` (type-only are free; `useNavGuard` and
-  `featureGuard` come through it); `tests/config/plugins.test.ts` enforces both.
+  `featureGuard` come through it); `packages/kit-testkit/checks/config/plugins.test.ts` enforces both.
 - **The UI kit is two modules.** `@rocketflare/kit-sdk/ui-wiring` (`NavItem`, `NavGroup`, `NavGuard`,
   `TabConfig`, `QuickLink`, `useNavGuard`, `featureGuard`) is the entry's kit module;
   `@rocketflare/kit-sdk/ui-kit` (`components/shared`, `showToast`, `SideNav` for a REAL-nav test…) is for a
@@ -48,16 +48,17 @@ kit's own UI conventions (`.claude/rules/kit/ui.md`) apply to a plugin's pages a
 - **`homeCards`** (`{ id, Component: lazy(...), guard?, order? }`) are Home's "what needs doing"
   section, above the quick links, via `PluginHomeCards` — same ordering and isolation as `header`.
   A card with nothing to ask renders `null`. The core quick links are data in
-  `pages/home-links.ts`: the plugin UI kit must never import the Home PAGE
-  (`tests/config/plugin-ui-kit-graph.test.ts`), or `apps/evals` compiles Home's whole graph.
+  `pages/home-links.ts`: the plugin UI kit must never import the Home PAGE (the kit holds it to
+  that in its own tests), or `apps/evals` compiles Home's whole graph.
 - **`sections`** (`{ id, slot: '<host id>.<name>', Component: lazy(...), guard?, order? }`) put a
   section in a page's named slot; the host renders `<UnitSections slot recordType recordId />`
   (`@rocketflare/kit-sdk/ui-kit`), and each section gets the slot and the record's type and id only. Same
   isolation as `homeCards`. Fill your own slots or a slot of a unit in `dependsOn`, as literals:
   the boundary check fails anything else, and a plugin never fills a domain's (CONCEPTS §16).
 - **`chatCards`** (`{ '<id>.<name>': lazy(...) }`) render the cards your tools make in chat
-  (`Tool.cards`, `.claude/rules/kit/tools.md`). Each gets `{ name, value }`; parse `value` with your
-  own schema and render nothing when it does not parse. A card that acts calls your own route.
+  (`Tool.cards`, `.claude/rules/kit/tools.md`). Each gets `{ name, value, conversationId?, current? }`;
+  parse `value` with your own schema and render nothing when it does not parse. A card that acts
+  calls your own route, and only while `current` is `true` (else it renders read-only).
 - **`useNavigationEntries()`** (`@rocketflare/kit-sdk/ui-kit`, so from a lazy page or palette) lists every
   destination the reader may open: composed nav, settings tabs (`pages/settings/tabs.ts` + plugins'
   `settingsTabs`) and Home links, each through `useNavGuard`, first entry per path wins.

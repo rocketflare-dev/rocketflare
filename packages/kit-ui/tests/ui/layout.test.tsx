@@ -16,7 +16,7 @@ import { fireEvent, screen, within } from '@testing-library/react'
 import { Link, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Layout, { type LayoutProps } from '../../src/components/shell/Layout'
-import type { KitBrand } from '../../src/kit-ui'
+import type { KitBrand, KitShell } from '../../src/kit-ui'
 
 const FixtureMark = ({ className }: { className?: string }) => (
   <svg viewBox="0 0 10 10" className={className} aria-hidden="true" data-testid="mark" />
@@ -27,14 +27,14 @@ function Where() {
   return <output data-testid="where">{useLocation().pathname}</output>
 }
 
-function renderShell(props: Partial<Omit<LayoutProps, 'children'>> = {}) {
+function renderShell(props: Partial<Omit<LayoutProps, 'children'>> = {}, shell?: KitShell) {
   stubFetch({ '/api/health': { status: 'ok', version: 'dev', env: 'production' } })
   renderWithProviders(
     <Layout {...props}>
       <Link to="/elsewhere">Go elsewhere</Link>
       <Where />
     </Layout>,
-    { route: '/', session: makeSession(), kitUi: testKitUi({ brand: BRAND }) }
+    { route: '/', session: makeSession(), kitUi: testKitUi({ brand: BRAND, shell }) }
   )
   return document.getElementById('drawer-toggle') as HTMLInputElement
 }
@@ -194,5 +194,85 @@ describe('the brand in the drawer', () => {
     const Nothing = () => null
     renderShell({ headerStart: <Nothing />, brandBesideHeaderStart: 'never' })
     expect(drawerBrandShowsBelow()).toEqual([])
+  })
+})
+
+describe('with no side nav (`createKitUi({ shell: { sideNav: false } })`)', () => {
+  it('renders no drawer, no side nav and no menu button', () => {
+    const toggle = renderShell({}, { sideNav: false })
+    expect(toggle).toBeNull()
+    expect(document.getElementById('app-drawer-side')).toBeNull()
+    expect(document.querySelector('.drawer')).toBeNull()
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /navigation$/ })).not.toBeInTheDocument()
+  })
+
+  it('shows sidebarFooter in the top bar, before headerEnd, from md up', () => {
+    renderShell(
+      { sidebarFooter: <span>Acme · Owner</span>, headerEnd: <span>End</span> },
+      { sideNav: false }
+    )
+    const footer = topBar().getByText('Acme · Owner')
+    const slot = footer.closest('.app-header-footer')
+    expect(slot).not.toBeNull()
+    expect(slot).toHaveClass('hidden', 'md:flex')
+    // Before the account controls, so the bar reads: brand · nav · where you are · you.
+    const end = topBar().getByText('End')
+    expect(slot?.compareDocumentPosition(end)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it('re-points the rail’s text tokens there, so a footer drawn for the rail reads on the bar', () => {
+    const rule = /\.app-header-footer\s*\{([^}]*)\}/.exec(KIT_CSS)?.[1] ?? ''
+    expect(rule).toMatch(/--rail-text:\s*var\(--text-primary\)/)
+    expect(rule).toMatch(/--rail-text-muted:\s*var\(--text-muted\)/)
+  })
+
+  it('keeps sidebarFooter in the side nav, never the top bar, with the side nav on', () => {
+    renderShell({ sidebarFooter: <span>Acme · Owner</span> })
+    expect(topBar().queryByText('Acme · Owner')).not.toBeInTheDocument()
+    expect(within(screen.getByRole('complementary')).getByText('Acme · Owner')).toBeInTheDocument()
+  })
+
+  it('renders no footer slot when there is no sidebarFooter', () => {
+    renderShell({}, { sideNav: false })
+    expect(document.querySelector('.app-header-footer')).toBeNull()
+  })
+
+  it('draws the brand in the top bar at every width', () => {
+    renderShell({}, { sideNav: false })
+    const brand = topBar().getByRole('link', { name: 'Fixture Brand' })
+    expect(brand).toHaveAttribute('href', '/')
+    expect(brand.className).not.toMatch(/lg:hidden/)
+  })
+
+  it('keeps the top bar slots and the page', () => {
+    renderShell(
+      {
+        headerStart: <span>Start</span>,
+        headerCenter: <nav>Top nav</nav>,
+        headerEnd: <span>End</span>,
+      },
+      { sideNav: false }
+    )
+    expect(topBar().getByText('Start')).toBeInTheDocument()
+    expect(topBar().getByText('Top nav')).toBeInTheDocument()
+    expect(topBar().getByText('End')).toBeInTheDocument()
+    expect(screen.getByRole('main')).toContainElement(screen.getByTestId('where'))
+  })
+
+  it('sizes a workspace page to the viewport, as with the drawer', () => {
+    renderShell({ workspace: true }, { sideNav: false })
+    expect(screen.getByRole('main')).toHaveClass('overflow-clip')
+    expect(screen.getByRole('main').parentElement).toHaveClass('h-dvh')
+  })
+
+  it('still closes nothing and throws nothing on a change of route', () => {
+    renderShell({}, { sideNav: false })
+    fireEvent.click(screen.getByRole('link', { name: 'Go elsewhere' }))
+    expect(screen.getByTestId('where')).toHaveTextContent('/elsewhere')
+  })
+
+  it('is the side nav and its drawer by default', () => {
+    expect(testKitUi().shell).toEqual({ sideNav: true })
   })
 })

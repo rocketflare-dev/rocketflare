@@ -739,7 +739,7 @@ export async function listKnowledgeEntities(
       .from(knowledgeFacts)
       .innerJoin(documents, joinDocuments)
       // The tenant spelled out here too (it is also in `where`), so this closure reads as
-      // tenant-scoped on its own — what `tests/config/unscoped-allowlist.test.ts` checks.
+      // tenant-scoped on its own — what `packages/kit-testkit/checks/config/unscoped-allowlist.test.ts` checks.
       .where(and(eq(knowledgeFacts.tenantId, scope.tenantId), where))
       .groupBy(knowledgeFacts.entityKind, knowledgeFacts.entityType, knowledgeFacts.entityId)
       .having(query.needsLook ? sql`${open} > 0` : undefined)

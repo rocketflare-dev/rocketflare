@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * `pnpm ci:local [job…] [--failed] [--list] [--dry-run] [--jobs <n>] [--keep] [--base <ref>] [--plugins]
- * [--all-jobs] [--no-wait] [--no-reuse] [--clean]` — run every job a kit pull request runs in CI (ci.yml's gate and kit.yml's jobs),
+ * [--all-jobs] [--no-wait] [--no-reuse] [--clean] [--divergent]` — run every job a kit pull request runs in CI (ci.yml's gate and kit.yml's jobs),
  * here, before the push.
  * Kit-only: the renamed, examples-removed and ejected copies and the CI plugins are the kit
  * repository's concerns, so the rename deletes this file (`kitOnly`).
@@ -32,6 +32,8 @@
  *               it reads versus the base. No base → every one runs. Naming a job runs it too.
  *   --plugins   run kit.yml's `plugins` job whatever changed (`pnpm kit:release` runs
  *               `ci:local plugins` before every tag)
+ *   --divergent run `pnpm kit:divergent` (scripts/divergent.mjs) instead of the jobs: the divergent
+ *               copy's gate, which no CI job runs (`pnpm kit:release` runs it before every tag)
  *   --clean     remove what earlier `--keep` runs left, and exit
  *   --failed    re-run only the jobs that failed last time (`.test-results/ci-local.json`): a job
  *               whose gate failed in its tests alone runs its setup, then `pnpm gate --failed test
@@ -110,8 +112,10 @@ const WORKFLOWS_DIR = path.join(ROOT, '.github/workflows')
  */
 const SCRATCH_BASE = path.join(path.dirname(ROOT), 'rf-ci-local')
 const USAGE =
-  'usage: pnpm ci:local [job…] [--failed] [--list] [--dry-run] [--jobs <n>] [--keep] [--base <ref>] [--plugins] [--all-jobs] [--no-wait] [--no-reuse] [--clean]'
+  'usage: pnpm ci:local [job…] [--failed] [--list] [--dry-run] [--jobs <n>] [--keep] [--base <ref>] [--plugins] [--all-jobs] [--no-wait] [--no-reuse] [--clean] [--divergent]'
 const CI_RECORD_PATH = path.join(ROOT, CI_RECORD_FILE)
+/** What `--divergent` runs: `pnpm kit:divergent`. */
+const DIVERGENT_SCRIPT = 'scripts/divergent.mjs'
 /** The kit.yml job `--plugins` forces. */
 const PLUGINS_JOB = 'plugins'
 
@@ -134,6 +138,7 @@ function parseArgs(argv) {
     reuse: true,
     allJobs: false,
     dryRun: false,
+    divergent: false,
   }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
@@ -146,6 +151,7 @@ function parseArgs(argv) {
     else if (a === '--no-reuse') opts.reuse = false
     else if (a === '--all-jobs') opts.allJobs = true
     else if (a === '--dry-run') opts.dryRun = true
+    else if (a === '--divergent') opts.divergent = true
     else if (a === '--jobs') opts.parallel = Number(argv[++i])
     else if (a.startsWith('--jobs=')) opts.parallel = Number(a.slice(7))
     else if (a === '--base') opts.base = argv[++i]
@@ -780,6 +786,14 @@ async function main() {
     die(`${SCRATCH_BASE} is on a hidden path, where the lint does not behave as in a checkout`)
   }
   if (opts.clean) return cleanAll()
+  if (opts.divergent) {
+    // Not a CI job: the divergent copy (scripts/lib/divergent-recipe.mjs) and its whole gate.
+    const r = spawnSync(process.execPath, [path.join(ROOT, DIVERGENT_SCRIPT)], {
+      cwd: ROOT,
+      stdio: 'inherit',
+    })
+    process.exit(r.status ?? 1)
+  }
   const plan = readPlan()
   if (opts.list) return printList(plan)
   const chosen = opts.failed ? failedJobs(plan) : selectJobs(plan.runnable, opts.jobs)

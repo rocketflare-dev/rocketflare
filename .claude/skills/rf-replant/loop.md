@@ -54,8 +54,8 @@ longer holds its specifier, followed through a move (`import-gone`); the `.dev.v
 an app that has none (`no-dev-vars`). A major bump, a removed dependency, a lint or format tool
 (Biome, TypeScript) whose 1.x range is below the app's floor, or a moved file that still imports
 it stays an item. A lint or format tool's item is never closed by keeping 1.x's lower range:
-pin it to the version the app's lockfile ran (`~2.6.6` or exactly `2.6.6`, never a caret: `^2.6.6`
-installs the newest patch, whose lint can differ), run `pnpm install`, and commit `pnpm-lock.yaml`
+pin it to exactly the version the app's lockfile ran (`2.6.6`, never a range: `^2.6.6` and
+`~2.6.6` both install the newest patch, whose lint can differ), run `pnpm install`, and commit `pnpm-lock.yaml`
 with the item. Its `done` lints the whole tree with the gate's flags, not only the changed files.
 The order `next` uses (phases, carry leftovers, the database unless an item edits a kit table,
 the imports with the edits they depend on, scaffold edits, package edits, tests, guidance, main's
@@ -110,7 +110,7 @@ Before `done`, run the acceptance `next` printed, narrowest first:
   it), which any earlier full `pnpm test` starts, or reuses when another checkout's containers
   already hold the port. Never `pnpm test:db:up`: it starts this checkout's own containers and
   fails when the port is held. An edited package's own tests run the same way, with the path under
-  `packages/<folder>/tests/` and `TEST_KIT_PACKAGES=<folder>`, the package's folder name:
+  `packages/<folder>/tests/` and `--kit <folder>` (`pnpm test --kit <folder> api …`), the package's folder name:
   `kit-core` for a kit package, `plugin-<id>` for an installed (published) plugin's. An app-owned
   plugin package's tests are the app's own, always collected: no variable (the runner refuses to
   name one).
@@ -150,8 +150,8 @@ Before `done`, run the acceptance `next` printed, narrowest first:
     default cells by rule): carry the intent into that package's edit (a role pin re-recorded
     only for the answers the app changed);
   - a route conformance case the app no longer meets on purpose is waived, that one case, never
-    the suite: add `'<contract> <case id>': '<what the app changed and why>'` to the host's
-    `waive` in `route-conformance.test.ts` (the keys: `packages/kit-testkit/ROUTE-CASES.md`);
+    the suite: add `'<contract> <case id>': '<what the app changed and why>'` to `routeWaivers`
+    in `apps/web/src/kit-checks.ts` (the keys: `packages/kit-testkit/ROUTE-CASES.md`);
     every other case keeps running. A `permission` case takes `{ reason, replacedBy: '<the app
     test proving the new rule, naming the case key>' }`. An `authentication` or
     `tenant-isolation` case (every `:sign-in` / `:session-only` case among them) cannot be
@@ -165,7 +165,7 @@ Before `done`, run the acceptance `next` printed, narrowest first:
     covers every decision the same failing test is attributed to.
 - A nav item or badge: a UI test that renders the shell (a key the shell refuses fails only
   there).
-- A carried theme meets 1.x's contrast floors on the fallbacks alone (`tests/ui/kit-tokens.test.ts`):
+- A carried theme meets 1.x's contrast floors on the fallbacks alone (`packages/kit-testkit/checks/config/kit-tokens.test.ts`):
   the theme carry gives `theme-tokens.css` the app's own surface where its colours meet the kit's
   fallback, and leaves a floor it cannot settle as a `carry:theme:floors` item (declare the surface
   the app means, or adjust the colour).
@@ -407,7 +407,7 @@ Take the first rung the evidence supports; write that evidence in your summary a
    nothing of the kit's. Move it to the app file `next` names and point every import at it. When
    the importer is a domain's (`apps/web/src/<domain>/`), the file goes inside that domain: a
    domain imports only its own folder, the kit-sdk entries and other domains' `public.ts`, and
-   `pnpm test config apps/web/tests/config/units.test.ts` fails otherwise. The rewriter names
+   `pnpm test config packages/kit-testkit/checks/config/units.test.ts` fails otherwise. The rewriter names
    that place itself (a contract in `packages/shared/src/<domain>/`), and an own file it moves out
    of a folder 1.x emptied (or kept fewer than one in ten of its kit files, `EMPTIED_SHARE`) lands in the domain when one domain alone imports it. A seam or move
    close touches other files than the item's: `done` takes it.
@@ -420,7 +420,7 @@ Take the first rung the evidence supports; write that evidence in your summary a
    module, or not at all) is built here too, never by importing internals: the note names the gap;
    the diff touches only what the gap needs, so it can be taken upstream verbatim (when kit main
    already has the fix, copy main's text byte for byte); and its test goes in the package's own
-   tests (`packages/<folder>/tests/`), run with `TEST_KIT_PACKAGES=<folder>`. The app's code then
+   tests (`packages/<folder>/tests/`), run with `pnpm test --kit <folder>`. The app's code then
    calls it as it would call the kit's: reshaping the app to dodge the gap hides it.
 
 ## Asking the owner

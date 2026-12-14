@@ -1,5 +1,5 @@
 /**
- * The pure rules a well-formed plugin obeys, factored out of `tests/config/plugins.test.ts`
+ * The pure rules a well-formed plugin obeys, factored out of `packages/kit-testkit/checks/config/plugins.test.ts`
  * so the suite can both exercise them with fixtures and run them over whatever is installed.
  *
  * They are string functions on purpose: the checks that matter here are structural (what a file

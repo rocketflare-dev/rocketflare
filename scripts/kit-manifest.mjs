@@ -16,13 +16,12 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { isKitRepository } from '../packages/kit-tools/src/repository/kit-repository.mjs'
 import { isEntry } from '../packages/kit-tools/src/repository/repo-paths.mjs'
 import {
   buildReleaseManifest,
   formatReleaseManifest,
-  isKitRepository,
   RELEASE_MANIFEST,
-  readKitManifest,
 } from '../packages/kit-tools/src/upgrade/release-manifest.mjs'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -43,7 +42,7 @@ export function writeReleaseManifest(root = REPO_ROOT) {
 }
 
 function main(argv) {
-  if (!isKitRepository(readKitManifest(REPO_ROOT))) {
+  if (!isKitRepository(REPO_ROOT)) {
     console.error('kit:manifest: this is not the kit repository; a copy receives the manifest.')
     return 2
   }

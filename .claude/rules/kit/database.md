@@ -20,7 +20,7 @@ Drizzle ORM over PostgreSQL (Neon or any Postgres deployed, Docker locally). **T
 Neon serverless driver (`DATABASE_DRIVER=neon`) or `postgres.js` (`postgres`, through Hyperdrive),
 chosen per deployment. Never add `pg`. **No driver import outside
 `packages/kit-core/src/db/client.ts` and `packages/kit-tools/src/database/internal/sql.ts`** (and `migrate.ts`'s
-migrators): `apps/web/tests/config/driver-results.test.ts` fails one anywhere else. All domain data
+migrators): `packages/kit-testkit/checks/config/driver-results.test.ts` fails one anywhere else. All domain data
 is tenant-scoped.
 
 Where things are: kit-core's database code and the registry of every kit table are
@@ -39,14 +39,15 @@ one surface that holds them all (below).
   `(tenant_id, x_id) → t(tenant_id, id)` (the target needs `unique(tenant_id, id)`), and give it
   `onDelete: 'cascade'` too: EVERY foreign key carrying `tenant_id` must cascade, so `tenant.purge`
   reaches every row. A reference with no `onDelete` is NO ACTION, which
-  `apps/web/tests/api/schema-invariants.test.ts` fails
+  the schema-invariants kit check (`packages/kit-testkit/checks/api/schema-invariants.test.ts`)
+  fails in every app
 - Every query filters by `tenantId` from the auth context (`withAuthAndDb`), never from a
   client-supplied id. This predicate is what keeps the `(tenant_id, …)` indexes selective; it never
   goes away
 - Cross-tenant SQL lives in exactly two places: the admin console (`apps/web/src/api/routes/admin.ts`
   behind `globalAdminMiddleware`, over `packages/kit-core/src/admin/`) and the pre-tenant sign-in
   path (`packages/kit-core/src/http/middleware/auth.ts`, `packages/kit-core/src/identity/`,
-  `apps/web/src/api/routes/auth/`, invite accept). `apps/web/tests/config/unscoped-allowlist.test.ts`
+  `apps/web/src/api/routes/auth/`, invite accept). `packages/kit-testkit/checks/config/unscoped-allowlist.test.ts`
   pins the exceptions (it fails when any function queries a `tenant_id` table without naming a
   tenant), so adding one is a design decision (an entry there, with a reason, and a line in the
   PR), not a refactor
@@ -68,7 +69,8 @@ one surface that holds them all (below).
 Every table with a `tenantId` MUST include `tenantIsolation('<table>')` in its `extraConfig`; a
 kit table without one goes in `RLS_EXCLUDED_TABLES`
 (`packages/kit-core/src/db/internal/rls.ts`) with the reason, a plugin's in its
-`ServerPlugin.rlsExcludedTables`. `apps/web/tests/api/rls-coverage.test.ts` fails CI either way
+`ServerPlugin.rlsExcludedTables`. The rls-coverage kit check
+(`packages/kit-testkit/checks/api/rls-coverage.test.ts`, every app runs it) fails either way
 until you do. `documents` and `chunks` also carry `platformReadable('<table>')`, a second
 permissive policy `FOR SELECT … USING (tenant_id IS NULL)` with no `WITH CHECK`. Policies OR, so a
 scoped read sees its tenant's rows plus the platform rows, and writes stay under `tenantIsolation`
@@ -122,7 +124,7 @@ and the RLS coverage test all read it, and `apps/web/src/env.ts` registers its t
   (`users`, `tenants`, `ai_usage`) come from that package's `relations.ts` part, spread into the one
   `relations()` call per table; the app adds its own fields there. A second `relations()` for a
   table strips `with:` from its query results at the type level without failing at run time
-  (`apps/web/tests/api/schema-relations.test.ts`).
+  (the kit's own `schema-relations` tests prove its parts).
 
 ## Schema conventions
 
@@ -311,9 +313,10 @@ These hold for every table: a kit package's, a domain's and a plugin's.
   `operationLock` over `platform.locks` (`RATE_LIMIT_KV` on Cloudflare)
 - **The driver seam** (`packages/kit-core/src/db/README.md`): app code is driver-agnostic,
   `client.ts` is the only place `postgres` and `neon` differ,
-  `apps/web/tests/config/driver-results.test.ts` bans the rest, and `apps/web/tests/driver/` proves
-  it under both drivers in every `pnpm test`. A test that fails under one driver is a seam bug:
-  fix `client.ts` or the guard, never skip the test
+  `packages/kit-testkit/checks/config/driver-results.test.ts` bans the rest, and the driver kit check
+  (`packages/kit-testkit/checks/driver/`) proves it under both drivers in every `pnpm test` of an
+  app that runs both (one driver: the second pass is skipped with a warning). A test that fails
+  under one driver is a seam bug: fix `client.ts` or the guard, never skip the test
 - **Raw results go through `rows()` / `affected()`** (`@rocketflare/kit-core/db/client`; a domain or
   a plugin takes them from `@rocketflare/kit-sdk/db`). `db.execute(sql\`…\`)` is typed `unknown`:
   postgres.js returns the rows array (with `.count`), Neon `{ rows, rowCount }`. `rows<T>(await
@@ -450,7 +453,7 @@ An installed plugin owns tables exactly like the kit's, in `apps/web/src/plugins
   re-exports (above), so a plugin table is migrated, typed and RLS-checked like any other
 - **`tenantIsolation('<table>')` is as mandatory here as anywhere**; a plugin table with no
   `tenant_id` goes in `ServerPlugin.rlsExcludedTables` with its reason, which
-  `rls-coverage.test.ts` unions into `RLS_EXCLUDED_TABLES`. `tenantRef()` first, `(tenant_id, …)`
+  the rls-coverage kit check unions into `RLS_EXCLUDED_TABLES`. `tenantRef()` first, `(tenant_id, …)`
   indexes
 - **A plugin ships NO migration.** The HOST generates it after the barrel line exists:
   `pnpm db:generate --name plugin-<id>-<version>`, read the SQL, `pnpm db:migrate`, so the DDL is

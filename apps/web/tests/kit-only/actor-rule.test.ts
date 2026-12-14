@@ -1,8 +1,8 @@
 /**
  * The actor rule (`scripts/lib/kit-actor-rule.mjs`): no public function of a server package or a
  * server-side plugin entry touches a tenant's data without an actor. The judging itself on fixture
- * programs, one case each; then this checkout against its baseline and its exemptions, which is
- * what `pnpm kit:boundaries` enforces. Kit tooling, so kit-only.
+ * programs, one case each. This checkout against its baseline and its exemptions is held by
+ * `pnpm kit:boundaries` (kit.yml's kit-checks job), not here. Kit tooling, so kit-only.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

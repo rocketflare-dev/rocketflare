@@ -498,7 +498,7 @@ async function runSearch(
     tenantId: chunks.tenantId,
   }
   // The tenant predicate is spelled out here rather than only in `scope`, so this closure reads as
-  // tenant-scoped on its own — which is what `tests/config/unscoped-allowlist.test.ts` checks. Only
+  // tenant-scoped on its own — which is what `packages/kit-testkit/checks/config/unscoped-allowlist.test.ts` checks. Only
   // the chunks THIS query vector's model embedded: another model's vectors are noise.
   const denseQuery = (runner: AiKnowledgeDatabase, vector: QueryVector) =>
     runner

@@ -60,8 +60,8 @@ React UI in one Cloudflare Worker (`apps/web`), a CLI (`apps/cli`), private zod 
 - **Analytics**: not core, the opt-in `analytics` plugin (`/rf-plugin add analytics`)
 - **Tests**: vitest (Postgres :5433, a database per checkout; the suite under `postgres`, then
   `driver` under `neon` through the local proxy). The app's tests live in `apps/*/tests/`; a kit
-  package's in `packages/<id>/tests/<project>/`, collected in an app when it edits the package
-  (`kit:verify` lists it) or when asked (`TEST_KIT_PACKAGES=<folder>|all pnpm test`; CONCEPTS §13.6)
+  package's in `packages/<id>/tests/<project>/`, never in an app's gate (an edited one's
+  neither), run over the app when asked (`pnpm test --kit <folder>|all`; CONCEPTS §13.6)
 
 ## Commands (from the workspace root)
 
@@ -76,6 +76,7 @@ pnpm gate --changed[=<ref>]  # local commits: each step over what the branch cha
 pnpm test  # every package; starts the test DB + Neon proxy; suite under postgres, then driver under neon
 pnpm test api|ui|config|driver [file…]  # the inner loop: one suite (shared + isolated projects), DB expected up
 pnpm test --failed · pnpm gate --failed  # re-run only the test files the last full run left failing
+pnpm test --kit <folder>[,…]|all [suite…] [file…]  # kit packages' own tests over this app (never the gate's in an app)
 TEST_DATABASE_BRANCH=gate-… pnpm test  # a sandbox gate: no Docker, the whole suite on a Neon gate branch (CONCEPTS §4)
 pnpm eval [suite] [--model x] [--compare] · pnpm eval:baseline · pnpm eval:view  # real-model evals (docs/EVALS.md)
 pnpm web agent:replay <agent> --tenant <slug> [--candidate f] [--live]  # today's agent code over past runs, read-only
@@ -121,7 +122,7 @@ testkit, evals.
 `@casl/ability`, and `@ag-ui/core` (pinned, zod-only, no platform APIs) in kit-contracts'
 `src/ai/agui.ts` alone — the AG-UI wire format is validated by the protocol's own schemas on both
 sides, which a mirror cannot give. A fifth dependency needs the same written justification, and
-`apps/web/tests/config/shared-imports.test.ts` enforces the list.
+`packages/kit-testkit/checks/config/shared-imports.test.ts` enforces the list.
 
 ## Config
 
@@ -148,13 +149,15 @@ corrections and removals ("this app has no knowledge base") in its own files (CO
 edit it directly. To change kit behaviour (CONCEPTS §13.3), prefer the public API: a domain's or a
 plugin's slots, `@rocketflare/kit-sdk`, the packages' public subpaths, config, the role matrix,
 theme tokens, or the scaffold that calls them. When none carries the change, edit the package file
-directly: no record is needed, `pnpm kit:verify` lists it, and `pnpm kit:upgrade` merges the kit's
-later changes into it (a conflict keeps the app's file, held in `.rocketflare.lock.json`; once resolved, `pnpm kit:upgrade --held <path> --resolved --reason "…"` records it). Tell
-the user what you changed and why; a kit bug is worth reporting upstream. The guard (CONCEPTS
-§13.5) pauses the first edit to a package file once with a note (prefer the public API or the
-scaffold; `kit:upgrade` merges the edit; `TEST_KIT_PACKAGES=<folder> pnpm test` runs the package's
-tests), and the first edit to kit scaffold it steers (the Worker entry, `api/index.ts`, the kit's
-routes and guidance…) once with the seam that fits; the retry goes through. It refuses generated
+directly (allowed and supported, though not preferred): no record is needed, `pnpm kit:verify`
+lists it, and `pnpm kit:upgrade` merges the kit's later changes into it (a conflict keeps the
+app's file, held in `.rocketflare.lock.json`; once resolved, `pnpm kit:upgrade --held <path>
+--resolved --reason "…"` records it). Then run `pnpm test --kit <folder>` (the gate never runs a
+kit package's tests), judge each failure as the change you meant or a bug, and pin the edit in the
+app's own tests. Tell the user what you changed and why; a kit bug is worth reporting upstream.
+The guard (CONCEPTS §13.5) notes the first edit to a package file, never refusing it, and pauses
+the first edit to kit scaffold it steers (the Worker entry, `api/index.ts`, the kit's routes and
+guidance…) once with the seam that fits; the retry goes through. It refuses generated
 files: run the command it names. Run `pnpm design:lint` on UI work: new UI clears its bans. In an
 app a ban is a warning (exit 0) and an existing style the app chose stays unless the user wants it changed.
 
@@ -165,8 +168,8 @@ app a ban is a warning (exit 0) and an existing style the app chose stays unless
   `--error-on-warnings`, one package's typecheck) passes what it fails
 - **Driver seam**: app code is driver-agnostic; `packages/kit-core/src/db/client.ts` is the only
   place `postgres` and `neon` differ, the guard in `driver-results.test.ts` bans the rest, and
-  `tests/driver/` proves it under both drivers and is never skipped per driver
-  (`packages/kit-core/README.md`)
+  the driver kit check (`packages/kit-testkit/checks/driver/`) proves it under both drivers where
+  the app runs both, and is never skipped per driver (`packages/kit-core/README.md`)
 - **Tenant isolation**: every domain query filters by `tenantId` from the auth context; every tenant
   table calls `tenantIsolation()` (RLS inert; `rls-coverage.test.ts` enforces), a plugin's tables
   included — and a plugin adding a query surface of its own (the analytics plugin's cubes) owns the
@@ -183,7 +186,7 @@ app a ban is a warning (exit 0) and an existing style the app chose stays unless
   credentials; the CLI never prints a full key; `gitleaks` in CI
 - **No `process.env` / Node-only APIs in `apps/web/src/` or a package's `src/`** (the server
   `packages/kit-*`, every `packages/plugin-*`; `pg`, `ws`, `node:fs`…);
-  `apps/web/tests/config/node-apis.test.ts` holds it (a type check cannot: pino's and undici's
+  `packages/kit-testkit/checks/config/node-apis.test.ts` holds it (a type check cannot: pino's and undici's
   types pull in `@types/node`). A plugin's Node-only script goes in `packages/plugin-<id>/scripts/`,
   which its tsconfig (`src/**`) does not typecheck
 - **Release = root version**: git tag == root `package.json` `version` (ships web + cli)

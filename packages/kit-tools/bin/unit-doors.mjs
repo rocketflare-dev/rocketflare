@@ -10,7 +10,7 @@
  * units whose code imports it — read from source by the boundary check's own parser
  * (`publicFunctions` in `packages/kit-tools/src/plugins/internal/units.mjs`), because a Worker cannot read its source and a
  * bundled module does not know the names it was exported under. The inventory
- * (`GET /api/agents/inventory`) serves this file; `apps/web/tests/config/units.test.ts` fails when
+ * (`GET /api/agents/inventory`) serves this file; `packages/kit-testkit/checks/config/units.test.ts` fails when
  * it no longer matches the source, naming this command. Run it after changing a `public.ts`, an
  * import of one, or the installed plugins, and commit what it writes.
  *

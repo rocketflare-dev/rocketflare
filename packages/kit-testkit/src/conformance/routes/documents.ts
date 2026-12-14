@@ -19,7 +19,9 @@
  *   unknown one is its 404.
  * - D10 PROMISED: `reembedDocumentsRoute` answers an admin 202 and a member its declared 403.
  * - D11 PROMISED: `contextualizeDocumentsRoute` answers its declared 404 `feature_disabled` with
- *   contextual prefixes off; on, an admin 202 and a member its declared 403.
+ *   contextual prefixes off — by default, or to a role the app runs ahead of rollout (which
+ *   reaches it while the organisation has not decided) by the organisation's override; on, an
+ *   admin 202 and a member its declared 403.
  * - D12 PROMISED: `deleteDocumentRoute` answers 204, and its 404 for a document nobody can see.
  * - D13 PROMISED: D6 to D12's routes refuse a request with no credentials.
  */
@@ -50,6 +52,7 @@ import {
   NO_SUCH_ID,
   once,
   type RouteHost,
+  runsAheadOfRollout,
 } from './host'
 
 export const describeDocumentsRoutes = conformance(
@@ -198,12 +201,19 @@ export const describeDocumentsRoutes = conformance(
       )
     })
 
-    it('D11 documents.contextualize: off is 404 feature_disabled; on, 202 and a member 403', async () => {
+    it('D11 documents.contextualize: off is 404 feature_disabled (the cohort’s by override); on, 202 and a member 403', async () => {
       const o = await host.organisation()
-      await expectRefusal(
-        await callAs(host, contextualizeDocumentsRoute, o.owner),
-        declared(contextualizeDocumentsRoute, 404, 'feature_disabled')
-      )
+      const off = declared(contextualizeDocumentsRoute, 404, 'feature_disabled')
+      // Nothing decided: off by default, on for an owner the app runs ahead of rollout.
+      const undecided = await callAs(host, contextualizeDocumentsRoute, o.owner)
+      if (runsAheadOfRollout(host, 'owner')) {
+        await expectAnswer(host, contextualizeDocumentsRoute, undecided)
+      } else {
+        await expectRefusal(undecided, off)
+      }
+      // The organisation's override off outranks the cohort.
+      await host.seed.knowledgeContext(o, false)
+      await expectRefusal(await callAs(host, contextualizeDocumentsRoute, o.owner), off)
       await host.seed.knowledgeContext(o, true)
       await expectAnswer(
         host,
