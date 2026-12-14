@@ -404,6 +404,12 @@ It records in turn, so repeat it until it passes, then run the full gate before 
 `pnpm gate --failed` is the gate with its test step as `pnpm test --failed`. The inner loop and
 `--changed` leave the record alone. The record's logic: `packages/kit-tools/src/gate/test-record.mjs`.
 
+**Each step's fixed cost is said.** A full run ends with each step's time split three ways:
+`startup` (vitest and its config, evaluated once per project), `setup` (global setup, the
+workers, the first imports) and `files`. A startup of more than a second or two means the config
+does work per evaluation: `testDirs` reads the tiers without the app's edits (`testTiers(root,
+{ edits: false })`) because hashing every package file there cost an app ~17 s a step.
+
 **A full run over a list.** `TEST_FILES_FROM=<file> pnpm test` (or `… pnpm gate`) runs the other
 packages, then only the web test files the file names, one repo-relative path or glob a line
 (`#` comments allowed), each in its own project, the database started only when one needs it. A

@@ -53,6 +53,43 @@ export function failedFilesOf(report, root) {
 }
 
 /**
+ * How one step spent its time, in three parts: `startup` from the spawn to vitest's start (the
+ * json report's `startTime`, when it prints `RUN`: vitest itself and the config, evaluated once
+ * per project), `setup` from there to the first test file's start (global setup, the workers, the
+ * first file's imports), `files` the rest. A step with no report (the other packages, an
+ * interrupted run) has `total` only; a report with no file in the step, `startup` too.
+ * @param {unknown} report the parsed `--reporter=json` output, or null
+ * @param {{ started: number, ended: number }} at epoch milliseconds around the spawn
+ * @returns {{ total: number, startup?: number, setup?: number, files?: number }} milliseconds
+ */
+export function stepTiming(report, { started, ended }) {
+  const total = Math.max(0, ended - started)
+  const within = t => typeof t === 'number' && t >= started && t <= ended
+  const r = /** @type {{ startTime?: unknown, testResults?: { startTime?: unknown }[] }} */ (report)
+  if (!within(r?.startTime)) return { total }
+  const begun = /** @type {number} */ (r.startTime)
+  const starts = Array.isArray(r.testResults)
+    ? /** @type {number[]} */ (
+        r.testResults.map(f => f?.startTime).filter(t => within(t) && t >= begun)
+      )
+    : []
+  if (!starts.length) return { total, startup: begun - started }
+  const first = Math.min(...starts)
+  return { total, startup: begun - started, setup: first - begun, files: ended - first }
+}
+
+/** `stepTiming` as the summary prints it: `12.3s (startup 1.2s · setup 1.5s · files 9.6s)`. */
+export function timingText({ total, startup, setup, files }) {
+  const s = ms => `${(ms / 1000).toFixed(1)}s`
+  const parts = [
+    startup !== undefined && `startup ${s(startup)}`,
+    setup !== undefined && `setup ${s(setup)}`,
+    files !== undefined && `files ${s(files)}`,
+  ].filter(Boolean)
+  return parts.length ? `${s(total)} (${parts.join(' · ')})` : s(total)
+}
+
+/**
  * The record of one run.
  * @param {{
  *   plan: { target: string, suiteDriver: string, steps: { label: string, baseLabel?: string, selected?: string[], cwd: string, command: string[], env: Record<string, string>, projects?: string[] }[] },

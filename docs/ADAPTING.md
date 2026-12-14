@@ -504,9 +504,11 @@ limits are an app change (`MAX_UPLOAD_BYTES` is one constant today).
   zod payload beside `kitCustomPayloadSchema` in `packages/kit-contracts/src/ai/agui.ts`, emit it with
   `kitCustom`-style builders from `packages/kit-ai/src/chat/internal/agui.ts`, and remember a third-party AG-UI client
   ignores CUSTOM events for free — which is the point.
-- **Turning chat's knowledge tools off**: `CHAT_KNOWLEDGE_TOOLS = "false"` in BOTH wrangler tomls
-  (the parity test compares `[vars]` keys, so it has to be in both either way). Tool-free chat is
-  cheaper per turn and streams token by token on every provider.
+- **Turning chat's tools off**: `CHAT_KNOWLEDGE_TOOLS = "false"` in BOTH wrangler tomls
+  (the parity test compares `[vars]` keys, so it has to be in both either way). Despite the name it
+  turns off EVERY chat tool, your domains' and plugins' included, not only the knowledge tools;
+  agent runs and MCP keep theirs. Tool-free chat is cheaper per turn and streams token by token on
+  every provider.
 - **Your roles and your dev accounts**: what each role may do, and any role of your own
   (`APP_ROLES`, with its own label), is `docs/ROLES.md` — app files only, no kit file. The built-in
   roles are stored as `owner` / `admin` / `member` / `support` and keep the kit's labels: no app

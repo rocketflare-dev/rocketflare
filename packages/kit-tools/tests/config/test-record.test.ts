@@ -12,6 +12,8 @@ import {
   failedFilesOf,
   isRecord,
   planFailed,
+  stepTiming,
+  timingText,
   withResultsReporter,
 } from '../../src/gate/test-record.mjs'
 
@@ -169,5 +171,36 @@ describe('pnpm test --failed', () => {
     const othersOnly = { ...record, steps: [record.steps[0]] }
     expect(rerun(othersOnly).compose).toBe(false)
     expect(rerun(othersOnly).steps[0].cwd).not.toBe(WEB_DIR)
+  })
+})
+
+describe("a step's time", () => {
+  const at = { started: 1_000, ended: 11_000 }
+
+  it("splits at vitest's start and at the first test file's", () => {
+    const report = {
+      startTime: 2_000,
+      testResults: [{ startTime: 4_000 }, { startTime: 3_500 }, { startTime: 9_000 }],
+    }
+    expect(stepTiming(report, at)).toEqual({
+      total: 10_000,
+      startup: 1_000,
+      setup: 1_500,
+      files: 7_500,
+    })
+    expect(timingText(stepTiming(report, at))).toBe(
+      '10.0s (startup 1.0s · setup 1.5s · files 7.5s)'
+    )
+  })
+
+  it('says what it can: the total with no report, the startup with no file in the step', () => {
+    expect(stepTiming(null, at)).toEqual({ total: 10_000 })
+    expect(stepTiming({ startTime: 500, testResults: [] }, at)).toEqual({ total: 10_000 })
+    expect(stepTiming({ startTime: 2_000, testResults: [{ startTime: 500 }, {}] }, at)).toEqual({
+      total: 10_000,
+      startup: 1_000,
+    })
+    expect(timingText({ total: 2_340 })).toBe('2.3s')
+    expect(timingText({ total: 2_340, startup: 1_000 })).toBe('2.3s (startup 1.0s)')
   })
 })

@@ -239,6 +239,17 @@ describe("an app's edits to a package (kit:verify)", () => {
     )
   })
 
+  it('skips reading the edits when asked, and collects the same (`edits: false`, testDirs)', () => {
+    const t = tree()
+    t.write(ALPHA, "export const alpha = 'A'\nexport const beta = 'b'\n")
+    for (const env of [{}, { [KIT_TESTS_ENV]: 'kit-alpha' }]) {
+      const read = testTiers(t.root, { env })
+      const skipped = testTiers(t.root, { env, edits: false })
+      expect(read.edited).toEqual(['kit-alpha'])
+      expect(skipped).toEqual({ ...read, edited: [], alwaysEdited: [] })
+    }
+  })
+
   it('reads an edit where the app added a test of its own, holds a file, or removed one', () => {
     const added = tree()
     added.write('packages/kit-alpha/tests/config/slug.test.ts', "import '../../src/alpha'\n")

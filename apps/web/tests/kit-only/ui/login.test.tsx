@@ -114,7 +114,7 @@ describe('Login', () => {
     expect(screen.getByText('someone@example.test')).toBeInTheDocument()
   })
 
-  it('ALLOWED_EMAIL_DOMAINS: asks for a listed domain, warns once on another, and sends on a second press', async () => {
+  it('ALLOWED_EMAIL_DOMAINS: asks for a listed domain, warns once on another, and sends on a second press without claiming a link was sent', async () => {
     const { fetchMock } = render(
       '/login',
       { ...ALL_METHODS, allowedEmailDomains: ['acme.test', 'acme.co.test'] },
@@ -132,12 +132,22 @@ describe('Login', () => {
     expect(requestBody(fetchMock, 'POST /auth/magic-link/request')).toBeUndefined()
 
     // The server is the control (a bootstrap admin may use any address): the same address again
-    // is sent.
+    // is sent. It answers 202 whatever it did (a different answer would name the bootstrap
+    // admins), so the page cannot say a link went out: almost always none did.
     fireEvent.submit(input.closest('form') as HTMLFormElement)
-    await waitFor(() => expect(screen.getByText('Check your email')).toBeInTheDocument())
+    await waitFor(() =>
+      expect(screen.getByText('Only allowed addresses get a link')).toBeInTheDocument()
+    )
     expect(requestBody(fetchMock, 'POST /auth/magic-link/request')).toEqual({
       email: 'me@personal.test',
     })
+    expect(screen.queryByText('Check your email')).toBeNull()
+    expect(screen.queryByText(/We sent a sign-in link/)).toBeNull()
+    expect(screen.getByText('me@personal.test')).toBeInTheDocument()
+
+    // "Use another address" goes back to the form with the hint.
+    fireEvent.click(screen.getByRole('button', { name: 'Use another address' }))
+    expect(await screen.findByLabelText('Email address')).toBeInTheDocument()
   })
 
   it('ALLOWED_EMAIL_DOMAINS: an address in a listed domain, any case, is sent at once', async () => {

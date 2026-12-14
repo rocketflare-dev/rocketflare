@@ -76,7 +76,7 @@ const COMPOSITION_PARTS = [
   {
     key: 'toolSchemas',
     label: 'Tool schemas',
-    hint: "The knowledge tools' JSON Schemas, re-sent every turn. CHAT_KNOWLEDGE_TOOLS=false removes them.",
+    hint: "The chat tools' JSON Schemas (knowledge and every unit's), re-sent every turn. CHAT_KNOWLEDGE_TOOLS=false removes them all.",
   },
   {
     key: 'summary',

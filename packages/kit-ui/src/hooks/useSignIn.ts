@@ -10,6 +10,9 @@
  * stops the first request for an address in another domain with a field error, since the server
  * would send that link nowhere. Pressing again with the same address sends it: the page is a hint,
  * the server is the control, and a `BOOTSTRAP_ADMIN_EMAILS` address may sign in from any domain.
+ * The server answers that request 202 whether it sent a link or not (a refusal only for the
+ * address outside the domains would name the bootstrap admins), so `sentOutsideOf` tells the page
+ * not to claim one was sent: for almost every such address, none was.
  */
 
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
@@ -59,6 +62,8 @@ export function useSignIn({
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [sentTo, setSentTo] = useState<string | null>(null)
+  /** The allowed domains, when `sentTo` is outside them: the server may well have sent nothing. */
+  const [sentOutsideOf, setSentOutsideOf] = useState<readonly string[] | null>(null)
   /** The address last stopped for its domain: pressing again with it sends it. */
   const [warnedFor, setWarnedFor] = useState<string | null>(null)
 
@@ -111,11 +116,8 @@ export function useSignIn({
     }
     const address = parsed.data.email
     const domain = address.slice(address.lastIndexOf('@') + 1)
-    if (
-      allowedEmailDomains.length > 0 &&
-      !allowedEmailDomains.includes(domain) &&
-      warnedFor !== address
-    ) {
+    const outside = allowedEmailDomains.length > 0 && !allowedEmailDomains.includes(domain)
+    if (outside && warnedFor !== address) {
       setWarnedFor(address)
       setFieldError(
         `This app signs in ${domainList(allowedEmailDomains)} addresses only. Use your work address, or press again to send anyway.`
@@ -130,6 +132,7 @@ export function useSignIn({
         { body: parsed.data satisfies MagicLinkRequest },
         { showErrorToast: false }
       )
+      setSentOutsideOf(outside ? allowedEmailDomains : null)
       setSentTo(parsed.data.email)
     } catch (error) {
       setSubmitError(error instanceof ApiError ? error.message : 'Could not send the link')
@@ -146,7 +149,12 @@ export function useSignIn({
     busy,
     setBusy,
     sentTo,
-    clearSent: () => setSentTo(null),
+    /** The allowed domains when `sentTo` is outside them (no claim a link was sent), else null. */
+    sentOutsideOf,
+    clearSent: () => {
+      setSentTo(null)
+      setSentOutsideOf(null)
+    },
     /** `Use your @acme.com email address.` when the server names its domains, else null. */
     domainHint:
       allowedEmailDomains.length > 0

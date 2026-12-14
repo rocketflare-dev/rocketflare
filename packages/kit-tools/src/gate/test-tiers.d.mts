@@ -116,7 +116,14 @@ export function sealedOverride(
 export function readManifestFile(root: string): unknown
 export function testTiers(
   root: string,
-  options?: { env?: Env; manifest?: unknown; plugins?: readonly string[]; own?: readonly string[] }
+  options?: {
+    env?: Env
+    manifest?: unknown
+    plugins?: readonly string[]
+    own?: readonly string[]
+    /** false: skip reading the app's edits (`edited`, `alwaysEdited` empty); collection is the same. */
+    edits?: boolean
+  }
 ): TestTiers
 export function tiersLine(tiers: TestTiers): string
 export function packageTestDirs(root: string, kind: string, tiers?: TestTiers): string[]
