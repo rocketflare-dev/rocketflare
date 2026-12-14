@@ -24,8 +24,9 @@
  *   `packages/plugin-*`), and a library only they import, take their rendered share of each
  *   chunk's gzip bytes out, and a lazy chunk of a plugin's is never part of a view. So a plugin
  *   adding a lazy page, or a nav entry, never crosses the app's budget; the app's own eager code may.
- *   A ceiling crossed fails the kit repository's build and only WARNS in an app: the ceilings are
- *   the app's, and a few hundred bytes over one is a prompt to look, not a broken build.
+ *   A ceiling crossed only WARNS, in the kit repository as in an app, and the build exits 0: the
+ *   ceilings are the app's, and bytes over one are a prompt to look at what loads at start-up,
+ *   never a broken build. The warning names the measure, the ceiling and each file loaded.
  *   A chunk carrying a plugin's own source is not counted as a file. Gzip at level 9, per file, as a
  *   browser receives it.
  * - **Nothing misplaced at start**: no module in a start-up chunk that only a lazy import
@@ -38,7 +39,7 @@
  *   an app.
  *
  * In an app, chunk discipline (a heavy library in the entry, the run workspace not its own chunk,
- * nothing misplaced at start) only WARNS too, as the ceilings do: it makes a first visit slower,
+ * nothing misplaced at start) only WARNS too (it fails the kit repository's build): it makes a first visit slower,
  * not the app broken. Protobuf in the browser, not exactly one entry, a second copy of a shared
  * library and a missing or stale build report fail everywhere.
  */
@@ -112,7 +113,7 @@ export function libraryCopies(report, libraries = UI_SHARED_LIBRARIES) {
 
 /**
  * What a set of loaded files weighs: `files` (count, less the plugins' own chunk), `bytes` and
- * `gzipBytes` of all of them, `cssGzipBytes` of the stylesheets alone, and `kitGzipBytes`, the
+ * `gzipBytes` of all of them, `loaded` (each file with its own gzip bytes, for the warning), `cssGzipBytes` of the stylesheets alone, and `kitGzipBytes`, the
  * JavaScript's gzip bytes less an installed plugin's share. The stylesheet is left out of that
  * one: it is generated from every class any page uses, a plugin's included, and no module owns a
  * share of it, so a plugin's styles would trip a ceiling the app set.
@@ -127,11 +128,13 @@ function weigh(dist, files, report, owned) {
   let gzipBytes = 0
   let cssGzipBytes = 0
   let pluginGzip = 0
+  const loaded = []
   for (const file of files) {
     const buf = readFileSync(path.join(dist, file))
     const gz = gzipSync(buf, { level: 9 }).length
     bytes += buf.length
     gzipBytes += gz
+    loaded.push({ file, gzipBytes: gz })
     if (file.endsWith('.css')) cssGzipBytes += gz
     const chunk = byFile.get(file)
     if (!chunk) continue
@@ -145,6 +148,7 @@ function weigh(dist, files, report, owned) {
     gzipBytes,
     cssGzipBytes,
     kitGzipBytes: gzipBytes - cssGzipBytes - pluginGzip,
+    loaded,
   }
 }
 
@@ -284,12 +288,16 @@ export function checkUiBundle(dist, { runPage = true, budget = 'fail', warnings 
   const read = f => readFileSync(path.join(assets, f), 'utf8')
   const problems = []
   // What the app decides is a problem in the kit repository and a warning in an app (`budget`):
-  // the ceilings, a stale budget view, and chunk discipline (a heavy library in the entry, the run
+  // chunk discipline (a heavy library in the entry, the run
   // workspace folded into another chunk, a lazy-only module at start, a plugin in the entry) — a
   // slower first visit, not a broken one. What breaks the bundle stays a problem everywhere:
   // protobuf in the browser, not exactly one entry, a second copy of a shared library, and a
   // missing or stale build report.
   const appWarns = budget === 'warn' ? warnings : problems
+  // The ceilings, and a view naming a module the build lacks (the ceiling's own entry gone
+  // stale), only ever warn, in the kit repository as in an app: a number over a ceiling is a
+  // prompt to look at what loads at start-up, never a broken build (the owner's call, 1.7).
+  const sizeWarns = warnings
 
   // The entry is the module script `index.html` loads — not "the `index-*` chunk": Rollup names a
   // shared chunk after its own entry module, so a dependency whose entry file is `index.js`
@@ -330,15 +338,18 @@ export function checkUiBundle(dist, { runPage = true, budget = 'fail', warnings 
   }
   // The ceilings are the app's to set, and a few hundred bytes over one is a prompt to look. A
   // view naming a module the build lacks is the budget's own entry gone stale (the app moved or
-  // removed the page). Both go to `appWarns`.
+  // removed the page). Both go to `sizeWarns`: warnings everywhere.
   const over = (label, measured, ceiling) => {
     if (!ceiling) return
+    const loads = `: it loads ${measured.loaded.map(l => `${l.file} (${l.gzipBytes} B gzip)`).join(', ')}`
     if (ceiling.files !== undefined && measured.files > ceiling.files) {
-      appWarns.push(`${label} loads ${measured.files} files, above its ceiling of ${ceiling.files}`)
+      sizeWarns.push(
+        `${label} loads ${measured.files} files, above its ceiling of ${ceiling.files}${loads}`
+      )
     }
     if (ceiling.jsGzipBytes !== undefined && measured.kitGzipBytes > ceiling.jsGzipBytes) {
-      appWarns.push(
-        `${label} loads ${measured.kitGzipBytes} gzip bytes of JavaScript, above its ceiling of ${ceiling.jsGzipBytes}`
+      sizeWarns.push(
+        `${label} loads ${measured.kitGzipBytes} gzip bytes of JavaScript, above its ceiling of ${ceiling.jsGzipBytes}${loads}`
       )
     }
   }
@@ -360,7 +371,7 @@ export function checkUiBundle(dist, { runPage = true, budget = 'fail', warnings 
   }
   over('the start-up set (what index.html loads)', m.startUp, m.budget.startUp)
   for (const [name, view] of Object.entries(m.views)) {
-    if (view.problem) appWarns.push(view.problem)
+    if (view.problem) sizeWarns.push(view.problem)
     else over(`the ${name} view, beyond the start-up set,`, view, m.budget.views[name])
   }
   return problems
@@ -370,6 +381,8 @@ export function checkUiBundle(dist, { runPage = true, budget = 'fail', warnings 
 export function describeUiBundle(m) {
   const kb = n => `${(n / 1000).toFixed(1)} kB`
   const line = (label, w, c) => {
+    // A view whose modules the build does not contain was not measured: its warning says why.
+    if (w.problem) return `${label}: not measured (${w.problem})`
     const plugins = w.gzipBytes - w.cssGzipBytes - w.kitGzipBytes
     const ceiling = [
       c?.files !== undefined ? `${c.files} files` : null,
@@ -386,38 +399,49 @@ export function describeUiBundle(m) {
   ]
 }
 
+/**
+ * The command: checks `dist`, prints the result through `log` / `error`, and returns the exit
+ * code — 1 only for a problem; a warning (a ceiling crossed, in the kit repository too) prints a
+ * `⚠` line and returns 0.
+ */
+export function runUiBundleCheck(
+  dist,
+  { runPage = true, budget = 'fail', log = console.log, error = console.error } = {}
+) {
+  const warnings = []
+  const problems = checkUiBundle(dist, { runPage, budget, warnings })
+  if (problems.length) {
+    error(`✖ ui bundle (.claude/rules/kit/ui.md, chunk discipline):\n  ${problems.join('\n  ')}`)
+    return 1
+  }
+  const count = readdirSync(path.join(dist, 'assets')).filter(f => f.endsWith('.js')).length
+  log(`✔ ui bundle: ${count} chunks, chunk discipline holds`)
+  for (const l of describeUiBundle(measureUiBundle(dist))) log(`  ${l}`)
+  for (const w of warnings) {
+    if (THEME_WARNING.test(w)) {
+      log(`  ⚠ [kit-check] theme-list: ${w}`)
+      continue
+    }
+    log(
+      w.startsWith('view ')
+        ? `  ⚠ ${w}: the view's entry is stale and it was not measured (views in apps/web/vite.config.ts). Point it at the page's module, or remove it`
+        : w.includes('above its ceiling')
+          ? `  ⚠ ${w}. A warning, never a failure: look at what reached start-up and trim it, or raise the ceiling (startUp / views in apps/web/vite.config.ts) with a reason`
+          : `  ⚠ ${w}: chunk discipline (.claude/rules/kit/ui.md). Every first visit pays for it; move the import behind a lazy one`
+    )
+  }
+  return 0
+}
+
 if (isEntry(import.meta.url)) {
   const runPage = existsSync(
     new URL('../../../apps/web/src/ui/pages/agents/RunPage.tsx', import.meta.url)
   )
-  // The ceilings and chunk discipline are the kit's choice: they fail in the kit repository and
-  // warn in an app (its ceilings, its call).
+  // Chunk discipline is the kit's choice: it fails in the kit repository and warns in an app. The
+  // ceilings warn on both sides (`checkUiBundle`).
   const budget = checkSeverity(
     'kit-choice',
     path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
   )
-  const warnings = []
-  const problems = checkUiBundle(DIST, { runPage, budget, warnings })
-  if (problems.length) {
-    console.error(
-      `✖ ui bundle (.claude/rules/kit/ui.md, chunk discipline):\n  ${problems.join('\n  ')}`
-    )
-    process.exit(1)
-  }
-  const count = readdirSync(path.join(DIST, 'assets')).filter(f => f.endsWith('.js')).length
-  console.log(`✔ ui bundle: ${count} chunks, chunk discipline holds`)
-  for (const l of describeUiBundle(measureUiBundle(DIST))) console.log(`  ${l}`)
-  for (const w of warnings) {
-    if (THEME_WARNING.test(w)) {
-      console.log(`  ⚠ [kit-check] theme-list: ${w}`)
-      continue
-    }
-    console.log(
-      w.startsWith('view ')
-        ? `  ⚠ ${w}: the view is this app's (views in apps/web/vite.config.ts). Point it at the page's module, or remove it`
-        : w.includes('above its ceiling')
-          ? `  ⚠ ${w}: the ceiling is this app's (startUp / views in apps/web/vite.config.ts). Look at what reached start-up before raising it with a reason`
-          : `  ⚠ ${w}: chunk discipline (.claude/rules/kit/ui.md). Every first visit pays for it; move the import behind a lazy one`
-    )
-  }
+  process.exitCode = runUiBundleCheck(DIST, { runPage, budget })
 }

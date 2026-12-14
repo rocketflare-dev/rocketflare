@@ -75,6 +75,8 @@ export default defineConfig(({ command }) => ({
     // `index.html`'s `<html>`, in dev and in the build, where the no-flash script reads it.
     uiBuildReport({
       webDir,
+      // The ceilings only warn (`check-ui-bundle.mjs`): over one, the build prints a ⚠ line with
+      // the measure, the ceiling and each file that loads, and passes.
       // Raised from 201 500 for 1.6's start-up seams (the theme list and its checks in createKitUi,
       // the shell's sideNav switch, nav badge labels, chat Markdown's app links: 201 846 measured
       // with the CI plugins, 201.1 kB without). Earlier from 200 500 for the OpenRouter provider preset (PROVIDER_PRESETS is start-up code

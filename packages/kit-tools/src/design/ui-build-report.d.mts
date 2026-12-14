@@ -10,7 +10,7 @@ export const UI_BUILD_REPORT: string
 /**
  * A ceiling on what a set of loaded files may weigh: their count (the plugins' own chunk left
  * out) and the gzip bytes of the app's and the kit's JavaScript among them. Either may be left
- * out.
+ * out. A ceiling crossed only warns (`check-ui-bundle.mjs`), in the kit repository too.
  */
 export interface UiBudget {
   files?: number

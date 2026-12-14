@@ -310,14 +310,15 @@ kit-ui's `streams/internal/websocketStore.ts` (written by `streams/internal/webs
   the import graph. `packages/kit-tools/bin/check-ui-bundle.mjs` checks the app's ceilings
   (`uiBuildReport({ startUp, views })` in `vite.config.ts`: files and gzip bytes of JavaScript for
   a first visit, and for Home's lazy sections beyond it; a plugin's share and its chunk are not
-  counted, nor the stylesheet). In an app a ceiling crossed is a **warning** (the build passes and
-  prints it: look at what reached start-up, then trim it or raise the ceiling with the reason in the
-  commit), and so is a view naming a module the build no longer contains (point it at the page or drop
-  it). Chunk discipline warns in an app the same way: a heavy library (`recharts`, `drizzle-cube`,
+  counted, nor the stylesheet). A ceiling crossed is only ever a **warning**, in the kit repository
+  as in an app: the build exits 0 and prints a `⚠` line with the measure, the ceiling and each file
+  that loads (look at what reached start-up, then trim it or raise the ceiling with the reason in
+  the commit), and so is a view naming a module the build no longer contains (point it at the page
+  or drop it). Chunk discipline warns in an app: a heavy library (`recharts`, `drizzle-cube`,
   `react-markdown`) in the entry chunk, the run workspace not its own chunk, a start-up module only
   a lazy import reaches, a plugin's module in the entry chunk, and (at the source,
   `packages/kit-testkit/checks/config/ui-bundle.test.ts`) a markdown renderer imported by `components/shared`. In the kit
-  repository every one of these fails (`tests/kit-only/ui-bundle-discipline.test.ts` for the
+  repository each of these fails (`tests/kit-only/ui-bundle-discipline.test.ts` for the
   source half). It fails everywhere on protobuf in any chunk, on not exactly one entry, on a
   second copy of a shared library among the bundle's modules, and on a missing or stale build
   report. One copy is held at resolution too: a

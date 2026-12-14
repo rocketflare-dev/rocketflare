@@ -8,6 +8,8 @@ export interface UiWeight {
   gzipBytes: number
   cssGzipBytes: number
   kitGzipBytes: number
+  /** Each file loaded, with its own gzip bytes (the warning over a ceiling names them). */
+  loaded: { file: string; gzipBytes: number }[]
 }
 
 export interface UiBundleMeasure {
@@ -26,8 +28,9 @@ export interface UiBundleMeasure {
 }
 
 /**
- * The problems with the bundle in `dist` (`index.html` + `assets/`); empty when it holds. Under
- * `budget: 'warn'` (an app) a ceiling crossed goes to `warnings` instead of the problems.
+ * The problems with the bundle in `dist` (`index.html` + `assets/`); empty when it holds. A
+ * ceiling crossed, or a view naming a module the build lacks, always goes to `warnings`, never
+ * the problems. Under `budget: 'warn'` (an app) chunk discipline and the theme list do too.
  */
 export function checkUiBundle(
   dist: string,
@@ -35,6 +38,19 @@ export function checkUiBundle(
 ): string[]
 /** The measurements from `dist` and the build report beside it, or why there are none. */
 export function measureUiBundle(dist: string): UiBundleMeasure | { problem: string }
+/**
+ * The command: checks `dist`, prints through `log` / `error`, returns the exit code (1 only for a
+ * problem; warnings print `⚠` lines and return 0).
+ */
+export function runUiBundleCheck(
+  dist: string,
+  options?: {
+    runPage?: boolean
+    budget?: 'fail' | 'warn'
+    log?: (line: string) => void
+    error?: (line: string) => void
+  }
+): 0 | 1
 /** One line per measure, for the success message. */
 export function describeUiBundle(m: UiBundleMeasure): string[]
 /** Each shared library's distinct install folders among the report's module ids. */
