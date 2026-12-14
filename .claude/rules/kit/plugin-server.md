@@ -284,8 +284,7 @@ Paths below are under `apps/web/src/`; the reference plugin's engine is
   `await ctx.requireOn(tenantId)`; `memberCan` and `provisionFor(…)`'s tenant methods already do
   (`docs/CONCEPTS.md` §1, "Domain access and the kill switch").
 - **`hooks.onTenantCreated` / `onTenantDeleted` / `onTenantStatusChanged` / `onUnitToggled` / `seed` / `seedDemo` are post-commit, idempotent,
-  best-effort**, try/caught after the kit's own (a suspension cancels the idle runs first; that and
-  the MCP revocation on a membership's end are kit-unit hooks a plugin cannot declare) — nothing a tenant NEEDS may arrive only that way.
+  best-effort**, try/caught after the kit's own — nothing a tenant NEEDS may arrive only that way.
   `seed` runs on every `pnpm seed` (reference data the plugin needs), `seedDemo` only with
   `--demo`; both get a namespaced `demoId` (fixed ids + `onConflictDoNothing`) and
   `setFeature(key, enabled?, tenantId?)` — the per-organisation override that shows a plugin
@@ -297,6 +296,15 @@ Paths below are under `apps/web/src/`; the reference plugin's engine is
   unit off or on for one organisation (only when the switch moved), each failure logged and
   swallowed — drop (or warm) what the unit serves for that tenant outside the doors. The kit's own
   public-site cache needs nothing: the switch is part of its key.
+- **`onMembershipEnded(tx, { userId, tenantId?, reason, actorUserId? })` and
+  `onTenantSuspended(db, tenantId, ctx)` are PART OF THE OPERATION**, not best-effort: in list
+  order after the kit's own (its MCP revocation, its idle-run cancel), with no try/catch.
+  `onMembershipEnded` runs INSIDE the transaction that removed the membership (`tenantId` set) or
+  set a block (`tenantId` absent); a throw rolls it back, so write on `tx` only, no network call.
+  `actorUserId` is absent for a provider's sync. A global admin's `support` row ends without
+  it (leaving support, losing global admin): a grant held on one re-checks membership on use. `onTenantSuspended` runs after the status write,
+  before every `onTenantStatusChanged`; a throw fails the suspension. For a per-person grant or
+  open work that must end WITH the operation, never at a later sweep.
 - **`onTenantDeleted` is for state the FK cascade cannot reach** (its tables are already gone): run
   from `tenant.purge` with the tenant id and `env`. **DO state is purgeable only because instance
   names are DERIVED** — declare a FINITE key set derived from the tenant id and loop it
