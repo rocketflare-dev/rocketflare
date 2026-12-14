@@ -305,20 +305,22 @@ export async function leaveSupportAs(
   deps: AdminConsoleConfigScope & {
     auth: AdminActor & Pick<AuthContext, 'session'>
     realtime: Realtime
+    /** The app's units (`unitsOf(c)`): pass it, or no unit's `onMembershipEnded` runs. */
+    units?: readonly CoreUnit[]
   },
   tenantId: string | undefined,
   refreshAuth: RefreshAuth
 ): Promise<SessionResponse> {
   const { db, cfg, auth, realtime } = deps
   assertGlobalAdmin(auth)
-  await leaveSupport(
-    db,
-    requireUuid(tenantId, 'id'),
-    auth.user,
-    auth.session.id,
-    auth.actor,
-    realtime
-  )
+  await leaveSupport(db, {
+    tenantId: requireUuid(tenantId, 'id'),
+    admin: auth.user,
+    sessionId: auth.session.id,
+    actor: auth.actor,
+    units: deps.units ?? [],
+    realtime,
+  })
   return refreshedSession(db, cfg, refreshAuth)
 }
 
@@ -344,7 +346,11 @@ export async function getAdminUserAs(
 
 /** Grant or take away the platform flag (`POST /users/:id/global-admin`); the last one stays. */
 export async function setGlobalAdminAs(
-  deps: AdminConsoleScope & { realtime: Realtime },
+  deps: AdminConsoleScope & {
+    realtime: Realtime
+    /** The app's units (`unitsOf(c)`): pass it, or no unit's `onMembershipEnded` runs. */
+    units?: readonly CoreUnit[]
+  },
   userId: string | undefined,
   isGlobalAdmin: boolean
 ): Promise<{ id: string; isGlobalAdmin: boolean }> {
@@ -355,6 +361,7 @@ export async function setGlobalAdminAs(
     isGlobalAdmin,
     actor: auth.user,
     actingAs: auth.actor,
+    units: deps.units ?? [],
     realtime,
   })
   return { id: updated.id, isGlobalAdmin: updated.isGlobalAdmin }

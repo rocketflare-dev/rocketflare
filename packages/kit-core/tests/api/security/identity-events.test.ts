@@ -17,7 +17,7 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { oauthProviders, tenantUsers, users } from '@/db/schema'
+import { mcpGrants, oauthProviders, tenantUsers, users } from '@/db/schema'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')
@@ -116,6 +116,29 @@ describe('person.suspended and the global-admin role', () => {
       { env }
     )
     expect(admins.status).toBe(403)
+  })
+
+  it('ends its support rows with the units’ hooks, naming no actor', async () => {
+    const env = eventsEnv()
+    const admin = await createTestGlobalAdmin(db)
+    await db.update(users).set({ globalAdminSource: 'idp' }).where(eq(users.id, admin.id))
+    const tenant = await createTestTenant(db)
+    await db.insert(tenantUsers).values({ tenantId: tenant.id, userId: admin.id, role: 'support' })
+    await db.insert(mcpGrants).values({
+      tenantId: tenant.id,
+      userId: admin.id,
+      clientId: 'https://client.example/cimd.json',
+      scopes: ['mcp:read'],
+      resource: 'https://app.example/mcp',
+      activatedAt: new Date(),
+      expiresAt: new Date(Date.now() + 86_400_000),
+    })
+
+    await postEvent(env, 'person.suspended', { personId: 'p', email: admin.email })
+
+    expect(await membership(tenant.id, admin.id)).toBeUndefined()
+    const [grant] = await db.select().from(mcpGrants).where(eq(mcpGrants.userId, admin.id))
+    expect(grant).toMatchObject({ revokeReason: 'member_removed', revokedByUserId: null })
   })
 
   it('leaves a manual grant in place', async () => {

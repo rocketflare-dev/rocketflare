@@ -203,12 +203,21 @@ export async function changeMemberRole(
 
 /**
  * The global-admin role is gone, so every `support` row it minted goes with it, in the caller's
- * transaction: membership, the sessions pinned there and the activity line the tenant sees. Keys
- * minted under the row stop with it, because `validateApiKey` joins the membership.
+ * transaction: membership, the sessions pinned there, the units' `onMembershipEnded` and the
+ * activity line the tenant sees. Keys minted under the row stop with it, because
+ * `validateApiKey` joins the membership.
  */
 export async function endSupportMemberships(
   tx: KitDatabase,
-  input: { userId: string; actorUserId: string; actor: Actor | null | undefined }
+  input: {
+    userId: string
+    actorUserId: string
+    actor: Actor | null | undefined
+    /** Every unit (`unitsOf(c)`): pass it, or no unit's `onMembershipEnded` runs for these rows. */
+    units?: readonly CoreUnit[]
+    /** A provider's sync ended them: the hooks name no `actorUserId`. */
+    bySync?: boolean
+  }
 ): Promise<string[]> {
   const ended = await tx
     .delete(tenantUsers)
@@ -223,6 +232,12 @@ export async function endSupportMemberships(
       and(eq(userSessions.userId, input.userId), inArray(userSessions.selectedTenantId, tenantIds))
     )
   for (const tenantId of tenantIds) {
+    await runMembershipEndedHooks(tx, input.units ?? [], {
+      userId: input.userId,
+      tenantId,
+      reason: 'member_removed',
+      ...(!input.bySync && { actorUserId: input.actorUserId }),
+    })
     await revokeInvitationsIssuedBy(tx, { tenantId, userId: input.userId })
     await recordActivityAs(
       tx,

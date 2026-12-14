@@ -69,6 +69,7 @@ export interface MembershipEnded {
   readonly userId: string
   /** The organisation they left; absent for a block, which ends every membership's access. */
   readonly tenantId?: string
+  /** `member_removed`: any one membership ended (removed, left, synced away, a `support` row). */
   readonly reason: 'member_removed' | 'blocked'
   /** Who did it, when a person did (a member removed by an admin); absent for a provider's sync. */
   readonly actorUserId?: string

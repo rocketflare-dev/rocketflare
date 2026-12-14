@@ -147,7 +147,9 @@ adminRouter.post('/tenants/:id/support/enter', async c => {
 adminRouter.post('/tenants/:id/support/leave', async c => {
   const { db, cfg, auth, realtime } = withAuth(c)
   return c.json(
-    await leaveSupportAs({ db, cfg, auth, realtime }, c.req.param('id'), () => resolveCookieAuth(c))
+    await leaveSupportAs({ db, cfg, auth, realtime, units: unitsOf(c) }, c.req.param('id'), () =>
+      resolveCookieAuth(c)
+    )
   )
 })
 
@@ -171,7 +173,8 @@ adminRouter.post(
   async c => {
     const { db, auth, realtime } = withAuth(c)
     const { isGlobalAdmin } = c.req.valid('json')
-    return c.json(await setGlobalAdminAs({ db, auth, realtime }, c.req.param('id'), isGlobalAdmin))
+    const deps = { db, auth, realtime, units: unitsOf(c) }
+    return c.json(await setGlobalAdminAs(deps, c.req.param('id'), isGlobalAdmin))
   }
 )
 

@@ -21,7 +21,9 @@
  *   on suspension and reactivation; a throw is logged and swallowed — the change stands.
  * - U4 PROMISED `onMembershipEnded(tx, { userId, tenantId, reason, actorUserId })`: INSIDE the
  *   transaction that removed the membership (the handle sees it gone); in list order; a throw rolls
- *   the removal back and fails it.
+ *   the removal back and fails it. The same for every way a global admin's `support` row ends
+ *   (`member_removed`): leaving support, global admin revoked (both naming who acted), and the
+ *   issuer's global-admin claim gone (no `actorUserId`).
  * - U5 PROMISED `onTenantDeleted(db, tenantId, env)`: in list order; a throw is logged with the
  *   unit's id and swallowed, and the next unit still runs (the purge acks).
  * - U6 PROMISED `onUnitToggled(db, tenantId, enabled, env)`: only the toggled governed unit's, never
@@ -36,8 +38,13 @@
  * implementation it is handed.
  */
 
-import { setTenantSuspended } from '@rocketflare/kit-core/admin/internal/admin'
+import {
+  leaveSupport,
+  setGlobalAdmin,
+  setTenantSuspended,
+} from '@rocketflare/kit-core/admin/internal/admin'
 import type { KitDatabase } from '@rocketflare/kit-core/db/client'
+import { reconcileIdpClaims } from '@rocketflare/kit-core/identity/idp/internal/idp-tenancy'
 import { runUnitToggledHooks } from '@rocketflare/kit-core/org/internal/domain-settings'
 import {
   createTenantForUser,
@@ -46,7 +53,7 @@ import {
 import { removeMember } from '@rocketflare/kit-core/org/members'
 import { buildAbility } from '@rocketflare/kit-core/permissions/internal'
 import type { Platform } from '@rocketflare/kit-core/platform/types'
-import { type Tenant, tenants, tenantUsers } from '@rocketflare/kit-core/schema'
+import { type Tenant, tenants, tenantUsers, type User, users } from '@rocketflare/kit-core/schema'
 import type {
   CoreUnit,
   MembershipEnded,
@@ -343,6 +350,120 @@ export const describeUnitHooks = conformance(
       )
       expect(failing.of('onMembershipEnded').map(c => c.unit)).toEqual(['hookfix-a', 'hookfix-b'])
       expect(await membership(tenant.id, kept), 'rolled back').toBe('owner')
+    })
+
+    /** A global admin (granted by `source`) holding a `support` row in a fresh organisation. */
+    const supporting = async (source: 'manual' | 'idp') => {
+      const { tenant } = await organisation()
+      const adminId = await impl.person()
+      await db
+        .update(users)
+        .set({ isGlobalAdmin: true, globalAdminSource: source })
+        .where(eq(users.id, adminId))
+      await db.insert(tenantUsers).values({ tenantId: tenant.id, userId: adminId, role: 'support' })
+      const [admin] = await db.select().from(users).where(eq(users.id, adminId))
+      if (!admin) throw new Error('the fixture admin was not created')
+      return { tenantId: tenant.id, admin }
+    }
+
+    type Supporting = { tenantId: string; admin: User }
+
+    /** U4 for one way a `support` row ends; answers a second admin the failing run left in place. */
+    const endsSupport = async (
+      source: 'manual' | 'idp',
+      end: (units: readonly CoreUnit[], s: Supporting) => Promise<unknown>,
+      event: (s: Supporting) => MembershipEnded
+    ) => {
+      const ended = await supporting(source)
+      const gone: unknown[] = []
+      const ok = withFixtures([], async (hook, handle, args) => {
+        if (hook !== 'onMembershipEnded') return
+        const [e] = args as [MembershipEnded]
+        const [row] = await handle
+          .select({ role: tenantUsers.role })
+          .from(tenantUsers)
+          .where(and(eq(tenantUsers.tenantId, ended.tenantId), eq(tenantUsers.userId, e.userId)))
+        gone.push(row?.role ?? null)
+      })
+      await end(ok.units, ended)
+      const calls = ok.of('onMembershipEnded')
+      expect(calls.map(c => c.unit)).toEqual(ORDER)
+      expect(calls[0]?.args[0]).toEqual(event(ended))
+      expect(gone, 'the hook runs in the transaction that ended it').toEqual([null, null, null])
+      expect(await membership(ended.tenantId, ended.admin.id)).toBeNull()
+
+      const kept = await supporting(source)
+      const failing = withFixtures(['onMembershipEnded'])
+      await expect(end(failing.units, kept)).rejects.toThrow(/hookfix-b.onMembershipEnded/)
+      expect(failing.of('onMembershipEnded').map(c => c.unit)).toEqual(['hookfix-a', 'hookfix-b'])
+      expect(await membership(kept.tenantId, kept.admin.id), 'rolled back').toBe('support')
+      return kept
+    }
+
+    const isGlobalAdmin = async (userId: string) =>
+      (await db.select().from(users).where(eq(users.id, userId)))[0]?.isGlobalAdmin
+
+    it('U4 onMembershipEnded: an admin leaving support, inside the leave', async () => {
+      await endsSupport(
+        'manual',
+        (units, { tenantId, admin }) =>
+          leaveSupport(db as never, {
+            tenantId,
+            admin,
+            sessionId: crypto.randomUUID(),
+            actor: null,
+            units,
+          }),
+        ({ tenantId, admin }) => ({
+          userId: admin.id,
+          tenantId,
+          reason: 'member_removed',
+          actorUserId: admin.id,
+        })
+      )
+    })
+
+    it('U4 onMembershipEnded: global admin revoked, inside the revocation', async () => {
+      const revoker = await impl.person()
+      await db.update(users).set({ isGlobalAdmin: true }).where(eq(users.id, revoker))
+      const [actor] = await db.select().from(users).where(eq(users.id, revoker))
+      if (!actor) throw new Error('the fixture revoker was not created')
+      const kept = await endsSupport(
+        'manual',
+        (units, { admin }) =>
+          setGlobalAdmin(db as never, {
+            userId: admin.id,
+            isGlobalAdmin: false,
+            actor,
+            actingAs: null,
+            units,
+          }),
+        ({ tenantId, admin }) => ({
+          userId: admin.id,
+          tenantId,
+          reason: 'member_removed',
+          actorUserId: revoker,
+        })
+      )
+      expect(await isGlobalAdmin(kept.admin.id), 'the revocation rolled back').toBe(true)
+    })
+
+    it("U4 onMembershipEnded: the issuer's global-admin claim gone, with no actor", async () => {
+      const { logger } = recordingLogger()
+      const kept = await endsSupport(
+        'idp',
+        (units, { admin }) =>
+          reconcileIdpClaims(
+            db as never,
+            admin,
+            { orgs: [], admit: true, globalAdmin: false, issuedAt: new Date() },
+            logger,
+            { units } as never,
+            null as never
+          ),
+        ({ tenantId, admin }) => ({ userId: admin.id, tenantId, reason: 'member_removed' })
+      )
+      expect(await isGlobalAdmin(kept.admin.id), 'the demotion rolled back').toBe(true)
     })
 
     it('U5 onTenantDeleted: in order, with the tenant and env; a throw is logged and the next unit runs', async () => {

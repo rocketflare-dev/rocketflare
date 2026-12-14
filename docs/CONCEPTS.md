@@ -4971,7 +4971,8 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   middleware's reach (a public page, an edge cache) stops serving it. Two hooks are part of their
   operation, not best-effort, and run with no try/catch: `onMembershipEnded(tx, event)` inside the
   transaction that removed a membership or set a block (a throw rolls it back; `tenantId` is absent
-  for a block, `actorUserId` for a provider's sync), for a per-person grant that must end with it;
+  for a block, `actorUserId` for a provider's sync; a global admin's `support` row ending is
+  `member_removed` too), for a per-person grant that must end with it;
   and `onTenantSuspended(db, tenantId, ctx)` after the status write (a throw fails the suspension).
 - **Traps measured, now rules**: registries a plugin composes into are FUNCTIONS, not consts
   (module-evaluation order); a value a plugin needs moves to a leaf module; browser-read registries
@@ -5125,8 +5126,9 @@ read only when it holds `rocketflare-plugin.json` (a package plugin is tagged `<
 scaffold is never merged (a changed file gets the release's diff); releases are not signed; the
 kit repository has no lock, so a package added there gets no lock row.
 
-**Known gaps:** `onMembershipEnded` does not run when a global admin's `support` row ends (leaving
-support, losing global admin, an IdP sync): a unit's grant on one re-checks membership on use; no
+**Known gaps:** `leaveSupportAs`, `setGlobalAdminAs` and `endSupportMemberships` take `units`
+as optional, and a caller that omits it runs no unit's `onMembershipEnded` for the `support` rows
+it ends (the kit's routes and the IdP sync pass it); no
 sandbox, review or signing; no rename migrations (expand/contract only); no
 cross-plugin FK tooling or `many()` onto core tables; `grants` is additive by convention only;
 provisioning never deletes resources and never creates an Email Routing rule; `d1`/`vectorize`/`analytics_engine` bindings are refused;
