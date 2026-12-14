@@ -8,7 +8,7 @@ matter on purpose: it is always loaded here.
 
 Text about a tool or step that only the kit has belongs here, in `CONTRIBUTING.md` or under
 `docs/plans/` (a plan for work not yet done, deleted once the work ships and the documents
-describe it; and the generated package tree, `hybrid-kit-1-0-phase-b1-tree.md`). Never in a file a copy receives: a `KIT.md` (the root's or a directory's), a
+describe it). Never in a file a copy receives: a `KIT.md` (the root's or a directory's), a
 `CLAUDE.md` stub, `.claude/rules/kit/*.md`, `docs/CONCEPTS.md`. A copy receives those files, and
 text about a tool it does not have tells its agent to run something that is not there. `tests/kit-only/kit-only-mentions.test.ts`
 fails on a new mention; the fix is to move the text, not to add to its allowlist.

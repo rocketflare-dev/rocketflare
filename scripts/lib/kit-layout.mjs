@@ -1,6 +1,5 @@
 /**
- * The exact folder layout of the twelve `packages/kit-*` packages (the reviewed tree it renders:
- * `docs/plans/hybrid-kit-1-0-phase-b1-tree.md`):
+ * The exact folder layout of the twelve `packages/kit-*` packages:
  * where every file lands under `packages/<id>/src/`, and kit-tools' commands beside it in `bin/`. Data and three pure
  * functions; the package map (`./kit-packages.mjs`) reads it through `movedPathOf`, its one seam,
  * so a file's subpath, the codemod's destination, the ledger's keys and the entry lists all come

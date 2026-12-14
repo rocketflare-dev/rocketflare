@@ -1,9 +1,9 @@
 /**
- * The exact folder layout of the twelve kit packages (`scripts/codemod/layout.mjs`), held to its rules over this checkout: every file the
- * planner assigns to the twelve is placed exactly once and no two share a destination; the tier
+ * The exact folder layout of the twelve kit packages (`scripts/codemod/layout.mjs`), held to its
+ * rules over this checkout: every file the planner assigns to the twelve is placed exactly once and no two share a destination; the tier
  * decides `internal/`; the standard root files carry their names; no folder is outside the size
- * limits without a listed reason; and the reviewed tree (docs/plans/hybrid-kit-1-0-phase-b1-tree.md)
- * is the generator's output. Since the move the files are the packages' folders (`movedFiles`),
+ * limits without a listed reason; and the 0.x paths (`scripts/codemod/layout-0x-paths.json`) are
+ * the generator's output. Since the move the files are the packages' folders (`movedFiles`),
  * each traced back to its 0.x path through the rules (`layoutOrigin`) or listed as added after
  * the move, so a later move is a rule edit plus `layout.mjs --write`, held by the same checks.
  */
@@ -18,15 +18,15 @@ import {
   layoutDestination,
   layoutOrigin,
   layoutSubpath,
+  ORIGINS_FILE,
   type PackageLayout,
   type PlacedFile,
   type PlannedFile,
   packageBeforeLayout,
   placeAll,
   plannedFiles,
-  renderTree,
+  renderOrigins,
   STANDARD_ROOT_FILES,
-  subpathBeforeLayout,
   unexplainedSizes,
 } from '../../../../scripts/codemod/layout.mjs'
 import { compareLedgers } from '../../../../scripts/codemod/rekey-check.mjs'
@@ -40,7 +40,6 @@ import {
 } from '../../../../scripts/lib/kit-packages.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
-const TREE = 'docs/plans/hybrid-kit-1-0-phase-b1-tree.md'
 
 let files: PlannedFile[]
 let placed: PlacedFile[]
@@ -190,12 +189,8 @@ describe('the layout over this checkout', () => {
     }
   })
 
-  it('commits the generator output as the reviewed tree', () => {
-    const tree = renderTree(placed, {
-      before: (p: PlacedFile) => subpathBeforeLayout(packageBeforeLayout(p), p.file),
-      beforePackage: (p: PlacedFile) => packageBeforeLayout(p),
-    })
-    expect(readFileSync(path.join(REPO_ROOT, TREE), 'utf8')).toBe(`${tree}\n`)
+  it('commits the generator output as the 0.x paths', () => {
+    expect(readFileSync(path.join(REPO_ROOT, ORIGINS_FILE), 'utf8')).toBe(renderOrigins(placed))
   })
 })
 

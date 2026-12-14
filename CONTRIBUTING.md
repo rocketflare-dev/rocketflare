@@ -629,7 +629,7 @@ package lists in `scripts/lib/kit-packages.mjs`, before the commit:
    (`tests/kit-only/reference-plugin-manifest.test.ts`): edit one, copy it to the other.
 2. `pnpm kit:regen`. One pass, in the order that works, writes every generated file that is out
    of date (`scripts/kit-regen.mjs`):
-   1. the reviewed tree (`docs/plans/hybrid-kit-1-0-phase-b1-tree.md`) and each package's
+   1. the 0.x paths (`scripts/codemod/layout-0x-paths.json`) and each package's
       `exports`, from the layout and the lists (`node scripts/codemod/layout.mjs --write`);
    2. the ledger, `packages/kit-tools/ledger/*.json` (`pnpm kit:ledger`);
    3. the plugin API, `docs/plugin-surface.json` and `docs/plugin-api.md`
@@ -727,7 +727,7 @@ hand-merge one: resolve the source, run the command, commit what it writes. The 
 
 | File | Command |
 |---|---|
-| `docs/plans/hybrid-kit-1-0-phase-b1-tree.md`, `packages/kit-*/package.json` (`exports`) | `node scripts/codemod/layout.mjs --write` |
+| `scripts/codemod/layout-0x-paths.json`, `packages/kit-*/package.json` (`exports`) | `node scripts/codemod/layout.mjs --write` |
 | `packages/kit-tools/ledger/<package>.json` | `pnpm kit:ledger` |
 | `docs/plugin-surface.json`, `docs/plugin-api.md` | `node packages/kit-tools/bin/plugin-api-doc.mjs` |
 | `packages/plugin-example-feature/plugin.json` (`uses`) | `pnpm plugin export example-feature --in-place` |
