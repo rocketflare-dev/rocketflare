@@ -8,6 +8,9 @@
  *   - a park whose every ask has expired is settled `cancelled`.
  */
 
+import { agentDirectory } from '@kit-app/api/services/agents/registry'
+import { loadConfig } from '@kit-app/config'
+import { agentRuns } from '@kit-app/db/schema'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
 import {
@@ -24,9 +27,6 @@ import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { itSweeps } from '@rocketflare/kit-testkit/internal/sweeps'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, vi } from 'vitest'
-import { agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { agentRuns } from '@/db/schema'
 import { requestInterrupt } from '../../src/interrupts/internal/interrupts'
 import {
   ATTEMPT_DEAD_MS,

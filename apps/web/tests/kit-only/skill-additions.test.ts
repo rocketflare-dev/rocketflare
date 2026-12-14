@@ -3,7 +3,7 @@
  * `rf-*` skills are replaced whole by an upgrade, so an app's addition lives in a file the app owns
  * and every kit skill tells the agent to read it before it starts, and that it may add to and
  * narrow the skill but never relax its non-negotiables. Kit-only: it judges the kit's
- * skills as shipped. A kit-only skill (`kitOnly` in `.rocketflare.json`) never reaches an app, so
+ * skills as shipped. A kit-only skill (`kitOnly` in `packages/kit-tools/kit.json`) never reaches an app, so
  * nothing extends it.
  */
 import { readdirSync, readFileSync } from 'node:fs'
@@ -11,7 +11,10 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const REPO = path.resolve(__dirname, '../../../..')
-const manifest = JSON.parse(readFileSync(path.join(REPO, '.rocketflare.json'), 'utf8')) as {
+// The kit's lists (`packages/kit-tools/kit.json`).
+const manifest = JSON.parse(
+  readFileSync(path.join(REPO, 'packages/kit-tools/kit.json'), 'utf8')
+) as {
   kitOnly: string[]
   guidance: { app: string[] }
 }

@@ -5,6 +5,7 @@
  * is wrapped to count any use of the handle: that is what proves a cache hit costs no database work.
  */
 
+import { loadConfig } from '@kit-app/config'
 import { configMiddleware } from '@rocketflare/kit-core/http/middleware/config'
 import type { PublicSiteUnit } from '@rocketflare/kit-core/http/middleware/internal/public-types'
 import { publicSitesMiddleware } from '@rocketflare/kit-core/http/middleware/public-sites'
@@ -23,7 +24,6 @@ import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { Hono } from 'hono'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
 import type { AnyServerPlugin, PublicSitesDeclaration } from '../../src/plugin-types'
 
 const state = vi.hoisted(() => ({
@@ -53,8 +53,8 @@ vi.mock('@rocketflare/kit-core/db/client', async importOriginal => {
   }
 })
 
-vi.mock('@/plugins/server', async importOriginal => {
-  const real = await importOriginal<typeof import('@/plugins/server')>()
+vi.mock('@kit-app/plugins/server', async importOriginal => {
+  const real = await importOriginal<typeof import('@kit-app/plugins/server')>()
   const { Hono: HonoApp } = await import('hono')
   const { sql: rawSql } = await import('drizzle-orm')
   const router = new HonoApp<AppEnv>()

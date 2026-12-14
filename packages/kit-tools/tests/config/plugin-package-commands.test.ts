@@ -14,7 +14,6 @@ import {
   exportCommand,
   exportPackage,
   fetchPackageRelease,
-  heldReleaseEntry,
   installedPackage,
   isPackageSource,
   outsideKitEntries,
@@ -28,7 +27,6 @@ import {
   undeclaredUsesLine,
 } from '../../src/plugins/package/plugin-package.mjs'
 import { deriveNames } from '../../src/setup/internal/rename-lib.mjs'
-import { hashBytes, LOCK_FILE } from '../../src/upgrade/release-manifest.mjs'
 import { identityFormatter } from '../../src/upgrade/upgrade-plan.mjs'
 import { verifyTree } from '../../src/upgrade/verify-lib.mjs'
 import {
@@ -92,14 +90,19 @@ function fetch(t: SealedTree, version: string, from: PluginRepo = repo) {
   return readPackageRelease(got, { id: ID, version })
 }
 
-function planAdd(t: SealedTree, version = '1.0.0', extra: Record<string, unknown> = {}) {
-  const r = fetch(t, version)
+function planAdd(
+  t: SealedTree,
+  version = '1.0.0',
+  extra: Record<string, unknown> = {},
+  from: PluginRepo = repo
+) {
+  const r = fetch(t, version, from)
   return planPackageAdd({
     root: t.root,
     release: r,
     names,
     format: identityFormatter,
-    source: { repo: repo.root, subdir: SUBDIR, version, commit: 'commit' in r ? null : null },
+    source: { repo: from.root, subdir: SUBDIR, version, commit: 'commit' in r ? null : null },
     today: TODAY,
     ...extra,
   })
@@ -116,7 +119,6 @@ function planUp(t: SealedTree, version: string, from: PluginRepo = repo) {
     installed,
     target: fetch(t, version, from),
     base: fetch(t, installed.manifest.plugin.version, from),
-    heldBase: (v: string, rel: string) => heldReleaseEntry(fetch(t, v, from), ID, v, rel),
     names,
     format: identityFormatter,
     kitManifest,
@@ -131,6 +133,7 @@ function planRemove(t: SealedTree, force = false) {
     root: t.root,
     id: ID,
     surface: raw.surfaces.find((s: { id: string }) => s.id === ID),
+    names,
     format: identityFormatter,
     force,
     kitManifest: raw,
@@ -216,11 +219,9 @@ describe('plugin add (a package)', () => {
       paths: [`${PKG}/**`, 'apps/web/src/plugins/orders/**'],
       source: { repo: repo.root, subdir: SUBDIR, version: '1.0.0' },
     })
-    // The lock row: the release's manifest, and the scaffold as born in this app.
-    const row = JSON.parse(read(t, LOCK_FILE)).plugins.orders
-    expect(row.version).toBe('1.0.0')
-    expect(row.manifest).toBe(hashBytes(readFileSync(path.join(t.root, PKG, 'release.json'))))
-    expect(row.scaffold).toEqual({ [UI]: hashBytes(readFileSync(path.join(t.root, UI))) })
+    // The surface and the package's own release.json are the record; no lock is written.
+    expect(() => read(t, '.rocketflare.lock.json')).toThrow()
+    expect(plan.records.map((r: { path: string }) => r.path)).toEqual(['.rocketflare.json'])
     expect(verifyTree(t.root).status).toBe('clean')
     expect(packageFindings(t.root, ID)).toEqual([])
     commit(t, 'add orders')
@@ -425,7 +426,7 @@ function installed(): SealedTree {
 }
 
 describe('plugin upgrade (a package)', () => {
-  it('the cycle: a changed scaffold file left, a new one added, an edited file merged, then removed', () => {
+  it('the cycle: a changed scaffold file kept with a suggestion, a new one added, an edited file merged, then removed', () => {
     const t = installed()
     // The app edits its scaffold file, and one engine line directly.
     t.write(UI, `${read(t, UI)}export const mine = true\n`)
@@ -443,18 +444,30 @@ describe('plugin upgrade (a package)', () => {
     expect(plan.to).toBe('1.0.1')
     // The app's edit is merged with the release's change.
     expect(plan.package.merged.map((m: any) => m.path)).toEqual([`${PKG}/src/server.ts`])
-    expect(plan.scaffold.changedByApp.map((f: any) => f.path)).toEqual([UI])
+    // The app's line sits next to the release's changed lines: the merge conflicts, so the app's
+    // file is kept and the release's change offered beside the plan, never with markers.
+    expect(plan.scaffold.suggestions).toMatchObject([
+      {
+        path: UI,
+        base: '1.0.0',
+        why: 'both changed the same lines',
+        diff: `suggestions/${UI}.diff`,
+        conflict: `suggestions/${UI}.conflict`,
+      },
+    ])
+    expect(plan.scaffold.merged).toEqual([])
     expect(plan.scaffold.added).toEqual([{ path: EXTRA }])
     expect(apply(t, plan).exitCode).toBe(0)
     // The release's line and the app's edit, both.
     expect(read(t, `${PKG}/src/server.ts`)).toBe(
       "export const ordersServer = { id: 'orders' }\nexport const total = 2\nexport const f1 = 1\nexport const f2 = 2\nexport const f3 = 3\nexport const f4 = 4\nexport const f5 = 5\nexport const f6 = 6\nexport const f7 = 7\nexport const f8 = 8\nexport const tax = 0.2\n"
     )
-    expect(read(t, UI)).toContain('export const mine = true')
+    expect(read(t, UI)).toBe(
+      "// The My App orders pages.\nexport const ordersUi = { id: 'orders' }\nexport const mine = true\n"
+    )
     expect(read(t, EXTRA)).toBe('export const extra = 1\n')
-    const row = JSON.parse(read(t, LOCK_FILE)).plugins.orders
-    expect(row.version).toBe('1.0.1')
-    expect(Object.keys(row.scaffold).sort()).toEqual([EXTRA, UI].sort())
+    // The app's edited UI was read against the base release rendered; nothing is recorded.
+    expect(() => read(t, '.rocketflare.lock.json')).toThrow()
     // The edit is reported, not a failure.
     const verified = verifyTree(t.root)
     expect(verified.exitCode).toBe(0)
@@ -466,12 +479,14 @@ describe('plugin upgrade (a package)', () => {
     expect(surface.history).toHaveLength(1)
     commit(t, 'upgrade')
 
-    // A 1.0.2 that rewrites the edited line: not refused. Both changed the line, so the app's
-    // file is held (planned, not applied).
+    // A 1.0.2 that rewrites the edited line: not refused. Both changed the line, so the file is
+    // a conflict to resolve (planned, not applied).
     const broken = unchanged(t, () => planUp(t, '1.0.2'))
     expect(broken.status).toBe('plan')
-    expect(broken.package.held.map((h: any) => h.path)).toEqual([`${PKG}/src/server.ts`])
-    expect(broken.held).toEqual({ [`${PKG}/src/server.ts`]: { base: '1.0.1', reason: '' } })
+    expect(broken.package.conflicts).toMatchObject([
+      { path: `${PKG}/src/server.ts`, kind: 'conflict', base: '1.0.1' },
+    ])
+    expect(broken.held).toBeUndefined()
 
     // Remove: refused while the plugin's folder holds a file the app changed, unless acknowledged.
     // The edited engine file goes with its package (git keeps it).
@@ -492,7 +507,6 @@ describe('plugin upgrade (a package)', () => {
         ...[...Object.keys(V101), 'release.json'].map(f => `D\t${PKG}/${f}`),
         ...[
           '.rocketflare.json',
-          LOCK_FILE,
           'apps/web/package.json',
           'apps/web/src/plugins/schema.ts',
           'apps/web/src/plugins/server.ts',
@@ -512,7 +526,6 @@ describe('plugin upgrade (a package)', () => {
       'packages/shared/package.json',
     ])
       expect(read(t, f), f).toBe(read(fresh, f))
-    expect(JSON.parse(read(t, LOCK_FILE)).plugins).toBeUndefined()
     const raw = JSON.parse(read(t, '.rocketflare.json'))
     expect(raw.surfaces).toEqual([])
   })
@@ -530,15 +543,131 @@ describe('plugin upgrade (a package)', () => {
     expect(verifyTree(t.root).status).toBe('clean')
   })
 
-  it('an installed package the app edited is not refused: the edit is merged, or held', () => {
+  it('an installed package the app edited is not refused: the edit is merged, or a conflict', () => {
     const t = installed()
     t.write(`${PKG}/src/server.ts`, 'export const edited = 1\n')
     commit(t, 'edit')
     const plan = unchanged(t, () => planUp(t, '1.0.1'))
     expect(plan.refusals).toEqual([])
-    expect(plan.package.held.map((h: any) => h.path)).toEqual([`${PKG}/src/server.ts`])
-    expect(plan.writes.map((w: any) => w.path)).not.toContain(`${PKG}/src/server.ts`)
-    expect(renderPackagePlan(plan).join('\n')).toContain('Held (conflict')
+    expect(plan.package.conflicts.map((c: any) => [c.path, c.kind])).toEqual([
+      [`${PKG}/src/server.ts`, 'conflict'],
+    ])
+    // Written with its markers, as git writes a conflicted file.
+    expect(plan.writes.map((w: any) => w.path)).toContain(`${PKG}/src/server.ts`)
+    const text = renderPackagePlan(plan).join('\n')
+    expect(text).toContain('Conflicts (resolve before the gate)')
+    expect(text).toContain('written with its conflict markers (merged from 1.0.0)')
+    expect(apply(t, plan).exitCode).toBe(0)
+    expect(read(t, `${PKG}/src/server.ts`)).toMatch(/^<<<<<<< this app\n/)
+    // kit:verify fails until it is resolved: no state.json here, so every edited file is read.
+    const verified = verifyTree(t.root)
+    expect(verified.exitCode).toBe(1)
+    expect(verified.conflictMarkers?.map(m => m.path)).toEqual([`${PKG}/src/server.ts`])
+  })
+})
+
+/**
+ * The scaffold the app changed, merged by the kit's rule (`mergeOrKeep`): base the installed
+ * release's file rendered, the app's file, the target's rendered. A second repository whose scaffold
+ * file is long enough for edits apart from each other.
+ */
+describe('plugin upgrade: the scaffold the app changed, merged three ways', () => {
+  const lines = (n: number, edit: Record<number, string> = {}) =>
+    `${Array.from({ length: n }, (_, k) => edit[k] ?? `export const line${k} = ${k}`).join('\n')}\n`
+  let wide: PluginRepo
+  beforeAll(() => {
+    wide = pluginRepo()
+    wide.publish('1.0.0', release('1.0.0', { [`scaffold/${UI}`]: lines(12) }))
+    wide.publish(
+      '1.1.0',
+      release('1.1.0', { [`scaffold/${UI}`]: lines(12, { 10: 'export const line10 = 100' }) })
+    )
+    made.push(wide.root)
+  })
+  function installedWide(edit: Record<number, string>): SealedTree {
+    const t = app()
+    expect(apply(t, planAdd(t, '1.0.0', {}, wide)).exitCode).toBe(0)
+    commit(t, 'add orders')
+    t.write(UI, lines(12, edit))
+    commit(t, 'edit the scaffold')
+    return t
+  }
+
+  it('writes a clean merge and lists it, with the release’s diff', () => {
+    const t = installedWide({ 1: 'export const line1 = 11' })
+    const plan = unchanged(t, () => planUp(t, '1.1.0', wide))
+    expect(plan.refusals).toEqual([])
+    expect(plan.scaffold.merged).toEqual([
+      { path: UI, base: '1.0.0', diff: `diffs/scaffold/${UI}.diff` },
+    ])
+    expect(plan.scaffold.suggestions).toEqual([])
+    expect(plan.scaffold.replaced).toEqual([])
+    expect(plan.diffs.map((d: any) => d.path)).toContain(`diffs/scaffold/${UI}.diff`)
+    expect(renderPackagePlan(plan).join('\n')).toContain(
+      'Scaffold you changed, merged with the release’s change'
+    )
+    expect(apply(t, plan).exitCode).toBe(0)
+    // Both: the app's line and the release's.
+    expect(read(t, UI)).toBe(
+      lines(12, { 1: 'export const line1 = 11', 10: 'export const line10 = 100' })
+    )
+  })
+
+  it('merges from the app’s own package copy when the installed release cannot be fetched', () => {
+    const t = installedWide({ 1: 'export const line1 = 11' })
+    const installed = installedPackage(t.root, ID)
+    if ('error' in installed) throw new Error(installed.error)
+    const plan = unchanged(t, () =>
+      planPackageUpgrade({
+        root: t.root,
+        id: ID,
+        installed,
+        target: fetch(t, '1.1.0', wide),
+        names,
+        format: identityFormatter,
+        kitManifest: JSON.parse(read(t, '.rocketflare.json')),
+        today: TODAY,
+        source: { repo: wide.root, commit: null },
+      })
+    )
+    expect(plan.scaffold.merged.map((f: any) => f.path)).toEqual([UI])
+  })
+
+  it('keeps the app’s file and offers the change when both changed the same line', () => {
+    const t = installedWide({ 10: 'export const line10 = 7' })
+    const plan = unchanged(t, () => planUp(t, '1.1.0', wide))
+    expect(plan.scaffold.merged).toEqual([])
+    expect(plan.scaffold.suggestions).toEqual([
+      {
+        path: UI,
+        base: '1.0.0',
+        why: 'both changed the same lines',
+        diff: `suggestions/${UI}.diff`,
+        conflict: `suggestions/${UI}.conflict`,
+      },
+    ])
+    const conflict = plan.diffs.find((d: any) => d.path === `suggestions/${UI}.conflict`)
+    expect(Buffer.from(conflict.bytes).toString('utf8')).toContain('<<<<<<< this app')
+    expect(plan.writes.some((w: any) => w.path === UI)).toBe(false)
+    expect(apply(t, plan).exitCode).toBe(0)
+    expect(read(t, UI)).toBe(lines(12, { 10: 'export const line10 = 7' }))
+  })
+
+  it('keeps the app’s file when a clean merge places a declaration twice (mergeBreaks)', () => {
+    // The app adds a declaration near the top; the release adds the same one near the bottom.
+    const twice = 'export const extraLine = 1'
+    const t = installedWide({ 1: `export const line1 = 1\n${twice}` })
+    wide.publish(
+      '1.2.0',
+      release('1.2.0', {
+        [`scaffold/${UI}`]: lines(12, { 10: `export const line10 = 10\n${twice}` }),
+      })
+    )
+    const plan = unchanged(t, () => planUp(t, '1.2.0', wide))
+    expect(plan.scaffold.merged).toEqual([])
+    expect(plan.scaffold.suggestions).toHaveLength(1)
+    expect(plan.scaffold.suggestions[0].why).toContain('the same block placed twice')
+    expect(plan.writes.some((w: any) => w.path === UI)).toBe(false)
   })
 })
 
@@ -561,10 +690,10 @@ describe('plugin upgrade (a package) merges what the app edited', () => {
     const text = read(t, SERVER_FILE)
     expect(text).toContain('f2 = 20\n')
     expect(text).toContain('tax = 0.2\n')
-    expect(JSON.parse(read(t, LOCK_FILE)).held).toBeUndefined()
+    expect(plan.package.conflicts).toEqual([])
   })
 
-  it('a held file is offered every change it missed, and its record goes once it takes cleanly', () => {
+  it('a conflict is resolved in the upgrade; the next one merges from the release taken', () => {
     const own = pluginRepo()
     made.push(own.root)
     own.publish('1.0.0', V100)
@@ -583,15 +712,6 @@ describe('plugin upgrade (a package) merges what the app edited', () => {
         ['f8 = 8', 'f8 = 80'],
       ])
     )
-    own.publish(
-      '1.0.3',
-      at('1.0.3', [
-        ['total = 1', 'total = 10'],
-        ['f6 = 6', 'f6 = 60'],
-        ['f8 = 8', 'f8 = 80'],
-        ['f4 = 4', 'f4 = 40'],
-      ])
-    )
     const t = app()
     const added = planPackageAdd({
       root: t.root,
@@ -606,44 +726,38 @@ describe('plugin upgrade (a package) merges what the app edited', () => {
     t.write(SERVER_FILE, read(t, SERVER_FILE).replace('total = 1', 'total = 3'))
     commit(t, 'edit total')
 
-    // 1.0.1: both change total. Held from 1.0.0; f6 = 60 is missed with it.
+    // 1.0.1: both change total. The file is written with its markers, f6 = 60 merged in.
     const first = unchanged(t, () => planUp(t, '1.0.1', own))
-    expect(first.package.held.map((h: any) => h.path)).toEqual([SERVER_FILE])
+    expect(first.package.conflicts).toMatchObject([
+      { path: SERVER_FILE, kind: 'conflict', base: '1.0.0' },
+    ])
     expect(apply(t, first).exitCode).toBe(0)
-    expect(JSON.parse(read(t, LOCK_FILE)).held).toEqual({
-      [SERVER_FILE]: { base: '1.0.0', reason: '' },
-    })
-    expect(read(t, SERVER_FILE)).toContain('f6 = 6\n')
-    commit(t, 'upgrade to 1.0.1')
+    const marked = read(t, SERVER_FILE)
+    expect(marked).toContain('<<<<<<< this app\nexport const total = 3\n')
+    expect(marked).toContain('export const total = 10\n>>>>>>> release 1.0.1\n')
+    expect(marked).toContain('f6 = 60\n')
+    // Resolved: the app keeps its total.
+    t.write(
+      SERVER_FILE,
+      marked.replace(/<<<<<<< this app\n([^\n]*\n)=======\n[^\n]*\n>>>>>>> release 1\.0\.1\n/, '$1')
+    )
+    commit(t, 'upgrade to 1.0.1, total kept')
 
-    // 1.0.2: merged from the recorded 1.0.0, still a conflict, and f6 = 60 offered again.
+    // 1.0.2 merges from 1.0.1, the release taken: no conflict, and the app's total stays.
     const second = unchanged(t, () => planUp(t, '1.0.2', own))
-    expect(second.package.held[0]).toMatchObject({ path: SERVER_FILE, base: '1.0.0' })
-    const conflict = second.diffs.find((d: any) => d.path === second.package.held[0].conflict)
-    expect(conflict.bytes.toString('utf8')).toContain('f6 = 60\n')
+    expect(second.package.conflicts).toEqual([])
+    expect(second.package.merged).toEqual([{ path: SERVER_FILE, base: '1.0.1' }])
     expect(apply(t, second).exitCode).toBe(0)
-    commit(t, 'upgrade to 1.0.2')
-
-    // The app takes the release's total; 1.0.3 then merges cleanly from 1.0.0, every missed
-    // change with it, and the record goes.
-    t.write(SERVER_FILE, read(t, SERVER_FILE).replace('total = 3', 'total = 10'))
-    commit(t, 'take total')
-    const third = unchanged(t, () => planUp(t, '1.0.3', own))
-    expect(third.package.held).toEqual([])
-    expect(apply(t, third).exitCode).toBe(0)
     const text = read(t, SERVER_FILE)
-    for (const line of ['total = 10\n', 'f4 = 40\n', 'f6 = 60\n', 'f8 = 80\n'])
-      expect(text).toContain(line)
-    expect(JSON.parse(read(t, LOCK_FILE)).held).toBeUndefined()
+    for (const line of ['total = 3\n', 'f6 = 60\n', 'f8 = 80\n']) expect(text).toContain(line)
   })
 
-  it('a run killed between two writes: the lock untouched, git undoes it', () => {
+  it('a run killed between two writes: git undoes it', () => {
     const t = installed()
     t.write(SERVER_FILE, read(t, SERVER_FILE).replace('f2 = 2', 'f2 = 20'))
     commit(t, 'edit f2')
     const plan = unchanged(t, () => planUp(t, '1.0.1'))
     const before = snapshot(t.root)
-    const lockBefore = read(t, LOCK_FILE)
     expect(() =>
       apply(t, plan, {
         afterWrite: i => {
@@ -651,7 +765,6 @@ describe('plugin upgrade (a package) merges what the app edited', () => {
         },
       })
     ).toThrow('killed')
-    expect(read(t, LOCK_FILE)).toBe(lockBefore)
     t.git('checkout', '--', '.')
     t.git('clean', '-fd')
     expect(snapshot(t.root)).toEqual(before)
@@ -686,16 +799,13 @@ describe('plugin remove (a package)', () => {
 describe('plugin remove (a package converted in place, recorded in the sidecar)', () => {
   const SIDECAR = '.rocketflare.local.json'
   /**
-   * What `plugin convert` leaves: no lock row (nothing was installed from a release), the scaffold
+   * What `plugin convert` leaves: the scaffold
    * in the app byte for byte as the package's `scaffold/` copy, and, for a `--local` tree plugin,
    * the surface in the sidecar rather than `.rocketflare.json`.
    */
   function converted(): SealedTree {
     const t = installed()
     t.write(UI, read(t, `${PKG}/scaffold/${UI}`))
-    const lock = JSON.parse(read(t, LOCK_FILE))
-    delete lock.plugins
-    t.write(LOCK_FILE, `${JSON.stringify(lock, null, 2)}\n`)
     const raw = JSON.parse(read(t, '.rocketflare.json'))
     const surface = raw.surfaces.find((s: { id: string }) => s.id === ID)
     raw.surfaces = raw.surfaces.filter((s: { id: string }) => s.id !== ID)
@@ -739,34 +849,6 @@ describe('plugin remove (a package converted in place, recorded in the sidecar)'
     const plan = unchanged(t, () => planConverted(t))
     expect(plan.refusals[0].code).toBe('app-files')
     expect(plan.refusals[0].details).toEqual([UI])
-  })
-})
-
-describe('plugin remove (the kit’s own plugin package)', () => {
-  /**
-   * The vendored example is sealed by the kit's release manifest: its lock entry is a kit package
-   * row and its scaffold sits in the kit's scaffold half, with no plugin row. Remove reads its
-   * scaffold as born from there and drops both, so `kit:verify` and an upgrade forget it.
-   */
-  it('deletes its scaffold as born and drops its package row and scaffold from the lock', () => {
-    const t = installed()
-    const lock = JSON.parse(read(t, LOCK_FILE))
-    const row = lock.plugins[ID]
-    lock.packages = { ...lock.packages, [`plugin-${ID}`]: { shipped: row.shipped } }
-    lock.scaffold = { ...lock.scaffold, ...row.scaffold }
-    delete lock.plugins
-    t.write(LOCK_FILE, `${JSON.stringify(lock, null, 2)}\n`)
-    commit(t, 'kit-sealed')
-    const plan = unchanged(t, () => planRemove(t))
-    expect(plan.refusals).toEqual([])
-    expect(plan.scaffold.removed.map((r: { path: string }) => r.path).sort()).toEqual(
-      Object.keys(row.scaffold).sort()
-    )
-    expect(apply(t, plan).exitCode).toBe(0)
-    const after = JSON.parse(read(t, LOCK_FILE))
-    expect(after.packages[`plugin-${ID}`]).toBeUndefined()
-    expect(Object.keys(after.scaffold).filter(k => k in row.scaffold)).toEqual([])
-    expect(after.plugins).toBeUndefined()
   })
 })
 
@@ -959,11 +1041,12 @@ describe('plugin export and check (a package)', () => {
     const checked = exportPackage(dir, { uses: {}, write: false, lister: 'walk' })
     expect(checked.changed).toContain('plugin.json')
     expect(snapshot(dir)).toEqual(before)
-    // Installed, the lock row matching its release.json is part of check.
-    const row = JSON.parse(read(t, LOCK_FILE))
-    row.plugins.orders.version = '9.9.9'
-    t.write(LOCK_FILE, `${JSON.stringify(row, null, 2)}\n`)
-    expect(packageFindings(t.root, ID).map(f => f.key)).toEqual([`${ID}:package-lock`])
+    // Installed, a release.json of its package's own version is part of check.
+    expect(packageFindings(t.root, ID)).toEqual([])
+    const own = JSON.parse(read(t, `${PKG}/release.json`))
+    own.plugin.version = '9.9.9'
+    t.write(`${PKG}/release.json`, `${JSON.stringify(own, null, 2)}\n`)
+    expect(packageFindings(t.root, ID).map(f => f.key)).toEqual([`${ID}:package-release`])
   })
 
   it('export lists no release note in release.json, so editing a note changes no digest', () => {

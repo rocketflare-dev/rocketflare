@@ -1,5 +1,5 @@
 /**
- * A small tree shaped like a copy of the kit, for the release manifest, lock and `kit:verify`
+ * A small tree shaped like a copy of the kit, for the release manifest and `kit:verify`
  * tests: two sealed packages (`kit-alpha` and `kit-tools`, which carries the manifest), a scaffold
  * file, a migration, a `pnpm-lock.yaml` and a `.rocketflare.json`. `sealedTree()` writes it to a
  * fresh temporary folder, writes the release manifest the kit would ship for it, and (unless
@@ -10,11 +10,8 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import {
-  bornLock,
   buildReleaseManifest,
-  formatLock,
   formatReleaseManifest,
-  LOCK_FILE,
   RELEASE_MANIFEST,
 } from '../../../src/upgrade/release-manifest.mjs'
 
@@ -84,15 +81,13 @@ export interface SealedTree {
 }
 
 /**
- * A fresh tree. `app` null makes it the kit repository (no lock); otherwise a renamed copy with
- * its lock. `files` are written with the
- * rest (and replace a file of the same name).
+ * A fresh tree. `app` null makes it the kit repository; otherwise a renamed copy. `files` are
+ * written with the rest (and replace a file of the same name).
  */
 export function sealedTree(
   options: {
     git?: boolean
     app?: { slug: string } | null
-    lock?: boolean
     /** More files, written before the manifest: they are part of the release when in a package. */
     files?: Record<string, string | Buffer>
   } = {}
@@ -137,9 +132,6 @@ export function sealedTree(
   )
   if (options.git !== false) git('init', '-q', '-b', 'main')
   write(RELEASE_MANIFEST, formatReleaseManifest(buildReleaseManifest(root)))
-  if (app && options.lock !== false && options.git !== false) {
-    write(LOCK_FILE, formatLock(bornLock(root)))
-  }
   if (options.git !== false) {
     git('add', '-A')
     git('commit', '-q', '-m', 'born')

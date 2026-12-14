@@ -8,6 +8,8 @@
  * `frame-ancestors 'self'`, on the 304 as well), an avatar is inline but never framable, and
  * nothing else on this origin is either.
  */
+
+import { activityEvents, files, pendingUploads, users } from '@kit-app/db/schema'
 import { uploadResponseSchema } from '@rocketflare/kit-contracts/files'
 import {
   createTestEnv,
@@ -26,7 +28,6 @@ import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { directUpload, type TestUploadFile } from '@rocketflare/kit-testkit/internal/uploads'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { activityEvents, files, pendingUploads, users } from '@/db/schema'
 
 const db = setupTestDatabase()
 

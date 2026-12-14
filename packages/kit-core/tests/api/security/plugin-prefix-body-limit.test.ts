@@ -9,8 +9,8 @@ import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { describe, expect, it, vi } from 'vitest'
 import { MAX_JSON_BODY_BYTES } from '../../../src/http/middleware/body-limit'
 
-vi.mock('@/plugins/server', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/plugins/server')>()
+vi.mock('@kit-app/plugins/server', async importOriginal => {
+  const actual = await importOriginal<typeof import('@kit-app/plugins/server')>()
   const { Hono } = await import('hono')
   const router = new Hono()
   router.post('/*', c => c.json({ ok: true }))

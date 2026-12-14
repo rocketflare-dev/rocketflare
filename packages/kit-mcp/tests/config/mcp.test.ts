@@ -3,6 +3,7 @@
  * policy, which tools each exposure mode lets a client see, and the answer cap.
  */
 
+import { loadConfig } from '@kit-app/config'
 import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import {
   assertNoReservedPluginPaths,
@@ -13,7 +14,6 @@ import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/inte
 import { KIT_NAME } from '@rocketflare/kit-testkit/fixtures/kit-name'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { loadConfig } from '@/config'
 import { exposedOverMcp, mayConnect } from '../../src/internal/settings'
 import { mcpResourceMetadataUrl, mcpResourceUrl } from '../../src/internal/tokens'
 import { capResult, mcpInstructions, untrustedNotice } from '../../src/server'

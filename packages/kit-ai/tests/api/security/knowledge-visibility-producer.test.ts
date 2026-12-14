@@ -8,6 +8,9 @@
  * documents every member can open.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { groupMembers, groups, groupTypes } from '@kit-app/db/schema'
+import { contracts } from '@kit-app/shared/contracts'
 import { entityCardSchema } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import { PUBLIC_ACTOR } from '@rocketflare/kit-core/permissions/internal/actor'
@@ -32,12 +35,9 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/knowledge-facts'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { contracts } from '@rocketflare/shared/contracts'
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { loadConfig } from '@/config'
-import { groupMembers, groups, groupTypes } from '@/db/schema'
 import { ingestText } from '../../../src/knowledge/documents/ingest'
 import {
   extractDocumentFacts,

@@ -6,6 +6,10 @@
  * matches. A core, tenant-wide document still adds them.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { domainSettings } from '@kit-app/db/schema'
+import type { AnyServerPlugin } from '@kit-app/plugins/server'
+import { contracts } from '@kit-app/shared/contracts'
 import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
@@ -22,13 +26,9 @@ import { useKnowledgeEntityTypes } from '@rocketflare/kit-testkit/fixtures/knowl
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
-import { contracts } from '@rocketflare/shared/contracts'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { loadConfig } from '@/config'
-import { domainSettings } from '@/db/schema'
-import type { AnyServerPlugin } from '@/plugins/server'
 import { ingestText } from '../../../src/knowledge/documents/ingest'
 import { extractDocumentFacts } from '../../../src/knowledge/facts/internal/extract'
 import { lookupFacts } from '../../../src/knowledge/facts/internal/lookup'

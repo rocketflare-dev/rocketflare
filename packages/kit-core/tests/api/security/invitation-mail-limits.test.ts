@@ -3,6 +3,7 @@
  * one person and one tenant may queue per UTC day. The per-person count spans tenants.
  */
 
+import { teamInvitations } from '@kit-app/db/schema'
 import {
   createTestEnv,
   stubs,
@@ -19,7 +20,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { teamInvitations } from '@/db/schema'
 
 const db = setupTestDatabase()
 const newEmail = () => `mail_${uniqueId().toLowerCase()}@example.test`

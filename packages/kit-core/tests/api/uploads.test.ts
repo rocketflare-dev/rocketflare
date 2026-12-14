@@ -18,6 +18,17 @@
  *     upload, `prepare` then `confirm`, its `contentTypes` 415, no `fields` without a schema; no
  *     URL for a key that already holds an object.
  */
+
+import {
+  domainGrants,
+  domainSettings,
+  groupMembers,
+  groups,
+  groupTypes,
+  pendingUploads,
+  users,
+} from '@kit-app/db/schema'
+import type { AnyServerPlugin } from '@kit-app/plugins/server'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import { presignUrl } from '@rocketflare/kit-platform-cloudflare/internal/sigv4'
 import {
@@ -49,16 +60,6 @@ import {
 import { and, eq, isNotNull } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import {
-  domainGrants,
-  domainSettings,
-  groupMembers,
-  groups,
-  groupTypes,
-  pendingUploads,
-  users,
-} from '@/db/schema'
-import type { AnyServerPlugin } from '@/plugins/server'
 import {
   MAX_WORKER_UPLOAD_BYTES,
   prunePendingUploads,

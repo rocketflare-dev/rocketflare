@@ -240,7 +240,7 @@ describe('ci:local --failed', () => {
       )
     }
     expect(rerunSteps(job('exit')).find(s => s.seedRecord)?.run).toBe(
-      'TEST_KIT_PACKAGES=all TEST_FILES_FROM="$RUNNER_TEMP/copy-tests.txt" pnpm gate --failed test'
+      'TEST_KIT_PACKAGES=all pnpm gate --failed test'
     )
   })
 
@@ -378,6 +378,9 @@ describe('a release runs the plugins job before the tag', () => {
     expect(runPluginsGate({ root: REPO_ROOT, dryRun: true, run: never })).toMatchObject({
       ok: true,
     })
+    const skipped = runPluginsGate({ root: REPO_ROOT, skip: 'upgrade rehearsal', run: never })
+    expect(skipped.ok).toBe(true)
+    expect(skipped.lines[0]).toMatch(/^⚠ --skip-plugins-gate: .*\(upgrade rehearsal\)/)
     const dir = kitDir()
     try {
       const r = runPluginsGate({ root: dir, run: never })

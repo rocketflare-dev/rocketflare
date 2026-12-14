@@ -6,6 +6,7 @@
  * the values are what a plugin route would read and send.
  */
 
+import { loadConfig } from '@kit-app/config'
 import { requestCtx } from '@rocketflare/kit-sdk/http'
 import {
   bearerHeader,
@@ -23,7 +24,6 @@ import {
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
 import { authMiddleware } from '../../src/http/middleware/auth'
 import { configMiddleware } from '../../src/http/middleware/config'
 import { errorHandler } from '../../src/http/middleware/error-handler'

@@ -29,9 +29,9 @@ A unit's throw rolls the ending back. The kit's MCP unit revokes any connection 
 
 ## How to apply
 
-- If `apps/web/src/api/routes/admin.ts` is the kit's, `pnpm kit:upgrade` replaces it. If the app changed it, pass `units: unitsOf(c)` to `leaveSupportAs` and `setGlobalAdminAs`, as the block route does for `setUserBlockedAs`.
-- Any other call the app makes to `leaveSupportAs`, `setGlobalAdminAs` or `endSupportMemberships`: pass the app's units (`unitsOf(c)`, `ctx.units`, `kit.units`).
-- An app calling the kit-internal `leaveSupport` or `setGlobalAdmin`: move to the new input shape.
+- If `apps/web/src/api/routes/admin.ts` is the kit's, `pnpm kit:upgrade` replaces it. If the app changed it, pass `units: unitsOf(c)` to `leaveSupportAs` and `setGlobalAdminAs`, as the block route does for `setUserBlockedAs`. <!-- applies: edited apps/web/src/api/routes/admin.ts -->
+- Any other call the app makes to `leaveSupportAs`, `setGlobalAdminAs` or `endSupportMemberships`: pass the app's units (`unitsOf(c)`, `ctx.units`, `kit.units`). <!-- applies: grep **/*.ts* \b(leaveSupportAs|setGlobalAdminAs|endSupportMemberships)\( -->
+- An app calling the kit-internal `leaveSupport` or `setGlobalAdmin`: move to the new input shape. <!-- applies: grep **/*.ts* \b(leaveSupport|setGlobalAdmin)\( -->
 
 ## Conflicts to expect
 

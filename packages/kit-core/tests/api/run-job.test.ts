@@ -5,6 +5,9 @@
  * has none; a relay that fails is a retry with the usual backoff. `relayScheduled` is the cron
  * entry's half of the same choice.
  */
+
+import { loadConfig } from '@kit-app/config'
+import { kit } from '@kit-app/kit'
 import { buildKitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
@@ -13,8 +16,6 @@ import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { loadConfig } from '@/config'
-import { kit } from '@/kit'
 import {
   backoffSeconds,
   type JobsConsumerDeps,

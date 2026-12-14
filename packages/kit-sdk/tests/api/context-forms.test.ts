@@ -9,11 +9,11 @@
  * - `toolCtx` hands a tool the run's `platform`, so `searchKnowledge(ctx, …)` runs from a tool.
  */
 
+import * as schema from '@kit-app/db/schema'
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { makeAgentToolContext, makeJobCtx, makeToolCtx } from '@rocketflare/kit-testkit/unit'
 import { describe, expect, it } from 'vitest'
-import * as schema from '@/db/schema'
 import { listAgents, listBindableAgents, toolCtx } from '../../src/ai'
 import { allTables } from '../../src/db'
 import { searchKnowledge } from '../../src/knowledge'

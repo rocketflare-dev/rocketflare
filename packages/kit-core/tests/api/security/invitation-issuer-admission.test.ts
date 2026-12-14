@@ -5,6 +5,10 @@
  * every tenant, in the block's transaction.
  */
 
+import { loadConfig } from '@kit-app/config'
+import type { InvitationRole, User } from '@kit-app/db/schema'
+import { teamInvitations, tenantUsers, users } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import {
   createTestEnv,
   RecordingQueue,
@@ -19,10 +23,6 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { and, eq, isNull } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import type { InvitationRole, User } from '@/db/schema'
-import { teamInvitations, tenantUsers, users } from '@/db/schema'
-import { kit } from '@/kit'
 import { setUserBlocked } from '../../../src/admin/internal/admin'
 import { admitUser } from '../../../src/identity/admission'
 import { createInvitation } from '../../../src/org/invitations'

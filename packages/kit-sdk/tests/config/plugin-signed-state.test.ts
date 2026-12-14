@@ -8,10 +8,10 @@
  * and a core test must not borrow a plugin's — and the prefix rule by `packages/kit-testkit/checks/config/plugins.test.ts`.
  */
 
+import { loadConfig } from '@kit-app/config'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { signState, verifyState } from '@rocketflare/kit-sdk/secrets'
 import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
 
 describe('signState / verifyState', () => {
   const config = loadConfig(createTestEnv())

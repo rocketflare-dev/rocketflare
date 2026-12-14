@@ -6,6 +6,8 @@
  * before the stream (503 `ai_not_configured`, `reason: 'unpriced_model'`), even when the
  * deployment sets no cap of its own. Without the unit's cap, the same turn runs.
  */
+
+import { agentModels } from '@kit-app/db/schema'
 import {
   createTestEnv,
   createTestSession,
@@ -16,12 +18,11 @@ import {
   setupTestDatabase,
 } from '@rocketflare/kit-testkit/integration'
 import { describe, expect, it, vi } from 'vitest'
-import { agentModels } from '@/db/schema'
 
 const UNPRICED = '@cf/example-vendor/unpriced-chat-model'
 
-vi.mock('@/plugins/server', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/plugins/server')>()
+vi.mock('@kit-app/plugins/server', async importOriginal => {
+  const actual = await importOriginal<typeof import('@kit-app/plugins/server')>()
   const api = {
     ...(await import('@rocketflare/kit-sdk/http')),
     ...(await import('@rocketflare/kit-sdk/chat')),

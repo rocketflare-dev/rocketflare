@@ -1,0 +1,19 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "types": ["vite/client", "node", "../../packages/kit-platform-cloudflare/worker-runtime.d.ts"],
+    "paths": {
+      "@kit-app/shared/*": ["../../packages/kit-testkit/kit-app/shared/*"],
+      "@kit-app/*": ["../../packages/kit-testkit/kit-app/web/src/*"]
+    }
+  },
+  "include": [
+    "../../packages/kit-testkit/kit-app/**/*",
+    "../../packages/kit-*/tests/api/**/*",
+    "../../packages/kit-*/tests/ui/**/*",
+    "../../packages/kit-*/tests/config/**/*",
+    "../../packages/kit-*/tests/cli/**/*"
+  ],
+  "exclude": ["dist", "node_modules", ".wrangler"]
+}

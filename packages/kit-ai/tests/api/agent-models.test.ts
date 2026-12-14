@@ -7,6 +7,7 @@
  * 401 anon; a body that sets nothing is 400.
  */
 
+import { loadConfig } from '@kit-app/config'
 import {
   agentModelAssignmentSchema,
   agentModelsListResponseSchema,
@@ -28,7 +29,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
 import { resolveChat } from '../../src/models/internal/resolve'
 import { CORE_PROMPT_REGISTRY } from '../../src/prompts/internal/registry'
 

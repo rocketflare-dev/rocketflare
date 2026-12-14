@@ -99,7 +99,6 @@ import {
   exportCommand,
   exportPackage,
   fetchPackageRelease,
-  heldReleaseEntry,
   installedPackage,
   isPackageSource,
   isPackageSurface,
@@ -226,13 +225,13 @@ export const USAGE = `usage: node packages/kit-tools/bin/plugin.mjs <command> [o
     --to <ref> / --apply / --no-fetch / --allow-dirty
 
                           A plugin package: each package file merged with the app's edits (a
-                          conflict keeps the app's file, held in the lock), the scaffold by the
+                          text conflict written with its markers, to resolve), the scaffold by the
                           kit's rule (untouched → replaced, changed → left with the diff,
                           deleted → stays deleted, new → added)
 
   remove <id>             uninstall: delete its directories, its barrel lines and its surface.
                           A plugin package: its package, its scaffold files still as born, barrel
-                          lines, dependency, surface and lock row; refused while the plugin's
+                          lines, dependency and surface; refused while the plugin's
                           folders hold files you changed or added, or when it is the app's own,
                           unless --force-app-owned
     --apply / --allow-dirty
@@ -973,7 +972,7 @@ function cmdCheck(args, host) {
     }
     anchors.push({ surface: s, source: anchorSource, manifest: anchor })
 
-    // A plugin package is held to the package rules, its lock row and its barrel lines. A plugin
+    // A plugin package is held to the package rules, its release manifest and its barrel lines. A plugin
     // copied into the tree (the shape before 1.0) is converted, not checked.
     if (!isPackageSurface(s)) {
       add('fail', `${id}:tree`, {
@@ -1466,7 +1465,7 @@ function cmdAddPackage(args, host, source) {
   if (args.local)
     stop(
       2,
-      'error: --local is for a plugin copied into the app; a plugin package is recorded in .rocketflare.json and its lock row in .rocketflare.lock'
+      'error: --local is for a plugin copied into the app; a plugin package is recorded in .rocketflare.json'
     )
   const at = path.resolve(source.origin, source.subdir ?? '')
   // The app's own package: never released (no release.json), or installed and recorded as the
@@ -1602,23 +1601,6 @@ function cmdUpgradePackage(args, host, surface) {
     surface.source?.commit && !local
       ? packageReleaseAt({ repo, subdir, ref: surface.source.commit, id, args }).release
       : null
-  // A file held at an earlier release is merged from that release, read from the mirror.
-  const heldReleases = new Map()
-  const heldBase = (version, rel) => {
-    if (local) return { error: `${id} comes from a local folder, which holds no earlier release` }
-    if (!heldReleases.has(version)) {
-      const m = ensureMirror(repo, pluginMirrorDir(repo), { fetch: false, cwd: REPO_ROOT, warn })
-      const at = m.releaseRef(id, version)
-      heldReleases.set(
-        version,
-        m.resolves(at)
-          ? packageReleaseAt({ repo, subdir, ref: version, id, args: { ...args, fetch: false } })
-              .release
-          : null
-      )
-    }
-    return heldReleaseEntry(heldReleases.get(version), id, version, rel)
-  }
   const actual = target.release.manifest
     ? withActualUses(
         target.release.pluginJson ?? {},
@@ -1635,7 +1617,6 @@ function cmdUpgradePackage(args, host, surface) {
     installed,
     target: target.release,
     base,
-    heldBase,
     scratch: path.join(work, 'merge'),
     names: host.names,
     format: packageFormatter(work),
@@ -1661,6 +1642,7 @@ function cmdRemovePackage(args, host, surface) {
     root: REPO_ROOT,
     id,
     surface,
+    names: host.names,
     format: packageFormatter(work),
     force: args.forceAppOwned,
     kitManifest: rawKitManifest(host),
@@ -1838,7 +1820,7 @@ function checkPackagePlugin(s, anchor, add, host, { typecheck = true } = {}) {
     })
   }
   // What the package's code imports, declared or not, compared by name with this kit's public API
-  // (the ledger, `docs/ledger/`); then its own typecheck, the proof that it builds against this kit.
+  // (the ledger, `packages/kit-tools/ledger/`); then its own typecheck, the proof that it builds against this kit.
   const actual = withActualUses(anchor, abs(packageDirOf(id)), id)
   if (actual.undeclared.length > 0)
     add('warn', `${id}:uses-undeclared`, {

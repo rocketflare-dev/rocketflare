@@ -3,7 +3,7 @@
  * registry does not know. The writes are proven on Postgres in `tests/api/seed-features.test.ts`.
  * And the order the units' seed hooks run in: each after the units it requires or depends on.
  */
-import { contracts } from '@rocketflare/shared/contracts'
+import { contracts } from '@kit-app/shared/contracts'
 import { describe, expect, it } from 'vitest'
 import {
   featureKey,

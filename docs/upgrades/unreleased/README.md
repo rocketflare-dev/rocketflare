@@ -37,9 +37,9 @@ None.
 
 ## `exports`: a change to a public export
 
-The kit's exports are ledgered (`docs/ledger/<package>.json`, `CONTRIBUTING.md` "The ledger"),
+The kit's exports are ledgered (`packages/kit-tools/ledger/<package>.json`, `CONTRIBUTING.md` "The ledger"),
 and `release-check --unreleased` (CI) and `pnpm kit:release` diff this tree's ledger against the
-one released at the last tag (`git show <tag>:docs/ledger/…`; nothing else is stored). Within a
+one released at the last tag (`git show <tag>:packages/kit-tools/ledger/…`; nothing else is stored). Within a
 major, a public row may be:
 
 - **added**: free, nothing to declare;
@@ -71,3 +71,57 @@ changed (with the refs that changed, resolved through their declarations, and ho
 a changed type) and newly deprecated. **The baseline**: the rule starts with the first release
 that ships a ledger (1.0.0). Against a tag with no ledger (every 0.x release) `--diff` says so and
 nothing is enforced, so the fragments written before it carry no `exports` and need none.
+
+## `<!-- applies: … -->`: a step only some apps take
+
+Most steps hold only for some apps ("An app that edited…", "Find every call to…"), and an app
+upgrading pays for each one an agent has to check. A "How to apply" step may end with one comment
+the upgrader evaluates against the app before it lists the step
+(`packages/kit-tools/src/upgrade/step-conditions.mjs` is the grammar):
+
+```markdown
+- Re-make the app's own `tone` in the new `theme` option.
+  <!-- applies: edited apps/web/src/ui/theme.css -->
+- The settings page shows the new notification switch. <!-- applies: info -->
+```
+
+| Condition | The step is the app's when |
+|---|---|
+| `always` | always: an item whatever its prose says |
+| `info` | never an item: listed once under "New in this release" |
+| `edited <path>` | a file the BASE RELEASE shipped the app differs in the app: changed (a kit package file byte for byte, any other rendered into the app's names), or deleted by the app; `<path>/` is a folder, any such file in it. A file the base release did not ship (the app's own, a later release's) never counts, nor one gone because the app removed the example or feature owning it (`pnpm examples remove`: the base's surface whose anchor the app lacks) |
+| `exists <path>` | the app has the file or folder |
+| `grep <glob> <regex>` | the app WROTE a match of `<regex>` under `<glob>`: in a file the base release did not ship, or in one it shipped, a match the base release's file (rendered) does not have as often. Untouched kit scaffold never counts (JavaScript, `m` flag; everything after the glob, so it may hold spaces but no `;` and no `-->`: write `\x3b`) |
+| `absent <glob> <regex>` | no file the app has under `<glob>` matches `<regex>`, whoever wrote it (also true when it has no file there): a step for an app that lacks something, e.g. `absent apps/web/vite.config.ts uiBuildReport\(` |
+
+`grep` and `absent` read what git lists in the app's tree (tracked, and new files it does not
+ignore) less `node_modules`, `.upgrade/`, `docs/upgrades/`, the lockfile, build output and the
+migrations' `meta/` snapshots (`NOT_OWN_CODE` in `upgrade-plan.mjs`); an installed plugin's files
+are the app's. One condition per step: two cases are two steps. A step whose condition is false
+is counted in one line ("Not applicable: …"), never an item; one with no comment is read as
+before (its prose and the files the upgrade took); an explicit condition, once true, beats the
+prose heuristics (an "An app that…" step naming only files the upgrade took is done). Done
+means the kit's file was written whole (replaced, added, or taken by `take-kit`): a file merged
+with the app's edit, a kept conflict or a suggestion keeps the step an item, and a step gated
+`edited <file>` is done only where the upgrade wrote the kit's file over that edit. The comment
+must end the step, on its last line or a line of its own.
+
+**`resolve: take-kit`**, after `edited` of one file, replaces "Conflicts to expect: take the
+kit's": where the app edited the file, the upgrade writes the release's file instead of merging
+the edit, saves the app's version to `.upgrade/<version>/released-edits/<path>`, and lists the
+step's text as the item, so write it as what to carry back:
+
+```markdown
+- Re-make the app's edit to the admission check as an `onAdmit` hook; the app's version is in
+  `released-edits/`. <!-- applies: edited packages/kit-core/src/identity/admission.ts; resolve: take-kit -->
+```
+
+The release keeps the comments when it folds the fragments. `release-check --unreleased` refuses
+a comment the upgrader cannot read (an unknown condition, a glob in a path, a regex that does not
+compile, `take-kit` without `edited` of a file, a comment not at the end of its step); a released
+note's malformed comment shows its step to every app, with a warning.
+
+To see what the pending fragments ask of an app, `node scripts/note-gates.mjs [--from <tag>]
+[--edit <path>]…` plans the upgrade from a renamed copy of the release at `<tag>` (1.5.0 by
+default), untouched and then with each `--edit` file changed, and prints the steps that would be
+items. An untouched app should see only the steps every app takes.

@@ -8,6 +8,8 @@
  * its guard are unit-tested in `tests/config/mcp-cimd.test.ts`.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { activityEvents, mcpGrants, mcpTokens, oauthRequests } from '@kit-app/db/schema'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestSession,
@@ -36,8 +38,6 @@ import {
 } from '@rocketflare/kit-testkit/internal/oauth'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import { activityEvents, mcpGrants, mcpTokens, oauthRequests } from '@/db/schema'
 import { listMcpConnections } from '../../src/connections'
 import { runPruneMcp } from '../../src/retention'
 

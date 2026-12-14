@@ -1,8 +1,9 @@
 # /rf-upgrade — carrying a diff over, per kind of file
 
 The detail behind step 4 of `SKILL.md`. Each kind of file here is scaffold the app has usually
-changed, so `pnpm kit:upgrade` left it alone and wrote the kit's diff under
-`.upgrade/<version>/diffs/`. Carrying it over the obvious way goes wrong quietly.
+changed, so `pnpm kit:upgrade` merged the kit's change into it (read the merge in `git diff`) or,
+where the merge conflicted, left it as it was with a `scaffold-suggestion` under
+`.upgrade/<version>/suggestions/`. Carrying a suggestion over the obvious way goes wrong quietly.
 
 A porting note reads the same way every time: `## What changed` (a summary sentence, one bullet
 per change), `## How to apply` (numbered, self-contained steps, top to bottom), `## Conflicts to
@@ -64,6 +65,7 @@ added** is the release's file now, and runs on its own trigger: read it in
 `.upgrade/<version>/tree/` with the person before `--apply`, and say what it will run and when (a
 `.claude/settings.json` hook at the next session, a workflow at the next push, a `package.json`
 script the next time its name is run; the report shows each changed command, old and new). One
-**left alone** keeps the app's: carry the kit's change over like any diff, and check the commands
+**merged** runs the merge of the app's file and the release's change: read the merge as you would
+a replaced file. One **left alone** keeps the app's: carry the kit's change over like any diff, and check the commands
 it names exist in this app (a kit hook calls a kit-tools bin; a kit workflow may call a kit-only
 script the rename removed).

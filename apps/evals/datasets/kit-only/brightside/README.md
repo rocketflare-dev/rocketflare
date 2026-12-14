@@ -5,7 +5,7 @@ A synthetic corpus for measuring knowledge retrieval, fact extraction and confli
 the real pipeline; the answer keys beside them say what a correct system retrieves, extracts and
 flags.
 
-**Kit-only.** `apps/evals/datasets/kit-only/**` is listed in `kitOnly` in `.rocketflare.json`:
+**Kit-only.** `apps/evals/datasets/kit-only/**` is listed in `kitOnly` in `packages/kit-tools/kit.json`:
 the rename deletes it when a copy is made. Never copy this corpus into an app's demo seed. Everything
 in it is fictional: people, companies, addresses, `.example` email domains and phone numbers from
 the 01632 960xxx drama range.

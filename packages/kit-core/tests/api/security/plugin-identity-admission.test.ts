@@ -4,6 +4,9 @@
  * organisation; it never gets a platform role and never holds an address it has not proved.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { oauthProviders, tenants, users } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { identityFor, type PluginSignInInput, provisionFor } from '@rocketflare/kit-sdk/identity'
 import { createTestTenant, createTestUser, uniqueId } from '@rocketflare/kit-testkit/fixtures/auth'
@@ -13,9 +16,6 @@ import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import { oauthProviders, tenants, users } from '@/db/schema'
-import { kit } from '@/kit'
 import { contractsMiddleware } from '../../../src/http/middleware/contracts'
 import { unitsMiddleware } from '../../../src/http/middleware/units'
 import { createRouter } from '../../../src/http/router'

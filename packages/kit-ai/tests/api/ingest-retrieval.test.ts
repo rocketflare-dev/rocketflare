@@ -8,6 +8,7 @@
  * get / delete (cascade, owner-or-admin); 401 anon; member 403 deleting another's.
  */
 
+import { loadConfig } from '@kit-app/config'
 import { documentSchema, searchResponseSchema } from '@rocketflare/kit-contracts/ai/embeddings'
 import { JobsQueueNotConfiguredError } from '@rocketflare/kit-core/jobs/internal/producer'
 import {
@@ -28,7 +29,6 @@ import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
 import { INLINE_CHUNK_LIMIT, ingestText } from '../../src/knowledge/documents/ingest'
 import { chunks, documents } from '../../src/schema'
 

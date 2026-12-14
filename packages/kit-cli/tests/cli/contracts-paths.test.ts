@@ -40,8 +40,8 @@ const { flag } = vi.hoisted(() => ({
   }),
 }))
 
-vi.mock('@rocketflare/shared/plugins', async importOriginal => {
-  const actual = await importOriginal<typeof import('@rocketflare/shared/plugins')>()
+vi.mock('@kit-app/shared/plugins', async importOriginal => {
+  const actual = await importOriginal<typeof import('@kit-app/shared/plugins')>()
   const fixture = {
     id: 'fixture-plugin',
     label: 'Fixture plugin (tests)',
@@ -52,8 +52,8 @@ vi.mock('@rocketflare/shared/plugins', async importOriginal => {
   return { ...actual, SHARED_PLUGINS: plugins, sharedPlugins: plugins }
 })
 
-vi.mock('@rocketflare/shared/app', async importOriginal => {
-  const actual = await importOriginal<typeof import('@rocketflare/shared/app')>()
+vi.mock('@kit-app/shared/app', async importOriginal => {
+  const actual = await importOriginal<typeof import('@kit-app/shared/app')>()
   const fixture = {
     id: 'fixture-domain',
     label: 'Fixture domain (tests)',

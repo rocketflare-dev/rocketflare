@@ -6,6 +6,7 @@
  * for an admin, who may prefer either side. A member can still reject their own side.
  */
 
+import { contracts } from '@kit-app/shared/contracts'
 import { factReviewResponseSchema } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import {
@@ -27,7 +28,6 @@ import {
   seedFact,
 } from '@rocketflare/kit-testkit/fixtures/knowledge-facts'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { contracts } from '@rocketflare/shared/contracts'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { knowledgeFacts } from '../../../src/schema'

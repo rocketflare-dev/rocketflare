@@ -4,8 +4,10 @@
  * Pure and dependency-free, like everything under `scripts/lib/`; `scripts/upgrade.mjs` reads the
  * files and writes the results.
  *
- * A kit-owned file (`guidance.kit` in `.rocketflare.json`) is never merged: the target release's
- * text replaces it. Whatever the copy wrote into it is SEPARATED first: the file is cut into
+ * A kit-owned file (`guidance.kit` in `packages/kit-tools/kit.json`) the copy edited is merged by
+ * `kit:upgrade` with the kit's change (`planScaffold`), or left with a suggestion where that
+ * conflicts. To take the target release's text whole, whatever the copy wrote into it is SEPARATED
+ * first: the file is cut into
  * blocks (a paragraph, a list item, a table row, a heading, a fenced block), and a block equal to
  * one of any kit release's version of the file is the kit's and dropped. The rest is the copy's,
  * and goes to the app's file (`appFileFor`): as loaded text when it resembles no kit block (the

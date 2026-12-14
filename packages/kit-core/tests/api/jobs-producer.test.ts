@@ -7,6 +7,8 @@
  * `RecordingQueue` behind `stubs(env).queue`.
  */
 
+import { emailOutbox, teamInvitations } from '@kit-app/db/schema'
+import { jobEnvelopeSchema } from '@kit-app/shared/jobs'
 import {
   createTestEnv,
   stubs,
@@ -20,10 +22,8 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { jobEnvelopeSchema } from '@rocketflare/shared/jobs'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { emailOutbox, teamInvitations } from '@/db/schema'
 import {
   buildJobEnvelope,
   enqueueJob,

@@ -57,7 +57,7 @@ of the names nothing outside its own part imported (a name the kit's own files o
 a kept signature names, stayed). Public names per part of the kit, before the narrowing and just
 after it, on the layout before the packages (one row per export of a public module, so a name two
 modules export counts twice). The kit's export ledger counts this release's by package: each
-`docs/ledger/<package>.json` row with `tier: public` is one public name, and it is regenerated
+`packages/kit-tools/ledger/<package>.json` row with `tier: public` is one public name, and it is regenerated
 with every change, so it is never stale.
 
 | Part | Public names before | Public names after |
@@ -140,7 +140,7 @@ releases it supports (`">=1.0.0 <2"`), written by its author. `uses` names every
 plugin imports, entry by entry, derived from its source by `pnpm plugin export`.
 
 `pnpm plugin check`, `add`, `upgrade` and `list` read both against this kit, in your app as in
-the kit. They compare each name in `uses` with the kit's ledger (`docs/ledger/<package>.json`,
+the kit. They compare each name in `uses` with the kit's ledger (`packages/kit-tools/ledger/<package>.json`,
 one row per export of every kit package, shipped in every app):
 
 | What the comparison finds | `plugin add` / `upgrade` | `plugin check` |

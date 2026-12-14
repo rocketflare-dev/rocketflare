@@ -21,6 +21,10 @@
  *     a deleted tenant takes its events with it.
  */
 
+import { agentDirectory } from '@kit-app/api/services/agents/registry'
+import { loadConfig } from '@kit-app/config'
+import { activityEvents, agentRuns, pluginEvents, tenants } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import { bindableAgents } from '@rocketflare/kit-agents/runs/internal/triggers'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import { emitEvent } from '@rocketflare/kit-core/events/internal/emit'
@@ -56,18 +60,14 @@ import {
 import { makeJobCtx } from '@rocketflare/kit-testkit/unit'
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { activityEvents, agentRuns, pluginEvents, tenants } from '@/db/schema'
-import { kit } from '@/kit'
 import { eventCtx } from '../../src/emit'
 
-vi.mock('@rocketflare/shared/plugins', async importOriginal =>
+vi.mock('@kit-app/shared/plugins', async importOriginal =>
   (await import('@rocketflare/kit-testkit/internal/fixture-events')).withFixtureEventsShared(
     await importOriginal()
   )
 )
-vi.mock('@/plugins/server', async importOriginal =>
+vi.mock('@kit-app/plugins/server', async importOriginal =>
   (await import('@rocketflare/kit-testkit/internal/fixture-events')).withFixtureEventsServer(
     await importOriginal()
   )

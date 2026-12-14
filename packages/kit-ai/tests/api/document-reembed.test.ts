@@ -10,6 +10,9 @@
  * tenants and for a hidden document). Plus the inline ingest span the embed batches nest under.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { aiConfigs } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import {
   documentsHealthSchema,
   reembedResponseSchema,
@@ -43,9 +46,6 @@ import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import { aiConfigs } from '@/db/schema'
-import { kit } from '@/kit'
 import { handleDocumentReembed } from '../../src/knowledge/documents/document-reembed'
 import { ingestText } from '../../src/knowledge/documents/ingest'
 import { REEMBED_BATCH_CHUNKS } from '../../src/knowledge/documents/reindex'

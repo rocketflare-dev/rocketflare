@@ -4,6 +4,7 @@
  * nothing, never the revision that was replaced.
  */
 
+import { loadConfig } from '@kit-app/config'
 import { accessScopeForUser } from '@rocketflare/kit-core/permissions/internal/access'
 import {
   createTestEnv,
@@ -19,7 +20,6 @@ import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
 import { ingestText } from '../../../src/knowledge/documents/ingest'
 import { searchChunks } from '../../../src/knowledge/internal/retrieval'
 import { chunks } from '../../../src/schema'

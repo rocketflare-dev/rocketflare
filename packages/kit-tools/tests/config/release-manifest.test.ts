@@ -1,38 +1,32 @@
 /**
  * `packages/kit-tools/src/upgrade/release-manifest.mjs`: the hash rule, which files count, the
- * package digest, the dependency catalog read from `pnpm-lock.yaml`, the scaffold rule and the two
- * formats (`release.json`, `.rocketflare.lock.json`), each over a small tree shaped like a copy
- * (`fixtures/sealed-tree.ts`). The `config` project: no database, no network.
+ * package digest, the dependency catalog read from `pnpm-lock.yaml`, the scaffold rule and the
+ * format of `release.json`, each over a small tree shaped like a copy (`fixtures/sealed-tree.ts`). The `config` project: no database, no network.
  */
 import { execFileSync } from 'node:child_process'
 import { readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { LEGACY_LOCK_FILE } from '../../src/upgrade/legacy-lock.mjs'
 import {
-  bornLock,
-  buildLock,
   buildReleaseManifest,
   byteOrder,
   FORMAT,
-  formatLock,
   formatReleaseManifest,
   GENERATED_FILES,
   hashBytes,
   hashPath,
   isScaffoldPath,
-  LOCK_FILE,
   listSealedFiles,
   lockfileEntries,
   lockfileImporters,
   packageDigest,
   RELEASE_MANIFEST,
-  readLock,
   readReleaseManifest,
   SCAFFOLD_EXCLUDED,
   scaffoldFiles,
   scaffoldHash,
   sealedPackageOf,
-  shippedPackages,
 } from '../../src/upgrade/release-manifest.mjs'
 import { installPlugin } from './fixtures/plugin-package'
 import { sealedTree } from './fixtures/sealed-tree'
@@ -126,7 +120,7 @@ describe('which packages count', () => {
   it('leaves out a plugin release installed here: it carries its own manifest', () => {
     const t = sealedTree({ git: false })
     const before = Object.keys(buildReleaseManifest(t.root).packages)
-    installPlugin(t.root, { lock: false })
+    installPlugin(t.root)
     expect(Object.keys(buildReleaseManifest(t.root).packages)).toEqual(before)
     // The kit's own plugin package, with no release manifest of its own, is the kit's.
     t.write(
@@ -217,25 +211,7 @@ describe('the release manifest', () => {
   })
 })
 
-describe('the lock file', () => {
-  it('records the manifest hash, every package as shipped and every scaffold file as born', () => {
-    const t = sealedTree()
-    const read = readLock(t.root)
-    if ('error' in read) throw new Error(read.message)
-    const { lock } = read
-    expect(lock.format).toBe(FORMAT)
-    expect(lock.manifest).toBe(hashBytes(readFileSync(path.join(t.root, RELEASE_MANIFEST))))
-    const manifest = buildReleaseManifest(t.root)
-    expect(lock.packages).toEqual(shippedPackages(manifest))
-    expect(Object.keys(lock.scaffold)).toEqual([
-      '.gitignore',
-      'apps/web/src/app.ts',
-      'docs/CONCEPTS.md',
-      'packages/shared/src/app.ts',
-      'pnpm-workspace.yaml',
-    ])
-  })
-
+describe('the scaffold files', () => {
   it('leaves out of the scaffold the copy’s own records and the migrations', () => {
     const t = sealedTree()
     const files = scaffoldFiles(t.root)
@@ -244,30 +220,11 @@ describe('the lock file', () => {
     expect(files.some(f => f.startsWith('packages/kit-'))).toBe(false)
     expect(files).toContain('packages/shared/src/app.ts')
   })
-
-  it('writes the same bytes twice, and keeps a key a later kit-tools wrote', () => {
-    const t = sealedTree()
-    expect(formatLock(bornLock(t.root))).toBe(readFileSync(path.join(t.root, LOCK_FILE), 'utf8'))
-    const read = readReleaseManifest(t.root)
-    if ('error' in read) throw new Error(read.message)
-    const lock = buildLock({
-      manifest: read.manifest,
-      manifestText: read.text,
-      // A patched digest a 1.0 pre-release wrote: dropped, no tool reads it now.
-      packages: { 'kit-alpha': { shipped: 'a', patched: 'b' } },
-      scaffold: { 'z.ts': '1', 'a.ts': '2' },
-      extra: { future: { kept: true }, manifest: 'dropped' },
-    })
-    expect(lock.future).toEqual({ kept: true })
-    expect(lock.manifest).toBe(hashBytes(Buffer.from(read.text)))
-    expect(Object.keys(lock.scaffold)).toEqual(['a.ts', 'z.ts'])
-    expect(lock.packages['kit-alpha']).toEqual({ shipped: 'a' })
-  })
 })
 
 describe('the scaffold rule an upgrade decides by', () => {
   it('leaves out generated files and the changelog: a command or the app writes them', () => {
-    for (const rel of [...GENERATED_FILES, 'CHANGELOG.md', 'pnpm-lock.yaml', LOCK_FILE]) {
+    for (const rel of [...GENERATED_FILES, 'CHANGELOG.md', 'pnpm-lock.yaml', LEGACY_LOCK_FILE]) {
       expect(isScaffoldPath(rel), rel).toBe(false)
     }
     expect(isScaffoldPath('apps/web/migrations/0001_x.sql')).toBe(false)

@@ -2,15 +2,12 @@
  * Attacks on the merge upgrade (A6 review). Each test asserts what SHOULD happen; a failing test is
  * a finding. Local git only (`fixtures/upgrade-kit.ts`).
  */
-import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
-import os from 'node:os'
+import { readdirSync, readFileSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   applyPackagePlan,
   fetchPackageRelease,
-  heldReleaseEntry,
   installedPackage,
   planPackageAdd,
   planPackageUpgrade,
@@ -22,9 +19,9 @@ import { appTree, ID, PKG, pluginRepo, SUBDIR, V100, V101 } from './fixtures/plu
 import {
   type Copy,
   editInCopy,
-  gitIn,
   type Kit,
   kitRepo,
+  legacyLock,
   renamedCopy,
 } from './fixtures/upgrade-kit'
 import { upgrade } from './fixtures/upgrade-run'
@@ -45,8 +42,6 @@ function scene(): { kit: Kit; copy: Copy } {
   return { kit, copy }
 }
 
-const lock = (copy: Copy) => JSON.parse(copy.read('.rocketflare.lock.json'))
-
 describe('attack: an app edit dropped', () => {
   it('a package with two edited files: both edits survive the upgrade', () => {
     const { kit, copy } = scene()
@@ -63,55 +58,19 @@ describe('attack: an app edit dropped', () => {
     expect(copy.read(BETA)).toBe("export const beta = 'mine'\n")
   })
 
-  it('a package with an edited file: a held file beside it is not overwritten while its record stays', () => {
+  it('a file a retired lock held, beside an edited one: never overwritten, a conflict instead', () => {
     const { kit, copy } = scene()
     editInCopy(copy, 'kit-alpha', 'src/alpha.ts', t => t.replace('alpha3 = 3', 'alpha3 = 30'))
     copy.write(BETA, "export const beta = 'held'\n")
-    const l = lock(copy)
-    l.held = { [BETA]: { base: '1.0.0', reason: 'kept on purpose' } }
-    copy.write('.rocketflare.lock.json', `${JSON.stringify(l, null, 2)}\n`)
+    legacyLock(copy, { held: { [BETA]: '1.0.0' } })
     copy.commit('edit + held beta')
     kit.release('1.0.1', { [BETA]: "export const beta = 'two'\n" })
     const r = upgrade(copy, ['--to', '1.0.1', '--apply'])
     expect(r.exitCode, r.out).toBe(0)
-    const after = lock(copy).held?.[BETA]
-    // Either the file is still the app's (held), or the record is gone: never both overwritten and held.
-    if (after) expect(copy.read(BETA)).toBe("export const beta = 'held'\n")
     expect(copy.read(BETA)).not.toBe("export const beta = 'two'\n")
-  })
-
-  it('a held base the source cannot read: the missed change is still offered, the record kept', () => {
-    const { kit, copy } = scene()
-    copy.write(ALPHA, copy.read(ALPHA).replace('alpha5 = 5', 'alpha5 = 50'))
-    copy.commit('edit alpha5')
-    kit.release('1.0.1', {
-      [ALPHA]: kit
-        .read(ALPHA)
-        .replace('alpha5 = 5', 'alpha5 = 500')
-        .replace('alpha10 = 10', 'alpha10 = 100'),
-    })
-    expect(upgrade(copy, ['--to', '1.0.1', '--apply']).exitCode).toBe(0)
-    expect(lock(copy).held?.[ALPHA]?.base).toBe('1.0.0')
-    copy.commit('upgrade to 1.0.1 (alpha.ts held)')
-    kit.release('1.0.2', { [ALPHA]: kit.read(ALPHA).replace('alpha18 = 18', 'alpha18 = 180') })
-    // A mirror of the kit (`--repo`, "a local release, a mirror") that no longer has 1.0.0.
-    const mirror = mkdtempSync(path.join(os.tmpdir(), 'rf-mirror-'))
-    made.push({ cleanup: () => rmSync(mirror, { recursive: true, force: true }) })
-    execFileSync('git', ['clone', '-q', '--mirror', kit.dir, mirror])
-    gitIn(mirror, 'tag', '-d', '1.0.0')
-    const r = upgrade(copy, ['--to', '1.0.2', '--apply', '--repo', mirror])
-    expect(r.exitCode, r.out).toBe(0)
-    const text = copy.read(ALPHA)
-    // 1.0.1's alpha10 = 100 was never taken: it must not be silently dropped for good.
-    const offered = text.includes('alpha10 = 100\n') || lock(copy).held?.[ALPHA]
-    expect(offered, `alpha.ts now:\n${text}\nheld: ${JSON.stringify(lock(copy).held)}`).toBeTruthy()
-    // Fixed: not merged at all, the record kept at 1.0.0, and an item that says why.
-    expect(lock(copy).held?.[ALPHA]?.base).toBe('1.0.0')
-    expect(r.plan.items[0]).toMatchObject({
-      kind: 'held-base-missing',
-      files: [ALPHA],
-      base: '1.0.0',
-    })
+    expect(copy.read(BETA)).toContain("export const beta = 'held'\n")
+    expect(r.plan.packages.conflicts).toMatchObject([{ path: BETA, kind: 'conflict' }])
+    expect(copy.exists('.rocketflare.lock.json')).toBe(false)
   })
 
   it.skipIf(process.platform !== 'darwin')(
@@ -220,7 +179,6 @@ describe('attack: a plugin package', () => {
       installed,
       target: fetch('1.0.1'),
       base: fetch('1.0.0'),
-      heldBase: (v: string, rel: string) => heldReleaseEntry(fetch(v), ID, v, rel),
       names,
       format: identityFormatter,
       kitManifest: JSON.parse(read('.rocketflare.json')),

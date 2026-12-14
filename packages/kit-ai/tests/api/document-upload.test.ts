@@ -11,6 +11,7 @@
  * cross-tenant 404; anon 401.
  */
 
+import { files } from '@kit-app/db/schema'
 import { documentSchema } from '@rocketflare/kit-contracts/ai/embeddings'
 import {
   createTestEnv,
@@ -29,7 +30,6 @@ import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { directUpload } from '@rocketflare/kit-testkit/internal/uploads'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { files } from '@/db/schema'
 import { chunks, documents } from '../../src/schema'
 
 const db = setupTestDatabase()

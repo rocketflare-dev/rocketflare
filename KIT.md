@@ -34,8 +34,9 @@ React UI in one Cloudflare Worker (`apps/web`), a CLI (`apps/cli`), private zod 
 > **The kit and the app** (`docs/CONCEPTS.md` §13): the `packages/kit-*` packages are the kit's
 > code (`pnpm kit:verify` lists the files an app edited); everything else is the app's scaffold.
 > `/rf-upgrade` takes a later 1.x release (`pnpm kit:upgrade`: a plan, then `--apply`; it merges
-> package files three ways and holds one that conflicts, never merges scaffold; its plan lists
-> first the hooks, workflows and scripts it replaces, which run on their own: read them before
+> package files three ways and marks a conflict to resolve, merges scaffold the app changed or
+> offers the kit's change as a suggestion; its plan lists first the hooks, workflows and scripts
+> it writes, which run on their own: read them before
 > `--apply`). A 0.x app does not upgrade to 1.0: it replants (§13.8). **In the kit repository only** (`.rocketflare.json`
 > `app` is null): a behaviour change adds a porting-note fragment, `docs/upgrades/unreleased/<slug>.md`,
 > in the same commit — `kit.yml` fails without one — and `pnpm kit:release <version>` cuts the release. **In an
@@ -61,7 +62,7 @@ React UI in one Cloudflare Worker (`apps/web`), a CLI (`apps/cli`), private zod 
 - **Tests**: vitest (Postgres :5433, a database per checkout; the suite under `postgres`, then
   `driver` under `neon` through the local proxy). The app's tests live in `apps/*/tests/`; a kit
   package's in `packages/<id>/tests/<project>/`, never in an app's gate (an edited one's
-  neither), run over the app when asked (`pnpm test --kit <folder>|all`; CONCEPTS §13.6)
+  neither), run over the test kit's fixture app when asked (`pnpm test --kit <folder>|all`; CONCEPTS §13.6)
 
 ## Commands (from the workspace root)
 
@@ -84,9 +85,8 @@ pnpm security:sandbox build|verify|test --run <dir>|down  # the /rf-security san
 pnpm web <script>  # any apps/web script (test:api, db:check…)
 pnpm db:generate · pnpm db:studio · pnpm run deploy[:staging] · pnpm provision all  # (or one phase: --help)
 pnpm startup [--cloud] [-n N]  # Worker startup of dist/api: local profiles by unit / real uploads to a throwaway Worker, median + max (CONCEPTS §10)
-pnpm kit:verify [--json] [--strict]  # package files vs packages/kit-tools/release.json: lists edited and held files; 0 clean or reported, 1 differs under --strict, 2 cannot verify
-pnpm kit:upgrade [--to X.Y.Z] [--apply]  # a later 1.x release: plan, then apply; report in .upgrade/<v>/ (/rf-upgrade)
-pnpm kit:upgrade --held <path> --reason "…" [--resolved [X.Y.Z]]  # a held file's record in the lock: why it is kept; --resolved: the release taken into it, the next merge's base
+pnpm kit:verify [--json] [--strict]  # package files vs packages/kit-tools/release.json: lists edited files; 0 clean or reported, 1 conflict markers (or differs under --strict), 2 cannot verify
+pnpm kit:upgrade [--to X.Y.Z] [--apply]  # a later 1.x release: plan, then apply (a conflict written with its markers); report in .upgrade/<v>/ (/rf-upgrade)
 pnpm examples · pnpm examples remove <id…>|--all [--apply]  # list the kit's examples; remove them (plan, then --apply)
 ```
 
@@ -150,9 +150,8 @@ edit it directly. To change kit behaviour (CONCEPTS §13.3), prefer the public A
 plugin's slots, `@rocketflare/kit-sdk`, the packages' public subpaths, config, the role matrix,
 theme tokens, or the scaffold that calls them. When none carries the change, edit the package file
 directly (allowed and supported, though not preferred): no record is needed, `pnpm kit:verify`
-lists it, and `pnpm kit:upgrade` merges the kit's later changes into it (a conflict keeps the
-app's file, held in `.rocketflare.lock.json`; once resolved, `pnpm kit:upgrade --held <path>
---resolved --reason "…"` records it). Then run `pnpm test --kit <folder>` (the gate never runs a
+lists it, and `pnpm kit:upgrade` merges the kit's later changes into it (a conflict is written
+into the file with git's markers, resolved in the upgrade; `kit:verify` fails until it is). Then run `pnpm test --kit <folder>` (the gate never runs a
 kit package's tests), judge each failure as the change you meant or a bug, and pin the edit in the
 app's own tests. Tell the user what you changed and why; a kit bug is worth reporting upstream.
 The guard (CONCEPTS §13.5) notes the first edit to a package file, never refusing it, and pauses

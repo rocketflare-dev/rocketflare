@@ -2,13 +2,23 @@
  * `pnpm gate` and `pnpm test` (docs/CONCEPTS.md §4): the step list is the contract a runner reads,
  * and the test plan is what makes the driver seam hold in every copy — the `driver` project runs
  * under BOTH drivers on a local target, and the remote target is decided by an explicit variable,
- * never by the shape of a URL.
+ * never by the shape of a URL. The facts about this checkout's own files (the root and web
+ * scripts, the test ports, the runner config's place from `apps/web`) are kit-only:
+ * `apps/web/tests/kit-only/kit-tools/gate.test.ts`.
  */
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { gateListSchema } from '@rocketflare/kit-contracts/internal/gate'
-import { describe, expect, it } from 'vitest'
-import { GATE_STEPS, gateList, gateSteps, parseGateArgs } from '../../src/gate/gate-lib.mjs'
+import { describe, expect, it, onTestFinished } from 'vitest'
+import {
+  GATE_STEPS,
+  gateList,
+  gateSteps,
+  kitAppFailureLines,
+  kitAppTypecheckPlan,
+  parseGateArgs,
+} from '../../src/gate/gate-lib.mjs'
 import type { TestPlan } from '../../src/gate/internal/test-plan.d.mts'
 import {
   DEFAULT_TEST_PORTS,
@@ -27,7 +37,8 @@ import {
 } from '../../src/gate/internal/test-plan.mjs'
 import { kitChecksSummary } from '../../src/gate/test-tiers.mjs'
 
-const REPO = path.resolve(__dirname, '../../../..')
+/** This package, whose own files a case reads. */
+const PACKAGE_ROOT = path.resolve(__dirname, '../..')
 const GATE_BRANCH = {
   DATABASE_URL: 'postgresql://o:p@ep-cool-name-123456-pooler.eu-central-1.aws.neon.tech/db',
   TEST_DATABASE_BRANCH: 'gate-ab12cd-1',
@@ -53,9 +64,6 @@ function webRuns(p: TestPlan): string[] {
 describe('pnpm test: the always tier is collected by the kit, not by the app config', () => {
   it("hands every web vitest run the test kit's config, which adds the kit checks", () => {
     expect(VITEST_CONFIG).toBe('../../packages/kit-testkit/src/setup/app-vitest.config.ts')
-    expect(
-      existsSync(path.resolve(import.meta.dirname, '../../../../apps/web', VITEST_CONFIG))
-    ).toBe(true)
     const steps = [
       ...plan({}).steps,
       ...plan(GATE_BRANCH).steps,
@@ -88,6 +96,42 @@ describe('pnpm gate', () => {
     expect(GATE_STEPS.find(s => s.id === 'verify')?.command).toEqual(['pnpm', 'kit:verify'])
     expect(list.steps.filter(s => s.database).map(s => s.id)).toEqual(['test'])
     expect(GATE_STEPS.find(s => s.id === 'test')?.command).toEqual(['pnpm', 'test'])
+  })
+
+  it("wires the kit's fixture app program into its own typecheck step, never an app script", () => {
+    const step = GATE_STEPS.find(s => s.id === 'typecheck')
+    expect(step?.command).toEqual(['pnpm', 'typecheck'])
+    expect(step?.after).toEqual(['node', 'packages/kit-tools/bin/kit-app-typecheck.mjs'])
+    expect(existsSync(path.join(PACKAGE_ROOT, 'bin/kit-app-typecheck.mjs'))).toBe(true)
+  })
+
+  it('runs the fixture app program in the kit, and in an app only over an edited kit package', () => {
+    const plan = (over: Partial<Parameters<typeof kitAppTypecheckPlan>[0]>) =>
+      kitAppTypecheckPlan({ hasProgram: true, kitRepository: false, edited: [], ...over })
+    expect(plan({ kitRepository: true }).run).toBe(true)
+    expect(plan({ hasProgram: false, kitRepository: true }).run).toBe(false)
+    expect(plan({}).run).toBe(false)
+    expect(plan({}).why).toMatch(/no kit package is edited/)
+    expect(plan({ edited: ['kit-core'] })).toEqual({
+      run: true,
+      why: 'the app edited kit-core',
+      edited: ['kit-core'],
+    })
+    // Strict when kit:verify cannot tell.
+    expect(plan({ edited: null }).run).toBe(true)
+  })
+
+  it('names a failure as the edit, with the packages its errors are in', () => {
+    const lines = kitAppFailureLines(
+      [
+        '../../packages/kit-core/src/http/x.ts(3,7): error TS2322: nope',
+        '../../packages/kit-ui/tests/ui/y.test.tsx(9,1): error TS2554: nope',
+      ].join('\n'),
+      ['kit-core']
+    ).join('\n')
+    expect(lines).toContain("over this app's edits to kit-core")
+    expect(lines).toContain('Errors in: kit-core (edited), kit-ui.')
+    expect(lines).toContain('`pnpm test --kit kit-core`')
   })
 
   it('runs verify --strict in the kit repository only: there a difference is a stale release.json', () => {
@@ -138,6 +182,11 @@ describe('pnpm gate', () => {
   })
 
   it('--list --json says what the always tier collects, its app inputs and the driver seam', () => {
+    // A checkout holding the always tier's driver folder, with one check in it.
+    const checkout = mkdtempSync(path.join(tmpdir(), 'gate-kit-checks-'))
+    onTestFinished(() => rmSync(checkout, { recursive: true, force: true }))
+    mkdirSync(path.join(checkout, 'packages/kit-testkit/checks/driver'), { recursive: true })
+    writeFileSync(path.join(checkout, 'packages/kit-testkit/checks/driver/a.test.ts'), '')
     const kitChecks = kitChecksSummary(
       {
         repository: 'app',
@@ -146,7 +195,7 @@ describe('pnpm gate', () => {
         alwaysEdited: ['packages/kit-tools/src/checks/x.mjs'],
       },
       {
-        root: REPO,
+        root: checkout,
         inputs: { unscopedAllowlist: 2 },
         seam: { drivers: ['postgres'], severity: 'warn' },
       }
@@ -210,19 +259,6 @@ describe('pnpm gate', () => {
     expect(parseGateArgs(['--fast'])).toMatchObject({
       error: expect.stringMatching(/unknown option/),
     })
-  })
-
-  it('is wired: the root scripts run the gate and the test runner', () => {
-    const scripts = JSON.parse(readFileSync(path.join(REPO, 'package.json'), 'utf8')).scripts
-    expect(scripts.gate).toBe('node packages/kit-tools/bin/gate.mjs')
-    expect(scripts.test).toBe('node packages/kit-tools/bin/test.mjs')
-    // One test command: the profiles it replaced are gone, with no aliases.
-    expect(scripts['test:neon']).toBeUndefined()
-    expect(scripts['test:ephemeral']).toBeUndefined()
-    expect(scripts['test:gate']).toBeUndefined()
-    const web = JSON.parse(readFileSync(path.join(REPO, 'apps/web/package.json'), 'utf8')).scripts
-    // The gate's `typecheck` step owns the typecheck; `build` does not repeat it.
-    expect(web.build).not.toMatch(/typecheck/)
   })
 })
 
@@ -342,7 +378,7 @@ describe('pnpm test: the plan', () => {
       'api-isolated+api-fixtures+driver+ui+ui-isolated+config+config-isolated+kit-only+kit-only-ui+kit-only-ui-isolated+kit-only-api @ postgres'
     )
     expect(webRuns(plan({}, false)).join('\n')).not.toMatch(/kit-only/)
-    expect(existsSync(path.join(REPO, 'packages/kit-tools/bin/test.mjs'))).toBe(true)
+    expect(existsSync(path.join(PACKAGE_ROOT, 'bin/test.mjs'))).toBe(true)
   })
 })
 
@@ -424,17 +460,6 @@ describe('TEST_FILES_FROM: a full run over a list of test files', () => {
 })
 
 describe('the test ports are read, never assumed (#178)', () => {
-  // This checkout's own ports, whatever they are: a copy may move them (the kit's own :5433 /
-  // :4433 are pinned kit-only, `apps/web/tests/kit-only/kit-files-parse.test.ts`).
-  it("reads this checkout's compose file and .env.test, and they agree", () => {
-    const compose = readFileSync(path.join(REPO, 'apps/web/docker-compose.test.yml'), 'utf8')
-    const envTest = readFileSync(path.join(REPO, 'apps/web/.env.test'), 'utf8')
-    const ports = testPorts(compose)
-    expect(ports.postgres).toBeGreaterThan(0)
-    expect(ports.proxy).toBeGreaterThan(0)
-    expect(envTestDatabasePort(envTest)).toBe(ports.postgres)
-  })
-
   it("a copy's moved ports win, and the proxy URL follows them into the plan", () => {
     const compose = [
       'services:',

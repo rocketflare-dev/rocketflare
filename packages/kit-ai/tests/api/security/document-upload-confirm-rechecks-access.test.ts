@@ -4,6 +4,15 @@
  * prepare recorded (a member shares only with groups they are in). A refused confirm creates no
  * document and no grant, and deletes the stored bytes.
  */
+
+import {
+  documentGroups,
+  documents,
+  groupMembers,
+  groups,
+  groupTypes,
+  tenantUsers,
+} from '@kit-app/db/schema'
 import { createUploadResponseSchema } from '@rocketflare/kit-contracts/uploads'
 import {
   createTestEnv,
@@ -25,14 +34,6 @@ import {
 } from '@rocketflare/kit-testkit/internal/uploads'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import {
-  documentGroups,
-  documents,
-  groupMembers,
-  groups,
-  groupTypes,
-  tenantUsers,
-} from '@/db/schema'
 
 const db = setupTestDatabase()
 

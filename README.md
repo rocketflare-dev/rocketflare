@@ -30,8 +30,9 @@ Take a copy, cut it loose from this repository's history, and make it your own. 
 comes as packages (`packages/kit-*`), used through their public API and edited in place when that
 is not enough. Everything else is scaffold: routes, pages and wiring you rename, delete and rewrite freely.
 Cut loose is not cut off: `/rf-upgrade` merges a later release into the packages (your edits
-kept, a conflict held for you to settle), replaces each scaffold file you have not changed, never
-merges scaffold, and never brings back what you deleted.
+kept, a conflict marked in the file for you to resolve), replaces each scaffold file you have not
+changed, merges the kit's change into one you have (or offers it as a suggestion where the two
+collide), and never brings back what you deleted.
 
 **Starting a new app? Paste this into Claude Code** in the folder where you keep your projects:
 
@@ -91,8 +92,9 @@ throwaway Postgres on :5433 and the Neon proxy itself, runs the suite, then prov
 under the Neon driver. Before
 building your app, rename it: `/rf-adapt` or [`docs/ADAPTING.md`](docs/ADAPTING.md). Later,
 `/rf-upgrade` (or `pnpm kit:upgrade`) plans the next release, then applies it: the kit packages
-merged, untouched scaffold files replaced, every file you changed left alone with the kit's diff,
-and first in the plan the hooks, workflows and scripts it would replace, which run on their own
+merged, untouched scaffold files replaced, scaffold you changed merged or offered a suggestion,
+porting-note steps shown only where they apply to your app, and first in the plan the hooks,
+workflows and scripts it would write, which run on their own
 (`docs/CONCEPTS.md` §13). Releases are checked whole but not signed yet: the plan names the
 commit whose code runs. [`CHANGELOG.md`](CHANGELOG.md) is what you would be catching up on.
 
@@ -167,7 +169,7 @@ is the page for browsing them.
 
 ### Developer experience
 - **Contracts first** — `packages/kit-contracts` (the kit's) and `packages/shared` (the app's) hold the zod schemas the API validates with and the UI and CLI parse with; consumed as TypeScript source, no build step.
-- **Kit packages, a scaffold you own** — `pnpm kit:verify` (the gate's first step) lists the package files you edited and any an upgrade held; edit a package directly when no seam fits, and `pnpm kit:upgrade` merges the next release into it (`docs/CONCEPTS.md` §13).
+- **Kit packages, a scaffold you own** — `pnpm kit:verify` (the gate's first step) lists the package files you edited; edit a package directly when no seam fits, and `pnpm kit:upgrade` merges the next release into it (`docs/CONCEPTS.md` §13).
 - **Two environments, one shape** — `wrangler.toml` and `wrangler.staging.toml` kept identical in everything code can observe by a parity test; account-scoped names suffixed `-staging`.
 - **Release dance** — tag = root version → staging deploys; publish the GitHub Release → production ships the same tag. Migrations run in CI against the environment's Neon branch before deploy. Or set `DEPLOYER_URL` and an external deployer ships it instead, so CI holds no Cloudflare token and no production database credential ([`docs/DEPLOYER.md`](docs/DEPLOYER.md)).
 - **Tests that mean something** — API tests drive the real Hono app against a real Postgres; queue consumers, Workflow steps, the Durable Object and cron tasks are plain functions tested directly; UI tests in jsdom; a config project checks tomls, permissions and dashboard templates with no database.

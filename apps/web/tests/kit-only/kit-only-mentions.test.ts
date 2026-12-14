@@ -29,7 +29,7 @@ import {
 import { ADDED_PLUGINS } from './added-plugins'
 
 const REPO = path.resolve(__dirname, '../../../..')
-const manifest = JSON.parse(readFileSync(path.join(REPO, '.rocketflare.json'), 'utf8'))
+const manifest = JSON.parse(readFileSync(path.join(REPO, 'packages/kit-tools/kit.json'), 'utf8'))
 const globs = kitOnlyGlobs(manifest)
 const tracked = execFileSync('git', ['ls-files'], { cwd: REPO, encoding: 'utf8' })
   .trim()

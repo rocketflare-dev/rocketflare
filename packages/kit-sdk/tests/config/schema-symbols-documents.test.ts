@@ -5,10 +5,11 @@
  * `.references()` must point at the very table object the app's schema holds, so drizzle-kit
  * generates the same constraint it would for a kit table.
  */
+
+import * as appSchema from '@kit-app/db/schema'
 import { documents, tenantRef, tenants } from '@rocketflare/kit-sdk/schema-symbols'
 import { getTableConfig, pgTable, uuid } from 'drizzle-orm/pg-core'
 import { describe, expect, it } from 'vitest'
-import * as appSchema from '@/db/schema'
 
 /** A domain's table, as a domain writes it: the ingested document, `ON DELETE SET NULL`. */
 const meetingNotes = pgTable('meeting_notes', {

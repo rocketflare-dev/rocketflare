@@ -71,8 +71,8 @@ its compare script keep their tests in `apps/evals/tests`.
 
 In the kit repository every package's tests run in `pnpm test` and the gate. In an app the
 gate never runs them, an edited package's included: they ran when the kit released it
-(`docs/CONCEPTS.md` §13.6). To run them over an app (after editing the package, or after an upgrade merged a release into the edit): `TEST_KIT_PACKAGES=kit-evals pnpm --filter ./apps/evals test`
-(`all` names every package); a host test of a unit the app removed can then fail.
+(`docs/CONCEPTS.md` §13.6). To run them in an app (after editing the package, or after an upgrade merged a release into the edit): `TEST_KIT_PACKAGES=kit-evals pnpm --filter ./apps/evals test`
+(`all` names every package).
 `@rocketflare/kit-tools/gate/test-tiers` answers which packages run.
 
 - All of them, with the app's own: `pnpm --filter ./apps/evals test`.

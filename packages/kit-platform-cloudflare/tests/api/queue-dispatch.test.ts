@@ -6,13 +6,13 @@
  * and attempts reach the platform's message unchanged, and a poison message is acked, never retried.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { kit } from '@kit-app/kit'
 import { writeOutboxEmail } from '@rocketflare/kit-core/email/internal/outbox'
 import { backoffSeconds } from '@rocketflare/kit-core/jobs/internal/consumer'
 import { buildJobEnvelope, jobsQueuePrefix } from '@rocketflare/kit-core/jobs/internal/producer'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import { kit } from '@/kit'
 import { jobBatchOf, queueHandler } from '../../src/queue'
 import { createExecutionContext, createTestEnv } from '../../src/testing/internal/bindings'
 

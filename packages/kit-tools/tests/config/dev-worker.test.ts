@@ -2,10 +2,10 @@
  * `packages/kit-tools/src/setup/dev-worker.mjs` — what `apps/web/vite.config.ts` hands
  * `@cloudflare/vite-plugin`, and the two small Vite plugins beside it. One dev process: the Worker
  * runs in workerd inside Vite; `vite build` writes the client to `dist/ui` and the Worker with its
- * deployable config to `dist/api`. Over temp directories, never the checkout, except the last
- * block, which reads this checkout's own configs.
+ * deployable config to `dist/api`. Over temp directories, never the checkout: the check of this
+ * checkout's own configs is kit-only, `apps/web/tests/kit-only/kit-tools/dev-worker.test.ts`.
  */
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -259,18 +259,5 @@ describe('the host public folder, apps/web/public/', () => {
     expect(pluginBuildDirs(['assets', 'guide', 'site-assets'], ['robots.txt', 'guide'])).toEqual([
       'site-assets',
     ])
-  })
-})
-
-describe("this checkout's configs", () => {
-  const REPO = path.resolve(import.meta.dirname, '../../../..')
-  const read = (rel: string) => readFileSync(path.join(REPO, rel), 'utf8')
-
-  it('the Node test projects never load the Worker plugin', () => {
-    for (const rel of ['apps/web/vitest.config.ts']) {
-      const text = read(rel)
-      expect(text, rel).not.toContain('@cloudflare/vite-plugin')
-      expect(text, rel).not.toMatch(/from ['"]\.\/vite\.config/)
-    }
   })
 })

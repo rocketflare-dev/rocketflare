@@ -11,15 +11,15 @@
  *   used to give), and the kit's targets come before any plugin's.
  */
 
+import type { AppConfig } from '@kit-app/config'
+import { kit } from '@kit-app/kit'
+import type { AppAbility } from '@kit-app/shared/permissions'
 import { kitKnowledgeUnit } from '@rocketflare/kit-ai/knowledge/unit'
 import { CORE_UPLOAD_TARGETS } from '@rocketflare/kit-contracts/uploads'
 import type { ServerUnit } from '@rocketflare/kit-sdk/plugin-types'
 import { kitDefaultRoleMatrix } from '@rocketflare/kit-testkit/fixtures/roles'
-import type { AppAbility } from '@rocketflare/shared/permissions'
 import { Hono } from 'hono'
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import type { AppConfig } from '@/config'
-import { kit } from '@/kit'
 import { deploymentFeatures } from '../../src/features/internal/resolve'
 import { uploadTargets } from '../../src/files/upload-targets'
 import { homeSectionsOf } from '../../src/home/home'

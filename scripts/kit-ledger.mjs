@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * The ledger: one row per export of every kit package's entries — name, kind, tier, a hash of its
- * shape, the kit types it names, and `deprecated` — written to `docs/ledger/<package>.json`
+ * shape, the kit types it names, and `deprecated` — written to `packages/kit-tools/ledger/<package>.json`
  * (docs/plans/hybrid-kit-1-0-step-8.md §1). Kit repository only (`kitOnly`): a copy publishes no
  * ledger, so its gate never checks one.
  *
@@ -60,6 +60,7 @@ import {
   LEDGER_DIR,
   ledgerRows,
   loadTypeScript,
+  OLD_LEDGER_DIR,
   registryLeaks,
   renderLedger,
   staleOutputs,
@@ -198,7 +199,7 @@ function diffMain(argv) {
   if (!ref) throw new Error('--diff needs a ref: there is no release note to default to')
   const before = readLedgerAt(REPO_ROOT, ref)
   if (!before) {
-    const message = `${ref} shipped no ledger (no ${LEDGER_DIR}/ in its tree): nothing to compare. The export rule starts with the first release that ships one, whose ledger is the baseline.`
+    const message = `${ref} shipped no ledger (no ${LEDGER_DIR}/ or ${OLD_LEDGER_DIR}/ in its tree): nothing to compare. The export rule starts with the first release that ships one, whose ledger is the baseline.`
     if (json) console.log(JSON.stringify({ ref, baseline: false, message }, null, 2))
     else console.log(`✔ ${message}`)
     return 0

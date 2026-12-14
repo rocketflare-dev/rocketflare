@@ -91,14 +91,15 @@ A conformance suite is a function of the implementation it proves, wrapped in
 api tests.
 
 **Which role matrix a test runs under follows from where it lives.** A kit package's test
-(`packages/kit-*/tests/`, `packages/plugin-*/tests/`) runs under the kit's default cells with no
-line in the file: `setup/kit-roles.ts`, named last in every web project's `setupFiles`, swaps
-kit-core's unit's matrix for `kitRoles` (from kit-core, never the app's `@/kit`; a role the app
-adds is copied from its base) and puts it back when the file ends (`file-roles.ts` does the swap).
-So a package test answers the same in an app that changed a cell or added a role. A package test
-about the app's own composed matrix opts out with `withAppRoleMatrix()` at the top (two do:
-kit-core's `role-matrix` and `permissions` config tests). Any file may still run over a fixture
-matrix with `withRoleMatrix(m)`, which wins over the default.
+(`packages/kit-*/tests/`) runs over the fixture app, whose matrix is the kit's own. A plugin
+package's test (`packages/plugin-*/tests/`, collected in the app's projects) runs under the kit's
+default cells with no line in the file: `setup/kit-roles.ts`, named last in every web project's
+`setupFiles`, swaps kit-core's unit's matrix for `kitRoles` (from kit-core, never the app's
+`@/kit`; a role the app adds is copied from its base) and puts it back when the file ends
+(`file-roles.ts` does the swap). So a plugin's test answers the same in an app that changed a cell
+or added a role. One about the app's own composed matrix opts out with `withAppRoleMatrix()` at
+the top (none does today). Any file may still run over a fixture matrix with `withRoleMatrix(m)`,
+which wins over the default.
 
 The app's own tests run under the app's matrix. One that acts as "someone who may" or "someone who
 may not" asks the matrix in force for that role instead of naming `member` or `admin`:
@@ -253,11 +254,12 @@ NEON_LOCAL_PROXY=http://localhost:4433 pnpm web test:driver`.
 
 ## Testing it
 
-The package's tests live in it, under `tests/<project>/`, and run in the web app's vitest
-projects (`api`, `ui`, `config`): the app is their host. A test reaches its own package by a
+The package's tests live in it, under `tests/<project>/`, and run in the package projects
+(`pkg-*`, the counterparts of `api`, `ui`, `config`) over the test kit's fixture app
+(`packages/kit-testkit/kit-app/`), never over the checkout's app. A test reaches its own package by a
 relative path (its private modules included), another kit package by name (a public or
 `internal/` entry, never a relative path out), the test kit by `@rocketflare/kit-testkit/…`, and
-the app's shell by `@/…`. `devDependencies` names the kit packages the tests import beyond the
+the fixture app by `@kit-app/<module>` (never `@/…`). `devDependencies` names the kit packages the tests import beyond the
 package's own dependencies. In the kit repository, kit-only
 tests hold that list and the import rule. The API tests need the test database (`pnpm test` starts it).
 
@@ -267,8 +269,8 @@ files, the start-up error, the factories, the contributions, the WebSocket relay
 
 In the kit repository every package's tests run in `pnpm test` and the gate. In an app the
 gate never runs them, an edited package's included: they ran when the kit released it
-(`docs/CONCEPTS.md` §13.6). To run them over an app (after editing the package, or after an upgrade merged a release into the edit): `pnpm test --kit kit-testkit api config packages/kit-testkit/tests`
-(`all` names every package); a host test of a unit the app removed can then fail.
+(`docs/CONCEPTS.md` §13.6). To run them in an app (after editing the package, or after an upgrade merged a release into the edit): `pnpm test --kit kit-testkit api config packages/kit-testkit/tests`
+(`all` names every package).
 `@rocketflare/kit-tools/gate/test-tiers` answers which packages run.
 
 - Its own: `pnpm test api config packages/kit-testkit/tests`.

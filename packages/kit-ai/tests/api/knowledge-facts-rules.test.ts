@@ -12,6 +12,8 @@
  * The visibility and tenant rules beneath are pinned by the knowledge-* api tests.
  */
 
+import { activityEvents } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import type { Database } from '@rocketflare/kit-core/db/client'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
@@ -30,8 +32,6 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/knowledge-facts'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { activityEvents } from '@/db/schema'
-import { kit } from '@/kit'
 import {
   documentFactsAs,
   entityCardAs,

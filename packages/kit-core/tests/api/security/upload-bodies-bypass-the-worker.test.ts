@@ -5,6 +5,7 @@
  * `development`, `MAX_WORKER_UPLOAD_BYTES` deployed.
  */
 
+import { kit } from '@kit-app/kit'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestSession,
@@ -14,7 +15,6 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { describe, expect, it } from 'vitest'
-import { kit } from '@/kit'
 import { uploadTargets } from '../../../src/files/upload-targets'
 import { MAX_WORKER_UPLOAD_BYTES } from '../../../src/files/uploads'
 import { MAX_JSON_BODY_BYTES } from '../../../src/http/middleware/body-limit'

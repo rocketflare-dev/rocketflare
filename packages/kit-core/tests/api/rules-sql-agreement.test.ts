@@ -12,6 +12,8 @@
  * conditional record that names the asking person, in either form.
  */
 
+import { agentRuns, files } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import { AGENT_RUN_COLUMNS } from '@rocketflare/kit-agents/runs/internal/visibility'
 import { documents } from '@rocketflare/kit-ai/schema'
 import type { Actions } from '@rocketflare/kit-contracts/registry/permissions'
@@ -22,8 +24,6 @@ import { createTestTenant, createTestUser } from '@rocketflare/kit-testkit/fixtu
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { and, eq, type SQL } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { agentRuns, files } from '@/db/schema'
-import { kit } from '@/kit'
 import {
   type Actor,
   actorRef,

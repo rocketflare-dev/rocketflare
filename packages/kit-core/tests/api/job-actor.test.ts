@@ -4,6 +4,9 @@
  * envelope does is pinned separately, in `job-actor-pins.test.ts`, against the kit before stamps.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { activityEvents, auditEvents, tenantUsers, users } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import { recordAudit } from '@rocketflare/kit-agents/governance/audit'
 import { runActor } from '@rocketflare/kit-agents/runtime/internal/runtime'
 import type { CoreJobType, JobEnvelope } from '@rocketflare/kit-contracts/registry/jobs'
@@ -29,9 +32,6 @@ import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import { activityEvents, auditEvents, tenantUsers, users } from '@/db/schema'
-import { kit } from '@/kit'
 import { writeActivity } from '../../src/activity/internal/activity-writer'
 import type { JobContext } from '../../src/jobs/internal/consumer'
 import { processJobsBatch } from '../../src/jobs/internal/consumer'

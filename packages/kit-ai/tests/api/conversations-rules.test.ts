@@ -13,6 +13,10 @@
  */
 
 import { createMongoAbility } from '@casl/ability'
+import { loadConfig } from '@kit-app/config'
+import { activityEvents } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
+import type { AppAbility } from '@kit-app/shared/permissions'
 import type { Database } from '@rocketflare/kit-core/db/client'
 import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
 import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
@@ -28,12 +32,8 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
-import type { AppAbility } from '@rocketflare/shared/permissions'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { activityEvents } from '@/db/schema'
-import { kit } from '@/kit'
 import {
   compactConversationAs,
   conversationForTurnAs,

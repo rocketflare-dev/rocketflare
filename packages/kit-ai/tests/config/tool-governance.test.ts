@@ -7,6 +7,9 @@
  * (`packages/kit-tools/tests/config/plugin-check-governance.test.ts`).
  */
 
+import { agentDirectory } from '@kit-app/api/services/agents/registry'
+import { loadConfig } from '@kit-app/config'
+import { contracts } from '@kit-app/shared/contracts'
 import type { AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
 import {
   buildInventory,
@@ -16,11 +19,8 @@ import {
 } from '@rocketflare/kit-agents/governance/inventory'
 import type { ServerUnit } from '@rocketflare/kit-sdk/plugin-types'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
-import { contracts } from '@rocketflare/shared/contracts'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
 import type { Tool } from '../../src/tool-loop/agent-loop'
 import {
   AgentAutonomyExceededError,

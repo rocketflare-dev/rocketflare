@@ -1,7 +1,7 @@
 /**
  * Installed plugin packages (`packages/plugin-<id>/`) through the 1.x machinery: the plugin's own
- * release manifest (`buildPluginRelease`, `readPluginReleaseManifest`), the lock's `plugins` key,
- * `kit:verify`, and `kit:upgrade` across a kit release. One fixture
+ * release manifest (`buildPluginRelease`, `readPluginReleaseManifest`), `kit:verify`, and
+ * `kit:upgrade` across a kit release (no lock written or read). One fixture
  * (`fixtures/plugin-package.ts`): a copy with `packages/plugin-orders` installed. The `config`
  * project: local git only, no database, no network, no install.
  */
@@ -20,13 +20,9 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { isExcluded, SEALED_PACKAGE_PATH } from '../../src/setup/internal/rename-lib.mjs'
 import type { InstalledPlugin } from '../../src/upgrade/plugin-compat.mjs'
 import {
-  buildLock,
-  formatLock,
   formatReleaseManifest,
   hashBytes,
-  LOCK_FILE,
   packageDigest,
-  readLock,
   readPluginReleaseManifest,
 } from '../../src/upgrade/release-manifest.mjs'
 import { renderReport, verifyTree } from '../../src/upgrade/verify-lib.mjs'
@@ -80,7 +76,6 @@ function app(): SealedTree {
   }
 }
 const read = (t: SealedTree, rel: string) => readFileSync(path.join(t.root, rel), 'utf8')
-const lockOf = (t: SealedTree) => JSON.parse(read(t, LOCK_FILE))
 
 describe("the plugin's release manifest", () => {
   it('lists the package, not itself, keyed `plugin`, with the scaffold as the app paths it lands at', () => {
@@ -150,7 +145,7 @@ describe('kit:verify over a plugin package', () => {
     expect(text).toContain('`pnpm test --kit plugin-orders` runs those of each package it edits')
   })
 
-  it('catches a release manifest edited to match an edited file', () => {
+  it('faults a release manifest edited to match an edited file, or of another version than its package', () => {
     const t = app()
     const text = "export const orders = 'mine'\nexport const total = 1\n"
     t.write(SERVER, text)
@@ -161,35 +156,54 @@ describe('kit:verify over a plugin package', () => {
     expect(report.status).toBe('differences')
     const d = report.packages?.find(p => p.id === PLUGIN_PACKAGE)?.differences[0]
     expect(d?.kind).toBe('manifest-unreadable') // its digest no longer matches its own files
-    m.packages[PLUGIN_PACKAGE].digest = packageDigest(m.packages[PLUGIN_PACKAGE].files)
-    t.write(`${PLUGIN_DIR}/release.json`, `${JSON.stringify(m)}\n`)
-    const again = verifyTree(t.root)
-    const kinds = again.packages?.find(p => p.id === PLUGIN_PACKAGE)?.differences.map(x => x.kind)
-    expect(kinds).toEqual(['manifest-changed'])
+    // Another release's manifest: its version is not the package's `package.json` version.
+    const other = app()
+    const m2 = JSON.parse(read(other, `${PLUGIN_DIR}/release.json`))
+    m2.plugin.version = '1.3.0'
+    other.write(`${PLUGIN_DIR}/release.json`, `${JSON.stringify(m2)}\n`)
+    const again = verifyTree(other.root)
+    const found = again.packages?.find(p => p.id === PLUGIN_PACKAGE)?.differences
+    expect(found?.map(x => x.kind)).toEqual(['manifest-changed'])
+    expect(found?.[0]?.detail).toContain(`${PLUGIN_DIR}/package.json is ${PLUGIN_VERSION}`)
     expect(renderReport(again)).toContain(`git checkout -- ${PLUGIN_DIR}/release.json`)
   })
 
-  it('faults a lock row with no folder, and a folder with a manifest and no lock row', () => {
+  it('faults a recorded plugin with no folder, and a recorded folder with no manifest', () => {
+    const record = (t: SealedTree) => {
+      const m = JSON.parse(read(t, '.rocketflare.json'))
+      m.surfaces = [
+        {
+          id: PLUGIN_ID,
+          kind: 'plugin',
+          package: '@rocketflare/plugin-orders',
+          source: { repo: PLUGIN_SOURCE.repo, version: PLUGIN_VERSION },
+        },
+      ]
+      t.write('.rocketflare.json', `${JSON.stringify(m, null, 2)}\n`)
+    }
     const gone = app()
+    record(gone)
     rmSync(path.join(gone.root, PLUGIN_DIR), { recursive: true })
     const r1 = verifyTree(gone.root)
     expect(r1.status).toBe('differences')
-    expect(r1.packages?.find(p => p.id === PLUGIN_PACKAGE)?.differences[0]?.kind).toBe(
-      'package-missing'
-    )
-    const unrecorded = app()
-    const lock = lockOf(unrecorded)
-    delete lock.plugins
-    unrecorded.write(LOCK_FILE, formatLock(lock))
-    const r2 = verifyTree(unrecorded.root)
-    expect(r2.status).toBe('differences')
+    expect(r1.packages?.find(p => p.id === PLUGIN_PACKAGE)?.differences[0]).toMatchObject({
+      kind: 'package-missing',
+      detail: `.rocketflare.json records plugin ${PLUGIN_ID} as installed`,
+    })
+    const bare = app()
+    record(bare)
+    rmSync(path.join(bare.root, PLUGIN_DIR, 'release.json'))
+    const r2 = verifyTree(bare.root)
     expect(r2.packages?.find(p => p.id === PLUGIN_PACKAGE)?.differences[0]?.kind).toBe(
-      'unknown-plugin'
+      'manifest-missing'
     )
-    expect(renderReport(r2)).toContain(`git rm ${PLUGIN_DIR}/release.json`)
+    // With no record, a folder whose manifest is gone is the app's own plugin.
+    const unrecorded = app()
+    rmSync(path.join(unrecorded.root, PLUGIN_DIR, 'release.json'))
+    expect(verifyTree(unrecorded.root).plugins?.[0]?.state).toBe('app-owned')
   })
 
-  it("reports the app's own plugin (no manifest, no lock row) and checks nothing of it", () => {
+  it("reports the app's own plugin (no manifest, no record) and checks nothing of it", () => {
     const t = app()
     t.write('packages/plugin-mine/package.json', '{ "name": "@my-app/plugin-mine" }\n')
     t.write('packages/plugin-mine/src/x.ts', 'export const x = 1\n')
@@ -197,7 +211,7 @@ describe('kit:verify over a plugin package', () => {
     expect(report.status, renderReport(report)).toBe('clean')
     expect(report.plugins?.find(p => p.package === 'plugin-mine')?.state).toBe('app-owned')
     expect(renderReport(report)).toContain(
-      "plugin-mine: the app's own plugin (no release manifest, no lock row): not checked"
+      "plugin-mine: the app's own plugin (no release manifest, no installed-plugin record): not checked"
     )
   })
 
@@ -266,31 +280,6 @@ describe('the rename', () => {
   })
 })
 
-describe('the lock', () => {
-  it('records the plugin row, and keeps it through a rewrite that does not know it (format 1)', () => {
-    const t = app()
-    const lock = readLock(t.root)
-    if ('error' in lock) throw new Error(lock.message)
-    const row = lock.lock.plugins?.orders
-    expect(Object.keys(row ?? {})).toEqual(['version', 'source', 'manifest', 'shipped', 'scaffold'])
-    expect(row?.source).toEqual(PLUGIN_SOURCE)
-    expect(row?.manifest).toBe(
-      hashBytes(readFileSync(path.join(t.root, PLUGIN_DIR, 'release.json')))
-    )
-    expect(lock.lock.format).toBe(1)
-    // A writer that knows only `packages` and `scaffold` (B2's) carries `plugins` in `extra`.
-    const { plugins: _p, ...rest } = lock.lock
-    const rewritten = buildLock({
-      manifest: { kit: rest.kit } as never,
-      manifestText: '',
-      packages: rest.packages,
-      scaffold: rest.scaffold,
-      extra: lock.lock,
-    })
-    expect(rewritten.plugins).toEqual(lock.lock.plugins)
-  })
-})
-
 describe('kit:upgrade with an installed plugin', () => {
   let kit: Kit
   let base: Copy
@@ -313,10 +302,8 @@ describe('kit:upgrade with an installed plugin', () => {
     return c
   }
 
-  it("takes a kit release, keeps the plugin's bytes and its lock row byte for byte", () => {
+  it("takes a kit release and keeps the plugin's bytes, recording nothing", () => {
     const copy = scene()
-    const lockBefore = copy.read(LOCK_FILE)
-    const rowText = (text: string) => JSON.stringify(JSON.parse(text).plugins)
     const before = snapshot(copy.root)
     const plugin = (s: Record<string, string>) =>
       Object.fromEntries(
@@ -337,13 +324,8 @@ describe('kit:upgrade with an installed plugin', () => {
     expect(r.out).toContain('warning: orders: release 1.0.1 ships no ledger')
     expect(r.plan.writes.some((w: any) => w.path.startsWith(`${PLUGIN_DIR}/`))).toBe(false)
     expect(plugin(snapshot(copy.root))).toEqual(plugin(before))
-    const lockAfter = copy.read(LOCK_FILE)
-    expect(JSON.parse(lockAfter).kit.version).toBe('1.0.1')
-    expect(rowText(lockAfter)).toBe(rowText(lockBefore))
-    // The row's own bytes in the file are the same too.
-    const rowBytes = (text: string) =>
-      text.slice(text.indexOf('"plugins"'), text.indexOf('"scaffold": {\n    "'))
-    expect(rowBytes(lockAfter)).toBe(rowBytes(lockBefore))
+    expect(JSON.parse(copy.read('.rocketflare.json')).kit.version).toBe('1.0.1')
+    expect(copy.exists('.rocketflare.lock.json')).toBe(false)
     expect(verifyTree(copy.root).plugins?.[0]?.state).toBe('sealed')
     expect(readFileSync(r.report?.md ?? '', 'utf8')).toContain('## Installed plugins')
   })

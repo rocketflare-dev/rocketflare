@@ -7,6 +7,9 @@
  * this file shares the `api` registry.
  */
 
+import type { AnyServerPlugin } from '@kit-app/plugins/server'
+import { FEATURE_FLAGS, FEATURE_KEYS, type FeatureDefinition } from '@kit-app/shared/features'
+import type { FeatureName } from '@kit-app/shared/permissions'
 import {
   bearerHeader,
   createTestApiKey,
@@ -19,10 +22,7 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
-import { FEATURE_FLAGS, FEATURE_KEYS, type FeatureDefinition } from '@rocketflare/shared/features'
-import type { FeatureName } from '@rocketflare/shared/permissions'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { AnyServerPlugin } from '@/plugins/server'
 
 const KEY = 'unit-deployment-fixture' as unknown as FeatureName
 const FIXTURE: FeatureDefinition = {

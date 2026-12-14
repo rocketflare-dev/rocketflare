@@ -6,9 +6,10 @@
  * summarises also refreshes Home. Every installed unit's family is checked the same way, from the
  * app's merged `kitUi.queryKeys`; a unit's own test pins its family by name.
  */
+
+import { kitUi } from '@kit-app/ui/kit'
 import type { QueryKey } from '@tanstack/react-query'
 import { afterEach, describe, expect, it } from 'vitest'
-import { kitUi } from '@/ui/kit'
 import { queryKeys } from '../../src/api/query-keys'
 import { entityChanged, mountRealtime, nudge, resetRealtime } from './helpers/realtime-nudge'
 

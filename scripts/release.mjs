@@ -3,7 +3,7 @@
  * Cut a release — the mechanical half, so `packages/kit-tools/bin/release-check.mjs` passes by construction.
  *
  *   node scripts/release.mjs <X.Y.Z> [--date YYYY-MM-DD] [--dry-run] [--skip-plugin-check]
- *                            [--skip-divergent <reason>]
+ *                            [--skip-plugins-gate <reason>] [--skip-divergent <reason>]
  *
  * WHICH repository it releases is `resolveRepoRoot` (`release-check.mjs`): `--repo-root <path>`,
  * else the git toplevel of the working directory, else the directory this script lives in.
@@ -43,7 +43,9 @@
  * In the KIT it runs kit.yml's `plugins` job locally (`pnpm ci:local plugins`, `runPluginsGate`)
  * after every check and before anything is written, on every release, patches included: CI skips
  * that job when a change reaches no plugin path (scripts/lib/job-paths.mjs), so the release is
- * where the CI plugins are always proven on the tree being tagged. A failure stops the release.
+ * where the CI plugins are always proven on the tree being tagged. A failure stops the release;
+ * `--skip-plugins-gate <reason>` is the escape (an upgrade rehearsal's scratch release,
+ * `scripts/rehearse-upgrade.mjs`), printed loudly, as `--skip-divergent` is.
  *
  * In the KIT it then runs `pnpm kit:divergent` (`runDivergentGate`): a copy that takes every
  * legitimate app choice in `scripts/lib/divergent-recipe.mjs` must gate green, and no CI job runs
@@ -55,7 +57,7 @@
  * 0 = do not wait) and prints `✔` or `⚠ <plugin> fails on main: <step>, <run>` per plugin. It
  * warns and never blocks; without `gh` (or with `--no-matrix`) it says it did not check.
  *
- * In the KIT, when the tree has a ledger (`docs/ledger`), it refuses a STALE one (the tag's files
+ * In the KIT, when the tree has a ledger (`packages/kit-tools/ledger`), it refuses a STALE one (the tag's files
  * are the released ledger, the baseline the next release is held to) and then holds every public
  * export changed since the previous release to the fragments' `exports` and the deprecation age,
  * with this version (`scripts/lib/ledger-diff.mjs`); the note gains an `exports` front-matter
@@ -129,7 +131,7 @@ import { kitPackageIds } from '../packages/kit-tools/src/upgrade/release-manifes
 import { caseOnlyRenames } from '../packages/kit-tools/src/upgrade/upgrade-plan.mjs'
 import { ciPluginEntries, readCiPlugins } from './default-plugins.mjs'
 import { writeReleaseManifest } from './kit-manifest.mjs'
-import { ledgerGate, noteExports, withExports } from './lib/ledger-diff.mjs'
+import { LEDGER_DIR, ledgerGate, noteExports, withExports } from './lib/ledger-diff.mjs'
 import { jobVerdicts } from './plugin-matrix.mjs'
 
 /** Where this SCRIPT lives — the last resort, and what the exported seams default to. */
@@ -147,7 +149,7 @@ export const USAGE = [
   'usage: node scripts/release.mjs <X.Y.Z> [--plugin <subdir>]... [--date YYYY-MM-DD]',
   '                                [--dry-run] [--skip-plugin-check] [--repo-root <path>]',
   '                                [--no-matrix] [--matrix-wait <minutes>]',
-  '                                [--skip-divergent <reason>]',
+  '                                [--skip-plugins-gate <reason>] [--skip-divergent <reason>]',
 ].join('\n')
 
 /** Match `"version": "x"` at the top level of a JSON file (two-space indent, so exactly one). */
@@ -368,12 +370,22 @@ const PLUGINS_JOB_ID = 'plugins'
  * plugins` in the checkout being released — every kit release, patches included, because CI
  * skips the job on a change that reaches no plugin path. `{ ok, lines }`; a failure stops the
  * release before anything is written. A checkout with no `scripts/ci-local.mjs` (a fixture, an
- * old maintenance line) says it was not run. `run` and `say` are injected by the tests.
+ * old maintenance line) says it was not run. `skip` is the reason given with
+ * `--skip-plugins-gate`, printed loudly. `run` and `say` are injected by the tests.
  * The release holds no test-server lock itself: `ci:local` takes it for the run (waiting on another
  * checkout's), and the child inherits the environment, so under a holder its
  * `RF_TEST_LOCK_TOKEN` passes it through rather than waiting on its own ancestor.
  */
-export function runPluginsGate({ root, dryRun = false, run = spawnSync, say = out }) {
+export function runPluginsGate({ root, dryRun = false, skip = null, run = spawnSync, say = out }) {
+  if (skip) {
+    return {
+      ok: true,
+      lines: [
+        `⚠ --skip-plugins-gate: the CI plugins were NOT proven on this tree (${skip}). An app with`,
+        '  one of them installed may fail its gate on this release.',
+      ],
+    }
+  }
   const script = path.join(root, PLUGINS_GATE_SCRIPT)
   if (!existsSync(script)) {
     return { ok: true, lines: [`⚠ plugins gate not run: ${root} has no ${PLUGINS_GATE_SCRIPT}`] }
@@ -1021,6 +1033,7 @@ async function main(argv) {
   let dryRun = false
   let skipPluginCheck = false
   let skipDivergent = null
+  let skipPluginsGate = null
   let matrix = true
   let matrixWait = MATRIX_WAIT_MINUTES
   const pluginDirs = []
@@ -1029,7 +1042,17 @@ async function main(argv) {
     else if (rest[i] === '--dry-run') dryRun = true
     else if (rest[i] === '--skip-plugin-check') skipPluginCheck = true
     else if (rest[i] === '--no-matrix') matrix = false
-    else if (rest[i] === '--skip-divergent') {
+    else if (rest[i] === '--skip-plugins-gate') {
+      skipPluginsGate = rest[++i]
+      if (!skipPluginsGate || skipPluginsGate.startsWith('-')) {
+        warn(
+          'error: --skip-plugins-gate needs the reason, e.g. --skip-plugins-gate "upgrade rehearsal"',
+          '',
+          USAGE
+        )
+        return 2
+      }
+    } else if (rest[i] === '--skip-divergent') {
       skipDivergent = rest[++i]
       if (!skipDivergent || skipDivergent.startsWith('-')) {
         warn(
@@ -1231,7 +1254,7 @@ async function main(argv) {
     const previous = notes.length > 0 ? notes[notes.length - 1].version : null
     // The export rule: only the kit, and only once the tree has a ledger (never the 0.51 line).
     let ledger = null
-    if (target.kind === 'kit' && existsSync(abs(repoRoot, 'docs/ledger'))) {
+    if (target.kind === 'kit' && existsSync(abs(repoRoot, LEDGER_DIR))) {
       ledger = await releaseLedger({
         repoRoot,
         version,
@@ -1410,7 +1433,7 @@ async function main(argv) {
   // (scripts/lib/job-paths.mjs); a release runs it whatever changed, here, before anything is
   // written, so no tag goes out with the CI plugins unproven on its tree.
   if (ctx.kind === 'kit') {
-    const gate = runPluginsGate({ root: repoRoot, dryRun })
+    const gate = runPluginsGate({ root: repoRoot, dryRun, skip: skipPluginsGate })
     for (const line of gate.lines) (line.startsWith('✔') || line.startsWith('…') ? out : warn)(line)
     if (!gate.ok) return 1
     const divergent = runDivergentGate({ root: repoRoot, dryRun, skip: skipDivergent })

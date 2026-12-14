@@ -1,5 +1,5 @@
 /** Hand-written types for `upgrade-run.mjs` (the workspace has no `allowJs`). */
-import type { HeldBaseReader } from './package-merge.mjs'
+import type { FileEntry } from './package-merge.mjs'
 import type { comparePluginWithKit } from './plugin-compat.mjs'
 import type { Formatter, UpgradePlan } from './upgrade-plan.mjs'
 
@@ -60,6 +60,14 @@ export function runUpgrade(options: {
 export function summaryLines(plan: UpgradePlan): string[]
 export const UNSIGNED: string
 export function runsCodeOutput(plan: UpgradePlan, rootRel: string): string[]
-export function heldOutput(plan: UpgradePlan, rootRel: string): string[]
+export function conflictsOutput(plan: UpgradePlan, rootRel: string): string[]
 export function itemsLine(plan: UpgradePlan, options: { applied: boolean }): string
-export function heldBaseReader(gitDir: string): HeldBaseReader
+/** A reader of a package file at an earlier release: the base of a file the retired lock held. */
+export function heldBaseReader(
+  gitDir: string
+): (version: string, rel: string) => { entry: FileEntry | null } | { error: string }
+export function formatWrittenFiles(
+  root: string,
+  files: string[],
+  formatWritten: (files: string[]) => { status: number; error?: string }
+): { status: number; error?: string }

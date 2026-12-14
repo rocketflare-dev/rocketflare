@@ -4,6 +4,7 @@
  * different subject at the issuer.
  */
 
+import { mcpGrants, oauthProviders, tenantUsers, users } from '@kit-app/db/schema'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestGlobalAdmin,
@@ -17,7 +18,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { mcpGrants, oauthProviders, tenantUsers, users } from '@/db/schema'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

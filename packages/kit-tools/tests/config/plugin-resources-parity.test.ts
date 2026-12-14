@@ -4,7 +4,7 @@
  * app's tomls by `pnpm provision cloudflare <env>` — same binding names in both, account-scoped
  * names differing by the staging suffix, no placeholder left at deploy. Then the public-sites
  * worker-first value and hosts var, and the single `[images]` table. The fixture tomls start from
- * the app's real ones; what the app's checkout has installed, against its own tomls, is the app's
+ * the kit's as shipped (`fixtures/wrangler{,.staging}.toml`); what the app's checkout has installed, against its own tomls, is the app's
  * `packages/kit-testkit/checks/config/wrangler-parity.test.ts`. No database.
  */
 import fs from 'node:fs'
@@ -33,7 +33,9 @@ import { patchToml } from '../../src/provision/patch-toml'
 type Toml = Record<string, unknown>
 type Row = Record<string, unknown>
 
-const WEB_DIR = path.resolve(import.meta.dirname, '../../../../apps/web')
+// The kit's tomls as shipped (unprovisioned), the snapshot `patch-toml.test.ts` reads too: never
+// the checkout's, which an app has provisioned or changed.
+const WEB_DIR = path.resolve(import.meta.dirname, 'fixtures')
 const prod = TOML.parse(fs.readFileSync(path.join(WEB_DIR, 'wrangler.toml'), 'utf8')) as Toml
 
 const get = (obj: unknown, dotted: string): unknown =>
@@ -56,8 +58,9 @@ const names = (obj: Toml, section: string, key: string): string[] => {
  *
  * The kit's one plugin (`example-feature`) declares NOTHING, so asserting only against what is
  * installed would be a test that passes because there is nothing to check. The rule is therefore a
- * pure function exercised against a FIXTURE plugin and fixture tomls built from the real files —
- * the same shape an app with a real plugin has — and then, separately, against the checkout.
+ * pure function exercised against a FIXTURE plugin and fixture tomls built from the kit's shipped
+ * files — the same shape an app with a real plugin has. The checkout's own tomls are the kit
+ * check `wrangler-parity.test.ts`.
  */
 describe('wrangler parity: plugin resources', () => {
   const prodRaw = fs.readFileSync(path.join(WEB_DIR, 'wrangler.toml'), 'utf8')

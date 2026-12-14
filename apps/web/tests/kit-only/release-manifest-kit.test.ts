@@ -46,7 +46,7 @@ describe('the rename and the sealed packages', () => {
     expect(isExcluded(RELEASE_MANIFEST)).toBe(true)
   })
 
-  it('still renames the app’s own packages, and the lock’s scaffold is everything else', () => {
+  it('still renames the app’s own packages, and the scaffold is everything else', () => {
     for (const f of ['packages/shared/package.json', 'apps/web/package.json']) {
       expect(SEALED_PACKAGE_PATH.test(f), f).toBe(false)
     }

@@ -57,7 +57,7 @@ function oxc() {
  * The plugin entries, in reading order: the SDK's subpaths (`@rocketflare/kit-sdk/<subpath>`, the
  * whole server and UI surface), the contracts a plugin's CONTRACT module reaches for first, the
  * CLI half and the test kit. A plugin package imports any PUBLIC subpath of a kit package
- * (`docs/ledger/`); these are the ones written for plugins, which `docs/plugin-api.md` lists.
+ * (`packages/kit-tools/ledger/`); these are the ones written for plugins, which `docs/plugin-api.md` lists.
  *
  * `import` is the specifier a plugin writes; `file` the package source it resolves to.
  * `defineDomain` (`kit-sdk/domain`) is a domain's, not a plugin's, so it is not among them.

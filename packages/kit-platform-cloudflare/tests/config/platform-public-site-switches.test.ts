@@ -8,6 +8,8 @@
  * and the kit-core service writes a fresh value each time and reads back null with no store.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { kit } from '@kit-app/kit'
 import {
   bumpPublicSiteSwitch,
   readPublicSiteSwitch,
@@ -15,8 +17,6 @@ import {
 import { EMPTY_PLATFORM } from '@rocketflare/kit-core/platform/types'
 import { readKitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { kit } from '@/kit'
 import { cloudflarePlatform } from '../../src/platform'
 import { createTestEnv, MemoryKV } from '../../src/testing/internal/bindings'
 

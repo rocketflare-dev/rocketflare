@@ -13,6 +13,9 @@
  * - each write records its activity row through the caller's `defer`, never inline.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { activityEvents, aiConfigs } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import {
   type UpsertAiConfigRequest,
   upsertAiConfigRequestSchema,
@@ -29,9 +32,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { activityEvents, aiConfigs } from '@/db/schema'
-import { kit } from '@/kit'
 import {
   type AiConfigScope,
   aiProviderCatalog,

@@ -16,6 +16,20 @@
  *   `realtime`.
  */
 
+import { loadConfig } from '@kit-app/config'
+import {
+  accessRequests,
+  activityEvents,
+  teamInvitations,
+  tenantSettings,
+  tenants,
+  tenantUsers,
+  type User,
+  userSessions,
+  users,
+} from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
+import type { RealtimeEvent } from '@kit-app/shared/realtime'
 import {
   createTestEnv,
   MemoryKV,
@@ -31,22 +45,8 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { RecordingJobsQueue } from '@rocketflare/kit-testkit/fixtures/platform'
-import type { RealtimeEvent } from '@rocketflare/shared/realtime'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import {
-  accessRequests,
-  activityEvents,
-  teamInvitations,
-  tenantSettings,
-  tenants,
-  tenantUsers,
-  type User,
-  userSessions,
-  users,
-} from '@/db/schema'
-import { kit } from '@/kit'
 import type { AuthContext } from '../../src/http/types'
 import { requestAccessAs } from '../../src/identity/admission'
 import {

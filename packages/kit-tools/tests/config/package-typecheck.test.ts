@@ -4,7 +4,9 @@
  * `pnpm typecheck`, the root script `pnpm -r typecheck`: it runs every package's own `typecheck`
  * script and silently skips a package that has none, so `packageTypecheckProblems`
  * (`packages/kit-tools/src/repository/source-roots.mjs`) holds each package to a script and a `tsconfig.json` that stand
- * alone. A checkout with no packages (every app so far) has nothing to hold. The proof that the
+ * alone. A checkout with no packages (every app so far) has nothing to hold; the hold over this
+ * checkout's packages is kit-only (`apps/web/tests/kit-only/kit-tools/package-typecheck.test.ts`).
+ * The proof that the
  * gate's own command then fails a package importing `@/db/client`, which the app's typecheck lets
  * through, is the kit's (`tests/kit-only/package-typecheck-gate.test.ts`).
  * The `config` project: no database.
@@ -13,13 +15,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import {
-  allPackageTypecheckProblems,
-  packageOfPath,
-  packageTypecheckProblems,
-} from '../../src/repository/source-roots.mjs'
+import { packageOfPath, packageTypecheckProblems } from '../../src/repository/source-roots.mjs'
 
-const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const roots: string[] = []
 afterAll(() => {
   for (const r of roots) rmSync(r, { recursive: true, force: true })
@@ -55,12 +52,6 @@ const standalone = (over: Record<string, string> = {}) => ({
   }).replace('{\n', '{\n  // the package alone\n'),
   'packages/kit-x/src/index.ts': 'export const x = 1\n',
   ...over,
-})
-
-describe('every package in this checkout', () => {
-  it('is typechecked on its own by the gate', () => {
-    expect(allPackageTypecheckProblems(REPO_ROOT)).toEqual([])
-  })
 })
 
 describe('packageTypecheckProblems', () => {

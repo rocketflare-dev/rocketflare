@@ -3,6 +3,7 @@
  * A second call in the turn that shares the approved id does not run on it.
  */
 
+import { agentRuns } from '@kit-app/db/schema'
 import {
   InterruptRequested,
   runToolLoop,
@@ -14,7 +15,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { agentRuns } from '@/db/schema'
 import {
   approvalsForRun,
   listInterrupts,

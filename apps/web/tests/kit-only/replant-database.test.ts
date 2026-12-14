@@ -491,18 +491,23 @@ describe("the carry's role rewrite", () => {
 
 // ------------------------------------------------------------------ drizzle-kit
 
-/** `drizzle-kit generate` over `dir` against this app's schema; the new SQL file's text. */
+/**
+ * `drizzle-kit generate` over `dir` against this app's schema; the new SQL file's text. The config
+ * is written in a folder of its own outside the checkout: a file under `apps/` would be seen, and
+ * then miss, by every test that walks the source tree (the conformance rule's) while this one runs.
+ */
 function generate(dir: string): string {
-  const config = path.join(WEB, `drizzle.replant-test.${process.pid}.config.ts`)
+  const configDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rf-replant-drizzle-'))
+  const config = path.join(configDir, 'drizzle.config.ts')
   fs.writeFileSync(
     config,
-    `import { defineConfig } from 'drizzle-kit'\nexport default defineConfig({ schema: './src/db/schema/index.ts', out: ${JSON.stringify(path.relative(WEB, dir))}, dialect: 'postgresql', strict: true, dbCredentials: { url: 'postgresql://none:none@127.0.0.1:1/none' } })\n`
+    `export default ${JSON.stringify({ schema: path.join(WEB, 'src/db/schema/index.ts'), out: path.relative(WEB, dir), dialect: 'postgresql', strict: true, dbCredentials: { url: 'postgresql://none:none@127.0.0.1:1/none' } })}\n`
   )
   try {
     const before = new Set(fs.readdirSync(dir))
     const run = spawnSync(
       'pnpm',
-      ['exec', 'drizzle-kit', 'generate', '--config', path.basename(config), '--name', 'replant'],
+      ['exec', 'drizzle-kit', 'generate', '--config', config, '--name', 'replant'],
       {
         cwd: WEB,
         encoding: 'utf8',
@@ -513,7 +518,7 @@ function generate(dir: string): string {
     expect(added).toHaveLength(1)
     return fs.readFileSync(path.join(dir, added[0] as string), 'utf8')
   } finally {
-    fs.rmSync(config, { force: true })
+    fs.rmSync(configDir, { recursive: true, force: true })
   }
 }
 

@@ -17,7 +17,7 @@ const state = vi.hoisted(() => ({
   readAtImport: false,
 }))
 
-vi.mock('@/plugins/server', () => ({
+vi.mock('@kit-app/plugins/server', () => ({
   SERVER_PLUGINS: [],
   get serverPlugins() {
     if (state.readAtImport) throw new Error('the plugin list was read at import')

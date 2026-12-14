@@ -3,6 +3,8 @@
  * `POST /auth/cli/confirm`: key minting and the hand-off URL.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { apiKeys } from '@kit-app/db/schema'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   bearerHeader,
@@ -14,8 +16,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { eq } from 'drizzle-orm'
 import { describe, expect, inject, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { apiKeys } from '@/db/schema'
 import { API_KEY_HANDLE_CHARS, apiKeyPrefix } from '../../src/crypto/internal/hash'
 import { validateCliRedirectUri } from '../../src/identity/sign-in/cli-login'
 

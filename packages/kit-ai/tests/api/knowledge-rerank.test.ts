@@ -14,6 +14,8 @@
  *   the UTC day against `KNOWLEDGE_TENANT_DAILY_COST_USD`.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { aiConfigs, aiUsage } from '@kit-app/db/schema'
 import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/kit-contracts/ai/usage'
 import type { Database } from '@rocketflare/kit-core/db/client'
 import {
@@ -34,8 +36,6 @@ import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { makeRequestCtx } from '@rocketflare/kit-testkit/unit'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import { aiConfigs, aiUsage } from '@/db/schema'
 import { ingestText } from '../../src/knowledge/documents/ingest'
 import { searchKnowledgeChunks } from '../../src/knowledge/internal/retrieval'
 import { testConfig } from '../../src/models/connection-test'

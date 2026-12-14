@@ -173,13 +173,14 @@ describe('the report on an upgrade', () => {
     kit.release('1.0.1', { 'package.json': `${JSON.stringify(kitPkg, null, 2)}\n` })
     const r = upgrade(copy, ['--to', '1.0.1'])
     expect(r.exitCode, r.out).toBe(0)
-    expect(r.plan.scaffold.changedByApp).toEqual([])
+    expect(r.plan.scaffold.merged).toEqual([])
+    expect(r.plan.scaffold.suggestions).toEqual([])
     expect(r.plan.diffs.map((d: { path: string }) => d.path)).not.toContain(
       'diffs/scaffold/package.json.diff'
     )
   })
 
-  it('a kit change to that file beyond the version line is still listed, with its diff', () => {
+  it('a kit change to that file beyond the version line is still offered, with its diff', () => {
     const { kit, copy } = scene()
     const pkg = JSON.parse(copy.read('package.json'))
     pkg.scripts.mine = 'echo mine'
@@ -190,9 +191,14 @@ describe('the report on an upgrade', () => {
     kitPkg.scripts.lint = 'biome check'
     kit.release('1.0.1', { 'package.json': `${JSON.stringify(kitPkg, null, 2)}\n` })
     const r = upgrade(copy, ['--to', '1.0.1'])
-    expect(r.plan.scaffold.changedByApp.map((f: { path: string }) => f.path)).toEqual([
+    // Both added a script after the same line: the merge conflicts, so the app's file is kept
+    // and the kit's change is a suggestion.
+    expect(r.plan.scaffold.suggestions.map((f: { path: string }) => f.path)).toEqual([
       'package.json',
     ])
+    expect(r.plan.diffs.map((d: { path: string }) => d.path)).toContain(
+      'suggestions/package.json.diff'
+    )
   })
 })
 

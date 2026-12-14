@@ -1,7 +1,6 @@
 /** Hand-written types for `upgrade-plan.mjs` (the workspace has no `allowJs`). */
-import type { HeldConflict, HeldBaseReader } from './package-merge.mjs'
+import type { FileEntry, PackageConflict } from './package-merge.mjs'
 import type { comparePluginWithKit } from './plugin-compat.mjs'
-import type { HeldRecord } from './release-manifest.mjs'
 import type { RunsCodeEntry } from './runs-code.mjs'
 
 /** Bytes to write (`file`, `exec`, `symlink`: the link's text) or a path to delete. */
@@ -36,8 +35,15 @@ export interface Refusal {
 /** One step of a porting note's "How to apply", and what this upgrade makes of it. */
 export interface NoteStep {
   text: string
-  state: 'todo' | 'done' | 'none'
+  /** `not-applicable`: its condition is false here; `info`: listed under "New in this release". */
+  state: 'todo' | 'done' | 'none' | 'not-applicable' | 'info'
   paths: string[]
+  /** Its `<!-- applies: … -->` condition as written (`step-conditions.mjs`). */
+  applies?: string
+  /** Why its condition could not be read: the step is then an item. */
+  warning?: string
+  /** The file the upgrade took whole for it (`resolve: take-kit`). */
+  takeKit?: string
   /** `edit`: an anchored edit (`anchored-edits.mjs`) the upgrade made did it. */
   by?: 'edit'
   /** A step an anchored edit could not make: each file whose lines differ, and why. */
@@ -70,23 +76,25 @@ export interface UpgradePlan {
   fromCommit: string | null
   /** Where the releases were read: `kit.repo`, or a `--repo` for this run only (`override`). */
   source: { repo: string; override: boolean } | null
+  /** The target release's `/rf-upgrade` skill, from the app's root: read it first. */
+  skill: string | null
   refusals: Refusal[]
   /** Scaffold files the upgrade touches that run code the app does not import (`runs-code.mjs`). */
   runsCode: (RunsCodeEntry & {
-    change: 'replaced' | 'added' | 'removed' | 'leftAlone'
+    change: 'replaced' | 'added' | 'removed' | 'leftAlone' | 'taken'
     scaffold: string
     diff: string | null
   })[]
   writes: PlannedWrite[]
   diffs: { path: string; text?: string; bytes?: Buffer }[]
   packages: {
-    swapped: { id: string; changed: number; removed: number; merged?: number; held?: number }[]
+    swapped: { id: string; changed: number; removed: number; merged?: number; conflicts?: number }[]
     added: { id: string; files: number }[]
     removed: { id: string; kept?: number }[]
     /** Package files the app changed, merged with the release's change. */
     merged: { id: string; path: string; base: string }[]
-    /** Package files kept as the app's against a conflict: recorded in the lock's `held`. */
-    held: (HeldConflict & { id: string })[]
+    /** Package files whose merge conflicted: written with markers, or kept as the app's. */
+    conflicts: (PackageConflict & { id: string })[]
     deletedByApp: { id: string; path: string; diff: string }[]
     keptRemovedByKit: { id: string; path: string; diff: string }[]
     appFileThere: { id: string; path: string; kit: string }[]
@@ -97,11 +105,20 @@ export interface UpgradePlan {
     lineCountOnly: { id: string; path: string; why: string }[]
     warnings: { id: string; warning: string; details: string[] }[]
   }
-  /** The lock's `held` as the upgrade leaves it. */
-  held: Record<string, HeldRecord>
+  /** The records of a 1.0–1.5 release this upgrade retires: the lock, its held files, its plugin rows. */
+  retired: {
+    lock: boolean
+    held: { path: string; base: string; package: string | null; kit: boolean; taken: boolean }[]
+    plugins: {
+      id: string
+      package: string
+      version: string | null
+      state: 'matches' | 'manifest-differs' | 'not-installed'
+    }[]
+  }
   /** What is left for a person or an agent, in order: the report JSON's contract (`planItems`). */
   items: UpgradeItem[]
-  /** Each installed plugin package against the target: never written, its lock row carried as is. */
+  /** Each installed plugin package against the target: never written. */
   plugins: {
     id: string
     package: string
@@ -116,6 +133,11 @@ export interface UpgradePlan {
     replaced: PathEntry[]
     added: PathEntry[]
     removed: PathEntry[]
+    /** Files the app changed, the kit's change merged into them and written. */
+    merged: { path: string; base: string; diff: string; lineCountOnly?: string }[]
+    /** Files the app changed whose merge did not go in: the app's file kept, the kit's change beside the report. */
+    suggestions: { path: string; base: string; diff: string; why: string; conflict?: string }[]
+    /** Retired (every changed file is merged or a suggestion): always empty. */
     changedByApp: PathEntry[]
     ownSinceBirth: PathEntry[]
     deletedByApp: PathEntry[]
@@ -164,7 +186,31 @@ export interface UpgradePlan {
     steps: NoteStep[]
     conflicts: string
   }[]
+  /** What the notes' steps came to (`portingSummary`). */
+  porting?: PortingSummary
+  /** The files a porting note's step said to take whole (`resolve: take-kit`). */
+  takeKit?: TakenFile[]
   commands: PlannedCommand[]
+}
+
+/** A file taken whole for a porting note's step; the app's version `saved` under the report. */
+export interface TakenFile {
+  path: string
+  version: string
+  note: string
+  section: 'packages' | 'scaffold'
+  change: 'written' | 'deleted'
+  saved: string | null
+}
+
+export interface PortingSummary {
+  items: number
+  done: number
+  none: number
+  notApplicable: number
+  info: number
+  newInRelease: { version: string; path: string; text: string }[]
+  warnings: { version: string; path: string; step: number; warning: string }[]
 }
 
 /** One thing left after an upgrade: its kind, its files, and the diff or conflict to read. */
@@ -207,8 +253,13 @@ export function planUpgrade(input: {
   format?: Formatter
   today?: string
   comparePlugin?: typeof comparePluginWithKit
-  heldBase?: HeldBaseReader
+  /** Reads a package file at an earlier release: the base of a file the retired lock held. */
+  heldBase?: (version: string, rel: string) => { entry: FileEntry | null } | { error: string }
 }): UpgradePlan
+/** The `/rf-upgrade` skill's path in a release tree. */
+export const TARGET_SKILL: string
+/** Said of a file kept as the app's against a conflict. */
+export const CONFLICT_KEPT_NOTE: string
 export function writeProblem(
   root: string,
   rel: string,
@@ -230,7 +281,28 @@ export function notesInRange(
   target: { version: string; dir: string; files: string[] }
 ): { version: string; path: string; text: string; parsed: { data: Record<string, unknown>; body: string } }[]
 export function stepPaths(text: string): string[]
-export function noteSteps(howToApply: string, taken: (rel: string) => boolean): NoteStep[]
+/** What the upgrade made of a path: the kit's file written whole, the kit's, merged, or not taken. */
+export type TakenState = 'written' | 'kit' | 'merged' | false
+export function takenPaths(plan: {
+  scaffold?: Partial<Record<'replaced' | 'added' | 'merged', { path: string }[]>>
+  packages?: Partial<
+    Record<'merged' | 'conflicts' | 'keptRemovedByKit' | 'deletedByApp' | 'appFileThere', { path: string }[]> &
+      Record<'swapped' | 'added', { id: string }[]>
+  >
+  takeKit?: { path: string }[]
+  writes?: { path: string; section?: string }[]
+}): (rel: string) => TakenState
+export function noteSteps(
+  howToApply: string,
+  taken: (rel: string) => boolean | TakenState,
+  evaluate?: (condition: import('./step-conditions.mjs').StepCondition) => boolean
+): NoteStep[]
+export function portingSummary(notes: UpgradePlan['notes']): PortingSummary
+export function ownCodeFiles(root: string): string[]
+export const NOT_OWN_CODE: readonly string[]
+export const RELEASED_EDITS_DIR: string
+/** Where a scaffold suggestion's diff and merge are written, under the report's folder. */
+export const SUGGESTIONS_DIR: string
 /** A note's steps with those an anchored edit settled marked done, those it could not make left. */
 export function withAnchoredEdits(
   steps: NoteStep[],

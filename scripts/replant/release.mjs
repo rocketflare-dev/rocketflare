@@ -13,10 +13,11 @@
  * default) or a URL, which is mirrored into the workbench's ignored `.upgrade/replant/kit.git`.
  * Nothing here writes inside the copy.
  */
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { ensureMirror } from '../../packages/kit-tools/src/repository/git-lib.mjs'
+import { readTreeManifest } from '../../packages/kit-tools/src/repository/internal/kit-lists.mjs'
 import { isKitRepository } from '../../packages/kit-tools/src/repository/kit-repository.mjs'
 import {
   extractTree,
@@ -106,7 +107,9 @@ export function stageRelease(release) {
   }
   let kitManifest = null
   try {
-    kitManifest = JSON.parse(readFileSync(path.join(dir, '.rocketflare.json'), 'utf8'))
+    // With the kit's lists folded in (`packages/kit-tools/kit.json` from 1.6.0).
+    kitManifest = readTreeManifest(dir)
+    if (!kitManifest) throw new Error('missing')
   } catch {
     dropStage(dir)
     return { problems: ['the release has no readable .rocketflare.json'] }

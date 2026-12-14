@@ -4,13 +4,14 @@
  * own table points at. The key sits under the tenant's prefix (so `tenant.purge` removes it), the
  * filename is sanitised, and a row that cannot be written leaves no object behind.
  */
+
+import { files } from '@kit-app/db/schema'
 import { recordStoredFile, storeUploadedFile } from '@rocketflare/kit-sdk/uploads'
 import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { MemoryStorage } from '@rocketflare/kit-testkit/unit'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { files } from '@/db/schema'
 
 const db = setupTestDatabase()
 

@@ -221,7 +221,7 @@ Tests: a kit-repository test asserts every cell above; the kit changes the table
 together. An app does not have it. What holds under any matrix
 is the roles conformance suite (`@testkit/conformance/roles`, `packages/kit-testkit/src/conformance/roles.ts`),
 which every app runs over its own (the roles kit check, `packages/kit-testkit/checks/api/roles-conformance.test.ts`); every kit package's
-test runs under the kit's cells by rule (`packages/kit-testkit/src/setup/kit-roles.ts`), and an
+test runs over the test kit's fixture app, whose matrix is the kit's cells, and an
 app's test asks the matrix for the role that may act (`roleThatCan`,
 `packages/kit-testkit/src/fixtures/roles.ts`). The app's matrix as a table is `docs/roles-table.md`
 (`rolesTable`, `roles-table.ts`; `pnpm web roles:table` writes it, and a config test fails when it

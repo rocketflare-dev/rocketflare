@@ -32,12 +32,13 @@
  * other kit packages may import (`INTERNAL_ENTRIES`). `packageEntries(id)` reads them back with
  * each module's tier and file, for the ledger and the Phase B codemod.
  *
- * Kit repository only (`kitOnly` in `.rocketflare.json`): a copy is not restructured by this map.
+ * Kit repository only (`kitOnly` in `packages/kit-tools/kit.json`): a copy is not restructured by this map.
  */
 
 import fs from 'node:fs'
 import path from 'node:path'
 import { globToRegExp } from '../../packages/kit-tools/src/gate/gate-changed.mjs'
+import { readKitLists } from '../../packages/kit-tools/src/repository/internal/kit-lists.mjs'
 import { besideDestination, LAYOUT, layoutDestination, layoutSubpath } from './kit-layout.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../..')
@@ -71,9 +72,7 @@ export const SCOPE = Object.freeze([
  * these (and the upgrader's libraries beside it), and the scope drops the folder.
  */
 export const MAINTAINER = Object.freeze([
-  ...JSON.parse(fs.readFileSync(path.join(REPO_ROOT, '.rocketflare.json'), 'utf8')).kitOnly.filter(
-    g => g.startsWith('scripts/')
-  ),
+  ...readKitLists(REPO_ROOT).kitOnly.filter(g => g.startsWith('scripts/')),
   'scripts/upgrade.mjs',
 ])
 
@@ -1725,6 +1724,8 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'plugins/internal/examples-lib',
     'plugins/internal/units',
     'provision/internal/plugin-resources',
+    // The kit's lists the manifest reader folds in (`kit.json`), with their older-tree fallback.
+    'repository/internal/kit-lists',
     'repository/internal/manifest',
     'repository/internal/toml-lite',
     'setup/internal/rename-lib',

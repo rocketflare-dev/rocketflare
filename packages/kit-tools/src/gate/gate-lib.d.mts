@@ -8,11 +8,23 @@ export const GATE_LIST_SCHEMA_VERSION: 1
 export interface GateStepDefinition {
   readonly id: string
   readonly command: readonly string[]
+  /** A second command the step runs after `command` (the typecheck step's fixture app program). */
+  readonly after?: readonly string[]
   readonly display: string
   readonly database: boolean
 }
 export const GATE_STEPS: readonly GateStepDefinition[]
 export const GATE_USAGE: string
+/** The kit's fixture app program, `apps/web/tsconfig.kit-app.json`. */
+export const KIT_APP_PROGRAM: string
+/** Whether the gate typechecks the fixture app program, and why. */
+export function kitAppTypecheckPlan(input: {
+  hasProgram: boolean
+  kitRepository: boolean
+  edited: string[] | null
+}): { run: boolean; why: string; edited: string[] }
+/** The lines under a failed fixture app program in an app. */
+export function kitAppFailureLines(output: string, edited: string[]): string[]
 /** `pnpm kit:verify --strict`: the verify step in the kit repository. */
 export const KIT_VERIFY_COMMAND: readonly string[]
 /** `GATE_STEPS`, with verify `--strict` in the kit repository. */

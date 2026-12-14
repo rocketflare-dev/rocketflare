@@ -41,6 +41,7 @@ import {
 import { isKitRepository } from '../src/repository/kit-repository.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
+const KIT_APP_TYPECHECK_BIN = 'packages/kit-tools/bin/kit-app-typecheck.mjs'
 /** The kit repository's gate runs verify `--strict` (`gateSteps`). */
 const KIT_REPOSITORY = isKitRepository(ROOT)
 
@@ -92,7 +93,13 @@ if (args.list) {
 const steps = Object.fromEntries(
   gateSteps({ kitRepository: KIT_REPOSITORY }).map(s => [
     s.id,
-    { display: s.display, runs: [{ cwd: '.', command: s.command }] },
+    {
+      display: s.display,
+      runs: [
+        { cwd: '.', command: s.command },
+        ...(s.after ? [{ cwd: '.', command: s.after }] : []),
+      ],
+    },
   ])
 )
 let partial = false
@@ -169,10 +176,16 @@ function changedSteps(plan, base) {
     lint: changedLintStep(plan.lint),
     typecheck: {
       display: `typecheck in ${plan.typecheck.join(', ') || 'no package'}`,
-      runs: plan.typecheck.map(dir => ({
-        cwd: '.',
-        command: ['pnpm', '--filter', `./${dir}`, 'typecheck'],
-      })),
+      runs: [
+        ...plan.typecheck.map(dir => ({
+          cwd: '.',
+          command: ['pnpm', '--filter', `./${dir}`, 'typecheck'],
+        })),
+        // A kit package changed: the fixture app program reads it (it decides whether to run).
+        ...(plan.typecheck.some(dir => dir.startsWith('packages/kit-'))
+          ? [{ cwd: '.', command: [process.execPath, KIT_APP_TYPECHECK_BIN] }]
+          : []),
+      ],
     },
     test: {
       display: 'pnpm test --changed (the tests the change reaches)',

@@ -16,6 +16,8 @@
  * must answer the SAME 404 as one that does not exist.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { files, groupMembers, groups, groupTypes } from '@kit-app/db/schema'
 import { accessScopeForUser } from '@rocketflare/kit-core/permissions/internal/access'
 import { PUBLIC_ACTOR } from '@rocketflare/kit-core/permissions/internal/actor'
 import {
@@ -36,8 +38,6 @@ import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { makeRequestCtx } from '@rocketflare/kit-testkit/unit'
 import { eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { files, groupMembers, groups, groupTypes } from '@/db/schema'
 import { ingestText } from '../../src/knowledge/documents/ingest'
 import { searchChunks } from '../../src/knowledge/internal/retrieval'
 import { buildAgentTools } from '../../src/knowledge/tools'

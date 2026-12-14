@@ -5,6 +5,8 @@
  * are HANDED: a contracts object built from fewer units knows fewer flags, agents and job types.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { kit } from '@kit-app/kit'
 import { stubToolContext } from '@rocketflare/kit-ai/tool-loop/internal/egress'
 import { buildKitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
@@ -12,8 +14,6 @@ import { testContractsMiddleware, testHost } from '@rocketflare/kit-testkit/fixt
 import { FIXTURE_FLAG, fixtureShared } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { kit } from '@/kit'
 import { requireFeatureKey } from '../../src/admin/admin-console'
 import { resolveFeatures } from '../../src/features/internal/resolve'
 import {

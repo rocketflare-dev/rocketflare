@@ -17,6 +17,7 @@
  * feature label, a unit turned off, another organisation's person are refused before any call.
  */
 
+import { aiUsage, budgetOverrides, domainSettings, tenants } from '@kit-app/db/schema'
 import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import { tenantAgentSpendToday } from '@rocketflare/kit-ai/spend/usage'
 import { withActiveSpan } from '@rocketflare/kit-core/observability/internal/context'
@@ -43,13 +44,12 @@ import { makeJobCtx, makeRequestCtx } from '@rocketflare/kit-testkit/unit'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { aiUsage, budgetOverrides, domainSettings, tenants } from '@/db/schema'
 
 const UNIT = 'ai-fixture'
 const PROMPT = 'ai-fixture-classify'
 
-vi.mock('@/plugins/server', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/plugins/server')>()
+vi.mock('@kit-app/plugins/server', async importOriginal => {
+  const actual = await importOriginal<typeof import('@kit-app/plugins/server')>()
   const { z } = await import('zod')
   const api = {
     ...(await import('@rocketflare/kit-sdk/http')),

@@ -40,7 +40,6 @@ import { reviewersOfFacts } from '@rocketflare/kit-ai/knowledge/facts/internal/n
 import type { AiKnowledgeDatabase } from '@rocketflare/kit-ai/knowledge/internal/database'
 import type { AiInferenceDatabase } from '@rocketflare/kit-ai/models/internal/database'
 import { getPromptOverride } from '@rocketflare/kit-ai/prompts/internal/registry'
-import { documents } from '@rocketflare/kit-ai/schema'
 import type { AiSpendDatabase } from '@rocketflare/kit-ai/spend/internal/database'
 import { recordUsage } from '@rocketflare/kit-ai/spend/usage'
 import type { McpDatabase } from '@rocketflare/kit-mcp/internal/database'
@@ -55,7 +54,6 @@ import type * as facts from '@rocketflare/kit-testkit/fixtures/knowledge-facts'
 import type * as mcpHelpers from '@rocketflare/kit-testkit/fixtures/mcp'
 import type * as agentRuns from '@rocketflare/kit-testkit/internal/agent-runs'
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import type * as appSchema from '@/db/schema'
 import { recordActivityAs } from '../../src/activity/activity'
 import type { CoreConfig } from '../../src/config'
 import type { AppConfig } from '../../src/config/registry'
@@ -65,7 +63,6 @@ import {
   createDatabase,
   type Database,
   type KitDatabase,
-  type RegisteredSchema,
 } from '../../src/db/client'
 import { withTenantScope } from '../../src/db/internal/tenant-scope'
 import { isUnitOff } from '../../src/org/internal/domain-switch'
@@ -85,15 +82,6 @@ describe('the database seam', () => {
   it('widens with an identity function', () => {
     const view = { stands: 'for a handle' } as unknown as KitDatabase
     expect(asAppDatabase(view)).toBe(view)
-  })
-
-  it('registers the app schema with every kit-ai table, and keeps documents reachable from kit-ai', () => {
-    // kit-ai's code is typed against all its tables whichever of its units the app registers
-    // (`src/env.ts`), so the barrel is widened by the whole kit-ai schema.
-    expectTypeOf<RegisteredSchema>().toEqualTypeOf<
-      typeof appSchema & typeof import('@rocketflare/kit-ai/schema')
-    >()
-    expect(documents).toBeDefined()
   })
 })
 

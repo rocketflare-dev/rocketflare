@@ -20,7 +20,8 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-const REPO_ROOT = path.resolve(__dirname, '../../../..')
+/** This package, copied into the throwaway repository whole. */
+const PACKAGE_ROOT = path.resolve(__dirname, '../..')
 
 let copy: string
 let stateDir: string
@@ -64,7 +65,7 @@ const edit = (event: 'PreToolUse' | 'PostToolUse', rel: string) =>
 beforeAll(() => {
   copy = mkdtempSync(path.join(tmpdir(), 'kit-guard-copy-'))
   stateDir = mkdtempSync(path.join(tmpdir(), 'kit-guard-state-'))
-  cpSync(path.join(REPO_ROOT, 'packages/kit-tools'), path.join(copy, 'packages/kit-tools'), {
+  cpSync(PACKAGE_ROOT, path.join(copy, 'packages/kit-tools'), {
     recursive: true,
     filter: src => !src.includes(`${path.sep}node_modules`),
   })

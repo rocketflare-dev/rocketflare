@@ -2,34 +2,38 @@
  * `pnpm kit:verify` (`packages/kit-tools/bin/verify.mjs`, `src/upgrade/verify-lib.mjs`): a copy's
  * sealed packages against the release manifest. Each failure mode gets a case over a small tree
  * shaped like a copy (`fixtures/sealed-tree.ts`): a hand edit, a new file, a deleted file, a
- * package folder removed, CRLF line endings, a dependency version moved, the manifest missing or
- * edited; then the retired ownership keys (ignored), the kit repository's own mode, the command
- * itself, and every file of this checkout. The `config` project: no database, no network.
+ * package folder removed, CRLF line endings, a dependency version moved, the manifest missing, of
+ * a newer format or of another release than `.rocketflare.json` names, a retired lock left in the
+ * copy; then the retired ownership keys (ignored), the kit repository's own mode and the command
+ * itself. Every file of this checkout is `apps/web/tests/kit-only/kit-tools/verify.test.ts`. The `config` project: no database, no network.
  */
 import { spawn } from 'node:child_process'
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { hashBytes, LOCK_FILE, RELEASE_MANIFEST } from '../../src/upgrade/release-manifest.mjs'
+import { LEGACY_LOCK_FILE as LOCK_FILE } from '../../src/upgrade/legacy-lock.mjs'
+import { KIT_MANIFEST, RELEASE_MANIFEST } from '../../src/upgrade/release-manifest.mjs'
 import { EXIT, renderReport, type VerifyReport, verifyTree } from '../../src/upgrade/verify-lib.mjs'
 import { installPlugin } from './fixtures/plugin-package'
 import { LOCKFILE, sealedTree } from './fixtures/sealed-tree'
 
-const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
-const BIN = path.join(REPO_ROOT, 'packages/kit-tools/bin/verify.mjs')
+const BIN = path.resolve(import.meta.dirname, '../../bin/verify.mjs')
 const ALPHA = 'packages/kit-alpha/src/alpha.ts'
 const differences = (report: VerifyReport) =>
   (report.packages ?? []).flatMap(p => p.differences.map(d => `${d.kind} ${d.path}`))
 
 describe('kit:verify on a copy as born', () => {
-  it('is clean, and says so with what it checked', () => {
+  it('is clean with no lock, and says so with what it checked', () => {
     const t = sealedTree()
     const report = verifyTree(t.root)
     expect(report.status).toBe('clean')
     expect(report.exitCode).toBe(EXIT.clean)
     expect(report.mode).toBe('app')
     expect(report.checked).toEqual({ packages: 2, files: 7 })
-    expect(report.manifest?.ok).toBe(true)
+    expect(report.notes).toEqual([])
+    // Kept for readers of the report's format: nothing is held, and no lock hashes the manifest.
+    expect(report.held).toEqual([])
+    expect(report.manifest).toBeNull()
     expect(renderReport(report)).toMatch(
       /^kit:verify: clean, every kit package is release 1\.0\.0 \(7 files in 2 packages, listed by git, \d+ ms\)\.$/
     )
@@ -63,6 +67,18 @@ describe('an edited package file', () => {
     expect(text2).not.toContain('sealed')
   })
 
+  it('with conflict markers, never says that nothing fails', () => {
+    const t = sealedTree()
+    const text = readFileSync(path.join(t.root, ALPHA), 'utf8')
+    t.write(ALPHA, `<<<<<<< this app\nx\n=======\ny\n>>>>>>> release 1.0.1\n${text}`)
+    const report = verifyTree(t.root)
+    expect(report.exitCode).toBe(EXIT.differences)
+    const out = renderReport(report)
+    expect(out).toContain('still holds the conflict markers')
+    expect(out).not.toContain('nothing fails on them')
+    expect(out).toContain('Besides the conflict markers above, which fail the run')
+  })
+
   it('names no package whose tests the gate runs when the only edit is Markdown', () => {
     const t = sealedTree()
     t.write('packages/kit-alpha/README.md', '# kit-alpha, as this app reads it\n')
@@ -82,30 +98,18 @@ describe('an edited package file', () => {
     })
   })
 
-  it('lists a held file apart from the edited ones, with its base and reason', () => {
+  it('reads no lock: a held record in a retired lock is an edit like any other', () => {
     const t = sealedTree()
     t.write(ALPHA, 'edited\n')
-    t.write('packages/kit-alpha/README.md', 'mine\n')
-    const lock = JSON.parse(readFileSync(path.join(t.root, LOCK_FILE), 'utf8'))
-    lock.held = {
-      [ALPHA]: { base: '0.9.0', reason: 'the app’s rule stands' },
-      'packages/kit-alpha/src/gone.ts': { base: '0.9.0', reason: 'r' },
+    const lock = {
+      format: 1,
+      held: { [ALPHA]: { base: '0.9.0', reason: 'the app’s rule stands' } },
     }
     t.write(LOCK_FILE, `${JSON.stringify(lock, null, 2)}\n`)
     const report = verifyTree(t.root)
-    expect(report.exitCode).toBe(EXIT.clean)
-    expect(differences(report)).toEqual(['edited packages/kit-alpha/README.md', `held ${ALPHA}`])
-    expect(report.held).toEqual([
-      { path: ALPHA, package: 'kit-alpha', base: '0.9.0', reason: 'the app’s rule stands' },
-    ])
-    const text = renderReport(report)
-    expect(text).toContain('kit:verify: 1 difference and 1 held file in 1 package')
-    expect(text).toContain(`kit-alpha\n  edited    packages/kit-alpha/README.md`)
-    expect(text).not.toContain(`edited    ${ALPHA}`)
-    expect(text).toContain(`held: an upgrade could not merge these`)
-    expect(text).toContain(`  ${ALPHA} (base 0.9.0: the app’s rule stands)`)
-    // A held record whose file is the release's again is a note.
-    expect(report.notes.join('\n')).toContain('packages/kit-alpha/src/gone.ts is held')
+    expect(differences(report)).toEqual([`edited ${ALPHA}`])
+    expect(report.held).toEqual([])
+    expect(renderReport(report)).not.toContain('held')
   })
 
   it('reports an untracked file added to a package, and a deleted one', () => {
@@ -199,27 +203,43 @@ describe('the manifest and the lock', () => {
     expect(verifyTree(t.root).exitCode).toBe(EXIT.cannotVerify)
   })
 
-  it('catches a manifest edited to match an edited file, through the lock', () => {
+  it('cannot verify a manifest of another release than .rocketflare.json names, either way', () => {
     const t = sealedTree()
-    t.write(ALPHA, 'edited\n')
     const file = path.join(t.root, RELEASE_MANIFEST)
-    const manifest = JSON.parse(readFileSync(file, 'utf8'))
-    manifest.packages['kit-alpha'].files['src/alpha.ts'] = hashBytes(Buffer.from('edited\n'))
+    const original = readFileSync(file, 'utf8')
+    const manifest = JSON.parse(original)
+    manifest.kit.version = '1.1.0'
     writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`)
     const report = verifyTree(t.root)
-    expect(differences(report)).toEqual([])
-    expect(report.manifest?.ok).toBe(false)
-    expect(report.status).toBe('differences')
-    expect(renderReport(report)).toContain(`${RELEASE_MANIFEST} has changed since ${LOCK_FILE}`)
+    expect(report).toMatchObject({ status: 'cannot-verify', exitCode: EXIT.cannotVerify })
+    const text = renderReport(report)
+    expect(text).toContain(
+      `${RELEASE_MANIFEST} is release 1.1.0, and ${KIT_MANIFEST} says this app is on 1.0.0`
+    )
+    expect(text).toContain(`git checkout -- ${RELEASE_MANIFEST} ${KIT_MANIFEST}`)
+    writeFileSync(file, original)
+    expect(verifyTree(t.root).status).toBe('clean')
+    const kit = JSON.parse(readFileSync(path.join(t.root, KIT_MANIFEST), 'utf8'))
+    kit.kit.version = '0.9.0'
+    t.write(KIT_MANIFEST, `${JSON.stringify(kit, null, 2)}\n`)
+    expect(verifyTree(t.root).exitCode).toBe(EXIT.cannotVerify)
   })
 
-  it('notes a copy with no lock, and still checks its packages', () => {
-    const t = sealedTree({ lock: false })
+  it('holds the kit repository to no recorded version: its gate holds the manifest to the tree', () => {
+    const t = sealedTree({ app: null })
+    const kit = JSON.parse(readFileSync(path.join(t.root, KIT_MANIFEST), 'utf8'))
+    kit.kit.version = '0.9.0'
+    t.write(KIT_MANIFEST, `${JSON.stringify(kit, null, 2)}\n`)
+    expect(verifyTree(t.root).status).toBe('clean')
+  })
+
+  it('notes a retired lock left in a copy, and checks the packages as without one', () => {
+    const t = sealedTree()
+    t.write(LOCK_FILE, '{ "format": 1 }\n')
     const report = verifyTree(t.root)
     expect(report.status).toBe('clean')
-    expect(report.notes).toContain(
-      `${LOCK_FILE} is missing: the release manifest's own hash is not checked`
-    )
+    expect(report.notes).toEqual([`${LOCK_FILE} is retired: \`kit:upgrade\` deletes it`])
+    expect(renderReport(report)).toContain(`note: ${LOCK_FILE} is retired`)
   })
 })
 
@@ -256,6 +276,35 @@ describe('dependencies (check 2)', () => {
     )
     expect(verifyTree(pnpm.root).status).toBe('clean')
     expect(verifyTree(pnpm.root).dependencies).toEqual([])
+  })
+})
+
+describe('dependencies of a plugin package', () => {
+  const withPlugin = LOCKFILE.replace(
+    '\npackages:\n',
+    '  packages/plugin-orders:\n    dependencies:\n      d3:\n        specifier: ^7.9.0\n        version: 7.9.2\n\npackages:\n'
+  )
+
+  it('are not compared when its release recorded none: no line per dependency "(none)"', () => {
+    const t = sealedTree({ app: null })
+    installPlugin(t.root)
+    t.write('pnpm-lock.yaml', withPlugin)
+    const report = verifyTree(t.root)
+    expect(report.dependencies).toEqual([])
+    expect(renderReport(report)).not.toContain('the release has (none)')
+  })
+
+  it('are compared when its release records them', () => {
+    const t = sealedTree({ app: null })
+    installPlugin(t.root)
+    const rel = 'packages/plugin-orders/release.json'
+    const m = JSON.parse(readFileSync(path.join(t.root, rel), 'utf8'))
+    m.packages['plugin-orders'].dependencies = { d3: '7.8.0' }
+    t.write(rel, `${JSON.stringify(m, null, 2)}\n`)
+    t.write('pnpm-lock.yaml', withPlugin)
+    expect(verifyTree(t.root).dependencies).toEqual([
+      expect.objectContaining({ package: 'plugin-orders', name: 'd3', expected: '7.8.0' }),
+    ])
   })
 })
 
@@ -317,7 +366,7 @@ describe('in the kit repository', () => {
     // What kit.yml's plugins job leaves: `plugin add` writes the package and its release.json,
     // and the kit repository has no lock to record it in.
     const t = sealedTree({ app: null })
-    installPlugin(t.root, { lock: false })
+    installPlugin(t.root)
     const report = verifyTree(t.root)
     expect(differences(report)).toEqual([])
     expect(report.plugins).toMatchObject([{ id: 'orders', package: 'plugin-orders' }])
@@ -357,31 +406,5 @@ describe('the command', () => {
     rmSync(path.join(t.root, RELEASE_MANIFEST))
     expect((await run('--root', t.root)).status).toBe(2)
     expect((await run('--nope')).status).toBe(2)
-  })
-})
-
-describe('over this checkout', () => {
-  // No wall-clock bound: the check is one listing and one read of each file, in process (no
-  // per-file git call), and its time is the machine's load, not the code's (testing.md, "Time
-  // limits scale with the target, never per test"). The report still carries `ms` for the reader.
-  it('checks every sealed file of every kit package', () => {
-    const report = verifyTree(REPO_ROOT)
-    // A floor, so a listing that lost the packages cannot pass by checking nothing: every file of
-    // each kit package, as the release lists it plus the files the app added less those it removed.
-    const reports = report.packages ?? []
-    expect(report.checked?.files).toBe(reports.reduce((n, p) => n + p.files, 0))
-    const manifest = JSON.parse(readFileSync(path.join(REPO_ROOT, RELEASE_MANIFEST), 'utf8'))
-    const shipped = manifest.packages as Record<string, { files: Record<string, string> }>
-    let kitFiles = 0
-    for (const [id, p] of Object.entries(shipped)) {
-      const own = reports.find(r => r.id === id)
-      if (!own || own.state === 'missing') continue
-      const count = (kind: string) => own.differences.filter(d => d.kind === kind).length
-      const expected = Object.keys(p.files).length + count('added') - count('removed')
-      expect(own.files, id).toBe(expected)
-      kitFiles += expected
-    }
-    expect(kitFiles).toBeGreaterThan(1000)
-    expect(report.ms).toEqual(expect.any(Number))
   })
 })

@@ -5,6 +5,15 @@
  * against the issuer's JWKS. A fetch stub plays the issuer (discovery, token, JWKS, userinfo) and
  * signs real id_tokens with a jose key pair, so every check `jwtVerify` makes is exercised for real.
  */
+
+import {
+  accessRequests,
+  oauthProviders,
+  tenants,
+  tenantUsers,
+  userSessions,
+  users,
+} from '@kit-app/db/schema'
 import { logoutResponseSchema } from '@rocketflare/kit-contracts/identity/auth'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
@@ -21,14 +30,6 @@ import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq } from 'drizzle-orm'
 import { exportJWK, generateKeyPair, type JWTPayload, SignJWT } from 'jose'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  accessRequests,
-  oauthProviders,
-  tenants,
-  tenantUsers,
-  userSessions,
-  users,
-} from '@/db/schema'
 import { setTenantExternalOrg } from '../../src/admin/internal/admin'
 import { resetOidcCaches } from '../../src/identity/providers/oidc'
 import { OAUTH_STATE_COOKIE_NAME, SESSION_COOKIE_NAME } from '../../src/identity/sessions/cookies'
@@ -41,7 +42,7 @@ vi.stubEnv('TENANCY_MODE', 'multi')
  * routes it to its `sso` method. Every other address is unclaimed, so the rest of the file runs
  * exactly as without it.
  */
-vi.mock('@/units/sso', async () => {
+vi.mock('@kit-app/units/sso', async () => {
   const { evaluateSsoPolicyForAll } = await import('../../src/identity/sign-in/sso-policy')
   const fixtures = [
     {

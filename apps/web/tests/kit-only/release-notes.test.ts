@@ -8,12 +8,12 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import rawManifest from '../../../../.rocketflare.json'
 import root from '../../../../package.json'
 import {
   fragmentCheckOptions,
   listFragments,
 } from '../../../../packages/kit-tools/bin/release-check.mjs'
+import { readTreeManifest } from '../../../../packages/kit-tools/src/repository/internal/kit-lists.mjs'
 import type { Manifest } from '../../../../packages/kit-tools/src/upgrade/internal/upgrade-lib.d.mts'
 import {
   compareVersions,
@@ -27,8 +27,8 @@ import {
   VERSION_RE,
 } from '../../../../packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs'
 
-// A JSON import widens every literal to `string`; the manifest's shape is the lib's contract.
-const manifest = rawManifest as unknown as Manifest
+// `.rocketflare.json` with the kit's lists (`packages/kit-tools/kit.json`) folded in.
+const manifest = readTreeManifest(path.resolve(import.meta.dirname, '../../../..')) as Manifest
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const UPGRADES = path.join(REPO_ROOT, 'docs', 'upgrades')

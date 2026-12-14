@@ -9,6 +9,12 @@
  * whole order).
  */
 
+import { createApp } from '@kit-app/api/index'
+import { loadConfig } from '@kit-app/config'
+import { featureFlags, tenantFeatureOverrides } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
+import { FEATURE_FLAGS, FEATURE_KEYS, type FeatureDefinition } from '@kit-app/shared/features'
+import type { FeatureName } from '@kit-app/shared/permissions'
 import { buildRoleContracts } from '@rocketflare/kit-contracts/registry/roles'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
@@ -22,14 +28,8 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { FEATURE_FLAGS, FEATURE_KEYS, type FeatureDefinition } from '@rocketflare/shared/features'
-import type { FeatureName } from '@rocketflare/shared/permissions'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { createApp } from '@/api/index'
-import { loadConfig } from '@/config'
-import { featureFlags, tenantFeatureOverrides } from '@/db/schema'
-import { kit } from '@/kit'
 import { kitRoles, type RoleMatrix, withAppRoles } from '../../src/permissions/internal'
 import { memberAbility } from '../../src/permissions/internal/member-ability'
 import { createKitCoreUnit } from '../../src/unit'

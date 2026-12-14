@@ -5,6 +5,8 @@
  * enqueue has no idempotency of its own. Written before the validation moved into the jobs
  * capability, so the move changes none of it.
  */
+
+import { sharedUnits } from '@kit-app/shared/units'
 import { buildJobSchemas } from '@rocketflare/kit-contracts/registry/jobs'
 import {
   createTestEnv,
@@ -12,7 +14,6 @@ import {
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { RecordingJobsQueue, testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { testApp } from '@rocketflare/kit-testkit/fixtures/test-app'
-import { sharedUnits } from '@rocketflare/shared/units'
 import { describe, expect, it } from 'vitest'
 import { ZodError, z } from 'zod'
 import {

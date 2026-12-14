@@ -21,6 +21,16 @@
  */
 
 import path from 'node:path'
+import {
+  agentRuns,
+  domainGrants,
+  domainSettings,
+  groupMembers,
+  groups,
+  groupTypes,
+  promptOverrides,
+} from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import { requestInterrupt } from '@rocketflare/kit-agents/interrupts/internal/interrupts'
 import { promptKeys } from '@rocketflare/kit-ai/prompts/internal/registry'
 import { documentGroups, documents } from '@rocketflare/kit-ai/schema'
@@ -43,16 +53,6 @@ import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixture
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { pinFile } from '@rocketflare/kit-testkit/internal/pins'
 import { afterAll, beforeAll, describe, it } from 'vitest'
-import {
-  agentRuns,
-  domainGrants,
-  domainSettings,
-  groupMembers,
-  groups,
-  groupTypes,
-  promptOverrides,
-} from '@/db/schema'
-import { kit } from '@/kit'
 import { abilityFromPackedRules } from '../../src/permissions/internal/abilities'
 
 const db = setupTestDatabase()

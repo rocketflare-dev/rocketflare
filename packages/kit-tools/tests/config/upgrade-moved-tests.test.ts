@@ -315,9 +315,7 @@ describe('an app upgrading onto the release that moved its tests', () => {
       'agents L1': 'the app lists agents its own way',
     })
     expect(text).toContain(`// carried from ${UNSCOPED} by the 1.6 upgrade`)
-    // The file now holds the app's entries: the lock no longer calls it the kit's.
-    const lock = JSON.parse(copy.read('.rocketflare.lock.json'))
-    expect(lock.scaffold[KIT_CHECKS_FILE]).toBeUndefined()
+    expect(copy.exists('.rocketflare.lock.json')).toBe(false)
   })
 
   it('lists the moves first, then the package tests to run, and keeps each edited copy with its why', () => {
@@ -348,7 +346,7 @@ describe('an app upgrading onto the release that moved its tests', () => {
     )
   })
 
-  it('says it all in the report: the moves before the held files, the tests to run, the whys', () => {
+  it('says it all in the report: the moves before the conflicts, the tests to run, the whys', () => {
     const md = ran.report ? readFileSync(ran.report.md, 'utf8') : ''
     const moved = md.indexOf('## Exemptions moved to kit-checks.ts')
     expect(moved).toBeGreaterThan(-1)

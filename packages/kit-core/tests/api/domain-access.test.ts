@@ -19,6 +19,11 @@
  * The units are fixtures (`withServerPlugins`), not the example domains an app may delete.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { domainGrants, domainSettings, groupMembers, groups, groupTypes } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
+import type { AnyServerPlugin } from '@kit-app/plugins/server'
+import type { ServerUnit } from '@kit-app/units/server'
 import { recipientsFor } from '@rocketflare/kit-agents/interrupts/internal/hitl'
 import { buildAgentTools } from '@rocketflare/kit-ai/knowledge/tools'
 import { PUBLIC_ACTOR } from '@rocketflare/kit-core/permissions/internal/actor'
@@ -58,11 +63,6 @@ import { eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { loadConfig } from '@/config'
-import { domainGrants, domainSettings, groupMembers, groups, groupTypes } from '@/db/schema'
-import { kit } from '@/kit'
-import type { AnyServerPlugin } from '@/plugins/server'
-import type { ServerUnit } from '@/units/server'
 import { authMiddleware, unitDoorMiddleware, unitMiddleware } from '../../src/http/middleware/auth'
 import { configMiddleware } from '../../src/http/middleware/config'
 import { errorHandler } from '../../src/http/middleware/error-handler'

@@ -12,6 +12,7 @@
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { files } from '@kit-app/db/schema'
 import {
   deleteDocument,
   listDocuments,
@@ -35,7 +36,6 @@ import { enableMcp, mcpTestEnv } from '@rocketflare/kit-testkit/fixtures/mcp'
 import { testStorage } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { files } from '@/db/schema'
 import { deleteFile } from '../../src/files/files'
 import type { StorageService } from '../../src/files/internal/storage'
 import type { AuthContext } from '../../src/http/types'

@@ -12,6 +12,15 @@
  * files (`agent-runs.test.ts`), which an app may delete with the example.
  */
 
+import { agentRunEvents, agentRuns } from '@kit-app/db/schema'
+import {
+  agentListResponseSchema,
+  agentRunWithEventsSchema,
+  CORE_AGENT_KEYS,
+  createAgentRunResponseSchema,
+} from '@kit-app/shared/ai/agents'
+// The app's form registry: an agent registered there renders its own form (`formFor`'s first rung).
+import { formFor, jsonForm } from '@kit-app/ui/pages/agents/forms'
 import {
   createTestEnv,
   stubs,
@@ -28,17 +37,8 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { fieldsFromJsonSchema } from '@rocketflare/kit-ui/components/agents/fields/internal/schemaFields'
-import {
-  agentListResponseSchema,
-  agentRunWithEventsSchema,
-  CORE_AGENT_KEYS,
-  createAgentRunResponseSchema,
-} from '@rocketflare/shared/ai/agents'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { agentRunEvents, agentRuns } from '@/db/schema'
-// The app's form registry: an agent registered there renders its own form (`formFor`'s first rung).
-import { formFor, jsonForm } from '@/ui/pages/agents/forms'
 import { RECONCILE_LIVENESS_MS } from '../../src/runs/internal/runs'
 
 const db = setupTestDatabase()

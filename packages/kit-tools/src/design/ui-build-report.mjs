@@ -13,11 +13,16 @@
  * plugin is the one call every app's config has made since 1.0, so no line an app may edit or drop
  * carries the list.
  *
+ * For the same reason it carries the database drivers (`./driver-dedupe.mjs`): their `resolve.dedupe`
+ * entries, beside the app's own list, and at build a check of the Worker's bundle that each driver
+ * is the copy the app's `package.json` resolves (kit-core takes them as peers: the app's pin wins).
+ *
  * Module ids are repo-relative (`apps/web/src/ui/main.tsx`,
  * `node_modules/.pnpm/react@19.3.1/node_modules/react/index.js`); a virtual module keeps its id.
  */
 import fs from 'node:fs'
 import path from 'node:path'
+import { driverDedupe, driverPinProblems } from './driver-dedupe.mjs'
 import { applyThemeList, loadAppThemes } from './theme-list.mjs'
 
 /** Where the report is written, relative to the app's folder (`apps/web`). */
@@ -40,9 +45,13 @@ export function uiBuildReport({ webDir, startUp, views = {} }) {
     id.startsWith('\0') ? id : path.relative(repoRoot, id).split(path.sep).join('/')
   return {
     name: 'ui-build-report',
-    // The client's bundle only: the same build also writes the Worker (`@cloudflare/vite-plugin`).
-    // In dev as in the build: the theme list reaches the page served by `pnpm dev` too.
-    applyToEnvironment: environment => environment.name === 'client',
+    // Every environment's: the drivers deduped, added to the app's own `resolve.dedupe`.
+    config: () => driverDedupe(),
+    // The client's bundle: the same build also writes the Worker (`@cloudflare/vite-plugin`), which
+    // gets the driver check alone. In dev as in the build: the theme list reaches the page served
+    // by `pnpm dev` too.
+    applyToEnvironment: environment =>
+      environment.name === 'client' ? true : workerDriverCheck({ webDir }),
     transformIndexHtml: {
       order: 'pre',
       async handler(html) {
@@ -96,6 +105,26 @@ export function uiBuildReport({ webDir, startUp, views = {} }) {
       const file = path.join(webDir, UI_BUILD_REPORT)
       fs.mkdirSync(path.dirname(file), { recursive: true })
       fs.writeFileSync(file, `${JSON.stringify(report)}\n`)
+    },
+  }
+}
+
+/**
+ * The Worker environment's half: the drivers its bundle holds are the copies the app resolves, or
+ * the build fails (paths in the message repo-relative).
+ */
+function workerDriverCheck({ webDir }) {
+  const repoRoot = `${path.resolve(webDir, '../..')}${path.sep}`
+  return {
+    name: 'ui-build-report:drivers',
+    generateBundle(_options, bundle) {
+      const ids = new Set(this.getModuleIds())
+      for (const out of Object.values(bundle)) {
+        if (out.type !== 'chunk') continue
+        for (const id of out.moduleIds ?? Object.keys(out.modules)) ids.add(id)
+      }
+      const problems = driverPinProblems(ids, webDir)
+      if (problems.length > 0) this.error(problems.join('\n').replaceAll(repoRoot, ''))
     },
   }
 }

@@ -13,8 +13,8 @@
  * file of the tag, checked (`release.mjs`); then 1.0's own rename, run from the planted tree with
  * the names the copy's provenance records; the files the rename changed formatted with the
  * workbench's Biome (the rename's `lint:fix`, which needs an installed tree); the provenance file
- * given the release's commit and the `replanted` record; the lock as born (the rename's
- * `--lock`). Before the commit, `kit:verify`'s library function must find the tree clean.
+ * given the release's commit and the `replanted` record; for a release before 1.6.0, the lock as
+ * born (the rename's `--lock`; from 1.6.0 a copy keeps none). Before the commit, `kit:verify`'s library function must find the tree clean.
  *
  * **Order.** Every check (`check.mjs`) before the first write. Then: the branch and worktree, the
  * state file, and each step of the phase with the state saved after it. Only a commit makes a
@@ -42,6 +42,7 @@ import { formatJson } from '../../packages/kit-tools/src/repository/json-format.
 import { containedPath } from '../../packages/kit-tools/src/repository/repo-paths.mjs'
 import { biomeFormatter } from '../../packages/kit-tools/src/upgrade/upgrade-plan.mjs'
 import { verifyTree } from '../../packages/kit-tools/src/upgrade/verify-lib.mjs'
+import { compareVersions } from '../lib/replant.mjs'
 import { COPY_OPTIONS, copyOptions, examplesToRemove, printResults, runChecks } from './check.mjs'
 import {
   branchFor,
@@ -325,7 +326,8 @@ function plantPhase(ctx) {
       replanted: replantedRecord({ from: state.copy.pin, at: state.at, names }),
     })
   )
-  run(wt, 'node', ['packages/kit-tools/bin/rename.mjs', '--lock'], { log, io })
+  if (writesLock(state))
+    run(wt, 'node', ['packages/kit-tools/bin/rename.mjs', '--lock'], { log, io })
   addAll(wt)
   save('provenance')
   checkpoint('provenance')
@@ -377,9 +379,12 @@ function installPhase(ctx, { install }) {
   run(wt, 'node', ['packages/kit-tools/bin/plugin-api-doc.mjs'], { log, io })
   const scripts = JSON.parse(readFileSync(path.join(wt, 'package.json'), 'utf8')).scripts ?? {}
   if (scripts['lint:fix']) run(wt, 'pnpm', ['lint:fix'], { log, io })
-  // The rename writes the lock last, once the copy is installed, generated and formatted.
-  rmSync(path.join(wt, '.rocketflare.lock.json'), { force: true })
-  run(wt, 'node', ['packages/kit-tools/bin/rename.mjs', '--lock'], { log, io })
+  // A release before 1.6.0 keeps a lock: its rename writes it last, once the copy is installed,
+  // generated and formatted.
+  if (writesLock(state)) {
+    rmSync(path.join(wt, '.rocketflare.lock.json'), { force: true })
+    run(wt, 'node', ['packages/kit-tools/bin/rename.mjs', '--lock'], { log, io })
+  }
   addAll(wt)
   const sha = commit(
     wt,
@@ -387,7 +392,7 @@ function installPhase(ctx, { install }) {
       state,
       'install',
       'Replant: installed',
-      "The lockfile for this app's package names, the plugin surface generated from the renamed source, and the lock written again once installed, as the rename does."
+      "The lockfile for this app's package names, the plugin surface generated from the renamed source, and (before 1.6.0) the lock written again once installed, as the rename does."
     ),
     { allowEmpty: true }
   )
@@ -673,4 +678,9 @@ export function main(argv, io = consoleIo()) {
     install: Boolean(parsed.flags.install),
   }
   return plant(options, io).exitCode
+}
+
+/** True when the planted release keeps a lock (1.0–1.5): its rename's `--lock` writes it. */
+function writesLock(state) {
+  return compareVersions(state.release.version, '1.6.0') < 0
 }

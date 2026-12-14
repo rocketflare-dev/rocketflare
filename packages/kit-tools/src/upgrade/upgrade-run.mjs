@@ -5,8 +5,7 @@
  * **Atomicity.** The upgrade needs a clean git tree, and every check comes before the first write:
  * both releases fetched and verified, every package file merged in memory, every scaffold file
  * decided, every path checked. Then it writes the planned files (each one whole: written beside
- * itself and renamed into place, so a file is never half written), the lock last of all, and only
- * then runs commands.
+ * itself and renamed into place, so a file is never half written), and only then runs commands.
  * It writes nothing outside the work tree except under the git-ignored `.upgrade/`, and commits
  * nothing, so `git checkout -- . && git clean -fd` is always a complete undo of the files, at any
  * point, a crash between two writes included. A command that fails stops the run; the report says
@@ -43,26 +42,21 @@ import { formatJson } from '../repository/json-format.mjs'
 import { isKitRepository } from '../repository/kit-repository.mjs'
 import { destructiveStatements, reviewStatements } from './destructive-sql.mjs'
 import { compareVersions, UPGRADE_ROOT_ENV, VERSION_RE } from './internal/upgrade-lib.mjs'
+import { LEGACY_LOCK_FILE, readLegacyLock } from './legacy-lock.mjs'
 import {
   byteOrder,
-  formatLock,
   hashBytes,
   KIT_MANIFEST,
   kitManifestProblem,
-  LOCK_FILE,
   RELEASE_MANIFEST,
   readKitManifest,
-  readLock,
   readReleaseManifest,
-  scaffoldHash,
   sealedPackageOf,
-  sortedHashes,
 } from './release-manifest.mjs'
 import {
   extractTree,
   FIRST_UPGRADABLE,
   listTree,
-  manifestHash,
   mirrorVersions,
   openKitMirror,
   prefetchReleases,
@@ -106,10 +100,14 @@ export const USAGE = `usage: pnpm kit:upgrade [--to X.Y.Z] [--apply] [--repo <pa
   --no-fetch                       use the mirror in .upgrade/kit.git as it is
 
 The plan and the report: .upgrade/<version>/report.md (and report.json, whose \`items\` list what
-is left: held package files first, then plugins, then scaffold diffs).
+is left: package conflicts first, then plugins, then scaffold diffs). A text conflict is written
+into the file with its markers: resolve it before the gate (kit:verify fails on a marker). While
+one is unresolved, --apply runs every command but those that parse the sources (the plugin API
+doc, the unit doors, drizzle-kit), which it prints to run once the markers are gone.
 Undo an applied upgrade: ${UNDO}
 
-exit: 0 planned, applied or already there · 1 refused or failed · 2 usage`
+exit: 0 planned, applied (conflicts left to resolve included) or already there · 1 refused, or a
+command failed · 2 usage`
 
 /**
  * The arguments. **The hand-over contract** (fixed in 1.0.0): the upgrader that runs first is the
@@ -342,14 +340,9 @@ export function runUpgrade(options) {
       `this app is on ${current}; an app below ${FIRST_UPGRADABLE} replants (docs/upgrades/README.md)`
     )
   }
-  const lock = readLock(root)
-  if ('error' in lock) {
-    return refuse(
-      lock.error === 'missing'
-        ? '.rocketflare.lock.json is missing, so a scaffold file the app changed cannot be told from one it did not'
-        : lock.message
-    )
-  }
+  // The retired lock of a 1.0–1.5 app: its `held` records are read once, and the lock deleted.
+  const legacy = readLegacyLock(root)
+  if (legacy && 'error' in legacy) return refuse(legacy.error)
   const status = spawnSync('git', ['status', '--porcelain', '--untracked-files=all'], {
     cwd: root,
     encoding: 'utf8',
@@ -397,10 +390,10 @@ export function runUpgrade(options) {
     return refuse(`${target} is older than this app's ${current}`)
   // A release tag that moved is refused before anything else is decided, the same version as the
   // app's included: "already there" is a claim about a commit, not a number. So is the release a
-  // held file is merged from (`lock.held`): a moved one would offer the file another base.
-  const heldBases = Object.values(lock.lock.held ?? {})
-    .map(r => r?.base)
-    .filter(v => typeof v === 'string' && versions.includes(v))
+  // file the retired lock held is merged from: a moved one would offer the file another base.
+  const heldBases = [...new Set(Object.values(legacy?.held ?? {}))].filter(v =>
+    versions.includes(v)
+  )
   if (args.fetch && !options.handedOver) {
     for (const version of [...new Set([target, current, ...heldBases.sort(compareVersions)])]) {
       const moved = movedTag(mirror, version)
@@ -485,14 +478,6 @@ export function runUpgrade(options) {
     if (check.problems.length) {
       return refuse(`release ${version} does not match its own ${RELEASE_MANIFEST}`, check.problems)
     }
-    if (name === 'base' && manifestHash(check.text) !== lock.lock.manifest) {
-      return refuse(
-        `release ${version} as fetched is not the release this app's lock records: its ${RELEASE_MANIFEST} hashes differently from what .rocketflare.lock.json holds`,
-        [
-          `either this app's ${RELEASE_MANIFEST} and lock were edited together (compare them with git log), or the release's tag moved in ${repo}`,
-        ]
-      )
-    }
     fetched[name] = { dir, files: out.files, modes: out.modes, version, commit: out.commit }
   }
 
@@ -509,7 +494,18 @@ export function runUpgrade(options) {
     })
   }
 
-  // 4–5. The plan: every decision, before any write.
+  // 4–5. The plan: every decision, before any write. A file the retired lock held is merged from
+  // the release it records: those releases' files are fetched first (a partial mirror has none).
+  if (heldBases.length > 0) {
+    try {
+      prefetchReleases(
+        mirror.dir,
+        heldBases.map(v => `refs/tags/${v}`)
+      )
+    } catch {
+      // A release that cannot be fetched is refused by the plan, naming each file it holds.
+    }
+  }
   const workDir = workDirOf(root, target)
   const plan = planUpgrade({
     root,
@@ -538,7 +534,7 @@ export function runUpgrade(options) {
     const report = writeReport(workDir, plan, { rootRel })
     log(summaryLines(plan).join('\n'))
     for (const line of runsCodeOutput(plan, rootRel)) log(line)
-    for (const line of heldOutput(plan, rootRel)) log(line)
+    for (const line of conflictsOutput(plan, rootRel)) log(line)
     log(
       `\nThe plan: ${path.relative(root, report.md)}. Nothing was written; \`--apply\` writes it.`
     )
@@ -576,20 +572,26 @@ export function runsCodeOutput(plan, rootRel) {
  */
 export function itemsLine(plan, { applied }) {
   const n = (plan.items ?? []).length
-  const held = (plan.packages?.held ?? []).length
-  return `${n} item${n === 1 ? '' : 's'} left${held ? ` (${held} held package file${held === 1 ? '' : 's'} first)` : ''} in report.json \`items\`${applied ? '' : ' once applied'}; the gate has not run.`
+  const conflicts = (plan.packages?.conflicts ?? []).length
+  return `${n} item${n === 1 ? '' : 's'} left${conflicts ? ` (${conflicts} conflict${conflicts === 1 ? '' : 's'} to resolve first)` : ''} in report.json \`items\`${applied ? '' : ' once applied'}; the gate has not run.`
 }
 
-/** The package files the plan holds against a conflict, as the plan prints them. */
-export function heldOutput(plan, rootRel) {
-  const held = plan.packages?.held ?? []
-  if (held.length === 0) return []
+/** The package files whose merge conflicted, as the plan prints them. */
+export function conflictsOutput(plan, rootRel) {
+  const all = plan.packages?.conflicts ?? []
+  if (all.length === 0) return []
+  const marked = all.filter(c => c.kind === 'conflict')
+  const kept = all.filter(c => c.kind === 'conflict-kept')
   return [
     '',
-    `Held package files (${held.length}): both the app and the release changed the same lines, so the app's file is kept as it is and recorded in .rocketflare.lock.json \`held\`:`,
-    ...held.map(
-      h =>
-        `  - ${h.path} (merged from ${h.base}): ${h.conflict ? `the merge is ${rootRel}/${h.conflict}, ` : ''}the kit's diff ${rootRel}/${h.diff}`
+    `Conflicts (${all.length}), to resolve before the gate:`,
+    ...marked.map(
+      c =>
+        `  - ${c.path} (merged from ${c.base}): written with conflict markers, which \`kit:verify\` fails on until resolved; the kit's diff ${rootRel}/${c.diff}`
+    ),
+    ...kept.map(
+      c =>
+        `  - ${c.path} (merged from ${c.base}): ${c.why}; the app's file kept, the kit's side ${rootRel}/${c.diff}${c.kit ? ` and ${rootRel}/${c.kit}` : ''}. Not offered again after this upgrade`
     ),
   ]
 }
@@ -616,17 +618,32 @@ export function summaryLines(plan) {
   const p = plan.packages
   const n = (xs, word) => `${xs.length} ${word}`
   return [
+    ...(plan.skill
+      ? [
+          `First read release ${plan.to}'s own /rf-upgrade skill, not the installed one (a release may change the report's item kinds): ${plan.skill}`,
+        ]
+      : []),
     plan.from === plan.to && plan.fromCommit
       ? `Upgrade ${plan.from} (commit ${plan.fromCommit.slice(0, 12)}) → ${plan.to} cut again (commit ${plan.commit.slice(0, 12)})`
       : `Upgrade ${plan.from} → ${plan.to} (commit ${plan.commit.slice(0, 12)})`,
     ...(plan.source?.override ? [`  source: ${plan.source.repo} (--repo, this run only)`] : []),
-    `  packages: ${n(p.swapped, 'changed')}, ${n(p.added, 'added')}, ${n(p.removed, 'removed')}; files: ${n(p.merged ?? [], 'merged with the app’s edits')}, ${n(p.held ?? [], 'held (conflict)')}`,
-    `  scaffold: ${n(s.replaced, 'replaced')}, ${n(s.added, 'added')}, ${n(s.removed, 'removed')}; left alone: ${n(s.changedByApp, 'changed by the app')}, ${n(s.ownSinceBirth, "the app's own since birth")}, ${n(s.deletedByApp, 'deleted by the app')}, ${n(s.appFileThere, 'new where the app has a file')}, ${n(s.skippedSurface, 'of removed parts')}`,
-    `  porting notes: ${plan.notes.length}${plan.notes.some(x => x.manual) ? ' (steps for a person)' : ''}; files to write: ${plan.writes.length}`,
+    `  packages: ${n(p.swapped, 'changed')}, ${n(p.added, 'added')}, ${n(p.removed, 'removed')}; files: ${n(p.merged ?? [], 'merged with the app’s edits')}, ${n(p.conflicts ?? [], 'in conflict')}`,
+    `  scaffold: ${n(s.replaced, 'replaced')}, ${n(s.added, 'added')}, ${n(s.removed, 'removed')}, ${n(s.merged ?? [], 'merged with the app’s edits')}; left alone: ${n(s.suggestions ?? [], 'with a suggestion (the merge did not go in)')}, ${n(s.ownSinceBirth, "the app's own since birth")}, ${n(s.deletedByApp, 'deleted by the app')}, ${n(s.appFileThere, 'new where the app has a file')}, ${n(s.skippedSurface, 'of removed parts')}`,
+    `  porting notes: ${plan.notes.length}${plan.notes.some(x => x.manual) ? ' (steps for a person)' : ''}${plan.porting ? `: ${plan.porting.items} step(s) to do, ${plan.porting.notApplicable} not applicable, ${plan.porting.info} new in this release` : ''}; files to write: ${plan.writes.length}`,
+    ...(plan.takeKit ?? []).map(
+      t =>
+        `  taken from the kit (${t.version} porting note): ${t.path}${t.saved ? `; the app's version to .upgrade/${plan.to}/${t.saved}` : ''}`
+    ),
+    ...(plan.porting?.warnings ?? []).map(w => `  warning: ${w.warning}`),
     ...lineCountGroups(p.lineCountOnly ?? []).map(
       ([why, paths]) =>
         `  warning: ${paths.length} merged package file${paths.length === 1 ? '' : 's'} checked for a name placed twice by line count only: ${why} (report: Kit packages)`
     ),
+    ...(plan.retired?.lock
+      ? [
+          `  retired: ${LEGACY_LOCK_FILE} deleted${plan.retired.held.length ? `; ${plan.retired.held.length} file${plan.retired.held.length === 1 ? '' : 's'} it held merged from ${plan.retired.held.length === 1 ? 'its' : 'their'} recorded release` : ''} (report: Retired records)`,
+        ]
+      : []),
     ...((plan.plugins ?? []).length
       ? [
           `  plugins (never written): ${(plan.plugins ?? []).map(x => `${x.id} ${x.status}`).join(', ')}`,
@@ -719,12 +736,13 @@ function handOver({ root, argv, repo, target, log, warn, refuse }) {
   return { exitCode: r.status }
 }
 
-// ------------------------------------------------------------------ held files
+// ------------------------------------------------------------------ files the retired lock held
 
 /**
- * A reader of a held package file at the release it was held at, from the kit's mirror (`gitDir`):
- * `(version, rel) => { entry }` (null when that release did not ship the file) or `{ error }`. The
- * file must hash as that release's own `release.json` lists it.
+ * A reader of a package file at an earlier release, from the kit's mirror (`gitDir`): the base of a
+ * file the retired lock held (`./legacy-lock.mjs`). `(version, rel) => { entry }` (null when that
+ * release did not ship the file) or `{ error }`. The file must hash as that release's own
+ * `release.json` lists it.
  */
 export function heldBaseReader(gitDir) {
   const git = args =>
@@ -907,25 +925,13 @@ function readGenerated(root, plan, r, before) {
 
 /**
  * The `format` step: the scaffold files the upgrade wrote, formatted in place by the release's
- * Biome, then their lock hashes taken again, so the next upgrade finds them untouched. The lock is
- * written whole, beside itself, last. A formatter that fails re-hashes nothing. Also run on its own
- * by `node packages/kit-tools/bin/upgrade.mjs --format-written <files…>`, the step's resume line.
+ * Biome. Also run on its own by `node packages/kit-tools/bin/upgrade.mjs --format-written
+ * <files…>`, the step's resume line.
  */
-export function formatAndRelock(root, files, formatWritten) {
-  const r = formatWritten(files)
-  if (r.status !== 0) return r
-  const read = readLock(root)
-  if ('error' in read) return { status: 1, error: read.message }
-  const scaffold = { ...(read.lock.scaffold ?? {}) }
-  for (const rel of files) {
-    if (!(rel in scaffold) || !existsSync(path.join(root, rel))) continue
-    scaffold[rel] = scaffoldHash(rel, readFileSync(path.join(root, rel)))
-  }
-  const text = formatLock({ ...read.lock, scaffold: sortedHashes(scaffold) })
-  if (text !== read.text) {
-    writeEntry(root, { path: LOCK_FILE, kind: 'file', bytes: Buffer.from(text, 'utf8') })
-  }
-  return { status: 0 }
+export function formatWrittenFiles(root, files, formatWritten) {
+  const existing = files.filter(rel => existsSync(path.join(root, rel)))
+  if (existing.length === 0) return { status: 0 }
+  return formatWritten(existing)
 }
 
 function applyPlan({ root, plan, workDir, rootRel, run, formatWritten, log, warn, afterWrite }) {
@@ -955,6 +961,10 @@ function applyPlan({ root, plan, workDir, rootRel, run, formatWritten, log, warn
     phase: 'writing',
     written: 0,
     of: plan.writes.length,
+    // The files written with conflict markers: `kit:verify` fails while one still holds a marker.
+    conflicted: (plan.packages?.conflicts ?? [])
+      .filter(c => c.kind === 'conflict')
+      .map(c => c.path),
     commands,
     undo: UNDO,
   }
@@ -982,14 +992,23 @@ function applyPlan({ root, plan, workDir, rootRel, run, formatWritten, log, warn
 
   let failed = null
   let installed = false
+  const deferred = []
   for (const [i, c] of plan.commands.entries()) {
+    // A command that parses the sources cannot read a file holding conflict markers: deferred
+    // until the person has resolved them, the rest run.
+    if (c.readsSources && state.conflicted.length > 0) {
+      commands[i].status = 'deferred: conflict markers outstanding'
+      deferred.push(i)
+      writeState(workDir, state)
+      continue
+    }
     log(`\n▸ ${commands[i].command}`)
     // Recorded before and after each command, so a run killed mid-command says which.
     commands[i].status = 'running'
     writeState(workDir, state)
     const migrationsBefore = c.id === 'db-generate' ? migrationFiles(root) : []
     const r = c.internal
-      ? formatAndRelock(root, c.files ?? [], formatWritten)
+      ? formatWrittenFiles(root, c.files ?? [], formatWritten)
       : c.capture
         ? run(c.cmd, c.args, { capture: true })
         : run(c.cmd, c.args)
@@ -1004,8 +1023,8 @@ function applyPlan({ root, plan, workDir, rootRel, run, formatWritten, log, warn
     }
     if (r.status !== 0) {
       commands[i].status = `failed (exit ${r.status}${r.error ? `: ${r.error}` : ''})`
-      // The files stay as the upgrade wrote them, their lock hashes too; the item says how to
-      // format and re-hash them once Biome runs.
+      // The files stay as the upgrade wrote them; the item says how to format them once Biome
+      // runs.
       if (c.id === 'format')
         plan.formatFailed = {
           files: c.files ?? [],
@@ -1018,8 +1037,19 @@ function applyPlan({ root, plan, workDir, rootRel, run, formatWritten, log, warn
     commands[i].status = 'done'
     writeState(workDir, state)
   }
-  const rest = failed === null ? [] : commands.slice(failed)
+  // After a failure: the deferred commands before it, then it and every one after it, in order.
+  const rest = failed === null ? [] : commands.filter((_, i) => i >= failed || deferred.includes(i))
   const resume = rest.length ? rest.map(c => c.command).join(' && ') : null
+  const afterConflicts = deferred.length
+    ? deferred.map(i => commands[i].command).join(' && ')
+    : null
+  if (afterConflicts && failed === null) {
+    plan.deferredCommands = {
+      conflicted: state.conflicted,
+      commands: deferred.map(i => plan.commands[i].id),
+      command: afterConflicts,
+    }
+  }
   state.phase = failed === null ? 'done' : 'failed'
   writeState(workDir, state)
   plan.status = failed === null ? 'applied' : 'failed'
@@ -1035,17 +1065,25 @@ function applyPlan({ root, plan, workDir, rootRel, run, formatWritten, log, warn
   const runInfo = {
     summary:
       failed === null
-        ? `Applied: ${plan.writes.length} files written, every command passed. Nothing was committed and the gate has not run: settle the report's items, run \`pnpm gate\`, then commit.`
+        ? afterConflicts
+          ? `Applied, with ${state.conflicted.length} conflict${state.conflicted.length === 1 ? '' : 's'} to resolve: ${plan.writes.length} files written, every command that could run passed; ${deferred.length} that parse the sources wait for the conflict markers to go (a \`commands-deferred\` item). Nothing was committed and the gate has not run.`
+          : `Applied: ${plan.writes.length} files written, every command passed. Nothing was committed and the gate has not run: settle the report's items, run \`pnpm gate\`, then commit.`
         : `Stopped: ${commands[failed].command} ${commands[failed].status}. Every planned file was written; the commands after it did not run.`,
     resume,
+    afterConflicts,
     commands,
     installed,
   }
   const report = writeReport(workDir, plan, { rootRel, run: runInfo })
   log(`\n${runInfo.summary}`)
   if (resume) log(`To finish, fix what failed, then:\n  ${resume}`)
+  else if (afterConflicts) {
+    log(
+      `Once every conflict below is resolved (no marker left), run:\n  ${afterConflicts}\nthen settle the report's items and run \`pnpm gate\`.`
+    )
+  }
   log(`To undo: ${UNDO}${installed ? ' && pnpm install' : ''}`)
-  for (const line of heldOutput(plan, rootRel)) log(line)
+  for (const line of conflictsOutput(plan, rootRel)) log(line)
   log(`The report: ${path.relative(root, report.md)}`)
   log(itemsLine(plan, { applied: true }))
   return { exitCode: failed === null ? EXIT.ok : EXIT.refused, plan, report }

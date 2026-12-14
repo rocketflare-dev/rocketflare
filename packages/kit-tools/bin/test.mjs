@@ -43,6 +43,7 @@ import {
   envTestDatabasePort,
   explainProxyLog,
   failureHint,
+  PKG_VITEST_CONFIG,
   parseTestList,
   planListedTests,
   planSelectedTests,
@@ -53,6 +54,7 @@ import {
   TARGET_HINT,
   TEST_FILES_ENV,
   testPorts,
+  VITEST_CONFIG,
   vitestCommand,
   WEB_DIR,
 } from '../src/gate/internal/test-plan.mjs'
@@ -156,11 +158,19 @@ function reuseSharedTestServers() {
   return true
 }
 
-/** `vitest list --filesOnly --json` in apps/web, as repo-relative `{ file, project }`. */
-function vitestList(extra) {
+/**
+ * `vitest list --filesOnly --json` in apps/web, as repo-relative `{ file, project }`: the web
+ * projects, and the package projects over the fixture app when a package runs there.
+ */
+async function vitestList(extra) {
+  const web = await vitestListOf(extra, VITEST_CONFIG)
+  return FIXTURE ? [...web, ...(await vitestListOf(extra, PKG_VITEST_CONFIG))] : web
+}
+
+function vitestListOf(extra, config) {
   const dir = mkdtempSync(path.join(tmpdir(), 'rf-gate-list-'))
   const out = path.join(dir, 'list.json')
-  const [bin, ...args] = vitestCommand('list', ['--filesOnly', `--json=${out}`, ...extra])
+  const [bin, ...args] = vitestCommand('list', ['--filesOnly', `--json=${out}`, ...extra], config)
   return new Promise(resolve => {
     const child = spawn(bin, args, {
       cwd: path.join(ROOT, WEB_DIR),
@@ -227,6 +237,13 @@ const failedMode = argv.includes('--failed')
 const noWait = argv.includes('--no-wait')
 
 const kitOnly = existsSync(path.join(ROOT, WEB_DIR, 'tests/kit-only'))
+// Whether a kit package's tests run over the test kit's fixture app in this run (every listed one
+// in the kit; the ones `--kit` names in an app): the package steps.
+let FIXTURE_PACKAGES = []
+try {
+  FIXTURE_PACKAGES = testTiers(ROOT).fixture ?? []
+} catch {}
+const FIXTURE = FIXTURE_PACKAGES.length > 0
 // Paths arrive relative to the caller (`pnpm web test:api tests/api/x.test.ts` runs in apps/web,
 // `pnpm test api apps/web/tests/api/x.test.ts` at the root); vitest runs in apps/web, so an
 // existing path is handed over absolute. Anything else is a vitest name filter, passed as given.
@@ -286,8 +303,14 @@ const plan =
   (positional.length === 1 && positional[0] === 'web'
     ? planTests(process.env, { kitOnly, webOnly: true, proxy: PROXY, seam: SEAM })
     : positional.length
-      ? planSuites(process.env, { suites, files, kitOnly, proxy: PROXY })
-      : planTests(process.env, { kitOnly, proxy: PROXY, seam: SEAM }))
+      ? planSuites(process.env, {
+          suites,
+          files,
+          kitOnly,
+          proxy: PROXY,
+          fixture: FIXTURE_PACKAGES,
+        })
+      : planTests(process.env, { kitOnly, fixture: FIXTURE, proxy: PROXY, seam: SEAM }))
 if ('error' in plan) fail(plan.error)
 /** A full run (a listed one too) and a `--failed` run replace the record; the inner loop and `--changed` do not. */
 const recording =

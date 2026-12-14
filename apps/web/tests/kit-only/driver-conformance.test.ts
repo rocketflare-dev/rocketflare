@@ -20,7 +20,7 @@
  * kit-only, because no app choice reaches them. The suites themselves are held to the same rule by
  * the test kit's own test (`packages/kit-testkit/tests/config/conformance-suites-skip-nothing.test.ts`).
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import ts from 'typescript6'
 import { describe, expect, it } from 'vitest'
@@ -146,9 +146,10 @@ describe('the driver conformance checks (packages/kit-testkit/checks/driver/)', 
   })
 
   it('ship to every copy: no kitOnly glob reaches them', () => {
-    const manifestPath = path.join(REPO, '.rocketflare.json')
-    if (!existsSync(manifestPath)) return
+    // The kit's lists: `packages/kit-tools/kit.json`.
+    const manifestPath = path.join(REPO, 'packages/kit-tools/kit.json')
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as { kitOnly?: string[] }
+    expect(manifest.kitOnly?.length).toBeGreaterThan(0)
     const shipped = [
       'packages/kit-testkit/checks/driver/driver.test.ts',
       'packages/kit-testkit/src/conformance/database-host.ts',

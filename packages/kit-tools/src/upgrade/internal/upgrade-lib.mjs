@@ -26,6 +26,7 @@
  */
 import { isKitRepository } from '../../repository/kit-repository.mjs'
 import { applyReplacements, isExcluded } from '../../setup/internal/rename-lib.mjs'
+import { conditionProblems } from '../step-conditions.mjs'
 
 // ---------------------------------------------------------------- globs
 
@@ -66,8 +67,8 @@ export function matchesAny(relPath, globs) {
  * They live under one directory so that "never in a copy" is a path rule rather than a list of
  * files: `packages/kit-tools/bin/rename.mjs` deletes them before the first commit of a copy, `classifyPath` never
  * ports them, and `kit-manifest.test.ts` fails a copy that carries one. The manifest declares the
- * list (`kitOnly` in `.rocketflare.json`); this constant is the floor for a copy whose manifest
- * predates the key — `.rocketflare.json` is never ported, so an older copy's file never gains it.
+ * list (`kitOnly` in `packages/kit-tools/kit.json`, in `.rocketflare.json` before 1.6.0); this
+ * constant is the floor for a tree whose lists predate the key.
  */
 export const KIT_ONLY_PATHS = Object.freeze(['apps/web/tests/kit-only/**'])
 
@@ -822,7 +823,7 @@ const MAP_LIST_KEYS = Object.freeze(['exports'])
 
 /**
  * A row of the kit's ledger, as an `exports` entry names it: `<package>/<subpath>#<name>`
- * (`kit-sdk/./ai#AgentToolContext`), the key `docs/ledger/<package>.json` files it under.
+ * (`kit-sdk/./ai#AgentToolContext`), the key `packages/kit-tools/ledger/<package>.json` files it under.
  */
 export const EXPORT_ROW_RE = /^[a-z][a-z0-9-]*\/\.(?:\/[\w.@/-]+)?#[A-Za-z_$][\w$]*$/
 
@@ -942,7 +943,7 @@ const NOTE_LIST_FIELDS = Object.freeze([
  *     the baseline note expects the string `'null'`.
  *   - `surfaceIds` null skips the surface check entirely — the honest answer when the caller has no
  *     manifest, rather than reporting every id in the note as unknown.
- *   - `retiredSurfaceIds` is `.rocketflare.json`'s `retiredSurfaces`: ids that were real when the
+ *   - `retiredSurfaceIds` is `packages/kit-tools/kit.json`'s `retiredSurfaces`: ids that were real when the
  *     note was written and have since been removed on purpose.
  */
 /**
@@ -1168,6 +1169,11 @@ export function fragmentProblems(text, options = {}) {
   }
   for (const heading of ['## How to apply', '## Conflicts to expect', '## Verify']) {
     if (sectionOf(body, heading) === '') problems.push(say(`'${heading}' is empty`))
+  }
+  // A step's `<!-- applies: … -->` (`../step-conditions.mjs`): one the upgrader cannot read would
+  // show the step to every app, with a warning, so the kit's check refuses it.
+  for (const p of conditionProblems(sectionOf(body, '## How to apply') ?? '')) {
+    problems.push(say(`'## How to apply' ${p}`))
   }
   return [...new Set(problems)]
 }

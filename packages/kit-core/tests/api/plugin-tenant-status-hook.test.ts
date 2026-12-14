@@ -4,6 +4,8 @@
  * logged and costs neither the next plugin its turn nor the admin the action.
  */
 
+import { tenants } from '@kit-app/db/schema'
+import type { AnyServerPlugin } from '@kit-app/plugins/server'
 import {
   createTestEnv,
   type TestEnv,
@@ -19,8 +21,6 @@ import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { tenants } from '@/db/schema'
-import type { AnyServerPlugin } from '@/plugins/server'
 import type { Logger } from '../../src/observability/logger'
 import { runTenantStatusChangedHooks } from '../../src/org/internal/tenant-creation'
 import type { CoreUnit } from '../../src/units/units'

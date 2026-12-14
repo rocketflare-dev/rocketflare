@@ -1,9 +1,9 @@
+import type { AppConfig } from '@kit-app/config'
+import { kit } from '@kit-app/kit'
 import { describe, expect, it, vi } from 'vitest'
-import type { AppConfig } from '@/config'
-import { kit } from '@/kit'
 import { deploymentFeatures } from '../../src/features/internal/resolve'
 
-vi.mock('@/plugins/server', () => ({
+vi.mock('@kit-app/plugins/server', () => ({
   serverPlugins: [
     {
       shared: { id: 'fixture-a' },

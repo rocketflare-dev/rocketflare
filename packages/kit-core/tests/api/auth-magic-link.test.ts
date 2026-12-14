@@ -5,6 +5,15 @@
  * users, BOOTSTRAP_ADMIN_EMAILS promotes on verified login.
  */
 
+import { loadConfig } from '@kit-app/config'
+import {
+  accessRequests,
+  magicLinkTokens,
+  teamInvitations,
+  tenants,
+  tenantUsers,
+  users,
+} from '@kit-app/db/schema'
 import {
   createTestEnv,
   RecordingSendEmail,
@@ -20,15 +29,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq, isNull } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import {
-  accessRequests,
-  magicLinkTokens,
-  teamInvitations,
-  tenants,
-  tenantUsers,
-  users,
-} from '@/db/schema'
 import { hashToken } from '../../src/crypto/internal/hash'
 import { randomToken } from '../../src/crypto/internal/ids'
 import { SESSION_COOKIE_NAME } from '../../src/identity/sessions/cookies'

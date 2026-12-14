@@ -3,8 +3,8 @@
  * packages: an engine module that is public (`./server`), one that is private, a test, a
  * `plugin.json`, and one scaffold file laid into the app (`apps/web/src/plugins/orders/server.ts`).
  * `installPlugin` writes it into a copy the way `plugin add` will: the package with its own
- * `release.json` (`buildPluginRelease`), the scaffold at its app path, and the lock's
- * `plugins.orders` row (`pluginLockRow`). One fixture for verify, own and upgrade alike.
+ * `release.json` (`buildPluginRelease`) and the scaffold at its app path. One fixture for verify,
+ * own and upgrade alike.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -12,8 +12,6 @@ import {
   buildPluginRelease,
   formatReleaseManifest,
   PLUGIN_SCAFFOLD_DIR,
-  pluginLockRow,
-  setLockPlugin,
 } from '../../../src/upgrade/release-manifest.mjs'
 
 export const PLUGIN_ID = 'orders'
@@ -56,11 +54,11 @@ export const PLUGIN_FILES: Record<string, string> = {
 /**
  * Lay the plugin into the tree at `root` as `plugin add` will, and return what it wrote: the
  * package (`files` replaces or adds package files first), its release manifest, the scaffold
- * at its app path, and the lock row. Nothing is committed.
+ * at its app path. Nothing is committed.
  */
 export function installPlugin(
   root: string,
-  options: { files?: Record<string, string>; lock?: boolean } = {}
+  options: { files?: Record<string, string> } = {}
 ): { manifest: ReturnType<typeof buildPluginRelease>; text: string } {
   const dir = path.join(root, PLUGIN_DIR)
   for (const [rel, text] of Object.entries({ ...PLUGIN_FILES, ...options.files })) {
@@ -74,14 +72,6 @@ export function installPlugin(
   for (const app of Object.keys(manifest.scaffold)) {
     mkdirSync(path.dirname(path.join(root, app)), { recursive: true })
     writeFileSync(path.join(root, app), readFileSync(path.join(dir, PLUGIN_SCAFFOLD_DIR, app)))
-  }
-  if (options.lock !== false) {
-    const written = setLockPlugin(
-      root,
-      PLUGIN_ID,
-      pluginLockRow({ manifest, text, source: PLUGIN_SOURCE })
-    )
-    if ('error' in written) throw new Error(written.message)
   }
   return { manifest, text }
 }

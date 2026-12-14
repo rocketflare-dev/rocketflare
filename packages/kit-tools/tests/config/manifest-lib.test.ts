@@ -7,12 +7,21 @@
  * and a plugin is either invisible to `plugin check` or committed into a kit release, which is a
  * copy of somebody else's wiring arriving in every app made from that commit.
  *
- * The `config` project: no database, and the only I/O is reading the repo's own two files.
+ * The `config` project: no database; every read is of a temporary tree. The two claims about this
+ * checkout's own files are `apps/web/tests/kit-only/kit-tools/manifest-lib.test.ts`.
  */
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import {
+  hasKitListsFile,
+  KIT_LIST_KEYS,
+  KIT_LISTS_FILE,
+  mergeKitLists,
+  readKitLists,
+  readTreeManifest,
+} from '../../src/repository/internal/kit-lists.mjs'
 import {
   hostKitVersion,
   MANIFEST_FILE,
@@ -82,21 +91,6 @@ describe('pluginSurfaces', () => {
 })
 
 describe('readManifest', () => {
-  it('reads this repository, and agrees with the committed file about which it is', () => {
-    const { manifest, isKit, sidecar, manifestPath, sidecarPath } = readManifest()
-    // Not `toBe(true)`: this suite also runs in every adopted copy, where the honest answer is
-    // `false`. What must hold in both is that `isKit` is the `app === null` question and nothing
-    // else — a renamed app failing the kit's own identity assertion is a red gate on day one.
-    expect(isKit).toBe(manifest?.app == null)
-    // The provenance names the KIT even in a copy: the rename deliberately leaves this file alone.
-    expect(manifest?.kit.name).toBe(KIT.slug)
-    expect(manifestPath.endsWith(MANIFEST_FILE)).toBe(true)
-    expect(sidecarPath.endsWith(SIDECAR_FILE)).toBe(true)
-    // The sidecar is git-ignored, so a developer's checkout may legitimately have one; what must
-    // hold either way is that `isKit` reads the COMMITTED file, never the merged view.
-    expect(sidecar === null || typeof sidecar === 'object').toBe(true)
-  })
-
   it('refuses a manifest or a sidecar of a newer format, before any caller reads or rewrites it', () => {
     // `plugin`, the bootstrap and every other reader go through here: a file a later release's
     // tools wrote is refused by name, never read in the old meaning and written back.
@@ -138,6 +132,92 @@ describe('readManifest', () => {
   })
 })
 
+describe('the kit’s lists (`packages/kit-tools/kit.json`)', () => {
+  const tree = (files: Record<string, unknown>) => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'kit-lists-'))
+    for (const [rel, value] of Object.entries(files)) {
+      mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true })
+      writeFileSync(path.join(dir, rel), JSON.stringify(value))
+    }
+    return dir
+  }
+  const app = { ...base, app: { slug: 'acme', display: 'Acme', domain: 'acme.test' } }
+
+  it('reads kit.json from 1.6.0, and an older tree’s .rocketflare.json without one', () => {
+    const lists = { $purpose: 'p', kitOnly: ['a/**'], $kitOnly: 'n', core: ['b/**'], surfaces: [] }
+    const now = tree({ [KIT_LISTS_FILE]: lists, [MANIFEST_FILE]: app })
+    // A 1.0–1.5 tree: the same keys sat in the provenance file.
+    const old = tree({ [MANIFEST_FILE]: { ...app, kitOnly: ['old/**'], $kitOnly: 'old' } })
+    try {
+      expect(hasKitListsFile(now)).toBe(true)
+      expect(readKitLists(now)).toEqual({
+        surfaces: [],
+        $kitOnly: 'n',
+        kitOnly: ['a/**'],
+        core: ['b/**'],
+      })
+      expect(hasKitListsFile(old)).toBe(false)
+      expect(readKitLists(old)).toMatchObject({ $kitOnly: 'old', kitOnly: ['old/**'] })
+      expect(
+        Object.keys(readKitLists(old)).every(k =>
+          KIT_LIST_KEYS.includes(k.replace(/^\$/, '') as never)
+        )
+      ).toBe(true)
+      // Neither file: no lists, and no manifest.
+      const empty = tree({})
+      expect(readKitLists(empty)).toEqual({})
+      expect(readTreeManifest(empty)).toBeNull()
+      rmSync(empty, { recursive: true, force: true })
+    } finally {
+      rmSync(now, { recursive: true, force: true })
+      rmSync(old, { recursive: true, force: true })
+    }
+  })
+
+  it('folds the lists into the app’s manifest: the kit’s surfaces first, then the app’s by id', () => {
+    const kitWidget = surface('example-widget', 'example')
+    const mine = { ...surface('example-widget', 'example'), label: 'the app’s own' }
+    const merged = mergeKitLists(
+      { ...app, surfaces: [surface('orders'), mine] },
+      {
+        kitOnly: ['k/**'],
+        $kitOnly: 'note',
+        surfaces: [kitWidget, surface('feature-chat', 'optional-feature')],
+      }
+    )
+    expect(merged?.kitOnly).toEqual(['k/**'])
+    expect((merged as unknown as Record<string, unknown>).$kitOnly).toBe('note')
+    expect(merged?.surfaces.map(s => [s.id, s.label])).toEqual([
+      ['feature-chat', 'feature-chat'],
+      ['orders', 'orders'],
+      ['example-widget', 'the app’s own'],
+    ])
+    // Lists read from the manifest itself (an older tree) change nothing.
+    expect(mergeKitLists(app, { surfaces: app.surfaces, core: app.core })).toEqual(app)
+    expect(mergeKitLists(null, { kitOnly: [] })).toBeNull()
+  })
+
+  it('reaches every reader through readManifest, and never the file a writer rewrites', () => {
+    const dir = tree({
+      [KIT_LISTS_FILE]: {
+        kitOnly: ['k/**'],
+        surfaces: [surface('feature-chat', 'optional-feature')],
+      },
+      [MANIFEST_FILE]: { ...app, surfaces: [surface('orders')] },
+    })
+    try {
+      const read = readManifest(dir)
+      expect(read.manifest?.kitOnly).toEqual(['k/**'])
+      expect(read.manifest?.surfaces.map(s => s.id)).toEqual(['feature-chat', 'orders'])
+      const raw = JSON.parse(readFileSync(read.manifestPath, 'utf8'))
+      expect(raw).not.toHaveProperty('kitOnly')
+      expect(raw.surfaces.map((s: Surface) => s.id)).toEqual(['orders'])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
+
 describe('hostKitVersion', () => {
   const copy: Manifest = {
     ...base,
@@ -162,14 +242,5 @@ describe('hostKitVersion', () => {
       `${MANIFEST_FILE} has no kit.version`
     )
     expect(() => hostKitVersion({ manifest: null, isKit: false }, '0.1.0')).toThrow(/not found/)
-  })
-
-  it('answers from readManifest for this checkout', () => {
-    const read = readManifest()
-    const pkg = JSON.parse(
-      readFileSync(path.resolve(__dirname, '../../../../package.json'), 'utf8')
-    )
-    const expected = read.isKit ? pkg.version : read.manifest?.kit.version
-    expect(hostKitVersion(read, pkg.version)).toBe(expected)
   })
 })

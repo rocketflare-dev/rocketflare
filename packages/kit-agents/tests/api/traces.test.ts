@@ -5,6 +5,8 @@
  * id, and another tenant's id is a 404 exactly like an unknown one; anonymous 401, members 403.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { agentRuns } from '@kit-app/db/schema'
 import { traceChatClient } from '@rocketflare/kit-ai/models/internal/tracing'
 import {
   traceDetailSchema,
@@ -27,8 +29,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { agentRuns } from '@/db/schema'
 
 const db = setupTestDatabase()
 const cfg = loadConfig(createTestEnv({ OBSERVABILITY_CAPTURE_CONTENT: 'true' }))

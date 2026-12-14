@@ -349,8 +349,8 @@ is the one to watch: two tenants, every cube, disjoint rows.
 `packages/kit-testkit/checks/config/wrangler-parity.test.ts` passes with the
 placeholder ids still in the tomls — the placeholder check only runs with `REQUIRE_PROVISIONED=1`
 (Part 3). Single web projects: `pnpm web test:api`, `pnpm web test:ui`, `pnpm web test:config`.
-The kit packages' own tests (`packages/<id>/tests/`) run in the same projects: every package's in
-the kit, in an app only those asked for (an edited package's included: `pnpm test` prints one
+The kit packages' own tests (`packages/<id>/tests/`) run in the package projects (`pkg-*`) over
+the test kit's fixture app: every package's in the kit, in an app only those asked for (an edited package's included: `pnpm test` prints one
 line saying which, naming each edited one with its command);
 `pnpm test --kit <folder>[,<folder>…]|all` (or `TEST_KIT_PACKAGES`) adds packages for one run, each
 named by its folder under `packages/` (`kit-ai`, `plugin-<id>`; `docs/CONCEPTS.md` §13.6).

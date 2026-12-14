@@ -4,19 +4,19 @@
  * row on exactly the tenant it names, and the flag then on in that tenant's features and no other.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { tenantFeatureOverrides } from '@kit-app/db/schema'
+import { contracts } from '@kit-app/shared/contracts'
+import { FEATURE_FLAGS, FEATURE_KEYS, type FeatureDefinition } from '@kit-app/shared/features'
+import type { FeatureName } from '@kit-app/shared/permissions'
 import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import type { AnyServerPlugin, PluginSeedContext } from '@rocketflare/kit-sdk/plugin-types'
 import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
-import { contracts } from '@rocketflare/shared/contracts'
-import { FEATURE_FLAGS, FEATURE_KEYS, type FeatureDefinition } from '@rocketflare/shared/features'
-import type { FeatureName } from '@rocketflare/shared/permissions'
 import { and, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { tenantFeatureOverrides } from '@/db/schema'
 import {
   applySeedFeatures,
   runPluginSeedHooks,

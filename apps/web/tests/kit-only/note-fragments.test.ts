@@ -147,6 +147,68 @@ describe('the fragment schema', () => {
   })
 })
 
+describe("a step's applies comment", () => {
+  const check = (apply: string) =>
+    fragmentProblems(fragment({ apply }), { file: 'docs/upgrades/unreleased/my-change.md' })
+
+  it('passes each condition the upgrader reads, and take-kit with edited of a file', () => {
+    expect(
+      check(
+        [
+          '- Every app does this. <!-- applies: always -->',
+          '- The new page. <!-- applies: info -->',
+          '- Carry your edit over. <!-- applies: edited packages/kit-core/src/x.ts -->',
+          '- Move it. <!-- applies: exists apps/web/src/old/ -->',
+          '- Rename each call. <!-- applies: grep apps/**/*.ts \\boldCall\\( -->',
+          '- Re-make the edit.',
+          '  <!-- applies: edited apps/web/src/a.ts; resolve: take-kit -->',
+        ].join('\n')
+      )
+    ).toEqual([])
+  })
+
+  it('refuses one the upgrader cannot read, naming the step', () => {
+    const problems = check(
+      [
+        '- Fine.',
+        '- Bad. <!-- applies: sometimes -->',
+        '- <!-- applies: always --> Not at the end.',
+        '- Take it. <!-- applies: exists a.ts; resolve: take-kit -->',
+        '- Bad regex. <!-- applies: grep **/*.ts ([ -->',
+      ].join('\n')
+    ).join('\n')
+    expect(problems).toMatch(/step 2: 'sometimes' is not a condition/)
+    expect(problems).toMatch(/step 3: the applies comment must end the step/)
+    expect(problems).toMatch(/step 4: 'resolve: take-kit' needs 'edited' of one file/)
+    expect(problems).toMatch(/step 5: grep: .* is not a regular expression/)
+    expect(problems).not.toMatch(/step 1/)
+  })
+
+  it('the fold keeps each comment with its step, for the upgrader to read', () => {
+    const merged = mergeNotes(
+      [
+        {
+          name: 'gated.md',
+          text: fragment({
+            apply:
+              '- Only some apps. <!-- applies: exists apps/web/src/x.ts -->\n- Re-make it.\n  <!-- applies: edited a/b.ts; resolve: take-kit -->',
+          }),
+        },
+      ],
+      { version: '0.2.0', previous: '0.1.0', date: '2026-11-28' }
+    )
+    const apply = merged.split('## How to apply\n\n')[1]?.split('\n\n## ')[0]
+    expect(apply).toBe(
+      [
+        '1. Only some apps. <!-- applies: exists apps/web/src/x.ts -->',
+        '2. Re-make it.',
+        '   <!-- applies: edited a/b.ts; resolve: take-kit -->',
+      ].join('\n')
+    )
+    expect(noteProblems(merged, { file: 'x.md', version: '0.2.0' })).toEqual([])
+  })
+})
+
 describe('front-matter fields', () => {
   const base =
     'migrations: []\nareas: [api]\ntouches_surfaces: []\nrequires_surfaces: []\nmanual: false'
@@ -394,7 +456,7 @@ describe('unreleasedVerdict — the check that requires a note', () => {
       })
     )
     expect(unreleasedVerdict(dir, ['docs/upgrades/unreleased/s.md']).problems[0]).toMatch(
-      /touches_surfaces names 'nope', which is not a surface in \.rocketflare\.json/
+      /touches_surfaces names 'nope', which is not a surface in packages\/kit-tools\/kit\.json/
     )
   })
 })

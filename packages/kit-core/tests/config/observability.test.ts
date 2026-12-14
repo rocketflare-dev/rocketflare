@@ -6,6 +6,7 @@
  * before any sink sees it; the protobuf encoding decodes back to the same span.
  */
 
+import { loadConfig } from '@kit-app/config'
 import { traceChatClient } from '@rocketflare/kit-ai/models/internal/tracing'
 import { runToolLoop, type Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
@@ -13,7 +14,6 @@ import { ADMIT_ALL, FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
 import { FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { loadConfig } from '@/config'
 import { traceStep } from '../../src/observability/internal/context'
 import {
   GENAI_SEMCONV_SCHEMA_URL,

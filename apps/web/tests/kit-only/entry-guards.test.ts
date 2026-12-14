@@ -6,7 +6,7 @@
  * silently passed, and for the security audit's hook, a guard that silently allowed.
  *
  * Two halves: no source compares the two by hand any more, and each kit repository script (the
- * kit-tools commands are `packages/kit-tools/tests/config/entry-guards.test.ts`) started through
+ * kit-tools commands are `kit-tools/entry-guards.test.ts` beside this file) started through
  * a symlink to the checkout does its work, read-only.
  */
 import { spawnSync } from 'node:child_process'

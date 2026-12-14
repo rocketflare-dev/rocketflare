@@ -10,6 +10,8 @@
  * 404 every `/api/knowledge` route is.
  */
 
+import { groupMembers, groups, groupTypes } from '@kit-app/db/schema'
+import { contracts } from '@kit-app/shared/contracts'
 import {
   documentFactsResponseSchema,
   knowledgeEntityListSchema,
@@ -31,9 +33,7 @@ import {
   seedFact,
 } from '@rocketflare/kit-testkit/fixtures/knowledge-facts'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { contracts } from '@rocketflare/shared/contracts'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { groupMembers, groups, groupTypes } from '@/db/schema'
 
 const db = setupTestDatabase()
 const env = createTestEnv()

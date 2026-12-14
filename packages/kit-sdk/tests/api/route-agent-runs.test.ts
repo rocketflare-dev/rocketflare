@@ -16,6 +16,9 @@
  * run is the person's (`requested_by_user_id`), with input the person did not type.
  */
 
+import { AGENTS } from '@kit-app/api/services/agents/registry'
+import { loadConfig } from '@kit-app/config'
+import { agentRuns, aiUsage, domainSettings } from '@kit-app/db/schema'
 import type { AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
 import { authMiddleware, unitMiddleware } from '@rocketflare/kit-core/http/middleware/auth'
 import { configMiddleware } from '@rocketflare/kit-core/http/middleware/config'
@@ -52,9 +55,6 @@ import { eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { afterEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { AGENTS } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { agentRuns, aiUsage, domainSettings } from '@/db/schema'
 import { requestCtx } from '../../src/http'
 
 const db = setupTestDatabase()

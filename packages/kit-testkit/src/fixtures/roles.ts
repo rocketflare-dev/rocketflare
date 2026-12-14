@@ -4,18 +4,19 @@
  * Every ability the app compiles reads the matrix kit-core's unit carries in the app's units (the
  * app's `kit.roles`). Which matrix a test file runs under follows from where the file lives:
  *
- * - **A kit package's test** (in the `tests/` folder of a `kit-` or `plugin-` package) runs under
- *   the kit's default cells, {@link kitDefaultRoleMatrix}, with no line in the file: the per-file
- *   setup `packages/kit-testkit/src/setup/kit-roles.ts`, named in every web project, swaps it in.
- *   Its answers then do not move when an app replaces a cell or adds a role, so the app never edits
- *   it: it is a test of the kit.
+ * - **A kit package's test** runs over the test kit's fixture app, whose matrix is the kit's own.
+ * - **A plugin package's test** (in the `tests/` folder of a `plugin-` package, collected in the
+ *   app's projects) runs under the kit's default cells, {@link kitDefaultRoleMatrix}, with no line
+ *   in the file: the per-file setup `packages/kit-testkit/src/setup/kit-roles.ts`, named in every
+ *   web project, swaps it in. Its answers then do not move when an app replaces a cell or adds a
+ *   role, so the app never edits it: it is a test of the plugin.
  * - **The app's own test** runs under the app's matrix. One that must hold under ANY matrix reads
  *   {@link appRoleMatrix} and derives its expectations from it (the roles conformance suite,
  *   `@testkit/conformance/roles`).
  *
  * Three calls change that for one file, each at the top of the file:
  *
- * - {@link withAppRoleMatrix}: a package test ABOUT the app's composed matrix runs under it;
+ * - {@link withAppRoleMatrix}: a plugin package's test ABOUT the app's composed matrix runs under it;
  * - {@link withRoleMatrix}`(matrix)`: any test runs over a matrix of its own (a fixture);
  * - {@link withKitDefaultRoles}: an app's test runs under the kit's cells (the rare case that is
  *   right for an app's test; say why beside the call).
@@ -67,7 +68,7 @@ export function withRoleMatrix(matrix: RoleMatrix<string> | (() => RoleMatrix<st
 }
 
 /**
- * Run this file's tests under the kit's default cells ({@link kitDefaultRoleMatrix}). A kit
+ * Run this file's tests under the kit's default cells ({@link kitDefaultRoleMatrix}). A plugin
  * package's test needs no call (it is the default there); an app's test calls it only when what it
  * asserts really is the kit's matrix, with the reason beside the call.
  */
@@ -76,9 +77,10 @@ export function withKitDefaultRoles(): void {
 }
 
 /**
- * Run this kit package's test file under the app's composed matrix instead of the kit's default:
+ * Run this plugin package's test file under the app's composed matrix instead of the kit's default:
  * for a test about the app's matrix itself (that it rides on kit-core's unit, that it passed the
- * check). Call it once at the top of the file. In an app's own test it changes nothing.
+ * check). Call it once at the top of the file. In an app's own test it changes nothing, nor in a kit
+ * package's, which runs over the fixture app.
  */
 export function withAppRoleMatrix(): void {
   requestAppMatrix()

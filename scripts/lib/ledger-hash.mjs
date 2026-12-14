@@ -1498,8 +1498,10 @@ export function createLedgerHasher(ts, program, { repoRoot, isRepoFile } = {}) {
 
 // ---------------------------------------------------------------- files
 
-/** The ledger file of one package. */
-export const LEDGER_DIR = 'docs/ledger'
+/** Where each package's ledger file is written: kit-tools ships it, from 1.6.0. */
+export const LEDGER_DIR = 'packages/kit-tools/ledger'
+/** Where a release from 1.0 to 1.5 kept it: what a reader of an older tag reads. */
+export const OLD_LEDGER_DIR = 'docs/ledger'
 
 /** Bumped only when a reader of a ledger file would misread the new layout. */
 export const LEDGER_SCHEMA_VERSION = 1

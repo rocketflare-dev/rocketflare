@@ -6,6 +6,8 @@
  * is absent. And `sealSecret`/`openSecret`, the one way a plugin stores a tenant's credential.
  */
 
+import { loadConfig } from '@kit-app/config'
+import type { AnyServerPlugin } from '@kit-app/plugins/server'
 import type { Database } from '@rocketflare/kit-core/db/client'
 import { fullAccessScope } from '@rocketflare/kit-core/permissions/internal/access'
 import { PUBLIC_ACTOR } from '@rocketflare/kit-core/permissions/internal/actor'
@@ -17,8 +19,6 @@ import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { loadConfig } from '@/config'
-import type { AnyServerPlugin } from '@/plugins/server'
 import { buildAgentTools, toolsFor } from '../../src/knowledge/tools'
 
 const ENABLED_TENANT = '00000000-0000-4000-8000-00000000000a'

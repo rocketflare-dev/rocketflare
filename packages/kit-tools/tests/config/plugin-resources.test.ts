@@ -7,7 +7,8 @@
  * and patches the toml at it, which is a Worker pointed at an empty bucket. And the REFUSAL of an
  * unsupported binding type is the whole difference between "this kit does not do D1 yet" and a
  * Worker that deploys and 503s on its first request — so it is asserted by message, not just by
- * throwing.
+ * throwing. That the kit's own installed plugins declare only what it can provision is
+ * `apps/web/tests/kit-only/kit-tools/plugin-resources.test.ts`.
  */
 import fs from 'node:fs'
 import os from 'node:os'
@@ -31,7 +32,6 @@ import {
   validatePluginBinding,
   validatePluginManifest,
 } from '../../src/provision/internal/plugin-resources'
-import { pluginSurfaces, readManifest } from '../../src/repository/internal/manifest.mjs'
 
 const manifest = () =>
   validatePluginManifest(
@@ -293,16 +293,6 @@ describe('readPluginResources', () => {
         { id: 'gone', kind: 'plugin', anchor: 'apps/web/src/plugins/gone/plugin.json' },
       ])
     ).toEqual([])
-  })
-
-  it('the kit’s own installed plugins declare only things this kit can provision', () => {
-    // Against the REAL checkout: `example-feature` declares nothing today, and the day one of them
-    // declares a binding this is what proves the declaration is well formed before a deploy does.
-    // Through `readManifest()`, never a literal filename: it is the one place the manifest and its
-    // git-ignored sidecar are read, so a plugin installed with `--local` is covered here too.
-    const repoRoot = path.resolve(__dirname, '../../../..')
-    const { manifest } = readManifest(repoRoot)
-    expect(() => readPluginResources(repoRoot, pluginSurfaces(manifest))).not.toThrow()
   })
 })
 

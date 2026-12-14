@@ -10,11 +10,11 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { toggleAiBlock } from '../../src/setup/bootstrap-lib.mjs'
 
-const REPO = path.resolve(__dirname, '../../../..')
-const SCRIPT = path.join(REPO, 'packages/kit-tools/bin/release-check.mjs')
+const PKG = path.resolve(__dirname, '../..')
+const SCRIPT = path.join(PKG, 'bin/release-check.mjs')
 const TOMLS = ['wrangler.toml', 'wrangler.staging.toml']
 const shipped = (file: string) =>
-  readFileSync(path.join(REPO, 'packages/kit-tools/tests/config/fixtures', file), 'utf8')
+  readFileSync(path.join(PKG, 'tests/config/fixtures', file), 'utf8')
 
 let root: string
 const writeToml = (file: string, text: string) =>

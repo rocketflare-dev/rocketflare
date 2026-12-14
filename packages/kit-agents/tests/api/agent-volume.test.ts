@@ -15,6 +15,15 @@
  *   - replay over a run whose decisions are scoped by `ctx.map`.
  */
 
+import { AGENTS, agentDirectory } from '@kit-app/api/services/agents/registry'
+import { loadConfig } from '@kit-app/config'
+import { agentRunEffects, agentRuns, aiUsage } from '@kit-app/db/schema'
+import {
+  type AgentRun,
+  agentRunSchema,
+  createAgentRunBatchResponseSchema,
+  createAgentRunResponseSchema,
+} from '@kit-app/shared/ai/agents'
 import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
 import {
   overrideResolveChatForTests,
@@ -47,18 +56,9 @@ import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import {
-  type AgentRun,
-  agentRunSchema,
-  createAgentRunBatchResponseSchema,
-  createAgentRunResponseSchema,
-} from '@rocketflare/shared/ai/agents'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { agentRunEffects, agentRuns, aiUsage } from '@/db/schema'
 import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
 import { listInterrupts } from '../../src/interrupts/internal/interrupts'
 import { enqueueRun, getRun, listEvents, requestCancel } from '../../src/runs/internal/runs'

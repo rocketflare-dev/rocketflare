@@ -4,15 +4,16 @@
  * are recorders while `env` holds working bindings of its own, so a context that reached for the
  * binding again would put the message, the nudge or the store in the wrong place.
  *
- * Also the import rule this rests on: the plugin SDK's files (everything a plugin's contexts are
- * built from, `plugins/api/**` but the two app-owned entries, `plugins/types.ts`) import nothing
- * from `platform/cloudflare/` and nothing from `cloudflare:workers`. The two entries that do are
- * the app's (`index.ts`, `peers.ts`), which is where a runtime is chosen.
+ * Also the import rule this rests on: kit-sdk's files (everything a plugin's contexts are built
+ * from, its plugin types included) import nothing from `platform/cloudflare/` and nothing from
+ * `cloudflare:workers`. The app's plugin barrels, which choose a runtime, are not the package's.
  */
 
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { loadConfig } from '@kit-app/config'
+import { contracts } from '@kit-app/shared/contracts'
 import type { Database } from '@rocketflare/kit-core/db/client'
 import { createLogger } from '@rocketflare/kit-core/observability/logger'
 import { systemActor } from '@rocketflare/kit-core/permissions/internal/system-actor'
@@ -25,10 +26,7 @@ import {
   stubs,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { RecordingJobsQueue } from '@rocketflare/kit-testkit/fixtures/platform'
-import { kitFile, kitFiles } from '@rocketflare/kit-tools/repository/kit-files'
-import { contracts } from '@rocketflare/shared/contracts'
 import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
 import { emailCtx } from '../../src/email'
 import { eventCtx } from '../../src/emit'
 import { cronCtx, jobCtx } from '../../src/jobs'
@@ -111,28 +109,22 @@ describe('an event context is built from its platform', () => {
 })
 
 describe('the plugin SDK names no runtime', () => {
-  const repo = fileURLToPath(new URL('../../../../', import.meta.url))
-  /** The app's own entries over the SDK: they choose the runtime, so they may import it. */
-  const APP_ENTRIES = new Set([
-    'apps/web/src/plugins/api/index.ts',
-    'apps/web/src/plugins/api/peers.ts',
-  ])
-  // kit-sdk, in place (`plugins/api/`, the app's entries beside it) or moved, and its plugin types.
-  const SDK = [
-    ...new Set([
-      ...kitFiles('kit-sdk', { match: /\.tsx?$/ }).filter(f => !APP_ENTRIES.has(f)),
-      kitFile('kit-sdk/plugin-types'),
-    ]),
-  ]
+  const pkg = fileURLToPath(new URL('../../', import.meta.url))
+  // Every source file of kit-sdk, its plugin types included.
+  const SDK = readdirSync(path.join(pkg, 'src'), { recursive: true, withFileTypes: true })
+    .filter(e => e.isFile() && /\.tsx?$/.test(e.name))
+    .map(e => path.relative(pkg, path.join(e.parentPath, e.name)).split(path.sep).join('/'))
+    .sort()
 
   it('finds the files it guards', () => {
-    expect(SDK).toContain(kitFile('kit-sdk/http'))
-    expect(SDK).toContain(kitFile('kit-sdk/jobs'))
+    expect(SDK).toContain('src/http.ts')
+    expect(SDK).toContain('src/jobs.ts')
+    expect(SDK).toContain('src/plugin-types.ts')
     expect(SDK.length).toBeGreaterThan(20)
   })
 
   it.each(SDK)('%s', file => {
-    const text = readFileSync(path.join(repo, file), 'utf8')
+    const text = readFileSync(path.join(pkg, file), 'utf8')
     const imports = text.match(/^(?:import|export)[^;]*?from '([^']+)'/gms) ?? []
     for (const line of imports) {
       expect(line, file).not.toMatch(/(platform\/cloudflare|kit-platform-cloudflare)(\/|')/)

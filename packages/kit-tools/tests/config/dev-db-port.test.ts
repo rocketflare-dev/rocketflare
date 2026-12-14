@@ -20,7 +20,8 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-const REPO_ROOT = path.resolve(__dirname, '../../../..')
+/** kit-tools itself: the script and its library, copied into each tree. */
+const PACKAGE_ROOT = path.resolve(__dirname, '../..')
 const sandboxes: string[] = []
 const servers: Server[] = []
 afterEach(async () => {
@@ -38,7 +39,7 @@ const url = (port: number) =>
 function makeTree(port: number | null, published = '') {
   const root = mkdtempSync(path.join(tmpdir(), 'rf-dev-db-'))
   sandboxes.push(root)
-  cpSync(path.join(REPO_ROOT, 'packages/kit-tools'), path.join(root, 'packages/kit-tools'), {
+  cpSync(PACKAGE_ROOT, path.join(root, 'packages/kit-tools'), {
     recursive: true,
     filter: src => !src.includes(`${path.sep}node_modules`),
   })

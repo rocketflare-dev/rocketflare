@@ -9,6 +9,9 @@
  *     a unit's limit holds its agents, and another organisation's limit changes nothing here.
  */
 
+import { AGENTS, agentDirectory, unitOfAgent } from '@kit-app/api/services/agents/registry'
+import { loadConfig } from '@kit-app/config'
+import { auditEvents, autonomyLimits } from '@kit-app/db/schema'
 import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import type { ChatClient } from '@rocketflare/kit-ai/models/types'
 import { runToolLoop, type Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
@@ -32,9 +35,6 @@ import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { AGENTS, agentDirectory, unitOfAgent } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { auditEvents, autonomyLimits } from '@/db/schema'
 import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
 import { enqueueRun, listEvents } from '../../src/runs/internal/runs'
 import { claimStep, executeRun } from '../../src/runtime/internal/runtime'

@@ -7,6 +7,7 @@
  * anything is written; an unreadable type is a 415.
  */
 
+import { files, groups, groupTypes } from '@kit-app/db/schema'
 import {
   createTestEnv,
   stubs,
@@ -21,7 +22,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { makeJobCtx } from '@rocketflare/kit-testkit/unit'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { files, groups, groupTypes } from '@/db/schema'
 import { chunks, documentGroups, documents } from '../../src/schema'
 
 const db = setupTestDatabase()

@@ -7,6 +7,9 @@
  * authorization server says names the product.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { mcpGrants, tenantUsers, users } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import { setUserBlocked } from '@rocketflare/kit-core/admin/internal/admin'
 import type { TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
@@ -34,9 +37,6 @@ import {
 } from '@rocketflare/kit-testkit/internal/oauth'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { mcpGrants, tenantUsers, users } from '@/db/schema'
-import { kit } from '@/kit'
 
 const db = setupTestDatabase()
 const env = mcpTestEnv()

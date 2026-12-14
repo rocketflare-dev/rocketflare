@@ -136,7 +136,7 @@ export type LedgerGate = (options: {
 }) => Promise<LedgerGateResult>
 
 /**
- * The export rule for a pull request (kit repository, a tree with `docs/ledger`): pushes each
+ * The export rule for a pull request (kit repository, a tree with a ledger): pushes each
  * violation onto `problems`; null when the tree has no ledger or no ledger lib.
  */
 export function checkUnreleasedExports(

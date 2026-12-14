@@ -3,8 +3,8 @@
  * only a person satisfies a condition on the asking person.
  */
 
+import { kit } from '@kit-app/kit'
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import { kit } from '@/kit'
 import { resolveCondition } from '../../src/permissions/conditions'
 import {
   type Actor,

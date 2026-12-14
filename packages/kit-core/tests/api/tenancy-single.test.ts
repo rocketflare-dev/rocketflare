@@ -4,6 +4,7 @@
  * untouched (the same routes work for members/invitations/settings).
  */
 
+import { tenants, tenantUsers, users } from '@kit-app/db/schema'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestGlobalAdmin,
@@ -16,7 +17,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { tenants, tenantUsers, users } from '@/db/schema'
 import { getSingleTenant } from '../../src/org/internal/tenant-creation'
 
 const db = setupTestDatabase()

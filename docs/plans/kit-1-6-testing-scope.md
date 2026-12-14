@@ -516,3 +516,16 @@ kit call the 1.5-shaped config already makes; where it still cannot be guarantee
   `setup/app-vitest.config.ts`, which loads the app's config and adds every always-tier check a
   project leaves out (`collectAlwaysTier`, `⚠ [kit-check] always-tier`); a missing project fails,
   and a failed driver run explains "No test files found". Recipe `own-vitest-config`.
+
+## 11. As built: the fixture app and the upgrade model (2026-12-14)
+
+§2c landed as `packages/kit-testkit/kit-app/` (not under `src/fixtures/`), with its migrations in
+`packages/kit-testkit/migrations/` (written by `scripts/codemod/kit-app-fixture.mjs`) and the
+package projects in `packages/kit-testkit/src/setup/pkg-vitest.config.ts` on `<test db>_kit`.
+Every kit package but kit-evals runs there (`FIXTURE_APP_PACKAGES`, kit-tools'
+`gate/test-tiers.mjs`); package tests name the fixture `@kit-app/<module>`; claims about a
+checkout moved to `apps/web/tests/kit-only/` (`package-tests-scope.test.ts` holds the rule).
+`kit-roles.ts` did not retire: it serves plugin-package tests. Package tests are not fetched:
+they stay in the packages, outside an app's gate. The rest of what §9 left for 1.7 ships in 1.6.0
+too (no lock, scaffold merge, gated porting steps, the kit's lists in `kit.json`):
+`hybrid-kit-1-0.md` §22, "the upgrade model"; CONCEPTS §13.

@@ -8,10 +8,11 @@
  * - its log transmit receives every line at or above its level, from the root logger and its
  *   children, under pino's browser build (the Worker's), which this file loads in place of Node's.
  */
+
+import { loadConfig } from '@kit-app/config'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { loadConfig } from '@/config'
 import { blankAsUnset, optionalBoolean } from '../../src/config/build'
 import type { RecordedSpan } from '../../src/observability/internal/recorder'
 import { noopTracer } from '../../src/observability/internal/tracer'

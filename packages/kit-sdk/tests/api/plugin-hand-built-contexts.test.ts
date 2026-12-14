@@ -11,6 +11,9 @@
  * - One with no units, which it would be judged by, is refused outright.
  */
 
+import { AGENTS, agentDirectory } from '@kit-app/api/services/agents/registry'
+import { loadConfig } from '@kit-app/config'
+import { auditEvents, autonomyLimits } from '@kit-app/db/schema'
 import type { AgentContext, AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
 import { OUTSIDE_RUN_AGENT_KEY } from '@rocketflare/kit-agents/governance/internal/loop-admission'
 import { enqueueRun } from '@rocketflare/kit-agents/runs/internal/runs'
@@ -28,9 +31,6 @@ import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { auditEvents, autonomyLimits } from '@/db/schema'
 import { agentCtx } from '../../src/ai'
 
 const db = setupTestDatabase()

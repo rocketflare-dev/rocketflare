@@ -10,6 +10,8 @@
  * domain an app may delete.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { activityEvents, auditEvents, teamInvitations } from '@kit-app/db/schema'
 import { documents } from '@rocketflare/kit-ai/schema'
 import type { AuditEventType } from '@rocketflare/kit-contracts/ai/audit'
 import {
@@ -31,8 +33,6 @@ import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { directUpload } from '@rocketflare/kit-testkit/internal/uploads'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import { activityEvents, auditEvents, teamInvitations } from '@/db/schema'
 import { createInvitation } from '../../src/org/invitations'
 
 const db = setupTestDatabase()

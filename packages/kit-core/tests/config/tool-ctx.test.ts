@@ -4,13 +4,13 @@
  * without a query when it has them. `db` here is an empty object, so any query would throw.
  */
 
+import { loadConfig } from '@kit-app/config'
 import { PUBLIC_ACTOR } from '@rocketflare/kit-core/permissions/internal/actor'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { toolCtx } from '@rocketflare/kit-sdk/ai'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
 import type { Database } from '../../src/db/client'
 import { personActor } from '../../src/permissions/internal'
 

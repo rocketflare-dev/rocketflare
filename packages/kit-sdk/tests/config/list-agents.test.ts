@@ -4,10 +4,10 @@
  * nothing more (no schemas, no prompt keys).
  */
 
+import { listAgentInfo } from '@kit-app/api/services/agents/registry'
 import { listAgents } from '@rocketflare/kit-sdk/ai'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { describe, expect, it } from 'vitest'
-import { listAgentInfo } from '@/api/services/agents/registry'
 
 describe('listAgents', () => {
   it('lists every registered agent by key, title and description only', async () => {

@@ -3,10 +3,12 @@
  * standing alone: no app alias (`@/…`, `@testkit/…`, `@rf/…`) and no relative path out of the
  * package. Proven on fixture trees in the OS temp directory, the resolution half by a real Vite
  * build with the plugin `vite.config.ts` and `vitest.config.ts` install. A checkout with no
- * `packages/kit-*` (every app so far) is the last case: the roots are the app's alone.
+ * `packages/kit-*` (every app so far) is the last case: the roots are the app's alone. That both
+ * of the checkout's configs install the plugin is kit-only:
+ * `apps/web/tests/kit-only/kit-tools/package-boundary.test.ts`.
  * The `config` project: no database.
  */
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { build } from 'vite'
@@ -21,7 +23,6 @@ import {
   sourceRoots,
 } from '../../src/repository/source-roots.mjs'
 
-const WEB = path.resolve(__dirname, '../../../../apps/web')
 const roots: string[] = []
 afterAll(() => {
   for (const r of roots) rmSync(r, { recursive: true, force: true })
@@ -153,13 +154,5 @@ describe('at resolution: the Vite plugin the app config installs', () => {
     const root = tree()
     await expect(bundle(root, 'packages/kit-x/src/clean.ts')).resolves.toBeDefined()
     await expect(bundle(root, 'apps/web/src/app.ts')).resolves.toBeDefined()
-  })
-
-  it('is installed by both of the app’s configs', () => {
-    for (const config of ['vite.config.ts', 'vitest.config.ts']) {
-      expect(readFileSync(path.join(WEB, config), 'utf8'), config).toMatch(
-        /packageBoundaryPlugin\(/
-      )
-    }
   })
 })

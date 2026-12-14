@@ -2,6 +2,15 @@
  * `/api/admin/*`: tenant-free global admin; access-request decisions; tenant
  * list/detail/suspend; support enter/leave; users; the last global admin guard; block kills sessions.
  */
+
+import {
+  activityEvents,
+  notifications,
+  tenants,
+  tenantUsers,
+  userSessions,
+  users,
+} from '@kit-app/db/schema'
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
@@ -17,14 +26,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq, ne, sql } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import {
-  activityEvents,
-  notifications,
-  tenants,
-  tenantUsers,
-  userSessions,
-  users,
-} from '@/db/schema'
 import { setGlobalAdmin } from '../../src/admin/internal/admin'
 import type { Database } from '../../src/db/client'
 import { ensureAccessRequest } from '../../src/identity/admission'

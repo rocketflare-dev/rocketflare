@@ -122,13 +122,13 @@ createNotificationsHub<AppBindings>() {}`, a class declaration for the same reas
 
 - **Kit code never reads a binding.** Each adapter is the only reader of its binding (`AI`,
   `HYPERDRIVE`, `FILES`, `RATE_LIMIT_KV`, `NOTIFICATIONS_HUB`, `AGENT_RUN_WORKFLOW`, `EMAIL`,
-  `JOBS_QUEUE`, `SELF`); kit code holds `platform.*`. The Cloudflare side of each capability, with source
-  guards that the neutral side never names its binding, is tested in
+  `JOBS_QUEUE`, `SELF`); kit code holds `platform.*`. The Cloudflare side of each capability is tested in
   this package's `tests/config/platform-*.test.ts` (`platform-runs.test.ts` for the Workflow
-  binding, `platform-jobs.test.ts` for the queue).
+  binding, `platform-jobs.test.ts` for the queue); the source guards that the neutral side never
+  names its binding read across the kit's packages, so they are the kit repository's own tests.
 - **Every adapter keeps its interface's promise:** the conformance suites
   (`apps/web/tests/config/platform-*-conformance.test.ts`) run against both this package and the
-  neutral fakes, and kit-testkit's `platform-conformance-imports.test.ts` keeps them honest.
+  neutral fakes, and a guard in the kit repository's own tests keeps them honest.
 - **Never import `cloudflare:workers` outside this package.** The run's body is neutral.
 - **A class Cloudflare constructs is declared with `class … extends`**, never `export const`.
 - **Two tomls, one shape:** bindings, class names, `compatibility_*`, `[limits]` and crons are
@@ -138,11 +138,12 @@ createNotificationsHub<AppBindings>() {}`, a class declaration for the same reas
 
 ## Testing it
 
-The package's tests live in it, under `tests/<project>/`, and run in the web app's vitest
-projects (`api`, `ui`, `config`): the app is their host. A test reaches its own package by a
+The package's tests live in it, under `tests/<project>/`, and run in the package projects
+(`pkg-*`, the counterparts of `api`, `ui`, `config`) over the test kit's fixture app
+(`packages/kit-testkit/kit-app/`), never over the checkout's app. A test reaches its own package by a
 relative path (its private modules included), another kit package by name (a public or
 `internal/` entry, never a relative path out), the test kit by `@rocketflare/kit-testkit/…`, and
-the app's shell by `@/…`. `devDependencies` names the kit packages the tests import beyond the
+the fixture app by `@kit-app/<module>` (never `@/…`). `devDependencies` names the kit packages the tests import beyond the
 package's own dependencies. In the kit repository, kit-only
 tests hold that list and the import rule. The API tests need the test database (`pnpm test` starts it).
 
@@ -153,8 +154,8 @@ guard.
 
 In the kit repository every package's tests run in `pnpm test` and the gate. In an app the
 gate never runs them, an edited package's included: they ran when the kit released it
-(`docs/CONCEPTS.md` §13.6). To run them over an app (after editing the package, or after an upgrade merged a release into the edit): `pnpm test --kit kit-platform-cloudflare api config packages/kit-platform-cloudflare/tests`
-(`all` names every package); a host test of a unit the app removed can then fail.
+(`docs/CONCEPTS.md` §13.6). To run them in an app (after editing the package, or after an upgrade merged a release into the edit): `pnpm test --kit kit-platform-cloudflare api config packages/kit-platform-cloudflare/tests`
+(`all` names every package).
 `@rocketflare/kit-tools/gate/test-tiers` answers which packages run.
 
 - The fakes: `testing/internal/bindings.ts` (`Cloudflare.Env`-shaped test bindings: in-memory KV, a

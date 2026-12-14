@@ -6,7 +6,8 @@
  * plugin is upgraded, fixed or removed, and the gate's typecheck is the proof. The upgrade never
  * touches a plugin package's bytes, so this is the only way a kit upgrade can break one.
  *
- * By name only, over the target release's ledger (`docs/ledger/` in that release): a plugin
+ * By name only, over the target release's ledger (`packages/kit-tools/ledger/` in that release,
+ * `docs/ledger/` before 1.6.0): a plugin
  * records no signature hashes (decision 10). The function's shape is the contract: one plugin in,
  * one verdict out. In the upgrader's hand-over closure: `node:` and relative imports only.
  */

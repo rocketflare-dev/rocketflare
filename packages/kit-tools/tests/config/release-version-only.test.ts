@@ -15,7 +15,7 @@ import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { versionOnly, versionOnlyProblems } from '../../bin/release-check.mjs'
 
-const REPO_ROOT = path.resolve(__dirname, '../../../..')
+const BIN = path.resolve(__dirname, '../../bin/release-check.mjs')
 const PARENT = 'b'.repeat(40)
 const pkg = (fields: Record<string, unknown>) => `${JSON.stringify(fields, null, 2)}\n`
 const BEFORE = pkg({ name: 'app', version: '1.0.0', private: true, scripts: { gate: 'x' } })
@@ -145,17 +145,10 @@ describe('versionOnly and --version-only, against git', () => {
   }
 
   const cli = (dir: string, parent = 'HEAD^') =>
-    spawnSync(
-      'node',
-      [
-        path.join(REPO_ROOT, 'packages/kit-tools/bin/release-check.mjs'),
-        '--version-only',
-        parent,
-        '--repo-root',
-        dir,
-      ],
-      { cwd: dir, encoding: 'utf8' }
-    )
+    spawnSync('node', [BIN, '--version-only', parent, '--repo-root', dir], {
+      cwd: dir,
+      encoding: 'utf8',
+    })
 
   it('passes a release commit that bumps only the root version', () => {
     const dir = repo()
@@ -221,13 +214,9 @@ describe('versionOnly and --version-only, against git', () => {
   })
 
   it('needs a commit to compare with (exit 2)', () => {
-    const r = spawnSync(
-      'node',
-      [path.join(REPO_ROOT, 'packages/kit-tools/bin/release-check.mjs'), '--version-only'],
-      {
-        encoding: 'utf8',
-      }
-    )
+    const r = spawnSync('node', [BIN, '--version-only'], {
+      encoding: 'utf8',
+    })
     expect(r.status).toBe(2)
   })
 })

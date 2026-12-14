@@ -30,7 +30,6 @@ import {
   FORMAT,
   formatReleaseManifest,
   hashBytes,
-  LOCK_FILE,
   packageDigest,
   sortedHashes,
 } from '../../src/upgrade/release-manifest.mjs'
@@ -194,6 +193,7 @@ function planRemove(t: SealedTree, force = false) {
     root: t.root,
     id: ID,
     surface: raw.surfaces.find((s: { id: string }) => s.id === ID),
+    names,
     format: identityFormatter,
     force,
     kitManifest: raw,
@@ -376,13 +376,13 @@ describe('remove deletes what its plan lists, and nothing of another plugin', ()
     if (!there) expect(text).toContain(`${PKG}/notes.log`)
   })
 
-  it('keeps every other plugin row of the lock and every other key of the manifest', () => {
+  it('leaves a retired lock as it is, and keeps every other key of the manifest', () => {
     const repo = forgeRepo()
     repo.publish('1.0.0', V100)
     const t = app()
     install(t, repo)
-    const lock = JSON.parse(read(t, LOCK_FILE))
-    lock.plugins.billing = { ...lock.plugins.orders, version: '9.9.9' }
+    const LOCK_FILE = '.rocketflare.lock.json'
+    const lock = { format: 1, plugins: { billing: { version: '9.9.9' } } }
     writeFileSync(path.join(t.root, LOCK_FILE), `${JSON.stringify(lock, null, 2)}\n`)
     const raw = JSON.parse(read(t, '.rocketflare.json'))
     raw.ownership = { 'kit-alpha': { mode: 'patch', reason: 'mine', at: '2026-12-04' } }
@@ -392,7 +392,7 @@ describe('remove deletes what its plan lists, and nothing of another plugin', ()
     const plan = planRemove(t)
     expect(plan.refusals).toEqual([])
     expect(applyPackagePlan({ root: t.root, plan, run }).exitCode).toBe(0)
-    expect(JSON.parse(read(t, LOCK_FILE)).plugins.billing.version).toBe('9.9.9')
+    expect(JSON.parse(read(t, LOCK_FILE))).toEqual(lock)
     const after = JSON.parse(read(t, '.rocketflare.json'))
     expect(after.ownership['kit-alpha']).toBeTruthy()
     expect(after.defaultPlugins).toContain('billing')
@@ -400,35 +400,35 @@ describe('remove deletes what its plan lists, and nothing of another plugin', ()
 })
 
 describe('kit:verify and plugin check: a sealed plugin cannot be made to look like the app’s own', () => {
-  it('a lock row with the release manifest deleted fails verify', () => {
+  it('the release manifest deleted fails verify: the surface still says installed', () => {
     const repo = forgeRepo()
     repo.publish('1.0.0', V100)
     const t = app()
     install(t, repo)
     rmSync(path.join(t.root, PKG, 'release.json'))
-    expect(verifyTree(t.root).status).not.toBe('clean')
+    const report = verifyTree(t.root)
+    expect(report.status).not.toBe('clean')
+    expect(report.packages?.find(p => p.id === `plugin-${ID}`)?.differences[0]?.kind).toBe(
+      'manifest-missing'
+    )
   })
 
-  it('a manifest with the lock row deleted fails verify', () => {
+  it('a retired lock with its plugin row deleted changes nothing: verify reads no lock', () => {
     const repo = forgeRepo()
     repo.publish('1.0.0', V100)
     const t = app()
     install(t, repo)
-    const lock = JSON.parse(read(t, LOCK_FILE))
-    delete lock.plugins
-    writeFileSync(path.join(t.root, LOCK_FILE), `${JSON.stringify(lock, null, 2)}\n`)
-    expect(verifyTree(t.root).status).not.toBe('clean')
+    writeFileSync(path.join(t.root, '.rocketflare.lock.json'), '{ "format": 1, "plugins": {} }\n')
+    expect(verifyTree(t.root).status).toBe('clean')
+    expect(verifyTree(t.root).plugins?.find(p => p.id === ID)?.state).toBe('sealed')
   })
 
-  it('both deleted, with the code then edited: the surface still says installed, so verify fails', () => {
+  it('the manifest deleted and the code then edited: the surface still says installed, so verify fails', () => {
     const repo = forgeRepo()
     repo.publish('1.0.0', V100)
     const t = app()
     install(t, repo)
     rmSync(path.join(t.root, PKG, 'release.json'))
-    const lock = JSON.parse(read(t, LOCK_FILE))
-    delete lock.plugins
-    writeFileSync(path.join(t.root, LOCK_FILE), `${JSON.stringify(lock, null, 2)}\n`)
     writeFileSync(path.join(t.root, PKG, 'src/server.ts'), 'export const tampered = 1\n')
     const report = verifyTree(t.root)
     expect(report.status).not.toBe('clean')
@@ -476,7 +476,7 @@ function edited(repo: Forge, edit: (text: string) => string) {
 const SERVER = V100['src/server.ts'] as string
 
 describe('an edit carried across a plugin release', () => {
-  it('an edit whose context the release repeats above it lands on its own lines or is held, never on the copy', () => {
+  it('an edit whose context the release repeats above it lands on its own lines or conflicts, never on the copy', () => {
     const repo = forgeRepo()
     repo.publish('1.0.0', V100)
     const t = edited(repo, text => text.replace('export const f5 = 5', 'export const f5 = 50'))

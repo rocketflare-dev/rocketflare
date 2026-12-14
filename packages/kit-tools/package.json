@@ -34,6 +34,7 @@
     "./plugins/internal/units": "./src/plugins/internal/units.mjs",
     "./plugins/plugin-dev": "./src/plugins/plugin-dev.mjs",
     "./provision/internal/plugin-resources": "./src/provision/internal/plugin-resources.ts",
+    "./repository/internal/kit-lists": "./src/repository/internal/kit-lists.mjs",
     "./repository/internal/manifest": "./src/repository/internal/manifest.mjs",
     "./repository/internal/toml-lite": "./src/repository/internal/toml-lite.mjs",
     "./repository/kit-files": "./src/repository/kit-files.mjs",

@@ -5,6 +5,8 @@
  * (`WebSocketPair`, the Response) are stand-ins, since Node cannot carry a 101.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { kit } from '@kit-app/kit'
 import { applyIdentityEvent } from '@rocketflare/kit-core/identity/idp/internal/idp-tenancy'
 import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import {
@@ -18,8 +20,6 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import { kit } from '@/kit'
 import { createNotificationsHub } from '../../../src/notifications-hub'
 import { createTestEnv, testHub } from '../../../src/testing/internal/bindings'
 

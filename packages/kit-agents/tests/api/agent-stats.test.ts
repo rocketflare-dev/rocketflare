@@ -5,6 +5,8 @@
  * `ai_usage` rows — and a `lastRun` that is never a child (the page links straight to it).
  */
 
+import { agentRuns, aiUsage } from '@kit-app/db/schema'
+import { agentStatsResponseSchema } from '@kit-app/shared/ai/agents'
 import { MICROCENTS_PER_USD } from '@rocketflare/kit-contracts/ai/pricing'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
@@ -17,9 +19,7 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { agentStatsResponseSchema } from '@rocketflare/shared/ai/agents'
 import { describe, expect, it } from 'vitest'
-import { agentRuns, aiUsage } from '@/db/schema'
 
 const db = setupTestDatabase()
 const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000)

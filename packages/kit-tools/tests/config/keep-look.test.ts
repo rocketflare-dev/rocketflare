@@ -9,6 +9,9 @@
  * - A newer kit's script run on a copy: `--root <copy>` works, and run from inside the copy
  *   without it the script refuses instead of quietly working on its own checkout.
  *
+ * What reads the checkout it runs in is kit-only, `apps/web/tests/kit-only/kit-tools/keep-look.test.ts`:
+ * its own files load its look's faces, and `--from` naming it is refused.
+ *
  * The look is the kit's, from `fixtures/kit-look/` (held to the kit's own files by a kit-only
  * test), never the token files of the checkout it runs in: in an app with a theme of its own those
  * are the app's, and the tooling takes a KIT's look. It is renamed to an `acme` copy and turned to
@@ -17,7 +20,7 @@
  * fixture. No network.
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -35,8 +38,9 @@ import { checkTheme, themeTokens } from '../../src/design/internal/contrast.mjs'
 import { applyReplacements, deriveNames } from '../../src/setup/internal/rename-lib.mjs'
 import { type KitLookPath, kitLookCheckout, readKitLook } from './fixtures/kit-look'
 
-const REPO = path.resolve(__dirname, '../../../..')
-const SCRIPT = path.join(REPO, 'packages/kit-tools/bin/design-docs.mjs')
+/** kit-tools itself: the script's own checkout is the one above it. */
+const PACKAGE_ROOT = path.resolve(__dirname, '../..')
+const SCRIPT = path.join(PACKAGE_ROOT, 'bin/design-docs.mjs')
 const TOKENS = 'apps/web/src/shared/theme-tokens.css'
 const THEME = 'apps/web/src/ui/theme.css'
 const HTML = 'apps/web/src/ui/index.html'
@@ -45,10 +49,6 @@ const MAIN = 'apps/web/src/ui/main.tsx'
 const PKG = 'apps/web/package.json'
 /** A file of the kit's look (the fixture). */
 const read = (rel: KitLookPath) => readKitLook(rel)
-/** A file of the checkout the test runs in. */
-const checkout = (rel: string) => readFileSync(path.join(REPO, rel), 'utf8')
-/** A file of the checkout, or null when it has none: what the script's font check reads. */
-const checkoutIfAny = (rel: string) => (existsSync(path.join(REPO, rel)) ? checkout(rel) : null)
 const names = deriveNames('acme', 'Acme')
 const acme = (text: string) => applyReplacements(text, names).text
 /** The kit's look, in the copy's names. */
@@ -259,11 +259,7 @@ describe('fontLoading', () => {
     })
   })
 
-  it("is satisfied by the checkout's own files, a stylesheet link or an @font-face", () => {
-    // Whatever faces this checkout's look names, its own files load each one, read as the script
-    // reads them (`fontLoadingInputs`: a face the app self-hosts in ui/index.css included).
-    const own = fontLoading(fontLoadingInputs(checkoutIfAny))
-    expect(own.filter(f => !f.loaded && !(f.imported && f.declared))).toEqual([])
+  it('is satisfied by a stylesheet link or an @font-face', () => {
     expect(
       fontLoading({
         tokensCss: theme('"Fraunces", Georgia, serif'),
@@ -309,7 +305,7 @@ describe('pnpm design:docs, run on a copy', () => {
     writeFileSync(path.join(root, rel), text)
   }
   const at = (rel: string) => readFileSync(path.join(root, rel), 'utf8')
-  const node = (args: string[], cwd = REPO) =>
+  const node = (args: string[], cwd = PACKAGE_ROOT) =>
     spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8', cwd })
   const run = (...args: string[]) => node(['--root', root, ...args])
 
@@ -415,12 +411,6 @@ describe('pnpm design:docs, run on a copy', () => {
     expect(r.stderr).toMatch(/run from inside .*keep-look-.*: without --root it works on/)
     expect(r.stderr).toMatch(/Pass --root \S*keep-look-/)
     expect(at(THEME)).toBe(before)
-  })
-
-  it('--from naming the checkout being worked on is refused, not a silent no-op', () => {
-    const r = node(['--adopt-default-look', '--from', REPO])
-    expect(r.status).toBe(2)
-    expect(r.stderr).toMatch(/is the checkout being worked on/)
   })
 
   it('says where the defaults come from when this script is not the copy’s', () => {

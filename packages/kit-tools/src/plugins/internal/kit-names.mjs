@@ -1,6 +1,6 @@
 /**
  * What a plugin may import from the kit, by name: the PUBLIC rows of the kit's ledger
- * (`docs/ledger/<package>.json`, shipped in every app), keyed as a plugin's `uses` spells them,
+ * (`packages/kit-tools/ledger/<package>.json`, shipped in every app), keyed as a plugin's `uses` spells them,
  * `@rocketflare/<package>/<subpath>`. A plugin is held to this kit by name only, plus its own
  * typecheck (decision 10 of the 1.0 plan): the kit's ledger and its deprecation rule are the one
  * place the promise is enforced, so a plugin records no signature hashes.
@@ -10,15 +10,30 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { PACKAGE_SCOPE } from '../../repository/source-roots.mjs'
 
-export const LEDGER_DIR = 'docs/ledger'
+/** Where the ledger lives: a kit-tools package folder from 1.6.0. */
+export const LEDGER_DIR = 'packages/kit-tools/ledger'
+/** Where a release from 1.0 to 1.5 kept it: read when a tree has no `LEDGER_DIR`. */
+export const OLD_LEDGER_DIR = 'docs/ledger'
+
+/**
+ * The ledger folder of the tree at `root`, from the repository root: `LEDGER_DIR`, or
+ * `OLD_LEDGER_DIR` for a tree from before 1.6.0; null when it has neither.
+ */
+export function ledgerDirOf(root) {
+  for (const dir of [LEDGER_DIR, OLD_LEDGER_DIR]) {
+    if (existsSync(path.join(root, dir))) return dir
+  }
+  return null
+}
 
 /**
  * `{ names: Map<entry, Set<name>>, deprecated: Map<'entry#name', { use }> }` over this checkout's
- * ledger, or null when it has none (a kit before 1.0, or a tree that dropped `docs/ledger/`).
+ * ledger, or null when it has none (a kit before 1.0, or a tree that dropped its ledger).
  */
 export function readKitNames(repoRoot) {
-  const dir = path.join(repoRoot, LEDGER_DIR)
-  if (!existsSync(dir)) return null
+  const rel = ledgerDirOf(repoRoot)
+  if (rel === null) return null
+  const dir = path.join(repoRoot, rel)
   const names = new Map()
   const deprecated = new Map()
   let files = 0

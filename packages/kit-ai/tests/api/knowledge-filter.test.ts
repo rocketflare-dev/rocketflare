@@ -4,6 +4,8 @@
  * The filter only narrows: another organisation's document with the same source is never found,
  * and the narrowed tool's empty answer lists no document outside what it searches.
  */
+
+import { loadConfig } from '@kit-app/config'
 import {
   createTestEnv,
   stubs,
@@ -15,7 +17,6 @@ import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { makeAgentToolContext } from '@rocketflare/kit-testkit/unit'
 import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
 import { ingestText } from '../../src/knowledge/documents/ingest'
 import { searchKnowledgeChunks } from '../../src/knowledge/internal/retrieval'
 import {

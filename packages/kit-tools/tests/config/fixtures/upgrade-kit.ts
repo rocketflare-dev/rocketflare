@@ -1,7 +1,7 @@
 /**
  * Git fixtures for the upgrader: a small kit repository with release tags, and a copy renamed
  * from one of its tags the way the rename leaves one (the kit-only files gone, scaffold translated
- * into the app's names, the app recorded in `.rocketflare.json`, the lock written, one commit).
+ * into the app's names, the app recorded in `.rocketflare.json`, one commit).
  *
  * The kit has three sealed packages (`kit-alpha`, `kit-beta`, `kit-tools`, which carries the
  * release manifest), scaffold files naming the kit, a removable example (`example-widget`), a
@@ -31,11 +31,8 @@ import {
 } from '../../../src/setup/internal/rename-lib.mjs'
 import { kitOnlyGlobs, matchesAny } from '../../../src/upgrade/internal/upgrade-lib.mjs'
 import {
-  bornLock,
   buildReleaseManifest,
-  formatLock,
   formatReleaseManifest,
-  LOCK_FILE,
   RELEASE_MANIFEST,
 } from '../../../src/upgrade/release-manifest.mjs'
 
@@ -188,7 +185,7 @@ export interface Copy {
 /**
  * A copy renamed from the kit's `version`: the files at the tag less the kit-only ones, every
  * scaffold text file translated into `slug`'s names, the app and the kit commit recorded, the root
- * version restarted at 0.1.0, the lock written, and all of it committed.
+ * version restarted at 0.1.0, and all of it committed.
  */
 export function renamedCopy(
   kit: Kit,
@@ -229,10 +226,39 @@ export function renamedCopy(
   const tiers = testTiers(root, { manifest: { app: {} }, env: {} })
   for (const edit of writtenFormEdits(root, tiers))
     writeFileSync(path.join(root, edit.file), edit.text)
-  writeFileSync(path.join(root, LOCK_FILE), formatLock(bornLock(root)))
   const copy = copyAt(root)
   copy.commit('born')
   return copy
+}
+
+/**
+ * The `.rocketflare.lock.json` a 1.0–1.5 release wrote, as its parts the migration reads: `held`
+ * (`{ path: base }`) and `plugins` (`{ id: { version, manifest } }`), with the rest of its keys
+ * as they were (no tool reads them now). Written, not committed.
+ */
+export function legacyLock(
+  copy: Copy,
+  parts: {
+    held?: Record<string, string>
+    plugins?: Record<string, { version: string; manifest: string }>
+  } = {}
+): void {
+  const m = copy.manifest()
+  const lock: Record<string, unknown> = {
+    $purpose: 'This app as it was born or last upgraded.',
+    format: 1,
+    hash: 'sha256',
+    kit: { version: m.kit.version },
+    manifest: '0'.repeat(64),
+    packages: {},
+    scaffold: {},
+  }
+  if (parts.held)
+    lock.held = Object.fromEntries(
+      Object.entries(parts.held).map(([rel, base]) => [rel, { base, reason: '' }])
+    )
+  if (parts.plugins) lock.plugins = parts.plugins
+  copy.write('.rocketflare.lock.json', `${JSON.stringify(lock, null, 2)}\n`)
 }
 
 /** The `Copy` handle for a checkout at `root`. */

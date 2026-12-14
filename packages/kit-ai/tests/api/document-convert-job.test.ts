@@ -7,6 +7,8 @@
  * ack; a vanished object → `failed` + ack.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { kit } from '@kit-app/kit'
 import { INGEST_TEXT_MAX_CHARS } from '@rocketflare/kit-contracts/ai/embeddings'
 import {
   type StorageService,
@@ -25,8 +27,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testPlatform, testStorage } from '@rocketflare/kit-testkit/fixtures/platform'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import { kit } from '@/kit'
 import { chunks, documents } from '../../src/schema'
 
 const db = setupTestDatabase()

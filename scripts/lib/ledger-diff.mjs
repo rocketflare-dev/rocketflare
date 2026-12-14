@@ -3,12 +3,13 @@
  * ledger RELEASED at a git ref, and what a release may do to a public export within a major. Kit
  * repository only (`kitOnly`): a copy publishes no ledger.
  *
- * **Where a released ledger lives.** Nowhere but the tag: `git show <tag>:docs/ledger/<pkg>.json`.
+ * **Where a released ledger lives.** Nowhere but the tag:
+ * `git show <tag>:packages/kit-tools/ledger/<pkg>.json` (`docs/ledger/` in a tag before 1.6.0).
  * `kit:release` refuses a stale ledger, so the release commit carries the fresh files and the tag
  * points at them; no other artefact is written or needed.
  *
  * **The baseline.** The rule is enforced against the last release that SHIPPED a ledger. A ref
- * whose tree has no `docs/ledger` (every tag before 1.0.0) is "no baseline": the diff says so and
+ * whose tree has no ledger (every tag before 1.0.0) is "no baseline": the diff says so and
  * nothing is enforced, so the 1.0.0 release, cut against 0.51.x, is the first ledger and the
  * baseline of every release after it. The pending fragments written before it carry no `exports`
  * and need none.
@@ -38,9 +39,9 @@ import {
   FRAGMENT_EXPORT_CHANGES,
   VERSION_RE,
 } from '../../packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs'
-import { LEDGER_DIR } from './ledger-hash.mjs'
+import { LEDGER_DIR, OLD_LEDGER_DIR } from './ledger-hash.mjs'
 
-export { LEDGER_DIR }
+export { LEDGER_DIR, OLD_LEDGER_DIR }
 
 // ---------------------------------------------------------------- git
 
@@ -59,7 +60,7 @@ export function gitRead(root, args) {
 }
 
 /** Does `ref` name a commit here? */
-/** The plugin entries' ledger in `docs/ledger/`, which `readLedgerAt` leaves out. */
+/** The plugin entries' ledger an old tag's `docs/ledger/` held, which `readLedgerAt` leaves out. */
 const PLUGIN_ENTRIES_LEDGER = 'plugin-entries.json'
 
 export function refExists(root, ref, { git = gitRead } = {}) {
@@ -67,21 +68,24 @@ export function refExists(root, ref, { git = gitRead } = {}) {
 }
 
 /**
- * The ledger at a git ref, `Map<key, row>`, or null when that tree has no `docs/ledger` (a release
- * before the first ledger). Throws when the ref itself does not resolve: that is a missing tag
- * (a shallow clone, tags not fetched), not "no baseline".
+ * The ledger at a git ref, `Map<key, row>`, or null when that tree has no ledger (a release
+ * before the first ledger). A tag before 1.6.0 holds it in `docs/ledger/`, read when the ref has
+ * none in `LEDGER_DIR`. Throws when the ref itself does not resolve: that is a missing tag (a
+ * shallow clone, tags not fetched), not "no baseline".
  */
 export function readLedgerAt(root, ref, { git = gitRead } = {}) {
   if (!refExists(root, ref, { git })) {
     throw new Error(`${ref} does not resolve here — fetch the release tags (git fetch --tags)`)
   }
-  const list = git(root, ['ls-tree', '--name-only', `${ref}`, `${LEDGER_DIR}/`])
-  const files = (list ?? '')
-    .split('\n')
-    .map(l => l.trim())
-    // The package ledgers only: the plugin entries' ledger is keyed by import specifier and
-    // carries no tier, so its rows are not a package's.
-    .filter(l => l.endsWith('.json') && path.basename(l) !== PLUGIN_ENTRIES_LEDGER)
+  const filesIn = dir =>
+    (git(root, ['ls-tree', '--name-only', `${ref}`, `${dir}/`]) ?? '')
+      .split('\n')
+      .map(l => l.trim())
+      // The package ledgers only: the plugin entries' ledger is keyed by import specifier and
+      // carries no tier, so its rows are not a package's.
+      .filter(l => l.endsWith('.json') && path.basename(l) !== PLUGIN_ENTRIES_LEDGER)
+  let files = filesIn(LEDGER_DIR)
+  if (files.length === 0) files = filesIn(OLD_LEDGER_DIR)
   if (files.length === 0) return null
   const rows = new Map()
   for (const file of files) {

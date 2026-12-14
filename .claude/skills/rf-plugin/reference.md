@@ -199,7 +199,7 @@ Field notes, in the order they bite:
   An old `minKit` floor is refused by name; `pnpm plugin export` turns it into a range.
 - **`uses`** is **DERIVED, never hand-written**: `{ "<entry>": ["<symbol>"] }`, the kit names
   this plugin imports, written by `pnpm plugin export` from its own files. `check` compares each
-  with this kit's ledger (`docs/ledger/<package>.json`): a name it lacks fails, naming the import
+  with this kit's ledger (`packages/kit-tools/ledger/<package>.json`): a name it lacks fails, naming the import
   that replaces it when it moved; a deprecated one warns. A recorded `hashes` / `hashesFrom` is
   refused by name: re-export.
 - **`requires.kit` and `requires.pluginApi` are gone**, and a manifest still carrying either fails
@@ -305,7 +305,7 @@ install stays reversible with git (the seeded host files excepted: they are your
 | skills | `skills/<dir>/**` for a `<dir>` listed in `"skills"` | copied to `.claude/skills/<dir>/**` |
 | host files | a `"hostFiles"` entry's `from` | copied to its `path` only where absent; then the developer's — `upgrade` and `remove` never touch it |
 | barrel lines | the six barrels | one line each, importing the assembly file or the package subpath |
-| records | `.rocketflare.json`, `.rocketflare.lock.json` | the surface, and the lock row `kit:verify` holds the package to |
+| records | `.rocketflare.json` | the surface; `kit:verify` holds the package to its own `release.json` |
 
 A file the release lists that is missing, extra, a symlink or a case twin, a path that leaves the
 package, or one the app's `.gitignore` would hide refuses the install before anything is written.
@@ -333,7 +333,7 @@ where the complaint is AT a place in a file, never fabricated. Per installed plu
 - **`requires`** still holds: every required surface is present and every required plugin is
   installed at or above its `minVersion`;
 - **its imports, by name**: `uses` re-derived from the package's source. A name this kit's ledger
-  (`docs/ledger/<package>.json`) lacks FAILS (`<id>:api:<entry>#<name>`), naming its replacement
+  (`packages/kit-tools/ledger/<package>.json`) lacks FAILS (`<id>:api:<entry>#<name>`), naming its replacement
   import when it moved; a deprecated one warns; an import outside the kit's plugin entries (an app
   path, `@rocketflare/shared/*`) warns; a recorded `uses` that differs from the source warns
   (re-run `pnpm plugin export <id> --in-place`). This kit outside the `"kit"` range warns
@@ -367,8 +367,8 @@ command a person runs.
 `plugin add` compares every declared dependency against the range the host's `package.json` already
 has, and against every other installed plugin's declared range. A difference is printed under
 **Dependency clashes** and becomes a **human** step, because `pnpm add` would overwrite the
-existing range without a word — and the app's `package.json` is scaffold, so a kit upgrade never
-merges its dependency ranges. It warns rather than refusing: a clash is very
+existing range without a word — and the app's `package.json` is scaffold: a kit upgrade merges
+only the kit's own changes into it, never a plugin's ranges. It warns rather than refusing: a clash is very
 often the intended change, and refusing would make an ordinary dependency upgrade impossible
 without editing somebody else's manifest.
 

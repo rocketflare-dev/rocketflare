@@ -5,8 +5,8 @@
  * invalidated, sorted. Call `resetRealtime()` after each test.
  */
 
+import type { RealtimeEvent } from '@kit-app/shared/realtime'
 import { IDS, makeSession, renderWithProviders } from '@rocketflare/kit-testkit/integration'
-import type { RealtimeEvent } from '@rocketflare/shared/realtime'
 import type { QueryClient, QueryKey } from '@tanstack/react-query'
 import { act, cleanup, waitFor } from '@testing-library/react'
 import { expect } from 'vitest'

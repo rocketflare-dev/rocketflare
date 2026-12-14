@@ -88,9 +88,10 @@
       "!**/.claude",
       "!apps/web/migrations",
       "!apps/web/worker-configuration.d.ts",
+      "!packages/kit-testkit/kit-app/web/worker-configuration.d.ts",
       "!packages/kit-platform-cloudflare/worker-runtime.d.ts",
       "!docs/plugin-surface.json",
-      "!docs/ledger",
+      "!packages/kit-tools/ledger",
       "!packages/kit-tools/api.json",
       "!**/dist"
     ]

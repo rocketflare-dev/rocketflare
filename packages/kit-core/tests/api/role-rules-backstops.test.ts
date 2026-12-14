@@ -15,6 +15,9 @@
  * the owner (`tests/config/role-matrix.test.ts`); these are the ones a matrix cannot express.
  */
 
+import { createApp } from '@kit-app/api/index'
+import { teamInvitations } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestSession,
@@ -26,9 +29,6 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { describe, expect, it } from 'vitest'
-import { createApp } from '@/api/index'
-import { teamInvitations } from '@/db/schema'
-import { kit } from '@/kit'
 import { hashToken } from '../../src/crypto/internal/hash'
 import { randomToken } from '../../src/crypto/internal/ids'
 import type { MembershipRole } from '../../src/org/internal/tables/tenant-users'

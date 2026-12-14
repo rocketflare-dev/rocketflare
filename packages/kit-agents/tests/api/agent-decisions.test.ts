@@ -10,6 +10,10 @@
  * The decisions example agent built on it is tested in its own file, beside the example.
  */
 
+import { AGENTS, agentDirectory } from '@kit-app/api/services/agents/registry'
+import { loadConfig } from '@kit-app/config'
+import { agentRuns, aiUsage } from '@kit-app/db/schema'
+import type { AgentKey } from '@kit-app/shared/ai/agents'
 import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
 import {
   overrideResolveChatForTests,
@@ -39,13 +43,9 @@ import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import type { AgentKey } from '@rocketflare/shared/ai/agents'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { agentRuns, aiUsage } from '@/db/schema'
 import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
 import { enqueueRun, getRun, listEvents } from '../../src/runs/internal/runs'
 import { listDecisions } from '../../src/runtime/internal/decisions'

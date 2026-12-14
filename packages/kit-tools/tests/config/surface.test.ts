@@ -3,11 +3,12 @@
  * it provides, a plugin's use is derived from its own imports, and the answer is the set difference
  * between them.
  *
- * Why this suite exists in the shape it does: every function here is exercised against FIXTURES as
- * well as against the real repository. An assertion that only runs over what happens to be
- * installed passes trivially the day nothing is — and "the kit with no plugins" is the kit's own
- * default state, so a suite written only against reality would quietly stop meaning anything. The
- * fixtures are what keep it honest; the real-repo cases are what keep it true.
+ * Why this suite exists in the shape it does: every function here is exercised against FIXTURES.
+ * An assertion that only runs over what happens to be installed passes trivially the day nothing
+ * is — and "the kit with no plugins" is the kit's own default state, so a suite written only
+ * against reality would quietly stop meaning anything. The fixtures are what keep it honest; the
+ * real-repo case (the checkout's own ledger) is kit-only, in
+ * `apps/web/tests/kit-only/kit-tools/surface.test.ts`, and keeps it true.
  *
  * The `config` project: no database, no network.
  */
@@ -20,7 +21,6 @@ import {
   canonicalSpecifier,
   importSpecifiers,
   isDeclaredForPlugins,
-  LEDGER_ENTRIES,
   ledgerEntryOfModule,
   missingFrom,
   moduleImports,
@@ -30,8 +30,6 @@ import {
   usesDrift,
   usesOf,
 } from '../../src/plugins/internal/surface.mjs'
-
-const REPO_ROOT = path.resolve(__dirname, '../../../..')
 
 // ---- fixtures -----------------------------------------------------------------------------------
 
@@ -110,19 +108,6 @@ describe('readLedger', () => {
         })
       )
     ).toBeNull()
-  })
-
-  it('reads the real ledger, and every entry it names is a declared entry', () => {
-    const ledger = readLedger(REPO_ROOT) as Ledger
-    expect(ledger).not.toBeNull()
-    expect(ledger.size).toBeGreaterThan(400)
-    const labels = new Set(LEDGER_ENTRIES.map(e => e.import))
-    for (const member of ledger.members.values()) {
-      expect(labels.has(member.entry), member.entry).toBe(true)
-    }
-    // The capability index's own first row, as a canary that the key shape still matches reality.
-    expect(ledger.has('@rocketflare/kit-sdk/http', 'requestCtx')).toBe(true)
-    expect(ledger.has('@rocketflare/kit-sdk/http', 'RequestCtx.guard')).toBe(true)
   })
 })
 

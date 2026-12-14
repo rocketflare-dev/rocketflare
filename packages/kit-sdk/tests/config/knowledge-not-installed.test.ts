@@ -5,8 +5,8 @@
  * with no database proves nothing was touched.
  */
 
+import { kit } from '@kit-app/kit'
 import { describe, expect, it } from 'vitest'
-import { kit } from '@/kit'
 import {
   deleteIngestedDocument,
   ingestDocument,

@@ -8,7 +8,6 @@
 import { readFileSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { readLock } from '../../src/upgrade/release-manifest.mjs'
 import { EXIT, verifyTree } from '../../src/upgrade/verify-lib.mjs'
 import {
   type Copy,
@@ -148,7 +147,16 @@ describe('the central case: a release taken with no merge', () => {
     const p = r.plan
     const paths = (xs: { path: string }[]) => xs.map(x => x.path)
     expect(paths(p.scaffold.replaced)).toEqual(['apps/web/src/home.ts'])
-    expect(paths(p.scaffold.changedByApp)).toEqual(['apps/web/src/brand.ts'])
+    // The app and the release changed the same line of brand.ts: the app's file is kept, never
+    // with markers, and the kit's change is a suggestion.
+    expect(paths(p.scaffold.suggestions)).toEqual(['apps/web/src/brand.ts'])
+    expect(p.scaffold.merged).toEqual([])
+    expect(p.scaffold.changedByApp).toEqual([])
+    expect(p.items.find((i: any) => i.kind === 'scaffold-suggestion')).toMatchObject({
+      files: ['apps/web/src/brand.ts'],
+      diff: 'suggestions/apps/web/src/brand.ts.diff',
+      conflict: 'suggestions/apps/web/src/brand.ts.conflict',
+    })
     expect(paths(p.scaffold.deletedByApp)).toEqual(['apps/web/src/gone.ts'])
     expect(paths(p.scaffold.added)).toEqual(['apps/web/src/fresh.ts', 'docs/upgrades/1.0.1.md'])
     expect(p.scaffold.skippedSurface).toEqual([
@@ -156,9 +164,11 @@ describe('the central case: a release taken with no merge', () => {
     ])
     expect(p.scaffold.ownSinceBirth).toEqual([])
     // The app's edit and the release's change to alpha.ts merge; the two to kit-beta conflict, so
-    // the app's file is kept and held.
+    // the file is written with its markers, to resolve before the gate.
     expect(p.packages.merged.map((x: any) => x.path)).toEqual(['packages/kit-alpha/src/alpha.ts'])
-    expect(p.packages.held.map((x: any) => x.path)).toEqual(['packages/kit-beta/src/index.ts'])
+    expect(p.packages.conflicts.map((x: any) => [x.path, x.kind])).toEqual([
+      ['packages/kit-beta/src/index.ts', 'conflict'],
+    ])
     expect(p.items[0]).toMatchObject({
       kind: 'conflict',
       files: ['packages/kit-beta/src/index.ts'],
@@ -179,12 +189,12 @@ describe('the central case: a release taken with no merge', () => {
     expect(p.writes.map((w: any) => w.path).sort()).toEqual(
       [
         '.rocketflare.json',
-        '.rocketflare.lock.json',
         'apps/web/src/fresh.ts',
         'apps/web/src/home.ts',
         'docs/upgrades/1.0.1.md',
         'packages/kit-alpha/src/alpha.ts',
         'packages/kit-alpha/src/beta.ts',
+        'packages/kit-beta/src/index.ts',
         'packages/kit-tools/release.json',
       ].sort()
     )
@@ -198,15 +208,21 @@ describe('the central case: a release taken with no merge', () => {
       expect(md).toContain(s)
     }
     const diff = readFileSync(
-      path.join(copy.root, '.upgrade/1.0.1/diffs/scaffold/apps/web/src/brand.ts.diff'),
+      path.join(copy.root, '.upgrade/1.0.1/suggestions/apps/web/src/brand.ts.diff'),
       'utf8'
     )
-    // The kit's diff, in the app's names.
+    // The kit's diff, in the app's names, and the merge with its markers beside it.
     expect(diff).toContain(" export const brand = 'Acme Desk'")
     expect(diff).toContain("+export const tone = 'bright'")
+    const merge = readFileSync(
+      path.join(copy.root, '.upgrade/1.0.1/suggestions/apps/web/src/brand.ts.conflict'),
+      'utf8'
+    )
+    expect(merge).toContain('<<<<<<< this app')
+    expect(merge).toContain('>>>>>>> release 1.0.1')
   })
 
-  it('applies it: each file as planned, the edited file merged, the conflicted one kept', () => {
+  it('applies it: each file as planned, the edited file merged, the conflicted one marked', () => {
     const { copy } = scene()
     const r = upgrade(copy, ['--to', '1.0.1', '--apply', '--no-fetch'])
     expect(r.exitCode, r.out).toBe(0)
@@ -221,7 +237,9 @@ describe('the central case: a release taken with no merge', () => {
     expect(alpha).toContain('alpha5 = 50')
     expect(alpha).toContain('alpha15 = 150')
     expect(alpha.startsWith('// a new first line\n')).toBe(true)
-    expect(copy.read('packages/kit-beta/src/index.ts')).toBe("export const b = 'the app'\n")
+    expect(copy.read('packages/kit-beta/src/index.ts')).toBe(
+      "<<<<<<< this app\nexport const b = 'the app'\n=======\nexport const b = 'two'\n>>>>>>> release 1.0.1\n"
+    )
     expect(copy.read('packages/kit-alpha/src/beta.ts')).toBe("export const beta = 'two'\n")
     const m = copy.manifest()
     expect(m.ownership).toBeUndefined()
@@ -229,27 +247,33 @@ describe('the central case: a release taken with no merge', () => {
     expect(m.kit.version).toBe('1.0.1')
     expect(m.history.at(-1)).toMatchObject({ at: '2026-12-04', versions: '1.0.0 → 1.0.1' })
     expect(m.replanted).toEqual({ from: '0.51.4', at: '2026-12-04', legacyRole: 'acme_desk_app' })
-    // verify reports the app's edits (the merged file, the held one) and exits 0.
+    // verify fails on the conflict's markers until they are resolved; then it reports the app's
+    // edits (the merged file, the resolved one) and exits 0.
+    const marked = verifyTree(copy.root)
+    expect(marked.exitCode).toBe(1)
+    expect(marked.conflictMarkers).toEqual([{ path: 'packages/kit-beta/src/index.ts', line: 1 }])
+    expect(JSON.parse(copy.read('.upgrade/1.0.1/state.json')).conflicted).toEqual([
+      'packages/kit-beta/src/index.ts',
+    ])
+    copy.write('packages/kit-beta/src/index.ts', "export const b = 'the app'\n")
     const after = verifyTree(copy.root)
     expect(after.status).toBe('differences')
     expect(after.exitCode).toBe(0)
-    expect(after.held?.map(h => h.path)).toEqual(['packages/kit-beta/src/index.ts'])
-    const lock = readLock(copy.root)
-    expect('lock' in lock && lock.lock.kit.version).toBe('1.0.1')
-    expect('lock' in lock && Object.keys(lock.lock.held ?? {})).toEqual([
-      'packages/kit-beta/src/index.ts',
-    ])
+    expect(
+      after.packages
+        ?.flatMap(p => p.differences)
+        .find(d => d.path === 'packages/kit-beta/src/index.ts')?.kind
+    ).toBe('edited')
+    expect(copy.exists('.rocketflare.lock.json')).toBe(false)
+    // The conflict's markers would break the commands that parse the sources: deferred.
     expect(r.commands).toEqual([
       'pnpm install --no-frozen-lockfile',
-      'node packages/kit-tools/bin/plugin-api-doc.mjs',
-      'node packages/kit-tools/bin/unit-doors.mjs',
       'pnpm types',
-      'pnpm --filter ./apps/web exec drizzle-kit generate --name kit-1-0-1',
       'node packages/kit-tools/bin/test-tiers.mjs --write',
     ])
     // The tool never runs the gate: its last line says so, with the items left.
     expect(r.out.split('\n').at(-1)).toMatch(/^\d+ items? left .*; the gate has not run\.$/)
-    // Committed, the next release goes the same way: the lock recorded what this one wrote.
+    // Committed, the next run finds the app on the release.
     copy.commit('upgrade to 1.0.1')
     const again = upgrade(copy, ['--to', '1.0.1', '--no-fetch'])
     expect(again.exitCode).toBe(0)
@@ -271,15 +295,14 @@ describe('the central case: a release taken with no merge', () => {
 
   it('a failing command stops the run; the report names what is left and how to undo', () => {
     const { copy } = scene()
-    const r = upgrade(copy, ['--to', '1.0.1', '--apply', '--no-fetch'], { fail: 'drizzle-kit' })
+    const r = upgrade(copy, ['--to', '1.0.1', '--apply', '--no-fetch'], { fail: 'pnpm types' })
     expect(r.exitCode).toBe(1)
-    expect(r.commands.at(-1)).toContain('drizzle-kit')
+    expect(r.commands.at(-1)).toBe('pnpm types')
     const md = readFileSync(r.report?.md ?? '', 'utf8')
+    expect(md).toContain('Stopped: pnpm types failed')
+    // What is left: the commands deferred for the conflict, the failed one and the rest, in order.
     expect(md).toContain(
-      'Stopped: pnpm --filter ./apps/web exec drizzle-kit generate --name kit-1-0-1 failed'
-    )
-    expect(md).toContain(
-      'pnpm --filter ./apps/web exec drizzle-kit generate --name kit-1-0-1 && node packages/kit-tools/bin/test-tiers.mjs --write'
+      'node packages/kit-tools/bin/plugin-api-doc.mjs && node packages/kit-tools/bin/unit-doors.mjs && pnpm types && pnpm --filter ./apps/web exec drizzle-kit generate --name kit-1-0-1 && node packages/kit-tools/bin/test-tiers.mjs --write'
     )
     expect(md).toContain('git checkout -- . && git clean -fd')
     // The gate never runs, so no test database moved.
@@ -291,10 +314,10 @@ describe('the central case: a release taken with no merge', () => {
     expect(state.commands.map((c: { id: string; status: string }) => [c.id, c.status])).toEqual([
       ['install', 'done'],
       ['format', 'done'],
-      ['plugin-api-doc', 'done'],
-      ['unit-doors', 'done'],
-      ['types', 'done'],
-      ['db-generate', 'failed (exit 1)'],
+      ['plugin-api-doc', 'deferred: conflict markers outstanding'],
+      ['unit-doors', 'deferred: conflict markers outstanding'],
+      ['types', 'failed (exit 1)'],
+      ['db-generate', 'not run'],
       ['test-tiers', 'not run'],
     ])
     copy.git('checkout', '--', '.')

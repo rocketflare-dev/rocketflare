@@ -17,6 +17,10 @@
  *   kit's own subscribers hear one.
  */
 
+import { AGENTS, agentDirectory } from '@kit-app/api/services/agents/registry'
+import { loadConfig } from '@kit-app/config'
+import { agentRuns, domainSettings, pluginEvents, tenantUsers } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
 import {
   KIT_RUN_SETTLED_EVENT,
@@ -51,10 +55,6 @@ import { deliverEvents } from '@rocketflare/kit-testkit/internal/events'
 import { and, eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { agentRuns, domainSettings, pluginEvents, tenantUsers } from '@/db/schema'
-import { kit } from '@/kit'
 import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
 import { enqueueRun, getRun, requestCancel } from '../../src/runs/internal/runs'
 import { announceRunSettled, runSettledAudience } from '../../src/runs/internal/settled'

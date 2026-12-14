@@ -4,6 +4,9 @@
  * activity, invitations or spend; spend appears only with a daily budget set.
  */
 
+import { activityEvents, agentRuns, aiUsage } from '@kit-app/db/schema'
+import type { AgentKey } from '@kit-app/shared/ai/agents'
+import { contracts } from '@kit-app/shared/contracts'
 import { documents } from '@rocketflare/kit-ai/schema'
 import { homeSummarySchema } from '@rocketflare/kit-contracts/home'
 import { runsAheadOfRolloutIn } from '@rocketflare/kit-contracts/registry/roles'
@@ -17,10 +20,7 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import type { AgentKey } from '@rocketflare/shared/ai/agents'
-import { contracts } from '@rocketflare/shared/contracts'
 import { describe, expect, it } from 'vitest'
-import { activityEvents, agentRuns, aiUsage } from '@/db/schema'
 
 const db = setupTestDatabase()
 /** An opaque key no registry knows: Home falls back to the key as the title. */

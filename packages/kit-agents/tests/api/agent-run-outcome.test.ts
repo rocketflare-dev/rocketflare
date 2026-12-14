@@ -7,6 +7,9 @@
  * Workflow class, every recorded step result is checked, not only the last.
  */
 
+import { AGENTS, agentDirectory } from '@kit-app/api/services/agents/registry'
+import { loadConfig } from '@kit-app/config'
+import { kit } from '@kit-app/kit'
 import { createAgentRunWorkflow } from '@rocketflare/kit-platform-cloudflare/agent-run'
 import {
   createExecutionContext,
@@ -21,9 +24,6 @@ import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { afterEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { kit } from '@/kit'
 import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
 import { enqueueRun, getRun } from '../../src/runs/internal/runs'
 import { RUN_ERROR_CODES } from '../../src/runtime/internal/runtime'

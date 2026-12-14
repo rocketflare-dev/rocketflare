@@ -5,6 +5,7 @@
  * own model. `promptPlatformModel(units, key)` reads it off the unit that declares the prompt.
  */
 
+import { loadConfig } from '@kit-app/config'
 import {
   aiConfigSchema,
   DEFAULT_MODELS,
@@ -20,7 +21,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
 import { resolveChat } from '../../src/models/internal/resolve'
 import { type PromptUnit, promptPlatformModel } from '../../src/prompts/internal/registry'
 

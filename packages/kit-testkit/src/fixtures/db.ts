@@ -158,13 +158,30 @@ export async function ensureTestDatabase(): Promise<void> {
       base = envTestDatabaseName(readFileSync(ENV_TEST_FILE, 'utf8'))
     } catch {}
     const realPath = checkoutPath()
-    if (base && name === checkoutDatabaseName(base, realPath)) {
+    if (base && name === checkoutDatabaseName(base, realPath, databaseSuffix())) {
       const comment = checkoutComment(realPath).replaceAll("'", "''")
       await sql.query(`COMMENT ON DATABASE ${ident} IS '${comment}'`)
     }
   } finally {
     await sql.end()
   }
+}
+
+/**
+ * The suffix of this run's database: `_kit` for the package tests over the fixture app (set by
+ * `applyCheckoutDatabase` in their vitest config), empty for the app's suite.
+ */
+function databaseSuffix(): string {
+  return process.env.TEST_DATABASE_SUFFIX ?? ''
+}
+
+/**
+ * Where this run's migrations and schema barrel are: the app's (`./migrations`, beside
+ * `src/db/schema`, the cwd being `apps/web`), or the fixture app's, which the package tests' vitest
+ * config names (`TEST_MIGRATIONS_DIR`, `TEST_SCHEMA_MODULE`).
+ */
+function migrationsDir(): string {
+  return path.resolve(process.env.TEST_MIGRATIONS_DIR ?? 'migrations')
 }
 
 /** True for the database this checkout's runs create: its name and its `COMMENT ON DATABASE` label. */
@@ -176,7 +193,7 @@ function isThisCheckouts(name: string, comment: string | null): boolean {
   const realPath = checkoutPath()
   return (
     base !== null &&
-    name === checkoutDatabaseName(base, realPath) &&
+    name === checkoutDatabaseName(base, realPath, databaseSuffix()) &&
     parseCheckoutComment(comment) === realPath
   )
 }
@@ -190,7 +207,7 @@ async function divergedHistory(
   url: string,
   env: Record<string, string>
 ): Promise<{ at: number; why: string } | null> {
-  const journalFile = path.resolve('migrations', 'meta', '_journal.json')
+  const journalFile = path.join(migrationsDir(), 'meta', '_journal.json')
   if (!existsSync(journalFile)) return null
   let journal: { tag: string; when: number }[]
   try {
@@ -221,7 +238,13 @@ async function divergedHistory(
 
 /** Same code path as `pnpm db:migrate` — `CREATE EXTENSION vector` then drizzle migrate. */
 export async function runTestMigrations(): Promise<void> {
-  await runMigrations(testDatabaseUrl(), { quiet: true, maxAttempts: 15 })
+  const schema = process.env.TEST_SCHEMA_MODULE
+  await runMigrations(testDatabaseUrl(), {
+    quiet: true,
+    maxAttempts: 15,
+    migrationsFolder: migrationsDir(),
+    ...(schema ? { schema } : {}),
+  })
 }
 
 /** TRUNCATE every table in `public` (drizzle's bookkeeping lives in schema `drizzle`). */

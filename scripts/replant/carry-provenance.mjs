@@ -24,6 +24,7 @@
  */
 
 import { testTiers, writtenFormEdits } from '../../packages/kit-tools/src/gate/test-tiers.mjs'
+import { KIT_LISTS_FILE } from '../../packages/kit-tools/src/repository/internal/kit-lists.mjs'
 import { formatJson } from '../../packages/kit-tools/src/repository/json-format.mjs'
 import {
   readReplanted,
@@ -59,7 +60,8 @@ const CARRIED = Object.freeze(['defaultPlugins', 'history', 'guard', 'secrets'])
  * gone), `editedId(oldPath)` the inventory's id for a file it classed `edited` (null otherwise),
  * `appHas(path)` whether the app's 0.x tree has that file, `treeHas(path)` whether the 1.0 tree
  * has it now (null: not known). A surface the app removed whose anchor the 1.0 tree no longer has
- * (the plant's examples step removed it) is already gone: a note, no item.
+ * (the plant's examples step removed it) is already gone: a note, no item. `kitLists` is the 1.x
+ * tree's `packages/kit-tools/kit.json` (parsed), null for a release before 1.6.0.
  * `{ data, leftovers, notes }`.
  */
 export function carryProvenance({
@@ -71,6 +73,7 @@ export function carryProvenance({
   editedId = () => null,
   appHas = () => false,
   treeHas = () => null,
+  kitLists = null,
 }) {
   const data = structuredClone(theirs)
   const leftovers = []
@@ -159,7 +162,8 @@ export function carryProvenance({
     )
   }
   const mine = new Set((ours.surfaces ?? []).map(s => s.id))
-  const planted = new Set((data.surfaces ?? []).map(s => s.id))
+  // The 1.x tree's surfaces: its `kit.json` (`kitLists`, from 1.6.0) and its provenance file.
+  const planted = new Set([...(kitLists?.surfaces ?? []), ...(data.surfaces ?? [])].map(s => s.id))
   for (const s of pinManifest.surfaces ?? []) {
     if (mine.has(s.id) || s.kind === 'plugin') continue
     if (s.anchor && appHas(s.anchor)) {
@@ -247,6 +251,10 @@ export const seam = {
       },
       appHas: p => ctx.old(p) !== null,
       treeHas: p => ctx.now(p) !== null,
+      kitLists: (() => {
+        const text = ctx.now(KIT_LISTS_FILE)
+        return text === null ? null : JSON.parse(text)
+      })(),
     })
     const text = formatJson(r.data)
     const writes = text === ctx.now(PROVENANCE) ? [] : [{ path: PROVENANCE, text, format: false }]

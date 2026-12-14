@@ -15,15 +15,14 @@
  *    `DATABASE_DRIVER` or `databaseDriver(…)`) INSIDE a test.
  *
  * The driver checks that run them (`checks/driver/`, the always tier) are held to the same rule by
- * the kit's `apps/web/tests/kit-only/driver-conformance.test.ts`. And the suites ship to every copy:
- * no `kitOnly` glob in this checkout's `.rocketflare.json` may reach them.
+ * the kit's `apps/web/tests/kit-only/driver-conformance.test.ts`. That the suites ship to every copy
+ * (no `kitOnly` glob reaches them) is the kit's list, so `apps/web/tests/kit-only/conformance-suites-ship.test.ts`.
  */
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import ts from 'typescript6'
 import { describe, expect, it } from 'vitest'
 
-const REPO = path.resolve(__dirname, '../../../..')
 /** The suites the driver checks (`checks/driver/`) run. */
 const SUITES = [
   path.resolve(__dirname, '../../src/conformance/index.ts'),
@@ -155,16 +154,5 @@ describe('the database conformance suites', () => {
     const inMarker = findConformanceViolations('/kit/src/conformance/index.ts', gate)
     expect(inMarker).toEqual([expect.stringMatching(/it\.skip/)])
     expect(findConformanceViolations('/kit/src/conformance/database.ts', gate)).toHaveLength(2)
-  })
-
-  it('ship to every copy: no kitOnly glob reaches them', () => {
-    const manifestPath = path.join(REPO, '.rocketflare.json')
-    if (!existsSync(manifestPath)) return
-    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as { kitOnly?: string[] }
-    for (const glob of manifest.kitOnly ?? []) {
-      const prefix = glob.replace(/\*.*$/, '')
-      for (const file of SUITES.map(f => path.relative(REPO, f).split(path.sep).join('/')))
-        expect(file.startsWith(prefix), `${glob}: ${file}`).toBe(false)
-    }
   })
 })

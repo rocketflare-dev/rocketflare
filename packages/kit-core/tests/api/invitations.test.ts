@@ -2,6 +2,9 @@
  * Invitations end to end: create / bulk / resend / revoke, public details, transactional
  * accept (email must match; never demotes), pending list across tenants, prune.
  */
+
+import { loadConfig } from '@kit-app/config'
+import { notifications, teamInvitations, tenantUsers } from '@kit-app/db/schema'
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
@@ -18,8 +21,6 @@ import { RecordingJobsQueue } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import { notifications, teamInvitations, tenantUsers } from '@/db/schema'
 import { requestMagicLink } from '../../src/identity/sign-in/magic-link-sign-in'
 import { createInvitation } from '../../src/org/invitations'
 

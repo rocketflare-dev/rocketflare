@@ -6,6 +6,7 @@
  * identity already linked from account settings still signs in, and link mode still links.
  */
 
+import { oauthProviders, users } from '@kit-app/db/schema'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestSession,
@@ -18,7 +19,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { oauthProviders, users } from '@/db/schema'
 import {
   OAUTH_STATE_COOKIE_NAME,
   SESSION_COOKIE_NAME,

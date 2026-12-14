@@ -8,6 +8,7 @@
  * (`platform-realtime-conformance.test.ts`).
  */
 
+import { loadConfig } from '@kit-app/config'
 import { EMPTY_PLATFORM, type RealtimeHub } from '@rocketflare/kit-core/platform/types'
 import {
   closeSessionSockets,
@@ -23,7 +24,6 @@ import {
 import { RecordingRealtimeHub } from '@rocketflare/kit-core/testing/internal/realtime-hub'
 import { readKitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
 import { HUB_HEADERS } from '../../src/internal/hub-headers'
 import { cloudflarePlatform } from '../../src/platform'
 import { cloudflareRealtime, type HubBindings } from '../../src/realtime'

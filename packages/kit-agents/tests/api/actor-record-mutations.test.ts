@@ -13,6 +13,10 @@
  * - the audit export answers only its own organisation's rows, actor fields included.
  */
 
+import { agentDirectory } from '@kit-app/api/services/agents/registry'
+import { loadConfig } from '@kit-app/config'
+import { activityEvents, auditEvents } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import type { AuditEventType } from '@rocketflare/kit-contracts/ai/audit'
 import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
 import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
@@ -41,10 +45,6 @@ import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { makeRequestCtx } from '@rocketflare/kit-testkit/unit'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { activityEvents, auditEvents } from '@/db/schema'
-import { kit } from '@/kit'
 import { recordAudit } from '../../src/governance/audit'
 import {
   expireInterrupts,

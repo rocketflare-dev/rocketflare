@@ -17,6 +17,11 @@
  * delete with the example; nothing here depends on it.
  */
 
+import { AGENTS, agentDirectory } from '@kit-app/api/services/agents/registry'
+import { loadConfig } from '@kit-app/config'
+import { agentRuns, aiSpans, aiUsage } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
+import { AGENT_RESUME_EVENT, MAX_INTERRUPT_ROUNDS } from '@kit-app/shared/ai/agents'
 import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
 import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import type { ChatClient, ChatParams } from '@rocketflare/kit-ai/models/types'
@@ -47,14 +52,9 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
-import { AGENT_RESUME_EVENT, MAX_INTERRUPT_ROUNDS } from '@rocketflare/shared/ai/agents'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { agentRuns, aiSpans, aiUsage } from '@/db/schema'
-import { kit } from '@/kit'
 import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
 import { listInterrupts, resolveInterrupt } from '../../src/interrupts/internal/interrupts'
 import {

@@ -3,11 +3,10 @@
  * `kit-guard-rules.mjs`): which paths are generated, package files, open or steered; the package
  * note; the steer pause; and when a session's Stop is held. Every case
  * is built from fixtures (a manifest, a state, a finding list), so the suite never judges the
- * checkout it runs in and travels into every copy. The hook end to end, through stdin, is
- * `kit-guard-hook.test.ts`. The `config` project: no database.
+ * checkout it runs in and travels into every copy (the check that the rules' advice names paths and
+ * seams this checkout carries is kit-only: `apps/web/tests/kit-only/kit-tools/kit-guard-lib.test.ts`).
+ * The hook end to end, through stdin, is `kit-guard-hook.test.ts`. The `config` project: no database.
  */
-import { existsSync, readFileSync } from 'node:fs'
-import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { UiFinding } from '../../src/design/ui-lint.d.mts'
 import {
@@ -29,9 +28,7 @@ import {
   stopDecision,
   toRepoPath,
 } from '../../src/guard/kit-guard-lib.mjs'
-import { kitFile } from '../../src/repository/kit-files.mjs'
 
-const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const COPY = {
   app: { slug: 'acme' },
   kit: { repo: 'https://github.com/x/kit.git' },
@@ -150,28 +147,6 @@ describe('the rules', () => {
     // The last entry answers for every package file.
     expect(SEAM_ADVICE.at(-1)?.paths).toEqual([...SEALED_PACKAGE_GLOBS])
   })
-
-  it('points the moved advice at paths that exist', () => {
-    for (const advice of SEAM_ADVICE.slice(0, -1)) {
-      for (const p of advice.paths) {
-        const at = p.replace(/\/\*\*$/, '')
-        expect(existsSync(path.join(REPO_ROOT, at)), `${advice.id}: ${at}`).toBe(true)
-      }
-    }
-  })
-
-  it('names only seams this checkout carries', () => {
-    // The members a steer rule tells you to reach for must exist where it says they do: in the
-    // SDK's plugin types, which `apps/web/src/plugins/types.ts` re-exports for published plugins.
-    const types = path.join(REPO_ROOT, kitFile('kit-sdk/plugin-types'))
-    const source = readFileSync(types, 'utf8')
-    const members = new Set(
-      [...GUARD_RULES, ...SEAM_ADVICE].flatMap(r =>
-        [...(r.instead ?? '').matchAll(/`ServerPlugin\.(\w+)`/g)].map(m => m[1])
-      )
-    )
-    for (const member of members) expect(source, member).toMatch(new RegExp(`\\b${member}\\??:`))
-  })
 })
 
 describe('PreToolUse: a kit package file', () => {
@@ -254,6 +229,12 @@ describe('PreToolUse: scaffold and generated files', () => {
     expect(text).not.toContain('localEdits')
     expect(text).toContain('https://github.com/x/kit/issues')
     expect(pre(rel, COPY, first.state).decision).toBeNull()
+  })
+
+  it('has no rule for the retired lock: an edit to .rocketflare.lock.json is open', () => {
+    expect(GUARD_RULES.some(r => r.id === 'kit-lock')).toBe(false)
+    expect(classifyGuardPath('.rocketflare.lock.json', null, GUARD_RULES).tier).toBe('open')
+    expect(pre('.rocketflare.lock.json').decision).toBeNull()
   })
 
   it('is silent for a new file, an open path, and outside a copy', () => {

@@ -5,6 +5,8 @@
  * re-queries. Nudges are a no-op without the binding and never fail the request.
  */
 
+import { loadConfig } from '@kit-app/config'
+import type { RealtimeEvent } from '@kit-app/shared/realtime'
 import {
   createTestEnv,
   stubs,
@@ -21,9 +23,7 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { RecordingJobsQueue } from '@rocketflare/kit-testkit/fixtures/platform'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
-import type { RealtimeEvent } from '@rocketflare/shared/realtime'
 import { describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
 import { notify } from '../../src/notifications/notifications'
 import { createInvitation } from '../../src/org/invitations'
 import { nudge, type Realtime, realtimeEvent } from '../../src/realtime/internal/realtime'

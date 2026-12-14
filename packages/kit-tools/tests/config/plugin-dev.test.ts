@@ -3,8 +3,9 @@
  * (`packages/kit-tools/src/plugins/plugin-dev.mjs`): `vite.config.ts`, the dev supervisor and the
  * build all take it from one reader, and a plugin edits no kit file. Since the Worker runs inside
  * Vite there is nothing to proxy: `proxy` and `siteHosts` are retired, read past with a warning.
+ * That the kit's own `vite.config.ts` and build script call the reader is
+ * `apps/web/tests/kit-only/kit-tools/plugin-dev.test.ts`.
  */
-import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -17,14 +18,6 @@ import {
   readPluginDevs,
   withoutRetiredDevFields,
 } from '../../src/plugins/plugin-dev.mjs'
-
-const REPO_ROOT = path.resolve(__dirname, '../../../..')
-/**
- * The kit's own committed copy of a file — never the working tree, where kit CI's `plugins` job
- * has installed a plugin (and, while its pin predates the dev block, written its legacy lines).
- */
-const kitFile = (rel: string) =>
-  execFileSync('git', ['show', `HEAD:${rel}`], { cwd: REPO_ROOT, encoding: 'utf8' })
 
 /** Today's two users, as their `dev` blocks. */
 const ANALYTICS = {
@@ -128,13 +121,6 @@ describe('vite: aliases from the manifests', () => {
       '@nivo/heatmap': path.join(d, 'src/plugins/analytics/ui/lib/nivo-heatmap.tsx'),
     })
   })
-
-  it("the kit's vite.config.ts takes them from the reader, and proxies nothing", () => {
-    const text = kitFile('apps/web/vite.config.ts')
-    expect(text).toContain('...devAliases(plugins, { webDir })')
-    expect(text).toContain('cloudflare(workerPluginOptions({ webDir, command }))')
-    expect(text).not.toMatch(/\bproxy\s*:/)
-  })
 })
 
 describe('dev processes and build steps', () => {
@@ -154,18 +140,6 @@ describe('dev processes and build steps', () => {
       '-c',
       'src/plugins/sites/vite.site.config.ts',
     ])
-  })
-
-  it('pnpm build ends with the plugin build steps, so the gate and deploy run them', () => {
-    const scripts = JSON.parse(kitFile('apps/web/package.json')).scripts as Record<string, string>
-    expect(scripts.build).toMatch(
-      /^vite build && .*node \.\.\/\.\.\/packages\/kit-tools\/bin\/plugin-builds\.mjs/
-    )
-    // The upload goes through wrangler-deploy.mjs, which reads its startup figure.
-    const upload =
-      'node ../../packages/kit-tools/bin/wrangler-deploy.mjs -c dist/api/wrangler.json '
-    expect(scripts.deploy?.startsWith(`pnpm build && ${upload}`)).toBe(true)
-    expect(scripts['deploy:staging']?.startsWith(`pnpm build:staging && ${upload}`)).toBe(true)
   })
 })
 

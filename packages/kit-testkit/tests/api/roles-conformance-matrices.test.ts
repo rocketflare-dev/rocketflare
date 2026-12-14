@@ -14,6 +14,8 @@
  * own proof, so it lives with the suite; every app runs it over its own matrix (the roles kit
  * check, `checks/api/roles-conformance.test.ts`).
  */
+
+import { createApp } from '@kit-app/api/index'
 import { buildRoleContracts } from '@rocketflare/kit-contracts/registry/roles'
 import type { AppEnv } from '@rocketflare/kit-core/http/types'
 import {
@@ -28,7 +30,6 @@ import {
 import { createKitCoreUnit } from '@rocketflare/kit-core/unit'
 import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import type { Hono } from 'hono'
-import { createApp } from '@/api/index'
 import { describeRoles, type RolesImplementation } from '../../src/conformance/roles'
 import {
   createTestSession,

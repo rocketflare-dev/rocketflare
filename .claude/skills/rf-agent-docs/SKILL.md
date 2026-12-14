@@ -29,7 +29,7 @@ worked example is not stale. In a copy, a `pnpm` script the rename removed with 
 files (`kitOnlyScripts` in `.rocketflare.json` — `kit:release`, `test:kit-only`) is expected to be
 missing: kit text names it for the kit, so leave that sentence alone. It also checks the guidance
 split: a `CLAUDE.md` beside a `KIT.md` imports it on line 1, and every `@path` import resolves. In a
-copy, a stale reference in a KIT-owned file (`guidance.kit` in `.rocketflare.json`: `KIT.md`,
+copy, a stale reference in a KIT-owned file (`guidance.kit` in `packages/kit-tools/kit.json`: `KIT.md`,
 `.claude/rules/kit/`, the `rf-*` skills, the kit's documents) is `!`, not `✖`, and so is a kit
 rule's `paths:` glob that matches nothing (a plugin tree glob in an app whose plugins are all
 packages): the kit's text
@@ -43,8 +43,8 @@ Read root `CLAUDE.md` and the `KIT.md` it imports, then each nested `CLAUDE.md` 
 rule and skill the findings touch. **Fix only files this checkout owns**: in a copy, the app's
 `CLAUDE.md` files, `.claude/rules/app/`, its own skills and `docs/app/` (an addition to a kit
 `rf-*` skill goes in `docs/app/skills/<skill>.md`, which the skill reads) — never a kit-owned file
-(a changed one stops taking the kit's updates: the upgrade leaves it alone with the kit's diff,
-`docs/CONCEPTS.md` §13), and never a `README.md` or `CLAUDE.md` under `packages/kit-*` (the kit's
+(a changed one is merged with each kit update, and where they collide the kit's change is only a
+suggestion, `docs/CONCEPTS.md` §13), and never a `README.md` or `CLAUDE.md` under `packages/kit-*` (the kit's
 package docs, replaced on upgrade); in the kit, the `KIT.md` files. Check, in
 this order — the first three break agents, the rest cost them:
 

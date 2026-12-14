@@ -10,6 +10,7 @@
  * The tests run in order and share one isolate's load, as requests do: the first one must be first.
  */
 
+import { loadConfig } from '@kit-app/config'
 import { configMiddleware } from '@rocketflare/kit-core/http/middleware/config'
 import { errorHandler } from '@rocketflare/kit-core/http/middleware/error-handler'
 import { platformMiddleware } from '@rocketflare/kit-core/http/middleware/platform'
@@ -25,7 +26,6 @@ import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import type { Hono } from 'hono'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
 import type { AnyServerPlugin, PublicSitesDeclaration } from '../../src/plugin-types'
 
 const state = vi.hoisted(() => ({
@@ -33,8 +33,8 @@ const state = vi.hoisted(() => ({
   routerCalls: { eager: 0, lazy: 0 } as Record<string, number>,
 }))
 
-vi.mock('@/plugins/server', async importOriginal => {
-  const real = await importOriginal<typeof import('@/plugins/server')>()
+vi.mock('@kit-app/plugins/server', async importOriginal => {
+  const real = await importOriginal<typeof import('@kit-app/plugins/server')>()
   const { Hono: HonoApp } = await import('hono')
   const siteRouter = (name: string): Hono<AppEnv> => {
     const router = new HonoApp<AppEnv>()

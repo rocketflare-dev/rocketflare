@@ -4,6 +4,9 @@
  * invitation never changes a membership the issuer manages.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { emailOutbox, teamInvitations, tenantUsers, users } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import {
   createTestEnv,
   stubs,
@@ -21,9 +24,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq, inArray } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { emailOutbox, teamInvitations, tenantUsers, users } from '@/db/schema'
-import { kit } from '@/kit'
 import { reconcileIdpClaims } from '../../../src/identity/idp/internal/idp-tenancy'
 
 const db = setupTestDatabase()

@@ -2,9 +2,9 @@
  * `packages/kit-tools/src/dev/cloudflared.mjs` — `pnpm dev:tunnel` installs cloudflared lazily: the package is no
  * longer in `onlyBuiltDependencies`, so its postinstall (a ~38 MB download of the latest release)
  * never runs. The wrapper follows cfld's own order — override, PATH, managed binary — and only
- * installs when all three miss. No network: every side effect is injected.
+ * installs when all three miss. No network: every side effect is injected. The checkout's wiring
+ * (`pnpm-workspace.yaml`, `apps/web`'s scripts) is kit-only: `apps/web/tests/kit-only/kit-tools/cloudflared.test.ts`.
  */
-import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import {
@@ -131,31 +131,5 @@ describe('helpers', () => {
   it('the pin is a cloudflared release tag', () => {
     expect(CLOUDFLARED_PINNED_VERSION).toMatch(/^\d{4}\.\d{1,2}\.\d+$/)
     expect(cloudflaredVersion({})).toBe(CLOUDFLARED_PINNED_VERSION)
-  })
-})
-
-describe('workspace wiring', () => {
-  const root = path.resolve(__dirname, '../../../..')
-  const workspace = readFileSync(path.join(root, 'pnpm-workspace.yaml'), 'utf8')
-  const list = (key: string) =>
-    (workspace.match(new RegExp(`^${key}:\\n((?:  - .*\\n?)+)`, 'm'))?.[1] ?? '')
-      .split('\n')
-      .map(l => l.replace(/^ {2}- /, '').trim())
-      .filter(Boolean)
-
-  it('cloudflared is never built on install — dev:tunnel installs it', () => {
-    expect(list('onlyBuiltDependencies')).not.toContain('cloudflared')
-    expect(list('onlyBuiltDependencies')).toEqual(expect.arrayContaining(['esbuild', 'workerd']))
-    expect(list('ignoredBuiltDependencies')).toContain('cloudflared')
-  })
-
-  it('dev:tunnel goes through the wrapper', () => {
-    const pkg = JSON.parse(
-      readFileSync(path.join(__dirname, '../../../../apps/web/package.json'), 'utf8')
-    )
-    expect(pkg.scripts['dev:tunnel']).toMatch(
-      /^node \.\.\/\.\.\/packages\/kit-tools\/bin\/cfld\.mjs /
-    )
-    expect(pkg.scripts.cfld).toBe('node ../../packages/kit-tools/bin/cfld.mjs')
   })
 })

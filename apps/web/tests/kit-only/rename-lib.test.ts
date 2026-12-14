@@ -789,3 +789,19 @@ describe('rf-security after a rename', () => {
     }
   })
 })
+
+describe('rename --lock (wrote the lock up to 1.5)', () => {
+  it('is accepted for older scripts, says there is no lock, and writes nothing', () => {
+    const root = path.resolve(import.meta.dirname, '../../../..')
+    const status = () =>
+      execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' })
+    const before = status()
+    const out = execFileSync(process.execPath, ['packages/kit-tools/bin/rename.mjs', '--lock'], {
+      cwd: root,
+      encoding: 'utf8',
+    })
+    expect(out).toContain('--lock: nothing to write')
+    expect(existsSync(path.join(root, '.rocketflare.lock.json'))).toBe(false)
+    expect(status()).toBe(before)
+  })
+})

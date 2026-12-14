@@ -9,6 +9,10 @@
  * put back after.
  */
 
+import { AGENTS } from '@kit-app/api/services/agents/registry'
+import { loadConfig } from '@kit-app/config'
+import { activityEvents, agentRuns } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
 import { buildAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
 import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
@@ -24,10 +28,6 @@ import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { stubAgentDirectory } from '@rocketflare/kit-testkit/internal/agent-directory'
 import { and, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { AGENTS } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { activityEvents, agentRuns } from '@/db/schema'
-import { kit } from '@/kit'
 import { answerInterrupt } from '../../src/interrupts/asks'
 import { requestInterrupt } from '../../src/interrupts/internal/interrupts'
 import type { AgentDirectory } from '../../src/runs/internal/visibility'

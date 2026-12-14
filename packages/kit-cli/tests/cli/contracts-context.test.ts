@@ -6,9 +6,9 @@
  */
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { contracts } from '@kit-app/shared/contracts'
+import { CONTRACT_UNITS } from '@kit-app/shared/units'
 import { buildKitContracts, type KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
-import { contracts } from '@rocketflare/shared/contracts'
-import { CONTRACT_UNITS } from '@rocketflare/shared/units'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { FetchLike } from '../../src/api'
 import {

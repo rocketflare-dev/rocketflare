@@ -49,6 +49,7 @@ import {
   stopDecision,
   toRepoPath,
 } from '../src/guard/kit-guard-lib.mjs'
+import { mergeKitLists, readKitLists } from '../src/repository/internal/kit-lists.mjs'
 import { MANIFEST_FILE } from '../src/repository/internal/manifest.mjs'
 import { classifyPluginFolders, kitManifestProblem } from '../src/upgrade/release-manifest.mjs'
 
@@ -129,9 +130,14 @@ function main() {
   } catch {
     return
   }
-  const manifest = readJson(path.join(ROOT, MANIFEST_FILE))
+  const raw = readJson(path.join(ROOT, MANIFEST_FILE))
   // A manifest a later release's tools wrote is not read: the guard stands down rather than guess.
-  if (!manifest || kitManifestProblem(manifest)) return
+  if (!raw || kitManifestProblem(raw)) return
+  // The kit's lists (its example surfaces) are in `packages/kit-tools/kit.json`.
+  let manifest = raw
+  try {
+    manifest = mergeKitLists(raw, readKitLists(ROOT))
+  } catch {}
   const settings = guardSettings(manifest, process.env)
   if (!settings.lint && !settings.core) return
   const event = payload.hook_event_name

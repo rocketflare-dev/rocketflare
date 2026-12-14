@@ -4,6 +4,9 @@
  * retry (poison never loops); provider failure → `retry({ delaySeconds })` with backoff. Every
  * message gets and closes its own DB handle. The outbox row's own life is `email-outbox.test.ts`.
  */
+
+import { loadConfig } from '@kit-app/config'
+import { kit } from '@kit-app/kit'
 import { buildKitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import {
   createTestEnv,
@@ -14,8 +17,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { loadConfig } from '@/config'
-import { kit } from '@/kit'
 import { writeOutboxEmail } from '../../src/email/internal/outbox'
 import {
   BACKOFF_BASE_SECONDS,

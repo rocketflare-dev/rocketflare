@@ -13,6 +13,10 @@
  * `AGENTS` entry for the file, and putting it back after.
  */
 
+import { AGENTS, agentDirectory } from '@kit-app/api/services/agents/registry'
+import { loadConfig } from '@kit-app/config'
+import { agentRuns } from '@kit-app/db/schema'
+import { createAgentRunResponseSchema } from '@kit-app/shared/ai/agents'
 import {
   createTestEnv,
   stubs,
@@ -27,12 +31,8 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { createAgentRunResponseSchema } from '@rocketflare/shared/ai/agents'
 import { and, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { agentRuns } from '@/db/schema'
 import { enqueueRun } from '../../src/runs/internal/runs'
 
 // The fixture agent, non-exclusive for this file only: the registry is shared with later files.

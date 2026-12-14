@@ -50,7 +50,7 @@ export function isLocalDatabaseUrl(url: string): boolean {
 
 /**
  * Is this a test database by its NAME: `test`, `…_test`, or a checkout's own `…_test_<8 hex>`
- * (the runner suffixes the name before this runs). The suite truncates every table it reaches, and
+ * (the runner suffixes the name before this runs), or the package tests' `…_test_<8 hex>_kit`. The suite truncates every table it reaches, and
  * a local host alone cannot tell the dev database from the test one: a `DATABASE_URL` left
  * exported from `.dev.vars` is local too, and dotenv never overrides a variable the shell already
  * set. `…_test_old` or `…_dev` is refused.
@@ -58,7 +58,7 @@ export function isLocalDatabaseUrl(url: string): boolean {
 export function isTestDatabaseName(url: string): boolean {
   try {
     const name = decodeURIComponent(new URL(url).pathname.replace(/^\//, ''))
-    return name === 'test' || /_test(_[0-9a-f]{8})?$/.test(name)
+    return name === 'test' || /_test(_[0-9a-f]{8}(_kit)?)?$/.test(name)
   } catch {
     return false
   }

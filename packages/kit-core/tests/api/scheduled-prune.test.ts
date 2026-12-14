@@ -3,6 +3,7 @@
  * than 30 days are removed; live rows stay.
  */
 
+import { aiSpans, magicLinkTokens, teamInvitations, userSessions } from '@kit-app/db/schema'
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -11,7 +12,6 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { eq, inArray } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { aiSpans, magicLinkTokens, teamInvitations, userSessions } from '@/db/schema'
 import { hashToken } from '../../src/crypto/internal/hash'
 import { randomToken } from '../../src/crypto/internal/ids'
 import { runPruneAiSpans, runPruneExpired } from '../../src/jobs/internal/scheduled'

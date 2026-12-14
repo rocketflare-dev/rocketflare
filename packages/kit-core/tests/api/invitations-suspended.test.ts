@@ -4,6 +4,18 @@
  * invitee's pending list hides it. Suspension does not revoke it: once the organisation is
  * reactivated the same invitation accepts.
  */
+
+import { loadConfig } from '@kit-app/config'
+import {
+  activityEvents,
+  emailOutbox,
+  notifications,
+  teamInvitations,
+  tenants,
+  tenantUsers,
+  userSessions,
+} from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import {
   createTestEnv,
@@ -21,17 +33,6 @@ import { RecordingJobsQueue } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import {
-  activityEvents,
-  emailOutbox,
-  notifications,
-  teamInvitations,
-  tenants,
-  tenantUsers,
-  userSessions,
-} from '@/db/schema'
-import { kit } from '@/kit'
 import { hashToken } from '../../src/crypto/internal/hash'
 import { hasPendingInvitation } from '../../src/identity/admission'
 import { createInvitation, listPendingForEmail } from '../../src/org/invitations'

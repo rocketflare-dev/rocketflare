@@ -6,35 +6,39 @@
  * report's sections. It writes nothing outside `.upgrade/<version>/` (the formatter's scratch
  * space and the diffs the report points at). `./upgrade-run.mjs` carries a plan out.
  *
+ * **No record.** What the app changed is told by comparing it with the release it is on
+ * (`.rocketflare.json` `kit.version`, fetched and verified), never by a lock: differences resolve
+ * at upgrade time, against that base. The one exception is the upgrade from a release that wrote
+ * `.rocketflare.lock.json` (1.0–1.5): it reads that file's `held` records once, merges each held
+ * file from its recorded base (`./legacy-lock.mjs`), and deletes the file ("Retired records").
+ *
  * **Plugin packages** (`packages/plugin-*` the app installed, each held to its own release
- * manifest and its lock row under `plugins`): never written, and the lock's `plugins` half is
- * carried as it is. Each one is checked against the target release first (`./plugin-compat.mjs`);
- * one that uses a kit member the target removed or broke is an item in the report, naming the
- * members.
+ * manifest): never written. Each one is checked against the target release first
+ * (`./plugin-compat.mjs`); one that uses a kit member the target removed or broke is an item in the
+ * report, naming the members.
  *
  * **Kit packages** (`packages/kit-*`): merged per file (`./package-merge.mjs`). A file the app has
  * not changed (it hashes as the base release lists it) is replaced by the target's; one it changed
- * is merged three ways (base, the app's, the target's) and the clean result written; a conflict
- * keeps the app's file, records it under the lock's `held` with the release it was merged from,
- * and writes the conflict and the kit's diff beside the report. A held file merges from its
- * recorded base at every later upgrade until it takes a release cleanly. A package the target
- * adds arrives; one it removes goes, file by file, keeping what the app changed.
+ * is merged three ways (base, the app's, the target's) and the clean result written. A text
+ * conflict is written with its markers (`conflict`), to resolve before the gate; a conflict that
+ * cannot be written so keeps the app's file (`conflict-kept`), the kit's side beside the report.
+ * A package the target adds arrives; one it removes goes, file by file, keeping what the app
+ * changed.
  *
  * **Scaffold** (every other file the release ships, less what `isScaffoldPath` and the release's
  * `kitOnly` leave out). A file is the kit's when the base release's file rendered into the app (the
  * rename's translation and its per-file edits, then the app's formatter) gives its bytes: that is
- * the file the rename (or the last upgrade) made, whatever hash the lock holds for it. Then, and
- * only then, the target's file rendered the same way replaces it. A file that already is the
- * target's, rendered, is current: nothing to write, no item. Either way the lock's hash is written
- * again, so a hash recorded at an older release does not outlive the upgrade. The lock's hash
- * (as born, or as the last upgrade wrote it) still says a file is untouched where it is not the
- * kit's: a file the rename wrote itself (`brand.ts`, `SECURITY.md`, a root `package.json` the app
- * has numbered) is untouched, but not the kit's. A file the app changed is left alone and the
- * kit's diff, rendered into the app's names, is written beside the report; so is a file the rename
- * wrote itself. A file the app deleted stays deleted. A file new in the target is added, unless it
- * belongs to an example or feature the app removed, or the app has a file of its own there.
- *
- * Scaffold is never merged: a file is replaced whole or left alone. Package files are.
+ * the file the rename (or the last upgrade) made. Then, and only then, the target's file rendered
+ * the same way replaces it. A file that already is the target's, rendered, is current: nothing to
+ * write, no item. Any other file the app changed (one the rename wrote itself, `brand.ts`,
+ * `SECURITY.md`, a root `package.json` the app has numbered, included) is merged three ways: the
+ * base release rendered, the app's file, the target rendered. A clean merge that `mergeBreaks`
+ * finds nothing wrong with is written (`merged`, the kit's diff beside the report); otherwise the
+ * app's file stays as it is, never with markers, and the kit's change is a suggestion
+ * (`suggestions/<path>.diff`, and `.conflict` with the merge) for a person. A file the app owns
+ * (`APP_OWNED_PATHS`, the app's guidance) is never written. A file the app deleted stays deleted.
+ * A file new in the target is added, unless it belongs to an example or feature the app removed,
+ * or the app has a file of its own there.
  */
 
 import { spawnSync } from 'node:child_process'
@@ -58,6 +62,14 @@ import {
   testTiers,
   writtenFormEdits,
 } from '../gate/test-tiers.mjs'
+import { ledgerDirOf } from '../plugins/internal/kit-names.mjs'
+import {
+  hasKitListsFile,
+  KIT_LIST_KEYS,
+  KIT_LISTS_FILE,
+  readKitLists,
+  readTreeManifest,
+} from '../repository/internal/kit-lists.mjs'
 import { formatJson } from '../repository/json-format.mjs'
 import { isKitRepository } from '../repository/kit-repository.mjs'
 import { repoPathProblem } from '../repository/repo-paths.mjs'
@@ -80,6 +92,7 @@ import {
   stripKitOnlyHooks,
   stripKitOnlyWiring,
 } from './internal/upgrade-lib.mjs'
+import { LEGACY_LOCK_FILE, readLegacyLock } from './legacy-lock.mjs'
 import {
   KIT_CHECKS_FILE,
   movedTest,
@@ -87,33 +100,36 @@ import {
   ownExemptions,
   withKitChecks,
 } from './moved-tests.mjs'
-import { decidePackageFiles } from './package-merge.mjs'
+import { decidePackageFiles, mergeOrKeep } from './package-merge.mjs'
 import { comparePluginWithKit } from './plugin-compat.mjs'
 import {
-  buildLock,
   byteOrder,
   classifyPluginFolders,
-  formatLock,
+  hashBytes,
   isScaffoldPath,
   KIT_MANIFEST,
   KIT_MANIFEST_FORMAT,
   kitPluginRemoved,
-  lockPluginRow,
   PACKAGES_DIR,
+  PLUGIN_RELEASE_FILE,
   packageKindOf,
   pluginIdOf,
   pluginPackageId,
   RELEASE_MANIFEST,
   readKitManifest,
-  readLock,
-  scaffoldHash,
   sealedPackageOf,
 } from './release-manifest.mjs'
 import { runsCodeEntry } from './runs-code.mjs'
+import { splitStepCondition, stepTexts } from './step-conditions.mjs'
 import { createFilePatch } from './unified-diff.mjs'
 
 /** The plan's and the JSON report's own format; it rises only when a field changes meaning. */
 export const PLAN_FORMAT = 1
+
+/** The `/rf-upgrade` skill in a release tree: the target's is read first (`plan.skill`). */
+export const TARGET_SKILL = '.claude/skills/rf-upgrade/SKILL.md'
+/** Where the upgrade works, from the app's root (`./release-tree.mjs` `UPGRADE_DIR`). */
+const UPGRADE_DIR_REL = '.upgrade'
 
 /** The root `package.json` files the rename strips of kit-only scripts. */
 const PACKAGE_JSONS = Object.freeze(['package.json', 'apps/web/package.json'])
@@ -121,8 +137,17 @@ const CLAUDE_SETTINGS = '.claude/settings.json'
 /** The files whose package-test entries the test tiers rewrite. */
 const TIERS_FILES = Object.freeze([...TYPECHECK_PROGRAMS.map(p => p.config), BIOME_CONFIG])
 
-/** Keys the rename drops from a copy: only the kit's own checks read them. */
+/**
+ * Keys a 1.0–1.5 rename dropped from a copy (only the kit's own checks read them). From 1.6.0 the
+ * key is in `kit.json` with the kit's other lists, and the rename leaves `.rocketflare.json` alone.
+ */
 const KIT_ONLY_KEYS = Object.freeze(['retiredSurfaces'])
+/**
+ * The kit's lists, which moved from `.rocketflare.json` to `packages/kit-tools/kit.json` in
+ * 1.6.0 (`KIT_LIST_KEYS`): an upgrade to a release that has `kit.json` deletes each from the app's
+ * manifest with its `$` note, and lists one the app had changed (`kit-list-edited`).
+ */
+export const MOVED_KEYS = KIT_LIST_KEYS
 /**
  * Keys no 1.x tool reads, which an upgrade removes from the app's manifest with their `$` notes:
  * the ownership record and its dependency overrides (an app edits a package file directly, and
@@ -144,6 +169,7 @@ const APP_KEYS = Object.freeze([
   'kitOnlyScripts',
   'localEdits',
   'guard',
+  // The plugins the app installed (and, to 1.5, the kit's own surfaces, which `kit.json` holds now).
   'surfaces',
   'replanted',
 ])
@@ -170,6 +196,14 @@ export function readEntry(dir, rel) {
   return {
     kind: st.mode & 0o111 ? 'exec' : 'file',
     bytes: readFileSync(path.join(dir, rel)),
+  }
+}
+
+function readKitListsOrEmpty(dir) {
+  try {
+    return readKitLists(dir)
+  } catch {
+    return {}
   }
 }
 
@@ -300,8 +334,9 @@ function renderAll(entries, side, format, label) {
 // ------------------------------------------------------------------ the app
 
 /**
- * Everything the plan reads from the app: `{ kitManifest, names, lock, appVersion }`, or
- * `{ error }`.
+ * Everything the plan reads from the app: `{ kitManifest, names, legacy, appVersion }`, or
+ * `{ error }`. `legacy` is the retired lock's `held` and `plugins` (`./legacy-lock.mjs`), or null
+ * when the app has none.
  */
 export function appState(root) {
   const kitManifest = readKitManifest(root)
@@ -319,20 +354,17 @@ export function appState(root) {
   } catch (err) {
     return { error: `${KIT_MANIFEST} \`app\` cannot be read: ${err.message}` }
   }
-  const lock = readLock(root)
-  if ('error' in lock) {
+  const legacy = readLegacyLock(root)
+  if (legacy && 'error' in legacy) {
     return {
-      error:
-        lock.error === 'missing'
-          ? '.rocketflare.lock.json is missing, so nothing tells a scaffold file the app changed from one it did not. A copy gets it from the rename; `node packages/kit-tools/bin/rename.mjs --lock` writes it once for a copy renamed with --skip-install.'
-          : lock.message,
+      error: `${legacy.error}. This upgrade deletes the retired lock, and reads its \`held\` records once so no file it held loses a change; fix the file (git log -p ${LEGACY_LOCK_FILE}), or settle each held file by hand and delete the lock in a commit first`,
     }
   }
   const pkg = readJsonAt(root, 'package.json')
   return {
     kitManifest,
     names,
-    lock: lock.lock,
+    legacy,
     appVersion: typeof pkg?.version === 'string' ? pkg.version : null,
   }
 }
@@ -352,7 +384,8 @@ export function appState(root) {
  *   comparePlugin?: typeof comparePluginWithKit,
  *   heldBase?: (version: string, rel: string) => { entry: any } | { error: string },
  * }} input `comparePlugin` judges an installed plugin against the target (a test injects one);
- *   `heldBase` reads a held file at the release it was held at (from the kit's mirror)
+ *   `heldBase` reads a file at an earlier release (from the kit's mirror): the base of a file the
+ *   retired lock held (`./legacy-lock.mjs`)
  */
 export function planUpgrade(input) {
   const { root, workDir } = input
@@ -368,6 +401,8 @@ export function planUpgrade(input) {
     fromCommit: input.base.commit ?? null,
     // Where the releases were read: `kit.repo`, or a `--repo` given for this run only.
     source: input.source ?? null,
+    // The target release's `/rf-upgrade` skill, under the report's folder: read it first.
+    skill: null,
     refusals: [],
     runsCode: [],
     writes: [],
@@ -377,18 +412,20 @@ export function planUpgrade(input) {
       added: [],
       removed: [],
       merged: [],
-      held: [],
+      // Files whose merge conflicted (`./package-merge.mjs`): `conflict` (written with markers,
+      // resolved before the gate) and `conflict-kept` (the app's file kept, the kit's side beside
+      // the report).
+      conflicts: [],
       deletedByApp: [],
       keptRemovedByKit: [],
       appFileThere: [],
-      heldBaseMissing: [],
       // Clean merges checked by line count alone (`./package-merge.mjs` `mergeBreaks`), and why.
       lineCountOnly: [],
       warnings: [],
     },
-    // The lock's `held` as the upgrade leaves it: each package file the app keeps against a
-    // conflict, with the release it was merged from (`./package-merge.mjs`).
-    held: {},
+    // The records an older release kept, which this upgrade retires: the lock it deletes, the
+    // package files that lock held (each merged from its recorded base), its plugin rows.
+    retired: { lock: false, held: [], plugins: [] },
     // What is left for a person or an agent, in order (`planItems`): the report JSON's contract.
     items: [],
     plugins: [],
@@ -396,6 +433,12 @@ export function planUpgrade(input) {
       replaced: [],
       added: [],
       removed: [],
+      // Files the app changed, merged three ways with the kit's change: `{ path, base, diff }`.
+      merged: [],
+      // Files the app changed whose merge with the kit's change conflicted, or could not be made:
+      // the app's file kept, the kit's change beside the report (`suggestions/`).
+      suggestions: [],
+      // Retired: every file the app changed is merged or a suggestion. Kept empty for readers.
       changedByApp: [],
       ownSinceBirth: [],
       deletedByApp: [],
@@ -405,12 +448,15 @@ export function planUpgrade(input) {
       // Porting-note steps the upgrade made in a file it leaves to the app (`./anchored-edits.mjs`).
       patched: [],
     },
+    // The files a porting note's step said to take whole (`resolve: take-kit`): the kit's file
+    // written instead of a merge, the app's saved under `released-edits/` beside the report.
+    takeKit: [],
     // Each anchored edit this upgrade crosses: done (`settled`) or left to a person, per file.
     anchoredEdits: [],
     // A moved test's exemptions carried into the app's `kit-checks.ts` (`./moved-tests.mjs`), and
     // those it could not read, for a person: listed first among the items.
     kitChecks: { moved: [], byHand: [] },
-    manifestKeys: { updated: [], kept: [] },
+    manifestKeys: { updated: [], kept: [], moved: [], edited: [] },
     regenerated: [],
     dependencies: { packages: [], packageJson: [] },
     // `generated`, `destructive` and `review` are filled by `--apply` from the migration
@@ -428,13 +474,33 @@ export function planUpgrade(input) {
     notes: [],
     commands: [],
   }
+  // The target release's own guide to its report, which an agent reads before the installed one:
+  // a release may change the report's item kinds.
+  if (existsSync(path.join(input.target.dir, TARGET_SKILL))) {
+    plan.skill = `${UPGRADE_DIR_REL}/${input.target.version}/tree/${TARGET_SKILL}`
+  }
   if ('error' in state) return refuse(plan, 'app', state.error)
-  const { kitManifest, names, lock } = state
+  const { kitManifest, names, legacy } = state
 
+  // A release tree's manifest with the kit's lists folded in (`kit.json` from 1.6.0, the tree's
+  // `.rocketflare.json` before): what every list below reads.
   const sideOf = (t, tiers) => {
-    const treeManifest = readJsonAt(t.dir, KIT_MANIFEST)
+    let treeManifest = null
+    try {
+      treeManifest = readTreeManifest(t.dir)
+    } catch {}
     const kitOnly = kitOnlyGlobs(treeManifest)
-    return { ...t, kitOnly, names, appVersion: state.appVersion, tiers, treeManifest }
+    const listsInPackage = hasKitListsFile(t.dir)
+    return {
+      ...t,
+      kitOnly,
+      names,
+      appVersion: state.appVersion,
+      tiers,
+      treeManifest,
+      listsInPackage,
+      kitLists: listsInPackage ? readKitListsOrEmpty(t.dir) : null,
+    }
   }
   const baseManifest = readJsonAt(input.base.dir, RELEASE_MANIFEST)
   const targetManifest = readJsonAt(input.target.dir, RELEASE_MANIFEST)
@@ -442,15 +508,9 @@ export function planUpgrade(input) {
   if (!baseManifest || !targetManifest)
     return refuse(plan, 'release', 'a release manifest cannot be read')
 
-  // The app's installed plugin packages: a folder sealed by a lock row or its own manifest, and a
-  // row whose folder is gone (kit:verify, a precondition, has refused that already).
+  // The app's installed plugin packages: a folder sealed by its own manifest.
   const kitIds = Object.keys(baseManifest.packages)
-  const pluginIds = [
-    ...new Set([
-      ...classifyPluginFolders(root, { kitIds, lock }).sealed,
-      ...Object.keys(lock.plugins ?? {}).map(pluginPackageId),
-    ]),
-  ]
+  const pluginIds = [...new Set(classifyPluginFolders(root, { kitIds }).sealed)]
     .filter(id => !kitIds.includes(id) && packageKindOf(id) === 'plugin')
     .sort(byteOrder)
   // The base renders as the app was born; the target as the app is now.
@@ -488,22 +548,34 @@ export function planUpgrade(input) {
     root,
     target,
     pluginIds,
-    lock,
     compare: input.comparePlugin ?? comparePluginWithKit,
   })
   if (plan.refusals.length > 0) return finish(plan, 'refused')
-  const lockPackages = {}
+  // The porting notes' step conditions, read before any file is decided: a step may say to take a
+  // file the app edited whole (`resolve: take-kit`).
+  const gates = gateNotes({ root, base, target, format })
   planPackages(plan, {
+    takeKit: gates.takeKit,
     root,
     base,
     target,
-    lockPackages,
     kitManifest,
-    lock,
+    legacyHeld: legacy?.held ?? {},
     heldBase: input.heldBase,
     scratch: path.join(workDir, 'merge'),
   })
   if (plan.refusals.length > 0) return finish(plan, 'refused')
+  // The app's release manifest against the base release's own: the fetched release is what every
+  // package file was merged from, so an edit to the app's copy is said, and the target's written.
+  const appManifestText = readEntry(root, RELEASE_MANIFEST)?.bytes.toString('utf8') ?? null
+  const baseManifestText = readFileSync(path.join(input.base.dir, RELEASE_MANIFEST), 'utf8')
+  if (appManifestText !== null && appManifestText !== baseManifestText) {
+    plan.packages.warnings.push({
+      id: 'kit-tools',
+      warning: `${RELEASE_MANIFEST} differs from release ${base.version}'s own: the upgrade merged every package file from the release as fetched, and writes release ${target.version}'s manifest over the app's copy. An edit to the manifest is not kept (\`git log -p ${RELEASE_MANIFEST}\` shows it)`,
+      details: [],
+    })
+  }
   // The release manifest itself: what `kit:verify` holds the packages to from now on.
   write(
     plan,
@@ -513,38 +585,22 @@ export function planUpgrade(input) {
   )
 
   const seen = new Map()
-  const scaffold = planScaffold(plan, {
+  planScaffold(plan, {
+    scratch: path.join(workDir, 'merge', 'scaffold'),
+    takeKit: gates.takeKit,
     root,
     base,
     target,
-    lock,
     format,
     kitManifest,
-    asApp,
     seen,
     pluginIds,
   })
   planAnchoredEdits(plan, { root, base, target })
   planRunsCode(plan, seen)
   planManifest(plan, { base, target, kitManifest, today })
-  planReport(plan, { root, base, target })
-
-  // The lock as this upgrade leaves the app.
-  const nextLock = buildLock({
-    manifest: targetManifest,
-    manifestText: targetManifestText,
-    packages: lockPackages,
-    plugins: lock.plugins, // as it is: a kit upgrade never changes a plugin's row
-    scaffold,
-    held: plan.held,
-    extra: lock,
-  })
-  write(
-    plan,
-    '.rocketflare.lock.json',
-    { kind: 'file', bytes: Buffer.from(formatLock(nextLock)) },
-    'lock'
-  )
+  planReport(plan, { root, base, target, gates })
+  planRetired(plan, { root, legacy, pluginIds })
 
   // Deletions first, then writes: a file the release renames by case only, or turns into a
   // folder (or a folder into a file), is gone before its successor is written.
@@ -738,21 +794,18 @@ export function ignoredWrites(root, rels) {
 
 /**
  * Each installed plugin package against the target release. Never a write: a kit upgrade leaves a
- * plugin package's bytes and its lock row as they are. A plugin that uses a kit member the target removed or
+ * plugin package's bytes as they are. A plugin that uses a kit member the target removed or
  * broke is an item in the report (`incompatible`, the members and the ways named): the agent
  * applying the upgrade fixes it or upgrades the plugin; one that cannot be compared is a warning.
  * A target release that ships a kit package under an installed plugin's folder name refuses: the
  * two would be one folder, and the upgrade cannot write one without the other.
  */
-function planPlugins(plan, { root, target, pluginIds, lock, compare }) {
+function planPlugins(plan, { root, target, pluginIds, compare }) {
   for (const id of pluginIds) {
     const pluginId = pluginIdOf(id)
-    const row = lockPluginRow(lock, id)
     const pluginJson = readJsonAt(root, `${PACKAGES_DIR}/${id}/plugin.json`) ?? {}
     const version =
-      readJsonAt(root, `${PACKAGES_DIR}/${id}/release.json`)?.plugin?.version ??
-      row?.version ??
-      null
+      readJsonAt(root, `${PACKAGES_DIR}/${id}/${PLUGIN_RELEASE_FILE}`)?.plugin?.version ?? null
     const entry = { id: pluginId, package: id, version, status: null, members: [], reason: null }
     plan.plugins.push(entry)
     if (target.manifest.packages[id]) {
@@ -795,15 +848,6 @@ function planPlugins(plan, { root, target, pluginIds, lock, compare }) {
 
 // ------------------------------------------------------------------ kit packages
 
-/** The held records (`lock.held`) under `prefix`, and the rest. */
-function heldUnder(held, prefix) {
-  const here = {}
-  for (const [rel, record] of Object.entries(held ?? {})) {
-    if (rel.startsWith(prefix) && record && typeof record.base === 'string') here[rel] = record
-  }
-  return here
-}
-
 /** A release's file of a package as an entry (its git mode from the tree), or null. */
 function releaseEntry(side, files, rel, file) {
   if (!files || !(file in files)) return null
@@ -813,17 +857,75 @@ function releaseEntry(side, files, rel, file) {
   return { kind: kind === 'exec' ? 'exec' : kind, bytes: entry.bytes }
 }
 
+/**
+ * Take the kit's file whole where a porting note's step says so (`resolve: take-kit`, its
+ * `edited` condition true): the target's file written (or the file deleted, where the target has
+ * none), never merged or left alone, and the app's version saved beside the report under
+ * `released-edits/<path>`. `kit` and `app` are entries or null.
+ */
+function takeKitFile(plan, rel, { kit, baseHad, app, step, section }) {
+  // A file neither release ships is the app's alone: nothing of the kit's to take.
+  if (!kit && !baseHad) return false
+  const appFile = app && app.kind !== 'directory' ? app : null
+  if (kit && !(appFile && sameBytes(appFile.bytes, kit.bytes) && appFile.kind === kit.kind)) {
+    write(plan, rel, kit, section)
+  } else if (!kit && appFile) write(plan, rel, { kind: 'delete' }, section)
+  const saved = appFile ? `${RELEASED_EDITS_DIR}/${rel}` : null
+  if (saved) plan.diffs.push({ path: saved, bytes: appFile.bytes })
+  plan.takeKit.push({
+    path: rel,
+    version: step.version,
+    note: step.note,
+    section,
+    change: kit ? 'written' : 'deleted',
+    saved,
+  })
+  return true
+}
+
+/**
+ * The kit's packages, file by file (`decidePackageFiles`). `legacyHeld` is the retired lock's
+ * `held` (`{ [path]: base }`): a file it held at a release older than the base is merged from that
+ * release (`heldBase` reads it from the kit's mirror), so no change it missed is lost. One whose
+ * release cannot be read refuses the upgrade: merging it from the base would drop those changes
+ * for good, and nothing would say so.
+ */
 function planPackages(
   plan,
-  { root, base, target, lockPackages, kitManifest, lock, heldBase, scratch }
+  { root, base, target, kitManifest, legacyHeld = {}, heldBase, scratch, takeKit = new Map() }
 ) {
   const ids = [
     ...new Set([...Object.keys(base.manifest.packages), ...Object.keys(target.manifest.packages)]),
   ].sort(byteOrder)
-  // Held files outside the kit's packages (an installed plugin's) are carried as they are.
-  const kitPrefixes = ids.map(id => `${PACKAGES_DIR}/${id}/`)
-  for (const [rel, record] of Object.entries(lock.held ?? {})) {
-    if (!kitPrefixes.some(p => rel.startsWith(p))) plan.held[rel] = record
+  // The retired lock's held files, each merged from the release it records (`baseOverride`).
+  const overrides = new Map()
+  const unreadable = []
+  for (const [rel, version] of Object.entries(legacyHeld).sort(([a], [b]) => byteOrder(a, b))) {
+    const placed = sealedPackageOf(rel)
+    const kit = placed && ids.includes(placed.id)
+    plan.retired.held.push({
+      path: rel,
+      base: version,
+      package: placed?.id ?? null,
+      kit: Boolean(kit),
+      taken: takeKit.has(rel),
+    })
+    if (!kit || version === base.version || takeKit.has(rel)) continue
+    const got = heldBase ? heldBase(version, rel) : { error: 'no reader of earlier releases' }
+    if ('error' in got) unreadable.push({ path: rel, base: version, error: got.error })
+    else overrides.set(rel, { version, entry: got.entry })
+  }
+  if (unreadable.length > 0) {
+    plan.refusals.push({
+      code: 'held-base-missing',
+      reason: `${LEGACY_LOCK_FILE} holds ${unreadable.length === 1 ? 'a package file' : `${unreadable.length} package files`} at a release that cannot be read, so ${unreadable.length === 1 ? 'it' : 'they'} cannot be merged from it without dropping every change since: this upgrade retires the lock, and would not offer them again`,
+      details: unreadable.map(u => `${u.path}: held at ${u.base} (${u.error})`),
+      ways: [
+        `pass \`--repo\` a clone of the kit that holds the release tag${unreadable.length === 1 ? '' : 's'} (${[...new Set(unreadable.map(u => u.base))].join(', ')}), and run the upgrade again`,
+        `or settle each file by hand (the release's lines taken into the app's file) and delete its record from ${LEGACY_LOCK_FILE} \`held\` in a commit first; the upgrade then merges it from ${base.version}`,
+      ],
+    })
+    return
   }
   for (const id of ids) {
     // The kit's own plugin package (the vendored example) goes and stays gone with its plugin.
@@ -832,19 +934,31 @@ function planPackages(
     const prefix = `${PACKAGES_DIR}/${id}/`
     const inBase = base.manifest.packages[id]
     const inTarget = target.manifest.packages[id]
-    const heldHere = heldUnder(lock.held, prefix)
     const targetFiles = inTarget?.files ?? {}
     const baseFiles = inBase?.files ?? {}
+    // The files a porting note says to take whole: never merged (`takeKitFile`).
+    const takenWhole = [...takeKit.keys()].filter(rel => rel.startsWith(prefix))
+    for (const rel of takenWhole) {
+      const f = rel.slice(prefix.length)
+      takeKitFile(plan, rel, {
+        kit: releaseEntry(target, targetFiles, rel, f),
+        baseHad: f in baseFiles,
+        app: readEntry(root, rel),
+        step: takeKit.get(rel),
+        section: 'packages',
+      })
+    }
+    const notTaken = f => !takenWhole.includes(`${prefix}${f}`)
+    const overridden = [...overrides.keys()].filter(rel => rel.startsWith(prefix))
     const changed = Object.keys(targetFiles).filter(f => baseFiles[f] !== targetFiles[f])
     const gone = Object.keys(baseFiles).filter(f => !(f in targetFiles))
-    if (inTarget) lockPackages[id] = { shipped: inTarget.digest }
     const decided = decidePackageFiles({
       prefix,
       files: [
         ...Object.keys(baseFiles),
         ...Object.keys(targetFiles),
-        ...Object.keys(heldHere).map(rel => rel.slice(prefix.length)),
-      ],
+        ...overridden.map(rel => rel.slice(prefix.length)),
+      ].filter(notTaken),
       base: {
         version: base.version,
         hash: f => baseFiles[f] ?? null,
@@ -856,21 +970,18 @@ function planPackages(
         read: f => releaseEntry(target, targetFiles, `${prefix}${f}`, f),
       },
       app: f => readEntry(root, `${prefix}${f}`),
-      held: heldHere,
-      heldBase,
+      baseOverride: rel => overrides.get(rel) ?? null,
       scratch,
     })
     for (const w of decided.writes) write(plan, w.path, w.entry, 'packages')
     for (const rel of decided.deletes) write(plan, rel, { kind: 'delete' }, 'packages')
-    Object.assign(plan.held, decided.held)
     plan.diffs.push(...decided.diffs)
     const tag = xs => xs.map(x => ({ id, ...x }))
     plan.packages.merged.push(...tag(decided.merged))
-    plan.packages.held.push(...tag(decided.conflicts))
+    plan.packages.conflicts.push(...tag(decided.conflicts))
     plan.packages.deletedByApp.push(...tag(decided.deletedByApp))
     plan.packages.keptRemovedByKit.push(...tag(decided.keptRemovedByKit))
     plan.packages.appFileThere.push(...tag(decided.appFileThere))
-    plan.packages.heldBaseMissing.push(...tag(decided.heldBaseMissing))
     plan.packages.lineCountOnly.push(...tag(decided.lineCountOnly))
     for (const n of decided.notes)
       plan.packages.warnings.push({ id, warning: `${n.path}: ${n.note}`, details: [] })
@@ -879,13 +990,16 @@ function planPackages(
       continue
     }
     if (!inBase) plan.packages.added.push({ id, files: Object.keys(targetFiles).length })
-    else if (decided.writes.length + decided.deletes.length + decided.conflicts.length > 0) {
+    else if (
+      decided.writes.length + decided.deletes.length + decided.conflicts.length > 0 ||
+      takenWhole.length > 0
+    ) {
       plan.packages.swapped.push({
         id,
         changed: changed.length,
         removed: gone.length,
         merged: decided.merged.length,
-        held: decided.conflicts.length,
+        conflicts: decided.conflicts.length,
       })
     }
   }
@@ -897,19 +1011,23 @@ const WORKSPACE_FILE = 'pnpm-workspace.yaml'
 /** Where `drizzle-kit generate` writes the app's migrations (`apps/web/drizzle.config.ts`). */
 export const MIGRATIONS_DIR = 'apps/web/migrations'
 
+/** Where a scaffold file's kit change is written when its merge did not go in, under the report. */
+export const SUGGESTIONS_DIR = 'suggestions'
+
 /**
- * Decide every scaffold file and return the lock's scaffold half as the upgrade leaves it.
+ * Decide every scaffold file. A file is the kit's only when the base release rendered into the app
+ * gives its bytes: there is no record to say otherwise. Any other file the app has, the release
+ * changed and the app does not own, is merged three ways (base rendered, the app's in its compared
+ * form, target rendered): written when clean, else a suggestion, the app's file untouched.
  */
 function planScaffold(
   plan,
-  { root, base, target, lock, format, kitManifest, asApp, seen, pluginIds = [] }
+  { root, base, target, format, kitManifest, seen, scratch, pluginIds = [], takeKit = new Map() }
 ) {
   const baseFiles = scaffoldOf(base)
   const targetFiles = scaffoldOf(target)
-  const scaffold = { ...(lock.scaffold ?? {}) }
   // The app's files are compared on the form the rename gave them: a tiers file as the app with no
   // installed plugin package (what the test tiers write into it is the tool's, not the app's).
-  const nextTiers = testTiers(target.dir, { manifest: asApp, env: {} })
   const formOf = (dir, tiers) => (rel, entry) => {
     if (!entry || entry.kind === 'symlink' || entry.kind === 'directory') return entry
     let text = null
@@ -917,15 +1035,42 @@ function planScaffold(
     return text === null ? entry : { kind: entry.kind, bytes: Buffer.from(text, 'utf8') }
   }
   const normalised = formOf(base.dir, base.tiers)
-  const nextNormalised = formOf(target.dir, nextTiers)
-  const hashOf = (rel, entry) => scaffoldHash(rel, entry.bytes)
   const surfaces = removedSurfaces(root, base, target)
   // The app's own guidance files (the target release's list): created when missing, never changed.
   const appGuidance = rel => matchesAny(rel, target.treeManifest?.guidance?.app ?? [])
 
+  // A file a porting note says to take whole (`resolve: take-kit`): the target's, rendered into
+  // the app, written whatever the app made of it (`takeKitFile`); it is decided no further.
+  const takenWhole = [...takeKit.keys()].filter(rel => !sealedPackageOf(rel)).sort(byteOrder)
+  const takenTarget = renderAll(
+    new Map(
+      takenWhole
+        .filter(rel => targetFiles.has(rel))
+        .map(rel => [rel, readEntry(target.dir, rel)])
+        .filter(([, e]) => e)
+    ),
+    target,
+    format,
+    'take-kit'
+  )
+  for (const rel of takenWhole) {
+    const kit = takenTarget.get(rel) ?? null
+    const app = readEntry(root, rel)
+    // What runs now is the app's file; what runs after, the release's.
+    seen.set(rel, { before: app?.bytes ?? null, after: kit?.bytes ?? null })
+    const took = takeKitFile(plan, rel, {
+      kit,
+      baseHad: baseFiles.has(rel),
+      app,
+      step: takeKit.get(rel),
+      section: 'scaffold',
+    })
+    if (!took) continue
+  }
   // First pass: what changed in the kit, and the app's state of each.
   const decisions = []
   for (const rel of [...new Set([...baseFiles, ...targetFiles])].sort(byteOrder)) {
+    if (takenWhole.includes(rel)) continue
     const kitBefore = baseFiles.has(rel) ? readEntry(base.dir, rel) : null
     const kitAfter = targetFiles.has(rel) ? readEntry(target.dir, rel) : null
     if (
@@ -941,11 +1086,7 @@ function planScaffold(
     const spelled = app ? onDiskPath(root, rel) : null
     const variant = spelled !== null && spelled !== rel ? spelled : null
     const appNorm = app && app.kind !== 'directory' ? normalised(rel, app) : null
-    // The lock's hash says untouched; so does the base release's file rendered into the app, below,
-    // whatever the lock says (a hash recorded at an older release goes stale while the file stays
-    // the kit's).
-    const lockSays = !variant && appNorm != null && scaffold[rel] === hashOf(rel, appNorm)
-    decisions.push({ rel, kitBefore, kitAfter, app, appNorm, lockSays, variant })
+    decisions.push({ rel, kitBefore, kitAfter, app, appNorm, variant })
   }
   // Files the release removes are decided first, so a file new in the release can take the place
   // of one it removes (a rename by case only, a folder that becomes a file).
@@ -961,35 +1102,45 @@ function planScaffold(
   }
   const renderedBase = renderAll(needBase, base, format, 'base')
   const renderedTarget = renderAll(needTarget, target, format, 'target')
-  /** The files judged the kit's (the base's or the target's, rendered), whatever the lock said. */
-  const judgedKits = new Set()
-
   for (const d of decisions) {
-    const { rel, kitBefore, kitAfter, appNorm, lockSays, variant } = d
+    const { rel, kitBefore, kitAfter, appNorm, variant } = d
     let { app } = d
     const before = kitBefore ? renderedBase.get(rel) : null
     const after = kitAfter ? renderedTarget.get(rel) : null
-    // The kit's file: the base release's, rendered into the app's names, byte for byte. That is
-    // the record; the lock's hash only stands in when the base cannot be rendered. A file the lock
-    // calls untouched that is not the base's is one the rename wrote itself (`brand.ts`).
+    // The kit's file: the base release's, rendered into the app's names, byte for byte. Nothing
+    // else says a file is untouched: a file the rename wrote itself, which the base render does
+    // not give, is left to the app with the kit's diff.
     const isKits =
       !variant && appNorm != null && before != null && sameBytes(before.bytes, appNorm.bytes)
-    const untouched = lockSays || isKits
-    if (isKits) judgedKits.add(rel)
     // The kit's file before and after, in the app's names, for the files that run code.
     seen.set(rel, {
       before: before?.bytes ?? kitBefore?.bytes ?? null,
       after: after?.bytes ?? null,
     })
     const diffPath = `diffs/scaffold/${rel}.diff`
-    const kitDiff = () => {
+    const kitDiff = (at = diffPath) => {
       const text = createFilePatch(
         rel,
         before ? latin1(before.bytes) : kitBefore ? latin1(kitBefore.bytes) : null,
         after ? latin1(after.bytes) : null
       )
-      plan.diffs.push({ path: diffPath, text })
-      return diffPath
+      plan.diffs.push({ path: at, text })
+      return at
+    }
+    // The app's file kept and the kit's change offered beside the report (with the merge, when
+    // there is one): never written into the app's file.
+    const suggest = (why, conflict = null) => {
+      const entry = {
+        path: rel,
+        base: base.version,
+        diff: kitDiff(`${SUGGESTIONS_DIR}/${rel}.diff`),
+        why,
+      }
+      if (conflict) {
+        entry.conflict = `${SUGGESTIONS_DIR}/${rel}.conflict`
+        plan.diffs.push({ path: entry.conflict, bytes: conflict })
+      }
+      plan.scaffold.suggestions.push(entry)
     }
     if (!kitBefore) {
       // New in the target. What the plan itself deletes first is not in its way.
@@ -1002,7 +1153,6 @@ function planScaffold(
         after &&
         sameBytes(app.bytes, after.bytes)
       ) {
-        scaffold[rel] = hashOf(rel, nextNormalised(rel, app))
         continue
       }
       // An app-owned file the app already wrote (its prompt text, before the kit shipped the
@@ -1027,20 +1177,15 @@ function planScaffold(
         continue
       }
       write(plan, rel, after, 'scaffold')
-      scaffold[rel] = hashOf(rel, nextNormalised(rel, after))
       plan.scaffold.added.push({ path: rel })
       continue
     }
     if (!kitAfter) {
       // The target no longer ships it.
-      if (!app) {
-        delete scaffold[rel]
-        continue
-      }
+      if (!app) continue
       if (isKits && !APP_OWNED_PATHS.includes(rel) && !appGuidance(rel)) {
         write(plan, rel, { kind: 'delete' }, 'scaffold')
         deleting.add(rel)
-        delete scaffold[rel]
         const why = movedTestWhy(rel, { kept: false })
         plan.scaffold.removed.push({ path: rel, ...(why && { why }) })
       } else {
@@ -1049,8 +1194,8 @@ function planScaffold(
       }
       continue
     }
-    // Already the release's file, rendered into this app (the app took the change by hand, or its
-    // lock's hash is stale): nothing to write and nothing to carry over; the lock records it.
+    // Already the release's file, rendered into this app (the app took the change by hand):
+    // nothing to write and nothing to carry over.
     if (
       app &&
       !variant &&
@@ -1059,8 +1204,6 @@ function planScaffold(
       sameBytes(app.bytes, after.bytes) &&
       app.kind === after.kind
     ) {
-      scaffold[rel] = hashOf(rel, nextNormalised(rel, app))
-      judgedKits.add(rel)
       continue
     }
     // Changed in the target, but rendered into this app the release's file is the base's (a root
@@ -1068,7 +1211,7 @@ function planScaffold(
     // there is nothing to carry over, so a file the app changed is not listed with an empty diff.
     if (
       app &&
-      !(untouched && isKits) &&
+      !isKits &&
       before &&
       after &&
       sameBytes(before.bytes, after.bytes) &&
@@ -1082,15 +1225,11 @@ function planScaffold(
       continue
     }
     if (app.kind === 'directory') {
-      plan.scaffold.changedByApp.push({ path: rel, diff: kitDiff(), why: 'a folder in the app' })
+      suggest('a folder in the app where the release has a file: not merged')
       continue
     }
     if (variant) {
-      plan.scaffold.changedByApp.push({
-        path: rel,
-        diff: kitDiff(),
-        why: `the app spells it ${variant}`,
-      })
+      suggest(`the app spells it ${variant}: not merged`)
       continue
     }
     if (APP_OWNED_PATHS.includes(rel) || appGuidance(rel)) {
@@ -1103,45 +1242,53 @@ function planScaffold(
       })
       continue
     }
-    if (!untouched) {
+    if (!isKits) {
+      // The app changed it: the kit's change merged into the app's file, or offered beside it.
       // A kit skill the app edited: its additions have a home the skill reads.
       const skillHome = skillAdditionsFor(rel)
-      plan.scaffold.changedByApp.push({
-        path: rel,
-        diff: kitDiff(),
-        ...(skillHome && {
-          why: `move the app's lines to ${skillHome}, which the skill reads, then take the release's file`,
-        }),
+      const why = text =>
+        skillHome
+          ? `${text}; move the app's lines to ${skillHome}, which the skill reads, then take the release's file`
+          : text
+      if (!before || [app.kind, before.kind, after.kind].includes('symlink')) {
+        suggest(why('a symbolic link on one side: not merged'))
+        continue
+      }
+      const r = mergeOrKeep(rel, {
+        dir: path.join(scratch, rel),
+        base: before.bytes,
+        ours: appNorm.bytes,
+        theirs: after.bytes,
+        labels: ['this app', `release ${base.version}`, `release ${target.version}`],
       })
-      continue
-    }
-    if (!isKits) {
-      plan.scaffold.ownSinceBirth.push({ path: rel, diff: kitDiff() })
+      // The app's file holds the kit's change already: nothing to carry over.
+      if (r.state === 'same') continue
+      if (r.state === 'kept') {
+        suggest(why(r.why), r.conflict)
+        continue
+      }
+      // What runs now is the app's file; what runs after, the merge.
+      seen.set(rel, { before: app.bytes, after: r.bytes })
+      const kind = app.kind !== before.kind ? app.kind : after.kind
+      write(plan, rel, { kind, bytes: r.bytes }, 'scaffold')
+      plan.scaffold.merged.push({
+        path: rel,
+        base: base.version,
+        diff: kitDiff(),
+        ...(r.lineCountOnly ? { lineCountOnly: r.lineCountOnly } : {}),
+      })
       continue
     }
     const written = after
     seen.get(rel).after = written.bytes
-    scaffold[rel] = hashOf(rel, nextNormalised(rel, written))
     // The release changed the kit's file, and rendered into this app it is still the same bytes
     // (a root `package.json` whose only change was the kit's version): nothing to write.
     if (sameBytes(written.bytes, app.bytes) && written.kind === app.kind) continue
     write(plan, rel, written, 'scaffold')
     plan.scaffold.replaced.push({ path: rel })
   }
-  planKitChecksMoves(plan, { root, base, target, scaffold })
-  const wasUntouched = rel => {
-    const app = readEntry(root, rel)
-    const appNorm = app && app.kind !== 'directory' ? normalised(rel, app) : null
-    return judgedKits.has(rel) || (appNorm != null && lock.scaffold?.[rel] === hashOf(rel, appNorm))
-  }
-  for (const rel of planTiersForm(plan, { root, target, kitManifest, pluginIds })) {
-    // The tool's entries are not the app's change: a file untouched before stays untouched.
-    const planned = plan.writes.find(w => w.path === rel)
-    if (plan.scaffold.replaced.some(r => r.path === rel) || wasUntouched(rel)) {
-      scaffold[rel] = hashOf(rel, nextNormalised(rel, { kind: 'file', bytes: planned.bytes }))
-    }
-  }
-  return scaffold
+  planKitChecksMoves(plan, { root, base, target })
+  planTiersForm(plan, { root, target, kitManifest, pluginIds })
 }
 
 /**
@@ -1159,6 +1306,8 @@ function planAnchoredEdits(plan, { root, base, target }) {
   })
   if (crossed.length === 0) return
   const written = rel => plan.writes.find(w => w.path === rel && w.kind !== 'delete')
+  // A scaffold file the plan merges: the edits are made on the merge, as on the app's own file.
+  const merged = new Set((plan.scaffold.merged ?? []).map(f => f.path))
   const textAfter = rel => {
     const w = written(rel)
     if (w) return w.bytes ? w.bytes.toString('utf8') : null
@@ -1172,11 +1321,12 @@ function planAnchoredEdits(plan, { root, base, target }) {
   for (const edit of crossed) {
     const files = []
     for (const rel of edit.files) {
-      if (written(rel) && !edited.has(rel)) {
+      if (written(rel) && !merged.has(rel) && !edited.has(rel)) {
         files.push({ path: rel, state: 'taken' })
         continue
       }
-      const entry = readEntry(root, rel)
+      const planned = merged.has(rel) ? written(rel) : null
+      const entry = planned ? { kind: planned.kind, bytes: planned.bytes } : readEntry(root, rel)
       if (!entry || entry.kind === 'directory' || entry.kind === 'symlink') {
         files.push({ path: rel, state: 'differs', why: 'the app has no such file' })
         continue
@@ -1203,7 +1353,9 @@ function planAnchoredEdits(plan, { root, base, target }) {
     })
   }
   for (const [rel, { text, kind }] of edited) {
-    write(plan, rel, { kind, bytes: Buffer.from(text, 'utf8') }, 'patched')
+    const planned = merged.has(rel) ? written(rel) : null
+    if (planned) planned.bytes = Buffer.from(text, 'utf8')
+    else write(plan, rel, { kind, bytes: Buffer.from(text, 'utf8') }, 'patched')
     // The kit's whole change to the file, made by the edits: nothing left to carry by hand.
     const before = readEntry(base.dir, rel)
     const after = readEntry(target.dir, rel)
@@ -1214,11 +1366,11 @@ function planAnchoredEdits(plan, { root, base, target }) {
       if (r.state === 'applied') kitText = r.text
     }
     if (kitText !== after.bytes.toString('utf8')) continue
-    for (const cls of ['changedByApp', 'ownSinceBirth']) {
+    for (const cls of ['changedByApp', 'suggestions', 'ownSinceBirth']) {
       const gone = plan.scaffold[cls].filter(f => f.path === rel)
       if (gone.length === 0) continue
       plan.scaffold[cls] = plan.scaffold[cls].filter(f => f.path !== rel)
-      const diffs = new Set(gone.map(f => f.diff))
+      const diffs = new Set(gone.flatMap(f => [f.diff, f.conflict].filter(Boolean)))
       plan.diffs = plan.diffs.filter(d => !diffs.has(d.path))
     }
   }
@@ -1230,10 +1382,9 @@ function planAnchoredEdits(plan, { root, base, target }) {
  * hold) are written into the app's `kit-checks.ts` under the check's key, the release's file when
  * this upgrade adds it, the app's otherwise. Recorded in `plan.kitChecks`; one it cannot read as
  * plain entries, a key the release does not know, or a `kit-checks.ts` with nowhere to write is
- * left for a person (`byHand`). The file then holds the app's entries, so the lock stops calling it
- * the kit's.
+ * left for a person (`byHand`). The file then holds the app's entries.
  */
-function planKitChecksMoves(plan, { root, base, target, scaffold }) {
+function planKitChecksMoves(plan, { root, base, target }) {
   const text = (dir, rel) => {
     const entry = readEntry(dir, rel)
     return entry && entry.kind !== 'directory' ? entry.bytes.toString('utf8') : null
@@ -1280,7 +1431,6 @@ function planKitChecksMoves(plan, { root, base, target, scaffold }) {
       { kind: 'file', bytes: Buffer.from(written.text, 'utf8') },
       'scaffold'
     )
-  delete scaffold[KIT_CHECKS_FILE]
   for (const m of moves) {
     plan.kitChecks.moved.push({
       from: m.from,
@@ -1303,10 +1453,13 @@ function planRunsCode(plan, seen) {
     ['replaced', s.replaced, 'replaced'],
     ['added', s.added, 'added'],
     ['removed', s.removed, 'removed'],
+    ['merged', s.merged ?? [], 'merged'],
+    ['suggestions', s.suggestions ?? [], 'leftAlone'],
     ['changedByApp', s.changedByApp, 'leftAlone'],
     ['ownSinceBirth', s.ownSinceBirth, 'leftAlone'],
     ['keptRemovedByKit', s.keptRemovedByKit, 'leftAlone'],
     ['appFileThere', s.appFileThere, 'leftAlone'],
+    ['takeKit', (plan.takeKit ?? []).filter(t => t.section === 'scaffold'), 'taken'],
   ]
   const text = bytes => (bytes == null ? null : Buffer.from(bytes).toString('utf8'))
   for (const [scaffold, files, change] of classes) {
@@ -1318,7 +1471,7 @@ function planRunsCode(plan, seen) {
         ...entry,
         change,
         scaffold,
-        diff: change === 'leftAlone' ? (f.diff ?? f.kit ?? null) : null,
+        diff: change === 'leftAlone' || change === 'merged' ? (f.diff ?? f.kit ?? null) : null,
       })
     }
   }
@@ -1399,18 +1552,28 @@ function planManifest(plan, { base, target, kitManifest, today }) {
       versions: `${base.version} → ${target.version}`,
     },
   ]
-  for (const key of RETIRED_KEYS) {
-    if (!(key in next) && !(`$${key}` in next)) continue
+  const drop = key => {
     delete next[key]
     delete next[`$${key}`]
+  }
+  for (const key of RETIRED_KEYS) {
+    if (!(key in next) && !(`$${key}` in next)) continue
+    drop(key)
     plan.manifestKeys.updated.push(key)
   }
   const A = base.treeManifest ?? {}
   const B = target.treeManifest ?? {}
+  // From 1.6.0 the kit's lists are a package file, `kit.json`: none is the app's to keep here.
+  const moved = target.listsInPackage ? MOVED_KEYS : []
   // The kit's own keys: the release's value where the app still holds the base's.
   for (const key of [...new Set([...Object.keys(A), ...Object.keys(B)])]) {
     const bare = key.startsWith('$') ? key.slice(1) : key
-    if (APP_KEYS.includes(bare) || KIT_ONLY_KEYS.includes(bare) || RETIRED_KEYS.includes(bare))
+    if (
+      APP_KEYS.includes(bare) ||
+      KIT_ONLY_KEYS.includes(bare) ||
+      RETIRED_KEYS.includes(bare) ||
+      moved.includes(bare)
+    )
       continue
     if (deepEqual(A[key], B[key])) continue
     if (!(key in next) && !(key in A)) {
@@ -1423,19 +1586,43 @@ function planManifest(plan, { base, target, kitManifest, today }) {
       plan.manifestKeys.updated.push(key)
     } else plan.manifestKeys.kept.push(key)
   }
+  // The moved lists leave the app's manifest, with their notes. One the app had changed from the
+  // base release's value is a `kit-list-edited` item: re-made in `kit.json`, or dropped.
+  for (const key of moved) {
+    if (key === 'surfaces') continue
+    if (!(key in next) && !(`$${key}` in next)) continue
+    if (key in next && !deepEqual(next[key], A[key])) {
+      plan.manifestKeys.edited.push({ key, app: next[key], base: A[key] ?? null })
+    }
+    drop(key)
+    plan.manifestKeys.moved.push(key)
+  }
   // Surfaces: the kit's examples and features, by id. A plugin the app installed is the app's.
-  const baseIds = new Set((A.surfaces ?? []).map(s => s.id))
+  const baseById = new Map((A.surfaces ?? []).map(s => [s.id, s]))
   const targetById = new Map((B.surfaces ?? []).map(s => [s.id, s]))
+  // The ids `kit.json` holds: the app's manifest no longer records them.
+  const listed = new Set(
+    (Array.isArray(target.kitLists?.surfaces) ? target.kitLists.surfaces : []).map(s => s.id)
+  )
   const surfaces = []
   for (const s of next.surfaces ?? []) {
+    if (listed.has(s.id)) {
+      const was = baseById.get(s.id)
+      if (was && !deepEqual(s, was)) {
+        plan.manifestKeys.edited.push({ key: `surfaces.${s.id}`, app: s, base: was })
+      }
+      continue
+    }
     if (targetById.has(s.id)) surfaces.push(targetById.get(s.id))
-    else if (!baseIds.has(s.id)) surfaces.push(s)
+    else if (!baseById.has(s.id)) surfaces.push(s)
   }
   // A surface new in the target arrives with its files, unless it is an example (examples reach a
   // fresh copy only: `removedSurfaces` adds none of its files). One the base had and the app no
-  // longer records is one the app removed: it does not come back.
+  // longer records is one the app removed: it does not come back. One `kit.json` lists arrives
+  // with that package file.
   for (const s of B.surfaces ?? []) {
-    if (surfaces.some(o => o.id === s.id) || baseIds.has(s.id) || s.kind === 'example') continue
+    if (listed.has(s.id)) continue
+    if (surfaces.some(o => o.id === s.id) || baseById.has(s.id) || s.kind === 'example') continue
     surfaces.push(s)
   }
   if (!deepEqual(surfaces, next.surfaces ?? [])) {
@@ -1447,7 +1634,7 @@ function planManifest(plan, { base, target, kitManifest, today }) {
 
 // ------------------------------------------------------------------ the report's other sections
 
-function planReport(plan, { root, base, target }) {
+function planReport(plan, { root, base, target, gates }) {
   // Dependencies: what each sealed package is tested with, before and after.
   for (const [id, pkg] of Object.entries(target.manifest.packages)) {
     const before = base.manifest.packages[id]?.dependencies ?? {}
@@ -1506,9 +1693,14 @@ function planReport(plan, { root, base, target }) {
       if (changed) plan.database.supplements.push({ path: rel })
     }
   }
-  // Export changes per package, from the release's ledger (`docs/ledger/<package>.json`).
+  // Export changes per package, from each release's ledger (`<ledger>/<package>.json`: in
+  // kit-tools from 1.6.0, `docs/ledger/` before).
+  const ledgerOf = new Map([base.dir, target.dir].map(dir => [dir, ledgerDirOf(dir)]))
   for (const id of Object.keys(target.manifest.packages).sort(byteOrder)) {
-    const rows = dir => readJsonAt(dir, `docs/ledger/${id}.json`)?.rows ?? null
+    const rows = dir => {
+      const at = ledgerOf.get(dir)
+      return at === null ? null : (readJsonAt(dir, `${at}/${id}.json`)?.rows ?? null)
+    }
     const before = rows(base.dir)
     const after = rows(target.dir)
     if (!before || !after) continue
@@ -1538,7 +1730,11 @@ function planReport(plan, { root, base, target }) {
       manual: data.manual === true,
       migrations: Array.isArray(data.migrations) ? data.migrations : [],
       howToApply,
-      steps: withAnchoredEdits(noteSteps(howToApply, taken), version, plan.anchoredEdits),
+      steps: withAnchoredEdits(
+        noteSteps(howToApply, taken, gates?.evaluate),
+        version,
+        plan.anchoredEdits
+      ),
       conflicts: inAppNames(sectionOf(parsed.body, '## Conflicts to expect') ?? '', target.names),
     })
     for (const m of Array.isArray(data.migrations) ? data.migrations : []) {
@@ -1546,6 +1742,83 @@ function planReport(plan, { root, base, target }) {
     }
   }
   plan.notes.sort((a, b) => compareVersions(a.version, b.version))
+  plan.porting = portingSummary(plan.notes)
+}
+
+/**
+ * The records an older release kept, retired by this upgrade (`plan.retired`): the lock is deleted
+ * (its `held` files were merged from their recorded bases in `planPackages`), and each plugin row's
+ * hash of the plugin's `release.json` is compared once with the file: one that differs, or a row
+ * whose plugin is no longer installed, is a warning (the row was the last record of it). A held
+ * file outside the kit's packages (an installed plugin's) is a warning too: `pnpm plugin upgrade`
+ * merges from the installed release, so the changes it missed are not offered again.
+ */
+function planRetired(plan, { root, legacy, pluginIds }) {
+  if (!legacy) return
+  plan.retired.lock = true
+  write(plan, LEGACY_LOCK_FILE, { kind: 'delete' }, 'retired')
+  for (const [pluginId, row] of Object.entries(legacy.plugins ?? {}).sort(([a], [b]) =>
+    byteOrder(a, b)
+  )) {
+    const id = pluginPackageId(pluginId)
+    const entry = readEntry(root, `${PACKAGES_DIR}/${id}/${PLUGIN_RELEASE_FILE}`)
+    const installed = pluginIds.includes(id) && entry && entry.kind !== 'directory'
+    const state = !installed
+      ? 'not-installed'
+      : row.manifest && hashBytes(entry.bytes) !== row.manifest
+        ? 'manifest-differs'
+        : 'matches'
+    plan.retired.plugins.push({ id: pluginId, package: id, version: row.version, state })
+    if (state === 'matches') continue
+    plan.packages.warnings.push({
+      id,
+      warning:
+        state === 'not-installed'
+          ? `${LEGACY_LOCK_FILE} has a row for plugin ${pluginId}${row.version ? ` ${row.version}` : ''}, which is not installed: the row goes with the lock`
+          : `${PACKAGES_DIR}/${id}/${PLUGIN_RELEASE_FILE} does not hash as ${LEGACY_LOCK_FILE} recorded it${row.version ? ` (plugin ${pluginId} ${row.version})` : ''}: the plugin's manifest was edited since, and the record goes with the lock. \`pnpm kit:verify\` checks the package against the manifest as it is now`,
+      details: [],
+    })
+  }
+  for (const h of plan.retired.held) {
+    if (h.kit || !h.package) continue
+    plan.packages.warnings.push({
+      id: h.package,
+      warning: `${h.path} was held at ${h.base} by an earlier \`pnpm plugin upgrade\`, and its record goes with ${LEGACY_LOCK_FILE}: the plugin's next upgrade merges it from the release installed now, so a change it missed since ${h.base} is not offered again. Compare it with that release's file before the next \`pnpm plugin upgrade\``,
+      details: [],
+    })
+  }
+}
+
+/**
+ * What the porting notes' steps came to, for the report: how many are items, done, left out, not
+ * applicable to this app (their condition false) or new in the release (`info`), the `info` steps
+ * themselves, and a warning per step whose condition could not be read (it is shown as an item).
+ */
+export function portingSummary(notes) {
+  const count = { items: 0, done: 0, none: 0, notApplicable: 0, info: 0 }
+  const newInRelease = []
+  const warnings = []
+  for (const n of notes) {
+    ;(n.steps ?? []).forEach((step, i) => {
+      if (step.state === 'todo') count.items++
+      else if (step.state === 'done') count.done++
+      else if (step.state === 'none') count.none++
+      else if (step.state === 'not-applicable') count.notApplicable++
+      else if (step.state === 'info') {
+        count.info++
+        newInRelease.push({ version: n.version, path: n.path, text: step.text })
+      }
+      if (step.warning) {
+        warnings.push({
+          version: n.version,
+          path: n.path,
+          step: i + 1,
+          warning: `${n.path} step ${i + 1}: its applies comment cannot be read (${step.warning}), so it is shown to every app`,
+        })
+      }
+    })
+  }
+  return { ...count, newInRelease, warnings }
 }
 
 /**
@@ -1598,25 +1871,54 @@ function asksNothing(text) {
 }
 
 /**
- * What this upgrade took whole: `(rel) => boolean` over a path a porting note names — a scaffold
- * file it replaced or added, or a kit package (or a file of one) it replaced, merged or added. A
- * file the app kept, anything else: not taken.
+ * What this upgrade made of a path a porting note names, `(rel) => state`:
+ *
+ * - `'written'`: the kit's file written whole: a scaffold file it replaced or added, a file a
+ *   step said to take (`resolve: take-kit`), a package file written (or deleted) as the release
+ *   has it;
+ * - `'kit'`: a file or folder of a kit package this upgrade took, none of whose files it merged
+ *   or kept: the kit's, as far as the plan tells (an app's edit to a file the release did not
+ *   change is not in the plan: a step gated `edited` on it is never done, `noteSteps`);
+ * - `'merged'`: a file merged three ways (scaffold or package), or a package folder holding one:
+ *   the release's change is in, and so is the app's edit;
+ * - `false`: anything else: a file the app kept (a conflict, a suggestion, one it changed that the
+ *   release removed), or a path the upgrade did not touch.
+ *
+ * Reads a plan or a report (`report.json` has no `writes`: its package files are `'kit'`).
  */
-function takenPaths(plan) {
-  const files = new Set([...plan.scaffold.replaced, ...plan.scaffold.added].map(f => f.path))
-  const pkgs = new Set([...plan.packages.swapped, ...plan.packages.added].map(p => p.id))
+export function takenPaths(plan) {
+  const s = plan.scaffold ?? {}
+  const p = plan.packages ?? {}
+  const pathsOf = xs => (xs ?? []).map(f => f.path)
+  const whole = new Set(
+    pathsOf([...(s.replaced ?? []), ...(s.added ?? []), ...(plan.takeKit ?? [])])
+  )
+  const mergedPkg = pathsOf(p.merged)
+  const merged = new Set([...pathsOf(s.merged), ...mergedPkg])
   // A package file the app kept (a conflict, or one it changed that the release removed): not
   // taken, nor is the package or folder that holds it.
-  const p = plan.packages
-  const kept = [...p.held, ...p.keptRemovedByKit, ...p.deletedByApp, ...p.appFileThere].map(
-    f => f.path
+  const kept = pathsOf([
+    ...(p.conflicts ?? []),
+    ...(p.keptRemovedByKit ?? []),
+    ...(p.deletedByApp ?? []),
+    ...(p.appFileThere ?? []),
+  ])
+  const written = new Set(
+    (plan.writes ?? [])
+      .filter(w => w.section === 'packages' && !merged.has(w.path) && !kept.includes(w.path))
+      .map(w => w.path)
   )
+  const pkgs = new Set([...(p.swapped ?? []), ...(p.added ?? [])].map(x => x.id))
+  const under = (list, clean) => list.some(k => k === clean || k.startsWith(`${clean}/`))
   return rel => {
     const clean = rel.replace(/\/+$/, '')
-    if (files.has(clean)) return true
-    if (kept.some(k => k === clean || k.startsWith(`${clean}/`))) return false
+    if (whole.has(clean)) return 'written'
+    if (merged.has(clean)) return 'merged'
+    if (under(kept, clean)) return false
+    if (written.has(clean)) return 'written'
     const m = clean.match(/^packages\/([^/]+)(?:\/|$)/)
-    return Boolean(m && pkgs.has(m[1]))
+    if (!m || !pkgs.has(m[1])) return false
+    return under(mergedPkg, clean) ? 'merged' : 'kit'
   }
 }
 
@@ -1643,12 +1945,15 @@ export function stepPaths(text) {
  * A note's "How to apply" as steps, each with what this upgrade makes of it:
  *
  * - `none`: the step asks for nothing ("Nothing is required"), or it only says to take what the
- *   upgrade took ("Take the kit packages (`packages/kit-core`)", every path it names taken);
- * - `done`: every path it names is a file this upgrade replaced or added whole, so the release's
- *   version, which already carries the change, is in place (`invite.ts`: pass …);
+ *   upgrade took ("Take the kit packages (`packages/kit-core`)", every path it names taken or
+ *   merged);
+ * - `done`: every path it names is the kit's file whole (`takenPaths`: `'written'` or `'kit'`),
+ *   so the release's version, which already carries the change, is in place (`invite.ts`: pass …).
+ *   Never for a path merged: the merged file still carries the app's edit, which is what a step
+ *   naming it is about;
  * - `todo`: anything else, a step naming no path among them.
  *
- * `taken(rel)` says whether the upgrade took a path whole. `[{ text, state, paths }]`.
+ * `taken(rel)` is what the upgrade made of a path (`takenPaths`). `[{ text, state, paths }]`.
  */
 /**
  * A step a written file cannot do, whatever files it names: one about a deployed system (deploy,
@@ -1667,31 +1972,294 @@ export function personStep(text) {
   return PERSON_STEP.some(re => re.test(prose))
 }
 
-export function noteSteps(howToApply, taken) {
-  const items = []
-  let current = null
-  for (const line of (howToApply ?? '').split('\n')) {
-    const marker = line.match(/^(?:\d+[.)]|[-*])\s+/)
-    if (marker) {
-      current = { lines: [line.slice(marker[0].length)] }
-      items.push(current)
-    } else if (current) current.lines.push(line)
-    else if (line.trim() !== '') {
-      current = { lines: [line.trim()] }
-      items.push(current)
-    }
-  }
-  return items.map(({ lines }) => {
-    const text = lines.join('\n').trimEnd()
+/**
+ * The steps' states, read with their conditions (`./step-conditions.mjs`): `evaluate(condition)`
+ * says whether one holds for this app. A step whose condition is false is `not-applicable`; one
+ * marked `info` is `info` (no item: the report lists it under "New in this release"); one whose
+ * condition holds is read as above, but the condition, not the prose, has said it is this app's,
+ * so `personStep` does not keep it a person's. `resolve: take-kit` makes it `todo` with the file
+ * (`takeKit`): the upgrade took the kit's file, and the step's text is what to do after. A step
+ * gated `edited <path>` is about the app's edit to that path: it is `done` (or `none`) only when
+ * the upgrade wrote the kit's file there whole (`'written'`); merged, kept, or a file the release
+ * did not change, the edit is still there and the step stays `todo`. A comment that cannot be
+ * read leaves the step `todo`, whatever its prose, with the reason (`warning`).
+ *
+ * `taken(rel)` is `takenPaths`'s answer; a boolean (`true`: the kit's file whole) is read too.
+ */
+export function noteSteps(howToApply, taken, evaluate = () => true) {
+  return stepTexts(howToApply).map(raw => {
+    const { text, condition, error } = splitStepCondition(raw)
     const paths = stepPaths(text)
+    if (error) return { text, state: 'todo', paths, warning: error }
+    if (condition?.kind === 'info') return { text, state: 'info', paths, applies: condition.source }
+    if (condition && !evaluate(condition)) {
+      return { text, state: 'not-applicable', paths, applies: condition.source }
+    }
+    const applies = condition ? { applies: condition.source } : {}
+    if (condition?.resolve === 'take-kit') {
+      return {
+        text,
+        state: asksNothing(text) ? 'none' : 'todo',
+        paths,
+        ...applies,
+        takeKit: condition.path,
+      }
+    }
+    const stateOf = rel => {
+      const v = taken(rel)
+      return v === true ? 'written' : v
+    }
+    const states = paths.map(stateOf)
+    // The app's edit the condition names is gone only where the kit's file was written over it.
+    const editGone = condition?.kind !== 'edited' || stateOf(condition.path) === 'written'
     let state = 'todo'
     if (asksNothing(text)) state = 'none'
-    else if (paths.length > 0 && paths.every(taken)) {
-      state = /^take\b/i.test(text.trim()) ? 'none' : personStep(text) ? 'todo' : 'done'
+    else if (paths.length > 0 && states.every(Boolean) && editGone) {
+      const whole = states.every(x => x === 'written' || x === 'kit')
+      state = /^take\b/i.test(text.trim())
+        ? 'none'
+        : !whole || (!condition && personStep(text))
+          ? 'todo'
+          : 'done'
     }
-    return { text, state, paths }
+    return { text, state, paths, ...applies }
   })
 }
+
+// ------------------------------------------------------------------ gated steps
+
+/**
+ * What a `grep` or `absent` condition never reads: installed dependencies, the upgrade's own
+ * folder, the porting notes (which would match their own text), the lockfile, build output and
+ * the migrations' generated snapshots. The kit's packages and scaffold are read, but `grep` counts
+ * only the matches the app wrote into them (`gateNotes`); plugin packages are the app's: it
+ * installed them, and a call they make is one a step may name.
+ */
+export const NOT_OWN_CODE = Object.freeze([
+  'node_modules/**',
+  '**/node_modules/**',
+  '.git/**',
+  '.upgrade/**',
+  'docs/upgrades/**',
+  'pnpm-lock.yaml',
+  '**/dist/**',
+  '**/.wrangler/**',
+  'coverage/**',
+  `${MIGRATIONS_DIR}/meta/**`,
+])
+/** A file a `grep` reads no further than: past it, a file is not hand-written code. */
+const GREP_MAX_BYTES = 1 << 20
+
+/**
+ * The app's files a `grep` or `absent` condition reads: what git lists in the work tree (tracked,
+ * and new files it does not ignore), or every file under `root` when it is no work tree; less
+ * `NOT_OWN_CODE`. Sorted.
+ */
+export function ownCodeFiles(root) {
+  let files = null
+  const r = spawnSync(
+    'git',
+    ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', '.'],
+    { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }
+  )
+  if (r.status === 0 && existsSync(path.join(root, '.git'))) {
+    files = [...new Set(r.stdout.split('\0').filter(Boolean))]
+  } else {
+    files = []
+    const walk = rel => {
+      let entries
+      try {
+        entries = readdirSync(path.join(root, rel), { withFileTypes: true })
+      } catch {
+        return
+      }
+      for (const e of entries) {
+        const r2 = rel ? `${rel}/${e.name}` : e.name
+        if (e.isDirectory()) {
+          if (!['.git', 'node_modules', '.upgrade'].includes(e.name)) walk(r2)
+        } else if (e.isFile()) files.push(r2)
+      }
+    }
+    walk('')
+  }
+  return files.filter(rel => !matchesAny(rel, NOT_OWN_CODE)).sort(byteOrder)
+}
+
+/**
+ * The porting notes this upgrade crosses, each step's condition evaluated against the app once:
+ * `{ evaluate, takeKit }`. `evaluate(condition)` is the memoised answer `noteSteps` reads;
+ * `takeKit` maps each file a step whose condition holds says to take whole (`resolve: take-kit`)
+ * to that step's release and note, for `planPackages` and `planScaffold`, which take it instead of
+ * merging or leaving it.
+ *
+ * `edited <path>` reads only the files the BASE RELEASE shipped the app (a kit package file its
+ * manifest lists, a scaffold file that is not kit-only): one is edited when the app's differs from
+ * the base release's (a package file byte for byte, a scaffold file rendered into the app's names,
+ * as `planScaffold` judges a scaffold file the kit's) or the app deleted it. A file the base
+ * release did not ship (the app's own, or one new in a later release) is never edited, and neither
+ * is one the app lacks because it removed the example or feature that owns it (`pnpm examples
+ * remove`: the base's surface whose anchor the app no longer has). A folder (`<path>/`) is edited
+ * when any such file under it is.
+ *
+ * `grep <glob> <regex>` reads the app's own code (`ownCodeFiles`) and counts only what the app
+ * wrote: every match in a file the base release did not ship, and in one it shipped, a match the
+ * base release's file (rendered as above) does not have as often. Untouched kit scaffold never
+ * makes a `grep` true. `absent <glob> <regex>` is true when no file under `<glob>` that the app
+ * has (the same list, its whole text, kit scaffold included) matches.
+ */
+function gateNotes({ root, base, target, format }) {
+  const notes = notesInRange(base, target).map(n => ({
+    ...n,
+    steps: stepTexts(
+      inAppNames(sectionOf(n.parsed.body, '## How to apply') ?? '', target.names)
+    ).map(raw => splitStepCondition(raw)),
+  }))
+  const conditions = notes.flatMap(n => n.steps.map(s => s.condition).filter(Boolean))
+  const scaffold = scaffoldOf(base)
+  const packageOf = rel => {
+    const m = rel.match(/^packages\/([^/]+)\/(.+)$/)
+    return m && base.manifest.packages[m[1]] ? { id: m[1], file: m[2] } : null
+  }
+  /** The base release shipped this file to the app. */
+  const shipped = rel => {
+    const pkg = packageOf(rel)
+    if (pkg) return pkg.file in (base.manifest.packages[pkg.id].files ?? {})
+    return scaffold.has(rel)
+  }
+  // The base's examples and features the app removed: their files are gone by the kit's removal.
+  const removed = (base.treeManifest?.surfaces ?? [])
+    .filter(s => typeof s.anchor === 'string' && !existsSync(path.join(root, s.anchor)))
+    .map(s => (Array.isArray(s.paths) ? s.paths : []))
+  const removedByKit = rel => removed.some(globs => matchesAny(rel, globs))
+  const filesOf = p =>
+    p.endsWith('/') ? base.files.filter(f => f.startsWith(p) && shipped(f)) : [p]
+
+  // The base release's file in the app's names, for every file a condition compares: the scaffold
+  // ones rendered (and formatted) in one batch.
+  const baseCache = new Map()
+  const prepareBase = rels => {
+    const toRender = new Map()
+    for (const rel of rels) {
+      if (baseCache.has(rel)) continue
+      const pkg = packageOf(rel)
+      if (!shipped(rel)) baseCache.set(rel, null)
+      else if (pkg) {
+        baseCache.set(rel, releaseEntry(base, base.manifest.packages[pkg.id].files, rel, pkg.file))
+      } else {
+        const entry = readEntry(base.dir, rel)
+        if (entry && readEntry(root, rel)) toRender.set(rel, entry)
+        else baseCache.set(rel, entry)
+      }
+    }
+    for (const [rel, entry] of renderAll(toRender, base, format, 'gate')) baseCache.set(rel, entry)
+  }
+  const baseText = rel => {
+    const entry = baseCache.get(rel)
+    if (!entry || entry.kind === 'symlink' || isBinary(entry.bytes)) return null
+    const text = entry.bytes.toString('utf8')
+    return !packageOf(rel) && TIERS_FILES.includes(rel)
+      ? tiersForm(rel, text, base.dir, base.tiers)
+      : text
+  }
+
+  // `edited`: every base file each one names, judged in one batch.
+  const wanted = new Set(conditions.filter(c => c.kind === 'edited').flatMap(c => filesOf(c.path)))
+  prepareBase(wanted)
+  const editedFile = new Map()
+  for (const rel of wanted) {
+    const app = readEntry(root, rel)
+    const appFile = app && app.kind !== 'directory' ? app : null
+    const kit = baseCache.get(rel) ?? null
+    let edited
+    if (!shipped(rel) || !kit) edited = false
+    else if (!appFile) edited = !removedByKit(rel)
+    else {
+      const appBytes =
+        !packageOf(rel) && TIERS_FILES.includes(rel)
+          ? Buffer.from(
+              tiersForm(rel, appFile.bytes.toString('utf8'), base.dir, base.tiers),
+              'utf8'
+            )
+          : appFile.bytes
+      edited = !sameBytes(kit.bytes, appBytes)
+    }
+    editedFile.set(rel, edited)
+  }
+
+  // `grep` and `absent`: the app's text of each file under the glob, read once.
+  let own = null
+  const appText = new Map()
+  const textOf = rel => {
+    if (!appText.has(rel)) {
+      const entry = readEntry(root, rel)
+      const ok =
+        entry &&
+        entry.kind !== 'symlink' &&
+        entry.kind !== 'directory' &&
+        entry.bytes.length <= GREP_MAX_BYTES &&
+        !isBinary(entry.bytes)
+      appText.set(rel, ok ? entry.bytes.toString('utf8') : null)
+    }
+    return appText.get(rel)
+  }
+  const matchesIn = (glob, regex) => {
+    own ??= ownCodeFiles(root)
+    const re = new RegExp(regex, 'm')
+    return own.filter(rel => {
+      if (!matchesAny(rel, [glob])) return false
+      const text = textOf(rel)
+      return text !== null && re.test(text)
+    })
+  }
+  const count = (text, regex) => {
+    const out = new Map()
+    for (const m of text.matchAll(new RegExp(regex, 'gm'))) out.set(m[0], (out.get(m[0]) ?? 0) + 1)
+    return out
+  }
+  /** The app wrote a match: in a file of its own, or one the base file lacks (or has fewer of). */
+  const appWroteMatch = (rel, regex) => {
+    if (!shipped(rel)) return true
+    const before = baseText(rel)
+    if (before === null) return true
+    const theirs = count(before, regex)
+    for (const [m, n] of count(textOf(rel), regex)) if (n > (theirs.get(m) ?? 0)) return true
+    return false
+  }
+  // Every shipped file a `grep` matches is compared with the base's: rendered in one batch.
+  const grepHits = new Map()
+  for (const c of conditions) {
+    if (c.kind !== 'grep' || grepHits.has(c.source)) continue
+    grepHits.set(c.source, matchesIn(c.glob, c.regex))
+  }
+  prepareBase(new Set([...grepHits.values()].flat().filter(shipped)))
+
+  const answers = new Map()
+  const evaluate = c => {
+    if (!answers.has(c.source)) {
+      let v
+      if (c.kind === 'always' || c.kind === 'info') v = true
+      else if (c.kind === 'exists') v = existsSync(path.join(root, c.path.replace(/\/+$/, '')))
+      else if (c.kind === 'edited') v = filesOf(c.path).some(f => editedFile.get(f) === true)
+      else if (c.kind === 'absent') v = matchesIn(c.glob, c.regex).length === 0
+      else v = (grepHits.get(c.source) ?? []).some(rel => appWroteMatch(rel, c.regex))
+      answers.set(c.source, v)
+    }
+    return answers.get(c.source)
+  }
+  const takeKit = new Map()
+  for (const n of notes) {
+    for (const s of n.steps) {
+      if (s.condition?.resolve !== 'take-kit' || !evaluate(s.condition)) continue
+      if (!takeKit.has(s.condition.path)) {
+        takeKit.set(s.condition.path, { version: n.version, note: n.path })
+      }
+    }
+  }
+  return { evaluate, takeKit }
+}
+
+/** Where the upgrade saves the app's version of a file it took whole, under the report's folder. */
+export const RELEASED_EDITS_DIR = 'released-edits'
 
 /**
  * A note's steps with each one an anchored edit settled marked done (`by: 'edit'`), and each one
@@ -1715,21 +2283,26 @@ export function withAnchoredEdits(steps, version, edits = []) {
 
 /**
  * The kit packages the upgrade merged a release into where the app had edited them (a file merged,
- * held, kept against the release's removal, or the app's own file where the release adds one),
+ * conflicted, kept against the release's removal, or the app's own file where the release adds one),
  * sorted: each one's own tests are for `/rf-upgrade` to run (`pnpm test --kit <id>`), since an
  * app's gate never collects them (`../gate/test-tiers.mjs`).
  */
 export function packagesToTest(plan) {
   const p = plan.packages
   const removed = new Set((p.removed ?? []).map(r => r.id))
-  const ids = [...p.merged, ...p.held, ...p.keptRemovedByKit, ...p.appFileThere].map(f => f.id)
+  const ids = [...p.merged, ...p.conflicts, ...p.keptRemovedByKit, ...p.appFileThere].map(f => f.id)
   return [...new Set(ids)].filter(id => id && !removed.has(id)).sort(byteOrder)
 }
 
+/** Said of every file kept as the app's against a conflict: nothing brings the change back. */
+export const CONFLICT_KEPT_NOTE =
+  "the app's file was kept as it is; the kit's side is beside the report. Take what you want of it now: nothing records this file, so the next upgrade merges from this release and does not offer the change again"
+
 /**
- * What the upgrade leaves for a person or an agent, in order: the package files it held (a
- * conflict) and those held before it that stay held (`held-base-missing` for one whose release
- * cannot be read, so it was not merged), then the installed plugins that do not fit the release,
+ * What the upgrade leaves for a person or an agent, in order: the package files whose merge
+ * conflicted (`conflict`: written with its markers, resolved before the gate, since `kit:verify`
+ * fails on a marker; `conflict-kept`: the app's file kept, the kit's side beside the report, and
+ * the change not offered again), then the installed plugins that do not fit the release,
  * then the generated migration's destructive statements, its statements to read
  * (`migration-review`), a question `drizzle-kit generate` stopped on, and a `format` step that
  * failed (filled by `--apply`), then every other package file it kept, then the scaffold files it
@@ -1759,38 +2332,25 @@ export function planItems(plan) {
     })
   }
   const p = plan.packages
-  const conflicts = new Set(p.held.map(c => c.path))
-  for (const c of p.held) {
+  for (const c of p.conflicts.filter(x => x.kind === 'conflict')) {
     items.push({
       kind: 'conflict',
       files: [c.path],
       base: c.base,
-      why: c.why,
-      conflict: c.conflict,
+      why: `${c.why}: the file is written with conflict markers (\`<<<<<<< this app\` … \`>>>>>>> release ${plan.to}\`, merged from release ${c.base}); resolve them, keeping the app's lines and taking the release's. \`kit:verify\` (the gate's first step) fails until no marker is left`,
       diff: c.diff,
-      ...(c.heldSince ? { heldSince: c.heldSince } : {}),
     })
   }
-  const baseMissing = new Map((p.heldBaseMissing ?? []).map(m => [m.path, m]))
-  for (const [rel, record] of Object.entries(plan.held ?? {})) {
-    if (conflicts.has(rel)) continue
-    const missing = baseMissing.get(rel)
-    if (missing) {
-      // Not merged: the release it is held at cannot be read, so nothing it missed is lost.
-      items.push({
-        kind: 'held-base-missing',
-        files: [rel],
-        base: record.base,
-        reason: record.reason ?? '',
-        error: missing.error,
-        ways: [
-          `make release ${record.base} readable (fetch its tag into the kit repository the upgrade reads, or pass \`--repo\` a clone that has it) and run the upgrade again: the file is then merged from ${record.base}`,
-          `or merge it by hand: ${record.base}'s file against this release's, into the app's; then remove its record from \`.rocketflare.lock.json\` \`held\``,
-        ],
-      })
-      continue
-    }
-    items.push({ kind: 'held', files: [rel], base: record.base, reason: record.reason ?? '' })
+  for (const c of p.conflicts.filter(x => x.kind === 'conflict-kept')) {
+    items.push({
+      kind: 'conflict-kept',
+      files: [c.path],
+      base: c.base,
+      why: `${c.why}: ${CONFLICT_KEPT_NOTE}`,
+      diff: c.diff,
+      ...(c.conflict ? { conflict: c.conflict } : {}),
+      ...(c.kit ? { kit: c.kit } : {}),
+    })
   }
   for (const x of plan.plugins ?? []) {
     if (x.status !== 'incompatible' && x.status !== 'cannot-compare') continue
@@ -1827,6 +2387,15 @@ export function planItems(plan) {
   for (const q of plan.database.prompts ?? []) {
     items.push({ kind: 'migration-prompt', files: [MIGRATIONS_DIR], question: q })
   }
+  if (plan.deferredCommands) {
+    items.push({
+      kind: 'commands-deferred',
+      files: plan.deferredCommands.conflicted,
+      commands: plan.deferredCommands.commands,
+      command: plan.deferredCommands.command,
+      why: 'these commands parse the sources, which the conflict markers break, so the upgrade did not run them: once no marker is left, run `command`, then read a new migration it writes as the report says, before the gate',
+    })
+  }
   if (plan.formatFailed) {
     items.push({
       kind: 'format-failed',
@@ -1859,8 +2428,17 @@ export function planItems(plan) {
     })
   }
   const s = plan.scaffold
+  for (const f of s.suggestions ?? []) {
+    items.push({
+      kind: 'scaffold-suggestion',
+      files: [f.path],
+      base: f.base,
+      diff: f.diff,
+      ...(f.conflict ? { conflict: f.conflict } : {}),
+      why: `${f.why}: the app's file is as it was, and the kit's change is a suggestion (its diff${f.conflict ? ', and the merge with its markers' : ''} beside the report). Carry over what applies by hand; nothing records the file, so the next upgrade merges from this release and does not offer the change again`,
+    })
+  }
   for (const [cls, kind] of [
-    ['changedByApp', 'scaffold-changed-by-app'],
     ['ownSinceBirth', 'scaffold-own-since-birth'],
     ['keptRemovedByKit', 'scaffold-kept-removed-by-kit'],
     ['deletedByApp', 'scaffold-deleted-by-app'],
@@ -1876,14 +2454,28 @@ export function planItems(plan) {
       })
     }
   }
+  for (const e of plan.manifestKeys?.edited ?? []) {
+    items.push({
+      kind: 'kit-list-edited',
+      files: [KIT_MANIFEST, KIT_LISTS_FILE],
+      key: e.key,
+      app: e.app,
+      base: e.base,
+      why: `the app had changed \`${e.key}\`, which is now in ${KIT_LISTS_FILE}: re-make it there (a package edit) or drop it. The upgrade removed it from ${KIT_MANIFEST}; \`app\` is the value the app had`,
+    })
+  }
   for (const n of plan.notes) {
     for (const step of (n.steps ?? []).filter(x => x.state === 'todo')) {
+      const taken = step.takeKit ? (plan.takeKit ?? []).find(t => t.path === step.takeKit) : null
       items.push({
         kind: 'porting-note',
-        files: [n.path],
+        files: taken ? [n.path, taken.path] : [n.path],
         version: n.version,
         step: step.text,
         ...(step.left ? { left: step.left } : {}),
+        ...(step.warning ? { warning: step.warning } : {}),
+        // The upgrade took this file whole; the app's version is `saved`, under the report's folder.
+        ...(taken ? { takeKit: taken.path, saved: taken.saved } : {}),
       })
     }
   }
@@ -1906,6 +2498,12 @@ export function planItems(plan) {
  * upgrade is done when the items it leaves are settled and the gate passes, which is the agent's
  * work (`/rf-upgrade`), not the tool's.
  */
+/**
+ * The commands `--apply` runs after writing the files, in order. One marked `readsSources` parses
+ * the app's TypeScript (a generator over the packages' sources, drizzle-kit over the schema): while
+ * a file the upgrade wrote with conflict markers is unresolved it cannot run, so `--apply` defers
+ * it (a `commands-deferred` item) and runs the rest.
+ */
 export function upgradeCommands(plan) {
   const name = `kit-${plan.to.replaceAll('.', '-')}`
   const formatted = formattedAfterInstall(plan)
@@ -1921,17 +2519,18 @@ export function upgradeCommands(plan) {
           {
             id: 'format',
             // Run in-process (`internal`); the command is what a person runs to finish it:
-            // Biome over these files, then their lock hashes taken again.
+            // Biome over these files.
             cmd: 'node',
             args: ['packages/kit-tools/bin/upgrade.mjs', '--format-written', ...formatted],
             files: formatted,
             internal: true,
-            why: `the ${formatted.length} scaffold file${formatted.length === 1 ? '' : 's'} the upgrade wrote, formatted by the Biome and biome.json the install left (the release's), and recorded in the lock as formatted`,
+            why: `the ${formatted.length} scaffold file${formatted.length === 1 ? '' : 's'} the upgrade wrote, formatted by the Biome and biome.json the install left (the release's)`,
           },
         ]
       : []),
     {
       id: 'plugin-api-doc',
+      readsSources: true,
       cmd: 'node',
       args: ['packages/kit-tools/bin/plugin-api-doc.mjs'],
       why: 'the plugin API reference',
@@ -1939,6 +2538,7 @@ export function upgradeCommands(plan) {
     },
     {
       id: 'unit-doors',
+      readsSources: true,
       cmd: 'node',
       args: ['packages/kit-tools/bin/unit-doors.mjs'],
       why: "the units' public functions",
@@ -1953,6 +2553,7 @@ export function upgradeCommands(plan) {
     },
     {
       id: 'db-generate',
+      readsSources: true,
       cmd: 'pnpm',
       args: ['--filter', './apps/web', 'exec', 'drizzle-kit', 'generate', '--name', name],
       capture: true,
@@ -1972,14 +2573,17 @@ const FORMATTED = /\.(?:[cm]?[jt]sx?|jsonc?|css|graphql|gql)$/
 
 /**
  * The scaffold files the plan writes that the release's Biome formats after the install: each
- * text file replaced or added, but the tiers files and the workspace file, whose lock hash is
- * taken of a normalised form (`planScaffold`) and which the release writes as it formats them.
+ * text file replaced or added, but the tiers files and the workspace file, which are compared in
+ * a normalised form (`planScaffold`) and which the release writes as it formats them, and never a
+ * file merged with the app's edits (the app's own lines keep the form the app gave them).
  */
 function formattedAfterInstall(plan) {
+  const merged = new Set((plan.scaffold?.merged ?? []).map(f => f.path))
   return (plan.writes ?? [])
     .filter(
       w =>
         (w.section === 'scaffold' || w.section === 'patched') &&
+        !merged.has(w.path) &&
         (w.kind === 'file' || w.kind === 'exec') &&
         FORMATTED.test(w.path) &&
         !TIERS_FILES.includes(w.path) &&

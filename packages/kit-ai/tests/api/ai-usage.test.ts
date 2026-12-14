@@ -4,6 +4,7 @@
  * tenant-scoped, and validates the range.
  */
 
+import { aiUsage } from '@kit-app/db/schema'
 import { aiUsageSummarySchema } from '@rocketflare/kit-contracts/ai/usage'
 import { FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
 import {
@@ -16,7 +17,6 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { describe, expect, it } from 'vitest'
-import { aiUsage } from '@/db/schema'
 import { tapUsage } from '../../src/models/usage-tap'
 import { recordUsage, summarizeUsage } from '../../src/spend/usage'
 

@@ -1251,8 +1251,9 @@ describe('replant next: the public form of a kit-internal name', () => {
   it('points every entry at rows the 1.x ledger has as public', () => {
     const root = path.resolve(import.meta.dirname, '../../../..')
     const rows: Record<string, { tier: string }> = {}
-    for (const f of readdirSync(path.join(root, 'docs/ledger')).filter(f => f.startsWith('kit-')))
-      Object.assign(rows, JSON.parse(readFileSync(path.join(root, 'docs/ledger', f), 'utf8')).rows)
+    const ledger = path.join(root, 'packages/kit-tools/ledger')
+    for (const f of readdirSync(ledger).filter(f => f.startsWith('kit-')))
+      Object.assign(rows, JSON.parse(readFileSync(path.join(ledger, f), 'utf8')).rows)
     for (const e of PUBLIC_FORMS)
       for (const key of e.ledger) expect(rows[key]?.tier, `${e.id}: ${key}`).toBe('public')
   })

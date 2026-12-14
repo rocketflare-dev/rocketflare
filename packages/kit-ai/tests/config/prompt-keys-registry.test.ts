@@ -5,8 +5,8 @@
  * checked by `pnpm typecheck`.
  */
 
+import type { CONTRACT_UNITS } from '@kit-app/shared/units'
 import type { DeclaredBy } from '@rocketflare/kit-contracts/registry/units'
-import type { CONTRACT_UNITS } from '@rocketflare/shared/units'
 import { describe, expectTypeOf, it } from 'vitest'
 import type { CORE_PROMPT_REGISTRY, RegistryPromptKey } from '../../src/prompts/internal/registry'
 

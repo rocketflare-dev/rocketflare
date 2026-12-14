@@ -30,6 +30,13 @@ export const SNAKE: string
 export const DOMAIN: string
 export const EXTRA_FILES: number
 export const DIVERGENCES: readonly Divergence[]
+/** A check over the finished copy, before its gate: no problem is a pass. */
+export interface RecipeCheck {
+  id: string
+  reason: string
+  run(copyRoot: string, options: { workDir: string }): { problems: string[]; lines: string[] }
+}
+export const CHECKS: readonly RecipeCheck[]
 export function recipeContext(
   root: string,
   options?: { env?: NodeJS.ProcessEnv; log?: string }

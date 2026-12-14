@@ -11,6 +11,10 @@
  * The OAuth/OIDC callback's case lives in `auth-oidc.test.ts`, beside the fake issuer.
  */
 
+import { type AppConfig, loadConfig } from '@kit-app/config'
+import { magicLinkTokens, oauthProviders, users } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
+import { ssoDecisionFor } from '@kit-app/units/sso'
 import {
   createTestEnv,
   type TestEnv,
@@ -22,10 +26,6 @@ import { testDatabaseMiddleware, testHost } from '@rocketflare/kit-testkit/fixtu
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { type AppConfig, loadConfig } from '@/config'
-import { magicLinkTokens, oauthProviders, users } from '@/db/schema'
-import { kit } from '@/kit'
-import { ssoDecisionFor } from '@/units/sso'
 import type { Database } from '../../src/db/client'
 import { configMiddleware } from '../../src/http/middleware/config'
 import { contractsMiddleware } from '../../src/http/middleware/contracts'
@@ -69,7 +69,7 @@ const SSO_FIXTURES = vi.hoisted(() => [
   },
 ])
 
-vi.mock('@/units/sso', async () => {
+vi.mock('@kit-app/units/sso', async () => {
   const { evaluateSsoPolicyForAll } = await import('../../src/identity/sign-in/sso-policy')
   return {
     ssoDecisionFor: (db: any, cfg: any, emails: any, logger: any) =>

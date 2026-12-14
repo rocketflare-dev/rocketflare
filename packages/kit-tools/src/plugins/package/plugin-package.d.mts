@@ -1,5 +1,4 @@
 /** Types for `plugin-package.mjs`: a plugin that is a sealed package, added, upgraded, removed. */
-import type { HeldBaseReader, HeldBaseResult } from '../../upgrade/package-merge.mjs'
 import type { ModuleImport } from '../internal/surface.mjs'
 
 export const PACKAGE_PLUGIN_MANIFEST: string
@@ -116,9 +115,6 @@ export interface PackagePlan {
   declarations: string[]
   commands: { id: string; cmd: string; args: string[] }[]
   surface?: Record<string, unknown>
-  lockRow?: Record<string, unknown>
-  /** An upgrade's held files for this package as the lock will record them. */
-  held?: Record<string, { base: string; reason: string }> | null
 }
 export interface ApiVerdict {
   refuse: string[]
@@ -141,7 +137,7 @@ export function planPackageAdd(input: {
 export function installedPackage(
   root: string,
   id: string
-): (PackageRelease & { row: any }) | { error: string }
+): PackageRelease | { error: string }
 export function planPackageUpgrade(input: {
   root: string
   id: string
@@ -160,19 +156,14 @@ export function planPackageUpgrade(input: {
   rehearsal?: string | null
   /** Scratch space for the three-way merges (a temporary folder by default). */
   scratch?: string
-  heldBase?: HeldBaseReader
   installedIds?: readonly string[]
 }): PackagePlan
-export function heldReleaseEntry(
-  release: PackageRelease | null | undefined,
-  id: string,
-  version: string,
-  rel: string
-): HeldBaseResult
 export function planPackageRemove(input: {
   root: string
   id: string
   surface: any
+  /** The app's names, to render the scaffold as born (null in the kit repository). */
+  names?: any
   format: Formatter
   force?: boolean
   kitManifest?: any

@@ -3,6 +3,8 @@
  * role `countsAsMember` there — the kit's support does not, an added role does unless the app says
  * otherwise — and a stored role the matrix no longer holds still counts, as it always did.
  */
+
+import { tenantUsers } from '@kit-app/db/schema'
 import { buildRoleContracts } from '@rocketflare/kit-contracts/registry/roles'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
@@ -13,7 +15,6 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { tenantUsers } from '@/db/schema'
 import { getAdminTenantAs } from '../../src/admin/admin-console'
 import { getAdminTenant } from '../../src/admin/internal/admin'
 import { buildAbility, kitRoles, withAppRoles } from '../../src/permissions/internal'

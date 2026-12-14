@@ -4,10 +4,11 @@
  * `tenants` and `users`. A unit's `.references()` to them must point at the very table objects the
  * app's schema holds, so drizzle-kit generates the same constraint it would for a kit table.
  */
+
+import * as appSchema from '@kit-app/db/schema'
 import { agentRuns, files, tenantRef, tenants } from '@rocketflare/kit-sdk/schema-symbols'
 import { getTableConfig, pgTable, uuid } from 'drizzle-orm/pg-core'
 import { describe, expect, it } from 'vitest'
-import * as appSchema from '@/db/schema'
 
 /** A domain's table, as a domain writes it: both FKs `ON DELETE SET NULL`. */
 const invoiceReads = pgTable('invoices_reads', {

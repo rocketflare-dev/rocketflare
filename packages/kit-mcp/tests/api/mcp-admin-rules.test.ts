@@ -13,6 +13,9 @@
  * - a settings change records one activity row per change through the caller's `defer`.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { activityEvents, groups, groupTypes, mcpToolCalls } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import type { Database } from '@rocketflare/kit-core/db/client'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
@@ -29,9 +32,6 @@ import { connectMcp, mcpTestEnv } from '@rocketflare/kit-testkit/fixtures/mcp'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { activityEvents, groups, groupTypes, mcpToolCalls } from '@/db/schema'
-import { kit } from '@/kit'
 import {
   getMcpSettingsAs,
   listMcpToolCallsAs,

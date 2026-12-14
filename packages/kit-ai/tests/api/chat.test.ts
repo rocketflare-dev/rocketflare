@@ -13,6 +13,7 @@
  */
 
 import { decode as decodeProto } from '@ag-ui/proto'
+import { aiUsage } from '@kit-app/db/schema'
 import { chatRunResultSchema, KIT_CUSTOM_EVENTS } from '@rocketflare/kit-contracts/ai/agui'
 import {
   conversationSchema,
@@ -38,7 +39,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { aiUsage } from '@/db/schema'
 import { AiError, AiNotConfiguredError } from '../../src/models/internal/errors'
 import { overrideResolveChatForTests } from '../../src/models/internal/resolve'
 import type { ChatParams } from '../../src/models/types'

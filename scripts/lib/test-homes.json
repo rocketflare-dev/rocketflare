@@ -2425,10 +2425,10 @@
   },
   {
     "from": "apps/web/tests/config/guidance-split.test.ts",
-    "to": "packages/kit-tools/tests/config/guard-guidance-paths.test.ts",
-    "home": "kit-tools",
-    "kind": "unit",
-    "rule": "subject",
+    "to": "apps/web/tests/kit-only/kit-tools/guard-guidance-paths.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
     "reason": "the guard's guidance rules match the manifest's guidance record"
   },
   {
@@ -2489,10 +2489,10 @@
   },
   {
     "from": "apps/web/tests/config/kit-manifest.test.ts",
-    "to": "packages/kit-tools/tests/config/checkout-manifest.test.ts",
-    "home": "kit-tools",
-    "kind": "unit",
-    "rule": "subject",
+    "to": "apps/web/tests/kit-only/kit-tools/checkout-manifest.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
     "reason": "the checkout's `.rocketflare.json` against kit-tools' rules"
   },
   {

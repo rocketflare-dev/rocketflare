@@ -1,11 +1,13 @@
-/** The containment rule shared by `plugin.mjs` and `upgrade.mjs`. */
+/**
+ * The containment rule shared by `plugin.mjs` and `upgrade.mjs`. That the plugin surfaces this
+ * checkout records pass it is kit-only: `apps/web/tests/kit-only/kit-tools/repo-paths.test.ts`.
+ */
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { manifestPathProblems } from '../../src/plugins/internal/plugin-lib.mjs'
 import { makeWriter } from '../../src/repository/git-lib.mjs'
-import { pluginSurfaces, readManifest } from '../../src/repository/internal/manifest.mjs'
 import {
   containedPath,
   repoPathProblem,
@@ -98,12 +100,5 @@ describe('manifestPathProblems', () => {
     expect(fields({ coreEdits: [{ file: '../x', after: 'x', lines: [] }] })).toEqual(['coreEdits'])
     expect(fields({ coreEdits: [{ after: 'x', lines: [] }] })).toEqual(['coreEdits'])
     expect(fields({ dependencies: { '../x': {} } })).toEqual(['dependencies'])
-  })
-
-  it('accepts the surfaces this repository records', () => {
-    const { manifest } = readManifest(path.resolve(__dirname, '../../../..'))
-    for (const surface of pluginSurfaces(manifest)) {
-      expect(manifestPathProblems(surface, surface.id)).toEqual([])
-    }
   })
 })

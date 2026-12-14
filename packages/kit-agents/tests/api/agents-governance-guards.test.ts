@@ -14,6 +14,7 @@
  * - a change writes its `autonomy.changed` audit row and its activity row.
  */
 
+import { activityEvents, auditEvents, autonomyLimits, users } from '@kit-app/db/schema'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   bearerHeader,
@@ -28,7 +29,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { activityEvents, auditEvents, autonomyLimits, users } from '@/db/schema'
 import { recordAudit } from '../../src/governance/audit'
 
 const db = setupTestDatabase()

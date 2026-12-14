@@ -11,7 +11,6 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { ensureMirror } from '../../src/repository/git-lib.mjs'
-import { bornLock, formatLock, LOCK_FILE } from '../../src/upgrade/release-manifest.mjs'
 import { biomeFormatter } from '../../src/upgrade/upgrade-plan.mjs'
 import { runUpgrade } from '../../src/upgrade/upgrade-run.mjs'
 import {
@@ -169,7 +168,7 @@ describe('the formatter: a scaffold file Biome reflowed at birth', () => {
   let kit: Kit
   const copies: Record<'short' | 'wide', Copy> = {} as never
 
-  /** Copies formatted by Biome before their lock was written, as the rename does. */
+  /** Copies formatted by Biome after the rename, as the rename does. */
   beforeAll(() => {
     kit = kitRepo({
       'biome.json': `${JSON.stringify({ files: { includes: ['**/*.ts', '**/*.json'] }, formatter: { lineWidth: 100, indentStyle: 'space' }, javascript: { formatter: { quoteStyle: 'single', semicolons: 'asNeeded', arrowParentheses: 'asNeeded' } }, linter: { enabled: false }, assist: { enabled: false } }, null, 2)}\n`,
@@ -185,7 +184,6 @@ describe('the formatter: a scaffold file Biome reflowed at birth', () => {
         cwd: copy.root,
         stdio: 'ignore',
       })
-      copy.write(LOCK_FILE, formatLock(bornLock(copy.root)))
       copy.commit('formatted')
       copies[key] = copy
     }
@@ -201,9 +199,13 @@ describe('the formatter: a scaffold file Biome reflowed at birth', () => {
   it('at birth: the long name was wrapped, the short one was not', () => {
     expect(copies.wide.read('apps/web/src/names.ts').split('\n')[0]?.length).toBeLessThan(100)
     expect(copies.short.read('apps/web/src/names.ts').split('\n').length).toBe(3)
-    // Without the formatter the wrapped file is not the release's bytes: it would be left alone.
+    // Without the formatter the wrapped file is not the release's bytes: it would be taken for
+    // one the app changed, and merged (or offered as a suggestion), never replaced.
     const r = upgrade(copies.wide, ['--to', '1.0.1'])
-    expect(r.plan.scaffold.ownSinceBirth.map((x: any) => x.path)).toEqual(['apps/web/src/names.ts'])
+    expect(r.plan.scaffold.replaced).toEqual([])
+    expect(
+      [...r.plan.scaffold.merged, ...r.plan.scaffold.suggestions].map((x: any) => x.path)
+    ).toEqual(['apps/web/src/names.ts'])
   })
 
   for (const key of ['short', 'wide'] as const) {

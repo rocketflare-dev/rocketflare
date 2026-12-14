@@ -6,6 +6,8 @@
  * has the knowledge base; part of the chat feature, it leaves with chat.
  */
 
+import { createApp } from '@kit-app/api/index'
+import { kit } from '@kit-app/kit'
 import { conversationSchema } from '@rocketflare/kit-contracts/ai/chat'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
@@ -19,8 +21,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { createApp } from '@/api/index'
-import { kit } from '@/kit'
 import { CORE_TOOL_NAMES } from '../../src/knowledge/tools'
 import { AiNotConfiguredError } from '../../src/models/internal/errors'
 import { overrideResolveChatForTests } from '../../src/models/internal/resolve'

@@ -46,6 +46,7 @@
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
+import { mergeKitLists, readKitLists } from '../../repository/internal/kit-lists.mjs'
 import { formatJson } from '../../repository/json-format.mjs'
 import { listPackages, sourceRoots } from '../../repository/source-roots.mjs'
 import { assemblyFiles, classify, hasAssembly, isTestFile, mountClaims } from '../plugin-sort.mjs'
@@ -438,10 +439,16 @@ export function exampleIdsOf(manifest) {
 /**
  * Every unit of the checkout at `repoRoot`:
  * `{ kind, id, trees, files, dependsOn, tablePrefix, tables, definedTables, example, problems }`.
- * `manifest` is the parsed `.rocketflare.json` (for which units are examples), optional.
+ * `manifest` is the parsed `.rocketflare.json` (for which units are examples), optional; the
+ * kit's lists of the checkout (`packages/kit-tools/kit.json`, its example surfaces) are folded
+ * into it, so a raw read and `readManifest()`'s view answer alike.
  */
 export function readUnits(repoRoot, { manifest = null } = {}) {
-  const examples = exampleIdsOf(manifest)
+  let lists = null
+  try {
+    lists = manifest ? readKitLists(repoRoot) : null
+  } catch {}
+  const examples = exampleIdsOf(lists ? mergeKitLists(manifest, lists) : manifest)
   const units = []
   for (const id of pluginIds(repoRoot)) {
     const trees = unitTrees('plugin', id)

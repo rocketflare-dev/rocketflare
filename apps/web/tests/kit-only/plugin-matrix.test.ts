@@ -354,7 +354,9 @@ describe('the workflow', () => {
   })
 
   it('is kitOnly, with its script, and notify-plugins.yml is gone', () => {
-    const manifest = JSON.parse(readFileSync(path.join(REPO_ROOT, '.rocketflare.json'), 'utf8'))
+    const manifest = JSON.parse(
+      readFileSync(path.join(REPO_ROOT, 'packages/kit-tools/kit.json'), 'utf8')
+    )
     expect(manifest.kitOnly).toEqual(
       expect.arrayContaining([
         '.github/workflows/plugin-matrix.yml',

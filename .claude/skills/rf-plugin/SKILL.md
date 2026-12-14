@@ -96,7 +96,7 @@ Expect a plan headed
   secrets it declares. An unmet one is `✖`, **exit 6 with nothing written** — report it and stop.
 - `warning:` lines about the kit — never a refusal: this kit outside the plugin's `"kit"` range (a
   semver range in its `plugin.json`, `">=1.0.0 <2"`), a name the plugin imports that this kit's
-  ledger (`docs/ledger/`) lacks (with its replacement import when it moved), or a deprecated one.
+  ledger (`packages/kit-tools/ledger/`) lacks (with its replacement import when it moved), or a deprecated one.
   Report each: `plugin check` (which runs the package's typecheck) after the install is the proof
   whether it still builds.
 - `Package` (byte for byte, never translated) and `Scaffold added` (the app's files from now on,
@@ -108,8 +108,8 @@ Expect a plan headed
   upgrade never touches them and remove leaves them.
 - `Barrel lines` — the exact line each barrel gains (`worker-exports.ts` only when the plugin
   ships a Durable Object or Workflow class).
-- `Dependencies`, `Secrets`, `Records` (`.rocketflare.json` surface, `.rocketflare.lock.json`
-  `plugins.<id>`), the toml declarations `pnpm provision` will write.
+- `Dependencies`, `Secrets`, `Records` (the `.rocketflare.json` surface), the toml declarations
+  `pnpm provision` will write.
 - **`Files that run code`** — read each with the person before `--apply`.
 - `Then, in order:` — the commands `--apply` runs after the files (`pnpm install` …), and
   `Tables: …` with the migration to generate.
@@ -231,12 +231,17 @@ With no `--to` it moves to the plugin's newest release of either tag form (above
 means its own `<id>-vX.Y.Z` when that tag exists. The plan's sections are what to show the person:
 
 - **Package**: a file the app has not edited is replaced; one it edited is merged three ways
-  (base: the installed release's file); a conflict keeps the app's file, held in
-  `.rocketflare.lock.json` `held`, with the conflict and the release's diff under
-  `.upgrade/plugins/<id>/` — resolve it, or write in its `reason` why the app's version stands.
-- **Scaffold**: untouched files replaced, changed ones left with the release's diff beside them
-  (offer to apply it by hand), deleted ones stay deleted, files the release dropped left in place
-  as the app's own.
+  (base: the installed release's file); a conflict is written into the file with git's markers
+  ("Conflicts (resolve before the gate)", the release's diff under `.upgrade/plugins/<id>/`):
+  resolve it with the person, as in a git merge; `kit:verify` fails until no marker is left. One
+  that cannot be marked (a binary file, a merge that places a name twice) keeps the app's file
+  with the release's beside it: its change is not offered again, so take what the app wants now.
+- **Scaffold**: untouched files replaced; a file the app changed is merged three ways with the
+  release's change (base: the installed release's file in the app's names): a clean merge is
+  written (read it in `git diff` with the person), a conflict or a merge that places a name twice
+  keeps the app's file with the release's diff (and the merge, markers and all) under
+  `.upgrade/plugins/<id>/<release>/suggestions/` (offer to carry it over by hand); deleted ones stay
+  deleted, files the release dropped left in place as the app's own.
 - `Dependencies`, `Files that run code`, the `warning:` lines about the kit, as for `add`.
 
 A plugin whose `repo` cannot be reached stops with **exit 3**. The app's own plugin package

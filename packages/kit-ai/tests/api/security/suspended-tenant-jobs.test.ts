@@ -6,6 +6,8 @@
  * reactivation. Teardown still runs: `tenant.purge` for a tenant that no longer exists.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { kit } from '@kit-app/kit'
 import { setTenantSuspended } from '@rocketflare/kit-core/admin/internal/admin'
 import { processJobsBatch } from '@rocketflare/kit-core/jobs/internal/consumer'
 import { buildJobEnvelope } from '@rocketflare/kit-core/jobs/internal/producer'
@@ -20,8 +22,6 @@ import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import { kit } from '@/kit'
 import { ingestText } from '../../../src/knowledge/documents/ingest'
 import { resolveEmbeddingsModel } from '../../../src/models/internal/resolve'
 import { chunks, documents } from '../../../src/schema'

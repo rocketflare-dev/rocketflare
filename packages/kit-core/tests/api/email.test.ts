@@ -4,13 +4,13 @@
  * Under EMAIL_SENDER=cloudflare the platform's mailer (the `EMAIL` binding) sends, never Resend.
  */
 
+import { loadConfig } from '@kit-app/config'
 import {
   createTestEnv,
   RecordingSendEmail,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
 import {
   accessRequestDecidedEmail,
   invitationEmail,

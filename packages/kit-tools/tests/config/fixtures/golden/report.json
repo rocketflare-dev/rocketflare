@@ -3,28 +3,34 @@
   "status": "plan",
   "from": "1.0.0",
   "to": "1.0.1",
-  "commit": "d1d65ca9cbf7631ee93468e6a7b1b2965cff214c",
-  "fromCommit": "e61ba3f1aa94de3e11406ea5376009f1867b63cf",
+  "commit": "786f5c84046060101e4c71ab43eb6057166978ed",
+  "fromCommit": "ebd0064aac55addc6071eafb24fb7015a8ccc5d1",
   "source": {
     "repo": "/tmp/rf-upkit",
     "override": false
   },
+  "skill": null,
   "refusals": [],
   "runsCode": [],
   "packages": {
+    "held": [],
+    "heldBaseMissing": [],
     "swapped": [],
     "added": [],
     "removed": [],
     "merged": [],
-    "held": [],
+    "conflicts": [],
     "deletedByApp": [],
     "keptRemovedByKit": [],
     "appFileThere": [],
-    "heldBaseMissing": [],
     "lineCountOnly": [],
     "warnings": []
   },
-  "held": {},
+  "retired": {
+    "lock": false,
+    "held": [],
+    "plugins": []
+  },
   "items": [],
   "plugins": [],
   "scaffold": {
@@ -35,6 +41,8 @@
     ],
     "added": [],
     "removed": [],
+    "merged": [],
+    "suggestions": [],
     "changedByApp": [],
     "ownSinceBirth": [],
     "deletedByApp": [],
@@ -43,6 +51,7 @@
     "keptRemovedByKit": [],
     "patched": []
   },
+  "takeKit": [],
   "anchoredEdits": [],
   "kitChecks": {
     "moved": [],
@@ -50,7 +59,9 @@
   },
   "manifestKeys": {
     "updated": [],
-    "kept": []
+    "kept": [],
+    "moved": [],
+    "edited": []
   },
   "regenerated": [],
   "dependencies": {
@@ -81,10 +92,11 @@
       "args": ["packages/kit-tools/bin/upgrade.mjs", "--format-written", "apps/web/src/home.ts"],
       "files": ["apps/web/src/home.ts"],
       "internal": true,
-      "why": "the 1 scaffold file the upgrade wrote, formatted by the Biome and biome.json the install left (the release's), and recorded in the lock as formatted"
+      "why": "the 1 scaffold file the upgrade wrote, formatted by the Biome and biome.json the install left (the release's)"
     },
     {
       "id": "plugin-api-doc",
+      "readsSources": true,
       "cmd": "node",
       "args": ["packages/kit-tools/bin/plugin-api-doc.mjs"],
       "why": "the plugin API reference",
@@ -92,6 +104,7 @@
     },
     {
       "id": "unit-doors",
+      "readsSources": true,
       "cmd": "node",
       "args": ["packages/kit-tools/bin/unit-doors.mjs"],
       "why": "the units' public functions",
@@ -106,6 +119,7 @@
     },
     {
       "id": "db-generate",
+      "readsSources": true,
       "cmd": "pnpm",
       "args": ["--filter", "./apps/web", "exec", "drizzle-kit", "generate", "--name", "kit-1-0-1"],
       "capture": true,
@@ -118,6 +132,16 @@
       "why": "the tsconfig and Biome entries for the installed plugin packages"
     }
   ],
+  "porting": {
+    "items": 0,
+    "done": 0,
+    "none": 0,
+    "notApplicable": 0,
+    "info": 0,
+    "newInRelease": [],
+    "warnings": []
+  },
+  "held": {},
   "writes": [
     {
       "path": "packages/kit-tools/release.json",
@@ -133,11 +157,6 @@
       "path": ".rocketflare.json",
       "kind": "file",
       "section": "manifest"
-    },
-    {
-      "path": ".rocketflare.lock.json",
-      "kind": "file",
-      "section": "lock"
     }
   ],
   "diffs": [],

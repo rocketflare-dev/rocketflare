@@ -12,6 +12,8 @@
  * - which content types render inline or may be framed, and 503 only after the lookups.
  */
 
+import { activityEvents, files, groupMembers, groups, groupTypes, users } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import { documentGroups, documents } from '@rocketflare/kit-ai/schema'
 import { filePath } from '@rocketflare/kit-contracts/files'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
@@ -25,8 +27,6 @@ import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { testStorage } from '@rocketflare/kit-testkit/fixtures/platform'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { activityEvents, files, groupMembers, groups, groupTypes, users } from '@/db/schema'
-import { kit } from '@/kit'
 import { deleteFile, openFile } from '../../src/files/files'
 import type { StorageService } from '../../src/files/internal/storage'
 import type { AuthContext } from '../../src/http/types'

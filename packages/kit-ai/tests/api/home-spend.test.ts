@@ -4,6 +4,8 @@
  * the tenant, and who sees it (admin-level only, with a budget set).
  */
 
+import { agentRuns, aiUsage } from '@kit-app/db/schema'
+import type { AgentKey } from '@kit-app/shared/ai/agents'
 import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/kit-contracts/ai/usage'
 import { HOME_SPEND_DAYS, homeSummarySchema, lastUtcDays } from '@rocketflare/kit-contracts/home'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
@@ -16,9 +18,7 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import type { AgentKey } from '@rocketflare/shared/ai/agents'
 import { describe, expect, it } from 'vitest'
-import { agentRuns, aiUsage } from '@/db/schema'
 
 const db = setupTestDatabase()
 const AGENT = 'home-spend-agent' as AgentKey

@@ -16,6 +16,7 @@ import {
   CAUGHT,
   COPY_TESTS,
   copyTestSelection,
+  PACKAGE_TEST_JOBS,
   WHOLE_GATE_JOBS,
   webTestFiles,
 } from '../../../../scripts/lib/copy-tests.mjs'
@@ -34,8 +35,17 @@ describe('the copy jobs in kit.yml', () => {
     /\bpnpm gate(?: [a-z]+)*$/.test(runs(id).at(-1) ?? '')
   )
 
-  it('each is declared: a whole-gate job, or a listed one', () => {
-    expect(gateJobs.sort()).toEqual([...Object.keys(WHOLE_GATE_JOBS), ...LISTED].sort())
+  it('each is declared: a whole-gate job, a package-test job, or a listed one', () => {
+    expect(gateJobs.sort()).toEqual(
+      [...Object.keys(WHOLE_GATE_JOBS), ...Object.keys(PACKAGE_TEST_JOBS), ...LISTED].sort()
+    )
+  })
+
+  it('a package-test job runs its gate steps with every kit package asked for, and no list', () => {
+    for (const [id, spec] of Object.entries(PACKAGE_TEST_JOBS)) {
+      expect(runs(id).at(-1), id).toBe(`${spec.env} pnpm gate ${spec.steps}`)
+      expect(runs(id).join('\n'), id).not.toContain('copy-tests')
+    }
   })
 
   it('a whole-gate job runs the plain gate', () => {
@@ -52,7 +62,7 @@ describe('the copy jobs in kit.yml', () => {
         steps.findIndex(r => !r.startsWith('pnpm install'))
       )
       const env = COPY_TESTS[id].env
-      // The whole gate, or some of its steps with the test step among them (exit: `verify test`).
+      // The whole gate, or some of its steps with the test step among them.
       expect(steps.at(-1)).toMatch(
         new RegExp(
           `^${`${env ? `${env} ` : ''}TEST_FILES_FROM=${LIST} pnpm gate`.replace(/[$.*"/]/g, '\\$&')}(?:(?: [a-z]+)* test(?: [a-z]+)*)?$`
@@ -146,17 +156,6 @@ describe('the lists', () => {
     }
   })
 
-  it('exit runs every package test that reads the test ports or .env.test, which the job moves', () => {
-    const { files } = copyTestSelection('exit', REPO_ROOT, FILES)
-    const readers = FILES.filter(
-      f =>
-        f.startsWith('packages/') &&
-        /docker-compose\.test|\.env\.test/.test(readFileSync(path.join(REPO_ROOT, f), 'utf8'))
-    )
-    expect(readers.length).toBeGreaterThan(0)
-    expect(readers.filter(f => !files.includes(f))).toEqual([])
-  })
-
   it('plugins runs every tree guard that scans the real checkout with no world of its own', () => {
     const { files } = copyTestSelection('plugins', REPO_ROOT, FILES)
     expect(files).toContain('apps/web/tests/kit-only/doc-references.test.ts')
@@ -176,10 +175,7 @@ describe('the lists', () => {
     expect(worlds.length).toBeGreaterThan(50)
     for (const id of LISTED) {
       const { files } = copyTestSelection(id, REPO_ROOT, FILES)
-      // exit runs in a renamed copy, which has no kit-only tests.
-      const picked = worlds.filter(
-        f => files.includes(f) && !(id === 'exit' && f.startsWith('apps/web/tests/kit-only/'))
-      )
+      const picked = worlds.filter(f => files.includes(f))
       expect(picked.length, `${id} selects ${picked.join(', ')}`).toBeLessThan(worlds.length / 4)
     }
   })

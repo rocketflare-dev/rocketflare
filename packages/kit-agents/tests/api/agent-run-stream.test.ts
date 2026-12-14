@@ -7,6 +7,15 @@
  * injected, because a stream that ticks for ten minutes is not something a test should wait for.
  */
 
+import { type AgentRunRow, agentRunEvents, agentRuns } from '@kit-app/db/schema'
+import {
+  RUN_STREAM_HEARTBEAT_MS,
+  RUN_STREAM_IDLE_CAP_MS,
+  RUN_STREAM_IDLE_MS,
+  RUN_STREAM_MAX_MS,
+  RUN_STREAM_POLL_MS,
+  RUN_STREAM_SLOW_MS,
+} from '@kit-app/shared/ai/agents'
 import { kitAguiEventSchema } from '@rocketflare/kit-contracts/ai/agui'
 import type { Database } from '@rocketflare/kit-core/db/client'
 import {
@@ -24,17 +33,8 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
-import {
-  RUN_STREAM_HEARTBEAT_MS,
-  RUN_STREAM_IDLE_CAP_MS,
-  RUN_STREAM_IDLE_MS,
-  RUN_STREAM_MAX_MS,
-  RUN_STREAM_POLL_MS,
-  RUN_STREAM_SLOW_MS,
-} from '@rocketflare/shared/ai/agents'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { type AgentRunRow, agentRunEvents, agentRuns } from '@/db/schema'
 import { requestInterrupt } from '../../src/interrupts/internal/interrupts'
 import {
   type RunStreamSink,

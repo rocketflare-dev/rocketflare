@@ -4,6 +4,8 @@
  * mapping is asserted directly and the route only has to prove the ownership rules and the shape.
  */
 
+import { agentRunEvents, agentRuns } from '@kit-app/db/schema'
+import type { AgentRun, AgentRunEvent } from '@kit-app/shared/ai/agents'
 import {
   agentRunAguiResponseSchema,
   KIT_CUSTOM_EVENTS,
@@ -23,9 +25,7 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import type { AgentRun, AgentRunEvent } from '@rocketflare/shared/ai/agents'
 import { describe, expect, it } from 'vitest'
-import { agentRunEvents, agentRuns } from '@/db/schema'
 import { createRunProjector, projectRunToAgui } from '../../src/runs/agui-projection'
 
 const db = setupTestDatabase()

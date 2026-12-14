@@ -4,6 +4,8 @@
  * (an approval request answered). Each touches only the type and the values named, in the one
  * tenant, and answers the count.
  */
+
+import { notifications } from '@kit-app/db/schema'
 import {
   markNotificationsReadByData,
   notify,
@@ -13,7 +15,6 @@ import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { notifications } from '@/db/schema'
 
 const db = setupTestDatabase()
 

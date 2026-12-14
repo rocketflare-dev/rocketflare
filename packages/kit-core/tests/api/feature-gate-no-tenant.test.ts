@@ -4,6 +4,8 @@
  * `no_tenant` — and the UI, which routes on `no_tenant`, read a missing surface instead. Found in
  * the field. An environment-gated feature this deployment does not ship stays a 404 for everyone.
  */
+
+import { contracts } from '@kit-app/shared/contracts'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import { runsAheadOfRolloutIn } from '@rocketflare/kit-contracts/registry/roles'
 import {
@@ -14,7 +16,6 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { contracts } from '@rocketflare/shared/contracts'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.stubEnv('TENANCY_MODE', 'multi')

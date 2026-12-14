@@ -11,7 +11,8 @@
  * single tenancy, its own roles, themes, nav, Home and domain, the examples and optional features
  * removed, edited kit packages, provisioned bindings, a larger tree… Then it runs the copy's own
  * `pnpm gate` (no `TEST_KIT_PACKAGES`) and requires exit 0, and requires every warn-classified kit
- * check a divergence triggers to have printed its `⚠ [kit-check] <id>` line. A failure there over a
+ * check a divergence triggers to have printed its `⚠ [kit-check] <id>` line; before the gate it runs
+ * the recipe's `CHECKS` over the copy (the gated porting steps of its upgrade plan). A failure there over a
  * legitimate choice is a KIT defect: fix the kit (warn in an app, read the app's own value, move a
  * pin to kit-only), never the recipe.
  *
@@ -29,7 +30,7 @@
  *
  * Exit 0 the gate passed and every expected warning printed · 1 a failure · 2 usage.
  */
-import { spawn, spawnSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import {
   closeSync,
   copyFileSync,
@@ -37,18 +38,16 @@ import {
   mkdirSync,
   openSync,
   readdirSync,
-  readFileSync,
   rmSync,
   statSync,
   utimesSync,
-  writeFileSync,
 } from 'node:fs'
 import { loadavg, tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { COMPOSE_FILE, testPorts } from '../packages/kit-tools/src/gate/internal/test-plan.mjs'
-import { COMMENT_PREFIX, checkoutPath } from '../packages/kit-tools/src/gate/test-db.mjs'
+import { checkoutPath } from '../packages/kit-tools/src/gate/test-db.mjs'
 import {
+  CHECKS,
   DIVERGENCES,
   expectedWarnings,
   missingWarnings,
@@ -56,6 +55,13 @@ import {
   selectDivergences,
   unexpectedWarnings,
 } from './lib/divergent-recipe.mjs'
+import {
+  cleanEnv,
+  dropDatabasesUnder,
+  removeContainersUnder,
+  runLogged,
+  testServers,
+} from './lib/scratch-checkout.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 /** Beside the checkout, never inside it (its lint and tests would scan the copy), on no hidden path. */
@@ -85,11 +91,6 @@ function parseArgs(argv) {
   }
   opts.only = opts.only.map(s => s.trim()).filter(Boolean)
   return opts
-}
-
-function capture(cmd, args, options = {}) {
-  const r = spawnSync(cmd, args, { cwd: ROOT, encoding: 'utf8', ...options })
-  return r.status === 0 ? r.stdout.trim() : null
 }
 
 function git(args, options = {}) {
@@ -127,71 +128,16 @@ function snapshot(runDir) {
 // ---------------------------------------------------------------------------------------------
 // What the copy leaves on the machine
 
-const COMPOSE_TEXT = readFileSync(path.join(ROOT, COMPOSE_FILE), 'utf8')
-const PORTS = testPorts(COMPOSE_TEXT)
-/** The kit's shared test containers: never removed here. */
-const SHARED_NAMES = new Set([...COMPOSE_TEXT.matchAll(/container_name:\s*(\S+)/g)].map(m => m[1]))
-
-/** The container holding the shared test Postgres port, or null. */
-function sharedPostgres() {
-  const out = capture('docker', [
-    'ps',
-    '--filter',
-    `publish=${PORTS.postgres}`,
-    '--format',
-    '{{.Names}}',
-  ])
-  return out ? out.split('\n')[0] : null
-}
-
-const quote = s => `'${String(s).replaceAll("'", "''")}'`
-
-/** Drop every per-checkout test database `pnpm test` made for a checkout at or under `prefix`. */
-function dropDatabasesUnder(prefix) {
-  const pg = sharedPostgres()
-  if (!pg) return []
-  const psql = sql =>
-    capture('docker', ['exec', pg, 'psql', '-U', 'test', '-d', 'postgres', '-tAc', sql])
-  const comment = `${COMMENT_PREFIX}${prefix}`
-  const like = `${comment}${path.sep}`.replace(/[\\%_]/g, c => `\\${c}`)
-  const names = psql(
-    `SELECT datname FROM pg_database WHERE shobj_description(oid, 'pg_database') = ${quote(comment)} ` +
-      `OR shobj_description(oid, 'pg_database') LIKE ${quote(`${like}%`)}`
-  )
-  return (names ?? '')
-    .split('\n')
-    .filter(Boolean)
-    .filter(name => psql(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`) !== null)
-}
-
-/** Remove the containers (and their volumes) a compose project under `prefix` started. */
-function removeContainersUnder(prefix) {
-  const out = capture('docker', [
-    'ps',
-    '-a',
-    '--format',
-    '{{.Names}}\t{{.Label "com.docker.compose.project.working_dir"}}\t{{.Label "com.docker.compose.project"}}',
-  ])
-  const removed = []
-  const projects = new Set()
-  for (const line of (out ?? '').split('\n').filter(Boolean)) {
-    const [name, dir, project] = line.split('\t')
-    if (!dir || !(dir === prefix || dir.startsWith(`${prefix}${path.sep}`))) continue
-    if (SHARED_NAMES.has(name)) continue
-    if (capture('docker', ['rm', '-f', '-v', name]) !== null) removed.push(name)
-    if (project) projects.add(project)
-  }
-  for (const project of projects) capture('docker', ['network', 'rm', `${project}_default`])
-  return removed
-}
+/** The kit's shared test containers and ports: never removed here. */
+const { ports: PORTS, sharedNames: SHARED_NAMES } = testServers(ROOT)
 
 function cleanup(dir) {
   const real = existsSync(dir) ? checkoutPath(dir) : dir
   const containers = new Set()
   for (const prefix of new Set([dir, real])) {
-    for (const name of removeContainersUnder(prefix)) containers.add(name)
+    for (const name of removeContainersUnder(prefix, { keep: SHARED_NAMES })) containers.add(name)
   }
-  const databases = dropDatabasesUnder(real)
+  const databases = dropDatabasesUnder(real, { port: PORTS.postgres })
   spawnSync('git', ['worktree', 'remove', '--force', dir], { cwd: ROOT })
   rmSync(dir, { recursive: true, force: true })
   spawnSync('git', ['worktree', 'prune'], { cwd: ROOT })
@@ -199,47 +145,6 @@ function cleanup(dir) {
     rmSync(SCRATCH_BASE, { recursive: true, force: true })
   }
   return { containers: [...containers], databases }
-}
-
-// ---------------------------------------------------------------------------------------------
-// Running commands in the copy
-
-/** Variables of this shell a fresh checkout's gate would not have (as `pnpm ci:local` drops them). */
-const LEAKS =
-  /^(npm_|PNPM_|INIT_CWD$|NODE_ENV$|VITEST|DATABASE_|APP_DATABASE_URL$|TEST_|NEON_|GITHUB_|RUNNER_|GATE_)/
-
-function cleanEnv() {
-  const env = {}
-  for (const [k, v] of Object.entries(process.env)) {
-    if (LEAKS.test(k) && k !== 'TEST_LATENCY_FACTOR') continue
-    env[k] = v
-  }
-  env.PATH = (process.env.PATH ?? '')
-    .split(path.delimiter)
-    .filter(p => !(p === ROOT || p.startsWith(`${ROOT}${path.sep}`)))
-    .join(path.delimiter)
-  return env
-}
-
-/** Run a command in the copy, its output appended to the log; resolves to `{ code, text }`. */
-function runLogged(cmd, args, { cwd, env, log, echo = () => false }) {
-  return new Promise(resolve => {
-    const child = spawn(cmd, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] })
-    let text = ''
-    let pending = ''
-    const onData = chunk => {
-      const s = chunk.toString('utf8')
-      text += s
-      writeFileSync(log, s, { flag: 'a' })
-      pending += s
-      const lines = pending.split('\n')
-      pending = lines.pop() ?? ''
-      for (const line of lines) if (echo(line)) console.log(`  │ ${line}`)
-    }
-    child.stdout.on('data', onData)
-    child.stderr.on('data', onData)
-    child.on('close', code => resolve({ code: code ?? 1, text }))
-  })
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -316,7 +221,7 @@ async function main() {
   })
   if (add.status !== 0) die(`git worktree add failed: ${add.stderr.trim()}`, 1)
 
-  const env = cleanEnv()
+  const env = cleanEnv(ROOT)
   const ctx = recipeContext(dir, { env, log })
   const rows = []
   let applyFailed = false
@@ -373,6 +278,29 @@ async function main() {
       console.error(String(err?.stack ?? err))
     }
   }
+  // The checks over the finished copy (`CHECKS`): each a pass or its problems, before the gate.
+  const checks = []
+  if (!applyFailed) {
+    for (const c of CHECKS) {
+      process.stdout.write(`▶ check ${c.id} … `)
+      const workDir = path.join(logs, `check-${c.id}`)
+      try {
+        const r = await c.run(dir, { workDir })
+        checks.push({ id: c.id, ...r })
+        console.log(r.problems.length === 0 ? 'passed' : `${r.problems.length} problem(s)`)
+      } catch (err) {
+        checks.push({ id: c.id, problems: [String(err?.message ?? err)], lines: [] })
+        console.log('failed')
+        console.error(String(err?.stack ?? err))
+      } finally {
+        rmSync(workDir, { recursive: true, force: true })
+      }
+      for (const line of checks.at(-1).lines) console.log(`  │ ${line}`)
+      for (const line of checks.at(-1).problems) console.log(`  ✖ ${line}`)
+    }
+  }
+  const checksFailed = checks.some(c => c.problems.length > 0)
+
   if (!applyFailed && opts.gate) {
     console.log(`▶ pnpm gate in the copy (load ${loadavg()[0].toFixed(1)})`)
     const gateLog = path.join(logs, 'gate.log')
@@ -409,10 +337,24 @@ async function main() {
     ].join('; ')
   }
   printSummary(rows)
+  for (const c of checks) {
+    console.log(
+      `check ${c.id}: ${c.problems.length === 0 ? 'passed' : `FAILED (${c.problems.length})`}`
+    )
+  }
   const missingAny = rows.some(r => r.missing?.length)
   const minutes = ((Date.now() - t0) / 60_000).toFixed(1)
   if (applyFailed) {
     console.log(`\n✖ kit:divergent: the recipe did not apply (${minutes} min); log ${log}`)
+    process.exit(1)
+  }
+  if (checksFailed) {
+    console.log(
+      `\n✖ kit:divergent: a check over the copy failed (${checks
+        .filter(c => c.problems.length > 0)
+        .map(c => c.id)
+        .join(', ')}; ${minutes} min). A kit defect: fix the kit.`
+    )
     process.exit(1)
   }
   if (!opts.gate) {

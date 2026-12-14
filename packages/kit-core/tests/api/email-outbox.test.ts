@@ -6,6 +6,10 @@
  * prune expires what the queue never settled and deletes what is past retention. Every assertion
  * is on this file's own rows: the database is shared and the prune runs across every tenant.
  */
+
+import { loadConfig } from '@kit-app/config'
+import { emailOutbox, tenants } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
 import {
   createTestEnv,
   RecordingSendEmail,
@@ -15,9 +19,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { RecordingJobsQueue, testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import { emailOutbox, tenants } from '@/db/schema'
-import { kit } from '@/kit'
 import {
   enqueueOutboxEmail,
   type OutboxRef,

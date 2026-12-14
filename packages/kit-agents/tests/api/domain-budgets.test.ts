@@ -15,6 +15,9 @@
  * - every read names the tenant: one organisation's overrides and spend never reach another's.
  */
 
+import { AGENTS, agentDirectory } from '@kit-app/api/services/agents/registry'
+import { loadConfig } from '@kit-app/config'
+import { agentRuns, aiUsage, budgetOverrides } from '@kit-app/db/schema'
 import { conversations, messages } from '@rocketflare/kit-ai/schema'
 import { BudgetExceededError } from '@rocketflare/kit-ai/spend/internal/budgets'
 import { MICROCENTS_PER_USD } from '@rocketflare/kit-contracts/ai/pricing'
@@ -39,9 +42,6 @@ import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { agentRuns, aiUsage, budgetOverrides } from '@/db/schema'
 import { assertDomainSpend, chainRunBudget, resolveBudgetChain } from '../../src/budgets/budgets'
 import {
   AgentBudgetExceededError,

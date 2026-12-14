@@ -16,6 +16,8 @@
  * not-found and changes nothing; the few writes that do succeed are idempotent per role.
  */
 
+import { aiConfigs, users } from '@kit-app/db/schema'
+import { contracts } from '@kit-app/shared/contracts'
 import { runsAheadOfRolloutIn } from '@rocketflare/kit-contracts/registry/roles'
 import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
@@ -29,10 +31,8 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { mcpTestEnv } from '@rocketflare/kit-testkit/fixtures/mcp'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
-import { contracts } from '@rocketflare/shared/contracts'
 import { eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { aiConfigs, users } from '@/db/schema'
 import { conversations } from '../../src/schema'
 
 const db = setupTestDatabase()

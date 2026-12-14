@@ -9,6 +9,9 @@
  * query with no staging entity behind it (`GET /mentioned`).
  */
 
+import { loadConfig } from '@kit-app/config'
+import { groups, groupTypes } from '@kit-app/db/schema'
+import { contracts } from '@kit-app/shared/contracts'
 import {
   entityActionResponseSchema,
   entityCardSchema,
@@ -34,12 +37,9 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/knowledge-facts'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { contracts } from '@rocketflare/shared/contracts'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { loadConfig } from '@/config'
-import { groups, groupTypes } from '@/db/schema'
 import { overrideKnowledgeEntityTypesForTests } from '../../src/knowledge/facts/internal/registry'
 import type { EntityTypeRegistration } from '../../src/knowledge/facts/types'
 import { buildAgentTools } from '../../src/knowledge/tools'

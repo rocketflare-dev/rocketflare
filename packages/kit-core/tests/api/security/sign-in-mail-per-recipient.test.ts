@@ -4,13 +4,13 @@
  * the MAILBOX: `+tag` spellings of one address, and dotted spellings of a Gmail address, share it.
  */
 
+import { magicLinkTokens } from '@kit-app/db/schema'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { uniqueId } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { inArray } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { magicLinkTokens } from '@/db/schema'
 import { canonicalMailbox } from '../../../src/email/mailbox'
 
 const db = setupTestDatabase()

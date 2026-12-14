@@ -134,10 +134,13 @@ describe('a 1.2.1 app upgraded to 1.5.0', () => {
     expect(before.toml).not.toEqual(copy.read(TOML))
 
     const plan = r.plan
-    expect(plan.scaffold.patched.map((p: { path: string }) => p.path).sort()).toEqual(
-      [KIT_TS, STAGING, TOML].sort()
+    // The tomls the app edited (its ids) merge with the release's change, which holds the step's
+    // lines: the edit finds them present in the merge. kit.ts is the app's own: the edit made.
+    expect(plan.scaffold.merged.map((p: { path: string }) => p.path).sort()).toEqual(
+      [STAGING, TOML].sort()
     )
-    const leftAlone = [...plan.scaffold.changedByApp, ...plan.scaffold.ownSinceBirth].map(
+    expect(plan.scaffold.patched.map((p: { path: string }) => p.path)).toEqual([KIT_TS])
+    const leftAlone = [...plan.scaffold.suggestions, ...plan.scaffold.ownSinceBirth].map(
       (f: { path: string }) => f.path
     )
     expect(leftAlone).not.toContain(TOML)

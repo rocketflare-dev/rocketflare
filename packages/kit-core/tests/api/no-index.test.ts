@@ -3,10 +3,11 @@
  * app's middleware stack (`api/index.ts`, with the response-headers step mounted) answers with
  * `X-Robots-Tag` only when it is `true`.
  */
+
+import { APP_RESPONSE_HEADERS } from '@kit-app/api/response-headers'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { describe, expect, it } from 'vitest'
-import { APP_RESPONSE_HEADERS } from '@/api/response-headers'
 import { NO_INDEX_ROBOTS } from '../../src/http/middleware/security-headers'
 
 describe('NO_INDEX on the app', () => {

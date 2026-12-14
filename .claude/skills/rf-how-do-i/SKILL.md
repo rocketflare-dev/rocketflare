@@ -52,8 +52,8 @@ tests for what was taken away or given.
 2. **Edit the package file directly**, when nothing above carries the change (allowed and
    supported, though not preferred). No record: the guard notes the first edit, never refusing
    it, `pnpm kit:verify` lists the file, and every `pnpm kit:upgrade` merges the release's changes
-   into it (a conflict keeps the app's file, held for the agent to settle). Then run the package's
-   own tests over the app, `pnpm test --kit <folder>` (the gate never does), judge each failure as
+   into it (a conflict is written into the file with git's markers, resolved in that upgrade). Then
+   run the package's own tests, `pnpm test --kit <folder>` (the gate never does), judge each failure as
    the change you meant or a bug, and pin the edit in the app's own tests. A kit bug is worth
    reporting upstream.
 

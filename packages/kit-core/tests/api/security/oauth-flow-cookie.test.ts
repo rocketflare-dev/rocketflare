@@ -4,6 +4,7 @@
  * same-origin path never reaches `Location`.
  */
 
+import { oauthProviders } from '@kit-app/db/schema'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestSession,
@@ -14,7 +15,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { oauthProviders } from '@/db/schema'
 import {
   OAUTH_STATE_COOKIE_NAME,
   SESSION_COOKIE_NAME,

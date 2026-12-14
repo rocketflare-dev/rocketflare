@@ -4,7 +4,8 @@
  * the package's folder to the same installed folder as from the app's, and a UI package declares it
  * as a peer. Over fixture trees laid out as pnpm lays them out: a real folder per version under
  * `node_modules/.pnpm`, linked from each importer. The check over the checkout itself is a kit
- * check, `packages/kit-testkit/checks/config/ui-single-copy.test.ts`.
+ * check, `packages/kit-testkit/checks/config/ui-single-copy.test.ts`; that the app's React resolves
+ * to an installed copy is kit-only, `apps/web/tests/kit-only/kit-tools/single-copy.test.ts`.
  *
  * The bundle is not the check: with `resolve.dedupe: ['react']`, as `vite.config.ts` has it, a
  * package that brings its own React still builds ONE React into the bundle (the app's), so the
@@ -17,13 +18,10 @@ import path from 'node:path'
 import { build, type Rolldown } from 'vite'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
-  installedCopy,
   PACKAGES_DIR,
   singleCopyProblems,
   UI_SHARED_LIBRARIES,
 } from '../../src/repository/source-roots.mjs'
-
-const REPO = path.resolve(import.meta.dirname, '../../../..')
 
 const made: string[] = []
 afterEach(() => {
@@ -93,7 +91,6 @@ describe('one copy of each shared library', () => {
     for (const lib of ['react', 'react-dom', 'react-router', '@tanstack/react-query', 'zustand']) {
       expect(UI_SHARED_LIBRARIES).toContain(lib)
     }
-    expect(installedCopy(path.join(REPO, 'apps/web'), 'react')).toMatch(/node_modules/)
   })
 
   it('holds when the package is linked to the app’s copy', () => {

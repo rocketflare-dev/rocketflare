@@ -6,16 +6,16 @@
  * Reconnect/backoff mechanics are covered in websocket-client.test.ts.
  */
 
+import { REALTIME_INVALIDATIONS } from '@kit-app/shared/realtime'
+import { kitUi } from '@kit-app/ui/kit'
 import {
   IDS,
   makeSession,
   makeTenant,
   renderWithProviders,
 } from '@rocketflare/kit-testkit/integration'
-import { REALTIME_INVALIDATIONS } from '@rocketflare/shared/realtime'
 import { act, cleanup, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { kitUi } from '@/ui/kit'
 import { queryKeys } from '../../src/api/query-keys'
 import { useToastStore } from '../../src/components/shared/Toast'
 import { WebSocketProvider } from '../../src/components/shell/WebSocketProvider'

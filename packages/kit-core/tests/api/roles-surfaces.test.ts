@@ -11,6 +11,9 @@
  * checkout, the kit's included, an app that confines no role runs this file over its roles plus
  * one fixture role confined to the inbox (`CONFINABLE_KIT_PREFIXES`), as `docs/ROLES.md` declares.
  */
+
+import { loadConfig } from '@kit-app/config'
+import { kit } from '@kit-app/kit'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import { ACTIONS, CORE_SUBJECTS } from '@rocketflare/kit-contracts/registry/permissions'
@@ -38,8 +41,6 @@ import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { appRoleMatrix, withRoleMatrix } from '@rocketflare/kit-testkit/fixtures/roles'
 import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { kit } from '@/kit'
 import { authMiddleware } from '../../src/http/middleware/auth'
 import { configMiddleware } from '../../src/http/middleware/config'
 import { requestIdMiddleware, requestLogger } from '../../src/http/middleware/request-logger'

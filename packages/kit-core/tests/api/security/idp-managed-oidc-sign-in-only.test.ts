@@ -8,6 +8,8 @@
  * only app-made memberships keeps the magic link, and without managed tenancy nothing changes.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { magicLinkTokens, oauthProviders, tenantUsers, users } from '@kit-app/db/schema'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestTenant,
@@ -20,8 +22,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import { magicLinkTokens, oauthProviders, tenantUsers, users } from '@/db/schema'
 import { OAUTH_STATE_COOKIE_NAME } from '../../../src/identity/sessions/cookies'
 import { requestMagicLink } from '../../../src/identity/sign-in/magic-link-sign-in'
 

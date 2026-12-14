@@ -4,6 +4,7 @@
  * the decision matrix, this file covers the requester side.
  */
 
+import { accessRequests } from '@kit-app/db/schema'
 import {
   createTestSession,
   createTestTenant,
@@ -14,7 +15,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { accessRequests } from '@/db/schema'
 
 const db = setupTestDatabase()
 

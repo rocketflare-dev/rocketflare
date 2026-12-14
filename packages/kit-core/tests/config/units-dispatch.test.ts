@@ -10,13 +10,13 @@
  *   is a TYPE error (the `@ts-expect-error` lines below are checked by `pnpm typecheck`).
  */
 
+import { kit } from '@kit-app/kit'
+import { JOB_TYPES } from '@kit-app/shared/jobs'
+import { serverUnits } from '@kit-app/units/server'
 import { kitChatUnit } from '@rocketflare/kit-ai/chat/unit'
 import { kitKnowledgeUnit } from '@rocketflare/kit-ai/knowledge/unit'
 import type { AnyServerPlugin, DomainDefinition } from '@rocketflare/kit-sdk/plugin-types'
-import { JOB_TYPES } from '@rocketflare/shared/jobs'
 import { describe, expect, it } from 'vitest'
-import { kit } from '@/kit'
-import { serverUnits } from '@/units/server'
 import { jobDispatchOf } from '../../src/jobs/internal/consumer'
 import type { ScheduledTask } from '../../src/jobs/internal/scheduled'
 import { declaresTenancy, scheduledTasksOf } from '../../src/jobs/internal/scheduled'

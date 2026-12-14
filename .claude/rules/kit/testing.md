@@ -40,11 +40,17 @@ shared-registry project sets `isolate: false`, so no command line carries
 `--no-isolate`. The full web suite is two `vitest run`s (`api`, then the rest).
 
 **Where a test lives.** A test of a kit package lives in it, `packages/<id>/tests/{api,ui,config}`
-(kit-cli's in `tests/cli`, run by `apps/cli`; kit-evals' in `tests/evals`, run by `apps/evals`'
-unit config), and runs in the app's projects: the app is its host. It reaches its own package by
-a relative path (its private modules included), another package by name — a public or
-`internal/` entry, never a private module and never a relative path out — the test kit by
-`@rocketflare/kit-testkit/…`, and the app's shell by `@/…` (a host test). Its package's
+(kit-cli's in `tests/cli`; kit-evals' in `tests/evals`, run by `apps/evals`' unit config), and
+runs over the test kit's **fixture app** (`packages/kit-testkit/kit-app/`: the kit's scaffold with
+no domain and no plugin) in the package projects
+(`packages/kit-testkit/src/setup/pkg-vitest.config.ts`: `pkg-api`, `pkg-ui`, `pkg-config`,
+`pkg-cli`… on `<test db>_kit`), never over the checkout's app. A plugin package's tests run in the
+app's projects, under the kit's default role matrix (`setup/kit-roles.ts`; `withAppRoleMatrix()`
+for one about the app's matrix). It
+reaches its own package by a relative path (its private modules included), another package by
+name — a public or `internal/` entry, never a private module and never a relative path out — the
+test kit by `@rocketflare/kit-testkit/…`, and the fixture app by `@kit-app/<module>` and
+`@kit-app/shared/<module>`, never `@/…` or `@rocketflare/shared/…`. Its package's
 `devDependencies` name the kit packages it imports beyond the package's own dependencies. The
 app's conformance (its composition held to a kit rule: route and role conformance, RLS coverage,
 wrangler parity) is the always tier's kit checks. **An app receives no test of the kit's
@@ -68,19 +74,19 @@ app keeps the half about its own files.
 
 **Running a package's tests.** Name the suite and the folder: `pnpm test config
 packages/kit-tools/tests/config`, `pnpm test api packages/kit-mcp/tests/api` (the test database
-must be up), `pnpm test ui packages/kit-ui/tests/ui`; kit-cli's run with the CLI's tests (`pnpm
---filter @rocketflare/cli test`), kit-evals' with `pnpm --filter @rocketflare/evals test`. Each
-package README's "Testing it" names its own. In an app, a package's tests are collected only
-when asked: add `--kit <folder>` (`kit-mcp`, `plugin-<id>`) to the same command, `pnpm test
---kit kit-mcp api packages/kit-mcp/tests/api` (below).
+must be up), `pnpm test ui packages/kit-ui/tests/ui`, `pnpm test pkg packages/kit-cli/tests/cli`
+(a file under a kit package goes to the package projects alone; `pnpm test pkg` runs them all);
+kit-evals' with `pnpm --filter @rocketflare/evals test`. In an app, a package's tests are
+collected only when asked: add `--kit <folder>` (`kit-mcp`, `plugin-<id>`) to the same command,
+`pnpm test --kit kit-mcp api packages/kit-mcp/tests/api` (below).
 
 **Which packages' tests run.** In the kit repository, every package's. In an app's gate, none: an
-edited package's neither (`kit:verify` lists a file edited, added, removed or held, a Markdown file
+edited package's neither (`kit:verify` lists a file edited, added or removed, a Markdown file
 aside; the line `pnpm test` prints names each with its command). They ran when the kit released
 it. The app's gate runs its own tests, its own plugin packages' and the kit checks.
 
 **An agent editing a kit package** (allowed and supported, though not preferred: prefer the public
-API or the scaffold, `docs/CONCEPTS.md` §13.3): run `pnpm test --kit <folder>` over the app, and
+API or the scaffold, `docs/CONCEPTS.md` §13.3): run `pnpm test --kit <folder>`, and
 judge each failure, the change you meant (the kit's test pinned the old behaviour) or a bug in the
 edit. Never weaken the kit's test to pass: pin what the edit changed in the app's own tests
 (`apps/web/tests/`), which the gate runs. `kit:upgrade` merges the edit; after it, `/rf-upgrade`
@@ -88,15 +94,17 @@ runs the package's tests again and walks each failure with the person. One answe
 `@rocketflare/kit-tools/gate/test-tiers` (`testTiers`), decides for everything that collects tests: `testDirs` (so the web projects and
 the isolation contract), the cli's and eval app's vitest configs, and the line `pnpm test`,
 `pnpm gate` and `pnpm gate --list` print (`packageTests` in `--json`). Static JSON holds a written
-form of the repository's kind: the tsconfig `include`s of `apps/{web,cli,evals}` name every
-package's tests in the kit (one `kit-*` glob per kind) and none in an app, and in an app Biome's
+form of the repository's kind: the tsconfig `include`s of `apps/{web,cli,evals}` and of
+`apps/web/tsconfig.kit-app.json` (the fixture app and the package tests run over it, a program of
+its own so an app's types never reach it; the gate's typecheck step runs it, in an app only once a
+kit package is edited) name every package's tests in the kit (one `kit-*` glob
+per kind) and none in an app, and in an app Biome's
 `files.includes` skips every kit and installed plugin package whole.
 `packages/kit-testkit/checks/config/test-tiers.test.ts` holds both equal; `node packages/kit-tools/bin/test-tiers.mjs
 --write` rewrites them, and the rename writes the app's form when a copy is born.
 `pnpm test --kit <id>[,<id>…]|all` (or `TEST_KIT_PACKAGES`, the same switch) adds packages to one
-run (`pnpm test --kit kit-mcp api config packages/kit-mcp/tests`): never written to a file, and
-over the checkout, so a host test of a removed unit or a changed default can then fail (a kit
-fixture app for package tests is planned for 1.7). Nothing an app's or a plugin's test needs lives in a package's `tests/`:
+run (`pnpm test --kit kit-mcp`): never written to a file. Over the fixture app they mean the
+same in any app. Nothing an app's or a plugin's test needs lives in a package's `tests/`:
 shared helpers are the test kit's.
 
 **The kit checks (the always tier).** `packages/kit-testkit/checks/<kind>/` holds harm checks that
@@ -139,10 +147,10 @@ never that they still hold the kit's values, and skips with a reason when the ap
 piece; the exact default is kit-only (`tests/kit-only/kit-look-pins.test.ts`,
 `app-config-defaults.test.ts`).
 
-**A package test pins no default an app may change** either: package tests run in an app that
-asks for them (`pnpm test --kit`), so they read what the app composed (its role cohort, its crons, its response
-headers) rather than assert the kit's values. The kit repository stays strict about its own
-defaults through kit-only tests. A kit check that fails an app over a number the kit chose or a
+**A package test reads only the test fixture app; a claim about a checkout is kit-only.** Over
+the fixture app a package test may pin the kit's defaults (the fixture is the kit's scaffold); it
+reads no file outside its package and the test kit, so a test of the checkout's routes, tomls,
+ports or tree is a `kit-only` test (`tests/kit-only/package-tests-scope.test.ts` holds the rule). A kit check that fails an app over a number the kit chose or a
 default the app changed is a kit defect: fix the check (warn in an app, or move the pin to
 `tests/kit-only/`), never the app's number or look (`docs/CONCEPTS.md` §13.6).
 
@@ -162,9 +170,8 @@ seam, wrangler parity; its code's pure halves) stays in `config`; the copy's gat
 copy's differ by design. Build a fixture
 (`packages/kit-tools/tests/config/fixtures/`: the toml snapshots feed the patcher's tests), and put the claim about
 THIS checkout in `kit-only`. A package's test (`packages/<id>/tests/`) runs in any app that
-asks for it (`pnpm test --kit`), so it reads the checkout's own facts (its test ports from its
-compose file, its `replanted` record, its own folders, its package files as the app edited them)
-and never asserts what only the kit repository holds — its look included: a test of the kit's
+asks for it (`pnpm test --kit`) over the fixture app, so it asserts nothing about the checkout —
+its look included: a test of the kit's
 colours or fonts reads `packages/kit-tools/tests/config/fixtures/kit-look/`, which a `kit-only`
 test holds to the kit's own files; such a claim is a `kit-only` test. A test reading a kit file names it by key, `<package>/<subpath>`
 (`kitFile`, `readKitFile`, `kitFiles` in `packages/kit-tools/src/repository/kit-files.mjs`), never a computed path.
@@ -382,7 +389,7 @@ admin+) and that `withEvalScope` tags spans.
 
 `pnpm test` (every package; it starts the test database itself — see above), or `pnpm gate` for the
 whole pre-commit gate. The inner loop is `pnpm test <suite…> [file…]`: `api`, `ui`, `config`,
-`driver` and (the kit only) `kit-only`. Each suite is its shared and isolated projects together, run
+`driver`, `pkg` (the kit packages' tests over the fixture app) and (the kit only) `kit-only`. Each suite is its shared and isolated projects together, run
 under `postgres` with the database expected up (`pnpm test:db:up`, or any earlier `pnpm test`),
 and a file path or a name filter narrows it (`pnpm test api tests/api/agent-runs.test.ts`: a path is from `apps/web`).
 `pnpm test web` is the full web plan without the other packages. The `apps/web` `test:*` scripts

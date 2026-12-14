@@ -5,6 +5,8 @@
  * still written.
  */
 
+import { loadConfig } from '@kit-app/config'
+import { contracts } from '@kit-app/shared/contracts'
 import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
@@ -12,10 +14,8 @@ import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
-import { contracts } from '@rocketflare/shared/contracts'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { loadConfig } from '@/config'
 import { ingestText } from '../../../src/knowledge/documents/ingest'
 import { extractDocumentFacts } from '../../../src/knowledge/facts/internal/extract'
 import { overrideKnowledgeEntityTypesForTests } from '../../../src/knowledge/facts/internal/registry'

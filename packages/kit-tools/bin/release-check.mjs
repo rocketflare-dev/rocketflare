@@ -23,13 +23,13 @@
  * `--deployable`, `--version-only` and `--gated` answer deploy questions, so they run everywhere —
  * a copy's deploy.yml is where they matter.
  *
- * **The export rule** (kit repository only, when the tree has `docs/ledger`): `--unreleased` also
+ * **The export rule** (kit repository only, when the tree has a ledger, `packages/kit-tools/ledger`): `--unreleased` also
  * diffs this tree's ledger against the one released at the last release tag (`--ledger-ref`
  * overrides it) and holds every public change to the pending fragments' `exports`
  * (`scripts/lib/ledger-diff.mjs`). A tree with no ledger (the 0.51 line) or a ref that shipped
  * none (every release before 1.0.0) skips it and says so. `--next` names the release this will
  * ship in, to check a deprecation's age now rather than at `kit:release`. The lib is loaded only
- * then, because a copy has neither the lib nor a ledger.
+ * then, because a copy has no lib.
  *
  * Exit 0 ok · 1 a check failed · 2 usage.
  */
@@ -37,8 +37,10 @@ import { execFileSync } from 'node:child_process'
 import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { LEDGER_DIR } from '../src/plugins/internal/kit-names.mjs'
 import { PLUGIN_MANIFEST_FILE } from '../src/plugins/internal/plugin-lib.mjs'
 import { PACKAGE_PLUGIN_MANIFEST } from '../src/plugins/package/plugin-package.mjs'
+import { KIT_LISTS_FILE, readTreeManifest } from '../src/repository/internal/kit-lists.mjs'
 import { MANIFEST_FILE } from '../src/repository/internal/manifest.mjs'
 import { isKitRepository } from '../src/repository/kit-repository.mjs'
 import { isEntry } from '../src/repository/repo-paths.mjs'
@@ -165,13 +167,13 @@ export function listFragments(notesDir = 'docs/upgrades', { root = SCRIPT_ROOT }
  * one (a plugin repository has none, and `surfaceIds: null` skips that check honestly).
  */
 export function fragmentCheckOptions(root = SCRIPT_ROOT) {
-  const manifestPath = path.join(root, MANIFEST_FILE)
-  if (!existsSync(manifestPath)) return { surfaceIds: null }
-  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+  // The surface lists are the kit's (`packages/kit-tools/kit.json`), folded in by the reader.
+  const manifest = readTreeManifest(root)
+  if (!manifest) return { surfaceIds: null }
   return {
     surfaceIds: (manifest.surfaces ?? []).map(s => s.id),
     retiredSurfaceIds: manifest.retiredSurfaces ?? {},
-    manifestFile: MANIFEST_FILE,
+    manifestFile: KIT_LISTS_FILE,
   }
 }
 
@@ -269,9 +271,7 @@ function checkNote(root, note, problems, { expectPrevious } = {}) {
   // A PLUGIN repository has no `.rocketflare.json`, and `surfaceIds: null` is the honest answer
   // there rather than reporting every id in the note as unknown: the ids a note may name belong to
   // the KIT's manifest, so with none to read there is nothing to check them against.
-  const manifest = existsSync(path.join(root, MANIFEST_FILE))
-    ? JSON.parse(read(root, MANIFEST_FILE))
-    : null
+  const manifest = readTreeManifest(root)
   problems.push(
     ...noteProblems(read(root, note.file), {
       file: note.file,
@@ -279,7 +279,7 @@ function checkNote(root, note, problems, { expectPrevious } = {}) {
       expectPrevious,
       surfaceIds: manifest ? manifest.surfaces.map(s => s.id) : null,
       retiredSurfaceIds: manifest?.retiredSurfaces ?? {},
-      manifestFile: MANIFEST_FILE,
+      manifestFile: KIT_LISTS_FILE,
     })
   )
 }
@@ -710,7 +710,7 @@ export async function checkUnreleasedExports(
   { ledgerRef = null, next = null, gate = null, print = out } = {}
 ) {
   const lib = path.join(root, 'scripts/lib/ledger-diff.mjs')
-  if (!existsSync(path.join(root, 'docs/ledger')) || !existsSync(lib)) return null
+  if (!existsSync(path.join(root, LEDGER_DIR)) || !existsSync(lib)) return null
   const { ledgerGate, lastReleasedVersion } = await import(pathToFileURL(lib).href)
   const parts = [
     ...(existsSync(path.join(root, 'docs/upgrades/unreleased.md'))

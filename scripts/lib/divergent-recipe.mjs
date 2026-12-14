@@ -21,6 +21,7 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import * as gates from './note-gates.mjs'
 
 /** The copy's slug: hyphenated, where a value built from the wrong form of the name bites. */
 export const SLUG = 'field-desk'
@@ -544,7 +545,6 @@ export const DIVERGENCES = [
       ctx.run('pnpm', ['install', '--no-frozen-lockfile'])
       ctx.run('node', ['packages/kit-tools/bin/plugin-api-doc.mjs'])
       ctx.run('pnpm', ['lint:fix'], { allowFail: true })
-      ctx.run('node', ['packages/kit-tools/bin/rename.mjs', '--lock'])
       ctx.edit('apps/cli/package.json', [
         /"bin": \{\n\s*"[^"]+":/,
         m => m.replace(/"[^"]+":$/, '"fdesk":'),
@@ -580,9 +580,15 @@ export const DIVERGENCES = [
       'The developer-run evals removed (`feature-evals`: apps/evals, the rf-evals skill, docs/EVALS.md and the eval scripts); it has no recipe, so by its surface paths.',
     source: 'F5 (bindings-registry :113)',
     apply: (_root, ctx) => {
-      const manifest = JSON.parse(ctx.read('.rocketflare.json'))
-      const surface = manifest.surfaces.find(s => s.id === 'feature-evals')
-      if (!surface) throw new Error('.rocketflare.json has no feature-evals surface')
+      // The kit's surfaces: `kit.json` from 1.6.0, `.rocketflare.json` in a tree from before.
+      let lists
+      try {
+        lists = JSON.parse(ctx.read('packages/kit-tools/kit.json'))
+      } catch {
+        lists = JSON.parse(ctx.read('.rocketflare.json'))
+      }
+      const surface = lists.surfaces.find(s => s.id === 'feature-evals')
+      if (!surface) throw new Error('the kit lists no feature-evals surface')
       for (const p of surface.paths) ctx.remove(p.replace(/\/\*\*$/, ''))
       const pkg = JSON.parse(ctx.read('package.json'))
       for (const name of Object.keys(pkg.scripts)) {
@@ -1217,6 +1223,22 @@ export const DIVERGENCES = [
     },
   },
   {
+    id: 'driver-pin',
+    reason:
+      'Pins `postgres` 3.4.x (Hyperdrive) as documented: a pnpm override in `pnpm-workspace.yaml` and the same version in `apps/web/package.json`, with its own `vite.config.ts` naming no driver in `resolve.dedupe`. The Worker must bundle the pin (`uiBuildReport` dedupes the drivers, and the build fails on another copy), and kit-core’s code must typecheck and test on it. A pin in `apps/web/package.json` alone gives `drizzle-orm` two copies, one per driver version, and fails the typecheck: the reason the pin is an override.',
+    source: 'F30 (driver pins)',
+    needs: ['own-vite-config'],
+    apply: (_root, ctx) => {
+      const vite = ctx.read('apps/web/vite.config.ts')
+      if (/dedupe:[^\]]*(postgres|neondatabase)/.test(vite)) {
+        throw new Error('apps/web/vite.config.ts dedupes a driver: the app’s own config does not')
+      }
+      ctx.edit('apps/web/package.json', [/"postgres": "[^"]+"/, '"postgres": "3.4.7"'])
+      ctx.edit('pnpm-workspace.yaml', [/^overrides:\n/m, 'overrides:\n  postgres: 3.4.7\n'])
+      ctx.state.installNeeded = true
+    },
+  },
+  {
     id: 'own-vitest-config',
     reason:
       'Its own `vitest.config.ts` from before 1.6, kept by the upgrader: the `driver` project names only `tests/driver/**`. The kit’s driver checks must run all the same (the test kit’s config adds them, saying so).',
@@ -1308,6 +1330,49 @@ export const DIVERGENCES = [
         rel,
         `${ctx.read(rel).trimEnd()}\n\n/** The desk's own addition. */\nexport const deskUiMarker = 1\n`
       )
+    },
+  },
+]
+
+// ---------------------------------------------------------------------------------------------
+// Checks over the finished copy, before its gate
+
+/**
+ * What the copy's tree must hold beyond its gate, each `{ id, reason, run(copyRoot, { workDir }) }`
+ * returning `{ problems, lines }` (no problem is a pass). Run after the recipe and its finishing
+ * pass, before the gate, whatever `--only` selected.
+ *
+ * `kit:divergent` cannot express an upgrade (the copy is this tree, not an older release's), so a
+ * scaffold the upgrade merges or leaves as a suggestion is proven by the rehearsal runner's fixture
+ * apps (`scripts/rehearse-upgrade.mjs`, `apps/web/tests/kit-only/rehearse-upgrade.test.ts`).
+ */
+export const CHECKS = [
+  {
+    id: 'gated-steps',
+    reason:
+      'The copy’s upgrade plan from the release it is on to the next, over the pending fragments: every step condition reads, and a step whose condition the copy does not meet (or an `info` one) is no item, while each step left to do is one.',
+    run: (copyRoot, { workDir }) => {
+      const from = JSON.parse(readFileSync(path.join(copyRoot, '.rocketflare.json'), 'utf8')).kit
+        ?.version
+      if (!from) return { problems: ['.rocketflare.json names no kit.version'], lines: [] }
+      const version = gates.nextVersion(from)
+      const base = gates.releaseAt(from, path.join(workDir, 'base'))
+      const target = gates.targetTree(path.join(workDir, 'target'), version, from)
+      const plan = gates.planOver({ root: copyRoot, base, target, work: path.join(workDir, 'w') })
+      const summary = gates.noteSummary(plan, version)
+      const problems = gates.gatedStepProblems(plan, version)
+      if (!summary.byState['not-applicable']) {
+        problems.push('no step was gated out on the copy: the conditions were not evaluated')
+      }
+      const states = Object.entries(summary.byState)
+        .map(([k, v]) => `${k} ${v}`)
+        .join(' · ')
+      return {
+        problems,
+        lines: [
+          `${from} → ${version}: ${summary.steps} steps (${states}), ${summary.items} item(s)`,
+        ],
+      }
     },
   },
 ]

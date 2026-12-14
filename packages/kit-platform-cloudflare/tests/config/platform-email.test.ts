@@ -7,10 +7,10 @@
  * copy, so a plugin's handler can use a member the neutral type does not name (`reply`).
  */
 
+import { kit } from '@kit-app/kit'
 import type { EmailHandler } from '@rocketflare/kit-core/email/internal/inbound'
 import type { InboundEmail } from '@rocketflare/kit-core/platform/types'
 import { describe, expect, it } from 'vitest'
-import { kit } from '@/kit'
 import { emailHandler } from '../../src/email'
 import {
   createExecutionContext,
