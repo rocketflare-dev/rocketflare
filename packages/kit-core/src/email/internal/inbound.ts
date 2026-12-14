@@ -41,7 +41,7 @@ export interface EmailHandler<M extends InboundEmail = InboundEmail> {
   /**
    * The recipient's local part this handler owns, lower-case and without a `+tag` (`receipts`), or
    * `*` for every address no other handler claims. Two plugins claiming one local part is a
-   * `tests/config/plugins.test.ts` failure; at runtime the first installed wins.
+   * `packages/kit-testkit/checks/config/plugins.test.ts` failure; at runtime the first installed wins.
    */
   localPart: string
   /** A name for the logs. */

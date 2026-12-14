@@ -194,7 +194,6 @@ export function setLockPlugin(
 export function lockTextWithPlugin(lock: Lock, pluginId: string, row: LockPlugin | null): string
 export function bornLock(root: string): Lock
 export function readKitManifest(root: string): Record<string, unknown> | null
-export function isKitRepository(kitManifest: unknown): boolean
 export const KIT_MANIFEST_FORMAT: number
 export function kitManifestProblem(kitManifest: unknown): string | null
 export const KIT_APP_ROLE: 'rocketflare_app'

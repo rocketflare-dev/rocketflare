@@ -20,11 +20,18 @@
  * there in place of the multi-mode answers ({@link closedHere}). A multi-mode app is held to the
  * rest, unchanged.
  *
+ * They follow the app's early-access cohort too (`aheadOfRollout` on its role contracts, read
+ * through {@link runsAheadOfRollout}): a flag the organisation has not overridden is on for a role
+ * in the cohort whatever its rollout, so a case that asks for a flag off asks it of a role outside
+ * the cohort, or through the organisation's override, which outranks the cohort.
+ *
  * The suites import the contracts, this module and nothing of the app: what they need from the app
- * is a `RouteHost`, handed in by the run file (`tests/api/route-conformance.test.ts` in the kit).
+ * is a `RouteHost`, handed in by the run file (the route kit check, `checks/api/route-conformance.test.ts`,
+ * over `./app-host.ts`).
  */
 import type { TenancyMode } from '@rocketflare/kit-contracts/identity/auth'
 import type { KitContractsSlice } from '@rocketflare/kit-contracts/registry/contracts'
+import { runsAheadOfRolloutIn } from '@rocketflare/kit-contracts/registry/roles'
 import {
   type AnyRouteContract,
   MULTI_TENANT_ONLY,
@@ -79,8 +86,12 @@ export interface HostRequest {
 export interface RouteHost extends Waivable {
   /** The implementation's name, in the suites' titles. */
   readonly name: string
-  /** The app's contracts, for a contract whose schemas embed its agents or flags. */
-  readonly contracts: KitContractsSlice<'agents' | 'features'>
+  /**
+   * The app's contracts, for a contract whose schemas embed its agents or flags, and its role
+   * contracts, for its early-access cohort ({@link runsAheadOfRollout}; a host without them has
+   * none).
+   */
+  readonly contracts: KitContractsSlice<'agents' | 'features'> & Partial<KitContractsSlice<'roles'>>
   /**
    * Send one request through the app. `without` sends it to the same app missing one capability:
    * `'embeddings'`, no embeddings provider resolving (`ai_not_configured`); `'models'`, no model
@@ -346,6 +357,16 @@ export function declared(route: AnyRouteContract, status: number, code?: string)
   )
   if (!error) throw new Error(`${route.id} declares no ${status}${code ? ` ${code}` : ''}`)
   return error
+}
+
+/**
+ * Whether the app runs `role` ahead of rollout (`aheadOfRollout` on its role contracts): a flag the
+ * organisation has not overridden is on for that role whatever its rollout or default, and the
+ * organisation's override still decides. False for a host that hands no role contracts.
+ */
+export function runsAheadOfRollout(host: RouteHost, role: string): boolean {
+  const roles = host.contracts.roles
+  return !!roles && runsAheadOfRolloutIn(roles, role)
 }
 
 /** The error rule: the declared status and code, in the shared envelope. */

@@ -10,7 +10,7 @@
  * (`units/server.ts`) and the tools each builder RETURNS. Two readers, one builder:
  * `GET /api/agents/inventory` (Settings → Domains → Agents and tools, the CLI's `agents
  * inventory`) builds it with the admin's own database and every flag on; the gate
- * (`tests/config/tool-governance.test.ts`, `pnpm plugin check` through `scripts/tool-egress.ts`)
+ * (`packages/kit-testkit/checks/config/tool-governance.test.ts`, `pnpm plugin check` through `scripts/tool-egress.ts`)
  * builds it with the no-database stub context the egress check uses.
  */
 

@@ -2797,7 +2797,7 @@ export function declaredToolEgress(source, constants = new Map()) {
 
 /**
  * The `defineTool({ … })` declarations of each unit, read from its own source tree — the static
- * half the gate unions with the value check (`apps/web/tests/config/tool-egress.test.ts`), the
+ * half the gate unions with the value check (`packages/kit-testkit/checks/config/tool-egress.test.ts`), the
  * same read `pnpm plugin check` makes over the plugins. A tree plugin's tree is
  * `apps/web/src/plugins/<id>/` and a domain's `apps/web/src/<id>/`, each with its contracts under
  * `packages/shared/src/…` for the name constants. A plugin package (`packages/plugin-<id>/`, its
@@ -3578,7 +3578,7 @@ export function eventClashes(manifests = []) {
  * The manifest's `events` that the plugin's shared entry never NAMES — read from comment-free
  * source, as a quoted literal. A manifest is what `check` can read without evaluating TypeScript;
  * this keeps it honest about the code. The other direction (an event the shared entry declares and
- * the manifest omits) is `tests/config/plugins.test.ts`'s, which evaluates the barrel.
+ * the manifest omits) is `packages/kit-testkit/checks/config/plugins.test.ts`'s, which evaluates the barrel.
  */
 export function undeclaredManifestEvents(events = [], sharedSource = '') {
   const code = stripComments(sharedSource)

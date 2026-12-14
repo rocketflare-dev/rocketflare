@@ -4,9 +4,12 @@
  * in its own stylesheet, import a font, pick its own secondary colour or declare every token. What
  * the kit ships is held here:
  *
- * - exactly five files name a theme (`theme-names` lets any file of the app's `src/` name one);
- * - `theme-tokens.css` defines exactly the two DaisyUI themes, light then dark, and `theme.css`
- *   exactly one semantic-token block for each, in that order;
+ * - the kit's themes: `ui/themes.ts` is exactly `KIT_THEMES` (`rocketflare-light`, the default,
+ *   then `rocketflare-dark`), exactly four files name one, `index.html` and `theme-init.js` none
+ *   (the build writes the list onto `<html>`), and no file names or selects a theme outside the
+ *   list (`theme-names` holds an app only to its own list having its tokens and one first paint);
+ * - `theme-tokens.css` defines exactly the two DaisyUI themes, light (`default`) then dark
+ *   (`prefersdark`), and `theme.css` exactly one semantic-token block for each, in that order;
  * - `ui/index.css` imports exactly Tailwind, the tokens, `theme.css` and the kit's stylesheet;
  * - the kit's fallback tokens (`KIT_TOKENS`) meet every contrast floor and keep the five chart
  *   series apart under the kit's own brand, which `ui/kit-tokens` checks in an app only when its
@@ -30,9 +33,12 @@ import {
   stripComments,
   themeTokens,
 } from '@rocketflare/kit-testkit/fixtures/theme'
+import { scanTimeout } from '@rocketflare/kit-testkit/setup/latency'
 import { importTarget, kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { listPackages } from '@rocketflare/kit-tools/repository/source-roots'
+import { KIT_THEMES } from '@rocketflare/kit-ui/kit-ui'
 import { describe, expect, it } from 'vitest'
+import { themes } from '@/ui/themes'
 
 const REPO = path.resolve(__dirname, '../../../..')
 const SRC = path.join(REPO, 'apps/web/src')
@@ -40,11 +46,8 @@ const read = (rel: string) => readFileSync(path.join(REPO, rel), 'utf8')
 
 const THEME_TOKENS = 'apps/web/src/shared/theme-tokens.css'
 const THEME_CSS = 'apps/web/src/ui/theme.css'
-const THEME_TOGGLE = kitFile('kit-ui/components/shell/ThemeToggle.tsx')
-const THEMES = (() => {
-  const list = /export const THEMES = \[([^\]]*)\]/.exec(read(THEME_TOGGLE))?.[1] ?? ''
-  return [...list.matchAll(/'([^']+)'/g)].map(m => m[1] as string)
-})()
+const KIT_UI = kitFile('kit-ui/kit-ui.tsx')
+const THEMES: string[] = KIT_THEMES.map(theme => theme.name)
 
 /** `src/` minus installed plugins, and every shipped kit package's source: repo-relative. */
 function sourceFiles(dir: string): string[] {
@@ -63,23 +66,61 @@ const allSources = () =>
       .flatMap(p => sourceFiles(path.join(REPO, p.dir, 'src'))),
   ].map(abs => path.relative(REPO, abs).split(path.sep).join('/'))
 
+const unique = (xs: Iterable<string>) => [...new Set(xs)].sort()
+const all = (text: string, re: RegExp) => unique([...text.matchAll(re)].map(m => m[1] as string))
+const SCAN = scanTimeout(allSources().length, process.env)
+
 describe("the kit's theme names", () => {
-  it('are named by exactly five files', () => {
-    const name = new RegExp(`(?:${THEMES.join('|')})(?![\\w-])`)
-    expect(allSources().filter(rel => name.test(read(rel)))).toEqual(
-      [
-        THEME_TOKENS,
-        THEME_TOGGLE,
-        'apps/web/src/ui/index.html',
-        'apps/web/src/ui/public/assets/theme-init.js',
-        THEME_CSS,
-      ].sort()
-    )
+  it('are the scaffold list, exactly KIT_THEMES: a light default, then a dark', () => {
+    expect(themes).toEqual(KIT_THEMES)
+    expect(THEMES).toEqual(['rocketflare-light', 'rocketflare-dark'])
   })
 
-  it('are exactly two DaisyUI themes, light then dark', () => {
+  it(
+    'are named by exactly four files: none by index.html or theme-init.js',
+    () => {
+      const name = new RegExp(`(?:${THEMES.join('|')})(?![\\w-])`)
+      expect(allSources().filter(rel => name.test(read(rel)))).toEqual(
+        [THEME_TOKENS, KIT_UI, 'apps/web/src/ui/themes.ts', THEME_CSS].sort()
+      )
+    },
+    SCAN
+  )
+
+  it(
+    'leave no theme-like name outside the list in src/ or a kit package',
+    () => {
+      const themeLike = /(?<![\w-])([a-z][a-z0-9]*(?:-[a-z0-9]+)*-(?:light|dark))(?![\w-])/g
+      const stray = allSources().flatMap(rel =>
+        all(read(rel), themeLike)
+          .filter(n => n.startsWith('rocketflare-') && !THEMES.includes(n))
+          .map(n => `${rel}: ${n}`)
+      )
+      expect(stray).toEqual([])
+    },
+    SCAN
+  )
+
+  it(
+    'are the only themes src/ or a kit package selects or defines',
+    () => {
+      const named = allSources().flatMap(rel => {
+        const text = read(rel)
+        return [
+          ...all(text, /data-theme=["']([^"'$<]+)["']/g),
+          ...all(text, /@plugin\s+"daisyui\/theme"\s*\{[^}]*?\bname:\s*"([^"]+)"/g),
+        ]
+      })
+      expect(unique(named)).toEqual(unique(THEMES))
+    },
+    SCAN
+  )
+
+  it('are exactly two DaisyUI themes, light the default, then dark preferring dark', () => {
     const blocks = [...read(THEME_TOKENS).matchAll(/@plugin\s+"daisyui\/theme"\s*\{([^}]*)\}/g)]
     expect(blocks.map(m => /\bname:\s*"([^"]+)"/.exec(m[1] as string)?.[1])).toEqual(THEMES)
+    expect(blocks[0]?.[1]).toMatch(/\bdefault:\s*true;/)
+    expect(blocks[1]?.[1]).toMatch(/\bprefersdark:\s*true;/)
   })
 
   it('each have exactly one semantic-token block in theme.css, in order', () => {

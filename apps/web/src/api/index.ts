@@ -50,7 +50,7 @@ import {
   requestLogger,
 } from '@rocketflare/kit-core/http/middleware/request-logger'
 import { responseHeaders } from '@rocketflare/kit-core/http/middleware/response-headers'
-import { securityHeaders } from '@rocketflare/kit-core/http/middleware/security-headers'
+import { createSecurityHeaders } from '@rocketflare/kit-core/http/middleware/security-headers'
 import { tracerMiddleware } from '@rocketflare/kit-core/http/middleware/tracing'
 import { unitsMiddleware, unitsOf } from '@rocketflare/kit-core/http/middleware/units'
 import {
@@ -71,6 +71,7 @@ import { oauthRouter, wellKnownRouter } from '@rocketflare/kit-mcp/oauth-router'
 import type { Context, Hono, MiddlewareHandler } from 'hono'
 import { kit } from '../kit'
 import type { AppUnit } from '../units/server'
+import { APP_CSP_SOURCES } from './csp-sources'
 import { APP_RESPONSE_HEADERS } from './response-headers'
 import { accessRequestsRouter } from './routes/access-requests'
 import { activityRouter } from './routes/activity'
@@ -109,7 +110,7 @@ import { localUploadRouter, uploadsRouter } from './routes/uploads'
 /**
  * The Hono app over `units` (`kit.units`): every route, the plugin mounts and the prefixes are
  * read from the list here, when the app is BUILT — never at import, so importing this module
- * reads no unit list (`tests/config/units-import-order.test.ts`).
+ * reads no unit list (kit-core's `tests/config/units-import-order.test.ts`).
  */
 export function createApp(units: readonly AppUnit[]): Hono<AppEnv> {
   const app = createRouter()
@@ -155,7 +156,9 @@ export function createApp(units: readonly AppUnit[]): Hono<AppEnv> {
   )
   app.use('*', unitsMiddleware(units))
   app.use('*', contractsMiddleware(kit.contracts))
-  app.use('*', securityHeaders)
+  // The kit's CSP takes the app's https origins (`APP_CSP_SOURCES`, `./csp-sources.ts`) and each
+  //    unit's `cspSources`, checked here, when the app is built (`middleware/security-headers.ts`).
+  app.use('*', createSecurityHeaders(units, APP_CSP_SOURCES))
   // 4b. The app's own headers and every unit's `responseHeaders`, inside the kit's: refused at build
   //    for a name the kit owns or two sources set (`middleware/response-headers.ts`).
   app.use('*', responseHeaders(units, APP_RESPONSE_HEADERS))
@@ -285,7 +288,7 @@ export function createApp(units: readonly AppUnit[]): Hono<AppEnv> {
     ['/api/evals', evalsRouter],
     // Installed plugins, last, so a plugin can never shadow a core prefix — Hono matches in
     // registration order. Each mount gets `authMiddleware` and its own optional gate exactly like a
-    // core mount; the convention is `/api/<plugin id>`, and `tests/config/plugins.test.ts` is what
+    // core mount; the convention is `/api/<plugin id>`, and `packages/kit-testkit/checks/config/plugins.test.ts` is what
     // keeps two plugins from claiming the same one.
     // Each carries its unit's id, stamped beside auth so `requestCtx` knows whose role to read.
     ...units.flatMap(p =>
@@ -294,7 +297,7 @@ export function createApp(units: readonly AppUnit[]): Hono<AppEnv> {
     ...outside.authed,
   ]
   // `${prefix}/*` also matches the prefix itself (Hono), so each middleware is registered once: on
-  // both, it ran twice for a request to the mount's own path (`tests/api/mount-middleware-once`).
+  // both, it ran twice for a request to the mount's own path (the middleware-once kit check).
   for (const [prefix, router, gate, unitId] of mounts) {
     app.use(`${prefix}/*`, authMiddleware)
     if (unitId) {

@@ -80,8 +80,9 @@ steps: ${GATE_STEPS.map(s => s.id).join(', ')}`
 /**
  * The `--list --json` document. `tiers` (`test-tiers.mjs`) adds `packageTests`: which kit packages'
  * tests the test step collects, which it leaves out, and the line `pnpm test` prints about them.
+ * `kitChecks` (`kitChecksSummary` in `test-tiers.mjs`) adds what the always tier collects.
  * @param {import('./test-tiers.mjs').TestTiers} [tiers]
- * @param {{ kitRepository?: boolean }} [options]
+ * @param {{ kitRepository?: boolean, kitChecks?: object }} [options]
  */
 export function gateList(tiers, options = {}) {
   return {
@@ -102,6 +103,7 @@ export function gateList(tiers, options = {}) {
           },
         }
       : {}),
+    ...(options.kitChecks ? { kitChecks: options.kitChecks } : {}),
   }
 }
 

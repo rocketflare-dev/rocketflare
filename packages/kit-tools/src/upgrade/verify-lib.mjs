@@ -32,13 +32,13 @@
  */
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { isKitRepository } from '../repository/kit-repository.mjs'
 import { parseYaml } from '../repository/yaml-lite.mjs'
 import {
   byteOrder,
   classifyPluginFolders,
   hashBytes,
   hashSealedFiles,
-  isKitRepository,
   KIT_MANIFEST,
   kitManifestProblem,
   kitPluginRemoved,
@@ -590,7 +590,7 @@ export function renderReport(report) {
       `These are the app's edits, and nothing fails on them: \`pnpm kit:upgrade\` merges each edited file with the kit's change and holds one whose merge conflicts. For new work, prefer the public API or the scaffold (${SEAMS}).`,
       ...(ids.length > 0
         ? [
-            `The app's gate runs the tests of each package it edits: ${ids.join(', ')}. A Markdown edit alone pulls in none.`,
+            `The app's gate does not run a package's tests: \`pnpm test --kit ${ids.join(',')}\` runs those of each package it edits over this app.`,
           ]
         : [])
     )

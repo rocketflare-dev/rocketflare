@@ -385,9 +385,12 @@ const manifest = (() => {
     return {}
   }
 })()
+// The kit/app switch, as `isKitRepository` in packages/kit-tools/src/repository/kit-repository.mjs
+// answers it: this script takes no dependencies, so it keeps this one line.
+const isKitRepository = (m) => m != null && typeof m === 'object' && m.app == null
 const failRef = fail
 const appGuidance = (manifest.guidance?.app ?? []).map(globToRegExp)
-const kitGuidance = manifest.app ? (manifest.guidance?.kit ?? []).map(globToRegExp) : []
+const kitGuidance = isKitRepository(manifest) ? [] : (manifest.guidance?.kit ?? []).map(globToRegExp)
 const kitOwnedInCopy = (f) => kitGuidance.some((re) => re.test(f))
 const refFail = (f) =>
   kitOwnedInCopy(f) ? (file, line, msg) => warn(file, line, `${msg} (kit text — not this copy's to fix)`) : failRef
@@ -395,7 +398,7 @@ const refFail = (f) =>
 const kitOnlyScripts = (() => {
   try {
     const m = JSON.parse(read('.rocketflare.json'))
-    return new Set(m.app && Array.isArray(m.kitOnlyScripts) ? m.kitOnlyScripts : [])
+    return new Set(!isKitRepository(m) && Array.isArray(m.kitOnlyScripts) ? m.kitOnlyScripts : [])
   } catch {
     return new Set()
   }

@@ -16,7 +16,7 @@
  *   render bugs live: the panel that has to draw the question needs to know it is drawing a
  *   `choice` with these options, not "some object".
  *
- * **This file must not import `@ag-ui/core`** — `apps/web/tests/config/shared-imports.test.ts`
+ * **This file must not import `@ag-ui/core`** — `packages/kit-testkit/checks/config/shared-imports.test.ts`
  * confines that dependency to `ai/agui.ts`, which is where `toAguiInterrupt` lives. The row
  * shape is zod-native here; the AG-UI `Interrupt` is a projection of it.
  *

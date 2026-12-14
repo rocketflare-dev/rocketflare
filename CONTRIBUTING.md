@@ -130,15 +130,16 @@ Tests run under Node against the real Hono app and a **real Postgres** on port 5
 | `api-isolated` | yes | the same, for files marked `// @vitest-isolate` (they mock modules or globals) |
 | `ui` | no (jsdom) | components, hooks, providers, streaming and websocket clients |
 | `config` | no | wrangler parity, env schema, permissions matrix, pure helpers, the tooling |
-| `kit-only`, `kit-only-ui` | no | the kit repository's own tests (`apps/web/tests/kit-only/`), never in a copy |
+| `kit-only`, `kit-only-ui`, `kit-only-ui-isolated` | no | the kit repository's own tests (`apps/web/tests/kit-only/`), its scaffold pages' and config among them, never in a copy |
+| `kit-only-api` | yes | the kit repository's own tests of its routes and schema assembly (`apps/web/tests/kit-only/api/`), never in a copy |
 
 A kit package's tests live in it, `packages/<id>/tests/{api,ui,config}`, and run in these
 projects beside the app's (kit-cli's run in `apps/cli`, kit-evals' in `apps/evals`). A test
 reaches its own package by a relative path and another package only by its public or `internal/`
 entries; `tests/kit-only/test-imports.test.ts` holds that. Each package README's "Testing it"
 names its commands, e.g. `pnpm test api config packages/kit-mcp/tests`. Here every package's
-tests run; a copy collects only the packages it edits or `TEST_KIT_PACKAGES` names (`gate/test-tiers` in
-kit-tools, `docs/CONCEPTS.md` §13), so the "Gate on a renamed copy" jobs run the app's tests alone.
+tests run; a copy collects only the packages `pnpm test --kit` (`TEST_KIT_PACKAGES`) names, an edited one's
+neither (`gate/test-tiers` in kit-tools, `docs/CONCEPTS.md` §13), so the "Gate on a renamed copy" jobs run the app's tests alone.
 
 ```bash
 pnpm test                       # every package
@@ -254,6 +255,32 @@ recipes) or `.github/workflows/`, and after a change that made one job fail.
 - **Not run**: `evals.yml` (real models, a labelled pull request only: `pnpm eval`) and
   Blacksmith's "Proof" check, which is not a workflow in this repository.
 
+### <a name="kit-divergent"></a> The divergent copy (`pnpm kit:divergent`)
+
+The kit proves the kit; an app's gate asserts only what the app's own choices can break.
+`pnpm kit:divergent` proves the second half: it makes a copy of the tree as it is (HEAD plus the
+working tree, in a git worktree under `../rf-divergent/`), applies every divergence in
+`scripts/lib/divergent-recipe.mjs` (a hyphenated slug, single tenancy, its own roles with a
+confined one, its own themes, nav, Home, domain, cron, flags, seed and `kit-checks.ts` exemptions,
+the examples and optional features removed, edited kit-core and kit-ui files, provisioned
+Hyperdrive and email blocks, moved test ports, a larger tree…), commits each, then runs the copy's
+own `pnpm gate`. It requires exit 0 and, for each divergence that should warn, its
+`⚠ [kit-check] <id>` line, and prints a table: divergence, source, applied or blocked, gate effect.
+Every exit removes the worktree, the containers the copy started and its test databases (never the
+shared test server or its volume). `--keep` leaves the copy, `--no-gate` stops after the recipe,
+`--only <id,…>` applies some (with what they need), `--list` prints the recipe.
+
+- **When it runs**: `pnpm kit:release` runs it after the plugins gate and before anything is
+  written, and refuses on a failure (`--skip-divergent "<reason>"` skips it, said loudly);
+  `pnpm ci:local --divergent` runs it on demand. It is not a CI job (two minutes or so: an app's gate is short).
+- **A failure is a kit defect**: a legitimate app choice failing the copy's gate means the kit
+  asserts something only the kit holds. Fix the kit (warn in an app through `kitChoice`, read the
+  app's own value, move the pin to `apps/web/tests/kit-only/`), never the recipe.
+- **The rule**: every field failure over a legitimate app choice joins the recipe in the fix's
+  commit, as `{ id, reason, source, apply, needs?, expect?, blocked? }` (`source` the field row).
+  A choice that needs a seam the kit lacks is `blocked: '<missing seam>'`: printed, never applied,
+  never faked by editing the kit.
+
 ### <a name="commit-message-guidelines"></a> Commit message guidelines
 
 ```
@@ -311,6 +338,9 @@ adds one step, because rocketflare.dev keeps its own copy of the release list.
    change reaches a plugin path (["Every CI job, locally"](#ci-local)). It takes about ten
    minutes; a failure stops the release with nothing written, naming the step and its log. Fix
    it and run `kit:release` again. A dry run says it would run it.
+   **Then the divergent copy** (`pnpm kit:divergent`, ["The divergent copy"](#kit-divergent)):
+   a copy taking every legitimate app choice in the recipe must gate green. A failure stops the
+   release; `--skip-divergent "<reason>"` skips it, loudly.
    It also dispatches the plugin matrix (`plugin-matrix.yml`) against `main` before it writes
    anything, waits up to 10 minutes at the end, and prints `✔` or `⚠ <plugin> fails on main:
    <step>, <run>`. A warning, never a block: decide whether to fix the plugin or the kit first.
@@ -360,7 +390,7 @@ section: the headings and `previous` chain `pnpm plugin upgrade` walks.
 A field on `ServerPlugin` / `UiPlugin` (`packages/kit-sdk/src/plugin-types.ts`), `SharedPlugin`
 or `CliPlugin`, with a doc comment saying what it merges into and what the host does NOT do. The
 consumer reads the widened list (a closed set becomes `X = [...CORE_X, ...plugin X]`). In the
-same commit: a case in `tests/config/plugins.test.ts` (or the registry's core test) as a pure
+same commit: a case in `packages/kit-testkit/checks/config/plugins.test.ts` (or the registry's core test) as a pure
 helper over a FIXTURE (a rule that runs only when a plugin is installed proves nothing),
 `docs/CONCEPTS.md` §16 and the matching `.claude/rules/kit/*.md`. Never a slot that lets a plugin
 revoke a grant (`cannot`), write a migration or edit a toml.
@@ -452,9 +482,11 @@ ones, is classified and reported under `plugin:<id>`, but its own crossings are 
 repository's business (`pnpm plugin check`) and never compared. `--report` (or `--json`) is the
 work inventory for the move; `--matrix` is every import between groups, legal and illegal (row imports column), the
 evidence for the order. The platform package sits above every platform-neutral server package
-(it implements kit-core's `Platform`; only the shell imports it). The gate runs it as
-`tests/kit-only/kit-boundaries.test.ts`, which reads the tree, so `pnpm gate --changed` selects it
-for any change in the map's scope (a test there pins that). Known gaps: the
+(it implements kit-core's `Platform`; only the shell imports it). CI runs the whole command in
+`kit.yml`'s `kit-checks` job (so `pnpm ci:local` does too); the gate repeats the import, context
+and binding ratchets as `tests/kit-only/kit-boundaries.test.ts`, which reads the tree, so
+`pnpm gate --changed` selects it for any change in the map's scope (a test there pins that). The
+conformance and actor rules run in the command alone. Known gaps: the
 app's shell is held to the lists here, but a copy runs none of this, so a copy's shell
 imports go unchecked; a Cloudflare type reached through a value's inferred type or a namespace import is not
 followed; a dynamic import with a computed specifier is listed, not checked; a binding read off

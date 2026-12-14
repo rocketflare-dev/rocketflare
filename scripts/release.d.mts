@@ -118,6 +118,20 @@ export function runPluginsGate(options: {
   ) => { status: number | null; signal?: string | null }
   say?: (line: string) => void
 }): { ok: boolean; lines: string[] }
+/** What proves a legitimately divergent app's gate green (`pnpm kit:divergent`). */
+export const DIVERGENT_SCRIPT: string
+/** Run `pnpm kit:divergent` in `root` before a release writes anything; `ok: false` stops it. */
+export function runDivergentGate(options: {
+  root: string
+  dryRun?: boolean
+  skip?: string | null
+  run?: (
+    cmd: string,
+    args: string[],
+    options: { cwd: string; stdio: 'inherit' }
+  ) => { status: number | null; signal?: string | null }
+  say?: (line: string) => void
+}): { ok: boolean; lines: string[] }
 export type MatrixHandle =
   | { skipped: string; requestId?: undefined }
   | { requestId: string; sha: string; unpushed: boolean; skipped?: undefined }

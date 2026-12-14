@@ -4,7 +4,8 @@
  * test kit imports nothing of the app's (`packages/kit-testkit/src/fixtures/test-app.ts` says why, and when this
  * loads): its unit list and database opener (`kit`), the schema the harness's pooled handle is
  * opened over, the Hono app, the unit lists a fixture is spliced into, and its UI assembly
- * (`ui/kit.ts`), which `renderWithProviders` mounts, and that harness itself.
+ * (`ui/kit.ts`), which `renderWithProviders` mounts, that harness itself, and its inputs to the kit
+ * checks (`src/kit-checks.ts`).
  *
  * Registering the loader imports nothing, so a test file's `vi.mock` still applies to the app.
  */
@@ -49,6 +50,8 @@ provideTestApp(async () => {
     kitUi: async () => (await import('@/ui/kit')).kitUi,
     // The UI test harness: the render over that assembly, and the sessions packed from the units.
     ui: async () => await import('./ui/helpers/renderWithProviders'),
+    // The app's inputs to the kit checks (the always tier), read by the test kit's `kitChecks()`.
+    checks: async () => (await import('@/kit-checks')).default,
   }
 })
 

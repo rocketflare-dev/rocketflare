@@ -19,3 +19,23 @@ export function latencyFactor(env: Record<string, string | undefined>): number {
   }
   return Math.max(computed, override)
 }
+
+/** `scanTimeout`'s fixed part: the run's own start (a parser loaded, the list read). */
+export const SCAN_BASE_MS = 5_000
+/** `scanTimeout`'s part per file scanned: about ten times a file's parse on a laptop. */
+export const SCAN_PER_FILE_MS = 10
+
+/**
+ * The time limit for a test that scans the whole tree (every source file, a parse each): a fixed
+ * part plus a part per file scanned, times `latencyFactor(env)`. A fixed limit fails a large app,
+ * or a slow 2-vCPU runner, on time alone; this one grows with what the scan reads and still
+ * catches a scan that slows per file (the kit's ~1 100 files take under 1 s on a laptop against a
+ * 16 s limit). Pass the number of files the test reads. Pure.
+ */
+export function scanTimeout(
+  files: number,
+  env: Record<string, string | undefined>,
+  { base = SCAN_BASE_MS, perFile = SCAN_PER_FILE_MS }: { base?: number; perFile?: number } = {}
+): number {
+  return Math.ceil((base + perFile * Math.max(0, files)) * latencyFactor(env))
+}

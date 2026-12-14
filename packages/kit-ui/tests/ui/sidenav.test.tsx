@@ -317,6 +317,38 @@ describe('SideNav', () => {
     expect(screen.getByRole('link', { name: /3 waiting for you/ })).toBeInTheDocument()
   })
 
+  it('words a quiet count with its badgeLabel, shown and spoken; a warning keeps its own', () => {
+    vi.stubGlobal('fetch', stubHealthFetch())
+    const items: NavConfig = [
+      { to: '/deals', label: 'Deals', icon: HomeIcon, badge: 5, badgeLabel: 'open' },
+      {
+        to: '/queue',
+        label: 'Queue',
+        icon: HomeIcon,
+        badge: 2,
+        badgeTone: 'accent',
+        badgeLabel: 'new',
+      },
+      {
+        to: '/asks',
+        label: 'Asks',
+        icon: HomeIcon,
+        badge: 4,
+        badgeTone: 'warning',
+        badgeLabel: 'asks',
+      },
+      { to: '/plain', label: 'Plain', icon: HomeIcon, badge: 7 },
+    ]
+    renderWithProviders(<SideNav items={items} />, { session: makeSession() })
+    const deals = screen.getByRole('link', { name: /Deals/ })
+    expect(deals).toHaveTextContent(/^Deals5 open5 open$/)
+    expect(screen.getByText('5 open', { selector: '.sr-only' })).toBeInTheDocument()
+    // An accent count is drawn as a badge: its word is spoken only.
+    expect(screen.getByRole('link', { name: /Queue/ })).toHaveTextContent(/^Queue22 new$/)
+    expect(screen.getByRole('link', { name: /Asks/ })).toHaveTextContent(/^Asks44 waiting for you$/)
+    expect(screen.getByRole('link', { name: /Plain/ })).toHaveTextContent(/^Plain77 items$/)
+  })
+
   it('renders no badge when nothing is waiting — an empty inbox is not a nought', async () => {
     stubAwaiting(0)
     renderWithProviders(<SideNav items={config} />, { session: makeSession() })

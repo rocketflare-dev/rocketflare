@@ -27,8 +27,8 @@ the release: `status` prints it, and every command `next` prints names it in ful
    sub-agent's closes of a package) may be one large batch; it is judgement made now that stays
    small. Never make a change that belongs to no item.
 2. **Edit a kit package (`packages/kit-*`) only as an item's last rung**: prefer what 1.x already
-   has, a seam, or the app's own file. The guard pauses the first edit to a package file once;
-   read its note, then make the edit again (`kit:verify` lists it). The app's own files are the
+   has, a seam, or the app's own file. The guard lets the first edit to a package file through
+   with a note beside it; read the note (`kit:verify` lists the edit). The app's own files are the
    app's to change: an item may thread `ctx.units` through the app's own seed or reset code, or move
    its file handling to `ctx.storage()`, when 1.x asks for it. A kit gap (1.x has no public way to
    do what the app needs) is such an edit too: its note names the gap, its diff stays whole so it

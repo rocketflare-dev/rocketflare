@@ -91,8 +91,9 @@ where each came from ("the button colour on your booking page").
 [data-theme="any-dark"] { --color-primary: oklch(0.76 0.12 25); }
 ```
 
-- A block matches by its name's `-light` / `-dark` ending, so any prefix works. The app's own
-  themes keep the fixed names `rocketflare-light` / `rocketflare-dark`; never rename them.
+- A block matches by its name's `-light` / `-dark` ending, so any prefix works. The app's themes
+  are its list in `apps/web/src/ui/themes.ts`; a theme with neither ending (a third, high
+  contrast) is not recoloured here: write its blocks by hand.
 - `--brand-hue` is applied first; every other property lands on top of the turned palette.
 - A brand may set any token the two files define: colours, the rail (`--rail-*`), the chart
   series (`--series-1` to `-5`), the selection, depth, and in `@theme` the fonts and radii. A
@@ -111,7 +112,7 @@ pnpm design:docs --contrast
 ```
 
 This checks the tokens with `brand.css` layered on, using the same pairs and floors as
-`tests/ui/contrast.test.ts`: text on every surface, the rail's text on the rail, its hover and its
+`packages/kit-testkit/checks/config/contrast.test.ts`: text on every surface, the rail's text on the rail, its hover and its
 selection, each chart series on a panel, ink on the selection, and the flare on the sign-in panel.
 It prints each pair below its floor with its ratio and the floor. In an app these are warnings
 and the command exits 0 (the palette is the app's); in the kit repository they fail it. A token

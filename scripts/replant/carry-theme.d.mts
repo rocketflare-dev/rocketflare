@@ -22,6 +22,16 @@ export function carryTheme(args: { old: Texts; pin: Texts; now: Texts; slug: str
   applied: string[]
   leftovers: Leftover[]
 }
+/** One of index.html / theme-init.js: the app's text, an item, or nothing (the build's theme attributes dropped). */
+export function carryWhole(args: {
+  path: string
+  old: string | null
+  pin: string | null
+  now: string | null
+  slug: string
+  prefix?: string
+  inventory?: string | null
+}): { write: string | null; leftover: Leftover | null }
 /** The contrast floors on the fallbacks alone, settled with the app's own theme.css values where they do. */
 export function fallbackFloors(args: {
   tokens: string | null | undefined

@@ -3,7 +3,7 @@
  * (`../../src/tool-loop/internal/egress-required.ts`): every unit's `tools(ctx)` is CALLED with a
  * stub context and `egress` is read off the values it returns, so an `as Tool` cast cannot hide a
  * missing answer; a tool with no answer is reported, named with its unit and file, and refused at
- * run time. The check over the app's own units is the app's (`apps/web/tests/config/tool-egress.test.ts`).
+ * run time. The check over the app's own units is the app's (`packages/kit-testkit/checks/config/tool-egress.test.ts`).
  */
 
 import { isRetryableRunError } from '@rocketflare/kit-agents/runtime/internal/runtime'

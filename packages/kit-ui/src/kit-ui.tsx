@@ -28,11 +28,7 @@ import {
 } from './api/query-key-merge'
 import type { KitQueryKeys } from './api/query-keys'
 import type { AuthCardProps } from './components/identity/AuthCard'
-import {
-  type DevAccount,
-  devAccounts,
-  NEUTRAL_DEV_ACCOUNT_DOMAIN,
-} from './components/identity/dev-accounts'
+import { brandDevAccounts, type DevAccount } from './components/identity/dev-accounts'
 import type {
   ChatCards,
   PluginHeaderItem,
@@ -122,6 +118,12 @@ export interface KitBrand {
   /** The seeded global admin's domain (`admin@<domain>`): `devAccounts(domain)`. */
   readonly devAccountDomain?: string
   /**
+   * The app's own seeded accounts, one per role it adds (`APP_ROLES`): listed after the kit's
+   * three by `devAccounts(domain, extra)`, so the seed creates each and the sign-in page offers it
+   * as a quick login. Each needs a tenant role and an address of its own.
+   */
+  readonly devAccountsExtra?: readonly DevAccount[]
+  /**
    * The frame every page outside the shell renders in (sign-in, invitation, organisation picker,
    * pending…), in place of the kit's (`KitAuthFrame`, which it may draw inside its own). It gets
    * what each page hands `AuthCard`: the content, `width`, `footer` and `split` (the sign-in page).
@@ -136,6 +138,90 @@ export interface KitBrand {
    * row's link keeps that name as its label, so it may render no text. None = the kit's row.
    */
   readonly NavBrand?: ComponentType<{ collapsed: boolean; name: string }>
+  /**
+   * The kit sign-in frame's brand (`KitAuthFrame`'s header), in place of the kit's `LogoMark` and
+   * the name beside it: for a name set in the brand's own type (letter-spacing, a wordmark). It
+   * gets the app's name (`APP_NAME`, else `name`) and which header it sits in: `split` (the
+   * sign-in page) or `card` (the other public pages). The tagline beside it
+   * (`authHeaderTagline`) and the theme switch stay the kit's. None = the kit's mark and name.
+   */
+  readonly AuthBrand?: ComponentType<{ name: string; size: 'split' | 'card' }>
+}
+
+/**
+ * One theme the app ships: a DaisyUI theme (`@plugin "daisyui/theme"` in `shared/theme-tokens.css`)
+ * and its semantic-token block (`[data-theme="<name>"]` in `ui/theme.css`) under the same name.
+ */
+export interface KitTheme {
+  /** The `data-theme` value, the DaisyUI theme's `name` and what `localStorage['theme']` holds. */
+  readonly name: string
+  /** How the switch names it, read after "Switch to" (`'dark mode'`, `'high contrast'`). */
+  readonly label: string
+  /** A dark theme: an OS that prefers dark starts on the first one, as DaisyUI's `prefersdark`. */
+  readonly dark?: boolean
+  /** The theme a page starts on with nothing saved (none marked: the first), as DaisyUI's `default`. */
+  readonly default?: boolean
+}
+
+/**
+ * The kit's default themes, what an app that hands no `themes` gets: a light default, then a dark.
+ * Their names are the kit scaffold's (`ui/themes.ts`, `theme-tokens.css`, `theme.css`); an app may
+ * rename them, add a third or ship one, by handing its own list to `createKitUi({ themes })`.
+ */
+export const KIT_THEMES: readonly [
+  KitTheme & { readonly name: 'rocketflare-light' },
+  KitTheme & { readonly name: 'rocketflare-dark' },
+] = Object.freeze([
+  Object.freeze({ name: 'rocketflare-light', label: 'light mode', default: true }),
+  Object.freeze({ name: 'rocketflare-dark', label: 'dark mode', dark: true }),
+] as const)
+
+/**
+ * How the shell (`Layout`) is laid out. Every field is optional; what an app leaves out is the
+ * kit's default (`KIT_SHELL`).
+ */
+export interface KitShell {
+  /**
+   * The side nav (`SideNav`): fixed from `lg` up, a drawer the top bar's menu button opens below
+   * it. `false` drops it at every width, with the menu button and the `#drawer-toggle` checkbox,
+   * for an app that draws its own nav in the top bar (`Layout`'s `headerCenter`); the top bar then
+   * shows the brand at every width, and `sidebarFooter` before `headerEnd` from `md` up. Default
+   * `true`.
+   */
+  readonly sideNav?: boolean
+}
+
+/** The kit's shell: the side nav, a drawer below `lg`. */
+export const KIT_SHELL: Readonly<Required<KitShell>> = Object.freeze({ sideNav: true })
+
+/** A theme list `createKitUi({ themes })` refuses: empty, a name twice or unusable, two defaults. */
+export class ThemeListError extends Error {
+  constructor(message: string) {
+    super(`createKitUi({ themes }): ${message}`)
+    this.name = 'ThemeListError'
+  }
+}
+
+/**
+ * The names a `data-theme` value, a CSS attribute selector and the `<html data-themes>` list
+ * (space-separated, read by the no-flash script) all carry as written.
+ */
+const THEME_NAME = /^[A-Za-z][\w-]*$/
+
+function checkThemes(themes: readonly KitTheme[]): readonly KitTheme[] {
+  if (themes.length === 0) throw new ThemeListError('the list is empty: ship at least one theme')
+  const seen = new Set<string>()
+  for (const theme of themes) {
+    if (!THEME_NAME.test(theme.name))
+      throw new ThemeListError(
+        `'${theme.name}' is not a theme name: a letter, then letters, digits, '-' or '_'`
+      )
+    if (seen.has(theme.name)) throw new ThemeListError(`'${theme.name}' is listed twice`)
+    seen.add(theme.name)
+  }
+  if (themes.filter(theme => theme.default).length > 1)
+    throw new ThemeListError('more than one theme is marked `default`')
+  return Object.freeze([...themes])
 }
 
 /** What `useBrand()` answers with no assembly mounted: no app's name, mark or drawing. */
@@ -162,6 +248,14 @@ export interface KitUiInput<
   readonly navBadges?: Readonly<Record<string, NavBadgeSource>>
   /** The app's own links in the header's account menu, ahead of every unit's. */
   readonly userMenu?: readonly UserMenuLink[]
+  /**
+   * The themes the app ships, in the switch's order (`ui/themes.ts`); none = `KIT_THEMES`. The
+   * same list reaches `index.html` in dev and at build (kit-tools' `uiBuildReport`), where the
+   * no-flash script reads it.
+   */
+  readonly themes?: readonly KitTheme[]
+  /** How the shell is laid out (`KitShell`); none = `KIT_SHELL`, the side nav and its drawer. */
+  readonly shell?: KitShell
 }
 
 export interface KitUi<U extends readonly KitUiUnit[] = readonly KitUiUnit[], Q = KitQueryKeys> {
@@ -174,7 +268,7 @@ export interface KitUi<U extends readonly KitUiUnit[] = readonly KitUiUnit[], Q 
   readonly quickLinks: readonly QuickLink[]
   readonly settings: KitSettings
   readonly brand: KitBrand
-  /** The seeded development accounts (`devAccounts(brand.devAccountDomain)`): the quick logins. */
+  /** The seeded development accounts (`brandDevAccounts(brand)`): the quick logins. */
   readonly devAccounts: readonly DevAccount[]
   /** The kit's query families, the app's and every unit's, merged once (`mergeQueryKeys`). */
   readonly queryKeys: Q
@@ -186,6 +280,10 @@ export interface KitUi<U extends readonly KitUiUnit[] = readonly KitUiUnit[], Q 
   readonly userMenu: readonly UserMenuLink[]
   /** Every unit's `notificationLinks`, merged: what `useNotificationLink` reads before the kit's. */
   readonly notificationLinks: NotificationLinks
+  /** The app's themes (`KIT_THEMES` when it hands none): what `ThemeToggle` switches between. */
+  readonly themes: readonly KitTheme[]
+  /** The shell's layout, every field filled (`KIT_SHELL` under the app's `shell`): `useShell()` reads. */
+  readonly shell: Readonly<Required<KitShell>>
 }
 
 /**
@@ -276,6 +374,8 @@ export function createKitUi<
   }
   const units = () => input.units.map(gate) as unknown as U
   const brand = input.brand ?? NEUTRAL_BRAND
+  const themes = checkThemes(input.themes ?? KIT_THEMES)
+  const shell = Object.freeze({ sideNav: input.shell?.sideNav ?? KIT_SHELL.sideNav })
   checkUnitNamespaces(input.units)
   // Merged once: each key is in one unit's namespace, so no two units can share one.
   const notificationLinks: NotificationLinks = Object.freeze(
@@ -297,7 +397,7 @@ export function createKitUi<
     quickLinks: input.quickLinks,
     settings: input.settings,
     brand,
-    devAccounts: devAccounts(brand.devAccountDomain ?? NEUTRAL_DEV_ACCOUNT_DOMAIN),
+    devAccounts: brandDevAccounts(brand),
     queryKeys,
     contracts: input.contracts,
     get navBadges() {
@@ -307,6 +407,8 @@ export function createKitUi<
       return [...(input.userMenu ?? []), ...units().flatMap(u => u.userMenu ?? [])]
     },
     notificationLinks,
+    themes,
+    shell,
   })
 }
 
@@ -474,6 +576,22 @@ export function useKitUi(): KitUi {
  */
 export function useBrand(): KitBrand {
   return useContext(KitUiContext)?.brand ?? NEUTRAL_BRAND
+}
+
+/**
+ * The app's themes, or the kit's default list with no provider: the switch is often rendered
+ * alone (a test, an app's own sign-in header).
+ */
+export function useThemes(): readonly KitTheme[] {
+  return useContext(KitUiContext)?.themes ?? KIT_THEMES
+}
+
+/**
+ * The shell's layout, or the kit's (`KIT_SHELL`) with no provider: `Layout` is often rendered alone
+ * in a test.
+ */
+export function useShell(): Readonly<Required<KitShell>> {
+  return useContext(KitUiContext)?.shell ?? KIT_SHELL
 }
 
 /**

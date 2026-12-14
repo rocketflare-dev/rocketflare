@@ -22,6 +22,10 @@ export interface UiViewBudget extends UiBudget {
   modules: string[]
 }
 
+/**
+ * The build's report (`dist/ui-build.json`), and the app's theme list written onto `index.html`
+ * in dev and in the build (`src/ui/themes.ts`, `./theme-list.mjs`).
+ */
 export function uiBuildReport(options: {
   webDir: string
   startUp?: UiBudget

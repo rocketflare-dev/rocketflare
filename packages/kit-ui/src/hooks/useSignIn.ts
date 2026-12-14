@@ -5,6 +5,11 @@
  * ref survives StrictMode's double effect), an OAuth provider (a full-page redirect carrying
  * `returnUrl`), and the magic link (validated with the shared schema, its refusal shown beside the
  * form, never toasted). `busy` names the one button working, so every other one is disabled.
+ *
+ * `allowedEmailDomains` (`/auth/methods`, from `ALLOWED_EMAIL_DOMAINS`) gives `domainHint` and
+ * stops the first request for an address in another domain with a field error, since the server
+ * would send that link nowhere. Pressing again with the same address sends it: the page is a hint,
+ * the server is the control, and a `BOOTSTRAP_ADMIN_EMAILS` address may sign in from any domain.
  */
 
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
@@ -28,11 +33,17 @@ import { hardNavigate } from '../navigation/navigation'
 /** Dev login's 403 for a person whose rights come from the identity provider: OIDC only. */
 const OIDC_ONLY = 'oidc_only'
 
+/** `['acme.com', 'acme.co.uk']` → `@acme.com or @acme.co.uk`. */
+function domainList(domains: readonly string[]): string {
+  return domains.map(d => `@${d}`).join(' or ')
+}
+
 export function useSignIn({
   returnUrl,
   setSearchParams,
   autoLoginEmail,
   authenticated,
+  allowedEmailDomains = [],
 }: {
   /** Where to land after signing in (already made safe). */
   returnUrl: string
@@ -40,12 +51,16 @@ export function useSignIn({
   /** `?as=`'s email when the server offers dev login and the account is a seeded one, else null. */
   autoLoginEmail: string | null
   authenticated: boolean
+  /** `/auth/methods`' `allowedEmailDomains`: the domains the server signs in (none = any). */
+  allowedEmailDomains?: readonly string[]
 }) {
   const [email, setEmail] = useState('')
   const [fieldError, setFieldError] = useState<string | undefined>()
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [sentTo, setSentTo] = useState<string | null>(null)
+  /** The address last stopped for its domain: pressing again with it sends it. */
+  const [warnedFor, setWarnedFor] = useState<string | null>(null)
 
   const redirectTo = returnUrl === '/' ? undefined : returnUrl
 
@@ -94,6 +109,19 @@ export function useSignIn({
       setFieldError(fieldErrorFor(parsed.error.issues, 'email') ?? 'Enter a valid email address')
       return
     }
+    const address = parsed.data.email
+    const domain = address.slice(address.lastIndexOf('@') + 1)
+    if (
+      allowedEmailDomains.length > 0 &&
+      !allowedEmailDomains.includes(domain) &&
+      warnedFor !== address
+    ) {
+      setWarnedFor(address)
+      setFieldError(
+        `This app signs in ${domainList(allowedEmailDomains)} addresses only. Use your work address, or press again to send anyway.`
+      )
+      return
+    }
     setFieldError(undefined)
     setBusy('magic-link')
     try {
@@ -119,6 +147,11 @@ export function useSignIn({
     setBusy,
     sentTo,
     clearSent: () => setSentTo(null),
+    /** `Use your @acme.com email address.` when the server names its domains, else null. */
+    domainHint:
+      allowedEmailDomains.length > 0
+        ? `Use your ${domainList(allowedEmailDomains)} email address.`
+        : null,
     devLogin,
     signInWith,
     requestMagicLink,

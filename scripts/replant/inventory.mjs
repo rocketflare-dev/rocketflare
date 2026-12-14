@@ -27,6 +27,7 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { isKitRepository } from '../../packages/kit-tools/src/repository/kit-repository.mjs'
 import { appFileFor } from '../../packages/kit-tools/src/upgrade/guidance-split.mjs'
 import { createFilePatch } from '../../packages/kit-tools/src/upgrade/unified-diff.mjs'
 import {
@@ -565,7 +566,7 @@ export async function takeInventory(options) {
       `${copy} has no provenance file (a root .<name>.json with a kit block): not a copy of the kit`
     )
   }
-  if (prov.manifest.app === null) {
+  if (isKitRepository(prov.manifest)) {
     throw new InventoryError(
       `${copy} is the kit itself (its provenance file's app is null), not a copy`
     )

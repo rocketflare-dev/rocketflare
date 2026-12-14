@@ -88,7 +88,7 @@ equal it. A service-binding request goes through the asset router too, which ans
 path it owns with 405. Add a top-level route prefix → add it there. While a plugin declares `publicSites` the
 value is `["/*", "!/assets/*", "!/site-assets/*"]` and `not_found_handling` is `"none"` instead (a
 miss under either prefix is a 404, never the shell): the catch-all in `api/index.ts` fetches the
-shell for a navigation. `apps/web/tests/config/wrangler-parity.test.ts` enforces
+shell for a navigation. `packages/kit-testkit/checks/config/wrangler-parity.test.ts` enforces
 this; `REQUIRE_PROVISIONED=1` additionally forbids `<PLACEHOLDER>` values (CI sets it before deploy).
 
 ## Account-scoped names
@@ -108,7 +108,7 @@ The one place a name leaks into code is the queue consumer: `batch.queue` is the
 **prefix** — `isJobsQueue(name, cfg)` in `packages/kit-core/src/jobs/internal/producer.ts`, `<APP_SLUG>-jobs` —
 and `ackAll()`s any queue it does not know. `APP_SLUG` is the app's `src/brand.ts` `slug` (the
 key prefix `<snake>_` derives from it too), so renaming the queue = both tomls
-(`[[queues.producers]]` + `[[queues.consumers]]`) + the slug (`tests/config/runtime-names.test.ts`
+(`[[queues.producers]]` + `[[queues.consumers]]`) + the slug (`packages/kit-testkit/checks/config/runtime-names.test.ts`
 checks the tomls against it).
 Prefix matching also means the jobs dead-letter queue (`rocketflare-jobs-dlq` /
 `rocketflare-jobs-dlq-staging`, `dead_letter_queue` on both consumers, created by `pnpm provision
@@ -131,7 +131,7 @@ kit's tomls do not carry it. `docs/DEPLOY.md` § Troubleshooting.
 A queue message and a Workflow step's return value are stored by Cloudflare, not in the database,
 and not in the database's region (`docs/DEPLOY.md` § Data residency). A job payload carries ids,
 numbers, enums, times and identifiers of at most 200 characters: the gate
-(`apps/web/tests/config/job-payloads.test.ts`) refuses free text, an address and a field named
+(`packages/kit-testkit/checks/config/job-payloads.test.ts`) refuses free text, an address and a field named
 like content; `pnpm plugin check` warns about a plugin's job in this release. A step returns ids and statuses: what it read or wrote
 goes to a row, and the next step reads the row. Content that must travel goes in a row first, as
 the email outbox does (`packages/kit-core/src/jobs/README.md`).
@@ -186,7 +186,7 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
   **Hourly at a minimum by default**: a trigger that touches Postgres wakes the Neon compute, and a
   sub-hourly one (any minute field but one value — `*`, `*/15`, `0,30`, `0-5`) means it never
   suspends. Pick a fixed minute (`17 * * * *`). `pnpm plugin check` warns on a plugin's; a domain's
-  fails `tests/config/units.test.ts`. `plugin upgrade` / `remove` take a cron the plugin stops
+  fails `packages/kit-testkit/checks/config/units.test.ts`. `plugin upgrade` / `remove` take a cron the plugin stops
   declaring out of both tomls, unless another plugin, an app domain or the kit still declares it
 - `emailHandler(kit)` (`packages/kit-platform-cloudflare/src/email.ts`) → `dispatchEmail(host, inv, message)`
   (`packages/kit-core/src/email/internal/inbound.ts`, over the neutral `InboundEmail`; the message is passed as it arrived,
@@ -332,7 +332,7 @@ dependencies only**. Banned in `apps/web/src/`: `pg`, `pg-boss`, `ws`, `node:fs`
 `getRandomValues()`, `setTimeout` / `setInterval` or `fetch` while a module loads — Cloudflare
 evaluates the top level at upload and fails the deploy (error 10021), while `pnpm dev` and the
 tests allow all of them. Make the value on first use (`let id; … id ??= crypto.randomUUID()`).
-`tests/config/global-scope.test.ts` loads `src/worker.ts`, every installed plugin included, with
+`packages/kit-testkit/checks/config/global-scope.test.ts` loads `src/worker.ts`, every installed plugin included, with
 them made to throw. `pnpm web build` (its last step is a dry-run `wrangler deploy`) is
 the check `tsc` cannot do — run it before pushing a new dependency.
 

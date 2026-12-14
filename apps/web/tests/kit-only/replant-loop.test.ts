@@ -1067,7 +1067,7 @@ describe('replant next and done: a plugin item that leaves a package that does n
 
   it('says to export a plugin package again when a failed run names plugin export (#375)', () => {
     const out = [
-      ' FAIL  |config| tests/config/plugins.test.ts > every plugin package declares its uses',
+      ' FAIL  |config| packages/kit-testkit/checks/config/plugins.test.ts > every plugin package declares its uses',
       'crm imports 1 kit member(s) its plugin.json `uses` does not declare (kit-sdk/./db#allTables): they are compared by name; `pnpm plugin export packages/plugin-crm` declares them',
     ].join('\n')
     expect(failedRunText({ label: 'pnpm test', out })).toContain(
@@ -2004,7 +2004,7 @@ function testPnpm() {
 function withKitTests(wt: string) {
   write(wt, 'apps/web/tests/api/route-conformance.test.ts', "it('routes', () => {})\n")
   write(wt, 'apps/web/tests/api/roles-conformance.test.ts', "it('roles', () => {})\n")
-  write(wt, 'apps/web/tests/config/roles-table.test.ts', "it('table', () => {})\n")
+  write(wt, 'packages/kit-testkit/checks/config/roles-table.test.ts', "it('table', () => {})\n")
   write(wt, 'apps/web/tests/ui/contrast.test.ts', "it('contrast', () => {})\n")
   write(
     wt,
@@ -2089,9 +2089,9 @@ describe('replant done: the kit tests an item touches', () => {
       }).web
     ).toEqual([
       'apps/web/tests/api/roles-conformance.test.ts',
-      'apps/web/tests/config/roles-table.test.ts',
       'packages/kit-core/tests/api',
       'packages/kit-core/tests/config',
+      'packages/kit-testkit/checks/config/roles-table.test.ts',
     ])
     // kit.ts also carries the database and the platform: a change there that is not about roles
     // selects no roles suite.
@@ -2695,7 +2695,8 @@ describe('replant next: items closed by rule', () => {
       theirs: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.4' } }),
       locked: { '@biomejs/biome': '2.6.6' },
     })
-    expect(r.items[0].title).toContain('`~2.6.6` (or exactly `2.6.6`), not a caret')
+    expect(r.items[0].title).toContain('exactly `2.6.6`, not a range (a caret or a tilde)')
+    expect(r.items[0].title).not.toContain('`~2.6.6`')
     expect(r.items[0].title).not.toContain('Raise it to ^2.6.5')
     // No lockfile: the app's floor is the pin.
     const bare = carryPackageJson({
@@ -2703,7 +2704,7 @@ describe('replant next: items closed by rule', () => {
       ours: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.6' } }),
       theirs: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.4' } }),
     })
-    expect(bare.items[0].title).toContain('`~2.6.6`')
+    expect(bare.items[0].title).toContain('exactly `2.6.6`')
     const biome = dep('devDependencies.@biomejs/biome', '^2.6.0', '^2.6.6', '^2.6.4')
     const zod = dep('dependencies.zod', '^4.0.0', '^4.1.0', '^4.0.2')
     expect(lintsWholeTree(biome)).toBe(true)

@@ -5,7 +5,7 @@
  * names differing by the staging suffix, no placeholder left at deploy. Then the public-sites
  * worker-first value and hosts var, and the single `[images]` table. The fixture tomls start from
  * the app's real ones; what the app's checkout has installed, against its own tomls, is the app's
- * `tests/config/wrangler-parity.test.ts`. No database.
+ * `packages/kit-testkit/checks/config/wrangler-parity.test.ts`. No database.
  */
 import fs from 'node:fs'
 import path from 'node:path'

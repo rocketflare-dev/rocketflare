@@ -1,8 +1,9 @@
 /**
- * The CONFORMANCE suites for the database driver seam (`tests/driver/CLAUDE.md`): every test
- * states one equivalence and passes UNCHANGED under every driver. A runtime runs them by handing in
- * its database (`DatabaseImplementation`): the app's `tests/driver/` runs them under `postgres`,
- * and `pnpm test` again under `neon`. A test that fails under one driver is a hole in the opener
+ * The CONFORMANCE suites for the database driver seam (`packages/kit-testkit/README.md`, "Driver
+ * conformance"): every test states one equivalence and passes UNCHANGED under every driver. A
+ * runtime runs them by handing in its database (`DatabaseImplementation`): the driver kit check
+ * (`checks/driver/`, over `./database-host.ts`) runs them under `postgres`, and `pnpm test` again
+ * under `neon` where the app runs both. A test that fails under one driver is a hole in the opener
  * the implementation hands in (`src/db/client.ts` here) or in the guard over app code: fix it
  * THERE, never by skipping or weakening the test
  * (`packages/kit-testkit/tests/config/conformance-suites-skip-nothing.test.ts` fails a skip or a

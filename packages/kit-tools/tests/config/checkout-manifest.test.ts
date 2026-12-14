@@ -24,13 +24,13 @@ import { describe, expect, it } from 'vitest'
 import { planTests } from '../../src/gate/internal/test-plan.mjs'
 import { recipeProblems } from '../../src/plugins/internal/examples-lib.mjs'
 import { readManifest } from '../../src/repository/internal/manifest.mjs'
+import { isKitRepository } from '../../src/repository/kit-repository.mjs'
 import { listPackages } from '../../src/repository/source-roots.mjs'
 import { KIT } from '../../src/setup/internal/rename-lib.mjs'
 import type { Manifest } from '../../src/upgrade/internal/upgrade-lib.mjs'
 import {
   classifyPath,
   commandNamesKitOnly,
-  isKitManifest,
   KIT_ONLY_PROJECT,
   kitOnlyGlobs,
   matchesAny,
@@ -89,12 +89,12 @@ describe('.rocketflare.json', () => {
     expect(committed.kit.name).toBe(KIT.slug)
     // The kit names its GitHub repository. A copy fetches releases from whatever `kit.repo` names:
     // the kit's URL as born, or an organisation's own mirror of it.
-    if (committed.app == null)
+    if (isKitRepository(committed))
       expect(committed.kit.repo).toMatch(/^https:\/\/github\.com\/.+\.git$/)
     else expect(committed.kit.repo).toMatch(/\S/)
     // …and the two readers agree about which checkout this is, whichever it is.
-    expect(isKitManifest(committed)).toBe(committed.app == null)
-    expect(isKit).toBe(committed.app == null)
+    expect(isKit).toBe(isKitRepository(committed))
+    expect(isKitRepository(REPO_ROOT)).toBe(isKit)
   })
 })
 

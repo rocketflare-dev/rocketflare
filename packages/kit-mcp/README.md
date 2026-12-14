@@ -167,9 +167,9 @@ tests hold that list and the import rule. The API tests need the test database (
 
 `tests/api/` (the server, OAuth, the call limits) and `tests/config/`.
 
-In the kit repository every package's tests run in `pnpm test` and the gate. In an app they
-run in the gate only once the app edits the package (`kit:verify` lists a file other than
-Markdown); otherwise they ran when the kit released it (`docs/CONCEPTS.md` §13.6). To run them over an app: `TEST_KIT_PACKAGES=kit-mcp pnpm test api config packages/kit-mcp/tests`
+In the kit repository every package's tests run in `pnpm test` and the gate. In an app the
+gate never runs them, an edited package's included: they ran when the kit released it
+(`docs/CONCEPTS.md` §13.6). To run them over an app (after editing the package, or after an upgrade merged a release into the edit): `pnpm test --kit kit-mcp api config packages/kit-mcp/tests`
 (`all` names every package); a host test of a unit the app removed can then fail.
 `@rocketflare/kit-tools/gate/test-tiers` answers which packages run.
 

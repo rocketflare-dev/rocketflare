@@ -1,0 +1,110 @@
+/**
+ * Profile → avatar upload: a picked image goes through `api.upload('avatars', …)` — presign, a
+ * `PUT` straight to storage, confirm;
+ * a wrong type or an oversized file is refused client-side (no request); "Remove" clears the
+ * avatar via `PATCH /api/me`.
+ */
+import { MAX_UPLOAD_BYTES } from '@rocketflare/kit-contracts/files'
+import { uploadCalls, uploadRoutes } from '@rocketflare/kit-testkit/fixtures/upload-routes'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import Profile from '@/ui/pages/Profile'
+import {
+  IDS,
+  makeSession,
+  makeUser,
+  renderWithProviders,
+  requestBody,
+  stubFetch,
+} from '../../ui/helpers/renderWithProviders'
+
+const FILE_ID = '99999999-9999-4999-8999-999999999999'
+
+function stubProfileRoutes(user = makeUser(), extra: Record<string, unknown> = {}) {
+  return stubFetch({
+    '/api/me': { ...user, preferences: {} },
+    '/auth/methods': { magicLink: true, providers: [], devLogin: false },
+    '/auth/providers': { providers: [] },
+    ...uploadRoutes({
+      id: FILE_ID,
+      tenantId: IDS.tenant,
+      ownerUserId: IDS.user,
+      scope: 'avatars',
+      filename: 'me.png',
+      contentType: 'image/png',
+      sizeBytes: 3,
+      url: `/api/files/${FILE_ID}`,
+      createdAt: '2025-06-01T00:00:00Z',
+    }),
+    'PATCH /api/me': (init: RequestInit | undefined) => ({
+      ...user,
+      ...(JSON.parse(String(init?.body)) as object),
+    }),
+    ...extra,
+  })
+}
+
+describe('Profile → avatar upload', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('uploads the chosen image straight to storage through the avatars target', async () => {
+    const fetchMock = stubProfileRoutes()
+    renderWithProviders(<Profile />, { session: makeSession() })
+    const input = (await screen.findByLabelText('Upload photo')) as HTMLInputElement
+    expect(input.accept).toBe('image/png,image/jpeg,image/gif,image/webp')
+
+    const file = new File([new Uint8Array([1, 2, 3])], 'me.png', { type: 'image/png' })
+    fireEvent.change(input, { target: { files: [file] } })
+
+    await waitFor(() => expect(uploadCalls(fetchMock).confirmed).toBe(true))
+    const { presign, put } = uploadCalls(fetchMock)
+    expect(presign).toMatchObject({
+      target: 'avatars',
+      name: 'me.png',
+      contentType: 'image/png',
+      size: 3,
+    })
+    expect(put?.body).toBeInstanceOf(File)
+    expect((put?.body as File | undefined)?.name).toBe('me.png')
+    expect(new Headers(put?.headers).get('Content-Type')).toBe('image/png')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('refuses a non-image or an oversized file before any request', async () => {
+    const fetchMock = stubProfileRoutes()
+    renderWithProviders(<Profile />, { session: makeSession() })
+    const input = await screen.findByLabelText('Upload photo')
+
+    fireEvent.change(input, {
+      target: { files: [new File(['hi'], 'notes.txt', { type: 'text/plain' })] },
+    })
+    expect(await screen.findByRole('alert')).toHaveTextContent(/PNG, JPEG, GIF or WebP/)
+
+    const big = new File([new Uint8Array(MAX_UPLOAD_BYTES + 1)], 'big.png', {
+      type: 'image/png',
+    })
+    fireEvent.change(input, { target: { files: [big] } })
+    expect(await screen.findByRole('alert')).toHaveTextContent(/5 MB or smaller/)
+
+    expect(uploadCalls(fetchMock).presign).toBeUndefined()
+  })
+
+  it('shows Remove only with an avatar and clears it with PATCH /api/me', async () => {
+    const fetchMock = stubProfileRoutes(makeUser({ avatarUrl: `/api/files/${FILE_ID}` }))
+    renderWithProviders(<Profile />, {
+      session: makeSession({ user: makeUser({ avatarUrl: `/api/files/${FILE_ID}` }) }),
+    })
+    const remove = await screen.findByRole('button', { name: 'Remove' })
+    fireEvent.click(remove)
+    await waitFor(() =>
+      expect(requestBody(fetchMock, 'PATCH /api/me')).toEqual({ avatarUrl: null })
+    )
+  })
+
+  it('has no Remove button without an avatar', async () => {
+    stubProfileRoutes()
+    renderWithProviders(<Profile />, { session: makeSession() })
+    await screen.findByLabelText('Upload photo')
+    expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument()
+  })
+})

@@ -39,6 +39,7 @@ import { createApp } from '@/api/index'
 import { AGENTS } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
+import { notify } from '../../src/notifications/notifications'
 import { checkMatrix, kitRoles, withAppRoles } from '../../src/permissions/internal'
 import { authRequester, runRequester } from '../../src/permissions/internal/member-ability'
 import { createKitCoreUnit } from '../../src/unit'
@@ -220,5 +221,81 @@ describe("a confined role is never acted for by a unit's code", () => {
       domains: [],
     } as never
     expect(() => authRequester(auth, UNITS)).toThrow(/only use what was shared/)
+  })
+})
+
+/**
+ * `docs/ROLES.md`'s own example, built as written: an outsider confined to one shared surface of an
+ * app unit and to the kit's inbox. The app starts with it (the kit's per-person routes are
+ * confinable, `CONFINABLE_KIT_PREFIXES`), the inbox answers the person's own rows only, the shared
+ * surface answers, and everything else stays shut.
+ */
+describe("docs/ROLES.md's outsider", () => {
+  const ROLES_MD = buildRoleContracts({
+    outsider: {
+      label: 'Outsider',
+      rank: 50,
+      like: 'member',
+      idp: false,
+      countsAsMember: false,
+      unitGrantsAs: null,
+      confinedTo: ['/api/orders/shared', '/api/notifications'],
+    },
+  })
+  const orders = (() => {
+    const router = createRouter()
+    router.get('/shared', c => c.json({ shared: true }))
+    router.get('/', c => c.json({ all: true }))
+    return {
+      id: 'orders',
+      kind: 'domain',
+      shared: { id: 'orders', label: 'Orders' },
+      mounts: [['/api/orders', router]],
+    } as unknown as CoreUnit
+  })()
+  const units = [
+    ...kit.units.map(u =>
+      u.id === KIT_UNIT_IDS.core
+        ? createKitCoreUnit(checkMatrix(withAppRoles(kitRoles, ROLES_MD)))
+        : u
+    ),
+    orders,
+  ]
+  const rolesApp = createApp(units as never)
+  const at = (path: string, init: RequestInit = {}, options: { json?: unknown } = {}) =>
+    request(path, init, { app: rolesApp as never, env, ...options })
+
+  it('starts the app, reaches its inbox and the shared surface, and nothing else', async () => {
+    const tenant = await createTestTenant(db)
+    const user = await createTestUser(db)
+    await linkUserToTenant(db, user.id, tenant.id, 'outsider' as never)
+    const other = await createTestUser(db)
+    await linkUserToTenant(db, other.id, tenant.id, 'member')
+    await notify(db, { tenantId: tenant.id, userId: user.id, type: 'test', title: 'For you' })
+    await notify(db, { tenantId: tenant.id, userId: other.id, type: 'test', title: 'Not yours' })
+    const cookie = sessionCookieHeader(await createTestSession(db, user.id, tenant.id))
+
+    const inbox = await at('/api/notifications', { headers: cookie })
+    expect(inbox.status).toBe(200)
+    expect((await json<{ items: { title: string }[] }>(inbox)).items.map(n => n.title)).toEqual([
+      'For you',
+    ])
+    const unread = await at('/api/notifications/unread-count', { headers: cookie })
+    expect(await json(unread)).toEqual({ count: 1 })
+    const read = await at(
+      '/api/notifications/read',
+      { method: 'POST', headers: cookie },
+      { json: { all: true } }
+    )
+    expect(read.status).toBe(200)
+    expect(await json(read)).toEqual({ updated: 1 })
+
+    const shared = await at('/api/orders/shared', { headers: cookie })
+    expect(shared.status).toBe(200)
+    expect(await json(shared)).toEqual({ shared: true })
+
+    for (const path of ['/api/orders', '/api/me', '/api/members', '/api/keys']) {
+      await refused(await at(path, { headers: cookie }), path)
+    }
   })
 })

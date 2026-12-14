@@ -20,11 +20,15 @@ export function gateSteps(options?: { kitRepository?: boolean }): readonly GateS
 
 export function gateList(
   tiers?: import('./test-tiers.mjs').TestTiers,
-  options?: { kitRepository?: boolean }
+  options?: {
+    kitRepository?: boolean
+    kitChecks?: import('./test-tiers.mjs').KitChecksSummary
+  }
 ): {
   schema: 1
   steps: Array<{ id: string; command: string; database: boolean }>
   packageTests?: { collected: string[]; notCollected: string[]; override: string; line: string }
+  kitChecks?: import('./test-tiers.mjs').KitChecksSummary
 }
 
 export function parseGateArgs(

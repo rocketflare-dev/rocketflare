@@ -232,7 +232,7 @@ secret can stay; `postgres` reads it only when there is no binding.
 ## Wrangler anatomy — two files, one shape (D6)
 
 `[env.*]` does not inherit bindings, so the kit ships two standalone files rather than one with a
-hidden gap. `apps/web/tests/config/wrangler-parity.test.ts` enforces the table below; it runs in every
+hidden gap. `packages/kit-testkit/checks/config/wrangler-parity.test.ts` enforces the table below; it runs in every
 `pnpm test` and in `deploy.yml` with `REQUIRE_PROVISIONED=1`, which additionally forbids any
 `<PLACEHOLDER>` value (CI on main stays green on an unprovisioned copy; a deploy cannot proceed with one).
 
@@ -548,7 +548,7 @@ in **both** files, and split a heavy phase into its own step to draw a fresh bud
 
 | Kind | Where | Examples |
 |---|---|---|
-| Non-secret config | `[vars]` in each toml (committed) | `APP_ENV`, `APP_URL`, `APP_NAME`, the branding `APP_TAGLINE` / `LOGIN_PANEL_ART` (`rocket\|type\|none`) / `APP_LOGO_URL` / `APP_FAVICON_URL` (optional; unset = the bundled fallback, `docs/CONCEPTS.md` §7; the page's `<title>` and meta description are the exception — `pnpm web build` writes them from `APP_NAME` / `APP_TAGLINE` in `wrangler.toml`, so a `--var` or dashboard change to either does not reach them), `NO_INDEX` (`true` in staging, `false` in production: `X-Robots-Tag: noindex, nofollow` on every Worker response; static files and the SPA shell take theirs from a `_headers` file in `apps/web/src/ui/public/`, CONCEPTS §3), `RELEASE_VERSION`, `LOG_LEVEL`, `EMAIL_FROM`, `EMAIL_SENDER` (`resend\|cloudflare`, § Email sender), `TENANCY_MODE`, `SIGNUP_MODE`, `ALLOWED_EMAIL_DOMAINS` (optional; unset = every domain, SETUP.md 2.4b), `TENANT_SCOPE_MODE`, `AGENT_MAX_OUTPUT_TOKENS` (16384), `AGENT_MAX_TURNS` (30), `CHAT_KNOWLEDGE_TOOLS` (`true`), `CHAT_HISTORY_MAX_CHARS` (24000), `CHAT_MAX_OUTPUT_TOKENS` (optional; unset = `AGENT_MAX_OUTPUT_TOKENS`, a kit chat reply's output cap), `AGENT_MAX_ACTIVE_RUNS_PER_TENANT` (50), the optional budgets `AGENT_RUN_MAX_TOKENS` / `AGENT_RUN_MAX_COST_USD` / `AGENT_TENANT_DAILY_COST_USD` (unset = no cap, D39) and `CHAT_TENANT_DAILY_COST_USD` / `CHAT_USER_DAILY_COST_USD` (the kit chat, unset = no cap), the optional knowledge vars `RERANK_MIN_SCORE` (unset = off) / `RERANK_CANDIDATES` (unset = 20) / `KNOWLEDGE_TENANT_DAILY_COST_USD` (unset = no cap), `AGENT_INTERRUPT_TIMEOUT`
+| Non-secret config | `[vars]` in each toml (committed) | `APP_ENV`, `APP_URL`, `APP_NAME`, the branding `APP_TAGLINE` / `LOGIN_PANEL_ART` (`rocket\|type\|none`) / `APP_LOGO_URL` / `APP_FAVICON_URL` (optional; unset = the bundled fallback, `docs/CONCEPTS.md` §7; the page's `<title>` and meta description are the exception — `pnpm web build` writes them from `APP_NAME` / `APP_TAGLINE` in `wrangler.toml`, so a `--var` or dashboard change to either does not reach them), `NO_INDEX` (`true` in staging, `false` in production: `X-Robots-Tag: noindex, nofollow` on every Worker response; static files and the SPA shell take theirs from a `_headers` file in `apps/web/src/ui/public/`, CONCEPTS §3), `RELEASE_VERSION`, `LOG_LEVEL`, `EMAIL_FROM`, `EMAIL_SENDER` (`resend\|cloudflare`, § Email sender), `TENANCY_MODE`, `SIGNUP_MODE`, `ALLOWED_EMAIL_DOMAINS` (optional; unset = every domain, SETUP.md 2.4b), `TENANT_ADMIN_EMAILS` (optional, `single` only: who joins the tenant as admin, SETUP.md 2.4c; or a secret, to keep the addresses out of git), `TENANT_SCOPE_MODE`, `AGENT_MAX_OUTPUT_TOKENS` (16384), `AGENT_MAX_TURNS` (30), `CHAT_KNOWLEDGE_TOOLS` (`true`), `CHAT_HISTORY_MAX_CHARS` (24000), `CHAT_MAX_OUTPUT_TOKENS` (optional; unset = `AGENT_MAX_OUTPUT_TOKENS`, a kit chat reply's output cap), `AGENT_MAX_ACTIVE_RUNS_PER_TENANT` (50), the optional budgets `AGENT_RUN_MAX_TOKENS` / `AGENT_RUN_MAX_COST_USD` / `AGENT_TENANT_DAILY_COST_USD` (unset = no cap, D39) and `CHAT_TENANT_DAILY_COST_USD` / `CHAT_USER_DAILY_COST_USD` (the kit chat, unset = no cap), the optional knowledge vars `RERANK_MIN_SCORE` (unset = off) / `RERANK_CANDIDATES` (unset = 20) / `KNOWLEDGE_TENANT_DAILY_COST_USD` (unset = no cap), `AGENT_INTERRUPT_TIMEOUT`
 (`168 hours` — how long an agent run parked on a human question waits before it expires; it is
 passed verbatim to `step.waitForEvent`, so it must be a duration the platform accepts, between
 1 second and 365 days. **Instance retention is the real bound, not this**: 30 days on Paid, 3 on
@@ -832,7 +832,7 @@ side of the same change) and release it. `pnpm plugin check` names the symbols: 
 **The driver seam** is how a fresh copy's DEPLOYED path (`neon`) is tested while local
 development and the gate's suite run `postgres` (D35, `packages/kit-core/src/db/README.md`). App code is
 driver-agnostic by construction: `packages/kit-core/src/db/client.ts` normalises what differs (result shapes, raw
-arrays, error codes), `tests/config/driver-results.test.ts` bans what cannot be normalised (session
+arrays, error codes), `packages/kit-testkit/checks/config/driver-results.test.ts` bans what cannot be normalised (session
 state outside a transaction, `LISTEN`, a SQLSTATE read by hand), and the `driver` conformance
 project runs in every `pnpm test` under BOTH drivers — `neon` through the local proxy on :4433,
 which the runner starts. It stays in a copy that deploys on `postgres` too, so switching drivers

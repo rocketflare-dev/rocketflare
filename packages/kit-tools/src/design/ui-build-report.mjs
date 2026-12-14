@@ -8,11 +8,17 @@
  * what a first visit loads (what `index.html` names), the copies of each shared library among the
  * module ids, and the signed-in views the budget names.
  *
+ * It also writes the app's theme list onto `index.html`, in dev and in the build (`./theme-list.mjs`),
+ * and records the list it read in the report, where the check compares the built page with it: the
+ * plugin is the one call every app's config has made since 1.0, so no line an app may edit or drop
+ * carries the list.
+ *
  * Module ids are repo-relative (`apps/web/src/ui/main.tsx`,
  * `node_modules/.pnpm/react@19.3.1/node_modules/react/index.js`); a virtual module keeps its id.
  */
 import fs from 'node:fs'
 import path from 'node:path'
+import { applyThemeList, loadAppThemes } from './theme-list.mjs'
 
 /** Where the report is written, relative to the app's folder (`apps/web`). */
 export const UI_BUILD_REPORT = 'dist/ui-build.json'
@@ -34,10 +40,17 @@ export function uiBuildReport({ webDir, startUp, views = {} }) {
     id.startsWith('\0') ? id : path.relative(repoRoot, id).split(path.sep).join('/')
   return {
     name: 'ui-build-report',
-    apply: 'build',
     // The client's bundle only: the same build also writes the Worker (`@cloudflare/vite-plugin`).
+    // In dev as in the build: the theme list reaches the page served by `pnpm dev` too.
     applyToEnvironment: environment => environment.name === 'client',
-    generateBundle(_options, bundle) {
+    transformIndexHtml: {
+      order: 'pre',
+      async handler(html) {
+        const themes = await loadAppThemes(webDir)
+        return themes ? applyThemeList(html, themes) : html
+      },
+    },
+    async generateBundle(_options, bundle) {
       const chunks = []
       const seen = new Set()
       for (const out of Object.values(bundle)) {
@@ -70,9 +83,13 @@ export function uiBuildReport({ webDir, startUp, views = {} }) {
         }
         if (Object.keys(entry).length > 0) modules[rel(id)] = entry
       }
+      const themes = await loadAppThemes(webDir)
       const report = {
         webDir: rel(path.resolve(webDir)),
         budget: { startUp: startUp ?? null, views },
+        // The list the page must carry (`check-ui-bundle` reads the built `index.html` back); null
+        // when the app has none.
+        themes: themes ? themes.map(theme => theme.name) : null,
         chunks,
         modules,
       }

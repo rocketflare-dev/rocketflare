@@ -1,6 +1,6 @@
 /**
  * The kit's contrast floors (WCAG 2.x relative luminance), in ONE place: the UI gate
- * (`apps/web/tests/ui/contrast.test.ts`) asserts them over the tokens the app ships, and
+ * (`packages/kit-testkit/checks/config/contrast.test.ts`) asserts them over the tokens the app ships, and
  * `node packages/kit-tools/bin/design-docs.mjs --contrast` over the same tokens with `docs/design/brand.css`
  * layered on, so the brand step can nudge a palette until it passes before the app adopts it.
  *
@@ -10,9 +10,9 @@
  * (`SHELL_PAIRS`), and `--color-secondary` equal to `--text-secondary` (DaisyUI's
  * `text-secondary` utility must mean the token).
  *
- * Pure: it takes CSS text and returns data. A theme is found by its name's `-light` / `-dark`
- * suffix, so any prefix matches: the fixed `rocketflare-light`, or `<slug>-light` in an app renamed
- * before the theme names were fixed.
+ * Pure: it takes CSS text and returns data. `themeTokensByName` finds each theme of a list by its
+ * name (the app's `ui/themes.ts`: any names, any number); `themeTokens`, the brand step's, finds a
+ * light and a dark by the name's `-light` / `-dark` suffix, so any prefix matches.
  */
 
 /** CSS without its comments. */
@@ -44,11 +44,40 @@ export function themeKind(name) {
  * falls back to when the theme does not declare the name itself.
  */
 export function themeTokens(css) {
+  const { root, blocks } = themeBlocks(css)
+  const out = { light: { name: null, tokens: {}, root }, dark: { name: null, tokens: {}, root } }
+  for (const block of blocks) {
+    const kind = themeKind(block.name)
+    if (!kind) continue
+    out[kind].name ??= block.name
+    Object.assign(out[kind].tokens, declarations(block.body))
+  }
+  return out
+}
+
+/**
+ * The tokens of each named theme, whatever its name (an app's own list: `ui/themes.ts`), merged
+ * as `themeTokens` merges them; a name with no block has `name: null` and no tokens.
+ */
+export function themeTokensByName(css, names) {
+  const { root, blocks } = themeBlocks(css)
+  const out = {}
+  for (const name of names) out[name] = { name: null, tokens: {}, root }
+  for (const block of blocks) {
+    const theme = Object.hasOwn(out, block.name) ? out[block.name] : null
+    if (!theme) continue
+    theme.name = block.name
+    Object.assign(theme.tokens, declarations(block.body))
+  }
+  return out
+}
+
+/** The `:root` declarations and every theme block of `css`, in source order. */
+function themeBlocks(css) {
   const clean = stripComments(css)
   const root = {}
   for (const m of clean.matchAll(/(?:^|[}\s;]):root\s*\{([^}]*)\}/g))
     Object.assign(root, declarations(m[1]))
-  const out = { light: { name: null, tokens: {}, root }, dark: { name: null, tokens: {}, root } }
   const blocks = [
     ...[...clean.matchAll(/@plugin\s+"daisyui\/theme"\s*\{([^}]*)\}/g)].map(m => ({
       index: m.index,
@@ -61,13 +90,7 @@ export function themeTokens(css) {
       body: m[2],
     })),
   ].sort((a, b) => a.index - b.index)
-  for (const block of blocks) {
-    const kind = themeKind(block.name)
-    if (!kind) continue
-    out[kind].name ??= block.name
-    Object.assign(out[kind].tokens, declarations(block.body))
-  }
-  return out
+  return { root, blocks }
 }
 
 // ------------------------------------------------------------------ Colours

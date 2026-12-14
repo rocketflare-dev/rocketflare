@@ -10,7 +10,7 @@
  * string, `z.unknown()`, `z.any()`, `z.record()` and every other schema it cannot see into, and a
  * field named like content ({@link CONTENT_FIELD_NAMES}) whatever its type.
  *
- * One implementation serves both readers: the app's gate test (`apps/web/tests/config/job-payloads.test.ts`)
+ * One implementation serves both readers: the app's gate test (`packages/kit-testkit/checks/config/job-payloads.test.ts`)
  * and `pnpm plugin check`, through the value report of `apps/web/scripts/tool-egress.ts`. An
  * exception is a line in an allowlist, `<type>.<field>` with its reason: the kit's is
  * {@link KIT_JOB_PAYLOAD_ALLOWLIST}, which only shrinks; an app passes its own beside it.

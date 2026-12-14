@@ -155,12 +155,26 @@ export interface SectionsUnit {
   readonly sections?: readonly UnitSection[]
 }
 
-/** What a unit's chat card is handed: its name and the value its tool made (`Tool.cards`). */
-export interface ChatCardProps {
+/**
+ * What a unit's chat card is handed: its name, the value its tool made (`Tool.cards`) and where it
+ * sits (`ChatCardContext`).
+ */
+export interface ChatCardProps extends ChatCardContext {
   /** `<unit id>.<name>`: the card's name, the AG-UI CUSTOM event's. */
   readonly name: string
   /** The unit's own shape, unparsed: the card narrows it with its own schema. */
   readonly value: unknown
+}
+
+/**
+ * Where a chat card sits, for a card that acts (confirm a proposal): the conversation it belongs
+ * to, and whether its turn is still the latest — `false` once the person has written again (or
+ * before the turn is persisted), when a card that acts should render read-only. Both absent where
+ * the card is shown outside a conversation.
+ */
+export interface ChatCardContext {
+  readonly conversationId?: string
+  readonly current?: boolean
 }
 
 /**

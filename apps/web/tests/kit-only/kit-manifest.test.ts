@@ -15,11 +15,11 @@ import { describe, expect, it } from 'vitest'
 import rawManifest from '../../../../.rocketflare.json'
 import root from '../../../../package.json'
 import { readManifest } from '../../../../packages/kit-tools/src/repository/internal/manifest.mjs'
+import { isKitRepository } from '../../../../packages/kit-tools/src/repository/kit-repository.mjs'
 import type { Manifest } from '../../../../packages/kit-tools/src/upgrade/internal/upgrade-lib.d.mts'
 import {
   absentSurfaces,
   classifyPath,
-  isKitManifest,
   KIT_ONLY_PATHS,
   kitOnlyGlobs,
   matchesAny,
@@ -42,7 +42,7 @@ const tracked = execFileSync('git', ['ls-files', '--cached', '--others', '--excl
 
 describe('.rocketflare.json in the kit', () => {
   it('is the kit, not an app (the `app` block is what a copy gets)', () => {
-    expect(isKitManifest(committed)).toBe(true)
+    expect(isKitRepository(committed)).toBe(true)
     expect(readManifest().isKit).toBe(true)
   })
 

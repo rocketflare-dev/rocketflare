@@ -37,7 +37,7 @@ const alias = [
    * else (`@testkit/internal/…` resolves to nothing). It is registered HERE and in
    * `tsconfig.json`, and deliberately NOT in `vite.config.ts` — so a `src/` file importing it fails
    * the build instead of shipping the harness into the browser bundle.
-   * `tests/config/testkit-alias.test.ts` pins all three halves. The name stays for plugins; it
+   * `packages/kit-testkit/checks/config/testkit-alias.test.ts` pins all three halves. The name stays for plugins; it
    * names the test kit package's source (`@rocketflare/kit-testkit`).
    */
   {
@@ -109,16 +109,19 @@ const MAX_WORKERS =
  * which vitest ignores).
  */
 const KIT_ONLY_DIR = path.resolve(import.meta.dirname, './tests/kit-only')
+/** The kit's database-backed own tests: the `kit-only-api` project, while the folder exists. */
+const KIT_ONLY_API_DIR = path.join(KIT_ONLY_DIR, 'api')
 
 /**
  * A plugin keeps its tests inside its own directory — `src/plugins/<id>/tests/{api,ui,config}` —
  * so that installing or removing one moves its tests with it and never touches `tests/`; a kit
  * package keeps its own in `packages/<id>/tests/{api,ui,config}`, run here because the app is the
  * host its tests drive. `testDirs` lists the app's directory, every plugin's, every domain's and
- * each collected package's (every package in the kit; in an app, the ones it edits or a run
- * names in `TEST_KIT_PACKAGES`: kit-tools' `gate/test-tiers`), the same list the isolation
- * contract test walks, because the `// @vitest-isolate` marker decides which api project a file
- * joins.
+ * each collected package's (every package in the kit; in an app, the ones a run asks for
+ * with `pnpm test --kit` or `TEST_KIT_PACKAGES`: kit-tools' `gate/test-tiers`) and the kit checks of the kind
+ * (`packages/kit-testkit/checks/<kind>`, the always tier, collected in the kit and every app), the
+ * same list the isolation contract test walks, because the `// @vitest-isolate` marker decides
+ * which api project a file joins.
  */
 function apiTestFiles(project: 'api' | 'api-isolated' | 'api-fixtures'): string[] {
   const projectOf = (source: string) =>
@@ -155,7 +158,15 @@ function splitTestFiles(kind: 'ui' | 'config', isolated: boolean): string[] {
  */
 const KIT_ROLES_SETUP = '../../packages/kit-testkit/src/setup/kit-roles.ts'
 
-const uiProject = (name: 'ui' | 'ui-isolated' | 'kit-only-ui') => ({
+/** The kit's own jsdom tests (`tests/kit-only/ui/`), split on `uiNeedsIsolation` as `ui` is. */
+function kitOnlyUiFiles(isolated: boolean): string[] {
+  const dir = path.join(KIT_ONLY_DIR, 'ui')
+  return testFiles(dir, /\.(test|spec)\.tsx?$/)
+    .filter(f => uiNeedsIsolation(fs.readFileSync(path.join(dir, f), 'utf8')) === isolated)
+    .map(f => `tests/kit-only/ui/${f}`)
+}
+
+const uiProject = (name: 'ui' | 'ui-isolated' | 'kit-only-ui' | 'kit-only-ui-isolated') => ({
   extends: true as const,
   // A file in a workspace package may not reach the app (`@/…`, `@testkit/…`, or a relative
   // path out of its package): refused at resolution, as its own typecheck refuses it. A package's
@@ -164,12 +175,11 @@ const uiProject = (name: 'ui' | 'ui-isolated' | 'kit-only-ui') => ({
   test: {
     name,
     environment: 'jsdom' as const,
-    isolate: name === 'ui-isolated',
+    isolate: name.endsWith('-isolated'),
     setupFiles: ['./tests/test-app.ts', './tests/ui/setup.ts', KIT_ROLES_SETUP],
-    include:
-      name === 'kit-only-ui'
-        ? ['tests/kit-only/ui/**/*.{test,spec}.{ts,tsx}']
-        : splitTestFiles('ui', name === 'ui-isolated'),
+    include: name.startsWith('kit-only')
+      ? kitOnlyUiFiles(name.endsWith('-isolated'))
+      : splitTestFiles('ui', name.endsWith('-isolated')),
   },
   // Without the browser's conditions `react-router` loads as CJS here and an ESM importer such
   // as `react-router-dom` gets a second copy, so the two halves share no router context.
@@ -281,15 +291,19 @@ export default defineConfig({
         resolve: { alias },
       },
       {
-        // D35: the driver seam's conformance suite, against a real database under whichever
-        // driver the environment selects — `pnpm test` runs it under both (tests/driver/CLAUDE.md).
+        // D35: the driver seam's conformance suite, a kit check (the always tier:
+        // `packages/kit-testkit/checks/driver`), against a real database under whichever driver
+        // the environment selects — `pnpm test` runs it again under the other driver where the
+        // app runs two (kit-tools' `driverSeam`). An app's own `tests/driver/` joins it.
         extends: true,
         test: {
           name: 'driver',
           environment: 'node',
           globalSetup: ['./tests/test-app.ts', '../../packages/kit-testkit/src/setup/setup.ts'],
           setupFiles: ['./tests/test-app.ts', '../../packages/kit-testkit/src/setup/api-setup.ts'],
-          include: ['tests/driver/**/*.{test,spec}.ts'],
+          include: testDirs(import.meta.dirname, 'driver').flatMap(dir =>
+            testFiles(dir.abs, /\.(test|spec)\.ts$/).map(f => `${dir.rel}/${f}`)
+          ),
         },
         resolve: { alias },
       },
@@ -308,12 +322,40 @@ export default defineConfig({
                 environment: 'node',
                 setupFiles: ['./tests/test-app.ts', './tests/kit-only/setup.ts'],
                 include: ['tests/kit-only/**/*.{test,spec}.ts'],
-                // The kit's own jsdom tests: the `kit-only-ui` project below.
-                exclude: ['tests/kit-only/ui/**'],
+                // The kit's own jsdom tests and its database-backed ones: the `kit-only-ui`,
+                // `kit-only-ui-isolated` and `kit-only-api` projects below.
+                exclude: ['tests/kit-only/ui/**', 'tests/kit-only/api/**'],
               },
               resolve: { alias },
             },
             uiProject('kit-only-ui'),
+            uiProject('kit-only-ui-isolated'),
+            ...(fs.existsSync(KIT_ONLY_API_DIR)
+              ? [
+                  {
+                    // The kit's tests of its own routes and schema assembly, over the test
+                    // database: set up as `api` (a shared registry), but only in the kit.
+                    extends: true as const,
+                    test: {
+                      name: 'kit-only-api',
+                      isolate: false,
+                      environment: 'node',
+                      globalSetup: [
+                        './tests/test-app.ts',
+                        '../../packages/kit-testkit/src/setup/setup.ts',
+                      ],
+                      setupFiles: [
+                        './tests/test-app.ts',
+                        '../../packages/kit-testkit/src/setup/api-setup.ts',
+                        './tests/shared-setup.ts',
+                        KIT_ROLES_SETUP,
+                      ],
+                      include: ['tests/kit-only/api/**/*.{test,spec}.ts'],
+                    },
+                    resolve: { alias },
+                  },
+                ]
+              : []),
           ]
         : []),
       uiProject('ui'),

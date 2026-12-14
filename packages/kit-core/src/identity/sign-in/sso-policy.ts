@@ -6,7 +6,7 @@
  * `methodId`") or `null`.
  *
  * Pure over the plugin list, like `plugin-login-methods.ts`: `units/sso.ts` binds the unit list,
- * `tests/config/plugins.test.ts` passes a fixture. Called once per sign-in ATTEMPT — the magic-link
+ * `packages/kit-testkit/checks/config/plugins.test.ts` passes a fixture. Called once per sign-in ATTEMPT — the magic-link
  * request and verify, the OAuth/OIDC callback, dev login and a plugin's `identityFor().signIn` —
  * never per request: a session, once minted, is trusted until it ends.
  *

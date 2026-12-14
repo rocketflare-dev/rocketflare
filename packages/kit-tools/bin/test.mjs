@@ -8,7 +8,10 @@
  * `pnpm test <suite…> [file…]` is the inner loop: `api`, `ui`, `config`, `driver` (and `kit-only`
  * in the kit), each its shared and isolated vitest projects together, narrowed to any file paths or
  * filters given, under the suite driver. A path alone runs it in whichever project holds it.
- * `pnpm test web` is the full plan without the other packages. The `apps/web` `test:*` scripts
+ * `pnpm test web` is the full plan without the other packages.
+ *
+ * `--kit <id>[,<id>…]|all` adds kit packages' own tests to the run (in an app none are collected,
+ * an edited one included: CONCEPTS §13.6); it sets `TEST_KIT_PACKAGES`, the same switch. The `apps/web` `test:*` scripts
  * are one-line aliases for these, so no `package.json` names a vitest project.
  *
  * `--changed=<base>` (what `pnpm gate --changed` runs) narrows the run to the tests the change
@@ -39,6 +42,7 @@ import {
   COMPOSE_FILE,
   envTestDatabasePort,
   explainProxyLog,
+  failureHint,
   parseTestList,
   planListedTests,
   planSelectedTests,
@@ -49,6 +53,7 @@ import {
   TARGET_HINT,
   TEST_FILES_ENV,
   testPorts,
+  vitestCommand,
   WEB_DIR,
 } from '../src/gate/internal/test-plan.mjs'
 import { applyCheckoutDatabase, envTestDatabaseUrl } from '../src/gate/test-db.mjs'
@@ -60,7 +65,15 @@ import {
   RECORD_FILE,
   withResultsReporter,
 } from '../src/gate/test-record.mjs'
-import { testTiers, tiersLine } from '../src/gate/test-tiers.mjs'
+import {
+  alwaysLines,
+  driverSeam,
+  KIT_TESTS_ENV,
+  kitChecksInputs,
+  takeKitFlag,
+  testTiers,
+  tiersLine,
+} from '../src/gate/test-tiers.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 const COMPOSE_TEXT = existsSync(path.join(ROOT, COMPOSE_FILE))
@@ -147,9 +160,9 @@ function reuseSharedTestServers() {
 function vitestList(extra) {
   const dir = mkdtempSync(path.join(tmpdir(), 'rf-gate-list-'))
   const out = path.join(dir, 'list.json')
-  const args = ['exec', 'dotenv', '-e', '.env.test', '--', 'vitest', 'list', '--filesOnly']
+  const [bin, ...args] = vitestCommand('list', ['--filesOnly', `--json=${out}`, ...extra])
   return new Promise(resolve => {
-    const child = spawn('pnpm', [...args, `--json=${out}`, ...extra], {
+    const child = spawn(bin, args, {
       cwd: path.join(ROOT, WEB_DIR),
       env: { ...process.env, NODE_ENV: 'test' },
       stdio: ['ignore', 'ignore', 'pipe'],
@@ -190,10 +203,25 @@ async function changedPlan(base) {
     projects,
     packages: decided.test.packages,
     proxy: PROXY,
+    seam: SEAM,
   })
 }
 
-const argv = process.argv.slice(2)
+/**
+ * Whether the driver seam is harm here (`driverSeam`): two drivers run the `driver` project under
+ * both; one skips the second pass with a kit-check warning.
+ */
+const SEAM = driverSeam(ROOT, process.env)
+
+// `--kit <id>[,<id>…]|all`: kit packages' own tests for this run (CONCEPTS §13.6). The same switch
+// as `TEST_KIT_PACKAGES`, which it sets, so the vitest configs and the record read one answer.
+const taken = takeKitFlag(process.argv.slice(2))
+if ('error' in taken) fail(taken.error)
+if (taken.kit) {
+  const before = process.env[KIT_TESTS_ENV]
+  process.env[KIT_TESTS_ENV] = before ? `${before},${taken.kit}` : taken.kit
+}
+const argv = taken.argv
 const changedArg = argv.find(a => a.startsWith('--changed='))
 const failedMode = argv.includes('--failed')
 const noWait = argv.includes('--no-wait')
@@ -241,6 +269,7 @@ async function listedPlan(file) {
     patterns,
     root: ROOT,
     proxy: PROXY,
+    seam: SEAM,
   })
 }
 const listFile =
@@ -255,10 +284,10 @@ const plan =
   (changedArg && (await changedPlan(changedArg.slice('--changed='.length)))) ||
   (listFile && (await listedPlan(listFile))) ||
   (positional.length === 1 && positional[0] === 'web'
-    ? planTests(process.env, { kitOnly, webOnly: true, proxy: PROXY })
+    ? planTests(process.env, { kitOnly, webOnly: true, proxy: PROXY, seam: SEAM })
     : positional.length
       ? planSuites(process.env, { suites, files, kitOnly, proxy: PROXY })
-      : planTests(process.env, { kitOnly, proxy: PROXY }))
+      : planTests(process.env, { kitOnly, proxy: PROXY, seam: SEAM }))
 if ('error' in plan) fail(plan.error)
 /** A full run (a listed one too) and a `--failed` run replace the record; the inner loop and `--changed` do not. */
 const recording =
@@ -267,9 +296,14 @@ const recording =
 
 console.log(plan.banner)
 // Which kit packages' tests the projects collect (every one in the kit; in an app, the ones
-// it edits or `TEST_KIT_PACKAGES` asks for): said once, so a run never looks like more than it was.
+// `--kit` / `TEST_KIT_PACKAGES` asks for): said once, so a run never looks like more than it was.
+// And the kit checks every run collects (the always tier), with the app's inputs to them.
 try {
-  console.log(`· ${tiersLine(testTiers(ROOT))}`)
+  const tiers = testTiers(ROOT)
+  console.log(`· ${tiersLine(tiers)}`)
+  for (const line of alwaysLines(tiers, { root: ROOT, inputs: await kitChecksInputs(ROOT) })) {
+    console.log(`· ${line}`)
+  }
 } catch (err) {
   fail(err.message)
 }
@@ -378,6 +412,8 @@ for (const [i, step] of plan.steps.entries()) {
     files = failedFilesOf(JSON.parse(readFileSync(report, 'utf8')), ROOT)
   } catch {}
   results.push({ status: 'failed', files })
+  const hint = failureHint(step)
+  if (hint) console.error(`\n· ${hint}`)
   if (plan.target === 'local' && step.env.DATABASE_DRIVER === 'neon') explainProxy(started)
   failedStep = step.label
 }

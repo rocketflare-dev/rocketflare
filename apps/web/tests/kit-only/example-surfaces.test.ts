@@ -137,8 +137,8 @@ const NAMES_AS_DATA: Record<string, readonly string[]> = {
     'packages/kit-core/tests/api/job-actor.test.ts',
     'packages/kit-core/tests/config/role-matrix.test.ts',
     'packages/kit-core/tests/config/units-grants.test.ts',
-    'apps/web/tests/ui/domain-access.test.tsx',
-    'apps/web/tests/ui/domain-flows.test.tsx',
+    'apps/web/tests/kit-only/ui/domain-access.test.tsx',
+    'apps/web/tests/kit-only/ui/domain-flows.test.tsx',
     'packages/kit-ui/tests/ui/domain-guard.test.tsx',
     'packages/kit-ui/tests/ui/route-pins-areas.test.tsx',
     // A fixture checkout's files, written to a temporary directory: the name is the fixture's.
@@ -151,8 +151,8 @@ const NAMES_AS_DATA: Record<string, readonly string[]> = {
     'packages/kit-agents/tests/api/agent-directory-paths.test.ts',
     'packages/kit-agents/tests/api/agent-run-subject.test.ts',
     'apps/web/tests/example-hr/ui/leave-nav.test.tsx',
-    'apps/web/tests/ui/domain-access.test.tsx',
-    'apps/web/tests/ui/domain-flows.test.tsx',
+    'apps/web/tests/kit-only/ui/domain-access.test.tsx',
+    'apps/web/tests/kit-only/ui/domain-flows.test.tsx',
     'packages/kit-ui/tests/ui/domain-guard.test.tsx',
   ],
 }

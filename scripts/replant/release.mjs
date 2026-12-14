@@ -17,6 +17,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { ensureMirror } from '../../packages/kit-tools/src/repository/git-lib.mjs'
+import { isKitRepository } from '../../packages/kit-tools/src/repository/kit-repository.mjs'
 import {
   extractTree,
   listTree,
@@ -110,7 +111,7 @@ export function stageRelease(release) {
     dropStage(dir)
     return { problems: ['the release has no readable .rocketflare.json'] }
   }
-  if (kitManifest?.app != null) {
+  if (!isKitRepository(kitManifest)) {
     dropStage(dir)
     return { problems: ['the release is not the kit: its .rocketflare.json has an `app` block'] }
   }

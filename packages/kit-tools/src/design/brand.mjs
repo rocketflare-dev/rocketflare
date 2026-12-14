@@ -15,9 +15,9 @@
  * brand.css uses the same block shapes — an optional `@theme { --font-sans: … }`, and
  * `@plugin "daisyui/theme" { name: "…-light"; … }` / `[data-theme="…-dark"] { … }` blocks
  * (either shape, for either file's properties) — and holds only the properties it changes. A
- * block is matched by its theme name's `-light` / `-dark` suffix, so any prefix matches: the fixed
- * `rocketflare-light`, brand.css's own, or `<slug>-light` in an app renamed before the names
- * were fixed.
+ * block is matched by its theme name's `-light` / `-dark` suffix, so any prefix matches: the kit's
+ * `rocketflare-light`, brand.css's own, or an app's own `<name>-light`. A theme of the app's list
+ * with neither suffix (a third, high contrast) is not recoloured: it is edited by hand.
  *
  * `applyBrand` writes each property into whichever block DEFINES it, per theme, in place: the
  * same function previews the brand (the design pages and `--contrast` read its result in memory)

@@ -133,7 +133,7 @@ createNotificationsHub<AppBindings>() {}`, a class declaration for the same reas
 - **A class Cloudflare constructs is declared with `class … extends`**, never `export const`.
 - **Two tomls, one shape:** bindings, class names, `compatibility_*`, `[limits]` and crons are
   identical in `apps/web/wrangler.toml` and `apps/web/wrangler.staging.toml`; only account-scoped
-  names differ (`apps/web/tests/config/wrangler-parity.test.ts`).
+  names differ (`packages/kit-testkit/checks/config/wrangler-parity.test.ts`).
 - **No `waitUntil` inside a Workflow step:** await everything, including nudges.
 
 ## Testing it
@@ -151,9 +151,9 @@ tests hold that list and the import rule. The API tests need the test database (
 stay in the app (`apps/web/tests/config/platform-*-conformance.test.ts`), with the toml parity
 guard.
 
-In the kit repository every package's tests run in `pnpm test` and the gate. In an app they
-run in the gate only once the app edits the package (`kit:verify` lists a file other than
-Markdown); otherwise they ran when the kit released it (`docs/CONCEPTS.md` §13.6). To run them over an app: `TEST_KIT_PACKAGES=kit-platform-cloudflare pnpm test api config packages/kit-platform-cloudflare/tests`
+In the kit repository every package's tests run in `pnpm test` and the gate. In an app the
+gate never runs them, an edited package's included: they ran when the kit released it
+(`docs/CONCEPTS.md` §13.6). To run them over an app (after editing the package, or after an upgrade merged a release into the edit): `pnpm test --kit kit-platform-cloudflare api config packages/kit-platform-cloudflare/tests`
 (`all` names every package); a host test of a unit the app removed can then fail.
 `@rocketflare/kit-tools/gate/test-tiers` answers which packages run.
 

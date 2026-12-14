@@ -90,7 +90,7 @@ pnpm gate
 
 `pnpm gate` runs `kit:verify`, lint, typecheck, test and build, and starts the test database itself
 (Docker must be running). Expect every step green, including
-`tests/config/wrangler-parity.test.ts` (staging suffixes) and `tests/ui/contrast.test.ts` (if the
+`packages/kit-testkit/checks/config/wrangler-parity.test.ts` (staging suffixes) and `packages/kit-testkit/checks/config/contrast.test.ts` (if the
 colour changed). A contrast floor or other kit budget only warns in an app, and the brand, theme
 and copy are the app's to change (`docs/CONCEPTS.md` §13.6): a test that fails on that choice is
 a kit defect to report, not a reason to change the brand. Never weaken or delete a test to pass:

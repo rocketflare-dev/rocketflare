@@ -22,7 +22,7 @@ and `@testkit/*`), listed in `docs/plugin-api.md`.
 
 **What happens when you import past what you may**:
 
-- **From a domain**: the boundary check (`apps/web/tests/config/units.test.ts`, in your gate)
+- **From a domain**: the boundary check (`packages/kit-testkit/checks/config/units.test.ts`, in your gate)
   fails with `imports '…', a kit module that is not a declared entry` and a `replace with:` line
   naming the declared entry to use.
 - **From a plugin**: `pnpm plugin check` fails the import, naming the declared entry to use.
@@ -237,15 +237,15 @@ The kit declares 39 contracts, and each has a suite:
 
 | Group | Contracts | Run in your gate by |
 |---|---|---|
-| database | `database:driver` | `tests/driver/{driver,identity,unreachable}.test.ts`, under `postgres` and again under `neon` |
-| platform | `platform:jobs`, `:storage`, `:runs`, `:realtime`, `:limits`, `:switches`, `:ai`, `:converter`, `:email`, `:mailer` | `tests/config/platform-<name>-conformance.test.ts`, each over the Cloudflare implementation and the in-memory fake |
-| roles | `roles` | `tests/api/roles-conformance.test.ts` (your app's matrix); the suite's own proof over four matrices is kit-testkit's (`TEST_KIT_PACKAGES=kit-testkit`) |
-| unit hooks | `units:hooks` | `tests/api/units-hooks-conformance.test.ts` |
-| routes | `route:<area>` for access, activity, admin, agents, ai, auth, budgets, chat, documents, domain-grants, evals, features, feedback, groups, health, home, invitations, keys, knowledge, mcp, me, members, notifications, tenant, traces, uploads (26) | `tests/api/route-conformance.test.ts`, over your app |
+| database | `database:driver` | the driver kit check, `packages/kit-testkit/checks/driver/{driver,identity,unreachable}.test.ts`, under your suite driver and, where your app runs two drivers, again under the other |
+| platform | `platform:jobs`, `:storage`, `:runs`, `:realtime`, `:limits`, `:switches`, `:ai`, `:converter`, `:email`, `:mailer` | the kit's own proof of its Cloudflare platform (kit-only); in your gate only when your `src/kit.ts` builds another platform: the platform kit check, `packages/kit-testkit/checks/platform/`, over the implementations your `tests/test-app.ts` hands in (`platform`) |
+| roles | `roles` | the roles kit check, `packages/kit-testkit/checks/api/roles-conformance.test.ts` (your app's matrix); the suite's own proof over four matrices is kit-testkit's (`TEST_KIT_PACKAGES=kit-testkit`) |
+| unit hooks | `units:hooks` | kit-testkit's own test (`TEST_KIT_PACKAGES=kit-testkit`): its subject is the kit's dispatchers |
+| routes | `route:<area>` for access, activity, admin, agents, ai, auth, budgets, chat, documents, domain-grants, evals, features, feedback, groups, health, home, invitations, keys, knowledge, mcp, me, members, notifications, tenant, traces, uploads (26) | the route kit check, `packages/kit-testkit/checks/api/route-conformance.test.ts`, over your app; a case you changed on purpose is waived in `apps/web/src/kit-checks.ts` (`routeWaivers`) |
 
 They are ordinary tests in the `api`, `config` and `driver` projects, so `pnpm test` and
-`pnpm gate` run them all. To run one: `pnpm test api apps/web/tests/api/route-conformance.test.ts`,
-`pnpm test config apps/web/tests/config/platform-jobs-conformance.test.ts`, `pnpm test driver`.
+`pnpm gate` run them all. To run one: `pnpm test api packages/kit-testkit/checks/api/route-conformance.test.ts`,
+`pnpm test driver`.
 
 ### Route contracts
 

@@ -56,7 +56,9 @@ const MIN_REASON_WORDS = 5
 /** The waivers an app wrote that cannot stand, every problem at once. */
 export class WaiverError extends Error {
   constructor(readonly problems: readonly string[]) {
-    super(`Conformance waivers refused:\n  - ${problems.join('\n  - ')}`)
+    super(
+      `Conformance waivers refused (an app's are \`routeWaivers\` in apps/web/src/kit-checks.ts):\n  - ${problems.join('\n  - ')}`
+    )
     this.name = 'WaiverError'
   }
 }
@@ -150,6 +152,7 @@ export function staleWaivers(
   if (stale.length === 0) return null
   return new Error(
     `Waivers that matched no case this run: ${stale.join(', ')}. The case was renamed, removed ` +
-      'or did not run (its unit is not composed): remove the waiver.'
+      "or did not run (its unit is not composed): remove the waiver (an app's are `routeWaivers` " +
+      'in apps/web/src/kit-checks.ts).'
   )
 }

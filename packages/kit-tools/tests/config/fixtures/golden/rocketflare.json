@@ -573,9 +573,9 @@
       "paths": [
         "apps/web/src/ui/pages/chat/**",
         "apps/web/src/api/routes/chat.ts",
-        "apps/web/tests/ui/chat-page.test.tsx",
-        "apps/web/tests/ui/home-chat.test.tsx",
-        "apps/web/tests/api/schema-relations-chat.test.ts"
+        "apps/web/tests/kit-only/ui/chat-page.test.tsx",
+        "apps/web/tests/kit-only/ui/home-chat.test.tsx",
+        "apps/web/tests/kit-only/api/schema-relations-chat.test.ts"
       ],
       "registries": [
         "apps/web/src/kit.ts#kitUnits",
@@ -653,13 +653,13 @@
         "apps/web/src/api/routes/agents.ts",
         "apps/web/src/api/routes/agents-audit.ts",
         "apps/web/src/api/routes/agents-autonomy.ts",
-        "apps/web/tests/ui/home-runs.test.tsx",
-        "apps/web/tests/ui/agents-page.test.tsx",
-        "apps/web/tests/ui/run-page.test.tsx",
-        "apps/web/tests/ui/run-agent-modal.test.tsx",
-        "apps/web/tests/ui/run-agent-modal-callers.test.tsx",
+        "apps/web/tests/kit-only/ui/home-runs.test.tsx",
+        "apps/web/tests/kit-only/ui/agents-page.test.tsx",
+        "apps/web/tests/kit-only/ui/run-page.test.tsx",
+        "apps/web/tests/kit-only/ui/run-agent-modal.test.tsx",
+        "apps/web/tests/kit-only/ui/run-agent-modal-callers.test.tsx",
         "apps/web/scripts/agent-replay.ts",
-        "apps/web/tests/config/agent-replay-script.test.ts",
+        "apps/web/tests/kit-only/config/agent-replay-script.test.ts",
         ".claude/skills/rf-agent-replay/**"
       ],
       "registries": [
@@ -680,14 +680,14 @@
         "apps/web/src/ui/pages/knowledge/**",
         "apps/web/src/api/routes/ai-documents.ts",
         "apps/web/src/api/routes/knowledge.ts",
-        "apps/web/tests/ui/documents-page.test.tsx",
-        "apps/web/tests/ui/home-documents.test.tsx",
-        "apps/web/tests/ui/document-view.test.tsx",
-        "apps/web/tests/ui/search-page.test.tsx",
-        "apps/web/tests/ui/knowledge-browse.test.tsx",
-        "apps/web/tests/ui/knowledge-review.test.tsx",
-        "apps/web/tests/ui/knowledge-entity-page.test.tsx",
-        "apps/web/tests/api/schema-relations-knowledge.test.ts"
+        "apps/web/tests/kit-only/ui/documents-page.test.tsx",
+        "apps/web/tests/kit-only/ui/home-documents.test.tsx",
+        "apps/web/tests/kit-only/ui/document-view.test.tsx",
+        "apps/web/tests/kit-only/ui/search-page.test.tsx",
+        "apps/web/tests/kit-only/ui/knowledge-browse.test.tsx",
+        "apps/web/tests/kit-only/ui/knowledge-review.test.tsx",
+        "apps/web/tests/kit-only/ui/knowledge-entity-page.test.tsx",
+        "apps/web/tests/kit-only/api/schema-relations-knowledge.test.ts"
       ],
       "registries": [
         "apps/web/src/kit.ts#kitUnits",

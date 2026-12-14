@@ -3,9 +3,9 @@ paths:
   - apps/web/src/plugins/*/tests/**
   - packages/plugin-*/tests/**
   - packages/kit-testkit/src/**
-  - apps/web/tests/config/plugins.test.ts
-  - apps/web/tests/config/testkit-alias.test.ts
-  - apps/web/tests/config/shared-imports.test.ts
+  - packages/kit-testkit/checks/config/plugins.test.ts
+  - packages/kit-testkit/checks/config/testkit-alias.test.ts
+  - packages/kit-testkit/checks/config/shared-imports.test.ts
 ---
 
 # Plugin tests
@@ -20,8 +20,8 @@ the whole rule, and it is why neither half duplicates the other.
 - **A plugin's tests live inside it** — the engine's in `packages/plugin-<id>/tests/{api,ui,config}`,
   the scaffold's in `src/plugins/<id>/tests/{…}` — so installing or removing one moves its tests
   with it and never touches `tests/`. A package's tests are collected on every run for a plugin
-  the app wrote, and for an installed one when the app edits it or asks (`TEST_KIT_PACKAGES=plugin-<id>`, the
-  package's folder name: the bare id throws); like a kit package's, they assert the checkout's facts, never the kit's. `vitest.config.ts` discovers all
+  the app wrote, and for an installed one only when asked (`pnpm test --kit plugin-<id>`, the
+  package's folder name: the bare id throws), an edited one's included; like a kit package's, they assert the checkout's facts, never the kit's. `vitest.config.ts` discovers all
   three: the `config` project by glob, the ui ones through `uiTestFiles()`, and the api ones through the same `apiTestFiles()`
   walk the kit's use, so **the `// @vitest-isolate` marker decides which api project a plugin file
   lands in exactly as it does for a kit file** (first line, exact match, reason on line 2)
@@ -44,11 +44,11 @@ the whole rule, and it is why neither half duplicates the other.
   `startAgentRun` option to answer without one. Both are re-exports, so a plugin and a kit test run the same
   code. The alias is in `tsconfig.json` and `vitest.config.ts` and **deliberately not in
   `vite.config.ts`**, so a `src/ui` file importing it fails the client build rather than shipping the
-  harness into a browser bundle — `tests/config/testkit-alias.test.ts` pins all three halves and
+  harness into a browser bundle — `packages/kit-testkit/checks/config/testkit-alias.test.ts` pins all three halves and
   scans `src/` directly, because a scan says WHICH file is wrong where a failed build says only that
   one is. **The Worker build does not protect the other side**: it resolves the import, so a
   stray one there is bundled rather than refused (measured at +214 KB), and the source scan in
-  `tests/config/plugins.test.ts` is the only thing standing between it and production
+  `packages/kit-testkit/checks/config/plugins.test.ts` is the only thing standing between it and production
 - **The builders refuse a `db` nobody handed out** — they require a handle blessed by
   `setupTestDatabase`, tracked in a `WeakSet` rather than by shape, because `{ execute: vi.fn() }`
   passes a shape check and is exactly the object the rule exists to refuse. Injection is what makes
@@ -63,14 +63,14 @@ the whole rule, and it is why neither half duplicates the other.
   `src/plugins/example-feature/tests/api/routes/notes.test.ts` is the template — tenant B can
   neither list, read nor delete tenant A's notes — beside the 404 feature gate, CRUD, ownership
   and the enqueue (its hooks and tool, engine tests, are in the package: `packages/plugin-example-feature/tests/api/example-feature.test.ts`)
-- **The host's structural suite is `tests/config/plugins.test.ts`**: ids are namespaces and never
+- **The host's structural suite is `packages/kit-testkit/checks/config/plugins.test.ts`**: ids are namespaces and never
   contain the kit's name, query-key roots carry `<id>:`, nothing reaches INTO a plugin except
   through its package's `exports`, and a plugin's `ui.ts` imports only from the allowlist and
   reaches its pages only through `lazy(() => import(...))`. Every check is a pure function over
   strings, exercised with FIXTURES as well as over whatever is installed — which is what keeps it
   meaningful in a kit with no plugins. The `expectTypeOf` block at the end is checked by
   `pnpm typecheck`, not at run time
-- `tests/config/shared-imports.test.ts` carries the leaf rule: `packages/shared/src/plugins/**`
+- `packages/kit-testkit/checks/config/shared-imports.test.ts` carries the leaf rule: `packages/shared/src/plugins/**`
   never imports one of the five composers (`ai/agents.ts`, `jobs.ts`, `permissions.ts`,
   `features.ts`, `realtime.ts`) **at runtime** — a whole-declaration `import type` is fine,
   `import { type X } from` is not — because those five read the plugin barrel and two zod modules

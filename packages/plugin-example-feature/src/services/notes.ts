@@ -15,7 +15,7 @@
  *   "whichever context this is".
  *
  * **The tenant predicate is on every statement**, taken from the caller's auth context and never
- * from anything a client sent. `tests/config/unscoped-allowlist.test.ts` scans `src/**`, which
+ * from anything a client sent. `packages/kit-testkit/checks/config/unscoped-allowlist.test.ts` scans `src/**`, which
  * includes this file, so a query that forgot one fails the host's suite like a core one.
  *
  * **Two authorisation facts, kept apart.** `ctx.guard` answers "may this ROLE do this KIND of

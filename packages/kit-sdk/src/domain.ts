@@ -10,7 +10,7 @@
  * The id is checked here as well as by the boundary check, so a bad one fails the first test that
  * imports the app rather than a deploy: it must be a legal unit id, equal `shared.id`, and not be a
  * reserved one. Everything else — namespaces, edges, imports — is the boundary check's
- * (`tests/config/units.test.ts`, `pnpm plugin check`), which can see every unit at once.
+ * (`packages/kit-testkit/checks/config/units.test.ts`, `pnpm plugin check`), which can see every unit at once.
  */
 import {
   isPluginId,

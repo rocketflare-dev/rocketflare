@@ -3,6 +3,7 @@
  * Cut a release — the mechanical half, so `packages/kit-tools/bin/release-check.mjs` passes by construction.
  *
  *   node scripts/release.mjs <X.Y.Z> [--date YYYY-MM-DD] [--dry-run] [--skip-plugin-check]
+ *                            [--skip-divergent <reason>]
  *
  * WHICH repository it releases is `resolveRepoRoot` (`release-check.mjs`): `--repo-root <path>`,
  * else the git toplevel of the working directory, else the directory this script lives in.
@@ -43,6 +44,11 @@
  * after every check and before anything is written, on every release, patches included: CI skips
  * that job when a change reaches no plugin path (scripts/lib/job-paths.mjs), so the release is
  * where the CI plugins are always proven on the tree being tagged. A failure stops the release.
+ *
+ * In the KIT it then runs `pnpm kit:divergent` (`runDivergentGate`): a copy that takes every
+ * legitimate app choice in `scripts/lib/divergent-recipe.mjs` must gate green, and no CI job runs
+ * it. A failure stops the release; `--skip-divergent <reason>` is the escape, printed loudly, as
+ * `--skip-plugin-check` is.
  *
  * In the KIT it also dispatches the plugin matrix (`.github/workflows/plugin-matrix.yml`, #180)
  * against `main` before anything is written, waits for it at the end (`--matrix-wait`, 10 minutes;
@@ -98,6 +104,7 @@ import {
   kitFiles,
   kitKeyOf,
 } from '../packages/kit-tools/src/repository/kit-files.mjs'
+import { isKitRepository } from '../packages/kit-tools/src/repository/kit-repository.mjs'
 import { isEntry } from '../packages/kit-tools/src/repository/repo-paths.mjs'
 import {
   changelogSection,
@@ -106,7 +113,6 @@ import {
   fragmentProblems,
   fragmentRank,
   fragmentsDir,
-  isKitManifest,
   isReplantNote,
   matchesAny,
   NOTE_HEADINGS,
@@ -141,6 +147,7 @@ export const USAGE = [
   'usage: node scripts/release.mjs <X.Y.Z> [--plugin <subdir>]... [--date YYYY-MM-DD]',
   '                                [--dry-run] [--skip-plugin-check] [--repo-root <path>]',
   '                                [--no-matrix] [--matrix-wait <minutes>]',
+  '                                [--skip-divergent <reason>]',
 ].join('\n')
 
 /** Match `"version": "x"` at the top level of a JSON file (two-space indent, so exactly one). */
@@ -162,7 +169,7 @@ export function releaseContext(root = SCRIPT_ROOT, { repoRoot = root } = {}) {
 
   if (existsSync(at(MANIFEST_FILE))) {
     const manifest = JSON.parse(readFileSync(at(MANIFEST_FILE), 'utf8'))
-    if (!isKitManifest(manifest)) return { kind: 'app' }
+    if (!isKitRepository(manifest)) return { kind: 'app' }
     return {
       kind: 'kit',
       notesDir: rel('docs/upgrades'),
@@ -386,6 +393,56 @@ export function runPluginsGate({ root, dryRun = false, run = spawnSync, say = ou
       `error: the plugins gate failed (\`pnpm ci:local plugins\` exited ${r.status ?? r.signal ?? 'abnormally'}): nothing was written.`,
       '  The CI plugins do not pass on this tree. Fix it (the summary above names the step and its',
       '  log), then run kit:release again.',
+    ],
+  }
+}
+
+// ---------------------------------------------------------------- the divergent copy
+
+/** What proves a legitimately divergent app's gate green: `pnpm kit:divergent`. */
+export const DIVERGENT_SCRIPT = 'scripts/divergent.mjs'
+
+/**
+ * `pnpm kit:divergent` (the divergent copy, `scripts/lib/divergent-recipe.mjs`, and its whole
+ * gate), run in the checkout being released — every kit release, because no CI job runs it. `{ ok,
+ * lines }`; a failure stops the release before anything is written. `skip` is the reason given
+ * with `--skip-divergent`, printed loudly. A checkout with no `scripts/divergent.mjs` says it was
+ * not run. `run` and `say` are injected by the tests.
+ */
+export function runDivergentGate({
+  root,
+  dryRun = false,
+  skip = null,
+  run = spawnSync,
+  say = out,
+}) {
+  if (skip) {
+    return {
+      ok: true,
+      lines: [
+        `⚠ --skip-divergent: the divergent copy was NOT proven on this tree (${skip}). An app that`,
+        '  made a legitimate choice the recipe holds may fail its gate on this release.',
+      ],
+    }
+  }
+  const script = path.join(root, DIVERGENT_SCRIPT)
+  if (!existsSync(script)) {
+    return { ok: true, lines: [`⚠ divergent copy not run: ${root} has no ${DIVERGENT_SCRIPT}`] }
+  }
+  if (dryRun) {
+    return { ok: true, lines: ['… divergent copy: a release runs `pnpm kit:divergent` here first'] }
+  }
+  say(
+    '… divergent copy: `pnpm kit:divergent` (a copy taking every choice in the recipe, its gate) …'
+  )
+  const r = run(process.execPath, [script], { cwd: root, stdio: 'inherit' })
+  if (r.status === 0) return { ok: true, lines: ['✔ divergent copy            passed'] }
+  return {
+    ok: false,
+    lines: [
+      `error: the divergent copy failed (\`pnpm kit:divergent\` exited ${r.status ?? r.signal ?? 'abnormally'}): nothing was written.`,
+      '  A legitimate app choice in the recipe fails its gate on this tree: a kit defect. Fix the',
+      '  kit (the summary above names the divergence and the log), then run kit:release again.',
     ],
   }
 }
@@ -963,6 +1020,7 @@ async function main(argv) {
   let date = new Date().toISOString().slice(0, 10)
   let dryRun = false
   let skipPluginCheck = false
+  let skipDivergent = null
   let matrix = true
   let matrixWait = MATRIX_WAIT_MINUTES
   const pluginDirs = []
@@ -971,7 +1029,17 @@ async function main(argv) {
     else if (rest[i] === '--dry-run') dryRun = true
     else if (rest[i] === '--skip-plugin-check') skipPluginCheck = true
     else if (rest[i] === '--no-matrix') matrix = false
-    else if (rest[i] === '--matrix-wait') {
+    else if (rest[i] === '--skip-divergent') {
+      skipDivergent = rest[++i]
+      if (!skipDivergent || skipDivergent.startsWith('-')) {
+        warn(
+          'error: --skip-divergent needs the reason, e.g. --skip-divergent "Docker is down"',
+          '',
+          USAGE
+        )
+        return 2
+      }
+    } else if (rest[i] === '--matrix-wait') {
       matrixWait = Number(rest[++i])
       if (!Number.isFinite(matrixWait) || matrixWait < 0) {
         warn(
@@ -1345,6 +1413,10 @@ async function main(argv) {
     const gate = runPluginsGate({ root: repoRoot, dryRun })
     for (const line of gate.lines) (line.startsWith('✔') || line.startsWith('…') ? out : warn)(line)
     if (!gate.ok) return 1
+    const divergent = runDivergentGate({ root: repoRoot, dryRun, skip: skipDivergent })
+    for (const line of divergent.lines)
+      (line.startsWith('✔') || line.startsWith('…') ? out : warn)(line)
+    if (!divergent.ok) return 1
   }
 
   if (dryRun) {

@@ -38,6 +38,19 @@ export interface NoteStep {
   text: string
   state: 'todo' | 'done' | 'none'
   paths: string[]
+  /** `edit`: an anchored edit (`anchored-edits.mjs`) the upgrade made did it. */
+  by?: 'edit'
+  /** A step an anchored edit could not make: each file whose lines differ, and why. */
+  left?: string[]
+}
+
+/** An anchored edit this upgrade crossed: per file, made, already there, taken whole, or not. */
+export interface AnchoredEditResult {
+  id: string
+  version: string
+  what: string
+  settled: boolean
+  files: { path: string; state: 'applied' | 'present' | 'taken' | 'differs'; why?: string }[]
 }
 
 export interface PathEntry {
@@ -77,6 +90,11 @@ export interface UpgradePlan {
     deletedByApp: { id: string; path: string; diff: string }[]
     keptRemovedByKit: { id: string; path: string; diff: string }[]
     appFileThere: { id: string; path: string; kit: string }[]
+    /**
+     * Package files merged cleanly but checked for a name placed twice by the top-level line count
+     * alone (the parser could not load, or a side does not parse), and why.
+     */
+    lineCountOnly: { id: string; path: string; why: string }[]
     warnings: { id: string; warning: string; details: string[] }[]
   }
   /** The lock's `held` as the upgrade leaves it. */
@@ -104,6 +122,17 @@ export interface UpgradePlan {
     skippedSurface: { path: string; surface: string }[]
     appFileThere: { path: string; kit: string }[]
     keptRemovedByKit: PathEntry[]
+    /** Porting-note steps made in a file the upgrade leaves to the app (`anchored-edits.mjs`). */
+    patched: { path: string; version: string; edit: string; what: string }[]
+  }
+  /**
+   * A moved test's exemptions (`moved-tests.mjs`): carried into `apps/web/src/kit-checks.ts` under
+   * the kit check's key, or left for a person. Listed first among the items.
+   */
+  anchoredEdits: AnchoredEditResult[]
+  kitChecks: {
+    moved: { from: string; to: string; key: string; entries: string[] }[]
+    byHand: { from: string; key: string; why: string }[]
   }
   manifestKeys: { updated: string[]; kept: string[] }
   regenerated: { path: string; by: string }[]
@@ -148,6 +177,8 @@ export interface UpgradeItem {
 }
 
 export function planItems(plan: UpgradePlan): UpgradeItem[]
+/** The kit packages a release was merged into where the app had edited them: each one's tests to run. */
+export function packagesToTest(plan: UpgradePlan): string[]
 
 export interface ReleaseSide {
   dir: string
@@ -200,6 +231,12 @@ export function notesInRange(
 ): { version: string; path: string; text: string; parsed: { data: Record<string, unknown>; body: string } }[]
 export function stepPaths(text: string): string[]
 export function noteSteps(howToApply: string, taken: (rel: string) => boolean): NoteStep[]
+/** A note's steps with those an anchored edit settled marked done, those it could not make left. */
+export function withAnchoredEdits(
+  steps: NoteStep[],
+  version: string,
+  edits?: AnchoredEditResult[]
+): NoteStep[]
 /** A step about a deployed system, or one that holds only for some apps: a person's, whatever it names. */
 export function personStep(text: string): boolean
 /** A porting note's text with each package name in the app's names, as the rename writes them. */

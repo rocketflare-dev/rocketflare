@@ -116,7 +116,9 @@ export interface Tool<Input = unknown> {
   description: string
   /**
    * What the kit chat shows a person while this tool runs (`'Looking up a customer'`), in place of
-   * the wire name. Absent: the kit's own label for a kit tool, else the name. Never sent to the model.
+   * the wire name. Absent: the kit's own label for a kit tool, else a generic one from the name
+   * (`crm_list_deals` → "Looking up deals", kit-ui's `toolLabel`). Once the call returns, a JSON
+   * result's top-level `summary` string replaces it ("Found 3 deals"). Never sent to the model.
    */
   label?: string
   /**

@@ -19,10 +19,12 @@ move or an edit to the package file (the last section lists the known gaps).
 | Seam | The app writes | Replaces | Doc |
 | --- | --- | --- | --- |
 | Brand data | `BRAND` in `apps/web/src/brand.ts` | app info and dev accounts in kit files | `docs/CONCEPTS.md` §7 |
+| A dev account for a role the app adds | `devAccountsExtra` in `BRAND` (`apps/web/src/brand.ts`) | an edit to kit-ui's `dev-accounts.ts` | `docs/CONCEPTS.md` §7 |
 | Brand drawings | `apps/web/src/ui/brand/` (`BrandMark.tsx`, `LoginArt.tsx`, `loginPanelArt`) | the logo and sign-in panel in kit-ui | `docs/ADAPTING.md` §1 |
 | Sign-in frame | `AuthFrame` (a `ComponentType<AuthCardProps>`, may draw `KitAuthFrame` inside) or `authHeaderTagline` on `brand` in `apps/web/src/ui/brand/index.ts`; a header there may use the public `@rocketflare/kit-ui/components/shell/ThemeToggle` and `@rocketflare/kit-ui/hooks/useAppInfo` | editing `AuthCard` or the public pages (`Login.tsx`, `InviteAccept.tsx`…) | `apps/web/src/ui/brand/index.ts` |
 | Side nav brand row | `NavBrand` (a `ComponentType<{ collapsed: boolean; name: string }>`) on `brand` in `apps/web/src/ui/brand/index.ts` | editing the brand row in `SideNav.tsx` | `docs/CONCEPTS.md` §7 |
 | Theme tokens | `apps/web/src/shared/theme-tokens.css`, `[data-theme]` blocks in `apps/web/src/ui/theme.css`; own rules at the end of `apps/web/src/ui/index.css` | restyling kit components or the kit stylesheet | `docs/CONCEPTS.md` §7 |
+| Themes (names, labels, how many) | `apps/web/src/ui/themes.ts` (`createKitUi({ themes })`), with each theme's blocks in `theme-tokens.css` and `theme.css` | `THEMES` in `ThemeToggle.tsx` | `docs/CONCEPTS.md` §7 |
 | Side nav | `NAV` in `apps/web/src/ui/nav.ts` (`section`, `action`, `rows`, `activeOn`, `notActiveOn`, `badgeKey`, `badgeTone`), or a unit's `nav` | editing `SideNav.tsx` | `docs/CONCEPTS.md` §16 |
 | Nav badges | a unit's `navBadges`, or `createKitUi({ navBadges })` in `apps/web/src/ui/kit.ts` | a key added in `useNavBadges.ts` | `docs/CONCEPTS.md` §16 |
 | User-menu links | a unit's `userMenu`, or `createKitUi({ userMenu })` | the fixed list in `UserMenu.tsx` | `docs/CONCEPTS.md` §16 |
@@ -30,7 +32,8 @@ move or an edit to the package file (the last section lists the known gaps).
 | Settings tabs | `apps/web/src/ui/pages/settings/tabs.ts`, or a unit's `settingsTabs` | `SettingsLayout` | `docs/ADAPTING.md` §3 |
 | Header, agent forms | a unit's `header`, `agentForms`; the app's forms in `apps/web/src/ui/pages/agents/forms/index.ts` | the kit header and agent pages | `docs/CONCEPTS.md` §16 |
 
-The theme names `rocketflare-light` and `rocketflare-dark` are fixed: rename nothing.
+A replant carries the theme tokens under the kit's names `rocketflare-light` / `rocketflare-dark`;
+an app that wants its own names renames them afterwards, in those three files.
 
 ## HTTP
 
@@ -38,6 +41,7 @@ The theme names `rocketflare-light` and `rocketflare-dark` are fixed: rename not
 | --- | --- | --- | --- |
 | Any response header | `APP_RESPONSE_HEADERS` in `apps/web/src/api/response-headers.ts` | editing `security-headers.ts` | `docs/CONCEPTS.md` §3 |
 | A unit's headers | `responseHeaders` in `defineDomain` | the same | `docs/ADAPTING.md` §3 |
+| A third party's script, frames or connections in the CSP | `APP_CSP_SOURCES` in `apps/web/src/api/csp-sources.ts`, or a unit's `cspSources` (https origins by directive) | editing `security-headers.ts` | `docs/CONCEPTS.md` §3 |
 | Keep out of search engines | `NO_INDEX = "true"` in both tomls' `[vars]` (never on a public site) | a hand-added `X-Robots-Tag` | `docs/DEPLOY.md` |
 | Static-asset headers | a `_headers` file in `apps/web/src/ui/public/` (the Worker never sees those requests) | | `docs/CONCEPTS.md` §3 |
 | Routes | a domain's `mounts`; a plugin's `publicMounts` and `apiPrefixes` | the kit mount table | `docs/ADAPTING.md` §3 |

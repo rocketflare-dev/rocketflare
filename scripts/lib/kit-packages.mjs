@@ -529,7 +529,9 @@ export const SHELL = Object.freeze({
   files: [
     // `kit.ts`: the app's assembly of the kit, handed to the entry points (env → config, platform).
     // `app-prompts.ts`: the app's own prompt text, handed to kit-ai's unit by `kit.ts`.
-    ...files(W, ['app', 'app-ui', 'app-schema', 'app-prompts', 'worker', 'kit']),
+    // `kit-checks.ts`: the app's inputs to the kit checks, handed to the test kit by
+    // `tests/test-app.ts`.
+    ...files(W, ['app', 'app-ui', 'app-schema', 'app-prompts', 'worker', 'kit', 'kit-checks']),
     // The app's brand: its name, tagline and dev accounts' domain as plain data (the seed reads
     // it too), and its mark and sign-in drawing (`ui/brand/`), handed to `createKitUi`.
     `${W}/brand.ts`,
@@ -542,6 +544,8 @@ export const SHELL = Object.freeze({
     `${API}/index.ts`,
     // The headers the app adds to every response, read by `api/index.ts`.
     `${API}/response-headers.ts`,
+    // The https origins the app adds to the kit's CSP, read by `api/index.ts`.
+    `${API}/csp-sources.ts`,
     `${API}/routes/**`,
     ...Object.keys(PROTOCOL_ROUTERS).map(f => `!${f}`),
     `${SVC}/agents/registry.ts`,
@@ -569,6 +573,8 @@ export const SHELL = Object.freeze({
     // The app's stylesheet entry and its theme tokens (plan §8.7); the kit's is `ui/styles/`.
     `${W}/ui/index.css`,
     `${W}/ui/theme.css`,
+    // The app's theme list, handed to `createKitUi({ themes })` and written onto `index.html`.
+    `${W}/ui/themes.ts`,
     `${W}/ui/pages/**`,
     `${W}/ui/public/**`,
     ...files(CLI, ['cli', 'app']),
@@ -1002,6 +1008,8 @@ const CONTRACTS_ENTRIES = Object.freeze([
   'routes/tenant',
   'routes/traces',
   'routes/uploads',
+  // The app's inputs to the kit's checks (`apps/web/src/kit-checks.ts`, `defineKitChecks`).
+  'checks',
 ])
 
 /** kit-core's public modules. */
@@ -1281,15 +1289,22 @@ const CLI_ENTRIES = Object.freeze([
  * kit-tools' public modules: the libraries the app's own files import by name. The app's three
  * script entries call the seed, the agent replay and the tool egress report; the app's configs
  * (`vite.config.ts`, `vitest.config.ts`, the eval configs) read the port, the Worker plugin's
- * options, the page identity, the plugins' dev wiring, the UI and Worker build reports, the source roots, kit files, this checkout's test
+ * options, the page identity and the theme list, the plugins' dev wiring, the UI and Worker build reports, the source roots, kit files, this checkout's test
  * database and which packages' tests it collects; the eval kit's global setup migrates. Its commands (`bin/`, run by path from
  * `package.json`) are not imported, so they are on no list.
  */
 const TOOLS_ENTRIES = Object.freeze([
+  // The scanners the kit checks (`packages/kit-testkit/checks/config/`) run over a checkout.
+  'checks/driver-results',
+  'checks/instance-checks',
+  'checks/node-apis',
+  'checks/shared-imports',
+  'checks/unscoped',
   'database/db-roles',
   'database/migrate',
   'deploy/worker-build-report',
   'design/page-identity',
+  'design/theme-list',
   'design/ui-build-report',
   'dev/agent-replay',
   'dev/job-payloads',
@@ -1298,6 +1313,8 @@ const TOOLS_ENTRIES = Object.freeze([
   'gate/test-tiers',
   'plugins/plugin-dev',
   'repository/kit-files',
+  // The kit-or-app switch the test kit's checks take their severity from (`checkSeverity`).
+  'repository/kit-repository',
   'repository/source-roots',
   'seed/seed',
   'setup/dev-ports',
@@ -1312,9 +1329,10 @@ const TESTKIT_ENTRIES = Object.freeze([
   // The declared entries (`@testkit/integration`, `@testkit/unit`): what a plugin's tests import.
   'integration',
   'unit',
-  // The database driver's suites, which the app's `tests/driver/` runs.
+  // The database driver's suites, which the driver checks (`checks/driver/`) run.
   'conformance/database',
-  // The platform capabilities' suites, which the app's platform conformance tests run.
+  // The platform capabilities' suites, which the kit's platform conformance tests run, and the
+  // platform check (`checks/platform/`) over an app's own platform.
   'conformance/platform/ai',
   'conformance/platform/converter',
   'conformance/platform/email',
@@ -1368,6 +1386,7 @@ const TESTKIT_ENTRIES = Object.freeze([
   'fixtures/db',
   'fixtures/entry-points',
   'fixtures/fixture-agents',
+  'fixtures/kit-checks',
   'fixtures/kit-name',
   'fixtures/knowledge-facts',
   'fixtures/mcp',

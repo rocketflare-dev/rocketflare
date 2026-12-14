@@ -6,7 +6,7 @@ import { defineConfig } from 'vitest/config'
  * The CLI's tests: the app's own (`tests/`) and kit-cli's, which live in the package they test
  * (`packages/kit-cli/tests/cli/`) and run here, where the app's CLI is their host. kit-cli's are
  * collected when kit-tools' `gate/test-tiers` says so: always in the kit, in an app only when
- * the app edits kit-cli or a run names it in `TEST_KIT_PACKAGES`.
+ * a run asks for them (`pnpm test --kit kit-cli`, or `TEST_KIT_PACKAGES`), an edited kit-cli included.
  */
 export default defineConfig({
   test: {

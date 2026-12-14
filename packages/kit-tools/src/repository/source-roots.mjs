@@ -37,7 +37,7 @@ export const PACKAGE_KINDS = Object.freeze({ kit: 'kit-', plugin: 'plugin-' })
 /**
  * The subpaths a plugin package exports (`PLUGIN_SUBPATHS`, `plugins/internal/surface.mjs`) that
  * are Node programs, never loaded by the Worker or the UI bundle: its build tooling and its CLI
- * commands. A module only these reach is Node code (`tests/config/node-apis.test.ts` leaves it
+ * commands. A module only these reach is Node code (`packages/kit-testkit/checks/config/node-apis.test.ts` leaves it
  * alone); one any other entry also reaches is not.
  */
 export const PLUGIN_NODE_SUBPATHS = Object.freeze(['build', 'cli'])
@@ -62,7 +62,7 @@ export const UI_PACKAGES = Object.freeze(['kit-ui'])
  * query client's contexts, a store, a schema's or an ability's class), or is large enough that a
  * second copy is a real cost (the icons). What kit-ui imports, plus what reaches the UI through
  * the contracts (`@ag-ui/core`). A package declares each as a `peerDependency` (and a dev
- * dependency, for its own typecheck), never a `dependency`. `tests/config/ui-single-copy.test.ts`
+ * dependency, for its own typecheck), never a `dependency`. `packages/kit-testkit/checks/config/ui-single-copy.test.ts`
  * holds resolution to one folder; `check-ui-bundle.mjs` counts copies in the built bundle as a
  * second net, because Vite's `resolve.dedupe` hides a second React there.
  */

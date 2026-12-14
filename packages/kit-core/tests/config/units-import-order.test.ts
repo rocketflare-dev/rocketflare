@@ -7,8 +7,8 @@
  * cron or email path, nor on the grants, features, Home and upload-target path, nor on the hooks
  * and event-subscriber path, nor any reader that takes the list, reads a unit list when it is
  * imported: they are imported here while reading the list throws. The app joins its list once, at
- * import, and an undefined entry fails there: the app's test
- * (`apps/web/tests/config/units-import-order.test.ts`).
+ * import, and an undefined entry fails there (the kit proves its own app's join in a kit-only
+ * test).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 

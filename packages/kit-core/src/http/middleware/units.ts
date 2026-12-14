@@ -8,7 +8,10 @@
  */
 
 import type { RegisteredRole } from '@rocketflare/kit-contracts/registry/registry'
-import type { RoleContracts } from '@rocketflare/kit-contracts/registry/roles'
+import {
+  CONFINABLE_KIT_PREFIXES,
+  type RoleContracts,
+} from '@rocketflare/kit-contracts/registry/roles'
 import { createMiddleware } from 'hono/factory'
 import { roleMatrixIfAny, roleMatrixOf } from '../../permissions/internal/abilities'
 import { type RoleMatrix, roleContractsOf } from '../../permissions/roles'
@@ -38,24 +41,29 @@ const under = (path: string, prefix: string) => {
 
 /**
  * Every problem with the confined roles' prefixes (`AddedRole.confinedTo`) over `units`: each must
- * sit under an app unit's own `/api/<id>` or one of its outside mounts — never a kit route such as
- * `/api/keys` or `/api/members`, nor a path no unit answers. Checked here, where the unit list is
- * whole (mounts and outside mounts are server-side, so `buildKitContracts` cannot see them).
+ * sit under an app unit's own `/api/<id>` or one of its outside mounts, or under one of the kit's
+ * per-person routes (`CONFINABLE_KIT_PREFIXES`: the inbox, the person's profile) — never another
+ * kit route such as `/api/keys` or `/api/members`, nor a path no unit answers. Checked here, where
+ * the unit list is whole (mounts and outside mounts are server-side, so `buildKitContracts` cannot
+ * see them).
  */
 function confinedPrefixProblems(units: readonly CoreUnit[]): string[] {
   const { definitions } = roleContractsOf(roleMatrixIfAny(units))
-  const claims = units
-    .filter(u => u.kind !== 'kit')
-    .flatMap(u => [
-      `/api/${u.id}`,
-      ...((u as OutsideMountUnit).outsideMounts ?? []).map(m => String(m.path ?? '')),
-    ])
+  const claims = [
+    ...CONFINABLE_KIT_PREFIXES,
+    ...units
+      .filter(u => u.kind !== 'kit')
+      .flatMap(u => [
+        `/api/${u.id}`,
+        ...((u as OutsideMountUnit).outsideMounts ?? []).map(m => String(m.path ?? '')),
+      ]),
+  ]
   const out: string[] = []
   for (const [role, contract] of Object.entries(definitions)) {
     for (const prefix of contract?.confinedTo ?? []) {
       if (!claims.some(claim => claim !== '' && under(prefix, claim))) {
         out.push(
-          `${role}: confinedTo prefix ${prefix} is under no app unit's /api/<id> or outside mount`
+          `${role}: confinedTo prefix ${prefix} is under no app unit's /api/<id> or outside mount, nor a kit per-person route (${CONFINABLE_KIT_PREFIXES.join(', ')})`
         )
       }
     }
@@ -68,7 +76,7 @@ function assertConfinedPrefixes(units: readonly CoreUnit[]): void {
   if (problems.length > 0) {
     throw new Error(
       `confined roles refused:\n  ${problems.join('\n  ')}\n` +
-        "A confined role reaches only an app unit's own routes: its /api/<id> or an outside mount."
+        "A confined role reaches only an app unit's own routes (its /api/<id> or an outside mount) and the kit's per-person ones (CONFINABLE_KIT_PREFIXES)."
     )
   }
 }

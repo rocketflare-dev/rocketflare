@@ -55,6 +55,10 @@ export const COPY_TESTS = Object.freeze({
       { glob: 'apps/web/**', why: "the copy's own tests, which its gate always runs" },
       { glob: 'packages/plugin-*/tests/**', why: 'the installed plugin packages over the copy' },
       { glob: 'packages/kit-core/tests/**', why: 'the package the job edits' },
+      {
+        glob: 'packages/kit-testkit/checks/config/**',
+        why: "the kit's config checks (the always tier), over the copy's moved ports and own-code folder",
+      },
     ],
     rule: {
       why:
@@ -98,9 +102,22 @@ export const COPY_TESTS = Object.freeze({
     env: '',
     globs: [
       { glob: 'apps/web/tests/api/**', why: "the app's own tests, over a host with plugins in it" },
-      { glob: 'apps/web/tests/ui/**', why: "the app's own tests, over a host with plugins in it" },
-      { glob: 'apps/web/tests/config/**', why: "the app's guards, over the plugins' files" },
-      { glob: 'apps/web/tests/driver/**', why: 'the driver seam, with the plugins’ tables' },
+      {
+        glob: 'apps/web/tests/ui/**',
+        why: "the examples' ui tests, over a host with plugins in it",
+      },
+      {
+        glob: 'packages/kit-testkit/checks/driver/**',
+        why: 'the driver seam (a kit check), with the plugins’ tables',
+      },
+      {
+        glob: 'packages/kit-testkit/checks/config/**',
+        why: "the kit's config checks (the always tier), over the plugins' files and units",
+      },
+      {
+        glob: 'packages/kit-testkit/checks/api/**',
+        why: 'the api kit checks (RLS, routes, roles, prefixes, schema), over a host with plugins in it',
+      },
       { glob: 'apps/web/tests/example-*/**', why: "the example domains' tests beside the plugins" },
       { glob: 'apps/web/src/**/tests/**', why: 'the tests of a plugin folder in the app' },
       { glob: 'packages/plugin-*/tests/**', why: "every installed plugin package's own tests" },
@@ -130,6 +147,10 @@ export const COPY_TESTS = Object.freeze({
         why: 'the role matrices, with the roles the plugins add',
       },
       {
+        file: 'packages/kit-testkit/tests/api/units-hooks-conformance.test.ts',
+        why: "the units' hooks contract, with the plugins' units in the list",
+      },
+      {
         file: 'apps/web/tests/kit-only/replant-database.test.ts',
         why: "runs drizzle-kit over the app's migrations, the plugins' included",
       },
@@ -146,7 +167,7 @@ export const COPY_TESTS = Object.freeze({
  * each stays selected for its job. A whole-gate job selects everything it collects.
  */
 export const CAUGHT = Object.freeze([
-  { job: 'renamed', file: 'apps/web/tests/config/plugins.test.ts', run: 47287037765 },
+  { job: 'renamed', file: 'packages/kit-testkit/checks/config/plugins.test.ts', run: 47287037765 },
   { job: 'examples-removed', file: 'apps/cli/tests', run: 47288159389 },
   { job: 'plugins', file: 'apps/web/tests/kit-only/doc-references.test.ts', run: 47307517990 },
   { job: 'plugins', file: 'apps/web/tests/kit-only/plugin-convert.test.ts', run: 47348579218 },
@@ -174,6 +195,10 @@ export function webTestFiles(root) {
   }
   walk('apps/web/tests')
   walk('apps/web/src')
+  // The kit checks, which the web projects collect in every app (the always tier).
+  try {
+    walk('packages/kit-testkit/checks')
+  } catch {}
   for (const p of readdirSync(path.join(root, 'packages'), { withFileTypes: true })) {
     if (!p.isDirectory()) continue
     for (const kind of ['api', 'ui', 'config']) {

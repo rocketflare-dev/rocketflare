@@ -390,7 +390,7 @@ function loadHost() {
     kitVersion,
     names,
     tracked,
-    label: manifest.app ? `${manifest.app.display} (${manifest.app.slug})` : 'the kit itself',
+    label: isKit ? 'the kit itself' : `${manifest.app.display} (${manifest.app.slug})`,
     kitRepo: manifest.kit.repo,
     plugins: pluginSurfaces(manifest),
     sidecarIds: (sidecar?.surfaces ?? []).map(s => s.id),
@@ -1104,7 +1104,7 @@ function cmdCheck(args, host) {
     })
   }
   // **Units: plugins and the app's own domains together** (docs/CONCEPTS.md §17) — ids, edges,
-  // table namespaces and the import walk, the same findings `tests/config/units.test.ts` fails on.
+  // table namespaces and the import walk, the same findings `packages/kit-testkit/checks/config/units.test.ts` fails on.
   // A `warn` (another unit's table used directly) never changes the exit code.
   for (const f of unitResults) {
     add(f.severity, `${f.unit}:unit-${f.kind}:${f.file}:${f.line ?? 0}`, {

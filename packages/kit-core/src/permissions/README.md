@@ -103,7 +103,7 @@ TenantMember` over named `TENANT_MEMBER_FIELDS`, `userId`/`name`/`role` always a
   `components/permissions/AbilityContext.tsx`); both are shaped by the shared `subjectFields`, so
   the browser answers as the server does. A name-only check on such a pair answers "yes" whenever
   some record could match (CASL's documented behaviour): it is a gate at most, and
-  `apps/web/tests/config/instance-checks.test.ts` lists every one with the instance check behind it.
+  `packages/kit-testkit/checks/config/instance-checks.test.ts` lists every one with the instance check behind it.
 - **Lists** derive their `WHERE` from the same rules: `rulesToSql(ability, action, subject,
   columns)` (`internal/rules-sql.ts`, over the pure `abilityToQuery` in `conditions.ts`):
   `undefined` means every row, `false` none, else the translated conditions, null-safe the way CASL
@@ -220,7 +220,7 @@ checks a raw id with `requireUuid` after it. UI: kit-ui's `AbilityProvider` rebu
 Tests: a kit-repository test asserts every cell above; the kit changes the table and that test
 together. An app does not have it. What holds under any matrix
 is the roles conformance suite (`@testkit/conformance/roles`, `packages/kit-testkit/src/conformance/roles.ts`),
-which an app runs over its own (`apps/web/tests/api/roles-conformance.test.ts`); every kit package's
+which every app runs over its own (the roles kit check, `packages/kit-testkit/checks/api/roles-conformance.test.ts`); every kit package's
 test runs under the kit's cells by rule (`packages/kit-testkit/src/setup/kit-roles.ts`), and an
 app's test asks the matrix for the role that may act (`roleThatCan`,
 `packages/kit-testkit/src/fixtures/roles.ts`). The app's matrix as a table is `docs/roles-table.md`

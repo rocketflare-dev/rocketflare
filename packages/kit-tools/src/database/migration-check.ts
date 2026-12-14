@@ -21,6 +21,25 @@ export function newMigrationFiles(before: readonly string[], after: readonly str
 }
 
 /**
+ * Why a `drizzle-kit generate` run that exited 0 still failed, or null. drizzle-kit asks a question
+ * when one diff both drops and creates a table or a column (created, or renamed from the dropped
+ * one?); with no terminal to ask it on it gives up, writes nothing and exits 0. A run that wrote no
+ * migration and did not say the schema is unchanged is that run. `output` is what it printed.
+ */
+export function unansweredGenerate(run: {
+  readonly added: readonly string[]
+  readonly output: string
+}): string | null {
+  if (run.added.length > 0 || /nothing to migrate/i.test(run.output)) return null
+  return (
+    'drizzle-kit wrote no migration, and did not say the schema is unchanged: it had a question ' +
+    '(is a table or column new, or renamed from one this change drops?) and no terminal to ask it ' +
+    'on. Run `pnpm db:generate` in a terminal and answer it, or generate the change in two steps: ' +
+    'the removal first, then the addition.'
+  )
+}
+
+/**
  * Where the scratch check may run: a local Postgres only. It creates and drops a database, which
  * a hosted branch (Neon) may refuse and should never be asked to do on a person's behalf.
  */

@@ -78,9 +78,25 @@ export function pathSelectsTests(p) {
 }
 
 const APP_TESTS = Object.keys({ ...CONFORMANCE, ...SCAFFOLD })
-const ROLE_TESTS = APP_TESTS.filter(f => /\/roles-[^/]*\.test\.tsx?$/.test(f))
-const ROUTE_TESTS = APP_TESTS.filter(f => /\/route-conformance\.test\.tsx?$/.test(f))
-const THEME_TESTS = APP_TESTS.filter(f => /\/(?:contrast|kit-tokens)\.test\.tsx?$/.test(f))
+// A test the 1.6 kit checks took over runs from the test kit (`packages/kit-testkit/checks/`).
+const ALWAYS_TIER = Object.freeze({
+  'apps/web/tests/config/roles-table.test.ts':
+    'packages/kit-testkit/checks/config/roles-table.test.ts',
+  'apps/web/tests/api/roles-conformance.test.ts':
+    'packages/kit-testkit/checks/api/roles-conformance.test.ts',
+  'apps/web/tests/api/route-conformance.test.ts':
+    'packages/kit-testkit/checks/api/route-conformance.test.ts',
+  'apps/web/tests/ui/contrast.test.ts': 'packages/kit-testkit/checks/config/contrast.test.ts',
+  'apps/web/tests/ui/kit-tokens.test.ts': 'packages/kit-testkit/checks/config/kit-tokens.test.ts',
+})
+/**
+ * Each app test where a tree may run it: its own path (a tree from before the move, or an app's
+ * kept copy) and the kit check that took it over. Only the ones the worktree holds are selected.
+ */
+const HOMED_TESTS = APP_TESTS.flatMap(f => (ALWAYS_TIER[f] ? [f, ALWAYS_TIER[f]] : [f]))
+const ROLE_TESTS = HOMED_TESTS.filter(f => /\/roles-[^/]*\.test\.tsx?$/.test(f))
+const ROUTE_TESTS = HOMED_TESTS.filter(f => /\/route-conformance\.test\.tsx?$/.test(f))
+const THEME_TESTS = HOMED_TESTS.filter(f => /\/(?:contrast|kit-tokens)\.test\.tsx?$/.test(f))
 
 /** Every test file under `dir` (repo-relative), sorted. */
 function testFilesUnder(root, dir) {

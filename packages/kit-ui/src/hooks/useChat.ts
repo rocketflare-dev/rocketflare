@@ -141,7 +141,7 @@ export interface ToolStep {
 
 /**
  * What a kit tool's call is called in the transcript until a `kit.tool.label` event names it: a
- * tool that declares `Tool.label` is shown in its own words, an unknown one by its wire name.
+ * tool that declares `Tool.label` is shown in its own words, any other by `toolLabel`.
  */
 const TOOL_LABELS: Record<string, string> = {
   search_knowledge: 'Searching the knowledge base',
@@ -150,8 +150,47 @@ const TOOL_LABELS: Record<string, string> = {
   lookup_facts: 'Looking up facts',
 }
 
-function toolLabel(name: string): string {
-  return TOOL_LABELS[name] ?? name
+/** The verbs a read names (`crm_list_opportunities`): "Looking up …". */
+const LOOKUP_VERBS = new Set(['list', 'get', 'find', 'search', 'lookup', 'read', 'fetch', 'query'])
+/** The verbs a proposal names (`crm_propose_stage`): "Preparing …", for a card to confirm. */
+const PREPARE_VERBS = new Set(['propose', 'draft', 'prepare', 'suggest'])
+/**
+ * The label while a call runs. A unit's data tool without a `Tool.label` (`crm_list_opportunities`)
+ * gets a generic "Looking up …" from its wire name (`<unit>_<verb>_<what>`; a `propose` tool
+ * "Preparing …"); once its result arrives, `toolResultLabel` replaces it with the result's own
+ * `summary` where the tool supplied one. Only a name with one of those verbs after its first
+ * word is guessed at: any other (one word, a write, `example_sales_leads`) keeps the wire name,
+ * and a verb with nothing after it too.
+ */
+export function toolLabel(name: string): string {
+  const known = TOOL_LABELS[name]
+  if (known) return known
+  const [, ...rest] = name.split('_')
+  if (rest.length === 0) return name
+  const at = rest.findIndex(word => LOOKUP_VERBS.has(word) || PREPARE_VERBS.has(word))
+  if (at < 0) return name
+  const verb = PREPARE_VERBS.has(rest[at] as string) ? 'Preparing' : 'Looking up'
+  const what = rest.slice(at + 1).join(' ')
+  return what ? `${verb} ${what}` : name
+}
+
+/**
+ * The finished row's label: the tool result's `summary` string (a unit data tool's convention:
+ * its JSON result may carry `summary`, "Found 3 open opportunities"), else the running label.
+ * Never throws on a non-JSON result.
+ */
+export function toolResultLabel(content: unknown, fallback: string): string {
+  if (typeof content !== 'string') return fallback
+  try {
+    const parsed: unknown = JSON.parse(content)
+    if (parsed && typeof parsed === 'object' && 'summary' in parsed) {
+      const summary = (parsed as { summary: unknown }).summary
+      if (typeof summary === 'string' && summary.trim()) return summary.trim().slice(0, 140)
+    }
+  } catch {
+    // Plain-text result: keep the running label.
+  }
+  return fallback
 }
 
 const IDLE_TURN: StreamingTurn = {
@@ -294,7 +333,9 @@ export function useSendMessage(conversationId: string | undefined) {
                 setTurn(t => ({
                   ...t,
                   toolSteps: t.toolSteps.map(step =>
-                    step.id === event.toolCallId ? { ...step, done: true } : step
+                    step.id === event.toolCallId
+                      ? { ...step, done: true, label: toolResultLabel(event.content, step.label) }
+                      : step
                   ),
                 }))
                 break

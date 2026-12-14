@@ -318,12 +318,12 @@ never here.
 
 - **Tenant isolation.** Every query filters by `tenantId` from the auth context, never from the
   body or the query, and every tenant table calls `tenantIsolation()`
-  (`apps/web/tests/api/rls-coverage.test.ts`). Cross-tenant SQL lives only in the admin console
-  and the pre-tenant sign-in paths, each pinned in `apps/web/tests/config/unscoped-allowlist.test.ts`.
+  (the rls-coverage kit check, `packages/kit-testkit/checks/api/rls-coverage.test.ts`). Cross-tenant SQL lives only in the admin console
+  and the pre-tenant sign-in paths, each pinned in `packages/kit-testkit/checks/config/unscoped-allowlist.test.ts`.
 - **The driver seam.** `packages/kit-core/src/db/client.ts` is the only place the `postgres` and `neon` drivers differ;
   raw results go through `rows()` / `affected()`, errors through `pgErrorCode()` /
-  `isUniqueViolation()` (`apps/web/tests/config/driver-results.test.ts`, and the conformance suite
-  under `apps/web/tests/driver/` under both drivers).
+  `isUniqueViolation()` (`packages/kit-testkit/checks/config/driver-results.test.ts`, and the conformance suite
+  in the driver kit check, `packages/kit-testkit/checks/driver/`, under both drivers).
 - **Routes enqueue, never run.** Long work is a job or an agent run; side effects that outlive the
   response go through `defer` (`waitUntil`); concurrency is a database claim row, never a `Map`.
 - **Errors are thrown** (`http/errors.ts`), never hand-rolled `c.json({ error })`;
@@ -337,12 +337,13 @@ never here.
   (`packages/kit-platform-cloudflare/tests/config/platform-jobs.test.ts` and the other `platform-*` tests).
 - **Nothing reads the unit list at import.** Every reader takes the list as a required argument
   (`unitsOf(c)`, `ctx.units`); an `undefined` entry fails at the read as `UnitListError`
-  (`apps/web/tests/config/units-import-order.test.ts`).
+  (`packages/kit-core/tests/config/units-import-order.test.ts`).
 - **A flag is configuration, not an ability.** Gate on `auth.features`, never on
   `access Feature:<name>`.
 - **The matrix is checked at start.** `checkMatrix` refuses an app matrix that breaks the owner's
   governance or support's limits. An app proves its own matrix with the roles conformance suite
-  (`@testkit/conformance/roles`, run by `apps/web/tests/api/roles-conformance.test.ts`).
+  (`@testkit/conformance/roles`, run by the roles kit check,
+  `packages/kit-testkit/checks/api/roles-conformance.test.ts`).
 
 ## Testing it
 
@@ -356,13 +357,13 @@ tests hold that list and the import rule. The API tests need the test database (
 
 `tests/api/` (database-backed: members, invitations, groups, tenants, the sign-in
 flows, jobs, cron, uploads, row-level security, the role pins in `tests/api/__pins__/`) and
-`tests/config/` (pure: features, units, permissions). The database conformance suite stays
-in the app (`apps/web/tests/driver/`, under both drivers). Neutral fakes for other packages'
+`tests/config/` (pure: features, units, permissions). The database conformance suite runs as a
+kit check (`packages/kit-testkit/checks/driver/`, under both drivers). Neutral fakes for other packages'
 tests are in `src/testing/`.
 
-In the kit repository every package's tests run in `pnpm test` and the gate. In an app they
-run in the gate only once the app edits the package (`kit:verify` lists a file other than
-Markdown); otherwise they ran when the kit released it (`docs/CONCEPTS.md` §13.6). To run them over an app: `TEST_KIT_PACKAGES=kit-core pnpm test api config packages/kit-core/tests`
+In the kit repository every package's tests run in `pnpm test` and the gate. In an app the
+gate never runs them, an edited package's included: they ran when the kit released it
+(`docs/CONCEPTS.md` §13.6). To run them over an app (after editing the package, or after an upgrade merged a release into the edit): `pnpm test --kit kit-core api config packages/kit-core/tests`
 (`all` names every package); a host test of a unit the app removed can then fail.
 `@rocketflare/kit-tools/gate/test-tiers` answers which packages run.
 

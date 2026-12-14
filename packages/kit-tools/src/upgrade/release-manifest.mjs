@@ -54,6 +54,7 @@ import {
 import path from 'node:path'
 import { packageScaffoldRoots } from '../plugins/convert/places.mjs'
 import { formatJson } from '../repository/json-format.mjs'
+import { isKitRepository } from '../repository/kit-repository.mjs'
 import { repoPathProblem, writePathProblem } from '../repository/repo-paths.mjs'
 import { PACKAGE_KINDS } from '../repository/source-roots.mjs'
 
@@ -1229,9 +1230,4 @@ export function readKitManifest(root) {
   } catch {
     return null
   }
-}
-
-/** The kit repository is the one whose `.rocketflare.json` has `app: null`. */
-export function isKitRepository(kitManifest) {
-  return kitManifest != null && kitManifest.app == null
 }

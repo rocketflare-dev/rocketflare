@@ -3,8 +3,8 @@
  * HAND over two definitions drives them (the picker list, the trigger subscribers, the approver
  * rule, the autonomy and budget targets), so the kit's agent code needs no app registry to
  * answer. The agents unit carries a directory and `agentDirectoryOf(units)` reads it back, or
- * throws `AgentDirectoryMissingError` for a list with no agents unit. The app's own directory is
- * the app's `tests/config/agent-directory.test.ts`. No database.
+ * throws `AgentDirectoryMissingError` for a list with no agents unit. The kit app's own directory
+ * is proved in a kit-only test. No database.
  */
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'

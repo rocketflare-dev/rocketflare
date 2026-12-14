@@ -97,7 +97,7 @@ The root and the smaller folders:
 | `governance/audit-retention.ts` | `runPruneAuditEvents`: the nightly retention of `audit_events` past `AGENT_AUDIT_RETENTION_DAYS`, one statement across every tenant; private, called only by the unit's cron |
 | `governance/internal/loop-admission.ts` | the ONE construction of a judging `ToolLoopAdmission`: `runLoopAdmission(meta, tenantLimit, toolAudit, logger)` (`admitAgentTools` before the first turn, `tightenTools(auditedTools(…))` for the handlers) is `ctx.admission`; `admissionOutsideRuntime(ctx, agents)` is the same for an agent context the runtime did not build (kit-sdk's `agentCtx`): the run `ctx.runId` names in the tenant supplies the agent's `maxAutonomy`, its limit and the audit facts, else the strictest limit the organisation set anywhere and agent key `unknown`. Never an open admission |
 | `governance/autonomy-limits.ts` | `autonomy_limits` (the table is kit-ai's `tool-loop/tables/`): an organisation lowering one agent's or one unit's tier (`approve` forces approval, `suggest` refuses the loop). `tenantAutonomyFor` is read by `executeRun` at every attempt. `setAutonomyLimitAs` / `removeAutonomyLimitAs` (behind `apps/web/src/api/routes/agents-autonomy.ts`) assert `manage Group` first, write the limit and its `autonomy.changed` audit row in one transaction, and the activity row (`autonomy_limit.set` / `.removed`) through the REQUIRED `defer` |
-| `governance/inventory.ts` | the unit inventory (`tenantInventory` for `GET /api/agents/inventory`, `rocketflare agents inventory`, Settings → Domains → Agents and tools; the public functions come from the app's `apps/web/src/units/public-functions.json`, written by `node packages/kit-tools/bin/unit-doors.mjs`, which the route hands in as `publicFunctions`) and `governanceFindings`, the gate's warnings over it (`apps/web/tests/config/tool-governance.test.ts`, and `pnpm plugin check` through `apps/web/scripts/tool-egress.ts`) |
+| `governance/inventory.ts` | the unit inventory (`tenantInventory` for `GET /api/agents/inventory`, `rocketflare agents inventory`, Settings → Domains → Agents and tools; the public functions come from the app's `apps/web/src/units/public-functions.json`, written by `node packages/kit-tools/bin/unit-doors.mjs`, which the route hands in as `publicFunctions`) and `governanceFindings`, the gate's warnings over it (`packages/kit-testkit/checks/config/tool-governance.test.ts`, and `pnpm plugin check` through `apps/web/scripts/tool-egress.ts`) |
 | `evals/traces.ts` | reading the local trace store (`ai_spans`, which kit-core writes) for `GET /api/traces`: every query carries the tenant predicate first; `listTracesAs` / `getTraceAs` assert `read Trace` (owner, admin, support; never a member, since a span carries other people's prompts) |
 | `evals/feedback.ts` | thumbs feedback on an assistant message or a run: the rater must be able to read what they rate (a foreign or unknown id is a 404); every vote also lands in the rated answer's trace as a `feedback` span |
 | `evals/evals.ts` | promotion from real traffic: one assistant message or one run becomes a DRAFT eval case (`GET /api/evals/export`, read by `rocketflare evals promote`), with what the knowledge tools actually retrieved as its context and the observed answer as a starting point a person corrects |
@@ -138,7 +138,7 @@ overrides a tenant admin sets.
   (`resolveBudgetChain(db, cfg, agents, …)`, `tenantAutonomyFor(db, agents, …)`, `runTimeline(db,
   cfg, agents, run)`). A test hands in the app's `agentDirectory` or a hand-built one
   (`createAgentDirectory`, `packages/kit-testkit/src/internal/agent-directory.ts`). Guarded by
-  `apps/web/tests/config/agent-directory.test.ts`.
+  `packages/kit-agents/tests/config/agent-directory.test.ts`.
 - **An access rule and its ability check live in the service**, never in the app's route
   (`src/runs/README.md`). Guarded by `packages/kit-agents/tests/api/agent-run-rules.test.ts`.
 - **Claim is the row, not the queue; the three status lists diverge on purpose; exclusive is the
@@ -167,9 +167,9 @@ tests hold that list and the import rule. The API tests need the test database (
 routes) and `tests/config/` (the agent keys' types, the tool-loop journal, recordings). The
 example agents' own tests stay with the app's examples.
 
-In the kit repository every package's tests run in `pnpm test` and the gate. In an app they
-run in the gate only once the app edits the package (`kit:verify` lists a file other than
-Markdown); otherwise they ran when the kit released it (`docs/CONCEPTS.md` §13.6). To run them over an app: `TEST_KIT_PACKAGES=kit-agents pnpm test api config packages/kit-agents/tests`
+In the kit repository every package's tests run in `pnpm test` and the gate. In an app the
+gate never runs them, an edited package's included: they ran when the kit released it
+(`docs/CONCEPTS.md` §13.6). To run them over an app (after editing the package, or after an upgrade merged a release into the edit): `pnpm test --kit kit-agents api config packages/kit-agents/tests`
 (`all` names every package); a host test of a unit the app removed can then fail.
 `@rocketflare/kit-tools/gate/test-tiers` answers which packages run.
 

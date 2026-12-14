@@ -1084,7 +1084,7 @@ export function missingFrom(uses, ledger) {
  * plugin packages, every contract module, the CLI entries and the test kit).
  *
  * The one rule every reader applies: `pnpm plugin check` and the host's
- * `tests/config/plugins.test.ts` (both through `pluginImportIssue` in `./plugin-lib.mjs`), and
+ * `packages/kit-testkit/checks/config/plugins.test.ts` (both through `pluginImportIssue` in `./plugin-lib.mjs`), and
  * the kit's boundary lint.
  */
 export function isDeclaredForPlugins(file) {

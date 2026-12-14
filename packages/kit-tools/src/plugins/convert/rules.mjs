@@ -668,7 +668,7 @@ export function pluginReadme({ name, label, kitPackages, folders, exports, scaff
   out.push(
     '## Testing it',
     '',
-    `The engine’s tests are in \`tests/<project>/\` and run in the plugin repository’s CI. In an app they run in the gate once the app edits the package, or on request: \`TEST_KIT_PACKAGES=${name.split('/').pop()} pnpm test\`. \`pnpm --filter <name> typecheck\` compiles the package alone.`,
+    `The engine’s tests are in \`tests/<project>/\` and run in the plugin repository’s CI. In an app that installs it they run only on request (the gate never does): \`pnpm test --kit ${name.split('/').pop()}\`. \`pnpm --filter <name> typecheck\` compiles the package alone.`,
     ''
   )
   if (guidance.length > 0) {

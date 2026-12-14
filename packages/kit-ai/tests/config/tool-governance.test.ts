@@ -3,7 +3,7 @@
  * `governance/inventory.ts`): a tool set is judged by CALLING each `tools(ctx)` and reading the
  * values; a set that breaks the trifecta is refused at run time, and an agent whose `maxAutonomy`
  * is below what it is offered is flagged. The judgement over the app's own units is the app's
- * (`apps/web/tests/config/tool-governance.test.ts`), and plugin check's static half kit-tools'
+ * (`packages/kit-testkit/checks/config/tool-governance.test.ts`), and plugin check's static half kit-tools'
  * (`packages/kit-tools/tests/config/plugin-check-governance.test.ts`).
  */
 

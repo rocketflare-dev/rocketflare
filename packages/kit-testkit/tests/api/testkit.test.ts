@@ -9,7 +9,7 @@
  * would be a fake that disagrees with the app precisely where it matters.
  *
  * It lives in the `api` project because that is where a real handle exists; the alias wiring itself
- * is pinned by `tests/config/testkit-alias.test.ts`, which needs no database.
+ * is pinned by `packages/kit-testkit/checks/config/testkit-alias.test.ts`, which needs no database.
  */
 
 import { buildRoleContracts } from '@rocketflare/kit-contracts/registry/roles'

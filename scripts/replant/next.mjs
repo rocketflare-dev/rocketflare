@@ -143,7 +143,7 @@ export function moveHome({ file, moveTo }) {
     `apps/cli/src/${m?.[1]}/`,
   ]
   if (!m || HOST.has(m[1]) || inside.some(d => moveTo?.startsWith(d))) return moveTo
-  return `apps/web/src/${m[1]}/ (the importer's domain; a domain imports only its own folder, so not ${moveTo}), checked by \`pnpm test config apps/web/tests/config/units.test.ts\``
+  return `apps/web/src/${m[1]}/ (the importer's domain; a domain imports only its own folder, so not ${moveTo}), checked by \`pnpm test config packages/kit-testkit/checks/config/units.test.ts\``
 }
 
 /**

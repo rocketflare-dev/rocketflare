@@ -5,6 +5,7 @@
  * No I/O here — the script owns git, the network, the cache file and stdout — so every decision is
  * a unit test (`packages/kit-tools/tests/config/update-check-lib.test.ts`).
  */
+import { isKitRepository } from '../repository/kit-repository.mjs'
 import {
   compareVersions,
   crossesReplant,
@@ -45,7 +46,7 @@ export function skipReason({ source, manifest, env }) {
   if (env.CI) return 'CI'
   if (source && source !== 'startup') return `session ${source}`
   if (!manifest) return 'no .rocketflare.json'
-  if (manifest.app == null) return 'this is the kit itself'
+  if (isKitRepository(manifest)) return 'this is the kit itself'
   if (!manifest.kit?.repo) return 'no kit.repo in .rocketflare.json'
   if (!VERSION_RE.test(manifest.kit?.version ?? '')) return 'no kit.version in .rocketflare.json'
   return null

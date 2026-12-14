@@ -28,6 +28,7 @@
  * loaded with it: the test kit re-exports it without importing the app.
  */
 
+import type { KitChecks } from '@rocketflare/kit-contracts/checks'
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import type { RegisteredRole } from '@rocketflare/kit-contracts/registry/registry'
 import type { RegisteredSchema } from '@rocketflare/kit-core/db/client'
@@ -38,6 +39,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import type { RenderResult } from '@testing-library/react'
 import type { Hono } from 'hono'
 import type { ReactElement } from 'react'
+import type { PlatformImplementations } from '../conformance/platform-app'
 import type { ProviderOptions } from './ui'
 
 /**
@@ -82,6 +84,18 @@ interface TestApp {
   kitUi(): Promise<KitUi>
   /** The app's UI test harness ({@link UiHarness}), imported on the first call. */
   ui(): Promise<UiHarness>
+  /**
+   * The app's inputs to the kit checks (`src/kit-checks.ts`, `defineKitChecks`), imported on the
+   * first call; read through `kitChecks()` (`fixtures/kit-checks`). Optional: an app whose
+   * `tests/test-app.ts` predates it reads as having none, with a warning.
+   */
+  checks?(): Promise<KitChecks>
+  /**
+   * The app's own platform's implementations for the platform conformance suites, when its
+   * `src/kit.ts` builds a platform other than the kit's Cloudflare one (`checks/platform/`, the
+   * always tier, runs them). Not needed otherwise.
+   */
+  platform?(): Promise<PlatformImplementations>
 }
 
 type TestAppLoader = () => Promise<TestApp>

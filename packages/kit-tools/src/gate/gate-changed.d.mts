@@ -46,3 +46,8 @@ export function selectTests(input: {
   changed: string[]
   fsHelpers?: string[]
 }): Record<string, string[]>
+
+export function changedLint(
+  lintScript: string | undefined,
+  files: string[]
+): { args: string[] } | { full: string }

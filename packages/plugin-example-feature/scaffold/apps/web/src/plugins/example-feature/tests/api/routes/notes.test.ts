@@ -7,7 +7,7 @@
  *
  * It lives inside the plugin because it tests the plugin — the division of labour is that **a
  * plugin tests its behaviour and the host tests that it is a well-formed plugin**
- * (`tests/config/plugins.test.ts`). `vitest.config.ts` discovers this directory, so it runs in the
+ * (`packages/kit-testkit/checks/config/plugins.test.ts`). `vitest.config.ts` discovers this directory, so it runs in the
  * host's `api` project against the host's real Postgres, exactly like a core test. As scaffold, it
  * reaches the plugin's engine only through the plugin's scaffold entry (`../../../public.ts`).
  *

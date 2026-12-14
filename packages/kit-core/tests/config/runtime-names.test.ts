@@ -7,7 +7,7 @@
  * Postgres, state tokens in flight), so a change to any of them is a change to what a running app
  * can still read. Derived from the app's slug where the name is, so it holds over any app. The
  * app's own half (its tomls' queues, its brand's defaults) is the app's
- * (`apps/web/tests/config/runtime-names.test.ts`). No database.
+ * (`packages/kit-testkit/checks/config/runtime-names.test.ts`). No database.
  */
 
 import { isPluginId } from '@rocketflare/kit-contracts/plugins/types'

@@ -12,6 +12,7 @@ import type { ChatEntityCard } from '@rocketflare/kit-contracts/ai/knowledge-fac
 import { memo, type ReactNode } from 'react'
 import type { ToolStep } from '../../hooks/useChat'
 import { EntityFactsCard } from '../knowledge/EntityFactsCard'
+import type { ChatCardContext } from '../plugins/plugin-slots'
 import { Provenance, sourceFromCard } from '../shared'
 import { Markdown } from './Markdown'
 import { UnitChatCards } from './UnitChatCards'
@@ -47,6 +48,8 @@ export interface ChatBubbleProps {
    * `UiPlugin.chatCards` entry; one nobody registers renders nothing.
    */
   cards?: readonly UnitChatCard[]
+  /** Where the cards sit (`ChatCardContext`): the conversation, and whether this turn is current. */
+  cardContext?: ChatCardContext
   /** The stream ended on a `RUN_ERROR`. */
   error?: string
   /** Rendered in the footer after the usage line — the thumbs on a persisted answer. */
@@ -76,6 +79,7 @@ function ChatBubbleImpl({
   documents,
   entities,
   cards,
+  cardContext,
   error,
   actions,
 }: ChatBubbleProps) {
@@ -135,7 +139,7 @@ function ChatBubbleImpl({
             ))}
           </div>
         )}
-        {cards && cards.length > 0 && <UnitChatCards cards={cards} />}
+        {cards && cards.length > 0 && <UnitChatCards cards={cards} context={cardContext} />}
         {documents && documents.length > 0 && (
           <Provenance sources={documents.map(sourceFromCard)} />
         )}

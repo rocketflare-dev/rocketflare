@@ -587,7 +587,7 @@ describe("the kit's own layout", () => {
       'packages/kit-core/src/email/mailbox.ts'
     )
     expect(layout('apps/web/tests/api/agent-recordings.test.ts')).toEqual([
-      'apps/web/tests/api/agent-recordings.test.ts',
+      'packages/kit-testkit/checks/api/agent-recordings.test.ts',
       'packages/kit-agents/tests/config/version-bump.test.ts',
     ])
     expect(layout('apps/web/src/app.ts')).toBeNull()

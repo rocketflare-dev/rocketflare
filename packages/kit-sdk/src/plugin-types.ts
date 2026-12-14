@@ -39,6 +39,7 @@ import type {
   PluginPublicMount,
   PublicSitesDeclaration,
 } from '@rocketflare/kit-core/http/middleware/internal/public-types'
+import type { CspSources } from '@rocketflare/kit-core/http/middleware/security-headers'
 import type { UnitOutsideMount } from '@rocketflare/kit-core/http/outside-mounts'
 import type { PluginLoginMethodDeclaration } from '@rocketflare/kit-core/identity/sign-in/internal/plugin-login-methods'
 import type { SsoPolicy } from '@rocketflare/kit-core/identity/sign-in/sso-policy'
@@ -93,6 +94,7 @@ export type { MembershipEnded, TenantSuspendedContext } from '@rocketflare/kit-c
 // item, Home card and link and settings tab in `plugin-slots.ts`, the nav group in the nav model),
 // so rendering them names no plugin type.
 export type {
+  ChatCardContext,
   ChatCardProps,
   ChatCards,
   PluginHeaderItem,
@@ -164,9 +166,18 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
    */
   responseHeaders?: Readonly<Record<string, string>>
   /**
+   * https origins added to the kit's content security policy, by directive (`scriptSrc`,
+   * `styleSrc`, `imgSrc`, `fontSrc`, `connectSrc`, `frameSrc`): a payment provider's script and
+   * frames, say. On every app response the Worker answers (the policy is page-wide, not the unit's
+   * pages alone), never a public site's. Each is `https://host[:port]`: a keyword
+   * (`'unsafe-inline'`, a nonce, a hash), a wildcard, `data:`, `blob:`, `http:`, a path, or a
+   * source the app or another unit also names is refused when the app is built, naming the unit.
+   */
+  cspSources?: CspSources
+  /**
    * Routes a third party calls with no session or key — an admin-consent callback, a webhook.
    * Mounted BEFORE the authed mounts and without `authMiddleware`, under
-   * `/api/hooks/<id>` only (`tests/config/plugins.test.ts` enforces it), so the unauthenticated
+   * `/api/hooks/<id>` only (`packages/kit-testkit/checks/config/plugins.test.ts` enforces it), so the unauthenticated
    * surface stays enumerable. Already under `/api`, so no `apiPrefixes` or toml edit is needed.
    */
   publicMounts?: readonly PluginPublicMount[]
@@ -182,7 +193,7 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
   outsideMounts?: readonly UnitOutsideMount[]
   /**
    * Whole websites on hostnames of their own: on a claimed host this router answers every path and
-   * core is unreachable. Host claims are checked by `tests/config/plugins.test.ts`
+   * core is unreachable. Host claims are checked by `packages/kit-testkit/checks/config/plugins.test.ts`
    * (`publicSiteIssues`); at runtime a bad claim is ignored and logged. The host caches, throttles
    * and sets the public CSP (`@rocketflare/kit-core/http/middleware/public-sites`).
    */
@@ -190,7 +201,7 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
   /**
    * Sign-in methods for the login page, read per request by `GET /auth/methods` (so `cfg` may
    * decide: a dev-only method, one per configured connection). Each button navigates to its
-   * `startPath`, which MUST be under this plugin's `/api/hooks/<id>/` (`tests/config/plugins.test.ts`;
+   * `startPath`, which MUST be under this plugin's `/api/hooks/<id>/` (`packages/kit-testkit/checks/config/plugins.test.ts`;
    * a stray one is dropped at runtime). The host renders and namespaces them; it does NOT run the
    * flow — the plugin's public route does, and finishes it with `identityFor(c, id).signIn(...)`.
    */
@@ -291,7 +302,7 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
    * context; `eventCtx(ctx)` adapts it to a context BOUND to the event's tenant (`startAgentRun`,
    * `startBoundAgent`, `storage`, `features`, `emit`, `enqueue`). The host does NOT dedupe a
    * redelivery — be idempotent on `event.id` — and acknowledges a 4xx refusal rather than retrying
-   * it. `tests/config/plugins.test.ts` refuses an undeclared event and a duplicated `name`.
+   * it. `packages/kit-testkit/checks/config/plugins.test.ts` refuses an undeclared event and a duplicated `name`.
    */
   eventHandlers?: readonly EventHandler[]
   /**
@@ -305,7 +316,7 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
   grants?: Partial<Record<EffectiveRole, RoleGrant>>
   /**
    * Kinds of file people upload STRAIGHT to storage — never through the Worker. Each is a target
-   * of `POST /api/uploads` (`id` `<plugin id>.<name>`; `tests/config/plugins.test.ts` refuses any
+   * of `POST /api/uploads` (`id` `<plugin id>.<name>`; `packages/kit-testkit/checks/config/plugins.test.ts` refuses any
    * other, a duplicate, and a `maxBytes` that is not a positive integer): the host checks its
    * required `permission`, presigns the `PUT`, enforces `maxBytes` / `contentTypes` and the key
    * rule (under `tenants/<tenantId>/<id>/`, naming the upload id), and calls `prepare` before and
@@ -452,7 +463,7 @@ export interface PluginRoute {
   path: string
   /**
    * `lazy(() => import('./ui/pages/Something'))` and nothing else. A plugin's pages must not ride
-   * in the main bundle, and `tests/config/plugins.test.ts` checks the source for it.
+   * in the main bundle, and `packages/kit-testkit/checks/config/plugins.test.ts` checks the source for it.
    */
   Component: LazyExoticComponent<ComponentType>
   /** The SAME guard its nav item uses, so a link never points at a page its reader cannot open. */
@@ -507,9 +518,10 @@ export interface UiPlugin<S extends SharedPlugin = SharedPlugin> {
   /**
    * The cards this unit's tools put in a chat turn (`Tool.cards`), by name: `'<id>.<name>'` →
    * `lazy(() => import(...))`, each handed `ChatCardProps` (its name and the tool's value, which
-   * it narrows with its own schema). The kit chat renders a card only with its own unit's entry,
-   * inside its own `Suspense` and error boundary; a name outside `<id>.` (or `kit.`) stops the app
-   * at start. A card that acts calls the unit's own route.
+   * it narrows with its own schema, and where it sits: `conversationId` and `current`,
+   * `ChatCardContext`). The kit chat renders a card only with its own unit's entry, inside its own
+   * `Suspense` and error boundary; a name outside `<id>.` (or `kit.`) stops the app at start. A
+   * card that acts calls the unit's own route, and renders read-only when `current` is not `true`.
    */
   chatCards?: ChatCards
   /**

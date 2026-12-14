@@ -5,10 +5,17 @@
  * check exactly as `buildAbility` does for the same membership, for every role the app registers,
  * with and without the platform flag. Holds for any role matrix: what the kit's matrix SAYS is
  * pinned in `tests/kit-only/default-matrix.test.ts` and the kit's own golden.
+ *
+ * A confined role (`AddedRole.confinedTo`) is refused instead wherever no unit's code may act for
+ * it: an API key, a run's requester, `memberCan`, an MCP token. So that case runs in every
+ * checkout, the kit's included, an app that confines no role runs this file over its roles plus
+ * one fixture role confined to the inbox (`CONFINABLE_KIT_PREFIXES`), as `docs/ROLES.md` declares.
  */
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import { ACTIONS, CORE_SUBJECTS } from '@rocketflare/kit-contracts/registry/permissions'
+import type { RegisteredRole } from '@rocketflare/kit-contracts/registry/registry'
+import { type AddedRoles, buildRoleContracts } from '@rocketflare/kit-contracts/registry/roles'
 import { resolveMcpMember } from '@rocketflare/kit-mcp/internal/caller'
 import { updateMcpSettings } from '@rocketflare/kit-mcp/internal/settings'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
@@ -28,6 +35,7 @@ import {
   testUnitsMiddleware,
 } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { appRoleMatrix, withRoleMatrix } from '@rocketflare/kit-testkit/fixtures/roles'
 import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
@@ -41,9 +49,12 @@ import {
   abilityFromPackedRules,
   buildAbility,
   emptyAbility,
+  kitRoles,
   packRules,
+  withAppRoles,
 } from '../../src/permissions/internal'
 import { runRequester } from '../../src/permissions/internal/member-ability'
+import { roleContractsOf } from '../../src/permissions/roles'
 
 const db = setupTestDatabase()
 const env = createTestEnv()
@@ -74,8 +85,53 @@ async function answers(check: Check): Promise<Record<string, string>> {
 }
 const of = (ability: AppAbility) => answers((a, s) => ability.can(a, s as never))
 
-/** Every role the app registers — the kit's four and any it adds. */
-const ROLES = kit.contracts.roles.keys
+/** The fixture's confined role, run when the app confines none: `docs/ROLES.md`'s outsider, inbox only. */
+const FIXTURE_CONFINED = 'fixtureOutsider'
+const APP_CONFINES = kit.contracts.roles.keys.some(
+  r => kit.contracts.roles.definitions[r]?.confinedTo != null
+)
+
+/**
+ * The kit's default matrix (what a package test runs under), with the app's added roles as it
+ * declared them and the fixture's confined role beside them.
+ */
+function withConfinedFixture() {
+  const { keys, definitions } = kit.contracts.roles
+  const added: Record<string, AddedRoles[string]> = {}
+  for (const key of keys) {
+    const d = definitions[key]
+    if (!d?.like) continue
+    added[key] = {
+      label: d.label,
+      rank: d.rank,
+      tone: d.tone,
+      invite: d.invite,
+      idp: d.idp,
+      countsAsMember: d.countsAsMember,
+      seesAllRows: d.seesAllRows,
+      like: d.like,
+      unitGrantsAs: d.unitGrantsAs as never,
+      ...(d.confinedTo ? { confinedTo: d.confinedTo } : {}),
+    }
+  }
+  added[FIXTURE_CONFINED] = {
+    label: 'Outsider',
+    rank: 50,
+    like: 'member',
+    idp: false,
+    countsAsMember: false,
+    unitGrantsAs: null,
+    confinedTo: ['/api/notifications'],
+  }
+  return withAppRoles(kitRoles, buildRoleContracts(added))
+}
+if (!APP_CONFINES) withRoleMatrix(withConfinedFixture)
+
+/** Every role the app registers — the kit's four and any it adds — and the fixture's, if added. */
+const ROLES: readonly RegisteredRole[] = [
+  ...kit.contracts.roles.keys,
+  ...(APP_CONFINES ? [] : [FIXTURE_CONFINED as RegisteredRole]),
+]
 
 /** The ability `authMiddleware` built for a Bearer request, packed as the session packs it. */
 const probe = new Hono<AppEnv>()
@@ -122,7 +178,7 @@ describe('one ability per membership, on every surface', () => {
         const { key } = await createTestApiKey(db, tenant.id, user.id, { scopes: ['*'] })
         // A confined role (`AddedRole.confinedTo`) is refused outside its paths with a key, unless
         // the platform flag lifts it; an MCP token never carries the flag, so it is refused there.
-        const confined = kit.contracts.roles.definitions[role]?.confinedTo != null
+        const confined = roleContractsOf(appRoleMatrix()).definitions[role]?.confinedTo != null
         if (confined && !isGlobalAdmin) {
           const res = await request('/api/me', { headers: bearerHeader(key) }, { env })
           expect(res.status).toBe(403)
@@ -131,16 +187,33 @@ describe('one ability per membership, on every surface', () => {
           expect(await of(await bearerAbility(key))).toEqual(expected)
         }
 
-        const run = await runRequester(db, cfg, kit, tenant.id, user.id)
-        // Read at execute time from the membership row, the platform flag as stored. (The answers
-        // cover core and unit subjects, never `Feature:` ones, so the config's features do not enter.)
-        expect(await answers(run.can)).toEqual(expected)
         const ctx = { db, config: cfg, env, units: kit.units, contracts: kit.contracts } as never
-        expect(
-          await answers((a, s) =>
-            memberCan(ctx, { tenantId: tenant.id, userId: user.id }, a, s as never)
+        if (confined && !isGlobalAdmin) {
+          // No unit's code acts for a confined role: a run's requester and `memberCan` refuse it.
+          const refusal = { statusCode: 403, code: ERROR_CODES.roleConfined }
+          await expect(runRequester(db, cfg, kit, tenant.id, user.id)).rejects.toMatchObject(
+            refusal
           )
-        ).toEqual(await answers(run.can))
+          await expect(
+            memberCan(
+              ctx,
+              { tenantId: tenant.id, userId: user.id },
+              'read',
+              'Notification' as never
+            )
+          ).rejects.toMatchObject(refusal)
+        } else {
+          const run = await runRequester(db, cfg, kit, tenant.id, user.id)
+          // Read at execute time from the membership row, the platform flag as stored. (The
+          // answers cover core and unit subjects, never `Feature:` ones, so the config's features
+          // do not enter.)
+          expect(await answers(run.can)).toEqual(expected)
+          expect(
+            await answers((a, s) =>
+              memberCan(ctx, { tenantId: tenant.id, userId: user.id }, a, s as never)
+            )
+          ).toEqual(await answers(run.can))
+        }
 
         // An MCP token acts as the member only, never the platform (`isGlobalAdmin: false`).
         await updateMcpSettings(db, tenant.id, user.id, { enabled: true })

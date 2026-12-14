@@ -1,5 +1,5 @@
 /**
- * The unit checks an app's gate runs over its own domains and plugins (`tests/config/units.test.ts`,
+ * The unit checks an app's gate runs over its own domains and plugins (`packages/kit-testkit/checks/config/units.test.ts`,
  * docs/CONCEPTS.md §20): the boundary check from source (`readUnits`, `unitFindings`, the same
  * findings `pnpm plugin check` prints), the public-function inventory (`publicFunctionsJson`,
  * `UNIT_DOORS_FILE`), and the rules a unit's crons and public doors are held to

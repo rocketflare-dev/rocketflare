@@ -1,7 +1,7 @@
 /**
  * Which kit packages' tests a checkout collects (packages/kit-tools/src/gate/test-tiers.mjs), over
- * fixture checkouts: every package in the kit, in an app the ones `kit:verify` lists an edit to, the
- * variable (and its old name) that adds one for a run, the line it prints, and the written forms
+ * fixture checkouts: every package in the kit, in an app none (an edited one said, never collected), the
+ * flag and the variable that add one for a run, the line it prints, and the written forms
  * (the tsconfig includes, Biome's skip list) it derives and rewrites.
  */
 import { spawnSync } from 'node:child_process'
@@ -10,10 +10,17 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
+  ALWAYS_KINDS,
+  alwaysDirs,
+  alwaysLines,
   biomeSkips,
+  driverSeam,
   KIT_TESTS_ENV,
+  kitTestsCommand,
   packageTestDirs,
+  platformOf,
   sealedOverride,
+  takeKitFlag,
   testTiers,
   tiersLine,
   typecheckIncludes,
@@ -63,6 +70,9 @@ describe('which packages', () => {
       collected: PACKAGES,
       skipped: [],
       variable: null,
+      always: ALWAYS_KINDS.map(kind => ({ kind, dir: `packages/kit-testkit/checks/${kind}` })),
+      platform: null,
+      alwaysEdited: [],
     })
   })
 
@@ -157,11 +167,11 @@ describe('which packages', () => {
     // Said as collected, first, never after the packages that are not.
     expect(tiersLine(tiers)).toBe(
       "package tests: the app's own collected (plugin-mine); not collected — the 4 kit packages' " +
-        "tests ran in the kit's release; TEST_KIT_PACKAGES=<id>[,<id>…]|all runs a package's"
+        "tests ran in the kit's release; pnpm test --kit <id>[,<id>…]|all runs a package's"
     )
     expect(tiersLine({ ...tiers, forced: ['kit-core'], skipped: ['kit-ai'] })).toBe(
-      "package tests: kit-core collected (TEST_KIT_PACKAGES), and the app's own (plugin-mine), " +
-        "over this app; the 1 other packages' are not (TEST_KIT_PACKAGES=<id>[,<id>…]|all runs a package's)"
+      "package tests: kit-core collected (--kit / TEST_KIT_PACKAGES), and the app's own (plugin-mine), " +
+        "over this app; the 1 other packages' are not (pnpm test --kit <id>[,<id>…]|all runs a package's)"
     )
     // Its tests are typechecked with the app's: the web program includes them.
     const web = { config: 'apps/web/tsconfig.json', kinds: ['api', 'ui', 'config'] }
@@ -198,7 +208,7 @@ describe("an app's edits to a package (kit:verify)", () => {
     for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true })
   })
 
-  it('collects the tests of a package whose code the app edited, and says why', () => {
+  it('never collects an edited package: says it, with the command that runs its tests', () => {
     const t = tree()
     t.write(ALPHA, "export const alpha = 'A'\nexport const beta = 'b'\n")
     const tiers = testTiers(t.root, { env: {} })
@@ -206,55 +216,59 @@ describe("an app's edits to a package (kit:verify)", () => {
       repository: 'app',
       forced: [],
       edited: ['kit-alpha'],
-      collected: ['kit-alpha'],
-      skipped: ['kit-tools'],
+      collected: [],
+      skipped: ['kit-alpha', 'kit-tools'],
       variable: null,
     })
-    expect(packageTestDirs(t.root, 'config', tiers)).toEqual([
-      path.join(t.root, 'packages/kit-alpha/tests/config'),
-    ])
+    expect(packageTestDirs(t.root, 'config', tiers)).toEqual([])
     expect(tiersLine(tiers)).toBe(
-      'package tests: kit-alpha collected (the app edits it: kit:verify), over this app; ' +
-        "the 1 other packages' are not (TEST_KIT_PACKAGES=<id>[,<id>…]|all runs a package's)"
+      "package tests: not collected — the 2 kit packages' tests ran in the kit's release; " +
+        "pnpm test --kit <id>[,<id>…]|all runs a package's; kit-alpha edited by the app " +
+        '(kit:verify), not collected: `pnpm test --kit kit-alpha` runs its tests over this app'
     )
   })
 
-  it('collects a package where the app added a test of its own, or holds a file, or removed one', () => {
+  it('reads an edit where the app added a test of its own, holds a file, or removed one', () => {
     const added = tree()
     added.write('packages/kit-alpha/tests/config/slug.test.ts', "import '../../src/alpha'\n")
-    expect(testTiers(added.root, { env: {} }).collected).toEqual(['kit-alpha'])
+    expect(testTiers(added.root, { env: {} })).toMatchObject({
+      edited: ['kit-alpha'],
+      collected: [],
+    })
     const removed = tree()
     rmSync(path.join(removed.root, 'packages/kit-alpha/src/internal/gamma.ts'))
-    expect(testTiers(removed.root, { env: {} }).collected).toEqual(['kit-alpha'])
+    expect(testTiers(removed.root, { env: {} }).edited).toEqual(['kit-alpha'])
     const held = tree()
     held.write(ALPHA, 'export const alpha = 1\n')
     const lock = JSON.parse(readFileSync(path.join(held.root, LOCK_FILE), 'utf8'))
     lock.held = { [ALPHA]: { base: '0.9.0', reason: 'r' } }
     held.write(LOCK_FILE, `${JSON.stringify(lock, null, 2)}\n`)
-    expect(testTiers(held.root, { env: {} }).collected).toEqual(['kit-alpha'])
+    expect(testTiers(held.root, { env: {} }).edited).toEqual(['kit-alpha'])
   })
 
-  it('collects nothing for an app with no edits, or one whose only edit is Markdown', () => {
+  it('reads no edit in an app with none, or one whose only edit is Markdown', () => {
     expect(testTiers(tree().root, { env: {} })).toMatchObject({ edited: [], collected: [] })
     const docs = tree()
     docs.write('packages/kit-alpha/README.md', '# kit-alpha, as this app reads it\n')
     expect(testTiers(docs.root, { env: {} })).toMatchObject({ edited: [], collected: [] })
   })
 
-  it('collects an edited package once when the variable names it too', () => {
+  it('collects an edited package when asked, and says the one not asked for', () => {
     const t = tree()
     t.write(ALPHA, 'export const alpha = 1\n')
     const tiers = testTiers(t.root, { env: { [KIT_TESTS_ENV]: 'kit-alpha,kit-tools' } })
     expect(tiers.collected).toEqual(['kit-alpha', 'kit-tools'])
     expect(tiers.skipped).toEqual([])
     expect(tiersLine(tiers)).toBe(
-      'package tests: kit-alpha, kit-tools collected (TEST_KIT_PACKAGES), over this app'
+      'package tests: kit-alpha, kit-tools collected (--kit / TEST_KIT_PACKAGES), over this app'
     )
     const one = testTiers(t.root, { env: { [KIT_TESTS_ENV]: 'kit-tools' } })
-    expect(one.collected).toEqual(['kit-alpha', 'kit-tools'])
+    expect(one.collected).toEqual(['kit-tools'])
     expect(tiersLine(one)).toBe(
-      'package tests: kit-tools collected (TEST_KIT_PACKAGES); kit-alpha collected (the app ' +
-        'edits it: kit:verify), over this app'
+      'package tests: kit-tools collected (--kit / TEST_KIT_PACKAGES), over this app; ' +
+        "the 1 other packages' are not (pnpm test --kit <id>[,<id>…]|all runs a package's); " +
+        'kit-alpha edited by the app (kit:verify), not collected: `pnpm test --kit kit-alpha` ' +
+        'runs its tests over this app'
     )
   })
 
@@ -285,17 +299,40 @@ describe("an app's edits to a package (kit:verify)", () => {
   })
 })
 
+describe('pnpm test --kit', () => {
+  it('takes the flag out of the arguments, in either spelling, and joins repeats', () => {
+    expect(takeKitFlag(['api', '--kit', 'kit-core', 'tests/x.test.ts'])).toEqual({
+      argv: ['api', 'tests/x.test.ts'],
+      kit: 'kit-core',
+    })
+    expect(takeKitFlag(['--kit=kit-core,kit-ai'])).toEqual({ argv: [], kit: 'kit-core,kit-ai' })
+    expect(takeKitFlag(['--kit', 'kit-ai', '--kit=all'])).toEqual({ argv: [], kit: 'kit-ai,all' })
+    expect(takeKitFlag(['--failed'])).toEqual({ argv: ['--failed'], kit: null })
+  })
+
+  it('refuses a --kit with no package, so a run never collects less than asked', () => {
+    expect(takeKitFlag(['--kit'])).toHaveProperty('error')
+    expect(takeKitFlag(['--kit', '--failed'])).toHaveProperty('error')
+    expect(takeKitFlag(['--kit='])).toHaveProperty('error')
+  })
+
+  it('names the command for one package or several', () => {
+    expect(kitTestsCommand('kit-core')).toBe('pnpm test --kit kit-core')
+    expect(kitTestsCommand(['kit-core', 'kit-ai'])).toBe('pnpm test --kit kit-core,kit-ai')
+  })
+})
+
 describe('what it prints', () => {
   it('says what was not collected and names the variable; names the requested packages', () => {
     const tiers = (manifest: unknown, env = {}) => testTiers(root, { env, manifest })
     expect(tiersLine(tiers(KIT))).toBe("package tests: every package's (4), the kit repository")
     expect(tiersLine(tiers(app({ 'kit-mcp': patch })))).toBe(
       "package tests: not collected — the 4 kit packages' tests ran in the kit's release; " +
-        "TEST_KIT_PACKAGES=<id>[,<id>…]|all runs a package's"
+        "pnpm test --kit <id>[,<id>…]|all runs a package's"
     )
     expect(tiersLine(tiers(APP, { [KIT_TESTS_ENV]: 'kit-core,kit-mcp,kit-ai' }))).toBe(
-      'package tests: kit-ai, kit-core, kit-mcp collected (TEST_KIT_PACKAGES), over this app; ' +
-        "the 1 other packages' are not (TEST_KIT_PACKAGES=<id>[,<id>…]|all runs a package's)"
+      'package tests: kit-ai, kit-core, kit-mcp collected (--kit / TEST_KIT_PACKAGES), over this app; ' +
+        "the 1 other packages' are not (pnpm test --kit <id>[,<id>…]|all runs a package's)"
     )
   })
 })
@@ -454,5 +491,131 @@ describe('the written forms', () => {
         ['!packages/kit-ai', '!packages/kit-cli', '!packages/kit-core', '!packages/kit-mcp'],
       ],
     ])
+  })
+})
+
+describe('the always tier (the kit checks every app runs)', () => {
+  const CHECKS = 'packages/kit-testkit/checks'
+  const made: string[] = []
+  afterEach(() => {
+    for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('lists the same check folders in the kit and in an app, whatever the variable says', () => {
+    const kit = testTiers(root, { env: {}, manifest: KIT })
+    const appTiers = testTiers(root, { env: { [KIT_TESTS_ENV]: 'kit-ai' }, manifest: APP })
+    const want = ['api', 'config', 'driver'].map(kind => ({ kind, dir: `${CHECKS}/${kind}` }))
+    expect(kit.always).toEqual(want)
+    expect(appTiers.always).toEqual(want)
+  })
+
+  it('collects a kind from the folders that exist, after nothing of the packages', () => {
+    write(`${CHECKS}/driver/a.test.ts`, '')
+    const tiers = testTiers(root, { env: {}, manifest: APP })
+    expect(alwaysDirs(root, 'driver', tiers)).toEqual([path.join(root, CHECKS, 'driver')])
+    expect(alwaysDirs(root, 'api', tiers)).toEqual([])
+    expect(alwaysDirs(root, 'ui', tiers)).toEqual([])
+  })
+
+  it('reads the platform src/kit.ts names: the Cloudflare one adds nothing, another adds the platform checks', () => {
+    expect(platformOf(root)).toBeNull()
+    write('apps/web/src/kit.ts', 'platform: (env, config) => cloudflarePlatform(env, config),\n')
+    expect(platformOf(root)).toBe('cloudflarePlatform')
+    expect(testTiers(root, { env: {}, manifest: APP }).platform).toBeNull()
+    write(
+      'apps/web/src/kit.ts',
+      "import { nodePlatform } from '@rocketpod/platform'\n" +
+        'platform: (env, config) => platformWithContracts(nodePlatform(env, config), contracts),\n'
+    )
+    expect(platformOf(root)).toBe('nodePlatform')
+    const swapped = testTiers(root, { env: {}, manifest: APP })
+    expect(swapped.platform).toBe('nodePlatform')
+    expect(swapped.always).toContainEqual({ kind: 'config', dir: `${CHECKS}/platform` })
+    write(`${CHECKS}/platform/p.test.ts`, '')
+    write(`${CHECKS}/config/c.test.ts`, '')
+    expect(alwaysDirs(root, 'config', swapped)).toEqual([
+      path.join(root, CHECKS, 'config'),
+      path.join(root, CHECKS, 'platform'),
+    ])
+    // The same rule in the kit: the kit's own src/kit.ts names Cloudflare's.
+    expect(testTiers(root, { env: {}, manifest: KIT }).platform).toBe('nodePlatform')
+  })
+
+  it("lists the app's edits to a check's code, which stay a warning, never a failure", () => {
+    const t = sealedTree()
+    made.push(t.root)
+    t.write('packages/kit-tools/src/checks/node-apis.mjs', 'export const x = 1\n')
+    t.write('packages/kit-alpha/src/alpha.ts', 'export const alpha = 1\n')
+    const tiers = testTiers(t.root, { env: {} })
+    expect(tiers.alwaysEdited).toEqual(['packages/kit-tools/src/checks/node-apis.mjs'])
+    expect(alwaysLines(tiers, { root: t.root, inputs: null })).toEqual([
+      'kit checks: always (packages/kit-testkit/checks: api 0, config 0, driver 0); app inputs: no apps/web/src/kit-checks.ts',
+      "⚠ kit checks: packages/kit-tools/src/checks/node-apis.mjs edited by the app (kit:verify) — its verdict is the app's",
+    ])
+  })
+
+  it('says what it collects and the app inputs it read', () => {
+    write(`${CHECKS}/driver/a.test.ts`, '')
+    write(`${CHECKS}/driver/b.test.ts`, '')
+    write(`${CHECKS}/driver/host.ts`, '')
+    const kit = testTiers(root, { env: {}, manifest: KIT })
+    expect(alwaysLines(kit, { root, inputs: {} })).toEqual([
+      "kit checks: always (packages/kit-testkit/checks: api 0, config 0, driver 2), over the kit's app; app inputs apps/web/src/kit-checks.ts (none)",
+    ])
+    const appTiers = testTiers(root, { env: {}, manifest: APP })
+    expect(
+      alwaysLines(appTiers, { root, inputs: { unscopedAllowlist: 2, routeWaivers: 1 } })
+    ).toEqual([
+      'kit checks: always (packages/kit-testkit/checks: api 0, config 0, driver 2); app inputs apps/web/src/kit-checks.ts (unscopedAllowlist 2, routeWaivers 1)',
+    ])
+    write('apps/web/src/kit.ts', 'platform: nodePlatform(env, config)\n')
+    write(`${CHECKS}/platform/p.test.ts`, '')
+    expect(
+      alwaysLines(testTiers(root, { env: {}, manifest: APP }), { root, inputs: { error: 'x' } })
+    ).toEqual([
+      'kit checks: always (packages/kit-testkit/checks: api 0, config 0, driver 2, platform 1: src/kit.ts names nodePlatform); app inputs apps/web/src/kit-checks.ts unreadable (x)',
+    ])
+  })
+})
+
+describe('the driver seam: harm where the app runs two drivers', () => {
+  const toml = (driver: string | null) =>
+    `name = "x"\n[vars]\nAPP_ENV = "production"\n${driver ? `DATABASE_DRIVER = "${driver}"   # neon | postgres\n` : '# DATABASE_DRIVER = "neon"\n'}`
+
+  it('the kit deploys on neon and tests on postgres: two drivers, so the seam fails', () => {
+    write('apps/web/wrangler.toml', toml('neon'))
+    write('apps/web/wrangler.staging.toml', toml('neon'))
+    write('.rocketflare.json', JSON.stringify(KIT))
+    expect(driverSeam(root, {})).toEqual({
+      drivers: ['neon', 'postgres'],
+      deployed: [
+        { file: 'apps/web/wrangler.toml', driver: 'neon' },
+        { file: 'apps/web/wrangler.staging.toml', driver: 'neon' },
+      ],
+      suite: 'postgres',
+      severity: 'fail',
+    })
+  })
+
+  it('an app on postgres everywhere runs one driver: the seam warns', () => {
+    write('apps/web/wrangler.toml', toml('postgres'))
+    write('apps/web/wrangler.staging.toml', toml(null))
+    write('.rocketflare.json', JSON.stringify(APP))
+    expect(driverSeam(root, {})).toMatchObject({ drivers: ['postgres'], severity: 'warn' })
+    // Its suite under neon is a second driver.
+    expect(driverSeam(root, { GATE_SUITE_DRIVER: 'neon' })).toMatchObject({
+      drivers: ['neon', 'postgres'],
+      severity: 'fail',
+    })
+    // Staging on neon is a second driver.
+    write('apps/web/wrangler.staging.toml', toml('neon'))
+    expect(driverSeam(root, {})).toMatchObject({ severity: 'fail' })
+  })
+
+  it('the kit on one driver still fails: the kit proves both', () => {
+    write('apps/web/wrangler.toml', toml('postgres'))
+    write('apps/web/wrangler.staging.toml', toml('postgres'))
+    write('.rocketflare.json', JSON.stringify(KIT))
+    expect(driverSeam(root, {})).toMatchObject({ drivers: ['postgres'], severity: 'fail' })
   })
 })

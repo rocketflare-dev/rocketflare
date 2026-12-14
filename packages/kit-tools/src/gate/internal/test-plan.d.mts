@@ -48,14 +48,30 @@ export interface TestPlan {
   notes: string[]
 }
 
+/** The config every web vitest run is handed (the test kit's, adding the always tier), from apps/web. */
+export const VITEST_CONFIG: string
+/** `vitest <command>` in apps/web over the kit's config, with `.env.test` loaded. */
+export function vitestCommand(command: string, args?: string[]): string[]
 /** `vitest run` over `projects` in apps/web with `.env.test` loaded; `extra` are files or filters. */
 export function vitest(projects: string[], extra?: string[]): string[]
+/** What a failed web step adds to vitest's own words (a `driver` run that found no file), or null. */
+export function failureHint(step: Pick<TestStep, 'projects'>): string | null
 
 export const SUITES: Record<'api' | 'ui' | 'config' | 'driver' | 'kit-only', string[]>
 
+/**
+ * Whether the driver seam is harm in this checkout (`driverSeam` in `gate/test-tiers`): `fail`
+ * runs the driver project under the other driver too; `warn` skips that pass with a kit-check
+ * warning. Missing is `fail`.
+ */
+export interface SeamVerdict {
+  drivers: string[]
+  severity: 'fail' | 'warn'
+}
+
 export function planTests(
   env: Env,
-  tree: { kitOnly: boolean; webOnly?: boolean; proxy?: string }
+  tree: { kitOnly: boolean; webOnly?: boolean; proxy?: string; seam?: SeamVerdict }
 ): TestPlan | { error: string }
 
 export function planSuites(
@@ -65,7 +81,12 @@ export function planSuites(
 
 export function planSelectedTests(
   env: Env,
-  selection: { projects: Record<string, string[]>; packages: string[]; proxy?: string }
+  selection: {
+    projects: Record<string, string[]>
+    packages: string[]
+    proxy?: string
+    seam?: SeamVerdict
+  }
 ): TestPlan | { error: string }
 
 /** `TEST_FILES_FROM`: the variable naming a file of test paths and globs that narrows a full run. */
@@ -80,5 +101,6 @@ export function planListedTests(
     patterns: string[]
     root: string
     proxy?: string
+    seam?: SeamVerdict
   }
 ): TestPlan | { error: string }

@@ -2,7 +2,9 @@
  * The knowledge routes' conformance suite (`route:knowledge`, `@rocketflare/kit-contracts/routes/knowledge`).
  *
  * - N1 PROMISED: with knowledge facts off, every route answers the declared 404
- *   `feature_disabled`, which a caller tells apart from an ordinary 404.
+ *   `feature_disabled`, which a caller tells apart from an ordinary 404: off by default, and, to a
+ *   role the app runs ahead of rollout (whom no route refuses so while the organisation has not
+ *   decided), by the organisation's override.
  * - N2 PROMISED: with them on, `listKnowledgeReviewRoute` answers a page of review items, which
  *   parses.
  * - N3 PROMISED: `reviewFactRoute` settles a fact the caller may review, and the answer parses; a
@@ -47,6 +49,7 @@ import {
   NO_SUCH_ID,
   once,
   type RouteHost,
+  runsAheadOfRollout,
 } from './host'
 
 const unknown = { params: { id: NO_SUCH_ID } }
@@ -76,11 +79,27 @@ export const describeKnowledgeRoutes = conformance(
       return o
     })
 
-    it('N1 knowledge: off, every route is 404 feature_disabled', async () => {
-      const { owner } = await off()
+    it('N1 knowledge: off, every route is 404 feature_disabled (the cohort’s by override)', async () => {
+      const o = await off()
+      // Nothing decided: off by default; an owner the app runs ahead of rollout passes the gate.
+      const ahead = runsAheadOfRollout(host, 'owner')
+      for (const [route, call] of CALLS) {
+        const res = await callAs(host, route, o.owner, call)
+        if (!ahead) {
+          await expectRefusal(res, declared(route, 404, 'feature_disabled'))
+          continue
+        }
+        const text = await res.text()
+        const code = res.status === 404 ? (JSON.parse(text) as { code?: unknown }).code : null
+        expect(code, `${route.id}: ${res.status} ${text.slice(0, 200)}`).not.toBe(
+          'feature_disabled'
+        )
+      }
+      // The organisation's override off outranks the cohort.
+      await host.seed.knowledgeFacts(o, false)
       for (const [route, call] of CALLS) {
         await expectRefusal(
-          await callAs(host, route, owner, call),
+          await callAs(host, route, o.owner, call),
           declared(route, 404, 'feature_disabled')
         )
       }

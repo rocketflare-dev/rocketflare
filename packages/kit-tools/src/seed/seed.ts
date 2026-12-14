@@ -140,7 +140,7 @@ async function ensureMembership(
  * its whole schema (plugins' and domains' tables included), and the units whose tenant hooks and
  * seed hooks run (the installed plugins and the app's domains).
  */
-interface SeedApp {
+export interface SeedApp {
   openDatabase(url: string): Database
   /** The app's installed plugins and domains (`units/server.ts`): their seed hooks run. */
   readonly units: readonly (CoreUnit & SeedUnit)[]
@@ -151,8 +151,11 @@ interface SeedApp {
   readonly composedUnits: readonly { readonly id: string }[]
   /** The app's contracts (`kit.contracts`): the flag registry `--feature` and `setFeature` write to. */
   readonly contracts: KitContracts
-  /** The example agents' schemas, for the demo's recorded runs of them (`--demo`). */
-  readonly exampleAgents: SeedExampleAgents
+  /**
+   * The example agents' schemas, for the demo's recorded runs of them (`--demo`). None = the app
+   * has none of the kit's example agents: the demo records no run.
+   */
+  readonly exampleAgents?: SeedExampleAgents
   /** The app's name (`src/brand.ts`): the single tenant's, when `APP_NAME` is not in the env. */
   readonly appName: string
   /** The app's slug (`src/brand.ts`): the seed's API key carries the prefix derived from it. */
@@ -1201,7 +1204,7 @@ async function seedDemo(
   log: (s: string) => void,
   app: SeedApp
 ) {
-  const { units: serverUnits, contracts, exampleAgents } = app
+  const { units: serverUnits, contracts, exampleAgents = {} } = app
   const { members: SEED_USERS } = seedAccounts(app.devAccounts)
   log('')
   log('Demo data (--demo)…')

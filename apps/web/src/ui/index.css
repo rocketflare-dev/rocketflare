@@ -26,7 +26,7 @@
 @source "../plugins/**/ui/**/*.{ts,tsx}";
 /* The app's own domains keep their pages under `src/<domain>/ui/`, also outside this directory.
    One glob covers every domain, so adding one needs no edit here; only the `ui/` folder is
-   scanned, never the domain's `server/` or `db/`. `tests/config/ui-sources.test.ts` holds both. */
+   scanned, never the domain's `server/` or `db/`. `packages/kit-testkit/checks/config/ui-sources.test.ts` holds both. */
 @source "../*/ui/**/*.{ts,tsx}";
 /* A plugin package (`packages/plugin-<id>/`, published or the app's own) keeps its engine's UI
    half under `src/ui/`, outside apps/web and with no stylesheet of its own: a class used only

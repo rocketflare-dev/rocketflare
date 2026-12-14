@@ -4,7 +4,7 @@
  * from `packages/kit-x` passes the app's typecheck, whose `paths` resolve it, and fails the gate;
  * so does `process.env` or `node:fs` in a package declaring `types: []` whose dependencies bring no
  * `@types/node` (a real kit package's often do, through pino or undici: the source scan
- * `tests/config/node-apis.test.ts` is what holds those).
+ * `packages/kit-testkit/checks/config/node-apis.test.ts` is what holds those).
  * The rule that keeps each package reachable by that step is `packages/kit-tools/tests/config/package-typecheck.test.ts`.
  * Kit-only: it pins this checkout's root script, which an app may change.
  */

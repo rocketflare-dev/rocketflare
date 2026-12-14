@@ -21,6 +21,7 @@
     "keptRemovedByKit": [],
     "appFileThere": [],
     "heldBaseMissing": [],
+    "lineCountOnly": [],
     "warnings": []
   },
   "held": {},
@@ -39,7 +40,13 @@
     "deletedByApp": [],
     "skippedSurface": [],
     "appFileThere": [],
-    "keptRemovedByKit": []
+    "keptRemovedByKit": [],
+    "patched": []
+  },
+  "anchoredEdits": [],
+  "kitChecks": {
+    "moved": [],
+    "byHand": []
   },
   "manifestKeys": {
     "updated": [],

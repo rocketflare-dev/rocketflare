@@ -127,7 +127,7 @@ The scaffold:
 ## Testing it
 
 The engine's tests are in `tests/<project>/`. In the kit they run with every other package's; in an
-app when the app edits the package, or when asked (`TEST_KIT_PACKAGES=plugin-example-feature pnpm test`). The
+app only when asked (`pnpm test --kit plugin-example-feature`), an edited package's included. The
 scaffold's tests are the app's and always run there. `pnpm plugin check example-feature` checks the
 package's shape and its imports; `pnpm --filter @rocketflare/plugin-example-feature typecheck`
 compiles the package alone.

@@ -4,7 +4,7 @@
  *
  * In the spirit of Shopify's Packwerk: a unit is a directory tree with an id, a declared set of
  * edges and a public door, and the check is a walk over the imports that says which edge each one
- * is. It runs in two places — `apps/web/tests/config/units.test.ts` (so the gate enforces it in
+ * is. It runs in two places — `packages/kit-testkit/checks/config/units.test.ts` (so the gate enforces it in
  * every copy) and `pnpm plugin check` / `plugin add` (so an install is refused before anything is
  * copied) — and both read the findings this module returns, so the two cannot disagree.
  *
@@ -104,6 +104,8 @@ export const KIT_ROOT_NAMES = Object.freeze([
   'host',
   // `src/kit-config/`, the config builder and kit-core's slice
   'kit-config',
+  // `src/kit-checks.ts`, the app's inputs to the kit checks
+  'kit-checks',
   // `src/own/<package>/`, where an app made on a 1.0 pre-release kept its copies of kit modules
   'own',
   'permissions',
@@ -934,7 +936,7 @@ export function importFindings(repoRoot, units, { coreFiles = null } = {}) {
             )
           }
           if (owner.kind === 'plugin' && !isPluginPublishedEntry(normalised, owner.id)) {
-            // Plugin → plugin internals are `tests/config/plugins.test.ts`'s finding; a domain
+            // Plugin → plugin internals are `packages/kit-testkit/checks/config/plugins.test.ts`'s finding; a domain
             // reaching into a plugin is this one's.
             if (unit.kind === 'domain') {
               out.push(

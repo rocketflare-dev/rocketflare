@@ -242,7 +242,7 @@ them; the review and the tests are the control.
   router without `Cookie` or `Authorization`.
 - `sealSecret` / `openSecret` are AES-GCM under the deployment's key, and `signState` /
   `verifyState` are HMAC with a purpose and an expiry.
-- `pnpm plugin check` and the host's `tests/config/plugins.test.ts` refuse an id that names the
+- `pnpm plugin check` and the host's `packages/kit-testkit/checks/config/plugins.test.ts` refuse an id that names the
   kit, a table two plugins declare, an import past the declared entries, an authed mount under
   `/api/hooks`, and a tenant table with no isolation test.
 

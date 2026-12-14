@@ -1,6 +1,9 @@
 /**
  * Security headers on every response, set after `next()`. Placed early so it also covers 4xx/5xx
- * produced by later middleware. CSP is a constant list — append `connect-src` entries here when the UI talks to a third party. There is
+ * produced by later middleware. The CSP is the kit's list below; an app or a unit that loads from a
+ * third party (a payment provider's script and frames, a tag manager) adds its https origins to a
+ * named directive through `cspSources` (`createSecurityHeaders`), checked when the app is built,
+ * never by editing this file or setting the header (`response-headers.ts` refuses it). There is
  * ONE exception, opt-in per response: a route that has proved its content type may
  * `c.set('embeddable', true)` and get `SAMEORIGIN` + `frame-ancestors 'self'` instead, which is
  * what lets the document viewer frame a PDF. A 101
@@ -106,9 +109,134 @@ export function publicSiteCsp(origin: string, declared: PublicSiteCsp = {}): str
  * inline script, so the strict policy is the only one any deployed environment sends.
  */
 export const DEVELOPMENT_HTML_CONTENT_SECURITY_POLICY = [
-  ...CSP_BASE.map(d => (d === "script-src 'self'" ? "script-src 'self' 'unsafe-inline'" : d)),
+  ...CSP_BASE.map(d => (d.startsWith('script-src ') ? `${d} 'unsafe-inline'` : d)),
   "frame-ancestors 'none'",
 ].join('; ')
+
+/**
+ * The directives `cspSources` may add to, by the slot's key: where a page loads script, styles,
+ * images, fonts, frames from and what it connects to. Never `default-src`, `base-uri`,
+ * `form-action`, `object-src` or `frame-ancestors`: those stay the kit's.
+ */
+export const CSP_SOURCE_DIRECTIVES = Object.freeze({
+  scriptSrc: 'script-src',
+  styleSrc: 'style-src',
+  imgSrc: 'img-src',
+  fontSrc: 'font-src',
+  connectSrc: 'connect-src',
+  frameSrc: 'frame-src',
+} as const)
+
+/** An app's or a unit's extra sources, by directive: each an https origin, `https://host[:port]`. */
+export type CspSources = {
+  readonly [K in keyof typeof CSP_SOURCE_DIRECTIVES]?: readonly string[]
+}
+
+/** What `createSecurityHeaders` reads of a unit: its id and its `cspSources`. */
+export interface CspSourcesUnit {
+  readonly id: string
+  readonly cspSources?: CspSources
+}
+
+/**
+ * An https origin and nothing else: lower case, a DNS name of two labels or more ending in a
+ * letter label (or punycode), an optional port. No wildcard, path, query, credentials, IP
+ * literal, keyword or whitespace can match, so nothing a source holds can widen the policy beyond
+ * that one origin or start another source or directive.
+ */
+const HTTPS_ORIGIN =
+  /^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})(?::(?:[1-9]\d{0,3}|[1-5]\d{4}|6[0-4]\d{3}|65[0-4]\d{2}|655[0-2]\d|6553[0-5]))?$/
+
+/** Why `source` cannot be an extra CSP source, or null when it is an https origin. */
+function cspSourceProblem(source: unknown): string | null {
+  if (typeof source !== 'string') return 'is not an https origin (a string, https://host)'
+  if (HTTPS_ORIGIN.test(source)) return null
+  if (source.includes('*')) return 'is a wildcard: name each https origin'
+  if (/^'.*'$/.test(source)) return 'is a keyword, not an https origin (https://host)'
+  if (/^https:\/\/[^/?#\s;,]+[/?#]/.test(source)) {
+    return 'has a path, query or fragment: an origin only (https://host[:port])'
+  }
+  return 'is not an https origin (https://host[:port], lower case, a public DNS name)'
+}
+
+/** The kit's three policies, `sources` added: what `createSecurityHeaders` sends. */
+export interface ContentSecurityPolicies {
+  readonly strict: string
+  readonly embeddable: string
+  readonly developmentHtml: string
+}
+
+/**
+ * The app's policies: the kit's, with the app's `cspSources` and then each unit's appended to
+ * their directives (a directive the kit's list leaves to `default-src` starts at `'self'`). Throws
+ * when built, naming the source and who declared it, on a source that is not an https origin (a
+ * keyword such as `'unsafe-inline'`, a nonce or hash, a wildcard, `data:`, `blob:`, `http:`, a
+ * path, whitespace or `;`), a directive the slot does not open, a value that is not a list, and a
+ * source in one directive that two declarations name (or one names twice).
+ */
+export function contentSecurityPolicies(
+  units: readonly CspSourcesUnit[],
+  app: CspSources = {}
+): ContentSecurityPolicies {
+  const added = new Map<string, { source: string; owner: string }[]>()
+  const owners = [
+    { owner: 'the app', sources: app },
+    ...units.map(u => ({ owner: `the unit '${u.id}'`, sources: u.cspSources ?? {} })),
+  ]
+  const keys = Object.keys(CSP_SOURCE_DIRECTIVES).join(', ')
+  for (const { owner, sources } of owners) {
+    for (const [key, list] of Object.entries(sources)) {
+      if (!Object.hasOwn(CSP_SOURCE_DIRECTIVES, key)) {
+        throw new Error(
+          `cspSources: '${key}' (${owner}) is not a directive cspSources may add to (${keys}).`
+        )
+      }
+      if (!Array.isArray(list)) {
+        throw new Error(`cspSources: ${key} (${owner}) is a list of https origins.`)
+      }
+      const directive = CSP_SOURCE_DIRECTIVES[key as keyof typeof CSP_SOURCE_DIRECTIVES]
+      const seen = added.get(directive) ?? []
+      for (const source of list as readonly unknown[]) {
+        const why = cspSourceProblem(source)
+        if (why)
+          throw new Error(`cspSources: ${key} source ${JSON.stringify(source)} (${owner}) ${why}.`)
+        const other = seen.find(s => s.source === source)
+        if (other) {
+          throw new Error(
+            other.owner === owner
+              ? `cspSources: ${String(source)} in ${key} is listed twice by ${owner}.`
+              : `cspSources: ${String(source)} in ${key} is declared by both ${other.owner} and ${owner}: keep one.`
+          )
+        }
+        seen.push({ source: source as string, owner })
+      }
+      added.set(directive, seen)
+    }
+  }
+  const extra = (directive: string) => (added.get(directive) ?? []).map(s => s.source)
+  const base = CSP_BASE.map(d => {
+    const name = d.split(' ')[0] as string
+    return [d, ...extra(name)].join(' ')
+  })
+  const frames = extra('frame-src')
+  // `frame-src` is not in the kit's list (default-src 'self' governs frames): added only when declared,
+  // right after connect-src, starting where default-src does.
+  if (frames.length > 0) {
+    base.splice(
+      base.findIndex(d => d.startsWith('connect-src ')) + 1,
+      0,
+      ["frame-src 'self'", ...frames].join(' ')
+    )
+  }
+  return {
+    strict: [...base, "frame-ancestors 'none'"].join('; '),
+    embeddable: [...base, "frame-ancestors 'self'"].join('; '),
+    developmentHtml: [
+      ...base.map(d => (d.startsWith('script-src ') ? `${d} 'unsafe-inline'` : d)),
+      "frame-ancestors 'none'",
+    ].join('; '),
+  }
+}
 
 const isHtml = (res: Response) =>
   res.headers.get('content-type')?.toLowerCase().startsWith('text/html') === true
@@ -116,35 +244,43 @@ const isHtml = (res: Response) =>
 /** What `NO_INDEX = "true"` sends on every app response the Worker answers. */
 export const NO_INDEX_ROBOTS = 'noindex, nofollow'
 
-export const securityHeaders = createMiddleware<AppEnv>(async (c, next) => {
-  await next()
-  if (c.res.status === 101) return
-  // HSTS is meaningless on http://localhost and would pin the browser if it ever saw https there.
-  const config = c.get('config')
-  if (config?.APP_ENV !== 'development') {
-    // Only the app's own host may speak for its subdomains: a public site can sit on someone's apex.
-    const isAppHost = config && new URL(c.req.url).hostname === new URL(config.APP_URL).hostname
+/**
+ * The security headers over the app's policies: the kit's CSP with the app's `cspSources` and
+ * every unit's (`contentSecurityPolicies`), checked here, when the app is built, so a refused
+ * source stops the app where it is assembled. `api/index.ts` mounts it as
+ * `createSecurityHeaders(units, APP_CSP_SOURCES)`.
+ */
+export function createSecurityHeaders(units: readonly CspSourcesUnit[] = [], app: CspSources = {}) {
+  const policies = contentSecurityPolicies(units, app)
+  return createMiddleware<AppEnv>(async (c, next) => {
+    await next()
+    if (c.res.status === 101) return
+    // HSTS is meaningless on http://localhost and would pin the browser if it ever saw https there.
+    const config = c.get('config')
+    if (config?.APP_ENV !== 'development') {
+      // Only the app's own host may speak for its subdomains: a public site can sit on someone's apex.
+      const isAppHost = config && new URL(c.req.url).hostname === new URL(config.APP_URL).hostname
+      c.header(
+        'Strict-Transport-Security',
+        isAppHost ? 'max-age=31536000; includeSubDomains' : 'max-age=31536000'
+      )
+    }
+    c.header('X-Content-Type-Options', 'nosniff')
+    const embeddable = c.get('embeddable') === true
+    c.header('X-Frame-Options', embeddable ? 'SAMEORIGIN' : 'DENY')
+    c.header('Referrer-Policy', 'strict-origin-when-cross-origin')
+    c.header('Permissions-Policy', 'geolocation=(), microphone=(), camera=()')
+    // `NO_INDEX`: ask search engines to leave the app out. Never on a public site, which is not the
+    // app and usually wants to be found.
+    if (config?.NO_INDEX && !c.get('publicSiteCsp')) c.header('X-Robots-Tag', NO_INDEX_ROBOTS)
+    const devHtml = config?.APP_ENV === 'development' && !embeddable && isHtml(c.res)
     c.header(
-      'Strict-Transport-Security',
-      isAppHost ? 'max-age=31536000; includeSubDomains' : 'max-age=31536000'
+      'Content-Security-Policy',
+      c.get('publicSiteCsp') ??
+        (embeddable ? policies.embeddable : devHtml ? policies.developmentHtml : policies.strict)
     )
-  }
-  c.header('X-Content-Type-Options', 'nosniff')
-  const embeddable = c.get('embeddable') === true
-  c.header('X-Frame-Options', embeddable ? 'SAMEORIGIN' : 'DENY')
-  c.header('Referrer-Policy', 'strict-origin-when-cross-origin')
-  c.header('Permissions-Policy', 'geolocation=(), microphone=(), camera=()')
-  // `NO_INDEX`: ask search engines to leave the app out. Never on a public site, which is not the
-  // app and usually wants to be found.
-  if (config?.NO_INDEX && !c.get('publicSiteCsp')) c.header('X-Robots-Tag', NO_INDEX_ROBOTS)
-  const devHtml = config?.APP_ENV === 'development' && !embeddable && isHtml(c.res)
-  c.header(
-    'Content-Security-Policy',
-    c.get('publicSiteCsp') ??
-      (embeddable
-        ? EMBEDDABLE_CONTENT_SECURITY_POLICY
-        : devHtml
-          ? DEVELOPMENT_HTML_CONTENT_SECURITY_POLICY
-          : CONTENT_SECURITY_POLICY)
-  )
-})
+  })
+}
+
+/** The security headers with the kit's policies alone: no app or unit sources. */
+export const securityHeaders = createSecurityHeaders()

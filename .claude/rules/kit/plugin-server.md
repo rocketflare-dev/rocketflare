@@ -210,6 +210,11 @@ Paths below are under `apps/web/src/`; the reference plugin's engine is
 - **Response headers**: `responseHeaders: { 'X-<Thing>': '…' }` on the plugin or domain, added to
   Worker responses that lack the name. The kit's security headers, cookies, caching and CORS
   names are refused at start; noindex is the app's `NO_INDEX`, not a plugin's job.
+- **CSP sources**: `cspSources: { scriptSrc: ['https://js.vendor.example'], frameSrc: […] }` on
+  the plugin or domain adds https origins to the kit's policy (`scriptSrc`, `styleSrc`, `imgSrc`,
+  `fontSrc`, `connectSrc`, `frameSrc`), page-wide. Origins only: a keyword (`'unsafe-inline'`, a
+  nonce, a hash), a wildcard, `data:`, `blob:`, `http:`, a path, or a source another unit or the
+  app names is refused at start (`docs/CONCEPTS.md` §3, "Security headers and the CSP").
 - **`knowledgeEntityTypes`** — a FIELD, not a barrel (still six): `EntityTypeRegistration`s
   from `@rocketflare/kit-sdk/knowledge`, `type` `<id>.<name>`, snake_case fact keys whose value schemas render as
   JSON schema (`z.iso.date()`, never `z.date()`), and optionally one of YOUR tables with

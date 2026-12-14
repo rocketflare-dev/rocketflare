@@ -17,7 +17,7 @@
  * (`../registry/`), which import nothing app-owned: one definition of each, and no copy to drift.
  * `import { type X } from` is NOT fine: eliding every specifier leaves an empty import clause, and
  * whether that survives as a bare side-effect import is the bundler's decision rather than ours.
- * `apps/web/tests/config/shared-imports.test.ts` checks all three spellings.
+ * `packages/kit-testkit/checks/config/shared-imports.test.ts` checks all three spellings.
  *
  * Everything a plugin keys is namespaced with its `id` (tables `<id>_*`, job types `<id>.x`,
  * subjects, prompt/agent/feature keys, query-key roots `<id>:…`, the API prefix `/api/<id>`), so

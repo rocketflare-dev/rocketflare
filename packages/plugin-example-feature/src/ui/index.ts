@@ -8,7 +8,7 @@
  * the plugin. So it wires things up and nothing else, and the only kit module it may import is
  * `@rocketflare/kit-sdk/ui-wiring` — the WIRING half
  * of the UI kit, which is types, two helpers and one hook. The COMPONENTS half is for a lazy PAGE,
- * which ships in its own chunk. The app's `tests/config/plugins.test.ts` reads this file's SOURCE
+ * which ships in its own chunk. The app's `packages/kit-testkit/checks/config/plugins.test.ts` reads this file's SOURCE
  * (and the assembly's) and enforces both rules.
  *
  * It names no page and no nav item: those are scaffold, attached by the UI assembly with

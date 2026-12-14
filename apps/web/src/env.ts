@@ -9,7 +9,7 @@
  * `tsconfig.json` includes all of `src/`, the eval kit's names it, and any program that includes
  * `worker-configuration.d.ts` reaches it through `src/worker.ts` (the generated file imports the
  * Worker entry, which imports `AppBindings` from here). A program that loads neither sees every
- * binding as `unknown`; `tests/config/bindings-registry.test.ts` fails if the web app's does.
+ * binding as `unknown`; the kit's own bindings-registry test fails if the web app's does.
  */
 
 declare global {

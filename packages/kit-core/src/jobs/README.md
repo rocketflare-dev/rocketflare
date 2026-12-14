@@ -76,7 +76,7 @@ job.
 - **Messages carry ids, not content** (enforced). A queue message is held by the platform outside
   the database's region (`docs/DEPLOY.md` § Data residency), so a payload holds ids, numbers,
   booleans, enums, times and identifiers of at most 200 characters. The gate
-  (`apps/web/tests/config/job-payloads.test.ts`) and `pnpm plugin check` walk every unit's payload
+  (`packages/kit-testkit/checks/config/job-payloads.test.ts`) and `pnpm plugin check` walk every unit's payload
   schemas (`@rocketflare/kit-tools/dev/job-payloads`) and refuse a string with no `max` or a longer
   one, `.email()` / `.url()`, `z.unknown()`, `z.any()`, `z.record()`, and a field named `html`,
   `body`, `content`, `text`, `subject`, `email`, `message` or `prompt` (`plugin check` warns

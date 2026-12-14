@@ -21,8 +21,8 @@
  * **This file is the driver seam** (`db/README.md`, "The driver seam"): the ONLY place the two
  * drivers differ. Every divergence is either normalised here — a raw result's shape (`rows()`,
  * `affected()`), a raw array's value (`ARRAY_PARSERS`), a driver error's code (`pgErrorCode()`) —
- * or banned outside it by `tests/config/driver-results.test.ts`, and `tests/driver/` proves the
- * result under both drivers in every gate.
+ * or banned outside it by `packages/kit-testkit/checks/config/driver-results.test.ts`, and the driver kit check
+ * (`packages/kit-testkit/checks/driver/`) proves the result under both drivers in every gate.
  *
  * **Instrumentation** (`options.instrument`, `DatabaseInstrumentation`): each driver's own client
  * is handed to the app's hook before drizzle wraps it — postgres.js, neon-http, the Neon `Pool` —

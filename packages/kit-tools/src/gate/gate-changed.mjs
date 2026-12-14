@@ -176,3 +176,32 @@ export function selectTests({ all, related, sources, changed, fsHelpers = [] }) 
   }
   return out
 }
+
+/** What `--changed` adds so biome takes a list of paths: none matched, or one it does not lint. */
+const CHANGED_LINT_FLAGS = ['--no-errors-on-unmatched', '--files-ignore-unknown=true']
+
+/**
+ * The lint step over `files`, from the root `package.json` `lint` script — the script the full
+ * gate's lint step runs (`pnpm lint`). The changed-files run takes that script's own flags, so it
+ * never holds a checkout to more (or less) than its full gate does: an app whose lint is
+ * `biome check .` is not failed on a warning here. `{ args }` (biome's arguments) when the script
+ * is one `biome check` over the tree (`.`) with flags alone; otherwise `{ full: reason }`, and the
+ * step runs `pnpm lint` whole, because a script this cannot read is the app's to define.
+ */
+export function changedLint(lintScript, files) {
+  const tokens = typeof lintScript === 'string' ? lintScript.trim().split(/\s+/) : []
+  const [bin, command, ...rest] = tokens
+  const readable =
+    /(^|\/)biome$/.test(bin ?? '') &&
+    command === 'check' &&
+    rest.every(t => t.startsWith('-') || t === '.' || t === './')
+  if (!readable) {
+    return {
+      full: `the lint script is not one \`biome check .\` with flags (${JSON.stringify(lintScript ?? null)})`,
+    }
+  }
+  const flags = rest.filter(t => t.startsWith('-'))
+  const name = flag => flag.split('=')[0]
+  const added = CHANGED_LINT_FLAGS.filter(f => !flags.some(g => name(g) === name(f)))
+  return { args: ['check', ...flags, ...added, ...files] }
+}

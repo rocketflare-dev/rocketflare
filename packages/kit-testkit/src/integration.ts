@@ -16,7 +16,7 @@
  * **It is registered in `tsconfig.json` and `vitest.config.ts` and DELIBERATELY NOT in
  * `vite.config.ts`.** A `src/` file that imports `@testkit` therefore fails the build rather than
  * shipping the harness — `@testing-library/react`, the seed fixtures, a Postgres client — into
- * somebody's browser bundle. `tests/config/testkit-alias.test.ts` pins all three halves of that,
+ * somebody's browser bundle. `packages/kit-testkit/checks/config/testkit-alias.test.ts` pins all three halves of that,
  * and scans `src/` directly, because a scan says which file is wrong where a failed build only says
  * that one is.
  */

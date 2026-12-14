@@ -210,7 +210,7 @@ describe('per-plugin tags (#181)', () => {
 describe('what failed', () => {
   const LOG = [
     '\u001b[31m FAIL \u001b[39m |api| src/plugins/x/tests/api/x.test.ts > x > isolates tenants 120ms',
-    ' FAIL  |config| tests/config/plugins.test.ts > plugins > registers',
+    ' FAIL  |config| packages/kit-testkit/checks/config/plugins.test.ts > plugins > registers',
     'apps/web/src/plugins/x/server.ts(12,3): error TS2322: Type string is not assignable',
     '✖ pnpm gate failed: typecheck, test',
   ].join('\n')
@@ -220,7 +220,7 @@ describe('what failed', () => {
       gateSteps: ['typecheck', 'test'],
       tests: [
         '|api| src/plugins/x/tests/api/x.test.ts > x > isolates tenants',
-        '|config| tests/config/plugins.test.ts > plugins > registers',
+        '|config| packages/kit-testkit/checks/config/plugins.test.ts > plugins > registers',
         'apps/web/src/plugins/x/server.ts TS2322',
       ],
     })

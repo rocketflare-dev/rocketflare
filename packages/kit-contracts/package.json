@@ -27,6 +27,7 @@
     "./ai/usage": "./src/ai/usage.ts",
     "./branding": "./src/branding.ts",
     "./budgets": "./src/budgets.ts",
+    "./checks": "./src/checks.ts",
     "./errors": "./src/errors.ts",
     "./files": "./src/files.ts",
     "./home": "./src/home.ts",

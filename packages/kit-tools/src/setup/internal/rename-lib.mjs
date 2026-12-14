@@ -79,7 +79,8 @@ export const KIT = Object.freeze({
    * (`rocketflare-agent`, never `rocketflare-agent-run`). Kit code that arrives as a package is
    * never translated into an app's names, so the names it runs under are the kit's:
    *
-   * - the two theme names (`THEMES` in `ThemeToggle.tsx`), which plugins' stylesheets name too;
+   * - the kit's two default theme names (`KIT_THEMES` in kit-ui's `kit-ui.tsx`, the scaffold's
+   *   `ui/themes.ts`), which plugins' stylesheets name too; an app renames its own by hand;
    * - the kit's name itself (`KIT_NAME`, `@rocketflare/shared/kit/name`): the OTLP scope, and the
    *   word no plugin id may contain;
    * - the HKDF label of signed OAuth/SAML state (`plugins/api/secrets.ts`);

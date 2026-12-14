@@ -11,8 +11,8 @@
  *
  * The suite derives every expectation from the matrix it is handed, so the same rules pass under
  * all four. That is what lets an app change its matrix and edit no kit test. This is the suite's
- * own proof, so it lives with the suite; an app runs it over its own matrix
- * (`apps/web/tests/api/roles-conformance.test.ts`).
+ * own proof, so it lives with the suite; every app runs it over its own matrix (the roles kit
+ * check, `checks/api/roles-conformance.test.ts`).
  */
 import { buildRoleContracts } from '@rocketflare/kit-contracts/registry/roles'
 import type { AppEnv } from '@rocketflare/kit-core/http/types'

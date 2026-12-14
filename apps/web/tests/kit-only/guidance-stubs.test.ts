@@ -37,3 +37,15 @@ describe('the kit’s CLAUDE.md stubs', () => {
     expect(root.split('\n').length).toBeLessThanOrEqual(8)
   })
 })
+
+describe('the guidance split, in the kit', () => {
+  it('has a KIT.md at the root and imports each one on line 1 of the CLAUDE.md beside it', () => {
+    const kits = tracked.filter(f => /(^|\/)KIT\.md$/.test(f))
+    expect(kits).toContain('KIT.md')
+    for (const kit of kits) {
+      const claude = path.posix.join(path.posix.dirname(kit), 'CLAUDE.md')
+      expect(tracked, `${kit} has no CLAUDE.md beside it, so it never loads`).toContain(claude)
+      expect(read(claude).split('\n')[0]?.trim(), `${claude} line 1`).toBe('@KIT.md')
+    }
+  })
+})

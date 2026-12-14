@@ -1,4 +1,4 @@
-/** Types for `contrast.mjs` (no `allowJs`); `apps/web/tests/ui/contrast.test.ts` typechecks against this. */
+/** Types for `contrast.mjs` (no `allowJs`); `packages/kit-testkit/checks/config/contrast.test.ts` typechecks against this. */
 export type Rgb = [number, number, number]
 export type ThemeKind = 'light' | 'dark'
 export interface Theme {
@@ -28,6 +28,7 @@ export function stripComments(css: string): string
 export function declarations(body: string): Record<string, string>
 export function themeKind(name: string | null | undefined): ThemeKind | null
 export function themeTokens(css: string): Record<ThemeKind, Theme>
+export function themeTokensByName(css: string, names: readonly string[]): Record<string, Theme>
 export function rgbToOklch(rgb: number[]): [number, number, number]
 export function oklchText(rgb: number[]): string
 export function parseColour(value: string): Rgb | null

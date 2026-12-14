@@ -147,7 +147,7 @@ describe('kit:verify over a plugin package', () => {
     const text = renderReport(report)
     expect(text).toContain(`plugin-orders (plugin orders ${PLUGIN_VERSION})`)
     expect(text).toContain(`edited    ${SERVER}`)
-    expect(text).toContain("The app's gate runs the tests of each package it edits: plugin-orders.")
+    expect(text).toContain('`pnpm test --kit plugin-orders` runs those of each package it edits')
   })
 
   it('catches a release manifest edited to match an edited file', () => {

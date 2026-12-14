@@ -5,7 +5,7 @@
  *
  * The public MOUNT that consumes them, and `features(tenantId)` on the background contexts, are
  * exercised through the reference plugin (`plugins/example-feature/tests/api`) — both need a flag,
- * and a core test must not borrow a plugin's — and the prefix rule by `tests/config/plugins.test.ts`.
+ * and a core test must not borrow a plugin's — and the prefix rule by `packages/kit-testkit/checks/config/plugins.test.ts`.
  */
 
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'

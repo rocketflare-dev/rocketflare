@@ -163,6 +163,10 @@ export const LAYOUT = Object.freeze({
         'one contract per app router, named like the router: the folder mirrors `apps/web/src/api/routes/` one for one, which is how a reader finds a route’s contract',
     },
     single: {},
+    added: {
+      'checks.ts':
+        "the shape of the app's inputs to the kit checks (`apps/web/src/kit-checks.ts`) and its `defineKitChecks`, public: the app's own file imports it, and it imports nothing so Node can load that file",
+    },
   },
 
   'kit-core': {
@@ -1038,6 +1042,8 @@ export const LAYOUT = Object.freeze({
         'creating what a deployment needs: Cloudflare resources and DNS, Neon, Resend, R2 uploads, tokens and secrets, the toml patches',
       seed: 'the seed library the app’s `apps/web/scripts/seed.ts` hands its database and units to: demo data, features, run events',
       dev: 'local development: the tunnel and cloudflared, the agent replay and the tool egress report the app’s entries call, the ids-only check over job payloads',
+      checks:
+        'the source scanners the kit checks run over a checkout (`packages/kit-testkit/checks/config/`): each returns findings, and its rules are tested here over fixtures',
     },
     rules: [
       ...libRules(
@@ -1180,10 +1186,22 @@ export const LAYOUT = Object.freeze({
     large: {
       upgrade:
         'one family over one record: verify and upgrade both read the release manifest and the lock, and the upgrader runs from a fetched release by relative imports alone, so a split would make every module import across it',
+      repository:
+        'one module per question about the checkout (git, paths, JSON and YAML as the kit writes them, the kit files, the source roots, the module exports, the kit/app switch), each beside its hand-written types',
       gate: 'one module per step of `pnpm gate` and `pnpm test` (the changed files, the tiers, the plan, the locks, the records, the per-checkout test database and its history): a reader finds a step by its name, and the internal ones are kit-internal so the test kit may import them',
     },
     single: {},
     added: {
+      'checks/node-apis.ts':
+        'the Node API scanner: no `process.env` or Node-only module in code the Worker or the browser runs; the `node-apis` kit check reads it',
+      'checks/driver-results.ts':
+        'the driver seam scanner: raw results, error codes and session state read only in driver-agnostic ways; the `driver-results` kit check reads it',
+      'checks/unscoped.ts':
+        'the unscoped-query scanner and the kit’s allow-list: no tenant-table query in a function that never names a tenant; the `unscoped-allowlist` kit check reads it',
+      'checks/shared-imports.ts':
+        'the contracts-imports scanner: what `packages/shared` and the kit’s contracts package import and reach, one factory over a checkout; the `shared-imports` kit check and the kit-only rules test read it',
+      'checks/instance-checks.ts':
+        'the instance-check scanner and the kit’s gates: a name-only CASL check on a conditional pair is a listed gate; the `instance-checks` kit check reads it',
       'dev/job-payloads.ts':
         'the ids-only rule over every job payload schema (#389): the app gate test and `plugin check` read it',
       'plugins/internal/kit-names.mjs':
@@ -1195,9 +1213,15 @@ export const LAYOUT = Object.freeze({
       'setup/dev-worker.mjs':
         'the `@cloudflare/vite-plugin` options `apps/web/vite.config.ts` runs the Worker in, in dev and in the build, and the dev middleware serving a plugin’s own build; public: the app’s vite config imports it',
       'setup/dev-worker.d.mts': 'with its module',
+      'design/theme-list.mjs':
+        'writes the app’s theme list onto `index.html`’s `<html>` at build, where the no-flash script reads it (the `createKitUi({ themes })` seam); public: the app’s vite config imports it',
+      'design/theme-list.d.mts': 'with its module',
       'gate/test-tiers.mjs':
         'which kit packages’ tests a checkout collects (every one in the kit, the ones asked for in an app), public: the app’s vitest configs ask it',
       'gate/test-tiers.d.mts': 'with its module',
+      'repository/kit-repository.mjs':
+        'the one kit/app switch (`isKitRepository`) and the severity a check takes on each side of it (`checkSeverity`); public: the test kit’s checks ask it, as kit-tools’ commands and the kit’s scripts do',
+      'repository/kit-repository.d.mts': 'with its module',
       'gate/test-lock.mjs':
         'the machine-wide test-server lock `pnpm test` and `ci:local` take, so one heavy run uses the shared test servers at a time; private: kit-tools’ commands and the kit’s scripts take it',
       'gate/test-lock.d.mts': 'with its module',
@@ -1213,6 +1237,9 @@ export const LAYOUT = Object.freeze({
       'upgrade/release-manifest.mjs':
         'the release manifest and the lock file: the hash rule, which files count, the two formats, read and written',
       'upgrade/release-manifest.d.mts': 'with its module',
+      'upgrade/moved-tests.mjs':
+        'the tests kit 1.6 took out of an app’s scaffold, each with where it went: the upgrade’s why for a deleted or kept copy, and a kept copy’s own exemptions carried into `kit-checks.ts`',
+      'upgrade/moved-tests.d.mts': 'with its module',
       'upgrade/unified-diff.mjs':
         'writes a unified diff of one file and a patch of several, as git does, for the upgrade’s and the plugin tooling’s reports',
       'upgrade/unified-diff.d.mts': 'with its module',
@@ -1233,6 +1260,9 @@ export const LAYOUT = Object.freeze({
       'upgrade/package-merge.mjs':
         'the one rule for a release’s package files in an app that edited them, `kit:upgrade`’s and `plugin upgrade`’s: untouched replaced, edited merged three ways, a conflict held in the lock',
       'upgrade/package-merge.d.mts': 'with its module',
+      'upgrade/anchored-edits.mjs':
+        'the porting-note steps `kit:upgrade` makes itself in a file it leaves to the app (a toml, `src/kit.ts`), each where its anchor lines are still the kit’s',
+      'upgrade/anchored-edits.d.mts': 'with its module',
       'upgrade/destructive-sql.mjs':
         'the allow-list check of a generated migration: every statement that is not plainly additive, named; `kit:upgrade` runs it over what `drizzle-kit generate` wrote, the replant over its own',
       'upgrade/destructive-sql.d.mts': 'with its module',
@@ -1367,8 +1397,29 @@ export const LAYOUT = Object.freeze({
         'the closed agent-key type the kit’s own type tests assert against, in three packages: kit-internal, where it was an app test helper',
       'file-roles.ts':
         'the one role-matrix swap a test file runs under (the package default and the per-file forms) and the kit’s default matrix, read from kit-core: private, reached through `fixtures/roles` and its setup file',
+      'setup/app-vitest.config.ts':
+        'the vitest config `pnpm test` runs: the app’s own, with every kit check its projects leave out added to the project of its kind, so the always tier never rests on a line of the app’s config; private, named by path from kit-tools’ test plan',
       'setup/kit-roles.ts':
         'the per-file setup that runs every kit package test under the kit’s default role matrix by rule, named last in each web project’s setup files',
+      'fixtures/kit-checks.ts':
+        "the app's inputs to the kit checks as a check reads them (`kitChecks()`, an input's entries, the ones that excused nothing), public beside the other fixtures",
+      'fixtures/tool-app.ts':
+        'the app as the tool reports read it (units, contracts, config, the agents its agents unit carries), for the tool checks (`checks/config/`): private, beside the fixtures',
+      'conformance/database-host.ts':
+        'the database the driver checks (`checks/driver/`) hand the driver suites, read from the app through the test kit: private, beside the suites',
+      'conformance/platform-app.ts':
+        "the platform suites over an app's own platform (`checks/platform/`), from the implementations its test-app hands in: private, beside the suites",
+      // The api checks (`checks/api/`): their suites and hosts, read from the app through the test kit.
+      'conformance/rls-coverage.ts':
+        "row-level security coverage over the app's database, the rls-coverage check's body: private, beside the suites",
+      'conformance/schema-invariants.ts':
+        "the schema invariants over the app's database (sign-in uniques and tenant cascade fail; timestamptz and uuid fail on kit tables, warn on the app's), the schema-invariants check's body: private",
+      'conformance/agent-recordings.ts':
+        "the agents' version check over the app's recorded runs, the agent-recordings check's body: private",
+      'conformance/roles-host.ts':
+        'the roles suite’s implementation over the app as composed, which the roles check hands it: private, where it was an app test helper',
+      'conformance/routes/app-host.ts':
+        'the route host the route conformance check hands every route suite (the app’s routes, seeds and fixtures): private, where it was the app’s test file',
       'conformance/waivers.ts':
         'waiving one conformance case an app changed on purpose: the waiver’s shape, its checks (a real reason, never a security case) and the stale-waiver failure',
       'conformance/routes/cases.ts':

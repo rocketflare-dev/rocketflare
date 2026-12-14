@@ -2,16 +2,24 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import ThemeToggle, { getInitialTheme, THEMES } from '../../src/components/shell/ThemeToggle'
+import ThemeToggle, { initialTheme } from '../../src/components/shell/ThemeToggle'
+import { KIT_THEMES } from '../../src/kit-ui'
 
 /**
- * A saved theme the app no longer ships (an app renamed before the theme names were fixed saved
- * `<slug>-light` / `<slug>-dark`) falls back to the OS preference once, and the fixed name is
+ * A saved theme the app no longer ships (a renamed theme, or a name an app saved before it
+ * changed its list) falls back to the OS preference once, and a listed name is
  * saved from then on. Two halves agree on it: `theme-init.js` sets `data-theme` before the first
  * paint, and `ThemeToggle` starts from the same answer, so React never repaints a different
  * theme over the script's (no flash), then saves it.
  */
-const [LIGHT, DARK] = THEMES
+const THEMES = KIT_THEMES.map(t => t.name)
+const [LIGHT, DARK] = THEMES as [string, string]
+const getInitialTheme = () =>
+  initialTheme(
+    KIT_THEMES,
+    localStorage.getItem('theme'),
+    window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false
+  )
 const THEME_INIT = readFileSync(
   path.resolve(__dirname, '../../../../apps/web/src/ui/public/assets/theme-init.js'),
   'utf8'
@@ -32,14 +40,21 @@ function prefersDark(dark: boolean) {
   })
 }
 
-/** What the page does before any module loads: the HTML's default, then the classic script. */
+/**
+ * What the page does before any module loads: `<html>` as the build writes it (`applyThemeList`:
+ * the default, every name, the dark one), then the classic script.
+ */
 function loadPage() {
   document.documentElement.setAttribute('data-theme', LIGHT)
+  document.documentElement.setAttribute('data-themes', THEMES.join(' '))
+  document.documentElement.setAttribute('data-theme-dark', DARK)
   new Function(THEME_INIT)()
   return document.documentElement.getAttribute('data-theme')
 }
 
 afterEach(() => {
+  document.documentElement.removeAttribute('data-themes')
+  document.documentElement.removeAttribute('data-theme-dark')
   if (original) Object.defineProperty(window, 'matchMedia', original)
   else delete (window as { matchMedia?: unknown }).matchMedia
   document.documentElement.removeAttribute('data-theme')
@@ -72,22 +87,22 @@ describe('a saved theme name the app no longer ships', () => {
           held.map(() => os).concat(os)
         )
 
-        // The fixed name replaces the old one as soon as the toggle mounts…
+        // The listed name replaces the old one as soon as the toggle mounts…
         expect(localStorage.getItem('theme')).toBe(os)
 
-        // …and a toggle saves the other fixed name.
+        // …and a toggle saves the other listed name.
         const other = os === LIGHT ? DARK : LIGHT
         fireEvent.click(screen.getByRole('button'))
         expect(document.documentElement.getAttribute('data-theme')).toBe(other)
         expect(localStorage.getItem('theme')).toBe(other)
 
-        // The next load takes the saved fixed name over the OS preference.
+        // The next load takes the saved listed name over the OS preference.
         expect(loadPage()).toBe(other)
       })
     }
   }
 
-  it('a saved fixed name wins over the OS preference in both halves', () => {
+  it('a saved listed name wins over the OS preference in both halves', () => {
     for (const saved of THEMES) {
       for (const dark of [false, true]) {
         localStorage.setItem('theme', saved)

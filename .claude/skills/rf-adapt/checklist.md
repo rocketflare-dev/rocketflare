@@ -19,7 +19,7 @@ literal in `apps/cli/src/cli.ts`: `bin` `<slug>` (also the `package.json` `bin` 
 ```
 grep -n "slug:" apps/web/src/brand.ts
 grep -n "bin:\|envPrefix:\|configDir:\|apiKeyPrefix:" apps/cli/src/cli.ts
-pnpm web test:config tests/config/runtime-names.test.ts
+pnpm web test:config packages/kit-testkit/checks/config/runtime-names.test.ts
 ```
 Expect the values above and a green test (it also checks both tomls' queue names against the slug).
 
@@ -86,7 +86,7 @@ grep -n "^name = \|queue = \|bucket_name = \|^name = \"" apps/web/wrangler.toml 
 grep -n "slug:" apps/web/src/brand.ts
 pnpm web test:config
 ```
-Expect the names above and a green `tests/config/wrangler-parity.test.ts`.
+Expect the names above and a green `packages/kit-testkit/checks/config/wrangler-parity.test.ts`.
 
 **What to change.** Nothing unless the test fails; it names the key that drifted. Cloudflare
 resources are created later (`SETUP.md` Part 3), with these names.
@@ -109,7 +109,7 @@ grep -n "color-primary\|rail-surface\|series-1\|flare" apps/web/src/shared/theme
 pnpm web test:ui
 ```
 Expect the new hue as each literal's third number (the flare unchanged), and
-`tests/ui/contrast.test.ts` green (WCAG AA: text 4.5:1, controls, focus ring and chart series 3:1).
+`packages/kit-testkit/checks/config/contrast.test.ts` green (WCAG AA: text 4.5:1, controls, focus ring and chart series 3:1).
 
 **From the design.** If `docs/design/brand.css` exists (the `rf-design` style step, signed off),
 apply it instead of asking: `pnpm design:docs --apply-brand` writes each property into whichever of

@@ -117,7 +117,7 @@ export const RLS_REVOKED_TABLES = [
 
 /**
  * Deliberately NOT policied — every exclusion is a decision recorded here rather than hidden
- * by omission. `tests/api/rls-coverage.test.ts` asserts the unpolicied set in the live catalog
+ * by omission. The rls-coverage kit check asserts the unpolicied set in the live catalog
  * equals exactly this list, and that none of these tables has a `tenant_id` column (one that did
  * would need a policy). Add a table here only with a reason.
  *
@@ -139,7 +139,7 @@ export const RLS_EXCLUDED_TABLES = [
 
 /**
  * An installed plugin declares ITS unpolicied tables through `ServerPlugin.rlsExcludedTables`,
- * and `tests/api/rls-coverage.test.ts` unions the two — deliberately NOT here. This module
+ * and the rls-coverage kit check (`packages/kit-testkit/src/conformance/rls-coverage.ts`) unions the two — deliberately NOT here. This module
  * is imported by every schema file and by `drizzle.config.ts`; reading the server barrel from it
  * would close the cycle `rls.ts → plugins/server.ts → <plugin>/index.ts → db/schema → rls.ts`, and
  * the list above is built at module scope, so the loser of that race reads `undefined`. The list

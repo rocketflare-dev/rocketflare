@@ -40,6 +40,7 @@ import {
 } from 'node:fs'
 import path from 'node:path'
 import { formatJson } from '../repository/json-format.mjs'
+import { isKitRepository } from '../repository/kit-repository.mjs'
 import { destructiveStatements, reviewStatements } from './destructive-sql.mjs'
 import { compareVersions, UPGRADE_ROOT_ENV, VERSION_RE } from './internal/upgrade-lib.mjs'
 import {
@@ -76,6 +77,7 @@ import {
 } from './release-tree.mjs'
 import { MIGRATIONS_DIR, planItems, planUpgrade, writeProblem } from './upgrade-plan.mjs'
 import {
+  lineCountGroups,
   RUNS_CODE_HEADING,
   RUNS_CODE_INTRO,
   runsCodeLines,
@@ -326,7 +328,7 @@ export function runUpgrade(options) {
   if (!kitManifest) return refuse(`${KIT_MANIFEST} is missing or unreadable at ${root}`)
   const unreadable = kitManifestProblem(kitManifest)
   if (unreadable) return refuse(unreadable)
-  if (kitManifest.app == null) {
+  if (isKitRepository(kitManifest)) {
     return refuse(
       'this is the kit repository (`.rocketflare.json` `app` is null): it has no release to upgrade from'
     )
@@ -621,6 +623,10 @@ export function summaryLines(plan) {
     `  packages: ${n(p.swapped, 'changed')}, ${n(p.added, 'added')}, ${n(p.removed, 'removed')}; files: ${n(p.merged ?? [], 'merged with the app’s edits')}, ${n(p.held ?? [], 'held (conflict)')}`,
     `  scaffold: ${n(s.replaced, 'replaced')}, ${n(s.added, 'added')}, ${n(s.removed, 'removed')}; left alone: ${n(s.changedByApp, 'changed by the app')}, ${n(s.ownSinceBirth, "the app's own since birth")}, ${n(s.deletedByApp, 'deleted by the app')}, ${n(s.appFileThere, 'new where the app has a file')}, ${n(s.skippedSurface, 'of removed parts')}`,
     `  porting notes: ${plan.notes.length}${plan.notes.some(x => x.manual) ? ' (steps for a person)' : ''}; files to write: ${plan.writes.length}`,
+    ...lineCountGroups(p.lineCountOnly ?? []).map(
+      ([why, paths]) =>
+        `  warning: ${paths.length} merged package file${paths.length === 1 ? '' : 's'} checked for a name placed twice by line count only: ${why} (report: Kit packages)`
+    ),
     ...((plan.plugins ?? []).length
       ? [
           `  plugins (never written): ${(plan.plugins ?? []).map(x => `${x.id} ${x.status}`).join(', ')}`,

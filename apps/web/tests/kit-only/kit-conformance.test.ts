@@ -49,7 +49,9 @@ describe('the conformance rule over this checkout', () => {
     for (const s of suites) {
       expect(s.file).toBe('packages/kit-testkit/src/conformance/database.ts')
       expect(s.runBy.length).toBeGreaterThan(0)
-      for (const f of s.runBy) expect(f).toMatch(/^apps\/web\/tests\/driver\/.+\.test\.ts$/)
+      for (const f of s.runBy) {
+        expect(f).toMatch(/^packages\/kit-testkit\/checks\/driver\/.+\.test\.ts$/)
+      }
     }
   })
 

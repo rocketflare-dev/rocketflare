@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { latencyFactor } from '../../src/setup/latency'
+import { latencyFactor, SCAN_BASE_MS, SCAN_PER_FILE_MS, scanTimeout } from '../../src/setup/latency'
 
 describe('latencyFactor: the one scale on every vitest time limit', () => {
   it('follows the target: 1 under postgres, 4 under neon, 12 on a gate branch', () => {
@@ -35,5 +35,27 @@ describe('latencyFactor: the one scale on every vitest time limit', () => {
     for (const bad of ['fast', '0', '-2', 'Infinity', 'NaN']) {
       expect(() => latencyFactor({ TEST_LATENCY_FACTOR: bad })).toThrow(/TEST_LATENCY_FACTOR/)
     }
+  })
+})
+
+describe('scanTimeout: a whole-tree scan’s limit grows with what it reads', () => {
+  it('is a fixed part plus a part per file, so a larger app gets more time', () => {
+    expect(scanTimeout(0, {})).toBe(SCAN_BASE_MS)
+    expect(scanTimeout(1_000, {})).toBe(SCAN_BASE_MS + 1_000 * SCAN_PER_FILE_MS)
+    expect(scanTimeout(10_000, {})).toBeGreaterThan(scanTimeout(1_000, {}))
+  })
+
+  it('scales with the latency factor, TEST_LATENCY_FACTOR included', () => {
+    expect(scanTimeout(1_000, { TEST_LATENCY_FACTOR: '3' })).toBe(3 * scanTimeout(1_000, {}))
+    expect(scanTimeout(1_000, { DATABASE_DRIVER: 'neon' })).toBe(4 * scanTimeout(1_000, {}))
+  })
+
+  it('stays tight for the kit: a scan of ~1 100 files has well under the 20 s process limit', () => {
+    expect(scanTimeout(1_100, {})).toBeLessThan(20_000)
+  })
+
+  it('takes its own parts, and never a negative count', () => {
+    expect(scanTimeout(100, {}, { base: 1_000, perFile: 1 })).toBe(1_100)
+    expect(scanTimeout(-5, {})).toBe(SCAN_BASE_MS)
   })
 })

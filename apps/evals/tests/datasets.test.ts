@@ -12,10 +12,8 @@ describe('datasets', () => {
     .filter(f => f.endsWith('.jsonl'))
     .map(f => f.replace(/\.jsonl$/, ''))
 
-  it('ships the knowledge-chat starter dataset (each example agent ships its own beside it)', () => {
-    expect(names).toContain('knowledge-chat')
-  })
-
+  // That the kit ships its starter datasets is the kit's fact, pinned kit-only
+  // (`apps/web/tests/kit-only/eval-datasets.test.ts`): an app replaces or removes them.
   for (const name of names) {
     it(`${name}.jsonl parses, and every case says what "good" means`, () => {
       const cases = loadDataset(name)

@@ -32,7 +32,7 @@
  *   subject on one line (the caller's job: `sendEmail` makes it so before any sender); a quoted
  *   display name (`"Acme" <a@x>`) kept verbatim.
  *
- * Cloudflare details (`tests/config/platform-mailer-conformance.test.ts`, "Cloudflare: …"): the
+ * Cloudflare details (the kit's `tests/kit-only/platform/platform-mailer-conformance.test.ts`, "Cloudflare: …"): the
  * member is `null` without the `EMAIL` binding; the binding receives the sender as
  * `{ name, email }` or a bare string, and its `messageId` is the answer's `id`.
  */

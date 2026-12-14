@@ -11,7 +11,7 @@
  * The app replaces the frame with `brand.AuthFrame` (`ui/brand/`): every public page renders
  * through `AuthCard`, so one component restyles them all, and the pages stay the kit's. A
  * replacement may draw `KitAuthFrame` inside its own. `brand.authHeaderTagline` puts the tagline
- * beside the name in the kit frame's header.
+ * beside the name in the kit frame's header, and `brand.AuthBrand` draws the mark and name there.
  */
 import { ShieldCheckIcon } from '@heroicons/react/24/outline'
 import type { ReactNode } from 'react'
@@ -80,15 +80,21 @@ export function KitAuthFrame({ children, width = 'md', footer, split = false }: 
 /** The mark and the name, and the tagline beside them when the brand asks for it. */
 function BrandHeading({ name, size }: { name: string; size: 'split' | 'card' }) {
   const { tagline } = useAppInfo()
-  const { authHeaderTagline } = useBrand()
+  const { authHeaderTagline, AuthBrand } = useBrand()
   return (
     <span className="flex min-w-0 items-center gap-2.5">
-      <LogoMark />
-      <span
-        className={`shrink-0 font-semibold tracking-tight ${size === 'split' ? 'text-[15px]' : 'text-sm'}`}
-      >
-        {name}
-      </span>
+      {AuthBrand ? (
+        <AuthBrand name={name} size={size} />
+      ) : (
+        <>
+          <LogoMark />
+          <span
+            className={`shrink-0 font-semibold tracking-tight ${size === 'split' ? 'text-[15px]' : 'text-sm'}`}
+          >
+            {name}
+          </span>
+        </>
+      )}
       {authHeaderTagline && tagline && (
         <span
           data-testid="auth-header-tagline"

@@ -119,6 +119,39 @@ export const ACTOR_EXEMPT = Object.freeze([
     reason: 'as `notify`: messages to people, the act recorded by the caller’s own row',
   }),
   Object.freeze({
+    file: 'kit-core/notifications/notifications',
+    name: 'rewordNotificationsByData',
+    kind: 'by-design',
+    reason:
+      'as `notify`: it rewrites the words of messages to people, which have no actor columns; the act that half-settled them is recorded by the caller’s own row',
+  }),
+  Object.freeze({
+    file: 'kit-ai/knowledge/documents/documents',
+    name: 'listSourceDocuments',
+    kind: 'read-only',
+    reason:
+      'a read under the caller’s `AccessScope` (tenant, user, groups, units), which is the reader: nothing is written, so there is no act to attribute',
+  }),
+  Object.freeze({
+    file: 'kit-ai/knowledge/documents/documents',
+    name: 'readDocumentText',
+    kind: 'read-only',
+    reason: 'as `listSourceDocuments`: windows read under the caller’s `AccessScope`',
+  }),
+  Object.freeze({
+    file: 'kit-sdk/knowledge',
+    name: 'listKnowledgeDocuments',
+    kind: 'read-only',
+    reason:
+      'the plugin entry of `listSourceDocuments`, read under `ctx.scope`; released in 1.4.0 taking `{ db, scope }`, so a required actor would break its callers for a read that records nothing',
+  }),
+  Object.freeze({
+    file: 'kit-sdk/knowledge',
+    name: 'readKnowledgeDocumentText',
+    kind: 'read-only',
+    reason: 'as `listKnowledgeDocuments`: the plugin entry of `readDocumentText`',
+  }),
+  Object.freeze({
     file: 'kit-ai/spend/usage',
     name: 'recordUsage',
     kind: 'by-design',

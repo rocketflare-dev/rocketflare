@@ -353,9 +353,9 @@
   },
   {
     "from": "apps/web/tests/api/agent-recordings.test.ts",
-    "to": "apps/web/tests/api/agent-recordings.test.ts",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "packages/kit-testkit/checks/api/agent-recordings.test.ts",
+    "home": "kit-testkit",
+    "kind": "conformance",
     "rule": "named",
     "reason": "the app's recorded runs replay under its agents"
   },
@@ -953,11 +953,19 @@
   },
   {
     "from": "apps/web/tests/api/health.test.ts",
-    "to": "apps/web/tests/api/health.test.ts",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "packages/kit-core/tests/api/http-envelope.test.ts",
+    "home": "kit-core",
+    "kind": "host",
     "rule": "named",
-    "reason": "the app's assembly: health, CORS and cookies as the app mounts them"
+    "reason": "kit-core's HTTP shell: health, the 404 envelope, CSRF, CORS and the body limit"
+  },
+  {
+    "from": "apps/web/tests/api/health.test.ts",
+    "to": "packages/kit-testkit/checks/api/api-prefixes.test.ts",
+    "home": "kit-testkit",
+    "kind": "conformance",
+    "rule": "split",
+    "reason": "the kit-check half, split off: every prefix the composed units own answers an envelope"
   },
   {
     "from": "apps/web/tests/api/home-spend.test.ts",
@@ -993,9 +1001,9 @@
   },
   {
     "from": "apps/web/tests/api/inventory-public-functions.test.ts",
-    "to": "apps/web/tests/api/inventory-public-functions.test.ts",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/api/inventory-public-functions.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "named",
     "reason": "the app's `units/public-functions.json`"
   },
@@ -1176,6 +1184,14 @@
     "reason": "its highest kit import, kit-ai"
   },
   {
+    "from": "apps/web/tests/api/lazy-mount.test.ts",
+    "to": "apps/web/tests/kit-only/api/lazy-mount.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "named",
+    "reason": "the example-feature plugin's lazy mount in the kit's app"
+  },
+  {
     "from": "apps/web/tests/api/mcp-admin-rules.test.ts",
     "to": "packages/kit-mcp/tests/api/mcp-admin-rules.test.ts",
     "home": "kit-mcp",
@@ -1230,6 +1246,14 @@
     "kind": "host",
     "rule": "named",
     "reason": "members"
+  },
+  {
+    "from": "apps/web/tests/api/mount-middleware-once.test.ts",
+    "to": "packages/kit-testkit/checks/api/middleware-once.test.ts",
+    "home": "kit-testkit",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "every middleware the app registers runs once per request"
   },
   {
     "from": "apps/web/tests/api/neon-pool-errors.test.ts",
@@ -1393,8 +1417,8 @@
   },
   {
     "from": "apps/web/tests/api/rls-coverage.test.ts",
-    "to": "apps/web/tests/api/rls-coverage.test.ts",
-    "home": "app",
+    "to": "packages/kit-testkit/checks/api/rls-coverage.test.ts",
+    "home": "kit-testkit",
     "kind": "conformance",
     "rule": "named",
     "reason": "every tenant table of the composed schema has its policy"
@@ -1465,8 +1489,8 @@
   },
   {
     "from": "apps/web/tests/api/roles-conformance.test.ts",
-    "to": "apps/web/tests/api/roles-conformance.test.ts",
-    "home": "app",
+    "to": "packages/kit-testkit/checks/api/roles-conformance.test.ts",
+    "home": "kit-testkit",
     "kind": "conformance",
     "rule": "named",
     "reason": "runs the roles suite over the composed matrix"
@@ -1497,8 +1521,8 @@
   },
   {
     "from": "apps/web/tests/api/route-conformance.test.ts",
-    "to": "apps/web/tests/api/route-conformance.test.ts",
-    "home": "app",
+    "to": "packages/kit-testkit/checks/api/route-conformance.test.ts",
+    "home": "kit-testkit",
     "kind": "conformance",
     "rule": "named",
     "reason": "runs the route suites over the composed routes"
@@ -1545,33 +1569,33 @@
   },
   {
     "from": "apps/web/tests/api/schema-invariants.test.ts",
-    "to": "apps/web/tests/api/schema-invariants.test.ts",
-    "home": "app",
+    "to": "packages/kit-testkit/checks/api/schema-invariants.test.ts",
+    "home": "kit-testkit",
     "kind": "conformance",
     "rule": "named",
     "reason": "the composed schema's migrations keep the invariants"
   },
   {
     "from": "apps/web/tests/api/schema-relations-chat.test.ts",
-    "to": "apps/web/tests/api/schema-relations-chat.test.ts",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/api/schema-relations-chat.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "named",
     "reason": "the shell's relations for chat; leaves with feature-chat"
   },
   {
     "from": "apps/web/tests/api/schema-relations-knowledge.test.ts",
-    "to": "apps/web/tests/api/schema-relations-knowledge.test.ts",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/api/schema-relations-knowledge.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "named",
     "reason": "the shell's relations for knowledge; leaves with feature-knowledge"
   },
   {
     "from": "apps/web/tests/api/schema-relations.test.ts",
-    "to": "apps/web/tests/api/schema-relations.test.ts",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/api/schema-relations.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "named",
     "reason": "the shell's `relations.ts` spreading the packages' parts"
   },
@@ -1953,9 +1977,9 @@
   },
   {
     "from": "apps/web/tests/api/spa-catch-all.test.ts",
-    "to": "apps/web/tests/api/spa-catch-all.test.ts",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/api/spa-catch-all.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "named",
     "reason": "the app's asset catch-all"
   },
@@ -2033,11 +2057,11 @@
   },
   {
     "from": "apps/web/tests/api/units-hooks-conformance.test.ts",
-    "to": "apps/web/tests/api/units-hooks-conformance.test.ts",
-    "home": "app",
-    "kind": "conformance",
+    "to": "packages/kit-testkit/tests/api/units-hooks-conformance.test.ts",
+    "home": "kit-testkit",
+    "kind": "host",
     "rule": "named",
-    "reason": "runs the hooks suite over the composed units"
+    "reason": "the kit's dispatchers call the units' hooks (the test kit's own test)"
   },
   {
     "from": "apps/web/tests/api/units-hooks-order.test.ts",
@@ -2113,9 +2137,9 @@
   },
   {
     "from": "apps/web/tests/config/agent-directory.test.ts",
-    "to": "apps/web/tests/config/agent-directory.test.ts",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/config/agent-directory.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "named",
     "reason": "the app's agent registry and who imports it"
   },
@@ -2169,9 +2193,9 @@
   },
   {
     "from": "apps/web/tests/config/agent-replay-script.test.ts",
-    "to": "apps/web/tests/config/agent-replay-script.test.ts",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/config/agent-replay-script.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "named",
     "reason": "the app's `scripts/agent-replay.ts` entry"
   },
@@ -2201,9 +2225,9 @@
   },
   {
     "from": "apps/web/tests/config/bindings-registry.test.ts",
-    "to": "apps/web/tests/config/bindings-registry.test.ts",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/config/bindings-registry.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "named",
     "reason": "the app's `src/env.ts` registering its bindings"
   },
@@ -2313,9 +2337,9 @@
   },
   {
     "from": "apps/web/tests/config/driver-conformance.test.ts",
-    "to": "apps/web/tests/config/driver-conformance.test.ts",
-    "home": "app",
-    "kind": "conformance",
+    "to": "apps/web/tests/kit-only/driver-conformance.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "named",
     "reason": "the driver suite stays a conformance suite"
   },
@@ -2329,11 +2353,19 @@
   },
   {
     "from": "apps/web/tests/config/driver-results.test.ts",
-    "to": "apps/web/tests/config/driver-results.test.ts",
-    "home": "app",
-    "kind": "conformance",
+    "to": "packages/kit-testkit/checks/config/driver-results.test.ts",
+    "home": "kit-testkit",
+    "kind": "unit",
+    "rule": "always",
+    "reason": "a kit check (the always tier)"
+  },
+  {
+    "from": "apps/web/tests/config/driver-results.test.ts",
+    "to": "packages/kit-tools/tests/config/driver-results.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
     "rule": "named",
-    "reason": "raw results only through rows()/affected(), over every source root"
+    "reason": "the driver-seam scanner"
   },
   {
     "from": "apps/web/tests/config/egress-guard.test.ts",
@@ -2377,17 +2409,17 @@
   },
   {
     "from": "apps/web/tests/config/global-scope.test.ts",
-    "to": "apps/web/tests/config/global-scope.test.ts",
-    "home": "app",
-    "kind": "conformance",
-    "rule": "named",
-    "reason": "the Worker loads without a global-scope operation"
+    "to": "packages/kit-testkit/checks/config/global-scope.test.ts",
+    "home": "kit-testkit",
+    "kind": "unit",
+    "rule": "always",
+    "reason": "a kit check (the always tier)"
   },
   {
     "from": "apps/web/tests/config/guidance-split.test.ts",
-    "to": "apps/web/tests/config/guidance-split.test.ts",
-    "home": "app",
-    "kind": "conformance",
+    "to": "apps/web/tests/kit-only/config/guidance-split.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "named",
     "reason": "the app's guidance files are split as the guard expects"
   },
@@ -2409,19 +2441,27 @@
   },
   {
     "from": "apps/web/tests/config/instance-checks.test.ts",
-    "to": "apps/web/tests/config/instance-checks.test.ts",
-    "home": "app",
-    "kind": "conformance",
+    "to": "packages/kit-testkit/checks/config/instance-checks.test.ts",
+    "home": "kit-testkit",
+    "kind": "unit",
+    "rule": "always",
+    "reason": "a kit check (the always tier)"
+  },
+  {
+    "from": "apps/web/tests/config/instance-checks.test.ts",
+    "to": "packages/kit-tools/tests/config/instance-checks.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
     "rule": "named",
-    "reason": "no name-only CASL check, over every source root"
+    "reason": "the instance-check scanner"
   },
   {
     "from": "apps/web/tests/config/isolation-contract.test.ts",
-    "to": "apps/web/tests/config/isolation-contract.test.ts",
-    "home": "app",
-    "kind": "conformance",
-    "rule": "named",
-    "reason": "every test file that mocks a module is isolated"
+    "to": "packages/kit-testkit/checks/config/isolation-contract.test.ts",
+    "home": "kit-testkit",
+    "kind": "unit",
+    "rule": "always",
+    "reason": "a kit check (the always tier)"
   },
   {
     "from": "apps/web/tests/config/jobs-dispatch.test.ts",
@@ -2577,11 +2617,19 @@
   },
   {
     "from": "apps/web/tests/config/node-apis.test.ts",
-    "to": "apps/web/tests/config/node-apis.test.ts",
-    "home": "app",
-    "kind": "conformance",
+    "to": "packages/kit-testkit/checks/config/node-apis.test.ts",
+    "home": "kit-testkit",
+    "kind": "unit",
+    "rule": "always",
+    "reason": "a kit check (the always tier)"
+  },
+  {
+    "from": "apps/web/tests/config/node-apis.test.ts",
+    "to": "packages/kit-tools/tests/config/node-apis.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
     "rule": "named",
-    "reason": "no process.env or Node-only API in Worker or browser code"
+    "reason": "the Node-API scanner"
   },
   {
     "from": "apps/web/tests/config/observability.test.ts",
@@ -2625,9 +2673,9 @@
   },
   {
     "from": "apps/web/tests/config/platform-ai-conformance.test.ts",
-    "to": "apps/web/tests/config/platform-ai-conformance.test.ts",
-    "home": "app",
-    "kind": "conformance",
+    "to": "apps/web/tests/kit-only/platform/platform-ai-conformance.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "named",
     "reason": "runs the ai platform suite over the platforms"
   },
@@ -2649,17 +2697,17 @@
   },
   {
     "from": "apps/web/tests/config/platform-converter-conformance.test.ts",
-    "to": "apps/web/tests/config/platform-converter-conformance.test.ts",
-    "home": "app",
-    "kind": "conformance",
+    "to": "apps/web/tests/kit-only/platform/platform-converter-conformance.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "named",
     "reason": "runs the converter platform suite over the platforms"
   },
   {
     "from": "apps/web/tests/config/platform-email-conformance.test.ts",
-    "to": "apps/web/tests/config/platform-email-conformance.test.ts",
-    "home": "app",
-    "kind": "conformance",
+    "to": "apps/web/tests/kit-only/platform/platform-email-conformance.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "named",
     "reason": "runs the email platform suite over the platforms"
   },
@@ -2673,9 +2721,9 @@
   },
   {
     "from": "apps/web/tests/config/platform-jobs-conformance.test.ts",
-    "to": "apps/web/tests/config/platform-jobs-conformance.test.ts",
-    "home": "app",
-    "kind": "conformance",
+    "to": "apps/web/tests/kit-only/platform/platform-jobs-conformance.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "named",
     "reason": "runs the jobs platform suite over the platforms"
   },
@@ -2689,17 +2737,17 @@
   },
   {
     "from": "apps/web/tests/config/platform-limits-conformance.test.ts",
-    "to": "apps/web/tests/config/platform-limits-conformance.test.ts",
-    "home": "app",
-    "kind": "conformance",
+    "to": "apps/web/tests/kit-only/platform/platform-limits-conformance.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "named",
     "reason": "runs the limits platform suite over the platforms"
   },
   {
     "from": "apps/web/tests/config/platform-mailer-conformance.test.ts",
-    "to": "apps/web/tests/config/platform-mailer-conformance.test.ts",
-    "home": "app",
-    "kind": "conformance",
+    "to": "apps/web/tests/kit-only/platform/platform-mailer-conformance.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "named",
     "reason": "runs the mailer platform suite over the platforms"
   },
@@ -2721,9 +2769,9 @@
   },
   {
     "from": "apps/web/tests/config/platform-realtime-conformance.test.ts",
-    "to": "apps/web/tests/config/platform-realtime-conformance.test.ts",
-    "home": "app",
-    "kind": "conformance",
+    "to": "apps/web/tests/kit-only/platform/platform-realtime-conformance.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "named",
     "reason": "runs the realtime platform suite over the platforms"
   },
@@ -2737,9 +2785,9 @@
   },
   {
     "from": "apps/web/tests/config/platform-runs-conformance.test.ts",
-    "to": "apps/web/tests/config/platform-runs-conformance.test.ts",
-    "home": "app",
-    "kind": "conformance",
+    "to": "apps/web/tests/kit-only/platform/platform-runs-conformance.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "named",
     "reason": "runs the runs platform suite over the platforms"
   },
@@ -2753,9 +2801,9 @@
   },
   {
     "from": "apps/web/tests/config/platform-storage-conformance.test.ts",
-    "to": "apps/web/tests/config/platform-storage-conformance.test.ts",
-    "home": "app",
-    "kind": "conformance",
+    "to": "apps/web/tests/kit-only/platform/platform-storage-conformance.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "named",
     "reason": "runs the storage platform suite over the platforms"
   },
@@ -2769,9 +2817,9 @@
   },
   {
     "from": "apps/web/tests/config/platform-switches-conformance.test.ts",
-    "to": "apps/web/tests/config/platform-switches-conformance.test.ts",
-    "home": "app",
-    "kind": "conformance",
+    "to": "apps/web/tests/kit-only/platform/platform-switches-conformance.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "named",
     "reason": "runs the switches platform suite over the platforms"
   },
@@ -2793,11 +2841,11 @@
   },
   {
     "from": "apps/web/tests/config/plugin-list-agents.test.ts",
-    "to": "apps/web/tests/config/plugin-list-agents.test.ts",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "packages/kit-sdk/tests/config/list-agents.test.ts",
+    "home": "kit-sdk",
+    "kind": "host",
     "rule": "named",
-    "reason": "`listAgents()` over the app's registered agents"
+    "reason": "`listAgents()` from kit-sdk's plugin API"
   },
   {
     "from": "apps/web/tests/config/plugin-signed-state.test.ts",
@@ -2809,9 +2857,9 @@
   },
   {
     "from": "apps/web/tests/config/plugin-ui-kit-graph.test.ts",
-    "to": "apps/web/tests/config/plugin-ui-kit-graph.test.ts",
-    "home": "app",
-    "kind": "conformance",
+    "to": "apps/web/tests/kit-only/config/plugin-ui-kit-graph.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "named",
     "reason": "the plugin UI kit's import graph"
   },
@@ -2825,11 +2873,19 @@
   },
   {
     "from": "apps/web/tests/config/plugins.test.ts",
-    "to": "apps/web/tests/config/plugins.test.ts",
-    "home": "app",
-    "kind": "conformance",
+    "to": "packages/kit-testkit/checks/config/plugins.test.ts",
+    "home": "kit-testkit",
+    "kind": "unit",
+    "rule": "always",
+    "reason": "a kit check (the always tier)"
+  },
+  {
+    "from": "apps/web/tests/config/plugins.test.ts",
+    "to": "apps/web/tests/kit-only/plugin-rules.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "named",
-    "reason": "every installed plugin is well formed"
+    "reason": "the plugin rules over fixtures and the closed sets"
   },
   {
     "from": "apps/web/tests/config/pricing.test.ts",
@@ -2881,11 +2937,19 @@
   },
   {
     "from": "apps/web/tests/config/roles-table.test.ts",
-    "to": "apps/web/tests/config/roles-table.test.ts",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "packages/kit-testkit/checks/config/roles-table.test.ts",
+    "home": "kit-testkit",
+    "kind": "unit",
+    "rule": "always",
+    "reason": "a kit check (the always tier)"
+  },
+  {
+    "from": "apps/web/tests/config/roles-table.test.ts",
+    "to": "packages/kit-core/tests/config/roles-table.test.ts",
+    "home": "kit-core",
+    "kind": "unit",
     "rule": "named",
-    "reason": "the app's committed `docs/roles-table.md`"
+    "reason": "the roles-table renderer"
   },
   {
     "from": "apps/web/tests/config/route-contracts.test.ts",
@@ -2897,19 +2961,35 @@
   },
   {
     "from": "apps/web/tests/config/run-timeline.test.ts",
-    "to": "apps/web/tests/config/run-timeline.test.ts",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "packages/kit-ui/tests/config/run-timeline.test.ts",
+    "home": "kit-ui",
+    "kind": "unit",
     "rule": "named",
-    "reason": "the app's run page's timeline"
+    "reason": "kit-ui's run timeline model"
+  },
+  {
+    "from": "apps/web/tests/config/run-timeline.test.ts",
+    "to": "apps/web/tests/kit-only/agent-forms.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "named",
+    "reason": "the kit scaffold’s agent forms"
   },
   {
     "from": "apps/web/tests/config/runtime-names.test.ts",
-    "to": "apps/web/tests/config/runtime-names.test.ts",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "packages/kit-testkit/checks/config/runtime-names.test.ts",
+    "home": "kit-testkit",
+    "kind": "unit",
+    "rule": "always",
+    "reason": "a kit check (the always tier)"
+  },
+  {
+    "from": "apps/web/tests/config/runtime-names.test.ts",
+    "to": "apps/web/tests/kit-only/brand-config-defaults.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "named",
-    "reason": "the names the app runs under"
+    "reason": "the kit brand’s config defaults"
   },
   {
     "from": "apps/web/tests/config/schema-fields-nullable.test.ts",
@@ -2953,11 +3033,19 @@
   },
   {
     "from": "apps/web/tests/config/seed-accounts.test.ts",
-    "to": "apps/web/tests/config/seed-accounts.test.ts",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "packages/kit-tools/tests/config/seed-accounts.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
     "rule": "named",
-    "reason": "the app's seed entry hands the accounts"
+    "reason": "kit-tools' seed splits the accounts it is handed"
+  },
+  {
+    "from": "apps/web/tests/config/seed-accounts.test.ts",
+    "to": "apps/web/tests/kit-only/seed-entry.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "named",
+    "reason": "the kit’s seed entry"
   },
   {
     "from": "apps/web/tests/config/seed-features.test.ts",
@@ -2977,11 +3065,19 @@
   },
   {
     "from": "apps/web/tests/config/shared-imports.test.ts",
-    "to": "apps/web/tests/config/shared-imports.test.ts",
-    "home": "app",
-    "kind": "conformance",
+    "to": "packages/kit-testkit/checks/config/shared-imports.test.ts",
+    "home": "kit-testkit",
+    "kind": "unit",
+    "rule": "always",
+    "reason": "a kit check (the always tier)"
+  },
+  {
+    "from": "apps/web/tests/config/shared-imports.test.ts",
+    "to": "apps/web/tests/kit-only/shared-imports-rules.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "named",
-    "reason": "the contracts packages' import rule"
+    "reason": "the contracts-imports rules over fixtures and the kit layout"
   },
   {
     "from": "apps/web/tests/config/source-files.test.ts",
@@ -3025,11 +3121,11 @@
   },
   {
     "from": "apps/web/tests/config/testkit-alias.test.ts",
-    "to": "apps/web/tests/config/testkit-alias.test.ts",
-    "home": "app",
-    "kind": "conformance",
-    "rule": "named",
-    "reason": "`@testkit` is registered in the app's two configs only"
+    "to": "packages/kit-testkit/checks/config/testkit-alias.test.ts",
+    "home": "kit-testkit",
+    "kind": "unit",
+    "rule": "always",
+    "reason": "a kit check (the always tier)"
   },
   {
     "from": "apps/web/tests/config/testkit-contributions.test.ts",
@@ -3041,11 +3137,11 @@
   },
   {
     "from": "apps/web/tests/config/theme-names.test.ts",
-    "to": "apps/web/tests/config/theme-names.test.ts",
-    "home": "app",
-    "kind": "conformance",
-    "rule": "named",
-    "reason": "the two theme names, over every source root"
+    "to": "packages/kit-testkit/checks/config/theme-agreement.test.ts",
+    "home": "kit-testkit",
+    "kind": "unit",
+    "rule": "always",
+    "reason": "a kit check (the always tier)"
   },
   {
     "from": "apps/web/tests/config/tool-ctx.test.ts",
@@ -3057,19 +3153,27 @@
   },
   {
     "from": "apps/web/tests/config/tool-egress.test.ts",
-    "to": "apps/web/tests/config/tool-egress.test.ts",
-    "home": "app",
-    "kind": "conformance",
+    "to": "packages/kit-testkit/checks/config/tool-egress.test.ts",
+    "home": "kit-testkit",
+    "kind": "unit",
+    "rule": "always",
+    "reason": "a kit check (the always tier)"
+  },
+  {
+    "from": "apps/web/tests/config/tool-egress.test.ts",
+    "to": "apps/web/tests/kit-only/tool-egress-script.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "named",
-    "reason": "every composed unit's tools answer `egress`"
+    "reason": "the egress report script"
   },
   {
     "from": "apps/web/tests/config/tool-governance.test.ts",
-    "to": "apps/web/tests/config/tool-governance.test.ts",
-    "home": "app",
-    "kind": "conformance",
-    "rule": "named",
-    "reason": "every composed unit's tool set passes the trifecta rule"
+    "to": "packages/kit-testkit/checks/config/tool-governance.test.ts",
+    "home": "kit-testkit",
+    "kind": "unit",
+    "rule": "always",
+    "reason": "a kit check (the always tier)"
   },
   {
     "from": "apps/web/tests/config/tool-surfaces.test.ts",
@@ -3089,11 +3193,11 @@
   },
   {
     "from": "apps/web/tests/config/ui-bundle.test.ts",
-    "to": "apps/web/tests/config/ui-bundle.test.ts",
-    "home": "app",
-    "kind": "conformance",
-    "rule": "named",
-    "reason": "the app's eager chunk carries no lazy area"
+    "to": "packages/kit-testkit/checks/config/ui-bundle.test.ts",
+    "home": "kit-testkit",
+    "kind": "unit",
+    "rule": "always",
+    "reason": "a kit check (the always tier)"
   },
   {
     "from": "apps/web/tests/config/ui-lint-lib.test.ts",
@@ -3105,35 +3209,43 @@
   },
   {
     "from": "apps/web/tests/config/ui-shell-csp.test.ts",
-    "to": "apps/web/tests/config/ui-shell-csp.test.ts",
-    "home": "app",
-    "kind": "conformance",
-    "rule": "named",
-    "reason": "the app's index.html and its CSP"
+    "to": "packages/kit-testkit/checks/config/ui-shell-csp.test.ts",
+    "home": "kit-testkit",
+    "kind": "unit",
+    "rule": "always",
+    "reason": "a kit check (the always tier)"
   },
   {
     "from": "apps/web/tests/config/ui-shell-identity.test.ts",
-    "to": "apps/web/tests/config/ui-shell-identity.test.ts",
-    "home": "app",
-    "kind": "conformance",
+    "to": "apps/web/tests/kit-only/config/ui-shell-identity.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "named",
     "reason": "the app's index.html identity"
   },
   {
     "from": "apps/web/tests/config/ui-single-copy.test.ts",
-    "to": "apps/web/tests/config/ui-single-copy.test.ts",
-    "home": "app",
-    "kind": "conformance",
+    "to": "packages/kit-testkit/checks/config/ui-single-copy.test.ts",
+    "home": "kit-testkit",
+    "kind": "unit",
+    "rule": "always",
+    "reason": "a kit check (the always tier)"
+  },
+  {
+    "from": "apps/web/tests/config/ui-single-copy.test.ts",
+    "to": "packages/kit-tools/tests/config/single-copy.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
     "rule": "named",
-    "reason": "one copy of each shared UI library"
+    "reason": "the single-copy rules over fixtures"
   },
   {
     "from": "apps/web/tests/config/ui-sources.test.ts",
-    "to": "apps/web/tests/config/ui-sources.test.ts",
-    "home": "app",
-    "kind": "conformance",
-    "rule": "named",
-    "reason": "every UI package reaches the stylesheet"
+    "to": "packages/kit-testkit/checks/config/ui-sources.test.ts",
+    "home": "kit-testkit",
+    "kind": "unit",
+    "rule": "always",
+    "reason": "a kit check (the always tier)"
   },
   {
     "from": "apps/web/tests/config/units-dispatch.test.ts",
@@ -3153,27 +3265,35 @@
   },
   {
     "from": "apps/web/tests/config/units-import-order.test.ts",
-    "to": "apps/web/tests/config/units-import-order.test.ts",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/config/units-import-order.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "named",
     "reason": "the app's unit lists' import order"
   },
   {
     "from": "apps/web/tests/config/units.test.ts",
-    "to": "apps/web/tests/config/units.test.ts",
-    "home": "app",
-    "kind": "conformance",
-    "rule": "named",
-    "reason": "the boundary check over the app's units"
+    "to": "packages/kit-testkit/checks/config/units.test.ts",
+    "home": "kit-testkit",
+    "kind": "unit",
+    "rule": "always",
+    "reason": "a kit check (the always tier)"
   },
   {
     "from": "apps/web/tests/config/unscoped-allowlist.test.ts",
-    "to": "apps/web/tests/config/unscoped-allowlist.test.ts",
-    "home": "app",
-    "kind": "conformance",
+    "to": "packages/kit-testkit/checks/config/unscoped-allowlist.test.ts",
+    "home": "kit-testkit",
+    "kind": "unit",
+    "rule": "always",
+    "reason": "a kit check (the always tier)"
+  },
+  {
+    "from": "apps/web/tests/config/unscoped-allowlist.test.ts",
+    "to": "packages/kit-tools/tests/config/unscoped.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
     "rule": "named",
-    "reason": "every unscoped tenant-table query is on the list"
+    "reason": "the unscoped-query scanner"
   },
   {
     "from": "apps/web/tests/config/validate.test.ts",
@@ -3193,11 +3313,11 @@
   },
   {
     "from": "apps/web/tests/config/wrangler-parity.test.ts",
-    "to": "apps/web/tests/config/wrangler-parity.test.ts",
-    "home": "app",
-    "kind": "conformance",
-    "rule": "named",
-    "reason": "the app's two tomls have one shape"
+    "to": "packages/kit-testkit/checks/config/wrangler-parity.test.ts",
+    "home": "kit-testkit",
+    "kind": "unit",
+    "rule": "always",
+    "reason": "a kit check (the always tier)"
   },
   {
     "from": "apps/web/tests/config/ws-pg-relay.test.ts",
@@ -3209,24 +3329,24 @@
   },
   {
     "from": "apps/web/tests/driver/driver.test.ts",
-    "to": "apps/web/tests/driver/driver.test.ts",
-    "home": "app",
+    "to": "packages/kit-testkit/checks/driver/driver.test.ts",
+    "home": "kit-testkit",
     "kind": "conformance",
     "rule": "driver",
     "reason": "the driver suite"
   },
   {
     "from": "apps/web/tests/driver/identity.test.ts",
-    "to": "apps/web/tests/driver/identity.test.ts",
-    "home": "app",
+    "to": "packages/kit-testkit/checks/driver/identity.test.ts",
+    "home": "kit-testkit",
     "kind": "conformance",
     "rule": "driver",
     "reason": "the driver suite"
   },
   {
     "from": "apps/web/tests/driver/unreachable.test.ts",
-    "to": "apps/web/tests/driver/unreachable.test.ts",
-    "home": "app",
+    "to": "packages/kit-testkit/checks/driver/unreachable.test.ts",
+    "home": "kit-testkit",
     "kind": "conformance",
     "rule": "driver",
     "reason": "the driver suite"
@@ -4417,9 +4537,9 @@
   },
   {
     "from": "apps/web/tests/ui/admin-access-requests.test.tsx",
-    "to": "apps/web/tests/ui/admin-access-requests.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/admin-access-requests.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
@@ -4433,9 +4553,9 @@
   },
   {
     "from": "apps/web/tests/ui/agent-models-settings.test.tsx",
-    "to": "apps/web/tests/ui/agent-models-settings.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/agent-models-settings.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
@@ -4457,25 +4577,25 @@
   },
   {
     "from": "apps/web/tests/ui/agents-page.test.tsx",
-    "to": "apps/web/tests/ui/agents-page.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/agents-page.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
   {
     "from": "apps/web/tests/ui/ai-config-form.test.tsx",
-    "to": "apps/web/tests/ui/ai-config-form.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/ai-config-form.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
   {
     "from": "apps/web/tests/ui/ai-settings.test.tsx",
-    "to": "apps/web/tests/ui/ai-settings.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/ai-settings.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
@@ -4489,9 +4609,9 @@
   },
   {
     "from": "apps/web/tests/ui/api-keys.test.tsx",
-    "to": "apps/web/tests/ui/api-keys.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/api-keys.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
@@ -4513,33 +4633,33 @@
   },
   {
     "from": "apps/web/tests/ui/avatar-upload.test.tsx",
-    "to": "apps/web/tests/ui/avatar-upload.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/avatar-upload.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
   {
     "from": "apps/web/tests/ui/brand-assembly.test.tsx",
-    "to": "apps/web/tests/ui/brand-assembly.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/brand-assembly.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
   {
     "from": "apps/web/tests/ui/brand-pins.test.tsx",
-    "to": "apps/web/tests/ui/brand-pins.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/brand-pins.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
   {
     "from": "apps/web/tests/ui/branding.test.tsx",
-    "to": "apps/web/tests/ui/branding.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/branding.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
@@ -4553,9 +4673,9 @@
   },
   {
     "from": "apps/web/tests/ui/chat-page.test.tsx",
-    "to": "apps/web/tests/ui/chat-page.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/chat-page.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
@@ -4569,9 +4689,9 @@
   },
   {
     "from": "apps/web/tests/ui/cli-confirm.test.tsx",
-    "to": "apps/web/tests/ui/cli-confirm.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/cli-confirm.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
@@ -4593,17 +4713,33 @@
   },
   {
     "from": "apps/web/tests/ui/contrast.test.ts",
-    "to": "apps/web/tests/ui/contrast.test.ts",
-    "home": "app",
+    "to": "packages/kit-testkit/checks/config/contrast.test.ts",
+    "home": "kit-testkit",
     "kind": "conformance",
     "rule": "named",
-    "reason": "the app's theme keeps the contrast floors"
+    "reason": "the app's themes keep the contrast floors (a kit check)"
+  },
+  {
+    "from": "apps/web/tests/ui/contrast.test.ts",
+    "to": "packages/kit-ui/tests/config/kit-css-layers.test.ts",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "split",
+    "reason": "the package half, split off: kit-ui's stylesheet overrides DaisyUI outside every layer"
+  },
+  {
+    "from": "apps/web/tests/ui/contrast.test.ts",
+    "to": "packages/kit-testkit/tests/config/theme-alias.test.ts",
+    "home": "kit-testkit",
+    "kind": "unit",
+    "rule": "split",
+    "reason": "the package half, split off: the contrast rules follow a var() alias"
   },
   {
     "from": "apps/web/tests/ui/dev-accounts.test.ts",
-    "to": "apps/web/tests/ui/dev-accounts.test.ts",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/dev-accounts.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "named",
     "reason": "the app's brand's dev accounts"
   },
@@ -4617,33 +4753,33 @@
   },
   {
     "from": "apps/web/tests/ui/document-view.test.tsx",
-    "to": "apps/web/tests/ui/document-view.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/document-view.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
   {
     "from": "apps/web/tests/ui/documents-page.test.tsx",
-    "to": "apps/web/tests/ui/documents-page.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/documents-page.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
   {
     "from": "apps/web/tests/ui/domain-access.test.tsx",
-    "to": "apps/web/tests/ui/domain-access.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/domain-access.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
   {
     "from": "apps/web/tests/ui/domain-flows.test.tsx",
-    "to": "apps/web/tests/ui/domain-flows.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/domain-flows.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
@@ -4673,25 +4809,25 @@
   },
   {
     "from": "apps/web/tests/ui/groups.test.tsx",
-    "to": "apps/web/tests/ui/groups.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/groups.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
   {
     "from": "apps/web/tests/ui/home-chat.test.tsx",
-    "to": "apps/web/tests/ui/home-chat.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/home-chat.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
   {
     "from": "apps/web/tests/ui/home-documents.test.tsx",
-    "to": "apps/web/tests/ui/home-documents.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/home-documents.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
@@ -4705,9 +4841,9 @@
   },
   {
     "from": "apps/web/tests/ui/home-runs.test.tsx",
-    "to": "apps/web/tests/ui/home-runs.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/home-runs.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
@@ -4721,19 +4857,27 @@
   },
   {
     "from": "apps/web/tests/ui/invite-accept.test.tsx",
-    "to": "apps/web/tests/ui/invite-accept.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/invite-accept.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
   {
     "from": "apps/web/tests/ui/kit-tokens.test.ts",
-    "to": "apps/web/tests/ui/kit-tokens.test.ts",
-    "home": "app",
+    "to": "packages/kit-testkit/checks/config/kit-tokens.test.ts",
+    "home": "kit-testkit",
     "kind": "conformance",
     "rule": "named",
-    "reason": "the app's theme declares every token the kit's UI reads"
+    "reason": "every token the kit reads is declared, over the app's stylesheets (a kit check)"
+  },
+  {
+    "from": "apps/web/tests/ui/kit-tokens.test.ts",
+    "to": "packages/kit-ui/tests/config/kit-tokens.test.ts",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "split",
+    "reason": "the package half, split off: KIT_TOKENS is kit.css's fallback block"
   },
   {
     "from": "apps/web/tests/ui/kit-ui.test.tsx",
@@ -4745,41 +4889,41 @@
   },
   {
     "from": "apps/web/tests/ui/knowledge-browse.test.tsx",
-    "to": "apps/web/tests/ui/knowledge-browse.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/knowledge-browse.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
   {
     "from": "apps/web/tests/ui/knowledge-entity-page.test.tsx",
-    "to": "apps/web/tests/ui/knowledge-entity-page.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/knowledge-entity-page.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
   {
     "from": "apps/web/tests/ui/knowledge-review.test.tsx",
-    "to": "apps/web/tests/ui/knowledge-review.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/knowledge-review.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
   {
     "from": "apps/web/tests/ui/login.test.tsx",
-    "to": "apps/web/tests/ui/login.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/login.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
   {
     "from": "apps/web/tests/ui/magic-link-confirm.test.tsx",
-    "to": "apps/web/tests/ui/magic-link-confirm.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/magic-link-confirm.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
@@ -4793,9 +4937,9 @@
   },
   {
     "from": "apps/web/tests/ui/mcp-settings.test.tsx",
-    "to": "apps/web/tests/ui/mcp-settings.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/mcp-settings.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
@@ -4809,9 +4953,9 @@
   },
   {
     "from": "apps/web/tests/ui/members-access.test.tsx",
-    "to": "apps/web/tests/ui/members-access.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/members-access.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
@@ -4849,17 +4993,17 @@
   },
   {
     "from": "apps/web/tests/ui/no-tenant-pages.test.tsx",
-    "to": "apps/web/tests/ui/no-tenant-pages.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/no-tenant-pages.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
   {
     "from": "apps/web/tests/ui/oauth-consent.test.tsx",
-    "to": "apps/web/tests/ui/oauth-consent.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/oauth-consent.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
@@ -4881,9 +5025,9 @@
   },
   {
     "from": "apps/web/tests/ui/people.test.tsx",
-    "to": "apps/web/tests/ui/people.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/people.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
@@ -4897,9 +5041,9 @@
   },
   {
     "from": "apps/web/tests/ui/plugin-header.test.tsx",
-    "to": "apps/web/tests/ui/plugin-header.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/plugin-header.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
@@ -4913,41 +5057,41 @@
   },
   {
     "from": "apps/web/tests/ui/plugin-route-tiers.test.tsx",
-    "to": "apps/web/tests/ui/plugin-route-tiers.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/plugin-route-tiers.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
   {
     "from": "apps/web/tests/ui/plugin-settings-tabs.test.tsx",
-    "to": "apps/web/tests/ui/plugin-settings-tabs.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/plugin-settings-tabs.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
   {
     "from": "apps/web/tests/ui/profile-connected-apps.test.tsx",
-    "to": "apps/web/tests/ui/profile-connected-apps.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/profile-connected-apps.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
   {
     "from": "apps/web/tests/ui/profile-sign-in-methods.test.tsx",
-    "to": "apps/web/tests/ui/profile-sign-in-methods.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/profile-sign-in-methods.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
   {
     "from": "apps/web/tests/ui/prompts-settings.test.tsx",
-    "to": "apps/web/tests/ui/prompts-settings.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/prompts-settings.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
@@ -5001,9 +5145,9 @@
   },
   {
     "from": "apps/web/tests/ui/roles-added-role.test.tsx",
-    "to": "apps/web/tests/ui/roles-added-role.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/roles-added-role.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
@@ -5073,33 +5217,33 @@
   },
   {
     "from": "apps/web/tests/ui/router-instance.test.tsx",
-    "to": "apps/web/tests/ui/router-instance.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/router-instance.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "named",
     "reason": "the app's router"
   },
   {
     "from": "apps/web/tests/ui/run-agent-modal-callers.test.tsx",
-    "to": "apps/web/tests/ui/run-agent-modal-callers.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/run-agent-modal-callers.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
   {
     "from": "apps/web/tests/ui/run-agent-modal.test.tsx",
-    "to": "apps/web/tests/ui/run-agent-modal.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/run-agent-modal.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
   {
     "from": "apps/web/tests/ui/run-page.test.tsx",
-    "to": "apps/web/tests/ui/run-page.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/run-page.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
@@ -5145,17 +5289,17 @@
   },
   {
     "from": "apps/web/tests/ui/search-page.test.tsx",
-    "to": "apps/web/tests/ui/search-page.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/search-page.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
   {
     "from": "apps/web/tests/ui/select-tenant.test.tsx",
-    "to": "apps/web/tests/ui/select-tenant.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/select-tenant.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },
@@ -5217,17 +5361,17 @@
   },
   {
     "from": "apps/web/tests/ui/ui-entry-load-order.test.ts",
-    "to": "apps/web/tests/ui/ui-entry-load-order.test.ts",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/ui-entry-load-order.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "named",
     "reason": "the app's UI unit list's import order"
   },
   {
     "from": "apps/web/tests/ui/usage-settings.test.tsx",
-    "to": "apps/web/tests/ui/usage-settings.test.tsx",
-    "home": "app",
-    "kind": "scaffold",
+    "to": "apps/web/tests/kit-only/ui/usage-settings.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
     "rule": "ui-app",
     "reason": "the app's pages or shell"
   },

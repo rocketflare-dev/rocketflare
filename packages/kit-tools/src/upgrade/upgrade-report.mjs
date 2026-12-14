@@ -34,6 +34,16 @@ export function reportJson(plan, extra = {}) {
 }
 
 const list = (items, line) => items.map(i => `- ${line(i)}`)
+
+/**
+ * The clean merges `mergeBreaks` checked by line count alone, grouped by why: `[[why, paths]]`.
+ * Shared by the report and the plan's output, which says it once.
+ */
+export function lineCountGroups(entries) {
+  const by = new Map()
+  for (const e of entries) by.set(e.why, [...(by.get(e.why) ?? []), e.path])
+  return [...by]
+}
 const code = s => `\`${s}\``
 
 /** Where a left-alone file sits, in the words of the report's scaffold sections. */
@@ -115,11 +125,18 @@ export function howToApplyLines(note) {
   const done = note.steps.filter(s => s.state === 'done')
   const none = note.steps.filter(s => s.state === 'none')
   const out = []
-  if (todo.length) out.push(...todo.flatMap((s, i) => numberedStep(s.text, i)), '')
-  else out.push('Nothing is left for a person to do.', '')
+  if (todo.length) {
+    out.push(
+      ...todo.flatMap((s, i) => [
+        ...numberedStep(s.text, i),
+        ...(s.left ?? []).map(l => `   - Not done by the upgrade, the app's lines differ: ${l}.`),
+      ]),
+      ''
+    )
+  } else out.push('Nothing is left for a person to do.', '')
   if (done.length) {
     out.push(
-      `Done by this upgrade: ${done.length === 1 ? 'this step names only files' : `these ${done.length} steps name only files`} the upgrade replaced or added whole, so the release's version, which carries the change, is in place.`,
+      `Done by this upgrade: ${done.length === 1 ? 'this step' : `these ${done.length} steps`}. Each names only files the upgrade replaced or added whole, so the release's version, which carries the change, is in place, or the upgrade made the step's edit itself where the app's lines were still the kit's (listed under "Porting-note steps the upgrade made").`,
       '',
       ...done.flatMap(s => {
         const [first, ...rest] = s.text.split('\n')
@@ -204,7 +221,7 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
   const items = plan.items ?? []
   if (plan.status !== 'refused') {
     out.push(
-      `${items.length} item${items.length === 1 ? '' : 's'} ${plan.status === 'plan' ? 'will be' : 'are'} left (\`report.json\` \`items\`, in this order: held package files, plugins, then scaffold diffs). The gate has not run: the upgrade is done when every item is settled, every held file has a reason written for this release (\`pnpm kit:upgrade --held <path> --reason "<why>"\`, with \`--resolved\` once its release's lines are in), and \`pnpm gate\` passes.`,
+      `${items.length} item${items.length === 1 ? '' : 's'} ${plan.status === 'plan' ? 'will be' : 'are'} left (\`report.json\` \`items\`, in this order: exemptions moved to kit-checks.ts, held package files, plugins, the edited packages' tests to run, then scaffold diffs). The gate has not run: the upgrade is done when every item is settled, every held file has a reason written for this release (\`pnpm kit:upgrade --held <path> --reason "<why>"\`, with \`--resolved\` once its release's lines are in), and \`pnpm gate\` passes.`,
       ''
     )
   }
@@ -218,7 +235,21 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
     h.reason
       ? `. Its reason was written ${h.reasonAt ? `at ${h.reasonAt}, before this upgrade` : `before ${plan.to ?? 'this upgrade'} (the record has no reasonAt)`} ("${h.reason}"): once settled, write it again with \`pnpm kit:upgrade --held ${h.path} --reason "<why>"\``
       : ''
-  // First: the package files the app keeps against a conflict, and those held before.
+  // First: a moved test's exemptions, carried into kit-checks.ts or left for a person: the kit
+  // check that reads them fails until they are there.
+  const kc = plan.kitChecks ?? { moved: [], byHand: [] }
+  section(
+    'Exemptions moved to kit-checks.ts',
+    [
+      ...list(
+        kc.moved,
+        m => `${code(m.from)} → ${code(m.to)} ${code(m.key)}: ${m.entries.map(code).join(', ')}`
+      ),
+      ...list(kc.byHand, m => `${code(m.from)} → ${code(m.key)} **by hand**: ${m.why}`),
+    ],
+    "A test the app edited, which the release moved into a kit check, declared exemptions of the app's own. The kit check reads them from `apps/web/src/kit-checks.ts` and fails until they are there: the upgrade wrote the ones it could read (each group marked `// carried from <file>`), and lists the rest to move by hand. Read each, then delete the kept copy once its other cases are moved."
+  )
+  // Then: the package files the app keeps against a conflict, and those held before.
   const heldBefore = Object.entries(plan.held ?? {}).filter(
     ([rel]) => !(p.held ?? []).some(h => h.path === rel)
   )
@@ -272,8 +303,21 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
           `${code(f.path)}: new in the release, and the app has its own file there (kept); the release's is ${at(f.kit)}`
       ),
       ...list(p.warnings ?? [], w => `${w.id}: ${w.warning}`),
+      ...list(
+        lineCountGroups(p.lineCountOnly ?? []),
+        ([why, paths]) =>
+          `checked by line count only (${why}): ${paths.map(code).join(', ')}. A name placed twice at the top level was looked for, but not one repeated inside an object, type or class; read the merge, or let the typecheck find it`
+      ),
     ],
     "A file the app had not changed is the release's; one it changed was merged three ways with the release's change."
+  )
+  section(
+    "Edited packages' tests to run",
+    list(
+      items.filter(i => i.kind === 'package-tests'),
+      i => `${code(i.package)}: ${code(i.command)}`
+    ),
+    "The release was merged into the app's edits to these packages. An app's gate never runs a kit package's own tests, so run each package's here, over this app: a failure is not a gate failure but an item to judge with the person, the edit's intended change (then pin it in the app's own tests) or a bug in the edit or the merge."
   )
   const s = plan.scaffold
   section(
@@ -287,8 +331,13 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
   )
   section(
     'Scaffold files removed',
-    list(s.removed, f => code(f.path)),
+    list(s.removed, f => `${code(f.path)}${f.why ? `: ${f.why}` : ''}`),
     'The release no longer ships them, and the app had not changed them.'
+  )
+  section(
+    'Porting-note steps the upgrade made',
+    list(s.patched ?? [], f => `${code(f.path)}: ${f.what} (${f.version})`),
+    "Files the upgrade otherwise leaves to the app, edited where the lines a release's step names were still the kit's. Read the change in `git diff`."
   )
   section(
     'Scaffold files the app changed (left alone)',
@@ -312,7 +361,10 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
   )
   section(
     'Files the release removed that the app changed (kept)',
-    list(s.keptRemovedByKit, f => `${code(f.path)}: the kit's last change is ${at(f.diff)}`)
+    list(
+      s.keptRemovedByKit,
+      f => `${code(f.path)}: the kit's last change is ${at(f.diff)}${f.why ? `. ${f.why}` : ''}`
+    )
   )
   section(
     'New files where the app has its own (kept)',

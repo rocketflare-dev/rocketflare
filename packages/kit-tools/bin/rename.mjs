@@ -56,6 +56,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { testTiers, writtenFormEdits } from '../src/gate/test-tiers.mjs'
 import { formatJson } from '../src/repository/json-format.mjs'
+import { isKitRepository } from '../src/repository/kit-repository.mjs'
 import {
   applyBrand,
   applyColour,
@@ -419,7 +420,7 @@ function main(argv) {
   report.push(
     `(d) Staging names keep their suffix: \`${names.slug}-staging\`, \`${names.slug}-jobs-staging\`, ` +
       `\`${names.slug}-agent-run-staging\`, \`${names.slug}-files-staging\` in apps/web/wrangler.staging.toml. ` +
-      'apps/web/tests/config/wrangler-parity.test.ts is the check — `pnpm web test:config`.'
+      'packages/kit-testkit/checks/config/wrangler-parity.test.ts is the check — `pnpm web test:config`.'
   )
   // (e) colour
   if (names.colour) {
@@ -441,7 +442,7 @@ function main(argv) {
           'the flare and the state colours keep their own hue)' +
           `${r.htmlReplaced ? `, and <meta name="theme-color"> in ${INDEX_HTML} is now ${r.primary}` : ''}. Left for you:`,
         ...r.manual.map(m => `      - ${m}`),
-        '    Then run the contrast gate: `pnpm web test:ui` (tests/ui/contrast.test.ts).',
+        '    Then run the contrast gate: `pnpm test config` (packages/kit-testkit/checks/config/contrast.test.ts).',
       ].join('\n')
     )
   } else {
@@ -645,7 +646,8 @@ function writeLock() {
 
 /** `--lock`: the lock alone, for a rename run with `--skip-install` once the copy is installed. */
 function writeLockOnly() {
-  if (!readKitManifest()?.app) {
+  const kitManifest = readKitManifest()
+  if (kitManifest == null || isKitRepository(kitManifest)) {
     warn('error: --lock is for a renamed copy, and .rocketflare.json has no `app` block yet.')
     return 1
   }

@@ -104,12 +104,12 @@ export function lockedVersions(lockText, dir = '.') {
  * The sentence a lint tool's version item adds when 1.0's range sits below the app's floor.
  * `locked`: the version the app's lockfile resolved, when known. A caret raised to the app's floor
  * takes the newest patch on `pnpm install` (2.6.10 for `^2.6.6`), whose lint can differ from the
- * app's (a suppression now unused): pin the version the app ran, not a range.
+ * app's (a suppression now unused), and so does a tilde: pin exactly the version the app ran.
  */
 export function lintFloorNote(name, app, ten, locked = null) {
   if (!isLintTool(name) || !ten || !floorBelow(ten, app)) return null
   const pin = /^\d+\.\d+\.\d+$/.test(String(locked ?? '')) ? locked : app.replace(/^\^/, '')
-  return `${name} is a lint/format tool and 1.x's ${ten} is below the app's floor ${app}: the app's suppressions or config may name what only ${app} knows, and the gate's lint fails at finish. Pin it to the version the app ran, \`~${pin}\` (or exactly \`${pin}\`), not a caret: \`${app}\` takes the newest patch on \`pnpm install\`, whose lint can differ (a suppression it no longer needs is an error). Then \`pnpm install\` and commit pnpm-lock.yaml, or remove what only the newer version knows. Its \`done\` lints the whole tree as the gate does`
+  return `${name} is a lint/format tool and 1.x's ${ten} is below the app's floor ${app}: the app's suppressions or config may name what only ${app} knows, and the gate's lint fails at finish. Pin it to the version the app ran, exactly \`${pin}\`, not a range (a caret or a tilde): \`${app}\` takes the newest patch on \`pnpm install\` (a tilde would too), whose lint can differ (a suppression it no longer needs is an error). Then \`pnpm install\` and commit pnpm-lock.yaml, or remove what only the newer version knows. Its \`done\` lints the whole tree as the gate does`
 }
 
 const withNote = (title, note) => (note ? `${title}. ${note}` : title)

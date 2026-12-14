@@ -69,9 +69,9 @@ The eval kit's unit tests live in it, under `tests/evals/` (no model, no databas
 run in the eval app beside its own (`apps/evals/vitest.unit.config.ts`). The app's datasets and
 its compare script keep their tests in `apps/evals/tests`.
 
-In the kit repository every package's tests run in `pnpm test` and the gate. In an app they
-run in the gate only once the app edits the package (`kit:verify` lists a file other than
-Markdown); otherwise they ran when the kit released it (`docs/CONCEPTS.md` §13.6). To run them over an app: `TEST_KIT_PACKAGES=kit-evals pnpm --filter ./apps/evals test`
+In the kit repository every package's tests run in `pnpm test` and the gate. In an app the
+gate never runs them, an edited package's included: they ran when the kit released it
+(`docs/CONCEPTS.md` §13.6). To run them over an app (after editing the package, or after an upgrade merged a release into the edit): `TEST_KIT_PACKAGES=kit-evals pnpm --filter ./apps/evals test`
 (`all` names every package); a host test of a unit the app removed can then fail.
 `@rocketflare/kit-tools/gate/test-tiers` answers which packages run.
 

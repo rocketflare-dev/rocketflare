@@ -40,6 +40,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { PLUGIN_MANIFEST_FILE } from '../src/plugins/internal/plugin-lib.mjs'
 import { PACKAGE_PLUGIN_MANIFEST } from '../src/plugins/package/plugin-package.mjs'
 import { MANIFEST_FILE } from '../src/repository/internal/manifest.mjs'
+import { isKitRepository } from '../src/repository/kit-repository.mjs'
 import { isEntry } from '../src/repository/repo-paths.mjs'
 import { aiBindingWarnings } from '../src/setup/bootstrap-lib.mjs'
 import {
@@ -52,7 +53,6 @@ import {
   hasChangelogSection,
   isDeployable,
   isFragmentPath,
-  isKitManifest,
   noteLengthWarning,
   noteProblems,
   VERSION_RE,
@@ -854,7 +854,7 @@ async function main(argv) {
     out(`release-check: no ${MANIFEST_FILE} — nothing to check`)
     return 0
   }
-  if (hasManifest && !isKitManifest(JSON.parse(read(root, MANIFEST_FILE)))) {
+  if (hasManifest && !isKitRepository(JSON.parse(read(root, MANIFEST_FILE)))) {
     out('release-check: this is an app, not the kit — skipped')
     return 0
   }

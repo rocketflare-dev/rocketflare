@@ -123,7 +123,7 @@ A case id is a public name: a renamed case keeps its old key working for one rel
 | `route:documents D8` | behaviour | with a reason | documents.facets: a member reads them |
 | `route:documents D9` | behaviour | with a reason | documents.visibility: the owner sets it; an unknown document is 404 |
 | `route:documents D10` | permission | with a reason and the app’s replacement test | documents.reembed: 202 for an admin; a member 403 |
-| `route:documents D11` | permission | with a reason and the app’s replacement test | documents.contextualize: off is 404 feature_disabled; on, 202 and a member 403 |
+| `route:documents D11` | permission | with a reason and the app’s replacement test | documents.contextualize: off is 404 feature_disabled (the cohort’s by override); on, 202 and a member 403 |
 | `route:documents D12` | behaviour | with a reason | documents.delete: 204; an unknown document is 404 |
 
 ## route:domain-grants
@@ -208,7 +208,7 @@ A case id is a public name: a renamed case keeps its old key working for one rel
 
 | Key | Guards | Waivable | The test |
 |---|---|---|---|
-| `route:knowledge N1` | permission | with a reason and the app’s replacement test | knowledge: off, every route is 404 feature_disabled |
+| `route:knowledge N1` | permission | with a reason and the app’s replacement test | knowledge: off, every route is 404 feature_disabled (the cohort’s by override) |
 | `route:knowledge N2` | behaviour | with a reason | knowledge.review.list: a page of review items parses |
 | `route:knowledge N3` | behaviour | with a reason | knowledge.facts.review: a fact settles and parses; an unknown one is 404 |
 | `route:knowledge N5` | behaviour | with a reason | knowledge.entities, mentioned and document facts: each parses |

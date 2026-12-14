@@ -15,5 +15,6 @@ export {
   resolveToken,
   stripComments,
   themeTokens,
+  themeTokensByName,
 } from '@rocketflare/kit-tools/design/internal/contrast'
 export { KIT_TOKENS } from '@rocketflare/kit-ui/styles/internal/tokens'

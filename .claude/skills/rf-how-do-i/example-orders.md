@@ -112,7 +112,7 @@ does not exist.
 - **Another domain reacts to the decision through the event**, not an import: a `budgets` domain
   that books an approved order handles `orders.order.decided` in its own `eventHandlers`. Only a
   synchronous read ("what is still awaiting approval?") goes through `orders/public.ts`, and then
-  `budgets` lists `orders` in `dependsOn`. `tests/config/units.test.ts` fails an import past
+  `budgets` lists `orders` in `dependsOn`. `packages/kit-testkit/checks/config/units.test.ts` fails an import past
   `public.ts`, an undeclared edge and a cycle.
 - **The nudge entity string and the query-key root are the same string** — `orders:order` in the
   service nudge and in the UI half's `queryKeys`. Same string in both places or the UI never refreshes,

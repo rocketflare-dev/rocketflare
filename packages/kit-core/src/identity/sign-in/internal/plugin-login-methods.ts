@@ -1,7 +1,7 @@
 /**
  * The login methods installed plugins contribute (`ServerPlugin.loginMethods`), as
  * `GET /auth/methods` answers them. Pure over the plugin list, so the route passes the barrel and
- * `tests/config/plugins.test.ts` passes a fixture.
+ * `packages/kit-testkit/checks/config/plugins.test.ts` passes a fixture.
  *
  * Two rules, each checked twice: a method's `startPath` is under the plugin's OWN public mount
  * (`/api/hooks/<id>/…`) — the login page navigates a signed-out browser there, so a path anywhere

@@ -523,11 +523,14 @@ export default function SideNav({ items, footer, forceCollapsed }: SideNavProps)
             }`}
           >
             {badge}
+            {item.badgeLabel && !warn && !accent ? ` ${item.badgeLabel}` : ''}
           </span>
         )}
         {!isCollapsed && options.trailing}
         {badge !== undefined && (
-          <span className="sr-only">{warn ? `${badge} waiting for you` : `${badge} items`}</span>
+          <span className="sr-only">
+            {warn ? `${badge} waiting for you` : `${badge} ${item.badgeLabel ?? 'items'}`}
+          </span>
         )}
       </>
     )

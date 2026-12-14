@@ -21,20 +21,12 @@ const kitLabel = (role: string) => roleLabelIn({ definitions: BUILT_IN_ROLE_CONT
 import { HOME_SECTIONS, type HomeSection, sectionsFor } from '@/ui/pages/home-sections'
 import { queryKeys } from '../../../../../packages/kit-ui/src/api/query-keys'
 import {
-  at,
-  DOC,
-  INVITED,
-  member,
-  renderSection,
-  summary,
-  TEAM,
-} from '../../ui/helpers/home-summary'
-import {
   IDS,
   makeSession,
   renderWithProviders,
   stubFetch,
 } from '../../ui/helpers/renderWithProviders'
+import { at, DOC, INVITED, member, renderSection, summary, TEAM } from './helpers/home-summary'
 
 describe('home-sections registry', () => {
   const Stub = () => null

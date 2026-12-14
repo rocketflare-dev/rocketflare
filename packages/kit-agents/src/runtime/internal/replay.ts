@@ -830,7 +830,7 @@ export const RECORDING_FORMAT = 1
 
 /**
  * One settled run, everything replay needs, as JSON. What the gate's recorded-run check replays
- * (`tests/api/agent-recordings.test.ts`) — a key-order change at an unchanged `meta.version` fails
+ * (the agent-recordings kit check, `packages/kit-testkit/checks/api/`) — a key-order change at an unchanged `meta.version` fails
  * there with "bump `meta.version`". **It holds the run's input, output and answers**: record runs
  * from development or a seeded staging tenant, never a customer's, and read the file before you
  * commit it.

@@ -34,7 +34,7 @@ import {
 } from '../../ui/helpers/renderWithProviders'
 
 vi.mock('@/plugins/ui', async () => {
-  const { fixtureUnit } = await import('../../ui/helpers/assembly-fixtures')
+  const { fixtureUnit } = await import('./helpers/assembly-fixtures')
   const uiPlugins = [
     fixtureUnit('alpha', { extensions: { k: ['a1', 'a2'] } }),
     fixtureUnit('beta', {
@@ -47,7 +47,7 @@ vi.mock('@/plugins/ui', async () => {
   return { uiPlugins, UI_PLUGINS: uiPlugins }
 })
 vi.mock('@/app-ui', async () => {
-  const { fixtureUnit } = await import('../../ui/helpers/assembly-fixtures')
+  const { fixtureUnit } = await import('./helpers/assembly-fixtures')
   return {
     APP_DOMAIN_UIS: [
       {

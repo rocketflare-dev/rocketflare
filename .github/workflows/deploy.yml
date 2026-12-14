@@ -238,7 +238,7 @@ jobs:
       # ONLY the parity test: the whole config project also reads git history
       # (upgrade-lib's mirror tests), which this job's depth-1 checkout does not have.
       - name: Wrangler parity (provisioned)
-        run: pnpm --filter @rocketflare/web test:config tests/config/wrangler-parity.test.ts
+        run: pnpm --filter @rocketflare/web test:config packages/kit-testkit/checks/config/wrangler-parity.test.ts
         env:
           REQUIRE_PROVISIONED: "1"
 
@@ -448,7 +448,7 @@ jobs:
       # ONLY the parity test: the whole config project also reads git history
       # (upgrade-lib's mirror tests), which this job's depth-1 checkout does not have.
       - name: Wrangler parity (provisioned)
-        run: pnpm --filter @rocketflare/web test:config tests/config/wrangler-parity.test.ts
+        run: pnpm --filter @rocketflare/web test:config packages/kit-testkit/checks/config/wrangler-parity.test.ts
         env:
           REQUIRE_PROVISIONED: "1"
 

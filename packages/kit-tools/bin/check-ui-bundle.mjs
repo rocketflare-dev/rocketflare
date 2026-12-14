@@ -6,13 +6,13 @@
  * its own lazy chunk, and protobuf never reaches the browser: `@ag-ui/encoder` and `@ag-ui/proto`
  * are server dependencies, and only `@ag-ui/core`'s zod schemas ship, in the lazy chat chunk. The
  * source-level half (`components/shared` imports no markdown renderer) is
- * `tests/config/ui-bundle.test.ts`.
+ * `packages/kit-testkit/checks/config/ui-bundle.test.ts`.
  *
  * Two more, read from the build's report (`packages/kit-tools/src/design/ui-build-report.mjs`, a plugin in
  * `vite.config.ts` that writes `dist/ui-build.json` beside `dist/ui`):
  *
  * - **One copy of each shared library** (`UI_SHARED_LIBRARIES`) among the bundle's module ids. A
- *   second net: `resolve.dedupe` hides a second React here, so `tests/config/ui-single-copy.test.ts`
+ *   second net: `resolve.dedupe` hides a second React here, so `packages/kit-testkit/checks/config/ui-single-copy.test.ts`
  *   is the check that resolution gives one copy; this catches a library `dedupe` does not name.
  * - **The start-up budget**: what `index.html` loads (the entry, its preloads, its stylesheets and
  *   classic scripts) may not exceed the app's ceilings on files and on gzip bytes of JavaScript,
@@ -31,6 +31,11 @@
  * - **Nothing misplaced at start**: no module in a start-up chunk that only a lazy import
  *   reaches (a lazy page's code every visit would pay for), and no installed plugin's module in
  *   the entry chunk (the `plugins` group in `vite.config.ts` gives them their own).
+ * - **The theme list on the page**: the built `index.html`'s `<html>` carries the app's theme
+ *   list (`data-themes`), the one the report says the build read from `src/ui/themes.ts`. The
+ *   no-flash script reads it there; without it a saved theme other than the default flashes the
+ *   default on every load. A kit choice: it fails here and prints `⚠ [kit-check] theme-list` in
+ *   an app.
  *
  * In an app, chunk discipline (a heavy library in the entry, the run workspace not its own chunk,
  * nothing misplaced at start) only WARNS too, as the ceilings do: it makes a first visit slower,
@@ -41,10 +46,11 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
+import { THEMES_FILE, themeListOf } from '../src/design/theme-list.mjs'
 import { UI_BUILD_REPORT } from '../src/design/ui-build-report.mjs'
+import { checkSeverity } from '../src/repository/kit-repository.mjs'
 import { isEntry } from '../src/repository/repo-paths.mjs'
 import { UI_SHARED_LIBRARIES } from '../src/repository/source-roots.mjs'
-import { isKitRepository } from '../src/upgrade/release-manifest.mjs'
 
 const DIST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/web/dist/ui')
 
@@ -187,6 +193,27 @@ function misplaced(report, start, owned) {
 }
 
 /**
+ * What is wrong with the theme list `html` carries, against the names the build read (`expected`,
+ * null when it found no list), or null when nothing is.
+ */
+export function themeListProblem(html, expected) {
+  if (expected === null) {
+    return `the build found no theme list (${THEMES_FILE}): the page names no theme, so a saved one flashes the stylesheet's default on load`
+  }
+  const carried = themeListOf(html)
+  if (!carried) {
+    return `the built index.html carries no theme list (data-themes on <html>): a saved theme other than the default flashes the default on load. uiBuildReport (vite.config.ts) writes it from ${THEMES_FILE}; a plugin of the app's that rewrites <html> after it drops it`
+  }
+  if (carried.join(' ') !== expected.join(' ')) {
+    return `the built index.html carries the themes ${carried.join(' ')}, not ${expected.join(' ')} (${THEMES_FILE}): a plugin of the app's rewrites <html> after uiBuildReport`
+  }
+  return null
+}
+
+/** A theme-list warning, printed as a kit-check line. */
+const THEME_WARNING = /^the build found no theme list|^the built index\.html carries/
+
+/**
  * The measurements, from `dist` and the report beside it: `{ chunks, startUp, views, copies }`,
  * or `{ problem }` when the report is missing or was written by another build.
  */
@@ -240,6 +267,8 @@ export function measureUiBundle(dist) {
     pluginsInEntry,
     views,
     copies: libraryCopies(report),
+    // Absent from a report written before the theme seam: nothing to compare.
+    ...(report.themes !== undefined && { themes: report.themes }),
   }
 }
 
@@ -325,6 +354,10 @@ export function checkUiBundle(dist, { runPage = true, budget = 'fail', warnings 
       `the entry chunk carries ${m.pluginsInEntry.length} module(s) of installed plugins (keep the \`plugins\` group in vite.config.ts): ${some(m.pluginsInEntry)}`
     )
   }
+  if (m.themes !== undefined) {
+    const theme = themeListProblem(readFileSync(html, 'utf8'), m.themes)
+    if (theme) appWarns.push(theme)
+  }
   over('the start-up set (what index.html loads)', m.startUp, m.budget.startUp)
   for (const [name, view] of Object.entries(m.views)) {
     if (view.problem) appWarns.push(view.problem)
@@ -357,10 +390,12 @@ if (isEntry(import.meta.url)) {
   const runPage = existsSync(
     new URL('../../../apps/web/src/ui/pages/agents/RunPage.tsx', import.meta.url)
   )
-  // The kit repository holds its own ceilings strictly; an app is warned (its ceilings, its call).
-  const manifestPath = new URL('../../../.rocketflare.json', import.meta.url)
-  const manifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : null
-  const budget = isKitRepository(manifest) ? 'fail' : 'warn'
+  // The ceilings and chunk discipline are the kit's choice: they fail in the kit repository and
+  // warn in an app (its ceilings, its call).
+  const budget = checkSeverity(
+    'kit-choice',
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
+  )
   const warnings = []
   const problems = checkUiBundle(DIST, { runPage, budget, warnings })
   if (problems.length) {
@@ -373,6 +408,10 @@ if (isEntry(import.meta.url)) {
   console.log(`✔ ui bundle: ${count} chunks, chunk discipline holds`)
   for (const l of describeUiBundle(measureUiBundle(DIST))) console.log(`  ${l}`)
   for (const w of warnings) {
+    if (THEME_WARNING.test(w)) {
+      console.log(`  ⚠ [kit-check] theme-list: ${w}`)
+      continue
+    }
     console.log(
       w.startsWith('view ')
         ? `  ⚠ ${w}: the view is this app's (views in apps/web/vite.config.ts). Point it at the page's module, or remove it`

@@ -7,12 +7,15 @@
  * Two jobs, one entry:
  *
  * - **The UI lint** (`../design/ui-lint.mjs`): findings reported after an edit to a UI file, and
- *   bans still present holding the Stop once. On wherever the guard is enabled, the kit included.
+ *   bans still present holding the Stop once in the kit repository (a warning at Stop in an app).
+ *   On wherever the guard is enabled, the kit included.
  * - **The core guard** (`./internal/kit-guard-rules.mjs`): a generated file is refused with the
  *   command that regenerates it. The first edit in a session to a file of a kit package (or an
- *   installed plugin's package) is paused once with a note (prefer the public API or the scaffold;
- *   an edit here is merged on upgrade; the command that runs the package's tests), and the retry
- *   goes through; so is the first edit to a steered scaffold file, with the seam that usually fits.
+ *   installed plugin's package) goes through with a note, never a refusal: editing a package is
+ *   allowed and supported, though not preferred (prefer the public API or the scaffold; run the
+ *   package's tests with `pnpm test --kit <id>`, judge each failure, pin the edit in the app's own
+ *   tests; an upgrade merges the edit). The first edit to a steered scaffold file is paused once,
+ *   with the seam that usually fits, and the retry goes through.
  *   At Stop, package files changed by other means (Bash) are a notice, never a hold. On in a copy
  *   (`app != null`) or with `ROCKETFLARE_GUARD=1`.
  *
@@ -20,6 +23,7 @@
  */
 
 import { formatFinding } from '../design/ui-lint.mjs'
+import { checkSeverity, isKitRepository } from '../repository/kit-repository.mjs'
 import { matchesAny } from '../upgrade/internal/upgrade-lib.mjs'
 import { packageKindOf, sealedPackageOf } from '../upgrade/release-manifest.mjs'
 import { GUARD_RULES, SEAM_ADVICE, TIER_ORDER } from './internal/kit-guard-rules.mjs'
@@ -29,8 +33,8 @@ const STATE_VERSION = 1
 /** Where the seams are described, named in every package note. */
 const SEAMS = 'docs/CONCEPTS.md §13'
 
-/** The variable that adds a kit package's own tests to `pnpm test` (`../gate/test-tiers.mjs`). */
-const TESTS_ENV = 'TEST_KIT_PACKAGES'
+/** `pnpm test`'s flag that adds a kit package's own tests to a run (`../gate/test-tiers.mjs`). */
+const TESTS_FLAG = '--kit'
 
 // ------------------------------------------------------------------ activation
 
@@ -39,7 +43,7 @@ export function guardSettings(manifest, env = {}) {
   if (env.ROCKETFLARE_GUARD === '0' || manifest?.guard?.enabled === false) {
     return { lint: false, core: false }
   }
-  const copy = manifest != null && manifest.app != null
+  const copy = manifest != null && !isKitRepository(manifest)
   return { lint: true, core: copy || env.ROCKETFLARE_GUARD === '1' }
 }
 
@@ -106,13 +110,17 @@ export function seamAdviceFor(rel, advice = SEAM_ADVICE) {
 export const RETRY_LINE =
   'If the edit should still stand after this, make it again; it will go through.'
 
-/** The command that runs package `id`'s own tests without waiting for the gate. */
-export const packageTestCommand = id => `${TESTS_ENV}=${id} pnpm test`
+/**
+ * The command that runs package `id`'s own tests over this app: the gate never does (in an app it
+ * collects no kit package's tests, an edited one included; `../gate/test-tiers.mjs`).
+ */
+export const packageTestCommand = id => `pnpm test ${TESTS_FLAG} ${id}`
 
 /**
- * The PreToolUse pause for a file of a kit package (or an installed plugin's), said once per path
- * per session like a steer: prefer the public API or the scaffold; the edit is the app's and is
- * merged on upgrade; the command that runs the package's tests. The retry goes through.
+ * The PreToolUse note for a file of a kit package (or an installed plugin's), said once per path
+ * per session. Never a refusal: editing a package is allowed and supported, though not preferred.
+ * It reaches the model beside the edit: prefer the public API or the scaffold; run the package's
+ * tests, judge each failure, pin the edit in the app's own tests; the edit is merged on upgrade.
  */
 export function packageNote(rel, { repo = null } = {}) {
   const piece = sealedPieceOf(rel)
@@ -121,13 +129,13 @@ export function packageNote(rel, { repo = null } = {}) {
   const kind = packageKindOf(id) === 'plugin' ? 'plugin package' : 'kit package'
   const upstream = repo ? ` (${repo.replace(/\.git$/, '')}/issues)` : ''
   return [
-    `${rel} is in the ${id} ${kind}. Editing it is allowed and needs no record: \`pnpm kit:upgrade\``,
-    "merges the kit's later changes into your version, and keeps yours (listed as held) where the",
-    'two conflict. Before you make this edit:',
+    `Note: ${rel} is in the ${id} ${kind}. Editing it is allowed and supported, though not preferred,`,
+    "and needs no record: `pnpm kit:upgrade` merges the kit's later changes into your version, and",
+    'keeps yours (listed as held) where the two conflict.',
     `  1. Prefer the public API or the scaffold (${SEAMS}).${advice ? ` ${advice.instead}` : ''}`,
-    `  2. Once edited (a Markdown file aside), the package's own tests run in the app's gate; run them now with \`${packageTestCommand(id)}\`.`,
+    `  2. If you keep the edit, run the package's own tests over this app: \`${packageTestCommand(id)}\`. The gate does not run them. Judge each failure: the change you meant (the kit's test pinned the old behaviour), or a bug in the edit.`,
+    "  3. Pin the edit in the app's own tests (`apps/web/tests/`), so the app's gate proves what it changed.",
     `A bug in the kit itself is worth reporting upstream${upstream}.`,
-    RETRY_LINE,
   ].join('\n')
 }
 
@@ -168,12 +176,13 @@ export function sessionStartText({ core }) {
     lines.push(
       'The kit packages (packages/kit-*) and installed plugin packages (packages/plugin-*) are the kit',
       "release's code. Extend them through their seams first (unit slots, `@rocketflare/kit-sdk`, public",
-      'subpaths, config, theme tokens; docs/CONCEPTS.md §13). An edit to a package file is allowed: the',
-      'first one to a path in a session is paused once with a note, and the retry goes through.',
+      'subpaths, config, theme tokens; docs/CONCEPTS.md §13). An edit to a package file is allowed and',
+      'supported, though not preferred: the first one to a path in a session goes through with a note.',
       "`pnpm kit:upgrade` merges the kit's later changes into an edited file and holds one that conflicts;",
-      "`pnpm kit:verify` lists the edited and held files, and the app's gate runs an edited package's own",
-      'tests (`TEST_KIT_PACKAGES=<package> pnpm test` runs them alone). Kit scaffold (the Worker entry, the API shell,',
-      "the kit routes) is the app's too, paused once the same way with the seam that usually fits.",
+      "`pnpm kit:verify` lists the edited and held files. The gate never runs a kit package's own tests:",
+      "`pnpm test --kit <package>` does; judge each failure and pin the edit in the app's own tests.",
+      "Kit scaffold (the Worker entry, the API shell, the kit routes) is the app's too: the first edit",
+      'to one is paused once with the seam that usually fits, and the retry goes through.',
       'Generated files are refused: the guard names the command that regenerates each one.'
     )
   }
@@ -251,12 +260,13 @@ export function parsePorcelain(text) {
 // ------------------------------------------------------------------ the hook's decisions
 
 /**
- * PreToolUse for one edited path: `{ kind: 'deny', reason } | null`, and the next state. `exists`
- * is whether the file is already on disk: a NEW file under a steered directory is the app's own,
- * and is left alone. A generated path is always denied. A package path (new or not) and a steer
- * path are paused once: the first edit in a session is denied with the note (`packageNote`) or the
- * seam guidance, and the path is recorded as steered in the returned state, so the retry goes
- * through (the hook must save that state before it answers). A plugin package the app wrote
+ * PreToolUse for one edited path: `{ kind: 'deny', reason } | { kind: 'note', context } | null`,
+ * and the next state. `exists` is whether the file is already on disk: a NEW file under a steered
+ * directory is the app's own, and is left alone. A generated path is always denied. A package
+ * path (new or not) is never refused: its first edit in a session carries the note
+ * (`packageNote`) as context, said once. A steer path is paused once: the first edit is denied
+ * with the seam guidance, and the path is recorded as steered in the returned state, so the retry
+ * goes through (the hook must save that state before it answers). A plugin package the app wrote
  * itself (`appOwned`, asked only for such a path) gets no note.
  */
 export function preToolDecision({
@@ -279,7 +289,7 @@ export function preToolDecision({
     if (next.steered.includes(rel)) return { decision: null, state: next }
     next.steered.push(rel)
     return {
-      decision: { kind: 'deny', reason: packageNote(rel, { repo }), steer: true },
+      decision: { kind: 'note', context: packageNote(rel, { repo }), steer: true },
       state: next,
     }
   }
@@ -324,7 +334,7 @@ export function coreStopProblems(changes, manifest, appOwned = NO_APP_PLUGINS) {
       'Kit package files changed in this tree:',
       ...edited.map(p => `  ${p}`),
       "They are the app's edits: `pnpm kit:upgrade` merges the kit's later changes into each, and",
-      `\`pnpm kit:verify\` lists them. The gate runs their packages' own tests (a Markdown-only edit aside): \`${packageTestCommand(ids.join(','))}\` runs them alone.`,
+      `\`pnpm kit:verify\` lists them. The gate does not run their packages' own tests: \`${packageTestCommand(ids.join(','))}\` does (a Markdown-only edit aside); judge each failure and pin the edit in the app's own tests.`,
     ].join('\n')
   }
   return { notice, noticeKeys: edited.map(p => `package:${p}`) }
@@ -333,7 +343,8 @@ export function coreStopProblems(changes, manifest, appOwned = NO_APP_PLUGINS) {
 /**
  * Stop: `{ block: reason | null, notice: text | null }` and the next state.
  *
- * - UI bans in changed files hold the Stop once (for a given set of bans).
+ * - UI bans in changed files hold the Stop once (for a given set of bans) in the kit repository;
+ *   in an app they are a warning, said once, and never hold it (`checkSeverity('kit-choice')`).
  * - Kit package files changed in this tree (through Bash, which the PreToolUse note never sees)
  *   never hold it: they are said once (for a given set), beside a block or as a notice.
  * - Reflexes never hold it: they are asked once — inside a block that happens anyway, or as a
@@ -355,7 +366,11 @@ export function stopDecision({
   const bans = settings.lint ? findings.filter(f => f.severity === 'ban') : []
   const reflexes = settings.lint ? findings.filter(f => f.severity === 'reflex') : []
   const banFp = fingerprint(bans.map(findingKey))
-  if (bans.length > 0 && !next.stopBlocked.includes(`ui\n${banFp}`)) {
+  // The look is a kit choice (`checkSeverity`): a ban holds the Stop in the kit repository and is
+  // a warning in an app, as `pnpm design:lint` is.
+  const holdOnBans = checkSeverity('kit-choice', manifest) === 'fail'
+  const notices = []
+  if (bans.length > 0 && holdOnBans && !next.stopBlocked.includes(`ui\n${banFp}`)) {
     next.stopBlocked.push(`ui\n${banFp}`)
     parts.push(
       [
@@ -365,8 +380,17 @@ export function stopDecision({
       ].join('\n')
     )
   }
+  if (bans.length > 0 && !holdOnBans && !next.reflexAsked.includes(`ui\n${banFp}`)) {
+    next.reflexAsked.push(`ui\n${banFp}`)
+    notices.push(
+      [
+        `The UI review has ${bans.length} ban(s) in files changed here (warnings: the look is the app's):`,
+        ...bans.map(f => `  ⚠ ${formatFinding(f)}`),
+        'Apply its Fix, or keep it and mark it with `// ui-allow <rule>: <reason>`.',
+      ].join('\n')
+    )
+  }
 
-  const notices = []
   if (settings.core) {
     const core = coreStopProblems(changes, manifest, appOwned)
     const packagesFp = `packages\n${fingerprint(core.noticeKeys)}`

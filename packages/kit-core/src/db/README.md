@@ -30,7 +30,7 @@ app's own tables and the plugins'. A package's fields on `users`, `tenants` and 
 relation part (its `relations.ts`, kit-core's included) that the shell's
 `apps/web/src/db/schema/relations.ts` spreads, never a second `relations()` call: that one strips
 `with:` from the result type without failing at run time
-(`apps/web/tests/api/schema-relations.test.ts`).
+(the kit's own `schema-relations` tests prove the parts).
 
 **Database views.** `Database` is the app's whole schema. A kit package's code types its handle as
 its package's view (`KitDatabase` for kit-core, in `client.ts`; `AiDatabase`, `AgentsDatabase`,
@@ -56,7 +56,7 @@ everywhere else, and three things hold it:
 - **`client.ts` normalises**: a raw result's shape (`rows()`, `affected()`), a raw array's value
   (`ARRAY_PARSERS`, Neon's own parsers applied to postgres.js), a driver error's SQLSTATE
   (`pgErrorCode()`, `isUniqueViolation()`).
-- **`apps/web/tests/config/driver-results.test.ts` bans** (a syntax-tree scan over the app's and
+- **`packages/kit-testkit/checks/config/driver-results.test.ts` bans** (a syntax-tree scan over the app's and
   the packages' source, installed plugins included):
 
   | Banned outside `client.ts` | Use instead |
@@ -73,19 +73,21 @@ everywhere else, and three things hold it:
   needs no driver import). An app's tracing library wraps it at its query function; the
   conformance suite proves a statement in and out of a transaction reaches the hook under both
   drivers. Absent, nothing is wrapped.
-- **`apps/web/tests/driver/` proves it**: the conformance suite, run by `pnpm test` under both
-  drivers on a local target (postgres, then neon through the local proxy) and under neon on a
-  remote Neon branch. Each test states one equivalence and passes unchanged under both.
+- **The driver kit check proves it** (`packages/kit-testkit/checks/driver/`, run in every app):
+  the conformance suite, run by `pnpm test` under both drivers on a local target (postgres, then
+  neon through the local proxy) where the app runs both, and under neon on a remote Neon branch.
+  An app on one driver (both tomls and its tests) skips the second pass with a warning. Each test
+  states one equivalence and passes unchanged under both.
 
 **A test that fails under one driver is a seam bug. Fix `client.ts` or the guard, never the
 test.** Never skip it, `skipIf` it, or branch its expectation on the driver.
-`apps/web/tests/config/driver-conformance.test.ts` fails all three in an app's driver tests,
+The kit's own driver-conformance guard fails all three in the driver checks,
 `packages/kit-testkit/tests/config/conformance-suites-skip-nothing.test.ts` in the suites.
 
 When you find a new divergence:
 
 1. Reproduce it in the driver's conformance suite (`packages/kit-testkit/src/conformance/database.ts`,
-   run by `apps/web/tests/driver/`) as an equivalence that fails under one driver.
+   run by the driver kit check) as an equivalence that fails under one driver.
 2. Normalise it in `client.ts` so both drivers give the same answer. If it cannot be normalised (a
    capability one driver lacks), add a rule to `driver-results.test.ts` that bans the pattern, with
    the replacement in its message and a row in the table above.
@@ -100,7 +102,8 @@ The query builder returns `Date`s under both.
 
 RLS ships inert (`TENANT_SCOPE_MODE=off`; the `rocketflare_app` role is `NOLOGIN`). The policies
 still exist in every environment, so enabling enforcement later is a config change, not a
-migration. `apps/web/tests/api/rls-coverage.test.ts` reads the live catalogue, so every table does
+migration. The rls-coverage kit check (`packages/kit-testkit/checks/api/rls-coverage.test.ts`)
+reads the live catalogue, so every table does
 one of:
 
 1. **Has `tenant_id`**: `tenantIsolation('<table_name>')` in its `extraConfig` array. `tenants`

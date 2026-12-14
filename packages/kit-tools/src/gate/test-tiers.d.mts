@@ -6,7 +6,19 @@ type Env = Record<string, string | undefined>
 
 /** The variable that adds kit packages' tests to one run: a comma list of ids, or `all`. */
 export const KIT_TESTS_ENV: 'TEST_KIT_PACKAGES'
-export const TYPECHECK_PROGRAMS: readonly { config: string; kinds: readonly string[] }[]
+/** `pnpm test`'s flag for the same switch: `--kit <id>[,<id>…]|all`. */
+export const KIT_TESTS_FLAG: '--kit'
+/** `pnpm test --kit <ids>`: packages' own tests over this app. */
+export function kitTestsCommand(ids: string | readonly string[]): string
+/** `pnpm test`'s arguments without `--kit`, and its value (null when absent). */
+export function takeKitFlag(
+  argv: readonly string[]
+): { argv: string[]; kit: string | null } | { error: string }
+export const TYPECHECK_PROGRAMS: readonly {
+  config: string
+  kinds: readonly string[]
+  always?: boolean
+}[]
 export const BIOME_CONFIG: string
 
 export interface TestTiers {
@@ -17,15 +29,72 @@ export interface TestTiers {
   own: string[]
   /** The packages `TEST_KIT_PACKAGES` added for this run. */
   forced: string[]
-  /** The packages `kit:verify` lists an edit to (a Markdown file aside): none in the kit. */
+  /**
+   * The packages `kit:verify` lists an edit to (a Markdown file aside): none in the kit. Said, with
+   * `pnpm test --kit <ids>`, never collected by the gate.
+   */
   edited?: string[]
-  /** Whose tests this run collects: every package in the kit; the edited and requested in an app. */
+  /** Whose tests this run collects: every package in the kit; the requested and the own in an app. */
   collected: string[]
   /** Not collected. */
   skipped: string[]
   /** The variable the request was read from, or null. */
   variable: 'TEST_KIT_PACKAGES' | null
+  /** The kit checks' folders every run collects, in the kit and in every app. */
+  always?: AlwaysDir[]
+  /** The platform factory `src/kit.ts` calls when it is not the kit's Cloudflare one, else null. */
+  platform?: string | null
+  /** The files of a check's code `kit:verify` lists an edit to (an app only; each a warning). */
+  alwaysEdited?: string[]
 }
+
+/** One always-tier folder: `dir` repo-relative, `kind` the web projects that collect it. */
+export interface AlwaysDir {
+  kind: string
+  dir: string
+}
+
+/** Whether the driver seam is harm here: two drivers (or the kit) fail, one warns. */
+export interface DriverSeam {
+  drivers: string[]
+  deployed: { file: string; driver: string }[]
+  suite: string
+  severity: 'fail' | 'warn'
+}
+
+export type KitChecksInputs = Record<string, number> | { error: string } | null
+
+/** The always tier as `pnpm gate --list --json` gives it. */
+export interface KitChecksSummary {
+  dirs: string[]
+  files: number
+  inputs: KitChecksInputs
+  edited: string[]
+  drivers: string[]
+  driverSeam: 'fail' | 'warn'
+  lines: string[]
+}
+
+export const ALWAYS_PACKAGE: 'kit-testkit'
+export const ALWAYS_KINDS: readonly string[]
+export const KIT_PLATFORM: string
+export const KIT_CHECKS_FILE: string
+export function platformOf(root: string): string | null
+export function alwaysDirs(root: string, kind: string, tiers?: TestTiers): string[]
+export function kitChecksInputs(root: string): Promise<KitChecksInputs>
+export function alwaysLines(
+  tiers: Pick<TestTiers, 'repository' | 'always' | 'platform' | 'alwaysEdited'>,
+  options: { root: string; inputs: KitChecksInputs }
+): string[]
+export function kitChecksSummary(
+  tiers: Pick<TestTiers, 'repository' | 'always' | 'platform' | 'alwaysEdited'>,
+  options: {
+    root: string
+    inputs: KitChecksInputs
+    seam: { drivers: string[]; severity: 'fail' | 'warn' }
+  }
+): KitChecksSummary
+export function driverSeam(root: string, env?: Env): DriverSeam
 
 export function kitPackages(root: string): string[]
 export function tieredPackages(root: string, options: { kit: boolean; extra?: readonly string[] }): string[]
@@ -43,7 +112,7 @@ export function tiersLine(tiers: TestTiers): string
 export function packageTestDirs(root: string, kind: string, tiers?: TestTiers): string[]
 export function typecheckIncludes(
   root: string,
-  program: { config: string; kinds: readonly string[] },
+  program: { config: string; kinds: readonly string[]; always?: boolean },
   tiers: TestTiers,
   hasTests?: (id: string, kind: string) => boolean
 ): string[]

@@ -177,24 +177,29 @@ describe('the rules', () => {
 describe('PreToolUse: a kit package file', () => {
   const rel = `packages/${CSRF}`
 
-  it('pauses the first edit once with the note, then lets the retry through', () => {
+  it('never refuses: the first edit goes through with the note, said once', () => {
     const first = pre(rel)
-    expect(first.decision?.kind).toBe('deny')
+    expect(first.decision?.kind).toBe('note')
     expect(first.decision?.steer).toBe(true)
     expect(first.state.steered).toContain(rel)
-    const text = first.decision?.reason ?? ''
+    const text = first.decision?.kind === 'note' ? first.decision.context : ''
     expect(text).toBe(packageNote(rel, { repo: COPY.kit.repo }))
-    expect(text).toContain(`${rel} is in the kit-core kit package. Editing it is allowed`)
-    expect(text).toContain("`pnpm kit:upgrade`\nmerges the kit's later changes into your version")
+    expect(text).toContain(
+      `${rel} is in the kit-core kit package. Editing it is allowed and supported`
+    )
+    expect(text).toContain('though not preferred')
+    expect(text).toContain("`pnpm kit:upgrade` merges the kit's later changes into your version")
     expect(text).toContain('Prefer the public API or the scaffold (docs/CONCEPTS.md §13).')
     // The middleware advice, looked up by the path.
     expect(text).toContain('the third element of a `ServerPlugin.mounts` entry')
-    expect(text).toContain('`TEST_KIT_PACKAGES=kit-core pnpm test`')
-    expect(text).toContain("the package's own tests run in the app's gate")
+    expect(text).toContain('`pnpm test --kit kit-core`')
+    expect(text).toContain('The gate does not run them. Judge each failure')
+    expect(text).toContain("Pin the edit in the app's own tests")
     expect(text).toContain('https://github.com/x/kit/issues')
-    expect(text).toContain(RETRY_LINE)
+    expect(text).not.toContain(RETRY_LINE)
+    expect(text).not.toContain('Before you make this edit')
     expect(text).not.toContain('sealed')
-    // The retry goes through; so does every later edit to the path in this session.
+    // Said once: every later edit to the path in this session is silent.
     expect(pre(rel, COPY, first.state).decision).toBeNull()
     // A new file in a package is noted too: it is a package edit.
     expect(pre('packages/kit-core/src/new.ts', COPY, null, false).decision?.steer).toBe(true)
@@ -203,7 +208,7 @@ describe('PreToolUse: a kit package file', () => {
   it('gives the general advice where no specific one fits, and names a plugin package as one', () => {
     const text = packageNote('packages/kit-mcp/CLAUDE.md')
     expect(text).toContain("The package's own seams")
-    expect(text).toContain('`TEST_KIT_PACKAGES=kit-mcp pnpm test`')
+    expect(text).toContain('`pnpm test --kit kit-mcp`')
     expect(packageNote('packages/kit-ui/src/styles/kit.css')).toContain('theme.css')
     expect(packageNote('packages/plugin-orders/src/server.ts')).toContain(
       'in the plugin-orders plugin package'
@@ -228,7 +233,7 @@ describe('PreToolUse: a kit package file', () => {
     expect(
       preToolDecision({ rel, manifest: { app: null }, state: null, settings: on, exists: true })
         .decision?.kind
-    ).toBe('deny')
+    ).toBe('note')
   })
 })
 
@@ -289,10 +294,11 @@ describe('PreToolUse: scaffold and generated files', () => {
     expect(text).toContain(
       'packages/kit-*) and installed plugin packages (packages/plugin-*) are the kit'
     )
-    expect(text).toContain('An edit to a package file is allowed')
+    expect(text).toContain('An edit to a package file is allowed and')
+    expect(text).toContain('goes through with a note')
     expect(text).toContain('`pnpm kit:upgrade` merges')
-    expect(text).toContain('TEST_KIT_PACKAGES=<package> pnpm test')
-    expect(text).toContain("the app's gate runs an edited package's own")
+    expect(text).toContain('`pnpm test --kit <package>` does')
+    expect(text).toContain("The gate never runs a kit package's own tests")
     expect(text).not.toContain('sealed')
     expect(text).not.toContain('localEdits')
     expect(sessionStartText({ core: false })).not.toContain('kit:upgrade')
@@ -321,10 +327,10 @@ describe('Stop', () => {
     state: unknown = null
   ) => stopDecision({ changes, manifest, findings: [], state, settings: ON, stopHookActive: false })
 
-  it('holds once for a UI ban and lets the same bans go the second time', () => {
+  it('in the kit, holds once for a UI ban and lets the same bans go the second time', () => {
     const input = {
       changes: [{ status: ' M', path: ui }],
-      manifest: COPY,
+      manifest: { app: null },
       settings: ON,
       stopHookActive: false,
     }
@@ -332,6 +338,22 @@ describe('Stop', () => {
     expect(first.block).toContain('palette-utility')
     const second = stopDecision({ ...input, findings: [ban(ui)], state: first.state })
     expect(second.block).toBeNull()
+  })
+
+  it('in an app, never holds for a UI ban: the look is the app’s, so it is a warning, said once', () => {
+    const input = {
+      changes: [{ status: ' M', path: ui }],
+      manifest: COPY,
+      settings: ON,
+      stopHookActive: false,
+    }
+    const first = stopDecision({ ...input, findings: [ban(ui)], state: null })
+    expect(first.block).toBeNull()
+    expect(first.notice).toContain('palette-utility')
+    expect(first.notice).toMatch(/⚠/)
+    expect(first.notice).toMatch(/ui-allow/)
+    const second = stopDecision({ ...input, findings: [ban(ui)], state: first.state })
+    expect(second.notice).toBeNull()
   })
 
   it('never holds for a reflex alone: it is a notice, asked once', () => {
@@ -361,15 +383,15 @@ describe('Stop', () => {
     expect(first.notice).toContain('packages/kit-ai/README.md')
     expect(first.notice).toContain('`pnpm kit:upgrade` merges')
     expect(first.notice).toContain('pnpm kit:verify')
-    expect(first.notice).toContain('`TEST_KIT_PACKAGES=kit-core,kit-ai pnpm test`')
-    expect(first.notice).toContain("The gate runs their packages' own tests")
+    expect(first.notice).toContain('`pnpm test --kit kit-core,kit-ai`')
+    expect(first.notice).toContain("The gate does not run their packages' own tests")
     // Scaffold is not a package.
     expect(first.notice).not.toContain('apps/web/src/api/index.ts')
     expect(run(changes, COPY, first.state).notice).toBeNull()
-    // Beside a hold, the notice rides along in the block.
+    // Beside a hold (a UI ban, in the kit), the notice rides along in the block.
     const withBan = stopDecision({
       changes: [...changes, { status: ' M', path: ui }],
-      manifest: COPY,
+      manifest: { app: null },
       findings: [ban(ui)],
       state: null,
       settings: ON,

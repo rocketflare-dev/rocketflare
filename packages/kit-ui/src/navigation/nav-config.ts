@@ -55,6 +55,11 @@ interface NavItemFields {
   badgeKey?: string
   badgeTone?: NavBadgeTone
   /**
+   * A word after a quiet count (`2 running`, `3 open`), shown with it and spoken by a screen
+   * reader in place of `items`. A `warning` count keeps its own words.
+   */
+  badgeLabel?: string
+  /**
    * More paths this item stands for (`['/shipments', '/returns']` on an "Orders" item): it is
    * active on each, and their descendants, as on its own `to`.
    */
