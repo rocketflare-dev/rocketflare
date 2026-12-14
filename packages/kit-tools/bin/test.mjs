@@ -65,6 +65,8 @@ import {
   failedFilesOf,
   planFailed,
   RECORD_FILE,
+  stepTiming,
+  timingText,
   withResultsReporter,
 } from '../src/gate/test-record.mjs'
 import {
@@ -406,6 +408,8 @@ function explainProxy(sinceSeconds) {
 const resultsDir = mkdtempSync(path.join(tmpdir(), 'rf-test-results-'))
 /** @type {import('../src/gate/test-record.mjs').StepResult[]} */
 const results = []
+/** Each step that ran, with its time: the summary says how much of it came before any test. */
+const timings = []
 let failedStep = null
 for (const [i, step] of plan.steps.entries()) {
   if (failedStep) {
@@ -414,14 +418,23 @@ for (const [i, step] of plan.steps.entries()) {
   }
   console.log(`\n▶ ${step.label}`)
   const started = Math.floor(Date.now() / 1000)
-  const report = path.join(resultsDir, `step-${i}.json`)
+  const reportFile = path.join(resultsDir, `step-${i}.json`)
   const command =
     recording && step.projects
-      ? withResultsReporter(step.command, report, {
+      ? withResultsReporter(step.command, reportFile, {
           githubActions: process.env.GITHUB_ACTIONS === 'true',
         })
       : step.command
+  const startedMs = Date.now()
   const status = run(command, { cwd: path.join(ROOT, step.cwd), env: step.env })
+  let report = null
+  try {
+    if (existsSync(reportFile)) report = JSON.parse(readFileSync(reportFile, 'utf8'))
+  } catch {}
+  timings.push({
+    label: step.label,
+    ...stepTiming(report, { started: startedMs, ended: Date.now() }),
+  })
   if (status === 130) {
     rmSync(resultsDir, { recursive: true, force: true })
     fail(`${step.label} was interrupted (the record of the last run is unchanged)`)
@@ -430,10 +443,7 @@ for (const [i, step] of plan.steps.entries()) {
     results.push({ status: 'passed' })
     continue
   }
-  let files = []
-  try {
-    files = failedFilesOf(JSON.parse(readFileSync(report, 'utf8')), ROOT)
-  } catch {}
+  const files = report ? failedFilesOf(report, ROOT) : []
   results.push({ status: 'failed', files })
   const hint = failureHint(step)
   if (hint) console.error(`\n· ${hint}`)
@@ -441,6 +451,15 @@ for (const [i, step] of plan.steps.entries()) {
   failedStep = step.label
 }
 rmSync(resultsDir, { recursive: true, force: true })
+// The fixed cost a step pays before any test (`stepTiming`: vitest and its config, then global
+// setup and the workers), said so a rise in it shows.
+if (timings.length) {
+  const width = Math.max(...timings.map(t => t.label.length))
+  console.log(
+    '\n· step times (startup: vitest and its config · setup: global setup, workers, first imports)'
+  )
+  for (const t of timings) console.log(`  ${t.label.padEnd(width)}  ${timingText(t)}`)
+}
 if (recording) {
   const record = buildRecord({
     plan,

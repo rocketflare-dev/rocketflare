@@ -91,7 +91,9 @@ export function testDirs(
   kind: 'api' | 'ui' | 'config' | 'driver'
 ): Array<{ abs: string; rel: string }> {
   const repo = path.resolve(webRoot, '../..')
-  const tiers = testTiers(repo)
+  // What is collected never depends on the app's edits, and reading them hashes every package
+  // file: skipped here, where every vitest project's config evaluation asks once per kind.
+  const tiers = testTiers(repo, { edits: false })
   const pluginsDir = path.join(webRoot, 'src/plugins')
   const plugins = fs.existsSync(pluginsDir)
     ? fs
@@ -124,11 +126,11 @@ export function testDirs(
 /**
  * The kit packages and installed plugin packages whose `tests/` the projects collect, sorted by
  * folder: every one in the kit repository; in an app, those a run asks for (`pnpm test --kit`, or
- * `TEST_KIT_PACKAGES`), an edited one included, and the app's own plugin packages. The answer is kit-tools' `gate/test-tiers`, the one
+ * `TEST_KIT_PACKAGES`), an edited one only when asked for, and the app's own plugin packages. The answer is kit-tools' `gate/test-tiers`, the one
  * `pnpm test`'s printed line follows too.
  */
 export function kitPackageIds(webRoot: string): string[] {
-  return testTiers(path.resolve(webRoot, '../..')).collected
+  return testTiers(path.resolve(webRoot, '../..'), { edits: false }).collected
 }
 
 /**
@@ -201,9 +203,11 @@ export function collectAlwaysTier(
   const includes = (p: InlineProject | undefined): string[] =>
     Array.isArray(p?.test?.include) ? (p.test.include as unknown[]).map(String) : []
   const added: Record<string, string[]> = {}
+  // Without the app's edits, as `testDirs` reads them: the folders never depend on them.
+  const tiers = testTiers(repo, { edits: false })
   for (const kind of ['api', 'config', 'driver'] as const) {
     const pattern = /\.(test|spec)\.ts$/
-    for (const dir of alwaysDirs(repo, kind)) {
+    for (const dir of alwaysDirs(repo, kind, tiers)) {
       for (const file of testFiles(dir, pattern)) {
         const rel = path.relative(webRoot, path.join(dir, file)).split(path.sep).join('/')
         const collected = ALWAYS_PROJECTS[kind].some(name =>

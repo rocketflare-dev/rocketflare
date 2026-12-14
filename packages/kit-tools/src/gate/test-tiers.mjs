@@ -244,10 +244,13 @@ export function readManifestFile(root) {
  * The answer for `root`.
  * @param {string} root the repository root
  * @param {{ env?: Record<string, string | undefined>, manifest?: unknown,
- *   plugins?: readonly string[], own?: readonly string[] }} [options] `manifest` stands in for the
+ *   plugins?: readonly string[], own?: readonly string[], edits?: boolean }} [options] `manifest` stands in for the
  *   file (the rename asks as the app it is about to become); `plugins` adds installed plugin
  *   packages a release tree lacks; `own` adds the app's own plugin packages not yet on disk (`plugin
  *   convert` asks before it writes one). The app's edits are read only from a manifest on disk.
+ *   `edits: false` skips reading them (`edited` and `alwaysEdited` come back empty): what a run
+ *   collects never depends on them, and the read hashes every package file, so a caller that only
+ *   collects (`testDirs`, evaluated once per vitest project) leaves it out.
  * @returns {TestTiers}
  */
 export function testTiers(root, options = {}) {
@@ -281,7 +284,10 @@ export function testTiers(root, options = {}) {
   }
   const forced = sealedOverride(env[KIT_TESTS_ENV], packages, KIT_TESTS_ENV)
   const own = ownPluginPackages(path.resolve(root), options.own ?? [])
-  const report = options.manifest === undefined ? verifyTree(path.resolve(root)) : null
+  const report =
+    options.manifest === undefined && options.edits !== false
+      ? verifyTree(path.resolve(root))
+      : null
   const edited = report ? editedPackageIds(report).filter(id => packages.includes(id)) : []
   // An edited package's tests are not collected (CONCEPTS §13.6): they are asked for.
   const collected = [...new Set([...forced.filter(id => !runsOverFixtureApp(id)), ...own])].sort()
