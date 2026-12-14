@@ -1932,8 +1932,9 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   supplies only the new message, and client `tools[]` are refused.
 - **Chat**: owned by `userId`; `chat-turn.ts` is the one implementation behind `/api/chat` and
   `/api/agui`. Everything that can fail as JSON runs before the stream opens, and stream writes use
-  `streamDatabase(c)`. A cancelled run emits no terminal event. Chat can call the knowledge
-  tools (`CHAT_KNOWLEDGE_TOOLS`), capped at 6 turns. **One tool list, filtered per surface**:
+  `streamDatabase(c)`. A cancelled run emits no terminal event. Chat can call its tools,
+  capped at 6 turns; `CHAT_KNOWLEDGE_TOOLS=false` turns off every chat tool (the knowledge tools
+  and each unit's), not only the knowledge ones — the name is historical. **One tool list, filtered per surface**:
   `buildAgentTools(ctx)` builds every tool (the knowledge tools, then each plugin's `tools`), and
   chat, agent runs and the MCP server each ask `toolsFor('chat' | 'agents' | 'mcp', ctx)`
   (`packages/kit-ai/src/tool-loop/internal/surfaces.ts`). A tool names its surfaces (`Tool.surfaces`, absent =

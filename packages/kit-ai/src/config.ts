@@ -64,10 +64,12 @@ export const aiConfig = configSlice({
     z.coerce.number().min(0).max(1).optional()
   ),
   /**
-   * Give the chat box the knowledge tools (`search_knowledge`, `get_document`,
-   * `list_documents`), so it answers from the workspace's own material. It costs more tokens per
-   * turn and, on Workers AI — which has no tool-call event stream — the reply stops arriving token
-   * by token. `false` is the operator's way back to a tool-free chat.
+   * Give the chat box its tools: every tool offered on the `chat` surface (`toolsFor('chat', …)`),
+   * the knowledge tools (`search_knowledge`, `get_document`, `list_documents`…) AND every domain's
+   * and plugin's chat tools. The name is historical: `false` turns off ALL of them, not only the
+   * knowledge ones. Tools cost more tokens per turn and, on Workers AI — which has no tool-call
+   * event stream — the reply stops arriving token by token. `false` is the operator's way back to a
+   * tool-free chat; agent runs and the MCP server keep their tools either way.
    */
   CHAT_KNOWLEDGE_TOOLS: optionalBoolean(true),
   /**

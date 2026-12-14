@@ -100,6 +100,7 @@ export default function Login() {
     busy,
     setBusy,
     sentTo,
+    sentOutsideOf,
     clearSent,
     devLogin,
     signInWith,
@@ -123,7 +124,7 @@ export default function Login() {
   if (sentTo) {
     return (
       <AuthCard split>
-        <MagicLinkSentCard email={sentTo} onReset={clearSent} />
+        <MagicLinkSentCard email={sentTo} outsideOf={sentOutsideOf} onReset={clearSent} />
       </AuthCard>
     )
   }
