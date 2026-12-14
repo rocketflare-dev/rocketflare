@@ -7,6 +7,11 @@ copy of the kit forward without recreating anything its owner deleted.
 If you are running a copy: `pnpm kit:upgrade` tells you which of these you are missing. The 0.x
 notes are on the [`0.52` branch](https://github.com/rocketflare-dev/rocketflare/tree/0.52/docs/upgrades).
 
+## 1.6.1 — 2026-12-14
+
+The login page no longer says "We sent a sign-in link" to an address outside `ALLOWED_EMAIL_DOMAINS`, and `CHAT_KNOWLEDGE_TOOLS` is documented as what it does: `false` turns off every chat tool. `pnpm test` in an app no longer hashes every kit package file each time vitest evaluates its config, cutting about 17 s from each web step's startup; the run ends with each step's startup, setup and test time.
+[Porting note](docs/upgrades/1.6.1.md).
+
 ## 1.6.0 — 2026-12-14
 
 `kit:upgrade` now merges like git: no lock or held files, a conflicting package file is written with markers, a changed scaffold file is merged or suggested, and the report lists only the porting steps that apply. A CLI command that fails under `--json` now writes the error envelope to stdout, so `<bin> --json … | jq .code` reads why it failed; stderr keeps one `error: <message> (<code>)` line and the hint. A global admin's `support` row ending now runs every unit's `onMembershipEnded`, inside the transaction that deletes it, with `reason: 'member_removed'`. The kit now tests the kit: harm checks run in every app from the test kit, with exemptions in `apps/web/src/kit-checks.ts`; a check of the kit's choices only warns; kit scaffold and package tests leave the app's gate. New UI seams replace edits to kit-ui: the app's own theme list, its brand on the sign-in pages, extra development accounts, a shell without the side nav, worded nav counts, chat cards that know their place, and typed agent forms. New server seams replace edits to kit-core: extra content security policy origins, first admins by email, the allowed email domains on the login page, two more unit hooks, and database driver pins by pnpm override. Smaller changes: a confined role may name `/api/notifications` and `/api/me` again, chat links to the app's own pages open in place, tool calls show readable labels, and `pnpm db:generate` without a terminal fails when it wrote nothing.
