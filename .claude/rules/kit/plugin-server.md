@@ -301,7 +301,8 @@ Paths below are under `apps/web/src/`; the reference plugin's engine is
   order after the kit's own (its MCP revocation, its idle-run cancel), with no try/catch.
   `onMembershipEnded` runs INSIDE the transaction that removed the membership (`tenantId` set) or
   set a block (`tenantId` absent); a throw rolls it back, so write on `tx` only, no network call.
-  `actorUserId` is absent for a provider's sync. `onTenantSuspended` runs after the status write,
+  `actorUserId` is absent for a provider's sync. A global admin's `support` row ends without
+  it (leaving support, losing global admin): a grant held on one re-checks membership on use. `onTenantSuspended` runs after the status write,
   before every `onTenantStatusChanged`; a throw fails the suspension. For a per-person grant or
   open work that must end WITH the operation, never at a later sweep.
 - **`onTenantDeleted` is for state the FK cascade cannot reach** (its tables are already gone): run

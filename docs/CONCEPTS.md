@@ -4938,7 +4938,9 @@ read only when it holds `rocketflare-plugin.json` (a package plugin is tagged `<
 scaffold is never merged (a changed file gets the release's diff); releases are not signed; the
 kit repository has no lock, so a package added there gets no lock row.
 
-**Known gaps:** no sandbox, review or signing; no rename migrations (expand/contract only); no
+**Known gaps:** `onMembershipEnded` does not run when a global admin's `support` row ends (leaving
+support, losing global admin, an IdP sync): a unit's grant on one re-checks membership on use; no
+sandbox, review or signing; no rename migrations (expand/contract only); no
 cross-plugin FK tooling or `many()` onto core tables; `grants` is additive by convention only;
 provisioning never deletes resources and never creates an Email Routing rule; `d1`/`vectorize`/`analytics_engine` bindings are refused;
 compatibility is by name only (a changed signature is the plugin's typecheck to find, in `check` after the
