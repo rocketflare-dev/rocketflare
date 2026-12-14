@@ -1,5 +1,5 @@
 /**
- * The USED SET of the kit's public surface (decision 9 of the 1.0 plan): which modules of each
+ * The USED SET of the kit's public surface: which modules of each
  * `packages/kit-*` package the kit's consumers import, and how that compares with the package's
  * public entries (`PACKAGE_ENTRIES`) and the deliberate list (`DELIBERATE_PUBLIC`).
  *

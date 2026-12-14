@@ -1,5 +1,5 @@
 /**
- * The deprecation rule (docs/plans/hybrid-kit-1-0-step-8.md §2): this tree's ledger against the
+ * The deprecation rule (`CONTRIBUTING.md`, "Changing the public surface"): this tree's ledger against the
  * ledger RELEASED at a git ref, and what a release may do to a public export within a major. Kit
  * repository only (`kitOnly`): a copy publishes no ledger.
  *

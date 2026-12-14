@@ -1,5 +1,5 @@
 /**
- * The `with:` rule for kit packages (docs/plans/hybrid-kit-1-0-step-6.md §6, "The `with:` rule").
+ * The `with:` rule for kit packages.
  *
  * A package types its database as its own view (`KitDatabase<S>`, `db/client.ts`), whose schema is
  * the package's slice and the slices below it. A `with:` over a relation that is not declared in

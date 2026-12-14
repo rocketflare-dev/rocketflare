@@ -1,5 +1,5 @@
 /**
- * The replant's path and symbol maps (docs/plans/hybrid-kit-1-0-phase-b4.md, Part 3.1): for one
+ * The replant's path and symbol maps (`docs/REPLANT.md`): for one
  * pair of kit commits (a copy's pin and the 1.0 target), where every kit file at the pin went, and
  * where every name each kit module at the pin exported is exported in 1.0. The import rewriter
  * (`./rewrite-lib.mjs`) reads them; nothing here reads a copy.
@@ -65,8 +65,7 @@ const TEST_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$|\.test-d\.ts$/
 const PROBES = ['', '.ts', '.tsx', '.d.ts', '.mts', '.js', '.mjs', '/index.ts', '/index.tsx']
 
 /**
- * What the 1.0 design put in place of a kit module that has no home at all (Part 3.4 and
- * hybrid-kit-1-0.md §18 "Replant"). The symbol map's `gone.replacement`, by the pin's path.
+ * What the 1.0 design put in place of a kit module that has no home at all. The symbol map's `gone.replacement`, by the pin's path.
  */
 export const GONE_MODULES = Object.freeze({
   'apps/web/src/api/services/knowledge/entity-types.ts':

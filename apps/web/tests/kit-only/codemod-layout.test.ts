@@ -1,7 +1,5 @@
 /**
- * The exact folder layout of the twelve kit packages (`scripts/codemod/layout.mjs`,
- * docs/plans/hybrid-kit-1-0-phase-b1.md §1.4, and phase-b2.md §1.2–1.4 for kit-tools, kit-testkit
- * and kit-evals), held to its rules over this checkout: every file the
+ * The exact folder layout of the twelve kit packages (`scripts/codemod/layout.mjs`), held to its rules over this checkout: every file the
  * planner assigns to the twelve is placed exactly once and no two share a destination; the tier
  * decides `internal/`; the standard root files carry their names; no folder is outside the size
  * limits without a listed reason; and the reviewed tree (docs/plans/hybrid-kit-1-0-phase-b1-tree.md)

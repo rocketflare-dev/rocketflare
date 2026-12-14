@@ -1,6 +1,6 @@
 /**
  * The runtime-names guard: a file of a kit package names no app. A package's bytes are the same in
- * every app built from the kit (docs/plans/hybrid-kit-1-0.md §8.8), so the kit's name may appear
+ * every app built from the kit, so the kit's name may appear
  * in one only where it IS the kit's name in every app, and the app's own names (its slug, its
  * queue, its key prefix, its CLI's command) arrive as config or from the app's own files.
  *

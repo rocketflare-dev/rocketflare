@@ -1,5 +1,5 @@
 /**
- * The deprecation rule (`scripts/lib/ledger-diff.mjs`, docs/plans/hybrid-kit-1-0-step-8.md §2):
+ * The deprecation rule (`scripts/lib/ledger-diff.mjs`):
  * what the ledger records about a deprecation, the diff of this tree's ledger against a released
  * one, the rules a release is held to, and both release scripts end to end on a throwaway kit with
  * a git history of tags.

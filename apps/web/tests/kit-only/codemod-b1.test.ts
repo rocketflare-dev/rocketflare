@@ -1,6 +1,5 @@
 /**
- * The pure half of Phase B1's codemod (`scripts/codemod/b1-lib.mjs`,
- * docs/plans/hybrid-kit-1-0-phase-b1.md): where a file goes, what a specifier pointing at a moved
+ * The pure half of Phase B1's codemod (`scripts/codemod/b1-lib.mjs`): where a file goes, what a specifier pointing at a moved
  * file becomes (same package: relative; another package: by name through an entry; a module the
  * package does not export: refused), the package graph's cycles and order, and the files the move
  * writes. The run over this checkout is `node scripts/codemod/b1.mjs --graph`.

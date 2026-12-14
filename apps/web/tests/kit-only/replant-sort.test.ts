@@ -1,6 +1,5 @@
 /**
- * The replant's sorting of guidance and tests (`node scripts/replant.mjs guidance|tests`,
- * docs/plans/hybrid-kit-1-0-phase-b4.md Parts 5.3 and 6) on git fixtures built in a temporary
+ * The replant's sorting of guidance and tests (`node scripts/replant.mjs guidance|tests`) on git fixtures built in a temporary
  * directory: the replant kit (`fixtures/replant-kit.ts`) given a 0.51 release with guidance, test
  * helpers and kit tests, and a 1.0 release where they moved into packages; a copy of 0.51 edited
  * with one case of each kind; its inventory; the plant. Then `guidance --apply` and

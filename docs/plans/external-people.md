@@ -53,8 +53,7 @@ They are folded into the seams below and listed under "Review findings" at the e
 
 ### S1. Plugin-offered roles and an `external` base
 
-- A plugin's shared entry may export `roles` built with `defineRoles`. As planned in
-  `docs/plans/hybrid-kit-1-0-roles.md:485`, nothing is registered until the app adds the role to
+- A plugin's shared entry may export `roles` built with `defineRoles`. As 1.0's roles design has it, nothing is registered until the app adds the role to
   `APP_ROLES`. `plugin add` prints the line to add, and `plugin check` warns when an installed
   plugin's role is missing from the app's registry.
 - **`external` is a base, not a fifth built-in role.** Adding a built-in role would change

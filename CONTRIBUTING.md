@@ -420,8 +420,8 @@ This tool is kit-repository-only, so it is described here and not in `CLAUDE.md`
 `docs/CONCEPTS.md`, which copies receive. Run `pnpm kit:boundaries [--report|--matrix|--json|--update]`;
 `--update` after fixing a crossing or a binding read.
 
-**The kit holds itself to its future package boundaries** (kit repository only, every file
-`kitOnly`; the plan is `docs/plans/hybrid-kit-1-0.md` §6–§7): `pnpm kit:boundaries` places every
+**The kit holds itself to its package boundaries** (kit repository only, every file
+`kitOnly`): `pnpm kit:boundaries` places every
 file of `apps/web/src`, `apps/cli/src`, `packages/shared/src` and every `packages/kit-*` folder
 (and the app's eval suites, `apps/evals/suites`, its test setup and script entries, as shell)
 in one of the twelve `packages/kit-*` packages (coarse on purpose: every
@@ -450,7 +450,7 @@ third kind, `context`: a package may list `contexts`, ordered sub-groups that ea
 a file in place is matched at the place the layout gives it), and a file
 importing a later context of its own package is a crossing, ratcheted in
 `scripts/kit-boundaries-contexts-baseline.txt` (every file of the package must fall in exactly
-one context, like a file in one package). Only `kit-ai` has them (plan §17, decision 24):
+one context, like a file in one package). Only `kit-ai` has them :
 `spend` (the budget engine and the usage ledger), `inference` (models, providers, the tool loop
 and its governance, tracing, prompts, decisions), `knowledge` (documents, files, ingest, retrieval,
 facts, the knowledge tools) and `conversation` (chat and AG-UI, and the files that assemble the whole
@@ -469,8 +469,8 @@ packages the layout does not place yet keep folder roots (`PACKAGE_ROOTS`: `@tes
 module is for: `PACKAGE_ENTRIES`, the **public** modules an app's shell, its domains and its
 plugins may import (kit-ui's is `KIT_UI_ENTRIES`), and `INTERNAL_ENTRIES`, the **kit-internal**
 ones only another kit package may import. A module on neither is **private**. The lists were
-taken from what was imported from outside each package (step 8 L2) and narrowed by step 8's N
-slices to what an outside caller needs: 965 modules, 430 public, 130 kit-internal, 405 private
+taken from what was imported from outside each package and narrowed to what an outside caller
+needs: 965 modules, 430 public, 130 kit-internal, 405 private
 (the ok output, per package). `packageEntries(id)` reads them back with each module's tier and
 file: the ledger and the Phase B codemod read that, and Phase B writes each listed module as one
 key of the package's `exports`. An import from outside a package into a private module, from
@@ -511,7 +511,7 @@ imports go unchecked; a Cloudflare type reached through a value's inferred type 
 followed; a dynamic import with a computed specifier is listed, not checked; a binding read off
 an object under another name (`const e = c.env; e.FILES`) is not seen.
 
-**Conformance** (plan §8.11): `pnpm kit:boundaries` also runs `scripts/lib/kit-conformance.mjs`.
+**Conformance**: `pnpm kit:boundaries` also runs `scripts/lib/kit-conformance.mjs`.
 `scripts/lib/kit-conformance-contracts.mjs` declares, per package and contract id, each contract a
 package caller depends on: the database driver, the platform's capabilities, the unit hooks, the
 route areas kit-ui's hooks and kit-cli's commands call. Its callers are derived (imports of the
@@ -548,8 +548,7 @@ an explicit `types`, so a package cannot borrow the app's alias or Node's types.
 proven on a fixture tree in the OS temp directory; a checkout with no package scans what it did
 before.
 
-**The actor rule** runs in the same command (`scripts/lib/kit-actor-rule.mjs`, plan §14 and step 8
-§3): every function a public entry exports — a server package's `public` tier, or a server-side
+**The actor rule** runs in the same command (`scripts/lib/kit-actor-rule.mjs`): every function a public entry exports — a server package's `public` tier, or a server-side
 plugin entry (kit-sdk's) — whose parameter types reach a database view and a tenant
 must reach `Actor` by type identity, be a constructor (it returns one), take a carrier (the Hono
 context), or be named in `ACTOR_EXEMPT` with a kind the checker confirms. A stale or unconfirmed
@@ -559,7 +558,7 @@ prints the whole measure, including what the rule does not judge (kit-internal a
 
 ### <a name="kit-thin-pages"></a> Thin pages (`pnpm kit:thin-pages`)
 
-Kit-repository-only, like the boundaries tool (plan `docs/plans/hybrid-kit-1-0.md` §8.2). It reads
+Kit-repository-only, like the boundaries tool. It reads
 every file under `apps/web/src/ui/pages/` and gives each a verdict: THIN, or FAT with its reasons —
 `api` (a server call or a stream transport; an error type or a toast does not count), `query` (the
 query library, keys or client), `access` (a role compared, or two access terms combined), `state`
@@ -576,7 +575,7 @@ tool.
 
 ### <a name="kit-ledger"></a> The ledger (`pnpm kit:ledger`)
 
-Kit-repository-only (plan `docs/plans/hybrid-kit-1-0-step-8.md` §1, "As built").
+Kit-repository-only.
 `packages/kit-tools/ledger/<package>.json` holds one row per export of each kit package's entries: its key
 `<package>/<subpath>#<name>` (the subpath the name is imported from, never the file), its kind, its tier (`public` or `kit-internal`), a 12-hex hash of its shape,
 the kit types it names (`refs`), and `deprecated` where the declaration carries a `@deprecated`
@@ -782,8 +781,7 @@ Before the ok line, an installed plugin's imports past the entries are listed an
 ### <a name="replant"></a> The replant (`scripts/replant.mjs`)
 
 A 0.x copy reaches 1.0 by replanting: a fresh 1.0 tree on a new branch of the copy's own
-repository, with the app's own work carried across item by item. The design is
-`docs/plans/hybrid-kit-1-0-phase-b4.md`. The commands run from a kit checkout at the target
+repository, with the app's own work carried across item by item (`docs/REPLANT.md`). The commands run from a kit checkout at the target
 release (the workbench) against the copy's path; nothing is installed into the copy, and they are
 `kitOnly`.
 
@@ -923,7 +921,7 @@ seams), both `kitOnly`.
 ### <a name="replant-inventory"></a> The replant inventory
 
 A 0.x copy reaches 1.0 by replanting: a fresh 1.0 tree on a new branch of its own repository,
-with the app's own work carried across (`docs/plans/hybrid-kit-1-0-phase-b4.md`). The first step is
+with the app's own work carried across (`docs/REPLANT.md`). The first step is
 the inventory, run from a kit checkout against the copy's path:
 
 ```bash

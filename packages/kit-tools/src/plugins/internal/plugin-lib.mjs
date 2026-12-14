@@ -1513,8 +1513,7 @@ export function nextPluginMigrationTag(existingTags, pluginId) {
  * and the plugins (at a floor) it needs installed. Problems, one line each; empty is go.
  *
  * The kit range (`kit` in `plugin.json`) is not a requirement: a kit outside it is a report item
- * (`kitRangeAdmits`), never a refusal, and the gate's typecheck is the proof (decision 11 of the
- * 1.0 plan).
+ * (`kitRangeAdmits`), never a refusal, and the gate's typecheck is the proof.
  */
 export function checkRequirements({ requires = {}, presentSurfaces = [], installedPlugins = [] }) {
   const problems = []

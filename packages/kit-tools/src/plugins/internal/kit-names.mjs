@@ -2,7 +2,7 @@
  * What a plugin may import from the kit, by name: the PUBLIC rows of the kit's ledger
  * (`packages/kit-tools/ledger/<package>.json`, shipped in every app), keyed as a plugin's `uses` spells them,
  * `@rocketflare/<package>/<subpath>`. A plugin is held to this kit by name only, plus its own
- * typecheck (decision 10 of the 1.0 plan): the kit's ledger and its deprecation rule are the one
+ * typecheck: the kit's ledger and its deprecation rule are the one
  * place the promise is enforced, so a plugin records no signature hashes.
  */
 

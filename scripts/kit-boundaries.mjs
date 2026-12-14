@@ -248,7 +248,7 @@ function main(argv) {
     console.error(`kit:boundaries: ${added.length} new import(s) cross a future package boundary:`)
     for (const line of added) console.error(`  + ${line}`)
     console.error(
-      '  Import from an earlier package instead, or move the code (docs/plans/hybrid-kit-1-0.md §6).'
+      '  Import from an earlier package instead, or move the code (`CONTRIBUTING.md`, "Package boundaries").'
     )
   }
   if (fixed.length > 0) {
@@ -263,9 +263,7 @@ function main(argv) {
     failed = true
     console.error(`kit:boundaries: ${reads.added.length} new binding read(s) in a package file:`)
     for (const line of reads.added) console.error(`  + ${line}`)
-    console.error(
-      '  Take it from the platform the caller hands you, or pass `env` along unread (docs/plans/hybrid-kit-1-0-step-5.md §2).'
-    )
+    console.error('  Take it from the platform the caller hands you, or pass `env` along unread.')
   }
   if (reads.fixed.length > 0) {
     failed = true
@@ -318,7 +316,7 @@ function main(argv) {
         `kit:boundaries: ${c.file}:${c.line} ${c.name} (${c.group}) takes the whole ${c.type}, and is not a named carrier.`
       )
       console.error(
-        "  Type the parameter with the package's view or slice (`KitDatabase`, `CoreConfig`…; docs/plans/hybrid-kit-1-0-step-6.md §6), or, if it hands the value on to code typed against the app's whole type, add it to CARRIERS in scripts/lib/kit-wide-params.mjs with that reason."
+        "  Type the parameter with the package's view or slice (`KitDatabase`, `CoreConfig`…), or, if it hands the value on to code typed against the app's whole type, add it to CARRIERS in scripts/lib/kit-wide-params.mjs with that reason."
       )
     } else {
       console.error(
@@ -333,7 +331,7 @@ function main(argv) {
         `kit:boundaries: ${p.file}:${p.line} ${p.name} (${p.group}) takes the units and the contracts as two parameters.`
       )
       console.error(
-        '  Take one `host: HostSlice<K>` (`platform/host.ts`) naming the contract parts it reads; a caller passes `hostOf(c)`, its context or `kit` (docs/plans/hybrid-kit-1-0-step-8.md §4).'
+        '  Take one `host: HostSlice<K>` (`platform/host.ts`) naming the contract parts it reads; a caller passes `hostOf(c)`, its context or `kit`.'
       )
     } else if (p.problem === 'over-ceiling') {
       console.error(

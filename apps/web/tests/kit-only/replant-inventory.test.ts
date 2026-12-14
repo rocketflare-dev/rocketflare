@@ -1,6 +1,5 @@
 /**
- * The replant's inventory (`scripts/replant/inventory.mjs`, docs/plans/hybrid-kit-1-0-phase-b4.md
- * Part 1) on a git fixture: a small kit with three tags (an older release, a 0.51-like pin and a
+ * The replant's inventory (`scripts/replant/inventory.mjs`) on a git fixture: a small kit with three tags (an older release, a 0.51-like pin and a
  * 1.0-like target whose files moved into `packages/`, one split, one deleted), a plugin repository,
  * and a copy cut from the pin, renamed, with one file of each class. Every class and count is
  * asserted, the ids are the same on a second run and after an unrelated commit, and the copy is

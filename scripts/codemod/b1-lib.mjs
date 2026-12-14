@@ -1,5 +1,5 @@
 /**
- * The Phase B1 move, as pure functions (docs/plans/hybrid-kit-1-0-phase-b1.md): where each file
+ * The Phase B1 move (1.0's move of the kit into `packages/kit-*`), as pure functions: where each file
  * of a kit package goes, what each module specifier that names a moved file becomes, the package
  * graph after the move and its cycles, and the files the move writes (`package.json`,
  * `tsconfig.json`, the re-export stubs at old paths). `./b1.mjs` reads the checkout and drives them.
@@ -9,7 +9,7 @@
  * classified file to its new home and rewrites what points at it.
  *
  * Kit repository only (`kitOnly`): a copy is never restructured by this script; the replant reuses
- * its specifier rewriting (plan §18, B1).
+ * its specifier rewriting.
  */
 
 import path from 'node:path'
@@ -441,7 +441,7 @@ export function gatheredFolder(oldFolder, files) {
  * `[kit key of the module, type name]`. Compiled alone, kit-core's carriers (`c.get('db')`,
  * `JobContext`, `testHost.config(env)`) fall back to kit-core's own schema and config, and a
  * package's reads of its tables or keys through them fail. kit-mcp needs the agents' config as
- * well as its own: configs do not stack as the database views do. Measured (plan §18, Phase B, B1).
+ * well as its own: configs do not stack as the database views do. Measured in the 1.0 move.
  */
 export const ALONE_REGISTRATIONS = Object.freeze({
   'kit-ai': {

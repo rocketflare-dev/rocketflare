@@ -20,8 +20,7 @@
  *
  * Each command is `scripts/replant/<command>.mjs`, which exports `main(argv, io)` returning the
  * exit code (`io`: `{ log, warn }`, each taking lines). `plant` and `refresh` print a plan unless
- * given `--apply`. The design is `docs/plans/hybrid-kit-1-0-phase-b4.md`; how to run it,
- * `CONTRIBUTING.md` ("The replant").
+ * given `--apply`. How to run it: `CONTRIBUTING.md` ("The replant") and `docs/REPLANT.md`.
  *
  * Exit codes: 0 ok · 1 refused or failed · 2 usage.
  */

@@ -1,5 +1,5 @@
 /**
- * The wide-parameter measure (docs/plans/hybrid-kit-1-0-step-6.md §6, "The measure"): how many
+ * The wide-parameter measure: how many
  * functions in each kit package still take the app's WHOLE database or the app's WHOLE config.
  * Kit repository only (`kitOnly`); reported and checked by `pnpm kit:boundaries`.
  *

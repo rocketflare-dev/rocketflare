@@ -1,6 +1,6 @@
 /**
  * The replant's import rewriter (`scripts/replant/rewrite.mjs` over `./maps.mjs` and
- * `./rewrite-lib.mjs`, docs/plans/hybrid-kit-1-0-phase-b4.md Part 3) on a git fixture: a small kit
+ * `./rewrite-lib.mjs`) on a git fixture: a small kit
  * whose pin has the 0.x paths and whose 1.0 target moved them into packages (one moved file, one
  * split in two, one member renamed with an equal-shaped deprecation in the ledger, one kit-internal
  * module, one private module, a scaffold file kept, a deprecated stub), and a copy cut from the pin,

@@ -2,7 +2,7 @@
 /**
  * `node scripts/replant.mjs inventory <copy> [--json] [--pin <ref>] [--to <ref>] [--out <dir>]
  * [--plugin-source <dir>]…` (also `node scripts/replant/inventory.mjs …`): the replant's first
- * step (docs/plans/hybrid-kit-1-0-phase-b4.md, Part 1). For a 0.x copy, every tracked file is
+ * step (`docs/REPLANT.md`). For a 0.x copy, every tracked file is
  * sorted into what 1.0 does with it (`./classify.mjs` has the classes), with a stable id, its 1.0
  * home and the evidence for the verdict.
  *

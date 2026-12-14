@@ -1,6 +1,6 @@
 /**
  * The ledger's hash: one canonical SHAPE per export, and twelve hex characters of a SHA-256 over
- * it (docs/plans/hybrid-kit-1-0-step-8.md §1). Kit repository only (`kitOnly`); driven by
+ * it (`CONTRIBUTING.md`, "The ledger"). Kit repository only (`kitOnly`); driven by
  * `scripts/kit-ledger.mjs`, and over fixture source by `tests/kit-only/ledger-hash.test.ts`.
  *
  * **Types are hashed from their declaration nodes**; values from their declaration nodes where

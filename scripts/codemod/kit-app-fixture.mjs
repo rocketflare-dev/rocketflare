@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * The package tests' fixture app (kit 1.6, docs/plans/kit-1-6-testing-scope.md §2c): a snapshot of
+ * The package tests' fixture app (kit 1.6, `docs/CONCEPTS.md` §13.6): a snapshot of
  * the kit's own scaffold, written into the test kit, that every kit package test runs over instead
  * of the checkout's app.
  *

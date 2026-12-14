@@ -94,7 +94,7 @@ describe('representative changes select the jobs they can reach', () => {
     [
       'kit-only docs and tests (the rename deletes them)',
       [
-        'docs/plans/hybrid-kit-1-0.md',
+        'docs/plans/x.md',
         'CONTRIBUTING.md',
         'docs/upgrades/unreleased/x.md',
         'apps/web/tests/kit-only/brand-values.test.ts',
@@ -129,7 +129,7 @@ describe('representative changes select the jobs they can reach', () => {
     ['a file no rule names', ['some-new-dir/x.ts'], RENAME_JOBS],
     [
       'a kit-only change beside a shipped one',
-      ['docs/plans/hybrid-kit-1-0.md', 'apps/web/src/api/index.ts'],
+      ['docs/plans/x.md', 'apps/web/src/api/index.ts'],
       RENAME_JOBS,
     ],
   ]

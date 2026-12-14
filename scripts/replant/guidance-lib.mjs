@@ -1,6 +1,5 @@
 /**
- * The replant's guidance rules (docs/plans/hybrid-kit-1-0.md §18 "Guidance";
- * docs/plans/hybrid-kit-1-0-phase-b4.md Part 6): where the copy's own text in each old guidance
+ * The replant's guidance rules (`docs/REPLANT.md`): where the copy's own text in each old guidance
  * file goes in the 1.0 tree, and how it is written there. Pure: texts and small lookups in, texts
  * and findings out. The command is `./guidance.mjs`.
  *

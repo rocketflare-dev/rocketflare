@@ -1,5 +1,5 @@
 /**
- * The actor rule (docs/plans/hybrid-kit-1-0-step-8.md §3, "The checkable form"; plan §14): no
+ * The actor rule (`.claude/rules/kit-maintainer.md`, "Package boundaries"): no
  * function an app or a plugin can call touches a tenant's data without an actor. Kit repository
  * only (`kitOnly`). `pnpm kit:boundaries` enforces it; `pnpm kit:ledger --actors` prints the
  * whole measure, judged and unjudged.

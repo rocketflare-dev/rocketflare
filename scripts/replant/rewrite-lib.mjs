@@ -1,6 +1,6 @@
 /**
  * The replant's import rewriter for a copy's own code, as pure functions over one file's text
- * (docs/plans/hybrid-kit-1-0-phase-b4.md, Part 3.2). `./rewrite.mjs` reads the copy and the
+ * (`docs/REPLANT.md`). `./rewrite.mjs` reads the copy and the
  * replant worktree and drives it; the maps it reads are `./maps.mjs`'s.
  *
  * For one own file, every module specifier (static imports and re-exports, `export *`, namespace

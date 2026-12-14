@@ -603,7 +603,7 @@ export const DIVERGENCES = [
     reason: 'The agent runtime removed (`feature-agents`).',
     source: 'app (CONCEPTS §20: optional features)',
     blocked:
-      'the agent runtime is not separable from what it governs: removing the agents unit, its pages, routes and CLI commands leaves the Worker’s `AgentRunWorkflow` export and `[[workflows]]` binding (kit-platform-cloudflare’s agent-run imports kit-agents), the kit routes outside the surface that read its directory and tables (budget-overrides, domain-grants, feedback, traces, evals), the settings “Agents and tools” tab calling `/api/agents/inventory`, and kit-mcp’s view of its tables; its ten tables cannot be dropped while those read them. Needs the governance/runtime split (docs/plans/hybrid-kit-1-0-phase-b1.md, “What removing kit-agents would leave behind”) before feature-agents can carry a `remove` recipe',
+      'the agent runtime is not separable from what it governs: removing the agents unit, its pages, routes and CLI commands leaves the Worker’s `AgentRunWorkflow` export and `[[workflows]]` binding (kit-platform-cloudflare’s agent-run imports kit-agents), the kit routes outside the surface that read its directory and tables (budget-overrides, domain-grants, feedback, traces, evals), the settings “Agents and tools” tab calling `/api/agents/inventory`, and kit-mcp’s view of its tables; its ten tables cannot be dropped while those read them. Needs the governance/runtime split before feature-agents can carry a `remove` recipe',
     apply: () => {},
   },
   {

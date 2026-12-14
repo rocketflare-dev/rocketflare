@@ -1,5 +1,5 @@
 /**
- * The contracts each kit package offers or consumes across a seam (plan §8.11; step 8 §6), kit
+ * The contracts each kit package offers or consumes across a seam, kit
  * repository only. Keyed by package and contract id, never by path: a module is named by its
  * future subpath in its package (`./db/client`), the form `scripts/lib/kit-packages.mjs` resolves
  * before and after the move to `packages/`.

@@ -1,5 +1,5 @@
 /**
- * The host-pair measure (docs/plans/hybrid-kit-1-0-step-8.md §4, "One carrier instead of two"):
+ * The host-pair measure:
  * how many functions in each kit package still take the app's units and its contracts as two
  * SEPARATE parameters, where one `host` (`HostSlice<K>`, `platform/host.ts`) carries both. Kit
  * repository only (`kitOnly`); reported and checked by `pnpm kit:boundaries`, beside the

@@ -1,6 +1,6 @@
 /**
- * The package map: which of today's files each future `packages/kit-*` package will hold, and
- * which stay in the app's shell (docs/plans/hybrid-kit-1-0.md §6, §7). Data only; the checker that
+ * The package map: which files each `packages/kit-*` package holds, and which stay in the app's
+ * shell. Data only; the checker that
  * enforces it is `./kit-boundaries.mjs`, driven by `pnpm kit:boundaries`.
  *
  * **Order is the rule.** `KIT_PACKAGES` is listed lowest first. A package may import itself and
@@ -16,8 +16,7 @@
  * what that group's own positive globs matched; it never hands the file to another group, so the
  * file still has to be claimed by exactly one other entry.
  *
- * **Placement follows the plan's "Comes from" column**, then the code. Where the plan is silent or
- * ambiguous the choice is commented at the glob. A file that must be SPLIT before the move — part
+ * **Placement.** Where a file's package is not obvious, the choice is commented at the glob. A file that must be SPLIT before the move — part
  * of it belongs to another package or to the shell — is classified by where it sits today and
  * listed in `SPLIT` with the reason, so the report can show the work.
  *
@@ -25,7 +24,7 @@
  * each claiming folders (and root files) of the package's tree after the move (`folders`, paths
  * under `src/`). Every file of the package must fall in exactly one, and a file importing a LATER
  * context of its own package is a `context` crossing, ratcheted in its own baseline. Only `kit-ai`
- * has them (plan §17): the boundary is held without the cost of another package.
+ * has them: the boundary is held without the cost of another package.
  *
  * **Entries.** Where each package's files go (`LAYOUT` and `PACKAGE_ROOTS`, a file's subpath) and what
  * each package offers outside itself: its public modules (`PACKAGE_ENTRIES`) and the ones only
@@ -77,7 +76,7 @@ export const MAINTAINER = Object.freeze([
 ])
 
 /**
- * Never classified: guidance travels separately (plan §13), build output is not source, and the
+ * Never classified: guidance travels separately, build output is not source, and the
  * kit repository's maintainer tooling is in no package (`MAINTAINER`).
  */
 export const IGNORED = Object.freeze([
@@ -103,7 +102,7 @@ const SHARED = 'packages/shared/src'
 const files = (dir, names, ext = '.ts') => names.map(n => `${dir}/${n}${ext}`)
 
 /**
- * The app's side of `packages/shared/src` beyond its unit lists (plan step 6, §1): the five
+ * The app's side of `packages/shared/src` beyond its unit lists: the five
  * composers, which publish the names they always did from the app's contracts object
  * (`units.ts`), and the timeline file. None holds kit logic: the builders, the generic schemas and
  * the registered types are kit-contracts', which is what kit code and plugins import. Shell.
@@ -113,7 +112,7 @@ export const APP_CONTRACT_FILES = Object.freeze(
 )
 
 /**
- * The routers an outside specification fixes (plan §8.12). They sit in `routes/` but are package
+ * The routers an outside specification fixes. They sit in `routes/` but are package
  * code, and the shell's `routes/**` glob excludes them by name.
  */
 export const PROTOCOL_ROUTERS = Object.freeze({
@@ -420,7 +419,7 @@ export const KIT_PACKAGES = Object.freeze([
     files: [
       `${W}/platform/cloudflare/**`,
       `${API}/workflows/agent-run.ts`,
-      // Its testing entry (plan step 5, §1): the fakes of the Cloudflare bindings a test env carries
+      // Its testing entry: the fakes of the Cloudflare bindings a test env carries
       // (`createTestEnv`, `stubs`, the platform built over them), and the `cloudflare:workers`
       // module the test runner aliases. The test kit's integration entry re-exports them (H8).
       'apps/web/tests/mocks/bindings.ts',
@@ -434,7 +433,7 @@ export const KIT_PACKAGES = Object.freeze([
       `${W}/ui/hooks/**`,
       `${W}/ui/lib/**`,
       `${W}/ui/stores/**`,
-      // The kit's stylesheet (plan §8.7): structure and primitives, with its own `@source` lines.
+      // The kit's stylesheet: structure and primitives, with its own `@source` lines.
       `${W}/ui/styles/**`,
     ],
   },
@@ -443,9 +442,9 @@ export const KIT_PACKAGES = Object.freeze([
     files: [
       `${W}/plugins/api/**`,
       // The three declared entries that read the app's assembled lists or its choice of runtime are
-      // the app's (plan step 5, H5): `@/plugins/api` re-exports the SDK's `sdk.ts` and adds
+      // the app's: `@/plugins/api` re-exports the SDK's `sdk.ts` and adds
       // `listAgents`, the Cloudflare `workflowCtx` and friends; `peers` reads the unit list; `ui`
-      // re-exports `ui-kit.ts` and adds what reads the app's UI assembly (step 7 §1).
+      // re-exports `ui-kit.ts` and adds what reads the app's UI assembly.
       `!${W}/plugins/api/index.ts`,
       `!${W}/plugins/api/peers.ts`,
       `!${W}/plugins/api/ui.ts`,
@@ -522,7 +521,7 @@ export const PLUGIN_HOST_DIR = `${W}/host/`
 /** True when `file` is in plugin `pluginId`'s own seeded host directory. */
 export const isOwnHostFile = (pluginId, file) => file.startsWith(`${PLUGIN_HOST_DIR}${pluginId}/`)
 
-/** What stays the app's own (plan §7). App domains and plugin trees are discovered, not listed. */
+/** What stays the app's own. App domains and plugin trees are discovered, not listed. */
 export const SHELL = Object.freeze({
   id: 'shell',
   files: [
@@ -535,7 +534,7 @@ export const SHELL = Object.freeze({
     // it too), and its mark and sign-in drawing (`ui/brand/`), handed to `createKitUi`.
     `${W}/brand.ts`,
     `${W}/ui/brand/**`,
-    // The app's config: the packages' slices, its own and its units' vars, composed (plan step 6).
+    // The app's config: the packages' slices, its own and its units' vars, composed.
     `${W}/config.ts`,
     // The app's binding type and its registration in the kit's type registry: platform-specific,
     // so kit code sees it only as `RegisteredBindings`.
@@ -565,11 +564,11 @@ export const SHELL = Object.freeze({
     `${PLUGIN_HOST_DIR}**`,
     `${W}/ui/App.tsx`,
     `${W}/ui/main.tsx`,
-    // The app's UI assembly (`createKitUi`, the UI twin of `kit.ts`) and its nav (step 7 §1).
+    // The app's UI assembly (`createKitUi`, the UI twin of `kit.ts`) and its nav.
     `${W}/ui/kit.ts`,
     `${W}/ui/nav.ts`,
     `${W}/ui/index.html`,
-    // The app's stylesheet entry and its theme tokens (plan §8.7); the kit's is `ui/styles/`.
+    // The app's stylesheet entry and its theme tokens; the kit's is `ui/styles/`.
     `${W}/ui/index.css`,
     `${W}/ui/theme.css`,
     // The app's theme list, handed to `createKitUi({ themes })` and written onto `index.html`.
@@ -583,14 +582,13 @@ export const SHELL = Object.freeze({
     `${SHARED}/plugins/index.ts`,
     // The composers, the timeline and the barrels: the app's contracts object, published.
     ...APP_CONTRACT_FILES,
-    // The test kit's side of the app (plan step 5, S15). `tests/test-app.ts` hands the app to the
+    // The test kit's side of the app. `tests/test-app.ts` hands the app to the
     // test kit, as `kit.ts` hands it to the entry points: its kit, schema, Hono app and barrels.
     // `api-fixtures-setup.ts` installs the test kit's fixture agents into the app's barrels for the
     // `api-fixtures` project, before the app is first imported: both are the app's setup files.
     'apps/web/tests/test-app.ts',
     'apps/web/tests/api-fixtures-setup.ts',
-    // The app's entries to the seed, the agent replay and the tool egress report (plan step 5,
-    // S15): each hands the app's database, units, agents or platform to its kit-tools library. The
+    // The app's entries to the seed, the agent replay and the tool egress report : each hands the app's database, units, agents or platform to its kit-tools library. The
     // roles table writes the app's matrix (`kit.roles`) as `docs/roles-table.md`.
     ...files('apps/web/scripts', ['seed', 'agent-replay', 'tool-egress', 'roles-table']),
     // The app's eval suites (its agents', chat's and knowledge's), run by `pnpm eval` over the
@@ -711,7 +709,7 @@ export function placeInPackage(id, file, roots = PACKAGE_ROOTS) {
 export const KIT_UI_ROOT = `${W}/ui`
 
 /**
- * kit-ui's public modules (step 7 §5): what a page, the app's shell, a domain, a plugin's UI or
+ * kit-ui's public modules: what a page, the app's shell, a domain, a plugin's UI or
  * another package may import. Each becomes one subpath of `@rocketflare/kit-ui` in Phase B
  * (`./components/shared`, `./hooks/useAuth`…), listed one for one in `exports`: no `./*` wildcard,
  * so a module missing here is not importable from outside. An area barrel is one entry
@@ -719,7 +717,7 @@ export const KIT_UI_ROOT = `${W}/ui`
  * Any other kit-ui file is internal, and an import of one from outside kit-ui is an `internal`
  * crossing (`./kit-boundaries.mjs`), ratcheted in its own baseline.
  *
- * Grouped by AREA, one comment line each. The areas are not barrels: measured in step 8, a barrel
+ * Grouped by AREA, one comment line each. The areas are not barrels: as measured in 1.0, a barrel
  * per area pulled lazy pages' code into the start-up set or Home's view (`settings`, `auth`,
  * `shared`, `agents`, `chat`, `documents`) while kit-ui has no `sideEffects` declaration; a page
  * keeps importing the module itself. Each module exports only what something outside kit-ui
@@ -897,10 +895,10 @@ export const KIT_UI_STYLESHEET = 'styles/kit.css'
 /*
  * Two lists per package, both written as subpaths (`movedPathOf`, no `./`; `.` is the
  * package root). Taken from what was imported from outside each package when the lists were
- * written (step 8, L2): a module the app's shell, a domain, the vendored plugin, the eval suites
+ * written: a module the app's shell, a domain, the vendored plugin, the eval suites
  * or a published plugin imported is public; a module only another kit package imported is
- * kit-internal; a module nobody outside imports is on neither list and is private. Step 8's N
- * slices then narrowed each block to what an outside caller needs (plan step 8 §5, "As built").
+ * kit-internal; a module nobody outside imports is on neither list and is private. The blocks
+ * were then narrowed to what an outside caller needs.
  *
  * - `PACKAGE_ENTRIES`, public: what an app's shell, its domains and its plugins may import. The
  *   ledger records them with the deprecation rule; Phase B writes each as one key of the
@@ -1375,7 +1373,7 @@ const TESTKIT_ENTRIES = Object.freeze([
   'conformance/roles',
   // The units' hooks suite, which the app's hooks conformance test runs over its own units.
   'conformance/units-hooks',
-  // What the app's own tests build on (docs/plans/hybrid-kit-1-0-phase-b2.md, Q15): the app
+  // What the app's own tests build on: the app
   // under test as the setup files hand it in, the harness and every fixture they import.
   'fixtures/agent-runs',
   'fixtures/ai',
@@ -1732,8 +1730,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'upgrade/internal/upgrade-lib',
   ]),
   'kit-testkit': Object.freeze([
-    // The helpers the kit's own tests use and an app's do not (docs/plans/hybrid-kit-1-0-phase-b2.md,
-    // Q15): kit-internal, so a package's tests may import them and an app's may not.
+    // The helpers the kit's own tests use and an app's do not: kit-internal, so a package's tests may import them and an app's may not.
     'internal/agent-directory',
     'internal/agent-keys',
     'internal/agent-runs',
