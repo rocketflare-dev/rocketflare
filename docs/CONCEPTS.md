@@ -3342,7 +3342,9 @@ case to `apps/evals/datasets/` (D33, both admin+). `agents list`, `agents invent
 --batch x.jsonl` (chunks of 100, failed lines reported, exit 1) and `agents runs list [--batch id]`
 start and follow runs (D39). `docs list|search|ingest|retry` reach the knowledge base and `facts
 review` / `facts confirm|reject|prefer <factId>` the knowledge-facts review items (D43). Exit codes: 0 ok · 1 error · 2 not logged in ·
-3 forbidden.
+3 forbidden. A failure prints `error: <message> (<code>)` on stderr; under `--json` its error
+envelope (`{ error, statusCode?, code?, details? }`, `statusCode` only when a server answered) also
+goes to stdout (`reportError`).
 No command prints a full key. Human output shows server text as inert text: `renderTable` cells,
 free-text lines and the logger drop terminal control characters, and colour is applied after that
 (a column's `style`); `--json` is unchanged. Plugins register top-level commands named after their id.

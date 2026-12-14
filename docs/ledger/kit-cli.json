@@ -113,6 +113,8 @@
     "kit-cli/./plugins/api#requireClient": { "kind": "function", "tier": "public", "hash": "647c4eb5bee6", "refs": ["ApiClient","CommandContext"] },
     "kit-cli/./plugins/types#ActionWrapper": { "kind": "type", "tier": "public", "hash": "f81b73a63967", "refs": ["CommandContext"] },
     "kit-cli/./plugins/types#AnyCliPlugin": { "kind": "type", "tier": "public", "hash": "c2fbbea61fa7", "refs": ["CliPlugin","SharedPlugin"] },
-    "kit-cli/./plugins/types#CliPlugin": { "kind": "interface", "tier": "public", "hash": "73d404a8caee", "refs": ["ActionWrapper","SharedPlugin"] }
+    "kit-cli/./plugins/types#CliPlugin": { "kind": "interface", "tier": "public", "hash": "73d404a8caee", "refs": ["ActionWrapper","SharedPlugin"] },
+    "kit-cli/./report#ReportOptions": { "kind": "interface", "tier": "public", "hash": "b95be18bad29", "refs": [] },
+    "kit-cli/./report#reportError": { "kind": "function", "tier": "public", "hash": "1e59919dce49", "refs": ["ReportOptions"] }
   }
 }

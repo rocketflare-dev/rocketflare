@@ -11,6 +11,7 @@ import { spawn } from 'node:child_process'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
+import { stripVTControlCharacters } from 'node:util'
 import { buildKitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import { contracts } from '@rocketflare/shared/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -114,5 +115,15 @@ describe('the entry parses with the app’s contracts', () => {
     expect(code).toBe(EXIT_ERROR)
     expect(stdout).toBe('')
     expect(stderr).toMatch(/Unexpected response from GET \/api\/features at features\.0/)
+  })
+})
+
+describe('the entry reports a failure', () => {
+  it('under --json: the envelope on stdout, the human line on stderr', async () => {
+    answers = {}
+    const { code, stdout, stderr } = await cli('--json', 'features', 'list')
+    expect(code).toBe(EXIT_ERROR)
+    expect(JSON.parse(stdout)).toEqual({ error: 'Not found', statusCode: 404 })
+    expect(stripVTControlCharacters(stderr)).toBe('error: Not found\n')
   })
 })

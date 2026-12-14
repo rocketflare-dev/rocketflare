@@ -30,7 +30,8 @@
     "./logger": "./src/logger.ts",
     "./output": "./src/output.ts",
     "./plugins/api": "./src/plugins/api.ts",
-    "./plugins/types": "./src/plugins/types.ts"
+    "./plugins/types": "./src/plugins/types.ts",
+    "./report": "./src/report.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

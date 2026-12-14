@@ -1011,6 +1011,10 @@ export const LAYOUT = Object.freeze({
     ],
     large: {},
     single: {},
+    added: {
+      'report.ts':
+        "the CLI's one error report, public: `reportError`, which the app's cli.ts calls for anything a command throws (the human line on stderr, the envelope on stdout under --json)",
+    },
   },
 
   'kit-tools': {

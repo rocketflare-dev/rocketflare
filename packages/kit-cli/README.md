@@ -46,6 +46,7 @@ The root modules:
 | `routes.ts` | `callRoute(client, route, call)` and `routeLines`: every kit command's request, built from its contract in `@rocketflare/kit-contracts`'s `routes/`; no kit command holds a path literal (private) |
 | `auth.ts` | the login handoff: a loopback server on `127.0.0.1`, first free port in 8765–8770, `/callback`; `/auth/cli?redirect_uri=&state=` (a callback without this login's `state` is ignored); a 5-minute timeout; then `/api/me` (private) |
 | `errors.ts` | `CliError`, `NotLoggedInError`, the exit codes (`0` ok, `1` error, `2` not logged in, `3` forbidden) and `exitCodeFor`, the one mapping `cli.ts` applies |
+| `report.ts` | `reportError`, the one error report `cli.ts` calls: `error: <message> (<code>)` and the hint on stderr; under `--json` the error envelope on stdout too |
 | `logger.ts`, `output.ts` | status and errors to stderr (`createLogger`); data to stdout (`createOutput`, `renderTable`, `formatJson`), with in-memory versions for tests |
 
 ## Public, kit-internal and private

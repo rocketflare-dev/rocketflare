@@ -34,10 +34,9 @@ import { runTracesList, runTracesShow } from '@rocketflare/kit-cli/commands/trac
 import { runWhoami } from '@rocketflare/kit-cli/commands/whoami'
 import { CONFIG_KEYS, DEFAULT_SERVER_URL } from '@rocketflare/kit-cli/config'
 import { type CommandContext, createContext } from '@rocketflare/kit-cli/context'
-import { CliError, exitCodeFor } from '@rocketflare/kit-cli/errors'
-import { createLogger } from '@rocketflare/kit-cli/logger'
-import { formatJson } from '@rocketflare/kit-cli/output'
+import { exitCodeFor } from '@rocketflare/kit-cli/errors'
 import type { AnyCliPlugin } from '@rocketflare/kit-cli/plugins/types'
+import { reportError } from '@rocketflare/kit-cli/report'
 /**
  * CLI entry point. Wires commander to the thin command modules; the ONE place that maps
  * errors to exit codes (0 ok · 1 error · 2 not logged in · 3 forbidden) and prints them. Global
@@ -105,10 +104,9 @@ function action(handler: (ctx: CommandContext, command: Command) => Promise<void
   return async (...args: unknown[]) => {
     const command = args.at(-1) as Command
     const globals = command.optsWithGlobals<GlobalOptions>()
-    let ctx: CommandContext | undefined
     try {
       // The app's contracts: every command (a plugin's and a domain's too) parses with its closed sets.
-      ctx = await createContext({
+      const ctx = await createContext({
         names: NAMES,
         server: globals.server,
         json: globals.json,
@@ -116,27 +114,10 @@ function action(handler: (ctx: CommandContext, command: Command) => Promise<void
       })
       await handler(ctx, command)
     } catch (error) {
-      report(error, ctx)
+      reportError(error, { json: globals.json ?? false, debug: Boolean(process.env[ENV.debug]) })
       process.exitCode = exitCodeFor(error)
     }
   }
-}
-
-function report(error: unknown, ctx: CommandContext | undefined): void {
-  const log = ctx?.log ?? createLogger({ bin: NAMES.bin })
-  if (error instanceof CliError) {
-    log.error(error.message)
-    if (error.hint) log.hint(error.hint)
-    if (ctx?.json) {
-      const body = 'body' in error ? (error as { body?: unknown }).body : undefined
-      process.stderr.write(
-        `${formatJson({ error: error.message, exitCode: error.exitCode, ...(body ? { body } : {}) })}\n`
-      )
-    }
-    return
-  }
-  log.error(error instanceof Error ? error.message : String(error))
-  if (process.env[ENV.debug] && error instanceof Error && error.stack) log.hint(error.stack)
 }
 
 function positiveInt(label: string) {
