@@ -3678,8 +3678,8 @@ and in CI. What it reads differs:
   `tests/` folder; the kit's test of that page in the release it came from is a starting point to
   copy (`/rf-how-do-i` finds it). An app upgraded from 1.5 or earlier loses each scaffold test it
   never edited; one it edited stays, and is the app's own test from then on.
-- **The kit's look rules warn in an app** and fail only in the kit repository: UI bundle ceilings
-  and chunk discipline (7), contrast below a floor (the `contrast` kit check, `design:docs --contrast`),
+- **The kit's look rules warn in an app** and fail only in the kit repository: chunk discipline
+  (7; UI bundle ceilings only ever warn, in the kit repository too), contrast below a floor (the `contrast` kit check, `design:docs --contrast`),
   and a `pnpm design:lint` ban (`.claude/rules/kit/ui.md` "Visual quality"), each printed as a `⚠`
   line, and the guard's `Stop` says it without holding the turn (13.5). Only a real limit fails an
   app (a missing token, protobuf in a chunk, a stale build report). One switch decides which side a

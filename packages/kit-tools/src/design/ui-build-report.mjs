@@ -33,8 +33,8 @@ export const UI_BUILD_REPORT = 'dist/ui-build.json'
  *   webDir: string,
  *   startUp?: { files?: number, jsGzipBytes?: number },
  *   views?: Record<string, { modules: string[], files?: number, jsGzipBytes?: number }>,
- * }} options `startUp`: the ceilings on what `index.html` loads (files, gzip bytes of the app's
- *   and the kit's JavaScript — an installed plugin's share and its own chunk are not counted, nor
+ * }} options `startUp`: the ceilings on what `index.html` loads, which only warn (files, gzip
+ *   bytes of the app's and the kit's JavaScript — an installed plugin's share and its own chunk are not counted, nor
  *   the stylesheet); `views`: the same for a signed-in view, beyond the start-up set — `modules`
  *   are app-relative module paths whose lazy imports the view loads
  *   (`src/ui/pages/home-sections.ts`).

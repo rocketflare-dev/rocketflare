@@ -10,7 +10,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { checkUiBundle, measureUiBundle } from '../../bin/check-ui-bundle.mjs'
+import { checkUiBundle, measureUiBundle, runUiBundleCheck } from '../../bin/check-ui-bundle.mjs'
 
 const made: string[] = []
 afterEach(() => {
@@ -289,25 +289,57 @@ describe('check-ui-bundle: the start-up budget', () => {
         budget: { startUp: { files: 2, jsGzipBytes: 10_000 } },
       }
     )
-    expect(checkUiBundle(tight)).toEqual([
-      'the start-up set (what index.html loads) loads 3 files, above its ceiling of 2',
+    const warnings: string[] = []
+    expect(checkUiBundle(tight, { warnings })).toEqual([])
+    expect(warnings).toEqual([
+      expect.stringMatching(
+        /^the start-up set \(what index.html loads\) loads 3 files, above its ceiling of 2: it loads assets\/theme-init\.js \(\d+ B gzip\), assets\/index-Entry1\.js \(\d+ B gzip\), assets\/vendor-Ab12\.js \(\d+ B gzip\)$/
+      ),
     ])
   })
 
-  it('only warns above a ceiling in an app (budget: warn)', () => {
+  it('only warns above a ceiling, in the kit (budget: fail) as in an app (budget: warn)', () => {
     const tight = build(
       entry,
       { [entry]: 'shell' },
       { budget: { startUp: { files: 2, jsGzipBytes: 10_000 } } }
     )
-    const warnings: string[] = []
-    expect(checkUiBundle(tight, { budget: 'warn', warnings })).toEqual([])
-    expect(warnings).toEqual([
-      'the start-up set (what index.html loads) loads 3 files, above its ceiling of 2',
-    ])
+    for (const budget of ['fail', 'warn'] as const) {
+      const warnings: string[] = []
+      expect(checkUiBundle(tight, { budget, warnings })).toEqual([])
+      expect(warnings).toEqual([
+        expect.stringMatching(
+          /^the start-up set \(what index.html loads\) loads 3 files, above its ceiling of 2: it loads /
+        ),
+      ])
+    }
   })
 
-  it('fails above the gzip ceiling, and leaves an installed plugin’s share out of it', () => {
+  it('exits 0 over a ceiling, printing a ⚠ line with the measure, the ceiling and the files', () => {
+    const over = build(
+      entry,
+      { [entry]: 'shell' },
+      { budget: { startUp: { files: 2, jsGzipBytes: 1 } } }
+    )
+    const out: string[] = []
+    const err: string[] = []
+    const code = runUiBundleCheck(over, {
+      runPage: false,
+      budget: 'fail',
+      log: l => out.push(l),
+      error: l => err.push(l),
+    })
+    expect(code).toBe(0)
+    expect(err).toEqual([])
+    const warned = out.filter(l => l.trimStart().startsWith('⚠'))
+    expect(warned).toHaveLength(2)
+    expect(warned[0]).toMatch(/loads 3 files, above its ceiling of 2: it loads .*index-Entry1\.js/)
+    expect(warned[1]).toMatch(
+      /loads \d+ gzip bytes of JavaScript, above its ceiling of 1: it loads .*A warning, never a failure/
+    )
+  })
+
+  it('warns above the gzip ceiling, and leaves an installed plugin’s share out of it', () => {
     const app = noise(4000, 1)
     const plugin = noise(4000, 2)
     // The plugin's eager entry in a chunk of its own beside the app's kit code, as the `plugins`
@@ -360,9 +392,11 @@ describe('check-ui-bundle: the start-up budget', () => {
         modules: modules('apps/web/src/plugins/api/ui.ts'),
       }
     )
-    expect(checkUiBundle(asApp)).toEqual([
+    const warnings: string[] = []
+    expect(checkUiBundle(asApp, { warnings })).toEqual([])
+    expect(warnings).toEqual([
       expect.stringMatching(
-        /^the start-up set \(what index.html loads\) loads \d+ gzip bytes of JavaScript, above its ceiling of 4000$/
+        /^the start-up set \(what index.html loads\) loads \d+ gzip bytes of JavaScript, above its ceiling of 4000: it loads /
       ),
     ])
   })
@@ -434,9 +468,14 @@ describe('check-ui-bundle: the start-up budget', () => {
     if ('problem' in m) throw new Error(m.problem)
     // Two sections, the chunk they share, one stylesheet: not the entry, not the plugin's card.
     expect(m.views.home).toMatchObject({ files: 4 })
-    expect(checkUiBundle(view(4))).toEqual([])
-    expect(checkUiBundle(view(3))).toEqual([
-      'the home view, beyond the start-up set, loads 4 files, above its ceiling of 3',
+    const warnings: string[] = []
+    expect(checkUiBundle(view(4), { warnings })).toEqual([])
+    expect(warnings).toEqual([])
+    expect(checkUiBundle(view(3), { warnings })).toEqual([])
+    expect(warnings).toEqual([
+      expect.stringMatching(
+        /^the home view, beyond the start-up set, loads 4 files, above its ceiling of 3: it loads assets\/HomeRuns-A1\.js /
+      ),
     ])
   })
 
@@ -457,7 +496,7 @@ describe('check-ui-bundle: the start-up budget', () => {
     expect(checkUiBundle(dist)).toEqual([])
   })
 
-  it('says so when a view names a module the build does not contain', () => {
+  it('only warns of a view naming a missing module, in the kit as in an app', () => {
     const dist = build(
       entry,
       { [entry]: 'shell' },
@@ -468,27 +507,21 @@ describe('check-ui-bundle: the start-up budget', () => {
         },
       }
     )
-    expect(checkUiBundle(dist)).toEqual([
-      'view home names apps/web/src/ui/pages/gone.ts, which the build does not contain',
-    ])
-  })
-
-  it('only warns of a view naming a missing module in an app (budget: warn)', () => {
-    const dist = build(
-      entry,
-      { [entry]: 'shell' },
-      {
-        budget: {
-          startUp: null,
-          views: { home: { modules: ['src/ui/pages/gone.ts'], jsGzipBytes: 1 } },
-        },
-      }
+    for (const budget of ['fail', 'warn'] as const) {
+      const warnings: string[] = []
+      expect(checkUiBundle(dist, { budget, warnings })).toEqual([])
+      expect(warnings).toEqual([
+        'view home names apps/web/src/ui/pages/gone.ts, which the build does not contain',
+      ])
+    }
+    // The success message says the view was not measured, never `undefined files, NaN kB`.
+    const out: string[] = []
+    expect(runUiBundleCheck(dist, { runPage: false, log: l => out.push(l) })).toBe(0)
+    const home = out.find(l => l.trimStart().startsWith('home '))
+    expect(home).toBe(
+      '  home (beyond start-up): not measured (view home names apps/web/src/ui/pages/gone.ts, which the build does not contain)'
     )
-    const warnings: string[] = []
-    expect(checkUiBundle(dist, { budget: 'warn', warnings })).toEqual([])
-    expect(warnings).toEqual([
-      'view home names apps/web/src/ui/pages/gone.ts, which the build does not contain',
-    ])
+    expect(out.join('\n')).not.toMatch(/undefined|NaN/)
   })
 })
 
