@@ -492,45 +492,62 @@ export async function enterSupport(
   return tenant
 }
 
-/** Remove the `support` row (a real membership is left alone) and unpin the session. */
+/**
+ * Remove the `support` row (a real membership is left alone) and unpin the session, in one
+ * transaction with the activity line and the units' `onMembershipEnded`.
+ */
 export async function leaveSupport(
   db: KitDatabase,
-  tenantId: string,
-  admin: User,
-  sessionId: string,
-  /** The admin as an actor (`auth.actor`): what the `support.left` row is written as. */
-  actor: Actor | null | undefined,
-  realtime?: Realtime
-) {
-  const removed = await db
-    .delete(tenantUsers)
-    .where(
-      and(
-        eq(tenantUsers.tenantId, tenantId),
-        eq(tenantUsers.userId, admin.id),
-        eq(tenantUsers.role, 'support')
-      )
-    )
-    .returning({ userId: tenantUsers.userId })
-  if (removed.length > 0) {
-    await recordActivityAs(
-      db,
-      {
-        tenantId,
-        userId: admin.id,
-        type: 'support.left',
-        subjectType: 'TenantMember',
-        subjectId: admin.id,
-      },
-      actor
-    )
-    closeUserSockets(realtime, tenantId, admin.id)
+  input: {
+    tenantId: string
+    admin: User
+    sessionId: string
+    /** The admin as an actor (`auth.actor`): what the `support.left` row is written as. */
+    actor: Actor | null | undefined
+    /** Every unit (`kit.units`): their `onMembershipEnded` runs in the leave's transaction. */
+    units: readonly CoreUnit[]
+    realtime?: Realtime
   }
-  await db
-    .update(userSessions)
-    .set({ selectedTenantId: null })
-    .where(and(eq(userSessions.id, sessionId), eq(userSessions.selectedTenantId, tenantId)))
-  return { removed: removed.length > 0 }
+) {
+  const { tenantId, admin } = input
+  const removed = await db.transaction(async tx => {
+    const rows = await tx
+      .delete(tenantUsers)
+      .where(
+        and(
+          eq(tenantUsers.tenantId, tenantId),
+          eq(tenantUsers.userId, admin.id),
+          eq(tenantUsers.role, 'support')
+        )
+      )
+      .returning({ userId: tenantUsers.userId })
+    if (rows.length > 0) {
+      await runMembershipEndedHooks(tx, input.units, {
+        userId: admin.id,
+        tenantId,
+        reason: 'member_removed',
+        actorUserId: admin.id,
+      })
+      await recordActivityAs(
+        tx,
+        {
+          tenantId,
+          userId: admin.id,
+          type: 'support.left',
+          subjectType: 'TenantMember',
+          subjectId: admin.id,
+        },
+        input.actor
+      )
+    }
+    await tx
+      .update(userSessions)
+      .set({ selectedTenantId: null })
+      .where(and(eq(userSessions.id, input.sessionId), eq(userSessions.selectedTenantId, tenantId)))
+    return rows.length > 0
+  })
+  if (removed) closeUserSockets(input.realtime, tenantId, admin.id)
+  return { removed }
 }
 
 // ---- Users ----------------------------------------------------------------------------------
@@ -628,6 +645,8 @@ export async function setGlobalAdmin(
     actor: User
     /** The acting admin as an actor (`auth.actor`): what an ended support row is written as. */
     actingAs: Actor | null | undefined
+    /** Every unit (`kit.units`): an ended support row runs their `onMembershipEnded`. */
+    units: readonly CoreUnit[]
     realtime?: Realtime
   }
 ) {
@@ -660,6 +679,7 @@ export async function setGlobalAdmin(
           userId: input.userId,
           actorUserId: input.actor.id,
           actor: input.actingAs,
+          units: input.units,
         })
     return { updated: row, endedTenantIds: ended }
   })

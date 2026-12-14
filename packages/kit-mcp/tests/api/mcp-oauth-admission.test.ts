@@ -10,6 +10,7 @@
 import { setUserBlocked } from '@rocketflare/kit-core/admin/internal/admin'
 import type { TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
+  createTestGlobalAdmin,
   createTestSession,
   createTestTenant,
   createTestUser,
@@ -31,10 +32,10 @@ import {
   tokenPost,
   validAuthorize,
 } from '@rocketflare/kit-testkit/internal/oauth'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
-import { mcpGrants, users } from '@/db/schema'
+import { mcpGrants, tenantUsers, users } from '@/db/schema'
 import { kit } from '@/kit'
 
 const db = setupTestDatabase()
@@ -208,6 +209,66 @@ describe('what ends a connection', () => {
     await setUserBlocked(db, { userId: c.user, blocked: true, units: kit.units })
     const [grant] = await db.select().from(mcpGrants).where(eq(mcpGrants.userId, c.user))
     expect(grant?.revokeReason).toBe('blocked')
+  })
+
+  /** Admission refuses a support role, so the grant is seeded: what ends it is the subject. */
+  async function supportWithGrant() {
+    const { tenant } = await org()
+    const admin = await createTestGlobalAdmin(db)
+    await join(tenant.id, 'support', admin.id)
+    await db.insert(mcpGrants).values({
+      tenantId: tenant.id,
+      userId: admin.id,
+      clientId: 'https://client.example/cimd.json',
+      scopes: ['mcp:read'],
+      resource: `${ORIGIN}/mcp`,
+      activatedAt: new Date(),
+      expiresAt: new Date(Date.now() + 86_400_000),
+    })
+    const grantOf = async () =>
+      (
+        await db
+          .select()
+          .from(mcpGrants)
+          .where(and(eq(mcpGrants.userId, admin.id), eq(mcpGrants.tenantId, tenant.id)))
+      )[0]
+    return { tenant, admin, grantOf }
+  }
+
+  it('leaving support revokes the connection made on the support row', async () => {
+    const s = await supportWithGrant()
+    const cookie = sessionCookieHeader(await createTestSession(db, s.admin.id, s.tenant.id))
+    const res = await request(
+      `/api/admin/tenants/${s.tenant.id}/support/leave`,
+      { method: 'POST', headers: cookie },
+      { env }
+    )
+    expect(res.status).toBe(200)
+    expect(await s.grantOf()).toMatchObject({
+      revokeReason: 'member_removed',
+      revokedByUserId: s.admin.id,
+    })
+  })
+
+  it('revoking global admin revokes the connections its support rows held', async () => {
+    const s = await supportWithGrant()
+    const revoker = await createTestGlobalAdmin(db)
+    const cookie = sessionCookieHeader(await createTestSession(db, revoker.id))
+    const res = await request(
+      `/api/admin/users/${s.admin.id}/global-admin`,
+      { method: 'POST', headers: cookie },
+      { env, json: { isGlobalAdmin: false } }
+    )
+    expect(res.status).toBe(200)
+    const ended = await db
+      .select()
+      .from(tenantUsers)
+      .where(and(eq(tenantUsers.userId, s.admin.id), eq(tenantUsers.tenantId, s.tenant.id)))
+    expect(ended).toEqual([])
+    expect(await s.grantOf()).toMatchObject({
+      revokeReason: 'member_removed',
+      revokedByUserId: revoker.id,
+    })
   })
 
   it('turning MCP off suspends (403) without revoking; turning it on resumes', async () => {

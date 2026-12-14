@@ -429,9 +429,8 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
      * INSIDE the transaction that removed the membership or set the block, unit by unit in list
      * order (the kit's units first), and `tx` sees the change. A throw rolls the removal or the
      * block back and fails it, so keep the work to writes on `tx`: no network call, no queue.
-     * `actorUserId` is absent for a provider's sync, where no person acted. Not run when a
-     * global admin's `support` row ends (leaving support, losing global admin): a grant held on
-     * a `support` row re-checks the membership where it is used.
+     * `actorUserId` is absent for a provider's sync, where no person acted. A global admin's
+     * `support` row ending (leaving support, losing global admin) is `member_removed` too.
      *
      * For a grant the unit keeps per person (who may sign, approve or deploy) that must end with
      * the membership, never at a later sweep: a grant that outlives its holder is live access.

@@ -216,7 +216,13 @@ export async function reconcileIdpClaims(
     host.units,
     realtime
   )
-  const updated = await reconcileGlobalAdmin(db, user, claims.globalAdmin, logger, realtime)
+  const updated = await reconcileGlobalAdmin(
+    db,
+    user,
+    { globalAdmin: claims.globalAdmin, units: host.units },
+    logger,
+    realtime
+  )
   if (tenantIds.length > 0) await closePendingAccessRequests(db, user.email)
   return { user: updated, tenantIds, removedTenantIds }
 }
@@ -612,10 +618,11 @@ async function removeIdpMemberships(
 async function reconcileGlobalAdmin(
   db: KitDatabase,
   user: User,
-  globalAdmin: boolean,
+  wanted: { globalAdmin: boolean; units: readonly CoreUnit[] },
   logger: IdpLogger,
   realtime?: Realtime
 ): Promise<User> {
+  const { globalAdmin } = wanted
   let patch: Partial<Pick<User, 'isGlobalAdmin' | 'globalAdminSource'>> | null = null
   if (globalAdmin && !user.isGlobalAdmin) {
     patch = { isGlobalAdmin: true, globalAdminSource: 'idp' }
@@ -625,7 +632,7 @@ async function reconcileGlobalAdmin(
       { userId: user.id },
       'IdP-managed tenancy: the global-admin claim is gone → not global admin'
     )
-    return (await clearIdpGlobalAdmin(db, user.id, realtime)) ?? user
+    return (await clearIdpGlobalAdmin(db, user.id, wanted.units, realtime)) ?? user
   }
   if (!patch) return user
   const [updated] = await db.update(users).set(patch).where(eq(users.id, user.id)).returning()
@@ -640,6 +647,7 @@ async function reconcileGlobalAdmin(
 async function clearIdpGlobalAdmin(
   db: KitDatabase,
   userId: string,
+  units: readonly CoreUnit[],
   realtime?: Realtime
 ): Promise<User | undefined> {
   const { updated, endedTenantIds } = await db.transaction(async tx => {
@@ -651,7 +659,13 @@ async function clearIdpGlobalAdmin(
       )
       .returning()
     const ended = row
-      ? await endSupportMemberships(tx, { userId, actorUserId: userId, actor: null })
+      ? await endSupportMemberships(tx, {
+          userId,
+          actorUserId: userId,
+          actor: null,
+          units,
+          bySync: true,
+        })
       : []
     return { updated: row, endedTenantIds: ended }
   })
@@ -742,7 +756,7 @@ export async function applyIdentityEvent(
         realtime
       )
       // Issuer-granted platform access goes with the suspension; a `manual` grant stays.
-      const demoted = await clearIdpGlobalAdmin(db, user.id, realtime)
+      const demoted = await clearIdpGlobalAdmin(db, user.id, units, realtime)
       if (ended.length > 0) closeUserSockets(realtime, memberOf, user.id)
       return ended.length + removed.length > 0 || demoted ? 'applied' : 'stale'
     }
