@@ -583,7 +583,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.5.0",
-      "digest": "149eb0a21cee3e4b52daa5b8c99522e476aae2e8498a8acace6587bfd966ea53",
+      "digest": "8e511b8e1f32770e06c470b4d06461a767e9f61d1f2bc48de87e246d03881d8b",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -805,7 +805,7 @@
         "src/units/lazy-handler.ts": "0318d37c1a9e3e7eb3fccb1ecb5fa385ac212b1eedb6bc072d077b25e25b1a71",
         "src/units/live-record.ts": "fde0a3b3efc82fd2fe411e1a9f23502adc943914445b9a3d45f73993f6c7929d",
         "src/units/unit-hooks.ts": "8475aac40829b282bff55e25fa2ec0429276fa47f9baa58208ab4964fd991062",
-        "src/units/units.ts": "ed84838365d9b2a443a7db2f9042242e6650f998569ab47ba5f70ca1d0cb8d80",
+        "src/units/units.ts": "c028a19efb532c6dcb2cb81becf2d029ee25fb8306687dc96f5bfe383646ff13",
         "tests/api/__pins__/role-rules-authority.json": "360a301296e3e3c021f4f85886ff7f895dcbaed561c0bd4eb7dfc616380a46e8",
         "tests/api/__pins__/role-rules-principals.json": "75789168a17bf13196e44f034884d234c33174b489980d81655e1e238d36af81",
         "tests/api/__pins__/role-rules-reads.json": "6e4fc9d31bb0675f7dc0710c11ac3cbbdb68a11edeb70b087bafd089d1da6b9f",
@@ -1127,7 +1127,7 @@
     "kit-sdk": {
       "name": "@rocketflare/kit-sdk",
       "version": "1.5.0",
-      "digest": "ce39f6077a90698055b1adc8df4fdee1c38c8a76681d93abbe878f0f7e9a31f8",
+      "digest": "36f5e77be8c39beb00d5cee584feae346d69c822d83429a4df2b6bc79801a0dc",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1162,7 +1162,7 @@
         "src/jobs.ts": "df098e8ba7f074991d148a4102d127fb16800afb86031ae6d9765775bd762bed",
         "src/knowledge.ts": "ec882b0336acc1bc7f5761b747a547163b67e30a2cdf4ef6557356aff367c8ee",
         "src/observability.ts": "302f8da4602dff4e15bc51680cb7f882ef49365c9e67f208e8752650c5df9961",
-        "src/plugin-types.ts": "0e36aa261eb973999f22d2212f7906936a3415c402c65203618dc33acc337aa7",
+        "src/plugin-types.ts": "2293caca0a20e27ab737ffc666b0334dcb12179b688b7019ee941b2ad214a57b",
         "src/public.ts": "f394ada4948f65477e6903a711bb14dba75ad68503482f14cebeb2d93628a57d",
         "src/realtime-step.ts": "5c1adc6ac0c4c5439d9bc3e015a87f3f03a540d6743e8d2eb372373364cb4d56",
         "src/registry.test-d.ts": "96cf1c0874aaf6d36d3e0e0dab42c51a2894e96e536aa92c304eb942f1388586",
@@ -1201,6 +1201,7 @@
         "tests/config/assembly.test.ts": "32f3fae4baf3cc86de7672ea502e1d7d94192109817f6e0fc044bd4a77dc347d",
         "tests/config/define-public-sql.test.ts": "ff4acec7d3aa92514202261fc839a1d594e04ea61aa93996012fae97826d7d12",
         "tests/config/flow-cookie.test.ts": "d337d085b462de8a2d4a198d58778edaf00f02b962f86e6c77864c6b2f7a7ee4",
+        "tests/config/in-operation-hooks.test.ts": "c283966a1da20e21805af57d54642c48e567bba7b8e62f00f309a1428df950a2",
         "tests/config/kit-contexts-carry-actor.test.ts": "158ef74d9d5eede0e74513f2d34ee400170940a34a32f711b48d88479d51e038",
         "tests/config/knowledge-not-installed.test.ts": "9fdb7d752c4543e496e7986b7fd9d3d0083f9b83ca6b2e3c841f2757895ac876",
         "tests/config/plugin-context-platform.test.ts": "567539699ab3e53a51a75379e28c58c093a1b6de845e8a2c5b72e8b0640538b4",

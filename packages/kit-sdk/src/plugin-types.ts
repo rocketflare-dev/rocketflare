@@ -48,6 +48,7 @@ import type { RoleGrant } from '@rocketflare/kit-core/permissions/internal/abili
 import type { VisibilityResource } from '@rocketflare/kit-core/permissions/internal/access'
 import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access-sql'
 import type { Tenant } from '@rocketflare/kit-core/schema'
+import type { MembershipEnded, TenantSuspendedContext } from '@rocketflare/kit-core/units/units'
 import type { AgentForm } from '@rocketflare/kit-ui/components/agents/forms/types'
 import type {
   ChatCards,
@@ -87,6 +88,7 @@ export type {
   PublicOutsideMount,
   UnitOutsideMount,
 } from '@rocketflare/kit-core/http/outside-mounts'
+export type { MembershipEnded, TenantSuspendedContext } from '@rocketflare/kit-core/units/units'
 // The UI slot types are kit-ui's, declared where the code that renders them reads them (the header
 // item, Home card and link and settings tab in `plugin-slots.ts`, the nav group in the nav model),
 // so rendering them names no plugin type.
@@ -396,6 +398,32 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
       enabled: boolean,
       env: RegisteredBindings
     ) => Promise<void>
+    /**
+     * The organisation was suspended (`setTenantSuspended`); not called on reactivation. PART OF
+     * THE SUSPENSION, not best-effort: run after the status write and before the activity row and
+     * every `onTenantStatusChanged`, unit by unit in list order (the kit's units first), with no
+     * try/catch. A throw fails the suspension (the status stays written) and no later unit runs.
+     *
+     * For work the suspension is not complete without: ending what the organisation still has
+     * running or holding open, which a status change heard after the fact could miss.
+     */
+    onTenantSuspended?: (
+      db: Database,
+      tenantId: string,
+      ctx: TenantSuspendedContext
+    ) => Promise<void>
+    /**
+     * A person's membership ended (`tenantId`: removed from that organisation) or they were
+     * blocked (`tenantId` absent: every membership's access ends). PART OF THE OPERATION: run
+     * INSIDE the transaction that removed the membership or set the block, unit by unit in list
+     * order (the kit's units first), and `tx` sees the change. A throw rolls the removal or the
+     * block back and fails it, so keep the work to writes on `tx`: no network call, no queue.
+     * `actorUserId` is absent for a provider's sync, where no person acted.
+     *
+     * For a grant the unit keeps per person (who may sign, approve or deploy) that must end with
+     * the membership, never at a later sweep: a grant that outlives its holder is live access.
+     */
+    onMembershipEnded?: (tx: Database, event: MembershipEnded) => Promise<void>
     /**
      * Every `pnpm seed` (with or without `--demo`), after the core accounts and before any demo
      * data: reference data the plugin needs to be usable at all (rooms, rates, a default

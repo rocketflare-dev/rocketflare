@@ -80,11 +80,12 @@ export interface MembershipEnded {
  * **Best-effort, after the fact** — `onTenantCreated`, `onTenantDeleted`, `onTenantStatusChanged`,
  * `onUnitToggled`: run after the change has committed, unit by unit in list order, each in its
  * own try/catch, a failure logged (or, for `onTenantCreated`, swallowed) and never undoing the
- * change. What a plugin or a domain declares.
+ * change.
  *
- * **Part of the operation** — `onTenantSuspended`, `onMembershipEnded`: the kit's own units' work
- * that the operation is not complete without. Each runs at a fixed point inside it, unit by unit
- * in list order, and a throw fails the operation: `onMembershipEnded` inside the caller's
+ * **Part of the operation** — `onTenantSuspended`, `onMembershipEnded`: work the operation is not
+ * complete without (the kit's agents end idle runs, its MCP server revokes connections; a domain
+ * ends a per-person grant). Each runs at a fixed point inside it, unit by unit in list order (the
+ * kit's units first), and a throw fails the operation: `onMembershipEnded` inside the caller's
  * transaction (a throw rolls it back), `onTenantSuspended` after the status write and before the
  * activity row and every `onTenantStatusChanged`.
  */

@@ -4781,7 +4781,11 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   after a global admin suspends (`'suspended'`) or reactivates (`'active'`) a tenant, from
   `setTenantSuspended` (`runTenantStatusChangedHooks`, after the kit's own suspension work), each
   failure logged as a warning and swallowed: it is how a plugin that caches or publishes a tenant's content outside the auth
-  middleware's reach (a public page, an edge cache) stops serving it.
+  middleware's reach (a public page, an edge cache) stops serving it. Two hooks are part of their
+  operation, not best-effort, and run with no try/catch: `onMembershipEnded(tx, event)` inside the
+  transaction that removed a membership or set a block (a throw rolls it back; `tenantId` is absent
+  for a block, `actorUserId` for a provider's sync), for a per-person grant that must end with it;
+  and `onTenantSuspended(db, tenantId, ctx)` after the status write (a throw fails the suspension).
 - **Traps measured, now rules**: registries a plugin composes into are FUNCTIONS, not consts
   (module-evaluation order); a value a plugin needs moves to a leaf module; browser-read registries
   are separate files from composing ones; plugins declare `relations()` for their own tables only
@@ -5228,8 +5232,8 @@ unit is never governed: every list an admin sees, and everything a grant, an acc
 kill switch may name, filters it out (`isGovernedUnit`), and its grants always run on the tenant
 role — and so is any slot a kit unit declares that a governed unit also could (prompts, a budget,
 tools, entity types, a knowledge domain): it is never an owner, a target or a grantable unit. A unit also carries the hooks the org services call (`CoreUnit.hooks`): the best-effort
-tenant hooks a plugin or domain declares, and two that are part of an operation and only the
-kit's units declare — `onTenantSuspended` (the kit's agents end the runs nothing is executing,
+tenant hooks, and two that are part of an operation, which a plugin or domain may declare too
+(`ServerPlugin.hooks`; list order runs the kit's first) — `onTenantSuspended` (the kit's agents end the runs nothing is executing,
 after the status write and before the activity row and every `onTenantStatusChanged`; a failure
 to read them fails the suspension, one run's failure is logged) and `onMembershipEnded` (the kit's
 MCP server revokes the person's connections inside the transaction that removed the membership or
