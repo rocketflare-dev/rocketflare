@@ -1265,6 +1265,7 @@ const CLI_ENTRIES = Object.freeze([
   'errors',
   'logger',
   'output',
+  'report',
   // The generic commands the app registers.
   'commands/activity',
   'commands/agents',

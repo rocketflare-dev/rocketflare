@@ -16,7 +16,9 @@ pnpm cli --json members list    # raw JSON on stdout, nothing else
 ```
 
 Global options: `--server <url>` (overrides everything below), `--json` (print the server's raw JSON
-body to stdout; status lines still go to stderr).
+body to stdout; status lines still go to stderr). A failure prints `error: <message> (<code>)` on
+stderr; under `--json` its error envelope `{ error, statusCode?, code?, details? }` also goes to
+stdout, so `… --json … | jq .code` reads why it failed.
 
 Exit codes: `0` ok · `1` error (network, 4xx/5xx, bad usage) · `2` not logged in / 401 · `3` 403.
 

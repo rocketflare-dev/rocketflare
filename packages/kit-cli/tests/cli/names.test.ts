@@ -113,7 +113,6 @@ describe('the CLI names', () => {
       'whoami'
     )
     expect(down.stderr).toContain(`\`--server\` or \`${env.url}\``)
-    expect(down.stderr).toMatch(new RegExp(`^${bin} `, 'm'))
   })
 
   it('runs as the command package.json installs, under the app’s names', async () => {

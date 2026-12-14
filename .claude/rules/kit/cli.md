@@ -115,8 +115,12 @@ narrows access has no honest one-line equivalent in a CLI.
   start with the same ESC. `--json` prints the server's bytes unchanged
 - **Never print a full API key.** Show `rocketflare_ab12…` (prefix + 4) in `whoami`/`status`/`keys list`;
   `login` says where the key was stored, not what it is
-- Errors: one line `error: <message>` on stderr (+ `code` when the envelope has one). With `--json`,
-  the envelope `{ error, statusCode, code? }` goes to stdout
+- Errors: `reportError` (`packages/kit-cli/src/report.ts`), called by `cli.ts`'s one catch, writes
+  one line `error: <message> (<code>)` on stderr (the code only when there is one), the hint under
+  it. With `--json`, the envelope also goes to stdout: the server's `{ error, statusCode, code?,
+  details? }` as sent, or one built from the error (`statusCode` only when a server answered), so
+  `<bin> --json … | jq .code` reads why a command failed. A commander usage error (an unknown
+  command, a bad option value) is commander's own: its message on stderr, no envelope
 
 ## Exit codes
 
