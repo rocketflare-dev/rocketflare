@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * The kit's public surface against what its consumers import (decision 9 of the 1.0 plan: the
+ * The kit's public surface against what its consumers import (the
  * public API is the measured used set plus `DELIBERATE_PUBLIC`). Kit repository only.
  *
  *   node scripts/kit-used-set.mjs [--plugins <dir>]… [--json] [--check]

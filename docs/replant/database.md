@@ -2,8 +2,7 @@
 
 How a 0.x app's database crosses to 1.0. The tools are in `scripts/replant/`, kit-only; the
 behaviour that ships to apps is the role phase in `packages/kit-tools/src/database/db-roles.ts`
-(`docs/RLS.md` "After a replant"). The design is `docs/plans/hybrid-kit-1-0-phase-b4.md` Part 4;
-what was measured is its "As built: R5" entry.
+(`docs/RLS.md` "After a replant").
 
 ## What the replant does to the tree
 

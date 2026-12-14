@@ -1,6 +1,5 @@
 /**
- * The boundary lint over THIS checkout (`pnpm kit:boundaries`, docs/plans/hybrid-kit-1-0.md §18
- * Phase A step 2): every file in scope is placed exactly once, the import graph and the binding
+ * The boundary lint over THIS checkout (`pnpm kit:boundaries`): every file in scope is placed exactly once, the import graph and the binding
  * reads, the imports between kit-ai's contexts and the imports past each package's entries each
  * match their committed baseline in both directions (no new crossing, no fixed one left
  * recorded); the entry lists cover the twelve packages, each module once, each naming one file;

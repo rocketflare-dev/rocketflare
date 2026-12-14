@@ -1046,7 +1046,7 @@ const KIT_ONLY_TESTS = 'apps/web/tests/kit-only/'
 
 /**
  * One `warn` per import of a kit-internal module from the app's own code, a domain or a plugin
- * (decision 9 of the 1.0 plan). Kit-internal modules carry no promise: every package ships
+ *. Kit-internal modules carry no promise: every package ships
  * together, so an upgrade changes them freely, and the import may stop compiling. A domain's
  * import of a kit module outside the declared entries is already `importFindings`' failure, so it
  * is not warned twice.

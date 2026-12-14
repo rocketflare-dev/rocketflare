@@ -1,5 +1,5 @@
 /**
- * The conformance rule (plan §8.11; step 8 §6), kit repository only: a contract a sealed caller
+ * The conformance rule, kit repository only: a contract a sealed caller
  * depends on has a marked conformance suite, or is on the baseline of missing suites, which may
  * only shrink.
  *

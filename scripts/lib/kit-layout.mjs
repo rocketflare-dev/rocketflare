@@ -1,7 +1,5 @@
 /**
- * The exact folder layout of the twelve `packages/kit-*` packages
- * (docs/plans/hybrid-kit-1-0-phase-b1.md §1.4, signed off 2026-12-03; the last three,
- * `kit-tools`, `kit-testkit` and `kit-evals`, in docs/plans/hybrid-kit-1-0-phase-b2.md §1.2–1.4):
+ * The exact folder layout of the twelve `packages/kit-*` packages:
  * where every file lands under `packages/<id>/src/`, and kit-tools' commands beside it in `bin/`. Data and three pure
  * functions; the package map (`./kit-packages.mjs`) reads it through `movedPathOf`, its one seam,
  * so a file's subpath, the codemod's destination, the ledger's keys and the entry lists all come
@@ -111,7 +109,6 @@ export const FOLDER_LIMIT = 20
  * a module that never had a 0.x path is listed in `added` (`{ '<path under src/>': reason }`), and
  * one moved in from another package is listed in `crossed` (`{ '<path under src/>': '<package>' }`,
  * the package it was in before the layout), so its old public name is shown under that package.
- * The recipe is in docs/plans/hybrid-kit-1-0-phase-b1.md, "How to move a module after the move".
  */
 export const LAYOUT = Object.freeze({
   'kit-contracts': {

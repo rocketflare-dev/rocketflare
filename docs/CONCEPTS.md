@@ -3533,8 +3533,8 @@ Prefer, in this order:
   package's own tests over the app, `pnpm test --kit <folder>`, and judge each failure: the change
   you meant (the kit's test pinned the old behaviour) or a bug in the edit. Pin the edit in the
   app's own tests (`apps/web/tests/`), which the gate runs; the package's tests it never does.
-  `kit:upgrade` merges the edit (13.7). Tell the person what changed and why; a kit bug is worth
-  reporting upstream.
+  `kit:upgrade` merges the edit (13.7). Tell the person what changed and why; a kit bug or a missing
+  seam is worth an issue or a pull request to the kit.
 
 ### 13.4 An edited package file
 
@@ -3970,8 +3970,8 @@ of the kit at 1.0.0, never in an app. What an app sees of it:
 
 **Known gaps.**
 
-- **The replant** (13.8) has run on scratch copies only, not on a real app, and does not carry
-  an installed plugin yet. A 0.x app's packages hold its own names; it also holds data under its own spelling of the RLS role, the test-database stamp and
+- **The replant** (13.8) has run on real apps, since upgraded through 1.6.1, but not yet on one
+  whose published plugins it carries as packages. A 0.x app's packages hold its own names; it also holds data under its own spelling of the RLS role, the test-database stamp and
   the demo seed's salt, which its replant carries.
 - **The upgrader** merges line by line: an app edit next to a kit change (adjacent lines)
   conflicts, safe but noisy (in a package file it is resolved in the upgrade; in scaffold it is a
@@ -4196,8 +4196,8 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   not in the kit's release, and the plugin has its own. A vendored plugin (`example-feature`)
   upgrades with the kit: its package is held to the kit's release manifest (§13.7), and `plugin
   upgrade` refuses it and points there.
-- **Compatibility is a range, checked by name (decision 5c, decision 11 of the 1.0 plan)**: a
-  plugin declares a top-level `"kit"` semver range in its `plugin.json` (`">=1.0.0 <2"`), and
+- **Compatibility is a range, checked by name**: a plugin declares a top-level `"kit"` semver
+  range in its `plugin.json` (`">=1.0.0 <2"`), and
   `pnpm plugin export` derives its `uses` from its imports (parsed with `oxc-parser`,
   `packages/kit-tools/src/repository/module-exports.mjs`). `plugin add`, `upgrade`, `check` and
   `list` read both against the HOST's kit version (`hostKitVersion` in

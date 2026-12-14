@@ -54,8 +54,8 @@ tests for what was taken away or given.
    it, `pnpm kit:verify` lists the file, and every `pnpm kit:upgrade` merges the release's changes
    into it (a conflict is written into the file with git's markers, resolved in that upgrade). Then
    run the package's own tests, `pnpm test --kit <folder>` (the gate never does), judge each failure as
-   the change you meant or a bug, and pin the edit in the app's own tests. A kit bug is worth
-   reporting upstream.
+   the change you meant or a bug, and pin the edit in the app's own tests. A kit bug or a missing
+   seam is worth an issue or a pull request to the kit.
 
 The chat stream example: the page is scaffold (`apps/web/src/ui/pages/chat/ChatPage.tsx`, the
 app's: level 1); a bubble's rendering of a tool call is kit-ui's `components/chat/ChatBubble.tsx`,
@@ -170,7 +170,7 @@ OWN tables (`tenants`, `users`, `tenant_users`, `documents`…), to auth or tena
 cross-cutting middleware — the things a unit composes ON TOP of and must not redefine. That code
 lives in the `packages/kit-*` packages, so "core" means the app's scaffold files
 (`apps/web/src/kit.ts`, `api/index.ts`, the config) or, when no seam carries the change, an edit to
-the package file itself, which every upgrade merges (a kit bug is worth raising upstream); say so
+the package file itself, which every upgrade merges (a kit bug or a missing seam is worth an issue or a pull request to the kit); say so
 to the developer. A domain that needs another domain imports its
 `public.ts` and lists it in `dependsOn`, or handles its event; `example-hr/` and `example-sales/`
 show both. A domain that reads from a plugin (its published entries or its tables) lists the

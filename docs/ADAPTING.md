@@ -8,7 +8,9 @@ delete; no design decisions are needed to get to a running app.
 
 ## 0. Copy — decouple from the kit
 
-The kit is a template, not an upstream. Clone it, delete its history, and start your own. The
+Clone the kit, delete its history, and start your own: the kit is not your git upstream.
+Improvements flow back as issues or pull requests to the kit (a seam you needed, a kit bug); the
+release that ships the seam carries a porting note whose `take-kit` step retires your edit. The
 guided way is `/rf-start` in Claude Code: it does this, the first run, the design conversation
 (`/rf-design`) and the rename (§1), in that order. By hand:
 
@@ -249,9 +251,11 @@ through the app's scaffold files the column names (`apps/web/src/kit.ts`, `api/i
 slot, a public subpath, a config var, a theme token) or change the scaffold that calls it. When
 neither carries the change, edit the package file directly (allowed and supported, though not
 preferred). Nothing to record: `pnpm kit:verify` lists it, and every `pnpm kit:upgrade` merges the
-release's changes into it (a conflict keeps your file and is listed for you to settle). The gate
+release's changes into it (a conflict is written into the file with git's markers, resolved in
+that upgrade). The gate
 never runs the package's own tests: `pnpm test --kit <folder>` does; judge each failure as the
-change you meant or a bug, and pin the edit in your own tests. A kit bug is worth reporting upstream.
+change you meant or a bug, and pin the edit in your own tests. A kit bug or a missing seam is worth an issue or a pull request
+to the kit.
 
 | Layer | Core location | The unit slot (a domain or a plugin) |
 |---|---|---|
@@ -437,7 +441,7 @@ old interval reports stale between runs. Local trigger:
 `curl "http://localhost:3000/cdn-cgi/handler/scheduled?cron=<expression, + for spaces>"`.
 
 **Adding a chat/embeddings provider** (D17) is a kit change: the files are in the
-`kit-ai` package, so in an app it is an edit to that package's files, which every upgrade merges (worth raising upstream). Append the value to `AI_PROVIDERS` in
+`kit-ai` package, so in an app it is an edit to that package's files, which every upgrade merges (worth a pull request to the kit). Append the value to `AI_PROVIDERS` in
 `packages/kit-contracts/src/ai/config.ts` (LAST — the DB column is a text enum, so no migration; mirror it in
 `AI_PROVIDER_VALUES` in `packages/kit-ai/src/models/tables/ai-configs.ts`) and a `DEFAULT_MODELS` entry → a
 `PROVIDERS` row in `packages/kit-ai/src/models/providers.ts` (`scopes` = the adapters you ship,

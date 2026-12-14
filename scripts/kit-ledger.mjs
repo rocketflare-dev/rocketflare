@@ -2,7 +2,7 @@
 /**
  * The ledger: one row per export of every kit package's entries — name, kind, tier, a hash of its
  * shape, the kit types it names, and `deprecated` — written to `packages/kit-tools/ledger/<package>.json`
- * (docs/plans/hybrid-kit-1-0-step-8.md §1). Kit repository only (`kitOnly`): a copy publishes no
+ * (`CONTRIBUTING.md`, "The ledger"). Kit repository only (`kitOnly`): a copy publishes no
  * ledger, so its gate never checks one.
  *
  *     node scripts/kit-ledger.mjs                 write the twelve files

@@ -67,12 +67,10 @@ export function renderTree(
     layout?: Readonly<Record<string, PackageLayout>>
   }
 ): string
-/** The reviewed tree, repo-relative. */
-export const TREE_DOC: string
-/** The reviewed tree's file rows. */
-export function treeRows(
-  text: string
-): { pkg: string; dest: string; file: string | null; tier: Tier }[]
+/** The 0.x paths the packages' modules came from, repo-relative (a JSON array, committed). */
+export const ORIGINS_FILE: string
+/** The origins file's text for the placed modules. */
+export function renderOrigins(placed: readonly PlacedFile[]): string
 /** After the move: the tree's rows as the planner's files, tiers from the map. */
 export function movedFiles(root: string): PlannedFile[]
 /** After the move: where the tree and the folders differ. */

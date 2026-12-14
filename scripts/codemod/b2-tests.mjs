@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Phase B2's test move (docs/plans/hybrid-kit-1-0-phase-b2.md §2, "tests in their packages"): every
+ * Phase B2's test move (1.0, tests into their packages): every
  * test file goes to the home `../lib/test-homes.mjs` gives it, and every module specifier in a moved
  * file, or naming one, is rewritten for the new place.
  *

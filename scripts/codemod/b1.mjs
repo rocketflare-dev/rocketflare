@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Phase B1's codemod (docs/plans/hybrid-kit-1-0-phase-b1.md): moves the kit's files into
+ * Phase B1's codemod (1.0): moves the kit's files into
  * `packages/kit-*` by the package map, rewrites every module specifier that names a moved file,
  * and writes each package's `package.json`, `tsconfig.json` and the re-export stubs at the old
  * paths a published plugin imports.
@@ -356,7 +356,7 @@ export function planMove(
       // The upgrader and its tests keep naming the copies its libraries leave behind.
       if (keep && importer.dest === file && frozen.libraries.has(r.file)) continue
       // `@testkit/<x>` keeps its name everywhere: the alias is re-pointed at the test kit's
-      // `src/` (plugins import it, docs/plans/hybrid-kit-1-0-phase-b2.md Part 7), so a specifier
+      // `src/` (plugins import it), so a specifier
       // naming the same subpath there still names the file.
       if (aliasHolds(l.value, toPkg, r.file)) continue
       // A plugin's tree keeps its old paths: the stub at the old path serves them.
@@ -778,7 +778,7 @@ function workspaceVersions(root) {
   return out
 }
 
-/** Peers per package: the UI's shared libraries, and drizzle-orm (one copy, plan §11). */
+/** Peers per package: the UI's shared libraries, and drizzle-orm (one copy). */
 const PEERS = [...UI_SHARED_LIBRARIES, 'drizzle-orm', 'hono']
 
 const NODE_TYPED = new Set(['kit-cli', 'kit-tools', 'kit-testkit', 'kit-evals'])

@@ -7,7 +7,8 @@ matter on purpose: it is always loaded here.
 ## Kit-only guidance goes in kit-only files
 
 Text about a tool or step that only the kit has belongs here, in `CONTRIBUTING.md` or under
-`docs/plans/`. Never in a file a copy receives: a `KIT.md` (the root's or a directory's), a
+`docs/plans/` (a plan for work not yet done, deleted once the work ships and the documents
+describe it). Never in a file a copy receives: a `KIT.md` (the root's or a directory's), a
 `CLAUDE.md` stub, `.claude/rules/kit/*.md`, `docs/CONCEPTS.md`. A copy receives those files, and
 text about a tool it does not have tells its agent to run something that is not there. `tests/kit-only/kit-only-mentions.test.ts`
 fails on a new mention; the fix is to move the text, not to add to its allowlist.
@@ -40,9 +41,13 @@ check is kit-only.
 - Harm suites run as kit checks, the always tier (`packages/kit-testkit/checks/<kind>/`,
   CONCEPTS §13.6): their bodies live in the kit packages, their app inputs and exemptions (each
   with a reason) in the app's own `apps/web/src/kit-checks.ts`, and an app's edit to one is a
-  `⚠` line on every run, never a block. The driver and config checks are in; how a later one
-  joins is `docs/plans/kit-1-6-testing-scope.md` §6. An opinion check goes through `kitChoice`; a
-  pin of the kit's own scaffold goes to `apps/web/tests/kit-only/`.
+  `⚠` line on every run, never a block. A new one: its body a suite in
+  `packages/kit-testkit/src/conformance/` (marked `conformance('<id>', …)`) or a scanner in
+  `packages/kit-tools/src/checks/`, then a thin `checks/<kind>/<name>.test.ts` that reads the app
+  only through `testApp()`/`composedUnits()` and `kitCheckInput('<key>')`, failing on
+  `unusedEntries(…)`; a new input key joins `KIT_CHECK_KEYS` in
+  `packages/kit-contracts/src/checks.ts`. An opinion check goes through `kitChoice`; a pin of the
+  kit's own scaffold goes to `apps/web/tests/kit-only/`.
 - A package's own tests (`packages/<id>/tests/`) never run in an app's gate, an edited package's
   included (`gate/test-tiers.mjs`): `pnpm test --kit <id>` asks for them, `/rf-upgrade` runs them
   after a release is merged into an edit (the plan's `package-tests` items), and a failure there
@@ -87,7 +92,7 @@ job catches a test the gate passed, add it to `CAUGHT` there and keep it selecte
 ## Thin pages
 
 `pnpm kit:thin-pages` gives every file under `ui/pages/` a thin/fat verdict (`CONTRIBUTING.md`,
-"Thin pages"; plan §8.2). Its baseline, `scripts/kit-thin-pages-baseline.txt`, may only shrink:
+"Thin pages"). Its baseline, `scripts/kit-thin-pages-baseline.txt`, may only shrink:
 move the work into kit-ui (`packages/kit-ui/src/hooks/`, `components/` or `display/`), then
 `--update`. Never change a rule to make a line go away without saying so in the commit; a page that needs a decision goes in
 `AWAITING_DECISION` with the decision in words.
@@ -95,7 +100,7 @@ move the work into kit-ui (`packages/kit-ui/src/hooks/`, `components/` or `displ
 ## Package boundaries
 
 `pnpm kit:boundaries` holds the kit to its `packages/kit-*` boundaries
-(`CONTRIBUTING.md`, "Package boundaries"; the plan is `docs/plans/hybrid-kit-1-0.md`).
+(`CONTRIBUTING.md`, "Package boundaries").
 
 - Four baselines, and all may only shrink: imports that cross a package line
   (`scripts/kit-boundaries-baseline.txt`), reads of a binding off an env object in kit code
@@ -162,13 +167,9 @@ one minor later. `pnpm kit:ledger --diff` shows what the rule sees. The worked e
 module, the generated files and their commands, and each `kit:boundaries` line:
 `CONTRIBUTING.md`, "Changing the public surface". What an app may rely on: `docs/KIT-API.md`.
 
-## The 1.0 programme
+## Verifying a change
 
-- `docs/plans/hybrid-kit-1-0.md` §22 is the handover: what is done, what is in flight, what is
-  next, and the rules learned. Read it before starting a slice; update it when one lands.
-- `docs/plans/hybrid-kit-1-0-step-5.md` holds the platform and units design with an "as built"
-  note per slice.
-- A slice that touches the platform seam is verified on the real artefact as well as by tests:
+- A change that touches the platform seam is verified on the real artefact as well as by tests:
   `pnpm seed` under plain Node, and `pnpm dev` (the Worker in workerd inside Vite) on a free `DEV_PORT`. The test
   runner aliases `cloudflare:workers`, so an import mistake passes every test.
 - A change to access-control code proves its tests with mutations and reports the table.

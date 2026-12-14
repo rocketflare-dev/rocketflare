@@ -1,6 +1,6 @@
 /**
  * Which modules of each kit package are ledger ENTRIES, and in which tier
- * (docs/plans/hybrid-kit-1-0-step-8.md §1, §5). Kit repository only (`kitOnly`); read by
+ * (`CONTRIBUTING.md`, "The ledger"). Kit repository only (`kitOnly`); read by
  * `scripts/kit-ledger.mjs`.
  *
  * The lists are the boundary map's (`kit-packages.mjs`): `PACKAGE_ENTRIES` (public) and

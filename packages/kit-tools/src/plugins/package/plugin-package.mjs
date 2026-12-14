@@ -1,7 +1,7 @@
 /**
- * A plugin that is a sealed package, installed, upgraded and removed: what `pnpm plugin add`,
+ * A plugin that is a package, installed, upgraded and removed: what `pnpm plugin add`,
  * `upgrade` and `remove` do when a plugin release is `packages/plugin-<id>/` plus a scaffold
- * (`docs/plans/hybrid-kit-1-0-phase-b3.md` Part 6). A tree plugin (an older major, a release with
+ * (`docs/CONCEPTS.md` §16). A tree plugin (an older major, a release with
  * `rocketflare-plugin.json` at its root) never reaches this file: `bin/plugin.mjs` keeps its own path.
  *
  * **Everything is decided before the first write**, by the kit upgrader's own pieces, so the two

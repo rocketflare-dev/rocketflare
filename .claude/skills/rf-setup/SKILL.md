@@ -38,7 +38,8 @@ SETUP.md Part 1 end to end and is **idempotent** — re-running after a fix is a
 
 ## 0. Is this a copy, or the kit itself?
 
-The kit is a template, not an upstream (`docs/ADAPTING.md` §0). A copy that still carries the kit's
+A copy detaches from the kit's git history: the kit is not its git upstream, and improvements flow
+back to the kit as issues or pull requests (`docs/ADAPTING.md` §0). A copy that still carries the kit's
 history will fight a repository that keeps evolving, so the first run is the moment to detach — but
 detaching is **destructive and cannot be undone**, so never do it unasked.
 

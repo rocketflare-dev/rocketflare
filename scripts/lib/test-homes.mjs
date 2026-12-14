@@ -1,6 +1,5 @@
 /**
- * Where every test lives (docs/plans/hybrid-kit-1-0-phase-b2.md §2.1, and its As-built entry "tests
- * in their packages"): the rules that gave each of the kit's test files its home when the tests moved
+ * Where every test lives: the rules that gave each of the kit's test files its home when the tests moved
  * out of `apps/` into the packages they test, and the table they produced
  * (`./test-homes.json`, written by `scripts/codemod/b2-tests.mjs`).
  *

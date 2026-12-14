@@ -1,5 +1,5 @@
 /**
- * The thin-pages measure (`pnpm kit:thin-pages`, docs/plans/hybrid-kit-1-0.md §8.2): each rule on
+ * The thin-pages measure (`pnpm kit:thin-pages`): each rule on
  * a fixture, then this checkout against its committed baseline in both directions (no new reason a
  * page is fat, no thinned one left recorded).
  */

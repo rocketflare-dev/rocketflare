@@ -1,5 +1,5 @@
 /**
- * The replant inventory's rules (docs/plans/hybrid-kit-1-0-phase-b4.md, Part 1): what each file of
+ * The replant inventory's rules (`docs/REPLANT.md`): what each file of
  * a 0.x copy is, in the terms of what the replant does with it. Pure: paths, texts and small facts
  * in, verdicts out. The reads are `./git-read.mjs`, the normaliser `./normalise.mjs`, the run
  * `./inventory.mjs`.

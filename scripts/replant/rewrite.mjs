@@ -3,7 +3,7 @@
  * `node scripts/replant.mjs rewrite <replant worktree> [--apply] [--json] [--from <ref>]
  * [--pin <ref>] [--to <ref>] [--also <path>]…` (also `node scripts/replant/rewrite.mjs …`): carries
  * a 0.x copy's own code onto the 1.0 tree of its replant worktree, its imports rewritten
- * (docs/plans/hybrid-kit-1-0-phase-b4.md, Part 3.2). The rules are `./rewrite-lib.mjs`; the maps
+ * (`docs/REPLANT.md`). The rules are `./rewrite-lib.mjs`; the maps
  * `./maps.mjs`.
  *
  * **What it reads.** The replant worktree is a linked git worktree of the copy's own repository

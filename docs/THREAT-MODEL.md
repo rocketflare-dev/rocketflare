@@ -5,9 +5,10 @@ What a security review of this codebase should try to break. Read by the `/rf-se
 The mechanisms are in `docs/CONCEPTS.md`, and the state of row-level security is in `docs/RLS.md`.
 
 In an app built from the kit this file is the app's own: rewrite it for your product, your users
-and your deployment. A kit upgrade replaces it only while you have not changed it; once you have,
-the upgrade shows the kit's changes as a diff and never applies them, and it never brings the file
-back once deleted (`docs/CONCEPTS.md` §13). The audit will not start without one.
+and your deployment. A kit upgrade replaces it while you have not changed it; once you have,
+the upgrade merges the kit's changes three ways, or, where that conflicts, leaves your file as it is
+with the kit's change as a suggestion, and it never brings the file back once deleted
+(`docs/CONCEPTS.md` §13). The audit will not start without one.
 
 ## Scope
 

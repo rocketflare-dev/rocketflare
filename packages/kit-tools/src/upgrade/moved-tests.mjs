@@ -1,6 +1,6 @@
 /**
  * The test files kit 1.6 (testing scope) took out of an app's scaffold, each with where it went and
- * why (`docs/plans/kit-1-6-testing-scope.md` §1, §4; `docs/CONCEPTS.md` §13.6). An app's gate no
+ * why (`docs/CONCEPTS.md` §13.6). An app's gate no
  * longer holds the kit's tests: a harm check runs from the test kit in every app (the always tier,
  * `packages/kit-testkit/checks/`), a test of the kit's own scaffold is kit-only, and a test of one
  * package's behaviour is that package's own (`pnpm test --kit <id>`).

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Kit 1.6's package-test move onto the fixture app (docs/plans/kit-1-6-testing-scope.md §2c): in
+ * Kit 1.6's package-test move onto the fixture app (`docs/CONCEPTS.md` §13.6): in
  * each named package's tests, every specifier that names the checkout's app becomes the test kit's
  * fixture app (`packages/kit-testkit/kit-app/`, written by `./kit-app-fixture.mjs`):
  *

@@ -260,7 +260,7 @@ describe('a plugin or kit code built as a workspace package', () => {
   })
 })
 
-// ---- the plugin side of the ledger (step 8 L4) --------------------------------------------------
+// ---- the plugin side of the ledger --------------------------------------------------------------
 
 describe('the plugin import rule vocabulary', () => {
   it('declares the kit packages a plugin imports, never an app module', () => {

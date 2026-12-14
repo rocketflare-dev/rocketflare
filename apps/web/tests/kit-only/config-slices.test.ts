@@ -1,6 +1,6 @@
 /**
  * Each kit package's config slice holds exactly its own keys, as placed by the package that reads
- * each var lowest (`docs/plans/hybrid-kit-1-0-step-6.md` §4): kit-core's, kit-ai's, kit-agents' and
+ * each var lowest: kit-core's, kit-ai's, kit-agents' and
  * kit-mcp's, by type and at run time, disjoint, and together every key of `AppConfig`. Kit-only: it
  * pins the kit's own placement; a copy adds its keys to its `appConfig`.
  */

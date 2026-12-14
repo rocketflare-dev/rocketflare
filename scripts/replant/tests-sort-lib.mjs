@@ -1,6 +1,5 @@
 /**
- * The replant's rules for tests (docs/plans/hybrid-kit-1-0-phase-b4.md Part 5.3, decision R11;
- * docs/plans/hybrid-kit-1-0.md §18 "Roles"): what happens to each kit test a copy changed, to its
+ * The replant's rules for tests (`docs/REPLANT.md`): what happens to each kit test a copy changed, to its
  * own tests, and to the test helpers they import. Pure but for the parser: texts and lookups in,
  * verdicts and texts out. The command is `./tests-sort.mjs`.
  *

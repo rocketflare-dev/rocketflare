@@ -139,7 +139,8 @@ Runbooks: `docs/DEPLOY.md` · `docs/RLS.md` · `docs/SECURITY-AUDIT.md`.
 
 The kit's (this file, every `KIT.md`, `.claude/rules/kit/`, the `rf-*` skills, the kit's documents)
 describe the kit as shipped, parts the app removed included; `kit:upgrade` replaces each while the
-app has not changed it. The app's (every `CLAUDE.md` below its `@KIT.md` line,
+app has not changed it, merges a changed one three ways, and offers the kit's change as a suggestion
+where that merge conflicts. The app's (every `CLAUDE.md` below its `@KIT.md` line,
 `.claude/rules/app/`, its own skills, `docs/app/`) are never touched. Put the app's conventions,
 corrections and removals ("this app has no knowledge base") in its own files (CONCEPTS §13.9).
 
@@ -153,7 +154,8 @@ directly (allowed and supported, though not preferred): no record is needed, `pn
 lists it, and `pnpm kit:upgrade` merges the kit's later changes into it (a conflict is written
 into the file with git's markers, resolved in the upgrade; `kit:verify` fails until it is). Then run `pnpm test --kit <folder>` (the gate never runs a
 kit package's tests), judge each failure as the change you meant or a bug, and pin the edit in the
-app's own tests. Tell the user what you changed and why; a kit bug is worth reporting upstream.
+app's own tests. Tell the user what you changed and why; a kit bug or a missing seam is worth an issue or a pull
+request to the kit.
 The guard (CONCEPTS §13.5) notes the first edit to a package file, never refusing it, and pauses
 the first edit to kit scaffold it steers (the Worker entry, `api/index.ts`, the kit's routes and
 guidance…) once with the seam that fits; the retry goes through. It refuses generated

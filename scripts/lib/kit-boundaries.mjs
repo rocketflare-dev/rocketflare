@@ -1,6 +1,5 @@
 /**
- * The boundary lint over the future kit packages (docs/plans/hybrid-kit-1-0.md §18, Phase A step
- * 2). It reads every file in scope, places it with the package map (`./kit-packages.mjs`), parses
+ * The boundary lint over the kit packages (`CONTRIBUTING.md`, "Package boundaries"). It reads every file in scope, places it with the package map (`./kit-packages.mjs`), parses
  * its imports with `oxc-parser`, resolves each one, and reports the edges the 1.0 layout forbids:
  *
  * - `shell`      a package importing the app's shell (routes, pages, assembly files, domains, the
@@ -9,7 +8,7 @@
  * - `plugin`     a package importing an installed plugin's tree, or one plugin importing another;
  * - `cloudflare` a `cloudflare:*` module, or a Cloudflare global type (`R2Bucket`, `Cloudflare.Env`,
  *                `Env`, `DurableObjectState`…), used outside `kit-platform-cloudflare` and outside
- *                the shell (plan §8.13);
+ *                the shell;
  * - `cloudflare-alias` the same, reached by importing a type that carries a Cloudflare type
  *                (`AiEnv`, `JobsQueue`): it goes once the carrying type is made structural;
  * - `binding-read` not an import edge: a package file reading a binding off `env` (below). Its own
@@ -1620,7 +1619,7 @@ const padL = (s, n) => String(s).padStart(n)
 export function formatReport(report, { top = 25 } = {}) {
   const out = []
   const t = report.totals
-  out.push('Kit boundary report (docs/plans/hybrid-kit-1-0.md §6, §7)')
+  out.push('Kit boundary report')
   out.push('')
   out.push(
     `${t.violations} violating edges: ` +

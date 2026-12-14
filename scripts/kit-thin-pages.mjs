@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * `pnpm kit:thin-pages` — the thin-pages measure over the kit's example pages (kit repository
- * only; docs/plans/hybrid-kit-1-0.md §8.2).
+ * only; `CONTRIBUTING.md`, "Thin pages").
  *
  *   pnpm kit:thin-pages            check against the baseline: fail on a new reason a page is fat,
  *                                  and on a recorded line that no longer occurs
