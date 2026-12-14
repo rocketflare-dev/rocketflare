@@ -53,7 +53,7 @@ export function releaseAt(tag, dir, { root = KIT_ROOT } = {}) {
 
 /**
  * The checkout at `root`'s files (tracked and new, as on disk) copied to `dir`, the pending
- * fragments folded as `docs/upgrades/<version>.md`: the next release's tree, unreleased.
+ * fragments folded as `docs/upgrades/<version>.md` unless that version is already cut: the release's tree.
  */
 export function targetTree(dir, version, previous, { root = KIT_ROOT } = {}) {
   const files = git(root, 'ls-files', '--cached', '--others', '--exclude-standard')
@@ -63,14 +63,25 @@ export function targetTree(dir, version, previous, { root = KIT_ROOT } = {}) {
     mkdirSync(path.dirname(path.join(dir, f)), { recursive: true })
     cpSync(path.join(root, f), path.join(dir, f), { verbatimSymlinks: true })
   }
-  const fragments = readdirSync(path.join(root, UNRELEASED))
-    .filter(f => f.endsWith('.md') && f !== 'README.md')
-    .sort()
-    .map(name => ({ name, text: readFileSync(path.join(root, UNRELEASED, name), 'utf8') }))
-  const note = mergeNotes(fragments, { version, previous, date: PLAN_DATE })
   const rel = `docs/upgrades/${version}.md`
-  writeFileSync(path.join(dir, rel), note)
-  return { dir, files: [...files, rel].sort(), version, commit: git(root, 'rev-parse', 'HEAD') }
+  // A version already cut keeps its own note: the fragments left pending belong to a later one,
+  // and on the release commit there are none.
+  if (!existsSync(path.join(root, rel))) {
+    const fragments = readdirSync(path.join(root, UNRELEASED))
+      .filter(f => f.endsWith('.md') && f !== 'README.md')
+      .sort()
+      .map(name => ({ name, text: readFileSync(path.join(root, UNRELEASED, name), 'utf8') }))
+    writeFileSync(
+      path.join(dir, rel),
+      mergeNotes(fragments, { version, previous, date: PLAN_DATE })
+    )
+  }
+  return {
+    dir,
+    files: [...new Set([...files, rel])].sort(),
+    version,
+    commit: git(root, 'rev-parse', 'HEAD'),
+  }
 }
 
 /**

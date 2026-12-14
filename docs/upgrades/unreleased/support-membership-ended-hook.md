@@ -16,7 +16,9 @@ exports:
 
 ## What changed
 
-A global admin's `support` row ending now runs every unit's `onMembershipEnded`, inside the transaction that deletes it, with `reason: 'member_removed'`. There are three such paths:
+A global admin's `support` row ending now runs every unit's `onMembershipEnded`, inside the transaction that deletes it, with `reason: 'member_removed'`.
+
+It runs on three paths:
 
 - Leaving support (`leaveSupportAs`), now one transaction: the row, the activity line, the session and the hooks. `actorUserId` is the admin.
 - Global admin revoked (`setGlobalAdminAs`): one call per ended row. `actorUserId` is the revoking admin.
