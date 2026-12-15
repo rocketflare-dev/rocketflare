@@ -89,7 +89,9 @@ path it owns with 405. Add a top-level route prefix → add it there. While a pl
 value is `["/*", "!/assets/*", "!/site-assets/*"]` and `not_found_handling` is `"none"` instead (a
 miss under either prefix is a 404, never the shell): the catch-all in `api/index.ts` fetches the
 shell for a navigation. `packages/kit-testkit/checks/config/wrangler-parity.test.ts` enforces
-this; `REQUIRE_PROVISIONED=1` additionally forbids `<PLACEHOLDER>` values (CI sets it before deploy).
+this; `REQUIRE_PROVISIONED=1` additionally forbids `<PLACEHOLDER>` values (CI sets it before deploy),
+but in an environment the app never provisions, named under `unprovisionedEnvironments` in
+`apps/web/src/kit-checks.ts`.
 
 ## Account-scoped names
 

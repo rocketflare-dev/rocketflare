@@ -19,7 +19,11 @@
  * `<name>-staging`, the `-staging` suffix) are opinions: in an app a different name is a
  * `⚠ [kit-check] wrangler-parity` line, so long as it still differs from production. A top-level
  * key or a `vars.<NAME>` the app means to differ is named in `apps/web/src/kit-checks.ts` under
- * `wranglerParity`, with the reason; an entry that excuses no difference fails.
+ * `wranglerParity`, with the reason; an entry that excuses no difference fails. An environment
+ * the app never provisions (`staging`, for an app that deploys production alone) is named under
+ * `unprovisionedEnvironments`, with the reason: its toml keeps the same shape, and only its
+ * placeholder ids stay allowed under `REQUIRE_PROVISIONED=1`; an entry whose toml holds no
+ * placeholder, or that names no environment, fails.
  */
 
 import fs from 'node:fs'
@@ -83,6 +87,28 @@ afterAll(() => {
   if (unused.length > 0)
     throw new Error(
       `kit-checks.ts wranglerParity: ${unused.join(', ')} excuse no difference between the tomls — drop them`
+    )
+})
+
+// ---- the environments the app never provisions (kit-checks.ts `unprovisionedEnvironments`) --
+
+const TOMLS = { production: prod, staging } as const
+type EnvName = keyof typeof TOMLS
+let unprovisioned: Readonly<Record<string, string>> = {}
+beforeAll(async () => {
+  unprovisioned = await kitCheckInput('unprovisionedEnvironments')
+})
+/** The environments the app names that are still unprovisioned: their placeholders stay allowed. */
+const unprovisionedEnvs = (): EnvName[] =>
+  (Object.keys(TOMLS) as EnvName[]).filter(
+    env => Object.hasOwn(unprovisioned, env) && strings(TOMLS[env]).some(s => PLACEHOLDER.test(s))
+  )
+afterAll(() => {
+  // An entry naming no environment, or one whose toml holds no placeholder any more, excuses nothing.
+  const unused = unusedEntries(unprovisioned, new Set(unprovisionedEnvs()))
+  if (unused.length > 0)
+    throw new Error(
+      `kit-checks.ts unprovisionedEnvironments: ${unused.join(', ')} name no environment whose toml still holds a <PLACEHOLDER> — drop them`
     )
 })
 
@@ -389,10 +415,12 @@ describe.runIf(process.env.REQUIRE_PROVISIONED === '1')(
   'wrangler parity: provisioned (REQUIRE_PROVISIONED=1)',
   () => {
     it.each([
-      ['wrangler.toml', prod],
-      ['wrangler.staging.toml', staging],
-    ])('%s contains no <PLACEHOLDER> values', (_file, doc) => {
-      const left = strings(doc).filter(s => PLACEHOLDER.test(s))
+      ['wrangler.toml', 'production'],
+      ['wrangler.staging.toml', 'staging'],
+    ] as const)('%s contains no <PLACEHOLDER> values', (_file, env) => {
+      // An environment the app never provisions keeps its placeholders (kit-checks.ts).
+      if (unprovisionedEnvs().includes(env)) return
+      const left = strings(TOMLS[env]).filter(s => PLACEHOLDER.test(s))
       expect(
         left,
         'run `pnpm provision <env>` (packages/kit-tools/bin/cf-provision.sh) and paste the ids'
@@ -421,6 +449,7 @@ describe('wrangler parity: installed plugins', () => {
     expect(
       installedPluginTomlIssues(REPO_ROOT, {
         requireProvisioned: process.env.REQUIRE_PROVISIONED === '1',
+        unprovisioned: unprovisionedEnvs(),
       })
     ).toEqual([])
   })

@@ -218,6 +218,28 @@ describe('wrangler parity: plugin resources', () => {
       })
     ).toEqual([])
   })
+
+  it('an environment the app never provisions keeps its placeholder ids, and nothing else', () => {
+    const withPlaceholders = docs(
+      '<KV_PARITY_FIXTURE_CACHE_ID>',
+      '<KV_PARITY_FIXTURE_CACHE_STAGING_ID>'
+    )
+    expect(
+      pluginParityIssues(app, [fixture], withPlaceholders, {
+        requireProvisioned: true,
+        unprovisioned: ['staging'],
+      })
+    ).toEqual(['production: "PARITY_FIXTURE_CACHE" id is still <KV_PARITY_FIXTURE_CACHE_ID>'])
+    // Every other declaration is still demanded of it: only the ids may wait.
+    const issues = pluginParityIssues(app, [fixture], emptyDocs, {
+      requireProvisioned: true,
+      unprovisioned: ['staging'],
+    })
+    expect(issues).toHaveLength(20)
+    expect(issues).toContainEqual(
+      expect.stringContaining('staging: [[kv_namespaces]] has no binding "PARITY_FIXTURE_CACHE"')
+    )
+  })
 })
 
 // ---- public sites -----------------------------------------------------------------------

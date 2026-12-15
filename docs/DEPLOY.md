@@ -235,6 +235,9 @@ secret can stay; `postgres` reads it only when there is no binding.
 hidden gap. `packages/kit-testkit/checks/config/wrangler-parity.test.ts` enforces the table below; it runs in every
 `pnpm test` and in `deploy.yml` with `REQUIRE_PROVISIONED=1`, which additionally forbids any
 `<PLACEHOLDER>` value (CI on main stays green on an unprovisioned copy; a deploy cannot proceed with one).
+An app that never provisions one environment (production only, no staging) names it under
+`unprovisionedEnvironments` in `apps/web/src/kit-checks.ts`, with the reason: that toml keeps its
+placeholder ids, and every other declaration is still demanded of it.
 
 | Must **differ** | Production | Staging |
 |---|---|---|
@@ -321,7 +324,8 @@ The phase writes the DECLARATIONS into **both** tomls first (the binding block w
 creates the resources for the environment it was given and patches that file's ids. Both files,
 because the ordinary parity test compares binding names, `[vars]` keys, crons and
 `run_worker_first` on every `pnpm test`; the placeholder in the other environment is refused by
-`REQUIRE_PROVISIONED=1` until `pnpm provision cloudflare <other>` runs — exactly how the kit's own
+`REQUIRE_PROVISIONED=1` until `pnpm provision cloudflare <other>` runs (or the app names it under
+`unprovisionedEnvironments`) — exactly how the kit's own
 `<KV_RATE_LIMIT_ID>` behaves. A `var` marked `"secret": true` is a Worker secret offered by
 `pnpm provision secrets <env>`, never a `[vars]` key; `plugin add` lists each one (name and
 `description`) in its plan.

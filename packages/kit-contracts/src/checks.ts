@@ -29,6 +29,12 @@ export const KIT_CHECK_KEYS = [
   'sharedImports',
   /** `wrangler-parity`: a key that may differ between the two tomls. */
   'wranglerParity',
+  /**
+   * `wrangler-parity`: an environment (`production`, `staging`) the app never provisions: its toml
+   * may keep `<PLACEHOLDER>` ids under `REQUIRE_PROVISIONED=1`. Held to the same shape; the entry
+   * fails once its toml holds no placeholder.
+   */
+  'unprovisionedEnvironments',
   // End of the config checks.
   // The api checks (`packages/kit-testkit/checks/api/`).
   /**

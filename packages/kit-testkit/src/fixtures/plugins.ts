@@ -39,6 +39,7 @@ import {
   staticImports,
 } from '@rocketflare/kit-tools/plugins/internal/surface'
 import {
+  type EnvName,
   type PluginResources,
   pluginParityIssues,
   readPluginResources,
@@ -538,11 +539,12 @@ export function installedPluginVersions(repoRoot: string): Map<string, string | 
 /**
  * What the gate's plugin rule finds in the app's two tomls for the installed plugins: a binding or
  * var a plugin declares that a toml lacks, account-scoped names that do not differ by environment,
- * and, with `requireProvisioned`, every placeholder still left. Empty when they agree.
+ * and, with `requireProvisioned`, every placeholder still left outside the `unprovisioned`
+ * environments. Empty when they agree.
  */
 export function installedPluginTomlIssues(
   repoRoot: string,
-  options: { requireProvisioned?: boolean } = {}
+  options: { requireProvisioned?: boolean; unprovisioned?: readonly EnvName[] } = {}
 ): string[] {
   const read = (file: string) =>
     parseToml(readFileSync(path.join(repoRoot, 'apps/web', file), 'utf8')) as Record<

@@ -3661,7 +3661,9 @@ and in CI. What it reads differs:
     list the kit owns. The app's own exemptions are `kit-checks.ts` keys, each failure naming its
     key: `unscopedAllowlist` and `nodeApiExempt` (a file, relative to `apps/web`),
     `jobPayloadAllowlist` (`<type>.<field>`), `instanceCheckGates` (`'<file>: <action>
-    <Subject>'`), `sharedImports` (a package), `wranglerParity` (a top-level key or `vars.<NAME>`).
+    <Subject>'`), `sharedImports` (a package), `wranglerParity` (a top-level key or `vars.<NAME>`),
+    `unprovisionedEnvironments` (`production` or `staging`, an environment the app never
+    provisions: its placeholder ids stay allowed under `REQUIRE_PROVISIONED=1`).
     An exemption no finding uses fails. A pin of the kit's own scaffold (its seed entry, its agent
     forms, its brand's config defaults, the `@KIT.md` line of its `CLAUDE.md` stubs) is kit-only.
 - **The app's own plugin packages' tests always run** (`packages/plugin-<id>/tests/`, a plugin the
