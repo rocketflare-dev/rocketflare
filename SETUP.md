@@ -135,7 +135,8 @@ through `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE`, which `pnpm 
 DEPLOYED driver (`neon` in a fresh copy, D35); `.dev.vars` overrides it locally, and the bootstrap
 writes `DATABASE_DRIVER=postgres` there — postgres.js over TCP to the compose database, nothing else
 running. To run the deployed Neon driver against the same local database, `pnpm dev:db:up --neon`
-also starts a Neon proxy in front of it (per-checkout port from :4444) and writes
+also starts a Neon proxy in front of it (per-checkout port from :4444, never the test proxy's port, read
+from `apps/web/docker-compose.test.yml`) and writes
 `DATABASE_DRIVER=neon` + `NEON_LOCAL_PROXY`; `pnpm dev:db:up --postgres` switches back and stops the
 proxy. `pnpm bootstrap --driver neon|postgres` sets the same thing. Verify: `pnpm web db:check` prints
 `Connected to … (neon driver)` or `(postgres driver)`.

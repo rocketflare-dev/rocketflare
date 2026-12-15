@@ -1196,6 +1196,27 @@ export const DIVERGENCES = [
     },
   },
   {
+    id: 'no-staging',
+    reason:
+      'Deploys production alone: no staging is ever provisioned, so `wrangler.staging.toml` keeps its `<PLACEHOLDER>` ids, named under `unprovisionedEnvironments` in `apps/web/src/kit-checks.ts` with the reason. Production is provisioned (its ids written). Under `REQUIRE_PROVISIONED=1` the wrangler-parity check must pass (the `require-provisioned` check below): only staging’s placeholders are excused.',
+    source: 'replant 1.6.1 (wrangler-parity under REQUIRE_PROVISIONED=1)',
+    apply: (_root, ctx) => {
+      ctx.edit('apps/web/wrangler.toml', [/id = "<KV_RATE_LIMIT_ID>"/, `id = "${'a'.repeat(32)}"`])
+      if (!/"<[A-Z0-9_]+>"/.test(ctx.read('apps/web/wrangler.staging.toml'))) {
+        throw new Error('apps/web/wrangler.staging.toml holds no <PLACEHOLDER> id')
+      }
+      ctx.edit('apps/web/src/kit-checks.ts', [
+        'export default defineKitChecks({',
+        [
+          'export default defineKitChecks({',
+          '  unprovisionedEnvironments: {',
+          "    staging: 'the desk deploys production alone: no staging environment is provisioned',",
+          '  },',
+        ].join('\n'),
+      ])
+    },
+  },
+  {
     id: 'own-vite-config',
     reason:
       'Its own `vite.config.ts` in the 1.5 shape, kept by the upgrader as the app edited it: a plugin of its own on `index.html` and no line of theme wiring. The theme list must still reach the built page (`uiBuildReport` writes it), so no theme-list warning may print.',
@@ -1347,6 +1368,33 @@ export const DIVERGENCES = [
  * apps (`scripts/rehearse-upgrade.mjs`, `apps/web/tests/kit-only/rehearse-upgrade.test.ts`).
  */
 export const CHECKS = [
+  {
+    id: 'require-provisioned',
+    reason:
+      'The deploy-time wrangler-parity run (`REQUIRE_PROVISIONED=1`, as CI runs it before a deploy) passes on the copy that never provisions staging (`no-staging`): staging’s placeholders excused, production’s none.',
+    run: copyRoot => {
+      const checks = readFileSync(path.join(copyRoot, 'apps/web/src/kit-checks.ts'), 'utf8')
+      if (!checks.includes('unprovisionedEnvironments')) {
+        return { problems: [], lines: ['skipped: no-staging was not applied'] }
+      }
+      const r = spawnSync('pnpm', ['test', 'config', 'wrangler-parity'], {
+        cwd: copyRoot,
+        env: { ...process.env, REQUIRE_PROVISIONED: '1' },
+        encoding: 'utf8',
+        maxBuffer: 64 * 1024 * 1024,
+      })
+      const out = `${r.stdout ?? ''}${r.stderr ?? ''}`
+      const tests = out.match(/Tests +[^\n]+/)?.[0] ?? 'no test count'
+      return r.status === 0
+        ? { problems: [], lines: [`wrangler-parity under REQUIRE_PROVISIONED=1: ${tests}`] }
+        : {
+            problems: [
+              `wrangler-parity under REQUIRE_PROVISIONED=1 failed:\n${out.trim().split('\n').slice(-25).join('\n')}`,
+            ],
+            lines: [],
+          }
+    },
+  },
   {
     id: 'gated-steps',
     reason:

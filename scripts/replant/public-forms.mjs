@@ -67,6 +67,27 @@ export const PUBLIC_FORMS = Object.freeze([
     modules: ['@/plugins/api/peers'],
     from: 'a copy with app-owned plugins: a plugin reading the extensions other units declare through the app barrel',
   },
+  {
+    id: 'record-activity',
+    names: ['recordActivity'],
+    use: "`recordActivityAs(db, input, actor)` from `@rocketflare/kit-sdk/events`: the activity row names who acted, so the caller needs an actor (a route's `requestCtx(c).actor`, a job's or a tool's `ctx.actor`; a context type the copy built for itself gains an `actor`)",
+    ledger: ['kit-sdk/./events#recordActivityAs'],
+    from: 'a replanted copy: plugin services and routes recording activity',
+  },
+  {
+    id: 'dispatch-scheduled',
+    names: ['dispatchScheduled'],
+    use: '`runCron` from `@testkit/integration`: a test runs a cron expression’s tasks over the units as the scheduled handler does (1.x keeps `dispatchScheduled` kit-internal)',
+    ledger: ['kit-testkit/./integration#runCron'],
+    from: 'a replanted copy: plugin tests firing a cron by hand',
+  },
+  {
+    id: 'queue-email',
+    names: ['emailSendPayloadSchema', 'EmailSendPayload'],
+    use: "`queueEmail(ctx, { to, subject, html, text? })` from `@rocketflare/kit-sdk/email`: 1.x's `email.send` job carries an outbox row id, so a hand-built `{ type: 'email.send', payload: { to, subject, html } }` is accepted by no consumer; a test reads the `email_outbox` rows",
+    ledger: ['kit-sdk/./email#queueEmail'],
+    from: "a replanted copy: a plugin enqueueing the kit's email.send job with a rendered payload",
+  },
 ])
 
 /** A ledger row (`kit-sdk/./db#allTables`) as an import candidate (`@rocketflare/kit-sdk/db#allTables`). */

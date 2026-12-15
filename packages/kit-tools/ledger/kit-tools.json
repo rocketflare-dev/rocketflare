@@ -529,7 +529,7 @@
     "kit-tools/./provision/internal/plugin-resources#pluginKvPlaceholder": { "kind": "function", "tier": "kit-internal", "hash": "c4751e1069b8", "refs": ["EnvName"] },
     "kit-tools/./provision/internal/plugin-resources#pluginMigrationBlocks": { "kind": "function", "tier": "kit-internal", "hash": "33f8e349f7bb", "refs": ["MigrationBlock","PluginResources"] },
     "kit-tools/./provision/internal/plugin-resources#pluginMigrationTag": { "kind": "function", "tier": "kit-internal", "hash": "41dc3bb83b6c", "refs": [] },
-    "kit-tools/./provision/internal/plugin-resources#pluginParityIssues": { "kind": "function", "tier": "kit-internal", "hash": "98f50580c165", "refs": ["PluginResources"] },
+    "kit-tools/./provision/internal/plugin-resources#pluginParityIssues": { "kind": "function", "tier": "kit-internal", "hash": "da35071b3146", "refs": ["EnvName","PluginResources"] },
     "kit-tools/./provision/internal/plugin-resources#pluginResourceList": { "kind": "function", "tier": "kit-internal", "hash": "f771b129ad25", "refs": ["EnvName","PluginResources","ResourceRecord"] },
     "kit-tools/./provision/internal/plugin-resources#pluginResourceName": { "kind": "function", "tier": "kit-internal", "hash": "b8c3d756e90a", "refs": ["EnvName","PluginBindingType"] },
     "kit-tools/./provision/internal/plugin-resources#pluginTomlVars": { "kind": "function", "tier": "kit-internal", "hash": "3440eeb6f026", "refs": ["PluginResources"] },

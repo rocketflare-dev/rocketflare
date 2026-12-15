@@ -6,8 +6,9 @@
   "rows": {
     "kit-platform-cloudflare/./agent-run#AgentRunParams": { "kind": "interface", "tier": "public", "hash": "ce06bf94d03a", "refs": [] },
     "kit-platform-cloudflare/./agent-run#createAgentRunWorkflow": { "kind": "function", "tier": "public", "hash": "72abf96ba2cd", "refs": ["AgentRunParams","CoreHost","EnvHost","ExecuteOutcome","RegisteredBindings"] },
+    "kit-platform-cloudflare/./database#CloudflareDatabaseOptions": { "kind": "interface", "tier": "public", "hash": "c8e7dc25f7ff", "refs": ["DatabaseInstrumentation"] },
     "kit-platform-cloudflare/./database#DatabaseBindings": { "kind": "interface", "tier": "public", "hash": "dcb50585a714", "refs": [] },
-    "kit-platform-cloudflare/./database#cloudflareDatabase": { "kind": "function", "tier": "public", "hash": "2f6ae63fa02e", "refs": ["DatabaseBindings","DatabaseEnv","DatabaseHandle","DatabaseSchema"] },
+    "kit-platform-cloudflare/./database#cloudflareDatabase": { "kind": "function", "tier": "public", "hash": "c7dc531fdfeb", "refs": ["CloudflareDatabaseOptions","DatabaseBindings","DatabaseEnv","DatabaseHandle","DatabaseSchema"] },
     "kit-platform-cloudflare/./database#cloudflareDatabaseEnv": { "kind": "function", "tier": "public", "hash": "6e4e09825965", "refs": ["DatabaseBindings","DatabaseEnv"] },
     "kit-platform-cloudflare/./dispatch#DISPATCH_HOST": { "kind": "const", "tier": "public", "hash": "1828073d2d01", "refs": [] },
     "kit-platform-cloudflare/./dispatch#DISPATCH_PATH": { "kind": "const", "tier": "public", "hash": "34ec159856f8", "refs": [] },

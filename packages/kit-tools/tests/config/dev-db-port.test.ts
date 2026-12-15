@@ -155,3 +155,25 @@ describe('dev-db up: the port', () => {
     expect(chosen.reason).toBe(':5432 is taken by container one')
   })
 })
+
+describe('dev-db up --neon: the proxy port', () => {
+  it("never takes the test proxy's port, read from the test compose file (a copy may move it)", async () => {
+    const tree = makeTree(await freePort())
+    // The test proxy is down, so its port is free; `.dev.vars` still names it.
+    const testProxy = await freePort()
+    writeFileSync(
+      path.join(tree.root, 'apps/web/docker-compose.test.yml'),
+      `services:\n  neon-proxy-test:\n    ports:\n      - "${testProxy}:4444"\n`
+    )
+    const devVars = path.join(tree.root, 'apps/web/.dev.vars')
+    writeFileSync(
+      devVars,
+      `${readFileSync(devVars, 'utf8')}NEON_LOCAL_PROXY=http://localhost:${testProxy}\n`
+    )
+    const r = await up(tree, ['--neon'])
+    expect(r.status, r.out).toBe(0)
+    const { proxy } = lastJson(r.out)
+    expect(proxy).toMatch(/^http:\/\/localhost:\d+$/)
+    expect(proxy).not.toBe(`http://localhost:${testProxy}`)
+  })
+})

@@ -35,6 +35,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { connect, createServer } from 'node:net'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { testPorts } from '../src/gate/internal/test-plan.mjs'
 import {
   checkoutTag,
   chooseDevDbPort,
@@ -56,8 +57,16 @@ const DEV_VARS_EXAMPLE = path.join(WEB_DIR, '.dev.vars.example')
 const HYPERDRIVE_ENV = 'CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE'
 const SERVICE = 'postgres-dev'
 const PROXY_SERVICE = 'neon-proxy-dev'
-/** The proxy's per-checkout port range (the test proxy holds 4433). */
+/** The proxy's per-checkout port range (the test proxy holds its own, `testProxyPort()`). */
 const PROXY_PORT_START = 4444
+/**
+ * The test proxy's host port, read from the test compose file as the test runner reads it (a copy
+ * may move its test ports), never assumed: the dev proxy never takes it.
+ */
+function testProxyPort() {
+  const file = path.join(WEB_DIR, 'docker-compose.test.yml')
+  return testPorts(existsSync(file) ? readFileSync(file, 'utf8') : '').proxy
+}
 
 /** This checkout's compose project — unique per path, so two checkouts never share containers. */
 const PROJECT = `rocketflare-dev-${checkoutTag(WEB_DIR)}`
@@ -225,7 +234,7 @@ async function resolveProxyPort() {
     isAvailable: p => holderOf(p) === null,
     start: PROXY_PORT_START,
     count: 20,
-    skip: [4433],
+    skip: [testProxyPort()],
   })
   if (port === null) {
     console.error(

@@ -2915,7 +2915,9 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   `agent-run`, the run's own `run started` and root spans), so the app, not the kit, decides what
   its vendor takes; `logTransmit` is pino's browser `transmit` on every entry point's root logger
   (on the Worker only; `requestLogger(kit.config, kit.platform)` reads it for requests). SQL is
-  `openDatabase(…, { instrument })` in `kit.database`: `DatabaseInstrumentation` hands each
+  `openDatabase(…, { instrument })` in `kit.database`, or on Cloudflare
+  `cloudflareDatabase(env, config, schema, { instrument })`, which passes it through with the
+  Hyperdrive URL resolved: `DatabaseInstrumentation` hands each
   driver's own client (postgres.js, neon-http, the Neon pool) to the app's hook before drizzle
   wraps it, the one place app code meets a driver type, proven under both drivers by the
   `database:driver` suite. The app's own request span, cron/queue/email wrappers and Workflow
@@ -3661,7 +3663,9 @@ and in CI. What it reads differs:
     list the kit owns. The app's own exemptions are `kit-checks.ts` keys, each failure naming its
     key: `unscopedAllowlist` and `nodeApiExempt` (a file, relative to `apps/web`),
     `jobPayloadAllowlist` (`<type>.<field>`), `instanceCheckGates` (`'<file>: <action>
-    <Subject>'`), `sharedImports` (a package), `wranglerParity` (a top-level key or `vars.<NAME>`).
+    <Subject>'`), `sharedImports` (a package), `wranglerParity` (a top-level key or `vars.<NAME>`),
+    `unprovisionedEnvironments` (`production` or `staging`, an environment the app never
+    provisions: its placeholder ids stay allowed under `REQUIRE_PROVISIONED=1`).
     An exemption no finding uses fails. A pin of the kit's own scaffold (its seed entry, its agent
     forms, its brand's config defaults, the `@KIT.md` line of its `CLAUDE.md` stubs) is kit-only.
 - **The app's own plugin packages' tests always run** (`packages/plugin-<id>/tests/`, a plugin the

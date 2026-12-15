@@ -562,7 +562,9 @@ const IS_PLACEHOLDER = /^<[A-Z0-9_]+>$/
  * `requireProvisioned` is the `REQUIRE_PROVISIONED=1` half: a KV id may be a `<PLACEHOLDER>`, and
  * the bindings, migration tag, non-secret vars, crons and `run_worker_first` prefixes a plugin
  * declares may be absent, while the environment is unprovisioned. None of them may be at deploy
- * time. Anything that IS written is still checked.
+ * time. Anything that IS written is still checked. `unprovisioned` names an environment the app
+ * never provisions (its `kit-checks.ts` `unprovisionedEnvironments`): its placeholder ids stay
+ * allowed under `requireProvisioned`, while every other declaration is still demanded of it.
  *
  * These are gated because `pnpm plugin add` deliberately does not write them —
  * `pnpm provision cloudflare <env>` writes them. So a checkout that has installed a
@@ -576,7 +578,7 @@ export function pluginParityIssues(
   app: string,
   plugins: PluginResources[],
   docs: { production: unknown; staging: unknown },
-  opts: { requireProvisioned?: boolean } = {}
+  opts: { requireProvisioned?: boolean; unprovisioned?: readonly EnvName[] } = {}
 ): string[] {
   const issues: string[] = []
   const envs: Array<[EnvName, unknown]> = [
@@ -611,7 +613,11 @@ export function pluginParityIssues(
         if (b.type === 'kv') {
           if (typeof value !== 'string' || value === '')
             issues.push(`${env}: "${b.binding}" has no id`)
-          else if (opts.requireProvisioned && IS_PLACEHOLDER.test(value))
+          else if (
+            opts.requireProvisioned &&
+            !opts.unprovisioned?.includes(env) &&
+            IS_PLACEHOLDER.test(value)
+          )
             issues.push(`${env}: "${b.binding}" id is still ${value}`)
           continue
         }

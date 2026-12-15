@@ -31,6 +31,7 @@ import {
   barrelTarget,
   hasBarrelLine,
   normaliseBarrel,
+  parsePluginRequirement,
   pluginHostFiles,
 } from '../internal/plugin-lib.mjs'
 import {
@@ -733,6 +734,23 @@ function readPlugin(root, id) {
 }
 
 /**
+ * The plugin ids a manifest's `requires.plugins` names. An entry is a string, `"<id> <range>"`
+ * (1.x), or an object, `{ id, minVersion }` (0.x), read as `parsePluginRequirement` reads it: both
+ * name the id, so a required peer is never read as optional.
+ */
+export function requiredPluginIds(requires) {
+  const ids = new Set()
+  for (const r of Array.isArray(requires) ? requires : []) {
+    if (r === null || r === undefined) continue
+    const id = String(parsePluginRequirement(r).id ?? '')
+      .trim()
+      .split(/\s+/)[0]
+    if (id) ids.add(id)
+  }
+  return ids
+}
+
+/**
  * The plan for converting tree plugin `id` in the checkout at `root`. Reads only. Options:
  * `scope` (the package's scope, default the kit packages' own). Throws a `ConvertRefusal` when the plugin
  * cannot be converted at all; everything a person must settle afterwards is in `left`.
@@ -800,9 +818,7 @@ export function planConvert(root, id, { scope = DEFAULT_SCOPE, version = null } 
   // 2a. Another plugin's tables, read through `allTables` or the schema barrel with no import of
   // that plugin's own: a plugin it requires is a dependency like any imported peer (its tables
   // join the registry, so the reads type); one it does not require is an optional read, left.
-  const required = new Set(
-    (manifest.requires?.plugins ?? []).map(r => String(r).trim().split(/\s+/)[0])
-  )
+  const required = requiredPluginIds(manifest.requires?.plugins)
   const peerTables = convertedPeerTables(root, id, scope)
   for (const p of placed) {
     const side = p.role === 'engine' ? 'engine' : p.role === 'engine-test' ? 'tests' : null
