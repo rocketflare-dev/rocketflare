@@ -62,6 +62,8 @@ export function planConvert(
   id: string,
   options?: { scope?: string; version?: string | null }
 ): ConvertPlan
+/** The plugin ids `requires.plugins` names: `"<id> <range>"` strings or 0.x `{ id, minVersion }` objects. */
+export function requiredPluginIds(requires: unknown): Set<string>
 export function nextMajor(version: string | null | undefined): string | null
 export function leftSummary(plan: Pick<ConvertPlan, 'left'>): {
   total: number

@@ -10,7 +10,12 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { packageSurfacePaths } from '../../src/plugins/convert/places.mjs'
-import { leftSummary, nextMajor, planConvert } from '../../src/plugins/convert/plan.mjs'
+import {
+  leftSummary,
+  nextMajor,
+  planConvert,
+  requiredPluginIds,
+} from '../../src/plugins/convert/plan.mjs'
 import {
   DROPPED_MANIFEST_KEYS,
   deriveDependencies,
@@ -696,7 +701,7 @@ describe('the plan', () => {
   })
 
   /** gamma reads delta's table through `allTables` only: no import of delta's own. */
-  const peerTableFixture = (requires: string[], deltaForm: 'package' | 'tree' = 'package') => {
+  const peerTableFixture = (requires: unknown[], deltaForm: 'package' | 'tree' = 'package') => {
     root = mkdtempSync(path.join(tmpdir(), 'plugin-convert-peer-table-'))
     write(
       '.rocketflare.json',
@@ -765,6 +770,17 @@ describe('the plan', () => {
     expect(registry).toContain(
       "import type { deltaShared } from '@rocketflare/plugin-delta/contracts'"
     )
+    expect(plan.left.filter(l => l.kind === 'optional-peer-table')).toEqual([])
+  })
+
+  it("reads a 0.x manifest's { id, minVersion } requirement as required, as the 1.x string", () => {
+    expect([
+      ...requiredPluginIds(['delta >=1.0.0', { id: 'epsilon', minVersion: '0.2.0' }]),
+    ]).toEqual(['delta', 'epsilon'])
+    expect([...requiredPluginIds([{ minVersion: '1.0.0' }, '', null])]).toEqual([])
+    expect([...requiredPluginIds(undefined)]).toEqual([])
+    const plan = peerTableFixture([{ id: 'delta', minVersion: '1.0.0' }])
+    expect(plan.deps.dependencies).toMatchObject({ '@rocketflare/plugin-delta': 'workspace:*' })
     expect(plan.left.filter(l => l.kind === 'optional-peer-table')).toEqual([])
   })
 
