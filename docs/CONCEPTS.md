@@ -2915,7 +2915,9 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   `agent-run`, the run's own `run started` and root spans), so the app, not the kit, decides what
   its vendor takes; `logTransmit` is pino's browser `transmit` on every entry point's root logger
   (on the Worker only; `requestLogger(kit.config, kit.platform)` reads it for requests). SQL is
-  `openDatabase(…, { instrument })` in `kit.database`: `DatabaseInstrumentation` hands each
+  `openDatabase(…, { instrument })` in `kit.database`, or on Cloudflare
+  `cloudflareDatabase(env, config, schema, { instrument })`, which passes it through with the
+  Hyperdrive URL resolved: `DatabaseInstrumentation` hands each
   driver's own client (postgres.js, neon-http, the Neon pool) to the app's hook before drizzle
   wraps it, the one place app code meets a driver type, proven under both drivers by the
   `database:driver` suite. The app's own request span, cron/queue/email wrappers and Workflow
