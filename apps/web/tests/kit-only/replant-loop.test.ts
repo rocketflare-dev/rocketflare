@@ -1194,6 +1194,23 @@ describe('replant next: the public form of a kit-internal name', () => {
     expect(publicFormsOfModule('@/plugins/api/other')).toEqual([])
   })
 
+  it('names the 1.x forms of recordActivity, dispatchScheduled and a hand-built email.send payload', () => {
+    expect(publicFormsOf(['recordActivity'])[0]).toMatchObject({
+      id: 'record-activity',
+      candidates: ['@rocketflare/kit-sdk/events#recordActivityAs'],
+    })
+    expect(publicFormsOf(['recordActivity'])[0].use).toContain('recordActivityAs(db, input, actor)')
+    expect(publicFormsOf(['dispatchScheduled'])[0]).toMatchObject({
+      id: 'dispatch-scheduled',
+      candidates: ['@rocketflare/kit-testkit/integration#runCron'],
+    })
+    expect(publicFormsOf(['EmailSendPayload'])[0]).toMatchObject({
+      id: 'queue-email',
+      candidates: ['@rocketflare/kit-sdk/email#queueEmail'],
+    })
+    expect(publicFormsOf(['emailSendPayloadSchema'])[0].use).toContain('outbox row id')
+  })
+
   it('never says "not exported anywhere" of a name 1.x exports', () => {
     expect(goneDetail('allTables', { replacement: null })).not.toContain('not exported anywhere')
     expect(goneDetail('allTables', { replacement: null })).toContain('@rocketflare/kit-sdk/db')
