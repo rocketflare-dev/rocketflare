@@ -7,6 +7,11 @@ copy of the kit forward without recreating anything its owner deleted.
 If you are running a copy: `pnpm kit:upgrade` tells you which of these you are missing. The 0.x
 notes are on the [`0.52` branch](https://github.com/rocketflare-dev/rocketflare/tree/0.52/docs/upgrades).
 
+## 1.7.0 — 2026-12-15
+
+The kit's documents now describe the upgrade as it works since 1.6 and invite an app to send a kit bug or a missing seam back to the kit as an issue or a pull request. An app that never provisions an environment names it in `kit-checks.ts`, `cloudflareDatabase` passes a tracing vendor's `instrument` through, and four tools a replanted copy met read what a copy holds rather than what the kit assumed. The UI bundle ceilings (start-up and view sizes) only ever warn now, in the kit repository as in an app, and the warning names the measure, the ceiling and each file that loads.
+[Porting note](docs/upgrades/1.7.0.md).
+
 ## 1.6.1 — 2026-12-14
 
 The login page no longer says "We sent a sign-in link" to an address outside `ALLOWED_EMAIL_DOMAINS`, and `CHAT_KNOWLEDGE_TOOLS` is documented as what it does: `false` turns off every chat tool. `pnpm test` in an app no longer hashes every kit package file each time vitest evaluates its config, cutting about 17 s from each web step's startup; the run ends with each step's startup, setup and test time.
