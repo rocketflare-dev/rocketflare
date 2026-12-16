@@ -98,6 +98,7 @@
     "SIGNUP_MODE",
     "TENANCY_MODE",
     "TENANT_ADMIN_EMAILS",
+    "TENANT_CREATION",
     "TENANT_SCOPE_MODE",
     "TYPESAFE_API_KEY",
     "VALIDATION_MESSAGES"
@@ -159,6 +160,7 @@
     "SIGNUP_MODE": "invite_only",
     "TENANCY_MODE": "multi",
     "TENANT_ADMIN_EMAILS": [],
+    "TENANT_CREATION": "self_service",
     "TENANT_SCOPE_MODE": "off",
     "VALIDATION_MESSAGES": "paths"
   },
@@ -362,6 +364,7 @@
       "SIGNUP_MODE": "open",
       "TENANCY_MODE": "single",
       "TENANT_ADMIN_EMAILS": ["ada@acme.com", "bob@acme.co.uk"],
+      "TENANT_CREATION": "admin_only",
       "TENANT_SCOPE_MODE": "enforce",
       "TYPESAFE_API_KEY": "ts",
       "VALIDATION_MESSAGES": "fields"
@@ -449,6 +452,7 @@
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
         "TENANT_ADMIN_EMAILS": [],
+        "TENANT_CREATION": "self_service",
         "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
       }
@@ -521,6 +525,7 @@
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
         "TENANT_ADMIN_EMAILS": [],
+        "TENANT_CREATION": "self_service",
         "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
       }
@@ -606,6 +611,7 @@
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
         "TENANT_ADMIN_EMAILS": [],
+        "TENANT_CREATION": "self_service",
         "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
       }
@@ -678,6 +684,7 @@
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
         "TENANT_ADMIN_EMAILS": [],
+        "TENANT_CREATION": "self_service",
         "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
       }
@@ -747,6 +754,7 @@
       "SIGNUP_MODE": "invite_only",
       "TENANCY_MODE": "multi",
       "TENANT_ADMIN_EMAILS": [],
+      "TENANT_CREATION": "self_service",
       "TENANT_SCOPE_MODE": "off",
       "VALIDATION_MESSAGES": "paths"
     }
@@ -1245,6 +1253,11 @@
             "message": "TENANT_ADMIN_EMAILS needs TENANCY_MODE=single (it names who joins the one tenant as admin)"
           }
         ]
+      }
+    },
+    "TENANT_CREATION": {
+      "ok": {
+        "TENANT_CREATION": "admin_only"
       }
     },
     "TENANT_SCOPE_MODE": {
@@ -2496,6 +2509,12 @@
     "TENANT_ADMIN_EMAILS='  '": {
       "ok": {}
     },
+    "TENANT_CREATION=''": {
+      "ok": {}
+    },
+    "TENANT_CREATION='  '": {
+      "ok": {}
+    },
     "TENANT_SCOPE_MODE=''": {
       "error": {
         "name": "ConfigError",
@@ -2602,6 +2621,7 @@
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
         "TENANT_ADMIN_EMAILS": [],
+        "TENANT_CREATION": "self_service",
         "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
       }
@@ -2664,6 +2684,7 @@
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
         "TENANT_ADMIN_EMAILS": [],
+        "TENANT_CREATION": "self_service",
         "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
       }
@@ -3571,6 +3592,7 @@
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
         "TENANT_ADMIN_EMAILS": [],
+        "TENANT_CREATION": "self_service",
         "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
       }
@@ -3724,6 +3746,7 @@
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
         "TENANT_ADMIN_EMAILS": [],
+        "TENANT_CREATION": "self_service",
         "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
       }
@@ -3786,6 +3809,7 @@
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
         "TENANT_ADMIN_EMAILS": [],
+        "TENANT_CREATION": "self_service",
         "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
       }
@@ -5239,6 +5263,7 @@
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
         "TENANT_ADMIN_EMAILS": [],
+        "TENANT_CREATION": "self_service",
         "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
       }
@@ -5301,6 +5326,7 @@
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
         "TENANT_ADMIN_EMAILS": [],
+        "TENANT_CREATION": "self_service",
         "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
       }
@@ -5402,6 +5428,7 @@
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
         "TENANT_ADMIN_EMAILS": [],
+        "TENANT_CREATION": "self_service",
         "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
       }
@@ -5464,6 +5491,7 @@
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
         "TENANT_ADMIN_EMAILS": [],
+        "TENANT_CREATION": "self_service",
         "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
       }
@@ -5838,6 +5866,7 @@
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
         "TENANT_ADMIN_EMAILS": [],
+        "TENANT_CREATION": "self_service",
         "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
       }
@@ -6095,6 +6124,7 @@
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
         "TENANT_ADMIN_EMAILS": [],
+        "TENANT_CREATION": "self_service",
         "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
       }
@@ -6157,6 +6187,7 @@
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
         "TENANT_ADMIN_EMAILS": [],
+        "TENANT_CREATION": "self_service",
         "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
       }
@@ -6558,6 +6589,7 @@
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
         "TENANT_ADMIN_EMAILS": [],
+        "TENANT_CREATION": "self_service",
         "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
       }
@@ -6763,6 +6795,45 @@
             "path": ["TENANT_ADMIN_EMAILS"],
             "code": "custom",
             "message": "TENANT_ADMIN_EMAILS needs TENANCY_MODE=single (it names who joins the one tenant as admin)"
+          }
+        ]
+      }
+    },
+    "TENANT_CREATION=<number 0>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - TENANT_CREATION: Invalid option: expected one of \"self_service\"|\"admin_only\"",
+        "issues": [
+          {
+            "path": ["TENANT_CREATION"],
+            "code": "invalid_value",
+            "message": "Invalid option: expected one of \"self_service\"|\"admin_only\""
+          }
+        ]
+      }
+    },
+    "TENANT_CREATION=<object>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - TENANT_CREATION: Invalid option: expected one of \"self_service\"|\"admin_only\"",
+        "issues": [
+          {
+            "path": ["TENANT_CREATION"],
+            "code": "invalid_value",
+            "message": "Invalid option: expected one of \"self_service\"|\"admin_only\""
+          }
+        ]
+      }
+    },
+    "TENANT_CREATION=\"nobody\"": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - TENANT_CREATION: Invalid option: expected one of \"self_service\"|\"admin_only\"",
+        "issues": [
+          {
+            "path": ["TENANT_CREATION"],
+            "code": "invalid_value",
+            "message": "Invalid option: expected one of \"self_service\"|\"admin_only\""
           }
         ]
       }

@@ -10,8 +10,9 @@
  * - delete: multi-tenant only (404 `tenancy_mode_single`), owner-only (403), the typed slug must
  *   match (400 `confirmation_mismatch`), then under the per-tenant `tenant:delete:<id>` lock;
  * - create: a signed-in session only (403 `insufficient_scope` for an API key), multi-tenant only,
- *   `tenantCreationRefusal`, then under the per-person `tenant:create:<userId>` lock, and the new
- *   organisation is selected on the caller's session;
+ *   `tenantCreationRefusal` (IdP-managed tenancy 409, `TENANT_CREATION=admin_only` 403 for all but a
+ *   global admin, a pending or rejected access request 403), then under the per-person
+ *   `tenant:create:<userId>` lock, and the new organisation is selected on the caller's session;
  * - list mine: every membership, except that an API key sees only its own organisation.
  *
  * "Owner" is an explicit `role === 'owner'` (or a global admin) — `isOwnerLevel`, never `manage

@@ -1,7 +1,8 @@
 /**
  * Who may found an organisation: not a person whose access request is pending or rejected, nobody
  * under IdP-managed tenancy (nor rename one, since the issuer's slug names the tenant it links),
- * and nobody past the ceiling of organisations one person may own.
+ * nobody past the ceiling of organisations one person may own, and under
+ * `TENANT_CREATION=admin_only` nobody but a global admin.
  */
 
 import { loadConfig } from '@kit-app/config'
@@ -297,6 +298,85 @@ describe('the ceiling holds wherever ownership is gained', () => {
     await remove(next.id, next.slug)
     await refusedForLimit(await create(cookie, env))
     expect(await ownedBy(user.id)).toEqual([])
+  })
+})
+
+describe('TENANT_CREATION=admin_only closes self-service creation', () => {
+  const closedEnv = () => createTestEnv({ TENANT_CREATION: 'admin_only' } as never)
+
+  it('refuses a member with 403 tenant_creation_admin_only and creates nothing', async () => {
+    const { user, tenant } = await createTestTenantWithUser(db, 'owner')
+    const cookie = sessionCookieHeader(await createTestSession(db, user.id, tenant.id))
+
+    const res = await create(cookie, closedEnv())
+
+    expect(res.status).toBe(403)
+    expect(await json(res)).toMatchObject({
+      statusCode: 403,
+      code: 'tenant_creation_admin_only',
+    })
+    expect(await ownedBy(user.id)).toEqual([{ tenantId: tenant.id }])
+  })
+
+  it('refuses a person with no organisation yet, and one whose access request is pending', async () => {
+    const user = await createTestUser(db)
+    const cookie = sessionCookieHeader(await createTestSession(db, user.id))
+    const res = await create(cookie, closedEnv())
+    expect(res.status).toBe(403)
+    expect(await json(res)).toMatchObject({ code: 'tenant_creation_admin_only' })
+    expect(await ownedBy(user.id)).toEqual([])
+
+    const requester = await createTestUser(db)
+    await db
+      .insert(accessRequests)
+      .values({ email: requester.email, userId: requester.id, status: 'pending' })
+    const pending = sessionCookieHeader(await createTestSession(db, requester.id))
+    const closed = createTestEnv({
+      TENANT_CREATION: 'admin_only',
+      SIGNUP_MODE: 'approval',
+    } as never)
+    expect(await json(await create(pending, closed))).toMatchObject({
+      code: 'tenant_creation_admin_only',
+    })
+  })
+
+  it('still lets a global admin create one', async () => {
+    const admin = await createTestGlobalAdmin(db)
+    const cookie = sessionCookieHeader(await createTestSession(db, admin.id))
+
+    expect((await create(cookie, closedEnv())).status).toBe(201)
+    expect(await ownedBy(admin.id)).toHaveLength(1)
+  })
+
+  it("the app's own code still creates one for a member", async () => {
+    const user = await createTestUser(db)
+    const config = loadConfig(closedEnv())
+    const created = await createTenantForUser(db, {
+      actor: null,
+      name: `Org ${uniqueId()}`,
+      userId: user.id,
+      role: 'owner',
+      config,
+      units: kit.units,
+      contracts: kit.contracts,
+    })
+    expect(await ownedBy(user.id)).toEqual([{ tenantId: created.id }])
+  })
+
+  it('the session offers creation to a global admin only', async () => {
+    const session = async (cookie: Record<string, string>) => {
+      const res = await request('/auth/session', { headers: cookie }, { env: closedEnv() })
+      return (await json<{ canCreateTenant: boolean }>(res)).canCreateTenant
+    }
+    const { user, tenant } = await createTestTenantWithUser(db, 'owner')
+    const admin = await createTestGlobalAdmin(db)
+
+    expect(
+      await session(sessionCookieHeader(await createTestSession(db, user.id, tenant.id)))
+    ).toBe(false)
+    expect(await session(sessionCookieHeader(await createTestSession(db, admin.id)))).toBe(true)
+    const newcomer = await createTestUser(db)
+    expect(await session(sessionCookieHeader(await createTestSession(db, newcomer.id)))).toBe(false)
   })
 })
 

@@ -105,6 +105,9 @@ BOOTSTRAP_ADMIN_EMAILS=
 # TENANCY_MODE=single only: comma-separated emails that join the one tenant as `admin` (not the join
 # role) on their first verified sign-in. Never promotes or demotes an existing member (SETUP.md 2.4c).
 TENANT_ADMIN_EMAILS=
+# TENANCY_MODE=multi only: `admin_only` leaves creating an organisation by hand to global admins
+# (SETUP.md 2.4d); refused with SIGNUP_MODE=open. Unset = the toml's value, else `self_service`.
+# TENANT_CREATION=admin_only
 # OAuth providers: leave blank to hide the button. Redirect URI is derived from APP_URL:
 #   {APP_URL}/auth/{provider}/callback
 GOOGLE_CLIENT_ID=

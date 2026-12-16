@@ -187,6 +187,18 @@ const coreShape = (defaults: CoreConfigDefaults) => ({
    * personal data (a form's fields), and a delivery's retries end within the hour.
    */
   EVENTS_RETENTION_DAYS: optionalPositiveInt(7),
+  /**
+   * Who may create an organisation through `POST /api/tenants`: `self_service` (anyone signed in,
+   * up to `MAX_OWNED_TENANTS_PER_USER`) or `admin_only` (a global admin only; everyone else 403
+   * `tenant_creation_admin_only`, and the session's `canCreateTenant` is false). The app's own code
+   * (`createTenantForUser`), access-request approval and IdP-managed tenancy still create one.
+   * Refused with `SIGNUP_MODE=open` under `TENANCY_MODE=multi`. Missing or blank = `self_service`;
+   * add it to both tomls to set it.
+   */
+  TENANT_CREATION: z.preprocess(
+    value => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.enum(['self_service', 'admin_only']).default('self_service')
+  ),
   /** Organisations one person may own (403 `tenant_limit_reached` above it); global admins exempt. */
   MAX_OWNED_TENANTS_PER_USER: optionalPositiveInt(10),
   /** Invitation emails one person may queue per UTC day, across every tenant (429 above it). */
@@ -449,6 +461,21 @@ export function coreConfig(defaults: CoreConfigDefaults) {
         code: z.ZodIssueCode.custom,
         path: ['TENANT_ADMIN_EMAILS'],
         message: `TENANT_ADMIN_EMAILS lists ${fenced.join(', ')}, outside ALLOWED_EMAIL_DOMAINS: they could never sign in`,
+      })
+    }
+    // Open sign-up founds a personal organisation for each new person, which `admin_only` closes.
+    if (
+      cfg.TENANT_CREATION === 'admin_only' &&
+      cfg.SIGNUP_MODE === 'open' &&
+      cfg.TENANCY_MODE === 'multi'
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['TENANT_CREATION'],
+        message:
+          'TENANT_CREATION=admin_only cannot be combined with SIGNUP_MODE=open under ' +
+          'TENANCY_MODE=multi (open sign-up creates an organisation for each new person); ' +
+          'use SIGNUP_MODE=invite_only or approval',
       })
     }
     // One tenant per issuer org: single-tenant mode has exactly one, so the two cannot both hold.
