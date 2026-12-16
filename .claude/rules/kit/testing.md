@@ -266,7 +266,7 @@ than the attack.
   it runs 2 forks, and a test needing TCP or a superuser skips itself with
   `isEphemeralTestRun(process.env)` and a stated reason (`db-roles.test.ts`)
 - **Time limits scale with the target, never per test.** `vitest.config.ts` multiplies the base
-  limits (`BASE_TEST_TIMEOUT_MS` 20 s, `BASE_HOOK_TIMEOUT_MS` 30 s, `BASE_TEARDOWN_TIMEOUT_MS` 10 s,
+  limits (`BASE_TEST_TIMEOUT_MS` 20 s, `BASE_HOOK_TIMEOUT_MS` 30 s, `BASE_TEARDOWN_TIMEOUT_MS` 10 s, and `BASE_ASYNC_UTIL_TIMEOUT_MS` 5 s for Testing Library's `findBy…`/`waitFor`,
   room for a busy machine, not a tripwire: a test taking over 1 s alone on an idle machine is
   waiting on something, and that is the defect) by one latency factor
   (`packages/kit-testkit/src/setup/latency.ts`): 1 locally under `postgres`, 4 under `neon` through

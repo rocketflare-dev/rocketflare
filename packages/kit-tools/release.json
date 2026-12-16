@@ -1229,7 +1229,7 @@
     "kit-testkit": {
       "name": "@rocketflare/kit-testkit",
       "version": "1.7.0",
-      "digest": "76ed9b6b018eefbcf3cb85998f45ddb245926eb8d61a2eaeddb785d08369e02a",
+      "digest": "68d62a45cf16b0b76648b894878495f59ee0ffd094356fdc7278a8a1f9f49a8f",
       "dependencies": {
         "@iarna/toml": "2.2.5",
         "@modelcontextprotocol/client": "2.4.0",
@@ -1396,7 +1396,7 @@
         "kit-app/web/tests/test-app.ts": "08d10544aed47891d242619e418340471ecdf9c093cbfbd1691a0fed6a541478",
         "kit-app/web/tests/ui/helpers/renderWithProviders.tsx": "d4055d28986a45926514ac2693508c36eb804960919557dd422e0abdb4a9a277",
         "kit-app/web/tests/ui/jest-dom-vitest.d.ts": "38b181ab2f17d17d64bd769026e5425ce38da6bda4019053579878f969e90f2b",
-        "kit-app/web/tests/ui/setup.ts": "c2b2f477adfcc7ce6d2b100916f72feb84cb56bd34000e09bbf69c204497d1a6",
+        "kit-app/web/tests/ui/setup.ts": "99cc114ce61dbb7429fbd32639f333fe148597d54db08446fe35491353661774",
         "kit-app/web/worker-configuration.d.ts": "fe2b9b439ef8799ba55f68f9671b7ae4dd1658c22194ea990fc0781f4e648cee",
         "migrations/0000_kit_app.sql": "62eb4c19b549d56143ad440a3668f596f789fe167bbfcd854e1e631c7e39492b",
         "migrations/meta/0000_snapshot.json": "a2bef4c9f3b2e73032c4579d0c46030d3805a9a8849a571d01bdb2b81426ea7a",
@@ -1498,7 +1498,7 @@
         "src/setup/app-vitest.config.ts": "2977313a3382f2aa219742fccafa083674814ed4a52004ab55b8d98e5d63cb93",
         "src/setup/isolation.ts": "4f2588359dd53f839d288dbdfe72441596fc2604853ce81979db27cc877b3b8c",
         "src/setup/kit-roles.ts": "3979cc40f0d55911eecdfdb6bea1c1457bfb615e4b32d3d5ea9b7b359eb2fb33",
-        "src/setup/latency.ts": "45f5f86e1751a17a87650ad2e03fa43cf6f15b5f7814e7d1f89cede4f0702a93",
+        "src/setup/latency.ts": "9470c12796964206e5c6bf90be102124b30eb3f51e5fbd2b8e37a55b5adfd837",
         "src/setup/network-guard.ts": "ebea6da122ce9af13ba8f750c2d9272712348b9c7ea0420fdee246ca8af8fbf3",
         "src/setup/pkg-vitest.config.ts": "6acc554a6c5fd0c7b5fae329b75b8c7187ced68a6402058b8d38fc50ebd07a98",
         "src/setup/setup.ts": "12d4b12e1352f39c1bebf11b05548887c7769e6903faf1d7b36f9e61c5dafecb",
@@ -1535,7 +1535,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.7.0",
-      "digest": "95755d0bc969dfffbf3ccd2b33ed9f47e815fa3b0e623132a97903be7cfe6034",
+      "digest": "6e1ab2da4eed25b856276fc46a963de46446c13fce7af340116a74cdb99b0ad9",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1608,7 +1608,7 @@
         "ledger/kit-mcp.json": "d8ed91761780652994e160535d28707328972eec999c922934bfa6c357b3b4f6",
         "ledger/kit-platform-cloudflare.json": "3a6a5ca5ce524f6fa89f8913030e0ed7cf3797d705d5bc60954c23bffe2c49f6",
         "ledger/kit-sdk.json": "6bb273510f9677847613dd2e3b89a3099a9ba442841497568345b9d5429b2273",
-        "ledger/kit-testkit.json": "b21100ad23dd6e0a40df13447b60976b44e8b5fb982dc9320489936dd42631dc",
+        "ledger/kit-testkit.json": "b9c95841a9fcd0d2b82a77dab7b3395c779528906821472ea1e10d66f4fa91f7",
         "ledger/kit-tools.json": "6e95f439e0f90916c89c8c2c69ea618cde33056af7070c9951eb417cce61c6fa",
         "ledger/kit-ui.json": "a7b30d7d0aa0746ae6e681ccf51482a9032483b464e75c755cc21d9c2de0404e",
         "package.json": "ef315f4239e105d4015c3a15f66bcdaa5bd1378a4bc85a72067f8d9f674fc19f",

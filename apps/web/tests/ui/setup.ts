@@ -1,6 +1,7 @@
 import { preloadTestApp } from '@rocketflare/kit-testkit/fixtures/test-app'
+import { BASE_ASYNC_UTIL_TIMEOUT_MS, latencyFactor } from '@rocketflare/kit-testkit/setup/latency'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, expect, vi } from 'vitest'
 
 // Not `import '@testing-library/jest-dom/vitest'`: that entry extends whichever `vitest` pnpm's
@@ -8,6 +9,10 @@ import { afterAll, afterEach, beforeAll, expect, vi } from 'vitest'
 // (here), leaving every matcher undefined. Extending THIS package's `expect` cannot miss. The
 // types follow the same rule in `jest-dom-vitest.d.ts`.
 expect.extend(jestDomMatchers)
+
+// `findBy…` and `waitFor` wait 5 s (times the latency factor), not Testing Library's 1 s: a lazy
+// page's chunk can take longer than that on a busy machine.
+configure({ asyncUtilTimeout: BASE_ASYNC_UTIL_TIMEOUT_MS * latencyFactor(process.env) })
 
 // jsdom has no layout, so it does not implement scrolling; `ScrollToTop` scrolls on navigation.
 window.scrollTo = () => {}
