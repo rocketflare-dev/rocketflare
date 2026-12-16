@@ -200,11 +200,12 @@ export function howToApplyLines(note) {
   } else out.push('Nothing is left for a person to do.', '')
   if (done.length) {
     out.push(
-      `Done by this upgrade: ${done.length === 1 ? 'this step' : `these ${done.length} steps`}. Each names only files the upgrade replaced or added whole, so the release's version, which carries the change, is in place, or the upgrade made the step's edit itself where the app's lines were still the kit's (listed under "Porting-note steps the upgrade made").`,
+      `Done by this upgrade: ${done.length === 1 ? 'this step' : `these ${done.length} steps`}. Each names only files the upgrade replaced or added whole, so the release's version, which carries the change, is in place, or the upgrade made the step's edit itself where the app's lines were still the kit's (listed under "Porting-note steps the upgrade made"), or the step's change is in the files the upgrade leaves (a clean merge carried it into the app's edited file: marked "in place after the merge").`,
       '',
       ...done.flatMap(s => {
         const [first, ...rest] = s.text.split('\n')
-        return [`- ${first}`, ...rest]
+        const how = s.by === 'present' ? ' (in place after the merge)' : ''
+        return [`- ${first}${how}`, ...rest]
       }),
       ''
     )

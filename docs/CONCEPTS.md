@@ -3822,7 +3822,10 @@ scaffold; `absent` is true when no file under the glob matches. A false conditio
 release"; a step with no condition, or one the upgrader cannot read (with a warning), is an item
 for every app. A step is done by the upgrade only where every file it names was written whole as
 the kit's (replaced, added, taken by `take-kit`); a merged file still carries the app's edit, so
-a step naming it, or gated `edited` on a file not written whole, stays an item.
+a step naming it, or gated `edited` on a file not written whole, stays an item, unless its done
+test matches the tree the upgrade leaves: `; done: <glob> <regex>` after the condition, or an
+`absent` condition's own glob and regex (the step adds what the app lacked). Then a clean merge
+carried the change in, and the step is done (`by: 'present'`, "in place after the merge").
 `edited <path>; resolve: take-kit` writes the release's file in place of the
 app's edit and saves the app's under `.upgrade/<version>/released-edits/`, listed under "Files
 taken from the kit".

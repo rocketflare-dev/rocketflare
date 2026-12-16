@@ -106,6 +106,20 @@ with the app's edit, a kept conflict or a suggestion keeps the step an item, and
 `edited <file>` is done only where the upgrade wrote the kit's file over that edit. The comment
 must end the step, on its last line or a line of its own.
 
+**`done: <glob> <regex>`**, after the condition, says how to tell the step's change is in: when
+the tree the upgrade leaves (its writes over the app's files; a file written with conflict
+markers does not count) holds a match under `<glob>`, the step is done by the upgrade, listed
+"in place after the merge", and not an item. It is how a step about a file the app edited stops
+being an item once a clean merge has carried the kit's change into it. An `absent` step needs
+none: its own glob and regex are its done test (the step adds what the app lacked), so write
+`absent` for the thing the step adds, or give a `done:`. Pick a marker the change alone writes
+(`appBuildHeader`, not `app.use(`); not with `info` or `take-kit`:
+
+```markdown
+- Pass `units: unitsOf(c)` to `deleteCurrentTenant` in `apps/web/src/api/routes/tenant.ts`.
+  <!-- applies: edited apps/web/src/api/routes/tenant.ts; done: apps/web/src/api/routes/tenant.ts units: unitsOf\(c\) -->
+```
+
 **`resolve: take-kit`**, after `edited` of one file, replaces "Conflicts to expect: take the
 kit's": where the app edited the file, the upgrade writes the release's file instead of merging
 the edit, saves the app's version to `.upgrade/<version>/released-edits/<path>`, and lists the

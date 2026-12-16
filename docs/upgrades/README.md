@@ -32,7 +32,10 @@ never from the app's own `docs/upgrades/`:
   step whose condition is false is counted as not applicable instead of listed; `info` is listed
   once under "New in this release". `edited <path>; resolve: take-kit` takes the release's file
   whole where the app edited it, saving the app's version under `.upgrade/<version>/released-edits/`
-  (the grammar: `packages/kit-tools/src/upgrade/step-conditions.mjs`).
+  (the grammar: `packages/kit-tools/src/upgrade/step-conditions.mjs`). After the condition,
+  `; done: <glob> <regex>` (or, for `absent`, the condition's own glob and regex) tells the step's
+  change is in: when the tree the upgrade leaves matches, a clean merge carried it in and the
+  step is listed as done, not an item.
 - A note that names a package file an app may have edited says what changed in it, so the agent
   resolving a conflict in it knows what the release meant.
 - **`## Conflicts to expect`** goes into the report as it is.

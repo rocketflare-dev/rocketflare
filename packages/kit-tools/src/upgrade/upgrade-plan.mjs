@@ -120,7 +120,7 @@ import {
   sealedPackageOf,
 } from './release-manifest.mjs'
 import { runsCodeEntry } from './runs-code.mjs'
-import { splitStepCondition, stepTexts } from './step-conditions.mjs'
+import { doneTest, splitStepCondition, stepTexts } from './step-conditions.mjs'
 import { createFilePatch } from './unified-diff.mjs'
 
 /** The plan's and the JSON report's own format; it rises only when a field changes meaning. */
@@ -1720,6 +1720,7 @@ function planReport(plan, { root, base, target, gates }) {
   }
   // The porting notes between the two releases: what a person must do.
   const taken = takenPaths(plan)
+  const present = gates?.presentAfter ? gates.presentAfter(plan) : undefined
   for (const { version, path: file, parsed } of notesInRange(base, target)) {
     const data = parsed.data
     const howToApply = inAppNames(sectionOf(parsed.body, '## How to apply') ?? '', target.names)
@@ -1731,7 +1732,7 @@ function planReport(plan, { root, base, target, gates }) {
       migrations: Array.isArray(data.migrations) ? data.migrations : [],
       howToApply,
       steps: withAnchoredEdits(
-        noteSteps(howToApply, taken, gates?.evaluate),
+        noteSteps(howToApply, taken, gates?.evaluate, present),
         version,
         plan.anchoredEdits
       ),
@@ -1985,8 +1986,13 @@ export function personStep(text) {
  * read leaves the step `todo`, whatever its prose, with the reason (`warning`).
  *
  * `taken(rel)` is `takenPaths`'s answer; a boolean (`true`: the kit's file whole) is read too.
+ *
+ * A step still `todo` with a done test (`doneTest`: its `done:` clause, or an `absent`
+ * condition's own glob and regex) is `done` (`by: 'present'`) when `present(glob, regex)` says the
+ * tree the upgrade leaves holds a match: a clean merge carried the kit's change into the app's
+ * edited file, so the step's change is already there. No match, or no `present`, keeps it `todo`.
  */
-export function noteSteps(howToApply, taken, evaluate = () => true) {
+export function noteSteps(howToApply, taken, evaluate = () => true, present = undefined) {
   return stepTexts(howToApply).map(raw => {
     const { text, condition, error } = splitStepCondition(raw)
     const paths = stepPaths(text)
@@ -2021,6 +2027,10 @@ export function noteSteps(howToApply, taken, evaluate = () => true) {
         : !whole || (!condition && personStep(text))
           ? 'todo'
           : 'done'
+    }
+    const test = doneTest(condition)
+    if (state === 'todo' && test && present?.(test.glob, test.regex)) {
+      return { text, state: 'done', paths, ...applies, by: 'present' }
     }
     return { text, state, paths, ...applies }
   })
@@ -2255,7 +2265,46 @@ function gateNotes({ root, base, target, format }) {
       }
     }
   }
-  return { evaluate, takeKit }
+  /**
+   * `presentAfter(plan)`: `(glob, regex) => boolean`, true when a file under `glob` matches in the
+   * tree the plan leaves: each file it writes as written (a package file written with conflict
+   * markers left out: its kit side is not settled), each it deletes gone, every other file the
+   * app's own as read above. Apply writes exactly the plan's bytes, so the plan's answer is the
+   * applied tree's (the formatter after it moves whitespace, never a step's marker).
+   */
+  const presentAfter = plan => {
+    const marked = new Set(
+      (plan.packages?.conflicts ?? []).filter(c => c.kind !== 'conflict-kept').map(c => c.path)
+    )
+    const after = new Map()
+    for (const w of plan.writes ?? []) {
+      if (w.kind === 'delete') after.set(w.path, null)
+      else if (w.kind === 'file' && w.bytes && !isBinary(w.bytes)) {
+        after.set(w.path, marked.has(w.path) ? null : w.bytes.toString('utf8'))
+      } else after.set(w.path, null)
+    }
+    const memo = new Map()
+    return (glob, regex) => {
+      const key = `${glob}\0${regex}`
+      if (!memo.has(key)) {
+        own ??= ownCodeFiles(root)
+        const re = new RegExp(regex, 'm')
+        const candidates = new Set([...own, ...after.keys()])
+        let hit = false
+        for (const rel of candidates) {
+          if (!matchesAny(rel, [glob]) || matchesAny(rel, NOT_OWN_CODE)) continue
+          const text = after.has(rel) ? after.get(rel) : textOf(rel)
+          if (text !== null && re.test(text)) {
+            hit = true
+            break
+          }
+        }
+        memo.set(key, hit)
+      }
+      return memo.get(key)
+    }
+  }
+  return { evaluate, takeKit, presentAfter }
 }
 
 /** Where the upgrade saves the app's version of a file it took whole, under the report's folder. */
@@ -2270,7 +2319,7 @@ export function withAnchoredEdits(steps, version, edits = []) {
   if (mine.length === 0) return steps
   const byId = new Map(ANCHORED_EDITS.map(e => [e.id, e]))
   return steps.map(step => {
-    if (step.state === 'none') return step
+    if (step.state === 'none' || step.by === 'present') return step
     const edit = mine.find(e => byId.get(e.id)?.step.test(step.text))
     if (!edit) return step
     if (edit.settled) return { ...step, state: 'done', by: 'edit' }
