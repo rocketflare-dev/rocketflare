@@ -31,8 +31,9 @@ import { tenantSettings, tenants, tenantUserSettings } from '../schema'
  * `POST /api/tenants` enforces and `GET /auth/session` reports as `canCreateTenant`, so the UI never
  * offers a button the server refuses. Single mode is the route's own 404 (`requireMultiTenant`).
  * Under IdP-managed tenancy the issuer decides which organisations exist; a person whose access
- * request is pending or rejected waits for an admin. The owned-organisation ceiling is checked at
- * creation, where the count is read under the lock.
+ * request is pending or rejected waits for an admin; under `TENANT_CREATION=admin_only` everybody
+ * but a global admin does (checked first, so a pending requester gets that code too). The
+ * owned-organisation ceiling is checked at creation, where the count is read under the lock.
  */
 export function tenantCreationRefusal(
   cfg: CoreConfig,
@@ -42,6 +43,12 @@ export function tenantCreationRefusal(
     return new ConflictError(
       'Organisations are managed by your identity provider.',
       ERROR_CODES.idpManaged
+    )
+  }
+  if (cfg.TENANT_CREATION === 'admin_only' && !auth.isGlobalAdmin) {
+    return new ForbiddenError(
+      'Organisations are created by an administrator.',
+      ERROR_CODES.tenantCreationAdminOnly
     )
   }
   if (

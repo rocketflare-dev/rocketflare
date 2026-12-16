@@ -62,7 +62,18 @@ suites on vitest 4, §9 — never part of the gate).
   a person with no membership whose access request is pending or rejected (403
   `pending_approval`; a global admin is not held by one), and one person's owned organisations stop
   at `MAX_OWNED_TENANTS_PER_USER` (default 10, global admins exempt, 403 `tenant_limit_reached`),
-  counted under a lock on the user row so simultaneous grants cannot pass it. The ceiling holds
+  counted under a lock on the user row so simultaneous grants cannot pass it.
+  **`TENANT_CREATION = self_service | admin_only`** (missing or blank = `self_service`; kit-core's
+  config slice) closes self-service creation: under `admin_only`, `POST /api/tenants` answers 403
+  `tenant_creation_admin_only` to everyone but a global admin, and the session's `canCreateTenant`
+  is false for them, so the UI offers no "Create organisation". One rule, `tenantCreationRefusal`
+  (`packages/kit-core/src/org/tenants.ts`), answers both: IdP-managed tenancy first (409
+  `idp_managed`), then this switch, then the access request (so a pending or rejected requester
+  gets `tenant_creation_admin_only` under `admin_only`). It is for an app whose organisations
+  exist only as a side effect of its own action: the app's code (`createTenantForUser`), the admin
+  console's access-request approval into a new organisation and IdP-managed tenancy are untouched.
+  `loadConfig` refuses `admin_only` with `SIGNUP_MODE=open` under `TENANCY_MODE=multi`, since open
+  sign-up founds a personal organisation for each new person. The ceiling holds
   wherever ownership is gained: creating an organisation, a promotion to `owner` on the members
   route, and accepting an `owner` invitation (refused, the invitation left pending). The same
   number bounds the organisations one person may CREATE per UTC day through `POST /api/tenants`
@@ -549,6 +560,10 @@ are always `tenant`; no audit log beyond `activity_events`; no personal API keys
 no supported pattern for organisations that must share some facts (partners, franchises, shared
 venues), so an app builds its own copy-and-consent exchange; no identity for people outside every
 organisation (guests, customers of a member business) other than a link or a tenant API key.
+`TENANT_CREATION` is per deployment: there is no per-person or per-role right to create an
+organisation (a global admin or the app's own code); `createTenantRoute`'s contract declares
+neither `tenant_creation_admin_only` nor `pending_approval`, so the route conformance suite does not
+provoke them (`packages/kit-core/tests/api/security/tenant-creation.test.ts` does).
 `AGENT_TENANT_DAILY_COST_USD` is per organisation, not per person — the creation limit above is
 what bounds one account. A deleted organisation's `ai_usage` rows go with it (the FK cascade), so
 the operator's record of what it spent is lost with the organisation.

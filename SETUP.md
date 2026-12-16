@@ -606,6 +606,16 @@ Set it as a `[vars]` entry in both tomls, or as a secret (`wrangler secret put T
 to keep the addresses out of git; `.dev.vars` locally. Verify: a listed person's first sign-in
 shows them as Admin in Settings → People, and the activity log's `member.joined` says `role: admin`.
 
+### 2.4d Who creates organisations (`TENANT_CREATION`)
+Under `TENANCY_MODE=multi`, anyone signed in may create an organisation (`self_service`, the
+default), up to `MAX_OWNED_TENANTS_PER_USER`. `TENANT_CREATION = "admin_only"` leaves that to
+global admins: everyone else gets 403 `tenant_creation_admin_only` from `POST /api/tenants` and no
+"Create organisation" in the UI. The app's own code, approving an access request into a new
+organisation and IdP-managed tenancy still create them. It refuses to boot with `SIGNUP_MODE=open`
+(open sign-up creates an organisation for each new person): use `invite_only` or `approval`. Set
+it in `[vars]` of both tomls (each carries it as a comment); `.dev.vars` to try it locally. Verify:
+a member's org switcher offers no "Create organisation", and a global admin's still does.
+
 ### 2.5 AI — chat, agents, embeddings
 Resolution (`docs/CONCEPTS.md` §9): a per-agent assignment → the tenant's default provider in
 Settings → AI → the platform `ANTHROPIC_API_KEY` → **Workers AI through the `AI` binding**. That last

@@ -122,6 +122,7 @@ interface AppConfigBefore {
   SIGNUP_MODE: 'open' | 'invite_only' | 'approval'
   ALLOWED_EMAIL_DOMAINS: string[]
   TENANT_ADMIN_EMAILS: string[]
+  TENANT_CREATION: 'self_service' | 'admin_only'
   TENANCY_MODE: 'multi' | 'single'
   TENANT_SCOPE_MODE: 'off' | 'enforce'
   TYPESAFE_API_KEY?: string | undefined

@@ -144,6 +144,11 @@ export const ERROR_CODES = {
   idpManaged: 'idp_managed',
   /** 403: the caller already owns `MAX_OWNED_TENANTS_PER_USER` organisations. */
   tenantLimitReached: 'tenant_limit_reached',
+  /**
+   * 403: `TENANT_CREATION=admin_only`: only a global admin creates an organisation by hand
+   * (`POST /api/tenants`); the app's own code and access-request approval still do.
+   */
+  tenantCreationAdminOnly: 'tenant_creation_admin_only',
   /** 409: another tenant is already linked to that OIDC issuer org (`tenants.external_org_id`). */
   externalOrgTaken: 'external_org_taken',
   /**
