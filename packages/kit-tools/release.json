@@ -586,7 +586,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.7.0",
-      "digest": "21f400775d8e3e2d93abcf6f20223f0c92783a2cd16abdd9dd67ec48b84367b2",
+      "digest": "e63013647684de5099525e0d0bc74c76dfe10630bcc24f94c8725f19a362a097",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -845,7 +845,7 @@
         "tests/api/group-admin-rules.test.ts": "2f99c3d0d93f0f4e4eb84f12bac8c2125ab5e02ac1199c48860c457a47f0cf9e",
         "tests/api/groups.test.ts": "1d968d5a333bfe342ebcc0c689436822c1d12e4423ba5914bc860ca137d808c7",
         "tests/api/home.test.ts": "2d689c1113ebf2258cb3be30e92b6215c99298877174b1921dd5697dfca3d1ec",
-        "tests/api/http-envelope.test.ts": "2e4423b41da4b7e143c41a175fb373960a396bd545a86051b10ece1816bab457",
+        "tests/api/http-envelope.test.ts": "806ce46a55cfe97871963d78ae41b55f6dfa2a16826e7cc836285e06a78fb98e",
         "tests/api/identity-sign-in-flows.test.ts": "8a6fc63b05442158795208b43b2a38fae9936ce1e0d5ef13a582d4ed40c0538d",
         "tests/api/invitations-suspended.test.ts": "36324a771941f11c49fff873c024592e3942bbd3624cd8a0b03517c14c287245",
         "tests/api/invitations.test.ts": "f0be8a4419ce970bed74c775d1d37ae3226faacee14d8d6c4169b3aac2ca8b08",

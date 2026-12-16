@@ -49,6 +49,7 @@
     "ALL /*",
     "ALL /api/*",
     "ALL /mcp/*",
+    "ALL /api/*",
     "GET /api/health",
     "GET /api/ready",
     "ALL /auth/magic-link/request",
