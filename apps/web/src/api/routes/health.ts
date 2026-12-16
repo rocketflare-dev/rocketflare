@@ -1,9 +1,10 @@
 /**
  * Public probes, mounted at `/api` (kept under `/api/` so they never collide with an
- * SPA route). `/health` = liveness (config + version), `/ready` = readiness (SELECT 1 through
+ * SPA route). `/health` = liveness (config, version and the build the Worker runs), `/ready` = readiness (SELECT 1 through
  * the request's DB handle; 503 envelope when the database is unreachable).
  */
 import type { Branding } from '@rocketflare/kit-contracts/branding'
+import { workerBuildId } from '@rocketflare/kit-core/http/middleware/app-build'
 import { createRouter } from '@rocketflare/kit-core/http/router'
 import { sql } from 'drizzle-orm'
 
@@ -18,7 +19,13 @@ healthRouter.get('/health', c => {
     logoUrl: cfg.APP_LOGO_URL,
     faviconUrl: cfg.APP_FAVICON_URL,
   }
-  return c.json({ status: 'ok', version: cfg.RELEASE_VERSION, env: cfg.APP_ENV, ...branding })
+  return c.json({
+    status: 'ok',
+    version: cfg.RELEASE_VERSION,
+    env: cfg.APP_ENV,
+    build: workerBuildId(),
+    ...branding,
+  })
 })
 
 healthRouter.get('/ready', async c => {

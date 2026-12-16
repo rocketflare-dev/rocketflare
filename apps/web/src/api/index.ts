@@ -16,6 +16,7 @@ import {
   isApiPath,
 } from '@rocketflare/kit-core/http/api-prefixes'
 import { type MountedRouter, mountRouter } from '@rocketflare/kit-core/http/lazy-router'
+import { appBuildHeader } from '@rocketflare/kit-core/http/middleware/app-build'
 import {
   authMiddleware,
   globalAdminMiddleware,
@@ -209,6 +210,9 @@ export function createApp(units: readonly AppUnit[]): Hono<AppEnv> {
   //    `waitUntil` after the handler. Streaming routes flush again before their stream closes.
   app.use('/api/*', tracerMiddleware)
   app.use('/mcp/*', tracerMiddleware)
+  // The build this Worker runs on every API answer (`X-App-Build`): a tab open across a deploy
+  //    sees the new build and reloads at its next navigation (CONCEPTS §7, "Deploy skew").
+  app.use('/api/*', appBuildHeader)
 
   // 11. Mounts — auth is applied PER MOUNT so the public surface is enumerable: health, /auth/*,
   //    /api/invite/:token (details; accept resolves the cookie itself), /api/identity/events

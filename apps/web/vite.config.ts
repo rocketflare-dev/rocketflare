@@ -8,6 +8,7 @@ import { devAliases, readPluginDevs } from '@rocketflare/kit-tools/plugins/plugi
 import { packageBoundaryPlugin } from '@rocketflare/kit-tools/repository/source-roots'
 import { devAllowedHosts, devHost, devPort } from '@rocketflare/kit-tools/setup/dev-ports'
 import {
+  buildIdentity,
   CLIENT_OUT_DIR,
   devWatchIgnored,
   serveHostPublic,
@@ -66,6 +67,10 @@ export default defineConfig(({ command }) => ({
     // What an installed plugin's own build wrote under dist/ui (a `dev.processes` watcher).
     servePluginBuilds({ webDir }),
     pageIdentityPlugin(),
+    // One id per build, in the Worker (the `X-App-Build` header, `/api/health`'s `build`) and in
+    // `index.html`: a tab left open across a deploy sees the new build and reloads into it rather
+    // than failing on a chunk the deploy removed (CONCEPTS §7, "Deploy skew"). `dev` under `vite`.
+    buildIdentity({ webDir }),
     // The build's report for `packages/kit-tools/bin/check-ui-bundle.mjs`, with this app's start-up budget: what a
     // first visit (the sign-in page, or Home) may load before anything lazy, in files and in gzip
     // bytes of the app's and the kit's JavaScript (an installed plugin's share and its own chunk

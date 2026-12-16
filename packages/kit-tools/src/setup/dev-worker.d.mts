@@ -52,3 +52,15 @@ export function hostPublicFiles(
   deny?: readonly string[]
 ): { files: string[]; skipped: string[]; symlinks: string[] }
 export function serveHostPublic(options: { webDir: string }): Plugin
+export const BUILD_ID_DEFINE: '__RF_BUILD_ID__'
+export const BUILD_ID_META: 'rf-build'
+export const DEV_BUILD_ID: 'dev'
+export function buildId(options: {
+  webDir: string
+  env?: Record<string, string | undefined>
+  now?: Date
+}): string
+export function buildIdentity(options: {
+  webDir: string
+  env?: Record<string, string | undefined>
+}): Plugin
