@@ -75,6 +75,7 @@ describe('the registered bindings', () => {
     expectTypeOf<ToolCtx['env']>().toEqualTypeOf<Before>()
     expectTypeOf<AgentCtx['env']>().toEqualTypeOf<Before>()
     // A plugin's hooks receive the same `env`.
+    expectTypeOf<Parameters<NonNullable<Hooks['onTenantDeleting']>>[2]>().toEqualTypeOf<Before>()
     expectTypeOf<Parameters<NonNullable<Hooks['onTenantDeleted']>>[2]>().toEqualTypeOf<Before>()
     expectTypeOf<
       Parameters<NonNullable<Hooks['onTenantStatusChanged']>>[3]

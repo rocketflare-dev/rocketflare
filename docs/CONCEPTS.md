@@ -273,6 +273,22 @@ suites on vitest 4, §9 — never part of the gate).
 - **Deleting a tenant has two halves.** The `tenantRef()` FK cascade removes everything in
   Postgres; the **`tenant.purge`** job (§5) removes the R2 prefix and runs each plugin's
   `onTenantDeleted`. The queue binding is checked *before* the `DELETE`.
+- **A unit is asked before the delete** (`onTenantDeleting`, §16). Both delete routes
+  (`DELETE /api/tenant`, `DELETE /api/admin/tenants/:id`) await every unit's hook, plugins and app
+  domains alike, with the organisation's rows still there (`runTenantDeletingHooks`,
+  `packages/kit-core/src/units/unit-hooks.ts`, called by `deleteTenant` after the queue check). Two
+  outcomes stop the delete, and they are different. A hook that **returns a refusal**
+  (`{ refuse: reason }`) is a domain rule: 409 `tenant_deletion_refused` with the unit's reason,
+  from both routes, and no override reaches it. A hook that **throws or outlives 10 s** is a fault:
+  409 `tenant_deletion_hook_failed` naming the unit (never its error text). A global admin may
+  send `force: true` on the admin route (the dialog offers "Delete anyway") to skip the units that
+  failed; the owner's route has no force. In every stopped case nothing is deleted and nothing is
+  queued. Known gaps: a hook that timed out is abandoned, not cancelled, so it may still be
+  running; nothing locks the organisation's rows between the hooks and the delete; a forced delete
+  is recorded only in the Worker's log (the admin, the skipped units), because `audit_events` goes
+  with the organisation; and `deleteTenantConfirmed`, `deleteCurrentTenant` and
+  `deleteTenantAsAdmin` take `units` as optional, so a caller that omits it asks no unit (the
+  kit's routes pass `unitsOf(c)`).
 - **Groups and visibility (D29).** Tenants declare group types → groups → members;
   `AuthContext.groups` is resolved with the membership (a Bearer key uses its **creator's** groups, looked up on
   every request). A restrictable resource has an explicit `visibility` column (`tenant | groups`)
@@ -5043,6 +5059,17 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   for a block, `actorUserId` for a provider's sync; a global admin's `support` row ending is
   `member_removed` too), for a per-person grant that must end with it;
   and `onTenantSuspended(db, tenantId, ctx)` after the status write (a throw fails the suspension).
+  One hook is asked BEFORE its operation: `onTenantDeleting(db, tenant, env)`, awaited by both
+  delete routes before the cascade (`runTenantDeletingHooks`, from `deleteTenant`), unit by unit
+  in list order, with the tenant's rows intact — to export or archive the unit's records, or clean
+  up what the cascade will not reach and `onTenantDeleted` could no longer find (rows keyed by
+  something other than the tenant id). Returning `{ refuse: reason }` (`TenantDeletionRefusal`)
+  refuses the delete on purpose (409 `tenant_deletion_refused`); a throw or a hook slower than
+  `TENANT_DELETING_HOOK_TIMEOUT_MS` (10 s) blocks it (409 `tenant_deletion_hook_failed`) unless a
+  global admin forces it, which skips the failed units only. The run stops at the first unit that
+  objects, so a later unit may still stop a delete an earlier one prepared for: the hook is
+  idempotent, and anything that cannot be taken back (telling an outside system the organisation
+  is gone) belongs in `onTenantDeleted` (§1, "A unit is asked before the delete").
 - **Traps measured, now rules**: registries a plugin composes into are FUNCTIONS, not consts
   (module-evaluation order); a value a plugin needs moves to a leaf module; browser-read registries
   are separate files from composing ones; plugins declare `relations()` for their own tables only
@@ -5195,7 +5222,9 @@ releases are not signed.
 
 **Known gaps:** `leaveSupportAs`, `setGlobalAdminAs` and `endSupportMemberships` take `units`
 as optional, and a caller that omits it runs no unit's `onMembershipEnded` for the `support` rows
-it ends (the kit's routes and the IdP sync pass it); no
+it ends (the kit's routes and the IdP sync pass it); the tenant delete services take `units` as
+optional the same way, so a caller that omits it asks no unit's `onTenantDeleting` (the kit's
+routes pass it), and a timed-out `onTenantDeleting` is abandoned, not cancelled; no
 sandbox, review or signing; no rename migrations (expand/contract only); no
 cross-plugin FK tooling or `many()` onto core tables; `grants` is additive by convention only;
 provisioning never deletes resources and never creates an Email Routing rule; `d1`/`vectorize`/`analytics_engine` bindings are refused;

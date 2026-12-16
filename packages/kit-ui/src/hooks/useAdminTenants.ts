@@ -7,8 +7,9 @@ import type {
   SetTenantExternalOrgRequest,
   SuspendTenantRequest,
 } from '@rocketflare/kit-contracts/admin'
+import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
-import type { TenantStatus } from '@rocketflare/kit-contracts/org/tenants'
+import type { AdminDeleteTenantRequest, TenantStatus } from '@rocketflare/kit-contracts/org/tenants'
 import {
   deleteAdminTenantRoute,
   enterSupportRoute,
@@ -25,6 +26,8 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
+import { useRef } from 'react'
+import { ApiError } from '../api/api-client'
 import { cleanFilters, queryKeys } from '../api/query-keys'
 import { callRoute } from '../api/route-call'
 import { navigateTo } from '../navigation/navigation'
@@ -76,13 +79,26 @@ export function useSuspendTenant(id: string) {
   })
 }
 
+/**
+ * Delete the organisation, its slug typed back. When the last attempt failed because a unit's
+ * `onTenantDeleting` threw or timed out (409 `tenant_deletion_hook_failed`), `hookFailure` is that
+ * error and the next `mutate` sends `force: true`, skipping the failed units; a refusal
+ * (`tenant_deletion_refused`) is never forced. `reset()` clears it.
+ */
 export function useAdminDeleteTenant(id: string) {
   const queryClient = useQueryClient()
-  return useMutation({
+  const force = useRef(false)
+  const mutation = useMutation({
     mutationFn: (confirm: string): Promise<unknown> =>
       callRoute(
         deleteAdminTenantRoute,
-        { params: { id }, body: { confirm } },
+        {
+          params: { id },
+          body: {
+            confirm,
+            ...(force.current && { force: true }),
+          } satisfies AdminDeleteTenantRequest,
+        },
         { showErrorToast: true }
       ),
     onSuccess: async () => {
@@ -90,6 +106,13 @@ export function useAdminDeleteTenant(id: string) {
       navigateTo('/admin/tenants', { replace: true })
     },
   })
+  const hookFailure =
+    mutation.error instanceof ApiError &&
+    mutation.error.code === ERROR_CODES.tenantDeletionHookFailed
+      ? mutation.error
+      : null
+  force.current = hookFailure !== null
+  return { ...mutation, hookFailure }
 }
 
 export function useSetTenantExternalOrg(id: string) {

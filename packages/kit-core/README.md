@@ -219,7 +219,10 @@ assert nothing and stay `(db, tenantId, …)` for other callers.
   runs and the MCP connections without importing them.
 - **Deleting a tenant**: `deleteTenant` (`org/tenants.ts`) proves the queue binding
   (`requireJobsQueue`) before the `DELETE` (a deployment that cannot purge must fail while the
-  tenant still exists), then enqueues `tenant.purge` with the id and slug
+  tenant still exists), then, given the units, awaits every unit's `onTenantDeleting`
+  (`runTenantDeletingHooks`, `units/unit-hooks.ts`: 10 s each, a refusal 409
+  `tenant_deletion_refused`, a throw or timeout 409 `tenant_deletion_hook_failed` unless a global
+  admin's `force`), then deletes and enqueues `tenant.purge` with the id and slug
   (`org/tenant-purge.ts`, `src/jobs/README.md`).
 
 **Realtime** (`realtime/internal/realtime.ts`). The only caller of the hub: `nudge(realtime,

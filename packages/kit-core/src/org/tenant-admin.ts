@@ -32,11 +32,12 @@ import type {
   UpdateTenantRequest,
 } from '@rocketflare/kit-contracts/org/tenants'
 import type { KitContractsSlice } from '@rocketflare/kit-contracts/registry/contracts'
+import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
 import { recordActivityAs } from '../activity/activity'
 import type { CoreConfig } from '../config'
 import { isIdpManaged } from '../config'
 import type { KitDatabase } from '../db/client'
-import { BadRequestError, ConflictError, ForbiddenError } from '../http/errors'
+import { ConflictError, ForbiddenError } from '../http/errors'
 import { holdsIn, isOwnerLevel } from '../http/middleware/internal/permissions'
 import { operationLock } from '../http/middleware/rate-limit'
 import type { Defer } from '../http/route-helpers'
@@ -48,6 +49,7 @@ import {
 } from '../identity/api-keys/internal/api-key-session'
 import { updateSelectedTenant } from '../identity/sessions/internal/sessions'
 import type { ValidatedJobs } from '../jobs/internal/producer'
+import type { Logger } from '../observability/logger'
 import { assertCan } from '../permissions/internal/assert-can'
 import type { Locks } from '../platform/types'
 import type { Realtime } from '../realtime/internal/realtime'
@@ -55,7 +57,7 @@ import type { CoreUnit } from '../units/units'
 import { createTenantForUser } from './internal/tenant-creation'
 import { requireMultiTenant } from './tenancy'
 import {
-  deleteTenant,
+  confirmAndDeleteTenant,
   getTenant,
   getTenantSettings,
   tenantCreationRefusal,
@@ -147,13 +149,25 @@ export interface TenantDeleteEffects {
   /** `platform.locks`; `null` (no lock store bound) = the delete simply runs. */
   locks: Locks | null
   realtime: Realtime
+  /**
+   * The app's units (`unitsOf(c)`): each one's `onTenantDeleting` runs before the cascade, with
+   * the rows intact, and may stop the delete (409 `tenant_deletion_refused` or
+   * `tenant_deletion_hook_failed`). Omitted, no unit is asked: pass it from every route.
+   */
+  units?: readonly CoreUnit[]
+  /** The bindings each `onTenantDeleting` is handed (`c.env`); required with `units`. */
+  env?: RegisteredBindings
+  /** Where a failed `onTenantDeleting` is logged. */
+  logger?: Pick<Logger, 'warn'>
 }
 
 /**
- * Delete a tenant once its slug is typed back: 400 `confirmation_mismatch` otherwise, then the
- * cascade and `tenant.purge` under the `tenant:delete:<id>` lock (409 `operation_in_progress` for a
- * second caller; released on every path). Returns the tenant as it was. Who may call it is the
- * caller's check — {@link deleteCurrentTenant} for an owner, the admin console for a global admin.
+ * Delete a tenant once its slug is typed back: 400 `confirmation_mismatch` otherwise, then every
+ * unit's `onTenantDeleting` (when `effects.units` is given), the cascade and `tenant.purge`, all
+ * under the `tenant:delete:<id>` lock (409 `operation_in_progress` for a second caller; released
+ * on every path). Returns the tenant as it was. Who may call it is the caller's check —
+ * {@link deleteCurrentTenant} for an owner, the admin console for a global admin (the only one
+ * that may force past a failed hook).
  */
 export async function deleteTenantConfirmed(
   db: KitDatabase,
@@ -161,17 +175,9 @@ export async function deleteTenantConfirmed(
   confirm: string,
   effects: TenantDeleteEffects
 ): Promise<TenantDto> {
-  const tenant = await getTenant(db, tenantId)
-  if (confirm !== tenant.slug) {
-    throw new BadRequestError(
-      'Type the organisation slug to confirm deletion',
-      'confirmation_mismatch'
-    )
-  }
-  await operationLock(effects.locks, `tenant:delete:${tenantId}`, () =>
-    deleteTenant(db, tenantId, effects.jobs, effects.realtime)
-  )
-  return tenant
+  const { jobs, locks, realtime, units, env, logger } = effects
+  const deps = { jobs, locks, realtime, units, env, logger }
+  return (await confirmAndDeleteTenant(db, tenantId, confirm, deps)).tenant
 }
 
 /**

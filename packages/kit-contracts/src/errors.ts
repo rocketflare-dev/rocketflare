@@ -149,6 +149,16 @@ export const ERROR_CODES = {
    * (`POST /api/tenants`); the app's own code and access-request approval still do.
    */
   tenantCreationAdminOnly: 'tenant_creation_admin_only',
+  /**
+   * 409: a unit's `onTenantDeleting` refused the organisation's deletion on purpose (a domain rule,
+   * `details.unit` names it, `error` is its reason). No override reaches it, `force` included.
+   */
+  tenantDeletionRefused: 'tenant_deletion_refused',
+  /**
+   * 409: a unit's `onTenantDeleting` threw or outlived its time (`details.unit` names it; its error
+   * text is never shown). A global admin's delete may `force` past it; the owner's may not.
+   */
+  tenantDeletionHookFailed: 'tenant_deletion_hook_failed',
   /** 409: another tenant is already linked to that OIDC issuer org (`tenants.external_org_id`). */
   externalOrgTaken: 'external_org_taken',
   /**

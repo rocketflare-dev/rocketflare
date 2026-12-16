@@ -258,6 +258,10 @@ function DeleteTenantPanel({
   const [open, setOpen] = useState(false)
   const [confirm, setConfirm] = useState('')
   const matches = confirm.trim() === slug
+  const close = () => {
+    setOpen(false)
+    remove.reset()
+  }
 
   return (
     <SectionPanel
@@ -276,14 +280,14 @@ function DeleteTenantPanel({
       </div>
       <Modal
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={close}
         title={`Delete ${name}?`}
         actions={
           <>
             <button
               type="button"
               className="btn btn-sm"
-              onClick={() => setOpen(false)}
+              onClick={close}
               disabled={remove.isPending}
             >
               Cancel
@@ -296,6 +300,8 @@ function DeleteTenantPanel({
             >
               {remove.isPending ? (
                 <span className="loading loading-spinner loading-xs" />
+              ) : remove.hookFailure ? (
+                'Delete anyway'
               ) : (
                 'Delete forever'
               )}
@@ -311,6 +317,15 @@ function DeleteTenantPanel({
               ' It is linked to an identity provider org: the next sign-in with that org creates a new organisation unless you link another one to it.'}
           </span>
         </div>
+        {remove.hookFailure && (
+          <div className="alert alert-error text-sm mb-4" role="alert">
+            <ExclamationTriangleIcon className="w-5 h-5 shrink-0" />
+            <span>
+              {remove.hookFailure.message} Deleting anyway skips that step, so what it would have
+              exported or cleaned up is lost.
+            </span>
+          </div>
+        )}
         <label htmlFor="admin-delete-confirm" className="label text-sm">
           Type <code className="font-mono">{slug}</code> to confirm
         </label>

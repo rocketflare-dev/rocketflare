@@ -263,31 +263,31 @@ export function bindingTypes() {
   return `${header(WORKER_TYPES)}${text.slice(0, end)}`
 }
 
-/** A scratch copy's name beside `rel`, its extension kept (Biome parses `.tsx` as JSX). */
-const scratchName = rel => rel.replace(/(\.[a-z]+)$/, '.kit-app-tmp$1')
-
-/** Format `files` (repo-relative → text) as the repository's Biome does, in a scratch tree. */
+/**
+ * Format `files` (repo-relative → text) as the repository's Biome does, in one Biome run over a
+ * scratch tree OUTSIDE the checkout: the files at their repo-relative paths and a copy of
+ * `biome.json`, so every path-keyed rule applies as it would in place. Nothing is written into
+ * the tree: scratch copies beside the real files once showed up in a concurrent test's
+ * `git status` and in `kit:verify`'s package file list. (One run per file on stdin keeps them out
+ * too, but took 24 s against 1 s.)
+ */
 function formatted(files) {
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'kit-app-'))
   try {
-    const at = rel => path.join(ROOT, rel)
     const tmp = rel => path.join(scratch, rel)
+    fs.copyFileSync(path.join(ROOT, 'biome.json'), tmp('biome.json'))
     for (const [rel, text] of Object.entries(files)) {
       fs.mkdirSync(path.dirname(tmp(rel)), { recursive: true })
       fs.writeFileSync(tmp(rel), text)
     }
     // The generated binding types are left as generated, as the kit's own (Biome skips both).
     const ts = Object.keys(files).filter(f => /\.tsx?$/.test(f) && !f.endsWith(WORKER_TYPES_NAME))
-    // Biome reads the repository's configuration; the scratch copies sit beside their real place.
-    for (const rel of ts) {
-      fs.mkdirSync(path.dirname(at(rel)), { recursive: true })
-      fs.copyFileSync(tmp(rel), at(scratchName(rel)))
-    }
     try {
+      // The repository's own Biome binary, run in the scratch tree (no git there: no VCS ignore).
       execFileSync(
-        'pnpm',
-        ['exec', 'biome', 'check', '--write', '--no-errors-on-unmatched', ...ts.map(scratchName)],
-        { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] }
+        path.join(ROOT, 'node_modules/.bin/biome'),
+        ['check', '--write', '--no-errors-on-unmatched', '--vcs-enabled=false', ...ts],
+        { cwd: scratch, stdio: ['ignore', 'pipe', 'pipe'] }
       )
     } catch (error) {
       const err = /** @type {{ stdout?: Buffer, stderr?: Buffer }} */ (error)
@@ -297,16 +297,11 @@ function formatted(files) {
     }
     const out = {}
     for (const [rel, text] of Object.entries(files)) {
-      if (ts.includes(rel)) {
-        out[rel] = fs.readFileSync(at(scratchName(rel)), 'utf8')
-        fs.rmSync(at(scratchName(rel)))
-      } else out[rel] = text
+      out[rel] = ts.includes(rel) ? fs.readFileSync(tmp(rel), 'utf8') : text
     }
     return out
   } finally {
     fs.rmSync(scratch, { recursive: true, force: true })
-    for (const rel of Object.keys(files))
-      fs.rmSync(path.join(ROOT, scratchName(rel)), { force: true })
   }
 }
 

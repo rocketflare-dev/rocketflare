@@ -451,7 +451,13 @@ describe('deleting an organisation', () => {
     expect(await exists(t.id)).toBe(false)
     expect(kv.store.size).toBe(0)
     expect(logger.info).toHaveBeenCalledWith(
-      { tenantId: t.id, tenantSlug: t.slug, adminUserId: admin.user.id },
+      {
+        tenantId: t.id,
+        tenantSlug: t.slug,
+        adminUserId: admin.user.id,
+        forced: false,
+        skippedUnits: [],
+      },
       'organisation deleted by a global admin'
     )
   })

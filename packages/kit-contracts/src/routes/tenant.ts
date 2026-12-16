@@ -44,6 +44,16 @@ export const deleteTenantRoute = defineRoute({
   errors: [
     { status: 403, code: 'forbidden', when: 'the caller is not the owner' },
     MULTI_TENANT_ONLY,
+    {
+      status: 409,
+      code: 'tenant_deletion_refused',
+      when: "a unit's onTenantDeleting refused the deletion",
+    },
+    {
+      status: 409,
+      code: 'tenant_deletion_hook_failed',
+      when: "a unit's onTenantDeleting threw or timed out (only a global admin may force it)",
+    },
   ],
 })
 

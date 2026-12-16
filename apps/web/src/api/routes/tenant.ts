@@ -13,6 +13,7 @@ import {
   updateTenantRequestSchema,
 } from '@rocketflare/kit-contracts/org/tenants'
 import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
+import { unitsOf } from '@rocketflare/kit-core/http/middleware/units'
 import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
 import { createRouter } from '@rocketflare/kit-core/http/router'
 import { validate } from '@rocketflare/kit-core/http/validate'
@@ -38,15 +39,18 @@ tenantRouter.patch('/', validate('json', updateTenantRequestSchema), async c => 
 })
 
 tenantRouter.delete('/', validate('json', deleteTenantRequestSchema), async c => {
-  const { db, tenantId, cfg, auth, realtime } = withAuthAndDb(c)
+  const { db, tenantId, cfg, auth, logger, realtime } = withAuthAndDb(c)
   const deps = {
     db,
     cfg,
     tenantId,
     auth,
     realtime,
+    logger,
     jobs: platformOf(c).jobs,
     locks: platformOf(c).locks,
+    units: unitsOf(c),
+    env: c.env,
   }
   await deleteCurrentTenant(deps, c.req.valid('json').confirm)
   return c.body(null, 204)

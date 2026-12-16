@@ -12,7 +12,7 @@ import {
   uploadRoutes,
 } from '@rocketflare/kit-testkit/fixtures/upload-routes'
 import { IDS, jsonResponse, makeSession } from '@rocketflare/kit-testkit/integration'
-import { act } from '@testing-library/react'
+import { act, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { useCreateAccessRequest } from '../../src/hooks/useAccessRequests'
 import { activityQueryOptions } from '../../src/hooks/useActivity'
@@ -647,5 +647,45 @@ describe('route pins: admin', () => {
     const { result } = pinHook(() => useContracts())
     await runQueryFn(featureFlagsQueryOptions(result.current)).catch(() => undefined)
     expect(await sentPins(sent)).toEqual(['GET /api/admin/feature-flags'])
+  })
+})
+
+describe('admin delete: a failed onTenantDeleting hook', () => {
+  const conflict = (code: string) =>
+    jsonResponse({ error: 'stopped', statusCode: 409, code, details: { unit: 'u' } }, 409)
+
+  it('after tenant_deletion_hook_failed, the next delete forces; reset() clears it', async () => {
+    let answers = [conflict('tenant_deletion_hook_failed'), new Response(null, { status: 204 })]
+    const sent = recordRequests(() => answers.shift() ?? new Response(null, { status: 204 }))
+    const { result } = pinHook(() => useAdminDeleteTenant(TENANT))
+    await mutate(result.current, 'acme')
+    await waitFor(() =>
+      expect(result.current.hookFailure?.code).toBe('tenant_deletion_hook_failed')
+    )
+    await mutate(result.current, 'acme')
+    expect(await sentPins(sent, 2)).toEqual([
+      `DELETE /api/admin/tenants/${TENANT} {"confirm":"acme"}`,
+      `DELETE /api/admin/tenants/${TENANT} {"confirm":"acme","force":true}`,
+    ])
+
+    answers = [conflict('tenant_deletion_hook_failed')]
+    const again = pinHook(() => useAdminDeleteTenant(TENANT))
+    await mutate(again.result.current, 'acme')
+    await waitFor(() => expect(again.result.current.hookFailure).not.toBeNull())
+    act(() => again.result.current.reset())
+    await waitFor(() => expect(again.result.current.hookFailure).toBeNull())
+  })
+
+  it('a refusal is never forced', async () => {
+    const sent = recordRequests(() => conflict('tenant_deletion_refused'))
+    const { result } = pinHook(() => useAdminDeleteTenant(TENANT))
+    await mutate(result.current, 'acme')
+    await waitFor(() => expect(result.current.error).not.toBeNull())
+    expect(result.current.hookFailure).toBeNull()
+    await mutate(result.current, 'acme')
+    expect(await sentPins(sent, 2)).toEqual([
+      `DELETE /api/admin/tenants/${TENANT} {"confirm":"acme"}`,
+      `DELETE /api/admin/tenants/${TENANT} {"confirm":"acme"}`,
+    ])
   })
 })
