@@ -14,6 +14,8 @@ manual: false
 - A step's condition may end `; done: <glob> <regex>`: once the tree the upgrade leaves matches, the step is done by the upgrade ("in place after the merge", `by: 'present'` in `report.json`), not a `porting-note` item.
 - An `absent <glob> <regex>` step needs no `done:`: its own glob and regex are its done test, so a step that adds what the app lacked is done once a clean merge added it (1.8.0's `appBuildHeader` and `fsync=off` steps among them).
 - `@rocketflare/kit-sdk/ui-kit` exports `UpdateBanner` and `useAppStale` (kit-ui's `components/shell/UpdateBanner` and `api/app-version`), so a domain or plugin that renders its own shell in place of `Layout` reaches them through a declared entry.
+- The upgrade's plan writes the tiers files (`apps/*/tsconfig*.json` includes, Biome's skip list) in the form `test-tiers --write` writes after the apply: the app's own plugin packages keep their test includes and a package folder the app removed is not skipped, so the run no longer writes a form and then undoes it.
+- `test-tiers --write` lists a file under "rewrote" only when its text changes.
 
 ## How to apply
 

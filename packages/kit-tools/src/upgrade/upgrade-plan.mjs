@@ -1482,19 +1482,33 @@ function planRunsCode(plan, seen) {
  * The tiers files as the upgrade leaves them must name the packages the app owns and skip the
  * rest, the target's new packages included. A file the plan replaced was rendered that way; a file
  * the app kept gets only the tool's entries rewritten, as `test-tiers --write` would.
+ *
+ * The form is the one `test-tiers --write` writes after the apply, so the run never writes one it
+ * then undoes: the target's kit packages the app will hold (a folder it has, or one the plan
+ * writes; not an example package the app removed), its installed plugin packages, and the app's
+ * own plugin packages, read from the app (the release has none of them).
  */
 function planTiersForm(plan, { root, target, kitManifest, pluginIds = [] }) {
   let tiers
   try {
-    tiers = testTiers(target.dir, { manifest: kitManifest, env: {}, plugins: pluginIds })
+    const kit = testTiers(target.dir, { manifest: kitManifest, env: {}, plugins: pluginIds })
+    const app = testTiers(root, { manifest: kitManifest, env: {}, plugins: pluginIds })
+    const writtenPackages = new Set(
+      plan.writes
+        .filter(w => w.kind !== 'delete')
+        .map(w => w.path.match(/^packages\/([^/]+)\//)?.[1])
+        .filter(Boolean)
+    )
+    const held = id => writtenPackages.has(id) || existsSync(path.join(root, PACKAGES_DIR, id))
+    tiers = { ...kit, packages: kit.packages.filter(held), own: app.own }
   } catch {
     return []
   }
-  // A kit package's tests are in the release; an installed plugin package's in the app.
+  // A kit package's tests are in the release; an installed or the app's own plugin package's in
+  // the app.
+  const inApp = new Set([...pluginIds, ...tiers.own])
   const hasTests = (id, kind) =>
-    existsSync(
-      path.join(pluginIds.includes(id) ? root : target.dir, PACKAGES_DIR, id, 'tests', kind)
-    )
+    existsSync(path.join(inApp.has(id) ? root : target.dir, PACKAGES_DIR, id, 'tests', kind))
   const edited = []
   for (const rel of TIERS_FILES) {
     const planned = plan.writes.find(w => w.path === rel)

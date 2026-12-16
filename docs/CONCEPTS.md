@@ -3837,7 +3837,10 @@ into place), then runs, stopping at the first failure: `pnpm install`; the scaff
 files it replaced or added formatted by the release's Biome as the install left it (a merged file
 is left as merged); the generators (`plugin-api-doc`, `unit-doors`, `pnpm types`); `drizzle-kit generate
 --name kit-<version>`, with no terminal: a question it would ask is an item, and each statement of
-the new migration that is not plainly additive is an item; and `test-tiers --write`. While a
+the new migration that is not plainly additive is an item; and `test-tiers --write` (the plan
+already wrote the tiers files in the form it writes, the app's own plugin packages and the
+packages it holds read from the app, so it finds nothing to change; it names a file as rewritten
+only when the file's text changes). While a
 file it wrote holds conflict markers, the commands that parse the sources (`plugin-api-doc`,
 `unit-doors`, `drizzle-kit generate`) are deferred, not failed: the rest run, a
 `commands-deferred` item and the report name them to run once the markers are gone, and the exit
