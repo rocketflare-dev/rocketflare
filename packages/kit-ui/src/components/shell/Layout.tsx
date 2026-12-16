@@ -86,7 +86,7 @@ function TopBarBrand({ beside, sideNav }: { beside: BrandBesideHeaderStart; side
 
 /**
  * Drawer shell: left `SideNav`, sticky top bar, `<main>` behind its own ErrorBoundary (a page
- * crash keeps the chrome; navigating resets it), with `UpdateBanner` above the page once a newer
+ * crash keeps the chrome; navigating resets it), with `UpdateBanner` above the top bar once a newer
  * build is serving. Mounted ONCE under `/*` — see App.tsx.
  *
  * Below `lg` the side nav is a drawer that opens under the top bar: the menu button toggles it
@@ -158,8 +158,6 @@ export default function Layout({
     <main
       className={workspace ? 'flex min-h-0 flex-1 flex-col overflow-clip' : 'flex-1 p-4 md:p-8'}
     >
-      {/* A newer build is serving: offered here, above whatever the page shows. */}
-      <UpdateBanner className={workspace ? 'rounded-none' : 'mb-4'} />
       <ErrorBoundary resetKeys={[pathname]}>{children}</ErrorBoundary>
     </main>
   )
@@ -170,6 +168,8 @@ export default function Layout({
         className={`app-canvas flex flex-col ${height}`}
         data-brand-beside={brandBesideHeaderStart}
       >
+        {/* A newer build is serving: a thin bar above the top bar. */}
+        <UpdateBanner />
         {header}
         {main}
       </div>
@@ -191,6 +191,8 @@ export default function Layout({
       />
 
       <div className={`drawer-content flex flex-col ${height}`}>
+        {/* A newer build is serving: a thin bar above the top bar. */}
+        <UpdateBanner />
         {header}
         {main}
       </div>

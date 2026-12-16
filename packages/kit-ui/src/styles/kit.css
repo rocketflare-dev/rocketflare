@@ -664,3 +664,20 @@ tr a:focus-visible::after {
     animation: activity-arrive 900ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
   }
 }
+
+/* The update bar's icon (`UpdateBanner`): one full turn, then a rest, every 4 s, so the bar asks
+   for a glance without spinning like a loader. Off entirely under reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes update-nudge {
+    0% {
+      transform: rotate(0deg);
+    }
+    20%,
+    100% {
+      transform: rotate(360deg);
+    }
+  }
+  .update-nudge {
+    animation: update-nudge 4s cubic-bezier(0.45, 0, 0.2, 1) infinite;
+  }
+}

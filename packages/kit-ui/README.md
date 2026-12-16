@@ -172,7 +172,7 @@ the notifications page. `settings-path.ts`: `settingsTabPath(id)`.
   beside it; its brand row is the brand's `NavBrand` when it has one, else `LogoMark` and the
   name), `UserMenu` (the assembly's `userMenu` links after Notifications), the realtime trio
   (`WebSocketProvider`, `WebSocketStatus`, `ConnectionBanner`), `UpdateBanner` (a newer build is
-  serving: `Layout` shows it above the page), `ErrorBoundary` (a chunk a deploy removed reloads
+  serving: `Layout` shows it as a thin bar above the top bar), `ErrorBoundary` (a chunk a deploy removed reloads
   once, then says a new version is available), `BrandFavicon`,
   `EnvironmentBadge` and `ThemeToggle`, which steps through the app's themes (`useThemes()`:
   `createKitUi({ themes })`, else `KIT_THEMES` in `kit-ui.tsx`).

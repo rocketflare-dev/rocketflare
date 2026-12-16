@@ -1740,8 +1740,8 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   alone moves no chunk's hash). kit-ui's `api/app-version.ts` compares: `api-client` reads the
   header on every answer, and `/api/health` is asked when the realtime socket closes for a deploy
   and when the tab comes back into view (at most every 30 s). A newer build marks the tab stale:
-  `Layout` shows `UpdateBanner` ("A new version is available", Reload) and `NavigationBridge`
-  turns the next in-app navigation into a full page load. A chunk that will not load (Vite's
+  `Layout` shows `UpdateBanner` (a thin bar in the brand colour above the top bar: "An update to
+  the app is ready" and a Refresh button) and `NavigationBridge` turns the next in-app navigation into a full page load. A chunk that will not load (Vite's
   `vite:preloadError`, or the error a lazy import throws) reloads the page once; a second within
   10 s (a session-storage guard) does not, and the `ErrorBoundary` says a new version of the app
   is available, with a Reload button, in place of "Something went wrong".

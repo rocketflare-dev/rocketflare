@@ -189,8 +189,8 @@ describe('UpdateBanner', () => {
     render(<UpdateBanner />)
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
     act(() => noteServerBuild(NEWER))
-    expect(screen.getByRole('status')).toHaveTextContent('A new version is available.')
-    expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('An update to the app is ready.')
+    expect(screen.getByRole('button', { name: 'Refresh now' })).toBeInTheDocument()
   })
 })
 
