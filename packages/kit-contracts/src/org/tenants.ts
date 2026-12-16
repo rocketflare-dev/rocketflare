@@ -122,6 +122,15 @@ export const deleteTenantRequestSchema = z.object({
   confirm: z.string().trim().min(1),
 })
 
+/**
+ * `DELETE /api/admin/tenants/:id`: the slug retyped, and `force` — skip every unit whose
+ * `onTenantDeleting` failed (threw or timed out). It never overrides a unit's refusal.
+ */
+export const adminDeleteTenantRequestSchema = deleteTenantRequestSchema.extend({
+  force: z.boolean().optional(),
+})
+export type AdminDeleteTenantRequest = z.infer<typeof adminDeleteTenantRequestSchema>
+
 // ---- Members ------------------------------------------------------------------------------
 
 /**

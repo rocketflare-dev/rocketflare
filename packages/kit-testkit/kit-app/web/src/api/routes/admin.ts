@@ -24,7 +24,10 @@ import {
   accessRequestListQuerySchema,
   decideAccessRequestSchemaFor,
 } from '@rocketflare/kit-contracts/identity/access-requests'
-import { deleteTenantRequestSchema, type TenantRole } from '@rocketflare/kit-contracts/org/tenants'
+import {
+  adminDeleteTenantRequestSchema,
+  type TenantRole,
+} from '@rocketflare/kit-contracts/org/tenants'
 import {
   clearTenantOverrideAs,
   decideAccessRequestAs,
@@ -116,11 +119,12 @@ adminRouter.put(
   }
 )
 
-adminRouter.delete('/tenants/:id', validate('json', deleteTenantRequestSchema), async c => {
+adminRouter.delete('/tenants/:id', validate('json', adminDeleteTenantRequestSchema), async c => {
   const { db, cfg, logger, auth, realtime } = withAuth(c)
   const { jobs, locks } = platformOf(c)
-  const deps = { db, cfg, logger, auth, realtime, jobs, locks }
-  await deleteTenantAsAdmin(deps, c.req.param('id'), c.req.valid('json').confirm)
+  const deps = { db, cfg, logger, auth, realtime, jobs, locks, units: unitsOf(c), env: c.env }
+  const { confirm, force } = c.req.valid('json')
+  await deleteTenantAsAdmin(deps, c.req.param('id'), confirm, force)
   return c.body(null, 204)
 })
 

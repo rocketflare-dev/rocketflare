@@ -24,7 +24,7 @@ import {
   decideAccessRequestSchemaFor,
 } from '../identity/access-requests'
 import { sessionResponseSchema } from '../identity/auth'
-import { deleteTenantRequestSchema } from '../org/tenants'
+import { adminDeleteTenantRequestSchema } from '../org/tenants'
 import { paginatedResponse } from '../pagination'
 import type { KitContractsSlice } from '../registry/contracts'
 import {
@@ -105,16 +105,33 @@ export const suspendTenantRoute = defineRoute({
   errors: [GLOBAL_ADMIN_ONLY, NO_SUCH_TENANT],
 })
 
-/** `DELETE /api/admin/tenants/:id` → 204, confirmed with its slug. */
+/**
+ * `DELETE /api/admin/tenants/:id` → 204, confirmed with its slug. A unit's `onTenantDeleting` may
+ * stop it: a refusal is final; a failed hook is skipped when the body says `force: true`.
+ */
 export const deleteAdminTenantRoute = defineRoute({
   id: 'admin.delete-tenant',
   method: 'DELETE',
   path: '/api/admin/tenants/:id',
   auth: 'session',
-  body: deleteTenantRequestSchema,
+  body: adminDeleteTenantRequestSchema,
   response: null,
   status: [204],
-  errors: [GLOBAL_ADMIN_ONLY, NO_SUCH_TENANT, MULTI_TENANT_ONLY],
+  errors: [
+    GLOBAL_ADMIN_ONLY,
+    NO_SUCH_TENANT,
+    MULTI_TENANT_ONLY,
+    {
+      status: 409,
+      code: 'tenant_deletion_refused',
+      when: "a unit's onTenantDeleting refused the deletion; force does not reach it",
+    },
+    {
+      status: 409,
+      code: 'tenant_deletion_hook_failed',
+      when: "a unit's onTenantDeleting threw or timed out, and force was not set",
+    },
+  ],
 })
 
 /** `PUT /api/admin/tenants/:id/external-org`: bind it to an identity provider's organisation. */

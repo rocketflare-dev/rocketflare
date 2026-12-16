@@ -310,6 +310,13 @@ Paths below are under `apps/web/src/`; the reference plugin's engine is
   support, losing global admin) runs it too, as `member_removed`. `onTenantSuspended` runs after the status write,
   before every `onTenantStatusChanged`; a throw fails the suspension. For a per-person grant or
   open work that must end WITH the operation, never at a later sweep.
+- **`onTenantDeleting(db, tenant, env)` is asked BEFORE the cascade, and it can stop the
+  delete.** Both delete routes await it with the tenant's rows still there, in list order, 10 s
+  each: export or archive the unit's rows, or clean up what the cascade will not reach. Return
+  `{ refuse: '<reason>' }` to refuse on purpose (409 `tenant_deletion_refused`, your reason shown,
+  no override); a throw or a timeout blocks the delete (409 `tenant_deletion_hook_failed`) until a
+  global admin forces past it. Idempotent, and a later unit may still stop the delete: nothing
+  irreversible outside Postgres here, that is `onTenantDeleted`'s job.
 - **`onTenantDeleted` is for state the FK cascade cannot reach** (its tables are already gone): run
   from `tenant.purge` with the tenant id and `env`. **DO state is purgeable only because instance
   names are DERIVED** — declare a FINITE key set derived from the tenant id and loop it

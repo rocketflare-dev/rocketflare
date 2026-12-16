@@ -311,7 +311,7 @@
     "kit-ui/./hooks/useAdminTenants#AdminTenantsFilters": { "kind": "interface", "tier": "public", "hash": "1e84f93a7d59", "refs": ["TenantStatus"] },
     "kit-ui/./hooks/useAdminTenants#adminTenantQueryOptions": { "kind": "function", "tier": "public", "hash": "9a901951d359", "refs": ["RegisteredRole","TenantStatus"] },
     "kit-ui/./hooks/useAdminTenants#adminTenantsQueryOptions": { "kind": "function", "tier": "public", "hash": "a5765ae949f2", "refs": ["AdminTenantsFilters","TenantStatus"] },
-    "kit-ui/./hooks/useAdminTenants#useAdminDeleteTenant": { "kind": "function", "tier": "public", "hash": "8717f0b10b4d", "refs": [] },
+    "kit-ui/./hooks/useAdminTenants#useAdminDeleteTenant": { "kind": "function", "tier": "public", "hash": "76bb5b394958", "refs": ["ApiError"] },
     "kit-ui/./hooks/useAdminTenants#useAdminTenant": { "kind": "function", "tier": "public", "hash": "ce1f7ffebd64", "refs": ["RegisteredRole","TenantStatus"] },
     "kit-ui/./hooks/useAdminTenants#useAdminTenants": { "kind": "function", "tier": "public", "hash": "855e273b1548", "refs": ["AdminTenantsFilters","TenantStatus"] },
     "kit-ui/./hooks/useAdminTenants#useEnterSupport": { "kind": "function", "tier": "public", "hash": "e96dc3a0b6c5", "refs": [] },

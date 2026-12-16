@@ -76,7 +76,16 @@ export interface MembershipEnded {
 }
 
 /**
- * What a unit does when something happens to an organisation or a person, in two kinds.
+ * A unit's deliberate "this organisation is not deleted", returned from `onTenantDeleting`: the
+ * delete answers 409 `tenant_deletion_refused` with `refuse` as its message. A domain rule, not a
+ * fault, so no override reaches it.
+ */
+export interface TenantDeletionRefusal {
+  readonly refuse: string
+}
+
+/**
+ * What a unit does when something happens to an organisation or a person, in three kinds.
  *
  * **Best-effort, after the fact** — `onTenantCreated`, `onTenantDeleted`, `onTenantStatusChanged`,
  * `onUnitToggled`: run after the change has committed, unit by unit in list order, each in its
@@ -89,6 +98,14 @@ export interface MembershipEnded {
  * kit's units first), and a throw fails the operation: `onMembershipEnded` inside the caller's
  * transaction (a throw rolls it back), `onTenantSuspended` after the status write and before the
  * activity row and every `onTenantStatusChanged`.
+ *
+ * **Asked before** — `onTenantDeleting`: awaited by both delete routes before the cascade, with the
+ * organisation's rows still there, unit by unit in list order, each under a time limit
+ * (`TENANT_DELETING_HOOK_TIMEOUT_MS`). The run stops at the first unit that objects: a
+ * {@link TenantDeletionRefusal} is 409 `tenant_deletion_refused`, final; a throw or a timeout is 409
+ * `tenant_deletion_hook_failed`, which a global admin's forced delete skips. A later unit may still
+ * stop a delete an earlier one prepared for, so the hook is idempotent and does nothing that cannot
+ * be taken back (that is `onTenantDeleted`'s).
  */
 export interface UnitHooks {
   onTenantCreated?(
@@ -98,6 +115,12 @@ export interface UnitHooks {
     features: readonly string[],
     host: TenantCreatedContext
   ): Promise<void>
+  onTenantDeleting?(
+    db: Database,
+    tenant: Tenant,
+    env: RegisteredBindings
+    // biome-ignore lint/suspicious/noConfusingVoidType: a hook with nothing to refuse returns nothing
+  ): Promise<TenantDeletionRefusal | void>
   onTenantDeleted?(db: Database, tenantId: string, env: RegisteredBindings): Promise<void>
   onTenantStatusChanged?(
     db: Database,

@@ -55,7 +55,7 @@ import { buildSessionResponse } from '../identity/admission'
 import type { ValidatedJobs } from '../jobs/internal/producer'
 import type { Logger } from '../observability/logger'
 import { requireMultiTenant } from '../org/tenancy'
-import { deleteTenantConfirmed } from '../org/tenant-admin'
+import { confirmAndDeleteTenant } from '../org/tenants'
 import { requireUuid } from '../permissions/internal/assert-can'
 import type { Locks, Platform } from '../platform/types'
 import { nudge, type Realtime, realtimeEvent } from '../realtime/internal/realtime'
@@ -219,10 +219,12 @@ export async function setTenantExternalOrgAs(
 }
 
 /**
- * Delete an organisation as its owner could (`DELETE /tenants/:id`): the slug typed back, the
- * cascade and `tenant.purge` under the `tenant:delete:<id>` lock. For a tenant no owner can reach
- * (one IdP-managed tenancy created) this is the only way to remove it. Its activity log goes with
- * it, so the deletion is logged here instead.
+ * Delete an organisation as its owner could (`DELETE /tenants/:id`): the slug typed back, every
+ * unit's `onTenantDeleting` (when `deps.units` is given), the cascade and `tenant.purge` under the
+ * `tenant:delete:<id>` lock. For a tenant no owner can reach (one IdP-managed tenancy created)
+ * this is the only way to remove it. `force` skips each unit whose hook threw or timed out, never
+ * one that refused. Its activity log goes with it, so the deletion (forced or not, and the units
+ * skipped) is logged here instead.
  */
 export async function deleteTenantAsAdmin(
   deps: AdminConsoleConfigScope & {
@@ -230,17 +232,31 @@ export async function deleteTenantAsAdmin(
     jobs: ValidatedJobs | undefined | null
     locks: Locks | null
     realtime: Realtime
+    /** The app's units (`unitsOf(c)`): their `onTenantDeleting` hooks. Omitted, none is asked. */
+    units?: readonly CoreUnit[]
+    /** The bindings each `onTenantDeleting` is handed (`c.env`); required with `units`. */
+    env?: RegisteredBindings
   },
   tenantId: string | undefined,
-  confirm: string
+  confirm: string,
+  force?: boolean
 ): Promise<void> {
-  const { db, cfg, logger, auth } = deps
+  const { db, cfg, logger, auth, jobs, locks, realtime, units, env } = deps
   assertGlobalAdmin(auth)
   requireMultiTenant(cfg)
   const id = requireUuid(tenantId, 'id')
-  const tenant = await deleteTenantConfirmed(db, id, confirm, deps)
+  const forced = force === true
+  const { tenant, skippedUnits } = await confirmAndDeleteTenant(db, id, confirm, {
+    jobs,
+    locks,
+    realtime,
+    units,
+    env,
+    logger,
+    force: forced,
+  })
   logger.info(
-    { tenantId: id, tenantSlug: tenant.slug, adminUserId: auth.user.id },
+    { tenantId: id, tenantSlug: tenant.slug, adminUserId: auth.user.id, forced, skippedUnits },
     'organisation deleted by a global admin'
   )
 }

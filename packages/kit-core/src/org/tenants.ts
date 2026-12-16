@@ -16,15 +16,21 @@ import type {
   Tenant as TenantDto,
   UpdateTenantRequest,
 } from '@rocketflare/kit-contracts/org/tenants'
+import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
 import { and, eq } from 'drizzle-orm'
 import type { CoreConfig } from '../config'
 import { isIdpManaged } from '../config'
 import type { KitDatabase } from '../db/client'
-import { ConflictError, ForbiddenError, NotFoundError } from '../http/errors'
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../http/errors'
+import { operationLock } from '../http/middleware/rate-limit'
 import type { AuthContext } from '../http/types'
 import { enqueueJob, requireJobsQueue, type ValidatedJobs } from '../jobs/internal/producer'
+import type { Logger } from '../observability/logger'
+import type { Locks } from '../platform/types'
 import { nudge, type Realtime, realtimeEvent } from '../realtime/internal/realtime'
 import { tenantSettings, tenants, tenantUserSettings } from '../schema'
+import { runTenantDeletingHooks } from '../units/unit-hooks'
+import type { CoreUnit } from '../units/units'
 
 /**
  * Why this person may not create an organisation themselves, or null when they may. The ONE rule
@@ -108,25 +114,52 @@ export async function updateTenant(
   return toTenantDto(row)
 }
 
+/** What {@link deleteTenant} needs besides the database and the tenant's id. */
+export interface DeleteTenantDeps {
+  readonly jobs: ValidatedJobs | undefined | null
+  readonly realtime?: Realtime
+  /**
+   * The app's units: each one's `onTenantDeleting` runs before the cascade and may stop it.
+   * Omitted, no hook runs (a caller with no unit list: a script); every route passes `unitsOf(c)`.
+   */
+  readonly units?: readonly CoreUnit[]
+  /** The bindings each `onTenantDeleting` is handed; required with `units`. */
+  readonly env?: RegisteredBindings
+  readonly logger?: Pick<Logger, 'warn'>
+  /** A global admin's override: skip a unit whose hook failed. Never a refusal. */
+  readonly force?: boolean
+}
+
 /**
  * Cascades through every `tenantRef` FK — one statement removes the organisation's world INSIDE
  * Postgres — then enqueues `tenant.purge` for everything outside it (R2 objects, a plugin's own
  * out-of-database state). The cascade alone would leave a deleted tenant's uploads in the
  * bucket for ever.
  *
- * Two orderings are load-bearing. The queue binding is proved BEFORE the delete, because the purge
+ * Three orderings are load-bearing. The queue binding is proved BEFORE anything, because the purge
  * is the only thing that can ever reach a deleted tenant's state and a misconfigured deployment
- * must fail while the tenant is still there to describe. And the message is sent AFTER the row is
- * gone, carrying the slug the row will no longer be able to supply, so nothing is purged for an
- * organisation that still exists.
+ * must fail while the tenant is still there to describe. Every unit's `onTenantDeleting` runs next,
+ * against the intact rows, and may stop the delete (`runTenantDeletingHooks`). And the message is
+ * sent AFTER the row is gone, carrying the slug the row will no longer be able to supply, so
+ * nothing is purged for an organisation that still exists. Answers the units a forced delete
+ * skipped.
  */
 export async function deleteTenant(
   db: KitDatabase,
   tenantId: string,
-  jobs: ValidatedJobs | undefined | null,
-  realtime?: Realtime
-): Promise<void> {
-  const queue = requireJobsQueue(jobs)
+  deps: DeleteTenantDeps
+): Promise<{ skippedUnits: string[] }> {
+  const queue = requireJobsQueue(deps.jobs)
+  let skippedUnits: string[] = []
+  if (deps.units) {
+    if (!deps.env) throw new Error('deleteTenant: `env` is required with `units`')
+    const tenant = await db.query.tenants.findFirst({ where: eq(tenants.id, tenantId) })
+    if (!tenant) throw new NotFoundError('Organisation not found')
+    ;({ skippedUnits } = await runTenantDeletingHooks(db, tenant, deps.units, deps.env, {
+      force: deps.force,
+      logger: deps.logger,
+    }))
+  }
   const [row] = await db
     .delete(tenants)
     .where(eq(tenants.id, tenantId))
@@ -137,7 +170,33 @@ export async function deleteTenant(
     payload: { tenantId, tenantSlug: row.slug },
   })
   // Members still connected refetch the session and land on /select-tenant.
-  nudge(realtime, realtimeEvent('tenant.changed', tenantId, { id: tenantId }))
+  nudge(deps.realtime, realtimeEvent('tenant.changed', tenantId, { id: tenantId }))
+  return { skippedUnits }
+}
+
+/**
+ * Delete a tenant once its slug is typed back: 400 `confirmation_mismatch` otherwise, then
+ * {@link deleteTenant} under the `tenant:delete:<id>` lock (409 `operation_in_progress` for a
+ * second caller; released on every path). Answers the tenant as it was and the units a forced
+ * delete skipped. Who may call it is the caller's check.
+ */
+export async function confirmAndDeleteTenant(
+  db: KitDatabase,
+  tenantId: string,
+  confirm: string,
+  deps: DeleteTenantDeps & { readonly locks: Locks | null }
+): Promise<{ tenant: TenantDto; skippedUnits: string[] }> {
+  const tenant = await getTenant(db, tenantId)
+  if (confirm !== tenant.slug) {
+    throw new BadRequestError(
+      'Type the organisation slug to confirm deletion',
+      'confirmation_mismatch'
+    )
+  }
+  const { skippedUnits } = await operationLock(deps.locks, `tenant:delete:${tenantId}`, () =>
+    deleteTenant(db, tenantId, deps)
+  )
+  return { tenant, skippedUnits }
 }
 
 function toSettingsDto(row: typeof tenantSettings.$inferSelect): TenantSettingsDto {

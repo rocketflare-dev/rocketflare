@@ -49,7 +49,11 @@ import type { RoleGrant } from '@rocketflare/kit-core/permissions/internal/abili
 import type { VisibilityResource } from '@rocketflare/kit-core/permissions/internal/access'
 import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access-sql'
 import type { Tenant } from '@rocketflare/kit-core/schema'
-import type { MembershipEnded, TenantSuspendedContext } from '@rocketflare/kit-core/units/units'
+import type {
+  MembershipEnded,
+  TenantDeletionRefusal,
+  TenantSuspendedContext,
+} from '@rocketflare/kit-core/units/units'
 import type { AgentForm } from '@rocketflare/kit-ui/components/agents/forms/types'
 import type {
   ChatCards,
@@ -89,7 +93,11 @@ export type {
   PublicOutsideMount,
   UnitOutsideMount,
 } from '@rocketflare/kit-core/http/outside-mounts'
-export type { MembershipEnded, TenantSuspendedContext } from '@rocketflare/kit-core/units/units'
+export type {
+  MembershipEnded,
+  TenantDeletionRefusal,
+  TenantSuspendedContext,
+} from '@rocketflare/kit-core/units/units'
 // The UI slot types are kit-ui's, declared where the code that renders them reads them (the header
 // item, Home card and link and settings tab in `plugin-slots.ts`, the nav group in the nav model),
 // so rendering them names no plugin type.
@@ -352,6 +360,31 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
        */
       host: Pick<PluginContext, 'units'>
     ) => Promise<void>
+    /**
+     * The organisation is ABOUT to be deleted, and its rows are all still there. Awaited by both
+     * delete routes (`DELETE /api/tenant`, `DELETE /api/admin/tenants/:id`) before the cascade,
+     * unit by unit in list order, each under 10 s (`TENANT_DELETING_HOOK_TIMEOUT_MS`): export or
+     * archive the unit's records, or clean up what the cascade will not reach and
+     * `onTenantDeleted` could no longer find (state keyed by something other than the tenant id).
+     *
+     * Return `{ refuse: reason }` to refuse on purpose (a rule such as "this organisation is
+     * closed, never deleted"): 409 `tenant_deletion_refused` with the reason, from both routes,
+     * and no override reaches it. A throw or a timeout is a fault: 409
+     * `tenant_deletion_hook_failed` naming the unit (never its error text), which a global admin
+     * may force past; the owner's route cannot. In either case nothing is deleted or queued.
+     *
+     * The run stops at the first unit that objects, so a later unit may still stop a delete this
+     * hook prepared for: keep it idempotent, and leave anything that cannot be taken back
+     * (telling an outside system the organisation is gone) to `onTenantDeleted`. A hook that
+     * timed out is abandoned, not cancelled, and nothing locks the rows between the hooks and
+     * the delete.
+     */
+    onTenantDeleting?: (
+      db: Database,
+      tenant: Tenant,
+      env: RegisteredBindings
+      // biome-ignore lint/suspicious/noConfusingVoidType: a hook with nothing to refuse returns nothing
+    ) => Promise<TenantDeletionRefusal | void>
     /**
      * A tenant has been deleted: drop whatever of its state lives OUTSIDE Postgres. Run from the
      * `tenant.purge` job, per plugin, each in its own try/catch — post-commit, idempotent and
