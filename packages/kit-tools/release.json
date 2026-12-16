@@ -1139,7 +1139,7 @@
     "kit-sdk": {
       "name": "@rocketflare/kit-sdk",
       "version": "1.8.0",
-      "digest": "3416fe3cd2ce3ce7ab30abf6970b5876d2f62066c7611c43edbf38806d83c4d3",
+      "digest": "21b9aed64376cb7d5a0e6f01dcc87a2692f6543ed594f873dd45bd7ea49402b2",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1182,7 +1182,7 @@
         "src/secrets.ts": "37ca52b6ca2241f2271e21f674bc68def0a25f003ebf4049e578f1176f32ec96",
         "src/storage.ts": "4f1e9e51263ba17d903dff479dc1340854da06e8097131f586119e4e059e63b1",
         "src/types.ts": "44867931716e9387b21a6ee08b10e10e54113cc622bd6f57f054fd9a14613430",
-        "src/ui-kit.ts": "84c0853fca23e6862b8ce729520413a448966466921ee7a8026e743f565409b3",
+        "src/ui-kit.ts": "85e1bbe6d2fd66ee527d36658c02204e2f7aa37c54f823a0e902045a3700764a",
         "src/ui-wiring.ts": "c246323bd640b840a597888247329285a2577c809d6538df6165a4daa588f576",
         "src/units.ts": "06f64e669bb082966a311d72f0f3a0c01392c8ec337cc3ad4d8dfdd718e004c3",
         "src/upload-targets.ts": "7bc520ec7988b857a54bc2519ef032cf18feac1dbce3f90f1584522d8c85440d",
