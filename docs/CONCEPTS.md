@@ -1775,7 +1775,9 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   the app is ready" and a Refresh button) and `NavigationBridge` turns the next in-app navigation into a full page load. A chunk that will not load (Vite's
   `vite:preloadError`, or the error a lazy import throws) reloads the page once; a second within
   10 s (a session-storage guard) does not, and the `ErrorBoundary` says a new version of the app
-  is available, with a Reload button, in place of "Something went wrong".
+  is available, with a Reload button, in place of "Something went wrong". A domain or plugin that
+  renders its own shell in place of `Layout` mounts `UpdateBanner` above its top bar, or reads
+  `useAppStale()`: both from `@rocketflare/kit-sdk/ui-kit`.
 
 **Known gaps:** a stale tab reloads only where it could not go on (a missing chunk) or at a
 navigation, never on a timer, so what someone has typed is not lost by surprise; a form left open

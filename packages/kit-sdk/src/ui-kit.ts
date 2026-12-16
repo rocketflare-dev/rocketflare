@@ -114,6 +114,14 @@ export {
  */
 export { LoadingIndicator } from '@rocketflare/kit-ui/components/shell/LoadingIndicator'
 /**
+ * The new-version bar the kit's `Layout` shows above its top bar once a newer build is serving
+ * (`docs/CONCEPTS.md` §7, "Deploy skew"), and the flag it reads. For a domain or plugin that
+ * renders a shell of its own in place of `Layout`: mount `UpdateBanner` above its top bar, or read
+ * `useAppStale()` to say it its own way.
+ */
+export { useAppStale } from '@rocketflare/kit-ui/api/app-version'
+export { UpdateBanner } from '@rocketflare/kit-ui/components/shell/UpdateBanner'
+/**
  * The core sidebar, for a plugin's own nav TEST.
  *
  * It is here rather than in `./ui-wiring` because it RENDERS — the wiring half must stay weightless,
