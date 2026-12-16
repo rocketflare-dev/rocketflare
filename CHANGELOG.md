@@ -7,6 +7,11 @@ copy of the kit forward without recreating anything its owner deleted.
 If you are running a copy: `pnpm kit:upgrade` tells you which of these you are missing. The 0.x
 notes are on the [`0.52` branch](https://github.com/rocketflare-dev/rocketflare/tree/0.52/docs/upgrades).
 
+## 1.8.0 — 2026-12-16
+
+A tab open across a deploy reloads into the new build instead of breaking, a plugin or domain can refuse or prepare for an organisation's deletion (`onTenantDeleting`), `TENANT_CREATION=admin_only` keeps organisation creation to global admins, and tests hold up on a busy machine.
+[Porting note](docs/upgrades/1.8.0.md).
+
 ## 1.7.0 — 2026-12-15
 
 The kit's documents now describe the upgrade as it works since 1.6 and invite an app to send a kit bug or a missing seam back to the kit as an issue or a pull request. An app that never provisions an environment names it in `kit-checks.ts`, `cloudflareDatabase` passes a tracing vendor's `instrument` through, and four tools a replanted copy met read what a copy holds rather than what the kit assumed. The UI bundle ceilings (start-up and view sizes) only ever warn now, in the kit repository as in an app, and the warning names the measure, the ceiling and each file that loads.
