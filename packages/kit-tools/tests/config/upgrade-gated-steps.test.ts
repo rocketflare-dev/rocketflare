@@ -55,6 +55,12 @@ describe('the grammar', () => {
       kind: 'edited',
       resolve: 'take-kit',
     })
+    expect(parseCondition('edited a/b.ts; done: apps/**/*.ts units: unitsOf\\(c\\)')).toMatchObject(
+      {
+        kind: 'edited',
+        done: { glob: 'apps/**/*.ts', regex: 'units: unitsOf\\(c\\)' },
+      }
+    )
   })
 
   it('refuses what it cannot read', () => {
@@ -465,5 +471,71 @@ describe('resolve: take-kit', () => {
     expect(r.plan.takeKit).toEqual([])
     expect(copy.read('packages/kit-alpha/src/alpha.ts')).toBe(theirs)
     expect(existsSync(path.join(copy.root, '.upgrade/1.0.1/released-edits'))).toBe(false)
+  })
+})
+
+/**
+ * A step whose change a clean merge carried into the app's edited file: its done test (a `done:`
+ * clause, or an `absent` condition's own) reads the tree the upgrade leaves.
+ */
+describe('a step done by a clean merge', () => {
+  const many = (n: number) =>
+    Array.from({ length: n }, (_, i) => `export const m${i + 1} = ${i + 1}\n`).join('')
+
+  it('a clean merge that carries the step in: done by the upgrade, not an item', () => {
+    const { kit, copy } = scene({ 'apps/web/src/many.ts': many(20) })
+    copy.write('apps/web/src/many.ts', many(20).replace('m1 = 1', 'm1 = 100'))
+    copy.commit('the app')
+    kit.release('1.0.1', {
+      'apps/web/src/many.ts': `${many(20)}export const header = appBuildHeader\n`,
+      'docs/upgrades/1.0.1.md': note(
+        [
+          // absent: its own glob and regex tell the change is in.
+          '- In `apps/web/src/many.ts`, add `appBuildHeader`. <!-- applies: absent apps/web/src/many.ts appBuildHeader -->',
+          // edited, with a done test the merge satisfies.
+          '- Add the header to `apps/web/src/many.ts`. <!-- applies: edited apps/web/src/many.ts; done: apps/web/src/many.ts header = appBuildHeader -->',
+          // edited, with a done test the merge does not satisfy: still the person's.
+          '- Pass `force` in `apps/web/src/many.ts`. <!-- applies: edited apps/web/src/many.ts; done: apps/web/src/many.ts force -->',
+          // edited and no done test: a merged file keeps it an item, as before.
+          '- Move `m1` out of `apps/web/src/many.ts`. <!-- applies: edited apps/web/src/many.ts -->',
+        ].join('\n')
+      ),
+    })
+    const r = upgrade(copy, ['--to', '1.0.1', '--apply'])
+    expect(r.exitCode, r.out).toBe(0)
+    expect(r.plan.scaffold.merged.map((m: { path: string }) => m.path)).toEqual([
+      'apps/web/src/many.ts',
+    ])
+    expect(copy.read('apps/web/src/many.ts')).toContain('m1 = 100')
+    expect(copy.read('apps/web/src/many.ts')).toContain('header = appBuildHeader')
+    const steps = stepsOf(r) as (Step & { by?: string })[]
+    expect(steps.map(s => [s.state, s.by])).toEqual([
+      ['done', 'present'],
+      ['done', 'present'],
+      ['todo', undefined],
+      ['todo', undefined],
+    ])
+    expect(portingItems(r)).toHaveLength(2)
+    expect(r.plan.porting.done).toBe(2)
+    expect(readFileSync(r.report?.md ?? '', 'utf8')).toContain('(in place after the merge)')
+  })
+
+  it('a merge that does not carry the step in (a suggestion): the step stays an item', () => {
+    const { kit, copy } = scene({ 'apps/web/src/many.ts': many(20) })
+    // The app's edit and the release's touch the same line: no clean merge, the app's file kept.
+    copy.write('apps/web/src/many.ts', many(20).replace('m20 = 20', 'm20 = 200'))
+    copy.commit('the app')
+    kit.release('1.0.1', {
+      'apps/web/src/many.ts': many(20).replace('m20 = 20', 'm20 = appBuildHeader'),
+      'docs/upgrades/1.0.1.md': note(
+        '- In `apps/web/src/many.ts`, use `appBuildHeader`. <!-- applies: absent apps/web/src/many.ts appBuildHeader -->'
+      ),
+    })
+    const r = upgrade(copy, ['--to', '1.0.1', '--apply'])
+    expect(r.exitCode, r.out).toBe(0)
+    expect(r.plan.scaffold.merged).toEqual([])
+    expect(copy.read('apps/web/src/many.ts')).not.toContain('appBuildHeader')
+    expect(stepsOf(r).map(s => s.state)).toEqual(['todo'])
+    expect(portingItems(r)).toHaveLength(1)
   })
 })

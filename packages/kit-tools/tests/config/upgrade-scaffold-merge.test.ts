@@ -6,9 +6,10 @@
  * marker and offers the kit's change as a suggestion (`suggestions/<path>.{diff,conflict}`, item
  * `scaffold-suggestion`). A file the app owns is never written. Local git only.
  */
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { testTiers, writtenFormEdits } from '../../src/gate/test-tiers.mjs'
 import { type Copy, type Kit, kitRepo, renamedCopy } from './fixtures/upgrade-kit'
 import { upgrade } from './fixtures/upgrade-run'
 
@@ -267,6 +268,52 @@ describe('a tiers file', () => {
     expect(after.files.includes).toEqual(
       expect.arrayContaining(['**/*.ts', '!packages/kit-alpha', '!packages/kit-gamma'])
     )
+  })
+})
+
+describe('the tiers files the upgrade leaves', () => {
+  it("an app's own plugin package: its includes stay, no form written that the tool would undo", () => {
+    const TSCONFIG = 'apps/web/tsconfig.json'
+    const { copy } = scene(
+      {
+        'biome.json': json({ files: { includes: ['**/*.ts'] } }),
+        [TSCONFIG]: json({ include: ['src/**/*'] }),
+      },
+      c => {
+        // The app's own plugin package (no release, no installed surface), its tests named in
+        // the web tsconfig by the tool.
+        c.write('packages/plugin-mine/package.json', json({ name: '@acme-desk/plugin-mine' }))
+        c.write('packages/plugin-mine/tests/config/mine.test.ts', 'export {}\n')
+        const tiers = testTiers(c.root, { manifest: { app: {} }, env: {} })
+        for (const e of writtenFormEdits(c.root, tiers)) c.write(e.file, e.text)
+      },
+      k => ({ 'apps/web/src/home.ts': `${k.read('apps/web/src/home.ts')}export const x = 1\n` })
+    )
+    const before = { tsconfig: copy.read(TSCONFIG), biome: copy.read('biome.json') }
+    expect(before.tsconfig).toContain('packages/plugin-mine/tests/config/**/*')
+    const r = upgrade(copy, ['--to', '1.0.1', '--apply'])
+    expect(r.exitCode, r.out).toBe(0)
+    expect(paths(r.plan.regenerated)).toEqual([])
+    expect(copy.read(TSCONFIG)).toBe(before.tsconfig)
+    expect(copy.read('biome.json')).toBe(before.biome)
+  })
+
+  it('a package folder the app removed: Biome is not made to skip it', () => {
+    const { copy } = scene(
+      { 'biome.json': json({ files: { includes: ['**/*.ts'] } }) },
+      c => {
+        rmSync(path.join(c.root, 'packages/kit-beta'), { recursive: true, force: true })
+        const tiers = testTiers(c.root, { manifest: { app: {} }, env: {} })
+        for (const e of writtenFormEdits(c.root, tiers)) c.write(e.file, e.text)
+      },
+      k => ({ 'apps/web/src/home.ts': `${k.read('apps/web/src/home.ts')}export const x = 1\n` })
+    )
+    const before = copy.read('biome.json')
+    expect(before).not.toContain('!packages/kit-beta')
+    const r = upgrade(copy, ['--to', '1.0.1', '--apply'])
+    expect(r.exitCode, r.out).toBe(0)
+    expect(paths(r.plan.regenerated)).toEqual([])
+    expect(copy.read('biome.json')).toBe(before)
   })
 })
 

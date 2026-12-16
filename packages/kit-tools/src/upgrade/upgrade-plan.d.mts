@@ -44,8 +44,11 @@ export interface NoteStep {
   warning?: string
   /** The file the upgrade took whole for it (`resolve: take-kit`). */
   takeKit?: string
-  /** `edit`: an anchored edit (`anchored-edits.mjs`) the upgrade made did it. */
-  by?: 'edit'
+  /**
+   * `edit`: an anchored edit (`anchored-edits.mjs`) the upgrade made did it; `present`: its done
+   * test (`doneTest`) matched the tree the upgrade leaves (a clean merge carried the change in).
+   */
+  by?: 'edit' | 'present'
   /** A step an anchored edit could not make: each file whose lines differ, and why. */
   left?: string[]
 }
@@ -295,7 +298,9 @@ export function takenPaths(plan: {
 export function noteSteps(
   howToApply: string,
   taken: (rel: string) => boolean | TakenState,
-  evaluate?: (condition: import('./step-conditions.mjs').StepCondition) => boolean
+  evaluate?: (condition: import('./step-conditions.mjs').StepCondition) => boolean,
+  /** True when a file under `glob` matches `regex` in the tree the upgrade leaves. */
+  present?: (glob: string, regex: string) => boolean
 ): NoteStep[]
 export function portingSummary(notes: UpgradePlan['notes']): PortingSummary
 export function ownCodeFiles(root: string): string[]

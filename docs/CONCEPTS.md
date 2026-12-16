@@ -1775,7 +1775,9 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   the app is ready" and a Refresh button) and `NavigationBridge` turns the next in-app navigation into a full page load. A chunk that will not load (Vite's
   `vite:preloadError`, or the error a lazy import throws) reloads the page once; a second within
   10 s (a session-storage guard) does not, and the `ErrorBoundary` says a new version of the app
-  is available, with a Reload button, in place of "Something went wrong".
+  is available, with a Reload button, in place of "Something went wrong". A domain or plugin that
+  renders its own shell in place of `Layout` mounts `UpdateBanner` above its top bar, or reads
+  `useAppStale()`: both from `@rocketflare/kit-sdk/ui-kit`.
 
 **Known gaps:** a stale tab reloads only where it could not go on (a missing chunk) or at a
 navigation, never on a timer, so what someone has typed is not lost by surprise; a form left open
@@ -3822,7 +3824,10 @@ scaffold; `absent` is true when no file under the glob matches. A false conditio
 release"; a step with no condition, or one the upgrader cannot read (with a warning), is an item
 for every app. A step is done by the upgrade only where every file it names was written whole as
 the kit's (replaced, added, taken by `take-kit`); a merged file still carries the app's edit, so
-a step naming it, or gated `edited` on a file not written whole, stays an item.
+a step naming it, or gated `edited` on a file not written whole, stays an item, unless its done
+test matches the tree the upgrade leaves: `; done: <glob> <regex>` after the condition, or an
+`absent` condition's own glob and regex (the step adds what the app lacked). Then a clean merge
+carried the change in, and the step is done (`by: 'present'`, "in place after the merge").
 `edited <path>; resolve: take-kit` writes the release's file in place of the
 app's edit and saves the app's under `.upgrade/<version>/released-edits/`, listed under "Files
 taken from the kit".
@@ -3832,7 +3837,10 @@ into place), then runs, stopping at the first failure: `pnpm install`; the scaff
 files it replaced or added formatted by the release's Biome as the install left it (a merged file
 is left as merged); the generators (`plugin-api-doc`, `unit-doors`, `pnpm types`); `drizzle-kit generate
 --name kit-<version>`, with no terminal: a question it would ask is an item, and each statement of
-the new migration that is not plainly additive is an item; and `test-tiers --write`. While a
+the new migration that is not plainly additive is an item; and `test-tiers --write` (the plan
+already wrote the tiers files in the form it writes, the app's own plugin packages and the
+packages it holds read from the app, so it finds nothing to change; it names a file as rewritten
+only when the file's text changes). While a
 file it wrote holds conflict markers, the commands that parse the sources (`plugin-api-doc`,
 `unit-doors`, `drizzle-kit generate`) are deferred, not failed: the rest run, a
 `commands-deferred` item and the report name them to run once the markers are gone, and the exit

@@ -23,6 +23,12 @@
  * take the kit's file instead of merging the app's edit: the step's text is then what to do after
  * (the app's version is saved beside the report). The `;` is reserved for such clauses.
  *
+ * `; done: <glob> <regex>` (not with `info` or `take-kit`) says how to tell the step's change is
+ * in: once the files the upgrade leaves (its writes over the app's tree) hold a match under
+ * `<glob>`, the step is done by the upgrade, not an item. An `absent <glob> <regex>` step needs
+ * none: its own glob and regex are its `done` (the step adds what the app lacked), unless it
+ * names another.
+ *
  * A step with no comment keeps the upgrader's own reading of its prose. Pure: the parser has no
  * imports, so the release check, the fold and the upgrader read one grammar.
  */
@@ -42,6 +48,22 @@ export const CONDITION_KINDS = Object.freeze([
 ])
 export const RESOLUTIONS = Object.freeze(['take-kit'])
 
+/** `<glob> <regex>`, as `grep` and `absent` take them: `{ glob, regex }` or `{ error }`. */
+function globAndRegex(kind, rest) {
+  const m = rest.match(/^(\S+)\s+(.+)$/)
+  if (!m) return { error: `'${kind}' takes a glob, then a regular expression` }
+  const glob = m[1]
+  if (glob.startsWith('/') || glob.split('/').includes('..')) {
+    return { error: `${kind}: '${glob}' is not a relative glob` }
+  }
+  try {
+    new RegExp(m[2], 'm')
+  } catch (e) {
+    return { error: `${kind}: '${m[2]}' is not a regular expression (${e.message})` }
+  }
+  return { glob, regex: m[2] }
+}
+
 /** A repository path a condition may name: relative, no `..`, no space, no glob. */
 function pathProblem(p) {
   if (!p) return 'names no path'
@@ -54,7 +76,7 @@ function pathProblem(p) {
 
 /**
  * One condition's source (the text between `applies:` and `-->`) parsed:
- * `{ kind, source, path?, glob?, regex?, resolve? }`, or `{ error }`.
+ * `{ kind, source, path?, glob?, regex?, resolve?, done? }`, or `{ error }`.
  */
 export function parseCondition(source) {
   const text = source.trim()
@@ -74,23 +96,24 @@ export function parseCondition(source) {
     out.path = args[0]
   } else {
     // grep|absent <glob> <regex>: the regex is everything after the glob, spaces included.
-    const m = head.match(/^\S+\s+(\S+)\s+(.+)$/)
-    if (!m) return { error: `'${kind}' takes a glob, then a regular expression` }
-    const glob = m[1]
-    if (glob.startsWith('/') || glob.split('/').includes('..')) {
-      return { error: `${kind}: '${glob}' is not a relative glob` }
-    }
-    try {
-      new RegExp(m[2], 'm')
-    } catch (e) {
-      return { error: `${kind}: '${m[2]}' is not a regular expression (${e.message})` }
-    }
-    out.glob = glob
-    out.regex = m[2]
+    const g = globAndRegex(kind, head.slice(kind.length).trim())
+    if ('error' in g) return g
+    out.glob = g.glob
+    out.regex = g.regex
   }
   for (const clause of clauses) {
+    const d = clause.match(/^done:\s*([\s\S]*)$/)
+    if (d) {
+      if ('done' in out) return { error: 'done is given twice' }
+      if (kind === 'info') return { error: "'done' means nothing on an 'info' step" }
+      const g = globAndRegex('done', d[1].trim())
+      if ('error' in g) return g
+      out.done = g
+      continue
+    }
     const r = clause.match(/^resolve:\s*(\S+)$/)
-    if (!r) return { error: `'${clause}' is not a clause (resolve: take-kit)` }
+    if (!r)
+      return { error: `'${clause}' is not a clause (resolve: take-kit, done: <glob> <regex>)` }
     if (!RESOLUTIONS.includes(r[1])) return { error: `'resolve: ${r[1]}' is not a resolution` }
     if ('resolve' in out) return { error: 'resolve is given twice' }
     if (kind !== 'edited' || out.path.endsWith('/')) {
@@ -98,6 +121,7 @@ export function parseCondition(source) {
     }
     out.resolve = r[1]
   }
+  if (out.resolve && out.done) return { error: "'done' and 'resolve: take-kit' do not go together" }
   return out
 }
 
@@ -138,6 +162,18 @@ export function stepTexts(section) {
     }
   }
   return items.map(({ lines }) => lines.join('\n').trimEnd())
+}
+
+/**
+ * How to tell a step's change is in after the upgrade: its `done` clause, else an `absent`
+ * condition's own glob and regex (what the app lacked, which the step adds), else null. Never for
+ * a `take-kit` step: its text is what to carry back after the kit's file is taken.
+ */
+export function doneTest(condition) {
+  if (!condition || condition.resolve) return null
+  if (condition.done) return condition.done
+  if (condition.kind === 'absent') return { glob: condition.glob, regex: condition.regex }
+  return null
 }
 
 /** Every malformed condition of a "How to apply" section, as `step <n>: <why>` sentences. */

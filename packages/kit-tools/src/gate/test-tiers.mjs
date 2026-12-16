@@ -692,12 +692,13 @@ export function writtenFormEdits(root, tiers, options = {}) {
       TEST_INCLUDE,
       typecheckIncludes(root, program, tiers, options.hasTests)
     )
-    if (edit) out.push({ file: program.config, ...edit })
+    // Only a text that differs: `--write` says it rewrote a file only when the file changes.
+    if (edit && edit.text !== text) out.push({ file: program.config, ...edit })
   }
   const biome = read(BIOME_CONFIG)
   if (biome != null) {
     const edit = rewriteArray(biome, ['files', 'includes'], BIOME_SKIP, biomeSkips(tiers))
-    if (edit) out.push({ file: BIOME_CONFIG, ...edit })
+    if (edit && edit.text !== biome) out.push({ file: BIOME_CONFIG, ...edit })
   }
   return out
 }

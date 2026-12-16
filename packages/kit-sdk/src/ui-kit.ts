@@ -32,6 +32,11 @@ export {
   setUnauthorizedHandler,
 } from '@rocketflare/kit-ui/api/api-client'
 /**
+ * True once a newer build is serving than the one this tab runs (`docs/CONCEPTS.md` §7, "Deploy
+ * skew"): the flag `UpdateBanner` reads, for a shell that says it its own way.
+ */
+export { useAppStale } from '@rocketflare/kit-ui/api/app-version'
+/**
  * The UI half of the cross-unit registries (`UiPlugin.extensions`), mirroring `extensions(ctx,
  * key)` on the server: every unit's entries under a key, from the mounted app (the installed
  * plugins in barrel order, then the app's domains), unparsed: the unit owning the key narrows
@@ -123,6 +128,11 @@ export { LoadingIndicator } from '@rocketflare/kit-ui/components/shell/LoadingIn
  * it does is worthless.
  */
 export { default as SideNav } from '@rocketflare/kit-ui/components/shell/SideNav'
+/**
+ * The new-version bar the kit's `Layout` shows above its top bar once a newer build is serving.
+ * A domain or plugin that renders a shell of its own in place of `Layout` mounts it there.
+ */
+export { UpdateBanner } from '@rocketflare/kit-ui/components/shell/UpdateBanner'
 export {
   formatBytes,
   formatDate,
