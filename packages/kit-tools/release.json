@@ -1963,7 +1963,7 @@
     "kit-ui": {
       "name": "@rocketflare/kit-ui",
       "version": "1.7.0",
-      "digest": "09b735af4245eb0c5cd08fabacfb5aa6e2e1d27cd7ae57846994714165cf8242",
+      "digest": "e84c576dd7f57554a2193b1ba3969f2f99c58fb39751871ff2b1f875643372a0",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@heroicons/react": "2.2.0",
@@ -1986,7 +1986,7 @@
       },
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
-        "README.md": "41b2d8835b61580ff1bc2deea53131a1320c09a8c51b1f7e02717346a4e901c2",
+        "README.md": "31fb660be6524bd813260c8d2badfb639762135a1d43ea9a06c879c8becde6d8",
         "package.json": "0dbded4b9b1fc30f8491e1884b8e235dd74350b1bb84de3da68b665b1a17b6ff",
         "src/api/api-client.ts": "d89ce34df24ffb08e65c9e58b6db510c5816d73c0e95b85d47985f5f53077709",
         "src/api/app-version.ts": "e1ca9bc3c44e197925e356919a3916398e448bfcafc284cf49dd84404618a1db",
@@ -2187,7 +2187,7 @@
         "tests/config/schema-fields-nullable.test.ts": "a2a328cae40a7811be39ba88253be8f9dc2a5c17832cfb2c56d394c7a574fc00",
         "tests/ui/activity-words.test.ts": "6bbc23d2e01f04f8705d2b70d19fbee935afcdd812539e60137e028ca81297a3",
         "tests/ui/api-client.test.ts": "0ac49854900f6f2189fbecbd035c4036573f032eeaff2b5aa98e27ab99b7c55f",
-        "tests/ui/app-version.test.tsx": "5ab210c2c8090d7b7d18f6910ce476bddc39959bf0905cb596efbd829edca67a",
+        "tests/ui/app-version.test.tsx": "ee108e88115016596c0943afc53239b5f767ddbb37a69c2f21fb6e0dc9d3ca13",
         "tests/ui/auth-brand.test.tsx": "29997d84e7be251668cf04c31769d86c56a7642d5cee1712ee709bf65f2f5416",
         "tests/ui/chat-hand-over.test.tsx": "3d90abac64a6a6814eda0df0b4065f1d53d068bdbc547618c109b37ff93312e7",
         "tests/ui/chat-stats-panel.test.tsx": "1034c65760691868cc5d883a6bca88d9739b02ca32a146a23b862570fb2e1785",

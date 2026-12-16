@@ -35,7 +35,7 @@ function setLoadedBuild(id: string | null) {
   const meta = document.createElement('meta')
   meta.setAttribute('name', BUILD_META_NAME)
   meta.setAttribute('content', id)
-  document.head.append(meta)
+  document.head.appendChild(meta)
 }
 
 function memoryStorage(initial: Record<string, string> = {}) {
