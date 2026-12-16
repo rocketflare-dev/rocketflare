@@ -25,6 +25,7 @@
     "./ai/pricing": "./src/ai/pricing.ts",
     "./ai/prompts": "./src/ai/prompts.ts",
     "./ai/usage": "./src/ai/usage.ts",
+    "./app-build": "./src/app-build.ts",
     "./branding": "./src/branding.ts",
     "./budgets": "./src/budgets.ts",
     "./checks": "./src/checks.ts",

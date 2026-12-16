@@ -757,12 +757,14 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'components/guards/RequireGuard',
   'components/shell/ScrollToTop',
   'components/shell/ThemeToggle',
+  'components/shell/UpdateBanner',
   'components/shell/UserMenu',
   'components/shell/WebSocketProvider',
   'components/shell/WebSocketStatus',
   'hooks/useEnvironmentTitle',
   'components/permissions/AbilityContext',
   'api/queryClient',
+  'api/app-version',
   'navigation/navigation',
 
   // shared: the primitives every page is built from: the eager barrel and the small helpers.
@@ -932,7 +934,8 @@ const CONTRACTS_ENTRIES = Object.freeze([
   'org/tenant-settings',
   'org/tenants',
   'identity/user-settings',
-  // Cross-cutting: the error envelope, pagination, branding, files and uploads, budgets.
+  // Cross-cutting: the error envelope, pagination, branding, files and uploads, budgets, the build.
+  'app-build',
   'branding',
   'budgets',
   'errors',
@@ -1035,6 +1038,7 @@ const CORE_ENTRIES = Object.freeze([
   'org/tables/tenants',
   'identity/tables/users',
   // Middleware: each one the app's `api/index.ts` mounts.
+  'http/middleware/app-build',
   'http/middleware/auth',
   'http/middleware/body-limit',
   'http/middleware/config',
@@ -1462,6 +1466,10 @@ export const DELIBERATE_PUBLIC = Object.freeze({
       "an app's own `brand.AuthFrame` reads the deployment's name, tagline and panel art as the kit frame does, never an edit to `AuthCard`",
     'components/shell/EnvironmentBadge':
       "an app that rebuilds its top bar from public entries shows the kit's dev / staging badge, never an edit to `Layout`",
+    'components/shell/UpdateBanner':
+      'an app that rebuilds its shell from public entries offers the reload into a new build as `Layout` does, never an edit to `Layout`',
+    'api/app-version':
+      "an app's own shell, error boundary or fetch reads and feeds the deploy-skew state the kit's do (`useAppStale`, `isChunkLoadError`, `noteServerBuild`), never an edit to kit-ui",
     'hooks/useEnvironmentTitle':
       'an app that rebuilds its shell from public entries keeps the `[dev] ` / `[staging] ` title prefix `Layout` applies, never an edit to `Layout`',
     'hooks/useNavBadges':
