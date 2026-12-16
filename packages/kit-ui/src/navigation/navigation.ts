@@ -4,10 +4,15 @@
  * registers the router's `navigate` and current location here. `hardNavigate` wraps
  * `window.location.assign` so tests can stub it (jsdom cannot navigate) and so full-page
  * transitions — OAuth, dev-login — are greppable.
+ *
+ * While a newer build is serving (`isAppStale`, `api/app-version.ts`), the bridge turns the next
+ * in-app navigation into a full page load of the same URL: the person was leaving the page
+ * anyway, so the reload into the new build loses nothing.
  */
 import { isSameOriginPath } from '@rocketflare/kit-contracts/identity/auth'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { type NavigateFunction, useLocation, useNavigate } from 'react-router'
+import { isAppStale } from '../api/app-version'
 
 let routerNavigate: NavigateFunction | null = null
 let routerPath: string | null = null
@@ -17,6 +22,15 @@ export function NavigationBridge() {
   const navigate = useNavigate()
   const location = useLocation()
   routerPath = location.pathname + location.search
+  // A new page, not a hash moving within one, is the moment to load the new build.
+  const href = location.pathname + location.search
+  const previous = useRef(href)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the page changes, not its hash
+  useEffect(() => {
+    if (previous.current === href) return
+    previous.current = href
+    if (isAppStale()) hardNavigate(href + location.hash)
+  }, [href])
   useEffect(() => {
     routerNavigate = navigate
     return () => {

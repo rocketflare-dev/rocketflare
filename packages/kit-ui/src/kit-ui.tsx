@@ -19,7 +19,8 @@ import { unitChatCardProblem } from '@rocketflare/kit-contracts/ai/chat'
 import type { LoginPanelArt } from '@rocketflare/kit-contracts/branding'
 import type { KitContractsSlice } from '@rocketflare/kit-contracts/registry/contracts'
 import { unitEntityProblem } from '@rocketflare/kit-contracts/registry/realtime'
-import { type ComponentType, createContext, type ReactNode, useContext } from 'react'
+import { type ComponentType, createContext, type ReactNode, useContext, useEffect } from 'react'
+import { installUpdateRecovery } from './api/app-version'
 import {
   type AppQueryKeys,
   type MergedQueryKeys,
@@ -553,6 +554,8 @@ export function KitUiProvider({
   dev?: boolean
   children: ReactNode
 }) {
+  // A tab open across a deploy recovers rather than failing (`api/app-version.ts`).
+  useEffect(() => installUpdateRecovery(), [])
   return (
     <KitUiContext.Provider value={value}>
       <DevBuildContext.Provider value={dev}>{children}</DevBuildContext.Provider>

@@ -11,12 +11,16 @@
  * - `api.upload(target, file)` is the direct upload: presign, `PUT` straight to storage, confirm
  * - 401 → the registered unauthorized handler. `AuthProvider` wires it to
  *   `replaceSession(null)` + redirect to `/login?returnUrl=…`.
+ * - Every answer's `X-App-Build` goes to `noteServerBuild` (`app-version.ts`): a build other than
+ *   the tab's marks it stale, so it reloads into the new one at the next navigation.
  */
 
+import { APP_BUILD_HEADER } from '@rocketflare/kit-contracts/app-build'
 import { type ApiErrorBody, apiErrorSchema } from '@rocketflare/kit-contracts/errors'
 import { pathOf } from '@rocketflare/kit-contracts/routes/contract'
 import type { z } from 'zod'
 import { showToast } from '../components/shared/Toast'
+import { noteServerBuild } from './app-version'
 
 /** Thrown for every non-2xx response. `body` is the parsed error envelope. */
 export class ApiError extends Error {
@@ -160,6 +164,7 @@ async function request<T>(
       ...fetchOptions.headers,
     },
   })
+  noteServerBuild(response.headers?.get(APP_BUILD_HEADER))
 
   if (!response.ok) {
     const body = await parseErrorBody(response)
