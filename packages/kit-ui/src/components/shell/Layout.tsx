@@ -9,6 +9,7 @@ import { EnvironmentBadge } from './EnvironmentBadge'
 import { ErrorBoundary } from './ErrorBoundary'
 import SideNav from './SideNav'
 import ThemeToggle from './ThemeToggle'
+import { UpdateBanner } from './UpdateBanner'
 import { DRAWER_TOGGLE_ID, keepsDrawerOpen, setDrawerOpen, useDrawerOpen } from './useDrawer'
 
 /**
@@ -85,7 +86,8 @@ function TopBarBrand({ beside, sideNav }: { beside: BrandBesideHeaderStart; side
 
 /**
  * Drawer shell: left `SideNav`, sticky top bar, `<main>` behind its own ErrorBoundary (a page
- * crash keeps the chrome; navigating resets it). Mounted ONCE under `/*` — see App.tsx.
+ * crash keeps the chrome; navigating resets it), with `UpdateBanner` above the top bar once a newer
+ * build is serving. Mounted ONCE under `/*` — see App.tsx.
  *
  * Below `lg` the side nav is a drawer that opens under the top bar: the menu button toggles it
  * (its label and `aria-expanded` follow it) and a change of route closes it. The `#drawer-toggle`
@@ -166,6 +168,8 @@ export default function Layout({
         className={`app-canvas flex flex-col ${height}`}
         data-brand-beside={brandBesideHeaderStart}
       >
+        {/* A newer build is serving: a thin bar above the top bar. */}
+        <UpdateBanner />
         {header}
         {main}
       </div>
@@ -187,6 +191,8 @@ export default function Layout({
       />
 
       <div className={`drawer-content flex flex-col ${height}`}>
+        {/* A newer build is serving: a thin bar above the top bar. */}
+        <UpdateBanner />
         {header}
         {main}
       </div>

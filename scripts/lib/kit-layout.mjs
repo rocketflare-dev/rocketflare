@@ -161,6 +161,8 @@ export const LAYOUT = Object.freeze({
     },
     single: {},
     added: {
+      'app-build.ts':
+        "the build a deployment runs on the wire (`X-App-Build`, the dev id), public: kit-core's header middleware and kit-ui's version check read it",
       'checks.ts':
         "the shape of the app's inputs to the kit checks (`apps/web/src/kit-checks.ts`) and its `defineKitChecks`, public: the app's own file imports it, and it imports nothing so Node can load that file",
     },
@@ -433,6 +435,8 @@ export const LAYOUT = Object.freeze({
       home: 'Home is a page every package adds a section to; this is the summary that gathers them, where a reader looks for "home"',
     },
     added: {
+      'http/middleware/app-build.ts':
+        'the build the Worker runs on every API answer (`X-App-Build`) and its reader, public: the app mounts it on `/api/*` and its health route answers the build',
       'http/validation-message.ts':
         "the words of a 400 validation_failed message in the app's chosen wording (`VALIDATION_MESSAGES`), private beside `validate`, which is its only caller",
       'http/lazy-router.ts':
@@ -947,6 +951,10 @@ export const LAYOUT = Object.freeze({
       'components/mcp': "the MCP feature's one component, named for kit-mcp",
     },
     added: {
+      'api/app-version.ts':
+        'deploy skew: the build the tab loaded against the one the server runs, the stale mark, the chunk-failure reload and its loop guard, beside the fetch wrapper that reads the header',
+      'components/shell/UpdateBanner.tsx':
+        'the new-version banner `Layout` shows once a newer build is serving, beside ConnectionBanner',
       'components/plugins/UnitSections.tsx':
         'the named slot on a unit’s page that other units fill with lazy sections, beside the other plugin slots',
       'components/chat/UnitChatCards.tsx':

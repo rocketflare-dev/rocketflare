@@ -46,6 +46,7 @@
     "./http/api-prefixes": "./src/http/api-prefixes.ts",
     "./http/errors": "./src/http/errors.ts",
     "./http/lazy-router": "./src/http/lazy-router.ts",
+    "./http/middleware/app-build": "./src/http/middleware/app-build.ts",
     "./http/middleware/auth": "./src/http/middleware/auth.ts",
     "./http/middleware/body-limit": "./src/http/middleware/body-limit.ts",
     "./http/middleware/config": "./src/http/middleware/config.ts",

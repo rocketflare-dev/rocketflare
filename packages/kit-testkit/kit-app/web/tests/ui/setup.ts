@@ -1,15 +1,20 @@
 // The test kit's fixture app: a snapshot of the kit's `apps/web/tests/ui/setup.ts`. Do not edit: it is written from the kit's own file.
 
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, expect, vi } from 'vitest'
 import { preloadTestApp } from '../../../../src/fixtures/test-app'
+import { BASE_ASYNC_UTIL_TIMEOUT_MS, latencyFactor } from '../../../../src/setup/latency'
 
 // Not `import '@testing-library/jest-dom/vitest'`: that entry extends whichever `vitest` pnpm's
 // hidden hoist resolves from jest-dom's directory — vitest 4 (apps/evals) as often as vitest 5
 // (here), leaving every matcher undefined. Extending THIS package's `expect` cannot miss. The
 // types follow the same rule in `jest-dom-vitest.d.ts`.
 expect.extend(jestDomMatchers)
+
+// `findBy…` and `waitFor` wait 5 s (times the latency factor), not Testing Library's 1 s: a lazy
+// page's chunk can take longer than that on a busy machine.
+configure({ asyncUtilTimeout: BASE_ASYNC_UTIL_TIMEOUT_MS * latencyFactor(process.env) })
 
 // jsdom has no layout, so it does not implement scrolling; `ScrollToTop` scrolls on navigation.
 window.scrollTo = () => {}

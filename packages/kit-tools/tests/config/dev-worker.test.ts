@@ -10,7 +10,11 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
+  BUILD_ID_DEFINE,
+  BUILD_ID_META,
   BUILT_WORKER_CONFIG,
+  buildId,
+  buildIdentity,
   hostPublicFile,
   hostPublicPathAllowed,
   pluginBuildDirs,
@@ -259,5 +263,51 @@ describe('the host public folder, apps/web/public/', () => {
     expect(pluginBuildDirs(['assets', 'guide', 'site-assets'], ['robots.txt', 'guide'])).toEqual([
       'site-assets',
     ])
+  })
+})
+
+describe('buildIdentity: one id per build, in the Worker and in index.html', () => {
+  const memo = Symbol.for('rocketflare.buildId')
+  const g = globalThis as Record<symbol, unknown>
+  afterEach(() => {
+    delete g[memo]
+  })
+  type Hooks = {
+    config: (c: object, e: { command: 'build' | 'serve' }) => void
+    configEnvironment: (name: string) => { define: Record<string, string> } | undefined
+    transformIndexHtml: () => { tag: string; attrs: Record<string, string> }[]
+  }
+
+  it('names a build by its time and commit, or by RF_BUILD_ID', () => {
+    const now = new Date('2026-12-16T10:15:00.123Z')
+    expect(buildId({ webDir: web(), env: {}, now })).toMatch(/^20261216T101500Z(-[0-9a-f]+)?$/)
+    expect(buildId({ webDir: web(), env: { RF_BUILD_ID: ' ci-42 ' }, now })).toBe('ci-42')
+  })
+
+  it('defines the id for the Worker only, and writes it into index.html', () => {
+    const plugin = buildIdentity({ webDir: web(), env: { RF_BUILD_ID: 'b-1' } }) as unknown as Hooks
+    plugin.config({}, { command: 'build' })
+    expect(plugin.configEnvironment('client')).toBeUndefined()
+    expect(plugin.configEnvironment(WORKER_ENVIRONMENT)).toEqual({
+      define: { [BUILD_ID_DEFINE]: '"b-1"' },
+    })
+    expect(plugin.transformIndexHtml()).toEqual([
+      expect.objectContaining({ tag: 'meta', attrs: { name: BUILD_ID_META, content: 'b-1' } }),
+    ])
+  })
+
+  it('keeps the first id for the whole build process, however often the config resolves', () => {
+    const first = buildIdentity({ webDir: web(), env: { RF_BUILD_ID: 'one' } }) as unknown as Hooks
+    first.config({}, { command: 'build' })
+    const second = buildIdentity({ webDir: web(), env: { RF_BUILD_ID: 'two' } }) as unknown as Hooks
+    second.config({}, { command: 'build' })
+    expect(second.transformIndexHtml()[0].attrs.content).toBe('one')
+  })
+
+  it('says dev under the dev server', () => {
+    const plugin = buildIdentity({ webDir: web(), env: { RF_BUILD_ID: 'x' } }) as unknown as Hooks
+    plugin.config({}, { command: 'serve' })
+    expect(plugin.transformIndexHtml()[0].attrs.content).toBe('dev')
+    expect(plugin.configEnvironment(WORKER_ENVIRONMENT)?.define[BUILD_ID_DEFINE]).toBe('"dev"')
   })
 })

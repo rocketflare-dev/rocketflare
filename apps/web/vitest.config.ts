@@ -9,7 +9,12 @@ import {
   testFiles,
   uiNeedsIsolation,
 } from '@rocketflare/kit-testkit/setup/isolation'
-import { latencyFactor } from '@rocketflare/kit-testkit/setup/latency'
+import {
+  BASE_HOOK_TIMEOUT_MS,
+  BASE_TEARDOWN_TIMEOUT_MS,
+  BASE_TEST_TIMEOUT_MS,
+  latencyFactor,
+} from '@rocketflare/kit-testkit/setup/latency'
 import { applyCheckoutDatabase } from '@rocketflare/kit-tools/gate/test-db'
 import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { packageBoundaryPlugin } from '@rocketflare/kit-tools/repository/source-roots'
@@ -74,11 +79,11 @@ const EPHEMERAL = process.env.TEST_DATABASE_EPHEMERAL === '1'
  * branch (real network round trips, and a compute that may cold-start). ONE factor for the test,
  * hook and teardown limits, so no test carries a budget of its own: a test that is slow only on a
  * slow link is walking to a limit query by query, and it lowers that limit (the duration cap in
- * `agent-run-stream.test.ts`, the round cap in `agent-run-workflow.test.ts`) instead. The local
- * `postgres` run keeps vitest's 5 s, the tripwire for a test that is genuinely slow: in a full run
- * no database test takes over 2.5 s, so a test near 5 s is waiting on something — a cron tick over
- * every tenant the suite made (scope it: `runCron`'s `{ unit, tenants }`), a retry's sleep — and
- * that is the thing to fix, not the limit.
+ * `agent-run-stream.test.ts`, the round cap in `agent-run-workflow.test.ts`) instead. The base
+ * limits (`BASE_*_TIMEOUT_MS`, 20 s a test, 30 s a hook) leave room for a busy machine; they are
+ * not the tripwire for a slow test. In a full run no database test takes over 2.5 s, so one that
+ * takes seconds alone is waiting on something — a cron tick over every tenant the suite made
+ * (scope it: `runCron`'s `{ unit, tenants }`), a retry's sleep — and that is the thing to fix.
  * `TEST_LATENCY_FACTOR` raises it (never lowers it) for a slow machine; `packages/kit-testkit/src/setup/latency.ts`.
  */
 const LATENCY_FACTOR = latencyFactor(process.env)
@@ -90,9 +95,10 @@ const LATENCY_FACTOR = latencyFactor(process.env)
  * (a 2 s plugin upgrade measured 6 s under the full suite; the slowest kit-only test, 12 s). Their
  * limit, for tests AND hooks, is a project setting, not a per-test number, and it still scales
  * with the factor: a hook there builds a git fixture or a TypeScript program over the whole
- * repository (up to 10.7 s under the full suite, past the default 10 s hook limit).
+ * repository (up to 10.7 s under the full suite), and a replant walk took over 20 s beside other
+ * checkouts' runs: 60 s, three times the base test limit.
  */
-const PROCESS_TEST_TIMEOUT = 20_000 * LATENCY_FACTOR
+const PROCESS_TEST_TIMEOUT = 60_000 * LATENCY_FACTOR
 
 // Forks are capped because each holds its own Postgres connections (test DB runs
 // max_connections=300). Floor 3 = what a 2-vCPU CI runner gets; ceiling 10 measured ~10 s off
@@ -219,9 +225,9 @@ export default defineConfig({
     fsModuleCache: false,
     pool: 'forks',
     maxWorkers: MAX_WORKERS,
-    testTimeout: 5_000 * LATENCY_FACTOR,
-    hookTimeout: 10_000 * LATENCY_FACTOR,
-    teardownTimeout: 5_000 * LATENCY_FACTOR,
+    testTimeout: BASE_TEST_TIMEOUT_MS * LATENCY_FACTOR,
+    hookTimeout: BASE_HOOK_TIMEOUT_MS * LATENCY_FACTOR,
+    teardownTimeout: BASE_TEARDOWN_TIMEOUT_MS * LATENCY_FACTOR,
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html', 'json-summary', 'lcov'],

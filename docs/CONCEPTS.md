@@ -1731,8 +1731,26 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   breadcrumb links take a 44 px target (`pointer-coarse:min-h-11`, or `kit.css`'s `.touch-target`,
   which grows the hit area and leaves the look), the environment badge is its icon alone below
   `sm`, and the organisation switcher shrinks and truncates first: the header fits a 360 px row.
+- **Deploy skew**: Workers Static Assets serve only the current deploy's files, so a tab left
+  open across a deploy fails on its next lazy page (its chunk's hash is gone). One build has one
+  id (kit-tools' `buildIdentity()` in `vite.config.ts`, `<time>-<sha>` or `RF_BUILD_ID`; `dev`
+  under `vite`, which turns all of this off): the Worker answers it in `X-App-Build` on every
+  `/api/*` response (kit-core's `appBuildHeader`) and as `/api/health`'s `build`, and
+  `index.html` carries it as `<meta name="rf-build">` (never in a JavaScript chunk, so a build
+  alone moves no chunk's hash). kit-ui's `api/app-version.ts` compares: `api-client` reads the
+  header on every answer, and `/api/health` is asked when the realtime socket closes for a deploy
+  and when the tab comes back into view (at most every 30 s). A newer build marks the tab stale:
+  `Layout` shows `UpdateBanner` (a thin bar in the brand colour above the top bar: "An update to
+  the app is ready" and a Refresh button) and `NavigationBridge` turns the next in-app navigation into a full page load. A chunk that will not load (Vite's
+  `vite:preloadError`, or the error a lazy import throws) reloads the page once; a second within
+  10 s (a session-storage guard) does not, and the `ErrorBoundary` says a new version of the app
+  is available, with a Reload button, in place of "Something went wrong".
 
-**Known gaps:** no route preloading; no "system" theme or cross-tab sync; the theme switch is
+**Known gaps:** a stale tab reloads only where it could not go on (a missing chunk) or at a
+navigation, never on a timer, so what someone has typed is not lost by surprise; a form left open
+across a deploy stays on the old build until then, and an old UI's call to a route the new API
+changed fails as any error does. A chunk that fails twice within the guard window shows the
+new-version fallback rather than reloading again. No route preloading; no "system" theme or cross-tab sync; the theme switch is
 one button stepping through the list, never a menu (an app with many themes draws its own from
 `useThemes()`); the brand step (`brand.css`, `--colour`) recolours only a `-light` and a `-dark`
 theme; a plugin's `end`

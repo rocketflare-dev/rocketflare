@@ -305,6 +305,8 @@
     "kit-core/./http/lazy-router#MountedRouter": { "kind": "type", "tier": "public", "hash": "5fee5de0d4d7", "refs": ["AppEnv","RouterLoader"] },
     "kit-core/./http/lazy-router#RouterLoader": { "kind": "type", "tier": "public", "hash": "e7ae518ece8d", "refs": ["AppEnv"] },
     "kit-core/./http/lazy-router#mountRouter": { "kind": "function", "tier": "public", "hash": "77b70013b9c0", "refs": ["AppEnv","MountedRouter"] },
+    "kit-core/./http/middleware/app-build#appBuildHeader": { "kind": "const", "tier": "public", "hash": "abf9f5a4a2ab", "refs": ["AppEnv"] },
+    "kit-core/./http/middleware/app-build#workerBuildId": { "kind": "function", "tier": "public", "hash": "2492886defa4", "refs": [] },
     "kit-core/./http/middleware/auth#SuspendedSelection": { "kind": "interface", "tier": "public", "hash": "ef298691412a", "refs": [] },
     "kit-core/./http/middleware/auth#TenantAuthInput": { "kind": "interface", "tier": "public", "hash": "5ff965ba455e", "refs": ["CoreUnit","FeatureFlagEvaluationBase","GroupRef","HeldDomainGrant","KitContractsSlice","MembershipRole","StoredDomainSetting","User"] },
     "kit-core/./http/middleware/auth#authMiddleware": { "kind": "const", "tier": "public", "hash": "abf9f5a4a2ab", "refs": ["AppEnv"] },

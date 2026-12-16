@@ -4,7 +4,7 @@
  * backoff + full jitter (1 s → 30 s cap) so a fleet of tabs recovering from one drop does not
  * stampede the hub; a close with code 1001/1012 or an "upgraded"/"new version" reason means the
  * Worker was redeployed (Durable Objects evict sockets on a new version) and reconnects in 100 ms
- * without counting as a failure. Sends `{"type":"ping"}` every 30 s — the DO answers without waking.
+ * without counting as a failure (and asks `/api/health` which build serves: `api/app-version.ts`). Sends `{"type":"ping"}` every 30 s — the DO answers without waking.
  *
  * State is pushed into `streams/internal/websocketStore.ts`; events go to `onEvent` subscribers
  * (`WebSocketProvider` turns them into query invalidations). Components never touch this module.
@@ -13,6 +13,7 @@ import {
   type RealtimeEvent,
   realtimeEventSchema,
 } from '@rocketflare/kit-contracts/registry/realtime'
+import { checkAppVersion } from '../../api/app-version'
 import { useWebSocketStore } from './websocketStore'
 
 export const BASE_BACKOFF_MS = 1000
@@ -153,7 +154,10 @@ class WebSocketClient {
       if (generation !== this.generation) return
       this.ws = null
       this.clearTimers()
-      this.scheduleReconnect(isUpgradeClose(event.code, event.reason))
+      const upgraded = isUpgradeClose(event.code, event.reason)
+      // A deploy closed it: ask which build serves now, for a tab that makes no call of its own.
+      if (upgraded) void checkAppVersion()
+      this.scheduleReconnect(upgraded)
     }
 
     ws.onerror = () => {

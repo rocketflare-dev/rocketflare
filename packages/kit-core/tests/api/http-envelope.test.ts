@@ -14,15 +14,18 @@ import { describe, expect, it } from 'vitest'
 import type { AppConfig } from '../../src/config/registry'
 
 describe('GET /api/health', () => {
-  it("returns ok with version and env, and the app's name as its env sets it", async () => {
+  it("returns ok with version, env and build, and the app's name as its env sets it", async () => {
     const res = await request('/api/health')
     expect(res.status).toBe(200)
     expect(await json(res)).toEqual({
       status: 'ok',
       version: 'test',
       env: 'development',
+      // Unbuilt: the Worker's build defines it (`appBuildHeader`, `docs/CONCEPTS.md` §7).
+      build: 'dev',
       name: createTestEnv().APP_NAME,
     })
+    expect(res.headers.get('X-App-Build')).toBe('dev')
     expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff')
     expect(res.headers.get('X-Request-Id')).toBeTruthy()
   })

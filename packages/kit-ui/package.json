@@ -9,6 +9,7 @@
   ],
   "exports": {
     "./api/api-client": "./src/api/api-client.ts",
+    "./api/app-version": "./src/api/app-version.ts",
     "./api/queryClient": "./src/api/queryClient.ts",
     "./components/agents/agentMetrics": "./src/components/agents/agentMetrics.tsx",
     "./components/agents/fields/internal/schemaFields": "./src/components/agents/fields/internal/schemaFields.ts",
@@ -67,6 +68,7 @@
     "./components/shell/ScrollToTop": "./src/components/shell/ScrollToTop.tsx",
     "./components/shell/SideNav": "./src/components/shell/SideNav.tsx",
     "./components/shell/ThemeToggle": "./src/components/shell/ThemeToggle.tsx",
+    "./components/shell/UpdateBanner": "./src/components/shell/UpdateBanner.tsx",
     "./components/shell/UserMenu": "./src/components/shell/UserMenu.tsx",
     "./components/shell/WebSocketProvider": "./src/components/shell/WebSocketProvider.tsx",
     "./components/shell/WebSocketStatus": "./src/components/shell/WebSocketStatus.tsx",

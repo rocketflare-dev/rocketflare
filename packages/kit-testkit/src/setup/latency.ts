@@ -20,6 +20,21 @@ export function latencyFactor(env: Record<string, string | undefined>): number {
   return Math.max(computed, override)
 }
 
+/**
+ * The base time limits, before `latencyFactor`: 20 s a test, 30 s a hook, 10 s a teardown.
+ * Vitest's own 5 s and 10 s failed tests on time alone whenever the machine was busy (several
+ * checkouts' test runs at once, the build beside the suite); a test that waits on something is
+ * found by timing it alone (over 1 s on an idle machine is a defect to fix), not by a tight limit.
+ */
+export const BASE_TEST_TIMEOUT_MS = 20_000
+export const BASE_HOOK_TIMEOUT_MS = 30_000
+export const BASE_TEARDOWN_TIMEOUT_MS = 10_000
+/**
+ * How long Testing Library's `findBy…` and `waitFor` wait (its own default is 1 s): 5 s, times
+ * `latencyFactor`. A lazy page's chunk took over 1 s to load beside other checkouts' runs.
+ */
+export const BASE_ASYNC_UTIL_TIMEOUT_MS = 5_000
+
 /** `scanTimeout`'s fixed part: the run's own start (a parser loaded, the list read). */
 export const SCAN_BASE_MS = 5_000
 /** `scanTimeout`'s part per file scanned: about ten times a file's parse on a laptop. */

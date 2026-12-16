@@ -95,6 +95,12 @@ sign-in page's). kit-ui reads no `import.meta.env`: the app passes `dev={import.
   `setUnauthorizedHandler` / `notifyUnauthorized` (the global 401 path, coalesced), `api.upload`
   for a direct upload (presign → `PUT` to storage with `credentials: 'omit'` → confirm).
   `queryClient.ts` routes `QueryCache` and `MutationCache` 401s into it.
+- `app-version.ts`: deploy skew. The tab's build (`<meta name="rf-build">`) against the server's
+  (`X-App-Build`, read by `api-client.ts` on every answer; `/api/health` after a deploy closes the
+  socket or the tab is shown again); a difference marks the tab stale (`useAppStale`), which
+  `UpdateBanner` and `NavigationBridge` act on. `isChunkLoadError` and `reloadForUpdate` (once,
+  a session-storage guard against a loop) are what `ErrorBoundary` and the `vite:preloadError`
+  listener `KitUiProvider` installs use (`docs/CONCEPTS.md` §7, "Deploy skew").
 - `route-call.ts`: `callRoute(route, { params, query, body, contracts }, options)` and
   `routeUrl(route, call)`: a request built from a route contract (`@rocketflare/kit-contracts`'s
   `routes/`), through `api`; a hook never writes a path. A full-page navigation (`/auth/:provider`)
@@ -165,7 +171,9 @@ the notifications page. `settings-path.ts`: `settingsTabPath(id)`.
   there too, and an item's nested or drill children, the drilled level held by `useNavDrill`
   beside it; its brand row is the brand's `NavBrand` when it has one, else `LogoMark` and the
   name), `UserMenu` (the assembly's `userMenu` links after Notifications), the realtime trio
-  (`WebSocketProvider`, `WebSocketStatus`, `ConnectionBanner`), `ErrorBoundary`, `BrandFavicon`,
+  (`WebSocketProvider`, `WebSocketStatus`, `ConnectionBanner`), `UpdateBanner` (a newer build is
+  serving: `Layout` shows it as a thin bar above the top bar), `ErrorBoundary` (a chunk a deploy removed reloads
+  once, then says a new version is available), `BrandFavicon`,
   `EnvironmentBadge` and `ThemeToggle`, which steps through the app's themes (`useThemes()`:
   `createKitUi({ themes })`, else `KIT_THEMES` in `kit-ui.tsx`).
 - Plugins (`components/plugins/`): `PluginHeaderSlot` renders a placement's `UiPlugin.header`

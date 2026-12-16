@@ -14,6 +14,7 @@
  *
  * Node built-ins only; types in `dev-worker.d.mts`.
  */
+import { execFileSync } from 'node:child_process'
 import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { devWorkersAiMode } from './dev-ai.mjs'
@@ -336,6 +337,68 @@ export function serveHostPublic({ webDir }) {
           source: readFileSync(path.join(hostDir, ...rel.split('/'))),
         })
       }
+    },
+  }
+}
+
+/** The global the Worker's build replaces with the build id (`workerBuildId`, kit-core). */
+export const BUILD_ID_DEFINE = '__RF_BUILD_ID__'
+/** The `<meta name>` in `index.html` the UI reads its own build id from (kit-ui's `app-version`). */
+export const BUILD_ID_META = 'rf-build'
+/** The build id under `vite` (dev): the client and the Worker both say it, and no check runs. */
+export const DEV_BUILD_ID = 'dev'
+const BUILD_ID_KEY = Symbol.for('rocketflare.buildId')
+
+/**
+ * One build's id: `RF_BUILD_ID` when the environment sets one (a CI that names its builds),
+ * else the UTC time of the build and the commit's short sha (`20261216T101500Z-1a2b3c4d`), the
+ * sha left out where git cannot answer (a tarball).
+ */
+export function buildId({ webDir, env = process.env, now = new Date() }) {
+  const given = env.RF_BUILD_ID?.trim()
+  if (given) return given
+  const stamp = now
+    .toISOString()
+    .replace(/[-:]/g, '')
+    .replace(/\.\d+Z$/, 'Z')
+  try {
+    const sha = execFileSync('git', ['rev-parse', '--short=8', 'HEAD'], {
+      cwd: webDir,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim()
+    return sha ? `${stamp}-${sha}` : stamp
+  } catch {
+    return stamp
+  }
+}
+
+/**
+ * A Vite plugin that gives one build one id, in both halves: the Worker's environment gets it as
+ * the `__RF_BUILD_ID__` define (kit-core's `workerBuildId()`, the `X-App-Build` header and
+ * `/api/health`'s `build`), and `index.html` as `<meta name="rf-build">`, which the UI reads. The
+ * client's JavaScript never holds it, so a build changes no chunk's hash by itself: only
+ * `index.html`, which is never cached, differs. `vite` (dev) says `dev` in both, which turns the
+ * UI's version checks off. CONCEPTS §7, "Deploy skew".
+ */
+export function buildIdentity({ webDir, env = process.env }) {
+  let id = DEV_BUILD_ID
+  return {
+    name: 'build-identity',
+    config(_config, { command }) {
+      if (command !== 'build') return
+      // One id per build process: Vite resolves the config more than once in a build (and may
+      // load this module twice), so the first id is kept on the process, or the Worker and
+      // `index.html` would differ by the second between them.
+      globalThis[BUILD_ID_KEY] ??= buildId({ webDir, env })
+      id = globalThis[BUILD_ID_KEY]
+    },
+    configEnvironment(name) {
+      if (name === 'client') return
+      return { define: { [BUILD_ID_DEFINE]: JSON.stringify(id) } }
+    },
+    transformIndexHtml() {
+      return [{ tag: 'meta', attrs: { name: BUILD_ID_META, content: id }, injectTo: 'head' }]
     },
   }
 }
