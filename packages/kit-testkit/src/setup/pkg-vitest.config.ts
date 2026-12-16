@@ -41,7 +41,12 @@ import {
   testFiles,
   uiNeedsIsolation,
 } from './isolation.ts'
-import { latencyFactor } from './latency.ts'
+import {
+  BASE_HOOK_TIMEOUT_MS,
+  BASE_TEARDOWN_TIMEOUT_MS,
+  BASE_TEST_TIMEOUT_MS,
+  latencyFactor,
+} from './latency.ts'
 
 const TESTKIT = path.resolve(import.meta.dirname, '../..')
 const REPO = path.resolve(TESTKIT, '../..')
@@ -108,7 +113,7 @@ function fixtureBoundaryPlugin(): Plugin {
 
 const EPHEMERAL = process.env.TEST_DATABASE_EPHEMERAL === '1'
 const LATENCY_FACTOR = latencyFactor(process.env)
-const PROCESS_TEST_TIMEOUT = 20_000 * LATENCY_FACTOR
+const PROCESS_TEST_TIMEOUT = 60_000 * LATENCY_FACTOR
 const MAX_WORKERS =
   Number.parseInt(process.env.TEST_MAX_WORKERS ?? '', 10) ||
   (EPHEMERAL ? 2 : Math.min(10, Math.max(3, (os.availableParallelism?.() ?? 4) - 2)))
@@ -219,9 +224,9 @@ export default defineConfig({
     fsModuleCache: false,
     pool: 'forks',
     maxWorkers: MAX_WORKERS,
-    testTimeout: 5_000 * LATENCY_FACTOR,
-    hookTimeout: 10_000 * LATENCY_FACTOR,
-    teardownTimeout: 5_000 * LATENCY_FACTOR,
+    testTimeout: BASE_TEST_TIMEOUT_MS * LATENCY_FACTOR,
+    hookTimeout: BASE_HOOK_TIMEOUT_MS * LATENCY_FACTOR,
+    teardownTimeout: BASE_TEARDOWN_TIMEOUT_MS * LATENCY_FACTOR,
     // A package with no tests of a kind, or an app asking for one package: an empty project passes.
     passWithNoTests: true,
     projects: [

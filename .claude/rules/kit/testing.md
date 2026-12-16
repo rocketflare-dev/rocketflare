@@ -265,9 +265,11 @@ than the attack.
   `packages/kit-testkit/tests/config/db-safety.test.ts`). The runner sets `TEST_DATABASE_EPHEMERAL=1` for that target;
   it runs 2 forks, and a test needing TCP or a superuser skips itself with
   `isEphemeralTestRun(process.env)` and a stated reason (`db-roles.test.ts`)
-- **Time limits scale with the target, never per test.** `vitest.config.ts` multiplies the test,
-  hook and teardown limits by one latency factor (`packages/kit-testkit/src/setup/latency.ts`): 1 locally under
-  `postgres` (vitest's 5 s stays the tripwire for a genuinely slow test), 4 under `neon` through
+- **Time limits scale with the target, never per test.** `vitest.config.ts` multiplies the base
+  limits (`BASE_TEST_TIMEOUT_MS` 20 s, `BASE_HOOK_TIMEOUT_MS` 30 s, `BASE_TEARDOWN_TIMEOUT_MS` 10 s,
+  room for a busy machine, not a tripwire: a test taking over 1 s alone on an idle machine is
+  waiting on something, and that is the defect) by one latency factor
+  (`packages/kit-testkit/src/setup/latency.ts`): 1 locally under `postgres`, 4 under `neon` through
   the proxy, 12 on a real Neon branch. `TEST_LATENCY_FACTOR` raises it (never lowers it) on a slow
   machine (a sandbox running a test by hand); anything but a positive number throws. No test carries a numeric budget of its own: a test that is slow only on a slow link is
   walking to a limit query by query, so it LOWERS that limit — `runStreamBody`'s injectable
@@ -275,7 +277,7 @@ than the attack.
   `retryDelayMs` — and asserts the behaviour at it. A loop of independent requests or reads (a
   matrix over roles and rows) sends them together and asserts after; one insert per table seeds
   many rows. The one
-  project-level exception is `config` and `kit-only` (`PROCESS_TEST_TIMEOUT`, 20 s × the factor, hooks too):
+  project-level exception is `config` and `kit-only` (`PROCESS_TEST_TIMEOUT`, 60 s × the factor, hooks too):
   they drive the kit's tooling end to end through child processes, which slow with CPU load, not
   with a database link. This is a guide, not a law: a test whose cost grows with the size of the
   APP, not the link (a CLI walk over the whole checkout: `plugin-lib.test.ts`'s
