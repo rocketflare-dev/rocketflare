@@ -92,12 +92,12 @@ const UserList = lazy(() => import('@/ui/pages/admin/UserList'))
 const UserDetail = lazy(() => import('@/ui/pages/admin/UserDetail'))
 const FeatureFlags = lazy(() => import('@/ui/pages/admin/FeatureFlags'))
 
-// Dev-only TanStack Query devtools. `import.meta.env.DEV` is replaced at build time, so the
-// dynamic import (and its chunk) is dropped from production bundles. Set
-// `VITE_QUERY_DEVTOOLS=off` in `apps/web/.env.local` to drop the toggle from dev too — it sits
-// over the bottom of the page, which is where drawers and modals put their content.
+// Dev-only TanStack Query devtools, off unless asked for: set `VITE_QUERY_DEVTOOLS=on` in
+// `apps/web/.env.local` (the toggle sits over the bottom of the page, where drawers, modals and
+// toasts put their content). `import.meta.env.DEV` is replaced at build time, so the dynamic
+// import (and its chunk) is dropped from production bundles.
 const ReactQueryDevtools =
-  import.meta.env.DEV && import.meta.env.VITE_QUERY_DEVTOOLS !== 'off'
+  import.meta.env.DEV && import.meta.env.VITE_QUERY_DEVTOOLS === 'on'
     ? lazy(() =>
         import('@tanstack/react-query-devtools').then(m => ({ default: m.ReactQueryDevtools }))
       )

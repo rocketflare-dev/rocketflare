@@ -269,6 +269,10 @@ pnpm dev              # apps/web: vite :3000 with the Worker inside it (strict p
 > "not configured". Do not comment the `[ai]` block out for this (an older bootstrap did): any
 > `pnpm bootstrap` run puts it back in both tomls and moves the choice to `.dev.vars`.
 
+> **Query devtools.** The TanStack Query devtools are off in development unless
+> `VITE_QUERY_DEVTOOLS=on` is in `apps/web/.env.local` (Vite reads it; restart `pnpm dev`). A
+> production build never holds them.
+
 Verify: `pnpm dev` prints one ready URL; `curl -s localhost:3000/api/health` returns `{"status":"ok",…}`;
 http://localhost:3000 renders the shell. Sign in: enter the seeded owner email, copy the magic-link
 URL from the **`pnpm dev` console** (no email sender configured → links are logged, not sent), open it,
