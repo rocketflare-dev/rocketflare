@@ -1120,7 +1120,9 @@ path); no per-PR previews.
   Today there is one, kit-agents' `ai_usage.agent_run_id` foreign key
   (`packages/kit-core/tests/api/schema-supplements.test.ts`; the authoring rule is `.claude/rules/kit/database.md`).
 - **Cross-tenant allow-list**: `packages/kit-testkit/checks/config/unscoped-allowlist.test.ts` fails a function that
-  queries a `tenant_id` table without naming a tenant. Each exception carries a reason. It does
+  queries a `tenant_id` table without naming a tenant. Each exception carries a reason: the kit's,
+  the app's (`kit-checks.ts`), and each composed unit's own `unscopedAllowlist`, a plugin's or a
+  domain's alike. It does
   not prove `admin.ts` is the only cross-tenant surface.
 - **RLS** ships inert: every tenant table has `tenantIsolation()` (enforced by `rls-coverage`),
   and `TENANT_SCOPE_MODE=enforce` waits on the spike in `docs/RLS.md`.
@@ -3427,8 +3429,8 @@ possible matches but they are settled in the web app (no merge or promote comman
 `src/<module>.ts` (so a plugin entry is `…/plugins/<id>/index`). Contracts come first (D13): a new
 API surface starts here. Allowed imports: `zod`, siblings, type-only `@casl/ability`, and
 `@ag-ui/core` only in `ai/agui.ts` (`shared-imports.test.ts`). It never imports `apps/*`, and
-`src/plugins/**` never imports one of the five composers at runtime (that would create a module
-cycle). Detail: `packages/shared/KIT.md`.
+neither `src/plugins/**` nor a domain's `src/<domain>/**` imports one of the five composers at
+runtime (that would create a module cycle). Detail: `packages/shared/KIT.md`.
 
 **How the closed sets are composed.** Agent keys, job variants, CASL subjects, feature keys and the
 realtime invalidation roots are each the kit's own members plus every unit's. The kit's half is

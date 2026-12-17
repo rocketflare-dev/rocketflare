@@ -152,6 +152,17 @@ describe('packages/shared/src/plugins never imports a composer at runtime', () =
     ).toEqual([])
   })
 
+  it("holds a domain's contracts to the same rule as a plugin's (#311)", () => {
+    // The kit check scans `src/plugins/**` and every unit contract: a domain's folder included.
+    expect(isUnitContract('src/orders/index.ts')).toBe(true)
+    expect(isUnitContract('src/plugins/orders/index.ts')).toBe(true)
+    expect(isUnitContract('src/features.ts')).toBe(false)
+    expect(isUnitContract('src/ai/prompts.ts')).toBe(false)
+    expect(
+      composerOffenders('src/orders/index.ts', "import { FEATURE_FLAGS } from '../features'")
+    ).toEqual(['src/orders/index.ts imports features.ts at runtime'])
+  })
+
   it('finds the files it is scanning for', () => {
     // Vacuous the day `plugins/` moves or the glob stops matching.
     expect(pluginFiles()).toContain('src/plugins/index.ts')

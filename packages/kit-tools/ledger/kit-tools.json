@@ -25,6 +25,7 @@
     "kit-tools/./checks/unscoped#TenantQuery": { "kind": "interface", "tier": "public", "hash": "cc8bd06ac172", "refs": [] },
     "kit-tools/./checks/unscoped#tenantQueries": { "kind": "function", "tier": "public", "hash": "0f865a835d9c", "refs": ["TenantQuery"] },
     "kit-tools/./checks/unscoped#tenantTableNames": { "kind": "function", "tier": "public", "hash": "36fb5e1fe3ef", "refs": [] },
+    "kit-tools/./checks/unscoped#unitAllowlists": { "kind": "function", "tier": "public", "hash": "543c6091b88d", "refs": [] },
     "kit-tools/./checks/unscoped#unscopedQueries": { "kind": "function", "tier": "public", "hash": "0413ae47540d", "refs": ["TenantQuery"] },
     "kit-tools/./database/db-roles#ApplyDbRolesOptions": { "kind": "interface", "tier": "public", "hash": "73b38890f047", "refs": ["DbRolesPhase"] },
     "kit-tools/./database/db-roles#ApplyDbRolesResult": { "kind": "interface", "tier": "public", "hash": "a5d298c82877", "refs": ["LegacyRoleReport"] },

@@ -4,9 +4,9 @@
  * limit are kit-tools' (`checks/unscoped`); the tables come from the app's schema (`testApp()`).
  *
  * A kit check (the always tier): harm, it fails in every app. The exceptions are the kit's
- * (`CORE_UNSCOPED_ALLOWLIST`), each installed plugin's (`ServerPlugin.unscopedAllowlist`) and the
+ * (`CORE_UNSCOPED_ALLOWLIST`), each composed unit's (a plugin's or a domain's `unscopedAllowlist`) and the
  * app's own: `apps/web/src/kit-checks.ts`, `unscopedAllowlist`, a path relative to `apps/web` →
- * why. An app's entry that excuses nothing fails; a kit or plugin entry that does is a warning in
+ * why. An app's entry that excuses nothing fails; a kit or unit entry that does is a warning in
  * an app (the kit's own list fails in the kit).
  */
 import path from 'node:path'
@@ -14,6 +14,7 @@ import {
   CORE_UNSCOPED_ALLOWLIST,
   tenantQueries,
   tenantTableNames,
+  unitAllowlists,
 } from '@rocketflare/kit-tools/checks/unscoped'
 import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -34,7 +35,7 @@ const webRelative = (repoRelative: string) =>
     .split(path.sep)
     .join('/')
 
-/** The kit's and the installed plugins' exceptions, keyed relative to `apps/web`. */
+/** The kit's and the composed units' (plugins' and domains') exceptions, keyed relative to `apps/web`. */
 let given: Record<string, string> = {}
 /** The app's own (`kit-checks.ts`). */
 let own: Readonly<Record<string, string>> = {}
@@ -44,9 +45,6 @@ beforeAll(async () => {
   const app = await loadTestApp()
   tables = tenantTableNames(app.schema as unknown as Record<string, unknown>)
   own = await kitCheckInput('unscopedAllowlist')
-  const plugins = app.kit.units.filter(u => u.kind === 'plugin') as readonly {
-    unscopedAllowlist?: Readonly<Record<string, string>>
-  }[]
   given = {
     ...Object.fromEntries(
       Object.entries(CORE_UNSCOPED_ALLOWLIST).map(([key, why]) => [
@@ -54,7 +52,8 @@ beforeAll(async () => {
         why,
       ])
     ),
-    ...Object.assign({}, ...plugins.map(p => p.unscopedAllowlist ?? {})),
+    // Every composed unit's: a plugin's and an app domain's alike.
+    ...unitAllowlists(app.kit.units),
   }
 })
 
@@ -94,7 +93,9 @@ describe('cross-tenant query allow-list', () => {
       expect(
         kitChoice(
           'unscoped-allowlist',
-          missing(given).map(f => `${f} (allow-listed by the kit or a plugin) is not a source file`)
+          missing(given).map(
+            f => `${f} (allow-listed by the kit, a plugin or a domain) is not a source file`
+          )
         )
       ).toEqual([])
     },
@@ -118,7 +119,7 @@ describe('cross-tenant query allow-list', () => {
         `A query on a tenant table must filter by tenantId from the auth context.\n${detail}\n` +
           'If it is genuinely cross-tenant, that is a design decision. ' +
           exemptionHint('unscopedAllowlist', unlisted[0]?.file ?? '<file>') +
-          ' (In a plugin: its own ServerPlugin.unscopedAllowlist.)'
+          ' (In a plugin or a domain: its own unscopedAllowlist.)'
       ).toEqual([])
 
       // The other direction: an entry that no longer needs to be here is removed, so the list
@@ -131,7 +132,8 @@ describe('cross-tenant query allow-list', () => {
         kitChoice(
           'unscoped-allowlist',
           unusedEntries(given, offenders).map(
-            f => `${f}: allow-listed by the kit or a plugin, but no longer queries unscoped`
+            f =>
+              `${f}: allow-listed by the kit, a plugin or a domain, but no longer queries unscoped`
           )
         )
       ).toEqual([])

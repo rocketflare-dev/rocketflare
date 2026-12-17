@@ -49,8 +49,8 @@ one surface that holds them all (below).
   path (`packages/kit-core/src/http/middleware/auth.ts`, `packages/kit-core/src/identity/`,
   `apps/web/src/api/routes/auth/`, invite accept). `packages/kit-testkit/checks/config/unscoped-allowlist.test.ts`
   pins the exceptions (it fails when any function queries a `tenant_id` table without naming a
-  tenant), so adding one is a design decision (an entry there, with a reason, and a line in the
-  PR), not a refactor
+  tenant), so adding one is a design decision (an entry, with a reason, and a line in the PR: the
+  app's in `kit-checks.ts`, a plugin's or a domain's in its own `unscopedAllowlist`), not a refactor
 - `users` is global (a person belongs to many tenants); visibility is through `tenant_users`
 - `TENANCY_MODE=single` changes nothing here: the schema is identical in both modes
 - **Platform rows** are the one sanctioned null tenant: `documents` and `chunks` use
