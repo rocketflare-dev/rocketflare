@@ -442,6 +442,11 @@ describe('exclusions', () => {
     expect(isExcluded('apps/web/migrations/0000_cute_violations.sql')).toBe(false)
     expect(isExcluded('apps/web/migrations/meta/0000_snapshot.json')).toBe(false)
     expect(isExcluded('apps/web/wrangler.staging.toml')).toBe(false)
+    // #204: the app's own design, written by /rf-design before the rename in the app's names.
+    expect(isExcluded('docs/design/01-destination.md')).toBe(true)
+    expect(isExcluded('docs/design/design.json')).toBe(true)
+    expect(isExcluded('docs/design/html/index.html')).toBe(true)
+    expect(isExcluded('docs/designs.md')).toBe(false)
   })
 
   it('spots a binary by a NUL byte in the head', () => {

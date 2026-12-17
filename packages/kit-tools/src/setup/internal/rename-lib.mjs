@@ -361,9 +361,12 @@ export const EXCLUDED_PATHS = Object.freeze([
  * the kit's names. `.claude/skills/rf-upgrade/` drives the tool and names its files literally.
  * `apps/web/tests/kit-only/` is the kit's OWN tests (`kitOnly` in `packages/kit-tools/kit.json`): they assert
  * on the kit's token strings, and `packages/kit-tools/bin/rename.mjs` deletes them before the pass anyway.
+ * `docs/design/` is the app's own design, written by `/rf-design` before the rename in the app's
+ * names already: a mention of the kit's name there is about the kit or an outside system (#204).
  */
 export const EXCLUDED_PREFIXES = Object.freeze([
   'docs/upgrades/',
+  'docs/design/',
   '.claude/skills/rf-upgrade/',
   'apps/web/tests/kit-only/',
 ])

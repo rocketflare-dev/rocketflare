@@ -18,6 +18,7 @@ Small fixes from the 1.8 issue review: `pnpm cli` keeps the CLI's exit code and 
 - The `unscoped-allowlist` kit check reads every composed unit's `unscopedAllowlist`, an app domain's as well as a plugin's (`unitAllowlists` in `@rocketflare/kit-tools/checks/unscoped`); a domain's entry was ignored.
 - The `shared-imports` kit check's runtime-composer rule covers a domain's contracts (`packages/shared/src/<domain>/`) as well as `src/plugins/`; in an app a finding is a warning.
 - The units kit check's fix hint for a cron task names `perTenantTask` from `@rocketflare/kit-sdk/jobs`, not the retired `@/plugins/api`.
+- The rename no longer rewrites `docs/design/`, the app's own design `/rf-design` writes before the rename (its links to other systems and its `design.json` kept as written).
 - The TanStack Query devtools are off in development unless `VITE_QUERY_DEVTOOLS=on` is in `apps/web/.env.local` (they were on unless it said `off`).
 
 ## How to apply

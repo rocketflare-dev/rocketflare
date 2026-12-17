@@ -562,7 +562,8 @@ function main(argv) {
   out(
     `Preserved as upstream: the rocketflare-dev org and its repos (the kit, plugins, the neon-proxy image, plugin CI), the kit website rocketflare.dev and its pages, ${KIT.preserved.join(', ')}. Fixed in every app: ${KIT.fixed.join(', ')}, and the scopes @rocketflare/kit-* and @rocketflare/shared. Not touched by design: ` +
       'the kit and plugin packages (packages/kit-*, packages/plugin-*, the same bytes in every app), LICENSE, the two svgs, ' +
-      'the rf-adapt skill and .rocketflare.json (it names the kit, and gets an `app` block instead).',
+      'the rf-adapt skill, .rocketflare.json (it names the kit, and gets an `app` block instead), and the design in docs/design/ ' +
+      "(written in the app's names already).",
     ''
   )
 

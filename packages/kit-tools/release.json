@@ -1536,7 +1536,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.8.0",
-      "digest": "38348a9cd5eec04f645b75bee9d9810a6b9d53141a9639542b3de8133cee8338",
+      "digest": "59c72b4c2d3e197af5083c9d878dfbf1cb3c9cd21560aa4aead4a596972f5ed0",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1586,7 +1586,7 @@
         "bin/provision.ts": "6d27e374c26067fb28df8f8fbc5e5ab92d243fe217a768d65bde7e478c6ff8a6",
         "bin/release-check.d.mts": "4ce11446d6b99b44505388c6dcdd3fe09ac271a29c1d7a5699fd2839699a7b00",
         "bin/release-check.mjs": "97a2ecaf90b2003491cd59776648acd46edd962b332937f46ef4d8ab9a37bb5c",
-        "bin/rename.mjs": "304a768a3bfcbb1e3d3dc47fcee4f6aaf630cc44ab4448a653c0c6b4f7081862",
+        "bin/rename.mjs": "035e14a8735b21122d740301496c3c4eb29dd69b0590c332cef65e9b14725b46",
         "bin/security-sandbox.mjs": "1436faec6a9a264508d80f7208f4cc39cb14455db5230aebe39ef39a57f3209c",
         "bin/startup.mjs": "05b616c8a06886158c47c9dbfd702c49539e2b682ec30161c561df128e7604f2",
         "bin/test-db-connection.ts": "91df6665879d482ce460421baa983d9b4d07bb8bc79a423bea3fd49cc7780b44",
@@ -1769,7 +1769,7 @@
         "src/setup/dev-worker.d.mts": "bc077f8caf872904efa3d75922f859a6a28593a9b690b2f7f09ca42fbad6262a",
         "src/setup/dev-worker.mjs": "9d5d8066a0b83b9944028f15d0a37e758effa4fa09cd9f18d468fc14717a89cf",
         "src/setup/internal/rename-lib.d.mts": "2839c84db0175d275d285337a9ba11865f72362cf4ffa7e47b61b1986a0bfde8",
-        "src/setup/internal/rename-lib.mjs": "d029ea77991a06d3dc54307ad09e18a287e7ef5d0c71edda2e51d3ee634ca1ab",
+        "src/setup/internal/rename-lib.mjs": "8532dfe82529137e914fb72d95b5554ac65ea93ef3db822482c4b9f644028da2",
         "src/setup/prereqs.sh": "83a03ee2fdbe882c6f3b65e4ff787a8f431df6a9fbfc761a6866f15fa6c8f8db",
         "src/upgrade/anchored-edits.d.mts": "b992626860c8878e0f2be3ddb59d2c19f42ffa457157bf989dbd0dc17756c587",
         "src/upgrade/anchored-edits.mjs": "9d1ee94f540d4a1948681fe82e02c7b9d0122b368df8b0685ec719074d72f3db",

@@ -63,8 +63,8 @@ without `--dry-run`, performs the mechanical rows below in one pass and reports 
 `.claude/skills/rf-adapt/checklist.md` walks those six, lettered (a)–(f) as in the **Script** column.
 The script walks every text file git knows about (tracked and untracked, `.gitignore` honoured;
 the kit packages (`packages/kit-*`, which keep the kit's names), `pnpm-lock.yaml`, `LICENSE`,
-`CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, the two svgs, the tool itself, its test and
-the adapt skill are skipped; the `rocketflare-dev` org and every
+`CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, the two svgs, the tool itself, its test,
+the adapt skill and the app's own design in `docs/design/` are skipped; the `rocketflare-dev` org and every
 `rocketflare-dev/<repo>` — the kit's origin, its plugins, the neon-proxy image, the reusable plugin
 CI — is preserved as upstream, as is the plugin catalogue page `rocketflare.dev/plugins`) plus `apps/web/.dev.vars` when it exists (git-ignored, but its
 `DATABASE_URL` must follow the compose file), applies nine ordered token classes — `@rocketflare/`
