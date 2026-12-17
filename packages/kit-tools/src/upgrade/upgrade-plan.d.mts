@@ -49,6 +49,12 @@ export interface NoteStep {
    * test (`doneTest`) matched the tree the upgrade leaves (a clean merge carried the change in).
    */
   by?: 'edit' | 'present'
+  /**
+   * With `by: 'present'`, what the upgrade did to the file that matched: `merged` (a clean merge
+   * carried the change in), `replaced` / `added` (it wrote the release's file), `edited` (it made
+   * a step's anchored edit), `kept` (it did not write the file: the app's held the change).
+   */
+  how?: PresentHow
   /** A step an anchored edit could not make: each file whose lines differ, and why. */
   left?: string[]
 }
@@ -159,7 +165,14 @@ export interface UpgradePlan {
     moved: { from: string; to: string; key: string; entries: string[] }[]
     byHand: { from: string; key: string; why: string }[]
   }
-  manifestKeys: { updated: string[]; kept: string[] }
+  manifestKeys: {
+    updated: string[]
+    kept: string[]
+    moved?: string[]
+    edited?: { key: string; app: unknown; base: unknown }[]
+    /** When `surfaces` is updated: what changed in it, by id. */
+    surfaces?: SurfaceChange[]
+  }
   regenerated: { path: string; by: string }[]
   dependencies: {
     packages: { package: string; name: string; from: string | null; to: string | null }[]
@@ -299,9 +312,13 @@ export function noteSteps(
   howToApply: string,
   taken: (rel: string) => boolean | TakenState,
   evaluate?: (condition: import('./step-conditions.mjs').StepCondition) => boolean,
-  /** True when a file under `glob` matches `regex` in the tree the upgrade leaves. */
-  present?: (glob: string, regex: string) => boolean
+  /**
+   * Truthy when a file under `glob` matches `regex` in the tree the upgrade leaves: `{ how }`
+   * says what the upgrade did to that file.
+   */
+  present?: (glob: string, regex: string) => boolean | { how: PresentHow }
 ): NoteStep[]
+export type PresentHow = 'merged' | 'replaced' | 'added' | 'edited' | 'kept'
 export function portingSummary(notes: UpgradePlan['notes']): PortingSummary
 export function ownCodeFiles(root: string): string[]
 export const NOT_OWN_CODE: readonly string[]
@@ -318,3 +335,12 @@ export function withAnchoredEdits(
 export function personStep(text: string): boolean
 /** A porting note's text with each package name in the app's names, as the rename writes them. */
 export function inAppNames(text: string, names: { slug: string } | null | undefined): string
+
+/** One surface's change in `.rocketflare.json` `surfaces` (`manifestKeys.surfaces`). */
+export type SurfaceChange =
+  | { id: string; change: 'added' | 'removed' }
+  | {
+      id: string
+      change: 'changed'
+      fields: { field: string; from: unknown; to: unknown }[]
+    }

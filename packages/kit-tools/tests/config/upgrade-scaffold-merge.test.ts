@@ -462,8 +462,8 @@ describe('a package.json the app keeps sorted', () => {
     // The step is done by the merge, and the report says so.
     const steps = r.plan.notes[0].steps
     expect(
-      steps.map((s: { state: string; by?: string; how?: string }) => [s.state, s.by])
-    ).toEqual([['done', 'present']])
+      steps.map((s: { state: string; by?: string; how?: string }) => [s.state, s.by, s.how])
+    ).toEqual([['done', 'present', 'merged']])
     const md = readFileSync(r.report?.md ?? '', 'utf8')
     expect(md).toContain('(in place after the merge)')
     expect(md).toContain('(merged by key: the lines did not merge)')
@@ -530,5 +530,27 @@ describe('a package.json the app keeps sorted', () => {
     expect(r.plan.runsCode.filter((e: { path: string }) => e.path === 'package.json')).toHaveLength(
       1
     )
+  })
+
+  it('a step whose file the upgrade replaced: done by the upgrade, never "after the merge"', () => {
+    const { copy } = scene(
+      { 'package.json': json(KIT_PKG) },
+      () => {},
+      k => {
+        const pkg = JSON.parse(k.read('package.json'))
+        pkg.scripts.cli = NEW_CLI
+        return { 'package.json': json(pkg), 'docs/upgrades/1.0.1.md': note(CLI_STEP) }
+      }
+    )
+    const r = upgrade(copy, ['--to', '1.0.1', '--apply'])
+    expect(r.exitCode, r.out).toBe(0)
+    expect(paths(r.plan.scaffold.replaced)).toContain('package.json')
+    const [step] = r.plan.notes[0].steps
+    expect(step.state).toBe('done')
+    const md = readFileSync(r.report?.md ?? '', 'utf8')
+    // `package.json` is no path a step names (no folder): its done test settles it.
+    expect([step.by, step.how]).toEqual(['present', 'replaced'])
+    expect(md).not.toContain('(in place after the merge)')
+    expect(md).toContain("(done by the upgrade: it replaced the file with the release's)")
   })
 })

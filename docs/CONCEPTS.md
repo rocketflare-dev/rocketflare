@@ -3834,7 +3834,12 @@ the kit's (replaced, added, taken by `take-kit`); a merged file still carries th
 a step naming it, or gated `edited` on a file not written whole, stays an item, unless its done
 test matches the tree the upgrade leaves: `; done: <glob> <regex>` after the condition, or an
 `absent` condition's own glob and regex (the step adds what the app lacked). Then a clean merge
-carried the change in, and the step is done (`by: 'present'`, "in place after the merge").
+carried the change in, and the step is done (`by: 'present'`). Its `how` says what put the
+change there, and the report words it: `merged` "in place after the merge"; `replaced`, `added`
+or `edited` "done by the upgrade" (it wrote the release's file, or made the step's edit); `kept`
+"already in the app's file" (a file the upgrade did not write). The report's `.rocketflare.json`
+section names each surface the release changed (`manifestKeys.surfaces`: added, removed, or the
+fields that moved, such as the vendored plugin's `source.version 1.8.0 → 1.9.0`).
 `edited <path>; resolve: take-kit` writes the release's file in place of the
 app's edit and saves the app's under `.upgrade/<version>/released-edits/`, listed under "Files
 taken from the kit".

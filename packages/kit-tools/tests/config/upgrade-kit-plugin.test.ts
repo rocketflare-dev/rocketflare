@@ -4,7 +4,7 @@
  * to it like any kit package; a copy that removed the plugin (its folder and its surface gone)
  * is not given it back, and its `kit:verify` stays clean.
  */
-import { rmSync } from 'node:fs'
+import { readFileSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { formatJson } from '../../src/repository/json-format.mjs'
@@ -101,5 +101,45 @@ describe('kit:upgrade and the surfaces the kit records', () => {
     const copy = renamedCopy(kit, '1.0.1')
     made.push(copy)
     expect(plannedSurfaceIds(copy)).not.toContain('example-new')
+  })
+})
+
+describe('the report’s line for the surfaces the release changed', () => {
+  it('names each change: the vendored plugin’s version bump, not "the release’s value"', () => {
+    const kit = kitRepo({
+      [`${DEMO}/package.json`]: '{ "name": "@rocketflare/plugin-demo", "version": "1.0.0" }\n',
+      [`${DEMO}/plugin.json`]: '{\n  "id": "demo",\n  "version": "1.0.0"\n}\n',
+    })
+    made.push(kit)
+    const withDemo = (version: string) => {
+      const m = JSON.parse(kit.read('.rocketflare.json'))
+      m.surfaces = m.surfaces.filter((s: { id: string }) => s.id !== 'demo')
+      m.surfaces.push({
+        id: 'demo',
+        kind: 'plugin',
+        anchor: `${DEMO}/plugin.json`,
+        package: '@rocketflare/plugin-demo',
+        paths: [`${DEMO}/**`],
+        source: { repo: 'https://example.invalid/kit.git', version, commit: null },
+      })
+      return formatJson(m)
+    }
+    kit.release('1.0.1', { '.rocketflare.json': withDemo('1.0.1') })
+    kit.release('1.0.2', { '.rocketflare.json': withDemo('1.0.2') })
+    const copy = renamedCopy(kit, '1.0.1')
+    made.push(copy)
+    const r = upgrade(copy, ['--to', '1.0.2', '--apply'])
+    expect(r.exitCode, r.out).toBe(0)
+    expect(r.plan.manifestKeys.updated).toContain('surfaces')
+    expect(r.plan.manifestKeys.surfaces).toEqual([
+      {
+        id: 'demo',
+        change: 'changed',
+        fields: [{ field: 'source.version', from: '1.0.1', to: '1.0.2' }],
+      },
+    ])
+    const md = readFileSync(r.report?.md ?? '', 'utf8')
+    expect(md).toContain('- `surfaces.demo`: source.version 1.0.1 → 1.0.2')
+    expect(md).not.toContain("`surfaces`: the release's value")
   })
 })

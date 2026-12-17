@@ -109,7 +109,9 @@ must end the step, on its last line or a line of its own.
 **`done: <glob> <regex>`**, after the condition, says how to tell the step's change is in: when
 the tree the upgrade leaves (its writes over the app's files; a file written with conflict
 markers does not count) holds a match under `<glob>`, the step is done by the upgrade, listed
-"in place after the merge", and not an item. It is how a step about a file the app edited stops
+with what put the change there ("in place after the merge", "done by the upgrade" where it
+replaced, added or edited the file, "already in the app's file" where it wrote none), and not an
+item. It is how a step about a file the app edited stops
 being an item once a clean merge has carried the kit's change into it. An `absent` step needs
 none: its own glob and regex are its done test (the step adds what the app lacked), so write
 `absent` for the thing the step adds, or give a `done:`. Pick a marker the change alone writes

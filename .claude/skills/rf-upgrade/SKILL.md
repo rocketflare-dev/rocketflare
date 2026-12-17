@@ -300,8 +300,10 @@ before touching any of them.
 Then the porting notes' steps ("What a person must do"), top to bottom: each step is
 self-contained, and each is a `porting-note` item. A step whose condition is false for this app is
 not an item: the report counts it in one line ("Not applicable: …"), so do not look for it; nor
-is one whose change a clean merge already carried into the app's file (listed as done, "in place
-after the merge": its `done:` test, or its `absent` condition's text, now matches). A
+is one whose change is already in the tree the upgrade leaves (listed as done, with what put it
+there: "in place after the merge", "done by the upgrade" where it replaced, added or edited the
+file, or "already in the app's file": its `done:` test, or its `absent` condition's text, now
+matches). A
 step marked take-kit (its item has `takeKit` and `saved`) is a package file the upgrade wrote as
 the release has it, the app's edit not merged: the app's version is in
 `.upgrade/<version>/<saved>`, and the step says what of it to carry back, by the seam it names.
