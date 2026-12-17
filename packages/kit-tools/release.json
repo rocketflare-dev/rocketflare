@@ -586,7 +586,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.9.0",
-      "digest": "628c75586ff337abdb379c851a96c16ac8da045517cbb413ca7f64f543dd6ac8",
+      "digest": "4b263930b2319fd5fe72b18d9cf2fb3e25d4981562d19429cc14b90d0ca0796f",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -885,7 +885,7 @@
         "tests/api/run-requester.test.ts": "ff6f502d9f3fb2977be654bc607f40e899b273fd2da13c19a6f278b747222214",
         "tests/api/scheduled-feature.test.ts": "835016eb3af45c66ba8486ceff16f11d1385c90865d4d8888ecee198a1eb0274",
         "tests/api/scheduled-prune.test.ts": "5d3623d3d255b21c5e46a98c6ed3b019705b675418eac50ef9b836bdde3f62ab",
-        "tests/api/schema-supplements.test.ts": "82d842baaf1a0fb7ae446342c7f652a0df93210494cd734a81a9042a65cf54ec",
+        "tests/api/schema-supplements.test.ts": "92b8934d1f6863f7425819c571eeabbddab333bb25b48ef4e55a4766b495ed7b",
         "tests/api/security/ai-config-concurrent-saves.test.ts": "136afbd035e92d7e76139146d9cf4b84fa96ce22634a9853bdd2fcf500148f8b",
         "tests/api/security/api-key-account-scope.test.ts": "e94353cb7cc8158db5228ac3af9ec7b9f8882df8e144ab494b427038fcd6cf58",
         "tests/api/security/api-key-creation-needs-session.test.ts": "ae8f1d67cbe95d29bdaf0770210f18bc6c83f1683096778a0d90c17a1adada10",
@@ -1230,7 +1230,7 @@
     "kit-testkit": {
       "name": "@rocketflare/kit-testkit",
       "version": "1.9.0",
-      "digest": "102aae0737f74b7941750715b81b88dd87ce72ce4cdea74a223a99c4456461f3",
+      "digest": "cbf5f68924ce358c60b9e497a66aa877a6efb7d0d948051900f0a48a837c143d",
       "dependencies": {
         "@iarna/toml": "2.2.5",
         "@modelcontextprotocol/client": "2.4.0",
@@ -1404,7 +1404,7 @@
         "migrations/meta/_journal.json": "8b94374077fc37570dba7e190d45eaba174e695ce99f758521848da57c019964",
         "package.json": "8b5541a75e16ebcad7230d1f442a0efc14a8a855e87f3f8be64356ded25f7f5d",
         "src/conformance/agent-recordings.ts": "c83c8c0afeb17103f419191373a674daea6c47753ab19c890107e512736deca4",
-        "src/conformance/database-host.ts": "09c4a4c6a54d13c4272ee67fd816805819fa12accb47e913eef273d7453ba467",
+        "src/conformance/database-host.ts": "25e52537a135e4c283dc2049fbcd7cb3e934bab08751dfabe261e37c2a7a8801",
         "src/conformance/database.ts": "37563c3115526ff368606fd9cd94923c46a9d1f0508ed9830a8b8953bd897217",
         "src/conformance/index.ts": "60afbfa465fe10cf7c23efccc54881d0194beec17f620f5e5450ada899bc34c0",
         "src/conformance/platform-app.ts": "8bb8ef5ea88f20f731caa641dd293181d5dcec482281bfcba8ce507031fd179c",

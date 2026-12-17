@@ -11,9 +11,8 @@
  */
 
 import { type DatabaseEnv, databaseDriver, openDatabase } from '@rocketflare/kit-core/db/client'
-import { runMigrations } from '@rocketflare/kit-tools/database/migrate'
 import { createTestEnv, type TestEnv } from '../fixtures/bindings'
-import { testDatabaseUrl } from '../fixtures/db'
+import { runTestMigrations, testDatabaseUrl } from '../fixtures/db'
 import { testPlatform } from '../fixtures/platform'
 import { loadTestApp, needTestApp, testApp } from '../fixtures/test-app'
 import type { DatabaseImplementation } from './database'
@@ -59,8 +58,9 @@ export function databaseImplementation(
         },
         testApp().schema
       ),
-    migrate: () =>
-      runMigrations(testDatabaseUrl(), { quiet: true, maxAttempts: 5, env: process.env }),
+    // The run's own migrations and schema (the app's, or the fixture app's in a package run),
+    // never the working directory's by default.
+    migrate: () => runTestMigrations(),
     env: overrides => createTestEnv(overrides),
     config: env => testApp().kit.config(env),
     platform: env => testPlatform(env as TestEnv),
