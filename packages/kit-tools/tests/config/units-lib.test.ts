@@ -212,6 +212,23 @@ describe('imports between domains', () => {
     const root = repo(twoDomains("import { getDb } from '@/db/client'"))
     expect(fails(unitFindings(root))).toEqual(['kit-import'])
   })
+
+  it('lets a domain’s test mark the tab stale through the test kit, never kit-ui’s store', () => {
+    const SHELL_TEST = 'apps/web/tests/sales/ui/sales-shell.test.tsx'
+    const through = twoDomains("import { onLeave } from '@/hr/public'")
+    through[SHELL_TEST] =
+      "import { markAppStale, resetAppVersion } from '@testkit/integration'\n" +
+      "import { markAppStale as mark } from '@rocketflare/kit-testkit/fixtures/ui'\n" +
+      "import { UpdateBanner, useAppStale } from '@rocketflare/kit-sdk/ui-kit'\nexport {}\n"
+    expect(unitFindings(repo(through)).filter(f => f.file === SHELL_TEST)).toEqual([])
+    const store = twoDomains("import { onLeave } from '@/hr/public'")
+    store[SHELL_TEST] =
+      "import { noteServerBuild } from '@rocketflare/kit-ui/api/app-version'\nexport {}\n"
+    const refused = unitFindings(repo(store)).filter(f => f.severity === 'fail')
+    expect(refused.map(f => [f.unit, f.kind, f.file])).toEqual([
+      ['sales', 'kit-import', SHELL_TEST],
+    ])
+  })
 })
 
 describe('page slots (UiPlugin.sections)', () => {

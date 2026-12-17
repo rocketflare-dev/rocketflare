@@ -211,6 +211,34 @@ export async function resetKitUiState(): Promise<void> {
   queryClient.clear()
   useToastStore.setState(useToastStore.getInitialState(), true)
   useWebSocketStore.setState(useWebSocketStore.getInitialState(), true)
+  await resetAppVersion()
+}
+
+// ------------------------------------------------------------------ deploy skew
+
+/** The build `markAppStale` says the tab loaded: any id but the server's will do. */
+const LOADED_BUILD = 'test-loaded-build'
+
+/**
+ * Mark this tab stale, as when the server answers with a newer build than the one the tab loaded
+ * (kit-ui's `api/app-version`, `docs/CONCEPTS.md` §7 "Deploy skew"): `useAppStale()` turns true,
+ * so `UpdateBanner` shows and the next in-app navigation is a full page load. For a domain's or a
+ * plugin's test of its own shell, which cannot import kit-ui's store. `serverBuild` is the build
+ * the server names (any id but `dev`). Call it inside `act()` when a component is mounted; undo it
+ * with `resetAppVersion()` (`resetKitUiState` does too).
+ */
+export async function markAppStale(serverBuild = 'test-newer-build'): Promise<void> {
+  const { noteServerBuild } = await import('@rocketflare/kit-ui/api/app-version')
+  noteServerBuild(
+    serverBuild,
+    serverBuild === LOADED_BUILD ? `${LOADED_BUILD}-older` : LOADED_BUILD
+  )
+}
+
+/** Put the tab's build state back as a fresh page has it: not stale, no check made, no reload. */
+export async function resetAppVersion(): Promise<void> {
+  const { resetAppVersionForTests } = await import('@rocketflare/kit-ui/api/app-version')
+  resetAppVersionForTests()
 }
 
 /**
