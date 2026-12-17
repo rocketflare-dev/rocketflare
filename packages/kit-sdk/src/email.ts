@@ -61,9 +61,11 @@ export interface QueuedEmail {
  * Queue a transactional email from any context (a route's, a job's, a cron task's, an inbound
  * email's): the message is written to the kit's `email_outbox` row on `ctx.db`, and the `email.send`
  * job carries only that row's id, so the recipient and the message never travel in a queue
- * message. The kit's handler sends it and clears the row's content. Inside a transaction of your
- * own, pass the transaction's context (`{ ...ctx, db: tx }`) so the row commits with its cause.
- * Answers the row's id. A deployment without `JOBS_QUEUE` throws before anything is written.
+ * message. The kit's handler sends it and clears the row's content. It writes the row AND enqueues
+ * the job at once, so call it after your own transaction has committed, on `ctx.db`, never with a
+ * transaction's handle: a job enqueued before the commit can run before the row is visible, find
+ * nothing, and the email is never sent. The row then does not commit with its cause; a failure
+ * between your commit and this call loses the email. Answers the row's id. A deployment without `JOBS_QUEUE` throws before anything is written.
  */
 export async function queueEmail(
   ctx: Pick<PluginContext, 'db' | 'platform' | 'actor'>,

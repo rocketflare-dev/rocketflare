@@ -1392,7 +1392,10 @@ inbound email handler is still typed against Cloudflare's `ForwardableEmailMessa
   (kit-core `email/internal/layout.ts`). The body is the unit's: it escapes what it puts in. It
   is queued with `queueEmail(ctx, { to, subject, html, reason, tenantId })` from the same module,
   which writes the `email_outbox` row and enqueues its id (§5), never inline and never a
-  hand-built `email.send` job.
+  hand-built `email.send` job. It enqueues at once, so a unit calls it after its own transaction
+  has committed, never with the transaction's handle (the job could run before the row is
+  visible and drop it). Known gap: kit-sdk offers no way to write the row inside the cause's
+  transaction and enqueue after the commit, as the kit's own invitations do.
 - **Storage (D23)**: the `StorageService` seam, `platform.storage` (the `FILES` R2 binding on
   Cloudflare; §5 "The platform seam"). Keys are
   `tenants/<tenantId>/<scope>/<uuid>-<name>`. The `files` table is the immutable index and the only

@@ -12,13 +12,14 @@ manual: false
 Small fixes from the 1.8 issue review: `pnpm cli` keeps the CLI's exit code and the Query devtools are opt-in.
 
 - The root `cli` script runs `pnpm --dir apps/cli exec tsx src/cli.ts`, so a script calling `pnpm cli` sees 2 (not logged in) and 3 (forbidden) instead of 1 for every failure.
+- `queueEmail` (`@rocketflare/kit-sdk/email`) no longer tells a caller to pass a transaction's handle: it enqueues at once, so it is called after the cause's transaction commits.
 - The TanStack Query devtools are off in development unless `VITE_QUERY_DEVTOOLS=on` is in `apps/web/.env.local` (they were on unless it said `off`).
 
 ## How to apply
 
 - Make the root `package.json` `cli` script `pnpm --dir apps/cli exec tsx src/cli.ts`. <!-- applies: always; done: package.json "cli": "pnpm --dir apps/cli exec tsx src/cli\.ts" -->
-
 - In `apps/web/src/ui/App.tsx`, show the Query devtools only when `import.meta.env.VITE_QUERY_DEVTOOLS === 'on'`. <!-- applies: edited apps/web/src/ui/App.tsx; done: apps/web/src/ui/App.tsx VITE_QUERY_DEVTOOLS === 'on' -->
+- Move each `queueEmail(…)` call that passes a transaction's handle (`{ ...ctx, db: tx }`) after that transaction commits, on `ctx.db`: inside the transaction the job can run before the row is visible, and the email is dropped. <!-- applies: grep apps/web/src/** queueEmail\(\s*\{\s*\.\.\.\w+,\s*db: -->
 - The Query devtools no longer show in `pnpm dev` by default: put `VITE_QUERY_DEVTOOLS=on` in `apps/web/.env.local` to keep them. <!-- applies: info -->
 
 ## Conflicts to expect
