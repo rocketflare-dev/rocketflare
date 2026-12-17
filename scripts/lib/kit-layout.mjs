@@ -1275,6 +1275,9 @@ export const LAYOUT = Object.freeze({
       'upgrade/package-merge.mjs':
         'the one rule for a release’s package files in an app that edited them, `kit:upgrade`’s and `plugin upgrade`’s: untouched replaced, edited merged three ways, a conflict written with its markers or kept with the kit’s side beside the report',
       'upgrade/package-merge.d.mts': 'with its module',
+      'upgrade/json-merge.mjs':
+        'the scaffold merge of a `package.json` by key, for when its lines do not merge (scripts an app keeps sorted): the kit’s changed keys taken, the app’s kept, in the app’s order and layout',
+      'upgrade/json-merge.d.mts': 'with its module',
       'upgrade/anchored-edits.mjs':
         'the porting-note steps `kit:upgrade` makes itself in a file it leaves to the app (a toml, `src/kit.ts`), each where its anchor lines are still the kit’s',
       'upgrade/anchored-edits.d.mts': 'with its module',
