@@ -62,7 +62,9 @@ Pick an app slug (`myapp`, lowercase, digits, hyphens; starts with a letter), a 
 
 **`/rf-adapt <slug> ["Name"] [--domain <apex>] [--colour <#hex|hue>]`** in Claude Code, or by hand
 `node packages/kit-tools/bin/rename.mjs --dry-run <slug> ["Display Name"] [--domain …] [--colour …]` then the same
-without `--dry-run`, performs the mechanical rows below in one pass and reports the careful ones —
+without `--dry-run`, performs the mechanical rows below in one pass and reports the careful ones (and,
+as row (l), any rewritten name that looks like an outside system's: a web address on another host,
+an MCP server name, for you to put back) —
 `.claude/skills/rf-adapt/checklist.md` walks those six, lettered (a)–(f) as in the **Script** column.
 The script walks every text file git knows about (tracked and untracked, `.gitignore` honoured;
 the kit packages (`packages/kit-*`, which keep the kit's names), `pnpm-lock.yaml`, `LICENSE`,

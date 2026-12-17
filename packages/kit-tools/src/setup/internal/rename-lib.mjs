@@ -339,6 +339,40 @@ export function applyReplacements(text, names) {
   return { text: total === 0 ? text : out, counts, total, preserved: preservedHits }
 }
 
+/** A web address with a path, its host captured. */
+const WEB_ADDRESS = /\bhttps?:\/\/([\w.-]+)(?::\d+)?\/[^\s"'`<>)\]]*/gi
+/**
+ * A name in which the kit's name follows another word (`linear-rocketflare`, `my-rocketflare-app`)
+ * or an MCP tool prefix carrying it (`mcp__linear-rocketflare__…`): the shapes of an outside
+ * system's name, never the kit's own (its names lead with `rocketflare`).
+ */
+const OUTSIDE_NAME = new RegExp(
+  `\\b[a-z0-9]+(?:[-_][a-z0-9]+)*[-_]${KIT.slug}\\b|\\bmcp__[\\w-]*${KIT.slug}[\\w-]*`,
+  'gi'
+)
+
+/**
+ * What in `text` the pass would rewrite that looks like the name of something outside the
+ * repository (#204): a web address on a host that does not carry the kit's name, or an outside
+ * name (`OUTSIDE_NAME`). The rename rewrites them like any other match and lists each for a
+ * person to check (careful row l): an issue tracker's workspace or an MCP server keeps its own
+ * name whatever the app is called. The kit's own tree yields none, so in a fresh copy every hit is
+ * text the app wrote. A `rename:off` block is left out, as the pass leaves it.
+ */
+export function outsideNameHits(text, names) {
+  const live = text.replace(RENAME_OFF_BLOCK, '')
+  const hits = new Set()
+  const moves = candidate => applyReplacements(candidate, names).text !== candidate
+  for (const m of live.matchAll(WEB_ADDRESS)) {
+    if (!new RegExp(KIT.slug, 'i').test(m[1] ?? '') && moves(m[0])) hits.add(m[0])
+  }
+  // A name inside an address is the address's: listed once, whole.
+  for (const m of live.replace(WEB_ADDRESS, ' ').matchAll(OUTSIDE_NAME)) {
+    if (moves(m[0])) hits.add(m[0])
+  }
+  return [...hits]
+}
+
 /**
  * Paths (repo-relative, POSIX) the pass never touches. Directories are matched as a leading
  * segment anywhere in the path; files exactly.

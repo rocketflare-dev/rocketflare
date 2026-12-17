@@ -72,6 +72,7 @@ import {
   isExcluded,
   KIT,
   OPT_IN_IGNORED_PATHS,
+  outsideNameHits,
   parseArgs,
   restartAppVersion,
   USAGE,
@@ -293,6 +294,7 @@ function main(argv) {
   const rows = []
   const skippedBinary = []
   const edits = new Map() // rel → new content, written at the end
+  const outside = [] // `rel: name` an outside system may own, rewritten all the same (row l)
   // The brand file is written from the names below (careful row f), never translated.
   for (const rel of candidateFiles(new Set([...kitOnly, BRAND_TS]))) {
     const abs = path.join(REPO_ROOT, rel)
@@ -306,6 +308,7 @@ function main(argv) {
     if (result.total === 0) continue
     rows.push({ rel, counts: result.counts, total: result.total })
     edits.set(rel, result.text)
+    for (const hit of outsideNameHits(before, names)) outside.push(`${rel}: ${hit}`)
   }
   const current = rel => edits.get(rel) ?? readFileSync(path.join(REPO_ROOT, rel), 'utf8')
 
@@ -525,6 +528,20 @@ function main(argv) {
         "between releases), the kit's changes since the tag read as this copy's own edits. " +
         '`packages/kit-tools/bin/detach.sh` records it; for a hand clone, set it to the kit commit you ' +
         'cloned (`git rev-parse HEAD` in the kit, before detaching).'
+    )
+  }
+
+  // (l) names an outside system may own, which the pass rewrote like any other
+  if (outside.length > 0) {
+    const SHOWN = 20
+    report.push(
+      `(l) Check these: ${outside.length} rewritten name(s) look like another system's (a web address on another ` +
+        "host, a name ending in the kit's, an MCP server or tool name). Put back any that names something outside " +
+        'this repository, which keeps its own name:\n' +
+        [
+          ...outside.slice(0, SHOWN).map(h => `      ${h}`),
+          ...(outside.length > SHOWN ? [`      … and ${outside.length - SHOWN} more`] : []),
+        ].join('\n')
     )
   }
 

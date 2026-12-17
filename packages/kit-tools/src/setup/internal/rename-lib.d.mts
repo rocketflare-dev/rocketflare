@@ -73,6 +73,8 @@ export interface ReplacementResult {
   preserved: number
 }
 export function applyReplacements(text: string, names: Names): ReplacementResult
+/** What the pass would rewrite that looks like an outside system's name: listed for a person (row l). */
+export function outsideNameHits(text: string, names: Names): string[]
 
 export const EXCLUDED_DIRS: readonly string[]
 export const EXCLUDED_PATHS: readonly string[]

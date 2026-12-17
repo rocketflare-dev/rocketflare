@@ -30,6 +30,7 @@ import {
   isExcluded,
   isLicenceFile,
   KIT,
+  outsideNameHits,
   parseArgs,
   RENAME_OFF,
   RENAME_ON,
@@ -231,6 +232,44 @@ describe('applyReplacements', () => {
     )
     // §1's token table still names the kit's scope.
     expect(renamed).toContain('`@rocketflare/web`, `@rocketflare/cli`')
+  })
+
+  /**
+   * #204: names an outside system owns (an issue tracker's workspace, an MCP server) are rewritten
+   * like any other match, and listed for a person to check (careful row l).
+   */
+  it('lists what looks like an outside system’s name, and nothing of the kit’s own', () => {
+    const input = [
+      'tracked in https://linear.app/rocketflare/issue/X-1 and https://linear.app/my-rocketflare-app/view/1',
+      'the `linear-rocketflare` MCP server, tools mcp__linear-rocketflare__list_issues',
+      'kit: https://github.com/rocketflare-dev/rocketflare, https://rocketflare.dev/plugins,',
+      'the app at https://staging.rocketflare.example.com/x, rocketflare-dev-postgres, @rocketflare/web',
+      RENAME_OFF,
+      'https://linear.app/rocketflare/issue/X-2 stays as it is',
+      RENAME_ON,
+    ].join('\n')
+    expect(outsideNameHits(input, deriveNames('acme'))).toEqual([
+      'https://linear.app/rocketflare/issue/X-1',
+      'https://linear.app/my-rocketflare-app/view/1',
+      'linear-rocketflare',
+      'mcp__linear-rocketflare__list_issues',
+    ])
+  })
+
+  it('finds no outside name in the kit’s own tree, so a fresh copy lists only what the app wrote', () => {
+    const repoRoot = path.resolve(__dirname, '../../../..')
+    const files = execFileSync('git', ['ls-files', '-z'], { cwd: repoRoot, encoding: 'utf8' })
+      .split('\0')
+      .filter(f => f.length > 0 && !isExcluded(f))
+    const names = deriveNames('acme')
+    const hits = files.flatMap(f => {
+      const full = path.join(repoRoot, f)
+      if (!existsSync(full)) return []
+      const buffer = readFileSync(full)
+      if (isBinary(buffer)) return []
+      return outsideNameHits(buffer.toString('utf8'), names).map(h => `${f}: ${h}`)
+    })
+    expect(hits).toEqual([])
   })
 
   it('never rewrites the rocketflare-dev org or its repositories, but still moves container names', () => {
