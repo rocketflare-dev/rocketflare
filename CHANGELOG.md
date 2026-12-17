@@ -7,6 +7,11 @@ copy of the kit forward without recreating anything its owner deleted.
 If you are running a copy: `pnpm kit:upgrade` tells you which of these you are missing. The 0.x
 notes are on the [`0.52` branch](https://github.com/rocketflare-dev/rocketflare/tree/0.52/docs/upgrades).
 
+## 1.9.0 — 2026-12-17
+
+Upgrades get quieter: a step a clean merge already made no longer shows as to do, and an app with its own shell can import the update bar from kit-sdk. A batch of small fixes from the issue review: `pnpm cli` keeps the CLI's exit code, the Query devtools are opt-in, a managed membership no longer names an identity provider, an app's own gated routes pass the route kit check (`routeFeatures`), and the rename leaves `docs/design/` and ADAPTING.md's own instructions alone.
+[Porting note](docs/upgrades/1.9.0.md).
+
 ## 1.8.0 — 2026-12-16
 
 A tab open across a deploy reloads into the new build instead of breaking, a plugin or domain can refuse or prepare for an organisation's deletion (`onTenantDeleting`), `TENANT_CREATION=admin_only` keeps organisation creation to global admins, and tests hold up on a busy machine.
