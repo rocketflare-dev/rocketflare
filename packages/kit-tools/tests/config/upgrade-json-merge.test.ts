@@ -105,11 +105,9 @@ describe('a package.json merged by key', () => {
     ])
     expect(sorted.text).toContain('    "dev": "node dev.mjs",\n    "eval": "node eval.mjs",\n')
     // An app with its own order (not sorted): after the key the release puts before it.
-    const own = { ...BASE, scripts: { test: 'node test.mjs', ...BASE.scripts } }
-    const target2 = {
-      ...BASE,
-      scripts: { dev: 'node dev.mjs', fmt: 'biome format', ...BASE.scripts },
-    }
+    const { dev, cli, gate, test } = BASE.scripts
+    const own = { ...BASE, scripts: { test, dev, cli, gate } }
+    const target2 = { ...BASE, scripts: { dev, fmt: 'biome format', cli, gate, test } }
     const r = merge(BASE, json(own), target2)
     expect(Object.keys(JSON.parse(r.text).scripts)).toEqual(['test', 'dev', 'fmt', 'cli', 'gate'])
   })

@@ -1538,7 +1538,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.9.0",
-      "digest": "2d067ce6d8c76e73e2852af7cc7e065bed6e319a60c48a9d880b93b926a1a6c1",
+      "digest": "387e4b15e238f1afa16c31e5f5e9e82828e136745fae734ba3e5e957bbfb46f1",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1945,7 +1945,7 @@
         "tests/config/upgrade-conflicts.test.ts": "e0324d0060b550ff9bfb573aec81cfdf235c8f5b113190e2eefe8f0f7e5df766",
         "tests/config/upgrade-gated-steps.test.ts": "d55f3296fb3e143ece974a7e112167f8249bfa7a718aba336d4f6f8149320d80",
         "tests/config/upgrade-handover.test.ts": "e847637f66a35d6ca2c012fc8c8577f11db3455b8d2df658074f08502521df3b",
-        "tests/config/upgrade-json-merge.test.ts": "31fd0fc3083aae019967333c8f8c2fe6a9045af4417ccc25a9babb95a5979dca",
+        "tests/config/upgrade-json-merge.test.ts": "7ab93a921ea70bf7a7f9013b12c77f221fea55dbdd726515dd954989957c4f80",
         "tests/config/upgrade-kit-lists.test.ts": "2e71cbf27ede09acf4a836c23f4343e4bfd472fb6290f46d8eaa99e4120809ba",
         "tests/config/upgrade-kit-plugin.test.ts": "7f3c777a93d6d81e64a3ae1f708858cee04f7110ab42ab0e6a5c0ac858dd797e",
         "tests/config/upgrade-legacy-lock.test.ts": "4836936073e084ed40da5dae9d6dfc165617d15028ccc1221aae791255de08da",
