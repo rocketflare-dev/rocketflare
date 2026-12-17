@@ -124,8 +124,8 @@ narrows access has no honest one-line equivalent in a CLI.
 
 ## Exit codes
 
-The root's `pnpm cli` runs `pnpm --dir apps/cli exec tsx src/cli.ts`, which keeps the code; a
-`pnpm --filter … exec` would report every failure as 1.
+The root's `pnpm cli` runs `pnpm --dir apps/cli exec tsx src/cli.ts`, which keeps the code (an
+exec through pnpm's filter would report every failure as 1).
 
 | Code | Constant | Meaning |
 |---|---|---|
