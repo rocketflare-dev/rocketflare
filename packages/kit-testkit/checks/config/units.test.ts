@@ -229,7 +229,7 @@ describe('the app’s domains', () => {
           if (declaresTenancy(task)) continue
           plain.push(
             `${unit.id} (${unit.kind}): cron task '${task.name}' is neither perTenantTask(...) nor allTenants: true\n` +
-              "  fix: perTenantTask(name, fn) from '@/plugins/api', or mark a task that must span " +
+              "  fix: perTenantTask(name, fn) from '@rocketflare/kit-sdk/jobs', or mark a task that must span " +
               'every organisation allTenants: true and skip ctx.tenantsOff in it. This holds for ' +
               "every unit — a plugin this app wrote itself too (edit it in place); a published plugin's " +
               'is fixed by its next release (`pnpm plugin upgrade <id>`)'
