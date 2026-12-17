@@ -660,7 +660,9 @@ All steps run at the repository root; the root scripts fan out with `pnpm -r` / 
                                      → build → pnpm --filter @rocketflare/web exec node ../../packages/kit-tools/bin/wrangler-deploy.mjs -c dist/api/wrangler.json --var RELEASE_VERSION:X.Y.Z
 
  workflow_dispatch(environment) ──► either job from the dispatched ref (first deploy; emergencies);
-                                    staging goes through guard → gated → ci exactly as a tag does
+                                    staging goes through guard → gated → ci exactly as a tag does;
+                                    at a tag ref (a rollback: --ref X.Y.Z) either job deploys as X.Y.Z
+                                    and checks the tag against the root version
 ```
 
 **A commit is gated once.** A copy usually deploys a commit that was pushed to main a minute
@@ -882,7 +884,8 @@ Publishing the Release is the promotion gate (required reviewers are unavailable
 on the free plan; add them to the `production` environment if the plan allows). Production does not
 re-run the CI gate: it ships the tag staging validated. `RELEASE_VERSION` is a `[vars]` override at
 deploy time, surfaced by `/auth/session`, the nav footer and `rocketflare status`: a tag
-deploys as its version (`v1.2.3` in the footer), a `workflow_dispatch` from a branch as
+deploys as its version (`v1.2.3` in the footer), and so does a `workflow_dispatch` at a tag
+(`gh workflow run deploy.yml --ref 1.2.3 -f environment=production`, a rollback), a `workflow_dispatch` from a branch as
 `<branch>-<sha7>` (shown as it is), and `pnpm dev` reports `dev`, which the footer leaves out. Local
 `pnpm run deploy[:staging]` (root → `apps/web`: `build[:staging]` + `wrangler deploy -c
 dist/api/wrangler.json`) exist as escape hatches; CI is the path. `wrangler deploy` always runs

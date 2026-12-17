@@ -1,7 +1,7 @@
 ---
 breaking: false
 migrations: []
-areas: [cli, ui, docs]
+areas: [cli, ui, config, docs]
 touches_surfaces: []
 requires_surfaces: []
 manual: false
@@ -20,6 +20,7 @@ Small fixes from the 1.8 issue review: `pnpm cli` keeps the CLI's exit code and 
 - The units kit check's fix hint for a cron task names `perTenantTask` from `@rocketflare/kit-sdk/jobs`, not the retired `@/plugins/api`.
 - The rename no longer rewrites `docs/design/`, the app's own design `/rf-design` writes before the rename (its links to other systems and its `design.json` kept as written).
 - A membership a unit or an identity provider manages (`source = 'idp'`) says "managed outside this app" on its 409 `idp_managed` and its "Managed" badge, since any unit, a domain included, may write one with `provisionFor(…).setMembership`.
+- `deploy.yml`'s production job deploys a `workflow_dispatch` at a tag (a rollback) as that tag's version, not `<tag>-<sha7>`, and runs the release-facts check for it as it does for a Release.
 - The TanStack Query devtools are off in development unless `VITE_QUERY_DEVTOOLS=on` is in `apps/web/.env.local` (they were on unless it said `off`).
 
 ## How to apply
@@ -29,6 +30,7 @@ Small fixes from the 1.8 issue review: `pnpm cli` keeps the CLI's exit code and 
 - Move each `queueEmail(…)` call that passes a transaction's handle (`{ ...ctx, db: tx }`) after that transaction commits, on `ctx.db`: inside the transaction the job can run before the row is visible, and the email is dropped. <!-- applies: grep apps/web/src/** queueEmail\(\s*\{\s*\.\.\.\w+,\s*db: -->
 - An app domain's own `unscopedAllowlist` now counts: a file the app allow-listed in `apps/web/src/kit-checks.ts` only because the domain's entry was ignored may move back to the domain's `defineDomain({ unscopedAllowlist })`, with its reason. <!-- applies: info -->
 - In `apps/web/src/ui/pages/settings/People.tsx`, make the "Managed" badge's title "Managed outside this app: change it where it is managed". <!-- applies: edited apps/web/src/ui/pages/settings/People.tsx; done: apps/web/src/ui/pages/settings/People.tsx Managed outside this app -->
+- In `.github/workflows/deploy.yml`'s production job, resolve the version of a dispatch at a tag as the tag (`elif [ "$GITHUB_REF_TYPE" = "tag" ]; then VERSION="$GITHUB_REF_NAME"` after the `release` branch of "Resolve release version"), and run "Kit release facts" on `github.event_name == 'release' || github.ref_type == 'tag'`. <!-- applies: edited .github/workflows/deploy.yml; done: .github/workflows/deploy.yml elif \[ "\$GITHUB_REF_TYPE" = "tag" \] -->
 - The Query devtools no longer show in `pnpm dev` by default: put `VITE_QUERY_DEVTOOLS=on` in `apps/web/.env.local` to keep them. <!-- applies: info -->
 
 ## Conflicts to expect

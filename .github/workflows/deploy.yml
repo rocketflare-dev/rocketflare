@@ -417,17 +417,21 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
+        # A dispatch at a tag (a rollback, or a deploy proving a rotated token) deploys that release
+        # under its own version, as the staging job does; at a branch, `<branch>-<sha7>`.
         run: |
           if [ "$EVENT_NAME" = "release" ]; then VERSION="$RELEASE_TAG"
+          elif [ "$GITHUB_REF_TYPE" = "tag" ]; then VERSION="$GITHUB_REF_NAME"
           else VERSION="${GITHUB_REF_NAME}-${GITHUB_SHA::7}"; fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Deploying version: $VERSION"
 
       # As in the staging job: one script checks the tag against the root version, the manifest's
-      # kit.version, the porting note and the changelog section. Only on a real Release — a
-      # `workflow_dispatch` ships `<branch>-<sha>`, which is not an X.Y.Z version.
+      # kit.version, the porting note and the changelog section. On a Release and on a
+      # `workflow_dispatch` at a tag, whose version is that X.Y.Z; a dispatch at a branch ships
+      # `<branch>-<sha>`, which is not one.
       - name: Kit release facts (kit repository only; a no-op in an app)
-        if: github.event_name == 'release'
+        if: github.event_name == 'release' || github.ref_type == 'tag'
         run: node packages/kit-tools/bin/release-check.mjs --tag "${{ steps.version.outputs.version }}"
 
       # Build once (deployer path): the release's `launch-bundle-<tag>.tgz`, verified against this
