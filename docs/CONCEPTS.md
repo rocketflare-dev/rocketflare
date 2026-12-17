@@ -4839,6 +4839,9 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   no session; a block stays; an unverified email never links to an existing account),
   `setMembership` / `removeMembership` (`source = 'idp'` only, so read-only in the app — 409
   `idp_managed` — and never an owner, support or manual row), `deprovision` and `listMembers`.
+  Any unit may call it under its own id, an app domain included (a roster the domain administers
+  itself): what it writes is read-only on Settings → People, whose "Managed" badge and 409 say
+  "managed outside this app", naming no identity provider.
   **`removeMembership` is the membership only** (the IdP stopped granting the tenant: its sessions
   are UNPINNED and fall back to another membership); **`deprovision` is a leaver** (SCIM
   `active: false`): the same removal plus DELETING the sessions pinned to that tenant, answering

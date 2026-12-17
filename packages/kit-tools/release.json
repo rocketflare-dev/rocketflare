@@ -586,7 +586,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.8.0",
-      "digest": "b7d22ebe663dc1e00442fee0f50a09cdf641127cd1cd4f6d203d38168293b934",
+      "digest": "3fd8629b271a7fb41d544b807915e3a8eb9f03f7edb5f40bd0b9267ce02bf48c",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -760,7 +760,7 @@
         "src/org/internal/tenant-creation.ts": "a3796c2643481e5c73c12a9462a9a27a2e9dc1d9d885709f8545c94b7d4aa485",
         "src/org/invitation-admin.ts": "6b811ada5fedd990b41575031a6c1c10629584e27ea14894dea8a3fd408d2fe6",
         "src/org/invitations.ts": "49b95df1ce0a417de901a9ef61c22ab6b6f6cea539601d747d93a1aca0569fc1",
-        "src/org/members.ts": "619c536377a835beaabff757fe2d3413c65c5dae462dd90bd350bdbde00dc02a",
+        "src/org/members.ts": "d90ca3c445b224134eeaab02ac1d779e4708ef4343068b913123deed934e0720",
         "src/org/tables/domain-grants.ts": "f5a52acefc7309ae6a1b3a921ea595803d262017f410e5fe830770413922e4d8",
         "src/org/tables/domain-settings.ts": "829a3e5719c7fae590cc6428278477039996e30678087b262babc1e903ce0dee",
         "src/org/tables/invitation-send-counters.ts": "fda5ee021c14d1d517a2c09409ba1cc3e1d0882c0c718ee44a6e5bf781f4c522",

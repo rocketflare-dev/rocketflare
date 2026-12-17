@@ -2,7 +2,8 @@
  * Membership administration: list, role change, removal — with the ownership invariants
  * the matrix leaves to routes: assigning or taking away `owner` is owner-only, the last owner can
  * never be demoted or removed, `support` rows are managed only from /admin, and `idp` rows
- * (`source = 'idp'`, IdP-managed tenancy) are managed only by the OIDC issuer — 409 `idp_managed`
+ * (`source = 'idp'`: IdP-managed tenancy, or a unit's `provisionFor(…).setMembership`) are managed
+ * only by whoever wrote them — 409 `idp_managed`
  * on both role change and removal.
  *
  * Each entry point a route calls asserts its own CASL action from the caller's `ability` first —
@@ -115,11 +116,15 @@ async function getMembership(db: KitDatabase, tenantId: string, userId: string) 
   return row
 }
 
-/** An `idp` membership follows the issuer's claims and events; the app may not change it. */
+/**
+ * An `idp` membership follows whoever wrote it (the OIDC issuer's claims and events, or a unit's
+ * `provisionFor(…).setMembership`); the app may not change it. The words name no identity provider,
+ * because any unit may write one.
+ */
 function assertNotIdpManaged(target: { source: string }) {
   if (target.source === 'idp') {
     throw new ConflictError(
-      'This membership is managed by your identity provider. Change it there.',
+      'This membership is managed outside this app. Change it where it is managed.',
       ERROR_CODES.idpManaged
     )
   }
