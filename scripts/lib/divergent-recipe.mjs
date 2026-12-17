@@ -826,20 +826,37 @@ export const DIVERGENCES = [
   {
     id: 'kit-route-behind-own-flag',
     reason:
-      'A kit route mounted behind the app’s own environment-gated flag (`requireFeature` on its mount), shipped to the route conformance check through `routeFeatures` in apps/web/src/kit-checks.ts: without it every case behind the gate answered 404 feature_disabled.',
+      'A kit route mounted behind an environment-gated flag of the app’s own that its deployment ships on (`requireFeature` on the mount), named to the route conformance check under `routeFeatures` in apps/web/src/kit-checks.ts: without it every case behind the gate answered 404 feature_disabled.',
     source: 'issue #453',
     needs: ['gated-flags'],
     apply: (_root, ctx) => {
+      const rel = `packages/shared/src/${DOMAIN}/index.ts`
+      ctx.slot(rel, 'constants', "export const DISPATCH_GRANTS_FLAG = 'dispatch-grants'")
+      ctx.slot(
+        rel,
+        'features',
+        [
+          '[DISPATCH_GRANTS_FLAG]: {',
+          "  label: 'Domain grants',",
+          "  description: 'Who may use each domain, shipped on where FEATURES_ENABLED names it.',",
+          "  defaultState: 'on',",
+          "  defaultRolloutUnit: 'tenant',",
+          '  environmentGated: true,',
+          '} satisfies FeatureDefinition,',
+        ].join('\n')
+      )
+      setVar(ctx, 'FEATURES_ENABLED', 'dispatch-board,dispatch-grants')
+      setEnvTest(ctx, 'FEATURES_ENABLED', 'dispatch-board,dispatch-grants')
       ctx.edit('apps/web/src/api/index.ts', [
         "    ['/api/domain-grants', domainGrantsRouter],",
-        "    ['/api/domain-grants', domainGrantsRouter, requireFeature('dispatch-board')],",
+        "    ['/api/domain-grants', domainGrantsRouter, requireFeature('dispatch-grants')],",
       ])
       ctx.edit('apps/web/src/kit-checks.ts', [
         'export default defineKitChecks({',
         [
           'export default defineKitChecks({',
           '  routeFeatures: {',
-          "    'dispatch-board': 'every deployment ships the board, and domain grants are mounted behind it',",
+          "    'dispatch-grants': 'Every deployment ships domain grants, mounted behind this flag',",
           '  },',
         ].join('\n'),
       ])

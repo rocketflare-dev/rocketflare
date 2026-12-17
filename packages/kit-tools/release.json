@@ -1230,7 +1230,7 @@
     "kit-testkit": {
       "name": "@rocketflare/kit-testkit",
       "version": "1.8.0",
-      "digest": "9057b5a9881ada24be4f2b66b2b3555079c5b82f58a32344e53e2592e10789d2",
+      "digest": "bfd8ab485df83c3cd4f20369036d6d0f509c92186637d04981a534b36bc56cb7",
       "dependencies": {
         "@iarna/toml": "2.2.5",
         "@modelcontextprotocol/client": "2.4.0",
@@ -1260,7 +1260,7 @@
       },
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
-        "README.md": "5dc8594b499d3af5d4937211ab216cfdf7e1f75dc39e9827f2ac1801f30f2602",
+        "README.md": "49390cbcf583d83f341b5a985f08bd9ac6c3626d1b8cde84f247fc624773876f",
         "ROUTE-CASES.md": "3ffc82c7438b4de0b68365e60161310b45713cd00f5dddfd60ad88c21641a658",
         "checks/api/agent-recordings.test.ts": "49f2bf2ae2ac87b2a1204d19224edd1eeafc79b7f81541f0f4ed2b14f6b550fa",
         "checks/api/api-prefixes.test.ts": "d0c5f90b604600c3b60fc79e3cdc6ad7a67cffa0a10ff982e880ef587dc5b2c5",

@@ -142,7 +142,9 @@ export default defineKitChecks({
 (flag → why), so a kit route the app mounts behind its own gate (`requireFeature('x')` on the
 mount) answers as it does deployed rather than 404 `feature_disabled`
 (`conformance/routes/route-features.ts`). An entry naming no flag of the app's, a flag that is not
-`environmentGated`, or `mcp` itself is refused before any case runs:
+`environmentGated`, or `mcp` itself is refused before any case runs. Shipping is the deployment's
+half only: a flag whose rollout leaves it off (`defaultState: 'off'`) still answers 404 there, as
+it does deployed:
 
 ```ts
 export default defineKitChecks({
