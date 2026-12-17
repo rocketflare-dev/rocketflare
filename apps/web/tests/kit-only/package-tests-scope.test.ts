@@ -23,6 +23,10 @@
  * 3. Every kit package runs over the fixture app (kit 1.6: `FIXTURE_APP_PACKAGES` names each but
  *    kit-evals, whose tests run in `apps/evals` and name no app module), and no kit package's test
  *    names the checkout's app. The baseline of files not yet moved is gone with the last of them.
+ * 4. No package test and no test kit source calls the migrator without naming its folder:
+ *    `runMigrations` falls back to `./migrations`, the app's own folder when the run's cwd is
+ *    `apps/web`, so a package test would migrate the fixture's database with an app's migrations.
+ *    The test kit's `runTestMigrations` names the run's folder (the fixture app's in a package run).
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -174,4 +178,54 @@ describe('package tests read only the fixture app', () => {
   it('no kit package’s test names the checkout’s app', () => {
     expect(violators).toEqual({})
   })
+
+  it('no package test or test kit source runs the migrator over the working directory', () => {
+    const files = [
+      ...kitPackages.flatMap(testFiles),
+      ...readdirSync(path.join(REPO, 'packages/kit-testkit/src'), {
+        recursive: true,
+        withFileTypes: true,
+      })
+        .filter(e => e.isFile() && /\.(ts|tsx|mts)$/.test(e.name))
+        .map(e => path.relative(REPO, path.join(e.parentPath, e.name)).split(path.sep).join('/')),
+    ]
+    const bare: string[] = []
+    for (const rel of files) {
+      for (const call of migratorCalls(readFileSync(path.join(REPO, rel), 'utf8'))) {
+        if (!call.includes('migrationsFolder')) bare.push(rel)
+      }
+    }
+    expect(bare).toEqual([])
+  })
+
+  it('rule 4 sees a call with no folder and passes one that names it', () => {
+    expect(
+      migratorCalls(
+        'await runMigrations(url, { quiet: true })\nawait runMigrations(url, {\n  migrationsFolder: dir,\n})'
+      )
+    ).toEqual([
+      'runMigrations(url, { quiet: true })',
+      'runMigrations(url, {\n  migrationsFolder: dir,\n})',
+    ])
+  })
 })
+
+/** Each `runMigrations(…)` call's text, its arguments balanced by parentheses. */
+function migratorCalls(text: string): string[] {
+  const calls: string[] = []
+  for (const m of text.matchAll(/\brunMigrations\(/g)) {
+    let depth = 0
+    let end = m.index
+    for (let i = m.index + 'runMigrations'.length; i < text.length; i++) {
+      if (text[i] === '(') depth++
+      else if (text[i] === ')' && --depth === 0) {
+        end = i + 1
+        break
+      }
+    }
+    const call = text.slice(m.index, end)
+    // A definition or an import names the function without calling it.
+    if (!/^runMigrations\(\s*(databaseUrl: string|\))/.test(call)) calls.push(call)
+  }
+  return calls
+}

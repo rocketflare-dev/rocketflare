@@ -92,6 +92,7 @@ import {
   stripKitOnlyHooks,
   stripKitOnlyWiring,
 } from './internal/upgrade-lib.mjs'
+import { jsonConflictText, keyPath, mergeJsonByKey } from './json-merge.mjs'
 import { LEGACY_LOCK_FILE, readLegacyLock } from './legacy-lock.mjs'
 import {
   KIT_CHECKS_FILE,
@@ -130,6 +131,9 @@ export const PLAN_FORMAT = 1
 export const TARGET_SKILL = '.claude/skills/rf-upgrade/SKILL.md'
 /** Where the upgrade works, from the app's root (`./release-tree.mjs` `UPGRADE_DIR`). */
 const UPGRADE_DIR_REL = '.upgrade'
+
+/** A `package.json` anywhere in the tree: the scaffold merges one by key when its lines conflict. */
+const isPackageJson = rel => /(^|\/)package\.json$/.test(rel)
 
 /** The root `package.json` files the rename strips of kit-only scripts. */
 const PACKAGE_JSONS = Object.freeze(['package.json', 'apps/web/package.json'])
@@ -1264,7 +1268,43 @@ function planScaffold(
       // The app's file holds the kit's change already: nothing to carry over.
       if (r.state === 'same') continue
       if (r.state === 'kept') {
-        suggest(why(r.why), r.conflict)
+        // A `package.json` the lines would not merge (scripts the app keeps sorted): by key.
+        const byKey = isPackageJson(rel)
+          ? mergeJsonByKey({
+              base: before.bytes.toString('utf8'),
+              ours: appNorm.bytes.toString('utf8'),
+              theirs: after.bytes.toString('utf8'),
+            })
+          : null
+        if (byKey?.state !== 'merged') {
+          suggest(why(r.why), r.conflict)
+          continue
+        }
+        const conflictKeys = byKey.conflicts.map(c => keyPath(c.path))
+        const keyConflict = () =>
+          Buffer.from(
+            jsonConflictText(rel, byKey.conflicts, ['this app', `release ${target.version}`])
+          )
+        const bytes = Buffer.from(byKey.text, 'utf8')
+        if (sameBytes(bytes, appNorm.bytes)) {
+          // Every key the kit changed is one the app changed too: the app's file as it is.
+          suggest(
+            `both changed ${conflictKeys.map(k => `\`${k}\``).join(', ')}, the keys the kit changed`,
+            keyConflict()
+          )
+          plan.scaffold.suggestions.at(-1).keys = conflictKeys
+          continue
+        }
+        seen.set(rel, { before: app.bytes, after: bytes })
+        write(plan, rel, { kind: app.kind, bytes }, 'scaffold')
+        plan.scaffold.merged.push({ path: rel, base: base.version, diff: kitDiff(), byKey: true })
+        if (conflictKeys.length > 0) {
+          suggest(
+            `both changed ${conflictKeys.map(k => `\`${k}\``).join(', ')}; the rest merged by key`,
+            keyConflict()
+          )
+          Object.assign(plan.scaffold.suggestions.at(-1), { keys: conflictKeys, merged: true })
+        }
         continue
       }
       // What runs now is the app's file; what runs after, the merge.
@@ -1464,6 +1504,8 @@ function planRunsCode(plan, seen) {
   const text = bytes => (bytes == null ? null : Buffer.from(bytes).toString('utf8'))
   for (const [scaffold, files, change] of classes) {
     for (const f of files) {
+      // A `package.json` merged by key and offered for its conflicting keys: listed once, merged.
+      if (scaffold === 'suggestions' && f.merged) continue
       const kit = seen.get(f.path)
       const entry = runsCodeEntry(f.path, text(kit?.before), text(kit?.after))
       if (!entry) continue
@@ -1640,10 +1682,48 @@ function planManifest(plan, { base, target, kitManifest, today }) {
     surfaces.push(s)
   }
   if (!deepEqual(surfaces, next.surfaces ?? [])) {
+    plan.manifestKeys.surfaces = surfaceChanges(next.surfaces ?? [], surfaces)
     next.surfaces = surfaces
     plan.manifestKeys.updated.push('surfaces')
   }
   write(plan, KIT_MANIFEST, { kind: 'file', bytes: Buffer.from(formatJson(next)) }, 'manifest')
+}
+
+/**
+ * What changed in `.rocketflare.json` `surfaces`, by id: `{ id, change: 'added' | 'removed' }`, or
+ * `{ id, change: 'changed', fields }` with each field that differs (`source.version` and the like,
+ * one level into an object) as `{ field, from, to }`. The report names these, so a line says what
+ * moved: most often only the vendored plugin's `source.version`, which every upgrade writes.
+ */
+function surfaceChanges(before, after) {
+  const was = new Map(before.map(s => [s.id, s]))
+  const now = new Map(after.map(s => [s.id, s]))
+  const out = []
+  for (const s of after) {
+    const old = was.get(s.id)
+    if (!old) {
+      out.push({ id: s.id, change: 'added' })
+      continue
+    }
+    if (deepEqual(old, s)) continue
+    const fields = []
+    for (const key of [...new Set([...Object.keys(old), ...Object.keys(s)])]) {
+      const a = old[key]
+      const b = s[key]
+      if (deepEqual(a, b)) continue
+      const plain = v => v !== null && typeof v === 'object' && !Array.isArray(v)
+      if (plain(a) && plain(b)) {
+        for (const sub of [...new Set([...Object.keys(a), ...Object.keys(b)])]) {
+          if (!deepEqual(a[sub], b[sub])) {
+            fields.push({ field: `${key}.${sub}`, from: a[sub] ?? null, to: b[sub] ?? null })
+          }
+        }
+      } else fields.push({ field: key, from: a ?? null, to: b ?? null })
+    }
+    out.push({ id: s.id, change: 'changed', fields })
+  }
+  for (const s of before) if (!now.has(s.id)) out.push({ id: s.id, change: 'removed' })
+  return out
 }
 
 // ------------------------------------------------------------------ the report's other sections
@@ -2005,6 +2085,10 @@ export function personStep(text) {
  * condition's own glob and regex) is `done` (`by: 'present'`) when `present(glob, regex)` says the
  * tree the upgrade leaves holds a match: a clean merge carried the kit's change into the app's
  * edited file, so the step's change is already there. No match, or no `present`, keeps it `todo`.
+ * `present` may answer `{ how }` for the matching file: `merged` (a clean merge carried it in),
+ * `replaced`, `added` or `edited` (the upgrade wrote the release's file, or made a step's edit),
+ * `kept` (the app's own file, which the upgrade did not write, held it already); the step carries
+ * it as `how`, so the report says which.
  */
 export function noteSteps(howToApply, taken, evaluate = () => true, present = undefined) {
   return stepTexts(howToApply).map(raw => {
@@ -2043,8 +2127,10 @@ export function noteSteps(howToApply, taken, evaluate = () => true, present = un
           : 'done'
     }
     const test = doneTest(condition)
-    if (state === 'todo' && test && present?.(test.glob, test.regex)) {
-      return { text, state: 'done', paths, ...applies, by: 'present' }
+    const found = state === 'todo' && test ? present?.(test.glob, test.regex) : false
+    if (found) {
+      const how = typeof found === 'object' && found.how ? { how: found.how } : {}
+      return { text, state: 'done', paths, ...applies, by: 'present', ...how }
     }
     return { text, state, paths, ...applies }
   })
@@ -2284,12 +2370,26 @@ function gateNotes({ root, base, target, format }) {
    * tree the plan leaves: each file it writes as written (a package file written with conflict
    * markers left out: its kit side is not settled), each it deletes gone, every other file the
    * app's own as read above. Apply writes exactly the plan's bytes, so the plan's answer is the
-   * applied tree's (the formatter after it moves whitespace, never a step's marker).
+   * applied tree's (the formatter after it moves whitespace, never a step's marker). A match
+   * answers `{ how }`, what the upgrade did to the file that holds it (`noteSteps`).
    */
   const presentAfter = plan => {
     const marked = new Set(
       (plan.packages?.conflicts ?? []).filter(c => c.kind !== 'conflict-kept').map(c => c.path)
     )
+    const pathsOf = xs => (xs ?? []).map(f => f.path)
+    const mergedPaths = new Set([
+      ...pathsOf(plan.scaffold?.merged),
+      ...pathsOf(plan.packages?.merged),
+    ])
+    const addedPaths = new Set(pathsOf(plan.scaffold?.added))
+    const howOf = rel => {
+      if (mergedPaths.has(rel)) return 'merged'
+      const w = (plan.writes ?? []).find(x => x.path === rel && x.kind !== 'delete')
+      if (!w) return 'kept'
+      if (w.section === 'patched') return 'edited'
+      return addedPaths.has(rel) ? 'added' : 'replaced'
+    }
     const after = new Map()
     for (const w of plan.writes ?? []) {
       if (w.kind === 'delete') after.set(w.path, null)
@@ -2309,7 +2409,7 @@ function gateNotes({ root, base, target, format }) {
           if (!matchesAny(rel, [glob]) || matchesAny(rel, NOT_OWN_CODE)) continue
           const text = after.has(rel) ? after.get(rel) : textOf(rel)
           if (text !== null && re.test(text)) {
-            hit = true
+            hit = { how: howOf(rel) }
             break
           }
         }
@@ -2498,7 +2598,10 @@ export function planItems(plan) {
       base: f.base,
       diff: f.diff,
       ...(f.conflict ? { conflict: f.conflict } : {}),
-      why: `${f.why}: the app's file is as it was, and the kit's change is a suggestion (its diff${f.conflict ? ', and the merge with its markers' : ''} beside the report). Carry over what applies by hand; nothing records the file, so the next upgrade merges from this release and does not offer the change again`,
+      ...(f.keys ? { keys: f.keys } : {}),
+      why: f.keys
+        ? `${f.why}: ${f.merged ? "the upgrade wrote the file merged by key, with the app's value kept for" : "the app's file is as it was, keeping its value for"} ${f.keys.map(k => `\`${k}\``).join(', ')}; the release's value of each is in the conflict beside the report (and the kit's whole change in its diff). Carry over what applies by hand; nothing records the file, so the next upgrade merges from this release and does not offer the change again`
+        : `${f.why}: the app's file is as it was, and the kit's change is a suggestion (its diff${f.conflict ? ', and the merge with its markers' : ''} beside the report). Carry over what applies by hand; nothing records the file, so the next upgrade merges from this release and does not offer the change again`,
     })
   }
   for (const [cls, kind] of [

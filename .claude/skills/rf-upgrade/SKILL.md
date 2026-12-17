@@ -211,13 +211,18 @@ that matter most:
   the kept copy: it runs beside the kit check, frozen at the old kit. An edit made only to pass a
   test that is now kit-only is no longer needed.
 - **Scaffold files merged with the app's edits** (`scaffold.merged`): the app's file with the
-  kit's change merged in, written as merged (Biome is not run over it). Not an item, but read each
+  kit's change merged in, written as merged (Biome is not run over it). A `package.json` whose
+  lines did not merge (scripts the app keeps sorted) is merged by key (`byKey`): the kit's
+  changed keys taken, the app's kept, in the app's order. Not an item, but read each
   in `git diff` with the person after `--apply`: a clean merge is git's judgement, not a review.
 - **Scaffold suggestions** (`scaffold-suggestion` items): the app's file kept as it was, because
   the merge conflicted or could not be made (its `why` says which). The kit's change is
   `.upgrade/<version>/suggestions/<path>.diff`, and the merge with its markers, when there is one,
-  `<path>.conflict`, which shows where the two sides met. Nothing records it: the next upgrade
-  merges from this release, so what is not carried now is not offered again.
+  `<path>.conflict`, which shows where the two sides met. A `package.json` merged by key is a
+  suggestion only for the keys both changed (`keys`): the rest of the kit's change was written,
+  the app's value of each such key kept, and `<path>.conflict` holds each key's two values.
+  Nothing records it: the next upgrade merges from this release, so what is not carried now is
+  not offered again.
 - **The app's own since birth** and **the app deleted**: each names a diff under
   `.upgrade/<version>/diffs/`. These are the person's decisions (step 4).
 - **New files skipped**: they belong to an example or a feature the app removed, or to an example
@@ -295,8 +300,10 @@ before touching any of them.
 Then the porting notes' steps ("What a person must do"), top to bottom: each step is
 self-contained, and each is a `porting-note` item. A step whose condition is false for this app is
 not an item: the report counts it in one line ("Not applicable: …"), so do not look for it; nor
-is one whose change a clean merge already carried into the app's file (listed as done, "in place
-after the merge": its `done:` test, or its `absent` condition's text, now matches). A
+is one whose change is already in the tree the upgrade leaves (listed as done, with what put it
+there: "in place after the merge", "done by the upgrade" where it replaced, added or edited the
+file, or "already in the app's file": its `done:` test, or its `absent` condition's text, now
+matches). A
 step marked take-kit (its item has `takeKit` and `saved`) is a package file the upgrade wrote as
 the release has it, the app's edit not merged: the app's version is in
 `.upgrade/<version>/<saved>`, and the step says what of it to carry back, by the seam it names.

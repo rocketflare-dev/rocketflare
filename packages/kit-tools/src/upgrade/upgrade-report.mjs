@@ -51,6 +51,24 @@ export function lineCountGroups(entries) {
 }
 const code = s => `\`${s}\``
 
+/** One surface's change, as the report's `.rocketflare.json` section lists it. */
+function surfaceLine(c) {
+  const key = code(`surfaces.${c.id}`)
+  if (c.change === 'added') return `${key}: added, the release's`
+  if (c.change === 'removed') return `${key}: removed, as the release does`
+  const shown = v => (typeof v === 'string' ? v : JSON.stringify(v))
+  return `${key}: ${c.fields.map(f => (f.from !== null && f.to !== null && typeof f.from !== 'object' && typeof f.to !== 'object' ? `${f.field} ${shown(f.from)} → ${shown(f.to)}` : `${f.field} the release's`)).join(', ')}`
+}
+
+/** A step done by its done test: what the upgrade did to the file that holds its change. */
+const PRESENT_HOW = Object.freeze({
+  merged: 'in place after the merge',
+  replaced: "done by the upgrade: it replaced the file with the release's",
+  added: "done by the upgrade: it added the release's file",
+  edited: "done by the upgrade: it made the step's edit",
+  kept: "already in the app's file",
+})
+
 /** Where a left-alone file sits, in the words of the report's scaffold sections. */
 const LEFT_ALONE = Object.freeze({
   suggestions: "the app changed it, and the kit's change did not merge cleanly",
@@ -200,11 +218,12 @@ export function howToApplyLines(note) {
   } else out.push('Nothing is left for a person to do.', '')
   if (done.length) {
     out.push(
-      `Done by this upgrade: ${done.length === 1 ? 'this step' : `these ${done.length} steps`}. Each names only files the upgrade replaced or added whole, so the release's version, which carries the change, is in place, or the upgrade made the step's edit itself where the app's lines were still the kit's (listed under "Porting-note steps the upgrade made"), or the step's change is in the files the upgrade leaves (a clean merge carried it into the app's edited file: marked "in place after the merge").`,
+      `Done by this upgrade: ${done.length === 1 ? 'this step' : `these ${done.length} steps`}. Each names only files the upgrade replaced or added whole, so the release's version, which carries the change, is in place, or the upgrade made the step's edit itself where the app's lines were still the kit's (listed under "Porting-note steps the upgrade made"), or the step's change is in the files the upgrade leaves, marked with what put it there: "in place after the merge" (a clean merge carried it into the app's edited file), "done by the upgrade" (the upgrade replaced or added the release's file, or made the step's edit), or "already in the app's file" (a file the upgrade did not write held it).`,
       '',
       ...done.flatMap(s => {
         const [first, ...rest] = s.text.split('\n')
-        const how = s.by === 'present' ? ' (in place after the merge)' : ''
+        const how =
+          s.by === 'present' ? ` (${PRESENT_HOW[s.how] ?? 'in place after the upgrade'})` : ''
         return [`- ${first}${how}`, ...rest]
       }),
       ''
@@ -434,18 +453,18 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
     list(
       s.merged ?? [],
       f =>
-        `${code(f.path)}: the kit's change is ${at(f.diff)}${f.lineCountOnly ? ` (checked for a name placed twice by line count only: ${f.lineCountOnly})` : ''}`
+        `${code(f.path)}: the kit's change is ${at(f.diff)}${f.byKey ? ' (merged by key: the lines did not merge)' : ''}${f.lineCountOnly ? ` (checked for a name placed twice by line count only: ${f.lineCountOnly})` : ''}`
     ),
-    "The app had changed these; the kit's change merged cleanly into the app's file (base release, the app's file, the target, all in this app's names) and was written. Read each in `git diff`: the app's lines are kept as the app wrote them, and Biome was not run over them."
+    "The app had changed these; the kit's change merged cleanly into the app's file (base release, the app's file, the target, all in this app's names) and was written. A `package.json` whose lines did not merge is merged by key: each key the kit changed and the app did not takes the release's value, the app's key order and layout kept; a key both changed is a suggestion below. Read each in `git diff`: the app's lines are kept as the app wrote them, and Biome was not run over them."
   )
   section(
     "Scaffold suggestions: the app's file kept",
     list(
       s.suggestions ?? [],
       f =>
-        `${code(f.path)}: ${f.why}; the kit's change is ${at(f.diff)}${f.conflict ? `, the merge with its markers ${at(f.conflict)}` : ''}`
+        `${code(f.path)}: ${f.why}; the kit's change is ${at(f.diff)}${f.conflict ? `, ${f.keys ? "each key's two values with markers" : 'the merge with its markers'} ${at(f.conflict)}` : ''}`
     ),
-    "The app had changed these and the kit's change did not merge cleanly into them, or could not be merged (a link, a folder, a file the merge would break): the app's file is as it was, never with markers. Carry over what applies by hand. Nothing records them: the next upgrade merges from this release and does not offer the change again."
+    "The app had changed these and the kit's change did not merge cleanly into them, or could not be merged (a link, a folder, a file the merge would break): the app's file is as it was, never with markers. A `package.json` merged by key is listed here for the keys both changed only: the rest of the kit's change was written, and the app's value of each such key kept. Carry over what applies by hand. Nothing records them: the next upgrade merges from this release and does not offer the change again."
   )
   section(
     'Scaffold files the app changed (left alone)',
@@ -484,7 +503,11 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
     'An example reaches a fresh copy only: take one by hand from the release tree, `.upgrade/<version>/tree/`.'
   )
   section('.rocketflare.json', [
-    ...list(plan.manifestKeys.updated, k => `${code(k)}: the release's value`),
+    ...plan.manifestKeys.updated.flatMap(k =>
+      k === 'surfaces' && plan.manifestKeys.surfaces?.length
+        ? list(plan.manifestKeys.surfaces, surfaceLine)
+        : list([k], () => `${code(k)}: the release's value`)
+    ),
     ...list(
       plan.manifestKeys.kept,
       k => `${code(k)}: the app changed it, so it was kept; the release changed it too`

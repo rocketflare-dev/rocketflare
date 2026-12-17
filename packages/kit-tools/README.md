@@ -259,7 +259,10 @@ usage.
    merged three ways, base rendered, the app's, target rendered (`mergeOrKeep`): a clean merge
    that `mergeBreaks` passes is written (`scaffold.merged`, never formatted after), anything else
    keeps the app's file, never with markers, and offers the kit's change as a suggestion
-   (`suggestions/<path>.{diff,conflict}`, item `scaffold-suggestion`). The app's own since birth
+   (`suggestions/<path>.{diff,conflict}`, item `scaffold-suggestion`). A `package.json` whose
+   lines do not merge is merged by key (`src/upgrade/json-merge.mjs`): the kit's changed keys
+   taken, the app's kept, its order and layout kept; the merge written (`byKey`), and a key both
+   changed a suggestion for that key alone (`keys`). The app's own since birth
    (a unit list, the app's guidance) and a file the app deleted are left alone with the kit's
    diff. A file new
    in the release is added unless the app has one there or it belongs to an example (one the app

@@ -2,7 +2,12 @@
  * Deploy skew (`src/api/app-version.ts`): a tab open across a deploy sees the new build and
  * reloads into it, never "Something went wrong" for a chunk the deploy removed.
  */
-import { jsonResponse, testKitUi } from '@rocketflare/kit-testkit/integration'
+import {
+  jsonResponse,
+  markAppStale,
+  resetAppVersion,
+  testKitUi,
+} from '@rocketflare/kit-testkit/integration'
 import { act, render, screen } from '@testing-library/react'
 import { MemoryRouter, useNavigate } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -191,6 +196,19 @@ describe('UpdateBanner', () => {
     act(() => noteServerBuild(NEWER))
     expect(screen.getByRole('status')).toHaveTextContent('An update to the app is ready.')
     expect(screen.getByRole('button', { name: 'Refresh now' })).toBeInTheDocument()
+  })
+
+  it('the test kit marks the tab stale and resets it, as a domain’s test of its own shell does', async () => {
+    // A domain's test cannot import this store: `markAppStale` / `resetAppVersion` are its door.
+    setLoadedBuild(null)
+    render(<UpdateBanner />)
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    await act(() => markAppStale())
+    expect(isAppStale()).toBe(true)
+    expect(screen.getByRole('status')).toHaveTextContent('An update to the app is ready.')
+    await act(() => resetAppVersion())
+    expect(isAppStale()).toBe(false)
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 })
 

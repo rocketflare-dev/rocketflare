@@ -206,8 +206,10 @@ imports a kit-internal module (the kit-only `test-imports` check holds it to tha
 - `fixtures/plugins`: `installedPlugins`, `installedPluginVersions` and `installedPluginTomlIssues`
   read what this checkout has installed.
 - `fixtures/ui`: `sessionPermissions` packs a session's rules the way the server does,
-  `resetKitUiState` clears the kit UI's stores between tests, and `fakeRealtimeSocket` hands the
-  realtime client a socket.
+  `resetKitUiState` clears the kit UI's stores between tests (the tab's build state included),
+  `fakeRealtimeSocket` hands the realtime client a socket, and `markAppStale(serverBuild?)` /
+  `resetAppVersion()` mark the tab stale (a newer build serving) and put it back, for a test of
+  a shell that mounts `UpdateBanner` or reads `useAppStale` (both also on `integration`).
 
 ### Kit checks (the always tier)
 

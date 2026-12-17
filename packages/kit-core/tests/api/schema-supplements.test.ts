@@ -8,17 +8,20 @@
  * kit-agents' `ai_usage.agent_run_id` → `agent_runs.id` foreign key.
  */
 import { randomBytes } from 'node:crypto'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import * as schema from '@kit-app/db/schema'
 import { AI_USAGE_AGENT_RUN_FK, agentRuns, aiUsage } from '@kit-app/db/schema'
 import type { AgentKey } from '@kit-app/shared/ai/agents'
 import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
-import { setupTestDatabase, testDatabaseUrl } from '@rocketflare/kit-testkit/fixtures/db'
-import { openScriptSql } from '@rocketflare/kit-tools/database/internal/sql'
 import {
-  applySqlSupplements,
-  loadSqlSupplements,
-  runMigrations,
-} from '@rocketflare/kit-tools/database/migrate'
+  runTestMigrations,
+  setupTestDatabase,
+  testDatabaseUrl,
+} from '@rocketflare/kit-testkit/fixtures/db'
+import { openScriptSql } from '@rocketflare/kit-tools/database/internal/sql'
+import { applySqlSupplements, loadSqlSupplements } from '@rocketflare/kit-tools/database/migrate'
 import { eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { rows } from '../../src/db/client'
@@ -118,13 +121,44 @@ describe('SQL supplements', () => {
 
   it('migrating again, and running every supplement again, changes nothing', async () => {
     const before = await catalogue()
-    await runMigrations(testDatabaseUrl(), { quiet: true, maxAttempts: 3 })
+    await runTestMigrations()
     expect(await catalogue()).toEqual(before)
     const script = openScriptSql(testDatabaseUrl())
     try {
       await applySqlSupplements(script, composedSqlSupplements(schema))
     } finally {
       await script.end()
+    }
+    expect(await catalogue()).toEqual(before)
+  })
+
+  it("migrating again reads the fixture app's migrations, never the working directory's", async () => {
+    // An app's own `./migrations` (the cwd under `pnpm test --kit` in an app) may hold a migration
+    // timestamped after the fixture's: drizzle would apply it to the fixture's database and fail.
+    const cwd = process.cwd()
+    const appDir = mkdtempSync(path.join(tmpdir(), 'rf-app-migrations-'))
+    mkdirSync(path.join(appDir, 'migrations', 'meta'), { recursive: true })
+    writeFileSync(
+      path.join(appDir, 'migrations', 'meta', '_journal.json'),
+      JSON.stringify({
+        version: '7',
+        dialect: 'postgresql',
+        entries: [
+          { idx: 0, version: '7', when: 4102444800000, tag: '0000_app_later', breakpoints: true },
+        ],
+      })
+    )
+    writeFileSync(
+      path.join(appDir, 'migrations', '0000_app_later.sql'),
+      'ALTER TABLE "app_table_the_fixture_lacks" ADD COLUMN "x" integer;'
+    )
+    const before = await catalogue()
+    try {
+      process.chdir(appDir)
+      await runTestMigrations()
+    } finally {
+      process.chdir(cwd)
+      rmSync(appDir, { recursive: true, force: true })
     }
     expect(await catalogue()).toEqual(before)
   })

@@ -1782,7 +1782,10 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   10 s (a session-storage guard) does not, and the `ErrorBoundary` says a new version of the app
   is available, with a Reload button, in place of "Something went wrong". A domain or plugin that
   renders its own shell in place of `Layout` mounts `UpdateBanner` above its top bar, or reads
-  `useAppStale()`: both from `@rocketflare/kit-sdk/ui-kit`.
+  `useAppStale()`: both from `@rocketflare/kit-sdk/ui-kit`. Its test marks the tab stale with
+  `markAppStale(serverBuild?)` and puts it back with `resetAppVersion()` (`@testkit/integration`,
+  or `@rocketflare/kit-testkit/fixtures/ui`; `resetKitUiState` resets it too), never kit-ui's
+  store, which the units kit check refuses from a domain.
 
 **Known gaps:** a stale tab reloads only where it could not go on (a missing chunk) or at a
 navigation, never on a timer, so what someone has typed is not lost by surprise; a form left open
@@ -3799,7 +3802,7 @@ it cannot compare (a release with no ledger, or a plugin with no `"kit"` range) 
 | Kit package file the app has not changed | replaced by the target's file (it hashes as the base release lists it) |
 | Kit package file the app changed | merged three ways (`git merge-file`: the base release's file, the app's, the target's) and the clean result written. A clean merge of a code file is parsed (`oxc-parser`, from the app's `node_modules`), and one that holds a name more often than both sides do (a block, a config var, a member the app and the release each added, in different places) is a conflict, each name and its lines in its why: a top-level declaration or import, an export, a key of one object literal (a vars schema's `z.object({ … })`), a member of one interface, type literal or class; so is a merge that does not parse when each side does. Without the parser (or when a side does not parse), the top-level declarations and exports are counted by line, and the plan says so once and the report lists each such file and why (`packages.lineCountOnly`). A text conflict is written into the app's file with git's markers (`this app` / `release <target>`), an item of kind `conflict` named in `state.json` `conflicted`, which `kit:verify` fails on until it is resolved. One that cannot carry markers (a binary, a link or folder, a clean merge `mergeBreaks` objects to, including a TOML or JSON file that repeats a key) keeps the app's file, the kit's side under `.upgrade/<version>/conflicts/`, an item of kind `conflict-kept`: its change is not offered again (`packages/kit-tools/src/upgrade/package-merge.mjs`; `plugin upgrade` applies the same rule to a plugin package) |
 | Scaffold file the app has not changed | replaced by the target's file in the app's names, when it is the base release's file rendered as the rename rendered it. A file that already is the target's, rendered, is current: no item, no diff |
-| Scaffold file the app changed (one the rename wrote that the render does not reproduce included) | merged three ways, the base release rendered, the app's, the target rendered: a clean merge `mergeBreaks` passes is written (`scaffold.merged`); anything else leaves the app's file as it is, never with markers, and is a `scaffold-suggestion` item, the kit's diff under `.upgrade/<version>/suggestions/` |
+| Scaffold file the app changed (one the rename wrote that the render does not reproduce included) | merged three ways, the base release rendered, the app's, the target rendered: a clean merge `mergeBreaks` passes is written (`scaffold.merged`); anything else leaves the app's file as it is, never with markers, and is a `scaffold-suggestion` item, the kit's diff under `.upgrade/<version>/suggestions/`. A `package.json` whose lines do not merge (scripts the app keeps sorted, or in its own order) is merged by key at every depth (`packages/kit-tools/src/upgrade/json-merge.mjs`): each key the kit changed and the app did not takes the release's value (added, replaced, removed), each the app changed alone is kept, the app's key order and layout kept and a new key put in sorted place or beside its neighbour; the merge is written (`scaffold.merged`, `byKey`), and a key both changed keeps the app's value and is a `scaffold-suggestion` for that key alone (`keys`, each key's two values in `<path>.conflict`) |
 | Scaffold file the app deleted | stays deleted; the kit's diff is written |
 | New file in the release | added, unless the app already has a file there, or it belongs to an example or feature the app removed, or to an example new in the release |
 | File the release deleted | deleted if untouched; kept, with the diff, if the app changed it |
@@ -3834,7 +3837,12 @@ the kit's (replaced, added, taken by `take-kit`); a merged file still carries th
 a step naming it, or gated `edited` on a file not written whole, stays an item, unless its done
 test matches the tree the upgrade leaves: `; done: <glob> <regex>` after the condition, or an
 `absent` condition's own glob and regex (the step adds what the app lacked). Then a clean merge
-carried the change in, and the step is done (`by: 'present'`, "in place after the merge").
+carried the change in, and the step is done (`by: 'present'`). Its `how` says what put the
+change there, and the report words it: `merged` "in place after the merge"; `replaced`, `added`
+or `edited` "done by the upgrade" (it wrote the release's file, or made the step's edit); `kept`
+"already in the app's file" (a file the upgrade did not write). The report's `.rocketflare.json`
+section names each surface the release changed (`manifestKeys.surfaces`: added, removed, or the
+fields that moved, such as the vendored plugin's `source.version 1.8.0 → 1.9.0`).
 `edited <path>; resolve: take-kit` writes the release's file in place of the
 app's edit and saves the app's under `.upgrade/<version>/released-edits/`, listed under "Files
 taken from the kit".
