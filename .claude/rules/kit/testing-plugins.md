@@ -71,12 +71,12 @@ the whole rule, and it is why neither half duplicates the other.
   meaningful in a kit with no plugins. The `expectTypeOf` block at the end is checked by
   `pnpm typecheck`, not at run time
 - `packages/kit-testkit/checks/config/shared-imports.test.ts` carries the leaf rule: `packages/shared/src/plugins/**`
-  never imports one of the five composers (`ai/agents.ts`, `jobs.ts`, `permissions.ts`,
+  (and a domain's `packages/shared/src/<domain>/**`) never imports one of the five composers (`ai/agents.ts`, `jobs.ts`, `permissions.ts`,
   `features.ts`, `realtime.ts`) **at runtime** — a whole-declaration `import type` is fine,
   `import { type X } from` is not — because those five read the plugin barrel and two zod modules
   in a cycle crash at module evaluation rather than failing to compile. All three spellings are
-  checked. `rls-coverage.test.ts` and `unscoped-allowlist.test.ts` union in each plugin's own
-  entries, so a plugin table still has to prove its policy
+  checked. `rls-coverage.test.ts` and `unscoped-allowlist.test.ts` union in each unit's own
+  entries (a plugin's or a domain's), so a plugin table still has to prove its policy
 - **Two of the analytics plugin's tests are worth copying:**
   - **Cube isolation (MANDATORY)**: seed two tenants with different members and `activity_events`,
     then for EVERY cube in `allCubes()` run the same `POST /cubejs-api/v1/load` as tenant A and as

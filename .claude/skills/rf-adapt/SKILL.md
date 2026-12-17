@@ -45,6 +45,11 @@ six careful rows (a)–(f) and a "nothing written" line. Show the user the heade
 `slug · snake · UPPER · domain`), the TOTAL row, and the careful rows. Confirm the derived names
 are what they want — the display name and domain in particular — then ask: **apply?**
 
+**Row (l), when it appears, lists names an outside system may own** (a web address on another host,
+`linear-rocketflare`, an MCP tool prefix) found in text the app wrote before the rename: the kit's
+own files have none. Show each to the user; after the apply, put back the ones that name something
+outside this repository (an issue tracker's workspace keeps its name whatever the app is called).
+
 Exit 2 is a usage problem (bad slug, missing value): show the message and fix the arguments.
 
 **An installed plugin's scaffold is renamed too; its package is not.** The table is one row per
@@ -114,8 +119,9 @@ domains it starts with. Commit them with the rename.
 
 Tell the user:
 
-- `docs/ADAPTING.md` §1 still describes the rename in the kit's terms — update its status line to
-  say the rename is done (date, slug), or delete the table.
+- `docs/ADAPTING.md` §0–§1 still describe the copy and the rename in the kit's terms, on purpose
+  (the rename skips what sits between its `<!-- rename:off -->` and `<!-- rename:on -->` markers):
+  they are done, and §2 onwards is the app's.
 - The kit's examples (agents, the two example domains, the reference plugin, three CLI commands)
   leave with one command once they are not wanted: `pnpm examples` lists them, and `docs/ADAPTING.md`
   §2 has the rest. Run it yourself only when they ask (or `/rf-start` §4 does): plan first,

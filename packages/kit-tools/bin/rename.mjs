@@ -72,6 +72,7 @@ import {
   isExcluded,
   KIT,
   OPT_IN_IGNORED_PATHS,
+  outsideNameHits,
   parseArgs,
   restartAppVersion,
   USAGE,
@@ -293,6 +294,7 @@ function main(argv) {
   const rows = []
   const skippedBinary = []
   const edits = new Map() // rel → new content, written at the end
+  const outside = [] // `rel: name` an outside system may own, rewritten all the same (row l)
   // The brand file is written from the names below (careful row f), never translated.
   for (const rel of candidateFiles(new Set([...kitOnly, BRAND_TS]))) {
     const abs = path.join(REPO_ROOT, rel)
@@ -306,6 +308,7 @@ function main(argv) {
     if (result.total === 0) continue
     rows.push({ rel, counts: result.counts, total: result.total })
     edits.set(rel, result.text)
+    for (const hit of outsideNameHits(before, names)) outside.push(`${rel}: ${hit}`)
   }
   const current = rel => edits.get(rel) ?? readFileSync(path.join(REPO_ROOT, rel), 'utf8')
 
@@ -514,11 +517,31 @@ function main(argv) {
       "package.json `license`) with your own — a product's licence is the owner's decision."
   )
   // (k) where the copy came from
-  if (!readKitManifest()?.kit?.commit) {
+  // `kit:upgrade` merges from the recorded commit when there is one, else from the `kit.version`
+  // release tag (`upgrade-run.mjs`, `baseRef`), and compares the two to notice a release cut again.
+  const kitBlock = readKitManifest()?.kit
+  if (!kitBlock?.commit) {
+    const version = kitBlock?.version ?? '<kit.version>'
     report.push(
-      '(k) Kit commit: WARNING — `.rocketflare.json` `kit.commit` is null, so `pnpm kit:upgrade` cannot ' +
-        'tell which kit release this copy started from. `scripts/install.sh` records it; for a hand ' +
-        'clone, set it to the kit commit you cloned (`git rev-parse HEAD` in the kit, before detaching).'
+      `(k) Kit commit: \`.rocketflare.json\` \`kit.commit\` is null, so \`pnpm kit:upgrade\` merges from the ${version} ` +
+        `release tag. That is right if this copy was cloned at ${version}; cloned from a later commit (\`main\` ` +
+        "between releases), the kit's changes since the tag read as this copy's own edits. " +
+        '`packages/kit-tools/bin/detach.sh` records it; for a hand clone, set it to the kit commit you ' +
+        'cloned (`git rev-parse HEAD` in the kit, before detaching).'
+    )
+  }
+
+  // (l) names an outside system may own, which the pass rewrote like any other
+  if (outside.length > 0) {
+    const SHOWN = 20
+    report.push(
+      `(l) Check these: ${outside.length} rewritten name(s) look like another system's (a web address on another ` +
+        "host, a name ending in the kit's, an MCP server or tool name). Put back any that names something outside " +
+        'this repository, which keeps its own name:\n' +
+        [
+          ...outside.slice(0, SHOWN).map(h => `      ${h}`),
+          ...(outside.length > SHOWN ? [`      … and ${outside.length - SHOWN} more`] : []),
+        ].join('\n')
     )
   }
 
@@ -556,7 +579,8 @@ function main(argv) {
   out(
     `Preserved as upstream: the rocketflare-dev org and its repos (the kit, plugins, the neon-proxy image, plugin CI), the kit website rocketflare.dev and its pages, ${KIT.preserved.join(', ')}. Fixed in every app: ${KIT.fixed.join(', ')}, and the scopes @rocketflare/kit-* and @rocketflare/shared. Not touched by design: ` +
       'the kit and plugin packages (packages/kit-*, packages/plugin-*, the same bytes in every app), LICENSE, the two svgs, ' +
-      'the rf-adapt skill and .rocketflare.json (it names the kit, and gets an `app` block instead).',
+      'the rf-adapt skill, .rocketflare.json (it names the kit, and gets an `app` block instead), the design in docs/design/ ' +
+      "(written in the app's names already) and any block between <!-- rename:off --> and <!-- rename:on --> (docs/ADAPTING.md §0–§1).",
     ''
   )
 

@@ -30,7 +30,10 @@ import {
   isExcluded,
   isLicenceFile,
   KIT,
+  outsideNameHits,
   parseArgs,
+  RENAME_OFF,
+  RENAME_ON,
   readCliNames,
   restartAppVersion,
   validateSlug,
@@ -185,6 +188,90 @@ describe('applyReplacements', () => {
    * there. Only `github.com/rocketflare-dev/rocketflare` used to be preserved, so the rest became
    * `acme-dev/…`, an org that does not exist, and the neon test run could not pull its image.
    */
+  /**
+   * #146: a document that talks about the kit in its own names (ADAPTING.md §0–§1, the copy and
+   * the rename themselves) beside parts about the app keeps the former between markers.
+   */
+  it('leaves a rename:off block as it is, markers included, and renames around it', () => {
+    const input = [
+      'The app is rocketflare.',
+      RENAME_OFF,
+      '`@rocketflare/web` → `@<slug>/web`, `ROCKETFLARE` → `<UPPER>`, Rocketflare',
+      RENAME_ON,
+      'Run rocketflare status.',
+      RENAME_OFF,
+      'an unclosed block runs to the end: rocketflare',
+    ].join('\n')
+    const { text, counts } = applyReplacements(input, deriveNames('acme'))
+    expect(text.split('\n')).toEqual([
+      'The app is acme.',
+      RENAME_OFF,
+      '`@rocketflare/web` → `@<slug>/web`, `ROCKETFLARE` → `<UPPER>`, Rocketflare',
+      RENAME_ON,
+      'Run acme status.',
+      RENAME_OFF,
+      'an unclosed block runs to the end: rocketflare',
+    ])
+    expect(Object.values(counts).reduce((a, b) => a + b, 0)).toBe(2)
+  })
+
+  it('keeps ADAPTING.md §0–§1 in the kit’s names and renames §2 onwards', () => {
+    const text = readFileSync(path.resolve(__dirname, '../../../../docs/ADAPTING.md'), 'utf8')
+    // One block, so a marker quoted in the prose cannot end it early.
+    expect(text.split(RENAME_OFF)).toHaveLength(2)
+    expect(text.split(RENAME_ON)).toHaveLength(2)
+    const off = text.indexOf(RENAME_OFF)
+    const on = text.indexOf(RENAME_ON)
+    expect(off).toBeGreaterThan(0)
+    expect(text.indexOf('## 0. ')).toBeGreaterThan(off)
+    expect(text.indexOf('## 1. ')).toBeLessThan(on)
+    expect(text.indexOf('## 2. ')).toBeGreaterThan(on)
+    const renamed = applyReplacements(text, deriveNames('acme')).text
+    expect(renamed.slice(off, renamed.indexOf(RENAME_ON) + RENAME_ON.length)).toBe(
+      text.slice(off, on + RENAME_ON.length)
+    )
+    // §1's token table still names the kit's scope.
+    expect(renamed).toContain('`@rocketflare/web`, `@rocketflare/cli`')
+  })
+
+  /**
+   * #204: names an outside system owns (an issue tracker's workspace, an MCP server) are rewritten
+   * like any other match, and listed for a person to check (careful row l).
+   */
+  it('lists what looks like an outside system’s name, and nothing of the kit’s own', () => {
+    const input = [
+      'tracked in https://linear.app/rocketflare/issue/X-1 and https://linear.app/my-rocketflare-app/view/1',
+      'the `linear-rocketflare` MCP server, tools mcp__linear-rocketflare__list_issues',
+      'kit: https://github.com/rocketflare-dev/rocketflare, https://rocketflare.dev/plugins,',
+      'the app at https://staging.rocketflare.example.com/x, rocketflare-dev-postgres, @rocketflare/web',
+      RENAME_OFF,
+      'https://linear.app/rocketflare/issue/X-2 stays as it is',
+      RENAME_ON,
+    ].join('\n')
+    expect(outsideNameHits(input, deriveNames('acme'))).toEqual([
+      'https://linear.app/rocketflare/issue/X-1',
+      'https://linear.app/my-rocketflare-app/view/1',
+      'linear-rocketflare',
+      'mcp__linear-rocketflare__list_issues',
+    ])
+  })
+
+  it('finds no outside name in the kit’s own tree, so a fresh copy lists only what the app wrote', () => {
+    const repoRoot = path.resolve(__dirname, '../../../..')
+    const files = execFileSync('git', ['ls-files', '-z'], { cwd: repoRoot, encoding: 'utf8' })
+      .split('\0')
+      .filter(f => f.length > 0 && !isExcluded(f))
+    const names = deriveNames('acme')
+    const hits = files.flatMap(f => {
+      const full = path.join(repoRoot, f)
+      if (!existsSync(full)) return []
+      const buffer = readFileSync(full)
+      if (isBinary(buffer)) return []
+      return outsideNameHits(buffer.toString('utf8'), names).map(h => `${f}: ${h}`)
+    })
+    expect(hits).toEqual([])
+  })
+
   it('never rewrites the rocketflare-dev org or its repositories, but still moves container names', () => {
     const input = [
       'image: ghcr.io/rocketflare-dev/local-neon-proxy@sha256:abc',
@@ -442,6 +529,11 @@ describe('exclusions', () => {
     expect(isExcluded('apps/web/migrations/0000_cute_violations.sql')).toBe(false)
     expect(isExcluded('apps/web/migrations/meta/0000_snapshot.json')).toBe(false)
     expect(isExcluded('apps/web/wrangler.staging.toml')).toBe(false)
+    // #204: the app's own design, written by /rf-design before the rename in the app's names.
+    expect(isExcluded('docs/design/01-destination.md')).toBe(true)
+    expect(isExcluded('docs/design/design.json')).toBe(true)
+    expect(isExcluded('docs/design/html/index.html')).toBe(true)
+    expect(isExcluded('docs/designs.md')).toBe(false)
   })
 
   it('spots a binary by a NUL byte in the head', () => {

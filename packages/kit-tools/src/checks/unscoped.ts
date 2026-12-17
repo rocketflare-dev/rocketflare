@@ -3,7 +3,7 @@
  * `.claude/rules/kit/database.md`: every domain query filters by `tenantId` from the auth context.
  * The check pins the exceptions, so a new one is a deliberate entry rather than something that
  * arrives with a feature: the kit's here, an app's in its `kit-checks.ts`, a plugin's on its
- * `ServerPlugin`.
+ * `ServerPlugin`, an app domain's in its `defineDomain`.
  *
  * What it proves, exactly: no source file queries a table that HAS a `tenant_id` column from inside
  * a function that never mentions a tenant at all. That is narrower than "only these files are
@@ -36,7 +36,7 @@ import ts from 'typescript6'
  * why each is correct. Adding an entry is a design decision — say so in the PR; it is not a
  * refactor. Keyed by package and subpath (`../repository/kit-files.mjs`), so an entry names its
  * file wherever the package is. An app's own entries are its `kit-checks.ts` `unscopedAllowlist`;
- * a plugin's, its `ServerPlugin.unscopedAllowlist`.
+ * a plugin's or a domain's, its own `unscopedAllowlist` (`unitAllowlists`).
  */
 export const CORE_UNSCOPED_ALLOWLIST: Readonly<Record<string, string>> = {
   'kit-core/identity/api-keys/internal/api-keys':
@@ -61,6 +61,22 @@ export const CORE_UNSCOPED_ALLOWLIST: Readonly<Record<string, string>> = {
     "receiveLocalUpload is the Worker's own stand-in for R2's presigned PUT, served whenever the R2 key pair is not set (development, and a deployed Worker up to 10 MB): it runs before any session, so the upload id names the row and the token hash stored on it is the credential, exactly as a signature is on R2; prunePendingUploads is the nightly cron deleting upload reservations past their confirm deadline across every tenant, from the (tenant_id, expires_at) index, and looking the confirmed ones' keys up in files by key alone (a key embeds its tenant's prefix and is unique)",
   'kit-core/observability/internal/span-store':
     'insertSpans is an INSERT, never a read: every row carries the tenant_id of the trace that recorded it (a span without one is dropped by toSpanRow), and one flush may hold spans from more than one tenant',
+}
+
+/**
+ * The exceptions the composed units declare (`unscopedAllowlist`, keyed relative to `apps/web`):
+ * every unit's, a plugin's and an app domain's alike, as the RLS coverage check reads each unit's
+ * `rlsExcludedTables`. A domain fills the same slots as a plugin (`docs/CONCEPTS.md` §20).
+ */
+export function unitAllowlists(units: readonly object[]): Record<string, string> {
+  return Object.assign(
+    {},
+    ...units.map(
+      u =>
+        (u as { readonly unscopedAllowlist?: Readonly<Record<string, string>> })
+          .unscopedAllowlist ?? {}
+    )
+  )
 }
 
 /** Anything in an enclosing statement that shows the query knows about a tenant. */

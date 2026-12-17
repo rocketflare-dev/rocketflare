@@ -207,7 +207,17 @@ describe('the threat model (a surface the copy owns)', () => {
  * directory the manifest has never heard of and this fails until somebody says what it is. Kit-only:
  * a copy's own new files (`infra/`, `docs/guides/`) never appear in a kit diff, so an app owes the
  * manifest nothing for them.
+ *
+ * A copy runs this suite until the rename deletes it, and `/rf-start` commits the design
+ * `/rf-design` writes before the rename: the app's own paths (its guidance, `guidance.app`, and its
+ * design) are never the kit's to classify.
  */
+const APP_OWN_GLOBS = [
+  // `guidance.app`'s folders; its `CLAUDE.md` stubs are files the kit ships, classified above.
+  ...(lists.guidance?.app ?? []).filter(g => g.endsWith('/**')),
+  'docs/design/**',
+]
+
 describe('coverage', () => {
   it('classifies every tracked file', () => {
     const all = [
@@ -215,12 +225,21 @@ describe('coverage', () => {
       ...manifest.surfaces.flatMap(s => [...s.paths, ...(s.hostFiles ?? [])]),
       ...kitOnlyGlobs(manifest),
       ...manifest.core,
+      ...APP_OWN_GLOBS,
     ]
     const unclassified = tracked.filter(f => !matchesAny(f, all))
     expect(
       unclassified,
       'add these to a surface, kitOnly or core in packages/kit-tools/kit.json'
     ).toEqual([])
+  })
+
+  it("accepts the design /rf-start commits before the rename, and only the app's own folders", () => {
+    expect(matchesAny('docs/design/01-destination.md', APP_OWN_GLOBS)).toBe(true)
+    expect(matchesAny('docs/design/html/index.html', APP_OWN_GLOBS)).toBe(true)
+    expect(matchesAny('docs/app/notes.md', APP_OWN_GLOBS)).toBe(true)
+    expect(matchesAny('docs/guides/setup.md', APP_OWN_GLOBS)).toBe(false)
+    expect(matchesAny('apps/web/src/api/CLAUDE.md', APP_OWN_GLOBS)).toBe(false)
   })
 
   it('places every file of a kit package in core, and none of a plugin package', () => {

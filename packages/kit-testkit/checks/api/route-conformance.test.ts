@@ -2,10 +2,11 @@
 /**
  * The route conformance suites (`../../src/conformance/routes/<area>.ts`) over the app's routes, a
  * kit check: every route, through every middleware, held to the contracts the CLI calls. The host
- * is `../../src/conformance/routes/app-host.ts`. App input: `routeWaivers` in
- * `apps/web/src/kit-checks.ts`, a case the app changed on purpose by its key
- * (`packages/kit-testkit/ROUTE-CASES.md`), with why; authentication and tenant-isolation cases are
- * never waived.
+ * is `../../src/conformance/routes/app-host.ts`. App inputs, in `apps/web/src/kit-checks.ts`:
+ * `routeWaivers`, a case the app changed on purpose by its key (`packages/kit-testkit/ROUTE-CASES.md`),
+ * with why (authentication and tenant-isolation cases are never waived); and `routeFeatures`, an
+ * `environmentGated` flag of the app's own its deployment ships (flag → why), shipped here beside
+ * `mcp` (`../../src/conformance/routes/route-features.ts`).
  */
 
 import { describeAccessRoutes } from '../../src/conformance/routes/access'
@@ -32,15 +33,22 @@ import { describeMcpRoutes } from '../../src/conformance/routes/mcp'
 import { describeMeRoutes } from '../../src/conformance/routes/me'
 import { describeMembersRoutes } from '../../src/conformance/routes/members'
 import { describeNotificationsRoutes } from '../../src/conformance/routes/notifications'
+import { routeFeatureProblems } from '../../src/conformance/routes/route-features'
 import { describeTenantRoutes } from '../../src/conformance/routes/tenant'
 import { describeTracesRoutes } from '../../src/conformance/routes/traces'
 import { describeUploadsRoutes } from '../../src/conformance/routes/uploads'
+import { testHost } from '../../src/fixtures/entry-points'
 import { kitCheckInput } from '../../src/fixtures/kit-checks'
 import { loadTestApp } from '../../src/fixtures/test-app'
 
 // The suites read the app (its contracts, what it composes) while they are collected.
 await loadTestApp()
-const host = appRouteHost(await kitCheckInput('routeWaivers'))
+const features = await kitCheckInput('routeFeatures')
+const featureProblems = routeFeatureProblems(features, testHost.contracts.features.FEATURE_FLAGS)
+if (featureProblems.length > 0) {
+  throw new Error(`apps/web/src/kit-checks.ts:\n  ${featureProblems.join('\n  ')}`)
+}
+const host = appRouteHost(await kitCheckInput('routeWaivers'), Object.keys(features))
 
 describeAccessRoutes(host)
 describeActivityRoutes(host)

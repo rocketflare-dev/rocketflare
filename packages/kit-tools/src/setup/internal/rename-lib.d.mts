@@ -21,6 +21,9 @@ export interface KitNames {
 export const KIT: KitNames
 
 export const SLUG_RE: RegExp
+/** A block from this marker to `RENAME_ON` is never rewritten by the pass. */
+export const RENAME_OFF: string
+export const RENAME_ON: string
 export const HEX_COLOUR_RE: RegExp
 
 export function validateSlug(slug: unknown): string | null
@@ -70,6 +73,8 @@ export interface ReplacementResult {
   preserved: number
 }
 export function applyReplacements(text: string, names: Names): ReplacementResult
+/** What the pass would rewrite that looks like an outside system's name: listed for a person (row l). */
+export function outsideNameHits(text: string, names: Names): string[]
 
 export const EXCLUDED_DIRS: readonly string[]
 export const EXCLUDED_PATHS: readonly string[]

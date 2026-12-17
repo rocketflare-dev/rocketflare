@@ -6,6 +6,9 @@ with agents acting on its records under each user's permissions.
 Read this once, do the checklist, then run `SETUP.md` Part 1. Everything below is a rename or a
 delete; no design decisions are needed to get to a running app.
 
+<!-- rename:off -->
+<!-- §0–§1 describe the copy and the rename in the kit's own names: the rename leaves them as they are. -->
+
 ## 0. Copy — decouple from the kit
 
 Clone the kit, delete its history, and start your own: the kit is not your git upstream.
@@ -59,12 +62,15 @@ Pick an app slug (`myapp`, lowercase, digits, hyphens; starts with a letter), a 
 
 **`/rf-adapt <slug> ["Name"] [--domain <apex>] [--colour <#hex|hue>]`** in Claude Code, or by hand
 `node packages/kit-tools/bin/rename.mjs --dry-run <slug> ["Display Name"] [--domain …] [--colour …]` then the same
-without `--dry-run`, performs the mechanical rows below in one pass and reports the careful ones —
+without `--dry-run`, performs the mechanical rows below in one pass and reports the careful ones (and,
+as row (l), any rewritten name that looks like an outside system's: a web address on another host,
+an MCP server name, for you to put back) —
 `.claude/skills/rf-adapt/checklist.md` walks those six, lettered (a)–(f) as in the **Script** column.
 The script walks every text file git knows about (tracked and untracked, `.gitignore` honoured;
 the kit packages (`packages/kit-*`, which keep the kit's names), `pnpm-lock.yaml`, `LICENSE`,
-`CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, the two svgs, the tool itself, its test and
-the adapt skill are skipped; the `rocketflare-dev` org and every
+`CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, the two svgs, the tool itself, its test,
+the adapt skill and the app's own design in `docs/design/` are skipped, and so is any block between a
+`rename:off` and a `rename:on` HTML comment (§0–§1 here); the `rocketflare-dev` org and every
 `rocketflare-dev/<repo>` — the kit's origin, its plugins, the neon-proxy image, the reusable plugin
 CI — is preserved as upstream, as is the plugin catalogue page `rocketflare.dev/plugins`) plus `apps/web/.dev.vars` when it exists (git-ignored, but its
 `DATABASE_URL` must follow the compose file), applies nine ordered token classes — `@rocketflare/`
@@ -113,6 +119,8 @@ Then, from the root: `pnpm install && pnpm gate`. The
 parity test will tell you if the two tomls drifted during the rename, and the gate's first step,
 `pnpm kit:verify`, lists any kit package file the rename touched. Keep `packages/shared` **private**
 (`"private": true`, no `publishConfig`).
+
+<!-- rename:on -->
 
 ## 2. Delete once you have real ones
 

@@ -145,7 +145,7 @@ function MembersPanel({ onInvite }: { onInvite?: () => void }) {
                         {m.source === 'idp' && (
                           <span
                             className="badge badge-sm badge-ghost"
-                            title="Managed by your identity provider: change it there"
+                            title="Managed outside this app: change it where it is managed"
                           >
                             Managed
                           </span>

@@ -1,8 +1,8 @@
 /**
  * What the contracts packages import, and what their modules reach: `packages/shared` and the
  * kit's contracts package import only zod, their own siblings, type-only `@casl/ability` and
- * `@ag-ui/core` (both bundle into the browser AND load in the CLI); a plugin's contract never
- * imports a composer at runtime; the kit's generic contracts never reach the app's unit lists; a
+ * `@ag-ui/core` (both bundle into the browser AND load in the CLI); a plugin's or a domain's
+ * contract never imports a composer at runtime; the kit's generic contracts never reach the app's unit lists; a
  * unit's contract never imports a type derived from the unit list. The scanner and its rules are
  * kit-tools' (`checks/shared-imports`; the rules over fixtures are kit-only,
  * `apps/web/tests/kit-only/shared-imports-rules.test.ts`).
@@ -108,19 +108,21 @@ describe('packages/shared imports', () => {
 
 describe('the contracts modules', () => {
   it(
-    'a plugin module never imports a composer at runtime',
+    'a plugin or domain module never imports a composer at runtime',
     () => {
+      // A domain's contracts (`packages/shared/src/<domain>/`) are a unit's, as a plugin's are,
+      // and close the same cycle.
       const offenders = scan
         .sharedSources()
-        .filter(f => f.startsWith('src/plugins/'))
+        .filter(f => f.startsWith('src/plugins/') || scan.isUnitContract(f))
         .flatMap(file =>
           scan.composerOffenders(file, readFileSync(path.join(SHARED_ROOT, file), 'utf8'))
         )
       expect(
         opinion(
           offenders,
-          'A plugin module that imports a composer AT RUNTIME closes a cycle through ' +
-            'plugins/index.ts, and one side of it reads `undefined` at module evaluation. If you only ' +
+          'A plugin or domain module that imports a composer AT RUNTIME closes a cycle through ' +
+            'the unit lists, and one side of it reads `undefined` at module evaluation. If you only ' +
             'need the type, use a whole-declaration `import type { X } from` — never ' +
             '`import { type X } from`, whose empty import clause may survive as a side-effect import.'
         )

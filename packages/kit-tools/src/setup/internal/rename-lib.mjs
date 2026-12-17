@@ -258,7 +258,22 @@ export function buildReplacements(names) {
 /** The class ids in application order — the columns of the dry-run table. */
 export const CLASS_IDS = Object.freeze(buildReplacements(deriveNames('x')).map(c => c.id))
 
+/**
+ * A block of text the pass never rewrites: everything from a `<!-- rename:off -->` line to the next
+ * `<!-- rename:on -->` (or the end of the file), the markers included. For a document that talks
+ * about the kit in the kit's own names, such as `docs/ADAPTING.md` §0–§1 (the copy and the rename
+ * themselves), beside parts that describe the app and do move (#146). The markers stay, so the
+ * kit's file renders the same way at every upgrade.
+ */
+export const RENAME_OFF = '<!-- rename:off -->'
+export const RENAME_ON = '<!-- rename:on -->'
+const RENAME_OFF_BLOCK = new RegExp(
+  `${escapeRegExp(RENAME_OFF)}[\\s\\S]*?(?:${escapeRegExp(RENAME_ON)}|$(?![\\s\\S]))`,
+  'g'
+)
+
 const PRESERVE_MARK = i => `\u0000P${i}\u0000`
+const OFF_MARK = i => `\u0000O${i}\u0000`
 const UPSTREAM_MARK = i => `\u0000U${i}\u0000`
 const FIXED_MARK = i => `\u0000F${i}\u0000`
 
@@ -270,6 +285,12 @@ export function applyReplacements(text, names) {
   const counts = Object.fromEntries(CLASS_IDS.map(id => [id, 0]))
   let out = text
   let preservedHits = 0
+  const off = []
+  out = out.replace(RENAME_OFF_BLOCK, block => {
+    preservedHits += 1
+    off.push(block)
+    return OFF_MARK(off.length - 1)
+  })
   const upstream = []
   for (const pattern of [KIT.preservedPattern, KIT.sitePattern]) {
     out = out.replace(pattern, ref => {
@@ -311,8 +332,45 @@ export function applyReplacements(text, names) {
   upstream.forEach((ref, i) => {
     out = out.split(UPSTREAM_MARK(i)).join(ref)
   })
+  off.forEach((block, i) => {
+    out = out.split(OFF_MARK(i)).join(block)
+  })
   const total = Object.values(counts).reduce((a, b) => a + b, 0)
   return { text: total === 0 ? text : out, counts, total, preserved: preservedHits }
+}
+
+/** A web address with a path, its host captured. */
+const WEB_ADDRESS = /\bhttps?:\/\/([\w.-]+)(?::\d+)?\/[^\s"'`<>)\]]*/gi
+/**
+ * A name in which the kit's name follows another word (`linear-rocketflare`, `my-rocketflare-app`)
+ * or an MCP tool prefix carrying it (`mcp__linear-rocketflare__…`): the shapes of an outside
+ * system's name, never the kit's own (its names lead with `rocketflare`).
+ */
+const OUTSIDE_NAME = new RegExp(
+  `\\b[a-z0-9]+(?:[-_][a-z0-9]+)*[-_]${KIT.slug}\\b|\\bmcp__[\\w-]*${KIT.slug}[\\w-]*`,
+  'gi'
+)
+
+/**
+ * What in `text` the pass would rewrite that looks like the name of something outside the
+ * repository (#204): a web address on a host that does not carry the kit's name, or an outside
+ * name (`OUTSIDE_NAME`). The rename rewrites them like any other match and lists each for a
+ * person to check (careful row l): an issue tracker's workspace or an MCP server keeps its own
+ * name whatever the app is called. The kit's own tree yields none, so in a fresh copy every hit is
+ * text the app wrote. A `rename:off` block is left out, as the pass leaves it.
+ */
+export function outsideNameHits(text, names) {
+  const live = text.replace(RENAME_OFF_BLOCK, '')
+  const hits = new Set()
+  const moves = candidate => applyReplacements(candidate, names).text !== candidate
+  for (const m of live.matchAll(WEB_ADDRESS)) {
+    if (!new RegExp(KIT.slug, 'i').test(m[1] ?? '') && moves(m[0])) hits.add(m[0])
+  }
+  // A name inside an address is the address's: listed once, whole.
+  for (const m of live.replace(WEB_ADDRESS, ' ').matchAll(OUTSIDE_NAME)) {
+    if (moves(m[0])) hits.add(m[0])
+  }
+  return [...hits]
 }
 
 /**
@@ -361,9 +419,12 @@ export const EXCLUDED_PATHS = Object.freeze([
  * the kit's names. `.claude/skills/rf-upgrade/` drives the tool and names its files literally.
  * `apps/web/tests/kit-only/` is the kit's OWN tests (`kitOnly` in `packages/kit-tools/kit.json`): they assert
  * on the kit's token strings, and `packages/kit-tools/bin/rename.mjs` deletes them before the pass anyway.
+ * `docs/design/` is the app's own design, written by `/rf-design` before the rename in the app's
+ * names already: a mention of the kit's name there is about the kit or an outside system (#204).
  */
 export const EXCLUDED_PREFIXES = Object.freeze([
   'docs/upgrades/',
+  'docs/design/',
   '.claude/skills/rf-upgrade/',
   'apps/web/tests/kit-only/',
 ])

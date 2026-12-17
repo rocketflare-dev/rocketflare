@@ -824,6 +824,45 @@ export const DIVERGENCES = [
     },
   },
   {
+    id: 'kit-route-behind-own-flag',
+    reason:
+      'A kit route mounted behind an environment-gated flag of the app’s own that its deployment ships on (`requireFeature` on the mount), named to the route conformance check under `routeFeatures` in apps/web/src/kit-checks.ts: without it every case behind the gate answered 404 feature_disabled.',
+    source: 'issue #453',
+    needs: ['gated-flags'],
+    apply: (_root, ctx) => {
+      const rel = `packages/shared/src/${DOMAIN}/index.ts`
+      ctx.slot(rel, 'constants', "export const DISPATCH_GRANTS_FLAG = 'dispatch-grants'")
+      ctx.slot(
+        rel,
+        'features',
+        [
+          '[DISPATCH_GRANTS_FLAG]: {',
+          "  label: 'Domain grants',",
+          "  description: 'Who may use each domain, shipped on where FEATURES_ENABLED names it.',",
+          "  defaultState: 'on',",
+          "  defaultRolloutUnit: 'tenant',",
+          '  environmentGated: true,',
+          '} satisfies FeatureDefinition,',
+        ].join('\n')
+      )
+      setVar(ctx, 'FEATURES_ENABLED', 'dispatch-board,dispatch-grants')
+      setEnvTest(ctx, 'FEATURES_ENABLED', 'dispatch-board,dispatch-grants')
+      ctx.edit('apps/web/src/api/index.ts', [
+        "    ['/api/domain-grants', domainGrantsRouter],",
+        "    ['/api/domain-grants', domainGrantsRouter, requireFeature('dispatch-grants')],",
+      ])
+      ctx.edit('apps/web/src/kit-checks.ts', [
+        'export default defineKitChecks({',
+        [
+          'export default defineKitChecks({',
+          '  routeFeatures: {',
+          "    'dispatch-grants': 'Every deployment ships domain grants, mounted behind this flag',",
+          '  },',
+        ].join('\n'),
+      ])
+    },
+  },
+  {
     id: 'agents-sweep-cron',
     reason:
       'The agents unit’s sweep every ten minutes (`createKitAgentsUnit(…, { sweepCron })`), the kit’s hourly trigger dropped from both tomls: lost runs settled and approvers reminded sooner.',

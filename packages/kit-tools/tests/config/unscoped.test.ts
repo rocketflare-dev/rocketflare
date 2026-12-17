@@ -10,7 +10,7 @@ import path from 'node:path'
 import { sourceFiles } from '@rocketflare/kit-testkit/fixtures/source-files'
 import { integer, pgTable, text } from 'drizzle-orm/pg-core'
 import { afterAll, describe, expect, it } from 'vitest'
-import { tenantTableNames, unscopedQueries } from '../../src/checks/unscoped'
+import { tenantTableNames, unitAllowlists, unscopedQueries } from '../../src/checks/unscoped'
 
 describe('the scan reaches a query that moved into a workspace package', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'unscoped-'))
@@ -50,5 +50,27 @@ describe('the tenant tables', () => {
       notATable: 1,
     }
     expect([...tenantTableNames(schema)]).toEqual(['orders'])
+  })
+})
+
+describe("the units' own exceptions", () => {
+  it("count an app domain's entry exactly as a plugin's (#311)", () => {
+    const units = [
+      { id: 'kit:core', kind: 'kit' },
+      {
+        id: 'orders',
+        kind: 'plugin',
+        unscopedAllowlist: { '../../packages/plugin-orders/src/sweep.ts': 'the nightly sweep' },
+      },
+      {
+        id: 'staff',
+        kind: 'domain',
+        unscopedAllowlist: { 'src/staff/server/directory.ts': 'platform staff list every org' },
+      },
+    ]
+    expect(unitAllowlists(units)).toEqual({
+      '../../packages/plugin-orders/src/sweep.ts': 'the nightly sweep',
+      'src/staff/server/directory.ts': 'platform staff list every org',
+    })
   })
 })

@@ -1120,7 +1120,9 @@ path); no per-PR previews.
   Today there is one, kit-agents' `ai_usage.agent_run_id` foreign key
   (`packages/kit-core/tests/api/schema-supplements.test.ts`; the authoring rule is `.claude/rules/kit/database.md`).
 - **Cross-tenant allow-list**: `packages/kit-testkit/checks/config/unscoped-allowlist.test.ts` fails a function that
-  queries a `tenant_id` table without naming a tenant. Each exception carries a reason. It does
+  queries a `tenant_id` table without naming a tenant. Each exception carries a reason: the kit's,
+  the app's (`kit-checks.ts`), and each composed unit's own `unscopedAllowlist`, a plugin's or a
+  domain's alike. It does
   not prove `admin.ts` is the only cross-tenant surface.
 - **RLS** ships inert: every tenant table has `tenantIsolation()` (enforced by `rls-coverage`),
   and `TENANT_SCOPE_MODE=enforce` waits on the spike in `docs/RLS.md`.
@@ -1392,7 +1394,10 @@ inbound email handler is still typed against Cloudflare's `ForwardableEmailMessa
   (kit-core `email/internal/layout.ts`). The body is the unit's: it escapes what it puts in. It
   is queued with `queueEmail(ctx, { to, subject, html, reason, tenantId })` from the same module,
   which writes the `email_outbox` row and enqueues its id (§5), never inline and never a
-  hand-built `email.send` job.
+  hand-built `email.send` job. It enqueues at once, so a unit calls it after its own transaction
+  has committed, never with the transaction's handle (the job could run before the row is
+  visible and drop it). Known gap: kit-sdk offers no way to write the row inside the cause's
+  transaction and enqueue after the commit, as the kit's own invitations do.
 - **Storage (D23)**: the `StorageService` seam, `platform.storage` (the `FILES` R2 binding on
   Cloudflare; §5 "The platform seam"). Keys are
   `tenants/<tenantId>/<scope>/<uuid>-<name>`. The `files` table is the immutable index and the only
@@ -3405,7 +3410,7 @@ case to `apps/evals/datasets/` (D33, both admin+). `agents list`, `agents invent
 --batch x.jsonl` (chunks of 100, failed lines reported, exit 1) and `agents runs list [--batch id]`
 start and follow runs (D39). `docs list|search|ingest|retry` reach the knowledge base and `facts
 review` / `facts confirm|reject|prefer <factId>` the knowledge-facts review items (D43). Exit codes: 0 ok · 1 error · 2 not logged in ·
-3 forbidden. A failure prints `error: <message> (<code>)` on stderr; under `--json` its error
+3 forbidden, kept through the root's `pnpm cli` (`pnpm --dir apps/cli exec`). A failure prints `error: <message> (<code>)` on stderr; under `--json` its error
 envelope (`{ error, statusCode?, code?, details? }`, `statusCode` only when a server answered) also
 goes to stdout (`reportError`).
 No command prints a full key. Human output shows server text as inert text: `renderTable` cells,
@@ -3424,8 +3429,8 @@ possible matches but they are settled in the web app (no merge or promote comman
 `src/<module>.ts` (so a plugin entry is `…/plugins/<id>/index`). Contracts come first (D13): a new
 API surface starts here. Allowed imports: `zod`, siblings, type-only `@casl/ability`, and
 `@ag-ui/core` only in `ai/agui.ts` (`shared-imports.test.ts`). It never imports `apps/*`, and
-`src/plugins/**` never imports one of the five composers at runtime (that would create a module
-cycle). Detail: `packages/shared/KIT.md`.
+neither `src/plugins/**` nor a domain's `src/<domain>/**` imports one of the five composers at
+runtime (that would create a module cycle). Detail: `packages/shared/KIT.md`.
 
 **How the closed sets are composed.** Agent keys, job variants, CASL subjects, feature keys and the
 realtime invalidation roots are each the kit's own members plus every unit's. The kit's half is
@@ -3687,8 +3692,10 @@ and in CI. What it reads differs:
     why (`driverSeam` in `test-tiers.mjs`, `checkSeverity('kit-choice')`: the kit runs it anyway).
   - **The api checks** (`checks/api/`, the `api` projects) run over the app's database and routes:
     RLS coverage (`rls-coverage`), the roles suite over the app's matrix (`roles-conformance`), the
-    route suites over its routes (`route-conformance`, in `api-fixtures`; input `routeWaivers`, a
-    case the app changed on purpose by its key → why), every prefix the composed units own answering
+    route suites over its routes (`route-conformance`, in `api-fixtures`; inputs `routeWaivers`, a
+    case the app changed on purpose by its key → why, and `routeFeatures`, an `environmentGated`
+    flag of the app's own its deployment ships → why, shipped beside `mcp` so a kit route mounted
+    behind it answers as deployed; one naming no such flag fails), every prefix the composed units own answering
     the JSON envelope (`api-prefixes`), the schema invariants (`schema-invariants`) and the agents'
     recorded runs (`agent-recordings`; input `agentRecordings`, the folders, default
     `tests/agent-recordings`). All fail, except two kit choices: a middleware registered twice on a
@@ -4834,6 +4841,9 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   no session; a block stays; an unverified email never links to an existing account),
   `setMembership` / `removeMembership` (`source = 'idp'` only, so read-only in the app — 409
   `idp_managed` — and never an owner, support or manual row), `deprovision` and `listMembers`.
+  Any unit may call it under its own id, an app domain included (a roster the domain administers
+  itself): what it writes is read-only on Settings → People, whose "Managed" badge and 409 say
+  "managed outside this app", naming no identity provider.
   **`removeMembership` is the membership only** (the IdP stopped granting the tenant: its sessions
   are UNPINNED and fall back to another membership); **`deprovision` is a leaver** (SCIM
   `active: false`): the same removal plus DELETING the sessions pinned to that tenant, answering

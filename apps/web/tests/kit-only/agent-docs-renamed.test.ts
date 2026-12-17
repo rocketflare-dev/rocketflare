@@ -96,6 +96,17 @@ describe('a renamed copy and /rf-agent-docs', () => {
     )
   })
 
+  // The kit's tree records no commit (`kit.commit: null`), as a hand clone's does: row (k) says
+  // what `kit:upgrade` then does (merges from the `kit.version` tag), not that it cannot tell.
+  it('row (k) says the upgrade merges from the kit.version tag when no commit is recorded', () => {
+    expect(rename.status, String(rename.stderr)).toBe(0)
+    const version = JSON.parse(readFileSync(path.join(REPO, '.rocketflare.json'), 'utf8')).kit
+      .version
+    const out = String(rename.stdout)
+    expect(out).toContain(`\`pnpm kit:upgrade\` merges from the ${version} release tag`)
+    expect(out).not.toContain('cannot tell which kit release')
+  })
+
   it('the docs check finds no failure the rename introduced', () => {
     const after = failures(copy)
     expect(after.output).not.toMatch(/kit:release|test:kit-only/)

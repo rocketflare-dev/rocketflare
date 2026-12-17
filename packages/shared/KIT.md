@@ -18,8 +18,8 @@ composers, and each domain's contracts under `<domain>/`. The kit's own contract
 - Imports: `zod`, sibling files, `@rocketflare/kit-contracts/*`, type-only `@casl/ability`. NEVER
   `apps/web` or `apps/cli`: this package bundles into the browser and the CLI
   (`packages/kit-testkit/checks/config/shared-imports.test.ts` checks every rule here).
-- **`plugins/**` never imports a composer (`ai/agents.ts`, `jobs.ts`, `permissions.ts`,
-  `features.ts`, `realtime.ts`) AT RUNTIME.** Each reads the plugin barrel, so the import closes a
+- **`plugins/**`, and a domain's `<domain>/**`, never import a composer (`ai/agents.ts`, `jobs.ts`,
+  `permissions.ts`, `features.ts`, `realtime.ts`) AT RUNTIME.** Each reads the unit lists, so the import closes a
   cycle, and zod modules in a cycle crash at module evaluation, not at compile time. A
   whole-declaration `import type { X } from` is fine (erased); `import { type X } from` is not
   (whether the empty import survives is the bundler's choice).
