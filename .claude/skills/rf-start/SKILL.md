@@ -32,7 +32,8 @@ anything asked about it once cost a builder most of a stage.
   Otherwise use the one you just cloned into.
 - This session did not load the project's hooks (`.claude/settings.json` loads only when Claude
   starts inside the folder). That is why §5 ends with a restart. Until then, run `pnpm gate`
-  yourself before any commit.
+  yourself before any commit. Before the rename the copy still runs the kit's own tests, which
+  accept the design in `docs/design/` and nothing else new: add no other file until §4 is done.
 - Say what each step does to their machine in one sentence before running it, then run it. Show
   every `✔`/`✖` line the scripts print as they come. They are written for this person to read.
 - Use `AskUserQuestion` at every choice, one question at a time, and never several in one message.
