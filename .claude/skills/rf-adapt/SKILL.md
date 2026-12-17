@@ -114,8 +114,9 @@ domains it starts with. Commit them with the rename.
 
 Tell the user:
 
-- `docs/ADAPTING.md` §1 still describes the rename in the kit's terms — update its status line to
-  say the rename is done (date, slug), or delete the table.
+- `docs/ADAPTING.md` §0–§1 still describe the copy and the rename in the kit's terms, on purpose
+  (the rename skips what sits between its `<!-- rename:off -->` and `<!-- rename:on -->` markers):
+  they are done, and §2 onwards is the app's.
 - The kit's examples (agents, the two example domains, the reference plugin, three CLI commands)
   leave with one command once they are not wanted: `pnpm examples` lists them, and `docs/ADAPTING.md`
   §2 has the rest. Run it yourself only when they ask (or `/rf-start` §4 does): plan first,

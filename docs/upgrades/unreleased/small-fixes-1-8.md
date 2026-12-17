@@ -25,6 +25,7 @@ Small fixes from the 1.8 issue review: `pnpm cli` keeps the CLI's exit code and 
 - A membership a unit or an identity provider manages (`source = 'idp'`) says "managed outside this app" on its 409 `idp_managed` and its "Managed" badge, since any unit, a domain included, may write one with `provisionFor(…).setMembership`.
 - `deploy.yml`'s production job deploys a `workflow_dispatch` at a tag (a rollback) as that tag's version, not `<tag>-<sha7>`, and runs the release-facts check for it as it does for a Release.
 - The route conformance kit check ships the app's own `environmentGated` flags named under the new `routeFeatures` key of `apps/web/src/kit-checks.ts` (flag → why) beside `mcp`, so a kit route the app mounts behind its own gate is checked as deployed instead of failing 404 `feature_disabled`; an entry naming no such flag fails.
+- The rename leaves any block between a `rename:off` and a `rename:on` HTML comment as it is; `docs/ADAPTING.md` §0–§1 (the copy and the rename, in the kit's names) sit in one, so a renamed copy keeps them readable.
 - The TanStack Query devtools are off in development unless `VITE_QUERY_DEVTOOLS=on` is in `apps/web/.env.local` (they were on unless it said `off`).
 
 ## How to apply

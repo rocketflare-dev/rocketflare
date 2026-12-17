@@ -31,6 +31,8 @@ import {
   isLicenceFile,
   KIT,
   parseArgs,
+  RENAME_OFF,
+  RENAME_ON,
   readCliNames,
   restartAppVersion,
   validateSlug,
@@ -185,6 +187,52 @@ describe('applyReplacements', () => {
    * there. Only `github.com/rocketflare-dev/rocketflare` used to be preserved, so the rest became
    * `acme-dev/…`, an org that does not exist, and the neon test run could not pull its image.
    */
+  /**
+   * #146: a document that talks about the kit in its own names (ADAPTING.md §0–§1, the copy and
+   * the rename themselves) beside parts about the app keeps the former between markers.
+   */
+  it('leaves a rename:off block as it is, markers included, and renames around it', () => {
+    const input = [
+      'The app is rocketflare.',
+      RENAME_OFF,
+      '`@rocketflare/web` → `@<slug>/web`, `ROCKETFLARE` → `<UPPER>`, Rocketflare',
+      RENAME_ON,
+      'Run rocketflare status.',
+      RENAME_OFF,
+      'an unclosed block runs to the end: rocketflare',
+    ].join('\n')
+    const { text, counts } = applyReplacements(input, deriveNames('acme'))
+    expect(text.split('\n')).toEqual([
+      'The app is acme.',
+      RENAME_OFF,
+      '`@rocketflare/web` → `@<slug>/web`, `ROCKETFLARE` → `<UPPER>`, Rocketflare',
+      RENAME_ON,
+      'Run acme status.',
+      RENAME_OFF,
+      'an unclosed block runs to the end: rocketflare',
+    ])
+    expect(Object.values(counts).reduce((a, b) => a + b, 0)).toBe(2)
+  })
+
+  it('keeps ADAPTING.md §0–§1 in the kit’s names and renames §2 onwards', () => {
+    const text = readFileSync(path.resolve(__dirname, '../../../../docs/ADAPTING.md'), 'utf8')
+    // One block, so a marker quoted in the prose cannot end it early.
+    expect(text.split(RENAME_OFF)).toHaveLength(2)
+    expect(text.split(RENAME_ON)).toHaveLength(2)
+    const off = text.indexOf(RENAME_OFF)
+    const on = text.indexOf(RENAME_ON)
+    expect(off).toBeGreaterThan(0)
+    expect(text.indexOf('## 0. ')).toBeGreaterThan(off)
+    expect(text.indexOf('## 1. ')).toBeLessThan(on)
+    expect(text.indexOf('## 2. ')).toBeGreaterThan(on)
+    const renamed = applyReplacements(text, deriveNames('acme')).text
+    expect(renamed.slice(off, renamed.indexOf(RENAME_ON) + RENAME_ON.length)).toBe(
+      text.slice(off, on + RENAME_ON.length)
+    )
+    // §1's token table still names the kit's scope.
+    expect(renamed).toContain('`@rocketflare/web`, `@rocketflare/cli`')
+  })
+
   it('never rewrites the rocketflare-dev org or its repositories, but still moves container names', () => {
     const input = [
       'image: ghcr.io/rocketflare-dev/local-neon-proxy@sha256:abc',

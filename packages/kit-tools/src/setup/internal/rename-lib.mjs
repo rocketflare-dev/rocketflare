@@ -258,7 +258,22 @@ export function buildReplacements(names) {
 /** The class ids in application order — the columns of the dry-run table. */
 export const CLASS_IDS = Object.freeze(buildReplacements(deriveNames('x')).map(c => c.id))
 
+/**
+ * A block of text the pass never rewrites: everything from a `<!-- rename:off -->` line to the next
+ * `<!-- rename:on -->` (or the end of the file), the markers included. For a document that talks
+ * about the kit in the kit's own names, such as `docs/ADAPTING.md` §0–§1 (the copy and the rename
+ * themselves), beside parts that describe the app and do move (#146). The markers stay, so the
+ * kit's file renders the same way at every upgrade.
+ */
+export const RENAME_OFF = '<!-- rename:off -->'
+export const RENAME_ON = '<!-- rename:on -->'
+const RENAME_OFF_BLOCK = new RegExp(
+  `${escapeRegExp(RENAME_OFF)}[\\s\\S]*?(?:${escapeRegExp(RENAME_ON)}|$(?![\\s\\S]))`,
+  'g'
+)
+
 const PRESERVE_MARK = i => `\u0000P${i}\u0000`
+const OFF_MARK = i => `\u0000O${i}\u0000`
 const UPSTREAM_MARK = i => `\u0000U${i}\u0000`
 const FIXED_MARK = i => `\u0000F${i}\u0000`
 
@@ -270,6 +285,12 @@ export function applyReplacements(text, names) {
   const counts = Object.fromEntries(CLASS_IDS.map(id => [id, 0]))
   let out = text
   let preservedHits = 0
+  const off = []
+  out = out.replace(RENAME_OFF_BLOCK, block => {
+    preservedHits += 1
+    off.push(block)
+    return OFF_MARK(off.length - 1)
+  })
   const upstream = []
   for (const pattern of [KIT.preservedPattern, KIT.sitePattern]) {
     out = out.replace(pattern, ref => {
@@ -310,6 +331,9 @@ export function applyReplacements(text, names) {
   })
   upstream.forEach((ref, i) => {
     out = out.split(UPSTREAM_MARK(i)).join(ref)
+  })
+  off.forEach((block, i) => {
+    out = out.split(OFF_MARK(i)).join(block)
   })
   const total = Object.values(counts).reduce((a, b) => a + b, 0)
   return { text: total === 0 ? text : out, counts, total, preserved: preservedHits }

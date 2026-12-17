@@ -659,6 +659,8 @@
     "kit-tools/./setup/internal/rename-lib#Names": { "kind": "interface", "tier": "kit-internal", "hash": "ef57fd6df718", "refs": [] },
     "kit-tools/./setup/internal/rename-lib#OPT_IN_IGNORED_PATHS": { "kind": "const", "tier": "kit-internal", "hash": "f074fb711bac", "refs": [] },
     "kit-tools/./setup/internal/rename-lib#ParsedArgs": { "kind": "interface", "tier": "kit-internal", "hash": "434b4cc89ea2", "refs": [] },
+    "kit-tools/./setup/internal/rename-lib#RENAME_OFF": { "kind": "const", "tier": "kit-internal", "hash": "f174e44e1ec3", "refs": [] },
+    "kit-tools/./setup/internal/rename-lib#RENAME_ON": { "kind": "const", "tier": "kit-internal", "hash": "f174e44e1ec3", "refs": [] },
     "kit-tools/./setup/internal/rename-lib#ReplacementClass": { "kind": "interface", "tier": "kit-internal", "hash": "c9ac9d14a106", "refs": ["ClassId"] },
     "kit-tools/./setup/internal/rename-lib#ReplacementResult": { "kind": "interface", "tier": "kit-internal", "hash": "98e6a4648dad", "refs": ["ClassId"] },
     "kit-tools/./setup/internal/rename-lib#RestartedVersion": { "kind": "interface", "tier": "kit-internal", "hash": "bfaa2e8e3a7b", "refs": [] },

@@ -21,6 +21,9 @@ export interface KitNames {
 export const KIT: KitNames
 
 export const SLUG_RE: RegExp
+/** A block from this marker to `RENAME_ON` is never rewritten by the pass. */
+export const RENAME_OFF: string
+export const RENAME_ON: string
 export const HEX_COLOUR_RE: RegExp
 
 export function validateSlug(slug: unknown): string | null
