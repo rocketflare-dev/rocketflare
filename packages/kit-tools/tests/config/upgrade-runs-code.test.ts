@@ -182,7 +182,7 @@ describe('in the plan and the report', () => {
       'apps/web/package.json': ['package-scripts', 'replaced'],
       'apps/web/vite.config.ts': ['tool-configs', 'added'],
       'apps/web/wrangler.toml': ['wrangler-build', 'replaced'],
-      'package.json': ['package-scripts', 'leftAlone'],
+      'package.json': ['package-scripts', 'merged'],
       'scripts/setup.mjs': ['scripts', 'added'],
     })
     const ci = r.plan.runsCode.find((e: any) => e.path === '.github/workflows/ci.yml')
@@ -224,12 +224,12 @@ describe('in the plan and the report', () => {
       scripts: [{ script: 'dev', from: 'vite', to: 'vite --strictPort' }],
     })
     // The root package.json is not the base release rendered (this copy kept the kit-only script
-    // the render drops, on the line after the one the release changes): the merge conflicts, the
-    // app's file is kept, and the kit's script change is still shown.
+    // the render drops, on the line after the one the release changes): the lines conflict, the
+    // file is merged by key, and the kit's script change is still shown.
     const root = r.plan.runsCode.find((e: any) => e.path === 'package.json')
     expect(root).toMatchObject({
-      change: 'leftAlone',
-      scaffold: 'suggestions',
+      change: 'merged',
+      scaffold: 'merged',
       scripts: [{ script: 'gate', from: 'echo gate', to: 'node gate.mjs' }],
     })
     const md = read(r, 'md')

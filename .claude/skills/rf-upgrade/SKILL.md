@@ -211,13 +211,18 @@ that matter most:
   the kept copy: it runs beside the kit check, frozen at the old kit. An edit made only to pass a
   test that is now kit-only is no longer needed.
 - **Scaffold files merged with the app's edits** (`scaffold.merged`): the app's file with the
-  kit's change merged in, written as merged (Biome is not run over it). Not an item, but read each
+  kit's change merged in, written as merged (Biome is not run over it). A `package.json` whose
+  lines did not merge (scripts the app keeps sorted) is merged by key (`byKey`): the kit's
+  changed keys taken, the app's kept, in the app's order. Not an item, but read each
   in `git diff` with the person after `--apply`: a clean merge is git's judgement, not a review.
 - **Scaffold suggestions** (`scaffold-suggestion` items): the app's file kept as it was, because
   the merge conflicted or could not be made (its `why` says which). The kit's change is
   `.upgrade/<version>/suggestions/<path>.diff`, and the merge with its markers, when there is one,
-  `<path>.conflict`, which shows where the two sides met. Nothing records it: the next upgrade
-  merges from this release, so what is not carried now is not offered again.
+  `<path>.conflict`, which shows where the two sides met. A `package.json` merged by key is a
+  suggestion only for the keys both changed (`keys`): the rest of the kit's change was written,
+  the app's value of each such key kept, and `<path>.conflict` holds each key's two values.
+  Nothing records it: the next upgrade merges from this release, so what is not carried now is
+  not offered again.
 - **The app's own since birth** and **the app deleted**: each names a diff under
   `.upgrade/<version>/diffs/`. These are the person's decisions (step 4).
 - **New files skipped**: they belong to an example or a feature the app removed, or to an example

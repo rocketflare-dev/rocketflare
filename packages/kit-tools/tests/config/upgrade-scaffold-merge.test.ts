@@ -400,3 +400,135 @@ describe('a clean merge that breaks a data file is a suggestion', () => {
     expect(r.plan.scaffold.suggestions[0].why).toContain('repeats b 2 times')
   })
 })
+
+/**
+ * A `package.json` whose lines do not merge (an app that keeps its scripts sorted) is merged by
+ * key: the kit's one changed script goes in, the app's order and its own scripts stay.
+ */
+describe('a package.json the app keeps sorted', () => {
+  const KIT_PKG = {
+    name: 'rocketflare',
+    version: '1.0.0',
+    private: true,
+    scripts: {
+      dev: 'node dev.mjs',
+      cli: 'pnpm --filter @rocketflare/cli exec tsx src/cli.ts',
+      gate: 'echo gate',
+      test: 'node test.mjs',
+    },
+  }
+  const sortedPkg = (copy: Copy, edit: (scripts: Record<string, string>) => void = () => {}) => {
+    const pkg = JSON.parse(copy.read('package.json'))
+    edit(pkg.scripts)
+    pkg.scripts = Object.fromEntries(
+      Object.entries(pkg.scripts as Record<string, string>).sort(([a], [b]) => (a < b ? -1 : 1))
+    )
+    copy.write('package.json', json(pkg))
+  }
+  const NEW_CLI = 'pnpm --dir apps/cli exec tsx src/cli.ts'
+  const note = (howToApply: string) =>
+    `---\nversion: 1.0.1\nprevious: 1.0.0\ndate: 2026-12-17\nbreaking: false\nmigrations: []\nareas: []\ntouches_surfaces: []\nrequires_surfaces: []\nmanual: false\n---\n\n## What changed\n\nx\n\n## How to apply\n\n${howToApply}\n\n## Conflicts to expect\n\nNone.\n\n## Verify\n\n1. \`pnpm gate\` passes.\n`
+  const CLI_STEP =
+    '- Make the root `package.json` `cli` script `pnpm --dir apps/cli exec tsx src/cli.ts`. <!-- applies: always; done: package.json "cli": "pnpm --dir apps/cli exec tsx src/cli\\.ts" -->'
+
+  it('takes the kit’s changed, new and removed scripts by key: written, its step done by the merge', () => {
+    const { copy } = scene(
+      { 'package.json': json(KIT_PKG) },
+      c => sortedPkg(c, s => Object.assign(s, { mine: 'echo mine' })),
+      k => {
+        const pkg = JSON.parse(k.read('package.json'))
+        pkg.scripts.cli = NEW_CLI
+        pkg.scripts.lint = 'biome check'
+        delete pkg.scripts.test
+        return { 'package.json': json(pkg), 'docs/upgrades/1.0.1.md': note(CLI_STEP) }
+      }
+    )
+    const before = copy.read('package.json')
+    const r = upgrade(copy, ['--to', '1.0.1', '--apply'])
+    expect(r.exitCode, r.out).toBe(0)
+    expect(paths(r.plan.scaffold.merged)).toEqual(['package.json'])
+    expect(r.plan.scaffold.suggestions).toEqual([])
+    expect(kinds(r.plan.items, 'package.json')).toEqual([])
+    // The app's text with only those keys edited: its order kept, the new script in sorted place.
+    expect(copy.read('package.json')).toBe(
+      before
+        .replace('pnpm --filter @acme-desk/cli exec tsx src/cli.ts', NEW_CLI)
+        .replace(
+          '    "gate": "echo gate",\n',
+          '    "gate": "echo gate",\n    "lint": "biome check",\n'
+        )
+        .replace(',\n    "test": "node test.mjs"', '')
+    )
+    // The step is done by the merge, and the report says so.
+    const steps = r.plan.notes[0].steps
+    expect(
+      steps.map((s: { state: string; by?: string; how?: string }) => [s.state, s.by])
+    ).toEqual([['done', 'present']])
+    const md = readFileSync(r.report?.md ?? '', 'utf8')
+    expect(md).toContain('(in place after the merge)')
+    expect(md).toContain('(merged by key: the lines did not merge)')
+    // The files that run code still show each changed command.
+    expect(r.plan.runsCode.find((e: { path: string }) => e.path === 'package.json')).toMatchObject({
+      change: 'merged',
+      scripts: expect.arrayContaining([
+        { script: 'cli', from: 'pnpm --filter @acme-desk/cli exec tsx src/cli.ts', to: NEW_CLI },
+      ]),
+    })
+  })
+
+  it('keeps a script the app changed and the kit did not', () => {
+    const { copy } = scene(
+      { 'package.json': json(KIT_PKG) },
+      c => sortedPkg(c, s => Object.assign(s, { test: 'node test.mjs --ours' })),
+      k => {
+        const pkg = JSON.parse(k.read('package.json'))
+        pkg.scripts.cli = NEW_CLI
+        return { 'package.json': json(pkg) }
+      }
+    )
+    const r = upgrade(copy, ['--to', '1.0.1', '--apply'])
+    expect(r.exitCode, r.out).toBe(0)
+    expect(JSON.parse(copy.read('package.json')).scripts).toMatchObject({
+      cli: NEW_CLI,
+      test: 'node test.mjs --ours',
+    })
+  })
+
+  it('both changed one script: the rest merged, a suggestion for that key alone', () => {
+    const { copy } = scene(
+      { 'package.json': json(KIT_PKG) },
+      c => sortedPkg(c, s => Object.assign(s, { cli: 'node our-cli.mjs' })),
+      k => {
+        const pkg = JSON.parse(k.read('package.json'))
+        pkg.scripts.cli = NEW_CLI
+        pkg.scripts.gate = 'node gate.mjs'
+        return { 'package.json': json(pkg), 'docs/upgrades/1.0.1.md': note(CLI_STEP) }
+      }
+    )
+    const r = upgrade(copy, ['--to', '1.0.1', '--apply'])
+    expect(r.exitCode, r.out).toBe(0)
+    expect(JSON.parse(copy.read('package.json')).scripts).toMatchObject({
+      cli: 'node our-cli.mjs',
+      gate: 'node gate.mjs',
+    })
+    expect(paths(r.plan.scaffold.merged)).toEqual(['package.json'])
+    const item = r.plan.items.find((i: { kind: string }) => i.kind === 'scaffold-suggestion')
+    expect(item).toMatchObject({
+      files: ['package.json'],
+      keys: ['scripts.cli'],
+      conflict: 'suggestions/package.json.conflict',
+    })
+    expect(item.why).toContain(
+      "the upgrade wrote the file merged by key, with the app's value kept for `scripts.cli`"
+    )
+    expect(report(copy, 'suggestions/package.json.conflict')).toBe(
+      `package.json: scripts.cli\n<<<<<<< this app\n"node our-cli.mjs"\n=======\n"${NEW_CLI}"\n>>>>>>> release 1.0.1\n`
+    )
+    // The step's change is not in: an item still.
+    expect(r.plan.notes[0].steps.map((s: { state: string }) => s.state)).toEqual(['todo'])
+    // Listed once among the files that run code: merged.
+    expect(r.plan.runsCode.filter((e: { path: string }) => e.path === 'package.json')).toHaveLength(
+      1
+    )
+  })
+})

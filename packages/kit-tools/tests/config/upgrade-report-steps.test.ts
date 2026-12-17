@@ -191,14 +191,23 @@ describe('the report on an upgrade', () => {
     kitPkg.scripts.lint = 'biome check'
     kit.release('1.0.1', { 'package.json': `${JSON.stringify(kitPkg, null, 2)}\n` })
     const r = upgrade(copy, ['--to', '1.0.1'])
-    // Both added a script after the same line: the merge conflicts, so the app's file is kept
-    // and the kit's change is a suggestion.
-    expect(r.plan.scaffold.suggestions.map((f: { path: string }) => f.path)).toEqual([
-      'package.json',
+    // Both added a script after the same line: the lines conflict, so the file is merged by key,
+    // each script kept, and the kit's change listed with its diff.
+    expect(r.plan.scaffold.suggestions).toEqual([])
+    expect(r.plan.scaffold.merged).toEqual([
+      {
+        path: 'package.json',
+        base: '1.0.0',
+        diff: 'diffs/scaffold/package.json.diff',
+        byKey: true,
+      },
     ])
     expect(r.plan.diffs.map((d: { path: string }) => d.path)).toContain(
-      'suggestions/package.json.diff'
+      'diffs/scaffold/package.json.diff'
     )
+    const written = r.plan.writes.find((w: { path: string }) => w.path === 'package.json')
+    const scripts = JSON.parse(Buffer.from(written.bytes).toString('utf8')).scripts
+    expect(scripts).toMatchObject({ mine: 'echo mine', lint: 'biome check' })
   })
 })
 

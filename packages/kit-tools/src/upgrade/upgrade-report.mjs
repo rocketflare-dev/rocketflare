@@ -434,18 +434,18 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
     list(
       s.merged ?? [],
       f =>
-        `${code(f.path)}: the kit's change is ${at(f.diff)}${f.lineCountOnly ? ` (checked for a name placed twice by line count only: ${f.lineCountOnly})` : ''}`
+        `${code(f.path)}: the kit's change is ${at(f.diff)}${f.byKey ? ' (merged by key: the lines did not merge)' : ''}${f.lineCountOnly ? ` (checked for a name placed twice by line count only: ${f.lineCountOnly})` : ''}`
     ),
-    "The app had changed these; the kit's change merged cleanly into the app's file (base release, the app's file, the target, all in this app's names) and was written. Read each in `git diff`: the app's lines are kept as the app wrote them, and Biome was not run over them."
+    "The app had changed these; the kit's change merged cleanly into the app's file (base release, the app's file, the target, all in this app's names) and was written. A `package.json` whose lines did not merge is merged by key: each key the kit changed and the app did not takes the release's value, the app's key order and layout kept; a key both changed is a suggestion below. Read each in `git diff`: the app's lines are kept as the app wrote them, and Biome was not run over them."
   )
   section(
     "Scaffold suggestions: the app's file kept",
     list(
       s.suggestions ?? [],
       f =>
-        `${code(f.path)}: ${f.why}; the kit's change is ${at(f.diff)}${f.conflict ? `, the merge with its markers ${at(f.conflict)}` : ''}`
+        `${code(f.path)}: ${f.why}; the kit's change is ${at(f.diff)}${f.conflict ? `, ${f.keys ? "each key's two values with markers" : 'the merge with its markers'} ${at(f.conflict)}` : ''}`
     ),
-    "The app had changed these and the kit's change did not merge cleanly into them, or could not be merged (a link, a folder, a file the merge would break): the app's file is as it was, never with markers. Carry over what applies by hand. Nothing records them: the next upgrade merges from this release and does not offer the change again."
+    "The app had changed these and the kit's change did not merge cleanly into them, or could not be merged (a link, a folder, a file the merge would break): the app's file is as it was, never with markers. A `package.json` merged by key is listed here for the keys both changed only: the rest of the kit's change was written, and the app's value of each such key kept. Carry over what applies by hand. Nothing records them: the next upgrade merges from this release and does not offer the change again."
   )
   section(
     'Scaffold files the app changed (left alone)',

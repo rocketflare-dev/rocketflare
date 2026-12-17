@@ -92,6 +92,7 @@ import {
   stripKitOnlyHooks,
   stripKitOnlyWiring,
 } from './internal/upgrade-lib.mjs'
+import { jsonConflictText, keyPath, mergeJsonByKey } from './json-merge.mjs'
 import { LEGACY_LOCK_FILE, readLegacyLock } from './legacy-lock.mjs'
 import {
   KIT_CHECKS_FILE,
@@ -130,6 +131,9 @@ export const PLAN_FORMAT = 1
 export const TARGET_SKILL = '.claude/skills/rf-upgrade/SKILL.md'
 /** Where the upgrade works, from the app's root (`./release-tree.mjs` `UPGRADE_DIR`). */
 const UPGRADE_DIR_REL = '.upgrade'
+
+/** A `package.json` anywhere in the tree: the scaffold merges one by key when its lines conflict. */
+const isPackageJson = rel => /(^|\/)package\.json$/.test(rel)
 
 /** The root `package.json` files the rename strips of kit-only scripts. */
 const PACKAGE_JSONS = Object.freeze(['package.json', 'apps/web/package.json'])
@@ -1264,7 +1268,43 @@ function planScaffold(
       // The app's file holds the kit's change already: nothing to carry over.
       if (r.state === 'same') continue
       if (r.state === 'kept') {
-        suggest(why(r.why), r.conflict)
+        // A `package.json` the lines would not merge (scripts the app keeps sorted): by key.
+        const byKey = isPackageJson(rel)
+          ? mergeJsonByKey({
+              base: before.bytes.toString('utf8'),
+              ours: appNorm.bytes.toString('utf8'),
+              theirs: after.bytes.toString('utf8'),
+            })
+          : null
+        if (byKey?.state !== 'merged') {
+          suggest(why(r.why), r.conflict)
+          continue
+        }
+        const conflictKeys = byKey.conflicts.map(c => keyPath(c.path))
+        const keyConflict = () =>
+          Buffer.from(
+            jsonConflictText(rel, byKey.conflicts, ['this app', `release ${target.version}`])
+          )
+        const bytes = Buffer.from(byKey.text, 'utf8')
+        if (sameBytes(bytes, appNorm.bytes)) {
+          // Every key the kit changed is one the app changed too: the app's file as it is.
+          suggest(
+            `both changed ${conflictKeys.map(k => `\`${k}\``).join(', ')}, the keys the kit changed`,
+            keyConflict()
+          )
+          plan.scaffold.suggestions.at(-1).keys = conflictKeys
+          continue
+        }
+        seen.set(rel, { before: app.bytes, after: bytes })
+        write(plan, rel, { kind: app.kind, bytes }, 'scaffold')
+        plan.scaffold.merged.push({ path: rel, base: base.version, diff: kitDiff(), byKey: true })
+        if (conflictKeys.length > 0) {
+          suggest(
+            `both changed ${conflictKeys.map(k => `\`${k}\``).join(', ')}; the rest merged by key`,
+            keyConflict()
+          )
+          Object.assign(plan.scaffold.suggestions.at(-1), { keys: conflictKeys, merged: true })
+        }
         continue
       }
       // What runs now is the app's file; what runs after, the merge.
@@ -1464,6 +1504,8 @@ function planRunsCode(plan, seen) {
   const text = bytes => (bytes == null ? null : Buffer.from(bytes).toString('utf8'))
   for (const [scaffold, files, change] of classes) {
     for (const f of files) {
+      // A `package.json` merged by key and offered for its conflicting keys: listed once, merged.
+      if (scaffold === 'suggestions' && f.merged) continue
       const kit = seen.get(f.path)
       const entry = runsCodeEntry(f.path, text(kit?.before), text(kit?.after))
       if (!entry) continue
@@ -2498,7 +2540,10 @@ export function planItems(plan) {
       base: f.base,
       diff: f.diff,
       ...(f.conflict ? { conflict: f.conflict } : {}),
-      why: `${f.why}: the app's file is as it was, and the kit's change is a suggestion (its diff${f.conflict ? ', and the merge with its markers' : ''} beside the report). Carry over what applies by hand; nothing records the file, so the next upgrade merges from this release and does not offer the change again`,
+      ...(f.keys ? { keys: f.keys } : {}),
+      why: f.keys
+        ? `${f.why}: ${f.merged ? "the upgrade wrote the file merged by key, with the app's value kept for" : "the app's file is as it was, keeping its value for"} ${f.keys.map(k => `\`${k}\``).join(', ')}; the release's value of each is in the conflict beside the report (and the kit's whole change in its diff). Carry over what applies by hand; nothing records the file, so the next upgrade merges from this release and does not offer the change again`
+        : `${f.why}: the app's file is as it was, and the kit's change is a suggestion (its diff${f.conflict ? ', and the merge with its markers' : ''} beside the report). Carry over what applies by hand; nothing records the file, so the next upgrade merges from this release and does not offer the change again`,
     })
   }
   for (const [cls, kind] of [
