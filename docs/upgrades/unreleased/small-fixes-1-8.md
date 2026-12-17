@@ -5,6 +5,9 @@ areas: [cli, ui, config, docs]
 touches_surfaces: []
 requires_surfaces: []
 manual: false
+exports:
+  - row: kit-contracts/./checks#KIT_CHECK_KEYS
+    change: compatible
 ---
 
 ## What changed
@@ -21,6 +24,7 @@ Small fixes from the 1.8 issue review: `pnpm cli` keeps the CLI's exit code and 
 - The rename no longer rewrites `docs/design/`, the app's own design `/rf-design` writes before the rename (its links to other systems and its `design.json` kept as written).
 - A membership a unit or an identity provider manages (`source = 'idp'`) says "managed outside this app" on its 409 `idp_managed` and its "Managed" badge, since any unit, a domain included, may write one with `provisionFor(…).setMembership`.
 - `deploy.yml`'s production job deploys a `workflow_dispatch` at a tag (a rollback) as that tag's version, not `<tag>-<sha7>`, and runs the release-facts check for it as it does for a Release.
+- The route conformance kit check ships the app's own `environmentGated` flags named under the new `routeFeatures` key of `apps/web/src/kit-checks.ts` (flag → why) beside `mcp`, so a kit route the app mounts behind its own gate is checked as deployed instead of failing 404 `feature_disabled`; an entry naming no such flag fails.
 - The TanStack Query devtools are off in development unless `VITE_QUERY_DEVTOOLS=on` is in `apps/web/.env.local` (they were on unless it said `off`).
 
 ## How to apply
@@ -31,6 +35,7 @@ Small fixes from the 1.8 issue review: `pnpm cli` keeps the CLI's exit code and 
 - An app domain's own `unscopedAllowlist` now counts: a file the app allow-listed in `apps/web/src/kit-checks.ts` only because the domain's entry was ignored may move back to the domain's `defineDomain({ unscopedAllowlist })`, with its reason. <!-- applies: info -->
 - In `apps/web/src/ui/pages/settings/People.tsx`, make the "Managed" badge's title "Managed outside this app: change it where it is managed". <!-- applies: edited apps/web/src/ui/pages/settings/People.tsx; done: apps/web/src/ui/pages/settings/People.tsx Managed outside this app -->
 - In `.github/workflows/deploy.yml`'s production job, resolve the version of a dispatch at a tag as the tag (`elif [ "$GITHUB_REF_TYPE" = "tag" ]; then VERSION="$GITHUB_REF_NAME"` after the `release` branch of "Resolve release version"), and run "Kit release facts" on `github.event_name == 'release' || github.ref_type == 'tag'`. <!-- applies: edited .github/workflows/deploy.yml; done: .github/workflows/deploy.yml elif \[ "\$GITHUB_REF_TYPE" = "tag" \] -->
+- An app that edited `packages/kit-testkit/src/conformance/routes/app-host.ts` to ship its own gated flag: take the kit's file and name the flag in `apps/web/src/kit-checks.ts` under `routeFeatures` with its reason. <!-- applies: edited packages/kit-testkit/src/conformance/routes/app-host.ts; resolve: take-kit -->
 - The Query devtools no longer show in `pnpm dev` by default: put `VITE_QUERY_DEVTOOLS=on` in `apps/web/.env.local` to keep them. <!-- applies: info -->
 
 ## Conflicts to expect

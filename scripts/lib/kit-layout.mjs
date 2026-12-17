@@ -1440,6 +1440,8 @@ export const LAYOUT = Object.freeze({
         'the roles suite’s implementation over the app as composed, which the roles check hands it: private, where it was an app test helper',
       'conformance/routes/app-host.ts':
         'the route host the route conformance check hands every route suite (the app’s routes, seeds and fixtures): private, where it was the app’s test file',
+      'conformance/routes/route-features.ts':
+        'the flags the route suites ship (`mcp` and the app’s own `routeFeatures`) and the refusal of an entry that excuses nothing: private, read by the route host and the route check',
       'conformance/waivers.ts':
         'waiving one conformance case an app changed on purpose: the waiver’s shape, its checks (a real reason, never a security case) and the stale-waiver failure',
       'conformance/routes/cases.ts':

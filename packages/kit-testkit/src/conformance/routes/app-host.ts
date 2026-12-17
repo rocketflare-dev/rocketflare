@@ -60,12 +60,14 @@ import { withKitDefaultRoles } from '../../fixtures/roles'
 import { withServerPlugins } from '../../fixtures/server-plugins'
 import type { Waivers } from '../waivers'
 import type { RouteHost, RouteOrganisation } from './host'
+import { routeFeaturesEnabled } from './route-features'
 
 /**
  * The app's route host, its fixtures registered as hooks of the calling file: call it at a test
- * file's top level, in the `api-fixtures` project (`// @vitest-fixture-agents`).
+ * file's top level, in the `api-fixtures` project (`// @vitest-fixture-agents`). `features` are the
+ * app's own `environmentGated` flags its deployment ships (`routeFeatures`, `./route-features.ts`).
  */
-export function appRouteHost(waive: Waivers): RouteHost {
+export function appRouteHost(waive: Waivers, features: readonly string[] = []): RouteHost {
   // Under the kit's default cells, on purpose: the route suites act as an owner and a member and
   // expect the kit's answers for them (a member's 403 on the admin routes), so they prove the app's
   // routes enforce the matrix in force, with the kit's put in force for this file. What the app's own
@@ -73,12 +75,18 @@ export function appRouteHost(waive: Waivers): RouteHost {
   withKitDefaultRoles()
 
   const db = setupTestDatabase()
-  // The deployment ships the MCP server, so its settings routes answer; `without: 'mcp'` is one
-  // that does not.
-  const env = createTestEnv({ FEATURES_ENABLED: 'mcp' })
-  const noEmbeddings = createTestEnv({ AI: undefined, FEATURES_ENABLED: 'mcp' })
-  const noRuns = createTestEnv({ AGENT_RUN_WORKFLOW: undefined, FEATURES_ENABLED: 'mcp' })
-  const noMcp = createTestEnv()
+  // The deployment ships the MCP server, so its settings routes answer, and the app's own gated
+  // flags, so a kit route it mounts behind one answers; `without: 'mcp'` is one without the server.
+  const enabled = routeFeaturesEnabled(features)
+  const env = createTestEnv({ FEATURES_ENABLED: enabled })
+  const noEmbeddings = createTestEnv({ AI: undefined, FEATURES_ENABLED: enabled })
+  const noRuns = createTestEnv({ AGENT_RUN_WORKFLOW: undefined, FEATURES_ENABLED: enabled })
+  const noMcp =
+    features.length > 0
+      ? createTestEnv({
+          FEATURES_ENABLED: routeFeaturesEnabled(features, { withCheckFeatures: false }),
+        })
+      : createTestEnv()
   const envWithout = {
     embeddings: noEmbeddings,
     models: noEmbeddings,

@@ -137,6 +137,19 @@ export default defineKitChecks({
 - Only the route suites take waivers. The platform, driver, roles and unit-hooks suites prove what
   the kit's code relies on: one of theirs that fails is a defect, not a choice.
 
+**The suites run as the app's deployment.** The host ships `mcp`, and with it each
+`environmentGated` flag of the app's own named under `routeFeatures` in `apps/web/src/kit-checks.ts`
+(flag → why), so a kit route the app mounts behind its own gate (`requireFeature('x')` on the
+mount) answers as it does deployed rather than 404 `feature_disabled`
+(`conformance/routes/route-features.ts`). An entry naming no flag of the app's, a flag that is not
+`environmentGated`, or `mcp` itself is refused before any case runs:
+
+```ts
+export default defineKitChecks({
+  routeFeatures: { 'kit-ai': 'Every deployment ships the AI routes, mounted behind this flag' },
+})
+```
+
 `tests/config/route-cases.test.ts` keeps the table equal to the suites (every case listed, none
 marked weaker than its test shows: a 401 is authentication at least, a 403 a permission) and
 `ROUTE-CASES.md` fresh (`ROUTE_CASES_WRITE=1` rewrites it).

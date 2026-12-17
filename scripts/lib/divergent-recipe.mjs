@@ -824,6 +824,28 @@ export const DIVERGENCES = [
     },
   },
   {
+    id: 'kit-route-behind-own-flag',
+    reason:
+      'A kit route mounted behind the app’s own environment-gated flag (`requireFeature` on its mount), shipped to the route conformance check through `routeFeatures` in apps/web/src/kit-checks.ts: without it every case behind the gate answered 404 feature_disabled.',
+    source: 'issue #453',
+    needs: ['gated-flags'],
+    apply: (_root, ctx) => {
+      ctx.edit('apps/web/src/api/index.ts', [
+        "    ['/api/domain-grants', domainGrantsRouter],",
+        "    ['/api/domain-grants', domainGrantsRouter, requireFeature('dispatch-board')],",
+      ])
+      ctx.edit('apps/web/src/kit-checks.ts', [
+        'export default defineKitChecks({',
+        [
+          'export default defineKitChecks({',
+          '  routeFeatures: {',
+          "    'dispatch-board': 'every deployment ships the board, and domain grants are mounted behind it',",
+          '  },',
+        ].join('\n'),
+      ])
+    },
+  },
+  {
     id: 'agents-sweep-cron',
     reason:
       'The agents unit’s sweep every ten minutes (`createKitAgentsUnit(…, { sweepCron })`), the kit’s hourly trigger dropped from both tomls: lost runs settled and approvers reminded sooner.',

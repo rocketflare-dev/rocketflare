@@ -3692,8 +3692,10 @@ and in CI. What it reads differs:
     why (`driverSeam` in `test-tiers.mjs`, `checkSeverity('kit-choice')`: the kit runs it anyway).
   - **The api checks** (`checks/api/`, the `api` projects) run over the app's database and routes:
     RLS coverage (`rls-coverage`), the roles suite over the app's matrix (`roles-conformance`), the
-    route suites over its routes (`route-conformance`, in `api-fixtures`; input `routeWaivers`, a
-    case the app changed on purpose by its key → why), every prefix the composed units own answering
+    route suites over its routes (`route-conformance`, in `api-fixtures`; inputs `routeWaivers`, a
+    case the app changed on purpose by its key → why, and `routeFeatures`, an `environmentGated`
+    flag of the app's own its deployment ships → why, shipped beside `mcp` so a kit route mounted
+    behind it answers as deployed; one naming no such flag fails), every prefix the composed units own answering
     the JSON envelope (`api-prefixes`), the schema invariants (`schema-invariants`) and the agents'
     recorded runs (`agent-recordings`; input `agentRecordings`, the folders, default
     `tests/agent-recordings`). All fail, except two kit choices: a middleware registered twice on a

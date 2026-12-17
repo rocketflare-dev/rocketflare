@@ -45,6 +45,12 @@ export const KIT_CHECK_KEYS = [
    */
   'routeWaivers',
   /**
+   * `route-conformance`: an `environmentGated` flag of the app's own that its deployment ships
+   * (`FEATURES_ENABLED`) → why. The route suites ship it beside `mcp`, so a kit route the app
+   * mounts behind it answers as deployed. An entry naming no such flag fails.
+   */
+  'routeFeatures',
+  /**
    * `agent-recordings`: the folders (from the app's root, `apps/web`) holding the recorded runs
    * the check replays, each → why, in place of the default `tests/agent-recordings`.
    */
