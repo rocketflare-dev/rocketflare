@@ -14,6 +14,7 @@ Small fixes from the 1.8 issue review: `pnpm cli` keeps the CLI's exit code and 
 - The root `cli` script runs `pnpm --dir apps/cli exec tsx src/cli.ts`, so a script calling `pnpm cli` sees 2 (not logged in) and 3 (forbidden) instead of 1 for every failure.
 - `queueEmail` (`@rocketflare/kit-sdk/email`) no longer tells a caller to pass a transaction's handle: it enqueues at once, so it is called after the cause's transaction commits.
 - Before the rename, a fresh copy's gate accepts the design `/rf-design` writes in `docs/design/` (and the app's own `docs/app/` and `.claude/rules/app/`), so `/rf-start`'s design commit no longer fails the kit's manifest coverage test; `/rf-start` says to add nothing else before the rename.
+- The rename's row (k), shown when `.rocketflare.json` records no kit commit, says `kit:upgrade` then merges from the `kit.version` release tag (right for a copy cloned at that release) instead of saying it cannot tell where the copy started.
 - The TanStack Query devtools are off in development unless `VITE_QUERY_DEVTOOLS=on` is in `apps/web/.env.local` (they were on unless it said `off`).
 
 ## How to apply

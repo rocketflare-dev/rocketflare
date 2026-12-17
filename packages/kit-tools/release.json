@@ -1536,7 +1536,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.8.0",
-      "digest": "b624a8ec7a32d3a1f4743bda70833ea03194ef553fe1e9d53cb3162df3ba555e",
+      "digest": "dff2b5706ca50e603d125fe02f8b4ac3a282d36cb43a1981ae089e76e892d48c",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1586,7 +1586,7 @@
         "bin/provision.ts": "6d27e374c26067fb28df8f8fbc5e5ab92d243fe217a768d65bde7e478c6ff8a6",
         "bin/release-check.d.mts": "4ce11446d6b99b44505388c6dcdd3fe09ac271a29c1d7a5699fd2839699a7b00",
         "bin/release-check.mjs": "97a2ecaf90b2003491cd59776648acd46edd962b332937f46ef4d8ab9a37bb5c",
-        "bin/rename.mjs": "a63eb6a8acbf8e71f9b5361e50213bfc679b63c211006bd8c988c76f1ba21084",
+        "bin/rename.mjs": "304a768a3bfcbb1e3d3dc47fcee4f6aaf630cc44ab4448a653c0c6b4f7081862",
         "bin/security-sandbox.mjs": "1436faec6a9a264508d80f7208f4cc39cb14455db5230aebe39ef39a57f3209c",
         "bin/startup.mjs": "05b616c8a06886158c47c9dbfd702c49539e2b682ec30161c561df128e7604f2",
         "bin/test-db-connection.ts": "91df6665879d482ce460421baa983d9b4d07bb8bc79a423bea3fd49cc7780b44",

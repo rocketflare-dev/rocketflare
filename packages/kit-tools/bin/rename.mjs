@@ -514,11 +514,17 @@ function main(argv) {
       "package.json `license`) with your own — a product's licence is the owner's decision."
   )
   // (k) where the copy came from
-  if (!readKitManifest()?.kit?.commit) {
+  // `kit:upgrade` merges from the recorded commit when there is one, else from the `kit.version`
+  // release tag (`upgrade-run.mjs`, `baseRef`), and compares the two to notice a release cut again.
+  const kitBlock = readKitManifest()?.kit
+  if (!kitBlock?.commit) {
+    const version = kitBlock?.version ?? '<kit.version>'
     report.push(
-      '(k) Kit commit: WARNING — `.rocketflare.json` `kit.commit` is null, so `pnpm kit:upgrade` cannot ' +
-        'tell which kit release this copy started from. `scripts/install.sh` records it; for a hand ' +
-        'clone, set it to the kit commit you cloned (`git rev-parse HEAD` in the kit, before detaching).'
+      `(k) Kit commit: \`.rocketflare.json\` \`kit.commit\` is null, so \`pnpm kit:upgrade\` merges from the ${version} ` +
+        `release tag. That is right if this copy was cloned at ${version}; cloned from a later commit (\`main\` ` +
+        "between releases), the kit's changes since the tag read as this copy's own edits. " +
+        '`packages/kit-tools/bin/detach.sh` records it; for a hand clone, set it to the kit commit you ' +
+        'cloned (`git rev-parse HEAD` in the kit, before detaching).'
     )
   }
 
