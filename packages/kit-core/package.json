@@ -21,6 +21,7 @@
     "./db/client": "./src/db/client.ts",
     "./db/internal/columns": "./src/db/internal/columns.ts",
     "./db/internal/like": "./src/db/internal/like.ts",
+    "./db/internal/request-memo": "./src/db/internal/request-memo.ts",
     "./db/internal/rls": "./src/db/internal/rls.ts",
     "./db/internal/tenant-scope": "./src/db/internal/tenant-scope.ts",
     "./db/internal/text": "./src/db/internal/text.ts",

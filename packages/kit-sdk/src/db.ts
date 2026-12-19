@@ -36,6 +36,19 @@ export { affected, isUniqueViolation, pgErrorCode, rows } from '@rocketflare/kit
  * your own (`% ${escapeLike(q)}%`, a word start). The kit's own searches use the same three.
  */
 export { containsPattern, escapeLike, prefixPattern } from '@rocketflare/kit-core/db/internal/like'
+/**
+ * A fact remembered for the rest of ONE request: `rememberForRequest(ctx.db, key, load)` runs
+ * `load()` once per request and key, and parallel callers share the one in-flight load. The memo
+ * lives on the request's own database client, so nothing outlives the request; on any other
+ * client (a job's, a cron's, a hook's, a plain transaction's `tx`) `load()` runs every time. A
+ * rejected load is not kept. Name everything the value depends on in the key, the tenant first and
+ * your unit's id as a prefix (`<unitId>:<tenantId>:…`), and after a write that changes what a key
+ * remembers call `forgetForRequest(ctx.db, prefix)`. The kit's kill switch is read this way.
+ */
+export {
+  forgetForRequest,
+  rememberForRequest,
+} from '@rocketflare/kit-core/db/internal/request-memo'
 export type { Tenant } from '@rocketflare/kit-core/schema'
 
 /** The merged drizzle schema: every kit table AND every installed unit's (`allTables`). */

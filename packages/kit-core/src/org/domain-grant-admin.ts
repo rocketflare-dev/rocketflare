@@ -41,6 +41,7 @@ import {
   setDomainGrant,
 } from './internal/domain-grants'
 import {
+  forgetUnitSwitches,
   isUnitOff,
   runUnitToggledHooks,
   setDomainSettings,
@@ -136,19 +137,22 @@ export async function updateDomainSettingsAs(
   assertCan(auth.ability, 'manage', 'Group')
   assertGrantableUnit(units, domain)
   // The change and its audit row commit together; the activity feed row may lag behind.
-  const switched = await db.transaction(async tx => {
-    const wasOff = await isUnitOff(tx, tenantId, domain)
-    await setDomainSettings(tx, tenantId, domain, change, auth.user.id)
-    await audit(asAppDatabase(tx), {
-      tenantId,
-      type: 'domain_settings.changed',
-      actorUserId: auth.user.id,
-      actor: auth.actor,
-      domain,
-      data: { ...change },
+  const switched = await db
+    .transaction(async tx => {
+      const wasOff = await isUnitOff(tx, tenantId, domain)
+      await setDomainSettings(tx, tenantId, domain, change, auth.user.id)
+      await audit(asAppDatabase(tx), {
+        tenantId,
+        type: 'domain_settings.changed',
+        actorUserId: auth.user.id,
+        actor: auth.actor,
+        domain,
+        data: { ...change },
+      })
+      return change.enabled !== undefined && change.enabled === wasOff
     })
-    return change.enabled !== undefined && change.enabled === wasOff
-  })
+    // Committed or not, the request reads the organisation's switches afresh from here on.
+    .finally(() => forgetUnitSwitches(db, tenantId))
   // The switch moved: the unit drops what it serves outside the doors (its caches).
   if (switched) {
     defer(() =>

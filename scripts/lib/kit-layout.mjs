@@ -451,6 +451,8 @@ export const LAYOUT = Object.freeze({
         'the one definition of `hasFeature`, kit-internal: kit-sdk re-exports it, where it had its own copy',
       'db/supplements.ts':
         'the SQL supplement declaration, public: every unit declares its own with it and the migrator reads them from the composed schema',
+      'db/internal/request-memo.ts':
+        "facts remembered for one request on its own database client (#462), kit-internal: the database middleware begins it, the kill switch reads through it, and kit-sdk's `db` publishes remember and forget",
       'http/middleware/response-headers.ts':
         "the app's and the units' own response headers, public: the app's `api/index.ts` mounts it, refusing a name the kit owns",
       'observability/telemetry.ts':

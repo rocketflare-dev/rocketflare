@@ -41,11 +41,13 @@ import {
 import type { Platform } from '../../platform/types'
 import { domainSettings } from '../../schema'
 import { type CoreUnit, isGovernedUnit } from '../../units/units'
+import { forgetUnitSwitches } from './domain-switch'
 import { bumpPublicSiteSwitch } from './public-site-switch'
 
 export {
   DomainUnavailableError,
   definePublic,
+  forgetUnitSwitches,
   isUnitOff,
   publicUnitOf,
   requireUnitOn,
@@ -129,7 +131,12 @@ export async function unitSettingsView(
   })
 }
 
-/** Change a unit's mode, its switch, or both. The caller has checked the unit is installed. */
+/**
+ * Change a unit's mode, its switch, or both. The caller has checked the unit is installed. The
+ * switches `db`'s request remembered for the organisation are forgotten; a caller writing on a
+ * transaction of the request's client forgets them on that client too, after the transaction
+ * (`updateDomainSettingsAs`), because a plain transaction does not share the request's memo.
+ */
 export async function setDomainSettings(
   db: KitDatabase,
   tenantId: string,
@@ -149,6 +156,7 @@ export async function setDomainSettings(
       target: [domainSettings.tenantId, domainSettings.domain],
       set: { ...set, updatedAt: new Date() },
     })
+  forgetUnitSwitches(db, tenantId)
 }
 
 /** A unit as the toggle reads it: a plugin's public sites, when it serves any, are cached. */

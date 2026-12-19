@@ -9,7 +9,8 @@ The tenant-scope mode and the RLS runbook: `docs/RLS.md`. The two drivers: `docs
 | File | What |
 |---|---|
 | `client.ts` | `openDatabase(env, schema)`: one client per request or invocation. The app's `kit.database` hands in the schema, so the client imports no table. `Database`, `KitDatabase`, `asAppDatabase`, `rows()`, `affected()`, `pgErrorCode()`, `isUniqueViolation()`, `getScriptDatabase` |
-| `internal/tenant-scope.ts` | `withTenantScope`: tenant-scoped work under `TENANT_SCOPE_MODE` (`docs/RLS.md`) |
+| `internal/tenant-scope.ts` | `withTenantScope`: tenant-scoped work under `TENANT_SCOPE_MODE` (`docs/RLS.md`); its transaction shares the request's memo, cleared if it rolls back |
+| `internal/request-memo.ts` | `beginRequestMemo` (`databaseMiddleware`, once per request), `rememberForRequest`, `forgetForRequest`, `shareRequestMemo`: facts remembered for one request on its own client (`isUnitOff`, `docs/CONCEPTS.md` §1). A client that began none remembers nothing. An app or a plugin imports remember and forget from `@rocketflare/kit-sdk/db` |
 | `internal/rls.ts` | `tenantIsolation()`, `membershipIsolation()`, `platformReadable()`, `RLS_REVOKED_TABLES`, `RLS_EXCLUDED_TABLES` |
 | `internal/columns.ts` | the column helpers every table uses: `tenantRef()`, `platformTenantRef()`, `timestamps()`, `RESOURCE_VISIBILITY_VALUES` |
 | `internal/like.ts` | `containsPattern` / `prefixPattern` / `escapeLike`: a `LIKE` pattern from input, escaped. An app or a plugin imports them from `@rocketflare/kit-sdk/db` |

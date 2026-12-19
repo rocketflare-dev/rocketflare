@@ -375,7 +375,7 @@ suites on vitest 4, §9 — never part of the gate).
   type) and event handlers are acknowledged without running, a system run's tools leave it out
   (`AgentToolContext.unitsOff`), and three doors the kit closes without a line of the unit's:
   **its public functions refuse** — every function a domain's `public.ts` or a plugin's server
-  entry exports is `definePublic('<id>', fn)` from `@rocketflare/kit-sdk/auth`, one PK read, throwing
+  entry exports is `definePublic('<id>', fn)` from `@rocketflare/kit-sdk/auth`, one PK read per request (below), throwing
   `DomainUnavailableError` (404 `domain_unavailable`, exported from `@rocketflare/kit-sdk/auth` for a caller
   that can go on without the other unit to catch); the boundary check fails an unwrapped one in
   both. One exemption, a **pure SQL builder**: a function that is not `async` and whose DECLARED
@@ -449,6 +449,23 @@ suites on vitest 4, §9 — never part of the gate).
   `defaultAccess`, `enabled`). Settings → Domains shows both controls in each unit's view, and
   turning off a unit other units read from asks first and names them. With no rows every unit is
   open and on, and nothing changes.
+- **The switch is read once per request.** `isUnitOff` (every `definePublic` call, `requireUnitOn`,
+  `requireOn`, the identity seam) remembers its answer for the rest of the request under
+  `unit-off:<tenantId>:<unitId>` (`rememberForRequest`, kit-core `db/internal/request-memo.ts`), so
+  a list read that crosses many units' public functions pays one statement per unit, and parallel
+  callers share it. The memo is a `WeakMap` entry on the request's own database client, which
+  `databaseMiddleware` opens new for every request under both drivers and begins the memo on: it
+  ends with the request, and a client that began none (a job's, a cron's, a Workflow step's, a
+  script's, a test's shared handle, a plain `db.transaction`'s `tx`) reads every time. A rejected
+  read is not kept. `withTenantScope`'s transaction (`TENANT_SCOPE_MODE=enforce`) shares the
+  request's memo, and a scope that rolls back clears it. A write to the switch forgets the
+  organisation's switches (`setDomainSettings` on its client, `updateDomainSettingsAs` on the
+  request's after its transaction, committed or not), so the request that turns a unit off sees
+  it off. Another request's change is seen from the next request on, never mid-request.
+  `unitsOff` and `tenantsWithUnitOff` read every time: the first is called once where a request
+  calls it at all, and the second is cron work across organisations. A unit remembers its own
+  per-request facts the same way (`rememberForRequest` / `forgetForRequest`,
+  `@rocketflare/kit-sdk/db`), keyed `<unitId>:<tenantId>:…`.
 - **A unit's knowledge collection.** `documents.domain` (NOT NULL, default `core`) names the
   collection a document is in: `core` for the organisation's knowledge base (every upload), or a
   unit's id when the unit's own code ingested it with `ingestDocument(ctx, { domain: '<id>' })`
