@@ -36,13 +36,13 @@ import {
   type CreateDatabaseOptions,
   DATABASE_DRIVERS,
   type DatabaseHandle,
-  type DatabaseInstrumentation,
   isUniqueViolation,
   pgErrorCode,
   rows,
 } from '@rocketflare/kit-core/db/client'
 import { beginRequestMemo } from '@rocketflare/kit-core/db/internal/request-memo'
 import { withTenantScope } from '@rocketflare/kit-core/db/internal/tenant-scope'
+import { listFeatureFlagRows } from '@rocketflare/kit-core/features/internal/features'
 import { classifyInfrastructureError } from '@rocketflare/kit-core/http/errors'
 import type { AppEnv } from '@rocketflare/kit-core/http/types'
 import { resolveSession } from '@rocketflare/kit-core/identity/sessions/internal/sessions'
@@ -50,6 +50,7 @@ import { evaluateSsoPolicyForAll } from '@rocketflare/kit-core/identity/sign-in/
 import { createLogger } from '@rocketflare/kit-core/observability/logger'
 import { isUnitOff } from '@rocketflare/kit-core/org/internal/domain-switch'
 import { getSingleTenant } from '@rocketflare/kit-core/org/internal/tenant-creation'
+import { tenantStatusOf } from '@rocketflare/kit-core/org/internal/tenant-status'
 import { fullAccessScope } from '@rocketflare/kit-core/permissions/internal/access'
 import { systemActor } from '@rocketflare/kit-core/permissions/internal/system-actor'
 import type { Platform } from '@rocketflare/kit-core/platform/types'
@@ -79,6 +80,7 @@ import {
 import { setupTestDatabase } from '../fixtures/db'
 import { testHost } from '../fixtures/entry-points'
 import { FIXTURE_AGENT, fixtureServer } from '../fixtures/fixture-agents'
+import { statementRecorder } from '../fixtures/statements'
 import { conformance, whenComposed } from './index'
 
 /** What a runtime hands the database suites: its driver, opened its own way. */
@@ -115,60 +117,6 @@ function handlesOf(
     handles.push(handle)
     return handle
   }
-}
-
-/**
- * A tracing library's SQL instrumentation, reduced to a list: each driver's client wrapped at its
- * query function, the client a transaction runs on included (postgres.js `begin`'s callback, the
- * Neon pool's `connect`), noting each statement's text. Each hook is one driver's; a test hands in
- * all three and never asks which ran.
- */
-function statementRecorder() {
-  const statements: string[] = []
-  const note = (query: unknown) =>
-    statements.push(
-      typeof query === 'object' && query !== null && 'text' in query
-        ? String((query as { text: unknown }).text)
-        : String(query)
-    )
-  type Wrappable = { [name: string]: unknown }
-  const wrap = (target: Wrappable, name: string) => {
-    const original = target[name] as (...args: unknown[]) => unknown
-    target[name] = (query: unknown, ...rest: unknown[]) => {
-      note(query)
-      return original.call(target, query, ...rest)
-    }
-  }
-  const wrapped = new WeakSet<object>()
-  const instrument: DatabaseInstrumentation = {
-    postgres(client) {
-      const sqlClient = client as unknown as Wrappable
-      wrap(sqlClient, 'unsafe')
-      const begin = sqlClient.begin as (...args: unknown[]) => unknown
-      sqlClient.begin = (...args: unknown[]) => {
-        const body = args.at(-1) as (tx: Wrappable) => unknown
-        return begin.call(client, ...args.slice(0, -1), (tx: Wrappable) => {
-          wrap(tx, 'unsafe')
-          return body(tx)
-        })
-      }
-    },
-    neonHttp(query) {
-      wrap(query as unknown as Wrappable, 'query')
-    },
-    neonPool(pool) {
-      const connect = pool.connect.bind(pool) as () => Promise<object>
-      ;(pool as unknown as Wrappable).connect = async () => {
-        const client = await connect()
-        if (!wrapped.has(client)) {
-          wrapped.add(client)
-          wrap(client as Wrappable, 'query')
-        }
-        return client
-      }
-    },
-  }
-  return { instrument, statements }
 }
 
 /** Raw results, errors, transactions and the kit's raw-SQL readers, the same under the driver. */
@@ -459,6 +407,27 @@ export const describeDatabase = conformance(
       const next = open().db
       beginRequestMemo(next)
       expect(await isUnitOff(next, tenant.id, unit)).toBe(true)
+    })
+
+    it('an invocation reads the tenant status and flags once, inside its tenant scope too', async () => {
+      const { instrument, statements } = statementRecorder()
+      const invocation = open({ instrument }).db
+      beginRequestMemo(invocation)
+      const tenant = await createTestTenant(fixtures)
+      const reads = (table: string) =>
+        statements.filter(s => s.toLowerCase().includes(`from "${table}"`)).length
+      const [status, flags] = await Promise.all([
+        tenantStatusOf(invocation, tenant.id),
+        listFeatureFlagRows(invocation, tenant.id),
+        tenantStatusOf(invocation, tenant.id),
+      ])
+      expect(status).toMatchObject({ status: 'active', name: tenant.name })
+      expect(Array.isArray(flags)).toBe(true)
+      await withTenantScope(invocation, tenant.id, 'enforce', async tx => {
+        await tenantStatusOf(tx, tenant.id)
+        await listFeatureFlagRows(tx, tenant.id)
+      })
+      expect([reads('tenants'), reads('feature_flags')]).toEqual([1, 1])
     })
 
     it('the session resolver (one raw query, every request) reads its row', async () => {

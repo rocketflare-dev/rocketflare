@@ -92,6 +92,7 @@ import { tracerFor, withAgentTrace } from '@rocketflare/kit-core/observability/i
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import type { Telemetry } from '@rocketflare/kit-core/observability/telemetry'
 import { isUnitOff, unitsOff } from '@rocketflare/kit-core/org/internal/domain-switch'
+import { tenantStatusOf } from '@rocketflare/kit-core/org/internal/tenant-status'
 import { roleMatrixOf } from '@rocketflare/kit-core/permissions/internal/abilities'
 import { runRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
 import type { RoleMatrix } from '@rocketflare/kit-core/permissions/roles'
@@ -101,7 +102,6 @@ import {
   type Realtime,
   realtimeEvent,
 } from '@rocketflare/kit-core/realtime/internal/realtime'
-import { tenants } from '@rocketflare/kit-core/schema'
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
 import { and, asc, eq } from 'drizzle-orm'
 import { chainRunBudget, resolveBudgetChain } from '../../budgets/budgets'
@@ -529,10 +529,8 @@ export async function executeRun(
   let spawner: ReturnType<typeof createSpawn> | undefined
 
   try {
-    const tenant = await db.query.tenants.findFirst({
-      columns: { name: true, status: true },
-      where: eq(tenants.id, tenantId),
-    })
+    // The step's memo: the requester's grant below reads the same status without a statement.
+    const tenant = await tenantStatusOf(db, tenantId)
     // A run queued before its organisation was suspended settles cancelled here, before any
     // model call — a suspended organisation runs no agents.
     if (tenant?.status !== 'active') {

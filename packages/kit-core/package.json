@@ -123,6 +123,7 @@
     "./org/internal/tables/groups": "./src/org/internal/tables/groups.ts",
     "./org/internal/tables/tenant-users": "./src/org/internal/tables/tenant-users.ts",
     "./org/internal/tenant-creation": "./src/org/internal/tenant-creation.ts",
+    "./org/internal/tenant-status": "./src/org/internal/tenant-status.ts",
     "./org/invitation-admin": "./src/org/invitation-admin.ts",
     "./org/invitations": "./src/org/invitations.ts",
     "./org/members": "./src/org/members.ts",

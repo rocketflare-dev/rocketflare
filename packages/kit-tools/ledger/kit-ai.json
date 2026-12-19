@@ -399,6 +399,7 @@
     "kit-ai/./models/internal/resolve#findAgentModel": { "kind": "function", "tier": "kit-internal", "hash": "3000948e5c92", "refs": ["AgentModelRow","AiInferenceDatabase","PromptKey"] },
     "kit-ai/./models/internal/resolve#findChatConfigById": { "kind": "function", "tier": "kit-internal", "hash": "b403585f2af4", "refs": ["AiConfigRow","AiInferenceDatabase"] },
     "kit-ai/./models/internal/resolve#findDefaultConfig": { "kind": "function", "tier": "kit-internal", "hash": "a892277116ae", "refs": ["AiConfigRow","AiInferenceDatabase","AiScope"] },
+    "kit-ai/./models/internal/resolve#forgetAiResolution": { "kind": "function", "tier": "kit-internal", "hash": "b30b47e25106", "refs": [] },
     "kit-ai/./models/internal/resolve#overrideResolveChatForTests": { "kind": "function", "tier": "kit-internal", "hash": "acd6df20854f", "refs": ["ResolveChatOverride"] },
     "kit-ai/./models/internal/resolve#overrideResolveDecisionsForTests": { "kind": "function", "tier": "kit-internal", "hash": "86bddfd8c0ea", "refs": ["ResolveDecisionsOverride"] },
     "kit-ai/./models/internal/resolve#planChat": { "kind": "function", "tier": "kit-internal", "hash": "7b3de25c7910", "refs": ["AgentModelRow","AiConfigRow","AiInferenceDatabase","PromptKey"] },

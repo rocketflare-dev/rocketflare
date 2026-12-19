@@ -31,8 +31,9 @@ import {
   unitsOff,
 } from '../../org/internal/domain-settings'
 import { listUserGroups } from '../../org/internal/groups'
+import { tenantStatusOf } from '../../org/internal/tenant-status'
 import type { HostSlice } from '../../platform/host'
-import { tenants, tenantUsers, users } from '../../schema'
+import { tenantUsers, users } from '../../schema'
 import type { CoreUnit } from '../../units/units'
 import {
   type ActorVia,
@@ -109,25 +110,27 @@ async function memberGrant(
   domainRoles: DomainRoles
   domains: string[]
 } | null> {
-  const [row] = await db
-    .select({
-      role: tenantUsers.role,
-      isGlobalAdmin: users.isGlobalAdmin,
-      blockedAt: users.blockedAt,
-      status: tenants.status,
-    })
-    .from(tenantUsers)
-    .innerJoin(users, eq(users.id, tenantUsers.userId))
-    .innerJoin(tenants, eq(tenants.id, tenantUsers.tenantId))
-    .where(and(eq(tenantUsers.tenantId, tenantId), eq(tenantUsers.userId, userId)))
-    .limit(1)
-  if (!row || row.blockedAt || row.status === 'suspended') return null
-  const [flagRows, grants, settings, groups] = await Promise.all([
+  // Read together: the membership and the person's grants and groups live, the organisation's
+  // status, flags and unit settings through the invocation's memo (a job's consumer has already
+  // read the status for this message, a request's session query all three).
+  const [[row], tenant, flagRows, grants, settings, groups] = await Promise.all([
+    db
+      .select({
+        role: tenantUsers.role,
+        isGlobalAdmin: users.isGlobalAdmin,
+        blockedAt: users.blockedAt,
+      })
+      .from(tenantUsers)
+      .innerJoin(users, eq(users.id, tenantUsers.userId))
+      .where(and(eq(tenantUsers.tenantId, tenantId), eq(tenantUsers.userId, userId)))
+      .limit(1),
+    tenantStatusOf(db, tenantId),
     listFeatureFlagRows(db, tenantId),
     listUserDomainGrants(db, tenantId, userId),
     listDomainSettings(db, tenantId),
     listUserGroups(db, tenantId, userId),
   ])
+  if (!row || row.blockedAt || !tenant || tenant.status === 'suspended') return null
   const { units } = host
   const features = await resolveFeatures(cfg, host, flagRows, {
     tenantId,

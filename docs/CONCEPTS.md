@@ -449,23 +449,36 @@ suites on vitest 4, §9 — never part of the gate).
   `defaultAccess`, `enabled`). Settings → Domains shows both controls in each unit's view, and
   turning off a unit other units read from asks first and names them. With no rows every unit is
   open and on, and nothing changes.
-- **The switch is read once per request.** `isUnitOff` (every `definePublic` call, `requireUnitOn`,
-  `requireOn`, the identity seam) remembers its answer for the rest of the request under
-  `unit-off:<tenantId>:<unitId>` (`rememberForRequest`, kit-core `db/internal/request-memo.ts`), so
-  a list read that crosses many units' public functions pays one statement per unit, and parallel
-  callers share it. The memo is a `WeakMap` entry on the request's own database client, which
-  `databaseMiddleware` opens new for every request under both drivers and begins the memo on: it
-  ends with the request, and a client that began none (a job's, a cron's, a Workflow step's, a
-  script's, a test's shared handle, a plain `db.transaction`'s `tx`) reads every time. A rejected
-  read is not kept. `withTenantScope`'s transaction (`TENANT_SCOPE_MODE=enforce`) shares the
-  request's memo, and a scope that rolls back clears it. A write to the switch forgets the
-  organisation's switches (`setDomainSettings` on its client, `updateDomainSettingsAs` on the
-  request's after its transaction, committed or not), so the request that turns a unit off sees
-  it off. Another request's change is seen from the next request on, never mid-request.
-  `unitsOff` and `tenantsWithUnitOff` read every time: the first is called once where a request
-  calls it at all, and the second is cron work across organisations. A unit remembers its own
-  per-request facts the same way (`rememberForRequest` / `forgetForRequest`,
-  `@rocketflare/kit-sdk/db`), keyed `<unitId>:<tenantId>:…`.
+- **The switch is read once per invocation.** `isUnitOff` (every `definePublic` call,
+  `requireUnitOn`, `requireOn`, the identity seam), `unitsOff`, `unitPlacement` and
+  `listDomainSettings` read the organisation's `domain_settings` rows once per invocation through
+  the invocation cache (below), so a list read that crosses many units' public functions pays one
+  statement in all. A write to the settings forgets them (`setDomainSettings` on its client,
+  `updateDomainSettingsAs` on the request's after its transaction, committed or not), so the
+  request that turns a unit off sees it off; another invocation's change is seen from the next
+  invocation on. `tenantsWithUnitOff` reads every time: it is cron work across organisations.
+- **The invocation cache.** What every invocation reads about its organisation is read once per
+  invocation: the tenant's status and name (kit-core `org/internal/tenant-status.ts`), its unit
+  settings (above), its feature-flag rows and overrides (`listFeatureFlagRows`) and the AI
+  resolution's rows (kit-ai `models/internal/resolve.ts`: the default config per scope, a prompt
+  key's assignment, a pinned config; `planChat` reads the assignment and the default together).
+  The cache is a `WeakMap` entry on the invocation's own database client (kit-core
+  `db/internal/request-memo.ts`), begun by the platform's opener (`cloudflareDatabase`) on every
+  client it opens: a request, a queue message, a cron tick, an inbound email and each Workflow step
+  get their own, and it dies with the client; nothing is shared across invocations or isolates. A
+  client the opener did not open (a script's, a test's shared handle, a plain `db.transaction`'s
+  `tx`) reads every time; `withTenantScope`'s transaction shares its invocation's cache and clears
+  it on a rollback. Keys start with the tenant id (`<tenantId>:kit:<fact>`), parallel callers
+  share one in-flight read, and a rejected read is not kept. Every write to a cached fact forgets
+  it on the handle it was given: the suspension, the deletion, a rename and an IdP rename
+  (`forgetTenantStatus`), a flag override (the organisation's rows) and a platform flag save
+  (everything the invocation holds), an `ai_configs` save or delete and an `agent_models`
+  assignment or revert (`forgetAiResolution`). The signed-in request's one session query primes
+  the status, the flag rows and the settings it already read, and an API key's lookup primes the
+  status, so a request's routes and doors read none of them again. Memberships and roles, sessions,
+  budgets and spend and cancel requests are never cached. A unit remembers its own facts the same
+  way (`rememberForRequest` / `forgetForRequest`, `@rocketflare/kit-sdk/db`), keyed
+  `<tenantId>:<unitId>:…`.
 - **A unit's knowledge collection.** `documents.domain` (NOT NULL, default `core`) names the
   collection a document is in: `core` for the organisation's knowledge base (every upload), or a
   unit's id when the unit's own code ingested it with `ingestDocument(ctx, { domain: '<id>' })`
@@ -561,8 +574,13 @@ suites on vitest 4, §9 — never part of the gate).
   `admin-console-rules.test.ts`.
 - **Isolation = predicates + inert RLS (D1)** — §4, `docs/RLS.md`.
 
-**Known gaps:** a domain grant or settings change takes its audit writer as an argument (the audit
-record belongs to the agents layer, above the org services), so a rewritten
+**Known gaps:** the invocation cache lives as long as its invocation, so a long one keeps what it
+read: a Workflow step (up to its 10-minute timeout), a chat stream or a cron tick sees another
+invocation's suspension, unit switch, flag or AI change only at its next step, turn or tick (a
+run's cancel poll reads the tenant's status live, so a suspended organisation's run still stops
+between turns). A unit's own `rememberForRequest` key is not checked: one starting
+`<tenantId>:kit:` could collide with the kit's. A domain grant or settings change takes its audit writer as an
+argument (the audit record belongs to the agents layer, above the org services), so a rewritten
 `routes/domain-grants.ts` could hand in a writer that records nothing — the `manage Group` check
 and the transaction stay in the service; the same holds for the effects the org services take as
 arguments — `defer` (activity rows), `realtime` (nudges), `jobs` (invitation email, `tenant.purge`,

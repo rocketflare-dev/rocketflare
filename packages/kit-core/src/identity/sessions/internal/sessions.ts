@@ -65,6 +65,8 @@ export interface ResolvedMembership {
   tenantId: string
   role: MembershipRole
   tenant: { id: string; name: string; slug: string; status: TenantStatus }
+  /** When the organisation was last used (`touchTenantAccess`), so a fresh one is not touched. */
+  tenantLastAccessedAt: Date | null
   /** The groups this membership belongs to, in the ACTIVE tenant only. */
   groups: GroupRef[]
   /**
@@ -113,6 +115,7 @@ interface SessionRow {
   tenant_name: string | null
   tenant_slug: string | null
   tenant_status: TenantStatus | null
+  tenant_last_accessed_at: Date | string | null
   groups: GroupRef[] | string | null
   domain_grants: HeldDomainGrant[] | string | null
   domain_settings: StoredDomainSetting[] | string | null
@@ -157,6 +160,7 @@ export async function resolveSession(
       t.name                   AS tenant_name,
       t.slug                   AS tenant_slug,
       t.status                 AS tenant_status,
+      t.last_accessed_at       AS tenant_last_accessed_at,
       g.groups                 AS groups,
       dg.domain_grants         AS domain_grants,
       ds.domain_settings       AS domain_settings,
@@ -264,6 +268,7 @@ export async function resolveSession(
             slug: row.tenant_slug,
             status: row.tenant_status ?? 'active',
           },
+          tenantLastAccessedAt: asDateOrNull(row.tenant_last_accessed_at),
           groups: parseJsonArray(row.groups),
           domainGrants: parseJsonArray(row.domain_grants),
           domainSettings: parseJsonArray(row.domain_settings),
@@ -281,6 +286,19 @@ export async function resolveSession(
     flagRows: parseJsonArray(row.flag_rows),
     accessRequestStatus: row.access_request_status,
   }
+}
+
+/** How often a session or an organisation records its use: at most once an hour. */
+export const TOUCH_INTERVAL_MS = 60 * 60 * 1000
+
+/**
+ * Whether a use last recorded at `last` is due to be recorded again. The auth middleware asks it
+ * before it sends `touchSession` / `touchTenantAccess`, so a request inside the hour sends no
+ * statement at all; the SQL keeps its own throttle as the backstop (another isolate's clock, a
+ * race between two requests).
+ */
+export function touchDue(last: Date | null, now: number = Date.now()): boolean {
+  return last === null || now - last.getTime() >= TOUCH_INTERVAL_MS
 }
 
 /**

@@ -26,7 +26,6 @@ import type {
 import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
 import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
 import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
-import { and, eq } from 'drizzle-orm'
 import type { KitDatabase } from '../../db/client'
 import { asAppDatabase } from '../../db/client'
 import type { Logger } from '../../observability/logger'
@@ -41,7 +40,7 @@ import {
 import type { Platform } from '../../platform/types'
 import { domainSettings } from '../../schema'
 import { type CoreUnit, isGovernedUnit } from '../../units/units'
-import { forgetUnitSwitches } from './domain-switch'
+import { forgetUnitSwitches, storedDomainSettings } from './domain-switch'
 import { bumpPublicSiteSwitch } from './public-site-switch'
 
 export {
@@ -49,6 +48,7 @@ export {
   definePublic,
   forgetUnitSwitches,
   isUnitOff,
+  primeDomainSettings,
   publicUnitOf,
   requireUnitOn,
   tenantsWithUnitOff,
@@ -65,19 +65,12 @@ export function unitAccessDefaults(units: readonly CoreUnit[]): UnitAccessDefaul
     .map(unit => ({ id: unit.id, ...(unit.access && { access: unit.access }) }))
 }
 
-/** One organisation's stored rows. Empty for an organisation that never changed one. */
+/** One organisation's stored rows, read once per invocation. Empty for one that never changed one. */
 export async function listDomainSettings(
   db: KitDatabase,
   tenantId: string
 ): Promise<StoredDomainSetting[]> {
-  return db
-    .select({
-      domain: domainSettings.domain,
-      access: domainSettings.access,
-      enabled: domainSettings.enabled,
-    })
-    .from(domainSettings)
-    .where(eq(domainSettings.tenantId, tenantId))
+  return storedDomainSettings(db, tenantId)
 }
 
 /** `auth.domains` and the units the person holds a grant in, for one membership. */
@@ -104,12 +97,10 @@ export async function unitPlacement(
   unitId: string
 ): Promise<{ enabled: boolean; visibility: RowVisibility }> {
   if (unitId === CORE_UNIT_ID) return { enabled: true, visibility: 'tenant' }
-  const [row] = await db
-    .select({ access: domainSettings.access, enabled: domainSettings.enabled })
-    .from(domainSettings)
-    .where(and(eq(domainSettings.tenantId, tenantId), eq(domainSettings.domain, unitId)))
+  // The organisation's rows, read once per invocation (`storedDomainSettings`).
+  const row = (await storedDomainSettings(db, tenantId)).find(s => s.domain === unitId)
   const unit = unitAccessDefaults(units).find(u => u.id === unitId) ?? { id: unitId }
-  const mode = accessModeOf(unit, row ? { domain: unitId, ...row } : undefined)
+  const mode = accessModeOf(unit, row)
   return { enabled: row?.enabled !== false, visibility: mode }
 }
 

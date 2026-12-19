@@ -1,6 +1,7 @@
 ---
 paths:
   - apps/web/src/api/**
+  - apps/web/src/*/server/**
   - apps/web/src/worker.ts
   - apps/web/src/config.ts
   - packages/kit-core/src/**
@@ -207,6 +208,19 @@ Response is returned, and there is no `defer` after it. **Never `streamSSE`.**
 - Side effects that can outlive the response (email, activity, tracing flush, DO nudge, `sql.end()`)
   go through `c.executionCtx.waitUntil` — `defer()` from `withAuth` in a route — never awaited
   inline and never dropped. Concurrency is a DB claim row, never a `Map`
+
+## Reads in an invocation
+
+- **A fact every invocation reads goes through the invocation cache** (tenant status, unit
+  settings, feature flags, the AI resolution): kit code reads it through kit-core's
+  `db/internal/request-memo.ts`, a domain or a plugin through `rememberForRequest` /
+  `forgetForRequest` from `@rocketflare/kit-sdk/db`. The key starts with the tenant id, every write
+  to the fact forgets it, and it is never a module-level `Map` (`docs/CONCEPTS.md` §1, "The
+  invocation cache"; `org/internal/tenant-status.ts` is the shape).
+- **Reads that do not depend on each other start together** (`Promise.all`), above all before a
+  model call, in a step's prelude and in middleware, and are judged in their gates' order after
+  (`enqueueRun` in kit-agents' `runs/internal/runs.ts`).
+- **No query per row in a loop**: group the ids and read each table once with `IN (…)`.
 
 ## Realtime, AI, services and config
 

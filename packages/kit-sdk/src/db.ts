@@ -37,13 +37,14 @@ export { affected, isUniqueViolation, pgErrorCode, rows } from '@rocketflare/kit
  */
 export { containsPattern, escapeLike, prefixPattern } from '@rocketflare/kit-core/db/internal/like'
 /**
- * A fact remembered for the rest of ONE request: `rememberForRequest(ctx.db, key, load)` runs
- * `load()` once per request and key, and parallel callers share the one in-flight load. The memo
- * lives on the request's own database client, so nothing outlives the request; on any other
- * client (a job's, a cron's, a hook's, a plain transaction's `tx`) `load()` runs every time. A
- * rejected load is not kept. Name everything the value depends on in the key, the tenant first and
- * your unit's id as a prefix (`<unitId>:<tenantId>:…`), and after a write that changes what a key
- * remembers call `forgetForRequest(ctx.db, prefix)`. The kit's kill switch is read this way.
+ * A fact remembered for the rest of ONE invocation (a request, a queue message, a cron tick, a
+ * Workflow step): `rememberForRequest(ctx.db, key, load)` runs `load()` once per invocation and
+ * key, and parallel callers share the one in-flight load. The cache lives on the invocation's own
+ * database client, so nothing outlives it; on any other client (a script's, a plain transaction's
+ * `tx`) `load()` runs every time. A rejected load is not kept. The key starts with the tenant id,
+ * then your unit's id (`<tenantId>:<unitId>:…`), and names everything else the value depends on;
+ * after a write that changes what a key remembers call `forgetForRequest(ctx.db, prefix)`. The
+ * kit's own facts (the tenant's status, unit settings, flags, the AI resolution) are read this way.
  */
 export {
   forgetForRequest,

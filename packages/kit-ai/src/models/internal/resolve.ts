@@ -35,6 +35,11 @@ import type { DecisionMethod } from '@rocketflare/kit-contracts/ai/internal/deci
 import { priceFor } from '@rocketflare/kit-contracts/ai/pricing'
 import type { PromptKey } from '@rocketflare/kit-contracts/ai/prompts'
 import {
+  forgetForRequest,
+  invocationKey,
+  rememberForRequest,
+} from '@rocketflare/kit-core/db/internal/request-memo'
+import {
   decrypt,
   requireEncryptionKey,
 } from '@rocketflare/kit-core/identity/providers/internal/oauth-encryption'
@@ -177,19 +182,33 @@ export function unpricedUnderCap(
   )
 }
 
+/**
+ * The invocation-memo key of one of the organisation's AI rows (`ai_configs`, `agent_models`).
+ * Every read below is remembered for the invocation (`db/internal/request-memo.ts` in kit-core),
+ * and every write to either table forgets the organisation's (`forgetAiResolution`).
+ */
+const aiKey = (tenantId: string, fact: string) => invocationKey(tenantId, `ai:${fact}`)
+
+/** Forget what this invocation remembered of the organisation's AI rows: every save and delete. */
+export function forgetAiResolution(db: object, tenantId: string): void {
+  forgetForRequest(db, aiKey(tenantId, ''))
+}
+
 /** The tenant's default row for a scope (the partial unique index guarantees at most one). */
 export async function findDefaultConfig(
   db: AiInferenceDatabase,
   tenantId: string,
   scope: AiScope
 ): Promise<AiConfigRow | undefined> {
-  return db.query.aiConfigs.findFirst({
-    where: and(
-      eq(aiConfigs.tenantId, tenantId),
-      eq(aiConfigs.scope, scope),
-      eq(aiConfigs.isDefault, true)
-    ),
-  })
+  return rememberForRequest(db, aiKey(tenantId, `default:${scope}`), () =>
+    db.query.aiConfigs.findFirst({
+      where: and(
+        eq(aiConfigs.tenantId, tenantId),
+        eq(aiConfigs.scope, scope),
+        eq(aiConfigs.isDefault, true)
+      ),
+    })
+  )
 }
 
 /** The `agent_models` assignment for a prompt key, or null (= tenant default). */
@@ -198,10 +217,12 @@ export async function findAgentModel(
   tenantId: string,
   promptKey: PromptKey
 ): Promise<AgentModelRow | null> {
-  const row = await db.query.agentModels.findFirst({
-    where: and(eq(agentModels.tenantId, tenantId), eq(agentModels.promptKey, promptKey)),
+  return rememberForRequest(db, aiKey(tenantId, `agent-model:${promptKey}`), async () => {
+    const row = await db.query.agentModels.findFirst({
+      where: and(eq(agentModels.tenantId, tenantId), eq(agentModels.promptKey, promptKey)),
+    })
+    return row ?? null
   })
-  return row ?? null
 }
 
 /** A tenant's chat config by id — tenant-scoped so a foreign id reads as "not found". */
@@ -210,26 +231,36 @@ export async function findChatConfigById(
   tenantId: string,
   id: string
 ): Promise<AiConfigRow | undefined> {
-  return db.query.aiConfigs.findFirst({
-    where: and(eq(aiConfigs.tenantId, tenantId), eq(aiConfigs.id, id), eq(aiConfigs.scope, 'chat')),
-  })
+  return rememberForRequest(db, aiKey(tenantId, `config:${id}`), () =>
+    db.query.aiConfigs.findFirst({
+      where: and(
+        eq(aiConfigs.tenantId, tenantId),
+        eq(aiConfigs.id, id),
+        eq(aiConfigs.scope, 'chat')
+      ),
+    })
+  )
 }
 
 /**
  * What `resolveChat` will use for a prompt key, BEFORE building a client: the assignment (if any),
  * the config row it lands on (tenant default when the assignment names none) and the model.
  * `config: undefined` means the platform key is next in line. Shared by `resolveChat` and the
- * agent-models settings list so the two can never disagree.
+ * agent-models settings list so the two can never disagree. The assignment and the default are
+ * read together; a pinned config is the one read after them.
  */
 export async function planChat(
   db: AiInferenceDatabase,
   tenantId: string,
   promptKey?: PromptKey
 ): Promise<{ assignment: AgentModelRow | null; config: AiConfigRow | undefined; model?: string }> {
-  const assignment = promptKey ? await findAgentModel(db, tenantId, promptKey) : null
+  const [assignment, defaultConfig] = await Promise.all([
+    promptKey ? findAgentModel(db, tenantId, promptKey) : null,
+    findDefaultConfig(db, tenantId, 'chat'),
+  ])
   const config = assignment?.aiConfigId
     ? await findChatConfigById(db, tenantId, assignment.aiConfigId)
-    : await findDefaultConfig(db, tenantId, 'chat')
+    : defaultConfig
   return { assignment, config, model: assignment?.model ?? undefined }
 }
 

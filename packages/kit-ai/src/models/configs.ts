@@ -48,7 +48,7 @@ import { and, eq, ne } from 'drizzle-orm'
 import { type AiConfig as KitAiConfig, platformChatModel } from '../config'
 import { testConfig } from './connection-test'
 import type { AiInferenceDatabase } from './internal/database'
-import { readiness, resolveEmbeddingsModel } from './internal/resolve'
+import { forgetAiResolution, readiness, resolveEmbeddingsModel } from './internal/resolve'
 import { PROVIDERS, providerInfo, providerSupportsScope } from './providers'
 import { type AiConfigRow, aiConfigs } from './tables/ai-configs'
 
@@ -371,6 +371,8 @@ export async function saveAiConfig(
     }
     return { saved: row, existing }
   })
+  // A plain transaction does not share the invocation's memo: forget on `db` once it committed.
+  forgetAiResolution(db, tenantId)
   // After the commit: a re-embed job must never see the old default.
   if (body.scope === 'embeddings') {
     await embeddingsModelChanged(deps.units, {
@@ -423,6 +425,7 @@ export async function deleteAiConfig(
     .delete(aiConfigs)
     .where(and(eq(aiConfigs.id, id), eq(aiConfigs.tenantId, tenantId)))
     .returning()
+  forgetAiResolution(db, tenantId)
   if (!row) throw new NotFoundError('AI config not found')
   if (row.scope === 'embeddings') {
     await embeddingsModelChanged(deps.units, {

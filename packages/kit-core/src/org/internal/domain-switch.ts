@@ -10,27 +10,59 @@ import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
 import { and, eq, type SQL } from 'drizzle-orm'
 import type { Database, KitDatabase } from '../../db/client'
-import { forgetForRequest, rememberForRequest } from '../../db/internal/request-memo'
+import {
+  forgetForRequest,
+  invocationKey,
+  primeForRequest,
+  rememberForRequest,
+} from '../../db/internal/request-memo'
 import { NotFoundError } from '../../http/errors'
+import type { StoredDomainSetting } from '../../permissions/internal/domains'
 import { domainSettings } from '../tables/domain-settings'
 
-/** The units turned off for this organisation (installed or not). */
+/** The units turned off for this organisation (installed or not), from its rows read once. */
 export async function unitsOff(db: KitDatabase, tenantId: string): Promise<Set<string>> {
-  const rows = await db
-    .select({ domain: domainSettings.domain })
-    .from(domainSettings)
-    .where(and(eq(domainSettings.tenantId, tenantId), eq(domainSettings.enabled, false)))
-  return new Set(rows.map(r => r.domain))
+  const rows = await storedDomainSettings(db, tenantId)
+  return new Set(rows.filter(r => r.enabled === false).map(r => r.domain))
 }
 
-/** The request-memo key of one unit's switch in one organisation (`db/internal/request-memo.ts`). */
-const switchKey = (tenantId: string, unitId = '') => `unit-off:${tenantId}:${unitId}`
+/** The invocation-memo key of the organisation's unit settings (`db/internal/request-memo.ts`). */
+const settingsKey = (tenantId: string) => invocationKey(tenantId, 'domain-settings')
 
 /**
- * Whether `unitId` is turned off for this organisation. `core` never is. Read once per request
- * and unit: on the request's client (and `withTenantScope`'s transaction on it) the answer is
- * remembered until the request ends or the switch is written (`forgetUnitSwitches`); on any other
- * client it is read every time.
+ * One organisation's stored `domain_settings` rows (empty for one that never changed a unit), read
+ * once per invocation: on the invocation's client (and `withTenantScope`'s transaction on it) the
+ * rows are remembered until it ends or a setting is written (`forgetUnitSwitches`); on any other
+ * client they are read every time. `listDomainSettings` and `isUnitOff` both read them here.
+ */
+export function storedDomainSettings(
+  db: KitDatabase,
+  tenantId: string
+): Promise<StoredDomainSetting[]> {
+  return rememberForRequest(db, settingsKey(tenantId), () =>
+    db
+      .select({
+        domain: domainSettings.domain,
+        access: domainSettings.access,
+        enabled: domainSettings.enabled,
+      })
+      .from(domainSettings)
+      .where(eq(domainSettings.tenantId, tenantId))
+  )
+}
+
+/** The rows a wider read already answered (the session's one query). */
+export function primeDomainSettings(
+  db: object,
+  tenantId: string,
+  rows: readonly StoredDomainSetting[]
+): void {
+  primeForRequest(db, settingsKey(tenantId), rows)
+}
+
+/**
+ * Whether `unitId` is turned off for this organisation. `core` never is. The organisation's rows
+ * are read once per invocation (`storedDomainSettings`).
  */
 export async function isUnitOff(
   db: KitDatabase,
@@ -38,18 +70,13 @@ export async function isUnitOff(
   unitId: string
 ): Promise<boolean> {
   if (unitId === CORE_UNIT_ID) return false
-  return rememberForRequest(db, switchKey(tenantId, unitId), async () => {
-    const [row] = await db
-      .select({ enabled: domainSettings.enabled })
-      .from(domainSettings)
-      .where(and(eq(domainSettings.tenantId, tenantId), eq(domainSettings.domain, unitId)))
-    return row?.enabled === false
-  })
+  const settings = await storedDomainSettings(db, tenantId)
+  return settings.some(s => s.domain === unitId && s.enabled === false)
 }
 
-/** Forget what this request remembered of the organisation's switches: called by every write. */
+/** Forget what this invocation remembered of the organisation's unit settings: every write calls it. */
 export function forgetUnitSwitches(db: object, tenantId: string): void {
-  forgetForRequest(db, switchKey(tenantId))
+  forgetForRequest(db, settingsKey(tenantId))
 }
 
 /** The organisations where `unitId` is turned off — what a unit's cron task skips. */

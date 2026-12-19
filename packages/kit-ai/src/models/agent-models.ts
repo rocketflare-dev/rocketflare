@@ -33,6 +33,7 @@ import type { AiInferenceDatabase } from './internal/database'
 import {
   findChatConfigById,
   findDefaultConfig,
+  forgetAiResolution,
   planChat,
   platformChat,
   unpricedUnderCap,
@@ -139,6 +140,7 @@ export async function assignAgentModelAs(
       set: { aiConfigId, model, updatedAt: new Date() },
     })
     .returning()
+  forgetAiResolution(db, tenantId)
   if (!row) throw new Error('agent_models: upsert returned no row')
   defer(() =>
     recordActivityAs(
@@ -169,6 +171,7 @@ export async function revertAgentModelAs(
     .delete(agentModels)
     .where(and(eq(agentModels.tenantId, tenantId), eq(agentModels.promptKey, promptKey)))
     .returning({ promptKey: agentModels.promptKey })
+  forgetAiResolution(db, tenantId)
   if (deleted.length > 0) {
     defer(() =>
       recordActivityAs(

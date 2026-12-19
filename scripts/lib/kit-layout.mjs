@@ -453,6 +453,8 @@ export const LAYOUT = Object.freeze({
         'the SQL supplement declaration, public: every unit declares its own with it and the migrator reads them from the composed schema',
       'db/internal/request-memo.ts':
         "facts remembered for one request on its own database client (#462), kit-internal: the database middleware begins it, the kill switch reads through it, and kit-sdk's `db` publishes remember and forget",
+      'org/internal/tenant-status.ts':
+        "an organisation's status and name read once per invocation through the invocation memo, kit-internal: the job consumer, the agent runs and the member grant read it",
       'http/middleware/response-headers.ts':
         "the app's and the units' own response headers, public: the app's `api/index.ts` mounts it, refusing a name the kit owns",
       'observability/telemetry.ts':
@@ -1412,6 +1414,8 @@ export const LAYOUT = Object.freeze({
         'the units the app under test composes, read from the list it hands the test kit: what an app test and a conformance suite ask before asserting over a unit',
       'fixtures/sse.ts':
         'the fake event-stream answers the chat tests read, the app’s and kit-ui’s alike: a fixture, where it was an app test helper',
+      'fixtures/statements.ts':
+        'every statement a database handle sends, as text: how a test counts what one invocation reads, out of the database conformance suite',
       'fixtures/upload-routes.ts':
         'the direct-upload route table the upload screens’ tests stub, the app’s and kit-ui’s alike: a fixture, where it was an app test helper',
       'fixtures/theme.ts':

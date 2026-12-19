@@ -292,6 +292,8 @@
     "kit-testkit/./fixtures/sse#hangingSseResponse": { "kind": "function", "tier": "public", "hash": "e5219a0c58dd", "refs": ["KitAguiEvent"] },
     "kit-testkit/./fixtures/sse#sseResponse": { "kind": "function", "tier": "public", "hash": "a963ef278ed1", "refs": ["KitAguiEvent"] },
     "kit-testkit/./fixtures/sse#streamResponse": { "kind": "function", "tier": "public", "hash": "9c7b45bf3b1d", "refs": [] },
+    "kit-testkit/./fixtures/statements#statementRecorder": { "kind": "function", "tier": "public", "hash": "935470b977dc", "refs": ["DatabaseInstrumentation"] },
+    "kit-testkit/./fixtures/statements#statementsOn": { "kind": "function", "tier": "public", "hash": "b73a4ff147a8", "refs": [] },
     "kit-testkit/./fixtures/test-app#TestAppOptions": { "kind": "interface", "tier": "public", "hash": "b0a570d70eae", "refs": [] },
     "kit-testkit/./fixtures/test-app#UiHarness": { "kind": "interface", "tier": "public", "hash": "ef9c2fdd88ca", "refs": ["ProviderOptions","RegisteredRole","SessionResponse"] },
     "kit-testkit/./fixtures/test-app#loadTestApp": { "kind": "function", "tier": "public", "hash": "da979da81aeb", "refs": ["AppEnv","CoreHost","EnvHost","KitChecks","KitUi","PlatformImplementations","RegisteredSchema","UiHarness"] },

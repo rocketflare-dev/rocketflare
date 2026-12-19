@@ -67,6 +67,9 @@ Paths below are under `apps/web/src/`; the reference plugin's engine is
   `docs/CONCEPTS.md` §16 has the rules.
   One page that embeds something adds its own sources with `PUBLIC_SITE_PAGE_CSP_HEADER` (JSON,
   `PublicSiteCsp`); the middleware applies it on hits and misses and strips it.
+- **A fact its code reads on every invocation** goes through `rememberForRequest`, keyed
+  `<tenantId>:<id>:…` and forgotten by its writes; reads that do not depend on each other start
+  together; no query per row: `.claude/rules/kit/api.md`, "Reads in an invocation".
 - **Its server code is in every isolate's startup** (whatever its slots reach statically): a
   library one route or job uses is loaded with `import()` there, nothing heavy runs at module
   scope, and a mount whose routes pull heavy code is given as a loader
