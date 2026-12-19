@@ -17,6 +17,8 @@ import {
   type AiProvider,
   type AiScope,
   defaultModelFor,
+  type ModelNotice,
+  modelNotice as noticeFor,
   type ProviderPreset,
   presetsFor,
   sameAiEndpoint,
@@ -106,6 +108,13 @@ export function useAiConfigForm({
     model && suggestions.length > 0 && !suggestions.includes(model)
       ? [...suggestions, model]
       : suggestions
+  // What to say about the model: a vendor retirement whatever was typed; "no longer offered" only
+  // for the config's own stored model, never for an id someone has just typed under "Other".
+  const found = noticeFor(provider, model.trim(), suggestions)
+  const storedModel =
+    editing !== null && editing.provider === provider && editing.model === model.trim()
+  const modelNotice: ModelNotice | null =
+    found?.kind === 'not_offered' && !storedModel ? null : found
 
   /** Pick a listed model, or switch the field to free text (`modelsFixed` providers have neither). */
   const chooseModel = (next: string) => {
@@ -232,6 +241,7 @@ export function useAiConfigForm({
     offersThinking,
     takesBudget,
     options,
+    modelNotice,
     fields: {
       provider,
       label,

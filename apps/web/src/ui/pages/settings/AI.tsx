@@ -12,6 +12,9 @@ import {
   type AiConfig,
   type AiScope,
   type AiScopeReadiness,
+  type ModelNotice,
+  modelNotice,
+  modelNoticeText,
   shortModelName,
   type TestAiConfigResponse,
 } from '@rocketflare/kit-contracts/ai/config'
@@ -310,6 +313,11 @@ function ScopeSection({
                   key={row.id}
                   row={row}
                   providerName={providerName(row.provider)}
+                  notice={modelNotice(
+                    row.provider,
+                    row.model,
+                    providers.find(p => p.id === row.provider)?.suggestedModels?.[scope] ?? []
+                  )}
                   canManage={canManage}
                   verdict={verdicts[row.id]}
                   testing={testingId === row.id}
@@ -348,6 +356,7 @@ function ScopeSection({
 function RowGroup({
   row,
   providerName,
+  notice,
   canManage,
   verdict,
   testing,
@@ -359,6 +368,8 @@ function RowGroup({
 }: {
   row: AiConfig
   providerName: string
+  /** A vendor retirement or a model the picker no longer lists (`modelNotice`). */
+  notice: ModelNotice | null
   canManage: boolean
   verdict?: TestAiConfigResponse
   testing: boolean
@@ -377,6 +388,24 @@ function RowGroup({
           {shortModelName(row.model)}
           {row.thinking.enabled && (
             <span className="badge badge-ghost badge-sm ml-1.5 font-sans">thinking</span>
+          )}
+          {notice && (
+            <span
+              className={`badge badge-sm ml-1.5 font-sans ${
+                notice.kind === 'retired'
+                  ? 'badge-error'
+                  : notice.kind === 'retiring'
+                    ? 'badge-warning'
+                    : 'badge-ghost'
+              }`}
+              title={modelNoticeText(notice)}
+            >
+              {notice.kind === 'retired'
+                ? 'retired'
+                : notice.kind === 'retiring'
+                  ? `retires ${notice.retires}`
+                  : 'not offered'}
+            </span>
           )}
         </td>
         <td>

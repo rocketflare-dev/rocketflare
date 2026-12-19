@@ -28,6 +28,7 @@ Read the data and its "checked" dates:
 |---|---|
 | Per-model request rules, `MODEL_TRAITS_CHECKED` | `packages/kit-contracts/src/ai/internal/models.ts` |
 | Prices, `PRICES_UPDATED` | `packages/kit-contracts/src/ai/pricing.ts` |
+| Vendor retirements, `MODEL_RETIREMENTS` (Settings → AI warns from it) | `packages/kit-contracts/src/ai/config.ts` |
 | `DEFAULT_MODELS`, `PROVIDER_PRESETS` (Fireworks, Moonshot, OpenRouter, rerankers) | `packages/kit-contracts/src/ai/config.ts` |
 | Pickers, `WORKERS_AI_TOOL_CHOICE_MODELS`, `WORKERS_AI_PICKER_MODELS` | `packages/kit-ai/src/models/providers.ts` |
 | Gemini ids the smoke proves | `GEMINI_CHAT_MODELS` in `scripts/models-smoke.ts` |
@@ -71,7 +72,9 @@ model refuses (an effort it lacks, `temperature`, a thinking mode). Fix the rule
 
 ## 4. Update
 
-Edit the data; bump `MODEL_TRAITS_CHECKED` and `PRICES_UPDATED` to today. Add a test case to
+Edit the data; bump `MODEL_TRAITS_CHECKED` and `PRICES_UPDATED` to today. Every model a vendor
+has announced a retirement date for goes in `MODEL_RETIREMENTS` with the vendor's replacement, so a
+tenant still on it sees "retires <date>" in Settings → AI before it breaks; a retired entry stays. Add a test case to
 `packages/kit-contracts/tests/config/model-traits.test.ts` or `pricing.test.ts` only for a NEW rule
 (a new effort floor, a new family), never one per model. A kit-only UI test that pins a preset's
 default model (`apps/web/tests/kit-only/ui/ai-settings.test.tsx`, `ai-config-form.test.tsx`)

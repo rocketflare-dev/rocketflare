@@ -365,7 +365,7 @@
     "kit-ui/./hooks/useAiConfig#useUpsertAiConfig": { "kind": "function", "tier": "public", "hash": "208f38ed6bc7", "refs": ["AiProvider","AiScope"] },
     "kit-ui/./hooks/useAiConfigForm#AiConfigFormInput": { "kind": "interface", "tier": "public", "hash": "75f66b401408", "refs": ["AiConfig","AiProviderInfo","AiScope"] },
     "kit-ui/./hooks/useAiConfigForm#OTHER_MODEL": { "kind": "const", "tier": "public", "hash": "0a3a844b8809", "refs": [] },
-    "kit-ui/./hooks/useAiConfigForm#useAiConfigForm": { "kind": "function", "tier": "public", "hash": "6b631d4c59fe", "refs": ["AiConfigFormInput","AiProvider","AiScope","ModelTraits","ProviderPreset"] },
+    "kit-ui/./hooks/useAiConfigForm#useAiConfigForm": { "kind": "function", "tier": "public", "hash": "2506d5124490", "refs": ["AiConfigFormInput","AiProvider","AiScope","ModelTraits","ProviderPreset"] },
     "kit-ui/./hooks/useAiUsage#USAGE_RANGE_PRESETS": { "kind": "const", "tier": "public", "hash": "bc1c1a5c4137", "refs": [] },
     "kit-ui/./hooks/useAiUsage#UsageRangeDays": { "kind": "type", "tier": "public", "hash": "fc179eab0c66", "refs": ["USAGE_RANGE_PRESETS"] },
     "kit-ui/./hooks/useAiUsage#formatCost": { "kind": "function", "tier": "public", "hash": "e4dbe1492e6e", "refs": [] },
