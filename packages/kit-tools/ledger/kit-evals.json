@@ -23,7 +23,7 @@
     "kit-evals/.#EVAL_JUDGE_PROVIDER": { "kind": "const", "tier": "public", "hash": "09c3ad134f9d", "refs": ["EvalProvider","EvalProviderName"] },
     "kit-evals/.#EVAL_MODEL": { "kind": "const", "tier": "public", "hash": "636173d01184", "refs": [] },
     "kit-evals/.#EVAL_PROVIDER": { "kind": "const", "tier": "public", "hash": "09c3ad134f9d", "refs": ["EvalProvider","EvalProviderName"] },
-    "kit-evals/.#EVAL_PROVIDERS": { "kind": "const", "tier": "public", "hash": "5cc42bad3353", "refs": [] },
+    "kit-evals/.#EVAL_PROVIDERS": { "kind": "const", "tier": "public", "hash": "c776ef473774", "refs": [] },
     "kit-evals/.#EntityIndex": { "kind": "type", "tier": "public", "hash": "b961b6c4285f", "refs": [] },
     "kit-evals/.#EvalJudge": { "kind": "type", "tier": "public", "hash": "f1ba684bc6ae", "refs": ["EvalCase"] },
     "kit-evals/.#EvalProviderName": { "kind": "type", "tier": "public", "hash": "b0b01722007b", "refs": ["EVAL_PROVIDERS"] },

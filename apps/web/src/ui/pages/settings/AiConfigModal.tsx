@@ -10,6 +10,7 @@ import {
   type AiConfig,
   type AiProvider,
   type AiScope,
+  modelNoticeText,
   type TestAiConfigResponse,
   THINKING_ANSWER_HEADROOM,
   THINKING_MAX_BUDGET,
@@ -87,6 +88,7 @@ function AiConfigForm({
     offersThinking,
     takesBudget,
     options,
+    modelNotice,
     fields,
     chooseModel,
     changeProvider,
@@ -292,6 +294,19 @@ function AiConfigForm({
           {defaultModel && (
             <p className="text-xs text-muted mt-1">
               Default for this provider: <span className="font-mono">{defaultModel}</span>
+            </p>
+          )}
+          {modelNotice && (
+            <p
+              className={`text-xs mt-1 ${
+                modelNotice.kind === 'retired'
+                  ? 'text-error'
+                  : modelNotice.kind === 'retiring'
+                    ? 'text-warning'
+                    : 'text-muted'
+              }`}
+            >
+              {modelNoticeText(modelNotice)}
             </p>
           )}
           <FieldError message={err('model')} />

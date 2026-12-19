@@ -1967,6 +1967,14 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   calls, GLM's own `<tool_call>…<arg_key>` markup passed through unparsed, schema-flattening retry —
   are in `packages/kit-ai/src/models/README.md`. The floor model was chosen
   because it can run the *agents*. Defaults: `claude-haiku-5-5`, `gpt-6-luna`.
+  Gemini is `openai_compatible` on Google's endpoint; a tool call's `extra_content` (Gemini's thought
+  signature) rides the transcript as an opaque `reasoning` block and goes back with the call.
+- **Pickers are frontier-class, and never validation.** Each provider's picker lists frontier-class
+  models only; a stored config naming one that left the list keeps working, stays priced and
+  selectable. Settings → AI marks it on the config's row and in the form (`modelNotice` in
+  `@rocketflare/kit-contracts/ai/config`): "not offered", or, from the vendor retirements in
+  `MODEL_RETIREMENTS`, "retires <date>" before the vendor's date and "retired" after it (calls then
+  fail), with the vendor's replacement.
 - **The request body is per MODEL, not per provider** (`shared/src/ai/models.ts`). Claude 4.5 and
   earlier take a thinking budget. 4.6+ take `adaptive`. "Off" is `disabled`, Sonnet 5.5's
   `between_tools`, or no field on models that always think (Opus 5.5, Fable). The Claude API takes

@@ -38,7 +38,7 @@ export const EVAL_PROVIDERS = {
     config: {
       provider: 'anthropic_compatible',
       baseUrl: fireworks?.baseUrl ?? 'https://api.fireworks.ai/inference',
-      defaultModel: fireworks?.defaultModel ?? 'accounts/fireworks/models/gpt-oss-120b',
+      defaultModel: fireworks?.defaultModel ?? 'accounts/fireworks/models/kimi-k3',
     },
   },
   openai: {
@@ -55,7 +55,7 @@ export const EVAL_PROVIDERS = {
     config: {
       provider: 'openai_compatible',
       baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
-      defaultModel: 'gemini-2.5-flash',
+      defaultModel: 'gemini-helium',
     },
   },
 } as const satisfies Record<string, EvalProvider>

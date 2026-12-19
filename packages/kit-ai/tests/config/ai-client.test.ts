@@ -75,6 +75,63 @@ const openAiChunk = (delta: Record<string, unknown>, extra: Record<string, unkno
   `data: ${JSON.stringify({ id: 'x', model: 'fake-1', choices: [{ index: 0, delta, finish_reason: null }], ...extra })}\n\n`
 
 describe('OpenAI-compatible chat client', () => {
+  it("sends a tool call's extra_content (Gemini's thought signature) back on the next turn", async () => {
+    const signature = { google: { thought_signature: 'sig-1' } }
+    const { fetch, calls } = fakeFetch(() =>
+      sseResponse([
+        openAiChunk({
+          tool_calls: [
+            {
+              index: 0,
+              id: 'call_1',
+              type: 'function',
+              function: { name: 'search', arguments: '{}' },
+              extra_content: signature,
+            },
+          ],
+        }),
+        'data: [DONE]\n\n',
+      ])
+    )
+    const client = createChatClient({
+      provider: 'openai_compatible',
+      apiKey: 'k',
+      baseUrl: 'http://mock/v1',
+      fetch,
+    })
+    const params = {
+      model: 'gemini-helium',
+      maxTokens: 50,
+      messages: [{ role: 'user' as const, content: 'hi' }],
+      tools: [{ name: 'search', description: 'd', inputSchema: { type: 'object' } }],
+    }
+    const end = (await collect(client.stream(params))).at(-1)
+    const content = end?.type === 'end' ? end.result.content : []
+    await collect(
+      client.stream({
+        ...params,
+        messages: [
+          ...params.messages,
+          { role: 'assistant', content },
+          {
+            role: 'user',
+            content: [{ type: 'tool_result', toolUseId: 'call_1', content: 'ok' }],
+          },
+        ],
+      })
+    )
+    const sent = calls[1]?.body.messages as Array<Record<string, unknown>> | undefined
+    const assistant = sent?.[1]
+    expect(assistant?.tool_calls).toEqual([
+      {
+        id: 'call_1',
+        type: 'function',
+        function: { name: 'search', arguments: '{}' },
+        extra_content: signature,
+      },
+    ])
+  })
+
   it('streams text deltas, assembles tool calls from argument fragments, and reports usage', async () => {
     const { fetch, calls } = fakeFetch(() =>
       sseResponse([
@@ -1202,13 +1259,12 @@ describe('Workers AI chat client', () => {
     expect(forcedToolInstruction({ ...forced, model: legacy })).toContain('"x"')
   })
 
-  it('the picker offers exactly the models a forced tool can constrain', () => {
-    // One list, two jobs. If these ever diverge the settings page is recommending a model the
-    // runtime can only ASK to call a tool, which is the failure this pairing exists to prevent.
+  it('the picker offers only models a forced tool can constrain', () => {
+    // Offering a model outside the list would recommend one the runtime can only ASK to call a tool.
     const offered = providerInfo('workers_ai').suggestedModels.chat
     expect(offered.length).toBeGreaterThan(1)
     for (const model of offered) expect(workersAiSupportsToolChoice(model)).toBe(true)
-    expect([...offered]).toEqual([...WORKERS_AI_TOOL_CHOICE_MODELS])
+    for (const model of offered) expect(WORKERS_AI_TOOL_CHOICE_MODELS).toContain(model)
     // Everything offered is priced, or the Usage page reports it as an unpriced call.
     for (const model of offered) expect(priceFor('workers_ai', model)).not.toBeNull()
   })

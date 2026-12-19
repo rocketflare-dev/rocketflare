@@ -311,7 +311,7 @@
     "kit-ai/./models/internal/client#createChatClient": { "kind": "function", "tier": "kit-internal", "hash": "139a4ba213f4", "refs": ["ChatClient","ChatClientOptions"] },
     "kit-ai/./models/internal/client#createEmbeddingsClient": { "kind": "function", "tier": "kit-internal", "hash": "86a6a0a958d5", "refs": ["EmbeddingsClient","EmbeddingsClientOptions"] },
     "kit-ai/./models/internal/client#extractJsonObject": { "kind": "function", "tier": "kit-internal", "hash": "247f5a84ce6f", "refs": [] },
-    "kit-ai/./models/internal/client#flattenWorkersAiMessages": { "kind": "function", "tier": "kit-internal", "hash": "2ee1e4d30b75", "refs": [] },
+    "kit-ai/./models/internal/client#flattenWorkersAiMessages": { "kind": "function", "tier": "kit-internal", "hash": "cca70ff09871", "refs": [] },
     "kit-ai/./models/internal/client#forcedToolInstruction": { "kind": "function", "tier": "kit-internal", "hash": "a64eea4fccc5", "refs": ["ChatParams"] },
     "kit-ai/./models/internal/client#forcedToolText": { "kind": "function", "tier": "kit-internal", "hash": "75b5455b1040", "refs": ["ChatParams"] },
     "kit-ai/./models/internal/client#fromResponsesUsage": { "kind": "function", "tier": "kit-internal", "hash": "b30ca7067d26", "refs": ["TokenUsage"] },

@@ -81,7 +81,7 @@
   },
   "dependencies": {
     "@ag-ui/encoder": "1.0.4",
-    "@anthropic-ai/sdk": "^1.3.0",
+    "@anthropic-ai/sdk": "^1.23.0",
     "@rocketflare/kit-contracts": "workspace:*",
     "@rocketflare/kit-core": "workspace:*"
   },

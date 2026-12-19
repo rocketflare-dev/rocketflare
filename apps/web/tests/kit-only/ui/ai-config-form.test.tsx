@@ -39,7 +39,7 @@ const PROVIDERS = [
     needsBaseUrl: true,
     supportsThinking: true,
     supportsServiceTier: true,
-    defaultModel: 'accounts/fireworks/models/gpt-oss-120b',
+    defaultModel: 'accounts/fireworks/models/kimi-k3',
     presets: [],
     suggestedModels: { chat: [], embeddings: [] },
   },
@@ -119,7 +119,7 @@ describe('the AI provider form', () => {
     fireEvent.change(screen.getByLabelText('Provider'), {
       target: { value: 'anthropic_compatible' },
     })
-    expect(screen.getByLabelText('Model')).toHaveValue('accounts/fireworks/models/gpt-oss-120b')
+    expect(screen.getByLabelText('Model')).toHaveValue('accounts/fireworks/models/kimi-k3')
     expect(screen.getByLabelText('Base URL')).toHaveValue('')
     fireEvent.change(screen.getByLabelText(/API key/), { target: { value: '' } })
     fireEvent.change(screen.getByLabelText('Base URL'), {

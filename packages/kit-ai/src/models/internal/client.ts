@@ -583,6 +583,38 @@ interface OpenAiToolCall {
   id: string
   type: 'function'
   function: { name: string; arguments: string }
+  /**
+   * Vendor data on a tool call that must come back with it. Gemini 3+ puts its thought signature
+   * here (`{ google: { thought_signature } }`) and answers 400 on the next turn without it.
+   */
+  extra_content?: unknown
+}
+
+/**
+ * A tool call's `extra_content`, carried as an opaque `reasoning` block beside its `tool_use` so
+ * the transcript's block types stay the same; `toOpenAiMessages` puts it back on the call.
+ */
+interface ToolCallExtra {
+  toolCallId: string
+  extraContent: unknown
+}
+
+function toolCallExtraBlock(
+  provider: AiProvider,
+  toolCallId: string,
+  extra: unknown
+): ContentBlock {
+  const data: ToolCallExtra = { toolCallId, extraContent: extra }
+  return { type: 'reasoning', provider, data }
+}
+
+function isToolCallExtra(data: unknown): data is ToolCallExtra {
+  return (
+    typeof data === 'object' &&
+    data !== null &&
+    typeof (data as ToolCallExtra).toolCallId === 'string' &&
+    'extraContent' in data
+  )
 }
 
 /** A Chat Completions content part: what a user turn with an image becomes. */
@@ -629,8 +661,12 @@ function systemText(system: ChatParams['system']): string | undefined {
   return system.volatile?.trim() ? `${system.stable}\n\n${system.volatile}` : system.stable
 }
 
-/** Our block-shaped transcript → OpenAI's flat message list (tool results become `role: tool` turns). */
-function toOpenAiMessages(params: ChatParams): OpenAiMessage[] {
+/**
+ * Our block-shaped transcript → OpenAI's flat message list (tool results become `role: tool` turns).
+ * `carryFor` names the provider whose tool-call `extra_content` goes back on the wire; any other
+ * provider's opaque blocks are dropped.
+ */
+function toOpenAiMessages(params: ChatParams, carryFor?: AiProvider): OpenAiMessage[] {
   const out: OpenAiMessage[] = []
   const system = systemText(params.system)
   if (system) out.push({ role: 'system', content: system })
@@ -644,12 +680,22 @@ function toOpenAiMessages(params: ChatParams): OpenAiMessage[] {
         .filter(b => b.type === 'text')
         .map(b => (b as { text: string }).text)
         .join('')
+      const extras = new Map<string, unknown>()
+      for (const b of m.content)
+        if (
+          b.type === 'reasoning' &&
+          carryFor &&
+          b.provider === carryFor &&
+          isToolCallExtra(b.data)
+        )
+          extras.set(b.data.toolCallId, b.data.extraContent)
       const calls = m.content
         .filter((b): b is Extract<ContentBlock, { type: 'tool_use' }> => b.type === 'tool_use')
         .map<OpenAiToolCall>(b => ({
           id: b.id,
           type: 'function',
           function: { name: b.name, arguments: JSON.stringify(b.input ?? {}) },
+          ...(extras.has(b.id) ? { extra_content: extras.get(b.id) } : {}),
         }))
       out.push({
         role: 'assistant',
@@ -703,10 +749,15 @@ export function strictPrivacyFields(baseUrl: string): Record<string, unknown> {
   return {}
 }
 
-function openAiBody(params: ChatParams, stream: boolean, baseUrl: string): Record<string, unknown> {
+function openAiBody(
+  params: ChatParams,
+  stream: boolean,
+  baseUrl: string,
+  provider: AiProvider
+): Record<string, unknown> {
   const body: Record<string, unknown> = {
     model: params.model,
-    messages: toOpenAiMessages(params),
+    messages: toOpenAiMessages(params, provider),
     max_tokens: params.maxTokens,
     stream,
     ...(params.privacy === 'strict' && strictPrivacyFields(baseUrl)),
@@ -845,7 +896,7 @@ function createOpenAiChatClient(opts: ChatClientOptions): ChatClient {
             fetchImpl,
             url,
             apiKey,
-            openAiBody(params, false, base),
+            openAiBody(params, false, base, provider),
             params.signal
           )
         } catch (err) {
@@ -863,7 +914,7 @@ function createOpenAiChatClient(opts: ChatClientOptions): ChatClient {
             fetchImpl,
             url,
             apiKey,
-            openAiBody({ ...params, temperature: undefined }, false, base),
+            openAiBody({ ...params, temperature: undefined }, false, base, provider),
             params.signal
           )
         }
@@ -872,6 +923,8 @@ function createOpenAiChatClient(opts: ChatClientOptions): ChatClient {
         const content: ContentBlock[] = []
         if (choice?.message?.content) content.push({ type: 'text', text: choice.message.content })
         for (const call of choice?.message?.tool_calls ?? []) {
+          if (call.extra_content !== undefined)
+            content.push(toolCallExtraBlock(provider, call.id, call.extra_content))
           content.push({
             type: 'tool_use',
             id: call.id,
@@ -898,7 +951,7 @@ function createOpenAiChatClient(opts: ChatClientOptions): ChatClient {
           fetchImpl,
           url,
           apiKey,
-          openAiBody(params, true, base),
+          openAiBody(params, true, base, provider),
           params.signal
         )
         if (!res.body) throw new AiError('unavailable', provider, 'Empty response body')
@@ -906,7 +959,7 @@ function createOpenAiChatClient(opts: ChatClientOptions): ChatClient {
         let model = params.model
         let usage: TokenUsage = { inputTokens: 0, outputTokens: 0 }
         let finish: string | null = null
-        const calls = new Map<number, { id: string; name: string; args: string }>()
+        const calls = new Map<number, { id: string; name: string; args: string; extra?: unknown }>()
         for await (const data of sseData(res.body)) {
           const chunk = safeJson(data) as OpenAiCompletion & { error?: { message?: string } }
           if (chunk.error)
@@ -926,15 +979,18 @@ function createOpenAiChatClient(opts: ChatClientOptions): ChatClient {
             if (tc.id) entry.id = tc.id
             if (tc.function?.name) entry.name = tc.function.name
             if (tc.function?.arguments) entry.args += tc.function.arguments
+            if (tc.extra_content !== undefined) entry.extra = tc.extra_content
             calls.set(tc.index, entry)
           }
         }
         const content: ContentBlock[] = []
         if (text) content.push({ type: 'text', text })
         for (const call of [...calls.entries()].sort(([a], [b]) => a - b).map(([, c]) => c)) {
+          const id = call.id || crypto.randomUUID()
+          if (call.extra !== undefined) content.push(toolCallExtraBlock(provider, id, call.extra))
           const block: ContentBlock = {
             type: 'tool_use',
-            id: call.id || crypto.randomUUID(),
+            id,
             name: call.name,
             input: parseArguments(call.args),
           }
@@ -1324,9 +1380,8 @@ export const workersAiStreamsTools = (model: string): boolean => workersAiSuppor
  * Whether a forced tool can be SENT to this model as `tool_choice`, making it a real constraint
  * rather than a sentence in the prompt the model may ignore.
  *
- * The catalog is `WORKERS_AI_TOOL_CHOICE_MODELS` in `providers.ts`, deliberately the SAME list the
- * settings picker offers: a model somebody can choose is a model a forced tool can really
- * constrain, and two lists would be two things to keep in step. Those schemas declare OpenAI's
+ * The catalog is `WORKERS_AI_TOOL_CHOICE_MODELS` in `providers.ts`; the settings picker offers a
+ * subset of it, so a model somebody can choose is a model a forced tool can really constrain. Those schemas declare OpenAI's
  * shape exactly (`'none' | 'auto' | 'required'`, or `{ type: 'function', function: { name } }`),
  * which is what `workersAiChatInputs` sends.
  *

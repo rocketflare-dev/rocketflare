@@ -255,7 +255,7 @@ export type ChatReadiness = z.infer<typeof chatReadinessSchema>
 /** Default model per provider — what a new config lands on and what the platform fallback uses. */
 export const DEFAULT_MODELS: Record<AiProvider, string> = {
   anthropic: 'claude-haiku-5-5',
-  anthropic_compatible: 'accounts/fireworks/models/gpt-oss-120b',
+  anthropic_compatible: 'accounts/fireworks/models/kimi-k3',
   openai: 'text-embedding-3-small',
   openai_compatible: '',
   workers_ai: '@cf/baai/bge-m3',
@@ -330,9 +330,10 @@ export const PROVIDER_PRESETS: readonly ProviderPreset[] = [
     name: 'Fireworks AI',
     provider: 'anthropic_compatible',
     baseUrl: 'https://api.fireworks.ai/inference',
-    // Checked against Fireworks serverless 2026-09-26: `kimi-k2-instruct` is gone. Serverless
-    // availability varies by account, which is why the model stays editable in the form.
-    defaultModel: 'accounts/fireworks/models/gpt-oss-120b',
+    // Checked against Fireworks serverless 2026-12-19: `gpt-oss-120b` is no longer served on the
+    // Anthropic-compatible route. Serverless availability varies by account, which is why the
+    // model stays editable in the form.
+    defaultModel: 'accounts/fireworks/models/kimi-k3',
     note: 'Model ids are fully qualified: accounts/<account>/models/<name>. Serverless availability varies by account.',
   },
   {
@@ -406,3 +407,118 @@ export const presetsFor = (provider: AiProvider, scope?: AiScope): ProviderPrese
 
 /** Display form of a model id: the last path segment (Fireworks ids are long paths). */
 export const shortModelName = (model: string): string => model.split('/').pop() || model
+
+/** A model its vendor has retired or announced it will retire, from the vendor's deprecations page. */
+export interface ModelRetirement {
+  /** ISO date the vendor stops serving it; calls fail from then on. */
+  retires: string
+  /** The vendor's suggested replacement, where it names one. */
+  replacement?: string
+}
+
+/**
+ * Vendor retirements, by provider, so Settings → AI can warn BEFORE a stored config breaks. Kept
+ * current with the prices (checked on `PRICES_UPDATED` in `./pricing`). A key matches the id
+ * itself and its dated snapshots (`gpt-4o` → `gpt-4o-2024-08-06`, `claude-opus-4-5` →
+ * `claude-opus-4-5-20251101`), never a longer name (`gpt-4o` is not `gpt-4o-mini`). Entries stay
+ * after the date: a config still naming one is broken, and the notice says what to move to.
+ */
+export const MODEL_RETIREMENTS: Partial<Record<AiProvider, Record<string, ModelRetirement>>> = {
+  anthropic: {
+    'claude-opus-4-5': { retires: '2027-01-22', replacement: 'claude-opus-5-5' },
+    'claude-sonnet-4-5': { retires: '2026-11-30', replacement: 'claude-sonnet-5-5' },
+    'claude-opus-4-1': { retires: '2026-08-05', replacement: 'claude-opus-5-5' },
+    'claude-opus-4': { retires: '2026-06-15', replacement: 'claude-opus-5-5' },
+    'claude-sonnet-4': { retires: '2026-06-15', replacement: 'claude-sonnet-5-5' },
+  },
+  openai: {
+    'gpt-4o': { retires: '2027-01-14', replacement: 'gpt-6-luna' },
+    'gpt-4o-mini': { retires: '2027-01-14', replacement: 'gpt-6-luna' },
+    'gpt-4.1': { retires: '2027-01-14', replacement: 'gpt-6-luna' },
+    'gpt-4.1-mini': { retires: '2027-01-14', replacement: 'gpt-6-luna' },
+    'gpt-5.1': { retires: '2027-04-01', replacement: 'gpt-6.2-sol' },
+    'gpt-5.4-nano': { retires: '2027-04-01', replacement: 'gpt-6-luna' },
+    'gpt-5': { retires: '2026-12-11' },
+    'gpt-5-mini': { retires: '2026-12-11' },
+    'gpt-5-nano': { retires: '2026-12-11' },
+    'gpt-5-pro': { retires: '2026-12-11' },
+    o3: { retires: '2026-12-11' },
+    'o3-pro': { retires: '2026-12-11' },
+    'gpt-4.1-nano': { retires: '2026-10-23' },
+    'gpt-4-turbo': { retires: '2026-10-23' },
+    'gpt-4': { retires: '2026-10-23' },
+    'gpt-3.5-turbo': { retires: '2026-10-23' },
+    o1: { retires: '2026-10-23' },
+    'o1-pro': { retires: '2026-10-23' },
+    'o3-mini': { retires: '2026-10-23' },
+    'o4-mini': { retires: '2026-10-23' },
+  },
+}
+
+/** The retirement entry for a model id, matching its dated snapshots too. */
+export function modelRetirement(provider: AiProvider, model: string): ModelRetirement | null {
+  const table = MODEL_RETIREMENTS[provider]
+  if (!table) return null
+  const id = model.trim().toLowerCase()
+  const exact = table[id]
+  if (exact) return exact
+  // A dated snapshot: `<key>-YYYY-MM-DD` (OpenAI) or `<key>-YYYYMMDD` (Anthropic), or OpenAI's
+  // older `<key>-MMDD` (`gpt-4-0613`).
+  const snapshot = /^(.*?)-(\d{4}-\d{2}-\d{2}|\d{8}|\d{4})$/.exec(id)
+  return snapshot?.[1] ? (table[snapshot[1]] ?? null) : null
+}
+
+/**
+ * What Settings → AI says about a stored config's model, worst first:
+ * - `retired`: the vendor stopped serving it; calls fail.
+ * - `retiring`: the vendor has announced a date.
+ * - `not_offered`: the kit's picker no longer lists it; it still works.
+ * Null: nothing to say (a listed model, or an endpoint with no picker: its ids are the vendor's).
+ */
+export type ModelNotice =
+  | { kind: 'retired' | 'retiring'; retires: string; replacement?: string }
+  | { kind: 'not_offered' }
+
+export function modelNotice(
+  provider: AiProvider,
+  model: string,
+  offered: readonly string[],
+  today: Date = new Date()
+): ModelNotice | null {
+  if (!model.trim()) return null
+  const retirement = modelRetirement(provider, model)
+  if (retirement) {
+    const retired = today.toISOString().slice(0, 10) >= retirement.retires
+    return {
+      kind: retired ? 'retired' : 'retiring',
+      retires: retirement.retires,
+      ...(retirement.replacement ? { replacement: retirement.replacement } : {}),
+    }
+  }
+  if (offered.length > 0 && !offered.includes(model)) return { kind: 'not_offered' }
+  return null
+}
+
+/** A notice in one sentence, for the settings form and the config list's tooltip. */
+export function modelNoticeText(notice: ModelNotice): string {
+  const date = new Date(`${notice.kind === 'not_offered' ? '' : notice.retires}T00:00:00Z`)
+  const when =
+    notice.kind === 'not_offered'
+      ? ''
+      : date.toLocaleDateString('en-GB', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+          timeZone: 'UTC',
+        })
+  const move =
+    notice.kind !== 'not_offered' && notice.replacement ? ` Move to ${notice.replacement}.` : ''
+  switch (notice.kind) {
+    case 'retired':
+      return `The provider retired this model on ${when}: calls to it fail.${move}`
+    case 'retiring':
+      return `The provider retires this model on ${when}.${move}`
+    default:
+      return 'No longer offered in this list. It still works.'
+  }
+}
