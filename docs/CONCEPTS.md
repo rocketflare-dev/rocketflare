@@ -375,7 +375,7 @@ suites on vitest 4, §9 — never part of the gate).
   type) and event handlers are acknowledged without running, a system run's tools leave it out
   (`AgentToolContext.unitsOff`), and three doors the kit closes without a line of the unit's:
   **its public functions refuse** — every function a domain's `public.ts` or a plugin's server
-  entry exports is `definePublic('<id>', fn)` from `@rocketflare/kit-sdk/auth`, one PK read, throwing
+  entry exports is `definePublic('<id>', fn)` from `@rocketflare/kit-sdk/auth`, one PK read per request (below), throwing
   `DomainUnavailableError` (404 `domain_unavailable`, exported from `@rocketflare/kit-sdk/auth` for a caller
   that can go on without the other unit to catch); the boundary check fails an unwrapped one in
   both. One exemption, a **pure SQL builder**: a function that is not `async` and whose DECLARED
@@ -449,6 +449,23 @@ suites on vitest 4, §9 — never part of the gate).
   `defaultAccess`, `enabled`). Settings → Domains shows both controls in each unit's view, and
   turning off a unit other units read from asks first and names them. With no rows every unit is
   open and on, and nothing changes.
+- **The switch is read once per request.** `isUnitOff` (every `definePublic` call, `requireUnitOn`,
+  `requireOn`, the identity seam) remembers its answer for the rest of the request under
+  `unit-off:<tenantId>:<unitId>` (`rememberForRequest`, kit-core `db/internal/request-memo.ts`), so
+  a list read that crosses many units' public functions pays one statement per unit, and parallel
+  callers share it. The memo is a `WeakMap` entry on the request's own database client, which
+  `databaseMiddleware` opens new for every request under both drivers and begins the memo on: it
+  ends with the request, and a client that began none (a job's, a cron's, a Workflow step's, a
+  script's, a test's shared handle, a plain `db.transaction`'s `tx`) reads every time. A rejected
+  read is not kept. `withTenantScope`'s transaction (`TENANT_SCOPE_MODE=enforce`) shares the
+  request's memo, and a scope that rolls back clears it. A write to the switch forgets the
+  organisation's switches (`setDomainSettings` on its client, `updateDomainSettingsAs` on the
+  request's after its transaction, committed or not), so the request that turns a unit off sees
+  it off. Another request's change is seen from the next request on, never mid-request.
+  `unitsOff` and `tenantsWithUnitOff` read every time: the first is called once where a request
+  calls it at all, and the second is cron work across organisations. A unit remembers its own
+  per-request facts the same way (`rememberForRequest` / `forgetForRequest`,
+  `@rocketflare/kit-sdk/db`), keyed `<unitId>:<tenantId>:…`.
 - **A unit's knowledge collection.** `documents.domain` (NOT NULL, default `core`) names the
   collection a document is in: `core` for the organisation's knowledge base (every upload), or a
   unit's id when the unit's own code ingested it with `ingestDocument(ctx, { domain: '<id>' })`
@@ -4662,23 +4679,34 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   below `lg` the drawer is unchanged. `<main>` has no padding and the page fills the viewport under
   the 56 px header (`h-full` in a plugin page), scrolling only its own panes. The other tiers are
   `shell` (the default), `noTenant` and `public`.
-- **Header items (`UiPlugin.header`)**: `{ id, Component, guard?, order?, placement? }[]` adds
+- **Header items (`UiPlugin.header`)**: `{ id, load | Component, guard?, order?, placement? }[]` adds
   controls to the top bar — `placement: 'center'` (a search box, in `Layout`'s `headerCenter`) or
   `'end'` (the default, ahead of the kit's status, bell and user menu). `App.tsx` renders them with
   `PluginHeaderSlot` for every shell and workspace page, ordered by `order`, then plugin id, then
-  item id; each behind its guard (the same `useNavGuard` semantics as nav and routes), inside its
-  own `Suspense` and error boundary, so a slow or throwing item renders nothing and the shell
-  stands. `Component` is `lazy(() => import(...))` like a page. The host reserves no width and
+  item id; each behind its guard (the same `useNavGuard` semantics as nav and routes) and its own
+  error boundary, so a slow or throwing item renders nothing and the shell stands. Its code is
+  one of two (`SlotCode`): `load: () => import(...)` (`SlotLoader`), which the slot starts on its
+  first render and renders once the module is in, without suspending, or `Component:
+  lazy(() => import(...))` like a page, inside its own `Suspense`. The host reserves no width and
   collapses nothing on a narrow screen: an item is a compact control and opens anything large as
   its own lazy chunk. `headerItemIssues` (`plugins.test.ts`) refuses a duplicate id or an unknown
   placement.
-- **Home cards (`UiPlugin.homeCards`)**: `{ id, Component, guard?, order? }[]` — Home's "what needs
+- **Home cards (`UiPlugin.homeCards`)**: `{ id, load | Component, guard?, order? }[]` — Home's "what needs
   doing" section, under the composer and above the work areas (approvals waiting, an inbox to
   triage). `PluginHomeCards`
   merges them across plugins, orders by `order`, then plugin id, then card id, and puts each behind
-  its guard, its own `Suspense` and its own error boundary, like a header item. A card with nothing
+  its guard and its own error boundary, like a header item. A card is `load: () => import(...)`
+  (the default to write) or `Component: lazy(() => import(...))`, one of the two. The section
+  starts every visible `load` card's module at once, as soon as it knows the cards and their
+  guards, and renders a card whose module is still on its way as nothing, without suspending, so a
+  slow card never holds a fast one or its data requests behind React's Suspense reveal throttle
+  (about 300 ms); a module already in renders on the first pass, and one that fails to load is
+  that card's error, logged, as a rejected `lazy()` is. A `Component` card keeps its own
+  `Suspense`, and with it the throttle: on a first visit its code loads only after Home renders,
+  and one card still suspended holds the others' commit (#461). A card with nothing
   to ask renders `null`; the section brings no chrome, and with no card passing its guard it is
-  absent. `Component` is `lazy(() => import(...))`. A plugin's `homeLinks` render as a
+  absent. The kit's own data hooks do not suspend (no `useSuspenseQuery`), so a card's reads
+  start when it renders. A plugin's `homeLinks` render as a
   "Shortcuts" panel in Home's side column; the core quick links are no longer on Home (the nav
   carries them) but stay data in `pages/home-links.ts` as destinations, so the plugin UI kit never
   imports the Home page (`plugin-ui-kit-graph.test.ts`).
@@ -4697,7 +4725,9 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   behind its guard (ANDed with its unit's domain), its own `Suspense` and its own error boundary,
   ordered like Home cards. An empty slot renders nothing, so a host page with no contributor is
   unchanged. `Component` is `lazy(() => import(...))`, so the main bundle carries only the
-  declaration. The boundary check (`units.mjs` `sectionFindings`) reads `slot` and the host's
+  declaration. Known gap: a section (and a chat card) has no `load` form yet, unlike a Home card
+  or header item, so it suspends, and one slow section's chunk holds the slot's others behind
+  React's reveal throttle. The boundary check (`units.mjs` `sectionFindings`) reads `slot` and the host's
   `<UnitSections slot>` as literals: a unit renders only its own slots; it fills its own or one of
   a unit in its `dependsOn` (the section reads the host's record through the host's `public.ts`
   or routes, the same edge an import needs); a plugin never fills a domain's slot; another plugin's

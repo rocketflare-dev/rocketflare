@@ -10,6 +10,7 @@ import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
 import { and, eq, type SQL } from 'drizzle-orm'
 import type { Database, KitDatabase } from '../../db/client'
+import { forgetForRequest, rememberForRequest } from '../../db/internal/request-memo'
 import { NotFoundError } from '../../http/errors'
 import { domainSettings } from '../tables/domain-settings'
 
@@ -22,18 +23,33 @@ export async function unitsOff(db: KitDatabase, tenantId: string): Promise<Set<s
   return new Set(rows.map(r => r.domain))
 }
 
-/** Whether `unitId` is turned off for this organisation. `core` never is. */
+/** The request-memo key of one unit's switch in one organisation (`db/internal/request-memo.ts`). */
+const switchKey = (tenantId: string, unitId = '') => `unit-off:${tenantId}:${unitId}`
+
+/**
+ * Whether `unitId` is turned off for this organisation. `core` never is. Read once per request
+ * and unit: on the request's client (and `withTenantScope`'s transaction on it) the answer is
+ * remembered until the request ends or the switch is written (`forgetUnitSwitches`); on any other
+ * client it is read every time.
+ */
 export async function isUnitOff(
   db: KitDatabase,
   tenantId: string,
   unitId: string
 ): Promise<boolean> {
   if (unitId === CORE_UNIT_ID) return false
-  const [row] = await db
-    .select({ enabled: domainSettings.enabled })
-    .from(domainSettings)
-    .where(and(eq(domainSettings.tenantId, tenantId), eq(domainSettings.domain, unitId)))
-  return row?.enabled === false
+  return rememberForRequest(db, switchKey(tenantId, unitId), async () => {
+    const [row] = await db
+      .select({ enabled: domainSettings.enabled })
+      .from(domainSettings)
+      .where(and(eq(domainSettings.tenantId, tenantId), eq(domainSettings.domain, unitId)))
+    return row?.enabled === false
+  })
+}
+
+/** Forget what this request remembered of the organisation's switches: called by every write. */
+export function forgetUnitSwitches(db: object, tenantId: string): void {
+  forgetForRequest(db, switchKey(tenantId))
 }
 
 /** The organisations where `unitId` is turned off — what a unit's cron task skips. */

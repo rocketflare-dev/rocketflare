@@ -186,6 +186,7 @@ export function shapeProblems(
   const routeTable = [`${uiRoot}index.ts`, `${uiRoot}index.tsx`].find(f => files.has(f)) ?? null
 
   // Pages: what the UI tree loads lazily (but its components), and everything under `ui/pages/`.
+  // A slot's loader (`load: () => import(…)`, a Home card's or header item's) loads lazily too.
   const pages = new Set(judged.filter(s => s.file.startsWith(`${uiRoot}pages/`)).map(s => s.file))
   // Which file loads each page lazily: that file is the page's route table, whether it is the UI
   // entry itself, the mount the entry imports its routes from (`scaffold.mounts.ui`) or the
@@ -194,7 +195,7 @@ export function shapeProblems(
   const loaders = new Map()
   for (const s of judged.filter(x => x.file.startsWith(uiRoot) || uiAssembly.includes(x.file))) {
     for (const m of code(s.text).matchAll(
-      /lazy\(\s*(?:async\s*)?\(\)\s*=>\s*import\(\s*['"]([^'"]+)['"]/g
+      /(?:lazy\(\s*|\bload\s*:\s*)(?:async\s*)?\(\)\s*=>\s*import\(\s*['"]([^'"]+)['"]/g
     )) {
       const target = resolveIn(files, s.file, m[1])
       // A lazily loaded COMPONENT (`ui/components/`) is a block the plugin keeps, not a page.

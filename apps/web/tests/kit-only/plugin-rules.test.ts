@@ -611,6 +611,14 @@ describe('a plugin UI entry', () => {
     expect(uiEntryIssues('ui.ts', bad)[0]).toMatch(/main bundle/)
   })
 
+  it("lets a Home card or header item give its code as a slot's loader", () => {
+    const withCard = good.replace(
+      'export const ordersUi',
+      "const homeCards = [{ id: 'open', load: () => import('./ui/home/OpenOrders') }]\nexport const ordersUi"
+    )
+    expect(uiEntryIssues('ui.ts', withCard)).toEqual([])
+  })
+
   it('catches a dynamic import that is not a lazy component', () => {
     const bad = `${good}\nconst mod = await import('./pages/Other')`
     expect(uiEntryIssues('ui.ts', bad).join()).toMatch(/lazy\(\(\) => import/)

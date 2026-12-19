@@ -2,7 +2,8 @@
  * Per-request database client: `databaseMiddleware(open)` opens the request's handle with the
  * app's opener (`kit.database` in `src/kit.ts`, mounted in `api/index.ts`), `c.set('db')`, and
  * closes it AFTER the response — and after every promise the request deferred has settled.
- * Hyperdrive or Neon is the pool, so nothing is kept across requests. `finally`, not post-`next()`:
+ * Hyperdrive or Neon is the pool, so nothing is kept across requests. The handle begins the
+ * request's memo (`rememberForRequest`), which lives and dies with it. `finally`, not post-`next()`:
  * a throwing handler must not leak a socket.
  *
  * Everything a request defers goes through `deferOrAwait` (route `defer`, the auth middleware's
@@ -22,6 +23,7 @@
  */
 import { createMiddleware } from 'hono/factory'
 import type { DatabaseHandle } from '../../db/client'
+import { beginRequestMemo } from '../../db/internal/request-memo'
 import { trackDeferred } from '../../platform/internal/deferred'
 import type { WaitUntil } from '../../platform/types'
 import type { AppContext, AppEnv } from '../types'
@@ -53,6 +55,9 @@ export function databaseMiddleware(open: (c: AppContext) => DatabaseHandle) {
     const deferred = trackDeferred(runtimeOf(c))
     c.set('deferred', deferred)
     const handle = open(c)
+    // This request's memo (`db/internal/request-memo.ts`): on its own new client, so it ends
+    // with the request and no other request ever reads it.
+    beginRequestMemo(handle.db)
     c.set('db', handle.db)
     c.set('dbClose', handle.close)
     c.set('openDatabase', () => open(c))

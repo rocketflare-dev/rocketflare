@@ -41,18 +41,21 @@ import {
   pgErrorCode,
   rows,
 } from '@rocketflare/kit-core/db/client'
+import { beginRequestMemo } from '@rocketflare/kit-core/db/internal/request-memo'
 import { withTenantScope } from '@rocketflare/kit-core/db/internal/tenant-scope'
 import { classifyInfrastructureError } from '@rocketflare/kit-core/http/errors'
 import type { AppEnv } from '@rocketflare/kit-core/http/types'
 import { resolveSession } from '@rocketflare/kit-core/identity/sessions/internal/sessions'
 import { evaluateSsoPolicyForAll } from '@rocketflare/kit-core/identity/sign-in/sso-policy'
 import { createLogger } from '@rocketflare/kit-core/observability/logger'
+import { isUnitOff } from '@rocketflare/kit-core/org/internal/domain-switch'
 import { getSingleTenant } from '@rocketflare/kit-core/org/internal/tenant-creation'
 import { fullAccessScope } from '@rocketflare/kit-core/permissions/internal/access'
 import { systemActor } from '@rocketflare/kit-core/permissions/internal/system-actor'
 import type { Platform } from '@rocketflare/kit-core/platform/types'
 import {
   aiSpans,
+  domainSettings,
   featureFlags,
   oauthProviders,
   pluginEvents,
@@ -429,6 +432,33 @@ export const describeDatabase = conformance(
         rows<{ t: string }>(await scoped.execute(sql`select current_setting('app.tenant_id') as t`))
       )
       expect(seen[0]?.t).toBe(tenant.id)
+    })
+
+    it('a request reads a unit switch once, its tenant scope shares it, the next request reads afresh', async () => {
+      const { instrument, statements } = statementRecorder()
+      const request = open({ instrument }).db
+      beginRequestMemo(request)
+      const tenant = await createTestTenant(fixtures)
+      const unit = `memo-${uniqueId().toLowerCase()}`
+      const reads = () => statements.filter(s => s.includes('domain_settings')).length
+      expect(
+        await Promise.all([
+          isUnitOff(request, tenant.id, unit),
+          isUnitOff(request, tenant.id, unit),
+        ])
+      ).toEqual([false, false])
+      await fixtures
+        .insert(domainSettings)
+        .values({ tenantId: tenant.id, domain: unit, enabled: false })
+      expect(await isUnitOff(request, tenant.id, unit)).toBe(false)
+      expect(
+        await withTenantScope(request, tenant.id, 'enforce', tx => isUnitOff(tx, tenant.id, unit))
+      ).toBe(false)
+      expect(reads()).toBe(1)
+      // The next request opens its own handle: nothing of the last one's memo reaches it.
+      const next = open().db
+      beginRequestMemo(next)
+      expect(await isUnitOff(next, tenant.id, unit)).toBe(true)
     })
 
     it('the session resolver (one raw query, every request) reads its row', async () => {

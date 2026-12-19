@@ -13,20 +13,35 @@ import type { TabConfig } from '../shared/URLTabs'
 export type PluginHeaderPlacement = 'center' | 'end'
 
 /**
- * One item in the app's top bar — a search box, a help button. Rendered by the shell inside
- * `Layout` for every signed-in page with a tenant, behind `guard`, inside its OWN `Suspense`
- * (fallback: nothing) and error boundary (fallback: nothing, logged), so a slow or crashing item
- * never takes the header down with it.
- *
- * The host does NOT reserve space, de-duplicate or collapse items on a narrow screen: the header is
- * one row at every width, so an item is a compact control (an icon button below `sm`, say) and
- * anything big it opens — a palette, a drawer — is its own lazy chunk loaded on first use.
+ * A slot component's module, loaded on demand: `() => import('./ui/home/X')`, the same dynamic
+ * import a `lazy()` wraps, handed to the host unwrapped. The host starts every visible slot's load
+ * together and renders the slot as nothing until its module is in, WITHOUT suspending: one slow
+ * chunk never holds the others behind React's Suspense reveal throttle, and a module already in
+ * renders on the first pass. Each loader runs once per page (the host keeps the module by the
+ * function), so declare it once, in the unit's UI entry.
  */
-export interface PluginHeaderItem {
+export type SlotLoader = () => Promise<{ default: ComponentType }>
+
+/**
+ * How a top-bar item or a Home card gives its code: `load` (preferred: no Suspense, no reveal
+ * throttle) or `Component` (`lazy()`, rendered in its own `Suspense`). Exactly one of the two.
+ */
+export type SlotCode =
+  | {
+      /** `lazy(() => import('./ui/home/X'))`, exactly like a route's `Component`. */
+      Component: LazyExoticComponent<ComponentType>
+      load?: never
+    }
+  | {
+      /** `() => import('./ui/home/X')`: the module, its component the default export (`SlotLoader`). */
+      load: SlotLoader
+      Component?: never
+    }
+
+/** What a top-bar item says beside its code (`PluginHeaderItem`). */
+export interface PluginHeaderItemFields {
   /** Unique within the plugin; the React key is `<plugin id>:<id>`. */
   id: string
-  /** `lazy(() => import('./ui/header/X'))` and nothing else, exactly like a route's `Component`. */
-  Component: LazyExoticComponent<ComponentType>
   /** The same guard semantics as a nav item or route (`useNavGuard`); hidden when it fails. */
   guard?: NavGuard
   /** Ascending, default 0; ties break on plugin id, then item id — so the order never depends on install order. */
@@ -38,28 +53,45 @@ export interface PluginHeaderItem {
   placement?: PluginHeaderPlacement
 }
 
+/**
+ * One item in the app's top bar — a search box, a help button. Rendered by the shell inside
+ * `Layout` for every signed-in page with a tenant, behind `guard`, inside its OWN error boundary
+ * (fallback: nothing, logged), so a slow or crashing item never takes the header down with it. Its
+ * code is `load: () => import('./ui/header/X')` (rendered as nothing until it is in, never
+ * suspending) or `Component: lazy(...)` (inside its own `Suspense`, fallback nothing): `SlotCode`.
+ *
+ * The host does NOT reserve space, de-duplicate or collapse items on a narrow screen: the header is
+ * one row at every width, so an item is a compact control (an icon button below `sm`, say) and
+ * anything big it opens — a palette, a drawer — is its own lazy chunk loaded on first use.
+ */
+export type PluginHeaderItem = PluginHeaderItemFields & SlotCode
+
 /** What the slot reads of a unit (`UiPlugin`): its id and its header items. */
 export interface HeaderSlotUnit {
   readonly shared: { readonly id: string }
   readonly header?: readonly PluginHeaderItem[]
 }
 
-/**
- * One card in Home's "what needs doing" section (`UiPlugin.homeCards`): something the reader is
- * asked to act on — approvals waiting, an inbox to triage. The host sorts, guards and isolates
- * each card (`PluginHomeCards`: its own `Suspense` and error boundary); a card with nothing to ask
- * renders `null`. Lazy, like a header item, so Home's eager chunk carries none of its code.
- */
-export interface PluginHomeCard {
+/** What a Home card says beside its code (`PluginHomeCard`). */
+export interface PluginHomeCardFields {
   /** Unique within the plugin; the React key is `<plugin id>:<id>`. */
   id: string
-  /** `lazy(() => import('./ui/home/X'))` and nothing else, exactly like a route's `Component`. */
-  Component: LazyExoticComponent<ComponentType>
   /** The same guard semantics as a nav item or route (`useNavGuard`); hidden when it fails. */
   guard?: NavGuard
   /** Ascending, default 0; ties break on plugin id, then card id — never on install order. */
   order?: number
 }
+
+/**
+ * One card in Home's "what needs doing" section (`UiPlugin.homeCards`): something the reader is
+ * asked to act on — approvals waiting, an inbox to triage. The host sorts, guards and isolates
+ * each card (`PluginHomeCards`: its own error boundary); a card with nothing to ask renders
+ * `null`. Its code is `load: () => import('./ui/home/X')` — preferred: the host starts every
+ * visible card's load together and renders a card as nothing until its module is in, never
+ * suspending, so one slow card never holds another — or `Component: lazy(...)`, rendered in its
+ * own `Suspense` (`SlotCode`). Either way Home's eager chunk carries none of its code.
+ */
+export type PluginHomeCard = PluginHomeCardFields & SlotCode
 
 /** What the section reads of a unit (`UiPlugin`): its id and its cards. */
 export interface HomeCardsUnit {

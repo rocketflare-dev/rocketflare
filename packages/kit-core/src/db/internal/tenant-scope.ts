@@ -11,6 +11,7 @@
  */
 import { sql } from 'drizzle-orm'
 import type { KitDatabase } from '../client'
+import { forgetForRequest, shareRequestMemo } from './request-memo'
 
 export type TenantScopeMode = 'off' | 'enforce'
 
@@ -66,13 +67,22 @@ export async function withTenantScope<D extends KitDatabase, T>(
 
   if (!UUID_RE.test(tenantId)) throw new Error(`withTenantScope: '${tenantId}' is not a UUID`)
 
-  return db.transaction(async tx => {
-    scopedHandles.set(tx, tenantId)
-    await tx.execute(sql`select set_config('app.tenant_id', ${tenantId}, true)`)
-    // `fn` gets the caller's own type back: the app's `Database` stays `Database`, a package's
-    // view stays that view. A transaction on a handle is a handle over the same schema (drizzle's
-    // transaction extends the `PgDatabase` the handle is), which the view's `transaction`
-    // signature cannot say generically, hence the one assertion.
-    return fn(tx as D)
-  })
+  try {
+    return await db.transaction(async tx => {
+      scopedHandles.set(tx, tenantId)
+      // The scope is the request's work on the request's tenant: it reads and fills the
+      // request's memo (`request-memo.ts`), which a client that began none does not have.
+      shareRequestMemo(db, tx)
+      await tx.execute(sql`select set_config('app.tenant_id', ${tenantId}, true)`)
+      // `fn` gets the caller's own type back: the app's `Database` stays `Database`, a package's
+      // view stays that view. A transaction on a handle is a handle over the same schema
+      // (drizzle's transaction extends the `PgDatabase` the handle is), which the view's
+      // `transaction` signature cannot say generically, hence the one assertion.
+      return fn(tx as D)
+    })
+  } catch (err) {
+    // Rolled back: what the scope remembered may have been read from its own uncommitted writes.
+    forgetForRequest(db, '')
+    throw err
+  }
 }
