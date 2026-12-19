@@ -4244,7 +4244,8 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   **injected context** (`RequestCtx`, `JobCtx`, `CronCtx`, `ToolCtx`, `AgentCtx`, `WorkflowCtx`,
   `HookCtx`, `SeedCtx`, `DetachedCtx` — thin adapters over kit internals). Table files reach the
   kit's tables and helpers through `@rocketflare/kit-sdk/schema-symbols`; pages the split UI kit
-  (`ui-wiring` for the eager entry, `ui-kit` for lazy pages). The test kit's builders refuse a
+  (`ui-wiring` for the eager entry, `ui-kit` for lazy pages, `ui-runs` for a page that shows an
+  agent run live). The test kit's builders refuse a
   database handle not created by `setupTestDatabase`, and it imports nothing of the app's: the
   app's `tests/test-app.ts`, first in every test project's setup, hands it its units, schema, Hono
   app and barrels (`provideTestApp`), so a plugin's tests drive whatever app installed it.
@@ -5760,9 +5761,17 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
   the evaluated lists, that every job type, event, agent and prompt key, mount and query-key root
   carries the unit's id and that no two units claim one.
 - **Examples**: `example-hr` (leave requests, an approval event, a policy knowledge collection, the
-  `example_hr_availability` tool) and `example-sales` (leads, assignment refused through
-  `example-hr/public.ts` while the owner is on leave, the approval event releasing leads, a
-  model-free qualify agent using both domains' tools, run about its lead as a subject, and a
+  `example_hr_availability` tool) and `example-sales` (a pipeline of leads through stages
+  `new → contacted → qualified → proposal → won`, plus `lost`: a board at `/example-sales` with a
+  column per stage, moved by native drag or a "Move to" menu through one optimistic `PATCH`, a
+  table view, a funnel strip from one grouped read; a lead page at `/example-sales/:id` that
+  edits in place against the shared schema, deletes behind a confirmation (the lead's owner or an
+  admin), shows the lead's history (`recordActivityAs`, read back by the domain itself, since the
+  kit's activity feed is admins' only) and HR's word on the owner through `example-hr/public.ts`,
+  and starts the qualify agent through `ctx.startAgentRun`, watched live with
+  `@rocketflare/kit-sdk/ui-runs`; assignment refused through `example-hr/public.ts` while the
+  owner is on leave, the approval event releasing leads, a model-free qualify agent using both
+  domains' tools, run about its lead as a subject, moving it to `qualified` or `lost`, and a
   follow-up agent triggered by the qualify run's `kit.agent-run.settled` — §9). In the nav,
   `example-hr` heads its group with a `section` ("HR") and a live count; `example-sales` shows a
   "Sales" group with a `New lead` action above its `Leads` item. A domain hears the

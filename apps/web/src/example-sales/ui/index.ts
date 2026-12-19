@@ -1,10 +1,10 @@
 /**
- * `example-sales`' UI half: one lazy page and its nav group, behind the domain's flag. The group
- * shows the `action` nav seam as data: `New lead`, drawn first as a quiet row like any item, above
- * the page's own entry.
+ * `example-sales`' UI half: two lazy pages (the pipeline board at `/example-sales`, one lead at
+ * `/example-sales/:id`) and their nav group, behind the domain's flag. The group shows the
+ * `action` nav seam as data: `New lead`, drawn first as a quiet row like any item, opens the
+ * board with its form, above the board's own entry.
  * And a section on `example-hr`'s leave requests (`sections`), which `dependsOn` allows (here and
- * in the server half), and the
- * chat card its leads tool makes of one lead (`chatCards`).
+ * in the server half), and the chat card its leads tool makes of one lead (`chatCards`).
  */
 import { BriefcaseIcon, PlusIcon } from '@heroicons/react/24/outline'
 import { defineDomainUi, type NavGuard } from '@rocketflare/kit-sdk/ui-wiring'
@@ -29,6 +29,11 @@ export const exampleSalesUi = defineDomainUi({
   dependsOn: ['example-hr'],
   routes: [
     { path: '/example-sales', load: () => import('./pages/LeadsPage'), guard: EXAMPLE_SALES_GUARD },
+    {
+      path: '/example-sales/:id',
+      load: () => import('./pages/LeadPage'),
+      guard: EXAMPLE_SALES_GUARD,
+    },
   ],
   nav: [
     {
