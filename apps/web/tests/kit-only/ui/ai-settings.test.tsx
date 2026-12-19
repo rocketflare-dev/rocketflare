@@ -235,20 +235,38 @@ describe('Settings → AI', () => {
     ).toEqual(['claude-haiku-5-5', 'claude-sonnet-5-5', retired, expect.stringContaining('other')])
   })
 
-  it('thinking controls follow the model: a budget only where it takes one, a warning where it always thinks', async () => {
+  it('reasoning levels follow the model: its effort where it takes one, Default where it always reasons', async () => {
     mount({ '/api/ai/config': { items: [{ ...prodConfig, model: 'claude-opus-5-5' }] } })
     fireEvent.click(await screen.findByRole('button', { name: `Edit ${prodConfig.label}` }))
-    const toggle = await screen.findByRole('checkbox', { name: 'Thinking' })
-    expect(screen.getByText(/always reasons and cannot be switched off/)).toBeInTheDocument()
-    fireEvent.click(toggle)
-    expect(screen.queryByLabelText('Thinking budget in tokens')).toBeNull()
+    const picker = await screen.findByLabelText('Reasoning')
+    const labels = within(picker)
+      .getAllByRole('option')
+      .map(o => o.textContent)
+    expect(labels).toEqual([
+      "Default · the provider's recommended depth",
+      'Light · low effort',
+      'Standard · medium effort',
+      'Deep · high effort',
+      'Maximum · max effort',
+    ])
+    expect(screen.getByText(/Default leaves the depth to the provider/)).toBeInTheDocument()
   })
 
-  it('a model that takes a thinking budget shows the budget field', async () => {
-    mount({ '/api/ai/config': { items: [{ ...prodConfig, model: 'claude-haiku-4-5' }] } })
+  it('a model that takes a budget offers named budgets up to its own ceiling', async () => {
+    mount({ '/api/ai/config': { items: [{ ...prodConfig, model: 'claude-opus-4-1' }] } })
     fireEvent.click(await screen.findByRole('button', { name: `Edit ${prodConfig.label}` }))
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Extended thinking' }))
-    expect(screen.getByLabelText('Thinking budget in tokens')).toBeInTheDocument()
+    const picker = await screen.findByLabelText('Reasoning')
+    const labels = within(picker)
+      .getAllByRole('option')
+      .map(o => o.textContent)
+    // Opus 4.1 writes 32k at most, so its Maximum leaves the answer room below that.
+    expect(labels).toEqual([
+      'Off · no reasoning',
+      'Light · 4,096 tokens',
+      'Standard · 8,192 tokens',
+      'Deep · 16,384 tokens',
+      'Maximum · 31,488 tokens',
+    ])
   })
 
   it('lists configs with default/credential badges and lets an admin test one', async () => {

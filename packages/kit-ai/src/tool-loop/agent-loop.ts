@@ -422,20 +422,21 @@ export function appendUserText(messages: ChatMessage[], text: string): void {
  */
 export function modelCallParams(
   options: ModelCallOptions
-): Pick<ChatParams, 'privacy' | 'requireConfigured' | 'temperature'> {
+): Pick<ChatParams, 'privacy' | 'requireConfigured' | 'temperature' | 'reasoning'> {
   return {
     ...(options.privacy !== undefined && { privacy: options.privacy }),
     ...(options.requireConfigured !== undefined && {
       requireConfigured: options.requireConfigured,
     }),
     ...(options.temperature !== undefined && { temperature: options.temperature }),
+    ...(options.reasoning !== undefined && { reasoning: options.reasoning }),
   }
 }
 
 /**
  * A call's options over its agent's (`meta.modelCall`): a call can only tighten. `strict` from
  * either side is strict, `requireConfigured` from either side holds, and the call's
- * `temperature` wins over the agent's.
+ * `temperature` and `reasoning` win over the agent's.
  */
 export function tightenModelCall(
   base: ModelCallOptions | undefined,
@@ -447,10 +448,12 @@ export function tightenModelCall(
       : (call?.privacy ?? base?.privacy)
   const requireConfigured = base?.requireConfigured || call?.requireConfigured || undefined
   const temperature = call?.temperature ?? base?.temperature
+  const reasoning = call?.reasoning ?? base?.reasoning
   return {
     ...(privacy !== undefined && { privacy }),
     ...(requireConfigured && { requireConfigured }),
     ...(temperature !== undefined && { temperature }),
+    ...(reasoning !== undefined && { reasoning }),
   }
 }
 

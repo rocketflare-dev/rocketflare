@@ -43,7 +43,7 @@
     "kit-sdk/./ai#MapOptions": { "kind": "interface", "tier": "public", "hash": "f4d3e03eeea8", "refs": [] },
     "kit-sdk/./ai#McpToolAnnotations": { "kind": "interface", "tier": "public", "hash": "4c34aafb1e47", "refs": [] },
     "kit-sdk/./ai#McpToolScope": { "kind": "type", "tier": "public", "hash": "bc34843c2869", "refs": [] },
-    "kit-sdk/./ai#ModelCallOptions": { "kind": "interface", "tier": "public", "hash": "1174c04449ef", "refs": ["ModelPrivacy"] },
+    "kit-sdk/./ai#ModelCallOptions": { "kind": "interface", "tier": "public", "hash": "f1396b1a339b", "refs": ["ModelPrivacy","ReasoningLevel"] },
     "kit-sdk/./ai#ModelPrivacy": { "kind": "type", "tier": "public", "hash": "f2f6411ec04b", "refs": [] },
     "kit-sdk/./ai#OnceOptions": { "kind": "interface", "tier": "public", "hash": "f667c253796b", "refs": [] },
     "kit-sdk/./ai#PickOptions": { "kind": "interface", "tier": "public", "hash": "66d1b62301e0", "refs": ["ModelCallOptions"] },

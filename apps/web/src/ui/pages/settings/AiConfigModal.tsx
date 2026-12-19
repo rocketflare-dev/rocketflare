@@ -12,13 +12,14 @@ import {
   type AiScope,
   modelNoticeText,
   type TestAiConfigResponse,
-  THINKING_ANSWER_HEADROOM,
-  THINKING_MAX_BUDGET,
-  THINKING_MIN_BUDGET,
 } from '@rocketflare/kit-contracts/ai/config'
 import { FieldError, Modal } from '@rocketflare/kit-ui/components/shared'
 import type { AiProviderInfo } from '@rocketflare/kit-ui/hooks/useAiConfig'
-import { OTHER_MODEL, useAiConfigForm } from '@rocketflare/kit-ui/hooks/useAiConfigForm'
+import {
+  OTHER_MODEL,
+  type ReasoningChoice,
+  useAiConfigForm,
+} from '@rocketflare/kit-ui/hooks/useAiConfigForm'
 
 const SCOPE_LABEL: Record<AiScope, string> = {
   chat: 'chat',
@@ -84,9 +85,9 @@ function AiConfigForm({
     isChat,
     keepsKey,
     defaultModel,
-    traits,
-    offersThinking,
-    takesBudget,
+    offersReasoning,
+    reasoningOptions,
+    alwaysReasons,
     options,
     modelNotice,
     fields,
@@ -114,10 +115,8 @@ function AiConfigForm({
     setApiKey,
     isDefault,
     setIsDefault,
-    thinkingEnabled,
-    setThinkingEnabled,
-    thinkingBudget,
-    setThinkingBudget,
+    reasoning,
+    setReasoning,
     serviceTier,
     setServiceTier,
   } = fields
@@ -312,58 +311,30 @@ function AiConfigForm({
           <FieldError message={err('model')} />
         </div>
 
-        {offersThinking && (
+        {offersReasoning && (
           <div>
-            <label className="label cursor-pointer justify-start gap-3">
-              <input
-                type="checkbox"
-                className="toggle toggle-sm toggle-primary"
-                checked={thinkingEnabled}
-                onChange={e => setThinkingEnabled(e.target.checked)}
-              />
-              <span className="text-sm font-medium">
-                {takesBudget ? 'Extended thinking' : 'Thinking'}
-              </span>
+            <label htmlFor="ai-reasoning" className="label text-sm font-medium">
+              Reasoning
             </label>
-            {thinkingEnabled && takesBudget ? (
-              <div className="mt-1.5">
-                <label htmlFor="ai-thinking-budget" className="sr-only">
-                  Thinking budget in tokens
-                </label>
-                <input
-                  id="ai-thinking-budget"
-                  type="number"
-                  className={`input input-sm w-44 ${err('thinking') ? 'input-error' : ''}`}
-                  min={THINKING_MIN_BUDGET}
-                  max={THINKING_MAX_BUDGET}
-                  step={256}
-                  value={thinkingBudget}
-                  onChange={e => setThinkingBudget(e.target.value)}
-                  placeholder={`${THINKING_MIN_BUDGET}–${THINKING_MAX_BUDGET}`}
-                  aria-invalid={err('thinking') ? true : undefined}
-                />
-                <p className="text-xs text-muted mt-1">
-                  Reasoning tokens bill as output; keep at least {THINKING_ANSWER_HEADROOM} tokens
-                  of answer room above the budget.
-                </p>
-                <FieldError message={err('thinking')} />
-              </div>
-            ) : thinkingEnabled ? (
-              <p className="text-xs text-muted">
-                The model decides how much to think, at its default effort. Reasoning tokens bill as
-                output.
-              </p>
-            ) : traits.thinksAnyway ? (
-              <p className="text-xs text-muted">
-                This model always reasons and cannot be switched off — off sends the lowest setting
-                it accepts. Reasoning tokens bill as output.
-              </p>
-            ) : (
-              <p className="text-xs text-muted">
-                Off by default and sent explicitly — a reasoning model would otherwise bill for
-                thinking this surface discards.
-              </p>
-            )}
+            <select
+              id="ai-reasoning"
+              className={`select select-sm w-full ${err('thinking') ? 'select-error' : ''}`}
+              value={reasoning}
+              onChange={e => setReasoning(e.target.value as ReasoningChoice)}
+              aria-invalid={err('thinking') ? true : undefined}
+            >
+              {reasoningOptions.map(o => (
+                <option key={o.value} value={o.value}>
+                  {o.label} · {o.detail}
+                </option>
+              ))}
+            </select>
+            <p className="text-xs text-muted mt-1">
+              {alwaysReasons
+                ? "This model always reasons. Default leaves the depth to the provider's own recommendation; a level sets it. Reasoning bills as output."
+                : 'How hard the model thinks before it answers. Deeper is slower and costs more: reasoning bills as output.'}
+            </p>
+            <FieldError message={err('thinking')} />
           </div>
         )}
 

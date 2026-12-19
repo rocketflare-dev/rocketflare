@@ -292,6 +292,12 @@ ones their slice touches, and say what enforces each, so the rule is a test and 
   them on: the decision key must be stable across attempts (a reused key with different questions
   FAILS the run), and the items a decision is about must be frozen behind `ctx.once` first. Without
   a TypeSafe key the chat model answers, uncalibrated — tell them before they tune a threshold.
+- **Reasoning is a level, set where the work needs it.** Ask which steps need careful thought (a
+  judgement, a plan, a hard extraction) and which are routine (a summary, a lookup). Coach
+  `meta.modelCall: { reasoning: 'standard' }` on the agent, and a step's own `reasoning: 'deep'` or
+  `'light'` on its call (`ctx.ai.structured`, a tool loop, `ctx.decide`), which wins for that call.
+  Each model maps the level to its own control and a model without one ignores it, so they never
+  name a vendor's field. Deeper costs more: reasoning bills as output, which matters at volume.
 - **Volume: when the agent runs per case, many times a day**. Ask how many cases a day, and
   whether two of them may ever run at once for one organisation. The answers pick three things:
   - **`exclusive`** — `true` only when two runs would step on each other (one shared document, one

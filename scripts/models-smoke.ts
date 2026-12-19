@@ -13,6 +13,8 @@
  *     and the round-trip of whatever opaque blocks the provider needs back (reasoning, Gemini's
  *     thought signature).
  *   - one line, not streamed, thinking OFF: proves the traits' "off" shape is accepted.
+ *   - one line per reasoning level the model offers, set on the call (`reasoning`): proves what
+ *     each level sends (a budget, an effort, Gemini's level) is accepted.
  * Per embeddings model, one call, checked for the kit's dimension where the kit stores it.
  *
  * Every request goes through a counting `fetch`: a 400 the client recovered from means a trait in
@@ -35,7 +37,7 @@ import {
   EMBEDDING_DIM,
   PROVIDER_PRESETS,
 } from '../packages/kit-contracts/src/ai/config.ts'
-import { modelTraits } from '../packages/kit-contracts/src/ai/internal/models.ts'
+import { modelTraits, reasoningControl } from '../packages/kit-contracts/src/ai/internal/models.ts'
 import { estimateCostMicrocents, priceFor } from '../packages/kit-contracts/src/ai/pricing.ts'
 import type { ModelRuntime } from '../packages/kit-core/src/platform/types.ts'
 
@@ -182,6 +184,7 @@ interface Row {
   kind: 'chat' | 'embeddings'
   toolLoop?: string
   thinkingOff?: string
+  levels?: string
   embed?: string
   recovered400s: number
   priced: string
@@ -282,6 +285,27 @@ async function chatRow(target: Target, model: string): Promise<Row> {
     thinkingOff = `FAIL ${short(err)}`
   }
 
+  // Every reasoning level the model offers, set on the call itself (an agent step's
+  // `reasoning`), each a one-line answer: what each level sends must be accepted.
+  const offeredLevels = reasoningControl(target.provider, model).levels.map(l => l.level)
+  let levels = offeredLevels.length ? `ok (${offeredLevels.join(', ')})` : 'none'
+  for (const level of offeredLevels) {
+    try {
+      const result = await build(false).complete({
+        model,
+        maxTokens: 2048,
+        reasoning: level,
+        messages: [{ role: 'user', content: 'Reply with the single word: pong' }],
+      })
+      addCost(result.usage)
+      if (!result.content.some(b => b.type === 'text' && b.text.trim()))
+        throw new Error('empty answer')
+    } catch (err) {
+      levels = `FAIL at ${level}: ${short(err)}`
+      break
+    }
+  }
+
   const recovered400s = counter.statuses.filter(s => s === 400).length
   const priced = !target.priced ? 'n/a' : priceFor(target.provider, model) ? 'yes' : 'NO'
   return {
@@ -290,10 +314,16 @@ async function chatRow(target: Target, model: string): Promise<Row> {
     kind: 'chat',
     toolLoop,
     thinkingOff,
+    levels,
     recovered400s,
     priced,
     costUsd: cost === null ? null : cost / 100_000_000,
-    ok: toolLoop === 'ok' && thinkingOff === 'ok' && recovered400s === 0 && priced !== 'NO',
+    ok:
+      toolLoop === 'ok' &&
+      thinkingOff === 'ok' &&
+      !levels.startsWith('FAIL') &&
+      recovered400s === 0 &&
+      priced !== 'NO',
   }
 }
 
@@ -361,10 +391,13 @@ if (asJson) {
     const cost = r.costUsd === null ? '' : ` $${r.costUsd.toFixed(4)}`
     const checks =
       r.kind === 'chat'
-        ? `tool loop: ${r.toolLoop} · thinking off: ${r.thinkingOff}`
+        ? `tool loop: ${r.toolLoop} · thinking off: ${r.thinkingOff} · levels: ${r.levels}`
         : `embed: ${r.embed}`
     // A 400 behind a check that still passed was recovered: the traits misjudged the model.
-    const passed = r.kind === 'chat' ? r.toolLoop === 'ok' && r.thinkingOff === 'ok' : true
+    const passed =
+      r.kind === 'chat'
+        ? r.toolLoop === 'ok' && r.thinkingOff === 'ok' && !r.levels?.startsWith('FAIL')
+        : true
     const trait =
       r.recovered400s && passed ? ` · TRAIT MISJUDGED (${r.recovered400s}× 400 recovered)` : ''
     console.log(`${status} ${r.target} ${r.model} — ${checks} · priced: ${r.priced}${trait}${cost}`)

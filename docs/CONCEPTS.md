@@ -1982,18 +1982,35 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   Opus/Sonnet 5.5 and Fable 5.1 refuse a forced tool, so a forced tool becomes a prompt instruction.
   First-party `openai` speaks the **Responses API** (`store: false`), because
   Chat Completions cannot call tools on GPT-6 Astra/6.1 Sol, nor on Luna while it reasons.
-  Thinking off there means the lowest `reasoning.effort` the model takes. `openai_compatible` stays
-  on Chat Completions. Reasoning (Claude thinking blocks, OpenAI reasoning items) rides a tool loop
+  `openai_compatible` stays on Chat Completions. Reasoning (Claude thinking blocks, OpenAI reasoning items) rides a tool loop
   as opaque `reasoning` blocks, returned unmodified to the provider that produced it. It is kept
   in checkpoints and never in chat history. Each adapter recovers ONCE from a refusal the traits
   misjudged (thinking, sampling, forced tool, effort, a replayed block's signature) and remembers
   it. So an unknown id costs one call, and it is read as the newest generation.
+- **Reasoning is one setting with five values, mapped per MODEL**: Off · Light · Standard · Deep ·
+  Maximum (`REASONING_LEVELS`, `@rocketflare/kit-contracts/ai/config`). `reasoningControl(provider,
+  model)` (the kit-internal `ai/internal/models`) says which levels a model offers and what each
+  sends, and the settings form, the server (`thinkingIssue`) and the adapters all read it:
+  - a **budget** (Claude 4.5 and earlier, Anthropic-compatible vendors): 4,096 · 8,192 · 16,384 ·
+    the model's ceiling, its output limit less the answer's room and never above 32,000 (Anthropic
+    advises batch above that), so Opus 4 and 4.1 stop at 31,488;
+  - an **effort**: Claude 4.6+'s `output_config.effort`, OpenAI's `reasoning.effort` (GPT-5.x and
+    the o-series stop at Deep), Gemini's `reasoning_effort` on Google's endpoint (`xhigh` only on
+    helium, neon and hydrogen): low · medium · high · max;
+  - **Off** sends the model's "off" (`disabled`, `between_tools`, `none`). A model that cannot
+    stop (Opus 5.5, Fable, GPT-6 Astra, 6.1+ Sol, Gemini 3+) offers **Default** instead, which sends
+    no setting, so the provider's recommended depth applies.
+  A level the model lacks sends the nearest below it; a model with no control ignores it. A config
+  saved before levels (`thinking.level` absent) sends what it always did: its budget, or the
+  model's default depth. A budget model's `max_tokens` above what the Anthropic SDK sends unstreamed
+  (21,333) makes `complete()` stream and return the final message.
 - **Per-call model options** (`ModelCallOptions`, `@rocketflare/kit-contracts/ai/config`, re-exported
   from `@rocketflare/kit-ai/models/types`): `{ privacy?: 'standard' | 'strict'; requireConfigured?:
-  boolean; temperature?: number }`, taken by `runToolLoop`, `callStructuredTool`,
+  boolean; temperature?: number; reasoning?: 'off' | ReasoningLevel }`, taken by `runToolLoop`, `callStructuredTool`,
   `runStreamingChat`, `ctx.decide(key, request, options)` (and the same fields on `sift` / `pick`),
   an agent's `meta.modelCall` (every call of every run; a call's own options only tighten it:
-  strict or `requireConfigured` from either side holds, the call's temperature wins) and a unit's
+  strict or `requireConfigured` from either side holds, the call's temperature and reasoning win)
+  and a unit's
   `ctx.ai.structured`. They ride each request as `ChatParams` fields, so the resolver's client, the
   adapter and the trace wrapper each see them per call. Unset, every request is the one it always was.
   - `requireConfigured`: only a model the organisation configured answers, an `agent_models`

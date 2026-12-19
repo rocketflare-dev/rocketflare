@@ -28,7 +28,7 @@ import {
   type TestAiConfigRequest,
   type UpsertAiConfigRequest,
 } from '@rocketflare/kit-contracts/ai/config'
-import { modelTraits, thinkingIssue } from '@rocketflare/kit-contracts/ai/internal/models'
+import { reasoningControl, thinkingIssue } from '@rocketflare/kit-contracts/ai/internal/models'
 import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
 import { asAppDatabase, type Database } from '@rocketflare/kit-core/db/client'
 import { BadRequestError, NotFoundError } from '@rocketflare/kit-core/http/errors'
@@ -157,15 +157,23 @@ function validateUpsert(body: UpsertAiConfigRequest, existing: AiConfigRow | und
   // What thinking means is per MODEL (`@rocketflare/kit-contracts/ai/internal/models`): a budget
   // only where the model takes one (Claude ≤ 4.5, compatible vendors); adaptive and effort models
   // take a switch.
-  const issue = thinkingIssue(
-    modelTraits(body.provider, body.model),
-    info.supportsThinking,
-    body.thinking
-  )
+  const issue = thinkingIssue(body.provider, body.model, info.supportsThinking, body.thinking)
   if (issue === 'unsupported') {
     throw new BadRequestError(
       `${info.name} · ${body.model} has no thinking control`,
       'thinking_unsupported'
+    )
+  }
+  if (issue === 'level_unavailable') {
+    throw new BadRequestError(
+      `${body.model} does not offer reasoning level ${body.thinking?.level}`,
+      'thinking_level_unavailable'
+    )
+  }
+  if (issue === 'budget_too_large') {
+    throw new BadRequestError(
+      `${body.model} takes a reasoning budget of at most ${reasoningControl(body.provider, body.model).maxBudget} tokens`,
+      'thinking_budget_too_large'
     )
   }
   if (issue === 'budget_required') {

@@ -149,34 +149,38 @@ describe('the AI provider form', () => {
     expect(requestBody(fetchMock, 'POST /api/ai/config')).toBeUndefined()
   })
 
-  it('extended thinking without a budget is refused; with one it is sent', async () => {
+  it('a level on a budget model saves the level and its budget', async () => {
     const fetchMock = mount([stored])
     await edit('Prod')
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Extended thinking' }))
-    fireEvent.submit(form())
-    expect(
-      await screen.findByText('Enter a token budget for extended thinking')
-    ).toBeInTheDocument()
-    expect(requestBody(fetchMock, 'POST /api/ai/config')).toBeUndefined()
-    fireEvent.change(screen.getByLabelText('Thinking budget in tokens'), {
-      target: { value: '2048' },
-    })
+    fireEvent.change(await screen.findByLabelText('Reasoning'), { target: { value: 'deep' } })
     fireEvent.submit(form())
     await waitFor(() =>
       expect(requestBody(fetchMock, 'POST /api/ai/config')).toMatchObject({
-        thinking: { enabled: true, budgetTokens: 2048 },
+        thinking: { enabled: true, level: 'deep', budgetTokens: 16_384 },
       })
     )
   })
 
-  it('thinking on a model that takes no budget saves without one', async () => {
+  it('a level on a model that takes no budget saves the level alone', async () => {
     const fetchMock = mount([{ ...stored, model: 'claude-sonnet-5-5' }])
     await edit('Prod')
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Thinking' }))
+    fireEvent.change(await screen.findByLabelText('Reasoning'), { target: { value: 'standard' } })
+    fireEvent.submit(form())
+    await waitFor(() =>
+      expect(requestBody(fetchMock, 'POST /api/ai/config')).toEqual(
+        expect.objectContaining({ thinking: { enabled: true, level: 'standard' } })
+      )
+    )
+  })
+
+  it('a budget saved before levels stays as Custom until another is picked', async () => {
+    const fetchMock = mount([{ ...stored, thinking: { enabled: true, budgetTokens: 3000 } }])
+    await edit('Prod')
+    expect(await screen.findByLabelText('Reasoning')).toHaveValue('custom')
     fireEvent.submit(form())
     await waitFor(() =>
       expect(requestBody(fetchMock, 'POST /api/ai/config')).toMatchObject({
-        thinking: { enabled: true },
+        thinking: { enabled: true, budgetTokens: 3000 },
       })
     )
   })

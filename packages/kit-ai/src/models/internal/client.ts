@@ -28,6 +28,7 @@ import {
   ADAPTIVE_THINKING_MIN_MAX_TOKENS,
   type AiProvider,
   EMBEDDING_DIM,
+  type ReasoningLevel,
   THINKING_ANSWER_HEADROOM,
 } from '@rocketflare/kit-contracts/ai/config'
 import {
@@ -35,6 +36,8 @@ import {
   modelTraits,
   openAiLowestEffort,
   openAiModelTraits,
+  reasoningControl,
+  reasoningValue,
 } from '@rocketflare/kit-contracts/ai/internal/models'
 import type { ModelRuntime } from '@rocketflare/kit-core/platform/types'
 import { cachedSystem, withRollingCacheBreakpoints } from '../../tool-loop/agent-loop'
@@ -90,6 +93,12 @@ export interface EmbeddingsClientOptions {
   fetch?: FetchLike
 }
 
+/**
+ * The largest `max_tokens` the Anthropic SDK sends without streaming: it expects an hour per 128k
+ * tokens and refuses a call it expects to pass ten minutes (`calculateNonstreamingTimeout`).
+ */
+const NON_STREAMING_MAX_TOKENS = Math.floor((128_000 * 10) / 60)
+
 /** `tool_choice` values that FORCE a tool call and are therefore incompatible with extended thinking. */
 const FORCED_TOOL_CHOICES = new Set(['tool', 'any'])
 
@@ -120,30 +129,84 @@ export function reconcileThinking(body: Record<string, unknown>): Record<string,
  * `disabled`, Sonnet 5.5's `between_tools`, or nothing at all on a model that always thinks.
  */
 function anthropicThinking(
+  provider: AiProvider,
+  model: string,
   traits: ModelTraits,
-  defaults: RequestDefaults | undefined
+  reasoning: Reasoning
 ): Record<string, unknown> | undefined {
-  const setting = defaults?.thinking
-  const budget = setting?.enabled ? setting.budgetTokens : undefined
   if (traits.thinking === 'extended') {
-    return budget ? { type: 'enabled', budget_tokens: budget } : { type: 'disabled' }
+    const budget = !reasoning.on
+      ? undefined
+      : reasoning.level
+        ? reasoningValue(reasoningControl(provider, model), reasoning.level)
+        : reasoning.budget
+    return typeof budget === 'number'
+      ? { type: 'enabled', budget_tokens: budget }
+      : { type: 'disabled' }
   }
-  if (setting?.enabled) return { type: 'adaptive' }
+  if (reasoning.on) return { type: 'adaptive' }
   if (traits.thinkingOff === 'disabled') return { type: 'disabled' }
   if (traits.thinkingOff === 'between_tools') return { type: 'between_tools' }
   return undefined
 }
 
+/**
+ * Claude's `output_config.effort` for adaptive thinking: the level's effort while it reasons. None
+ * otherwise: a model that cannot stop (Opus 5.5, Fable) then reasons at Anthropic's recommended
+ * default, and a row saved before levels keeps the model's own default too.
+ */
+function anthropicEffort(
+  provider: AiProvider,
+  model: string,
+  traits: ModelTraits,
+  reasoning: Reasoning
+): string | undefined {
+  if (provider !== 'anthropic' || traits.thinking !== 'adaptive') return undefined
+  const control = reasoningControl(provider, model)
+  return reasoning.on && reasoning.level
+    ? (reasoningValue(control, reasoning.level) as string)
+    : undefined
+}
+
 /** The body params a config's defaults imply. Thinking is sent EXPLICITLY when the model takes it. */
 function anthropicDefaults(
+  provider: AiProvider,
+  params: ChatParams,
   traits: ModelTraits,
   defaults: RequestDefaults | undefined
 ): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   if (defaults?.serviceTier) out.service_tier = defaults.serviceTier
-  const thinking = anthropicThinking(traits, defaults)
+  const reasoning = reasoningFor(params, defaults)
+  const thinking = anthropicThinking(provider, params.model, traits, reasoning)
   if (thinking) out.thinking = thinking
+  const effort = anthropicEffort(provider, params.model, traits, reasoning)
+  if (effort) out.output_config = { effort }
   return out
+}
+
+/** What a call asks of the model's reasoning: on at a level (or a stored budget), or off. */
+interface Reasoning {
+  on: boolean
+  level?: ReasoningLevel
+  budget?: number
+}
+
+/**
+ * The call's own `reasoning` (an agent's or a step's `ModelCallOptions`) over the config's
+ * setting. A config saved before levels is on with no level: a stored budget where the model takes
+ * one, else the model's default depth.
+ */
+export function reasoningFor(params: ChatParams, defaults: RequestDefaults | undefined): Reasoning {
+  if (params.reasoning === 'off') return { on: false }
+  if (params.reasoning) return { on: true, level: params.reasoning }
+  const setting = defaults?.thinking
+  if (!setting?.enabled) return { on: false }
+  return {
+    on: true,
+    ...(setting.level && { level: setting.level }),
+    ...(setting.budgetTokens && { budget: setting.budgetTokens }),
+  }
 }
 
 /**
@@ -332,7 +395,7 @@ function anthropicBody(
     forced && !traits.forcedToolChoice ? forcedToolText(params.toolChoice) : undefined
   const system = instruction ? appendSystem(params.system, instruction) : params.system
   const body: Record<string, unknown> = {
-    ...anthropicDefaults(traits, defaults),
+    ...anthropicDefaults(provider, params, traits, defaults),
     model: params.model,
     max_tokens: params.maxTokens,
     messages: cache ? withRollingCacheBreakpoints(messages) : messages,
@@ -368,7 +431,10 @@ function anthropicBody(
   ) {
     body.max_tokens = ADAPTIVE_THINKING_MIN_MAX_TOKENS
   }
-  if (quirks?.omitThinking) body.thinking = undefined
+  if (quirks?.omitThinking) {
+    body.thinking = undefined
+    body.output_config = undefined
+  }
   return reconcileThinking(body) as unknown as Anthropic.MessageCreateParams
 }
 
@@ -452,7 +518,7 @@ function createAnthropicChatClient(opts: ChatClientOptions): ChatClient {
     if (hasReasoning(params) && /signature|cannot be modified|redacted_thinking/i.test(message)) {
       return withoutReasoning(params)
     }
-    if (!quirks.omitThinking && /reasoning effort|thinking/i.test(message)) {
+    if (!quirks.omitThinking && /reasoning effort|thinking|effort|output_config/i.test(message)) {
       quirks.omitThinking = true
       return params
     }
@@ -514,10 +580,17 @@ function createAnthropicChatClient(opts: ChatClientOptions): ChatClient {
       for (let attempt = 0; ; attempt++) {
         try {
           loaded = await client()
-          const message = await loaded.sdk.messages.create(
-            { ...bodyFor(current), stream: false },
-            { signal: params.signal }
-          )
+          const body = bodyFor(current)
+          // Above this the SDK refuses a non-streamed call ("Streaming is required for operations
+          // that may take longer than 10 minutes"): a large reasoning budget raises `max_tokens`
+          // past it, so such a call streams and returns the final message, as Anthropic advises.
+          const message =
+            body.max_tokens > NON_STREAMING_MAX_TOKENS
+              ? await loaded.sdk.messages.stream(body, { signal: params.signal }).finalMessage()
+              : await loaded.sdk.messages.create(
+                  { ...body, stream: false },
+                  { signal: params.signal }
+                )
           return fromAnthropicMessage(message, provider)
         } catch (err) {
           const next = attempt < MAX_RECOVERIES ? recover(err, current, loaded?.APIError) : null
@@ -753,7 +826,8 @@ function openAiBody(
   params: ChatParams,
   stream: boolean,
   baseUrl: string,
-  provider: AiProvider
+  provider: AiProvider,
+  defaults?: RequestDefaults
 ): Record<string, unknown> {
   const body: Record<string, unknown> = {
     model: params.model,
@@ -764,6 +838,16 @@ function openAiBody(
   }
   if (stream) body.stream_options = { include_usage: true }
   if (params.temperature !== undefined) body.temperature = params.temperature
+  // Gemini on Google's endpoint: the level's `reasoning_effort`. Gemini 3+ cannot stop, so "off"
+  // (its Default) sends none and Google's recommended depth applies.
+  if (modelTraits(provider, params.model).thinking === 'effort') {
+    const reasoning = reasoningFor(params, defaults)
+    const effort =
+      reasoning.on && reasoning.level
+        ? reasoningValue(reasoningControl(provider, params.model), reasoning.level)
+        : undefined
+    if (effort) body.reasoning_effort = effort
+  }
   if (params.tools?.length) {
     body.tools = params.tools.map(t => ({
       type: 'function',
@@ -896,7 +980,7 @@ function createOpenAiChatClient(opts: ChatClientOptions): ChatClient {
             fetchImpl,
             url,
             apiKey,
-            openAiBody(params, false, base, provider),
+            openAiBody(params, false, base, provider, opts.defaults),
             params.signal
           )
         } catch (err) {
@@ -914,7 +998,7 @@ function createOpenAiChatClient(opts: ChatClientOptions): ChatClient {
             fetchImpl,
             url,
             apiKey,
-            openAiBody({ ...params, temperature: undefined }, false, base, provider),
+            openAiBody({ ...params, temperature: undefined }, false, base, provider, opts.defaults),
             params.signal
           )
         }
@@ -951,7 +1035,7 @@ function createOpenAiChatClient(opts: ChatClientOptions): ChatClient {
           fetchImpl,
           url,
           apiKey,
-          openAiBody(params, true, base, provider),
+          openAiBody(params, true, base, provider, opts.defaults),
           params.signal
         )
         if (!res.body) throw new AiError('unavailable', provider, 'Empty response body')
@@ -1112,11 +1196,17 @@ export function responsesBody(
   }
   const instructions = systemText(params.system)
   if (instructions) body.instructions = instructions
-  // Thinking on = the model's own default effort; off = the lowest it takes.
+  // Off = `none` where the model takes it; a model that cannot stop gets no effort, so OpenAI's
+  // recommended default applies. On = the level's effort, or the model's own default for a config
+  // saved before levels.
   let effort: string | undefined
-  if (traits.thinking === 'effort' && !defaults?.thinking?.enabled) {
-    effort = quirks?.effortLow ? 'low' : openAiLowestEffort(params.model)
-    body.reasoning = { effort }
+  if (traits.thinking === 'effort') {
+    const reasoning = reasoningFor(params, defaults)
+    if (!reasoning.on && !traits.thinksAnyway)
+      effort = quirks?.effortLow ? 'low' : openAiLowestEffort(params.model)
+    else if (reasoning.level)
+      effort = reasoningValue(reasoningControl('openai', params.model), reasoning.level) as string
+    if (effort) body.reasoning = { effort }
   }
   const reasons = traits.thinking === 'effort' && effort !== 'none'
   // GPT-6: "When reasoning effort is not `none`, remove `temperature`".
