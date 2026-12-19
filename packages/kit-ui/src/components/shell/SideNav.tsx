@@ -44,6 +44,7 @@ import {
   type NavDrillStep,
   rowDrillKey,
 } from '../../navigation/nav-tree'
+import { usePreloadRoute } from '../../navigation/route-preload'
 import { LogoMark } from '../shared/LogoMark'
 import { isDrawerOpen, KEEP_DRAWER_OPEN, setDrawerOpen } from './useDrawer'
 import { useNavDrill } from './useNavDrill'
@@ -312,6 +313,7 @@ export default function SideNav({ items, footer, forceCollapsed }: SideNavProps)
   const { NavBrand } = useBrand()
   const location = useLocation()
   const canAccess = useNavGuard()
+  const preloadRoute = usePreloadRoute()
   const { name, version } = useAppInfo()
   const build = version && version !== DEV_VERSION ? version : null
   const nav = items ?? kitUi.nav
@@ -487,7 +489,7 @@ export default function SideNav({ items, footer, forceCollapsed }: SideNavProps)
     const badge = badgeValueFor(item, badges)
     const warn = item.badgeTone === 'warning'
     const accent = item.badgeTone === 'accent'
-    const { active, current = active, opens = false } = options
+    const { active, current = active, opens = false, to } = options
     const className = `nav-item flex items-center gap-2.5 ${
       isCollapsed ? 'justify-center px-3 py-2.5' : 'px-2.5 py-2'
     }${opens ? ' w-full min-w-0 pointer-coarse:min-h-11' : ''}`
@@ -536,13 +538,16 @@ export default function SideNav({ items, footer, forceCollapsed }: SideNavProps)
     )
     return (
       <div key={options.key} className="relative group">
-        {options.to !== undefined ? (
+        {to !== undefined ? (
           // A plain Link: NavLink would set aria-current on every prefix match by itself.
           <Link
-            to={options.to}
+            to={to}
             // An entry that opens a level navigates and stays in the drawer, to show that level.
             state={opens ? KEEP_DRAWER_OPEN : undefined}
             onClick={options.onClick}
+            // The page's code starts loading as the pointer or focus arrives, before the click.
+            onPointerEnter={() => preloadRoute(to)}
+            onFocus={() => preloadRoute(to)}
             data-active={active}
             data-nav-key={options.navKey}
             aria-current={current ? 'page' : undefined}

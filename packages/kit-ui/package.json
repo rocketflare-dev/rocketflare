@@ -135,6 +135,7 @@
     "./navigation/nav-config": "./src/navigation/nav-config.ts",
     "./navigation/navigation": "./src/navigation/navigation.ts",
     "./navigation/notificationLink": "./src/navigation/notificationLink.ts",
+    "./navigation/route-preload": "./src/navigation/route-preload.tsx",
     "./navigation/settings-path": "./src/navigation/settings-path.ts",
     "./streams/aguiStream": "./src/streams/aguiStream.ts",
     "./streams/internal/websocketClient": "./src/streams/internal/websocketClient.ts",

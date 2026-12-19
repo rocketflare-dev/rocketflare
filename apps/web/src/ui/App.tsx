@@ -1,7 +1,8 @@
 /**
  * Providers + route table.
  *
- * Provider order: KitUiProvider (the app's UI assembly, `./kit`) → ErrorBoundary →
+ * Provider order: KitUiProvider (the app's UI assembly, `./kit`) → RoutePreloadProvider (starts
+ * the address's lazy page with the session request; `PRELOADS`) → ErrorBoundary →
  * QueryClientProvider → AuthProvider → AbilityProvider → WebSocketProvider (connects once authenticated with a tenant, invalidates queries on events)
  * → BrowserRouter (NavigationBridge, ScrollToTop, routes, ToastContainer).
  *
@@ -48,6 +49,11 @@ import {
   SETTINGS_GUARD,
 } from '@rocketflare/kit-ui/navigation/kit-nav'
 import { NavigationBridge } from '@rocketflare/kit-ui/navigation/navigation'
+import {
+  lazyPage,
+  type PreloadRoute,
+  RoutePreloadProvider,
+} from '@rocketflare/kit-ui/navigation/route-preload'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, matchRoutes, Navigate, Route, Routes, useLocation } from 'react-router'
@@ -56,41 +62,85 @@ import Home from '@/ui/pages/Home'
 import Login from '@/ui/pages/Login'
 import NotFound from '@/ui/pages/NotFound'
 
+// Every lazy page is a `lazyPage`, which keeps its loader, and has its line in `PRELOADS` below.
 // Public / no-tenant pages
-const MagicLinkSent = lazy(() => import('@/ui/pages/MagicLinkSent'))
-const MagicLinkConfirm = lazy(() => import('@/ui/pages/MagicLinkConfirm'))
-const CliConfirm = lazy(() => import('@/ui/pages/CliConfirm'))
-const OAuthConsent = lazy(() => import('@/ui/pages/OAuthConsent'))
-const InviteAccept = lazy(() => import('@/ui/pages/InviteAccept'))
-const SelectTenant = lazy(() => import('@/ui/pages/SelectTenant'))
-const Pending = lazy(() => import('@/ui/pages/Pending'))
-const NoAccess = lazy(() => import('@/ui/pages/NoAccess'))
+const MagicLinkSent = lazyPage(() => import('@/ui/pages/MagicLinkSent'))
+const MagicLinkConfirm = lazyPage(() => import('@/ui/pages/MagicLinkConfirm'))
+const CliConfirm = lazyPage(() => import('@/ui/pages/CliConfirm'))
+const OAuthConsent = lazyPage(() => import('@/ui/pages/OAuthConsent'))
+const InviteAccept = lazyPage(() => import('@/ui/pages/InviteAccept'))
+const SelectTenant = lazyPage(() => import('@/ui/pages/SelectTenant'))
+const Pending = lazyPage(() => import('@/ui/pages/Pending'))
+const NoAccess = lazyPage(() => import('@/ui/pages/NoAccess'))
 // Shell pages
-const Profile = lazy(() => import('@/ui/pages/Profile'))
-const Notifications = lazy(() => import('@/ui/pages/Notifications'))
-const Activity = lazy(() => import('@/ui/pages/Activity'))
-const SettingsLayout = lazy(() => import('@/ui/pages/settings/SettingsLayout'))
+const Profile = lazyPage(() => import('@/ui/pages/Profile'))
+const Notifications = lazyPage(() => import('@/ui/pages/Notifications'))
+const Activity = lazyPage(() => import('@/ui/pages/Activity'))
+const SettingsLayout = lazyPage(() => import('@/ui/pages/settings/SettingsLayout'))
 // Its own chunk — the markdown renderer must not ride in the main bundle.
-const ChatPage = lazy(() => import('@/ui/pages/chat/ChatPage'))
+const ChatPage = lazyPage(() => import('@/ui/pages/chat/ChatPage'))
 // Also carries the markdown renderer (run transcripts) — lazy for the same reason.
-const AgentsPage = lazy(() => import('@/ui/pages/agents/AgentsPage'))
-const RunPage = lazy(() => import('@/ui/pages/agents/RunPage'))
-const AgentPage = lazy(() => import('@/ui/pages/agents/AgentPage'))
-const AllRunsPage = lazy(() => import('@/ui/pages/agents/AllRunsPage'))
+const AgentsPage = lazyPage(() => import('@/ui/pages/agents/AgentsPage'))
+const RunPage = lazyPage(() => import('@/ui/pages/agents/RunPage'))
+const AgentPage = lazyPage(() => import('@/ui/pages/agents/AgentPage'))
+const AllRunsPage = lazyPage(() => import('@/ui/pages/agents/AllRunsPage'))
 // The knowledge base — ingest/upload + list on /documents, hybrid search on /search.
-const DocumentsPage = lazy(() => import('@/ui/pages/documents/DocumentsPage'))
-const SearchPage = lazy(() => import('@/ui/pages/documents/SearchPage'))
+const DocumentsPage = lazyPage(() => import('@/ui/pages/documents/DocumentsPage'))
+const SearchPage = lazyPage(() => import('@/ui/pages/documents/SearchPage'))
 // The detail page — no SideNav entry; it is reached from the list, from Search and from a citation.
-const DocumentViewPage = lazy(() => import('@/ui/pages/documents/DocumentViewPage'))
+const DocumentViewPage = lazyPage(() => import('@/ui/pages/documents/DocumentViewPage'))
 // Knowledge facts (D43): one entity and its facts, behind the flag.
-const EntityPage = lazy(() => import('@/ui/pages/knowledge/EntityPage'))
-const AdminLayout = lazy(() => import('@/ui/pages/admin/AdminLayout'))
-const AccessRequests = lazy(() => import('@/ui/pages/admin/AccessRequests'))
-const TenantList = lazy(() => import('@/ui/pages/admin/TenantList'))
-const TenantDetail = lazy(() => import('@/ui/pages/admin/TenantDetail'))
-const UserList = lazy(() => import('@/ui/pages/admin/UserList'))
-const UserDetail = lazy(() => import('@/ui/pages/admin/UserDetail'))
-const FeatureFlags = lazy(() => import('@/ui/pages/admin/FeatureFlags'))
+const EntityPage = lazyPage(() => import('@/ui/pages/knowledge/EntityPage'))
+const AdminLayout = lazyPage(() => import('@/ui/pages/admin/AdminLayout'))
+const AccessRequests = lazyPage(() => import('@/ui/pages/admin/AccessRequests'))
+const TenantList = lazyPage(() => import('@/ui/pages/admin/TenantList'))
+const TenantDetail = lazyPage(() => import('@/ui/pages/admin/TenantDetail'))
+const UserList = lazyPage(() => import('@/ui/pages/admin/UserList'))
+const UserDetail = lazyPage(() => import('@/ui/pages/admin/UserDetail'))
+const FeatureFlags = lazyPage(() => import('@/ui/pages/admin/FeatureFlags'))
+
+/**
+ * The route table's paths with each lazy page's loader (`RoutePreloadProvider`): the page at the
+ * address starts loading with the session request, and a side nav link's on hover or focus. The
+ * paths are the `<Route>`s' below; the units' routes are listed for the ranking alone, as a
+ * plugin's route gives no loader (`PluginRoute.Component` is a `lazy()`).
+ */
+const PRELOADS: readonly PreloadRoute[] = [
+  { path: '/magic-link/sent', preload: MagicLinkSent.preload },
+  { path: '/magic-link/confirm', preload: MagicLinkConfirm.preload },
+  { path: '/invite/:token', preload: InviteAccept.preload },
+  { path: '/cli/confirm', preload: CliConfirm.preload },
+  { path: '/consent', preload: OAuthConsent.preload },
+  { path: '/select-tenant', preload: SelectTenant.preload },
+  { path: '/pending', preload: Pending.preload },
+  { path: '/no-access', preload: NoAccess.preload },
+  { path: '/profile', preload: Profile.preload },
+  { path: '/notifications', preload: Notifications.preload },
+  { path: '/chat/:conversationId?', preload: ChatPage.preload },
+  { path: '/agents', preload: AgentsPage.preload },
+  { path: '/agents/runs', preload: AllRunsPage.preload },
+  { path: '/agents/:agentKey', preload: AgentPage.preload },
+  { path: '/agents/runs/:runId', preload: RunPage.preload },
+  { path: '/documents', preload: DocumentsPage.preload },
+  { path: '/documents/:documentId', preload: DocumentViewPage.preload },
+  { path: '/knowledge/entities/:type/:id', preload: EntityPage.preload },
+  { path: '/search', preload: SearchPage.preload },
+  { path: '/activity', preload: Activity.preload },
+  { path: '/settings', preload: SettingsLayout.preload },
+  {
+    path: '/admin',
+    preload: AdminLayout.preload,
+    children: [
+      { path: 'access-requests', preload: AccessRequests.preload },
+      { path: 'tenants', preload: TenantList.preload },
+      { path: 'tenants/:id', preload: TenantDetail.preload },
+      { path: 'users', preload: UserList.preload },
+      { path: 'users/:id', preload: UserDetail.preload },
+      { path: 'feature-flags', preload: FeatureFlags.preload },
+    ],
+  },
+  ...kitUi.units.flatMap(unit => unit.routes).map(route => ({ path: route.path })),
+]
 
 // Dev-only TanStack Query devtools, off unless asked for: set `VITE_QUERY_DEVTOOLS=on` in
 // `apps/web/.env.local` (the toggle sits over the bottom of the page, where drawers, modals and
@@ -422,32 +472,35 @@ export default function App() {
   return (
     // The kit's UI reads no build variable: this file tells it whether this is a dev build.
     <KitUiProvider value={kitUi} dev={import.meta.env.DEV}>
-      <ErrorBoundary fullPage>
-        <QueryClientProvider client={queryClient}>
-          <BrandFavicon />
-          <AuthProvider>
-            <AbilityProvider>
-              <WebSocketProvider>
-                <BrowserRouter>
-                  <NavigationBridge />
-                  <ScrollToTop />
-                  <AppRoutes />
-                  <ToastContainer />
-                </BrowserRouter>
-              </WebSocketProvider>
-            </AbilityProvider>
-          </AuthProvider>
-          {ReactQueryDevtools && (
-            <Suspense fallback={null}>
-              <ReactQueryDevtools
-                initialIsOpen={false}
-                buttonPosition="bottom-right"
-                position="right"
-              />
-            </Suspense>
-          )}
-        </QueryClientProvider>
-      </ErrorBoundary>
+      {/* Above AuthProvider: the address's page starts loading with the session request. */}
+      <RoutePreloadProvider routes={PRELOADS}>
+        <ErrorBoundary fullPage>
+          <QueryClientProvider client={queryClient}>
+            <BrandFavicon />
+            <AuthProvider>
+              <AbilityProvider>
+                <WebSocketProvider>
+                  <BrowserRouter>
+                    <NavigationBridge />
+                    <ScrollToTop />
+                    <AppRoutes />
+                    <ToastContainer />
+                  </BrowserRouter>
+                </WebSocketProvider>
+              </AbilityProvider>
+            </AuthProvider>
+            {ReactQueryDevtools && (
+              <Suspense fallback={null}>
+                <ReactQueryDevtools
+                  initialIsOpen={false}
+                  buttonPosition="bottom-right"
+                  position="right"
+                />
+              </Suspense>
+            )}
+          </QueryClientProvider>
+        </ErrorBoundary>
+      </RoutePreloadProvider>
     </KitUiProvider>
   )
 }

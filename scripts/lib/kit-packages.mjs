@@ -766,6 +766,7 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'api/queryClient',
   'api/app-version',
   'navigation/navigation',
+  'navigation/route-preload',
 
   // shared: the primitives every page is built from: the eager barrel and the small helpers.
   'components/shared',

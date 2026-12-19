@@ -967,6 +967,8 @@ export const LAYOUT = Object.freeze({
         'how the Home cards and header items render a slot’s code (a loader without suspending, or a lazy in its Suspense): private, beside the two slots that use it',
       'components/chat/UnitChatCards.tsx':
         'the cards units’ tools put in a chat turn, each rendered by its own unit’s registered component, beside the chat bubble',
+      'navigation/route-preload.tsx':
+        'a lazy page that keeps its loader, and the table that starts the address’s page with the session and a nav link’s on hover: beside the navigation the route table uses',
       'navigation/nav-tree.ts':
         'the side nav’s tree walks and drill levels, which only kit-ui calls: private beside the public nav model',
       'components/shell/useNavDrill.ts':

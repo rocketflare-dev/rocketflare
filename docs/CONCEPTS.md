@@ -1765,8 +1765,24 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   agents to before they build a screen.
   `--check` exits 1 when the pages are stale. The output is deterministic, and a rebuild deletes only
   pages carrying the generator's meta tag. The script is not kit-only, so it ships in every copy.
-- **Providers**: ErrorBoundary → QueryClient → Auth → Ability → WebSocket → Router. A global 401
-  clears the cache and redirects to `/login?returnUrl=`.
+- **Providers**: RoutePreload → ErrorBoundary → QueryClient → Auth → Ability → WebSocket → Router.
+  A global 401 clears the cache and redirects to `/login?returnUrl=`.
+- **A page's code loads early** (kit-ui's `navigation/route-preload.tsx`). `App.tsx` declares each
+  lazy page with `lazyPage(() => import(...))`, which keeps its loader, and lists the paths with
+  their `preload` in one table (`PRELOADS`) handed to `RoutePreloadProvider`. As it first renders,
+  above `AuthProvider`, the provider matches the address against the table with React Router's own
+  ranking and starts that page's import, so a deep link or a refresh loads the page's chunk
+  alongside the session request rather than after it; a side nav link starts its page's import on
+  `pointerenter` or `focus`, once per path. A page whose module is in renders it directly, never
+  through `lazy()`: a `lazy()` over a settled promise still suspends once, and outside a transition
+  React then commits the fallback and holds the page behind its reveal throttle (about 300 ms,
+  measured). A load that fails is forgotten, so the page's own load tries again and reports the
+  error as before (the error boundary; a chunk a deploy removed reloads once).
+- **The start-up ceilings** (`uiBuildReport({ startUp, views })` in `vite.config.ts`) are a
+  tripwire for an accident, a whole library landing in start-up, and only warn; the kit's are
+  500 000 gzip bytes for start-up and 65 000 for Home's lazy sections. What holds the bundle's
+  shape is the structural checks in `check-ui-bundle.mjs` (heavy libraries out of the entry, one
+  copy of each shared library, chunk discipline).
 - **Guards**: one `RequireGuard` primitive; nav items use the same guard as their page. A guard
   list is AND, `{ any: [...] }` is OR; `RequireGuard`'s `fallback` replaces the redirect for a
   reader who fails it.
@@ -1831,7 +1847,7 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
 navigation, never on a timer, so what someone has typed is not lost by surprise; a form left open
 across a deploy stays on the old build until then, and an old UI's call to a route the new API
 changed fails as any error does. A chunk that fails twice within the guard window shows the
-new-version fallback rather than reloading again. No route preloading; no "system" theme or cross-tab sync; the theme switch is
+new-version fallback rather than reloading again. A plugin's or a domain's route (`PluginRoute.Component`, a `lazy()`) gives no loader, so its page loads only when it renders: no start-up or hover preload; no per-route data prefetch (a page's queries start when it renders); no "system" theme or cross-tab sync; the theme switch is
 one button stepping through the list, never a menu (an app with many themes draws its own from
 `useThemes()`); the brand step (`brand.css`, `--colour`) recolours only a `-light` and a `-dark`
 theme; a plugin's `end`
