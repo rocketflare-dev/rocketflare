@@ -83,7 +83,7 @@ follows a preset change.
 ## 5. Prove it
 
 ```bash
-pnpm test --kit kit-contracts,kit-ai,kit-evals   # offline: every offered model priced, traits parse
+pnpm test --kit kit-contracts,kit-ai,kit-evals   # offline: every offered model priced, traits parse, thinking saveable
 pnpm kit:models-smoke                            # live: every offered model, every provider with a key
 ```
 

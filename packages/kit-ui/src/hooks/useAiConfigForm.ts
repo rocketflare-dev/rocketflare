@@ -27,7 +27,11 @@ import {
   type UpsertAiConfigRequest,
   upsertAiConfigRequestSchema,
 } from '@rocketflare/kit-contracts/ai/config'
-import { type ModelTraits, modelTraits } from '@rocketflare/kit-contracts/ai/internal/models'
+import {
+  type ModelTraits,
+  modelTraits,
+  thinkingIssue,
+} from '@rocketflare/kit-contracts/ai/internal/models'
 import { type FormEvent, useState } from 'react'
 import { fieldErrorFor } from '../components/shared'
 import {
@@ -187,7 +191,14 @@ export function useAiConfigForm({
             : 'An API key is required',
       })
     }
-    if (isChat && thinkingEnabled && !(Number.parseInt(thinkingBudget, 10) > 0)) {
+    // The server's own rule (`thinkingIssue`): a budget only where the model takes one, which is
+    // also the only place the form shows the field.
+    const budget = Number.parseInt(thinkingBudget, 10)
+    const issue = thinkingIssue(traits, Boolean(info?.supportsThinking), {
+      enabled: isChat && thinkingEnabled,
+      ...(budget > 0 ? { budgetTokens: budget } : {}),
+    })
+    if (issue === 'budget_required') {
       found.push({ path: ['thinking'], message: 'Enter a token budget for extended thinking' })
     }
     if (found.length > 0) {

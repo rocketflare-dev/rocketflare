@@ -169,6 +169,18 @@ describe('the AI provider form', () => {
     )
   })
 
+  it('thinking on a model that takes no budget saves without one', async () => {
+    const fetchMock = mount([{ ...stored, model: 'claude-sonnet-5-5' }])
+    await edit('Prod')
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Thinking' }))
+    fireEvent.submit(form())
+    await waitFor(() =>
+      expect(requestBody(fetchMock, 'POST /api/ai/config')).toMatchObject({
+        thinking: { enabled: true },
+      })
+    )
+  })
+
   it('Test connection sends the saved row while the key is kept, the typed candidate once one is typed', async () => {
     const fetchMock = mount([stored])
     await edit('Prod')

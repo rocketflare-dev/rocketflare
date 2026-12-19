@@ -28,7 +28,7 @@ import {
   type TestAiConfigRequest,
   type UpsertAiConfigRequest,
 } from '@rocketflare/kit-contracts/ai/config'
-import { modelTraits } from '@rocketflare/kit-contracts/ai/internal/models'
+import { modelTraits, thinkingIssue } from '@rocketflare/kit-contracts/ai/internal/models'
 import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
 import { asAppDatabase, type Database } from '@rocketflare/kit-core/db/client'
 import { BadRequestError, NotFoundError } from '@rocketflare/kit-core/http/errors'
@@ -157,14 +157,18 @@ function validateUpsert(body: UpsertAiConfigRequest, existing: AiConfigRow | und
   // What thinking means is per MODEL (`@rocketflare/kit-contracts/ai/internal/models`): a budget
   // only where the model takes one (Claude ≤ 4.5, compatible vendors); adaptive and effort models
   // take a switch.
-  const traits = modelTraits(body.provider, body.model)
-  if (body.thinking?.enabled && (!info.supportsThinking || traits.thinking === 'none')) {
+  const issue = thinkingIssue(
+    modelTraits(body.provider, body.model),
+    info.supportsThinking,
+    body.thinking
+  )
+  if (issue === 'unsupported') {
     throw new BadRequestError(
       `${info.name} · ${body.model} has no thinking control`,
       'thinking_unsupported'
     )
   }
-  if (body.thinking?.enabled && traits.thinking === 'extended' && !body.thinking.budgetTokens) {
+  if (issue === 'budget_required') {
     throw new BadRequestError(
       'Enabling thinking needs a budgetTokens value',
       'thinking_budget_required'

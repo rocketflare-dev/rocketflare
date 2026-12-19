@@ -248,3 +248,25 @@ export function modelTraits(provider: string, model: string): ModelTraits {
       return PERMISSIVE
   }
 }
+
+/**
+ * Why a config's thinking setting cannot be saved for this model, or null: the ONE rule the server
+ * (`kit-ai`'s `models/configs.ts`) and the settings form (`kit-ui`'s `useAiConfigForm`) both apply,
+ * so the form never refuses what the server takes, nor sends what it refuses.
+ * - `unsupported`: thinking on, where the provider or the model has no thinking control;
+ * - `budget_required`: thinking on for a model that takes a budget (`extended`) with none given.
+ * Adaptive and effort models take the switch alone.
+ */
+export type ThinkingIssue = 'unsupported' | 'budget_required'
+
+export function thinkingIssue(
+  traits: ModelTraits,
+  providerSupportsThinking: boolean,
+  thinking: { enabled: boolean; budgetTokens?: number } | undefined
+): ThinkingIssue | null {
+  if (!thinking?.enabled) return null
+  if (!providerSupportsThinking || traits.thinking === 'none') return 'unsupported'
+  if (traits.thinking === 'extended' && !(thinking.budgetTokens && thinking.budgetTokens > 0))
+    return 'budget_required'
+  return null
+}
