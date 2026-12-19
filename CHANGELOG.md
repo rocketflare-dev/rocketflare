@@ -7,6 +7,11 @@ copy of the kit forward without recreating anything its owner deleted.
 If you are running a copy: `pnpm kit:upgrade` tells you which of these you are missing. The 0.x
 notes are on the [`0.52` branch](https://github.com/rocketflare-dev/rocketflare/tree/0.52/docs/upgrades).
 
+## 1.11.0 — 2026-12-19
+
+The model catalogue is current to 2026-12-19: new OpenAI, Claude and Fireworks models offered and priced, frontier-class pickers, Gemini tool calls that keep their thought signature, and Settings → AI marking a model that is no longer offered or that its vendor is retiring.
+[Porting note](docs/upgrades/1.11.0.md).
+
 ## 1.10.0 — 2026-12-19
 
 Fewer database round trips and faster pages: the facts every invocation reads about its organisation (status, unit settings, feature flags, the AI resolution) are read once per invocation, and the hot paths (a chat turn, an agent step, an `/mcp` message, `ctx.ai.structured`, knowledge search and facts, a run's start) start their independent reads together and judge them in the old order (#462). A deep link loads its page's code alongside the session, a nav link on hover, and a Home card, header item or unit route may give its code as `load: () => import(...)` so it never waits behind another chunk (#461). `example-sales` became a complete pipeline (a board, a funnel, a lead page with edit, delete and a live qualify run, through the new `@rocketflare/kit-sdk/ui-runs`), a nav group's `action` is drawn as a quiet row, and the start-up bundle ceilings become a generous tripwire. Fixes from upgrading apps to 1.9.0 ride along.
