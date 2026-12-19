@@ -49,13 +49,11 @@ export interface ProviderInfo {
  * Every Workers AI text-generation model that declares BOTH `function_calling` (catalog property)
  * and `tool_choice` (input schema), cheapest first.
  *
- * **One list, three jobs**: the models the settings picker offers for a Workers AI chat config, the
- * models `client.ts` may send a real `tool_choice` to (`workersAiSupportsToolChoice`), and the
- * models it may stream tools to (`workersAiStreamsTools`). They are the same set deliberately — a
+ * **One list, two jobs**: the models `client.ts` may send a real `tool_choice` to
+ * (`workersAiSupportsToolChoice`), and the models it may stream tools to (`workersAiStreamsTools`).
+ * The settings picker offers a subset (`WORKERS_AI_PICKER_MODELS`), never a model outside it — a
  * model without `tool_choice` falls back to asking in the prompt and unwrapping prose JSON, which
- * is a failure mode rather than a choice worth offering. Separate lists would be separate things to
- * keep in step, and the day they disagreed the picker would recommend a model the runtime cannot
- * constrain.
+ * is a failure mode rather than a choice worth offering.
  *
  * A model absent from it is still usable: a stored config naming one works, stays editable and
  * stays priced. The picker is an affordance, never a validation rule.
@@ -81,6 +79,22 @@ export const WORKERS_AI_TOOL_CHOICE_MODELS = [
   '@cf/zai-org/glm-5.3',
 ] as const
 
+/**
+ * What the Workers AI picker offers: the floor a fresh workspace runs on, then only frontier-class
+ * models from the list above. Every one takes a real `tool_choice`, so the picker never recommends
+ * a model the runtime can only ask; the smaller ones stay in the capability list, so a stored config
+ * naming one still gets a real `tool_choice`.
+ */
+const WORKERS_AI_PICKER_MODELS: readonly string[] = [
+  WORKERS_AI_CHAT_MODEL,
+  '@cf/deepseek-ai/deepseek-v4-flash-0731',
+  '@cf/moonshotai/kimi-k2.6',
+  '@cf/moonshotai/kimi-k2.7-code',
+  '@cf/deepseek-ai/deepseek-v4-pro-0813',
+  '@cf/zai-org/glm-5.2',
+  '@cf/zai-org/glm-5.3',
+]
+
 export const PROVIDERS: readonly ProviderInfo[] = [
   {
     id: 'anthropic',
@@ -93,8 +107,8 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     defaultModel: DEFAULT_MODELS.anthropic,
     presets: [],
     suggestedModels: {
-      // Cheapest first; checked 2026-10-13. `claude-opus-4-1` was retired on the Claude API.
-      chat: ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5', 'claude-fable-5-1'],
+      // Cheapest first; checked 2026-12-19.
+      chat: ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5', 'claude-fable-5-2'],
       embeddings: [],
       decisions: [],
       rerank: [],
@@ -112,10 +126,13 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     defaultModel: DEFAULT_MODELS.anthropic_compatible,
     presets: presetsFor('anthropic_compatible'),
     suggestedModels: {
+      // Fireworks serverless, frontier-class only, cheapest first; checked 2026-12-19 (each passed
+      // a live tool loop). Availability varies by account, so the id stays editable.
       chat: [
-        'accounts/fireworks/models/gpt-oss-120b',
-        'accounts/fireworks/models/kimi-k2p5',
-        'kimi-k2-0905-preview',
+        'accounts/fireworks/models/deepseek-v4p1-flash',
+        'accounts/fireworks/models/kimi-k3',
+        'accounts/fireworks/models/qwen4-max',
+        'accounts/fireworks/models/kimi-k3p1-pro',
       ],
       embeddings: [],
       decisions: [],
@@ -135,8 +152,8 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     presets: [],
     suggestedModels: {
       // Served through the Responses API (`client.ts`): Chat Completions cannot call tools on
-      // `gpt-6-astra` / `gpt-6.1-sol`, nor on Luna while it reasons. Checked 2026-10-13.
-      chat: ['gpt-6-luna', 'gpt-5.6-luna', 'gpt-6.1-sol', 'gpt-6-astra'],
+      // GPT-6 Astra / Sol, nor on Luna while it reasons. Cheapest first; checked 2026-12-19.
+      chat: ['gpt-6-luna', 'gpt-6.1-terra', 'gpt-6.2-sol', 'gpt-6.3-astra'],
       embeddings: ['text-embedding-3-small', 'text-embedding-3-large'],
       decisions: [],
       rerank: [],
@@ -176,8 +193,8 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     // a vendor endpoint, there is no "the id my account was given" case to leave room for.
     modelsFixed: true,
     suggestedModels: {
-      // The capability list IS the picker list — see WORKERS_AI_TOOL_CHOICE_MODELS above.
-      chat: WORKERS_AI_TOOL_CHOICE_MODELS,
+      // A subset of the capability list — see WORKERS_AI_PICKER_MODELS above.
+      chat: WORKERS_AI_PICKER_MODELS,
       embeddings: ['@cf/baai/bge-m3', '@cf/baai/bge-large-en-v1.5'],
       decisions: [],
       rerank: [WORKERS_AI_RERANK_MODEL],

@@ -67,6 +67,13 @@ a `KIT.md` is the stub a fresh copy starts with and the app's file from then on,
 `@KIT.md` import and the ownership comment and nothing else (`tests/kit-only/guidance-stubs.test.ts`).
 A new directory's guidance is a `KIT.md` plus a copy of a stub beside it.
 
+## The model catalogue
+
+Model ids, prices, per-model request rules and picker lists go stale with every vendor release. The
+`kit-models` skill (`.claude/skills/kit-models/`) refreshes them and proves every offered model live
+with `pnpm kit:models-smoke`. The client stays the kit's own: no vendor SDK beyond
+`@anthropic-ai/sdk`.
+
 ## Every CI job, locally
 
 `pnpm ci:local` runs every job a pull request runs (the renamed, examples-removed and edited-package

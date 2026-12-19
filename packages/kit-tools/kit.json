@@ -704,6 +704,8 @@
     ".github/workflows/kit.yml",
     ".github/workflows/plugin-ci.yml",
     ".github/workflows/plugin-matrix.yml",
+    "scripts/models-smoke.ts",
+    ".claude/skills/kit-models/**",
     "scripts/release.mjs",
     "scripts/release.d.mts",
     "scripts/note-gates.mjs",

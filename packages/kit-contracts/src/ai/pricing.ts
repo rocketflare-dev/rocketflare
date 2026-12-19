@@ -18,7 +18,7 @@ import type { TokenUsage } from './chat'
 import type { AiProvider } from './config'
 
 /** When the rates below were last checked, ISO date. Update it when you edit a price. */
-export const PRICES_UPDATED = '2026-10-13'
+export const PRICES_UPDATED = '2026-12-19'
 
 /** USD per MILLION tokens. `cacheRead`/`cacheWrite` default to the input rate when absent. */
 interface ModelPrice {
@@ -39,8 +39,10 @@ export const MODEL_PRICES: Partial<Record<AiProvider, Record<string, ModelPrice>
   // 5-minute write, the only cache the app asks for. The 4.5+ Opus models dropped to $5/$25 while
   // Opus 4 / 4.1 stayed at $15/$75, so each has its own prefix; longest match wins.
   anthropic: {
+    'claude-fable-5-2': { input: 8, output: 40, cacheRead: 0.2, cacheWrite: 10 },
     'claude-fable-5-1': { input: 10, output: 50, cacheRead: 0.25, cacheWrite: 12.5 },
     'claude-fable-5': { input: 10, output: 50, cacheRead: 1, cacheWrite: 12.5 },
+    'claude-mythos-5-2': { input: 8, output: 40, cacheRead: 0.2, cacheWrite: 10 },
     'claude-mythos-5-1': { input: 10, output: 50, cacheRead: 0.25, cacheWrite: 12.5 },
     'claude-mythos-5': { input: 10, output: 50, cacheRead: 1, cacheWrite: 12.5 },
     'claude-opus-5-5': { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
@@ -63,6 +65,10 @@ export const MODEL_PRICES: Partial<Record<AiProvider, Record<string, ModelPrice>
   // The `-pro` and `-mini`/`-nano` variants carry their own prefix so `gpt-5.5-pro` is never
   // priced as `gpt-5.5`.
   openai: {
+    'gpt-6.3-astra': { input: 8, output: 40, cacheRead: 0.4, cacheWrite: 10 },
+    'gpt-6.2-astra': { input: 8, output: 40, cacheRead: 0.4, cacheWrite: 10 },
+    'gpt-6.2-sol': { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
+    'gpt-6.1-terra': { input: 1, output: 5, cacheRead: 0.05, cacheWrite: 1.25 },
     'gpt-6-astra': { input: 10, output: 50, cacheRead: 1, cacheWrite: 12.5 },
     'gpt-6.1-sol': { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
     'gpt-6-sol': { input: 2, output: 10, cacheRead: 0.2, cacheWrite: 2.5 },

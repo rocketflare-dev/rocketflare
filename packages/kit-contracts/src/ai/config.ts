@@ -255,7 +255,7 @@ export type ChatReadiness = z.infer<typeof chatReadinessSchema>
 /** Default model per provider — what a new config lands on and what the platform fallback uses. */
 export const DEFAULT_MODELS: Record<AiProvider, string> = {
   anthropic: 'claude-haiku-5-5',
-  anthropic_compatible: 'accounts/fireworks/models/gpt-oss-120b',
+  anthropic_compatible: 'accounts/fireworks/models/kimi-k3',
   openai: 'text-embedding-3-small',
   openai_compatible: '',
   workers_ai: '@cf/baai/bge-m3',
@@ -330,9 +330,10 @@ export const PROVIDER_PRESETS: readonly ProviderPreset[] = [
     name: 'Fireworks AI',
     provider: 'anthropic_compatible',
     baseUrl: 'https://api.fireworks.ai/inference',
-    // Checked against Fireworks serverless 2026-09-26: `kimi-k2-instruct` is gone. Serverless
-    // availability varies by account, which is why the model stays editable in the form.
-    defaultModel: 'accounts/fireworks/models/gpt-oss-120b',
+    // Checked against Fireworks serverless 2026-12-19: `gpt-oss-120b` is no longer served on the
+    // Anthropic-compatible route. Serverless availability varies by account, which is why the
+    // model stays editable in the form.
+    defaultModel: 'accounts/fireworks/models/kimi-k3',
     note: 'Model ids are fully qualified: accounts/<account>/models/<name>. Serverless availability varies by account.',
   },
   {

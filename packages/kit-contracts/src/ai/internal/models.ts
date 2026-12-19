@@ -15,7 +15,7 @@
  */
 
 /** When the rules below were last checked against the vendors' docs, ISO date. */
-export const MODEL_TRAITS_CHECKED = '2026-10-13'
+export const MODEL_TRAITS_CHECKED = '2026-12-19'
 
 /**
  * How a model thinks:
@@ -165,13 +165,14 @@ function isOpenAiReasoningModel(model: string): boolean {
 }
 
 /**
- * The lowest effort a reasoning model takes — what "thinking off" sends. `gpt-6-astra` and
- * `gpt-6.1-sol` refuse `none` (their model pages); the o-series and GPT-5.0–5.x predate it. The
+ * The lowest effort a reasoning model takes — what "thinking off" sends. Every GPT-6 Astra and
+ * every Sol from 6.1 on refuse `none` (their model pages: 6-astra, 6.1-sol, 6.2-astra, 6.2-sol,
+ * 6.3-astra); Luna and Terra take it. The o-series and GPT-5.0–5.x predate it. The
  * adapter steps up to `low` on a 400 that names the effort, so a model missing here costs one call.
  */
 export function openAiLowestEffort(model: string): OpenAiReasoningEffort {
   const id = model.trim().toLowerCase()
-  if (/^gpt-6-astra/.test(id) || /^gpt-6\.1-sol/.test(id)) return 'low'
+  if (/^gpt-6(\.\d+)?-astra/.test(id) || /^gpt-6\.[1-9]\d*-sol/.test(id)) return 'low'
   if (/^o\d/.test(id) || /^gpt-5(\.[0-5])?(-|$)/.test(id)) return 'low'
   return 'none'
 }
