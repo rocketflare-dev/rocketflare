@@ -10,6 +10,7 @@ import type {
   AiProvider,
   ModelCallOptions,
   ModelPrivacy,
+  ReasoningLevel,
   ThinkingSetting,
 } from '@rocketflare/kit-contracts/ai/config'
 
@@ -85,6 +86,11 @@ export interface ChatParams {
   tools?: ToolDefinition[]
   toolChoice?: ToolChoice
   temperature?: number
+  /**
+   * How hard the model reasons for this call, over the config's setting (`ModelCallOptions`): each
+   * adapter maps it onto the model's own control (`reasoningControl`).
+   */
+  reasoning?: 'off' | ReasoningLevel
   /**
    * `strict`: the adapter adds the provider's no-retention / no-training / no-rerouting flags
    * where it has them, Workers AI refuses the call, and the trace wrapper records no content for

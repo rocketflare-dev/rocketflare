@@ -1655,7 +1655,7 @@ describe('OpenAI Responses client (first-party `openai`)', () => {
     })
   })
 
-  it('a model that refuses `none` gets `low` (known up front, or learned once); thinking on sends no effort', async () => {
+  it("a model that cannot stop gets no effort for off (OpenAI's default), and one that refuses `none` unexpectedly learns `low` once", async () => {
     const astra = fakeFetch(() => new Response(JSON.stringify({ status: 'completed', output: [] })))
     const client = createChatClient({ provider: 'openai', apiKey: 'k', fetch: astra.fetch })
     await client.complete({
@@ -1664,7 +1664,7 @@ describe('OpenAI Responses client (first-party `openai`)', () => {
       temperature: 0,
       messages: [{ role: 'user', content: 'q' }],
     })
-    expect(astra.calls[0]?.body.reasoning).toEqual({ effort: 'low' })
+    expect(astra.calls[0]?.body).not.toHaveProperty('reasoning')
     expect(astra.calls[0]?.body).not.toHaveProperty('temperature')
     expect(astra.calls[0]?.body.max_output_tokens).toBe(ADAPTIVE_THINKING_MIN_MAX_TOKENS)
 

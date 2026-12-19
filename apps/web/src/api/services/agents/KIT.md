@@ -26,3 +26,8 @@ this folder.
   true` to refuse the platform's own model). Strict refuses Workers AI and deletes the run's
   journal at settle, so the run cannot be replayed (`docs/CONCEPTS.md` §9, "Per-call model
   options").
+- **Reasoning is set by level, never by vendor field:** an agent that needs more (or less)
+  thinking declares `meta.modelCall: { reasoning: 'deep' }` for every call, and one step sets its
+  own on the call (`ctx.ai.structured(…, { reasoning: 'light' })`, a tool loop's or a decision's
+  options), which wins for that call. `'off' | 'light' | 'standard' | 'deep' | 'max'`; each model
+  maps it onto its own control, so never write `budget_tokens` or `reasoning_effort` yourself.

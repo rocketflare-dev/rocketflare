@@ -167,7 +167,9 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     scopes: ['chat', 'embeddings', 'rerank'],
     needsApiKey: true,
     needsBaseUrl: true,
-    supportsThinking: false,
+    // Where the model has a control (Gemini on Google's endpoint, `reasoningControl`); any other
+    // model has none, and the form offers no reasoning setting for it.
+    supportsThinking: true,
     supportsServiceTier: false,
     defaultModel: DEFAULT_MODELS.openai_compatible,
     presets: presetsFor('openai_compatible'),

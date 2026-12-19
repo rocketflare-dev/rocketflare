@@ -1,5 +1,8 @@
 /**
- * `/settings`: one page, tabs in `?tab=` (URLTabs) so links deep-link. The route is
+ * `/settings`: one page, sections in `?tab=` (URLSectionNav, grouped in a left column) so links
+ * deep-link. Core sections group under their `group` (`./tabs`); a unit's tab names its own or
+ * falls under "Integrations" (a plugin) or "App" (a domain).
+ * The route is
  * behind `RequireGuard guard="admin"`; tabs whose content needs more (owner-only slug/delete)
  * gate inside. In single mode the heading reads "Workspace settings". AI tabs: `ai`
  * and `prompts` degrade to read-only inside; `agent-models` and `usage` are `manage AiConfig` only and hidden otherwise.
@@ -7,7 +10,12 @@
  * than no tab.
  */
 
-import { PageHeader, type TabConfig, URLTabs } from '@rocketflare/kit-ui/components/shared'
+import {
+  groupTabs,
+  PageHeader,
+  type TabConfig,
+  URLSectionNav,
+} from '@rocketflare/kit-ui/components/shared'
 import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
 import { useNavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
 import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
@@ -46,7 +54,7 @@ const CONTENT: Record<CoreSettingsTabId, () => ReactElement> = {
 export default function SettingsLayout({
   plugins,
 }: {
-  plugins?: readonly Pick<KitUiUnit, 'settingsTabs'>[]
+  plugins?: readonly Pick<KitUiUnit, 'settingsTabs' | 'kind'>[]
 } = {}) {
   const { units } = useKitUi()
   const { tenant, tenancyMode } = useAuth()
@@ -54,28 +62,32 @@ export default function SettingsLayout({
   const single = tenancyMode === 'single'
   const canAccess = useNavGuard()
   // The core tabs are data (`./tabs`), shared with `useNavigationEntries`; a guarded tab is hidden.
-  const coreTabs: TabConfig[] = CORE_SETTINGS_TABS.filter(t => canAccess(t.guard)).map(t => ({
+  const coreTabs: (TabConfig & { group?: string })[] = CORE_SETTINGS_TABS.filter(t =>
+    canAccess(t.guard)
+  ).map(t => ({
     id: t.id,
     label: t.label,
     icon: <t.icon className="w-4 h-4" />,
     content: CONTENT[t.id](),
+    group: t.group,
   }))
   // Installed plugins add their tabs LAST, so the core order never moves under a reader.
   // Each is handed `can` and decides for itself — a tab that would 403 on save is worse than none.
   // `can` is widened to strings on the way out, the same way a `NavGuard` pair is: a plugin's
   // subjects are not in the core union until it is installed, and the ability takes them anyway.
   // A tab's own `guard` (a feature, say) goes through the same `useNavGuard` as a core tab's.
-  const pluginTabs: TabConfig[] = (plugins ?? units)
-    .flatMap(
-      p =>
+  const pluginTabs: (TabConfig & { group?: string })[] = (plugins ?? units)
+    .flatMap(p =>
+      (
         p.settingsTabs?.({
           can: (action, subject) => can(action as Actions, subject as Subjects),
         }) ?? []
+      ).map(tab => ({ ...tab, group: tab.group ?? (p.kind === 'domain' ? 'App' : 'Integrations') }))
     )
     .filter(t => canAccess(t.guard))
     .map(({ guard: _guard, ...tab }) => tab)
   return (
-    <div className="max-w-5xl">
+    <div className="max-w-6xl">
       <PageHeader
         title={single ? 'Workspace settings' : 'Settings'}
         description={
@@ -84,7 +96,11 @@ export default function SettingsLayout({
             : `Manage ${tenant?.name ?? 'this organisation'}.`
         }
       />
-      <URLTabs defaultTab="general" tabs={[...coreTabs, ...pluginTabs]} />
+      <URLSectionNav
+        label="Settings sections"
+        defaultTab="general"
+        groups={groupTabs([...coreTabs, ...pluginTabs], 'Integrations')}
+      />
     </div>
   )
 }

@@ -57,15 +57,34 @@ export type ModelPrivacy = 'standard' | 'strict'
  *   configured is the zero-key 503 `ai_not_configured` (`details.reason` `require_configured`).
  * - `temperature`: passed to the provider where the model takes one; dropped where the model's
  *   request rules refuse it (the Claude API, a reasoning OpenAI model), never an error.
+ * - `reasoning`: how hard the model reasons for this call, `'off'` or a {@link ReasoningLevel},
+ *   over the config's own setting. Each model maps it onto its own control (a token budget,
+ *   OpenAI's or Claude's effort, Gemini's level; `reasoningControl` in `./internal/models`); a
+ *   level the model lacks becomes its nearest, and a model with no control ignores it.
  */
 export interface ModelCallOptions {
   privacy?: ModelPrivacy
   requireConfigured?: boolean
   temperature?: number
+  reasoning?: 'off' | ReasoningLevel
 }
+
+/**
+ * How hard a model reasons, in the kit's own words, lowest first. One setting for every model:
+ * each maps the levels onto its own control (`reasoningControl` in `./internal/models`).
+ */
+export const REASONING_LEVELS = ['light', 'standard', 'deep', 'max'] as const
+export type ReasoningLevel = (typeof REASONING_LEVELS)[number]
+export const reasoningLevelSchema = z.enum(REASONING_LEVELS)
 
 /** Provider floor for `thinking.budget_tokens`; below it the vendor answers 400. */
 export const THINKING_MIN_BUDGET = 1024
+/**
+ * The most a budget may be on any model: Anthropic's own advice is batch processing above 32k,
+ * because a live call that thinks longer "can hit system timeouts and open-connection limits"
+ * (extended-thinking guide). A model whose output limit is lower has a lower ceiling
+ * (`reasoningControl` in `./internal/models`).
+ */
 export const THINKING_MAX_BUDGET = 32_000
 /** Output room that must remain ABOVE the thinking budget, or every reply truncates to nothing. */
 export const THINKING_ANSWER_HEADROOM = 512
@@ -87,6 +106,11 @@ export const ADAPTIVE_THINKING_MIN_MAX_TOKENS = 4096
  */
 const thinkingSchema = z.object({
   enabled: z.boolean(),
+  /**
+   * The reasoning level while `enabled` (Settings → AI's "Reasoning"). Absent on a row saved
+   * before levels: the model's own default depth, or `budgetTokens` where it takes a budget.
+   */
+  level: reasoningLevelSchema.optional(),
   budgetTokens: z.number().int().min(THINKING_MIN_BUDGET).max(THINKING_MAX_BUDGET).optional(),
 })
 export type ThinkingSetting = z.infer<typeof thinkingSchema>

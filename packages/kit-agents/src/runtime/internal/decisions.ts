@@ -286,11 +286,12 @@ export function decideWithShapes(
 
 /** The `ModelCallOptions` fields of a `sift` / `pick` options object. */
 function callOptionsOf(options: ModelCallOptions): ModelCallOptions {
-  const { privacy, requireConfigured, temperature } = options
+  const { privacy, requireConfigured, temperature, reasoning } = options
   return {
     ...(privacy !== undefined && { privacy }),
     ...(requireConfigured !== undefined && { requireConfigured }),
     ...(temperature !== undefined && { temperature }),
+    ...(reasoning !== undefined && { reasoning }),
   }
 }
 

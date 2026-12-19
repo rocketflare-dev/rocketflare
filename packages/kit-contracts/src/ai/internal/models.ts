@@ -14,6 +14,8 @@
  * Checked against the providers' docs on `MODEL_TRAITS_CHECKED`.
  */
 
+import type { ReasoningLevel } from '../config'
+
 /** When the rules below were last checked against the vendors' docs, ISO date. */
 export const MODEL_TRAITS_CHECKED = '2026-12-19'
 
@@ -244,7 +246,178 @@ export function modelTraits(provider: string, model: string): ModelTraits {
       return openAiModelTraits(model)
     case 'workers_ai':
       return { ...PERMISSIVE, images: VISION_MODELS.has(model.trim().toLowerCase()) }
+    case 'openai_compatible':
+      // Gemini on Google's OpenAI-compatible endpoint: `reasoning_effort`, and Gemini 3 and later
+      // cannot stop reasoning ("Reasoning cannot be turned off"): off sends none, Google's default.
+      return isGemini(model)
+        ? { ...PERMISSIVE, thinking: 'effort', thinkingOff: 'omit', thinksAnyway: true }
+        : PERMISSIVE
     default:
       return PERMISSIVE
   }
+}
+
+// ---- Reasoning levels ----------------------------------------------------------------------------
+
+/** A Gemini id as Google's own endpoint names it (`gemini-helium`, `gemini-4-neon`). */
+function isGemini(model: string): boolean {
+  return /^gemini-/.test(model.trim().toLowerCase())
+}
+
+/** Gemini models that take `xhigh` (the OpenAI-compatibility guide); the rest stop at `high`. */
+function geminiTakesXhigh(model: string): boolean {
+  return /^gemini-(helium|4-neon|4-hydrogen)/.test(model.trim().toLowerCase())
+}
+
+/** What the answer needs above a budget, as `THINKING_ANSWER_HEADROOM` in `../config`. */
+const ANSWER_HEADROOM = 512
+/** Anthropic's advice for a live call (`THINKING_MAX_BUDGET` in `../config`). */
+const LIVE_BUDGET_CEILING = 32_000
+
+/**
+ * The most a budget may be on a Claude model that takes one: its output limit less the answer's
+ * room, and never above the live-call ceiling. Opus 4 and 4.1 write 32k at most; every other
+ * budget Claude (Sonnet 4 and 4.5, Haiku 4.5, Opus 4.5) 64k (the models overview).
+ */
+function claudeBudgetCeiling(model: string): number {
+  const { family, version } = parseClaudeModel(model)
+  const maxOutput = family === 'opus' && version !== null && version < 4.5 ? 32_000 : 64_000
+  return Math.min(LIVE_BUDGET_CEILING, maxOutput - ANSWER_HEADROOM)
+}
+
+/** One offered level and what it sends: tokens for a budget model, the vendor's word otherwise. */
+export interface ReasoningOption {
+  level: ReasoningLevel
+  value: number | string
+}
+
+/**
+ * What the kit's reasoning setting becomes for one model — the levels it offers and what each
+ * sends. Read by the settings form (which levels to offer), the server (which to accept) and the
+ * adapters (what to send), so the three cannot disagree.
+ * - `budget`: `thinking.budget_tokens` (Claude 4.5 and earlier, Anthropic-compatible vendors);
+ * - `effort`: OpenAI's `reasoning.effort`, Claude's `output_config.effort` (4.6 and later), or
+ *   Gemini's `reasoning_effort`;
+ * - `none`: no control; a level is ignored.
+ * `canTurnOff` is false where the model always reasons: "off" is then its Default, which sends no
+ * setting, so the provider's recommended depth applies.
+ */
+export interface ReasoningControl {
+  kind: 'none' | 'budget' | 'effort'
+  levels: readonly ReasoningOption[]
+  canTurnOff: boolean
+  /** A budget model's ceiling: a stored budget above it is refused. */
+  maxBudget?: number
+}
+
+const NO_REASONING: ReasoningControl = { kind: 'none', levels: [], canTurnOff: true }
+
+function budgetControl(maxBudget: number): ReasoningControl {
+  return {
+    kind: 'budget',
+    canTurnOff: true,
+    maxBudget,
+    levels: [
+      { level: 'light', value: Math.min(4096, maxBudget) },
+      { level: 'standard', value: Math.min(8192, maxBudget) },
+      { level: 'deep', value: Math.min(16_384, maxBudget) },
+      { level: 'max', value: maxBudget },
+    ],
+  }
+}
+
+function effortControl(
+  efforts: { light: string; standard: string; deep: string; max?: string },
+  canTurnOff: boolean
+): ReasoningControl {
+  const levels: ReasoningOption[] = [
+    { level: 'light', value: efforts.light },
+    { level: 'standard', value: efforts.standard },
+    { level: 'deep', value: efforts.deep },
+  ]
+  if (efforts.max) levels.push({ level: 'max', value: efforts.max })
+  return { kind: 'effort', levels, canTurnOff }
+}
+
+export function reasoningControl(provider: string, model: string): ReasoningControl {
+  const traits = modelTraits(provider, model)
+  if (traits.thinking === 'none') return NO_REASONING
+  if (traits.thinking === 'extended') {
+    return budgetControl(
+      provider === 'anthropic' ? claudeBudgetCeiling(model) : LIVE_BUDGET_CEILING
+    )
+  }
+  const canTurnOff = !traits.thinksAnyway
+  if (provider === 'anthropic') {
+    // Adaptive Claude: `output_config.effort` (low · medium · high · xhigh · max).
+    return effortControl({ light: 'low', standard: 'medium', deep: 'high', max: 'max' }, canTurnOff)
+  }
+  if (provider === 'openai_compatible') {
+    return effortControl(
+      {
+        light: 'low',
+        standard: 'medium',
+        deep: 'high',
+        max: geminiTakesXhigh(model) ? 'xhigh' : undefined,
+      },
+      false
+    )
+  }
+  // OpenAI: GPT-6 and later go to `max`; the o-series and GPT-5.x stop at `high`.
+  const sixOrLater = /^gpt-([6-9]|\d{2,})/.test(model.trim().toLowerCase())
+  return effortControl(
+    { light: 'low', standard: 'medium', deep: 'high', max: sixOrLater ? 'max' : undefined },
+    canTurnOff
+  )
+}
+
+/**
+ * What a level sends on this model: the level itself, or where the model lacks it the nearest
+ * one it has below it (Maximum on a model that stops at Deep sends Deep), or its lowest.
+ */
+export function reasoningValue(
+  control: ReasoningControl,
+  level: ReasoningLevel
+): number | string | undefined {
+  const order: readonly ReasoningLevel[] = ['light', 'standard', 'deep', 'max']
+  for (let i = order.indexOf(level); i >= 0; i--) {
+    const found = control.levels.find(o => o.level === order[i])
+    if (found) return found.value
+  }
+  return control.levels[0]?.value
+}
+
+/**
+ * Why a config's reasoning setting cannot be saved for this model, or null: the ONE rule the server
+ * (`kit-ai`'s `models/configs.ts`) and the settings form (`kit-ui`'s `useAiConfigForm`) both apply,
+ * so the form never refuses what the server takes, nor sends what it refuses.
+ * - `unsupported`: on, where the provider or the model has no reasoning control;
+ * - `level_unavailable`: a level this model does not offer;
+ * - `budget_required`: on for a budget model with neither a level nor a budget;
+ * - `budget_too_large`: a budget above the model's ceiling.
+ */
+export type ThinkingIssue =
+  | 'unsupported'
+  | 'level_unavailable'
+  | 'budget_required'
+  | 'budget_too_large'
+
+export function thinkingIssue(
+  provider: string,
+  model: string,
+  providerSupportsThinking: boolean,
+  thinking: { enabled: boolean; level?: ReasoningLevel; budgetTokens?: number } | undefined
+): ThinkingIssue | null {
+  if (!thinking?.enabled) return null
+  const control = reasoningControl(provider, model)
+  if (!providerSupportsThinking || control.kind === 'none') return 'unsupported'
+  if (thinking.level && !control.levels.some(o => o.level === thinking.level))
+    return 'level_unavailable'
+  if (control.kind === 'budget') {
+    if (!thinking.level && !(thinking.budgetTokens && thinking.budgetTokens > 0))
+      return 'budget_required'
+    if (thinking.budgetTokens && control.maxBudget && thinking.budgetTokens > control.maxBudget)
+      return 'budget_too_large'
+  }
+  return null
 }

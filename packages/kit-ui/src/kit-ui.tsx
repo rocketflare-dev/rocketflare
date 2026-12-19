@@ -93,6 +93,8 @@ export interface SettingsTabInfo<Id extends string = string> {
   guard?: NavGuard
   /** Words a search should also match (the tab's contents, in a reader's terms). */
   keywords?: readonly string[]
+  /** The heading it sits under in the settings nav ("Workspace", "AI"). */
+  group?: string
 }
 
 /** The settings page: its guard, and the core tabs in their order on screen. */

@@ -21,13 +21,24 @@ import {
   modelNotice as noticeFor,
   type ProviderPreset,
   presetsFor,
+  REASONING_LEVELS,
+  type ReasoningLevel,
   sameAiEndpoint,
   type TestAiConfigRequest,
   type TestAiConfigResponse,
+  type ThinkingSetting,
   type UpsertAiConfigRequest,
   upsertAiConfigRequestSchema,
 } from '@rocketflare/kit-contracts/ai/config'
-import { type ModelTraits, modelTraits } from '@rocketflare/kit-contracts/ai/internal/models'
+import {
+  type ModelTraits,
+  modelTraits,
+  type ReasoningControl,
+  reasoningControl,
+  reasoningValue,
+  type ThinkingIssue,
+  thinkingIssue,
+} from '@rocketflare/kit-contracts/ai/internal/models'
 import { type FormEvent, useState } from 'react'
 import { fieldErrorFor } from '../components/shared'
 import {
@@ -78,9 +89,10 @@ export function useAiConfigForm({
   const [freeModel, setFreeModel] = useState(false)
   const [apiKey, setApiKey] = useState('')
   const [isDefault, setIsDefault] = useState(editing?.isDefault ?? !scopeHasDefault)
-  const [thinkingEnabled, setThinkingEnabled] = useState(editing?.thinking.enabled ?? false)
-  const [thinkingBudget, setThinkingBudget] = useState(
-    editing?.thinking.budgetTokens ? String(editing.thinking.budgetTokens) : ''
+  const [reasoning, setReasoning] = useState<ReasoningChoice>(() => storedChoice(editing))
+  /** A budget that is no level: one saved before levels, kept as "Custom" until another is picked. */
+  const [storedBudget, setStoredBudget] = useState<number | undefined>(
+    !editing?.thinking.level ? editing?.thinking.budgetTokens : undefined
   )
   const [serviceTier, setServiceTier] = useState(editing?.serviceTier ?? '')
   const [preset, setPreset] = useState<ProviderPreset | null>(null)
@@ -100,8 +112,13 @@ export function useAiConfigForm({
   // What the switch means depends on the MODEL: a budget only where it takes one (Claude ≤ 4.5,
   // compatible vendors), and some models think whatever the switch says (Opus 5.5, Fable).
   const traits: ModelTraits = modelTraits(provider, model.trim() || defaultModel)
-  const offersThinking = isChat && Boolean(info?.supportsThinking) && traits.thinking !== 'none'
-  const takesBudget = traits.thinking === 'extended'
+  // What reasoning means is per MODEL: which levels it offers and what each sends.
+  const control = reasoningControl(provider, model.trim() || defaultModel)
+  const offersReasoning = isChat && Boolean(info?.supportsThinking) && control.kind !== 'none'
+  const reasoningOptions = reasoningChoices(
+    control,
+    reasoning === 'custom' ? storedBudget : undefined
+  )
   // A stored model that has since left the list stays selectable: an edit must never quietly move a
   // config to a model its owner did not pick. Appended, so the catalog order is what people read.
   const options =
@@ -135,8 +152,7 @@ export function useAiConfigForm({
     setModel(defaultModelFor(next, scope))
     // Tiers and budgets are not portable between vendors: back to the safe defaults.
     setServiceTier('')
-    setThinkingEnabled(false)
-    setThinkingBudget('')
+    setReasoning('off')
     setVerdict(null)
   }
 
@@ -146,6 +162,19 @@ export function useAiConfigForm({
     setFreeModel(false)
     setModel(p.defaultModel)
     if (!label) setLabel(p.name)
+  }
+
+  /** The stored `thinking` the reasoning choice becomes for this model. */
+  const thinkingBody = (): ThinkingSetting => {
+    if (reasoning === 'off' || !offersReasoning) return { enabled: false }
+    if (reasoning === 'custom')
+      return storedBudget ? { enabled: true, budgetTokens: storedBudget } : { enabled: false }
+    const value = reasoningValue(control, reasoning)
+    return {
+      enabled: true,
+      level: reasoning,
+      ...(control.kind === 'budget' && typeof value === 'number' && { budgetTokens: value }),
+    }
   }
 
   /** The request body as the contract expresses it; `undefined` fields are omitted. */
@@ -159,13 +188,7 @@ export function useAiConfigForm({
     if (baseUrl.trim()) body.baseUrl = baseUrl.trim()
     if (apiKey) body.apiKey = apiKey
     if (isDefault) body.isDefault = true
-    if (isChat && info?.supportsThinking) {
-      body.thinking = !thinkingEnabled
-        ? { enabled: false }
-        : takesBudget
-          ? { enabled: true, budgetTokens: Number.parseInt(thinkingBudget, 10) || undefined }
-          : { enabled: true }
-    }
+    if (isChat && info?.supportsThinking) body.thinking = thinkingBody()
     // Always sent when the provider has tiers, '' included — that is how an edit CLEARS one.
     if (isChat && info?.supportsServiceTier) body.serviceTier = serviceTier.trim()
     return body
@@ -187,9 +210,11 @@ export function useAiConfigForm({
             : 'An API key is required',
       })
     }
-    if (isChat && thinkingEnabled && !(Number.parseInt(thinkingBudget, 10) > 0)) {
-      found.push({ path: ['thinking'], message: 'Enter a token budget for extended thinking' })
-    }
+    // The server's own rule (`thinkingIssue`), so the form never refuses what the server takes.
+    const issue = isChat
+      ? thinkingIssue(provider, model.trim(), Boolean(info?.supportsThinking), thinkingBody())
+      : null
+    if (issue) found.push({ path: ['thinking'], message: THINKING_ISSUE_TEXT[issue] })
     if (found.length > 0) {
       setIssues(found)
       return null
@@ -238,8 +263,14 @@ export function useAiConfigForm({
     keepsKey,
     defaultModel,
     traits,
-    offersThinking,
-    takesBudget,
+    offersReasoning,
+    reasoningOptions,
+    /** @deprecated Use `offersReasoning`. */
+    offersThinking: offersReasoning,
+    /** @deprecated Use `reasoningOptions`: a budget model's levels carry their tokens. */
+    takesBudget: control.kind === 'budget',
+    /** The model reasons whatever the setting: its first choice is Default, the provider's own. */
+    alwaysReasons: !control.canTurnOff,
     options,
     modelNotice,
     fields: {
@@ -255,10 +286,20 @@ export function useAiConfigForm({
       setApiKey,
       isDefault,
       setIsDefault,
-      thinkingEnabled,
-      setThinkingEnabled,
-      thinkingBudget,
-      setThinkingBudget,
+      reasoning,
+      setReasoning,
+      /** @deprecated Use `reasoning`: on is any choice but `'off'`. */
+      thinkingEnabled: reasoning !== 'off',
+      /** @deprecated Use `setReasoning`: on picks Standard. */
+      setThinkingEnabled: (on: boolean) => setReasoning(on ? 'standard' : 'off'),
+      /** @deprecated Use `reasoning`; a budget model's level carries its tokens. */
+      thinkingBudget: storedBudget ? String(storedBudget) : '',
+      /** @deprecated Use `setReasoning`: a typed budget becomes the Custom choice. */
+      setThinkingBudget: (value: string) => {
+        const tokens = Number.parseInt(value, 10)
+        setStoredBudget(tokens > 0 ? tokens : undefined)
+        setReasoning(tokens > 0 ? 'custom' : 'standard')
+      },
       serviceTier,
       setServiceTier,
     },
@@ -274,4 +315,73 @@ export function useAiConfigForm({
     /** The message for one field, from the last refused submit. */
     err: (field: string) => fieldErrorFor(issues, field),
   }
+}
+
+/** The form's reasoning choice: off, a level, or a budget saved before levels. */
+export type ReasoningChoice = 'off' | ReasoningLevel | 'custom'
+
+const LEVEL_LABELS: Record<ReasoningLevel, string> = {
+  light: 'Light',
+  standard: 'Standard',
+  deep: 'Deep',
+  max: 'Maximum',
+}
+
+/** One option of the reasoning picker: its value, its name, and what it means on this model. */
+export interface ReasoningOptionView {
+  value: ReasoningChoice
+  label: string
+  detail: string
+}
+
+/**
+ * The picker's options for a model: Off (or, where the model cannot stop, its Default: the provider's
+ * recommended depth), each level
+ * the model offers with what it sends ("8,192 tokens", "high effort"), and a stored budget saved
+ * before levels as Custom.
+ */
+export function reasoningChoices(
+  control: ReasoningControl,
+  customBudget?: number
+): ReasoningOptionView[] {
+  const options: ReasoningOptionView[] = [
+    control.canTurnOff
+      ? { value: 'off', label: 'Off', detail: 'no reasoning' }
+      : { value: 'off', label: 'Default', detail: "the provider's recommended depth" },
+  ]
+  for (const level of REASONING_LEVELS) {
+    const option = control.levels.find(o => o.level === level)
+    if (!option) continue
+    options.push({
+      value: level,
+      label: LEVEL_LABELS[level],
+      detail:
+        typeof option.value === 'number'
+          ? `${option.value.toLocaleString('en-US')} tokens`
+          : `${option.value} effort`,
+    })
+  }
+  if (customBudget) {
+    options.push({
+      value: 'custom',
+      label: 'Custom',
+      detail: `${customBudget.toLocaleString('en-US')} tokens`,
+    })
+  }
+  return options
+}
+
+/** A stored row's choice: its level, a budget saved before levels, or Standard for a bare "on". */
+function storedChoice(editing: AiConfig | null | undefined): ReasoningChoice {
+  const thinking = editing?.thinking
+  if (!thinking?.enabled) return 'off'
+  if (thinking.level) return thinking.level
+  return thinking.budgetTokens ? 'custom' : 'standard'
+}
+
+const THINKING_ISSUE_TEXT: Record<ThinkingIssue, string> = {
+  unsupported: 'This model has no reasoning setting',
+  level_unavailable: 'This model does not offer that reasoning level: pick another',
+  budget_required: 'Pick a reasoning level',
+  budget_too_large: 'That budget is above what this model takes: pick a level',
 }

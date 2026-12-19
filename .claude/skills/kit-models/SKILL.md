@@ -50,9 +50,11 @@ Spawn ONE `web-fetch` agent. Its brief names the pages and the date the data was
   (never print the key)
 
 Ask for: models released, deprecated or retired since the checked date with exact ids and dates;
-for each new chat model, its reasoning-effort values (does it take `none`?), thinking modes,
-temperature, forced `tool_choice`, image input, and per-million prices (input, cached, cache
-write, output). **Tell it to read the verbatim page text, never a page summary**: a summary once
+for each new chat model, **how it reasons**: a token budget or an effort, the effort values it
+takes (does it take `none`, `minimal`, `xhigh`, `max`?), whether it can stop reasoning at all, and
+its **maximum output tokens** (a budget model's ceiling is that less the answer's room, never above
+32,000); then temperature, forced `tool_choice`, image input, and per-million prices (input,
+cached, cache write, output). **Tell it to read the verbatim page text, never a page summary**: a summary once
 reported "nothing new since October" over a page listing a dozen releases.
 
 Workers AI is read with wrangler from `apps/web` (`pnpm exec wrangler ai models list --json`).
@@ -72,7 +74,11 @@ model refuses (an effort it lacks, `temperature`, a thinking mode). Fix the rule
 
 ## 4. Update
 
-Edit the data; bump `MODEL_TRAITS_CHECKED` and `PRICES_UPDATED` to today. Every model a vendor
+Edit the data; bump `MODEL_TRAITS_CHECKED` and `PRICES_UPDATED` to today. **Every new chat model
+gets its reasoning mapped** in `packages/kit-contracts/src/ai/internal/models.ts`: its traits
+(budget, adaptive or effort; whether it can stop) and `reasoningControl` (which of Light · Standard
+· Deep · Maximum it offers and what each sends; a budget model's output limit for its ceiling).
+The smoke's `levels` column then proves each level is accepted. Every model a vendor
 has announced a retirement date for goes in `MODEL_RETIREMENTS` with the vendor's replacement, so a
 tenant still on it sees "retires <date>" in Settings → AI before it breaks; a retired entry stays. Add a test case to
 `packages/kit-contracts/tests/config/model-traits.test.ts` or `pricing.test.ts` only for a NEW rule
@@ -83,7 +89,7 @@ follows a preset change.
 ## 5. Prove it
 
 ```bash
-pnpm test --kit kit-contracts,kit-ai,kit-evals   # offline: every offered model priced, traits parse
+pnpm test --kit kit-contracts,kit-ai,kit-evals   # offline: every offered model priced, traits parse, thinking saveable
 pnpm kit:models-smoke                            # live: every offered model, every provider with a key
 ```
 

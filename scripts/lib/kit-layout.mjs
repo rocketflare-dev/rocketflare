@@ -959,6 +959,8 @@ export const LAYOUT = Object.freeze({
     added: {
       'api/app-version.ts':
         'deploy skew: the build the tab loaded against the one the server runs, the stale mark, the chunk-failure reload and its loop guard, beside the fetch wrapper that reads the header',
+      'components/shared/URLSectionNav.tsx':
+        'sections grouped under headings in a left column, `?tab=` like URLTabs (the settings nav): beside the tab row it grows out of',
       'components/shell/UpdateBanner.tsx':
         'the new-version banner `Layout` shows once a newer build is serving, beside ConnectionBanner',
       'components/plugins/UnitSections.tsx':

@@ -46,5 +46,6 @@ export {
   useToastStore,
 } from './Toast'
 export { TrendLine, type TrendLineProps } from './TrendLine'
+export { groupTabs, type TabGroup, URLSectionNav } from './URLSectionNav'
 export { type TabConfig, URLTabs } from './URLTabs'
 export { VisibilityModal, type VisibilityModalProps } from './VisibilityModal'
