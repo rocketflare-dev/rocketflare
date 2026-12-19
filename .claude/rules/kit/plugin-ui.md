@@ -41,7 +41,9 @@ kit's own UI conventions (`.claude/rules/kit/ui.md`) apply to a plugin's pages a
   `/notifications`. All data: no request code in the entry. `settingsTabs(ctx)` append after the kit's; a tab
   (`PluginSettingsTab`) may carry a `guard` — the same `NavGuard`, checked by the host — so
   `{ feature: '<id>' }` hides it in an organisation without the feature, which `can` cannot
-  (a plugin's grants hold in every organisation).
+  (a plugin's grants hold in every organisation). Settings is a grouped left nav: a tab sits under
+  its `group` (a core group's name, "AI", joins it), else under Integrations (a plugin) or App (a
+  domain).
 - **`header` items** (`{ id, load: () => import('./ui/header/X'), guard?, order?, placement?:
   'center' | 'end' }`) go in the top bar via `PluginHeaderSlot` — `center` for a search box, `end`
   (default) before the kit's widgets; sorted by `order`, plugin id, item id; each in its own error

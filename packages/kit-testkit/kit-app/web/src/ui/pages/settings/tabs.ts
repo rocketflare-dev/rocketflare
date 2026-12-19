@@ -4,7 +4,7 @@
  * page's own guard. `SettingsLayout` renders them (pairing each id with its component), and the
  * assembly (`ui/kit.ts`, `settings`) hands them to `useNavigationEntries`, which lists them as
  * destinations, so a tab can never be offered to someone the page would not show it to. Order is
- * the order on screen.
+ * the order on screen; `group` is the heading each sits under in the settings nav.
  */
 import {
   ChartBarIcon,
@@ -40,15 +40,23 @@ export type CoreSettingsTabId =
 export const SETTINGS_PAGE_GUARD = SETTINGS_GUARD
 
 export const CORE_SETTINGS_TABS: readonly SettingsTabInfo<CoreSettingsTabId>[] = [
-  { id: 'general', label: 'General', icon: Cog6ToothIcon, keywords: ['organisation', 'name'] },
+  {
+    id: 'general',
+    group: 'Workspace',
+    label: 'General',
+    icon: Cog6ToothIcon,
+    keywords: ['organisation', 'name'],
+  },
   {
     id: 'people',
+    group: 'Workspace',
     label: 'People',
     icon: UserGroupIcon,
     keywords: ['members', 'invite', 'invitations', 'roles'],
   },
   {
     id: 'groups',
+    group: 'Workspace',
     label: 'Groups',
     icon: RectangleGroupIcon,
     guard: { action: 'manage', subject: 'Group' },
@@ -56,22 +64,43 @@ export const CORE_SETTINGS_TABS: readonly SettingsTabInfo<CoreSettingsTabId>[] =
   },
   {
     id: 'domains',
+    group: 'Workspace',
     label: 'Domains',
     icon: PuzzlePieceIcon,
     guard: { action: 'manage', subject: 'Group' },
     keywords: ['domain access', 'grants', 'departments', 'plugins', 'roles'],
   },
-  { id: 'api-keys', label: 'API keys', icon: KeyIcon, keywords: ['tokens', 'cli'] },
-  { id: 'ai', label: 'AI', icon: SparklesIcon, keywords: ['providers', 'models', 'keys'] },
-  { id: 'prompts', label: 'Prompts', icon: DocumentTextIcon, keywords: ['system prompt'] },
+  {
+    id: 'api-keys',
+    group: 'Workspace',
+    label: 'API keys',
+    icon: KeyIcon,
+    keywords: ['tokens', 'cli'],
+  },
+  {
+    id: 'ai',
+    group: 'AI',
+    label: 'AI',
+    icon: SparklesIcon,
+    keywords: ['providers', 'models', 'keys'],
+  },
+  {
+    id: 'prompts',
+    group: 'AI',
+    label: 'Prompts',
+    icon: DocumentTextIcon,
+    keywords: ['system prompt'],
+  },
   {
     id: 'agent-models',
+    group: 'AI',
     label: 'Agent models',
     icon: CpuChipIcon,
     guard: { action: 'manage', subject: 'AiConfig' },
   },
   {
     id: 'usage',
+    group: 'AI',
     label: 'Usage',
     icon: ChartBarIcon,
     guard: { action: 'manage', subject: 'AiConfig' },
@@ -79,6 +108,7 @@ export const CORE_SETTINGS_TABS: readonly SettingsTabInfo<CoreSettingsTabId>[] =
   },
   {
     id: 'mcp',
+    group: 'Connections',
     label: 'MCP',
     icon: LinkIcon,
     // The deployment ships it (the flag), and the reader may change it (owners and admins).

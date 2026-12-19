@@ -5,7 +5,7 @@
  */
 
 import type { AnyUiPlugin } from '@rocketflare/kit-sdk/plugin-types'
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import SettingsLayout from '@/ui/pages/settings/SettingsLayout'
 import { makeSession, renderWithProviders, stubFetch } from '../../ui/helpers/renderWithProviders'
@@ -41,5 +41,39 @@ describe('plugin settings tab guard', () => {
       session: makeSession({ features: ['hotel'] }),
     })
     expect(await screen.findByRole('tab', { name: /Taxes/ })).toBeInTheDocument()
+  })
+})
+
+describe('unit settings tabs in the settings nav', () => {
+  const units = [
+    {
+      kind: 'plugin',
+      shared: { id: 'mail', label: 'Mail' },
+      routes: [],
+      settingsTabs: () => [
+        { id: 'mailbox', label: 'Mailbox', content: null },
+        { id: 'models', label: 'Mail models', content: null, group: 'AI' },
+      ],
+    },
+    {
+      kind: 'domain',
+      shared: { id: 'receipts', label: 'Receipts' },
+      routes: [],
+      settingsTabs: () => [{ id: 'receipts', label: 'Receipts', content: null }],
+    },
+  ] as unknown as readonly AnyUiPlugin[]
+
+  it("files a plugin's tab under Integrations, a domain's under App, and a named core group joins it", async () => {
+    stubFetch()
+    renderWithProviders(<SettingsLayout plugins={units} />, { session: makeSession() })
+    await screen.findByRole('tab', { name: /Mailbox/ })
+    const names = (group: string) =>
+      within(screen.getByRole('tablist', { name: group }))
+        .getAllByRole('tab')
+        .map(t => t.textContent)
+    expect(names('Integrations')).toEqual(['Mailbox'])
+    expect(names('App')).toEqual(['Receipts'])
+    expect(names('AI')).toContain('Mail models')
+    expect(names('Workspace')[0]).toBe('General')
   })
 })

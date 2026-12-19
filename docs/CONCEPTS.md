@@ -4921,7 +4921,10 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   `/settings?tab=` tabs (the core list in `pages/settings/tabs.ts`, which `SettingsLayout` renders,
   plus every plugin's `settingsTabs({ can })` — each tab may carry a `guard` (`PluginSettingsTab`,
   the same `NavGuard` as a nav item, so `{ feature }` hides it where the organisation lacks the
-  flag), all behind the page's `admin`), and the Home quick
+  flag), all behind the page's `admin`; the page draws them as a grouped left nav,
+  `URLSectionNav`, each tab under its `group`: the core ones under Workspace, AI and Connections,
+  a unit's under the group it names, or Integrations for a plugin and App for a domain), and the
+  Home quick
   links (plugins' `homeLinks`, then the core ones). Each is filtered by `useNavGuard`, the first
   entry for a path wins, and `source` is `kit` or the contributing plugin's id. It is what a
   command palette searches; `navigationEntries(plugins, checks)` is the pure half.

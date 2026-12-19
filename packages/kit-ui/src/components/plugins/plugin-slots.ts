@@ -131,6 +131,11 @@ export interface UserMenuLink {
 export interface PluginSettingsTab extends TabConfig {
   /** The same guard semantics as a nav item or route (`useNavGuard`); hidden when it fails. */
   guard?: NavGuard
+  /**
+   * The heading it sits under in the settings nav. A core group's name ("AI") joins that group;
+   * none puts a plugin's tab under "Integrations" and an app domain's under "App".
+   */
+  group?: string
 }
 
 /**
