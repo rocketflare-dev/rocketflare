@@ -1,4 +1,8 @@
-/** `example-sales`' one table, in the `example_` namespace every example shares. */
+/**
+ * `example-sales`' one table, in the `example_` namespace every example shares. A lead's pipeline
+ * stage is the `stage` property over the `status` column the table was born with: the property is
+ * what the code reads, so the column kept its name and no migration renames it.
+ */
 
 import {
   tenantIsolation,
@@ -7,6 +11,7 @@ import {
   timestamps,
   users,
 } from '@rocketflare/kit-sdk/schema-symbols'
+import { LEAD_STAGES } from '@rocketflare/shared/example-sales/index'
 import { index, integer, pgTable, text, uuid } from 'drizzle-orm/pg-core'
 
 export const exampleLeads = pgTable(
@@ -17,9 +22,7 @@ export const exampleLeads = pgTable(
     name: text('name').notNull(),
     company: text('company').notNull().default(''),
     notes: text('notes').notNull().default(''),
-    status: text('status', { enum: ['new', 'qualified', 'disqualified'] })
-      .notNull()
-      .default('new'),
+    stage: text('status', { enum: LEAD_STAGES }).notNull().default('new'),
     score: integer('score'),
     ownerUserId: uuid('owner_user_id').references(() => users.id, { onDelete: 'set null' }),
     ...timestamps(),
@@ -27,6 +30,8 @@ export const exampleLeads = pgTable(
   table => [
     index('example_leads_tenant_created_idx').on(table.tenantId, table.createdAt),
     index('example_leads_tenant_owner_idx').on(table.tenantId, table.ownerUserId),
+    // The funnel's one grouped read, and the board's list, both by organisation and stage.
+    index('example_leads_tenant_stage_idx').on(table.tenantId, table.stage),
     tenantIsolation('example_leads'),
   ]
 )

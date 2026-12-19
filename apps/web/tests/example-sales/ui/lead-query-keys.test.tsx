@@ -16,7 +16,9 @@ describe('example-sales’ query family', () => {
     expect(EXAMPLE_SALES_LEADS_ENTITY).toBe('example-sales:leads')
     expect(Object.keys(exampleSalesQueryKeys)).toEqual([EXAMPLE_SALES_LEADS_ENTITY])
     expect(leadKeys.all).toStrictEqual(['example-sales:leads'])
-    expect(leadKeys.list(2)).toStrictEqual(['example-sales:leads', 'list', 2])
+    expect(leadKeys.list(2, 25)).toStrictEqual(['example-sales:leads', 'list', 2, 25])
+    expect(leadKeys.detail('x')).toStrictEqual(['example-sales:leads', 'detail', 'x'])
+    expect(leadKeys.funnel()).toStrictEqual(['example-sales:leads', 'funnel'])
   })
 
   it('is merged by an assembly as its own object, with its own type', () => {

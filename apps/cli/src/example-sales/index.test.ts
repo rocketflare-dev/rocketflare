@@ -14,9 +14,10 @@ const lead = {
   name: 'Ada Lovelace',
   company: 'Analytical Engines',
   notes: '',
-  status: 'qualified',
+  stage: 'qualified',
   score: 87,
   ownerUserId: null,
+  owner: null,
   createdAt: '2026-11-01T10:00:00.000Z',
   updatedAt: '2026-11-02T10:00:00.000Z',
 }
@@ -30,7 +31,7 @@ describe('example-sales leads', () => {
     })
     await runLeadsList(t.ctx, { page: '2', pageSize: '1' })
     expect(t.calls[0].url.searchParams.get('page')).toBe('2')
-    expect(t.out.content()).toMatch(/Ada Lovelace.*Analytical Engines.*qualified.*87/)
+    expect(t.out.content()).toMatch(/Ada Lovelace.*Analytical Engines.*Qualified.*87/)
   })
 
   it('prints the server’s JSON as it came under --json', async () => {

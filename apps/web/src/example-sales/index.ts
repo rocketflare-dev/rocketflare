@@ -1,9 +1,15 @@
 /**
  * `example-sales` — an example APP DOMAIN's server half, the one that depends on `example-hr`
- * (docs/CONCEPTS.md §20). Between them, three couplings and the rule for each:
+ * (docs/CONCEPTS.md §20). Its own record workflow: leads through the pipeline stages, changed by
+ * one `PATCH` (the board's drag and "Move to" menu, the lead page's form), deleted by the lead's
+ * owner or an admin (`grants` below), each change in the lead's history (`server/lead-actions.ts`),
+ * a funnel from one grouped read, and the qualify agent started from the lead's page.
  *
- * - a synchronous read across domains — `server/routes.ts` calls `example-hr`'s `public.ts`, which
- *   is allowed because `dependsOn` below names `example-hr`;
+ * Between it and HR, the couplings and the rule for each:
+ *
+ * - a synchronous read across domains — `server/lead-actions.ts` calls `example-hr`'s `public.ts`
+ *   (assigning, and the lead page's "on leave today"), which is allowed because `dependsOn` below
+ *   names `example-hr`;
  * - "something happened" — `example-hr.leave.approved`, handled by `server/leave-approved.ts`;
  * - an agent using both domains' tools in one run — `server/qualify-agent.ts`;
  * - "after this run, run that one" — `server/lead-follow-up-agent.ts`, a trigger on the kit's

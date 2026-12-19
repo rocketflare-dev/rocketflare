@@ -13,7 +13,7 @@ const lead = {
   id: '77777777-7777-4777-8777-777777777777',
   name: 'Ada',
   company: 'Acme',
-  status: 'new',
+  stage: 'new',
   notes: 'private notes',
 }
 
@@ -23,7 +23,7 @@ describe('example-sales chat cards', () => {
     expect(cards).toEqual([
       {
         name: 'example-sales.lead',
-        value: { id: lead.id, name: 'Ada', company: 'Acme', status: 'new' },
+        value: { id: lead.id, name: 'Ada', company: 'Acme', stage: 'new' },
       },
     ])
     for (const card of cards) expect(unitChatCardProblem(EXAMPLE_SALES_ID, card.name)).toBeNull()

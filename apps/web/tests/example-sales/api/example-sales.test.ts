@@ -185,7 +185,7 @@ describe('the qualify agent', () => {
     expect(run.output).toMatchObject({
       leadId: lead.id,
       ownerOnLeave: true,
-      status: 'qualified',
+      stage: 'qualified',
       score: 80,
     })
   })
@@ -205,7 +205,7 @@ describe('the qualify agent', () => {
     )
     expect(run.error).toBeNull()
     expect(outcome.status).toBe('succeeded')
-    expect(run.output).toMatchObject({ leadId: lead.id, score: 60, status: 'qualified' })
+    expect(run.output).toMatchObject({ leadId: lead.id, score: 60, stage: 'qualified' })
   })
 
   it('runs about its lead: the run carries it, and the lead’s screens are nudged', async () => {

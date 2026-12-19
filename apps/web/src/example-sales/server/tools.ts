@@ -38,7 +38,7 @@ export function leadsTool(ctx: ToolCtx): Tool<LeadsInput> {
     name: EXAMPLE_SALES_LEADS_TOOL,
     description:
       'Read sales leads in this workspace: one by id, or the newest few, with their company, ' +
-      'notes, status, score and owner.',
+      'notes, pipeline stage (new, contacted, qualified, proposal, won or lost), score and owner.',
     schema: leadsInputSchema,
     // Reads this organisation's own leads; nothing leaves.
     egress: false,

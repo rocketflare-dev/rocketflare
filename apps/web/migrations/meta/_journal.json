@@ -358,6 +358,13 @@
       "when": 1796886926500,
       "tag": "0050_kit-email-outbox",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1797667812670,
+      "tag": "0051_kit-example-sales-stages",
+      "breakpoints": true
     }
   ]
 }
