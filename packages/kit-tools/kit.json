@@ -509,6 +509,11 @@
             "routes": ["/chat/:conversationId?"]
           },
           {
+            "file": "apps/web/src/ui/App.tsx",
+            "entries": ["/chat/:conversationId?"],
+            "in": "PRELOADS"
+          },
+          {
             "file": "apps/web/src/ui/nav.ts",
             "entries": ["KIT_NAV.chat"],
             "in": "items"
@@ -629,6 +634,16 @@
               "/knowledge/entities/:type/:id",
               "/search"
             ]
+          },
+          {
+            "file": "apps/web/src/ui/App.tsx",
+            "entries": [
+              "/documents",
+              "/documents/:documentId",
+              "/knowledge/entities/:type/:id",
+              "/search"
+            ],
+            "in": "PRELOADS"
           },
           {
             "file": "apps/web/src/ui/nav.ts",

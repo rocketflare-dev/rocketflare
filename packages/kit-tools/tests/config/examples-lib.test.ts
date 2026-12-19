@@ -343,6 +343,23 @@ describe('the edits', () => {
     expect(sections.text).toContain("const SECTIONS = [\n  { id: 'team', order: 1 },\n]")
   })
 
+  it('entries: an object with no id by its path (a route table line)', () => {
+    const src = [
+      'const PRELOADS = [',
+      "  { path: '/chat/:id?', preload: ChatPage.preload },",
+      "  { path: '/search', preload: SearchPage.preload },",
+      "  { id: '/search', path: '/other' },",
+      ']',
+      '',
+    ].join('\n')
+    const out = applyEdit('x.ts', src, { file: 'x.ts', entries: ['/chat/:id?'], in: 'PRELOADS' })
+    expect(out.found).toEqual(['/chat/:id?'])
+    expect(out.text).not.toContain('ChatPage')
+    // An `id` wins over `path`: `/other` is not the key of the last line.
+    const byId = applyEdit('x.ts', src, { file: 'x.ts', entries: ['/other'], in: 'PRELOADS' })
+    expect(byId.found).toEqual([])
+  })
+
   it('routes: the JSX element by its path, with the comment right above it', () => {
     const src = [
       'export const App = () => (',
