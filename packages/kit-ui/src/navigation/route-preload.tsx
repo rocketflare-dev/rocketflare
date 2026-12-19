@@ -1,9 +1,12 @@
 /**
- * Loading a page's code before it is needed. The app's route table (`App.tsx`) declares each
- * lazy page with `lazyPage(() => import(...))`, which keeps the loader beside the component, and
- * hands `RoutePreloadProvider` the paths with their `preload`. Two moments start a load:
+ * Loading a page's code before it is needed. A lazy page is declared with
+ * `lazyPage(() => import(...))`, which keeps the loader beside the component, and the app hands
+ * `RoutePreloadProvider` the SAME `<Route>` elements its `<Routes>` render: the provider reads each
+ * route's path and finds its page in the route's `element`, the element itself or the first
+ * `lazyPage` inside it (a page sits inside its guard). There is no second table to keep in step.
+ * Two moments start a load:
  *
- * - At start-up the provider matches the address against the table (React Router's own ranking,
+ * - At start-up the provider matches the address against the routes (React Router's own ranking,
  *   `matchRoutes`) and starts the page's import as it renders, before the session answers: a deep
  *   link or a refresh loads the page's chunk alongside the session, not after it.
  * - A side nav link starts its page's import on `pointerenter` or `focus` (`usePreloadRoute`), so
@@ -21,12 +24,14 @@
 import {
   type ComponentType,
   createContext,
+  isValidElement,
   lazy,
   type ReactNode,
   useContext,
   useState,
 } from 'react'
-import { matchRoutes, type RouteObject } from 'react-router'
+import { createRoutesFromChildren, matchRoutes, type RouteObject } from 'react-router'
+import type { SlotCode } from '../components/plugins/plugin-slots'
 
 /** `() => import('./pages/X')`: the module, its page the default export. */
 export type PageLoader = () => Promise<{ default: ComponentType }>
@@ -37,13 +42,20 @@ export type PreloadablePage = ComponentType & {
   readonly preload: () => Promise<void>
 }
 
+/** Every page `lazyPage` made, by loader (one page per loader) and by component (its preload). */
+const pagesByLoader = new WeakMap<PageLoader, PreloadablePage>()
+const preloads = new WeakMap<object, () => Promise<void>>()
+
 /**
  * A lazy page with its loader kept: `lazyPage(() => import('./pages/X'))` in place of
  * `lazy(() => import('./pages/X'))`. The import runs once however often `preload` is called, and
- * the page's own load reuses it. A mounted page keeps the form it first rendered with, so the module
- * landing never remounts it.
+ * the page's own load reuses it. The same loader always gives the same page, so a host may call it
+ * for a unit's `load` route wherever it renders one. A mounted page keeps the form it first
+ * rendered with, so the module landing never remounts it.
  */
 export function lazyPage(load: PageLoader): PreloadablePage {
+  const known = pagesByLoader.get(load)
+  if (known) return known
   let pending: Promise<{ default: ComponentType }> | undefined
   let loaded: ComponentType | undefined
   const start = () => {
@@ -65,22 +77,68 @@ export function lazyPage(load: PageLoader): PreloadablePage {
     const [Page] = useState(() => loaded ?? Lazy)
     return <Page />
   }
-  return Object.assign(LazyPage, {
-    preload: () =>
-      start().then(
-        () => undefined,
-        () => undefined
-      ),
-  })
+  const preload = () =>
+    start().then(
+      () => undefined,
+      () => undefined
+    )
+  const page = Object.assign(LazyPage, { preload })
+  pagesByLoader.set(load, page)
+  preloads.set(page, preload)
+  return page
 }
 
-/** One entry of the preload table: a path of the route table and, for a lazy page, its `preload`. */
+/**
+ * The page a unit's route renders (`PluginRoute`): its `load` as a `lazyPage`, which the preload
+ * table finds and which renders without suspending once in, else its own `Component` (a `lazy()`,
+ * loaded when it renders).
+ */
+export function routePageOf(code: SlotCode): ComponentType {
+  return code.load ? lazyPage(code.load) : code.Component
+}
+
+/** One entry of the preload table: a route's path and, for a lazy page, its `preload`. */
 export interface PreloadRoute {
-  /** As the `<Route>` has it: absolute at the top, relative under a parent. */
-  path: string
-  /** Absent for a path with nothing to load (an eager page, a plugin's route): kept for the ranking. */
+  /** As the `<Route>` has it: absolute at the top, relative under a parent. Absent: an index route. */
+  path?: string
+  index?: boolean
+  /** Absent for a route with nothing to load (an eager page, a `lazy()`): kept for the ranking. */
   preload?: () => unknown
   children?: readonly PreloadRoute[]
+}
+
+/** The `preload` of the first `lazyPage` in an element: the element itself, else its children's. */
+function preloadIn(node: ReactNode): (() => Promise<void>) | undefined {
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const found = preloadIn(child)
+      if (found) return found
+    }
+    return undefined
+  }
+  if (!isValidElement(node)) return undefined
+  if (typeof node.type === 'function' || typeof node.type === 'object') {
+    const own = preloads.get(node.type as object)
+    if (own) return own
+  }
+  return preloadIn((node.props as { children?: ReactNode }).children)
+}
+
+function toPreloadRoutes(routes: readonly RouteObject[]): PreloadRoute[] {
+  return routes.map(route => ({
+    path: route.path,
+    index: route.index,
+    preload: preloadIn(route.element),
+    children: route.children ? toPreloadRoutes(route.children) : undefined,
+  }))
+}
+
+/**
+ * The preload table of `<Route>` elements, as a `<Routes>` reads them (`createRoutesFromChildren`):
+ * each route's path, its nested routes, and the `preload` of the first `lazyPage` in its element.
+ */
+export function preloadRoutesOf(routes: ReactNode): PreloadRoute[] {
+  return toPreloadRoutes(createRoutesFromChildren(routes))
 }
 
 /**
@@ -106,25 +164,27 @@ export function preloadRoute(routes: readonly PreloadRoute[], to: string): boole
 const RoutePreloadContext = createContext<(to: string) => void>(() => {})
 
 /**
- * Holds the app's preload table: starts the current address's page as it first renders (mount it
- * above `AuthProvider`, so the load leaves with the session request) and gives the side nav
- * `usePreloadRoute`.
+ * Starts the current address's page as it first renders (mount it above `AuthProvider`, so the
+ * load leaves with the session request) and gives the side nav `usePreloadRoute`. `routes` are the
+ * app's `<Route>` elements, the ones its `<Routes>` render (a nested `<Routes>`' too, side by side
+ * in a fragment): the table is derived from them, once.
  */
 export function RoutePreloadProvider({
   routes,
   children,
 }: {
-  routes: readonly PreloadRoute[]
+  routes: ReactNode
   children: ReactNode
 }) {
   const [preload] = useState(() => {
+    const table = preloadRoutesOf(routes)
     // Once per path: a hover after the first is free.
     const asked = new Set<string>()
     const preloadTo = (to: string) => {
       const path = to.split(/[?#]/)[0] ?? to
       if (asked.has(path)) return
       asked.add(path)
-      preloadRoute(routes, path)
+      preloadRoute(table, path)
     }
     if (typeof window !== 'undefined') preloadTo(window.location.pathname)
     return preloadTo

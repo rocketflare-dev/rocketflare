@@ -9,8 +9,8 @@
  * (`ui/kit.ts`) gates and hands to the shell — routes, nav groups, tabs — and whose query families
  * it merges into `kitUi.queryKeys`.
  *
- * A plugin's pages arrive as `lazy(() => import(...))`, so importing this barrel from the eager
- * shell costs the lazy wrapper and nothing else — `packages/kit-testkit/checks/config/plugins.test.ts` checks the source
+ * A plugin's pages arrive as `load: () => import(...)` or `lazy(() => import(...))`, so importing
+ * this barrel from the eager shell costs the loader and nothing else — `packages/kit-testkit/checks/config/plugins.test.ts` checks the source
  * of every plugin `ui.ts` for exactly that.
  */
 

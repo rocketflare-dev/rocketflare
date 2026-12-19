@@ -22,8 +22,10 @@ kit's own UI conventions (`.claude/rules/kit/ui.md`) apply to a plugin's pages a
 - **The UI entry ships in the MAIN bundle**, so it wires and nothing else. `routes` are per tier
   (`shell`, `noTenant`, `public`, and `workspace`: inside `Layout`, tenant and `guard` still
   enforced, icon-rail nav, no padding, the page fills the viewport under the header with `h-full`)
-  and every `Component` is `lazy(() => import('./pages/X'))` — every
-  dynamic `import()` inside `lazy`. Runtime imports are limited to `react`,
+  and each gives its page as `load: () => import('./pages/X')` (write this: the host preloads it on
+  a deep link and on its nav link's hover, and renders it without suspending once in) or
+  `Component: lazy(() => import('./pages/X'))` — every dynamic `import()` a `load` or inside
+  `lazy`. Runtime imports are limited to `react`,
   `@heroicons/react/24/outline`, `@rocketflare/shared/*` (an app-owned package only: a published
   plugin never imports the app's contracts), the plugin package's own `./ui` and
   `./contracts`, and `@rocketflare/kit-sdk/ui-wiring` (type-only are free; `useNavGuard` and

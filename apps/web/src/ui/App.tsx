@@ -2,7 +2,8 @@
  * Providers + route table.
  *
  * Provider order: KitUiProvider (the app's UI assembly, `./kit`) → RoutePreloadProvider (starts
- * the address's lazy page with the session request; `PRELOADS`) → ErrorBoundary →
+ * the address's lazy page with the session request; it reads `APP_ROUTES` and `SHELL_ROUTES`,
+ * the same elements the `<Routes>` render) → ErrorBoundary →
  * QueryClientProvider → AuthProvider → AbilityProvider → WebSocketProvider (connects once authenticated with a tenant, invalidates queries on events)
  * → BrowserRouter (NavigationBridge, ScrollToTop, routes, ToastContainer).
  *
@@ -51,8 +52,8 @@ import {
 import { NavigationBridge } from '@rocketflare/kit-ui/navigation/navigation'
 import {
   lazyPage,
-  type PreloadRoute,
   RoutePreloadProvider,
+  routePageOf,
 } from '@rocketflare/kit-ui/navigation/route-preload'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { lazy, Suspense } from 'react'
@@ -62,7 +63,7 @@ import Home from '@/ui/pages/Home'
 import Login from '@/ui/pages/Login'
 import NotFound from '@/ui/pages/NotFound'
 
-// Every lazy page is a `lazyPage`, which keeps its loader, and has its line in `PRELOADS` below.
+// Every lazy page is a `lazyPage`, which keeps its loader: `RoutePreloadProvider` finds it in its route.
 // Public / no-tenant pages
 const MagicLinkSent = lazyPage(() => import('@/ui/pages/MagicLinkSent'))
 const MagicLinkConfirm = lazyPage(() => import('@/ui/pages/MagicLinkConfirm'))
@@ -99,49 +100,6 @@ const UserList = lazyPage(() => import('@/ui/pages/admin/UserList'))
 const UserDetail = lazyPage(() => import('@/ui/pages/admin/UserDetail'))
 const FeatureFlags = lazyPage(() => import('@/ui/pages/admin/FeatureFlags'))
 
-/**
- * The route table's paths with each lazy page's loader (`RoutePreloadProvider`): the page at the
- * address starts loading with the session request, and a side nav link's on hover or focus. The
- * paths are the `<Route>`s' below; the units' routes are listed for the ranking alone, as a
- * plugin's route gives no loader (`PluginRoute.Component` is a `lazy()`).
- */
-const PRELOADS: readonly PreloadRoute[] = [
-  { path: '/magic-link/sent', preload: MagicLinkSent.preload },
-  { path: '/magic-link/confirm', preload: MagicLinkConfirm.preload },
-  { path: '/invite/:token', preload: InviteAccept.preload },
-  { path: '/cli/confirm', preload: CliConfirm.preload },
-  { path: '/consent', preload: OAuthConsent.preload },
-  { path: '/select-tenant', preload: SelectTenant.preload },
-  { path: '/pending', preload: Pending.preload },
-  { path: '/no-access', preload: NoAccess.preload },
-  { path: '/profile', preload: Profile.preload },
-  { path: '/notifications', preload: Notifications.preload },
-  { path: '/chat/:conversationId?', preload: ChatPage.preload },
-  { path: '/agents', preload: AgentsPage.preload },
-  { path: '/agents/runs', preload: AllRunsPage.preload },
-  { path: '/agents/:agentKey', preload: AgentPage.preload },
-  { path: '/agents/runs/:runId', preload: RunPage.preload },
-  { path: '/documents', preload: DocumentsPage.preload },
-  { path: '/documents/:documentId', preload: DocumentViewPage.preload },
-  { path: '/knowledge/entities/:type/:id', preload: EntityPage.preload },
-  { path: '/search', preload: SearchPage.preload },
-  { path: '/activity', preload: Activity.preload },
-  { path: '/settings', preload: SettingsLayout.preload },
-  {
-    path: '/admin',
-    preload: AdminLayout.preload,
-    children: [
-      { path: 'access-requests', preload: AccessRequests.preload },
-      { path: 'tenants', preload: TenantList.preload },
-      { path: 'tenants/:id', preload: TenantDetail.preload },
-      { path: 'users', preload: UserList.preload },
-      { path: 'users/:id', preload: UserDetail.preload },
-      { path: 'feature-flags', preload: FeatureFlags.preload },
-    ],
-  },
-  ...kitUi.units.flatMap(unit => unit.routes).map(route => ({ path: route.path })),
-]
-
 // Dev-only TanStack Query devtools, off unless asked for: set `VITE_QUERY_DEVTOOLS=on` in
 // `apps/web/.env.local` (the toggle sits over the bottom of the page, where drawers, modals and
 // toasts put their content). `import.meta.env.DEV` is replaced at build time, so the dynamic
@@ -156,15 +114,18 @@ const ReactQueryDevtools =
 /**
  * Routes contributed by the units (installed plugins and the app's domains), for one tier. Rendered from the SAME `RequireGuard`
  * the nav item uses, so a plugin link can no more point at a page its reader cannot open than a
- * core one can. `Component` is always a `lazy()` wrapper — checked in the source by
- * `packages/kit-testkit/checks/config/plugins.test.ts` — so a plugin's pages never reach the main bundle.
+ * core one can. A route's code is `load: () => import(...)` or a `lazy()` wrapper — checked in the
+ * source by `packages/kit-testkit/checks/config/plugins.test.ts` — so a plugin's pages never reach
+ * the main bundle.
  */
 function pluginRoutes(tier: PluginRouteTier) {
   return kitUi.units
     .flatMap(p => p.routes)
     .filter(r => (r.tier ?? 'shell') === tier)
     .map(r => {
-      const page = <r.Component />
+      // A `load` route preloads (a `lazyPage`); a `Component` one loads when it renders.
+      const Page = routePageOf(r)
+      const page = <Page />
       const guarded = r.guard ? <RequireGuard guard={r.guard}>{page}</RequireGuard> : page
       return (
         <Route
@@ -238,126 +199,7 @@ function ShellRoutes() {
       <ConnectionBanner className={workspace ? 'rounded-none' : 'mb-4'} />
       <PendingInvitationsBanner className={workspace ? 'rounded-none' : 'mb-6'} />
       <Suspense fallback={<LoadingIndicator fullPage />}>
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/profile" element={<Profile />} />
-          <Route path="/notifications" element={<Notifications />} />
-          <Route
-            path="/chat/:conversationId?"
-            element={
-              <RequireGuard guard={CHAT_GUARD}>
-                <ChatPage />
-              </RequireGuard>
-            }
-          />
-          {/* The list and the run are two pages. A run is something a person is
-              asked to ACT on, arrives at from a notification and comes back to — so it has its own
-              route and its own lazy chunk, not a modal over the list. */}
-          <Route
-            path="/agents"
-            element={
-              <RequireGuard guard={AGENTS_GUARD}>
-                <AgentsPage />
-              </RequireGuard>
-            }
-          />
-          {/* `runs` is a static segment, so it outranks `:agentKey` — no agent may be keyed `runs`. */}
-          <Route
-            path="/agents/runs"
-            element={
-              <RequireGuard guard={AGENTS_GUARD}>
-                <AllRunsPage />
-              </RequireGuard>
-            }
-          />
-          <Route
-            path="/agents/:agentKey"
-            element={
-              <RequireGuard guard={AGENTS_GUARD}>
-                <AgentPage />
-              </RequireGuard>
-            }
-          />
-          <Route
-            path="/agents/runs/:runId"
-            element={
-              <RequireGuard guard={AGENTS_GUARD}>
-                <RunPage />
-              </RequireGuard>
-            }
-          />
-          <Route
-            path="/documents"
-            element={
-              <RequireGuard guard={KNOWLEDGE_GUARD}>
-                <DocumentsPage />
-              </RequireGuard>
-            }
-          />
-          {/*
-            React Router ranks a static segment above a dynamic sibling, so `/documents` wins over
-            `/documents/:documentId` whatever the order here.
-          */}
-          <Route
-            path="/documents/:documentId"
-            element={
-              <RequireGuard guard={KNOWLEDGE_GUARD}>
-                <DocumentViewPage />
-              </RequireGuard>
-            }
-          />
-          <Route
-            path="/knowledge/entities/:type/:id"
-            element={
-              <RequireGuard guard={KNOWLEDGE_FACTS_GUARD}>
-                <EntityPage />
-              </RequireGuard>
-            }
-          />
-          <Route
-            path="/search"
-            element={
-              <RequireGuard guard={KNOWLEDGE_GUARD}>
-                <SearchPage />
-              </RequireGuard>
-            }
-          />
-          <Route
-            path="/activity"
-            element={
-              <RequireGuard guard={ACTIVITY_GUARD}>
-                <Activity />
-              </RequireGuard>
-            }
-          />
-          <Route
-            path="/settings"
-            element={
-              <RequireGuard guard={SETTINGS_GUARD}>
-                <SettingsLayout />
-              </RequireGuard>
-            }
-          />
-          <Route
-            path="/admin"
-            element={
-              <RequireGuard guard={ADMIN_GUARD}>
-                <AdminLayout />
-              </RequireGuard>
-            }
-          >
-            <Route index element={<Navigate to="/admin/access-requests" replace />} />
-            <Route path="access-requests" element={<AccessRequests />} />
-            <Route path="tenants" element={<TenantList />} />
-            <Route path="tenants/:id" element={<TenantDetail />} />
-            <Route path="users" element={<UserList />} />
-            <Route path="users/:id" element={<UserDetail />} />
-            <Route path="feature-flags" element={<FeatureFlags />} />
-          </Route>
-          {pluginRoutes('shell')}
-          {pluginRoutes('workspace')}
-          <Route path="*" element={<NotFound />} />
-        </Routes>
+        <Routes>{SHELL_ROUTES}</Routes>
       </Suspense>
     </Layout>
   )
@@ -384,96 +226,233 @@ function WorkspaceRoute({ children }: { children: React.ReactNode }) {
   )
 }
 
-function AppRoutes() {
-  return (
-    <Routes>
-      <Route path="/login" element={<Login />} />
-      <Route
-        path="/magic-link/sent"
-        element={
+/**
+ * The shell's routes, rendered by `ShellRoutes` beneath `Layout`. A value, not a component's
+ * render, so `RoutePreloadProvider` reads the same elements: the route table is written once.
+ */
+const SHELL_ROUTES = (
+  <>
+    <Route path="/" element={<Home />} />
+    <Route path="/profile" element={<Profile />} />
+    <Route path="/notifications" element={<Notifications />} />
+    <Route
+      path="/chat/:conversationId?"
+      element={
+        <RequireGuard guard={CHAT_GUARD}>
+          <ChatPage />
+        </RequireGuard>
+      }
+    />
+    {/* The list and the run are two pages. A run is something a person is
+        asked to ACT on, arrives at from a notification and comes back to — so it has its own
+        route and its own lazy chunk, not a modal over the list. */}
+    <Route
+      path="/agents"
+      element={
+        <RequireGuard guard={AGENTS_GUARD}>
+          <AgentsPage />
+        </RequireGuard>
+      }
+    />
+    {/* `runs` is a static segment, so it outranks `:agentKey` — no agent may be keyed `runs`. */}
+    <Route
+      path="/agents/runs"
+      element={
+        <RequireGuard guard={AGENTS_GUARD}>
+          <AllRunsPage />
+        </RequireGuard>
+      }
+    />
+    <Route
+      path="/agents/:agentKey"
+      element={
+        <RequireGuard guard={AGENTS_GUARD}>
+          <AgentPage />
+        </RequireGuard>
+      }
+    />
+    <Route
+      path="/agents/runs/:runId"
+      element={
+        <RequireGuard guard={AGENTS_GUARD}>
+          <RunPage />
+        </RequireGuard>
+      }
+    />
+    <Route
+      path="/documents"
+      element={
+        <RequireGuard guard={KNOWLEDGE_GUARD}>
+          <DocumentsPage />
+        </RequireGuard>
+      }
+    />
+    {/*
+      React Router ranks a static segment above a dynamic sibling, so `/documents` wins over
+      `/documents/:documentId` whatever the order here.
+    */}
+    <Route
+      path="/documents/:documentId"
+      element={
+        <RequireGuard guard={KNOWLEDGE_GUARD}>
+          <DocumentViewPage />
+        </RequireGuard>
+      }
+    />
+    <Route
+      path="/knowledge/entities/:type/:id"
+      element={
+        <RequireGuard guard={KNOWLEDGE_FACTS_GUARD}>
+          <EntityPage />
+        </RequireGuard>
+      }
+    />
+    <Route
+      path="/search"
+      element={
+        <RequireGuard guard={KNOWLEDGE_GUARD}>
+          <SearchPage />
+        </RequireGuard>
+      }
+    />
+    <Route
+      path="/activity"
+      element={
+        <RequireGuard guard={ACTIVITY_GUARD}>
+          <Activity />
+        </RequireGuard>
+      }
+    />
+    <Route
+      path="/settings"
+      element={
+        <RequireGuard guard={SETTINGS_GUARD}>
+          <SettingsLayout />
+        </RequireGuard>
+      }
+    />
+    <Route
+      path="/admin"
+      element={
+        <RequireGuard guard={ADMIN_GUARD}>
+          <AdminLayout />
+        </RequireGuard>
+      }
+    >
+      <Route index element={<Navigate to="/admin/access-requests" replace />} />
+      <Route path="access-requests" element={<AccessRequests />} />
+      <Route path="tenants" element={<TenantList />} />
+      <Route path="tenants/:id" element={<TenantDetail />} />
+      <Route path="users" element={<UserList />} />
+      <Route path="users/:id" element={<UserDetail />} />
+      <Route path="feature-flags" element={<FeatureFlags />} />
+    </Route>
+    {pluginRoutes('shell')}
+    {pluginRoutes('workspace')}
+    <Route path="*" element={<NotFound />} />
+  </>
+)
+
+/**
+ * The top-level routes: the public and no-tenant pages, the units' routes of those tiers, and the
+ * shell (`/*`, whose own routes are `SHELL_ROUTES`). Read by `<Routes>` and by
+ * `RoutePreloadProvider` alike.
+ */
+const APP_ROUTES = (
+  <>
+    <Route path="/login" element={<Login />} />
+    <Route
+      path="/magic-link/sent"
+      element={
+        <Suspense fallback={<LoadingIndicator size="lg" centered />}>
+          <MagicLinkSent />
+        </Suspense>
+      }
+    />
+    <Route
+      path="/magic-link/confirm"
+      element={
+        <Suspense fallback={<LoadingIndicator size="lg" centered />}>
+          <MagicLinkConfirm />
+        </Suspense>
+      }
+    />
+    <Route
+      path="/invite/:token"
+      element={
+        <Suspense fallback={<LoadingIndicator size="lg" centered />}>
+          <InviteAccept />
+        </Suspense>
+      }
+    />
+    <Route
+      path="/cli/confirm"
+      element={
+        <ProtectedRoute>
           <Suspense fallback={<LoadingIndicator size="lg" centered />}>
-            <MagicLinkSent />
+            <CliConfirm />
           </Suspense>
-        }
-      />
-      <Route
-        path="/magic-link/confirm"
-        element={
-          <Suspense fallback={<LoadingIndicator size="lg" centered />}>
-            <MagicLinkConfirm />
-          </Suspense>
-        }
-      />
-      <Route
-        path="/invite/:token"
-        element={
-          <Suspense fallback={<LoadingIndicator size="lg" centered />}>
-            <InviteAccept />
-          </Suspense>
-        }
-      />
-      <Route
-        path="/cli/confirm"
-        element={
-          <ProtectedRoute>
-            <Suspense fallback={<LoadingIndicator size="lg" centered />}>
-              <CliConfirm />
-            </Suspense>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/consent"
-        element={
-          <NoTenantRoute>
-            <OAuthConsent />
-          </NoTenantRoute>
-        }
-      />
-      <Route
-        path="/select-tenant"
-        element={
-          <NoTenantRoute>
-            <SelectTenant />
-          </NoTenantRoute>
-        }
-      />
-      <Route
-        path="/pending"
-        element={
-          <NoTenantRoute>
-            <Pending />
-          </NoTenantRoute>
-        }
-      />
-      <Route
-        path="/no-access"
-        element={
-          <NoTenantRoute>
-            <NoAccess />
-          </NoTenantRoute>
-        }
-      />
-      {pluginRoutes('public')}
-      {pluginRoutes('noTenant')}
-      <Route
-        path="/*"
-        element={
-          <ProtectedRoute>
-            <ShellRoutes />
-          </ProtectedRoute>
-        }
-      />
-    </Routes>
-  )
-}
+        </ProtectedRoute>
+      }
+    />
+    <Route
+      path="/consent"
+      element={
+        <NoTenantRoute>
+          <OAuthConsent />
+        </NoTenantRoute>
+      }
+    />
+    <Route
+      path="/select-tenant"
+      element={
+        <NoTenantRoute>
+          <SelectTenant />
+        </NoTenantRoute>
+      }
+    />
+    <Route
+      path="/pending"
+      element={
+        <NoTenantRoute>
+          <Pending />
+        </NoTenantRoute>
+      }
+    />
+    <Route
+      path="/no-access"
+      element={
+        <NoTenantRoute>
+          <NoAccess />
+        </NoTenantRoute>
+      }
+    />
+    {pluginRoutes('public')}
+    {pluginRoutes('noTenant')}
+    <Route
+      path="/*"
+      element={
+        <ProtectedRoute>
+          <ShellRoutes />
+        </ProtectedRoute>
+      }
+    />
+  </>
+)
 
 export default function App() {
   return (
     // The kit's UI reads no build variable: this file tells it whether this is a dev build.
     <KitUiProvider value={kitUi} dev={import.meta.env.DEV}>
       {/* Above AuthProvider: the address's page starts loading with the session request. */}
-      <RoutePreloadProvider routes={PRELOADS}>
+      <RoutePreloadProvider
+        routes={
+          <>
+            {APP_ROUTES}
+            {SHELL_ROUTES}
+          </>
+        }
+      >
         <ErrorBoundary fullPage>
           <QueryClientProvider client={queryClient}>
             <BrandFavicon />
@@ -483,7 +462,7 @@ export default function App() {
                   <BrowserRouter>
                     <NavigationBridge />
                     <ScrollToTop />
-                    <AppRoutes />
+                    <Routes>{APP_ROUTES}</Routes>
                     <ToastContainer />
                   </BrowserRouter>
                 </WebSocketProvider>

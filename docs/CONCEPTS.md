@@ -1768,8 +1768,13 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
 - **Providers**: RoutePreload → ErrorBoundary → QueryClient → Auth → Ability → WebSocket → Router.
   A global 401 clears the cache and redirects to `/login?returnUrl=`.
 - **A page's code loads early** (kit-ui's `navigation/route-preload.tsx`). `App.tsx` declares each
-  lazy page with `lazyPage(() => import(...))`, which keeps its loader, and lists the paths with
-  their `preload` in one table (`PRELOADS`) handed to `RoutePreloadProvider`. As it first renders,
+  lazy page with `lazyPage(() => import(...))`, which keeps its loader, and writes its routes once,
+  as values (`APP_ROUTES`, and `SHELL_ROUTES` for the shell's nested `<Routes>`) that both its
+  `<Routes>` and `RoutePreloadProvider` read: the provider derives its table from them
+  (`createRoutesFromChildren`), each route's preload being the first `lazyPage` in its element, so a
+  page inside its guard is found. A unit's route given as `load: () => import(...)`
+  (`PluginRoute`) renders as a `lazyPage` (`routePageOf`) and preloads like a kit page; one given as
+  `Component: lazy(...)` ranks but loads only when it renders. As it first renders,
   above `AuthProvider`, the provider matches the address against the table with React Router's own
   ranking and starts that page's import, so a deep link or a refresh loads the page's chunk
   alongside the session request rather than after it; a side nav link starts its page's import on
@@ -1847,7 +1852,7 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
 navigation, never on a timer, so what someone has typed is not lost by surprise; a form left open
 across a deploy stays on the old build until then, and an old UI's call to a route the new API
 changed fails as any error does. A chunk that fails twice within the guard window shows the
-new-version fallback rather than reloading again. A plugin's or a domain's route (`PluginRoute.Component`, a `lazy()`) gives no loader, so its page loads only when it renders: no start-up or hover preload; no per-route data prefetch (a page's queries start when it renders); no "system" theme or cross-tab sync; the theme switch is
+new-version fallback rather than reloading again. A unit's route given as `Component: lazy(...)` (rather than `load`) gives no loader, so its page loads only when it renders; no per-route data prefetch (a page's queries start when it renders); no "system" theme or cross-tab sync; the theme switch is
 one button stepping through the list, never a menu (an app with many themes draws its own from
 `useThemes()`); the brand step (`brand.css`, `--colour`) recolours only a `-light` and a `-dark`
 theme; a plugin's `end`
@@ -4710,6 +4715,12 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   a re-provision step; `plugin check` fails while a marked list lacks a plugin's prefixes, and
   `provision cloudflare` clears the mark. The `images` binding type is declared in the toml and has no resource to create.
 - **`appOwned` paths** (`"appOwned": ["apps/web/src/plugins/<id>/app"]`, inside `paths`): the developer's. `plugin upgrade` never touches them, and `plugin remove` lists a file changed or added since the pinned commit and needs `--force-app-owned` to delete it.
+- **Routes (`UiPlugin.routes`)**: `{ path, load | Component, guard?, tier? }[]`. Its code is one
+  of two (`SlotCode`): `load: () => import('./ui/pages/X')` (the default to write), which `App.tsx`
+  renders as a `lazyPage` (`routePageOf`, one page per loader), so the page loads alongside the
+  session on a deep link and on its nav link's hover and renders without suspending once in; or
+  `Component: lazy(() => import(...))`, which loads when it renders. Either keeps the page out of
+  the main bundle (`uiEntryIssues`).
 - **`workspace` route tier**: a `UiPlugin` route with `tier: 'workspace'` renders inside `Layout`,
   in the shell's route table, for a page that needs the whole space under the app header (an
   editor canvas). It requires sign-in and a tenant, and its `guard` is honoured, as on `shell`. On a

@@ -23,12 +23,14 @@ export type PluginHeaderPlacement = 'center' | 'end'
 export type SlotLoader = () => Promise<{ default: ComponentType }>
 
 /**
- * How a top-bar item or a Home card gives its code: `load` (preferred: no Suspense, no reveal
- * throttle) or `Component` (`lazy()`, rendered in its own `Suspense`). Exactly one of the two.
+ * How a top-bar item, a Home card or a unit's route (`PluginRoute`) gives its code: `load`
+ * (preferred: a slot entry renders without Suspense or reveal throttle, a route's page loads
+ * early and renders without suspending once in) or `Component` (`lazy()`, rendered in its own
+ * `Suspense`, a route's page loading only when it renders). Exactly one of the two.
  */
 export type SlotCode =
   | {
-      /** `lazy(() => import('./ui/home/X'))`, exactly like a route's `Component`. */
+      /** `lazy(() => import('./ui/home/X'))`. */
       Component: LazyExoticComponent<ComponentType>
       load?: never
     }

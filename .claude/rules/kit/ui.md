@@ -302,11 +302,13 @@ kit-ui's `streams/internal/websocketStore.ts` (written by `streams/internal/webs
   new tab, `noopener`), never `dangerouslySetInnerHTML`; user text verbatim
   (`whitespace-pre-wrap`)
 - **A lazy page in the route table keeps its loader**: `lazyPage(() => import(...))`
-  (`@rocketflare/kit-ui/navigation/route-preload`), never a bare `lazy()`, with its path and
-  `preload` in `App.tsx`'s `PRELOADS`. `RoutePreloadProvider` starts the address's page with the
-  session request, and a `SideNav` link's on hover or focus; a page whose module is in renders
-  without suspending. A unit's route (`PluginRoute.Component`) stays a `lazy()` and is listed for
-  the ranking only
+  (`@rocketflare/kit-ui/navigation/route-preload`), never a bare `lazy()`. The routes are written
+  once, as values (`APP_ROUTES`, `SHELL_ROUTES`) that `App.tsx`'s `<Routes>` and
+  `RoutePreloadProvider` both read; the provider finds each route's page in its element (inside its
+  guard), starts the address's page with the session request, and a `SideNav` link's on hover or
+  focus; a page whose module is in renders without suspending. A new route goes in one of those
+  values, never in a `<Routes>` of its own the provider cannot see. A unit's route renders through
+  `routePageOf`: a `load` route preloads, a `Component: lazy()` one loads when it renders
 - Heavy dependencies stay in a lazy chunk, never reached from the shared barrel, `App.tsx`,
   `SideNav` or an eager hook; when you touch an import, compare `pnpm web build` before/after
 - **The start-up set is three files and a stylesheet**, plus one for the installed plugins:

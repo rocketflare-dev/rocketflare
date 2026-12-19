@@ -6,7 +6,7 @@
  * `session.features`, not the ability. That is the difference between a flag and a permission, and
  * it is why the route guard and the nav item share one const in the UI assembly, `../../ui.ts`.
  *
- * It is lazy (`lazy(() => import(...))` in the UI assembly), so none of this — nor the plugin's hooks,
+ * It is lazy (`load: () => import(...)` in the UI assembly), so none of this — nor the plugin's hooks,
  * nor its contracts — reaches the main bundle for the readers who never open it.
  */
 

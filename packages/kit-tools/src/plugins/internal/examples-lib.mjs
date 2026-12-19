@@ -34,8 +34,8 @@
  *   - `entries: [key…]` + `in: name` — remove each element from the array or object literal bound
  *     to `name` (a `const`, or a property): an array element that is the key as a string, an
  *     identifier or a member path (`KIT_NAV.chat`), a tuple whose first element is the key
- *     (`['/api/chat', chatRouter]`), an object whose `id` is the key (`{ id: 'chat', … }`), or
- *     with no `id` whose `path` is (`{ path: '/chat', preload }`), or an object member keyed by it;
+ *     (`['/api/chat', chatRouter]`), an object whose `id` is the key (`{ id: 'chat', … }`), or an
+ *     object member keyed by it;
  *   - `routes: [path…]` — remove each JSX element whose `path` attribute is one of them
  *     (`<Route path="/chat" … />`), with a JSX comment directly before it.
  *
@@ -309,8 +309,7 @@ const nameOfKey = key =>
 
 /**
  * The key of an array element an `entries` edit matches: a string, an identifier, a member path
- * (`KIT_NAV.chat`), a tuple's first element (`['/api/chat', chatRouter]`), an object's `id`
- * (else its `path`).
+ * (`KIT_NAV.chat`), a tuple's first element (`['/api/chat', chatRouter]`), an object's `id`.
  */
 function elementKey(item) {
   if (item.type === 'Literal') return String(item.value)
@@ -326,12 +325,11 @@ function elementKey(item) {
     return first?.type === 'Literal' && typeof first.value === 'string' ? first.value : null
   }
   if (item.type === 'ObjectExpression') {
-    // Its `id`, else its `path` (a route table's line: `{ path: '/chat', preload }`).
-    const named = name =>
-      item.properties.find(p => p.type === 'Property' && !p.computed && nameOfKey(p.key) === name)
-    const key = named('id') ?? named('path')
-    return key?.value?.type === 'Literal' && typeof key.value.value === 'string'
-      ? key.value.value
+    const id = item.properties.find(
+      p => p.type === 'Property' && !p.computed && nameOfKey(p.key) === 'id'
+    )
+    return id?.value?.type === 'Literal' && typeof id.value.value === 'string'
+      ? id.value.value
       : null
   }
   return null
