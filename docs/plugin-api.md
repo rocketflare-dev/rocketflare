@@ -53,6 +53,7 @@ deprecated in a released ledger before it is removed) are the promise.
 | `@rocketflare/kit-sdk/secrets` | `packages/kit-sdk/src/secrets.ts` | A tenant's credentials at rest, as a plugin stores them. |
 | `@rocketflare/kit-sdk/types` | `packages/kit-sdk/src/types.ts` | The plugin context family — the base every execution context extends, and the handful of types a plugin must be able to NAME rather than receive. |
 | `@rocketflare/kit-sdk/ui-kit` | `packages/kit-sdk/src/ui-kit.ts` | The COMPONENTS half of the UI kit — for a plugin's PAGES, never for its `ui/index.ts`. |
+| `@rocketflare/kit-sdk/ui-runs` | `packages/kit-sdk/src/ui-runs.ts` | The RUN half of the UI kit — for a unit's page that shows one agent run live, the way the kit's own run page does. |
 | `@rocketflare/kit-sdk/ui-wiring` | `packages/kit-sdk/src/ui-wiring.ts` | The WIRING half of the UI kit — the only host module a plugin's `ui/index.ts` may import. |
 | `@rocketflare/kit-sdk/units` | `packages/kit-sdk/src/units.ts` | `ctx.units` as a unit reads it. |
 | `@rocketflare/kit-sdk/upload-targets` | `packages/kit-sdk/src/upload-targets.ts` | A plugin's (or a domain's) declared upload target, adapted to the kit's own `UploadTarget` (`@rocketflare/kit-core/files/upload-targets`). |

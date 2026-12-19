@@ -1151,7 +1151,7 @@
     "kit-sdk": {
       "name": "@rocketflare/kit-sdk",
       "version": "1.9.0",
-      "digest": "43420fbe1d6122e9551ea5fe60899878bac7650189fb727f4ca44f2831c32ca9",
+      "digest": "bd1cc8373db74c193ea6547096eb39e78a0dda7ac66a9e7ad1b207cc3429971e",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1167,8 +1167,8 @@
       },
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
-        "README.md": "5c06f6d31f4e208c033fc154858e8a595101e3cf13a41807d2aa322569aac9b0",
-        "package.json": "87f97886007244a0d8858da359ef68fb45c4002af4503a30e351a618eea52aec",
+        "README.md": "55ad0e31b4e2d75d75ef0536840c187aa1161ad21332d0292253a35c738726b5",
+        "package.json": "a12bda0b4e64edc1bd5b5c0fa318d2a855eb5e0fb63da54a32693d2559064432",
         "src/access.ts": "32dd8d9120cae80a8a13aee343e63fb2810f349f3d80d33f45ef994a6c088598",
         "src/agent-runs.ts": "038906d83c6d5c4beb0d4a842f4dfd1e18bb26131e834d15d0647caaf0c4bbc7",
         "src/ai.ts": "ceab7d064125697f7fd53affc35206be367f4fb71bacb67374516690c975bae3",
@@ -1194,7 +1194,8 @@
         "src/secrets.ts": "37ca52b6ca2241f2271e21f674bc68def0a25f003ebf4049e578f1176f32ec96",
         "src/storage.ts": "4f1e9e51263ba17d903dff479dc1340854da06e8097131f586119e4e059e63b1",
         "src/types.ts": "44867931716e9387b21a6ee08b10e10e54113cc622bd6f57f054fd9a14613430",
-        "src/ui-kit.ts": "85e1bbe6d2fd66ee527d36658c02204e2f7aa37c54f823a0e902045a3700764a",
+        "src/ui-kit.ts": "b6f1adfb1a7d5e65dab9780a9ec2e36722af929718d058bf73c64ee990d2d563",
+        "src/ui-runs.ts": "0ae8ec9dcb9141cc4779c4242c04336ba3f6cb71f9efa17266e60dcfea56ebdc",
         "src/ui-wiring.ts": "c246323bd640b840a597888247329285a2577c809d6538df6165a4daa588f576",
         "src/units.ts": "06f64e669bb082966a311d72f0f3a0c01392c8ec337cc3ad4d8dfdd718e004c3",
         "src/upload-targets.ts": "7bc520ec7988b857a54bc2519ef032cf18feac1dbce3f90f1584522d8c85440d",
@@ -1551,7 +1552,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.9.0",
-      "digest": "27dd4b39b2cc9ea3aea83a7acbd319d46d6438f10c6782c3a8f727ee09713865",
+      "digest": "48a6d04df02e972288ca0fa80793fe3d5111f4d27d2f91af20ad77d0c264e28d",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1623,7 +1624,7 @@
         "ledger/kit-evals.json": "62e5bf847b5a0ee107d912045980bc894b1f7bdf05c9401a22e34c1282b546f9",
         "ledger/kit-mcp.json": "36e59d014e746b314a98c1c92131d7b5d5bd5fc331dec770b80ff55922508737",
         "ledger/kit-platform-cloudflare.json": "3a6a5ca5ce524f6fa89f8913030e0ed7cf3797d705d5bc60954c23bffe2c49f6",
-        "ledger/kit-sdk.json": "adc9020a21b967a24296d86a292e29b2e1c3518ca4039df343b5f8cff403195b",
+        "ledger/kit-sdk.json": "da7996a3d316d0678015637dda5d12a51eea5e8dd217c6876da7dc76fc208d15",
         "ledger/kit-testkit.json": "93620a8395dc18683bec011ab39389d4d3f6266efd83bdd6dd32d1b76f7a5ece",
         "ledger/kit-tools.json": "f61314fccea5ed9f21aa82a7748558004f6454810f65c1a81d7b6d4f2e096aee",
         "ledger/kit-ui.json": "8df4f58bfd99a04e95643dd463d602e2d2eabfd3329363a4d22920d83de35eab",
@@ -1720,7 +1721,7 @@
         "src/plugins/internal/plugin-lib.d.mts": "f39495fb57c59a23b1746e3a2c8fb7794db20de9a7039dcf6e19f832fe306ab9",
         "src/plugins/internal/plugin-lib.mjs": "bac23fd6b8f48df95ede582f090d36d6404a64f13852f2471ec03b8bab57c49c",
         "src/plugins/internal/surface.d.mts": "2148e01903dee682507376c4573fbc299aaa16e09511b214ebe525f92e9ac777",
-        "src/plugins/internal/surface.mjs": "bd946e79dae01dafa16cb899b3b149f8f7a9bb137680f62b63cdae131455d6d7",
+        "src/plugins/internal/surface.mjs": "74724f29829793ff31c6317d4fd355de60eae642bdc105003f305dd6b2e67330",
         "src/plugins/internal/units.d.mts": "2a3d095f2dd56fdaa692d4a7ca2bdfeb2279f4ee400f27c8345e1e8824f8ed98",
         "src/plugins/internal/units.mjs": "e7b8d722957d80a6133aca3604258d76530b0ec50c02322dc50262183ea69dae",
         "src/plugins/package/plugin-package.d.mts": "5340bb13859f4a200b97c84a16fcb82950a70bf420d0868c0a221dc8c39a0664",

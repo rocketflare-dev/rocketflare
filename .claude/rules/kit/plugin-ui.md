@@ -33,7 +33,8 @@ kit's own UI conventions (`.claude/rules/kit/ui.md`) apply to a plugin's pages a
 - **The UI kit is two modules.** `@rocketflare/kit-sdk/ui-wiring` (`NavItem`, `NavGroup`, `NavGuard`,
   `TabConfig`, `QuickLink`, `useNavGuard`, `featureGuard`) is the entry's kit module;
   `@rocketflare/kit-sdk/ui-kit` (`components/shared`, `showToast`, `SideNav` for a REAL-nav test…) is for a
-  lazy PAGE.
+  lazy PAGE, and so is `@rocketflare/kit-sdk/ui-runs` (`useAgentRun`, `useLiveRun`, `RunTimeline`,
+  `RunStatusBadge`: one agent run shown live, kept apart because the timeline carries markdown).
 - **`nav`**: groups, children, guards and badges are `.claude/rules/kit/nav.md`. `userMenu` adds account
   menu links (after Notifications, before Settings). `notificationLinks` maps the unit's own
   notification types (`<id>.…`, refused otherwise) to an in-app path for the bell and
