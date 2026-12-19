@@ -117,6 +117,7 @@ function LeadBoardCard({
   onMove: (lead: LeadListItem, stage: LeadStage) => void
 }) {
   const quiet = lead.stage === 'lost'
+  const [dragging, setDragging] = useState(false)
   return (
     <li
       draggable={canMove}
@@ -125,16 +126,22 @@ function LeadBoardCard({
         event.dataTransfer.setData(LEAD_DRAG_TYPE, lead.id)
         event.dataTransfer.setData('text/plain', lead.name)
         event.dataTransfer.effectAllowed = 'move'
+        setCardDragImage(event)
+        setDragging(true)
       }}
-      className={`rounded-[var(--radius-control)] border border-[color:var(--border-subtle)] bg-[var(--surface-panel)] p-3 transition-colors hover:border-[color:var(--border-strong)] ${
+      onDragEnd={() => setDragging(false)}
+      className={`relative select-none rounded-[var(--radius-control)] border border-[color:var(--border-subtle)] bg-[var(--surface-panel)] p-3 transition-colors hover:border-[color:var(--border-strong)] ${
         canMove ? 'cursor-grab active:cursor-grabbing' : ''
-      }`}
+      } ${dragging ? 'opacity-50' : ''}`}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <Link
+            draggable={false}
             to={`/example-sales/${lead.id}`}
-            className={`block truncate text-sm font-medium hover:underline ${quiet ? 'text-secondary' : ''}`}
+            // The name is the card's one link, stretched over the whole card (`after:inset-0`), so a click
+            // anywhere opens the lead; the Move menu sits above it.
+            className={`block truncate text-sm font-medium after:absolute after:inset-0 after:rounded-[var(--radius-control)] hover:underline ${quiet ? 'text-secondary' : ''}`}
           >
             {lead.name}
           </Link>
@@ -154,6 +161,26 @@ function LeadBoardCard({
   )
 }
 
+/**
+ * The drag preview is a copy of the card alone. Left to itself, Chrome snapshots a draggable inside
+ * a scrolling container (the board scrolls sideways) with what surrounds it, so the whole column
+ * moved under the pointer. The copy sits off screen for the one frame the browser reads it.
+ */
+function setCardDragImage(event: DragEvent<HTMLElement>) {
+  if (typeof event.dataTransfer.setDragImage !== 'function') return
+  const card = event.currentTarget
+  const rect = card.getBoundingClientRect()
+  const ghost = card.cloneNode(true) as HTMLElement
+  ghost.style.position = 'fixed'
+  ghost.style.top = '-10000px'
+  ghost.style.left = '-10000px'
+  ghost.style.width = `${rect.width}px`
+  ghost.style.pointerEvents = 'none'
+  document.body.appendChild(ghost)
+  event.dataTransfer.setDragImage(ghost, event.clientX - rect.left, event.clientY - rect.top)
+  requestAnimationFrame(() => ghost.remove())
+}
+
 /** The keyboard's and the touch screen's way to move a card: a menu of the other stages. */
 function MoveMenu({
   lead,
@@ -164,7 +191,7 @@ function MoveMenu({
 }) {
   const details = useRef<HTMLDetailsElement>(null)
   return (
-    <details ref={details} className="dropdown dropdown-end shrink-0">
+    <details ref={details} className="dropdown dropdown-end relative z-10 shrink-0">
       <summary
         className="btn btn-ghost btn-xs btn-square pointer-coarse:min-h-11 pointer-coarse:min-w-11"
         aria-label={`Move ${lead.name}`}
