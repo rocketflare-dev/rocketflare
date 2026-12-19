@@ -14,7 +14,7 @@
  */
 
 import { loadConfig } from '@kit-app/config'
-import { magicLinkTokens, oauthProviders, userSessions, users } from '@kit-app/db/schema'
+import { oauthProviders, userSessions, users } from '@kit-app/db/schema'
 import { kit } from '@kit-app/kit'
 import {
   createTestEnv,
@@ -39,7 +39,7 @@ import {
 } from '../../src/identity/sign-in/cli-login'
 import { safeRedirectPath } from '../../src/identity/sign-in/internal/login-redirects'
 import { establishSession } from '../../src/identity/sign-in/login'
-import { issueMagicLinkToken } from '../../src/identity/sign-in/magic-link'
+import { issueMagicLinkToken, MAGIC_LINK_TTL_MS } from '../../src/identity/sign-in/magic-link'
 import { verifyMagicLinkSignIn } from '../../src/identity/sign-in/magic-link-sign-in'
 import {
   decodeOAuthFlow,
@@ -431,11 +431,16 @@ describe('verifyMagicLinkSignIn', () => {
   it('refuses an expired link', async () => {
     const user = await createTestUser(db)
     const { token } = await issueMagicLinkToken(db, user.email, null)
-    await db
-      .update(magicLinkTokens)
-      .set({ expiresAt: new Date(Date.now() - 1000) })
-      .where(eq(magicLinkTokens.email, user.email))
-    expect((await verify(token)).next.location).toBe('/login?error=expired')
+    // The clock moves past the link's lifetime, not the row's expiry back: an expired ROW is what
+    // the nightly prune deletes, and its test runs it on this database at the same time, which
+    // turned this link into `invalid_token`. Only Date is faked; the driver's timers stay real.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(Date.now() + MAGIC_LINK_TTL_MS + 1000)
+      expect((await verify(token)).next.location).toBe('/login?error=expired')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('refuses a cross-site post before the token is touched', async () => {
