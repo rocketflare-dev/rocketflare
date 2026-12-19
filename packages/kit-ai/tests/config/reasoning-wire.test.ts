@@ -177,6 +177,17 @@ describe('reasoning on the wire', () => {
     expect(bare.reasoning).toBeUndefined()
   })
 
+  it('OpenAI never gets a cap below its floor of 16 (the connection test asks for 10)', async () => {
+    expect((await body('openai', 'gpt-6-luna', { enabled: false })).max_output_tokens).toBe(64)
+    const { fetch, bodies } = capture(responsesReply)
+    await createChatClient({ provider: 'openai', apiKey: 'k', fetch }).complete({
+      model: 'gpt-6-luna',
+      maxTokens: 10,
+      messages: [{ role: 'user', content: 'ping' }],
+    })
+    expect(bodies[0]?.max_output_tokens).toBe(16)
+  })
+
   it("a call's own reasoning wins over the config's", async () => {
     expect((await body('openai', 'gpt-6.3-astra', on('light'), 'deep')).reasoning).toEqual({
       effort: 'high',

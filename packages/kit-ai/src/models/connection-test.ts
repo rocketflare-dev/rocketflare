@@ -37,6 +37,18 @@ import { providerSupportsScope } from './providers'
 import type { ChatClient, EmbeddingsClient } from './types'
 
 /** A test that hangs is worse than one that fails — the admin is watching a spinner. */
+/**
+ * The verdict's words: the usual description, and for a refused request (400) the provider's own
+ * message after it, already redacted and capped by `normalizeAiError` — the hint alone ("the model
+ * id is wrong") sends an admin the wrong way when the provider refused something else.
+ */
+function probeError(err: AiError): string {
+  const described = describeAiError(err)
+  return err.code === 'invalid_request' && err.status === 400 && err.message
+    ? `${described} The provider said: ${err.message}`
+    : described
+}
+
 export const PROBE_TIMEOUT_MS = 20_000
 const PROBE_TEXT = 'ping'
 
@@ -258,7 +270,7 @@ export async function testConfig(
       latencyMs: Date.now() - startedAt,
       model: candidate.model,
       provider: candidate.provider,
-      error: describeAiError(normalised),
+      error: probeError(normalised),
       code: normalised.code,
     }
   } finally {

@@ -1174,6 +1174,9 @@ export function toResponsesInput(params: ChatParams): ResponsesItem[] {
   return out
 }
 
+/** The smallest `max_output_tokens` the Responses API accepts. */
+const RESPONSES_MIN_OUTPUT_TOKENS = 16
+
 /** What a Responses client has learned its model refuses (see `createOpenAiResponsesClient`). */
 interface ResponsesQuirks {
   effortLow: boolean
@@ -1190,7 +1193,9 @@ export function responsesBody(
   const body: Record<string, unknown> = {
     model: params.model,
     input: toResponsesInput(params),
-    max_output_tokens: params.maxTokens,
+    // The Responses API refuses a cap below its floor ("Expected a value >= 16"); a call that asks
+    // for less (the connection test's 10) gets the floor, and output is billed as produced.
+    max_output_tokens: Math.max(params.maxTokens, RESPONSES_MIN_OUTPUT_TOKENS),
     stream,
     store: false,
   }
