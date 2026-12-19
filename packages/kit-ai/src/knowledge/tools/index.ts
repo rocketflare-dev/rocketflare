@@ -15,8 +15,10 @@
  * a turn on a validation error the model often cannot diagnose. Coerce what is unambiguous; keep
  * the bounds.
  */
+
 import { KNOWLEDGE_TOOLS } from '@rocketflare/kit-contracts/ai/embeddings'
 import { MCP_TOOL_NAME_PATTERN } from '@rocketflare/kit-contracts/mcp'
+import { started } from '@rocketflare/kit-core/db/internal/in-order'
 import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
 import { loggerFor } from '@rocketflare/kit-core/observability/logger'
 import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access-sql'
@@ -73,9 +75,11 @@ export async function assembleAgentTools(
 ): Promise<{ tools: Tool[]; owners: Map<string, string> }> {
   const log = loggerFor(ctx.cfg, {})
   const units = openUnits(ctx)
-  const contributed = await Promise.allSettled(
-    units.map(async p => (await pluginTools(p, ctx)) ?? [])
-  )
+  // The units' builders and the knowledge tools' reads start together.
+  const [contributed, knowledge] = await Promise.all([
+    Promise.allSettled(units.map(async p => (await pluginTools(p, ctx)) ?? [])),
+    knowledgeTools(ctx, units, log),
+  ])
   const owners = new Map<string, string>()
   const fromPlugins = admittedPluginTools(
     contributed.map((result, i) => {
@@ -93,7 +97,7 @@ export async function assembleAgentTools(
     (pluginId, tool, problem) =>
       loggerFor(ctx.cfg, { pluginId }).warn({ tool }, `plugin tool left out: ${problem}`)
   )
-  const tools = [...(await knowledgeTools(ctx, units, log)), ...fromPlugins]
+  const tools = [...knowledge, ...fromPlugins]
   for (const name of CORE_TOOL_NAMES) owners.set(name, 'core')
   for (const tool of tools) toolOwners.set(tool, owners.get(tool.name) ?? 'core')
   return { tools, owners }
@@ -112,10 +116,12 @@ async function knowledgeTools(
   log: ReturnType<typeof loggerFor>
 ): Promise<Tool[]> {
   if (!knowledgeRegistered(ctx.units)) return []
-  const platformSources = await pluginKnowledgeSources(units, ctx.scope, (pluginId, err) =>
-    log.warn({ err, pluginId }, 'plugin knowledgeSources failed; its sources are left out')
-  )
-  const features = ctx.features ?? (await tenantFeatures(ctx.db, ctx.cfg, ctx, ctx.scope.tenantId))
+  const [platformSources, features] = await Promise.all([
+    pluginKnowledgeSources(units, ctx.scope, (pluginId, err) =>
+      log.warn({ err, pluginId }, 'plugin knowledgeSources failed; its sources are left out')
+    ),
+    ctx.features ?? tenantFeatures(ctx.db, ctx.cfg, ctx, ctx.scope.tenantId),
+  ])
   const facts = features.includes('knowledge-facts')
   return [
     searchKnowledgeTool(ctx, { platformSources, facts }) as Tool,
@@ -213,17 +219,24 @@ export function admittedPluginTools(
  * exposes over MCP, and what a token's scopes allow, is the MCP server's filter on top of this.
  */
 export async function toolsFor(surface: ToolSurface, ctx: AgentToolContext): Promise<Tool[]> {
-  const offered = (await buildAgentTools(ctx)).filter(tool => offeredOn(tool, surface))
   // An agent run applies the organisation's autonomy limits in its own loop (`tightenTools`,
   // `admitAgentTools`). Chat and MCP have no agent and nobody to ask: a unit's limit makes its
   // write and egress tools refuse there instead (`../../tool-loop/internal/surface-limits.ts`).
+  // The limits are read alongside the build when a unit contributes tools (the kit's knowledge
+  // tools only read, so they alone never need them): one read, remembered for the invocation, which
+  // MCP has already made with its member. They are applied only when a built tool could be limited.
+  const limits =
+    surface === 'agents' || !openUnits(ctx).some(unit => unit.tools || unit.agentTools)
+      ? null
+      : started(unitAutonomyLimits(ctx.db, ctx.scope.tenantId))
+  const offered = (await buildAgentTools(ctx)).filter(tool => offeredOn(tool, surface))
   const tools =
     surface === 'agents' || !offered.some(mayBeLimited)
       ? offered
       : limitSurfaceTools(
           offered,
           unitOfTool,
-          await unitAutonomyLimits(ctx.db, ctx.scope.tenantId),
+          await (limits ?? unitAutonomyLimits(ctx.db, ctx.scope.tenantId)),
           surface
         )
   // Chat's set is judged here, per turn: the trifecta's unanswered egress tools answer

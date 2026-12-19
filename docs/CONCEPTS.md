@@ -449,23 +449,41 @@ suites on vitest 4, §9 — never part of the gate).
   `defaultAccess`, `enabled`). Settings → Domains shows both controls in each unit's view, and
   turning off a unit other units read from asks first and names them. With no rows every unit is
   open and on, and nothing changes.
-- **The switch is read once per request.** `isUnitOff` (every `definePublic` call, `requireUnitOn`,
-  `requireOn`, the identity seam) remembers its answer for the rest of the request under
-  `unit-off:<tenantId>:<unitId>` (`rememberForRequest`, kit-core `db/internal/request-memo.ts`), so
-  a list read that crosses many units' public functions pays one statement per unit, and parallel
-  callers share it. The memo is a `WeakMap` entry on the request's own database client, which
-  `databaseMiddleware` opens new for every request under both drivers and begins the memo on: it
-  ends with the request, and a client that began none (a job's, a cron's, a Workflow step's, a
-  script's, a test's shared handle, a plain `db.transaction`'s `tx`) reads every time. A rejected
-  read is not kept. `withTenantScope`'s transaction (`TENANT_SCOPE_MODE=enforce`) shares the
-  request's memo, and a scope that rolls back clears it. A write to the switch forgets the
-  organisation's switches (`setDomainSettings` on its client, `updateDomainSettingsAs` on the
-  request's after its transaction, committed or not), so the request that turns a unit off sees
-  it off. Another request's change is seen from the next request on, never mid-request.
-  `unitsOff` and `tenantsWithUnitOff` read every time: the first is called once where a request
-  calls it at all, and the second is cron work across organisations. A unit remembers its own
-  per-request facts the same way (`rememberForRequest` / `forgetForRequest`,
-  `@rocketflare/kit-sdk/db`), keyed `<unitId>:<tenantId>:…`.
+- **The switch is read once per invocation.** `isUnitOff` (every `definePublic` call,
+  `requireUnitOn`, `requireOn`, the identity seam), `unitsOff`, `unitPlacement` and
+  `listDomainSettings` read the organisation's `domain_settings` rows once per invocation through
+  the invocation cache (below), so a list read that crosses many units' public functions pays one
+  statement in all. A write to the settings forgets them (`setDomainSettings` on its client,
+  `updateDomainSettingsAs` on the request's after its transaction, committed or not), so the
+  request that turns a unit off sees it off; another invocation's change is seen from the next
+  invocation on. `tenantsWithUnitOff` reads every time: it is cron work across organisations.
+- **The invocation cache.** What every invocation reads about its organisation is read once per
+  invocation: the tenant's status and name (kit-core `org/internal/tenant-status.ts`), its unit
+  settings (above), its feature-flag rows and overrides (`listFeatureFlagRows`) and the AI
+  resolution's rows (kit-ai `models/internal/resolve.ts`: the default config per scope, a prompt
+  key's assignment, a pinned config; `planChat` reads the assignment and the default together).
+  The cache is a `WeakMap` entry on the invocation's own database client (kit-core
+  `db/internal/request-memo.ts`), begun by the platform's opener (`cloudflareDatabase`) on every
+  client it opens: a request, a queue message, a cron tick, an inbound email and each Workflow step
+  get their own, and it dies with the client; nothing is shared across invocations or isolates. A
+  client the opener did not open (a script's, a test's shared handle, a plain `db.transaction`'s
+  `tx`) reads every time; `withTenantScope`'s transaction shares its invocation's cache and clears
+  it on a rollback. Keys start with the tenant id (`<tenantId>:kit:<fact>`), parallel callers
+  share one in-flight read, and a rejected read is not kept. Every write to a cached fact forgets
+  it on the handle it was given: the suspension, the deletion, a rename and an IdP rename
+  (`forgetTenantStatus`), a flag override (the organisation's rows) and a platform flag save
+  (everything the invocation holds), an `ai_configs` save or delete and an `agent_models`
+  assignment or revert (`forgetAiResolution`). The signed-in request's one session query primes
+  the status, the flag rows and the settings it already read, and an API key's lookup primes the
+  status, so a request's routes and doors read none of them again. Memberships and roles, sessions,
+  budgets and spend and cancel requests are never cached. A unit remembers its own facts the same
+  way (`rememberForRequest` / `forgetForRequest`, `@rocketflare/kit-sdk/db`), keyed
+  `<tenantId>:<unitId>:…`. The unit autonomy limits chat and MCP apply are cached too
+  (`unitAutonomyLimits`; the limit writes forget them). Reads that do not depend on each other
+  start together and are judged in their gates' order (kit-core `db/internal/in-order.ts`): a chat
+  turn's caps, resolve, prompt and history, an agent step's prelude (three round trips before the
+  agent runs), an `/mcp` member's reads, `ctx.ai.structured`'s gates and a knowledge search's
+  configs and lexical leg; a test counts them with the test kit's `roundTrips`, never a clock.
 - **A unit's knowledge collection.** `documents.domain` (NOT NULL, default `core`) names the
   collection a document is in: `core` for the organisation's knowledge base (every upload), or a
   unit's id when the unit's own code ingested it with `ingestDocument(ctx, { domain: '<id>' })`
@@ -561,8 +579,13 @@ suites on vitest 4, §9 — never part of the gate).
   `admin-console-rules.test.ts`.
 - **Isolation = predicates + inert RLS (D1)** — §4, `docs/RLS.md`.
 
-**Known gaps:** a domain grant or settings change takes its audit writer as an argument (the audit
-record belongs to the agents layer, above the org services), so a rewritten
+**Known gaps:** the invocation cache lives as long as its invocation, so a long one keeps what it
+read: a Workflow step (up to its 10-minute timeout), a chat stream or a cron tick sees another
+invocation's suspension, unit switch, flag or AI change only at its next step, turn or tick (a
+run's cancel poll reads the tenant's status live, so a suspended organisation's run still stops
+between turns). A unit's own `rememberForRequest` key is not checked: one starting
+`<tenantId>:kit:` could collide with the kit's. A domain grant or settings change takes its audit writer as an
+argument (the audit record belongs to the agents layer, above the org services), so a rewritten
 `routes/domain-grants.ts` could hand in a writer that records nothing — the `manage Group` check
 and the transaction stay in the service; the same holds for the effects the org services take as
 arguments — `defer` (activity rows), `realtime` (nudges), `jobs` (invitation email, `tenant.purge`,
@@ -1742,8 +1765,29 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   agents to before they build a screen.
   `--check` exits 1 when the pages are stale. The output is deterministic, and a rebuild deletes only
   pages carrying the generator's meta tag. The script is not kit-only, so it ships in every copy.
-- **Providers**: ErrorBoundary → QueryClient → Auth → Ability → WebSocket → Router. A global 401
-  clears the cache and redirects to `/login?returnUrl=`.
+- **Providers**: RoutePreload → ErrorBoundary → QueryClient → Auth → Ability → WebSocket → Router.
+  A global 401 clears the cache and redirects to `/login?returnUrl=`.
+- **A page's code loads early** (kit-ui's `navigation/route-preload.tsx`). `App.tsx` declares each
+  lazy page with `lazyPage(() => import(...))`, which keeps its loader, and writes its routes once,
+  as values (`APP_ROUTES`, and `SHELL_ROUTES` for the shell's nested `<Routes>`) that both its
+  `<Routes>` and `RoutePreloadProvider` read: the provider derives its table from them
+  (`createRoutesFromChildren`), each route's preload being the first `lazyPage` in its element, so a
+  page inside its guard is found. A unit's route given as `load: () => import(...)`
+  (`PluginRoute`) renders as a `lazyPage` (`routePageOf`) and preloads like a kit page; one given as
+  `Component: lazy(...)` ranks but loads only when it renders. As it first renders,
+  above `AuthProvider`, the provider matches the address against the table with React Router's own
+  ranking and starts that page's import, so a deep link or a refresh loads the page's chunk
+  alongside the session request rather than after it; a side nav link starts its page's import on
+  `pointerenter` or `focus`, once per path. A page whose module is in renders it directly, never
+  through `lazy()`: a `lazy()` over a settled promise still suspends once, and outside a transition
+  React then commits the fallback and holds the page behind its reveal throttle (about 300 ms,
+  measured). A load that fails is forgotten, so the page's own load tries again and reports the
+  error as before (the error boundary; a chunk a deploy removed reloads once).
+- **The start-up ceilings** (`uiBuildReport({ startUp, views })` in `vite.config.ts`) are a
+  tripwire for an accident, a whole library landing in start-up, and only warn; the kit's are
+  500 000 gzip bytes for start-up and 65 000 for Home's lazy sections. What holds the bundle's
+  shape is the structural checks in `check-ui-bundle.mjs` (heavy libraries out of the entry, one
+  copy of each shared library, chunk discipline).
 - **Guards**: one `RequireGuard` primitive; nav items use the same guard as their page. A guard
   list is AND, `{ any: [...] }` is OR; `RequireGuard`'s `fallback` replaces the redirect for a
   reader who fails it.
@@ -1808,7 +1852,7 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
 navigation, never on a timer, so what someone has typed is not lost by surprise; a form left open
 across a deploy stays on the old build until then, and an old UI's call to a route the new API
 changed fails as any error does. A chunk that fails twice within the guard window shows the
-new-version fallback rather than reloading again. No route preloading; no "system" theme or cross-tab sync; the theme switch is
+new-version fallback rather than reloading again. A unit's route given as `Component: lazy(...)` (rather than `load`) gives no loader, so its page loads only when it renders; no per-route data prefetch (a page's queries start when it renders); no "system" theme or cross-tab sync; the theme switch is
 one button stepping through the list, never a menu (an app with many themes draws its own from
 `useThemes()`); the brand step (`brand.css`, `--colour`) recolours only a `-light` and a `-dark`
 theme; a plugin's `end`
@@ -4671,6 +4715,12 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   a re-provision step; `plugin check` fails while a marked list lacks a plugin's prefixes, and
   `provision cloudflare` clears the mark. The `images` binding type is declared in the toml and has no resource to create.
 - **`appOwned` paths** (`"appOwned": ["apps/web/src/plugins/<id>/app"]`, inside `paths`): the developer's. `plugin upgrade` never touches them, and `plugin remove` lists a file changed or added since the pinned commit and needs `--force-app-owned` to delete it.
+- **Routes (`UiPlugin.routes`)**: `{ path, load | Component, guard?, tier? }[]`. Its code is one
+  of two (`SlotCode`): `load: () => import('./ui/pages/X')` (the default to write), which `App.tsx`
+  renders as a `lazyPage` (`routePageOf`, one page per loader), so the page loads alongside the
+  session on a deep link and on its nav link's hover and renders without suspending once in; or
+  `Component: lazy(() => import(...))`, which loads when it renders. Either keeps the page out of
+  the main bundle (`uiEntryIssues`).
 - **`workspace` route tier**: a `UiPlugin` route with `tier: 'workspace'` renders inside `Layout`,
   in the shell's route table, for a page that needs the whole space under the app header (an
   editor canvas). It requires sign-in and a tenant, and its `guard` is honoured, as on `shell`. On a
@@ -5483,7 +5533,10 @@ tool and connecting a client; `.claude/rules/kit/tools.md` is the checklist for 
   "Domain access and the kill switch"; `requesterUrls` empty — the client's model typed every
   argument), then the organisation's
   exposure: `read_only` (default — tools with no `sideEffects` and the read scope), `all`, or
-  `selected`. A write tool is listed to a read-only token and answers 403 `insufficient_scope`
+  `selected`. The list is built only for `tools/list` and `tools/call`: `initialize`, its
+  notifications, `ping` and `server/discover` resolve the caller and build none (the tools
+  capability is declared, never derived from the list); the unit autonomy limits are read with the
+  member for those two. A write tool is listed to a read-only token and answers 403 `insufficient_scope`
   naming `mcp:read mcp:write` (the step-up). An unexposed tool is "not found". Every result opens
   with a line saying it is data, not instructions, and is capped at 60 000 characters (a tool with
   an `outputSchema` whose answer is over the cap sends no `structuredContent` — it would carry the

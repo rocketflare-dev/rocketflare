@@ -253,6 +253,32 @@ export async function domainLabel(
 }
 
 /**
+ * {@link domainLabel} for many rows of one registered type: one read, `id IN (…)`, answering the
+ * label of each id found (an id with none is absent, as `domainLabel`'s `null`).
+ */
+export async function domainLabels(
+  db: AiKnowledgeDatabase,
+  units: readonly EntityTypeUnit[],
+  scope: AccessScope,
+  type: string,
+  ids: readonly string[]
+): Promise<Map<string, string>> {
+  const out = new Map<string, string>()
+  const reg = openEntityType(units, scope, type)
+  if (ids.length === 0 || !reg?.table || !reg.labelColumn) return out
+  const columns = getTableColumns(reg.table)
+  const idColumn = (reg.idColumn ?? columns.id) as AnyPgColumn | undefined
+  const tenantColumn = columns.tenantId as AnyPgColumn | undefined
+  if (!idColumn || !tenantColumn) return out
+  const rows = await db
+    .select({ id: sql<string>`${idColumn}::text`, label: sql<string>`${reg.labelColumn}::text` })
+    .from(reg.table)
+    .where(and(eq(tenantColumn, scope.tenantId), inArray(sql<string>`${idColumn}::text`, [...ids])))
+  for (const row of rows) if (!out.has(row.id) && row.label !== null) out.set(row.id, row.label)
+  return out
+}
+
+/**
  * Display names for entity refs: a staging entity's `name`; a domain row's label, else the name
  * of a staging entity promoted to it, else its id.
  */
@@ -267,46 +293,62 @@ export async function entityNames(
   const staging = [...new Set(refs.filter(r => r.kind === 'staging').map(r => r.id))].filter(id =>
     UUID_RE.test(id)
   )
-  if (staging.length > 0) {
-    const rows = await db
-      .select({
-        id: knowledgeEntities.id,
-        type: knowledgeEntities.type,
-        name: knowledgeEntities.name,
-      })
-      .from(knowledgeEntities)
-      .where(and(eq(knowledgeEntities.tenantId, tenantId), inArray(knowledgeEntities.id, staging)))
-    for (const r of rows) out.set(refKey({ kind: 'staging', type: r.type, id: r.id }), r.name)
-  }
   const domain = refs.filter(r => r.kind === 'domain')
-  if (domain.length > 0) {
-    const promoted = await db
-      .select({
-        type: knowledgeEntities.promotedType,
-        id: knowledgeEntities.promotedId,
-        name: knowledgeEntities.name,
-      })
-      .from(knowledgeEntities)
-      .where(
-        and(
-          eq(knowledgeEntities.tenantId, tenantId),
-          isNotNull(knowledgeEntities.promotedId),
-          inArray(
-            knowledgeEntities.promotedId,
-            domain.map(r => r.id)
+  const domainIds = [...new Set(domain.map(r => r.id))]
+  const byType = new Map<string, string[]>()
+  for (const ref of domain) {
+    const ids = byType.get(ref.type) ?? []
+    if (!ids.includes(ref.id)) ids.push(ref.id)
+    byType.set(ref.type, ids)
+  }
+  // The staging names, the promoted names and one label read per domain type, all at once.
+  const [stagingRows, promoted, labels] = await Promise.all([
+    staging.length > 0
+      ? db
+          .select({
+            id: knowledgeEntities.id,
+            type: knowledgeEntities.type,
+            name: knowledgeEntities.name,
+          })
+          .from(knowledgeEntities)
+          .where(
+            and(eq(knowledgeEntities.tenantId, tenantId), inArray(knowledgeEntities.id, staging))
           )
-        )
-      )
-      .orderBy(asc(knowledgeEntities.createdAt))
-    for (const ref of domain) {
-      const key = refKey(ref)
-      if (out.has(key)) continue
-      const label =
-        (await domainLabel(db, units, scope, ref.type, ref.id)) ??
-        promoted.find(p => p.type === ref.type && p.id === ref.id)?.name ??
-        ref.id
-      out.set(key, label)
-    }
+      : [],
+    domainIds.length > 0
+      ? db
+          .select({
+            type: knowledgeEntities.promotedType,
+            id: knowledgeEntities.promotedId,
+            name: knowledgeEntities.name,
+          })
+          .from(knowledgeEntities)
+          .where(
+            and(
+              eq(knowledgeEntities.tenantId, tenantId),
+              isNotNull(knowledgeEntities.promotedId),
+              inArray(knowledgeEntities.promotedId, domainIds)
+            )
+          )
+          .orderBy(asc(knowledgeEntities.createdAt))
+      : [],
+    Promise.all(
+      [...byType].map(async ([type, ids]) => ({
+        type,
+        labels: await domainLabels(db, units, scope, type, ids),
+      }))
+    ),
+  ])
+  for (const r of stagingRows) out.set(refKey({ kind: 'staging', type: r.type, id: r.id }), r.name)
+  const labelOf = new Map(labels.map(l => [l.type, l.labels]))
+  for (const ref of domain) {
+    const key = refKey(ref)
+    if (out.has(key)) continue
+    const label =
+      labelOf.get(ref.type)?.get(ref.id) ??
+      promoted.find(p => p.type === ref.type && p.id === ref.id)?.name ??
+      ref.id
+    out.set(key, label)
   }
   for (const ref of refs) if (!out.has(refKey(ref))) out.set(refKey(ref), ref.id)
   return out

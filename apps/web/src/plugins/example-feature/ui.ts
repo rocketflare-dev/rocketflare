@@ -5,7 +5,7 @@
  * app rewrites — and the engine never imports it back.
  *
  * **It ships in the MAIN bundle**, so the same rule holds here as for the engine's half: wiring
- * only, the page arrives as `lazy(() => import(...))`, and the only host module it may import is
+ * only, the page arrives as `load: () => import(...)`, and the only host module it may import is
  * `@rocketflare/kit-sdk/ui-wiring`.
  *
  * The route's guard and the nav item's guard are the SAME object, so a link can never point at a
@@ -17,16 +17,18 @@ import { SparklesIcon } from '@heroicons/react/24/outline'
 import { type NavGuard, withPages } from '@rocketflare/kit-sdk/ui-wiring'
 import { EXAMPLE_FEATURE_FLAG } from '@rocketflare/plugin-example-feature/contracts'
 import { exampleFeatureUiEngine } from '@rocketflare/plugin-example-feature/ui'
-import { lazy } from 'react'
-
-const ExampleFeaturePage = lazy(() => import('./ui/pages/ExampleFeaturePage'))
 
 /** One const for the nav item, the route and (in a real feature) any settings tab. */
 export const EXAMPLE_FEATURE_GUARD: NavGuard = { feature: EXAMPLE_FEATURE_FLAG }
 
 export const exampleFeatureUi = withPages(exampleFeatureUiEngine, {
   routes: [
-    { path: '/example-feature', Component: ExampleFeaturePage, guard: EXAMPLE_FEATURE_GUARD },
+    {
+      path: '/example-feature',
+      // A loader, not a `lazy()`: the host preloads the page on a deep link and on the nav link's hover.
+      load: () => import('./ui/pages/ExampleFeaturePage'),
+      guard: EXAMPLE_FEATURE_GUARD,
+    },
   ],
   // No `before`, so it lands above the core "Organisation" group — where an app's own features go.
   nav: [

@@ -44,6 +44,7 @@ import {
 } from '@rocketflare/kit-contracts/ai/agui'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
+import { inOrder, started } from '@rocketflare/kit-core/db/internal/in-order'
 import {
   BadRequestError,
   isUniqueViolation,
@@ -54,12 +55,12 @@ import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
 import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
 import { createRouter } from '@rocketflare/kit-core/http/router'
 import { validate } from '@rocketflare/kit-core/http/validate'
-import { and, desc, eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import type { AiDatabase } from '../internal/database'
 import { resolveChat } from '../models/internal/resolve'
 import { type ConversationRow, conversations, type MessageRow, messages } from '../schema'
 import { assertChatBudget } from '../spend/internal/budgets'
-import { HISTORY_FETCH_LIMIT, prepareChatTurn, streamChatTurn } from './chat-turn'
+import { prepareChatTurn, streamChatTurn } from './chat-turn'
 
 export const aguiRouter = createRouter()
 
@@ -73,8 +74,24 @@ const TAIL_ERRORS: Record<string, string> = {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-/** The thread, adopting the id when it is free in this tenant. */
-async function resolveThread(
+/** The thread when it is this person's in this tenant. */
+async function findThread(
+  db: AiDatabase,
+  tenantId: string,
+  userId: string,
+  threadId: string
+): Promise<ConversationRow | undefined> {
+  return db.query.conversations.findFirst({
+    where: and(
+      eq(conversations.id, threadId),
+      eq(conversations.tenantId, tenantId),
+      eq(conversations.userId, userId)
+    ),
+  })
+}
+
+/** Adopt a free thread id in this tenant: the conversation, created under it. */
+async function adoptThread(
   db: AiDatabase,
   tenantId: string,
   userId: string,
@@ -82,14 +99,6 @@ async function resolveThread(
   provider: ConversationRow['provider'],
   model: string
 ): Promise<ConversationRow> {
-  const existing = await db.query.conversations.findFirst({
-    where: and(
-      eq(conversations.id, threadId),
-      eq(conversations.tenantId, tenantId),
-      eq(conversations.userId, userId)
-    ),
-  })
-  if (existing) return existing
   try {
     const [row] = await db
       .insert(conversations)
@@ -135,46 +144,42 @@ aguiRouter.post('/run', validate('json', kitRunAgentInputSchema), async c => {
 
   // The chat caps, then resolve once, before any row: an organisation (or a person) at its chat
   // cap gets the 429 envelope, a tenant with no provider the 503, and the adopted conversation
-  // freezes the same provider/model a `/api/chat` thread would.
-  await assertChatBudget(db, cfg, tenantId, user.id)
-  const resolved = await resolveChat(db, cfg, platformOf(c), tenantId, { promptKey: 'chat' })
-  const conversation = await resolveThread(
-    db,
-    tenantId,
-    user.id,
-    input.threadId,
-    resolved.provider,
-    resolved.model
+  // freezes the same provider/model a `/api/chat` thread would. Every read starts now, together
+  // with the thread, a replayed message, the prompt and the history (`prepareChatTurn`), and is
+  // judged in that order; only the adoption and the user turn wait for them, as writes.
+  const budget = assertChatBudget(db, cfg, tenantId, user.id)
+  const resolving = started(resolveChat(db, cfg, platformOf(c), tenantId, { promptKey: 'chat' }))
+  const existing = findThread(db, tenantId, user.id, input.threadId)
+  const conversation = inOrder([budget, resolving, existing]).then(
+    ([, resolved, row]) =>
+      row ?? adoptThread(db, tenantId, user.id, input.threadId, resolved.provider, resolved.model)
   )
 
   // A replayed message id is the same turn, not a new one (there is no transaction around a
-  // stream, so a client retry has to be safe).
+  // stream, so a client retry has to be safe). The thread's id is known before its row, so the
+  // lookup starts now; it is judged after the thread.
   const replayed = UUID_RE.test(tail.id)
-    ? await db.query.messages.findFirst({
+    ? db.query.messages.findFirst({
         where: and(
           eq(messages.id, tail.id),
-          eq(messages.conversationId, conversation.id),
+          eq(messages.conversationId, input.threadId),
           eq(messages.tenantId, tenantId)
         ),
       })
     : undefined
 
-  const params = await prepareChatTurn(c, conversation, tail.content, {
-    resolved,
-    userMessage: replayed,
+  const { transcript, ...params } = await prepareChatTurn(c, conversation, tail.content, {
+    resolved: resolving,
+    conversationId: input.threadId,
+    ...(replayed ? { userMessage: replayed } : {}),
     ...(UUID_RE.test(tail.id) ? { userMessageId: tail.id } : {}),
     runId: input.runId,
     budgetChecked: true,
   })
 
-  const transcript = await db
-    .select()
-    .from(messages)
-    .where(and(eq(messages.conversationId, conversation.id), eq(messages.tenantId, tenantId)))
-    .orderBy(desc(messages.createdAt), desc(messages.id))
-    .limit(HISTORY_FETCH_LIMIT)
+  // The transcript is the history the turn read plus the row it wrote: nothing is read again.
   return streamChatTurn(c, {
     ...params,
-    lead: [messagesSnapshot(transcript.reverse())],
+    lead: [messagesSnapshot(transcript)],
   })
 })

@@ -50,6 +50,7 @@ import { isUniqueViolation, type KitDatabase } from '../../../db/client'
 import { ConflictError } from '../../../http/errors'
 import type { Logger } from '../../../observability/logger'
 import { createTenantForUser, uniqueSlug } from '../../../org/internal/tenant-creation'
+import { forgetTenantStatus } from '../../../org/internal/tenant-status'
 import { revokeInvitationsIssuedBy } from '../../../org/invitations'
 import { endSupportMemberships } from '../../../org/members'
 import type { HostSlice } from '../../../platform/host'
@@ -261,6 +262,7 @@ async function ensureOrgTenant(
           )
         )
         .returning()
+      forgetTenantStatus(db, existing.id)
       return synced ?? existing
     }
     if (org.slug && (await linkTenantBySlug(db, org.id, org.slug, logger))) continue
@@ -859,6 +861,7 @@ export async function applyIdentityEvent(
           )
         )
         .returning({ id: tenants.id })
+      forgetTenantStatus(db, tenant.id)
       return renamed.length > 0 ? 'applied' : 'stale'
     }
   }

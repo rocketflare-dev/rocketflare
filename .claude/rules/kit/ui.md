@@ -301,6 +301,14 @@ kit-ui's `streams/internal/websocketStore.ts` (written by `streams/internal/webs
   (`skipHtml`; a link to an app page navigates in the app, `appPathOf`; every other link opens a
   new tab, `noopener`), never `dangerouslySetInnerHTML`; user text verbatim
   (`whitespace-pre-wrap`)
+- **A lazy page in the route table keeps its loader**: `lazyPage(() => import(...))`
+  (`@rocketflare/kit-ui/navigation/route-preload`), never a bare `lazy()`. The routes are written
+  once, as values (`APP_ROUTES`, `SHELL_ROUTES`) that `App.tsx`'s `<Routes>` and
+  `RoutePreloadProvider` both read; the provider finds each route's page in its element (inside its
+  guard), starts the address's page with the session request, and a `SideNav` link's on hover or
+  focus; a page whose module is in renders without suspending. A new route goes in one of those
+  values, never in a `<Routes>` of its own the provider cannot see. A unit's route renders through
+  `routePageOf`: a `load` route preloads, a `Component: lazy()` one loads when it renders
 - Heavy dependencies stay in a lazy chunk, never reached from the shared barrel, `App.tsx`,
   `SideNav` or an eager hook; when you touch an import, compare `pnpm web build` before/after
 - **The start-up set is three files and a stylesheet**, plus one for the installed plugins:
@@ -310,7 +318,9 @@ kit-ui's `streams/internal/websocketStore.ts` (written by `streams/internal/webs
   the import graph. `packages/kit-tools/bin/check-ui-bundle.mjs` checks the app's ceilings
   (`uiBuildReport({ startUp, views })` in `vite.config.ts`: files and gzip bytes of JavaScript for
   a first visit, and for Home's lazy sections beyond it; a plugin's share and its chunk are not
-  counted, nor the stylesheet). A ceiling crossed is only ever a **warning**, in the kit repository
+  counted, nor the stylesheet). The ceilings are a tripwire for an accident (a whole library
+  landing in start-up), set well above today's numbers; the structural checks below hold the
+  shape. A ceiling crossed is only ever a **warning**, in the kit repository
   as in an app: the build exits 0 and prints a `⚠` line with the measure, the ceiling and each file
   that loads (look at what reached start-up, then trim it or raise the ceiling with the reason in
   the commit), and so is a view naming a module the build no longer contains (point it at the page

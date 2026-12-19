@@ -18,6 +18,8 @@ export type ApiKeyValidation =
       user: User
       role: MembershipRole
       tenant: { id: string; name: string; slug: string; status: TenantStatus }
+      /** When the key's organisation was last used (`touchTenantAccess`). */
+      tenantLastAccessedAt: Date | null
     }
   | { ok: false; reason: 'invalid' | 'revoked' | 'expired' | 'no_membership' }
 
@@ -40,6 +42,7 @@ export async function validateApiKey(
       user: users,
       role: tenantUsers.role,
       tenant: { id: tenants.id, name: tenants.name, slug: tenants.slug, status: tenants.status },
+      tenantLastAccessedAt: tenants.lastAccessedAt,
     })
     .from(apiKeys)
     .innerJoin(users, eq(users.id, apiKeys.createdByUserId))
@@ -70,8 +73,12 @@ export async function validateApiKey(
     user: row.user,
     role: row.role,
     tenant: row.tenant,
+    tenantLastAccessedAt: row.tenantLastAccessedAt,
   }
 }
+
+/** How often a key records its use: at most once in five minutes. */
+export const API_KEY_TOUCH_INTERVAL_MS = 5 * 60 * 1000
 
 /** Stamp `last_used_at` — the predicate makes it a no-op within 5 minutes of the last stamp. */
 export async function touchApiKeyUsage(db: KitDatabase, keyId: string): Promise<void> {

@@ -13,6 +13,7 @@ import {
   type DatabaseSchema,
   openDatabase,
 } from '@rocketflare/kit-core/db/client'
+import { beginRequestMemo } from '@rocketflare/kit-core/db/internal/request-memo'
 
 /** The binding this file reads. */
 export interface DatabaseBindings {
@@ -40,7 +41,9 @@ export interface CloudflareDatabaseOptions {
 /**
  * A handle for one invocation over `schema` (the app's barrel, which the app's `kit.database`
  * hands in): one client, ended by the handle's `close()`. `options.instrument` reaches the
- * driver's client (`docs/CONCEPTS.md` §9, "The app's own telemetry").
+ * driver's client (`docs/CONCEPTS.md` §9, "The app's own telemetry"). The client begins the
+ * invocation's memo (`@rocketflare/kit-core/db/internal/request-memo`): what the invocation reads
+ * once (the tenant's status, flags, unit settings, AI resolution) lives and dies with this handle.
  */
 export function cloudflareDatabase<S extends DatabaseSchema>(
   env: DatabaseBindings,
@@ -48,9 +51,11 @@ export function cloudflareDatabase<S extends DatabaseSchema>(
   schema: S,
   options: CloudflareDatabaseOptions = {}
 ): DatabaseHandle<S> {
-  return openDatabase(
+  const handle = openDatabase(
     cloudflareDatabaseEnv(env, config),
     schema,
     options.instrument ? { instrument: options.instrument } : {}
   )
+  beginRequestMemo(handle.db)
+  return handle
 }

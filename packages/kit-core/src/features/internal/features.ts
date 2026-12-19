@@ -34,6 +34,12 @@ import {
 import { and, eq, sql } from 'drizzle-orm'
 import type { CoreConfig } from '../../config'
 import type { KitDatabase } from '../../db/client'
+import {
+  forgetForRequest,
+  invocationKey,
+  primeForRequest,
+  rememberForRequest,
+} from '../../db/internal/request-memo'
 import type { HostSlice } from '../../platform/host'
 import { featureFlags, tenantFeatureOverrides, tenants } from '../../schema'
 import { deploymentFeatures, resolveFeatures } from './resolve'
@@ -47,13 +53,35 @@ export function availableInEnvironment(
   return !contracts.features.FEATURE_FLAGS[key].environmentGated || deployed.includes(key)
 }
 
+/** The invocation-memo key of one organisation's flag rows (`db/internal/request-memo.ts`). */
+const flagRowsKey = (tenantId: string) => invocationKey(tenantId, 'feature-flags')
+
 /**
  * The rollout state for one tenant, in the shape `resolveFeatures` evaluates. Mirrors the LATERAL
  * in `identity/sessions/internal/sessions.ts` — if you change one, change both;
  * `feature-flags.test.ts` asserts the two paths agree for the same tenant. Every stored row: one
  * whose key has left the registry is inert, because evaluation iterates the registry, not the rows.
+ * Read once per invocation for a tenant (the invocation memo); every flag and override write
+ * forgets it (`updateFeatureFlag`, `setTenantOverride`, `clearTenantOverride`).
  */
 export async function listFeatureFlagRows(
+  db: KitDatabase,
+  tenantId: string | null
+): Promise<FeatureFlagEvaluationBase[]> {
+  if (!tenantId) return readFeatureFlagRows(db, null)
+  return rememberForRequest(db, flagRowsKey(tenantId), () => readFeatureFlagRows(db, tenantId))
+}
+
+/** The flag rows a wider read already answered (the session's one query). */
+export function primeFeatureFlagRows(
+  db: object,
+  tenantId: string,
+  rows: readonly FeatureFlagEvaluationBase[]
+): void {
+  primeForRequest(db, flagRowsKey(tenantId), rows)
+}
+
+async function readFeatureFlagRows(
   db: KitDatabase,
   tenantId: string | null
 ): Promise<FeatureFlagEvaluationBase[]> {
@@ -237,6 +265,8 @@ export async function updateFeatureFlag(
       target: featureFlags.key,
       set: { ...next, updatedByUserId, updatedAt: new Date() },
     })
+  // A platform flag reaches every organisation: forget everything this invocation remembered.
+  forgetForRequest(db, '')
   const [flag] = (await listFeatureFlags(db, cfg, host)).filter(f => f.key === key)
   if (!flag) throw new Error(`updateFeatureFlag: ${key} vanished from the registry`)
   return flag
@@ -291,6 +321,7 @@ export async function setTenantOverride(
       target: [tenantFeatureOverrides.tenantId, tenantFeatureOverrides.flagKey],
       set: { enabled, setByUserId, updatedAt: new Date() },
     })
+  forgetForRequest(db, flagRowsKey(tenantId))
 }
 
 /** Remove an override, so this tenant follows the platform state again. */
@@ -304,4 +335,5 @@ export async function clearTenantOverride(
     .where(
       and(eq(tenantFeatureOverrides.tenantId, tenantId), eq(tenantFeatureOverrides.flagKey, key))
     )
+  forgetForRequest(db, flagRowsKey(tenantId))
 }

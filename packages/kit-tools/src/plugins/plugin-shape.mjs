@@ -186,7 +186,7 @@ export function shapeProblems(
   const routeTable = [`${uiRoot}index.ts`, `${uiRoot}index.tsx`].find(f => files.has(f)) ?? null
 
   // Pages: what the UI tree loads lazily (but its components), and everything under `ui/pages/`.
-  // A slot's loader (`load: () => import(…)`, a Home card's or header item's) loads lazily too.
+  // A loader (`load: () => import(…)`, a route's, Home card's or header item's) loads lazily too.
   const pages = new Set(judged.filter(s => s.file.startsWith(`${uiRoot}pages/`)).map(s => s.file))
   // Which file loads each page lazily: that file is the page's route table, whether it is the UI
   // entry itself, the mount the entry imports its routes from (`scaffold.mounts.ui`) or the

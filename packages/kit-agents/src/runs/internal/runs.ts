@@ -48,6 +48,7 @@ import {
   isRunActive,
 } from '@rocketflare/kit-contracts/registry/agents'
 import { isUniqueViolation, type KitDatabase, rows } from '@rocketflare/kit-core/db/client'
+import { started } from '@rocketflare/kit-core/db/internal/in-order'
 import {
   ApiError,
   BadRequestError,
@@ -61,6 +62,7 @@ import {
   DomainUnavailableError,
   unitPlacement,
 } from '@rocketflare/kit-core/org/internal/domain-settings'
+import { type TenantStatus, tenantStatusOf } from '@rocketflare/kit-core/org/internal/tenant-status'
 import { roleMatrixOf } from '@rocketflare/kit-core/permissions/internal/abilities'
 import type { PersonActor } from '@rocketflare/kit-core/permissions/internal/actor'
 import type { RoleMatrix } from '@rocketflare/kit-core/permissions/roles'
@@ -331,31 +333,14 @@ export async function countActiveRuns(db: AgentsDatabase, tenantId: string): Pro
  * 403 `tenant_suspended`, the refusal its members get at sign-in; a missing tenant reads the same.
  */
 export async function assertTenantActive(db: KitDatabase, tenantId: string): Promise<void> {
-  const tenant = await db.query.tenants.findFirst({
-    columns: { status: true },
-    where: eq(tenants.id, tenantId),
-  })
+  refuseUnlessActive(await tenantStatusOf(db, tenantId))
+}
+
+/** The refusal {@link assertTenantActive} makes, over a status already read. */
+function refuseUnlessActive(tenant: TenantStatus | null): void {
   if (tenant?.status !== 'active') {
     throw new ForbiddenError('Organisation is suspended', ERROR_CODES.tenantSuspended)
   }
-}
-
-/**
- * The agent's unit must be on for the tenant: a unit turned off starts no runs, whoever asks — a
- * person, a trigger, a cron, a parent run. Answers where the run lands: the `visibility` its row is
- * stamped with, from the unit's access mode now.
- */
-async function assertUnitOn(
-  db: KitDatabase,
-  units: readonly CoreUnit[],
-  agents: AgentDirectory,
-  tenantId: string,
-  agentKey: string
-) {
-  const unitId = agents.unitOf(agentKey)
-  const placement = await unitPlacement(db, units, tenantId, unitId)
-  if (!placement.enabled) throw new DomainUnavailableError(unitId)
-  return placement
 }
 
 /**
@@ -374,13 +359,16 @@ async function assertCapacity(
   agentKey: AgentKey,
   adding: number
 ) {
+  // The tenant-wide reads do not depend on the chain: started with it, judged after its levels.
+  const tenantActive = started(countActiveRuns(db, tenantId))
+  const tenantSpend = started(assertTenantDailyBudget(db, cfg, tenantId))
   const chain = await resolveBudgetChain(db, cfg, agents, units, tenantId, agentKey)
   await assertChainCapacity(db, chain, tenantId, adding, async () => {
-    const active = await countActiveRuns(db, tenantId)
+    const active = await tenantActive
     if (active + adding > cfg.AGENT_MAX_ACTIVE_RUNS_PER_TENANT) {
       throw new AgentRunsLimitError(active, cfg.AGENT_MAX_ACTIVE_RUNS_PER_TENANT, tenantId)
     }
-    await assertTenantDailyBudget(db, cfg, tenantId)
+    await tenantSpend
   })
 }
 
@@ -408,34 +396,34 @@ export async function enqueueRun(
   const agent = agentOf(input.agents, input.agentKey)
   const parsed = agent.meta.inputSchema.safeParse(input.input)
   if (!parsed.success) throw new ValidationError(parsed.error.issues, 'Invalid agent input')
-  await assertTenantActive(db, input.tenantId)
-  const placement = await assertUnitOn(
-    db,
-    input.units,
-    input.agents,
-    input.tenantId,
-    input.agentKey
-  )
   const concurrencyKey = input.parentRunId
     ? (input.concurrencyKey ?? null)
     : (input.concurrencyKey ?? (agent.meta.exclusive ? '' : null))
   const runId = input.idempotencyKey
     ? await idempotentRunId(input.tenantId, input.agentKey, input.idempotencyKey)
     : crypto.randomUUID()
+  const unitId = input.agents.unitOf(input.agentKey)
 
-  if (input.idempotencyKey) {
-    const existing = await getRun(db, input.tenantId, runId)
-    if (existing) {
-      return {
-        run: await ensureInstance(db, runs, existing, input.tenantId),
-        deduplicated: true,
-      }
+  // Four reads that do not depend on each other, started together and judged in the order the
+  // gates have always run: the tenant is active, the unit is on, then the idempotent hit, then the
+  // slot's active run. The status and the unit's settings come from the invocation's memo.
+  const [tenant, placement, idempotentHit, activeInSlot] = await Promise.all([
+    tenantStatusOf(db, input.tenantId),
+    unitPlacement(db, input.units, input.tenantId, unitId),
+    input.idempotencyKey ? getRun(db, input.tenantId, runId) : null,
+    concurrencyKey !== null
+      ? findActiveRun(db, input.tenantId, input.agentKey, concurrencyKey)
+      : null,
+  ])
+  refuseUnlessActive(tenant)
+  if (!placement.enabled) throw new DomainUnavailableError(unitId)
+  if (idempotentHit) {
+    return {
+      run: await ensureInstance(db, runs, idempotentHit, input.tenantId),
+      deduplicated: true,
     }
   }
-  if (concurrencyKey !== null) {
-    const existing = await findActiveRun(db, input.tenantId, input.agentKey, concurrencyKey)
-    if (existing) return { run: existing, deduplicated: true }
-  }
+  if (activeInSlot) return { run: activeInSlot, deduplicated: true }
   await assertCapacity(db, cfg, input.agents, input.units, input.tenantId, input.agentKey, 1)
 
   let row: AgentRunRow | undefined
@@ -613,14 +601,13 @@ export async function enqueueRunBatch(
     }
   })
   if (valid.length === 0) return { batchId, items }
-  await assertTenantActive(db, input.tenantId)
-  const placement = await assertUnitOn(
-    db,
-    input.units,
-    input.agents,
-    input.tenantId,
-    input.agentKey
-  )
+  const unitId = input.agents.unitOf(input.agentKey)
+  const [tenant, placement] = await Promise.all([
+    tenantStatusOf(db, input.tenantId),
+    unitPlacement(db, input.units, input.tenantId, unitId),
+  ])
+  refuseUnlessActive(tenant)
+  if (!placement.enabled) throw new DomainUnavailableError(unitId)
   await assertCapacity(
     db,
     cfg,

@@ -44,6 +44,7 @@ import {
   createTenantForUser,
   runTenantStatusChangedHooks,
 } from '../../org/internal/tenant-creation'
+import { forgetTenantStatus } from '../../org/internal/tenant-status'
 import { revokeEveryInvitationIssuedBy } from '../../org/invitations'
 import { endSupportMemberships } from '../../org/members'
 import type { Actor } from '../../permissions/internal/actor'
@@ -436,6 +437,7 @@ export async function setTenantSuspended(db: KitDatabase, input: SetTenantSuspen
     .set({ status: suspended ? 'suspended' : 'active' })
     .where(eq(tenants.id, tenantId))
     .returning()
+  forgetTenantStatus(db, tenantId)
   if (!row) throw new NotFoundError('Organisation not found')
   if (suspended) {
     closeTenantSockets(input.realtime, tenantId)

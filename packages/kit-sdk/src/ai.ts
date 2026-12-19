@@ -76,6 +76,7 @@ import type {
   BindableAgent,
   RunSubject,
 } from '@rocketflare/kit-contracts/registry/agents'
+import { inOrder, started } from '@rocketflare/kit-core/db/internal/in-order'
 import type { EventName } from '@rocketflare/kit-core/events/internal/registry'
 import type { TenantEmit } from '@rocketflare/kit-core/events/internal/types'
 import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
@@ -88,6 +89,7 @@ import {
   type Tracer,
 } from '@rocketflare/kit-core/observability/internal/tracer'
 import { requireUnitOn } from '@rocketflare/kit-core/org/internal/domain-switch'
+import { tenantStatusOf } from '@rocketflare/kit-core/org/internal/tenant-status'
 import { roleMatrixIfAny } from '@rocketflare/kit-core/permissions/internal/abilities'
 import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access-sql'
 import {
@@ -98,8 +100,6 @@ import {
 import { unitRoleOf } from '@rocketflare/kit-core/permissions/internal/domains'
 import type { ToolRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
 import { kitRoles, roleProperties } from '@rocketflare/kit-core/permissions/roles'
-import { tenants } from '@rocketflare/kit-core/schema'
-import { eq } from 'drizzle-orm'
 import type { ZodType, z } from 'zod'
 import type { AbilityCheck } from './auth'
 import { tenantEmitter } from './emit'
@@ -811,32 +811,45 @@ async function structuredUnitCall<S extends ZodType>(
     throw new ForbiddenError('A public request makes no model call')
   }
 
-  await requireUnitOn({ db, tenantId }, unitId)
-  const tenant = await db.query.tenants.findFirst({
-    columns: { name: true, status: true },
-    where: eq(tenants.id, tenantId),
-  })
-  if (tenant?.status !== 'active') {
-    throw new ForbiddenError('Organisation is suspended', 'tenant_suspended')
-  }
-  await assertDomainSpend(db, units, tenantId, unitId)
-  await assertTenantDailyBudget(db, config, tenantId)
-
   const modelCall = modelCallParams(options)
   const strict = options.privacy === 'strict'
   const unit = units.find(u => u.id === unitId) as
     | { budget?: { dailyCostUsd?: number } }
     | undefined
   const costCapped = unit?.budget?.dailyCostUsd !== undefined
-  const resolved = await resolveChat(db, config, deps.platform, tenantId, {
-    promptKey: options.promptKey as PromptKey,
-    // The model the unit chose for this prompt on the platform tier (F87), when it chose one.
-    platformModel: promptPlatformModel(units, options.promptKey),
-    // The unit's own daily cap counts priced rows only: an unpriced model it pays for is refused.
-    costCapped,
-    ...(options.requireConfigured && { requireConfigured: true }),
-    ...(strict && { privacy: 'strict' as const }),
-  })
+  // Every gate's read starts together and is judged in the order the gates have always run: the
+  // unit is on, the organisation is active, the unit's cap, the organisation's cap, then the model
+  // (the 503). The status comes from the invocation's memo; the prompt waits only for its name,
+  // and is judged after the images are.
+  const tenantRead = started(tenantStatusOf(db, tenantId))
+  const promptRead = started(
+    tenantRead.then(tenant =>
+      resolvePrompt(db, units, tenantId, options.promptKey as never, {
+        appName: config.APP_NAME,
+        tenantName: tenant?.name ?? '',
+        ...options.vars,
+      })
+    )
+  )
+  const [, , , , resolved] = await inOrder([
+    requireUnitOn({ db, tenantId }, unitId),
+    tenantRead.then(tenant => {
+      if (tenant?.status !== 'active') {
+        throw new ForbiddenError('Organisation is suspended', 'tenant_suspended')
+      }
+    }),
+    assertDomainSpend(db, units, tenantId, unitId),
+    assertTenantDailyBudget(db, config, tenantId),
+    resolveChat(db, config, deps.platform, tenantId, {
+      promptKey: options.promptKey as PromptKey,
+      // The model the unit chose for this prompt on the platform tier (F87), when it chose one.
+      platformModel: promptPlatformModel(units, options.promptKey),
+      // The unit's own daily cap counts priced rows only: an unpriced model it pays for is refused.
+      costCapped,
+      ...(options.requireConfigured && { requireConfigured: true }),
+      ...(strict && { privacy: 'strict' as const }),
+    }),
+  ])
   const model = options.model ?? resolved.model
   // A model the unit names is held to the same price rule as the one the resolver picked.
   assertChatPriced(config, { ...resolved, model }, costCapped)
@@ -865,11 +878,7 @@ async function structuredUnitCall<S extends ZodType>(
       `Invalid images: ${error.message}`
     )
   }
-  const system = await resolvePrompt(db, units, tenantId, options.promptKey as never, {
-    appName: config.APP_NAME,
-    tenantName: tenant.name,
-    ...options.vars,
-  })
+  const system = await promptRead
   const userId = actorUserId(actor)
 
   const tracer = deps.tracer ?? noopTracer

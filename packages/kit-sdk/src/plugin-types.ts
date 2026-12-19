@@ -61,6 +61,7 @@ import type {
   PluginHomeCard,
   PluginSettingsTab,
   QuickLink,
+  SlotCode,
   UnitSection,
   UserMenuLink,
 } from '@rocketflare/kit-ui/components/plugins/plugin-slots'
@@ -68,7 +69,6 @@ import type { NavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
 import type { NavBadgeSource, PluginNavGroup } from '@rocketflare/kit-ui/navigation/nav-config'
 import type { NotificationLinks } from '@rocketflare/kit-ui/navigation/notificationLink'
 import type { MiddlewareHandler } from 'hono'
-import type { ComponentType, LazyExoticComponent } from 'react'
 import type { AgentToolContext } from './ai'
 import type { EmailHandler } from './email'
 import type { PluginContext } from './types'
@@ -490,14 +490,10 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
 
 export type PluginRouteTier = 'shell' | 'noTenant' | 'public' | 'workspace'
 
-export interface PluginRoute {
+/** What a route says beside its code (`PluginRoute`). */
+export interface PluginRouteFields {
   /** A path under the tier's router — `/approvals`, `/approvals/:id`. */
   path: string
-  /**
-   * `lazy(() => import('./ui/pages/Something'))` and nothing else. A plugin's pages must not ride
-   * in the main bundle, and `packages/kit-testkit/checks/config/plugins.test.ts` checks the source for it.
-   */
-  Component: LazyExoticComponent<ComponentType>
   /** The SAME guard its nav item uses, so a link never points at a page its reader cannot open. */
   guard?: NavGuard
   /**
@@ -507,6 +503,16 @@ export interface PluginRoute {
    */
   tier?: PluginRouteTier
 }
+
+/**
+ * One page of a unit. Its code is `load: () => import('./ui/pages/Something')` (preferred: the
+ * host renders it as a `lazyPage`, so it loads with the session request on a deep link and on a
+ * nav link's hover, and renders without suspending once its module is in) or
+ * `Component: lazy(() => import(...))` (loads when it renders). Exactly one of the two (`SlotCode`).
+ * A unit's pages never ride in the main bundle: `pnpm plugin check` and
+ * `packages/kit-testkit/checks/config/plugins.test.ts` check the source for it.
+ */
+export type PluginRoute = PluginRouteFields & SlotCode
 
 export interface UiPlugin<S extends SharedPlugin = SharedPlugin> {
   shared: S

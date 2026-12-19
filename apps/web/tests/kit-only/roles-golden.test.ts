@@ -398,7 +398,9 @@ async function record(): Promise<Record<string, unknown>> {
       }
       for (const [vName, v] of Object.entries(offRequest)) {
         const db = scriptedDatabase({
-          tenant_users: [{ role, isGlobalAdmin, blockedAt: null, status: 'active' }],
+          tenant_users: [{ role, isGlobalAdmin, blockedAt: null }],
+          // The tenant's status, read on its own since the invocation cache.
+          tenants: [{ status: 'active', name: tenant.name }],
           domain_grants: v.domainGrants ?? [],
           domain_settings: v.domainSettings ?? [],
         })

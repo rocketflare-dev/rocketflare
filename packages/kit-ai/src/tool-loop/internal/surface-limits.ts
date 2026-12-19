@@ -20,6 +20,11 @@
  */
 import { lowerAutonomy, type MaxAutonomy } from '@rocketflare/kit-contracts/ai/governance'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
+import {
+  forgetForRequest,
+  invocationKey,
+  rememberForRequest,
+} from '@rocketflare/kit-core/db/internal/request-memo'
 import { ForbiddenError } from '@rocketflare/kit-core/http/errors'
 import { and, eq } from 'drizzle-orm'
 import type { AiInferenceDatabase } from '../../models/internal/database'
@@ -31,21 +36,35 @@ import { acts } from './governance'
 /** The surfaces a unit's limit is applied to here (an agent run applies its own). */
 export type LimitedSurface = 'chat' | 'mcp'
 
-/** This organisation's unit limits (`scope: 'domain'`), by unit id. One read. */
-export async function unitAutonomyLimits(
+const limitsKey = (tenantId: string) => invocationKey(tenantId, 'autonomy-limits:domain')
+
+/**
+ * This organisation's unit limits (`scope: 'domain'`), by unit id. One read per invocation (the
+ * invocation cache, `<tenantId>:kit:autonomy-limits:domain`): MCP reads it with the member, and the
+ * tool list's read is then free. Every write to `autonomy_limits` forgets it
+ * ({@link forgetUnitAutonomyLimits}).
+ */
+export function unitAutonomyLimits(
   db: AiInferenceDatabase,
   tenantId: string
 ): Promise<Map<string, MaxAutonomy>> {
-  const rows = await db
-    .select({ key: autonomyLimits.key, maxAutonomy: autonomyLimits.maxAutonomy })
-    .from(autonomyLimits)
-    .where(and(eq(autonomyLimits.tenantId, tenantId), eq(autonomyLimits.scope, 'domain')))
-  const out = new Map<string, MaxAutonomy>()
-  for (const row of rows) {
-    const low = lowerAutonomy(out.get(row.key), row.maxAutonomy)
-    if (low) out.set(row.key, low)
-  }
-  return out
+  return rememberForRequest(db, limitsKey(tenantId), async () => {
+    const rows = await db
+      .select({ key: autonomyLimits.key, maxAutonomy: autonomyLimits.maxAutonomy })
+      .from(autonomyLimits)
+      .where(and(eq(autonomyLimits.tenantId, tenantId), eq(autonomyLimits.scope, 'domain')))
+    const out = new Map<string, MaxAutonomy>()
+    for (const row of rows) {
+      const low = lowerAutonomy(out.get(row.key), row.maxAutonomy)
+      if (low) out.set(row.key, low)
+    }
+    return out
+  })
+}
+
+/** Forget what {@link unitAutonomyLimits} remembered: every write to `autonomy_limits` calls it. */
+export function forgetUnitAutonomyLimits(db: object, tenantId: string): void {
+  forgetForRequest(db, limitsKey(tenantId))
 }
 
 /** What the model (chat) or the client (MCP) is told about one refused call. */

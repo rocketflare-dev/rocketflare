@@ -137,8 +137,8 @@ export function deepImportIssue(importer: string, specifier: string): string | n
 
 /**
  * Dynamic `import(...)` specifiers, and how many of them load on demand: wrapped in
- * `lazy(() => …)`, or a slot's loader, `load: () => import(…)` (`SlotLoader`: a Home card's or a
- * header item's), which the host calls only when it renders the entry.
+ * `lazy(() => …)`, or a loader, `load: () => import(…)` (`SlotLoader`: a route's, a Home card's or
+ * a header item's), which the host calls only to render or preload the entry.
  */
 export function dynamicImportShape(source: string): { total: number; lazy: number } {
   return {
@@ -167,7 +167,7 @@ export function uiEntryIssues(file: string, source: string): string[] {
   const { total, lazy } = dynamicImportShape(source)
   if (total !== lazy) {
     issues.push(
-      `${file}: every page must be reached as lazy(() => import(...)), a slot's code as lazy(...) or load: () => import(...) (${lazy}/${total})`
+      `${file}: every page or slot's code must be reached as load: () => import(...) or lazy(() => import(...)) (${lazy}/${total})`
     )
   }
   return issues

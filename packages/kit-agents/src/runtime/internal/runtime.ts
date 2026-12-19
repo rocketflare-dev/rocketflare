@@ -80,6 +80,7 @@ import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts
 import { unitEntityProblem } from '@rocketflare/kit-contracts/registry/realtime'
 import { asAppConfig } from '@rocketflare/kit-core/config/registry'
 import { asAppDatabase } from '@rocketflare/kit-core/db/client'
+import { started } from '@rocketflare/kit-core/db/internal/in-order'
 import { classifyInfrastructureError } from '@rocketflare/kit-core/http/errors'
 import { platformActingAs } from '@rocketflare/kit-core/jobs/internal/job-actor'
 import { ATTR, rootAttributes } from '@rocketflare/kit-core/observability/internal/genai-attributes'
@@ -92,6 +93,7 @@ import { tracerFor, withAgentTrace } from '@rocketflare/kit-core/observability/i
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import type { Telemetry } from '@rocketflare/kit-core/observability/telemetry'
 import { isUnitOff, unitsOff } from '@rocketflare/kit-core/org/internal/domain-switch'
+import { tenantStatusOf } from '@rocketflare/kit-core/org/internal/tenant-status'
 import { roleMatrixOf } from '@rocketflare/kit-core/permissions/internal/abilities'
 import { runRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
 import type { RoleMatrix } from '@rocketflare/kit-core/permissions/roles'
@@ -101,7 +103,6 @@ import {
   type Realtime,
   realtimeEvent,
 } from '@rocketflare/kit-core/realtime/internal/realtime'
-import { tenants } from '@rocketflare/kit-core/schema'
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
 import { and, asc, eq } from 'drizzle-orm'
 import { chainRunBudget, resolveBudgetChain } from '../../budgets/budgets'
@@ -111,6 +112,7 @@ import {
   createRunMeter,
   meterChatClient,
 } from '../../budgets/internal/meter'
+import { runTreeSpend } from '../../budgets/internal/run-spend'
 import type { AgentsConfig } from '../../config'
 import type {
   AgentContext,
@@ -151,7 +153,7 @@ import {
 } from '../../runs/internal/runs'
 import { nudgeSubject, subjectOf } from '../../runs/internal/subject'
 import { runActor } from '../../runs/run-actor'
-import { agentRunEvents, agentRunTurns } from '../../schema'
+import { type AgentRunRow, agentRunEvents, agentRunTurns } from '../../schema'
 import { abortableChatClient, watchCancel } from '../cancel'
 import {
   ChildRunFailedError,
@@ -472,6 +474,47 @@ function spawnOf(spawner: ReturnType<typeof createSpawn> | undefined) {
   return spawner
 }
 
+/**
+ * The reads an attempt makes after its gates, started at once (each `started`: awaited later, or
+ * never when a gate settles the run first). `resolved` answers `AiNotConfiguredError` rather than
+ * rejecting with it: an agent with no provider still runs.
+ */
+function startRunReads(
+  db: AgentsDatabase,
+  cfg: AgentsConfig,
+  options: {
+    agents: AgentDirectory<AnyAgentDefinition>
+    platform: RunPlatform
+    units: readonly CoreUnit[]
+    contracts: KitContracts
+  },
+  run: AgentRunRow,
+  meta: AnyAgentDefinition['meta']
+) {
+  const { tenantId, id: runId } = run
+  const modelCall = meta.modelCall
+  return {
+    resolved: started(
+      resolveChat(db, cfg, options.platform, tenantId, {
+        promptKey: meta.promptKey,
+        platformModel: promptPlatformModel(options.units, meta.promptKey),
+        ...(modelCall?.requireConfigured && { requireConfigured: true }),
+        ...(modelCall?.privacy === 'strict' && { privacy: 'strict' as const }),
+      }).catch((err: unknown) => {
+        if (err instanceof AiNotConfiguredError) return err
+        throw err
+      })
+    ),
+    requester: started(runRequester(db, cfg, options, tenantId, run.requestedByUserId)),
+    approvals: started(approvalsForRun(db, tenantId, runId)),
+    chain: started(
+      resolveBudgetChain(db, cfg, options.agents, options.units, tenantId, meta.key, run.domain)
+    ),
+    spent: started(runTreeSpend(db, tenantId, runId)),
+    tenantLimit: started(tenantAutonomyFor(db, options.agents, tenantId, meta.key)),
+  }
+}
+
 /** Step 2: run the agent. Returns the terminal outcome, or throws ONLY to request a step retry. */
 export async function executeRun(
   db: AgentsDatabase,
@@ -508,6 +551,13 @@ export async function executeRun(
   // below, on its first read of `agent.meta`, as it always has.
   const agent = agents.get(run.agentKey) as AnyAgentDefinition
   const { realtime, settle } = createStepRealtime(options.platform.realtime, logger)
+  // The gates' reads start together, with the emitter's sequence read, and are judged below in
+  // the order they have always run (the tenant, the unit, a cancel). Each is `started`, so a gate
+  // that settles the run first leaves no rejection unhandled. The status and the unit's settings
+  // come from the step's memo.
+  const tenantRead = started(tenantStatusOf(db, tenantId))
+  const unitOffRead = started(isUnitOff(db, tenantId, run.domain))
+  const cancelRead = started(isCancelRequested(db, tenantId, runId))
   const emit = await createEmitter(db, params, realtime, logger)
   // Flushed in `finally`, while this step's client is still open — no `waitUntil` in a step. The
   // app's sink, made here inside the step, is told the step's top span hangs off the run's root.
@@ -529,10 +579,8 @@ export async function executeRun(
   let spawner: ReturnType<typeof createSpawn> | undefined
 
   try {
-    const tenant = await db.query.tenants.findFirst({
-      columns: { name: true, status: true },
-      where: eq(tenants.id, tenantId),
-    })
+    // The step's memo: the requester's grant below reads the same status without a statement.
+    const tenant = await tenantRead
     // A run queued before its organisation was suspended settles cancelled here, before any
     // model call — a suspended organisation runs no agents.
     if (tenant?.status !== 'active') {
@@ -543,13 +591,16 @@ export async function executeRun(
     }
     // The same for a run whose unit was turned off for the organisation since it was queued, or
     // while it was parked: off means the unit's code does not run, so the run settles here.
-    if (await isUnitOff(db, tenantId, run.domain)) {
+    if (await unitOffRead) {
       await cancelRun(db, tenantId, runId)
       await expireInterrupts(db, tenantId, runId, realtime)
       await emit({ type: 'status', data: { status: 'cancelled', reason: 'domain_unavailable' } })
       return { runId, status: 'cancelled' }
     }
-    await checkCancelled()
+    if (await cancelRead) throw new AgentCancelledError()
+    // Past the gates (a suspended organisation's or a turned-off unit's run resolves no model):
+    // the rest of the prelude starts at once, alongside the version check, and is judged after it.
+    const prelude = startRunReads(db, cfg, options, run, agent.meta)
     // Before anything is asked: a run that recorded another `meta.version` meets the agent's
     // `onVersionChange` here, and `fail` / `rerun` settle it without running the agent.
     const version = await checkRunVersion(
@@ -571,16 +622,8 @@ export async function executeRun(
     // organisation's own rows, `strict` refuses Workers AI — both the same lazy 503 as no model.
     const modelCall = agent.meta.modelCall
     const strict = modelCall?.privacy === 'strict'
-    const resolved = await resolveChat(db, cfg, options.platform, tenantId, {
-      promptKey: agent.meta.promptKey,
-      platformModel: promptPlatformModel(units, agent.meta.promptKey),
-      ...(modelCall?.requireConfigured && { requireConfigured: true }),
-      ...(strict && { privacy: 'strict' as const }),
-    }).catch((err: unknown) => {
-      if (err instanceof AiNotConfiguredError) return err
-      throw err
-    })
-    const requester = await runRequester(db, cfg, options, tenantId, run.requestedByUserId)
+    const resolved = await prelude.resolved
+    const requester = await prelude.requester
     const toolScope = requester.scope
     // Who the run acts as: the requester while they still may, else its unit's system actor.
     const actor = runActor(run, requester.actor)
@@ -588,7 +631,7 @@ export async function executeRun(
     const actingPlatform = platformActingAs(options.platform, actor)
     // Answers to this run's gated tool calls, read ONCE per attempt and handed to the agent as
     // `ctx.approvals`. The agent never queries for them, so there is one set of approval rules.
-    const approvals: ReadonlyMap<string, ToolApproval> = await approvalsForRun(db, tenantId, runId)
+    const approvals: ReadonlyMap<string, ToolApproval> = await prelude.approvals
     const timing = askTiming(cfg, agent.meta.hitl)
     // Keys are claimed per ATTEMPT: across attempts the same key is how a retry finds its work.
     const onceKeys = attemptKeys('once', { orderDerived: agent.meta.pinned === true })
@@ -603,10 +646,8 @@ export async function executeRun(
       domain: run.domain,
       // A child's `budget` column is its share of the parent's remainder; the lower cap wins. Above
       // the run, the agent's and its domain's daily caps (overrides included) join the chain.
-      budget: chainRunBudget(
-        budgetFor(cfg, agent.meta.budget, run.budget),
-        await resolveBudgetChain(db, cfg, agents, units, tenantId, agent.meta.key, run.domain)
-      ),
+      budget: chainRunBudget(budgetFor(cfg, agent.meta.budget, run.budget), await prelude.chain),
+      spent: prelude.spent,
       billedToPlatform: !(resolved instanceof AiNotConfiguredError) && resolved.billedToPlatform,
       logger,
     })
@@ -680,7 +721,7 @@ export async function executeRun(
               }
         // The organisation's autonomy limit on this agent (its own row or its unit's), read at
         // every attempt so a change reaches a resumed run too.
-        const tenantLimit = await tenantAutonomyFor(db, agents, tenantId, agent.meta.key)
+        const tenantLimit = await prelude.tenantLimit
         const toolAudit: ToolAuditDeps = {
           db,
           tenantId,

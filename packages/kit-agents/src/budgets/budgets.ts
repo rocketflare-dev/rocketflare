@@ -243,28 +243,50 @@ export async function assertChainCapacity(
     { scope: 'agent' as const, caps: chain.agent },
     ...(chain.domain ? [{ scope: 'domain' as const, caps: chain.domain }] : []),
   ]
-  for (const { scope, caps } of levels) {
-    if (caps.maxActiveRuns !== undefined) {
-      const active = await countActiveRunsWhere(
-        db,
-        tenantId,
-        scope === 'agent' ? { agentKey: caps.key } : { domain: caps.key }
-      )
-      if (active + adding > caps.maxActiveRuns) {
-        throw new LevelRunsLimitError(scope, caps.key, active, caps.maxActiveRuns)
+  // Every level's reads start together; they are judged in the chain's order, tightest first.
+  const reads = levels.map(({ scope, caps }) => ({
+    scope,
+    caps,
+    active:
+      caps.maxActiveRuns === undefined
+        ? null
+        : started(
+            countActiveRunsWhere(
+              db,
+              tenantId,
+              scope === 'agent' ? { agentKey: caps.key } : { domain: caps.key }
+            )
+          ),
+    spent:
+      caps.dailyMicrocents === undefined
+        ? null
+        : started(
+            scope === 'agent'
+              ? agentSpendToday(db, tenantId, caps.key)
+              : domainSpendToday(db, tenantId, caps.key)
+          ),
+  }))
+  for (const { scope, caps, active, spent } of reads) {
+    if (active && caps.maxActiveRuns !== undefined) {
+      const n = await active
+      if (n + adding > caps.maxActiveRuns) {
+        throw new LevelRunsLimitError(scope, caps.key, n, caps.maxActiveRuns)
       }
     }
-    if (caps.dailyMicrocents !== undefined) {
-      const spent =
-        scope === 'agent'
-          ? await agentSpendToday(db, tenantId, caps.key)
-          : await domainSpendToday(db, tenantId, caps.key)
-      if (spent >= caps.dailyMicrocents) {
-        throw new BudgetExceededError(scope, caps.key, spent, caps.dailyMicrocents)
+    if (spent && caps.dailyMicrocents !== undefined) {
+      const used = await spent
+      if (used >= caps.dailyMicrocents) {
+        throw new BudgetExceededError(scope, caps.key, used, caps.dailyMicrocents)
       }
     }
   }
   await tenantCheck()
+}
+
+/** A read started now and judged later, maybe never: its rejection reaches only who awaits it. */
+function started<T>(promise: Promise<T>): Promise<T> {
+  promise.catch(() => {})
+  return promise
 }
 
 /** A running run's meter caps, with the agent's and the domain's daily caps added. */

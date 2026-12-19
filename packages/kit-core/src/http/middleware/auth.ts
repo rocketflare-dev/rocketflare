@@ -28,14 +28,19 @@ import { createMiddleware } from 'hono/factory'
 import { recordActivityAs } from '../../activity/activity'
 import type { CoreConfig } from '../../config'
 import type { KitDatabase } from '../../db/client'
-import { listFeatureFlagRows } from '../../features/internal/features'
+import { listFeatureFlagRows, primeFeatureFlagRows } from '../../features/internal/features'
 import { API_KEY_SESSION_PREFIX } from '../../identity/api-keys/internal/api-key-session'
-import { touchApiKeyUsage, validateApiKey } from '../../identity/api-keys/internal/api-keys'
+import {
+  API_KEY_TOUCH_INTERVAL_MS,
+  touchApiKeyUsage,
+  validateApiKey,
+} from '../../identity/api-keys/internal/api-keys'
 import { emailDomainAllowed } from '../../identity/email-domains'
 import { cookieJar, readSessionToken } from '../../identity/sessions/cookies'
 import {
   deleteSession,
   resolveSession,
+  touchDue,
   touchSession,
   touchTenantAccess,
   updateSelectedTenant,
@@ -46,8 +51,10 @@ import {
   DomainUnavailableError,
   listDomainSettings,
   openDomainsFor,
+  primeDomainSettings,
 } from '../../org/internal/domain-settings'
 import { listUserGroups } from '../../org/internal/groups'
+import { primeTenantStatus } from '../../org/internal/tenant-status'
 import {
   buildAbility,
   declaredRole,
@@ -154,7 +161,10 @@ async function resolveCookie(
     membership = null
   }
 
-  if (touch) fireAndForget(c, () => touchSession(db, session.id), 'touch session')
+  // A use is recorded at most hourly: inside the hour no statement is sent (the SQL throttles too).
+  if (touch && touchDue(session.lastSeenAt)) {
+    fireAndForget(c, () => touchSession(db, session.id), 'touch session')
+  }
   if (membership && touch) {
     if (session.selectedTenantId !== membership.tenantId) {
       // The LATERAL join already fell back to another membership; persist the new selection.
@@ -164,7 +174,14 @@ async function resolveCookie(
         'update selected tenant'
       )
     }
-    fireAndForget(c, () => touchTenantAccess(db, membership.tenantId), 'touch tenant access')
+    if (touchDue(membership.tenantLastAccessedAt)) {
+      fireAndForget(c, () => touchTenantAccess(db, membership.tenantId), 'touch tenant access')
+    }
+    // The one query read the organisation's status, flags and unit settings: the rest of the
+    // request reads them from its memo (`db/internal/request-memo.ts`), never again.
+    primeTenantStatus(db, membership.tenantId, membership.tenant)
+    primeFeatureFlagRows(db, membership.tenantId, resolved.flagRows)
+    primeDomainSettings(db, membership.tenantId, membership.domainSettings)
   }
 
   // The flag rows carry the resolved membership's overrides; a detached session has none.
@@ -266,8 +283,14 @@ async function resolveBearerAuth(
     )
   }
   if (touch) {
-    fireAndForget(c, () => touchApiKeyUsage(db, result.key.id), 'touch API key usage')
-    fireAndForget(c, () => touchTenantAccess(db, result.tenant.id), 'touch tenant access')
+    const lastUsed = result.key.lastUsedAt
+    if (!lastUsed || Date.now() - lastUsed.getTime() >= API_KEY_TOUCH_INTERVAL_MS) {
+      fireAndForget(c, () => touchApiKeyUsage(db, result.key.id), 'touch API key usage')
+    }
+    if (touchDue(result.tenantLastAccessedAt)) {
+      fireAndForget(c, () => touchTenantAccess(db, result.tenant.id), 'touch tenant access')
+    }
+    primeTenantStatus(db, result.tenant.id, result.tenant)
   }
   // The cookie path gets both of these out of `resolveSession`'s one query; a Bearer request has no
   // session row to join onto, so it pays two small reads — run together rather than in sequence.

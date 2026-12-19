@@ -19,7 +19,6 @@ import {
 import { lazy } from 'react'
 import { exampleSalesQueryKeys } from './query-keys'
 
-const LeadsPage = lazy(() => import('./pages/LeadsPage'))
 const LeaveLeadsSection = lazy(() => import('./sections/LeaveLeadsSection'))
 const LeadCard = lazy(() => import('./cards/LeadCard'))
 
@@ -30,7 +29,9 @@ export const exampleSalesUi = defineDomainUi({
   shared: exampleSalesShared,
   // The slots its sections fill: a subset of the server half's dependsOn (`createKitUi` holds it).
   dependsOn: ['example-hr'],
-  routes: [{ path: '/example-sales', Component: LeadsPage, guard: EXAMPLE_SALES_GUARD }],
+  routes: [
+    { path: '/example-sales', load: () => import('./pages/LeadsPage'), guard: EXAMPLE_SALES_GUARD },
+  ],
   nav: [
     {
       label: 'Sales',

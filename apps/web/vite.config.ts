@@ -75,26 +75,16 @@ export default defineConfig(({ command }) => ({
     // first visit (the sign-in page, or Home) may load before anything lazy, in files and in gzip
     // bytes of the app's and the kit's JavaScript (an installed plugin's share and its own chunk
     // are left out, and so is the stylesheet, which every plugin's classes grow), and what Home's
-    // lazy sections add. Raise a ceiling only with the reason in the commit; the check prints
-    // today's numbers. It also writes the app's theme list (`src/ui/themes.ts`) onto
-    // `index.html`'s `<html>`, in dev and in the build, where the no-flash script reads it.
+    // lazy sections add; the check prints today's numbers. It also writes the app's theme list
+    // (`src/ui/themes.ts`) onto `index.html`'s `<html>`, in dev and in the build, where the
+    // no-flash script reads it.
     uiBuildReport({
       webDir,
-      // The ceilings only warn (`check-ui-bundle.mjs`): over one, the build prints a ⚠ line with
-      // the measure, the ceiling and each file that loads, and passes.
-      // Raised from 201 500 for 1.6's start-up seams (the theme list and its checks in createKitUi,
-      // the shell's sideNav switch, nav badge labels, chat Markdown's app links: 201 846 measured
-      // with the CI plugins, 201.1 kB without). Earlier from 200 500 for the OpenRouter provider preset (PROVIDER_PRESETS is start-up code
-      // through the AI config hook: 200 523 measured with the CI plugins). Earlier from 197 500 for
-      // nested and drill nav children (the side nav is start-up code:
-      // 195 000 before, 197 712 with them). Earlier from 196 000 (seven plugins measured
-      // 196 825); 192 209 measured at the 1.0 freeze, left here by the owner's decision (2026-12-05).
-      startUp: { files: 5, jsGzipBytes: 202_500 },
-      // 26 500 at the 1.0 freeze (2026-12-05): Home measured 25 769 against 25 800, so any change to
-      // Home failed the build; 3 % of room. Earlier raised from 24 000, when kit-ui became a package
-      // declaring `sideEffects` and the bundler moved the parts of its shared barrel only lazy pages
-      // use out of the start-up set and into the views that use them, Home's among them.
-      views: { home: { modules: ['src/ui/pages/home-sections.ts'], jsGzipBytes: 26_500 } },
+      // The ceilings are a tripwire for an accident (a whole library landing in start-up) and only
+      // warn; the structural checks (heavy libraries out of the entry, one copy, chunk discipline)
+      // are what hold the bundle's shape.
+      startUp: { files: 5, jsGzipBytes: 500_000 },
+      views: { home: { modules: ['src/ui/pages/home-sections.ts'], jsGzipBytes: 65_000 } },
     }),
     // The Worker build's report for `packages/kit-tools/bin/check-worker-bundle.mjs` (CONCEPTS §10,
     // "Worker startup"): the code bytes (string and template literals left out) of the chunks

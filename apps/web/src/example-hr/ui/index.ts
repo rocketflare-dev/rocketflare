@@ -1,7 +1,7 @@
 /**
  * `example-hr`'s UI half: one lazy page and its nav item, behind the domain's flag. Listed in
  * `apps/web/src/app-ui.ts`. Like a plugin's UI entry it ships in the main bundle, so it imports
- * only the wiring half of the UI kit and its page arrives as `lazy(...)`.
+ * only the wiring half of the UI kit and its page arrives as `load: () => import(...)`.
  *
  * It also shows three nav seams as data: a section heading over both example domains' groups, a
  * live count on its own item (`navBadges`: the kit fetches it, the leave nudge refreshes it), and
@@ -15,10 +15,7 @@ import {
   EXAMPLE_HR_LEAVE_ENTITY,
   exampleHrShared,
 } from '@rocketflare/shared/example-hr/index'
-import { lazy } from 'react'
 import { exampleHrQueryKeys } from './query-keys'
-
-const LeavePage = lazy(() => import('./pages/LeavePage'))
 
 export const EXAMPLE_HR_GUARD: NavGuard = { feature: EXAMPLE_HR_FLAG }
 
@@ -28,7 +25,9 @@ const PENDING_BADGE = 'example-hr:pending-leave'
 export const exampleHrUi = defineDomainUi({
   id: EXAMPLE_HR_ID,
   shared: exampleHrShared,
-  routes: [{ path: '/example-hr', Component: LeavePage, guard: EXAMPLE_HR_GUARD }],
+  routes: [
+    { path: '/example-hr', load: () => import('./pages/LeavePage'), guard: EXAMPLE_HR_GUARD },
+  ],
   nav: [
     {
       section: 'Examples',

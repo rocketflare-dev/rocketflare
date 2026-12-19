@@ -66,7 +66,7 @@ the whole rule, and it is why neither half duplicates the other.
 - **The host's structural suite is `packages/kit-testkit/checks/config/plugins.test.ts`**: ids are namespaces and never
   contain the kit's name, query-key roots carry `<id>:`, nothing reaches INTO a plugin except
   through its package's `exports`, and a plugin's `ui.ts` imports only from the allowlist and
-  reaches its pages only through `lazy(() => import(...))`. Every check is a pure function over
+  reaches its pages only through `load: () => import(...)` or `lazy(() => import(...))`. Every check is a pure function over
   strings, exercised with FIXTURES as well as over whatever is installed — which is what keeps it
   meaningful in a kit with no plugins. The `expectTypeOf` block at the end is checked by
   `pnpm typecheck`, not at run time

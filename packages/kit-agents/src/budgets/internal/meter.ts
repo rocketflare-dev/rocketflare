@@ -192,12 +192,17 @@ export interface RunMeterDeps {
   /** A tenant's own key is its own spend, so an unpriced model is refused only when this is true. */
   billedToPlatform: boolean
   logger: Logger
+  /**
+   * What the run tree has spent, when the caller started that read with its others (the execute
+   * step's prelude); read here otherwise.
+   */
+  spent?: Promise<RunSpend>
 }
 
 export async function createRunMeter(deps: RunMeterDeps): Promise<RunMeter> {
   const { db, tenantId, runId, budget } = deps
   // The run's own calls AND its children's: a child's budget is carved from this one.
-  const spend = await runTreeSpend(db, tenantId, runId)
+  const spend = await (deps.spent ?? runTreeSpend(db, tenantId, runId))
   return {
     async check() {
       // Every token the provider processed: the four usage counters are disjoint.

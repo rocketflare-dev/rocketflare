@@ -766,6 +766,7 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'api/queryClient',
   'api/app-version',
   'navigation/navigation',
+  'navigation/route-preload',
 
   // shared: the primitives every page is built from: the eager barrel and the small helpers.
   'components/shared',
@@ -1399,6 +1400,7 @@ const TESTKIT_ENTRIES = Object.freeze([
   'fixtures/server-plugins',
   'fixtures/source-files',
   'fixtures/sse',
+  'fixtures/statements',
   'fixtures/test-app',
   'fixtures/theme',
   'fixtures/ui',
@@ -1550,6 +1552,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'db/internal/tenant-scope',
     'db/internal/like',
     'db/internal/request-memo',
+    'db/internal/in-order',
     'org/internal/tenant-creation',
     // Dispatch: jobs, crons, events, email, realtime, storage, flags, the per-tenant task runner.
     'email/internal/inbound',
@@ -1575,6 +1578,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'org/internal/domain-grants',
     'org/internal/domain-settings',
     'org/internal/domain-switch',
+    'org/internal/tenant-status',
     'org/internal/groups',
     'identity/idp/internal/idp-tenancy',
     'permissions/internal/member-ability',

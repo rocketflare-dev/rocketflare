@@ -150,7 +150,17 @@ drilled level a location opens and the walks over children and drill templates t
 and `SideNav` make. `feature-guards.ts` exports only `featureGuard` and the
 kit's own guard constants built with it (`KNOWLEDGE_FACTS_GUARD`). `notificationLink.ts` maps a
 notification's `type` and `data` to a path (unknown → `null`), for both `NotificationsBell` and
-the notifications page. `settings-path.ts`: `settingsTabPath(id)`.
+the notifications page. `settings-path.ts`: `settingsTabPath(id)`. `route-preload.tsx`: loading a page's code early.
+`lazyPage(() => import(...))` is a lazy page that keeps its loader (`preload()`, one import however
+often it is called, reused by the page) and renders without suspending once its module is in;
+`RoutePreloadProvider` takes the app's `<Route>` elements, the same ones its `<Routes>` render,
+and derives its table from them (`preloadRoutesOf`: each route's path, its children, and the
+`preload` of the first `lazyPage` in its element, so a page inside its guard counts); it starts
+the address's page as it first renders (mounted above `AuthProvider`, so alongside the session
+request) and gives `SideNav` `usePreloadRoute()`, which starts a link's page on pointer enter or
+focus, once per path; `preloadRoute(routes, to)` is the match, React Router's ranking. `routePageOf(route)` is the page
+a unit's route renders: its `load` as a `lazyPage` (one per loader, preloadable), else its
+`Component`. A failed preload is forgotten, so the page's own load reports the error.
 
 **Components.**
 

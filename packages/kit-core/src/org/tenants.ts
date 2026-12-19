@@ -31,6 +31,7 @@ import { nudge, type Realtime, realtimeEvent } from '../realtime/internal/realti
 import { tenantSettings, tenants, tenantUserSettings } from '../schema'
 import { runTenantDeletingHooks } from '../units/unit-hooks'
 import type { CoreUnit } from '../units/units'
+import { forgetTenantStatus } from './internal/tenant-status'
 
 /**
  * Why this person may not create an organisation themselves, or null when they may. The ONE rule
@@ -109,6 +110,7 @@ export async function updateTenant(
     })
     .where(eq(tenants.id, tenantId))
     .returning()
+  forgetTenantStatus(db, tenantId)
   if (!row) throw new NotFoundError('Organisation not found')
   nudge(realtime, realtimeEvent('tenant.changed', tenantId, { id: tenantId }))
   return toTenantDto(row)
@@ -164,6 +166,7 @@ export async function deleteTenant(
     .delete(tenants)
     .where(eq(tenants.id, tenantId))
     .returning({ id: tenants.id, slug: tenants.slug })
+  forgetTenantStatus(db, tenantId)
   if (!row) throw new NotFoundError('Organisation not found')
   await enqueueJob(queue, {
     type: 'tenant.purge',

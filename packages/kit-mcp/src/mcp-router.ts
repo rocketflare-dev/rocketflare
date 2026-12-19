@@ -40,7 +40,7 @@ import { platformActingAs } from '@rocketflare/kit-core/jobs/internal/job-actor'
 import { noopTracer } from '@rocketflare/kit-core/observability/internal/tracer'
 import { cors } from 'hono/cors'
 import { createMiddleware } from 'hono/factory'
-import { McpChallengeError, resolveMcpCaller } from './internal/caller'
+import { type McpCaller, McpChallengeError, resolveMcpCaller } from './internal/caller'
 import { mcpResourceMetadataUrl, mcpResourceUrl, touchMcpGrant } from './internal/tokens'
 import { mcpToolsFor } from './internal/tools'
 
@@ -105,18 +105,36 @@ const originRule = createMiddleware<AppEnv>(async (c, next) => {
 mcpRouter.use('*', mcpCors, mcpDeploymentGate, originRule)
 
 /**
- * A JSON-RPC batch (an array body) — refused in every protocol era. The 2026 era's SDK already
- * refuses one; the 2025 era would dispatch its calls concurrently, and the call limits count one
- * call at a time. The body is bounded by `jsonBodyLimit`; anything that does not parse is left to
- * the SDK, which answers it with its own parse error.
+ * What the body says before the SDK reads it. A JSON-RPC batch (an array body) is refused in every
+ * protocol era: the 2026 era's SDK already refuses one; the 2025 era would dispatch its calls
+ * concurrently, and the call limits count one call at a time. `method` is the message's, when it
+ * names one. The body is bounded by `jsonBodyLimit`; anything that does not parse is left to the
+ * SDK, which answers it with its own parse error.
  */
-async function isBatch(req: Request): Promise<boolean> {
+async function peekMessage(req: Request): Promise<{ batch: boolean; method?: string }> {
   try {
-    return Array.isArray(JSON.parse(await req.clone().text()))
+    const body: unknown = JSON.parse(await req.clone().text())
+    if (Array.isArray(body)) return { batch: true }
+    const method =
+      typeof body === 'object' && body !== null && 'method' in body ? body.method : undefined
+    return { batch: false, ...(typeof method === 'string' && { method }) }
   } catch {
-    return false
+    return { batch: false }
   }
 }
+
+/**
+ * The messages that never reach a tool: the handshake, its notifications, a ping and the 2026
+ * era's discovery. Their answers name no tool (the tools capability is declared, never derived
+ * from the list), so the member's tool list is not built for them. Anything else, an unparsed
+ * body included, builds it as every message used to.
+ */
+const needsNoTools = (method: string | undefined) =>
+  method !== undefined &&
+  (method === 'initialize' ||
+    method === 'ping' ||
+    method === 'server/discover' ||
+    method.startsWith('notifications/'))
 
 function batchRefused(): Response {
   return Response.json(
@@ -142,7 +160,11 @@ async function serve(c: AppContext, slug: string | undefined): Promise<Response>
   const cfg = c.get('config')
   const db = c.get('db')
   const resource = mcpResourceUrl(cfg, slug)
-  let caller: Awaited<ReturnType<typeof resolveMcpCaller>>
+  // The body says whether this message needs the tool list; the caller is resolved for every
+  // message whatever it says, and a batch is refused only after it.
+  const message = await peekMessage(c.req.raw)
+  const forTools = !needsNoTools(message.method)
+  let caller: McpCaller
   try {
     caller = await resolveMcpCaller({
       db,
@@ -150,13 +172,14 @@ async function serve(c: AppContext, slug: string | undefined): Promise<Response>
       authorization: c.req.header('Authorization'),
       resource,
       ...hostOf(c),
+      forTools,
     })
   } catch (err) {
     if (err instanceof McpChallengeError) c.header('WWW-Authenticate', err.challenge)
     throw err
   }
 
-  if (await isBatch(c.req.raw)) return batchRefused()
+  if (message.batch) return batchRefused()
 
   const defer = makeDefer(c)
   defer(() => touchMcpGrant(db, caller.grant))
@@ -170,16 +193,18 @@ async function serve(c: AppContext, slug: string | undefined): Promise<Response>
   })()
 
   return withTenantScope(db, auth.tenantId, cfg.TENANT_SCOPE_MODE, async sdb => {
-    const tools = await mcpToolsFor({
-      db: sdb,
-      cfg,
-      env: c.env,
-      // A tool's enqueue is the caller's: stamped with the person the token was issued to.
-      platform: platformActingAs(platformOf(c), auth.actor),
-      ...hostOf(c),
-      auth,
-      settings: caller.settings,
-    })
+    const tools = !forTools
+      ? []
+      : await mcpToolsFor({
+          db: sdb,
+          cfg,
+          env: c.env,
+          // A tool's enqueue is the caller's: stamped with the person the token was issued to.
+          platform: platformActingAs(platformOf(c), auth.actor),
+          ...hostOf(c),
+          auth,
+          settings: caller.settings,
+        })
 
     const [{ createMcpHandler }, { buildMcpServer }] = await Promise.all([
       import('@modelcontextprotocol/server'),

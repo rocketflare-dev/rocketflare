@@ -127,7 +127,10 @@ answers JSON.
   `RERANK_CANDIDATES` (config, default 20) fused candidates go through the reranker
   `resolveRerank` picks, filtered by `RERANK_MIN_SCORE` when set, and cut to `limit` (hits carry
   `rerankScore`, 0 to 1, or null). No reranker, fewer than 2 candidates, `rerank: false`, a failure
-  or a timeout give the fused order, and the retrieval span says which. **A document's TEXT only
+  or a timeout give the fused order, and the retrieval span says which. What needs no query vector
+  (the embeddings and reranker configs, the lexical leg and its terms check) starts alongside the
+  embedding call; only the dense legs wait for the vector (`tests/api/retrieval-reads.test.ts`
+  counts three round trips). **A document's TEXT only
   through `documents/document-content.ts`**, which `get_document` and
   `GET /api/ai/documents/:id/{content,passages,card}` both call: never a second slice in
   JavaScript, never a `select()` over `chunks` that could widen onto `embedding`.

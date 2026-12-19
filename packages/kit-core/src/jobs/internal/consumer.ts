@@ -36,7 +36,7 @@ import type { Tracer } from '../../observability/internal/tracer'
 import { tracerFor } from '../../observability/internal/tracing'
 import type { Logger } from '../../observability/logger'
 import { isUnitOff } from '../../org/internal/domain-switch'
-import { tenants } from '../../org/tables/tenants'
+import { tenantIsActive } from '../../org/internal/tenant-status'
 import {
   type Actor,
   type ActorVia,
@@ -190,18 +190,15 @@ function tenantIdOf(job: JobEnvelope): string | null {
 }
 
 /**
- * A suspended (or deleted) tenant's queued work does not run: one primary-key read of
- * `tenants.status` per message that names a tenant. A job naming none (a platform email) runs.
+ * A suspended (or deleted) tenant's queued work does not run: the tenant's status, read once for
+ * the message (`tenantStatusOf`, the message's own client remembers it for the actor's grant
+ * after it), for a payload that names a tenant. A job naming none (a platform email) runs.
  */
 async function tenantMayRun(db: DatabaseHandle['db'], job: JobEnvelope): Promise<boolean> {
   if (RUN_FOR_ANY_TENANT.has(job.type)) return true
   const tenantId = tenantIdOf(job)
   if (!tenantId) return true
-  const [row] = await db
-    .select({ status: tenants.status })
-    .from(tenants)
-    .where(eq(tenants.id, tenantId))
-  return row?.status === 'active'
+  return tenantIsActive(db, tenantId)
 }
 
 /** Who a job runs as, or why it does not run (`jobs/internal/job-actor.ts`). */

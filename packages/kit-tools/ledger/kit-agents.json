@@ -21,7 +21,7 @@
     "kit-agents/./budgets/internal/meter#MeteredCall": { "kind": "interface", "tier": "kit-internal", "hash": "e3239d3fae3b", "refs": ["AiProvider","TokenUsage"] },
     "kit-agents/./budgets/internal/meter#RunBudget": { "kind": "interface", "tier": "kit-internal", "hash": "b8bfafd1fda1", "refs": ["DailyCap"] },
     "kit-agents/./budgets/internal/meter#RunMeter": { "kind": "interface", "tier": "kit-internal", "hash": "99640ccaee1a", "refs": ["AiProvider","MeteredCall","RunBudget","RunSpend"] },
-    "kit-agents/./budgets/internal/meter#RunMeterDeps": { "kind": "interface", "tier": "kit-internal", "hash": "21992aaa029f", "refs": ["AgentsDatabase","Logger","RunBudget"] },
+    "kit-agents/./budgets/internal/meter#RunMeterDeps": { "kind": "interface", "tier": "kit-internal", "hash": "8e919b992fc8", "refs": ["AgentsDatabase","Logger","RunBudget","RunSpend"] },
     "kit-agents/./budgets/internal/meter#TenantBudgetExceededError": { "kind": "class", "tier": "kit-internal", "hash": "4bf205978933", "refs": ["BudgetExceededError"] },
     "kit-agents/./budgets/internal/meter#assertTenantDailyBudget": { "kind": "function", "tier": "kit-internal", "hash": "e73b6137f402", "refs": ["AgentsConfig","AiSpendDatabase"] },
     "kit-agents/./budgets/internal/meter#budgetFor": { "kind": "function", "tier": "kit-internal", "hash": "0ef44a0dc1ad", "refs": ["AgentBudget","AgentsConfig","RunBudget"] },
