@@ -1,6 +1,6 @@
 /**
- * `example-sales`' nav group through the app's real side nav: the `New lead` action and the
- * latest leads as rows from data (cut at five, with the `All leads` link), behind the domain's flag.
+ * `example-sales`' nav group through the app's real side nav: "Sales" with the `New lead` action,
+ * drawn first as a quiet row like the `Leads` item, and no lead rows; behind the domain's flag.
  */
 
 import { SideNav } from '@rocketflare/kit-sdk/ui-kit'
@@ -10,44 +10,33 @@ import { screen, within } from '@testing-library/react'
 import { makeSession, renderWithProviders, stubFetch } from '@testkit/integration'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const lead = (n: number) => ({
-  id: `00000000-0000-4000-8000-00000000000${n}`,
-  tenantId: '00000000-0000-4000-8000-000000000000',
-  name: `Lead ${n}`,
-  company: '',
-  notes: '',
-  status: 'new',
-  score: null,
-  ownerUserId: null,
-  createdAt: '2026-01-01T00:00:00.000Z',
-  updatedAt: '2026-01-01T00:00:00.000Z',
-})
-
 afterEach(() => vi.unstubAllGlobals())
 
 describe("example-sales' nav group", () => {
-  it('shows the action and the latest leads as rows, cut at five with a more link', async () => {
+  it('shows the action as a row before the Leads item, and fetches no leads for the nav', async () => {
+    let leadsAsked = 0
     stubFetch({
-      '/api/example-sales/leads': {
-        items: [1, 2, 3, 4, 5, 6].map(lead),
-        pagination: { page: 1, pageSize: 6, total: 6, totalPages: 1 },
+      '/api/example-sales/leads': () => {
+        leadsAsked += 1
+        return { items: [], pagination: { page: 1, pageSize: 6, total: 0, totalPages: 0 } }
       },
     })
     renderWithProviders(<SideNav />, {
-      route: `/example-sales?lead=${lead(2).id}`,
+      route: '/example-sales',
       session: makeSession({ features: [EXAMPLE_HR_FLAG, EXAMPLE_SALES_FLAG] }),
     })
-    const group = await screen.findByRole('group', { name: 'Sales' })
-    expect(within(group).getByRole('link', { name: 'New lead' })).toHaveAttribute(
-      'href',
-      '/example-sales?new=1'
-    )
-    expect(await within(group).findByRole('link', { name: 'Lead 2' })).toHaveAttribute(
-      'aria-current',
-      'page'
-    )
-    expect(within(group).queryByRole('link', { name: 'Lead 6' })).toBeNull()
-    expect(within(group).getByRole('link', { name: 'All leads' })).toBeInTheDocument()
+    const sales = await screen.findByRole('group', { name: 'Sales' })
+    const newLead = within(sales).getByRole('link', { name: 'New lead' })
+    expect(newLead).toHaveAttribute('href', '/example-sales?new=1')
+    expect(newLead).toHaveClass('nav-item')
+    expect(newLead.className).not.toMatch(/\bbtn\b/)
+    expect(newLead).not.toHaveAttribute('aria-current')
+    expect(
+      within(sales)
+        .getAllByRole('link')
+        .map(l => l.textContent)
+    ).toEqual(['New lead', 'Leads'])
+    expect(leadsAsked).toBe(0)
   })
 
   it('shows nothing of it with the flag off', async () => {
@@ -55,5 +44,6 @@ describe("example-sales' nav group", () => {
     renderWithProviders(<SideNav />, { session: makeSession() })
     await screen.findByRole('navigation', { name: 'Main' })
     expect(screen.queryByRole('group', { name: 'Sales' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'New lead' })).toBeNull()
   })
 })

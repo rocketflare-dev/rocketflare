@@ -105,7 +105,10 @@ export interface NavDrillItem extends NavItemFields {
 
 export type NavItem = NavLinkItem | NavNestedItem | NavDrillItem
 
-/** A group's primary action: a button above its items. A link, or a named event for the app. */
+/**
+ * A group's action (`New project`): drawn first in the group as a quiet row like its items, with
+ * its icon, never a filled button. A link, or a named event for the app.
+ */
 export type NavGroupAction = {
   label: string
   icon: ComponentType<{ className?: string }>
@@ -209,7 +212,7 @@ export interface NavGroup {
    * that names a section or carries a `label` (which is its own heading).
    */
   section?: string
-  /** A primary action button above the group's items (`New project`). */
+  /** An action drawn first in the group, as a row like its items (`New project`). */
   action?: NavGroupAction
   /** Items from data, above `items`. */
   rows?: NavRowsSource

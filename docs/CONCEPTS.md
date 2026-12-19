@@ -4793,8 +4793,11 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   the top group having no label to name; an item the app's nav lacks falls back to `before`).
   A group may carry a `section` heading (moved to the next unlabelled
   survivor when its group is filtered away), an `action` (a link, or a window `CustomEvent`; it
-  closes the mobile drawer first) and `rows` from data (one item per record, before the static
-  items). An item may carry children: **nested** ones open in place under it (a chevron with
+  closes the mobile drawer first; drawn first in its group as a row like its items, never a
+  filled button, so it never outweighs the page's own primary action) and `rows` from data (one
+  item per record, before the static items: a short list a person returns to, pinned or recent
+  records, never a whole table; rows carry no heading, so a list that needs one is a group of its
+  own whose `label` names it). An item may carry children: **nested** ones open in place under it (a chevron with
   `aria-expanded`; open while the page is among them, else as the reader left it this session,
   in `sessionStorage`); a **drill** item's, or a drilling rows source's (`rows.drill`, a template
   whose `:id` each row fills), swap the whole panel for their level, under a back control and a
@@ -5760,7 +5763,9 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
   `example_hr_availability` tool) and `example-sales` (leads, assignment refused through
   `example-hr/public.ts` while the owner is on leave, the approval event releasing leads, a
   model-free qualify agent using both domains' tools, run about its lead as a subject, and a
-  follow-up agent triggered by the qualify run's `kit.agent-run.settled` — §9). A domain hears the
+  follow-up agent triggered by the qualify run's `kit.agent-run.settled` — §9). In the nav,
+  `example-hr` heads its group with a `section` ("HR") and a live count; `example-sales` shows a
+  "Sales" group with a `New lead` action above its `Leads` item. A domain hears the
   settles of its own runs and of the units it `dependsOn`, the same edge as `public.ts`. Flags default off; `pnpm seed` turns them on
   and `--demo` adds rows. `kind: "example"` surfaces in `packages/kit-tools/kit.json`: they reach FRESH copies
   only.

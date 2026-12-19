@@ -1,20 +1,18 @@
 /**
  * `example-sales`' UI half: one lazy page and its nav group, behind the domain's flag. The group
- * shows two nav seams as data: a primary action (`New lead`) and rows from data (the latest
- * leads, one nav item each, refreshed by the leads nudge, with an empty line and a "more" link).
+ * shows the `action` nav seam as data: `New lead`, drawn first as a quiet row like any item, above
+ * the page's own entry.
  * And a section on `example-hr`'s leave requests (`sections`), which `dependsOn` allows (here and
  * in the server half), and the
  * chat card its leads tool makes of one lead (`chatCards`).
  */
-import { BriefcaseIcon, PlusIcon, UserIcon } from '@heroicons/react/24/outline'
+import { BriefcaseIcon, PlusIcon } from '@heroicons/react/24/outline'
 import { defineDomainUi, type NavGuard } from '@rocketflare/kit-sdk/ui-wiring'
 import {
   EXAMPLE_SALES_FLAG,
   EXAMPLE_SALES_ID,
   EXAMPLE_SALES_LEAD_CARD,
-  EXAMPLE_SALES_LEADS_ENTITY,
   exampleSalesShared,
-  leadListResponseSchema,
 } from '@rocketflare/shared/example-sales/index'
 import { lazy } from 'react'
 import { exampleSalesQueryKeys } from './query-keys'
@@ -40,19 +38,6 @@ export const exampleSalesUi = defineDomainUi({
         icon: PlusIcon,
         to: '/example-sales?new=1',
         guard: EXAMPLE_SALES_GUARD,
-      },
-      rows: {
-        queryKey: [EXAMPLE_SALES_LEADS_ENTITY, 'nav'],
-        path: '/api/example-sales/leads?page=1&pageSize=6',
-        select: body =>
-          leadListResponseSchema
-            .parse(body)
-            .items.map(lead => ({ to: `/example-sales?lead=${lead.id}`, label: lead.name })),
-        icon: UserIcon,
-        guard: EXAMPLE_SALES_GUARD,
-        max: 5,
-        empty: 'No leads yet',
-        more: { to: '/example-sales', label: 'All leads' },
       },
       items: [
         { to: '/example-sales', label: 'Leads', icon: BriefcaseIcon, guard: EXAMPLE_SALES_GUARD },
