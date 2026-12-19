@@ -1,7 +1,7 @@
 /**
  * A named slot on a unit's page that other units fill with sections (`UiPlugin.sections`): the
  * host writes `<UnitSections slot="<its id>.<name>" recordType=… recordId=… />` where the
- * sections go, and never learns who fills it. Each section is isolated like a Home card
+ * sections go, and never learns who fills it. Each section is isolated like a `lazy()` Home card
  * (`PluginHomeCards`): its own `Suspense` and error boundary, so a slow or broken one renders
  * nothing and the page stands. An empty slot (nobody fills it, or every guard fails) renders
  * nothing at all, so a host page looks the same with no contributor.

@@ -342,8 +342,9 @@ post-parse session whose `permissions` come from the real matrix via `packRules(
 A plugin's UI (`UiPlugin`, `src/plugins/<id>/ui/`): `.claude/rules/kit/plugin-ui.md`.
 
 A plugin's top-bar control is a `UiPlugin.header` item rendered by `PluginHeaderSlot`, never an
-edit to `Layout` or `App.tsx`: each item sits behind its own guard, `Suspense` and error boundary,
-so a header item that throws must render nothing rather than break the shell. A card on Home is a
+edit to `Layout` or `App.tsx`: each item sits behind its own guard and error boundary (and its own
+`Suspense` when it is a `lazy()` rather than a `load` loader), so a header item that throws must
+render nothing rather than break the shell. A card on Home is a
 `UiPlugin.homeCards` entry rendered by `PluginHomeCards` the same way, never an edit to `Home.tsx`.
 Home's work areas are `pages/home-sections.ts` entries, each owned by its feature and fed by one
 `GET /api/home/summary`; an app adds its own area there. The core quick links are data in

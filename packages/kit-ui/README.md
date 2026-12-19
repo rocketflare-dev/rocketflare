@@ -180,7 +180,9 @@ the notifications page. `settings-path.ts`: `settingsTabPath(id)`.
   `createKitUi({ themes })`, else `KIT_THEMES` in `kit-ui.tsx`).
 - Plugins (`components/plugins/`): `PluginHeaderSlot` renders a placement's `UiPlugin.header`
   items, each guarded and isolated; `PluginHomeCards` renders `UiPlugin.homeCards` on Home the
-  same way; `plugin-extensions.ts` has `uiExtensionsOf(units, key)` and `useUiExtensions(key)`.
+  same way; an entry given `load` (`SlotCode`) renders without suspending once its module is in,
+  every visible one's load started together (the private `slot-code.tsx`);
+  `plugin-extensions.ts` has `uiExtensionsOf(units, key)` and `useUiExtensions(key)`.
 - Guards (`components/guards/`): `ProtectedRoute`, `RequireGuard`, `AdminRoute`,
   `GlobalAdminRoute`. Permissions (`components/permissions/`): `AbilityProvider` unpacks
   `session.permissions`; `IfCan` / `IfCannot`; `RoleBadge` (labels and tones from

@@ -959,6 +959,8 @@ export const LAYOUT = Object.freeze({
         'the new-version banner `Layout` shows once a newer build is serving, beside ConnectionBanner',
       'components/plugins/UnitSections.tsx':
         'the named slot on a unit’s page that other units fill with lazy sections, beside the other plugin slots',
+      'components/plugins/slot-code.tsx':
+        'how the Home cards and header items render a slot’s code (a loader without suspending, or a lazy in its Suspense): private, beside the two slots that use it',
       'components/chat/UnitChatCards.tsx':
         'the cards units’ tools put in a chat turn, each rendered by its own unit’s registered component, beside the chat bubble',
       'navigation/nav-tree.ts':

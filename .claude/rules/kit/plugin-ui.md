@@ -39,15 +39,19 @@ kit's own UI conventions (`.claude/rules/kit/ui.md`) apply to a plugin's pages a
   (`PluginSettingsTab`) may carry a `guard` — the same `NavGuard`, checked by the host — so
   `{ feature: '<id>' }` hides it in an organisation without the feature, which `can` cannot
   (a plugin's grants hold in every organisation).
-- **`header` items** (`{ id, Component: lazy(...), guard?, order?, placement?: 'center' | 'end' }`)
-  go in the top bar via `PluginHeaderSlot` — `center` for a search box, `end` (default) before the
-  kit's widgets; sorted by `order`, plugin id, item id; each in its own `Suspense` + error
-  boundary, so a throw renders nothing. Keep one compact at every width (an icon button below
+- **`header` items** (`{ id, load: () => import('./ui/header/X'), guard?, order?, placement?:
+  'center' | 'end' }`) go in the top bar via `PluginHeaderSlot` — `center` for a search box, `end`
+  (default) before the kit's widgets; sorted by `order`, plugin id, item id; each in its own error
+  boundary, so a throw renders nothing. `load` renders the item once its module is in, never
+  suspending; `Component: lazy(...)` in place of `load` still works, in its own `Suspense`. Keep one compact at every width (an icon button below
   `sm`); a palette or drawer it opens is its own lazy chunk. Guard it with the same const as the
   route it serves.
-- **`homeCards`** (`{ id, Component: lazy(...), guard?, order? }`) are Home's "what needs doing"
-  section, above the quick links, via `PluginHomeCards` — same ordering and isolation as `header`.
-  A card with nothing to ask renders `null`. The core quick links are data in
+- **`homeCards`** (`{ id, load: () => import('./ui/home/X'), guard?, order? }`) are Home's "what
+  needs doing" section, above the quick links, via `PluginHomeCards` — same ordering and isolation
+  as `header`. Write `load`, not `Component: lazy(...)`: the section starts every visible card's
+  module together and renders each as soon as it is in, so one slow card never holds the others
+  behind React's Suspense reveal throttle (a `lazy` card suspends, and does). A card with nothing
+  to ask renders `null`; its reads use `useQuery`, never a suspending query. The core quick links are data in
   `pages/home-links.ts`: the plugin UI kit must never import the Home PAGE (the kit holds it to
   that in its own tests), or `apps/evals` compiles Home's whole graph.
 - **`sections`** (`{ id, slot: '<host id>.<name>', Component: lazy(...), guard?, order? }`) put a

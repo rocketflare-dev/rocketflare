@@ -135,11 +135,17 @@ export function deepImportIssue(importer: string, specifier: string): string | n
   return `${importer} imports ${specifier} — reach a plugin only through its entry (${targetPlugin}, ${targetPlugin}/ui)`
 }
 
-/** Dynamic `import(...)` specifiers, and how many of them are wrapped in `lazy(() => …)`. */
+/**
+ * Dynamic `import(...)` specifiers, and how many of them load on demand: wrapped in
+ * `lazy(() => …)`, or a slot's loader, `load: () => import(…)` (`SlotLoader`: a Home card's or a
+ * header item's), which the host calls only when it renders the entry.
+ */
 export function dynamicImportShape(source: string): { total: number; lazy: number } {
   return {
     total: [...source.matchAll(/\bimport\s*\(/g)].length,
-    lazy: [...source.matchAll(/\blazy\s*\(\s*\(\)\s*=>\s*import\s*\(/g)].length,
+    lazy:
+      [...source.matchAll(/\blazy\s*\(\s*\(\)\s*=>\s*import\s*\(/g)].length +
+      [...source.matchAll(/\bload\s*:\s*\(\)\s*=>\s*import\s*\(/g)].length,
   }
 }
 
@@ -160,7 +166,9 @@ export function uiEntryIssues(file: string, source: string): string[] {
   }
   const { total, lazy } = dynamicImportShape(source)
   if (total !== lazy) {
-    issues.push(`${file}: every page must be reached as lazy(() => import(...)) (${lazy}/${total})`)
+    issues.push(
+      `${file}: every page must be reached as lazy(() => import(...)), a slot's code as lazy(...) or load: () => import(...) (${lazy}/${total})`
+    )
   }
   return issues
 }

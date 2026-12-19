@@ -3,16 +3,18 @@
  * per placement inside `Layout` — `center` as `headerCenter`, `end` at the head of `headerEnd` —
  * so `Layout` itself never names a plugin.
  *
- * Each item is isolated twice: its own `Suspense` (a lazy chunk still loading renders nothing,
- * never the whole header's spinner) and its own error boundary (a throw renders nothing and is
- * logged), so one plugin's broken header item never breaks the shell or another plugin's item.
+ * Each item is isolated: a chunk still loading renders nothing, never the whole header's spinner,
+ * and its own error boundary (a throw, or a chunk that will not load, renders nothing and is
+ * logged), so one plugin's broken header item never breaks the shell or another plugin's item. A
+ * `load` item's module starts with the slot's first render and the item renders once it is in,
+ * without suspending (`slot-code.tsx`); a `Component: lazy()` item keeps its own `Suspense`.
  */
-import { Suspense } from 'react'
 import { useNavGuard } from '../../hooks/useNavGuard'
 import { ErrorBoundary } from '../shell/ErrorBoundary'
 import type { HeaderSlotUnit, PluginHeaderItem, PluginHeaderPlacement } from './plugin-slots'
+import { SlotCodeView, startSlotLoad } from './slot-code'
 
-interface PlacedHeaderItem extends PluginHeaderItem {
+type PlacedHeaderItem = PluginHeaderItem & {
   pluginId: string
   /** `<plugin id>:<item id>` — the React key. */
   key: string
@@ -52,6 +54,7 @@ export function PluginHeaderSlot({ plugins, placement }: PluginHeaderSlotProps) 
   const canAccess = useNavGuard()
   const items = pluginHeaderItems(plugins, placement).filter(item => canAccess(item.guard))
   if (items.length === 0) return null
+  for (const item of items) if (item.load) startSlotLoad(item.load)
   return (
     <div
       className={`flex items-center gap-1.5 min-w-0 ${placement === 'center' ? 'flex-1 justify-center' : ''}`}
@@ -65,9 +68,7 @@ export function PluginHeaderSlot({ plugins, placement }: PluginHeaderSlotProps) 
             console.error(`[plugin header] ${item.key} failed`, error, info.componentStack)
           }
         >
-          <Suspense fallback={null}>
-            <item.Component />
-          </Suspense>
+          <SlotCodeView code={item} />
         </ErrorBoundary>
       ))}
     </div>
