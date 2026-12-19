@@ -48,6 +48,7 @@ import {
   isRunActive,
 } from '@rocketflare/kit-contracts/registry/agents'
 import { isUniqueViolation, type KitDatabase, rows } from '@rocketflare/kit-core/db/client'
+import { started } from '@rocketflare/kit-core/db/internal/in-order'
 import {
   ApiError,
   BadRequestError,
@@ -369,15 +370,6 @@ async function assertCapacity(
     }
     await tenantSpend
   })
-}
-
-/**
- * A read started now and awaited later, maybe never (an earlier gate refused): its rejection is
- * marked handled here, and still thrown to whoever awaits it.
- */
-function started<T>(promise: Promise<T>): Promise<T> {
-  promise.catch(() => {})
-  return promise
 }
 
 /**

@@ -8,7 +8,9 @@
  * - a suspension in the same invocation, written through the kit, is still refused;
  * - each Workflow step opens its own client and so its own cache: the execute step reads the
  *   tenant's status once for the runtime's check and the requester's grant together, and a second
- *   run's step reads it again.
+ *   run's step reads it again;
+ * - the execute step's prelude reads the run's row, then its gates in one wave, then the rest in
+ *   one more: three round trips before the agent runs (counted, not timed).
  */
 
 import { agentDirectory } from '@kit-app/api/services/agents/registry'
@@ -31,7 +33,12 @@ import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
-import { statementRecorder, statementsOn } from '@rocketflare/kit-testkit/fixtures/statements'
+import {
+  roundTrips,
+  type StatementTiming,
+  statementRecorder,
+  statementsOn,
+} from '@rocketflare/kit-testkit/fixtures/statements'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { enqueueRun } from '../../src/runs/internal/runs'
@@ -43,11 +50,14 @@ const cfg = loadConfig(env)
 /** Every client the opener hands out, each with its own recorded statements. */
 function recordingOpener() {
   const clients: string[][] = []
+  const timelines: StatementTiming[][] = []
   return {
     clients,
+    timelines,
     open: (e: TestEnv, c: typeof cfg) => {
-      const { instrument, statements } = statementRecorder()
+      const { instrument, statements, timeline } = statementRecorder()
       clients.push(statements)
+      timelines.push(timeline)
       return cloudflareDatabase(e, c, registeredSchema, { instrument })
     },
   }
@@ -138,5 +148,22 @@ describe('the Workflow’s steps', () => {
     expect(first.reduce((a, b) => a + b, 0)).toBe(1)
     const second = await tenantReads()
     expect(second.reduce((a, b) => a + b, 0)).toBe(1)
+  })
+
+  it('the execute step starts its prelude’s reads together', async () => {
+    const { tenant, user } = await createTestTenantWithUser(db, 'owner')
+    const opener = recordingOpener()
+    const host = { ...kit, database: opener.open } as unknown as typeof kit
+    const { run } = await start(db, tenant.id, user.id)
+    expect((await drive(host, run.id, tenant.id)).status).toBe('succeeded')
+    const execute = opener.timelines[1] as StatementTiming[]
+    // Everything read before the step's first write: the run's row; the gates (the event sequence,
+    // the tenant, the unit's settings, the cancel poll) together; then the rest together (the
+    // model, the requester's grant, the asks, the budget chain, the run tree's spend, the autonomy
+    // limit), started only once the gates pass.
+    const firstWrite = execute.findIndex(s => /^(insert|update|delete)/i.test(s.text))
+    const prelude = execute.slice(0, firstWrite)
+    expect(prelude.length).toBeGreaterThan(8)
+    expect(roundTrips(prelude)).toBe(3)
   })
 })

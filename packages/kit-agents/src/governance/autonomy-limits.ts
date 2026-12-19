@@ -20,6 +20,7 @@
 
 import type { AiInferenceDatabase } from '@rocketflare/kit-ai/models/internal/database'
 import { autonomyLimits } from '@rocketflare/kit-ai/schema'
+import { forgetUnitAutonomyLimits } from '@rocketflare/kit-ai/tool-loop/internal/surface-limits'
 import {
   type AutonomyLimit,
   type AutonomyLimitScope,
@@ -121,6 +122,7 @@ async function setAutonomyLimit(
     })
     .returning()
   if (!row) throw new Error('autonomy_limits: upsert returned no row')
+  forgetUnitAutonomyLimits(db, tenantId)
   return { limit: toLimit(row), previous: before?.maxAutonomy ?? null }
 }
 
@@ -141,6 +143,7 @@ async function removeAutonomyLimit(
       )
     )
     .returning({ maxAutonomy: autonomyLimits.maxAutonomy })
+  forgetUnitAutonomyLimits(db, tenantId)
   if (!removed) {
     throw new NotFoundError(
       'There is no autonomy limit for that agent or unit',

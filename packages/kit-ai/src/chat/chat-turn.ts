@@ -44,6 +44,7 @@ import {
   type UnitChatCard,
 } from '@rocketflare/kit-contracts/ai/chat'
 import type { Database } from '@rocketflare/kit-core/db/client'
+import { inOrder, started } from '@rocketflare/kit-core/db/internal/in-order'
 import { ConflictError, isUniqueViolation } from '@rocketflare/kit-core/http/errors'
 import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
 import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
@@ -330,22 +331,40 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
 export const HISTORY_FETCH_LIMIT = CHAT_HISTORY_MAX_MESSAGES + 1
 
 interface PrepareChatTurnOptions {
-  /** Already resolved by the caller (the AG-UI endpoint resolves before it adopts a thread). */
-  resolved?: ResolvedChat
+  /**
+   * Already resolved by the caller, or being resolved (the AG-UI endpoint resolves before it adopts
+   * a thread, and hands the same promise in).
+   */
+  resolved?: ResolvedChat | Promise<ResolvedChat>
   /**
    * Reuse an already-persisted user row instead of inserting one. `POST /api/agui/run` passes the
    * row a replayed message id resolved to, so a client retry does not double-insert.
    */
-  userMessage?: MessageRow
+  userMessage?: MessageRow | Promise<MessageRow | undefined>
   /**
    * Persist the user turn under an id the CLIENT chose, which is what makes a replay detectable at
    * all — without it the row gets a fresh id and the same request twice is two turns.
    */
   userMessageId?: string
+  /**
+   * The conversation's id when the caller knows it before the row (the AG-UI thread id): the
+   * history read starts with the others instead of after the conversation's.
+   */
+  conversationId?: string
   lead?: KitAguiEvent[]
   runId?: string
   /** The caller already ran `assertChatBudget` (the AG-UI endpoint does, before it adopts a thread). */
   budgetChecked?: boolean
+}
+
+/** What {@link prepareChatTurn} answers: the turn's parameters and the thread as it now stands. */
+export interface PreparedChatTurn extends ChatTurnParams {
+  /**
+   * The newest `HISTORY_FETCH_LIMIT` rows of the thread, oldest first, the user turn included:
+   * the history read plus the row this turn inserted, so a caller showing the transcript
+   * (`MESSAGES_SNAPSHOT`) reads nothing again.
+   */
+  transcript: MessageRow[]
 }
 
 /**
@@ -353,34 +372,45 @@ interface PrepareChatTurnOptions {
  * spend caps (429 `ai_budget_exceeded`, scope `chat` / `chat_user`, with no row written), resolve
  * the client (503 `ai_not_configured` lands here, with no row written), build the system prompt,
  * read the history the model sees, and persist the user turn.
+ *
+ * The reads start together (the conversation, when it is still a promise, the caps, the resolve,
+ * the prompt and the history) and are judged in that order, so the refusal is the one the
+ * sequential checks gave: the conversation's 403 or 404, then the 429, then the 503. Only then is
+ * the user turn written.
  */
 export async function prepareChatTurn(
   c: AppContext,
-  conversation: ConversationRow,
+  conversationOrRead: ConversationRow | Promise<ConversationRow>,
   content: string,
   options: PrepareChatTurnOptions = {}
-): Promise<ChatTurnParams> {
+): Promise<PreparedChatTurn> {
   const { db, tenantId, user, cfg, auth, defer } = withAuthAndDb(c)
   const { units, contracts } = hostOf(c)
   const scope = accessScopeOf(auth)
-  if (!options.budgetChecked) await assertChatBudget(db, cfg, tenantId, user.id)
-  const resolved =
-    options.resolved ?? (await resolveChat(db, cfg, platformOf(c), tenantId, { promptKey: 'chat' }))
-  const system = await resolvePrompt(db, units, tenantId, 'chat', {
-    appName: cfg.APP_NAME,
-    tenantName: auth.tenant?.name ?? '',
-    userName: user.name,
-  })
-  const recent = await db
-    .select()
-    .from(messages)
-    .where(and(eq(messages.conversationId, conversation.id), eq(messages.tenantId, tenantId)))
-    .orderBy(desc(messages.createdAt), desc(messages.id))
-    .limit(HISTORY_FETCH_LIMIT)
+  const conversationRead = started(Promise.resolve(conversationOrRead))
+  const historyOf = (conversationId: string) =>
+    db
+      .select()
+      .from(messages)
+      .where(and(eq(messages.conversationId, conversationId), eq(messages.tenantId, tenantId)))
+      .orderBy(desc(messages.createdAt), desc(messages.id))
+      .limit(HISTORY_FETCH_LIMIT)
+  const [conversation, , resolved, system, recent, replayed] = await inOrder([
+    conversationRead,
+    options.budgetChecked ? undefined : assertChatBudget(db, cfg, tenantId, user.id),
+    options.resolved ?? resolveChat(db, cfg, platformOf(c), tenantId, { promptKey: 'chat' }),
+    resolvePrompt(db, units, tenantId, 'chat', {
+      appName: cfg.APP_NAME,
+      tenantName: auth.tenant?.name ?? '',
+      userName: user.name,
+    }),
+    options.conversationId
+      ? historyOf(options.conversationId)
+      : conversationRead.then(row => historyOf(row.id)),
+    options.userMessage,
+  ])
   const history = recent.reverse()
-  const earlier = options.userMessage
-    ? history.filter(m => m.id !== options.userMessage?.id)
-    : history
+  const earlier = replayed ? history.filter(m => m.id !== replayed.id) : history
   const isFirstUserTurn = !earlier.some(m => m.role === 'user')
 
   // Trim to the character budget, newest-first; whatever falls out belongs to the summary.
@@ -403,8 +433,9 @@ export async function prepareChatTurn(
 
   // A replayed row is the turn: its stored text is what the model saw the first time, so the
   // caller's copy of it never overrides the record.
-  let userMessage = options.userMessage
+  let userMessage = replayed
   const turnText = userMessage?.content ?? content
+  const transcript = [...history]
   if (!userMessage) {
     const [row] = await db
       .insert(messages)
@@ -425,6 +456,8 @@ export async function prepareChatTurn(
       })
     if (!row) throw new Error('messages: insert returned no row')
     userMessage = row
+    transcript.push(row)
+    if (transcript.length > HISTORY_FETCH_LIMIT) transcript.shift()
   }
 
   // What this person typed — their own turns (a conversation has one owner) and this one. Never
@@ -449,6 +482,7 @@ export async function prepareChatTurn(
   return {
     conversation,
     userMessage,
+    transcript,
     chatMessages,
     // The trimmed prefix comes back as the system prompt's volatile half, not as messages.
     system: withSummary(system, conversation.summary),

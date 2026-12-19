@@ -478,7 +478,12 @@ suites on vitest 4, §9 — never part of the gate).
   status, so a request's routes and doors read none of them again. Memberships and roles, sessions,
   budgets and spend and cancel requests are never cached. A unit remembers its own facts the same
   way (`rememberForRequest` / `forgetForRequest`, `@rocketflare/kit-sdk/db`), keyed
-  `<tenantId>:<unitId>:…`.
+  `<tenantId>:<unitId>:…`. The unit autonomy limits chat and MCP apply are cached too
+  (`unitAutonomyLimits`; the limit writes forget them). Reads that do not depend on each other
+  start together and are judged in their gates' order (kit-core `db/internal/in-order.ts`): a chat
+  turn's caps, resolve, prompt and history, an agent step's prelude (three round trips before the
+  agent runs), an `/mcp` member's reads, `ctx.ai.structured`'s gates and a knowledge search's
+  configs and lexical leg; a test counts them with the test kit's `roundTrips`, never a clock.
 - **A unit's knowledge collection.** `documents.domain` (NOT NULL, default `core`) names the
   collection a document is in: `core` for the organisation's knowledge base (every upload), or a
   unit's id when the unit's own code ingested it with `ingestDocument(ctx, { domain: '<id>' })`
@@ -5501,7 +5506,10 @@ tool and connecting a client; `.claude/rules/kit/tools.md` is the checklist for 
   "Domain access and the kill switch"; `requesterUrls` empty — the client's model typed every
   argument), then the organisation's
   exposure: `read_only` (default — tools with no `sideEffects` and the read scope), `all`, or
-  `selected`. A write tool is listed to a read-only token and answers 403 `insufficient_scope`
+  `selected`. The list is built only for `tools/list` and `tools/call`: `initialize`, its
+  notifications, `ping` and `server/discover` resolve the caller and build none (the tools
+  capability is declared, never derived from the list); the unit autonomy limits are read with the
+  member for those two. A write tool is listed to a read-only token and answers 403 `insufficient_scope`
   naming `mcp:read mcp:write` (the step-up). An unexposed tool is "not found". Every result opens
   with a line saying it is data, not instructions, and is capped at 60 000 characters (a tool with
   an `outputSchema` whose answer is over the cap sends no `structuredContent` — it would carry the

@@ -7,10 +7,11 @@
  * Thin: every rule — the CASL actions, the raw id, the ownership read, the 503 before a row, the
  * 409 before a compaction job — is `services/ai/conversations.ts`'s. Only the stream is here.
  *
- * `POST /conversations/:id/messages` asks the service for the caller's own conversation, then
- * `prepareChatTurn` does everything else that can fail as a JSON envelope (resolve the client — a
- * 503 `ai_not_configured` arrives before any row exists — build the prompt, read the history,
- * persist the user turn), then `streamChatTurn` streams the answer in **AG-UI**
+ * `POST /conversations/:id/messages` hands `prepareChatTurn` the service's read of the caller's
+ * own conversation, unawaited, and it does everything else that can fail as a JSON envelope (the
+ * caps, resolve the client — a 503 `ai_not_configured` arrives before any row exists — build the
+ * prompt, read the history), its reads started together and judged in that order (the
+ * conversation's 403 and 404 first), then persists the user turn; then `streamChatTurn` streams the answer in **AG-UI**
  * (`services/ai/chat-turn.ts`, the one implementation the protocol endpoint `POST /api/agui/run`
  * also calls). Both take the Hono context — the stream's transport, database and flush are the
  * request's — so they stay where the stream is. Frames are spec AG-UI: `data: <json>` with no
@@ -97,7 +98,7 @@ chatRouter.post(
   validate('json', sendMessageRequestSchema),
   async c => {
     const { db, tenantId, auth } = withAuthAndDb(c)
-    const conversation = await conversationForTurnAs({ db, tenantId, auth }, c.req.param('id'))
+    const conversation = conversationForTurnAs({ db, tenantId, auth }, c.req.param('id'))
     const params = await prepareChatTurn(c, conversation, c.req.valid('json').content)
     return streamChatTurn(c, params)
   }

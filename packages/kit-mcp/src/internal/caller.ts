@@ -17,6 +17,7 @@
  *   it must not send the client round the authorization loop.
  */
 
+import { unitAutonomyLimits } from '@rocketflare/kit-ai/tool-loop/internal/surface-limits'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type { McpScope, McpSettings } from '@rocketflare/kit-contracts/mcp'
 import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
@@ -76,6 +77,11 @@ export interface ResolveMcpCallerInput {
   units: readonly CoreUnit[]
   contracts: KitContracts
   now?: Date
+  /**
+   * The message lists or calls tools (`tools/list`, `tools/call`): the organisation's unit limits
+   * are read with the member, so the tool list's read of them is free.
+   */
+  forTools?: boolean
 }
 
 export async function resolveMcpCaller(input: ResolveMcpCallerInput): Promise<McpCaller> {
@@ -97,6 +103,7 @@ export async function resolveMcpCaller(input: ResolveMcpCallerInput): Promise<Mc
     userId: grant.userId,
     tenantId: grant.tenantId,
     sessionId: `mcp:${grant.id}`,
+    ...(input.forTools && { autonomyLimits: true }),
   })
   if (!member) throw new McpChallengeError(resource, 'The access token is invalid or expired')
   const { auth, settings } = member
@@ -128,18 +135,34 @@ export async function resolveMcpMember(
     userId: string
     tenantId: string
     sessionId: string
+    /**
+     * Read the organisation's unit limits with the rest (`unitAutonomyLimits`, remembered for the
+     * invocation): the caller is about to build the tool list, which reads them.
+     */
+    autonomyLimits?: boolean
   }
 ): Promise<McpMember | null> {
-  const [row] = await db
-    .select({ user: users, role: tenantUsers.role, tenant: tenants })
-    .from(users)
-    .leftJoin(
-      tenantUsers,
-      and(eq(tenantUsers.userId, users.id), eq(tenantUsers.tenantId, input.tenantId))
-    )
-    .leftJoin(tenants, eq(tenants.id, input.tenantId))
-    .where(eq(users.id, input.userId))
-    .limit(1)
+  // Every read starts together: the member's row and what their access is built from. The row is
+  // judged first, so a blocked person, a non-member or a suspended organisation is refused exactly
+  // as before; the other reads are then simply not used.
+  const [[row], groups, flagRows, settings, domainGrants, domainSettings] = await Promise.all([
+    db
+      .select({ user: users, role: tenantUsers.role, tenant: tenants })
+      .from(users)
+      .leftJoin(
+        tenantUsers,
+        and(eq(tenantUsers.userId, users.id), eq(tenantUsers.tenantId, input.tenantId))
+      )
+      .leftJoin(tenants, eq(tenants.id, input.tenantId))
+      .where(eq(users.id, input.userId))
+      .limit(1),
+    listUserGroups(db, input.tenantId, input.userId),
+    listFeatureFlagRows(db, input.tenantId),
+    getMcpSettings(db, input.tenantId),
+    listUserDomainGrants(db, input.tenantId, input.userId),
+    listDomainSettings(db, input.tenantId),
+    input.autonomyLimits ? unitAutonomyLimits(db, input.tenantId) : undefined,
+  ])
   if (!row) return null
   if (row.user.blockedAt) throw new ForbiddenError('Account is blocked', ERROR_CODES.blocked)
   // A grant outlives the sign-in that made it: `ALLOWED_EMAIL_DOMAINS` holds at every call, and
@@ -166,13 +189,6 @@ export async function resolveMcpMember(
     )
   }
 
-  const [groups, flagRows, settings, domainGrants, domainSettings] = await Promise.all([
-    listUserGroups(db, input.tenantId, input.userId),
-    listFeatureFlagRows(db, input.tenantId),
-    getMcpSettings(db, input.tenantId),
-    listUserDomainGrants(db, input.tenantId, input.userId),
-    listDomainSettings(db, input.tenantId),
-  ])
   const tenant = { id: row.tenant.id, name: row.tenant.name, slug: row.tenant.slug }
   const auth = await tenantAuthContext(cfg, {
     units: input.units,

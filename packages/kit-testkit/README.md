@@ -205,6 +205,10 @@ imports a kit-internal module (the kit-only `test-imports` check holds it to tha
   forwardable email, the R2 bucket, the hub, the AI binding) for the platform conformance runners.
 - `fixtures/plugins`: `installedPlugins`, `installedPluginVersions` and `installedPluginTomlIssues`
   read what this checkout has installed.
+- `fixtures/statements`: `statementRecorder()` hands an opener an `instrument` and reads back
+  every statement the handle sent (`statements`, `statementsOn` counts a table's) and when each
+  started and settled (`timeline`); `roundTrips(timeline)` is how many the invocation waited for
+  one after another, so a test proves reads start together by a count, never a clock.
 - `fixtures/ui`: `sessionPermissions` packs a session's rules the way the server does,
   `resetKitUiState` clears the kit UI's stores between tests (the tab's build state included),
   `fakeRealtimeSocket` hands the realtime client a socket, and `markAppStale(serverBuild?)` /

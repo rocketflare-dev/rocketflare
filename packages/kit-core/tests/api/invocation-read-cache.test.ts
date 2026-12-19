@@ -52,7 +52,7 @@ import { configMiddleware } from '../../src/http/middleware/config'
 import { databaseMiddleware } from '../../src/http/middleware/database'
 import { errorHandler } from '../../src/http/middleware/error-handler'
 import { createRouter } from '../../src/http/router'
-import { applyIdentityEvent } from '../../src/identity/idp/internal/idp-tenancy'
+import { applyIdentityEvent, reconcileIdpClaims } from '../../src/identity/idp/internal/idp-tenancy'
 import type { JobContext } from '../../src/jobs/internal/consumer'
 import { processJobsBatch } from '../../src/jobs/internal/consumer'
 import { buildJobEnvelope } from '../../src/jobs/internal/producer'
@@ -301,6 +301,34 @@ describe('within one invocation', () => {
       return { outcome, before, after: (await tenantStatusOf(invocationDb, tenant.id))?.name }
     })
     expect(names).toEqual({ outcome: 'applied', before: tenant.name, after: 'Renamed by the IdP' })
+  })
+
+  it('the tenant name: a sign-in whose claims rename the org is seen (the IdP sync)', async () => {
+    const orgId = `org_${crypto.randomUUID()}`
+    const tenant = await createTestTenant(db, { externalOrgId: orgId })
+    const user = await createTestUser(db)
+    const names = await inInvocation(async invocationDb => {
+      const before = (await tenantStatusOf(invocationDb, tenant.id))?.name
+      const { tenantIds } = await reconcileIdpClaims(
+        invocationDb,
+        user,
+        {
+          orgs: [{ id: orgId, name: 'Renamed by the claims', role: 'member', appRole: 'member' }],
+          admit: true,
+          globalAdmin: false,
+          issuedAt: new Date(),
+        },
+        fakeLogger(),
+        kit,
+        config
+      )
+      return { tenantIds, before, after: (await tenantStatusOf(invocationDb, tenant.id))?.name }
+    })
+    expect(names).toEqual({
+      tenantIds: [tenant.id],
+      before: tenant.name,
+      after: 'Renamed by the claims',
+    })
   })
 
   it('the flags: an override the invocation sets is seen, and a platform flag save forgets all', async () => {

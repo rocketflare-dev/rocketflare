@@ -14,7 +14,8 @@
  * toward the latter · the span is a child of the active span, else a root of its own trace in the
  * tenant · `privacy: 'strict'` keeps the prompt and the answer out of the sinks and refuses
  * Workers AI · zero key is 503 `ai_not_configured` · a prompt that is not the unit's, a foreign
- * feature label, a unit turned off, another organisation's person are refused before any call.
+ * feature label, a unit turned off, another organisation's person are refused before any call ·
+ * the gates' reads start together: two round trips before the call (counted, not timed).
  */
 
 import { aiUsage, budgetOverrides, domainSettings, tenants } from '@kit-app/db/schema'
@@ -24,7 +25,7 @@ import { withActiveSpan } from '@rocketflare/kit-core/observability/internal/con
 import type { RecordedSpan } from '@rocketflare/kit-core/observability/internal/recorder'
 import { tracerFor } from '@rocketflare/kit-core/observability/internal/tracing'
 import { personActor } from '@rocketflare/kit-core/permissions/internal/actor'
-import { AiError, type AiErrorCode, isRetryableAiError } from '@rocketflare/kit-sdk/ai'
+import { AiError, type AiErrorCode, isRetryableAiError, unitAi } from '@rocketflare/kit-sdk/ai'
 import { eventCtx } from '@rocketflare/kit-sdk/emit'
 import {
   FakeChatClient,
@@ -460,5 +461,48 @@ describe('ctx.ai.structured with images', () => {
     ).rejects.toMatchObject({ statusCode: 400, details: [{ code: 'url' }] })
     expect(calls).toHaveLength(0)
     expect(await usageOf(s.tenant.id)).toHaveLength(0)
+  })
+})
+
+describe('ctx.ai.structured: its reads before the call', () => {
+  it('starts every gate’s read together, judged in order after (counted, not timed)', async () => {
+    const s = await setup()
+    scriptPlatformChat(s.env, answers('ham'))
+    const { loadConfig } = await import('@kit-app/config')
+    const { registeredSchema } = await import('@kit-app/db/registered-schema')
+    const { cloudflareDatabase } = await import('@rocketflare/kit-platform-cloudflare/database')
+    const { roundTrips, statementRecorder } = await import(
+      '@rocketflare/kit-testkit/fixtures/statements'
+    )
+    const { instrument, timeline } = statementRecorder()
+    const handle = cloudflareDatabase(s.env, loadConfig(s.env), registeredSchema, { instrument })
+    try {
+      // The route's call (`unitAi`, what `requestCtx(c).ai` is), on the recorded client.
+      const job = makeJobCtx({ db, env: s.env, unit: UNIT })
+      const { structured } = unitAi(
+        {
+          db: handle.db as typeof db,
+          config: job.config,
+          platform: job.platform,
+          units: job.units,
+          tracer: s.tracer,
+          actor: personActor('session', {
+            userId: s.user.id,
+            tenantId: s.tenant.id,
+            role: 'member',
+            groupIds: [],
+          }),
+          unitId: UNIT,
+        },
+        s.tenant.id
+      )
+      await expect(structured(call())).resolves.toEqual({ label: 'ham' })
+    } finally {
+      await handle.close()
+    }
+    const firstWrite = timeline.findIndex(t => /^(insert|update|delete)/i.test(t.text))
+    // The organisation, the unit's settings, its cap, the model; then the prompt (it shows the
+    // organisation's name).
+    expect(roundTrips(timeline.slice(0, firstWrite))).toBe(2)
   })
 })

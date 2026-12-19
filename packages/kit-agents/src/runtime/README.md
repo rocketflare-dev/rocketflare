@@ -85,6 +85,12 @@ fact about Workflows in the adapter.
   children's (`AgentDirectory<AnyAgentDefinition>`) and the platform from `runAgentRun`'s deps: its
   nudges, its hosted models (`ctx.platform` for the agent and its tools), the engine `ctx.spawn` and
   a version `rerun` start on, and the version id `checkRunVersion` records.
+- `executeRun` reads the run's row, then its gates together (the event sequence, the tenant, the
+  unit, the cancel poll), then, once they pass, the rest of its prelude together with the version
+  check (the model, the requester, the asks, the budget chain, the run tree's spend, the autonomy
+  limit; `startRunReads`), each judged in the order below: three round trips before the agent runs
+  (`tests/api/agent-run-invocation-cache.test.ts` counts them), and a suspended organisation's or
+  a turned-off unit's run resolves no model.
 - `executeRun` settles a run of a suspended tenant `cancelled` (`reason: 'tenant_suspended'`)
   before any model call.
 - **No chat provider is not a failure:** `resolveChat`'s `AiNotConfiguredError` is caught and

@@ -29,6 +29,7 @@
  * (`knowledge.embeddings`, `knowledge.rerank`), written alongside the passage lookup or through
  * the caller's `defer`, never able to fail the search.
  */
+
 import type {
   SearchFilters,
   SearchHit,
@@ -37,6 +38,7 @@ import type {
 } from '@rocketflare/kit-contracts/ai/embeddings'
 import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/kit-contracts/ai/usage'
 import { type KitDatabase, rows } from '@rocketflare/kit-core/db/client'
+import { started } from '@rocketflare/kit-core/db/internal/in-order'
 import { traceEmbed, traceStep } from '@rocketflare/kit-core/observability/internal/context'
 import { rerankOutcomeAttributes } from '@rocketflare/kit-core/observability/internal/genai-attributes'
 import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access'
@@ -309,7 +311,9 @@ async function rerankFused(
   access: AccessScope,
   request: SearchChunksRequest,
   fused: FusedItem<Candidate>[],
-  usage: KnowledgeUsageInput[]
+  usage: KnowledgeUsageInput[],
+  /** The reranker's resolution, when the search started it with its other reads. */
+  reranking?: Promise<ResolvedRerank | null>
 ): Promise<{
   ordered: FusedItem<Candidate>[]
   scores: Map<FusedItem<Candidate>, number>
@@ -324,7 +328,7 @@ async function rerankFused(
   }
   let reranker: ResolvedRerank | null
   try {
-    reranker = await resolveRerank(db, cfg, platform, access.tenantId)
+    reranker = await (reranking ?? resolveRerank(db, cfg, platform, access.tenantId))
   } catch {
     // A row that cannot build a client (no key, a bad URL) must not cost the reader the search.
     return { ordered: fused, scores, outcome: { applied: false, reason: 'error' } }
@@ -443,6 +447,50 @@ async function runSearch(
       )
     : undefined
 
+  const select = {
+    id: chunks.id,
+    documentId: chunks.documentId,
+    title: documents.title,
+    text: chunks.text,
+    seq: chunks.seq,
+    headingPath: chunks.headingPath,
+    page: chunks.page,
+    source: documents.source,
+    externalId: documents.externalId,
+    tenantId: chunks.tenantId,
+  }
+  // What needs no query vector starts now, alongside the embedding call: the reranker's config,
+  // whether the query has lexical terms, and the lexical leg itself. Each is `started`, so a
+  // search that ends early leaves no rejection unhandled.
+  const reranking =
+    request.rerank === false ? undefined : started(resolveRerank(db, cfg, platform, tenantId))
+  const terms = anyTermTsquery(request.query)
+  const lexicalScope = searchPlatform
+    ? searchTenant
+      ? or(and(eq(chunks.tenantId, tenantId), scope), platformScope)
+      : platformScope
+    : scope
+  const hasTermsRead = started(lexicalHasTerms(db, terms))
+  const lexicalRead = started(
+    terms
+      ? db
+          .select(select)
+          .from(chunks)
+          .innerJoin(documents, eq(documents.id, chunks.documentId))
+          .where(
+            and(
+              lexicalScope,
+              sql`${chunks.searchVector} @@ to_tsquery(${SEARCH_TEXT_CONFIG}, ${terms})`
+            )
+          )
+          .orderBy(
+            sql`ts_rank_cd(${chunks.searchVector}, to_tsquery(${SEARCH_TEXT_CONFIG}, ${terms})) DESC`,
+            chunks.id
+          )
+          .limit(pool)
+      : Promise.resolve([] as Candidate[])
+  )
+
   // The tenant query vector: the tenant's embedder, exactly as before.
   let tenantVector: QueryVector | null = null
   let semantic: KnowledgeChunkSearch['semantic'] = 'used'
@@ -462,7 +510,7 @@ async function runSearch(
         return {
           hits: [],
           semantic,
-          lexical: (await lexicalHasTerms(db, anyTermTsquery(request.query))) ? 'used' : 'no_terms',
+          lexical: (await hasTermsRead) ? 'used' : 'no_terms',
           rerank: notReranked,
         }
       }
@@ -485,18 +533,6 @@ async function runSearch(
   }
   request.signal?.throwIfAborted()
 
-  const select = {
-    id: chunks.id,
-    documentId: chunks.documentId,
-    title: documents.title,
-    text: chunks.text,
-    seq: chunks.seq,
-    headingPath: chunks.headingPath,
-    page: chunks.page,
-    source: documents.source,
-    externalId: documents.externalId,
-    tenantId: chunks.tenantId,
-  }
   // The tenant predicate is spelled out here rather than only in `scope`, so this closure reads as
   // tenant-scoped on its own — which is what `packages/kit-testkit/checks/config/unscoped-allowlist.test.ts` checks. Only
   // the chunks THIS query vector's model embedded: another model's vectors are noise.
@@ -561,37 +597,11 @@ async function runSearch(
         ...(platformVector ? [platformDenseQuery(platformVector)] : []),
       ]
 
-  const terms = anyTermTsquery(request.query)
-  const lexicalScope = searchPlatform
-    ? searchTenant
-      ? or(and(eq(chunks.tenantId, tenantId), scope), platformScope)
-      : platformScope
-    : scope
-  const [hasTerms, lexical, ...dense] = await Promise.all([
-    lexicalHasTerms(db, terms),
-    terms
-      ? db
-          .select(select)
-          .from(chunks)
-          .innerJoin(documents, eq(documents.id, chunks.documentId))
-          .where(
-            and(
-              lexicalScope,
-              sql`${chunks.searchVector} @@ to_tsquery(${SEARCH_TEXT_CONFIG}, ${terms})`
-            )
-          )
-          .orderBy(
-            sql`ts_rank_cd(${chunks.searchVector}, to_tsquery(${SEARCH_TEXT_CONFIG}, ${terms})) DESC`,
-            chunks.id
-          )
-          .limit(pool)
-      : Promise.resolve([] as Candidate[]),
-    ...denseLegs,
-  ])
+  const [hasTerms, lexical, ...dense] = await Promise.all([hasTermsRead, lexicalRead, ...denseLegs])
   request.signal?.throwIfAborted()
 
   const fusedAll = fuseDenseLegs<Candidate>(dense, lexical, c => c.id)
-  const reranked = await rerankFused(db, cfg, platform, access, request, fusedAll, usage)
+  const reranked = await rerankFused(db, cfg, platform, access, request, fusedAll, usage, reranking)
   request.signal?.throwIfAborted()
   const fused = reranked.ordered.slice(0, limit)
   const [located] = await Promise.all([

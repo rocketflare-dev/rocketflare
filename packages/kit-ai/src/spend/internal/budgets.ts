@@ -79,7 +79,8 @@ export class BudgetExceededError extends ApiError {
 /**
  * Before a kit chat turn: the tenant's chat spend today against `CHAT_TENANT_DAILY_COST_USD`, then
  * this person's against `CHAT_USER_DAILY_COST_USD`. 429 `ai_budget_exceeded`, scope `chat` /
- * `chat_user`. Neither set → no read at all.
+ * `chat_user`. Neither set → no read at all. Both reads start together and are judged in that
+ * order, so the organisation's cap is the refusal when both are reached.
  */
 export async function assertChatBudget(
   db: AiSpendDatabase,
@@ -88,13 +89,13 @@ export async function assertChatBudget(
   userId: string
 ): Promise<void> {
   const tenantMax = microcentsOf(cfg.CHAT_TENANT_DAILY_COST_USD)
-  if (tenantMax !== undefined) {
-    const spent = await chatSpendToday(db, tenantId)
-    if (spent >= tenantMax) throw new BudgetExceededError('chat', CORE_UNIT_ID, spent, tenantMax)
-  }
   const userMax = microcentsOf(cfg.CHAT_USER_DAILY_COST_USD)
-  if (userMax !== undefined) {
-    const spent = await chatSpendToday(db, tenantId, userId)
-    if (spent >= userMax) throw new BudgetExceededError('chat_user', userId, spent, userMax)
-  }
+  const [tenantSpent, userSpent] = await Promise.all([
+    tenantMax === undefined ? undefined : chatSpendToday(db, tenantId),
+    userMax === undefined ? undefined : chatSpendToday(db, tenantId, userId),
+  ])
+  if (tenantMax !== undefined && tenantSpent !== undefined && tenantSpent >= tenantMax)
+    throw new BudgetExceededError('chat', CORE_UNIT_ID, tenantSpent, tenantMax)
+  if (userMax !== undefined && userSpent !== undefined && userSpent >= userMax)
+    throw new BudgetExceededError('chat_user', userId, userSpent, userMax)
 }

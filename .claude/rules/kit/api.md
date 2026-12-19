@@ -219,7 +219,10 @@ Response is returned, and there is no `defer` after it. **Never `streamSSE`.**
   invocation cache"; `org/internal/tenant-status.ts` is the shape).
 - **Reads that do not depend on each other start together** (`Promise.all`), above all before a
   model call, in a step's prelude and in middleware, and are judged in their gates' order after
-  (`enqueueRun` in kit-agents' `runs/internal/runs.ts`).
+  (`enqueueRun` in kit-agents' `runs/internal/runs.ts`). A gate that throws its own refusal goes
+  through kit-core's `inOrder` (the first rejection in list order wins) and a read
+  awaited later, or never, through `started` (`db/internal/in-order.ts`). Prove it with the test
+  kit's `roundTrips` (`fixtures/statements`), never a timing.
 - **No query per row in a loop**: group the ids and read each table once with `IN (…)`.
 
 ## Realtime, AI, services and config

@@ -82,6 +82,7 @@ import {
   CHAT_MAX_TOOL_TURNS,
   type TokenUsage,
 } from '@rocketflare/kit-contracts/ai/chat'
+import { inOrder, started } from '@rocketflare/kit-core/db/internal/in-order'
 import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
 import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
 import { streamDatabase, withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
@@ -243,20 +244,22 @@ export async function streamChat(c: AppContext, options: StreamChatOptions): Pro
   // Function-scope import for the same cycle as `@rocketflare/kit-ai/prompts/internal/registry`
   // above (it reads the registry).
   const { assertDomainSpend } = await import('@rocketflare/kit-agents/budgets/budgets')
-  await assertDomainSpend(db, units, tenantId, pluginId)
-
-  // 503 `ai_not_configured` lands here, as an envelope.
-  const resolved = await resolveChat(db, cfg, platformOf(c), tenantId, {
-    promptKey: options.promptKey,
-    // The unit's own daily cap counts priced rows only: an unpriced model it pays for is refused.
-    costCapped: declaresDailyCap(units, pluginId),
-  })
-  const prompt = await resolvePrompt(db, units, tenantId, options.promptKey as RegistryPromptKey, {
-    appName: cfg.APP_NAME,
-    tenantName: auth.tenant?.name ?? '',
-    userName: user.name,
-    ...options.variables,
-  })
+  // The cap, the resolve (503 `ai_not_configured` lands here, as an envelope) and the prompt start
+  // together and are judged in that order: the 429 before the 503.
+  const [, resolved, prompt] = await inOrder([
+    assertDomainSpend(db, units, tenantId, pluginId),
+    resolveChat(db, cfg, platformOf(c), tenantId, {
+      promptKey: options.promptKey,
+      // The unit's own daily cap counts priced rows only: an unpriced model it pays for is refused.
+      costCapped: declaresDailyCap(units, pluginId),
+    }),
+    resolvePrompt(db, units, tenantId, options.promptKey as RegistryPromptKey, {
+      appName: cfg.APP_NAME,
+      tenantName: auth.tenant?.name ?? '',
+      userName: user.name,
+      ...options.variables,
+    }),
+  ])
   const system = options.system ? { stable: prompt, volatile: options.system } : prompt
   const { kept, dropped } = trimHistory(options.history ?? [], cfg.CHAT_HISTORY_MAX_CHARS)
   const notices: KitNoticeCode[] = dropped > 0 ? ['history_truncated'] : []
@@ -308,6 +311,8 @@ export async function streamChat(c: AppContext, options: StreamChatOptions): Pro
 
     try {
       await write({ type: AguiEventType.RUN_STARTED, threadId, runId })
+      // The unit's limits are read alongside its tools (one read, used only when a tool acts).
+      const limits = options.tools ? started(unitAutonomyLimits(sdb, tenantId)) : null
       const built = options.tools
         ? await options.tools({
             ...toolCtx({
@@ -328,7 +333,12 @@ export async function streamChat(c: AppContext, options: StreamChatOptions): Pro
       // this unit refuses its write and egress tools, and a set holding the trifecta refuses its
       // unanswered egress tools. Both keep the tool listed, answering why it did not run.
       const limited = built.some(tool => tool.handler && acts(tool))
-        ? limitSurfaceTools(built, () => pluginId, await unitAutonomyLimits(sdb, tenantId), 'chat')
+        ? limitSurfaceTools(
+            built,
+            () => pluginId,
+            await (limits ?? unitAutonomyLimits(sdb, tenantId)),
+            'chat'
+          )
         : built
       const tools = refuseChatTrifecta(limited, logger)
 

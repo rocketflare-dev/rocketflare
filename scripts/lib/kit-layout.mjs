@@ -453,6 +453,8 @@ export const LAYOUT = Object.freeze({
         'the SQL supplement declaration, public: every unit declares its own with it and the migrator reads them from the composed schema',
       'db/internal/request-memo.ts':
         "facts remembered for one request on its own database client (#462), kit-internal: the database middleware begins it, the kill switch reads through it, and kit-sdk's `db` publishes remember and forget",
+      'db/internal/in-order.ts':
+        "reads started together and judged in their gates' order, kit-internal: the chat turn, the agent step, MCP and `ctx.ai.structured` start their independent reads with it",
       'org/internal/tenant-status.ts':
         "an organisation's status and name read once per invocation through the invocation memo, kit-internal: the job consumer, the agent runs and the member grant read it",
       'http/middleware/response-headers.ts':
