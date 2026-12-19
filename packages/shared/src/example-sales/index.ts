@@ -222,7 +222,7 @@ export const exampleSalesShared = {
     [EXAMPLE_SALES_FLAG]: {
       label: 'Sales (example domain)',
       description:
-        'The example sales domain: a pipeline of leads, assignment that asks HR who is on leave, and a ' +
+        'The example sales domain: leads, assignment that asks HR who is on leave, and a ' +
         'lead-qualify agent. Gates its nav item, page, /api/example-sales mount, tool and agent. ' +
         'Safe to delete.',
       defaultState: 'off',

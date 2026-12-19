@@ -21,7 +21,7 @@ interface DemoLead {
   stage: LeadStage
   score?: number
   /** Which member owns it: an index into the organisation's members (the owner first), or none. */
-  owner?: number
+  ownerIndex?: number
   ageDays: number
 }
 
@@ -32,7 +32,7 @@ const DEMO_LEADS: readonly DemoLead[] = [
     company: 'Northwind Freight',
     notes: 'Asked for a quote on cold-chain storage for the spring season.',
     stage: 'new',
-    owner: 0,
+    ownerIndex: 0,
     ageDays: 1,
   },
   {
@@ -41,7 +41,7 @@ const DEMO_LEADS: readonly DemoLead[] = [
     company: 'Harbour Logistics',
     notes: '',
     stage: 'new',
-    owner: 0,
+    ownerIndex: 0,
     ageDays: 2,
   },
   {
@@ -58,7 +58,7 @@ const DEMO_LEADS: readonly DemoLead[] = [
     company: 'Alder & Finch',
     notes: 'Met at the trade fair; wants a call after the board meeting on Thursday.',
     stage: 'contacted',
-    owner: 1,
+    ownerIndex: 1,
     ageDays: 6,
   },
   {
@@ -67,7 +67,7 @@ const DEMO_LEADS: readonly DemoLead[] = [
     company: 'Quarry Lane Bakeries',
     notes: 'Three sites, looking to replace their delivery scheduling.',
     stage: 'contacted',
-    owner: 2,
+    ownerIndex: 2,
     ageDays: 8,
   },
   {
@@ -85,7 +85,7 @@ const DEMO_LEADS: readonly DemoLead[] = [
     notes: 'Budget approved for Q2; needs a demo for their operations lead.',
     stage: 'qualified',
     score: 90,
-    owner: 1,
+    ownerIndex: 1,
     ageDays: 14,
   },
   {
@@ -95,7 +95,7 @@ const DEMO_LEADS: readonly DemoLead[] = [
     notes: 'Small team, quick decision. Interested in the annual plan.',
     stage: 'qualified',
     score: 90,
-    owner: 0,
+    ownerIndex: 0,
     ageDays: 16,
   },
   {
@@ -105,7 +105,7 @@ const DEMO_LEADS: readonly DemoLead[] = [
     notes: 'Proposal sent on the 4th; procurement asked for a revised payment schedule.',
     stage: 'proposal',
     score: 90,
-    owner: 2,
+    ownerIndex: 2,
     ageDays: 24,
   },
   {
@@ -115,7 +115,7 @@ const DEMO_LEADS: readonly DemoLead[] = [
     notes: 'Proposal for twelve branches, waiting on their finance director.',
     stage: 'proposal',
     score: 90,
-    owner: 1,
+    ownerIndex: 1,
     ageDays: 27,
   },
   {
@@ -125,7 +125,7 @@ const DEMO_LEADS: readonly DemoLead[] = [
     notes: 'Signed the two-year agreement. Onboarding starts next month.',
     stage: 'won',
     score: 90,
-    owner: 0,
+    ownerIndex: 0,
     ageDays: 40,
   },
   {
@@ -135,7 +135,7 @@ const DEMO_LEADS: readonly DemoLead[] = [
     notes: 'Went with an in-house build.',
     stage: 'lost',
     score: 60,
-    owner: 2,
+    ownerIndex: 2,
     ageDays: 35,
   },
 ]
@@ -165,7 +165,9 @@ export async function seedDemo(ctx: SeedCtx): Promise<void> {
         stage: lead.stage,
         score: lead.score ?? null,
         ownerUserId:
-          lead.owner === undefined ? null : (members[lead.owner % members.length] ?? null),
+          lead.ownerIndex === undefined
+            ? null
+            : (members[lead.ownerIndex % members.length] ?? null),
         createdAt: new Date(now - lead.ageDays * DAY),
         updatedAt: new Date(now - lead.ageDays * DAY),
       }))
