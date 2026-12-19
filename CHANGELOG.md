@@ -7,6 +7,11 @@ copy of the kit forward without recreating anything its owner deleted.
 If you are running a copy: `pnpm kit:upgrade` tells you which of these you are missing. The 0.x
 notes are on the [`0.52` branch](https://github.com/rocketflare-dev/rocketflare/tree/0.52/docs/upgrades).
 
+## 1.10.0 — 2026-12-19
+
+Fewer database round trips and faster pages: the facts every invocation reads about its organisation (status, unit settings, feature flags, the AI resolution) are read once per invocation, and the hot paths (a chat turn, an agent step, an `/mcp` message, `ctx.ai.structured`, knowledge search and facts, a run's start) start their independent reads together and judge them in the old order (#462). A deep link loads its page's code alongside the session, a nav link on hover, and a Home card, header item or unit route may give its code as `load: () => import(...)` so it never waits behind another chunk (#461). `example-sales` became a complete pipeline (a board, a funnel, a lead page with edit, delete and a live qualify run, through the new `@rocketflare/kit-sdk/ui-runs`), a nav group's `action` is drawn as a quiet row, and the start-up bundle ceilings become a generous tripwire. Fixes from upgrading apps to 1.9.0 ride along.
+[Porting note](docs/upgrades/1.10.0.md).
+
 ## 1.9.0 — 2026-12-17
 
 Upgrades get quieter: a step a clean merge already made no longer shows as to do, and an app with its own shell can import the update bar from kit-sdk. A batch of small fixes from the issue review: `pnpm cli` keeps the CLI's exit code, the Query devtools are opt-in, a managed membership no longer names an identity provider, an app's own gated routes pass the route kit check (`routeFeatures`), and the rename leaves `docs/design/` and ADAPTING.md's own instructions alone.
