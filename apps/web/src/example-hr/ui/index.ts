@@ -3,7 +3,7 @@
  * `apps/web/src/app-ui.ts`. Like a plugin's UI entry it ships in the main bundle, so it imports
  * only the wiring half of the UI kit and its page arrives as `load: () => import(...)`.
  *
- * It also shows three nav seams as data: a section heading over both example domains' groups, a
+ * It also shows three nav seams as data: a section heading ("HR") over its group, a
  * live count on its own item (`navBadges`: the kit fetches it, the leave nudge refreshes it), and
  * a link in the account menu (`userMenu`).
  */
@@ -30,7 +30,7 @@ export const exampleHrUi = defineDomainUi({
   ],
   nav: [
     {
-      section: 'Examples',
+      section: 'HR',
       items: [
         {
           to: '/example-hr',

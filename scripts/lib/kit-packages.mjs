@@ -1248,6 +1248,7 @@ const SDK_ENTRIES = Object.freeze([
   'secrets',
   'types',
   'ui-kit',
+  'ui-runs',
   'units',
   'upload-targets',
   'uploads',

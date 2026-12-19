@@ -65,7 +65,7 @@ export const leadFollowUpAgent: PluginAgent<Input, LeadFollowUpOutput> = {
       await tool.handler(tool.schema.parse({ leadId: ctx.input.leadId }))
     ) as { lead: Lead | null }
     if (!lead) throw new Error('lead not found')
-    const nextStep = lead.status === 'qualified' ? ('call' as const) : ('nurture' as const)
+    const nextStep = lead.stage === 'qualified' ? ('call' as const) : ('nurture' as const)
     if (nextStep === 'call') {
       // A person confirms before anyone is asked to call: the run parks here (and survives a
       // deploy or a lost instance) until they answer. A decline cancels the run.

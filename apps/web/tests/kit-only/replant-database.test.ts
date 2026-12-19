@@ -549,10 +549,11 @@ describe.skipIf(OTHER_PLUGINS)("drizzle-kit over a replanted app's migrations", 
     const { text, removed } = removeSupersededDrops(sql)
     expect(removed).toHaveLength(1)
     expect(destructiveStatements(text)).toEqual([])
-    // What is left is 1.0's own migrations after 0.x's last (0046), statement for statement.
+    // What is left is 1.0's own migrations after 0.x's last (0046), statement for statement:
+    // their schema statements, since drizzle-kit writes no data change (an `UPDATE` backfill).
     const kit = KIT_MIGRATION_FILES.flatMap(f =>
       splitStatements(fs.readFileSync(path.join(MIGRATIONS, f), 'utf8')).map(s => s.text)
-    )
+    ).filter(s => !/^(UPDATE|INSERT|DELETE)\b/i.test(s))
     expect(kit.length).toBeGreaterThan(0)
     expect(
       splitStatements(text)

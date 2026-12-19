@@ -1,5 +1,6 @@
 /**
- * A nav with no children renders exactly the markup it rendered before items could have any:
+ * A nav with no children renders exactly the markup it rendered before items could have any (a
+ * group's action since drawn as a quiet row, like an item):
  * the file was written by the SideNav of the release before nested and drill children. It renders
  * a fixture brand of its own, so the markup is the same in every app whatever its brand.
  */

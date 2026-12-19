@@ -66,6 +66,7 @@ one. The modules:
 | `schema-symbols.ts` | the build-time symbols a table file needs at module scope (`tenantRef`, `timestamps`, `tenantIsolation`, `membershipIsolation`, and the kit tables a foreign key points at: `tenants`, `users`, `tenantUsers`, the group tables, `activityEvents`, `files`, `agentRuns`, `documents`): one of the two things that cannot be injected |
 | `ui-wiring.ts` | the wiring half of the plugin UI kit (`NavItem`, `NavGroup`, `NavGuard`, `TabConfig`, `QuickLink`, `AgentForm` / `AgentFormProps` for a unit's `agentForms`, `useNavGuard`, `featureGuard`, `defineDomainUi`): the only kit module a unit's UI entry imports, because that file ships in the main bundle |
 | `ui-kit.ts` | the components half of the plugin UI kit (the shared blocks, `showToast`…), for a unit's pages only |
+| `ui-runs.ts` | the run half of the plugin UI kit (`useAgentRun`, `useLiveRun`, `RunTimeline`, `RunStatusBadge`): one agent run shown live on a unit's page, apart from `ui-kit` because the timeline carries the markdown renderer |
 | `registry.test-d.ts` | the type registrations this package's own typecheck compiles against, in place of an app's `apps/web/src/env.ts`. Test-only |
 
 ## Public, kit-internal and private

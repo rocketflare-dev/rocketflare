@@ -267,6 +267,36 @@ describe('SideNav with the richer model', () => {
     }
   })
 
+  it('draws an action as a quiet row like the items, first in its group, never a filled button', () => {
+    stubFetch({ '/api/health': { status: 'ok', version: 'dev', env: 'development' } })
+    renderWithProviders(<SideNav />, { kitUi: kitUi(), session: makeSession() })
+    const board = screen.getByRole('link', { name: 'Board' })
+    for (const action of [
+      screen.getByRole('link', { name: 'New project' }),
+      screen.getByRole('button', { name: 'Open the launcher' }),
+    ]) {
+      expect(action).toHaveClass('nav-item', 'pointer-coarse:min-h-11')
+      expect(action.className).not.toMatch(/\bbtn\b/)
+      expect(action).toHaveAttribute('data-active', 'false')
+      expect(action).not.toHaveAttribute('aria-current')
+      // The same size as an item: the same padding and the same icon.
+      expect(action.className).toContain('px-2.5 py-2')
+      expect(action.querySelector('svg')).toHaveClass('w-[18px]', 'h-[18px]')
+    }
+    expect(board.className).toContain('px-2.5 py-2')
+    const tools = within(screen.getByRole('group', { name: 'Tools' }))
+    expect(tools.getAllByRole('button')[0]).toHaveTextContent('Open the launcher')
+  })
+
+  it('collapsed, names an event action by its label on the icon', () => {
+    localStorage.setItem('sideNavCollapsed', 'true')
+    stubFetch({ '/api/health': { status: 'ok', version: 'dev', env: 'development' } })
+    renderWithProviders(<SideNav />, { kitUi: kitUi(), session: makeSession() })
+    const launcher = screen.getByRole('button', { name: 'Open the launcher' })
+    expect(launcher).toHaveAttribute('title', 'Open the launcher')
+    expect(launcher).not.toHaveTextContent('Open the launcher')
+  })
+
   it('collapsed, hides the headings and names the action and the rows by label', async () => {
     localStorage.setItem('sideNavCollapsed', 'true')
     stubFetch({

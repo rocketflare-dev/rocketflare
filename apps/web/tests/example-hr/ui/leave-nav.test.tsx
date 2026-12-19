@@ -43,8 +43,8 @@ describe("example-hr's nav item", () => {
     const nav = screen.getByRole('navigation', { name: 'Main' })
     const follows = (a: Node, b: Node) =>
       Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_PRECEDING)
-    const section = within(nav).getByRole('heading', { name: 'Examples' })
-    expect(follows(item as Node, section), 'Leave under its Examples heading').toBe(true)
+    const section = within(nav).getByRole('heading', { name: 'HR' })
+    expect(follows(item as Node, section), 'Leave under its HR heading').toBe(true)
     const links = within(nav).getAllByRole('link')
     expect(links.indexOf(item as HTMLElement), 'Leave is not the first item').toBeGreaterThan(0)
     const organisation = within(nav).queryByRole('group', { name: 'Organisation' })
@@ -69,7 +69,7 @@ describe("example-hr's nav item", () => {
 })
 
 describe("example-hr's nav seams", () => {
-  it('puts the Examples heading over the group and a live count of pending requests on Leave', async () => {
+  it('puts the HR heading over the group and a live count of pending requests on Leave', async () => {
     stubFetch({
       '/api/example-hr/leave-requests': (_init: RequestInit | undefined, url: URL) => {
         expect(url.searchParams.get('status')).toBe('pending')
@@ -80,7 +80,7 @@ describe("example-hr's nav seams", () => {
       session: makeSession({ features: [EXAMPLE_HR_FLAG] }),
     })
     const nav = await screen.findByRole('navigation', { name: 'Main' })
-    expect(within(nav).getByRole('heading', { name: 'Examples' })).toBeInTheDocument()
+    expect(within(nav).getByRole('heading', { name: 'HR' })).toBeInTheDocument()
     expect(await within(nav).findByRole('link', { name: /^Leave.*2 items/ })).toBeInTheDocument()
   })
 })

@@ -9,6 +9,7 @@ import { formatPagination, renderTable, requireClient } from '@rocketflare/kit-c
 import {
   EXAMPLE_SALES_ID,
   exampleSalesShared,
+  LEAD_STAGE_LABELS,
   leadListResponseSchema,
 } from '@rocketflare/shared/example-sales/index'
 
@@ -26,7 +27,8 @@ export async function runLeadsList(ctx: CommandContext, options: LeadListOptions
     renderTable(data.items, [
       { header: 'Lead', value: l => l.name },
       { header: 'Company', value: l => l.company },
-      { header: 'Status', value: l => l.status },
+      { header: 'Stage', value: l => LEAD_STAGE_LABELS[l.stage] },
+      { header: 'Owner', value: l => l.owner?.name ?? '' },
       { header: 'Score', value: l => (l.score === null ? '' : String(l.score)) },
     ])
   )

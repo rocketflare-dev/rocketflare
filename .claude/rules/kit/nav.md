@@ -29,7 +29,10 @@ a domain or plugin declares `nav` on its UI half (`defineDomainUi`, `withPages`)
   app's nav does not hold the item, `before` (or "Organisation") applies as without `after`.
 - A unit adds groups only. It never puts children on another unit's item or the app's.
 - A group may carry a `section` heading, an `action` (a `to`, or a window `event` named
-  `<unit id>:<name>`) and `rows` from data.
+  `<unit id>:<name>`; drawn first in the group as a quiet row like its items, never a filled
+  button) and `rows` from data: a short list a person returns to (pinned or recent records), cut at
+  `max` with a `more` link, never a whole table. Rows carry no heading of their own: give them a
+  group whose `label` says what the list is ("Pinned projects").
 - One item is active at a time: the visible one with the longest matching path, so a parent
   lights only where no deeper entry covers the page. `activeOn` widens an item's paths and
   `notActiveOn` narrows them.

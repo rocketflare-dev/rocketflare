@@ -189,6 +189,8 @@ interface EntryOptions {
   current?: boolean
   /** Opens a level or a list: kept at the touch-size minimum. */
   opens?: boolean
+  /** Kept at the touch-size minimum without opening anything (a group's action). */
+  touch?: boolean
   expanded?: boolean
   controls?: string
   /** Names the entry for focus when a back press returns to its level. */
@@ -339,42 +341,19 @@ export default function SideNav({ items, footer, forceCollapsed }: SideNavProps)
   const step = drill.steps.at(-1)
   const title = step ? stepTitle(step, levels[levels.length - 2] ?? visible, groupRows) : undefined
 
-  const renderAction = (action: NavGroupAction) => {
-    const Icon = action.icon
-    const className = `btn btn-primary btn-sm w-full ${isCollapsed ? 'btn-square' : 'justify-start gap-2'}`
-    const content = (
-      <>
-        <Icon className="w-4 h-4" />
-        {!isCollapsed && <span>{action.label}</span>}
-      </>
+  // A group's action is a row like any item (same size, colour and hover), first in its group:
+  // a filled button there outweighed the page's own primary action. Never drawn as the selection.
+  const renderAction = (action: NavGroupAction) =>
+    renderEntry(
+      { to: action.to ?? '', label: action.label, icon: action.icon },
+      {
+        key: `action:${action.label}`,
+        to: action.to,
+        onClick: action.to !== undefined ? closeMobileDrawer : () => dispatchNavEvent(action.event),
+        active: false,
+        touch: true,
+      }
     )
-    const name = isCollapsed ? action.label : undefined
-    return (
-      <div className="pb-2">
-        {action.to !== undefined ? (
-          <Link
-            to={action.to}
-            onClick={closeMobileDrawer}
-            className={className}
-            title={name}
-            aria-label={name}
-          >
-            {content}
-          </Link>
-        ) : (
-          <button
-            type="button"
-            onClick={() => dispatchNavEvent(action.event)}
-            className={className}
-            title={name}
-            aria-label={name}
-          >
-            {content}
-          </button>
-        )}
-      </div>
-    )
-  }
 
   const renderGroup = (group: NavGroup) => {
     const rows = groupRows.get(group)
@@ -400,8 +379,8 @@ export default function SideNav({ items, footer, forceCollapsed }: SideNavProps)
                   {group.label}
                 </div>
               )}
-              {group.action && renderAction(group.action)}
               <div className="space-y-0.5">
+                {group.action && renderAction(group.action)}
                 {rows?.rows.map(renderRow)}
                 {source &&
                   rows?.loaded &&
@@ -492,7 +471,7 @@ export default function SideNav({ items, footer, forceCollapsed }: SideNavProps)
     const { active, current = active, opens = false, to } = options
     const className = `nav-item flex items-center gap-2.5 ${
       isCollapsed ? 'justify-center px-3 py-2.5' : 'px-2.5 py-2'
-    }${opens ? ' w-full min-w-0 pointer-coarse:min-h-11' : ''}`
+    }${opens ? ' w-full min-w-0 pointer-coarse:min-h-11' : options.touch ? ' pointer-coarse:min-h-11' : ''}`
     const content = (
       <>
         <span className="relative flex-shrink-0">

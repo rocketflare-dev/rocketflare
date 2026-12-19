@@ -59,6 +59,8 @@ export type {
 export { UnitSections } from '@rocketflare/kit-ui/components/plugins/UnitSections'
 export type {
   AccessPickerProps,
+  AvatarPerson,
+  AvatarStackProps,
   Breadcrumb,
   DocumentCardProps,
   DocumentLinkProps,
@@ -78,6 +80,8 @@ export {
   AccessBadge,
   AccessPicker,
   AlertModal,
+  Avatar,
+  AvatarStack,
   Breadcrumbs,
   ConfirmModal,
   DocumentCard,

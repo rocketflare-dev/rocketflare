@@ -86,7 +86,7 @@ describe('example-sales chat card', () => {
       id: '77777777-7777-4777-8777-777777777777',
       name: 'Ada',
       company: 'Acme',
-      status: 'new',
+      stage: 'new',
     }
     mount({
       [`/api/chat/conversations/${CONV}`]: { ...conversation, messages: [] },
@@ -100,7 +100,7 @@ describe('example-sales chat card', () => {
     await typeAndSend('Who is Ada?')
     expect(await screen.findByRole('link', { name: 'Ada' })).toHaveAttribute(
       'href',
-      `/example-sales?lead=${LEAD.id}`
+      `/example-sales/${LEAD.id}`
     )
     expect(screen.queryByText(/Ghost/)).not.toBeInTheDocument()
 

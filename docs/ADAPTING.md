@@ -224,7 +224,9 @@ What stays by hand:
   tests in `apps/web/tests/<id>/`, and one hand-written line in each of the five app lists
   (`apps/web/src/app.ts`, `app-ui.ts`, `app-schema.ts`, `packages/shared/src/app.ts`,
   `apps/cli/src/app.ts`). No manifest, no barrels, no `pnpm plugin`. `example-hr/` and
-  `example-sales/` are the worked examples, one depending on the other.
+  `example-sales/` are the worked examples, one depending on the other; `example-sales/` is the
+  fuller record workflow to copy (a board of stages, a record page with edit, delete, history and
+  an agent run watched live).
 - **A plugin is a reusable capability that works across domains and across apps** — sign-in,
   analytics, a CMS, a connector. It is a separate git repository copied in (never npm, exactly like
   the kit itself) through six barrels it is the only thing allowed to write a line into, importing

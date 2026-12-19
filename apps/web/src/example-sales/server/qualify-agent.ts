@@ -16,14 +16,18 @@
 
 import type { AgentCtx, PluginAgent } from '@rocketflare/kit-sdk/ai'
 import { agentCtx } from '@rocketflare/kit-sdk/ai'
+import { recordActivityAs } from '@rocketflare/kit-sdk/events'
 import { EXAMPLE_HR_AVAILABILITY_TOOL } from '@rocketflare/shared/example-hr/index'
 import {
   EXAMPLE_LEAD_QUALIFIED_EVENT,
+  EXAMPLE_LEAD_SUBJECT,
   EXAMPLE_QUALIFY_LEAD_AGENT,
   EXAMPLE_QUALIFY_LEAD_PROMPT,
   EXAMPLE_SALES_LEADS_ENTITY,
   EXAMPLE_SALES_LEADS_TOOL,
+  LEAD_ACTIVITY,
   type Lead,
+  type LeadStage,
   type QualifyLeadOutput,
   qualifyLeadInputSchema,
   qualifyLeadOutputSchema,
@@ -48,8 +52,18 @@ async function callTool(ctx: AgentCtx<Input>, name: string, input: unknown): Pro
   return JSON.parse(await tool.handler(tool.schema.parse(input)))
 }
 
-/** The rules: a company and some notes make a lead worth a call; an absent owner costs a little. */
-export function scoreOf(lead: Pick<Lead, 'company' | 'notes'>, ownerOnLeave: boolean) {
+/** The stages qualifying decides: a lead past them keeps its stage and only gets a new score. */
+const UNQUALIFIED: readonly LeadStage[] = ['new', 'contacted']
+
+/**
+ * The rules: a company and some notes make a lead worth a call; an absent owner costs a little.
+ * A lead still at `new` or `contacted` moves to `qualified` at 60 or more, else to `lost` (the
+ * reasons say why); one already further along keeps its stage.
+ */
+export function scoreOf(
+  lead: Pick<Lead, 'company' | 'notes' | 'stage'>,
+  ownerOnLeave: boolean
+): { score: number; stage: LeadStage; reasons: string[] } {
   const reasons: string[] = []
   let score = 30
   if (lead.company.trim()) {
@@ -64,11 +78,9 @@ export function scoreOf(lead: Pick<Lead, 'company' | 'notes'>, ownerOnLeave: boo
     score -= 10
     reasons.push('owner is on leave today')
   }
-  return {
-    score,
-    status: score >= 60 ? ('qualified' as const) : ('disqualified' as const),
-    reasons,
-  }
+  if (!UNQUALIFIED.includes(lead.stage)) return { score, stage: lead.stage, reasons }
+  if (score < 60) reasons.push('too little to go on: lost')
+  return { score, stage: score >= 60 ? 'qualified' : 'lost', reasons }
 }
 
 export const qualifyLeadAgent: PluginAgent<Input, QualifyLeadOutput> = {
@@ -101,13 +113,27 @@ export const qualifyLeadAgent: PluginAgent<Input, QualifyLeadOutput> = {
       'done',
       ownerOnLeave ? 'on leave' : 'available'
     )
-    const { score, status, reasons } = scoreOf(lead, ownerOnLeave)
-    await scoreLead(ctx.db, ctx.tenantId, lead.id, score, status)
+    const { score, stage, reasons } = scoreOf(lead, ownerOnLeave)
+    await scoreLead(ctx.db, ctx.tenantId, lead.id, score, stage)
+    await ctx.step('score', 'Scored the lead', 'done', `${score} · ${stage}`)
+    // The lead's history says who scored it: the run's actor (its requester, while they may).
+    await recordActivityAs(
+      ctx.db,
+      {
+        tenantId: ctx.tenantId,
+        userId: ctx.userId,
+        type: LEAD_ACTIVITY.qualified,
+        subjectType: EXAMPLE_LEAD_SUBJECT,
+        subjectId: lead.id,
+        metadata: { score, from: lead.stage, to: stage, reasons, runId: ctx.runId },
+      },
+      ctx.actor
+    )
     ctx.nudge(EXAMPLE_SALES_LEADS_ENTITY, lead.id)
     await ctx.emit(EXAMPLE_LEAD_QUALIFIED_EVENT, {
-      payload: { leadId: lead.id, score, status },
+      payload: { leadId: lead.id, score, stage },
       idempotencyKey: `qualified:${ctx.runId}`,
     })
-    return { leadId: lead.id, score, status, ownerOnLeave, reasons }
+    return { leadId: lead.id, score, stage, ownerOnLeave, reasons }
   },
 }

@@ -30,6 +30,7 @@
     "./secrets": "./src/secrets.ts",
     "./types": "./src/types.ts",
     "./ui-kit": "./src/ui-kit.ts",
+    "./ui-runs": "./src/ui-runs.ts",
     "./ui-wiring": "./src/ui-wiring.ts",
     "./units": "./src/units.ts",
     "./upload-targets": "./src/upload-targets.ts",

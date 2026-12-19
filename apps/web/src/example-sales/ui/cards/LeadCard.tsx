@@ -5,7 +5,7 @@
  */
 
 import type { ChatCardProps } from '@rocketflare/kit-sdk/ui-kit'
-import { leadCardSchema } from '@rocketflare/shared/example-sales/index'
+import { LEAD_STAGE_LABELS, leadCardSchema } from '@rocketflare/shared/example-sales/index'
 import { Link } from 'react-router'
 
 export default function LeadCard({ value }: ChatCardProps) {
@@ -13,12 +13,12 @@ export default function LeadCard({ value }: ChatCardProps) {
   if (!lead.success) return null
   return (
     <div className="rounded-box border border-[color:var(--border-subtle)] p-2 text-xs">
-      <Link className="link font-medium" to={`/example-sales?lead=${lead.data.id}`}>
+      <Link className="link font-medium" to={`/example-sales/${lead.data.id}`}>
         {lead.data.name}
       </Link>
       <span className="text-muted">
         {' '}
-        · {lead.data.company} · {lead.data.status}
+        · {lead.data.company} · {LEAD_STAGE_LABELS[lead.data.stage]}
       </span>
     </div>
   )

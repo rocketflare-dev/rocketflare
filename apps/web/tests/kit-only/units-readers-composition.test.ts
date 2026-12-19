@@ -10,7 +10,8 @@
  * `prefix/*` alone (Hono's `/x/*` matches `/x` too, so the bare `ALL /x` twin ran it twice), and
  * the example-feature mount given as a loader (one `ALL /api/example-feature/*` for its routes),
  * and the relay's `/__internal` in the worker-first patterns (#418), and the build header on
- * `/api/*` after the tracer (`appBuildHeader`, one more `ALL /api/*`).
+ * `/api/*` after the tracer (`appBuildHeader`, one more `ALL /api/*`), and `example-sales`' routes
+ * for its board and lead page (the funnel, one lead, its PATCH, delete, activity and qualify).
  */
 
 import { readFileSync } from 'node:fs'

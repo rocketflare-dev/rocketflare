@@ -434,10 +434,17 @@
     "ALL /api/example-sales/*",
     "GET /api/example-sales/leads",
     "GET /api/example-sales/leads",
+    "GET /api/example-sales/leads/funnel",
     "POST /api/example-sales/leads",
     "POST /api/example-sales/leads",
+    "GET /api/example-sales/leads/:id",
+    "PATCH /api/example-sales/leads/:id",
+    "PATCH /api/example-sales/leads/:id",
+    "DELETE /api/example-sales/leads/:id",
+    "GET /api/example-sales/leads/:id/activity",
     "POST /api/example-sales/leads/:id/assign",
     "POST /api/example-sales/leads/:id/assign",
+    "POST /api/example-sales/leads/:id/qualify",
     "ALL /*"
   ],
   "tools": [
