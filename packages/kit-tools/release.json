@@ -1558,7 +1558,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.12.0",
-      "digest": "8817c8d46637ccb5bd8bbdf0e3d126bd9a4c7b8e6e4ddd5c969efe51e5c06190",
+      "digest": "26e675a116db42122d084879022f00dda688d5ee8f07809fcb2468a53fb74c99",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1730,7 +1730,7 @@
         "src/plugins/internal/surface.d.mts": "64932ba1a53000359948e956132c82fc5ab3483590c582f56ba4d76a41a3b957",
         "src/plugins/internal/surface.mjs": "c01825ce15090526f04f5b1430ee6fc158221d455d1908a8f4ef3d1c5b2f3dda",
         "src/plugins/internal/units.d.mts": "2a3d095f2dd56fdaa692d4a7ca2bdfeb2279f4ee400f27c8345e1e8824f8ed98",
-        "src/plugins/internal/units.mjs": "e3630885731297bbe6425def0836e32f5b9e19f1b272098c88a26bd11d566968",
+        "src/plugins/internal/units.mjs": "423ce0a433a7f8150a977df25bd6beaab32007055b7149e7911af9f755c5ab4f",
         "src/plugins/package/plugin-package.d.mts": "5340bb13859f4a200b97c84a16fcb82950a70bf420d0868c0a221dc8c39a0664",
         "src/plugins/package/plugin-package.mjs": "b9afa17b1b1268c30fd80c4f53c774a244dc87102ef21425190e121b8918f732",
         "src/plugins/plugin-dev.d.mts": "0901095d428a9b11b0d842ec0b61d1f642b8ea9025062f694fc78dd2ea7aaba8",
@@ -1961,7 +1961,7 @@
         "tests/config/ui-lint-lib.test.ts": "4e1b0e39b002b4d18796aa1917e6eecc2898222d4a2fc7a3a7ad4a2b92704f29",
         "tests/config/unified-diff.test.ts": "0332094b3999f3b41603e84c624198b53af6d04d20c71231b317795604f19b47",
         "tests/config/unit-tool-declarations.test.ts": "1f8126fb0a81f028488714b2a7f92e4c3ca4480a7768c051fea2963453236bf1",
-        "tests/config/units-lib.test.ts": "94eb8b252f6a21f61fed5cb79481b56194f047ea7f0fcd98c60807c393c35452",
+        "tests/config/units-lib.test.ts": "7f2a9fa192c21a0be37e0dd8ef27ec35a58b769a99ac3804ae59cc739a7823d2",
         "tests/config/unscoped.test.ts": "673cc9ffd431d5b1afe6b52d5fd3fd4f4f0e73c1a96aa7129bfa6990164bd461",
         "tests/config/update-check-lib.test.ts": "631d898f292cd30c16689e317a263fd2b5909b93a217837ab61127a3e77c878b",
         "tests/config/upgrade-after-install.test.ts": "4fff2bece2b0fbe1b284441ab7ea63337a92c37f953c31915fee21fa073dfc17",
