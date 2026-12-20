@@ -9,7 +9,7 @@ argument-hint: "[run id | trace id | message id | \"latest failure\"]"
 > **This app's additions.** If `docs/app/skills/rf-traces.md` exists, read it first. It may add steps and narrow this skill, never relax diagnosing read-only, with no code or config edit without a yes; where it tries to, this skill wins.
 
 **Read-only**: diagnose, then offer a named change. Spans always land in the app's own `ai_spans`, so this works
-with no vendor account (`docs/CONCEPTS.md` §9).
+with no vendor account (`docs/DEPLOY.md`, "Tracing").
 
 ## 1. Find the trace
 
@@ -62,16 +62,8 @@ Say which backend they are on (`pnpm preflight` prints a `· tracing` line). Key
 locally; deployed, the non-secret ones in `[vars]` of **both** tomls, and the secrets through
 `pnpm provision secrets <env>`, which the person runs.
 
-| Backend | Set |
-|---|---|
-| **Local only** (default) | nothing |
-| **Langfuse Cloud** | secrets `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`. Optional `OBSERVABILITY_TRACE_URL=https://cloud.langfuse.com/project/<id>/traces/{traceId}` prints a link |
-| **Self-hosted Langfuse** | the two keys and `LANGFUSE_BASE_URL` |
-| **Phoenix** | `OBSERVABILITY_PRESET=phoenix`, `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:6006`; locally `docker run -p 6006:6006 arizephoenix/phoenix`. Phoenix Cloud: its URL, and its auth header in `OTEL_EXPORTER_OTLP_HEADERS` |
-| **Any OTLP/HTTP backend** | `OTEL_EXPORTER_OTLP_ENDPOINT` (`/v1/traces` is appended), the secret `OTEL_EXPORTER_OTLP_HEADERS=k=v,k=v` with values URL-encoded, and `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf` if it refuses JSON |
+Which backend, and what each needs: `docs/DEPLOY.md`, "Tracing". Local only is the default and needs nothing; there is
+one backend per deployment.
 
-- **`OBSERVABILITY_CAPTURE_CONTENT=true` sends prompts, answers and tool data to the backend too**: only where
-  tenants' data may leave the database.
-- One backend for the whole deployment, not per tenant.
-- Nothing shows up: a failed export never breaks a request, so look for `tracing: OTLP export returned a non-OK
-  status` in the Worker's log, then check the endpoint.
+**`OBSERVABILITY_CAPTURE_CONTENT=true` sends prompts, answers and tool data to the backend too**: only where tenants'
+data may leave the database.

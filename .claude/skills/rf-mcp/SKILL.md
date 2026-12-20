@@ -80,6 +80,7 @@ Turn MCP on at the tunnel's address, copy the URL shown there, then:
 | a tool is nowhere | the plugin's flag is off for the organisation, or the server log says `plugin tools failed` or `plugin tool left out` |
 | "The client metadata document could not be used" | the `reason` is in the server log line `oauth: client metadata document refused` |
 | claude.ai refuses a second connector | it keeps one per URL: use each organisation's `/mcp/t/<slug>` |
+| every call fails after an organisation's slug changed | a grant made at `/mcp/t/<slug>` is bound to that URL: connect again at the new one |
 | a call is missing from the log | calls refused before the handler (bad arguments, unknown tool) are not logged |
 
 Deployed logs: `pnpm --filter @rocketflare/web exec wrangler tail`.

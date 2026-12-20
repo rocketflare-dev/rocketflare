@@ -26,8 +26,8 @@ works and its known gaps: `docs/CONCEPTS.md` §9.
 - **Everything that can answer 503 (no embedder, no converter) runs before any write**, and for an upload
   before the URL is signed
 - **A stored chunk is the exact slice `[charStart, charEnd)` of the stored text.** Heading path, table
-  header and situating context go into what is embedded (`embeddingInput`), never into the text. Context
-  is carried over a re-index of the same text only
+  header and situating context go into what is embedded (`embeddingInput`), never into the text, and are
+  never shown or quoted. Context is carried over a re-index of the same text only
 - Recognise a line with a linear scan, never a backtracking regex: uploads choose the input
 - Normalise text (`normalizeDocumentText`) before storing or chunking it
 - **An `externalId` makes ingest an upsert**, which also replaces the grants. An unchanged hash touches

@@ -28,14 +28,9 @@ Before starting, the app runs locally (`/rf-setup`) and has its own name (`/rf-a
 
 ## Step 0: accounts and tokens (the person does this)
 
-Three accounts only they can create:
-
-1. **Cloudflare**, on the **Workers Paid** plan, with their domain on the account: registered there
-   (https://dash.cloudflare.com/?to=/:account/domains/register) or added as a site with its nameservers moved
-   (https://dash.cloudflare.com/?to=/:account/add-site). Without a domain, use `workers.dev` for both hosts and
-   `--skip-email`.
-2. **Neon.** The free tier is fine.
-3. **Resend**, for the domain in (1). The free tier is fine. Not needed with `--skip-email`.
+Three accounts only they can create: **Cloudflare on the Workers Paid plan**, with their domain on the account (none:
+`workers.dev` for both hosts and `--skip-email`); **Neon**; and **Resend** for that domain (not needed with
+`--skip-email` or `EMAIL_SENDER = "cloudflare"`). Free tiers of Neon and Resend are fine. Sign-up links: `SETUP.md` Part 3.
 
 Then, in their own terminal, `! pnpm provision tokens` (with `--skip-email` to leave Resend out). It shows where
 to mint each token and its scopes, hides the input, checks each one and writes `apps/web/.provision.env`. It
@@ -53,7 +48,7 @@ driver"):
 
 Say what the tomls say now (`grep DATABASE_DRIVER apps/web/wrangler.toml`; missing means `postgres`). To choose
 the other, pass `--driver <d>`. **A deployment that is already live never switches through `all`**: follow
-reference.md, "Switching drivers".
+`docs/DEPLOY.md`, "Database driver", one command at a time, showing each toml diff for the person to commit.
 
 The script cannot ask questions from your Bash, so **ask the person first**, then pass the answers:
 
@@ -92,7 +87,8 @@ Run `all` only once `preflight` reads `Verify: preflight ok`. Use a long timeout
 | `secrets <env>` | a missing secret the app marks `required`: the person adds it to `.provision.env`. Skipped ones are listed |
 | `email verify <env>` | "DNS still propagating": wait and re-run it. `pnpm provision email status` shows each record |
 
-With `EMAIL_SENDER = "cloudflare"` there is no Resend: `docs/DEPLOY.md`, "Email sender".
+With `EMAIL_SENDER = "cloudflare"` there is no Resend: `docs/DEPLOY.md`, "Email sender". Deploying through a service that
+holds the credentials instead of CI: [deployer.md](deployer.md).
 
 ## Close-out
 

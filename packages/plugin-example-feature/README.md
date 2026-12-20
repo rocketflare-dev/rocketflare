@@ -2,7 +2,7 @@
 
 The kit's reference plugin: a notes list that fills every slot a plugin has. **Read it first and delete it
 second**: nothing in the app depends on it. In a real app a notes list is the app's own concept, so it
-would be a domain (`docs/CONCEPTS.md` §20). The rules for a plugin: `apps/web/src/plugins/KIT.md`.
+would be a domain (`.claude/rules/kit/domains.md`). The rules for a plugin: `apps/web/src/plugins/KIT.md`.
 
 ## Where it sits
 
@@ -30,12 +30,9 @@ Public is what `package.json` `exports` lists; everything else is private.
 
 ## How it works
 
-**The scaffold composes the engine, never the reverse.** `apps/web/src/plugins/example-feature/server.ts`
+Engine and scaffold: `apps/web/src/plugins/KIT.md`. `apps/web/src/plugins/example-feature/server.ts`
 attaches the routers to the engine with `withRoutes`, and `ui.ts` beside it the page with `withPages`. The
 barrels import those two.
-
-In the kit the scaffold exists twice, under `scaffold/` and at its app paths, byte for byte the same: edit
-both.
 
 **Where to see each slot:**
 

@@ -1,7 +1,6 @@
 # The shape questions
 
-The topics of SKILL.md §2, in order. For each: ask in their words, recommend with a reason, and record the
-options and what each costs. "Don't know yet" is fog, with who answers it and by which stage.
+The topics of SKILL.md §2, in order.
 
 Contents: [1 Organisations](#1-organisations-who-is-kept-apart-from-whom) ·
 [2 People, roles and words](#2-people-roles-and-words) · [3 AI](#3-ai-on-or-off) ·
@@ -55,7 +54,7 @@ expensive decision in the design. Draw it as `diagrams/shape.svg`.
 
 | Shape id | Shape | Fits | Costs on this kit |
 |---|---|---|---|
-| `single` | one organisation, `TENANCY_MODE=single` | an internal tool for one business | least: everyone joins it (`docs/ADAPTING.md` §5) |
+| `single` | one organisation, `TENANCY_MODE=single` | an internal tool for one business | least: everyone joins it (`.claude/skills/rf-adapt/adapting.md` §5) |
 | `saas` | one per customer, `TENANCY_MODE=multi` | a product for unrelated customers | what the kit is built for |
 | `one-org-teams` | co-operating businesses as one organisation, separated by groups and permissions | businesses one owner controls, sharing most facts | no sharing layer, but a senior role can outrank the rules: weak for private data |
 | `one-org-partners-outside` | one organisation; partners keep their systems and use a narrow API with a key | one business at the centre, partners who need a slice | little; partners have no screens here |
@@ -76,10 +75,9 @@ magic links are the default.
 
 Map each kind of person to a kit role: owner, admin or member of an organisation, or `support` for the
 platform's staff. Then ask for each: "Is there anything this role can do today that they must not, or must do
-and can't?" Walk the member through it: invite people, see who is in the organisation and their emails, start
-any agent, read and add documents, read AI settings.
+and can't?" Walk the member through its column of `docs/roles-table.md`, in plain words.
 
-Where the roles are not enough, the app can, without a kit change (`docs/ROLES.md`):
+Where the roles are not enough, the app can, without a kit change (`.claude/skills/rf-how-do-i/roles.md`):
 
 - change what a kit role may do;
 - add a role of its own: a label, a rank, and the role it is `like`;
@@ -105,7 +103,7 @@ of the organisation they deal with, for a system. Membership shows them that org
 
 Ask even when setup ran `--offline`. **Off**: write `"ai": "off"` and a Stage 1 "Done when": the Chat, Agents,
 Knowledge and Search screens are hidden. There is no single switch: it takes a guard over the nav and routes,
-or `pnpm examples remove feature-chat` and `feature-knowledge` (`docs/ADAPTING.md` §2). **On**: what does it do
+or `pnpm examples remove feature-chat` and `feature-knowledge` (`.claude/skills/rf-adapt/adapting.md` §2). **On**: what does it do
 for them, and in which stage? "AI everywhere" is fog.
 
 ## 4. Money and numbering
@@ -135,9 +133,9 @@ Each becomes a "Done when" in the stage that introduces it.
 **Ask:** "Is there any reason this can't run on Cloudflare: an IT policy, where the data must live, an existing
 host?"
 
-The kit runs only on Cloudflare. If it must run elsewhere, start from **Rocketpod**
-(https://github.com/rocketflare-dev/rocketpod), the container fork, whose features often lag: check its
-changelog (`docs/DEPLOY.md`, "Running somewhere other than Cloudflare"). A "what if" is fog.
+The kit runs only on Cloudflare. If it must run elsewhere, start from **Rocketpod**, the container fork
+(`docs/DEPLOY.md`, "Running somewhere other than Cloudflare"). Its features often lag, so check its changelog. A
+"what if" is fog.
 
 ## 7. Who owns it and how it is licensed
 
@@ -154,8 +152,7 @@ Match each against `pnpm plugin list --available`:
 
 - **A match**: "install `<id>` at Stage N". A commercial one's licence terms are a question for the owner: fog
   until answered.
-- **No match**: a domain of this app, in the stage that first needs it. A plugin only when other apps will
-  install it.
+- **No match**: a domain of this app, in the stage that first needs it.
 
 For each system with no plugin: what crosses and in which direction, how often, who holds the credentials.
 

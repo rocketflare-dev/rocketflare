@@ -11,7 +11,7 @@
  * message's wording, the app's to choose).
  *
  * `OIDC_ROLE_MAP`'s value is the app's roles an issuer may map to (`IdpAppRole`), so an app role
- * added the documented way (`APP_ROLES`, docs/ROLES.md §5) widens it. The member is pinned to that
+ * added the documented way (`APP_ROLES`, .claude/skills/rf-how-do-i/roles.md §5) widens it. The member is pinned to that
  * type, and the kit's OWN default set — the built-in roles less `owner` and `support` — is pinned
  * separately to `'admin' | 'member'`: adding a role compiles, and changing the kit's defaults or
  * the map's value type fails here.

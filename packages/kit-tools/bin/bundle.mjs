@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Build once, deploy twice (docs/DEPLOYER.md → Build once; the deployer path of deploy.yml only).
+// Build once, deploy twice (.claude/skills/rf-provision/deployer.md → Build once; the deployer path of deploy.yml only).
 //
 // The staging job packs the Worker and UI it built — and then uploaded, migrated and activated —
 // into `launch-bundle-<tag>.tgz`; a separate job attaches it to a DRAFT GitHub Release for the tag.

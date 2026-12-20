@@ -57,7 +57,8 @@ An app lists each in `kitUnits` (`apps/web/src/kit.ts`) and may leave chat, know
   a 404 for a message id, a job acknowledged without running
 - The database type holds every kit-ai table whichever units an app lists, so the compiler does not
   catch a query on a table the app dropped
-- Removing one: `docs/ADAPTING.md`
+- Without knowledge, the plugin API's knowledge writes answer 503 `knowledge_not_installed`
+- Removing one: `.claude/skills/rf-adapt/adapting.md`
 
 ## Where a new thing goes
 
@@ -87,7 +88,8 @@ An app lists each in `kitUnits` (`apps/web/src/kit.ts`) and may leave chat, know
   turn emits neither `RUN_FINISHED` nor `RUN_ERROR`: that silence is the signal. Streaming rules:
   `.claude/rules/kit/api.md`
 - **A conversation is its owner's.** An admin reading another member's thread gets the same 404
-- A prompt a person may not read is the unknown-key 404
+- **Prompts follow their unit**: an override is read by those who may open the prompt's unit, and written
+  with `manage Prompt`. A prompt a person may not read is the unknown-key 404
 - **Reading knowledge takes an `AccessScope`, never a tenant id**
 - **Strip control characters (`stripControlChars`) before storing any text**: Postgres refuses a NUL, and
   converted PDFs carry them
@@ -99,4 +101,5 @@ What a package test may import and how to run it: `.claude/rules/kit/testing.md`
 
 - `pnpm test api config packages/kit-ai/tests` (in an app: `pnpm test --kit kit-ai`)
 - `pnpm --filter @rocketflare/kit-ai typecheck`
-- A model's real behaviour is measured by `pnpm eval` (`docs/EVALS.md`), never in the gate
+- A model's real behaviour is measured by `pnpm eval` (`.claude/skills/rf-evals/reference.md`), never in
+  the gate

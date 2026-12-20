@@ -27,7 +27,7 @@ green test. If the script warned about a CLI name, set it by hand to the value i
   `DATABASE_URL` in `apps/web/.dev.vars` names `<snake>_dev` on the port it chose, without printing the
   password. An old volume left behind: `docker volume rm <project>_rocketflare-dev-data`, on their yes.
 - **Choose the embedding dimension now** if they will not use the default model (`EMBEDDING_DIM`,
-  `docs/ADAPTING.md` §3): after data exists, changing it is a migration and a re-index.
+  `.claude/skills/rf-adapt/adapting.md` §4): after data exists, changing it is a migration and a re-index.
 
 ## (c) Docker names: done by the script
 

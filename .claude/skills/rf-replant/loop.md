@@ -50,10 +50,9 @@ When `done` refuses on a kit test, read `.upgrade/replant-<version>/done-tests.l
 re-running, then carry the test's intent where it belongs:
 
 - **A package's own test pins something the app changed elsewhere**: carry it into that package's edit.
-- **A route conformance case the app breaks on purpose**: waive that one case in `routeWaivers`
-  (`apps/web/src/kit-checks.ts`; keys in `packages/kit-testkit/ROUTE-CASES.md`) with a reason. A
-  `permission` case also needs `replacedBy: '<the app test of the new rule>'`. **An `authentication` or
-  `tenant-isolation` case is never waived**: keep the route's behaviour, or stop and ask.
+- **A route conformance case the app breaks on purpose**: waive that one case
+  (`.claude/skills/rf-how-do-i/other-questions.md`, "A test"). **An `authentication` or `tenant-isolation` case is
+  never waived**: keep the route's behaviour, or stop and ask.
 - **The roles table after a role cell changed**: `pnpm web roles:table`, in this item.
 - **It waits on another open item**: `--tests-failing "<that item, and why>"`. `finish`'s gate runs the
   test again.
@@ -62,8 +61,7 @@ re-running, then carry the test's intent where it belongs:
 
 ## Each kind
 
-**`phase`**: run the command as a plan, show the person, then `--apply`. `phase:rewrite` is writes
-already made: read `git diff` and close it. What the rewriter reported are items of their own.
+**`phase`**: run the command as a plan, show the person, then `--apply`. What the rewriter reported are items of their own.
 
 **`former-kit`**: files at paths an earlier kit release removed. `git rm` the kit's leftovers (the item
 says which release had each); keep what the app made its own, and say so in the note.
@@ -86,7 +84,7 @@ says which release had each); keep what the app made its own, and say so in the 
   the kit file's own code uses the name, it stays in the package edit, exported, and the import points
   at that module's public entry.
 - `internal`, `private`, `gone`: import the public module that exports the same thing
-  (`docs/KIT-API.md`, or the "public form" the item names), or use the seam that replaced it. Never
+  (a path in its `package.json` `exports`, or the "public form" the item names), or use the seam that replaced it. Never
   import a package's internals.
 - `moved`: import it by path from where the item says.
 - `signature`: import 1.x's entry and fit the calls to its signature. This stays this item's change even

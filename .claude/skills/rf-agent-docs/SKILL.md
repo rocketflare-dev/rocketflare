@@ -12,10 +12,9 @@ Every line is paid for in each session it loads in, and a wrong line is obeyed. 
 **would removing it cause a mistake?** If not, cut it. **Is it wrong on any plausible task here?** If so, fix it
 first. `audit` (the default) reports; `fix`, or a yes to the report, applies.
 
-**Fix only files this checkout owns.** In an app: its `CLAUDE.md` files, `.claude/rules/app/`, its own skills and
-`docs/app/`. An addition to a kit `rf-*` skill goes in `docs/app/skills/<skill>.md`. Never a kit-owned file
-(`KIT.md`, `.claude/rules/kit/`, the `rf-*` skills, the kit's documents, anything under `packages/kit-*`): when one
-names something this app removed, say so in the app's own file.
+**Fix only files this checkout owns** (root `KIT.md`, "Guidance"). In an app, never a kit-owned file, nor anything
+under `packages/kit-*`: when one names something this app removed, say so in the app's own file. An addition to a
+kit `rf-*` skill goes in `docs/app/skills/<skill>.md`.
 
 ## 1. Run the mechanical check
 

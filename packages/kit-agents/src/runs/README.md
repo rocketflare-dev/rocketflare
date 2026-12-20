@@ -1,7 +1,7 @@
 # kit-agents: runs (`runs/`)
 
 Runs as people and the kit read and act on them. Executing one:
-`packages/kit-agents/src/runtime/README.md`. How it works: `docs/CONCEPTS.md` §9.
+`packages/kit-agents/src/runtime/README.md`. Known gaps: `docs/CONCEPTS.md` §9.
 
 ## Which module to use
 
@@ -21,6 +21,7 @@ Runs as people and the kit read and act on them. Executing one:
   one
 - **`internal/visibility.ts` is the one rule.** Never a role check alone. A run's domain and visibility
   are read from its row, stamped at enqueue, never derived again from today's registry
+- A run is seen by its requester and the admins of its unit
 - A run's `subject` is a label: it locks nothing (`concurrencyKey` does) and grants nothing. Listing by
   subject still goes through `visibleRunsSql`
 - A deduplicated start whose run the caller cannot see is a bare 409, without the run's id

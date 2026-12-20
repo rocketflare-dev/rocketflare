@@ -1,5 +1,5 @@
 /**
- * `packages/kit-tools/src/deploy/bundle-lib.mjs` — build once, deploy twice (docs/DEPLOYER.md → Build once): the
+ * `packages/kit-tools/src/deploy/bundle-lib.mjs` — build once, deploy twice (.claude/skills/rf-provision/deployer.md → Build once): the
  * bundle the staging job packs, the checks the production job runs before deploying its bytes, and
  * the two workflow decisions (where production's build comes from; what staging does with the
  * tag's release). The `config` project: no database, no network.

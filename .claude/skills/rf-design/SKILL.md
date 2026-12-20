@@ -54,7 +54,7 @@ Walk [shape.md](shape.md) topic by topic, in its order: where the work goes firs
 the rest depends on both.
 
 - **Check for a plugin before designing a capability**: run `pnpm plugin list --available` once and match each
-  integration and sizeable capability. A match is "install `<id>` at Stage N"; the rest is built in the app.
+  integration and sizeable capability (shape.md §8 says what a match becomes).
 - **Name the kit's gaps honestly** (`docs/CONCEPTS.md`, "Known gaps"), and put the cost in the decision.
 
 ## 3. Stages
@@ -71,9 +71,8 @@ Stage 1 is the smallest slice that touches the real data model, with no brand po
 
 ## 4. Style
 
-Follow [brand.md](brand.md): density, tone, shape, palette, type and the sign-in image, one question at a time.
-Borrow the palette and the feel of the type, **never their logo or font files**. No brand yet is fine: the
-kit's look stands, but density, tone and shape still get an answer.
+Follow [brand.md](brand.md), one question at a time. No brand yet is fine: the kit's look stands, but density,
+tone and shape still get an answer.
 
 ## 5. Write it down
 

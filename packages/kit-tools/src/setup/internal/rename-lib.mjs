@@ -261,7 +261,7 @@ export const CLASS_IDS = Object.freeze(buildReplacements(deriveNames('x')).map(c
 /**
  * A block of text the pass never rewrites: everything from a `<!-- rename:off -->` line to the next
  * `<!-- rename:on -->` (or the end of the file), the markers included. For a document that talks
- * about the kit in the kit's own names, such as `docs/ADAPTING.md` §0–§1 (the copy and the rename
+ * about the kit in the kit's own names, such as `.claude/skills/rf-adapt/adapting.md` §0–§1 (the copy and the rename
  * themselves), beside parts that describe the app and do move (#146). The markers stay, so the
  * kit's file renders the same way at every upgrade.
  */

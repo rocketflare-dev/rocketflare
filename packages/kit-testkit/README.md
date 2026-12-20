@@ -7,7 +7,7 @@ own composition, the kit checks, and what vitest runs around the tests.
 **Not here:** the app under test, which hands itself in through `provideTestApp`
 (`apps/web/tests/test-app.ts`). How to write a test, where it lives and how to run it:
 `.claude/rules/kit/testing.md`, `.claude/rules/kit/testing-api.md`,
-`.claude/rules/kit/testing-plugins.md`. How the kit checks work: `docs/CONCEPTS.md` §13.6.
+`.claude/rules/kit/testing-plugins.md`.
 
 ## Where it sits
 
@@ -36,36 +36,27 @@ run over.
 A fixture that needs the app reads it through `testApp()`, which the setup files load in a `beforeAll`.
 **So call `testApp()` and `renderWithProviders` in a hook or a test, never while a module loads.**
 
-### Writing a conformance suite
+### The conformance suites
 
-- A suite is `conformance('<id>', title, body)` over the implementation it proves. One that belongs to a unit
-  says so once, `{ unit: KIT_UNIT_IDS.chat }`; a single case that needs another unit uses `whenComposed`.
-  The app calls every suite and keeps no list
-- **Follow the app, never pin it.** The route suites read the app's tenancy mode (`closedHere`), its units
-  (`composes`) and its roles (`roleThatCan`). A pin of the kit's own makeup is a kit test
-- A new case joins the table in `conformance/routes/cases.ts` with what it guards. **A case id is a public
-  name**: a rename keeps the old key in `ROUTE_CASE_ALIASES`. `ROUTE-CASES.md` is generated: run
-  `ROUTE_CASES_WRITE=1 pnpm test config packages/kit-testkit/tests/config/route-cases.test.ts`
+A contract is a rule a part of the kit must keep, whoever implements it. Its suite takes the implementation as
+an argument, and `conformance('<id>', title, body)` declares it.
 
-### Waiving a route case
+| Contracts | Run in an app's gate by |
+|---|---|
+| `database:driver` | `checks/driver/`, under each driver the app uses |
+| `platform:*` | `checks/platform/`, only where `apps/web/src/kit.ts` builds a platform other than Cloudflare's, over what `apps/web/tests/test-app.ts` hands in |
+| `roles` | `checks/api/roles-conformance.test.ts`, over the app's matrix |
+| `route:<area>` | `checks/api/route-conformance.test.ts`, over the app, under the kit's default cells |
+| `units:hooks` | nothing: its subject is the kit's dispatchers (`pnpm test --kit kit-testkit`) |
 
-An app that changed a kit route on purpose waives that one case in `apps/web/src/kit-checks.ts`
-(`routeWaivers`, key `'<contract> <case id>'` from `packages/kit-testkit/ROUTE-CASES.md`):
+- **A suite follows the app, never pins it.** It reads the app's tenancy mode (`closedHere`), its units
+  (`composes`, `whenComposed`) and its roles (`roleThatCan`)
+- Waiving a route case: `.claude/skills/rf-how-do-i/other-questions.md`, "A test". Only the route suites take
+  waivers: a platform, driver, roles or unit-hooks suite that fails is a defect
+- A kit route the app mounts behind its own `environmentGated` flag needs that flag under `routeFeatures` in
+  `apps/web/src/kit-checks.ts`, or every case answers 404
 
-- A behaviour case takes a reason. A permission case takes `{ reason, replacedBy }`, the app's own test of
-  the new rule, which names the case key
-- **An authentication or tenant-isolation case is never waived.** Restore the route, or build the different
-  access as a route of the app's own
-- Only the route suites take waivers. A platform, driver, roles or unit-hooks suite that fails is a defect
-
-A kit route the app mounts behind its own `environmentGated` flag needs that flag under `routeFeatures` in
-the same file, or every case answers 404.
-
-### Role matrices
-
-A kit package's test and a plugin package's test run under the kit's default matrix; the app's own run under
-the app's. A plugin test about the app's matrix calls `withAppRoleMatrix()`, and `withRoleMatrix(m)` sets
-another for a file.
+Role matrices (`withAppRoleMatrix`, `withRoleMatrix`): `.claude/rules/kit/testing-plugins.md`.
 
 ### What an app's test drives the kit's engines with
 

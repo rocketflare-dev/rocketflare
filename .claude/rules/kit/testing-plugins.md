@@ -31,6 +31,8 @@ paths:
   row answers the same 404 as a missing one
 - A cron task is tested by dispatching its expression, which proves the toml and the task agree
 - A test over a shared registry asserts only its own entries (`expectOwnContributions`)
+- A plugin's test runs under the kit's default role matrix. One about the app's calls
+  `withAppRoleMatrix()`; `withRoleMatrix(m)` sets another for a file
 - The default test env ships no environment-gated flag: pass
   `createTestEnv({ FEATURES_ENABLED: '<key>' })`
 - `packages/shared/src/plugins/**` and a domain's contracts never import a composer (`ai/agents.ts`,

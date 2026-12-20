@@ -21,21 +21,25 @@ paths:
 
 # Testing Patterns
 
-Vitest over a real Postgres (:5433). The projects are in `apps/web/vitest.config.ts`; how the runner,
-the tiers and the kit checks work: `docs/CONCEPTS.md` §4 and §13.6. The fixtures and the
+Vitest over a real Postgres (:5433). The projects are in `apps/web/vitest.config.ts`. The fixtures and the
 conformance suites: `packages/kit-testkit/README.md`.
 
 ## Commands
 
-- `pnpm test <suite…> [file…]` is the inner loop: `api`, `ui`, `config`, `driver`, `pkg` (kit
-  packages) and, in the kit, `kit-only`. The database must be up (`pnpm test:db:up`, or any earlier
-  `pnpm test`). An `apps/web` path is from `apps/web`: `pnpm test api tests/api/agent-runs.test.ts`
+- `pnpm test <suite…> [file…]` is the inner loop: `api`, `ui`, `config`, `driver`, `pkg` (kit packages).
+  The database must be up (`pnpm test:db:up`, or any earlier `pnpm test`). An `apps/web` path is from
+  `apps/web`: `pnpm test api tests/api/agent-runs.test.ts`
 - A kit package's: `pnpm test api packages/kit-mcp/tests/api`. In an app add `--kit <folder>`
   (`pnpm test --kit kit-mcp …`): the app's gate never runs a kit package's tests
 - After a full run fails, `pnpm test --failed` re-runs only the failed files; repeat until it
   passes, then run the full gate before a push
 - Run web tests through `pnpm test`, not `vitest` directly: it adds the kit checks and the database
   URL. One heavy run at a time on a machine; a second one waits on a lock
+- Every checkout shares the server on :5433 and has its own database there, named from its path;
+  `pnpm test:db:prune` drops those of removed checkouts
+- **No Docker**: `TEST_DATABASE_BRANCH=gate-<name>-<n>` with `TEST_DATABASE_ENDPOINT=<the URL's ep-… id>`
+  runs the suite on a throwaway Neon branch. Tests refuse any other remote database, because setup
+  truncates every table
 
 ## Where a test lives
 
@@ -59,9 +63,13 @@ conformance suites: `packages/kit-testkit/README.md`.
   `composes('kit:knowledge')` (`@rocketflare/kit-testkit/fixtures/composition`) and
   `roleThatCan(action, subject)`; check that the app's pieces agree, never that they hold the kit's
   values.
-- A kit check that fails an app over a number or a look the app chose is a kit defect: fix the
-  check, never the app's choice. Its inputs and exemptions are `apps/web/src/kit-checks.ts`, each
-  with a reason
+- **The kit checks run in every app's gate.** Harm fails (isolation, roles, secrets, Node APIs, global
+  scope, binding parity, a plugin's boundaries); a look, a name, a size or a boundary between the app's own
+  domains is a `⚠` line. Their inputs and exemptions are `apps/web/src/kit-checks.ts`, each with a reason;
+  the failure names its key, and an exemption nothing uses fails. One that fails an app over its own choice
+  is a kit defect: fix the check, never the choice
+- **A structural check reads comment-free code, or it validates prose**: parse it (`typescript6`, never
+  `typescript`) and require a declaration, or run `stripComments` first
 - A fixed audit finding lands as a regression test in its package's `tests/api/security/`, named for
   the behaviour, not the attack
 
@@ -74,6 +82,9 @@ conformance suites: `packages/kit-testkit/README.md`.
 - **`createTestEnv()` ships no feature flag**, so a route behind an `environmentGated` flag answers
   404 `feature_disabled`. Pass `createTestEnv({ FEATURES_ENABLED: '<key>' })`; no override stands in
   for it. Any other flag: `setTestFeature(db, key, tenantId, enabled, byUserId)`
+- The app's own tests run under the app's role matrix, the kit's route suites under the kit's default cells
+- A conformance case that fails for a kit route changed on purpose is waived, one case at a time:
+  `.claude/skills/rf-how-do-i/other-questions.md`, "A test"
 - No `@cloudflare/vitest-pool-workers`: it cannot reach Postgres through Hyperdrive
 
 ## Database discipline
@@ -87,6 +98,7 @@ conformance suites: `packages/kit-testkit/README.md`.
 - `safetyCheck()` refuses a database that is not a local test one. The one exception is a Neon gate
   branch (`packages/kit-testkit/src/internal/db-safety.ts`); a test needing TCP or a superuser skips
   there with `isEphemeralTestRun(process.env)` and a reason
+- Never reuse another file's flag or agent key: two files resetting one flag delete each other's rows
 - Read a raw result with `rows()` / `affected()`: app code and tests never branch on the driver
 
 ## Time and network
@@ -95,7 +107,7 @@ conformance suites: `packages/kit-testkit/README.md`.
   A test slow only on a slow link lowers the limit it walks to (`maxMs`, `maxInterruptRounds`,
   `retryDelayMs`) and asserts the behaviour there. Independent requests go together
 - A test over 1 s alone on an idle machine is waiting on something (a timeout, a backoff, a lock):
-  that is the defect
+  that is the defect. On a busy or slow machine, `TEST_LATENCY_FACTOR=2` raises every limit
 - The exceptions carry a named budget with its reason: a scan of every source file takes
   `scanTimeout(<files read>, process.env)` (`@rocketflare/kit-testkit/setup/latency`)
 - **An api test never reaches the internet**: the guard rejects with `OutboundNetworkError`. Use a
@@ -132,17 +144,8 @@ conformance suites: `packages/kit-testkit/README.md`.
 - Streams: `@rocketflare/kit-testkit/fixtures/sse` builds AG-UI responses (`aguiRun`, `sseResponse`,
   `hangingSseResponse`)
 
-## Writing a check or a kit test
-
-- **A structural check reads comment-free code, or it validates prose**: parse it (`typescript6`,
-  never `typescript`) and require a declaration, or run `stripComments` first
-- **Never borrow a plugin's, an example's or another file's keys**: an app deletes them, and two files
-  resetting one flag delete each other's rows. Use the fixture agents
-  (`packages/kit-testkit/src/fixtures/fixture-agents.ts`) or register your own key
-- A test that reads a kit file names it by key (`kitFile`, `readKitFile` in
-  `packages/kit-tools/src/repository/kit-files.mjs`), never a computed path
-
 ## Elsewhere
 
 The queue, cron, workflows, AI fakes and uploads: `.claude/rules/kit/testing-api.md`. The CLI:
-`.claude/rules/kit/cli.md`. Real-model quality is an eval, never a test (`docs/EVALS.md`).
+`.claude/rules/kit/cli.md`. Real-model quality is an eval, never a test
+(`.claude/skills/rf-evals/reference.md`).

@@ -37,8 +37,8 @@ seam.
 7. **Check the way the gate checks**: `pnpm typecheck`, Biome with the gate's flags, the whole suite.
    Scale hand checks to risk: what no test covers, or what moved. Never crawl every route.
 8. **A kit budget or default never fails the app** (`docs/CONCEPTS.md` §13.6): a kit check that does is
-   a kit gap to fix in the kit, never a raised number or a restyled app. Where a kit rule's letter costs
-   real work for no gain, take the pragmatic fix and record the exception in the note and the code.
+   a kit gap to fix in the kit, never a raised number or a restyled app. An exception to a kit rule's
+   letter (`.claude/rules/kit/code-quality.md`) goes in the item's note too.
 9. **Record what you improvised** (a guessed command, a workaround): in the item's note, and in a list
    kept outside the worktree for the report.
 10. Stop only at an item boundary: close or set aside the item in hand, then say
@@ -95,13 +95,8 @@ done <worktree> <id> --made-in <commit> --note "<…>" [--rung <rung>]   the cha
    change touches and commits only the item's files. A close that changes no file makes no commit; the
    next commit carries its record.
 
-**The ladder**, for an edit to kit code that is now a package. Take the first rung that holds; the
-evidence each needs is in loop.md:
-
-1. **obsolete**: 1.x already does it. Show the 1.x lines; change nothing (`--nothing`).
-2. **seam**: 1.x has a place for it (seams.md). Use it.
-3. **move**: the edit only added the app's own code to a kit file. Move it to an app file.
-4. **edit**: edit the package file. One so wide it reshapes the package is the owner's call.
+**The ladder**, for an edit to kit code that is now a package: obsolete, seam, move, edit. Take the first rung
+that holds; each rung and the evidence it needs: loop.md, "The ladder".
 
 ## A plugin package with many items: one sub-agent
 

@@ -31,14 +31,13 @@ A plugin starts a run through its context (`ctx.startAgentRun`), not this packag
 The `agent_runs` row is the truth, the engine instance executes it, and the WebSocket is a nudge.
 Before editing an area, read its guide:
 
-- `src/runtime/README.md`: the durable body, the step bodies, writing an agent's `run()`, and when to
-  bump `meta.version`.
+- `src/runtime/README.md`: the durable body and the step bodies.
 - `src/runs/README.md`: the run store, reading, starting, cancelling, streaming, visibility,
   follow-ups.
 
 ## Where a new thing goes
 
-- **An agent:** not here. The app's or a domain's (`apps/web/src/api/services/agents/KIT.md`)
+- **An agent:** not here. The app's, a domain's or a plugin's (`.claude/rules/kit/agents.md`)
 - **A `ctx` primitive:** `runtime/`, wired into `AgentContext` in `definition.ts`, and answered by
   `runtime/internal/replay.ts` too
 - **A way to read or act on runs:** `runs/`, as an entry point that asserts its own action and applies

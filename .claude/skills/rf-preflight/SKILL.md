@@ -28,8 +28,7 @@ Read `apps/web/src/plugins/*/preflight.md` too: installed plugins add rows to th
 
 | It says | The fix, and what it does |
 |---|---|
-| Node missing, or not v26 | `nvm install` or `fnm use`: Node 26 for this shell |
-| pnpm missing, or not 10.x | `npm i -g pnpm@<version>`, the version in `package.json`'s `packageManager` |
+| Node, pnpm or Docker missing, or the wrong version | its `fix:` line (`SETUP.md`, "A missing prerequisite") |
 | Docker daemon not reachable | start Docker Desktop, `colima start` (macOS) or `sudo systemctl start docker` (Linux) |
 | `apps/web/.dev.vars` missing, or `OAUTH_ENCRYPTION_KEY` blank or short | `/rf-setup`; or `cp apps/web/.dev.vars.example apps/web/.dev.vars` and a key from `openssl rand -hex 32`. **Never reuse a value from another environment** |
 | dev Postgres not running | `pnpm dev:db:up`: starts this checkout's container; the data is kept. `pnpm dev:db:status` lists every one |

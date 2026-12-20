@@ -101,7 +101,8 @@ For an app whose storage was created before its `DATA_JURISDICTION` was set. One
 ## Database driver
 
 `DATABASE_DRIVER` in `[vars]` picks how the Worker reaches Postgres. Missing means `postgres`; a fresh copy's tomls
-say `neon`. Locally `.dev.vars` overrides it. How the two differ for code: `docs/NEON-DRIVER.md`.
+say `neon`. Locally `.dev.vars` overrides it. How the two differ for code:
+`packages/kit-core/src/db/README.md`.
 
 | | `neon` | `postgres` |
 |---|---|---|
@@ -258,14 +259,11 @@ locally".
 **There is no fallback**: a failed send is logged and retried, never sent through the other one. With no key or
 binding, mail is logged instead of sent, except the sign-in link in production.
 
-**Switching to `cloudflare`**, staging first:
+**Switching to `cloudflare`**: set it up as `SETUP.md` 2.1 says, with the var in the staging toml first. Deploy, request
+a magic link, then production.
 
-1. Onboard the sending domain in the Cloudflare dashboard.
-2. Add `[[send_email]]` with `name = "EMAIL"` to both tomls.
-3. Set `EMAIL_SENDER = "cloudflare"` in the staging toml, deploy, and request a magic link. Then production.
-
-Switching back is the var and a deploy. Keep the Resend domain verified until you are sure: a new Cloudflare account has a daily sending
-quota, Workers Free sends only to verified addresses, and past either nobody gets a sign-in link.
+Switching back is the var and a deploy. Keep the Resend domain verified until you are sure: a new Cloudflare account has
+a daily sending quota, and past it nobody gets a sign-in link.
 
 ## Inbound email
 
@@ -313,20 +311,18 @@ split the step.
 - The page's `<title>` and description come from `APP_NAME` and `APP_TAGLINE` in `wrangler.toml` at build, whatever
   the environment
 - `NO_INDEX = "true"`, as staging has, covers what the Worker answers. Static files take theirs from a `_headers` file
-  in `apps/web/src/ui/public/`
-- Keep `AGENT_INTERRUPT_TIMEOUT` below how long the plan keeps a waiting Workflow: 30 days on Paid, 3 on Free
+  in `apps/web/src/ui/public/`. `robots.txt` must allow crawling, or a crawler never sees the noindex
+- Keep `AGENT_INTERRUPT_TIMEOUT` below the 30 days Cloudflare keeps a waiting Workflow
 
 ## Neon: project, branches, hosts
 
 - One project, a branch per environment, and **a password per branch**: with a shared one, a leaked string opens both.
   Use separate projects when the environments must be isolated from each other
-- Create `staging` before the first migration
-- **`neon`: the Worker uses the pooled host** (`ep-…-pooler.…`). **`postgres`: Hyperdrive uses the direct host**,
-  because it is a pooler itself
+- Hyperdrive takes the direct host because it is a pooler itself ("Database driver" says which host each driver uses)
 - Migrations and the RLS role run on the direct host. `db:migrate` strips `-pooler` itself, so either URL works in the
   GitHub secret
 - Never run the tests against a real branch: they truncate every table, and refuse any remote database but a throwaway
-  one you name (`docs/CONCEPTS.md` §4)
+  one you name (`SETUP.md` 1.8)
 
 ## CI/CD flow
 
@@ -357,34 +353,13 @@ with the version that is still running**: remove a column one release after the 
 
 ### Deploying through an external deployer
 
-With the repository variable `DEPLOYER_URL` set, CI holds no Cloudflare token and no database credential. It hands the
-build to a service that checks every binding first. Staging builds once and production deploys the same bytes, so
-promoting means publishing the draft release staging left. The contract, and what to configure: `docs/DEPLOYER.md`.
-
-### CI in a plugin's own repository
-
-A published plugin is tested against the oldest and the newest kit release its `"kit"` range admits. Its repository
-needs one workflow:
-
-```yaml
-name: CI
-on:
-  pull_request:
-  push:
-    branches: [main]
-jobs:
-  ci:
-    uses: rocketflare-dev/rocketflare/.github/workflows/plugin-ci.yml@main
-    with:
-      plugin_subdirs: '["plugins/approvals"]'   # omit when the plugin is the root of its repository
-```
-
-`kit_ref: <branch or tag>` tests against that one kit instead of the range. A failure at the oldest release means the
-plugin uses something newer: narrow its range. A failure at the newest means the kit moved: port the plugin.
+With the repository variable `DEPLOYER_URL` set, CI holds no Cloudflare token and no database credential, and promoting
+is publishing the draft release staging left (`SETUP.md` 3.7). The contract, and what to configure:
+`.claude/skills/rf-provision/deployer.md`.
 
 ### Bundle size
 
-Cloudflare limits the Worker to 3 MiB compressed on the free plan and more on Paid. After `pnpm build`,
+Cloudflare limits the Worker's compressed size. After `pnpm build`,
 `gzip -c apps/web/dist/api/worker.js | wc -c` is the entry's compressed size. A deploy refused for size, or a build
 that warns about UI size, is usually one new dependency: load it with a dynamic `import()`
 (`.claude/rules/kit/worker-startup.md`).
@@ -402,7 +377,12 @@ never fails on it:
 | `✖ Worker startup went over …` | refused. A retry may pass; the margin is the real problem |
 
 On the last two, run `pnpm startup --cloud` (the median and maximum of 8 uploads to a throwaway Worker), find what is
-heavy with `pnpm startup`, and follow `.claude/rules/kit/worker-startup.md`.
+heavy with `pnpm startup`, and follow `.claude/rules/kit/worker-startup.md`. The external deployer's path does not read
+the figure.
+
+**Do not move `compatibility_date` to 2026-11-17 or later without setting a module registry flag**: the date alone
+switches the registry, and the new one starts this bundle slower. Move when `pnpm startup --cloud --registry new` reads
+no worse than `--registry legacy`.
 
 ## Cloudflare API token scopes
 

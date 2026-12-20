@@ -63,6 +63,9 @@ Area guides, loaded with their files:
 - **A capability is a parameter, never a binding read inside**: `jobs`, `storage`, `locks`,
   `rateLimiter`, `mailer`, `realtime`, each the platform's member and never the whole `Platform`. A
   caller with a platform passes `mailer` to `sendEmail`, or the mail is only logged
+- **The unit list and the contracts travel as one value**, `HostSlice<K>`, `K` naming the contract parts read:
+  two parameters could come from two compositions. A route passes `hostOf(c)`; a job, cron or plugin context
+  already is one. A function that needs one list takes `unitsOf(c)` or `contractsOf(c)`
 - A unit hook that is part of an operation (`onTenantSuspended`, `onMembershipEnded`) runs with no
   try/catch; every other hook is best-effort. A hook that runs after the commit is handed
   `afterCommitFor(unit, after)`, so its jobs carry the unit's stamp and not the acting person's
@@ -105,8 +108,7 @@ In the area whose noun it is about; an app's own thing goes in the app.
 
 ## Rules you must not break
 
-- **Every query filters by `tenantId` from the auth context.** Cross-tenant SQL lives only in `admin/`
-  and the pre-tenant sign-in paths
+- Cross-tenant SQL lives only in `admin/` and the pre-tenant sign-in paths
 - **A security check never lives only in a route**: an app may rewrite the route. A role rule asks the
   matrix, never a role name
 - Only `src/db/client.ts` knows the driver

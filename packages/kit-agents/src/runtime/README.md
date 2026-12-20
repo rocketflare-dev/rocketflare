@@ -2,7 +2,8 @@
 
 Executing a run: the durable body the Workflow runs, the step bodies, the primitives an agent's
 `run()` is handed, and replay over a past run. Starting, reading, streaming and settling:
-`packages/kit-agents/src/runs/README.md`. How it works and its known gaps: `docs/CONCEPTS.md` §9.
+`packages/kit-agents/src/runs/README.md`. Rules for an agent's own code: `.claude/rules/kit/agents.md`.
+Known gaps: `docs/CONCEPTS.md` §9.
 
 ## The durable body (`internal/agent-run-body.ts`)
 
@@ -47,54 +48,3 @@ wires steps; their work is in `internal/runtime.ts`.
 - An unreadable checkpoint, journal row or turn means "not recorded": start fresh, never fail
 - A `strict`-privacy agent's journal is deleted at settle and its spans carry no content
 - **Replay is read-only twice**: a READ ONLY transaction, and a `ctx.db` that refuses writes. Keep both
-
-## Writing an agent's `run()`
-
-**A step retry or a resume re-enters `run()` from the top.** Everything below follows from that.
-
-- **A side effect goes through `ctx.once(key, fn)`.** It is at-least-once with a recorded result; return
-  ids, not rows. A key is used once per attempt: in a loop, pass what differs as `{ inputs }`, never a
-  counter. A pure model call inside one is `{ replay: 'rerun' }`
-- **`ctx.interrupt({ key, spec })` parks the run**, perhaps for days and across a deploy. Derive `key`
-  from an entity id, a step name or the question, never from a counter or a clock, or the run asks
-  forever. Put what follows it behind `ctx.once`
-- **A declined `approval` stops the run**; a declined `choice`, `input` or `form` is an answer the model is
-  told (`rejectionFor`)
-- **A loop passes `admission: ctx.admission`** (required) and `journal: ctx.journal`. At the top level it
-  also passes `resume: await ctx.checkpoint.load()` and `onCheckpoint: ctx.checkpoint.save`; a scope
-  has no checkpoint. Two loops in one scope each pass a `key`
-- A recorded result served on a retry emits no event: rebuild state derived from tool results out of
-  `loop.messages`
-- **An approval gate is the loop's, never the handler's.** Pass `approvals: ctx.approvals` and
-  `runApproved: ctx.once`, or the approved call runs twice. Deliver `ctx.steering()` notes through
-  `beforeTurn`
-- A loop's limits are `policy: meta.policy`, never a turn counter of your own
-- **Fan out with `ctx.map`, never `Promise.all` over `ctx` calls**, whose keys collide. Freeze the item
-  list with `once` first and return JSON. To run another agent's body inline use `withFanout`, not a
-  scope: that body resumes from the run's checkpoint
-- A child run is `ctx.spawn(key, …)`; a follow-up after the run settles is a trigger
-  (`packages/kit-agents/src/runs/README.md`)
-- **Never record usage or a model call yourself**: the runtime writes both, and a second row double-counts.
-  `ctx.recordUsage` is only for a client the agent built. Wrap work in `ctx.step`, and write your own
-  `tool.start` / `tool.end` only for a handler you call directly or a loop given its own `onEvent`
-- Pass `ctx.signal` to `runToolLoop` and to every `fetch`, and call `checkCancelled()` in a long loop of
-  your own: nothing else stops it
-- `ctx.decide` answers "what is this?"; the consequence is code branching on the answer and its
-  `confidence`. Freeze the items it judges first
-- Tools are `[...ctx.tools, ...ownTools, terminalTool]`. Never query from a tenant id the model
-  supplied. Declare a tool's effects: `.claude/rules/kit/tools.md`
-- **Everything learned from outside comes through `ctx`**, or the run cannot be replayed. A query on
-  `ctx.db` replays against today's data
-
-## When to bump `meta.version`
-
-Bump it when a run in flight across the deploy would read the wrong record: a top-level `ctx.once`,
-`ctx.decide` or `ctx.spawn` key renamed, removed or moved, or a decision asked about different state.
-Not for a prompt edit, a new tool, or a fix that keeps the keys.
-
-Then choose `onVersionChange`: `continue` (the default), `fail` or `rerun`. Keys that depend on order need
-`pinned: true`, which forces `fail`. The recordings check
-(`packages/kit-testkit/checks/api/agent-recordings.test.ts`) fails on a moved key at the same version.
-Record a run with
-`pnpm web agent:replay <agent> --tenant <slug> --run <id> --record tests/agent-recordings`, from a
-development or seeded organisation only: **the file holds the input and the model's turns.**

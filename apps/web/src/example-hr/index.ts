@@ -8,7 +8,7 @@
  *
  * Delete it with `example-sales`, which depends on it: `pnpm examples remove example-sales
  * example-hr` prints the plan, `--apply` carries it out, then the migration it names
- * (`docs/ADAPTING.md` §2).
+ * (`.claude/skills/rf-adapt/adapting.md` §2).
  */
 
 import { requireFeature } from '@rocketflare/kit-sdk/auth'

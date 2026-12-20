@@ -440,7 +440,7 @@ describe('deploy.yml `gated` step, for real', () => {
 })
 
 /**
- * Build once (deployer path, docs/DEPLOYER.md → Build once). `packages/kit-tools/bin/bundle.mjs` and its tests
+ * Build once (deployer path, .claude/skills/rf-provision/deployer.md → Build once). `packages/kit-tools/bin/bundle.mjs` and its tests
  * (`bundle.test.ts`, `bundle-lib.test.ts`) hold the logic; these pin the wiring that only YAML has.
  */
 describe('deploy.yml build once', () => {

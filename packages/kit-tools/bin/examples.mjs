@@ -9,7 +9,7 @@
  *                                              feature excepted)
  *       --allow-dirty                          apply onto a tree with uncommitted changes
  *
- * An example is demo content an app deletes or replaces (`docs/ADAPTING.md` §2). What removing one
+ * An example is demo content an app deletes or replaces (`.claude/skills/rf-adapt/adapting.md` §2). What removing one
  * means is read from `.rocketflare.json` — its surface's `paths`, and its `remove` recipe: the
  * edits to files it does not own, the commands run after, the steps left for a person — so the
  * logic is `packages/kit-tools/src/plugins/internal/examples-lib.mjs` and this file only reads arguments, checks the tree and

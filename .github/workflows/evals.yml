@@ -1,6 +1,6 @@
 name: Evals
 
-# Developer-run eval suites (D33, docs/EVALS.md) — OUTSIDE the gate, on purpose: a model's run-to-run
+# Developer-run eval suites (D33, .claude/skills/rf-evals/reference.md) — OUTSIDE the gate, on purpose: a model's run-to-run
 # variance must never block a merge, and every run spends real tokens. Two ways in:
 #
 #   - manual dispatch (Actions → Evals → Run workflow), optionally with a suite filter and a model;

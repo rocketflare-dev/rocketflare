@@ -1,7 +1,35 @@
 # rf-evals: reference
 
-Contents: [Commands](#commands) · [`EvalCase`](#evalcase) · [Judges](#judges) · [Targets](#targets) ·
-[Run file](#run-file)
+Evals call real models and cost money. Contents: [Setup](#setup) · [Layout](#layout) · [Commands](#commands) ·
+[A suite](#a-suite) · [`EvalCase`](#evalcase) · [Judges](#judges) · [Targets](#targets) · [Corpora](#corpora) ·
+[Run file](#run-file) · [Baselines](#baselines) · [CI](#ci)
+
+## Setup
+
+1. `pnpm test:db:up`. Evals share this checkout's test database, and create and migrate it themselves.
+2. Put `ANTHROPIC_API_KEY` in `apps/web/.dev.vars`: it serves both the model under test and the judge. With no key
+   every suite skips and says why.
+3. `pnpm eval`, or `pnpm eval <suite>` for one.
+
+Optional, in the same file. Nothing else is read from it, and a variable in the environment wins over it:
+
+| Key | For |
+|---|---|
+| `EMBEDDINGS_API_KEY`, or `GEMINI_API_KEY` | real embeddings. The corpus suites skip without one; other suites use made-up vectors and lean on word matching |
+| `FIREWORKS_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` | `--provider` and `--judge-provider` |
+| `LANGFUSE_*`, `OTEL_EXPORTER_OTLP_*` | exporting the traces, tagged `rocketflare.eval=true` |
+
+## Layout
+
+```
+apps/evals/
+  suites/<surface>/<name>.eval.ts     one describeCases(…) per suite
+  datasets/<name>.jsonl               one EvalCase per line
+  baselines/<suite>.json              committed scores of a known-good run
+  .evals/runs/<ts>-<sha>.json         each run's full report (git-ignored)
+  tests/                              checks that the datasets parse; in the gate
+packages/kit-evals/                   targets, judges, scoring: import from '@rocketflare/kit-evals'
+```
 
 ## Commands
 
@@ -13,8 +41,8 @@ Contents: [Commands](#commands) · [`EvalCase`](#evalcase) · [Judges](#judges) 
 | `--judge-model <id>` | The JUDGE's model |
 | `--provider anthropic\|fireworks\|openai\|gemini` | The target's provider (`anthropic` by default), with `FIREWORKS_API_KEY`, `OPENAI_API_KEY` or `GEMINI_API_KEY` in `.dev.vars` |
 | `--judge-provider …` | The same for the judge |
-| `--rerank none\|fireworks\|workers-ai` | Knowledge search's reranker (default `none`) |
-| `--context` | Situate each passage with the target model before it is indexed |
+| `--rerank none\|fireworks\|workers-ai` | Knowledge search's reranker (default `none`): see "Corpora" |
+| `--context` | Situate each passage with the target model before it is indexed, at one model call each |
 | `--compare [baseline\|<run.json>]` | Diff against the committed baselines (default) or another run; exit 1 on a regression |
 | `--threshold 0.1` | The per-judge drop that counts as a regression |
 | `--concurrency 2` | Suite files run at once; provider rate limits are the ceiling |
@@ -23,6 +51,26 @@ Contents: [Commands](#commands) · [`EvalCase`](#evalcase) · [Judges](#judges) 
 | `pnpm --filter @rocketflare/evals test` | The datasets parse (no model, no database) |
 | `pnpm cli feedback list [--rating up\|down] [--target message\|agent_run] [--json]` | The thumbs queue (admin+) |
 | `pnpm cli evals promote <id> --dataset <name> [--run] [--id <caseId>] [--dir <path>] [--yes]` | Append a draft case from a real message or run (admin+). Refuses to write tenant data unconfirmed |
+
+## A suite
+
+```ts
+// apps/evals/suites/agents/triage-ticket.eval.ts
+import { triageTicketOutputSchema } from '@rocketflare/shared/ai/agents'
+import { agentDirectory } from '@/api/services/agents/registry'
+import { agentHarness, ContainsJudge, describeCases, loadDataset, RubricJudge, SchemaJudge } from '@rocketflare/kit-evals'
+
+describeCases('agent · triage-ticket', {
+  harness: agentHarness('triage-ticket', agentDirectory),
+  judges: [SchemaJudge(triageTicketOutputSchema), ContainsJudge(), RubricJudge()],
+  cases: loadDataset('triage-ticket'),
+  threshold: 0.7, // mean judge score a case must reach
+})
+```
+
+- Each case runs in an organisation of its own, holding only its `context` documents.
+- `EVAL_TENANT=<slug> pnpm eval <suite>` runs over an existing organisation's rows, with `DATABASE_URL` at a local copy.
+  **It writes to that organisation: never point it at a database you keep.**
 
 ## `EvalCase`
 
@@ -91,8 +139,39 @@ In `packages/kit-evals/src/`.
 | `retrievalHarness(corpus)` | knowledge search as the corpus tenant's owner, 20 hits | the ranked hits |
 | `skillHarness({ skill, task, docs? })` | one model call with a skill's text (and `docs`) as the system prompt | the answer, usage |
 
+`skillHarness` checks that a skill's text leads to the right answer: `suites/skills/how-do-i.eval.ts` is the example. To
+test a domain's own service, build a target from `caseWorld`, `withEvalScope`, `tenantSpend` and `promptHash`
+(`@rocketflare/kit-evals`).
+
 With `corpus`, cases share one tenant, ingested once. A run that parks on a person is cancelled and scores as a
 miss.
+
+## Corpora
+
+A **corpus** is dozens of documents ingested once and shared by every case that asks about them, so ranking matters. Put
+it anywhere under `datasets/`. `packages/kit-evals/tests/evals/corpus.test.ts` checks that every quote is verbatim in its
+document.
+
+```
+<name>/docs/<doc-id>.md   front matter (title, date, origin: upload|integration, source, kind) + markdown
+<name>/corpus.json        optional {"organisation"}: whose knowledge base it is
+<name>/retrieval.jsonl    {"id","query","expected":[{"doc","passage"}],"tags"}: the passage's TEXT, never a chunk id
+<name>/chat.jsonl         EvalCase lines about the corpus (`context: []`)
+<name>/entities.jsonl     {"entityType","name","aliases"}
+<name>/facts.jsonl        {"id","entityType","entity","key","value","doc","quote","validFrom","validTo"}
+<name>/conflicts.jsonl    {"id","entityType","entity","key","a","b","winner","why"}: pairs of fact ids
+```
+
+| Suite | Runs over a corpus with | Measures |
+|---|---|---|
+| `knowledge · retrieval` | `retrieval.jsonl` | whether search ranks the right passage high (recall, MRR, precision). No chat model |
+| `chat · knowledge` | `chat.jsonl` | answers grounded in the corpus |
+| `knowledge · facts` | `facts.jsonl` | facts extracted, conflicts caught, false alarms. It never fails a run |
+| `chat · conflicts` | `conflicts.jsonl` | whether an answer gives both sides of a planted conflict, with sources. Read a failure's rationale before changing a prompt: the judge may reject a correct extra source |
+
+`--rerank` and `--context` each measure one change to retrieval: compare at least three runs a side. `workers-ai` needs
+`CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the environment. `RERANK_CANDIDATES=n` before the command sets how
+many passages are reordered. Scores differ by model, so set `RERANK_MIN_SCORE` from your own run.
 
 ## Run file
 
@@ -101,3 +180,15 @@ modelsObserved, judgeModel, promptHashes: { <promptKey>: [hash] } }`. Per case:
 `testResults[].assertionResults[]` → `title` (the case id), `status`, `meta.eval.{avgScore, scores[]}`
 (each with `metadata.rationale`) and `meta.harness.run` (`session.events`, `usage`, `timings`,
 `artifacts`).
+
+## Baselines
+
+`pnpm eval:baseline [suite]` writes `apps/evals/baselines/<suite>.json` from a run you have read and agreed as the new
+normal. Commit it, and say why in the pull request. `pnpm eval --compare` then lists regressions, and exits 1 when a judge
+drops by more than `--threshold`. **Never refresh a baseline to make a comparison pass.**
+
+## CI
+
+`.github/workflows/evals.yml` runs `pnpm eval --compare` when started by hand, or on a pull request labelled `run-evals`,
+with the `ANTHROPIC_API_KEY` repository secret. It uploads the run file. Keep it out of the gate: models vary from run to
+run.

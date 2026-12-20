@@ -28,9 +28,7 @@ There is no root export: import the module, so a bundle carries only what its co
 
 ## How it works
 
-**Naming.** `<thing>Schema` is a response or a record, `<thing>RequestSchema` a body,
-`<thing>QuerySchema` a query. The type beside it is `z.infer`, never written by hand. A timestamp is
-`z.coerce.date()`; a nullable column is `.nullable()`, not `.optional()`.
+**Naming** is the app's contracts' too: `packages/shared/KIT.md`, "Rules".
 
 **The closed sets (`registry/`).** Agent keys, job types, subjects, flags and realtime roots are the kit's
 members plus every unit's. The generic half is here, and the app's composer calls it with its units.
@@ -43,10 +41,12 @@ members plus every unit's. The generic half is here, and the app's composer call
 - An app registers its unit tuple once, by augmenting `registry/registry`, the module that declares
   `KitRegistry`; augmenting a re-export does not compile
 
-**Route contracts (`routes/`).** Each binds existing schemas and never defines one again. `errors` lists
-only what a caller branches on. Keep a module that needs `@ag-ui/core`, and what the first page calls, in
-files of their own (`routes/agents-stream.ts`, `routes/session.ts`): importing either would pull the rest
-into the start-up bundle.
+**Route contracts (`routes/`).** `defineRoute` describes a route a kit client calls: method, path, who may
+call it, its schemas, how it answers, its errors and cookies. The CLI and the UI call through it
+(`callRoute`, `routeUrl`), and `pathOf` gives the path alone. Each binds existing schemas and never
+defines one again. `errors` lists only what a caller branches on. Keep a module that needs `@ag-ui/core`,
+and what the first page calls, in files of their own (`routes/agents-stream.ts`, `routes/session.ts`):
+importing either would pull the rest into the start-up bundle.
 
 ## Where a new thing goes
 
@@ -69,7 +69,7 @@ into the start-up bundle.
 ## Rules you must not break
 
 - **Only the four imports above**: this package is bundled into the browser, the Worker and the CLI. A fifth
-  needs a written reason (root `KIT.md`, "Contracts")
+  needs a written reason (root `KIT.md`, "Where code goes")
 - **`registry/` never reaches the app**, type-only imports included. Take what is app-shaped as an argument
   or a type parameter
 - **A unit's contract never imports a type derived from the unit list**: the tuple would refer to itself, or
@@ -78,7 +78,7 @@ into the start-up bundle.
   another's: take a table keyed by it. No check catches this
 - `ai/interrupts.ts` imports neither `@ag-ui/core` nor `registry/agents.ts`, which imports it: the cycle
   crashes at load, not at compile time
-- **`featureBucket` is a wire format**: changing it reshuffles every live rollout
+- **`featureBucket` is a wire format**: `packages/kit-core/README.md`, "Feature flags"
 - A Workflow event type (`AGENT_RESUME_EVENT`) has no `.`: it is refused only once deployed
 - **No schema carries a secret out**: `hasCredential`, never a key, and `apiKey` is write-only
 - **`documentSchema` never carries text or vectors, and an artifact carries ids**, with its size caps here

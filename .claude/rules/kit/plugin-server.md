@@ -15,9 +15,10 @@ paths:
 # A unit's server slots (a domain's or a plugin's)
 
 A domain (`defineDomain`) and a plugin (`ServerPlugin`) have the same slots and the same rules. Signatures:
-`docs/plugin-api.md`. How a slot behaves: `docs/CONCEPTS.md` §16 and §20. Examples: `apps/web/src/example-hr/`, and
-`packages/plugin-example-feature/` with `apps/web/src/plugins/example-feature/`. A plugin's barrels, boundaries and namespacing:
-`apps/web/src/plugins/KIT.md`. Writing an agent: `apps/web/src/api/services/agents/KIT.md`.
+`docs/plugin-api.md`. Examples: `apps/web/src/example-hr/`, and `packages/plugin-example-feature/` with
+`apps/web/src/plugins/example-feature/`. Declaring a domain, and reaching another unit:
+`.claude/rules/kit/domains.md`. A plugin's barrels, boundaries and namespacing: `apps/web/src/plugins/KIT.md`.
+Writing an agent: `.claude/rules/kit/agents.md`.
 
 ## Routes
 
@@ -31,13 +32,18 @@ A domain (`defineDomain`) and a plugin (`ServerPlugin`) have the same slots and 
   the tenant the proof carried, call `ctx.requireOn(tenantId)`, re-check the flag with
   `ctx.features(tenantId)`, and answer by `ctx.enqueue`. Re-check a person with `memberCan` right after
   `verifyState`: a signed state outlives a demotion
-- A path another party fixes is an `outsideMounts` entry with its reason, never a hand-mounted router
+- **Where an organisation turned the unit off**, its routes answer 404 `domain_unavailable`, its pages and
+  tools vanish, and its runs, jobs, events and cron tasks skip that organisation, global admins included
+- A path another party fixes is an `outsideMounts` entry with its reason, never a hand-mounted router. One
+  that overlaps another route stops the app at start
 - A prefix outside `/api` goes in `apiPrefixes`, and in `run_worker_first` in both tomls (provision
   writes it)
 - `publicSites` answers whole hosts. `hosts` returns `null` on bad config; `cache.generation` and `csp`
-  run on cache hits, so neither touches Postgres; scripts load from `/site-assets/` only
+  run on cache hits, so neither touches Postgres; scripts load from `/site-assets/` only. A cached request
+  reaches the router without cookies, and only a plain 200 is stored
 - A route that serves a framed PDF or image calls `ctx.embeddable(row.contentType)` before any 304.
-  `responseHeaders` and `cspSources` add headers and exact https origins; never set the kit's own
+  `responseHeaders` and `cspSources` add headers and exact https origins; a kit header, a wildcard or `'unsafe-inline'` stops the
+  app at start
 
 ## Permissions
 
@@ -58,7 +64,8 @@ A domain (`defineDomain`) and a plugin (`ServerPlugin`) have the same slots and 
 - `linkByEmail: true` only for a domain the connection proved it owns, or one tenant's provider can
   sign in as anyone
 - `ssoPolicy` answers `required` only for a proved domain, with `tenantId`, and `connectionId` when
-  tenants have their own connections. **Every new sign-in path asks the policy before it admits**
+  tenants have their own connections. **Every new sign-in path asks the policy before it admits**, and
+  a policy that throws refuses the sign-in
 - An auth flow's state is a flow cookie: `setFlowCookie(cookieJar(c), '__Host-<id>_<name>', value)`
 - Codes and semantics: `.claude/skills/rf-plugin/reference.md`, "Identity and SSO"
 
@@ -67,17 +74,23 @@ A domain (`defineDomain`) and a plugin (`ServerPlugin`) have the same slots and 
 - Start a run with `ctx.startAgentRun`, and answer, cancel or settle one with `ctx.answerAgentRun`,
   `ctx.cancelAgentRun` and `settleAgentRun`; never write `agent_runs`. Guard the route first: that
   guard is the only permission asked
-- **A job passes an `idempotencyKey` naming the work** (`receipt:<documentId>`), never the message id.
+- **A job passes an `idempotencyKey` naming the work** (`receipt:<documentId>`), never the message id. A key
+  never expires: vary it to run the same work again.
   `subject` links the run to a record and locks nothing; `concurrencyKey` allows one active run per
   record
-- An agent only your routes start declares `meta.startedBy: 'unit'` and no `bindable`. One behind a flag
-  declares `meta.feature`
-- "After this run, run that one" is an `eventTrigger` on `KIT_RUN_SETTLED_EVENT`
+- `startAgentRun` starts your own agents, the kit's and those of a unit in `dependsOn`, as the signed-in
+  person; the others act on your own agents' runs. An agent only your routes start has no `bindable`
 - **Emit an event after the write**: `ctx.emit(name, { payload, idempotencyKey })`, declared in the
   shared entry and in `plugin.json`. Payloads are ids. Handlers are idempotent on `event.id`. Never
   take an agent key from a visitor's payload
-- A job runs only while its tenant is active, so work owed on suspension goes in a hook. Job handlers:
-  `packages/kit-core/src/jobs/README.md`
+- **A job handler runs at least once**: make it idempotent. **Never rename a job type or an event**: queued
+  messages and stored rows hold the old name. A changed payload is a new type
+- A job runs only while its tenant is active and, if a person queued it, while they still have access:
+  work owed on suspension or removal goes in a hook
+- **Email**: build it with `emailShell`, `emailButton` and `escapeHtml` (`@rocketflare/kit-sdk/email`), and
+  escape what you put in the body. Call `queueEmail` after your transaction commits, or
+  `writeEmail({ ...ctx, db: tx }, …)` inside it and `enqueueEmail(ctx, ref)` after: a job can run before its
+  row is visible, and drop it
 - **A cron is `perTenantTask(name, ctx => …)`**. Only a task that must span organisations is
   `allTenants: true`, and it skips `ctx.tenantsOff` itself
 - `emailHandlers` claim a local part. An address is not an organisation: check the sender, resolve the
@@ -95,7 +108,7 @@ A domain (`defineDomain`) and a plugin (`ServerPlugin`) have the same slots and 
 - Knowledge goes through `ingestDocument` / `ingestDocumentFile` with `source: '<id>:<kind>'` and an
   `externalId`, never a `documents` insert. **Visibility defaults to the whole organisation**: one
   person's data passes `userId`, `visibility: 'groups'`, `groupIds: []`. `domain: '<id>'` limits it to
-  people who may open your unit. Pass `reviewerUserId`
+  people who may open your unit, admins included. Pass `reviewerUserId`
 - `ingestPlatformDocument` writes what every organisation reads: never tenant data
 - `knowledgeEntityTypes` are `<id>.<name>`, with schemas that render as JSON Schema (`z.iso.date()`,
   never `z.date()`); your own `resolve` filters by tenant
@@ -104,15 +117,17 @@ A domain (`defineDomain`) and a plugin (`ServerPlugin`) have the same slots and 
 
 - Best-effort, after the commit, idempotent: `onTenantCreated`, `onTenantDeleted`,
   `onTenantStatusChanged`, `afterMembershipEnded`, `onUnitToggled`, `seed`, `seedDemo`. Nothing a tenant
-  needs may arrive only this way
+  needs may arrive only this way. Reactivating a suspended organisation restarts nothing: its cancelled
+  runs and dropped jobs stay so
 - **Queue an email or a job about a removal, a block or a suspension from the after-commit hook**
   (`afterMembershipEnded`, once per act with every ending, never for a `support` row;
   `onTenantStatusChanged`), through its `after.platform`: those jobs run as your unit, so they are not
   refused for the person who acted
 - **Part of the operation, and a throw fails it**: `onMembershipEnded` (inside the transaction: write on
   `tx`, no network) and `onTenantSuspended`. Use them for access that must end with the operation
-- `onTenantDeleting` runs before the cascade and may `{ refuse: '<reason>' }`; do nothing irreversible
-  outside Postgres there. `onTenantDeleted` is for state the cascade cannot reach: derive a Durable
+- `onTenantDeleting` runs before the cascade and may `{ refuse: '<reason>' }`, a 409 nothing overrides; one
+  that throws or outlives 10 s is a 409 a global admin may force past. Do nothing irreversible outside
+  Postgres there. `onTenantDeleted` is for state the cascade cannot reach: derive a Durable
   Object's name from the tenant id, or it can never be purged
 
 ## Cost

@@ -1,0 +1,66 @@
+# The layers of a slice: where each goes
+
+Contents: [The order to build in](#the-order-to-build-in) ·
+[One row per layer](#one-row-per-layer) · [Adding an agent](#adding-an-agent)
+
+Where a domain's files live, and the five app lists that name it: `.claude/rules/kit/domains.md`, "Declaring one". Copy
+`apps/web/src/example-sales/`, the fuller example. A plugin is a package of its own: `apps/web/src/plugins/KIT.md` and
+`packages/plugin-example-feature/README.md`.
+
+## The order to build in
+
+Each layer is green before the next.
+
+1. **Contract**: zod schemas for the record, its create and update bodies, and the list query
+2. **Schema**: the table, with `tenantId: tenantRef(tenants)` and `tenantIsolation('<table>')`. Then `pnpm db:generate`, read the SQL,
+   `pnpm db:migrate` (`.claude/rules/kit/database.md`)
+3. **Route**: validated with the contract, guarded by the domain's own subject, filtered by tenant. Test that another
+   organisation cannot read, list or delete the row (`.claude/rules/kit/api.md`)
+4. **Hook**: queries keyed from the domain's `queryKeys`. A service that changes a record nudges that same key, and the page
+   refreshes
+5. **Page**: from `@rocketflare/kit-ui/components/shared`, lazy-loaded, behind the same guard as its nav item
+   (`.claude/rules/kit/ui.md`)
+6. **Command**, if it needs one (`apps/cli/README.md`)
+
+Work over 30 seconds never runs in a route: use a job, or an agent run.
+
+## One row per layer
+
+A domain and a plugin fill the same slots. The last column is for something that belongs to no unit.
+
+| Layer | Slot | In the app's scaffold |
+|---|---|---|
+| job type and handler | `jobs`, `jobHandlers` | a domain's |
+| subject, and who may do what | `subjects`, `grants` | the kit's subjects and your own roles: [roles.md](roles.md) |
+| feature flag | `features` | a domain's |
+| `[vars]` | `config` | `appConfig` in `apps/web/src/config.ts`; and both tomls |
+| route | `mounts`; `publicMounts` and `outsideMounts` without a session | `apps/web/src/api/routes/`, mounted in `apps/web/src/api/index.ts` |
+| agent | `agentKeys`, `agents`, `prompts` | `apps/web/src/api/services/agents/registry.ts` |
+| tool for chat, agents and MCP | `tools` (`.claude/rules/kit/tools.md`) | a domain's |
+| starting work when something happens | `events`, `eventHandlers` | a domain's |
+| cron | `scheduledTasks`, under an expression both tomls hold | a domain's |
+| upload | `uploadTargets` | a domain's |
+| facts read from documents | `knowledgeEntityTypes` | a domain's |
+| rows hidden from some members | `visibilityResources` | a domain's |
+| new organisation, demo data | `hooks.onTenantCreated`, `hooks.seed`, `hooks.seedDemo` | `apps/web/scripts/seed.ts` |
+| page | `routes` (lazy) | `apps/web/src/ui/App.tsx` |
+| nav item, count on it | `nav`, `navBadges` | `apps/web/src/ui/nav.ts` |
+| account menu link, query keys | `userMenu`, `queryKeys` | `createKitUi` in `apps/web/src/ui/kit.ts` |
+| settings tab | `settingsTabs` | `apps/web/src/ui/pages/settings/tabs.ts`, and its component in `SettingsLayout.tsx` beside it |
+| agent's form | `agentForms` | `apps/web/src/ui/pages/agents/forms/index.ts`; its output, `outputs/index.ts` beside it |
+| response header | `responseHeaders` | `apps/web/src/api/response-headers.ts` |
+| another site's script, frame or connection | `cspSources` | `apps/web/src/api/csp-sources.ts` |
+| command | `CliPlugin.register` | `apps/cli/src/app.ts` |
+| cross-tenant query | `unscopedAllowlist` | `apps/web/src/kit-checks.ts` |
+| table with no tenant | `rlsExcludedTables` | a domain's |
+
+## Adding an agent
+
+`apps/web/src/api/services/agents/KIT.md` has the steps for the app's own list; a domain declares `agentKeys`, `agents` and
+`prompts`. What a `run()` may do: `.claude/rules/kit/agents.md`.
+
+- **If it does anything consequential, ask a person first**: `ctx.interrupt({ key, spec })` for a step the code takes
+  (`summarize-text`), `Tool.requiresApproval` for a tool the model calls (`research-topic`)
+- A run page, timeline and approval panel are there already. Without a form of its own the page builds one from the input schema
+- Test it with a scripted model (`.claude/rules/kit/testing-api.md`). If it asks, also test that answering it leaves one question
+  and one copy of what it wrote: `apps/web/tests/api/agent-research.test.ts` is the model

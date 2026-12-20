@@ -9,7 +9,8 @@ argument-hint: "[quick|standard|deep] [path | <ref>..<ref>]"
 > **This app's additions.** If `docs/app/skills/rf-security.md` exists, read it first. It may add steps and narrow this skill, never relax running only when asked, with the mode and the budget agreed first, findings kept outside the repository until fixed, and never deleting anything to make an environment; where it tries to, this skill wins.
 
 **Run it only when the person asks, and agree the mode, the budget and its cost before reconnaissance**
-(`docs/SECURITY-AUDIT.md`, "Modes"). Docker must be running, and `docs/THREAT-MODEL.md` must exist.
+("Choosing a run" below; what to have ready: [guide.md](guide.md)). Docker must be running, and
+`docs/THREAT-MODEL.md` must exist and describe this app.
 
 This wraps Cloudflare's security-audit skill, vendored in `upstream/`. Read `upstream/SKILL.md` and follow its
 workflow with the overrides below. **Where they differ, this file wins.** Every mechanical step goes through
@@ -90,7 +91,7 @@ another model. The run ends `incomplete`: tell the owner.
 ## After the run
 
 Report the counts, each confirmed finding with its severity, and everything `needs_validation` with the fact that
-blocks it. State the coverage honestly: a clean run is not proof of no bugs.
+blocks it. How to read each output file, and the limits of a run: [guide.md](guide.md). State the coverage honestly: a clean run is not proof of no bugs.
 
 The audit does not change source. When a finding is fixed, its proof becomes a permanent regression test: in an app,
 under `apps/web/tests/api/`; in the kit, in the `tests/api/security/` folder of the package it fixes.

@@ -1,0 +1,63 @@
+---
+paths:
+  - apps/web/src/*/index.ts
+  - apps/web/src/*/public.ts
+  - apps/web/src/app.ts
+  - apps/web/src/app-ui.ts
+  - apps/web/src/app-schema.ts
+  - packages/shared/src/app.ts
+  - apps/cli/src/app.ts
+---
+
+# App domains
+
+A domain holds this app's own concepts and logic. Its slots are a plugin's:
+`.claude/rules/kit/plugin-server.md`, `.claude/rules/kit/plugin-ui.md`. Worked examples:
+`apps/web/src/example-hr/`, `apps/web/src/example-sales/`.
+
+## Declaring one
+
+- **Where it lives**: `apps/web/src/<id>/` with `index.ts` (`defineDomain`), `server/`, `ui/`
+  (`defineDomainUi`), `db/schema.ts`, and at most one `public.ts` and one `ui/public.ts`. Contracts in
+  `packages/shared/src/<id>/`, commands in `apps/cli/src/<id>/`, tests in
+  `apps/web/tests/<id>/{api,ui,config}`
+- **Five lists wire it**, one line each: `apps/web/src/app.ts`, `app-ui.ts`, `app-schema.ts`,
+  `packages/shared/src/app.ts`, `apps/cli/src/app.ts`. An upgrade never writes them
+- **Everything carries its id**: job types and events `<id>.x`, `/api/<id>`, query keys `<id>:…`, tables from
+  its prefix (the id's first segment and `_`, or `tablePrefix`, or an exact `tables` list)
+- **Write `dependsOn`, `tablePrefix` and `tables` as literals**: the boundary check reads them from source
+- **A domain cannot fill** `loginMethods`, `ssoPolicy`, `publicSites` or `apiPrefixes`: those are a plugin's
+- **`access` is live** (`'tenant'`, the default, or `'groups'`): it holds for every organisation that has not
+  chosen in Settings → Domains, so changing it in code changes who gets in at the next deploy
+- `budget` caps what the domain's runs and its `streamChat` may spend in a day, and its active runs
+- A rollout flag gates the mount (`requireFeature`) and each agent (`meta.feature`). It is never a reason to
+  split a domain
+
+## Reaching another unit
+
+| You need | Use |
+|---|---|
+| to react when something happened | its event |
+| to read or command it now | its `public.ts`, with the caller's context, along a `dependsOn` edge |
+| its component or hook | its `ui/public.ts`, from your own `ui/`, along the same edge |
+| an agent over both | one run: `ctx.tools` already holds every unit's tools |
+
+- Every function in `public.ts` is `definePublic('<id>', fn)`, so it refuses while the unit is off. The
+  callee's grants are not asked: the caller's door decided
+- `dependsOn` names plugins too, and has no cycles
+- **A plugin that needs a domain never imports it.** It declares an extension key the domain fills, or
+  publishes a function the domain calls in its own transaction (the domain lists the plugin in
+  `dependsOn`), or emits its own event
+- **Another unit's table objects skip its switch and its rules**: the check only warns
+- **Code two domains share** has one home. Server code belongs to the domain that owns the concept, reached
+  through its `public.ts`; when neither owns it, a third domain holds it. Pure code (schemas, constants, a
+  formula) may sit in `packages/shared/src/`. A shared folder under `apps/web/src/` fails the check
+
+## The check
+
+`pnpm test config packages/kit-testkit/checks/config/units.test.ts` finds an undeclared kit import,
+another unit's internals, a domain missing from `dependsOn`, an export of `public.ts` without
+`definePublic`, and a table outside its namespace. Each finding names the fix. Between two of the app's
+own domains, and for a plugin missing from `dependsOn`, it only warns.
+
+Moving an app-owned plugin into a domain: `.claude/skills/rf-plugin/adopt-as-domain.md`.

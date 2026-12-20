@@ -76,6 +76,9 @@ database, the driver seam, the RLS helpers and a kit table's checklist:
 - A pre-aggregated table is a plain table, rebuilt: materialised views cannot refresh through the
   pooler. Its grain is a unique constraint, with no surrogate `id` and no foreign key to `users`
 - A generated column added to a large table rewrites it under an exclusive lock
+- A foreign key to a kit row names the table through `@rocketflare/kit-sdk/schema-symbols`. One to
+  `agentRuns` or `documents` is nullable with `onDelete: 'set null'`, and needs that unit in the app. A stored
+  file gets its row from `storeUploadedFile`
 - `EMBEDDING_DIM` must match the default embeddings model. Another width is a new table and a
   re-embed, never an `ALTER`. Every chunk records its `embedding_model`, or dense search never finds it
 - `knowledge_facts` has no grants of its own: every read joins `documents` under
@@ -85,9 +88,10 @@ database, the driver seam, the RLS helpers and a kit table's checklist:
 
 - Open a database only through the app's `kit.database` (`c.get('db')`, `ctx.db`); one client per
   request or invocation
+- **SQL takes bound parameters** (Drizzle, or the `sql` tag). Never build it from strings
 - **Raw results only through `rows()` / `affected()`**, driver errors only through `pgErrorCode()` /
-  `isUniqueViolation(err, constraint?)` (`@rocketflare/kit-sdk/db`). A raw timestamp is text under
-  both drivers: parse it where you read it
+  `isUniqueViolation(err, constraint?)` (`@rocketflare/kit-sdk/db`). The values raw SQL gives are in the
+  table below
 - **Session state only inside a transaction** (`SET LOCAL`, `set_config(…, true)`,
   `pg_advisory_xact_lock`): outside one it works locally and is gone by the next query deployed. No
   `LISTEN/NOTIFY`, session advisory locks or `PREPARE`
@@ -98,6 +102,16 @@ database, the driver seam, the RLS helpers and a kit table's checklist:
   `asAppDatabase(tx)` hands it to app code, never a cast. App code uses `Database`. A `with:` on a
   view sees only relations declared in table files; one from a `relations.ts` part is typed `never`
 
+**Raw SQL gives the same values under both drivers**, not what postgres.js alone would
+(`packages/kit-testkit/checks/driver/driver.test.ts`):
+
+| Value | You get |
+|---|---|
+| a timestamp | Postgres's text (`'2026-01-02 03:04:05.678+00'`), never a `Date`: parse it where you read it |
+| `bigint`, `numeric` | a string |
+| `text[]`, `int[]`, `bigint[]`, `jsonb[]` | arrays of strings, numbers, strings, objects |
+| date, interval and `numeric` arrays | Postgres's text, unparsed |
+
 ## Migrations
 
 1. Edit the table file, then `pnpm db:generate` (a plugin's: `--name plugin-<id>-<version>`)
@@ -105,6 +119,7 @@ database, the driver seam, the RLS helpers and a kit table's checklist:
    Postgres refuses is named
 3. `pnpm db:migrate`. Tests migrate by themselves
 
+- Without a terminal `db:generate` fails when drizzle-kit has a question (new, or renamed?): run it in one
 - drizzle-kit can emit a composite foreign key before the `UNIQUE` it needs: move it after, by hand,
   before the file is applied
 - Never edit an applied migration or `apps/web/migrations/meta/`. Custom SQL or a data fix:
@@ -117,9 +132,3 @@ database, the driver seam, the RLS helpers and a kit table's checklist:
   (`packages/kit-core/src/db/supplements.ts`). Never `SECURITY DEFINER` over a tenant table. To
   retire one, replace it with one that drops the object `IF EXISTS`
 - Never write a migration that renames or drops the app role (`docs/RLS.md`, "After a replant")
-
-## The local Neon proxy
-
-Our image, pinned by digest in both compose files and bumped together. Its start script is baked in:
-edit it, rebuild and push (`apps/web/docker/Dockerfile.neon-proxy`), re-pin. Never bind-mount it: some
-Docker contexts cannot see the checkout, and mount an empty directory.

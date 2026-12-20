@@ -1,5 +1,5 @@
 /**
- * The pure half of build-once deploys (`packages/kit-tools/bin/bundle.mjs`, `docs/DEPLOYER.md` → Build once):
+ * The pure half of build-once deploys (`packages/kit-tools/bin/bundle.mjs`, `.claude/skills/rf-provision/deployer.md` → Build once):
  * the staging job packs the bytes it built and validated into `launch-bundle-<tag>.tgz`, and the
  * production job unpacks and deploys THOSE bytes instead of rebuilding the tag.
  *
@@ -52,7 +52,7 @@ export function bundleDigest(files) {
 }
 
 /**
- * The digest of an upload body (`docs/DEPLOYER.md` → upload `digest`): `bundleDigest` over the
+ * The digest of an upload body (`.claude/skills/rf-provision/deployer.md` → upload `digest`): `bundleDigest` over the
  * files the payload carries, each at its bundle path — module `rel` at `worker/<rel>`, asset
  * `/<rel>` at `ui/<rel>` — hashed from the decoded base64. The deployer recomputes it from what it
  * received, so it is computed over the payload, never read from a manifest; for a payload unpacked

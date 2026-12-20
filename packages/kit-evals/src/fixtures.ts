@@ -54,7 +54,7 @@ export interface CaseWorld {
  * A fresh tenant and owner for the case. With `EVAL_TENANT=<slug>` (and `DATABASE_URL` at a LOCAL
  * copy of real data) the case joins that existing tenant as a new owner instead, so a suite can be
  * run over real rows; the case adds to that tenant only its own owner, the run's provider and
- * model rows and its context documents (docs/EVALS.md).
+ * model rows and its context documents (.claude/skills/rf-evals/reference.md).
  */
 async function caseTenant(db: ReturnType<typeof setupTestDatabase>) {
   const slug = EVAL_TENANT

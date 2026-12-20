@@ -6,8 +6,8 @@ in one Cloudflare Worker (`apps/web`), a CLI (`apps/cli`), private zod contracts
 
 ## Start here
 
-- **How a subsystem works, and its known gaps**: `docs/CONCEPTS.md`, one section each. Read the section
-  before assuming a capability exists; update it when you change one
+- **What the kit has, and its known gaps**: `docs/CONCEPTS.md`, an index with one entry per subsystem. Read
+  the entry before assuming a capability exists; it names the rule or skill that holds the detail
 - **Where the app stands and what comes next**: a new app `/rf-start`; only the setup `/rf-setup` (by hand,
   `SETUP.md`); only the rename `/rf-adapt <slug>`. Settle nothing about the app's design before
   `/rf-start` asks
@@ -46,19 +46,20 @@ apps/web/src/ui/          the React app: App.tsx, kit.ts, nav.ts, pages/, theme.
 apps/web/src/kit.ts       the assembly: config, platform, units, roles
 apps/web/src/config.ts    the app's own typed vars (appConfig)
 apps/cli/src/             the CLI assembly and the domains' commands
-apps/evals/               eval suites, datasets and baselines (docs/EVALS.md)
+apps/evals/               eval suites, datasets and baselines (/rf-evals)
 packages/shared/src/      the app's contracts, each domain's under <domain>/
 packages/kit-*/           the kit's code; each README.md says where a new thing goes
 ```
 
 - **Domain or plugin?** A new business process is a **domain**. A **plugin** is a capability that several
   apps or domains reuse. Both are units with the same slots and namespaces
-  (`docs/CONCEPTS.md` §20, §16). `example-hr` and `example-sales` are the example domains
+  (`.claude/rules/kit/domains.md`). `example-hr` and `example-sales` are the example domains
 - Reach another domain through its `public.ts` (a page: `ui/public.ts`) along a `dependsOn` edge, or by
   its event, never through its tables
 - **Import only a kit package's public subpaths**, `@rocketflare/kit-<name>/<subpath>`: a path with
-  `/internal/` is the kit's own. Packages import only earlier ones: contracts, core, ai, agents, mcp,
-  platform-cloudflare, ui, sdk, cli, tools, testkit, evals
+  `/internal/` is the kit's own and may change in any release. A public name goes only after a release
+  marked it `@deprecated`, at least one minor later. Packages import only earlier ones: contracts, core,
+  ai, agents, mcp, platform-cloudflare, ui, sdk, cli, tools, testkit, evals
 - Contracts import only `zod`, siblings and type-only `@casl/ability`; `packages/shared` never imports an
   app
 
@@ -88,13 +89,11 @@ refuses generated files: run the command it names.
 belong to the kit, and an upgrade replaces them. Put the app's conventions, corrections and removals in its
 own: `CLAUDE.md` (below the `@KIT.md` line), `.claude/rules/app/`, `docs/app/`. Rules load by path.
 
-**In the kit repository only** (`.rocketflare.json` `app` is null), a behaviour change adds a porting note,
-`docs/upgrades/unreleased/<slug>.md`, in the same commit, and `pnpm kit:release` cuts a release. An app
-writes none: it keeps its own `CHANGELOG.md`.
+An app keeps its own `CHANGELOG.md` and writes no porting note.
 
 ## Non-Negotiables
 
-- **The gate**: `pnpm gate` passes before every push. It is the judge: a gentler check passes what it fails
+- **The gate**: `pnpm gate` passes before every push
 - **Tenant isolation**: every query filters by `tenantId` from the auth context, and every tenant table
   calls `tenantIsolation()`. A plugin or a domain proves its own with a second organisation's test
 - **A security check lives in the service**, never only in a route

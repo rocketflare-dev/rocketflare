@@ -168,7 +168,7 @@ export { useFeature, usePermissions } from '@rocketflare/kit-ui/hooks/usePermiss
  * a role the app no longer has reads as its key), and the app's role contracts — every role with
  * its rank and label, and the schemas of what an invitation (`assignableRoleSchema`) or an identity
  * provider (`idpRoleSchema`) may give. A page offering a role picks from these, never from a list of
- * the kit's role names: an app adds roles (`docs/ROLES.md` §5).
+ * the kit's role names: an app adds roles (`.claude/skills/rf-how-do-i/roles.md` §5).
  */
 export { useRoleLabel } from '@rocketflare/kit-ui/hooks/useRoleLabel'
 export function useRoleContracts(): UiContracts['roles'] {

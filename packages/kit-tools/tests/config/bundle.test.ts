@@ -1,6 +1,6 @@
 /**
  * `packages/kit-tools/bin/bundle.mjs` — the staging job packs its build and attaches it to a DRAFT release; the
- * production job deploys that bundle instead of rebuilding (docs/DEPLOYER.md → Build once).
+ * production job deploys that bundle instead of rebuilding (.claude/skills/rf-provision/deployer.md → Build once).
  *
  * Runs the real script as a child process in a throwaway git repository (the bundle is bound to
  * the checkout's commit and tree) against a `node:http` fake of the GitHub releases API. The pure

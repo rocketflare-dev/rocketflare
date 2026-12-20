@@ -24,6 +24,7 @@ target shows the catalogue and asks which one, never "which repository?".
   toml: the commands below write them.
 - [reference.md](reference.md): "What you want to do" when writing plugin code, "Exit codes" when a
   command refuses, the manifest's fields, and "Identity and SSO".
+- [adopt-as-domain.md](adopt-as-domain.md): moving an app-owned plugin into a domain.
 
 ## 1. Check the ground
 
@@ -95,8 +96,7 @@ Each `✖` line is `<file>:<line> <what is wrong> — <the exact change>`: do wh
 - **A published plugin's fault is fixed by its next release, never by editing its files here.** The app's
   own plugin is fixed in place.
 - `uses-undeclared`, or a stale `release.json`: `pnpm plugin export packages/plugin-<id>`, and commit both
-  files. Do this after every edit to the package, then run plain `pnpm plugin check`: a changed export
-  reaches the packages that import it.
+  files.
 - `egress`: ask the person, from what the handler does, "can this tool send your data outside your
   organisation?", then set `egress:` on the tool. **Never default it to `false`.** `trifecta`:
   `.claude/rules/kit/tools.md`, "The trifecta".
@@ -140,9 +140,9 @@ Generating the drop is part of the removal. Relay what is **left in place** (see
 blocks) and the Cloudflare resources to delete by hand. Retiring a Durable Object's namespace deletes
 everything stored in it: the person decides.
 
-**Moving an app-owned plugin into a domain is not a removal**: follow `docs/CONCEPTS.md` §20. Copy its
-files to the domain and commit FIRST, then `pnpm plugin remove <id> --apply --force-app-owned`, and **skip the drop
-migration**: `pnpm db:generate` must print "No schema changes".
+**Moving an app-owned plugin into a domain is not a removal**: follow [adopt-as-domain.md](adopt-as-domain.md), and none
+of the removal steps above. Commit the copied files before the plugin is removed. Its tables stay, so **never generate
+the drop migration**: `pnpm db:generate` must print "No schema changes".
 
 ## 6. Authoring a plugin
 
@@ -158,19 +158,11 @@ pnpm plugin export <id> --in-place                      # plugin.json `uses` and
 pnpm plugin check <id>
 ```
 
-Then copy the package folder back to the plugin's repository and commit it there. In the kit repository,
-never commit the wiring: every copy would receive it.
+Then copy the package folder back to the plugin's repository and commit it there.
 
 - The app's own plugin lives at `packages/plugin-<id>/` in the app; `pnpm plugin add packages/plugin-<id>`
-  wires it, and again after its assemblies change.
-- `plugin.json` holds the version and the `"kit"` range (`">=1.0.0 <2"`), written by hand; `uses` is
-  derived, never written by hand.
-- Ship a skill with anything a person must set up or operate: `skills/<id>/SKILL.md`, listed in
-  `"skills"`.
-- Server code costs start-up in every isolate: `.claude/rules/kit/worker-startup.md`; `pnpm build` prints
-  the plugin's share.
-- Never rename a table or column in a release: add, migrate, remove in a later one.
-- CI is the kit's `plugin-ci.yml`: list every plugin in `plugin_subdirs`. A plugin named in
+  wires it.
+- CI is the kit's `plugin-ci.yml`: reference.md, "CI in a plugin's own repository". A plugin named in
   `requires.plugins` must be in the same repository.
 
 **Converting a plugin copied as files** (manifest at `apps/web/src/plugins/<id>/plugin.json`, or

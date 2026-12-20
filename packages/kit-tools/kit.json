@@ -18,12 +18,7 @@
       "SETUP.md",
       "docs/CONCEPTS.md",
       "docs/DEPLOY.md",
-      "docs/DEPLOYER.md",
-      "docs/EVALS.md",
-      "docs/NEON-DRIVER.md",
-      "docs/RLS.md",
-      "docs/ROLES.md",
-      "docs/SECURITY-AUDIT.md"
+      "docs/RLS.md"
     ],
     "app": ["CLAUDE.md", "**/CLAUDE.md", ".claude/rules/app/**", "docs/app/**"]
   },
@@ -668,7 +663,7 @@
       "kind": "optional-feature",
       "label": "Developer-run eval suites (apps/evals, pnpm eval, the rf-evals skill)",
       "anchor": "apps/evals/vitest.config.ts",
-      "paths": ["apps/evals/**", ".claude/skills/rf-evals/**", "docs/EVALS.md"],
+      "paths": ["apps/evals/**", ".claude/skills/rf-evals/**"],
       "registries": ["package.json#eval", "pnpm-workspace.yaml"]
     },
     {
@@ -787,6 +782,7 @@
     "scripts/install.sh",
     "CONTRIBUTING.md",
     ".claude/rules/kit-maintainer.md",
+    ".claude/rules/kit-guidance.md",
     "CODE_OF_CONDUCT.md",
     "docs/upgrades/unreleased.md",
     "docs/upgrades/unreleased/**",

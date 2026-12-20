@@ -6,7 +6,8 @@ For looking things up mid-run. The design is `docs/CONCEPTS.md` §16; the seam,
 **Contents:** [What you want to do](#what-you-want-to-do) · [Exit codes](#exit-codes) ·
 [The manifest](#the-manifest) · [Dependencies](#dependencies) · [`defaultPlugins`](#defaultplugins) ·
 [Public mounts](#public-mounts) · [Identity and SSO](#identity-and-sso) ·
-[Events and agent triggers](#events-and-agent-triggers)
+[Events and agent triggers](#events-and-agent-triggers) ·
+[CI in a plugin's own repository](#ci-in-a-plugins-own-repository)
 
 ## What you want to do
 
@@ -29,15 +30,15 @@ The one name to import for each job. A dotted name is a member of a context type
 | Run a side effect after the response | `RequestCtx.defer` | `@rocketflare/kit-sdk/http` |
 | Enqueue a job | `RequestCtx.enqueue` | `@rocketflare/kit-sdk/http` |
 | Handle a job | `jobCtx` | `@rocketflare/kit-sdk/jobs` |
-| Run a scheduled task | `perTenantTask` (once per organisation, never where the unit is off), or `cronCtx` with `allTenants: true` (the one opt-out, which skips what it does for each organisation in `ctx.tenantsOff`; a task that is neither does not compile) | `@rocketflare/kit-sdk/jobs` |
-| Publish a function to other units | `definePublic` (refuses while the unit is off; the gate fails an unwrapped server-entry function) | `@rocketflare/kit-sdk/auth` |
+| Run a scheduled task (once per organisation; `allTenants: true` is the one opt-out) | `perTenantTask` | `@rocketflare/kit-sdk/jobs` |
+| Publish a function to other units | `definePublic` | `@rocketflare/kit-sdk/auth` |
 | Go on when another unit is turned off | `DomainUnavailableError` (what `definePublic` throws; catch with `instanceof`) | `@rocketflare/kit-sdk/auth` |
 | Keep knowledge to the people who may open your unit | `ingestDocument` with `domain: '<your id>'` (the source's namespace; never `knowledgeSources` keyed on `scope.bypass`) | `@rocketflare/kit-sdk/knowledge` |
-| Run a durable multi-step workflow (a class factory handed the app's `kit`) | `workflowCtxOn` | `@rocketflare/kit-sdk/workflow` |
+| Run a durable multi-step workflow | `workflowCtxOn` | `@rocketflare/kit-sdk/workflow` |
 | Park a run until somebody answers | `WorkflowCtx.waitForEvent` | `@rocketflare/kit-sdk/workflow` |
 | Tell open tabs a family of rows moved | `RequestCtx.nudge` | `@rocketflare/kit-sdk/http` |
 | Notify one person | `notify` | `@rocketflare/kit-sdk/events` |
-| Write to the audit log, as who acted (`recordActivityAs(db, input, ctx.actor)`) | `recordActivityAs` | `@rocketflare/kit-sdk/events` |
+| Write to the audit log, as who acted | `recordActivityAs` | `@rocketflare/kit-sdk/events` |
 | Know who a call acts for (to pass it on) | `PluginContext.actor` (on every context, `ToolCtx` included) | `@rocketflare/kit-sdk/types` |
 | Reach a per-tenant Durable Object | `durableObject` | `@rocketflare/kit-sdk/events` |
 | Store or read a file | `RequestCtx.storage` | `@rocketflare/kit-sdk/http` |
@@ -70,7 +71,7 @@ The one name to import for each job. A dotted name is a member of a context type
 | Add a CLI command | `CliPlugin` | `@rocketflare/kit-cli/plugins/api` |
 | Call the API from a command | `requireClient` | `@rocketflare/kit-cli/plugins/api` |
 | Prove tenant isolation | `request` | `@rocketflare/kit-testkit/integration` |
-| Prove a cron task is dispatched (`runCron(cron, env, ctx, { unit: '<id>', tenants: [tenant.id] })`) | `runCron` | `@rocketflare/kit-testkit/integration` |
+| Prove a cron task is dispatched | `runCron` | `@rocketflare/kit-testkit/integration` |
 | Build a fake request context | `makeRequestCtx` | `@rocketflare/kit-testkit/unit` |
 | Assert only your own entries in a shared registry | `expectOwnContributions` | `@rocketflare/kit-testkit/unit` |
 
@@ -108,7 +109,7 @@ example is `packages/plugin-example-feature/plugin.json`. Namespacing by id:
 
 | Field | Rule |
 |---|---|
-| `kit` | a semver range of kit releases. Outside it warns, never refuses. `export` converts an old `minKit` |
+| `kit` | a semver range of kit releases (`">=1.0.0 <2"`), written by hand. Outside it warns, never refuses. `export` converts an old `minKit` |
 | `uses` | derived by `pnpm plugin export`. A name this kit lacks fails `check` |
 | `repo`, `subdir` | `repo` is required: without it nothing can be upgraded |
 | `scaffold` | `files` and `tests` laid into the app; `assembly { server, ui, cli }`, the files the barrels import |
@@ -119,7 +120,7 @@ example is `packages/plugin-example-feature/plugin.json`. Namespacing by id:
 | `vars[]` | `{ key, example?, secret? }`. `secret: true` is a Worker secret, never a `[vars]` key |
 | `workerExports` | the Durable Object and Workflow classes its worker entry re-exports |
 | `dev` | `aliases` and `processes`, its dev server and build wiring |
-| `skills`, `claudeHooks`, `hostFiles` | a hook may only run `node` over a script in one of its declared skills |
+| `skills`, `claudeHooks`, `hostFiles` | `apps/web/src/plugins/KIT.md`, "What a plugin owns" |
 | `schema.tables` | every table. One missing is checked by nothing, and gets no migration step |
 | `schema.rlsExcluded` | a table with no `tenant_id`, with the reason |
 | `migrations[]` | descriptions, never files: the app generates its own |
@@ -129,6 +130,10 @@ example is `packages/plugin-example-feature/plugin.json`. Namespacing by id:
 - `minKit`, `hashes`, `requires.kit`, `requires.pluginApi` and `coreEdits` are refused by name. `dev.proxy`
   and `dev.siteHosts` do nothing.
 - Rows for `/rf-preflight` go in the scaffold's `preflight.md`.
+- A release tag is `<id>-vX.Y.Z`; a bare `X.Y.Z` tag holds every plugin in the repository at that version.
+- `plugin check` also warns, under `<id>:shape:…`, about fat routes and pages, role names, kit bindings read off env
+  and files it cannot sort into engine or scaffold. Excuse a misread once in `shapeExceptions`, with a reason.
+- `remove` leaves the tables, the toml blocks and the seeded host files.
 
 ## Dependencies
 
@@ -153,7 +158,7 @@ IPs whose signature is the gate; `bodyLimitBytes` is at most 10 MB.
 A webhook URL the vendor fixes is an outside mount in `withRoutes`:
 `outsideMounts: [{ path, router, access: 'public', reason, rateLimit?, bodyLimitBytes? }]`. The handler
 verifies the signature before anything else. `access: 'authed'` (optional `gate`) adds auth. Details:
-`docs/CONCEPTS.md` §16, "Outside mounts".
+`.claude/rules/kit/plugin-server.md`, "Routes".
 
 ## Identity and SSO
 
@@ -210,10 +215,8 @@ Worked examples: `apps/web/src/plugins/example-feature/api/sso.ts`,
 A plugin declares an event and emits it; it never calls another plugin, nor starts an agent it does not own
 from a key in a request.
 
-- **Declare** in the shared entry, `events: { '<id>.<thing>.<happened>': zodSchema }`, and in the
-  manifest's `"events"`.
-- **Emit** after the row is stored: `await ctx.emit(name, { payload, idempotencyKey: '<thing>:<id>' })`,
-  with `tenantId` from a job, cron, email or public handler.
+- **Declare and emit**: `.claude/rules/kit/plugin-server.md`, "Agents, events and jobs". The name is
+  `'<id>.<thing>.<happened>'`; a job, cron, email or public handler passes `tenantId`.
 - **Subscribe**: `eventHandlers: [{ event, name, handle: (e, ctx) => mine(e, eventCtx(ctx)) }]`,
   idempotent on `e.id`. An agent subscribes itself:
   `triggers: [eventTrigger(event, { where?, input })]`.
@@ -223,3 +226,24 @@ from a key in a request.
   `agent_not_bindable` without the opt-in.
 - **Test** with `deliverEvents(env, db)` from `@testkit/integration` after the emitting request. Worked
   example: `packages/plugin-example-feature/src/events/`.
+
+## CI in a plugin's own repository
+
+A published plugin is tested against the oldest and the newest kit release its `"kit"` range admits. Its repository
+needs one workflow:
+
+```yaml
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  ci:
+    uses: rocketflare-dev/rocketflare/.github/workflows/plugin-ci.yml@main
+    with:
+      plugin_subdirs: '["plugins/approvals"]'   # omit when the plugin is the root of its repository
+```
+
+`kit_ref: <branch or tag>` tests against that one kit instead of the range. A failure at the oldest release means the
+plugin uses something newer: narrow its range. A failure at the newest means the kit moved: port the plugin.

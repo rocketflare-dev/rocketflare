@@ -65,15 +65,11 @@ Then `pnpm eval <key>` (`/rf-evals`): replay says what CHANGED, evals whether it
 
 ## 4. Make an agent replayable
 
-When misses get in the way:
+When misses get in the way, read the rules for a `run()` in `.claude/rules/kit/agents.md`. The ones replay shows:
 
-- Everything learned from outside goes through `ctx` (`once`, `decide`, `interrupt`, `tools`, `chat`). A query
-  directly on `ctx.db` replays against today's data.
 - A `ctx.once` that is only a model call takes `{ replay: 'rerun' }`, so `--live` re-runs it. **Never on one with
   a side effect.**
 - Freeze the items a decision is about behind `ctx.once`, or every run reads `stale`.
-- Give a tool loop `journal: ctx.journal`.
-- A `ctx.once` in a loop passes what differs as `{ inputs }`: the same key twice fails the run.
 
 ## 5. Recordings: the version check in the gate
 

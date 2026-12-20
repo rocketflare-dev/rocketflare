@@ -15,7 +15,7 @@ paths:
 
 One `Tool` serves chat, agent runs and MCP. An MCP client is a model outside the app acting as one
 person, so write every tool for it. Declare it in a domain's or a plugin's `tools(ctx)`, never by
-editing `buildAgentTools`. How MCP lists and runs it: `docs/CONCEPTS.md` §19; by hand: `/rf-mcp`.
+editing `buildAgentTools`. MCP's known gaps: `docs/CONCEPTS.md` §19; trying it by hand: `/rf-mcp`.
 
 ## Who is asking
 
@@ -57,8 +57,11 @@ time: a planted instruction could send a document out. Answer each egress tool o
   picks
 - **Anything else**: `requiresApproval: true`. `requiresApprovalWhen` does not count
 
-The autonomy tier is computed from these answers; an agent may assert `meta.maxAutonomy`. Never check
-an autonomy limit in a handler. A loop passes `admission: ctx.admission` and `journal: ctx.journal`.
+The autonomy tier is computed from these answers; an agent may assert `meta.maxAutonomy`. **An
+organisation may tighten a tier**: under its limit a write tool is refused on chat and MCP, which cannot
+ask a person, whatever the tool declares. A tool whose `egressGuard` cannot answer never reaches MCP.
+Never check an autonomy limit in a handler. A loop passes `admission: ctx.admission` and `journal:
+ctx.journal`.
 
 ## What the model sees
 

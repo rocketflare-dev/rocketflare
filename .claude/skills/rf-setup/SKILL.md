@@ -22,8 +22,8 @@ You drive `packages/kit-tools/bin/bootstrap.sh` for someone who may never have r
 
 ## 0. Is this a copy, or the kit itself?
 
-A copy must leave the kit's git history (`docs/ADAPTING.md` §0). **Detaching cannot be undone: never do it
-unasked.**
+A copy must leave the kit's git history (`.claude/skills/rf-adapt/adapting.md` §0). **Detaching cannot be
+undone: never do it unasked.**
 
 ```bash
 git log --reverse --oneline | head -1; git log --oneline | wc -l; git remote -v
@@ -61,7 +61,7 @@ bash packages/kit-tools/bin/bootstrap.sh --no-dev $ARGUMENTS
 | 0 | step 3 |
 | 1 | a step failed: show the end of the output, fix the cause, re-run. For `plugins`, re-run with `--no-plugins` and install it later with `/rf-plugin` |
 | 2 | check the arguments |
-| 3 | install what is missing, re-run. Node: `nvm install` or `fnm use`. pnpm: `npm i -g pnpm@<version>`, the version in `package.json`'s `packageManager`. Docker: Docker Desktop, or `brew install colima docker && colima start`, or Docker Engine and the `docker` group |
+| 3 | install what the `fix:` line names (`SETUP.md`, "A missing prerequisite"), re-run |
 | 4 | another checkout holds the port. Show `pnpm dev:status` and `pnpm dev:db:status`; **the person decides**: stop it there, or set `DEV_PORT` and a matching `APP_URL` in `apps/web/.dev.vars`. Never stop another checkout's processes |
 | 5 | Cloudflare login: ask which, below |
 

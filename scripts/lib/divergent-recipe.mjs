@@ -577,7 +577,7 @@ export const DIVERGENCES = [
   {
     id: 'evals-removed',
     reason:
-      'The developer-run evals removed (`feature-evals`: apps/evals, the rf-evals skill, docs/EVALS.md and the eval scripts); it has no recipe, so by its surface paths.',
+      'The developer-run evals removed (`feature-evals`: apps/evals, the rf-evals skill and the eval scripts); it has no recipe, so by its surface paths.',
     source: 'F5 (bindings-registry :113)',
     apply: (_root, ctx) => {
       // The kit's surfaces: `kit.json` from 1.6.0, `.rocketflare.json` in a tree from before.

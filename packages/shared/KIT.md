@@ -9,12 +9,17 @@ composers, and each domain's contracts under `<domain>/`. The kit's own contract
 - **A job type, an agent, a flag or a subject of the app's own:** a unit slot, never an edit of a
   kit literal. A plugin declares it in its package's `./contracts` entry, a domain in
   `<domain>/index.ts`; the composer merges it in. A job also needs its handler, an agent its
-  prompt, definition and server entry (`docs/ADAPTING.md` §3).
+  prompt, definition and server entry (`/rf-how-do-i`).
 - **An example agent:** its key in `CORE_AGENT_KEYS` and its schemas in `ai/example-agents.ts`,
   then its `CORE_AGENTS` entry (`apps/web/src/api/services/agents/registry.ts`).
 
 ## Rules
 
+- **Names**: `<thing>Schema` is a response or a record, `<thing>RequestSchema` a body, `<thing>QuerySchema` a
+  query. The type beside it is `z.infer`, never written by hand. A timestamp is `z.coerce.date()`; a
+  nullable column is `.nullable()`, not `.optional()`.
+- A role a person may be given is `assignableRoleSchema`; a role a person may hold is `heldRoleSchema`, which
+  also parses `support` and a role the app has dropped.
 - Imports: `zod`, sibling files, `@rocketflare/kit-contracts/*`, type-only `@casl/ability`. NEVER
   `apps/web` or `apps/cli`: this package bundles into the browser and the CLI
   (`packages/kit-testkit/checks/config/shared-imports.test.ts` checks every rule here).

@@ -33,7 +33,7 @@ Decisions email the requester, refresh every open queue, and feed a dashboard of
 ## The layers (step 2)
 
 Three trees (`packages/shared/src/orders/`, `apps/web/src/orders/`, `apps/cli/src/orders/`) and one line in
-each of the five app lists (`docs/ADAPTING.md` §3). Copy from `apps/web/src/example-hr/`: its leave request is
+each of the five app lists (`.claude/rules/kit/domains.md`). Copy from `apps/web/src/example-hr/`: its leave request is
 an approval like this one.
 
 | Layer | Where, in the domain | Slot | Copy from | Green when |
@@ -62,8 +62,6 @@ an approval like this one.
   goes through `orders/public.ts`, with `orders` in its `dependsOn`.
 - `orders:order` is the same string in the nudge and in `queryKeys`.
 - `Orders.count` can never be renamed once a dashboard stores it.
-- A domain's cron needs its expression in both tomls, and a new binding goes in both. A path another party fixes is
-  an `outsideMounts` entry.
 
 ## Sizing (step 4)
 
@@ -71,5 +69,5 @@ The slice to the page first; the dashboard later, once real orders exist.
 
 Say what the kit does **not** give: multi-step or conditional approval (two approvers, thresholds by
 amount), a workflow engine behind `status`, and money (currency, rounding, tax). An "approver" is a role the
-app adds (`docs/ROLES.md` §5) or a group raised to `admin` by a domain grant; "admins approve" is the
+app adds ([roles.md](roles.md) §5) or a group raised to `admin` by a domain grant; "admins approve" is the
 honest first cut.

@@ -44,8 +44,6 @@ const RELEASED_NOTE = /^docs\/upgrades\/\d+\.\d+\.\d+\.md$/
  * is described, or the installer a copy was made by.
  */
 const ALLOWED: Record<string, Record<string, number>> = {
-  // The "in the kit repository only" porting-note paragraph, and the Docs-in-sync non-negotiable.
-  'KIT.md': { 'docs/upgrades/unreleased/': 1, 'kit:release': 1 },
   // The kit's release index: the rename starts a copy's CHANGELOG.md empty. 1.0.0's line is the
   // replant notice, which names the replant skill and guide of the kit's own checkout.
   'CHANGELOG.md': {
@@ -57,7 +55,7 @@ const ALLOWED: Record<string, Record<string, number>> = {
   // The installer a new copy is made with, read before running it, and the contributor documents
   // it says a copy loses (README: contributing to the kit itself).
   'README.md': { 'CODE_OF_CONDUCT.md': 1, 'CONTRIBUTING.md': 1, 'scripts/install.sh': 1 },
-  'docs/ADAPTING.md': { 'CODE_OF_CONDUCT.md': 1, 'CONTRIBUTING.md': 1, 'scripts/install.sh': 1 },
+  '.claude/skills/rf-adapt/adapting.md': { 'CODE_OF_CONDUCT.md': 1, 'CONTRIBUTING.md': 1 },
   // §13: releases and porting notes.
   // §13.8 names the 0.x refuser the kit keeps for 0.x copies, which they run from the kit's tag.
   'docs/CONCEPTS.md': {
@@ -65,8 +63,6 @@ const ALLOWED: Record<string, Record<string, number>> = {
     'kit:release': 1,
     'scripts/upgrade.mjs': 1,
   },
-  // Auditing a release range, in the kit repository.
-  'docs/SECURITY-AUDIT.md': { 'kit:release': 1 },
   // How a porting note is written and folded into a release: the kit's process, read by copies
   // only to understand the notes they receive.
   // And what a release must hold at its tag for the 1.x upgrader to take it.

@@ -8,7 +8,8 @@ argument-hint: "[--to <version>]"
 
 > **This app's additions.** If `docs/app/skills/rf-upgrade.md` exists, read it first. It may add steps and narrow this skill, never relax reading the plan with the person before `--apply`, nor a 0.x app replanting instead of upgrading; where it tries to, this skill wins.
 
-Work the steps in order. What happens to each kind of file: `docs/CONCEPTS.md` §13.7.
+Work the steps in order. What happens to each kind of file: [porting.md](porting.md), "What
+the upgrade does to each kind of file".
 
 - [ ] 1 the ground · 2 the plan, read with the person · 3 apply, on their yes · 4 every item settled ·
   5 the gate, one commit · 6 the plugins · 7 hand back
@@ -146,3 +147,6 @@ which moved with the kit), then `pnpm plugin check`, reading its `warn:` lines t
 
 End with `AskUserQuestion`: run it (`pnpm dev`), upgrade the plugins, the next release, review the diff
 together, or stop.
+
+The update check is a `SessionStart` hook (`packages/kit-tools/bin/update-check.mjs`). It names a newer release
+once per session, with summaries only for a kit hosted on GitHub. `ROCKETFLARE_UPDATE_CHECK=0` silences it.

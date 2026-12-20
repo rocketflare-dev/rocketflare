@@ -26,7 +26,7 @@ export function triggersOnPullRequest(doc) {
 export const SKIPPED_JOBS = {
   'evals.yml#evals':
     'real-model evals: CI runs them only on a pull request labelled for it, with model keys, at a ' +
-    'cost per run. Locally: `pnpm eval` (docs/EVALS.md).',
+    'cost per run. Locally: `pnpm eval` (.claude/skills/rf-evals/reference.md).',
 }
 
 /** The actions a job's setup uses, each with what stands in for it locally. Any other action is refused. */

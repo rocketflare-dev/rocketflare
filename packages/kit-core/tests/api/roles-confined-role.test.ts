@@ -225,12 +225,12 @@ describe("a confined role is never acted for by a unit's code", () => {
 })
 
 /**
- * `docs/ROLES.md`'s own example, built as written: an outsider confined to one shared surface of an
+ * `.claude/skills/rf-how-do-i/roles.md`'s own example, built as written: an outsider confined to one shared surface of an
  * app unit and to the kit's inbox. The app starts with it (the kit's per-person routes are
  * confinable, `CONFINABLE_KIT_PREFIXES`), the inbox answers the person's own rows only, the shared
  * surface answers, and everything else stays shut.
  */
-describe("docs/ROLES.md's outsider", () => {
+describe(".claude/skills/rf-how-do-i/roles.md's outsider", () => {
   const ROLES_MD = buildRoleContracts({
     outsider: {
       label: 'Outsider',

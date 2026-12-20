@@ -8,16 +8,16 @@ paths:
 
 # CLI Patterns (`apps/cli`, `packages/kit-cli`)
 
-A commander CLI over the web API, with a tenant API key. Run it with `pnpm cli <command>`. Every
-command: `pnpm cli --help`. The package is private.
+A commander CLI over the web API, with a tenant API key. Every command: `pnpm cli --help`. The package is
+private.
 
 ## Commands
 
 - **A command is thin**: options, `api.ts`, output. `apps/cli/src/cli.ts` is assembly only. It takes a
   `CommandContext` with everything injectable, so tests run it in-process
-- **Call a route through its contract** (`callRoute` with `@rocketflare/shared/routes/<area>`), never by
-  its path, and never hand-write a response type. A new kit command: the contract, the command, then
-  the area's suite in `packages/kit-testkit/src/conformance/routes/<area>.ts`
+- **Call a kit route through its contract** (`callRoute` with `@rocketflare/kit-contracts/routes/<area>`),
+  never by its path, and never hand-write a response type. A new kit command: the contract, the command,
+  then the area's suite in `packages/kit-testkit/src/conformance/routes/<area>.ts`
 - A response that embeds an agent or flag key is parsed with the schema from `ctx.contracts`, never an
   imported composer: those are the app's
 - `packages/kit-cli/src/api.ts` is the only `fetch` call site, and `config.ts` the only reader of
@@ -31,18 +31,12 @@ command: `pnpm cli --help`. The package is private.
 
 ## Output
 
-- Results on stdout, diagnostics on stderr. `--json` on every list and read command prints the parsed
-  response and nothing else
+- Results on stdout, diagnostics on stderr. `--json` on every list and read command prints the
+  server's raw response and nothing else
 - **Server text is inert in a terminal**: `renderTable` and the logger neutralise it; a command that
   prints free text calls `neutralise`. Colour goes in a column's `style`, never in `value`
-- **Never print or log a full API key**: prefix and four characters
-
-| Code | Constant | Meaning |
-|---|---|---|
-| 0 | `EXIT_OK` | success |
-| 1 | `EXIT_ERROR` | any other failure |
-| 2 | `EXIT_NOT_LOGGED_IN` | no key, or a 401 |
-| 3 | `EXIT_FORBIDDEN` | 403 |
+- **Never print or log a full API key**: `redactKey` (prefix and four characters)
+- Exit codes are the `EXIT_*` constants of `packages/kit-cli/src/errors.ts`; the host's `action()` sets them
 
 ## Tests (`apps/cli/tests`)
 

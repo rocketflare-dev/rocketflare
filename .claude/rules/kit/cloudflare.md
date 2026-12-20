@@ -3,8 +3,6 @@ paths:
   - apps/web/wrangler*.toml
   - apps/web/src/worker.ts
   - apps/web/src/kit.ts
-  - packages/kit-tools/bin/cf-provision.sh
-  - packages/kit-tools/src/provision/**
   - apps/web/.dev.vars.example
   - packages/kit-platform-cloudflare/**
   - packages/kit-core/src/platform/**
@@ -37,6 +35,9 @@ Each binding's implementation: `packages/kit-platform-cloudflare/README.md`. Run
   nothing reports it. Hourly at most, at a fixed minute: more often never lets the Neon compute suspend
 - `[[migrations]]` tags are append-only. Never renumber or rewrite one: it loses the namespace and its
   data. Removing a class is a step a person takes
+- **Do not move `compatibility_date` to 2026-11-17 or later without setting the module registry flag**
+  (`legacy_module_registry`): the date alone switches the registry, and the new one starts this bundle
+  slower. Move when `pnpm startup --cloud --registry new` reads no worse than `--registry legacy`
 - `[limits]` is in both files or neither
 - Never hand-type a resource id: `pnpm provision` patches the tomls and keeps their comments
 
@@ -46,12 +47,29 @@ Each binding's implementation: `packages/kit-platform-cloudflare/README.md`. Run
 - **Decide what a missing binding does, and say so in the service's header**: no-op where nothing is
   lost (rate limits, nudges, trace export); a typed error where silence would lose data (`JOBS_QUEUE`,
   `FILES`, `AGENT_RUN_WORKFLOW`)
+- `sweepLostRuns` settles agent runs nobody reads: move its hour with `sweepCron` in `src/kit.ts` and both
+  tomls
+- The app's own telemetry joins in `src/kit.ts`: a `Telemetry` on the platform, `instrument` on the database
+  opener. Never edit a package for a vendor
 - The `AI` binding bills the account on every call, locally too. `DEV_WORKERS_AI=off` in `.dev.vars`
   turns it off in development; never comment out the `[ai]` block for that
 - **A `fetch` to another Worker on the same zone or account gets a bare 404, only once deployed.** Use a
   service binding, `[[services]]` in both tomls
-- The relay needs both the `SELF` service binding and `INTERNAL_DISPATCH_SECRET`; without them jobs run
-  in-process
+- Smart Placement moves only `fetch` near the database, so the consumer and cron hand their work to
+  the Worker's own `fetch` (the relay). It needs both the `SELF` service binding and
+  `INTERNAL_DISPATCH_SECRET`; without them jobs run in-process
+
+A `Platform` member without its binding is `null`:
+
+| Member | Without its binding |
+|---|---|
+| `jobs` | enqueueing throws `JobsQueueNotConfiguredError` |
+| `runs` | starting a run is 503 `agent_runs_not_configured` |
+| `storage` | 503 `storage_not_configured` |
+| `realtime` | nudges do nothing |
+| `rateLimiter`, `locks` | **nothing is limited, and a locked operation simply runs** |
+| `ai`, `converter` | the next model tier; no PDF or Word conversion |
+| `mailer` | the mail is logged |
 
 ## Queues, Workflows and Durable Objects
 
@@ -81,6 +99,8 @@ Each binding's implementation: `packages/kit-platform-cloudflare/README.md`. Run
   value on first use
 - Banned in `src/`: `pg`, `ws`, `node:fs`, `node:child_process`, `node:http`, `process.env`. Allowed:
   `Buffer`, `AsyncLocalStorage`, `node:crypto` hashing
+- **The tests stub `cloudflare:workers`, so an import mistake passes them.** After changing `worker.ts`,
+  `kit.ts` or a binding, start `pnpm dev` and call the path
 - Run `pnpm web build` after adding a dependency: its dry-run deploy finds what `tsc` cannot. Start-up
   cost: `.claude/rules/kit/worker-startup.md`
 
@@ -106,9 +126,3 @@ pnpm --filter @rocketflare/web exec wrangler workflows instances describe rocket
 ```
 
 A queue has no local trigger: call a route that enqueues, or `processJobsBatch` in a test.
-
-## Provisioning code
-
-Every printed line passes `redact()` (`packages/kit-tools/src/provision/redact.ts`), and a secret goes
-to wrangler over stdin, never as an argument. `plugin-resources.ts` names resources: changing a name
-makes the next run create a second resource and point the toml at it.

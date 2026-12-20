@@ -1,7 +1,7 @@
 # The plugin seam
 
 A plugin is a git repository copied into the app as `packages/plugin-<id>/`. Adding, upgrading, removing
-and checking one: **`/rf-plugin`**. Design: `docs/CONCEPTS.md` §16. Importable names:
+and checking one: **`/rf-plugin`**. Known gaps: `docs/CONCEPTS.md` §16. Importable names:
 `docs/plugin-api.md`. The pattern: `packages/plugin-example-feature/`. Server slots:
 `.claude/rules/kit/plugin-server.md`; UI slots: `.claude/rules/kit/plugin-ui.md`.
 
@@ -35,7 +35,7 @@ CLI commands and their tests) is copied here under `<id>/` and is the app's.
 - It ships no migration and edits no toml, no `package.json` and no `src/worker.ts`: declare bindings,
   crons, vars and dependencies in `plugin.json`. A Durable Object or Workflow class goes through
   `worker-exports.ts` and `workerExports`
-- Never rename a table, column or published name across releases: expand, then contract
+- Never rename a published name across releases: expand, then contract
 - A tenant's credential goes through `sealSecret` / `openSecret`, never its own cryptography
 - Never edit `uses` in `plugin.json` by hand: `pnpm plugin export` writes it
 

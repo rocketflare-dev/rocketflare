@@ -41,6 +41,7 @@ database rules: `.claude/rules/kit/testing.md`. The harness: `packages/kit-testk
 - **Assert that a Workflow's step names are distinct**: the platform replays a repeated name's result
 - **For an approval gate, assert that the handler was not called** before the answer, and ran exactly once
   after it, across a step retry
+- `createConversationAs` resolves the chat model when it creates: script the fake model before it
 - A missing binding is `createTestEnv({ AI: undefined })`; assert the 503 and that nothing was written
 - The WebSocket's 101 cannot run under Node: a route test stops at the forwarded request
 

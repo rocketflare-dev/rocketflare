@@ -7,7 +7,7 @@
  * `upgrade-lib.d.mts` beside this file is the hand-written type surface (no `allowJs`).
  *
  * The problem this solves: an adopted copy of the kit has been renamed (`packages/kit-tools/bin/rename.mjs`
- * rewrote `@rocketflare/` to `@myapp/` in every file) and pruned (`docs/ADAPTING.md` §2 told the
+ * rewrote `@rocketflare/` to `@myapp/` in every file) and pruned (`.claude/skills/rf-adapt/adapting.md` §2 told the
  * adopter to delete the example agents, cubes and CLI commands). A raw kit diff therefore matches
  * nothing and, worse, would recreate what they deleted. So before anything is applied:
  *

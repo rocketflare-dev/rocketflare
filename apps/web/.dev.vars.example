@@ -152,7 +152,7 @@ EMBEDDINGS_API_KEY=
 # without it (and without a tenant Decisions row in Settings → AI) decisions fall back to the chat
 # model's self-reported probabilities, recorded as `llm_self_report` (uncalibrated).
 TYPESAFE_API_KEY=
-# Evals only (docs/EVALS.md): `pnpm eval --provider fireworks|gemini` (and `--judge-provider`)
+# Evals only (.claude/skills/rf-evals/reference.md): `pnpm eval --provider fireworks|gemini` (and `--judge-provider`)
 # read these; the Worker never does, which is why they are comments here and not bindings.
 # FIREWORKS_API_KEY=
 # GEMINI_API_KEY=

@@ -1,16 +1,33 @@
-# Carrying a diff over, per kind of file
+# What an upgrade does, and carrying a diff over, per kind of file
 
-For step 4 of SKILL.md: kinds of file where the obvious way goes wrong quietly.
-
-Contents: [Migrations](#migrations) · [The wrangler tomls](#the-wrangler-tomls) ·
-[`.dev.vars.example` and `.env.test`](#devvarsexample-and-envtest) · [`package.json`](#packagejson) ·
+Contents: [What the upgrade does](#what-the-upgrade-does-to-each-kind-of-file) ·
+[Migrations](#migrations) · [The wrangler tomls](#the-wrangler-tomls) · [`.dev.vars.example` and `.env.test`](#devvarsexample-and-envtest) · [`package.json`](#packagejson) ·
 [The unit lists](#the-unit-lists) · [Hooks, workflows and scripts](#hooks-workflows-and-scripts)
+
+## What the upgrade does to each kind of file
+
+| Kind | On upgrade |
+| --- | --- |
+| Package file, unchanged by the app | replaced |
+| Package file, edited | merged three ways; a conflict is written with markers, and `kit:verify` fails until it is resolved |
+| Scaffold, unchanged | replaced, in the app's names |
+| Scaffold, changed | merged; where that conflicts the app's file stays and the change is a suggestion |
+| Scaffold, deleted by the app | stays deleted, with the diff in the report |
+| New file | added, unless the app has one there or removed its example |
+| File the release deleted | deleted if untouched, else kept |
+| The app's assembly (`src/kit.ts`), prompts, unit lists, tomls and guidance | never replaced: the change is a diff, or a porting-note step the upgrade makes only as one exact edit |
+| Database | a migration file generated, never a database migrated |
+| An installed plugin | never written; one that does not fit the target is an item |
+
+Nothing is recorded between upgrades: the next one merges from the release this one lands on.
+
+For step 4 of SKILL.md, the kinds of file where the obvious way goes wrong quietly:
 
 ## Migrations
 
 **Never copy a migration or a `meta/` snapshot from the release tree**: the app's next `pnpm db:generate`
 would drop the app's own tables. The upgrade generated the app's own migration. A data backfill is a
-porting-note step. A change of embedding dimension is a new table and a re-embed (`docs/ADAPTING.md` §3),
+porting-note step. A change of embedding dimension is a new table and a re-embed (`.claude/skills/rf-adapt/adapting.md` §4),
 never a regenerate.
 
 ## The wrangler tomls

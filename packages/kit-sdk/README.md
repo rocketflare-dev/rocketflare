@@ -6,7 +6,7 @@ tool, an agent, a hook, an email), the slot types, `defineDomain`, the plugin UI
 **Not here:** the capabilities themselves. This is a thin, stable face over `kit-core`, `kit-ai`,
 `kit-agents` and `kit-ui`. Writing a plugin: `apps/web/src/plugins/KIT.md`,
 `.claude/rules/kit/plugin-server.md`, `.claude/rules/kit/plugin-ui.md`. Writing a domain:
-`docs/CONCEPTS.md` §20. Every importable member, generated: `docs/plugin-api.md`.
+`.claude/rules/kit/domains.md`. Every importable member, generated: `docs/plugin-api.md`.
 
 ## Where it sits
 
@@ -51,8 +51,6 @@ reads a binding for something the platform offers. What a unit must name rather 
 - Never read a unit list while a module loads, and import what is only a type with `import type`
 - `schema-symbols.ts` imports single table files, never a schema barrel or the plugin barrel: every unit's
   tables import it, so a barrel closes a cycle. Its imports are paths drizzle-kit can follow
-- A foreign key to `agentRuns` or `documents` is nullable and `ON DELETE SET NULL`, and needs that unit in
-  the app
 - After changing an exported member run `node packages/kit-tools/bin/plugin-api-doc.mjs`
 
 ## Testing it

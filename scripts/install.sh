@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Canonical file: scripts/install.sh in https://github.com/rocketflare-dev/rocketflare — a byte
 # copy is served from https://rocketflare.dev/install.sh. It does nothing the README's clone path
-# does not: clone, detach the kit's history (packages/kit-tools/bin/detach.sh) (README / docs/ADAPTING.md §0), then hand over to
+# does not: clone, detach the kit's history (packages/kit-tools/bin/detach.sh) (README / .claude/skills/rf-adapt/adapting.md §0), then hand over to
 # packages/kit-tools/bin/bootstrap.sh. No sudo, no version-manager downloads, no writes outside the target dir.
 #
 #   curl -fsSL https://rocketflare.dev/install.sh | bash -s -- [dir] [bootstrap options]
@@ -31,7 +31,7 @@ VERSION="$(git ls-remote --tags --refs "$REPO" | sed -nE 's#.*refs/tags/([0-9]+\
 echo "Cloning Rocketflare $VERSION into $DIR …"
 git -c advice.detachedHead=false clone --depth 1 --branch "$VERSION" "$REPO" "$DIR"
 cd "$DIR"
-# Your history starts here (README / docs/ADAPTING.md §0). `packages/kit-tools/bin/detach.sh` records the kit
+# Your history starts here (README / .claude/skills/rf-adapt/adapting.md §0). `packages/kit-tools/bin/detach.sh` records the kit
 # commit in `.rocketflare.json` and the first commit's message, then replaces the history with one
 # commit. It is the same script `/rf-start` and `/rf-setup` run, so every path detaches alike.
 # The tooling's place: kit-tools' bin/ from 1.0, scripts/ in an earlier release.

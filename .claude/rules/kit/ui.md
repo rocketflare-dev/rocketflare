@@ -29,7 +29,8 @@ the defaults below.
 - Add or rename a theme in `ui/themes.ts`, `theme-tokens.css` and `theme.css` together. After a colour
   change run `pnpm test config contrast`
 - Rebrand through `src/brand.ts`, `ui/brand/` and `createKitUi({ brand })`, never by editing `kit.css`.
-  A component reads `useBrand()` and `useThemes()` and names neither
+  A component reads `useBrand()` and `useThemes()` and names neither. Style a configured logo through
+  `[data-brand-logo]`
 - An app's own CSS goes at the end of `ui/index.css`. Tailwind scans only the `@source` folders, so a
   class written elsewhere is never generated. Safelist prop-built classes only
 - No new UI library without a stated reason
@@ -88,6 +89,9 @@ above. In an app a ban is a warning: new UI follows the rules, and a style the a
 - Dates come from kit-ui's `display/format.ts`; the app's wording is `setDateWording()` in `ui/kit.ts`
 - Model output renders through `Markdown`, never `dangerouslySetInnerHTML`; a person's text is
   verbatim (`whitespace-pre-wrap`). Never load an image that a model or a document names
+- Anything that says where an answer came from renders through `<Provenance>`
+- **A return address passes `safeReturnUrl`** before `navigate` or `location.assign`, or the sign-in page
+  becomes an open redirect
 - Only `AccessPicker`, `AccessBadge` and `VisibilityModal` word "who can see this". Show them only
   where the save would succeed. Warn on an empty selection, never block it
 

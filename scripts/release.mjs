@@ -70,7 +70,7 @@
  * replants rather than ports, and the field is refused on any other version.
  *
  * In the KIT it also WARNS, never fails, when the changes since the previous tag touch the paths
- * a security audit should see first (`AUDIT_CADENCE_GLOBS`, `docs/SECURITY-AUDIT.md` "Cadence").
+ * a security audit should see first (`AUDIT_CADENCE_GLOBS`, `.claude/skills/rf-security/guide.md` "Cadence").
  *
  * Exit 0 ok · 1 error · 2 usage.
  */
@@ -257,7 +257,7 @@ export function releaseContext(root = SCRIPT_ROOT, { repoRoot = root } = {}) {
 }
 
 /**
- * The paths where a change deserves a security audit before it ships (`docs/SECURITY-AUDIT.md`,
+ * The paths where a change deserves a security audit before it ships (`.claude/skills/rf-security/guide.md`,
  * "Cadence"): authentication, tenant scoping and row-level security, the identity and plugin
  * seams, and how the model is handed tools. A release touching one prints a WARNING, never a
  * failure, recommending a diff-scoped `standard` audit (`/rf-security standard <prev>..HEAD`).
@@ -340,7 +340,7 @@ export function auditCadenceWarning(paths, previous) {
     '  plugin seams, or AI tool binding:',
     ...shown,
     `  Run a diff-scoped standard audit first: /rf-security standard ${previous}..HEAD`,
-    '  (docs/SECURITY-AUDIT.md, "Cadence"). This is a reminder, not a gate.',
+    '  (.claude/skills/rf-security/guide.md, "Cadence"). This is a reminder, not a gate.',
   ]
 }
 

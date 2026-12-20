@@ -2,7 +2,7 @@
 
 The loop that calls a model with tools, and what it checks before each call. Writing a tool:
 `.claude/rules/kit/tools.md`. Driving the loop from an agent (journal, checkpoint, admission,
-approvals): `packages/kit-agents/src/runtime/README.md`.
+approvals): `.claude/rules/kit/agents.md`.
 
 ## The loop (`agent-loop.ts`)
 

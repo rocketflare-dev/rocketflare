@@ -63,12 +63,9 @@ Ask whether they have a written spec, brief or notes. Yes: `/rf-design --review 
 1. `pnpm dev:stop`, then `pnpm dev:db:down`: the rename changes the database's name.
 2. Run `/rf-adapt` with `app.slug`, `app.name` and `app.domain` from `docs/design/design.json`.
 3. Run `pnpm examples`, show its table, and ask: **remove all** (usual once a design exists), **remove
-   some**, or **keep them to read during Stage 1**. To remove:
-   1. `pnpm examples remove --all` (or the ids): show the plan.
-   2. On their yes, the same with `--apply`, on a clean tree.
-   3. Run each step it prints: `pnpm db:generate --name remove-examples` (show the `DROP TABLE` lines),
-      `pnpm db:migrate`, `pnpm gate`.
-   4. Commit "Remove the kit's examples".
+   some**, or **keep them to read during Stage 1**. To remove: `pnpm examples remove --all` (or the ids) shows the
+   plan; on their yes, the same with `--apply`, on a clean tree; run each step it prints, showing the `DROP TABLE`
+   lines of the migration; commit "Remove the kit's examples".
 
 ## 5. Hand over
 

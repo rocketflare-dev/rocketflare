@@ -68,7 +68,7 @@ them.** Ask only what you cannot infer:
 |---|---|
 | What is the row, and who owns it? | Everything carries `tenantId`. "Mine, not my colleague's" is an extra `userId` filter, never instead |
 | What states does it have, and what moves it? | A status column and its transitions |
-| Who may make each move? | The unit's subject and a `grants` entry per role (`docs/ROLES.md` §9), not an `if` in a handler |
+| Who may make each move? | The unit's subject and a `grants` entry per role ([roles.md](roles.md) §9), not an `if` in a handler |
 | What must happen, but not on the request? | A job or a workflow |
 | What will someone want to count? | Whether the slice goes on to analytics |
 | Would other apps install this? | Step 0 again, with a real noun |
@@ -78,7 +78,7 @@ them.** Ask only what you cannot infer:
 
 ## 2. Walk the layers in order
 
-Read `docs/ADAPTING.md` §3 and teach from it: "The order to build in", then "One row per layer". A domain and a
+Read [slice.md](slice.md) and teach from it: "The order to build in", then "One row per layer". A domain and a
 plugin fill the slot column; the scaffold column is for what belongs to neither.
 
 The order: contract, schema, route (with its service), hook, page. Each layer is green before the next:
@@ -97,7 +97,7 @@ Cover the ones this slice touches, say what enforces each, and skip the rest.
 - Every query filters by `tenantId`, every tenant table calls `tenantIsolation()`, and a test proves tenant
   B can neither list, read nor delete tenant A's rows.
 - Its noun is the unit's own subject with `grants`. What a role may do on the KIT's subjects is a cell in
-  `kit.roles` (`docs/ROLES.md`).
+  `kit.roles` ([roles.md](roles.md)).
 - Routes enqueue, never run. A breaking job payload is a new type, never an edited schema.
 - The nudge's `entity` string is the query-key root. If they differ, the page never refreshes and nothing
   errors.
@@ -108,7 +108,7 @@ Cover the ones this slice touches, say what enforces each, and skip the rest.
 **A domain**
 
 - Another domain only through its `public.ts`, along a `dependsOn` edge with no cycle; something that
-  happened is an event. Code two domains share: `docs/CONCEPTS.md` §20.
+  happened is an event. Code two domains share: `.claude/rules/kit/domains.md`.
 - Its tables sit in its namespace (`<first segment of the id>_`, or a declared `tablePrefix`).
 
 **A plugin**: `apps/web/src/plugins/KIT.md` and `.claude/rules/kit/testing-plugins.md`. Say aloud that it is

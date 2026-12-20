@@ -8,7 +8,8 @@ Which model an organisation gets, and the adapters that call one. The engines be
 - **`resolveChat`, `resolveEmbeddings`, `resolveDecisions` and `resolveRerank` choose every model a call
   uses.** Outside them only the settings services read `ai_configs` and `agent_models`. Never rebuild the
   chain in a route. The order for chat:
-  the prompt's assigned model, the organisation's default row, the platform's key, Workers AI
+  the prompt's assigned model, the organisation's default row, the platform's key, Workers AI. For
+  embeddings: the organisation's, Workers AI, `EMBEDDINGS_API_KEY`
 - With no client it throws `AiNotConfiguredError` (503). Resolve before any row is written or any stream
   opens
 - **While a cost cap applies, a platform-billed model with no price is refused**: the cap could not count
@@ -43,7 +44,8 @@ Which model an organisation gets, and the adapters that call one. The engines be
   `readWorkersAiPart`. Streamed tool calls are fragments keyed by `index`
 - `WORKERS_AI_TOOL_CHOICE_MODELS` (`providers.ts`) decides both what the picker may offer and which
   models get a real `tool_choice` and streamed tools. Its comment says how to derive an entry again;
-  price every addition
+  price every addition. A picker is a list of offers, never validation: a stored model that left it keeps
+  working
 - GLM sometimes writes its call markup as text (`parseToolCallMarkup`), and other models write the call
   as JSON in prose (`recoverForcedToolCall`)
 - A call cannot be aborted, so it is raced against a deadline. The binding throws with no status: map a

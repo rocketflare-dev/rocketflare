@@ -738,7 +738,7 @@ export const SEAM_HINTS = Object.freeze([
     seam: 'roles as cells',
     where:
       "`withCells` / `withProperties` on `roles` in apps/web/src/kit.ts; a new role in `APP_ROLES` (packages/shared/src/units.ts); a domain's `grants`",
-    doc: 'docs/ROLES.md',
+    doc: '.claude/skills/rf-how-do-i/roles.md',
   },
   {
     test: p => /useAppInfo|login-panel|dev-accounts|LogoMark|LoginArt|AuthCard/.test(p),
@@ -764,14 +764,14 @@ export const SEAM_HINTS = Object.freeze([
     test: p => /apps\/cli\/src\/config\.ts$|utils\/core\/hash\.ts$/.test(p),
     seam: 'runtime names',
     where: '`NAMES` in apps/cli/src/cli.ts; `BRAND.slug` in apps/web/src/brand.ts',
-    doc: 'docs/ADAPTING.md §1',
+    doc: '.claude/skills/rf-adapt/adapting.md §1',
   },
   {
     test: p => /services\/agents\/registry|prompts/.test(p),
     seam: 'agents and prompts',
     where:
       "apps/web/src/api/services/agents/registry.ts (`CORE_AGENTS`, `AGENT_PROMPTS`), or a unit's `agents` / `prompts`",
-    doc: 'docs/ADAPTING.md §3',
+    doc: '.claude/skills/rf-how-do-i/slice.md',
   },
   {
     test: p => /jobs|scheduled|cron|queues\/handlers|tools\/|event/.test(p),

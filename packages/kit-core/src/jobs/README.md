@@ -1,6 +1,6 @@
 # kit-core: jobs
 
-The queue and cron. How they fit the whole app: `docs/CONCEPTS.md` §5. A job's handler is not here: it sits
+The queue and cron. Known gaps: `docs/CONCEPTS.md` §5. A job's handler is not here: it sits
 in the area that owns the job, named after its type (`src/email/email-send.ts`).
 
 Work over about 30 seconds, or with several steps, is a Workflow, not a job.
@@ -34,8 +34,10 @@ Work over about 30 seconds, or with several steps, is a Workflow, not a job.
   `RUN_FOR_ANY_TENANT` is the exception list. A row a dropped job leaves behind is settled in
   `onJobDropped`
 - **Never write `actor` on an envelope.** The producer stamps who asked, and the consumer derives that
-  person's access again when the job runs. `LOST_ACCESS_POLICY` says what happens when they have lost it
-  (`internal/job-actor.ts`)
+  person's access again when the job runs. A job whose person lost it is refused: acknowledged unrun, then
+  `onJobDropped`, then a `job.refused` activity row (only a log line when it names no tenant).
+  `UNGATED_JOB_TYPES` (`internal/job-actor.ts`) lists the types that run anyway, as the unit, because the
+  work outlives the person. A job with no stamp runs as the system actor of the unit that handles it
 - Wrapping a platform that already stamps keeps the inner stamp. Only a dispatcher handing a unit work of
   its own replaces it (`platformReplacingStampAs`)
 - A job at a daily cost cap enqueues itself for the next day instead of throwing

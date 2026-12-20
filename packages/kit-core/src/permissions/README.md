@@ -2,7 +2,7 @@
 
 The role matrix, abilities, actors, and the row predicates that follow from them. What each role holds:
 `docs/roles-table.md` (generated: `pnpm web roles:table`). Changing it in an app, and adding a role:
-`docs/ROLES.md`. Paths starting with `src/` are from kit-core's root.
+`.claude/skills/rf-how-do-i/roles.md`. Paths starting with `src/` are from kit-core's root.
 
 ## The matrix
 
@@ -28,8 +28,10 @@ The role matrix, abilities, actors, and the row predicates that follow from them
 - A list takes its `WHERE` from the same rules: `rulesToSql(ability, action, subject, columns)`. `false`
   means no rows, `undefined` every row
 - A condition never names the tenant: the query does
-- An `Actor` is built only where a caller is authenticated, and `systemActor` only by the dispatchers.
-  Take it from the context (`auth.actor`, `ctx.actor`); never build one
+- An `Actor` is a `person` (with `via`: session, API key, MCP, a run's requester, a callback), a unit's
+  `system` actor (`onBehalfOf` when it stands in for a person), or the `public`. It is built only where a
+  caller is authenticated, and `systemActor` only by the dispatchers. Take it from the context
+  (`auth.actor`, `ctx.actor`); never build one
 
 ## Units
 
@@ -54,7 +56,7 @@ The role matrix, abilities, actors, and the row predicates that follow from them
 1. `CORE_SUBJECTS` in `packages/kit-contracts/src/registry/permissions.ts`
 2. A cell per role in `kitRoles`: `manage` for owner, admin and support, `read` for member. Give a member
    `manage` only where the service filters by the person
-3. `pnpm web roles:table`, and in the kit repository its matrix test
+3. `pnpm web roles:table`
 
 Who may answer an agent's question is `canAnswerRun` in kit-agents, not a cell: the approver policy is the
 agent's code.

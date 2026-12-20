@@ -55,12 +55,12 @@ Then:
 
 | To | Run in Claude Code | Or read |
 |---|---|---|
-| rename it to your app | `/rf-adapt <slug> "Your App"` | [`docs/ADAPTING.md`](docs/ADAPTING.md) |
-| plan a feature | `/rf-how-do-i` | [`docs/ADAPTING.md`](docs/ADAPTING.md) §3 |
+| rename it to your app | `/rf-adapt <slug> "Your App"` | [`.claude/skills/rf-adapt/adapting.md`](.claude/skills/rf-adapt/adapting.md) |
+| plan a feature | `/rf-how-do-i` | [`.claude/skills/rf-how-do-i/slice.md`](.claude/skills/rf-how-do-i/slice.md) |
 | add a capability someone already built | `/rf-plugin` | [rocketflare.dev/plugins](https://rocketflare.dev/plugins) |
 | deploy it (creates paid resources) | `/rf-provision` | [`docs/DEPLOY.md`](docs/DEPLOY.md) |
 | take a later release of the kit | `/rf-upgrade` | [`CHANGELOG.md`](CHANGELOG.md) |
-| audit its security (spends model budget) | `/rf-security` | [`docs/SECURITY-AUDIT.md`](docs/SECURITY-AUDIT.md) |
+| audit its security (spends model budget) | `/rf-security` | [`.claude/skills/rf-security/guide.md`](.claude/skills/rf-security/guide.md) |
 
 The copy is yours. You can edit anything, the kit's own packages included: an upgrade merges the new release into your edits, and
 never brings back what you deleted.
@@ -70,7 +70,7 @@ never brings back what you deleted.
 **Organisations and access**
 - One organisation or many, from the same schema
 - Sign-up by invitation, by approval, or open, with an email-domain allow-list
-- Roles as data: change what each may do, or add your own ([`docs/ROLES.md`](docs/ROLES.md))
+- Roles as data: change what each may do, or add your own ([`.claude/skills/rf-how-do-i/roles.md`](.claude/skills/rf-how-do-i/roles.md))
 - Groups, restricted documents, and switches that open a domain to some people or turn it off
 - Invitations, ownership transfer, an activity log, and an admin area for the people who run the platform
 
@@ -83,7 +83,7 @@ never brings back what you deleted.
 - Anthropic, OpenAI, Workers AI, or any compatible provider, chosen per deployment or per organisation
 - A knowledge base: upload PDF, Word, Excel or HTML, and search by meaning and by words, with sources
 - An MCP server, so outside AI apps use the same tools
-- Spending caps, a record of what agents did, traces, and evals ([`docs/EVALS.md`](docs/EVALS.md))
+- Spending caps, a record of what agents did, traces, and evals ([`.claude/skills/rf-evals/reference.md`](.claude/skills/rf-evals/reference.md))
 
 **Underneath**
 - Job queue, durable workflows, scheduled tasks, realtime updates, email and file storage
@@ -120,18 +120,21 @@ Every command runs from the root: `pnpm dev`, `pnpm seed`, `pnpm test`, `pnpm ga
 
 ## Documentation
 
+The guides under `.claude/skills/` are plain Markdown: read them yourself, or let the skill of that name walk you through.
+
 | File | Read it when |
 |---|---|
 | [`SETUP.md`](SETUP.md) | you get a copy running, or configure sign-in, email, AI or a deployment |
-| [`docs/ADAPTING.md`](docs/ADAPTING.md) | you turn the copy into your app: what to rename, what to delete, where features go |
+| [`.claude/skills/rf-adapt/adapting.md`](.claude/skills/rf-adapt/adapting.md) | you turn the copy into your app: what to rename, what to delete, optional settings |
 | [`docs/CONCEPTS.md`](docs/CONCEPTS.md) | you want to know what exists, how it works and what it does not do |
 | [`docs/DEPLOY.md`](docs/DEPLOY.md) | you deploy, release or roll back |
-| [`docs/ROLES.md`](docs/ROLES.md) | you change who may do what |
-| [`docs/EVALS.md`](docs/EVALS.md) | you want to know whether a prompt or model change helped |
-| [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md), [`docs/SECURITY-AUDIT.md`](docs/SECURITY-AUDIT.md) | you review security |
-| [`docs/RLS.md`](docs/RLS.md), [`docs/NEON-DRIVER.md`](docs/NEON-DRIVER.md) | you work on the database underneath |
-| [`docs/KIT-API.md`](docs/KIT-API.md), [`docs/plugin-api.md`](docs/plugin-api.md) | you import from the kit, or write a plugin |
-| [`docs/DEPLOYER.md`](docs/DEPLOYER.md) | you build a service that deploys kit apps |
+| [`.claude/skills/rf-how-do-i/slice.md`](.claude/skills/rf-how-do-i/slice.md) | you add a feature: where each layer goes |
+| [`.claude/skills/rf-how-do-i/roles.md`](.claude/skills/rf-how-do-i/roles.md) | you change who may do what |
+| [`.claude/skills/rf-evals/reference.md`](.claude/skills/rf-evals/reference.md) | you want to know whether a prompt or model change helped |
+| [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md), [`.claude/skills/rf-security/guide.md`](.claude/skills/rf-security/guide.md) | you review security |
+| [`docs/RLS.md`](docs/RLS.md) | you turn on database-enforced isolation |
+| [`docs/plugin-api.md`](docs/plugin-api.md) | you write a domain or a plugin: every name it may import |
+| [`.claude/skills/rf-provision/deployer.md`](.claude/skills/rf-provision/deployer.md) | you build a service that deploys kit apps |
 | [`CLAUDE.md`](CLAUDE.md), [`KIT.md`](KIT.md) | you are a coding agent: start here |
 
 ## Contributing

@@ -34,12 +34,12 @@ describe('parsePlacement', () => {
 describe('skillPrompt', () => {
   it('holds the skill body without its front matter, then each document', () => {
     const prompt = skillPrompt('rf-how-do-i', [
-      { path: 'docs/ROLES.md' },
+      { path: '.claude/skills/rf-how-do-i/roles.md' },
       { path: 'docs/CONCEPTS.md', section: '20. App domains' },
     ])
     expect(prompt).toContain('<skill name="rf-how-do-i">')
     expect(prompt).not.toMatch(/^name: rf-how-do-i$/m)
-    expect(prompt).toContain('<document path="docs/ROLES.md">')
+    expect(prompt).toContain('<document path=".claude/skills/rf-how-do-i/roles.md">')
     expect(prompt).toContain('## 20. App domains')
     expect(prompt).not.toContain('## 19. MCP server')
   })

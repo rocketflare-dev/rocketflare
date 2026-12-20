@@ -8,9 +8,9 @@ argument-hint: "[explain | author <what> | run [suite] | compare <a> <b> | harve
 
 > **This app's additions.** If `docs/app/skills/rf-evals.md` exists, read it first. It may add steps and narrow this skill, never relax never editing an `expected` value, a rubric or a baseline to make a case pass, nor never weakening a judge without asking; where it tries to, this skill wins.
 
-The harness is `apps/evals` (how-to: `docs/EVALS.md`). It runs the product's real code against the test database
-with a real model, and is never part of the gate. Pick the mode from `$ARGUMENTS` or their words; if unsure,
-**Explain**. Read [reference.md](reference.md) (judges, the case schema, every flag) before authoring.
+The harness is `apps/evals`. It runs the product's real code against the test database with a real model, and is never
+part of the gate. Pick the mode from `$ARGUMENTS` or their words; if unsure, **Explain**. Read
+[reference.md](reference.md) (layout, judges, the case schema, corpora, every flag) before authoring.
 
 - **Never edit an `expected` value, a rubric or a baseline to make a case pass.** It changes only when a person
   has read the new answer and said it is better.
@@ -81,7 +81,7 @@ its trade-off.
 
 `pnpm eval:baseline [suite]` records the latest run as normal: only after reading it and agreeing, with a sentence
 in the pull request. `pnpm eval --compare` then exits 1 on a drop over `--threshold` (0.1). In CI:
-`docs/EVALS.md`, "CI".
+reference.md, "CI".
 
 ## Improve
 

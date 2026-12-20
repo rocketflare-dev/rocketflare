@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Rename a fresh copy of the kit to your app — `docs/ADAPTING.md` §1 as one command.
+ * Rename a fresh copy of the kit to your app — `.claude/skills/rf-adapt/adapting.md` §1 as one command.
  *
  *   node packages/kit-tools/bin/rename.mjs [--dry-run] [--force] [--skip-install]
  *                           [--domain <apex>] [--colour <#hex|hue>] <slug> ["Display Name"]
@@ -8,7 +8,7 @@
  * Walks every text file git knows about (tracked + untracked, `.gitignore` honoured, plus
  * `apps/web/.dev.vars` when it exists so the local DB URL follows the compose file), applies the
  * nine ordered replacement classes from `packages/kit-tools/src/setup/internal/rename-lib.mjs`, then checks and reports the
- * rows a rename cannot do blindly ("careful rows", the letters in `docs/ADAPTING.md`):
+ * rows a rename cannot do blindly ("careful rows", the letters in `.claude/skills/rf-adapt/adapting.md`):
  *
  *   (a) the runtime names: `src/brand.ts` `slug` is WRITTEN (the server derives the jobs queue
  *       and the API-key prefix from it), the CLI's `NAMES` must come out as the slug, `<UPPER>`,
@@ -412,7 +412,7 @@ function main(argv) {
     }
     lines.push(
       '    EMBEDDING_DIM (1024, packages/kit-contracts/src/ai/config.ts) is a column type in the same migrations —',
-      '    change it now or never (docs/ADAPTING.md §3), not after data exists.'
+      '    change it now or never (.claude/skills/rf-adapt/adapting.md §4), not after data exists.'
     )
     report.push(lines.join('\n'))
   }
@@ -575,12 +575,12 @@ function main(argv) {
       : 'Version: left as it is (the root version is not the kit’s, so it is already the app’s own).',
     ''
   )
-  out('Careful rows (docs/ADAPTING.md §1):', ...report.map(r => `  ${r}`), '')
+  out('Careful rows (.claude/skills/rf-adapt/adapting.md §1):', ...report.map(r => `  ${r}`), '')
   out(
     `Preserved as upstream: the rocketflare-dev org and its repos (the kit, plugins, the neon-proxy image, plugin CI), the kit website rocketflare.dev and its pages, ${KIT.preserved.join(', ')}. Fixed in every app: ${KIT.fixed.join(', ')}, and the scopes @rocketflare/kit-* and @rocketflare/shared. Not touched by design: ` +
       'the kit and plugin packages (packages/kit-*, packages/plugin-*, the same bytes in every app), LICENSE, the two svgs, ' +
       'the rf-adapt skill, .rocketflare.json (it names the kit, and gets an `app` block instead), the design in docs/design/ ' +
-      "(written in the app's names already) and any block between <!-- rename:off --> and <!-- rename:on --> (docs/ADAPTING.md §0–§1).",
+      "(written in the app's names already) and any block between <!-- rename:off --> and <!-- rename:on --> (.claude/skills/rf-adapt/adapting.md §0–§1).",
     ''
   )
 
@@ -645,7 +645,7 @@ function main(argv) {
     'Verify (the gate: `kit:verify` first, then it starts the test database itself):',
     '  pnpm gate',
     '',
-    'Then review the diff (`git diff --stat`), commit, and update docs/ADAPTING.md §1 for your app.'
+    'Then review the diff (`git diff --stat`), and commit.'
   )
   return 0
 }
@@ -676,7 +676,7 @@ The kit's security fixes arrive in its releases. Port them into this app with \`
 ## Auditing this app
 
 \`/rf-security\` reviews this codebase against \`docs/THREAT-MODEL.md\`; how to run it, what it
-costs and how to read it are in \`docs/SECURITY-AUDIT.md\`.
+costs and how to read it are in \`.claude/skills/rf-security/guide.md\`.
 `
 }
 

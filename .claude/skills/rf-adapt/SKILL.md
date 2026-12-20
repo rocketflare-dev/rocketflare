@@ -9,7 +9,7 @@ argument-hint: "<slug> [\"Display Name\"] [--domain example.com] [--colour #hex|
 > **This app's additions.** If `docs/app/skills/rf-adapt.md` exists, read it first. It may add steps and narrow this skill, never relax a clean tree before the rename, so it is one reviewable diff; where it tries to, this skill wins.
 
 `packages/kit-tools/bin/rename.mjs` does the mechanical part; [checklist.md](checklist.md) holds the rows that
-need a person. The slug is required (lowercase, digits, hyphens). With none in `$ARGUMENTS`, take `app.slug`,
+need a person; [adapting.md](adapting.md) §1 says what each name becomes. The slug is required (lowercase, digits, hyphens). With none in `$ARGUMENTS`, take `app.slug`,
 `app.name` and `app.domain` from `docs/design/design.json` and confirm them in one line; otherwise ask.
 
 ## 1. A fresh copy on a clean tree
@@ -75,6 +75,9 @@ git add -A && git commit -m "Rename to <slug>"
 ```
 
 ## 6. Hand back
+
+[adapting.md](adapting.md) §2 to §6 is what a renamed app may want next: the ids of the examples, removing chat or the
+knowledge base, one organisation only, another embedding dimension.
 
 Say that the kit's examples leave with `pnpm examples remove --all` when they are not wanted. Run it only when
 asked: the plan first, then `--apply`, then the steps it prints.

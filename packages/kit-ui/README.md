@@ -57,7 +57,6 @@ query keys, and kit code reads them back through `useKitUi()`, `useBrand()`, `us
   Never write a path
 - **Server data lives only in the query cache.** Chat's text in flight is the exception. The WebSocket
   carries no data
-- **A return URL goes through `safeReturnUrl`**, or the sign-in page becomes an open redirect
 - **Highlight with `<mark>` nodes, never HTML** (`components/documents/highlight.ts`)
 - A non-JSON transport reads an error with `parseErrorBody` and reports a 401 through
   `notifyUnauthorized`

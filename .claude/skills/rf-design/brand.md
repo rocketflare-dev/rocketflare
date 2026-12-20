@@ -7,19 +7,17 @@ Contents: [The questions](#the-questions-one-at-a-time) · [What you may take](#
 [Write `brand.css`](#write-docsdesignbrandcss) · [Nudge until it passes](#nudge-until-it-passes) ·
 [Record it](#record-it) · [After the rename](#after-the-rename)
 
-Show them the running app before asking anything. The kit's default is a warm rust hue (35) with quiet
-neutrals, IBM Plex Sans, 8px control and 14px panel corners, at comfortable density.
+Show them the running app before asking anything. The header of
+`apps/web/src/ui/theme.css` describes the default look.
 
 ## The questions, one at a time
-
-Recommend, with a reason, each time.
 
 1. **Density.** Comfortable suits most apps; compact suits screens people work in all day
    (`data-density="compact"` on the root element).
 2. **Tone.** Quiet lets their data carry the colour. Warmer means a stronger hue, a serif for headings or a
    larger radius, never more state colours or decoration.
 3. **Shape.** The radius (`--radius-control`, `--radius-panel`, `--radius-popover`) and the depth
-   (`--shadow-panel`, `--shadow-popover`). A panel has a shadow or a border, never both.
+   (`--shadow-panel`, `--shadow-popover`).
 4. **Palette.** The simplest brand is one hue, `--brand-hue`. Their own primary, accent or neutrals go on top.
    State colours and the flare keep their hue.
 5. **Type.** The sans face, and optionally `--font-heading` for h1 to h3.

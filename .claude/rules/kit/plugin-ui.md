@@ -39,7 +39,10 @@ A domain's entry is `apps/web/src/<id>/ui/index.ts`; its slots, data and loading
 - `sections`: fill your own slots, or those of a unit in `dependsOn`, as literals
 - `chatCards`: parse `value` with your own schema and render nothing when it does not parse. Act only
   while `current` is `true`
-- `notificationLinks`: your own `<id>.…` types only
+- `notificationLinks`: where a click on your own notification goes, for your own `<id>.…` types only
+- `userMenu`: links after Profile and Notifications, the app's first
+- A unit that draws its own shell mounts `UpdateBanner` itself
+- `useNavigationEntries()` is every place the reader may open, as one list, for a command palette
 - `extensions`: plain data, narrowed by the key's owner through `useUiExtensions(key)`
 - Nothing in the shell names a plugin, and a plugin never imports the Home page
 

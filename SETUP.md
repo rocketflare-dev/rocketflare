@@ -4,7 +4,7 @@ From a fresh copy to a configured, deployed app. Work through the parts in order
 verification: do not move on until it passes.**
 
 - What the kit does: [`docs/CONCEPTS.md`](docs/CONCEPTS.md). Topology, secrets, releases and troubleshooting:
-  [`docs/DEPLOY.md`](docs/DEPLOY.md). Renaming a fresh copy: [`docs/ADAPTING.md`](docs/ADAPTING.md) §1
+  [`docs/DEPLOY.md`](docs/DEPLOY.md). Renaming a fresh copy: [`.claude/skills/rf-adapt/adapting.md`](.claude/skills/rf-adapt/adapting.md) §1
 - Every command runs from the repository root. `pnpm web <script>` runs an `apps/web` script and `pnpm cli …` the
   CLI. `wrangler` is run as `pnpm web exec wrangler …`; `pnpm exec wrangler` at the root does not exist
 - `[ready]` works out of the box, `[config]` needs your configuration
@@ -183,15 +183,20 @@ pnpm test             # every suite; starts its own Postgres on :5433 and the Ne
 pnpm test api|ui|config|driver [file…]   # one suite
 ```
 Verify: every project is green. The parity test passes with the tomls' placeholder ids: they are refused only with
-`REQUIRE_PROVISIONED=1` (Part 3). Kit package tests, test databases and a run with no Docker: `docs/CONCEPTS.md` §4
-and §13.6.
+`REQUIRE_PROVISIONED=1` (Part 3). A kit package's own tests: `pnpm test --kit <folder>`.
+
+Every checkout on the machine shares the test server on :5433, with a database of its own there, named from its path.
+`pnpm test:db:prune` drops those of removed checkouts. Heavy runs wait for each other on a machine-wide lock; two runs
+in one checkout share a database, so run one at a time.
+
+With no Docker, `TEST_DATABASE_BRANCH=gate-<name>-<n>` and `TEST_DATABASE_ENDPOINT=<the URL's ep-… id>` run the whole
+suite on a throwaway Neon branch. Tests refuse any other remote database, because setup truncates every table.
 
 ### 1.9 The gate
 ```bash
 pnpm gate
 ```
-Verify: exits 0. It runs verify, lint, typecheck, test and build, and CI runs the same command after a secrets
-scan: run it before every push. `typecheck` regenerates `apps/web/worker-configuration.d.ts`; commit it if it changed.
+Verify: exits 0. Run it before every push: CI runs the same command after a secrets scan. `typecheck` regenerates `apps/web/worker-configuration.d.ts`; commit it if it changed.
 
 ### 1.10 Public URL via tunnel `[ready]` (optional)
 For OAuth callbacks, emailed links or webhooks to your laptop.
@@ -299,7 +304,8 @@ Absent: no button. Verify: `/auth/methods` shows `"oidc"`; the button signs you 
 ### 2.3c IdP-managed tenancy (`OIDC_MANAGED_TENANCY=true`)
 For an identity service that decides which organisations a person may use, and in which role. Each sign-in then sets
 the person's organisations, memberships and global-admin role from the id_token, and `SIGNUP_MODE` is not consulted.
-What the app does with the claims: `docs/CONCEPTS.md` §1 and §2.
+A membership the issuer granted is read-only in the app (409 `idp_managed`), and its holder signs in through OIDC only;
+a member added by hand works as ever. Between sign-ins, an older event never overwrites a newer change.
 
 1. Set up 2.3b. `TENANCY_MODE` must be `multi`.
 2. Have the service put the person's organisations in the id_token. `id` is the organisation's stable id; `slug` is
@@ -313,7 +319,7 @@ What the app does with the claims: `docs/CONCEPTS.md` §1 and §2.
    |---|---|
    | `OIDC_MANAGED_TENANCY` | `true` |
    | `OIDC_ORGS_CLAIM` | the claim's name, default `orgs` |
-   | `OIDC_ROLE_MAP` | `issuerRole:appRole` pairs, such as `org_admin:admin,org_member:member`; default `admin:admin,member:member`. The app role is `admin`, `member` or one the app declares with `idp` (`docs/ROLES.md` §5), never `owner`. An organisation whose role is not in the map is skipped |
+   | `OIDC_ROLE_MAP` | `issuerRole:appRole` pairs, such as `org_admin:admin,org_member:member`; default `admin:admin,member:member`. The app role is `admin`, `member` or one the app declares with `idp` (`.claude/skills/rf-how-do-i/roles.md` §5), never `owner`. An organisation whose role is not in the map is skipped |
    | `OIDC_ADMIT_CLAIM` | optional: a boolean claim that admits a person with no organisation |
    | `OIDC_GLOBAL_ADMIN_CLAIM` | optional: a boolean claim that makes the person a global admin while it is true |
    | `OIDC_SESSION_MAX_AGE_DAYS` | default 7, at most 30: every session ends this long after sign-in, so the claims are read again |
@@ -353,7 +359,7 @@ Absent: every domain. Verify: a magic link asked for at another domain never arr
 
 ### 2.4c Who joins a single tenant as admin (`TENANT_ADMIN_EMAILS`)
 Only with `TENANCY_MODE=single`. `TENANT_ADMIN_EMAILS=ada@acme.com,bob@acme.com` makes those people `admin` when they
-first join; everyone else joins as `member` (`docs/ROLES.md` changes that).
+first join; everyone else joins as `member` (`.claude/skills/rf-how-do-i/roles.md` changes that).
 
 - It decides the first join only: change someone who is already a member in Settings → People
 - It admits nobody by itself: `SIGNUP_MODE` and `ALLOWED_EMAIL_DOMAINS` still apply
@@ -364,7 +370,7 @@ Verify: a listed person's first sign-in shows them as Admin in Settings → Peop
 
 ### 2.4d Who creates organisations (`TENANT_CREATION`)
 Only with `TENANCY_MODE=multi`. By default anyone signed in may create an organisation, up to
-`MAX_OWNED_TENANTS_PER_USER` (10). `TENANT_CREATION = "admin_only"` in `[vars]` leaves that to global admins. The app
+`MAX_OWNED_TENANTS_PER_USER` (10), which is also the most one person may create in a day. `TENANT_CREATION = "admin_only"` in `[vars]` leaves that to global admins. The app
 refuses to start with it and `SIGNUP_MODE=open` together.
 Verify: a member's organisation switcher offers no "Create organisation"; a global admin's does.
 
@@ -387,8 +393,8 @@ used: the model assigned in Settings → Agent models, the organisation's provid
 Verify: Settings → AI shows which model chat uses, and `/chat` answers.
 
 **Documents and search** also need nothing: embeddings (`@cf/baai/bge-m3`), file conversion and reranking use the same
-binding. Alternatives are an embeddings or reranker provider in Settings → AI, or `EMBEDDINGS_API_KEY` (OpenAI), a
-secret. Without `[ai]`, uploading a PDF or Office file answers 503.
+binding. An organisation's own embeddings or reranker provider (Settings → AI) comes first. `EMBEDDINGS_API_KEY`
+(OpenAI), a secret, is used only where there is no `[ai]` binding. Without `[ai]`, uploading a PDF or Office file answers 503.
 Verify: upload a small PDF on `/documents`, watch it reach `Indexed`, and find a phrase from it on `/search`.
 
 **Spending caps.** None is set by default. Each is USD per UTC day in `[vars]`, except the two per-run ones:
@@ -399,6 +405,9 @@ Verify: upload a small PDF on `/documents`, watch it reach `Indexed`, and find a
 | `AGENT_TENANT_DAILY_COST_USD` | one organisation's agent runs |
 | `CHAT_TENANT_DAILY_COST_USD`, `CHAT_USER_DAILY_COST_USD` | the kit's chat, per organisation and per person |
 | `KNOWLEDGE_TENANT_DAILY_COST_USD` | one organisation's knowledge work. Only fact extraction and contextual prefixes pause at it; indexing and search never do |
+
+While any daily cap is set, a model the deployment pays for must have a price in the kit's table: an unpriced one is
+refused before the call. An organisation's own key is its own spend and is never refused.
 
 Settings → Usage shows what was spent.
 
@@ -441,13 +450,7 @@ off in production unless you have decided to keep them.** Sending traces to Lang
 Verify: send a chat message, and `traces list` shows it.
 
 ### 2.6b Evals
-Optional, and it spends tokens. Put `ANTHROPIC_API_KEY` in `apps/web/.dev.vars`, then:
-```bash
-pnpm test:db:up     # evals run against the test database
-pnpm eval           # the starter suites
-pnpm eval:view      # scores against the previous run
-```
-Without a key every suite skips and says why. Everything else: `docs/EVALS.md`.
+Optional, and it spends tokens: `/rf-evals`, or `.claude/skills/rf-evals/reference.md`, "Setup".
 
 ### 2.7 Plugins `[ready]`
 Check what is published before building a feature: `pnpm plugin list --available`, or https://rocketflare.dev/plugins.
@@ -480,7 +483,7 @@ off, whatever the page says. Locally, `.dev.vars` must name them too. Adding a f
 Verify: `pnpm cli features list --json` prints the flags in effect.
 
 ### 2.9 Rebrand checklist
-[`docs/ADAPTING.md`](docs/ADAPTING.md) §1.
+[`.claude/skills/rf-adapt/adapting.md`](.claude/skills/rf-adapt/adapting.md) §1.
 
 ### 2.10 MCP server: let AI clients connect `[ready]`
 The app is an MCP server at `<APP_URL>/mcp` (`docs/CONCEPTS.md` §19), off until you turn it on:
@@ -488,16 +491,10 @@ The app is an MCP server at `<APP_URL>/mcp` (`docs/CONCEPTS.md` §19), off until
 1. Add `mcp` to `FEATURES_ENABLED`: in `apps/web/.dev.vars` locally, in both tomls deployed.
 2. As an owner or admin, **Settings → MCP**: turn it on, choose which tools are offered (read-only ones by default)
    and who may connect (everyone by default).
-3. Give the client the URL. Claude: Settings → Connectors → Add custom connector. Claude Code:
-   `claude mcp add --transport http <name> <APP_URL>/mcp`. ChatGPT: a custom connector. The person signs in to the app
-   and picks the organisation. `<APP_URL>/mcp/t/<slug>` is the same server for one organisation, for a client that
-   allows one connector per URL.
 
-The client must reach the app on a public https URL. Claude works through `pnpm dev:tunnel`: **read the warning in
-1.10 first.** Test ChatGPT on staging: it cannot connect to a local server. A client that supports only dynamic
-registration (Cursor) cannot connect.
-
-Rate limits and retention are the `MCP_*` vars in `packages/kit-mcp/src/config.ts`.
+Connecting Claude, Claude Code or ChatGPT, testing through the tunnel (**read the warning in 1.10 first**) and every
+error: `/rf-mcp`, or `.claude/skills/rf-mcp/SKILL.md`. Rate limits and retention are the `MCP_*` vars in
+`packages/kit-mcp/src/config.ts`.
 Verify: `curl -si -X POST <APP_URL>/mcp` answers 401 with a `WWW-Authenticate` header. A 404 means `mcp` is not in
 `FEATURES_ENABLED`.
 
@@ -643,21 +640,11 @@ hosts".
 
 > **With a deployer (`DEPLOYER_URL` set), publish the draft instead of creating a release.** Staging leaves a draft
 > release holding the exact build it runs: `gh release edit X.Y.Z --draft=false`. A new release beside the draft
-> deploys a fresh build that staging never ran. With no draft, create the release as above (`docs/DEPLOYER.md`,
-> "Build once").
+> deploys a fresh build that staging never ran. With no draft, create the release as above
+> (`.claude/skills/rf-provision/deployer.md`, "Build once").
 
 Verify: production's `/auth/session` reports `releaseVersion: "X.Y.Z"`.
 
 ### 3.8 Rollback
-- **Fast**: `pnpm web exec wrangler rollback [-c wrangler.staging.toml]` returns to the previous version, not the
-  database's earlier state
-- **To a given release**: `gh workflow run deploy.yml --ref X.Y.Z -f environment=production`
-- **Migrations only go forward**: undo a schema change with a new migration
-
-Verify: `/auth/session` shows the expected version. Other cases: `docs/DEPLOY.md`, "Rollback".
-
-### 3.9 What the parity test demands
-Both tomls must declare the same things and share no account-scoped name; the list is in `docs/DEPLOY.md`, "Wrangler
-anatomy". When you add a binding, add it to both files, run `pnpm types`, and commit
-`apps/web/worker-configuration.d.ts`.
-Verify: `pnpm web test:config`, with `REQUIRE_PROVISIONED=1` once provisioned.
+`docs/DEPLOY.md`, "Rollback". **A rollback never touches the database**: undo a schema change with a new migration.
+Verify: `/auth/session` shows the expected version.

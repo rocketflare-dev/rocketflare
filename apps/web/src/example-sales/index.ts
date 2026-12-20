@@ -17,7 +17,7 @@
  *
  * Delete it on its own (nothing depends on it) or with `example-hr`: `pnpm examples remove
  * example-sales` prints the plan, `--apply` carries it out, then the migration it names
- * (`docs/ADAPTING.md` §2).
+ * (`.claude/skills/rf-adapt/adapting.md` §2).
  */
 
 import { toolCtx } from '@rocketflare/kit-sdk/ai'

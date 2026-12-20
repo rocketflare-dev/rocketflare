@@ -18,7 +18,7 @@
  *                 an import of `cloudflare:*`, or `caches.default` / `caches.open`;
  * - `role-name`   a role compared or listed by name (`=== 'owner'`, `eq(col, 'admin')`,
  *                 `['member', 'admin']`), which an app's added role never matches
- *                 (docs/ROLES.md §9);
+ *                 (.claude/skills/rf-how-do-i/roles.md §9);
  * - `actorless`   a call of a plugin-API function that has an `…As` form taking the actor
  *                 (`recordActivity` → `recordActivityAs`), when the name is not already reported
  *                 as deprecated;
@@ -291,7 +291,7 @@ export function shapeProblems(
         s.file,
         lineAt(s.text, first),
         `names roles: ${uses.comparisons.length} comparison(s) with a role's name, ${uses.lists.length} list(s) of role names — an app's added role matches none of them`,
-        "ask the matrix instead: `ctx.can(action, subject)`, the plugin's own `grants`, `ctx.isAdmin` / `seesAllRows` for row visibility (docs/ROLES.md §9)"
+        "ask the matrix instead: `ctx.can(action, subject)`, the plugin's own `grants`, `ctx.isAdmin` / `seesAllRows` for row visibility (.claude/skills/rf-how-do-i/roles.md §9)"
       )
     }
 

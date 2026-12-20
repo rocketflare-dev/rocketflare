@@ -2,7 +2,7 @@
 
 What the app's eval suites run on: targets that drive the app in-process, judges, scoring, datasets,
 retrieval, spend and transcripts. Evals call real models and cost money, so only a person runs them
-(`pnpm eval`). How to use it: `docs/EVALS.md`; the judges and targets:
+(`pnpm eval`). How to use it, the judges and the targets:
 `.claude/skills/rf-evals/reference.md`.
 
 **Not here:** the suites, datasets, baselines and vitest configuration, which are the app's (`apps/evals/`).

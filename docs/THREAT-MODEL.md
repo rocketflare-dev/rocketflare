@@ -1,7 +1,7 @@
 # Threat model
 
 What a security review of this codebase should try to break. Read by the `/rf-security` audit
-(`docs/SECURITY-AUDIT.md`), and by anyone adding a route, a tenant table, a plugin or an agent tool.
+(`.claude/skills/rf-security/`), and by anyone adding a route, a tenant table, a plugin or an agent tool.
 The mechanisms are in `docs/CONCEPTS.md`, and the state of row-level security is in `docs/RLS.md`.
 
 In an app this file is the app's own: rewrite it for your product, your users and your deployment. The
@@ -51,7 +51,7 @@ counts as deployed.
 | Operator, developer | Control tomls, secrets, deploys | Out of scope as attackers |
 
 Every role boundary is a security boundary: the app's matrix (`kit.roles` in `apps/web/src/kit.ts`,
-`docs/ROLES.md`) and the rules that read it (`packages/kit-core/src/permissions/`). `TENANCY_MODE`,
+`.claude/skills/rf-how-do-i/roles.md`) and the rules that read it (`packages/kit-core/src/permissions/`). `TENANCY_MODE`,
 `SIGNUP_MODE`, `OIDC_MANAGED_TENANCY` and `AUTH_OIDC_ONLY` each change who may be admitted, and each
 is a promise to check in every path that admits someone.
 
@@ -94,7 +94,7 @@ What `/mcp` and `/oauth/*` hold (`docs/CONCEPTS.md` §19). Each is a finding if 
 - A token is accepted only on the URL its grant was made for (`/mcp` or `/mcp/t/<slug>`).
 - Visibility (groups) and CASL are identical to the HTTP routes'; an unexposed tool cannot be
   called; a write tool needs `mcp:write` as well as the person's own permission.
-- Rate limits (per connection and per organisation) and the organisation's cost caps hold over MCP.
+- Rate limits (per connection, per person and per organisation) and the organisation's cost caps hold over MCP.
 - Nothing a client or person sees names the product: `APP_NAME` and the organisation only.
 
 ### Domains, grants, access and the kill switch

@@ -24,8 +24,8 @@ an [ordinary issue](https://github.com/rocketflare-dev/rocketflare/issues/new) t
 The kit ships the audit it is reviewed with: `/rf-security`, a multi-agent review against
 [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md) whose findings stay outside the repository and
 are never published one by one. Run it on your own copy too:
-[`docs/SECURITY-AUDIT.md`](docs/SECURITY-AUDIT.md) covers the modes, what each costs, and what a
-result does and does not prove.
+[`.claude/skills/rf-security/guide.md`](.claude/skills/rf-security/guide.md) covers what it costs
+and what a result does and does not prove.
 
 Only counts are published: how many issues each audit run confirmed and how many of each severity
 each release fixed, never the individual findings:

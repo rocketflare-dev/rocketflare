@@ -2,19 +2,16 @@
 
 How the kit opens a database, the driver seam and row-level security. Every kit table is listed in
 `TABLES.md`. Queries, migrations and table conventions: `.claude/rules/kit/database.md`. Turning on
-enforcement: `docs/RLS.md`. The drivers: `docs/NEON-DRIVER.md`.
+enforcement: `docs/RLS.md`. Choosing a driver: `docs/DEPLOY.md`, "Database driver".
 
 ## Slices and views
 
 - Each package's tables are one slice, its `schema.ts`. Kit code imports its own slice or a lower
   package's, never the app's barrel, which also holds the app's and the plugins' tables
-- A function takes its package's view (`KitDatabase`, `AiDatabase`…); in kit-ai its context's view, or a
-  lower one. `asAppDatabase` widens it at the call that hands it to app or plugin code
+- In kit-ai a function takes its context's view, or a lower one
 - A package's fields on `users`, `tenants` and `ai_usage` are a part in its `relations.ts`, never a second
   `relations()` call. `many()` relations to a hub table never go in the hub's file: it must not import
   its dependents
-- A `with:` on a view may name only relations declared in table files; one from a `relations.ts` part
-  reaches only the app's `Database`
 - A fact read once per invocation goes through `internal/request-memo.ts`; reads started together and
   judged in order through `internal/in-order.ts`
 
@@ -28,8 +25,26 @@ enforcement: `docs/RLS.md`. The drivers: `docs/NEON-DRIVER.md`.
 | a cast, index or `.rows` / `.count` on an `execute()` result | `rows(result)`, `affected(result)` |
 | a driver import | `openDatabase(env, schema)` |
 | `err.code === '23505'`, `err.constraint_name` | `isUniqueViolation(err, constraint?)`, `pgErrorCode(err)` |
-| session state outside a transaction (`SET`, `pg_advisory_lock`, a temp table) | `db.transaction(…)` with `SET LOCAL`, `set_config(…, true)`, `pg_advisory_xact_lock` |
-| `LISTEN` / `UNLISTEN` | a job, or the realtime hub |
+| session state outside a transaction, `LISTEN` | `.claude/rules/kit/database.md`, "Queries"; for `LISTEN` a job or the realtime hub |
+
+What each one does:
+
+| | `neon` | `postgres` |
+|---|---|---|
+| A query | one HTTPS request on a fresh connection, with no read cache | postgres.js, over TCP or Hyperdrive |
+| `db.transaction` | a WebSocket pool of one, opened on first use | the same connection |
+| URL, the first that is set | `PREVIEW_DATABASE_URL`, `DATABASE_URL` | `PREVIEW_DATABASE_URL`, the `HYPERDRIVE` binding, `DATABASE_URL` |
+| With none of them | the config is refused at startup | opening the database fails |
+
+- The deployed Worker reads `DATABASE_DRIVER` from the toml (the kit's: `neon`), `pnpm dev` from `.dev.vars`,
+  which wins over it, and the tests from `.env.test` (both `postgres`). **A script reads the environment only,
+  never a toml**: `pnpm db:migrate:ci` uses postgres.js unless CI sets the variable
+- Scripts and test fixtures (`getScriptDatabase`) use a WebSocket pool for everything under `neon`
+- `pnpm dev:db:up --neon` puts this checkout's database behind the local proxy, `--postgres` takes it back.
+  The proxy opens a Postgres connection per query, so a failure only under heavy parallel load may be its
+  own; nothing reads the `neon_control_plane` schema it creates
+- `pnpm test` runs the suite under `postgres`, then the driver checks under `neon`. No CI job runs the whole
+  suite under `neon`: run `GATE_SUITE_DRIVER=neon pnpm gate test` before switching a deployment
 
 **A test that fails under one driver is a seam bug: fix `client.ts` or the guard.** Never skip the test or
 branch it on the driver. For a new divergence:
@@ -38,12 +53,12 @@ branch it on the driver. For a new divergence:
    one driver
 2. Normalise it in `client.ts`; or, if one driver lacks the capability, ban the pattern in
    `driver-results.test.ts` and add a row above
-3. Record it in `docs/NEON-DRIVER.md` §5 (in an app: its own documents)
+3. Record a value that differs in the table of `.claude/rules/kit/database.md`, "Queries" (in an app: its own
+   guidance)
 
 ## Row-level security
 
-RLS ships inert: the policies exist everywhere and nothing connects as the app role, so the tenant
-predicate in each query is the isolation and always stays.
+RLS ships inert: the policies exist everywhere and nothing connects as the app role.
 
 - A table with `tenant_id` calls `tenantIsolation('<table>')`. One without is in `RLS_EXCLUDED_TABLES`
   (`internal/rls.ts`) with its reason; if it holds sign-in secrets it is in `RLS_REVOKED_TABLES` too

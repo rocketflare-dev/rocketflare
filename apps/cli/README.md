@@ -44,28 +44,14 @@ The command's name, the env prefix, the config directory and the key prefix are 
 
 ## How login works
 
-1. The CLI listens on `127.0.0.1`, on the first free port of 8765 to 8770, and opens
-   `<server>/auth/cli?redirect_uri=http://127.0.0.1:<port>/callback&state=<random>`
-2. The person signs in, picks an organisation and confirms on a page that names both
-3. The server makes an API key named `cli:<hostname>` and sends the browser to the callback with it. A
-   request without this login's `state` gets a 400 and is ignored
-4. The CLI reads `GET /api/me` with the key and writes the config. After 5 minutes with no callback it
-   exits 1
+`login` listens on `127.0.0.1`, on the first free port of 8765 to 8770, for the browser's callback, and exits 1
+after 5 minutes without one. The server makes an API key named `cli:<hostname>`. The whole flow: the header of
+`packages/kit-cli/src/auth.ts`.
 
 ## Adding a command
 
-A command belongs to the domain it serves: a `CliPlugin` in the `index.ts` of the domain's folder under
-`src/`, listed in `src/app.ts`. Copy `src/example-sales/`. The kit's own commands are
-`packages/kit-cli`; the rules for both are `.claude/rules/kit/cli.md`.
-
-1. Write `run<Thing>(ctx, options)`, importing the context, client and output helpers from
-   `@rocketflare/kit-cli/plugins/api`. `requireClient(ctx)` gives a signed-in client, or exits 2
-2. Call `client.request('GET', '/api/<thing>', { schema, query })` with the zod contract from the domain's
-   `@rocketflare/shared/<domain>` entry. It returns `{ raw, data }`
-3. Print with `ctx.out.data(raw, () => renderTable(data.items, columns))`; status lines with `ctx.log`
-4. Register it in `register(program, action)`. Throw `CliError`; never call `process.exit`
-5. Test it beside the domain (`src/example-sales/index.test.ts`) or in `tests/`, with a mocked `fetch`. An
-   app's test may not import a package's test files
+A command belongs to the domain it serves: copy `src/example-sales/` and list it in `src/app.ts`. The rules
+load with the files: `.claude/rules/kit/cli.md`. An app's test may not import a package's test files.
 
 ## Build and test
 

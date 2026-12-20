@@ -175,7 +175,10 @@ can do nothing in the organisation, until an owner gives them one that exists.
 
 - **The owner** always manages `Tenant`, `TenantMember` and `Invitation`. Only an owner or a global admin makes, removes
   or invites an owner, changes the slug or deletes the organisation. The last owner is never removed or demoted
-- **Support** may lose cells, never gain or change one. It is given only from `/admin`
+- **Invitations**: one is accepted only while its issuer could still issue it. Removing, demoting or blocking a person
+  revokes what they could no longer issue
+- **Support** may lose cells, never gain or change one. It is given only from `/admin`:
+  entering an organisation there creates a real `support` membership, which goes when the global admin flag does
 - **The global admin** may do everything
 - **An added role** holds at most `read` on `Tenant`, and is never `platform`
 - **Tenant isolation**: a record of another organisation is refused before any rule is read

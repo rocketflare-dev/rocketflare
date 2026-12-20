@@ -90,6 +90,8 @@ carries its own, in the same format.
 
 - **An app's edit to a package is reported, never failed.** Only a conflict marker left in a file fails
   (exit 1; under `--strict` any difference does); exit 2 means it cannot verify
+- It counts git-ignored files too: an ignored `x.js` beside `x.ts` would shadow it. A dependency that resolves
+  to another version than the release's is named as drift, never a failure
 - An app's record is `.rocketflare.json` and its `release.json` files. Nothing writes a lock: the old
   `.rocketflare.lock.json` is read once, by the upgrade that deletes it
 - A reader keeps keys it does not know and refuses a newer `format`. Changing what a key means raises it
@@ -133,6 +135,26 @@ fails.
 check.** Two of them at once would both pass the check. The lock's place and its refusal are fixed across
 releases.
 
+### The guard
+
+One Claude Code hook (`bin/guard.mjs`), its path map in `src/guard/internal/kit-guard-rules.mjs`:
+
+| Tier | An edit |
+|---|---|
+| generated | is refused, naming the command that writes the file |
+| package | goes through with a note, once per file and session |
+| steer (the Worker entry, `api/index.ts`, the kit's routes and guidance) | is refused once with the seam that usually fits; the same edit again goes through |
+| open (everything else) | goes through |
+
+At the end of a turn it lists changed package files and design-lint findings. An app turns it off with
+`guard.enabled: false` in `.rocketflare.json`, or `ROCKETFLARE_GUARD=0`.
+
+### Provisioning code
+
+Every printed line passes `redact()` (`src/provision/redact.ts`), and a secret goes to wrangler over stdin,
+never as an argument. `plugin-resources.ts` names resources: changing a name makes the next run create a second
+resource and point the toml at it.
+
 ## Where a new thing goes
 
 - **A command:** `bin/<name>.mjs` (or `.ts`, run with `tsx`), thin, over a library in its concern's folder; a pnpm
@@ -146,11 +168,10 @@ releases.
 ## Rules you must not break
 
 - **Nothing a Worker, the UI or a plugin runs imports this package**
-- **No secret in output or in an argument** (`.claude/rules/kit/cloudflare.md`, "Provisioning code")
+- **No secret in output or in an argument** ("Provisioning code", above)
 - **The rename never changes a kit package's file**: every app holds the same bytes
 - Build a path from the file's own place or the repository root, never from `process.cwd()`
 - A command is renamed only with its script, and `bin/` holds nothing but commands and their types
-- The guard notes or pauses an edit to kit code; it refuses only a generated file
 
 ## Testing it
 

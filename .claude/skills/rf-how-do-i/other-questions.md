@@ -7,7 +7,7 @@ These end in a plan too (SKILL.md step 5), and you still write no code.
 
 ## A role
 
-`docs/ROLES.md` is the one path: read it and teach from it. No schema, no route. Settle three things:
+[roles.md](roles.md) is the one path: read it and teach from it. No schema, no route. Settle three things:
 
 1. **Which role**: a built-in one, or a new one with a `label`, a `rank` and the role it is `like` (§5).
 2. **What changes, per core subject**: a replaced cell, a condition, a field rule, or a property.
@@ -23,7 +23,7 @@ what was given or taken away.
 ## Kit behaviour
 
 Find the module first (each package's `README.md` maps it), then recommend the first that works
-(`docs/CONCEPTS.md` §13.3):
+(root `KIT.md`, "Changing the kit's code"):
 
 1. **The public API or the scaffold**: a slot, a config var, a public subpath, a prop, or a route or page
    that is the app's own already.
@@ -35,12 +35,19 @@ Example, "change how the chat stream formats tool calls": the page is scaffold
 (`apps/web/src/ui/pages/chat/ChatPage.tsx`, level 1). The bubble is kit-ui's
 `components/chat/ChatBubble.tsx`, and the events are built in kit-ai's `chat/internal/agui.ts` (level 2).
 
+Two package files an app may need to edit:
+
+| To | Edit |
+|---|---|
+| correct a model's price | `MODEL_PRICES` in `packages/kit-contracts/src/ai/pricing.ts` (USD per million tokens, by model-id prefix), and `PRICES_UPDATED`. A model left out shows "—" |
+| add a chat or embeddings provider | `packages/kit-ai/src/models/README.md`, "Adding a provider or a model". A vendor that speaks an existing format needs only a `PROVIDER_PRESETS` entry in `packages/kit-contracts/src/ai/config.ts` |
+
 The plan names the level, the module and the reason.
 
 ## A small seam
 
 Data on the unit (`defineDomainUi`, `defineDomain`, or a plugin's halves) or in the app's own file, never a
-kit edit:
+kit edit. Every slot: [slice.md](slice.md), "One row per layer".
 
 | They want | Where |
 |---|---|

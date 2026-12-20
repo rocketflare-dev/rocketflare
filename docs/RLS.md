@@ -12,12 +12,12 @@ been run.
 
 ## What ships
 
+The policies, the excluded tables and the coverage check: `packages/kit-core/src/db/README.md`, "Row-level security".
+The check proves that a policy exists, not that it is enforced. Every tenant may read a row of `documents` or `chunks`
+that has no tenant (the app's own guide); only the owner connection writes one.
+
 | Piece | Where | What it does |
 |---|---|---|
-| `tenantIsolation()`, `membershipIsolation()` (on `users`) | `packages/kit-core/src/db/internal/rls.ts` | the policies: `tenant_id` must equal the transaction's `app.tenant_id`, for reads and writes |
-| `platformReadable()`, on `documents` and `chunks` only | the same file | every tenant may read a row with no tenant (the app's own guide). Only the owner connection writes one |
-| `RLS_EXCLUDED_TABLES` | the same file | tables without a tenant column, each with its reason |
-| `packages/kit-testkit/checks/api/rls-coverage.test.ts` | every gate | fails for a tenant table with no policy, or an untenanted one with no exclusion. It does not prove enforcement |
 | the role and grants steps of `pnpm db:migrate` | `packages/kit-tools/src/database/db-roles.ts` | create `rocketflare_app`, which cannot log in, is no superuser and does not bypass RLS; grant it data access; revoke the sign-in tables |
 | `withTenantScope(db, tenantId, mode, fn)` | `packages/kit-core/src/db/internal/tenant-scope.ts` | under `enforce`, runs `fn` in a transaction that sets `app.tenant_id` for that transaction only |
 

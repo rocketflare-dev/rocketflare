@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Deploy through an external deployer (docs/DEPLOYER.md, protocol v1).
+// Deploy through an external deployer (.claude/skills/rf-provision/deployer.md, protocol v1).
 //
 // The deploy job's side of the protocol. `.github/workflows/deploy.yml` takes this path when the
 // repository variable DEPLOYER_URL is set: the job then holds NO Cloudflare token and NO database
@@ -210,7 +210,7 @@ function files(dir) {
   return out
 }
 
-/** The upload body (docs/DEPLOYER.md → Upload payload). */
+/** The upload body (.claude/skills/rf-provision/deployer.md → Upload payload). */
 export function buildPayload({ tomlPath, outdir, version, source = 'build' }) {
   if (!SOURCES.includes(source)) fail(`DEPLOYER_SOURCE is ${source}; expected build or bundle`)
   if (!existsSync(tomlPath)) fail(`TOML not found: ${tomlPath}`)

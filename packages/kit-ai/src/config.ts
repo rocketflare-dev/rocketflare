@@ -51,7 +51,7 @@ export const aiConfig = configSlice({
    * How many fused candidates go to the reranker (5–100; unset = 20). The reranker's latency grows
    * with it — on the kit fixture, qwen3-reranker-8b took a median 810 ms for 50 chunks and 465 ms
    * for 20, at the same recall — and a corpus whose answers sit deeper in the fused order may want
-   * more; set it from `RERANK_CANDIDATES=… pnpm eval retrieval --rerank …` (docs/EVALS.md).
+   * more; set it from `RERANK_CANDIDATES=… pnpm eval retrieval --rerank …` (.claude/skills/rf-evals/reference.md).
    */
   RERANK_CANDIDATES: z.preprocess(
     value =>

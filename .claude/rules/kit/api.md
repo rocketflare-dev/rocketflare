@@ -58,7 +58,10 @@ router.post('/things', validate('json', createThingSchema), async c => {
 - An operation that needs several organisations calls `requireMultiTenant`
 - A unit's rate limit is `rateLimit({ name, limit, window })` on the route
 - Nothing imports from a route file
-- **A new sign-in path asks the SSO policy before it admits anyone** (`ssoAllows`)
+- **A new sign-in path asks the SSO policy before it admits anyone** (`ssoAllows`). A rewritten sign-in
+  route calls kit-core's `identity/` flow and keeps none of its checks itself
+- Read the session cookie through `cookieJar(c)`, never by name: in development it is `dev-session-<port>`
+- A return path passes `isSameOriginPath` (`packages/kit-contracts/src/paths.ts`) before any redirect
 
 ## Tenancy and visibility
 
@@ -71,8 +74,9 @@ router.post('/things', validate('json', createThingSchema), async c => {
 
 Schema, then route, then UI and CLI: the kit's in `packages/kit-contracts/src/`, the app's in
 `packages/shared/src/`. Never a response type in a route file. A route a kit client calls also has a
-route contract (`defineRoute`, `packages/kit-contracts/src/routes/`) and a conformance suite: change the
-answer and the contract together.
+route contract (`defineRoute`, `packages/kit-contracts/src/routes/`) and a conformance suite. A rewritten
+kit route still answers its contract: the same path and method, a response its schema parses, the declared
+errors. Change the answer and the contract together, or the CLI and the UI hooks stop matching it.
 
 ## Background work: a route enqueues, never runs
 
@@ -100,7 +104,8 @@ Everything that can fail happens before the first frame. Inside the stream, writ
 ## Reads
 
 - A fact every invocation reads goes through `rememberForRequest` / `forgetForRequest`, its key starting
-  with the tenant id and forgotten by every write to it. Never a module-level `Map`
+  with the tenant id and forgotten by every write to it. Never a module-level `Map`. **Never cache a
+  membership, a role, a session, a budget or a cancel request**
 - Start independent reads together, and judge them in their gates' order (`inOrder`). No query per row
   in a loop
 
@@ -111,7 +116,8 @@ Everything that can fail happens before the first frame. Inside the stream, writ
 - Nudge after the transaction commits, through the `realtime` the route passes
 - Models only through kit-ai's resolver; never import an AI SDK or read `ai_configs`. A prompt is a
   registry entry; the app's wording for a kit prompt goes in `src/app-prompts.ts`
-- Never log or return a credential (`hasCredential`, `redactSecrets`)
+- Never log or return a credential (`hasCredential`, `redactSecrets`). A logged error is scrubbed of query
+  parameters and credentials: log a value you need under its own field, never on the error
 - A new var goes in the config slice of the lowest package that reads it, or the app's `appConfig`. Read
   it from `c.get('config')`, never `c.env` or `process.env`. The environment is `APP_ENV`, not
   `NODE_ENV`

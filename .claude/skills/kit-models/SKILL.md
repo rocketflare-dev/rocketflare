@@ -24,7 +24,7 @@ One run is one branch, one commit, one porting note.
 | `MODEL_RETIREMENTS`, `DEFAULT_MODELS`, `PROVIDER_PRESETS` | `packages/kit-contracts/src/ai/config.ts` |
 | pickers, `WORKERS_AI_TOOL_CHOICE_MODELS`, `WORKERS_AI_PICKER_MODELS` | `packages/kit-ai/src/models/providers.ts` |
 | Gemini ids the smoke proves | `GEMINI_CHAT_MODELS` in `scripts/models-smoke.ts` |
-| eval targets | `packages/kit-evals/src/providers.ts`, `docs/EVALS.md` |
+| eval targets | `packages/kit-evals/src/providers.ts`, `.claude/skills/rf-evals/reference.md` |
 | the security audit's cost table | `.claude/skills/rf-security/tools/prices.json` |
 | the Anthropic SDK | `npm view @anthropic-ai/sdk version` against `pnpm-lock.yaml` |
 
