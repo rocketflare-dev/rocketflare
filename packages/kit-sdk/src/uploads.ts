@@ -136,7 +136,15 @@ export interface PluginUploadTarget<F = unknown> {
    * the only way to the bytes.
    */
   owner?: PluginFileOwner
+  /**
+   * Called before the upload URL is signed, after the permission check: choose the object key,
+   * the type to sign and the `state` carried to `confirm`. Omitted: the default key, no state.
+   */
   prepare?(ctx: RequestCtx, input: PluginUploadPrepareInput<F>): Promise<PluginUploadPrepared>
+  /**
+   * Called once the bytes are stored: record what the file is for and answer the client, whose
+   * response is `body` with `status` (201 when omitted).
+   */
   confirm(
     ctx: RequestCtx,
     upload: PluginConfirmedUpload

@@ -1046,6 +1046,8 @@ export const LAYOUT = Object.freeze({
         'installing, checking, converting and removing units: the plugin library and its checks (shape, order, surface, dev wiring), turning a tree plugin into a package, the rules a unit’s source keeps (boundaries, binding reads, thin routes and pages), and the examples',
       'plugins/convert':
         '`pnpm plugin convert`: where each file of a tree plugin goes in its package, what each import becomes, and the plan written before anything is',
+      'plugins/reference':
+        'the reference pages `plugin-api-doc` writes from the published entries: the kit SDK’s, each export’s signature, docblock and members',
       'plugins/package':
         'a plugin that is a package (a `plugin-<id>` folder under packages/): its release fetched and checked, the plans for add, upgrade and remove, and its export and check',
       gate: 'the gate and the test run: its steps, what a change reaches, Biome, the test database per checkout',
@@ -1215,6 +1217,9 @@ export const LAYOUT = Object.freeze({
     },
     single: {},
     added: {
+      'plugins/reference/sdk-reference.mjs':
+        'the kit SDK reference `plugin-api-doc` writes beside the plugin API page: each public export’s signature, docblock and members, one page per subpath',
+      'plugins/reference/sdk-reference.d.mts': 'with its module',
       'checks/node-apis.ts':
         'the Node API scanner: no `process.env` or Node-only module in code the Worker or the browser runs; the `node-apis` kit check reads it',
       'checks/driver-results.ts':

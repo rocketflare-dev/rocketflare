@@ -1,0 +1,549 @@
+# `@rocketflare/kit-sdk/ai`
+
+**Generated. Do not edit.** Written with `docs/plugin-api.md` by `node packages/kit-tools/bin/plugin-api-doc.mjs` from `packages/kit-sdk/src/ai.ts` and the files it re-exports. Signatures are the source's own text; an inferred type is not spelled out.
+
+Agent tools and agents, as a plugin writes them.
+
+**Functions:** [`agentCtx`](#agentctx) · [`anyTermTsquery`](#anytermtsquery) · [`candidatePoolSize`](#candidatepoolsize) · [`chatModelAvailable`](#chatmodelavailable) · [`defineTool`](#definetool) · [`describeAiError`](#describeaierror) · [`fuseByRank`](#fusebyrank) · [`isRetryableAiError`](#isretryableaierror) · [`jobAi`](#jobai) · [`listAgents`](#listagents) · [`listBindableAgents`](#listbindableagents) · [`recordUsage`](ai-2.md#recordusage) · [`toolCtx`](ai-2.md#toolctx) · [`toolInputSchema`](ai-2.md#toolinputschema) · [`unitAi`](ai-2.md#unitai)
+
+**Classes:** [`AiError`](#aierror) · [`AiNotConfiguredError`](#ainotconfigurederror) · [`StructuredOutputError`](ai-2.md#structuredoutputerror)
+
+**Interfaces:** [`AgentContext`](#agentcontext) · [`AgentCtx`](#agentctx-1) · [`AgentDecide`](#agentdecide) · [`AgentEvent`](#agentevent) · [`AgentInterruptAnswer`](#agentinterruptanswer) · [`AgentInterruptAsk`](#agentinterruptask) · [`AgentSummary`](#agentsummary) · [`ChatMessage`](#chatmessage) · [`Decision`](#decision) · [`EgressGuard`](#egressguard) · [`FusedItem`](#fuseditem) · [`InterruptRequest`](#interruptrequest) · [`JobAi`](#jobai-1) · [`MapOptions`](#mapoptions) · [`McpToolAnnotations`](#mcptoolannotations) · [`ModelCallOptions`](#modelcalloptions) · [`OnceOptions`](#onceoptions) · [`PickOptions`](ai-2.md#pickoptions) · [`PickResult`](ai-2.md#pickresult) · [`SiftOptions`](ai-2.md#siftoptions) · [`SiftResult`](ai-2.md#siftresult) · [`StreamingToolCall`](ai-2.md#streamingtoolcall) · [`StructuredCallOptions`](ai-2.md#structuredcalloptions) · [`Tool`](ai-2.md#tool) · [`ToolApproval`](ai-2.md#toolapproval) · [`ToolCallInfo`](ai-2.md#toolcallinfo) · [`ToolCallToAuthorize`](ai-2.md#toolcalltoauthorize) · [`ToolCtx`](ai-2.md#toolctx-1) · [`ToolLoopCheckpoint`](ai-2.md#toolloopcheckpoint) · [`ToolLoopResult`](ai-2.md#toolloopresult) · [`ToolLoopStep`](ai-2.md#toolloopstep) · [`ToolMcpOptions`](ai-2.md#toolmcpoptions) · [`ToolRequester`](ai-2.md#toolrequester) · [`UnitAi`](ai-2.md#unitai-1) · [`UnitAiDeps`](ai-2.md#unitaideps) · [`UsageInput`](ai-2.md#usageinput)
+
+**Types:** [`AgentToolContext`](#agenttoolcontext) · [`AiErrorCode`](#aierrorcode) · [`BindableAgent`](#bindableagent) · [`ChatModelContext`](#chatmodelcontext) · [`DefinedTool`](#definedtool) · [`ImageBlock`](#imageblock) · [`ImageMediaType`](#imagemediatype) · [`McpToolScope`](#mcptoolscope) · [`ModelPrivacy`](#modelprivacy) · [`PluginAgent`](ai-2.md#pluginagent) · [`PluginStructuredOptions`](ai-2.md#pluginstructuredoptions) · [`PluginToolLoopOptions`](ai-2.md#plugintoolloopoptions) · [`StopReason`](ai-2.md#stopreason) · [`ToolAuthorization`](ai-2.md#toolauthorization) · [`ToolLoopExhaustion`](ai-2.md#toolloopexhaustion) · [`ToolSurface`](ai-2.md#toolsurface)
+
+## AgentContext
+
+interface. Declared in `packages/kit-agents/src/definition.ts`.
+
+What `run()` receives.
+
+```ts
+interface AgentContext<Input = unknown>
+```
+
+- `db: Database`
+- `cfg: AppConfig`
+- `env: AgentRunEnv`
+  - `JOBS_QUEUE?: JobsQueue | null`
+- `platform: Pick<Platform, 'ai' | 'storage' | 'jobs'>` — The run's capabilities an agent reaches.
+- `units: readonly CoreUnit[]` — The app's units (`kit.units`).
+- `contracts: KitContracts` — The app's contracts (`kit.contracts`), beside `units`.
+- `logger: Logger`
+- `tracer: Tracer`
+- `tenantId: string`
+- `runId: string`
+- `userId: string | null` — Who asked (attached to usage and the trace); null for a system-triggered run.
+- `actor?: Actor` — Who the run acts as.
+- `subject: RunSubject | null` — The record the run is about (`{ type, id }`), set when it was started; null for none.
+- `input: Input` — Validated against `meta.inputSchema` at enqueue AND before `run()`.
+- `emit(event: AgentEvent): Promise<void>` — Append a durable progress event (+ realtime nudge).
+- `nudge(entity: string, id?: string): void` — Tell this organisation's open screens that one of THIS unit's entities changed — `entity.changed { entity, id }`, sent at once (the step awaits it before it ends).
+- `checkCancelled(): Promise<void>` — Throws `AgentCancelledError` when the run was asked to stop — call between model turns.
+- `signal: AbortSignal` — Aborts the moment a cancel is requested (polled every few seconds while the attempt runs).
+- `chat: { client: ChatClient; model: string; maxOutputTokens: number }` — The resolved (traced) client for `meta.promptKey` and the model/max_tokens to pass it.
+- `tools: Tool[]` — The built-in tools, tenant-scoped to this run (`tools/`: `search_knowledge` over everything indexed in the knowledge base, `get_document` to read one in full or by window).
+- `checkpoint: { load(): Promise<ToolLoopCheckpoint | null> save(checkpoint: ToolLoopCheckpoint): Promise<void> }` — The tool loop's resume point for THIS run.
+- `journal: ToolLoopJournal` — The tool loop's journal (`agent_run_turns`) — hand it to `runToolLoop` as `journal`.
+  - `open(key: string): Promise<ToolLoopRecord>` — Open one loop's record.
+  - `onEvent?: (event: ToolLoopEvent) => void | Promise<void>` — The run's default timeline for a loop that passes no `onEvent` of its own.
+  - `requesterUrls?: ReadonlySet<string>` — The URLs the person who requested the run wrote in its input (`requesterUrlsForRun`).
+- `admission: ToolLoopAdmission` — The run's judgement of a tool loop — hand it to `runToolLoop` as `admission`, which REQUIRES it.
+- `once<T>(key: string, fn: () => Promise<T>, options?: OnceOptions): Promise<T>` — Run `fn` at most once per `key` across every attempt of this run, replaying its recorded result afterwards.
+- `spawn<Output = unknown>(key: string, agentKey: AgentKey, input: unknown): Promise<Output>` — Start another agent as a CHILD run — its own instance and attempts, `parent_run_id` = this run — and resolve with its output.
+- `interrupt(ask: AgentInterruptAsk): Promise<AgentInterruptAnswer>` — Ask a person, and suspend the run until they answer.
+- `steering(): Promise<AgentSteeringNote[]>` — Notes a person has sent to this run and that this run has not seen yet — delivered **exactly once** across every attempt (`agent_run_effects`, keyed by the note's event id), so a step retry never replays them.
+- `artifact(input: AgentArtifactInput): Promise<AgentArtifact>` — Record something the run PRODUCED that a person opens — a draft, a table, the document it wrote.
+- `approvals: ReadonlyMap<string, ToolApproval>` — Answers to this run's gated TOOL calls, keyed by `toolCallId` — hand it to `runToolLoop` as `approvals`.
+- `decide: AgentDecide` — Ask typed questions about a state and get probabilities back — `ctx.decide(key, { state, questions })`, or the shapes `ctx.decide.sift(key, …)` (the same yes/no of every item, one request) and `ctx.decide.pick(key, …)` (one item, or none).
+- `prompt(vars?: Record<string, string | undefined>, promptKey?: RegistryPromptKey): Promise<string>` — `resolvePrompt(meta.promptKey, vars)` with `appName`/`tenantName` pre-filled.
+- `step( key: string, label: string, status: 'running' | 'done' | 'error', detail?: string ): Promise<void>` — Shortcut for a `step` event.
+- `scope(prefix: string): AgentContext<Input>` — This context with every keyed primitive — `once`, `decide`, `interrupt`, `artifact`, `step` — namespaced under `prefix`, so the same code can run for many items without their keys colliding.
+- `map<T, R>( key: string, items: readonly T[], fn: (item: T, ctx: AgentContext<Input>) => Promise<R>, options?: MapOptions<T> ): Promise<R[]>` — Run `fn` over `items`, a few at a time (`fanout.ts`).
+- `recordUsage(call: MeteredCall): Promise<void>` — Ledger a model call that did NOT go through `ctx.chat.client` or `ctx.decide` — a client of the agent's own.
+
+## agentCtx
+
+function.
+
+Adapt the runtime's `AgentContext`.
+
+```ts
+function agentCtx<Input>( ctx: AgentContext<Input>, options: AgentCtxOptions = {} ): AgentCtx<Input>
+```
+
+## AgentCtx
+
+interface.
+
+What a plugin's `run(ctx)` is handed.
+
+```ts
+interface AgentCtx<Input = unknown>
+```
+
+- `db: Database` — The database; filter every query by `tenantId`.
+- `config: PluginConfig` — The app's typed config.
+- `env: PluginBindings` — The Worker's bindings, for a binding of the unit's own.
+- `logger: AgentContext['logger']` — The run's structured logger.
+- `tenantId: string` — The organisation the run belongs to.
+- `runId: string` — This run's id (`agent_runs.id`).
+- `userId: string | null` — Who asked; null for a system-triggered run.
+- `actor: Actor` — Who the run acts as.
+- `subject: RunSubject | null` — The record the run is about (`{ type, id }`), named when it was started; null for none.
+- `input: Input` — Already validated against the agent's own `inputSchema`, twice.
+- `nudge(entity: string, id?: string): void` — Refresh this organisation's screens of one of YOUR entities — `entity.changed { entity, id }`, sent at once.
+- `tools: Tool[]` — The built-in knowledge tools plus every installed plugin's, bound to this run's scope.
+- `storage(): StorageService` — R2 (the `FILES` bucket), or a 503 `storage_not_configured` — the same service every other context's `storage()` returns.
+- `emit: TenantEmit` — Emit a declared plugin event in the run's organisation.
+- `ingestDocument(input: Omit<PluginIngestTextInput, 'tenantId'>): Promise<PluginIngestResult>` — Index text in this organisation's knowledge base.
+- `prompt(vars?: Record<string, string | undefined>): Promise<string>` — The system prompt for this agent's `promptKey`, with `appName`/`tenantName` filled in.
+- `step( key: string, label: string, status: 'running' | 'done' | 'error', detail?: string ): Promise<void>` — A durable timeline row.
+- `checkCancelled(): Promise<void>` — Throws when the run was asked to stop.
+- `signal: AbortSignal` — Aborts when the run is asked to stop.
+- `once<T>(key: string, fn: () => Promise<T>, options?: { inputs?: unknown }): Promise<T>` — Run `fn` at most once per `key` across every attempt, replaying its recorded result after.
+- `spawn<Output = unknown>(key: string, agentKey: AgentKey, input: unknown): Promise<Output>` — Start another agent (a kit one or a plugin's) as a CHILD run and resolve with its output.
+- `toolLoop(options: PluginToolLoopOptions): Promise<ToolLoopResult>` — The agentic loop, with this run's client, model, ceiling, approval plumbing and journal already bound.
+- `structured<T>(options: PluginStructuredOptions<T>): Promise<T>` — One forced tool call, zod-validated, one retry with the issues fed back.
+- `decide: AgentDecide` — Typed questions answered with probabilities.
+- `interrupt(ask: AgentInterruptAsk): Promise<AgentInterruptAnswer>` — Ask the person a question and park the run until they answer — `approval`, `choice`, `input` or `form`.
+- `readonly chatModel: { readonly provider: AiProvider; readonly model: string }` — The provider and model this run resolved to (per-agent `agent_models` assignment applied) — what `recordUsage` needs to ledger a `structured` call's `onUsage`.
+
+## AgentDecide
+
+interface. Declared in `packages/kit-agents/src/runtime/internal/decisions.ts`.
+
+`ctx.decide` — callable, with the two shapes as properties.
+
+```ts
+interface AgentDecide
+```
+
+- `(key: string, request: DecisionRequest, options?: ModelCallOptions): Promise<Decision>`
+- `sift<T>(key: string, options: SiftOptions<T>): Promise<SiftResult<T>>`
+- `pick<T>(key: string, options: PickOptions<T>): Promise<PickResult<T>>`
+
+## AgentEvent
+
+interface. Declared in `packages/kit-agents/src/definition.ts`.
+
+Emitted by the run into `agent_run_events` (and nudged to viewers).
+
+```ts
+interface AgentEvent
+```
+
+- `type: AgentRunEventType`
+- `data: unknown`
+
+## AgentInterruptAnswer
+
+interface. Declared in `packages/kit-agents/src/definition.ts`.
+
+The answer.
+
+```ts
+interface AgentInterruptAnswer
+```
+
+- `interruptId: string`
+- `status: 'resolved' | 'cancelled'`
+- `payload: unknown` — Validated against `interruptPayloadSchema(spec)` at the route — parse it with the same schema.
+- `resolvedByUserId: string | null`
+
+## AgentInterruptAsk
+
+interface. Declared in `packages/kit-agents/src/definition.ts`.
+
+What an agent asks a person through AgentContext.interrupt.
+
+```ts
+interface AgentInterruptAsk
+```
+
+- `key: string` — **Yours, and it must be stable across attempts.** A resumed or retried `execute` step re-enters `run()` from the TOP and reaches this call again; `(run_id, key)` is what makes the second call find the ANSWER rather than opening a second question.
+- `spec: AgentInterruptSpec` — What is being asked, in the shape the panel needs to draw it.
+- `toolCallId?: string` — The tool call this ask gates, when it gates one.
+
+## AgentSummary
+
+interface.
+
+One registered agent, as a catalogue lists it.
+
+```ts
+interface AgentSummary
+```
+
+- `key: string`
+- `title: string`
+- `description: string`
+
+## AgentToolContext
+
+type.
+
+What a unit's `tools(ctx)` builder is handed.
+
+```ts
+type AgentToolContext = CoreAgentToolContext
+```
+
+Members of `AgentToolContext` (`packages/kit-ai/src/tool-loop/internal/context.ts`):
+
+- `db: Database`
+- `cfg: AppConfig`
+- `env: object` — The invocation's bindings, handed through untouched to a plugin's tools (`toolCtx(ctx).env`).
+- `platform: Pick<Platform, 'ai' | 'storage'> & { readonly converter?: Platform['converter'] }` — What the kit's tools run on.
+- `scope: AccessScope` — What this run may READ — the tenant AND the requesting person's groups.
+- `can?: (action: Actions, subject: Subjects) => boolean` — The requester's CASL grant, from their current membership.
+- `maxDocumentChars?: number` — Ceiling on one `get_document` window, in characters — the CALLER's budget, not the tool's.
+- `requesterUrls?: ReadonlySet<string>` — URLs the requester wrote (`./requester-urls.ts`).
+- `features?: readonly string[]` — The reader's effective feature flags, when the caller already has them (chat: the request's `auth.features`).
+- `requester?: ToolRequester` — The person behind the call (`ToolRequester`); absent for a run nobody started, and for a run whose requester was since removed or blocked — whose `scope.domains` then opens no unit.
+- `unitsOff?: ReadonlySet<string>` — For work nobody requested (a system run).
+- `unitId?: string` — The unit whose `tools(ctx)` builder this context was handed to — stamped by `pluginTools`, so `toolCtx(ctx).unitRole` is the requester's role in THAT unit.
+- `units: readonly ToolSourceUnit[]` — The app's units (`kit.units`), as the caller holds them.
+- `contracts: KitContracts` — The app's contracts (`kit.contracts`), held beside `units`.
+- `actor: Actor` — Who the tools act for.
+
+## AiError
+
+class. Declared in `packages/kit-ai/src/models/internal/errors.ts`.
+
+```ts
+class AiError extends Error
+```
+
+- `constructor( public readonly code: AiErrorCode, public readonly provider: AiProvider, message: string, public readonly status?: number, options?: { cause?: unknown } )`
+
+## AiErrorCode
+
+type. Declared in `packages/kit-ai/src/models/internal/errors.ts`.
+
+```ts
+type AiErrorCode = 'auth' | 'rate_limit' | 'invalid_request' | 'unavailable' | 'unknown'
+```
+
+## AiNotConfiguredError
+
+class. Declared in `packages/kit-ai/src/models/internal/errors.ts`.
+
+503 `ai_not_configured`.
+
+```ts
+class AiNotConfiguredError extends ServiceUnavailableError
+```
+
+- `constructor( scope: 'chat' | 'embeddings' = 'chat', readonly reason?: AiNotConfiguredReason )`
+
+## anyTermTsquery
+
+function. Declared in `packages/kit-ai/src/knowledge/internal/fusion.ts`.
+
+The lexical half's query.
+
+```ts
+function anyTermTsquery(query: string): string | null
+```
+
+## BindableAgent
+
+type. Declared in `packages/kit-contracts/src/registry/agents.ts`.
+
+```ts
+type BindableAgent = z.infer<Registered['bindableAgentSchema']>
+```
+
+## candidatePoolSize
+
+function. Declared in `packages/kit-ai/src/knowledge/internal/fusion.ts`.
+
+"Retrieve wide, fuse narrow".
+
+```ts
+function candidatePoolSize(limit: number): number
+```
+
+## ChatMessage
+
+interface. Declared in `packages/kit-ai/src/models/types.ts`.
+
+```ts
+interface ChatMessage
+```
+
+- `role: 'user' | 'assistant'`
+- `content: string | ContentBlock[]`
+
+## chatModelAvailable
+
+function.
+
+Would a chat model resolve for this prompt key and tenant? Answers the same question `resolveChat` will, without building a client, so a plugin's route or UI can say "no model" up front instead of failing inside a run.
+
+```ts
+async function chatModelAvailable( ctx: Pick<PluginContext, 'db' | 'config'> & { platform: Pick<PluginPlatform, 'ai'> }, tenantId: string, promptKey: string ): Promise<boolean>
+```
+
+## ChatModelContext
+
+type.
+
+What `chatModelAvailable` reads of its context.
+
+```ts
+type ChatModelContext = Pick<PluginContext, 'db' | 'config' | 'env'> & Partial<Pick<PluginContext, 'platform'>>
+```
+
+From [`PluginContext`](types.md#plugincontext), only `db`, `config`, `env`.
+
+## Decision
+
+interface. Declared in `packages/kit-agents/src/runtime/internal/decisions.ts`.
+
+What `ctx.decide(...)` resolves to.
+
+```ts
+interface Decision
+```
+
+- `decisionId: string`
+- `answers: DecisionAnswers`
+- `provider: string`
+- `method: DecisionMethod`
+- `model: string`
+- `replayed: boolean` — True when this attempt read a recorded answer rather than asking.
+
+## DefinedTool
+
+type.
+
+A tool as defineTool takes it.
+
+```ts
+type DefinedTool<Input> = Tool<Input> & { egress: boolean }
+```
+
+Members of [`Tool`](ai-2.md#tool).
+
+Also:
+
+- `egress: boolean`
+
+## defineTool
+
+function.
+
+Declare a tool.
+
+```ts
+function defineTool<Input>(tool: DefinedTool<Input>): Tool<Input>
+```
+
+## describeAiError
+
+function. Declared in `packages/kit-ai/src/models/internal/errors.ts`.
+
+The actionable sentence for a person, derived from the code — never the vendor body.
+
+```ts
+function describeAiError(err: AiError): string
+```
+
+## EgressGuard
+
+interface. Declared in `packages/kit-ai/src/tool-loop/internal/egress-guard.ts`.
+
+A source rule on an egress tool that requests a URL.
+
+```ts
+interface EgressGuard
+```
+
+- `urlInput: string` — The input field holding the URL the handler requests (`'url'`).
+- `urlFrom: readonly string[]` — Where that URL may come from without a person's approval.
+
+## fuseByRank
+
+function. Declared in `packages/kit-ai/src/knowledge/internal/fusion.ts`.
+
+Reciprocal Rank Fusion of two ordered candidate lists (best first).
+
+```ts
+function fuseByRank<T>( dense: T[], lexical: T[], keyOf: (item: T) => string, k = RRF_K ): FusedItem<T>[]
+```
+
+## FusedItem
+
+interface. Declared in `packages/kit-ai/src/knowledge/internal/fusion.ts`.
+
+```ts
+interface FusedItem<T>
+```
+
+- `item: T`
+- `score: number`
+- `rank: number`
+- `denseRank: number | null`
+- `lexicalRank: number | null`
+
+## ImageBlock
+
+type. Declared in `packages/kit-ai/src/models/types.ts`.
+
+An image a person's turn carries, for a model that reads images.
+
+```ts
+type ImageBlock = | { type: 'image'; mediaType: ImageMediaType; data: string } | { type: 'image'; url: string }
+```
+
+## ImageMediaType
+
+type. Declared in `packages/kit-ai/src/models/types.ts`.
+
+The image types every adapter accepts (`IMAGE_MEDIA_TYPES`); anything else is refused.
+
+```ts
+type ImageMediaType = 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif'
+```
+
+## InterruptRequest
+
+interface. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
+
+One question the loop needs answered before it can go on.
+
+```ts
+interface InterruptRequest
+```
+
+- `key: string` — Stable across attempts.
+- `spec: AgentInterruptSpec`
+- `toolCallId?: string` — The model's id for the call this ask gates, when it gates one.
+
+## isRetryableAiError
+
+function. Declared in `packages/kit-ai/src/models/internal/errors.ts`.
+
+A provider failure that a later attempt may not meet.
+
+```ts
+function isRetryableAiError(err: unknown): boolean
+```
+
+## jobAi
+
+function.
+
+`ctx.ai` for a job.
+
+```ts
+function jobAi(deps: UnitAiDeps): JobAi
+```
+
+## JobAi
+
+interface.
+
+`ctx.ai` in a job.
+
+```ts
+interface JobAi
+```
+
+- `structured<S extends ZodType>( options: StructuredCallOptions<S> & { tenantId: string } ): Promise<z.infer<S>>` — As `UnitAi.structured`, in `tenantId` — which a job acting for a person must share with them.
+
+## listAgents
+
+function.
+
+Every agent of the app — the kit's and every installed unit's — as `{ key, title, description }`, the same catalogue `GET /api/agents` serves, read from the context's units.
+
+```ts
+async function listAgents( ctx: Pick<PluginContext, 'units'> ): Promise<readonly AgentSummary[]>
+```
+
+## listBindableAgents
+
+function.
+
+The agents that opt in (`bindable`) to being started by `event` — what an editor's agent picker lists — read from the context's units.
+
+```ts
+async function listBindableAgents( ctx: Pick<PluginContext, 'units'>, event: EventName | string ): Promise<BindableAgent[]>
+```
+
+## MapOptions
+
+interface. Declared in `packages/kit-agents/src/runtime/fanout.ts`.
+
+```ts
+interface MapOptions<T>
+```
+
+- `concurrency?: number` — Items in flight at once; clamped to 1…AGENT_MAP_MAX_CONCURRENCY.
+- `keyOf?: (item: T, index: number) => string` — The item's key inside the map — default its index.
+
+## McpToolAnnotations
+
+interface. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
+
+MCP's tool annotations — hints a client shows its person; never a security boundary.
+
+```ts
+interface McpToolAnnotations
+```
+
+- `readOnlyHint?: boolean`
+- `destructiveHint?: boolean`
+- `idempotentHint?: boolean`
+- `openWorldHint?: boolean`
+
+## McpToolScope
+
+type. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
+
+The OAuth scope an MCP call needs.
+
+```ts
+type McpToolScope = 'mcp:read' | 'mcp:write'
+```
+
+## ModelCallOptions
+
+interface. Declared in `packages/kit-contracts/src/ai/config.ts`.
+
+Per-call model options, accepted by the tool loop, a structured call, `ctx.decide`, an agent's `meta.modelCall` and a unit's `ctx.ai.structured`.
+
+```ts
+interface ModelCallOptions
+```
+
+- `privacy?: ModelPrivacy`
+- `requireConfigured?: boolean`
+- `temperature?: number`
+- `reasoning?: 'off' | ReasoningLevel`
+
+## ModelPrivacy
+
+type. Declared in `packages/kit-contracts/src/ai/config.ts`.
+
+How private one model call is.
+
+```ts
+type ModelPrivacy = 'standard' | 'strict'
+```
+
+## OnceOptions
+
+interface. Declared in `packages/kit-agents/src/definition.ts`.
+
+How a replay treats one `ctx.once` — see AgentContext.once.
+
+```ts
+interface OnceOptions
+```
+
+- `replay?: 'serve' | 'rerun' | 'inner'` — `'serve'` (default) — hand back the recording; `'rerun'` — a live replay calls `fn` again (a pure model call); `'inner'` — every replay calls `fn` again and serves what is recorded INSIDE it.
+- `inputs?: unknown` — What makes THIS call different from another with the same label — the query, the item id.

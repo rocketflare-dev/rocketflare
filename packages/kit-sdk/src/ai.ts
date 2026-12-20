@@ -372,11 +372,17 @@ export function defineTool<Input>(tool: DefinedTool<Input>): Tool<Input> {
  * without the second an approved write repeats on a step retry.
  */
 export interface AgentCtx<Input = unknown> {
+  /** The database; filter every query by `tenantId`. */
   db: Database
+  /** The app's typed config: read vars here, never from `env`. */
   config: PluginConfig
+  /** The Worker's bindings, for a binding of the unit's own. */
   env: PluginBindings
+  /** The run's structured logger. */
   logger: AgentContext['logger']
+  /** The organisation the run belongs to. */
   tenantId: string
+  /** This run's id (`agent_runs.id`). */
   runId: string
   /** Who asked; null for a system-triggered run. */
   userId: string | null

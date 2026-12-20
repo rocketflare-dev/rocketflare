@@ -23,42 +23,44 @@ deprecated in a released ledger before it is removed) are the promise.
 
 - **What to import for a job** — "handle a request", "enqueue a job", "prove tenant isolation" —
   is the index in `.claude/skills/rf-plugin/reference.md` ("What you want to do").
-- **A member's signature** is in the entry's own file; each entry below names it.
+- **A member's signature**: for a `@rocketflare/kit-sdk` entry, its page under `docs/kit-sdk/`
+  (linked below: each export's signature and docblock, each interface's members); for any other
+  entry, the entry's own file.
 - **Every member, by entry** is `packages/kit-tools/plugin-surface.json`.
 
 ## The entries
 
 | Import | File | For |
 |---|---|---|
-| `@rocketflare/kit-sdk/access` | `packages/kit-sdk/src/access.ts` | Row visibility for a plugin's own rows. |
-| `@rocketflare/kit-sdk/agent-runs` | `packages/kit-sdk/src/agent-runs.ts` | `startAgentRun` — how a plugin starts an agent run from somewhere with no HTTP request. |
-| `@rocketflare/kit-sdk/ai` | `packages/kit-sdk/src/ai.ts` | Agent tools and agents, as a plugin writes them. |
-| `@rocketflare/kit-sdk/assembly` | `packages/kit-sdk/src/assembly.ts` | Putting a plugin together. |
-| `@rocketflare/kit-sdk/auth` | `packages/kit-sdk/src/auth.ts` | Who is asking, and what they may do. |
-| `@rocketflare/kit-sdk/chat` | `packages/kit-sdk/src/chat.ts` | `streamChat` — a scoped, streamed chat turn for a plugin route, in AG-UI. |
-| `@rocketflare/kit-sdk/db` | `packages/kit-sdk/src/db.ts` | Database access and the lifecycle contexts that have a `db` but no request. |
-| `@rocketflare/kit-sdk/email` | `packages/kit-sdk/src/email.ts` | Email. |
-| `@rocketflare/kit-sdk/emit` | `packages/kit-sdk/src/emit.ts` | Plugin events. |
-| `@rocketflare/kit-sdk/errors` | `packages/kit-sdk/src/errors.ts` | The host's HTTP error classes, for code a plugin runs outside a route — a tool handler, a job, an agent step — where there is no `RequestCtx` and so no `ctx.notFound()` / `ctx.forbidden()`. |
-| `@rocketflare/kit-sdk/events` | `packages/kit-sdk/src/events.ts` | Realtime nudges, notifications, activity and Durable Objects. |
-| `@rocketflare/kit-sdk/http` | `packages/kit-sdk/src/http.ts` | `RequestCtx` — everything a plugin's route handler needs, as one injected object. |
-| `@rocketflare/kit-sdk/identity` | `packages/kit-sdk/src/identity.ts` | `identityFor(c, pluginId)` — how a plugin signs a person in and provisions memberships without touching `user_sessions`, cookie flags, sign-up rules or `tenant_users` itself. |
-| `@rocketflare/kit-sdk/jobs` | `packages/kit-sdk/src/jobs.ts` | Background work. |
-| `@rocketflare/kit-sdk/knowledge` | `packages/kit-sdk/src/knowledge.ts` | Putting text into the knowledge base from a plugin — how a connector makes a synced message, event or file something chat and agents can retrieve. |
-| `@rocketflare/kit-sdk/observability` | `packages/kit-sdk/src/observability.ts` | Logging and tracing, as a plugin sees them. |
-| `@rocketflare/kit-sdk/plugin-types` | `packages/kit-sdk/src/plugin-types.ts` | The Worker half of a plugin. |
-| `@rocketflare/kit-sdk/public` | `packages/kit-sdk/src/public.ts` | `PublicCtx` — what a plugin's PUBLIC route handler is handed. |
-| `@rocketflare/kit-sdk/realtime-step` | `packages/kit-sdk/src/realtime-step.ts` | A nudge from somewhere with no `waitUntil` — a queue handler, a cron task, a Workflow step. |
-| `@rocketflare/kit-sdk/schema-symbols` | `packages/kit-sdk/src/schema-symbols.ts` | The schema kit — the build-time symbols a plugin's table file needs at MODULE scope. |
-| `@rocketflare/kit-sdk/secrets` | `packages/kit-sdk/src/secrets.ts` | A tenant's credentials at rest, as a plugin stores them. |
-| `@rocketflare/kit-sdk/types` | `packages/kit-sdk/src/types.ts` | The plugin context family — the base every execution context extends, and the handful of types a plugin must be able to NAME rather than receive. |
-| `@rocketflare/kit-sdk/ui-kit` | `packages/kit-sdk/src/ui-kit.ts` | The COMPONENTS half of the UI kit — for a plugin's PAGES, never for its `ui/index.ts`. |
-| `@rocketflare/kit-sdk/ui-runs` | `packages/kit-sdk/src/ui-runs.ts` | The RUN half of the UI kit — for a unit's page that shows one agent run live, the way the kit's own run page does. |
-| `@rocketflare/kit-sdk/ui-wiring` | `packages/kit-sdk/src/ui-wiring.ts` | The WIRING half of the UI kit — the only host module a plugin's `ui/index.ts` may import. |
-| `@rocketflare/kit-sdk/units` | `packages/kit-sdk/src/units.ts` | `ctx.units` as a unit reads it. |
-| `@rocketflare/kit-sdk/upload-targets` | `packages/kit-sdk/src/upload-targets.ts` | A plugin's (or a domain's) declared upload target, adapted to the kit's own `UploadTarget` (`@rocketflare/kit-core/files/upload-targets`). |
-| `@rocketflare/kit-sdk/uploads` | `packages/kit-sdk/src/uploads.ts` | A plugin's upload target (`ServerPlugin.uploadTargets`). |
-| `@rocketflare/kit-sdk/workflow` | `packages/kit-sdk/src/workflow.ts` | `WorkflowCtx` — a plugin's half of a durable multi-step run. |
+| [`@rocketflare/kit-sdk/access`](kit-sdk/access.md) | `packages/kit-sdk/src/access.ts` | Row visibility for a plugin's own rows. |
+| [`@rocketflare/kit-sdk/agent-runs`](kit-sdk/agent-runs.md) | `packages/kit-sdk/src/agent-runs.ts` | `startAgentRun` — how a plugin starts an agent run from somewhere with no HTTP request. |
+| [`@rocketflare/kit-sdk/ai`](kit-sdk/ai.md) | `packages/kit-sdk/src/ai.ts` | Agent tools and agents, as a plugin writes them. |
+| [`@rocketflare/kit-sdk/assembly`](kit-sdk/assembly.md) | `packages/kit-sdk/src/assembly.ts` | Putting a plugin together. |
+| [`@rocketflare/kit-sdk/auth`](kit-sdk/auth.md) | `packages/kit-sdk/src/auth.ts` | Who is asking, and what they may do. |
+| [`@rocketflare/kit-sdk/chat`](kit-sdk/chat.md) | `packages/kit-sdk/src/chat.ts` | `streamChat` — a scoped, streamed chat turn for a plugin route, in AG-UI. |
+| [`@rocketflare/kit-sdk/db`](kit-sdk/db.md) | `packages/kit-sdk/src/db.ts` | Database access and the lifecycle contexts that have a `db` but no request. |
+| [`@rocketflare/kit-sdk/email`](kit-sdk/email.md) | `packages/kit-sdk/src/email.ts` | Email. |
+| [`@rocketflare/kit-sdk/emit`](kit-sdk/emit.md) | `packages/kit-sdk/src/emit.ts` | Plugin events. |
+| [`@rocketflare/kit-sdk/errors`](kit-sdk/errors.md) | `packages/kit-sdk/src/errors.ts` | The host's HTTP error classes, for code a plugin runs outside a route — a tool handler, a job, an agent step — where there is no `RequestCtx` and so no `ctx.notFound()` / `ctx.forbidden()`. |
+| [`@rocketflare/kit-sdk/events`](kit-sdk/events.md) | `packages/kit-sdk/src/events.ts` | Realtime nudges, notifications, activity and Durable Objects. |
+| [`@rocketflare/kit-sdk/http`](kit-sdk/http.md) | `packages/kit-sdk/src/http.ts` | `RequestCtx` — everything a plugin's route handler needs, as one injected object. |
+| [`@rocketflare/kit-sdk/identity`](kit-sdk/identity.md) | `packages/kit-sdk/src/identity.ts` | `identityFor(c, pluginId)` — how a plugin signs a person in and provisions memberships without touching `user_sessions`, cookie flags, sign-up rules or `tenant_users` itself. |
+| [`@rocketflare/kit-sdk/jobs`](kit-sdk/jobs.md) | `packages/kit-sdk/src/jobs.ts` | Background work. |
+| [`@rocketflare/kit-sdk/knowledge`](kit-sdk/knowledge.md) | `packages/kit-sdk/src/knowledge.ts` | Putting text into the knowledge base from a plugin — how a connector makes a synced message, event or file something chat and agents can retrieve. |
+| [`@rocketflare/kit-sdk/observability`](kit-sdk/observability.md) | `packages/kit-sdk/src/observability.ts` | Logging and tracing, as a plugin sees them. |
+| [`@rocketflare/kit-sdk/plugin-types`](kit-sdk/plugin-types.md) | `packages/kit-sdk/src/plugin-types.ts` | The Worker half of a plugin. |
+| [`@rocketflare/kit-sdk/public`](kit-sdk/public.md) | `packages/kit-sdk/src/public.ts` | `PublicCtx` — what a plugin's PUBLIC route handler is handed. |
+| [`@rocketflare/kit-sdk/realtime-step`](kit-sdk/realtime-step.md) | `packages/kit-sdk/src/realtime-step.ts` | A nudge from somewhere with no `waitUntil` — a queue handler, a cron task, a Workflow step. |
+| [`@rocketflare/kit-sdk/schema-symbols`](kit-sdk/schema-symbols.md) | `packages/kit-sdk/src/schema-symbols.ts` | The schema kit — the build-time symbols a plugin's table file needs at MODULE scope. |
+| [`@rocketflare/kit-sdk/secrets`](kit-sdk/secrets.md) | `packages/kit-sdk/src/secrets.ts` | A tenant's credentials at rest, as a plugin stores them. |
+| [`@rocketflare/kit-sdk/types`](kit-sdk/types.md) | `packages/kit-sdk/src/types.ts` | The plugin context family — the base every execution context extends, and the handful of types a plugin must be able to NAME rather than receive. |
+| [`@rocketflare/kit-sdk/ui-kit`](kit-sdk/ui-kit.md) | `packages/kit-sdk/src/ui-kit.ts` | The COMPONENTS half of the UI kit — for a plugin's PAGES, never for its `ui/index.ts`. |
+| [`@rocketflare/kit-sdk/ui-runs`](kit-sdk/ui-runs.md) | `packages/kit-sdk/src/ui-runs.ts` | The RUN half of the UI kit — for a unit's page that shows one agent run live, the way the kit's own run page does. |
+| [`@rocketflare/kit-sdk/ui-wiring`](kit-sdk/ui-wiring.md) | `packages/kit-sdk/src/ui-wiring.ts` | The WIRING half of the UI kit — the only host module a plugin's `ui/index.ts` may import. |
+| [`@rocketflare/kit-sdk/units`](kit-sdk/units.md) | `packages/kit-sdk/src/units.ts` | `ctx.units` as a unit reads it. |
+| [`@rocketflare/kit-sdk/upload-targets`](kit-sdk/upload-targets.md) | `packages/kit-sdk/src/upload-targets.ts` | A plugin's (or a domain's) declared upload target, adapted to the kit's own `UploadTarget` (`@rocketflare/kit-core/files/upload-targets`). |
+| [`@rocketflare/kit-sdk/uploads`](kit-sdk/uploads.md) | `packages/kit-sdk/src/uploads.ts` | A plugin's upload target (`ServerPlugin.uploadTargets`). |
+| [`@rocketflare/kit-sdk/workflow`](kit-sdk/workflow.md) | `packages/kit-sdk/src/workflow.ts` | `WorkflowCtx` — a plugin's half of a durable multi-step run. |
 | `@rocketflare/kit-contracts/plugins/api` | `packages/kit-contracts/src/plugins/api.ts` | What a plugin's CONTRACT module imports: the error envelope, pagination, `SharedPlugin`. |
 | `@rocketflare/kit-cli/plugins/api` | `packages/kit-cli/src/plugins/api.ts` | The CLI half: the one `fetch` site, the exit codes, the output helpers. |
 | `@rocketflare/kit-cli/plugins/types` | `packages/kit-cli/src/plugins/types.ts` | `CliPlugin` and the `action()` wrapper it registers with. |

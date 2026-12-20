@@ -163,7 +163,9 @@ export interface PluginSeedContext {
 }
 
 export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
+  /** The unit's contracts half (`SharedPlugin`): its id, label, jobs, events, flags and subjects. */
   shared: S
+  /** The kit release, surfaces and other plugins this one needs. */
   requires?: PluginRequires
   /** Spread into the mount table of `api/index.ts`; the prefix is `/api/<id>` by convention. */
   mounts?: readonly PluginMount[]

@@ -809,6 +809,7 @@
     "scripts/*",
     "scripts/lib/*",
     "docs/*",
+    "docs/kit-sdk/*",
     "docs/upgrades/*",
     ".claude/settings.json",
     ".claude/rules/*",

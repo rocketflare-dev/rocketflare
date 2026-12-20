@@ -39,6 +39,7 @@ describe('kit:regen', () => {
       'layout',
       'ledger',
       'plugin-api',
+      'sdk-reference',
       'example-plugin',
       'manifest',
     ])
