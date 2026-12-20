@@ -679,6 +679,12 @@ export function buildAgentContracts<const U extends readonly ContractUnit[]>(uni
     input: z.unknown(),
     output: z.unknown().nullable(),
     error: z.string().nullable(),
+    /**
+     * What the run recorded it had durably done (`ctx.committed`), whatever its end: on a failed
+     * or cancelled run, what was saved before it stopped. Null when nothing was recorded; defaulted
+     * for an older server.
+     */
+    committed: z.unknown().nullable().default(null),
     requestedByUserId: z.string().uuid().nullable(),
     /** The Workflow instance id (= run id). Null only for a row created outside the runtime. */
     instanceId: z.string().nullable(),

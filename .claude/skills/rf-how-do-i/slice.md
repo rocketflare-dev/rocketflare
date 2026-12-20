@@ -78,7 +78,8 @@ A file goes in, an agent reads it, a record comes out and is searchable.
    the `runId`. The page sends the file with `api.upload(target, file)` (`@rocketflare/kit-sdk/ui-kit`)
 2. **The page follows the run**: `useAgentRun(runId)` and `runOwesAnswer` (`@rocketflare/kit-sdk/ui-runs`). A failed
    run is not "nothing found": say so in the page's own words, never `run.error` (`.claude/rules/kit/agents.md`).
-   Before it says "nothing was saved", check whether the record exists: a run can fail after its save
+   A run can fail after its save: the run calls `ctx.committed({ … })` once the record is saved, and the page reads
+   `run.committed` on a failed run to say what was kept (null: nothing was)
 3. **The run saves, then indexes**: `ctx.ingestDocument` (`AgentCtx`, `@rocketflare/kit-sdk/ai`) inside `ctx.once`, with
    an `externalId` per record. Who reads it: `.claude/rules/kit/plugin-server.md`, "Files and knowledge"
 4. **Test the chain**: `directUpload`, then the Workflow with a scripted model (`.claude/rules/kit/testing-api.md`)

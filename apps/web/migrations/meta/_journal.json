@@ -365,6 +365,13 @@
       "when": 1797667812670,
       "tag": "0051_kit-example-sales-stages",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1797781019944,
+      "tag": "0052_kit-agent-runs-committed",
+      "breakpoints": true
     }
   ]
 }

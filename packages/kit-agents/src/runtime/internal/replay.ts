@@ -540,6 +540,8 @@ async function replayInside(
       if (recorded) return recorded.result as never
       throw miss('once', key)
     },
+    // Read-only: the run's own value is on its row already, and a replay writes nothing.
+    committed: async () => {},
     // A child run's recorded output (the `spawn:<key>` effect): replay never starts a child.
     spawn: async (key, _agentKey, _input) => {
       const effect = `spawn:${key}`
@@ -928,6 +930,7 @@ export function recordingRunRow(
     startedAt: now,
     finishedAt: now,
     cancelRequestedAt: null,
+    committed: null,
     checkpoint: null,
     traceId: null,
     concurrencyKey: null,

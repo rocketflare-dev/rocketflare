@@ -452,6 +452,16 @@ export interface AgentCtx<Input = unknown> {
    */
   once<T>(key: string, fn: () => Promise<T>, options?: { inputs?: unknown }): Promise<T>
   /**
+   * Record what this run has durably done, so a run that fails or is cancelled later still says
+   * what was kept.
+   *
+   * Call it after the point of no return — the `once` that saved the record or made the booking —
+   * with ids and scalars (`{ invoiceId }`). One value per run, kept whatever its end: each call
+   * replaces it, so a retry that records it again keeps one. A page that follows the run reads
+   * `run.committed` (null when never called) and, on a failed run, says what was saved.
+   */
+  committed(value: unknown): Promise<void>
+  /**
    * Start another agent (a kit one or a plugin's) as a CHILD run and resolve with its output.
    * This run parks while the child runs and is woken when it settles; a failed or cancelled child
    * throws. `key` must be stable across attempts. Its budget is what this run could still spend.
@@ -596,6 +606,7 @@ export function agentCtx<Input>(
     signal: ctx.signal,
     once: (key, fn, options) =>
       ctx.once(key, fn, options?.inputs !== undefined ? { inputs: options.inputs } : undefined),
+    committed: value => ctx.committed(value),
     decide: ctx.decide,
     spawn: (key, agentKey, input) => ctx.spawn(key, agentKey, input),
     interrupt: ask => ctx.interrupt(ask),

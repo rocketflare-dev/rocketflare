@@ -8,7 +8,7 @@ Agent tools and agents, as a plugin writes them.
 
 **Classes:** [`AiError`](#aierror) · [`AiNotConfiguredError`](#ainotconfigurederror) · [`StructuredOutputError`](ai-2.md#structuredoutputerror)
 
-**Interfaces:** [`AgentContext`](#agentcontext) · [`AgentCtx`](#agentctx-1) · [`AgentDecide`](#agentdecide) · [`AgentEvent`](#agentevent) · [`AgentInterruptAnswer`](#agentinterruptanswer) · [`AgentInterruptAsk`](#agentinterruptask) · [`AgentSummary`](#agentsummary) · [`ChatMessage`](#chatmessage) · [`Decision`](#decision) · [`EgressGuard`](#egressguard) · [`FusedItem`](#fuseditem) · [`InterruptRequest`](#interruptrequest) · [`JobAi`](#jobai-1) · [`MapOptions`](#mapoptions) · [`McpToolAnnotations`](#mcptoolannotations) · [`ModelCallOptions`](#modelcalloptions) · [`OnceOptions`](#onceoptions) · [`PickOptions`](ai-2.md#pickoptions) · [`PickResult`](ai-2.md#pickresult) · [`SiftOptions`](ai-2.md#siftoptions) · [`SiftResult`](ai-2.md#siftresult) · [`StreamingToolCall`](ai-2.md#streamingtoolcall) · [`StructuredCallOptions`](ai-2.md#structuredcalloptions) · [`Tool`](ai-2.md#tool) · [`ToolApproval`](ai-2.md#toolapproval) · [`ToolCallInfo`](ai-2.md#toolcallinfo) · [`ToolCallToAuthorize`](ai-2.md#toolcalltoauthorize) · [`ToolCtx`](ai-2.md#toolctx-1) · [`ToolLoopCheckpoint`](ai-2.md#toolloopcheckpoint) · [`ToolLoopResult`](ai-2.md#toolloopresult) · [`ToolLoopStep`](ai-2.md#toolloopstep) · [`ToolMcpOptions`](ai-2.md#toolmcpoptions) · [`ToolRequester`](ai-2.md#toolrequester) · [`UnitAi`](ai-2.md#unitai-1) · [`UnitAiDeps`](ai-2.md#unitaideps) · [`UsageInput`](ai-2.md#usageinput)
+**Interfaces:** [`AgentContext`](#agentcontext) · [`AgentCtx`](#agentctx-1) · [`AgentDecide`](#agentdecide) · [`AgentEvent`](#agentevent) · [`AgentInterruptAnswer`](#agentinterruptanswer) · [`AgentInterruptAsk`](#agentinterruptask) · [`AgentSummary`](#agentsummary) · [`ChatMessage`](#chatmessage) · [`Decision`](#decision) · [`EgressGuard`](#egressguard) · [`FusedItem`](#fuseditem) · [`InterruptRequest`](#interruptrequest) · [`JobAi`](#jobai-1) · [`MapOptions`](#mapoptions) · [`McpToolAnnotations`](#mcptoolannotations) · [`ModelCallOptions`](#modelcalloptions) · [`OnceOptions`](ai-2.md#onceoptions) · [`PickOptions`](ai-2.md#pickoptions) · [`PickResult`](ai-2.md#pickresult) · [`SiftOptions`](ai-2.md#siftoptions) · [`SiftResult`](ai-2.md#siftresult) · [`StreamingToolCall`](ai-2.md#streamingtoolcall) · [`StructuredCallOptions`](ai-2.md#structuredcalloptions) · [`Tool`](ai-2.md#tool) · [`ToolApproval`](ai-2.md#toolapproval) · [`ToolCallInfo`](ai-2.md#toolcallinfo) · [`ToolCallToAuthorize`](ai-2.md#toolcalltoauthorize) · [`ToolCtx`](ai-2.md#toolctx-1) · [`ToolLoopCheckpoint`](ai-2.md#toolloopcheckpoint) · [`ToolLoopResult`](ai-2.md#toolloopresult) · [`ToolLoopStep`](ai-2.md#toolloopstep) · [`ToolMcpOptions`](ai-2.md#toolmcpoptions) · [`ToolRequester`](ai-2.md#toolrequester) · [`UnitAi`](ai-2.md#unitai-1) · [`UnitAiDeps`](ai-2.md#unitaideps) · [`UsageInput`](ai-2.md#usageinput)
 
 **Types:** [`AgentToolContext`](#agenttoolcontext) · [`AiErrorCode`](#aierrorcode) · [`BindableAgent`](#bindableagent) · [`ChatModelContext`](#chatmodelcontext) · [`DefinedTool`](#definedtool) · [`ImageBlock`](#imageblock) · [`ImageMediaType`](#imagemediatype) · [`McpToolScope`](#mcptoolscope) · [`ModelPrivacy`](#modelprivacy) · [`PluginAgent`](ai-2.md#pluginagent) · [`PluginStructuredOptions`](ai-2.md#pluginstructuredoptions) · [`PluginToolLoopOptions`](ai-2.md#plugintoolloopoptions) · [`StopReason`](ai-2.md#stopreason) · [`ToolAuthorization`](ai-2.md#toolauthorization) · [`ToolLoopExhaustion`](ai-2.md#toolloopexhaustion) · [`ToolSurface`](ai-2.md#toolsurface)
 
@@ -50,6 +50,7 @@ interface AgentContext<Input = unknown>
   - `requesterUrls?: ReadonlySet<string>` — The URLs the person who requested the run wrote in its input (`requesterUrlsForRun`).
 - `admission: ToolLoopAdmission` — The run's judgement of a tool loop — hand it to `runToolLoop` as `admission`, which REQUIRES it.
 - `once<T>(key: string, fn: () => Promise<T>, options?: OnceOptions): Promise<T>` — Run `fn` at most once per `key` across every attempt of this run, replaying its recorded result afterwards.
+- `committed(value: unknown): Promise<void>` — Record what this run has durably done, past its point of no return — the record it saved, the booking it made — so a run that fails or is cancelled later still says what was kept.
 - `spawn<Output = unknown>(key: string, agentKey: AgentKey, input: unknown): Promise<Output>` — Start another agent as a CHILD run — its own instance and attempts, `parent_run_id` = this run — and resolve with its output.
 - `interrupt(ask: AgentInterruptAsk): Promise<AgentInterruptAnswer>` — Ask a person, and suspend the run until they answer.
 - `steering(): Promise<AgentSteeringNote[]>` — Notes a person has sent to this run and that this run has not seen yet — delivered **exactly once** across every attempt (`agent_run_effects`, keyed by the note's event id), so a step retry never replays them.
@@ -102,6 +103,7 @@ interface AgentCtx<Input = unknown>
 - `checkCancelled(): Promise<void>` — Throws when the run was asked to stop.
 - `signal: AbortSignal` — Aborts when the run is asked to stop.
 - `once<T>(key: string, fn: () => Promise<T>, options?: { inputs?: unknown }): Promise<T>` — Run `fn` at most once per `key` across every attempt, replaying its recorded result after.
+- `committed(value: unknown): Promise<void>` — Record what this run has durably done, so a run that fails or is cancelled later still says what was kept.
 - `spawn<Output = unknown>(key: string, agentKey: AgentKey, input: unknown): Promise<Output>` — Start another agent (a kit one or a plugin's) as a CHILD run and resolve with its output.
 - `toolLoop(options: PluginToolLoopOptions): Promise<ToolLoopResult>` — The agentic loop, with this run's client, model, ceiling, approval plumbing and journal already bound.
 - `structured<T>(options: PluginStructuredOptions<T>): Promise<T>` — One forced tool call, zod-validated, one retry with the issues fed back.
@@ -534,16 +536,3 @@ How private one model call is.
 ```ts
 type ModelPrivacy = 'standard' | 'strict'
 ```
-
-## OnceOptions
-
-interface. Declared in `packages/kit-agents/src/definition.ts`.
-
-How a replay treats one `ctx.once` — see AgentContext.once.
-
-```ts
-interface OnceOptions
-```
-
-- `replay?: 'serve' | 'rerun' | 'inner'` — `'serve'` (default) — hand back the recording; `'rerun'` — a live replay calls `fn` again (a pure model call); `'inner'` — every replay calls `fn` again and serves what is recorded INSIDE it.
-- `inputs?: unknown` — What makes THIS call different from another with the same label — the query, the item id.

@@ -29,6 +29,7 @@
  */
 import { ChevronLeftIcon, ChevronRightIcon, CpuChipIcon } from '@heroicons/react/24/outline'
 import { ActionRequiredPanel } from '@rocketflare/kit-ui/components/agents/interrupts/ActionRequiredPanel'
+import { RunCommitted } from '@rocketflare/kit-ui/components/agents/RunCommitted'
 import { RunInputSummary } from '@rocketflare/kit-ui/components/agents/RunInputSummary'
 import { RunStatusBadge } from '@rocketflare/kit-ui/components/agents/RunStatusBadge'
 import { RunTimeline } from '@rocketflare/kit-ui/components/agents/timeline/RunTimeline'
@@ -275,6 +276,9 @@ function RunWorkspace({ run, agent }: { run: AgentRunWithEvents; agent?: AgentIn
               onRunAgain={run.status === 'failed' ? onRunAgain : undefined}
               runningAgain={runAgain.isPending}
             />
+          )}
+          {(run.status === 'failed' || run.status === 'cancelled') && (
+            <RunCommitted value={run.committed} status={run.status} />
           )}
           <URLTabs tabs={tabs} defaultTab="output" />
         </div>
