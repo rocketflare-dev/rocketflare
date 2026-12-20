@@ -1249,7 +1249,7 @@
     "kit-testkit": {
       "name": "@rocketflare/kit-testkit",
       "version": "1.12.0",
-      "digest": "70ead418b9d9319e1dd17f7ddbb01c07837af9b661900b76cfc3feaa13743abc",
+      "digest": "34eed47016f64d1cb702f2ab0f4e79093ae4620750e9c3b74ba963341a98cc8c",
       "dependencies": {
         "@iarna/toml": "2.2.5",
         "@modelcontextprotocol/client": "2.4.0",
@@ -1295,7 +1295,7 @@
         "checks/config/instance-checks.test.ts": "cfd9985c4be64ac37783c19af004087f09d8eafcc9680d7cffc6aacbcdb2bfa4",
         "checks/config/isolation-contract.test.ts": "a96b9fb6f499b33359a6b79544d22f27dcab459fab5a215d23165f2ae2d64d04",
         "checks/config/job-payloads.test.ts": "aae3bb30b823dd3374c3e8f2e40902b18cfdd86667feaacdf265c1fa8fa1bc83",
-        "checks/config/kit-tokens.test.ts": "a0fcb2e0dbe7a5bfef8797a6e8d83213c0fac8fdafdb735915aad6500b146bf6",
+        "checks/config/kit-tokens.test.ts": "58d5aa1bc172a5754506cb07e14c3e0191e63315264bdebc9321f792e524fbaa",
         "checks/config/module-registry.test.ts": "816f421182a1f36c8baf6d7fcbe62eaca8e147f53fe132a0fc7fbe5d82a3aa85",
         "checks/config/node-apis.test.ts": "76bdd2344d8e61ae8be4e6137942a262f1d6b6f256d331bc06f880bd52bd21d6",
         "checks/config/plugins.test.ts": "d55e9027d39345d0b49fb91c17eca15eddc1524d45829921529390aeeeef8739",
@@ -1995,7 +1995,7 @@
     "kit-ui": {
       "name": "@rocketflare/kit-ui",
       "version": "1.12.0",
-      "digest": "49d79f33c7a94f2d3554dfc973c7cec99f3f70795731591520ed8c35f9ad5f05",
+      "digest": "e850422c2db5e47fdcb471b035027babc797d1cc3e61363b5d0d3c66e154f7d7",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@heroicons/react": "2.2.0",
@@ -2210,12 +2210,13 @@
         "src/streams/runAguiStream.ts": "ac0e3cf750c1c190829395fb6536d52e62c21fad3b3aed6b5f57451cb5aff858",
         "src/streams/sse.ts": "fd00fa3901754a2b823bc4348099558c841dafa610eeca14a9e96d331948d5d0",
         "src/styles/internal/tokens.ts": "02880a0d6dbba46cc8747757dfb2af22dd29b87e5517a09494e21e598d09ac27",
-        "src/styles/kit.css": "5880f5efec0172615bd1eb8230e05c61258972829491e2e2d80308c5db8f0c19",
+        "src/styles/kit.css": "21b76ee65e53290e7b2481e3587bf0895532c905880e5121bf22c8033e4a6d2a",
         "src/styles/stacked-table.ts": "d1a6c0bae6050daa036f01d4a192b4aa176a87a2b4c42b992ec839e4beadf83c",
         "tests/config/date-wording.test.ts": "519673d9d10ea46f26e6612e94063d15a3c4376fbdc93c43540d5fb6fa3e8dbe",
         "tests/config/dev-accounts.test.ts": "aadfef33ca2737c48cf4cebffd839cd84fcbb9a7e84e3b17a86bdf1bd95b2c8d",
         "tests/config/document-helpers.test.ts": "08da8cafbba3b60ab395f4de7e8eb18279efb75bd2fc4f4c719d21c2f851bce5",
         "tests/config/input-value-labels.test.ts": "ef5b3d46c52aa7c2380a567dabe33eca69054482963fc89d2f7dd3fe541e0cd0",
+        "tests/config/kit-css-buttons.test.ts": "a98b3b1a359385be63fb771b7b4e2954ad16433d8bc45d121c276dff5817d4b5",
         "tests/config/kit-css-headings.test.ts": "a0808b87d7efe8546b3ad834cb453fb9e586ef3818a6c51ca830da5525b8e950",
         "tests/config/kit-css-layers.test.ts": "b31c09567f2380f1aec8f3c5ccd91388a46a19f8a37f1ff13992ce93c3b4ce67",
         "tests/config/kit-tokens.test.ts": "cd0eedf76b4241506c128b1c1e0b894ed81cd84f958851140aac61098eacf767",

@@ -71,8 +71,9 @@ function declaredIn(css: string): Set<string> {
   return new Set([...stripComments(css).matchAll(/(--[\w-]+)\s*:/g)].map(m => m[1]))
 }
 
-// DaisyUI's and Tailwind's own variables: the component knobs the kit's fixes set or read.
-const FRAMEWORK = /^--(color-|radius-|btn-|font-size-min$|fontsize$|tw-)/
+// DaisyUI's and Tailwind's own variables: the component knobs the kit's fixes set or read
+// (`--size` is a DaisyUI control's height at its size).
+const FRAMEWORK = /^--(color-|radius-|btn-|font-size-min$|fontsize$|size$|tw-)/
 
 /** A whole-tree scan's time limit: it grows with the files read (`scanTimeout`). */
 const SCAN = scanTimeout(kitUiSources().length, process.env)

@@ -503,6 +503,20 @@
   background-color: var(--rail-hover);
 }
 
+/* A button grows to fit its label: DaisyUI fixes every size's height at `--size`, so a label that
+   wraps in a narrow column spilled over the border. Each size keeps `--size` as its least height.
+   Square and circle buttons (any `btn-square`/`btn-circle`, responsive ones too) keep their fixed
+   size. This is the one DaisyUI override that is not unlayered: unlayered, it would also beat a
+   height utility on a button (`pointer-coarse:min-h-11`, `min-h-0`). Unnested in `utilities` it
+   beats DaisyUI's rules, which sit in layers nested inside `utilities`, and at zero specificity
+   every utility still beats it. */
+@layer utilities {
+  :where(.btn):not(:where([class*="btn-square"], [class*="btn-circle"])) {
+    height: auto;
+    min-height: var(--size);
+  }
+}
+
 /* ---------------------------------------------- DaisyUI overrides (unlayered)
    The rules below must beat DaisyUI's own, which ship in layers inside `utilities`: a rule in
    `@layer components` loses to them whatever its specificity, so these sit outside every layer.
