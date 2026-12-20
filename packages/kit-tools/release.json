@@ -10,7 +10,7 @@
     "kit-agents": {
       "name": "@rocketflare/kit-agents",
       "version": "1.12.0",
-      "digest": "6a8009984b5388029f2e871f3e63d8f42abba0f3edce3137a9d7ed5e2be6f11c",
+      "digest": "fd90faa44081760a18739087b3dc72dd872c93d86717afb13a145bead2aef9cf",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -126,7 +126,7 @@
         "tests/api/agent-volume.test.ts": "e98dd55ccf5a532ecfd668cb2c68958d9d4fd0c2e0916b47f72b7aee0a8feb0a",
         "tests/api/agents-governance-guards.test.ts": "34ad214b3199af9274bf1dfdccf78aed322c9b9a3e9762c704bf551576c8fa16",
         "tests/api/agents-governance-rules.test.ts": "9dc7690d72796c6d66cbf330bf04b7e53e33d25e8dc66e4d55c54900bcdbd343",
-        "tests/api/agui-projection.test.ts": "13db9bff9554760e988e77f830d34c1500d0fae22328b362217c24e017e182ff",
+        "tests/api/agui-projection.test.ts": "447fedacfb21465969059f1df7bd0165c221fcea87c99be65e8498464a55893f",
         "tests/api/ai-reads-rules.test.ts": "d777772d044f050b21c8c82e23b675846ea6ffb1275b7f3385f143c858802118",
         "tests/api/autonomy-limits.test.ts": "cf5a91e162c45c6aebaefe79d85da3a2da9e562a852443ac701be8382cf32cd9",
         "tests/api/budget-overrides-rules.test.ts": "6381c92eb4dad6ca50c8c531fd4987211a83adbc964051e185d4c5fed9589ddf",
