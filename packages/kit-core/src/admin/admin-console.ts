@@ -322,14 +322,21 @@ export async function enterSupportAs(
   return refreshedSession(db, cfg, refreshAuth)
 }
 
+/** What `leaveSupportAs` is handed. */
+export interface LeaveSupportDeps extends AdminConsoleConfigScope {
+  auth: AdminActor & Pick<AuthContext, 'session'>
+  realtime: Realtime
+  /**
+   * The app's units (`unitsOf(c)`): pass it, or no unit's `onMembershipEnded` runs.
+   * @deprecated No replacement: omitting `units` is deprecated, and a later minor makes it
+   * required. Pass `unitsOf(c)`; the deprecation is of the optional form, not of the field.
+   */
+  units?: readonly CoreUnit[]
+}
+
 /** Leave support (`POST /tenants/:id/support/leave`): the `support` row removed, session unpinned. */
 export async function leaveSupportAs(
-  deps: AdminConsoleConfigScope & {
-    auth: AdminActor & Pick<AuthContext, 'session'>
-    realtime: Realtime
-    /** The app's units (`unitsOf(c)`): pass it, or no unit's `onMembershipEnded` runs. */
-    units?: readonly CoreUnit[]
-  },
+  deps: LeaveSupportDeps,
   tenantId: string | undefined,
   refreshAuth: RefreshAuth
 ): Promise<SessionResponse> {
@@ -366,13 +373,21 @@ export async function getAdminUserAs(
   return getAdminUser(scope.db, requireUuid(userId, 'id'))
 }
 
+/** What `setGlobalAdminAs` is handed. */
+export interface SetGlobalAdminDeps extends AdminConsoleScope {
+  realtime: Realtime
+  /**
+   * The app's units (`unitsOf(c)`): pass it, or no unit's `onMembershipEnded` runs for the
+   * `support` rows a revocation ends.
+   * @deprecated No replacement: omitting `units` is deprecated, and a later minor makes it
+   * required. Pass `unitsOf(c)`; the deprecation is of the optional form, not of the field.
+   */
+  units?: readonly CoreUnit[]
+}
+
 /** Grant or take away the platform flag (`POST /users/:id/global-admin`); the last one stays. */
 export async function setGlobalAdminAs(
-  deps: AdminConsoleScope & {
-    realtime: Realtime
-    /** The app's units (`unitsOf(c)`): pass it, or no unit's `onMembershipEnded` runs. */
-    units?: readonly CoreUnit[]
-  },
+  deps: SetGlobalAdminDeps,
   userId: string | undefined,
   isGlobalAdmin: boolean
 ): Promise<{ id: string; isGlobalAdmin: boolean }> {

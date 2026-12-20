@@ -206,6 +206,21 @@ export async function changeMemberRole(
   return updated ?? target
 }
 
+/** What `endSupportMemberships` is handed. */
+export interface EndSupportMembershipsInput {
+  userId: string
+  actorUserId: string
+  actor: Actor | null | undefined
+  /**
+   * Every unit (`unitsOf(c)`): pass it, or no unit's `onMembershipEnded` runs for these rows.
+   * @deprecated No replacement: omitting `units` is deprecated, and a later minor makes it
+   * required. Pass `unitsOf(c)`; the deprecation is of the optional form, not of the field.
+   */
+  units?: readonly CoreUnit[]
+  /** A provider's sync ended them: the hooks name no `actorUserId`. */
+  bySync?: boolean
+}
+
 /**
  * The global-admin role is gone, so every `support` row it minted goes with it, in the caller's
  * transaction: membership, the sessions pinned there, the units' `onMembershipEnded` and the
@@ -214,15 +229,7 @@ export async function changeMemberRole(
  */
 export async function endSupportMemberships(
   tx: KitDatabase,
-  input: {
-    userId: string
-    actorUserId: string
-    actor: Actor | null | undefined
-    /** Every unit (`unitsOf(c)`): pass it, or no unit's `onMembershipEnded` runs for these rows. */
-    units?: readonly CoreUnit[]
-    /** A provider's sync ended them: the hooks name no `actorUserId`. */
-    bySync?: boolean
-  }
+  input: EndSupportMembershipsInput
 ): Promise<string[]> {
   const ended = await tx
     .delete(tenantUsers)

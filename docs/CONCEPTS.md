@@ -5376,7 +5376,9 @@ releases are not signed.
 
 **Known gaps:** `leaveSupportAs`, `setGlobalAdminAs` and `endSupportMemberships` take `units`
 as optional, and a caller that omits it runs no unit's `onMembershipEnded` for the `support` rows
-it ends (the kit's routes and the IdP sync pass it); `removeMember` and `setUserBlockedAs` take
+it ends (the kit's routes and the IdP sync pass it); the optional form is deprecated
+(`LeaveSupportDeps`, `SetGlobalAdminDeps`, `EndSupportMembershipsInput`), and a later minor makes
+`units` required; `removeMember` and `setUserBlockedAs` take
 `after`, `setTenantSuspendedAs` takes `cfg` and `OAuthCallbackDeps` takes `platform` as optional
 the same way, so a caller that omits one runs no unit's `afterMembershipEnded` (and hands
 `onTenantStatusChanged` no `after`; the kit's routes and the identity seam pass them); the tenant delete services take `units` as
