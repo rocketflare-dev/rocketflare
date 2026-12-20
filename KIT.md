@@ -28,7 +28,8 @@ until the map file exists**, and never the rules a subagent's ticket will read:
 | a decision | the person; with nobody to ask, you decide and record it | — |
 | a contract: schemas, tables, a migration | you, before the work that depends on it | `domains.md`, `database.md` |
 | build: server, UI, an agent, a fix | a subagent on Sonnet; your model for judgement | the rules its paths need |
-| setup, rename, brand | a subagent | `/rf-setup`, `.claude/skills/rf-adapt/SKILL.md` |
+| rename and examples removal | a subagent, first and alone: everything waits on it | `.claude/skills/rf-adapt/SKILL.md` |
+| brand: colours, logo, wording | a subagent, beside the rest: nothing waits on it | `.claude/skills/rf-adapt/SKILL.md` |
 | integrate and check | you | the app's lists and the unit check (`domains.md`), then `pnpm gate` |
 
 Keep for yourself the map, the contracts between tickets and the integration. Never read kit source to

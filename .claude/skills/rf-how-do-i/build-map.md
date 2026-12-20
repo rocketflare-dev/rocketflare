@@ -61,8 +61,9 @@ judgement (an agent's prompt, a security choice, a design question).
 
 ## Maps that recur
 
-- **A new app from an order**: setup and brand (one subagent) beside one Haiku question per feature; then
-  the contract; then the server and UI halves together; then integrate. Each feature the order names is
+- **A new app from an order**: the rename and examples removal (one subagent, first: everything waits on
+  it) beside one Haiku question per feature; then the contract; then the server and UI halves together,
+  with the brand (colours, logo, wording) beside them; then integrate. Each feature the order names is
   its own contract and pair of halves
 - **A new domain in an existing app**: the contract, then the halves, then integrate
 - **A change to an existing feature**: a question ticket ("where does X happen, what tests cover it"), then
