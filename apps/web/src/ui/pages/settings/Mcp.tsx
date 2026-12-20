@@ -18,6 +18,7 @@ import {
   SettingToggle,
   SkeletonRows,
 } from '@rocketflare/kit-ui/components/shared'
+import type { OrgWords } from '@rocketflare/kit-ui/display/words'
 import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
 import { useFlash } from '@rocketflare/kit-ui/hooks/useFlash'
 import { useGroups } from '@rocketflare/kit-ui/hooks/useGroups'
@@ -29,6 +30,7 @@ import {
   useRevokeMcpConnection,
   useUpdateMcpSettings,
 } from '@rocketflare/kit-ui/hooks/useMcp'
+import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import { sharedUnits } from '@rocketflare/shared/units'
 import { type ReactNode, useMemo, useState } from 'react'
 
@@ -96,8 +98,10 @@ const EXPOSURE_OPTIONS: { value: McpExposure; label: string; description: string
   },
 ]
 
-const CONNECT_OPTIONS: { value: McpConnectPolicy; label: string; description: string }[] = [
-  { value: 'everyone', label: 'Everyone', description: 'Any member of the organisation.' },
+const connectOptions = (
+  o: OrgWords
+): { value: McpConnectPolicy; label: string; description: string }[] => [
+  { value: 'everyone', label: 'Everyone', description: `Any member of the ${o.organisation}.` },
   { value: 'admins', label: 'Admins', description: 'Owners and admins only.' },
   { value: 'groups', label: 'Chosen groups', description: 'Members of the groups ticked below.' },
 ]
@@ -143,6 +147,7 @@ function Snippet({ title, children }: { title: string; children: ReactNode }) {
 
 function ConnectionSection() {
   const { tenancyMode } = useAuth()
+  const words = useOrgWords()
   const { data, isLoading, isError } = useMcpSettings()
   const update = useUpdateMcpSettings()
   if (isLoading) return <SkeletonRows rows={2} />
@@ -181,9 +186,9 @@ function ConnectionSection() {
           <CopyField id="mcp-url" label="Server URL" value={url} />
           {!single && (
             <p className="text-sm text-secondary">
-              This URL connects to this organisation. <code>{data.serverUrl}</code> works too, and
-              asks which organisation when connecting, but a client that keeps one connection per
-              URL (claude.ai) can then only reach one of them.
+              This URL connects to this {words.organisation}. <code>{data.serverUrl}</code> works
+              too, and asks which {words.organisation} when connecting, but a client that keeps one
+              connection per URL (claude.ai) can then only reach one of them.
             </p>
           )}
         </div>
@@ -219,6 +224,7 @@ function ConnectionSection() {
 
 function ConnectPolicySection() {
   const { data } = useMcpSettings()
+  const words = useOrgWords()
   const update = useUpdateMcpSettings()
   const groups = useGroups(undefined, data?.settings.connectPolicy === 'groups')
   const saved = data?.settings.connectGroupIds
@@ -231,7 +237,7 @@ function ConnectPolicySection() {
   return (
     <SectionPanel title="Who can connect" description="Support staff can never connect a client.">
       <fieldset className="flex flex-col gap-2 py-2" aria-label="Who can connect">
-        {CONNECT_OPTIONS.map(o => (
+        {connectOptions(words).map(o => (
           <label key={o.value} className="flex items-start gap-3 cursor-pointer">
             <input
               type="radio"

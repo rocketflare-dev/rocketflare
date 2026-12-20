@@ -10,10 +10,11 @@ import {
   type RoleContracts,
   roleIn,
 } from '@rocketflare/kit-contracts/registry/roles'
+import { DEFAULT_ORG_WORDS, type OrgWords } from './words'
 
 /** A role in the event's metadata, as a lower-case word; null when it carries none. */
 type RoleWord = (value: unknown) => string | null
-type Words = (actor: string, meta: Record<string, unknown>, role: RoleWord) => string
+type Words = (actor: string, meta: Record<string, unknown>, role: RoleWord, org: OrgWords) => string
 
 /** The roles whose labels an event's words use: the app's (`useContracts().roles`). */
 export type RoleWords = Pick<RoleContracts, 'definitions'>
@@ -57,13 +58,15 @@ const SCOPE_WORDS: Record<string, string> = {
 }
 
 const WORDS: Record<string, Words> = {
-  'tenant.created': a => `${a} created the organisation`,
-  'tenant.updated': a => `${a} updated the organisation’s details`,
-  'tenant.settings_updated': a => `${a} changed the organisation’s settings`,
-  'tenant.suspended': () => 'The organisation was suspended',
-  'tenant.reactivated': () => 'The organisation was reactivated',
-  'tenant.idp_linked': a => `${a} linked the organisation to its identity provider`,
-  'tenant.idp_unlinked': a => `${a} unlinked the organisation from its identity provider`,
+  'tenant.created': (a, _m, _r, o) => `${a} created the ${o.organisation}`,
+  'tenant.updated': (a, _m, _r, o) => `${a} updated the ${o.organisation}’s details`,
+  'tenant.settings_updated': (a, _m, _r, o) => `${a} changed the ${o.organisation}’s settings`,
+  'tenant.suspended': (_a, _m, _r, o) => `The ${o.organisation} was suspended`,
+  'tenant.reactivated': (_a, _m, _r, o) => `The ${o.organisation} was reactivated`,
+  'tenant.idp_linked': (a, _m, _r, o) =>
+    `${a} linked the ${o.organisation} to its identity provider`,
+  'tenant.idp_unlinked': (a, _m, _r, o) =>
+    `${a} unlinked the ${o.organisation} from its identity provider`,
 
   'member.invited': (a, m, asRole) => {
     const role = asRole(m.role)
@@ -78,7 +81,7 @@ const WORDS: Record<string, Words> = {
     const role = asRole(m.to)
     return role ? `${a} is now ${withArticle(role)}` : `${a}’s role changed`
   },
-  'member.removed': a => `${a} removed someone from the organisation`,
+  'member.removed': (a, _m, _r, o) => `${a} removed someone from the ${o.organisation}`,
   'invitation.resent': a => `${a} resent an invitation`,
   'invitation.revoked': a => `${a} cancelled an invitation`,
   'support.entered': a => `${a} joined to give support`,
@@ -181,13 +184,13 @@ const scopeWords = (m: Record<string, unknown>) => SCOPE_WORDS[str(m.scope) ?? '
  * someone since removed) or there was no person at all. "A model was connected for decisions"
  * reads better than an unfamiliar name or "Someone".
  */
-const PASSIVE: Record<string, (meta: Record<string, unknown>) => string> = {
-  'tenant.created': () => 'The organisation was created',
-  'tenant.updated': () => 'The organisation’s details were updated',
-  'tenant.settings_updated': () => 'The organisation’s settings were changed',
+const PASSIVE: Record<string, (meta: Record<string, unknown>, org: OrgWords) => string> = {
+  'tenant.created': (_m, o) => `The ${o.organisation} was created`,
+  'tenant.updated': (_m, o) => `The ${o.organisation}’s details were updated`,
+  'tenant.settings_updated': (_m, o) => `The ${o.organisation}’s settings were changed`,
   'member.invited': m => `${str(m.email) ?? 'Someone'} was invited`,
   'member.bulk_invited': m => `${plural(num(m.invited) ?? 0, 'person was', 'people were')} invited`,
-  'member.removed': () => 'Someone was removed from the organisation',
+  'member.removed': (_m, o) => `Someone was removed from the ${o.organisation}`,
   'member.role_unknown': m =>
     `Someone holds a role this app no longer has${str(m.role) ? ` (${quoted(m.role, '')})` : ''}: give them one in People`,
   'invitation.resent': () => 'An invitation was resent',
@@ -235,17 +238,18 @@ function actorWords(event: Pick<ActivityEvent, 'actor'>): string | null {
 /** The event as one sentence: the person who did it, else what happened. */
 export function activitySentence(
   event: Pick<ActivityEvent, 'type' | 'metadata' | 'actor' | 'userId'>,
-  roles: RoleWords = KIT_ROLE_WORDS
+  roles: RoleWords = KIT_ROLE_WORDS,
+  org: OrgWords = DEFAULT_ORG_WORDS
 ): string {
   const actor = actorWords(event)
   const meta = event.metadata ?? {}
   const words = WORDS[event.type]
   if (actor === null) {
     const passive = PASSIVE[event.type]
-    if (passive) return passive(meta)
+    if (passive) return passive(meta, org)
   }
   const subject = actor ?? (event.userId ? 'Someone' : 'The system')
-  if (words) return words(subject, meta, asRole(roles))
+  if (words) return words(subject, meta, asRole(roles), org)
   const what = typeWords(event.type)
   return actor === null ? what.charAt(0).toUpperCase() + what.slice(1) : `${actor}: ${what}`
 }
@@ -295,15 +299,19 @@ export function activityGroupSentence(group: ActivityGroup<GroupKeyed>): string 
   return activityGroupSentenceIn(group, KIT_ROLE_WORDS)
 }
 
-/** `activityGroupSentence`, its roles in the app's words (`useContracts().roles`). */
+/**
+ * `activityGroupSentence`, its roles in the app's words (`useContracts().roles`) and the
+ * organisation in the app's word (`useOrgWords()`).
+ */
 export function activityGroupSentenceIn(
   group: ActivityGroup<GroupKeyed>,
-  roles: RoleWords
+  roles: RoleWords,
+  org: OrgWords = DEFAULT_ORG_WORDS
 ): string {
   const { event, count } = group
-  if (count === 1) return activitySentence(event, roles)
+  if (count === 1) return activitySentence(event, roles, org)
   const actor = actorWords(event)
   const many = MANY[event.type]
   if (actor !== null && many) return many(actor, count, event.metadata ?? {})
-  return `${activitySentence(event, roles)}, ${count} times`
+  return `${activitySentence(event, roles, org)}, ${count} times`
 }

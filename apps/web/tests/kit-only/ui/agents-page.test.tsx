@@ -9,7 +9,7 @@
 import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { useToastStore } from '@rocketflare/kit-ui/components/shared'
 import { STACK_HIDE, STACK_ROW, STACK_TABLE } from '@rocketflare/kit-ui/styles/stacked-table'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import AgentPage from '@/ui/pages/agents/AgentPage'
@@ -158,6 +158,21 @@ describe('Agents page', () => {
     expect(cellOf(within(row).getByRole('link', { name: 'Fixture agent' })).className).not.toMatch(
       /(^|\s)min-w-\[18rem\]/
     )
+  })
+
+  it('an agent only its unit starts has no Run, here or on its page: it says it starts on its own', async () => {
+    const unitOnly = { items: [{ ...AGENTS.items[0], startedBy: 'unit' }] }
+    mount({ '/api/agents': unitOnly })
+    const table = await screen.findByRole('table', { name: 'Agents' })
+    const row = within(table).getByText('Fixture agent').closest('tr') as HTMLElement
+    expect(within(row).getByText('Starts on its own')).toBeInTheDocument()
+    expect(within(row).queryByRole('button', { name: 'Run Fixture agent' })).toBeNull()
+
+    vi.unstubAllGlobals()
+    cleanup()
+    mount({ '/api/agents': unitOnly }, `/agents/${FIXTURE_AGENT}`)
+    expect(await screen.findByText('Starts on its own')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Run' })).toBeNull()
   })
 
   it("an agent's page shows its metrics and only its runs", async () => {

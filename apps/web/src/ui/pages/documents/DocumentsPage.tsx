@@ -265,7 +265,7 @@ function DocumentsTable() {
           icon={BookOpenIcon}
           size="sm"
           message="No documents yet"
-          description="Paste text or upload a file above, or run the Summarize agent with “index” on."
+          description="Paste text or upload a file below."
         />
       ) : (
         <div className="overflow-x-auto">

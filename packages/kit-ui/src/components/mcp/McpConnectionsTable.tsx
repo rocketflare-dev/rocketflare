@@ -8,6 +8,7 @@
 import type { McpConnection } from '@rocketflare/kit-contracts/oauth'
 import { useState } from 'react'
 import { formatDate, timeAgo } from '../../display/format'
+import { useOrgWords } from '../../kit-ui'
 import { ConfirmModal } from '../shared'
 
 function clientLabel(c: McpConnection): string {
@@ -27,12 +28,13 @@ export function McpConnectionsTable({
   onRevoke: (c: McpConnection, done: () => void) => void
 }) {
   const [confirming, setConfirming] = useState<McpConnection | null>(null)
+  const words = useOrgWords()
   return (
     <div className="overflow-x-auto">
       <table className="data-table">
         <thead>
           <tr>
-            <th>{show === 'person' ? 'Person' : 'Organisation'}</th>
+            <th>{show === 'person' ? 'Person' : words.Organisation}</th>
             <th>Client</th>
             <th>Access</th>
             <th>Connected</th>

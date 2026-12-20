@@ -14,6 +14,7 @@ import {
   useFlagOverrides,
   useSetTenantOverride,
 } from '@rocketflare/kit-ui/hooks/useFeatureFlags'
+import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import type { FeatureFlag } from '@rocketflare/shared/features'
 import { useState } from 'react'
 
@@ -24,6 +25,7 @@ export function FlagOverrides({ flag }: { flag: FeatureFlag }) {
   const set = useSetTenantOverride(flag.key)
   const clear = useClearTenantOverride(flag.key)
   const [tenantId, setTenantId] = useState('')
+  const words = useOrgWords()
 
   const overrides = data?.items ?? []
   const overridden = new Set(overrides.map(o => o.tenantId))
@@ -34,7 +36,7 @@ export function FlagOverrides({ flag }: { flag: FeatureFlag }) {
   return (
     <details open={open} onToggle={e => setOpen(e.currentTarget.open)}>
       <summary className="cursor-pointer text-sm text-muted">
-        Per-organisation overrides{flag.overrideCount > 0 ? ` (${flag.overrideCount})` : ''}
+        Per-{words.organisation} overrides{flag.overrideCount > 0 ? ` (${flag.overrideCount})` : ''}
       </summary>
       <div className="mt-3 space-y-3">
         <p className="text-xs text-muted">
@@ -71,10 +73,10 @@ export function FlagOverrides({ flag }: { flag: FeatureFlag }) {
           <select
             className="select select-sm select-bordered"
             value={tenantId}
-            aria-label="Organisation"
+            aria-label={words.Organisation}
             onChange={e => setTenantId(e.target.value)}
           >
-            <option value="">Choose an organisation…</option>
+            <option value="">Choose {words.anOrganisation}…</option>
             {candidates.map(t => (
               <option key={t.id} value={t.id}>
                 {t.name}

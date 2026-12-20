@@ -50,33 +50,36 @@ import {
 } from '@rocketflare/kit-ui/components/identity/ProviderIcons'
 import { FieldError, SkeletonRows } from '@rocketflare/kit-ui/components/shared'
 import { LoadingIndicator } from '@rocketflare/kit-ui/components/shell/LoadingIndicator'
+import { DEFAULT_ORG_WORDS, type OrgWords } from '@rocketflare/kit-ui/display/words'
 import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
 import { useAuthMethods } from '@rocketflare/kit-ui/hooks/useAuthMethods'
 import { useRoleLabel } from '@rocketflare/kit-ui/hooks/useRoleLabel'
 import { useSignIn } from '@rocketflare/kit-ui/hooks/useSignIn'
-import { useKitUi } from '@rocketflare/kit-ui/kit-ui'
+import { useKitUi, useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import { hardNavigate, safeReturnUrl } from '@rocketflare/kit-ui/navigation/navigation'
 import { useState } from 'react'
 import { Navigate, useSearchParams } from 'react-router'
 
-/** Friendly copy per `?error=` code the auth routes redirect with. */
-export const LOGIN_ERROR_COPY: Record<string, string> = {
-  invalid_token: "That sign-in link isn't valid. Request a new one below.",
-  expired: 'That sign-in link has expired. Request a new one below.',
-  not_invited: "There's no invitation for that email address. Ask an administrator to invite you.",
-  blocked: 'This account has been blocked. Contact an administrator.',
-  oidc_only: 'This organisation signs in through single sign-on only.',
-  no_access:
-    "You don't have access to this app. Ask your organisation's administrator to grant it, then sign in again.",
-  account_exists:
-    'An account with this email already exists. Sign in the way you usually do, or ask an administrator to connect single sign-on to it.',
-  sso_required:
-    'Your organisation requires single sign-on for this email address. Sign in with it to continue.',
-  domain_unavailable:
-    'This way of signing in is turned off for your organisation. Sign in another way, or ask an administrator to turn it back on.',
-  email_domain_not_allowed:
-    "This app is only for your organisation's email addresses. Sign in with your work account.",
+/** Friendly copy per `?error=` code the auth routes redirect with, in the app's word for an organisation. */
+export function loginErrorCopy(o: OrgWords): Record<string, string> {
+  return {
+    invalid_token: "That sign-in link isn't valid. Request a new one below.",
+    expired: 'That sign-in link has expired. Request a new one below.',
+    not_invited:
+      "There's no invitation for that email address. Ask an administrator to invite you.",
+    blocked: 'This account has been blocked. Contact an administrator.',
+    oidc_only: `This ${o.organisation} signs in through single sign-on only.`,
+    no_access: `You don't have access to this app. Ask your ${o.organisation}'s administrator to grant it, then sign in again.`,
+    account_exists:
+      'An account with this email already exists. Sign in the way you usually do, or ask an administrator to connect single sign-on to it.',
+    sso_required: `Your ${o.organisation} requires single sign-on for this email address. Sign in with it to continue.`,
+    domain_unavailable: `This way of signing in is turned off for your ${o.organisation}. Sign in another way, or ask an administrator to turn it back on.`,
+    email_domain_not_allowed: `This app is only for your ${o.organisation}'s email addresses. Sign in with your work account.`,
+  }
 }
+
+/** The copy in the kit's own word. */
+export const LOGIN_ERROR_COPY: Record<string, string> = loginErrorCopy(DEFAULT_ORG_WORDS)
 const GENERIC_LOGIN_ERROR = 'Sign in failed. Please try again.'
 
 export default function Login() {
@@ -85,6 +88,7 @@ export default function Login() {
   const errorCode = searchParams.get('error')
   const { status } = useAuth()
   const roleLabel = useRoleLabel()
+  const words = useOrgWords()
   const { data: methods, isLoading: methodsLoading, isError: methodsError } = useAuthMethods()
 
   // `?as=` fires once and only for an allow-listed account on a server that offers dev login —
@@ -142,7 +146,7 @@ export default function Login() {
     : undefined
   // A code only a plugin knows waits for /auth/methods, so its copy never flashes the generic line.
   const errorCopy = errorCode
-    ? (LOGIN_ERROR_COPY[errorCode] ??
+    ? (loginErrorCopy(words)[errorCode] ??
       errorOwner?.errors?.[errorCode] ??
       (methodsLoading ? null : GENERIC_LOGIN_ERROR))
     : null

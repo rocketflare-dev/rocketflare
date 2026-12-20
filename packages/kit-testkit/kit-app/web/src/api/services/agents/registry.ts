@@ -127,6 +127,7 @@ export function listAgentInfo(): AgentInfo[] {
     ...(a.meta.policy ? { policy: a.meta.policy } : {}),
     unit: unitOfAgent(a.meta.key),
     ...(a.meta.maxAutonomy ? { maxAutonomy: a.meta.maxAutonomy } : {}),
+    ...(a.meta.startedBy ? { startedBy: a.meta.startedBy } : {}),
     inputJsonSchema: toolInputSchema(a.meta.inputSchema),
   }))
   return agentInfoCache

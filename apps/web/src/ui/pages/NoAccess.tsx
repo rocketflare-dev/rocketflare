@@ -10,10 +10,12 @@ import {
 } from '@rocketflare/kit-ui/components/identity/AuthCard'
 import { PendingInvitationsBanner } from '@rocketflare/kit-ui/components/shell/PendingInvitationsBanner'
 import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
+import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import { Navigate } from 'react-router'
 
 export default function NoAccess() {
   const { user, tenant, tenants, logout, isGlobalAdmin } = useAuth()
+  const words = useOrgWords()
   if (tenant) return <Navigate to="/" replace />
   if (tenants.length > 0) return <Navigate to="/select-tenant" replace />
   if (!user) return null
@@ -25,9 +27,9 @@ export default function NoAccess() {
           <LockClosedIcon className="w-5 h-5 text-muted" />
         </span>
         <div className="min-w-0">
-          <h1 className="text-lg font-semibold mb-1">You're not in an organisation yet</h1>
+          <h1 className="text-lg font-semibold mb-1">You're not in {words.anOrganisation} yet</h1>
           <p className="text-sm text-secondary">
-            Access is by invitation. Ask an administrator of your organisation to invite{' '}
+            Access is by invitation. Ask an administrator of your {words.organisation} to invite{' '}
             <span className="font-medium text-base-content">{user.email}</span>; the invitation will
             appear here and in your inbox.
           </p>

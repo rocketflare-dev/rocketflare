@@ -14,6 +14,7 @@ import { AuthCard, SignedInAs } from '@rocketflare/kit-ui/components/identity/Au
 import { LoadingIndicator } from '@rocketflare/kit-ui/components/shell/LoadingIndicator'
 import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
 import { useConsentDecision, useConsentDetails } from '@rocketflare/kit-ui/hooks/useOAuthConsent'
+import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import { useSearchParams } from 'react-router'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -55,6 +56,7 @@ function ConsentForm({ details }: { details: ConsentDetails }) {
   const { organisations } = details
   const { tenantId, setTenantId, chosen, phase, decide } = useConsentDecision(details)
   const writes = details.scopes.includes('mcp:write')
+  const words = useOrgWords()
 
   return (
     <div>
@@ -96,18 +98,18 @@ function ConsentForm({ details }: { details: ConsentDetails }) {
       {organisations.length === 0 ? (
         <p className="text-sm text-secondary mb-4">
           {details.organisationFixed
-            ? 'This connection is for an organisation where you cannot connect AI apps.'
-            : 'None of your organisations lets you connect AI apps. Ask an admin to turn it on.'}
+            ? `This connection is for ${words.anOrganisation} where you cannot connect AI apps.`
+            : `None of your ${words.organisations} lets you connect AI apps. Ask an admin to turn it on.`}
         </p>
       ) : (
         <>
           {details.singleTenant || details.organisationFixed || organisations.length === 1 ? (
             <p className="text-sm mb-3">
-              Organisation: <strong>{chosen?.name}</strong>
+              {words.Organisation}: <strong>{chosen?.name}</strong>
             </p>
           ) : (
             <label className="form-control mb-3">
-              <span className="label-text text-sm mb-1">Organisation</span>
+              <span className="label-text text-sm mb-1">{words.Organisation}</span>
               <select
                 className="select select-bordered select-sm"
                 value={tenantId}
@@ -124,7 +126,7 @@ function ConsentForm({ details }: { details: ConsentDetails }) {
 
           <p className="text-sm mb-1">It will be able to:</p>
           <ul className="text-sm list-disc pl-5 mb-3">
-            <li>read what you can read in {chosen?.name ?? 'the organisation'}</li>
+            <li>read what you can read in {chosen?.name ?? `the ${words.organisation}`}</li>
             {writes ? <li>make changes as you</li> : null}
           </ul>
 

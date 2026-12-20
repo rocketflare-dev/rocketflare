@@ -29,6 +29,7 @@ import {
   useSuspendTenant,
 } from '@rocketflare/kit-ui/hooks/useAdminTenants'
 import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
+import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 
@@ -40,9 +41,11 @@ export default function TenantDetail() {
   const enter = useEnterSupport(id)
   const leave = useLeaveSupport(id)
   const [confirmSuspend, setConfirmSuspend] = useState(false)
+  const words = useOrgWords()
 
   if (isLoading) return <SectionPanelSkeleton rows={4} />
-  if (!tenant) return <EmptyState icon={BuildingOffice2Icon} message="Organisation not found" />
+  if (!tenant)
+    return <EmptyState icon={BuildingOffice2Icon} message={`${words.Organisation} not found`} />
 
   const suspended = tenant.status === 'suspended'
 
@@ -50,7 +53,7 @@ export default function TenantDetail() {
     <div className="space-y-4">
       {tenancyMode === 'multi' && (
         <Link to="/admin/tenants" className="btn btn-ghost btn-xs -ml-2 gap-1">
-          <ArrowLeftIcon className="w-3.5 h-3.5" /> All organisations
+          <ArrowLeftIcon className="w-3.5 h-3.5" /> All {words.organisations}
         </Link>
       )}
       <PageHeader
@@ -155,7 +158,7 @@ export default function TenantDetail() {
 
       <ConfirmModal
         isOpen={confirmSuspend}
-        title="Suspend organisation"
+        title={`Suspend ${words.organisation}`}
         message={`Suspend ${tenant.name}? Every member's API access stops until it is reinstated.`}
         confirmText="Suspend"
         confirmButtonClass="btn-error"
@@ -178,16 +181,17 @@ function IssuerOrgPanel({
   const link = useSetTenantExternalOrg(tenantId)
   const [draft, setDraft] = useState(externalOrgId ?? '')
   const [confirmUnlink, setConfirmUnlink] = useState(false)
+  const words = useOrgWords()
   const value = draft.trim()
   const changed = value.length > 0 && value !== externalOrgId
 
   return (
     <SectionPanel title="Identity provider org">
       <p className="text-sm text-secondary mb-3">
-        Sign-ins whose org claim names this id are reconciled into this organisation. An unlinked
-        organisation whose slug is the org's is linked at the org's first sign-in; link one whose
-        slug differs before its people sign in, or their first sign-in creates a second one. An id
-        is linked to one organisation at a time: unlink the other first.
+        Sign-ins whose org claim names this id are reconciled into this {words.organisation}. An
+        unlinked {words.organisation} whose slug is the org's is linked at the org's first sign-in;
+        link one whose slug differs before its people sign in, or their first sign-in creates a
+        second one. An id is linked to one {words.organisation} at a time: unlink the other first.
       </p>
       <form
         className="flex flex-wrap items-center gap-2"
@@ -224,7 +228,7 @@ function IssuerOrgPanel({
       <ConfirmModal
         isOpen={confirmUnlink}
         title="Unlink identity provider org"
-        message="Unlink this organisation? Members who came from the identity provider leave it at their next sign-in, and a tenant linked to the org (or a new one) takes over."
+        message={`Unlink this ${words.organisation}? Members who came from the identity provider leave it at their next sign-in, and ${words.anOrganisation} linked to the org (or a new one) takes over.`}
         confirmText="Unlink"
         confirmButtonClass="btn-error"
         isLoading={link.isPending}
@@ -255,6 +259,7 @@ function DeleteTenantPanel({
   linked: boolean
 }) {
   const remove = useAdminDeleteTenant(tenantId)
+  const words = useOrgWords()
   const [open, setOpen] = useState(false)
   const [confirm, setConfirm] = useState('')
   const matches = confirm.trim() === slug
@@ -275,7 +280,7 @@ function DeleteTenantPanel({
           className="btn btn-error btn-sm btn-outline"
           onClick={() => setOpen(true)}
         >
-          Delete organisation
+          Delete {words.organisation}
         </button>
       </div>
       <Modal
@@ -314,7 +319,7 @@ function DeleteTenantPanel({
           <span>
             This cannot be undone. Every member loses access immediately.
             {linked &&
-              ' It is linked to an identity provider org: the next sign-in with that org creates a new organisation unless you link another one to it.'}
+              ` It is linked to an identity provider org: the next sign-in with that org creates a new ${words.organisation} unless you link another one to it.`}
           </span>
         </div>
         {remove.hookFailure && (

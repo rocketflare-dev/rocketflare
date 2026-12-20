@@ -17,7 +17,7 @@ import { ShieldCheckIcon } from '@heroicons/react/24/outline'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useAppInfo } from '../../hooks/useAppInfo'
-import { useBrand } from '../../kit-ui'
+import { useBrand, useOrgWords } from '../../kit-ui'
 import { LogoMark } from '../shared/LogoMark'
 import ThemeToggle from '../shell/ThemeToggle'
 
@@ -148,11 +148,12 @@ export function SignedInAs({ email, onSignOut }: { email: string; onSignOut: () 
  * membership (`ProtectedRoute`'s one exemption), and it is where they approve the next person.
  */
 export function AdminAreaLink({ className = '' }: { className?: string }) {
+  const words = useOrgWords()
   return (
     <div className={`surface-inset rounded-lg p-3 text-sm flex items-center gap-3 ${className}`}>
       <ShieldCheckIcon className="w-5 h-5 shrink-0 text-muted" />
       <span className="flex-1 text-secondary">
-        You're a global administrator — the admin area works without an organisation.
+        You're a global administrator — the admin area works without {words.anOrganisation}.
       </span>
       <Link to="/admin" className="btn btn-primary btn-sm whitespace-nowrap">
         Open the admin area

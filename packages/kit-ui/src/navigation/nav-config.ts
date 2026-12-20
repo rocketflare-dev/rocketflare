@@ -230,7 +230,10 @@ function isPlainGroup(group: NavGroup): boolean {
   return !group.label && !group.section && !group.action && !group.rows
 }
 
-/** Where a plugin group lands when it names no anchor: above the core "Organisation" group. */
+/**
+ * Where a plugin group lands when it names no anchor: above the core "Organisation" group (the
+ * app's word for it, `composeNav`'s `defaultAnchor`, when the brand declares one).
+ */
 export const DEFAULT_NAV_ANCHOR = 'Organisation'
 
 /**
@@ -243,7 +246,11 @@ export const DEFAULT_NAV_ANCHOR = 'Organisation'
  * one page each read as one list, not four spaced-out islands. The core config is never mutated,
  * and a unit's items keep their children: a unit adds groups, never children to another's item.
  */
-export function composeNav(core: NavConfig, plugins: readonly PluginNavGroup[] = []): NavConfig {
+export function composeNav(
+  core: NavConfig,
+  plugins: readonly PluginNavGroup[] = [],
+  defaultAnchor: string = DEFAULT_NAV_ANCHOR
+): NavConfig {
   const out: NavConfig = [...core]
   /** Per `after` anchor, the last thing placed after it: the next group naming it goes after that. */
   const placed = new Map<string, NavItem | NavGroup>()
@@ -256,7 +263,7 @@ export function composeNav(core: NavConfig, plugins: readonly PluginNavGroup[] =
         continue
       }
     }
-    const anchor = before ?? DEFAULT_NAV_ANCHOR
+    const anchor = before ?? defaultAnchor
     const found = out.findIndex(item => isNavGroup(item) && item.label === anchor)
     const at = found === -1 ? out.length : found
     const previous = out[at - 1]

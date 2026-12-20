@@ -10,21 +10,24 @@ import {
   SkeletonRows,
 } from '@rocketflare/kit-ui/components/shared'
 import { timeAgo } from '@rocketflare/kit-ui/display/format'
+import type { OrgWords } from '@rocketflare/kit-ui/display/words'
 import { useAdminUsers } from '@rocketflare/kit-ui/hooks/useAdminUsers'
+import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import { useState } from 'react'
 import { Link } from 'react-router'
 
 type Filter = NonNullable<AdminUserListQuery['filter']> | 'all'
 
-const FILTERS: { value: Filter; label: string }[] = [
+const filters = (o: OrgWords): { value: Filter; label: string }[] => [
   { value: 'all', label: 'All' },
-  { value: 'no_tenant', label: 'No organisation' },
+  { value: 'no_tenant', label: `No ${o.organisation}` },
   { value: 'global_admin', label: 'Global admins' },
   { value: 'blocked', label: 'Blocked' },
 ]
 
 export default function UserList() {
   const [q, setQ] = useState('')
+  const words = useOrgWords()
   const [filter, setFilter] = useState<Filter>('all')
   const [page, setPage] = useState(1)
   const { data, isLoading, isFetching } = useAdminUsers({
@@ -42,7 +45,7 @@ export default function UserList() {
       actions={
         <>
           <div role="tablist" className="tabs tabs-box tabs-sm">
-            {FILTERS.map(f => (
+            {filters(words).map(f => (
               <button
                 key={f.value}
                 type="button"
@@ -81,7 +84,7 @@ export default function UserList() {
             <thead>
               <tr>
                 <th>User</th>
-                <th>Organisations</th>
+                <th>{words.Organisations}</th>
                 <th>Flags</th>
                 <th>Last sign-in</th>
                 <th />

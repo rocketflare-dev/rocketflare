@@ -15,7 +15,12 @@ import {
   UserCircleIcon,
 } from '@heroicons/react/24/outline'
 import type { QuickLink } from '@rocketflare/kit-ui/components/plugins/plugin-slots'
+import { orgWords } from '@rocketflare/kit-ui/display/words'
 import { ACTIVITY_GUARD, ADMIN_GUARD, SETTINGS_GUARD } from '@rocketflare/kit-ui/navigation/kit-nav'
+import { BRAND } from '../../brand'
+
+/** The app's word for an organisation (`words` in `src/brand.ts`). */
+const WORDS = orgWords(BRAND.words)
 
 export type { QuickLink } from '@rocketflare/kit-ui/components/plugins/plugin-slots'
 
@@ -35,7 +40,7 @@ export const CORE_QUICK_LINKS: QuickLink[] = [
   {
     to: '/settings',
     label: 'Settings',
-    description: 'People, API keys, organisation',
+    description: `People, API keys, ${WORDS.organisation}`,
     icon: Cog6ToothIcon,
     guard: SETTINGS_GUARD,
   },
@@ -49,7 +54,7 @@ export const CORE_QUICK_LINKS: QuickLink[] = [
   {
     to: '/admin',
     label: 'Admin',
-    description: 'Every organisation and user',
+    description: `Every ${WORDS.organisation} and user`,
     icon: ShieldCheckIcon,
     guard: ADMIN_GUARD,
   },

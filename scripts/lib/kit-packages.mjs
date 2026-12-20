@@ -822,6 +822,7 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'display/activity-words',
   'display/domain-flows',
   'display/group-in-use',
+  'display/words',
   'navigation/notificationLink',
 
   // hooks/forms: the form and page plumbing a settings or admin page composes with.

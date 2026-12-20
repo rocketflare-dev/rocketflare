@@ -7,23 +7,31 @@
 import { PageHeader } from '@rocketflare/kit-ui/components/shared'
 import { useAdminAccessRequests } from '@rocketflare/kit-ui/hooks/useAdminAccessRequests'
 import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
+import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import { NavLink, Outlet } from 'react-router'
 
 export default function AdminLayout() {
   const { tenancyMode } = useAuth()
   const { data } = useAdminAccessRequests({ status: 'pending', pageSize: 1 })
   const pendingCount = data?.pagination.total ?? 0
+  const words = useOrgWords()
 
   const tabs = [
     { to: '/admin/access-requests', label: 'Access requests', badge: pendingCount },
-    { to: '/admin/tenants', label: tenancyMode === 'single' ? 'Organisation' : 'Organisations' },
+    {
+      to: '/admin/tenants',
+      label: tenancyMode === 'single' ? words.Organisation : words.Organisations,
+    },
     { to: '/admin/users', label: 'Users' },
     { to: '/admin/feature-flags', label: 'Feature flags' },
   ]
 
   return (
     <div className="max-w-5xl">
-      <PageHeader title="Admin" description="Across every organisation on this deployment." />
+      <PageHeader
+        title="Admin"
+        description={`Across every ${words.organisation} on this deployment.`}
+      />
       <div
         role="tablist"
         className="tabs tabs-border border-b border-[color:var(--border-default)] mb-6"

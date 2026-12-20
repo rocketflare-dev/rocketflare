@@ -11,6 +11,7 @@ import { CpuChipIcon, PlayIcon } from '@heroicons/react/24/outline'
 import type { AgentInfo, CreateAgentRunResponse } from '@rocketflare/kit-contracts/registry/agents'
 import { type FormEvent, useState } from 'react'
 import { isAgentRunsNotConfigured, useCreateAgentRun } from '../../hooks/useAgents'
+import { useOrgWords } from '../../kit-ui'
 import { EmptyState, Modal } from '../shared'
 import type { FormFor } from './forms/registry'
 import { type Issue, issuesFrom } from './issues'
@@ -74,6 +75,7 @@ function RunAgentForm({
   const create = useCreateAgentRun()
   const [draft, setDraft] = useState<unknown>(form.initial)
   const [issues, setIssues] = useState<Issue[] | undefined>()
+  const words = useOrgWords()
 
   if (isAgentRunsNotConfigured(create.error)) {
     return (
@@ -111,8 +113,8 @@ function RunAgentForm({
       />
       {agent.exclusive && (
         <p className="text-xs text-muted">
-          One at a time: if this agent is already queued or running for this organisation, you are
-          taken to that run instead.
+          One at a time: if this agent is already queued or running for this {words.organisation},
+          you are taken to that run instead.
         </p>
       )}
       {create.isPending && (

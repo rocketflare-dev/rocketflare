@@ -18,6 +18,7 @@ import {
 } from '@rocketflare/kit-ui/components/shared'
 import { formatDate } from '@rocketflare/kit-ui/display/format'
 import { useAdminAccessRequests } from '@rocketflare/kit-ui/hooks/useAdminAccessRequests'
+import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import { useState } from 'react'
 import { ApproveRequestModal, RejectRequestModal } from './ApproveRequestModal'
 
@@ -35,6 +36,7 @@ const STATUS_BADGE: Record<AccessRequestStatus, string> = {
 
 export default function AccessRequests() {
   const [status, setStatus] = useState<AccessRequestStatus>('pending')
+  const words = useOrgWords()
   const [q, setQ] = useState('')
   const [page, setPage] = useState(1)
   const { data, isLoading, isFetching } = useAdminAccessRequests({ status, q, page })
@@ -114,7 +116,7 @@ export default function AccessRequests() {
                   </td>
                   <td className="text-secondary">
                     {request.requestedTenantName ??
-                      (request.requestedTenantId ? 'a specific organisation' : '—')}
+                      (request.requestedTenantId ? `a specific ${words.organisation}` : '—')}
                   </td>
                   <td className="text-secondary whitespace-nowrap">
                     {formatDate(request.createdAt)}
