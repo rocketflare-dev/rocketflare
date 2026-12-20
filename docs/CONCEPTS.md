@@ -1436,8 +1436,10 @@ inbound email handler is still typed against Cloudflare's `ForwardableEmailMessa
   which writes the `email_outbox` row and enqueues its id (§5), never inline and never a
   hand-built `email.send` job. It enqueues at once, so a unit calls it after its own transaction
   has committed, never with the transaction's handle (the job could run before the row is
-  visible and drop it). Known gap: kit-sdk offers no way to write the row inside the cause's
-  transaction and enqueue after the commit, as the kit's own invitations do.
+  visible and drop it). For an email that must commit with its cause, the same module splits it
+  as the kit's own invitations do: `writeEmail({ ...ctx, db: tx }, …)` writes the row inside the
+  transaction and answers its ref, and `enqueueEmail(ctx, ref)` queues the job after the commit
+  (a failure between the two leaves the row `pending` until the nightly sweep expires it).
 - **Storage (D23)**: the `StorageService` seam, `platform.storage` (the `FILES` R2 binding on
   Cloudflare; §5 "The platform seam"). Keys are
   `tenants/<tenantId>/<scope>/<uuid>-<name>`. The `files` table is the immutable index and the only
