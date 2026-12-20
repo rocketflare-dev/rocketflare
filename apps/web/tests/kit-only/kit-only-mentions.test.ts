@@ -77,9 +77,11 @@ function kitOnlyLiterals(): string[] {
   return [...out]
 }
 
-/** A file under an installed plugin's directory (`…/plugins/<id>/…`), in any of its trees. */
+/** A file of an installed plugin: its package (`packages/plugin-<id>/`) or a `…/plugins/<id>/` folder. */
 function ofAddedPlugin(rel: string): boolean {
   const parts = rel.split('/')
+  if (parts[0] === 'packages' && ADDED_PLUGINS.has(parts[1]?.replace(/^plugin-/, '') ?? ''))
+    return true
   return parts.some((p, i) => p === 'plugins' && ADDED_PLUGINS.has(parts[i + 1] ?? ''))
 }
 
