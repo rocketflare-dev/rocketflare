@@ -50,6 +50,9 @@ type, without reading source: `grep -w AgentCtx docs/kit-sdk/llms.txt` gives its
   counter. A pure model call inside one is `{ replay: 'rerun' }`
 - **Index what a run made with `ctx.ingestDocument`**, inside `once`, with an `externalId`. Never build a
   `PluginContext` from the run to call `ingestDocument`: the method is bound to the run's organisation
+- **A retry finishes the steps after a saved record.** A run that dies after the insert re-enters
+  `run()`, finds its record and must still do what came after (index it, notify), never return
+  "exists" early. Test it: interrupt the run after the save, run it again, assert the later steps ran
 - **"The model failed" is not "nothing found".** Only an explicit answer means nothing found: a field in
   the forced tool's schema (`hasRecipe: false`). A provider error, an answer that fails `structured`'s
   schema, or one that fails your own check (a required field missing) throws, and the run fails. The

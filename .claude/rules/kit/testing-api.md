@@ -35,6 +35,10 @@ database rules: `.claude/rules/kit/testing.md`. The harness: `packages/kit-testk
 
 ## Traps
 
+- **An app test gets the host as `testHost`** (`@rocketflare/kit-testkit/fixtures/entry-points`): an
+  agent run is `class AgentRunWorkflow extends createAgentRunWorkflow(testHost) {}`. Never import
+  `@/kit` into a test: it reaches every unit's internals, and the unit-boundary check fails
+
 - **Scope `runCron`** with `unit` and `tenants`: unscoped, a tick runs every task for every tenant in the
   suite
 - A job that names a tenant needs that tenant to exist, or it is acknowledged without running

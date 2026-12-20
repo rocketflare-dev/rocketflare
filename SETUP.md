@@ -198,6 +198,16 @@ pnpm gate
 ```
 Verify: exits 0. Run it before every push: CI runs the same command after a secrets scan. `typecheck` regenerates `apps/web/worker-configuration.d.ts`; commit it if it changed.
 
+Other commands, from the workspace root:
+
+```bash
+pnpm gate --failed · pnpm test --failed   # only what the last full run left failing
+pnpm test --kit <folder>                  # a kit package's own tests, after editing it (the gate never runs them)
+pnpm kit:verify · pnpm kit:upgrade        # the kit files the app edited / plan a later release (/rf-upgrade)
+pnpm eval [suite]                         # real-model evals, never in the gate (/rf-evals)
+pnpm startup                              # the Worker's start-up time
+```
+
 ### 1.10 Public URL via tunnel `[ready]` (optional)
 For OAuth callbacks, emailed links or webhooks to your laptop.
 

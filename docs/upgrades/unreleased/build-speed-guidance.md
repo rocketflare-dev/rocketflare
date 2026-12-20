@@ -23,6 +23,8 @@ An agent run indexes text with `ctx.ingestDocument`, bound to its organisation, 
 - `slice.md`'s order to build in makes the hand-off to two agents a numbered step, with the fallback when there is no `Agent` tool.
 - `agents.md` and `slice.md`: a failed model read is a failed run, never "nothing found", and a page shows its own words, never `run.error`.
 - The rename describes the copy in its root `package.json` instead of keeping the kit's description.
+- The root `KIT.md` opens with "How to build": hand kit questions, setup and brand, and the server and UI halves to subagents (two started in one message after the contract), keep the contract and integration, pick each subagent's model by the work, write files with Write/Edit. The full command list moved to `SETUP.md` §1.9; `slice.md`'s order points at the method.
+- `ui.md` and `home-sections.ts`: a domain's Home card is its `homeCards`, never an entry in `home-sections.ts`. `testing-api.md`: an app test gets the host as `testHost`, never `@/kit`. `domains.md`: run the unit check right after wiring a domain. `agents.md`: a retry finishes the steps after a saved record. `slice.md`: check the record exists before a failed run says nothing was saved; "Chat that uses your records".
 - `.claude/rules/kit/domains.md` names one example file per need ("One example file per need"); the guides point there instead of at whole example folders.
 - `pnpm preflight` prints a `checkout` line: the dev port, the dev database and its compose project, and the test database.
 - `rename.mjs` prints totals instead of the per-file table and counts kit-only files by folder; `--verbose` prints everything. `pnpm examples remove` counts the edits per file; `--verbose` lists them.
@@ -30,6 +32,8 @@ An agent run indexes text with `ctx.ingestDocument`, bound to its organisation, 
 
 ## How to apply
 
+- If you rewrote `KIT.md`, take its "How to build" section into your own `CLAUDE.md` if your team builds the same way.
+- If a test imports `@/kit`, use `testHost` from `@rocketflare/kit-testkit/fixtures/entry-points`; if a domain added an entry to `apps/web/src/ui/pages/home-sections.ts`, move it to the domain's `homeCards`.
 - If your root `package.json` description still calls the app "the kit for agentic business applications", write your own.
 - Where a page shows `run.error` to a person, or an agent reports a failed model read as "nothing found", change it as `.claude/rules/kit/agents.md` says.
 - Where an agent builds a `PluginContext` from its run to call `ingestDocument`, call `ctx.ingestDocument` with the same input minus `tenantId`, still inside `ctx.once`.

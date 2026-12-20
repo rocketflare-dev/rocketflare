@@ -150,5 +150,6 @@ above. In an app a ban is a warning: new UI follows the rules, and a style the a
 
 ## The app's extension points
 
-Edit data, not the shell: `ui/nav.ts`, `pages/home-sections.ts`, `pages/home-links.ts`, and a unit's
-`header` and `homeCards`. UI tests: `.claude/rules/kit/testing.md`.
+Edit data, not the shell: `ui/nav.ts`, `pages/home-links.ts`, and a unit's `header` and `homeCards`.
+**A domain's Home card is its `homeCards`** (`defineDomainUi`), never an entry in `pages/home-sections.ts`:
+that file holds the kit's own features and may not import a unit. UI tests: `.claude/rules/kit/testing.md`.

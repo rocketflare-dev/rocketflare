@@ -2,7 +2,8 @@
 
 Contents: [The order to build in](#the-order-to-build-in) ·
 [One row per layer](#one-row-per-layer) · [Adding an agent](#adding-an-agent) ·
-[An upload an agent reads](#an-upload-an-agent-reads)
+[An upload an agent reads](#an-upload-an-agent-reads) ·
+[Chat that uses your records](#chat-that-uses-your-records)
 
 Where a domain's files live, and the five app lists that name it: `.claude/rules/kit/domains.md`, "Declaring one"; an
 example file per layer, "One example file per need" there. A plugin is a package of its own: `apps/web/src/plugins/KIT.md`
@@ -10,22 +11,19 @@ and `packages/plugin-example-feature/README.md`.
 
 ## The order to build in
 
-Each step is green before the next.
+Who does each step, and which rules each reads: the root `KIT.md`, "How to build". Each layer is green before the
+next.
 
 1. **Contract**: zod schemas for the record, its create and update bodies, and the list query
 2. **Schema**: the table, with `tenantId: tenantRef(tenants)` and `tenantIsolation('<table>')`. Then `pnpm db:generate`, read the SQL,
    `pnpm db:migrate` (`.claude/rules/kit/database.md`)
-3. **Hand the rest to two agents, started together in one message** (the `Agent` tool). One takes 4 and any
-   agent, with their API tests; the other takes 5 and 6, with their UI tests. Give each the contract file and
-   the rules it needs by path (`.claude/rules/kit/api.md`, `ui.md`, `testing.md`). You keep the five app lists,
-   merge, and run `pnpm gate`. With no `Agent` tool, do 4 to 7 yourself, in order
-4. **Route**: validated with the contract, guarded by the domain's own subject, filtered by tenant. Test that another
+3. **Route**: validated with the contract, guarded by the domain's own subject, filtered by tenant. Test that another
    organisation cannot read, list or delete the row (`.claude/rules/kit/api.md`)
-5. **Hook**: queries keyed from the domain's `queryKeys`. A service that changes a record nudges that same key, and the page
+4. **Hook**: queries keyed from the domain's `queryKeys`. A service that changes a record nudges that same key, and the page
    refreshes
-6. **Page**: from `@rocketflare/kit-ui/components/shared`, lazy-loaded, behind the same guard as its nav item
-   (`.claude/rules/kit/ui.md`)
-7. **Command**, if it needs one (`apps/cli/README.md`)
+5. **Page**: from `@rocketflare/kit-ui/components/shared`, lazy-loaded, behind the same guard as its nav item
+   (`.claude/rules/kit/ui.md`). A card on Home is the domain's `homeCards`
+6. **Command**, if it needs one (`apps/cli/README.md`)
 
 Work over 30 seconds never runs in a route: use a job, or an agent run.
 
@@ -79,7 +77,19 @@ A file goes in, an agent reads it, a record comes out and is searchable.
    `confirm` is handed the request's `ctx`: read the stored object, start the agent with `ctx.startAgentRun`, answer
    the `runId`. The page sends the file with `api.upload(target, file)` (`@rocketflare/kit-sdk/ui-kit`)
 2. **The page follows the run**: `useAgentRun(runId)` and `runOwesAnswer` (`@rocketflare/kit-sdk/ui-runs`). A failed
-   run is not "nothing found": say so in the page's own words, never `run.error` (`.claude/rules/kit/agents.md`)
+   run is not "nothing found": say so in the page's own words, never `run.error` (`.claude/rules/kit/agents.md`).
+   Before it says "nothing was saved", check whether the record exists: a run can fail after its save
 3. **The run saves, then indexes**: `ctx.ingestDocument` (`AgentCtx`, `@rocketflare/kit-sdk/ai`) inside `ctx.once`, with
    an `externalId` per record. Who reads it: `.claude/rules/kit/plugin-server.md`, "Files and knowledge"
 4. **Test the chain**: `directUpload`, then the Workflow with a scripted model (`.claude/rules/kit/testing-api.md`)
+
+## Chat that uses your records
+
+Chat answers from general knowledge unless it is told where the organisation's records are.
+
+1. **Make them findable**: a tool in the domain's `tools` that searches its table (`.claude/rules/kit/tools.md`),
+   and, for meaning rather than words, the record indexed with `ingestDocument` (step 3 above)
+2. **Tell chat**: one or two sentences in `src/app-prompts.ts` `appendix.chat`, naming the records and the tool
+   that finds them, and that it answers from them first. An appendix survives a tenant's own chat prompt
+3. **Test it** with a scripted model: assert the chat turn's request carries the tool, and the appendix text
+

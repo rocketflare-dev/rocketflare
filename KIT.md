@@ -4,37 +4,40 @@ The kit for agentic business applications: one multi-tenant app holding every pr
 agents acting on its records under each user's permissions. A **pnpm workspace**: a Hono API and React UI
 in one Cloudflare Worker (`apps/web`), a CLI (`apps/cli`), private zod contracts (`packages/shared`).
 
-## Start here
+## How to build: keep your context for the contract
 
-- **What the kit has, and its known gaps**: `docs/CONCEPTS.md`, an index with one entry per subsystem. Read
-  the entry before assuming a capability exists; it names the rule or skill that holds the detail
-- **Where the app stands and what comes next**: a new app `/rf-start`; only the setup `/rf-setup` (by hand,
-  `SETUP.md`); only the rename `/rf-adapt <slug>`. Settle nothing about the app's design before
-  `/rf-start` asks
-- **"How do I add…"**: `/rf-how-do-i`. A later kit release: `/rf-upgrade`. A plugin: `/rf-plugin`
-- **`/rf-provision` is the user's to run** (it creates paid resources and asks for tokens): asked to
-  deploy, tell them to run it. **Run `/rf-security` only when asked**, with the mode and budget agreed
-  first
+Your context is the scarce thing. Reading the guides, examples and kit source yourself fills it before the
+app's first line is written. Hand the reading to subagents (the `Agent` tool, also listed as `Task`) and
+keep the contract and the integration for yourself:
 
-## Commands (from the workspace root)
+1. **Questions about the kit** ("which slot", "what does X take", "how does Y work"): a subagent answers
+   in a few lines with `file:line`, from `docs/kit-sdk/llms.txt`, `.claude/rules/kit/` and the example
+   files (`.claude/rules/kit/domains.md`, "One example file per need"). Never read kit source yourself
+2. **Setup, rename and brand**: one subagent runs them (`/rf-setup`, `.claude/skills/rf-adapt/SKILL.md`)
+   and reports the names, ports and anything left for a person
+3. **The contract, yours**: zod schemas in `packages/shared/src/<domain>/`, tables in
+   `apps/web/src/<domain>/db/schema.ts`, `pnpm db:generate`, `pnpm db:migrate`, `pnpm typecheck` green.
+   Read `.claude/rules/kit/domains.md` and `database.md`, nothing else
+4. **Fan out: two subagents, started in one message.** The server half (routes, services, agents, tools
+   and their API tests; `api.md`, `agents.md`, `tools.md`, `testing-api.md`) and the UI half (hooks,
+   pages, nav, `homeCards` and their UI tests; `ui.md`, `nav.md`, `testing.md`)
+5. **Integrate, yours**: the five app lists (`domains.md`), the unit check at once
+   (`pnpm test config packages/kit-testkit/checks/config/units.test.ts`), then `pnpm gate`
 
-```bash
-pnpm bootstrap · pnpm preflight           # first run in one go / read-only check; its `checkout` line names this checkout's ports and databases
-pnpm dev · pnpm dev:stop · pnpm dev:status  # the app on :3000; stop it with dev:stop, never by killing a pid
-pnpm dev:db:up && pnpm db:migrate         # local Postgres, then role → migrations → grants
-pnpm db:generate · pnpm seed [--demo]     # DDL from the table files / tenant, users, key (and demo data)
-pnpm gate --changed · pnpm gate           # each step over what changed / THE gate, before a push
-pnpm gate --failed · pnpm test --failed   # only what the last full run left failing
-pnpm test api|ui|config|driver [file…]    # the inner loop, with the test database up
-pnpm test --kit <folder>                  # a kit package's own tests, after editing it
-pnpm cli <command> · pnpm web <script>    # the CLI / any apps/web script
-pnpm plugin list --available              # published plugins: look before you build one
-pnpm kit:verify · pnpm kit:upgrade        # kit files the app edited / plan a later release
-pnpm eval [suite] · pnpm startup          # real-model evals (never in the gate) / Worker start-up time
-```
+**Each brief** names the contract files, the rule files to read and only those, the example file for each
+need, and asks it to write files with Write/Edit (never shell heredocs: the rules for a path and the guard
+load only then), run its own tests, and report in under 200 words. **Pick the model by the work**: Haiku for
+a lookup, Sonnet for a half whose contract is complete, your own model for a judgement or a hard part.
 
-Wrangler lives in `apps/web`: `pnpm --filter @rocketflare/web exec wrangler …`. No credentials are needed
-locally: without an email sender, magic links are logged; without a model, chat answers 503.
+Tenant isolation is proven by each domain's API tests and the kit checks, not in a browser.
+
+## Skills and where to start
+
+What exists, and its known gaps: `docs/CONCEPTS.md`, one entry per subsystem; read it before assuming a
+capability. A new app `/rf-start` (settle nothing about its design before it asks); setup only `/rf-setup`;
+the rename `/rf-adapt <slug>`; planning a feature with a person `/rf-how-do-i`; a later release
+`/rf-upgrade`; a plugin `/rf-plugin` (`pnpm plugin list --available` before building one). **`/rf-provision`
+is the user's to run**: asked to deploy, tell them. **`/rf-security` only when asked**, mode and budget agreed.
 
 ## Where code goes
 
@@ -44,24 +47,14 @@ apps/web/src/plugins/     the plugin seam and each plugin's scaffold
 apps/web/src/api/         index.ts (middleware order, mounts), routes/, services/agents/
 apps/web/src/ui/          the React app: App.tsx, kit.ts, nav.ts, pages/, theme.css
 apps/web/src/kit.ts       the assembly: config, platform, units, roles
-apps/web/src/config.ts    the app's own typed vars (appConfig)
-apps/cli/src/             the CLI assembly and the domains' commands
-apps/evals/               eval suites, datasets and baselines (/rf-evals)
 packages/shared/src/      the app's contracts, each domain's under <domain>/
 packages/kit-*/           the kit's code; each README.md says where a new thing goes
 ```
 
-- **Domain or plugin?** A new business process is a **domain**. A **plugin** is a capability that several
-  apps or domains reuse. Both are units with the same slots and namespaces
-  (`.claude/rules/kit/domains.md`). `example-hr` and `example-sales` are the example domains
-- Reach another domain through its `public.ts` (a page: `ui/public.ts`) along a `dependsOn` edge, or by
-  its event, never through its tables
-- **Import only a kit package's public subpaths**, `@rocketflare/kit-<name>/<subpath>`: a path with
-  `/internal/` is the kit's own and may change in any release. A public name goes only after a release
-  marked it `@deprecated`, at least one minor later. Packages import only earlier ones: contracts, core,
-  ai, agents, mcp, platform-cloudflare, ui, sdk, cli, tools, testkit, evals
-- Contracts import only `zod`, siblings and type-only `@casl/ability`; `packages/shared` never imports an
-  app
+- **A new business process is a domain**; a plugin is a capability several apps or domains reuse. Reach
+  another domain through its `public.ts` along a `dependsOn` edge, or by its event, never its tables
+- **Import only a kit package's public subpaths**, never `/internal/`. Packages import only earlier ones:
+  contracts, core, ai, agents, mcp, platform-cloudflare, ui, sdk, cli, tools, testkit, evals
 
 <!-- BEGIN:kit-sdk-index -->
 `@rocketflare/kit-sdk`: the names units import and the guides name, by subpath (generated). Every export, with its lines: `grep -w <Name> docs/kit-sdk/llms.txt`
@@ -98,52 +91,49 @@ packages/kit-*/           the kit's code; each README.md says where a new thing 
 ```
 <!-- END:kit-sdk-index -->
 
+## Commands (from the workspace root)
+
+```bash
+pnpm preflight                            # read-only check; its `checkout` line names ports and databases
+pnpm dev · pnpm dev:stop                  # the app on :3000; stop it with dev:stop, never by killing a pid
+pnpm db:generate · pnpm db:migrate        # DDL from the table files / role → migrations → grants
+pnpm test api|ui|config|driver [file…]    # the inner loop · pnpm test --failed after a full run
+pnpm gate --changed · pnpm gate           # each step over what changed / THE gate, before a push
+```
+
+The rest (`pnpm seed`, `pnpm cli`, `pnpm kit:upgrade`, `pnpm eval`…): `SETUP.md`. Wrangler lives in
+`apps/web`. No credentials are needed locally: magic links are logged, and chat answers 503 without a model.
+
 ## Config
 
-Both tomls' `[vars]` follow one schema; each var is documented in its package's `src/config.ts`. Read it
-from `c.get('config')` or `loadConfig(env)`, never `c.env` or `process.env`. `APP_ENV` is the
-environment. `DATABASE_DRIVER` missing means `postgres`. `FEATURES_ENABLED` is fail-closed: an
-`environmentGated` flag not named there is off in this deployment, whatever its rollout.
-
-## Changing the kit's code
-
-`packages/kit-*` is the kit's code; everything else is the app's: edit it directly. To change kit behaviour,
-prefer a unit slot, `@rocketflare/kit-sdk`, config, the role matrix, theme tokens or the scaffold that
-calls it. When none carries the change, edit the package file:
-
-1. Run `pnpm test --kit <folder>` (the gate does not) and judge each failure: the change you meant, or a
-   bug. Never weaken the kit's test
-2. Pin the change in the app's own tests
-3. Tell the user what you changed and why. `pnpm kit:upgrade` merges later releases into the edit, and
-   writes a conflict into the file with git's markers
-
-A guard pauses the first edit to some kit files and names the seam that fits; the retry goes through. It
-refuses generated files: run the command it names.
-
-**Guidance:** this file, every `KIT.md`, `.claude/rules/kit/`, the `rf-*` skills and the kit's documents
-belong to the kit, and an upgrade replaces them. Put the app's conventions, corrections and removals in its
-own: `CLAUDE.md` (below the `@KIT.md` line), `.claude/rules/app/`, `docs/app/`. Rules load by path.
-
-An app keeps its own `CHANGELOG.md` and writes no porting note.
+Both tomls' `[vars]` follow one schema, each var documented in its package's `src/config.ts`. Read config
+through `c.get('config')` or `loadConfig(env)`, never `c.env`. `APP_ENV` is the environment;
+`DATABASE_DRIVER` missing means `postgres`; `FEATURES_ENABLED` is fail-closed.
 
 ## Non-Negotiables
 
 - **The gate**: `pnpm gate` passes before every push
-- **Tenant isolation**: every query filters by `tenantId` from the auth context, and every tenant table
-  calls `tenantIsolation()`. A plugin or a domain proves its own with a second organisation's test
+- **Tenant isolation**: every query filters by `tenantId` from the auth context; every tenant table calls
+  `tenantIsolation()`; each domain's API tests show another organisation cannot read its rows
 - **A security check lives in the service**, never only in a route
-- **Contracts first**: a zod schema, then the route's `validate()`, then the UI and CLI parse the same
-  schema. Errors are `{ error, statusCode, code?, details? }`
+- **Contracts first**: a zod schema, the route's `validate()`, the UI and CLI parse the same schema.
+  Errors are `{ error, statusCode, code?, details? }`
 - **Routes enqueue, never run**: long work is a job or an agent run, a side effect goes through `defer`,
-  and concurrency is a claim row, never a `Map`
-- **One driver seam**: only `packages/kit-core/src/db/client.ts` knows `postgres` from `neon`
-- **Two tomls, one shape**: bindings, class names, limits and crons are identical in
-  `apps/web/wrangler{,.staging}.toml`; account-scoped names differ
-- **Secrets** never go in a toml, git, a log or a response
+  concurrency is a claim row, never a `Map`
 - **No `process.env` and no Node-only API** in `apps/web/src/` or a package's `src/`
-- **A plugin composes, never redefines**: everything carries its id, it ships no migration and edits no
-  toml
-- **Docs in sync**: a behaviour change updates its doc in the same PR
-  (`.claude/rules/kit/code-quality.md`)
-- **Release = root version**: the git tag equals the root `package.json` `version`. Released history is
-  never rewritten: every copy pins a commit of it
+- **Two tomls, one shape** (`apps/web/wrangler{,.staging}.toml`); **one driver seam**
+  (`packages/kit-core/src/db/client.ts`); **secrets** never in a toml, git, a log or a response
+- **A plugin composes, never redefines**: everything carries its id, no migration, no toml edit
+- **Docs in sync** in the same change (`.claude/rules/kit/code-quality.md`). **Release = root version**,
+  and released history is never rewritten
+
+## The kit's code and its guidance
+
+`packages/kit-*` is the kit's code; everything else is the app's. Prefer a unit slot, the SDK, config, the
+role matrix or theme tokens; when none carries the change, edit the package file, run
+`pnpm test --kit <folder>` (the gate does not), pin it in the app's tests and tell the user. A guard
+pauses the first edit to some kit files and refuses generated ones.
+
+This file, every `KIT.md`, `.claude/rules/kit/`, the `rf-*` skills and the kit's documents belong to the
+kit, and an upgrade replaces them. The app's conventions go in its own: `CLAUDE.md` (below the `@KIT.md`
+line), `.claude/rules/app/`, `docs/app/`. An app keeps its own `CHANGELOG.md` and writes no porting note.

@@ -77,7 +77,8 @@ Removed the examples? They are still in git: `git show <the commit before "Remov
 
 ## The check
 
-`pnpm test config packages/kit-testkit/checks/config/units.test.ts` finds an undeclared kit import,
+**Run it right after wiring the domain into the app's lists, and again after its tests are written**, not
+first in the gate: it takes seconds. `pnpm test config packages/kit-testkit/checks/config/units.test.ts` finds an undeclared kit import,
 another unit's internals, a domain missing from `dependsOn`, an export of `public.ts` without
 `definePublic`, and a table outside its namespace. Each finding names the fix. An import between two
 of the app's own domains, or from a plugin missing from `dependsOn`, only warns; a cycle, an export without
