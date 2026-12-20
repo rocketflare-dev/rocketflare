@@ -20,6 +20,11 @@ Five steps, in this order, for someone who may never have used a terminal: detac
 - Say in one sentence what each step does to their machine, then run it and show every `✔` and `✖` line.
 - Ask with `AskUserQuestion`, one question at a time.
 
+**Nobody to ask?** When the request says the person is away (an order to build, not a conversation), this
+skill's conversation does not apply. Detach, setup and rename are one setup-and-brand ticket for a subagent,
+the request is the design (its choices go in the map's decisions, said in the report), and the build follows
+the root `KIT.md`, "How to build".
+
 **First**, in at most five lines: the five steps; that the design conversation is most of the time; that they
 can stop after any step and run `/rf-start` again to pick up.
 
@@ -73,5 +78,6 @@ Say in at most six lines: the folder, the app's name, the design (`docs/design/h
 repository and its Stage 1 issue if there is one, and that `pnpm dev` starts it.
 
 Then the one instruction that matters: **quit Claude and start it again inside the folder**, because the
-hooks and settings load only there. In that session, "build Stage 1 of docs/design" starts the work, and
-`/rf-how-do-i` plans each slice. End here.
+hooks and settings load only there. In that session, "build Stage 1 of docs/design" starts the work: the
+stage's "Done when" is the map's destination and the design's decisions its first lines (`KIT.md`, "How to
+build"); `/rf-how-do-i` plans a slice with them. End here.

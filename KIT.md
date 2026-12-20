@@ -4,30 +4,33 @@ The kit for agentic business applications: one multi-tenant app holding every pr
 agents acting on its records under each user's permissions. A **pnpm workspace**: a Hono API and React UI
 in one Cloudflare Worker (`apps/web`), a CLI (`apps/cli`), private zod contracts (`packages/shared`).
 
-## How to build: keep your context for the contract
+## How to build: chart a map, hand out the tickets
 
-Your context is the scarce thing. Reading the guides, examples and kit source yourself fills it before the
-app's first line is written. Hand the reading to subagents (the `Agent` tool, also listed as `Task`) and
-keep the contract and the integration for yourself:
+Your context is the scarce thing: reading guides, examples and kit source yourself fills it before the
+work starts. Whatever the request (a new app, a domain, a change, a bug, an upgrade), work as a loop, and
+hand each ticket to a subagent (the `Agent` tool, also listed as `Task`):
 
-1. **Questions about the kit** ("which slot", "what does X take", "how does Y work"): a subagent answers
-   in a few lines with `file:line`, from `docs/kit-sdk/llms.txt`, `.claude/rules/kit/` and the example
-   files (`.claude/rules/kit/domains.md`, "One example file per need"). Never read kit source yourself
-2. **Setup, rename and brand**: one subagent runs them (`/rf-setup`, `.claude/skills/rf-adapt/SKILL.md`)
-   and reports the names, ports and anything left for a person
-3. **The contract, yours**: zod schemas in `packages/shared/src/<domain>/`, tables in
-   `apps/web/src/<domain>/db/schema.ts`, `pnpm db:generate`, `pnpm db:migrate`, `pnpm typecheck` green.
-   Read `.claude/rules/kit/domains.md` and `database.md`, nothing else
-4. **Fan out: two subagents, started in one message.** The server half (routes, services, agents, tools
-   and their API tests; `api.md`, `agents.md`, `tools.md`, `testing-api.md`) and the UI half (hooks,
-   pages, nav, `homeCards` and their UI tests; `ui.md`, `nav.md`, `testing.md`)
-5. **Integrate, yours**: the five app lists (`domains.md`), the unit check at once
-   (`pnpm test config packages/kit-testkit/checks/config/units.test.ts`), then `pnpm gate`
+1. **Chart the map** in a scratch file outside the repository: the destination (what done looks like),
+   decisions so far, what is not yet clear, and what is out of scope. A small, clear request is a
+   one-ticket map: do it
+2. **Make tickets of what you can state precisely now**, each one subagent's work. Leave the rest as
+   "not yet clear": it becomes tickets as answers arrive, never sliced up front
+3. **Run the frontier**: start every unblocked ticket together, in one message
+4. **Record and re-chart**: one line per answer under decisions, new tickets, things ruled out of scope
+5. **Stop** when nothing is unclear or open and `pnpm gate` is green. Report the decisions you made
 
-**Each brief** names the contract files, the rule files to read and only those, the example file for each
-need, and asks it to write files with Write/Edit (never shell heredocs: the rules for a path and the guard
-load only then), run its own tests, and report in under 200 words. **Pick the model by the work**: Haiku for
-a lookup, Sonnet for a half whose contract is complete, your own model for a judgement or a hard part.
+| Ticket | Who | Reads |
+|---|---|---|
+| a question about the kit | a subagent on Haiku, answering in a few lines with `file:line` | `docs/kit-sdk/llms.txt`, the rules, the example files |
+| a decision | the person; with nobody to ask, you decide and record it | — |
+| a contract: schemas, tables, a migration | you, before the work that depends on it | `domains.md`, `database.md` |
+| build: server, UI, an agent, a fix | a subagent on Sonnet; your model for judgement | the rules its paths need |
+| setup, rename, brand | a subagent | `/rf-setup`, `.claude/skills/rf-adapt/SKILL.md` |
+| integrate and check | you | the app's lists and the unit check (`domains.md`), then `pnpm gate` |
+
+Keep for yourself the map, the contracts between tickets and the integration. Never read kit source to
+answer a question: ask it. How to write a brief, and the maps that recur:
+`.claude/skills/rf-how-do-i/build-map.md`, read when a map has more than one ticket.
 
 Tenant isolation is proven by each domain's API tests and the kit checks, not in a browser.
 
@@ -57,7 +60,7 @@ packages/kit-*/           the kit's code; each README.md says where a new thing 
   contracts, core, ai, agents, mcp, platform-cloudflare, ui, sdk, cli, tools, testkit, evals
 
 <!-- BEGIN:kit-sdk-index -->
-The names units and their tests import and the guides name, by package and subpath (generated). Every export, with its lines: `grep -w <Name> docs/kit-sdk/llms.txt docs/kit-testkit/llms.txt`
+The names units import and the guides name, by package and subpath (generated). Every export, the test kit's included, with its lines: `grep -w <Name> docs/kit-sdk/llms.txt docs/kit-testkit/llms.txt`
 
 ```
 |root: docs/kit-sdk (@rocketflare/kit-sdk)
@@ -88,27 +91,6 @@ The names units and their tests import and the guides name, by package and subpa
 |units:{extensions,lazyHandler}
 |upload-targets:{adaptPluginUploadTarget}
 |uploads:{PluginUploadTarget,recordStoredFile,storeUploadedFile}
-|root: docs/kit-testkit (@rocketflare/kit-testkit, @testkit)
-|conformance/routes/host:{once}
-|fixtures/agent-runs:{answerRun,continueRun,decideWithShapes,listReplayableRuns,liveReplayWarnings,readRun,replayRun,startRun}
-|fixtures/ai:{AiError,DecisionAnswers,DecisionRequest,FakeChatClient,FakeScript,scriptChatClient,scriptDecisions,sseResponse}
-|fixtures/auth:{createTestTenantWithUser,setTestFeature}
-|fixtures/bindings:{createExecutionContext,FakeWorkflowStepOptions,RecordingAi,TestEnv}
-|fixtures/composition:{composes}
-|fixtures/db:{safetyCheck}
-|fixtures/entry-points:{testHost}
-|fixtures/fixture-agents:{fixtureServer,fixtureShared}
-|fixtures/knowledge-facts:{searchOrganisation}
-|fixtures/platform:{testPlatform}
-|fixtures/server-plugins:{withServerPlugins}
-|fixtures/sse:{aguiRun,hangingSseResponse,sseResponse}
-|fixtures/test-app:{loadTestApp,needTestKitUi,preloadTestApp,provideTestApp,testAppKitUi}
-|fixtures/theme:{stripComments}
-|fixtures/ui:{createTestQueryClient,FetchLike,notFoundResponse,ProviderOptions,sessionPermissions,stubSessionFetch}
-|integration:{aguiFrames,aguiTypes,bearerHeader,callMcpTool,createFakeWorkflowStep,createTestApiKey,createTestEnv,createTestSession,createTestTenant,createTestUser,deliverEvents,directUpload,errorResponse,IDS,json,linkUserToTenant,makeSession,makeTenant,makeUser,paged,renderWithProviders,request,requestBody,roleThatCan,roleThatCannot,roleWhere,RouteTable,runAgent,runCron,scriptPlatformChat,sessionCookieHeader,setupTestDatabase,stubFetch,stubs,testKitUi,uniqueId,waitOnExecutionContext,withAppRoleMatrix,withKitDefaultRoles,withRoleMatrix}
-|setup/latency:{BASE_ASYNC_UTIL_TIMEOUT_MS,latencyFactor,scanTimeout}
-|setup/network-guard:{installNetworkGuard,OutboundNetworkError}
-|unit:{buildAgentTools,expectOwnContributions,makeAgentToolContext,makeCronCtx,makeJobCtx,makeRequestCtx,makeToolCtx,testContracts}
 ```
 <!-- END:kit-sdk-index -->
 

@@ -27,6 +27,7 @@ the steps in order; how you interview is your judgement.
 | a nav count, a menu link, a header, a scoped search | other-questions.md, "A small seam" |
 | running, pinning, waiving or writing a test | other-questions.md, "A test" |
 | letting Claude or ChatGPT use the app | `/rf-mcp` |
+| how to split the work between agents | [build-map.md](build-map.md) |
 
 ## 0. First question: does a plugin already do this?
 

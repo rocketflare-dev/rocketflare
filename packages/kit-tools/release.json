@@ -1558,7 +1558,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.12.0",
-      "digest": "0a939883ca20e7fa704f5adda428629500593bff11573832f35f629ff3c1aac3",
+      "digest": "c02b171f451f4ed1ff592165cc382d6337b21408e968859917002114572adb28",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1742,7 +1742,7 @@
         "src/plugins/plugin-surface.d.mts": "516b708959a345ea0b08e13e1cf72d0aaf8d085865b255d80409ae56df8f8545",
         "src/plugins/plugin-surface.mjs": "1da502fdeb2d5cf0e2e6f6609ac76ee35be30e6701039b3271ce1698b3fc2c50",
         "src/plugins/reference/sdk-reference.d.mts": "c95a17d965335e4c4d8b419b09e58c80d4fae982916d2032f352be98618d308f",
-        "src/plugins/reference/sdk-reference.mjs": "25b4fd0fa4ff48c5410f437c95a58a8cbafe158c6856737174a7bb05a0c3e5d3",
+        "src/plugins/reference/sdk-reference.mjs": "d3ab1ec15c23a5d5cf898cfe9b883f4085fbff538e43bfe90eb0870d63bdf8f5",
         "src/plugins/thin-rules.mjs": "83aa4abf9e2cc5110be7cad035dc150f65f751f955992255be18101b2dddbe38",
         "src/provision/app-secrets.d.mts": "1a913f93bce733e388c4b2e8f27028054d3f8bd9e88357178e6bacf653bba342",
         "src/provision/app-secrets.mjs": "64ce3ac45fde204c842eda09019091c72ae66333ac5f5d9f0015c4f129fc8cc9",

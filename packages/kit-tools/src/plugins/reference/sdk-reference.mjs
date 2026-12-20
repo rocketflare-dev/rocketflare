@@ -63,6 +63,8 @@ export const REFERENCE_PACKAGES = Object.freeze([
     pluginSources: 'tests',
     tests: true,
     alias: '@testkit',
+    // Found by grep, not listed in KIT.md: a builder reaches for test names far less than the SDK's.
+    inBlock: false,
     guidesNamingIt: true,
     onceEach: true,
   }),
@@ -122,6 +124,7 @@ export function referenceOutputs(
       outDir: b.config.outDir,
       alias: b.config.alias,
       onceEach: b.config.onceEach,
+      listed: b.config.inBlock !== false,
       entries: b.entries,
       chosen: chosenNames(root, b.pkgName, b.config, b.entries),
     }))
@@ -330,7 +333,8 @@ export function withIndexBlock(kitMd, sections) {
   const end = kitMd.indexOf(INDEX_END)
   if (begin === -1 || end < begin) return null
   const body = []
-  for (const { pkgName, outDir, alias, onceEach, entries, chosen } of sections) {
+  for (const { pkgName, outDir, alias, onceEach, listed = true, entries, chosen } of sections) {
+    if (!listed) continue
     const isChosen = e => chosen.has(`${e.page.replace(/-\d+$/, '')}\0${e.name}`)
     // With `onceEach`, the page that lists each declaration: the last that chose it.
     const lastPage = new Map()
@@ -351,7 +355,7 @@ export function withIndexBlock(kitMd, sections) {
   const indexes = sections.map(s => `${s.outDir}/llms.txt`).join(' ')
   const block = [
     INDEX_BEGIN,
-    `The names units and their tests import and the guides name, by package and subpath (generated). Every export, with its lines: \`grep -w <Name> ${indexes}\``,
+    `The names units import and the guides name, by package and subpath (generated). Every export, the test kit's included, with its lines: \`grep -w <Name> ${indexes}\``,
     '',
     '```',
     ...body,
