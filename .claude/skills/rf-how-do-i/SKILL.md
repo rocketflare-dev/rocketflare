@@ -83,8 +83,8 @@ plugin fill the slot column; the scaffold column is for what belongs to neither.
 
 The order: contract, schema, route (with its service), hook, page. Each layer is green before the next:
 `pnpm typecheck`, then its test. For each, name **the file in this repository to copy**: find the closest
-feature (`apps/web/src/example-hr/`, `apps/web/src/example-sales/`, or the app's own) instead of inventing
-a shape.
+feature (one file per need: `.claude/rules/kit/domains.md`, "One example file per need"; or the app's
+own) instead of inventing a shape.
 
 **Done when** every layer has a destination path and an existing file to model it on.
 

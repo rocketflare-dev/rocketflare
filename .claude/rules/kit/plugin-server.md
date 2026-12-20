@@ -15,7 +15,7 @@ paths:
 # A unit's server slots (a domain's or a plugin's)
 
 A domain (`defineDomain`) and a plugin (`ServerPlugin`) have the same slots and the same rules. Signatures:
-`docs/plugin-api.md`. Examples: `apps/web/src/example-hr/`, and `packages/plugin-example-feature/` with
+`docs/plugin-api.md`. Examples: a domain's file per need in `.claude/rules/kit/domains.md`, and `packages/plugin-example-feature/` with
 `apps/web/src/plugins/example-feature/`. Declaring a domain, and reaching another unit:
 `.claude/rules/kit/domains.md`. A plugin's barrels, boundaries and namespacing: `apps/web/src/plugins/KIT.md`.
 Writing an agent: `.claude/rules/kit/agents.md`.

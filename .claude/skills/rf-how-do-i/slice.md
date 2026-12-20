@@ -4,10 +4,9 @@ Contents: [The order to build in](#the-order-to-build-in) ·
 [One row per layer](#one-row-per-layer) · [Adding an agent](#adding-an-agent) ·
 [An upload an agent reads](#an-upload-an-agent-reads)
 
-Where a domain's files live, and the five app lists that name it: `.claude/rules/kit/domains.md`, "Declaring one". Copy
-`apps/web/src/example-sales/`, the fuller example. A plugin is a package of its own: `apps/web/src/plugins/KIT.md` and
-`packages/plugin-example-feature/README.md`. Removed the examples? They are still in git:
-`git show <the commit before "Remove the kit's examples">:apps/web/src/example-sales/<file>`.
+Where a domain's files live, and the five app lists that name it: `.claude/rules/kit/domains.md`, "Declaring one"; an
+example file per layer, "One example file per need" there. A plugin is a package of its own: `apps/web/src/plugins/KIT.md`
+and `packages/plugin-example-feature/README.md`.
 
 ## The order to build in
 

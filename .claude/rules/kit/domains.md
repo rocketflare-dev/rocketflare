@@ -12,8 +12,29 @@ paths:
 # App domains
 
 A domain holds this app's own concepts and logic. Its slots are a plugin's:
-`.claude/rules/kit/plugin-server.md`, `.claude/rules/kit/plugin-ui.md`. Worked examples:
-`apps/web/src/example-hr/`, `apps/web/src/example-sales/`.
+`.claude/rules/kit/plugin-server.md`, `.claude/rules/kit/plugin-ui.md`.
+
+## One example file per need
+
+Read the file you need, never the whole folder. `example-hr` is the small one.
+
+| Need | File |
+|---|---|
+| the declaration | `apps/web/src/example-hr/index.ts` |
+| contracts | `packages/shared/src/example-hr/index.ts` |
+| table | `apps/web/src/example-hr/db/schema.ts` |
+| service, tenant-scoped | `apps/web/src/example-hr/server/leave.ts` |
+| routes | `apps/web/src/example-hr/server/routes.ts` |
+| tool for chat and MCP | `apps/web/src/example-hr/server/tools.ts` |
+| seed | `apps/web/src/example-hr/server/seed.ts` |
+| UI half, nav, query keys | `apps/web/src/example-hr/ui/index.ts`, `ui/query-keys.ts` |
+| page with its queries | `apps/web/src/example-hr/ui/pages/LeavePage.tsx` |
+| agent, one forced tool call | `apps/web/src/api/services/agents/examples/summarize-text.ts` |
+| agent started on a record | `apps/web/src/example-sales/server/qualify-agent.ts` |
+| API test | `apps/web/tests/example-hr/api/example-hr.test.ts` |
+| UI test | `apps/web/tests/example-hr/ui/leave-nav.test.tsx` |
+
+Removed the examples? They are still in git: `git show <the commit before "Remove the kit's examples">:<path>`.
 
 ## Declaring one
 
