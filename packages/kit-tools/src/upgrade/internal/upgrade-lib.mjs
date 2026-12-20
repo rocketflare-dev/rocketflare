@@ -7,7 +7,7 @@
  * `upgrade-lib.d.mts` beside this file is the hand-written type surface (no `allowJs`).
  *
  * The problem this solves: an adopted copy of the kit has been renamed (`packages/kit-tools/bin/rename.mjs`
- * rewrote `@rocketflare/` to `@myapp/` in every file) and pruned (`docs/ADAPTING.md` §2 told the
+ * rewrote `@rocketflare/` to `@myapp/` in every file) and pruned (`.claude/skills/rf-adapt/adapting.md` §2 told the
  * adopter to delete the example agents, cubes and CLI commands). A raw kit diff therefore matches
  * nothing and, worse, would recreate what they deleted. So before anything is applied:
  *
@@ -547,8 +547,8 @@ export function classifyPath(relPath, ctx) {
   }
   // A file the RENAME refuses to touch is untranslated in this tree, so its body must stay in the
   // kit's names here too — translating it would guarantee a conflict against its own context. The
-  // release notes under `docs/upgrades/` are the case that matters: an app accumulates them as a
-  // record of what it has absorbed, still describing the kit.
+  // release notes under `docs/upgrades/` are the case that matters: an app from 1.12 or earlier holds
+  // them verbatim, still describing the kit.
   const translate = !isExcluded(relPath)
   // Agent guidance has one owner per file (`guidance`, the TARGET release's lists; docs/CONCEPTS.md
   // §13). The app's is never written once it exists; the kit's is replaced whole, never patched
@@ -720,9 +720,8 @@ export const NOTES_SUBDIR = 'notes'
 
 /**
  * The path, relative to the repo root, where a plan run puts a release note — the one a copy can
- * read. The note's own path (`docs/upgrades/X.Y.Z.md`) is the KIT's: in a copy, a note newer than
- * the copy does not exist there until `--apply` writes it, so an agent that reads the report
- * before applying got "file does not exist" for every note in range.
+ * read. The note's own path (`docs/upgrades/X.Y.Z.md`) is the KIT's: a copy has no such file, so an
+ * agent that followed it from the report would find nothing.
  */
 export function notePath(workDir, noteFile) {
   const base = noteFile.split('/').pop()

@@ -31,7 +31,7 @@
  *   fills its own or one of a unit it `dependsOn`; a plugin never fills a domain's;
  * - a kit-internal module (a path with `internal/` in a `packages/kit-*` package) imported by the
  *   app's own code, a domain or a plugin: a `warn`, since an upgrade may change or remove it
- *   without notice (`docs/KIT-API.md` §1); the kit's own white-box tests are not read;
+ *   without notice (`docs/CONCEPTS.md` §21); the kit's own white-box tests are not read;
  * - inside a plugin that declares a scaffold assembly (`scaffold.assembly` in its manifest): an
  *   engine file importing a scaffold file of the same plugin — a `fail`. The assembly files are
  *   the one place allowed to import both halves; the scaffold's other files reach the engine
@@ -1076,7 +1076,7 @@ export function kitInternalFindings(repoRoot, units) {
           line: imported.line,
           problem: `imports '${imported.specifier}', a kit-internal module: an upgrade may change or remove it without notice`,
           fix:
-            'import a public entry instead (docs/KIT-API.md, docs/plugin-api.md for a plugin); ' +
+            'import a public entry instead (docs/CONCEPTS.md §21, docs/plugin-api.md for a plugin); ' +
             'if none carries what you need, copy the helper into your own code, or ask for the ' +
             'module to be made public',
         })

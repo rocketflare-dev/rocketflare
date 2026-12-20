@@ -261,7 +261,7 @@ export const CLASS_IDS = Object.freeze(buildReplacements(deriveNames('x')).map(c
 /**
  * A block of text the pass never rewrites: everything from a `<!-- rename:off -->` line to the next
  * `<!-- rename:on -->` (or the end of the file), the markers included. For a document that talks
- * about the kit in the kit's own names, such as `docs/ADAPTING.md` §0–§1 (the copy and the rename
+ * about the kit in the kit's own names, such as `.claude/skills/rf-adapt/adapting.md` §0–§1 (the copy and the rename
  * themselves), beside parts that describe the app and do move (#146). The markers stay, so the
  * kit's file renders the same way at every upgrade.
  */
@@ -414,9 +414,9 @@ export const EXCLUDED_PATHS = Object.freeze([
 ])
 
 /**
- * Excluded whole directories, matched by prefix. `docs/upgrades/` holds the kit's release notes —
- * an app accumulates them verbatim as a record of what it has absorbed, so they keep talking about
- * the kit's names. `.claude/skills/rf-upgrade/` drives the tool and names its files literally.
+ * Excluded whole directories, matched by prefix. `docs/upgrades/` holds the kit's release notes:
+ * kit-only, so no copy has them, but an app from 1.12 or earlier holds them verbatim, and
+ * `kit:upgrade` recognises an untouched one (and deletes it) only while they are left untranslated. `.claude/skills/rf-upgrade/` drives the tool and names its files literally.
  * `apps/web/tests/kit-only/` is the kit's OWN tests (`kitOnly` in `packages/kit-tools/kit.json`): they assert
  * on the kit's token strings, and `packages/kit-tools/bin/rename.mjs` deletes them before the pass anyway.
  * `docs/design/` is the app's own design, written by `/rf-design` before the rename in the app's
@@ -616,7 +616,7 @@ export const APP_START_VERSION = '0.1.0'
 export const APP_CHANGELOG = `# Changelog
 
 Releases of this app. The kit releases it has absorbed are recorded in \`.rocketflare.json\`
-(\`kit\`, \`history\`) and described in \`docs/upgrades/\`.
+(\`kit\`, \`history\`); the kit's repository describes each one in its own \`CHANGELOG.md\`.
 
 ## Unreleased
 `

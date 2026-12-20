@@ -90,7 +90,7 @@
       "!apps/web/worker-configuration.d.ts",
       "!packages/kit-testkit/kit-app/web/worker-configuration.d.ts",
       "!packages/kit-platform-cloudflare/worker-runtime.d.ts",
-      "!docs/plugin-surface.json",
+      "!packages/kit-tools/plugin-surface.json",
       "!packages/kit-tools/ledger",
       "!packages/kit-tools/api.json",
       "!**/dist"

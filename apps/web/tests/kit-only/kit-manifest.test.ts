@@ -131,18 +131,21 @@ describe('the kit-only list in the kit', () => {
     }
   })
 
-  it('keeps the pending porting notes out of every copy — fragments as well as unreleased.md', () => {
-    // A copy reads only released `X.Y.Z.md` notes: the rename deletes what `kitOnly` names and
-    // `kit:upgrade` never ports it, so a fragment written in the kit can never land in an app.
-    for (const pending of ['docs/upgrades/unreleased.md', 'docs/upgrades/unreleased/x-y.md']) {
-      expect(matchesAny(pending, kitOnlyGlobs(lists)), pending).toBe(true)
+  it('keeps every porting note out of a copy: released, pending and the README', () => {
+    // `kit:upgrade` reads the notes from the release it fetched, never from the app, so the rename
+    // deletes them and an upgrade never ports one.
+    for (const note of [
+      'docs/upgrades/1.12.0.md',
+      'docs/upgrades/README.md',
+      'docs/upgrades/unreleased.md',
+      'docs/upgrades/unreleased/x-y.md',
+    ]) {
+      expect(matchesAny(note, kitOnlyGlobs(lists)), note).toBe(true)
       expect(
-        classifyPath(pending, { manifest, change: 'added' }).class,
-        `${pending} is never ported`
+        classifyPath(note, { manifest, change: 'added' }).class,
+        `${note} is never ported`
       ).toBe('skipped-kit-only')
     }
-    // Released notes are not caught by it.
-    expect(matchesAny('docs/upgrades/0.46.0.md', kitOnlyGlobs(lists))).toBe(false)
   })
 
   it('declares the kit-only floor, so a copy made today inherits the whole list', () => {

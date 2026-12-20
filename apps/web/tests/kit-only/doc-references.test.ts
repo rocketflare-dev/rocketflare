@@ -72,10 +72,6 @@ const SKIPPED: { test: (f: string) => boolean; why: string }[] = [
   { test: f => f.startsWith('docs/upgrades/'), why: 'porting notes: each describes its release' },
   { test: f => f === 'CHANGELOG.md', why: 'the release index: one line per past release' },
   {
-    test: f => f.startsWith('docs/research/'),
-    why: 'dated research: each review describes the tree on the day it was written',
-  },
-  {
     test: f => f.startsWith('.claude/skills/rf-security/upstream/'),
     why: 'vendored text: it names paths of the repository it came from',
   },

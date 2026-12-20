@@ -255,7 +255,7 @@ function cmdInit(args) {
   const repoDir = path.resolve(args.repo ?? REPO)
   if (!exists(path.join(repoDir, 'docs/THREAT-MODEL.md'))) {
     throw new Error(
-      'the audit needs docs/THREAT-MODEL.md: restore the kit\'s copy or write your own first (docs/SECURITY-AUDIT.md)'
+      'the audit needs docs/THREAT-MODEL.md: restore the kit\'s copy or write your own first (.claude/skills/rf-security/guide.md)'
     )
   }
   const repoName = args.name ?? path.basename(git(repoDir, 'rev-parse', '--show-toplevel'))

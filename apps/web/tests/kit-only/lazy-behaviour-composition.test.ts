@@ -1,6 +1,5 @@
 /**
- * The kit's lazy behaviour, composed as the app composes it (docs/plans/worker-startup.md §2.4,
- * "Behaviour"): importing the app's units and deriving every table the kit reads from them loads
+ * The kit's lazy behaviour, composed as the app composes it (docs/CONCEPTS.md §10, "Worker startup"): importing the app's units and deriving every table the kit reads from them loads
  * none of the modules a lazy slot names — the example plugin's ping job (`lazyHandler`), the
  * knowledge unit's fact extractor (`lazyHandler`) and `example-sales`'s tools (`import()` inside
  * `tools(ctx)`) — and each loads on its first call. Kit-only: it names the kit's own makeup.

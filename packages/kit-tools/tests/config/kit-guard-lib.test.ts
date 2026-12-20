@@ -267,7 +267,7 @@ describe('PreToolUse: scaffold and generated files', () => {
     expect(classifyGuardPath('apps/web/src/api/routes/billing.ts').tier).toBe('open')
     const { decision } = pre(kitRoute)
     expect(decision?.reason ?? '').toContain('ServerPlugin.mounts')
-    expect(decision?.reason ?? '').toContain('docs/ADAPTING.md §3')
+    expect(decision?.reason ?? '').toContain('.claude/skills/rf-how-do-i/slice.md')
   })
 
   it('tells the session the packages may be edited, merged on upgrade, and how to run their tests', () => {

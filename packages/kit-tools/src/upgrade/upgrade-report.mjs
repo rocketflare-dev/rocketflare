@@ -11,6 +11,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { formatJson } from '../repository/json-format.mjs'
 import { repoPathProblem } from '../repository/repo-paths.mjs'
+import { fetchedPath } from './release-tree.mjs'
 
 /** Undo for an upgrade that wrote files: git alone, since the tree was clean when it began. */
 export const UNDO = 'git checkout -- . && git clean -fd'
@@ -201,7 +202,7 @@ const numberedStep = (text, i) => {
  * only to take what the upgrade took, counted and left out. A note read without steps (a plan
  * from an older upgrader) is shown as written.
  */
-export function howToApplyLines(note) {
+export function howToApplyLines(note, at = note.path) {
   if (!Array.isArray(note.steps)) return note.howToApply ? [note.howToApply, ''] : []
   const todo = note.steps.filter(s => s.state === 'todo')
   const done = note.steps.filter(s => s.state === 'done')
@@ -231,7 +232,7 @@ export function howToApplyLines(note) {
   }
   if (none.length) {
     out.push(
-      `Left out: ${none.length} step${none.length === 1 ? '' : 's'} asking for nothing, or only to take what this upgrade took (${code(note.path)} has them all).`,
+      `Left out: ${none.length} step${none.length === 1 ? '' : 's'} asking for nothing, or only to take what this upgrade took (${code(at)} has them all).`,
       ''
     )
   }
@@ -587,10 +588,10 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
       out.push(
         `### ${n.version}${n.breaking ? ' (breaking)' : ''}`,
         '',
-        `From ${code(n.path)} in the release.`,
+        `From ${code(fetchedPath(plan.to, n.path))}.`,
         ''
       )
-      out.push(...howToApplyLines(n))
+      out.push(...howToApplyLines(n, fetchedPath(plan.to, n.path)))
       if (n.conflicts) out.push('Conflicts to expect:', '', n.conflicts, '')
     }
   }

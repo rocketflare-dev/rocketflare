@@ -17,14 +17,8 @@
       ".claude/skills/rf-*/**",
       "SETUP.md",
       "docs/CONCEPTS.md",
-      "docs/CONNECTORS.md",
       "docs/DEPLOY.md",
-      "docs/DEPLOYER.md",
-      "docs/EVALS.md",
-      "docs/NEON-DRIVER.md",
-      "docs/RLS.md",
-      "docs/ROLES.md",
-      "docs/SECURITY-AUDIT.md"
+      "docs/RLS.md"
     ],
     "app": ["CLAUDE.md", "**/CLAUDE.md", ".claude/rules/app/**", "docs/app/**"]
   },
@@ -669,7 +663,7 @@
       "kind": "optional-feature",
       "label": "Developer-run eval suites (apps/evals, pnpm eval, the rf-evals skill)",
       "anchor": "apps/evals/vitest.config.ts",
-      "paths": ["apps/evals/**", ".claude/skills/rf-evals/**", "docs/EVALS.md"],
+      "paths": ["apps/evals/**", ".claude/skills/rf-evals/**"],
       "registries": ["package.json#eval", "pnpm-workspace.yaml"]
     },
     {
@@ -700,7 +694,6 @@
     "apps/web/tests/kit-only/**",
     "docs/plans/**",
     "apps/evals/datasets/kit-only/**",
-    "docs/research/**",
     ".github/workflows/kit.yml",
     ".github/workflows/plugin-ci.yml",
     ".github/workflows/plugin-matrix.yml",
@@ -789,9 +782,9 @@
     "scripts/install.sh",
     "CONTRIBUTING.md",
     ".claude/rules/kit-maintainer.md",
+    ".claude/rules/kit-guidance.md",
     "CODE_OF_CONDUCT.md",
-    "docs/upgrades/unreleased.md",
-    "docs/upgrades/unreleased/**",
+    "docs/upgrades/**",
     "scripts/upgrade.mjs",
     "scripts/lib/replant.mjs",
     "scripts/lib/replant.d.mts",

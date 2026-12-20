@@ -1,6 +1,6 @@
 /**
  * The kit's plugin surface, MEASURED from the declared entries' source: what
- * `packages/kit-tools/bin/plugin-api-doc.mjs` writes to `docs/plugin-surface.json`, and what `readLedger` in
+ * `packages/kit-tools/bin/plugin-api-doc.mjs` writes to `packages/kit-tools/plugin-surface.json`, and what `readLedger` in
  * `surface.mjs` reads back.
  *
  * Kept apart from `surface.mjs` because that module is vendored into plugin repositories and must

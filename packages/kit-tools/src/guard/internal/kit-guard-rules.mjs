@@ -48,7 +48,7 @@ export const GUARD_RULES = [
   {
     id: 'plugin-api-doc',
     tier: 'generated',
-    paths: ['docs/plugin-api.md', 'docs/plugin-surface.json'],
+    paths: ['docs/plugin-api.md', 'packages/kit-tools/plugin-surface.json'],
     why: 'Generated from the source of the declared plugin entries.',
     regenerate: 'node packages/kit-tools/bin/plugin-api-doc.mjs',
   },
@@ -174,14 +174,8 @@ export const GUARD_RULES = [
       '.claude/skills/rf-*/**',
       'SETUP.md',
       'docs/CONCEPTS.md',
-      'docs/CONNECTORS.md',
       'docs/DEPLOY.md',
-      'docs/DEPLOYER.md',
-      'docs/EVALS.md',
-      'docs/NEON-DRIVER.md',
       'docs/RLS.md',
-      'docs/ROLES.md',
-      'docs/SECURITY-AUDIT.md',
     ],
     why: "The kit's guidance: `kit:upgrade` replaces it whole, so text added here is moved out on the next upgrade.",
     instead:
@@ -201,7 +195,7 @@ export const GUARD_RULES = [
     paths: ['apps/web/src/api/index.ts'],
     why: 'The middleware order and the mount table every request passes through.',
     instead:
-      "A route: `ServerPlugin.mounts` (`[prefix, router, middleware?]`, behind the session) or `ServerPlugin.publicMounts` (no session, with `rateLimit` / `bodyLimitBytes`); an exact path below `/api` another party fixes (a vendor's webhook URL): the unit's `outsideMounts`, with a `reason`, never a hand-mounted router here; a prefix outside `/api`: `apiPrefixes`; a whole public host: `publicSites`. An app's own core route is `api/routes/<feature>.ts` plus one mount line here (docs/ADAPTING.md §3): that one line is the edit.",
+      "A route: `ServerPlugin.mounts` (`[prefix, router, middleware?]`, behind the session) or `ServerPlugin.publicMounts` (no session, with `rateLimit` / `bodyLimitBytes`); an exact path below `/api` another party fixes (a vendor's webhook URL): the unit's `outsideMounts`, with a `reason`, never a hand-mounted router here; a prefix outside `/api`: `apiPrefixes`; a whole public host: `publicSites`. An app's own core route is `api/routes/<feature>.ts` plus one mount line here (.claude/skills/rf-how-do-i/slice.md): that one line is the edit.",
   },
   {
     id: 'auth-routes',
@@ -258,7 +252,7 @@ export const GUARD_RULES = [
     ],
     why: 'A route the kit ships; a later kit release changes it in place.',
     instead:
-      "A new route: a plugin's `ServerPlugin.mounts` (`[prefix, router, middleware?]`), or an app's own `api/routes/<feature>.ts` plus one mount line in `api/index.ts` (docs/ADAPTING.md §3). Extra behaviour on a kit route usually belongs in a service, a tool (`ServerPlugin.tools`) or a hook (`ServerPlugin.hooks`) rather than in the route file.",
+      "A new route: a plugin's `ServerPlugin.mounts` (`[prefix, router, middleware?]`), or an app's own `api/routes/<feature>.ts` plus one mount line in `api/index.ts` (.claude/skills/rf-how-do-i/slice.md). Extra behaviour on a kit route usually belongs in a service, a tool (`ServerPlugin.tools`) or a hook (`ServerPlugin.hooks`) rather than in the route file.",
   },
 ]
 
@@ -292,7 +286,7 @@ export const SEAM_ADVICE = [
     id: 'permissions',
     paths: ['packages/kit-core/src/permissions/**'],
     instead:
-      'A new noun: `SharedPlugin.subjects` + `ServerPlugin.grants` (per role), a domain has the same slots. What a role may do: `withCells` in `apps/web/src/kit.ts` (docs/ROLES.md).',
+      'A new noun: `SharedPlugin.subjects` + `ServerPlugin.grants` (per role), a domain has the same slots. What a role may do: `withCells` in `apps/web/src/kit.ts` (.claude/skills/rf-how-do-i/roles.md).',
   },
   {
     id: 'observability',

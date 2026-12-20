@@ -154,6 +154,7 @@ describe.skipIf(!HAS_OLD_RELEASE)('replant carry (needs the 0.51.4 tag in this c
       'carry:brand:beyond:devAccounts',
       'carry:brand:name-sources',
       'carry:ci:.github/workflows/ci.yml',
+      'carry:ci:.github/workflows/evals.yml',
       'carry:provenance:edit:apps/web/src/api/utils/core/mailbox.ts',
     ])
     // The copy: its checkout and its refs as they were.

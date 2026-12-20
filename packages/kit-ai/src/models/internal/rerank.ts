@@ -41,7 +41,7 @@ export const RERANK_CANDIDATES = 20
 /**
  * How long a search waits for the reranker before answering in fused order. A cross-encoder over
  * 50 passages is ~100 ms on Workers AI and a few hundred ms to ~1 s over HTTP (measured on the
- * fixture: `docs/EVALS.md`); past this the reader gets the unreranked list rather than a stall.
+ * fixture: `.claude/skills/rf-evals/reference.md`); past this the reader gets the unreranked list rather than a stall.
  */
 export const RERANK_TIMEOUT_MS = 3000
 /** Characters of each candidate sent to the reranker — a chunk is ~3 200; titles ride in front. */

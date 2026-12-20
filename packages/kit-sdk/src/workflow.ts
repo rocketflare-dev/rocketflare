@@ -27,7 +27,7 @@
  * object (`{ id, status }`) — a row with a `Date` on it comes back as a string. It is also stored
  * by the platform outside the database's region: a step returns ids and statuses, and the content
  * it read or produced (a model's answer, an error's text, a person's data) goes to a row the next
- * step reads (`.claude/rules/kit/cloudflare.md`, "Queues and Workflows hold ids").
+ * step reads (`.claude/rules/kit/cloudflare.md`, "Queues, Workflows and Durable Objects").
  *
  * This file is the neutral half: `workflowCtxOn(step, invocation)` over the platform's `Step`
  * (`src/platform/types.ts`), with the invocation's config, platform and database opener handed

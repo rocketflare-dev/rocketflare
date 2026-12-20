@@ -1,29 +1,18 @@
 # @rocketflare/kit-tools
 
-The tooling a copy of the kit runs: one command per pnpm script in `bin/`, and the libraries those
-commands share in `src/`. The gate and the test run, the bootstrap and the rename, the edit guard
-the agent hooks call, installing and checking plugins, the database migrator and roles, the
-provisioning of a deployment, the seed, the design tools and the local dev stack.
+The tooling an app runs: one command per pnpm script in `bin/`, and the libraries they share in `src/`.
 
-**Not here:** the app's own entries, which hand kit-tools what only the app knows (its database
-over its whole schema, its units, its brand): `apps/web/scripts/seed.ts`,
-`apps/web/scripts/agent-replay.ts`, `apps/web/scripts/tool-egress.ts`. The kit repository's own
-maintainer tooling (the release cutter, the ledger, the boundary check, the codemod, the nudges)
-stays in the kit repository and never reaches a copy. So does the 0.x refuser, the script a 0.x
-copy's `kit:upgrade` hands its run to, read from the release it fetched. A 1.x copy's
-`kit:upgrade` is `bin/upgrade.mjs`, here.
+**Not here:** the app's own script entries (`apps/web/scripts/`), which hand these libraries what only the app
+knows. What each command does for a person: root `KIT.md`, "Commands".
 
 ## Where it sits
 
 Imports: `@rocketflare/kit-agents`, `@rocketflare/kit-ai`, `@rocketflare/kit-contracts`,
 `@rocketflare/kit-core`, `@rocketflare/kit-sdk`.
 
-Imported by: `@rocketflare/kit-testkit` (the test database per checkout, the plugin surface, the
-source roots). The app imports it from its script entries, its tests and its eval setup.
+It runs in Node only, so it may read files and spawn processes.
 
-kit-tools runs in Node only: no Worker or browser bundle reaches it, so it may read the file
-system, spawn processes and import `postgres`. The scans that hold shipped code to the Worker's
-rules (Node APIs, the driver seam, theme and class names) leave it out by name.
+A `.mjs` module carries its types beside it in a `.d.mts`: change both.
 
 ## Folders
 
@@ -38,384 +27,156 @@ rules (Node APIs, the driver seam, theme and class names) leave it out by name.
 | `gate/` | the gate and the test run: its steps, what a change reaches, Biome, the test database per checkout |
 | `guard/` | the edit guard the agent hooks run: its tiers (generated, package, open, steer), rules and the seam advice the package note gives |
 | `plugins/` | installing, checking, converting and removing units: the plugin library and its checks (shape, order, surface, dev wiring), turning a tree plugin into a package, the rules a unit’s source keeps (boundaries, binding reads, thin routes and pages), and the examples |
-| `plugins/package/` | a plugin that is a package (a `plugin-<id>` folder under packages/): its release fetched and checked, the plans for add, upgrade and remove, and its export and check |
 | `provision/` | creating what a deployment needs: Cloudflare resources and DNS, Neon, Resend, R2 uploads, tokens and secrets, the toml patches |
 | `repository/` | reading and writing the checkout: the manifest, where kit files and sources are, what a module exports, the module specifiers in a source and their rewriting, git, a path that came from elsewhere, the small JSON, TOML and YAML readers |
 | `seed/` | the seed library the app’s `apps/web/scripts/seed.ts` hands its database and units to: demo data, features, run events |
 | `setup/` | a new checkout: the bootstrap’s steps, its prerequisites, the rename, the local dev port, the Workers AI switch and the Vite plugin options the Worker runs under |
 | `upgrade/` | the update check, the release manifest and `kit:verify`, the retired lock read once, the unified diffs the reports write, `kit:upgrade` (a release fetched and checked, the plan, the run, the report and the rules for the files that run code), the upgrade library the other commands share (release notes, globs, the rename’s kit-only stripping) and the guidance split |
 
-The commands sit beside `src/`, in `bin/`: one file per command, run by its path, never imported
-by name. Every command, and the scripts that run it:
+The commands in `bin/` are run by path, never imported:
 
 | Command | Run by |
 |---|---|
-| `bin/bootstrap.mjs` | `pnpm bootstrap`, `pnpm preflight` (`--check`) |
-| `bin/bootstrap.sh` | `install.sh` and a machine with no Node yet: prerequisites, then `bootstrap.mjs` |
-| `bin/bundle.mjs` | the deploy workflow: pack, attach, fetch and prune the deploy bundle |
-| `bin/cf-provision.sh` | `pnpm web provision:cloudflare`, and `pnpm provision cloudflare <env>` |
+| `bin/bootstrap.mjs` | `pnpm bootstrap`, `pnpm preflight` |
+| `bin/bootstrap.sh` | `install.sh`, and a machine with no Node yet |
+| `bin/bundle.mjs` | the deploy workflow |
+| `bin/cf-provision.sh` | `pnpm provision cloudflare <env>` |
 | `bin/cfld.mjs` | `pnpm dev:tunnel`, `pnpm web cfld` |
-| `bin/check-ui-bundle.mjs` | `pnpm build`, after `vite build` |
-| `bin/check-worker-bundle.mjs` | `pnpm build`, after the UI bundle check: the Worker startup budget |
+| `bin/check-ui-bundle.mjs` | `pnpm build` |
+| `bin/check-worker-bundle.mjs` | `pnpm build` |
 | `bin/db-generate.ts` | `pnpm db:generate` |
-| `bin/db-roles.ts` | `pnpm web db:roles`, and the role and grant phases of `db:migrate` and `db:migrate:ci` |
-| `bin/deployer.mjs` | the deploy workflow's external-deployer path |
+| `bin/db-roles.ts` | `pnpm web db:roles`, `db:migrate` |
+| `bin/deployer.mjs` | the deploy workflow, for an external deployer |
 | `bin/design-docs.mjs` | `pnpm design:docs` |
 | `bin/design-lint.mjs` | `pnpm design:lint` |
-| `bin/detach.sh` | `install.sh`, `/rf-start` and `/rf-setup`: a fresh clone detached from the kit's history |
+| `bin/detach.sh` | `install.sh`, `/rf-start`, `/rf-setup` |
 | `bin/dev-db.mjs` | `pnpm dev:db:up`, `dev:db:down`, `dev:db:status` |
-| `bin/dev-server.mjs` | `pnpm dev` (one Vite server with the Worker inside, plus each plugin's `dev.processes`), `dev:stop`, `dev:status` |
+| `bin/dev-server.mjs` | `pnpm dev`, `dev:stop`, `dev:status` |
 | `bin/examples.mjs` | `pnpm examples` |
 | `bin/gate.mjs` | `pnpm gate` |
-| `bin/kit-app-typecheck.mjs` | the gate's typecheck step, after `pnpm typecheck`: the kit's fixture app program (in an app, only once a kit package is edited) |
-| `bin/guard.mjs` | the Claude Code hooks in `.claude/settings.json` |
-| `bin/migrate.ts` | the migration step of `db:migrate` and `db:migrate:ci`: the app's migrations, then the SQL supplements its schema barrel exports, on every run |
-| `bin/plugin-api-doc.mjs` | after a change to the plugin surface; CI runs it with a diff check |
-| `bin/plugin-builds.mjs` | `pnpm build`, after the UI bundle check |
+| `bin/guard.mjs` | the hooks in `.claude/settings.json` |
+| `bin/kit-app-typecheck.mjs` | the gate's typecheck step |
+| `bin/migrate.ts` | `db:migrate`, `db:migrate:ci` |
+| `bin/plugin-api-doc.mjs` | a person, after a change to the plugin surface |
+| `bin/plugin-builds.mjs` | `pnpm build` |
+| `bin/plugin-convert.mjs` | `pnpm plugin convert <id>` |
 | `bin/plugin.mjs` | `pnpm plugin` |
-| `bin/plugin-convert.mjs` | `pnpm plugin convert <id>`, through `bin/plugin.mjs`: a tree plugin into a plugin package (packages/plugin-<id>) and its scaffold, planned first and written with `--apply` |
 | `bin/provision.ts` | `pnpm provision` |
-| `bin/release-check.mjs` | the deploy workflow (`--deployable`, `--gated`, `--tag`) and the kit's CI (`--unreleased`) |
-| `bin/rename.mjs` | `/rf-adapt`: a fresh copy renamed to the app |
-| `bin/startup.mjs` | `pnpm startup` (local profiles of `dist/api`) and `pnpm startup --cloud` (uploads to a throwaway Worker) |
+| `bin/release-check.mjs` | the deploy workflow |
+| `bin/rename.mjs` | `/rf-adapt` |
 | `bin/security-sandbox.mjs` | `pnpm security:sandbox` |
+| `bin/startup.mjs` | `pnpm startup` |
 | `bin/test-db-connection.ts` | `pnpm web db:check` |
 | `bin/test-db-prune.ts` | `pnpm test:db:prune` |
-| `bin/test.mjs` | `pnpm test`, and every `test:*` script of the web app |
-| `bin/test-tiers.mjs` | which packages' tests run; `--write` rewrites the tsconfig includes and Biome's skip list from the repository and its packages |
-| `bin/tunnel-dev.mjs` | `pnpm dev:tunnel`, as cfld's child: writes `.dev.vars.tunnel` and runs `dev-server.mjs` under `CLOUDFLARE_ENV=tunnel` |
-| `bin/unit-doors.mjs` | after a unit's published functions change; a removal recipe runs it |
-| `bin/update-check.mjs` | the `SessionStart` hook: a newer kit release, once per session |
-| `bin/upgrade.mjs` | `pnpm kit:upgrade`: the plan for a later release, written with `--apply`; `--verify-release <dir>` checks a release commit before its tag |
-| `bin/verify.mjs` | `pnpm kit:verify`, the gate's first step: the package files that differ from `release.json` (edited, added, removed), reported; `--strict` in the kit repository |
-| `bin/wrangler-deploy.mjs` | `deploy` and `deploy:staging` of the web app, and the deploy workflow: `wrangler deploy`, then its startup figure read |
-
-## Public, kit-internal and private
-
-Every module has one of three tiers, and its path shows which:
-
-- **Public:** listed in `package.json` `exports` and not under an `internal/` folder. The app's
-  script entries and tests import it by name (`@rocketflare/kit-tools/seed/seed`,
-  `@rocketflare/kit-tools/database/migrate`, `@rocketflare/kit-tools/dev/agent-replay`).
-- **Kit-internal:** listed in `exports` under an `internal/` folder. Another kit package or the
-  kit's own tests import it (`@rocketflare/kit-tools/plugins/internal/surface`,
-  `@rocketflare/kit-tools/database/internal/sql`); an app does not.
-- **Private:** not listed in `exports`. The commands import them by a relative path
-  (`../src/gate/gate-lib.mjs`), and so does the kit repository's own tooling.
-
-A module written in JavaScript (`.mjs`) carries its types beside it (`.d.mts`), under the same
-subpath.
+| `bin/test-tiers.mjs` | a person, with `--write`, after a package is added or removed |
+| `bin/test.mjs` | `pnpm test` |
+| `bin/tunnel-dev.mjs` | `pnpm dev:tunnel`, as cfld's child |
+| `bin/unit-doors.mjs` | a person, after a unit's published functions change |
+| `bin/update-check.mjs` | the `SessionStart` hook |
+| `bin/upgrade.mjs` | `pnpm kit:upgrade` |
+| `bin/verify.mjs` | `pnpm kit:verify`, the gate's first step |
+| `bin/wrangler-deploy.mjs` | `pnpm run deploy`, `deploy:staging`, the deploy workflow |
 
 ## How it works
 
-A command is a thin file in `bin/`: it parses its arguments, finds the repository from its own
-place (`path.resolve(import.meta.dirname, '../../..')`, and `apps/web` under it) and calls its
-library. Nothing depends on the directory the command runs from: a script in `apps/web/package.json`
-names it from there (`node ../../packages/kit-tools/bin/test.mjs`), the root `package.json` from
-the root, and a command that runs another one, or a tool inside `apps/web`, names it by the
-repository path.
-
-The commands keep working after the rename: they read the app's names from `.rocketflare.json`
-and `apps/web/src/brand.ts`, never from a literal. The rename never touches a kit package
-(`packages/kit-*`, `SEALED_PACKAGE_PATH` in `src/setup/internal/rename-lib.mjs`): every app holds
-the same bytes, under the kit's own names.
-
-### A plugin against the kit
-
-A plugin is held to a kit by name and by its own typecheck (`docs/plugin-api.md`). Its
-`plugin.json` records `uses` (the kit names it imports, which `pnpm plugin export` writes) and
-`kit`, an npm range of the kit releases it builds on (`">=1.0.0 <2"`). `pnpm plugin check|add`
-compare `uses` with the public rows of the kit's ledger (`packages/kit-tools/ledger/`, shipped in every app;
-`src/plugins/internal/kit-names.mjs`): a name the ledger lacks fails, a deprecated one warns, and a
-kit outside the range is a warning, never a refusal.
+A command parses its arguments, finds the repository from its own path and calls its library. It reads the
+app's names from `.rocketflare.json` and `apps/web/src/brand.ts`, never from a literal.
 
 ### The release manifest and `kit:verify`
 
-`release.json` (beside `src/`) is the release manifest: for each package it ships (the twelve
-`kit-*` packages and the vendored `plugin-example-feature`) its name, version, resolved third-party dependencies (from `pnpm-lock.yaml`), a digest, and the sha256
-of every file, as git stores it (a symbolic link as its target). A package's digest is the sha256
-of its `<hash>  <path>` listing in byte order, the same as `git ls-files | LC_ALL=C sort | xargs
-shasum -a 256 | shasum -a 256` run inside the package. The files counted are every file git
-lists under `packages/kit-*/` (tracked, or untracked and not ignored), or, with no git, every file
-a walk finds less `node_modules`, `dist` and the other build output; `release.json` leaves itself
-out. It is generated, never edited.
+`release.json` lists every file of every package the kit ships, with its hash. It is generated, never edited.
+Format, hash and file rules: the header of `src/upgrade/release-manifest.mjs`. An installed plugin package
+carries its own, in the same format.
 
-A copy keeps no lock: its `release.json` files and `.rocketflare.json` are its record, and an
-upgrade compares the app with the release it is on (`kit.version`). The `.rocketflare.lock.json`
-releases 1.0–1.5 wrote is read once, by the upgrade that deletes it (`src/upgrade/legacy-lock.mjs`,
-`readLegacyLock`): its `held` files are merged from the release each names, its plugin rows'
-manifest hashes compared once. `release.json` carries `format: 1`; a reader keeps keys it does
-not know and refuses a newer format (`src/upgrade/release-manifest.mjs`). The scaffold rule
-(`isScaffoldPath`): every file outside the packages, less `.rocketflare.json`, the retired lock,
-`pnpm-lock.yaml`, `CHANGELOG.md`, `apps/web/migrations/` and the generated files
-(`GENERATED_FILES`).
-
-`pnpm kit:verify` (`src/upgrade/verify-lib.mjs`) reports and does not fail on an app's edit. A
-package file that is not the release's bytes is `edited`, `removed` or `added`. A conflict
-marker an upgrade wrote (a whole `<<<<<<<`/`=======`/`>>>>>>>` block, in the files
-`.upgrade/<kit.version>/state.json` `conflicted` names when there is one, else in every edited
-package file) is `conflict-markers`, and FAILS, in an app too. Dependency drift is a line, never a
-difference. Exit 0: clean or reported; 1: conflict markers, or a difference under `--strict` (the
-kit repository's gate step, `gateSteps`: a stale `release.json`); 2: cannot verify (no manifest, a newer format, line
-endings git rewrote). The report names
-the edited packages; the app's gate never collects their tests (`gate/test-tiers` says each, with
-`pnpm test --kit <id>`, which runs them; a Markdown edit alone names none). It counts git-ignored files inside a
-package (an ignored `x.js` beside `x.ts` would shadow it). `--json` prints the report (format 2).
-Without git it walks the folders.
-
-**Plugin packages.** A package is any folder under `packages/kit-*` or
-`packages/plugin-*` (one rule, `SEALED_PACKAGE_RE` in `src/upgrade/release-manifest.mjs`, built
-from the two prefixes in `src/repository/source-roots.mjs`). An installed plugin is held to its
-own release manifest, the `release.json` at the plugin package's root: the kit manifest's format with `plugin:
-{ id, name, version }` in place of `kit`, exactly one package (`plugin-<id>`), and `scaffold`, the
-app path → sha256 of each file under the package's `scaffold/` (those files are also in the
-package's `files`, so they are checked where they ship; the map says where `plugin add` lays them).
-It leaves itself out of its own list, as the kit's does. `buildPluginRelease` writes it; a plugin
-release generates it, never a person. The record of an installed plugin is its surface in
-`.rocketflare.json` and that `release.json`; no plugin command writes a lock row. A plugin folder the
-kit's own manifest lists (the vendored example) is the kit's. A folder with neither a
-`release.json` nor an installed-plugin surface is the app's own plugin: not checked, left to the
-app.
-
-`kit:verify` reads no lock. In a copy it first holds `release.json`'s `kit.version` to
-`.rocketflare.json`'s (another release's manifest cannot verify: exit 2), and notes a
-`.rocketflare.lock.json` left in the tree as retired. It checks each installed plugin package
-against its own manifest, as for a kit package: a surface with no folder is `package-missing`, a
-recorded folder whose manifest is gone `manifest-missing`, a manifest whose `plugin.version` is not
-the package's `package.json` version `manifest-changed`, and one it cannot read (an unsafe path, a
-symlink, a digest that does not match its files) `manifest-unreadable`. Whether a manifest is the
-release's own bytes is the upgrade's to check, against the release it fetches. The report names each plugin package with its id and version
-(`plugin-orders (plugin orders 1.2.0)`) and lists the app's own plugins as not checked; `--json`
-carries `kind: 'kit'|'plugin'` on every package and a `plugins` list.
-
-### `.rocketflare.json`'s format
-
-`.rocketflare.json` carries `format: 1` (`KIT_MANIFEST_FORMAT`; absent reads as 1):
-`kitManifestProblem` makes `kit:verify`, `kit:upgrade`, `pnpm plugin` (through `readManifest`), the
-bootstrap's first step and the rename refuse a newer one, and the guard stay silent rather than
-misread it. Keys a release no longer reads are ignored (`ownership`, `overrides`, `neverPort` and
-`manual`, which `kit:upgrade` removes). The `plugin --local` sidecar, `.rocketflare.local.json`,
-carries its own `format: 1` (`SIDECAR_FORMAT`), checked the same way. Every `pnpm plugin … --json`
-document and `plugin upgrade`'s `plan.json` open with `format: 1` (`PLUGIN_JSON_OUTPUT_FORMAT`).
-1.0.0's example of each frozen file is in `tests/config/fixtures/golden/`, and
-`golden-formats.test.ts` fails when a writer's shape moves.
+- **An app's edit to a package is reported, never failed.** Only a conflict marker left in a file fails
+  (exit 1; under `--strict` any difference does); exit 2 means it cannot verify
+- It counts git-ignored files too: an ignored `x.js` beside `x.ts` would shadow it. A dependency that resolves
+  to another version than the release's is named as drift, never a failure
+- An app's record is `.rocketflare.json` and its `release.json` files. Nothing writes a lock: the old
+  `.rocketflare.lock.json` is read once, by the upgrade that deletes it
+- A reader keeps keys it does not know and refuses a newer `format`. Changing what a key means raises it
 
 ### `kit:upgrade`
 
-`pnpm kit:upgrade [--to X.Y.Z] [--apply] [--no-fetch]` (`bin/upgrade.mjs` over
-`src/upgrade/upgrade-run.mjs`) takes the app from the release it is on to a later one: a plan by
-default, written with `--apply`. Exit 0 planned, applied or already there; 1 refused or failed; 2
-usage.
+The stages are in the headers of `src/upgrade/upgrade-run.mjs`, `upgrade-plan.mjs` and `package-merge.mjs`. What
+a change there must keep:
 
-1. **Preconditions**, in this order; each refuses with its reason and writes nothing. The upgrade
-   refuses only when it cannot act safely: `.rocketflare.json` readable and not of a newer
-   format; an app (`app` set) on 1.0.0 or later (a 0.x app replants, `docs/upgrades/README.md`);
-   a retired lock, when present, readable (each `held` record with its release); a git checkout with a clean tree (untracked files count);
-   `.upgrade/` ignored by git; `kit.repo` set
-   and readable; the target a release tag not older than the app's (the same one prints `Already
-   on …` and exits 0). An edited kit package is not a refusal: its files are merged (step 4). The
-   plan adds one for installed plugins: the target ships a package in a plugin's folder
-   (`plugin-clash`). Every refusal the code can print, with its way out, is tabled in
-   `/rf-upgrade` step 2.
-2. **Fetch** `kit.repo` (the kit's repository, or a mirror carrying its release tags) into
-   `.upgrade/kit.git` (a blobless bare mirror). A tag `kit.repo` now names at another commit than
-   the mirror holds is refused, naming both (`ls-remote` against the mirror): a release tag never
-   moves. A mirror recorded for another URL is refused ("delete it and re-run"). Write the release
-   the app is on (its `kit.commit`, else its tag) and the target tag to `.upgrade/<version>/tree/`,
-   every path checked (`repo-paths.mjs`: no `..`, no `.git`, not absolute, no backslash or NUL, no
-   symlink on the way; a submodule or an unknown git mode is refused). Each tree is checked against
-   its own `release.json` (two paths that differ only by case refuse), and so is every release a
-   retired lock's `held` file is merged from (its tag fetched, a moved one refused). That proves the download whole, not who made it: releases are not
-   signed (signing is planned with the long-term-support versions), so the report names the
-   commit.
-3. **Hand over.** The target's own `bin/upgrade.mjs` runs from the tree, with
-   `KIT_UPGRADE_ROOT=<app root>` and `--no-fetch`. Only the target's upgrader plans and writes, and the hand-over
-   line says so, with the commit and that releases are not signed (`UNSIGNED` in
-   `upgrade-run.mjs`). It imports only `node:` modules and relative files, so it runs with no
-   `node_modules`.
-4. **Plan** (`src/upgrade/upgrade-plan.mjs`), every decision before any write. Kit packages are
-   merged per file (`src/upgrade/package-merge.mjs`; `plugin upgrade` uses the same rule): a file
-   that hashes as the base release lists it is replaced by the target's; a file the app changed is
-   merged three ways (`git merge-file`: the base release's, the app's, the target's) and the clean
-   result written, unless `mergeBreaks` objects: a code file holding a name more often than both
-   sides in one container (a block both added in different places) or not parsing, a TOML file
-   repeating a `[table]` or a key of one table, a JSON file repeating a key of one object or not
-   parsing. Nothing records a
-   conflict: it is resolved in the upgrade, as in a git merge. A text conflict is written into the
-   app's file with its markers (`this app` / `release <target>`), an item of kind `conflict`, the
-   kit's diff at `.upgrade/<version>/conflicts/<path>.diff`, and the path in `state.json`
-   `conflicted`. One that cannot be marked (a binary, a link or folder, a clean merge that places a
-   name twice, a merge that does not parse) keeps the app's file, the kit's side in
-   `conflicts/<path>.{diff,conflict,new}`, an item of kind `conflict-kept`: its change is not
-   offered again. A file a retired lock `held` merges from the release its record names (read from
-   the mirror, checked against that release's `release.json`), so each change it missed is
-   offered; a release that cannot be read refuses the upgrade (`held-base-missing`). A file
-   new in the release where the app has its own is kept (the release's beside the report); a file
-   the release removes is deleted only when the app left it untouched. A package the release removes goes file
-   by file, keeping what the app changed. Scaffold: a file that the base release, rendered into the
-   app (`rename-lib`'s translation, the kit-only stripping, the root version, the tiers, then the
-   app's Biome), gives byte for byte is the kit's: the target rendered the same way replaces it.
-   A file the app changed (one the rename wrote that the render does not reproduce included) is
-   merged three ways, base rendered, the app's, target rendered (`mergeOrKeep`): a clean merge
-   that `mergeBreaks` passes is written (`scaffold.merged`, never formatted after), anything else
-   keeps the app's file, never with markers, and offers the kit's change as a suggestion
-   (`suggestions/<path>.{diff,conflict}`, item `scaffold-suggestion`). A `package.json` whose
-   lines do not merge is merged by key (`src/upgrade/json-merge.mjs`): the kit's changed keys
-   taken, the app's kept, its order and layout kept; the merge written (`byKey`), and a key both
-   changed a suggestion for that key alone (`keys`). The app's own since birth
-   (a unit list, the app's guidance) and a file the app deleted are left alone with the kit's
-   diff. A file new
-   in the release is added unless the app has one there or it belongs to an example (one the app
-   removed, or one new in the release). A file the release deletes is deleted only when the app
-   left it untouched. A porting-note step that is one exact edit in a
-   file the upgrade leaves to the app or merges (a toml, `apps/web/src/kit.ts`) is made where its anchor
-   lines are the kit's (`src/upgrade/anchored-edits.mjs`, one entry per step, under the release
-   whose note asks for it) and reported as done. The plan also refuses (each a `code` in the
-   report): a release renaming a file by case only (`case-rename`); a path it cannot write as the disk will be once its deletions (which go first) are done: through a
-   symlink, a file where a folder must be, a folder in the app, a read-only folder (`path`); and a
-   write the app's `.gitignore` hides, which git would neither show nor undo (`ignored-path`).
-   **Installed plugins**, first of all: the upgrade never writes a plugin package.
-   Each one is put to `comparePluginWithKit(plugin, kit)`
-   (`src/upgrade/plugin-compat.mjs`; injected as `planUpgrade`'s `comparePlugin`, or
-   `runUpgrade`'s option of the same name): the plugin's id, package, version and, from its
-   `plugin.json`, the kit names it `uses` and its `kit` range, against the target release's tree.
-   `incompatible` (a name `removed`, or the release `outside-range`) is an item in the report
-   (`kind: 'plugin'`, the members named, the ways: `pnpm plugin upgrade`, an edit to the
-   plugin's package, `pnpm plugin remove`); the upgrade goes ahead. The comparison is the target
-   release's ledger (`packages/kit-tools/ledger/` in its tree; a release before 1.6.0 kept it under `docs/`), by name. Where it cannot be made (a release
-   with no ledger, a plugin that declares no `kit` range and names nothing the release lacks) the
-   comparer answers `cannot-compare`, printed as a `warning:` line by the plan and before an
-   apply, never a refusal.
-5. **Write**, then run: `pnpm install`; `format` (in-process: the text scaffold files the upgrade
-   wrote, formatted in place by the Biome and `biome.json` the install left, the release's, so a release that moves Biome or its rules writes files the
-   gate accepts and the next upgrade finds untouched; the tiers files and the workspace file are
-   left out); `plugin-api-doc`, `unit-doors`, `pnpm types`; `drizzle-kit generate --name
-   kit-<version, dots as dashes>` (a migration file; no database is touched: run `pnpm db:migrate`
-   yourself after), run with no terminal (stdin closed, `CI=1`, stopped after
-   `CAPTURE_TIMEOUT_MS`): a question it would ask (a table or column it cannot tell created from
-   renamed) or a run stopped as stuck is an item (`migration-prompt`), and each statement of the
-   migration it wrote that is not plainly additive (`src/upgrade/destructive-sql.mjs`, the
-   replant's allow-list check) is an item (`migration-destructive`); `test-tiers.mjs --write`.
-   The first failure stops the run. Every file is written beside itself and renamed into place, so a
-   run killed part way leaves no half-written file, and git undoes the rest. The
-   upgrade never runs the gate: its last line says how many items are left, the conflicts to
-   resolve first, and that the gate has not run (`/rf-upgrade` defines done: every item settled,
-   no conflict marker left, the gate green). `--no-gate` is accepted and does nothing.
-6. **Report**: `.upgrade/<version>/report.md` and `report.json` (`format: 1`). The JSON's
-   `items` is the contract with the agent: what is left, each with a `kind`, its `files` and the
-   diff or conflict to read, package conflicts first, then plugins, then the other package
-   files kept, then scaffold diffs, then porting-note steps and dependencies (`planItems`). The Markdown opens with the release's own `/rf-upgrade` skill to read first, the count and the conflicts; a retired lock adds "Retired records". One
-   section per class, the diffs under `.upgrade/<version>/diffs/`, the porting notes' steps for a person, the
-   export changes from the releases' ledgers, the commands with their state, and the undo. First
-   of the classes, and printed by the plan before `--apply` is asked for: **Files that run code**
-   (`runsCode`), every scaffold file the upgrade replaces, adds, merges, removes or leaves alone
-   with a diff that runs without the app importing it, with its trigger; a `package.json` is listed when
-   a script's command changed, each shown old and new, a wrangler toml when its `[build]` changed.
-   The rules, each with its reason, are one list, `RUNS_CODE_RULES` in `src/upgrade/runs-code.mjs`.
-   Absent when the list is empty.
+- **Every decision, check and merge comes before the first write**, each file is replaced whole, and nothing
+  is written outside the tree but `.upgrade/`. So git is the complete undo, at any point
+- **It never touches a database, runs the gate or commits**
+- **The target release's own upgrader plans and writes**, from a fetched tree with no `node_modules`: import only
+  `node:` modules and relative files. An optional parser may be absent
+- **A path from a release is hostile until checked** (`src/repository/repo-paths.mjs`): no `..`, no `.git`, nothing
+  absolute, nothing through a symlink. Each tree is checked against its own `release.json`, and a release tag
+  that moved is refused
+- A package file both sides changed is merged; a conflict is written with markers, and one that cannot be
+  marked keeps the app's file. **A scaffold file never gets markers**: the app's stays and the kit's change is a
+  suggestion. A clean merge that breaks what neither side broke (`mergeBreaks`) counts as a conflict
+- **A file is deleted only when the app left it untouched**, and one the app deleted stays deleted
+- The plan lists the files that run code on their own before `--apply` is offered
+- A plugin's package is never written; a plugin the release breaks is an item, not a refusal
+- Refuse only when it cannot act safely. Each refusal has its way out in
+  `.claude/skills/rf-upgrade/refusals.md`: add the row with the code
 
-**Undo** is git: the tree was clean, and nothing is written outside it but the ignored
-`.upgrade/`, so `git checkout -- . && git clean -fd` (then `pnpm install`) restores it at any point,
-a crash between two writes included. The upgrade never runs the gate; once the app runs it, its
-tests have migrated this checkout's test database, which git does not undo.
-`.upgrade/<version>/state.json` says where a run got to.
-Nothing is committed for the app.
+**Fixed, because an older release's upgrader runs a newer one:** the path `bin/upgrade.mjs`, `KIT_UPGRADE_ROOT`
+with `--no-fetch`, the layout of `.upgrade/`, how the old lock is read, a plugin's manifest shape, and the report
+JSON's fields (added to, never renamed). `tests/config/golden-formats.test.ts` holds the file formats.
 
-The mirror, all under the git-ignored `.upgrade/`: `kit.git` (the blobless clone; its
-`remote.origin.url` is `kit.repo` as written), and per release `<version>/tree/` (the release at
-its tag, checked), `<version>/stage/` (where the app's Biome formats a rendered file),
-`<version>/diffs/…`, `<version>/report.{md,json}` and
-`<version>/state.json`. The report JSON's fields are `src/upgrade/upgrade-report.mjs`'s.
+### Plugin packages
 
-Fixed in 1.0.0, because an older release's upgrader runs a newer one: the bin path, the
-`KIT_UPGRADE_ROOT` hand-over with `--no-fetch`, the mirror layout, the retired lock's format as
-the upgrade that deletes it reads it (`held` with each `base`, `plugins` with each `manifest`), the
-plugin release manifest's shape, and the report
-JSON's fields (added to, never renamed).
-
-### Plugin packages: `plugin add|upgrade|remove`
-
-`bin/plugin.mjs` hands a plugin whose release is a package (`plugin.json` beside `package.json`)
-to `src/plugins/package/plugin-package.mjs`; a release with no package is refused (exit 5), with a
-pointer to `pnpm plugin convert`. The library reuses the upgrader's pieces rather than copying them:
-`extractTree` (with `prefix`/`into`, the plugin's folder laid out as the app holds it),
-`verifyReleaseTree` (with the plugin's reader, and `docs/upgrades/` ignored), `decidePackageFiles`,
-`writeProblem`/`notWritable`/`ignoredWrites`, `writeEntry` and `runsCodeEntry`.
-
-`planPackageAdd`, `planPackageUpgrade` and `planPackageRemove` return a plan holding every write's
-bytes, nothing written; `applyPackagePlan` writes them deletes-first, records last, then runs the
-commands through an injected runner. Exit codes: 1 a release or path problem, 7 a
-path already there (`exitOf`). Tests: `tests/config/plugin-package-commands.test.ts` over
-`fixtures/plugin-repo.ts` (a plugin repository with three releases and an app to install into).
-
-Fixed at 1.0.0: a package plugin's surface carries `package`, its package name `@rocketflare/plugin-<id>`, and its
-`anchor` is the package's `plugin.json`; the barrel line for a
-subpath it exports is `@rocketflare/plugin-<id>/<subpath>` (`server`, `ui`, `contracts`, `schema`,
-`worker`, `cli`); and a source is a package by the manifest rule above.
+`plugin add`, `upgrade` and `remove` share the upgrader's pieces (`src/plugins/package/plugin-package.mjs`): extend
+those, never copy them. Deletes are written first and records last. An add refuses a scaffold path the app
+already holds with other bytes. A plugin outside the kit's range is a warning; a kit name it uses that is gone
+fails.
 
 ### The tree lock
 
-`src/upgrade/tree-lock.mjs` is the one lock every command that writes the checkout takes:
-`bin/plugin.mjs` (`add|upgrade|remove` with `--apply` or `--continue`), `bin/plugin-convert.mjs`,
-`bin/upgrade.mjs` with `--apply`, and `bin/rename.mjs` (not `--dry-run`).
-`takeTreeLock(root, command)` creates `.upgrade/tree.lock` exclusively with the pid, the command
-and the start time, or throws `TreeLockBusy` naming the holder; a lock whose pid is gone is taken
-over with a `note:` line. It is released on exit and on SIGINT, SIGTERM and SIGHUP, and its
-children (the handed-over upgrader, a plugin command a rename runs) inherit it through
-`RF_TREE_LOCK_PID`. Fixed at 1.0.0: the file's place, the refusal naming the holder (exit 1) and
-the take-over line. Tests: `tests/config/tree-lock.test.ts` (real processes: two at once, a stale
-pid, SIGTERM and SIGKILL).
+**Every command that writes the checkout takes `takeTreeLock` (`src/upgrade/tree-lock.mjs`) before its clean-tree
+check.** Two of them at once would both pass the check. The lock's place and its refusal are fixed across
+releases.
+
+### The guard
+
+One Claude Code hook (`bin/guard.mjs`), its path map in `src/guard/internal/kit-guard-rules.mjs`:
+
+| Tier | An edit |
+|---|---|
+| generated | is refused, naming the command that writes the file |
+| package | goes through with a note, once per file and session |
+| steer (the Worker entry, `api/index.ts`, the kit's routes and guidance) | is refused once with the seam that usually fits; the same edit again goes through |
+| open (everything else) | goes through |
+
+At the end of a turn it lists changed package files and design-lint findings. An app turns it off with
+`guard.enabled: false` in `.rocketflare.json`, or `ROCKETFLARE_GUARD=0`.
+
+### Provisioning code
+
+Every printed line passes `redact()` (`src/provision/redact.ts`), and a secret goes to wrangler over stdin,
+never as an argument. `plugin-resources.ts` names resources: changing a name makes the next run create a second
+resource and point the toml at it.
 
 ## Where a new thing goes
 
-- **A new command:** `bin/<name>.mjs` (or `.ts`, run with `tsx`), a few lines over a library in
-  the `src/` folder of its concern; a pnpm script that runs it, under the same name; a row in the
-  table above (the kit-only `package-readmes` test checks the table against `bin/`).
-- **A new kind of file that runs code** (the report's first section): a rule in
-  `RUNS_CODE_RULES` (`src/upgrade/runs-code.mjs`) with its paths, trigger and reason, and a case in
-  `tests/config/upgrade-runs-code.test.ts`.
-- **A new class of file an upgrade treats apart:** a decision in `planScaffold`
-  (`src/upgrade/upgrade-plan.mjs`), a section in `src/upgrade/upgrade-report.mjs`, and a case in
-  `tests/config/upgrade-*.test.ts`. A new generated file goes in `GENERATED_FILES`
-  (`src/upgrade/release-manifest.mjs`) and its command in `upgradeCommands`.
-- **A helper several commands share:** the module of its concern under `src/`; exported only when
-  the app or another kit package imports it, under `internal/` when only the kit does.
-- **Anything a deployed Worker or the browser runs:** not here. That is a server or UI package.
+- **A command:** `bin/<name>.mjs` (or `.ts`, run with `tsx`), thin, over a library in its concern's folder; a pnpm
+  script of the same name; a row in the table above
+- **A kind of file that runs code on its own:** a rule in `src/upgrade/runs-code.mjs`, and its test case
+- **A class of file an upgrade treats apart:** `planScaffold` and a section in
+  `src/upgrade/upgrade-report.mjs`. A generated file: `GENERATED_FILES`, or `GENERATED_PACKAGE_FILES` when
+  it is inside a kit package, and its command in `upgradeCommands`
+- **A scanner a kit check runs:** `src/checks/`, returning findings, its rules tested here over fixtures
+- **Anything a Worker or a browser runs:** not here
 
 ## Rules you must not break
 
-- **Node only, and never in a bundle.** No Worker, UI or plugin runtime code imports kit-tools.
-- **No working-directory assumptions.** A path is built from the file's own place or the
-  repository root, never from `process.cwd()`.
-- **No secret in output.** Provisioning prints through `redact()` (`src/provision/redact.ts`); a
-  token is read from the environment or the web app's git-ignored `.provision.env`, never echoed.
-- **One command per script, at a fixed path.** A command is renamed only with its script, and
-  `bin/` holds nothing but commands and their types.
+- **Nothing a Worker, the UI or a plugin runs imports this package**
+- **No secret in output or in an argument** ("Provisioning code", above)
+- **The rename never changes a kit package's file**: every app holds the same bytes
+- Build a path from the file's own place or the repository root, never from `process.cwd()`
+- A command is renamed only with its script, and `bin/` holds nothing but commands and their types
 
 ## Testing it
 
-The package's tests live in it, under `tests/<project>/`, and run in the package projects
-(`pkg-*`, the counterparts of `api`, `ui`, `config`) over the test kit's fixture app
-(`packages/kit-testkit/kit-app/`), never over the checkout's app. A test reaches its own package by a
-relative path (its private modules included), another kit package by name (a public or
-`internal/` entry, never a relative path out), the test kit by `@rocketflare/kit-testkit/…`, and
-the fixture app by `@kit-app/<module>` (never `@/…`). `devDependencies` names the kit packages the tests import beyond the
-package's own dependencies. In the kit repository, kit-only
-tests hold that list and the import rule. The API tests need the test database (`pnpm test` starts it).
+What a package test may import and how to run it: `.claude/rules/kit/testing.md`.
 
-`tests/config/` (the gate and its `--changed` selection, provisioning, the rename,
-the bootstrap, the plugin tool, the package boundary, `kit:verify` and `kit:upgrade`,
-the last over git fixtures in `tests/config/fixtures/upgrade-kit.ts`) and `tests/api/` (the database roles,
-the seed's features). They ship with the copy, as the package does. The kit repository's
-tests of its maintainer tooling (the release, the codemods, the ledger, the kit manifest) stay
-in the kit repository; a copy never has them.
-
-In the kit repository every package's tests run in `pnpm test` and the gate. In an app the
-gate never runs them, an edited package's included: they ran when the kit released it
-(`docs/CONCEPTS.md` §13.6). To run them in an app (after editing the package, or after an upgrade merged a release into the edit): `pnpm test --kit kit-tools api config packages/kit-tools/tests`
-(`all` names every package).
-`@rocketflare/kit-tools/gate/test-tiers` answers which packages run.
-
-- All of them: `pnpm test api config packages/kit-tools/tests`.
-- One file: `pnpm test config packages/kit-tools/tests/config/gate-changed.test.ts`.
-- The package alone: `pnpm --filter @rocketflare/kit-tools typecheck`.
+- `pnpm test api config packages/kit-tools/tests` (in an app: `pnpm test --kit kit-tools`)
+- `pnpm --filter @rocketflare/kit-tools typecheck`

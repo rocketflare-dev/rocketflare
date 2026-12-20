@@ -257,9 +257,8 @@ const coreShape = (defaults: CoreConfigDefaults) => ({
     z.string().min(1).default('openid email profile')
   ),
   /**
-   * `true` → the login page redirects straight to the OIDC issuer and hides the other methods, and
-   * `/auth/google|microsoft` refuse to start. Hides, not disables: the magic-link endpoint stays
-   * live for invitations. Requires `OIDC_ISSUER` + `OIDC_CLIENT_ID` (a config error otherwise).
+   * `true` → the login page offers the OIDC issuer (and a plugin's single sign-on) only, magic links
+   * are off on the server, and `/auth/google|microsoft` refuse to start. Requires `OIDC_ISSUER` + `OIDC_CLIENT_ID` (a config error otherwise).
    */
   AUTH_OIDC_ONLY: optionalBoolean(false),
   /**

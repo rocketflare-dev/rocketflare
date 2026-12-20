@@ -49,7 +49,7 @@ export const EVAL_TENANT = process.env.EVAL_TENANT || undefined
 export function evalSkipReason(): string | null {
   for (const provider of new Set([EVAL_PROVIDER, EVAL_JUDGE_PROVIDER])) {
     if (!process.env[provider.keyEnv]) {
-      return `no ${provider.keyEnv} in apps/web/.dev.vars — the ${provider.name} provider needs it (see docs/EVALS.md)`
+      return `no ${provider.keyEnv} in apps/web/.dev.vars — the ${provider.name} provider needs it (see .claude/skills/rf-evals/reference.md)`
     }
   }
   return null
@@ -71,7 +71,7 @@ export function skipEvals(): boolean {
  * The Worker env a target runs against: the test bindings, with the real keys `createTestEnv`
  * copies from `process.env`. With `EMBEDDINGS_API_KEY` the `AI` stub is dropped so retrieval embeds
  * for real; without it the stub's deterministic vectors apply and retrieval leans on the lexical
- * half of hybrid search — fine for the starter cases, noted in docs/EVALS.md.
+ * half of hybrid search — fine for the starter cases, noted in .claude/skills/rf-evals/reference.md.
  */
 export function evalWorkerEnv(): TestEnv {
   // `RERANK_CANDIDATES=20 pnpm eval retrieval --rerank …` — `createTestEnv` copies only the vars it
@@ -89,7 +89,7 @@ export function evalWorkerEnv(): TestEnv {
  * `--rerank workers-ai`: a model runtime whose `run` is Workers AI's REST API — the same models,
  * reached from Node, and put in the env where the `AI` binding goes (`withWorkersAi`). Needs
  * CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN (a token with Workers AI access;
- * `docs/EVALS.md`). Only `run` exists: the eval needs nothing else from the binding.
+ * `.claude/skills/rf-evals/reference.md`). Only `run` exists: the eval needs nothing else from the binding.
  */
 export function workersAiRestBinding(): ModelRuntime {
   const account = process.env.CLOUDFLARE_ACCOUNT_ID

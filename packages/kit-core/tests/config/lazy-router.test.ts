@@ -1,6 +1,6 @@
 /**
  * A router mounted through a LOADER answers exactly as the same router mounted eagerly
- * (`http/lazy-router.ts`, docs/plans/worker-startup.md §2.4). One app with the kit's error envelope
+ * (`http/lazy-router.ts`, docs/CONCEPTS.md §10, "Worker startup"). One app with the kit's error envelope
  * and JSON 404, the same router built twice: given to `mountRouter` as a Hono instance
  * (`app.route`) and as a loader. Every case asks both and compares status, body and headers. Then
  * the load itself (once per isolate, retried after a failure), and a PUBLIC mount given as a loader:

@@ -6,8 +6,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   emailFromFor,
+  lacksSignIn,
   qualifyRecordName,
   resendRecordsToDns,
+  signInDelivery,
   zoneCandidates,
 } from '../../src/provision/resend'
 
@@ -153,5 +155,28 @@ describe('zoneCandidates', () => {
 describe('emailFromFor', () => {
   it('formats "<APP_NAME> <noreply@domain>"', () => {
     expect(emailFromFor('Example App', DOMAIN)).toBe(`Example App <noreply@${DOMAIN}>`)
+  })
+})
+
+describe('the first sign-in', () => {
+  const production = {
+    env: 'production',
+    sender: 'resend',
+    skipEmail: true,
+    hasProvider: false,
+  } as const
+
+  it('is impossible in production with no email and no provider, and only then', () => {
+    expect(lacksSignIn(production)).toBe(true)
+    expect(lacksSignIn({ ...production, hasProvider: true })).toBe(false)
+    expect(lacksSignIn({ ...production, skipEmail: false })).toBe(false)
+    expect(lacksSignIn({ ...production, sender: 'cloudflare' })).toBe(false)
+    expect(lacksSignIn({ ...production, env: 'staging' })).toBe(false)
+  })
+
+  it('sends a person to the logs for staging only', () => {
+    expect(signInDelivery({ ...production, env: 'staging' })).toContain('wrangler tail')
+    expect(signInDelivery(production)).not.toContain('wrangler tail')
+    expect(signInDelivery({ ...production, hasProvider: true })).not.toContain('wrangler tail')
   })
 })

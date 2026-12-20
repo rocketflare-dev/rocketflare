@@ -92,7 +92,7 @@ jobs:
       # Every generated file, regenerated in memory and compared, writing nothing (`pnpm kit:regen
       # --check`, scripts/kit-regen.mjs, which lists the stale files: run `pnpm kit:regen` and
       # commit what it writes). Among them:
-      # - `docs/plugin-surface.json` and `docs/plugin-api.md`, the kit's PUBLISHED plugin API: the
+      # - `packages/kit-tools/plugin-surface.json` and `docs/plugin-api.md`, the kit's PUBLISHED plugin API: the
       #   committed files are the previous snapshot, so a member that went away fails HERE. It
       #   protects plugins in OTHER repositories — "it compiles and the tests pass" only speaks for
       #   the ones installed here — which is why it is the kit's check and not a copy's.

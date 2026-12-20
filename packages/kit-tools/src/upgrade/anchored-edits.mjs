@@ -102,6 +102,15 @@ export function kitAiAppPrompts(text, ctx = {}) {
   return { state: 'applied', text: withImport(edited, PROMPTS_IMPORT, './app-prompts') }
 }
 
+/** The security audit's guide moved into its skill (1.13.0); the rename wrote the old path. */
+export function securityGuidePath(text) {
+  if (!text.includes('docs/SECURITY-AUDIT.md')) return { state: 'present' }
+  return {
+    state: 'applied',
+    text: text.replaceAll('docs/SECURITY-AUDIT.md', '.claude/skills/rf-security/guide.md'),
+  }
+}
+
 export const ANCHORED_EDITS = Object.freeze([
   {
     id: 'worker-first-internal',
@@ -118,5 +127,13 @@ export const ANCHORED_EDITS = Object.freeze([
     files: [KIT_TS],
     what: '`createKitAiUnit(appPrompts)` in place of `kitAiUnit`, `appPrompts` imported from `./app-prompts`',
     apply: kitAiAppPrompts,
+  },
+  {
+    id: 'security-guide-path',
+    version: '1.13.0',
+    step: /`SECURITY\.md`[\s\S]*rf-security\/guide\.md/,
+    files: ['SECURITY.md'],
+    what: '`.claude/skills/rf-security/guide.md` in place of `docs/SECURITY-AUDIT.md`',
+    apply: securityGuidePath,
   },
 ])

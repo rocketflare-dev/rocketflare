@@ -74,6 +74,9 @@ export const workDirOf = (root, version) => path.join(root, UPGRADE_DIR, version
 /** `.upgrade/<version>/tree` under `root`: the release's files. */
 export const treeDirOf = (root, version) => path.join(workDirOf(root, version), 'tree')
 
+/** A file of the fetched release `version`, relative to the app's root: what a report points at. */
+export const fetchedPath = (version, rel) => `${UPGRADE_DIR}/${version}/tree/${rel}`
+
 /** The release tags among `tags` (`X.Y.Z`, nothing else), oldest first. */
 export function releaseVersions(tags) {
   return tags.filter(t => VERSION_RE.test(t)).sort(compareVersions)

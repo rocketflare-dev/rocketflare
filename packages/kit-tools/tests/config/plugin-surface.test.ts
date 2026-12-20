@@ -2,7 +2,7 @@
  * The plugin surface's machinery (#182), over fixture trees: the parser that measures it (each
  * re-export shape, across a workspace package), the reader of its JSON, and the `@rf/*` alias.
  * The claims about the surface this checkout publishes (the parser against the type checker over
- * the real entries, `docs/plugin-surface.json`, the real ledger, the rf-plugin reference's index)
+ * the real entries, `packages/kit-tools/plugin-surface.json`, the real ledger, the rf-plugin reference's index)
  * are `apps/web/tests/kit-only/kit-tools/plugin-surface.test.ts`.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -144,7 +144,7 @@ describe('readLedger', () => {
 
   it('reads the JSON the host has', () => {
     const root = fixtureRepo({
-      'docs/plugin-surface.json': json([
+      'packages/kit-tools/plugin-surface.json': json([
         { entry: '@/plugins/api', kind: 'function', name: 'requestCtx' },
       ]),
     })
@@ -168,9 +168,12 @@ describe('readLedger', () => {
     ].join('\n')
     const cases: Record<string, string>[] = [
       { 'docs/plugin-api.md': md },
-      { 'docs/plugin-api.md': md, 'docs/plugin-surface.json': '{ not json' },
-      { 'docs/plugin-api.md': md, 'docs/plugin-surface.json': '{"schemaVersion": 99}' },
-      { 'docs/plugin-surface.json': '{"schemaVersion": 1, "members": [{}]}' },
+      { 'docs/plugin-api.md': md, 'packages/kit-tools/plugin-surface.json': '{ not json' },
+      {
+        'docs/plugin-api.md': md,
+        'packages/kit-tools/plugin-surface.json': '{"schemaVersion": 99}',
+      },
+      { 'packages/kit-tools/plugin-surface.json': '{"schemaVersion": 1, "members": [{}]}' },
     ]
     for (const files of cases) expect(readLedger(fixtureRepo(files))).toBeNull()
   })

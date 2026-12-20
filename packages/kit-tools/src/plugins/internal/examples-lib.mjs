@@ -670,7 +670,7 @@ export function renderList(rows) {
     if (r.state === 'keep') out.push(`  ${''.padEnd(17)} ${''.padEnd(width)}  kept: ${r.keep}`)
     else if (!r.recipe && r.state === 'present')
       out.push(
-        `  ${''.padEnd(17)} ${''.padEnd(width)}  no removal recipe in .rocketflare.json — docs/ADAPTING.md §2`
+        `  ${''.padEnd(17)} ${''.padEnd(width)}  no removal recipe in .rocketflare.json — .claude/skills/rf-adapt/adapting.md §2`
       )
   }
   if (features.length) {
@@ -746,7 +746,7 @@ export function planRemoval(root, manifest, request) {
   for (const s of surfaces) {
     if (s.kind !== 'plugin' && s.remove === undefined) {
       refused.push(
-        `'${s.id}' has no removal recipe in .rocketflare.json (a copy made before the kit had one) — run pnpm kit:upgrade, which records it, or remove it by hand (docs/ADAPTING.md §2)`
+        `'${s.id}' has no removal recipe in .rocketflare.json (a copy made before the kit had one) — run pnpm kit:upgrade, which records it, or remove it by hand (.claude/skills/rf-adapt/adapting.md §2)`
       )
     }
     for (const p of recipeProblems(s)) refused.push(p)

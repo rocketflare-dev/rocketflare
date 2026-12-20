@@ -413,6 +413,7 @@
     "kit-tools/./plugins/internal/surface#LedgerMember": { "kind": "interface", "tier": "kit-internal", "hash": "49e8c77bde91", "refs": [] },
     "kit-tools/./plugins/internal/surface#MissingSymbol": { "kind": "interface", "tier": "kit-internal", "hash": "d88b521bc5c6", "refs": [] },
     "kit-tools/./plugins/internal/surface#ModuleImport": { "kind": "interface", "tier": "kit-internal", "hash": "e5ad653be21f", "refs": [] },
+    "kit-tools/./plugins/internal/surface#OLD_SURFACE_JSON": { "kind": "const", "tier": "kit-internal", "hash": "f174e44e1ec3", "refs": [] },
     "kit-tools/./plugins/internal/surface#PLUGIN_REGISTRY_FILE": { "kind": "const", "tier": "kit-internal", "hash": "f174e44e1ec3", "refs": [] },
     "kit-tools/./plugins/internal/surface#PLUGIN_REGISTRY_MODULES": { "kind": "const", "tier": "kit-internal", "hash": "f074fb711bac", "refs": [] },
     "kit-tools/./plugins/internal/surface#PLUGIN_ROOTS": { "kind": "const", "tier": "kit-internal", "hash": "f074fb711bac", "refs": [] },

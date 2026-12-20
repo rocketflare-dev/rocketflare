@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Generate the kit's plugin surface from the declared entries (D31): `docs/plugin-surface.json`,
+ * Generate the kit's plugin surface from the declared entries (D31): `packages/kit-tools/plugin-surface.json`,
  * and `docs/plugin-api.md`, the human-readable page beside it.
  *
  *     node packages/kit-tools/bin/plugin-api-doc.mjs            write both files
@@ -49,7 +49,7 @@ function renderHeader() {
   return `# The plugin API
 
 **Generated. Do not edit.** \`node packages/kit-tools/bin/plugin-api-doc.mjs\` writes this file and
-\`docs/plugin-surface.json\` from the source of the plugin entries, and the kit's CI
+\`packages/kit-tools/plugin-surface.json\` from the source of the plugin entries, and the kit's CI
 (\`.github/workflows/kit.yml\`) regenerates both and diffs them. **A diff failure means a file is
 stale. Run the script and commit what it writes.**
 
@@ -58,7 +58,7 @@ app: **it imports the kit's PUBLIC subpaths, and receives everything else as inj
 (\`ctx.units\`, \`ctx.contracts\`, \`ctx.platform\`, \`ctx.actor\`). The kit SDK,
 \`@rocketflare/kit-sdk\`, is the surface written for it; the entries below are its subpaths and the
 handful beside them a plugin reaches for. Any other public subpath of a kit package is importable too
-(\`docs/KIT-API.md\`; every public name is a row of \`packages/kit-tools/ledger/\`). An internal or private module
+(\`docs/CONCEPTS.md\` §21; every public name is a row of \`packages/kit-tools/ledger/\`). An internal or private module
 never is: \`pnpm plugin check\` fails it (\`packages/kit-testkit/src/fixtures/plugins.ts\` holds the
 rule, and every diagnostic carries the replacement import).
 
@@ -72,7 +72,7 @@ deprecated in a released ledger before it is removed) are the promise.
 - **What to import for a job** — "handle a request", "enqueue a job", "prove tenant isolation" —
   is the index in \`.claude/skills/rf-plugin/reference.md\` ("What you want to do").
 - **A member's signature** is in the entry's own file; each entry below names it.
-- **Every member, by entry** is \`docs/plugin-surface.json\`.
+- **Every member, by entry** is \`packages/kit-tools/plugin-surface.json\`.
 `
 }
 
@@ -120,8 +120,8 @@ function renderOutsideRoots() {
   upgrade, left in place by remove. \`apps/web/public/\` is served at \`/\` in dev and copied into
   \`dist/ui\` by the build (\`serveHostPublic\`): \`apps/web/public/<id>/x.png\` is \`/<id>/x.png\`. In a plugin package \`from\` is a package path (a \`seed/\`
   folder), and only the scaffold imports \`@/host/<id>/*\`: the assembly hands it to the engine.
-- **\`dev\`** and **\`appOwned\`** — the dev wiring the kit reads from the manifest (proxy
-  prefixes, aliases, site hosts, dev and build processes; \`docs/CONCEPTS.md\` §16; \`coreEdits\` is
+- **\`dev\`** and **\`appOwned\`** — the dev wiring the kit reads from the manifest
+  (aliases, dev and build processes; \`.claude/skills/rf-plugin/reference.md\`, "The manifest"; \`coreEdits\` is
   refused), and paths inside the plugin's own roots that the developer owns
   (\`apps/web/src/plugins/KIT.md\`).
 `

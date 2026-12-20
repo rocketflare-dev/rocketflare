@@ -1,5 +1,5 @@
 /**
- * The plugin surface ledger this checkout ships (`docs/plugin-surface.json`), read the way a
+ * The plugin surface ledger this checkout ships (`packages/kit-tools/plugin-surface.json`), read the way a
  * compatibility check reads it: every entry it names is a declared entry, and its key shape still
  * matches reality.
  *

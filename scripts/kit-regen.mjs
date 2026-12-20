@@ -12,7 +12,7 @@
  * 1. `layout`: the 0.x paths (`scripts/codemod/layout-0x-paths.json`) and each package's
  *    `exports`, from the layout and the lists (`node scripts/codemod/layout.mjs --write`).
  * 2. `ledger`: `packages/kit-tools/ledger/<package>.json` (`pnpm kit:ledger`), which reads the `exports` above.
- * 3. `plugin-api`: `docs/plugin-surface.json` and `docs/plugin-api.md`
+ * 3. `plugin-api`: `packages/kit-tools/plugin-surface.json` and `docs/plugin-api.md`
  *    (`node packages/kit-tools/bin/plugin-api-doc.mjs`).
  * 4. `example-plugin`: the vendored reference plugin's `plugin.json` `uses`
  *    (`pnpm plugin export example-feature --in-place`), a package file.

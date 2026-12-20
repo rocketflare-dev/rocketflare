@@ -133,7 +133,7 @@ export interface AgentMeta<Input = unknown, Output = unknown> {
   /**
    * The agent's version, `1` when absent. **Bump it when a change would move what a run in
    * flight already recorded**: its `once` / `decide` / `interrupt` / `spawn` keys or their order,
-   * its input or output schema, its tools. A prompt edit does not need one — model turns are
+   * or what a decision is asked about. A prompt edit or a new tool does not need one — model turns are
    * recorded by what was asked (`request_hash`), not by where. Every run records the version it
    * runs under (`agent_runs.agent_version`); a run that resumes under another meets
    * {@link AgentMeta.onVersionChange}, and the gate's recorded-run replay fails a key-order change

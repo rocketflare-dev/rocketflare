@@ -4,7 +4,7 @@
  * to be committed without a porting note: a fragment `docs/upgrades/unreleased/<slug>.md` (the
  * documented way) or an entry in the legacy `docs/upgrades/unreleased.md`.
  *
- * Why bother, given `.github/workflows/ci.yml` checks the same thing: the entry is much easier to
+ * Why bother, given `.github/workflows/kit.yml` checks the same thing: the entry is much easier to
  * write while the change is in your head than a day later from a diff, and the note is the ONLY
  * thing that carries a kit improvement into the copies people are running.
  *
@@ -14,7 +14,8 @@
  *
  * It exits silently in an app rather than the kit: `.rocketflare.json` with an `app` block means
  * somebody's product, and the kit's release discipline is none of its business. It DOES fire in a
- * plugin repository (D31) — a checkout with a `rocketflare-plugin.json` at its root — because a
+ * plugin repository (D31) — a checkout with a plugin's manifest at its root: `plugin.json` beside a
+ * `package.json`, or a 0.x `rocketflare-plugin.json` — because a
  * plugin has the same problem for the same reason: a host absorbs a plugin release by reading its
  * notes, so a release with none is a gap every host has to step over.
  *
@@ -56,7 +57,8 @@ function main() {
   if (payload.tool_name !== 'Bash' || !/\bgit\s+commit\b/.test(command)) return
 
   const manifestPath = path.join(REPO_ROOT, MANIFEST_FILE)
-  const isPluginRepo = existsSync(path.join(REPO_ROOT, PLUGIN_MANIFEST_FILE))
+  const has = file => existsSync(path.join(REPO_ROOT, file))
+  const isPluginRepo = has(PLUGIN_MANIFEST_FILE) || (has('plugin.json') && has('package.json'))
   if (!existsSync(manifestPath) && !isPluginRepo) return
   if (existsSync(manifestPath) && JSON.parse(readFileSync(manifestPath, 'utf8')).app != null) return
   if (!existsSync(path.join(REPO_ROOT, NOTE))) return

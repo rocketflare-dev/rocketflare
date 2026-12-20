@@ -47,7 +47,7 @@ export const CHECK_KINDS = Object.freeze(['harm', 'limit', 'kit-choice'])
 
 /**
  * `'fail'` or `'warn'`: harm and limits fail everywhere; a kit choice fails only in the kit
- * repository and warns in an app (`.claude/rules/kit/code-quality.md`, "In an app").
+ * repository and warns in an app (`.claude/rules/kit/code-quality.md`, "The gate").
  */
 export function checkSeverity(kind, rootOrManifest) {
   if (kind === 'harm' || kind === 'limit') return 'fail'

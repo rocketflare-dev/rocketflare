@@ -123,7 +123,7 @@ export const UI_RULES = {
   'reflex-modal': {
     severity: 'reflex',
     message: 'A form of three or more fields in a modal.',
-    fix: 'A surface somebody fills in or acts on is usually a page (`.claude/rules/kit/ui.md` "Conventions"). Does the brief earn the modal?',
+    fix: 'A surface somebody fills in or acts on is usually a page (`.claude/rules/kit/ui.md` "Pages and components"). Does the brief earn the modal?',
   },
   'section-numbers': {
     severity: 'reflex',

@@ -1,6 +1,6 @@
 /**
  * `packages/kit-tools/bin/deployer.mjs` — the deploy job's side of the external-deployer protocol
- * (docs/DEPLOYER.md, v1).
+ * (.claude/skills/rf-provision/deployer.md, v1).
  *
  * Runs the real script as a child process against a `node:http` fake that plays both the deployer
  * and GitHub's OIDC token endpoint, over a fixture wrangler outdir, toml and assets directory in a

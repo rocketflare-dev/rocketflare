@@ -9,7 +9,7 @@
  * A confined role (`AddedRole.confinedTo`) is refused instead wherever no unit's code may act for
  * it: an API key, a run's requester, `memberCan`, an MCP token. So that case runs in every
  * checkout, the kit's included, an app that confines no role runs this file over its roles plus
- * one fixture role confined to the inbox (`CONFINABLE_KIT_PREFIXES`), as `docs/ROLES.md` declares.
+ * one fixture role confined to the inbox (`CONFINABLE_KIT_PREFIXES`), as `.claude/skills/rf-how-do-i/roles.md` declares.
  */
 
 import { loadConfig } from '@kit-app/config'
@@ -86,7 +86,7 @@ async function answers(check: Check): Promise<Record<string, string>> {
 }
 const of = (ability: AppAbility) => answers((a, s) => ability.can(a, s as never))
 
-/** The fixture's confined role, run when the app confines none: `docs/ROLES.md`'s outsider, inbox only. */
+/** The fixture's confined role, run when the app confines none: `.claude/skills/rf-how-do-i/roles.md`'s outsider, inbox only. */
 const FIXTURE_CONFINED = 'fixtureOutsider'
 const APP_CONFINES = kit.contracts.roles.keys.some(
   r => kit.contracts.roles.definitions[r]?.confinedTo != null

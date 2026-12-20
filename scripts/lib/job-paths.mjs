@@ -58,7 +58,7 @@ const PLUGINS_RUN = [
   // The published plugin API, generated from those entries.
   { glob: 'packages/kit-tools/ledger/**', why: 'the published plugin API' },
   { glob: 'docs/plugin-api.md', why: 'the published plugin API' },
-  { glob: 'docs/plugin-surface.json', why: 'the published plugin API' },
+  { glob: 'packages/kit-tools/plugin-surface.json', why: 'the published plugin API' },
   // What the job's own steps run: `pnpm plugin add` and its audit, the CI plugin list and its
   // reader, the manifest both read, the migration generator, and the dependency set they install.
   { glob: 'packages/kit-tools/src/plugins/**', why: '`pnpm plugin add` and its audit' },

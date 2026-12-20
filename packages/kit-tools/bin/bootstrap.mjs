@@ -246,7 +246,7 @@ async function stepToolchain(plan) {
   const pnpmV = pnpmVersion.output.trim().split('\n').pop() ?? ''
   if (pnpmVersion.code !== 0 || !pnpmV.startsWith('10.')) {
     throw new StepError(`pnpm 10.x not found (${pnpmV || 'missing'})`, {
-      hint: 'corepack enable   (reads packageManager from package.json)',
+      hint: 'npm i -g pnpm@<version>   (the version in packageManager, package.json)',
       output: pnpmVersion.output,
       exitCode: EXIT.prerequisite,
     })

@@ -1,5 +1,5 @@
 /**
- * `lazyHandler` (`units/lazy-handler.ts`, docs/plans/worker-startup.md §2.4 "Behaviour"): a slot's
+ * `lazyHandler` (`units/lazy-handler.ts`, docs/CONCEPTS.md §10, "Worker startup"): a slot's
  * function whose module loads on its first call. The helper itself (one load, shared by concurrent
  * first calls, retried after a failure; the export's name, `this`, arguments, result and errors
  * kept), then the readers: a unit whose every behaviour slot is lazy is read by the kit's dispatch

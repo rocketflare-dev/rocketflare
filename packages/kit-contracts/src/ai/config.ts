@@ -39,7 +39,7 @@ export type AiScope = z.infer<typeof aiScopeSchema>
 /**
  * How private one model call is. `standard` (the default) is the call as the kit always made it.
  * `strict` asks the provider not to keep, train on or reroute the request where the provider
- * takes a request flag for it (per provider in `docs/CONCEPTS.md` §9, "Per-call model options"),
+ * takes a request flag for it (`strictPrivacyFields` in kit-ai's `models/internal/client.ts`),
  * refuses Workers AI (a shared platform model, `ai_not_configured`, `details.reason`
  * `strict_privacy`), and keeps the call's prompt and completion out of every trace sink even when
  * `OBSERVABILITY_CAPTURE_CONTENT` is on. Explicit only: nothing else turns it on.

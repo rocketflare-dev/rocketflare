@@ -712,7 +712,7 @@ export const SEAM_HINTS = Object.freeze([
     seam: 'CSP sources',
     where:
       "`APP_CSP_SOURCES` in apps/web/src/api/csp-sources.ts, or a unit's `cspSources` (https origins by directive: scriptSrc, frameSrc, connectSrc…)",
-    doc: 'docs/CONCEPTS.md §3 "Security headers and the CSP"',
+    doc: 'docs/CONCEPTS.md §3',
   },
   {
     test: p => /useNavBadges\.ts$/.test(p),
@@ -731,14 +731,14 @@ export const SEAM_HINTS = Object.freeze([
     test: p => /UserMenu\.tsx$/.test(p),
     seam: 'user-menu links',
     where: '`userMenu` on a unit, or `createKitUi({ userMenu })` in apps/web/src/ui/kit.ts',
-    doc: 'docs/CONCEPTS.md §16 "User-menu links"',
+    doc: 'docs/CONCEPTS.md §16',
   },
   {
     test: p => /permissions\/|roles|MEMBERSHIP_ROLES|role-labels/.test(p),
     seam: 'roles as cells',
     where:
       "`withCells` / `withProperties` on `roles` in apps/web/src/kit.ts; a new role in `APP_ROLES` (packages/shared/src/units.ts); a domain's `grants`",
-    doc: 'docs/ROLES.md',
+    doc: '.claude/skills/rf-how-do-i/roles.md',
   },
   {
     test: p => /useAppInfo|login-panel|dev-accounts|LogoMark|LoginArt|AuthCard/.test(p),
@@ -764,14 +764,14 @@ export const SEAM_HINTS = Object.freeze([
     test: p => /apps\/cli\/src\/config\.ts$|utils\/core\/hash\.ts$/.test(p),
     seam: 'runtime names',
     where: '`NAMES` in apps/cli/src/cli.ts; `BRAND.slug` in apps/web/src/brand.ts',
-    doc: 'docs/ADAPTING.md §1',
+    doc: '.claude/skills/rf-adapt/adapting.md §1',
   },
   {
     test: p => /services\/agents\/registry|prompts/.test(p),
     seam: 'agents and prompts',
     where:
       "apps/web/src/api/services/agents/registry.ts (`CORE_AGENTS`, `AGENT_PROMPTS`), or a unit's `agents` / `prompts`",
-    doc: 'docs/ADAPTING.md §3',
+    doc: '.claude/skills/rf-how-do-i/slice.md',
   },
   {
     test: p => /jobs|scheduled|cron|queues\/handlers|tools\/|event/.test(p),

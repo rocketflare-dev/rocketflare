@@ -5,8 +5,7 @@ domain, with agents acting on its records under each user's permissions.** Inter
 products are the two usual shapes: an organisation's own operations app, or a product it sells to
 other organisations.
 
-This file is the one place this text lives, and it is kit-only: a copy never receives it. The
-README, `docs/CONCEPTS.md` and `docs/ADAPTING.md` carry its two-line summary.
+Kit-only: a copy never receives this file. The README, `KIT.md` and `docs/CONCEPTS.md` carry its short form.
 
 ## One app, many domains
 
@@ -26,8 +25,7 @@ The rule for where code goes, used everywhere in these docs:
   `pnpm plugin add` (§16).
 - Both are **units**: an id, a namespace, the same slots, one boundary check over both.
 
-An app-owned plugin written before domains existed stays a plugin. It keeps working, and moving it
-is a choice the owner makes by following the recipe in `docs/CONCEPTS.md` §20.
+An app-owned plugin stays a plugin unless its owner moves it: `.claude/skills/rf-plugin/adopt-as-domain.md`.
 
 A new copy is a decision someone argues for, with a reason a domain cannot meet: a separate trust
 or customer boundary that tenants cannot express, a regulatory or data-residency boundary, a

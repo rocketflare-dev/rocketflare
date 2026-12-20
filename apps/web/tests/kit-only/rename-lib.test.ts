@@ -216,7 +216,10 @@ describe('applyReplacements', () => {
   })
 
   it('keeps ADAPTING.md §0–§1 in the kit’s names and renames §2 onwards', () => {
-    const text = readFileSync(path.resolve(__dirname, '../../../../docs/ADAPTING.md'), 'utf8')
+    const text = readFileSync(
+      path.resolve(__dirname, '../../../../.claude/skills/rf-adapt/adapting.md'),
+      'utf8'
+    )
     // One block, so a marker quoted in the prose cannot end it early.
     expect(text.split(RENAME_OFF)).toHaveLength(2)
     expect(text.split(RENAME_ON)).toHaveLength(2)

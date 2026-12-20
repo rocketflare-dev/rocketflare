@@ -146,7 +146,7 @@ export async function kitSide(report, { layout } = {}) {
     const homes = layout ? { layout } : await kitLayoutHome()
     map = pathMap({
       moves: renameMap(kitDir, pin.commit, target),
-      layout: homes.layout,
+      layout: old => GUIDE_MOVES[old] ?? homes.layout?.(old) ?? null,
       pinFiles: [...pinTree.keys()],
       exists: p => targetTree.has(p),
     })
@@ -167,6 +167,18 @@ export async function kitSide(report, { layout } = {}) {
     close: () => lib.cleanup(),
   }
 }
+
+/**
+ * The guides 1.x took out of `docs/`, each merged or rewritten in its new home, so git pairs none
+ * of them: the app's own text that names one is given the new path, not listed as stale.
+ */
+export const GUIDE_MOVES = Object.freeze({
+  'docs/ADAPTING.md': '.claude/skills/rf-adapt/adapting.md',
+  'docs/DEPLOYER.md': '.claude/skills/rf-provision/deployer.md',
+  'docs/EVALS.md': '.claude/skills/rf-evals/reference.md',
+  'docs/NEON-DRIVER.md': 'packages/kit-core/src/db/README.md',
+  'docs/SECURITY-AUDIT.md': '.claude/skills/rf-security/guide.md',
+})
 
 /**
  * The kit's own moves as a lookup: `file(old)` → `{ path, split? }` (path null: gone), `dir(old)`

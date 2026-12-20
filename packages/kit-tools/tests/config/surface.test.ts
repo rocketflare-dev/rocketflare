@@ -47,7 +47,7 @@ function fixtureRepo(files: Record<string, string>): string {
   return dir
 }
 
-/** A `docs/plugin-surface.json` with these `entry :: kind :: name` members and nothing else. */
+/** A `packages/kit-tools/plugin-surface.json` with these `entry :: kind :: name` members and nothing else. */
 const surfaceJson = (rows: string[]) =>
   JSON.stringify({
     schemaVersion: 1,
@@ -74,7 +74,7 @@ describe('readLedger', () => {
    */
   it('reads a top-level member and an expanded interface member alike', () => {
     const root = fixtureRepo({
-      'docs/plugin-surface.json': surfaceJson([
+      'packages/kit-tools/plugin-surface.json': surfaceJson([
         '@/plugins/api :: function :: requestCtx',
         '@/plugins/api :: member :: RequestCtx.guard',
       ]),
@@ -90,6 +90,17 @@ describe('readLedger', () => {
     })
     // Another entry's symbol of the same name is a different member; the key carries the entry.
     expect(ledger.has('@/plugins/api/ui', 'requestCtx')).toBe(false)
+  })
+
+  it('reads the old path only on a host that has no new one', () => {
+    const at = (name: string) => surfaceJson([`@/plugins/api :: function :: ${name}`])
+    const old = { 'docs/plugin-surface.json': at('old') }
+    expect(readLedger(fixtureRepo(old))?.has('@/plugins/api', 'old')).toBe(true)
+    const both = { ...old, 'packages/kit-tools/plugin-surface.json': at('new') }
+    expect(readLedger(fixtureRepo(both))?.has('@/plugins/api', 'new')).toBe(true)
+    expect(readLedger(fixtureRepo(both))?.has('@/plugins/api', 'old')).toBe(false)
+    const broken = { ...old, 'packages/kit-tools/plugin-surface.json': '{ not json' }
+    expect(readLedger(fixtureRepo(broken))).toBeNull()
   })
 
   /**
@@ -186,7 +197,7 @@ describe('moduleImports', () => {
 describe('missingFrom', () => {
   const ledger = readLedger(
     fixtureRepo({
-      'docs/plugin-surface.json': surfaceJson([
+      'packages/kit-tools/plugin-surface.json': surfaceJson([
         '@/plugins/api :: function :: requestCtx',
         '@/plugins/api :: function :: createRouter',
         '@/plugins/api/ui :: const :: api',

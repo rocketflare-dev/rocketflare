@@ -12,7 +12,7 @@
  *
  * Kit-only: the replant is kit tooling.
  */
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -36,7 +36,7 @@ import {
   takeInventory,
   writeReport,
 } from '../../../../scripts/replant/inventory.mjs'
-import { pathMap } from '../../../../scripts/replant/sort-context.mjs'
+import { GUIDE_MOVES, pathMap } from '../../../../scripts/replant/sort-context.mjs'
 import {
   extractAddedBlocks,
   extractedPathOf,
@@ -701,6 +701,14 @@ describe('the rules, alone', () => {
     expect(ruleGlob('apps/web/src/api').test('apps/web/src/api/index.ts')).toBe(true)
     expect(rulePaths('---\npaths: ["a/**", \'b/*.ts\']\n---\n# x\n')).toEqual(['a/**', 'b/*.ts'])
     expect(rulePaths('# no front matter\n')).toBeNull()
+  })
+
+  it('sends each guide 1.x took out of docs/ to a file this tree has', () => {
+    const repo = path.resolve(import.meta.dirname, '../../../..')
+    for (const [old, now] of Object.entries(GUIDE_MOVES)) {
+      expect(existsSync(path.join(repo, old)), old).toBe(false)
+      expect(existsSync(path.join(repo, now)), now).toBe(true)
+    }
   })
 
   it('maps a 0.x folder only when every file in it moved by one prefix', () => {

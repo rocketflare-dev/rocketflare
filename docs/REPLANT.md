@@ -35,30 +35,9 @@ published plugin is an item too, re-made on that plugin's package.
 | The app edited | Items | What to expect |
 | --- | --- | --- |
 | Nothing of the kit | 1–3 (the database, `.dev.vars`) | under an hour: the phases are scripted |
-| A few files | about one per edited file | a few hours; the first rehearsal copy (below) had 12 |
-| Tens of files, the kit's services | tens | a day or more; the second rehearsal copy had 79 |
+| A few files | about one per edited file | a few hours |
+| Tens of files, the kit's services | tens | a day or more |
 | A kit file rewritten (an agent runtime, a nav) | one item, but a large one | the owner decides whether to carry it as an edit |
-
-Measured on a scratch copy of 0.51.4 with eight hand edits (one per rung, a scaffold route and
-its test), one own domain, own text in a `CLAUDE.md`, and one commit on `main` during the replant:
-check, inventory (5 s), plant with its install (15 s), the twelve carries, guidance, tests and the
-rewrite took under a minute of machine time. The loop had 12 items, each a few minutes of an
-agent's work; `finish` (install, `kit:verify`, the gate) took 46 s. The gate found one thing the
-loop had not: a helper moved out of a kit file must live inside the domain that imports it.
-
-A second rehearsal took a heavier scratch copy: cut at 0.50.0 and brought to 0.51.4 by its own
-upgrader, two own domains with tables, routes, pages, jobs, an agent and a tool, 47 edited kit
-files across every class (brand and theme, both tomls, permissions, nav, routes and pages, kit
-services, three behaviour changes, two restyled components, a column on a kit table), eight
-changed kit tests, 15,000 characters of own guidance, and three plugins (two published, one
-edited; one the app's own). The scripted phases took about six minutes; the loop had 79 items
-(42 closed with a change, 31 settled by another item's change or with nothing to do) and about
-twenty minutes of an agent's work, most of it turning the app's shipments code into a domain;
-`finish` ran the gate five times before it passed (90 s each), each failure a kit test the loop
-had not run (since then, `done` runs the kit tests each item brings into the gate; not yet
-measured on a rehearsal). The database step on a restored copy of the seeded database: the migration was
-additive, the role renamed, every row and policy equal, isolation held as `rocketflare_app`, and
-the rollback brought back a working 0.51.4.
 
 ## The order of the work
 
@@ -115,31 +94,6 @@ app whose `apps/web/.env.test` takes the port from a variable (`localhost:${TEST
 must have it set in the shell: unset, the run would reach the committed default, which on the
 machine running the replant may be another app's server, so both refuse, and nothing runs.
 `--allow-default-port` takes the default on purpose.
-
-### The kit's 1.0.0 cut again before the hand-over
-
-Before 1.0.0 ships, the kit may cut it again at a later commit after a replant planted the old
-one. `refresh` does not take it (it carries the 0.x app's own new commits); the replanted worktree
-takes it as an upgrade of the same version, one commit of its own, before the hand-over:
-
-```
-rm -rf .upgrade                                  # in the worktree: the mirror holds the old tag
-pnpm kit:upgrade --to 1.0.0 [--repo <kit>]       # the plan: "1.0.0 (commit A) → 1.0.0 cut again (commit B)"
-pnpm kit:upgrade --to 1.0.0 [--repo <kit>] --apply
-```
-
-The kit repository must still hold the commit the worktree took (a branch on it): the upgrade
-compares the two 1.0.0 trees, replaces what the app has not changed and reads 1.0.0's note in
-full. A worktree planted from a 1.0.0 cut before this existed answers "Already on 1.0.0": run the
-release's own upgrader on it instead, from a checkout of the kit at the new tag:
-
-```
-rm -rf .upgrade
-KIT_UPGRADE_ROOT="$PWD" node <kit checkout at 1.0.0>/packages/kit-tools/bin/upgrade.mjs --to 1.0.0 --repo <kit>
-```
-
-then the same with `--apply`. Only before 1.0.0 ships: a released tag never moves, and an upgrade
-refuses one that has.
 
 ## The database
 
@@ -204,22 +158,10 @@ compared and an edit the app made to them is missed.
 
 ## Not verified yet
 
-Said plainly, so nobody relies on it:
-
-- **Real apps, so far.** Two real apps have replanted: a heavily edited one onto 1.0.0 (hundreds of
-  items, six of its own plugins converted to packages), and one that edited almost nothing onto
-  1.2.0 (twelve items, `finish` green on its first run, every page and role equal to its 0.x self).
-  Each found defects the rehearsals had not (a stale local `main`, an own `LICENSE` replaced, a
-  parity compare that could not pass on a release that adds a table); each is fixed with a test.
-  A real app with published plugins carried as packages has not replanted yet.
-- **The live database step**: the role rename and its rollback are proved on a local Postgres 17
-  (and the `neon` driver through its local proxy), and on a restored copy of a seeded database;
-  not on Neon itself, where the migration owner is not a superuser; never on a copy of real
-  production data, and never in `enforce` mode under load.
-- **An app in `TENANT_SCOPE_MODE=enforce`**: both rehearsals ran in `off`.
-- **A published plugin carried as its package with the app's edits re-made**, then upgraded by
-  `pnpm plugin upgrade`: proved by fixtures and a scratch copy, not by a rehearsal of a real app.
-- **The staging deploy** of a replanted app, and its deploy workflow's migrate.
-- **The app's other checkouts and CI after the hand-over**: the rehearsals checked the app's own
-  checkout only (it needs `pnpm install`, and its pre-replant test database dropped by name).
-- **A workbench other than macOS.** The scripts were run on macOS only.
+- **The live database step on Neon**, where the migration owner is not a superuser, or on a copy of real production data. It is proved on a
+  local Postgres 17, and on the `neon` driver through its local proxy
+- **An app in `TENANT_SCOPE_MODE=enforce`**
+- **A real app's published plugin** carried as its package with the app's edits, then upgraded by `pnpm plugin upgrade`
+- **The staging deploy** of a replanted app, and its deploy workflow's migration
+- **The app's other checkouts and CI after the hand-over**: each needs `pnpm install`, and its pre-replant test database dropped by name
+- **Any machine but macOS**

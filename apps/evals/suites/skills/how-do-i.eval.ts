@@ -1,12 +1,12 @@
 /**
- * `/rf-how-do-i` step 0 — where a piece of work goes (`docs/CONCEPTS.md` §20). A model is given
+ * `/rf-how-do-i` step 0 — where a piece of work goes (`.claude/rules/kit/domains.md`). A model is given
  * the skill as its instructions, with the documents step 0 sends it to, then a request in an app
  * that already exists. "Add expenses approval" must come back as an
  * app DOMAIN, not a plugin and not a new copy; the contrasting cases are a reusable connector
  * (plugin), a new customer (an organisation in the app) and a data-residency contract (a new copy).
  *
  * `expected.output` is the placement, scored by `PlacementJudge` from the answer's last
- * `Placement:` line; `RubricJudge` grades the reason. Changing the skill or §20 changes the
+ * `Placement:` line; `RubricJudge` grades the reason. Changing the skill or that rule changes the
  * prompt hash, so `--compare` reads a skill edit as a prompt change.
  *
  * `pnpm eval how-do-i`. Needs a chat model key; never in the gate.
@@ -26,7 +26,7 @@ End with one line, exactly: \`Placement: <domain|plugin|core|tenant|new-copy>\``
 describeCases('skills · how-do-i', {
   harness: skillHarness({
     skill: 'rf-how-do-i',
-    docs: [{ path: 'docs/CONCEPTS.md', section: '20. App domains' }],
+    docs: [{ path: '.claude/rules/kit/domains.md' }],
     task: TASK,
   }),
   judges: [PlacementJudge(), RubricJudge()],

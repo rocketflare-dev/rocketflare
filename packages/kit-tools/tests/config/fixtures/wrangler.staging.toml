@@ -40,26 +40,26 @@ TENANCY_MODE = "multi"                 # multi | single   (docs/CONCEPTS.md → 
 SIGNUP_MODE = "invite_only"            # open | invite_only | approval
 #   TENANT_CREATION = "admin_only"     # self_service (default) | admin_only: only a global admin creates an organisation by hand
 TENANT_SCOPE_MODE = "off"              # off | enforce    (docs/RLS.md — enforce needs an app-role connection)
-DATABASE_DRIVER = "neon"               # neon | postgres (D35, docs/DEPLOY.md § Database driver). Missing = postgres.
+DATABASE_DRIVER = "neon"               # neon | postgres (docs/DEPLOY.md § Database driver). Missing = postgres.
                                        # neon: the DATABASE_URL Worker secret (pooled Neon URI), no Hyperdrive.
                                        # postgres: the [[hyperdrive]] block below, any Postgres. Locally .dev.vars wins.
-AGENT_MAX_OUTPUT_TOKENS = "16384"      # AI (D17): per-call max_tokens when a tenant config sets none
-AGENT_MAX_TURNS = "30"                 # AI (D17): turn cap for every tool loop
-CHAT_KNOWLEDGE_TOOLS = "true"          # AI (D18): chat may call its tools, knowledge and every unit's ("false" = tool-free chat)
-CHAT_HISTORY_MAX_CHARS = "24000"       # AI (D17): history a chat turn replays; older turns are summarised
+AGENT_MAX_OUTPUT_TOKENS = "16384"      # AI: per-call max_tokens when a tenant config sets none
+AGENT_MAX_TURNS = "30"                 # AI: turn cap for every tool loop
+CHAT_KNOWLEDGE_TOOLS = "true"          # AI: chat may call its tools, knowledge and every unit's ("false" = tool-free chat)
+CHAT_HISTORY_MAX_CHARS = "24000"       # AI: history a chat turn replays; older turns are summarised
 AGENT_INTERRUPT_TIMEOUT = "168 hours"   # Agents (#17): how long a run parked on a human waits (step.waitForEvent timeout)
-AGENT_MAX_ACTIVE_RUNS_PER_TENANT = "50"  # Agents (D39): runs one tenant may have queued/running/parked at once (429 above)
-# Agent budgets (D39) — unset = no cap; add to BOTH files to turn one on (docs/CONCEPTS.md §9):
+AGENT_MAX_ACTIVE_RUNS_PER_TENANT = "50"  # Agents: runs one tenant may have queued/running/parked at once (429 above)
+# Agent budgets — unset = no cap; add to BOTH files to turn one on (docs/CONCEPTS.md §9):
 #   AGENT_RUN_MAX_TOKENS = "200000"       # per run, every call and decision, cached tokens included (meta.budget overrides)
 #   AGENT_RUN_MAX_COST_USD = "1.00"       # per run, priced calls only (meta.budget overrides)
 #   AGENT_TENANT_DAILY_COST_USD = "50"    # per tenant per UTC day, checked at enqueue and per call
 #   CHAT_TENANT_DAILY_COST_USD = "20"     # the kit chat, per tenant per UTC day, checked before a turn
 #   CHAT_USER_DAILY_COST_USD = "2"        # the kit chat, per person per tenant per UTC day
-# Knowledge (D43) — unset = 20 candidates, no threshold, no cap; add to BOTH files to set one (docs/CONCEPTS.md §9):
+# Knowledge — unset = 20 candidates, no threshold, no cap; add to BOTH files to set one (docs/CONCEPTS.md §9):
 #   RERANK_CANDIDATES = "50"              # chunks sent to the reranker (5-100, default 20); more = slower
 #   RERANK_MIN_SCORE = "0.15"             # drop reranked search hits below this (0-1, per-model scale)
 #   KNOWLEDGE_TENANT_DAILY_COST_USD = "5" # per tenant per UTC day; only extraction pauses at it
-FEATURES_ENABLED = ""                  # Feature flags (D30): keys this environment ships at all; blank = none (fail-closed)
+FEATURES_ENABLED = ""                  # Feature flags: keys this environment ships at all; blank = none (fail-closed)
 # Direct uploads (services/uploads, opt-in): with these and the key pair, files PUT straight to R2.
 # `pnpm provision cloudflare <env>` writes both; the R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY Worker
 # secrets come from `provision secrets <env>` (docs/DEPLOY.md § Direct uploads).
@@ -67,9 +67,9 @@ R2_ACCOUNT_ID = ""                     # the account id; blank = uploads go thro
 FILES_BUCKET_NAME = "rocketflare-files-staging"     # the FILES bucket's S3 name — keep it equal to its bucket_name
 DATA_JURISDICTION = ""                 # eu | us | fedramp: where R2, KV and the hub rest; blank = none. `pnpm provision neon`
                                        # writes it from the database region, identical in both files (docs/DEPLOY.md § Data residency)
-OBSERVABILITY_CAPTURE_CONTENT = "false"  # Tracing (D32): "true" records prompts/completions/tool I/O in the export AND ai_spans
-OBSERVABILITY_SPAN_RETENTION_DAYS = "14"   # Tracing (D32): days of ai_spans the nightly prune keeps
-# Tracing backend (D32) — add these to BOTH files when you pick one (docs/DEPLOY.md § Tracing):
+OBSERVABILITY_CAPTURE_CONTENT = "false"  # Tracing: "true" records prompts/completions/tool I/O in the export AND ai_spans
+OBSERVABILITY_SPAN_RETENTION_DAYS = "14"   # Tracing: days of ai_spans the nightly prune keeps
+# Tracing backend — add these to BOTH files when you pick one (docs/DEPLOY.md § Tracing):
 #   OBSERVABILITY_PRESET = "langfuse"    # langfuse | phoenix | generic (unset + Langfuse keys = langfuse)
 #   OTEL_EXPORTER_OTLP_ENDPOINT = "https://…"   # unset + Langfuse keys = <LANGFUSE_BASE_URL>/api/public/otel
 #   OBSERVABILITY_TRACE_URL = "https://cloud.langfuse.com/project/<id>/traces/{traceId}"
@@ -119,7 +119,7 @@ not_found_handling = "single-page-application"
 # considers a navigation with index.html — without ever invoking `fetch`. `Sec-Fetch-Mode: navigate`
 # is not just the address bar: an `<object>`/`<iframe>` embed and an `<a download>` click are
 # navigations too, so `GET /api/files/:id` was served the SPA shell instead of the file (the
-# document viewer's PDF embed, D18). These prefixes are the app's server surface — the same list the
+# document viewer's PDF embed). These prefixes are the app's server surface — the same list the
 # catch-all in `api/index.ts` JSON-404s — and they must reach the Worker whatever the request mode.
 run_worker_first = [
   "/api",
@@ -145,12 +145,12 @@ run_worker_first = [
   # tick with 405 before the Worker runs.
   "/__internal",
   "/__internal/*",
-  # An installed plugin's own prefixes go here too, in barrel order (D31) — the analytics plugin
+  # An installed plugin's own prefixes go here too, in barrel order — the analytics plugin
   # adds "/cubejs-api". `pnpm plugin add` prints the step; `pnpm provision cloudflare
   # <env>` writes it. The parity test reads `API_PREFIXES`, so a forgotten one fails the gate.
 ]
 
-# Postgres (D35). Under DATABASE_DRIVER = "neon" there is NO [[hyperdrive]] block — wrangler refuses
+# Postgres. Under DATABASE_DRIVER = "neon" there is NO [[hyperdrive]] block — wrangler refuses
 # to deploy one whose id does not exist — and the Worker reads the DATABASE_URL secret instead.
 # `pnpm provision cloudflare staging --driver postgres` switches: it creates the Hyperdrive config, adds
 # the block below to BOTH files and sets DATABASE_DRIVER = "postgres". The block it writes:
@@ -171,24 +171,24 @@ run_worker_first = [
 binding = "RATE_LIMIT_KV"
 id = "<KV_RATE_LIMIT_STAGING_ID>"
 
-# Plugin bindings (D31) are appended to the sections above by `pnpm provision cloudflare <env>`,
+# Plugin bindings are appended to the sections above by `pnpm provision cloudflare <env>`,
 # which reads each installed plugin’s plugin.json (bindings, crons, apiPrefixes, vars) and writes
 # the same declarations into BOTH tomls. Never hand-edit one of a plugin’s blocks in one file only.
 
-# Cron triggers — dispatched by src/api/scheduled.ts keyed on event.cron.
+# Cron triggers — dispatched by kit-core's jobs/internal/scheduled.ts keyed on event.cron.
 [triggers]
 crons = [
   "0 4 * * *",     # Daily 04:00 UTC — prune expired sessions, magic links, rate-limit state
   "16 * * * *",    # Hourly at :16 — settle agent runs whose Workflow instance ended unsettled, send
                    # HITL reminders. Hourly so an idle Neon compute can suspend; :16 so it shares
                    # the wake of the analytics plugin's "15 * * * *" without sharing its expression
-  # An installed plugin's crons go here too, identical in both files (D31): a plugin declares the
+  # An installed plugin's crons go here too, identical in both files: a plugin declares the
   # EXPRESSION in its `plugin.json` and contributes the TASK through `ServerPlugin.scheduledTasks`,
   # and a task registered under an expression no toml declares simply never runs. The analytics
   # plugin's is "15 * * * *" — hourly, rebuilding its fact tables per tenant.
 ]
 
-# Background jobs (D7): one queue, one consumer; `src/api/queue.ts` dispatches on `batch.queue`.
+# Background jobs: one queue, one consumer; kit-core's jobs/internal/consumer.ts dispatches on `batch.queue`.
 # The name must start `<APP_SLUG>-jobs` (APP_SLUG is `src/brand.ts` `slug`), or the consumer acks
 # every batch as an unknown queue. `packages/kit-testkit/checks/config/runtime-names.test.ts` checks it.
 # Create: wrangler queues create rocketflare-jobs-staging && wrangler queues create rocketflare-jobs-dlq-staging
@@ -208,7 +208,7 @@ max_retries = 3
 retry_delay = 60
 dead_letter_queue = "rocketflare-jobs-dlq-staging"
 
-# Realtime (D8): stateless WebSocket hub Durable Object, one instance per tenant
+# Realtime: stateless WebSocket hub Durable Object, one instance per tenant
 # (`idFromName(tenantId)`, inside DATA_JURISDICTION when set), hibernation API. Implementing a DO
 # in-script disables preview URLs.
 [[durable_objects.bindings]]
@@ -221,13 +221,13 @@ class_name = "NotificationsHub"
 tag = "v1"
 new_sqlite_classes = ["NotificationsHub"]
 
-# File storage (D23): R2 behind `services/storage.ts`. Create: wrangler r2 bucket create rocketflare-files-staging
+# File storage: R2 behind `services/storage.ts`. Create: wrangler r2 bucket create rocketflare-files-staging
 # Under DATA_JURISDICTION provisioning creates the bucket there and writes `jurisdiction = "<it>"` below.
 [[r2_buckets]]
 binding = "FILES"
 bucket_name = "rocketflare-files-staging"
 
-# Workers AI (D17/D18): the zero-key floor for chat (`@cf/meta/llama-3.3-70b-instruct-fp8-fast`),
+# Workers AI: the zero-key floor for chat,
 # embeddings (`@cf/baai/bge-m3`, 1024-dim) and document conversion (`AI.toMarkdown`); billed to this
 # account. Optional in code: the resolver falls through to keys / tenant providers when absent.
 [ai]
@@ -238,7 +238,7 @@ binding = "AI"
 # for that. Embeddings then fall back to EMBEDDINGS_API_KEY or "none".
 remote = true
 
-# Agent runs (D7): the ONE Workflow class — the agent runtime IS the example workflow. `name` is
+# Agent runs: the ONE Workflow class — the agent runtime IS the example workflow. `name` is
 # ACCOUNT-scoped (staging uses `-staging`); binding and class_name are identical in both tomls.
 # Nothing to create: `wrangler deploy` registers the Workflow. Instance id = agent_runs.id.
 [[workflows]]
@@ -246,7 +246,7 @@ name = "rocketflare-agent-run-staging"
 binding = "AGENT_RUN_WORKFLOW"
 class_name = "AgentRunWorkflow"
 
-# The Worker deployment a run executes on (`agent_runs.worker_version_id`, D44): with
+# The Worker deployment a run executes on (`agent_runs.worker_version_id`): with
 # `meta.version` it is how a run parked across a deploy is told apart. No create step.
 [version_metadata]
 binding = "CF_VERSION_METADATA"
@@ -262,4 +262,4 @@ binding = "SELF"
 service = "rocketflare-staging"
 
 # ---- Added in later phases (keep this list in sync with wrangler.toml) ----------
-# Phase 4 (D19): optional [[analytics_engine_datasets]] for product telemetry — not wired yet
+# Optional [[analytics_engine_datasets]] for product telemetry — not wired yet

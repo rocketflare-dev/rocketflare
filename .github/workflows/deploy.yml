@@ -1,6 +1,6 @@
 name: Deploy
 
-# "The release dance" (docs/DEPLOY.md):
+# "The release dance" (SETUP.md 3.7):
 #
 #   1. Push a version tag  X.Y.Z          →  job `staging`     apps/web/wrangler.staging.toml
 #      (git tag 0.1.1 && git push origin 0.1.1)
@@ -54,7 +54,7 @@ name: Deploy
 # managed here: `pnpm --filter @rocketflare/web exec wrangler secret put <NAME> [-c wrangler.staging.toml]`
 # once per worker.
 #
-# Deploying through an external deployer (docs/DEPLOYER.md, off by default): set the repository
+# Deploying through an external deployer (.claude/skills/rf-provision/deployer.md, off by default): set the repository
 # variable DEPLOYER_URL (and optionally DEPLOYER_AUDIENCE) and both jobs take the second path. The
 # job then needs NO Cloudflare token and NO DATABASE_URL secret: it proves who it is with GitHub's
 # OIDC token (`id-token: write`) and `packages/kit-tools/bin/deployer.mjs` runs start (wait for approval) → build
@@ -63,7 +63,7 @@ name: Deploy
 # with them → activate → finish (always). With DEPLOYER_URL unset nothing below changes: migrate →
 # build → `wrangler deploy -c dist/api/wrangler.json`.
 #
-# Build once (deployer path only, docs/DEPLOYER.md → Build once): on a tag, staging packs what it
+# Build once (deployer path only, .claude/skills/rf-provision/deployer.md → Build once): on a tag, staging packs what it
 # built into `launch-bundle-<tag>.tgz` (`packages/kit-tools/bin/bundle.mjs pack`) and `release-bundle` attaches it
 # to a DRAFT GitHub Release for the tag. A draft fires no `release: published`, so nothing reaches
 # production until somebody publishes it — and then production verifies the bundle against the
@@ -249,7 +249,7 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
 
-      # Deployer path (docs/DEPLOYER.md): open a ticket and wait for approval (WAIT_SECONDS, 300).
+      # Deployer path (.claude/skills/rf-provision/deployer.md): open a ticket and wait for approval (WAIT_SECONDS, 300).
       # `start` exports DEPLOYER_TICKET for the later deployer steps.
       - name: Ask the deployer to deploy (waits for approval)
         if: vars.DEPLOYER_URL != ''

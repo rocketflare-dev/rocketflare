@@ -1,6 +1,6 @@
 /**
  * A mount whose router is loaded on its first request, so its routes and everything they import
- * cost nothing at Worker startup (docs/plans/worker-startup.md §2.4). Every mount slot takes one:
+ * cost nothing at Worker startup (docs/CONCEPTS.md §10, "Worker startup"). Every mount slot takes one:
  * `mounts`, `publicMounts` and `publicSites.router` accept `() => import('./routes').then(m => m.router)`
  * where they accept a router.
  *

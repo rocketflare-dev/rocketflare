@@ -1,4 +1,4 @@
-# The local Neon proxy (D35): our mirror of the community image, with our start script baked in.
+# The local Neon proxy: our mirror of the community image, with our start script baked in.
 # Baked, not bind-mounted: a mount only works where the Docker VM can see the checkout (Colima and
 # remote contexts share $HOME at most), and a missing source mounts as an EMPTY DIRECTORY.
 #
