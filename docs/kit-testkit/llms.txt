@@ -1,0 +1,506 @@
+# @rocketflare/kit-testkit: every export
+
+Generated. Do not edit. A location is `<page>:<from>-<to>`: lines of `docs/kit-testkit/<page>.md`.
+Find a name, then read its lines: `grep -w <Name> docs/kit-testkit/llms.txt`, then `sed -n '<from>,<to>p' docs/kit-testkit/<page>.md`.
+An app's tests may write `@testkit/<subpath>` for `@rocketflare/kit-testkit/<subpath>`: the same module.
+The other references: `docs/kit-sdk/llms.txt` (`@rocketflare/kit-sdk`). Every package at once: `grep -w <Name> docs/kit-testkit/llms.txt docs/kit-sdk/llms.txt`.
+
+DatabaseImplementation conformance/database:11-28 interface — What a runtime hands the database suites.
+describeDatabase conformance/database:29-38 const — Raw results, errors, transactions and the kit's raw-SQL readers, the same under the driver.
+describeIdentitySeam conformance/database:39-48 const — The plugin identity seam's multi-step writes (`@rocketflare/kit-sdk/identity`).
+describeUnreachableDatabase conformance/database:49-57 const — A database that cannot be reached is a 503 `database_unavailable` under EVERY driver, not a 500.
+AiImplementation conformance/platform/ai:11-23 interface — What a runtime hands the AI suite.
+AiInstance conformance/platform/ai:24-39 interface — A fresh model runtime and what the suite must observe and steer that `run` does not expose.
+describeAi conformance/platform/ai:40-47 const
+ScriptedChatTurn conformance/platform/ai:48-60 interface — One answer of a scripted chat model.
+ConverterImplementation conformance/platform/converter:11-24 interface — What a runtime hands the converter suite.
+ConverterInstance conformance/platform/converter:25-40 interface — A fresh converter, and how the suite steers what the next conversion meets.
+describeConverter conformance/platform/converter:41-47 const
+DeliveredEmail conformance/platform/email:11-31 interface — A message as a handler received it, and what the handler's answers did.
+describeEmail conformance/platform/email:32-39 const
+EmailImplementation conformance/platform/email:40-52 interface — What a runtime hands the email suite.
+InboundEmailSpec conformance/platform/email:53-65 interface — One inbound message as the suite describes it.
+describeJobs conformance/platform/jobs:13-20 const
+JobOutcome conformance/platform/jobs:21-30 type — How the consumer settled one delivered message, as the runtime recorded it.
+JobsContracts conformance/platform/jobs:31-40 type — The contracts a producer validates against, as the interface names them.
+JobsDelivery conformance/platform/jobs:41-56 interface — What was sent, handed to a consumer as this runtime delivers it (the first delivery).
+JobsImplementation conformance/platform/jobs:57-69 interface — What a runtime hands the jobs suite.
+JobsInstance conformance/platform/jobs:70-86 interface — A fresh producer over an empty queue, and the probes the interface does not expose.
+QueuedJob conformance/platform/jobs:87-98 interface — One message as it waits on the runtime's queue.
+describeLimits conformance/platform/limits:11-18 const
+LimitsImplementation conformance/platform/limits:19-31 interface — What a runtime hands the limits suite.
+LimitsInstance conformance/platform/limits:32-47 interface — A fresh limiter and lock store, empty, over one clock the suite moves.
+describeMailer conformance/platform/mailer:11-18 const
+MailerImplementation conformance/platform/mailer:19-31 interface — What a runtime hands the mailer suite.
+MailerInstance conformance/platform/mailer:32-47 interface — A fresh mailer, and the probes its interface hides.
+SentMail conformance/platform/mailer:48-62 interface — One message as it reached the runtime, the sender as `{ name?, address }`.
+describeRealtime conformance/platform/realtime:11-18 const
+RealtimeClient conformance/platform/realtime:19-32 interface — One admitted connection, as its client sees it.
+RealtimeImplementation conformance/platform/realtime:33-45 interface — What a runtime hands the realtime suite.
+RealtimeInstance conformance/platform/realtime:46-58 interface — A fresh hub with no connections, and the probe the interface hides.
+describeRuns conformance/platform/runs:13-20 const
+RunBody conformance/platform/runs:21-30 type — A durable run's body, as the suite writes them.
+RunsImplementation conformance/platform/runs:31-44 interface — What a runtime hands the runs suite.
+RunsInstance conformance/platform/runs:45-60 interface — A fresh engine whose every instance runs one body, and the probes the interface hides.
+describeStorage conformance/platform/storage:11-18 const
+StorageBuckets conformance/platform/storage:19-32 interface — The named stores a runtime's `bucket()` answers (kit-only).
+StorageImplementation conformance/platform/storage:33-46 interface — What a runtime hands the storage suite.
+describeSwitches conformance/platform/switches:11-18 const
+SwitchesImplementation conformance/platform/switches:19-31 interface — What a runtime hands the switches suite.
+SwitchesInstance conformance/platform/switches:32-45 interface — A fresh, empty store of switches, and the clock it reads.
+describeRoles conformance/roles:11-18 const
+RolesDatabase conformance/roles:19-33 interface — The database half.
+RolesImplementation conformance/roles:34-48 interface — What an app hands the suite.
+RolesPerson conformance/roles:49-62 interface — A person in an organisation, at a role, with the credentials that act as them there.
+RolesRequest conformance/roles:63-76 interface — One request through the app under test, as a person (`headers`) or nobody.
+describeAccessRoutes conformance/routes/access:9-15 const
+describeActivityRoutes conformance/routes/activity:9-15 const
+describeAdminRoutes conformance/routes/admin:9-15 const
+describeAgentsRoutes conformance/routes/agents:9-15 const
+describeAiRoutes conformance/routes/ai:9-15 const
+describeAuthRoutes conformance/routes/auth:9-15 const
+describeBudgetsRoutes conformance/routes/budgets:9-15 const
+describeChatRoutes conformance/routes/chat:9-15 const
+describeDocumentsRoutes conformance/routes/documents:9-15 const
+describeDomainGrantsRoutes conformance/routes/domain-grants:9-15 const
+describeEvalsRoutes conformance/routes/evals:9-15 const
+describeFeaturesRoutes conformance/routes/features:9-15 const
+describeFeedbackRoutes conformance/routes/feedback:9-15 const
+describeGroupsRoutes conformance/routes/groups:9-15 const
+describeHealthRoutes conformance/routes/health:9-15 const
+describeHomeRoutes conformance/routes/home:9-15 const
+callAs conformance/routes/host:15-24 function — Send `route` with `call`, as `as` (no credentials when omitted).
+closedHere conformance/routes/host:25-34 function — The refusal `route` answers every caller in this app, by design.
+ContractCall conformance/routes/host:35-48 interface — What one call of a contract carries.
+cookiesOf conformance/routes/host:49-58 function — The cookies a response writes, by name.
+Credentials conformance/routes/host:59-68 type — Request headers that act as one person in one organisation (`Authorization`, a cookie…).
+declared conformance/routes/host:69-78 function — The error `route` declares with `status` (and `code`).
+Entity conformance/routes/host:79-91 interface — A knowledge entity as a route names it.
+expectAnswer conformance/routes/host:92-101 function — The success rule.
+expectCookies conformance/routes/host:102-111 function — The cookie rule.
+expectRefusal conformance/routes/host:112-121 function — The error rule.
+expectStream conformance/routes/host:122-131 function — The stream rule (`answer: 'sse'`).
+HostRequest conformance/routes/host:132-147 interface — One request, as the host sends it.
+itRefusesApiKeys conformance/routes/host:148-157 function — The `session` rule, one test.
+itRequiresSignIn conformance/routes/host:158-167 function — The sign-in rule, one test.
+NO_SUCH_ID conformance/routes/host:168-177 const — A uuid no row has.
+once conformance/routes/host:178-187 function — One value per key, computed on first use.
+pathFor conformance/routes/host:188-197 function — The path a call sends.
+required conformance/routes/host:198-207 function — The step a host must supply for a suite, or the test fails naming it.
+RouteHost conformance/routes/host:208-234 interface — What an app hands the route suites.
+RouteOrganisation conformance/routes/host:235-251 interface — A fresh organisation, with an owner and a plain member, each able to call its routes.
+RoutePerson conformance/routes/host:252-265 interface — A signed-in person with no organisation yet.
+runsAheadOfRollout conformance/routes/host:266-275 function — Whether the app runs `role` ahead of rollout (`aheadOfRollout` on its role contracts).
+tenancyModeOf conformance/routes/host:276-285 function — The tenancy mode the app runs in, as its own session answer states it (`tenancyMode`).
+Without conformance/routes/host:286-294 type — What a request may be sent without (`RouteHost.send`).
+describeInvitationsRoutes conformance/routes/invitations:9-15 const
+describeKeysRoutes conformance/routes/keys:9-15 const
+describeKnowledgeRoutes conformance/routes/knowledge:9-15 const
+describeMcpRoutes conformance/routes/mcp:9-15 const
+describeMeRoutes conformance/routes/me:9-15 const
+describeMembersRoutes conformance/routes/members:9-15 const
+describeNotificationsRoutes conformance/routes/notifications:9-15 const
+describeTenantRoutes conformance/routes/tenant:9-15 const
+describeTracesRoutes conformance/routes/traces:9-15 const
+describeUploadsRoutes conformance/routes/uploads:9-15 const
+describeUnitHooks conformance/units-hooks:11-18 const
+UnitHooksImplementation conformance/units-hooks:19-35 interface — What an app hands the suite.
+answerRun fixtures/agent-runs:13-22 function — Answer what a parked run is waiting on, as the resolve route does, then un-park it so `continueRun` picks it up.
+AnswerRunOptions fixtures/agent-runs:23-37 interface
+continueRun fixtures/agent-runs:38-47 function — The Workflow's execute step, once, over a claimed run.
+ContinueRunOptions fixtures/agent-runs:48-61 interface
+decideWithShapes fixtures/agent-runs:62-71 function — `sift` and `pick` on top of any raw decide — the runtime's, or replay's, which serves recorded answers.
+listReplayableRuns fixtures/agent-runs:72-81 function — The settled runs of one agent in one tenant, newest first.
+liveReplayWarnings fixtures/agent-runs:82-91 function — What a LIVE replay should be told before it starts.
+parkOnAsk fixtures/agent-runs:92-101 function — Park a running run on an ask of `spec` under `key`, as an agent's `ctx.ask` does.
+readRun fixtures/agent-runs:102-111 function — What a run has recorded, read back as the run pages read it.
+recordingVersionProblem fixtures/agent-runs:112-121 function — Replay a recorded run (a file `pnpm web agent:replay <agent> --record <dir>` wrote) STRICTLY against today's agent, in a fresh organisation, and say whether its version must be bumped.
+ReplayMode fixtures/agent-runs:122-131 type — `strict`.
+ReplayOptions fixtures/agent-runs:132-151 interface
+ReplayResult fixtures/agent-runs:152-176 interface
+replayRun fixtures/agent-runs:177-186 function — Replay one settled run with `agent` — the registry's, or a candidate with the same key.
+RunRef fixtures/agent-runs:187-199 interface — A run's two ids.
+startRun fixtures/agent-runs:200-209 function — Queue a run as the start route does and claim it as the Workflow's first step does (unless `claim: false`).
+StartRunOptions fixtures/agent-runs:210-228 interface
+ADMIT_ALL fixtures/ai:17-26 const — For a test of the tool loop ITSELF, run outside an agent.
+aguiFrames fixtures/ai:27-36 function — Parse an AG-UI SSE body into the typed events it carried.
+aguiTypes fixtures/ai:37-46 function — The event types of a run, in order — what a sequence assertion actually cares about.
+AiError fixtures/ai:47-56 class
+customEvent fixtures/ai:57-66 function — The value of the LAST kit CUSTOM event with this name, or undefined.
+customEvents fixtures/ai:67-76 function — The kit CUSTOM events of a run, `name` → `value`, in order.
+DecisionAnswers fixtures/ai:77-84 type
+DecisionRequest fixtures/ai:85-92 type
+FakeChatClient fixtures/ai:93-105 class
+FakeScript fixtures/ai:106-113 type
+FakeTurn fixtures/ai:114-128 interface
+PlatformChatCall fixtures/ai:129-142 interface — What the platform model was asked, one entry per chat call.
+PlatformChatTurn fixtures/ai:143-156 interface — One model turn of scriptPlatformChat.
+scriptChatClient fixtures/ai:157-166 function — Every chat model the code under test resolves (`resolveChat`: chat, agents, the decisions fallback's callers) is `client()` — a tenant's own key, model `fake-model`, read at each call, so a test swaps the client between steps.
+scriptDecisions fixtures/ai:167-176 function — Every typed decision the code under test asks (`ctx.decide`, the decisions engine) is answered by `decide`, as the platform's decisions model (`jev-1.13.0`, 40 tokens in and 4 out per ask).
+scriptPlatformChat fixtures/ai:177-186 function — Script the PLATFORM chat model — the `AI` binding's stub — so a request resolves a real chat client through the real seam (`resolveChat` → `platformChat` → the Workers AI adapter) and no module needs `vi.mock`.
+seedChatTrace fixtures/ai:187-196 function — A finished chat trace for one person in one organisation, stored as a request's is (its spans in `ai_spans`).
+splitSseFrames fixtures/ai:197-206 function — Every frame of an SSE body, split into its `event:` (if any), its `id:` (if any) and the joined `data:` lines.
+sseResponse fixtures/ai:207-215 function — Build a `Response` whose body is `chunks` joined as an SSE stream — for fetch-injected clients.
+bearerHeader fixtures/auth:13-20 function
+createTestApiKey fixtures/auth:21-30 function — A tenant API key created by `userId` (who must be a member), carrying the app's prefix (its `APP_SLUG`, as `kit.config` loads it).
+createTestGlobalAdmin fixtures/auth:31-40 function — A platform staff account (`users.isGlobalAdmin`), the gate for `/api/admin/*`.
+createTestInvitation fixtures/auth:41-50 function — An invitation to `tenantId` for `email`, as the invite route writes one.
+createTestSession fixtures/auth:51-60 function — A cookie session for `userId` (optionally pinned to `tenantId`).
+createTestTenant fixtures/auth:61-68 function
+createTestTenantWithUser fixtures/auth:69-78 function — Tenant + one member in one call (default `owner`).
+createTestUser fixtures/auth:79-86 function
+linkUserToTenant fixtures/auth:87-96 function — Membership row, at ANY role the app registers (`RegisteredRole`: the kit's four and its own).
+seedTestFixtures fixtures/auth:97-106 function — One owner + tenant + API key + session, seeded once per run by `packages/kit-testkit/src/setup/setup.ts`.
+SESSION_COOKIE_NAME fixtures/auth:107-116 const — The login cookie.
+sessionCookieHeader fixtures/auth:117-126 function — `{ Cookie }` header for a token from `createTestSession`.
+setTestFeature fixtures/auth:127-136 function — Turn feature `key` on or off for one organisation, as a global admin's override does (`byUserId` is who set it).
+TestSeed fixtures/auth:137-152 interface — Plain, JSON-serialisable — vitest's `provide()` requires it.
+testTenantSlug fixtures/auth:153-162 const — The slug `createTestTenant` gives a tenant.
+uniqueId fixtures/auth:163-171 function — Unique suffix for parallel-safe fixtures, and SLUG-SAFE.
+createExecutionContext fixtures/bindings:15-22 function
+createFakeWorkflowStep fixtures/bindings:23-30 function
+createTestEnv fixtures/bindings:31-40 function — A fresh env per call (KV and queue state are not shared between calls).
+FakeWebSocket fixtures/bindings:41-59 class — One end of a fake `WebSocketPair`.
+FakeWorkflowStepOptions fixtures/bindings:60-70 interface
+HostedHubNamespace fixtures/bindings:71-85 class — A `NOTIFICATIONS_HUB` namespace that HOSTS the app's real hub class.
+MemoryForwardableEmail fixtures/bindings:86-109 class — The message Cloudflare Email Routing hands the Worker's `email` entry (`ForwardableEmailMessage`), built from an envelope and the raw RFC 822 text.
+MemoryR2Bucket fixtures/bindings:110-126 class — Enough of R2Bucket for `storage.ts`.
+RecordedMessage fixtures/bindings:127-137 interface
+RecordingAi fixtures/bindings:138-155 class — Stub `AI` binding.
+RecordingSendEmail fixtures/bindings:156-171 class — The `EMAIL` `send_email` binding (`EMAIL_SENDER=cloudflare`).
+stubs fixtures/bindings:172-181 function — Typed access to the in-memory stubs behind a `createTestEnv()` env.
+TestEnv fixtures/bindings:182-196 type — Structurally `Cloudflare.Env` so it can be passed straight to `app.request`, `queue()` and `scheduled()`.
+testRuns fixtures/bindings:197-206 function — The run engine the app builds over this env's `AGENT_RUN_WORKFLOW` (`null` without it).
+waitOnExecutionContext fixtures/bindings:207-216 function — Await everything passed to `waitUntil`, including promises enqueued while draining.
+workflowStepOf fixtures/bindings:217-225 function — The `WorkflowStep` Workflows hands `run()`, over one invocation of a served `RecordingRunEngine` instance (`./runs`).
+commandTestContext fixtures/cli:15-24 function — A context for running one command in-process, with what it fetched, printed and logged.
+CommandTestOptions fixtures/cli:25-44 interface
+FetchLike fixtures/cli:45-52 type
+jsonResponse fixtures/cli:53-62 function — A JSON response, as the server sends one.
+mockFetch fixtures/cli:63-72 function — A fetch answering by pathname, recording every call; an unknown path answers 404.
+Route fixtures/cli:73-82 type — One route's answer, from the request's URL and init.
+TEST_CLI_NAMES fixtures/cli:83-91 const — The names a test context runs under when the test gives none.
+composedUnits fixtures/composition:9-18 function — The ids of the units the app under test composes, in its order.
+composes fixtures/composition:19-27 function — Whether the app under test composes the unit `unitId`.
+cleanDatabase fixtures/db:9-18 function — TRUNCATE every table in `public` (drizzle's bookkeeping lives in schema `drizzle`).
+closeTestDatabases fixtures/db:19-26 function
+ensureTestDatabase fixtures/db:27-36 function — Create the local test database `DATABASE_URL` names when it does not exist yet — this checkout's own (`packages/kit-tools/src/gate/test-db.mjs`, which `vitest.config.ts` pointed the URL at), so the first run in a new worktree needs no step of its own.
+runTestMigrations fixtures/db:37-46 function — Same code path as `pnpm db:migrate` — `CREATE EXTENSION vector` then drizzle migrate.
+safetyCheck fixtures/db:47-56 function — Refuses unless NODE_ENV=test and the database is local Postgres — or, only under `pnpm test` on a gate branch, a throwaway Neon GATE branch the caller names and binds to the URL (`../internal/db-safety.ts` has the rules and why each exists).
+setupTestDatabase fixtures/db:57-66 function — Shared pooled handle for fixtures/assertions (max 5 connections per fork).
+testDatabaseUrl fixtures/db:67-73 function
+CronScope fixtures/entry-points:13-27 interface — What one `runCron` tick runs.
+receiveEmail fixtures/entry-points:28-37 function — One inbound message through the real dispatcher (the kit's is `dispatchEmail`, `@/api/email`).
+runCron fixtures/entry-points:38-47 function — One cron tick through the real dispatcher; a report per task it ran.
+SCHEDULED_TASKS fixtures/entry-points:48-57 const — The merged cron table — the kit's tasks, then every installed plugin's and domain's — derived from the app's units on every read, as the dispatcher derives it on every tick.
+testContractsMiddleware fixtures/entry-points:58-67 const — The app's contracts on the request (`kit.contracts`), as `api/index.ts` mounts them, for a bare router of a test's own.
+testDatabaseMiddleware fixtures/entry-points:68-77 const — The request's database middleware over the same opener, for a test that mounts a bare router with its own middleware chain instead of the app.
+testHost fixtures/entry-points:78-87 const — The host for an app's test, where code under test takes one (`createAgentRunWorkflow(testHost)`) or reads the app's units, contracts, config, platform or database; never import `kit` from `@/kit` in a unit's test, which the unit-boundary check refuses.
+testUnitsMiddleware fixtures/entry-points:88-96 const — The app's unit list on the request (`kit.units`), as `api/index.ts` mounts it, for a test that mounts a bare router with its own middleware chain instead of the app.
+FIXTURE_AGENT fixtures/fixture-agents:13-22 const — An exclusive agent taking `{ text }`.
+FIXTURE_AGENT_B fixtures/fixture-agents:23-32 const — A second exclusive agent taking `{ topic }` — for "another agent beside it".
+FIXTURE_FLAG fixtures/fixture-agents:33-42 const — The fixture unit's own feature flag.
+fixtureServer fixtures/fixture-agents:43-52 const — The server half.
+FixtureServerPlugin fixtures/fixture-agents:53-77 interface — A fixture server plugin as these fixtures build one.
+fixtureShared fixtures/fixture-agents:78-87 const — The shared half.
+SharedBarrelLike fixtures/fixture-agents:88-99 interface — The shared plugin barrel as a `vi.mock` factory receives it.
+withFixtureShared fixtures/fixture-agents:100-108 function — `@rocketflare/shared/plugins` with the fixture plugin appended.
+exemptionHint fixtures/kit-checks:11-20 function — The message a check fails with when the app's own exemption is missing.
+kitCheckInput fixtures/kit-checks:21-30 function — One key's entries, `{}` when the app gave none.
+kitChecks fixtures/kit-checks:31-40 function — The app's inputs, read and checked once; rejects naming every problem.
+kitChecksProblems fixtures/kit-checks:41-50 function — The problems in an app's `kit-checks.ts`.
+kitChoice fixtures/kit-checks:51-60 function — An opinion check's verdict (a kit choice, `checkSeverity('kit-choice')`).
+NO_LOADER_WARNING fixtures/kit-checks:61-70 const — The warning an app with no `checks` loader gets, once.
+unusedEntries fixtures/kit-checks:71-79 function — The entries of `key` that excused nothing this run.
+KIT_NAME fixtures/kit-name:9-17 const — The kit's own name, for tests asserting it never leaks into what an app shows its users (MCP server info, tool output, the settings page).
+linkConflict fixtures/knowledge-facts:9-18 function — Link two seeded facts as a conflict, both `conflicting` (what extraction writes).
+searchOrganisation fixtures/knowledge-facts:19-28 function — What a search of one organisation's knowledge finds with nothing withheld (every group's documents, as a global admin's search sees them).
+seedDocument fixtures/knowledge-facts:29-36 function
+seedEntity fixtures/knowledge-facts:37-44 function
+seedFact fixtures/knowledge-facts:45-52 function
+useKnowledgeEntityTypes fixtures/knowledge-facts:53-61 function — The knowledge entity types the code under test reads are `types` (a test's own, in place of the units' declarations), until `null` puts the units' back.
+callMcpTool fixtures/mcp:13-22 function — Call one tool over the REAL `/mcp` as `as` in `tenant`, the way a connected client would.
+connectMcp fixtures/mcp:23-32 function — A live connection for `userId` in `tenantId` — what a completed consent leaves behind.
+enableMcp fixtures/mcp:33-42 function — Turn MCP on for a tenant (plus any other settings), as an admin's PUT would.
+mcpClient fixtures/mcp:43-52 function — The SDK client over `request()` — the real app, a real JSON-RPC exchange in either era.
+mcpPost fixtures/mcp:53-62 function — One raw JSON-RPC POST, for the transport-level cases the SDK client would never send.
+mcpTestEnv fixtures/mcp:63-72 function — A test env whose deployment ships the MCP server.
+McpToolCallResult fixtures/mcp:73-89 interface — What `callMcpTool` saw.
+TEST_MCP_CLIENT_ID fixtures/mcp:90-97 const
+TestMcpConnection fixtures/mcp:98-110 interface
+toolJson fixtures/mcp:111-119 function — The text of a tool result with the untrusted-data notice line removed, parsed as JSON.
+RecordedJob fixtures/platform:13-23 interface
+RecordingJobsQueue fixtures/platform:24-35 class — A recording producer that validates against the app's job contracts (read at the first send), or the contracts given.
+testPlatform fixtures/platform:36-45 function — The app's `kit.platform` over this env (`null` members without their bindings).
+testStorage fixtures/platform:46-54 function — The file store the app builds over this env's `FILES` (`null` without it), with the app's config (`kit.config`).
+BARRELS fixtures/plugins:13-22 const — The barrels.
+DECLARED_ENTRIES fixtures/plugins:23-30 const
+deepImportIssue fixtures/plugins:31-40 function — One message when `importer` reaches past a plugin's published entry, else null.
+dynamicImportShape fixtures/plugins:41-50 function — Dynamic `import(...)` specifiers, and how many of them load on demand.
+emailHandlerIssues fixtures/plugins:51-60 function — **One local part, one owner** (the `emailHandlers` slot).
+eventDeclarationIssues fixtures/plugins:61-70 function — **Declared, namespaced, once; subscribed only to what is declared**.
+EventDeclarations fixtures/plugins:71-84 interface — Everything the event rule reads, gathered from the barrels so the rule stays pure.
+headerItemIssues fixtures/plugins:85-94 function — A plugin's top-bar items (`UiPlugin.header`).
+HOST_FILES_DIR fixtures/plugins:95-102 const
+hostDirIdOf fixtures/plugins:103-110 function
+installedPluginAnchors fixtures/plugins:111-120 function — Each installed plugin's manifest, by id, as a repo path.
+installedPlugins fixtures/plugins:121-130 function — Each plugin this checkout has installed (the manifest, with its git-ignored sidecar for a `--local` install) and the platform resources its `plugin.json` declares.
+installedPluginTomlIssues fixtures/plugins:131-140 function — What the gate's plugin rule finds in the app's two tomls for the installed plugins.
+installedPluginVersions fixtures/plugins:141-150 function — Each installed plugin's release, by id, as the manifest records it (null for a local one).
+isPluginEntry fixtures/plugins:151-160 function — The published entries of a plugin.
+isPluginFile fixtures/plugins:161-168 function
+MAX_UPLOAD_TARGET_BYTES fixtures/plugins:169-178 const — The largest single `PUT` R2 (and S3) accepts; a target above it could never be uploaded.
+normaliseModulePath fixtures/plugins:179-186 function
+PLUGIN_HOST_ROOTS fixtures/plugins:187-196 const — Places in the repository a plugin could reach into; anything else is a third-party package.
+PLUGIN_IMPORT_ENFORCEMENT fixtures/plugins:197-206 const — Whether the rule FAILS the suite or only reports.
+pluginIdOfPath fixtures/plugins:207-214 function
+pluginImportCrossing fixtures/plugins:215-224 function — The host module an import reaches past the declared entries, or null when it is allowed.
+pluginImportFindings fixtures/plugins:225-232 function
+pluginImportIssue fixtures/plugins:233-242 function — The import rule as one message, or null.
+publicMountIssues fixtures/plugins:243-252 function — Where a plugin may mount a route with NO auth.
+publicMountOptionIssues fixtures/plugins:253-262 function — The guards a public mount may declare (`PluginPublicMount`'s third element).
+PublicSiteClaim fixtures/plugins:263-277 interface — One plugin's `publicSites`, evaluated against a config so the rule below stays pure.
+publicSiteClaims fixtures/plugins:278-287 function — The claims of every installed plugin that declares `publicSites`.
+publicSiteIssues fixtures/plugins:288-297 function — What a plugin's public hosts must obey.
+queryKeyRootIssues fixtures/plugins:298-307 function — Roots a plugin declares that do not carry its namespace.
+RESERVED_PLUGIN_IDS fixtures/plugins:308-315 const
+resolveSpecifier fixtures/plugins:316-323 function
+StaticImport fixtures/plugins:324-335 interface
+staticImports fixtures/plugins:336-343 function
+uiEntryIssues fixtures/plugins:344-353 function — Everything wrong with a plugin's UI entry.
+uploadTargetIssues fixtures/plugins:354-362 function — A plugin's `uploadTargets`.
+buildAppNow fixtures/request:11-20 function — Build the app now, over the units installed now (it is otherwise built at its first request), so a file that splices fixture units in (`withServerPlugins`) never becomes the set it is built over.
+json fixtures/request:21-28 function
+request fixtures/request:29-36 function
+RequestOptions fixtures/request:37-47 interface
+appRoleMatrix fixtures/roles:9-18 function — The matrix in force.
+kitDefaultRoleMatrix fixtures/roles:19-28 function — The kit's default cells (`kitRoles`, read from kit-core, never from the app's matrix), with every role the app declares added as the kit adds one (a copy of the built-in role it is `like`).
+roleCan fixtures/roles:29-38 function — Whether `role` may `action` every `subject` record (an unconditional cell, `roleHolds`) in the matrix in force.
+roleThatCan fixtures/roles:39-48 function — The highest-ranked role of the matrix in force that may `action` every `subject` record (an unconditional cell, `roleHolds`), or null when none may.
+roleThatCannot fixtures/roles:49-58 function — The lowest-ranked role of the matrix in force that may NOT `action` a `subject` record it does not own (no unconditional cell), or null when every role may.
+roleWhere fixtures/roles:59-68 function — The highest-ranked role of the matrix in force whose compiled ability passes `test`, for a person of an organisation (by default the UI fixtures' `IDS.user` in `IDS.tenant`, so a record naming that person reads as theirs), or null when none does.
+tenantRoleKeys fixtures/roles:69-78 function — The organisation's roles of the matrix in force, highest rank first, the platform's visiting role left out.
+withAppRoleMatrix fixtures/roles:79-88 function — Run this plugin package's test file under the app's composed matrix instead of the kit's default.
+withKitDefaultRoles fixtures/roles:89-98 function — Run this file's tests under the kit's default cells (kitDefaultRoleMatrix).
+withRoleMatrix fixtures/roles:99-107 function — Run this file's tests under `matrix` (a value, or a function read when the file starts).
+withServerPlugins fixtures/server-plugins:9-17 function — The lists are the app's, spliced by its `tests/test-app.ts`; a fixture is any server plugin.
+sourceFiles fixtures/source-files:11-20 function — `root` is `apps/web`; a test passes a fixture repository's.
+unscannedRoots fixtures/source-files:21-30 function — A scanner's floor.
+WEB_ROOT fixtures/source-files:31-37 const
+aguiRun fixtures/sse:11-20 function — A whole chat turn as the server emits it, for a test that cares about the reply, not the wire.
+AguiRunOptions fixtures/sse:21-36 interface
+encodeSseFrame fixtures/sse:37-44 function
+hangingSseResponse fixtures/sse:45-54 function — A `Response` whose body NEVER closes until `abort()` is called — for the Stop button.
+sseResponse fixtures/sse:55-64 function — One chunk per frame — the common case.
+streamResponse fixtures/sse:65-73 function — A `Response` whose body streams the given text chunks in order.
+roundTrips fixtures/statements:11-20 function — The longest chain of `timeline`'s statements each started after the one before it settled.
+statementRecorder fixtures/statements:21-30 function — A tracing library's SQL instrumentation, reduced to a list.
+statementsOn fixtures/statements:31-40 function — How many of `statements` name `table`, or with `clause` (`'from'`, `'join'`, `'update'`) only those that name it there.
+StatementTiming fixtures/statements:41-53 interface — When one statement started and settled, on one counter of starts and settlements.
+loadTestApp fixtures/test-app:11-20 function — The app, imported on the first call (and once per module registry).
+needTestApp fixtures/test-app:21-30 function — A test kit module that reads the app synchronously calls this on import.
+needTestKitUi fixtures/test-app:31-40 function — A test kit module that renders through the app's UI assembly calls this on import.
+preloadTestApp fixtures/test-app:41-50 function — For each project's setup file, as a `beforeAll`.
+provideTestApp fixtures/test-app:51-60 function — Called by the app's `tests/test-app.ts`.
+testApp fixtures/test-app:61-70 function — The app, for a synchronous reader.
+testAppKitUi fixtures/test-app:71-80 function — The app's UI assembly, for a synchronous reader (`renderWithProviders`).
+TestAppOptions fixtures/test-app:81-92 interface — How the app registers its loader (provideTestApp).
+testAppUi fixtures/test-app:93-102 function — The app's UI test harness, for a synchronous reader (`@testkit/integration`'s render).
+UiHarness fixtures/test-app:103-115 interface — The app's UI test harness, as the test kit re-exports it (`@testkit/integration`).
+checkPair fixtures/theme:11-18 function
+checkTheme fixtures/theme:19-26 function
+contrastPairs fixtures/theme:27-34 function
+declarations fixtures/theme:35-42 function
+EQUAL_TOKENS fixtures/theme:43-50 const
+KIT_TOKENS fixtures/theme:51-60 const — The theme tokens the kit's UI reads, each with the fallback it takes when the app's theme does not declare it.
+parseColour fixtures/theme:61-68 function
+resolveToken fixtures/theme:69-76 function
+stripComments fixtures/theme:77-84 function
+themeTokens fixtures/theme:85-92 function
+themeTokensByName fixtures/theme:93-99 function
+createTestQueryClient fixtures/ui:15-24 function — A fresh client with retries off so failing queries settle immediately.
+errorResponse fixtures/ui:25-32 function
+fakeRealtimeSocket fixtures/ui:33-42 function — Hand the kit's realtime client a socket of the test's own (`factory`, called with the URL it would open) in place of the browser's `WebSocket`, for a page that subscribes to live updates.
+FetchLike fixtures/ui:43-50 type
+IDS fixtures/ui:51-58 const
+jsonResponse fixtures/ui:59-68 function — JSON `Response` helper for `vi.stubGlobal('fetch', …)`.
+makeTenant fixtures/ui:69-76 function
+makeUser fixtures/ui:77-84 function
+markAppStale fixtures/ui:85-94 function — Mark this tab stale, as when the server answers with a newer build than the one the tab loaded (kit-ui's `api/app-version`, `docs/CONCEPTS.md` §7 "Deploy skew").
+notFoundResponse fixtures/ui:95-102 const
+paged fixtures/ui:103-112 function — `{ items, pagination }` for a one-page list response.
+ProviderOptions fixtures/ui:113-141 interface — The options of the harness's render (`renderWithProviders`).
+requestBody fixtures/ui:142-151 function — Body of the JSON request made to `"METHOD /path"`, or undefined if never called.
+resetAppVersion fixtures/ui:152-161 function — Put the tab's build state back as a fresh page has it.
+resetKitUiState fixtures/ui:162-171 function — Put the kit UI's module-level state back as a fresh page has it.
+RouteTable fixtures/ui:172-181 type — `{ 'GET /api/members': handler }`; the method defaults to GET when omitted from the key.
+sessionPermissions fixtures/ui:182-191 function — The packed permissions a session carries (`SessionResponse['permissions']`) for one person in the test tenant (IDS`.tenant`).
+SessionPermissionsOptions fixtures/ui:192-206 interface — What sessionPermissions packs.
+stubFetch fixtures/ui:207-216 function — Stub `fetch` from a route table.
+stubHealthFetch fixtures/ui:217-226 function — Stub `fetch` so `/api/health` answers with the given app info; everything else 404s.
+stubSessionFetch fixtures/ui:227-236 function — Layer a `/auth/session` answer over whatever `fetch` the test already installed.
+unauthorizedResponse fixtures/ui:237-243 const
+declaresTenancy fixtures/units:11-20 function — Whether a task made the per-tenant / all-tenants choice (an untyped one may not have).
+parseToml fixtures/units:21-28 function
+publicFunctionsJson fixtures/units:29-36 function
+publicUnitOf fixtures/units:37-46 function — The unit `definePublic` wrapped `fn` for, or undefined for any other value.
+readUnits fixtures/units:47-54 function
+subHourlyCronProblem fixtures/units:55-64 function — The warning for a sub-hourly cron, or null.
+UNIT_DOORS_FILE fixtures/units:65-72 const
+unitFindings fixtures/units:73-79 function
+UPLOAD_ID fixtures/upload-routes:11-18 const
+UPLOAD_PUT_URL fixtures/upload-routes:19-26 const
+uploadCalls fixtures/upload-routes:27-36 function — The presign body, the PUT's init, and whether confirm was called.
+uploadRoutes fixtures/upload-routes:37-43 function
+aguiFrames integration:17-26 function — Parse an AG-UI SSE body into the typed events it carried.
+aguiTypes integration:27-36 function — The event types of a run, in order — what a sequence assertion actually cares about.
+appRoleMatrix integration:37-46 function — The matrix in force.
+bearerHeader integration:47-54 function
+callMcpTool integration:55-64 function — Call one tool over the REAL `/mcp` as `as` in `tenant`, the way a connected client would.
+cleanDatabase integration:65-74 function — TRUNCATE every table in `public` (drizzle's bookkeeping lives in schema `drizzle`).
+confirmUploadRequest integration:75-82 function
+connectMcp integration:83-92 function — A live connection for `userId` in `tenantId` — what a completed consent leaves behind.
+createAgentRunWorkflow integration:93-102 function — The Workflow class over the app's host.
+createExecutionContext integration:103-110 function
+createFakeWorkflowStep integration:111-118 function
+createTestApiKey integration:119-128 function — A tenant API key created by `userId` (who must be a member), carrying the app's prefix (its `APP_SLUG`, as `kit.config` loads it).
+createTestEnv integration:129-138 function — A fresh env per call (KV and queue state are not shared between calls).
+createTestGlobalAdmin integration:139-148 function — A platform staff account (`users.isGlobalAdmin`), the gate for `/api/admin/*`.
+createTestQueryClient integration:149-158 function — A fresh client with retries off so failing queries settle immediately.
+createTestSession integration:159-168 function — A cookie session for `userId` (optionally pinned to `tenantId`).
+createTestTenant integration:169-176 function
+createTestTenantWithUser integration:177-186 function — Tenant + one member in one call (default `owner`).
+createTestUser integration:187-194 function
+createUploadRequest integration:195-202 function
+CronScope integration:203-217 interface — What one `runCron` tick runs.
+customEvents integration:218-227 function — The kit CUSTOM events of a run, `name` → `value`, in order.
+deliverEvents integration:228-235 function
+directUpload integration:236-245 function — All three steps; answers the CONFIRM response (or the first step's, when it refused).
+enableMcp integration:246-255 function — Turn MCP on for a tenant (plus any other settings), as an admin's PUT would.
+errorResponse integration:256-263 function
+EventDelivery integration:264-275 interface
+FakeWorkflowStepOptions integration:276-286 interface
+IDS integration:287-294 const
+InterruptDeclinedError integration:295-306 class — A person said no to something whose rejection means STOP (`onReject: 'cancel_run'` — the default for an `approval`).
+json integration:307-314 function
+jsonResponse integration:315-324 function — JSON `Response` helper for `vi.stubGlobal('fetch', …)`.
+kitDefaultRoleMatrix integration:325-334 function — The kit's default cells (`kitRoles`, read from kit-core, never from the app's matrix), with every role the app declares added as the kit adds one (a copy of the built-in role it is `like`).
+linkUserToTenant integration:335-344 function — Membership row, at ANY role the app registers (`RegisteredRole`: the kit's four and its own).
+makeSession integration:345-354 function — A signed-in owner of Acme by default, its permissions packed from the app's units.
+makeTenant integration:355-362 function
+makeUser integration:363-370 function
+markAppStale integration:371-380 function — Mark this tab stale, as when the server answers with a newer build than the one the tab loaded (kit-ui's `api/app-version`, `docs/CONCEPTS.md` §7 "Deploy skew").
+mcpClient integration:381-390 function — The SDK client over `request()` — the real app, a real JSON-RPC exchange in either era.
+mcpTestEnv integration:391-400 function — A test env whose deployment ships the MCP server.
+McpToolCallResult integration:401-417 interface — What `callMcpTool` saw.
+notFoundResponse integration:418-425 const
+paged integration:426-435 function — `{ items, pagination }` for a one-page list response.
+PlatformChatCall integration:436-449 interface — What the platform model was asked, one entry per chat call.
+PlatformChatTurn integration:450-463 interface — One model turn of scriptPlatformChat.
+putUpload integration:464-473 function — `PUT` to a ticket's URL with its headers (overridable, to test what the store refuses).
+RecordedMessage integration:474-484 interface
+renderWithProviders integration:485-494 function — `renderWithProviders` mounts the same provider tree `App.tsx` does — the app's UI assembly → QueryClient → Auth → Ability → Router — so a plugin's page and nav item are exercised through the kit's REAL guards and the app it is installed in.
+request integration:495-502 function
+requestBody integration:503-512 function — Body of the JSON request made to `"METHOD /path"`, or undefined if never called.
+RequestOptions integration:513-524 interface
+resetAppVersion integration:525-534 function — Put the tab's build state back as a fresh page has it.
+roleCan integration:535-544 function — Whether `role` may `action` every `subject` record (an unconditional cell, `roleHolds`) in the matrix in force.
+roleThatCan integration:545-554 function — The highest-ranked role of the matrix in force that may `action` every `subject` record (an unconditional cell, `roleHolds`), or null when none may.
+roleThatCannot integration:555-564 function — The lowest-ranked role of the matrix in force that may NOT `action` a `subject` record it does not own (no unconditional cell), or null when every role may.
+roleWhere integration:565-574 function — The highest-ranked role of the matrix in force whose compiled ability passes `test`, for a person of an organisation (by default the UI fixtures' `IDS.user` in `IDS.tenant`, so a record naming that person reads as theirs), or null when none does.
+RouteTable integration:575-584 type — `{ 'GET /api/members': handler }`; the method defaults to GET when omitted from the key.
+rulesFor integration:585-594 function — Packed rules exactly as the server emits them for a role of the app's, for `IDS.user`.
+runAgent integration:595-602 function
+RunAgentOptions integration:603-621 interface
+runCron integration:622-631 function — One cron tick through the real dispatcher; a report per task it ran.
+SCHEDULED_TASKS integration:632-641 const — The merged cron table — the kit's tasks, then every installed plugin's and domain's — derived from the app's units on every read, as the dispatcher derives it on every tick.
+ScheduledTask integration:642-650 type — A cron task.
+scriptPlatformChat integration-2:9-18 function — Script the PLATFORM chat model — the `AI` binding's stub — so a request resolves a real chat client through the real seam (`resolveChat` → `platformChat` → the Workers AI adapter) and no module needs `vi.mock`.
+SESSION_COOKIE_NAME integration-2:19-28 const — The login cookie.
+sessionCookieHeader integration-2:29-38 function — `{ Cookie }` header for a token from `createTestSession`.
+setupTestDatabase integration-2:39-48 function — Shared pooled handle for fixtures/assertions (max 5 connections per fork).
+stubFetch integration-2:49-58 function — Stub `fetch` from a route table.
+stubHealthFetch integration-2:59-68 function — Stub `fetch` so `/api/health` answers with the given app info; everything else 404s.
+stubs integration-2:69-78 function — Typed access to the in-memory stubs behind a `createTestEnv()` env.
+stubSessionFetch integration-2:79-88 function — Layer a `/auth/session` answer over whatever `fetch` the test already installed.
+TaskReport integration-2:89-102 interface
+tenantRoleKeys integration-2:103-112 function — The organisation's roles of the matrix in force, highest rank first, the platform's visiting role left out.
+testDatabaseUrl integration-2:113-120 function
+TestEnv integration-2:121-135 type — Structurally `Cloudflare.Env` so it can be passed straight to `app.request`, `queue()` and `scheduled()`.
+testKitUi integration-2:136-143 function
+TestMcpConnection integration-2:144-156 interface
+TestSeed integration-2:157-172 interface — Plain, JSON-serialisable — vitest's `provide()` requires it.
+TestUploadFile integration-2:173-184 interface
+toolJson integration-2:185-194 function — The text of a tool result with the untrusted-data notice line removed, parsed as JSON.
+unauthorizedResponse integration-2:195-202 const
+uniqueId integration-2:203-212 function — Unique suffix for parallel-safe fixtures, and SLUG-SAFE.
+waitOnExecutionContext integration-2:213-222 function — Await everything passed to `waitUntil`, including promises enqueued while draining.
+withAppRoleMatrix integration-2:223-232 function — Run this plugin package's test file under the app's composed matrix instead of the kit's default.
+withKitDefaultRoles integration-2:233-242 function — Run this file's tests under the kit's default cells (kitDefaultRoleMatrix).
+withRoleMatrix integration-2:243-251 function — Run this file's tests under `matrix` (a value, or a function read when the file starts).
+ALWAYS_PROJECTS setup/isolation:11-20 const — The vitest projects each kind of kit check runs in, by the scaffold's names.
+alwaysProjectOf setup/isolation:21-30 function — The project a kit check of `kind` runs in, by its source.
+apiTestFiles setup/isolation:31-40 function — All *.test.ts files under `dir`, relative to it, recursively, sorted.
+appDomainIds setup/isolation:41-50 function — The app's own domains, as `src/app.ts` imports them (`./<id>`) — read with a pattern rather than the boundary check's parser, because this runs inside `vitest.config.ts`.
+collectAlwaysTier setup/isolation:51-60 function — Put every kit check (the always tier, `packages/kit-testkit/checks/<kind>`) the app's vitest config leaves out into the project of its kind, in place.
+FIXTURE_AGENTS_MARKER setup/isolation:61-70 const — The `api-fixtures` project (`tests/api-fixtures-setup.ts`).
+isMarkedFixtureAgents setup/isolation:71-78 function
+isMarkedIsolated setup/isolation:79-86 function
+ISOLATE_MARKER setup/isolation:87-96 const — The api suite is ONE suite split across two vitest projects that differ in one thing.
+kitPackageIds setup/isolation:97-106 function — The kit packages and installed plugin packages whose `tests/` the projects collect, sorted by folder.
+looksLikeItNeedsIsolation setup/isolation:107-116 function — Heuristic used only by the contract test to flag files that probably need the marker.
+ProjectsConfig setup/isolation:117-128 interface — A vitest config's projects, as far as this reads them.
+testDirs setup/isolation:129-138 function — Where one kind of test lives.
+testFiles setup/isolation:139-148 function — Every file under `dir` whose name matches `pattern`, relative to it, recursively, sorted.
+uiNeedsIsolation setup/isolation:149-157 function — The ui suite is split the same way (`ui` shares a registry, `ui-isolated` does not), but a ui file is routed by the heuristic itself, the marker being only a way to opt in by hand.
+BASE_ASYNC_UTIL_TIMEOUT_MS setup/latency:11-20 const — How long Testing Library's `findBy…` and `waitFor` wait (its own default is 1 s).
+BASE_HOOK_TIMEOUT_MS setup/latency:21-28 const
+BASE_TEARDOWN_TIMEOUT_MS setup/latency:29-36 const
+BASE_TEST_TIMEOUT_MS setup/latency:37-46 const — The base time limits, before `latencyFactor`.
+latencyFactor setup/latency:47-56 function — How much every vitest time limit scales on this target (`vitest.config.ts` — the ONE place timeouts scale).
+SCAN_BASE_MS setup/latency:57-66 const — `scanTimeout`'s fixed part.
+SCAN_PER_FILE_MS setup/latency:67-76 const — `scanTimeout`'s part per file scanned.
+scanTimeout setup/latency:77-85 function — The time limit for a test that scans the whole tree (every source file, a parse each).
+installNetworkGuard setup/network-guard:11-18 function
+isLocalUrl setup/network-guard:19-28 function — This machine.
+OutboundNetworkError setup/network-guard:29-37 class
+default setup/setup:9-15 function
+AgentToolContextOptions unit:15-26 interface
+BackgroundCtxOptions unit:27-54 interface — What every background builder accepts beyond the base.
+buildAgentTools unit:55-64 function — Every built-in tool a run gets on `ctx.tools`, in the order an agent normally needs them — followed by whatever the installed plugins add, which is how a plugin makes its own data answerable without every agent importing it.
+CronCtxOptions unit:65-76 interface
+expectOwnContributions unit:77-86 function — Throws unless this plugin's own contributions to `items` are EXACTLY `expected` (any order) — a missing one and a stray one of its own both fail, naming the key.
+FakeCronCtx unit:87-123 type
+FakeEmailCtx unit:124-159 type
+FakeJobCtx unit:160-197 type
+FakeRequestCtx unit:198-284 type — What a fake request context carries beyond the real one.
+FakeWorkflowCtx unit:285-308 type — The fake step recorder, so a test can assert the NAMES a run asked for and their order.
+InboundEmailInit unit:309-322 interface — An inbound message as a test describes it.
+isOwnContribution unit:323-332 function — Does `key` belong to plugin `pluginId` by the namespace rule (§16).
+makeAgentToolContext unit:333-342 function — The context a unit's `tools(ctx)` builder (and the kit's `buildAgentTools`) is handed, before the `toolCtx` adapter.
+makeCronCtx unit:343-350 function
+makeEmailCtx unit:351-360 function — One inbound message's context (`emailHandlers`), through the kit's own `emailCtx` adapter.
+makeJobCtx unit:361-370 function — One queue message's context, through the kit's own `jobCtx` adapter.
+makeRequestCtx unit:371-380 function — A `RequestCtx` with no request behind it.
+makeToolCtx unit:381-390 function — What `ServerPlugin.tools(ctx)` is handed, through the kit's own `toolCtx` adapter.
+makeWorkflowCtx unit:391-400 function — A `WorkflowCtx` over a recording step.
+MemoryInboundEmail unit:401-418 class
+MemoryLocks unit-2:9-24 class
+MemoryPublicSiteSwitches unit-2:25-36 class
+MemoryRateLimiter unit-2:37-48 class
+MemoryStorage unit-2:49-68 class
+ownContributions unit-2:69-78 function — The items of a SHARED list (a registry several plugins write to) that are this plugin's own.
+RecordedAgentRun unit-2:79-102 interface — One `ctx.startAgentRun` call, as a background builder recorded it.
+RecordedJob unit-2:103-113 interface
+RecordedSend unit-2:114-121 type
+RecordingConverter unit-2:122-134 class
+RecordingJobsQueue unit-2:135-146 class — A recording producer that validates against the app's job contracts (read at the first send), or the contracts given.
+RecordingMailer unit-2:147-161 class — A `Mailer` that keeps a copy of every message it accepted in `sent`, answering ids `mail_1`, `mail_2`…; with `failWith` set, `send` rejects with it and keeps nothing.
+RecordingModelRuntime unit-2:162-174 class
+RecordingRealtimeHub unit-2:175-194 class
+RecordingRunEngine unit-2:195-224 class — A recording `RunEngine`.
+RecordsAgentRuns unit-2:225-236 interface — What a fake background context carries beyond the real one.
+RequestCtxOptions unit-2:237-272 interface
+testContracts unit-2:273-282 function — The app's contracts, as every context these builders make carries them (`ctx.contracts`).
+ToolCtxOptions unit-2:283-315 interface
+WorkflowCtxOptions unit-2:316-341 interface

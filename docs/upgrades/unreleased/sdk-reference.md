@@ -18,11 +18,12 @@ manual: false
 - `.claude/rules/kit/agents.md` and `packages/kit-sdk/README.md` point at the reference.
 - `docs/kit-sdk/llms.txt`: one line per export, `<Name> <page>:<from>-<to> <kind> — <first sentence>`, the root and `.md` said once, so `grep -w <Name>` then `sed -n` over the lines reads one entry.
 - The root `KIT.md` carries a generated block between `<!-- BEGIN:kit-sdk-index -->` and `<!-- END:kit-sdk-index -->`: per subpath, the names the app's units import and the guides name. The same command rewrites only that block.
+- `docs/kit-testkit/` is the same reference for `@rocketflare/kit-testkit`'s public entries (its `internal/` modules left out), with its own `llms.txt`; each `llms.txt` header names the other and the grep over both. `@testkit/<subpath>` in an app's tests is `@rocketflare/kit-testkit/<subpath>`. The `KIT.md` block now states each package's root once and adds a line per test-kit subpath that the app's tests import or the testing guides name, a re-exported name listed once, under `integration` or `unit`. `testHost`'s docblock says it is how a test gets the host, never `@/kit`. `docs/kit-testkit/` is generated like `docs/kit-sdk/`.
 
 ## How to apply
 
 - If your `KIT.md` kept the kit's, the upgrade brings the markers. If you rewrote it, add the two marker lines where you want the index, then run `node packages/kit-tools/bin/plugin-api-doc.mjs`.
-- Nothing to do: `pnpm kit:upgrade` runs `plugin-api-doc`, which writes `docs/kit-sdk/`.
+- Nothing to do: `pnpm kit:upgrade` runs `plugin-api-doc`, which writes `docs/kit-sdk/` and `docs/kit-testkit/`.
 - If you edited a kit-sdk docblock, run `node packages/kit-tools/bin/plugin-api-doc.mjs` after the upgrade and commit what it writes.
 
 ## Conflicts to expect

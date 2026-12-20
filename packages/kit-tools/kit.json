@@ -812,6 +812,7 @@
     "scripts/lib/*",
     "docs/*",
     "docs/kit-sdk/*",
+    "docs/kit-testkit/**",
     "docs/upgrades/*",
     ".claude/settings.json",
     ".claude/rules/*",

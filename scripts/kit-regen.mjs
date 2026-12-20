@@ -14,8 +14,8 @@
  * 2. `ledger`: `packages/kit-tools/ledger/<package>.json` (`pnpm kit:ledger`), which reads the `exports` above.
  * 3. `plugin-api`: `packages/kit-tools/plugin-surface.json` and `docs/plugin-api.md`
  *    (`node packages/kit-tools/bin/plugin-api-doc.mjs`).
- * 4. `sdk-reference`: the kit SDK's reference, `docs/kit-sdk/<subpath>.md`, which
- *    `docs/plugin-api.md` links to (the same command).
+ * 4. `sdk-reference`: the kit SDK's and test kit's references, `docs/kit-sdk/<subpath>.md` and
+ *    `docs/kit-testkit/<subpath>.md`, which `docs/plugin-api.md` links to (the same command).
  * 5. `example-plugin`: the vendored reference plugin's `plugin.json` `uses`
  *    (`pnpm plugin export example-feature --in-place`), a package file.
  * 6. `manifest`: `packages/kit-tools/release.json` (`pnpm kit:manifest`), LAST: it hashes every

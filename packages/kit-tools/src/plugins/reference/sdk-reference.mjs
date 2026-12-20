@@ -1,19 +1,20 @@
 /**
- * The kit SDK's reference: one Markdown file per public subpath of `@rocketflare/kit-sdk`
- * (`docs/kit-sdk/<subpath>.md`), giving each export its signature and the first sentence of its
- * docblock, and each interface or object type its members, so a builder looks a name up without
- * reading the source.
+ * The kit's references: one Markdown file per public subpath of `@rocketflare/kit-sdk`
+ * (`docs/kit-sdk/<subpath>.md`) and of `@rocketflare/kit-testkit` (`docs/kit-testkit/<subpath>.md`),
+ * giving each export its signature and the first sentence of its docblock, and each interface or
+ * object type its members, so a builder looks a name up without reading the source. Each folder has
+ * an `llms.txt` (one line per export), and `KIT.md` a short block naming the ones in use.
  *
  *     node packages/kit-tools/bin/plugin-api-doc.mjs    writes these files with `docs/plugin-api.md`
  *
- * **Which names.** The subpaths are the package's `exports`; the names under each are what
+ * **Which names.** The subpaths are the package's `exports`, less any under an `internal/` folder; the names under each are what
  * `module-exports.mjs` lists for the subpath's file (the same names the ledger rows hold), each
  * followed through its re-exports to the file that declares it. Signatures are the declaration's
  * own source text, read with `oxc-parser`: no type checker, so an inferred type is not spelled out.
  *
  * **Inherited members.** An interface that extends another, or a type alias that names one
  * (`PluginAgent = AgentDefinition<…>`), lists the other's members too, unless the other is itself
- * an SDK export: then it links to that entry. So every member a builder can reach is on a page.
+ * an export of the same package: then it links to that entry. So every member a builder can reach is on a page.
  *
  * Deterministic: the order is the package's `exports`, then each subpath's names by name, each
  * interface's members in source order. Pure apart from reading files.
@@ -28,6 +29,44 @@ import { firstSentence } from '../plugin-surface.mjs'
 
 export const SDK_PACKAGE_DIR = 'packages/kit-sdk'
 export const SDK_REFERENCE_DIR = 'docs/kit-sdk'
+export const TESTKIT_PACKAGE_DIR = 'packages/kit-testkit'
+export const TESTKIT_REFERENCE_DIR = 'docs/kit-testkit'
+
+/** Where the units a builder copies live: their imports pick the `KIT.md` block's names. */
+const UNIT_SOURCE_DIRS = ['apps/web/src', 'apps/cli/src']
+/** Where an app's tests live: their imports of the test kit pick its names. */
+const TEST_SOURCE_DIRS = ['apps/web/tests', 'apps/cli/tests']
+
+/**
+ * The packages with a reference, in the order the `KIT.md` block lists them. Each is
+ * `{ packageDir, outDir, sources, pluginSources, tests, alias?, guidesNamingIt?, onceEach? }`:
+ * `sources` the folders whose imports choose the block's names, `pluginSources` the folder of each
+ * `packages/plugin-*` that counts, `tests` whether test files count, `alias` the shorter specifier
+ * root an app's tests also write (`@testkit/<subpath>`), `guidesNamingIt` that only a guide naming
+ * the package (its name, alias or folder) chooses names, so a common word (`once`) in another guide does not,
+ * and `onceEach` that a declaration several subpaths re-export is listed once in the block, under
+ * the last (the front doors `integration` and `unit` come after `fixtures/`). Only `exports` outside an `internal/` folder are rendered:
+ * the rest is for other kit packages (the ledger's `kit-internal` tier).
+ */
+export const REFERENCE_PACKAGES = Object.freeze([
+  Object.freeze({
+    packageDir: SDK_PACKAGE_DIR,
+    outDir: SDK_REFERENCE_DIR,
+    sources: UNIT_SOURCE_DIRS,
+    pluginSources: 'src',
+    tests: false,
+  }),
+  Object.freeze({
+    packageDir: TESTKIT_PACKAGE_DIR,
+    outDir: TESTKIT_REFERENCE_DIR,
+    sources: TEST_SOURCE_DIRS,
+    pluginSources: 'tests',
+    tests: true,
+    alias: '@testkit',
+    guidesNamingIt: true,
+    onceEach: true,
+  }),
+])
 
 /** Past this many characters a type or a value is cut, ending in `…`. */
 const TYPE_MAX = 400
@@ -37,18 +76,68 @@ const PROBES = ['', '.ts', '.tsx', '.d.ts', '.mts', '/index.ts', '/index.tsx', '
 
 /**
  * `[[file, text]]`, each file relative to `root`: one page per public subpath of the package at
- * `packageDir`. Writes nothing.
+ * `packageDir`, its `llms.txt`, and `KIT.md` when it has the markers. Writes nothing.
  */
 export function sdkReferenceOutputs(
   root,
   { packageDir = SDK_PACKAGE_DIR, outDir = SDK_REFERENCE_DIR, resolve = resolveSpecifier } = {}
 ) {
-  const pkg = JSON.parse(fs.readFileSync(path.join(root, packageDir, 'package.json'), 'utf8'))
+  const sdk = REFERENCE_PACKAGES[0]
+  return referenceOutputs(root, { packages: [{ ...sdk, packageDir, outDir }], resolve })
+}
+
+/**
+ * `[[file, text]]` for every package in `packages`: each one's pages and `llms.txt` (whose header
+ * names the others'), then `KIT.md` with one block holding every package. Writes nothing.
+ */
+export function referenceOutputs(
+  root,
+  { packages = REFERENCE_PACKAGES, resolve: resolveRaw = resolveSpecifier } = {}
+) {
+  // A `.mjs` module's types are in the `.d.mts` beside it, as TypeScript reads them.
+  const resolve = (importer, specifier) => {
+    const target = resolveRaw(importer, specifier)
+    if (!target || /\.[cm]?[jt]sx?$/.test(target)) return target
+    return fs.existsSync(path.join(root, `${target}.d.mts`)) ? `${target}.d.mts` : target
+  }
   const reader = createExportReader({ repoRoot: root, resolve })
   const files = createFileReader(root, resolve, reader)
+  const built = packages
+    .filter(p => fs.existsSync(path.join(root, p.packageDir, 'package.json')))
+    .map(p => ({ config: p, ...packagePages(root, p, reader, files) }))
+  const outputs = []
+  for (const b of built) {
+    const others = built
+      .filter(o => o !== b)
+      .map(o => ({ pkgName: o.pkgName, outDir: o.config.outDir }))
+    outputs.push(...b.pages, [
+      `${b.config.outDir}/llms.txt`,
+      renderIndex(b.pkgName, b.config, b.entries, others),
+    ])
+  }
+  const kitMd = path.join(root, KIT_MD)
+  if (fs.existsSync(kitMd) && built.length > 0) {
+    const sections = built.map(b => ({
+      pkgName: b.pkgName,
+      outDir: b.config.outDir,
+      alias: b.config.alias,
+      onceEach: b.config.onceEach,
+      entries: b.entries,
+      chosen: chosenNames(root, b.pkgName, b.config, b.entries),
+    }))
+    const block = withIndexBlock(fs.readFileSync(kitMd, 'utf8'), sections)
+    if (block !== null) outputs.push([KIT_MD, block])
+  }
+  return outputs
+}
+
+/** One package's pages, `[[file, text]]`, and its entries (`locateEntries`). */
+function packagePages(root, { packageDir, outDir }, reader, files) {
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, packageDir, 'package.json'), 'utf8'))
 
   const subpaths = Object.entries(pkg.exports ?? {})
     .filter(([key, target]) => key.startsWith('./') && typeof target === 'string')
+    .filter(([key]) => !key.split('/').includes('internal'))
     .map(([key, target]) => ({
       key,
       slug: key.slice(2),
@@ -56,7 +145,7 @@ export function sdkReferenceOutputs(
       file: path.posix.join(packageDir, target.replace(/^\.\//, '')),
     }))
 
-  // Every SDK name and the subpath that renders it first, so a page links rather than repeats.
+  // Every name and the subpath that renders it first, so a page links rather than repeats.
   const index = new Map()
   const exportsBySubpath = new Map()
   for (const sub of subpaths) {
@@ -80,15 +169,7 @@ export function sdkReferenceOutputs(
   const where = new Map()
   for (const r of rendered) assignAnchors(r.parts, where)
   const pages = rendered.flatMap(r => renderParts(r.sub, r.head, r.parts, where))
-  const entries = locateEntries(rendered, pages)
-  const outputs = [...pages, [`${outDir}/llms.txt`, renderIndex(pkg.name, outDir, entries)]]
-  const kitMd = path.join(root, KIT_MD)
-  if (fs.existsSync(kitMd)) {
-    const chosen = chosenNames(root, pkg.name, entries)
-    const block = withIndexBlock(fs.readFileSync(kitMd, 'utf8'), pkg.name, outDir, entries, chosen)
-    if (block !== null) outputs.push([KIT_MD, block])
-  }
-  return outputs
+  return { pkgName: pkg.name, pages, entries: locateEntries(rendered, pages, outDir) }
 }
 
 // ---- the index -----------------------------------------------------------------------------------
@@ -100,15 +181,16 @@ export const INDEX_END = '<!-- END:kit-sdk-index -->'
 
 /**
  * Every export with where its section is: `{ name, kind, summary, page, from, to }`, `page` the
- * file's stem (`ai`, `ai-2`), `from`/`to` its heading's line and the line before the next one.
+ * file's path under `outDir` without `.md` (`ai`, `ai-2`, `fixtures/auth`), `from`/`to` its
+ * heading's line and the line before the next one.
  */
-function locateEntries(rendered, pages) {
+function locateEntries(rendered, pages, outDir) {
   const text = new Map(pages)
   const out = []
   for (const r of rendered) {
     for (const part of r.parts) {
       const lines = text.get(part.file).split('\n')
-      const page = path.posix.basename(part.file, '.md')
+      const page = path.posix.relative(outDir, part.file).replace(/\.md$/, '')
       let at = 0
       const found = []
       for (const chunk of part.chunks) {
@@ -119,15 +201,21 @@ function locateEntries(rendered, pages) {
       found.forEach(({ chunk, from }, i) => {
         const next = found[i + 1]?.from ?? lines.length
         const to = next - 1
-        out.push({ name: chunk.name, kind: chunk.kind, summary: chunk.summary, page, from, to })
+        out.push({
+          name: chunk.name,
+          kind: chunk.kind,
+          summary: chunk.summary,
+          key: chunk.key,
+          page,
+          from,
+          to,
+        })
       })
     }
   }
   return out
 }
 
-/** Where the units a builder copies live: their imports of the SDK pick the block's names. */
-const UNIT_SOURCE_DIRS = ['apps/web/src', 'apps/cli/src']
 const UNIT_PACKAGE_DIR = 'packages'
 /** The guidance a builder reads: a name it tells them to use is in the block too. */
 const GUIDANCE = [
@@ -136,6 +224,8 @@ const GUIDANCE = [
   'apps/web/src/plugins/KIT.md',
   KIT_MD,
 ]
+/** Tests of the kit's own scaffold: a copy never receives them, so they choose no name. */
+const KIT_ONLY_DIR = 'kit-only'
 
 function filesUnder(root, rel, test) {
   const abs = path.join(root, rel)
@@ -143,35 +233,39 @@ function filesUnder(root, rel, test) {
   if (fs.statSync(abs).isFile()) return test(rel) ? [rel] : []
   return fs
     .readdirSync(abs, { withFileTypes: true })
-    .filter(d => d.name !== 'node_modules' && !d.name.startsWith('.'))
+    .filter(d => d.name !== 'node_modules' && d.name !== KIT_ONLY_DIR && !d.name.startsWith('.'))
     .flatMap(d => filesUnder(root, path.posix.join(rel, d.name), test))
 }
 
+const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')
+
 /**
- * The names the `KIT.md` block shows, as `<page stem>\0<name>`: every SDK name a unit in this tree
- * imports (the example domains, the reference plugins, the scaffold), and every one the guidance
- * names in backticks. Nothing ranked, nothing counted: a name nobody uses or recommends is still
- * one grep away in `llms.txt`. The block itself is left out of the scan, so it never feeds itself.
+ * The names the `KIT.md` block shows for one package, as `<page stem>\0<name>`: every name a file
+ * under its `sources` imports (the example domains, the reference plugins, the scaffold, or their
+ * tests), and every one the guidance names in backticks. Nothing ranked, nothing counted: a name
+ * nobody uses or recommends is still one grep away in `llms.txt`. The block itself is left out of
+ * the scan, so it never feeds itself.
  */
-function chosenNames(root, pkgName, entries) {
+function chosenNames(root, pkgName, config, entries) {
   const pagesOf = new Map()
   for (const e of entries) {
     const stem = e.page.replace(/-\d+$/, '')
     pagesOf.set(e.name, new Set([...(pagesOf.get(e.name) ?? []), stem]))
   }
   const chosen = new Set()
-  const code = f => /\.(ts|tsx)$/.test(f) && !/\.test\.tsx?$/.test(f)
+  const code = f => /\.(ts|tsx)$/.test(f) && (config.tests || !/\.test\.tsx?$/.test(f))
   const plugins = fs.existsSync(path.join(root, UNIT_PACKAGE_DIR))
     ? fs
         .readdirSync(path.join(root, UNIT_PACKAGE_DIR))
         .filter(d => d.startsWith('plugin-'))
-        .map(d => `${UNIT_PACKAGE_DIR}/${d}/src`)
+        .map(d => `${UNIT_PACKAGE_DIR}/${d}/${config.pluginSources}`)
     : []
+  const roots = [pkgName, config.alias].filter(Boolean).map(escapeRegExp).join('|')
   const imports = new RegExp(
-    `import\\s+(?:type\\s+)?\\{([^}]*)\\}\\s+from\\s+'${pkgName}/([\\w-]+)'`,
+    `import\\s+(?:type\\s+)?\\{([^}]*)\\}\\s+from\\s+'(?:${roots})/([\\w/-]+)'`,
     'g'
   )
-  for (const file of [...UNIT_SOURCE_DIRS, ...plugins].flatMap(d => filesUnder(root, d, code))) {
+  for (const file of [...config.sources, ...plugins].flatMap(d => filesUnder(root, d, code))) {
     for (const [, names, sub] of fs.readFileSync(path.join(root, file), 'utf8').matchAll(imports)) {
       for (const raw of names.split(',')) {
         const name = raw
@@ -188,6 +282,8 @@ function chosenNames(root, pkgName, entries) {
     const begin = text.indexOf(INDEX_BEGIN)
     const end = text.indexOf(INDEX_END)
     if (begin !== -1 && end > begin) text = text.slice(0, begin) + text.slice(end)
+    const named = [pkgName, config.alias, config.packageDir].some(n => n && text.includes(n))
+    if (config.guidesNamingIt && !named) continue
     for (const [, name] of text.matchAll(/`([A-Za-z_$][\w$]*)/g)) {
       for (const stem of pagesOf.get(name) ?? []) chosen.add(`${stem}\0${name}`)
     }
@@ -197,14 +293,26 @@ function chosenNames(root, pkgName, entries) {
 
 /**
  * `llms.txt`: one line per export, `<name> <page>:<from>-<to> <kind> — <first sentence>`. The root
- * and the `.md` are said once, so a line is short and a grep for a name is the whole answer.
+ * and the `.md` are said once, so a line is short and a grep for a name is the whole answer. With
+ * other packages' references, the header names their files and the grep over all of them.
  */
-function renderIndex(pkgName, outDir, entries) {
+function renderIndex(pkgName, { outDir, alias }, entries, others = []) {
+  const all = [outDir, ...others.map(o => o.outDir)].map(d => `${d}/llms.txt`).join(' ')
   return `${[
     `# ${pkgName}: every export`,
     '',
     `Generated. Do not edit. A location is \`<page>:<from>-<to>\`: lines of \`${outDir}/<page>.md\`.`,
     `Find a name, then read its lines: \`grep -w <Name> ${outDir}/llms.txt\`, then \`sed -n '<from>,<to>p' ${outDir}/<page>.md\`.`,
+    ...(alias
+      ? [
+          `An app's tests may write \`${alias}/<subpath>\` for \`${pkgName}/<subpath>\`: the same module.`,
+        ]
+      : []),
+    ...(others.length > 0
+      ? [
+          `The other references: ${others.map(o => `\`${o.outDir}/llms.txt\` (\`${o.pkgName}\`)`).join(', ')}. Every package at once: \`grep -w <Name> ${all}\`.`,
+        ]
+      : []),
     '',
     ...entries.map(
       e => `${e.name} ${e.page}:${e.from}-${e.to} ${e.kind}${e.summary ? ` — ${e.summary}` : ''}`
@@ -214,29 +322,39 @@ function renderIndex(pkgName, outDir, entries) {
 
 /**
  * `kitMd` with its index block rewritten, or null when it has no markers (an app may drop them).
- * One line per page, the root said once: `|ai:{PluginAgent,agentCtx,AgentCtx}`. `chosen` holds
- * `<page stem>\0<name>` (`chosenNames`).
+ * Per package its root once, then one line per page: `|ai:{PluginAgent,agentCtx,AgentCtx}`. Each
+ * section's `chosen` holds `<page stem>\0<name>` (`chosenNames`).
  */
-export function withIndexBlock(kitMd, pkgName, outDir, entries, chosen) {
+export function withIndexBlock(kitMd, sections) {
   const begin = kitMd.indexOf(INDEX_BEGIN)
   const end = kitMd.indexOf(INDEX_END)
   if (begin === -1 || end < begin) return null
-  const byPage = new Map()
-  for (const e of entries) {
-    const stem = e.page.replace(/-\d+$/, '')
-    if (!chosen.has(`${stem}\0${e.name}`)) continue
-    const list = byPage.get(stem) ?? []
-    if (!list.includes(e.name)) list.push(e.name)
-    byPage.set(stem, list)
+  const body = []
+  for (const { pkgName, outDir, alias, onceEach, entries, chosen } of sections) {
+    const isChosen = e => chosen.has(`${e.page.replace(/-\d+$/, '')}\0${e.name}`)
+    // With `onceEach`, the page that lists each declaration: the last that chose it.
+    const lastPage = new Map()
+    if (onceEach) for (const e of entries) if (e.key && isChosen(e)) lastPage.set(e.key, e.page)
+    const byPage = new Map()
+    for (const e of entries) {
+      const stem = e.page.replace(/-\d+$/, '')
+      if (!isChosen(e)) continue
+      if (onceEach && e.key && lastPage.get(e.key) !== e.page) continue
+      const list = byPage.get(stem) ?? []
+      if (!list.includes(e.name)) list.push(e.name)
+      byPage.set(stem, list)
+    }
+    const names = [pkgName, alias].filter(Boolean).join(', ')
+    body.push(`|root: ${outDir} (${names})`)
+    body.push(...[...byPage].map(([page, list]) => `|${page}:{${list.join(',')}}`))
   }
-  const lines = [...byPage].map(([page, names]) => `|${page}:{${names.join(',')}}`)
+  const indexes = sections.map(s => `${s.outDir}/llms.txt`).join(' ')
   const block = [
     INDEX_BEGIN,
-    `\`${pkgName}\`: the names units import and the guides name, by subpath (generated). Every export, with its lines: \`grep -w <Name> ${outDir}/llms.txt\``,
+    `The names units and their tests import and the guides name, by package and subpath (generated). Every export, with its lines: \`grep -w <Name> ${indexes}\``,
     '',
     '```',
-    `|root: ${outDir}`,
-    ...lines,
+    ...body,
     '```',
   ].join('\n')
   return `${kitMd.slice(0, begin)}${block}\n${kitMd.slice(end)}`

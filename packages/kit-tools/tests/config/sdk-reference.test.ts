@@ -2,13 +2,18 @@
  * The kit SDK's reference generator (`src/plugins/reference/sdk-reference.mjs`) over a fixture package: one
  * page per `exports` subpath, a function's signature, an interface's members, a re-export resolved
  * to the file that declares it, a member typed by an unexported interface listed one level down,
- * and a declaration with no docblock. Shapes and paths only, never the prose.
+ * and a declaration with no docblock; then two packages at once, the second a test kit with nested
+ * subpaths, an `internal/` entry and an alias. Shapes and paths only, never the prose.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { sdkReferenceOutputs } from '../../src/plugins/reference/sdk-reference.mjs'
+import {
+  type ReferencePackage,
+  referenceOutputs,
+  sdkReferenceOutputs,
+} from '../../src/plugins/reference/sdk-reference.mjs'
 
 const temporary: string[] = []
 
@@ -145,8 +150,83 @@ describe('the index', () => {
       new Map(sdkReferenceOutputs(repo, { packageDir: 'pkg', outDir: 'out', resolve })).get(
         'KIT.md'
       ) ?? ''
-    expect(kit).toContain('|root: out\n|ai:{Ctx,defineTool}\n')
+    expect(kit).toContain('|root: out (@x/sdk)\n|ai:{Ctx,defineTool}\n')
     expect(kit).not.toContain('unused')
     expect(kit.endsWith('<!-- END:kit-sdk-index -->\n\nafter\n')).toBe(true)
+  })
+})
+
+describe('two packages', () => {
+  const sdk: ReferencePackage = {
+    packageDir: 'sdk',
+    outDir: 'out/sdk',
+    sources: ['apps/web/src'],
+    pluginSources: 'src',
+    tests: false,
+  }
+  const testkit: ReferencePackage = {
+    packageDir: 'testkit',
+    outDir: 'out/testkit',
+    sources: ['apps/web/tests'],
+    pluginSources: 'tests',
+    tests: true,
+    alias: '@tk',
+    guidesNamingIt: true,
+    onceEach: true,
+  }
+  const repo = fixtureRepo({
+    'sdk/package.json': JSON.stringify({ name: '@x/sdk', exports: { './ai': './src/ai.ts' } }),
+    'sdk/src/ai.ts': 'export function defineTool(): void {}\n',
+    'testkit/package.json': JSON.stringify({
+      name: '@x/testkit',
+      exports: {
+        './fixtures/host': './src/fixtures/host.ts',
+        './integration': './src/integration.ts',
+        './internal/secret': './src/internal/secret.ts',
+      },
+    }),
+    'testkit/src/fixtures/host.ts': [
+      '/** The host a test hands over. */',
+      'export const testHost = {}',
+      'export function helper(): void {}',
+    ].join('\n'),
+    'testkit/src/integration.ts': "export { helper } from './fixtures/host'\n",
+    'testkit/src/internal/secret.ts': 'export function hidden(): void {}\n',
+    'apps/web/src/notes/index.ts': "import { defineTool } from '@x/sdk/ai'\n",
+    'apps/web/tests/notes/notes.test.ts': [
+      "import { testHost } from '@x/testkit/fixtures/host'",
+      "import { helper } from '@tk/integration'",
+      "import { helper as again } from '@x/testkit/fixtures/host'",
+    ].join('\n'),
+    '.claude/rules/kit/agents.md': 'Wrap it in `testHost`, a word here only.\n',
+    'KIT.md': '# Kit\n\n<!-- BEGIN:kit-sdk-index -->\n<!-- END:kit-sdk-index -->\n',
+  })
+  const out = new Map(referenceOutputs(repo, { packages: [sdk, testkit], resolve }))
+
+  it('writes each package under its own folder, nested subpaths nested, internal ones left out', () => {
+    expect([...out.keys()].sort()).toEqual([
+      'KIT.md',
+      'out/sdk/ai.md',
+      'out/sdk/llms.txt',
+      'out/testkit/fixtures/host.md',
+      'out/testkit/integration.md',
+      'out/testkit/llms.txt',
+    ])
+  })
+
+  it('locates a nested page by its path under the folder, and names the other index', () => {
+    const index = out.get('out/testkit/llms.txt') ?? ''
+    expect(index).toMatch(/^testHost fixtures\/host:\d+-\d+ const — /m)
+    expect(index).toContain('`out/sdk/llms.txt`')
+    expect(index).toContain('`@tk/<subpath>`')
+    expect(out.get('out/sdk/llms.txt')).toContain('`out/testkit/llms.txt`')
+  })
+
+  it('states each root once in KIT.md and lists a re-exported name under its last subpath', () => {
+    const kit = out.get('KIT.md') ?? ''
+    expect(kit).toContain('|root: out/sdk (@x/sdk)\n|ai:{defineTool}\n')
+    expect(kit).toContain(
+      '|root: out/testkit (@x/testkit, @tk)\n|fixtures/host:{testHost}\n|integration:{helper}\n'
+    )
   })
 })
