@@ -18,6 +18,7 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
+import { indexDocument } from '../../src/knowledge/documents/ingest'
 import { chunks, documents } from '../../src/schema'
 
 const db = setupTestDatabase()
@@ -167,5 +168,22 @@ describe('document.index', () => {
     expect(row?.error).toBeTruthy()
     expect(row?.error).not.toContain('sk-live')
     expect(await db.select().from(chunks).where(eq(chunks.documentId, doc.id))).toEqual([])
+  })
+})
+
+describe('one document indexed several times at once', () => {
+  it('every run succeeds, and one set of chunks is left', async () => {
+    const { tenant } = await createTestTenantWithUser(db, 'owner')
+    const env = createTestEnv()
+    const content = Array.from({ length: 4 }, (_, i) => `Part ${i}. ${'word '.repeat(700)}`)
+    const doc = await pendingDocument(tenant.id, content.join('\n\n'))
+    const index = () => indexDocument(db, loadConfig(env), testPlatform(env), tenant.id, doc.id)
+    const runs = await Promise.allSettled(Array.from({ length: 4 }, index))
+    expect(runs.map(r => r.status)).toEqual(runs.map(() => 'fulfilled'))
+    const [row] = await db.select().from(documents).where(eq(documents.id, doc.id))
+    expect(row).toMatchObject({ status: 'indexed', error: null })
+    const pieces = await db.select().from(chunks).where(eq(chunks.documentId, doc.id))
+    expect(pieces.length).toBeGreaterThan(1)
+    expect(pieces).toHaveLength(row?.chunkCount ?? -1)
   })
 })

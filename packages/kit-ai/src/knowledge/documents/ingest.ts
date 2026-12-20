@@ -283,6 +283,13 @@ export async function indexDocument(
       pieces.map((p, i) => embeddingInput(p, kept[i]?.context))
     )
     const [updated] = await db.transaction(async tx => {
+      // Two runs over one document take turns here: unlocked, both insert the same `seq`, and the
+      // loser marks a document that is indexed `failed`.
+      await tx
+        .select({ id: documents.id })
+        .from(documents)
+        .where(and(eq(documents.id, documentId), eq(documents.tenantId, tenantId)))
+        .for('update')
       await tx
         .delete(chunks)
         .where(and(eq(chunks.tenantId, tenantId), eq(chunks.documentId, documentId)))

@@ -154,7 +154,7 @@
     "kit-ai": {
       "name": "@rocketflare/kit-ai",
       "version": "1.12.0",
-      "digest": "031a8368b17d065f61d4ac0493fbb27a64819e1ea503f7b51408e6d03b452a25",
+      "digest": "03f2fdbc77aa6010e097eb1ec06533c2794fd385fc5558b41e039ead37859ab0",
       "dependencies": {
         "@ag-ui/encoder": "1.0.4",
         "@anthropic-ai/sdk": "1.23.0",
@@ -199,7 +199,7 @@
         "src/knowledge/documents/document-reembed.ts": "d0aa6fa649922127e57a6cc276cf4caa77e73fa4954861b2619afc2cccacf1b7",
         "src/knowledge/documents/document-visibility.ts": "97cbc4d731906ceab93ad0a47bac8ba2401687f8286d57208db52674e39b77d8",
         "src/knowledge/documents/documents.ts": "a86404548ca908dc3273761a0321d2150cff12932266e0a9b907c177dd81d9f7",
-        "src/knowledge/documents/ingest.ts": "5c3770d8e849c985208f293bdcdb653d5de3939d08e2e93b46c61ec9ca4c794e",
+        "src/knowledge/documents/ingest.ts": "c40507a63b3cd5be5e08737e7c39c034354f243968fb4d7905db6d4a417fb1ac",
         "src/knowledge/documents/internal/chunking.ts": "38192a4069eb059e756095d167369617bf6de58a7e2540573a2d0d4d11849f58",
         "src/knowledge/documents/internal/contextualize.ts": "511a06f491fde96efb9f63439a26f4bacf95b22061fcf151cd7ac88442e23113",
         "src/knowledge/documents/internal/convert.ts": "f774d8919024f05d0a4abb52b635b19b9631ce4712591389c94997685c2cfaf6",
@@ -318,7 +318,7 @@
         "tests/api/conversations-rules.test.ts": "ef3651d4967920b659483a7ff11056b34047d5792d8783626a02973600cb9fa8",
         "tests/api/document-content.test.ts": "c6d59fbc8a7bd31af25cfc199231dd859b78862c91350064ca1185ca872b003c",
         "tests/api/document-convert-job.test.ts": "25f25493110f9397697e84a6e9b17bf37295bec398b2b2e0d6630171778194be",
-        "tests/api/document-index-job.test.ts": "a405083f62d60319a9d08db272d7cc6a843eff2ae77ba0fe39159ac52e3e5c3b",
+        "tests/api/document-index-job.test.ts": "564c521bd2a8e54a92c8973cd32f36f6f0759d3116037d016278c11b3fbea72b",
         "tests/api/document-reembed.test.ts": "52e5305f36428ad3a1fc82bde5f13427fb0c0a508f71db4e103a150da8420e32",
         "tests/api/document-upload.test.ts": "7a98e173a61e5cb2297e7a865028fa0b6b03f45b53ec8a2fe67ce36a52406dd9",
         "tests/api/facts-entity-names.test.ts": "e848927b006bec3150e65144123dc8dc06ad83b7f714491e0f87109b8fad9819",
