@@ -13,7 +13,7 @@
  * means is read from `.rocketflare.json` — its surface's `paths`, and its `remove` recipe: the
  * edits to files it does not own, the commands run after, the steps left for a person — so the
  * logic is `packages/kit-tools/src/plugins/internal/examples-lib.mjs` and this file only reads arguments, checks the tree and
- * runs what the plan says. The reference plugin is handed to `pnpm plugin remove`. Nothing is
+ * runs what the plan says, the flag-cleanup migration included. The reference plugin is handed to `pnpm plugin remove`. Nothing is
  * written without `--apply`; with it, the plan is refused whole when any part of it is.
  *
  * Exit codes: 0 ok · 1 refused or failed · 2 usage.
@@ -27,6 +27,7 @@ import {
   planRemoval,
   renderList,
   renderPlan,
+  writeFlagMigration,
   writePlan,
 } from '../src/plugins/internal/examples-lib.mjs'
 import { dirtyTree } from '../src/repository/git-lib.mjs'
@@ -142,6 +143,10 @@ if (rest.refused.length) {
 }
 const written = writePlan(REPO_ROOT, rest)
 console.log(`✔ deleted ${rest.deletes.length} files, edited ${written.length}`)
+// The flags the removed surfaces registered leave every database through a migration of their own.
+const flagMigration = writeFlagMigration(REPO_ROOT, rest)
+if (flagMigration)
+  console.log(`✔ wrote ${flagMigration} (deletes the flags ${rest.flags.join(', ')})`)
 const formatted = formatWritten(REPO_ROOT, written, { warn: line => console.warn(line) })
 if (formatted) console.log(`✔ ${formatted.replace(/ \(.*\)$/, '')}`)
 for (const command of plan.run) {
