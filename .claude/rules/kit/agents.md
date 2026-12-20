@@ -47,6 +47,8 @@ Running today's code over past runs: `/rf-agent-replay`.
 - **A side effect goes through `ctx.once(key, fn)`.** It is at-least-once with a recorded result; return
   ids, not rows. A key is used once per attempt: in a loop, pass what differs as `{ inputs }`, never a
   counter. A pure model call inside one is `{ replay: 'rerun' }`
+- **Index what a run made with `ctx.ingestDocument`**, inside `once`, with an `externalId`. Never build a
+  `PluginContext` from the run to call `ingestDocument`: the method is bound to the run's organisation
 - **`ctx.interrupt({ key, spec })` parks the run**, perhaps for days and across a deploy. Derive `key`
   from an entity id, a step name or the question, never from a counter or a clock, or the run asks
   forever. Put what follows it behind `ctx.once`

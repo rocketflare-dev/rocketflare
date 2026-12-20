@@ -103,6 +103,7 @@ import { kitRoles, roleProperties } from '@rocketflare/kit-core/permissions/role
 import type { ZodType, z } from 'zod'
 import type { AbilityCheck } from './auth'
 import { tenantEmitter } from './emit'
+import type { PluginIngestResult, PluginIngestTextInput } from './knowledge'
 import { filesStorage } from './storage'
 import type { Database, PluginBindings, PluginConfig, PluginContext, PluginPlatform } from './types'
 
@@ -410,6 +411,13 @@ export interface AgentCtx<Input = unknown> {
    * `once`, and derive its `idempotencyKey` from `runId`, so a retried step emits once.
    */
   emit: TenantEmit
+  /**
+   * Index text in this organisation's knowledge base: `ingestDocument`
+   * (`@rocketflare/kit-sdk/knowledge`), bound to the run's organisation and acting as `actor`. A
+   * side effect: wrap it in `once`, and give it an `externalId` so a later run updates the one
+   * document rather than adding a second.
+   */
+  ingestDocument(input: Omit<PluginIngestTextInput, 'tenantId'>): Promise<PluginIngestResult>
   /** The system prompt for this agent's `promptKey`, with `appName`/`tenantName` filled in. */
   prompt(vars?: Record<string, string | undefined>): Promise<string>
   /** A durable timeline row. Never throws — progress must not be able to fail a run. */
@@ -561,6 +569,21 @@ export function agentCtx<Input>(
       { db: ctx.db, logger: ctx.logger, platform: ctx.platform, units: ctx.units, actor },
       ctx.tenantId
     ),
+    ingestDocument: async input => {
+      // Loaded on the first ingest, so the knowledge code stays out of every agent's start-up.
+      const { ingestDocument } = await import('./knowledge')
+      return ingestDocument(
+        {
+          db: ctx.db,
+          config: ctx.cfg,
+          platform: ctx.platform,
+          units: ctx.units,
+          contracts: ctx.contracts,
+          actor,
+        },
+        { ...input, tenantId: ctx.tenantId }
+      )
+    },
     prompt: vars => ctx.prompt(vars),
     step: (key, label, status, detail) => ctx.step(key, label, status, detail),
     checkCancelled: () => ctx.checkCancelled(),

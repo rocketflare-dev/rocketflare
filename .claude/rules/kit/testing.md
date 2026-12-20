@@ -28,7 +28,7 @@ conformance suites: `packages/kit-testkit/README.md`.
 
 - `pnpm test <suite…> [file…]` is the inner loop: `api`, `ui`, `config`, `driver`, `pkg` (kit packages).
   The database must be up (`pnpm test:db:up`, or any earlier `pnpm test`). An `apps/web` path is from
-  `apps/web`: `pnpm test api tests/api/agent-runs.test.ts`
+  `apps/web`: `pnpm test api tests/<domain>/api/<file>.test.ts`
 - A kit package's: `pnpm test api packages/kit-mcp/tests/api`. In an app add `--kit <folder>`
   (`pnpm test --kit kit-mcp …`): the app's gate never runs a kit package's tests
 - After a full run fails, `pnpm test --failed` re-runs only the failed files; repeat until it

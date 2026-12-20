@@ -1,11 +1,13 @@
 # The layers of a slice: where each goes
 
 Contents: [The order to build in](#the-order-to-build-in) ·
-[One row per layer](#one-row-per-layer) · [Adding an agent](#adding-an-agent)
+[One row per layer](#one-row-per-layer) · [Adding an agent](#adding-an-agent) ·
+[An upload an agent reads](#an-upload-an-agent-reads)
 
 Where a domain's files live, and the five app lists that name it: `.claude/rules/kit/domains.md`, "Declaring one". Copy
 `apps/web/src/example-sales/`, the fuller example. A plugin is a package of its own: `apps/web/src/plugins/KIT.md` and
-`packages/plugin-example-feature/README.md`.
+`packages/plugin-example-feature/README.md`. Removed the examples? They are still in git:
+`git show <the commit before "Remove the kit's examples">:apps/web/src/example-sales/<file>`.
 
 ## The order to build in
 
@@ -21,6 +23,10 @@ Each layer is green before the next.
 5. **Page**: from `@rocketflare/kit-ui/components/shared`, lazy-loaded, behind the same guard as its nav item
    (`.claude/rules/kit/ui.md`)
 6. **Command**, if it needs one (`apps/cli/README.md`)
+
+Once 1 and 2 are green, the rest splits in two: the server (route, service, agent, their API tests) and the UI (hook, page,
+their UI tests). Give each to an agent at once, with the contract file and these rules by path. The main session
+keeps the five app lists, merges, and runs `pnpm gate`.
 
 Work over 30 seconds never runs in a route: use a job, or an agent run.
 
@@ -63,4 +69,16 @@ A domain and a plugin fill the same slots. The last column is for something that
   (`summarize-text`), `Tool.requiresApproval` for a tool the model calls (`research-topic`)
 - A run page, timeline and approval panel are there already. Without a form of its own the page builds one from the input schema
 - Test it with a scripted model (`.claude/rules/kit/testing-api.md`). If it asks, also test that answering it leaves one question
-  and one copy of what it wrote: `apps/web/tests/api/agent-research.test.ts` is the model
+  and one copy of what it wrote: `packages/kit-agents/tests/api/agent-interrupts.test.ts` is the model
+
+## An upload an agent reads
+
+A file goes in, an agent reads it, a record comes out and is searchable.
+
+1. **The upload target** (`uploadTargets`): its contract is the module comment of `packages/kit-sdk/src/uploads.ts`.
+   `confirm` is handed the request's `ctx`: read the stored object, start the agent with `ctx.startAgentRun`, answer
+   the `runId`. The page sends the file with `api.upload(target, file)` (`@rocketflare/kit-sdk/ui-kit`)
+2. **The page follows the run**: `useAgentRun(runId)` and `runOwesAnswer` (`@rocketflare/kit-sdk/ui-runs`)
+3. **The run saves, then indexes**: `ctx.ingestDocument` (`AgentCtx`, `@rocketflare/kit-sdk/ai`) inside `ctx.once`, with
+   an `externalId` per record. Who reads it: `.claude/rules/kit/plugin-server.md`, "Files and knowledge"
+4. **Test the chain**: `directUpload`, then the Workflow with a scripted model (`.claude/rules/kit/testing-api.md`)
