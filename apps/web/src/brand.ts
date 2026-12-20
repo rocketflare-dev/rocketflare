@@ -23,8 +23,9 @@
  *   `devAccountsExtra: [{ email: 'reviewer@example.test', name: 'Rae Reviewer', role: 'reviewer' as const }]`.
  * - `words` is what the kit's screens call an organisation (the tenant), lower case, singular and
  *   plural: `{ organisation: 'club', organisations: 'clubs' }`. The forms a screen
- *   writes are derived from it (kit-ui's `display/words.ts`). Server messages and emails keep
- *   "organisation" (`docs/CONCEPTS.md` §7).
+ *   writes are derived from it (`orgWords` in `@rocketflare/kit-contracts/branding`). The server
+ *   reads it as `ORG_WORD` and `ORG_WORDS` (`src/config.ts`): its emails and the messages of the
+ *   errors it answers say the same word.
  *
  * Plain data, importing nothing: the seed reads it under Node, the UI through `ui/brand/`. The
  * drawings (the mark, the sign-in panel's art) are `ui/brand/`.

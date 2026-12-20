@@ -83,6 +83,8 @@
     "OIDC_SCOPES",
     "OIDC_SESSION_MAX_AGE_DAYS",
     "OIDC_TRUST_EMAIL",
+    "ORG_WORD",
+    "ORG_WORDS",
     "OTEL_EXPORTER_OTLP_ENDPOINT",
     "OTEL_EXPORTER_OTLP_HEADERS",
     "OTEL_EXPORTER_OTLP_PROTOCOL",
@@ -155,6 +157,8 @@
     "OIDC_SCOPES": "openid email profile",
     "OIDC_SESSION_MAX_AGE_DAYS": 7,
     "OIDC_TRUST_EMAIL": false,
+    "ORG_WORD": "organisation",
+    "ORG_WORDS": "organisations",
     "PUBLIC_BODY_MAX_BYTES": 10485760,
     "RELEASE_VERSION": "dev",
     "SIGNUP_MODE": "invite_only",
@@ -349,6 +353,8 @@
       "OIDC_SCOPES": "openid email",
       "OIDC_SESSION_MAX_AGE_DAYS": 30,
       "OIDC_TRUST_EMAIL": true,
+      "ORG_WORD": "project",
+      "ORG_WORDS": "projects",
       "OTEL_EXPORTER_OTLP_ENDPOINT": "https://otel.example.org",
       "OTEL_EXPORTER_OTLP_HEADERS": "x-a=1,x-b=2",
       "OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf",
@@ -444,6 +450,8 @@
         "OIDC_SCOPES": "openid email profile",
         "OIDC_SESSION_MAX_AGE_DAYS": 7,
         "OIDC_TRUST_EMAIL": false,
+        "ORG_WORD": "organisation",
+        "ORG_WORDS": "organisations",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
         "R2_ACCOUNT_ID": {
           "$undefined": true
@@ -516,6 +524,8 @@
         "OIDC_SCOPES": "openid email profile",
         "OIDC_SESSION_MAX_AGE_DAYS": 7,
         "OIDC_TRUST_EMAIL": false,
+        "ORG_WORD": "organisation",
+        "ORG_WORDS": "organisations",
         "PREVIEW_DATABASE_URL": "postgres://u:p@preview.example.org/app",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
         "R2_ACCOUNT_ID": {
@@ -603,6 +613,8 @@
         "OIDC_SCOPES": "openid email profile",
         "OIDC_SESSION_MAX_AGE_DAYS": 7,
         "OIDC_TRUST_EMAIL": false,
+        "ORG_WORD": "organisation",
+        "ORG_WORDS": "organisations",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
         "R2_ACCOUNT_ID": {
           "$undefined": true
@@ -675,6 +687,8 @@
         "OIDC_SCOPES": "openid email profile",
         "OIDC_SESSION_MAX_AGE_DAYS": 7,
         "OIDC_TRUST_EMAIL": false,
+        "ORG_WORD": "organisation",
+        "ORG_WORDS": "organisations",
         "PREVIEW_DATABASE_URL": "postgres://u:p@preview.example.org/app",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
         "R2_ACCOUNT_ID": {
@@ -749,6 +763,8 @@
       "OIDC_SCOPES": "openid email profile",
       "OIDC_SESSION_MAX_AGE_DAYS": 7,
       "OIDC_TRUST_EMAIL": false,
+      "ORG_WORD": "organisation",
+      "ORG_WORDS": "organisations",
       "PUBLIC_BODY_MAX_BYTES": 10485760,
       "RELEASE_VERSION": "dev",
       "SIGNUP_MODE": "invite_only",
@@ -1170,6 +1186,16 @@
     "OIDC_TRUST_EMAIL": {
       "ok": {
         "OIDC_TRUST_EMAIL": true
+      }
+    },
+    "ORG_WORD": {
+      "ok": {
+        "ORG_WORD": "project"
+      }
+    },
+    "ORG_WORDS": {
+      "ok": {
+        "ORG_WORDS": "projects"
       }
     },
     "OTEL_EXPORTER_OTLP_ENDPOINT": {
@@ -2287,6 +2313,18 @@
     "OIDC_TRUST_EMAIL='  '": {
       "ok": {}
     },
+    "ORG_WORD=''": {
+      "ok": {}
+    },
+    "ORG_WORD='  '": {
+      "ok": {}
+    },
+    "ORG_WORDS=''": {
+      "ok": {}
+    },
+    "ORG_WORDS='  '": {
+      "ok": {}
+    },
     "OTEL_EXPORTER_OTLP_ENDPOINT=''": {
       "ok": {
         "OTEL_EXPORTER_OTLP_ENDPOINT": {
@@ -2616,6 +2654,8 @@
         "OIDC_SCOPES": "openid email profile",
         "OIDC_SESSION_MAX_AGE_DAYS": 7,
         "OIDC_TRUST_EMAIL": false,
+        "ORG_WORD": "organisation",
+        "ORG_WORDS": "organisations",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
@@ -2679,6 +2719,8 @@
         "OIDC_SCOPES": "openid email profile",
         "OIDC_SESSION_MAX_AGE_DAYS": 7,
         "OIDC_TRUST_EMAIL": false,
+        "ORG_WORD": "organisation",
+        "ORG_WORDS": "organisations",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
@@ -3587,6 +3629,8 @@
         "OIDC_SCOPES": "openid email profile",
         "OIDC_SESSION_MAX_AGE_DAYS": 7,
         "OIDC_TRUST_EMAIL": false,
+        "ORG_WORD": "organisation",
+        "ORG_WORDS": "organisations",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
@@ -3741,6 +3785,8 @@
         "OIDC_SCOPES": "openid email profile",
         "OIDC_SESSION_MAX_AGE_DAYS": 7,
         "OIDC_TRUST_EMAIL": false,
+        "ORG_WORD": "organisation",
+        "ORG_WORDS": "organisations",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
@@ -3804,6 +3850,8 @@
         "OIDC_SCOPES": "openid email profile",
         "OIDC_SESSION_MAX_AGE_DAYS": 7,
         "OIDC_TRUST_EMAIL": false,
+        "ORG_WORD": "organisation",
+        "ORG_WORDS": "organisations",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
@@ -5258,6 +5306,8 @@
         "OIDC_SCOPES": "openid email profile",
         "OIDC_SESSION_MAX_AGE_DAYS": 7,
         "OIDC_TRUST_EMAIL": false,
+        "ORG_WORD": "organisation",
+        "ORG_WORDS": "organisations",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
@@ -5321,6 +5371,8 @@
         "OIDC_SCOPES": "openid email profile",
         "OIDC_SESSION_MAX_AGE_DAYS": 7,
         "OIDC_TRUST_EMAIL": false,
+        "ORG_WORD": "organisation",
+        "ORG_WORDS": "organisations",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
@@ -5423,6 +5475,8 @@
         "OIDC_SCOPES": "openid email profile",
         "OIDC_SESSION_MAX_AGE_DAYS": 7,
         "OIDC_TRUST_EMAIL": false,
+        "ORG_WORD": "organisation",
+        "ORG_WORDS": "organisations",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
@@ -5486,6 +5540,8 @@
         "OIDC_SCOPES": "openid email profile",
         "OIDC_SESSION_MAX_AGE_DAYS": 7,
         "OIDC_TRUST_EMAIL": false,
+        "ORG_WORD": "organisation",
+        "ORG_WORDS": "organisations",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
@@ -5861,6 +5917,8 @@
         "OIDC_SCOPES": "openid email profile",
         "OIDC_SESSION_MAX_AGE_DAYS": 7,
         "OIDC_TRUST_EMAIL": false,
+        "ORG_WORD": "organisation",
+        "ORG_WORDS": "organisations",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
@@ -6119,6 +6177,8 @@
         "OIDC_SCOPES": "openid email profile",
         "OIDC_SESSION_MAX_AGE_DAYS": 7,
         "OIDC_TRUST_EMAIL": false,
+        "ORG_WORD": "organisation",
+        "ORG_WORDS": "organisations",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
@@ -6182,6 +6242,8 @@
         "OIDC_SCOPES": "openid email profile",
         "OIDC_SESSION_MAX_AGE_DAYS": 7,
         "OIDC_TRUST_EMAIL": true,
+        "ORG_WORD": "organisation",
+        "ORG_WORDS": "organisations",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
@@ -6190,6 +6252,58 @@
         "TENANT_CREATION": "self_service",
         "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
+      }
+    },
+    "ORG_WORD=<number 0>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - ORG_WORD: Invalid input: expected string, received number",
+        "issues": [
+          {
+            "path": ["ORG_WORD"],
+            "code": "invalid_type",
+            "message": "Invalid input: expected string, received number"
+          }
+        ]
+      }
+    },
+    "ORG_WORD=<object>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - ORG_WORD: Invalid input: expected string, received object",
+        "issues": [
+          {
+            "path": ["ORG_WORD"],
+            "code": "invalid_type",
+            "message": "Invalid input: expected string, received object"
+          }
+        ]
+      }
+    },
+    "ORG_WORDS=<number 0>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - ORG_WORDS: Invalid input: expected string, received number",
+        "issues": [
+          {
+            "path": ["ORG_WORDS"],
+            "code": "invalid_type",
+            "message": "Invalid input: expected string, received number"
+          }
+        ]
+      }
+    },
+    "ORG_WORDS=<object>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - ORG_WORDS: Invalid input: expected string, received object",
+        "issues": [
+          {
+            "path": ["ORG_WORDS"],
+            "code": "invalid_type",
+            "message": "Invalid input: expected string, received object"
+          }
+        ]
       }
     },
     "OTEL_EXPORTER_OTLP_ENDPOINT=<number 0>": {
@@ -6583,6 +6697,8 @@
         "OIDC_SCOPES": "openid email profile",
         "OIDC_SESSION_MAX_AGE_DAYS": 7,
         "OIDC_TRUST_EMAIL": false,
+        "ORG_WORD": "organisation",
+        "ORG_WORDS": "organisations",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
         "RELEASE_VERSION": "dev",
         "RERANK_MIN_SCORE": 0,

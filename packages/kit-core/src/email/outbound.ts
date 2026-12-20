@@ -5,9 +5,10 @@
  * zero-creds rule: when that sender is not configured (`hasEmail`) nothing is sent, the message
  * (and, except when `APP_ENV` is `production`, its link) is logged at `info` so every flow still
  * works locally, and the result says `delivered: false`. Templates share one plain, brandable
- * shell driven by `APP_NAME` (`./internal/layout.ts`, which units reach through kit-sdk).
+ * shell driven by `APP_NAME` (`./internal/layout.ts`, which units reach through kit-sdk), and name
+ * an organisation in the app's word (`orgWordsOf(cfg)`).
  */
-import { type CoreConfig, hasEmail } from '../config'
+import { type CoreConfig, hasEmail, orgWordsOf } from '../config'
 import type { Logger } from '../observability/logger'
 import type { Mailer } from '../platform/types'
 import { emailButton, emailPalette, emailShell, escapeHtml } from './internal/layout'
@@ -158,15 +159,16 @@ export function ssoRequiredEmail(
 ): EmailMessage {
   const subject = `Sign in to ${cfg.APP_NAME} with single sign-on`
   const via = connectionLabel ? ` through ${connectionLabel}` : ''
+  const yours = `Your ${orgWordsOf(cfg).organisation}`
   const body = `<h1 style="margin:0 0 16px;font-size:22px;">Use single sign-on</h1>
-<p>Your organisation requires you to sign in to ${escapeHtml(cfg.APP_NAME)} with single sign-on${escapeHtml(via)}, so we did not send a sign-in link.</p>
+<p>${escapeHtml(yours)} requires you to sign in to ${escapeHtml(cfg.APP_NAME)} with single sign-on${escapeHtml(via)}, so we did not send a sign-in link.</p>
 ${button(loginUrl, 'Sign in with single sign-on')}
 <p style="font-size:13px;color:${palette.muted};">If you did not request this email you can ignore it.</p>`
   return {
     to,
     subject,
     html: emailShell(cfg, subject, body),
-    text: `Your organisation requires you to sign in to ${cfg.APP_NAME} with single sign-on${via}, so we did not send a sign-in link.\n\nSign in: ${loginUrl}\n\nIf you did not request this email, ignore it.`,
+    text: `${yours} requires you to sign in to ${cfg.APP_NAME} with single sign-on${via}, so we did not send a sign-in link.\n\nSign in: ${loginUrl}\n\nIf you did not request this email, ignore it.`,
     link: loginUrl,
   }
 }

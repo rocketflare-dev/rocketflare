@@ -16,7 +16,7 @@ import type { PaginationQuery } from '@rocketflare/kit-contracts/pagination'
 import { roleIn, roleRankIn } from '@rocketflare/kit-contracts/registry/roles'
 import { and, desc, eq, inArray, isNull, lte, sql } from 'drizzle-orm'
 import { recordActivityAs } from '../activity/activity'
-import type { CoreConfig } from '../config'
+import { type CoreConfig, orgWordsOf } from '../config'
 import { hashToken } from '../crypto/internal/hash'
 import { randomToken } from '../crypto/internal/ids'
 import type { KitDatabase } from '../db/client'
@@ -254,12 +254,12 @@ async function writeInvitationEmail(
   return writeOutboxEmail(tx, { ...message, reason: 'invitation', tenantId: input.tenantId })
 }
 
-async function tenantName(db: KitDatabase, tenantId: string): Promise<string> {
+async function tenantName(db: KitDatabase, cfg: CoreConfig, tenantId: string): Promise<string> {
   const row = await db.query.tenants.findFirst({
     columns: { name: true },
     where: eq(tenants.id, tenantId),
   })
-  return row?.name ?? 'your organisation'
+  return row?.name ?? `your ${orgWordsOf(cfg).organisation}`
 }
 
 /** 403 `email_domain_not_allowed` for an address the deployment's domain fence refuses. */
@@ -306,7 +306,7 @@ export async function createInvitation(
   requireJobsQueue(jobs)
   const token = randomToken(32)
   const tokenHash = await hashToken(token)
-  const name = await tenantName(db, input.tenantId)
+  const name = await tenantName(db, cfg, input.tenantId)
   const { row, email: queued } = await db.transaction(async tx => {
     await chargeInvitationEmail(tx, cfg, {
       tenantId: input.tenantId,
@@ -424,7 +424,7 @@ export async function resendInvitation(
   requireJobsQueue(jobs)
   const token = randomToken(32)
   const tokenHash = await hashToken(token)
-  const name = await tenantName(db, input.tenantId)
+  const name = await tenantName(db, cfg, input.tenantId)
   const { row, email: queued } = await db.transaction(async tx => {
     // The conditional update is the claim: of simultaneous resends exactly one matches.
     const [row] = await tx

@@ -163,7 +163,8 @@ sending domain; an email whose enqueue fails after the commit is never sent.
 ## 7. UI shell
 
 React pages laid out from kit-ui's blocks and hooks. A theme is two token files; the brand is `src/brand.ts` and
-`ui/brand/`, overridable per deployment; its `words` name the organisation on the kit's screens. Home, the nav, settings tabs, the user menu and the header are data a unit
+`ui/brand/`, overridable per deployment; its `words` name the organisation on the kit's screens, in the kit's emails and in
+the server's error messages. Home, the nav, settings tabs, the user menu and the header are data a unit
 adds to. "Deploy skew": a tab left open learns of a new build from `X-App-Build`, shows `UpdateBanner`, and reloads at
 its next navigation or first missing chunk.
 
@@ -178,7 +179,7 @@ answers the page shows the bundled name and mark; the tab's title and descriptio
 `wrangler.toml`, whatever the environment; one logo image serves every theme; no "system" theme; the brand step
 recolours one light and one dark theme only; a page's queries start when it renders; the built-in roles' labels cannot
 be changed; the CLI prints raw role keys; the organisation is the only kit word an app can change (Members, API keys
-and the rest are fixed); server error messages, emails and the CLI still say "organisation".
+and the rest are fixed); the CLI's own text and the server's logs still say "organisation".
 
 ## 8. Analytics
 
