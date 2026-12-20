@@ -62,7 +62,9 @@ judgement (an agent's prompt, a security choice, a design question).
 ## Maps that recur
 
 - **A new app from an order**: the rename and examples removal (one subagent, first: everything waits on
-  it) beside one Haiku question per feature; then the contract; then the server and UI halves together,
+  it) beside one Haiku question per feature, while you draft the contract from the order in your scratch
+  folder (the rename rewrites names in the tree) and move it in when the rename lands; then the server and
+  UI halves together,
   with the brand (colours, logo, wording) beside them; then integrate. Each feature the order names is
   its own contract and pair of halves
 - **A new domain in an existing app**: the contract, then the halves, then integrate
