@@ -873,7 +873,7 @@ export const migrationName = plan =>
   plan.features?.length ? `remove-${plan.features.join('-')}` : MIGRATION_NAME
 
 /** The plan as the person reads it. `applied` = after `--apply` (the follow-ups only). */
-export function renderPlan(root, plan, { applied = false } = {}) {
+export function renderPlan(root, plan, { applied = false, verbose = false } = {}) {
   const out = []
   if (plan.refused.length) {
     out.push('Refused — nothing written:', ...plan.refused.map(r => `  ✖ ${r}`), '')
@@ -911,6 +911,12 @@ export function renderPlan(root, plan, { applied = false } = {}) {
       for (const w of plan.writes) {
         if (w.gone) {
           out.push(`  ${w.file} — not on disk, nothing to edit`)
+          continue
+        }
+        if (!verbose) {
+          const gone = w.results.filter(r => !r.found.length).length
+          const count = `${w.results.length} edit${w.results.length === 1 ? '' : 's'}`
+          out.push(`  ${w.file} — ${count}${gone ? `, ${gone} already gone` : ''}`)
           continue
         }
         out.push(`  ${w.file}`)

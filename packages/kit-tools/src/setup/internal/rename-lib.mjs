@@ -670,6 +670,7 @@ export const USAGE = `usage: node packages/kit-tools/bin/rename.mjs [--dry-run] 
   --dry-run         print the table of replacements per file and change nothing
   --force           run on a dirty git tree (commit or stash first, normally)
   --skip-install    do not run pnpm install / biome at the end (offline; run them yourself)
+  --verbose         list every file: the replacements per file, each kit-only file, what is kept
   --lock            accepted for older scripts, and does nothing: a copy keeps no lock file
 
 exit 0 ok · 1 error · 2 usage`
@@ -683,6 +684,7 @@ export function parseArgs(argv) {
     dryRun: false,
     force: false,
     skipInstall: false,
+    verbose: false,
     domain: undefined,
     colour: undefined,
   }
@@ -692,6 +694,7 @@ export function parseArgs(argv) {
     if (a === '--dry-run') opts.dryRun = true
     else if (a === '--force') opts.force = true
     else if (a === '--skip-install') opts.skipInstall = true
+    else if (a === '--verbose') opts.verbose = true
     else if (a === '--domain' || a === '--colour' || a === '--color') {
       const v = argv[i + 1]
       if (v === undefined || v.startsWith('--')) return { error: `${a} needs a value` }

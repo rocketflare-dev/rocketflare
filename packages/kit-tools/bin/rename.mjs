@@ -141,6 +141,20 @@ function readKitManifest() {
  * knows about under one of those globs. They assert things only the kit is — its version chain, its
  * release and rename machinery — so a copy never carries them, and this is where a copy is born.
  */
+/** The kit-only files by top folder, largest first: `scripts 120 · apps/web/tests 300`. */
+function kitOnlyByFolder(files) {
+  const counts = new Map()
+  for (const rel of files) {
+    const parts = rel.split('/')
+    const key = parts.slice(0, parts[0] === 'apps' || parts[0] === 'packages' ? 2 : 1).join('/')
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+  return [...counts]
+    .sort((a, b) => b[1] - a[1])
+    .map(([dir, n]) => `${dir} ${n}`)
+    .join(' · ')
+}
+
 function kitOnlyFiles() {
   const globs = kitOnlyGlobs(readKitLists(REPO_ROOT))
   return git(['ls-files', '-z', '--cached', '--others', '--exclude-standard'])
@@ -553,7 +567,7 @@ function main(argv) {
   }
 
   // ------------------------------------------------------------- output
-  if (args.dryRun) {
+  if (args.verbose) {
     out(renderTable(rows), '')
   } else {
     const totals = Object.fromEntries(
@@ -571,7 +585,9 @@ function main(argv) {
   out(
     `Kit-only files (docs/CONCEPTS.md §13): ${args.dryRun ? 'would delete' : 'deleting'} ${kitOnly.length} file(s) — ` +
       'the kit’s own tests, workflows and maintainer scripts, so a copy never carries them.',
-    ...kitOnly.map(rel => `  - ${rel}`),
+    ...(args.verbose
+      ? kitOnly.map(rel => `  - ${rel}`)
+      : [`  ${kitOnlyByFolder(kitOnly)} (--verbose lists them)`]),
     ...(unwired.length > 0 ? ['  unwired:', ...unwired.map(u => `    ${u}`)] : []),
     ''
   )
@@ -583,13 +599,20 @@ function main(argv) {
     ''
   )
   out('Careful rows (.claude/skills/rf-adapt/adapting.md §1):', ...report.map(r => `  ${r}`), '')
-  out(
-    `Preserved as upstream: the rocketflare-dev org and its repos (the kit, plugins, the neon-proxy image, plugin CI), the kit website rocketflare.dev and its pages, ${KIT.preserved.join(', ')}. Fixed in every app: ${KIT.fixed.join(', ')}, and the scopes @rocketflare/kit-* and @rocketflare/shared. Not touched by design: ` +
-      'the kit and plugin packages (packages/kit-*, packages/plugin-*, the same bytes in every app), LICENSE, the two svgs, ' +
-      'the rf-adapt skill, .rocketflare.json (it names the kit, and gets an `app` block instead), the design in docs/design/ ' +
-      "(written in the app's names already) and any block between <!-- rename:off --> and <!-- rename:on --> (.claude/skills/rf-adapt/adapting.md §0–§1).",
-    ''
-  )
+  if (args.verbose)
+    out(
+      `Preserved as upstream: the rocketflare-dev org and its repos (the kit, plugins, the neon-proxy image, plugin CI), the kit website rocketflare.dev and its pages, ${KIT.preserved.join(', ')}. Fixed in every app: ${KIT.fixed.join(', ')}, and the scopes @rocketflare/kit-* and @rocketflare/shared. Not touched by design: ` +
+        'the kit and plugin packages (packages/kit-*, packages/plugin-*, the same bytes in every app), LICENSE, the two svgs, ' +
+        'the rf-adapt skill, .rocketflare.json (it names the kit, and gets an `app` block instead), the design in docs/design/ ' +
+        "(written in the app's names already) and any block between <!-- rename:off --> and <!-- rename:on --> (.claude/skills/rf-adapt/adapting.md §0–§1).",
+      ''
+    )
+  else {
+    out(
+      'Kept as they are: the kit and plugin packages, the upstream org and site, LICENSE and the fixed names (--verbose lists them).',
+      ''
+    )
+  }
 
   if (args.dryRun) {
     out('Dry run — nothing written. Re-run without --dry-run to apply.')

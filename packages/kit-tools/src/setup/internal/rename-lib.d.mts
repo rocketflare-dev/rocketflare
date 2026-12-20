@@ -148,6 +148,7 @@ export interface ParsedArgs {
   dryRun: boolean
   force: boolean
   skipInstall: boolean
+  verbose: boolean
   domain: string | undefined
   colour: string | undefined
   slug: string

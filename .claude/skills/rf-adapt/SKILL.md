@@ -32,7 +32,8 @@ pnpm dev:db:status
 node packages/kit-tools/bin/rename.mjs --dry-run $ARGUMENTS
 ```
 
-Show the derived names (slug, snake, UPPER, domain), the `TOTAL` row and the careful rows. Confirm the display
+Show the derived names (slug, snake, UPPER, domain), the replacement totals and the careful rows (`--verbose` adds the
+per-file table and every kit-only file). Confirm the display
 name and domain in particular, then ask: **apply?**
 
 Row (l), when it appears, lists names an outside system may own, in text the app wrote. Show each; after the

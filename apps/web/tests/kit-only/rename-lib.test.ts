@@ -752,6 +752,7 @@ describe('parseArgs', () => {
       dryRun: true,
       force: false,
       skipInstall: false,
+      verbose: false,
       domain: 'acme.io',
       colour: '#112233',
       slug: 'acme',

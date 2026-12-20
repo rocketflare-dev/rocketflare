@@ -19,7 +19,7 @@ in one Cloudflare Worker (`apps/web`), a CLI (`apps/cli`), private zod contracts
 ## Commands (from the workspace root)
 
 ```bash
-pnpm bootstrap · pnpm preflight           # first run in one go / read-only check of the setup
+pnpm bootstrap · pnpm preflight           # first run in one go / read-only check; its `checkout` line names this checkout's ports and databases
 pnpm dev · pnpm dev:stop · pnpm dev:status  # the app on :3000; stop it with dev:stop, never by killing a pid
 pnpm dev:db:up && pnpm db:migrate         # local Postgres, then role → migrations → grants
 pnpm db:generate · pnpm seed [--demo]     # DDL from the table files / tenant, users, key (and demo data)

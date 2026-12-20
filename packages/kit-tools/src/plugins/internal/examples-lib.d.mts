@@ -98,5 +98,9 @@ export function planRemoval(
   request: { ids?: readonly string[]; all?: boolean }
 ): RemovalPlan
 export function describeEdit(edit: ExampleEdit): string
-export function renderPlan(root: string, plan: RemovalPlan, options?: { applied?: boolean }): string
+export function renderPlan(
+  root: string,
+  plan: RemovalPlan,
+  options?: { applied?: boolean; verbose?: boolean }
+): string
 export function writePlan(root: string, plan: RemovalPlan): string[]

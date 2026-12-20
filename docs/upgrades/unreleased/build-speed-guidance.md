@@ -23,6 +23,9 @@ An agent run indexes text with `ctx.ingestDocument`, bound to its organisation, 
 - `slice.md`'s order to build in makes the hand-off to two agents a numbered step, with the fallback when there is no `Agent` tool.
 - `agents.md` and `slice.md`: a failed model read is a failed run, never "nothing found", and a page shows its own words, never `run.error`.
 - The rename describes the copy in its root `package.json` instead of keeping the kit's description.
+- `.claude/rules/kit/domains.md` names one example file per need ("One example file per need"); the guides point there instead of at whole example folders.
+- `pnpm preflight` prints a `checkout` line: the dev port, the dev database and its compose project, and the test database.
+- `rename.mjs` prints totals instead of the per-file table and counts kit-only files by folder; `--verbose` prints everything. `pnpm examples remove` counts the edits per file; `--verbose` lists them.
 - `packages/shared/src/ai/example-agents.ts` reads as the app's own no-domain agents, so an empty list after removing the examples is intentional.
 
 ## How to apply

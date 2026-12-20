@@ -285,7 +285,8 @@ describe('the plan', () => {
       [],
       [],
     ])
-    expect(renderPlan(root, plan)).toContain('(already gone)')
+    expect(renderPlan(root, plan)).toMatch(/— \d+ edits?, \d+ already gone/)
+    expect(renderPlan(root, plan, { verbose: true })).toContain('(already gone)')
   })
 })
 
