@@ -1,18 +1,25 @@
 /**
  * The UI fixtures that need no app: fetch stubs and responses, the standard ids, a user, a tenant,
- * a page of items, a query client with retries off. The render harness itself, and the session
+ * an upload ticket, a page of items, a query client with retries off. One reads the app's
+ * contracts when called: an agent run, whose `agentKey` is one of the app's agents. The render harness itself, and the session
  * fixtures (whose permissions are packed from the app's units), are the app's
  * (`tests/ui/helpers/renderWithProviders.tsx`), handed in through `provideTestApp`
  * (`./test-app.ts`) and re-exported by `@testkit/integration`.
  */
 import type { SessionResponse, TenantSummary, User } from '@rocketflare/kit-contracts/identity/auth'
+import type { AgentRunWithEvents } from '@rocketflare/kit-contracts/registry/agents'
 import type { RegisteredRole } from '@rocketflare/kit-contracts/registry/registry'
+import {
+  type CreateUploadResponse,
+  createUploadResponseSchema,
+} from '@rocketflare/kit-contracts/uploads'
 import { buildAbility, packRules } from '@rocketflare/kit-core/permissions/internal'
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
 import type { KitUi } from '@rocketflare/kit-ui/kit-ui'
 import { QueryClient } from '@tanstack/react-query'
 import type { RenderOptions } from '@testing-library/react'
 import { vi } from 'vitest'
+import { testAppKitUi } from './test-app'
 
 // ------------------------------------------------------------------ the render's options
 
@@ -158,6 +165,69 @@ export function makeUser(overrides: Partial<User> = {}): User {
 
 export function makeTenant(overrides: Partial<TenantSummary> = {}): TenantSummary {
   return { id: IDS.tenant, name: 'Acme', slug: 'acme', role: 'owner', ...overrides }
+}
+
+const RUN_ID = '33333333-3333-4333-8333-333333333333'
+
+/**
+ * An agent run as `GET /api/agents/runs/:id` answers it (`useAgentRun`'s data): the run with its
+ * events, parsed through the app's own `agentRunWithEventsSchema`, so it cannot drift from the
+ * contract. By default a running run of the app's first agent, with one step under way. Reads the
+ * app's contracts, so call it in a hook or a test, never while a module loads; an app with no agent
+ * has no key that parses.
+ */
+export function makeAgentRun(overrides: Partial<AgentRunWithEvents> = {}): AgentRunWithEvents {
+  const { agents } = testAppKitUi().contracts
+  const agentKey = overrides.agentKey ?? agents.AGENT_KEYS[0]
+  if (agentKey === undefined)
+    throw new Error('makeAgentRun: the app has no agent, so no `agentKey` parses')
+  const id = overrides.id ?? RUN_ID
+  const at = new Date('2025-01-01T09:00:00Z')
+  return agents.agentRunWithEventsSchema.parse({
+    id,
+    tenantId: IDS.tenant,
+    agentKey,
+    status: 'running',
+    input: { project: 'Bridge inspection' },
+    output: null,
+    error: null,
+    requestedByUserId: IDS.user,
+    instanceId: id,
+    attempt: 1,
+    startedAt: at,
+    finishedAt: null,
+    cancelRequestedAt: null,
+    createdAt: at,
+    requestedBy: { id: IDS.user, name: 'Olive Owner' },
+    events: [
+      {
+        id: '44444444-4444-4444-8444-444444444444',
+        runId: id,
+        seq: 1,
+        type: 'step',
+        data: { key: 'gather', label: 'Gathering the equipment list', status: 'running' },
+        at,
+      },
+    ],
+    ...overrides,
+  })
+}
+
+/**
+ * An upload ticket as `POST /api/uploads` answers it (what `api.upload` reads before the `PUT`),
+ * parsed through the schema its route contract answers. Expires ten minutes from now.
+ */
+export function makeUploadTicket(
+  overrides: Partial<CreateUploadResponse> = {}
+): CreateUploadResponse {
+  return createUploadResponseSchema.parse({
+    uploadId: '00000000-0000-4000-8000-0000000000aa',
+    method: 'PUT',
+    url: 'https://storage.example.test/bucket/tenants/t/key',
+    headers: { 'Content-Type': 'application/pdf', 'If-None-Match': '*' },
+    expiresAt: new Date(Date.now() + 600_000),
+    ...overrides,
+  })
 }
 
 /** What {@link sessionPermissions} packs: one person's place in the test tenant. */

@@ -6,6 +6,36 @@
 
 The contents are in [`@rocketflare/kit-testkit/integration`](integration.md).
 
+## runCron
+
+function. Declared in `packages/kit-testkit/src/fixtures/entry-points.ts`.
+
+One cron tick through the real dispatcher; a report per task it ran.
+
+```ts
+async function runCron( cron: string, env: TestEnv, ctx: WaitUntil, scope?: CronScope | CronTable ): Promise<TaskReport[]>
+```
+
+## SCHEDULED_TASKS
+
+const. Declared in `packages/kit-testkit/src/fixtures/entry-points.ts`.
+
+The merged cron table — the kit's tasks, then every installed plugin's and domain's — derived from the app's units on every read, as the dispatcher derives it on every tick.
+
+```ts
+const SCHEDULED_TASKS: Readonly<Record<string, readonly ScheduledTask[]>>
+```
+
+## ScheduledTask
+
+type. Declared in `packages/kit-core/src/jobs/internal/scheduled.ts`.
+
+A cron task.
+
+```ts
+type ScheduledTask = PerTenantScheduledTask | AllTenantsScheduledTask
+```
+
 ## scriptPlatformChat
 
 function. Declared in `packages/kit-platform-cloudflare/src/testing/internal/bindings.ts`.

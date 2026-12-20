@@ -4,15 +4,15 @@
 
 `@testkit/integration` — the host's test harness, as a DECLARED entry.
 
-**Functions:** [`aguiFrames`](#aguiframes) · [`aguiTypes`](#aguitypes) · [`appRoleMatrix`](#approlematrix) · [`bearerHeader`](#bearerheader) · [`callMcpTool`](#callmcptool) · [`cleanDatabase`](#cleandatabase) · [`confirmUploadRequest`](#confirmuploadrequest) · [`connectMcp`](#connectmcp) · [`createAgentRunWorkflow`](#createagentrunworkflow) · [`createExecutionContext`](#createexecutioncontext) · [`createFakeWorkflowStep`](#createfakeworkflowstep) · [`createTestApiKey`](#createtestapikey) · [`createTestEnv`](#createtestenv) · [`createTestGlobalAdmin`](#createtestglobaladmin) · [`createTestQueryClient`](#createtestqueryclient) · [`createTestSession`](#createtestsession) · [`createTestTenant`](#createtesttenant) · [`createTestTenantWithUser`](#createtesttenantwithuser) · [`createTestUser`](#createtestuser) · [`createUploadRequest`](#createuploadrequest) · [`customEvents`](#customevents) · [`deliverEvents`](#deliverevents) · [`directUpload`](#directupload) · [`enableMcp`](#enablemcp) · [`errorResponse`](#errorresponse) · [`json`](#json) · [`jsonResponse`](#jsonresponse) · [`kitDefaultRoleMatrix`](#kitdefaultrolematrix) · [`linkUserToTenant`](#linkusertotenant) · [`makeSession`](#makesession) · [`makeTenant`](#maketenant) · [`makeUser`](#makeuser) · [`markAppStale`](#markappstale) · [`mcpClient`](#mcpclient) · [`mcpTestEnv`](#mcptestenv) · [`paged`](#paged) · [`putUpload`](#putupload) · [`renderWithProviders`](#renderwithproviders) · [`request`](#request) · [`requestBody`](#requestbody) · [`resetAppVersion`](#resetappversion) · [`roleCan`](#rolecan) · [`roleThatCan`](#rolethatcan) · [`roleThatCannot`](#rolethatcannot) · [`roleWhere`](#rolewhere) · [`rulesFor`](#rulesfor) · [`runAgent`](#runagent) · [`runCron`](#runcron) · [`scriptPlatformChat`](integration-2.md#scriptplatformchat) · [`sessionCookieHeader`](integration-2.md#sessioncookieheader) · [`setupTestDatabase`](integration-2.md#setuptestdatabase) · [`stubFetch`](integration-2.md#stubfetch) · [`stubHealthFetch`](integration-2.md#stubhealthfetch) · [`stubs`](integration-2.md#stubs) · [`stubSessionFetch`](integration-2.md#stubsessionfetch) · [`tenantRoleKeys`](integration-2.md#tenantrolekeys) · [`testDatabaseUrl`](integration-2.md#testdatabaseurl) · [`testKitUi`](integration-2.md#testkitui) · [`toolJson`](integration-2.md#tooljson) · [`uniqueId`](integration-2.md#uniqueid) · [`waitOnExecutionContext`](integration-2.md#waitonexecutioncontext) · [`withAppRoleMatrix`](integration-2.md#withapprolematrix) · [`withKitDefaultRoles`](integration-2.md#withkitdefaultroles) · [`withRoleMatrix`](integration-2.md#withrolematrix)
+**Functions:** [`aguiFrames`](#aguiframes) · [`aguiTypes`](#aguitypes) · [`appRoleMatrix`](#approlematrix) · [`bearerHeader`](#bearerheader) · [`callMcpTool`](#callmcptool) · [`cleanDatabase`](#cleandatabase) · [`confirmUploadRequest`](#confirmuploadrequest) · [`connectMcp`](#connectmcp) · [`createAgentRunWorkflow`](#createagentrunworkflow) · [`createExecutionContext`](#createexecutioncontext) · [`createFakeWorkflowStep`](#createfakeworkflowstep) · [`createTestApiKey`](#createtestapikey) · [`createTestEnv`](#createtestenv) · [`createTestGlobalAdmin`](#createtestglobaladmin) · [`createTestQueryClient`](#createtestqueryclient) · [`createTestSession`](#createtestsession) · [`createTestTenant`](#createtesttenant) · [`createTestTenantWithUser`](#createtesttenantwithuser) · [`createTestUser`](#createtestuser) · [`createUploadRequest`](#createuploadrequest) · [`customEvents`](#customevents) · [`deliverEvents`](#deliverevents) · [`directUpload`](#directupload) · [`enableMcp`](#enablemcp) · [`errorResponse`](#errorresponse) · [`json`](#json) · [`jsonResponse`](#jsonresponse) · [`kitDefaultRoleMatrix`](#kitdefaultrolematrix) · [`linkUserToTenant`](#linkusertotenant) · [`makeAgentRun`](#makeagentrun) · [`makeSession`](#makesession) · [`makeTenant`](#maketenant) · [`makeUploadTicket`](#makeuploadticket) · [`makeUser`](#makeuser) · [`markAppStale`](#markappstale) · [`mcpClient`](#mcpclient) · [`mcpTestEnv`](#mcptestenv) · [`paged`](#paged) · [`putUpload`](#putupload) · [`renderWithProviders`](#renderwithproviders) · [`request`](#request) · [`requestBody`](#requestbody) · [`resetAppVersion`](#resetappversion) · [`roleCan`](#rolecan) · [`roleThatCan`](#rolethatcan) · [`roleThatCannot`](#rolethatcannot) · [`roleWhere`](#rolewhere) · [`rulesFor`](#rulesfor) · [`runAgent`](#runagent) · [`runCron`](integration-2.md#runcron) · [`scriptPlatformChat`](integration-2.md#scriptplatformchat) · [`sessionCookieHeader`](integration-2.md#sessioncookieheader) · [`setupTestDatabase`](integration-2.md#setuptestdatabase) · [`stubFetch`](integration-2.md#stubfetch) · [`stubHealthFetch`](integration-2.md#stubhealthfetch) · [`stubs`](integration-2.md#stubs) · [`stubSessionFetch`](integration-2.md#stubsessionfetch) · [`tenantRoleKeys`](integration-2.md#tenantrolekeys) · [`testDatabaseUrl`](integration-2.md#testdatabaseurl) · [`testKitUi`](integration-2.md#testkitui) · [`toolJson`](integration-2.md#tooljson) · [`uniqueId`](integration-2.md#uniqueid) · [`waitOnExecutionContext`](integration-2.md#waitonexecutioncontext) · [`withAppRoleMatrix`](integration-2.md#withapprolematrix) · [`withKitDefaultRoles`](integration-2.md#withkitdefaultroles) · [`withRoleMatrix`](integration-2.md#withrolematrix)
 
-**Constants:** [`IDS`](#ids) · [`notFoundResponse`](#notfoundresponse) · [`SCHEDULED_TASKS`](#scheduled_tasks) · [`SESSION_COOKIE_NAME`](integration-2.md#session_cookie_name) · [`unauthorizedResponse`](integration-2.md#unauthorizedresponse)
+**Constants:** [`IDS`](#ids) · [`notFoundResponse`](#notfoundresponse) · [`SCHEDULED_TASKS`](integration-2.md#scheduled_tasks) · [`SESSION_COOKIE_NAME`](integration-2.md#session_cookie_name) · [`unauthorizedResponse`](integration-2.md#unauthorizedresponse)
 
 **Classes:** [`InterruptDeclinedError`](#interruptdeclinederror)
 
 **Interfaces:** [`CronScope`](#cronscope) · [`EventDelivery`](#eventdelivery) · [`FakeWorkflowStepOptions`](#fakeworkflowstepoptions) · [`McpToolCallResult`](#mcptoolcallresult) · [`PlatformChatCall`](#platformchatcall) · [`PlatformChatTurn`](#platformchatturn) · [`RecordedMessage`](#recordedmessage) · [`RequestOptions`](#requestoptions) · [`RunAgentOptions`](#runagentoptions) · [`TaskReport`](integration-2.md#taskreport) · [`TestMcpConnection`](integration-2.md#testmcpconnection) · [`TestSeed`](integration-2.md#testseed) · [`TestUploadFile`](integration-2.md#testuploadfile)
 
-**Types:** [`RouteTable`](#routetable) · [`ScheduledTask`](#scheduledtask) · [`TestEnv`](integration-2.md#testenv)
+**Types:** [`RouteTable`](#routetable) · [`ScheduledTask`](integration-2.md#scheduledtask) · [`TestEnv`](integration-2.md#testenv)
 
 ## aguiFrames
 
@@ -342,6 +342,16 @@ Membership row, at ANY role the app registers (`RegisteredRole`: the kit's four 
 async function linkUserToTenant( db: KitDatabase, userId: string, tenantId: string, role: RegisteredRole = 'member', invitedByUserId: string | null = null )
 ```
 
+## makeAgentRun
+
+function. Declared in `packages/kit-testkit/src/fixtures/ui.ts`.
+
+An agent run as `GET /api/agents/runs/:id` answers it (`useAgentRun`'s data).
+
+```ts
+function makeAgentRun(overrides: Partial<AgentRunWithEvents> = {}): AgentRunWithEvents
+```
+
 ## makeSession
 
 function.
@@ -358,6 +368,16 @@ function. Declared in `packages/kit-testkit/src/fixtures/ui.ts`.
 
 ```ts
 function makeTenant(overrides: Partial<TenantSummary> = {}): TenantSummary
+```
+
+## makeUploadTicket
+
+function. Declared in `packages/kit-testkit/src/fixtures/ui.ts`.
+
+An upload ticket as `POST /api/uploads` answers it (what `api.upload` reads before the `PUT`), parsed through the schema its route contract answers.
+
+```ts
+function makeUploadTicket( overrides: Partial<CreateUploadResponse> = {} ): CreateUploadResponse
 ```
 
 ## makeUser
@@ -618,33 +638,3 @@ interface RunAgentOptions
 - `userId?: string | null` — Who the run is for; its tools answer what this person may read.
 - `subject?: RunSubject | null` — The record the run is about (`{ type: '<unit id>:<name>', id }`); none by default.
 - `announce?: boolean` — Announce the settle as the Workflow's `finish` does (`kit.agent-run.settled`).
-
-## runCron
-
-function. Declared in `packages/kit-testkit/src/fixtures/entry-points.ts`.
-
-One cron tick through the real dispatcher; a report per task it ran.
-
-```ts
-async function runCron( cron: string, env: TestEnv, ctx: WaitUntil, scope?: CronScope | CronTable ): Promise<TaskReport[]>
-```
-
-## SCHEDULED_TASKS
-
-const. Declared in `packages/kit-testkit/src/fixtures/entry-points.ts`.
-
-The merged cron table — the kit's tasks, then every installed plugin's and domain's — derived from the app's units on every read, as the dispatcher derives it on every tick.
-
-```ts
-const SCHEDULED_TASKS: Readonly<Record<string, readonly ScheduledTask[]>>
-```
-
-## ScheduledTask
-
-type. Declared in `packages/kit-core/src/jobs/internal/scheduled.ts`.
-
-A cron task.
-
-```ts
-type ScheduledTask = PerTenantScheduledTask | AllTenantsScheduledTask
-```

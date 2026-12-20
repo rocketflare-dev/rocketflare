@@ -324,22 +324,24 @@ fakeRealtimeSocket fixtures/ui:33-42 function — Hand the kit's realtime client
 FetchLike fixtures/ui:43-50 type
 IDS fixtures/ui:51-58 const
 jsonResponse fixtures/ui:59-68 function — JSON `Response` helper for `vi.stubGlobal('fetch', …)`.
-makeTenant fixtures/ui:69-76 function
-makeUser fixtures/ui:77-84 function
-markAppStale fixtures/ui:85-94 function — Mark this tab stale, as when the server answers with a newer build than the one the tab loaded (kit-ui's `api/app-version`, `docs/CONCEPTS.md` §7 "Deploy skew").
-notFoundResponse fixtures/ui:95-102 const
-paged fixtures/ui:103-112 function — `{ items, pagination }` for a one-page list response.
-ProviderOptions fixtures/ui:113-141 interface — The options of the harness's render (`renderWithProviders`).
-requestBody fixtures/ui:142-151 function — Body of the JSON request made to `"METHOD /path"`, or undefined if never called.
-resetAppVersion fixtures/ui:152-161 function — Put the tab's build state back as a fresh page has it.
-resetKitUiState fixtures/ui:162-171 function — Put the kit UI's module-level state back as a fresh page has it.
-RouteTable fixtures/ui:172-181 type — `{ 'GET /api/members': handler }`; the method defaults to GET when omitted from the key.
-sessionPermissions fixtures/ui:182-191 function — The packed permissions a session carries (`SessionResponse['permissions']`) for one person in the test tenant (IDS`.tenant`).
-SessionPermissionsOptions fixtures/ui:192-206 interface — What sessionPermissions packs.
-stubFetch fixtures/ui:207-216 function — Stub `fetch` from a route table.
-stubHealthFetch fixtures/ui:217-226 function — Stub `fetch` so `/api/health` answers with the given app info; everything else 404s.
-stubSessionFetch fixtures/ui:227-236 function — Layer a `/auth/session` answer over whatever `fetch` the test already installed.
-unauthorizedResponse fixtures/ui:237-243 const
+makeAgentRun fixtures/ui:69-78 function — An agent run as `GET /api/agents/runs/:id` answers it (`useAgentRun`'s data).
+makeTenant fixtures/ui:79-86 function
+makeUploadTicket fixtures/ui:87-96 function — An upload ticket as `POST /api/uploads` answers it (what `api.upload` reads before the `PUT`), parsed through the schema its route contract answers.
+makeUser fixtures/ui:97-104 function
+markAppStale fixtures/ui:105-114 function — Mark this tab stale, as when the server answers with a newer build than the one the tab loaded (kit-ui's `api/app-version`, `docs/CONCEPTS.md` §7 "Deploy skew").
+notFoundResponse fixtures/ui:115-122 const
+paged fixtures/ui:123-132 function — `{ items, pagination }` for a one-page list response.
+ProviderOptions fixtures/ui:133-161 interface — The options of the harness's render (`renderWithProviders`).
+requestBody fixtures/ui:162-171 function — Body of the JSON request made to `"METHOD /path"`, or undefined if never called.
+resetAppVersion fixtures/ui:172-181 function — Put the tab's build state back as a fresh page has it.
+resetKitUiState fixtures/ui:182-191 function — Put the kit UI's module-level state back as a fresh page has it.
+RouteTable fixtures/ui:192-201 type — `{ 'GET /api/members': handler }`; the method defaults to GET when omitted from the key.
+sessionPermissions fixtures/ui:202-211 function — The packed permissions a session carries (`SessionResponse['permissions']`) for one person in the test tenant (IDS`.tenant`).
+SessionPermissionsOptions fixtures/ui:212-226 interface — What sessionPermissions packs.
+stubFetch fixtures/ui:227-236 function — Stub `fetch` from a route table.
+stubHealthFetch fixtures/ui:237-246 function — Stub `fetch` so `/api/health` answers with the given app info; everything else 404s.
+stubSessionFetch fixtures/ui:247-256 function — Layer a `/auth/session` answer over whatever `fetch` the test already installed.
+unauthorizedResponse fixtures/ui:257-263 const
 declaresTenancy fixtures/units:11-20 function — Whether a task made the per-tenant / all-tenants choice (an untyped one may not have).
 parseToml fixtures/units:21-28 function
 publicFunctionsJson fixtures/units:29-36 function
@@ -386,58 +388,60 @@ json integration:307-314 function
 jsonResponse integration:315-324 function — JSON `Response` helper for `vi.stubGlobal('fetch', …)`.
 kitDefaultRoleMatrix integration:325-334 function — The kit's default cells (`kitRoles`, read from kit-core, never from the app's matrix), with every role the app declares added as the kit adds one (a copy of the built-in role it is `like`).
 linkUserToTenant integration:335-344 function — Membership row, at ANY role the app registers (`RegisteredRole`: the kit's four and its own).
-makeSession integration:345-354 function — A signed-in owner of Acme by default, its permissions packed from the app's units.
-makeTenant integration:355-362 function
-makeUser integration:363-370 function
-markAppStale integration:371-380 function — Mark this tab stale, as when the server answers with a newer build than the one the tab loaded (kit-ui's `api/app-version`, `docs/CONCEPTS.md` §7 "Deploy skew").
-mcpClient integration:381-390 function — The SDK client over `request()` — the real app, a real JSON-RPC exchange in either era.
-mcpTestEnv integration:391-400 function — A test env whose deployment ships the MCP server.
-McpToolCallResult integration:401-417 interface — What `callMcpTool` saw.
-notFoundResponse integration:418-425 const
-paged integration:426-435 function — `{ items, pagination }` for a one-page list response.
-PlatformChatCall integration:436-449 interface — What the platform model was asked, one entry per chat call.
-PlatformChatTurn integration:450-463 interface — One model turn of scriptPlatformChat.
-putUpload integration:464-473 function — `PUT` to a ticket's URL with its headers (overridable, to test what the store refuses).
-RecordedMessage integration:474-484 interface
-renderWithProviders integration:485-494 function — `renderWithProviders` mounts the same provider tree `App.tsx` does — the app's UI assembly → QueryClient → Auth → Ability → Router — so a plugin's page and nav item are exercised through the kit's REAL guards and the app it is installed in.
-request integration:495-502 function
-requestBody integration:503-512 function — Body of the JSON request made to `"METHOD /path"`, or undefined if never called.
-RequestOptions integration:513-524 interface
-resetAppVersion integration:525-534 function — Put the tab's build state back as a fresh page has it.
-roleCan integration:535-544 function — Whether `role` may `action` every `subject` record (an unconditional cell, `roleHolds`) in the matrix in force.
-roleThatCan integration:545-554 function — The highest-ranked role of the matrix in force that may `action` every `subject` record (an unconditional cell, `roleHolds`), or null when none may.
-roleThatCannot integration:555-564 function — The lowest-ranked role of the matrix in force that may NOT `action` a `subject` record it does not own (no unconditional cell), or null when every role may.
-roleWhere integration:565-574 function — The highest-ranked role of the matrix in force whose compiled ability passes `test`, for a person of an organisation (by default the UI fixtures' `IDS.user` in `IDS.tenant`, so a record naming that person reads as theirs), or null when none does.
-RouteTable integration:575-584 type — `{ 'GET /api/members': handler }`; the method defaults to GET when omitted from the key.
-rulesFor integration:585-594 function — Packed rules exactly as the server emits them for a role of the app's, for `IDS.user`.
-runAgent integration:595-602 function
-RunAgentOptions integration:603-621 interface
-runCron integration:622-631 function — One cron tick through the real dispatcher; a report per task it ran.
-SCHEDULED_TASKS integration:632-641 const — The merged cron table — the kit's tasks, then every installed plugin's and domain's — derived from the app's units on every read, as the dispatcher derives it on every tick.
-ScheduledTask integration:642-650 type — A cron task.
-scriptPlatformChat integration-2:9-18 function — Script the PLATFORM chat model — the `AI` binding's stub — so a request resolves a real chat client through the real seam (`resolveChat` → `platformChat` → the Workers AI adapter) and no module needs `vi.mock`.
-SESSION_COOKIE_NAME integration-2:19-28 const — The login cookie.
-sessionCookieHeader integration-2:29-38 function — `{ Cookie }` header for a token from `createTestSession`.
-setupTestDatabase integration-2:39-48 function — Shared pooled handle for fixtures/assertions (max 5 connections per fork).
-stubFetch integration-2:49-58 function — Stub `fetch` from a route table.
-stubHealthFetch integration-2:59-68 function — Stub `fetch` so `/api/health` answers with the given app info; everything else 404s.
-stubs integration-2:69-78 function — Typed access to the in-memory stubs behind a `createTestEnv()` env.
-stubSessionFetch integration-2:79-88 function — Layer a `/auth/session` answer over whatever `fetch` the test already installed.
-TaskReport integration-2:89-102 interface
-tenantRoleKeys integration-2:103-112 function — The organisation's roles of the matrix in force, highest rank first, the platform's visiting role left out.
-testDatabaseUrl integration-2:113-120 function
-TestEnv integration-2:121-135 type — Structurally `Cloudflare.Env` so it can be passed straight to `app.request`, `queue()` and `scheduled()`.
-testKitUi integration-2:136-143 function
-TestMcpConnection integration-2:144-156 interface
-TestSeed integration-2:157-172 interface — Plain, JSON-serialisable — vitest's `provide()` requires it.
-TestUploadFile integration-2:173-184 interface
-toolJson integration-2:185-194 function — The text of a tool result with the untrusted-data notice line removed, parsed as JSON.
-unauthorizedResponse integration-2:195-202 const
-uniqueId integration-2:203-212 function — Unique suffix for parallel-safe fixtures, and SLUG-SAFE.
-waitOnExecutionContext integration-2:213-222 function — Await everything passed to `waitUntil`, including promises enqueued while draining.
-withAppRoleMatrix integration-2:223-232 function — Run this plugin package's test file under the app's composed matrix instead of the kit's default.
-withKitDefaultRoles integration-2:233-242 function — Run this file's tests under the kit's default cells (kitDefaultRoleMatrix).
-withRoleMatrix integration-2:243-251 function — Run this file's tests under `matrix` (a value, or a function read when the file starts).
+makeAgentRun integration:345-354 function — An agent run as `GET /api/agents/runs/:id` answers it (`useAgentRun`'s data).
+makeSession integration:355-364 function — A signed-in owner of Acme by default, its permissions packed from the app's units.
+makeTenant integration:365-372 function
+makeUploadTicket integration:373-382 function — An upload ticket as `POST /api/uploads` answers it (what `api.upload` reads before the `PUT`), parsed through the schema its route contract answers.
+makeUser integration:383-390 function
+markAppStale integration:391-400 function — Mark this tab stale, as when the server answers with a newer build than the one the tab loaded (kit-ui's `api/app-version`, `docs/CONCEPTS.md` §7 "Deploy skew").
+mcpClient integration:401-410 function — The SDK client over `request()` — the real app, a real JSON-RPC exchange in either era.
+mcpTestEnv integration:411-420 function — A test env whose deployment ships the MCP server.
+McpToolCallResult integration:421-437 interface — What `callMcpTool` saw.
+notFoundResponse integration:438-445 const
+paged integration:446-455 function — `{ items, pagination }` for a one-page list response.
+PlatformChatCall integration:456-469 interface — What the platform model was asked, one entry per chat call.
+PlatformChatTurn integration:470-483 interface — One model turn of scriptPlatformChat.
+putUpload integration:484-493 function — `PUT` to a ticket's URL with its headers (overridable, to test what the store refuses).
+RecordedMessage integration:494-504 interface
+renderWithProviders integration:505-514 function — `renderWithProviders` mounts the same provider tree `App.tsx` does — the app's UI assembly → QueryClient → Auth → Ability → Router — so a plugin's page and nav item are exercised through the kit's REAL guards and the app it is installed in.
+request integration:515-522 function
+requestBody integration:523-532 function — Body of the JSON request made to `"METHOD /path"`, or undefined if never called.
+RequestOptions integration:533-544 interface
+resetAppVersion integration:545-554 function — Put the tab's build state back as a fresh page has it.
+roleCan integration:555-564 function — Whether `role` may `action` every `subject` record (an unconditional cell, `roleHolds`) in the matrix in force.
+roleThatCan integration:565-574 function — The highest-ranked role of the matrix in force that may `action` every `subject` record (an unconditional cell, `roleHolds`), or null when none may.
+roleThatCannot integration:575-584 function — The lowest-ranked role of the matrix in force that may NOT `action` a `subject` record it does not own (no unconditional cell), or null when every role may.
+roleWhere integration:585-594 function — The highest-ranked role of the matrix in force whose compiled ability passes `test`, for a person of an organisation (by default the UI fixtures' `IDS.user` in `IDS.tenant`, so a record naming that person reads as theirs), or null when none does.
+RouteTable integration:595-604 type — `{ 'GET /api/members': handler }`; the method defaults to GET when omitted from the key.
+rulesFor integration:605-614 function — Packed rules exactly as the server emits them for a role of the app's, for `IDS.user`.
+runAgent integration:615-622 function
+RunAgentOptions integration:623-640 interface
+runCron integration-2:9-18 function — One cron tick through the real dispatcher; a report per task it ran.
+SCHEDULED_TASKS integration-2:19-28 const — The merged cron table — the kit's tasks, then every installed plugin's and domain's — derived from the app's units on every read, as the dispatcher derives it on every tick.
+ScheduledTask integration-2:29-38 type — A cron task.
+scriptPlatformChat integration-2:39-48 function — Script the PLATFORM chat model — the `AI` binding's stub — so a request resolves a real chat client through the real seam (`resolveChat` → `platformChat` → the Workers AI adapter) and no module needs `vi.mock`.
+SESSION_COOKIE_NAME integration-2:49-58 const — The login cookie.
+sessionCookieHeader integration-2:59-68 function — `{ Cookie }` header for a token from `createTestSession`.
+setupTestDatabase integration-2:69-78 function — Shared pooled handle for fixtures/assertions (max 5 connections per fork).
+stubFetch integration-2:79-88 function — Stub `fetch` from a route table.
+stubHealthFetch integration-2:89-98 function — Stub `fetch` so `/api/health` answers with the given app info; everything else 404s.
+stubs integration-2:99-108 function — Typed access to the in-memory stubs behind a `createTestEnv()` env.
+stubSessionFetch integration-2:109-118 function — Layer a `/auth/session` answer over whatever `fetch` the test already installed.
+TaskReport integration-2:119-132 interface
+tenantRoleKeys integration-2:133-142 function — The organisation's roles of the matrix in force, highest rank first, the platform's visiting role left out.
+testDatabaseUrl integration-2:143-150 function
+TestEnv integration-2:151-165 type — Structurally `Cloudflare.Env` so it can be passed straight to `app.request`, `queue()` and `scheduled()`.
+testKitUi integration-2:166-173 function
+TestMcpConnection integration-2:174-186 interface
+TestSeed integration-2:187-202 interface — Plain, JSON-serialisable — vitest's `provide()` requires it.
+TestUploadFile integration-2:203-214 interface
+toolJson integration-2:215-224 function — The text of a tool result with the untrusted-data notice line removed, parsed as JSON.
+unauthorizedResponse integration-2:225-232 const
+uniqueId integration-2:233-242 function — Unique suffix for parallel-safe fixtures, and SLUG-SAFE.
+waitOnExecutionContext integration-2:243-252 function — Await everything passed to `waitUntil`, including promises enqueued while draining.
+withAppRoleMatrix integration-2:253-262 function — Run this plugin package's test file under the app's composed matrix instead of the kit's default.
+withKitDefaultRoles integration-2:263-272 function — Run this file's tests under the kit's default cells (kitDefaultRoleMatrix).
+withRoleMatrix integration-2:273-281 function — Run this file's tests under `matrix` (a value, or a function read when the file starts).
 ALWAYS_PROJECTS setup/isolation:11-20 const — The vitest projects each kind of kit check runs in, by the scaffold's names.
 alwaysProjectOf setup/isolation:21-30 function — The project a kit check of `kind` runs in, by its source.
 apiTestFiles setup/isolation:31-40 function — All *.test.ts files under `dir`, relative to it, recursively, sorted.

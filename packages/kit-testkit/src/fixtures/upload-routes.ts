@@ -4,7 +4,7 @@
  * target's (a `files` row, a document). `uploadCalls(fetchMock)` reads back what was sent.
  */
 import type { vi } from 'vitest'
-import { type FetchLike, jsonResponse, type RouteTable } from './ui'
+import { type FetchLike, jsonResponse, makeUploadTicket, type RouteTable } from './ui'
 
 export const UPLOAD_ID = '00000000-0000-4000-8000-0000000000aa'
 export const UPLOAD_PUT_URL = 'https://acct.r2.cloudflarestorage.com/bucket/tenants/t/key'
@@ -14,13 +14,11 @@ export function uploadRoutes(confirm: RouteTable[string]): RouteTable {
     'POST /api/uploads': (init: RequestInit | undefined) => {
       const req = JSON.parse(String(init?.body)) as { contentType: string }
       return jsonResponse(
-        {
+        makeUploadTicket({
           uploadId: UPLOAD_ID,
-          method: 'PUT',
           url: UPLOAD_PUT_URL,
           headers: { 'Content-Type': req.contentType, 'If-None-Match': '*' },
-          expiresAt: new Date(Date.now() + 600_000).toISOString(),
-        },
+        }),
         201
       )
     },

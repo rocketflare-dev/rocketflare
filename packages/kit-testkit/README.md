@@ -72,7 +72,7 @@ Never a kit-internal module. Use:
 | which units the app composes | `fixtures/composition` |
 | what plugins this checkout has | `fixtures/plugins` |
 | that reads start together, or how many queries ran | `fixtures/statements`: count round trips, never time them |
-| UI session rules, store resets, a fake socket, a stale tab | `fixtures/ui` |
+| UI session rules, store resets, a fake socket, a stale tab, an agent run and an upload ticket as their routes answer | `fixtures/ui` |
 
 ### Driver conformance
 

@@ -4,7 +4,7 @@
 
 The UI fixtures that need no app.
 
-**Functions:** [`createTestQueryClient`](#createtestqueryclient) · [`errorResponse`](#errorresponse) · [`fakeRealtimeSocket`](#fakerealtimesocket) · [`jsonResponse`](#jsonresponse) · [`makeTenant`](#maketenant) · [`makeUser`](#makeuser) · [`markAppStale`](#markappstale) · [`paged`](#paged) · [`requestBody`](#requestbody) · [`resetAppVersion`](#resetappversion) · [`resetKitUiState`](#resetkituistate) · [`sessionPermissions`](#sessionpermissions) · [`stubFetch`](#stubfetch) · [`stubHealthFetch`](#stubhealthfetch) · [`stubSessionFetch`](#stubsessionfetch)
+**Functions:** [`createTestQueryClient`](#createtestqueryclient) · [`errorResponse`](#errorresponse) · [`fakeRealtimeSocket`](#fakerealtimesocket) · [`jsonResponse`](#jsonresponse) · [`makeAgentRun`](#makeagentrun) · [`makeTenant`](#maketenant) · [`makeUploadTicket`](#makeuploadticket) · [`makeUser`](#makeuser) · [`markAppStale`](#markappstale) · [`paged`](#paged) · [`requestBody`](#requestbody) · [`resetAppVersion`](#resetappversion) · [`resetKitUiState`](#resetkituistate) · [`sessionPermissions`](#sessionpermissions) · [`stubFetch`](#stubfetch) · [`stubHealthFetch`](#stubhealthfetch) · [`stubSessionFetch`](#stubsessionfetch)
 
 **Constants:** [`IDS`](#ids) · [`notFoundResponse`](#notfoundresponse) · [`unauthorizedResponse`](#unauthorizedresponse)
 
@@ -66,12 +66,32 @@ JSON `Response` helper for `vi.stubGlobal('fetch', …)`.
 function jsonResponse(body: unknown, status = 200)
 ```
 
+## makeAgentRun
+
+function.
+
+An agent run as `GET /api/agents/runs/:id` answers it (`useAgentRun`'s data).
+
+```ts
+function makeAgentRun(overrides: Partial<AgentRunWithEvents> = {}): AgentRunWithEvents
+```
+
 ## makeTenant
 
 function.
 
 ```ts
 function makeTenant(overrides: Partial<TenantSummary> = {}): TenantSummary
+```
+
+## makeUploadTicket
+
+function.
+
+An upload ticket as `POST /api/uploads` answers it (what `api.upload` reads before the `PUT`), parsed through the schema its route contract answers.
+
+```ts
+function makeUploadTicket( overrides: Partial<CreateUploadResponse> = {} ): CreateUploadResponse
 ```
 
 ## makeUser
