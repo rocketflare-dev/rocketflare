@@ -36,7 +36,9 @@ you can answer it now. A precise but blocked piece is a ticket with `blocked by`
 ## Sizing a ticket
 
 One subagent's work, finishing well inside its context: a layer half of one domain (server or UI), one
-agent, one migration, one bug. Bigger is two tickets with a contract between them. A question about the kit
+agent, one migration, one bug. Bigger is two tickets with a contract between them. A server half whose
+parts share only the contract (the records' routes, and an import or an agent that writes them) is two
+tickets that run together: one long ticket is the build's slowest path. A question about the kit
 is a ticket of its own, never a reason to read source yourself.
 
 ## A brief
