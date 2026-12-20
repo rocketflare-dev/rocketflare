@@ -11,22 +11,22 @@ Where a domain's files live, and the five app lists that name it: `.claude/rules
 
 ## The order to build in
 
-Each layer is green before the next.
+Each step is green before the next.
 
 1. **Contract**: zod schemas for the record, its create and update bodies, and the list query
 2. **Schema**: the table, with `tenantId: tenantRef(tenants)` and `tenantIsolation('<table>')`. Then `pnpm db:generate`, read the SQL,
    `pnpm db:migrate` (`.claude/rules/kit/database.md`)
-3. **Route**: validated with the contract, guarded by the domain's own subject, filtered by tenant. Test that another
+3. **Hand the rest to two agents, started together in one message** (the `Agent` tool). One takes 4 and any
+   agent, with their API tests; the other takes 5 and 6, with their UI tests. Give each the contract file and
+   the rules it needs by path (`.claude/rules/kit/api.md`, `ui.md`, `testing.md`). You keep the five app lists,
+   merge, and run `pnpm gate`. With no `Agent` tool, do 4 to 7 yourself, in order
+4. **Route**: validated with the contract, guarded by the domain's own subject, filtered by tenant. Test that another
    organisation cannot read, list or delete the row (`.claude/rules/kit/api.md`)
-4. **Hook**: queries keyed from the domain's `queryKeys`. A service that changes a record nudges that same key, and the page
+5. **Hook**: queries keyed from the domain's `queryKeys`. A service that changes a record nudges that same key, and the page
    refreshes
-5. **Page**: from `@rocketflare/kit-ui/components/shared`, lazy-loaded, behind the same guard as its nav item
+6. **Page**: from `@rocketflare/kit-ui/components/shared`, lazy-loaded, behind the same guard as its nav item
    (`.claude/rules/kit/ui.md`)
-6. **Command**, if it needs one (`apps/cli/README.md`)
-
-Once 1 and 2 are green, the rest splits in two: the server (route, service, agent, their API tests) and the UI (hook, page,
-their UI tests). Give each to an agent at once, with the contract file and these rules by path. The main session
-keeps the five app lists, merges, and runs `pnpm gate`.
+7. **Command**, if it needs one (`apps/cli/README.md`)
 
 Work over 30 seconds never runs in a route: use a job, or an agent run.
 
@@ -78,7 +78,8 @@ A file goes in, an agent reads it, a record comes out and is searchable.
 1. **The upload target** (`uploadTargets`): its contract is the module comment of `packages/kit-sdk/src/uploads.ts`.
    `confirm` is handed the request's `ctx`: read the stored object, start the agent with `ctx.startAgentRun`, answer
    the `runId`. The page sends the file with `api.upload(target, file)` (`@rocketflare/kit-sdk/ui-kit`)
-2. **The page follows the run**: `useAgentRun(runId)` and `runOwesAnswer` (`@rocketflare/kit-sdk/ui-runs`)
+2. **The page follows the run**: `useAgentRun(runId)` and `runOwesAnswer` (`@rocketflare/kit-sdk/ui-runs`). A failed
+   run is not "nothing found": say so in the page's own words, never `run.error` (`.claude/rules/kit/agents.md`)
 3. **The run saves, then indexes**: `ctx.ingestDocument` (`AgentCtx`, `@rocketflare/kit-sdk/ai`) inside `ctx.once`, with
    an `externalId` per record. Who reads it: `.claude/rules/kit/plugin-server.md`, "Files and knowledge"
 4. **Test the chain**: `directUpload`, then the Workflow with a scripted model (`.claude/rules/kit/testing-api.md`)

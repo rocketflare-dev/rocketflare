@@ -140,6 +140,9 @@ export function restartAppVersion(
   kitVersion: string | null | undefined
 ): RestartedVersion | null
 
+/** The root `package.json` describing the copy, or null when it no longer holds the kit's description. */
+export function appDescription(packageJson: string, display: string): string | null
+
 export const USAGE: string
 export interface ParsedArgs {
   dryRun: boolean

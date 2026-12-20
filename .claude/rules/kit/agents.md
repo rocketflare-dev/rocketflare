@@ -49,6 +49,11 @@ Running today's code over past runs: `/rf-agent-replay`.
   counter. A pure model call inside one is `{ replay: 'rerun' }`
 - **Index what a run made with `ctx.ingestDocument`**, inside `once`, with an `externalId`. Never build a
   `PluginContext` from the run to call `ingestDocument`: the method is bound to the run's organisation
+- **"The model failed" is not "nothing found".** Only an explicit answer means nothing found: a field in
+  the forced tool's schema (`hasRecipe: false`). A provider error, an answer that fails `structured`'s
+  schema, or one that fails your own check (a required field missing) throws, and the run fails. The
+  page then says the read failed and what was kept, in its own words: `run.error` is the kit's sentence
+  for the log (`record_recipe: the model did not return valid input`), never shown to a person
 - **`ctx.interrupt({ key, spec })` parks the run**, perhaps for days and across a deploy. Derive `key`
   from an entity id, a step name or the question, never from a counter or a clock, or the run asks
   forever. Put what follows it behind `ctx.once`

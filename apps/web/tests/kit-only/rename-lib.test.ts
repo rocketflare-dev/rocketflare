@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest'
 import { brandHue } from '../../../../packages/kit-tools/src/design/brand.mjs'
 import { themeTokens } from '../../../../packages/kit-tools/src/design/internal/contrast.mjs'
 import {
+  appDescription,
   applyBrand,
   applyColour,
   applyReplacements,
@@ -771,6 +772,23 @@ describe('parseArgs', () => {
     })
     expect(parseArgs(['--colour', '145', 'acme'])).toMatchObject({ colour: '145', slug: 'acme' })
     expect(parseArgs(['--help'])).toEqual({ help: true })
+  })
+})
+
+describe('appDescription', () => {
+  const root = readFileSync(path.resolve(__dirname, '../../../../package.json'), 'utf8')
+
+  it('describes the copy instead of the kit, and moves no other line', () => {
+    const out = appDescription(root, 'Supper "Club"')
+    expect(JSON.parse(out ?? '{}').description).toMatch(/^Supper "Club" — pnpm workspace: /)
+    expect(out).not.toMatch(/agentic business applications/)
+    const rest = (text: string) => text.split('\n').filter(l => !/^\s*"description"/.test(l))
+    expect(rest(out ?? '')).toEqual(rest(root))
+  })
+
+  it("leaves an app's own description alone", () => {
+    const own = root.replace(/("description"\s*:\s*")[^"]*/, '$1Meal planning for households')
+    expect(appDescription(own, 'Supper Club')).toBeNull()
   })
 })
 

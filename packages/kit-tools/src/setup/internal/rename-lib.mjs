@@ -637,6 +637,27 @@ export function restartAppVersion(packageJson, kitVersion) {
   return { packageJson: text, from: pkg.version, to: APP_START_VERSION, changelog: APP_CHANGELOG }
 }
 
+/** The words of the kit's own `package.json` description, which a copy must not keep. */
+const KIT_DESCRIPTION = 'the kit for agentic business applications'
+
+/**
+ * Describe the copy as itself. The root `package.json` arrives with the kit's description of the
+ * kit; while it still says so, it becomes `<display> — pnpm workspace: …`. An app that wrote its
+ * own keeps it. Only the top-level `"description"` value is rewritten, so the formatting survives.
+ * Returns `null` when there is nothing to do.
+ */
+export function appDescription(packageJson, display) {
+  const pkg = JSON.parse(packageJson)
+  if (typeof pkg.description !== 'string' || !pkg.description.includes(KIT_DESCRIPTION)) return null
+  const description = `${display} — pnpm workspace: apps/web (Hono API + React UI on Cloudflare Workers), apps/cli, packages/shared`
+  const escaped = JSON.stringify(description).slice(1, -1).replaceAll('$', '$$$$')
+  const text = packageJson.replace(
+    /^(\s*"description"\s*:\s*")(?:[^"\\]|\\.)*(")/m,
+    `$1${escaped}$2`
+  )
+  return JSON.parse(text).description === description ? text : null
+}
+
 // ---------------------------------------------------------------- argv
 
 export const USAGE = `usage: node packages/kit-tools/bin/rename.mjs [--dry-run] [--force] [--skip-install]

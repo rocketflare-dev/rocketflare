@@ -668,6 +668,7 @@
     "kit-tools/./setup/internal/rename-lib#SEALED_PACKAGE_PATH": { "kind": "const", "tier": "kit-internal", "hash": "8bed230ab167", "refs": [] },
     "kit-tools/./setup/internal/rename-lib#SLUG_RE": { "kind": "const", "tier": "kit-internal", "hash": "8bed230ab167", "refs": [] },
     "kit-tools/./setup/internal/rename-lib#USAGE": { "kind": "const", "tier": "kit-internal", "hash": "f174e44e1ec3", "refs": [] },
+    "kit-tools/./setup/internal/rename-lib#appDescription": { "kind": "function", "tier": "kit-internal", "hash": "6175b57c5526", "refs": [] },
     "kit-tools/./setup/internal/rename-lib#applyBrand": { "kind": "function", "tier": "kit-internal", "hash": "206f89ccd0b1", "refs": [] },
     "kit-tools/./setup/internal/rename-lib#applyColour": { "kind": "function", "tier": "kit-internal", "hash": "ea4e510ef7b7", "refs": ["ColourResult"] },
     "kit-tools/./setup/internal/rename-lib#applyReplacements": { "kind": "function", "tier": "kit-internal", "hash": "f9818137ac5b", "refs": ["Names","ReplacementResult"] },

@@ -58,6 +58,7 @@ import { testTiers, writtenFormEdits } from '../src/gate/test-tiers.mjs'
 import { readKitLists } from '../src/repository/internal/kit-lists.mjs'
 import { formatJson } from '../src/repository/json-format.mjs'
 import {
+  appDescription,
   applyBrand,
   applyColour,
   applyReplacements,
@@ -359,6 +360,12 @@ function main(argv) {
     edits.set('package.json', restarted.packageJson)
     edits.set('CHANGELOG.md', restarted.changelog)
   }
+  // ...and describes itself, not the kit.
+  const described = appDescription(
+    edits.get('package.json') ?? current('package.json'),
+    names.display
+  )
+  if (described) edits.set('package.json', described)
 
   // ------------------------------------------------------------- careful rows
   const report = []
