@@ -5,7 +5,7 @@ The MCP server and the OAuth 2.1 authorisation server it needs. An AI client con
 permissions.
 
 **Not here:** the tools (a tool lives with what it serves: `.claude/rules/kit/tools.md`) and the checks run
-before any tool call (`kit-ai`'s `tool-loop/`). How MCP works and its known gaps: `docs/CONCEPTS.md`
+before any tool call (`kit-ai`'s `tool-loop/`). Known gaps: `docs/CONCEPTS.md`
 §19.
 
 ## Where it sits

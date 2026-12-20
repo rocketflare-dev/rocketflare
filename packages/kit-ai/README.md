@@ -5,7 +5,7 @@ call the kit makes goes through this package.
 
 **Not here:** durable runs, asks, run budgets and the audit record (`kit-agents`); the MCP server
 (`kit-mcp`); the tracer and the span store (`kit-core`'s `observability/`); uploads in general
-(`kit-core`'s `files/`). How the AI features work and their known gaps: `docs/CONCEPTS.md` §9.
+(`kit-core`'s `files/`). Known gaps: `docs/CONCEPTS.md` §9.
 
 ## Where it sits
 

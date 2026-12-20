@@ -61,7 +61,7 @@ kit edit. Every slot: [slice.md](slice.md), "One row per layer".
 ## A test
 
 **Run a kit package's tests**: `pnpm test --kit <folder>`, the folder's name under `packages/` (`kit-ai`,
-`plugin-<id>`). The gate never runs them in an app (`docs/CONCEPTS.md` §13.6).
+`plugin-<id>`). The gate never runs them in an app (`.claude/rules/kit/testing.md`, "Where a test lives").
 
 **One fails**: if the app edited that package, it is the change they meant (keep the edit, pin it in the
 app's own tests) or a bug in the edit (fix it). If the app removed a unit or changed a default, it is that

@@ -60,6 +60,8 @@ router.post('/things', validate('json', createThingSchema), async c => {
 - Nothing imports from a route file
 - **A new sign-in path asks the SSO policy before it admits anyone** (`ssoAllows`). A rewritten sign-in
   route calls kit-core's `identity/` flow and keeps none of its checks itself
+- **Opening a magic link consumes nothing**: only the confirm page's button spends the token, because mail
+  scanners open links
 - Read the session cookie through `cookieJar(c)`, never by name: in development it is `dev-session-<port>`
 - A return path passes `isSameOriginPath` (`packages/kit-contracts/src/paths.ts`) before any redirect
 

@@ -1,8 +1,8 @@
 # kit-ai: the knowledge base (`knowledge/`)
 
 Documents (`documents/`), retrieval over them (`internal/retrieval.ts`), the built-in tools that read
-them (`tools/`) and the facts read out of them (`packages/kit-ai/src/knowledge/facts/README.md`). How it
-works and its known gaps: `docs/CONCEPTS.md` §9.
+them (`tools/`) and the facts read out of them (`packages/kit-ai/src/knowledge/facts/README.md`). Known
+gaps: `docs/CONCEPTS.md` §9.
 
 ## Reading
 

@@ -161,7 +161,8 @@ resource and point the toml at it.
   script of the same name; a row in the table above
 - **A kind of file that runs code on its own:** a rule in `src/upgrade/runs-code.mjs`, and its test case
 - **A class of file an upgrade treats apart:** `planScaffold` and a section in
-  `src/upgrade/upgrade-report.mjs`. A generated file: `GENERATED_FILES` and its command in `upgradeCommands`
+  `src/upgrade/upgrade-report.mjs`. A generated file: `GENERATED_FILES`, or `GENERATED_PACKAGE_FILES` when
+  it is inside a kit package, and its command in `upgradeCommands`
 - **A scanner a kit check runs:** `src/checks/`, returning findings, its rules tested here over fixtures
 - **Anything a Worker or a browser runs:** not here
 

@@ -16,6 +16,8 @@ export const PLUGIN_SCAFFOLD_DIR: string
 export const KIT_MANIFEST: string
 export const WALK_SKIP: readonly string[]
 export const GENERATED_FILES: readonly string[]
+export const GENERATED_PACKAGE_FILES: readonly string[]
+export const MOVED_GENERATED_FILES: readonly string[]
 export const SCAFFOLD_EXCLUDED: { readonly files: readonly string[]; readonly prefixes: readonly string[] }
 export function isScaffoldPath(rel: string): boolean
 

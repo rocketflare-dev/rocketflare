@@ -10,7 +10,7 @@ The notes of the 0.x releases are on the `0.52` branch:
 ## How the upgrader reads a note
 
 `pnpm kit:upgrade` reads every note after the app's release up to the target, from the release it fetched
-(`.upgrade/<version>/tree/docs/upgrades/`), never from the app's own folder.
+(`.upgrade/<version>/tree/docs/upgrades/`), and this directory is `kitOnly`: an app has no copy.
 
 | Part | In the report |
 |---|---|

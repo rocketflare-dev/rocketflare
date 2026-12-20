@@ -5,7 +5,7 @@ above the engine, governance and the audit record, and the readers of AI traffic
 
 **Not here:** the model clients, the tool loop, prompts and `ctx.decide`'s engines (`kit-ai`); the
 Workflow class and its binding (`kit-platform-cloudflare`); the app's agents and their list
-(`apps/web/src/api/services/agents/`). How agents work and their known gaps: `docs/CONCEPTS.md` §9.
+(`apps/web/src/api/services/agents/`). Known gaps: `docs/CONCEPTS.md` §9.
 
 ## Where it sits
 

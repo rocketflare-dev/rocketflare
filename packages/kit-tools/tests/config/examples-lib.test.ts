@@ -219,7 +219,7 @@ describe('the plan', () => {
       surfaces: MANIFEST.surfaces.map(s => (s.id === 'beta' ? { ...s, remove: undefined } : s)),
     }
     expect(planRemoval(checkout(manifest), manifest, { ids: ['beta'] }).refused).toEqual([
-      expect.stringMatching(/'beta' has no removal recipe.*kit:upgrade.*ADAPTING/),
+      expect.stringMatching(/'beta' has no removal recipe.*kit:upgrade.*rf-adapt\/adapting\.md/),
     ])
   })
 

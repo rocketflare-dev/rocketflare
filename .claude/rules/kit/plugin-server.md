@@ -40,7 +40,8 @@ Writing an agent: `.claude/rules/kit/agents.md`.
   writes it)
 - `publicSites` answers whole hosts. `hosts` returns `null` on bad config; `cache.generation` and `csp`
   run on cache hits, so neither touches Postgres; scripts load from `/site-assets/` only. A cached request
-  reaches the router without cookies, and only a plain 200 is stored
+  reaches the router without cookies, and only a plain 200 is stored. Two units claiming one
+  host fail the gate; at run time the second claim, or one on the app's own host, is ignored and logged
 - A route that serves a framed PDF or image calls `ctx.embeddable(row.contentType)` before any 304.
   `responseHeaders` and `cspSources` add headers and exact https origins; a kit header, a wildcard or `'unsafe-inline'` stops the
   app at start

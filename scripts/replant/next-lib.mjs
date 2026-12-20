@@ -712,7 +712,7 @@ export const SEAM_HINTS = Object.freeze([
     seam: 'CSP sources',
     where:
       "`APP_CSP_SOURCES` in apps/web/src/api/csp-sources.ts, or a unit's `cspSources` (https origins by directive: scriptSrc, frameSrc, connectSrc…)",
-    doc: 'docs/CONCEPTS.md §3 "Security headers and the CSP"',
+    doc: 'docs/CONCEPTS.md §3',
   },
   {
     test: p => /useNavBadges\.ts$/.test(p),
@@ -731,7 +731,7 @@ export const SEAM_HINTS = Object.freeze([
     test: p => /UserMenu\.tsx$/.test(p),
     seam: 'user-menu links',
     where: '`userMenu` on a unit, or `createKitUi({ userMenu })` in apps/web/src/ui/kit.ts',
-    doc: 'docs/CONCEPTS.md §16 "User-menu links"',
+    doc: 'docs/CONCEPTS.md §16',
   },
   {
     test: p => /permissions\/|roles|MEMBERSHIP_ROLES|role-labels/.test(p),

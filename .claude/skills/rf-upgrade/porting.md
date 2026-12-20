@@ -2,7 +2,7 @@
 
 Contents: [What the upgrade does](#what-the-upgrade-does-to-each-kind-of-file) ·
 [Migrations](#migrations) · [The wrangler tomls](#the-wrangler-tomls) · [`.dev.vars.example` and `.env.test`](#devvarsexample-and-envtest) · [`package.json`](#packagejson) ·
-[The unit lists](#the-unit-lists) · [Hooks, workflows and scripts](#hooks-workflows-and-scripts)
+[The unit lists](#the-unit-lists) · [An import that stopped resolving](#an-import-that-stopped-resolving) · [Hooks, workflows and scripts](#hooks-workflows-and-scripts)
 
 ## What the upgrade does to each kind of file
 
@@ -59,6 +59,17 @@ is the app's release number.
 
 `src/kit.ts`, `src/app.ts` and its twins, and the plugin barrels are the app's. When a porting note adds an
 entry, add only that entry, never the kit's whole list.
+
+## An import that stopped resolving
+
+The report's "Export changes" names what changed. Apply the first answer that fits:
+
+1. A replacement is named: import that.
+2. The name was a re-export: import it from the module that declares it.
+3. It was a type of a schema or a route contract: write `z.infer<typeof schema>` or `RouteResponse<typeof route>`,
+   never `Parameters<typeof fn>`, which changes when the function does.
+4. It was a module's own helper: copy it into the app's code, or put `export` back in the package file, an edit
+   every later upgrade merges.
 
 ## Hooks, workflows and scripts
 

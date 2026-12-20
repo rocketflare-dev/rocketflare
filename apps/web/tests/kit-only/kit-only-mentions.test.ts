@@ -7,8 +7,7 @@
  * `docs/CONCEPTS.md`: in copies those hunks rejected, or landed as text about a tool the copy does
  * not have. Text about a kit-only tool belongs in a kit-only document (`CONTRIBUTING.md`).
  *
- * The check: every markdown file a copy receives (not `kitOnly`, not a released
- * porting note — those are history, written for the kit's own release), counted for the names of
+ * The check: every markdown file a copy receives (not `kitOnly`), counted for the names of
  * the kit-only root scripts, the kit-only `scripts/` paths, and every other `kitOnly` entry read
  * from `.rocketflare.json` (a file by its path, a `dir/**` glob by its `dir/` prefix, a kit-only
  * skill by its `/name`: `docs/plans/`, `CONTRIBUTING.md`, `/rf-replant`…). The counts that stand today are
@@ -35,39 +34,19 @@ const tracked = execFileSync('git', ['ls-files'], { cwd: REPO, encoding: 'utf8' 
   .trim()
   .split('\n')
 
-/** Released notes: the kit's history, written about the kit's own release. */
-const RELEASED_NOTE = /^docs\/upgrades\/\d+\.\d+\.\d+\.md$/
-
 /**
  * `file → name → lines` that may name a kit-only script or path. Every entry states why the text
- * is still true in a copy; most are the kit's release flow, marked "kit repository only" where it
- * is described, or the installer a copy was made by.
+ * is still true in a copy; most are the installer a copy was made by.
  */
 const ALLOWED: Record<string, Record<string, number>> = {
-  // The kit's release index: the rename starts a copy's CHANGELOG.md empty. 1.0.0's line is the
-  // replant notice, which names the replant skill and guide of the kit's own checkout.
-  'CHANGELOG.md': {
-    '/rf-replant': 1,
-    'apps/web/tests/kit-only/': 2,
-    'docs/REPLANT.md': 1,
-    'kit:boundaries': 1,
-  },
   // The installer a new copy is made with, read before running it, and the contributor documents
   // it says a copy loses (README: contributing to the kit itself).
   'README.md': { 'CODE_OF_CONDUCT.md': 1, 'CONTRIBUTING.md': 1, 'scripts/install.sh': 1 },
   '.claude/skills/rf-adapt/adapting.md': { 'CODE_OF_CONDUCT.md': 1, 'CONTRIBUTING.md': 1 },
-  // §13: releases and porting notes.
-  // §13.8 names the 0.x refuser the kit keeps for 0.x copies, which they run from the kit's tag.
-  'docs/CONCEPTS.md': {
-    'docs/upgrades/unreleased/': 1,
-    'kit:release': 1,
-    'scripts/upgrade.mjs': 1,
-  },
-  // How a porting note is written and folded into a release: the kit's process, read by copies
-  // only to understand the notes they receive.
-  // And what a release must hold at its tag for the 1.x upgrader to take it.
-  'docs/upgrades/README.md': { 'kit:release': 3, 'scripts/release.mjs': 1 },
 }
+
+/** The rename writes a copy its own: the kit's text in them reaches no copy. */
+const REWRITTEN = new Set(['CHANGELOG.md', 'SECURITY.md'])
 
 /** The root and package scripts the rename removes: each runs a kit-only file or project. */
 function kitOnlyScripts(): string[] {
@@ -120,8 +99,8 @@ function mentions(): Record<string, Record<string, number>> {
   ]
   const found: Record<string, Record<string, number>> = {}
   for (const rel of tracked) {
-    if (!rel.endsWith('.md') || RELEASED_NOTE.test(rel)) continue
-    if (matchesAny(rel, globs)) continue
+    if (!rel.endsWith('.md')) continue
+    if (matchesAny(rel, globs) || REWRITTEN.has(rel)) continue
     // An installed plugin's docs are the plugin's, written in its own repository about its own
     // release tooling: not text the kit sends a copy.
     if (ofAddedPlugin(rel)) continue

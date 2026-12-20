@@ -337,7 +337,7 @@ export function runUpgrade(options) {
   }
   if (compareVersions(current, FIRST_UPGRADABLE) < 0) {
     return refuse(
-      `this app is on ${current}; an app below ${FIRST_UPGRADABLE} replants (docs/upgrades/README.md)`
+      `this app is on ${current}; an app below ${FIRST_UPGRADABLE} replants (docs/CONCEPTS.md §13.8)`
     )
   }
   // The retired lock of a 1.0–1.5 app: its `held` records are read once, and the lock deleted.

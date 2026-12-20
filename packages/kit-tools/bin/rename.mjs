@@ -34,7 +34,7 @@
  *
  * `--dry-run` prints the per-file table and touches nothing (and skips the dirty-tree check).
  * The real run refuses a dirty tree without `--force`, writes, runs `pnpm install` (the lockfile
- * follows the package names), regenerates the plugin surface (`docs/plugin-surface.json` and
+ * follows the package names), regenerates the plugin surface (`packages/kit-tools/plugin-surface.json` and
  * `docs/plugin-api.md`, so the copy's surface is built from its own renamed source) and `biome check --write` (a shorter or longer name re-wraps lines),
  * then prints the verify line. It writes no lock file: an upgrade compares the copy with the
  * release it was born from (`kit.version`). `--lock`, which wrote one, is accepted and does
@@ -619,7 +619,7 @@ function main(argv) {
       )
       return 1
     }
-    // Regenerated here so the copy's surface (docs/plugin-surface.json, docs/plugin-api.md) is
+    // Regenerated here so the copy's surface (packages/kit-tools/plugin-surface.json, docs/plugin-api.md) is
     // built from its own renamed source from the first commit.
     out(
       '',

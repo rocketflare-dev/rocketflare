@@ -94,8 +94,17 @@ export const GENERATED_FILES = Object.freeze([
   'apps/web/worker-configuration.d.ts',
   'apps/web/src/units/public-functions.json',
   'docs/plugin-api.md',
-  'docs/plugin-surface.json',
 ])
+
+/**
+ * The generated files inside a kit package. They are in the release manifest like any package
+ * file, but an upgrade takes the release's whole and never merges one: an app's differs only
+ * because it edited the source, and the command after the writes (`plugin-api-doc`) rebuilds it.
+ */
+export const GENERATED_PACKAGE_FILES = Object.freeze(['packages/kit-tools/plugin-surface.json'])
+
+/** Generated files a later release writes elsewhere: an upgrade deletes the old one, edited or not. */
+export const MOVED_GENERATED_FILES = Object.freeze(['docs/plugin-surface.json'])
 
 /**
  * The files outside the sealed packages that are not scaffold, each because the copy owns it from

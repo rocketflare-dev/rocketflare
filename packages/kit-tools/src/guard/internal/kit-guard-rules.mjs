@@ -48,7 +48,7 @@ export const GUARD_RULES = [
   {
     id: 'plugin-api-doc',
     tier: 'generated',
-    paths: ['docs/plugin-api.md', 'docs/plugin-surface.json'],
+    paths: ['docs/plugin-api.md', 'packages/kit-tools/plugin-surface.json'],
     why: 'Generated from the source of the declared plugin entries.',
     regenerate: 'node packages/kit-tools/bin/plugin-api-doc.mjs',
   },

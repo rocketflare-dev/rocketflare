@@ -411,7 +411,7 @@ describe('resolve: take-kit', () => {
       expect.objectContaining({
         step: 'Re-make the alpha5 option in the new form.',
         takeKit: 'packages/kit-alpha/src/alpha.ts',
-        files: ['docs/upgrades/1.0.1.md', 'packages/kit-alpha/src/alpha.ts'],
+        files: ['.upgrade/1.0.1/tree/docs/upgrades/1.0.1.md', 'packages/kit-alpha/src/alpha.ts'],
       }),
     ])
     const md = readFileSync(planned.report?.md ?? '', 'utf8')

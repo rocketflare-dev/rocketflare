@@ -479,7 +479,7 @@ As a global admin, **Admin → Feature flags** sets a flag on, off or to a perce
 organisation.
 
 `FEATURES_ENABLED` in `[vars]` lists the `environmentGated` flags a deployment ships at all: one not named there is
-off, whatever the page says. Locally, `.dev.vars` must name them too. Adding a flag: `docs/CONCEPTS.md` §15.
+off, whatever the page says. Locally, `.dev.vars` must name them too. Adding a flag: `features` in a unit's shared contract (`packages/shared/src/example-hr/index.ts`).
 Verify: `pnpm cli features list --json` prints the flags in effect.
 
 ### 2.9 Rebrand checklist

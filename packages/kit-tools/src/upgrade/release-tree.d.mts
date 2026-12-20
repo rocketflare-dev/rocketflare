@@ -9,6 +9,7 @@ export const KIT_MIRROR: string
 export const FIRST_UPGRADABLE: string
 export function workDirOf(root: string, version: string): string
 export function treeDirOf(root: string, version: string): string
+export function fetchedPath(version: string, rel: string): string
 export function repoMirrorOf(repo: string): string
 export function recutTreeDirOf(root: string, version: string, commit: string): string
 export function releaseVersions(tags: string[]): string[]

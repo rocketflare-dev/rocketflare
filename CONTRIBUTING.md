@@ -28,7 +28,7 @@ on [BlueSky, @cliftonc.nl](https://bsky.app/profile/cliftonc.nl).
 
 | To | Read |
 |---|---|
-| make a first change | [Setup](#setup) · [Repository structure](#repository-structure) · [What a change must include](#what-a-change-must-include) · [Architecture guidelines](#architecture-guidelines) |
+| make a first change | [Setup](#setup) · [Repository structure](#repository-structure) · [What a change must include](#what-a-change-must-include) |
 | test it | [Running tests](#running-tests) · [Every CI job, locally](#ci-local) · [The divergent copy](#kit-divergent) |
 | send it | [Commit message guidelines](#commit-message-guidelines) · [PR guidelines](#pr-guidelines) |
 | edit a kit package | [The release manifest](#release-manifest) · [Changing the public surface](#public-surface) · [Generated files](#generated-files) · [Package boundaries](#kit-boundaries) · [The ledger](#kit-ledger) · [Thin pages](#kit-thin-pages) |
@@ -41,8 +41,7 @@ on [BlueSky, @cliftonc.nl](https://bsky.app/profile/cliftonc.nl).
 
 ### <a name="setup"></a> Setup
 
-You need Node 26 (`.nvmrc`), Docker, and macOS or Linux (on Windows, WSL2). Node 26 ships no corepack: install the pnpm
-version that `packageManager` in the root `package.json` names, with `npm i -g pnpm@<version>`.
+Prerequisites: `SETUP.md` Part 1 (Node 26, pnpm, Docker; on Windows, WSL2).
 
 ```bash
 git clone https://github.com/rocketflare-dev/rocketflare.git && cd rocketflare
@@ -56,21 +55,13 @@ Part 1. Without Docker, `pnpm web test:config` and `pnpm --filter @rocketflare/c
 
 ### <a name="repository-structure"></a> Repository structure
 
-`KIT.md` maps the workspace, and each package's `README.md` says what it holds and where a new thing goes. What only the
-kit repository has (`kitOnly` in `packages/kit-tools/kit.json`; the rename deletes it from a copy):
+`KIT.md` maps the workspace, and each package's `README.md` says what it holds and where a new thing goes.
 
-| Path | Holds |
-|---|---|
-| `scripts/` | the maintainer tools: release, ledger, manifest, boundaries, codemods, replant, hooks, `install.sh` |
-| `scripts/upgrade.mjs` | answers a 0.x app's `kit:upgrade` with the replant guide. **Keep its path**: released 0.x upgraders run it |
-| `apps/web/tests/kit-only/` | tests that are true of the kit repository alone |
-| `.github/workflows/kit.yml`, `plugin-ci.yml`, `plugin-matrix.yml` | the kit's own CI |
-| `docs/plans/` | plans for work not yet done |
-| `docs/upgrades/unreleased/` | the pending porting notes |
-| `.claude/rules/kit-maintainer.md` | the maintainer rules, always loaded here |
-| `docs/REPLANT.md`, `docs/replant/`, `.claude/skills/rf-replant/` | moving a 0.x app to 1.x |
+What only the kit repository has is `kitOnly` in `packages/kit-tools/kit.json`, which the rename deletes from a copy. A
+new kit-only file outside its globs needs its own line there.
 
-A new kit-only file outside the globs of that list needs its own line in `kitOnly`.
+- **Keep the path of `scripts/upgrade.mjs`**: released 0.x upgraders run it, and it answers with the replant guide.
+- A plan in `docs/plans/` is deleted once the work ships and the documents describe it.
 
 ### <a name="what-a-change-must-include"></a> What a change must include
 
@@ -78,12 +69,12 @@ The non-negotiables are in `KIT.md`. For a pull request to the kit:
 
 1. **A green `pnpm gate`** before every commit, and `pnpm ci:local` before the first push when the change touches a
    path listed in [Every CI job, locally](#ci-local).
-2. **A porting-note fragment**, `docs/upgrades/unreleased/<slug>.md`, for any behaviour change. Apps take a change by
-   reading that note, so one without it never reaches them. CI fails a pull request that changes behaviour under
-   `apps/` or `packages/` without one. The shape: `docs/upgrades/README.md`, "Writing one".
+2. **A porting-note fragment**, `docs/upgrades/unreleased/<slug>.md`, for any behaviour change. CI fails a pull
+   request that changes behaviour under `apps/` or `packages/` without one. The shape: `docs/upgrades/README.md`, "Writing one".
 3. **Regenerated files** after an edit under `packages/kit-*`: `pnpm kit:regen` ([The release manifest](#release-manifest)).
 4. **The documents that describe the change**: the table in `.claude/rules/kit/code-quality.md`, "Docs in sync".
-5. **Tests**, in the project [Running tests](#running-tests) names.
+5. **Tests**, in the project [Running tests](#running-tests) names. A new permission subject also updates the kit's matrix
+   test, beside `pnpm web roles:table`.
 
 ### <a name="running-tests"></a> Running tests
 
@@ -101,6 +92,10 @@ Commands, conventions and where a test lives: `.claude/rules/kit/testing.md`. Th
 - The fixture app is generated. After changing scaffold it holds, or a kit table, run
   `node scripts/codemod/kit-app-fixture.mjs`; `--check` names what is stale.
 - kit-evals' tests run in `apps/evals` (`apps/evals/vitest.unit.config.ts`), not in `pkg-*`.
+- **The local Neon proxy** (`ghcr.io/rocketflare-dev/local-neon-proxy`) is our image, pinned by digest in both compose
+  files, which are bumped together. Its start script is baked in: edit `apps/web/docker/neon-proxy-start.sh`, rebuild and
+  push with the command in the header of `apps/web/docker/Dockerfile.neon-proxy`, then put the new digest in both. Never
+  bind-mount the script: some Docker contexts cannot see the checkout, and mount an empty directory.
 
 ### <a name="ci-local"></a> Every CI job, locally (`pnpm ci:local`)
 
@@ -134,7 +129,8 @@ pnpm ci:local --keep           # keep the worktrees (--clean removes them)
 - It waits while another checkout's tests hold the shared test servers (`--no-wait` fails instead). It skips ci.yml's
   `pnpm gate` when the gate already passed on the same tree (`--no-reuse` runs it).
 - Logs stay in `rf-ci-local-<run>/` in the system's temporary folder. The secrets scan is skipped, with a note, when
-  `gitleaks` is not on PATH. `evals.yml` is never run here: it spends money on real models (`docs/EVALS.md`).
+  `gitleaks` is not on PATH. `evals.yml` is never run here: it spends money on real models
+  (`.claude/skills/rf-evals/reference.md`).
 
 **When you change CI itself:**
 
@@ -212,14 +208,15 @@ Maintainers only, from an up-to-date `main`, with `gh` logged in and Docker runn
    | a stale ledger, an undeclared export change, or a patch that adds or deprecates a public export | `pnpm kit:regen`, declare it, or cut a minor ([Changing the public surface](#public-surface)) |
    | a malformed fragment | fix the fragment |
    | an untracked file under `packages/kit-*` or `packages/plugin-*` | commit or delete it |
-   | a file renamed by case only | give it a different name |
+   | a file renamed by case only | give it a different name: an app on macOS or Windows cannot take a case-only rename |
    | `pnpm ci:local plugins`, then `pnpm kit:divergent` | fix the kit, then run the release again |
 
    `--skip-plugin-check`, `--skip-plugins-gate "<reason>"` and `--skip-divergent "<reason>"` are for a rehearsal's
    scratch release, never a real one.
 2. **Read its warnings.** They do not stop it:
-   - changes that touch sign-in, tenancy, the plugin seams or AI tools: run `/rf-security standard <previous>..HEAD`
-     before you tag, once its budget is agreed (`docs/SECURITY-AUDIT.md`, "Cadence")
+   - changes that touch authentication, tenancy, row-level security, the identity or plugin seams, or the tools given to a
+     model: run `/rf-security standard <previous>..HEAD`
+     before you tag, once its budget is agreed (`.claude/skills/rf-security/guide.md`, "Cadence")
    - `⚠ <plugin> fails on main`: from the plugin matrix, which tests `main` as pushed, not your local commits. Decide
      whether the plugin or the kit is fixed first. Without `gh` the matrix is not checked
    - a summary of several sentences: cut it to one, in the note and in `CHANGELOG.md`
@@ -245,6 +242,13 @@ Maintainers only, from an up-to-date `main`, with `gh` logged in and Docker runn
    push to its `main` deploys**: `npm run sync:releases`, replace the `TODO` summary with one line in the site's voice,
    then `npm run check:releases && npm run build`, and open a pull request. Merging deploys rocketflare.dev.
 
+**What a release is held to.** With zero credentials, a fresh agent runs `bash packages/kit-tools/bin/bootstrap.sh`, lands
+signed in on a populated workspace, and can: rename the copy, provision and deploy it to staging; sign in by magic link
+and through the CLI; invite a member, switch tenants and approve an access request, in `single` mode too; see a live
+refresh, a queued email and an uploaded avatar; stream a chat with its usage recorded; run, watch, cancel and answer an
+agent across a dev restart; ingest a text and a PDF, search them and restrict one by group; add and remove the analytics
+plugin; and take a later release with its deleted examples left deleted.
+
 ### <a name="plugin-release"></a> Cutting a plugin release
 
 From a kit checkout, run the kit's release script against the plugin repository:
@@ -267,7 +271,8 @@ named.** Then run the commit and tag line it prints, and repin the plugin here w
 3. Test it over a fixture plugin, in the consuming package's tests or
    `packages/kit-testkit/checks/config/plugins.test.ts`. A check that runs only when a plugin is installed proves
    nothing here.
-4. Update `docs/CONCEPTS.md` §16 and the matching `.claude/rules/kit/*.md`, then run `pnpm kit:regen`.
+4. Update the matching `.claude/rules/kit/*.md`, `.claude/skills/rf-plugin/reference.md` and the gaps in
+   `docs/CONCEPTS.md` §16, then run `pnpm kit:regen`.
 
 Never add a slot that lets a plugin revoke a grant (`cannot`), write a migration or edit a toml.
 
@@ -297,10 +302,10 @@ To add or repin one:
 2. `node scripts/default-plugins.mjs --ci` checks the entries' shape.
 3. `pnpm ci:local plugins` installs them and runs the gate.
 
-The plugin's `kit` range must admit the next kit version, or `pnpm kit:release` refuses to cut it.
+**Never commit a plugin's wiring in the kit repository**: every copy would receive it.
 
-Two other workflows test plugins. `plugin-ci.yml` is the one a plugin repository calls (`docs/DEPLOY.md`, "CI in a
-plugin's own repository"): **an input renamed or removed there breaks every plugin's CI**, because callers use `@main`.
+Two other workflows test plugins. `plugin-ci.yml` is the one a plugin repository calls (`.claude/skills/rf-plugin/reference.md`,
+"CI in a plugin's own repository"): **an input renamed or removed there breaks every plugin's CI**, because callers use `@main`.
 `plugin-matrix.yml` tests the newest release of every published plugin against one kit ref, on each tag and by hand:
 `gh workflow run plugin-matrix.yml -f kit_ref=<ref> -f plugins=<id,…>`.
 
@@ -323,7 +328,7 @@ that the baselines lost lines and gained none.
 |---|---|
 | `new import(s) cross a future package boundary` | import from an earlier package (the order is `KIT_PACKAGES`), or move the code |
 | `new binding read(s) in a package file` | take it from the platform the caller hands you, or pass `env` along unread |
-| `new import(s) from a context to a later one` | take the value as a parameter, or publish an event. kit-ai's order: `spend`, `inference`, `knowledge`, `conversation` |
+| `new import(s) from a context to a later one` | take the value as a parameter, or publish an event. The order: `packages/kit-ai/README.md` |
 | `new import(s) of a package file that is not one of its public modules` | import a public module, or list this one ([Entries](#entries)) |
 | `file(s) not classified exactly once` | place the file: give it a package or the shell in the map |
 | `takes the whole Database` / `AppConfig` | type the parameter with the package's view or slice; `CARRIERS` in `scripts/lib/kit-wide-params.mjs` is for a function that only hands it on |
@@ -336,6 +341,9 @@ An installed plugin's crossings are listed and never fail here; `pnpm plugin che
 
 **What it does not see**: a Cloudflare type reached through an inferred type or a namespace import, a dynamic import with
 a computed path, and a binding read from an object not named like one (`const e = c.env; e.FILES`).
+
+A new guard that scans source takes its roots from `sourceRoots()`, or `sourceFiles()` in tests
+(`packages/kit-tools/src/repository/source-roots.mjs`), and proves the package case on a fixture tree.
 
 #### <a name="actor-rule"></a> The actor rule
 
@@ -360,6 +368,11 @@ A contract another package calls has a suite. To add one:
    function of the implementation. A platform suite imports only the neutral interface.
 3. Call it from a test file, or it does not count: a platform capability's in `apps/web/tests/kit-only/platform/`, over
    the Cloudflare implementation and the in-memory fake. How a route suite works: `packages/kit-testkit/README.md`.
+
+- A suite that belongs to a unit says so once, `{ unit: KIT_UNIT_IDS.chat }`; a single case that needs another unit uses
+  `whenComposed`. The app calls every suite and keeps no list. A pin of the kit's own makeup is a kit test, not a case.
+- A new route case joins `packages/kit-testkit/src/conformance/routes/cases.ts` with what it guards. **A case id is a
+  public name**: a rename keeps the old key in `ROUTE_CASE_ALIASES`.
 
 A route contract (`route:<area>`) is covered only when its suite imports every route another package calls. kit-cli and
 kit-ui call routes only through contracts: a path literal there fails.
@@ -417,11 +430,9 @@ dependency:**
 
    `release-check` reads committed changes only. `pnpm ci:local kit-checks` runs them all.
 
-**On a merge conflict in a generated file**, take either side, finish merging the sources, and run `pnpm kit:regen`.
-
 ### <a name="public-surface"></a> Changing the public surface
 
-What an app may rely on: `docs/KIT-API.md`. Change the source, run `pnpm kit:regen`, then:
+Change the source, run `pnpm kit:regen`, then:
 
 | A public export is | Declare in the fragment's `exports` | May ship in |
 |---|---|---|
@@ -437,7 +448,8 @@ exports:
     change: compatible
 ```
 
-`pnpm kit:ledger --diff` prints the row keys. A major release lifts the wait, never the declaration. The full rule, with
+`pnpm kit:ledger --diff` prints the row keys. A major release lifts the wait, never the
+declaration. Nothing proves `compatible`: it is your word. The release's notes end with a table of the exports it changed. The full rule, with
 members: `docs/upgrades/unreleased/README.md`. `release-check --unreleased` enforces the declarations on a pull request and
 only prints which release may ship them; `pnpm kit:release` enforces the version.
 
@@ -451,7 +463,8 @@ A package's modules have three tiers, set by two lists in `scripts/lib/kit-packa
 | kit-internal, in an `internal/` folder | `INTERNAL_ENTRIES` | other kit packages |
 | private | neither | its own package |
 
-To add a module:
+Moving a file between packages usually means changing the map (`scripts/lib/kit-packages.mjs`), not the path. To add a
+module:
 
 1. Create the file in its package. When no rule of the package's `LAYOUT` (`scripts/lib/kit-layout.mjs`) traces it to a
    0.x path, which is the case for new code, add it to that package's `added` there.
@@ -471,7 +484,7 @@ Never edit one by hand. `pnpm kit:regen` runs the first five, in this order:
 |---|---|
 | `scripts/codemod/layout-0x-paths.json`, `exports` in `packages/kit-*/package.json` | `node scripts/codemod/layout.mjs --write` |
 | `packages/kit-tools/ledger/<package>.json` | `pnpm kit:ledger` |
-| `docs/plugin-surface.json`, `docs/plugin-api.md` | `node packages/kit-tools/bin/plugin-api-doc.mjs` |
+| `packages/kit-tools/plugin-surface.json`, `docs/plugin-api.md` | `node packages/kit-tools/bin/plugin-api-doc.mjs` |
 | `uses` in `packages/plugin-example-feature/plugin.json` | `pnpm plugin export example-feature --in-place` |
 | `packages/kit-tools/release.json` | `pnpm kit:manifest` |
 
@@ -492,6 +505,7 @@ Never edit one by hand. `pnpm kit:regen` runs the first five, in this order:
 
 Moving a 0.x app to 1.x. The person's guide is `docs/REPLANT.md`, the agent's is `.claude/skills/rf-replant/SKILL.md`, and
 the database step is `docs/replant/database.md`. `node scripts/replant.mjs --help` lists the commands.
+0.x releases come from the `0.52` branch, which takes security fixes only.
 
 To change the tool:
 
@@ -504,17 +518,6 @@ To change the tool:
 - The refusal a 0.x app sees is `replantGuide()`, kept identical in `packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs`
   and `scripts/lib/replant.mjs` (`upgrade-replant.test.ts`).
 - Tests: `apps/web/tests/kit-only/replant-*.test.ts`. `REPLANT_KILL_AFTER=<step>` kills a run after a step, to test resuming.
-
-### <a name="architecture-guidelines"></a> Architecture guidelines
-
-`KIT.md` has the non-negotiables. When you design a change:
-
-- **Postgres is the truth.** A realtime event only makes the UI query again; job and run state lives in rows.
-- **SQL goes through Drizzle or the `sql` tag, with bound parameters.** Never build it from strings.
-- **A new optional binding chooses what its absence does**: nothing (rate limits, realtime) or an error (queue, storage,
-  Workflows). Say which where the binding is read.
-- **Job `type` strings, realtime event types and analytics members are contracts** that stored rows and other code hold.
-  Add one, never rename one.
 
 ## Getting help
 

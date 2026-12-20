@@ -78,6 +78,8 @@ ctx.journal`.
 - **A dead end is an answer**: `{ error: '<stable_code>', hint }`. For a refusal throw an error from
   `@rocketflare/kit-sdk/errors`; its message is client text. Anything else becomes `tool_failed`
 - No unbounded loop of model or embedding calls: MCP limits calls, not spend
+- A chat turn stops after six model turns, whatever `AGENT_MAX_TURNS` says: work that needs more calls is an
+  agent run
 
 ## Tests you owe
 

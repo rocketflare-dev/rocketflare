@@ -1,7 +1,7 @@
 # kit-ai: knowledge facts (`knowledge/facts/`)
 
 Typed facts read from documents, attached to the app's rows or to staging entities, behind the
-organisation's `knowledge-facts` flag. How it works: `docs/CONCEPTS.md` §9, "Knowledge facts". A new
+organisation's `knowledge-facts` flag. Known gaps: `docs/CONCEPTS.md` §9. A new
 entity type is a unit's (`EntityTypeRegistration` in `types.ts` is the template), named
 `<unit id>.<name>`.
 

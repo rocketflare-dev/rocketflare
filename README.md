@@ -126,7 +126,7 @@ The guides under `.claude/skills/` are plain Markdown: read them yourself, or le
 |---|---|
 | [`SETUP.md`](SETUP.md) | you get a copy running, or configure sign-in, email, AI or a deployment |
 | [`.claude/skills/rf-adapt/adapting.md`](.claude/skills/rf-adapt/adapting.md) | you turn the copy into your app: what to rename, what to delete, optional settings |
-| [`docs/CONCEPTS.md`](docs/CONCEPTS.md) | you want to know what exists, how it works and what it does not do |
+| [`docs/CONCEPTS.md`](docs/CONCEPTS.md) | you want to know what exists, where it is written down and what it does not do |
 | [`docs/DEPLOY.md`](docs/DEPLOY.md) | you deploy, release or roll back |
 | [`.claude/skills/rf-how-do-i/slice.md`](.claude/skills/rf-how-do-i/slice.md) | you add a feature: where each layer goes |
 | [`.claude/skills/rf-how-do-i/roles.md`](.claude/skills/rf-how-do-i/roles.md) | you change who may do what |

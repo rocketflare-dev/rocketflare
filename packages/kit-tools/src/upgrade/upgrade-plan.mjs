@@ -31,7 +31,7 @@
  * the file the rename (or the last upgrade) made. Then, and only then, the target's file rendered
  * the same way replaces it. A file that already is the target's, rendered, is current: nothing to
  * write, no item. Any other file the app changed (one the rename wrote itself, `brand.ts`,
- * `SECURITY.md`, a root `package.json` the app has numbered, included) is merged three ways: the
+ * a root `package.json` the app has numbered, included) is merged three ways: the
  * base release rendered, the app's file, the target rendered. A clean merge that `mergeBreaks`
  * finds nothing wrong with is written (`merged`, the kit's diff beside the report); otherwise the
  * app's file stays as it is, never with markers, and the kit's change is a suggestion
@@ -106,11 +106,14 @@ import { comparePluginWithKit } from './plugin-compat.mjs'
 import {
   byteOrder,
   classifyPluginFolders,
+  GENERATED_FILES,
+  GENERATED_PACKAGE_FILES,
   hashBytes,
   isScaffoldPath,
   KIT_MANIFEST,
   KIT_MANIFEST_FORMAT,
   kitPluginRemoved,
+  MOVED_GENERATED_FILES,
   PACKAGES_DIR,
   PLUGIN_RELEASE_FILE,
   packageKindOf,
@@ -120,6 +123,7 @@ import {
   readKitManifest,
   sealedPackageOf,
 } from './release-manifest.mjs'
+import { fetchedPath } from './release-tree.mjs'
 import { runsCodeEntry } from './runs-code.mjs'
 import { doneTest, splitStepCondition, stepTexts } from './step-conditions.mjs'
 import { createFilePatch } from './unified-diff.mjs'
@@ -131,6 +135,12 @@ export const PLAN_FORMAT = 1
 export const TARGET_SKILL = '.claude/skills/rf-upgrade/SKILL.md'
 /** Where the upgrade works, from the app's root (`./release-tree.mjs` `UPGRADE_DIR`). */
 const UPGRADE_DIR_REL = '.upgrade'
+
+/**
+ * Files the rename writes anew for the app, so the kit's changes to its own are never the app's:
+ * the kit's `SECURITY.md` points reporters at the kit. Never compared, and no item.
+ */
+const REWRITTEN_AT_BIRTH = Object.freeze(['SECURITY.md'])
 
 /** A `package.json` anywhere in the tree: the scaffold merges one by key when its lines conflict. */
 const isPackageJson = rel => /(^|\/)package\.json$/.test(rel)
@@ -973,7 +983,11 @@ function planPackages(
         hash: f => targetFiles[f] ?? null,
         read: f => releaseEntry(target, targetFiles, `${prefix}${f}`, f),
       },
-      app: f => readEntry(root, `${prefix}${f}`),
+      // A generated file the app's edits changed reads as untouched: taken whole, then rebuilt.
+      app: f =>
+        GENERATED_PACKAGE_FILES.includes(`${prefix}${f}`) && f in baseFiles
+          ? releaseEntry(base, baseFiles, `${prefix}${f}`, f)
+          : readEntry(root, `${prefix}${f}`),
       baseOverride: rel => overrides.get(rel) ?? null,
       scratch,
     })
@@ -1074,7 +1088,7 @@ function planScaffold(
   // First pass: what changed in the kit, and the app's state of each.
   const decisions = []
   for (const rel of [...new Set([...baseFiles, ...targetFiles])].sort(byteOrder)) {
-    if (takenWhole.includes(rel)) continue
+    if (takenWhole.includes(rel) || REWRITTEN_AT_BIRTH.includes(rel)) continue
     const kitBefore = baseFiles.has(rel) ? readEntry(base.dir, rel) : null
     const kitAfter = targetFiles.has(rel) ? readEntry(target.dir, rel) : null
     if (
@@ -1187,7 +1201,8 @@ function planScaffold(
     if (!kitAfter) {
       // The target no longer ships it.
       if (!app) continue
-      if (isKits && !APP_OWNED_PATHS.includes(rel) && !appGuidance(rel)) {
+      const generated = MOVED_GENERATED_FILES.includes(rel)
+      if (generated || (isKits && !APP_OWNED_PATHS.includes(rel) && !appGuidance(rel))) {
         write(plan, rel, { kind: 'delete' }, 'scaffold')
         deleting.add(rel)
         const why = movedTestWhy(rel, { kept: false })
@@ -2140,8 +2155,8 @@ export function noteSteps(howToApply, taken, evaluate = () => true, present = un
 
 /**
  * What a `grep` or `absent` condition never reads: installed dependencies, the upgrade's own
- * folder, the porting notes (which would match their own text), the lockfile, build output and
- * the migrations' generated snapshots. The kit's packages and scaffold are read, but `grep` counts
+ * folder, the porting notes (which would match their own text), the lockfile, build output,
+ * the files a command generates and the migrations' snapshots. The kit's packages and scaffold are read, but `grep` counts
  * only the matches the app wrote into them (`gateNotes`); plugin packages are the app's: it
  * installed them, and a call they make is one a step may name.
  */
@@ -2152,6 +2167,7 @@ export const NOT_OWN_CODE = Object.freeze([
   '.upgrade/**',
   'docs/upgrades/**',
   'pnpm-lock.yaml',
+  ...GENERATED_FILES,
   '**/dist/**',
   '**/.wrangler/**',
   'coverage/**',
@@ -2635,7 +2651,8 @@ export function planItems(plan) {
       const taken = step.takeKit ? (plan.takeKit ?? []).find(t => t.path === step.takeKit) : null
       items.push({
         kind: 'porting-note',
-        files: taken ? [n.path, taken.path] : [n.path],
+        // The note in the fetched release: an app has no copy of it.
+        files: [fetchedPath(plan.to, n.path), ...(taken ? [taken.path] : [])],
         version: n.version,
         step: step.text,
         ...(step.left ? { left: step.left } : {}),
@@ -2700,7 +2717,7 @@ export function upgradeCommands(plan) {
       cmd: 'node',
       args: ['packages/kit-tools/bin/plugin-api-doc.mjs'],
       why: 'the plugin API reference',
-      regenerates: ['docs/plugin-api.md', 'docs/plugin-surface.json'],
+      regenerates: ['docs/plugin-api.md', ...GENERATED_PACKAGE_FILES],
     },
     {
       id: 'unit-doors',

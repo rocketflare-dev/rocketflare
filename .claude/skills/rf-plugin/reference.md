@@ -1,6 +1,6 @@
 # /rf-plugin: reference
 
-For looking things up mid-run. The design is `docs/CONCEPTS.md` §16; the seam,
+For looking things up mid-run. Known gaps: `docs/CONCEPTS.md` §16; the seam,
 `apps/web/src/plugins/KIT.md`; the importable entries, `docs/plugin-api.md`.
 
 **Contents:** [What you want to do](#what-you-want-to-do) · [Exit codes](#exit-codes) ·

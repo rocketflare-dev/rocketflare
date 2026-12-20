@@ -1,6 +1,6 @@
 # Plan: what is left to keep Worker startup cheap
 
-How startup works and what to keep off it: `docs/CONCEPTS.md` §10, "Worker startup". Left to do:
+How startup works and what to keep off it: `.claude/rules/kit/worker-startup.md`. Left to do:
 
 1. **Plugins** (rocketflare-plugins, rocketflare-commercial-plugins): move analytics' cube router and tools, sso's SAML routes and
    sites' engine behind loaders and `lazyHandler`.

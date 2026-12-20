@@ -7,7 +7,7 @@
  *
  * There is deliberately no step for generated files: `typecheck` regenerates
  * `worker-configuration.d.ts` (commit what changes), the plugin surface diff
- * (`docs/plugin-surface.json`, `docs/plugin-api.md`) is the kit's own check (kit.yml), and
+ * (`packages/kit-tools/plugin-surface.json`, `docs/plugin-api.md`) is the kit's own check (kit.yml), and
  * `pnpm plugin check` runs at `plugin add|upgrade` and in plugin CI.
  */
 

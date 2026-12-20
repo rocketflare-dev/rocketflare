@@ -15,6 +15,7 @@ export const LEDGER_ENTRIES: readonly LedgerEntry[]
 export const FORMER_PLUGIN_ENTRIES: readonly LedgerEntry[]
 
 export const SURFACE_JSON: string
+export const OLD_SURFACE_JSON: string
 export const SURFACE_SCHEMA_VERSION: number
 /** `{ '@rf': '@/plugins/api', '@rf/*': '@/plugins/api/*' }` — second names for a declared entry. */
 export const SURFACE_ALIASES: Readonly<Record<string, string>>
@@ -78,7 +79,7 @@ export interface LedgerMember {
 
 /** The kit's public API, with membership keyed `"<entry> :: <name>"`. */
 export interface Ledger {
-  /** Which file it was read from: always `docs/plugin-surface.json` now. */
+  /** Which file it was read from: always the surface JSON now. */
   source?: 'json'
   /** The aliases the JSON records. */
   aliases?: Readonly<Record<string, string>>
@@ -88,7 +89,7 @@ export interface Ledger {
   get(entry: string, name: string): LedgerMember | undefined
 }
 
-/** `docs/plugin-surface.json`; null when it is absent, unparseable or the wrong shape — never a throw. */
+/** `SURFACE_JSON`, else `OLD_SURFACE_JSON`; null when it is absent, unparseable or the wrong shape — never a throw. */
 export function readLedger(repoRoot: string): Ledger | null
 /** The JSON alone: null when absent, unparseable or the wrong shape. */
 export function readSurfaceJson(repoRoot: string): Ledger | null

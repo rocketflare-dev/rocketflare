@@ -17,6 +17,7 @@ export function loadSortInputs(
       notes: string[]
       inventoryFile: string
     }
+export const GUIDE_MOVES: Readonly<Record<string, string>>
 export function pathMap(context: {
   moves: { renamed: Map<string, { to: string; score: number }>; deleted: Set<string> }
   layout: ((old: string) => string | string[] | null) | null

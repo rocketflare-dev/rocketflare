@@ -3,7 +3,7 @@
 Contents: [A decision](#a-decision) · [Reasoning](#reasoning) · [Volume](#volume) ·
 [Starting an agent](#starting-an-agent) · [Facts about their records](#facts-about-their-records)
 
-How agents work: `docs/CONCEPTS.md` §9. Tools: `.claude/rules/kit/tools.md`.
+Agents: `.claude/rules/kit/agents.md`. Tools: `.claude/rules/kit/tools.md`.
 
 ## A decision
 

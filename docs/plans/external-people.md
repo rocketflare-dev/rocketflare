@@ -16,9 +16,8 @@ Two kinds of people sign in to an app but are not its staff:
   (the kit chrome) and shows different content.
 
 Both are meant to be plugins. Neither can be one today. CONCEPTS §1 says so in its known gaps:
-"no identity for people outside every organisation (guests, customers of a member business) other
-than a link or a tenant API key" (`docs/CONCEPTS.md:504`). This plan lists the seams the kit needs
-so that a plugin can build either one without editing kit code.
+an identity for people outside every organisation, other than a link or an API key, is not
+built. This plan lists the seams the kit needs so that a plugin can build either one without editing kit code.
 
 ## Settled
 
@@ -26,7 +25,7 @@ so that a plugin can build either one without editing kit code.
   role that holds almost nothing. An outside company is a row a plugin keeps, never a tenant. No
   linked tenants (#280, #288).
 - **One session kind.** Plugins never write `user_sessions`, cookies or `tenant_users`
-  (`docs/CONCEPTS.md:4056`). Every seam below mints the kit's own session.
+  (`.claude/rules/kit/plugin-server.md`, "Signing people in"). Every seam below mints the kit's own session.
 - **Additive.** Each seam is a new optional slot, a new option or a new table. A 1.0 app that
   installs neither plugin sees no change.
 
@@ -34,13 +33,13 @@ so that a plugin can build either one without editing kit code.
 
 | Gap | Where |
 |---|---|
-| A plugin cannot offer a role. No base role sits below `member`, and `member` reads the members list, chat and documents | `docs/ROLES.md:319`; `packages/kit-core/src/permissions/roles.ts:246-299` |
+| A plugin cannot offer a role. No base role sits below `member`, and `member` reads the members list, chat and documents | `.claude/skills/rf-how-do-i/roles.md`, "Known gaps"; `packages/kit-core/src/permissions/roles.ts:246-299` |
 | No role can be kept out of the main shell. `ProtectedRoute` checks only signed-in and has-a-tenant, and `Layout` always renders the app's one nav | `packages/kit-ui/src/components/guards/ProtectedRoute.tsx:28-44`; `packages/kit-ui/src/components/shell/Layout.tsx:89` |
 | No signed-in surface on another host. `publicSites` is GET/HEAD plus form POSTs, drops `cookie` and `authorization` on a render that fills the cache, and refuses to cache a `Set-Cookie` | `packages/kit-core/src/http/middleware/public-sites.ts:233-258, 406-413, 475-481` |
 | No sign-up into an existing tenant. `SIGNUP_MODE=open` creates a personal workspace, and nothing can hook `admitUser` or `onNoTenant` | `packages/kit-core/src/identity/admission.ts:151-229, 311-370` |
 | The identity seam takes only an `IdpAppRole` | `packages/kit-sdk/src/identity.ts:153, 223, 299` |
 | Grants cannot see the person. `RoleGrant` gets the role, features and domain roles, but no user id and no attributes | `packages/kit-core/src/permissions/internal/abilities.ts:47`; #280 "Plugin grants can't see the person" |
-| A host binds to a tenant by slug, and a slug can be renamed or reused | `docs/CONCEPTS.md:4053-4055`; `packages/kit-core/src/org/internal/tenant-creation.ts:304` |
+| A host binds to a tenant by slug, and a slug can be renamed or reused | `docs/CONCEPTS.md` §16, "Public surfaces"; `packages/kit-core/src/org/internal/tenant-creation.ts:304` |
 
 ## The seams
 
@@ -188,7 +187,7 @@ S5.
 
 - **v1 is config bound by id, with no table.** A host binds to a tenant id (or the single tenant),
   never a slug: `SITES_HOSTS` and each area's hosts var take `host=<tenantId>[:<siteKey>]`. That
-  alone closes the slug-reuse gap at `docs/CONCEPTS.md:4053`. Boot refuses a host claimed twice,
+  alone closes the slug-reuse gap in `docs/CONCEPTS.md` §16. Boot refuses a host claimed twice,
   or one that is the app's own host.
 - A deleted tenant's hosts stop resolving, because the id no longer exists.
 - **Later.** A `tenant_hosts` table, for tenant-owned hosts through Cloudflare for SaaS custom

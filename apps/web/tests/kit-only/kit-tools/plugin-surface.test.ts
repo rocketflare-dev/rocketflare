@@ -109,15 +109,18 @@ describe('the parser', () => {
 
 // ---- the two files ------------------------------------------------------------------------------
 
-describe('docs/plugin-surface.json', () => {
+describe('packages/kit-tools/plugin-surface.json', () => {
   it('is what the generator writes from this checkout', () => {
-    const committed = readFileSync(path.join(REPO_ROOT, 'docs/plugin-surface.json'), 'utf8')
+    const committed = readFileSync(
+      path.join(REPO_ROOT, 'packages/kit-tools/plugin-surface.json'),
+      'utf8'
+    )
     expect(committed).toBe(renderSurfaceJson(readDeclaredSurface(REPO_ROOT)))
   })
 
   it('records the moved-symbol map and the @rf alias', () => {
     const surface = JSON.parse(
-      readFileSync(path.join(REPO_ROOT, 'docs/plugin-surface.json'), 'utf8')
+      readFileSync(path.join(REPO_ROOT, 'packages/kit-tools/plugin-surface.json'), 'utf8')
     )
     expect(surface.aliases).toEqual(SURFACE_ALIASES)
     expect(surface.aliases['@rf/*']).toBe('@/plugins/api/*')

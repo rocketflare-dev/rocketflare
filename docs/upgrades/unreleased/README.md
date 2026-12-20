@@ -93,8 +93,8 @@ the upgrader evaluates against the app before it lists the step
 | `absent <glob> <regex>` | no file the app has under `<glob>` matches `<regex>`, whoever wrote it (also true when it has no file there): a step for an app that lacks something, e.g. `absent apps/web/vite.config.ts uiBuildReport\(` |
 
 `grep` and `absent` read what git lists in the app's tree (tracked, and new files it does not
-ignore) less `node_modules`, `.upgrade/`, `docs/upgrades/`, the lockfile, build output and the
-migrations' `meta/` snapshots (`NOT_OWN_CODE` in `upgrade-plan.mjs`); an installed plugin's files
+ignore) less `node_modules`, `.upgrade/`, `docs/upgrades/`, the lockfile, build output, generated
+files and the migrations' `meta/` snapshots (`NOT_OWN_CODE` in `upgrade-plan.mjs`); an installed plugin's files
 are the app's. One condition per step: two cases are two steps. A step whose condition is false
 is counted in one line ("Not applicable: …"), never an item; one with no comment is read as
 before (its prose and the files the upgrade took); an explicit condition, once true, beats the

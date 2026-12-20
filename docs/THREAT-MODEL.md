@@ -2,7 +2,7 @@
 
 What a security review of this codebase should try to break. Read by the `/rf-security` audit
 (`.claude/skills/rf-security/`), and by anyone adding a route, a tenant table, a plugin or an agent tool.
-The mechanisms are in `docs/CONCEPTS.md`, and the state of row-level security is in `docs/RLS.md`.
+`docs/CONCEPTS.md` says where each mechanism is written down, and the state of row-level security is in `docs/RLS.md`.
 
 In an app this file is the app's own: rewrite it for your product, your users and your deployment. The
 audit will not start without one.

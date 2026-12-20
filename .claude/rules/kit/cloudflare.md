@@ -9,6 +9,7 @@ paths:
   - packages/kit-core/src/jobs/internal/scheduled.ts
   - packages/kit-agents/src/runtime/internal/agent-run-body.ts
   - apps/web/src/plugins/worker-exports.ts
+  - packages/kit-tools/src/provision/**
 ---
 
 # Cloudflare Workers
