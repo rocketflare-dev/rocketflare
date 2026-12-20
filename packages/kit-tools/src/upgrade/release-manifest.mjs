@@ -96,8 +96,8 @@ export const GENERATED_FILES = Object.freeze([
   'docs/plugin-api.md',
 ])
 
-/** Folders a command generates whole, like `GENERATED_FILES`: the kit SDK's reference (`plugin-api-doc`). */
-export const GENERATED_DIRS = Object.freeze(['docs/kit-sdk/'])
+/** Folders a command generates whole, like `GENERATED_FILES`: the kit SDK's and test kit's references (`plugin-api-doc`). */
+export const GENERATED_DIRS = Object.freeze(['docs/kit-sdk/', 'docs/kit-testkit/'])
 
 /**
  * The generated files inside a kit package. They are in the release manifest like any package

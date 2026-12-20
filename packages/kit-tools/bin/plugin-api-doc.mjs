@@ -2,7 +2,8 @@
 /**
  * Generate the kit's plugin surface from the declared entries (D31): `packages/kit-tools/plugin-surface.json`,
  * `docs/plugin-api.md`, the human-readable page beside it, and the kit SDK's reference
- * (`docs/kit-sdk/<subpath>.md`, `../src/plugins/reference/sdk-reference.mjs`), which the page links to.
+ * (`docs/kit-sdk/<subpath>.md`) and test kit's (`docs/kit-testkit/<subpath>.md`),
+ * `../src/plugins/reference/sdk-reference.mjs`, which the page links to.
  *
  *     node packages/kit-tools/bin/plugin-api-doc.mjs            write every file
  *     node packages/kit-tools/bin/plugin-api-doc.mjs --check    exit 2 if any is out of date, write nothing
@@ -40,7 +41,12 @@ import {
   renderSurfaceJson,
   SURFACE_JSON,
 } from '../src/plugins/plugin-surface.mjs'
-import { SDK_REFERENCE_DIR, sdkReferenceOutputs } from '../src/plugins/reference/sdk-reference.mjs'
+import {
+  referenceOutputs as packageReferenceOutputs,
+  REFERENCE_PACKAGES,
+  SDK_REFERENCE_DIR,
+  TESTKIT_REFERENCE_DIR,
+} from '../src/plugins/reference/sdk-reference.mjs'
 import { isEntry } from '../src/repository/repo-paths.mjs'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -73,7 +79,7 @@ deprecated in a released ledger before it is removed) are the promise.
 
 - **What to import for a job** — "handle a request", "enqueue a job", "prove tenant isolation" —
   is the index in \`.claude/skills/rf-plugin/reference.md\` ("What you want to do").
-- **A member's signature**: for a \`@rocketflare/kit-sdk\` entry, its page under \`${SDK_REFERENCE_DIR}/\`
+- **A member's signature**: for a \`@rocketflare/kit-sdk\` or \`@rocketflare/kit-testkit\` entry, its page under \`${SDK_REFERENCE_DIR}/\` or \`${TESTKIT_REFERENCE_DIR}/\`
   (linked below: each export's signature and docblock, each interface's members); for any other
   entry, the entry's own file.
 - **Every member, by entry** is \`packages/kit-tools/plugin-surface.json\`.
@@ -81,12 +87,17 @@ deprecated in a released ledger before it is removed) are the promise.
 }
 
 function renderEntries(entries) {
-  const sdk = '@rocketflare/kit-sdk/'
-  const docs = path.posix.relative('docs', SDK_REFERENCE_DIR)
-  const cell = e =>
-    e.import.startsWith(sdk)
-      ? `[\`${e.import}\`](${docs}/${e.import.slice(sdk.length)}.md)`
-      : `\`${e.import}\``
+  // An entry of a package with a reference links to its page.
+  const referenced = [
+    ['@rocketflare/kit-sdk/', SDK_REFERENCE_DIR],
+    ['@rocketflare/kit-testkit/', TESTKIT_REFERENCE_DIR],
+  ]
+  const cell = e => {
+    const hit = referenced.find(([prefix]) => e.import.startsWith(prefix))
+    if (!hit) return `\`${e.import}\``
+    const docs = path.posix.relative('docs', hit[1])
+    return `[\`${e.import}\`](${docs}/${e.import.slice(hit[0].length)}.md)`
+  }
   const rows = entries.map(e => `| ${cell(e)} | \`${e.file}\` | ${e.role} |`)
   return `## The entries
 
@@ -162,22 +173,29 @@ export function surfaceOutputs(root = REPO_ROOT) {
   }
 }
 
-/** The kit SDK's reference pages, as `{ outputs: [[file, text]] }` with each file absolute. */
+/** The kit SDK's and test kit's reference pages, as `{ outputs: [[file, text]] }`, each file absolute. */
 export function referenceOutputs(root = REPO_ROOT) {
   return {
-    outputs: sdkReferenceOutputs(root).map(([file, text]) => [path.join(root, file), text]),
+    outputs: packageReferenceOutputs(root).map(([file, text]) => [path.join(root, file), text]),
   }
 }
 
-/** Pages under the reference folder that no subpath writes any more (a subpath removed). */
+/** Pages under a reference folder that no subpath writes any more (a subpath removed). */
 function orphanPages(outputs, root = REPO_ROOT) {
-  const dir = path.join(root, SDK_REFERENCE_DIR)
-  if (!existsSync(dir)) return []
   const written = new Set(outputs.map(([file]) => file))
-  return readdirSync(dir)
-    .filter(name => name.endsWith('.md'))
-    .map(name => path.join(dir, name))
-    .filter(file => !written.has(file))
+  const pagesUnder = dir =>
+    existsSync(dir)
+      ? readdirSync(dir, { withFileTypes: true }).flatMap(d =>
+          d.isDirectory()
+            ? pagesUnder(path.join(dir, d.name))
+            : d.name.endsWith('.md')
+              ? [path.join(dir, d.name)]
+              : []
+        )
+      : []
+  return REFERENCE_PACKAGES.flatMap(p => pagesUnder(path.join(root, p.outDir))).filter(
+    file => !written.has(file)
+  )
 }
 
 function main(argv) {

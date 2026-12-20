@@ -1,0 +1,251 @@
+# `@rocketflare/kit-testkit/integration`, part 2
+
+**Generated. Do not edit.** Written with `docs/plugin-api.md` by `node packages/kit-tools/bin/plugin-api-doc.mjs` from `packages/kit-testkit/src/integration.ts` and the files it re-exports. Signatures are the source's own text; an inferred type is not spelled out.
+
+`@testkit/integration` — the host's test harness, as a DECLARED entry.
+
+The contents are in [`@rocketflare/kit-testkit/integration`](integration.md).
+
+## scriptPlatformChat
+
+function. Declared in `packages/kit-platform-cloudflare/src/testing/internal/bindings.ts`.
+
+Script the PLATFORM chat model — the `AI` binding's stub — so a request resolves a real chat client through the real seam (`resolveChat` → `platformChat` → the Workers AI adapter) and no module needs `vi.mock`.
+
+```ts
+function scriptPlatformChat( env: { AI?: unknown }, script: PlatformChatTurn[] | ((call: PlatformChatCall, index: number) => PlatformChatTurn) ): PlatformChatCall[]
+```
+
+## SESSION_COOKIE_NAME
+
+const. Declared in `packages/kit-core/src/identity/sessions/cookies.ts`.
+
+The login cookie.
+
+```ts
+const SESSION_COOKIE_NAME = '__Host-session'
+```
+
+## sessionCookieHeader
+
+function. Declared in `packages/kit-testkit/src/fixtures/auth.ts`.
+
+`{ Cookie }` header for a token from `createTestSession`.
+
+```ts
+function sessionCookieHeader(token: string): Record<string, string>
+```
+
+## setupTestDatabase
+
+function. Declared in `packages/kit-testkit/src/fixtures/db.ts`.
+
+Shared pooled handle for fixtures/assertions (max 5 connections per fork).
+
+```ts
+function setupTestDatabase(): Database
+```
+
+## stubFetch
+
+function. Declared in `packages/kit-testkit/src/fixtures/ui.ts`.
+
+Stub `fetch` from a route table.
+
+```ts
+function stubFetch(routes: RouteTable = {})
+```
+
+## stubHealthFetch
+
+function. Declared in `packages/kit-testkit/src/fixtures/ui.ts`.
+
+Stub `fetch` so `/api/health` answers with the given app info; everything else 404s.
+
+```ts
+function stubHealthFetch(info: Record<string, unknown> = {})
+```
+
+## stubs
+
+function. Declared in `packages/kit-platform-cloudflare/src/testing/internal/bindings.ts`.
+
+Typed access to the in-memory stubs behind a `createTestEnv()` env.
+
+```ts
+function stubs(env: TestEnv)
+```
+
+## stubSessionFetch
+
+function. Declared in `packages/kit-testkit/src/fixtures/ui.ts`.
+
+Layer a `/auth/session` answer over whatever `fetch` the test already installed.
+
+```ts
+function stubSessionFetch(session: SessionResponse | null)
+```
+
+## TaskReport
+
+interface. Declared in `packages/kit-core/src/jobs/internal/scheduled.ts`.
+
+```ts
+interface TaskReport
+```
+
+- `cron: string`
+- `task: string`
+- `status: 'ok' | 'failed'`
+- `durationMs: number`
+- `error?: unknown`
+
+## tenantRoleKeys
+
+function. Declared in `packages/kit-testkit/src/fixtures/roles.ts`.
+
+The organisation's roles of the matrix in force, highest rank first, the platform's visiting role left out.
+
+```ts
+function tenantRoleKeys(): RegisteredRole[]
+```
+
+## testDatabaseUrl
+
+function. Declared in `packages/kit-testkit/src/fixtures/db.ts`.
+
+```ts
+function testDatabaseUrl(): string
+```
+
+## TestEnv
+
+type. Declared in `packages/kit-platform-cloudflare/src/testing/internal/bindings.ts`.
+
+Structurally `Cloudflare.Env` so it can be passed straight to `app.request`, `queue()` and `scheduled()`.
+
+```ts
+type TestEnv = RegisteredBindings & { DATABASE_URL: string [secret: string]: unknown }
+```
+
+Also:
+
+- `DATABASE_URL: string`
+- `[secret: string]: unknown`
+
+## testKitUi
+
+function. Declared in `packages/kit-testkit/src/kit-ui.ts`.
+
+```ts
+function testKitUi< const U extends readonly KitUiUnit[] = readonly [], const A extends AppQueryKeys = Record<never, never>, >(overrides: Partial<KitUiInput<U, A>> = {}): KitUi<U, MergedQueryKeys<A, U>>
+```
+
+## TestMcpConnection
+
+interface. Declared in `packages/kit-testkit/src/fixtures/mcp.ts`.
+
+```ts
+interface TestMcpConnection
+```
+
+- `grant: McpGrantRow`
+- `accessToken: string`
+- `refreshToken: string`
+- `path: string` — The path the grant is for.
+
+## TestSeed
+
+interface. Declared in `packages/kit-testkit/src/fixtures/auth.ts`.
+
+Plain, JSON-serialisable — vitest's `provide()` requires it.
+
+```ts
+interface TestSeed
+```
+
+- `user: { id: string; email: string; name: string }`
+- `tenant: { id: string; name: string; slug: string }`
+- `role: RegisteredRole` — `owner` membership of `user` in `tenant`.
+- `apiKey: string` — Plaintext API key for `tenant`, created by `user`.
+- `sessionToken: string` — Cookie value (raw session token) for `user`, selected tenant = `tenant`.
+
+## TestUploadFile
+
+interface. Declared in `packages/kit-testkit/src/internal/uploads.ts`.
+
+```ts
+interface TestUploadFile
+```
+
+- `bytes: BufferSource | string`
+- `name: string`
+- `type: string`
+
+## toolJson
+
+function. Declared in `packages/kit-testkit/src/fixtures/mcp.ts`.
+
+The text of a tool result with the untrusted-data notice line removed, parsed as JSON.
+
+```ts
+function toolJson<T = unknown>(result: unknown): T
+```
+
+## unauthorizedResponse
+
+const. Declared in `packages/kit-testkit/src/fixtures/ui.ts`.
+
+```ts
+const unauthorizedResponse = () => …
+```
+
+## uniqueId
+
+function. Declared in `packages/kit-testkit/src/fixtures/auth.ts`.
+
+Unique suffix for parallel-safe fixtures, and SLUG-SAFE.
+
+```ts
+function uniqueId(): string
+```
+
+## waitOnExecutionContext
+
+function. Declared in `packages/kit-platform-cloudflare/src/testing/internal/bindings.ts`.
+
+Await everything passed to `waitUntil`, including promises enqueued while draining.
+
+```ts
+async function waitOnExecutionContext(ctx: TestExecutionContext): Promise<void>
+```
+
+## withAppRoleMatrix
+
+function. Declared in `packages/kit-testkit/src/fixtures/roles.ts`.
+
+Run this plugin package's test file under the app's composed matrix instead of the kit's default.
+
+```ts
+function withAppRoleMatrix(): void
+```
+
+## withKitDefaultRoles
+
+function. Declared in `packages/kit-testkit/src/fixtures/roles.ts`.
+
+Run this file's tests under the kit's default cells (kitDefaultRoleMatrix).
+
+```ts
+function withKitDefaultRoles(): void
+```
+
+## withRoleMatrix
+
+function. Declared in `packages/kit-testkit/src/fixtures/roles.ts`.
+
+Run this file's tests under `matrix` (a value, or a function read when the file starts).
+
+```ts
+function withRoleMatrix(matrix: RoleMatrix<string> | (() => RoleMatrix<string>)): void
+```

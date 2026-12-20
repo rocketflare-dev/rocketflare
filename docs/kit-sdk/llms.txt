@@ -2,6 +2,7 @@
 
 Generated. Do not edit. A location is `<page>:<from>-<to>`: lines of `docs/kit-sdk/<page>.md`.
 Find a name, then read its lines: `grep -w <Name> docs/kit-sdk/llms.txt`, then `sed -n '<from>,<to>p' docs/kit-sdk/<page>.md`.
+The other references: `docs/kit-testkit/llms.txt` (`@rocketflare/kit-testkit`). Every package at once: `grep -w <Name> docs/kit-sdk/llms.txt docs/kit-testkit/llms.txt`.
 
 AccessScope access:11-24 interface
 ResourceGrantRow access:25-39 interface — One row of `grantsForResources`, before it is grouped by resource.

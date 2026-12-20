@@ -64,10 +64,10 @@ packages/kit-*/           the kit's code; each README.md says where a new thing 
   app
 
 <!-- BEGIN:kit-sdk-index -->
-`@rocketflare/kit-sdk`: the names units import and the guides name, by subpath (generated). Every export, with its lines: `grep -w <Name> docs/kit-sdk/llms.txt`
+The names units and their tests import and the guides name, by package and subpath (generated). Every export, with its lines: `grep -w <Name> docs/kit-sdk/llms.txt docs/kit-testkit/llms.txt`
 
 ```
-|root: docs/kit-sdk
+|root: docs/kit-sdk (@rocketflare/kit-sdk)
 |access:{sharedWithMyGroups}
 |agent-runs:{eventBinding,eventTrigger,settleAgentRun}
 |ai:{agentCtx,AgentCtx,AgentToolContext,defineTool,PluginAgent,Tool,toolCtx,ToolCtx}
@@ -95,6 +95,27 @@ packages/kit-*/           the kit's code; each README.md says where a new thing 
 |units:{extensions,lazyHandler}
 |upload-targets:{adaptPluginUploadTarget}
 |uploads:{PluginUploadTarget,recordStoredFile,storeUploadedFile}
+|root: docs/kit-testkit (@rocketflare/kit-testkit, @testkit)
+|conformance/routes/host:{once}
+|fixtures/agent-runs:{answerRun,continueRun,decideWithShapes,listReplayableRuns,liveReplayWarnings,readRun,replayRun,startRun}
+|fixtures/ai:{AiError,DecisionAnswers,DecisionRequest,FakeChatClient,FakeScript,scriptChatClient,scriptDecisions,sseResponse}
+|fixtures/auth:{createTestTenantWithUser,setTestFeature}
+|fixtures/bindings:{createExecutionContext,FakeWorkflowStepOptions,RecordingAi,TestEnv}
+|fixtures/composition:{composes}
+|fixtures/db:{safetyCheck}
+|fixtures/entry-points:{testHost}
+|fixtures/fixture-agents:{fixtureServer,fixtureShared}
+|fixtures/knowledge-facts:{searchOrganisation}
+|fixtures/platform:{testPlatform}
+|fixtures/server-plugins:{withServerPlugins}
+|fixtures/sse:{aguiRun,hangingSseResponse,sseResponse}
+|fixtures/test-app:{loadTestApp,needTestKitUi,preloadTestApp,provideTestApp,testAppKitUi}
+|fixtures/theme:{stripComments}
+|fixtures/ui:{createTestQueryClient,FetchLike,notFoundResponse,ProviderOptions,sessionPermissions,stubSessionFetch}
+|integration:{aguiFrames,aguiTypes,bearerHeader,callMcpTool,createFakeWorkflowStep,createTestApiKey,createTestEnv,createTestSession,createTestTenant,createTestUser,deliverEvents,directUpload,errorResponse,IDS,json,linkUserToTenant,makeSession,makeTenant,makeUser,paged,renderWithProviders,request,requestBody,roleThatCan,roleThatCannot,roleWhere,RouteTable,runAgent,runCron,scriptPlatformChat,sessionCookieHeader,setupTestDatabase,stubFetch,stubs,testKitUi,uniqueId,waitOnExecutionContext,withAppRoleMatrix,withKitDefaultRoles,withRoleMatrix}
+|setup/latency:{BASE_ASYNC_UTIL_TIMEOUT_MS,latencyFactor,scanTimeout}
+|setup/network-guard:{installNetworkGuard,OutboundNetworkError}
+|unit:{buildAgentTools,expectOwnContributions,makeAgentToolContext,makeCronCtx,makeJobCtx,makeRequestCtx,makeToolCtx,testContracts}
 ```
 <!-- END:kit-sdk-index -->
 

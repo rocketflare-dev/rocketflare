@@ -42,7 +42,12 @@ import { loadTestApp, needTestApp, testApp } from './test-app'
 
 needTestApp()
 
-/** The app's `kit`, as far as an entry point reads it, over a test env's fakes. */
+/**
+ * The host for an app's test, where code under test takes one (`createAgentRunWorkflow(testHost)`)
+ * or reads the app's units, contracts, config, platform or database; never import `kit` from
+ * `@/kit` in a unit's test, which the unit-boundary check refuses. Each member reads the app's own
+ * `kit` (handed in through `./test-app.ts`) on every access, over a test env's fakes.
+ */
 export const testHost: CoreHost & EnvHost<TestEnv> = {
   // Read from the app on every access, as `kit.units` joins its barrels on every read.
   units: liveList(() => testApp().kit.units),
