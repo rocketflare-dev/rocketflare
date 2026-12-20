@@ -91,5 +91,18 @@ describe('the kit’s example recipes', () => {
     expect(plan.features).toEqual([])
     expect(plan.kept.map(k => k.id).sort()).toEqual(['demo-seed', 'threat-model'])
     expect(plan.tables).toEqual(['example_leads', 'example_leave_requests', 'example_notes'])
+    expect(plan.flags).toEqual(['example-hr', 'example-sales'])
+  })
+
+  it('list the feature flags each example domain registers, so the removal deletes their rows', async () => {
+    const shared = {
+      'example-hr': (await import('@rocketflare/shared/example-hr/index')).exampleHrShared,
+      'example-sales': (await import('@rocketflare/shared/example-sales/index')).exampleSalesShared,
+    }
+    for (const [id, unit] of Object.entries(shared)) {
+      expect(surfaces.find(s => s.id === id)?.remove?.flags, id).toEqual(
+        Object.keys(unit.features).sort()
+      )
+    }
   })
 })

@@ -342,7 +342,8 @@ per-organisation kill switch (§1).
 
 **Known gaps:** gated code still ships in the UI bundle (the server is the protection); no per-user forcing or
 scheduling; a platform change reaches open tabs on their next session fetch; a flag cannot gate a surface shown before
-a tenant is chosen.
+a tenant is chosen; a key that leaves the registry keeps its rows, inert: `pnpm examples remove` writes a migration
+deleting a removed example's (its recipe's `remove.flags`), `pnpm plugin remove` deletes none.
 
 ## 16. Plugins
 

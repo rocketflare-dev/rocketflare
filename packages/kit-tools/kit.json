@@ -370,7 +370,8 @@
             "in": "SHARED_DOMAINS"
           }
         ],
-        "run": ["node packages/kit-tools/bin/unit-doors.mjs"]
+        "run": ["node packages/kit-tools/bin/unit-doors.mjs"],
+        "flags": ["example-hr"]
       }
     },
     {
@@ -438,7 +439,8 @@
             "in": "APP_COMMANDS"
           }
         ],
-        "run": ["node packages/kit-tools/bin/unit-doors.mjs"]
+        "run": ["node packages/kit-tools/bin/unit-doors.mjs"],
+        "flags": ["example-sales"]
       }
     },
     {

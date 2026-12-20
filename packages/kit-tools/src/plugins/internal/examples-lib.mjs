@@ -21,6 +21,12 @@
  * Its tables live in a kit package rather than in its `paths`, so its recipe lists them
  * (`remove.tables`) for the migration step.
  *
+ * **Feature flags.** A surface that registers feature flags lists their keys (`remove.flags`). Code
+ * alone cannot forget them: a seed or an admin wrote `feature_flags` and `tenant_feature_overrides`
+ * rows for them, in every database the app runs on. So `--apply` writes a data migration
+ * (`writeFlagMigration`, `<n>_<migration name>-flags.sql`) that deletes those rows, and it reaches
+ * every environment the way any migration does (`pnpm db:migrate`, the deploy's `db:migrate:ci`).
+ *
  * **The edit vocabulary.** Each edit names one `file` and exactly one of:
  *
  *   - `lines: [text…]` — remove every line whose trimmed text equals one of them;
@@ -53,6 +59,7 @@
  * behaviour suite (`packages/kit-tools/tests/config/examples-lib.test.ts`) drives it over fixture trees.
  * `examples-lib.d.mts` beside this file is the hand-written type surface (no `allowJs`).
  */
+import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
@@ -128,7 +135,7 @@ export function recipeProblems(surface) {
   if (!remove || typeof remove !== 'object' || Array.isArray(remove))
     return [`${at} is not an object`]
   const problems = []
-  const known = new Set(['keep', 'edits', 'run', 'steps', 'tables'])
+  const known = new Set(['keep', 'edits', 'run', 'steps', 'tables', 'flags'])
   for (const k of Object.keys(remove)) if (!known.has(k)) problems.push(`${at}.${k} is not a key`)
   if ('keep' in remove) {
     if (typeof remove.keep !== 'string' || remove.keep.trim() === '')
@@ -136,12 +143,16 @@ export function recipeProblems(surface) {
     if ('edits' in remove || 'run' in remove)
       problems.push(`${at}: a kept surface has no edits or commands`)
   }
-  for (const k of ['run', 'steps', 'tables']) {
+  for (const k of ['run', 'steps', 'tables', 'flags']) {
     if (k in remove && !isStringList(remove[k])) problems.push(`${at}.${k} must be strings`)
   }
   for (const table of Array.isArray(remove.tables) ? remove.tables : []) {
     if (typeof table === 'string' && !/^[a-z][a-z0-9_]*$/.test(table))
       problems.push(`${at}.tables: '${table}' is not a table name`)
+  }
+  for (const flag of Array.isArray(remove.flags) ? remove.flags : []) {
+    if (typeof flag === 'string' && !FLAG_KEY.test(flag))
+      problems.push(`${at}.flags: '${flag}' is not a feature flag key`)
   }
   for (const command of remove.run ?? []) {
     if (
@@ -160,6 +171,9 @@ export function recipeProblems(surface) {
   }
   return problems
 }
+
+/** A feature flag key as a recipe may name it: also what keeps the migration's SQL literal safe. */
+const FLAG_KEY = /^[a-z0-9][a-z0-9_.-]*$/
 
 const isStringList = v => Array.isArray(v) && v.every(s => typeof s === 'string' && s !== '')
 
@@ -817,6 +831,7 @@ export function planRemoval(root, manifest, request) {
   ].sort()
   const run = [...new Set(owned.flatMap(s => s.remove?.run ?? []))]
   const steps = [...new Set(owned.flatMap(s => s.remove?.steps ?? []))]
+  const flags = [...new Set(owned.flatMap(s => s.remove?.flags ?? []))].sort()
   return {
     ids: wanted,
     features: surfaces.filter(removableFeature).map(s => s.id),
@@ -827,6 +842,7 @@ export function planRemoval(root, manifest, request) {
     deletes,
     writes,
     tables,
+    flags,
     run,
     steps,
   }
@@ -871,6 +887,70 @@ export const MIGRATION_NAME = 'remove-examples'
 /** The migration name for a plan: a feature's removal names the feature. */
 export const migrationName = plan =>
   plan.features?.length ? `remove-${plan.features.join('-')}` : MIGRATION_NAME
+
+/** The name of the data migration that deletes a plan's feature flags. */
+export const flagMigrationName = plan => `${migrationName(plan)}-flags`
+
+/** Where the app's migrations are (drizzle.config.ts `out`). */
+export const MIGRATIONS_DIR = 'apps/web/migrations'
+
+/**
+ * The SQL that deletes `flags` from the database: every organisation's override, then the flag's
+ * platform row (the overrides cascade from it too; deleting them first does not lean on that).
+ */
+export function flagCleanupSql(flags) {
+  for (const f of flags) if (!FLAG_KEY.test(f)) throw new Error(`'${f}' is not a feature flag key`)
+  const list = flags.map(f => `'${f}'`).join(', ')
+  return [
+    `-- The feature flags of what \`pnpm examples remove\` took out (${flags.join(', ')}): the code no`,
+    "-- longer registers them, so their rows go too, every organisation's overrides with them.",
+    `DELETE FROM "tenant_feature_overrides" WHERE "flag_key" IN (${list});--> statement-breakpoint`,
+    `DELETE FROM "feature_flags" WHERE "key" IN (${list});`,
+    '',
+  ].join('\n')
+}
+
+/**
+ * Write the plan's flag cleanup as the next migration under `MIGRATIONS_DIR`, as
+ * `drizzle-kit generate --custom` writes one: the SQL file, its journal entry, and a snapshot that
+ * copies the previous one (the schema is unchanged, so the next `db:generate` still diffs from it
+ * and writes the DROP TABLEs). Answers the file written, or null: no flags, no migrations folder,
+ * or a migration of that name already there (a removal finished by a second run).
+ */
+export function writeFlagMigration(root, plan, { now = Date.now(), uuid = randomUUID } = {}) {
+  if (!plan.flags?.length) return null
+  const dir = path.join(root, MIGRATIONS_DIR)
+  const journalFile = path.join(dir, 'meta', '_journal.json')
+  if (!fs.existsSync(journalFile)) return null
+  const journal = JSON.parse(fs.readFileSync(journalFile, 'utf8'))
+  const name = flagMigrationName(plan)
+  if (journal.entries.some(e => e.tag.replace(/^\d+_/, '') === name)) return null
+  const last = journal.entries.at(-1)
+  const idx = last ? last.idx + 1 : 0
+  const tag = `${String(idx).padStart(4, '0')}_${name}`
+  const prevFile = last && path.join(dir, 'meta', `${last.tag.split('_')[0]}_snapshot.json`)
+  if (!prevFile || !fs.existsSync(prevFile)) {
+    throw new Error(
+      `no snapshot for ${last?.tag ?? 'an empty journal'}: run pnpm db:generate --custom --name ${name} and paste in:\n${flagCleanupSql(plan.flags)}`
+    )
+  }
+  const { id: prevId, prevId: _ignored, ...rest } = JSON.parse(fs.readFileSync(prevFile, 'utf8'))
+  const snapshot = { id: uuid(), prevId, ...rest }
+  fs.writeFileSync(path.join(dir, `${tag}.sql`), flagCleanupSql(plan.flags))
+  fs.writeFileSync(
+    path.join(dir, 'meta', `${tag.split('_')[0]}_snapshot.json`),
+    JSON.stringify(snapshot, null, 2)
+  )
+  journal.entries.push({
+    idx,
+    version: last?.version ?? journal.version,
+    when: now,
+    tag,
+    breakpoints: true,
+  })
+  fs.writeFileSync(journalFile, JSON.stringify(journal, null, 2))
+  return `${MIGRATIONS_DIR}/${tag}.sql`
+}
 
 /** The plan as the person reads it. `applied` = after `--apply` (the follow-ups only). */
 export function renderPlan(root, plan, { applied = false, verbose = false } = {}) {
@@ -931,14 +1011,23 @@ export function renderPlan(root, plan, { applied = false, verbose = false } = {}
       for (const c of plan.run) out.push(`  ${c}`)
       out.push('')
     }
+    if (plan.flags?.length) {
+      out.push(
+        'Then writes a migration (the rows a seed or an admin set, in every database it runs on)',
+        `  ${MIGRATIONS_DIR}/<next>_${flagMigrationName(plan)}.sql — deletes the feature flags ${plan.flags.join(', ')} and every organisation's override of them`,
+        ''
+      )
+    }
   }
   out.push('Then, by hand')
   let n = 1
   if (plan.tables.length) {
     out.push(
       `  ${n++}. pnpm db:generate --name ${migrationName(plan)}   # read the SQL: DROP TABLE ${plan.tables.join(', ')}`,
-      `  ${n++}. pnpm db:migrate`
+      `  ${n++}. pnpm db:migrate${plan.flags?.length ? `   # also deletes the flags ${plan.flags.join(', ')}` : ''}`
     )
+  } else if (plan.flags?.length) {
+    out.push(`  ${n++}. pnpm db:migrate   # deletes the flags ${plan.flags.join(', ')}`)
   }
   for (const s of plan.steps) out.push(`  ${n++}. ${s}`)
   out.push(`  ${n++}. pnpm gate`)
