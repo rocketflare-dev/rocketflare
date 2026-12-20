@@ -87,7 +87,7 @@
     "kit-tools/./design/ui-build-report#UI_BUILD_REPORT": { "kind": "const", "tier": "public", "hash": "f174e44e1ec3", "refs": [] },
     "kit-tools/./design/ui-build-report#UiBudget": { "kind": "interface", "tier": "public", "hash": "5ee0ae1dd58a", "refs": [] },
     "kit-tools/./design/ui-build-report#UiViewBudget": { "kind": "interface", "tier": "public", "hash": "18132abf422d", "refs": ["UiBudget"] },
-    "kit-tools/./design/ui-build-report#uiBuildReport": { "kind": "function", "tier": "public", "hash": "03542847a6e9", "refs": ["UiBudget","UiViewBudget"] },
+    "kit-tools/./design/ui-build-report#uiBuildReport": { "kind": "function", "tier": "public", "hash": "a4d7251663a1", "refs": ["UiBudget","UiViewBudget"] },
     "kit-tools/./dev/agent-replay#runAgentReplay": { "kind": "function", "tier": "public", "hash": "04231387cc90", "refs": ["AgentDirectory","AnyAgentDefinition","AppConfig","CoreUnit","Database","KitContracts","Platform","RegisteredBindings"] },
     "kit-tools/./dev/job-payloads#CONTENT_FIELD_NAMES": { "kind": "const", "tier": "public", "hash": "c718ac2472c0", "refs": [] },
     "kit-tools/./dev/job-payloads#ID_STRING_MAX": { "kind": "const", "tier": "public", "hash": "3f79b230a449", "refs": [] },

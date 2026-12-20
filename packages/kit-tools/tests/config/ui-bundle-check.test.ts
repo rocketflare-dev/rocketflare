@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { checkUiBundle, measureUiBundle, runUiBundleCheck } from '../../bin/check-ui-bundle.mjs'
+import { UI_BUILD_REPORT, uiBuildReport } from '../../src/design/ui-build-report.mjs'
 
 const made: string[] = []
 afterEach(() => {
@@ -36,6 +37,8 @@ interface Report {
   modules?: Record<string, { importers?: string[]; imports?: string[]; dynamicImports?: string[] }>
   /** The theme names the build read (`uiBuildReport`); `null`, none found. */
   themes?: string[] | null
+  /** The app's never-at-start libraries (`uiBuildReport({ eagerForbidden })`). */
+  eagerForbidden?: string[]
 }
 
 const LIBERAL = { startUp: { files: 100, jsGzipBytes: 10_000_000 }, views: {} }
@@ -94,6 +97,7 @@ function build(entry: string, chunks: Record<string, string>, report: Report | n
     })),
     modules: report.modules ?? {},
     ...(report.themes !== undefined && { themes: report.themes }),
+    ...(report.eagerForbidden !== undefined && { eagerForbidden: report.eagerForbidden }),
   }
   writeFileSync(path.join(root, 'ui-build.json'), JSON.stringify(full))
   return dist
@@ -139,6 +143,83 @@ describe('check-ui-bundle: the eager entry chunk', () => {
     expect(warnings).toEqual(['the eager entry chunk carries recharts'])
   })
 
+  it('finds a forbidden library in a preloaded vendor chunk, by name or by module id', () => {
+    // `vite.config.ts` groups every start-up node_modules module into `vendor`: a static import
+    // of a forbidden library lands there, not in the entry.
+    const named = build('index-Entry1.js', {
+      'index-Entry1.js': 'shell',
+      'vendor-Ab12.js': 'react, recharts, react-markdown',
+    })
+    expect(checkUiBundle(named)).toEqual([
+      'the start-up chunk vendor-Ab12.js carries recharts',
+      'the start-up chunk vendor-Ab12.js carries react-markdown',
+    ])
+    const byId = build(
+      'index-Entry1.js',
+      { 'index-Entry1.js': 'shell' },
+      {
+        chunks: [
+          { file: 'assets/index-Entry1.js', isEntry: true, imports: ['assets/vendor-Ab12.js'] },
+          {
+            file: 'assets/vendor-Ab12.js',
+            modules: [
+              { id: 'node_modules/.pnpm/drizzle-cube@1/node_modules/drizzle-cube/x.js', size: 9 },
+            ],
+          },
+        ],
+      }
+    )
+    expect(checkUiBundle(byId)).toEqual(['the start-up chunk vendor-Ab12.js carries drizzle-cube'])
+    // A lazy chunk may carry it.
+    const lazy = build('index-Entry1.js', {
+      'index-Entry1.js': 'shell',
+      'Charts-Lazy4.js': 'recharts',
+    })
+    expect(checkUiBundle(lazy)).toEqual([])
+  })
+
+  it('adds the app’s own libraries (eagerForbidden), warning in an app as the kit’s do', () => {
+    const files = {
+      'index-Entry1.js': 'shell',
+      'vendor-Ab12.js': 'react',
+      'Sign-Lazy5.js': 'lazy @noble/curves',
+    }
+    const chunks = (vendorLib: string): FixtureChunk[] => [
+      { file: 'assets/index-Entry1.js', isEntry: true, imports: ['assets/vendor-Ab12.js'] },
+      {
+        file: 'assets/vendor-Ab12.js',
+        modules: [{ id: `node_modules/.pnpm/x@1/node_modules/${vendorLib}/index.js`, size: 5 }],
+      },
+      {
+        file: 'assets/Sign-Lazy5.js',
+        isDynamicEntry: true,
+        modules: [{ id: 'node_modules/.pnpm/y@1/node_modules/@noble/curves/ed.js', size: 5 }],
+      },
+    ]
+    const eagerForbidden = ['@noble/curves', '@passwordless-id/webauthn']
+    const atStart = build('index-Entry1.js', files, {
+      chunks: chunks('@passwordless-id/webauthn'),
+      eagerForbidden,
+    })
+    expect(checkUiBundle(atStart)).toEqual([
+      'the start-up chunk vendor-Ab12.js carries @passwordless-id/webauthn',
+    ])
+    const warnings: string[] = []
+    expect(checkUiBundle(atStart, { budget: 'warn', warnings })).toEqual([])
+    expect(warnings).toEqual([
+      'the start-up chunk vendor-Ab12.js carries @passwordless-id/webauthn',
+    ])
+    // Lazily loaded, it holds; without the app's list, nothing is said of it.
+    expect(
+      checkUiBundle(build('index-Entry1.js', files, { chunks: chunks('react'), eagerForbidden }))
+    ).toEqual([])
+    expect(
+      checkUiBundle(
+        build('index-Entry1.js', files, { chunks: chunks('@passwordless-id/webauthn') })
+      )
+    ).toEqual([])
+  })
+
   it('fails on a missing entry or a stale report even in an app', () => {
     const dist = build('index-Entry1.js', { 'index-Entry1.js': 'shell' })
     writeFileSync(path.join(dist, 'index.html'), '<!doctype html><html></html>')
@@ -153,6 +234,23 @@ describe('check-ui-bundle: the eager entry chunk', () => {
     expect(checkUiBundle(stale, { budget: 'warn', warnings: [] })).toEqual([
       expect.stringMatching(/is not the report of this build/),
     ])
+  })
+})
+
+describe('uiBuildReport: the app’s never-at-start libraries', () => {
+  it('carries eagerForbidden into the report, and refuses anything but package names', async () => {
+    const webDir = mkdtempSync(path.join(tmpdir(), 'ui-report-'))
+    made.push(webDir)
+    const plugin = uiBuildReport({ webDir, eagerForbidden: ['@noble/curves', '@noble/curves'] })
+    const generate = plugin.generateBundle as unknown as (
+      this: unknown,
+      options: unknown,
+      bundle: Record<string, unknown>
+    ) => Promise<void>
+    await generate.call({ getModuleIds: () => [], getModuleInfo: () => null }, {}, {})
+    const report = JSON.parse(readFileSync(path.join(webDir, UI_BUILD_REPORT), 'utf8'))
+    expect(report.eagerForbidden).toEqual(['@noble/curves'])
+    expect(() => uiBuildReport({ webDir, eagerForbidden: [''] })).toThrow(/eagerForbidden/)
   })
 })
 

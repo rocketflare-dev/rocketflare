@@ -325,7 +325,8 @@ kit-ui's `streams/internal/websocketStore.ts` (written by `streams/internal/webs
   that loads (look at what reached start-up, then trim it or raise the ceiling with the reason in
   the commit), and so is a view naming a module the build no longer contains (point it at the page
   or drop it). Chunk discipline warns in an app: a heavy library (`recharts`, `drizzle-cube`,
-  `react-markdown`) in the entry chunk, the run workspace not its own chunk, a start-up module only
+  `react-markdown`, and the app's own, `uiBuildReport({ eagerForbidden })`) in any file of the
+  start-up set (the entry or the `vendor` chunk), the run workspace not its own chunk, a start-up module only
   a lazy import reaches, a plugin's module in the entry chunk, and (at the source,
   `packages/kit-testkit/checks/config/ui-bundle.test.ts`) a markdown renderer imported by `components/shared`. In the kit
   repository each of these fails (`tests/kit-only/ui-bundle-discipline.test.ts` for the

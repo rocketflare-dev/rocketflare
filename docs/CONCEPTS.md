@@ -1786,7 +1786,8 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
 - **The start-up ceilings** (`uiBuildReport({ startUp, views })` in `vite.config.ts`) are a
   tripwire for an accident, a whole library landing in start-up, and only warn; the kit's are
   500 000 gzip bytes for start-up and 65 000 for Home's lazy sections. What holds the bundle's
-  shape is the structural checks in `check-ui-bundle.mjs` (heavy libraries out of the entry, one
+  shape is the structural checks in `check-ui-bundle.mjs` (heavy libraries out of every start-up
+  file, the kit's list and the app's `uiBuildReport({ eagerForbidden })`; one
   copy of each shared library, chunk discipline).
 - **Guards**: one `RequireGuard` primitive; nav items use the same guard as their page. A guard
   list is AND, `{ any: [...] }` is OR; `RequireGuard`'s `fallback` replaces the redirect for a

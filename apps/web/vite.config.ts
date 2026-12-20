@@ -81,8 +81,9 @@ export default defineConfig(({ command }) => ({
     uiBuildReport({
       webDir,
       // The ceilings are a tripwire for an accident (a whole library landing in start-up) and only
-      // warn; the structural checks (heavy libraries out of the entry, one copy, chunk discipline)
-      // are what hold the bundle's shape.
+      // warn; the structural checks (heavy libraries out of the start-up set, one copy, chunk
+      // discipline) are what hold the bundle's shape. Add the app's own heavy libraries, which no
+      // start-up file may carry, with `eagerForbidden`.
       startUp: { files: 5, jsGzipBytes: 500_000 },
       views: { home: { modules: ['src/ui/pages/home-sections.ts'], jsGzipBytes: 65_000 } },
     }),
