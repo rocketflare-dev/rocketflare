@@ -17,11 +17,13 @@ import { RoleBadge } from '@rocketflare/kit-ui/components/permissions/RoleBadge'
 import { EmptyState, FieldError, fieldErrorFor } from '@rocketflare/kit-ui/components/shared'
 import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
 import { useCreateTenant } from '@rocketflare/kit-ui/hooks/useTenant'
+import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import { useState } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router'
 
 export default function SelectTenant() {
   const navigate = useNavigate()
+  const words = useOrgWords()
   const [searchParams] = useSearchParams()
   const {
     user,
@@ -66,7 +68,7 @@ export default function SelectTenant() {
         <CreateOrgForm onCancel={tenants.length > 0 ? () => setCreating(false) : undefined} />
       ) : (
         <>
-          <h1 className="text-lg font-semibold mb-1">Choose an organisation</h1>
+          <h1 className="text-lg font-semibold mb-1">Choose {words.anOrganisation}</h1>
           <p className="text-sm text-secondary mb-5">Pick where to continue.</p>
           {suspendedTenant && (
             <SuspendedNotice
@@ -78,7 +80,7 @@ export default function SelectTenant() {
           {tenants.length === 0 ? (
             <EmptyState
               icon={BuildingOffice2Icon}
-              message="You don't belong to an organisation yet"
+              message={`You don't belong to ${words.anOrganisation} yet`}
               description={
                 canCreateTenant
                   ? 'Create one to get started.'
@@ -126,7 +128,7 @@ export default function SelectTenant() {
               onClick={() => setCreating(true)}
             >
               <PlusIcon className="w-4 h-4" />
-              Create organisation
+              Create {words.organisation}
             </button>
           )}
         </>
@@ -137,12 +139,13 @@ export default function SelectTenant() {
 
 /** The session's organisation was suspended: say so, and where to go instead. */
 function SuspendedNotice({ name, hasOthers }: { name: string; hasOthers: boolean }) {
+  const words = useOrgWords()
   return (
     <div role="alert" className="alert alert-warning text-sm mb-5">
       <span>
         <span className="font-medium">{name}</span> is suspended, so its work is unavailable until a
         platform administrator restores it.
-        {hasOthers && ' Choose another organisation to continue.'}
+        {hasOthers && ` Choose another ${words.organisation} to continue.`}
       </span>
     </div>
   )
@@ -150,6 +153,7 @@ function SuspendedNotice({ name, hasOthers }: { name: string; hasOthers: boolean
 
 function CreateOrgForm({ onCancel }: { onCancel?: () => void }) {
   const create = useCreateTenant()
+  const words = useOrgWords()
   const [name, setName] = useState('')
   const [slug, setSlug] = useState('')
   const [slugTouched, setSlugTouched] = useState(false)
@@ -172,7 +176,7 @@ function CreateOrgForm({ onCancel }: { onCancel?: () => void }) {
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
       <div>
-        <h1 className="text-lg font-semibold mb-1">Create an organisation</h1>
+        <h1 className="text-lg font-semibold mb-1">Create {words.anOrganisation}</h1>
         <p className="text-sm text-secondary">You'll be its owner and can invite others.</p>
       </div>
       <div>

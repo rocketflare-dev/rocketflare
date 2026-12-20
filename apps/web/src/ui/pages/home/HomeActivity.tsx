@@ -15,12 +15,13 @@ import { activityGroupSentenceIn, groupActivity } from '@rocketflare/kit-ui/disp
 import { timeAgoShort } from '@rocketflare/kit-ui/display/format'
 import { useArrivals } from '@rocketflare/kit-ui/hooks/useArrivals'
 import { useHomeSummary } from '@rocketflare/kit-ui/hooks/useHome'
-import { useContracts } from '@rocketflare/kit-ui/kit-ui'
+import { useContracts, useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import { Link } from 'react-router'
 
 export function HomeActivity() {
   const { data, isLoading } = useHomeSummary()
   const { roles } = useContracts()
+  const words = useOrgWords()
   const items = data?.activity ?? []
   // "Marcus started 4 conversations" rather than the same line four times.
   const groups = groupActivity(items)
@@ -50,7 +51,9 @@ export function HomeActivity() {
               data-arrived={arrived.has(event.id) || undefined}
               className={`flex items-baseline justify-between gap-3 py-1.5 ${arrived.has(event.id) ? 'activity-arrive' : ''}`}
             >
-              <span className="min-w-0">{activityGroupSentenceIn({ event, count }, roles)}</span>
+              <span className="min-w-0">
+                {activityGroupSentenceIn({ event, count }, roles, words)}
+              </span>
               <time
                 dateTime={event.createdAt.toISOString()}
                 title={event.createdAt.toLocaleString()}

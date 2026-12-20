@@ -26,6 +26,7 @@ import {
   useUpdateTenant,
   useUpdateTenantSettings,
 } from '@rocketflare/kit-ui/hooks/useTenant'
+import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import { useState } from 'react'
 
 type Issues = { path: PropertyKey[]; message: string }[] | undefined
@@ -43,6 +44,7 @@ export default function General() {
 function OrganisationPanel() {
   const { tenancyMode } = useAuth()
   const { canEditSlug } = useMemberAccess()
+  const words = useOrgWords()
   const { data: tenant, isLoading } = useTenant()
   const update = useUpdateTenant()
   const [name, setName] = useDraft(tenant, t => t.name, '')
@@ -70,7 +72,7 @@ function OrganisationPanel() {
 
   return (
     <SectionPanel
-      title={tenancyMode === 'single' ? 'Workspace' : 'Organisation'}
+      title={tenancyMode === 'single' ? 'Workspace' : words.Organisation}
       description="What members see in the header and the switcher."
     >
       <form onSubmit={submit} noValidate>
@@ -112,6 +114,7 @@ function OrganisationPanel() {
 function PreferencesPanel() {
   const { data: settings, isLoading } = useTenantSettings()
   const update = useUpdateTenantSettings()
+  const words = useOrgWords()
   const [timezone, setTimezone] = useDraft(settings, s => s.timezone, '')
   const [issues, setIssues] = useState<Issues>()
 
@@ -129,7 +132,10 @@ function PreferencesPanel() {
   }
 
   return (
-    <SectionPanel title="Preferences" description="Defaults for everyone in this organisation.">
+    <SectionPanel
+      title="Preferences"
+      description={`Defaults for everyone in this ${words.organisation}.`}
+    >
       <form onSubmit={saveTimezone} noValidate>
         <SettingInput
           id="tenant-timezone"
@@ -152,7 +158,7 @@ function PreferencesPanel() {
       <SettingToggle
         id="tenant-notifications"
         label="In-app notifications"
-        description="Turn off to silence every notification for this organisation."
+        description={`Turn off to silence every notification for this ${words.organisation}.`}
         checked={settings.notificationsEnabled}
         disabled={update.isPending}
         onChange={notificationsEnabled => update.mutate({ notificationsEnabled })}
@@ -166,6 +172,7 @@ function DangerZone() {
   const { tenant } = useAuth()
   const { canDeleteTenant } = useMemberAccess()
   const remove = useDeleteTenant()
+  const words = useOrgWords()
   const [open, setOpen] = useState(false)
   const [confirm, setConfirm] = useState('')
 
@@ -184,13 +191,13 @@ function DangerZone() {
           className="btn btn-error btn-sm btn-outline"
           onClick={() => setOpen(true)}
         >
-          Delete organisation
+          Delete {words.organisation}
         </button>
       </div>
       <Modal
         open={open}
         onClose={() => setOpen(false)}
-        title="Delete this organisation?"
+        title={`Delete this ${words.organisation}?`}
         actions={
           <>
             <button

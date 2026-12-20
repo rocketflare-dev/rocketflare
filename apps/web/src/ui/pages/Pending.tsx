@@ -14,12 +14,14 @@ import {
 import { FieldError, fieldErrorFor } from '@rocketflare/kit-ui/components/shared'
 import { useCreateAccessRequest } from '@rocketflare/kit-ui/hooks/useAccessRequests'
 import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
+import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import { useState } from 'react'
 import { Navigate } from 'react-router'
 
 export default function Pending() {
   const { user, tenant, tenants, session, logout, isGlobalAdmin } = useAuth()
   const request = useCreateAccessRequest()
+  const words = useOrgWords()
   const [message, setMessage] = useState('')
   const [fieldError, setFieldError] = useState<string | undefined>()
   const [showNote, setShowNote] = useState(false)
@@ -74,8 +76,8 @@ export default function Pending() {
             <>
               <h1 className="text-lg font-semibold mb-1">Your request is with us</h1>
               <p className="text-sm text-secondary">
-                You're signed in, but not part of an organisation yet. An administrator will review
-                your request — you'll get an email as soon as you're in.
+                You're signed in, but not part of {words.anOrganisation} yet. An administrator will
+                review your request — you'll get an email as soon as you're in.
               </p>
             </>
           ) : (
@@ -83,7 +85,7 @@ export default function Pending() {
               <h1 className="text-lg font-semibold mb-1">Request access</h1>
               <p className="text-sm text-secondary">
                 This app is approval-only. Tell an administrator who you are and they'll add you to
-                the right organisation.
+                the right {words.organisation}.
               </p>
             </>
           )}

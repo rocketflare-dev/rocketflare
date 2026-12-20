@@ -41,6 +41,7 @@ import {
 } from '@rocketflare/kit-ui/hooks/useMembers'
 import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
 import { useRoleLabel } from '@rocketflare/kit-ui/hooks/useRoleLabel'
+import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import { useState } from 'react'
 import { InviteModal } from './InviteModal'
 import { MemberGroupsModal } from './MemberGroupsModal'
@@ -66,6 +67,7 @@ function MembersPanel({ onInvite }: { onInvite?: () => void }) {
   const updateRole = useUpdateMemberRole()
   const removeMember = useRemoveMember()
   const roleLabel = useRoleLabel()
+  const words = useOrgWords()
   const [removing, setRemoving] = useState<Member | null>(null)
   const [editingGroups, setEditingGroups] = useState<Member | null>(null)
 
@@ -244,7 +246,7 @@ function MembersPanel({ onInvite }: { onInvite?: () => void }) {
       <ConfirmModal
         isOpen={removing !== null}
         title="Remove member"
-        message={`Remove ${removing?.name ?? ''} from ${tenant?.name ?? 'this organisation'}? They lose access immediately.`}
+        message={`Remove ${removing?.name ?? ''} from ${tenant?.name ?? `this ${words.organisation}`}? They lose access immediately.`}
         confirmText="Remove"
         confirmButtonClass="btn-error"
         isLoading={removeMember.isPending}

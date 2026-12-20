@@ -19,8 +19,10 @@ import {
   SkeletonRows,
   showToast,
 } from '@rocketflare/kit-ui/components/shared'
+import type { OrgWords } from '@rocketflare/kit-ui/display/words'
 import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
 import { useFeatureFlags, useUpdateFeatureFlag } from '@rocketflare/kit-ui/hooks/useFeatureFlags'
+import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import type {
   FeatureFlag,
   FeatureFlagState,
@@ -29,15 +31,17 @@ import type {
 import { useState } from 'react'
 import { FlagOverrides } from './FlagOverrides'
 
-const STATES: { value: FeatureFlagState; label: string; hint: string }[] = [
+const states = (o: OrgWords): { value: FeatureFlagState; label: string; hint: string }[] => [
   { value: 'off', label: 'Off', hint: 'Nobody, regardless of the percentage below.' },
-  { value: 'on', label: 'On', hint: 'Everybody in every organisation.' },
+  { value: 'on', label: 'On', hint: `Everybody in every ${o.organisation}.` },
   { value: 'rollout', label: 'Rollout', hint: 'The percentage below, chosen deterministically.' },
 ]
 
 function FlagRow({ flag }: { flag: FeatureFlag }) {
   const { tenancyMode } = useAuth()
   const update = useUpdateFeatureFlag(flag.key)
+  const words = useOrgWords()
+  const STATES = states(words)
   // Local state so dragging the range is smooth; the PATCH fires on release.
   const [percent, setPercent] = useState(flag.rolloutPercent)
   const single = tenancyMode === 'single'
@@ -113,14 +117,14 @@ function FlagRow({ flag }: { flag: FeatureFlag }) {
               onChange={e => save({ rolloutUnit: e.target.value as FeatureRolloutUnit })}
             >
               <option value="tenant" disabled={single}>
-                organisations
+                {words.organisations}
               </option>
               <option value="user">people</option>
             </select>
             {single && (
               <span className="text-xs text-muted">
-                With one organisation a percentage of organisations is all-or-nothing, so only a
-                rollout by people means anything here.
+                With one {words.organisation} a percentage of {words.organisations} is
+                all-or-nothing, so only a rollout by people means anything here.
               </span>
             )}
           </div>

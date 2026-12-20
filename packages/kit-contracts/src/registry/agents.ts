@@ -643,6 +643,11 @@ export function buildAgentContracts<const U extends readonly ContractUnit[]>(uni
     /** The ceiling the agent asserts on its computed autonomy tier, when it asserts one. */
     maxAutonomy: maxAutonomySchema.optional(),
     /**
+     * `'unit'` when only its unit's code starts it (`AgentMeta.startedBy`): the Agents pages show
+     * no Run for it, only that it starts on its own. Absent: a person may start it.
+     */
+    startedBy: z.literal('unit').optional(),
+    /**
      * The agent's `inputSchema` as JSON Schema, produced server-side by `toolInputSchema()`
      * (`@rocketflare/kit-ai/tool-loop/agent-loop`). Three reasons it is this and not zod: the
      * conversion already exists; it keeps zod off the client, which is what holds the zod-3/zod-4

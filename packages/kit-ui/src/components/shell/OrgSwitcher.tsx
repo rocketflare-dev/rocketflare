@@ -12,6 +12,7 @@ import {
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../../hooks/useAuth'
+import { useOrgWords } from '../../kit-ui'
 import { RoleBadge } from '../permissions/RoleBadge'
 import { showToast } from '../shared/Toast'
 
@@ -20,6 +21,7 @@ export function OrgSwitcher() {
   const navigate = useNavigate()
   const ref = useRef<HTMLDetailsElement>(null)
   const [switching, setSwitching] = useState<string | null>(null)
+  const words = useOrgWords()
 
   const canCreate = tenancyMode === 'multi' && canCreateTenant
   // Nothing until the session has said which mode the server runs: `tenancyMode` reads 'multi'
@@ -31,7 +33,7 @@ export function OrgSwitcher() {
     return (
       <span className="text-sm text-muted inline-flex items-center gap-1.5 px-2">
         <BuildingOffice2Icon className="w-4 h-4 shrink-0" />
-        No organisation
+        No {words.organisation}
       </span>
     )
   }
@@ -47,7 +49,7 @@ export function OrgSwitcher() {
       close()
       navigate('/', { replace: true })
     } catch {
-      showToast('Could not switch organisation', 'error')
+      showToast(`Could not switch ${words.organisation}`, 'error')
     } finally {
       setSwitching(null)
     }
@@ -58,14 +60,14 @@ export function OrgSwitcher() {
     <details ref={ref} className="dropdown min-w-0">
       <summary
         className="btn btn-ghost btn-sm gap-1.5 w-full min-w-0 max-w-[8.5rem] sm:max-w-[14rem] font-medium list-none pointer-coarse:min-h-11"
-        aria-label={`Organisation: ${tenant.name}`}
+        aria-label={`${words.Organisation}: ${tenant.name}`}
       >
         <BuildingOffice2Icon className="w-4 h-4 text-muted shrink-0" />
         <span className="truncate">{tenant.name}</span>
         <ChevronUpDownIcon className="w-4 h-4 text-muted shrink-0" />
       </summary>
       <ul className="dropdown-content popover-surface z-50 mt-1 w-72 p-1.5 space-y-0.5">
-        <li className="nav-group-label px-2.5 pt-1 pb-1.5">Your organisations</li>
+        <li className="nav-group-label px-2.5 pt-1 pb-1.5">Your {words.organisations}</li>
         {tenants.map(t => (
           <li key={t.id}>
             <button
@@ -98,7 +100,7 @@ export function OrgSwitcher() {
                 className="nav-item flex items-center gap-2 px-2.5 py-1.5 text-sm"
               >
                 <PlusIcon className="w-4 h-4" />
-                Create organisation
+                Create {words.organisation}
               </Link>
             </li>
           </>

@@ -90,8 +90,9 @@ role, or record it as open).
 Record the role name on screen, the kit role underneath (or `new`), and what differs, a line per subject.
 
 **The glossary.** Collect their trade words: a folio, not a bill; "Business", not "Organisation". Words decided
-now go in one terms module per domain; decided later, they mean a pass over every screen. The kit's own fixed
-words (Organisation, Members, API keys) have no catalogue: list those as "kit screens to reword".
+now go in one terms module per domain; decided later, they mean a pass over every screen. The organisation's
+word goes in `words` in `apps/web/src/brand.ts`, which the kit's screens read. The kit's other fixed words
+(Members, API keys) have no catalogue: list those as "kit screens to reword".
 
 **People outside every organisation** (guests, patients, a partner's system) have no identity in the kit.
 Recommend the narrowest that works: **nothing**; **a private link** to one record, for a person; **an API key**

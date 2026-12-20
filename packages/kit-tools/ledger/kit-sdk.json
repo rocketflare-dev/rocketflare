@@ -402,7 +402,7 @@
     "kit-sdk/./ui-kit#NavGuard": { "kind": "type", "tier": "public", "hash": "5a7d190527e9", "refs": [] },
     "kit-sdk/./ui-kit#NavigationChecks": { "kind": "interface", "tier": "public", "hash": "2719352ad4bc", "refs": ["NavGuard"] },
     "kit-sdk/./ui-kit#NavigationEntry": { "kind": "interface", "tier": "public", "hash": "02ec3fb7fcda", "refs": [] },
-    "kit-sdk/./ui-kit#NavigationSources": { "kind": "interface", "tier": "public", "hash": "beea59cded06", "refs": ["KitSettings","NavConfig","QuickLink"] },
+    "kit-sdk/./ui-kit#NavigationSources": { "kind": "interface", "tier": "public", "hash": "dc420012e365", "refs": ["KitSettings","NavConfig","QuickLink"] },
     "kit-sdk/./ui-kit#PageHeader": { "kind": "function", "tier": "public", "hash": "6d229220324e", "refs": ["Breadcrumb"] },
     "kit-sdk/./ui-kit#PaginationControls": { "kind": "function", "tier": "public", "hash": "d39e73e32b95", "refs": ["PaginationMeta"] },
     "kit-sdk/./ui-kit#Provenance": { "kind": "function", "tier": "public", "hash": "3b875df0c8f3", "refs": ["ProvenanceProps"] },

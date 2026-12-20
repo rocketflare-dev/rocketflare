@@ -9,16 +9,18 @@ import {
 } from '@rocketflare/kit-ui/components/shared'
 import { formatDateTime } from '@rocketflare/kit-ui/display/format'
 import { useActivity } from '@rocketflare/kit-ui/hooks/useActivity'
+import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import { useState } from 'react'
 
 export default function Activity() {
   const [page, setPage] = useState(1)
+  const words = useOrgWords()
   const { data, isLoading, isFetching } = useActivity({ page })
   const items = data?.items ?? []
 
   return (
     <div className="max-w-4xl">
-      <PageHeader title="Activity" description="Who did what in this organisation." />
+      <PageHeader title="Activity" description={`Who did what in this ${words.organisation}.`} />
       <SectionPanel flush>
         {isLoading ? (
           <div className="p-5">

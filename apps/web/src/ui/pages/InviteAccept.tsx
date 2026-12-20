@@ -11,6 +11,7 @@ import { LoadingIndicator } from '@rocketflare/kit-ui/components/shell/LoadingIn
 import { formatDate } from '@rocketflare/kit-ui/display/format'
 import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
 import { useAcceptInvitation, useInvitationDetails } from '@rocketflare/kit-ui/hooks/useInvitations'
+import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import { loginUrl } from '@rocketflare/kit-ui/navigation/navigation'
 import { useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
@@ -21,6 +22,7 @@ export default function InviteAccept() {
   const { status, user, applySession, logout } = useAuth()
   const details = useInvitationDetails(token)
   const accept = useAcceptInvitation()
+  const words = useOrgWords()
   const [acceptError, setAcceptError] = useState<string | null>(null)
 
   const invitePath = `/invite/${encodeURIComponent(token)}`
@@ -123,7 +125,7 @@ export default function InviteAccept() {
       <h1 className="text-lg font-semibold mb-4">You've been invited</h1>
 
       <div className="surface-inset px-4 py-4 mb-5">
-        <div className="text-xs text-secondary uppercase tracking-wide">Organisation</div>
+        <div className="text-xs text-secondary uppercase tracking-wide">{words.Organisation}</div>
         <div className="text-lg font-semibold">{invitation.tenant.name}</div>
         <div className="text-sm text-secondary mt-2 flex items-center gap-2">
           Joining as <RoleBadge role={invitation.role} />

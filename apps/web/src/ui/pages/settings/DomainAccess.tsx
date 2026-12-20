@@ -61,6 +61,7 @@ import {
 } from '@rocketflare/kit-ui/hooks/useDomainGrants'
 import { useGroups } from '@rocketflare/kit-ui/hooks/useGroups'
 import { INVENTORY_VIEW, useUnitHref } from '@rocketflare/kit-ui/hooks/useUnitHref'
+import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { DomainFlows } from './DomainFlows'
@@ -69,10 +70,6 @@ import { settingsTabPath } from './tabs'
 import { InventoryView, UnitInventorySection } from './UnitInventory'
 
 const ROLE_LABELS: Record<DomainGrantRole, string> = { member: 'Member', admin: 'Admin' }
-const ACCESS_LABELS: Record<DomainAccess, string> = {
-  tenant: 'Everyone in the organisation',
-  groups: 'Only granted groups',
-}
 
 /** The view a selection moves focus to when the control that chose it goes away. */
 const VIEW_ID = 'domain-view'
@@ -250,13 +247,14 @@ function Overview({
   onSelect: (id: string) => void
   onPick: (id: string | null) => void
 }) {
+  const words = useOrgWords()
   const domains = units.filter(u => u.kind === 'domain').length
   const plugins = units.length - domains
   const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
   const ids = (test: (m: UnitMarkers) => boolean) =>
     units.filter(u => test(markers(u.id))).map(u => u.id)
   const facts = [
-    { label: 'Off for the organisation', ids: ids(m => m.off) },
+    { label: `Off for the ${words.organisation}`, ids: ids(m => m.off) },
     { label: 'Groups with a role', ids: ids(m => m.grants > 0) },
     { label: 'Budget lowered', ids: ids(m => m.budgetLowered) },
   ].filter(f => f.ids.length > 0)
@@ -275,7 +273,7 @@ function Overview({
         <p className="max-w-prose text-sm text-secondary">
           {anyGrant
             ? ''
-            : 'No group has a role in any domain yet, so everyone keeps their organisation role everywhere. '}
+            : `No group has a role in any domain yet, so everyone keeps their ${words.organisation} role everywhere. `}
           Granting a group <span className="font-medium">Admin</span> of a domain makes its people
           administrators inside that domain only. Their role everywhere else, including documents,
           people and settings, stays the same.
@@ -323,6 +321,7 @@ function UnitView({
   budget?: BudgetTarget
   onPick: (id: string | null) => void
 }) {
+  const words = useOrgWords()
   const readBy = units.filter(u => u.dependsOn.includes(unit.id)).map(u => u.id)
   const kind = unit.kind === 'domain' ? 'App domain' : 'Plugin'
   return (
@@ -367,7 +366,7 @@ function UnitView({
               <EmptyState
                 size="sm"
                 message="No groups granted"
-                description={`Everyone keeps their organisation role in ${unit.id}.`}
+                description={`Everyone keeps their ${words.organisation} role in ${unit.id}.`}
               />
             </div>
           ) : (
@@ -405,6 +404,11 @@ function UnitView({
 function UnitControls({ unit, readBy }: { unit: DomainSettings; readBy: string[] }) {
   const update = useUpdateDomainSettings()
   const [confirmOff, setConfirmOff] = useState(false)
+  const words = useOrgWords()
+  const ACCESS_LABELS: Record<DomainAccess, string> = {
+    tenant: `Everyone in the ${words.organisation}`,
+    groups: 'Only granted groups',
+  }
   const turn = (enabled: boolean) =>
     update.mutate({ domain: unit.domain, enabled }, { onSuccess: () => setConfirmOff(false) })
   const accessId = `domain-access-${unit.domain}`
@@ -415,8 +419,8 @@ function UnitControls({ unit, readBy }: { unit: DomainSettings; readBy: string[]
         htmlFor={accessId}
         description={
           unit.access === 'groups'
-            ? `Only people in a group granted a role in ${unit.domain}, and the organisation’s admins.`
-            : `Everyone in the organisation can use ${unit.domain}.`
+            ? `Only people in a group granted a role in ${unit.domain}, and the ${words.organisation}’s admins.`
+            : `Everyone in the ${words.organisation} can use ${unit.domain}.`
         }
       >
         <select
@@ -438,7 +442,7 @@ function UnitControls({ unit, readBy }: { unit: DomainSettings; readBy: string[]
       </SettingRow>
       <SettingToggle
         id={`domain-enabled-${unit.domain}`}
-        label="On for this organisation"
+        label={`On for this ${words.organisation}`}
         description={
           unit.enabled
             ? `Turning ${unit.domain} off stops its pages, tools, agents and background work for everyone, admins included.`

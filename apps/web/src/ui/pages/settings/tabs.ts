@@ -17,8 +17,10 @@ import {
   SparklesIcon,
   UserGroupIcon,
 } from '@heroicons/react/24/outline'
+import { orgWords } from '@rocketflare/kit-ui/display/words'
 import type { SettingsTabInfo } from '@rocketflare/kit-ui/kit-ui'
 import { SETTINGS_GUARD } from '@rocketflare/kit-ui/navigation/kit-nav'
+import { BRAND } from '@/brand'
 
 export type { SettingsTabInfo } from '@rocketflare/kit-ui/kit-ui'
 export { settingsTabPath } from '@rocketflare/kit-ui/navigation/settings-path'
@@ -44,7 +46,7 @@ export const CORE_SETTINGS_TABS: readonly SettingsTabInfo<CoreSettingsTabId>[] =
     group: 'Workspace',
     label: 'General',
     icon: Cog6ToothIcon,
-    keywords: ['organisation', 'name'],
+    keywords: [...new Set(['organisation', orgWords(BRAND.words).organisation]), 'name'],
   },
   {
     id: 'people',

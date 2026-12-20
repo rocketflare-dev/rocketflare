@@ -7,10 +7,12 @@ import { EnvelopeIcon } from '@heroicons/react/24/outline'
 import { Link } from 'react-router'
 import { usePendingInvitations } from '../../hooks/usePendingInvitations'
 import { useRoleLabel } from '../../hooks/useRoleLabel'
+import { useOrgWords } from '../../kit-ui'
 
 export function PendingInvitationsBanner({ className = '' }: { className?: string }) {
   const { data } = usePendingInvitations()
   const roleLabel = useRoleLabel()
+  const words = useOrgWords()
   const items = (data?.items ?? []).filter(i => i.status === 'pending')
   if (items.length === 0) return null
 
@@ -21,7 +23,7 @@ export function PendingInvitationsBanner({ className = '' }: { className?: strin
     >
       <ul className="divide-y divide-[color:var(--border-subtle)]">
         {items.map(invite => {
-          const orgName = invite.tenant?.name ?? invite.tenantName ?? 'an organisation'
+          const orgName = invite.tenant?.name ?? invite.tenantName ?? words.anOrganisation
           return (
             <li key={invite.id} className="flex items-center gap-3 px-4 py-3">
               <EnvelopeIcon className="w-5 h-5 shrink-0 text-info" />

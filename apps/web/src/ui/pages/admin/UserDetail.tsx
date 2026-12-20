@@ -18,6 +18,7 @@ import {
   useSetGlobalAdmin,
 } from '@rocketflare/kit-ui/hooks/useAdminUsers'
 import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
+import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 
@@ -26,6 +27,7 @@ export default function UserDetail() {
   const { user: me } = useAuth()
   const { data: user, isLoading } = useAdminUser(id)
   const setGlobalAdmin = useSetGlobalAdmin(id)
+  const words = useOrgWords()
   const block = useBlockUser(id)
   const [confirm, setConfirm] = useState<'block' | 'grant' | null>(null)
 
@@ -94,15 +96,15 @@ export default function UserDetail() {
         }
       />
 
-      <SectionPanel flush title={`Organisations (${user.memberships.length})`}>
+      <SectionPanel flush title={`${words.Organisations} (${user.memberships.length})`}>
         {user.memberships.length === 0 ? (
-          <EmptyState message="Not a member of any organisation" size="sm" />
+          <EmptyState message={`Not a member of any ${words.organisation}`} size="sm" />
         ) : (
           <div className="overflow-x-auto">
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Organisation</th>
+                  <th>{words.Organisation}</th>
                   <th>Role</th>
                   <th>Since</th>
                 </tr>
@@ -162,7 +164,7 @@ export default function UserDetail() {
       <ConfirmModal
         isOpen={confirm === 'grant'}
         title="Make global admin"
-        message={`Give ${user.name} access to every organisation on this deployment?`}
+        message={`Give ${user.name} access to every ${words.organisation} on this deployment?`}
         confirmText="Grant"
         confirmButtonClass="btn-warning"
         isLoading={setGlobalAdmin.isPending}
