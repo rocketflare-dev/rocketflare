@@ -1249,7 +1249,7 @@
     "kit-testkit": {
       "name": "@rocketflare/kit-testkit",
       "version": "1.12.0",
-      "digest": "34eed47016f64d1cb702f2ab0f4e79093ae4620750e9c3b74ba963341a98cc8c",
+      "digest": "a008e304583f0eb7c4be86eedca36c9ed0188f68d98d70e24952f3f9d3bbebd6",
       "dependencies": {
         "@iarna/toml": "2.2.5",
         "@modelcontextprotocol/client": "2.4.0",
@@ -1279,7 +1279,7 @@
       },
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
-        "README.md": "cf9cd931b4bece446555a7238f1a77a6d78788b90832bf76dc3c62d099564d62",
+        "README.md": "dd5017cc8d5ad474e87fe0d3f3a6c36a805015fa9f4e8d6ab3d3de3df132898c",
         "ROUTE-CASES.md": "3ffc82c7438b4de0b68365e60161310b45713cd00f5dddfd60ad88c21641a658",
         "checks/api/agent-recordings.test.ts": "49f2bf2ae2ac87b2a1204d19224edd1eeafc79b7f81541f0f4ed2b14f6b550fa",
         "checks/api/api-prefixes.test.ts": "d0c5f90b604600c3b60fc79e3cdc6ad7a67cffa0a10ff982e880ef587dc5b2c5",
@@ -1498,10 +1498,10 @@
         "src/fixtures/test-app.ts": "2ca773a95d7f61c9bf86c4c67f1bda0589ad91ec137ec84bb672ec9d23411fe4",
         "src/fixtures/theme.ts": "5f3a5adae8e550b47da6ca8256cbb2411f6c0df04d0535cba735514fb26d9d23",
         "src/fixtures/tool-app.ts": "d65396aa6b7aa2a1e3e492e2f89052388298f979ded0543c7559a442bdce0043",
-        "src/fixtures/ui.ts": "0fc5cf66e7065c150848ada76a1352fcdeb6c37c790c2863c26c18d410b27ba1",
+        "src/fixtures/ui.ts": "adbf4a917c378e70fbd8363337d22c4c1c021649ab316d0361ecdbd8d264b4b8",
         "src/fixtures/units.ts": "e8340ed84b325ed00c824f4b9b0acc879de62ac7ab0f96864dddb37e3dede1c8",
-        "src/fixtures/upload-routes.ts": "2707192717935f640e1ea6d5d8d42ecd96677e4b0912f97bbb7d98f73673a0db",
-        "src/integration.ts": "bab6d92e4b5c23f4eebdea92c55a5d4a2d46968914c9361630ca802d223f82e3",
+        "src/fixtures/upload-routes.ts": "066579c67dc3be20b3b396d0194243c5d33bc5bde3d4b5ee0597184819d251f3",
+        "src/integration.ts": "a4d33567f41c7ba49aa534b01e48f061f5958bddc59f6c976c51c9e291cabdfe",
         "src/internal/agent-directory.ts": "f37fd3a2dd461d16a0d2dc5516882cc17f946d29ee9442a6539dbf053d8f838a",
         "src/internal/agent-keys.ts": "623c669d8509aa6bd5fb229f4e91e0ce58e487255bc34503c44ce01121fb0f6f",
         "src/internal/agent-runs.ts": "dd39e51817c7d97ab2cb87ff76d84aa35c292701e2a49258af284e007701f51d",
@@ -1552,13 +1552,14 @@
         "tests/config/theme-alias.test.ts": "6107c961d4c2e594bc0a996a29708475422a9a7a80be4dec8d50fd85f5505fce",
         "tests/config/waivers.test.ts": "988660aa24ab73037bb6c811d408dd65effbdf20f4016396041adb9e52bf15a6",
         "tests/config/ws-pg-relay.test.ts": "1b5dc1d8aab731ad5025cb8f91bf2e2139fbaacc1b3bdcbeb5e572bf40e8daf8",
+        "tests/ui/ui-fixtures.test.tsx": "7f4ce7faf17dfe5304075a228dd36a8c6fe5981934d18092d33113865851fc33",
         "tsconfig.json": "15a7673dea0502e4c9518cc77ee70f1f16d402411619fdd2000a5a62812b7252"
       }
     },
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.12.0",
-      "digest": "c02b171f451f4ed1ff592165cc382d6337b21408e968859917002114572adb28",
+      "digest": "c586396e68b179e44ae1c259fae1dfcbf927927d0e3ce2addedacafddfafc5af",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1631,11 +1632,11 @@
         "ledger/kit-mcp.json": "36e59d014e746b314a98c1c92131d7b5d5bd5fc331dec770b80ff55922508737",
         "ledger/kit-platform-cloudflare.json": "3a6a5ca5ce524f6fa89f8913030e0ed7cf3797d705d5bc60954c23bffe2c49f6",
         "ledger/kit-sdk.json": "0069720aba2099d948603bf2decd49c6d269404df3aca43c6a451a5bbbf4a52b",
-        "ledger/kit-testkit.json": "e6c97c40891ce6f9f5084b268f1bda93cdc3969317edf8e78cf0613dc02923a2",
+        "ledger/kit-testkit.json": "3f7579469b3a3f163ed4cf45bb1b46f728f1c879c6b6bbdbbcbc71bc24021378",
         "ledger/kit-tools.json": "cd99c92bafabe3bfdd62dca18c028947fa991136d5cce7677acfb73c599f9dab",
         "ledger/kit-ui.json": "642d383b793a5e76f2a79ed81d6ef488d77a48d5473c51145b11497528cfb586",
         "package.json": "7cbbd6836879fd1011c5485a7ab6ddbc4e7655c95815ef25f404b0b1db203a70",
-        "plugin-surface.json": "783450cf50e418d7751358c3d6b2c9e4d057f725a8c9d9e1d7ad10123db5e20c",
+        "plugin-surface.json": "3576e5870044525793114d6cd1d57dd0c552278617947225c1f2a9c6ee04dae0",
         "src/checks/driver-results.ts": "fc78f37dbd3f987cb1b14658c4a2d89d3e98b3f6980d6952abbd7926198b6fcd",
         "src/checks/instance-checks.ts": "5b939903366d2e25894b60fe2c48d44607d0033a4f2380318dcfd2990bdbfa24",
         "src/checks/node-apis.ts": "a3679f1739df824a800cb1be7db8bd7844397ef8f37abf944820353d3a928d5c",
