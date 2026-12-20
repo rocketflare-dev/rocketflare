@@ -8,13 +8,16 @@ in one Cloudflare Worker (`apps/web`), a CLI (`apps/cli`), private zod contracts
 
 Your context is the scarce thing: reading guides, examples and kit source yourself fills it before the
 work starts. Whatever the request (a new app, a domain, a change, a bug, an upgrade), work as a loop, and
-hand each ticket to a subagent (the `Agent` tool, also listed as `Task`):
+hand each ticket to a subagent (the `Agent` tool, also listed as `Task`). **Read nothing past this section
+until the map file exists**, and never the rules a subagent's ticket will read:
 
 1. **Chart the map** in a scratch file outside the repository: the destination (what done looks like),
    decisions so far, what is not yet clear, and what is out of scope. A small, clear request is a
    one-ticket map: do it
 2. **Make tickets of what you can state precisely now**, each one subagent's work. Leave the rest as
-   "not yet clear": it becomes tickets as answers arrive, never sliced up front
+   "not yet clear": it becomes tickets as answers arrive, never sliced up front. **The first tickets are
+   usually questions about the kit**, one per feature the request names ("which slots and example files
+   does a feature like this use?"): send them to Haiku at once, before the contract
 3. **Run the frontier**: start every unblocked ticket together, in one message
 4. **Record and re-chart**: one line per answer under decisions, new tickets, things ruled out of scope
 5. **Stop** when nothing is unclear or open and `pnpm gate` is green. Report the decisions you made

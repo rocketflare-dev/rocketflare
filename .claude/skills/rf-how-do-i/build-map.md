@@ -43,8 +43,9 @@ A subagent knows only its brief. Write each one with:
 - **What to read, by path, and only that**: its rules (`.claude/rules/kit/<layer>.md`), the example file
   per need (`.claude/rules/kit/domains.md`, "One example file per need"), `docs/kit-sdk/llms.txt` for a
   name's signature
-- **How to work**: write files with Write and Edit, never shell heredocs (the rules for a path and the
-  guard load only then); run its own tests; never edit the app's lists (`src/app.ts` and its twins)
+- **How to work**: write files with Write and Edit, so the guard refuses an edit to a generated file and
+  the rules for the paths it touches load in its own context; run its own tests; never edit the app's
+  lists (`src/app.ts` and its twins)
 - **What to report**, under 200 words: the files written, the tests run and their result, the decisions it
   took, anything it could not do
 
@@ -60,7 +61,7 @@ judgement (an agent's prompt, a security choice, a design question).
 
 ## Maps that recur
 
-- **A new app from an order**: setup and brand (one subagent) beside the questions the order raises; then
+- **A new app from an order**: setup and brand (one subagent) beside one Haiku question per feature; then
   the contract; then the server and UI halves together; then integrate. Each feature the order names is
   its own contract and pair of halves
 - **A new domain in an existing app**: the contract, then the halves, then integrate
