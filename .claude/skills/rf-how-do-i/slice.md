@@ -89,7 +89,9 @@ Chat answers from general knowledge unless it is told where the organisation's r
 
 1. **Make them findable**: a tool in the domain's `tools` that searches its table (`.claude/rules/kit/tools.md`),
    and, for meaning rather than words, the record indexed with `ingestDocument` (step 3 above)
-2. **Tell chat**: one or two sentences in `src/app-prompts.ts` `appendix.chat`, naming the records and the tool
-   that finds them, and that it answers from them first. An appendix survives a tenant's own chat prompt
-3. **Test it** with a scripted model: assert the chat turn's request carries the tool, and the appendix text
+2. **Declare the sentence**: `knowledgeDescription` on the domain, one sentence saying what the indexed records are
+   and which questions they answer ("Leases for each property this organisation manages: rent, dates, break
+   clauses, tenants."). The kit adds it to chat's prompt whenever search is offered, for people who may open the
+   domain. Your own search tool's `promptHint` tells chat when to call it
+3. **Test it** with a scripted model: assert the chat turn's request carries the tool, and the sentence
 

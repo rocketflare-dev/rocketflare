@@ -277,6 +277,16 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
    */
   knowledgeSources?: (scope: AccessScope) => readonly string[] | Promise<readonly string[]>
   /**
+   * One sentence saying what this unit's records in the knowledge base are and which questions
+   * they answer: "Leases for each property this organisation manages: rent, dates, break clauses,
+   * tenants." Whenever chat or an agent run is offered `search_knowledge`, the kit appends the
+   * sentences of the units the reader may open to the system prompt (as the search tool's
+   * `promptHint`), so the model knows when the organisation's documents can answer. A unit turned
+   * off, or closed to the reader, adds nothing. Paid for on every turn that offers search: keep it
+   * to one sentence.
+   */
+  knowledgeDescription?: string
+  /**
    * Knowledge entity types whose rows extraction may attach facts to — composed with every
    * other unit's by `knowledgeEntityTypes()`. Each `type` is `<unit id>.<name>` (a bare name is
    * refused); fact keys are snake_case and every value schema renders as JSON

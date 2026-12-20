@@ -108,7 +108,7 @@ export async function assembleAgentTools(
  * copy that leaves the unit out has no knowledge base, so chat, agent runs and MCP get the other
  * units' tools alone (and no plugin's `knowledgeSources` is asked). Knowledge facts ride on the
  * tenant's flag: `lookup_facts` and search's facts block. `units` are the open units, whose
- * platform sources search covers.
+ * platform sources search covers and whose `knowledgeDescription` becomes search's prompt hint.
  */
 async function knowledgeTools(
   ctx: AgentToolContext,
@@ -124,7 +124,13 @@ async function knowledgeTools(
   ])
   const facts = features.includes('knowledge-facts')
   return [
-    searchKnowledgeTool(ctx, { platformSources, facts }) as Tool,
+    searchKnowledgeTool(ctx, {
+      platformSources,
+      facts,
+      recordDescriptions: units.flatMap(unit =>
+        unit.knowledgeDescription?.trim() ? [unit.knowledgeDescription] : []
+      ),
+    }) as Tool,
     getDocumentTool(ctx) as Tool,
     listDocumentsTool(ctx) as Tool,
     ...(facts ? [lookupFactsTool(ctx) as Tool] : []),

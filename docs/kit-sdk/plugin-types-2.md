@@ -31,6 +31,7 @@ interface ServerPlugin<S extends SharedPlugin = SharedPlugin>
 - `tools?: (ctx: AgentToolContext) => Tool[] | Promise<Tool[]>` — Tools added beside the built-in knowledge tools, on every surface each tool names (`surfaces`: chat, agents, the MCP server; absent = all — `defineTool` in `@rocketflare/kit-sdk/ai`).
 - `agentTools?: (ctx: AgentToolContext) => Tool[] | Promise<Tool[]>` — **Deprecated.** Use `tools`.
 - `knowledgeSources?: (scope: AccessScope) => readonly string[] | Promise<readonly string[]>` — PLATFORM knowledge sources (`<id>:<kind>`, written with `ingestPlatformDocument`) the kit's `search_knowledge` tool also searches for this reader — chat and every agent run.
+- `knowledgeDescription?: string` — One sentence saying what this unit's records in the knowledge base are and which questions they answer.
 - `knowledgeEntityTypes?: readonly EntityTypeRegistration[]` — Knowledge entity types whose rows extraction may attach facts to — composed with every other unit's by `knowledgeEntityTypes()`.
 - `scheduledTasks?: Readonly<Record<string, ScheduledTask[]>>` — Cron expression → tasks, read from `kit.units` on each tick (tasks on a cron the kit already runs are appended after the kit units').
 - `emailHandlers?: readonly EmailHandler[]` — Inbound email (Cloudflare Email Routing → the Worker's `email` handler), read from `kit.units` by `emailHandlersOf` in `@rocketflare/kit-core/email/internal/inbound` and matched on the recipient's local part (`receipts` takes `receipts@…` and `receipts+tag@…`; `*` is the catch-all).

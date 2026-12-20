@@ -196,8 +196,9 @@ most six turns. One tool list serves chat, agents and MCP, each tool declaring w
 "Autonomy tier" of a set is computed (the unit inventory, Settings → Domains, lists it), and "The trifecta" (a tool
 that reads content beside one that can send it out) is refused everywhere. An agent run is a row, then a durable
 Workflow instance that can ask a person, decide, spawn children and be replayed. Budgets cap spend per run, agent,
-domain and tenant. Documents are chunked, embedded and searched by meaning and keyword; "Knowledge facts" are typed
-facts read from them. Every call writes usage, a span and, for agents, an audit record.
+domain and tenant. Documents are chunked, embedded and searched by meaning and keyword; a unit that indexes records
+declares what they are (`knowledgeDescription`), and chat's prompt names them while search is offered; "Knowledge
+facts" are typed facts read from them. Every call writes usage, a span and, for agents, an audit record.
 
 **Read**
 - Writing an agent, "Per-call model options", "Budgets", asking a person, decisions, children, versions:

@@ -115,6 +115,9 @@ Writing an agent: `.claude/rules/kit/agents.md`.
   person's data passes `userId`, `visibility: 'groups'`, `groupIds: []`. `domain: '<id>'` limits it to
   people who may open your unit, admins included. Pass `reviewerUserId`
 - `ingestPlatformDocument` writes what every organisation reads: never tenant data
+- **Records you index declare `knowledgeDescription`**: one sentence saying what they are and which questions
+  they answer. It joins chat's and agents' prompt whenever `search_knowledge` is offered to someone who may
+  open your unit; without it chat does not know your records are there
 - `knowledgeEntityTypes` are `<id>.<name>`, with schemas that render as JSON Schema (`z.iso.date()`,
   never `z.date()`); your own `resolve` filters by tenant
 
