@@ -75,6 +75,9 @@ database, the driver seam, the RLS helpers and a kit table's checklist:
   run parked on a person holds its slot and must not be claimable. Never unify them
 - A pre-aggregated table is a plain table, rebuilt: materialised views cannot refresh through the
   pooler. Its grain is a unique constraint, with no surrogate `id` and no foreign key to `users`
+- **"Only one of these" is a unique constraint**, never a read before the insert: two requests at once
+  both find nothing and both insert. Insert with `onConflictDoNothing` (or catch `isUniqueViolation`) and
+  answer with the row that won
 - A generated column added to a large table rewrites it under an exclusive lock
 - A foreign key to a kit row names the table through `@rocketflare/kit-sdk/schema-symbols`. One to
   `agentRuns` or `documents` is nullable with `onDelete: 'set null'`, and needs that unit in the app. A stored
