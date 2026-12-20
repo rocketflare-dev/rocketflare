@@ -74,7 +74,8 @@ A domain and a plugin fill the same slots. The last column is for something that
 
 A file goes in, an agent reads it, a record comes out and is searchable.
 
-1. **The upload target** (`uploadTargets`): its contract is the module comment of `packages/kit-sdk/src/uploads.ts`.
+1. **The upload target** (`uploadTargets`, a `PluginUploadTarget`): its contract is the module comment of
+   `packages/kit-sdk/src/uploads.ts`.
    `confirm` is handed the request's `ctx`: read the stored object, start the agent with `ctx.startAgentRun`, answer
    the `runId`. The page sends the file with `api.upload(target, file)` (`@rocketflare/kit-sdk/ui-kit`)
 2. **The page follows the run**: `useAgentRun(runId)` and `runOwesAnswer` (`@rocketflare/kit-sdk/ui-runs`). A failed

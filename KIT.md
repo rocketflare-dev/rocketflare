@@ -63,6 +63,41 @@ packages/kit-*/           the kit's code; each README.md says where a new thing 
 - Contracts import only `zod`, siblings and type-only `@casl/ability`; `packages/shared` never imports an
   app
 
+<!-- BEGIN:kit-sdk-index -->
+`@rocketflare/kit-sdk`: the names units import and the guides name, by subpath (generated). Every export, with its lines: `grep -w <Name> docs/kit-sdk/llms.txt`
+
+```
+|root: docs/kit-sdk
+|access:{sharedWithMyGroups}
+|agent-runs:{eventBinding,eventTrigger,settleAgentRun}
+|ai:{agentCtx,AgentCtx,AgentToolContext,defineTool,PluginAgent,Tool,toolCtx,ToolCtx}
+|assembly:{withPages,withRoutes}
+|auth:{AbilityCheck,definePublic,definePublicSql,DomainUnavailableError,hasFeature,isOwnerLevel,requireFeature,seesAllRows,User}
+|chat:{streamChat}
+|db:{affected,allTables,containsPattern,escapeLike,forgetForRequest,HookCtx,isUniqueViolation,pgErrorCode,prefixPattern,rememberForRequest,rows,SeedCtx,Tenant}
+|domain:{defineDomain,defineDomainUi}
+|email:{emailButton,emailShell,enqueueEmail,escapeHtml,queueEmail,writeEmail}
+|emit:{DeliveredEvent,eventCtx,EventCtx,EventHandler}
+|errors:{ApiError,ForbiddenError}
+|events:{recordActivityAs}
+|http:{cookieJar,createRouter,rateLimit,requestCtx,RequestCtx,setFlowCookie,validate}
+|identity:{identityFor,IdpAppRole,provisionFor,resolveOwnerTenant,SsoRequirement}
+|jobs:{jobCtx,JobCtx,JobHandler,perTenantTask}
+|knowledge:{EntityTypeRegistration,ingestDocument,ingestDocumentFile,ingestPlatformDocument,knowledgeSearchTool,searchKnowledge}
+|plugin-types:{AnyServerDomain,AnyServerPlugin,AnyUiDomain,AnyUiPlugin,PluginRouteTier,ServerPlugin,ServerUnit,UiPlugin,UiUnit}
+|public:{memberCan,PUBLIC_MOUNT_ROOT,publicCtx,PublicCtx}
+|schema-symbols:{activityEvents,agentRuns,documents,groups,tenantIsolation,tenantRef,tenants,tenantUsers,timestamps,users}
+|secrets:{openSecret,sealSecret,signState,verifyState}
+|types:{Database,KitConfig,KitSchema,PluginConfig,PluginContext}
+|ui-kit:{AccessBadge,AccessPicker,api,ApiError,Avatar,ChatCardProps,ConfirmModal,EmptyState,FieldError,formatDateTime,Modal,notifyUnauthorized,PageHeader,PaginationControls,SectionPanel,SectionPanelSkeleton,showToast,SideNav,SkeletonRows,timeAgo,UnitSectionProps,UnitSections,UpdateBanner,useAuth,useFeature,useNavigationEntries,usePermissions,useRoleLabel,useTenancyMode,useUiExtensions,VisibilityModal}
+|ui-runs:{runOwesAnswer,RunStatusBadge,RunTimeline,useAgentRun,useLiveRun}
+|ui-wiring:{defineDomainUi,NavGuard,UiPlugin,withPages}
+|units:{extensions,lazyHandler}
+|upload-targets:{adaptPluginUploadTarget}
+|uploads:{PluginUploadTarget,recordStoredFile,storeUploadedFile}
+```
+<!-- END:kit-sdk-index -->
+
 ## Config
 
 Both tomls' `[vars]` follow one schema; each var is documented in its package's `src/config.ts`. Read it

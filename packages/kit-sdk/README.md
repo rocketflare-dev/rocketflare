@@ -7,7 +7,8 @@ tool, an agent, a hook, an email), the slot types, `defineDomain`, the plugin UI
 `kit-agents` and `kit-ui`. Writing a plugin: `apps/web/src/plugins/KIT.md`,
 `.claude/rules/kit/plugin-server.md`, `.claude/rules/kit/plugin-ui.md`. Writing a domain:
 `.claude/rules/kit/domains.md`. Every importable member, generated: `docs/plugin-api.md`; each export's
-signature and members, generated: `docs/kit-sdk/`, a page per subpath.
+signature and members, generated: `docs/kit-sdk/`, a page per subpath, with `llms.txt` (each export's page and
+lines) and the short index in the root `KIT.md`.
 
 ## Where it sits
 

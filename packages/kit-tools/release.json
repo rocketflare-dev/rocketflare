@@ -1156,7 +1156,7 @@
     "kit-sdk": {
       "name": "@rocketflare/kit-sdk",
       "version": "1.12.0",
-      "digest": "a8959f2ee30f45aa1436cb69f2d8bd135e79f246586d3de5004f90ae43843bb0",
+      "digest": "0e3abf5e405897801e3f3f40346789884b9555a9c0f8bd7658e2b2e656ef92d9",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1172,7 +1172,7 @@
       },
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
-        "README.md": "90d42e7f187e6ab2afba0859d973b32fb89a47b45a9dc2860b63f256b723727f",
+        "README.md": "8657320b3ca1bd38540813d13e91d54787f7455d61095d4b965943f0f4a88f2e",
         "package.json": "a0909999851da38a9dac0a73046c7a7c8cbd67f31d8d536016c470e3173f8c50",
         "src/access.ts": "32dd8d9120cae80a8a13aee343e63fb2810f349f3d80d33f45ef994a6c088598",
         "src/agent-runs.ts": "038906d83c6d5c4beb0d4a842f4dfd1e18bb26131e834d15d0647caaf0c4bbc7",
@@ -1558,7 +1558,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.12.0",
-      "digest": "4367d6cf0a0e4ecacd8c7f02d163fcd9bc0950160bbc218fd1778b9d4d41ade6",
+      "digest": "10eba2e50c36c0525f33b74b530e3fa25400dc87b4aace63b867d5d6d4e835cf",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1741,8 +1741,8 @@
         "src/plugins/plugin-sort.mjs": "a78003466c2566f07a33d4ea93b27de2cf418e072af42eca18926cf1d6fe4f2f",
         "src/plugins/plugin-surface.d.mts": "516b708959a345ea0b08e13e1cf72d0aaf8d085865b255d80409ae56df8f8545",
         "src/plugins/plugin-surface.mjs": "1da502fdeb2d5cf0e2e6f6609ac76ee35be30e6701039b3271ce1698b3fc2c50",
-        "src/plugins/reference/sdk-reference.d.mts": "585ca9f5badf07b0cfffdf807e5df4ae48a3232e1d507472e7d5b66e6d78f40b",
-        "src/plugins/reference/sdk-reference.mjs": "002757671bfbf767df9d96f6caddbcea4b471eedc95a367a502ee02b4760065b",
+        "src/plugins/reference/sdk-reference.d.mts": "9f506c491e18a9684710fd9e6b829f931822d8c3fff8a492a5623e37e1dcbca0",
+        "src/plugins/reference/sdk-reference.mjs": "55a4a3fe0b3589c862e81535416f14608c51aabdb48f08789d75d5af04958a25",
         "src/plugins/thin-rules.mjs": "83aa4abf9e2cc5110be7cad035dc150f65f751f955992255be18101b2dddbe38",
         "src/provision/app-secrets.d.mts": "1a913f93bce733e388c4b2e8f27028054d3f8bd9e88357178e6bacf653bba342",
         "src/provision/app-secrets.mjs": "64ce3ac45fde204c842eda09019091c72ae66333ac5f5d9f0015c4f129fc8cc9",
@@ -1939,7 +1939,7 @@
         "tests/config/release-version-only.test.ts": "943b20d8ebbd4eee42a756ccebcbc67b49f6b5fbed5a0088711388347d597eab",
         "tests/config/replanted.test.ts": "c3bafff1102ef4d660b951714c9a4f9af9625381a72b31be6f178209a093d1d3",
         "tests/config/repo-paths.test.ts": "ac2e6cc7b95c36b6e38f70e2b4720d6b928fc353dba7850d6fc572ee6737cccd",
-        "tests/config/sdk-reference.test.ts": "f21c1f577bdf792b0bcc906897d6d07cc1afbb613a822825d2bd2aff9217b454",
+        "tests/config/sdk-reference.test.ts": "79472ef67dd0b83eaa106ef30f7ea8d6c0e76ee5aeb3f44905eb7384615ad966",
         "tests/config/seed-accounts.test.ts": "478447f48b12d0c1da0603a69ec88eed4887d38b2cd7ca68669460de59fe73a8",
         "tests/config/seed-app.test.ts": "134a0b4225e19910b3e765e2eca67cf7f5698d6046df679f0d00562a0788a461",
         "tests/config/seed-features.test.ts": "ec1c35c77860f841568d42345c788bbe258fcbb0c15317d8fd11dd32a2a380ac",

@@ -79,7 +79,7 @@ function section(page: string, name: string): string[] {
 
 describe('the kit SDK reference', () => {
   it('writes one page per subpath of the package exports', () => {
-    expect([...outputs.keys()].sort()).toEqual(['out/ai.md', 'out/http.md'])
+    expect([...outputs.keys()].sort()).toEqual(['out/ai.md', 'out/http.md', 'out/llms.txt'])
   })
 
   it('gives a function its signature, without the body', () => {
@@ -112,5 +112,41 @@ describe('the kit SDK reference', () => {
   it('writes no docblock line for a declaration without one', () => {
     const lines = section(ai, 'LIMIT').filter(l => l.trim() !== '')
     expect(lines).toEqual(['const.', '```ts', 'const LIMIT = 5', '```'])
+  })
+})
+
+describe('the index', () => {
+  it('gives every export a line whose range starts at its heading', () => {
+    const index = outputs.get('out/llms.txt') ?? ''
+    const line = index.split('\n').find(l => l.startsWith('defineTool '))
+    const [, page, from, to] = /^defineTool (\w+):(\d+)-(\d+) function — /.exec(line ?? '') ?? []
+    expect(page).toBe('ai')
+    const lines = ai.split('\n')
+    expect(lines[Number(from) - 1]).toBe('## defineTool')
+    expect(lines.slice(Number(from), Number(to)).some(l => l.startsWith('## '))).toBe(false)
+  })
+
+  it('fills KIT.md with the names units import and the guides name, never its own block', () => {
+    const files = {
+      'pkg/package.json': JSON.stringify({ name: '@x/sdk', exports: { './ai': './src/ai.ts' } }),
+      'pkg/src/ai.ts': [
+        'export function defineTool(): void {}',
+        'export interface Ctx { a: number }',
+        'export const LIMIT = 5',
+        'export function unused(): void {}',
+      ].join('\n'),
+      'apps/web/src/notes/index.ts': "import { defineTool } from '@x/sdk/ai'\n",
+      '.claude/rules/kit/agents.md': 'Read `Ctx` first.\n',
+      'KIT.md':
+        '# Kit\n\n<!-- BEGIN:kit-sdk-index -->\n`unused`\n<!-- END:kit-sdk-index -->\n\nafter\n',
+    }
+    const repo = fixtureRepo(files)
+    const kit =
+      new Map(sdkReferenceOutputs(repo, { packageDir: 'pkg', outDir: 'out', resolve })).get(
+        'KIT.md'
+      ) ?? ''
+    expect(kit).toContain('|root: out\n|ai:{Ctx,defineTool}\n')
+    expect(kit).not.toContain('unused')
+    expect(kit.endsWith('<!-- END:kit-sdk-index -->\n\nafter\n')).toBe(true)
   })
 })

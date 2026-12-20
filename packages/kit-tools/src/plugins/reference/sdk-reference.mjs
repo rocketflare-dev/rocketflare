@@ -79,7 +79,167 @@ export function sdkReferenceOutputs(
   })
   const where = new Map()
   for (const r of rendered) assignAnchors(r.parts, where)
-  return rendered.flatMap(r => renderParts(r.sub, r.head, r.parts, where))
+  const pages = rendered.flatMap(r => renderParts(r.sub, r.head, r.parts, where))
+  const entries = locateEntries(rendered, pages)
+  const outputs = [...pages, [`${outDir}/llms.txt`, renderIndex(pkg.name, outDir, entries)]]
+  const kitMd = path.join(root, KIT_MD)
+  if (fs.existsSync(kitMd)) {
+    const chosen = chosenNames(root, pkg.name, entries)
+    const block = withIndexBlock(fs.readFileSync(kitMd, 'utf8'), pkg.name, outDir, entries, chosen)
+    if (block !== null) outputs.push([KIT_MD, block])
+  }
+  return outputs
+}
+
+// ---- the index -----------------------------------------------------------------------------------
+
+/** The always-loaded guidance file that carries the short index between these markers. */
+export const KIT_MD = 'KIT.md'
+export const INDEX_BEGIN = '<!-- BEGIN:kit-sdk-index -->'
+export const INDEX_END = '<!-- END:kit-sdk-index -->'
+
+/**
+ * Every export with where its section is: `{ name, kind, summary, page, from, to }`, `page` the
+ * file's stem (`ai`, `ai-2`), `from`/`to` its heading's line and the line before the next one.
+ */
+function locateEntries(rendered, pages) {
+  const text = new Map(pages)
+  const out = []
+  for (const r of rendered) {
+    for (const part of r.parts) {
+      const lines = text.get(part.file).split('\n')
+      const page = path.posix.basename(part.file, '.md')
+      let at = 0
+      const found = []
+      for (const chunk of part.chunks) {
+        while (at < lines.length && lines[at] !== `## ${chunk.name}`) at++
+        found.push({ chunk, from: at + 1 })
+        at++
+      }
+      found.forEach(({ chunk, from }, i) => {
+        const next = found[i + 1]?.from ?? lines.length
+        const to = next - 1
+        out.push({ name: chunk.name, kind: chunk.kind, summary: chunk.summary, page, from, to })
+      })
+    }
+  }
+  return out
+}
+
+/** Where the units a builder copies live: their imports of the SDK pick the block's names. */
+const UNIT_SOURCE_DIRS = ['apps/web/src', 'apps/cli/src']
+const UNIT_PACKAGE_DIR = 'packages'
+/** The guidance a builder reads: a name it tells them to use is in the block too. */
+const GUIDANCE = [
+  '.claude/rules/kit',
+  '.claude/skills/rf-how-do-i',
+  'apps/web/src/plugins/KIT.md',
+  KIT_MD,
+]
+
+function filesUnder(root, rel, test) {
+  const abs = path.join(root, rel)
+  if (!fs.existsSync(abs)) return []
+  if (fs.statSync(abs).isFile()) return test(rel) ? [rel] : []
+  return fs
+    .readdirSync(abs, { withFileTypes: true })
+    .filter(d => d.name !== 'node_modules' && !d.name.startsWith('.'))
+    .flatMap(d => filesUnder(root, path.posix.join(rel, d.name), test))
+}
+
+/**
+ * The names the `KIT.md` block shows, as `<page stem>\0<name>`: every SDK name a unit in this tree
+ * imports (the example domains, the reference plugins, the scaffold), and every one the guidance
+ * names in backticks. Nothing ranked, nothing counted: a name nobody uses or recommends is still
+ * one grep away in `llms.txt`. The block itself is left out of the scan, so it never feeds itself.
+ */
+function chosenNames(root, pkgName, entries) {
+  const pagesOf = new Map()
+  for (const e of entries) {
+    const stem = e.page.replace(/-\d+$/, '')
+    pagesOf.set(e.name, new Set([...(pagesOf.get(e.name) ?? []), stem]))
+  }
+  const chosen = new Set()
+  const code = f => /\.(ts|tsx)$/.test(f) && !/\.test\.tsx?$/.test(f)
+  const plugins = fs.existsSync(path.join(root, UNIT_PACKAGE_DIR))
+    ? fs
+        .readdirSync(path.join(root, UNIT_PACKAGE_DIR))
+        .filter(d => d.startsWith('plugin-'))
+        .map(d => `${UNIT_PACKAGE_DIR}/${d}/src`)
+    : []
+  const imports = new RegExp(
+    `import\\s+(?:type\\s+)?\\{([^}]*)\\}\\s+from\\s+'${pkgName}/([\\w-]+)'`,
+    'g'
+  )
+  for (const file of [...UNIT_SOURCE_DIRS, ...plugins].flatMap(d => filesUnder(root, d, code))) {
+    for (const [, names, sub] of fs.readFileSync(path.join(root, file), 'utf8').matchAll(imports)) {
+      for (const raw of names.split(',')) {
+        const name = raw
+          .replace(/^\s*type\s+/, '')
+          .split(/\s+as\s+/)[0]
+          .trim()
+        if (name && pagesOf.get(name)?.has(sub)) chosen.add(`${sub}\0${name}`)
+      }
+    }
+  }
+  const md = f => f.endsWith('.md')
+  for (const file of GUIDANCE.flatMap(d => filesUnder(root, d, md))) {
+    let text = fs.readFileSync(path.join(root, file), 'utf8')
+    const begin = text.indexOf(INDEX_BEGIN)
+    const end = text.indexOf(INDEX_END)
+    if (begin !== -1 && end > begin) text = text.slice(0, begin) + text.slice(end)
+    for (const [, name] of text.matchAll(/`([A-Za-z_$][\w$]*)/g)) {
+      for (const stem of pagesOf.get(name) ?? []) chosen.add(`${stem}\0${name}`)
+    }
+  }
+  return chosen
+}
+
+/**
+ * `llms.txt`: one line per export, `<name> <page>:<from>-<to> <kind> — <first sentence>`. The root
+ * and the `.md` are said once, so a line is short and a grep for a name is the whole answer.
+ */
+function renderIndex(pkgName, outDir, entries) {
+  return `${[
+    `# ${pkgName}: every export`,
+    '',
+    `Generated. Do not edit. A location is \`<page>:<from>-<to>\`: lines of \`${outDir}/<page>.md\`.`,
+    `Find a name, then read its lines: \`grep -w <Name> ${outDir}/llms.txt\`, then \`sed -n '<from>,<to>p' ${outDir}/<page>.md\`.`,
+    '',
+    ...entries.map(
+      e => `${e.name} ${e.page}:${e.from}-${e.to} ${e.kind}${e.summary ? ` — ${e.summary}` : ''}`
+    ),
+  ].join('\n')}\n`
+}
+
+/**
+ * `kitMd` with its index block rewritten, or null when it has no markers (an app may drop them).
+ * One line per page, the root said once: `|ai:{PluginAgent,agentCtx,AgentCtx}`. `chosen` holds
+ * `<page stem>\0<name>` (`chosenNames`).
+ */
+export function withIndexBlock(kitMd, pkgName, outDir, entries, chosen) {
+  const begin = kitMd.indexOf(INDEX_BEGIN)
+  const end = kitMd.indexOf(INDEX_END)
+  if (begin === -1 || end < begin) return null
+  const byPage = new Map()
+  for (const e of entries) {
+    const stem = e.page.replace(/-\d+$/, '')
+    if (!chosen.has(`${stem}\0${e.name}`)) continue
+    const list = byPage.get(stem) ?? []
+    if (!list.includes(e.name)) list.push(e.name)
+    byPage.set(stem, list)
+  }
+  const lines = [...byPage].map(([page, names]) => `|${page}:{${names.join(',')}}`)
+  const block = [
+    INDEX_BEGIN,
+    `\`${pkgName}\`: the names units import and the guides name, by subpath (generated). Every export, with its lines: \`grep -w <Name> ${outDir}/llms.txt\``,
+    '',
+    '```',
+    `|root: ${outDir}`,
+    ...lines,
+    '```',
+  ].join('\n')
+  return `${kitMd.slice(0, begin)}${block}\n${kitMd.slice(end)}`
 }
 
 // ---- reading declarations ----------------------------------------------------------------------
@@ -383,6 +543,7 @@ function renderSubpath({ sub, list, files, index }) {
   const chunks = list.map(e => {
     const lines = [`## ${e.name}`, '']
     let kind = e.kind
+    let chunkSummary = ''
     const expanded = new Set([`${e.file}#${e.name}`])
     const memberBlock = (title, members) => {
       if (title) lines.push(title, '')
@@ -412,6 +573,7 @@ function renderSubpath({ sub, list, files, index }) {
       const where = e.file === sub.file ? '' : ` Declared in ${code(e.file)}.`
       lines.push(`${d.kind}.${where}`, '')
       if (doc) lines.push(doc, '')
+      chunkSummary = doc
       if (d.signature.length > 0) lines.push('```ts', ...d.signature, '```', '')
       const seen = new Set([`${e.file}#${e.name}`])
       if (d.interfaces) {
@@ -432,6 +594,7 @@ function renderSubpath({ sub, list, files, index }) {
     return {
       name: e.name,
       kind,
+      summary: chunkSummary,
       key: `${e.file}#${e.name}`,
       text: `${lines.join('\n').trimEnd()}\n`,
     }

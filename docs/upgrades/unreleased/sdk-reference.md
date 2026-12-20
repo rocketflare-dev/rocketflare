@@ -16,9 +16,12 @@ manual: false
 - `docs/kit-sdk/` is generated: an upgrade regenerates it, never merges it, and the edit guard refuses a hand edit.
 - First sentences added or reworded on `AgentMeta`, `AgentCtx`, `RequestCtx`'s error helpers, `PluginUploadTarget.prepare`/`confirm`, `ServerPlugin.shared`/`requires` and `PluginIngestTextInput`. Comments only.
 - `.claude/rules/kit/agents.md` and `packages/kit-sdk/README.md` point at the reference.
+- `docs/kit-sdk/llms.txt`: one line per export, `<Name> <page>:<from>-<to> <kind> — <first sentence>`, the root and `.md` said once, so `grep -w <Name>` then `sed -n` over the lines reads one entry.
+- The root `KIT.md` carries a generated block between `<!-- BEGIN:kit-sdk-index -->` and `<!-- END:kit-sdk-index -->`: per subpath, the names the app's units import and the guides name. The same command rewrites only that block.
 
 ## How to apply
 
+- If your `KIT.md` kept the kit's, the upgrade brings the markers. If you rewrote it, add the two marker lines where you want the index, then run `node packages/kit-tools/bin/plugin-api-doc.mjs`.
 - Nothing to do: `pnpm kit:upgrade` runs `plugin-api-doc`, which writes `docs/kit-sdk/`.
 - If you edited a kit-sdk docblock, run `node packages/kit-tools/bin/plugin-api-doc.mjs` after the upgrade and commit what it writes.
 
