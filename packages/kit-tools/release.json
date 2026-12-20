@@ -1561,7 +1561,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.12.0",
-      "digest": "9acac770a1ad73c44427b875b5f1f8ad5fc8dcd45825d974c90cd8aa86ac061a",
+      "digest": "4cbbd6196c55ca6909f1c71ada46a90f5cff05cf540db8f9d16cd874b9d2b980",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1681,7 +1681,7 @@
         "src/design/ui-build-report.d.mts": "6c895721914d27ed982bc50ea31ea2fa0e0555631af93b3973b5913cfc77d103",
         "src/design/ui-build-report.mjs": "642cfdcdcde2fe996bee10acd33018a5b7546ae47404349903d6030946773c1b",
         "src/design/ui-lint.d.mts": "3320af11fbab9b2e135842c3caf01716eff450e6f18c195738c459c2799852a0",
-        "src/design/ui-lint.mjs": "bd61dff45bab0fb0b978e2efa8691adc6c886a78e68c6e95e5ff834f89f394e5",
+        "src/design/ui-lint.mjs": "5f5592d81f7fdc4a109ccf01a72a749bbbe23dbec58a40c71570460f59308419",
         "src/dev/agent-replay.ts": "797ea4052f7564a48eaec06398d7b907a864cbd1c3ae6fe95ba41d954306aae6",
         "src/dev/cloudflared.d.mts": "f022c7caa0dd71f73c8895b77b9e1347966d4bd068ede4911a6330e2fb86ec75",
         "src/dev/cloudflared.mjs": "24597782d058ce15a69f7842c64b5bb3ff1bf041abad32827835fc261a034878",
@@ -1961,7 +1961,7 @@
         "tests/config/tree-lock.test.ts": "fcd616433f0b936be6a350d8e9dd7b41b11e628422f0733adf88f15bf8348b82",
         "tests/config/tunnel-dev.test.ts": "29e7df9329ead1891120330b1b73523c86ff9a03d975bda3038b29993bd7526f",
         "tests/config/ui-bundle-check.test.ts": "9b541397398c0553d47fde603d05a69b56c4f2c4bf8fa1c2aba582a131892767",
-        "tests/config/ui-lint-lib.test.ts": "4e1b0e39b002b4d18796aa1917e6eecc2898222d4a2fc7a3a7ad4a2b92704f29",
+        "tests/config/ui-lint-lib.test.ts": "e1009e5e2aae5e329195c0c3408017881fa47226ad2ced3efa18e3e118f6a48e",
         "tests/config/unified-diff.test.ts": "0332094b3999f3b41603e84c624198b53af6d04d20c71231b317795604f19b47",
         "tests/config/unit-tool-declarations.test.ts": "1f8126fb0a81f028488714b2a7f92e4c3ca4480a7768c051fea2963453236bf1",
         "tests/config/units-lib.test.ts": "7f2a9fa192c21a0be37e0dd8ef27ec35a58b769a99ac3804ae59cc739a7823d2",

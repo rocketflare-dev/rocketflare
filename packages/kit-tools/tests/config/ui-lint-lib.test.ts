@@ -277,6 +277,14 @@ describe('reflexes in TSX', () => {
         <textarea name="c" />
       </Modal>`
     expect(rules(tsx(modal))).toEqual(['reflex-modal'])
+    expect(rules(tsx('<input className="input" type="search" value={q} />'))).toEqual([
+      'hand-built-search',
+    ])
+    expect(rules(tsx("<input type={'search'} />"))).toEqual(['hand-built-search'])
+    expect(tsx('<input type="text" />')).toEqual([])
+    expect(
+      lintTsx('<input type="search" />', 'kit-ui/src/components/shared/SearchInput.tsx')
+    ).toEqual([])
   })
 })
 

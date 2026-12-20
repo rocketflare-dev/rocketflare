@@ -48,6 +48,8 @@ above. In an app a ban is a warning: new UI follows the rules, and a style the a
   `EmptyState` that says what to do next)
 - Selection, caret, scrollbars and focus ring themed; tabular numerals where numbers line up
 - Copy in the person's words, never the kit's internals or a raw event code
+- **Use the kit's controls before building one**: a search or filter field is `SearchInput`, a page head
+  `PageHeader`, a box of work `SectionPanel` (`@rocketflare/kit-sdk/ui-kit`; every name: `docs/kit-sdk/ui-kit.md`)
 - One authored motion moment per screen at most
 
 **Bans**, and what to do instead:
