@@ -20,9 +20,12 @@ until the map file exists**, and never the rules a subagent's ticket will read:
    does a feature like this use?"): send them to Haiku at once. While they run, write the contract from
    the request (in your scratch folder while a rename runs: it rewrites names); don't read the rules yourself
 3. **Run the frontier**: start every unblocked ticket together, in one message
-4. **Record and re-chart**: one line per answer under decisions, new tickets, things ruled out of scope
-5. **Stop** when nothing is unclear or open and `pnpm gate` is green. Read the person's request again,
-   line by line: each rule is built and tested, or the report says what differs. Report the decisions you made
+4. **Record and re-chart**: one line per answer under decisions, new tickets, things ruled out of scope.
+   An answer from the person that states a rule is a new numbered rule, in their words, at once; tell
+   any running ticket it touches
+5. **Stop** when nothing is unclear or open and `pnpm gate` is green. Read the person's request and every
+   numbered rule again, line by line: each is built and tested, or the report says what differs. Report
+   the decisions you made
 
 | Ticket | Who | Reads |
 |---|---|---|

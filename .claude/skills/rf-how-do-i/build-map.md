@@ -29,6 +29,7 @@ R2. An item under repair can't be booked.
 
 **The person's rules live only here.** Copy each one in their words, numbered, never paraphrased into a
 separate spec: a brief names the lines it covers, and a rule left out of every brief is never built.
+A rule in a later answer from the person joins the list the same way.
 
 **Ticket or not yet clear?** Whether you can state the question or the work precisely now, not whether
 you can answer it now. A precise but blocked piece is a ticket with `blocked by`.
