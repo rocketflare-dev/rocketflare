@@ -18,7 +18,12 @@ import type {
   EmailHandler as CoreEmailHandler,
   EmailContext,
 } from '@rocketflare/kit-core/email/internal/inbound'
-import { queueEmail as queueOutboxEmail } from '@rocketflare/kit-core/email/internal/outbox'
+import {
+  enqueueOutboxEmail,
+  queueEmail as queueOutboxEmail,
+  writeOutboxEmail,
+} from '@rocketflare/kit-core/email/internal/outbox'
+import { requireJobsQueue } from '@rocketflare/kit-core/jobs/internal/producer'
 import type { InboundEmail } from '@rocketflare/kit-core/platform/types'
 import { type BackgroundMethods, backgroundMethods } from './jobs'
 import type { PluginContext } from './types'
@@ -34,7 +39,8 @@ export type { EmailContext } from '@rocketflare/kit-core/email/internal/inbound'
  * Outbound: the kit's own email layout, so a unit's messages look like the kit's. `emailShell(
  * ctx.config, subject, bodyHtml)` is the whole document (the app's name above, "Sent by …" below),
  * `emailButton(url, label)` the call to action, `escapeHtml` for every value put in a body. Send
- * the result with `queueEmail(ctx, …)` (below), never inline and never as a hand-built `email.send`
+ * the result with `queueEmail(ctx, …)` (below; `writeEmail` then `enqueueEmail` to write it inside a
+ * transaction), never inline and never as a hand-built `email.send`
  * job: that job carries the id of an outbox row, not the message.
  */
 export {
@@ -64,8 +70,9 @@ export interface QueuedEmail {
  * message. The kit's handler sends it and clears the row's content. It writes the row AND enqueues
  * the job at once, so call it after your own transaction has committed, on `ctx.db`, never with a
  * transaction's handle: a job enqueued before the commit can run before the row is visible, find
- * nothing, and the email is never sent. The row then does not commit with its cause; a failure
- * between your commit and this call loses the email. Answers the row's id. A deployment without `JOBS_QUEUE` throws before anything is written.
+ * nothing, and the email is never sent. Where the row should commit with its cause, use
+ * `writeEmail` inside the transaction and `enqueueEmail` after it (below). Answers the row's id. A
+ * deployment without `JOBS_QUEUE` throws before anything is written.
  */
 export async function queueEmail(
   ctx: Pick<PluginContext, 'db' | 'platform' | 'actor'>,
@@ -76,6 +83,46 @@ export async function queueEmail(
     text: email.text ?? '',
   })
   return { emailId }
+}
+
+/** A written outbox row, as its `email.send` job names it: `writeEmail` answers it. */
+export interface EmailRef {
+  emailId: string
+  /** The organisation the row is for; `null` for a message tied to none. */
+  tenantId: string | null
+}
+
+/**
+ * The first half of `queueEmail`, for an email that must commit with the change that caused it:
+ * write the outbox row on `ctx.db`, the transaction's handle (`{ ...ctx, db: tx }`), and enqueue
+ * nothing. Hand the answer to `enqueueEmail` once the transaction has committed; a rollback takes
+ * the row with it, and nothing was queued. A deployment without `JOBS_QUEUE` throws before
+ * anything is written, so the cause rolls back rather than commit an email no job will send.
+ */
+export async function writeEmail(
+  ctx: Pick<PluginContext, 'db' | 'platform' | 'actor'>,
+  email: QueuedEmail
+): Promise<EmailRef> {
+  requireJobsQueue(ctx.platform.jobs)
+  const { emailId, tenantId } = await writeOutboxEmail(ctx.db, {
+    ...email,
+    text: email.text ?? '',
+  })
+  return { emailId, tenantId }
+}
+
+/**
+ * The second half: queue the `email.send` job for a row `writeEmail` wrote, AFTER its transaction
+ * has committed (never inside it: the job could run before the row is visible and drop it). The
+ * job carries the ref alone. A failure between the commit and this call leaves the row `pending`
+ * and unsent: the outbox's nightly sweep marks it `expired` and clears it after seven days, and
+ * resends nothing.
+ */
+export async function enqueueEmail(
+  ctx: Pick<PluginContext, 'platform' | 'actor'>,
+  ref: EmailRef
+): Promise<void> {
+  await enqueueOutboxEmail(ctx.platform.jobs, { emailId: ref.emailId, tenantId: ref.tenantId })
 }
 
 /**

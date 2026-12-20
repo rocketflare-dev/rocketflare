@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
  * Chunk discipline (`.claude/rules/kit/ui.md`), checked on the client build `vite build` just wrote
- * to `dist/ui` (the Worker's goes to `dist/api`): `pnpm build` runs this straight after it, so the check always reads a fresh bundle, never a stale one. The
- * eager shell must not carry the chat, analytics or markdown dependencies, the run workspace is
- * its own lazy chunk, and protobuf never reaches the browser: `@ag-ui/encoder` and `@ag-ui/proto`
+ * to `dist/ui` (the Worker's goes to `dist/api`): `pnpm build` runs this straight after it, so the check always reads a fresh bundle, never a stale one. No file
+ * of the start-up set (the entry and the `vendor` chunk beside it) may carry the chat, analytics
+ * or markdown dependencies, nor a library the app adds (`uiBuildReport({ eagerForbidden })`), the
+ * run workspace is its own lazy chunk, and protobuf never reaches the browser: `@ag-ui/encoder` and `@ag-ui/proto`
  * are server dependencies, and only `@ag-ui/core`'s zod schemas ship, in the lazy chat chunk. The
  * source-level half (`components/shared` imports no markdown renderer) is
  * `packages/kit-testkit/checks/config/ui-bundle.test.ts`.
@@ -38,7 +39,7 @@
  *   default on every load. A kit choice: it fails here and prints `⚠ [kit-check] theme-list` in
  *   an app.
  *
- * In an app, chunk discipline (a heavy library in the entry, the run workspace not its own chunk,
+ * In an app, chunk discipline (a heavy library at start, the run workspace not its own chunk,
  * nothing misplaced at start) only WARNS too (it fails the kit repository's build): it makes a first visit slower,
  * not the app broken. Protobuf in the browser, not exactly one entry, a second copy of a shared
  * library and a missing or stale build report fail everywhere.
@@ -55,8 +56,12 @@ import { UI_SHARED_LIBRARIES } from '../src/repository/source-roots.mjs'
 
 const DIST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/web/dist/ui')
 
-/** What must never appear in the eager entry chunk. */
-const EAGER_FORBIDDEN = ['recharts', 'drizzle-cube', 'react-markdown']
+/**
+ * What must never load at start: in no chunk `index.html` loads (the entry, and the `vendor` chunk
+ * `vite.config.ts` groups every start-up `node_modules` module into). An app adds its own with
+ * `uiBuildReport({ eagerForbidden })`, which the build's report carries.
+ */
+const EAGER_FORBIDDEN = Object.freeze(['recharts', 'drizzle-cube', 'react-markdown'])
 /** What must never appear in ANY chunk: the protobuf transport is the server's business. */
 const FORBIDDEN_ANYWHERE = ['@bufbuild/protobuf', '@ag-ui/proto', '@ag-ui/encoder']
 
@@ -73,6 +78,34 @@ function startFiles(html) {
     if (isScript || /\brel="(?:modulepreload|stylesheet)"/.test(tag)) out.push(`assets/${ref}`)
   }
   return [...new Set(out)]
+}
+
+/**
+ * Each library on the never-at-start list (the kit's, and the app's from the build's report when
+ * there is one) that a JavaScript file `index.html` loads carries: named in its source, or one of
+ * its modules (the report's ids) under `node_modules/<name>/`. `[{ file, name }]`, the entry's
+ * first, in the order `index.html` loads them.
+ */
+function eagerForbiddenAt(dist, html, entry) {
+  const reportFile = path.join(path.dirname(dist), path.basename(UI_BUILD_REPORT))
+  const report = existsSync(reportFile) ? JSON.parse(readFileSync(reportFile, 'utf8')) : null
+  const names = [...new Set([...EAGER_FORBIDDEN, ...(report?.eagerForbidden ?? [])])]
+  const idsOf = new Map((report?.chunks ?? []).map(c => [c.file, c.modules.map(m => m.id)]))
+  const files = startFiles(html)
+    .filter(f => f.endsWith('.js') && existsSync(path.join(dist, f)))
+    .sort((a, b) => (b === `assets/${entry}`) - (a === `assets/${entry}`))
+  const out = []
+  for (const file of files) {
+    const source = readFileSync(path.join(dist, file), 'utf8')
+    const ids = idsOf.get(file) ?? []
+    for (const name of names) {
+      const needle = `node_modules/${name}/`
+      if (source.includes(name) || ids.some(id => id.includes(needle))) {
+        out.push({ file: file.slice('assets/'.length), name })
+      }
+    }
+  }
+  return out
 }
 
 /** The module ids an installed plugin owns: its tree, and any module only such modules import. */
@@ -311,9 +344,15 @@ export function checkUiBundle(dist, { runPage = true, budget = 'fail', warnings 
     : []
   if (entry.length !== 1) problems.push(`expected one eager entry chunk, found ${entry.length}`)
   else {
-    const source = read(entry[0])
-    for (const needle of EAGER_FORBIDDEN) {
-      if (source.includes(needle)) appWarns.push(`the eager entry chunk carries ${needle}`)
+    // Every file of the start-up set, not the entry alone: `vite.config.ts` groups each start-up
+    // `node_modules` module into the `vendor` chunk, so a static import of a forbidden library
+    // lands there.
+    for (const { file, name } of eagerForbiddenAt(dist, readFileSync(html, 'utf8'), entry[0])) {
+      appWarns.push(
+        file === entry[0]
+          ? `the eager entry chunk carries ${name}`
+          : `the start-up chunk ${file} carries ${name}`
+      )
     }
   }
   // The run workspace is reached from a notification by people who may never open any other AI

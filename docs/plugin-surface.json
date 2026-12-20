@@ -252,12 +252,15 @@
     { "entry": "@rocketflare/kit-sdk/email", "kind": "member", "name": "EmailCtx.waitUntil" },
     { "entry": "@rocketflare/kit-sdk/email", "kind": "interface", "name": "EmailHandler" },
     { "entry": "@rocketflare/kit-sdk/email", "kind": "function", "name": "emailLocalPart" },
+    { "entry": "@rocketflare/kit-sdk/email", "kind": "interface", "name": "EmailRef" },
     { "entry": "@rocketflare/kit-sdk/email", "kind": "function", "name": "emailShell" },
     { "entry": "@rocketflare/kit-sdk/email", "kind": "function", "name": "emailSubaddress" },
+    { "entry": "@rocketflare/kit-sdk/email", "kind": "function", "name": "enqueueEmail" },
     { "entry": "@rocketflare/kit-sdk/email", "kind": "function", "name": "escapeHtml" },
     { "entry": "@rocketflare/kit-sdk/email", "kind": "type", "name": "PluginEmailMessage" },
     { "entry": "@rocketflare/kit-sdk/email", "kind": "interface", "name": "QueuedEmail" },
     { "entry": "@rocketflare/kit-sdk/email", "kind": "function", "name": "queueEmail" },
+    { "entry": "@rocketflare/kit-sdk/email", "kind": "function", "name": "writeEmail" },
     { "entry": "@rocketflare/kit-sdk/emit", "kind": "interface", "name": "AgentEventBinding" },
     { "entry": "@rocketflare/kit-sdk/emit", "kind": "interface", "name": "AgentEventTrigger" },
     { "entry": "@rocketflare/kit-sdk/emit", "kind": "interface", "name": "DeliveredEvent" },
@@ -1228,6 +1231,7 @@
     "EmailCtx.waitUntil": ["@rocketflare/kit-sdk/email"],
     "EmailHandler": ["@rocketflare/kit-sdk/email"],
     "emailLocalPart": ["@rocketflare/kit-sdk/email"],
+    "EmailRef": ["@rocketflare/kit-sdk/email"],
     "emailShell": ["@rocketflare/kit-sdk/email"],
     "emailSubaddress": ["@rocketflare/kit-sdk/email"],
     "Emit": ["@rocketflare/kit-sdk/emit"],
@@ -1236,6 +1240,7 @@
     "EmptyState": ["@rocketflare/kit-sdk/ui-kit"],
     "EmptyStateCard": ["@rocketflare/kit-sdk/ui-kit"],
     "enableMcp": ["@rocketflare/kit-testkit/integration"],
+    "enqueueEmail": ["@rocketflare/kit-sdk/email"],
     "EntityResolver": ["@rocketflare/kit-sdk/knowledge"],
     "EntityResolveScope": ["@rocketflare/kit-sdk/knowledge"],
     "EntityTypeRegistration": ["@rocketflare/kit-sdk/knowledge"],
@@ -1938,6 +1943,7 @@
     "WorkflowCtx.step": ["@rocketflare/kit-sdk/workflow"],
     "WorkflowCtx.waitForEvent": ["@rocketflare/kit-sdk/workflow"],
     "workflowCtxOn": ["@rocketflare/kit-sdk/workflow"],
-    "WorkflowCtxOptions": ["@rocketflare/kit-testkit/unit"]
+    "WorkflowCtxOptions": ["@rocketflare/kit-testkit/unit"],
+    "writeEmail": ["@rocketflare/kit-sdk/email"]
   }
 }

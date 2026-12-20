@@ -3,9 +3,8 @@
  * served), what `packages/kit-tools/bin/check-ui-bundle.mjs` needs and cannot read from the emitted
  * files alone — every chunk with its modules and their rendered sizes, the static and dynamic
  * imports between chunks, each chunk's stylesheets, which module imports which (statically and
- * lazily), and the app's
- * start-up budget, handed in from `vite.config.ts`, the app's own file. The check then measures
- * what a first visit loads (what `index.html` names), the copies of each shared library among the
+ * lazily), and the app's start-up budget and its own never-at-start libraries, handed in from
+ * `vite.config.ts`, the app's own file. The check then measures what a first visit loads (what `index.html` names), the copies of each shared library among the
  * module ids, and the signed-in views the budget names.
  *
  * It also writes the app's theme list onto `index.html`, in dev and in the build (`./theme-list.mjs`),
@@ -33,13 +32,19 @@ export const UI_BUILD_REPORT = 'dist/ui-build.json'
  *   webDir: string,
  *   startUp?: { files?: number, jsGzipBytes?: number },
  *   views?: Record<string, { modules: string[], files?: number, jsGzipBytes?: number }>,
+ *   eagerForbidden?: string[],
  * }} options `startUp`: the ceilings on what `index.html` loads, which only warn (files, gzip
  *   bytes of the app's and the kit's JavaScript — an installed plugin's share and its own chunk are not counted, nor
  *   the stylesheet); `views`: the same for a signed-in view, beyond the start-up set — `modules`
  *   are app-relative module paths whose lazy imports the view loads
- *   (`src/ui/pages/home-sections.ts`).
+ *   (`src/ui/pages/home-sections.ts`); `eagerForbidden`: libraries (package names) the app bans
+ *   from every file `index.html` loads, beside the kit's own list (`recharts`, `drizzle-cube`,
+ *   `react-markdown`): chunk discipline, so a warning in an app and a failure in the kit.
  */
-export function uiBuildReport({ webDir, startUp, views = {} }) {
+export function uiBuildReport({ webDir, startUp, views = {}, eagerForbidden = [] }) {
+  if (!Array.isArray(eagerForbidden) || eagerForbidden.some(n => typeof n !== 'string' || !n)) {
+    throw new Error('uiBuildReport: eagerForbidden is a list of package names')
+  }
   const repoRoot = path.resolve(webDir, '../..')
   const rel = id =>
     id.startsWith('\0') ? id : path.relative(repoRoot, id).split(path.sep).join('/')
@@ -96,6 +101,8 @@ export function uiBuildReport({ webDir, startUp, views = {} }) {
       const report = {
         webDir: rel(path.resolve(webDir)),
         budget: { startUp: startUp ?? null, views },
+        // The app's never-at-start libraries; `check-ui-bundle` adds the kit's own.
+        eagerForbidden: [...new Set(eagerForbidden)],
         // The list the page must carry (`check-ui-bundle` reads the built `index.html` back); null
         // when the app has none.
         themes: themes ? themes.map(theme => theme.name) : null,

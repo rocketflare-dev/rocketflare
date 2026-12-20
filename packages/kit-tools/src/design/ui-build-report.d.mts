@@ -32,4 +32,9 @@ export function uiBuildReport(options: {
   webDir: string
   startUp?: UiBudget
   views?: Record<string, UiViewBudget>
+  /**
+   * Libraries (package names) no file `index.html` loads may carry, beside the kit's own
+   * (`recharts`, `drizzle-cube`, `react-markdown`). Chunk discipline: a warning in an app.
+   */
+  eagerForbidden?: string[]
 }): Plugin

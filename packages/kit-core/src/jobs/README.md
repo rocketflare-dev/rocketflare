@@ -135,7 +135,8 @@ job.
   payload is `{ emailId, tenantId? }`. The caller writes the row (recipient, subject, html, text,
   link, reason, the organisation or null) in the transaction of the change that caused it where
   there is one (`writeOutboxEmail`, then `enqueueOutboxEmail` after the commit), or both at once
-  (`queueEmail`; a domain or a plugin: `queueEmail(ctx, …)` from `@rocketflare/kit-sdk/email`).
+  (`queueEmail`; a domain or a plugin: `queueEmail(ctx, …)` from `@rocketflare/kit-sdk/email`, or
+  its `writeEmail` in the transaction and `enqueueEmail` after the commit).
   The handler reads the row under the payload's tenant, sends, and settles it `sent` (or `logged`
   with no sender) with `sentAt` and the provider's id, clearing every content column, the
   address included; a row already settled is not sent again. What stays: the reason, the
