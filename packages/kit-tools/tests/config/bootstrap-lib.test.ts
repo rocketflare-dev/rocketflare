@@ -32,6 +32,7 @@ import {
   localDriverFor,
   parseBootstrapArgs,
   parseBootstrapSkip,
+  parseDevDbArgs,
   parseNvmrc,
   parseWhoami,
   placeholderBrandWarnings,
@@ -783,5 +784,25 @@ describe('bootstrap.mjs with steps skipped', () => {
     expect(result.status).toBe(2)
     expect(result.stderr).toMatch(/unknown step nope/)
     expect(result.stdout).not.toMatch(/1\/10/)
+  })
+})
+
+describe('parseDevDbArgs (dev-db.mjs)', () => {
+  it('answers help before anything runs, for every command', () => {
+    expect(parseDevDbArgs(['down', '--help'])).toEqual({ help: true })
+    expect(parseDevDbArgs(['-h'])).toEqual({ help: true })
+  })
+
+  it('refuses an unknown flag or command instead of running', () => {
+    expect(parseDevDbArgs(['down', '--force'])).toEqual({ error: 'down does not take --force' })
+    expect(parseDevDbArgs(['stop'])).toEqual({ error: 'unknown command "stop"' })
+    expect(parseDevDbArgs(['up', '--port'])).toEqual({ error: '--port needs a value' })
+  })
+
+  it('accepts what each command takes', () => {
+    expect(parseDevDbArgs([])).toEqual({ command: 'up' })
+    expect(parseDevDbArgs(['up', '--port', '5440', '--neon', '--json'])).toEqual({ command: 'up' })
+    expect(parseDevDbArgs(['up', '--port=5440'])).toEqual({ command: 'up' })
+    expect(parseDevDbArgs(['env', '--', 'pnpm', 'seed', '--help'])).toEqual({ command: 'env' })
   })
 })

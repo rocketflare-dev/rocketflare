@@ -42,6 +42,7 @@ import {
   databaseUrlPort,
   databaseUrlTarget,
   isLocalDatabaseUrl,
+  parseDevDbArgs,
   planDevDbPort,
   publishedHostPorts,
   readDevVars,
@@ -412,14 +413,24 @@ async function env(argv) {
   for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => child.kill(sig))
 }
 
+const USAGE = `usage: pnpm dev:db:up [--json] [--port <n>] [--neon | --postgres]
+       pnpm dev:db:down [--json]      stop THIS checkout's database, never another's
+       pnpm dev:db:status [--json]    what is running, where, on which port
+       node packages/kit-tools/bin/dev-db.mjs env -- <command…>`
+
 const argv = process.argv.slice(2)
-const command = argv[0] ?? 'up'
+const parsed = parseDevDbArgs(argv)
+if ('help' in parsed) {
+  console.log(USAGE)
+  process.exit(0)
+}
+if ('error' in parsed) {
+  console.error(`dev-db: ${parsed.error}\n\n${USAGE}`)
+  process.exit(2)
+}
+const { command } = parsed
 const json = argv.includes('--json')
 if (command === 'up') await up(argv, json)
 else if (command === 'down') await down(json)
 else if (command === 'status') await status(json)
-else if (command === 'env') await env(argv)
-else {
-  console.error(`dev-db: unknown command "${command}" (up | down | status | env -- <cmd>)`)
-  process.exit(2)
-}
+else await env(argv)
