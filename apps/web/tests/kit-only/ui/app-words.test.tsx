@@ -78,9 +78,7 @@ describe("the app's word on kit screens", () => {
 
   it('an activity sentence', () => {
     const event = { type: 'tenant.created', metadata: {}, actor: null, userId: null }
-    expect(activitySentence(event, undefined, orgWords(BRAND.words))).toBe(
-      'The club was created'
-    )
+    expect(activitySentence(event, undefined, orgWords(BRAND.words))).toBe('The club was created')
     expect(activitySentence(event)).toBe('The organisation was created')
   })
 
