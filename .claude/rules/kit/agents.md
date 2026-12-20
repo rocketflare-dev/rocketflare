@@ -58,6 +58,9 @@ type, without reading source: `grep -w AgentCtx docs/kit-sdk/llms.txt` gives its
   schema, or one that fails your own check (a required field missing) throws, and the run fails. The
   page then says the read failed and what was kept, in its own words: `run.error` is the kit's sentence
   for the log (`submit_answer: the model did not return valid input`), never shown to a person
+- **Leave `maxTokens` at its default (4096) unless the answer needs more.** A structured answer cut off
+  at the limit is asked once more at double it, then fails `cut off at maxTokens N`: raise it, never lower
+  it to save money
 - **Past the point of no return, call `ctx.committed(value)`** (ids and scalars) after the `once` that
   saved: a failed or cancelled run then carries it as `run.committed`, and the page reads that to say
   what was kept (null: nothing was), never a guess from `status`. One value per run; each call replaces

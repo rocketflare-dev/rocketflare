@@ -155,7 +155,7 @@
     "kit-ai": {
       "name": "@rocketflare/kit-ai",
       "version": "1.12.0",
-      "digest": "81ea0130e581837cc30dae89ec12c662740b3cf3da36c19818ff541b0d2ed5c1",
+      "digest": "1f11ced93c9161ca2d0e80def46dd42aadb65d5f50869b74243a16000073a107",
       "dependencies": {
         "@ag-ui/encoder": "1.0.4",
         "@anthropic-ai/sdk": "1.23.0",
@@ -284,7 +284,7 @@
         "src/spend/usage.ts": "66c58d075c2c9fe12d312eaf77bd96e5d79f76f3a1cae06b640261c0ece5c5b7",
         "src/tool-loop/CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "src/tool-loop/README.md": "632d80df524827b48963d01a43bf3175cdfaab386326a4a4a366664ada4f3043",
-        "src/tool-loop/agent-loop.ts": "5c42a9301f32fb74cba57e1a9aaa38dcfe524e340340bc1cf99ee8a950de8e5a",
+        "src/tool-loop/agent-loop.ts": "c98aabd14e1169911d81c6b7c2b106e2dce64e17df3fe3fb6a4f11521e955f1e",
         "src/tool-loop/internal/context.ts": "e52634dbfd35e93a77250a3a249895d86a82725b0c3407c151b1711ddc5995e1",
         "src/tool-loop/internal/egress-guard.ts": "465aad535f335af7d8cea5d9106a62453044a7bb68f328ed0e83b7d1ca568f8b",
         "src/tool-loop/internal/egress-required.ts": "1135f71887b36da1723d4127fb16f577eb1c590182c6c1e4069456ad15a1c03d",
@@ -366,7 +366,7 @@
         "tests/api/security/unpriced-model-under-cost-cap.test.ts": "7bce2d5d6853833485ff3bcb12af9e9ffc704b31ee367392d5ae26ba782f5787",
         "tests/api/tool-actor.test.ts": "90fb16cd156f62a2aef869ba1d9e4a97be460c69456ec08a031d3491ab1888b3",
         "tests/config/agent-concurrent-tools.test.ts": "0a49ef875831d9b6fbfa709817ca4347c8d3fdd5bea76624e527cd6aa2e466b8",
-        "tests/config/agent-loop.test.ts": "a7460d47ebe3130b56ea6ca4aea69d2456e9ac376696896029da95260f739e7a",
+        "tests/config/agent-loop.test.ts": "c05154b9e84bd5b991dfeaa57b9e0e298654375237ae911b8b5f13ba05c10d56",
         "tests/config/agent-policy.test.ts": "5c8347c6a532d20fe1aa51452f6eb2e9e2c26fe10f51535350cf9eca70db5e96",
         "tests/config/agent-tool-loop-interrupt.test.ts": "c642069a0f94caf7d1dc2dd46761e8a064092d758301b2266638f8404aa564c9",
         "tests/config/agui-contract.test.ts": "10871c5bda670369bdc5491ded4020e7ac18ccf16617da6fe27c92f4799e8339",

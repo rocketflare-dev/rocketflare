@@ -484,7 +484,8 @@ export interface CallStructuredToolOptions<T> extends ModelCallOptions {
 
 /**
  * Force ONE tool call and return its zod-validated input. On a parse failure the model is told the
- * issues and asked once more; a second failure throws `StructuredOutputError`.
+ * issues and asked once more; a second failure throws `StructuredOutputError`. An answer cut off at
+ * `maxTokens` is asked again at double the limit, and a second cut-off throws naming the limit.
  */
 export async function callStructuredTool<T>(
   client: ChatClient,
@@ -498,11 +499,12 @@ export async function callStructuredTool<T>(
   const messages: ChatMessage[] = [...opts.messages]
   let usage = ZERO_USAGE
   let lastIssues: unknown
+  let maxTokens = opts.maxTokens ?? 4096
 
   for (let attempt = 0; attempt < 2; attempt++) {
     const result = await client.complete({
       model: opts.model,
-      maxTokens: opts.maxTokens ?? 4096,
+      maxTokens,
       system: opts.system,
       messages,
       tools: [tool],
@@ -517,6 +519,20 @@ export async function callStructuredTool<T>(
     if (parsed?.success) {
       opts.onUsage?.(usage)
       return parsed.data
+    }
+    // Cut off at the limit: the partial input fails the schema, and telling the model so cannot
+    // help. Ask the same question again with room to finish, and name the limit when that fails.
+    if (result.stopReason === 'max_tokens') {
+      lastIssues = { reason: 'cut off at maxTokens', maxTokens }
+      if (attempt === 0) {
+        maxTokens *= 2
+        continue
+      }
+      opts.onUsage?.(usage)
+      throw new StructuredOutputError(
+        `${opts.tool.name}: the answer was cut off at maxTokens ${maxTokens}; raise maxTokens`,
+        lastIssues
+      )
     }
     // No call: keep what the model said instead — the one clue a person has when a provider
     // without `tool_choice` (Workers AI) answers in prose.
