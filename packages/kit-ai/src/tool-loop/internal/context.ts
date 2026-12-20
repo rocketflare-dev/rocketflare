@@ -99,4 +99,6 @@ export interface ToolSourceUnit extends CoreUnit {
   /** The deprecated name of `tools`, read when `tools` is absent. */
   readonly agentTools?: (ctx: AgentToolContext) => Tool[] | Promise<Tool[]>
   readonly knowledgeSources?: (scope: AccessScope) => readonly string[] | Promise<readonly string[]>
+  /** What the unit's records in the knowledge base are: joins `search_knowledge`'s prompt hint. */
+  readonly knowledgeDescription?: string
 }

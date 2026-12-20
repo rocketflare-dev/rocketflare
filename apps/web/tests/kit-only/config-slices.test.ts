@@ -16,6 +16,8 @@ type CoreKeys =
   | 'APP_ENV'
   | 'APP_URL'
   | 'APP_NAME'
+  | 'ORG_WORD'
+  | 'ORG_WORDS'
   | 'APP_SLUG'
   | 'APP_TAGLINE'
   | 'LOGIN_PANEL_ART'
@@ -123,6 +125,8 @@ const KEYS = {
     'APP_URL',
     'APP_SLUG',
     'APP_NAME',
+    'ORG_WORD',
+    'ORG_WORDS',
     'APP_TAGLINE',
     'LOGIN_PANEL_ART',
     'APP_LOGO_URL',

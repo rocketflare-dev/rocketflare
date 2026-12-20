@@ -27,7 +27,8 @@
  * `VALIDATION_MESSAGES` (the 400 message's wording), the same; and for
  * `CHAT_MAX_OUTPUT_TOKENS` (a chat reply's output cap), the same; and for `TENANT_ADMIN_EMAILS`
  * (who joins the single tenant as admin), the same; and for `TENANT_CREATION` (who creates an
- * organisation by hand), the same.
+ * organisation by hand), the same; and for `ORG_WORD` / `ORG_WORDS` (the app's word for an
+ * organisation), the same.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -81,6 +82,8 @@ const VALID: Record<string, string> = {
   APP_ENV: 'staging',
   APP_URL: 'https://app.example.org',
   APP_NAME: 'Acme',
+  ORG_WORD: 'project',
+  ORG_WORDS: 'projects',
   APP_SLUG: 'acme-ops',
   APP_TAGLINE: 'Work, together.',
   LOGIN_PANEL_ART: 'type',

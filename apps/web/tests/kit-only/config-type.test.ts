@@ -7,8 +7,9 @@
  * jobs queue and the API-key prefix derive from) `EMAIL_SENDER` (0.52.0: the deployment's
  * email sender), `NO_INDEX` (1.0: ask search engines not to index the app) and
  * `ALLOWED_EMAIL_DOMAINS` (1.0: the email domains that may sign in), `PUBLIC_BODY_MAX_BYTES`
- * (the host ceiling on a public body, the app's to raise) and `VALIDATION_MESSAGES` (the 400
- * message's wording, the app's to choose).
+ * (the host ceiling on a public body, the app's to raise), `VALIDATION_MESSAGES` (the 400
+ * message's wording, the app's to choose) and `ORG_WORD` / `ORG_WORDS` (the app's word for an
+ * organisation, from its brand).
  *
  * `OIDC_ROLE_MAP`'s value is the app's roles an issuer may map to (`IdpAppRole`), so an app role
  * added the documented way (`APP_ROLES`, .claude/skills/rf-how-do-i/roles.md §5) widens it. The member is pinned to that
@@ -126,6 +127,8 @@ interface AppConfigBefore {
   TENANCY_MODE: 'multi' | 'single'
   TENANT_SCOPE_MODE: 'off' | 'enforce'
   TYPESAFE_API_KEY?: string | undefined
+  ORG_WORD: string
+  ORG_WORDS: string
 }
 
 describe('AppConfig', () => {
