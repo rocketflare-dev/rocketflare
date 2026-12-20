@@ -44,7 +44,8 @@ Removed the examples? They are still in git: `git show <the commit before "Remov
   `apps/web/tests/<id>/{api,ui,config}`
 - **Five lists wire it**, one line each: `apps/web/src/app.ts`, `app-ui.ts`, `app-schema.ts`,
   `packages/shared/src/app.ts`, `apps/cli/src/app.ts`. An upgrade never writes them
-- **Everything carries its id**: job types and events `<id>.x`, `/api/<id>`, query keys `<id>:…`, tables from
+- **Everything carries its id**: job types, events and agent keys `<id>.x`, prompt keys `<id>-x` (a hyphen),
+  `/api/<id>`, query keys `<id>:…`, tables from
   its prefix (the id's first segment and `_`, or `tablePrefix`, or an exact `tables` list)
 - **Write `dependsOn`, `tablePrefix` and `tables` as literals**: the boundary check reads them from source
 - **A domain cannot fill** `loginMethods`, `ssoPolicy`, `publicSites` or `apiPrefixes`: those are a plugin's

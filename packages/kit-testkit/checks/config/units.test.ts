@@ -278,10 +278,18 @@ describe('every unit’s namespaces, plugins and domains together', () => {
       }
       if (!serverUnits.some(u => u.id === s.id && u.kind === 'domain')) continue
       for (const key of s.agentKeys ?? []) {
-        if (!key.startsWith(`${s.id}.`)) issues.push(`${s.id}: agent key '${key}'`)
+        if (!key.startsWith(`${s.id}.`)) {
+          issues.push(
+            `${s.id}: agent key '${key}' must start with '${s.id}.' (an agent key takes a dot)`
+          )
+        }
       }
       for (const key of s.promptKeys ?? []) {
-        if (!key.startsWith(`${s.id}-`)) issues.push(`${s.id}: prompt key '${key}'`)
+        if (!key.startsWith(`${s.id}-`)) {
+          issues.push(
+            `${s.id}: prompt key '${key}' must start with '${s.id}-' (a prompt key takes a hyphen)`
+          )
+        }
       }
     }
     expect(issues).toEqual([])
