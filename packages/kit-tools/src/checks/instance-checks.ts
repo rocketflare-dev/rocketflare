@@ -37,6 +37,10 @@ export const KIT_GATES: Readonly<Record<string, string>> = {
   'kit-agents/runs/home: read AgentRun': 'visibleRunsSql',
   'apps/web/src/ui/pages/agents/HomeRuns.tsx: create AgentRun':
     'the agent offered comes from GET /api/agents, already narrowed by create on the instance',
+  'apps/web/src/ui/pages/agents/AgentsPage.tsx: create AgentRun':
+    'hides Run only; the agents listed come from GET /api/agents, already narrowed by create on the instance',
+  'apps/web/src/ui/pages/agents/AgentPage.tsx: create AgentRun':
+    'hides Run only; the agent comes from GET /api/agents, already narrowed by create on the instance',
 }
 
 /** A name-only check: `can('update', 'AgentRun')` and its spellings. */

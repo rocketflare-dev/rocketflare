@@ -1558,7 +1558,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.12.0",
-      "digest": "efdf06e77fefe6239a7b48baa22a3835c1760eaa36c3a3926b505a85c4b8f8c1",
+      "digest": "4367d6cf0a0e4ecacd8c7f02d163fcd9bc0950160bbc218fd1778b9d4d41ade6",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1637,7 +1637,7 @@
         "package.json": "7cbbd6836879fd1011c5485a7ab6ddbc4e7655c95815ef25f404b0b1db203a70",
         "plugin-surface.json": "783450cf50e418d7751358c3d6b2c9e4d057f725a8c9d9e1d7ad10123db5e20c",
         "src/checks/driver-results.ts": "fc78f37dbd3f987cb1b14658c4a2d89d3e98b3f6980d6952abbd7926198b6fcd",
-        "src/checks/instance-checks.ts": "50f4bafe077ae95c1555b394fddc400f3ca500b1eb0e682851810693e671df0c",
+        "src/checks/instance-checks.ts": "5b939903366d2e25894b60fe2c48d44607d0033a4f2380318dcfd2990bdbfa24",
         "src/checks/node-apis.ts": "a3679f1739df824a800cb1be7db8bd7844397ef8f37abf944820353d3a928d5c",
         "src/checks/shared-imports.ts": "d2c7b36f4360e3196beddefcb513973ea5d3f3c47a23a36cd17aa624047fd312",
         "src/checks/unscoped.ts": "633c83635e7f2f251e6e77ef9be562d188e73864b94375fce5deb385dc13d834",
