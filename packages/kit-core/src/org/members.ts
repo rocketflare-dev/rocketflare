@@ -33,8 +33,8 @@ import {
   type Realtime,
   realtimeEvent,
 } from '../realtime/internal/realtime'
-import { runMembershipEndedHooks } from '../units/unit-hooks'
-import type { CoreUnit } from '../units/units'
+import { runAfterMembershipEndedHooks, runMembershipEndedHooks } from '../units/unit-hooks'
+import type { AfterCommitContext, CoreUnit, MembershipEnded } from '../units/units'
 import { groupsForMembers } from './internal/groups'
 import { tenantUsers } from './internal/tables/tenant-users'
 import { assertMayOwnAnother } from './internal/tenant-creation'
@@ -261,7 +261,8 @@ export async function endSupportMemberships(
 
 /**
  * Remove a member, or leave (`DELETE /api/members/:userId`): `manage TenantMember`, then the raw
- * id's shape, then the target in THIS tenant (404), then the invariants above.
+ * id's shape, then the target in THIS tenant (404), then the invariants above. Once the removal
+ * has committed, each unit's `afterMembershipEnded` (when `after` is given).
  */
 export async function removeMember(
   db: KitDatabase,
@@ -272,6 +273,11 @@ export async function removeMember(
     actor: AuthContext
     /** Every unit (`unitsOf(c)`): their `onMembershipEnded` runs in the removal's transaction. */
     units: readonly CoreUnit[]
+    /**
+     * The request's platform, config and logger: handed to each unit's `afterMembershipEnded` once
+     * the removal has committed. Omitted, none runs.
+     */
+    after?: AfterCommitContext
     realtime?: Realtime
   }
 ) {
@@ -290,6 +296,12 @@ export async function removeMember(
     if ((await countOwners(db, input.tenantId)) <= 1) {
       throw new ConflictError('An organisation must keep at least one owner', 'last_owner')
     }
+  }
+  const ended: MembershipEnded = {
+    userId: targetUserId,
+    tenantId: input.tenantId,
+    reason: 'member_removed',
+    actorUserId: input.actor.user.id,
   }
   const revokedInvitations = await db.transaction(async tx => {
     await tx
@@ -315,12 +327,7 @@ export async function removeMember(
       )
     // What the units end with the membership (the kit's MCP: their AI-client connections here),
     // in the same transaction.
-    await runMembershipEndedHooks(tx, input.units, {
-      userId: targetUserId,
-      tenantId: input.tenantId,
-      reason: 'member_removed',
-      actorUserId: input.actor.user.id,
-    })
+    await runMembershipEndedHooks(tx, input.units, ended)
     return revokeInvitationsIssuedBy(tx, {
       tenantId: input.tenantId,
       userId: targetUserId,
@@ -343,4 +350,5 @@ export async function removeMember(
   if (revokedInvitations.length > 0) {
     nudge(input.realtime, realtimeEvent('invitation.changed', input.tenantId))
   }
+  await runAfterMembershipEndedHooks(db, input.units, [ended], input.after)
 }

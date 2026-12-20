@@ -102,7 +102,7 @@
     "kit-testkit/./conformance/routes/tenant#describeTenantRoutes": { "kind": "const", "tier": "public", "hash": "e582be956cf9", "refs": ["ConformanceSuite","RouteHost"] },
     "kit-testkit/./conformance/routes/traces#describeTracesRoutes": { "kind": "const", "tier": "public", "hash": "e582be956cf9", "refs": ["ConformanceSuite","RouteHost"] },
     "kit-testkit/./conformance/routes/uploads#describeUploadsRoutes": { "kind": "const", "tier": "public", "hash": "e582be956cf9", "refs": ["ConformanceSuite","RouteHost"] },
-    "kit-testkit/./conformance/units-hooks#UnitHooksImplementation": { "kind": "interface", "tier": "public", "hash": "67907c9f9905", "refs": ["CoreUnit","KitDatabase","Platform"] },
+    "kit-testkit/./conformance/units-hooks#UnitHooksImplementation": { "kind": "interface", "tier": "public", "hash": "ef2f02a87677", "refs": ["CoreConfig","CoreUnit","KitDatabase","Platform"] },
     "kit-testkit/./conformance/units-hooks#describeUnitHooks": { "kind": "const", "tier": "public", "hash": "4c42e734d358", "refs": ["ConformanceSuite","UnitHooksImplementation"] },
     "kit-testkit/./fixtures/agent-runs#AnswerRunOptions": { "kind": "interface", "tier": "public", "hash": "7c955fad49d0", "refs": ["RunRef"] },
     "kit-testkit/./fixtures/agent-runs#ContinueRunOptions": { "kind": "interface", "tier": "public", "hash": "51e4d79d5ce4", "refs": ["AgentDirectory","Logger"] },

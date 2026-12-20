@@ -66,8 +66,8 @@ import {
   userSessions,
   users,
 } from '../../../schema'
-import { runMembershipEndedHooks } from '../../../units/unit-hooks'
-import type { CoreUnit } from '../../../units/units'
+import { runAfterMembershipEndedHooks, runMembershipEndedHooks } from '../../../units/unit-hooks'
+import type { AfterCommitContext, CoreUnit } from '../../../units/units'
 import { findUserByEmail } from '../../admission'
 import { findProviderLink } from '../../providers/oauth-providers'
 import {
@@ -193,7 +193,9 @@ export async function reconcileIdpClaims(
   host: HostSlice<'features'>,
   /** The deployment's config: a tenant created here hands its hooks its own features. */
   cfg: CoreConfig,
-  realtime?: Realtime
+  realtime?: Realtime,
+  /** Handed to each unit's `afterMembershipEnded` once a removal has committed; absent, none runs. */
+  after?: AfterCommitContext
 ): Promise<IdpReconcileResult> {
   const at = claims.issuedAt
   const tenantIds: string[] = []
@@ -215,6 +217,7 @@ export async function reconcileIdpClaims(
     db,
     { userId: user.id, exceptTenantIds: tenantIds },
     host.units,
+    after,
     realtime
   )
   const updated = await reconcileGlobalAdmin(
@@ -437,6 +440,8 @@ export async function removeIdpMembership(
     syncedAt?: Date
     /** Every unit (`kit.units`): their `onMembershipEnded` runs in the removal's transaction. */
     units: readonly CoreUnit[]
+    /** Handed to each unit's `afterMembershipEnded` once the removal has committed; absent, none runs. */
+    after?: AfterCommitContext
   },
   realtime?: Realtime
 ): Promise<boolean> {
@@ -444,6 +449,7 @@ export async function removeIdpMembership(
     db,
     { tenantId: input.tenantId, userId: input.userId, before: input.syncedAt },
     input.units,
+    input.after,
     realtime
   )
   return removed.length > 0
@@ -477,10 +483,16 @@ export interface IdpDeprovisionResult {
  */
 export async function deprovisionIdpMember(
   db: KitDatabase,
-  input: { tenantId: string; userId: string; units: readonly CoreUnit[] },
+  input: {
+    tenantId: string
+    userId: string
+    units: readonly CoreUnit[]
+    /** Handed to each unit's `afterMembershipEnded` once a removal has committed. */
+    after?: AfterCommitContext
+  },
   realtime?: Realtime
 ): Promise<IdpDeprovisionResult> {
-  const { tenantId, userId, units } = input
+  const { tenantId, userId, units, after } = input
   const row = await db.query.tenantUsers.findFirst({
     columns: { role: true, source: true },
     where: and(eq(tenantUsers.tenantId, tenantId), eq(tenantUsers.userId, userId)),
@@ -489,7 +501,7 @@ export async function deprovisionIdpMember(
     return { removed: false, sessionsEnded: 0, retained: row }
   }
   const sessionsEnded = await deleteUserSessionsInTenant(db, userId, tenantId)
-  const removed = row ? await removeIdpMembership(db, { tenantId, userId, units }) : false
+  const removed = row ? await removeIdpMembership(db, { tenantId, userId, units, after }) : false
   if (removed || sessionsEnded > 0) closeUserSockets(realtime, tenantId, userId)
   return { removed, sessionsEnded, retained: null }
 }
@@ -508,6 +520,8 @@ export async function blockDeprovisioned(
     source: `plugin:${string}`
     /** Every unit (`kit.units`): a block runs their `onMembershipEnded` in its transaction. */
     units: readonly CoreUnit[]
+    /** Handed to each unit's `afterMembershipEnded` once the block has committed. */
+    after?: AfterCommitContext
   },
   realtime?: Realtime
 ): Promise<number> {
@@ -524,6 +538,8 @@ export async function blockDeprovisioned(
   })
   const ended = await deleteUserSessions(db, input.userId)
   closeUserSockets(realtime, await userTenantIds(db, input.userId), input.userId)
+  const ending = { userId: input.userId, reason: 'blocked' as const }
+  await runAfterMembershipEndedHooks(db, input.units, [ending], input.after)
   return ended
 }
 
@@ -546,12 +562,14 @@ export async function liftIdpBlock(
 /**
  * Delete `idp` rows matching the filter, with the member's per-tenant settings, and unpin the
  * sessions pinned to those tenants. `before` (an event's `occurredAt`) spares rows a later sign-in
- * or event has stamped. Returns the tenant of each row removed.
+ * or event has stamped. Returns the tenant of each row removed. Once committed, each unit's
+ * `afterMembershipEnded` runs once with every row removed: one act, however many memberships.
  */
 async function removeIdpMemberships(
   db: KitDatabase,
   filter: { userId?: string; tenantId?: string; exceptTenantIds?: string[]; before?: Date },
   units: readonly CoreUnit[],
+  after: AfterCommitContext | undefined,
   realtime?: Realtime
 ): Promise<string[]> {
   const stale = await db
@@ -613,6 +631,12 @@ async function removeIdpMemberships(
       null
     )
   }
+  const endings = removed.map(({ tenantId, userId }) => ({
+    userId,
+    tenantId,
+    reason: 'member_removed' as const,
+  }))
+  await runAfterMembershipEndedHooks(db, units, endings, after)
   return removed.map(r => r.tenantId)
 }
 
@@ -733,11 +757,15 @@ async function findPerson(
 export async function applyIdentityEvent(
   db: KitDatabase,
   cfg: IdpTenancyConfig,
-  /** Every unit (`kit.units`): a removal's `onMembershipEnded`. */
-  units: readonly CoreUnit[],
+  /**
+   * Every unit (`kit.units`): a removal's `onMembershipEnded`; then, once it has committed, its
+   * `afterMembershipEnded`, handed `after` (absent: none runs).
+   */
+  host: { units: readonly CoreUnit[]; after?: AfterCommitContext },
   event: IdentityEvent,
   realtime?: Realtime
 ): Promise<IdentityEventOutcome> {
+  const { units, after } = host
   const at = new Date(event.occurredAt)
   switch (event.type) {
     case 'person.suspended': {
@@ -755,6 +783,7 @@ export async function applyIdentityEvent(
         db,
         { userId: user.id, before: at },
         units,
+        after,
         realtime
       )
       // Issuer-granted platform access goes with the suspension; a `manual` grant stays.
@@ -771,7 +800,7 @@ export async function applyIdentityEvent(
       if (!tenant) return 'unknown_org'
       const removed = await removeIdpMembership(
         db,
-        { userId: user.id, tenantId: tenant.id, syncedAt: at, units },
+        { userId: user.id, tenantId: tenant.id, syncedAt: at, units, after },
         realtime
       )
       return removed ? 'applied' : 'stale'
@@ -788,7 +817,7 @@ export async function applyIdentityEvent(
       if (!role) {
         const removed = await removeIdpMembership(
           db,
-          { userId: user.id, tenantId: tenant.id, syncedAt: at, units },
+          { userId: user.id, tenantId: tenant.id, syncedAt: at, units, after },
           realtime
         )
         return removed ? 'applied' : 'stale'
@@ -844,6 +873,7 @@ export async function applyIdentityEvent(
         db,
         { tenantId: tenant.id, userId: user?.id, before: at },
         units,
+        after,
         realtime
       )
       return removed.length > 0 ? 'applied' : 'stale'

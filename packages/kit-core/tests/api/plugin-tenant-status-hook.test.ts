@@ -1,7 +1,8 @@
 /**
  * `hooks.onTenantStatusChanged`: suspending or reactivating a tenant runs every plugin's hook
  * after the status has changed, with the new status and the bindings; a hook that throws is
- * logged and costs neither the next plugin its turn nor the admin the action.
+ * logged and costs neither the next plugin its turn nor the admin the action. The admin route hands
+ * it `after`: the deployment's config and a platform to queue on.
  */
 
 import { tenants } from '@kit-app/db/schema'
@@ -25,7 +26,13 @@ import type { Logger } from '../../src/observability/logger'
 import { runTenantStatusChangedHooks } from '../../src/org/internal/tenant-creation'
 import type { CoreUnit } from '../../src/units/units'
 
-const heard: { tenantId: string; status: string; stored: string | undefined; hasKv: boolean }[] = []
+const heard: {
+  tenantId: string
+  status: string
+  stored: string | undefined
+  hasKv: boolean
+  after: boolean
+}[] = []
 
 const broken = {
   shared: { id: 'status-broken' },
@@ -42,13 +49,20 @@ const recorder = {
       db: import('@rocketflare/kit-core/db/client').Database,
       tenantId: string,
       status: string,
-      env: TestEnv
+      env: TestEnv,
+      after?: import('../../src/units/units').AfterCommitContext
     ) => {
       const [row] = await db
         .select({ status: tenants.status })
         .from(tenants)
         .where(eq(tenants.id, tenantId))
-      heard.push({ tenantId, status, stored: row?.status, hasKv: Boolean(env.RATE_LIMIT_KV) })
+      heard.push({
+        tenantId,
+        status,
+        stored: row?.status,
+        hasKv: Boolean(env.RATE_LIMIT_KV),
+        after: Boolean(after?.config.APP_ENV && after.platform.jobs),
+      })
     },
   },
 }
@@ -84,8 +98,8 @@ describe('onTenantStatusChanged', () => {
     expect((await suspend(false)).status).toBe(200)
 
     expect(heard).toEqual([
-      { tenantId: tenant.id, status: 'suspended', stored: 'suspended', hasKv: true },
-      { tenantId: tenant.id, status: 'active', stored: 'active', hasKv: true },
+      { tenantId: tenant.id, status: 'suspended', stored: 'suspended', hasKv: true, after: true },
+      { tenantId: tenant.id, status: 'active', stored: 'active', hasKv: true, after: true },
     ])
   })
 

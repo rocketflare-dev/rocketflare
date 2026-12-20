@@ -59,7 +59,7 @@ import { confirmAndDeleteTenant } from '../org/tenants'
 import { requireUuid } from '../permissions/internal/assert-can'
 import type { Locks, Platform } from '../platform/types'
 import { nudge, type Realtime, realtimeEvent } from '../realtime/internal/realtime'
-import type { CoreUnit } from '../units/units'
+import type { AfterCommitContext, CoreUnit } from '../units/units'
 import {
   decideAccessRequest,
   enterSupport,
@@ -270,11 +270,16 @@ export async function setTenantSuspendedAs(
     units: readonly CoreUnit[]
     logger: AdminLogger
     realtime: Realtime
+    /**
+     * The deployment's config (`c.get('config')`): with the platform and the logger, what each
+     * unit's `onTenantStatusChanged` is handed to queue work. Omitted, those hooks are handed none.
+     */
+    cfg?: CoreConfig
   },
   tenantId: string | undefined,
   suspended: boolean
 ): Promise<{ id: string; status: string }> {
-  const { db, auth, env, platform, units, logger, realtime } = deps
+  const { db, auth, env, platform, cfg, units, logger, realtime } = deps
   assertGlobalAdmin(auth)
   const row = await setTenantSuspended(db, {
     tenantId: requireUuid(tenantId, 'id'),
@@ -283,6 +288,7 @@ export async function setTenantSuspendedAs(
     actor: auth.actor,
     env,
     platform,
+    config: cfg,
     units,
     logger,
     realtime,
@@ -389,15 +395,20 @@ export async function setUserBlockedAs(
     realtime: Realtime
     /** The app's units (`unitsOf(c)`): a block runs their `onMembershipEnded`. */
     units: readonly CoreUnit[]
+    /**
+     * The request's platform, config and logger: handed to each unit's `afterMembershipEnded` once
+     * a block has committed. Omitted, none runs.
+     */
+    after?: AfterCommitContext
   },
   userId: string | undefined,
   blocked: boolean
 ): Promise<{ id: string; blockedAt: Date | null }> {
-  const { db, auth, realtime, units } = deps
+  const { db, auth, realtime, units, after } = deps
   assertGlobalAdmin(auth)
   const id = requireUuid(userId, 'id')
   if (id === auth.user.id) throw new ForbiddenError('You cannot block yourself')
-  const updated = await setUserBlocked(db, { userId: id, blocked, units, realtime })
+  const updated = await setUserBlocked(db, { userId: id, blocked, units, after, realtime })
   return { id: updated.id, blockedAt: updated.blockedAt }
 }
 

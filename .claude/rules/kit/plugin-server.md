@@ -297,9 +297,15 @@ Paths below are under `apps/web/src/`; the reference plugin's engine is
   `--demo`; both get a namespaced `demoId` (fixed ids + `onConflictDoNothing`) and
   `setFeature(key, enabled?, tenantId?)` — the per-organisation override that shows a plugin
   behind its own flag after a plain seed. `onTenantCreated` and the seed context carry `units`.
-- **`onTenantStatusChanged(db, tenantId, status, env)`** runs after a suspend / reactivate
+- **`onTenantStatusChanged(db, tenantId, status, env, after)`** runs after a suspend / reactivate
   (`setTenantSuspended`), each failure logged and swallowed — invalidate anything the plugin
-  serves or caches for the tenant outside the auth middleware (public pages, KV, edge caches).
+  serves or caches for the tenant outside the auth middleware (public pages, KV, edge caches), or
+  queue what the change should cause.
+- **`afterMembershipEnded(db, endings, after)`** runs AFTER a removal, a leave, a block or a
+  provider's sync has committed, once per act with every ending, each failure logged and
+  swallowed — the place to queue an email or a job about it (never for a `support` row). Both
+  hooks' `after` is `{ platform, config, logger }`, its jobs stamped with THIS unit's system actor,
+  so a job queued into another organisation is not refused for the person who acted.
 - **`onUnitToggled(db, tenantId, enabled, env)`** runs in `waitUntil` after an admin switched THIS
   unit off or on for one organisation (only when the switch moved), each failure logged and
   swallowed — drop (or warm) what the unit serves for that tenant outside the doors. The kit's own

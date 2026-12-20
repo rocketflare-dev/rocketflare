@@ -129,9 +129,10 @@ adminRouter.delete('/tenants/:id', validate('json', adminDeleteTenantRequestSche
 })
 
 adminRouter.post('/tenants/:id/suspend', validate('json', suspendTenantRequestSchema), async c => {
-  const { db, auth, logger, realtime } = withAuth(c)
+  const { db, cfg, auth, logger, realtime } = withAuth(c)
   const deps = {
     db,
+    cfg,
     auth,
     logger,
     realtime,
@@ -184,9 +185,10 @@ adminRouter.post(
 )
 
 adminRouter.post('/users/:id/block', validate('json', blockUserRequestSchema), async c => {
-  const { db, auth, realtime } = withAuth(c)
+  const { db, cfg, auth, logger, realtime } = withAuth(c)
   const { blocked } = c.req.valid('json')
-  const deps = { db, auth, realtime, units: unitsOf(c) }
+  const after = { platform: platformOf(c), config: cfg, logger }
+  const deps = { db, auth, realtime, units: unitsOf(c), after }
   return c.json(await setUserBlockedAs(deps, c.req.param('id'), blocked))
 })
 

@@ -33,7 +33,8 @@ import {
   tenantUsers,
   users,
 } from '../../schema'
-import type { CoreUnit } from '../../units/units'
+import { afterCommitFor } from '../../units/unit-hooks'
+import type { AfterCommitContext, CoreUnit } from '../../units/units'
 
 /** `slugify(name)`, with `-2`, `-3`… appended while the slug is taken. */
 export async function uniqueSlug(db: KitDatabase, base: string, fallback = 'org'): Promise<string> {
@@ -268,7 +269,9 @@ export async function runTenantDeletedHooks(
 /**
  * After a tenant's status changed (`setTenantSuspended`): every unit's `onTenantStatusChanged`, in
  * unit order, each in its own try/catch, a failure logged and swallowed — the status change has
- * committed and stands whatever a unit does.
+ * committed and stands whatever a unit does. Each is handed `afterCommitFor(unit, after)`, its
+ * platform stamping the unit; with no `after` (an app's own `setTenantSuspendedAs` call that passed
+ * no `cfg`) the hooks still run, handed none.
  */
 export async function runTenantStatusChangedHooks(
   db: KitDatabase,
@@ -276,11 +279,15 @@ export async function runTenantStatusChangedHooks(
   status: 'active' | 'suspended',
   units: readonly CoreUnit[],
   env: RegisteredBindings,
-  logger?: Pick<Logger, 'warn'>
+  logger: Pick<Logger, 'warn'> | undefined,
+  after?: AfterCommitContext
 ): Promise<void> {
   for (const unit of units) {
+    const hook = unit.hooks?.onTenantStatusChanged
+    if (!hook) continue
     try {
-      await unit.hooks?.onTenantStatusChanged?.(asAppDatabase(db), tenantId, status, env)
+      const handed = after ? afterCommitFor(unit, after) : undefined
+      await hook(asAppDatabase(db), tenantId, status, env, handed)
     } catch (err) {
       logger?.warn(
         { err, tenantId, status, plugin: unit.id },

@@ -45,6 +45,7 @@ import { isIdpManaged, isOidcOnly, oauthRedirectUri } from '../../config'
 import type { KitDatabase } from '../../db/client'
 import { ConflictError, NotFoundError, UnauthorizedError } from '../../http/errors'
 import type { Logger } from '../../observability/logger'
+import type { Platform } from '../../platform/types'
 import type { Realtime } from '../../realtime/internal/realtime'
 import type { CoreUnit } from '../../units/units'
 import { admitUser, emailDomainAllowed, findUserByEmail, isBootstrapAdmin } from '../admission'
@@ -225,6 +226,11 @@ export interface OAuthCallbackDeps {
   /** Every unit (`kit.units`): an organisation created or a membership ended runs their hooks. */
   units: readonly CoreUnit[]
   contracts: KitContracts
+  /**
+   * The request's platform (`platformOf(c)`): a membership the claims end runs each unit's
+   * `afterMembershipEnded`. Omitted, none runs.
+   */
+  platform?: Platform
 }
 
 /**
@@ -372,7 +378,8 @@ export async function finishOAuthSignIn(
         logger,
         deps,
         cfg,
-        deps.realtime
+        deps.realtime,
+        deps.platform && { platform: deps.platform, config: cfg, logger }
       )
       user = reconciled.user
     } catch (err) {

@@ -15,6 +15,7 @@ import type { DomainAccess } from '@rocketflare/kit-contracts/org/domain-grants'
 import type { JobEnvelope } from '@rocketflare/kit-contracts/registry/jobs'
 import type { EffectiveRole } from '@rocketflare/kit-contracts/registry/permissions'
 import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
+import type { CoreConfig } from '../config'
 import type { AppConfig } from '../config/registry'
 import type { Database } from '../db/client'
 import type { EmailHandler } from '../email/internal/inbound'
@@ -64,6 +65,21 @@ export interface TenantSuspendedContext {
   readonly units: readonly CoreUnit[]
 }
 
+/**
+ * What a best-effort hook run after a commit is handed, so it may queue work (an email, a job) and
+ * log: `onTenantStatusChanged` and `afterMembershipEnded`.
+ */
+export interface AfterCommitContext {
+  /**
+   * The request's platform, re-stamped for the hook's own unit (`afterCommitFor`): a job it queues
+   * carries the unit's system actor, never the person who acted, so the consumer does not refuse
+   * it in an organisation that person is not a member of.
+   */
+  readonly platform: Platform
+  readonly config: CoreConfig
+  readonly logger: Pick<Logger, 'warn' | 'error'>
+}
+
 /** A person's membership ended (`tenantId`), or they were blocked everywhere (no `tenantId`). */
 export interface MembershipEnded {
   readonly userId: string
@@ -88,9 +104,10 @@ export interface TenantDeletionRefusal {
  * What a unit does when something happens to an organisation or a person, in three kinds.
  *
  * **Best-effort, after the fact** — `onTenantCreated`, `onTenantDeleted`, `onTenantStatusChanged`,
- * `onUnitToggled`: run after the change has committed, unit by unit in list order, each in its
- * own try/catch, a failure logged (or, for `onTenantCreated`, swallowed) and never undoing the
- * change.
+ * `onUnitToggled`, `afterMembershipEnded`: run after the change has committed, unit by unit in list
+ * order, each in its own try/catch, a failure logged (or, for `onTenantCreated`, swallowed) and
+ * never undoing the change. `onTenantStatusChanged` and `afterMembershipEnded` are handed an
+ * {@link AfterCommitContext}, so they may queue work, as their own unit.
  *
  * **Part of the operation** — `onTenantSuspended`, `onMembershipEnded`: work the operation is not
  * complete without (the kit's agents end idle runs, its MCP server revokes connections; a domain
@@ -126,7 +143,12 @@ export interface UnitHooks {
     db: Database,
     tenantId: string,
     status: 'active' | 'suspended',
-    env: RegisteredBindings
+    env: RegisteredBindings,
+    /**
+     * Handed by every kit caller; absent only when an app's own call to `setTenantSuspendedAs`
+     * passes no `cfg`.
+     */
+    after?: AfterCommitContext
   ): Promise<void>
   onUnitToggled?(
     db: Database,
@@ -138,6 +160,18 @@ export interface UnitHooks {
   onTenantSuspended?(db: Database, tenantId: string, ctx: TenantSuspendedContext): Promise<void>
   /** `tx` is the transaction that removed the membership or set the block. */
   onMembershipEnded?(tx: Database, event: MembershipEnded): Promise<void>
+  /**
+   * After the transaction that ended memberships or set a block has committed: a member's removal
+   * or leaving (`removeMember`), an admin's block, a provider's block and a provider's sync that
+   * removes memberships. Never for a `support` row ending (`endSupportMemberships`, leaving
+   * support). Called once per act with every ending it made (a provider's sync may end several),
+   * never with none.
+   */
+  afterMembershipEnded?(
+    db: Database,
+    endings: readonly MembershipEnded[],
+    after: AfterCommitContext
+  ): Promise<void>
 }
 
 /** The slots kit-core's dispatch reads. A plugin's or domain's `ServerUnit` is assignable to it. */

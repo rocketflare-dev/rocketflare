@@ -66,8 +66,12 @@ import {
   userSessions,
   users,
 } from '../../schema'
-import { runMembershipEndedHooks, runTenantSuspendedHooks } from '../../units/unit-hooks'
-import type { CoreUnit } from '../../units/units'
+import {
+  runAfterMembershipEndedHooks,
+  runMembershipEndedHooks,
+  runTenantSuspendedHooks,
+} from '../../units/unit-hooks'
+import type { AfterCommitContext, CoreUnit } from '../../units/units'
 
 type AdminLogger = Pick<Logger, 'info' | 'warn' | 'error'>
 
@@ -418,6 +422,11 @@ export interface SetTenantSuspendedInput {
   env: RegisteredBindings
   /** The request's platform, handed to each unit's `onTenantSuspended`. */
   platform: Platform
+  /**
+   * The deployment's config, handed with the platform and the logger to each unit's
+   * `onTenantStatusChanged` (`AfterCommitContext`). Omitted, those hooks are handed none.
+   */
+  config?: CoreConfig
   /** Every unit (`kit.units`), whose suspension and status hooks run, in list order. */
   units: readonly CoreUnit[]
   logger: AdminLogger
@@ -458,7 +467,20 @@ export async function setTenantSuspended(db: KitDatabase, input: SetTenantSuspen
     },
     input.actor
   )
-  await runTenantStatusChangedHooks(db, tenantId, row.status, input.units, input.env, input.logger)
+  const after = input.config && {
+    platform: input.platform,
+    config: input.config,
+    logger: input.logger,
+  }
+  await runTenantStatusChangedHooks(
+    db,
+    tenantId,
+    row.status,
+    input.units,
+    input.env,
+    input.logger,
+    after
+  )
   return row
 }
 
@@ -703,6 +725,8 @@ export async function setUserBlocked(
     blocked: boolean
     /** Every unit (`kit.units`): a block runs their `onMembershipEnded` in its transaction. */
     units: readonly CoreUnit[]
+    /** Handed to each unit's `afterMembershipEnded` once a block has committed; absent, none runs. */
+    after?: AfterCommitContext
     realtime?: Realtime
   }
 ) {
@@ -735,6 +759,8 @@ export async function setUserBlocked(
   if (input.blocked) {
     await deleteUserSessions(db, input.userId)
     closeUserSockets(input.realtime, await userTenantIds(db, input.userId), input.userId)
+    const ending = { userId: input.userId, reason: 'blocked' as const }
+    await runAfterMembershipEndedHooks(db, input.units, [ending], input.after)
   }
   return updated
 }

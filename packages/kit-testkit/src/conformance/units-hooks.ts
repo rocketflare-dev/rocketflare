@@ -17,13 +17,21 @@
  *   the suspension, after the status write, before every `onTenantStatusChanged`; in list order;
  *   a throw fails the suspension (the status stays written) and no later unit runs. Not called on
  *   reactivation.
- * - U3 PROMISED `onTenantStatusChanged(db, tenantId, status, env)`: after the change, in list order,
- *   on suspension and reactivation; a throw is logged and swallowed — the change stands.
+ * - U3 PROMISED `onTenantStatusChanged(db, tenantId, status, env, after)`: after the change, in list
+ *   order, on suspension and reactivation; a throw is logged and swallowed — the change stands.
+ *   `after` (`AfterCommitContext`) is the config the caller gave and a platform whose jobs carry
+ *   the unit's own system actor.
  * - U4 PROMISED `onMembershipEnded(tx, { userId, tenantId, reason, actorUserId })`: INSIDE the
  *   transaction that removed the membership (the handle sees it gone); in list order; a throw rolls
  *   the removal back and fails it. The same for every way a global admin's `support` row ends
  *   (`member_removed`): leaving support, global admin revoked (both naming who acted), and the
  *   issuer's global-admin claim gone (no `actorUserId`).
+ * - U7 PROMISED `afterMembershipEnded(db, endings, after)`: AFTER the transaction that ended the
+ *   memberships has committed (the handle sees them gone; a removal an `onMembershipEnded` throw
+ *   rolled back calls none), once per act with every ending it made (a provider's sync ending two
+ *   memberships is one call), in list order; a throw is logged and swallowed — the removal or the
+ *   block stands and the next unit runs. An admin's block is one `blocked` ending. `after` as U3.
+ *   Never for a `support` row ending.
  * - U5 PROMISED `onTenantDeleted(db, tenantId, env)`: in list order; a throw is logged with the
  *   unit's id and swallowed, and the next unit still runs (the purge acks).
  * - U6 PROMISED `onUnitToggled(db, tenantId, enabled, env)`: only the toggled governed unit's, never
@@ -40,23 +48,32 @@
  * implementation it is handed.
  */
 
+import type { JobEnvelope } from '@rocketflare/kit-contracts/registry/jobs'
 import {
   leaveSupport,
   setGlobalAdmin,
   setTenantSuspended,
+  setUserBlocked,
 } from '@rocketflare/kit-core/admin/internal/admin'
+import type { CoreConfig } from '@rocketflare/kit-core/config'
 import type { KitDatabase } from '@rocketflare/kit-core/db/client'
-import { reconcileIdpClaims } from '@rocketflare/kit-core/identity/idp/internal/idp-tenancy'
+import {
+  blockDeprovisioned,
+  reconcileIdpClaims,
+  removeIdpMembership,
+} from '@rocketflare/kit-core/identity/idp/internal/idp-tenancy'
+import { platformActingAs } from '@rocketflare/kit-core/jobs/internal/job-actor'
 import { runUnitToggledHooks } from '@rocketflare/kit-core/org/internal/domain-settings'
 import {
   createTenantForUser,
   runTenantDeletedHooks,
 } from '@rocketflare/kit-core/org/internal/tenant-creation'
 import { removeMember } from '@rocketflare/kit-core/org/members'
-import { buildAbility } from '@rocketflare/kit-core/permissions/internal'
+import { buildAbility, personActor } from '@rocketflare/kit-core/permissions/internal'
 import type { Platform } from '@rocketflare/kit-core/platform/types'
 import { type Tenant, tenants, tenantUsers, type User, users } from '@rocketflare/kit-core/schema'
 import type {
+  AfterCommitContext,
   CoreUnit,
   MembershipEnded,
   TenantSuspendedContext,
@@ -75,6 +92,11 @@ export interface UnitHooksImplementation {
   /** The bindings and the platform the dispatchers are handed. */
   env(): never
   platform(): Platform
+  /**
+   * The deployment's config, handed to the hooks run after a commit (`AfterCommitContext`).
+   * Omitted, the suite hands them a stand-in it only compares by identity.
+   */
+  config?(): CoreConfig
   /** A fresh person (their id): a founder, an admin, a member. */
   person(): Promise<string>
 }
@@ -109,6 +131,7 @@ function fixture(
       onTenantSuspended: record('onTenantSuspended') as never,
       onMembershipEnded: record('onMembershipEnded') as never,
       onUnitToggled: record('onUnitToggled'),
+      afterMembershipEnded: record('afterMembershipEnded') as never,
     },
   }
 }
@@ -131,9 +154,51 @@ export const describeUnitHooks = conformance(
   impl => {
     const db = impl.db
     let appUnits: readonly CoreUnit[]
+    let config: CoreConfig
     beforeAll(() => {
       appUnits = impl.units()
+      config = impl.config?.() ?? ({ stand: 'in' } as never)
     })
+
+    /**
+     * The context a dispatcher is handed after a commit, as a request builds it: `logger` the
+     * caller's, and a platform whose jobs already stamp a person (the request's), recording what
+     * reaches the producer underneath.
+     */
+    const afterWith = (logger: never) => {
+      const sent: JobEnvelope[] = []
+      const base = impl.platform()
+      const recorder = {
+        contracts: base.jobs?.contracts,
+        send: async (body: JobEnvelope) => void sent.push(body),
+        sendBatch: async () => {},
+      } as never
+      const person = personActor('session', {
+        userId: crypto.randomUUID(),
+        tenantId: crypto.randomUUID(),
+        role: 'owner',
+        groupIds: [],
+      })
+      const platform = platformActingAs({ ...base, jobs: recorder }, person)
+      const after: AfterCommitContext = { platform, config, logger }
+      return { after, sent }
+    }
+
+    /**
+     * `after` as `unit`'s hook received it: the caller's config, and a platform whose jobs stamp
+     * the unit's system actor in place of the request's person.
+     */
+    const expectActingAs = async (
+      unit: string,
+      handed: unknown,
+      sent: JobEnvelope[]
+    ): Promise<void> => {
+      const after = handed as AfterCommitContext | undefined
+      expect(after?.config, 'the config the caller gave').toBe(config)
+      sent.length = 0
+      await after?.platform.jobs?.send({ type: 'probe', payload: {} } as never)
+      expect(sent.map(body => body.actor)).toEqual([{ kind: 'system', unit }])
+    }
 
     /** The app's units, then fixtures A, B and C; `throwing` lists B's failing hooks. */
     const withFixtures = (
@@ -212,17 +277,21 @@ export const describeUnitHooks = conformance(
       tenantId: string,
       suspended: boolean,
       logger: never
-    ) =>
-      setTenantSuspended(db as never, {
+    ) => {
+      const { after, sent } = afterWith(logger)
+      await setTenantSuspended(db as never, {
         tenantId,
         suspended,
         admin: { id: await impl.person() } as never,
         actor: null,
         env: impl.env(),
-        platform: impl.platform(),
+        platform: after.platform,
+        config: after.config,
         units,
         logger,
       })
+      return { sent }
+    }
 
     it('U2 onTenantSuspended: after the status write, before the status hooks, in order; a throw fails it', async () => {
       const { tenant } = await organisation()
@@ -264,11 +333,14 @@ export const describeUnitHooks = conformance(
       for (const suspended of [true, false]) {
         const f = withFixtures(['onTenantStatusChanged'])
         const { warned, logger } = recordingLogger()
-        await suspend(f.units, tenant.id, suspended, logger)
+        const { sent } = await suspend(f.units, tenant.id, suspended, logger)
         const calls = f.of('onTenantStatusChanged')
         expect(calls.map(c => c.unit)).toEqual(ORDER)
         const status = suspended ? 'suspended' : 'active'
-        for (const c of calls) expect(c.args.slice(0, 2)).toEqual([tenant.id, status])
+        for (const c of calls) {
+          expect(c.args.slice(0, 2)).toEqual([tenant.id, status])
+          await expectActingAs(c.unit, c.args[3], sent)
+        }
         expect(warned.map(w => w.obj.plugin)).toEqual(['hookfix-b'])
         expect(await statusOf(tenant.id)).toBe(status)
       }
@@ -279,7 +351,8 @@ export const describeUnitHooks = conformance(
       units: readonly CoreUnit[],
       tenantId: string,
       owner: string,
-      member: string
+      member: string,
+      after?: AfterCommitContext
     ) => {
       const actor = {
         kind: 'person',
@@ -297,6 +370,7 @@ export const describeUnitHooks = conformance(
         tenantId,
         targetUserId: member,
         units,
+        ...(after && { after }),
         actor: {
           ability,
           user: { id: owner },
@@ -466,6 +540,139 @@ export const describeUnitHooks = conformance(
         ({ tenantId, admin }) => ({ userId: admin.id, tenantId, reason: 'member_removed' })
       )
       expect(await isGlobalAdmin(kept.admin.id), 'the demotion rolled back').toBe(true)
+    })
+
+    it('U7 afterMembershipEnded: after the removal committed, once, in order; a throw is logged and the removal stands', async () => {
+      const { tenant, owner } = await organisation()
+      const member = await joined(tenant.id)
+      const seen: unknown[] = []
+      const f = withFixtures(['afterMembershipEnded'], async (hook, handle, args) => {
+        if (hook !== 'afterMembershipEnded') return
+        const [endings] = args as [readonly MembershipEnded[]]
+        const [row] = await handle
+          .select({ role: tenantUsers.role })
+          .from(tenantUsers)
+          .where(
+            and(
+              eq(tenantUsers.tenantId, tenant.id),
+              eq(tenantUsers.userId, endings[0]?.userId ?? '')
+            )
+          )
+        seen.push(row?.role ?? null)
+      })
+      const { warned, logger } = recordingLogger()
+      const { after, sent } = afterWith(logger)
+      await remove(f.units, tenant.id, owner, member, after)
+      const calls = f.of('afterMembershipEnded')
+      expect(calls.map(c => c.unit)).toEqual(ORDER)
+      for (const c of calls) {
+        expect(c.args[0]).toEqual([
+          { userId: member, tenantId: tenant.id, reason: 'member_removed', actorUserId: owner },
+        ])
+        await expectActingAs(c.unit, c.args[1], sent)
+      }
+      expect(seen, 'the hook runs after the removal committed').toEqual([null, null, null])
+      const order = f.log.map(c => c.hook)
+      expect(order.lastIndexOf('onMembershipEnded')).toBeLessThan(
+        order.indexOf('afterMembershipEnded')
+      )
+      expect(warned.map(w => w.obj.plugin)).toEqual(['hookfix-b'])
+      expect(await membership(tenant.id, member), 'the removal stands').toBeNull()
+
+      // A removal an in-operation hook rolled back calls none.
+      const kept = await joined(tenant.id)
+      const failing = withFixtures(['onMembershipEnded'])
+      await expect(
+        remove(failing.units, tenant.id, owner, kept, afterWith(logger).after)
+      ).rejects.toThrow(/hookfix-b.onMembershipEnded/)
+      expect(failing.of('afterMembershipEnded')).toEqual([])
+    })
+
+    it('U7 afterMembershipEnded: an admin’s or a provider’s block, one blocked ending', async () => {
+      const person = await impl.person()
+      const f = withFixtures()
+      const { after, sent } = afterWith(recordingLogger().logger)
+      await setUserBlocked(db as never, { userId: person, blocked: true, units: f.units, after })
+      const calls = f.of('afterMembershipEnded')
+      expect(calls.map(c => c.unit)).toEqual(ORDER)
+      expect(calls[0]?.args[0]).toEqual([{ userId: person, reason: 'blocked' }])
+      await expectActingAs('hookfix-a', calls[0]?.args[1], sent)
+      // Unblocking ends nothing.
+      const back = withFixtures()
+      await setUserBlocked(db as never, {
+        userId: person,
+        blocked: false,
+        units: back.units,
+        after,
+      })
+      expect(back.of('afterMembershipEnded')).toEqual([])
+
+      // A provider's block: the same one ending.
+      const leaver = await impl.person()
+      const provider = withFixtures()
+      const units = provider.units
+      await blockDeprovisioned(db as never, { userId: leaver, source: 'plugin:x', units, after })
+      expect(provider.of('afterMembershipEnded').map(c => c.unit)).toEqual(ORDER)
+      expect(provider.of('afterMembershipEnded')[0]?.args[0]).toEqual([
+        { userId: leaver, reason: 'blocked' },
+      ])
+    })
+
+    it('U7 afterMembershipEnded: a provider’s sync ending two memberships is one call with both', async () => {
+      const person = await impl.person()
+      const [first, second] = [(await organisation()).tenant, (await organisation()).tenant]
+      if (!first || !second) throw new Error('the fixture organisations were not created')
+      for (const tenantId of [first.id, second.id]) {
+        await db
+          .insert(tenantUsers)
+          .values({ tenantId, userId: person, role: 'member', source: 'idp' })
+      }
+      const [user] = await db.select().from(users).where(eq(users.id, person))
+      const f = withFixtures()
+      const { after } = afterWith(recordingLogger().logger)
+      await reconcileIdpClaims(
+        db as never,
+        user as never,
+        { orgs: [], admit: true, globalAdmin: false, issuedAt: new Date() },
+        after.logger as never,
+        { units: f.units } as never,
+        config,
+        undefined,
+        after
+      )
+      const calls = f.of('afterMembershipEnded')
+      expect(calls.map(c => c.unit)).toEqual(ORDER)
+      const endings = calls[0]?.args[0] as readonly MembershipEnded[]
+      expect(
+        [...endings].sort((a, b) => (a.tenantId ?? '').localeCompare(b.tenantId ?? ''))
+      ).toEqual(
+        [first.id, second.id]
+          .sort()
+          .map(tenantId => ({ userId: person, tenantId, reason: 'member_removed' }))
+      )
+      // Nothing left to end: no call.
+      const again = withFixtures()
+      await removeIdpMembership(db as never, {
+        tenantId: first.id,
+        userId: person,
+        units: again.units,
+        after,
+      })
+      expect(again.of('afterMembershipEnded')).toEqual([])
+    })
+
+    it('U7 afterMembershipEnded: never for a support row ending', async () => {
+      const { tenantId, admin } = await supporting('manual')
+      const f = withFixtures()
+      await leaveSupport(db as never, {
+        tenantId,
+        admin,
+        sessionId: crypto.randomUUID(),
+        actor: null,
+        units: f.units,
+      })
+      expect(f.of('onMembershipEnded').map(c => c.unit)).toEqual(ORDER)
+      expect(f.of('afterMembershipEnded')).toEqual([])
     })
 
     it('U5 onTenantDeleted: in order, with the tenant and env; a throw is logged and the next unit runs', async () => {

@@ -292,7 +292,7 @@ describe('within one invocation', () => {
     const tenant = await createTestTenant(db, { externalOrgId: orgId })
     const names = await inInvocation(async invocationDb => {
       const before = (await tenantStatusOf(invocationDb, tenant.id))?.name
-      const outcome = await applyIdentityEvent(invocationDb, config, kit.units, {
+      const outcome = await applyIdentityEvent(invocationDb, config, { units: kit.units }, {
         id: `evt_${crypto.randomUUID()}`,
         type: 'org.renamed',
         occurredAt: new Date().toISOString(),

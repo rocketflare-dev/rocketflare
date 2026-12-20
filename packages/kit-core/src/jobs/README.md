@@ -9,7 +9,7 @@ How jobs, cron and the actor stamp fit the whole app: `docs/CONCEPTS.md` §5.
 |---|---|
 | `internal/producer.ts` | `enqueueJob`, `enqueueJobs`, `requireJobsQueue`, `JobsQueueNotConfiguredError`, `isJobsQueue`, `buildJobEnvelope` |
 | `internal/consumer.ts` | `runJob`: one message's run as a verdict (the tenant and unit checks, the actor, dispatch, retries); `processJobsBatch`: a batch, each message through the relay or in-process |
-| `internal/job-actor.ts` | who a job acts for: `LOST_ACCESS_POLICY`, `UNGATED_JOB_TYPES` |
+| `internal/job-actor.ts` | who a job acts for: `LOST_ACCESS_POLICY`, `UNGATED_JOB_TYPES`; the producer's stamp (`platformActingAs`, and `platformReplacingStampAs` for a dispatcher handing a unit work of its own) |
 | `internal/scheduled.ts` | `dispatchScheduled`: the cron dispatcher, and kit-core's own nightly tasks; `relayScheduled`: a tick through the relay or in-process |
 | `internal/tenant-tasks.ts` | a unit's cron task run once per organisation, skipping each organisation where the unit is turned off; a task marked `allTenants: true` sees every organisation |
 | `validated-jobs.ts` | `jobsWithContracts`, `platformWithContracts` |
@@ -114,8 +114,10 @@ job.
 - **The actor stamp** (`internal/job-actor.ts`, `docs/CONCEPTS.md` §5). An envelope may carry
   `actor`: `{ kind: 'person', userId, via, tenantId }` or `{ kind: 'system', unit }`. Never write
   one: `platform.jobs` stamps it (a request's person; a job's, cron task's, email's, event
-  delivery's or run's own actor), it REPLACES whatever the body held, and `buildJobEnvelope` drops
-  one from an input. After the tenant and unit checks the consumer resolves it
+  delivery's or run's own actor; an event subscriber's or an after-commit unit hook's, its unit),
+  it REPLACES whatever the body held, and `buildJobEnvelope` drops one from an input. Wrapping a
+  stamping platform again sends the inner, older stamp; only `platformReplacingStampAs` stamps over
+  it. After the tenant and unit checks the consumer resolves it
   (`resolveJobActor`): none → the system actor of the unit that handles the type (a job always has
   a `ctx.actor`); system → `systemActor(unit)`;
   person → re-derived in the job's payload tenant (`currentEnqueuer`). `UNGATED_JOB_TYPES`
