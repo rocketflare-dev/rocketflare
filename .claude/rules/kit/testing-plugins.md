@@ -33,8 +33,3 @@ paths:
 - A test over a shared registry asserts only its own entries (`expectOwnContributions`)
 - A plugin's test runs under the kit's default role matrix. One about the app's calls
   `withAppRoleMatrix()`; `withRoleMatrix(m)` sets another for a file
-- The default test env ships no environment-gated flag: pass
-  `createTestEnv({ FEATURES_ENABLED: '<key>' })`
-- `packages/shared/src/plugins/**` and a domain's contracts never import a composer (`ai/agents.ts`,
-  `jobs.ts`, `permissions.ts`, `features.ts`, `realtime.ts`) at run time: the cycle crashes at load. A
-  whole `import type` is fine, `import { type X }` is not

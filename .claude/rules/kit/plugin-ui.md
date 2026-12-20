@@ -51,5 +51,6 @@ A domain's entry is `apps/web/src/<id>/ui/index.ts`; its slots, data and loading
 - **`queryKeys` roots start with `<id>:`, and the root is the `entity` of the server's nudge**, declared
   once in `shared.ts`. Its hooks read its own `query-keys.ts`, never the app's merged
   `kitUi.queryKeys`
-- Classes are generated only for files under `plugins/<id>/ui/` and `packages/plugin-<id>/src/ui/`.
+- Classes are generated only for files under `apps/web/src/<domain>/ui/`, `plugins/<id>/ui/` and
+  `packages/plugin-<id>/src/ui/`.
   Import a library's CSS beside it in the lazy component, never in `index.css`

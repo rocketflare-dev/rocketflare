@@ -330,6 +330,12 @@ a member added by hand works as ever. Between sign-ins, an older event never ove
    their session ends.**
 5. Once everyone signs in this way, set `AUTH_OIDC_ONLY=true`.
 
+> **Before turning this on for an app that already has organisations**, compare slugs. An organisation not yet linked
+> whose slug equals the claim's `slug` becomes that issuer organisation's, data included. Where the slugs differ, the
+> first sign-in creates an empty duplicate: link the real one first, in Admin → the organisation → **Identity provider
+> org**. An admin or member added by hand whom the claims also name becomes issuer-managed, and loses access when the
+> claims stop naming the organisation. An `owner` is left alone.
+
 **Amazon Cognito**: a Pre Token Generation Lambda writes the claims, and one that throws sends the person to
 `/login?error=no_access`. Register `{APP_URL}/login?signedOut=1` as the app client's sign-out URL.
 
@@ -386,7 +392,7 @@ used: the model assigned in Settings → Agent models, the organisation's provid
 | To use | Do |
 |---|---|
 | Workers AI | nothing |
-| One key for every organisation | `ANTHROPIC_API_KEY`, a secret. The model is `claude-haiku-5-5`; another is `AI_PLATFORM_CHAT_MODEL` in `[vars]` |
+| One key for every organisation | `ANTHROPIC_API_KEY`, a secret. The model is `claude-haiku-5-5`; another is `AI_PLATFORM_CHAT_MODEL` in `[vars]`, a Claude model id the kit has a price for (`MODEL_PRICES`): any other stops the app from starting |
 | An organisation's own key | Settings → AI → add a chat provider: label, provider, model, key. **Test connection**, then save. The key is encrypted with `OAUTH_ENCRYPTION_KEY` and never shown again |
 | A local server (Ollama, vLLM) | Settings → AI → a chat provider of type `openai_compatible`, base URL **with `/v1`** (`http://localhost:11434/v1`), and any text as the key |
 

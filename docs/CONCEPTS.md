@@ -222,7 +222,7 @@ facts read from them. Every call writes usage, a span and, for agents, an audit 
   An override reaches only runs that start after it, and a day is a UTC day
 - **Runs**: no token streaming; cancel takes up to three seconds, and the abandoned call may still be billed; a
   waiting run lasts as long as the Workflow instance is kept (30 days); reminders and deadlines are applied hourly, so
-  keep `hitl.timeout` below `AGENT_INTERRUPT_TIMEOUT`; an ask cannot be amended; two children spawned together may
+  an ask with `onTimeout: 'reject'` needs a `hitl.timeout` an hour below `AGENT_INTERRUPT_TIMEOUT`; an ask cannot be amended; two children spawned together may
   each get the whole remaining budget; no batch UI
 - **Durable loop**: only a loop given `journal` is recorded; a key conflict is found within one attempt, not between
   two

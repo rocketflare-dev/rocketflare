@@ -36,8 +36,8 @@ The kit's guidance is shorter and loads where the work happens: five guides move
 ## How to apply
 
 - In `SECURITY.md`, cite `.claude/skills/rf-security/guide.md` in place of `docs/SECURITY-AUDIT.md`. <!-- applies: exists SECURITY.md; done: SECURITY.md rf-security/guide\.md -->
-- In the app's own Markdown, replace each path under `docs/` that moved with its new path: the table in this release's "What changed". <!-- applies: grep **/*.md docs/(?:(?:EVALS|DEPLOYER|SECURITY-AUDIT|ADAPTING|ROLES|NEON-DRIVER|KIT-API|CONNECTORS)\.md|plugin-surface\.json) -->
-- In the app's own code, replace each comment or path naming a kit document that left `docs/` with its new path: the table in this release's "What changed". <!-- applies: grep **/*.ts* docs/(?:(?:EVALS|DEPLOYER|SECURITY-AUDIT|ADAPTING|ROLES|NEON-DRIVER|KIT-API|CONNECTORS)\.md|plugin-surface\.json) -->
+- In the app's own Markdown, replace each path under `docs/` that moved with its new path: the table in this release's "What changed"; `docs/CONNECTORS.md` has no new path, so name the plugin's own guide. <!-- applies: grep **/*.md docs/(?:(?:EVALS|DEPLOYER|SECURITY-AUDIT|ADAPTING|ROLES|NEON-DRIVER|KIT-API|CONNECTORS)\.md|plugin-surface\.json) -->
+- In the app's own code, replace each comment or path naming a kit document that left `docs/` with its new path: the table in this release's "What changed"; `docs/CONNECTORS.md` has no new path, so name the plugin's own guide. <!-- applies: grep **/*.ts* docs/(?:(?:EVALS|DEPLOYER|SECURITY-AUDIT|ADAPTING|ROLES|NEON-DRIVER|KIT-API|CONNECTORS)\.md|plugin-surface\.json) -->
 - In the app's own text, replace a link to a kit decision number (`D31`) with the section of `docs/CONCEPTS.md` it meant. <!-- applies: grep **/*.md \(D[0-9]{1,2}\) -->
 
 ## Conflicts to expect

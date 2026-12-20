@@ -470,7 +470,7 @@
     "kit-contracts": {
       "name": "@rocketflare/kit-contracts",
       "version": "1.12.0",
-      "digest": "453e87d8ec1b6119af97dc50f75e7333f0ad15f439596a538a6587d586caf98c",
+      "digest": "42bf715930b1c605f15af94a2ed152ccb88cb2250b645994b0550355145e4cf1",
       "dependencies": {
         "@ag-ui/core": "1.0.4",
         "@casl/ability": "7.1.1",
@@ -529,7 +529,7 @@
         "src/plugins/api.ts": "1b9b200735a034078c10ab8ca501fc389ee764257760ef7088486a6919b85d8d",
         "src/plugins/types.ts": "6114b5b780dacccf271f25a8096f00d39d5e1bfc27b3777f0f68297e75469ca9",
         "src/registry/agent-timeline.ts": "3f7e43e28c3e744c00978717593476abf46370337c65d9badc2bd5d4b59c7a6f",
-        "src/registry/agents.ts": "d2c138e187888390bf73fc99541c62247f26a3da757e295dc42fb7c094e4ec37",
+        "src/registry/agents.ts": "d1ebb3aec7097f26e6315de0293c8b90c9e478494bb21921f1253c74597b4135",
         "src/registry/contracts.ts": "38ef813e7f18cbd7d0af31bc9f2a8a7c0697bd485b0548adf4e598683c1127dd",
         "src/registry/features.ts": "189c00bced444c744b8e65ba32727b43da4410514205eea4991523eb32b5f1ac",
         "src/registry/internal/name.ts": "ff1a2399399bb6a4cc75ddb5437e1f966073a8c46a9cd7335bdbea82dff2676c",
@@ -1557,7 +1557,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.12.0",
-      "digest": "9cb581c4eed3eaa9942398eb2f4675736c1c1d3747127be131e8f8c55370a9c4",
+      "digest": "40afa37c9d06150c618bc7cfb30dfbbd35901eefa41c6cbdb11eac37dd1f487c",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1600,7 +1600,7 @@
         "bin/guard.mjs": "33e8e93471d5013d77ecd1752fe311975d75c63bb19515167ee4af5d6ce0b6c3",
         "bin/kit-app-typecheck.mjs": "cbef566b0de5dd1b5f0bc873f922d0ba9dd453a5b237abd07d32843c647fa9ec",
         "bin/migrate.ts": "7d251d83c014277386e66627d803d435c64921af264e541e034667e9f52708c5",
-        "bin/plugin-api-doc.mjs": "68ec862785985f78b156735ff7e0591b9e62711da2ee5e9a3cd7a1d1278ea8dc",
+        "bin/plugin-api-doc.mjs": "1bc16261a36027f43f9ded3c980b07414e47b357c8cbf69a9312eff3031ee803",
         "bin/plugin-builds.mjs": "867e58b44d41ee53eed5d1f4a0dc22fd985cb574674867fac6a36a60bd56f844",
         "bin/plugin-convert.mjs": "53410753ed15f36e3650ef634c1241f0a92c98558d2da58de75e2ba444e19669",
         "bin/plugin.mjs": "4f7eba5e96be326657401399fa16f4e4b8d611f4d65dbdb20e7fa984a922fd56",

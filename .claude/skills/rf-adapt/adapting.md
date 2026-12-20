@@ -121,7 +121,9 @@ Write the app's own facts in its own files (root `KIT.md`, "Guidance"): a subsys
 
 ## 4. Changing the embedding model or dimension
 
-**The same dimension (1024), another model**: choose it in Settings → AI, or set `EMBEDDINGS_API_KEY`. No migration.
+**The same dimension (1024), another model**: choose it in Settings → AI, and a job embeds that organisation's
+documents again. `EMBEDDINGS_API_KEY` is used only with no `[ai]` binding. After changing the platform's embedder,
+press **Re-index now** on Search: until then older documents are found by keyword only. No migration.
 
 **Another dimension** is a migration and a full re-index. Do it before the first production data if you can.
 

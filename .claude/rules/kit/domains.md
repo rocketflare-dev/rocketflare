@@ -28,7 +28,8 @@ A domain holds this app's own concepts and logic. Its slots are a plugin's:
 - **Write `dependsOn`, `tablePrefix` and `tables` as literals**: the boundary check reads them from source
 - **A domain cannot fill** `loginMethods`, `ssoPolicy`, `publicSites` or `apiPrefixes`: those are a plugin's
 - **`access` is live** (`'tenant'`, the default, or `'groups'`): it holds for every organisation that has not
-  chosen in Settings → Domains, so changing it in code changes who gets in at the next deploy
+  chosen in Settings → Domains, so changing it in code changes who gets in at the next deploy. For an organisation
+  that must not change, save its mode there first
 - `budget` caps what the domain's runs and its `streamChat` may spend in a day, and its active runs
 - A rollout flag gates the mount (`requireFeature`) and each agent (`meta.feature`). It is never a reason to
   split a domain
@@ -57,7 +58,8 @@ A domain holds this app's own concepts and logic. Its slots are a plugin's:
 
 `pnpm test config packages/kit-testkit/checks/config/units.test.ts` finds an undeclared kit import,
 another unit's internals, a domain missing from `dependsOn`, an export of `public.ts` without
-`definePublic`, and a table outside its namespace. Each finding names the fix. Between two of the app's
-own domains, and for a plugin missing from `dependsOn`, it only warns.
+`definePublic`, and a table outside its namespace. Each finding names the fix. An import between two
+of the app's own domains, or from a plugin missing from `dependsOn`, only warns; a cycle, an export without
+`definePublic` and a table outside its namespace fail.
 
 Moving an app-owned plugin into a domain: `.claude/skills/rf-plugin/adopt-as-domain.md`.

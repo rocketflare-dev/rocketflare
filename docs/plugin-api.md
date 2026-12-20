@@ -93,7 +93,7 @@ plugins share live there, in a folder of the app's own (`packages/shared/src/<na
   upgrade, left in place by remove. `apps/web/public/` is served at `/` in dev and copied into
   `dist/ui` by the build (`serveHostPublic`): `apps/web/public/<id>/x.png` is `/<id>/x.png`. In a plugin package `from` is a package path (a `seed/`
   folder), and only the scaffold imports `@/host/<id>/*`: the assembly hands it to the engine.
-- **`dev`** and **`appOwned`** — the dev wiring the kit reads from the manifest (proxy
-  prefixes, aliases, site hosts, dev and build processes; `.claude/skills/rf-plugin/reference.md`, "The manifest"; `coreEdits` is
+- **`dev`** and **`appOwned`** — the dev wiring the kit reads from the manifest
+  (aliases, dev and build processes; `.claude/skills/rf-plugin/reference.md`, "The manifest"; `coreEdits` is
   refused), and paths inside the plugin's own roots that the developer owns
   (`apps/web/src/plugins/KIT.md`).

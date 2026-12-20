@@ -18,11 +18,16 @@ Running today's code over past runs: `/rf-agent-replay`.
 - `exclusive: true`: one active run per organisation, or per `concurrencyKey`
 - `feature`: the agent is behind a flag. `startedBy: 'unit'`: only the unit's own code and its admins start
   it
-- `hitl`: how long an ask waits, and its one reminder. `AGENT_INTERRUPT_TIMEOUT` caps the wait. An ask's
-  `assignees` sends it to named people or groups, who may then see the run
+- `approvers`: who answers its asks. `'requester'` is the default; use `'admin'` for an agent that touches
+  money, customers or deletion
+- `hitl`: how long an ask waits (`timeout`, capped at `AGENT_INTERRUPT_TIMEOUT`), its one reminder, and
+  `onTimeout`. `expire` (the default) cancels the run; `reject` answers it as declined, and needs a `timeout`
+  at least an hour below the cap, or the run is cancelled instead. An ask's `assignees` (people or groups) may
+  see the run, and only they and the run's admins may answer it, not the requester
 - `budget`: what its runs may spend (a domain's: `defineDomain({ budget })`). An admin may lower it, never
-  raise it. Before each call the run's, agent's, domain's and tenant's caps are checked in that order, and
-  the first one reached answers 429. `policy` bounds the turns and tool calls of one loop
+  raise it. Starting a run over an agent's, domain's or tenant's cap answers 429. Before each model call the
+  run's, agent's, domain's and tenant's caps are checked in that order, and the first one reached fails the
+  run (`agent_budget_exceeded`). `policy` bounds the turns and tool calls of one loop
 - `maxAutonomy`: a ceiling on the tier computed from its tools. A loop above it fails before its first turn
 - `modelCall`: options for every model call of the run. One call may set its own (`ctx.ai.structured(…, {
   reasoning: 'light' })`, a loop's or a decision's options)
@@ -78,8 +83,9 @@ Running today's code over past runs: `/rf-agent-replay`.
 ## When to bump `meta.version`
 
 Bump it when a run in flight across the deploy would read the wrong record: a top-level `ctx.once`,
-`ctx.decide` or `ctx.spawn` key renamed, removed or moved, or a decision asked about different state.
-Not for a prompt edit, a new tool, or a fix that keeps the keys.
+`ctx.interrupt`, `ctx.decide` or `ctx.spawn` key renamed, removed or moved, or a decision asked about
+different state. Not for a prompt edit, a new tool, or a fix that keeps the keys. A changed input schema must
+still accept the inputs of runs in flight: each is parsed again on resume.
 
 Then choose `onVersionChange`: `continue` (the default), `fail` or `rerun`. Keys that depend on order need
 `pinned: true`, which forces `fail`. The recordings check

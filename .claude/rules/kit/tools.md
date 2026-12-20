@@ -51,7 +51,9 @@ time: a planted instruction could send a document out. Answer each egress tool o
 
 - **It requests a URL**: `egressGuard: { urlInput: 'url', urlFrom: ['user', '<search tool>'] }`. The kit
   judges every call; never check it in the handler. The listed search tool must be in the same set
-  with an `egressAccepted`
+  with an `egressAccepted`. `'user'` is a URL the person typed in chat or submitted through the kit's own
+  run route: a run your code or an event starts has none. Any other URL asks a person in a run, and is
+  refused in chat and on MCP
 - **It sends only to a party the organisation chose** (its search provider, its CRM):
   `egressAccepted: '<who receives it and why that is acceptable>'`. Never for an address the model
   picks

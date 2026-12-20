@@ -31,7 +31,8 @@ Writing an agent: `.claude/rules/kit/agents.md`.
   signed state, a stored secret, the provider's signature); every failure is the same 401. Use only
   the tenant the proof carried, call `ctx.requireOn(tenantId)`, re-check the flag with
   `ctx.features(tenantId)`, and answer by `ctx.enqueue`. Re-check a person with `memberCan` right after
-  `verifyState`: a signed state outlives a demotion
+  `verifyState`: a signed state outlives a demotion. A state works again until it expires (10 minutes by
+  default): a callback that must run once records that it ran
 - **Where an organisation turned the unit off**, its routes answer 404 `domain_unavailable`, its pages and
   tools vanish, and its runs, jobs, events and cron tasks skip that organisation, global admins included
 - A path another party fixes is an `outsideMounts` entry with its reason, never a hand-mounted router. One
@@ -41,7 +42,9 @@ Writing an agent: `.claude/rules/kit/agents.md`.
 - `publicSites` answers whole hosts. `hosts` returns `null` on bad config; `cache.generation` and `csp`
   run on cache hits, so neither touches Postgres; scripts load from `/site-assets/` only. A cached request
   reaches the router without cookies, and only a plain 200 is stored. Two units claiming one
-  host fail the gate; at run time the second claim, or one on the app's own host, is ignored and logged
+  host fail the gate; at run time the second claim, or one on the app's own host, is ignored and logged.
+  Find the owner with `resolveOwnerTenant(db, config, slug)` (`@rocketflare/kit-sdk/identity`), which refuses a
+  suspended organisation, never with your own query
 - A route that serves a framed PDF or image calls `ctx.embeddable(row.contentType)` before any 304.
   `responseHeaders` and `cspSources` add headers and exact https origins; a kit header, a wildcard or `'unsafe-inline'` stops the
   app at start
@@ -83,7 +86,8 @@ Writing an agent: `.claude/rules/kit/agents.md`.
   person; the others act on your own agents' runs. An agent only your routes start has no `bindable`
 - **Emit an event after the write**: `ctx.emit(name, { payload, idempotencyKey })`, declared in the
   shared entry and in `plugin.json`. Payloads are ids. Handlers are idempotent on `event.id`. Never
-  take an agent key from a visitor's payload
+  take an agent key from a visitor's payload. A handler that throws a 4xx `ApiError` (408 and 429 aside) is
+  logged and not retried; any other throw retries
 - **A job handler runs at least once**: make it idempotent. **Never rename a job type or an event**: queued
   messages and stored rows hold the old name. A changed payload is a new type
 - A job runs only while its tenant is active and, if a person queued it, while they still have access:
@@ -131,8 +135,11 @@ Writing an agent: `.claude/rules/kit/agents.md`.
   Postgres there. `onTenantDeleted` is for state the cascade cannot reach: derive a Durable
   Object's name from the tenant id, or it can never be purged
 
-## Cost
+## Queries and cost
 
+- Every query filters by the context's `tenantId`. Raw SQL goes through `rows()` / `affected()`, a pattern from
+  input through `containsPattern(q)` (`@rocketflare/kit-sdk/db`), and session state (`SET LOCAL`) only inside a
+  transaction. The rest: `.claude/rules/kit/database.md`, "Queries"
 - A fact read on every invocation goes through `rememberForRequest`, keyed `<tenantId>:<id>:…`, and is
   forgotten by its writes. No query per row (`.claude/rules/kit/api.md`)
 - Server code is in every isolate's start-up: load heavy code lazily

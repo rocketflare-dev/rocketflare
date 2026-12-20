@@ -33,12 +33,12 @@ Each binding's implementation: `packages/kit-platform-cloudflare/README.md`. Run
 - **A top-level route prefix outside `/api` joins `[assets] run_worker_first` in both tomls**, or a
   navigation to it (an `<object>`, an `<a download>`) gets `index.html`. No app test can see this
 - A cron needs its expression in both tomls and a task under the same expression, or it never runs and
-  nothing reports it. Hourly at most, at a fixed minute: more often never lets the Neon compute suspend
+  nothing reports it. Hourly at most by default, at a fixed minute: more often never lets the Neon compute suspend
 - `[[migrations]]` tags are append-only. Never renumber or rewrite one: it loses the namespace and its
   data. Removing a class is a step a person takes
-- **Do not move `compatibility_date` to 2026-11-17 or later without setting the module registry flag**
-  (`legacy_module_registry`): the date alone switches the registry, and the new one starts this bundle
-  slower. Move when `pnpm startup --cloud --registry new` reads no worse than `--registry legacy`
+- **Do not move `compatibility_date` to 2026-11-17 or later without choosing a module registry**:
+  the date alone switches it, and the new one has started this bundle slower. Set `new_module_registry` in
+  both tomls once `pnpm startup --cloud --registry new` reads no worse than `--registry legacy`
 - `[limits]` is in both files or neither
 - Never hand-type a resource id: `pnpm provision` patches the tomls and keeps their comments
 
