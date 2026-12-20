@@ -54,10 +54,10 @@ type, without reading source: `grep -w AgentCtx docs/kit-sdk/llms.txt` gives its
   `run()`, finds its record and must still do what came after (index it, notify), never return
   "exists" early. Test it: interrupt the run after the save, run it again, assert the later steps ran
 - **"The model failed" is not "nothing found".** Only an explicit answer means nothing found: a field in
-  the forced tool's schema (`hasRecipe: false`). A provider error, an answer that fails `structured`'s
+  the forced tool's schema (`found: false`). A provider error, an answer that fails `structured`'s
   schema, or one that fails your own check (a required field missing) throws, and the run fails. The
   page then says the read failed and what was kept, in its own words: `run.error` is the kit's sentence
-  for the log (`record_recipe: the model did not return valid input`), never shown to a person
+  for the log (`submit_answer: the model did not return valid input`), never shown to a person
 - **`ctx.interrupt({ key, spec })` parks the run**, perhaps for days and across a deploy. Derive `key`
   from an entity id, a step name or the question, never from a counter or a clock, or the run asks
   forever. Put what follows it behind `ctx.once`

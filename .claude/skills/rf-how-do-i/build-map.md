@@ -12,16 +12,16 @@ index: each answer lives in one place, and the map gives one line and where it i
 
 ```markdown
 # Destination
-What done looks like, in the person's words.
+Members book shared equipment by the hour, and see which items are free on a given day.
 # Decisions so far
-- Weeks start on Monday (decided: the order is silent; said in the report)
+- A booking can't overlap another of the same item (decided: the request is silent; said in the report)
 # Tickets
-- [ ] server half of meals: routes, agent, API tests (blocked by: contract)
-- [x] contract: meals schemas and tables
+- [ ] server half of bookings: routes, overlap check, API tests (blocked by: contract)
+- [x] contract: bookings schemas and tables
 # Not yet clear
-- how a duplicate page is recognised
+- whether an item can be booked for several days
 # Out of scope
-- editing a saved recipe
+- charging for a booking
 ```
 
 **Ticket or not yet clear?** Whether you can state the question or the work precisely now, not whether
