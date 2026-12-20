@@ -20,5 +20,6 @@ describeUnitHooks({
   db,
   env: () => env as never,
   platform: () => testHost.platform(env as never, testHost.config(env as never)),
+  config: () => testHost.config(env as never),
   person: async () => (await createTestUser(db)).id,
 })

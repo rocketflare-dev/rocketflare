@@ -247,7 +247,7 @@ describe('sockets are closed on revocation', () => {
     await applyIdentityEvent(
       db,
       cfg,
-      kit.units,
+      { units: kit.units },
       {
         id: uniqueId(),
         type: 'person.suspended',

@@ -2,7 +2,12 @@ import type { SharedPlugin } from '@rocketflare/kit-contracts/plugins/types'
 import type * as KitCoreUnits from '@rocketflare/kit-core/units/units'
 import { describe, expectTypeOf, it } from 'vitest'
 import { defineDomain } from '../../src/domain'
-import type { MembershipEnded, ServerPlugin, TenantSuspendedContext } from '../../src/plugin-types'
+import type {
+  AfterCommitContext,
+  MembershipEnded,
+  ServerPlugin,
+  TenantSuspendedContext,
+} from '../../src/plugin-types'
 
 type SdkHooks = NonNullable<ServerPlugin['hooks']>
 type CoreHooks = KitCoreUnits.UnitHooks
@@ -15,7 +20,17 @@ describe('the in-operation hooks on ServerPlugin.hooks', () => {
     expectTypeOf<SdkHooks['onTenantSuspended']>().toEqualTypeOf<CoreHooks['onTenantSuspended']>()
   })
 
+  it('declares the after-commit hooks with kit-core’s signatures', () => {
+    expectTypeOf<SdkHooks['afterMembershipEnded']>().toEqualTypeOf<
+      CoreHooks['afterMembershipEnded']
+    >()
+    expectTypeOf<SdkHooks['onTenantStatusChanged']>().toEqualTypeOf<
+      CoreHooks['onTenantStatusChanged']
+    >()
+  })
+
   it('re-exports kit-core’s event types unchanged', () => {
+    expectTypeOf<AfterCommitContext>().toEqualTypeOf<KitCoreUnits.AfterCommitContext>()
     expectTypeOf<MembershipEnded>().toEqualTypeOf<KitCoreUnits.MembershipEnded>()
     expectTypeOf<TenantSuspendedContext>().toEqualTypeOf<KitCoreUnits.TenantSuspendedContext>()
   })

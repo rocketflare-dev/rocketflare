@@ -47,6 +47,7 @@ oauthRouter.get('/:provider/callback', async c => {
       logger,
       sso: emails => ssoDecisionFor(db, config, emails, logger),
       realtime: { defer: makeDefer(c), hub: platformOf(c).realtime },
+      platform: platformOf(c),
       ...hostOf(c),
     },
     cookieJar(c),

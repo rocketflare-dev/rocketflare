@@ -12,9 +12,12 @@ import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/reg
 import type { KitDatabase } from '../db/client'
 import { asAppDatabase } from '../db/client'
 import { ConflictError } from '../http/errors'
+import { platformReplacingStampAs } from '../jobs/internal/job-actor'
 import type { Logger } from '../observability/logger'
 import type { Tenant } from '../org/tables/tenants'
+import { systemActor } from '../permissions/internal/system-actor'
 import type {
+  AfterCommitContext,
   CoreUnit,
   MembershipEnded,
   TenantDeletionRefusal,
@@ -41,6 +44,47 @@ export async function runMembershipEndedHooks(
   event: MembershipEnded
 ): Promise<void> {
   for (const unit of units) await unit.hooks?.onMembershipEnded?.(asAppDatabase(tx), event)
+}
+
+/**
+ * `after` as one unit's after-commit hook receives it: its platform's `jobs` stamps the unit's
+ * system actor in place of the request's person, so what the hook queues into an organisation
+ * that person is not a member of is not refused `enqueuer_lost_access`. The activity rows the act
+ * wrote still name the person.
+ */
+export function afterCommitFor(
+  unit: Pick<CoreUnit, 'id'>,
+  after: AfterCommitContext
+): AfterCommitContext {
+  return { ...after, platform: platformReplacingStampAs(after.platform, systemActor(unit.id)) }
+}
+
+/**
+ * NOT part of the operation, unlike the hooks above: after the transaction that ended the
+ * memberships has committed, every unit's `afterMembershipEnded` once with every ending the act
+ * made, unit by unit in list order, each as its own unit (`afterCommitFor`) and in its own
+ * try/catch, a failure logged and swallowed. The memberships stay ended whatever a unit does. No
+ * endings, no calls; no `after` (an app's own call that passed none), no calls.
+ */
+export async function runAfterMembershipEndedHooks(
+  db: KitDatabase,
+  units: readonly CoreUnit[],
+  endings: readonly MembershipEnded[],
+  after: AfterCommitContext | undefined
+): Promise<void> {
+  if (!after || endings.length === 0) return
+  for (const unit of units) {
+    const hook = unit.hooks?.afterMembershipEnded
+    if (!hook) continue
+    try {
+      await hook(asAppDatabase(db), endings, afterCommitFor(unit, after))
+    } catch (err) {
+      after.logger.warn(
+        { err, userIds: endings.map(e => e.userId), plugin: unit.id },
+        'membership ended: unit afterMembershipEnded hook failed'
+      )
+    }
+  }
 }
 
 /** How long one unit's `onTenantDeleting` may take before it counts as failed. */

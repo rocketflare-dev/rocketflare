@@ -28,6 +28,8 @@ const ALLOWED_KEYS: Record<string, readonly string[]> = {
     'kit-core/jobs/internal/scheduled',
     'kit-core/email/internal/inbound',
     'kit-core/events/event-deliver',
+    // An after-commit unit hook's platform, re-stamped for its unit (`afterCommitFor`).
+    'kit-core/units/unit-hooks',
     'kit-agents/runs/run-actor',
     // A plugin's Workflow steps, run as the Workflow's unit when no actor is handed in.
     'kit-sdk/workflow',

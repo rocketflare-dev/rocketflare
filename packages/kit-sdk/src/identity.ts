@@ -406,6 +406,8 @@ async function userBySubject(
 export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvision {
   const provider = providerKeyOf(pluginId)
   const { db, units } = ctx
+  // What each unit's `afterMembershipEnded` is handed once a removal or block has committed.
+  const after = { platform: ctx.platform, config: ctx.config, logger: ctx.logger }
   // No `waitUntil` on this surface (a queue consumer can call it): the socket closes are awaited.
   const realtime = collectingRealtime(ctx.platform.realtime)
   return {
@@ -493,7 +495,7 @@ export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvis
     async removeMembership({ tenantId, userId }) {
       await requireTenant(ctx, tenantId, pluginId)
       if (!z.string().uuid().safeParse(userId).success) return false
-      const removed = await removeIdpMembership(db, { tenantId, userId, units }, realtime)
+      const removed = await removeIdpMembership(db, { tenantId, userId, units, after }, realtime)
       await realtime.flush()
       return removed
     },
@@ -502,7 +504,7 @@ export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvis
       await requireTenant(ctx, tenantId, pluginId)
       const user = await userById(db, userId)
       if (!user) return { removed: false, sessionsEnded: 0, retained: null, blocked: false }
-      const result = await deprovisionIdpMember(db, { tenantId, userId, units }, realtime)
+      const result = await deprovisionIdpMember(db, { tenantId, userId, units, after }, realtime)
       await realtime.flush()
       const blocked = user.blockedAt !== null
       // Multi mode: one tenant's IdP never speaks for the person's others — nothing global.
@@ -518,7 +520,11 @@ export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvis
         )
         return { ...result, blocked }
       }
-      const ended = await blockDeprovisioned(db, { userId, source: provider, units }, realtime)
+      const ended = await blockDeprovisioned(
+        db,
+        { userId, source: provider, units, after },
+        realtime
+      )
       await realtime.flush()
       if (!blocked) {
         ctx.logger.info({ plugin: pluginId, userId }, 'identity.deprovision: blocked (single)')

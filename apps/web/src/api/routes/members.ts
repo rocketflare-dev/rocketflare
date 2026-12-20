@@ -17,6 +17,7 @@ import {
 } from '@rocketflare/kit-contracts/org/tenants'
 import type { RouteResponse } from '@rocketflare/kit-contracts/routes/contract'
 import { listMembersRoute } from '@rocketflare/kit-contracts/routes/members'
+import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
 import { requestRoleContracts, unitsOf } from '@rocketflare/kit-core/http/middleware/units'
 import { paginated } from '@rocketflare/kit-core/http/pagination'
 import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
@@ -59,12 +60,13 @@ membersRouter.patch(
 )
 
 membersRouter.delete('/:userId', async c => {
-  const { db, tenantId, auth, realtime } = withAuthAndDb(c)
+  const { db, cfg, logger, tenantId, auth, realtime } = withAuthAndDb(c)
   await removeMember(db, {
     tenantId,
     targetUserId: c.req.param('userId'),
     actor: auth,
     units: unitsOf(c),
+    after: { platform: platformOf(c), config: cfg, logger },
     realtime,
   })
   return c.body(null, 204)

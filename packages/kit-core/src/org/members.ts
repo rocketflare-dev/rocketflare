@@ -33,8 +33,8 @@ import {
   type Realtime,
   realtimeEvent,
 } from '../realtime/internal/realtime'
-import { runMembershipEndedHooks } from '../units/unit-hooks'
-import type { CoreUnit } from '../units/units'
+import { runAfterMembershipEndedHooks, runMembershipEndedHooks } from '../units/unit-hooks'
+import type { AfterCommitContext, CoreUnit, MembershipEnded } from '../units/units'
 import { groupsForMembers } from './internal/groups'
 import { tenantUsers } from './internal/tables/tenant-users'
 import { assertMayOwnAnother } from './internal/tenant-creation'
@@ -206,6 +206,21 @@ export async function changeMemberRole(
   return updated ?? target
 }
 
+/** What `endSupportMemberships` is handed. */
+export interface EndSupportMembershipsInput {
+  userId: string
+  actorUserId: string
+  actor: Actor | null | undefined
+  /**
+   * Every unit (`unitsOf(c)`): pass it, or no unit's `onMembershipEnded` runs for these rows.
+   * @deprecated No replacement: omitting `units` is deprecated, and a later minor makes it
+   * required. Pass `unitsOf(c)`; the deprecation is of the optional form, not of the field.
+   */
+  units?: readonly CoreUnit[]
+  /** A provider's sync ended them: the hooks name no `actorUserId`. */
+  bySync?: boolean
+}
+
 /**
  * The global-admin role is gone, so every `support` row it minted goes with it, in the caller's
  * transaction: membership, the sessions pinned there, the units' `onMembershipEnded` and the
@@ -214,15 +229,7 @@ export async function changeMemberRole(
  */
 export async function endSupportMemberships(
   tx: KitDatabase,
-  input: {
-    userId: string
-    actorUserId: string
-    actor: Actor | null | undefined
-    /** Every unit (`unitsOf(c)`): pass it, or no unit's `onMembershipEnded` runs for these rows. */
-    units?: readonly CoreUnit[]
-    /** A provider's sync ended them: the hooks name no `actorUserId`. */
-    bySync?: boolean
-  }
+  input: EndSupportMembershipsInput
 ): Promise<string[]> {
   const ended = await tx
     .delete(tenantUsers)
@@ -261,7 +268,8 @@ export async function endSupportMemberships(
 
 /**
  * Remove a member, or leave (`DELETE /api/members/:userId`): `manage TenantMember`, then the raw
- * id's shape, then the target in THIS tenant (404), then the invariants above.
+ * id's shape, then the target in THIS tenant (404), then the invariants above. Once the removal
+ * has committed, each unit's `afterMembershipEnded` (when `after` is given).
  */
 export async function removeMember(
   db: KitDatabase,
@@ -272,6 +280,11 @@ export async function removeMember(
     actor: AuthContext
     /** Every unit (`unitsOf(c)`): their `onMembershipEnded` runs in the removal's transaction. */
     units: readonly CoreUnit[]
+    /**
+     * The request's platform, config and logger: handed to each unit's `afterMembershipEnded` once
+     * the removal has committed. Omitted, none runs.
+     */
+    after?: AfterCommitContext
     realtime?: Realtime
   }
 ) {
@@ -290,6 +303,12 @@ export async function removeMember(
     if ((await countOwners(db, input.tenantId)) <= 1) {
       throw new ConflictError('An organisation must keep at least one owner', 'last_owner')
     }
+  }
+  const ended: MembershipEnded = {
+    userId: targetUserId,
+    tenantId: input.tenantId,
+    reason: 'member_removed',
+    actorUserId: input.actor.user.id,
   }
   const revokedInvitations = await db.transaction(async tx => {
     await tx
@@ -315,12 +334,7 @@ export async function removeMember(
       )
     // What the units end with the membership (the kit's MCP: their AI-client connections here),
     // in the same transaction.
-    await runMembershipEndedHooks(tx, input.units, {
-      userId: targetUserId,
-      tenantId: input.tenantId,
-      reason: 'member_removed',
-      actorUserId: input.actor.user.id,
-    })
+    await runMembershipEndedHooks(tx, input.units, ended)
     return revokeInvitationsIssuedBy(tx, {
       tenantId: input.tenantId,
       userId: targetUserId,
@@ -343,4 +357,5 @@ export async function removeMember(
   if (revokedInvitations.length > 0) {
     nudge(input.realtime, realtimeEvent('invitation.changed', input.tenantId))
   }
+  await runAfterMembershipEndedHooks(db, input.units, [ended], input.after)
 }

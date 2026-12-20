@@ -50,6 +50,7 @@ import type { VisibilityResource } from '@rocketflare/kit-core/permissions/inter
 import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access-sql'
 import type { Tenant } from '@rocketflare/kit-core/schema'
 import type {
+  AfterCommitContext,
   MembershipEnded,
   TenantDeletionRefusal,
   TenantSuspendedContext,
@@ -94,6 +95,7 @@ export type {
   UnitOutsideMount,
 } from '@rocketflare/kit-core/http/outside-mounts'
 export type {
+  AfterCommitContext,
   MembershipEnded,
   TenantDeletionRefusal,
   TenantSuspendedContext,
@@ -415,14 +417,19 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
      * other two, with a failure logged as a warning and swallowed, so the admin's action stands.
      *
      * For a plugin that caches or serves the tenant's content where the auth middleware does not
-     * look — a public page, an edge cache, a KV copy — and must stop serving it, or start again.
-     * Idempotent: it may hear the same status twice.
+     * look — a public page, an edge cache, a KV copy — and must stop serving it, or start again,
+     * and for work the change should cause (an email to the organisation's admins). Idempotent: it
+     * may hear the same status twice. `after` is a platform acting as THIS unit (a job it queues
+     * carries the unit's system actor, never the admin's), the deployment's config and a logger;
+     * every kit caller hands it, and it is absent only when an app's own `setTenantSuspendedAs`
+     * call passes no `cfg`.
      */
     onTenantStatusChanged?: (
       db: Database,
       tenantId: string,
       status: 'active' | 'suspended',
-      env: RegisteredBindings
+      env: RegisteredBindings,
+      after?: AfterCommitContext
     ) => Promise<void>
     /**
      * THIS unit was switched off (`enabled: false`) or back on (`true`) for one organisation in
@@ -469,6 +476,24 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
      * the membership, never at a later sweep: a grant that outlives its holder is live access.
      */
     onMembershipEnded?: (tx: Database, event: MembershipEnded) => Promise<void>
+    /**
+     * The same endings AFTER their transaction has committed: best-effort, called once per act
+     * with every ending it made (a provider's sync may end several, never none), unit by unit in
+     * list order, each in its own try/catch, a failure logged as a warning and swallowed, so the
+     * removal or the block stands. Run for a member's removal or leaving, an admin's block, a
+     * provider's block and a provider's sync that removes memberships; never for a `support` row
+     * ending. `after` is a platform acting as THIS unit (a job it queues into any organisation
+     * carries the unit's system actor, so the consumer does not refuse it for the person who
+     * acted), the deployment's config and a logger.
+     *
+     * For work the ending should cause that may fail without undoing it: an email to the
+     * organisation's admins, a job that tidies the person's data. It may hear an ending twice.
+     */
+    afterMembershipEnded?: (
+      db: Database,
+      endings: readonly MembershipEnded[],
+      after: AfterCommitContext
+    ) => Promise<void>
     /**
      * Every `pnpm seed` (with or without `--demo`), after the core accounts and before any demo
      * data: reference data the plugin needs to be usable at all (rooms, rates, a default

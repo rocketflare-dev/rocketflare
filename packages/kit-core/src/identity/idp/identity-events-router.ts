@@ -63,7 +63,8 @@ identityEventsRouter.post('/events', async c => {
     throw new ValidationError(parsed.error.issues)
   }
 
-  const outcome = await applyIdentityEvent(c.get('db'), cfg, unitsOf(c), parsed.data, {
+  const host = { units: unitsOf(c), after: { platform: platformOf(c), config: cfg, logger } }
+  const outcome = await applyIdentityEvent(c.get('db'), cfg, host, parsed.data, {
     defer: makeDefer(c),
     hub: platformOf(c).realtime,
   })

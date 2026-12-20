@@ -59,7 +59,7 @@ import { confirmAndDeleteTenant } from '../org/tenants'
 import { requireUuid } from '../permissions/internal/assert-can'
 import type { Locks, Platform } from '../platform/types'
 import { nudge, type Realtime, realtimeEvent } from '../realtime/internal/realtime'
-import type { CoreUnit } from '../units/units'
+import type { AfterCommitContext, CoreUnit } from '../units/units'
 import {
   decideAccessRequest,
   enterSupport,
@@ -270,11 +270,16 @@ export async function setTenantSuspendedAs(
     units: readonly CoreUnit[]
     logger: AdminLogger
     realtime: Realtime
+    /**
+     * The deployment's config (`c.get('config')`): with the platform and the logger, what each
+     * unit's `onTenantStatusChanged` is handed to queue work. Omitted, those hooks are handed none.
+     */
+    cfg?: CoreConfig
   },
   tenantId: string | undefined,
   suspended: boolean
 ): Promise<{ id: string; status: string }> {
-  const { db, auth, env, platform, units, logger, realtime } = deps
+  const { db, auth, env, platform, cfg, units, logger, realtime } = deps
   assertGlobalAdmin(auth)
   const row = await setTenantSuspended(db, {
     tenantId: requireUuid(tenantId, 'id'),
@@ -283,6 +288,7 @@ export async function setTenantSuspendedAs(
     actor: auth.actor,
     env,
     platform,
+    config: cfg,
     units,
     logger,
     realtime,
@@ -316,14 +322,21 @@ export async function enterSupportAs(
   return refreshedSession(db, cfg, refreshAuth)
 }
 
+/** What `leaveSupportAs` is handed. */
+export interface LeaveSupportDeps extends AdminConsoleConfigScope {
+  auth: AdminActor & Pick<AuthContext, 'session'>
+  realtime: Realtime
+  /**
+   * The app's units (`unitsOf(c)`): pass it, or no unit's `onMembershipEnded` runs.
+   * @deprecated No replacement: omitting `units` is deprecated, and a later minor makes it
+   * required. Pass `unitsOf(c)`; the deprecation is of the optional form, not of the field.
+   */
+  units?: readonly CoreUnit[]
+}
+
 /** Leave support (`POST /tenants/:id/support/leave`): the `support` row removed, session unpinned. */
 export async function leaveSupportAs(
-  deps: AdminConsoleConfigScope & {
-    auth: AdminActor & Pick<AuthContext, 'session'>
-    realtime: Realtime
-    /** The app's units (`unitsOf(c)`): pass it, or no unit's `onMembershipEnded` runs. */
-    units?: readonly CoreUnit[]
-  },
+  deps: LeaveSupportDeps,
   tenantId: string | undefined,
   refreshAuth: RefreshAuth
 ): Promise<SessionResponse> {
@@ -360,13 +373,21 @@ export async function getAdminUserAs(
   return getAdminUser(scope.db, requireUuid(userId, 'id'))
 }
 
+/** What `setGlobalAdminAs` is handed. */
+export interface SetGlobalAdminDeps extends AdminConsoleScope {
+  realtime: Realtime
+  /**
+   * The app's units (`unitsOf(c)`): pass it, or no unit's `onMembershipEnded` runs for the
+   * `support` rows a revocation ends.
+   * @deprecated No replacement: omitting `units` is deprecated, and a later minor makes it
+   * required. Pass `unitsOf(c)`; the deprecation is of the optional form, not of the field.
+   */
+  units?: readonly CoreUnit[]
+}
+
 /** Grant or take away the platform flag (`POST /users/:id/global-admin`); the last one stays. */
 export async function setGlobalAdminAs(
-  deps: AdminConsoleScope & {
-    realtime: Realtime
-    /** The app's units (`unitsOf(c)`): pass it, or no unit's `onMembershipEnded` runs. */
-    units?: readonly CoreUnit[]
-  },
+  deps: SetGlobalAdminDeps,
   userId: string | undefined,
   isGlobalAdmin: boolean
 ): Promise<{ id: string; isGlobalAdmin: boolean }> {
@@ -389,15 +410,20 @@ export async function setUserBlockedAs(
     realtime: Realtime
     /** The app's units (`unitsOf(c)`): a block runs their `onMembershipEnded`. */
     units: readonly CoreUnit[]
+    /**
+     * The request's platform, config and logger: handed to each unit's `afterMembershipEnded` once
+     * a block has committed. Omitted, none runs.
+     */
+    after?: AfterCommitContext
   },
   userId: string | undefined,
   blocked: boolean
 ): Promise<{ id: string; blockedAt: Date | null }> {
-  const { db, auth, realtime, units } = deps
+  const { db, auth, realtime, units, after } = deps
   assertGlobalAdmin(auth)
   const id = requireUuid(userId, 'id')
   if (id === auth.user.id) throw new ForbiddenError('You cannot block yourself')
-  const updated = await setUserBlocked(db, { userId: id, blocked, units, realtime })
+  const updated = await setUserBlocked(db, { userId: id, blocked, units, after, realtime })
   return { id: updated.id, blockedAt: updated.blockedAt }
 }
 

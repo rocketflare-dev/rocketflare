@@ -5,10 +5,11 @@
  */
 
 import { loadConfig } from '@kit-app/config'
-import { activityEvents, auditEvents, tenantUsers, users } from '@kit-app/db/schema'
+import { activityEvents, auditEvents, pluginEvents, tenantUsers, users } from '@kit-app/db/schema'
 import { kit } from '@kit-app/kit'
 import { recordAudit } from '@rocketflare/kit-agents/governance/audit'
 import { runActor } from '@rocketflare/kit-agents/runtime/internal/runtime'
+import { KIT_RUN_SETTLED_EVENT } from '@rocketflare/kit-contracts/registry/agents'
 import type { CoreJobType, JobEnvelope } from '@rocketflare/kit-contracts/registry/jobs'
 import {
   createExecutionContext,
@@ -39,6 +40,7 @@ import {
   jobsActingAs,
   LOST_ACCESS_POLICY,
   platformActingAs,
+  platformReplacingStampAs,
 } from '../../src/jobs/internal/job-actor'
 import { buildJobEnvelope } from '../../src/jobs/internal/producer'
 import type { ScheduledTask } from '../../src/jobs/internal/scheduled'
@@ -512,6 +514,126 @@ describe('the producer stamps', () => {
       actor: { kind: 'system', unit: 'kit:core' },
     })
     expect(sent[0]?.actor).toEqual({ kind: 'person', userId, via: 'session', tenantId: null })
+  })
+
+  /** A recording producer, and what `make` laid over it sends for one job. */
+  async function stampSent(make: (jobs: never) => { send(body: JobEnvelope): Promise<unknown> }) {
+    const sent: JobEnvelope[] = []
+    const jobs = {
+      contracts: kit.contracts,
+      send: async (body: JobEnvelope) => void sent.push(body),
+      sendBatch: async () => {},
+    } as never
+    await make(jobs).send(
+      buildJobEnvelope({
+        type: 'tenant.purge',
+        payload: { tenantId: crypto.randomUUID(), tenantSlug: 'x' },
+      } as never)
+    )
+    return sent.map(body => body.actor)
+  }
+  const userId = '11111111-1111-4111-8111-111111111111'
+  const requester = () =>
+    personActor('session', { userId, tenantId: null, role: null, groupIds: [] })
+  const requesterStamp = { kind: 'person', userId, via: 'session', tenantId: null }
+
+  it('a stamping producer laid over another sends the inner, older stamp', async () => {
+    const sent = await stampSent(jobs =>
+      jobsActingAs(jobsActingAs(jobs, requester()), systemActor('a-domain'))
+    )
+    expect(sent).toEqual([requesterStamp])
+    const wrapped = await stampSent(
+      jobs =>
+        platformActingAs(
+          platformActingAs({ jobs } as unknown as Platform, requester()),
+          systemActor('a-domain')
+        ).jobs as never
+    )
+    expect(wrapped).toEqual([requesterStamp])
+  })
+
+  it('platformReplacingStampAs stamps the unit over a request’s person, however deep', async () => {
+    const once = await stampSent(jobs => {
+      const request = platformActingAs({ jobs } as unknown as Platform, requester())
+      return platformReplacingStampAs(request, systemActor('a-domain')).jobs as never
+    })
+    expect(once).toEqual([{ kind: 'system', unit: 'a-domain' }])
+    const twice = await stampSent(jobs => {
+      const job = platformActingAs({ jobs } as unknown as Platform, systemActor('kit:core'))
+      const request = platformActingAs(job, requester())
+      return platformReplacingStampAs(request, systemActor('a-domain')).jobs as never
+    })
+    expect(twice).toEqual([{ kind: 'system', unit: 'a-domain' }])
+    const plain = await stampSent(
+      jobs =>
+        platformReplacingStampAs({ jobs } as unknown as Platform, systemActor('a-domain'))
+          .jobs as never
+    )
+    expect(plain).toEqual([{ kind: 'system', unit: 'a-domain' }])
+  })
+
+  it('an event subscriber’s follow-on job carries the subscriber unit’s stamp, not kit-core’s', async () => {
+    const { tenant } = await createTestTenantWithUser(db, 'owner')
+    const env = createTestEnv()
+    const probe = {
+      id: 'stamp-probe',
+      kind: 'plugin',
+      shared: { id: 'stamp-probe', label: 'Stamp probe' },
+      eventHandlers: [
+        {
+          event: KIT_RUN_SETTLED_EVENT,
+          name: 'follow-on',
+          handle: async (_event: unknown, ctx: JobContext) =>
+            void (await ctx.platform.jobs?.send(compactJob(tenant.id))),
+        },
+      ],
+    } as unknown as CoreUnit
+    const [row] = await db
+      .insert(pluginEvents)
+      .values({
+        tenantId: tenant.id,
+        name: KIT_RUN_SETTLED_EVENT,
+        source: 'kit:agents',
+        payload: {
+          runId: crypto.randomUUID(),
+          agentKey: 'x',
+          domain: 'core',
+          status: 'succeeded',
+          requestedByUserId: null,
+          subject: null,
+          parentRunId: null,
+          trigger: null,
+          depth: 0,
+        },
+      })
+      .returning()
+    const deliver = buildJobEnvelope({
+      type: 'event.deliver',
+      payload: {
+        tenantId: tenant.id,
+        eventId: row?.id,
+        subscriber: 'handler:stamp-probe:follow-on',
+      },
+    } as never)
+    await processJobsBatch(
+      {
+        queue: 'rocketflare-jobs',
+        messages: [fakeMessage(deliver)],
+        ackAll: vi.fn(),
+        retryAll: vi.fn(),
+      } as never,
+      {
+        env,
+        config: loadConfig(env),
+        logger: fakeLogger(),
+        platform: testPlatform(env),
+        units: [...kit.units, probe],
+        contracts: kit.contracts,
+        createDb: () => ({ db, close: async () => {} }),
+      }
+    )
+    const sent = stubs(env).queue.messages.map(m => (m.body as JobEnvelope).actor)
+    expect(sent).toEqual([{ kind: 'system', unit: 'stamp-probe' }])
   })
 
   it('the public stamps nothing: its platform is the platform it was given', () => {

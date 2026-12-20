@@ -216,7 +216,10 @@ assert nothing and stay `(db, tenantId, …)` for other callers.
 - **Hooks that are part of an operation**, `onTenantSuspended` and `onMembershipEnded`, run
   through `units/unit-hooks.ts` with no try/catch, at a fixed point (after the suspension's status
   write; inside the membership's transaction). That is how a kit-core service reaches the agents'
-  runs and the MCP connections without importing them.
+  runs and the MCP connections without importing them. The after-commit hooks,
+  `afterMembershipEnded` (`runAfterMembershipEndedHooks`, once per act with every ending) and
+  `onTenantStatusChanged`, are best-effort, each unit in its own try/catch, handed
+  `afterCommitFor(unit, after)`: a platform whose jobs carry the unit's system stamp.
 - **Deleting a tenant**: `deleteTenant` (`org/tenants.ts`) proves the queue binding
   (`requireJobsQueue`) before the `DELETE` (a deployment that cannot purge must fail while the
   tenant still exists), then, given the units, awaits every unit's `onTenantDeleting`

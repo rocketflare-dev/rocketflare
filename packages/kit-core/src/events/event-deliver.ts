@@ -17,7 +17,7 @@ import type { JobOf } from '@rocketflare/kit-contracts/registry/jobs'
 import { and, eq } from 'drizzle-orm'
 import { ApiError } from '../http/errors'
 import type { JobContext } from '../jobs/internal/consumer'
-import { platformActingAs } from '../jobs/internal/job-actor'
+import { platformReplacingStampAs } from '../jobs/internal/job-actor'
 import { isUnitOff } from '../org/internal/domain-switch'
 import { systemActor } from '../permissions/internal/system-actor'
 import { KIT_UNIT_IDS } from '../units/units'
@@ -78,7 +78,9 @@ export async function handleEventDeliver(
     )
     return
   }
-  // The subscriber's unit acts: its system actor, on the context and on the jobs it enqueues.
+  // The subscriber's unit acts: its system actor, on the context and on the jobs it enqueues. The
+  // consumer's platform already stamps the delivery job's own actor (kit-core's), so the stamp is
+  // replaced, not wrapped: a wrapper's stamp would lose to the inner one.
   const actor = systemActor(target.actingUnit ?? KIT_UNIT_IDS.core)
   try {
     await target.deliver(
@@ -89,7 +91,7 @@ export async function handleEventDeliver(
         payload: parsed.data as never,
         occurredAt: row.createdAt,
       },
-      { ...ctx, actor, platform: platformActingAs(ctx.platform, actor) }
+      { ...ctx, actor, platform: platformReplacingStampAs(ctx.platform, actor) }
     )
   } catch (err) {
     if (!isFinalRefusal(err)) throw err

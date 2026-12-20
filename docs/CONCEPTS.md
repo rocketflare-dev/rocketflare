@@ -1263,8 +1263,12 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   **The envelope's stamp.** An envelope may carry `actor` (`{ kind: 'person', userId, via,
   tenantId }` or `{ kind: 'system', unit }`, `jobActorStampSchema`). A request's `platform.jobs`
   stamps its person; a job, a cron task, an email, an event delivery and an agent run stamp their
-  own actor (a job's follow-on jobs carry its unit's system stamp, whoever it ran as). The stamp
-  replaces anything the body carried, and `buildJobEnvelope` never copies one from an input. A
+  own actor (a job's follow-on jobs carry its unit's system stamp, whoever it ran as; an event
+  subscriber's, the subscriber unit's). The stamp replaces anything the body carried, and
+  `buildJobEnvelope` never copies one from an input. Wrapping a stamping platform again keeps the
+  inner stamp, so a context's stamp is never replaced by accident; only a dispatcher handing a unit
+  work of its own replaces it (`platformReplacingStampAs`: event delivery, and the after-commit
+  unit hooks, whose jobs carry the unit's system stamp rather than the person who acted). A
   public request, and a producer outside the kit's contexts, stamps nothing. **The consumer**: no
   stamp → dispatched exactly as before, no `actor` on the context; a system stamp → that unit's
   system actor; a person stamp → that person re-derived NOW in the JOB's tenant (never the
@@ -5194,7 +5198,16 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   after a global admin suspends (`'suspended'`) or reactivates (`'active'`) a tenant, from
   `setTenantSuspended` (`runTenantStatusChangedHooks`, after the kit's own suspension work), each
   failure logged as a warning and swallowed: it is how a plugin that caches or publishes a tenant's content outside the auth
-  middleware's reach (a public page, an edge cache) stops serving it. Two hooks are part of their
+  middleware's reach (a public page, an edge cache) stops serving it. Its fifth argument, `after`
+  (`AfterCommitContext`: `{ platform, config, logger }`), lets it queue work the change should
+  cause (an email to the admins). `afterMembershipEnded(db, endings, after)` is the same kind:
+  after the transaction that ended memberships or set a block has committed (a member's removal or
+  leaving, an admin's block, a provider's block, a provider's sync that removes memberships; never
+  a `support` row ending), called ONCE per act with every ending it made (a sync may end several),
+  each unit in its own try/catch, a failure logged as a warning, never undoing the act. Both hooks'
+  `after.platform` is re-stamped for the hook's unit (`afterCommitFor`, `units/unit-hooks.ts`), so
+  a job one queues into an organisation the acting person is not in carries the unit's system
+  actor and is not refused `enqueuer_lost_access`. Two hooks are part of their
   operation, not best-effort, and run with no try/catch: `onMembershipEnded(tx, event)` inside the
   transaction that removed a membership or set a block (a throw rolls it back; `tenantId` is absent
   for a block, `actorUserId` for a provider's sync; a global admin's `support` row ending is
@@ -5363,7 +5376,12 @@ releases are not signed.
 
 **Known gaps:** `leaveSupportAs`, `setGlobalAdminAs` and `endSupportMemberships` take `units`
 as optional, and a caller that omits it runs no unit's `onMembershipEnded` for the `support` rows
-it ends (the kit's routes and the IdP sync pass it); the tenant delete services take `units` as
+it ends (the kit's routes and the IdP sync pass it); the optional form is deprecated
+(`LeaveSupportDeps`, `SetGlobalAdminDeps`, `EndSupportMembershipsInput`), and a later minor makes
+`units` required; `removeMember` and `setUserBlockedAs` take
+`after`, `setTenantSuspendedAs` takes `cfg` and `OAuthCallbackDeps` takes `platform` as optional
+the same way, so a caller that omits one runs no unit's `afterMembershipEnded` (and hands
+`onTenantStatusChanged` no `after`; the kit's routes and the identity seam pass them); the tenant delete services take `units` as
 optional the same way, so a caller that omits it asks no unit's `onTenantDeleting` (the kit's
 routes pass it), and a timed-out `onTenantDeleting` is abandoned, not cancelled; no
 sandbox, review or signing; no rename migrations (expand/contract only); no

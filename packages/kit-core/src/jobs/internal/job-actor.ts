@@ -7,7 +7,11 @@
  * actor. The stamp REPLACES whatever the body carried, and `buildJobEnvelope` never copies one from
  * an input, so a producer cannot write somebody else's. A public request stamps nothing, and nor
  * does a platform somebody built by hand: those envelopes carry no stamp, as every envelope did
- * before.
+ * before. Wrapping a stamping platform again changes nothing: the inner, older stamp is sent, so a
+ * context's stamp is never replaced by accident. `platformReplacingStampAs` is the one exception,
+ * for a dispatcher handing a unit work of its own on a platform another actor's context built (an
+ * after-commit unit hook, `afterCommitFor`; an event subscriber, `event-deliver.ts`): it stamps the
+ * unit over the unstamped producer beneath.
  *
  * **Consuming** (`jobs/internal/consumer.ts`). No stamp: dispatched exactly as before, with no
  * actor on the context. A system stamp: the named unit's system actor. A person stamp: that person
@@ -61,6 +65,9 @@ export function jobStampOf(actor: Actor | null | undefined): JobActorStamp | und
 const stamped = (body: JobEnvelope, stamp: JobActorStamp): JobEnvelope =>
   ({ ...body, actor: stamp }) as JobEnvelope
 
+// A stamping producer → the unstamped producer it wraps; read only by `platformReplacingStampAs`.
+const unstamped = new WeakMap<ValidatedJobs, ValidatedJobs>()
+
 /**
  * `jobs` stamping every envelope with `actor`; `jobs` itself when the actor leaves no stamp. The
  * contracts (and so the validation) are the wrapped producer's own.
@@ -68,7 +75,7 @@ const stamped = (body: JobEnvelope, stamp: JobActorStamp): JobEnvelope =>
 export function jobsActingAs(jobs: ValidatedJobs, actor: Actor | null | undefined): ValidatedJobs {
   const stamp = jobStampOf(actor)
   if (!stamp) return jobs
-  return {
+  const acting: ValidatedJobs = {
     contracts: jobs.contracts,
     send: (body: JobEnvelope, options?: JobSendOptions) => jobs.send(stamped(body, stamp), options),
     sendBatch: (messages: Iterable<JobSendRequest>, options?: JobSendOptions) =>
@@ -77,6 +84,8 @@ export function jobsActingAs(jobs: ValidatedJobs, actor: Actor | null | undefine
         options
       ),
   }
+  unstamped.set(acting, unstamped.get(jobs) ?? jobs)
+  return acting
 }
 
 /** `platform` with its `jobs` stamping `actor` (no jobs, or no stamp: `platform` itself). */
@@ -86,4 +95,18 @@ export function platformActingAs<P extends Pick<Platform, 'jobs'>>(
 ): P {
   if (!platform.jobs || !jobStampOf(actor)) return platform
   return { ...platform, jobs: jobsActingAs(platform.jobs, actor) }
+}
+
+/**
+ * `platform` stamping `actor` over the unstamped producer beneath whatever stamp it already makes
+ * (no jobs, or no stamp: `platform` itself). Only a dispatcher that hands out a system actor calls
+ * it (`afterCommitFor`, event delivery); everything else keeps the inner stamp.
+ */
+export function platformReplacingStampAs<P extends Pick<Platform, 'jobs'>>(
+  platform: P,
+  actor: Actor
+): P {
+  if (!platform.jobs || !jobStampOf(actor)) return platform
+  const base = unstamped.get(platform.jobs) ?? platform.jobs
+  return { ...platform, jobs: jobsActingAs(base, actor) }
 }
