@@ -1,0 +1,183 @@
+# `@rocketflare/kit-sdk/identity`
+
+**Generated. Do not edit.** Written with `docs/plugin-api.md` by `node packages/kit-tools/bin/plugin-api-doc.mjs` from `packages/kit-sdk/src/identity.ts` and the files it re-exports. Signatures are the source's own text; an inferred type is not spelled out.
+
+`identityFor(c, pluginId)` — how a plugin signs a person in and provisions memberships without touching `user_sessions`, cookie flags, sign-up rules or `tenant_users` itself.
+
+**Functions:** [`identityFor`](#identityfor) · [`provisionFor`](#provisionfor) · [`resolveOwnerTenant`](#resolveownertenant)
+
+**Interfaces:** [`PluginDeprovisionResult`](#plugindeprovisionresult) · [`PluginIdentity`](#pluginidentity) · [`PluginIdentityUser`](#pluginidentityuser) · [`PluginLoginMethodDeclaration`](#pluginloginmethoddeclaration) · [`PluginMember`](#pluginmember) · [`PluginProvision`](#pluginprovision) · [`PluginSignInInput`](#pluginsignininput) · [`SsoRequirement`](#ssorequirement)
+
+**Types:** [`IdpAppRole`](#idpapprole)
+
+## identityFor
+
+function.
+
+Both halves, bound to this request and this plugin's namespace.
+
+```ts
+function identityFor(c: AppContext, pluginId: string, sso?: SsoCheck): PluginIdentity
+```
+
+## IdpAppRole
+
+type. Declared in `packages/kit-contracts/src/identity/internal/idp.ts`.
+
+An app role an issuer role may map to.
+
+```ts
+type IdpAppRole = Exclude<RegisteredRole, 'owner' | 'support'>
+```
+
+## PluginDeprovisionResult
+
+interface.
+
+What `provision.deprovision` did in the tenant.
+
+```ts
+interface PluginDeprovisionResult
+```
+
+- `removed: boolean` — An `idp` membership was removed by this call (`false` on a repeat).
+- `sessionsEnded: number` — Sessions deleted.
+- `blocked: boolean` — The person's account is blocked after the call.
+- `retained: { role: MembershipRole; source: MembershipSource } | null` — A `manual` / `owner` / `support` membership the IdP does not own, left as is; else null.
+
+## PluginIdentity
+
+interface.
+
+`identityFor(c, pluginId)`.
+
+```ts
+interface PluginIdentity
+```
+
+- `signIn(input: PluginSignInInput): Promise<Response>` — Finish a sign-in the plugin's IdP proved.
+- `provision: PluginProvision`
+
+## PluginIdentityUser
+
+interface.
+
+A person as this module answers them.
+
+```ts
+interface PluginIdentityUser
+```
+
+- `id: string`
+- `email: string`
+- `name: string`
+- `emailVerified: boolean`
+- `blocked: boolean`
+
+## PluginLoginMethodDeclaration
+
+interface. Declared in `packages/kit-core/src/identity/sign-in/internal/plugin-login-methods.ts`.
+
+What a plugin declares; the host namespaces `id` as `<plugin id>:<id>` on the wire.
+
+```ts
+interface PluginLoginMethodDeclaration
+```
+
+- `id: string` — Unique within the plugin.
+- `label: string` — The button text.
+- `startPath: string` — Under `/api/hooks/<plugin id>/`; a GET the browser navigates to.
+- `askEmail?: boolean` — Ask for the email first and send it as `?email=` (home-realm discovery).
+- `errors?: Readonly<Record<string, string>>` — Login-page copy for the `?error=` codes this method's routes redirect to `/login` with, keyed `<plugin id>.<name>` (lower-case, digits, `_`).
+
+## PluginMember
+
+interface.
+
+One row of `listMembers`.
+
+```ts
+interface PluginMember
+```
+
+- `userId: string`
+- `email: string`
+- `name: string`
+- `role: MembershipRole`
+- `source: MembershipSource`
+- `joinedAt: Date`
+- `blocked: boolean`
+
+## PluginProvision
+
+interface.
+
+Tenant-explicit user and membership writes with no session.
+
+```ts
+interface PluginProvision
+```
+
+- `findUser(by: { subject: string } | { email: string }): Promise<PluginIdentityUser | null>` — By the plugin's own subject, or by email (case-insensitive).
+- `upsertUser(input: { subject: string email: string name?: string | null emailVerified: boolean linkByEmail?: boolean }): Promise<PluginIdentityUser>` — Create the person (with a link, without a session) or refresh their name and link.
+- `setMembership(input: { tenantId: string userId: string role: IdpAppRole }): Promise<{ role: MembershipRole; source: MembershipSource }>` — Give the person an `idp` membership with `role`; an `owner` or `support` row is left as is.
+- `removeMembership(input: { tenantId: string; userId: string }): Promise<boolean>` — The MEMBERSHIP only — the IdP no longer grants this tenant (a role mapping or group change).
+- `deprovision(input: { tenantId: string; userId: string }): Promise<PluginDeprovisionResult>` — A leaver (SCIM `active: false`, gone from the directory).
+- `listMembers(input: { tenantId: string }): Promise<PluginMember[]>` — Every member of the tenant, oldest first, with `source` — what a SCIM `GET /Users` lists.
+
+## PluginSignInInput
+
+interface.
+
+What a plugin's IdP proved about the person, handed to `signIn`.
+
+```ts
+interface PluginSignInInput
+```
+
+- `subject: string` — The person's stable id at the plugin's IdP, namespaced by the plugin (`<connection>|<id>`).
+- `email: string`
+- `emailVerified: boolean` — `false` is refused (`/login?error=email_unverified`).
+- `linkByEmail?: boolean` — Has the plugin proved this IdP speaks for the email's domain (a DNS-verified domain on the connection)? Needed for any sign-in that is not already linked, and it is what lets one attach to an EXISTING account with that email or create a NEW one.
+- `connectionId?: string` — The connection this assertion came through.
+- `name?: string | null`
+- `avatarUrl?: string | null`
+- `tenantId?: string` — The tenant the IdP speaks for — proved by the CALLER.
+- `role?: IdpAppRole`
+- `redirectTo?: string | null` — A same-origin path to land on (`safeRedirectPath`), default `/`.
+
+## provisionFor
+
+function.
+
+The cookie-free half.
+
+```ts
+function provisionFor(ctx: PluginContext, pluginId: string): PluginProvision
+```
+
+## resolveOwnerTenant
+
+function. Declared in `packages/kit-core/src/org/internal/tenant-creation.ts`.
+
+The tenant that owns a public surface.
+
+```ts
+async function resolveOwnerTenant( db: KitDatabase, config: Pick<CoreConfig, 'TENANCY_MODE'>, ownerSlug?: string ): Promise<Tenant | null>
+```
+
+## SsoRequirement
+
+interface. Declared in `packages/kit-core/src/identity/sign-in/sso-policy.ts`.
+
+What a plugin's `ssoPolicy` answers for an email whose domain one of its connections claims.
+
+```ts
+interface SsoRequirement
+```
+
+- `required: true`
+- `methodId: string` — One of the plugin's OWN `loginMethods(cfg)` ids (not namespaced).
+- `label?: string` — The connection's display name ("Acme SSO") — used in the "use single sign-on" email and logs.
+- `connectionId?: string` — WHICH connection claims the address, for a plugin holding several.
+- `tenantId?: string` — The organisation whose connection claims the address.

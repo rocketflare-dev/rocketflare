@@ -57,7 +57,7 @@ The commands in `bin/` are run by path, never imported:
 | `bin/guard.mjs` | the hooks in `.claude/settings.json` |
 | `bin/kit-app-typecheck.mjs` | the gate's typecheck step |
 | `bin/migrate.ts` | `db:migrate`, `db:migrate:ci` |
-| `bin/plugin-api-doc.mjs` | a person, after a change to the plugin surface |
+| `bin/plugin-api-doc.mjs` | a person, after a change to the plugin surface or a kit-sdk export (it writes `docs/kit-sdk/` too) |
 | `bin/plugin-builds.mjs` | `pnpm build` |
 | `bin/plugin-convert.mjs` | `pnpm plugin convert <id>` |
 | `bin/plugin.mjs` | `pnpm plugin` |

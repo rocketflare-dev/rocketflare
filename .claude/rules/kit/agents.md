@@ -11,7 +11,8 @@ paths:
 An agent is a definition (`@rocketflare/kit-agents/definition`) with a `run(ctx)`. A domain or a plugin lists
 its own in its `agents` slot; the app's list is `apps/web/src/api/services/agents/KIT.md`. Starting one from
 a route, a job or an event: `.claude/rules/kit/plugin-server.md`. Its tools: `.claude/rules/kit/tools.md`.
-Running today's code over past runs: `/rf-agent-replay`.
+Running today's code over past runs: `/rf-agent-replay`. Every `meta` field and `AgentCtx` member with its
+type, without reading source: `docs/kit-sdk/ai.md`.
 
 ## What `meta` declares
 

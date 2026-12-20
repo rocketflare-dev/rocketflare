@@ -84,11 +84,13 @@ export type {
 } from '@rocketflare/kit-ai/knowledge/facts/types'
 
 interface IngestCommon {
+  /** The organisation the document belongs to. */
   tenantId: string
   /** `<plugin id>:<kind>` — `m365:mail`. Required: it is what an `externalId` is unique within. */
   source: string
   /** The item's id upstream. Omit only for a one-off document nothing will ever update. */
   externalId?: string
+  /** The document's title, shown in search results and citations. */
   title?: string
   /** Defaults to `tenant`. See the module comment before syncing anybody's private data. */
   visibility?: ResourceVisibility
@@ -113,8 +115,11 @@ interface IngestCommon {
 export interface PluginIngestTextInput extends IngestCommon {
   /** The app user this belongs to (matched from the upstream owner), or null for the organisation. */
   userId: string | null
+  /** The document's title, shown in search results and citations. */
   title: string
+  /** The plain text to chunk, embed and index. */
   text: string
+  /** The type the text came from (`text/markdown`, say), recorded on the document. */
   contentType?: string
 }
 
