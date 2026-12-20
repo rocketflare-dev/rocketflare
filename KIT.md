@@ -12,8 +12,8 @@ hand each ticket to a subagent (the `Agent` tool, also listed as `Task`). **Read
 until the map file exists**, and never the rules a subagent's ticket will read:
 
 1. **Chart the map** in a scratch file outside the repository: the destination (what done looks like),
-   decisions so far, what is not yet clear, and what is out of scope. A small, clear request is a
-   one-ticket map: do it
+   **the person's rules, one numbered line each in their words**, decisions so far, what is not yet
+   clear, and what is out of scope. A small, clear request is a one-ticket map: do it
 2. **Make tickets of what you can state precisely now**, each one subagent's work. Leave the rest as
    "not yet clear": it becomes tickets as answers arrive, never sliced up front. **The first tickets are
    usually questions about the kit**, one per feature the request names ("which slots and example files
@@ -21,7 +21,8 @@ until the map file exists**, and never the rules a subagent's ticket will read:
    the request (in your scratch folder while a rename runs: it rewrites names); don't read the rules yourself
 3. **Run the frontier**: start every unblocked ticket together, in one message
 4. **Record and re-chart**: one line per answer under decisions, new tickets, things ruled out of scope
-5. **Stop** when nothing is unclear or open and `pnpm gate` is green. Report the decisions you made
+5. **Stop** when nothing is unclear or open and `pnpm gate` is green. Read the person's request again,
+   line by line: each rule is built and tested, or the report says what differs. Report the decisions you made
 
 | Ticket | Who | Reads |
 |---|---|---|

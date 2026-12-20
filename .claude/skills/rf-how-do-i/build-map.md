@@ -13,16 +13,22 @@ index: each answer lives in one place, and the map gives one line and where it i
 ```markdown
 # Destination
 Members book shared equipment by the hour, and see which items are free on a given day.
+# The person's rules
+R1. A member can hold at most two bookings at once.
+R2. An item under repair can't be booked.
 # Decisions so far
 - A booking can't overlap another of the same item (decided: the request is silent; said in the report)
 # Tickets
-- [ ] server half of bookings: routes, overlap check, API tests (blocked by: contract)
+- [ ] server half of bookings: routes, overlap check, R1, R2, API tests (blocked by: contract)
 - [x] contract: bookings schemas and tables
 # Not yet clear
 - whether an item can be booked for several days
 # Out of scope
 - charging for a booking
 ```
+
+**The person's rules live only here.** Copy each one in their words, numbered, never paraphrased into a
+separate spec: a brief names the lines it covers, and a rule left out of every brief is never built.
 
 **Ticket or not yet clear?** Whether you can state the question or the work precisely now, not whether
 you can answer it now. A precise but blocked piece is a ticket with `blocked by`.
@@ -38,6 +44,8 @@ is a ticket of its own, never a reason to read source yourself.
 A subagent knows only its brief. Write each one with:
 
 - **The goal and the destination's one line**, and what is out of scope
+- **The rules it covers**, copied from the map with their numbers. Each has a test whose name starts
+  with its number (`R2: an item under repair can't be booked`)
 - **The contract**: the files it builds against (`packages/shared/src/<domain>/`, the tables), which it
   does not change; a change it needs comes back to you
 - **What to read, by path, and only that**: its rules (`.claude/rules/kit/<layer>.md`), the example file
@@ -47,8 +55,8 @@ A subagent knows only its brief. Write each one with:
   the rules for the paths it touches load in its own context; check its work with its own tests,
   `pnpm gate lint typecheck` and, for a domain, the unit check, never the full gate; never edit the app's
   lists (`src/app.ts` and its twins)
-- **What to report**, under 200 words: the files written, the tests run and their result, the decisions it
-  took, anything it could not do
+- **What to report**, under 200 words: the files written, the tests run and their result, each rule's
+  number with its test or why it is not built, the decisions it took, anything it could not do
 
 **The model**: Haiku for a lookup, Sonnet for a ticket whose contract is complete, your own model for a
 judgement (an agent's prompt, a security choice, a design question).
