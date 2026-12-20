@@ -22,7 +22,7 @@
  *   (`APP_ROLES`), seeded into the tenant and offered as a quick login after the kit's three:
  *   `devAccountsExtra: [{ email: 'reviewer@example.test', name: 'Rae Reviewer', role: 'reviewer' as const }]`.
  * - `words` is what the kit's screens call an organisation (the tenant), lower case, singular and
- *   plural: `{ organisation: 'household', organisations: 'households' }`. The forms a screen
+ *   plural: `{ organisation: 'club', organisations: 'clubs' }`. The forms a screen
  *   writes are derived from it (kit-ui's `display/words.ts`). Server messages and emails keep
  *   "organisation" (`docs/CONCEPTS.md` §7).
  *

@@ -788,7 +788,7 @@ describe('appDescription', () => {
   })
 
   it("leaves an app's own description alone", () => {
-    const own = root.replace(/("description"\s*:\s*")[^"]*/, '$1Meal planning for households')
+    const own = root.replace(/("description"\s*:\s*")[^"]*/, '$1Booking for clubs')
     expect(appDescription(own, 'Supper Club')).toBeNull()
   })
 })

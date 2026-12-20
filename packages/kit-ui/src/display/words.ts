@@ -22,7 +22,7 @@ export interface OrgWords {
   readonly Organisation: string
   /** "Organisations" */
   readonly Organisations: string
-  /** "an organisation", "a household": the article by the word's first letter. */
+  /** "an organisation", "a club": the article by the word's first letter. */
   readonly anOrganisation: string
 }
 

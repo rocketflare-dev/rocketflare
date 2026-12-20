@@ -1249,7 +1249,7 @@
     "kit-testkit": {
       "name": "@rocketflare/kit-testkit",
       "version": "1.12.0",
-      "digest": "04d4c3376e614929749fd396a3198a4278130e9af8b9ffb9efa5b9cb656145d9",
+      "digest": "70ead418b9d9319e1dd17f7ddbb01c07837af9b661900b76cfc3feaa13743abc",
       "dependencies": {
         "@iarna/toml": "2.2.5",
         "@modelcontextprotocol/client": "2.4.0",
@@ -1381,7 +1381,7 @@
         "kit-app/web/src/app-schema.ts": "843fbf2439f666ca259c842e95974e2f86b949c59ba73ca141c67242c1ad81bc",
         "kit-app/web/src/app-ui.ts": "682f75b7b700823c6644823e2aa71d77031dbd18b96716585b66cf7db2a91480",
         "kit-app/web/src/app.ts": "fa8d08b63abb0fa0ae4ebe2bef4ced266fa8a432801f546c6ca8d325546bbff8",
-        "kit-app/web/src/brand.ts": "0e73f09a488a13b4977faf5da47639f9e69433cf12da598401d95a9318439ebe",
+        "kit-app/web/src/brand.ts": "e5a79cf8f45ee38dbc11d69c536f098c38601a756383e1f38aeb80beeb979bed",
         "kit-app/web/src/config.ts": "8b16cc780d8bbbf593689d0b2e91608d15d13f8b27acf64e0e06a265db97ee92",
         "kit-app/web/src/db/registered-schema.ts": "bb9d67c2322cd3c7e72289d5421ebdb8cc8f4773fa1320589708d36712dcab82",
         "kit-app/web/src/db/schema/index.ts": "fe47113c1faebfeb91f638e8f63fd80e57ed3b101f82ba538fbe284ecc194a8e",
@@ -1995,7 +1995,7 @@
     "kit-ui": {
       "name": "@rocketflare/kit-ui",
       "version": "1.12.0",
-      "digest": "71783eee2c6fc428dbbe426db1b871ced3e2992ccd7e51020e3520ccdc9b776e",
+      "digest": "0cf36459bfb7ba525e86700b6c4c16c476a4ea28b706fc64b78be03ff6b4dc8f",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@heroicons/react": "2.2.0",
@@ -2137,7 +2137,7 @@
         "src/display/domain-flows.ts": "ae040913d0a9089ccb7dc2e185cfdc8e4856d640b476cd4527fea8662155dcdb",
         "src/display/format.ts": "2c337538f6b3405f21f079958399861fc251e01c39fbd575fd36b6d413c535c8",
         "src/display/group-in-use.ts": "f781427379635ee59ce3b5d6ebe167f41467098319af9b5810efd15405e84056",
-        "src/display/words.ts": "8e7380218acf31add6834d8dc7168483c22dae87246373ed2a66baf201e1ac0b",
+        "src/display/words.ts": "42f04069c1d00faee8381b13e1f2d10dd0dc4a975e9761178c350539efd72143",
         "src/hooks/useAccessRequests.ts": "ce7bbe2ff855a5f0c4abb1fc920261a38d47f918e61feef709bc4375140e41e3",
         "src/hooks/useActivity.ts": "69b1d93d3a092c658addbf46e7a6394ae4f6395b8d59ea610446eb1686d29256",
         "src/hooks/useAdminAccessRequests.ts": "c6fdfcc0a7bff0548a6ec15dbd7da6ad160091f6fb76baf0c86f34ce40779a68",
@@ -2195,7 +2195,7 @@
         "src/hooks/useTenant.ts": "8278499912b1454a511b0136d72084badff5944e06e75dd046f196da453e59c2",
         "src/hooks/useUnitHref.ts": "4e916fd3fd11c506e447af051b33f46cb17c1aaf9ff89a8c8d873d8a684ecd02",
         "src/hooks/useUnitInventory.ts": "aa8925a62a2af6fb99f7101b2e167741a0e8abb2939452f3809ba731eb0c3164",
-        "src/kit-ui.tsx": "7a4810cc0bc3176430279cfa5161644a717d45a76ff43864e7ead00863b02720",
+        "src/kit-ui.tsx": "80376626419fb5133c7383c8bf1a8eeb119e0124208614e358fa4cdb1800457d",
         "src/navigation/feature-guards.ts": "31414da19edd9b345e1470415c5c0510a81249bd10042c82a5c7d86dfaa6603a",
         "src/navigation/kit-nav.ts": "d51cd6ee9e14e1fa3888a910ab80a060630f16b31fbefecad8c80df90dbd0201",
         "src/navigation/nav-config.ts": "9846024ed338720debc1a94d66a7145dd91699fa7db906fb0e4fbe93bcd38e11",

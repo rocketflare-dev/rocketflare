@@ -25,7 +25,7 @@ import {
 
 const BRAND: KitBrand = {
   name: 'Supper Club',
-  words: { organisation: 'household', organisations: 'households' },
+  words: { organisation: 'club', organisations: 'clubs' },
 }
 const kitUi = () => testKitUi({ brand: BRAND })
 
@@ -34,9 +34,9 @@ afterEach(() => vi.unstubAllGlobals())
 describe('orgWords', () => {
   it('derives every form, and falls back to the kit word', () => {
     expect(orgWords(BRAND.words)).toMatchObject({
-      organisation: 'household',
-      Organisations: 'Households',
-      anOrganisation: 'a household',
+      organisation: 'club',
+      Organisations: 'Clubs',
+      anOrganisation: 'a club',
     })
     expect(orgWords({ organisation: 'estate' }).organisations).toBe('estates')
     expect(orgWords().anOrganisation).toBe('an organisation')
@@ -51,7 +51,7 @@ describe("the app's word on kit screens", () => {
       route: '/select-tenant',
       kitUi: kitUi(),
     })
-    expect(screen.getByText('Choose a household')).toBeInTheDocument()
+    expect(screen.getByText('Choose a club')).toBeInTheDocument()
     expect(screen.queryByText(/organisation/i)).not.toBeInTheDocument()
   })
 
@@ -62,7 +62,7 @@ describe("the app's word on kit screens", () => {
       route: '/no-access',
       kitUi: kitUi(),
     })
-    expect(screen.getByText("You're not in a household yet")).toBeInTheDocument()
+    expect(screen.getByText("You're not in a club yet")).toBeInTheDocument()
     expect(screen.queryByText(/organisation/i)).not.toBeInTheDocument()
   })
 
@@ -73,20 +73,20 @@ describe("the app's word on kit screens", () => {
       route: '/admin/tenants',
       kitUi: kitUi(),
     })
-    expect(screen.getByText('Households')).toBeInTheDocument()
+    expect(screen.getByText('Clubs')).toBeInTheDocument()
   })
 
   it('an activity sentence', () => {
     const event = { type: 'tenant.created', metadata: {}, actor: null, userId: null }
     expect(activitySentence(event, undefined, orgWords(BRAND.words))).toBe(
-      'The household was created'
+      'The club was created'
     )
     expect(activitySentence(event)).toBe('The organisation was created')
   })
 
   it("a unit's nav group lands above the app's word", () => {
-    const core = [{ label: 'Household', items: [] }]
-    const nav = composeNav(core, [{ label: 'Meals', items: [] }], 'Household')
-    expect(nav.map(g => ('label' in g ? g.label : undefined))).toEqual(['Meals', 'Household'])
+    const core = [{ label: 'Club', items: [] }]
+    const nav = composeNav(core, [{ label: 'Events', items: [] }], 'Club')
+    expect(nav.map(g => ('label' in g ? g.label : undefined))).toEqual(['Events', 'Club'])
   })
 })

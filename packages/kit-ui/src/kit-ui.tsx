@@ -159,7 +159,7 @@ export interface KitBrand {
   readonly AuthBrand?: ComponentType<{ name: string; size: 'split' | 'card' }>
   /**
    * The app's word for an organisation, which the kit's screens write in its place
-   * (`display/words.ts`): `{ organisation: 'household', organisations: 'households' }`. None =
+   * (`display/words.ts`): `{ organisation: 'club', organisations: 'clubs' }`. None =
    * "organisation".
    */
   readonly words?: KitWords
