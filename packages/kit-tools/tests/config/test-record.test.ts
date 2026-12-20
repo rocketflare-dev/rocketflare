@@ -66,11 +66,16 @@ describe('the record', () => {
 
   it('keeps the failed and the unreached steps; a passed run records nothing', () => {
     const plan = fullPlan()
-    const passed = buildRecord({ plan, results: plan.steps.map(() => ({ status: 'passed' })) })
+    const passed = buildRecord({
+      plan,
+      root: ROOT,
+      results: plan.steps.map(() => ({ status: 'passed' })),
+    })
     expect(isRecord(passed)).toBe(true)
     expect(passed.steps).toEqual([])
 
     const r = buildRecord({
+      root: ROOT,
       plan,
       results: [
         { status: 'passed' },
@@ -90,6 +95,7 @@ describe('the record', () => {
 describe('pnpm test --failed', () => {
   const plan = fullPlan()
   const record = buildRecord({
+    root: ROOT,
     plan,
     results: [
       { status: 'failed', files: [] }, // the other packages: no file list
@@ -128,6 +134,7 @@ describe('pnpm test --failed', () => {
   it('records a re-run under the original labels, keeping a narrowed step narrowed', () => {
     const p = rerun(record)
     const again = buildRecord({
+      root: ROOT,
       plan: p,
       results: [
         { status: 'passed' },
@@ -202,5 +209,26 @@ describe("a step's time", () => {
     })
     expect(timingText({ total: 2_340 })).toBe('2.3s')
     expect(timingText({ total: 2_340, startup: 1_000 })).toBe('2.3s (startup 1.0s)')
+  })
+})
+
+describe('a record read in another worktree', () => {
+  it('re-runs a step it never reached over that worktree’s files', () => {
+    const plan = fullPlan()
+    const [step, ...rest] = plan.steps
+    if (!step) throw new Error('no step')
+    const narrowed = { ...step, command: [...step.command, `${ROOT}/apps/web/tests/a.test.ts`] }
+    const record = buildRecord({
+      root: ROOT,
+      plan: { ...plan, steps: [narrowed, ...rest] },
+      results: [{ status: 'not-run' }, ...rest.map(() => ({ status: 'passed' as const }))],
+    })
+    expect(JSON.stringify(record)).not.toContain(`${ROOT}/`)
+    const again = planFailed({}, record, { root: '/elsewhere', exists: everything })
+    if (!('steps' in again)) throw new Error(JSON.stringify(again))
+    expect(again.steps[0]?.command).toEqual([
+      ...step.command,
+      '/elsewhere/apps/web/tests/a.test.ts',
+    ])
   })
 })

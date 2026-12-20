@@ -464,6 +464,7 @@ if (recording) {
   const record = buildRecord({
     plan,
     results,
+    root: ROOT,
     testKitPackages: process.env.TEST_KIT_PACKAGES ?? null,
   })
   mkdirSync(path.dirname(RECORD_PATH), { recursive: true })
