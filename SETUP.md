@@ -1,1155 +1,663 @@
-# SETUP — step-by-step walkthrough
+# SETUP: step-by-step walkthrough
 
-Everything needed to take this kit from a fresh copy to a configured, deployed app. Work through
-the parts in order; **every step ends with a verification line — do not move on until it passes.**
+From a fresh copy to a configured, deployed app. Work through the parts in order. **Every step ends with a
+verification: do not move on until it passes.**
 
-**This file is instructions, not design.** What the kit does and why is in
-[`docs/CONCEPTS.md`](docs/CONCEPTS.md); the Cloudflare topology is in [`docs/DEPLOY.md`](docs/DEPLOY.md);
-code conventions are in `.claude/rules/`. If this is a freshly copied kit, do
-[`docs/ADAPTING.md`](docs/ADAPTING.md) §1 (renames) before Part 1.
+- What the kit does: [`docs/CONCEPTS.md`](docs/CONCEPTS.md). Topology, secrets, releases and troubleshooting:
+  [`docs/DEPLOY.md`](docs/DEPLOY.md). Renaming a fresh copy: [`docs/ADAPTING.md`](docs/ADAPTING.md) §1
+- Every command runs from the repository root. `pnpm web <script>` runs an `apps/web` script and `pnpm cli …` the
+  CLI. `wrangler` is run as `pnpm web exec wrangler …`; `pnpm exec wrangler` at the root does not exist
+- `[ready]` works out of the box, `[config]` needs your configuration
 
-**Where commands run.** The repo is a pnpm workspace (`apps/web`, `apps/cli`, `packages/shared`).
-**Every command below runs from the repository root** unless it says otherwise: the root
-`package.json` delegates to the packages (`pnpm dev` → web, `pnpm cli …` → the CLI via `tsx`,
-`pnpm web <script>` → any `apps/web` script). `wrangler` and `cfld` are devDependencies of
-`apps/web`, so they are run as `pnpm web exec wrangler …` (shorthand for
-`pnpm --filter @rocketflare/web exec wrangler …`) — `pnpm exec wrangler` at the root does not exist.
+**A missing prerequisite: install it, do not only report it.**
 
-Legend: `[ready]` works out of the box · `[config]` needs your configuration
+| Missing | Install |
+|---|---|
+| Node 26 | `nvm install` (it reads `.nvmrc`) or `fnm use --install-if-missing` |
+| pnpm 10 | `npm i -g pnpm@<version>`, the version in `package.json`'s `packageManager`. Node 26 ships no corepack |
+| Docker | macOS: `brew install colima docker && colima start`, or Docker Desktop. Linux: Docker Engine, with your user in the `docker` group |
 
-**Fix missing prerequisites proactively rather than reporting them.** If Node is missing or too
-old, install 26 (`nvm install` reads `.nvmrc`, or `fnm use`, or the system package manager). If
-pnpm is missing, `npm i -g pnpm@<the packageManager version>` from that Node (Node 26 ships no
-corepack; where one exists, `corepack enable` also works). If
-Docker is unavailable on macOS, `brew install colima docker && colima start`; on Linux install Docker
-Engine and add your user to the `docker` group. Confirm the tool works, then carry on.
+**Windows (WSL2).** The bootstrap runs inside a WSL2 distro and needs three things there:
 
-**Windows (WSL2) — before you start.** Three things stop a fresh Windows PC before the bootstrap
-can run, and `bash packages/kit-tools/bin/bootstrap.sh` names each one (`packages/kit-tools/src/setup/prereqs.sh`):
-1. **A normal Ubuntu user.** A distro with only `root` is refused (correctly). In it:
-   `adduser <name> && usermod -aG sudo <name>`; then from Windows PowerShell
-   `wsl -d <distro> -u <name>` (`wsl --manage <distro> --set-default-user <name>` makes it the
-   default). Clone the kit into the Linux home (`~`), not under `/mnt/c`.
-2. **Docker Desktop's WSL integration.** Settings → Resources → WSL integration → turn on the
-   distro → Apply, then **quit Docker Desktop and start it again** — restarting the distro is not
-   enough. `docker version` inside the distro must answer.
-3. **Node 26 through a version manager.** The bootstrap installs Node only through nvm or fnm
-   that is already there: `curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash`,
-   open a new shell, `nvm install 26`.
-WSL appends Windows' PATH to the distro's, so `corepack`, `pnpm` or `node` may resolve to a
-Windows copy under `/mnt/c` (a CRLF script: `/bin/sh^M: bad interpreter`). The bootstrap ignores any
-of them on a Windows drive and installs pnpm with the active Node's own `npm`.
+1. **A normal user.** A distro with only `root` is refused. In it: `adduser <name> && usermod -aG sudo <name>`;
+   then in PowerShell `wsl -d <distro> -u <name>` (`wsl --manage <distro> --set-default-user <name>` makes it the
+   default). Clone into the Linux home (`~`), not under `/mnt/c`.
+2. **Docker Desktop's WSL integration.** Settings → Resources → WSL integration → turn on the distro → Apply, then
+   **quit Docker Desktop and start it again**: restarting the distro is not enough. `docker version` in the distro
+   must answer.
+3. **Node 26 through a version manager.**
+   `curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash`, open a new shell,
+   `nvm install 26`.
+
+`/bin/sh^M: bad interpreter` means a Windows copy of `node` or `pnpm` under `/mnt/c` is being used: install the
+Linux one.
 
 ---
 
-## Part 1 — First run (local) `[ready]`
+## Part 1: First run (local) `[ready]`
 
-> **The short way.** `bash packages/kit-tools/bin/bootstrap.sh` (or `/rf-setup` in Claude Code; `pnpm bootstrap` once
-> Node and pnpm exist) does 1.1–1.7 in one go — ten steps, one `✔ n/10 <name> <what it verified>`
-> line each, a `✖` line plus a `fix:` hint on the first failure — and ends with the browser open at
-> `http://localhost:3000/login?as=owner@example.test`. macOS or Linux (Windows: WSL2). Re-runnable on
-> a half-done machine: it inspects before it acts and never overwrites a value you wrote. Flags:
-> `--offline` (no Cloudflare account: `DEV_WORKERS_AI=off` in `.dev.vars`, the local Worker
-> runs without Workers AI and no tracked file changes, §1.6), `--online` (turn it back on),
-> `--no-demo` (plain `pnpm seed`), `--no-plugins` (do not install `defaultPlugins`,
-> §1.4b), `--no-dev` (stop after step 8 and print what to run next), `--no-open`,
-> `--as <email>`, `--yes`, `--verbose`, `--db-url <url>` (an existing Postgres instead of Docker,
-> §1.4); `--check` is `pnpm preflight`. `--offline` never runs `wrangler whoami`, so step 8 makes
-> no network call.
-> **A caller that did part of the work itself** (a coding sandbox): `--no-install` skips step 2 (it
-> still checks `wrangler` is installed); `ROCKETFLARE_BOOTSTRAP_SKIP=<steps>` leaves out any of
-> `toolchain,install,secrets,database,migrate,plugins,seed,cloudflare` (each line then reads
-> `skipped (ROCKETFLARE_BOOTSTRAP_SKIP)`; an unknown name is exit `2`; a skipped `cloudflare`
-> leaves both tomls untouched); `ROCKETFLARE_ALLOW_ROOT=1` lets it run as root. None is for a
-> person's own machine.
-> Exit codes: `0` ok · `1` a step failed · `2` usage · `3` prerequisite missing · `4` port/container
-> held by another checkout · `5` Cloudflare login required
-> (`node packages/kit-tools/bin/bootstrap.mjs --help`).
-> The numbered steps below are what it runs — for doing it by hand, or for debugging one step.
+**The short way** does 1.1 to 1.7 and opens the browser signed in:
+
+```bash
+bash packages/kit-tools/bin/bootstrap.sh     # or /rf-setup in Claude Code
+```
+
+Once Node and pnpm are there, `pnpm bootstrap` is the same command. It prints one `✔ n/10 <step>` line for each of ten
+steps, and a `✖` with a `fix:` hint on the first failure. Re-run it after a fix: it keeps every value you wrote.
+
+| Flag | Effect |
+|---|---|
+| `--offline` / `--online` | run without Workers AI (no Cloudflare login) / turn it back on (1.6) |
+| `--no-demo` | users and an API key, no populated workspace |
+| `--no-plugins` | do not install `defaultPlugins` (1.4b) |
+| `--no-dev` | stop after step 8 and print what to run next |
+| `--no-open`, `--as <email>` | do not open the browser; sign in as another seeded user |
+| `--db-url <url>`, `--driver neon\|postgres` | an existing Postgres instead of Docker; the local driver (1.4) |
+| `--check` | the read-only check, `pnpm preflight` |
+| `--yes`, `--verbose` | never ask: a missing Cloudflare login stops with exit 5; show each command's output |
+
+For a coding sandbox only, never your own machine: `--no-install` skips step 2, `ROCKETFLARE_BOOTSTRAP_SKIP=<steps>`
+leaves out any of `toolchain,install,secrets,database,migrate,plugins,seed,cloudflare`, and
+`ROCKETFLARE_ALLOW_ROOT=1` lets it run as root.
+
+Exit codes: `0` ok · `1` a step failed · `2` usage · `3` a prerequisite is missing · `4` another checkout holds the
+port or container · `5` Cloudflare login needed.
+
+The steps below are the same thing by hand.
 
 ### 1.1 Toolchain
 ```bash
-node -v            # v26.x — from .nvmrc
-corepack enable && pnpm -v   # 10.x — from package.json packageManager
+node -v            # v26.x
+pnpm -v            # 10.x
 docker info >/dev/null && echo docker-ok
 ```
-Verify: three lines — `v26.*`, `10.*`, `docker-ok`. `pnpm preflight` is the same check as one
-read-only command (toolchain, `.dev.vars`, Postgres, Cloudflare login, `pnpm dev:status`; exit 3
-when anything is missing) — `bash packages/kit-tools/bin/bootstrap.sh` installs Node through an fnm/nvm that is
-already present and pnpm through corepack, and never pipes a URL into a shell.
+Verify: all three answer. `pnpm preflight` checks these, `.dev.vars`, Postgres, the Cloudflare login and the ports
+without changing anything (exit 3 when something is missing).
 
 ### 1.2 Dependencies
 ```bash
 pnpm install
 ```
-Verify: exits 0; `ls apps/web/node_modules/.bin/wrangler` exists and `pnpm web exec wrangler --version`
-prints a version. `packages/shared` is linked into both apps as TypeScript source — there is nothing
-to build for it. (`ls node_modules/.bin` at the root shows only `biome`, `tsc`, `tsx`: that is
-expected.)
+Verify: `pnpm web exec wrangler --version` prints a version. An `@duckdb/node-api` peer warning is harmless.
 
 ### 1.3 Local secrets
 ```bash
 cp apps/web/.dev.vars.example apps/web/.dev.vars
-openssl rand -hex 32   # → OAUTH_ENCRYPTION_KEY in apps/web/.dev.vars
+openssl rand -hex 32   # run twice: OAUTH_ENCRYPTION_KEY and INTERNAL_DISPATCH_SECRET in apps/web/.dev.vars
 ```
-The only secret `.dev.vars` needs is `OAUTH_ENCRYPTION_KEY` (≥ 32 characters); the bootstrap
-generates it (`3/9 secrets`), by hand it is the `openssl` line above.
-Verify: `grep -c '^[A-Z_]*=.\+' apps/web/.dev.vars` is at least 2 (`DATABASE_URL` and
-`OAUTH_ENCRYPTION_KEY` are set). Leave every optional key blank for now — each
-feature degrades gracefully (Part 2). `.dev.vars` is git-ignored; never paste other environments'
-credentials into it, not even as comments.
+Both need 32 characters or more. Leave every optional key blank for now. `.dev.vars` is git-ignored; **never paste
+another environment's credentials into it, not even as a comment.**
+Verify: `pnpm preflight` reports no problem with `.dev.vars`.
 
 ### 1.4 Database
 ```bash
-pnpm dev:db:up        # pgvector/pgvector:pg17, first free port from :5432 (packages/kit-tools/bin/dev-db.mjs)
-pnpm dev:db:up --port 5682  # or DEV_DB_PORT=5682: that port, or a clear refusal naming who holds it
-pnpm dev:db:status    # every dev database on this machine, and which one is this checkout's
-pnpm web db:check     # packages/kit-tools/bin/test-db-connection.ts
-pnpm db:migrate       # db-roles --phase=role → migrations → db-roles --phase=grants
+pnpm dev:db:up        # Postgres 17 + pgvector; writes its port to DATABASE_URL in apps/web/.dev.vars
+pnpm web db:check     # connects and prints the server version and the driver
+pnpm db:migrate       # the RLS role, the migrations, then the grants
 ```
-Verify: `db:up` prints the port it chose; `db:check` prints the server version; `db:migrate` ends
-with the applied migration count and no `role "rocketflare_app" does not exist` error.
+Verify: `db:check` prints `Connected to … (postgres driver)`; `db:migrate` ends with the applied count.
 
-After a schema change, `pnpm db:generate` writes the migration and then applies every migration to
-a scratch database it creates beside this one and drops: `✔ scratch check` means the new SQL
-applies to an empty database; a `✖` names the statement Postgres refused, in the file not yet
-applied anywhere — fix it by hand (`.claude/rules/kit/database.md`), then `pnpm db:generate --check`.
-A non-local `DATABASE_URL` skips the check with a note.
+**The port.** Each checkout has its own container and port. A fresh one takes the first free port from 5432 (never
+5433, the test database). To choose: `pnpm dev:db:up --port 5682` or `DEV_DB_PORT=5682`. A port you chose is never
+moved: when it is taken, `up` stops and names the holder. `pnpm dev:db:status` lists every dev database on the
+machine, and `pnpm dev:db:down` stops this checkout's only.
 
-**The port is chosen, not fixed.** `dev:db:up` runs `packages/kit-tools/bin/dev-db.mjs`, which gives this
-checkout its own compose project, container and port: it keeps the port already in `DATABASE_URL`
-whenever that is still free or still this checkout's. A port somebody CHOSE — `--port <n>`,
-`DEV_DB_PORT=<n>`, or a `.dev.vars` port other than the example's `5432` — is never moved: when
-another container or program holds it, `up` stops and names the holder. Only a fresh checkout
-still on `5432` moves, to the next free port from 5432 (skipping 5433, the test database), says
-who held it, and writes the new port back to `apps/web/.dev.vars`. A port counts as held when any
-running container publishes it, or when a bind or connect test on it fails. So a SECOND
-checkout on the same machine starts its own database instead of failing on a taken port or quietly
-attaching to the first one's container — and a re-run never moves a database that is working.
-Everything downstream reads that one value: `db:migrate`, `seed` and `drizzle-kit` through dotenv,
-and the dev Worker from `.dev.vars` too (a copy whose toml has a `[[hyperdrive]]` block also gets it
-through `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE`, which `pnpm dev` sets).
-`pnpm dev:db:down` stops this checkout's database and never another's.
+**The driver.** `.dev.vars` sets `DATABASE_DRIVER=postgres` locally, whatever the tomls deploy. To run the deployed
+Neon driver against the same database, `pnpm dev:db:up --neon` starts a Neon proxy in front of it and writes the
+vars; `--postgres` switches back.
 
-**The local driver is `postgres`, whatever you deploy.** The tomls' `DATABASE_DRIVER` is the
-DEPLOYED driver (`neon` in a fresh copy, D35); `.dev.vars` overrides it locally, and the bootstrap
-writes `DATABASE_DRIVER=postgres` there — postgres.js over TCP to the compose database, nothing else
-running. To run the deployed Neon driver against the same local database, `pnpm dev:db:up --neon`
-also starts a Neon proxy in front of it (per-checkout port from :4444, never the test proxy's port, read
-from `apps/web/docker-compose.test.yml`) and writes
-`DATABASE_DRIVER=neon` + `NEON_LOCAL_PROXY`; `pnpm dev:db:up --postgres` switches back and stops the
-proxy. `pnpm bootstrap --driver neon|postgres` sets the same thing. Verify: `pnpm web db:check` prints
-`Connected to … (neon driver)` or `(postgres driver)`.
-
-Why three steps: a policy's `TO rocketflare_app` needs the role
-before migrations; the `REVOKE`s need the tables after. With `APP_DATABASE_URL` unset the role is
-created `NOLOGIN` and RLS stays inert ([`docs/RLS.md`](docs/RLS.md)).
-
-**No Docker: use an existing database.** Where Docker is not available (a coding sandbox with a
-Neon branch, a shared dev server), point the bootstrap at the database you already have:
+**No Docker: use an existing database**, such as a Neon branch:
 ```bash
 bash packages/kit-tools/bin/bootstrap.sh --no-dev --db-url "postgresql://user:pass@ep-x.neon.tech/neondb?sslmode=require"
 ```
-It still runs ten steps. `1/10 toolchain` skips the Docker checks, and `3/10 secrets` writes the URL
-to `DATABASE_URL` in `apps/web/.dev.vars` — and, for a `*.neon.tech` URL, `DATABASE_DRIVER=neon`,
-which reaches Neon over HTTPS and WebSocket only (what a sandbox with no TCP out allows); any other
-URL gets `postgres`, and `--driver` overrides either. `4/10 database` doesn't start a container; it waits for
-`db:check` to answer (`external <host>/<db> · Connected to …`). `7/10 seed` runs with
-`SEED_ALLOW_REMOTE=1`, because the seed refuses a non-local host otherwise. The seed always prints
-`seeding <host>/<db>`, never the credentials. The database needs the pgvector extension available
-(Neon has it). Afterwards `pnpm dev` uses that URL unchanged, `pnpm dev:db:up` reports there is
-nothing to start, and `pnpm preflight` skips its Docker checks while `DATABASE_URL` points off this
-machine. `--db-url` can't be combined with `--check`. A loopback URL (`localhost`, `127.0.0.1`)
-still counts as this checkout's Docker database to `pnpm preflight` and `dev:db:*`. The URL, password
-included, lands in your shell history.
+It writes the URL to `.dev.vars`, picks the `neon` driver for a Neon host and `postgres` for any other, migrates,
+and seeds. The database needs the pgvector extension. **It seeds demo users into that database, so never give it
+one that holds real data.** The URL, password included, stays in your shell history.
+
+**After a schema change**, `pnpm db:generate` writes the migration and tries it on a scratch database. On a `✖`, fix
+the new SQL file by hand (`.claude/rules/kit/database.md`), then `pnpm db:generate --check`.
 
 ### 1.4b Plugins `[ready]`
-```bash
-pnpm plugin list                  # what is installed (id, version, repo, when)
-pnpm plugin list --available      # what could be: every published plugin, read live
-pnpm plugin check                 # audit them: exit 1 with one line per failure
-```
-A **plugin** is a git repository copied into this app — never an npm package — that contributes
-contracts, schema, routes, jobs, agents, UI and CLI commands through six barrel files
-(`docs/CONCEPTS.md` §16), importing the host only through the declared entries
-(`docs/plugin-api.md`) and receiving everything else as injected context. `.rocketflare.json`'s `defaultPlugins` lists the ones a fresh clone should
-have; the bootstrap's `6/10 plugins` step installs each one that is not already there with
-`pnpm plugin add <repo> --apply`, then generates and applies its migration:
-
-> In the kit itself (`app: null` in `.rocketflare.json`) the step records each install in the
-> git-ignored `.rocketflare.local.json` sidecar rather than the committed manifest, so a fresh clone
-> of the kit never commits a plugin's surface — the installed FILES are not ignored, though, so do not
-> `git add -A` them into the kit. In an app (`app` set) the surface goes into `.rocketflare.json`.
-
-```bash
-pnpm plugin add <id|repo|path>[@ref]       # prints the plan and stops (a bare id: the published catalogue)
-pnpm plugin add <id|repo|path>[@ref] --apply  # copies, writes the barrel lines, records the surface
-pnpm db:generate --name plugin-<id>-<version> && pnpm db:migrate   # the HOST's migration, always
-```
-
-**It runs before the seed on purpose**: a plugin can contribute demo data, so installing one after
-`pnpm seed` leaves the demo workspace missing exactly the rows it exists to show. `pnpm bootstrap
---no-plugins` skips the step; an id already installed is skipped anyway, so a re-run is safe.
-
-Verify: `pnpm plugin list` shows a line per plugin (the kit ships the vendored `example-feature`),
-and `pnpm plugin check` prints `✔ n plugin(s) check out` and exits 0. `defaultPlugins` is `[]` in
-the kit today, so the bootstrap step reports `no defaultPlugins declared — nothing to install`.
-
-A plugin ships **no migration and no toml edit**: the host runs `pnpm db:generate`, and a binding,
-cron or `[vars]` key it declares is written into both tomls by `pnpm provision cloudflare <env>`
-(Part 3). `/rf-plugin` drives all of it and always shows the plan before anything is written.
+The bootstrap installs the plugins listed in `defaultPlugins` in `.rocketflare.json`: none in a fresh copy, so there
+is nothing to do here. Add one before the seed if you want its demo data. Finding, adding and removing plugins: 2.7.
+Verify: `pnpm plugin check` prints `✔ n plugin(s) check out`.
 
 ### 1.5 Seed
 ```bash
-pnpm seed             # idempotent: demo tenant, owner/admin/member users, one API key
-pnpm seed --demo      # the same, plus a populated workspace (what the bootstrap runs; or SEED_DEMO=1)
-pnpm seed --feature hotel                 # + a per-organisation override: on for the seeded tenant
-pnpm seed --feature hotel=off@other-org   # off for the tenant with that slug (repeatable)
+pnpm seed             # the organisation `acme`, its users, one API key
+pnpm seed --demo      # the same, plus a populated workspace (what the bootstrap runs)
+pnpm seed --feature <flag>                     # turn a feature flag on for the seeded organisation
+pnpm seed --feature <flag>=off@<tenant-slug>   # or set it for another one (repeatable)
 ```
-`pnpm seed` creates the tenant `Acme` (`acme`), `owner@` / `admin@` / `member@example.test`, a
-pending invitation for `invited@example.test`, the global admin `admin@rocketflare.local` and one API
-key. The accounts are `devAccounts(domain)` in `packages/kit-ui/src/components/identity/dev-accounts.ts`, over the
-app's `devAccountDomain` in `apps/web/src/brand.ts` (the global admin is `admin@<that domain>`) —
-the same list the login page's **Dev quick login** buttons read, so an app edits its accounts there
-once. The API key
-starts with the app's prefix, `<snake slug>_` from `slug` in the same file (`rocketflare_` in the
-kit), and prints on a line labelled `api key:` and the invite link as a `local demo link`: both are values
-for this machine's database only, safe to discard. Each installed plugin's `hooks.seed` runs on
-every `pnpm seed` (its reference data, and the per-organisation flag that shows it); `--feature
-<key>[=on|off][@<tenant-slug>]` writes the same override `/admin/feature-flags` does, after the
-plugins and the demo, so it has the last word. `--demo` additionally fills that workspace with a logistics company in use (the tenant is
-renamed `Acme Logistics` in `multi` mode) — more members, two
-sibling tenants, two weeks of activity, conversations, an indexed knowledge base, finished agent
-runs (`summarize-text`, `research-topic`), an AI usage ledger and rebuilt fact tables — so every
-page has something to show. Every demo row has a fixed id and is inserted `onConflictDoNothing`, so
-re-running adds nothing; the chunk vectors are deterministic stand-ins (`embeddingModel:
-'seed:deterministic'`), so a seeded passage is found by the lexical half of the hybrid search, not
-the dense half. Local database only — it is a `tsx` script over `DATABASE_URL`.
-Verify: the output lists the seeded emails and prints the `api key:` line **once** (on the first run only;
-later runs say it already exists); with `--demo` it ends with a "Workspace `acme` now holds" table.
-`pnpm db:studio` shows the rows.
+It creates `owner@`, `admin@` and `member@example.test`, an invitation for `invited@example.test` and the global
+admin `admin@rocketflare.local` (its domain is `devAccountDomain` in `apps/web/src/brand.ts`). It is safe to re-run.
+It writes to `DATABASE_URL` and refuses a database that is not on this machine unless `SEED_ALLOW_REMOTE=1`.
+Verify: the output lists the users, and prints the key once, on the first run, on a line labelled `api key:`.
 
 ### 1.6 Run it
 ```bash
-pnpm dev              # apps/web: vite :3000 with the Worker inside it (strict port; a preflight
-                      # clears this repo's leftovers and names any other port holder)
-# pnpm dev:stop       # kill this repo's dev tree (parent first, loops until quiet)
-# pnpm dev:status     # what is running here + who holds :3000
+pnpm dev              # the UI and the Worker on http://localhost:3000
+pnpm dev:stop         # stop this checkout's dev server
+pnpm dev:status       # what is running, and who holds the port
 ```
+Verify: `curl -s localhost:3000/api/health` answers `{"status":"ok",…}`. Open
+`http://localhost:3000/login?as=owner@example.test` to sign in as a seeded user. The ordinary way also works: enter
+the email at `/login`, copy the magic link from the `pnpm dev` output, open it and press **Sign in**.
 
-> **Port taken?** (a Cloudflare Sandbox holds :3000, or another app does.) Set `DEV_PORT` — in the
-> shell or in `apps/web/.dev.vars` (the shell wins; unset = 3000) — and change `APP_URL` in
-> `.dev.vars` to the same port, because the Worker builds its OAuth redirects, magic links and
-> CORS/CSRF allow-list from it. `DEV_UI_PORT` is still read as an alias for one release;
-> `DEV_API_PORT` is retired and ignored (there is no second server). `DEV_ALLOWED_HOSTS=a.example,b.example`
-> lets Vite answer for extra hostnames (a sandbox preview URL). `pnpm dev`, Vite, the bootstrap and
-> the seed all read these through `packages/kit-tools/src/setup/dev-ports.mjs`. Substitute your port
-> for 3000 everywhere below; the CLI's default server stays :3000, so pass
-> `--server http://localhost:<DEV_PORT>`. `pnpm dev:tunnel` still targets :3000 (cfld reads
-> `apps/web/package.json`'s `cfld.port`).
+**Port taken.** Set `DEV_PORT` in `apps/web/.dev.vars` or the shell, and change `APP_URL` in `.dev.vars` to the same
+port: sign-in links, OAuth redirects and the CSRF check are built from it. Use your port for 3000 everywhere below.
+`DEV_ALLOWED_HOSTS=a.example,b.example` makes the server answer for extra hostnames, such as a sandbox preview URL.
 
-> **This machine only.** `pnpm dev` listens on `127.0.0.1`: in development `POST /auth/dev-login`
-> signs in any email address with no password (below), so nothing else on your network can reach
-> it. To open it to another device (a phone on the same Wi-Fi, a sandbox preview that connects
-> from outside the container), set `DEV_HOST=true` (every interface) or an address, in the shell
-> or in `apps/web/.dev.vars`. The ready banner then says the server is on the network and lists
-> Vite's `Network:` addresses; anyone who reaches one can sign in as anyone, so use dummy data and
-> unset it when done. Whatever the host, the dev server never serves `.env*`, `.dev.vars*` or
-> `.provision.env*` (`server.fs.deny` in `apps/web/vite.config.ts`).
+**This machine only.** In development, `POST /auth/dev-login` signs in any email address with no password, so the
+server listens on `127.0.0.1`. `DEV_HOST=true` opens it to your network, for a phone or a sandbox preview.
+**Anyone who can reach it can then sign in as anyone: use dummy data and unset it when done.**
 
-> **Cloudflare login and the AI binding.** The dev Worker runs everything locally EXCEPT the Workers AI
-> binding (`[ai]` in `apps/web/wrangler.toml`), which always calls Cloudflare — so the first `pnpm dev`
-> on a machine that has never run `pnpm web exec wrangler login` will ask you to log in (a free account
-> is enough). To stay fully offline, set `DEV_WORKERS_AI=off` in `apps/web/.dev.vars` (or the
-> shell): `pnpm bootstrap --offline` writes it and `pnpm bootstrap --online` sets it back to `on`.
-> `pnpm dev` then starts the Worker without `[ai]` and without a remote-bindings session (the Vite
-> plugin's config customizer, `packages/kit-tools/src/setup/dev-ai.mjs`); the tracked tomls and
-> `worker-configuration.d.ts` never change, so there is nothing to keep out of a commit. Chat then
-> needs a key or a tenant provider (§2.5) and embeddings resolve to `EMBEDDINGS_API_KEY` or report
-> "not configured". Do not comment the `[ai]` block out for this (an older bootstrap did): any
-> `pnpm bootstrap` run puts it back in both tomls and moves the choice to `.dev.vars`.
+**Cloudflare login and Workers AI.** Everything runs locally except Workers AI, which calls Cloudflare and is billed
+to the logged-in account (a free account is enough). The first `pnpm dev` asks for `pnpm web exec wrangler login`.
+To work without it, `pnpm bootstrap --offline` sets `DEV_WORKERS_AI=off` in `.dev.vars`, and `--online` sets it
+back. Chat then needs a key (2.5). Do not comment the `[ai]` block out of a toml for this.
 
-> **Query devtools.** The TanStack Query devtools are off in development unless
-> `VITE_QUERY_DEVTOOLS=on` is in `apps/web/.env.local` (Vite reads it; restart `pnpm dev`). A
-> production build never holds them.
+**Cookies.** The local session cookie is `dev-session-<port>`, not the deployed `__Host-session`. With `curl`, keep a
+cookie jar (`-c`, `-b`) rather than naming it.
 
-Verify: `pnpm dev` prints one ready URL; `curl -s localhost:3000/api/health` returns `{"status":"ok",…}`;
-http://localhost:3000 renders the shell. Sign in: enter the seeded owner email, copy the magic-link
-URL from the **`pnpm dev` console** (no email sender configured → links are logged, not sent), open it,
-press **Sign in** on the confirm page, land on Home. Shortcut (dev only): `http://localhost:3000/login?as=owner@example.test` signs in
-through `/auth/dev-login` on load — honoured only when the server reports `devLogin`
-(`APP_ENV=development`). The page's shortcut acts only for the seeded accounts, but the
-endpoint itself has no such list: in development, `POST /auth/dev-login` signs in ANY email
-address, with no password or link, and creates the user if it does not exist. It answers 404
-everywhere `APP_ENV` is not `development`.
-
-**Analytics check** (still in 1.6 — with `pnpm dev` running). Analytics is an opt-in PLUGIN
-(`docs/CONCEPTS.md` §8, §16) that the bootstrap does not install, so this applies only once you
-have added it (§2.7):
-```bash
-pnpm cli analytics check-facts       # fact-table freshness; exits 1 when any table is stale
-pnpm cli analytics refresh-facts     # enqueue a rebuild for this organisation
-```
-Verify: `check-facts` prints `analytics_tenant_activity_daily_facts … fresh` and exits 0.
-`refresh-facts` returns a job id, and the `pnpm dev` terminal logs the consumer running it
-(the dev Worker runs the queue consumer in-process). The `15 * * * *` cron is still the normal,
-cross-tenant path and the dev server never fires it by itself, so a laptop database goes stale two
-hours after its last rebuild until you run one of the above or
-`curl "http://localhost:3000/cdn-cgi/handler/scheduled?cron=15+*+*+*+*"`. Then, signed in, open
-**Analytics** in the nav: the seeded **Organisation Overview** page renders with live member and
-activity numbers. By hand, `curl -b <cookie> localhost:3000/api/analytics/pages` lists one page with
-`templateKey: "tenant-overview"`, and an unauthenticated `curl -i localhost:3000/cubejs-api/v1/meta`
-is a JSON 401, never HTML. `GET /api/analytics/facts/status` (owner/admin) shows the same freshness
-as the CLI.
-
-**Without the plugin there is no analytics at all** — no nav item, no `/api/analytics`, no
-`/cubejs-api`, no `/mcp`, and no drizzle-cube in either bundle. That is the kit's bare shape, and
-`/rf-plugin add analytics` (by hand: §2.7) is how you add it.
-
-> **Cookie note.** Deployed, the session cookie is `__Host-session`: `Secure`, `Path=/`, no `Domain`.
-> Locally, on an `http://` `APP_URL`, it is `dev-session-<port>` (`dev-session-3000`) and not
-> `Secure`: cookies ignore the port, so two apps on one machine would otherwise sign each other out,
-> and Safari refuses a `Secure` cookie over `http://localhost`. With `curl`, keep a cookie jar
-> (`-c`/`-b`) rather than naming the cookie. `DEV_COOKIE_SCOPE=host` in `.dev.vars` keeps the deployed
-> name locally; the HTTPS tunnel (`pnpm dev:tunnel`, §1.10) uses it anyway.
+**Query devtools** are off unless `VITE_QUERY_DEVTOOLS=on` is in `apps/web/.env.local`.
 
 ### 1.7 CLI first run
-The bootstrap already did this once: its `8/9 cli` step ran `pnpm cli whoami` with the seed's
-one-time key (first run only — a re-run finds the key exists and skips; not with `--no-dev`, which
-`/rf-setup` uses — run `pnpm cli login` yourself then). To use the CLI yourself, with `pnpm dev` still
-running, in a second terminal:
+With `pnpm dev` running, in a second terminal:
 ```bash
-pnpm cli login --server http://localhost:3000   # opens the browser; sign in, pick the tenant
+pnpm cli login --server http://localhost:3000   # opens the browser: sign in, pick the organisation, confirm
 pnpm cli whoami
 ```
+`login` listens on `127.0.0.1:8765–8770`, and stores an API key named `cli:<hostname>` in
+`~/.rocketflare/config.json` (mode 0600).
+Verify: `whoami` prints your email, the organisation and a key prefix; `pnpm cli members list --json` prints JSON.
 
-> **Headless / no browser** (CI, agents): skip `pnpm cli login`. Sign in with the dev-login cookie
-> (or any session) and `POST /auth/cli/confirm` with `{"redirectUri":"http://127.0.0.1:8765/callback"}` — the
-> `redirectTo` in the answer carries `key=`; export it as `ROCKETFLARE_API_KEY` with `ROCKETFLARE_URL=http://localhost:3000`,
-> then `pnpm cli whoami`. In real environments create a tenant API key in Settings → API keys instead.
-
-`login` starts a loopback listener on the first free port in `127.0.0.1:8765–8770` and opens
-`/auth/cli?redirect_uri=http://127.0.0.1:<port>/callback&state=<random>`; after login + tenant select
-you confirm on a page that names the port and the organisation, and the server mints a tenant API
-key named `cli:<your hostname>` and sends the browser back. The key is stored in
-`~/.rocketflare/config.json` (mode `0600`) and is never printed in full.
-Verify: `whoami` prints your email, the tenant name and a key prefix; `pnpm cli members list --json |
-head` prints JSON; `ls -l ~/.rocketflare/config.json` shows `-rw-------`; a wrong key exits `2`. For CI or
-scripts, `ROCKETFLARE_API_KEY` + `ROCKETFLARE_URL` in the environment replace the config file (no browser).
+**No browser** (CI, an agent): set `ROCKETFLARE_API_KEY` and `ROCKETFLARE_URL` instead of logging in. Create the key
+in Settings → API keys. Locally you can also sign in through `/auth/dev-login` with a cookie jar and
+`POST /auth/cli/confirm` with `{"redirectUri":"http://127.0.0.1:8765/callback"}`: the answer's `redirectTo` carries
+the key as `key=`.
 
 ### 1.8 Tests
 ```bash
-pnpm test             # starts Postgres on :5433 + the Neon proxy on :4433 (apps/web/docker-compose.test.yml),
-                      # then every package: web api + api-isolated + api-fixtures + driver (real DB), ui (jsdom), config (no DB);
-                      # cli — and the driver project again under the neon driver (the seam's conformance pass).
-                      # Each checkout (worktree, copy) gets its own database there, created on first run;
-                      # `pnpm test:db:prune` drops those of removed checkouts (docs/CONCEPTS.md §4)
-# No Docker (a coding sandbox's gate): the same command against a throwaway Neon GATE branch —
-# DATABASE_URL + TEST_DATABASE_BRANCH=gate-<short>-<n> + TEST_DATABASE_ENDPOINT=ep-… (docs/CONCEPTS.md
-# §4) — runs the whole suite under neon. It refuses any other remote database.
+pnpm test             # every suite; starts its own Postgres on :5433 and the Neon proxy on :4433
+pnpm test api|ui|config|driver [file…]   # one suite
 ```
-Verify: all projects green — including every installed plugin's own tests, which run in the host's
-projects (`src/plugins/*/tests/{api,ui,config}`). With analytics added, its `cube-isolation.test.ts`
-is the one to watch: two tenants, every cube, disjoint rows.
-`packages/kit-testkit/checks/config/wrangler-parity.test.ts` passes with the
-placeholder ids still in the tomls — the placeholder check only runs with `REQUIRE_PROVISIONED=1`
-(Part 3). Single web projects: `pnpm web test:api`, `pnpm web test:ui`, `pnpm web test:config`.
-The kit packages' own tests (`packages/<id>/tests/`) run in the package projects (`pkg-*`) over
-the test kit's fixture app: every package's in the kit, in an app only those asked for (an edited package's included: `pnpm test` prints one
-line saying which, naming each edited one with its command);
-`pnpm test --kit <folder>[,<folder>…]|all` (or `TEST_KIT_PACKAGES`) adds packages for one run, each
-named by its folder under `packages/` (`kit-ai`, `plugin-<id>`; `docs/CONCEPTS.md` §13.6).
+Verify: every project is green. The parity test passes with the tomls' placeholder ids: they are refused only with
+`REQUIRE_PROVISIONED=1` (Part 3). Kit package tests, test databases and a run with no Docker: `docs/CONCEPTS.md` §4
+and §13.6.
 
 ### 1.9 The gate
 ```bash
 pnpm gate
 ```
-Verify: exits 0. This is the pre-commit gate for the whole workspace — `kit:verify` (the
-package files the app edited, listed, `docs/CONCEPTS.md` §13), lint, typecheck, test, build, stopping at the first failure (`--keep-going` runs them all, `pnpm gate --list` shows them)
-— and the one job a copy's CI runs. `typecheck` regenerates
-`apps/web/worker-configuration.d.ts` (commit it if it changed) and `build` produces
-`apps/web/dist/{ui,api}` and `apps/cli/dist/cli.js`. The Worker bundle is large — drizzle-cube's
-adapter carries its MCP transport, `docs/DEPLOY.md` "Bundle size" — and `pnpm install` prints one
-`@duckdb/node-api` peer warning; neither is a problem.
+Verify: exits 0. It runs verify, lint, typecheck, test and build, and CI runs the same command after a secrets
+scan: run it before every push. `typecheck` regenerates `apps/web/worker-configuration.d.ts`; commit it if it changed.
 
 ### 1.10 Public URL via tunnel `[ready]` (optional)
-For OAuth callbacks, emailed magic links or webhooks against your laptop.
+For OAuth callbacks, emailed links or webhooks to your laptop.
 
-> **While the tunnel runs, your development instance is on the public internet, dev sign-in
-> included.** `POST /auth/dev-login` takes no password and accepts any email (§1.6), so anyone who
-> learns the tunnel's hostname can sign in as any user — the owner, a global admin — read
-> everything in the local database, mint API keys and spend whatever AI and email keys
-> `.dev.vars` holds. Use dummy data only, keep real provider keys out of `.dev.vars` while it is
-> up, and stop the tunnel (Ctrl-C) as soon as you are done.
+> **While the tunnel runs, your development instance is on the public internet, dev sign-in included.** Anyone who
+> learns the hostname can sign in as any user, the global admin included, read the whole local database, create API
+> keys and spend whatever keys `.dev.vars` holds. Use dummy data, keep real provider keys out of `.dev.vars` while
+> it is up, and stop it (Ctrl-C) as soon as you are done.
 
 ```bash
 pnpm web cfld setup   # once: picks a Cloudflare zone, stores apps/web/.cfld.json (git-ignored)
-pnpm dev:tunnel       # cfld → :3000; packages/kit-tools/bin/tunnel-dev.mjs passes the URL to the Worker as APP_URL
+pnpm dev:tunnel       # serves port 3000 at that hostname, with APP_URL set to it
 ```
-Both go through `packages/kit-tools/bin/cfld.mjs`, which needs a `cloudflared` binary. It uses, in cfld's
-own order, `CFLD_CLOUDFLARED` / `CLOUDFLARED_BIN`, then a `cloudflared` on PATH (`brew install
-cloudflared`), then the copy the `cloudflared` npm package manages. When none exists, the first run
-downloads that copy (~38 MB, cloudflared `2026.9.3`; `CLOUDFLARED_VERSION=<tag|latest>` picks
-another) into `node_modules` and later runs reuse it. `pnpm install` no longer downloads it: the
-package is in `ignoredBuiltDependencies`, not `onlyBuiltDependencies`. Run cfld's other commands
-the same way (`pnpm web cfld doctor`); `pnpm web exec cfld …` skips the install.
-The tunnel reaches the dev server on loopback, so it needs no `DEV_HOST`.
-Verify: the printed `https://…` host opens the app; `/auth/methods` there reports the same providers
-as localhost. `.dev.vars` and the tomls are untouched (the tunnel's `APP_URL` goes in the git-ignored
-`apps/web/.dev.vars.tunnel`, which the Worker reads under `CLOUDFLARE_ENV=tunnel` and which is
-removed on exit); plain `pnpm dev` still uses localhost. Add
-the tunnel host to each OAuth app's redirect URIs (Part 2) to test those flows. The CLI can log in
-through the tunnel too: `pnpm cli login --server https://<tunnel-host>`.
+It uses the `cloudflared` on your PATH, or downloads one on the first run. It always serves port 3000, whatever
+`DEV_PORT` says (the port is `cfld.port` in `apps/web/package.json`), and needs no `DEV_HOST`. `.dev.vars` does not
+change.
+Verify: the printed `https://…` host opens the app. Add that host to each OAuth app's redirect URIs (Part 2) to test
+them. `pnpm cli login --server https://<tunnel-host>` works through it too.
 
 ---
 
-## Part 2 — External services `[config]`
+## Part 2: External services `[config]`
 
-None of these block local development. Each states what happens when it is absent. Secrets go in
-`apps/web/.dev.vars` locally and `wrangler secret put` when deployed (Part 3); `[vars]` live in
-`apps/web/wrangler.toml` and `apps/web/wrangler.staging.toml`.
+None of these blocks local development: each says what happens without it. **Secrets go in `apps/web/.dev.vars`
+locally and `wrangler secret put` deployed (3.5). A `[vars]` entry goes in both `apps/web/wrangler.toml` and
+`apps/web/wrangler.staging.toml`.**
 
-### 2.1 Email — Resend or Cloudflare Email Sending
+### 2.1 Email
+`EMAIL_SENDER` in `[vars]` names the one sender, `resend` (the default) or `cloudflare`. Comparison and switching:
+`docs/DEPLOY.md`, "Email sender".
 
-`[vars] EMAIL_SENDER` (both tomls) names the one sender: `resend` (the default, and what a toml
-without the var means) or `cloudflare`. There is no fallback between them — `docs/DEPLOY.md`
-§ Email sender has the comparison and how to switch.
+**Resend:**
+1. resend.com → Domains → add your sending domain and the DNS records it shows.
+2. resend.com → API Keys → a key with **Sending access** → `RESEND_API_KEY`, a secret.
+3. `EMAIL_FROM` in `[vars]`: `App <noreply@mail.example.com>`, an address on that domain.
 
-**Resend** (`EMAIL_SENDER = "resend"`):
+`pnpm provision all` does these three for a deployed app (Part 3).
 
-1. resend.com → verify your sending domain (SPF/DKIM)
-2. Create an API key → `RESEND_API_KEY`
-3. `EMAIL_FROM` in `[vars]` (both tomls) and `apps/web/.dev.vars`: a verified sender,
-   `App <noreply@mail.example.com>`
-
-Scripted (Part 3): with a full-access `RESEND_API_KEY`, `CLOUDFLARE_API_TOKEN` and
-`CLOUDFLARE_ACCOUNT_ID` in `apps/web/.provision.env` (or exported), `pnpm provision email create --domain mail.example.com` creates the
-Resend domain, writes its DNS records into the Cloudflare zone and sets `EMAIL_FROM` in both tomls;
-`pnpm provision email verify <env>` polls verification and mints a per-environment sending key into
-the Worker's `RESEND_API_KEY`; `email status` shows which records are present.
-
-**Cloudflare Email Sending** (`EMAIL_SENDER = "cloudflare"`, no API key):
-
-1. Cloudflare dashboard → onboard the sending domain for Email Sending. It must be a zone in the
-   same account as the Worker, on Cloudflare DNS. `pnpm provision` does not do this step yet.
-2. Add the binding to BOTH tomls, and set `EMAIL_SENDER = "cloudflare"` in each:
+**Cloudflare Email Sending:**
+1. Cloudflare dashboard → onboard the sending domain for Email Sending. It must be a zone in the Worker's account, on
+   Cloudflare DNS. `pnpm provision` does not do this.
+2. In both tomls, set `EMAIL_SENDER = "cloudflare"` and add the binding:
    ```toml
    [[send_email]]
    name = "EMAIL"
    ```
-3. `EMAIL_FROM` in `[vars]` (both tomls): an address on the onboarded domain.
-4. Deploy, then `pnpm provision email verify <env>` checks the binding is declared and the Worker
-   offers the magic link.
+3. `EMAIL_FROM` in `[vars]`: an address on that domain.
 
-Locally keep `EMAIL_SENDER=resend` in `apps/web/.dev.vars` (the example file has it): `wrangler
-dev` simulates the `EMAIL` binding, so under `cloudflare` the sign-in link is not logged.
+Keep `EMAIL_SENDER=resend` in `.dev.vars`: under `cloudflare` the local server simulates the binding and never shows
+you the sign-in link.
 
-Absent (no `RESEND_API_KEY` under `resend`, no `EMAIL` binding under `cloudflare`): magic links,
-invitations and admin notifications are logged, never sent. Verify: request a magic link — it
-arrives by email.
+Absent: mail is logged, not sent (in production, without the sign-in link). Verify: request a magic link, and it arrives.
 
 ### 2.2 Google OAuth
-1. Google Cloud Console → APIs & Services → OAuth consent screen: External; scopes `openid`,
-   `email`, `profile` only. While the screen is in *Testing* only listed test users can sign in —
-   **Publish** it to let anyone reach the sign-up gate
-2. Credentials → OAuth client ID → Web application. Authorized redirect URIs — Google matches
-   exactly, add every origin you use:
-   `http://localhost:3000/auth/google/callback`, `https://<tunnel-host>/auth/google/callback`,
-   `https://<staging-host>/auth/google/callback`, `https://<app-host>/auth/google/callback`
-3. `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`
+1. Google Cloud Console → APIs & Services → OAuth consent screen: External; scopes `openid`, `email`, `profile`
+   only. **Publish** it: while it is in *Testing* only listed test users can sign in.
+2. Credentials → Create credentials → OAuth client ID → Web application. Add a redirect URI for every origin you use,
+   exactly: `http://localhost:3000/auth/google/callback`, `https://<staging-host>/auth/google/callback`,
+   `https://<app-host>/auth/google/callback`.
+3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, both secrets.
 
-Absent: the button is hidden (`GET /auth/methods`). Verify: "Continue with Google" round-trips.
-An account whose `email_verified` is false is refused (`email_unverified`) — for every provider —
-unless that identity is already linked to an account, which then signs in as before.
+Absent: no button. Verify: "Continue with Google" signs you in. The redirect URI is built from `APP_URL`; there is no
+variable for it.
 
 ### 2.3 Microsoft OAuth (Entra ID)
-1. Azure Portal → App registrations → New; account type "any organizational directory and
-   personal accounts" (the kit uses the `common` tenant)
-2. Redirect URI (Web): `{APP_URL}/auth/microsoft/callback` for each origin as in 2.2
-3. Certificates & secrets → new client secret → `MICROSOFT_CLIENT_ID` / `MICROSOFT_CLIENT_SECRET`
+1. Azure Portal → App registrations → New registration. Account type: any organisational directory and personal
+   accounts.
+2. Redirect URI, type Web: `{APP_URL}/auth/microsoft/callback` for each origin, as in 2.2.
+3. Certificates & secrets → New client secret. Set `MICROSOFT_CLIENT_ID` and `MICROSOFT_CLIENT_SECRET`, both secrets.
 
-Account matching uses the user principal name, never the separately editable `mail` attribute,
-and only when the signing-in directory lists the UPN's domain among its verified domains (Graph
-`/organization`, read with the `User.Read` scope the app already asks for). Someone whose UPN
-differs from the address they were invited at signs in as their UPN.
+Accounts match on the user principal name, not the `mail` attribute, and only when the directory has verified that
+domain. A personal Microsoft account (outlook.com, hotmail.com) cannot prove its address, so its first sign-in answers
+`email_unverified`: the person signs in another way, then links Microsoft in their account settings.
 
-**Personal Microsoft accounts** (outlook.com, hotmail.com, live.com) have no directory to prove
-their address, so they are never matched to an account or admitted by it — the callback answers
-`email_unverified`. Such a person signs in another way first (magic link, Google), then links
-Microsoft from account settings; from then on "Continue with Microsoft" signs them in. The same
-holds for a work account whose UPN is on a domain its directory has not verified.
-
-Absent: button hidden. Verify: round trip. Redirect URIs are always derived from `APP_URL`; there
-is no `*_REDIRECT_URI` variable to set.
+Absent: no button. Verify: the round trip.
 
 ### 2.3b Sign in with any OIDC issuer (Keycloak, Okta, Entra single-tenant, Auth0…)
-One generic OpenID Connect issuer per deployment, beside or instead of the buttons above
-(`docs/CONCEPTS.md` §2).
-1. At the issuer, create a **confidential web client** (or a public one — PKCE only, no secret) with
-   the authorization-code flow. Redirect URI: `{APP_URL}/auth/oidc/callback` for each origin, as in
-   2.2. Post-logout redirect URI (if the issuer asks): `{APP_URL}/login?signedOut=1`
-2. Set `OIDC_ISSUER` to the issuer's `issuer` value **exactly** (open
-   `<issuer>/.well-known/openid-configuration` and copy it, trailing slash and all — a mismatch is
-   refused), `OIDC_CLIENT_ID`, and `OIDC_CLIENT_SECRET` unless the client is public. Optional:
-   `OIDC_LABEL` (button text, default "Single sign-on"), `OIDC_SCOPES` (default
-   `openid email profile`), `AUTH_OIDC_ONLY=true` (the login page shows only the "Continue with <label>"
-   button — signing in is still a click, never an automatic redirect — and every other sign-in method is
-   off on the server, magic links included: invitation emails carry an accept URL, so they are unaffected), `OIDC_TRUST_EMAIL=true` (see Entra below). Locally these go in `.dev.vars`; deployed, everything but the secret is a
-   `[vars]` entry in **both** tomls (commented templates are there) and `OIDC_CLIENT_SECRET` is a
-   Worker secret (3.5)
-3. Issuer notes:
-   - **Keycloak**: `OIDC_ISSUER=https://<host>/realms/<realm>`; "Client authentication" on for a
-     confidential client. A `groups` mapper is optional — the claim is read, not stored
-   - **Okta**: `OIDC_ISSUER=https://<org>.okta.com` (org server) or
-     `https://<org>.okta.com/oauth2/default`; app type "Web", grant "Authorization Code"
-   - **Entra ID, single tenant**: `OIDC_ISSUER=https://login.microsoftonline.com/<tenant-id>/v2.0`;
-     add the optional `email` claim to the ID token (Token configuration) — without it the kit
-     falls back to the userinfo endpoint. Entra sends no `email_verified`, and the kit refuses a
-     missing flag by default, so set **`OIDC_TRUST_EMAIL=true`** — only for a single tenant whose
-     directory controls the `email` claim. (Multi-tenant Entra is the Microsoft button, 2.3)
-   - **Auth0**: `OIDC_ISSUER=https://<tenant>.auth0.com/` — **with** the trailing slash, which is
-     how Auth0 spells its issuer; Regular Web Application
+One issuer per deployment, beside the buttons above or instead of them.
 
-Absent (`OIDC_ISSUER` blank): no `oidc` provider, the login page is unchanged. `AUTH_OIDC_ONLY=true`
-without issuer and client id refuses to boot (config error). Verify: `/auth/methods` shows
-`"oidc": { "label": … }`; "Continue with <label>" round-trips; `Sign out` returns to
-`/login?signedOut=1` (through the issuer's logout page when it advertises `end_session_endpoint`).
-An account whose `email_verified` is `false` — or missing, unless `OIDC_TRUST_EMAIL=true` — is
-refused (`?error=email_unverified`) unless that identity is already linked; an existing kit user
-is linked by verified email.
+1. At the issuer, create a web client using the authorization-code flow, confidential or public (PKCE, no secret).
+   Redirect URI: `{APP_URL}/auth/oidc/callback` for each origin. Post-logout redirect URI, if it asks:
+   `{APP_URL}/login?signedOut=1`.
+2. Set these. `OIDC_CLIENT_SECRET` is a secret; the others are `[vars]`, with commented templates in both tomls.
+
+   | Name | Value |
+   |---|---|
+   | `OIDC_ISSUER` | the `issuer` in `<issuer>/.well-known/openid-configuration`, **exactly**, trailing slash included |
+   | `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | from the client; no secret for a public one |
+   | `OIDC_LABEL`, `OIDC_SCOPES` | optional: the button's text, and the scopes (`openid email profile`) |
+   | `OIDC_TRUST_EMAIL` | `true` accepts an issuer that sends no `email_verified`. **Only for an issuer that controls the email claim**: with any other, a person can claim someone else's address and sign in as them |
+   | `AUTH_OIDC_ONLY` | `true` turns every other sign-in method off, magic links included. Invitations still work |
+
+3. Issuer notes:
+
+   | Issuer | `OIDC_ISSUER` | Also |
+   |---|---|---|
+   | Keycloak | `https://<host>/realms/<realm>` | "Client authentication" on for a confidential client |
+   | Okta | `https://<org>.okta.com`, or `https://<org>.okta.com/oauth2/default` | app type Web, grant Authorization Code |
+   | Entra ID, single tenant | `https://login.microsoftonline.com/<tenant-id>/v2.0` | Token configuration → add the optional `email` claim. It sends no `email_verified`, so set `OIDC_TRUST_EMAIL=true` |
+   | Auth0 | `https://<tenant>.auth0.com/` with the trailing slash | Regular Web Application |
+
+Absent: no button. Verify: `/auth/methods` shows `"oidc"`; the button signs you in; signing out returns to
+`/login?signedOut=1`. A user who already exists is linked by verified email.
 
 ### 2.3c IdP-managed tenancy (`OIDC_MANAGED_TENANCY=true`)
-For an identity service that decides which organisations a person may use THIS app in, and with
-what role, and puts that in the id_token. With it on, every OIDC sign-in reconciles tenants,
-memberships and global admin from the claims (`docs/CONCEPTS.md` §1, §2), admission comes from the
-claims instead of `SIGNUP_MODE`, and between sign-ins the service can post signed identity events.
+For an identity service that decides which organisations a person may use, and in which role. Each sign-in then sets
+the person's organisations, memberships and global-admin role from the id_token, and `SIGNUP_MODE` is not consulted.
+What the app does with the claims: `docs/CONCEPTS.md` §1 and §2.
 
-The id_token must carry the person's orgs as an array (the claim's name is `OIDC_ORGS_CLAIM`,
-default `orgs`):
+1. Set up 2.3b. `TENANCY_MODE` must be `multi`.
+2. Have the service put the person's organisations in the id_token. `id` is the organisation's stable id; `slug` is
+   optional:
+   ```json
+   { "orgs": [{ "id": "org_123", "name": "Acme", "slug": "acme", "role": "admin" }] }
+   ```
+3. Set these in `[vars]`:
 
-```json
-{ "orgs": [{ "id": "org_123", "name": "Acme", "slug": "acme", "role": "admin" }] }
-```
+   | Name | Value |
+   |---|---|
+   | `OIDC_MANAGED_TENANCY` | `true` |
+   | `OIDC_ORGS_CLAIM` | the claim's name, default `orgs` |
+   | `OIDC_ROLE_MAP` | `issuerRole:appRole` pairs, such as `org_admin:admin,org_member:member`; default `admin:admin,member:member`. The app role is `admin`, `member` or one the app declares with `idp` (`docs/ROLES.md` §5), never `owner`. An organisation whose role is not in the map is skipped |
+   | `OIDC_ADMIT_CLAIM` | optional: a boolean claim that admits a person with no organisation |
+   | `OIDC_GLOBAL_ADMIN_CLAIM` | optional: a boolean claim that makes the person a global admin while it is true |
+   | `OIDC_SESSION_MAX_AGE_DAYS` | default 7, at most 30: every session ends this long after sign-in, so the claims are read again |
 
-`id` is the org's stable id (the tenant's `external_org_id`), `slug` is optional, and `role` is the
-service's own word for the person's role there.
+4. Optional, for changes between sign-ins: give the service `{APP_URL}/api/identity/events` as its webhook URL, and
+   set its signing secret (`whsec_…`) as `IDENTITY_WEBHOOK_SECRET`, a secret. Keep `OIDC_SESSION_MAX_AGE_DAYS` no
+   longer than the service keeps an undelivered event. **Without it, someone removed at the service keeps access until
+   their session ends.**
+5. Once everyone signs in this way, set `AUTH_OIDC_ONLY=true`.
 
-1. Set up OIDC as in 2.3b. `TENANCY_MODE` must be `multi`
-2. Set **`OIDC_MANAGED_TENANCY=true`** (in `[vars]` of BOTH tomls, like the 2.3b keys), and map the service's roles with `OIDC_ROLE_MAP`:
-   `issuerRole:appRole` pairs, for example `org_admin:admin,org_member:member` (default
-   `admin:admin,member:member`). The app role is `admin`, `member` or a role the app declares in
-   `APP_ROLES` with `idp` (`docs/ROLES.md` §5); never `owner` or `support`, and an unknown one
-   stops the config loading. An org whose role is not in the map is skipped
-3. Optional: `OIDC_ADMIT_CLAIM` names a boolean claim that admits a person with no orgs (staff who
-   may use every app, say), and `OIDC_GLOBAL_ADMIN_CLAIM` one that makes them a global admin while
-   it is true
-4. `OIDC_SESSION_MAX_AGE_DAYS` (default 7, at most 30): every session, however the person signed
-   in, ends this long after sign-in however active they are, so their claims are re-read at least
-   that often
-5. Identity events (optional): give the service `{APP_URL}/api/identity/events` as its webhook URL
-   and set its signing secret (`whsec_…`) as `IDENTITY_WEBHOOK_SECRET`, a secret
-   (`wrangler secret put IDENTITY_WEBHOOK_SECRET`; `.dev.vars` locally). Keep `OIDC_SESSION_MAX_AGE_DAYS` no longer than the service keeps an
-   undelivered event, so a missed one is healed by the next sign-in
-6. Once everyone signs in through it, set `AUTH_OIDC_ONLY=true`
+**Amazon Cognito**: a Pre Token Generation Lambda writes the claims, and one that throws sends the person to
+`/login?error=no_access`. Register `{APP_URL}/login?signedOut=1` as the app client's sign-out URL.
 
-With Amazon Cognito, a Pre Token Generation Lambda writes the claims; one that throws to refuse a
-person lands them on `/login?error=no_access` ("You don't have access to this app"). Register
-`{APP_URL}/login?signedOut=1` as the app client's sign-out URL — the kit sends it as `logout_uri`,
-the only parameter Cognito returns on.
+An organisation created this way has no owner: a global admin does what only an owner may.
 
-What a sign-in does: each org in the claim becomes (or finds) the tenant with that
-`external_org_id`, named from the claim; the person gets an `idp` membership with the mapped role;
-an org no longer in the claim loses its `idp` membership. A tenant created this way has **no
-owner** — a global admin can still do owner-only things, and can make an owner from a manual
-membership. `idp` memberships are read-only in Settings → People (409 `idp_managed` from the API).
-
-What an event does: `person.suspended` ends the person's sessions, removes their `idp`
-memberships and clears a global-admin role the issuer granted (a manual grant stays); `membership.removed`, `grant.revoked` and `org.suspended` remove `idp` memberships;
-`membership.role_changed` changes one; `org.renamed` renames the tenant. Each is signed (Standard
-Webhooks), applied idempotently and in any order; `docs/CONCEPTS.md` §2 has the details.
-
-Absent (`OIDC_MANAGED_TENANCY` blank): plain OIDC, the claims are not read and
-`/api/identity/events` answers 404. Turned on without issuer and client id, or with
-`TENANCY_MODE=single`, it refuses to boot. Verify: sign in as a person with one org →
-`/auth/session` shows that tenant with the mapped role and `accessRequest: null`; the tenants table
-has a row with `external_org_id` = the org id.
+Absent: claims are ignored, and `/api/identity/events` answers 404. Verify: sign in as a person with one organisation;
+`/auth/session` shows it with the mapped role.
 
 ### 2.4 First admin
-`BOOTSTRAP_ADMIN_EMAILS=you@example.com` (comma-separated). Promoted to global admin on the first
-**verified** login, logged loudly. Absent: promote by hand once —
-`UPDATE users SET is_global_admin = true WHERE email = '…'` — or every sign-up parks on `/pending`
-with nobody to approve it (`SIGNUP_MODE=invite_only` default). Verify: `/admin` is reachable.
+`BOOTSTRAP_ADMIN_EMAILS=you@example.com` (comma-separated, a secret) makes those people global admins at their first
+verified sign-in. Without one, every new person waits on `/pending` with nobody to approve them
+(`SIGNUP_MODE=invite_only`, the default); the way out is one
+`UPDATE users SET is_global_admin = true WHERE email = '…'`.
+Verify: `/admin` opens.
 
 ### 2.4b Only your organisation's addresses (`ALLOWED_EMAIL_DOMAINS`)
-`ALLOWED_EMAIL_DOMAINS=acme.com,acme.co.uk` (comma-separated, any case, a leading `@` dropped) lets
-only those domains sign in, by every method, and be invited. The match is exact: `acme.com` does
-not admit `eu.acme.com`, list it too. `BOOTSTRAP_ADMIN_EMAILS` addresses always get in. With one
-domain, Google and Microsoft open on that organisation's accounts. With any number, Google has to
-say the account belongs to a listed Workspace (the id_token's `hd` claim), so a personal Google
-account using a company address is refused, and Microsoft has to have verified the domain in the
-organisation's directory. A refused sign-in lands on `/login?error=email_domain_not_allowed`.
-Turning it on stops the API keys and AI-client connections of people outside it, but does not end
-their sessions: block them in `/admin` to sign them out now. Absent: every domain, as
-before. Verify: a magic link requested for another domain never arrives, and inviting one answers
-"Only addresses at … can be invited". `/auth/methods` names the domains (`allowedEmailDomains`), so
-the login page asks for an address in one and stops the first request for another; pressing again
-sends it, since the page is only a hint (a bootstrap admin may use any address) and the server is
-the control.
+`ALLOWED_EMAIL_DOMAINS=acme.com,acme.co.uk` in `[vars]` lets only those domains sign in, by any method, or be invited.
+
+- The match is exact: `acme.com` does not admit `eu.acme.com`
+- `BOOTSTRAP_ADMIN_EMAILS` addresses always get in
+- With Google, the account must belong to a listed Workspace; with Microsoft, the directory must have verified the
+  domain. A personal account using a company address is refused
+- **Turning it on does not end anyone's session.** It stops the API keys and AI-client connections of people outside
+  it; to sign them out now, block them in `/admin`
+
+Absent: every domain. Verify: a magic link asked for at another domain never arrives, and inviting one is refused.
 
 ### 2.4c Who joins a single tenant as admin (`TENANT_ADMIN_EMAILS`)
-Under `TENANCY_MODE=single`, `TENANT_ADMIN_EMAILS=ada@acme.com,bob@acme.com` (comma-separated, any
-case) names the people who auto-join the one tenant as `admin`; everyone else joins with the app's
-join role (`member` unless `docs/ROLES.md` says otherwise). The whole address must match, and only
-the kit's own verified sign-in earns it (a magic link, Google, Microsoft, the OIDC issuer, dev
-login), never a plugin's identity provider. It decides the role at the FIRST join only: someone
-already in the tenant is not promoted when added (make them admin in Settings → People), and nobody
-is demoted when removed. It admits nobody on its own: `SIGNUP_MODE` must let the person in (`open`
-for an auto-join; an invitation's role or an approval decides the rest), and `ALLOWED_EMAIL_DOMAINS`
-still applies. It refuses to boot under `multi` or for an address outside `ALLOWED_EMAIL_DOMAINS`.
-Set it as a `[vars]` entry in both tomls, or as a secret (`wrangler secret put TENANT_ADMIN_EMAILS`)
-to keep the addresses out of git; `.dev.vars` locally. Verify: a listed person's first sign-in
-shows them as Admin in Settings → People, and the activity log's `member.joined` says `role: admin`.
+Only with `TENANCY_MODE=single`. `TENANT_ADMIN_EMAILS=ada@acme.com,bob@acme.com` makes those people `admin` when they
+first join; everyone else joins as `member` (`docs/ROLES.md` changes that).
+
+- It decides the first join only: change someone who is already a member in Settings → People
+- It admits nobody by itself: `SIGNUP_MODE` and `ALLOWED_EMAIL_DOMAINS` still apply
+- The app refuses to start with it under `multi`, or for an address outside `ALLOWED_EMAIL_DOMAINS`
+
+Set it in `[vars]`, or as a secret to keep the addresses out of git.
+Verify: a listed person's first sign-in shows them as Admin in Settings → People.
 
 ### 2.4d Who creates organisations (`TENANT_CREATION`)
-Under `TENANCY_MODE=multi`, anyone signed in may create an organisation (`self_service`, the
-default), up to `MAX_OWNED_TENANTS_PER_USER`. `TENANT_CREATION = "admin_only"` leaves that to
-global admins: everyone else gets 403 `tenant_creation_admin_only` from `POST /api/tenants` and no
-"Create organisation" in the UI. The app's own code, approving an access request into a new
-organisation and IdP-managed tenancy still create them. It refuses to boot with `SIGNUP_MODE=open`
-(open sign-up creates an organisation for each new person): use `invite_only` or `approval`. Set
-it in `[vars]` of both tomls (each carries it as a comment); `.dev.vars` to try it locally. Verify:
-a member's org switcher offers no "Create organisation", and a global admin's still does.
+Only with `TENANCY_MODE=multi`. By default anyone signed in may create an organisation, up to
+`MAX_OWNED_TENANTS_PER_USER` (10). `TENANT_CREATION = "admin_only"` in `[vars]` leaves that to global admins. The app
+refuses to start with it and `SIGNUP_MODE=open` together.
+Verify: a member's organisation switcher offers no "Create organisation"; a global admin's does.
 
-### 2.5 AI — chat, agents, embeddings
-Resolution (`docs/CONCEPTS.md` §9): a per-agent assignment → the tenant's default provider in
-Settings → AI → the platform `ANTHROPIC_API_KEY` → **Workers AI through the `AI` binding**. That last
-tier means **chat and agents work on a fresh workspace with nothing configured**: Settings → AI shows
-chat readiness `Cloudflare Workers AI · glm-4.7-flash · platform default`. Read the
-cost line before relying on it, then pick any of these:
+### 2.5 AI: chat, agents, knowledge
+**It works with nothing configured**, on Workers AI through the `[ai]` binding. The first of these that exists is
+used: the model assigned in Settings → Agent models, the organisation's provider in Settings → AI, the platform
+`ANTHROPIC_API_KEY`, Workers AI.
 
-0. **Zero-key default — Workers AI.** Nothing to do; `pnpm dev` proxies the binding to your
-   logged-in Cloudflare account and a deployed Worker uses its own. **Every call is billed to that
-   account** (10 000 free neurons a day on any plan, then metered — GLM-4.7-Flash is about
-   $0.06 / $0.40 per million input / output tokens); the `ai_usage` ledger counts the tokens. The
-   floor is a model that can run the AGENTS, not just the chat box, so it needs real tool use: this
-   one accepts `tool_choice`, carries tool calls in its event stream (so chat still streams token by
-   token with tools on) and has a 131k context window, which is what stops one over-eager search
-   poisoning the next turn. To make
-   the kit zero-spend instead, comment the `[ai]` block out of BOTH tomls (the parity test keeps them
-   in sync) — chat then answers 503 until a key or tenant provider exists. Any tenant can still add
-   Workers AI explicitly as a chat provider (no key) to pick another model — cheaper and weaker,
-   `@cf/mistralai/mistral-small-3.1-24b-instruct`, or anything else with function calling. Verify: `curl -b <cookie>
-   localhost:3000/api/ai/config/readiness` → `"chat":{"ready":true,"source":"platform","provider":"workers_ai"…}`
-   and `/chat` streams a reply.
-1. **Platform key (optional).** `ANTHROPIC_API_KEY=` in `apps/web/.dev.vars` (deployed:
-   `wrangler secret put`, Part 3). Every tenant without its own chat provider then uses it with
-   `claude-haiku-5-5` (`DEFAULT_MODELS.anthropic`; set `AI_PLATFORM_CHAT_MODEL` in both tomls'
-   `[vars]` to run another Claude model the kit prices) — it ranks above Workers AI. Verify: Settings → AI (as owner/admin) shows chat
-   readiness `Anthropic · claude-haiku-5-5 · platform default`; `curl -b <cookie>
-   localhost:3000/api/ai/config/readiness` → `"chat":{…,"source":"platform","provider":"anthropic"…}`.
-2. **Tenant provider (no platform key).** Settings → AI → *Add provider*: scope `chat`, a label (it is
-   the upsert key — renaming later means delete + re-add), provider `anthropic` / `anthropic_compatible`
-   (Fireworks, Moonshot presets; base URL required) / `openai` / `openai_compatible`, model, API key
-   (encrypted with `OAUTH_ENCRYPTION_KEY`, never shown again — the row reports `hasCredential`). The
-   first row in a scope becomes the default. Press **Test connection** before saving (a 10-token
-   completion; 10 per minute per IP). Verify: the test reports `ok` and a latency; readiness reads
-   `tenant`.
-3. **Local mock — develop with no key at all.** Run any OpenAI-compatible server (Ollama, vLLM, a
-   proxy) and add an `openai_compatible` chat config with its base URL **including `/v1`**
-   (e.g. `http://localhost:11434/v1`), the model name it serves, and **any non-empty placeholder as
-   the API key** (the adapter refuses an empty key; a local server ignores the bearer). Chat, the
-   `summarize-text` agent and the usage table all work against it. Verify: `/chat` streams a reply.
+> **Workers AI calls are billed to the Cloudflare account**, in development too: 10,000 free neurons a day, then
+> metered. For zero spend, remove the `[ai]` block from **both** tomls: chat then answers 503 until a key or provider
+> exists.
 
-Absent everywhere (no `[ai]` binding, no key, no tenant provider): `/chat` shows "configure AI";
-`POST /api/chat/conversations` answers 503 `ai_not_configured`, and so does an agent run at its
-first model call (the enqueue still returns 202 and the run settles `failed`). An agent that calls
-no model — the example sales domain's `qualify-lead` — runs to `succeeded`. Thinking is OFF unless a config
-enables it with a budget (cost decision).
+| To use | Do |
+|---|---|
+| Workers AI | nothing |
+| One key for every organisation | `ANTHROPIC_API_KEY`, a secret. The model is `claude-haiku-5-5`; another is `AI_PLATFORM_CHAT_MODEL` in `[vars]` |
+| An organisation's own key | Settings → AI → add a chat provider: label, provider, model, key. **Test connection**, then save. The key is encrypted with `OAUTH_ENCRYPTION_KEY` and never shown again |
+| A local server (Ollama, vLLM) | Settings → AI → a chat provider of type `openai_compatible`, base URL **with `/v1`** (`http://localhost:11434/v1`), and any text as the key |
 
-**Embeddings** (documents / hybrid search, `index: true` on the example agent): the `AI` Workers AI
-binding (both tomls, and `pnpm dev` proxies it) is the zero-key default — `@cf/baai/bge-m3`,
-1024-dim. Alternatives: an `embeddings`-scope tenant config (`openai`, `openai_compatible`,
-`workers_ai`) or `EMBEDDINGS_API_KEY` for platform OpenAI `text-embedding-3-small` (reduced to 1024
-dims). Verify: `POST /api/ai/documents/ingest` `{ "title": "t", "text": "hello world" }` → `status:
-"indexed"`; `pnpm web db:check` reports the pgvector extension installed. Changing the dimension is a
-new table (`docs/ADAPTING.md` §3).
+Verify: Settings → AI shows which model chat uses, and `/chat` answers.
 
-**Document uploads** (Knowledge → Upload file): Markdown/text/CSV/JSON index straight away; PDF,
-Word, Excel, OpenDocument, HTML and XML are converted by Workers AI Markdown Conversion on the same
-`AI` binding (`pnpm dev` proxies it to Cloudflare, so `wrangler login` is needed; conversion of
-documents is free) in the `document.convert` queue job. Verify: upload a small PDF on `/documents`,
-watch the row go `Indexing → Indexed` within the 5 s poll (the `pnpm dev` terminal logs
-`document.convert: indexed`), search a phrase from it, and click the download icon to get the
-original back from R2. Without `[ai]` a binary upload answers 503 `conversion_not_configured`.
+**Documents and search** also need nothing: embeddings (`@cf/baai/bge-m3`), file conversion and reranking use the same
+binding. Alternatives are an embeddings or reranker provider in Settings → AI, or `EMBEDDINGS_API_KEY` (OpenAI), a
+secret. Without `[ai]`, uploading a PDF or Office file answers 503.
+Verify: upload a small PDF on `/documents`, watch it reach `Indexed`, and find a phrase from it on `/search`.
 
-**Reranking** (knowledge search reorders its top 20 fused candidates by relevance): with the `AI`
-binding it is on by default — Workers AI `@cf/baai/bge-reranker-base`, about $0.003 per million
-input tokens, one extra call per search. For a stronger reranker add one per tenant in Settings →
-AI → *Add reranker provider*: provider *OpenAI-compatible endpoint* with a preset (Fireworks
-`fireworks/qwen3-reranker-8b`, Cohere `rerank-v3.5`, Voyage `rerank-2.5-lite`) and the vendor's key;
-**Test connection** reranks two short documents. Without the binding or a row search keeps its
-fused order. `RERANK_MIN_SCORE=` (0–1, blank = off) drops reranked hits scored below it; its scale is
-per model, so set it from an eval run (`docs/EVALS.md`). `RERANK_CANDIDATES=` (5–100, blank = 20)
-is how many chunks go to the reranker: its latency grows with it. Verify: `curl -b <cookie>
-localhost:3000/api/ai/config/readiness` → `"rerank":{"ready":true,…}`, and a `POST
-/api/ai/documents/search` hit carries a `rerankScore`.
+**Spending caps.** None is set by default. Each is USD per UTC day in `[vars]`, except the two per-run ones:
 
-**Knowledge spend**: every embedding, rerank, fact-extraction and contextual-prefix call is an
-`ai_usage` row (`knowledge.embeddings`, `knowledge.rerank`, `knowledge.extraction`,
-`knowledge.context`), shown on Settings → Usage. `KNOWLEDGE_TENANT_DAILY_COST_USD=` (blank = no
-cap) caps what one tenant's knowledge work may spend per UTC day; only fact extraction and
-contextual prefixes pause at it (they resume the next UTC day), indexing and search never do.
-Deployed, put it in BOTH tomls' `[vars]`.
+| Name | Caps |
+|---|---|
+| `AGENT_RUN_MAX_TOKENS`, `AGENT_RUN_MAX_COST_USD` | one agent run |
+| `AGENT_TENANT_DAILY_COST_USD` | one organisation's agent runs |
+| `CHAT_TENANT_DAILY_COST_USD`, `CHAT_USER_DAILY_COST_USD` | the kit's chat, per organisation and per person |
+| `KNOWLEDGE_TENANT_DAILY_COST_USD` | one organisation's knowledge work. Only fact extraction and contextual prefixes pause at it; indexing and search never do |
 
-**Contextual search** (`docs/CONCEPTS.md` §9 "Contextual prefixes" — a model writes a line placing
-each passage in its document, so search finds passages that never name what they are about): off
-until the `knowledge-context` flag is on for the tenant (**Admin → Feature flags → Contextual
-search**, §2.8). New and changed documents are then contextualised by a `document.contextualize`
-job — one call per passage to the model assigned to the `knowledge-context` prompt in Settings →
-agent models (point it at a cheap one), else the tenant's chat model. Existing documents: as an
-admin, open **Search** — a notice counts the documents with no context yet — and click **Add
-context** (or `POST /api/ai/documents/contextualize`, up to 200 a call, `remaining` says how many
-are left). Verify: Settings → Usage shows
-`knowledge.context` rows, and `pnpm eval retrieval --context` measures what it does on the fixture.
+Settings → Usage shows what was spent.
 
-**Knowledge facts** (D43, `docs/CONCEPTS.md` §9 — typed facts read from documents, with conflicts
-and doubtful facts sent to a person for review): off until two things are true.
+**Contextual search** writes a line placing each passage in its document, one model call per passage. Turn on
+**Admin → Feature flags → Contextual search**, and point the `knowledge-context` prompt at a cheap model in Settings →
+Agent models. For documents already indexed, an admin opens **Search** and clicks **Add context**.
+Verify: Settings → Usage shows `knowledge.context` rows.
 
-1. **An entity type is registered** — the kit registers none. Add one to a domain's
-   `knowledgeEntityTypes` in `defineDomain` (type `<domain id>.<name>`; the header of
-   `packages/kit-ai/src/knowledge/facts/types.ts` shows a type over one of your tables and one
-   with no table), or from a plugin through `ServerPlugin.knowledgeEntityTypes`. kit-ai's `knowledge-entity-types.test.ts` refuses a bad registration.
-   In an app the gate never runs it; run it for one pass with
-   `pnpm test --kit kit-ai config packages/kit-ai/tests/config/knowledge-entity-types.test.ts`.
-2. **The `knowledge-facts` flag is on for the tenant** — default off. As a global admin, open
-   **Admin → Feature flags → Knowledge facts** and set it On (every tenant), to Rollout, or force it
-   on for one organisation (§2.8).
+**Knowledge facts** are typed facts read from documents, with conflicts sent to a person. Two things turn them on:
 
-Extraction then runs on every new or changed document: one call per heading-bounded section to the
-tenant's chat model, or to the model assigned to the `knowledge-extract` prompt in Settings → agent
-models; about $0.0009 a document on Haiku. Set `KNOWLEDGE_TENANT_DAILY_COST_USD` before turning it on
-widely. Documents indexed before the flag was on are not extracted until their text changes. Verify:
-`pnpm cli features list --json` shows `knowledge-facts` on; upload a document naming one of your
-entities, then open Knowledge → **To review** or ask chat about the entity — the answer cites the
-facts with their source.
+1. **A registered entity type.** The kit registers none: add one to a domain's `knowledgeEntityTypes`
+   (`packages/kit-ai/src/knowledge/facts/README.md`).
+2. **The flag**, for the organisation: **Admin → Feature flags → Knowledge facts**.
 
-**Decisions** (`ctx.decide`, D37 — typed questions agents ask, e.g. the `triage-research` example's
-relevance screen): with nothing configured the chat model answers them with its own probabilities,
-recorded `llm_self_report` and shown as *self-reported* (uncalibrated). For calibrated answers from
-TypeSafe's Jev, either set `TYPESAFE_API_KEY=` in `apps/web/.dev.vars` (deployed: `wrangler secret
-put`, Part 3) or add one per tenant in Settings → AI → *Add decision provider* (provider TypeSafe,
-model `jev-latest`, the key; **Test connection** asks one yes/no question). Verify: `curl -b <cookie>
-localhost:3000/api/ai/config/readiness` → `"decisions":{"ready":true,"source":"platform","provider":"typesafe"…}`
-(`"source":"fallback"` without a key), and a `triage-research` run's timeline shows *Decided* rows
-badged `Jev`.
+Extraction then calls the organisation's chat model for each section of every new or changed document, so set
+`KNOWLEDGE_TENANT_DAILY_COST_USD` first. Assign a cheaper model to the `knowledge-extract` prompt in Settings → Agent
+models. Documents indexed before the flag was on are read when their text next changes.
+Verify: upload a document naming one of your entities, then open Knowledge → **To review**, or ask chat about it.
 
-Agent runs need the `AGENT_RUN_WORKFLOW` binding (declared in both tomls; `pnpm dev` runs
-instances locally). Without it `POST /api/agents/runs` is 503 `agent_runs_not_configured`. Verify
-(from the Agents page in the nav, or by hand):
-`POST /api/agents/runs` `{ "agentKey": "summarize-text", "input": { "text": "<a paragraph>" } }` →
-202; `GET /api/agents/runs/<id>` reaches `succeeded` with `output.summary` and `usage` (D39).
-A batch (D39) takes a non-exclusive agent: `pnpm cli agents run triage-research --batch q.jsonl`
-with one `{ "question": "…" }` per line, then `pnpm cli agents runs list --batch <id>`.
+**Decisions** (typed questions an agent asks) are answered by the chat model, uncalibrated. For calibrated answers,
+set `TYPESAFE_API_KEY`, a secret, or add a decision provider in Settings → AI.
 
-**Human-in-the-loop walkthrough** (`docs/CONCEPTS.md` §9). A run can stop and ask a person, and
-**`pnpm dev` (or a deployed Worker) is the only way to exercise that** — the suspend is `step.waitForEvent`, which the
-Node test suite drives with a fake. Nothing extra to configure; `AGENT_INTERRUPT_TIMEOUT`
-(`168 hours`) is already in both tomls. With `pnpm dev` running and signed in at
-`/login?as=owner@example.test`:
+**Agent runs** use the `AGENT_RUN_WORKFLOW` binding, already in both tomls. Verify: **Agents → Summarise text**, paste
+a paragraph, run it, and it finishes with a summary. To see a run stop and ask a person:
 
-1. **Agents → Summarise text**, paste a paragraph, turn *index the result* ON, run it. Watch the
-   timeline fill **live** (token-by-token it is not — the stream carries durable rows — but it
-   arrives in well under a second, not in 3-second lumps), then stop on *"Add this summary to the
-   knowledge base?"*. The Agents nav item shows a badge of 1, and the notification bell deep-links
-   to the run.
-   Verify: `GET /api/agents/runs/<id>` reports `status: "awaiting_input"` with one pending interrupt.
-2. **Answer it from a second browser** signed in as `admin@example.test`, then answer the same one
-   in the first. One gets a 200, the other a 409 `interrupt_not_pending` rendered as *"somebody else
-   answered"* — not an error toast. The run resumes on its own.
-   Verify: the run reaches `succeeded` and the document appears in `/documents` **exactly once**
-   (the write is behind `ctx.once`; a second copy means that broke).
-3. **Restart `pnpm dev` while a run is parked**, then answer it. The run resumes across the
-   restart — the dev server loses the instance, so this also exercises the `sendEvent → not_found`
-   path that creates `<runId>-r1`. This is the durability claim; if anything is going to be wrong,
-   it is this.
-4. **Cancel a parked run.** It settles `cancelled` with `error` NULL and its interrupts `expired` —
-   a refusal is a status, not a fault.
-5. **Ask `research-topic` something ambiguous.** It calls `ask_human` and raises a `choice` from
-   inside a tool handler; answer it, then type a **steering note** into the still-running run and
-   watch it appear in the timeline and change the answer. Ask it to *save* what it finds and it
-   calls `index_finding`, which is gated by `Tool.requiresApproval` — approve it (editing the text
-   first, which `allowEdits` permits) and the note lands in the knowledge base.
-6. **Reload a settled run**: identical to the streamed version.
-   `curl -N -H 'Accept: text/event-stream' "http://localhost:3000/api/agents/runs/<id>/agui/stream"`
-   shows `data:`-only frames with `id:` on group boundaries only.
+1. Run it again with **Index the result for search** on. It stops at a question, and Agents shows a badge of 1.
+2. Answer it from a second browser signed in as `admin@example.test`, then from the first. One answer wins, and the
+   other is told somebody else answered.
+3. The run finishes, and the document is on `/documents` once.
 
-### 2.6 Tracing (D32)
-Nothing to set up: every chat turn, agent run, tool call, retrieval and embeddings batch is
-recorded as spans in the local `ai_spans` table, with zero credentials. Verify: send a chat message
-or run the example agent, then (as an owner/admin, logged in with `pnpm cli login`):
+### 2.6 Tracing
+Nothing to set up: every chat turn, agent run and tool call is recorded in the app's own database.
 ```bash
 pnpm cli traces list                  # newest first; --agent chat · --status error · --run <id>
-pnpm cli traces show <traceId|runId>  # the span tree: model, tokens, latency, tool args/results
+pnpm cli traces show <traceId|runId>  # the span tree: model, tokens, latency
 ```
-A chat turn shows `invoke_agent chat` with `chat <model>` and `execute_tool <name>` children, and
-retrieval/embeddings under the tool. Prompts and tool I/O appear only with
-`OBSERVABILITY_CAPTURE_CONTENT=true` (off by default). Optional backend (Langfuse keys keep working with no new setting; Phoenix locally is
-`docker run -p 6006:6006 arizephoenix/phoenix` + `OBSERVABILITY_PRESET=phoenix` +
-`OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:6006` in `.dev.vars`): `docs/DEPLOY.md` § Tracing.
+Prompts and answers are recorded only with `OBSERVABILITY_CAPTURE_CONTENT=true`. **They are people's data: leave it
+off in production unless you have decided to keep them.** Sending traces to Langfuse, Phoenix or a collector:
+`docs/DEPLOY.md`, "Tracing".
+Verify: send a chat message, and `traces list` shows it.
 
-### 2.6b Evals (D33)
-Optional, and it costs tokens: put `ANTHROPIC_API_KEY` in `apps/web/.dev.vars`, then
+### 2.6b Evals
+Optional, and it spends tokens. Put `ANTHROPIC_API_KEY` in `apps/web/.dev.vars`, then:
 ```bash
-pnpm test:db:up     # evals run against the TEST database and migrate it themselves
-pnpm eval           # three starter suites: knowledge chat, summarize-text, research-topic
-pnpm eval:view      # the score diff against the previous run, then the report UI
+pnpm test:db:up     # evals run against the test database
+pnpm eval           # the starter suites
+pnpm eval:view      # scores against the previous run
 ```
-Without a key every suite skips and says why. Thumbs on chat replies and run output are live with
-no setup; `pnpm cli feedback list --rating down` then `pnpm cli evals promote <id> --dataset <name>`
-turns a bad answer into a case. Everything else — suites, judges, baselines, CI — is in
-`docs/EVALS.md`.
+Without a key every suite skips and says why. Everything else: `docs/EVALS.md`.
 
-### 2.7 Plugins `[ready]` (D31)
-
-**What exists:** `pnpm plugin list --available` prints every published plugin — id, version,
-whether it is installed here, and its one-line description — read live from
-`rocketflare-dev/rocketflare-plugins` at its newest release tag (exit 3 if it cannot be reached;
-there is no cached list). When your git credentials can read
-`rocketflare-dev/rocketflare-commercial-plugins`, its plugins follow under a separate
-`Commercial plugins` heading with a `licence:` line: they are licensed separately. To browse rather
-than install, see https://rocketflare.dev/plugins. Check it before building a feature: the order is
-an existing plugin, else build it in the app, and write a plugin only for something meant to be
-installed in another app too.
-
-`.rocketflare.json` `defaultPlugins` is empty, so the bootstrap installs nothing and a fresh clone
-has none — not even analytics (dashboards, cubes, the drizzle-cube API), which is an opt-in plugin
-like the rest. Add one with `/rf-plugin add <id>` (`/rf-plugin add` alone shows the list), or by
-hand — with no `@ref`, a repository is read at its newest release tag:
+### 2.7 Plugins `[ready]`
+Check what is published before building a feature: `pnpm plugin list --available`, or https://rocketflare.dev/plugins.
+`/rf-plugin add <id>` drives an install. By hand:
+```bash
+pnpm plugin add <id>             # prints the plan and stops
+pnpm plugin add <id> --apply     # copies it in and wires it
+pnpm db:generate --name plugin-<id>-<version> && pnpm db:migrate
+```
+**A plugin gets full access to the Worker and the database: read the plan as you would a pull request.** Then do the
+plan's numbered steps. `pnpm provision cloudflare <env>` writes the bindings, crons and vars it declares into both
+tomls (`docs/DEPLOY.md`, "Plugin and app resources"). What a plugin itself needs is in its own README,
+`packages/plugin-<id>/README.md`: analytics, connectors, inbound email, public sites and SAML or SCIM sign-in are all
+plugins.
 
 ```bash
-pnpm plugin add https://github.com/rocketflare-dev/rocketflare-plugins.git \
-  --subdir plugins/analytics                       # read the plan; re-run with --apply
-pnpm db:generate --name plugin-analytics-<version> && pnpm db:migrate   # the host's migration
+pnpm plugin list                 # what is installed, and from where
+pnpm plugin check                # audit them
+pnpm plugin remove <id> --apply  # then pnpm db:generate && pnpm db:migrate; read the DROP TABLEs first
 ```
+To install one on every fresh clone, list it in `defaultPlugins` in `.rocketflare.json`
+(`.claude/skills/rf-plugin/reference.md`). Writing one: `/rf-plugin`.
 
-Then run the plan's numbered steps (below). An app that wants it on every fresh clone lists it in
-its own `defaultPlugins` (§1.4b).
+### 2.8 Feature flags `[ready]`
+As a global admin, **Admin → Feature flags** sets a flag on, off or to a percentage, and forces it for one
+organisation.
 
-```bash
-pnpm plugin list                                   # what is installed, and from where
-pnpm plugin check                                  # anchors, kit range, barrel lines, migrations
-pnpm plugin remove analytics --apply               # then pnpm db:generate && pnpm db:migrate
-pnpm plugin add <id|repo|path>[@ref]               # read the plan; --apply installs it
-```
-
-**Every command prints its plan and stops until `--apply`.** Installing a plugin gives it full
-Worker and database access — it is as trusting as merging a pull request — and the plan is what you
-say yes to. It will never generate a migration, edit a wrangler toml or write a resource id: those
-arrive as numbered steps you run yourself. The analytics plugin's are the `15 * * * *` cron and the
-`/cubejs-api` prefix in both tomls; its `resolve` alias is in its manifest's `dev` block,
-which `apps/web/vite.config.ts` reads.
-
-**The drizzle-cube CLI / Claude Code plugin** (optional, with analytics installed): create
-`apps/web/.drizzle-cube.json` — git-ignored, and the plugin repository's README has the shape —
-with `apiToken` set to a tenant API key from Settings → API keys and `serverUrl` your `pnpm dev`
-origin or a deployed host. It is an ordinary Bearer key: every query it makes is scoped to that
-tenant by the cubes and it is revoked in the same place. Verify: the CLI's `meta` lists
-`ActivityEvents`, `TenantActivityDaily`, `TenantUsers`, `Users`.
-
-**An SSO / SCIM plugin under `TENANCY_MODE=single`** (the identity seam, `docs/CONCEPTS.md` §16):
-the one organisation is the whole deployment, so a person the plugin's directory deactivates is
-**blocked**, not just removed — every session ends, API keys answer 403, and no other sign-in
-method lets them back in. Admin → Users shows them as "blocked by identity provider";
-reactivating them in the directory lifts it, and so does Unblock. A block you set by hand is
-yours: no directory sync lifts it. Under `multi` a deactivation only removes that organisation's
-membership. Verify (single mode): deactivate a test person in the directory → their next request
-answers 401 and a magic link lands on `/login?error=blocked`.
-
-Writing one of your own: `/rf-plugin`, or `apps/web/src/plugins/KIT.md` and
-`packages/plugin-example-feature/` (its scaffold in `apps/web/src/plugins/example-feature/`) — the
-vendored reference plugin, a plugin package, which exists to be read and then deleted.
-
-### 2.8 Feature flags `[ready]` (D30)
-
-Nothing to configure — flags work out of the box. The kit core ships two: `knowledge-facts`
-(default off; §2.5 "Knowledge facts") and `mcp` (environment-gated; §2.10). The inert demo flag (`example-feature`, a nav item, a page
-and a notes API) belongs to the reference PLUGIN of the same name (D31,
-`packages/plugin-example-feature/`), which is installed by default and safe to delete. As a global admin, open **Admin → Feature flags**: set it to On and the nav item appears; to
-Rollout and the percentage decides deterministically; force it on or off for one organisation and
-that beats the percentage either way.
-
-Two things worth knowing before you add your own:
-
-- **`FEATURES_ENABLED` is the release gate, and the dev Worker reads `[vars]` from
-  `wrangler.toml`** — the PRODUCTION value. So a flag you mark `environmentGated` and ship dark in
-  production is dark on your laptop too unless `.dev.vars` lists it. That is why
-  `.dev.vars.example` carries the key.
-- **A flag is not a permission.** Gate with `requireFeature` / `{ feature: 'x' }`, never with
-  `access Feature:x` — a global admin's `manage all` satisfies the CASL form and would show them a
-  surface the deployment does not ship. `docs/CONCEPTS.md` §15 has the incident this rule came from.
-
-Verify: `pnpm cli features list --json` prints the effective flags for your tenant; flipping one in
-`/admin` changes it on the next call.
+`FEATURES_ENABLED` in `[vars]` lists the `environmentGated` flags a deployment ships at all: one not named there is
+off, whatever the page says. Locally, `.dev.vars` must name them too. Adding a flag: `docs/CONCEPTS.md` §15.
+Verify: `pnpm cli features list --json` prints the flags in effect.
 
 ### 2.9 Rebrand checklist
-See [`docs/ADAPTING.md`](docs/ADAPTING.md) §1 — package names (`@rocketflare/*`), worker names, DB names,
-CLI bin / config dir / env prefix, themes, logo, `EMAIL_FROM`.
+[`docs/ADAPTING.md`](docs/ADAPTING.md) §1.
 
-### 2.10 MCP server — let AI clients connect `[ready]`
+### 2.10 MCP server: let AI clients connect `[ready]`
+The app is an MCP server at `<APP_URL>/mcp` (`docs/CONCEPTS.md` §19), off until you turn it on:
 
-The app is an MCP server at `<APP_URL>/mcp` (`docs/CONCEPTS.md` §19). It ships dark:
+1. Add `mcp` to `FEATURES_ENABLED`: in `apps/web/.dev.vars` locally, in both tomls deployed.
+2. As an owner or admin, **Settings → MCP**: turn it on, choose which tools are offered (read-only ones by default)
+   and who may connect (everyone by default).
+3. Give the client the URL. Claude: Settings → Connectors → Add custom connector. Claude Code:
+   `claude mcp add --transport http <name> <APP_URL>/mcp`. ChatGPT: a custom connector. The person signs in to the app
+   and picks the organisation. `<APP_URL>/mcp/t/<slug>` is the same server for one organisation, for a client that
+   allows one connector per URL.
 
-1. Add `mcp` to `FEATURES_ENABLED` — in `apps/web/.dev.vars` locally, and in BOTH tomls' `[vars]`
-   for a deployed environment (comma-separated with any other key).
-2. As an owner or admin, open **Settings → MCP**, turn it on, and choose what is exposed (all
-   read-only tools by default) and who may connect (everyone by default).
-3. Paste the server URL into the client (Claude: Settings → Connectors → Add custom connector;
-   Claude Code: `claude mcp add --transport http <name> <APP_URL>/mcp`; ChatGPT: a custom
-   connector). The client finds the app's authorization server itself, opens the app's own sign-in
-   page, and shows a consent screen where the person picks the organisation. `<APP_URL>/mcp/t/<slug>`
-   is the same server pinned to one organisation — use it to connect a second organisation from a
-   client that allows one connector per URL (claude.ai).
-4. A client must reach the app on a public https URL to sign in (`APP_URL`); locally that means a
-   tunnel. Clients identify themselves with a metadata document (CIMD) — Claude and ChatGPT do;
-   clients that only support dynamic registration (Cursor) cannot connect.
-   `pnpm dev:tunnel` gives a persistent public URL. Claude and Claude Code connect to it;
-   ChatGPT does not, because chatgpt.com refuses the metadata fetch from the local dev Worker
-   (workerd) with a 403 — a deployed Worker fetches it fine, so test ChatGPT on staging.
-   **The tunnel makes the whole development instance public, its password-less dev sign-in
-   included** (§1.10): anyone with the URL can sign in as any user. Connect a client with dummy
-   data only and stop the tunnel when you are done; test with real data on staging.
+The client must reach the app on a public https URL. Claude works through `pnpm dev:tunnel`: **read the warning in
+1.10 first.** Test ChatGPT on staging: it cannot connect to a local server. A client that supports only dynamic
+registration (Cursor) cannot connect.
 
-Optional vars, undeclared = the default: `MCP_GRANT_IDLE_DAYS` (30), `MCP_GRANT_MAX_DAYS` (90),
-`MCP_CALL_RETENTION_DAYS` (90), `MCP_CALLS_PER_GRANT_PER_MINUTE` (60),
-`MCP_CALLS_PER_USER_PER_MINUTE` (120 — one person across all their connections in an
-organisation), `MCP_CALLS_PER_TENANT_PER_MINUTE` (600).
-
-Verify: `curl -si -X POST <APP_URL>/mcp` answers 401 with a `WWW-Authenticate: Bearer
-resource_metadata="…"` header, and `curl -s <APP_URL>/.well-known/oauth-authorization-server`
-answers the metadata with `"client_id_metadata_document_supported": true` (404 for either means
-`mcp` is not in `FEATURES_ENABLED`).
+Rate limits and retention are the `MCP_*` vars in `packages/kit-mcp/src/config.ts`.
+Verify: `curl -si -X POST <APP_URL>/mcp` answers 401 with a `WWW-Authenticate` header. A 404 means `mcp` is not in
+`FEATURES_ENABLED`.
 
 ---
 
-## Part 3 — Cloudflare deploy `[config]`
+## Part 3: Cloudflare deploy `[config]`
 
-Two environments, two standalone tomls (`apps/web/wrangler.staging.toml`, `apps/web/wrangler.toml`),
-one Neon project with a branch per environment, one GitHub Actions release flow. Only `apps/web` is
-deployed; the CLI is built by CI but not published (publishing it is an app decision —
-[`docs/DEPLOY.md`](docs/DEPLOY.md)). Reference: [`docs/DEPLOY.md`](docs/DEPLOY.md).
+Two environments, staging and production, each with its own toml, Worker and Neon branch. Reference for everything
+here: [`docs/DEPLOY.md`](docs/DEPLOY.md).
 
-**Before anything — three accounts you create yourself:**
+**First, three accounts you create yourself:**
 
-1. **Cloudflare** on **Workers Paid** (Workflows, `[limits]`, and Hyperdrive if you deploy on
-   `postgres`), **with your domain on the
-   account** — registered there (https://dash.cloudflare.com/?to=/:account/domains/register) or added
-   as a site with its nameservers moved (https://dash.cloudflare.com/?to=/:account/add-site). The
-   app hosts (`routes`) and the Resend DNS records are created in that zone; `pnpm provision
-   preflight` refuses a host or sending domain whose zone is not on the account. No domain yet →
-   `--staging-host workers.dev --production-host workers.dev --skip-email`.
-2. **Neon** — the free tier is fine for the two branches. (Deploying on another Postgres instead
-   means `DATABASE_DRIVER = "postgres"` and Hyperdrive — `docs/DEPLOY.md` § Database driver; the
-   provisioning below assumes Neon.)
-3. **Resend** — the free tier is fine; it verifies the domain from (1). `--skip-email` skips it
-   (magic links are logged in `wrangler tail`). It is also skipped when the tomls set
-   `EMAIL_SENDER = "cloudflare"`: no Resend token is asked for, `email create|status` exit 2, and
-   `email verify <env>` checks the `EMAIL` binding instead (§2.1).
+1. **Cloudflare** on **Workers Paid**, with your domain on the account:
+   [registered there](https://dash.cloudflare.com/?to=/:account/domains/register), or
+   [added as a site](https://dash.cloudflare.com/?to=/:account/add-site) with its nameservers moved. With no domain,
+   use `--staging-host workers.dev --production-host workers.dev --skip-email`. Production then needs Google, Microsoft
+   or OIDC sign-in: it never logs a magic link.
+2. **Neon**; the free tier is fine. Another Postgres: `docs/DEPLOY.md`, "Database driver".
+3. **Resend**; the free tier is fine. Not needed with `--skip-email` or `EMAIL_SENDER = "cloudflare"` (2.1).
 
-**Recommended: `/rf-provision`** in Claude Code, or `pnpm provision all` by hand
-(`packages/kit-tools/bin/provision.ts`; `pnpm provision --help` lists every phase and flag). It is REST
-over `fetch` plus `wrangler` and `gh` — no vendor CLIs — idempotent (find-or-create), and every
-phase ends in one `Verify:` line. The four tokens go in `apps/web/.provision.env` (git-ignored,
-mode 0600): run **`pnpm provision tokens`** in your own terminal — it shows where to mint each one,
-prompts with hidden input, verifies each against its vendor and writes the file — or copy
-`apps/web/.provision.env.example` and fill it in. An exported variable of the same name overrides
-the file (that is how CI runs it); never paste a token into a chat, and never put these in
-`.dev.vars` (`pnpm dev` would load them into the Worker, and its `RESEND_API_KEY` is the app's
-sending key, not this full-access one).
-
-**The deployed driver** comes from the tomls' `DATABASE_DRIVER` — `neon` in a fresh copy: no
-Hyperdrive, and the Worker holds the pooled Neon URI as its `DATABASE_URL` secret. Pass
-`--driver postgres` to `pnpm provision cloudflare <env>` (or `all`) for Hyperdrive instead — any
-Postgres, a read cache, one Hyperdrive config per environment. Either writes BOTH tomls.
-`docs/DEPLOY.md` § Database driver has the table and the switch:
-
-| Variable | Mint at | Scope |
-|---|---|---|
-| `CLOUDFLARE_API_TOKEN` | Manage Account → API Tokens (account-owned), or https://dash.cloudflare.com/profile/api-tokens | Account: Workers Scripts (it covers Workflows and Durable Objects), Workers KV Storage, Queues, Workers R2 Storage (+ Hyperdrive under `postgres`) — Edit; Workers AI, Account Analytics — Read. Zone: DNS — Edit on the zone holding your hosts and the sending domain. Add if you use them: Workers Routes — Edit and Zone — Read (custom domains), Email Sending — Edit (`EMAIL_SENDER=cloudflare`). An account-owned token works and suits the GitHub secrets (`docs/DEPLOY.md` § Cloudflare API token scopes) |
-| `CLOUDFLARE_ACCOUNT_ID` | Workers & Pages → Overview (right-hand column / the URL) | the 32-hex account id |
-| `NEON_API_KEY` | https://console.neon.tech/app/settings/api-keys | personal or organisation key; creates the project and branches, in the key's organisation (found with `GET /users/me/organizations`; an organisation key Neon refuses that list sends none, and Neon infers it) |
-| `NEON_ORG_ID` (optional) | Neon console → organisation settings | only when the key belongs to more than one organisation: the `org-…` id to create the project in |
-| `RESEND_API_KEY` | https://resend.com/api-keys | Full access (creates the domain, mints a `sending_access` key per environment); or `--skip-email` |
-
-Then `gh auth login` and `pnpm web exec wrangler login` in your own terminal (browser steps), and:
+**Then the scripted way**, `/rf-provision` in Claude Code, or by hand:
 
 ```bash
-pnpm provision tokens [--skip-email]   # once, in your terminal: hidden prompts → apps/web/.provision.env (0600)
-pnpm provision preflight --domain mail.example.com --staging-host workers.dev --production-host app.example.com --admin-email you@example.com
-pnpm provision all [--deploy staging|both] [--skip-email] [--rotate]   # 10–20 minutes; stops at the first failed Verify
+gh auth login && pnpm web exec wrangler login      # browser steps, in your own terminal
+pnpm provision tokens                              # hidden prompts → apps/web/.provision.env (git-ignored, 0600)
+pnpm provision preflight --region aws-eu-west-2 --domain mail.example.com \
+  --staging-host staging.example.com --production-host app.example.com --admin-email you@example.com
+pnpm provision all                                 # 10–20 minutes; deploys staging, and production with --deploy both
 ```
 
-| Phase | Creates / does | Verify line |
-|---|---|---|
-| `tokens` | (a terminal, not an agent) prompts for the four tokens with hidden input, verifies each, writes `apps/web/.provision.env` (0600) | `tokens ok — set: CLOUDFLARE_API_TOKEN, … → apps/web/.provision.env (0600)` |
-| `preflight` | checks tools, tokens (environment, then the file) and accounts; resolves every custom host and the sending domain to a zone on the Cloudflare account (DNS readable by the token) — a missing zone fails with the registrar / add-site links; caches the four answers and the zone ids in `apps/web/.provision.json` (git-ignored, non-secret) | `preflight ok — app=… account=… neon=… resend=… zone=<zone> (<id>)` |
-| `email create` | Resend domain, its DNS records in the Cloudflare zone, `EMAIL_FROM` in both tomls | `email create ok — domain=… zone=… records=… EMAIL_FROM="…"` |
-| `neon` | Neon project (pg 17) + `staging` branch from the default branch, direct hosts, a password per branch; writes `[placement] region` (the project's region) and `DATA_JURISDICTION` (`eu` for an EU or UK region) into both tomls | `neon ok — production=<host> staging=<host> (SELECT 1 on both)` |
-| `cloudflare <env> [--driver d]` | `cf-provision.sh <env> --apply`: KV, Queue, R2 (+ Hyperdrive under `postgres`); ids patched into the toml; `--driver` rewrites `DATABASE_DRIVER` and the `[[hyperdrive]]` block in both tomls | `cloudflare <env> ok — <toml> patched; REQUIRE_PROVISIONED=1 parity test passed for both tomls` (once both are done) |
-| `migrate <env>` | `pnpm db:migrate:ci` against that branch; applied count == journal entries | `migrate <env> ok — n/n migrations applied on <host>` |
-| `github <env>` | GitHub Environment + `DATABASE_URL`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` secrets (stdin) | `github <env> ok — environment <env> on <repo> has …` |
-| `urls` | `APP_URL` + `routes` (custom host) or the `workers.dev` host in both tomls; parity test | `urls ok — staging=… production=…; parity test passed` |
-| `deploy <env>` | `pnpm run deploy[:staging]` (under `neon` it puts the Worker's `DATABASE_URL` right after the first deploy), then `/api/health` and `/api/ready` | `deploy <env> ok — <url>/api/health ok (version …), /api/ready ok, deployments listed` |
-| `secrets <env>` | `OAUTH_ENCRYPTION_KEY` (generated) + every optional secret exported or in `apps/web/.provision.env`, over stdin; under `neon` also `DATABASE_URL` (the pooled Neon URI; `--rotate` re-puts it) | `secrets <env> ok — wrangler secret list shows n secret(s): …` |
-| `email verify <env>` | Resend verification (polls ≤ 10 min), a per-environment sending key into `RESEND_API_KEY`; under `EMAIL_SENDER = "cloudflare"` only checks the `EMAIL` binding is declared | `email verify <env> ok — domain=… verified, RESEND_API_KEY set, …/auth/methods reports magic link` |
-| `all` | every phase in order (`--deploy staging` by default), then a close-out checklist | `all ok — n phases passed; deployed …` |
+- **Never paste a token into a chat, and never put one in `.dev.vars`**: `pnpm dev` loads that file into the Worker.
+  An exported variable of the same name wins over `.provision.env`. `tokens` shows where to create each; their scopes
+  are in `docs/DEPLOY.md`, "Cloudflare API token scopes"
+- **Choose the Neon region near your users: it cannot be changed.** An EU or UK region also keeps stored files in
+  Cloudflare's `eu` jurisdiction (`docs/DEPLOY.md`, "Data residency")
+- `--driver postgres` deploys through Hyperdrive instead of Neon's driver, `--envs production` leaves staging out, and
+  `--skip-email` leaves Resend out. Every flag: `pnpm provision --help`
+- `all` stops at the first failure. Fix it and run it again: each phase finds what it already made.
+  **`--rotate` is not a retry**: it replaces `OAUTH_ENCRYPTION_KEY`, and every stored AI key and OAuth token becomes
+  unreadable
 
-Close-out: sign in with the admin's magic link — with `SIGNUP_MODE=invite_only` the first login lands
-on `/pending`; as the global admin create the first organisation at `/admin` — add OAuth redirect
-URIs, commit the two tomls (ids and URLs are not secrets), push, `pnpm cli login --server <APP_URL>`.
-Known limits: `.claude/skills/rf-provision/reference.md`. The manual sequence below is the reference for
-what each phase does.
+`all` runs these phases, and each runs alone as `pnpm provision <phase> [env]`:
+
+| Phase | Does |
+|---|---|
+| `preflight` | checks the tools, the tokens, and that each host and the sending domain is on the Cloudflare account. Saves your answers in `apps/web/.provision.json` (no secrets) |
+| `email create` | the Resend domain, its DNS records, `EMAIL_FROM` |
+| `neon` | the project, its `staging` branch and a password for each; `[placement]` and `DATA_JURISDICTION` in both tomls |
+| `cloudflare <env>` | 3.2 |
+| `migrate <env>` | the migrations, on that branch |
+| `github <env>` | 3.3 |
+| `urls` | `APP_URL` and `routes` in both tomls (3.6) |
+| `deploy <env>` | the first deploy, then `/api/health` and `/api/ready` |
+| `secrets <env>` | 3.5 |
+| `email verify <env>` | waits for Resend to verify the domain, then gives the Worker its own sending key |
+
+**Close out** with the checklist it prints: sign in with the admin's magic link (it lands on `/pending`; create the
+first organisation at `/admin`), add the OAuth redirect URIs, **commit both tomls**, and
+`pnpm cli login --server <APP_URL>`.
+
+The sections below are the same work by hand, then the release steps.
 
 ### 3.1 Accounts and access
-1. Cloudflare account on **Workers Paid** (Workflows and `[limits]` need it, and Hyperdrive under
-   `postgres` — Hyperdrive's plan availability has changed over time; the Hyperdrive create step
-   reports if the plan refuses it) **with your domain as a zone on it** (registered there, or its nameservers moved — the two
-   links at the top of Part 3): the custom-domain `routes` and the email DNS records live in that
-   zone. Without one, both hosts are `workers.dev` and email is `--skip-email`. `pnpm web exec
-   wrangler login`.
-   Verify: `pnpm web exec wrangler whoami` prints the account, and the dashboard lists the domain
-   as an active zone.
-2. CI API token, account-owned (Manage Account → API Tokens), with the scopes in the token table
-   above (`docs/DEPLOY.md` § Cloudflare API token scopes).
-   Verify: `CLOUDFLARE_API_TOKEN=… pnpm web exec wrangler whoami` succeeds.
-3. Neon: one project; branches `production` (main) and `staging` — create `staging` **before** the
-   first migration, so each branch is migrated with its own password rather than inheriting a
-   migrated main (the database's default owner role is kept on both). Record the **direct** and `-pooler` connection strings for each. Under `neon` the
-   Worker gets the pooled one (3.5); under `postgres` Hyperdrive gets the direct host; `packages/kit-tools/src/database/migrate.ts` strips `-pooler` itself. Never put these strings in
-   a file in this repo. Verify: `psql "<direct url>" -c 'select 1'` on both branches.
+1. `pnpm web exec wrangler login`. Verify: `pnpm web exec wrangler whoami` prints the account, and the dashboard shows
+   the domain as an active zone.
+2. A token for CI: dashboard → Manage Account → API Tokens, with the scopes in `docs/DEPLOY.md`, "Cloudflare API token
+   scopes". Verify: `CLOUDFLARE_API_TOKEN=… pnpm web exec wrangler whoami` succeeds.
+3. Neon: one project with branches `production` (the default) and `staging`. Create `staging` **before the first
+   migration**, and give each branch its own password. Copy each branch's **direct** and **pooled** (`-pooler`) URL,
+   and never write one to a file in the repository. Verify: `psql "<direct url>" -c 'select 1'` on both.
 
 ### 3.2 Provision Cloudflare resources
+First, in **both** tomls: set `DATA_JURISDICTION` (`"eu"` for an EU or UK database). **It is fixed once the bucket
+exists** (`docs/DEPLOY.md`, "Data residency"). Replace `mode` under `[placement]` with `region = "aws:<region>"`, the
+database's region.
 ```bash
-pnpm web provision:cloudflare staging --apply        # DATABASE_DRIVER = "neon" (the kit's tomls)
+pnpm web provision:cloudflare staging --apply
 pnpm web provision:cloudflare production --apply
-# tomls already on postgres (Hyperdrive needs the direct host):
-NEON_DATABASE_URL='<staging direct url>' pnpm web provision:cloudflare staging --apply
 ```
-`pnpm web provision:cloudflare` runs `packages/kit-tools/bin/cf-provision.sh` with `apps/web` as its
-working directory (the script also `cd`s there itself, so `bash packages/kit-tools/bin/cf-provision.sh
-staging --apply` from the root works too). It creates (or finds, by name) the resources: the KV
-namespace `<APP>_RATE_LIMIT[_STAGING]`, the Queue `<app>-jobs[-staging]`, the R2 bucket
-`<app>-files[-staging]` (the last two are name-referenced — nothing to paste) and, under
-`postgres` only, the Hyperdrive config `<app>-<env>`. Switching the driver (the var and the
-`[[hyperdrive]]` block, in both tomls) is `pnpm provision cloudflare <env> --driver neon|postgres`.
-`--apply` writes the KV (and Hyperdrive) ids into the toml through
-`packages/kit-tools/src/provision/patch-toml.ts` (byte-preserving; a DIFFERENT existing id is refused unless
-`--force`); without it the script prints the ids and a `sed` line to run yourself. The Workflow
-(`[[workflows]]` `AGENT_RUN_WORKFLOW`), the Workers AI binding (`[ai]`) and the DO need no create
-step — `wrangler deploy` registers them — but the Workflow `name` is account-scoped: staging MUST be
-`<app>-agent-run-staging` (`docs/DEPLOY.md`, "Account-scoped names").
-Verify: `REQUIRE_PROVISIONED=1 pnpm web test:config` passes — no `<PLACEHOLDER>` left, every
-account-scoped staging name ends in `-staging`, ids differ. Commit the tomls (ids are not secrets).
+For `DATABASE_DRIVER = "postgres"`, including a Postgres that is not Neon, it also creates the Hyperdrive config and
+needs that database's **direct** URL:
+```bash
+DATABASE_DRIVER=postgres NEON_DATABASE_URL='<direct url>' pnpm web provision:cloudflare staging --apply
+```
+It finds or creates the KV namespace, the jobs queue, its dead-letter queue and the R2 bucket, and writes the ids into
+the toml. Without `--apply` it prints the ids for you to paste. It refuses to replace a different id already there:
+pass `--force` only when you know the old resource is gone. The Workflow, the Durable Object and Workers AI need no
+create step. It does not set `R2_ACCOUNT_ID`, the buckets' CORS rule (both for direct uploads) or a plugin's bindings:
+`pnpm provision cloudflare <env>` does, over Neon.
+Verify: `REQUIRE_PROVISIONED=1 pnpm web test:config` passes. Commit the tomls: ids are not secrets.
 
 ### 3.3 GitHub Environments and secrets
 Repository → Settings → Environments → create `staging` and `production`. In **each**:
 
 | Secret | Value |
 |---|---|
-| `DATABASE_URL` | that branch's Neon connection string (owner role; pooled or direct) |
-| `CLOUDFLARE_API_TOKEN` | the token from 3.1 (may be shared) |
-| `CLOUDFLARE_ACCOUNT_ID` | account id |
+| `DATABASE_URL` | that branch's connection string, as its owner role |
+| `CLOUDFLARE_API_TOKEN` | the token from 3.1 |
+| `CLOUDFLARE_ACCOUNT_ID` | the account id: Workers & Pages → Overview |
 
-Verify: both environments list three secrets. Optionally add required reviewers to `production` if
-your plan supports it; otherwise publishing the Release is the gate (3.6).
+Verify: both list three secrets. Add required reviewers to `production` if your plan has them.
 
-### 3.4 First deploy (the worker must exist before secrets can be set)
-Actions → **Deploy** → Run workflow → environment `staging` (uses the ref you dispatch from). It
-runs CI, the provisioned parity test, migrations against the staging branch, builds the UI and
-deploys `wrangler.staging.toml` from inside `apps/web`. Runtime 500s are expected until 3.5.
-Verify: the run is green; `pnpm web exec wrangler deployments list -c wrangler.staging.toml` shows it.
+### 3.4 First deploy
+The Worker must exist before it can hold secrets. Actions → **Deploy** → Run workflow → environment `staging`.
+Verify: the run is green, and `pnpm web exec wrangler deployments list -c wrangler.staging.toml` shows it. The app
+answers 500 until 3.5.
 
 ### 3.5 Worker secrets
-**Under `neon`, first** put the Worker's database connection — the branch's **pooled** URI:
-`printf '%s' "$POOLED_URL" | pnpm web exec wrangler secret put DATABASE_URL -c wrangler.staging.toml`
-(`pnpm provision secrets <env>` does it from the Neon API). Then, for every other non-`[vars]` name
-in `apps/web/.dev.vars.example` (skip `DATABASE_DRIVER` and `NEON_LOCAL_PROXY` — local only —
-`DATABASE_URL` under `postgres`, which uses Hyperdrive, and `APP_DATABASE_URL` unless enabling RLS; the `OIDC_*` names other than
-`OIDC_CLIENT_SECRET`, and `AUTH_OIDC_ONLY`, are `[vars]` — Part 2.3b):
+Pipe each value in, so it stays out of your shell history. Leave out `-c …` for production:
 ```bash
-# one per name: OAUTH_ENCRYPTION_KEY RESEND_API_KEY BOOTSTRAP_ADMIN_EMAILS GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET
-#   MICROSOFT_CLIENT_ID MICROSOFT_CLIENT_SECRET OIDC_CLIENT_SECRET ANTHROPIC_API_KEY EMBEDDINGS_API_KEY LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY
-#   OTEL_EXPORTER_OTLP_HEADERS TYPESAFE_API_KEY R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY
-printf '%s' "$OAUTH_ENCRYPTION_KEY" | pnpm web exec wrangler secret put OAUTH_ENCRYPTION_KEY -c wrangler.staging.toml
+printf '%s' "$VALUE" | pnpm web exec wrangler secret put <NAME> -c wrangler.staging.toml
 ```
-`wrangler secret put NAME` reads the value from stdin when stdin is not a terminal — pipe it with
-`printf '%s' "$V"`, never `--body` or an argument, so the value stays out of argv and shell history
-(interactively it prompts). `pnpm provision secrets <env>` does exactly this for every name exported
-in the shell. Repeat without `-c` for production after its first deploy. Use different keys per
-environment. `ANTHROPIC_API_KEY`, `EMBEDDINGS_API_KEY`, `TYPESAFE_API_KEY`, the two `LANGFUSE_*` keys and `OTEL_EXPORTER_OTLP_HEADERS` are optional
-(Part 2.5/2.6): skip them and the features degrade as described there. `R2_ACCESS_KEY_ID` /
-`R2_SECRET_ACCESS_KEY` are an R2 API token's key pair (`docs/DEPLOY.md` § Direct uploads): without
-them uploads go through the Worker instead, capped at 10 MB a file deployed; locally they stay
-blank.
-Verify: `pnpm web exec wrangler secret list -c wrangler.staging.toml` shows the names;
-`curl https://<staging-host>/api/health` returns ok, `curl https://<staging-host>/api/ready` returns
-ok (it runs a query — a 503 there means the Worker cannot reach Neon: under `neon` a missing or
-wrong `DATABASE_URL` secret, under `postgres` Hyperdrive pointing at the wrong host or SSL), and `/auth/methods` lists your providers. With `SIGNUP_MODE=invite_only` (the default) the
-admin's first login lands on `/pending`; the first organisation is created at `/admin`.
-Point the CLI at it: `pnpm cli login --server https://<staging-host>`.
+
+| Secret | When |
+|---|---|
+| `DATABASE_URL` | always under `neon`: the branch's **pooled** URL. Never under `postgres` |
+| `OAUTH_ENCRYPTION_KEY`, `INTERNAL_DISPATCH_SECRET` | always: `openssl rand -hex 32` each, **different in each environment** |
+| `BOOTSTRAP_ADMIN_EMAILS` | always (2.4) |
+| `RESEND_API_KEY` | under `EMAIL_SENDER = "resend"` (2.1) |
+| the rest | as you use them: 2.2 to 2.6, and `R2_ACCESS_KEY_ID` with `R2_SECRET_ACCESS_KEY` for uploads over 10 MB (`docs/DEPLOY.md`, "Direct uploads") |
+
+`pnpm provision secrets <env>` does this for every name exported or in `apps/web/.provision.env`, and generates the
+two keys. It does not copy `IDENTITY_WEBHOOK_SECRET` or `TENANT_ADMIN_EMAILS`: put those by hand.
+
+Verify: `https://<staging-host>/api/health` answers `"status":"ok"`, `/api/ready` answers `"status":"ready"`, and
+`/auth/methods` lists your providers. A 503 from `/api/ready` means the Worker cannot reach the database: the
+`DATABASE_URL` secret under `neon`, the Hyperdrive host under `postgres`.
 
 ### 3.6 Custom domains
-Uncomment `routes = [{ pattern = "<host>", custom_domain = true }]` in each toml (staging host in
-the staging file). Wrangler creates the DNS record on the next deploy. Set `[vars] APP_URL` to
-`https://<host>` in the same file. Update OAuth redirect URIs (Part 2).
-Verify: the host serves the app over HTTPS; the parity test still passes (`routes` may differ).
+In each toml, uncomment `routes = [{ pattern = "<host>", custom_domain = true }]` and set `APP_URL` to
+`https://<host>`. The next deploy creates the DNS record: delete an existing CNAME at that host first. Add the host
+to each OAuth app's redirect URIs.
+Verify: the host serves the app over https. Several hosts on one Worker: `docs/DEPLOY.md`, "Zone, DNS and multiple
+hosts".
 
-### 3.7 The release dance (every subsequent deploy)
-1. Bump the **root** `package.json` `version` to `X.Y.Z`, add its section to your `CHANGELOG.md`,
-   commit. (The `apps/*` versions are informational; one tag ships web and cli together.)
-   *Kit repository only:* `pnpm kit:release X.Y.Z` does this step instead — it also folds the
-   fragments in `docs/upgrades/unreleased/` and `docs/upgrades/unreleased.md` into
-   `docs/upgrades/X.Y.Z.md` and stamps `.rocketflare.json`
-   `kit.version`, and the deploy refuses a kit tag whose porting note is missing, because that note
-   is how every copy absorbs the release. An app has neither the command nor the check.
-2. `git tag X.Y.Z && git push origin X.Y.Z` → **staging** deploys (`deploy.yml`: CI gate — skipped
-   when that commit already has a green CI run, or is a version-only bump over a parent that has
-   one, so a commit is gated once → parity
-   with `REQUIRE_PROVISIONED=1` → `pnpm db:migrate:ci` on the staging branch →
-   `pnpm --filter @rocketflare/web build:staging` → `wrangler deploy -c dist/api/wrangler.json --var
-   RELEASE_VERSION:X.Y.Z` through `wrangler-deploy.mjs`, which then reads the startup figure:
-   docs/DEPLOY.md, "Worker startup"). The job fails if tag ≠ root version.
-3. Check staging: `/api/health`, the version in the nav footer, the flow you changed.
-4. `gh release create X.Y.Z --title X.Y.Z --generate-notes` → **production** deploys the release's
-   tag with `wrangler.toml`. Publishing the Release is the promotion gate.
+### 3.7 The release dance (every later deploy)
+1. Set `version` in the **root** `package.json` to `X.Y.Z`, add its section to `CHANGELOG.md`, commit and push.
+2. `git tag -m "Release X.Y.Z" X.Y.Z && git push origin X.Y.Z` deploys **staging**. A tag that differs from the root
+   version fails.
+3. Check staging: `/api/health`, `/api/ready`, the version in the nav footer, and what you changed.
+4. `gh release create X.Y.Z --title X.Y.Z --generate-notes` deploys **production**. Publishing the Release is the
+   promotion.
 
-> [!IMPORTANT]
-> **Deploying through a deployer (`DEPLOYER_URL` set)? Publish the draft — never create a release.**
-> On that path staging leaves a **draft** release for the tag carrying `launch-bundle-X.Y.Z.tgz`,
-> the exact bytes staging runs. Step 4 is then `gh release edit X.Y.Z --draft=false` (or Publish on
-> the draft in GitHub's UI), and production deploys that bundle with no build. `gh release create`
-> beside the draft deploys too, but from a fresh build of the tag — so Live no longer runs what
-> Staging validated — and leaves the draft behind. No draft (an older tag, or the attach warned in
-> the staging run): create the release as above; production builds. `docs/DEPLOYER.md` → Build
-> once.
+> **With a deployer (`DEPLOYER_URL` set), publish the draft instead of creating a release.** Staging leaves a draft
+> release holding the exact build it runs: `gh release edit X.Y.Z --draft=false`. A new release beside the draft
+> deploys a fresh build that staging never ran. With no draft, create the release as above (`docs/DEPLOYER.md`,
+> "Build once").
 
-Verify: production `/auth/session` reports `releaseVersion: "X.Y.Z"`; `pnpm cli status` against it
-prints the same version.
+Verify: production's `/auth/session` reports `releaseVersion: "X.Y.Z"`.
 
 ### 3.8 Rollback
-- Fast: `pnpm web exec wrangler rollback [-c wrangler.staging.toml]` — redeploys the previous Worker
-  version (code + bindings; **not** the database).
-- Deliberate: re-run Actions → Deploy → `production` from the previous tag, or publish a Release on
-  the previous tag again. Migrations are forward-only; write a compensating migration if a schema
-  change must be undone.
-Verify: `/auth/session` shows the expected version; `pnpm web exec wrangler tail` shows healthy requests.
+- **Fast**: `pnpm web exec wrangler rollback [-c wrangler.staging.toml]` returns to the previous version, not the
+  database's earlier state
+- **To a given release**: `gh workflow run deploy.yml --ref X.Y.Z -f environment=production`
+- **Migrations only go forward**: undo a schema change with a new migration
 
-### 3.9 What the parity test demands, in one place
-`packages/kit-testkit/checks/config/wrangler-parity.test.ts` runs in `pnpm test` (placeholders allowed) and in
-`deploy.yml` with `REQUIRE_PROVISIONED=1` (placeholders forbidden). It reads both tomls relative to
-`apps/web` (not the process cwd), so it behaves the same from the root and from the package. It
-requires: identical binding names and DO `class_name`s, `compatibility_date`/`flags`, `[limits]`,
-`[triggers].crons`, `[assets]`, `[[migrations]]` and `[vars]` keys across both files; staging `name`
-= production `name` + `-staging`; every Workflow `name`, queue `queue`, R2 `bucket_name` in staging
-ends in `-staging` and differs from production; Hyperdrive/KV ids differ; a `[[hyperdrive]]` block
-is in both files or neither, and never in a `neon` file. When you add a binding, add
-it to both files, run `pnpm types`, and commit `apps/web/worker-configuration.d.ts`.
+Verify: `/auth/session` shows the expected version. Other cases: `docs/DEPLOY.md`, "Rollback".
+
+### 3.9 What the parity test demands
+Both tomls must declare the same things and share no account-scoped name; the list is in `docs/DEPLOY.md`, "Wrangler
+anatomy". When you add a binding, add it to both files, run `pnpm types`, and commit
+`apps/web/worker-configuration.d.ts`.
+Verify: `pnpm web test:config`, with `REQUIRE_PROVISIONED=1` once provisioned.

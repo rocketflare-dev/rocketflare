@@ -5,8 +5,7 @@
  *
  * **Order is the rule.** `KIT_PACKAGES` is listed lowest first. A package may import itself and
  * any package EARLIER in the list; importing a later one is an upward dependency, and importing
- * the shell is never allowed. Nothing has moved yet: this map describes where each file is going,
- * so the lint can hold every new import to the boundaries the move will need.
+ * the shell is never allowed.
  *
  * **Every file classifies exactly once.** A file in scope (`SCOPE`) is in one package, in the
  * shell, or in an installed plugin's tree or an app domain's tree (both discovered, not listed —

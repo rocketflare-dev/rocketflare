@@ -8,7 +8,7 @@
 # CI, plugin CI and the evals workflow all start it from here rather than a `services:` block.
 #
 # `neon-proxy-test` (profile `neon`) is the Neon HTTP/WebSocket proxy the `neon` driver talks to
-# (D35): `pnpm test` starts it for the driver conformance pass; `pnpm test:db:up` alone does not.
+#: `pnpm test` starts it for the driver conformance pass; `pnpm test:db:up` alone does not.
 # Our build on a mirror of a community image packaging Neon's open-source proxy, PINNED BY DIGEST (rules/database.md). It
 # creates a `neon_control_plane` schema in the database it fronts; nothing in the kit reads it.
 #

@@ -1,4 +1,4 @@
-/** The CLI's one error report (`.claude/rules/kit/cli.md`, "Errors"). */
+/** The CLI's one error report (`.claude/rules/kit/cli.md`, "Commands"). */
 import { type ApiErrorBody, apiErrorSchema } from '@rocketflare/kit-contracts/errors'
 import chalk from 'chalk'
 import { CliApiError } from './api'

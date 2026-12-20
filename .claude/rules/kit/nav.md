@@ -3,11 +3,10 @@ paths:
   - apps/web/src/ui/nav.ts
   - apps/web/src/ui/kit.ts
   - apps/web/src/app-ui.ts
-  - apps/web/src/*/ui/**
-  - apps/web/src/plugins/*/ui/**
   - apps/web/src/plugins/*/ui.ts
-  - packages/plugin-*/src/ui/**
   - packages/kit-ui/src/navigation/**
+  - apps/web/src/*/ui/index.ts
+  - packages/plugin-*/src/ui/index.ts
 ---
 
 # Configuring the side nav

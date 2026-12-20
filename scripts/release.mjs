@@ -14,7 +14,7 @@
  * section, deletes the fragments and writes a fresh empty `unreleased.md`. With no fragment the
  * legacy file is the note, byte for byte, as before fragments existed.
  *
- * Then: commit, `git tag -m "Release X.Y.Z" X.Y.Z && git push origin main X.Y.Z` (docs/DEPLOY.md,
+ * Then: commit, `git tag -m "Release X.Y.Z" X.Y.Z && git push origin main X.Y.Z` (SETUP.md 3.7,
  * "The release dance"); for the kit, also the site's changelog (CONTRIBUTING.md, "Cutting a release").
  *
  * **Two kinds of repository run this** (D31). The kit stamps the root `package.json`,

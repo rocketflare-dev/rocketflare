@@ -1,6 +1,6 @@
 /**
  * `pnpm provision <phase> [env] [flags]` — take a copy that runs locally to "deployed on
- * Cloudflare with Neon Postgres and Resend email". Driven by the `/provision` skill
+ * Cloudflare with Neon Postgres and Resend email". Driven by the `/rf-provision` skill
  * (.claude/skills/rf-provision/SKILL.md); the manual equivalent is SETUP.md Part 3.
  *
  * Phases (each idempotent find-or-create, each ending in ONE `Verify:` line):
@@ -131,8 +131,11 @@ import { r2BucketBlocks, uploadCorsPolicy, uploadVars } from '../src/provision/r
 import { redact } from '../src/provision/redact'
 import {
   emailFromFor,
+  lacksSignIn,
   ResendClient,
   resendRecordsToDns,
+  type SignInSetup,
+  signInDelivery,
   zoneCandidates,
 } from '../src/provision/resend'
 import { generateHexKey, listWorkerSecrets, putWorkerSecret } from '../src/provision/secrets'
@@ -186,7 +189,8 @@ flags
   --envs staging|production|both     which environments \`all\` and \`urls\` provision (default both);
                                      \`--envs production\` is a production-only app: no staging Worker,
                                      resources, GitHub Environment or deploy (both tomls keep one shape)
-  --skip-email                       no Resend: skip email create/verify (magic links are logged); tokens skips the Resend prompt.
+  --skip-email                       no Resend: skip email create/verify (staging logs its magic links, production
+                                     never does: it then needs Google, Microsoft or OIDC); tokens skips the Resend prompt.
                                      Implied when the tomls set EMAIL_SENDER = "cloudflare" (email verify then checks the binding)
   --driver neon|postgres             database driver (D35): neon = Neon over HTTPS, no Hyperdrive (the
                                      DATABASE_URL Worker secret); postgres = Hyperdrive, any Postgres.
@@ -1610,13 +1614,20 @@ async function secretsPhase(env: EnvName, flags: Flags): Promise<void> {
 
 // ---- 10. all ------------------------------------------------------------------------------
 
-/** Where the first sign-in link turns up, for the close-out checklist. */
-function signInDelivery(env: EnvName, flags: Flags): string {
-  if (senderFor(env) === 'cloudflare')
-    return 'It arrives through Cloudflare Email Sending, from the domain onboarded in this account.'
-  if (!flags.skipEmail) return 'It arrives from the verified Resend domain.'
-  const config = env === 'staging' ? ' -c wrangler.staging.toml' : ''
-  return `Email is skipped: copy the link from \`pnpm web exec wrangler tail${config}\`.`
+/** What an environment's first sign-in rests on: its toml, and the provider credentials set here. */
+function signInSetup(env: EnvName, flags: Flags): SignInSetup {
+  const toml = fs.readFileSync(tomlFor(env), 'utf8')
+  const pair = (name: string) =>
+    Boolean(token(`${name}_CLIENT_ID`) && token(`${name}_CLIENT_SECRET`))
+  return {
+    env,
+    sender: readEmailSender(toml),
+    skipEmail: flags.skipEmail,
+    hasProvider:
+      pair('GOOGLE') ||
+      pair('MICROSOFT') ||
+      Boolean(readTomlString(toml, 'OIDC_ISSUER') && readTomlString(toml, 'OIDC_CLIENT_ID')),
+  }
 }
 
 function closeOut(flags: Flags, deployed: EnvName[]): void {
@@ -1627,7 +1638,7 @@ function closeOut(flags: Flags, deployed: EnvName[]): void {
   console.log(`
 == close-out checklist ==
 1. Sign in: open ${urls[deployed[0]]}/login and request a magic link for ${cache.adminEmails ?? 'your admin email'}.
-   ${signInDelivery(deployed[0], flags)}
+   ${signInDelivery(signInSetup(deployed[0], flags))}
    With SIGNUP_MODE=invite_only the first login lands on /pending — you are the global admin: create the
    first organisation at ${urls[deployed[0]]}/admin.
 2. OAuth (optional): add these redirect URIs to each provider, then \`pnpm provision secrets <env>\` with
@@ -1643,6 +1654,10 @@ ${!deployed.includes('production') ? `6. Production is provisioned and migrated 
 async function allPhase(flags: Flags): Promise<void> {
   requireTokens(flags, 'all')
   const envs = flags.envs
+  if (envs.some(env => lacksSignIn(signInSetup(env, flags))))
+    warn(
+      'nobody will be able to sign in to production: --skip-email sends no link, production never logs one, and no Google, Microsoft or OIDC sign-in is set up here (SETUP.md Part 2)'
+    )
   const deployed: EnvName[] =
     envs.length === 1 ? envs : flags.deploy === 'both' ? ['staging', 'production'] : ['staging']
   const steps: Array<[string, () => Promise<void>]> = [

@@ -23,9 +23,13 @@ if [ -e "$DIR" ] && [ -n "$(ls -A "$DIR" 2>/dev/null)" ]; then
   echo "install: $DIR exists and is not empty — pick another directory: bash -s -- <dir>" >&2; exit 3
 fi
 
-echo "Cloning Rocketflare into $DIR …"
-# The newest release, never `main` (which holds unreleased work): the release commit moves this tag.
-git clone --depth 1 --branch 1.0.0 "$REPO" "$DIR"
+# The newest release tag (X.Y.Z), never `main`, which holds unreleased work. Asked of the repository,
+# so no copy of this file has to change when the kit releases.
+VERSION="$(git ls-remote --tags --refs "$REPO" | sed -nE 's#.*refs/tags/([0-9]+\.[0-9]+\.[0-9]+)$#\1#p' \
+  | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)"
+[ -n "$VERSION" ] || { echo "install: no release found at $REPO" >&2; exit 1; }
+echo "Cloning Rocketflare $VERSION into $DIR …"
+git -c advice.detachedHead=false clone --depth 1 --branch "$VERSION" "$REPO" "$DIR"
 cd "$DIR"
 # Your history starts here (README / docs/ADAPTING.md §0). `packages/kit-tools/bin/detach.sh` records the kit
 # commit in `.rocketflare.json` and the first commit's message, then replaces the history with one
@@ -36,7 +40,8 @@ TOOLS=packages/kit-tools/bin
 BOOTSTRAP="$TOOLS/bootstrap.sh"
 bash "$TOOLS/detach.sh"
 
-if [ -r /dev/tty ]; then
+# Opened, not only tested: with no terminal (CI, a container) it is readable and cannot be opened.
+if (: </dev/tty) 2>/dev/null; then
   exec bash "$BOOTSTRAP" ${1+"$@"} </dev/tty
 fi
 bash "$BOOTSTRAP" --no-dev --yes ${1+"$@"} </dev/null

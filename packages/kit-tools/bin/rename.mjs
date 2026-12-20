@@ -411,7 +411,7 @@ function main(argv) {
       )
     }
     lines.push(
-      '    EMBEDDING_DIM (1024, packages/shared/src/ai/config.ts) is a column type in the same migrations —',
+      '    EMBEDDING_DIM (1024, packages/kit-contracts/src/ai/config.ts) is a column type in the same migrations —',
       '    change it now or never (docs/ADAPTING.md §3), not after data exists.'
     )
     report.push(lines.join('\n'))

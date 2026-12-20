@@ -8,8 +8,8 @@ paths:
   - apps/web/src/worker.ts
   - apps/web/src/kit.ts
   - apps/web/vite.config.ts
-  - packages/plugin-*/src/**
   - packages/shared/src/**
+  - packages/plugin-*/src/**
 ---
 
 # Worker startup

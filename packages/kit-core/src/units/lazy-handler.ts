@@ -1,9 +1,9 @@
 /**
  * A unit's handler whose module loads on its first call, so the handler's body, and everything
- * only it imports, leaves the Worker's startup graph (docs/plans/worker-startup.md §2.4,
- * "Behaviour"). It goes wherever a slot takes an async function: a `jobHandlers` value, an agent's
- * `run`, an event or email handler's `handle`, a scheduled task's `run` (or `perTenantTask`'s
- * function), a hook, `tools` / `agentTools` / `knowledgeSources`, `onJobDropped`.
+ * only it imports, leaves the Worker's startup graph (docs/CONCEPTS.md §10, "Worker startup"). It
+ * goes wherever a slot takes an async function: a `jobHandlers` value, an agent's `run`, an event or
+ * email handler's `handle`, a scheduled task's `run` (or `perTenantTask`'s function), a hook,
+ * `tools` / `agentTools` / `knowledgeSources`, `onJobDropped`.
  *
  * ```ts
  * jobHandlers: { [SYNC_JOB]: lazyHandler(() => import('./jobs/sync'), 'handleSync') },

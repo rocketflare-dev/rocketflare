@@ -8,7 +8,7 @@
 # a single checkout, and the literals `pnpm adapt` rewrites.
 #
 # `neon-proxy-dev` (profile `neon`, off by default) is the Neon HTTP/WebSocket proxy for running
-# the deployed `neon` driver locally (D35): `pnpm dev:db:up --neon` starts it on a per-checkout port
+# the deployed `neon` driver locally: `pnpm dev:db:up --neon` starts it on a per-checkout port
 # and writes NEON_LOCAL_PROXY; `--postgres` stops it. Our build on a mirror of a community image packaging Neon's open-source
 # proxy, PINNED BY DIGEST (rules/database.md). It creates a `neon_control_plane` schema.
 services:

@@ -42,7 +42,7 @@ and `release-check --unreleased` (CI) and `pnpm kit:release` diff this tree's le
 one released at the last tag (`git show <tag>:packages/kit-tools/ledger/…`; nothing else is stored). Within a
 major, a public row may be:
 
-- **added**: free, nothing to declare;
+- **added**: nothing to declare, but a patch release cannot ship it, nor a new deprecation;
 - **deprecated**: a `@deprecated` tag on the declaration or the member, opening with `Use X.`
   (the replacement) or `No replacement: …`. Nothing to declare: the diff finds it and the release
   lists it. Its age is the first released ledger that carries it, never a version in the text;
@@ -68,9 +68,7 @@ exports:
 
 `pnpm kit:ledger --diff` shows what the rule will see: per package, the rows added, removed,
 changed (with the refs that changed, resolved through their declarations, and how many rows name
-a changed type) and newly deprecated. **The baseline**: the rule starts with the first release
-that ships a ledger (1.0.0). Against a tag with no ledger (every 0.x release) `--diff` says so and
-nothing is enforced, so the fragments written before it carry no `exports` and need none.
+a changed type) and newly deprecated.
 
 ## `<!-- applies: … -->`: a step only some apps take
 

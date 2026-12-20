@@ -163,3 +163,37 @@ export function zoneCandidates(domain: string): string[] {
 
 export const emailFromFor = (appName: string, domain: string): string =>
   `${appName} <noreply@${domain}>`
+
+// ---- the first sign-in --------------------------------------------------------------------
+
+/** What decides whether a person can sign in to a deployed environment. */
+export interface SignInSetup {
+  env: 'staging' | 'production'
+  sender: 'resend' | 'cloudflare'
+  /** `--skip-email`: no Resend domain is set up. */
+  skipEmail: boolean
+  /** Google, Microsoft or an OIDC issuer is set up for this environment. */
+  hasProvider: boolean
+}
+
+/**
+ * Nobody could sign in: no email is sent, and production never logs the link
+ * (kit-core's `email/outbound.ts`), so it needs another way in.
+ */
+export function lacksSignIn(setup: SignInSetup): boolean {
+  return (
+    setup.env === 'production' && setup.sender === 'resend' && setup.skipEmail && !setup.hasProvider
+  )
+}
+
+/** How the first person signs in, for the close-out checklist. */
+export function signInDelivery(setup: SignInSetup): string {
+  if (setup.sender === 'cloudflare')
+    return 'It arrives through Cloudflare Email Sending, from the domain onboarded in this account.'
+  if (!setup.skipEmail) return 'It arrives from the verified Resend domain.'
+  if (setup.env === 'staging')
+    return 'Email is skipped: copy the link from `pnpm web exec wrangler tail -c wrangler.staging.toml`.'
+  return setup.hasProvider
+    ? 'Email is skipped and production never logs the link: sign in with Google, Microsoft or your OIDC issuer instead.'
+    : 'Email is skipped and production never logs the link, so NOBODY CAN SIGN IN yet: set up an email sender, or Google, Microsoft or OIDC sign-in (SETUP.md Part 2), then run `pnpm provision secrets production`.'
+}

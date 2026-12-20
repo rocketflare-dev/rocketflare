@@ -135,13 +135,25 @@ describe('release-site-nudge.mjs, end to end', () => {
     expect(app.run('git commit -m "Release 1.1.0"')).toBe('')
   })
 
-  it('fires in a plugins monorepo', () => {
+  it.each([
+    ['a package plugin', { 'plugin.json': '{"id":"demo"}' }, 'package.json'],
+    ['a tree plugin', {}, 'rocketflare-plugin.json'],
+  ])('names the plugin a plugins monorepo releases: %s', (_, extra, versionFile) => {
     const r = repo('3.2.0', null)
-    mkdirSync(path.join(r.dir, 'plugins/demo'), { recursive: true })
-    writeFileSync(path.join(r.dir, 'plugins/demo/rocketflare-plugin.json'), '{"id":"demo"}')
-    r.bump('3.3.0')
-    const out = JSON.parse(r.run('git commit -m "Release 3.3.0"'))
-    expect(out.hookSpecificOutput.additionalContext).toContain('rocketflare-plugins')
+    const plugin = path.join(r.dir, 'plugins/demo')
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: r.dir, stdio: 'pipe' })
+    mkdirSync(plugin, { recursive: true })
+    for (const [file, text] of Object.entries(extra)) writeFileSync(path.join(plugin, file), text)
+    writeFileSync(path.join(plugin, versionFile), '{"id":"demo","version":"1.0.0"}')
+    git('add', '-A')
+    git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm', 'demo')
+    expect(r.run('git commit -m "no release"')).toBe('')
+
+    writeFileSync(path.join(plugin, versionFile), '{"id":"demo","version":"1.1.0"}')
+    git('add', '-A')
+
+    const out = JSON.parse(r.run('git commit -m "Release demo 1.1.0"'))
+    expect(out.hookSpecificOutput.additionalContext).toContain('demo-v1.1.0')
     expect(out.hookSpecificOutput.additionalContext).toContain('src/data/plugins.ts')
   })
 })

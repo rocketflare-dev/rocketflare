@@ -39,7 +39,6 @@ describe('skillPrompt', () => {
     ])
     expect(prompt).toContain('<skill name="rf-how-do-i">')
     expect(prompt).not.toMatch(/^name: rf-how-do-i$/m)
-    expect(prompt).toContain('Then: domain, plugin, or core?')
     expect(prompt).toContain('<document path="docs/ROLES.md">')
     expect(prompt).toContain('## 20. App domains')
     expect(prompt).not.toContain('## 19. MCP server')

@@ -1,6 +1,6 @@
 name: Deploy
 
-# "The release dance" (docs/DEPLOY.md):
+# "The release dance" (SETUP.md 3.7):
 #
 #   1. Push a version tag  X.Y.Z          →  job `staging`     apps/web/wrangler.staging.toml
 #      (git tag 0.1.1 && git push origin 0.1.1)

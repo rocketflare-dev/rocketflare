@@ -1,4 +1,4 @@
-/** The error report (`.claude/rules/kit/cli.md`, "Errors"): stderr line, stdout envelope. */
+/** The error report (`.claude/rules/kit/cli.md`, "Commands"): stderr line, stdout envelope. */
 import { stripVTControlCharacters } from 'node:util'
 import { describe, expect, it } from 'vitest'
 import { CliApiError } from '../../src/api'

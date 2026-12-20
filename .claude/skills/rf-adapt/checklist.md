@@ -1,228 +1,114 @@
-# Adapt — the rows that need a person
+# Adapt: the rows that need a person
 
-`packages/kit-tools/bin/rename.mjs` prints these as "Careful rows (a)–(f)" and fixes what is mechanical. Walk
-them in order after the rename has run, then (g) — which the script does not print — when this app
-has a plugin installed. Paths are repository-relative; `<slug>` / `<snake>` /
-`<UPPER>` are the names the script printed on its first line (`my-app` / `my_app` / `MY_APP`).
+Walk them in order after the rename has run. `<slug>`, `<snake>` and `<UPPER>` are the names it printed
+(`my-app`, `my_app`, `MY_APP`).
 
----
+Contents: [(a) runtime names](#a-the-runtime-names-done-by-the-script) ·
+[(b) the database](#b-the-rls-role-and-the-database-a-decision) ·
+[(c) Docker](#c-docker-names-done-by-the-script) · [(d) staging](#d-staging-keeps-its--staging-suffix) ·
+[(e) colour](#e-brand-colour-the-persons-choice) · [(f) logo](#f-logo-and-the-sign-in-panel) ·
+[(g) plugins](#g-installed-plugins) · [(h) licence](#h-licence-whose-app-this-is)
 
-## (a) The runtime names — done by the script
+## (a) The runtime names: done by the script
 
-**What to check.** The app's runtime names come from two places. `slug` in `apps/web/src/brand.ts`
-is the server's `APP_SLUG`: the jobs queue it consumes is `<slug>-jobs` and the API keys it issues
-start `<snake>_` (the stored handle is that prefix and 8 more). The CLI's names are the `NAMES`
-literal in `apps/cli/src/cli.ts`: `bin` `<slug>` (also the `package.json` `bin` key), `envPrefix`
-`<UPPER>`, `configDir` `.<slug>`, `apiKeyPrefix` `<snake>_` (a key shows that prefix and 4 more).
-
-**How to check.**
-```
+```bash
 grep -n "slug:" apps/web/src/brand.ts
 grep -n "bin:\|envPrefix:\|configDir:\|apiKeyPrefix:" apps/cli/src/cli.ts
-pnpm web test:config packages/kit-testkit/checks/config/runtime-names.test.ts
+pnpm test config packages/kit-testkit/checks/config/runtime-names.test.ts
 ```
-Expect the values above and a green test (it also checks both tomls' queue names against the slug).
 
-**What to change.** Nothing if the values match. If the script warned about a CLI name, set it by
-hand to the value it printed. Existing keys keep working: a key is verified by its hash, never by
-its prefix.
+Expect `<slug>`; `bin` `<slug>`, `envPrefix` `<UPPER>`, `configDir` `.<slug>`, `apiKeyPrefix` `<snake>_`; a
+green test. If the script warned about a CLI name, set it by hand to the value it printed.
 
-## (b) The RLS role and the database — a decision, not a find/replace
+## (b) The RLS role and the database: a decision
 
-**What to check.** The RLS role keeps the kit's name in every app: `rocketflare_app`, in every
-policy of `apps/web/migrations/*.sql` and in `APP_ROLE` (`packages/kit-core/src/db/internal/rls.ts`,
-a kit package the rename never touches). The dev database's volume moves to the app's name, so
-the database after the rename is a new, empty one. `EMBEDDING_DIM` (`packages/kit-contracts/src/ai/config.ts`,
-1024) is a column type in the same migrations — a different embedding model with another width
-must be chosen now, not after data exists (`docs/ADAPTING.md` §3).
+- **The role stays `rocketflare_app` in every app**: never rename it.
+- **The database is a new, empty one.** Run `pnpm dev:db:up && pnpm db:migrate`, and check that
+  `DATABASE_URL` in `apps/web/.dev.vars` names `<snake>_dev` on the port it chose, without printing the
+  password. An old volume left behind: `docker volume rm <project>_rocketflare-dev-data`, on their yes.
+- **Choose the embedding dimension now** if they will not use the default model (`EMBEDDING_DIM`,
+  `docs/ADAPTING.md` §3): after data exists, changing it is a migration and a re-index.
 
-**How to check.**
-```
-pnpm dev:db:status
-grep -n "APP_ROLE" packages/kit-core/src/db/internal/rls.ts
-grep -c "rocketflare_app" apps/web/migrations/0000_*.sql
-```
-Expect: `APP_ROLE = 'rocketflare_app'`; a non-zero count. `pnpm dev:db:status` names this
-checkout's container and volume (each carries a per-checkout suffix).
+## (c) Docker names: done by the script
 
-**What to change.** If this checkout had a dev database before the rename, `pnpm dev:db:down`
-stops it; the old volume (`<project>_rocketflare-dev-data`) stays until `docker volume rm` removes
-it. Then `pnpm dev:db:up && pnpm db:migrate` builds a fresh database. Also `apps/web/.dev.vars`:
-the script renames its `DATABASE_URL` when the file exists; confirm it reads
-`postgresql://<snake>:<snake>_pass@localhost:<port>/<snake>_dev`, on the port `pnpm dev:db:up`
-chose. Decide the
-embedding dimension now if you will not use the default `@cf/baai/bge-m3`.
-
-## (c) Docker names — done by the script, confirm once
-
-**What to check.** `container_name` and the volume in `apps/web/docker-compose.dev.yml` and
-`docker-compose.test.yml` take the app's name. Two checkouts never collide on the dev database:
-`pnpm dev:db:up` gives each its own compose project, container suffix and port. The dev
-Postgres owner is `<snake>` (never `<slug>` — `db-roles.ts` refuses a hyphenated identifier), the
-databases `<snake>_dev` / `<snake>_test`.
-
-**How to check.**
-```
+```bash
 grep -n "^name:\|container_name\|POSTGRES_\|-dev-data\|pg_isready" apps/web/docker-compose.dev.yml apps/web/docker-compose.test.yml
 ```
-Expect `<slug>-dev-postgres`, `<slug>-test-postgres`, `<slug>-dev-data`, `name: <slug>-test` (the test
-file's Compose project), `POSTGRES_USER: <snake>` (dev; the test owner stays `test`),
-`POSTGRES_DB: <snake>_dev` / `<snake>_test`, and `pg_isready -U <snake> -d <snake>_dev`.
 
-**What to change.** Nothing, normally. If you want a different owner or password, change the
-compose file, `apps/web/.dev.vars.example`, `.dev.vars` and `.env.test` together.
+Expect `<slug>` in the container, volume and project names, `POSTGRES_USER: <snake>` (the test owner stays
+`test`), `<snake>_dev` and `<snake>_test`. To use another owner or password, change the compose file,
+`apps/web/.dev.vars.example`, `.dev.vars` and `.env.test` together; the owner takes no hyphen.
 
-## (d) Staging keeps its `-staging` suffix — the parity test proves it
+## (d) Staging keeps its `-staging` suffix
 
-**What to check.** Workflow, queue and R2 names are unique per Cloudflare account. Staging must
-be `<slug>-staging`, `<slug>-jobs-staging`, `<slug>-agent-run-staging`, `<slug>-files-staging` in
-`apps/web/wrangler.staging.toml`; production the same names without the suffix in
-`apps/web/wrangler.toml`. The queue names must start `<slug>-jobs` — the consumer matches the queue
-by that prefix, built from `APP_SLUG` (`src/brand.ts` `slug`).
-
-**How to check.**
+```bash
+grep -n "^name = \|queue = \|bucket_name = " apps/web/wrangler.toml apps/web/wrangler.staging.toml
+pnpm test config
 ```
-grep -n "^name = \|queue = \|bucket_name = \|^name = \"" apps/web/wrangler.toml apps/web/wrangler.staging.toml
-grep -n "slug:" apps/web/src/brand.ts
-pnpm web test:config
+
+Expect `<slug>`, `<slug>-jobs`, `<slug>-agent-run`, `<slug>-files`, and the same with `-staging` in the staging
+file. The queue must start `<slug>-jobs`. A failing parity test names the key that drifted.
+
+## (e) Brand colour: the person's choice
+
+**With a signed-off `docs/design/brand.css`**, apply it instead of asking (and leave `--colour` off the
+rename):
+
+```bash
+pnpm design:docs --apply-brand
+pnpm test ui
 ```
-Expect the names above and a green `packages/kit-testkit/checks/config/wrangler-parity.test.ts`.
 
-**What to change.** Nothing unless the test fails; it names the key that drifted. Cloudflare
-resources are created later (`SETUP.md` Part 3), with these names.
+A new font also needs its `@fontsource-variable/*` package in `apps/web/package.json` and an import in
+`apps/web/src/ui/main.tsx`. Show `git diff --stat` and the swatches in `docs/design/06-brand.md`.
 
-## (e) Brand colour — the user's choice
+**Without one**, ask for their colour. A hue is enough: write `@theme { --brand-hue: <n>; }` in
+`docs/design/brand.css` and run the same commands. `pnpm design:docs --contrast` names a pair below its floor,
+which is a warning in an app.
 
-**What to check.** The palette is `oklch()` on one hue (the kit's default, ember, is 35) in
-`apps/web/src/shared/theme-tokens.css` and the two `[data-theme]` blocks of
-`apps/web/src/ui/theme.css`. With `--colour <#hex|hue>`, the script turned every one of those
-literals to the colour's hue, keeping each lightness and chroma (which is what keeps contrast),
-and set `<meta name="theme-color">` in `apps/web/src/ui/index.html` to the new light primary. The
-flare (the logo's gold, in the sign-in drawing) and the state colours keep their own hue. It takes
-only the HUE: an exact primary of the user's own lightness is a brand.css job. Without `--colour`,
-the kit's ember (a warm rust at low chroma) is still there. The header comment block of `theme.css`
-("REBRANDING — change these and nothing else") lists every knob.
+## (f) Logo and the sign-in panel
 
-**How to check.**
-```
-grep -n "color-primary\|rail-surface\|series-1\|flare" apps/web/src/shared/theme-tokens.css apps/web/src/ui/theme.css
-pnpm web test:ui
-```
-Expect the new hue as each literal's third number (the flare unchanged), and
-`packages/kit-testkit/checks/config/contrast.test.ts` green (WCAG AA: text 4.5:1, controls, focus ring and chart series 3:1).
+Settings, not code: `[vars]` in **both** wrangler tomls (`apps/web/.dev.vars` locally), changeable at any time,
+so an unsettled mark never holds up the rename.
 
-**From the design.** If `docs/design/brand.css` exists (the `rf-design` style step, signed off),
-apply it instead of asking: `pnpm design:docs --apply-brand` writes each property into whichever of
-`theme-tokens.css` and `theme.css` defines it (a `--brand-hue` turns the whole palette first), plus
-`<meta name="theme-color">`. A brand.css that names a new font also needs its
-`@fontsource-variable/*` package added to `apps/web/package.json` and imported in
-`apps/web/src/ui/main.tsx`. Then run `pnpm web test:ui`. Show the user `git diff --stat` and the
-swatches from `docs/design/06-brand.md`. Skip `--colour` on the rename in that case, because the
-brand already sets the hue.
-
-**What to change.** Ask the user for their colour. The simplest answer is a hue: the rename has
-already run, so write `@theme { --brand-hue: <n>; }` in `docs/design/brand.css` and run
-`pnpm design:docs --apply-brand`. Re-run `pnpm web test:ui` after
-every change; a failing contrast test names the token and the ratio.
-
-## (f) Logo and the sign-in panel — report only
-
-These are settings, not code: `[vars]` in `apps/web/wrangler.toml` and `wrangler.staging.toml`
-(`.dev.vars` locally). They can change after the rename, per deployment, without a rebuild, so an
-unsettled name or mark is no reason to postpone the rename.
-
-**What to check.** The app still shows the kit's rocket until `APP_LOGO_URL` and `APP_FAVICON_URL`
-are set. The script never sets them.
-
-Beside them, the sign-in page's right-hand panel:
-- **the image:** `LOGIN_PANEL_ART` — `rocket` is `apps/web/src/ui/brand/LoginArt.tsx` (the app's
-  own file, like the mark beside it, `BrandMark.tsx`), the kit's rocket as tonal linework. It takes its colours from the rail and flare tokens, so it
-  already wears the new hue, but it is still the kit's picture; `type` shows the name and tagline;
-  `none` drops the panel and centres the form;
-- **the tagline:** `APP_TAGLINE`. The rename set it in both tomls from
-  `docs/design/design.json` `app.tagline` when the design has one (the report says which);
-  otherwise it is still the kit's neutral line. The rename also wrote `apps/web/src/brand.ts`
-  (the name and tagline the UI shows before the deployment's answer arrives, and the dev
-  accounts' domain, `admin@<--domain>`): check it reads as the app.
-
-**How to check.**
-```
+```bash
 grep -n "APP_TAGLINE\|LOGIN_PANEL_ART\|APP_LOGO_URL\|APP_FAVICON_URL" apps/web/wrangler.toml apps/web/wrangler.staging.toml
-curl -s http://localhost:3000/api/health
 ```
-Open http://localhost:3000 once the app runs: the mark in the header and the browser tab, then sign
-out to see the sign-in panel.
 
-**What to change.** For the logo, put the user's files under `apps/web/src/ui/public/` (for
-example `brand/logo.svg` and `brand/favicon.svg`) and set `APP_LOGO_URL = "/brand/logo.svg"` and
-`APP_FAVICON_URL = "/brand/favicon.svg"` in both tomls, or point them at an `https://` URL. The
-logo is shown as one image in both themes, so it must read on a light and a dark ground. For the
-panel, do what `docs/design/06-brand.md` recorded, or ask: keep the rocket in their colours,
-replace the SVG in `apps/web/src/ui/brand/LoginArt.tsx` with imagery they own (colours from
-`currentColor` and the `.login-art*` rules at the end of `apps/web/src/ui/index.css`, so it follows
-the theme), set `LOGIN_PANEL_ART = "type"` for the name
-and tagline alone, or `LOGIN_PANEL_ART = "none"` for no panel — the choice for an app with no
-artwork of its own. Write `APP_TAGLINE` in their words if the rename did not. Locally the same
-names go in `apps/web/.dev.vars`.
+- **Logo**: their files under `apps/web/src/ui/public/` (`brand/logo.svg`, `brand/favicon.svg`), then
+  `APP_LOGO_URL = "/brand/logo.svg"` and `APP_FAVICON_URL = "/brand/favicon.svg"`; or an `https://` URL. It must
+  read on a light and a dark ground. Until it is set, the app shows the kit's rocket.
+- **The panel** (`LOGIN_PANEL_ART`): as `docs/design/06-brand.md` records, or ask. `rocket` keeps the drawing in
+  `apps/web/src/ui/brand/LoginArt.tsx`, which they may replace with imagery they own; `type` shows the name and
+  tagline; `none` drops the panel.
+- **The tagline** (`APP_TAGLINE`), in their words. Check `apps/web/src/brand.ts` too: the name, the tagline and
+  the dev accounts' domain.
 
-## (g) Installed plugins — translated on the way in, and again on the way forward
+## (g) Installed plugins
 
-**What to check.** A plugin has two parts. Its package, `packages/plugin-<id>/`, is installed
-byte for byte and never translated: the rename skips it, and the app's imports of it keep
-`@rocketflare/plugin-<id>`. Its scaffold (the host files under `apps/web/src/plugins/<id>/`,
-`packages/shared/src/plugins/<id>/`, `apps/cli/src/plugins/<id>/`) is the app's, so the rename
-translates it like core code; the dry-run table shows those files as ordinary rows. `pnpm plugin
-add` and `pnpm plugin upgrade` translate a later install's scaffold the same way, from
-`.rocketflare.json`'s `app` block. `@rocketflare/kit-*`, `@rocketflare/plugin-*`,
-`@rocketflare/shared` and the RLS role `rocketflare_app` keep the kit's names in every app.
-
-**How to check.**
-```
+```bash
 pnpm plugin list
 grep -rn "@rocketflare/\|rocketflare_" apps/web/src/plugins packages/shared/src/plugins apps/cli/src/plugins 2>/dev/null | grep -v "@rocketflare/kit-\|@rocketflare/plugin-\|@rocketflare/shared\|rocketflare_app" | head
 pnpm plugin check
 ```
-Expect: `No plugins installed.` (then there is nothing to do here), or one line per plugin and an
-**empty** grep, and `✔ n plugin(s) check out`.
 
-**What to change.** Nothing, normally. Never edit a file under `packages/plugin-*`: its bytes are
-the plugin release's. A surviving `@rocketflare/web` or app-name token in a scaffold file means the
-rename could not see that file: fix it by hand, then `pnpm typecheck`. Never edit the six barrels
-(`apps/web/src/plugins/{server,ui,schema,worker-exports}.ts`,
-`packages/shared/src/plugins/index.ts`, `apps/cli/src/plugins/index.ts`) to make something pass — `pnpm plugin` writes those lines, and
-`check` comparing them to the tree is what proves the install is real. `check` does not verify a
-plugin's migration: after (b)'s fresh database, run `pnpm db:generate` and `pnpm db:migrate`, and
-look at what it generated.
+Expect an empty grep and a clean check. Fix a name left in a scaffold file by hand, then `pnpm typecheck`. Never
+edit `packages/plugin-*` or a barrel for this. After (b)'s new database, run `pnpm db:generate` (it should find
+nothing to generate) and `pnpm db:migrate`.
 
-## (h) Licence — whose app this is
+## (h) Licence: whose app this is
 
-**What to check.** The root `LICENSE` is still the kit's MIT notice, and every `package.json` says
-`"license": "MIT"`. Left alone, the app's own code reads as MIT-licensed, with copyright in the kit
-author's name. `LICENSES/kit-MIT.txt` holds the kit's notice, which the MIT licence requires the
-app to keep.
-
-**How to check.**
-```
+```bash
 head -3 LICENSE; grep -n '"license"' package.json apps/*/package.json packages/shared/package.json
-cat docs/design/design.json 2>/dev/null | grep -A2 '"owner"'
 ```
 
-**What to change.** Take the owner and licence from `design.json` `owner`, or ask: "Who owns this
-app, by legal name, and may anyone else use its code?" Recommend all rights reserved.
-- **All rights reserved:** write `LICENSE` as
-  `Copyright (c) <year> <legal name>. All rights reserved.`, then a blank line, then
-  `This app includes the Rocketflare starter kit, used under the MIT licence. Its notice is in
-  LICENSES/kit-MIT.txt.`. Set `"license"` to `"UNLICENSED"` (npm's word for "not licensed to
-  others") in the root, `apps/*` and `packages/shared` `package.json` files. Leave the
-  `packages/kit-*` ones as they are: they are the kit's, and an edit there is one more file
-  `pnpm kit:verify` lists and every upgrade has to merge.
-- **An open licence:** write that licence's text with their name, add the same sentence about the
-  kit, and set `"license"` to its SPDX id.
+Left alone, the app reads as MIT-licensed in the kit author's name. Take the answer from `design.json` `owner`,
+or ask: "Who owns this app, by legal name, and may anyone else use its code?" Recommend all rights reserved.
 
-Never edit or delete `LICENSES/kit-MIT.txt`. `kit:upgrade` never replaces a file the app changed
-or added, so both stay as written.
+- **All rights reserved**: `LICENSE` is `Copyright (c) <year> <legal name>. All rights reserved.`, a blank line,
+  then `This app includes the Rocketflare starter kit, used under the MIT licence. Its notice is in
+  LICENSES/kit-MIT.txt.` Set `"license": "UNLICENSED"` in the root, `apps/*` and `packages/shared`
+  `package.json`, never in `packages/kit-*`.
+- **An open licence**: its text with their name, the same sentence about the kit, and its SPDX id.
 
----
-
-When all of them (seven, or eight with a plugin installed) are done: `pnpm gate`, commit, then update `docs/ADAPTING.md` §1 (or delete the table) so the next reader
-knows the rename happened.
+**Never edit or delete `LICENSES/kit-MIT.txt`**: the kit's licence requires the app to keep it.

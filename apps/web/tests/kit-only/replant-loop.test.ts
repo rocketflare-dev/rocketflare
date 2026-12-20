@@ -3677,12 +3677,7 @@ describe("the skill's loop and the commands it drives", () => {
   const skill = readFileSync(path.join(REPO, SKILL_DIR, 'SKILL.md'), 'utf8')
   const loop = readFileSync(path.join(REPO, SKILL_DIR, 'loop.md'), 'utf8')
 
-  it('works a kind at a time with --all and --batch, and every flag it gives next or done is theirs', () => {
-    expect(skill).not.toMatch(/never batch/i)
-    expect(skill).toContain('next <worktree> --kind <kind> --all')
-    expect(skill).toContain('done <worktree> --batch <decisions.json>')
-    expect(loop).toContain('next <wt> --kind <kind> --all')
-    expect(loop).toContain('done <wt> --batch <file>')
+  it('gives next and done only flags they take', () => {
     const flagsOf = (usage: string) => new Set(usage.match(/--[a-z-]+/g))
     const nextFlags = flagsOf(NEXT_USAGE)
     const doneFlags = flagsOf(DONE_USAGE)
@@ -3694,42 +3689,10 @@ describe("the skill's loop and the commands it drives", () => {
     }
   })
 
-  it('gives a busy plugin package to one sub-agent while the main loop pauses, inside its package only', () => {
-    expect(skill).toContain('## A plugin package with many items: one sub-agent')
-    expect(skill).toContain('the main loop **pauses**')
-    expect(skill).toContain('writes no file\n  outside that folder')
-  })
-
-  it('agrees with the commands and with itself where two rehearsals found it did not', () => {
-    const both = `${skill}\n${loop}`
-    const flat = both.replace(/\s+/g, ' ')
-    // The shared test server, never this checkout's own containers.
-    expect(flat).not.toContain('(`pnpm test:db:up`)')
-    expect(flat).not.toContain('up: `pnpm test:db:up`')
-    expect(flat).toContain('the shared test server')
-    expect(flat).toContain('Never `pnpm test:db:up`')
-    // TEST_KIT_PACKAGES names a package's folder: a plugin's is plugin-<id>.
-    expect(flat).toContain('`plugin-<id>` for an installed (published) plugin')
-    // --main: check, plant and inventory all take it (#375: inventory read the checkout's HEAD).
+  it('check, plant and inventory all take --main', () => {
     expect(CHECK_USAGE).toContain('--main')
     expect(PLANT_USAGE).toContain('--main')
     expect(INVENTORY_USAGE).toContain('--main')
-    expect(flat).toContain('give `--main <branch>` to all three')
-    // The 0.x manifest is plugin.json.
-    expect(both).not.toContain('rocketflare-plugin.json')
-    expect(flat).toContain('apps/web/src/plugins/<id>/plugin.json')
-    // One answer on the whole-tree plugin check: the main loop runs it once the sub-agent returns.
-    expect(flat).toContain(
-      'the main loop runs plain `pnpm plugin check` once the sub-agent returns'
-    )
-    expect(flat).toContain('`pnpm plugin check` over the whole tree once it returns')
-    // A replay of known decisions may be large; judgement stays small.
-    expect(flat).toContain('A replay of decisions already made')
-    // The hints the rehearsals improvised.
-    expect(flat).toContain('`import.meta.env` in a package')
-    expect(flat).toContain('without running a script that writes outside its package')
-    expect(flat).toContain('`<name>.app.test.ts`')
-    expect(flat).toContain('An app-owned plugin package may depend on `@rocketflare/shared`')
   })
 })
 

@@ -1,26 +1,32 @@
-# rf-evals reference
+# rf-evals: reference
+
+Contents: [Commands](#commands) · [`EvalCase`](#evalcase) · [Judges](#judges) · [Targets](#targets) ·
+[Run file](#run-file)
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `pnpm eval [suite…]` | Run the suites under `apps/evals/suites/` whose path contains the filter (all by default). Writes `apps/evals/.evals/runs/<ts>-<sha>.json`, prints the score/cost/latency table |
-| `--case id,id` | Only these case ids (`EVAL_CASE`) |
-| `--model <id>` | Pin the TARGET's model: an `agent_models` row per prompt key on each case's tenant |
-| `--judge-model <id>` | Pin the JUDGE's model (`evals-judge` on the judge's tenant) |
-| `--provider anthropic\|fireworks\|openai\|gemini` | The target's provider: `anthropic` = the platform key (default); the others write an encrypted `ai_configs` row (Fireworks = the kit's `fireworks` preset, OpenAI = the `openai` provider, Gemini = `openai_compatible`) from `FIREWORKS_API_KEY` / `OPENAI_API_KEY` / `GEMINI_API_KEY` in `.dev.vars` |
+| `pnpm eval [suite…]` | Run the suites under `apps/evals/suites/` whose path contains the filter (all by default). Writes `apps/evals/.evals/runs/<ts>-<sha>.json` |
+| `--case id,id` | Only these case ids |
+| `--model <id>` | The TARGET's model |
+| `--judge-model <id>` | The JUDGE's model |
+| `--provider anthropic\|fireworks\|openai\|gemini` | The target's provider (`anthropic` by default), with `FIREWORKS_API_KEY`, `OPENAI_API_KEY` or `GEMINI_API_KEY` in `.dev.vars` |
 | `--judge-provider …` | The same for the judge |
-| `--rerank none\|fireworks` | Knowledge search's reranker (`EVAL_RERANK`): `none` (default) searches with `rerank: false`; `fireworks` writes a tenant `rerank` row (`fireworks/qwen3-reranker-8b`, `FIREWORKS_API_KEY`) and the summary prints the median rerank latency |
+| `--rerank none\|fireworks\|workers-ai` | Knowledge search's reranker (default `none`) |
+| `--context` | Situate each passage with the target model before it is indexed |
 | `--compare [baseline\|<run.json>]` | Diff against the committed baselines (default) or another run; exit 1 on a regression |
 | `--threshold 0.1` | The per-judge drop that counts as a regression |
-| `--concurrency 2` | Suite files run at once (`EVAL_CONCURRENCY`) — provider rate limits are the ceiling |
+| `--concurrency 2` | Suite files run at once; provider rate limits are the ceiling |
 | `pnpm eval:baseline [suite…] [--from <run.json>]` | Write `apps/evals/baselines/<suite>.json` from the latest (or named) run |
-| `pnpm eval:view [a.json [b.json]] [--compare …]` | Print the score diff (two runs, or the latest vs the one before / the baselines), then serve the vitest-evals report UI over the runs |
-| `pnpm --filter @rocketflare/evals test` | The eval kit's own unit tests (no model, no DB) — in the gate |
+| `pnpm eval:view [a.json [b.json]] [--compare …]` | Print the score diff, then serve the report UI |
+| `pnpm --filter @rocketflare/evals test` | The datasets parse (no model, no database) |
 | `pnpm cli feedback list [--rating up\|down] [--target message\|agent_run] [--json]` | The thumbs queue (admin+) |
 | `pnpm cli evals promote <id> --dataset <name> [--run] [--id <caseId>] [--dir <path>] [--yes]` | Append a draft case from a real message or run (admin+). Refuses to write tenant data unconfirmed |
 
-## `EvalCase` (`packages/kit-contracts/src/ai/evals.ts`)
+## `EvalCase`
+
+The schema is `packages/kit-contracts/src/ai/evals.ts`.
 
 ```jsonc
 {
@@ -44,20 +50,19 @@
 
 `"tools": [], "toolsMatch": "strict"` means "call no tool at all" (the greeting case).
 
-## Judges (`packages/kit-evals/src/judges.ts`)
+## Judges
 
-A judge is attached to a case only when the case declares something for it (`appliesTo`), because
-vitest-evals averages a `null` score as 0. A case passes when the mean of its judges reaches the
-suite threshold (0.7 by default).
+In `packages/kit-evals/src/judges.ts`. A judge applies to a case only when the case declares something for it. A
+case passes when the mean of its judges reaches the suite's threshold (0.7 by default).
 
 | Judge | Kind | Reads | Score |
 |---|---|---|---|
 | `ContainsJudge()` | deterministic | `expected.contains` | fraction of substrings present |
 | `MatchesJudge(regex)` | deterministic | the output | 1 / 0 |
 | `SchemaJudge(zodSchema)` | deterministic | the output | 1 / 0, with the first issues |
-| `TrajectoryJudge(mode)` | deterministic | `expected.tools`, `toolsMatch` | 1 / 0 — agentevals semantics: `strict` same order · `unordered` same multiset · `subset` nothing outside · `superset` at least these |
+| `TrajectoryJudge(mode)` | deterministic | `expected.tools`, `toolsMatch` | 1 / 0: `strict` same order · `unordered` same multiset · `subset` nothing outside · `superset` at least these |
 | `BudgetJudge({ maxMs, maxTokens, maxCostUsd })` | deterministic | usage, timing | 1 / 0 (unknown cost never fails) |
-| `DecisionJudge()` | deterministic | `expected.decisions` + the run's `agent_run_decisions` (`artifacts.decisions`) | fraction of expected answers given; the Brier score (calibration — 0 is certain-and-right) is in the rationale. A question never asked counts as wrong. No model call |
+| `DecisionJudge()` | deterministic | `expected.decisions` + the run's `agent_run_decisions` (`artifacts.decisions`) | fraction of expected answers given; a question never asked is wrong. The calibration (Brier, 0 is best) is in the rationale |
 | `PlacementJudge()` | deterministic | `expected.output` (one of `PLACEMENTS`) + the answer's last `Placement: <id>` line | 1 / 0; no line or an unknown id → 0. For skill suites (`skillHarness`) |
 | `RubricJudge()` | LLM | `expected.rubric` + the material retrieved (else the case context) | pass 1 · partial 0.5 · fail 0 |
 | `FaithfulnessJudge()` | LLM | what retrieval RETURNED (`artifacts.retrieved`) | supported / (supported + unsupported); nothing retrieved → 0 |
@@ -71,26 +76,23 @@ The fact scorers for corpus answer keys — `factExtractionScore` (precision and
 `conflictDetectionScore` (planted conflicts caught, flags that are false alarms) — are plain
 functions in `packages/kit-evals/src/scoring.ts`.
 
-LLM judges run through `judgeHarness`, which calls the kit's resolver on the `evals-judge` prompt
-key (so Settings → agent models, or `--judge-model`, picks the model). Every call is an `ai_usage`
-row under feature `evals.judge` and a trace `invoke_agent evals-judge` with `rocketflare.eval=true`.
-The scorers are plain functions in `packages/kit-evals/src/scoring.ts`. An app's own judge is
-`{ name, assess(ctx), appliesTo? }`, where `ctx.input` is the case, `ctx.output` the answer,
-`ctx.toolCalls` the calls and `ctx.run` the whole transcript.
+LLM judges use the `evals-judge` prompt key, so Settings → agent models or `--judge-model` picks the model. An app's
+own judge is `{ name, assess(ctx), appliesTo? }`: `ctx.input` is the case, `ctx.output` the answer, `ctx.toolCalls`
+the calls, `ctx.run` the transcript.
 
-## Targets (`packages/kit-evals/src/`)
+## Targets
 
-| | How it runs | Transcript |
+In `packages/kit-evals/src/`.
+
+| Target | How it runs | What the judges can read |
 |---|---|---|
-| `chatHarness({ corpus?, prepare?, seed?, inspect?, evidence? })` | `POST /api/chat/conversations` → seed `messages` → `POST …/messages` in-process (the real route, `prepareChatTurn` included). `seed(world, case)` writes the tenant's rows before the turn; `inspect(world, seeded)` reads them back after | answer text, tool calls from AG-UI, `retrieved` from `search_knowledge` results (plus the results of tools named `evidence…`, kept whole in `artifacts.evidence`), `artifacts.inspected`, usage from `ai_usage` |
-| `agentHarness(key, agents, { prepare?, observe? })` | `enqueueRun` → `claimStep` → `executeRun` (retried up to `EXECUTE_RETRIES`) → `finishStep` inline, no Workflow binding. `prepare(world, case)` seeds the tenant and answers the input (default `case.input`) | output, `tool.start`/`tool.end` events, `retrieved` (600-char passage previews), run status, `artifacts.observed` from `observe(world, case, input)` (a run whose verdict is a row) |
+| `chatHarness({ corpus?, prepare?, seed?, inspect?, evidence? })` | the real chat route, in-process. `seed(world, case)` writes rows before the turn; `inspect(world, seeded)` reads them back | the answer, tool calls, `retrieved`, `artifacts.evidence` (tools named in `evidence`), `artifacts.inspected`, usage |
+| `agentHarness(key, agents, { prepare?, observe? })` | the real runtime, inline. `prepare(world, case)` seeds the tenant and answers the input (default `case.input`) | the output, tool events, `retrieved`, the run's status, `artifacts.observed` from `observe(world, case, input)` |
+| `retrievalHarness(corpus)` | knowledge search as the corpus tenant's owner, 20 hits | the ranked hits |
+| `skillHarness({ skill, task, docs? })` | one model call with a skill's text (and `docs`) as the system prompt | the answer, usage |
 
-| `retrievalHarness(corpus)` | `searchKnowledgeChunks` as the corpus tenant's owner, `limit` 20 | the ranked hits (corpus doc id, text, dense and lexical rank) |
-
-With `corpus`, a chat case runs in the corpus's shared tenant (`corpusWorld`, ingested once per
-process), and its spend is the delta its turn added to that tenant's ledger.
-
-A run that parks on a person is settled `cancelled` by `finishStep` and scores as a miss.
+With `corpus`, cases share one tenant, ingested once. A run that parks on a person is cancelled and scores as a
+miss.
 
 ## Run file
 

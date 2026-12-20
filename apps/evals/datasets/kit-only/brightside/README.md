@@ -1,7 +1,7 @@
 # Brightside — knowledge-base benchmark corpus (kit-only)
 
 A synthetic corpus for measuring knowledge retrieval, fact extraction and conflict detection
-(D43; the knowledge facts, `docs/CONCEPTS.md` §9). The documents are ingested through
+(the knowledge facts, `docs/CONCEPTS.md` §9). The documents are ingested through
 the real pipeline; the answer keys beside them say what a correct system retrieves, extracts and
 flags.
 

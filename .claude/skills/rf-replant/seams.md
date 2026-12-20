@@ -1,9 +1,12 @@
 # The 1.x seams: where an edit to kit code goes instead
 
-Rung 2 of the ladder. Each row: what the app writes, where, and the 0.x edit it replaces. A seam
-leaves the package as released, so it is always preferred over an edit to the package file. Paths are from the
-app's root; the doc column says where the seam is explained. When no row fits, the edit is a
-move or an edit to the package file (the last section lists the known gaps).
+Rung 2 of the ladder. Each row: what the app writes and where, and the 0.x edit it replaces. Paths are
+from the app's root. When no row fits, the edit is a move or an edit to the package file (last section).
+
+Contents: [Access and roles](#access-and-roles) · [UI shell](#ui-shell) · [HTTP](#http) ·
+[AI and knowledge](#ai-and-knowledge) · [Units](#units) ·
+[CLI, names, config, tests](#cli-names-config-tests) ·
+[No seam yet](#no-seam-yet-a-move-or-an-edit)
 
 ## Access and roles
 
@@ -58,43 +61,26 @@ an app that wants its own names renames them afterwards, in those three files.
 
 ## Units
 
-A domain (`defineDomain`, `apps/web/src/<domain>/index.ts`, listed in `apps/web/src/app.ts`)
-holds the app's own logic. Its slots: `mounts`, `responseHeaders`, `jobHandlers`,
-`scheduledTasks`, `agents`, `prompts`, `tools`, `knowledgeSources`, `eventHandlers`,
-`emailHandlers`, `uploadTargets`, `grants`, `hooks` (`onTenantCreated`, `seed`…), `extensions`.
-Its contracts (`packages/shared/src/<domain>/`): `jobs`, `subjects`, `features`, `config` (a zod
-shape for `[vars]`), `events`. Its UI (`defineDomainUi`): `routes`, `nav`, `settingsTabs`,
-`homeLinks`, `homeCards`, `header`, `queryKeys`, `navBadges`, `userMenu`, `agentForms`. A new
-table is the domain's `db/schema.ts`. The kit-sdk subpaths a domain imports are listed in
-`docs/KIT-API.md` §1. `docs/CONCEPTS.md` §20 is the reference.
+A domain (`defineDomain`, `apps/web/src/<domain>/index.ts`, listed in `apps/web/src/app.ts`) holds the
+app's own logic. Its slots, trees and shared contracts: `docs/CONCEPTS.md` §20; the kit-sdk subpaths it
+imports: `docs/KIT-API.md` §1. A 0.x feature flag is a rollout switch (a unit's `features`), never a
+reason for a domain of its own.
 
-Domains follow the business's areas. A 0.x feature flag is a rollout switch (a unit's
-`features`), never a reason to split its code into a domain of its own.
+**A plugin that needs a domain** never imports it: it must work with the domain off, or in another app.
 
-**A plugin that needs a domain** never imports it (a plugin must work with the domain off, or in
-another app). Pick by what the plugin needs:
+- A query or a contribution: an extension key the plugin declares and reads (`extensions(ctx, key)`,
+  `useUiExtensions(key)`), which the domain fills.
+- Work that must commit with the domain's own change (clearing a link to a row it deletes): a function the
+  plugin publishes (`definePublic`), which the domain calls inside its transaction and lists in
+  `dependsOn`. While the plugin is off the call is refused: say what skipping it leaves behind.
+- A reaction after the commit: the plugin's own event, which the domain handles.
 
-- a query or a contribution: an extension key the plugin declares and reads (`extensions(ctx,
-  key)`, `useUiExtensions(key)` in the UI), which the domain fills;
-- work that must happen in the domain's own transaction (clearing a link to a row it deletes):
-  a function the plugin publishes (`definePublic`, from its server entry), which the domain calls
-  inside that transaction (the domain lists the plugin in `dependsOn`; while the plugin is off the
-  call is refused, so say what skipping it leaves behind);
-- a reaction after the commit: an event, the plugin's own, which the domain handles (a plugin
-  handling the domain's event would depend on its contracts). Never for work that must commit
-  with the change.
+A 0.x foreign key from a plugin's table to a domain's becomes the second: the domain calls the plugin's
+function on every path that deletes the row, with a test. The generated migration's drop of that key is
+then intended, and the explained file says so.
 
-A 0.x foreign key from a plugin's table to a domain's becomes the second: the domain calls the
-plugin's function in every path that deletes the row, with a test; the generated migration's
-drop of that key is then intended, and its entry in the explained file says so.
-
-**Code several domains share** (`docs/CONCEPTS.md` §20, "Code two domains share"): server code
-in the domain that owns it, behind its `public.ts`; UI helpers (a picker, a hook, an error state)
-behind the `ui/public.ts` of the hub domain the others already depend on; pure code (zod only) in
-a folder of the app's own under `packages/shared/src/`. A domain that must stay standalone (it
-works while the hub is off) keeps its own copy, with a line in each copy naming the other, rather
-than gain a `dependsOn` edge that ties it to the hub (whose doors refuse while it is off,
-`DomainUnavailableError`).
+**Code several domains share**: `docs/CONCEPTS.md` §20, "Code two domains share". A domain that must work
+while the hub is off keeps its own copy, each copy naming the other, rather than gain a `dependsOn` edge.
 
 ## CLI, names, config, tests
 

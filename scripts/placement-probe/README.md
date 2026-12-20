@@ -9,8 +9,7 @@ handlers" and says nothing of a Worker bound to itself. Nothing local can answer
 deployed Worker.
 
 It also measures the one executor Cloudflare documents as pinned: a Durable Object in the `eu`
-jurisdiction, called by each of those callers and running from its own alarm
-(`docs/research/data-residency-2026-12.md`).
+jurisdiction, called by each of those callers and running from its own alarm.
 
 It is not part of the app and touches none of its resources. It costs one queue, one Workflow, one
 Durable Object and a cron that fires every minute, so delete it when done.
@@ -70,7 +69,7 @@ Post the filled table on the issue.
 
 ## Results so far
 
-Run on 2026-12-08; the tables are on issue 389 and in `docs/research/data-residency-2026-12.md` §7.
+Run on 2026-12-08; the tables are on issue 389.
 Under a region hint a self-binding `fetch` was placed for every caller. Under `mode = "smart"`
 Cloudflare made no decision in 50 minutes and five locations, and the self-binding ran where its
 caller was. The `eu` object ran in Milan every time.

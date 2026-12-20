@@ -134,7 +134,7 @@ created_id() {
 }
 
 # ---- preflight ------------------------------------------------------------------------------
-if ! command -v pnpm >/dev/null 2>&1; then echo "pnpm not found (corepack enable)" >&2; exit 1; fi
+if ! command -v pnpm >/dev/null 2>&1; then echo "pnpm not found (npm i -g pnpm)" >&2; exit 1; fi
 if ! wr whoami >/dev/null 2>&1; then
   echo "wrangler is not authenticated. Run: pnpm --filter ./apps/web exec wrangler login   (or export CLOUDFLARE_API_TOKEN)" >&2
   exit 1

@@ -4,18 +4,16 @@ What a security review of this codebase should try to break. Read by the `/rf-se
 (`docs/SECURITY-AUDIT.md`), and by anyone adding a route, a tenant table, a plugin or an agent tool.
 The mechanisms are in `docs/CONCEPTS.md`, and the state of row-level security is in `docs/RLS.md`.
 
-In an app built from the kit this file is the app's own: rewrite it for your product, your users
-and your deployment. A kit upgrade replaces it while you have not changed it; once you have,
-the upgrade merges the kit's changes three ways, or, where that conflicts, leaves your file as it is
-with the kit's change as a suggestion, and it never brings the file back once deleted
-(`docs/CONCEPTS.md` §13). The audit will not start without one.
+In an app this file is the app's own: rewrite it for your product, your users and your deployment. The
+audit will not start without one.
 
 ## Scope
 
 A multi-tenant Hono API and React UI in one Cloudflare Worker (`apps/web`), a CLI (`apps/cli`), the
 kit packages (`packages/kit-*`), the app's contracts (`packages/shared`), installed plugins, and the
-tooling that installs, upgrades and deploys them (`packages/kit-tools/`). A finding in a deployed build matters more than one reachable only in local
-development; a default that makes a deployment unsafe counts as deployed.
+tooling that installs, upgrades and deploys them (`packages/kit-tools/`). A finding in a deployed build
+matters more than one reachable only in local development. A default that makes a deployment unsafe
+counts as deployed.
 
 ## Assets
 
@@ -71,24 +69,22 @@ is a promise to check in every path that admits someone.
 - OIDC claims, identity webhooks, `install.sh` and a plugin's git source cross a boundary inward.
 - The MCP authorization server's inputs: every `/oauth/authorize` parameter (`client_id`,
   `redirect_uri`, `resource`, `scope`, `state`, the PKCE challenge), the token endpoint's form, and
-  the client metadata document fetched from the URL the client chose — a server-side fetch an
-  anonymous party aims.
+  the client metadata document, a server-side fetch from a URL an anonymous party chooses.
 
 ### MCP promises
 
-What `/mcp` and `/oauth/*` must hold (`docs/CONCEPTS.md` §19); each is a finding if broken:
+What `/mcp` and `/oauth/*` hold (`docs/CONCEPTS.md` §19). Each is a finding if broken:
 
-- The organisation comes from the grant only — never a tool argument, a header or a result.
+- The organisation comes from the grant only, never a tool argument, a header or a result.
 - Every admission rule applies at `/oauth/authorize`, because sign-in is the app's own `/login`
   (single-sign-on policy, `SIGNUP_MODE`, blocking, IdP-managed tenancy), and `/mcp` re-checks the
   membership, role, block, suspension, MCP switch and connect policy on every call.
 - Support users cannot connect; a client never carries global-admin reach.
 - Revocation (by the person, an admin, member removal or a block) takes effect on the next call.
 - The metadata-document fetch goes only to an https URL on the default port whose host is a public
-  name — never an IP literal, `localhost`, a single-label host or a private suffix (`.local`,
-  `.internal`, …) — follows no redirect, and cannot be made to buffer more than 5 KB. A Worker
-  cannot resolve DNS, so a public name that resolves to a private address is stopped by the
-  platform's egress, not by this check (`docs/CONCEPTS.md` §19, Known gaps).
+  name (never an IP literal, `localhost`, a single-label host or a private suffix such as `.local`),
+  follows no redirect, and buffers at most 5 KB. A public name that resolves to a private address is
+  stopped by the platform's egress, not by this check.
 - There is no open redirect: before `redirect_uri` is validated against the client's own document,
   every error is a page on our origin.
 - PKCE S256 is mandatory; a code is single-use, sixty seconds, bound to its client, redirect URI,
@@ -103,97 +99,104 @@ What `/mcp` and `/oauth/*` must hold (`docs/CONCEPTS.md` §19); each is a findin
 
 ### Domains, grants, access and the kill switch
 
-An app holds its processes as UNITS: the kit's `core`, installed plugins, and app domains
-(`docs/CONCEPTS.md` §1 and §20). Four tenant-scoped controls sit on them, each a boundary:
+A unit is the kit's `core`, an installed plugin or an app domain (`docs/CONCEPTS.md` §1 and §20). Four
+controls sit on units, each a boundary:
 
 | Control | Who sets it | What it defends | A finding if |
 |---|---|---|---|
 | Domain grant (`domain_grants`) | Admin+ (`manage Group`) | A group's role INSIDE one unit: only that unit's own subjects follow it | A grant changes a core subject (documents, members, settings), raises an owner, admin or support visitor, survives its group, or reaches another tenant's unit |
-| Access mode (`domain_settings.access`) | Admin+ | `groups`: only granted groups and the tenant's admins open the unit | Any door — API mount, UI guard, agent list, `POST /runs`, the tool lists for chat, agents and MCP, the knowledge facts readers of its entity types — lets in someone the mode excludes |
+| Access mode (`domain_settings.access`) | Admin+ | `groups`: only granted groups and the tenant's admins open the unit | Any door lets in someone the mode excludes: API mount, UI guard, agent list, `POST /runs`, the tool lists for chat, agents and MCP, the readers of its entity types' facts |
 | Kill switch (`domain_settings.enabled`) | Admin+ | Off: the unit's code does not run for that organisation, owners and global admins included | Any of its mounts, tools, agents, queued or parked runs, jobs, event handlers, `definePublic` functions, `perTenantTask` crons, or public mounts after `requireOn` runs while it is off there |
 | `dependsOn` and `public.ts` | Code (the boundary check) | A unit reaches another only through its public door, along a declared edge | A domain imports another's internals, or a door's function runs without `definePublic` |
 
 Trust notes:
 
-- A call through another unit's public function is gated at the CALLER's door, not by the
-  callee's grants or mode: a sales user may have `example-sales` read leave through
-  `whoIsOnLeave` without being able to open HR, on their role in HR. That is the design; a
-  public function that decides its powers with `ctx.isUnitAdmin` (the caller's unit) instead of
-  `ctx.can` is a finding.
+- A call through another unit's public function is gated at the CALLER's door, not by the callee's grants
+  or mode. A sales user may have `example-sales` read leave through `whoIsOnLeave` without being able to
+  open HR: not a finding. A public function that decides its powers with `ctx.isUnitAdmin` (the caller's
+  unit) instead of `ctx.can` is one.
 - A run is stamped with its agent's unit and visibility at enqueue and never re-derived, so
   opening a unit later never widens an old run. An admin of the unit sees its runs and answers
   its `approvers: 'admin'` asks; a `member` grant reveals nothing.
-- **Documented as ungated** (CONCEPTS §1 and §20 Known gaps; not findings unless the code does
-  less): what has no organisation yet — a public mount's door before its handler proves a tenant,
-  a public site's cache hit between a switch and its propagation, a plugin's login method and
-  start route under `multi`, a `signIn` or `ssoPolicy` claim that names no tenant,
-  `onTenantCreated` and `onTenantDeleted`; and a direct read of another unit's tables (a warning,
-  not refused). A plugin export that is not `definePublic` fails the boundary check, and a plain
-  cron task of a unit that is off anywhere is refused.
+- **Documented as ungated** (not findings unless the code does less):
+  - a public mount's door, before its handler proves a tenant
+  - a public site's cache hit, between a switch and its propagation
+  - a plugin's login method and start route under `multi`
+  - a `signIn` or `ssoPolicy` claim that names no tenant
+  - `onTenantCreated` and `onTenantDeleted`
+  - a direct read of another unit's tables, which is a warning
 - A unit's knowledge collection (`documents.domain`) and a unit's prompts follow its access mode,
-  grants and kill switch (CONCEPTS §1): a document or prompt of a unit the reader may not open is
-  a finding wherever it surfaces — the documents list, search, facts, the knowledge tools on chat,
-  agents and MCP, `/api/ai/prompts`.
+  grants and kill switch. A document or prompt of a unit the reader may not open is a finding wherever
+  it surfaces: the documents list, search, facts, the knowledge tools on chat, agents and MCP,
+  `/api/ai/prompts`.
 
 ### Budgets
 
-Spend is capped as a chain, tightest first: run → agent → domain → tenant, plus chat's own caps
-(`docs/CONCEPTS.md` §9). Ceilings come from code and config; a tenant admin (`manage AiConfig`)
-may only LOWER an agent's or a domain's (`budget_overrides`). It defends model spend against a
-low-trust actor and against a runaway agent. A finding if: an override raises a cap; an active-run
-cap is counted in memory rather than from `agent_runs`; a running run's meter skips the agent's or
-the domain's daily cap; one tenant's spend or override changes another's; a unit's
-`streamChat` escapes its domain's cap; or a tenant admin's model choice (an `agent_models` pin, a
-`workers_ai` row) puts calls the deployment pays for outside every cap (a cap counts priced rows
-only, so an unpriced platform-billed model is refused while one applies).
+Spend is capped as a chain, tightest first: run, agent, domain, tenant, plus chat's own caps
+(`docs/CONCEPTS.md` §9). Ceilings come from code and config. A tenant admin (`manage AiConfig`) may only
+LOWER an agent's or a domain's (`budget_overrides`). A cap counts priced rows only, so an unpriced model
+the platform pays for is refused while a cap applies. A finding if:
 
-### Agent governance: inventory, tier, maxAutonomy, the trifecta, the audit record
+- an override raises a cap, or one tenant's spend or override changes another's
+- an active-run cap is counted in memory rather than from `agent_runs`
+- a running run's meter skips the agent's or the domain's daily cap
+- a unit's `streamChat` escapes its domain's cap
+- a tenant admin's model choice (an `agent_models` pin, a `workers_ai` row) puts calls the deployment pays
+  for outside every cap
 
-- **The inventory** (`GET /api/agents/inventory`, admin+) is read from the code: every unit's
-  tools, agents, crons, events, public functions and their callers, and data flows. It names every
-  tool and what it can reach, so it is admin-only; it reveals no tenant data beyond the
-  organisation's own autonomy limits. A finding if a member reads it, or it lists another
-  tenant's limits.
-- **The autonomy tier** is computed, never declared: `suggest` (every tool only reads), `approve`
-  (every write or egress tool asks a person), `act`. A tool that does not answer `egress` counts as
-  egress, and `requiresApprovalWhen` is not approval, even beside `requiresApproval: true`.
-  **`maxAutonomy`** on an agent is a ceiling judged over the REAL tool set before a journaled
-  loop's first turn; above it the run fails (`agent_autonomy_exceeded`) and nothing reaches the
-  model. **An organisation may lower a tier,
-  never raise it** (`autonomy_limits`, admin+): `approve` makes every write or egress tool in that
-  agent's loops ask a person, `suggest` refuses a loop handed one. A finding if: a limit raises an
-  agent above its `maxAutonomy` or above what its tools compute; a tightened tool runs without
-  the approval it now needs on any path (the resume path included); a limited unit's write or
-  egress tool runs in chat (a unit's `streamChat` included) or on MCP; one tenant's limit changes
-  another's runs; or a refused loop sends anything to the model.
-- **The trifecta** is a set holding a tool that returns organisation content (private and
-  untrusted at once, `readsContent`, absent = true) and an egress tool nothing answers: a planted
-  instruction in a document can make the model send data out. It is REFUSED — gate, `plugin
-  check`, an agent loop before its first turn, chat's tools (a unit's `streamChat` included) at
-  call time. An egress tool is answered by `requiresApproval`, a recorded acceptance (`egressAccepted`, egress to a party the
-  organisation chose) or a source rule (`egressGuard`): the kit runs a guarded URL without a
-  person only when the person wrote it or an accepted tool's result returned it in the same run
-  or chat; never a link from fetched content, the model's text or another tool. A finding if: a
-  guarded call runs, unapproved, with a URL from any other source, on any surface or the resume
-  path; a URL with a credential or long opaque query value is requested; a plugin's handler can
-  widen the sources; or an acceptance is accepted with no reason. The chat
-  renderer counts as egress: model-written images render as links, so nothing loads without a
-  click. A finding if: the renderer loads a remote resource the model chose; or a kit tool's
-  `egress` answer is wrong (a `fetch`, an email, a webhook or a publish answered `false`).
-- **The audit record** (`audit_events`, 190 days by default) is what agents did and who changed
-  their rules: run settles, decisions, tool calls (recorded BEFORE the handler runs; a call whose
-  row fails does not run), approvals, and admin changes to grants, access, the kill switch,
-  budgets and autonomy limits, each in the change's transaction. Arguments are digests unless
-  `AGENT_AUDIT_FULL_ARGS=true`. A finding if: a tool call runs unrecorded through `ctx.tools` or
-  a journaled loop; an admin change commits without its row; the export
-  (`/api/agents/audit/export`, admin+) leaks another tenant's events or full arguments when
-  digests are configured.
-- **Documented as ungated** (CONCEPTS §9 Known gaps): MCP is not judged by the tier or the
-  trifecta (the remote client runs its own loop); a tool loop not handed `ctx.journal`, and a
-  model-free agent, are not judged; on chat (the kit's and a unit's `streamChat`) and MCP only a
-  unit's limit applies, never an agent's own; an agent's own tools are invisible to the gate
-  and the inventory; chat's tool calls are not in the audit record (MCP keeps its own call log),
-  and the record is append-only by convention, not tamper-evident.
+### Agent governance
+
+**The inventory** (`GET /api/agents/inventory`) names every unit's tools, agents, crons, events, public
+functions and data flows, and what each tool can reach. A finding if anyone below admin reads it, or it shows
+another tenant's limits.
+
+**The autonomy tier** is computed from an agent's tools, never declared: `suggest` (every tool only reads),
+`approve` (every write or egress tool asks a person) or `act`. A tool that does not answer `egress` counts as
+egress. `requiresApprovalWhen` is not approval, even beside `requiresApproval: true`. `maxAutonomy` on an agent
+is judged over the REAL tool set before a journaled loop's first turn: above it the run fails
+(`agent_autonomy_exceeded`) and nothing reaches the model. An organisation's admin may lower a tier, never raise
+it (`autonomy_limits`): `approve` makes every write or egress tool ask a person, `suggest` refuses a loop
+handed one. A finding if:
+
+- a limit raises an agent above its `maxAutonomy`, or above what its tools compute
+- a tightened tool runs without the approval it now needs, on any path, resuming included
+- a limited unit's write or egress tool runs in chat (a unit's `streamChat` included) or on MCP
+- one tenant's limit changes another's runs
+- a refused loop sends anything to the model
+
+**The trifecta** is a tool set that holds both a tool returning organisation content (private and untrusted at
+once; `readsContent`, absent = true) and an unanswered egress tool. A planted instruction in a document could
+then make the model send data out. It is refused in the gate, in `plugin check`, in an agent loop before its
+first turn, and for chat's tools (a unit's `streamChat` included) at call time. An egress tool is answered by
+`requiresApproval`, by a recorded acceptance with a reason (`egressAccepted`, for a party the organisation
+chose), or by a source rule (`egressGuard`). Under that rule a URL runs without a person only when the person
+wrote it, or an accepted tool's result returned it in the same run or chat: never a link from fetched content,
+the model's text or another tool. A finding if:
+
+- a guarded call runs, unapproved, with a URL from any other source, on any surface or when resuming
+- a URL with a credential or a long opaque query value is requested
+- a plugin's handler can widen the sources, or an acceptance passes with no reason
+- the chat renderer loads a remote resource the model chose: model-written images render as links
+- a kit tool's `egress` answer is wrong (a `fetch`, an email, a webhook or a publish answered `false`)
+
+**The audit record** (`audit_events`, kept 190 days by default) holds run settles, decisions, tool calls,
+approvals, and admin changes to grants, access, the kill switch, budgets and autonomy limits. A tool call is
+recorded BEFORE its handler runs, and does not run if the row fails. An admin change is recorded in its own
+transaction. Arguments are digests unless `AGENT_AUDIT_FULL_ARGS=true`. A finding if:
+
+- a tool call runs unrecorded through `ctx.tools` or a journaled loop
+- an admin change commits without its row
+- the export (`/api/agents/audit/export`, admin+) leaks another tenant's events, or full arguments when digests
+  are configured
+
+**Documented as ungated** (not findings unless the code does less):
+
+- MCP is not judged by the tier or the trifecta: the remote client runs its own loop
+- a tool loop not handed `ctx.journal`, and a model-free agent, are not judged
+- on chat and MCP only a unit's limit applies, never an agent's own
+- an agent's own tools are invisible to the gate and the inventory
+- chat's tool calls are not in the audit record (MCP keeps its own call log)
+- the record is append-only by convention, not tamper-evident
 
 ## Out of scope
 
@@ -207,15 +210,12 @@ only, so an unpriced platform-billed model is refused while one applies).
 
 ## For plugin authors
 
-A plugin runs in the same Worker as the kit, with no sandbox (`docs/CONCEPTS.md` §16). Installing
-one is as trusting as merging its code, so the threat model above applies to it in full: a hole in
-a plugin is a hole in every app that installs it.
+A plugin runs in the same Worker as the kit, with no sandbox (`docs/CONCEPTS.md` §16). Installing one is as
+trusting as merging its code, and everything above applies to it.
 
-**What a plugin's author is trusted with.** Everything the declared entries and the injected
-contexts hand over: a database client, the tenant and user of the current request, the requester's
-CASL grant, the sealing key behind `sealSecret`, the job queue, storage, the model, and for a
-public mount or public site, anonymous traffic. Nothing in the runtime stops a plugin misusing
-them; the review and the tests are the control.
+A plugin is handed a database client, the request's tenant and user, sealing, the job queue, storage, the
+model and, on a public mount, anonymous traffic. Nothing in the runtime stops it misusing them: the review
+and the tests are the control.
 
 **What a plugin must assume about each caller.**
 
@@ -254,8 +254,8 @@ them; the review and the tests are the control.
   tests show tenant B cannot list, read, change or delete tenant A's rows. A query surface the kit
   cannot see (a cube, a search index, an export) needs its own isolation case. `plugin check` proves
   such a test exists, not that it is right.
-- **Namespacing.** Tables, job types (`<id>.x`), query keys (`<id>:`), routes (`/api/<id>`) and
-  CUSTOM events (`<id>.`) carry the plugin's id; never `kit.`.
+- **Namespacing** (`apps/web/src/plugins/KIT.md`): nothing it names may collide with the kit or another
+  plugin.
 - **No secrets in a response.** A stored credential is sealed, kept in a `*_enc` column, and
   answered as `hasCredential`; never logged, never sent back, never placed in a model prompt.
 - **Visibility and roles.** A row hidden from a caller answers the same 404 as a missing one, and

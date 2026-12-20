@@ -1,5 +1,5 @@
 /**
- * The app's own mount given as a loader (docs/plans/worker-startup.md §2.4): the example-feature
+ * The app's own mount given as a loader (docs/CONCEPTS.md §10, "Worker startup"): the example-feature
  * plugin's routes reach the app through `() => import('./api/routes')`, so nothing of its router is
  * in the app's route table until its first request. Its route tests (`plugins/example-feature/
  * tests/api/routes/`) drive it through the real app, loaded that way. How a loader answers against

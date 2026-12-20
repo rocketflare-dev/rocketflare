@@ -45,17 +45,7 @@ const RELEASED_NOTE = /^docs\/upgrades\/\d+\.\d+\.\d+\.md$/
  */
 const ALLOWED: Record<string, Record<string, number>> = {
   // The "in the kit repository only" porting-note paragraph, and the Docs-in-sync non-negotiable.
-  'KIT.md': { 'docs/upgrades/unreleased/': 2, 'kit:release': 1 },
-  // Where each kit test's home is recorded, marked "kit repository only" where it is named.
-  '.claude/rules/kit/testing.md': { 'scripts/lib/test-homes.json': 1 },
-  // Why `/rf-agent-docs` expects the scripts the rename removed (`kitOnlyScripts`) to be missing.
-  // And its "kit repository only" porting-note fragment for a guidance change.
-  '.claude/skills/rf-agent-docs/SKILL.md': {
-    'docs/upgrades/unreleased/': 1,
-    'kit:release': 1,
-    'test:kit-only': 1,
-  },
-  '.claude/skills/rf-plugin/reference.md': { 'kit:release': 1 },
+  'KIT.md': { 'docs/upgrades/unreleased/': 1, 'kit:release': 1 },
   // The kit's release index: the rename starts a copy's CHANGELOG.md empty. 1.0.0's line is the
   // replant notice, which names the replant skill and guide of the kit's own checkout.
   'CHANGELOG.md': {
@@ -66,36 +56,21 @@ const ALLOWED: Record<string, Record<string, number>> = {
   },
   // The installer a new copy is made with, read before running it, and the contributor documents
   // it says a copy loses (README: contributing to the kit itself).
-  'README.md': { 'CODE_OF_CONDUCT.md': 2, 'CONTRIBUTING.md': 2, 'scripts/install.sh': 1 },
+  'README.md': { 'CODE_OF_CONDUCT.md': 1, 'CONTRIBUTING.md': 1, 'scripts/install.sh': 1 },
   'docs/ADAPTING.md': { 'CODE_OF_CONDUCT.md': 1, 'CONTRIBUTING.md': 1, 'scripts/install.sh': 1 },
-  // "Kit repository only: `pnpm kit:release` does this step instead" in the release steps, which
-  // folds the porting-note fragments.
-  'SETUP.md': {
-    'docs/upgrades/unreleased.md': 1,
-    'docs/upgrades/unreleased/': 1,
-    'kit:release': 1,
-  },
-  // §13 (releases and porting notes), §16 (plugin CI), the decision table and §18's release audit.
+  // §13: releases and porting notes.
   // §13.8 names the 0.x refuser the kit keeps for 0.x copies, which they run from the kit's tag.
   'docs/CONCEPTS.md': {
     'docs/upgrades/unreleased/': 1,
-    'kit:release': 6,
-    'scripts/plugin-matrix.mjs': 1,
-    'scripts/release.mjs': 1,
+    'kit:release': 1,
     'scripts/upgrade.mjs': 1,
-  },
-  // The release section: version-only releases, defaultPlugins' CI reader, the site nudge.
-  'docs/DEPLOY.md': {
-    'kit:release': 3,
-    'scripts/default-plugins.mjs': 1,
-    'scripts/release-site-nudge.mjs': 1,
   },
   // Auditing a release range, in the kit repository.
   'docs/SECURITY-AUDIT.md': { 'kit:release': 1 },
   // How a porting note is written and folded into a release: the kit's process, read by copies
   // only to understand the notes they receive.
   // And what a release must hold at its tag for the 1.x upgrader to take it.
-  'docs/upgrades/README.md': { 'kit:release': 4, 'scripts/release.mjs': 2 },
+  'docs/upgrades/README.md': { 'kit:release': 3, 'scripts/release.mjs': 1 },
 }
 
 /** The root and package scripts the rename removes: each runs a kit-only file or project. */

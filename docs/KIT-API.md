@@ -12,7 +12,7 @@ Every module the kit exports from sits in one of three tiers.
 
 | Tier | Who may import it | What the kit promises |
 |---|---|---|
-| **public** | your app's own code, your domains, your plugins, and the kit itself | from 1.0.0, the name stays for the whole major; a change to its shape is declared in the release notes; it is retired only by deprecation (below) |
+| **public** | your app's own code, your domains, your plugins, and the kit itself | the name stays for the whole major; a change to its shape is declared in the release notes; it is retired only by deprecation (below) |
 | **kit-internal** | only another part of the kit | nothing: every part of the kit ships together, so the kit changes it freely |
 | **private** | only the module's own part of the kit | nothing |
 
@@ -34,13 +34,9 @@ and `@testkit/*`), listed in `docs/plugin-api.md`.
   without a deprecation, and the porting note for that release is your only warning. Use a public
   entry, copy the helper, or ask for the module to be made public.
 
-**How the public set was chosen.** For 1.0.0 the public modules are the ones the kit's consumers
-import (the app scaffold, its tests, the example domains, the reference plugin and every published
-plugin) plus a short list kept public on purpose, each with its reason. Everything else is
-kit-internal. Promoting a module later is free; taking one back is a removal, so the list below
-holds modules real app code plainly needs before anything imports them.
+**Public although little imports them yet**, each kept for a reason:
 
-| Kept public on purpose | Why |
+| Module | Why |
 |---|---|
 | `@rocketflare/kit-contracts/routes/*` | the kit's HTTP API: an app's own page, CLI command or script that calls a kit route parses with its contract, and each route conformance suite is keyed by one |
 | `@rocketflare/kit-core/observability/telemetry` | the seam for the app's own telemetry vendor (`platform.telemetry` in `src/kit.ts`, CONCEPTS §9) |
@@ -51,29 +47,6 @@ An app test that checks the app's own files against a kit rule reaches the rule 
 test kit fixture, which re-exports only the names the test needs: `@testkit/fixtures/theme` (the
 contrast pairs and the token fallbacks), `@testkit/fixtures/units` (the boundary check and the
 unit rules) and `@testkit/fixtures/agent-runs` (the replay engine, beside the run steps).
-
-**The names narrowed before 1.0.** Before 1.0.0 fixes the promise, the kit stopped exporting most
-of the names nothing outside its own part imported (a name the kit's own files or tests import, or
-a kept signature names, stayed). Public names per part of the kit, before the narrowing and just
-after it, on the layout before the packages (one row per export of a public module, so a name two
-modules export counts twice). The kit's export ledger counts this release's by package: each
-`packages/kit-tools/ledger/<package>.json` row with `tier: public` is one public name, and it is regenerated
-with every change, so it is never stale.
-
-| Part | Public names before | Public names after |
-|---|---|---|
-| contracts (`@rocketflare/shared`) | 1429 | 1102 |
-| core (auth, tenancy, members, middleware, services) | 689 | 648 |
-| AI (inference, knowledge, chat) | 342 | 228 |
-| agents | 199 | 139 |
-| MCP | 38 | 34 |
-| the Cloudflare platform (`packages/kit-platform-cloudflare/src`) | 27 | 20 |
-| UI (`apps/web/src/ui`) | 650 | 566 |
-| the plugin API (then `@/plugins/api` and siblings, now `@rocketflare/kit-sdk`) | 390 | 391 |
-| CLI (`apps/cli/src`) | 136 | 111 |
-| tools (`packages/kit-tools`) | 9 | 6 |
-| test kit (`packages/kit-testkit`, `@testkit/*`) | 220 | 218 |
-| eval kit (`packages/kit-evals`) | 95 | 95 |
 
 If an import of yours stopped resolving after an upgrade, the release's porting notes list what
 changed. Apply the first answer that fits:
@@ -89,10 +62,10 @@ changed. Apply the first answer that fits:
 
 ### How a public name is retired
 
-From 1.0.0 the kit keeps a ledger of every public export: its name, its kind and a hash of its
+The kit keeps a ledger of every public export: its name, its kind and a hash of its
 signature. Each release is checked against the ledger of the release before it:
 
-- **Added**: free.
+- **Added**: needs no declaration, but ships in a minor release, never a patch.
 - **Changed shape**: the release notes list it as `compatible` (your code keeps compiling) or
   `breaking` (it may not).
 - **Removed, or changed so your code breaks**: allowed only for a name that was already
@@ -105,8 +78,6 @@ hover it: `@deprecated Use recordActivityAs.`, or `@deprecated No replacement: �
 Nothing fails while you call it. Each release's notes end with a table of the public exports it
 changed: the name, the change, and the replacement.
 
-The ledger starts with 1.0.0. Releases before it carry no table and promise nothing about names.
-
 **The deprecated names in this release:**
 
 | Name | Use instead |
@@ -114,21 +85,6 @@ The ledger starts with 1.0.0. Releases before it carry no table and promise noth
 | `ServerPlugin.agentTools` | `tools` |
 | `showSuccessToast`, `successMessage` on a UI request | none: the kit shows errors only |
 | `bucket` on a confirmed upload | `storage` |
-
-**Removed before 1.0.0**, each deprecated in a 0.x release:
-
-| Name | Use instead |
-|---|---|
-| `roleLabel` (`@rocketflare/kit-contracts/org/tenants`) | `roleLabelIn` |
-| `recordActivity` | `recordActivityAs` |
-| `isAdminLevel` | `seesAllRows`, or `ctx.can(…)` for a power |
-| `dispatchScheduled` (`@testkit/integration`) | `runCron` |
-| `MAX_PLUGIN_UPLOAD_LIMIT_BYTES` | none: declare an upload target |
-| `ServerPlugin.uploadPaths`, `.uploadLimits` | `uploadTargets` |
-| `pluginUploadLimits`, `UploadLimit`, `MULTIPART_OVERHEAD_BYTES`, `ApiBodyLimitOptions.pluginUploadPaths` / `.uploadLimits` (`@rocketflare/kit-core/http/middleware/body-limit`) | none: declare an upload target |
-| `uploadPathIssues`, `uploadLimitIssues` (`@testkit/fixtures/plugins`) | `uploadTargetIssues` |
-| the CLI's `ApiClient.postForm` | `upload` |
-| the UI client's `api.postForm` and its `upload(url, formData)` overload | `api.upload` |
 
 `actor` on every context, and `contracts`, `platform` and `units` on `AgentToolContext`, are
 required: every context the kit builds carries them, and one a test assembles by hand must too.
@@ -154,9 +110,6 @@ Nothing here refuses an install. Where a used member's type changes in a way tha
 code, `pnpm gate`'s typecheck fails: that is the proof, and why `plugin check` is not a gate step
 of its own. `pnpm kit:upgrade` lists each installed plugin the target release breaks (a name it
 removed, or a version outside the range) as an item of its report, and writes nothing to it.
-
-A plugin exported before 1.0 carries a `minKit` floor and `hashes`; `pnpm plugin export` turns the
-floor into a range and drops the hashes, and `plugin check` refuses both by name until then.
 
 ## 2. The actor
 
@@ -197,9 +150,8 @@ the envelope is stamped with its actor; nobody can stamp another's. When the job
   warning `jobs: the person who enqueued it no longer has access; refused`;
 - two job types run anyway, as their unit's system actor on the person's behalf, because the
   work outlives the person: `tenant.purge` and `event.deliver`;
-- a job with no stamp (enqueued before this release, or by code that built its own platform) runs
-  as the system actor of the unit that handles its type (kit-core's for a type no unit claims):
-  every job's context carries an actor.
+- a job with no stamp (from code that built its own platform) runs as the system actor of the unit
+  that handles its type (kit-core's for a type no unit claims).
 
 A refused job whose payload names no tenant has no activity log to write to: the worker log's
 warning is its only record.
@@ -207,11 +159,8 @@ warning is its only record.
 **What a plugin context carries.** `ctx.actor` is on every context the kit builds: a request's
 person, a cron task's, email's or event delivery's unit, a job's stamp, a run's actor, the public on
 a public mount, and on a tool's context the chatting person, the MCP client's person or the run's
-actor, and the system actor of a plugin's Workflow on its steps. On the published types it is
-still optional, so a context you build by hand in a test compiles; an adapter (`toolCtx`,
-`agentCtx`) handed one with no actor hands on the public actor. **With the plugin majors it becomes
-required** on every context, as do `contracts`, `platform` and `units` on `AgentToolContext`. The
-test kit's context builders (`@testkit/unit`) already fill them in.
+actor, and the system actor of a plugin's Workflow on its steps. The test kit's context builders
+(`@testkit/unit`) fill it in.
 
 ## 3. One host for the units and the contracts
 
@@ -233,7 +182,7 @@ argument, so the same tests run against the Cloudflare implementation, the test 
 fakes, and another runtime's own. The suites live in the test kit, `@testkit/conformance/*`, and
 each is declared with `conformance('<contract>', title, body)`.
 
-The kit declares 39 contracts, and each has a suite:
+Each contract has a suite:
 
 | Group | Contracts | Run in your gate by |
 |---|---|---|
@@ -241,7 +190,7 @@ The kit declares 39 contracts, and each has a suite:
 | platform | `platform:jobs`, `:storage`, `:runs`, `:realtime`, `:limits`, `:switches`, `:ai`, `:converter`, `:email`, `:mailer` | the kit's own proof of its Cloudflare platform (kit-only); in your gate only when your `src/kit.ts` builds another platform: the platform kit check, `packages/kit-testkit/checks/platform/`, over the implementations your `tests/test-app.ts` hands in (`platform`) |
 | roles | `roles` | the roles kit check, `packages/kit-testkit/checks/api/roles-conformance.test.ts` (your app's matrix); the suite's own proof over four matrices is kit-testkit's (`TEST_KIT_PACKAGES=kit-testkit`) |
 | unit hooks | `units:hooks` | kit-testkit's own test (`TEST_KIT_PACKAGES=kit-testkit`): its subject is the kit's dispatchers |
-| routes | `route:<area>` for access, activity, admin, agents, ai, auth, budgets, chat, documents, domain-grants, evals, features, feedback, groups, health, home, invitations, keys, knowledge, mcp, me, members, notifications, tenant, traces, uploads (26) | the route kit check, `packages/kit-testkit/checks/api/route-conformance.test.ts`, over your app; a case you changed on purpose is waived in `apps/web/src/kit-checks.ts` (`routeWaivers`), and a gated flag of your own your deployment ships is named there (`routeFeatures`) |
+| routes | `route:<area>` for access, activity, admin, agents, ai, auth, budgets, chat, documents, domain-grants, evals, features, feedback, groups, health, home, invitations, keys, knowledge, mcp, me, members, notifications, tenant, traces, uploads | the route kit check, `packages/kit-testkit/checks/api/route-conformance.test.ts`, over your app; a case you changed on purpose is waived in `apps/web/src/kit-checks.ts` (`routeWaivers`), and a gated flag of your own your deployment ships is named there (`routeFeatures`) |
 
 They are ordinary tests in the `api`, `config` and `driver` projects, so `pnpm test` and
 `pnpm gate` run them all. To run one: `pnpm test api packages/kit-testkit/checks/api/route-conformance.test.ts`,
@@ -249,8 +198,8 @@ They are ordinary tests in the `api`, `config` and `driver` projects, so `pnpm t
 
 ### Route contracts
 
-A route the CLI or the UI calls is described once, in `@rocketflare/shared/routes/<area>`, by
-`defineRoute({ … })` (161 contracts today): its method and path, who may call it (`public`,
+A route the CLI or the UI calls is described once, in `@rocketflare/kit-contracts/routes/<area>`, by
+`defineRoute({ … })`: its method and path, who may call it (`public`,
 `signed-in`, or `session` for a browser only), its query, body and response schemas, how it
 answers (`json`, `ndjson`, `sse` or a redirect), its status codes, the errors it declares (status,
 code and when), and the cookies it sets. The callers are built from the same object:
@@ -282,8 +231,6 @@ longer match it either.
   and the release's exports table, against your imports.
 - **Compatibility is by name.** `plugin check` finds a name the kit removed, never one whose
   signature changed: the gate's typecheck is what catches that.
-- **The ledger starts with 1.0.0.** A release before it ships none, so a plugin cannot be compared
-  with one, and `removed` lists only what was taken away from 1.0.0 on.
 - **A compatible change is declared, not proved.** The kit does not check that the new signature
   accepts every old caller.
 - **`job.refused` is an activity row, not an audit row**, and a refused job that names no tenant

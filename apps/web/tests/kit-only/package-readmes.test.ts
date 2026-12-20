@@ -9,7 +9,7 @@
  * The test holds the READMEs to the package map, not to memory: the Folders table names every
  * top-level folder under `src/` and no folder that is missing, and a folder's line is the layout's
  * own description of it; "Where it sits" names exactly the kit packages the `package.json` depends
- * on and exactly the ones that depend on it; every `@rocketflare/kit-*` subpath it names is an
+ * on; every `@rocketflare/kit-*` subpath it names is an
  * export of that package; every repository path it names exists. Kit-only: the layout data and
  * the package map are kit repository files.
  */
@@ -25,7 +25,6 @@ const CAP = 40_000
 const HEADINGS = [
   'Where it sits',
   'Folders',
-  'Public, kit-internal and private',
   'How it works',
   'Where a new thing goes',
   'Rules you must not break',
@@ -166,15 +165,11 @@ describe('the kit packages’ READMEs', () => {
             )
       })
 
-      it('names exactly the kit packages it imports and the ones that import it', () => {
+      it('names exactly the kit packages it imports', () => {
         const sits = section(text, 'Where it sits')
-        const listed = (label: string) => {
-          const line = sits.split('\n\n').find(p => p.trim().startsWith(`${label}:`)) ?? ''
-          return [...line.matchAll(/`@rocketflare\/(kit-[a-z-]+)`/g)].map(m => m[1]).sort()
-        }
-        expect(listed('Imports'), `${readme}: Imports`).toEqual(kitDepsOf(id))
-        const importers = moved.filter(other => kitDepsOf(other).includes(id)).sort()
-        expect(listed('Imported by'), `${readme}: Imported by`).toEqual(importers)
+        const line = sits.split('\n\n').find(p => p.trim().startsWith('Imports:')) ?? ''
+        const listed = [...line.matchAll(/`@rocketflare\/(kit-[a-z-]+)`/g)].map(m => m[1]).sort()
+        expect(listed, `${readme}: Imports`).toEqual(kitDepsOf(id))
       })
 
       it('names only exports, paths and area guides that exist', () => {

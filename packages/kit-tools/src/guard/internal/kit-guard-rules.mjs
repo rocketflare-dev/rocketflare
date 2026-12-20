@@ -174,7 +174,6 @@ export const GUARD_RULES = [
       '.claude/skills/rf-*/**',
       'SETUP.md',
       'docs/CONCEPTS.md',
-      'docs/CONNECTORS.md',
       'docs/DEPLOY.md',
       'docs/DEPLOYER.md',
       'docs/EVALS.md',
