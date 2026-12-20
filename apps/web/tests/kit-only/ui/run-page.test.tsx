@@ -481,6 +481,23 @@ describe('RunPage', () => {
     )
     // The empty output pane points at the reason rather than saying only "no output".
     expect(screen.getByText('No answer: the run failed')).toBeInTheDocument()
+    // Nothing recorded: no saved line.
+    expect(screen.queryByText(/Saved before it/)).not.toBeInTheDocument()
+  })
+
+  it('says what a failed run had already saved, summarised, never as JSON', async () => {
+    mount({
+      [`/api/agents/runs/${RUN_ID}`]: run({
+        status: 'failed',
+        finishedAt: t(4),
+        error: 'Indexing failed',
+        committed: { invoiceId: 'inv-2041', lineItems: 3 },
+      }),
+    })
+    const saved = await screen.findByRole('region', { name: 'Saved before it failed' })
+    expect(saved).toHaveTextContent('Invoice id: inv-2041')
+    expect(saved).toHaveTextContent('Line items: 3')
+    expect(saved).not.toHaveTextContent('{')
   })
 
   it('offers Run again on a failed run, with the same input, and opens the new run', async () => {

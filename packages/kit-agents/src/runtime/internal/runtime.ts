@@ -148,6 +148,7 @@ import {
   loadCheckpoint,
   nudgeRun,
   parkRun,
+  recordCommitted,
   runOnce,
   saveCheckpoint,
 } from '../../runs/internal/runs'
@@ -799,6 +800,8 @@ export async function executeRun(
             const key = onceKeys.claim(await effectKey(label, onceOptions?.inputs))
             return runOnce(db, tenantId, runId, key, fn)
           },
+          // Not keyed and not scoped: one value per run, replaced by each call, kept by every settle.
+          committed: value => recordCommitted(db, tenantId, runId, value),
           journal: {
             ...createTurnJournal(db, tenantId, runId),
             onEvent: loopEventSink(emit),

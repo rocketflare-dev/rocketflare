@@ -197,6 +197,7 @@ export function makeAgentRun(overrides: Partial<AgentRunWithEvents> = {}): Agent
     startedAt: at,
     finishedAt: null,
     cancelRequestedAt: null,
+    committed: null,
     createdAt: at,
     requestedBy: { id: IDS.user, name: 'Olive Owner' },
     events: [

@@ -92,7 +92,7 @@ The names units import and the guides name, by package and subpath (generated). 
 |schema-symbols:{activityEvents,agentRuns,documents,groups,tenantIsolation,tenantRef,tenants,tenantUsers,timestamps,users}
 |secrets:{openSecret,sealSecret,signState,verifyState}
 |types:{Database,KitConfig,KitSchema,PluginConfig,PluginContext}
-|ui-kit:{AccessBadge,AccessPicker,api,ApiError,Avatar,ChatCardProps,ConfirmModal,EmptyState,FieldError,formatDateTime,Modal,notifyUnauthorized,PageHeader,PaginationControls,SectionPanel,SectionPanelSkeleton,showToast,SideNav,SkeletonRows,timeAgo,UnitSectionProps,UnitSections,UpdateBanner,useAuth,useFeature,useNavigationEntries,usePermissions,useRoleLabel,useTenancyMode,useUiExtensions,VisibilityModal}
+|ui-kit:{AccessBadge,AccessPicker,api,ApiError,Avatar,ChatCardProps,ConfirmModal,EmptyState,FieldError,formatDateTime,Modal,notifyUnauthorized,PageHeader,PaginationControls,SearchInput,SectionPanel,SectionPanelSkeleton,showToast,SideNav,SkeletonRows,timeAgo,UnitSectionProps,UnitSections,UpdateBanner,useAuth,useFeature,useNavigationEntries,usePermissions,useRoleLabel,useTenancyMode,useUiExtensions,VisibilityModal}
 |ui-runs:{runOwesAnswer,RunStatusBadge,RunTimeline,useAgentRun,useLiveRun}
 |ui-wiring:{defineDomainUi,NavGuard,UiPlugin,withPages}
 |units:{extensions,lazyHandler}

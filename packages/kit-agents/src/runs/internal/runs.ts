@@ -144,6 +144,7 @@ export function toAgentRun(row: AgentRunRow): AgentRun {
     input: row.input,
     output: row.output ?? null,
     error: row.error,
+    committed: row.committed ?? null,
     requestedByUserId: row.requestedByUserId,
     instanceId: row.instanceId,
     attempt: row.attempt,
@@ -1549,6 +1550,29 @@ export async function saveCheckpoint(
   await db
     .update(agentRuns)
     .set({ checkpoint })
+    .where(
+      and(
+        eq(agentRuns.id, runId),
+        eq(agentRuns.tenantId, tenantId),
+        inArray(agentRuns.status, [...ACTIVE])
+      )
+    )
+}
+
+/**
+ * Record what the run has durably done (`ctx.committed`): one value on the run's row, replaced by
+ * each call, so a retried attempt that records it again keeps one. Only an ACTIVE row is written —
+ * a settled run stays settled — and no settle clears it: a failed or cancelled run carries it.
+ */
+export async function recordCommitted(
+  db: AgentsDatabase,
+  tenantId: string,
+  runId: string,
+  value: unknown
+): Promise<void> {
+  await db
+    .update(agentRuns)
+    .set({ committed: value ?? null })
     .where(
       and(
         eq(agentRuns.id, runId),

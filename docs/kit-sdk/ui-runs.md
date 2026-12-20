@@ -4,7 +4,15 @@
 
 The RUN half of the UI kit — for a unit's page that shows one agent run live, the way the kit's own run page does.
 
-**Functions:** [`runOwesAnswer`](#runowesanswer) · [`RunStatusBadge`](#runstatusbadge) · [`RunTimeline`](#runtimeline) · [`useAgentRun`](#useagentrun) · [`useLiveRun`](#useliverun)
+**Functions:** [`RunCommitted`](#runcommitted) · [`runOwesAnswer`](#runowesanswer) · [`RunStatusBadge`](#runstatusbadge) · [`RunTimeline`](#runtimeline) · [`summariseCommitted`](#summarisecommitted) · [`useAgentRun`](#useagentrun) · [`useLiveRun`](#useliverun)
+
+## RunCommitted
+
+function. Declared in `packages/kit-ui/src/components/agents/RunCommitted.tsx`.
+
+```ts
+function RunCommitted({ value, status, }: { /** `run.committed`; renders nothing when null. */ value: unknown /** How the run ended: the heading says it. */ status: 'failed' | 'cancelled' })
+```
 
 ## runOwesAnswer
 
@@ -30,6 +38,16 @@ function. Declared in `packages/kit-ui/src/components/agents/timeline/RunTimelin
 
 ```ts
 function RunTimeline({ events, settled = false, className = '', }: { events: readonly TimelineEvent[] /** The run has settled: work it left open is shown stopped, never spinning. */ settled?: boolean className?: string })
+```
+
+## summariseCommitted
+
+function. Declared in `packages/kit-ui/src/components/agents/RunCommitted.tsx`.
+
+Short lines for a committed value.
+
+```ts
+function summariseCommitted(value: unknown): string[]
 ```
 
 ## useAgentRun

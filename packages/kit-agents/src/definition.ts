@@ -220,6 +220,14 @@ export interface AgentContext<Input = unknown> {
    */
   once<T>(key: string, fn: () => Promise<T>, options?: OnceOptions): Promise<T>
   /**
+   * Record what this run has durably done, past its point of no return — the record it saved, the
+   * booking it made — so a run that fails or is cancelled later still says what was kept. Call it
+   * after the {@link AgentContext.once} that made the change, with ids and scalars. One value per
+   * run, on its row (`agent_runs.committed`): each call replaces it, so a retried attempt that
+   * records it again keeps one. A page reads it as `run.committed`; null when never called.
+   */
+  committed(value: unknown): Promise<void>
+  /**
    * Start another agent as a CHILD run — its own instance and attempts, `parent_run_id` = this
    * run — and resolve with its output. While it runs, this run parks (it costs nothing) and is
    * woken when the child settles. `key` is yours and must be stable across attempts, like every

@@ -58,6 +58,10 @@ type, without reading source: `grep -w AgentCtx docs/kit-sdk/llms.txt` gives its
   schema, or one that fails your own check (a required field missing) throws, and the run fails. The
   page then says the read failed and what was kept, in its own words: `run.error` is the kit's sentence
   for the log (`submit_answer: the model did not return valid input`), never shown to a person
+- **Past the point of no return, call `ctx.committed(value)`** (ids and scalars) after the `once` that
+  saved: a failed or cancelled run then carries it as `run.committed`, and the page reads that to say
+  what was kept (null: nothing was), never a guess from `status`. One value per run; each call replaces
+  it, so a retry recording it again keeps one
 - **`ctx.interrupt({ key, spec })` parks the run**, perhaps for days and across a deploy. Derive `key`
   from an entity id, a step name or the question, never from a counter or a clock, or the run asks
   forever. Put what follows it behind `ctx.once`

@@ -6,6 +6,19 @@ Agent tools and agents, as a plugin writes them.
 
 The contents are in [`@rocketflare/kit-sdk/ai`](ai.md).
 
+## OnceOptions
+
+interface. Declared in `packages/kit-agents/src/definition.ts`.
+
+How a replay treats one `ctx.once` — see AgentContext.once.
+
+```ts
+interface OnceOptions
+```
+
+- `replay?: 'serve' | 'rerun' | 'inner'` — `'serve'` (default) — hand back the recording; `'rerun'` — a live replay calls `fn` again (a pure model call); `'inner'` — every replay calls `fn` again and serves what is recorded INSIDE it.
+- `inputs?: unknown` — What makes THIS call different from another with the same label — the query, the item id.
+
 ## PickOptions
 
 interface. Declared in `packages/kit-agents/src/runtime/internal/decisions.ts`.

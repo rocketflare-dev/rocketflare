@@ -979,6 +979,8 @@ export const LAYOUT = Object.freeze({
         'the side nav’s drilled level, its peek and its focus: SideNav’s own state, beside it',
       'components/shell/useDrawer.ts':
         'the mobile drawer’s open state, read from and written to its checkbox: Layout’s, SideNav’s and useNavDrill’s, beside them',
+      'components/agents/RunCommitted.tsx':
+        'what a failed or cancelled run had already saved (`run.committed`), as short lines: beside the run’s status badge and input summary',
     },
   },
 

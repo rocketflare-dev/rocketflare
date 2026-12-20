@@ -20,6 +20,7 @@
     "./components/agents/interrupts/ActionRequiredPanel": "./src/components/agents/interrupts/ActionRequiredPanel.tsx",
     "./components/agents/rowLink": "./src/components/agents/rowLink.ts",
     "./components/agents/RunAgentModal": "./src/components/agents/RunAgentModal.tsx",
+    "./components/agents/RunCommitted": "./src/components/agents/RunCommitted.tsx",
     "./components/agents/RunInputSummary": "./src/components/agents/RunInputSummary.tsx",
     "./components/agents/RunsTable": "./src/components/agents/RunsTable.tsx",
     "./components/agents/RunStatusBadge": "./src/components/agents/RunStatusBadge.tsx",
