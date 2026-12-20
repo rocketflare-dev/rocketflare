@@ -55,6 +55,7 @@ export function timingText(timing: StepTiming): string
 export function buildRecord(input: {
   plan: { target: string; suiteDriver: string; steps: TestStep[] }
   results: StepResult[]
+  root: string
   testKitPackages?: string | null
   at?: string
 }): TestRecord

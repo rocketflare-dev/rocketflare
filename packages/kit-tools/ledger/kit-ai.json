@@ -458,7 +458,7 @@
     "kit-ai/./models/types#addUsage": { "kind": "function", "tier": "public", "hash": "abb8ce8b0d42", "refs": ["TokenUsage"] },
     "kit-ai/./models/types#textOf": { "kind": "function", "tier": "public", "hash": "f85ede3d5b48", "refs": ["ContentBlock"] },
     "kit-ai/./models/types#toolUsesOf": { "kind": "function", "tier": "public", "hash": "3998970c6aa5", "refs": ["ContentBlock"] },
-    "kit-ai/./prompts/internal/registry#CORE_PROMPT_REGISTRY": { "kind": "const", "tier": "kit-internal", "hash": "462b1fd0407b", "refs": [] },
+    "kit-ai/./prompts/internal/registry#CORE_PROMPT_REGISTRY": { "kind": "const", "tier": "kit-internal", "hash": "23fbe34fef3a", "refs": [] },
     "kit-ai/./prompts/internal/registry#MergedPromptRegistry": { "kind": "type", "tier": "kit-internal", "hash": "f6e64cb1ed8b", "refs": ["CORE_PROMPT_REGISTRY","PromptDefinition","RegistryPromptKey"] },
     "kit-ai/./prompts/internal/registry#PromptUnit": { "kind": "interface", "tier": "kit-internal", "hash": "2f495c96cba6", "refs": ["AppPrompts","CoreUnit","UnitPromptDefinition"] },
     "kit-ai/./prompts/internal/registry#RegistryPromptKey": { "kind": "type", "tier": "kit-internal", "hash": "4428ff613e3d", "refs": ["CORE_PROMPT_REGISTRY","DeclaredBy","RegisteredUnits"] },

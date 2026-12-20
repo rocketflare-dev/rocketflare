@@ -20,6 +20,14 @@ export const RECORD_FILE = '.test-results/last-failed.json'
 export const RECORD_VERSION = 1
 
 /**
+ * Stands for the repository root in a recorded command: a step narrowed by `TEST_FILES_FROM` names
+ * its files by absolute path, and the record may be read in another worktree.
+ */
+const ROOT_MARK = '<root>/'
+const swapPrefix = (command, from, to) =>
+  command.map(arg => (arg.startsWith(from) ? `${to}${arg.slice(from.length)}` : arg))
+
+/**
  * `command` with vitest's json reporter writing to `file` beside the default reporter (and the
  * GitHub annotations reporter on Actions, which an explicit `--reporter` would otherwise drop).
  * @param {string[]} command
@@ -94,13 +102,15 @@ export function timingText({ total, startup, setup, files }) {
  * @param {{
  *   plan: { target: string, suiteDriver: string, steps: { label: string, baseLabel?: string, selected?: string[], cwd: string, command: string[], env: Record<string, string>, projects?: string[] }[] },
  *   results: ({ status: 'passed' } | { status: 'failed', files: string[] } | { status: 'not-run' })[],
+ *   root: string,
  *   testKitPackages?: string | null,
  *   at?: string,
- * }} input `results[i]` is the outcome of `plan.steps[i]`
+ * }} input `results[i]` is the outcome of `plan.steps[i]`; `root` is the repository root
  */
 export function buildRecord({
   plan,
   results,
+  root,
   testKitPackages = null,
   at = new Date().toISOString(),
 }) {
@@ -116,7 +126,7 @@ export function buildRecord({
       label: step.baseLabel ?? step.label,
       status: result.status,
       cwd: step.cwd,
-      command: step.command,
+      command: swapPrefix(step.command, `${root}/`, ROOT_MARK),
       env: step.env,
       projects: step.projects ?? null,
       files,
@@ -199,7 +209,7 @@ export function planFailed(env, record, { root, exists = existsSync }) {
             s.projects,
             s.files.map(f => path.join(root, f))
           )
-        : s.command,
+        : swapPrefix(s.command, ROOT_MARK, `${root}/`),
       ...(s.projects ? { projects: s.projects } : {}),
       env: { ...s.env, ...kitPackages },
     }
