@@ -44,7 +44,8 @@ A subagent knows only its brief. Write each one with:
   per need (`.claude/rules/kit/domains.md`, "One example file per need"), `docs/kit-sdk/llms.txt` for a
   name's signature
 - **How to work**: write files with Write and Edit, so the guard refuses an edit to a generated file and
-  the rules for the paths it touches load in its own context; run its own tests; never edit the app's
+  the rules for the paths it touches load in its own context; check its work with its own tests,
+  `pnpm gate lint typecheck` and, for a domain, the unit check, never the full gate; never edit the app's
   lists (`src/app.ts` and its twins)
 - **What to report**, under 200 words: the files written, the tests run and their result, the decisions it
   took, anything it could not do
@@ -64,9 +65,8 @@ judgement (an agent's prompt, a security choice, a design question).
 - **A new app from an order**: the rename and examples removal (one subagent, first: everything waits on
   it) beside one Haiku question per feature, while you draft the contract from the order in your scratch
   folder (the rename rewrites names in the tree) and move it in when the rename lands; then the server and
-  UI halves together,
-  with the brand (colours, logo, wording) beside them; then integrate. Each feature the order names is
-  its own contract and pair of halves
+  UI halves together, with the brand (colours, logo, wording) beside them; then integrate. Each feature the
+  order names is its own contract and pair of halves
 - **A new domain in an existing app**: the contract, then the halves, then integrate
 - **A change to an existing feature**: a question ticket ("where does X happen, what tests cover it"), then
   one build ticket, or a contract change first when the shape changes

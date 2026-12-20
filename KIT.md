@@ -33,7 +33,9 @@ until the map file exists**, and never the rules a subagent's ticket will read:
 | brand: colours, logo, wording | a subagent, beside the rest: nothing waits on it | `.claude/skills/rf-adapt/SKILL.md` |
 | integrate and check | you | the app's lists and the unit check (`domains.md`), then `pnpm gate` |
 
-Keep for yourself the map, the contracts between tickets and the integration. Never read kit source to
+Keep for yourself the map, the contracts between tickets and the integration. **A subagent checks its own
+work** with its tests, `pnpm gate lint typecheck` and the unit check, never the full gate: you run
+`pnpm gate` once, at the end. Never read kit source to
 answer a question: ask it. How to write a brief, and the maps that recur:
 `.claude/skills/rf-how-do-i/build-map.md`, read when a map has more than one ticket.
 
@@ -106,7 +108,7 @@ pnpm preflight                            # read-only check; its `checkout` line
 pnpm dev · pnpm dev:stop                  # the app on :3000; stop it with dev:stop, never by killing a pid
 pnpm db:generate · pnpm db:migrate        # DDL from the table files / role → migrations → grants
 pnpm test api|ui|config|driver [file…]    # the inner loop · pnpm test --failed after a full run
-pnpm gate --changed · pnpm gate           # each step over what changed / THE gate, before a push
+pnpm gate lint typecheck · pnpm gate      # some steps (`--list` names them) / THE gate, before a push
 ```
 
 The rest (`pnpm seed`, `pnpm cli`, `pnpm kit:upgrade`, `pnpm eval`…): `SETUP.md`. Wrangler lives in
