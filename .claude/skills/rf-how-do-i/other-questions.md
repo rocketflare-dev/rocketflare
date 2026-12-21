@@ -53,10 +53,10 @@ kit edit. Every slot: [slice.md](slice.md), "One row per layer".
 |---|---|
 | a count on a nav item | `navBadges: { '<id>:<name>': { queryKey, path, guard } }`, and `badgeKey` on the item |
 | a link in the user menu | `userMenu: [{ to, label, icon, guard }]` on the unit, or `createKitUi({ userMenu })` in `apps/web/src/ui/kit.ts` |
-| a heading or data rows in the side nav | a group's `section`, `action` and `rows`. Model: `apps/web/src/example-sales/ui/index.ts` |
+| a heading or data rows in the side nav | a group's `section`, `action` and `rows`. Model: `packages/kit-examples/src/example-sales/web/ui/index.ts` |
 | no search engine indexing | `NO_INDEX = "true"` in both tomls |
 | a response header | `responseHeaders` on the unit, or `APP_RESPONSE_HEADERS` in `apps/web/src/api/response-headers.ts`; a `_headers` file in `apps/web/src/ui/public/` for static files |
-| search over only some documents | `knowledgeSearchTool(ctx, { name, description, filters })` in the unit's `tools`, or `searchKnowledge(ctx, { query, filters })`. Model: `apps/web/src/example-hr/server/tools.ts` |
+| search over only some documents | `knowledgeSearchTool(ctx, { name, description, filters })` in the unit's `tools`, or `searchKnowledge(ctx, { query, filters })`. Model: `packages/kit-examples/src/example-hr/web/server/tools.ts` |
 
 ## A test
 
@@ -85,7 +85,7 @@ routeWaivers: { 'route:documents D3': 'Uploads are versioned here, so the same t
 the case when no role fits.
 
 **Pin the app's own nav, Home or composition**: an app test under `apps/web/tests/ui/` (model:
-`apps/web/tests/example-hr/ui/leave-nav.test.tsx`), asserting over what the app composes
+`packages/kit-examples/tests/example-hr/ui/leave-nav.test.tsx`), asserting over what the app composes
 (`@testkit/fixtures/composition`), never a hard-coded list of the kit's units.
 
 **Test a kit page the app changed**: an app receives no test of the kit's scaffold, so this one is its own,

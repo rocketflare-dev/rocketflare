@@ -7,7 +7,7 @@ in one Cloudflare Worker (`apps/web`), a CLI (`apps/cli`), private zod contracts
 ## How to build: `pnpm map`, one step at a time
 
 Any build, a new app, a stage or a feature, starts with **`pnpm map start "<what done looks like>"`**
-(`--app` on a fresh copy of the kit, which puts the rename and examples removal first; `--unattended`
+(`--app` on a fresh copy of the kit, which puts the rename first; `--unattended`
 when no person is there between turns, as in a `claude -p` order), then
 **`pnpm map next`**, and do what it prints until `pnpm map check` passes. It holds the order, the person's
 rules and every ticket's brief, and hands the work to subagents (the `Agent` tool, also listed as `Task`):

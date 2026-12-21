@@ -21,9 +21,9 @@ export function runChecks(options: {
   workDir?: string
   fetch?: boolean
 }): { results: CheckResult[]; notes: string[]; stage: { dir: string } | null; worktree?: string }
-/** The examples 1.0 brings that the copy does not have. */
+/** The examples 1.0 brings that the copy does not have, and the ones it kept that 1.x copies in. */
 export function examplesToRemove(
   releaseManifest: unknown,
   copy: unknown,
   ref: string
-): { remove: string[]; keep: string[] }
+): { remove: string[]; keep: string[]; add: string[] }

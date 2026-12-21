@@ -69,10 +69,14 @@ Keep `packages/shared` private.
 
 <!-- rename:on -->
 
-## 2. Delete the examples
+## 2. The examples
+
+The example domains are not in the app: they live in `packages/kit-examples` to read, and
+`pnpm examples add <id>` copies one in as the app's own domain (`--apply` writes it). What is still
+present can go:
 
 ```bash
-pnpm examples                          # what is here, and what needs what
+pnpm examples                          # what is here, what can be added, and what needs what
 pnpm examples remove --all             # the plan: nothing is written
 pnpm examples remove --all --apply     # needs a clean git tree; also writes a migration deleting the examples' flags
 pnpm db:generate --name remove-examples   # DROP TABLE for the example tables: read the SQL
@@ -86,7 +90,7 @@ Name ids instead of `--all` to keep some.
 | `example-agent-summarize-text` | an agent with one model call, which asks before it writes |
 | `example-agent-research-topic` | an agent that searches the knowledge base in a loop |
 | `example-agent-triage-research` | an agent that decides with `ctx.decide`; needs `research-topic` |
-| `example-hr`, `example-sales` | two domains; `example-sales` needs `example-hr` |
+| `example-hr`, `example-sales` | two domains, not added until you add them; `example-sales` needs `example-hr` |
 | `example-feature` | the reference plugin |
 | `example-cli-commands` | the `members`, `keys` and `activity` commands' lines in `apps/cli/src/cli.ts` |
 
@@ -102,7 +106,7 @@ Name ids instead of `--all` to keep some.
 ```bash
 pnpm examples remove feature-chat --apply
 pnpm examples remove feature-knowledge example-agent-summarize-text example-agent-research-topic \
-  example-agent-triage-research example-hr example-sales --apply    # everything that searches or stores documents
+  example-agent-triage-research --apply    # everything that searches or stores documents; name an example domain you added too
 pnpm db:generate --name remove-features    # read the DROP TABLEs: they delete conversations and documents
 pnpm db:migrate && pnpm gate
 ```

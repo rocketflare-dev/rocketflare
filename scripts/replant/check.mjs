@@ -90,23 +90,28 @@ export function existingReplant(copy, branch) {
 }
 
 /**
- * The examples 1.0 would bring that the copy does not have: every example the release names
- * (`exampleIdsOf`, the kept ones excepted) whose surface the copy's `main` does not record, or
- * records with its anchor gone. `{ remove, keep }`, ids in the release's order.
+ * What the examples phase does with each example the release names (`exampleIdsOf`, the kept ones
+ * excepted), by whether the copy's `main` records its surface with its anchor present:
+ * `remove`, one the release's tree carries that the copy does not have; `add`, one the release
+ * ships for copying (`copyFrom`, not in its tree) that the copy has, so the replanted app keeps it
+ * as its own domain. `{ remove, keep, add }`, ids in the release's order.
  */
 export function examplesToRemove(releaseManifest, copy, ref) {
   const ids = exampleIdsOf(releaseManifest)
   const mine = new Map((copy.provenance?.data?.surfaces ?? []).map(s => [s.id, s]))
   const remove = []
   const keep = []
+  const add = []
   for (const s of releaseManifest.surfaces ?? []) {
     if (!ids.has(s.id) || s.remove?.keep) continue
     const own = mine.get(s.id)
     const anchor = typeof own?.anchor === 'string' ? own.anchor : null
     const present = anchor !== null && git(copy.root, ['cat-file', '-e', `${ref}:${anchor}`]).ok
-    ;(present ? keep : remove).push(s.id)
+    if (typeof s.copyFrom === 'string') {
+      if (present) add.push(s.id)
+    } else (present ? keep : remove).push(s.id)
   }
-  return { remove, keep }
+  return { remove, keep, add }
 }
 
 /**
@@ -353,6 +358,11 @@ export function runChecks(options) {
   if (examples.remove.length) {
     notes.push(
       `examples the copy does not have, removed after the install: ${examples.remove.join(', ')}`
+    )
+  }
+  if (examples.add.length) {
+    notes.push(
+      `examples the copy kept, added after the install as its own domains: ${examples.add.join(', ')}`
     )
   }
   return done()

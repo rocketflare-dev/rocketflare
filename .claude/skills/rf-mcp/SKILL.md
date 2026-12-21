@@ -30,7 +30,7 @@ A global admin can narrow it per organisation at `/admin/feature-flags`.
 ## 2. Add a tool
 
 1. **Where.** In the app, a domain's `tools(ctx)` in `defineDomain`: copy
-   `apps/web/src/example-hr/server/tools.ts`. In a plugin, `ServerPlugin.tools(ctx)`: copy
+   `packages/kit-examples/src/example-hr/web/server/tools.ts`. In a plugin, `ServerPlugin.tools(ctx)`: copy
    `packages/plugin-example-feature/src/tools/list-example-notes.ts`.
 2. **Follow `.claude/rules/kit/tools.md`.** Settle with the person: a namespaced snake_case name
    (`orders_find`); whether it changes anything (`sideEffects: true`, hidden under the default exposure);
