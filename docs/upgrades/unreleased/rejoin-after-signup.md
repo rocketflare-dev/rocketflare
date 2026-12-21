@@ -6,6 +6,9 @@ areas: [api, db, docs]
 touches_surfaces: []
 requires_surfaces: []
 manual: false
+exports:
+  - row: kit-core/./db/client#CoreSchema
+    change: compatible
 ---
 
 ## What changed
