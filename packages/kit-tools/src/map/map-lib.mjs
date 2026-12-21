@@ -103,7 +103,15 @@ function needState(root) {
  */
 export function startBuild(
   root,
-  { destination, request, app = false, unattended = false, now = new Date() }
+  {
+    destination,
+    request,
+    app = false,
+    unattended = false,
+    rules = [],
+    decisions = [],
+    now = new Date(),
+  }
 ) {
   if (!destination?.trim())
     throw new MapError('Give the destination: pnpm map start "<destination>"', 2)
@@ -124,8 +132,8 @@ export function startBuild(
       unattended,
       owner: null,
       phase: app ? 'setup' : 'chart',
-      rules: [],
-      decisions: [],
+      rules: rules.map((text, i) => ({ id: `R${i + 1}`, text })),
+      decisions: decisions.map(text => ({ text, at: now.toISOString() })),
       features: [],
       tickets: [],
       steps: { integrate: null, walk: [], report: null },
@@ -144,6 +152,67 @@ export function startBuild(
     appendRequest(root, request?.trim() || destination, { first: true })
     return state
   })
+}
+
+/**
+ * A stage of the signed-off design as a build's start: its title and goal the destination, each
+ * "Done when" check a rule, the stage's section the request, and the design's choices recorded as
+ * decided. Reads `docs/design/04-stages.md` (`## Stage <n>: <title>`, a `Goal` line, a `Done when`
+ * list) and `docs/design/design.json`.
+ * @param {string} root
+ * @param {number} n
+ */
+export function stageFromDesign(root, n) {
+  const stagesPath = path.join(root, 'docs/design/04-stages.md')
+  if (!existsSync(stagesPath))
+    throw new MapError(
+      'No docs/design/04-stages.md: run /rf-design first, or give the destination.'
+    )
+  const lines = readFileSync(stagesPath, 'utf8').split('\n')
+  const head = new RegExp(`^#{2,3}\\s*Stage\\s+${n}\\b[\\s:.—–-]*(.*)$`, 'i')
+  const at = lines.findIndex(l => head.test(l))
+  if (at < 0) throw new MapError(`docs/design/04-stages.md has no "## Stage ${n}" heading.`)
+  const level = lines[at].match(/^#+/)[0].length
+  let end = lines.findIndex((l, i) => i > at && new RegExp(`^#{1,${level}}\\s`).test(l))
+  if (end < 0) end = lines.length
+  const section = lines.slice(at, end)
+  const title = lines[at].match(head)[1].trim()
+  const goalLine = section.find(l => /^\W*goal\W*:/i.test(l))
+  const goal = goalLine ? goalLine.replace(/^\W*goal\W*:\s*/i, '').trim() : ''
+  const rules = []
+  const from = section.findIndex(l => /done when/i.test(l))
+  if (from >= 0) {
+    for (const l of section.slice(from + 1)) {
+      const item = l.match(/^\s*(?:[-*]|\d+[.)]|- \[[ x]\])\s+(.*)$/)
+      if (item) rules.push(item[1].replace(/^\[[ x]\]\s*/, '').trim())
+      else if (rules.length && /^\s*\S/.test(l) && !/^\s{2,}/.test(l)) break
+    }
+  }
+  if (!rules.length)
+    throw new MapError(`Stage ${n} in docs/design/04-stages.md has no "Done when" list.`)
+  const decisions = []
+  const jsonPath = path.join(root, 'docs/design/design.json')
+  if (existsSync(jsonPath)) {
+    const d = JSON.parse(readFileSync(jsonPath, 'utf8'))
+    if (d.tenancy?.mode)
+      decisions.push(
+        `Tenancy: ${d.tenancy.mode}${d.tenancy.why ? ` (${d.tenancy.why})` : ''} (design)`
+      )
+    if (d.signup?.mode) decisions.push(`Sign-up: ${d.signup.mode} (design)`)
+    for (const r of d.roles ?? [])
+      if (r.screen && r.kitRole)
+        decisions.push(`Role "${r.screen}" is the kit's ${r.kitRole} (design)`)
+    if (d.ai) decisions.push(`AI: ${d.ai} (design)`)
+  }
+  decisions.push(
+    'Everything else in docs/design/ is decided: read 02-shape.md before asking the person'
+  )
+  return {
+    destination: `Stage ${n}${title ? `: ${title}` : ''}${goal ? ` — ${goal}` : ''}`,
+    request: section.join('\n').trim(),
+    rules,
+    decisions,
+  }
 }
 
 const nextId = (items, prefix) =>

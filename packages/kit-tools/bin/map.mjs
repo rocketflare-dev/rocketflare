@@ -18,6 +18,7 @@ import {
   done,
   MapError,
   next,
+  stageFromDesign,
   startBuild,
   stopBuild,
   TICKET_KINDS,
@@ -28,6 +29,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const USAGE = `usage: pnpm map <verb> …
 
   start "<destination>" [--app] [--unattended]   open a build; the person's words on stdin (default: the destination)
+  start --stage N [--unattended]                open a build for stage N of docs/design: its "Done when" are the rules
                                                 --app adds the setup phase; --unattended: nobody between turns
   rule "<the person's words>"                   add a rule, R<n>
   said "<the person's words>"                   append a later answer to the request
@@ -98,7 +100,9 @@ function parse(argv) {
       flags[name] = value
     }
   }
-  if (positionals.length !== POSITIONALS[verb]) {
+  // `start --stage N` takes its destination from the design, so no argument.
+  const wanted = verb === 'start' && flags['--stage'] !== undefined ? 0 : POSITIONALS[verb]
+  if (positionals.length !== wanted) {
     usage(
       `${verb} takes ${POSITIONALS[verb] || 'no'} argument${POSITIONALS[verb] === 1 ? '' : 's'}`
     )
@@ -127,13 +131,14 @@ function run({ verb, flags, positionals }) {
   const [first, second] = positionals
   switch (verb) {
     case 'start': {
-      if (flags['--stage'] !== undefined) throw new MapError('--stage is not yet supported.')
-      const state = startBuild(ROOT, {
-        destination: first,
-        request: stdin(),
-        app: !!flags['--app'],
-        unattended: !!flags['--unattended'],
-      })
+      const opts = { app: !!flags['--app'], unattended: !!flags['--unattended'] }
+      if (flags['--stage'] !== undefined) {
+        const n = Number(flags['--stage'])
+        if (!Number.isInteger(n) || n < 1) usage('--stage needs a stage number')
+        const state = startBuild(ROOT, { ...stageFromDesign(ROOT, n), ...opts })
+        return `Build started: "${state.destination}", with ${state.rules.length} rules from its "Done when". Next: pnpm map next`
+      }
+      const state = startBuild(ROOT, { destination: first, request: stdin(), ...opts })
       return `Build started: "${state.destination}". Next: pnpm map next`
     }
     case 'rule':

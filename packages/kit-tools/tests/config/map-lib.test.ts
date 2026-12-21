@@ -33,6 +33,7 @@ import {
   phaseUnmet,
   reportProblems,
   sentences,
+  stageFromDesign,
   startBuild,
   stopBuild,
   TYPECHECK,
@@ -494,13 +495,62 @@ describe('the command', () => {
   const cli = (...args: string[]) =>
     spawnSync(process.execPath, [BIN, ...args], { encoding: 'utf8', input: '' })
 
-  it('--help exits 0; an unknown verb or flag exits 2; --stage is refused for now', () => {
+  it('--help exits 0; an unknown verb or flag exits 2; --stage without a design names /rf-design', () => {
     expect(cli('--help').status).toBe(0)
     expect(cli('nonsense').status).toBe(2)
     expect(cli('start', 'D', '--bogus').status).toBe(2)
     expect(cli('feature', 'x').status).toBe(2)
-    const stage = cli('start', 'D', '--stage', '1')
+    const stage = cli('start', '--stage', '1')
     expect(stage.status).toBe(1)
-    expect(stage.stderr).toMatch(/not yet/)
+    expect(stage.stderr).toMatch(/rf-design/)
+  })
+})
+
+describe('a stage of the design', () => {
+  const stages = [
+    '# Stages',
+    '',
+    '## Stage 1: Bookings',
+    '',
+    '**Goal**: members book equipment by the hour.',
+    '',
+    '**Done when**:',
+    '- A member books a drill for Tuesday 10:00 and sees it on the day view',
+    '- A second booking of the drill at 10:30 is refused',
+    '',
+    '**Decisions it depends on**: tenancy.',
+    '',
+    '## Stage 2: Repairs',
+    '',
+    '**Done when**:',
+    '- An item under repair cannot be booked',
+  ].join('\n')
+
+  it('starts a build with the stage as destination, its checks as rules, the design as decisions', () => {
+    write('docs/design/04-stages.md', stages)
+    write(
+      'docs/design/design.json',
+      JSON.stringify({ tenancy: { mode: 'multi', why: 'one club each' }, ai: 'off' })
+    )
+    const stage = stageFromDesign(root, 1)
+    expect(stage.destination).toBe('Stage 1: Bookings — members book equipment by the hour.')
+    expect(stage.rules).toEqual([
+      'A member books a drill for Tuesday 10:00 and sees it on the day view',
+      'A second booking of the drill at 10:30 is refused',
+    ])
+    expect(stage.request).not.toContain('Repairs')
+    expect(stage.decisions.join('\n')).toContain('Tenancy: multi')
+    const state = startBuild(root, stage)
+    expect(state.rules.map(r => r.id)).toEqual(['R1', 'R2'])
+    expect(readRequest(root)).toContain('Stage 1: Bookings')
+    expect(stageFromDesign(root, 2).rules).toEqual(['An item under repair cannot be booked'])
+  })
+
+  it('refuses without a design, a stage, or its Done when', () => {
+    refuses(() => stageFromDesign(root, 1), /rf-design/)
+    write('docs/design/04-stages.md', stages)
+    refuses(() => stageFromDesign(root, 3), /Stage 3/)
+    write('docs/design/04-stages.md', '## Stage 1: Bare\n\n**Goal**: nothing to check.\n')
+    refuses(() => stageFromDesign(root, 1), /Done when/)
   })
 })

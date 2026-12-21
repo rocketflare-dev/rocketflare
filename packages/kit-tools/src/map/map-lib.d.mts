@@ -18,8 +18,20 @@ type Run = (args: readonly string[]) => number
 export function runPnpm(root: string, args: readonly string[]): number
 export function startBuild(
   root: string,
-  input: { destination: string; request?: string; app?: boolean; unattended?: boolean; now?: Date }
+  input: {
+    destination: string
+    request?: string
+    app?: boolean
+    unattended?: boolean
+    rules?: string[]
+    decisions?: string[]
+    now?: Date
+  }
 ): MapState
+export function stageFromDesign(
+  root: string,
+  n: number
+): { destination: string; request: string; rules: string[]; decisions: string[] }
 export function addRule(root: string, text: string): string
 export function addSaid(root: string, text: string): void
 export function addDecision(root: string, text: string): void

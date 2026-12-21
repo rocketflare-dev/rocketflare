@@ -69,6 +69,9 @@ each:
 
 Stage 1 is the smallest slice that touches the real data model, with no brand polish or settings pages.
 
+In `04-stages.md` each stage is a `## Stage <n>: <title>` heading, a `**Goal**:` line and a `**Done when**:`
+list, one check per line: `pnpm map start --stage <n>` reads them, and each check becomes a rule of the build.
+
 ## 4. Style
 
 Follow [brand.md](brand.md), one question at a time. No brand yet is fine: the kit's look stands, but density,
