@@ -39,6 +39,8 @@ export interface MapState {
   /** `start --app`: the build begins with the setup phase. */
   setup: boolean
   unattended: boolean
+  /** `start --stage N`: the design stage it builds, else absent. */
+  stage?: number
   owner: string | null
   phase: string
   rules: MapRule[]
@@ -49,6 +51,8 @@ export interface MapState {
     integrate: string | null
     walk: { sentence: string; answer: string }[]
     report: string | null
+    /** A `said` was recorded after the start: the person's own answer is in the request. */
+    asked?: boolean
   }
   finishedAt?: string
   stoppedAt?: string

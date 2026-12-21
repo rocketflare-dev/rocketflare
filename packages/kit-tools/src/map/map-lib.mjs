@@ -7,7 +7,9 @@
  * phase's work. Each check:
  *
  *   setup      `.rocketflare.json` `app` is set, and no example surface is still installed
- *   chart      the map has a ticket; every rule sits in a ticket; every feature has its question
+ *   chart      the map has a ticket; every rule sits in a ticket; every feature has its question;
+ *              a stage build someone attends has a `said` (the person asked what else the stage
+ *              must do: a design's "Done when" never holds every rule)
  *   contracts  each feature's `packages/shared/src/<feature>/` exists, and `done contract` passed
  *              `pnpm gate typecheck`
  *   build      every ticket is done
@@ -99,7 +101,7 @@ function needState(root) {
  * Opens a build. `request` is the person's words (default: the destination). Refuses while one
  * is open.
  * @param {string} root
- * @param {{ destination: string, request?: string, app?: boolean, unattended?: boolean, now?: Date }} input
+ * @param {{ destination: string, request?: string, app?: boolean, unattended?: boolean, stage?: number, rules?: string[], decisions?: string[], now?: Date }} input
  */
 export function startBuild(
   root,
@@ -108,6 +110,7 @@ export function startBuild(
     request,
     app = false,
     unattended = false,
+    stage,
     rules = [],
     decisions = [],
     now = new Date(),
@@ -130,6 +133,7 @@ export function startBuild(
       startedAt: now.toISOString(),
       setup: app,
       unattended,
+      ...(stage !== undefined && { stage }),
       owner: null,
       phase: app ? 'setup' : 'chart',
       rules: rules.map((text, i) => ({ id: `R${i + 1}`, text })),
@@ -212,6 +216,7 @@ export function stageFromDesign(root, n) {
     request: section.join('\n').trim(),
     rules,
     decisions,
+    stage: n,
   }
 }
 
@@ -236,6 +241,9 @@ export function addSaid(root, text) {
   if (!text?.trim()) throw new MapError('Give the person’s words: pnpm map said "<words>"', 2)
   needState(root)
   withLock(root, () => appendRequest(root, text))
+  updateState(root, state =>
+    state.steps.asked ? null : { ...state, steps: { ...state.steps, asked: true } }
+  )
 }
 
 /** Records a decision taken without the person (or with them). */
@@ -692,6 +700,10 @@ export function phaseUnmet(root, state, phase) {
       if (!state.tickets.some(t => t.kind === 'question' && t.feature === f.name))
         out.push(`feature ${f.name} has no question ticket`)
     }
+    if (state.stage !== undefined && !state.unattended && !state.steps.asked)
+      out.push(
+        `the person has not been asked what else Stage ${state.stage} must do: ask, then pnpm map said "<their answer>"`
+      )
   } else if (phase === 'contracts') {
     for (const f of state.features) {
       if (!existsSync(path.join(root, 'packages/shared/src', f.name)))
@@ -802,6 +814,11 @@ function render(root, state, unmet) {
         ? 'Chart the map. Nobody is there to ask: decide each open question yourself and record it.'
         : 'Chart the map. When the request says the person is around, ask with AskUserQuestion, one question at a time; otherwise decide and record each decision.',
       'Each rule in the person’s words, never paraphrased. Each feature gets its standard tickets; anything else is a ticket of its own.',
+      ...(state.stage !== undefined && !state.unattended
+        ? [
+            `The rules so far are Stage ${state.stage}'s "Done when". Ask the person, in one question, what else it must do or never do: who may do what, limits, what happens when it goes wrong. Record their answer with pnpm map said, and each rule in it with pnpm map rule.`,
+          ]
+        : []),
       '',
       ...COMMANDS.map(c => `  ${c}`)
     )

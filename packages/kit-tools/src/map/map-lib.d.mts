@@ -23,6 +23,7 @@ export function startBuild(
     request?: string
     app?: boolean
     unattended?: boolean
+    stage?: number
     rules?: string[]
     decisions?: string[]
     now?: Date
@@ -31,7 +32,7 @@ export function startBuild(
 export function stageFromDesign(
   root: string,
   n: number
-): { destination: string; request: string; rules: string[]; decisions: string[] }
+): { destination: string; request: string; rules: string[]; decisions: string[]; stage: number }
 export function addRule(root: string, text: string): string
 export function addSaid(root: string, text: string): void
 export function addDecision(root: string, text: string): void

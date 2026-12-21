@@ -546,6 +546,27 @@ describe('a stage of the design', () => {
     expect(stageFromDesign(root, 2).rules).toEqual(['An item under repair cannot be booked'])
   })
 
+  it('holds the chart until the person is asked what else the stage must do, unless unattended', () => {
+    write('docs/design/04-stages.md', stages)
+    startBuild(root, stageFromDesign(root, 1))
+    expect(st().stage).toBe(1)
+    addFeature(root, 'bookings', { rules: ['R1', 'R2'] })
+    expect(phaseUnmet(root, st(), 'chart')).toEqual([
+      'the person has not been asked what else Stage 1 must do: ask, then pnpm map said "<their answer>"',
+    ])
+    expect(next(root)).toMatch(/Ask the person, in one question/)
+    expect(phase()).toBe('chart')
+    addSaid(root, 'Only an admin may cancel a booking.')
+    expect(st().steps.asked).toBe(true)
+    expect(phaseUnmet(root, st(), 'chart')).toEqual([])
+
+    stopBuild(root, 'next case')
+    startBuild(root, { ...stageFromDesign(root, 1), unattended: true })
+    addFeature(root, 'bookings', { rules: ['R1', 'R2'] })
+    expect(phaseUnmet(root, st(), 'chart')).toEqual([])
+    expect(next(root)).not.toMatch(/Ask the person/)
+  })
+
   it('refuses without a design, a stage, or its Done when', () => {
     refuses(() => stageFromDesign(root, 1), /rf-design/)
     write('docs/design/04-stages.md', stages)
