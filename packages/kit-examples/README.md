@@ -9,16 +9,17 @@ examples' tests run on every kit gate.
 | Example | What it shows |
 |---|---|
 | `example-hr` | leave requests and their approval: a tenant table, thin routes over services, a public function, an event, an agent tool, its own knowledge collection, a page behind a flag |
+| `example-sales` | a lead pipeline that depends on `example-hr`: a call through its `public.ts`, a handler of its event, a section in its slot, agents and a chat card, and a CLI half |
 
 ## Where it sits
 
-Imports: `@rocketflare/kit-contracts`, `@rocketflare/kit-sdk`, and `@rocketflare/kit-core` only in
+Imports: `@rocketflare/kit-contracts`, `@rocketflare/kit-sdk`, `@rocketflare/kit-cli` (a CLI half's
+`plugins/api`), and `@rocketflare/kit-core` only in
 `src/registry.test-d.ts`, the type registrations its own typecheck compiles against (no example holds it).
 
 Its tests import the test kit by name, as every package's do.
 
-Imported by: the test kit's fixture app (`packages/kit-testkit/kit-app/`, wired by
-`scripts/codemod/kit-app-fixture.mjs`), and nothing else.
+Imported by: the test kit's fixture app (`packages/kit-testkit/kit-app/`), and nothing else.
 
 ## Folders
 
@@ -31,6 +32,9 @@ Each example mirrors where an app domain lives, with the same id, so the copy is
 | `src/<id>/cli/` | `apps/cli/src/<id>/` |
 | `tests/<id>/` | `apps/web/tests/<id>/` |
 
+A CLI half's test sits beside its command (`src/<id>/cli/*.test.ts`), where the copy lands it and the
+CLI's own vitest collects it; the package's `pkg-cli` project runs it here.
+
 ## Imports
 
 Inside one of those folders a file imports relatively. Across them, or into another example, it imports
@@ -38,7 +42,7 @@ only a specifier in `EXAMPLE_SPECIFIER_TABLE` (kit-tools' `plugins/examples-copy
 copy rewrites to the app's spelling: `@rocketflare/kit-examples/<id>/shared` is
 `@rocketflare/shared/<id>/index`, `…/<id>/web/public` is `@/<id>/public`, and a test's
 `@rocketflare/kit-testkit/…` is `@testkit/…`. Anything else is a kit package's public subpath. Never `@/`,
-`@testkit/` or `@rocketflare/shared`. `apps/web/tests/kit-only/examples-imports.test.ts` holds it.
+`@testkit/` or `@rocketflare/shared`.
 
 ## Public and private
 
@@ -47,7 +51,7 @@ example's tests reach across its folders. Each subpath is its file's path under 
 
 ## Where a new thing goes
 
-- **A new example:** `src/<id>/{web,shared}/` and `tests/<id>/`, the id an app domain id (`example-…`).
+- **A new example:** `src/<id>/{web,shared,cli}/` and `tests/<id>/`, the id an app domain id (`example-…`).
   Wire it in the fixture codemod's `STUBS`, list its subpaths in `exports` and in kit-packages'
   `EXAMPLES_ENTRIES`, then regenerate the fixture
 - **A file in an example:** where it would sit in the app domain, under the matching folder

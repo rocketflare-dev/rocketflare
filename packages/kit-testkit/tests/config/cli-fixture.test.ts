@@ -2,7 +2,7 @@
  * `@rocketflare/kit-testkit/fixtures/cli`, the test context a domain's or a plugin's CLI test is
  * written with: logged in from its own environment (no file read or written), its fetch answering
  * by pathname and recording each call, output and log in memory; logged out, `requireClient`
- * refuses as the CLI does.
+ * refuses as the CLI does; the app's contracts handed on when given, the kit's own when not.
  */
 import { existsSync } from 'node:fs'
 import { EXIT_NOT_LOGGED_IN, exitCodeFor } from '@rocketflare/kit-cli/errors'
@@ -44,6 +44,13 @@ describe('commandTestContext', () => {
     const t = await commandTestContext({ contracts })
     const error = await captureError(requireClient(t.ctx).request('GET', '/api/missing'))
     expect(error.status ?? error.statusCode).toBe(404)
+  })
+
+  it('hands on the contracts it is given, and the kit’s own (no unit’s) without them', async () => {
+    expect((await commandTestContext({ contracts })).ctx.contracts).toBe(contracts)
+    const bare = (await commandTestContext({})).ctx.contracts
+    expect(bare.units).toEqual([])
+    expect(bare.features.FEATURE_KEYS).toEqual(contracts.features.FEATURE_KEYS)
   })
 
   it('logged out, requireClient refuses with the not-logged-in exit', async () => {

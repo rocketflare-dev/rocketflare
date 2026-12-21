@@ -94,6 +94,26 @@ export function packageKindDirs(root, id, kind) {
     .sort()
 }
 
+/**
+ * The folders of `kind` tests a nested package keeps beside its source, relative to its folder:
+ * for `cli`, each `src/<example>/cli` that exists. A CLI half's test sits beside its command, as
+ * it does once copied (`apps/cli/src/<id>/`, which the CLI's own vitest collects), so the copy
+ * moves it with the code; the package projects collect it from there.
+ * @param {string} root
+ * @param {string} id
+ * @param {string} kind
+ * @returns {string[]}
+ */
+function sourceKindDirs(root, id, kind) {
+  if (!NESTED_TEST_PACKAGES.includes(id) || kind !== 'cli') return []
+  const src = path.join(path.resolve(root), 'packages', id, 'src')
+  if (!existsSync(src)) return []
+  return readdirSync(src, { withFileTypes: true })
+    .filter(e => e.isDirectory() && existsSync(path.join(src, e.name, kind)))
+    .map(e => `src/${e.name}/${kind}`)
+    .sort()
+}
+
 /** Whether `id`'s tests run over the fixture app rather than the checkout's app. */
 export const runsOverFixtureApp = id => FIXTURE_APP_PACKAGES.includes(id)
 
@@ -600,15 +620,17 @@ export function packageTestDirs(root, kind, tiers = testTiers(root)) {
 
 /**
  * The folders of one kind of test the package projects collect, over the test kit's fixture app:
- * `packages/<id>/tests/<kind>` (`packageKindDirs`) for each of `tiers.fixture` that has one,
- * absolute, in package order.
+ * `packages/<id>/tests/<kind>` (`packageKindDirs`) for each of `tiers.fixture` that has one, and a
+ * nested package's tests beside its source (`sourceKindDirs`), absolute, in package order.
  * @param {string} root
  * @param {string} kind `api`, `ui`, `config`, `cli`, `evals`
  * @param {TestTiers} [tiers]
  */
 export function fixtureTestDirs(root, kind, tiers = testTiers(root)) {
   return (tiers.fixture ?? []).flatMap(id =>
-    packageKindDirs(root, id, kind).map(dir => path.join(path.resolve(root), 'packages', id, dir))
+    [...packageKindDirs(root, id, kind), ...sourceKindDirs(root, id, kind)].map(dir =>
+      path.join(path.resolve(root), 'packages', id, dir)
+    )
   )
 }
 

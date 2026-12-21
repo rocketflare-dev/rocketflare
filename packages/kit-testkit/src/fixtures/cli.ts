@@ -4,7 +4,6 @@
  * in memory. A domain's or a plugin's CLI test imports this instead of copying the kit's helpers.
  *
  *     const t = await commandTestContext({
- *       contracts,
  *       routes: { '/api/example-sales/leads': () => jsonResponse(body) },
  *     })
  *     await runLeadsList(t.ctx)
@@ -12,7 +11,9 @@
  *     expect(t.calls[0].url.searchParams.get('page')).toBeNull()
  *
  * Nothing touches the disk or the network: the key and server come from the context's own
- * environment, and a path no route names answers 404 in the error envelope.
+ * environment, and a path no route names answers 404 in the error envelope. A command that reads a
+ * closed set from `ctx.contracts` (an agent key, a feature name) is handed the app's contracts
+ * (`contracts`); one that parses only its own domain's schemas needs none.
  */
 import { randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
@@ -23,7 +24,7 @@ import type { CommandContext } from '@rocketflare/kit-cli/context'
 import { createMemoryLogger } from '@rocketflare/kit-cli/logger'
 import { createMemoryOutput } from '@rocketflare/kit-cli/output'
 import type { FetchLike } from '@rocketflare/kit-cli/plugins/api'
-import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
+import { buildKitContracts, type KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 
 export type { FetchLike } from '@rocketflare/kit-cli/plugins/api'
 
@@ -61,8 +62,11 @@ export const TEST_CLI_NAMES: CliNames = {
 }
 
 export interface CommandTestOptions {
-  /** The app's contracts (`@rocketflare/shared/contracts`), as the entry hands them. */
-  contracts: KitContracts
+  /**
+   * The app's contracts (`@rocketflare/shared/contracts`), as the entry hands them. Without them,
+   * the kit's own (no unit's), for a command that reads no closed set.
+   */
+  contracts?: KitContracts
   /** What the server answers, by pathname. */
   routes?: Record<string, Route>
   /** `--json` */
@@ -98,7 +102,8 @@ export async function commandTestContext(options: CommandTestOptions) {
     open: async () => {},
     names,
     binName: names.bin,
-    contracts: options.contracts,
+    // The kit's own members only: what a package compiled without the app's units sees.
+    contracts: options.contracts ?? (buildKitContracts([]) as unknown as KitContracts),
   }
   return { ctx, out, log, calls }
 }

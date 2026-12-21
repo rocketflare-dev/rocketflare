@@ -412,6 +412,21 @@ describe('a nested package (kit-examples): its tests one folder per example, the
     ])
   })
 
+  it('collects a CLI half’s test beside its command, where the copy lands it', () => {
+    write('packages/kit-examples/src/example-a/cli/index.ts', '')
+    write('packages/kit-examples/src/example-a/cli/index.test.ts', '')
+    write('packages/kit-examples/src/example-a/web/index.ts', '')
+    const tiers = testTiers(root, { env: {}, manifest: KIT })
+    expect(packageKindDirs(root, 'kit-examples', 'cli')).toEqual([])
+    expect(fixtureTestDirs(root, 'cli', tiers)).toEqual([
+      path.join(root, 'packages/kit-cli/tests/cli'),
+      path.join(root, 'packages/kit-examples/src/example-a/cli'),
+    ])
+    expect(fixtureTestDirs(root, 'api', tiers)).not.toContain(
+      path.join(root, 'packages/kit-examples/src/example-a/web')
+    )
+  })
+
   it('names its tests in the fixture program by a glob of their own', () => {
     const program = TYPECHECK_PROGRAMS.find(p => p.config === 'apps/web/tsconfig.kit-app.json')
     if (!program) throw new Error('no fixture program')

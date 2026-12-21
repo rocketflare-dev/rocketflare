@@ -87,6 +87,9 @@ export const IGNORED = Object.freeze([
   // A package's tests: compiled and run by the app that hosts them, never shipped in the package's
   // build. What they may import is held by their own rule (tests/kit-only/test-imports.test.ts).
   'packages/*/tests/**',
+  // An example's CLI half keeps its test beside its command, where its copy lands it
+  // (`apps/cli/src/<id>/`): a package test all the same, never shipped in a build.
+  'packages/kit-examples/src/*/cli/**/*.test.ts',
   ...MAINTAINER,
 ])
 
@@ -1444,6 +1447,18 @@ const EXAMPLES_ENTRIES = Object.freeze([
   'example-hr/web/server/tools',
   'example-hr/web/ui',
   'example-hr/web/ui/query-keys',
+  'example-sales/shared',
+  'example-sales/web',
+  'example-sales/web/db/schema',
+  'example-sales/web/server/leads',
+  'example-sales/web/server/tools',
+  'example-sales/web/ui',
+  'example-sales/web/ui/board',
+  'example-sales/web/ui/hooks/useLeadForm',
+  'example-sales/web/ui/hooks/useLeadRights',
+  'example-sales/web/ui/pages/LeadPage',
+  'example-sales/web/ui/pages/LeadsPage',
+  'example-sales/web/ui/query-keys',
 ])
 
 /** kit-evals' public modules: what the app's eval suites import. */
