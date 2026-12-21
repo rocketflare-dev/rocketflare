@@ -597,7 +597,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.13.0",
-      "digest": "d1accc8706cf27f19a91e6b4116ac414deacaa0466834b6d11f8d0d55f2a6bf8",
+      "digest": "4cc1ccc4133914eb210cc607c86196ce3254e474bc40cf34104be5673dc88024",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -965,7 +965,7 @@
         "tests/config/lazy-handler.test.ts": "101e44bdfc5ad057f36c37d3484deb905af9e30c77f055b50a8568acced68d08",
         "tests/config/lazy-router.test.ts": "54620b21607e268e6e8ff57ced9e054d62c100912868181d4aa02fb8dc2a1143",
         "tests/config/logger-browser.test.ts": "0c09e241899e415a9fe5c9854474c0daf190dbf4146dac9aee3f5c0587caa92f",
-        "tests/config/logger-errors.test.ts": "37d2bcc312a76408c7182825637aff2811aaf8f5d26c203573ce7aadd088033f",
+        "tests/config/logger-errors.test.ts": "6a596d9a9507fd3f49ad98d85e1a158955b864bd4a8c67a9caf356551e2cee39",
         "tests/config/observability.test.ts": "52ad6b9562373760714b5b46e793417cdda1fe5cf0bb02a1f336771d20762763",
         "tests/config/outside-mounts.test.ts": "23cecb4c57e2bb983fad944c195c69e6a000c001cdd3704ffd75bb5206c1cf25",
         "tests/config/permissions.test.ts": "14cb40fa6f56a404e03f6560e275c78f1e46c03be02e16c2a7a184796665c931",

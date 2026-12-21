@@ -146,7 +146,10 @@ describe('serializeError', () => {
 
   it('never leaves part of an address the length cap cut through', () => {
     const text = `${'word '.repeat(199)}alice.longname@example.com ${'tail '.repeat(300)}`
-    expect(JSON.stringify(serializeError(new Error(text)))).not.toMatch(/alice|example/)
+    const error = new Error(text)
+    // The stack's frames name the checkout's path, which may itself contain "example".
+    error.stack = `Error: ${text}`
+    expect(JSON.stringify(serializeError(error))).not.toMatch(/alice|example/)
   })
 
   it('leaves a package path in a stack alone, and still removes an address', () => {
