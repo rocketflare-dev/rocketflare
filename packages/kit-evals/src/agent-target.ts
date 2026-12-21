@@ -56,15 +56,22 @@ export interface AgentHarnessOptions {
   observe?: (world: CaseWorld, evalCase: EvalCase, input: unknown) => Promise<JsonValue>
 }
 
-/** `agents` is the app's directory (`registry.ts` `agentDirectory`), handed in by the suite. */
+/**
+ * `agents` is the directory to run against: by default the app's, as its agents unit carries it
+ * (every unit's agents and `CORE_AGENTS`), read when a case runs; a suite may hand in its own.
+ */
 export function agentHarness(
   agentKey: AgentKey,
-  agents: AgentDirectory<AnyAgentDefinition>,
+  directory?: AgentDirectory<AnyAgentDefinition>,
   options: AgentHarnessOptions = {}
 ): Harness<EvalCase, JsonValue | undefined> {
   return createHarness<EvalCase, JsonValue | undefined>({
     name: `rocketflare-agent:${agentKey}`,
     run: async ({ input: evalCase }) => {
+      // Imported here, not at the top: the agents unit's module graph is the app's runtime, which a
+      // suite handing in its own directory (and a test of this harness) never loads.
+      const agents =
+        directory ?? (await import('@rocketflare/kit-agents/unit')).agentDirectoryOf(testHost.units)
       const agent = agentOf(agents, agentKey)
       const world = await caseWorld(evalCase, [agent.meta.promptKey])
       const logger = loggerFor(world.cfg, { eval: evalCase.id })

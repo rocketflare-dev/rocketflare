@@ -8,12 +8,18 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import path from 'node:path'
 import { noteSteps, takenPaths } from '../../packages/kit-tools/src/upgrade/upgrade-plan.mjs'
+import { otherTreeEnv } from './scratch-checkout.mjs'
 
 /** The reason every rehearsal passes to `kit:release`'s skip flags. */
 export const SKIP_REASON = 'upgrade rehearsal: a scratch release, never tagged upstream'
 
 const sh = (cwd, cmd, args, { env, allowFail = false } = {}) => {
-  const r = spawnSync(cmd, args, { cwd, env, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
+  const r = spawnSync(cmd, args, {
+    cwd,
+    env: env ?? otherTreeEnv(),
+    encoding: 'utf8',
+    maxBuffer: 256 * 1024 * 1024,
+  })
   if (r.status !== 0 && !allowFail) {
     const tail = `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n').slice(-20).join('\n')
     throw new Error(`${cmd} ${args.join(' ')} exited ${r.status} in ${cwd}\n${tail}`)

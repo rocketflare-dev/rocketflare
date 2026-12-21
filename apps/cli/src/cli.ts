@@ -277,7 +277,7 @@ const traces = program
 traces
   .command('list')
   .description('list recent traces, newest first')
-  .option('--agent <key>', 'only this agent or surface, e.g. chat, research-topic')
+  .option('--agent <key>', 'only this agent or surface, e.g. chat, example-agents.research-topic')
   .option('--status <status>', 'ok | error', (value: string) => {
     if (value !== 'ok' && value !== 'error')
       throw new InvalidArgumentError('--status must be ok or error')

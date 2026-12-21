@@ -26,13 +26,6 @@
 import { getScriptDatabase } from '@rocketflare/kit-core/db/client'
 import { runSeed } from '@rocketflare/kit-tools/seed/seed'
 import { brandDevAccounts } from '@rocketflare/kit-ui/components/identity/dev-accounts'
-import {
-  researchTopicInputSchema,
-  researchTopicOutputSchema,
-  SUMMARIZE_TEXT_MAX_CHARS,
-  summarizeTextInputSchema,
-  summarizeTextOutputSchema,
-} from '@rocketflare/shared/ai/example-agents'
 import { BRAND } from '../src/brand'
 import { registeredSchema } from '../src/db/registered-schema'
 import { kit } from '../src/kit'
@@ -41,21 +34,20 @@ import { serverUnits } from '../src/units/server'
 // The app's entry: its database over its whole schema (plugins' and domains' tables included), its
 // installed plugins and domains, whose tenant and seed hooks run, every unit it composes (whether
 // the demo writes chat and knowledge rows follows them), its contracts (the flag
-// registry `--feature` writes to), its example agents' schemas, and its brand's name and dev
+// registry `--feature` writes to), the example agents' schemas, and its brand's name and dev
 // accounts (the domain the login page's quick-login buttons use too), handed to the seed library.
+//
+// `exampleAgents`: the demo's recorded runs of the kit's example agents, for an app that added the
+// `example-agents` domain (`pnpm examples add example-agents`). Hand it the domain's schemas from
+// `@rocketflare/shared/example-agents/index`: `summarizeText: { maxChars: SUMMARIZE_TEXT_MAX_CHARS,
+// input: summarizeTextInputSchema, output: summarizeTextOutputSchema }` and `researchTopic: {
+// input: researchTopicInputSchema, output: researchTopicOutputSchema }`. Empty: no recorded run.
 void runSeed({
   openDatabase: url => getScriptDatabase(url, process.env, registeredSchema),
   units: serverUnits,
   composedUnits: kit.units,
   contracts: kit.contracts,
-  exampleAgents: {
-    summarizeText: {
-      maxChars: SUMMARIZE_TEXT_MAX_CHARS,
-      input: summarizeTextInputSchema,
-      output: summarizeTextOutputSchema,
-    },
-    researchTopic: { input: researchTopicInputSchema, output: researchTopicOutputSchema },
-  },
+  exampleAgents: {},
   appName: BRAND.name,
   appSlug: BRAND.slug,
   devAccounts: brandDevAccounts(BRAND),

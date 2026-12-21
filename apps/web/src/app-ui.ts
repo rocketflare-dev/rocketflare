@@ -5,10 +5,5 @@
  */
 
 import type { AnyUiDomain } from '@rocketflare/kit-sdk/plugin-types'
-import { exampleHrUi } from './example-hr/ui'
-import { exampleSalesUi } from './example-sales/ui'
 
-export const APP_DOMAIN_UIS = [
-  exampleHrUi,
-  exampleSalesUi,
-] as const satisfies readonly AnyUiDomain[]
+export const APP_DOMAIN_UIS = [] as const satisfies readonly AnyUiDomain[]

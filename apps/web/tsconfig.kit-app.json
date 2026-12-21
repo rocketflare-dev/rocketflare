@@ -13,7 +13,10 @@
     "../../packages/kit-*/tests/api/**/*",
     "../../packages/kit-*/tests/ui/**/*",
     "../../packages/kit-*/tests/config/**/*",
-    "../../packages/kit-*/tests/cli/**/*"
+    "../../packages/kit-*/tests/cli/**/*",
+    "../../packages/kit-examples/tests/*/api/**/*",
+    "../../packages/kit-examples/tests/*/ui/**/*",
+    "../../packages/kit-examples/tests/*/config/**/*"
   ],
   "exclude": ["dist", "node_modules", ".wrangler"]
 }

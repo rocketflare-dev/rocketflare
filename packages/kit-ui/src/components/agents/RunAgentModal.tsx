@@ -9,10 +9,10 @@
 
 import { CpuChipIcon, PlayIcon } from '@heroicons/react/24/outline'
 import type { AgentInfo, CreateAgentRunResponse } from '@rocketflare/kit-contracts/registry/agents'
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, Suspense, useState } from 'react'
 import { isAgentRunsNotConfigured, useCreateAgentRun } from '../../hooks/useAgents'
 import { useOrgWords } from '../../kit-ui'
-import { EmptyState, Modal } from '../shared'
+import { EmptyState, Modal, SkeletonRows } from '../shared'
 import type { FormFor } from './forms/registry'
 import { type Issue, issuesFrom } from './issues'
 
@@ -105,12 +105,15 @@ function RunAgentForm({
   return (
     <form id="run-agent-form" onSubmit={submit} className="space-y-3" noValidate>
       <p className="text-sm text-secondary">{agent.description}</p>
-      <form.Component
-        value={draft}
-        onChange={setDraft}
-        issues={issues}
-        disabled={create.isPending}
-      />
+      {/* A unit's form arrives from a lazy module (`agentForms`): its fields load here. */}
+      <Suspense fallback={<SkeletonRows rows={3} />}>
+        <form.Component
+          value={draft}
+          onChange={setDraft}
+          issues={issues}
+          disabled={create.isPending}
+        />
+      </Suspense>
       {agent.exclusive && (
         <p className="text-xs text-muted">
           One at a time: if this agent is already queued or running for this {words.organisation},

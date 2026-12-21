@@ -7,7 +7,7 @@ in one Cloudflare Worker (`apps/web`), a CLI (`apps/cli`), private zod contracts
 ## How to build: `pnpm map`, one step at a time
 
 Any build, a new app, a stage or a feature, starts with **`pnpm map start "<what done looks like>"`**
-(`--app` on a fresh copy of the kit, which puts the rename and examples removal first; `--unattended`
+(`--app` on a fresh copy of the kit, which puts the rename first; `--unattended`
 when no person is there between turns, as in a `claude -p` order), then
 **`pnpm map next`**, and do what it prints until `pnpm map check` passes. It holds the order, the person's
 rules and every ticket's brief, and hands the work to subagents (the `Agent` tool, also listed as `Task`):
@@ -39,7 +39,7 @@ packages/kit-*/           the kit's code; each README.md says where a new thing 
 - **A new business process is a domain**; a plugin is a capability several apps or domains reuse. Reach
   another domain through its `public.ts` along a `dependsOn` edge, or by its event, never its tables
 - **Import only a kit package's public subpaths**, never `/internal/`. Packages import only earlier ones:
-  contracts, core, ai, agents, mcp, platform-cloudflare, ui, sdk, cli, tools, testkit, evals
+  contracts, core, ai, agents, mcp, platform-cloudflare, ui, sdk, cli, tools, examples, testkit, evals
 
 <!-- BEGIN:kit-sdk-index -->
 The names units import and the guides name, by package and subpath (generated). Every export, the test kit's included, with its lines: `grep -w <Name> docs/kit-sdk/llms.txt docs/kit-testkit/llms.txt`
@@ -48,7 +48,7 @@ The names units import and the guides name, by package and subpath (generated). 
 |root: docs/kit-sdk (@rocketflare/kit-sdk)
 |access:{sharedWithMyGroups}
 |agent-runs:{eventBinding,eventTrigger,settleAgentRun}
-|ai:{agentCtx,AgentCtx,AgentToolContext,defineTool,PluginAgent,Tool,toolCtx,ToolCtx}
+|ai:{AgentContext,agentCtx,AgentCtx,AgentToolContext,ChatMessage,defineTool,PluginAgent,Tool,toolCtx,ToolCtx}
 |assembly:{withPages,withRoutes}
 |auth:{AbilityCheck,definePublic,definePublicSql,DomainUnavailableError,hasFeature,isOwnerLevel,requireFeature,seesAllRows,User}
 |chat:{streamChat}
@@ -67,9 +67,9 @@ The names units import and the guides name, by package and subpath (generated). 
 |schema-symbols:{activityEvents,agentRuns,documents,groups,tenantIsolation,tenantRef,tenants,tenantUsers,timestamps,users}
 |secrets:{openSecret,sealSecret,signState,verifyState}
 |types:{Database,KitConfig,KitSchema,PluginConfig,PluginContext}
-|ui-kit:{AccessBadge,AccessPicker,api,ApiError,Avatar,ChatCardProps,ConfirmModal,EmptyState,FieldError,formatDateTime,Modal,notifyUnauthorized,PageHeader,PaginationControls,SearchInput,SectionPanel,SectionPanelSkeleton,showToast,SideNav,SkeletonRows,timeAgo,UnitSectionProps,UnitSections,UpdateBanner,useAuth,useFeature,useNavigationEntries,usePermissions,useRoleLabel,useTenancyMode,useUiExtensions,VisibilityModal}
+|ui-kit:{AccessBadge,AccessPicker,api,ApiError,Avatar,ChatCardProps,ConfirmModal,EmptyState,FieldError,fieldErrorFor,formatDateTime,Markdown,Modal,notifyUnauthorized,PageHeader,PaginationControls,Provenance,SearchInput,SectionPanel,SectionPanelSkeleton,showToast,SideNav,SkeletonRows,timeAgo,UnitSectionProps,UnitSections,UpdateBanner,useAuth,useCitationSources,useFeature,useNavigationEntries,usePermissions,useRoleLabel,useTenancyMode,useUiExtensions,VisibilityModal}
 |ui-runs:{runOwesAnswer,RunStatusBadge,RunTimeline,useAgentRun,useLiveRun}
-|ui-wiring:{defineDomainUi,NavGuard,UiPlugin,withPages}
+|ui-wiring:{AgentForm,AgentFormProps,AgentOutput,AgentOutputProps,defineDomainUi,NavGuard,UiPlugin,withPages}
 |units:{extensions,lazyHandler}
 |upload-targets:{adaptPluginUploadTarget}
 |uploads:{PluginUploadTarget,recordStoredFile,storeUploadedFile}

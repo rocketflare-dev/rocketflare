@@ -102,6 +102,8 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
         'kit-ai',
         'kit-core',
         'kit-evals',
+        // Its own typecheck registers its tables on the handle (`src/registry.test-d.ts`).
+        'kit-examples',
         'kit-mcp',
         'kit-platform-cloudflare',
         'kit-sdk',
@@ -315,7 +317,7 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
       module: './routes/me',
       status: COVERED,
     }),
-    routes('route:members', 'members and their groups', [], ['kit-cli', 'kit-ui'], {
+    routes('route:members', 'members and their groups', [], ['kit-cli', 'kit-examples', 'kit-ui'], {
       module: './routes/members',
       status: COVERED,
     }),

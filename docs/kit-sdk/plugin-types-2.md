@@ -144,6 +144,7 @@ interface UiPlugin<S extends SharedPlugin = SharedPlugin>
 - `userMenu?: readonly UserMenuLink[]` — Links in the header's account menu (`UserMenuLink`), after the kit's Profile and Notifications, behind each link's guard and the unit's domain.
 - `notificationLinks?: NotificationLinks` — Where a notification of one of its OWN types goes when clicked, in the bell and on `/notifications`.
 - `agentForms?: Readonly<Partial<Record<AgentKeyOf<S> & string, AgentForm>>>` — `AGENT_FORMS` entries for the agents this plugin registers.
+- `agentOutputs?: Readonly<Partial<Record<AgentKeyOf<S> & string, AgentOutput>>>` — The run page's typed output views for the agents this unit registers (`AgentOutput`).
 - `extensions?: Readonly<Record<string, readonly unknown[]>>` — Cross-plugin registries for the browser, the UI twin of `ServerPlugin.extensions`.
 
 ## UiUnit

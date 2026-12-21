@@ -286,6 +286,11 @@ describe('sections, trust and the cap delay', () => {
   it('reads trust and the reviewer from the document', () => {
     expect(documentSourceKind({ origin: 'integration', source: 'm365:mail' })).toBe('integration')
     expect(documentSourceKind({ origin: 'upload', source: 'agent:weekly-digest' })).toBe('agent')
+    // A unit's agent indexes through the SDK (`ctx.ingestDocument`), which records `integration`:
+    // its output is an agent's all the same.
+    expect(documentSourceKind({ origin: 'integration', source: 'agent:orders.triage' })).toBe(
+      'agent'
+    )
     expect(documentSourceKind({ origin: 'upload', source: null })).toBe('upload')
     expect(documentReviewer({ reviewerUserId: 'r', ownerUserId: 'o' })).toBe('r')
     expect(documentReviewer({ reviewerUserId: null, ownerUserId: 'o' })).toBe('o')

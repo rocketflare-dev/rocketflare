@@ -152,7 +152,8 @@ export interface UpgradePlan {
     deletedByApp: PathEntry[]
     skippedSurface: { path: string; surface: string }[]
     appFileThere: { path: string; kit: string }[]
-    keptRemovedByKit: PathEntry[]
+    /** `example`: the surface id of an example the app kept as its own domain (`copyFrom`). */
+    keptRemovedByKit: (PathEntry & { example?: string })[]
     /** Porting-note steps made in a file the upgrade leaves to the app (`anchored-edits.mjs`). */
     patched: { path: string; version: string; edit: string; what: string }[]
   }

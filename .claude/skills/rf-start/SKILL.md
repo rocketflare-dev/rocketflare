@@ -67,10 +67,8 @@ Ask whether they have a written spec, brief or notes. Yes: `/rf-design --review 
 
 1. `pnpm dev:stop`, then `pnpm dev:db:down`: the rename changes the database's name.
 2. Run `/rf-adapt` with `app.slug`, `app.name` and `app.domain` from `docs/design/design.json`.
-3. Run `pnpm examples`, show its table, and ask: **remove all** (usual once a design exists), **remove
-   some**, or **keep them to read during Stage 1**. To remove: `pnpm examples remove --all` (or the ids) shows the
-   plan; on their yes, the same with `--apply`, on a clean tree; run each step it prints, showing the `DROP TABLE`
-   lines of the migration; commit "Remove the kit's examples".
+3. Nothing to remove: the example domains are not wired into the app, and stay in `packages/kit-examples`
+   to read. Say so, and that `pnpm examples add <id>` copies one in when a stage wants it running.
 
 ## 5. Hand over
 

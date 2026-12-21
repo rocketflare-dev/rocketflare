@@ -303,7 +303,8 @@ later 1.x release, merging three ways.
   its repository and its own code, settings and migrations are carried in. `kit:upgrade` refuses the crossing and
   prints the guide. The database step: `docs/RLS.md`, "After a replant". The `0.52` line takes security fixes only
 - **13.9 How an app is born**: `/rf-start` runs the whole path (detach, setup, the design conversation, the rename),
-  `/rf-adapt` the rename alone, `/rf-build` each stage and feature after it (§13.12). `.rocketflare.json` holds the kit release it came from (`kit.version`), the app's
+  `/rf-adapt` the rename alone, `/rf-build` each stage and feature after it (§13.12). A new app starts with no
+  examples wired, so there is nothing to remove: they stay in `packages/kit-examples` (§20). `.rocketflare.json` holds the kit release it came from (`kit.version`), the app's
   names, its plugins and the guard's switch; the app's own version starts at `0.1.0`. Who owns each guidance file:
   root `KIT.md`, "Changing the kit's code". An app extends a kit skill in `docs/app/skills/<skill>.md`: it may add
   steps, never relax the skill's safety rules
@@ -427,8 +428,9 @@ filtered by the person's access and the organisation's exposure (`read_only` by 
 
 A domain holds this app's own concepts and logic; a plugin is a reusable capability that works across domains and
 across apps. A second process is another domain, not a new copy. Both are units. A domain has no manifest and no
-barrel: it is written in place (`apps/web/src/<id>/`) and listed by hand in five app lists. Worked examples:
-`apps/web/src/example-hr/` and `apps/web/src/example-sales/`.
+barrel: it is written in place (`apps/web/src/<id>/`) and listed by hand in five app lists. Worked examples, in
+`packages/kit-examples` (read there; `pnpm examples add <id>` copies one in as the app's own domain):
+`src/example-hr/` and `src/example-sales/`.
 
 **Read**
 - Declaring one, the five lists, "Reaching another unit", "Code two domains share", who may use it, the boundary

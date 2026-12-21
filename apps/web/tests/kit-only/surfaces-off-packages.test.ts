@@ -46,6 +46,7 @@ interface SurfaceEntry {
   paths: string[]
   registries?: string[]
   remove?: { edits?: { file: string }[] }
+  wiring?: { edits?: { file: string }[] }
 }
 
 const { manifest } = readManifest(REPO_ROOT)
@@ -75,6 +76,7 @@ function packageEntries(): string[] {
       ...s.paths.map(p => ['paths', p] as [string, string]),
       ...(s.registries ?? []).map(r => ['registries', r] as [string, string]),
       ...(s.remove?.edits ?? []).map(e => ['remove.edits', e.file] as [string, string]),
+      ...(s.wiring?.edits ?? []).map(e => ['wiring.edits', e.file] as [string, string]),
     ]
     for (const [field, entry] of entries) {
       const file = entry.split('#')[0] as string

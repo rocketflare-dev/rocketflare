@@ -207,6 +207,7 @@ pnpm kit:verify · pnpm kit:upgrade        # the kit files the app edited / plan
 pnpm eval [suite]                         # real-model evals, never in the gate (/rf-evals)
 pnpm startup                              # the Worker's start-up time
 pnpm map next                             # a build in progress: its next step (pnpm map --help)
+pnpm examples · pnpm examples add <id>    # the kit's worked examples (packages/kit-examples) / copy one in as the app's domain
 ```
 
 ### 1.10 Public URL via tunnel `[ready]` (optional)
@@ -496,7 +497,7 @@ As a global admin, **Admin → Feature flags** sets a flag on, off or to a perce
 organisation.
 
 `FEATURES_ENABLED` in `[vars]` lists the `environmentGated` flags a deployment ships at all: one not named there is
-off, whatever the page says. Locally, `.dev.vars` must name them too. Adding a flag: `features` in a unit's shared contract (`packages/shared/src/example-hr/index.ts`).
+off, whatever the page says. Locally, `.dev.vars` must name them too. Adding a flag: `features` in a unit's shared contract (`packages/kit-examples/src/example-hr/shared/index.ts`).
 Verify: `pnpm cli features list --json` prints the flags in effect.
 
 ### 2.9 Rebrand checklist

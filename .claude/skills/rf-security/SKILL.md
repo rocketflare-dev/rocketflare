@@ -94,7 +94,7 @@ Report the counts, each confirmed finding with its severity, and everything `nee
 blocks it. How to read each output file, and the limits of a run: [guide.md](guide.md). State the coverage honestly: a clean run is not proof of no bugs.
 
 The audit does not change source. When a finding is fixed, its proof becomes a permanent regression test: in an app,
-under `apps/web/tests/api/`; in the kit, in the `tests/api/security/` folder of the package it fixes.
+an api test under `apps/web/tests/` (a domain's in its `<domain>/api/` folder); in the kit, in the `tests/api/security/` folder of the package it fixes.
 
 ## Public report
 

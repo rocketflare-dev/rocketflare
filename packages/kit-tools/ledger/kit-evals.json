@@ -51,7 +51,7 @@
     "kit-evals/.#TRAJECTORY_MODES": { "kind": "const", "tier": "public", "hash": "9dea12947943", "refs": [] },
     "kit-evals/.#TrajectoryJudge": { "kind": "const", "tier": "public", "hash": "a9b339e5e82b", "refs": ["EvalJudge","TrajectoryMode"] },
     "kit-evals/.#TrajectoryMode": { "kind": "type", "tier": "public", "hash": "225f45b483eb", "refs": ["EvalTrajectoryMode"] },
-    "kit-evals/.#agentHarness": { "kind": "function", "tier": "public", "hash": "d69fd5942cfb", "refs": ["AgentDirectory","AgentHarnessOptions","AgentKey","AnyAgentDefinition","EvalCase"] },
+    "kit-evals/.#agentHarness": { "kind": "function", "tier": "public", "hash": "2fb572ddb927", "refs": ["AgentDirectory","AgentHarnessOptions","AgentKey","AnyAgentDefinition","EvalCase"] },
     "kit-evals/.#averagePrecision": { "kind": "function", "tier": "public", "hash": "674bbec8fc28", "refs": ["Score"] },
     "kit-evals/.#budgetScore": { "kind": "function", "tier": "public", "hash": "281b644364fb", "refs": ["Budget","Score","Spend"] },
     "kit-evals/.#caseWorld": { "kind": "function", "tier": "public", "hash": "6e495dcd4329", "refs": ["CaseWorld","EvalCase"] },

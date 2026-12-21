@@ -54,10 +54,21 @@ const OTHER_PLUGINS = ['.rocketflare.json', '.rocketflare.local.json']
   .some(surface => surface.kind === 'plugin' && surface.id !== 'example-feature')
 const MIGRATIONS = path.join(WEB, 'migrations')
 
+/**
+ * The kit's own app dropping the example domains' tables when they moved to `packages/kit-examples`
+ * (#482). A 0.51 copy had them, and a replanted copy keeps them as its own domains (their tables in
+ * its schema: {@link EXAMPLE_SCHEMAS}), so its own `db:generate` never writes this one.
+ */
+const EXAMPLES_DROPPED = '0053_kit-drop-example-domains'
+const EXAMPLE_SCHEMAS = ['example-hr', 'example-sales'].map(id =>
+  path.join(WEB, `../../packages/kit-examples/src/${id}/web/db/schema.ts`)
+)
+
 /** 1.x's own migrations: everything after 0.x's last (0046). */
 const KIT_MIGRATION_FILES = fs
   .readdirSync(MIGRATIONS)
   .filter(f => /^\d{4}_.*\.sql$/.test(f) && Number(f.slice(0, 4)) >= 47)
+  .filter(f => f !== `${EXAMPLES_DROPPED}.sql`)
 
 /**
  * The tables 1.x's migrations create (the email outbox, #389): a 0.x database has none of them,
@@ -492,16 +503,17 @@ describe("the carry's role rewrite", () => {
 // ------------------------------------------------------------------ drizzle-kit
 
 /**
- * `drizzle-kit generate` over `dir` against this app's schema; the new SQL file's text. The config
- * is written in a folder of its own outside the checkout: a file under `apps/` would be seen, and
- * then miss, by every test that walks the source tree (the conformance rule's) while this one runs.
+ * `drizzle-kit generate` over `dir` against this app's schema with the example domains kept; the
+ * new SQL file's text. The config is written in a folder of its own outside the checkout: a file
+ * under `apps/` would be seen, and then miss, by every test that walks the source tree (the
+ * conformance rule's) while this one runs.
  */
 function generate(dir: string): string {
   const configDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rf-replant-drizzle-'))
   const config = path.join(configDir, 'drizzle.config.ts')
   fs.writeFileSync(
     config,
-    `export default ${JSON.stringify({ schema: path.join(WEB, 'src/db/schema/index.ts'), out: path.relative(WEB, dir), dialect: 'postgresql', strict: true, dbCredentials: { url: 'postgresql://none:none@127.0.0.1:1/none' } })}\n`
+    `export default ${JSON.stringify({ schema: [path.join(WEB, 'src/db/schema/index.ts'), ...EXAMPLE_SCHEMAS], out: path.relative(WEB, dir), dialect: 'postgresql', strict: true, dbCredentials: { url: 'postgresql://none:none@127.0.0.1:1/none' } })}\n`
   )
   try {
     const before = new Set(fs.readdirSync(dir))
@@ -591,6 +603,7 @@ function replantedFolder(target = role): string {
   const dir = copyFolder(legacy)
   expect(carryMigrations(dir, legacy, { role: target }).refused).toEqual([])
   const journal = JSON.parse(fs.readFileSync(path.join(MIGRATIONS, 'meta/_journal.json'), 'utf8'))
+  journal.entries = journal.entries.filter((e: { tag: string }) => e.tag !== EXAMPLES_DROPPED)
   fs.writeFileSync(path.join(dir, 'meta/_journal.json'), JSON.stringify(journal))
   for (const { tag } of journal.entries) {
     if (!fs.existsSync(path.join(dir, `${tag}.sql`))) {

@@ -25,12 +25,12 @@ describe('the release manifest of this checkout', () => {
     expect(releaseManifestState(REPO_ROOT).fresh, `run pnpm kit:manifest`).toBe(true)
   })
 
-  it('kit:verify finds the thirteen sealed packages (twelve kit packages and the example plugin) clean against it', () => {
+  it('kit:verify finds the fourteen sealed packages (thirteen kit packages and the example plugin) clean against it', () => {
     const report = verifyTree(REPO_ROOT)
     expect(report.mode).toBe('kit')
     expect(report.status, renderReport(report)).toBe('clean')
     // Plus each plugin package kit.yml's plugins job installs, checked against its own release.
-    expect(report.checked?.packages).toBe(13 + ADDED_PLUGINS.size)
+    expect(report.checked?.packages).toBe(14 + ADDED_PLUGINS.size)
   })
 })
 

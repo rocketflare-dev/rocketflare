@@ -87,6 +87,12 @@ export const IGNORED = Object.freeze([
   // A package's tests: compiled and run by the app that hosts them, never shipped in the package's
   // build. What they may import is held by their own rule (tests/kit-only/test-imports.test.ts).
   'packages/*/tests/**',
+  // An example's CLI half keeps its test beside its command, where its copy lands it
+  // (`apps/cli/src/<id>/`): a package test all the same, never shipped in a build.
+  'packages/kit-examples/src/*/cli/**/*.test.ts',
+  // An example's eval suites, datasets and baselines: copied into an app's `apps/evals` and run
+  // there by `pnpm eval`, never compiled, run or shipped in the package.
+  'packages/kit-examples/src/*/evals/**',
   ...MAINTAINER,
 ])
 
@@ -480,6 +486,13 @@ export const KIT_PACKAGES = Object.freeze([
     ],
   },
   {
+    // The kit's worked examples, each laid out as the app domain it is copied into (`pnpm
+    // examples add`). Born a package, so nothing outside its folder is its; only the fixture app
+    // wires it, never an app.
+    id: 'kit-examples',
+    files: [],
+  },
+  {
     id: 'kit-testkit',
     files: [
       'apps/web/tests/kit/**',
@@ -507,6 +520,13 @@ export const KIT_PACKAGES = Object.freeze([
     files: ['apps/evals/kit/**'],
   },
 ])
+
+/**
+ * The kit packages whose source is an app's own code once copied (`pnpm examples add`): an app
+ * domain's server, UI and contracts, written against the app's types (`Database`) as a domain is.
+ * The package rules about the narrowest view a package function takes do not apply to them.
+ */
+export const APP_CODE_PACKAGES = Object.freeze(['kit-examples'])
 
 /**
  * Where a plugin's seeded host files live (`hostFiles`, imported as `@/host/<id>/…`;
@@ -844,6 +864,7 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'components/agents/forms/registry',
   'components/agents/forms/types',
   'components/agents/interrupts/ActionRequiredPanel',
+  'components/agents/outputs/types',
   'components/agents/timeline/RunTimeline',
   'components/agents/timeline/timelineModel',
   'components/agents/timeline/toolResults',
@@ -1416,6 +1437,40 @@ const TESTKIT_ENTRIES = Object.freeze([
   'setup/setup',
 ])
 
+/**
+ * kit-examples' modules the test kit's fixture app wires (each example's server, UI and shared
+ * halves and its tables), and the ones its own tests reach by name across an example's roots
+ * (`EXAMPLE_SPECIFIER_TABLE`, kit-tools' `plugins/examples-copy.mjs`). Public as kit
+ * packages go, but no app imports them: an app takes an example by copying it.
+ */
+const EXAMPLES_ENTRIES = Object.freeze([
+  'example-agents/shared',
+  'example-agents/web',
+  'example-agents/web/server/summarize-text',
+  'example-agents/web/server/triage-research',
+  'example-agents/web/ui',
+  'example-agents/web/ui/outputs/research-topic',
+  'example-hr/shared',
+  'example-hr/web',
+  'example-hr/web/db/schema',
+  'example-hr/web/public',
+  'example-hr/web/server/tools',
+  'example-hr/web/ui',
+  'example-hr/web/ui/query-keys',
+  'example-sales/shared',
+  'example-sales/web',
+  'example-sales/web/db/schema',
+  'example-sales/web/server/leads',
+  'example-sales/web/server/tools',
+  'example-sales/web/ui',
+  'example-sales/web/ui/board',
+  'example-sales/web/ui/hooks/useLeadForm',
+  'example-sales/web/ui/hooks/useLeadRights',
+  'example-sales/web/ui/pages/LeadPage',
+  'example-sales/web/ui/pages/LeadsPage',
+  'example-sales/web/ui/query-keys',
+])
+
 /** kit-evals' public modules: what the app's eval suites import. */
 const EVALS_ENTRIES = Object.freeze(['.', 'conflict-chat', 'facts'])
 
@@ -1434,6 +1489,7 @@ export const PACKAGE_ENTRIES = Object.freeze({
   'kit-sdk': SDK_ENTRIES,
   'kit-cli': CLI_ENTRIES,
   'kit-tools': TOOLS_ENTRIES,
+  'kit-examples': EXAMPLES_ENTRIES,
   'kit-testkit': TESTKIT_ENTRIES,
   'kit-evals': EVALS_ENTRIES,
 })
@@ -1744,6 +1800,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'setup/internal/rename-lib',
     'upgrade/internal/upgrade-lib',
   ]),
+  'kit-examples': Object.freeze([]),
   'kit-testkit': Object.freeze([
     // The helpers the kit's own tests use and an app's do not: kit-internal, so a package's tests may import them and an app's may not.
     'internal/agent-directory',

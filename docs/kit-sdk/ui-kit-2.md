@@ -6,6 +6,26 @@ The COMPONENTS half of the UI kit — for a plugin's PAGES, never for its `ui/in
 
 The contents are in [`@rocketflare/kit-sdk/ui-kit`](ui-kit.md).
 
+## sourceFromCard
+
+function. Declared in `packages/kit-ui/src/components/shared/Provenance.tsx`.
+
+A document card (chat stream, tool result, search) as a source.
+
+```ts
+function sourceFromCard(card: DocumentCard): ProvenanceSource
+```
+
+## sourceFromCitation
+
+function. Declared in `packages/kit-ui/src/components/shared/Provenance.tsx`.
+
+A citation an agent returned (`{ documentId, title }`) as a source.
+
+```ts
+function sourceFromCitation(citation: { documentId: string title: string }): ProvenanceSource
+```
+
 ## sourceFromFact
 
 function. Declared in `packages/kit-ui/src/components/shared/Provenance.tsx`.
@@ -183,6 +203,14 @@ function. Declared in `packages/kit-ui/src/hooks/useAuth.tsx`.
 
 ```ts
 function useAuth(): AuthContextValue
+```
+
+## useCitationSources
+
+function. Declared in `packages/kit-ui/src/hooks/useCitationSources.ts`.
+
+```ts
+function useCitationSources(citations: readonly Citation[]): ProvenanceSource[]
 ```
 
 ## useFeature

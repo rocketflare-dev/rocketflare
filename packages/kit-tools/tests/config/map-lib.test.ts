@@ -133,7 +133,7 @@ describe('one open build', () => {
 })
 
 describe('the phases', () => {
-  it('setup: refuses while the app is unnamed or an example is installed, then passes', () => {
+  it('setup: refuses while the app is unnamed, then passes with an example still installed', () => {
     write(
       'packages/kit-tools/kit.json',
       JSON.stringify({
@@ -150,7 +150,9 @@ describe('the phases', () => {
     const state = startBuild(root, { destination: 'A new app', app: true })
     expect(state.tickets.map(t => t.kind)).toEqual(['setup'])
     expect(next(root)).toContain('### T1 · setup · model: sonnet')
-    expect(phaseUnmet(root, st(), 'setup')).toHaveLength(2)
+    expect(phaseUnmet(root, st(), 'setup')).toEqual([
+      '.rocketflare.json has no app yet: the rename has not run',
+    ])
     expect(phase()).toBe('setup')
 
     write(
@@ -161,8 +163,7 @@ describe('the phases', () => {
         surfaces: [],
       })
     )
-    expect(phaseUnmet(root, st(), 'setup')).toEqual(['the example example-desk is still installed'])
-    rmSync(path.join(root, 'apps'), { recursive: true })
+    expect(phaseUnmet(root, st(), 'setup')).toEqual([])
     next(root)
     expect(phase()).toBe('chart')
   })

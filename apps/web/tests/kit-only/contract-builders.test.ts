@@ -1,6 +1,6 @@
 /**
- * The kit's composed contracts, pinned to the kit's own makeup: the example agents, the
- * `example-feature` plugin and the `example-hr` / `example-sales` domains. The composers
+ * The kit's composed contracts, pinned to the kit's own makeup: the example agents and the
+ * `example-feature` plugin (the kit's app has no domains of its own). The composers
  * (`packages/shared/src/{jobs,features,permissions,realtime}.ts`, `ai/agents.ts`) call the generic
  * builders in `packages/shared/src/kit/` with `CONTRACT_UNITS`; this file states what those calls
  * produce, as types (checked by `pnpm typecheck`) and at run time, and that the registry-derived
@@ -85,12 +85,7 @@ import { REALTIME_INVALIDATIONS } from '@rocketflare/shared/realtime'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import type { z } from 'zod'
 
-const EXAMPLE_AGENTS = ['summarize-text', 'research-topic', 'triage-research'] as const
-const UNIT_AGENTS = [
-  'example-feature.note-stats',
-  'example-sales.qualify-lead',
-  'example-sales.lead-follow-up',
-] as const
+const UNIT_AGENTS = ['example-feature.note-stats'] as const
 const CORE_JOBS = [
   'email.send',
   'document.index',
@@ -103,7 +98,7 @@ const CORE_JOBS = [
   'document.contextualize',
 ] as const
 const CORE_FEATURE_KEYS = ['knowledge-facts', 'mcp', 'knowledge-context'] as const
-const UNIT_FEATURES = ['example-feature', 'example-hr', 'example-sales'] as const
+const UNIT_FEATURES = ['example-feature'] as const
 
 /** The plugins installed beside the vendored `example-feature`: none in the kit as it ships. */
 type Installed = Exclude<(typeof SHARED_PLUGINS)[number], typeof exampleFeatureShared>
@@ -117,9 +112,7 @@ const kitOwn = (keys: readonly string[], theirs: (key: string) => boolean = ofIn
 
 describe('the composed contracts, as types', () => {
   it('names exactly the kit’s agent keys, job types, flags and subjects', () => {
-    expectTypeOf<AgentKey>().toEqualTypeOf<
-      (typeof EXAMPLE_AGENTS)[number] | (typeof UNIT_AGENTS)[number] | AgentKeyOf<Installed>
-    >()
+    expectTypeOf<AgentKey>().toEqualTypeOf<(typeof UNIT_AGENTS)[number] | AgentKeyOf<Installed>>()
     expectTypeOf<z.infer<typeof agentKeySchema>>().toEqualTypeOf<AgentKey>()
     expectTypeOf<JobType>().toEqualTypeOf<
       (typeof CORE_JOBS)[number] | 'example-feature.ping' | JobTypeOf<Installed>
@@ -129,12 +122,7 @@ describe('the composed contracts, as types', () => {
     >()
     expectTypeOf<z.infer<typeof featureNameSchema>>().toEqualTypeOf<FeatureName>()
     expectTypeOf<Subjects>().toEqualTypeOf<
-      | CoreSubject
-      | 'ExampleNote'
-      | 'ExampleLeaveRequest'
-      | 'ExampleLead'
-      | FeatureSubject
-      | SubjectOf<Installed>
+      CoreSubject | 'ExampleNote' | FeatureSubject | SubjectOf<Installed>
     >()
   })
 
@@ -169,7 +157,7 @@ describe('the composed contracts, as types', () => {
 
 describe('the composed contracts, at run time', () => {
   it('lists the example agents first, then each unit’s, and accepts only those', () => {
-    expect(kitOwn(AGENT_KEYS)).toEqual([...EXAMPLE_AGENTS, ...UNIT_AGENTS])
+    expect(kitOwn(AGENT_KEYS)).toEqual([...UNIT_AGENTS])
     for (const key of AGENT_KEYS) expect(agentKeySchema.safeParse(key).success, key).toBe(true)
     const refused = agentKeySchema.safeParse('no-such-agent')
     expect(refused.success).toBe(false)
@@ -225,7 +213,7 @@ describe('the composed contracts, at run time', () => {
     ])
     expect(new Set(FEATURE_KEYS)).toEqual(new Set(FEATURES))
     expect(Object.keys(FEATURE_FLAGS)).toEqual(FEATURE_KEYS)
-    expect(featureNameSchema.safeParse('example-hr').success).toBe(true)
+    expect(featureNameSchema.safeParse('example-feature').success).toBe(true)
     expect(featureNameSchema.safeParse('no-such-flag').success).toBe(false)
   })
 

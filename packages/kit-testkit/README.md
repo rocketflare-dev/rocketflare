@@ -14,7 +14,7 @@ own composition, the kit checks, and what vitest runs around the tests.
 Imports: `@rocketflare/kit-agents`, `@rocketflare/kit-ai`, `@rocketflare/kit-cli`,
 `@rocketflare/kit-contracts`, `@rocketflare/kit-core`, `@rocketflare/kit-mcp`,
 `@rocketflare/kit-platform-cloudflare`, `@rocketflare/kit-sdk`, `@rocketflare/kit-tools`,
-`@rocketflare/kit-ui`.
+`@rocketflare/kit-ui`; its fixture app also `@rocketflare/kit-examples`, whose examples it wires.
 
 `@testkit/*` resolves the public entries only, and in test configurations only.
 

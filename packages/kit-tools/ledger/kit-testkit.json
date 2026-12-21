@@ -172,7 +172,7 @@
     "kit-testkit/./fixtures/bindings#testRuns": { "kind": "function", "tier": "public", "hash": "4e1e3f8c045c", "refs": ["RunEngine","TestEnv"] },
     "kit-testkit/./fixtures/bindings#waitOnExecutionContext": { "kind": "function", "tier": "public", "hash": "2809b19821d2", "refs": ["TestExecutionContext"] },
     "kit-testkit/./fixtures/bindings#workflowStepOf": { "kind": "function", "tier": "public", "hash": "06215b209c95", "refs": ["RunInvocation","WorkflowStep"] },
-    "kit-testkit/./fixtures/cli#CommandTestOptions": { "kind": "interface", "tier": "public", "hash": "e615aca759e4", "refs": ["CliNames","KitContracts","Route"] },
+    "kit-testkit/./fixtures/cli#CommandTestOptions": { "kind": "interface", "tier": "public", "hash": "2f4d99675a66", "refs": ["CliNames","KitContracts","Route"] },
     "kit-testkit/./fixtures/cli#FetchLike": { "kind": "type", "tier": "public", "hash": "81fb5baff01e", "refs": [] },
     "kit-testkit/./fixtures/cli#Route": { "kind": "type", "tier": "public", "hash": "744a352ab339", "refs": [] },
     "kit-testkit/./fixtures/cli#TEST_CLI_NAMES": { "kind": "const", "tier": "public", "hash": "41c15e5b634a", "refs": ["CliNames"] },

@@ -13,7 +13,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { reportJson } from '../../../../packages/kit-tools/src/upgrade/upgrade-report.mjs'
 import {
   editApp,
@@ -43,7 +43,10 @@ import {
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const FROM = '1.5.0'
 const tmp = mkdtempSync(path.join(tmpdir(), 'rf-rehearse-test-'))
-afterAll(() => rmSync(tmp, { recursive: true, force: true }))
+afterAll(() => {
+  vi.unstubAllEnvs()
+  rmSync(tmp, { recursive: true, force: true })
+})
 
 /** A scaffold file the kit changed since 1.5.0 far from where the app edits it: merged. */
 const MERGED = 'apps/web/src/ui/pages/Login.tsx'
@@ -55,6 +58,9 @@ describe('an app born at 1.5.0, its scaffold edited, upgraded to this tree', () 
   let problems: string[]
 
   beforeAll(() => {
+    // A package this checkout's `pnpm test --kit` may name and the old release has not: the
+    // commands run in the release's trees must not inherit it.
+    vi.stubEnv('TEST_KIT_PACKAGES', 'kit-not-in-old-releases')
     const version = nextVersion(FROM)
     const base = releaseAt(FROM, path.join(tmp, 'base'))
     const target = targetTree(path.join(tmp, 'target'), version, FROM)

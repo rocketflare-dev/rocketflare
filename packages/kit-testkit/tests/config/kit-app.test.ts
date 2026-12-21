@@ -17,12 +17,20 @@ const TESTKIT = path.resolve(__dirname, '../..')
 const MIGRATIONS = path.join(TESTKIT, 'migrations')
 
 describe('the fixture app', () => {
-  it('composes the kit’s units, in kit order, and nothing of an app’s', async () => {
+  it('composes the kit’s units, in kit order, then the kit’s examples, nothing of an app’s', async () => {
     const { kit } = await import('../../kit-app/web/src/kit')
-    expect(kit.units.map(u => u.id)).toEqual(Object.values(KIT_UNIT_IDS))
-    expect(kit.units.every(u => u.kind === 'kit')).toBe(true)
-    // The contracts it hands the kit open no unit of an app's: the kit's example agents only.
-    expect(kit.contracts.units.map(u => u.id)).toEqual(['app'])
+    // Its domains are kit-examples' (the codemod's stubs), so their tests run over it.
+    const { APP_DOMAINS } = await import('../../kit-app/web/src/app')
+    const examples = APP_DOMAINS.map(d => d.id)
+    expect(examples.length).toBeGreaterThan(0)
+    const kitUnits = Object.values(KIT_UNIT_IDS)
+    expect(kit.units.map(u => u.id)).toEqual([...kitUnits, ...examples])
+    expect(kit.units.map(u => u.kind)).toEqual([
+      ...kitUnits.map(() => 'kit'),
+      ...examples.map(() => 'domain'),
+    ])
+    // The contracts it hands the kit: the kit's example agents (`app`), then the examples'.
+    expect(kit.contracts.units.map(u => u.id)).toEqual(['app', ...examples])
   })
 
   it('its migrations create exactly the tables its schema barrel declares', async () => {

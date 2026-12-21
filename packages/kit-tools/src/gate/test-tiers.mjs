@@ -57,6 +57,7 @@ export const FIXTURE_APP_PACKAGES = Object.freeze([
   'kit-cli',
   'kit-contracts',
   'kit-core',
+  'kit-examples',
   'kit-mcp',
   'kit-platform-cloudflare',
   'kit-sdk',
@@ -64,6 +65,54 @@ export const FIXTURE_APP_PACKAGES = Object.freeze([
   'kit-tools',
   'kit-ui',
 ])
+
+/**
+ * The packages whose tests sit one folder deeper, `tests/<example>/<kind>`, mirroring an app
+ * domain's `apps/web/tests/<id>/<kind>`: kit-examples, whose examples are copied into an app as
+ * they are laid out (`plugins/examples-copy.mjs`).
+ */
+export const NESTED_TEST_PACKAGES = Object.freeze(['kit-examples'])
+
+/**
+ * The folders of one kind of test package `id` holds, relative to its folder: `tests/<kind>`, or
+ * for a nested package each `tests/<example>/<kind>` that exists (sorted).
+ * @param {string} root
+ * @param {string} id
+ * @param {string} kind
+ * @returns {string[]}
+ */
+export function packageKindDirs(root, id, kind) {
+  const pkg = path.join(path.resolve(root), 'packages', id)
+  if (!NESTED_TEST_PACKAGES.includes(id)) {
+    return existsSync(path.join(pkg, 'tests', kind)) ? [`tests/${kind}`] : []
+  }
+  const tests = path.join(pkg, 'tests')
+  if (!existsSync(tests)) return []
+  return readdirSync(tests, { withFileTypes: true })
+    .filter(e => e.isDirectory() && existsSync(path.join(tests, e.name, kind)))
+    .map(e => `tests/${e.name}/${kind}`)
+    .sort()
+}
+
+/**
+ * The folders of `kind` tests a nested package keeps beside its source, relative to its folder:
+ * for `cli`, each `src/<example>/cli` that exists. A CLI half's test sits beside its command, as
+ * it does once copied (`apps/cli/src/<id>/`, which the CLI's own vitest collects), so the copy
+ * moves it with the code; the package projects collect it from there.
+ * @param {string} root
+ * @param {string} id
+ * @param {string} kind
+ * @returns {string[]}
+ */
+function sourceKindDirs(root, id, kind) {
+  if (!NESTED_TEST_PACKAGES.includes(id) || kind !== 'cli') return []
+  const src = path.join(path.resolve(root), 'packages', id, 'src')
+  if (!existsSync(src)) return []
+  return readdirSync(src, { withFileTypes: true })
+    .filter(e => e.isDirectory() && existsSync(path.join(src, e.name, kind)))
+    .map(e => `src/${e.name}/${kind}`)
+    .sort()
+}
 
 /** Whether `id`'s tests run over the fixture app rather than the checkout's app. */
 export const runsOverFixtureApp = id => FIXTURE_APP_PACKAGES.includes(id)
@@ -564,22 +613,25 @@ export function tiersLine(tiers) {
  * @param {TestTiers} [tiers]
  */
 export function packageTestDirs(root, kind, tiers = testTiers(root)) {
-  return tiers.collected
-    .map(id => path.join(path.resolve(root), 'packages', id, 'tests', kind))
-    .filter(dir => existsSync(dir))
+  return tiers.collected.flatMap(id =>
+    packageKindDirs(root, id, kind).map(dir => path.join(path.resolve(root), 'packages', id, dir))
+  )
 }
 
 /**
  * The folders of one kind of test the package projects collect, over the test kit's fixture app:
- * `packages/<id>/tests/<kind>` for each of `tiers.fixture` that has one, absolute, in package order.
+ * `packages/<id>/tests/<kind>` (`packageKindDirs`) for each of `tiers.fixture` that has one, and a
+ * nested package's tests beside its source (`sourceKindDirs`), absolute, in package order.
  * @param {string} root
  * @param {string} kind `api`, `ui`, `config`, `cli`, `evals`
  * @param {TestTiers} [tiers]
  */
 export function fixtureTestDirs(root, kind, tiers = testTiers(root)) {
-  return (tiers.fixture ?? [])
-    .map(id => path.join(path.resolve(root), 'packages', id, 'tests', kind))
-    .filter(dir => existsSync(dir))
+  return (tiers.fixture ?? []).flatMap(id =>
+    [...packageKindDirs(root, id, kind), ...sourceKindDirs(root, id, kind)].map(dir =>
+      path.join(path.resolve(root), 'packages', id, dir)
+    )
+  )
 }
 
 // ---------------------------------------------------------------- the written forms
@@ -612,7 +664,10 @@ function writtenPackages(tiers) {
  *   (default: its folder under `root`; the upgrader asks across a release tree and the app)
  */
 export function typecheckIncludes(root, program, tiers, hasTests = undefined) {
-  const has = hasTests ?? ((id, kind) => existsSync(path.join(root, 'packages', id, 'tests', kind)))
+  const has = hasTests ?? ((id, kind) => packageKindDirs(root, id, kind).length > 0)
+  const nested = id => NESTED_TEST_PACKAGES.includes(id)
+  // A package's tests of one kind as a glob under `packages/`: a nested package's in every example.
+  const glob = (id, kind) => `${id}/tests/${nested(id) ? '*/' : ''}${kind}/**/*`
   const up = path.relative(path.dirname(path.join(root, program.config)), root) || '.'
   const at = rest => path.posix.join(up.split(path.sep).join('/'), 'packages', rest)
   // The kit checks, in the kit and in every app, wherever the test kit is a package.
@@ -638,22 +693,26 @@ export function typecheckIncludes(root, program, tiers, hasTests = undefined) {
     return [
       ...prefixes.flatMap(prefix =>
         program.kinds.flatMap(kind => {
-          const all = tiers.packages.filter(id => id.startsWith(prefix) && has(id, kind))
+          const all = tiers.packages.filter(
+            id => id.startsWith(prefix) && !nested(id) && has(id, kind)
+          )
           const mine = all.filter(ours)
           if (mine.length === 0) return []
           if (mine.length === all.length) return [at(`${prefix}*/tests/${kind}/**/*`)]
-          return mine.map(id => at(`${id}/tests/${kind}/**/*`))
+          return mine.map(id => at(glob(id, kind)))
         })
       ),
+      // A nested package is named on its own: the prefix glob does not reach its tests.
+      ...tiers.packages
+        .filter(id => nested(id) && ours(id))
+        .flatMap(id => program.kinds.filter(kind => has(id, kind)).map(kind => at(glob(id, kind)))),
       ...always,
     ]
   }
   return [
     ...writtenPackages(tiers)
       .filter(ours)
-      .flatMap(id =>
-        program.kinds.filter(kind => has(id, kind)).map(kind => at(`${id}/tests/${kind}/**/*`))
-      ),
+      .flatMap(id => program.kinds.filter(kind => has(id, kind)).map(kind => at(glob(id, kind)))),
     ...always,
   ]
 }

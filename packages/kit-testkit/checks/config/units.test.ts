@@ -156,7 +156,10 @@ describe('the app’s domains', () => {
   })
 
   it('are the domains app.ts lists, each in a directory named after its id', () => {
-    expect(domainsOf().map(d => d.id)).toEqual(staticDomains.map(d => d.id))
+    // As sets: the source is read in import order, which Biome sorts, while `APP_DOMAINS` keeps
+    // the order the app wrote (`pnpm examples add` appends), and that order is the app's choice.
+    const ids = (list: readonly { id: string }[]) => list.map(d => d.id).sort()
+    expect(ids(domainsOf())).toEqual(ids(staticDomains))
   })
 
   it('declare at runtime the same edges the source says', () => {

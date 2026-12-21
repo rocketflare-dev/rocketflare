@@ -621,6 +621,55 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
 
+  packages/kit-examples:
+    dependencies:
+      '@rocketflare/kit-cli':
+        specifier: workspace:*
+        version: link:../kit-cli
+      '@rocketflare/kit-contracts':
+        specifier: workspace:*
+        version: link:../kit-contracts
+      '@rocketflare/kit-core':
+        specifier: workspace:*
+        version: link:../kit-core
+      '@rocketflare/kit-sdk':
+        specifier: workspace:*
+        version: link:../kit-sdk
+    devDependencies:
+      '@heroicons/react':
+        specifier: ^2.2.0
+        version: 2.2.0(react@19.3.1)
+      '@rocketflare/kit-testkit':
+        specifier: workspace:*
+        version: link:../kit-testkit
+      '@tanstack/react-query':
+        specifier: ^5.105.1
+        version: 5.105.1(@types/react@19.3.0)(react@19.3.1)
+      '@testing-library/react':
+        specifier: ^16.3.3
+        version: 16.3.3(@testing-library/dom@10.4.1)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@types/react':
+        specifier: ^19.3.0
+        version: 19.3.0
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@neondatabase/serverless@1.2.0)(@opentelemetry/api@1.10.0)(postgres@4.0.0)
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      react-router:
+        specifier: ^7.18.5
+        version: 7.18.5(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^5.0.5
+        version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(jsdom@30.1.3)(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
   packages/kit-mcp:
     dependencies:
       '@modelcontextprotocol/server':
@@ -791,6 +840,9 @@ importers:
       '@rocketflare/kit-core':
         specifier: workspace:*
         version: link:../kit-core
+      '@rocketflare/kit-examples':
+        specifier: workspace:*
+        version: link:../kit-examples
       '@rocketflare/kit-mcp':
         specifier: workspace:*
         version: link:../kit-mcp

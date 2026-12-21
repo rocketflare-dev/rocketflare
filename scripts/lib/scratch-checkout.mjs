@@ -10,6 +10,17 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { COMPOSE_FILE, testPorts } from '../../packages/kit-tools/src/gate/internal/test-plan.mjs'
 import { COMMENT_PREFIX } from '../../packages/kit-tools/src/gate/test-db.mjs'
+import { KIT_TESTS_ENV } from '../../packages/kit-tools/src/gate/test-tiers.mjs'
+
+/**
+ * `env` (this process's by default) for a command run in ANOTHER tree — an older release, a copy, a
+ * replant worktree: without `TEST_KIT_PACKAGES`, which names this checkout's packages and makes a
+ * tree without one of them refuse (`pnpm test --kit kit-examples` over a 1.5.0 copy's rename).
+ */
+export function otherTreeEnv(env = process.env) {
+  const { [KIT_TESTS_ENV]: _dropped, ...rest } = env
+  return rest
+}
 
 /** Variables of this shell a fresh checkout's gate would not have (as `pnpm ci:local` drops them). */
 const LEAKS =

@@ -183,12 +183,16 @@ const submitFactsSchema = z.object({
 
 // ── Trust and review ──────────────────────────────────────────────────────────────────────────
 
-/** A plugin's sync is `integration`, an agent's output (`source` `agent:<key>`) `agent`, else `upload`. */
+/**
+ * An agent's output (`source` `agent:<key>`) is `agent`, however it was ingested — an agent of a
+ * unit indexes through the SDK, which records `origin: 'integration'`; a plugin's sync is
+ * `integration`; else `upload`.
+ */
 export function documentSourceKind(
   doc: Pick<DocumentRow, 'origin' | 'source'>
 ): Exclude<SourceKind, 'person'> {
-  if (doc.origin === 'integration') return 'integration'
   if (doc.source?.startsWith('agent:')) return 'agent'
+  if (doc.origin === 'integration') return 'integration'
   return 'upload'
 }
 

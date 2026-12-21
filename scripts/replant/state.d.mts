@@ -32,6 +32,7 @@ export interface Phase {
   step?: string
   commit?: string
   remove?: string[]
+  add?: string[]
   error?: string
 }
 export interface ReplantState {

@@ -33,22 +33,22 @@ Decisions email the requester, refresh every open queue, and feed a dashboard of
 ## The layers (step 2)
 
 Three trees (`packages/shared/src/orders/`, `apps/web/src/orders/`, `apps/cli/src/orders/`) and one line in
-each of the five app lists (`.claude/rules/kit/domains.md`). Copy from `apps/web/src/example-hr/`: its leave request is
+each of the five app lists (`.claude/rules/kit/domains.md`). Copy from `packages/kit-examples/src/example-hr/` (laid out as the app's trees): its leave request is
 an approval like this one.
 
 | Layer | Where, in the domain | Slot | Copy from | Green when |
 |---|---|---|---|---|
-| Contract | `packages/shared/src/orders/index.ts`, imported as `@rocketflare/shared/orders/index`: the schemas, and `ORDER_STATUSES` as the one source for the enum and the UI | `SharedDomain` | `packages/shared/src/example-hr/index.ts` | `pnpm typecheck` |
+| Contract | `packages/shared/src/orders/index.ts`, imported as `@rocketflare/shared/orders/index`: the schemas, and `ORDER_STATUSES` as the one source for the enum and the UI | `SharedDomain` | `packages/kit-examples/src/example-hr/shared/index.ts` | `pnpm typecheck` |
 | Subject, event | the same file: `Order`, `orders.order.decided` | `subjects`, `events` | the same file | `pnpm test config` |
-| Schema | `apps/web/src/orders/db/schema.ts`: `id`, `tenantId: tenantRef(tenants)`, `requestedByUserId`, `status`, `decidedByUserId`, `decidedAt`, `...timestamps()`, `tenantIsolation('orders_orders')` | a line in `app-schema.ts` | `apps/web/src/example-hr/db/schema.ts` | `pnpm db:generate`, **read the SQL**, `pnpm db:migrate` |
+| Schema | `apps/web/src/orders/db/schema.ts`: `id`, `tenantId: tenantRef(tenants)`, `requestedByUserId`, `status`, `decidedByUserId`, `decidedAt`, `...timestamps()`, `tenantIsolation('orders_orders')` | a line in `app-schema.ts` | `packages/kit-examples/src/example-hr/web/db/schema.ts` | `pnpm db:generate`, **read the SQL**, `pnpm db:migrate` |
 | Permissions | `apps/web/src/orders/index.ts` | `grants`, per role | `example-hr`'s `grants` | a 403 test for the role refused |
-| Route | `server/routes.ts`. **The decision is its own route** (`POST /:id/decision`), not a `PATCH` that sets a status | `mounts` | `apps/web/src/example-hr/server/routes.ts` | its API test, tenant isolation included |
-| Service | `server/orders.ts`: which status may follow which, and who may make each move. It emits the event after the row is stored | none | `apps/web/src/example-hr/server/leave.ts` | tested through the route |
+| Route | `server/routes.ts`. **The decision is its own route** (`POST /:id/decision`), not a `PATCH` that sets a status | `mounts` | `packages/kit-examples/src/example-hr/web/server/routes.ts` | its API test, tenant isolation included |
+| Service | `server/orders.ts`: which status may follow which, and who may make each move. It emits the event after the row is stored | none | `packages/kit-examples/src/example-hr/web/server/leave-actions.ts` | tested through the route |
 | Job | `orders.decided`, or the kit's `email.send` when it is only an email | `jobs`, `jobHandlers` | `packages/plugin-example-feature/src/jobs/ping.ts` | the message is in `stubs(env).queue.messages` |
 | Nudge | `ctx.nudge('orders:order', id)` in the service, after the commit | none | `example-hr` | `stubs(env).hub.broadcasts` |
-| Hook and page | `ui/hooks/useOrders.ts`, `ui/pages/OrdersPage.tsx` | `routes`, `nav`, `queryKeys` | `apps/web/src/example-hr/ui/` | `pnpm test ui` |
+| Hook and page | `ui/hooks/useOrders.ts`, `ui/pages/OrdersPage.tsx` | `routes`, `nav`, `queryKeys` | `packages/kit-examples/src/example-hr/web/ui/` | `pnpm test ui` |
 | Cube | `server/cubes.ts`, `where: eq(orders.tenantId, tenantIdOf(ctx))` | `extensions: analyticsExtensions({ cubes, cubeIsolationCases })` | the analytics plugin | its own tenant-isolation case |
-| CLI (optional) | `apps/cli/src/orders/index.ts`, with `--json` | `register` | `apps/cli/src/example-sales/index.ts` | `pnpm --filter @rocketflare/cli test` |
+| CLI (optional) | `apps/cli/src/orders/index.ts`, with `--json` | `register` | `packages/kit-examples/src/example-sales/cli/index.ts` | `pnpm --filter @rocketflare/cli test` |
 
 ## The traps that apply here (step 3)
 

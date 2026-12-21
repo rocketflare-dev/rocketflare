@@ -6,6 +6,5 @@
  */
 
 import type { AnyCliPlugin } from '@rocketflare/kit-cli/plugins/types'
-import { exampleSalesCli } from './example-sales'
 
-export const APP_COMMANDS = [exampleSalesCli] as const satisfies readonly AnyCliPlugin[]
+export const APP_COMMANDS = [] as const satisfies readonly AnyCliPlugin[]

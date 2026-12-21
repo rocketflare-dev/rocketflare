@@ -59,8 +59,14 @@ const IN_SCOPE = [
   /^apps\/evals\//,
   /^packages\/(?:kit|plugin)-[^/]+\/(?:.+\/)?tests\//,
 ]
+/**
+ * kit-examples' own tests run over the test kit's fixture app, which wires the package: removing
+ * an example from an app never touches them.
+ */
+const NOT_SCANNED = /^packages\/kit-examples\//
 const isScanned = (f: string) =>
   IN_SCOPE.some(re => re.test(f)) &&
+  !NOT_SCANNED.test(f) &&
   !f.split('/').includes('kit-only') &&
   /\.(ts|tsx|mts|mjs|js|json|jsonl|md)$/.test(f)
 const scanned = files.filter(isScanned)
@@ -133,6 +139,10 @@ function ownedBy(paths: ReadonlySet<string>, file: string): boolean {
  * Shrink this list; never grow it to make a red check green.
  */
 const NAMES_AS_DATA: Record<string, readonly string[]> = {
+  'example-agents': [
+    // The frozen 1.0.0 manifest example names the file `packages/shared/src/ai/example-agents.ts`.
+    'packages/kit-tools/tests/config/fixtures/golden/rocketflare.json',
+  ],
   'example-hr': [
     'packages/kit-cli/tests/cli/commands.test.ts',
     'packages/kit-core/tests/api/job-actor.test.ts',
@@ -151,7 +161,6 @@ const NAMES_AS_DATA: Record<string, readonly string[]> = {
     'packages/kit-evals/tests/evals/scoring.test.ts',
     'packages/kit-agents/tests/api/agent-directory-paths.test.ts',
     'packages/kit-agents/tests/api/agent-run-subject.test.ts',
-    'apps/web/tests/example-hr/ui/leave-nav.test.tsx',
     'apps/web/tests/kit-only/ui/domain-access.test.tsx',
     'apps/web/tests/kit-only/ui/domain-flows.test.tsx',
     'packages/kit-ui/tests/ui/domain-guard.test.tsx',

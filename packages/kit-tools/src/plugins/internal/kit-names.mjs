@@ -61,8 +61,13 @@ export function readKitNames(repoRoot) {
   return files === 0 ? null : { names, deprecated }
 }
 
-/** `kit-sdk/./access#AccessScope` → `{ specifier: '@rocketflare/kit-sdk/access' }`, or null. */
+/**
+ * `kit-sdk/./access#AccessScope` → `{ specifier: '@rocketflare/kit-sdk/access' }`, a package's
+ * root entry (`kit-evals/.#agentHarness`) → `{ specifier: '@rocketflare/kit-evals' }`, or null.
+ */
 export function entryOfLedgerKey(key) {
+  const root = /^([a-z0-9-]+)\/\.#[^#]+$/.exec(key)
+  if (root) return { specifier: `${PACKAGE_SCOPE}${root[1]}` }
   const m = /^([a-z0-9-]+)\/\.\/(.+)#[^#]+$/.exec(key)
   return m ? { specifier: `${PACKAGE_SCOPE}${m[1]}/${m[2]}` } : null
 }

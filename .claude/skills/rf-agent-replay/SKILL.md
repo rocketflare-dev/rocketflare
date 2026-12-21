@@ -88,7 +88,7 @@ A `.ts` file, outside the repository, whose default export is an agent definitio
 ```ts
 // kit-internal: a candidate is a throwaway file, never app code
 import { decideWithShapes } from '<repo>/packages/kit-agents/src/runtime/internal/decisions'
-import { triageResearchAgent } from '<repo>/apps/web/src/api/services/agents/examples/triage-research'
+import { triageResearchAgent } from '<repo>/apps/web/src/example-agents/server/triage-research'
 export default {
   meta: triageResearchAgent.meta,
   run: (ctx: any) => {

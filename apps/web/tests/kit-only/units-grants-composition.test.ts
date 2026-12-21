@@ -3,7 +3,7 @@
  * of those readers onto `kit.units`. The fixture was generated from the code BEFORE the move —
  * the readers then took no list and read the plugin and domain barrels themselves — so a
  * difference here is a behaviour change, never a refactor. Kit-only: it pins the kit's exact
- * makeup (the example plugin and domains included), which an app changes, and reads it without
+ * makeup (the example plugin included), which an app changes, and reads it without
  * the plugins kit.yml's CI job adds (`./added-plugins.ts`).
  *
  * - `grantable`, `accessDefaults`: what an admin may grant and restrict — the governed units only.
@@ -32,7 +32,7 @@ import { FEATURE_FLAGS, FEATURE_KEYS } from '@rocketflare/shared/features'
 import { describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
-import { ADDED_FEATURE_KEYS, shippedUnits } from './added-plugins'
+import { ADDED_FEATURE_KEYS, shippedUnits, withoutMovedExamples } from './added-plugins'
 
 // The Home loaders answer a sentinel naming their part, so the test sees which loader the unit
 // list wired to which part without a database.
@@ -96,8 +96,11 @@ const MEMBER_TRUTHFUL = {
   added: [] as string[],
 }
 
-const before = JSON.parse(
-  readFileSync(path.join(import.meta.dirname, 'fixtures/units-grants-before.json'), 'utf8')
+/** The record, less the example domains the kit's app no longer composes (`./added-plugins.ts`). */
+const before = withoutMovedExamples(
+  JSON.parse(
+    readFileSync(path.join(import.meta.dirname, 'fixtures/units-grants-before.json'), 'utf8')
+  )
 )
 
 const env = createTestEnv()

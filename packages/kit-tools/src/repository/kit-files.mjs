@@ -33,7 +33,7 @@ import { PACKAGE_SCOPE } from './source-roots.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 
-/** The twelve kit packages, lowest first: the ids a key may start with. */
+/** The thirteen kit packages, lowest first: the ids a key may start with. */
 export const KIT_PACKAGE_IDS = Object.freeze([
   'kit-contracts',
   'kit-core',
@@ -45,13 +45,14 @@ export const KIT_PACKAGE_IDS = Object.freeze([
   'kit-sdk',
   'kit-cli',
   'kit-tools',
+  'kit-examples',
   'kit-testkit',
   'kit-evals',
 ])
 
 /**
  * Where the files of each package placed by folder sat before it moved: `[folder, subpath prefix]`
- * pairs (a file `<folder><rest>` was at subpath `<prefix><rest>`). Empty: all twelve packages
+ * pairs (a file `<folder><rest>` was at subpath `<prefix><rest>`). Empty: all thirteen packages
  * have moved, so a key resolves under `packages/<id>/src/` only.
  */
 export const IN_PLACE_ROOTS = Object.freeze({})

@@ -9,7 +9,7 @@ Agents: `.claude/rules/kit/agents.md`. Tools: `.claude/rules/kit/tools.md`.
 
 "Is this relevant?", "which team?", "which of these records is the customer?" is `ctx.decide` (`noul`,
 `choice`, `score`, `.sift`, `.pick`), not a prompt. Their code branches on the answer and its `confidence`, a
-threshold they can test. Copy `apps/web/src/api/services/agents/examples/triage-research.ts`.
+threshold they can test. Copy `packages/kit-examples/src/example-agents/web/server/triage-research.ts`.
 
 - The decision key must be stable across attempts: a reused key with different questions fails the run.
 - Freeze the items behind `ctx.once` first.

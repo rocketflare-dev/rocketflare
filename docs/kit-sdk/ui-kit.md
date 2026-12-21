@@ -4,13 +4,13 @@
 
 The COMPONENTS half of the UI kit — for a plugin's PAGES, never for its `ui/index.ts`.
 
-**Functions:** [`AccessBadge`](#accessbadge) · [`AccessPicker`](#accesspicker) · [`AlertModal`](#alertmodal) · [`Avatar`](#avatar) · [`AvatarStack`](#avatarstack) · [`Breadcrumbs`](#breadcrumbs) · [`ConfirmModal`](#confirmmodal) · [`DocumentCard`](#documentcard) · [`DocumentLink`](#documentlink) · [`documentLinkProps`](#documentlinkprops) · [`EmptyState`](#emptystate) · [`EmptyStateCard`](#emptystatecard) · [`FieldError`](#fielderror) · [`fieldErrorFor`](#fielderrorfor) · [`formatBytes`](#formatbytes) · [`formatDate`](#formatdate) · [`formatDateTime`](#formatdatetime) · [`formatDuration`](#formatduration) · [`initials`](#initials) · [`LoadingIndicator`](#loadingindicator) · [`LogoMark`](#logomark) · [`MarkdownImageLink`](#markdownimagelink) · [`Modal`](#modal) · [`notifyUnauthorized`](#notifyunauthorized) · [`PageHeader`](#pageheader) · [`PaginationControls`](#paginationcontrols) · [`passagesLabel`](#passageslabel) · [`Provenance`](#provenance) · [`ProvenanceLink`](#provenancelink) · [`ProvenanceQuote`](#provenancequote) · [`SearchInput`](#searchinput) · [`SectionPanel`](#sectionpanel) · [`SectionPanelSkeleton`](#sectionpanelskeleton) · [`SettingInput`](#settinginput) · [`SettingRow`](#settingrow) · [`SettingToggle`](#settingtoggle) · [`setUnauthorizedHandler`](#setunauthorizedhandler) · [`showToast`](#showtoast) · [`SideNav`](#sidenav) · [`SkeletonRows`](#skeletonrows) · [`sourceFromCard`](#sourcefromcard) · [`sourceFromCitation`](#sourcefromcitation) · [`sourceFromFact`](ui-kit-2.md#sourcefromfact) · [`sourceTypeIcon`](ui-kit-2.md#sourcetypeicon) · [`timeAgo`](ui-kit-2.md#timeago) · [`ToastContainer`](ui-kit-2.md#toastcontainer) · [`UnitSections`](ui-kit-2.md#unitsections) · [`UpdateBanner`](ui-kit-2.md#updatebanner) · [`URLTabs`](ui-kit-2.md#urltabs) · [`useAgentContracts`](ui-kit-2.md#useagentcontracts) · [`useAppStale`](ui-kit-2.md#useappstale) · [`useAuth`](ui-kit-2.md#useauth) · [`useFeature`](ui-kit-2.md#usefeature) · [`useGroups`](ui-kit-2.md#usegroups) · [`useGroupTypes`](ui-kit-2.md#usegrouptypes) · [`useMyGroups`](ui-kit-2.md#usemygroups) · [`useNavigationEntries`](ui-kit-2.md#usenavigationentries) · [`usePermissions`](ui-kit-2.md#usepermissions) · [`useRoleContracts`](ui-kit-2.md#userolecontracts) · [`useRoleLabel`](ui-kit-2.md#userolelabel) · [`useTenancyMode`](ui-kit-2.md#usetenancymode) · [`useUiExtensions`](ui-kit-2.md#useuiextensions) · [`useUiExtensionSources`](ui-kit-2.md#useuiextensionsources) · [`VisibilityModal`](ui-kit-2.md#visibilitymodal)
+**Functions:** [`AccessBadge`](#accessbadge) · [`AccessPicker`](#accesspicker) · [`AlertModal`](#alertmodal) · [`Avatar`](#avatar) · [`AvatarStack`](#avatarstack) · [`Breadcrumbs`](#breadcrumbs) · [`ConfirmModal`](#confirmmodal) · [`DocumentCard`](#documentcard) · [`DocumentLink`](#documentlink) · [`documentLinkProps`](#documentlinkprops) · [`EmptyState`](#emptystate) · [`EmptyStateCard`](#emptystatecard) · [`FieldError`](#fielderror) · [`fieldErrorFor`](#fielderrorfor) · [`formatBytes`](#formatbytes) · [`formatDate`](#formatdate) · [`formatDateTime`](#formatdatetime) · [`formatDuration`](#formatduration) · [`initials`](#initials) · [`LoadingIndicator`](#loadingindicator) · [`LogoMark`](#logomark) · [`MarkdownImageLink`](#markdownimagelink) · [`Modal`](#modal) · [`notifyUnauthorized`](#notifyunauthorized) · [`PageHeader`](#pageheader) · [`PaginationControls`](#paginationcontrols) · [`passagesLabel`](#passageslabel) · [`Provenance`](#provenance) · [`ProvenanceLink`](#provenancelink) · [`ProvenanceQuote`](#provenancequote) · [`SearchInput`](#searchinput) · [`SectionPanel`](#sectionpanel) · [`SectionPanelSkeleton`](#sectionpanelskeleton) · [`SettingInput`](#settinginput) · [`SettingRow`](#settingrow) · [`SettingToggle`](#settingtoggle) · [`setUnauthorizedHandler`](#setunauthorizedhandler) · [`showToast`](#showtoast) · [`SideNav`](#sidenav) · [`SkeletonRows`](#skeletonrows) · [`sourceFromCard`](ui-kit-2.md#sourcefromcard) · [`sourceFromCitation`](ui-kit-2.md#sourcefromcitation) · [`sourceFromFact`](ui-kit-2.md#sourcefromfact) · [`sourceTypeIcon`](ui-kit-2.md#sourcetypeicon) · [`timeAgo`](ui-kit-2.md#timeago) · [`ToastContainer`](ui-kit-2.md#toastcontainer) · [`UnitSections`](ui-kit-2.md#unitsections) · [`UpdateBanner`](ui-kit-2.md#updatebanner) · [`URLTabs`](ui-kit-2.md#urltabs) · [`useAgentContracts`](ui-kit-2.md#useagentcontracts) · [`useAppStale`](ui-kit-2.md#useappstale) · [`useAuth`](ui-kit-2.md#useauth) · [`useCitationSources`](ui-kit-2.md#usecitationsources) · [`useFeature`](ui-kit-2.md#usefeature) · [`useGroups`](ui-kit-2.md#usegroups) · [`useGroupTypes`](ui-kit-2.md#usegrouptypes) · [`useMyGroups`](ui-kit-2.md#usemygroups) · [`useNavigationEntries`](ui-kit-2.md#usenavigationentries) · [`usePermissions`](ui-kit-2.md#usepermissions) · [`useRoleContracts`](ui-kit-2.md#userolecontracts) · [`useRoleLabel`](ui-kit-2.md#userolelabel) · [`useTenancyMode`](ui-kit-2.md#usetenancymode) · [`useUiExtensions`](ui-kit-2.md#useuiextensions) · [`useUiExtensionSources`](ui-kit-2.md#useuiextensionsources) · [`VisibilityModal`](ui-kit-2.md#visibilitymodal)
 
-**Constants:** [`api`](#api) · [`UNLABELLED_NAV_GROUP`](ui-kit-2.md#unlabelled_nav_group) · [`useToastStore`](ui-kit-2.md#usetoaststore)
+**Constants:** [`api`](#api) · [`Markdown`](#markdown) · [`UNLABELLED_NAV_GROUP`](ui-kit-2.md#unlabelled_nav_group) · [`useToastStore`](ui-kit-2.md#usetoaststore)
 
 **Classes:** [`ApiError`](#apierror)
 
-**Interfaces:** [`AccessPickerProps`](#accesspickerprops) · [`ApiRequestOptions`](#apirequestoptions) · [`AvatarPerson`](#avatarperson) · [`AvatarStackProps`](#avatarstackprops) · [`Breadcrumb`](#breadcrumb) · [`ChatCardContext`](#chatcardcontext) · [`ChatCardProps`](#chatcardprops) · [`DocumentCardProps`](#documentcardprops) · [`DocumentLinkProps`](#documentlinkprops-1) · [`ModalProps`](#modalprops) · [`NavigationChecks`](#navigationchecks) · [`NavigationEntry`](#navigationentry) · [`NavigationSources`](#navigationsources) · [`ProvenanceProps`](#provenanceprops) · [`ProvenanceSource`](#provenancesource) · [`ProvenanceWork`](#provenancework) · [`TabConfig`](ui-kit-2.md#tabconfig) · [`Toast`](ui-kit-2.md#toast) · [`ToastOptions`](ui-kit-2.md#toastoptions) · [`UnitSectionProps`](ui-kit-2.md#unitsectionprops) · [`VisibilityModalProps`](ui-kit-2.md#visibilitymodalprops)
+**Interfaces:** [`AccessPickerProps`](#accesspickerprops) · [`ApiRequestOptions`](#apirequestoptions) · [`AvatarPerson`](#avatarperson) · [`AvatarStackProps`](#avatarstackprops) · [`Breadcrumb`](#breadcrumb) · [`ChatCardContext`](#chatcardcontext) · [`ChatCardProps`](#chatcardprops) · [`Citation`](#citation) · [`DocumentCardProps`](#documentcardprops) · [`DocumentLinkProps`](#documentlinkprops-1) · [`ModalProps`](#modalprops) · [`NavigationChecks`](#navigationchecks) · [`NavigationEntry`](#navigationentry) · [`NavigationSources`](#navigationsources) · [`ProvenanceProps`](#provenanceprops) · [`ProvenanceSource`](#provenancesource) · [`ProvenanceWork`](#provenancework) · [`TabConfig`](ui-kit-2.md#tabconfig) · [`Toast`](ui-kit-2.md#toast) · [`ToastOptions`](ui-kit-2.md#toastoptions) · [`UnitSectionProps`](ui-kit-2.md#unitsectionprops) · [`VisibilityModalProps`](ui-kit-2.md#visibilitymodalprops)
 
 **Types:** [`NavGuard`](#navguard) · [`ToastAction`](ui-kit-2.md#toastaction) · [`ToastType`](ui-kit-2.md#toasttype)
 
@@ -194,6 +194,19 @@ interface ChatCardProps extends ChatCardContext
 
 Inherited from [`ChatCardContext`](plugin-types.md#chatcardcontext).
 
+## Citation
+
+interface. Declared in `packages/kit-ui/src/hooks/useCitationSources.ts`.
+
+A citation as an agent output stores it — any agent's, not one example's.
+
+```ts
+interface Citation
+```
+
+- `documentId: string`
+- `title: string`
+
 ## ConfirmModal
 
 function. Declared in `packages/kit-ui/src/components/shared/ConfirmModal.tsx`.
@@ -362,6 +375,14 @@ The app's logo.
 
 ```ts
 function LogoMark({ className = 'w-7 h-7' }: { className?: string })
+```
+
+## Markdown
+
+const. Declared in `packages/kit-ui/src/components/chat/Markdown.tsx`.
+
+```ts
+const Markdown = memo(…)
 ```
 
 ## MarkdownImageLink
@@ -664,24 +685,4 @@ Placeholder lines on their own, for panels that stay mounted while loading.
 
 ```ts
 function SkeletonRows({ rows = 4, className = '' }: { rows?: number; className?: string })
-```
-
-## sourceFromCard
-
-function. Declared in `packages/kit-ui/src/components/shared/Provenance.tsx`.
-
-A document card (chat stream, tool result, search) as a source.
-
-```ts
-function sourceFromCard(card: DocumentCard): ProvenanceSource
-```
-
-## sourceFromCitation
-
-function. Declared in `packages/kit-ui/src/components/shared/Provenance.tsx`.
-
-A citation an agent returned (`{ documentId, title }`) as a source.
-
-```ts
-function sourceFromCitation(citation: { documentId: string title: string }): ProvenanceSource
 ```

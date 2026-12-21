@@ -13,7 +13,8 @@
  *   (`api/rls-coverage` holds the live policies to the composed units' declarations).
  * - The kit's tools are pinned by name in `tool-egress.test.ts` and `ai-units-removal.test.ts`
  *   (`config/tool-egress` reads them from the units); the kit's prompts in
- *   `ai-units-removal.test.ts` (`example-sales/api/prompt-visibility` reads a core one from the list).
+ *   `ai-units-removal.test.ts` (kit-examples' `example-sales/api/prompt-visibility` reads a core one
+ *   from the list).
  *
  * Kit-only: a copy's makeup is its own.
  */

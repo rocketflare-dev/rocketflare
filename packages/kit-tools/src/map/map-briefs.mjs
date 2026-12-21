@@ -14,9 +14,7 @@ export const KINDS = Object.freeze({
   setup: {
     phase: 'setup',
     model: 'sonnet',
-    read: [
-      '`.claude/skills/rf-adapt/SKILL.md`, and follow it: the rename, then the examples removal',
-    ],
+    read: ['`.claude/skills/rf-adapt/SKILL.md`, and follow it: the rename'],
     work: 'Run it alone: everything else waits on it.',
   },
   question: {

@@ -55,18 +55,20 @@ packages/kit-evals/                   targets, judges, scoring: import from '@ro
 ## A suite
 
 ```ts
-// apps/evals/suites/agents/triage-ticket.eval.ts
-import { triageTicketOutputSchema } from '@rocketflare/shared/ai/agents'
-import { agentDirectory } from '@/api/services/agents/registry'
+// apps/evals/suites/orders/triage-ticket.eval.ts
+import { TRIAGE_TICKET_AGENT, triageTicketOutputSchema } from '@rocketflare/shared/orders/index'
 import { agentHarness, ContainsJudge, describeCases, loadDataset, RubricJudge, SchemaJudge } from '@rocketflare/kit-evals'
 
-describeCases('agent · triage-ticket', {
-  harness: agentHarness('triage-ticket', agentDirectory),
+describeCases('agent · orders · triage-ticket', {
+  harness: agentHarness(TRIAGE_TICKET_AGENT), // the app's agents; a directory of your own is the 2nd argument
   judges: [SchemaJudge(triageTicketOutputSchema), ContainsJudge(), RubricJudge()],
-  cases: loadDataset('triage-ticket'),
+  cases: loadDataset('orders-triage-ticket'),
   threshold: 0.7, // mean judge score a case must reach
 })
 ```
+
+Worked agent suites, with their datasets and baselines: `packages/kit-examples/src/example-agents/evals/`.
+`pnpm examples add example-agents` copies them into `apps/evals/` with the domain.
 
 - Each case runs in an organisation of its own, holding only its `context` documents.
 - `EVAL_TENANT=<slug> pnpm eval <suite>` runs over an existing organisation's rows, with `DATABASE_URL` at a local copy.
@@ -92,7 +94,7 @@ The schema is `packages/kit-contracts/src/ai/evals.ts`.
   },
   "tags": ["rag", "holdout"],
   "source": { "kind": "hand" },           // or { kind: 'message'|'agent_run', id, promotedAt, feedback }
-  "agentKey": "research-topic"            // promoted run cases only
+  "agentKey": "orders.triage-ticket"      // promoted run cases only
 }
 ```
 
@@ -135,7 +137,7 @@ In `packages/kit-evals/src/`.
 | Target | How it runs | What the judges can read |
 |---|---|---|
 | `chatHarness({ corpus?, prepare?, seed?, inspect?, evidence? })` | the real chat route, in-process. `seed(world, case)` writes rows before the turn; `inspect(world, seeded)` reads them back | the answer, tool calls, `retrieved`, `artifacts.evidence` (tools named in `evidence`), `artifacts.inspected`, usage |
-| `agentHarness(key, agents, { prepare?, observe? })` | the real runtime, inline. `prepare(world, case)` seeds the tenant and answers the input (default `case.input`) | the output, tool events, `retrieved`, the run's status, `artifacts.observed` from `observe(world, case, input)` |
+| `agentHarness(key, agents?, { prepare?, observe? })` | the real runtime, inline, over the app's agents unless `agents` is given. `prepare(world, case)` seeds the tenant and answers the input (default `case.input`) | the output, tool events, `retrieved`, the run's status, `artifacts.observed` from `observe(world, case, input)` |
 | `retrievalHarness(corpus)` | knowledge search as the corpus tenant's owner, 20 hits | the ranked hits |
 | `skillHarness({ skill, task, docs? })` | one model call with a skill's text (and `docs`) as the system prompt | the answer, usage |
 

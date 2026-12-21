@@ -22,7 +22,7 @@
  *     { format, release: { version, commit, tree, source }, workbench,
  *       copy: { root, main, base, pin, app: { slug, display, domain } },
  *       branch, worktree, at,
- *       phases: [{ id: plant|install|examples, state: todo|doing|done, step?, commit?, remove? }],
+ *       phases: [{ id: plant|install|examples, state: todo|doing|done, step?, commit?, remove?, add? }],
  *       inventory: { hash } | null, refresh: { main, at } | null,
  *       items: [{ id, kind, paths, rung?, state: todo|doing|done|deferred|owner, reason?, commit?,
  *                 source? }],

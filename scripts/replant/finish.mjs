@@ -25,6 +25,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { otherTreeEnv } from '../lib/scratch-checkout.mjs'
 import { commitCarrying, pendingCommit, readClosed } from './closed.mjs'
 import { consoleIo, EXIT, git, gitOut, parseArgs, realish, TRAILER } from './common.mjs'
 import { databaseSteps, handOverSteps, itemCommits, renderReport } from './finish-lib.mjs'
@@ -67,7 +68,7 @@ function run(wt, command, args) {
     cwd: wt,
     encoding: 'utf8',
     maxBuffer: 256 * 1024 * 1024,
-    env: { ...process.env, FORCE_COLOR: '0' },
+    env: { ...otherTreeEnv(), FORCE_COLOR: '0' },
   })
   return {
     ok: r.status === 0,

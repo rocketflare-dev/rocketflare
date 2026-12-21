@@ -89,7 +89,7 @@ End with `AskUserQuestion`, the first as the default:
 
 | Option | Do |
 |---|---|
-| **Show me around** | one screen at a time: Chat, Agents (`summarize-text`), Knowledge → Search |
+| **Show me around** | one screen at a time: Chat, Agents (`pnpm examples add example-agents` for some to run), Knowledge → Search |
 | **Check it really works** | `pnpm test` |
 | **Make it mine** | `/rf-start` for a new app with a design, or `/rf-adapt <slug>` for the rename alone |
 | **Add a capability** | `/rf-plugin add`, which shows what exists |

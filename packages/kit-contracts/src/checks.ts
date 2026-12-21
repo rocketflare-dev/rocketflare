@@ -52,7 +52,7 @@ export const KIT_CHECK_KEYS = [
   'routeFeatures',
   /**
    * `agent-recordings`: the folders (from the app's root, `apps/web`) holding the recorded runs
-   * the check replays, each → why, in place of the default `tests/agent-recordings`.
+   * the check replays, each → why, in place of the default (`agent-recordings` in the app's `tests/`).
    */
   'agentRecordings',
   // End of the api checks.

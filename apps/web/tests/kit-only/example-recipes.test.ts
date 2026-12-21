@@ -1,11 +1,13 @@
 /**
- * The KIT's removal recipes (`remove` on each example surface in `.rocketflare.json`, and on the
- * optional features that carry one, read by `pnpm examples`) match the kit's own files: each
+ * The KIT's removal recipes (`remove` on each example surface in `.rocketflare.json`, `wiring` on
+ * an example added from `packages/kit-examples`, and `remove` on the optional features that carry
+ * one, read by `pnpm examples`) match the kit's own files: each
  * example or feature, removed with whatever needs it, is
  * planned with nothing refused and every edit finding its target — so a kit change that moves a
  * registry line without its recipe fails here, not in a copy. That the plan's RESULT passes the
  * gate is proved end to end on a renamed copy (`.github/workflows/kit.yml`, `examples-removed`).
- * The edit kinds themselves are `examples-lib.test.ts`.
+ * The edit kinds themselves are `examples-lib.test.ts`; adding an example into an app without it,
+ * and removing it again, `examples-add.test.ts`.
  *
  * Kit-only because it judges this checkout's manifest against this checkout's files.
  */
@@ -14,7 +16,9 @@ import { getTableName, isTable } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import {
   exampleSurfaces,
+  isCopied,
   planRemoval,
+  recipeOf,
   recipeProblems,
   removableSurfaces,
   requiredBy,
@@ -26,6 +30,11 @@ const { manifest } = readManifest(REPO_ROOT)
 const examples = exampleSurfaces(manifest)
 const surfaces = removableSurfaces(manifest)
 const removable = surfaces.filter(s => !s.remove?.keep && s.kind !== 'plugin')
+/**
+ * The ones this checkout holds. An example added from `packages/kit-examples` is not in the kit's
+ * own app: its wiring is planned both ways over a copy in `examples-add.test.ts`.
+ */
+const present = removable.filter(s => !isCopied(s))
 
 /** `id` and every example that needs it, directly or not. */
 function withDependents(id: string): string[] {
@@ -45,7 +54,7 @@ function withDependents(id: string): string[] {
 describe('the kit’s example recipes', () => {
   it('cover every example: a recipe to remove it, or the reason it is kept', () => {
     for (const s of examples.filter(e => e.kind === 'example')) {
-      expect(s.remove, `${s.id} has no remove recipe`).toBeDefined()
+      expect(recipeOf(s), `${s.id} has no remove or wiring recipe`).toBeDefined()
       expect(recipeProblems(s)).toEqual([])
     }
     // The reference plugin is an example too, removed through `pnpm plugin remove`.
@@ -54,14 +63,14 @@ describe('the kit’s example recipes', () => {
 
   it('edit every registry the surface names', () => {
     for (const s of removable) {
-      const edited = new Set((s.remove?.edits ?? []).map(e => e.file))
+      const edited = new Set((recipeOf(s)?.edits ?? []).map(e => e.file))
       for (const reg of s.registries ?? []) {
         expect(edited.has(reg.split('#')[0] as string), `${s.id}: ${reg}`).toBe(true)
       }
     }
   })
 
-  it.each(removable.map(s => [s.id]))('%s: planned whole, every edit finding its target', id => {
+  it.each(present.map(s => [s.id]))('%s: planned whole, every edit finding its target', id => {
     const plan = planRemoval(REPO_ROOT, manifest, { ids: withDependents(id) })
     expect(plan.refused).toEqual([])
     const own = plan.writes.flatMap(w => w.results.filter(r => r.surface === id))
@@ -90,17 +99,20 @@ describe('the kit’s example recipes', () => {
     expect(plan.plugins).toEqual(['example-feature'])
     expect(plan.features).toEqual([])
     expect(plan.kept.map(k => k.id).sort()).toEqual(['demo-seed', 'threat-model'])
-    expect(plan.tables).toEqual(['example_leads', 'example_leave_requests', 'example_notes'])
-    expect(plan.flags).toEqual(['example-hr', 'example-sales'])
+    expect(plan.tables).toEqual(['example_notes'])
+    expect(plan.flags).toEqual([])
   })
 
   it('list the feature flags each example domain registers, so the removal deletes their rows', async () => {
     const shared = {
-      'example-hr': (await import('@rocketflare/shared/example-hr/index')).exampleHrShared,
-      'example-sales': (await import('@rocketflare/shared/example-sales/index')).exampleSalesShared,
+      'example-hr': (await import('../../../../packages/kit-examples/src/example-hr/shared/index'))
+        .exampleHrShared,
+      'example-sales': (
+        await import('../../../../packages/kit-examples/src/example-sales/shared/index')
+      ).exampleSalesShared,
     }
     for (const [id, unit] of Object.entries(shared)) {
-      expect(surfaces.find(s => s.id === id)?.remove?.flags, id).toEqual(
+      expect(recipeOf(surfaces.find(s => s.id === id))?.flags, id).toEqual(
         Object.keys(unit.features).sort()
       )
     }

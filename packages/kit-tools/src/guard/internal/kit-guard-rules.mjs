@@ -147,13 +147,8 @@ export const GUARD_RULES = [
       'apps/web/src/app-schema.ts',
       'packages/shared/src/app.ts',
       'apps/cli/src/app.ts',
-      'apps/web/src/example-hr/**',
-      'apps/web/src/example-sales/**',
-      'packages/shared/src/example-hr/**',
-      'packages/shared/src/example-sales/**',
-      'apps/cli/src/example-sales/**',
     ],
-    why: "The app's own: its lists of its domains (docs/CONCEPTS.md §20) and the two example domains. A domain of the app's own is open wherever it lives.",
+    why: "The app's own: its lists of its domains (docs/CONCEPTS.md §20). A domain of the app's own, an example `pnpm examples add` copied in included, is open wherever it lives.",
   },
 
   {

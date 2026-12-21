@@ -72,3 +72,35 @@ export function withoutAddedCrons(text: string): string {
     })
     .join('\n')
 }
+
+/**
+ * The example domains the kit's own app composed when its fixtures were recorded. They moved to
+ * `packages/kit-examples` (issue #482) and run over the test kit's fixture app, so the kit's app
+ * composes none: a makeup pin drops their rows from the record (`isMovedExample`) and keeps the
+ * rest exact. What they prove is pinned by their own tests there.
+ */
+export const MOVED_EXAMPLES: ReadonlySet<string> = new Set(['example-hr', 'example-sales'])
+
+/** Whether `text` (a unit id, a key, a subject, a route, a table) belongs to a moved example. */
+export function isMovedExample(text: string): boolean {
+  return /example[-_](hr|sales|leave|lead)|Example(Leave|Lead)|example(Hr|Sales|Lead|Leave)/.test(
+    text
+  )
+}
+
+/**
+ * `value` (a recorded fixture, parsed JSON) without the moved examples, at any depth: every array
+ * item whose JSON names one, and every object entry whose key does, dropped.
+ */
+export function withoutMovedExamples<T>(value: T): T {
+  const named = (v: unknown) => isMovedExample(JSON.stringify(v) ?? '')
+  if (Array.isArray(value))
+    return value.filter(v => !named(v)).map(v => withoutMovedExamples(v)) as T
+  if (value && typeof value === 'object')
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([k]) => !isMovedExample(k))
+        .map(([k, v]) => [k, withoutMovedExamples(v)])
+    ) as T
+  return value
+}

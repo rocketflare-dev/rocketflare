@@ -57,6 +57,7 @@ import { formatJson } from '../../packages/kit-tools/src/repository/json-format.
 import { containedPath } from '../../packages/kit-tools/src/repository/repo-paths.mjs'
 import { KIT } from '../../packages/kit-tools/src/setup/internal/rename-lib.mjs'
 import { biomeFormatter } from '../../packages/kit-tools/src/upgrade/upgrade-plan.mjs'
+import { otherTreeEnv } from '../lib/scratch-checkout.mjs'
 import { itemId, pluginOf, repoKey } from './classify.mjs'
 import {
   consoleIo,
@@ -750,7 +751,7 @@ function runPluginCommand(wt, args) {
     cwd: wt,
     encoding: 'utf8',
     maxBuffer: 1 << 26,
-    env: { ...process.env, FORCE_COLOR: '0' },
+    env: { ...otherTreeEnv(), FORCE_COLOR: '0' },
   })
   return {
     ran: true,

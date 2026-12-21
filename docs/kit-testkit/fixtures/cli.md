@@ -30,7 +30,7 @@ interface.
 interface CommandTestOptions
 ```
 
-- `contracts: KitContracts` — The app's contracts (`@rocketflare/shared/contracts`), as the entry hands them.
+- `contracts?: KitContracts` — The app's contracts (`@rocketflare/shared/contracts`), as the entry hands them.
 - `routes?: Record<string, Route>` — What the server answers, by pathname.
 - `json?: boolean` — `--json`
 - `loggedIn?: boolean` — Logged in with a key (the default), or not.

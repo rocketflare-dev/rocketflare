@@ -56,6 +56,7 @@ import type {
   TenantSuspendedContext,
 } from '@rocketflare/kit-core/units/units'
 import type { AgentForm } from '@rocketflare/kit-ui/components/agents/forms/types'
+import type { AgentOutput } from '@rocketflare/kit-ui/components/agents/outputs/types'
 import type {
   ChatCards,
   PluginHeaderItem,
@@ -628,6 +629,13 @@ export interface UiPlugin<S extends SharedPlugin = SharedPlugin> {
    * falls back to a form generated from the agent's own JSON Schema, then to a JSON textarea.
    */
   agentForms?: Readonly<Partial<Record<AgentKeyOf<S> & string, AgentForm>>>
+  /**
+   * The run page's typed output views for the agents this unit registers (`AgentOutput`): the
+   * schema the settled output parses with and the component that renders it, from a lazy module
+   * (`lazy(() => import(...))`; the page renders it inside a `Suspense`). Optional per agent: an
+   * agent with none shows its output as JSON.
+   */
+  agentOutputs?: Readonly<Partial<Record<AgentKeyOf<S> & string, AgentOutput>>>
   /**
    * Cross-plugin registries for the browser, the UI twin of `ServerPlugin.extensions`: another
    * plugin reads every installed plugin's entries under a key with `uiExtensions(key)` (from

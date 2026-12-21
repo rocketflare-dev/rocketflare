@@ -63,16 +63,22 @@ const RENAME_FILES = [
   'packages/kit-tools/src/upgrade/tree-lock.mjs',
 ]
 
-/** `examples remove <ids> --apply`: deletes each surface's paths (a `dir/**` glob is the folder). */
-const EXAMPLES_STUB = `import { readFileSync, rmSync } from 'node:fs'
+/**
+ * `examples remove <ids> --apply`: deletes each surface's paths (a `dir/**` glob is the folder).
+ * `examples add <ids> --apply`: copies each surface's `copyFrom` `web/` folder to its anchor's.
+ */
+const EXAMPLES_STUB = `import { cpSync, readFileSync, rmSync } from 'node:fs'
+import path from 'node:path'
+const command = process.argv[2]
 const ids = process.argv.slice(3).filter(a => !a.startsWith('--'))
 const m = JSON.parse(readFileSync('.rocketflare.json', 'utf8'))
 for (const id of ids) {
   const s = m.surfaces.find(x => x.id === id)
   if (!s) { console.error('no example ' + id); process.exit(1) }
-  for (const p of s.paths) rmSync(p.replace(/\\/\\*\\*$/, ''), { recursive: true, force: true })
+  if (command === 'add') cpSync(s.copyFrom + '/web', path.dirname(s.anchor), { recursive: true })
+  else for (const p of s.paths) rmSync(p.replace(/\\/\\*\\*$/, ''), { recursive: true, force: true })
 }
-console.log('removed ' + ids.join(', '))
+console.log((command === 'add' ? 'added ' : 'removed ') + ids.join(', '))
 `
 /** The plugin surface, generated from the tree: here, the package names it finds. */
 const PLUGIN_API_DOC_STUB = `import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'

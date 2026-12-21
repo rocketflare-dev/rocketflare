@@ -2,7 +2,7 @@
   "units": [
     {
       "id": "app",
-      "agentKeys": ["summarize-text", "research-topic", "triage-research"],
+      "agentKeys": [],
       "jobs": [],
       "subjects": [],
       "features": [],
@@ -34,9 +34,6 @@
     }
   ],
   "agentKeys": [
-    "summarize-text",
-    "research-topic",
-    "triage-research",
     "example-feature.note-stats",
     "example-sales.qualify-lead",
     "example-sales.lead-follow-up"

@@ -14,7 +14,7 @@ Contents: [What the upgrade does](#what-the-upgrade-does-to-each-kind-of-file) Â
 | Scaffold, changed | merged; where that conflicts the app's file stays and the change is a suggestion |
 | Scaffold, deleted by the app | stays deleted, with the diff in the report |
 | New file | added, unless the app has one there or removed its example |
-| File the release deleted | deleted if untouched, else kept |
+| File the release deleted | deleted if untouched, else kept; a kept example's files are always kept, as the app's own domain (`pnpm examples remove <id>` takes one out) |
 | The app's assembly (`src/kit.ts`), prompts, unit lists, tomls and guidance | never replaced: the change is a diff, or a porting-note step the upgrade makes only as one exact edit |
 | Database | a migration file generated, never a database migrated |
 | An installed plugin | never written; one that does not fit the target is an item |

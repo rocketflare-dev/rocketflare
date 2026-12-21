@@ -1,9 +1,13 @@
 // The test kit's fixture app: a snapshot of the kit's `apps/web/src/api/services/agents/registry.ts`. Do not edit: it is written from the kit's own file.
 /**
  * The app's agents: `AGENTS` maps every `AgentKey` to its definition (`definition.ts` says what a
- * definition is) — the example agents in `CORE_AGENTS` plus every installed unit's. App-owned:
- * adding an agent = a key in `@rocketflare/shared/ai/agents`, a file in `examples/` (its definition
- * and its prompt) and one entry in each list here. No migration.
+ * definition is) — the app's own in `CORE_AGENTS` plus every installed unit's. App-owned.
+ *
+ * An agent usually belongs to a domain: its definition and prompt in the domain's `agents` and
+ * `prompts`, its key in the domain's contracts (the kit's `example-agents` domain shows how:
+ * `pnpm examples add example-agents`). One that belongs to no domain is a key in `CORE_AGENT_KEYS`
+ * (`@rocketflare/shared/ai/example-agents`), a file beside this one (its definition and its
+ * prompt) and one entry in each list here. No migration.
  *
  * The kit never imports this file: a route, a cron or the Workflow body hands `agentDirectory` to
  * the services it calls.
@@ -16,9 +20,6 @@ import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
 import { onceRecord } from '@rocketflare/kit-core/units/live-record'
 import type { AgentInfo, AgentKey } from '../../../../../shared/ai/agents'
 import { serverUnits } from '../../../units/server'
-import { researchTopicAgent, researchTopicPrompt } from './examples/research-topic'
-import { summarizeTextAgent, summarizeTextPrompt } from './examples/summarize-text'
-import { triageResearchAgent, triageResearchPrompt } from './examples/triage-research'
 
 // What an agent is moved to `definition.ts`; re-exported so an agent file that imports its types
 // from here still compiles. New code imports them from `./definition`.
@@ -32,24 +33,19 @@ export type {
   AnyAgentDefinition,
 } from '@rocketflare/kit-agents/definition'
 
-/** The built-in agents. A plugin adds its own through `ServerPlugin.agents`. */
-const CORE_AGENTS = {
-  'summarize-text': summarizeTextAgent,
-  'research-topic': researchTopicAgent,
-  'triage-research': triageResearchAgent,
-} satisfies Record<string, AnyAgentDefinition>
+/**
+ * The app's agents that belong to no unit, by key: none in the kit. A domain or a plugin adds its
+ * own through its `agents`.
+ */
+const CORE_AGENTS = {} satisfies Record<string, AnyAgentDefinition>
 
 /**
- * The built-in agents' prompts, keyed by the prompt key each agent's `meta.promptKey` names (the
- * keys `exampleAgentsUnit` declares in `@rocketflare/shared/ai/agents`). `src/kit.ts` hands them to
- * the agents unit, which carries them into the prompt registry beside the kit's own; a plugin's or
- * a domain's prompts are its unit's `prompts`.
+ * The prompts of `CORE_AGENTS`, keyed by the prompt key each agent's `meta.promptKey` names (the
+ * keys `exampleAgentsUnit` declares in `@rocketflare/shared/ai/example-agents`). `src/kit.ts` hands
+ * them to the agents unit, which carries them into the prompt registry beside the kit's own; a
+ * plugin's or a domain's prompts are its unit's `prompts`.
  */
-export const AGENT_PROMPTS = {
-  'summarize-text': summarizeTextPrompt,
-  'research-topic': researchTopicPrompt,
-  'triage-research': triageResearchPrompt,
-} satisfies Record<string, PromptDefinition>
+export const AGENT_PROMPTS = {} satisfies Record<string, PromptDefinition>
 
 /**
  * Core plus every installed plugin's. `AGENT_KEYS` already carries a plugin's keys, and the

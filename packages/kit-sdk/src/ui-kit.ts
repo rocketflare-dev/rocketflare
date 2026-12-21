@@ -37,6 +37,11 @@ export {
  */
 export { useAppStale } from '@rocketflare/kit-ui/api/app-version'
 /**
+ * Markdown as the kit's chat and agent pages render it (headings, lists, code, tables, and a
+ * document link as a card), for a unit's agent output view or a page showing model prose.
+ */
+export { Markdown } from '@rocketflare/kit-ui/components/chat/Markdown'
+/**
  * The UI half of the cross-unit registries (`UiPlugin.extensions`), mirroring `extensions(ctx,
  * key)` on the server: every unit's entries under a key, from the mounted app (the installed
  * plugins in barrel order, then the app's domains), unparsed: the unit owning the key narrows
@@ -147,6 +152,11 @@ export {
 } from '@rocketflare/kit-ui/display/format'
 /** Who is signed in, what they may do, and which groups they are in. */
 export { useAuth, useTenancyMode } from '@rocketflare/kit-ui/hooks/useAuth'
+/**
+ * An agent's citations (`{ documentId, title }`) as `Provenance` sources, each filled in from its
+ * document's cached card: what an output view hands `Provenance`.
+ */
+export { type Citation, useCitationSources } from '@rocketflare/kit-ui/hooks/useCitationSources'
 export { useGroups, useGroupTypes, useMyGroups } from '@rocketflare/kit-ui/hooks/useGroups'
 /**
  * Every destination the reader may open — the composed side nav, the settings tabs (core and
