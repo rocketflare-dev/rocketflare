@@ -23,6 +23,7 @@ import {
   extractJsonObject,
   type FetchLike,
   forcedToolInstruction,
+  parsePythonicToolCall,
   parseToolCallMarkup,
   reconcileThinking,
   recoverForcedToolCall,
@@ -1163,6 +1164,50 @@ describe('Workers AI chat client', () => {
     expect(recoverForcedToolCall(base, real)).toBe(real)
     expect(extractJsonObject('[1,2]')).toBeUndefined()
     expect(extractJsonObject('x {"a": {"b": 1}} y')).toEqual({ a: { b: 1 } })
+  })
+
+  it("recoverForcedToolCall reads Llama's pythonic call, and only a whole one naming the tool", () => {
+    const base = {
+      model: 'm',
+      messages,
+      maxTokens: 8,
+      tools: [tool],
+      toolChoice: { type: 'tool' as const, name: 'submit_summary' },
+    }
+    const prose = (text: string) => ({
+      content: [{ type: 'text' as const, text }],
+      stopReason: 'end_turn' as const,
+      usage: { inputTokens: 0, outputTokens: 0 },
+      model: 'm',
+    })
+    const call = `[submit_summary(summary='It\\'s due', keyPoints=["a", 'b'], score=0.5, done=True, note=None, meta={'k': (1, 2)})]`
+    const out = recoverForcedToolCall(base, prose(call))
+    expect(out.content[0]).toMatchObject({
+      type: 'tool_use',
+      name: 'submit_summary',
+      input: {
+        summary: "It's due",
+        keyPoints: ['a', 'b'],
+        score: 0.5,
+        done: true,
+        note: null,
+        meta: { k: [1, 2] },
+      },
+    })
+    expect(out.stopReason).toBe('tool_use')
+    expect(parsePythonicToolCall("submit_summary(summary='s')")).toEqual({
+      name: 'submit_summary',
+      input: { summary: 's' },
+    })
+    // Another tool's name, two calls, or prose around the call are not read as the forced call.
+    for (const text of [
+      "[other_tool(summary='s')]",
+      "[submit_summary(summary='s'), submit_summary(summary='t')]",
+      "Here it is: submit_summary(summary='s')",
+      '[submit_summary(summary=s)]',
+    ]) {
+      expect(recoverForcedToolCall(base, prose(text)).content[0]?.type).toBe('text')
+    }
   })
 
   it('recoverForcedToolCall unwraps the call envelopes models actually emit', () => {

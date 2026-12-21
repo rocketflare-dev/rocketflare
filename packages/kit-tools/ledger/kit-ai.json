@@ -316,6 +316,7 @@
     "kit-ai/./models/internal/client#forcedToolText": { "kind": "function", "tier": "kit-internal", "hash": "75b5455b1040", "refs": ["ChatParams"] },
     "kit-ai/./models/internal/client#fromResponsesUsage": { "kind": "function", "tier": "kit-internal", "hash": "b30ca7067d26", "refs": ["TokenUsage"] },
     "kit-ai/./models/internal/client#isWorkersAiSchemaError": { "kind": "function", "tier": "kit-internal", "hash": "eb90a88246d3", "refs": [] },
+    "kit-ai/./models/internal/client#parsePythonicToolCall": { "kind": "function", "tier": "kit-internal", "hash": "576993d1adfd", "refs": [] },
     "kit-ai/./models/internal/client#parseToolCallMarkup": { "kind": "function", "tier": "kit-internal", "hash": "fe59f0a09ff5", "refs": [] },
     "kit-ai/./models/internal/client#reasoningFor": { "kind": "function", "tier": "kit-internal", "hash": "e50a20047a04", "refs": ["ChatParams","ReasoningLevel","RequestDefaults"] },
     "kit-ai/./models/internal/client#reconcileThinking": { "kind": "function", "tier": "kit-internal", "hash": "7dfc1864a52f", "refs": [] },

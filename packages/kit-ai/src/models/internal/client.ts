@@ -1672,6 +1672,157 @@ function markupValue(value: string): unknown {
   return value
 }
 
+/**
+ * Llama's "pythonic" tool call, written as the reply's text: `[name(key='v', n=2, tags=['a'])]`.
+ * Llama 4 Scout on Workers AI answers a forced tool this way, with an image in the turn, and the
+ * reading inside is right. Only a whole reply that is one such call is read, its values Python
+ * literals (strings, numbers, `True`/`False`/`None`, lists, tuples, dicts); anything else is
+ * undefined, so prose that merely mentions a call is never taken for one.
+ */
+export function parsePythonicToolCall(
+  text: string
+): { name: string; input: Record<string, unknown> } | undefined {
+  let src = text.trim()
+  if (src.startsWith('[') && src.endsWith(']')) src = src.slice(1, -1).trim()
+  const head = src.match(/^([A-Za-z_][\w.-]*)\s*\(/)
+  if (!head?.[1] || !src.endsWith(')')) return undefined
+  const reader = new PythonLiteralReader(src, head[0].length)
+  try {
+    const input: Record<string, unknown> = {}
+    reader.space()
+    while (!reader.eat(')')) {
+      const key = reader.identifier()
+      reader.space()
+      reader.expect('=')
+      input[key] = reader.value()
+      reader.space()
+      if (!reader.eat(',')) {
+        reader.space()
+        reader.expect(')')
+        break
+      }
+      reader.space()
+    }
+    reader.space()
+    if (!reader.atEnd()) return undefined
+    return { name: head[1], input }
+  } catch {
+    return undefined
+  }
+}
+
+/** Reads Python literals from `src`, starting at `pos`; throws on anything else. */
+class PythonLiteralReader {
+  constructor(
+    private readonly src: string,
+    private pos: number
+  ) {}
+
+  atEnd(): boolean {
+    return this.pos >= this.src.length
+  }
+
+  space(): void {
+    while (/\s/.test(this.src[this.pos] ?? '')) this.pos++
+  }
+
+  eat(ch: string): boolean {
+    if (this.src[this.pos] !== ch) return false
+    this.pos++
+    return true
+  }
+
+  expect(ch: string): void {
+    if (!this.eat(ch)) throw new Error(`expected ${ch} at ${this.pos}`)
+  }
+
+  identifier(): string {
+    const m = /^[A-Za-z_]\w*/.exec(this.src.slice(this.pos))
+    if (!m) throw new Error(`expected a name at ${this.pos}`)
+    this.pos += m[0].length
+    return m[0]
+  }
+
+  value(): unknown {
+    this.space()
+    const ch = this.src[this.pos]
+    if (ch === "'" || ch === '"') return this.string(ch)
+    if (ch === '[') return this.sequence(']')
+    if (ch === '(') return this.sequence(')')
+    if (ch === '{') return this.dict()
+    const m = /^(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|True|False|None|true|false|null)/.exec(
+      this.src.slice(this.pos)
+    )
+    if (!m?.[1]) throw new Error(`expected a value at ${this.pos}`)
+    this.pos += m[1].length
+    const word = m[1]
+    if (word === 'True' || word === 'true') return true
+    if (word === 'False' || word === 'false') return false
+    if (word === 'None' || word === 'null') return null
+    return Number(word)
+  }
+
+  private string(quote: string): string {
+    this.pos++
+    let out = ''
+    const escapes: Record<string, string> = {
+      n: '\n',
+      t: '\t',
+      r: '\r',
+      '\\': '\\',
+      "'": "'",
+      '"': '"',
+    }
+    while (this.pos < this.src.length) {
+      const ch = this.src[this.pos++] as string
+      if (ch === quote) return out
+      if (ch === '\\') {
+        const next = this.src[this.pos++] ?? ''
+        out += escapes[next] ?? `\\${next}`
+      } else out += ch
+    }
+    throw new Error('unterminated string')
+  }
+
+  private sequence(close: string): unknown[] {
+    this.pos++
+    const items: unknown[] = []
+    this.space()
+    while (!this.eat(close)) {
+      items.push(this.value())
+      this.space()
+      if (!this.eat(',')) {
+        this.space()
+        this.expect(close)
+        break
+      }
+      this.space()
+    }
+    return items
+  }
+
+  private dict(): Record<string, unknown> {
+    this.pos++
+    const out: Record<string, unknown> = {}
+    this.space()
+    while (!this.eat('}')) {
+      const key = this.value()
+      if (typeof key !== 'string') throw new Error('a dict key that is not a string')
+      this.space()
+      this.expect(':')
+      out[key] = this.value()
+      this.space()
+      if (!this.eat(',')) {
+        this.space()
+        this.expect('}')
+        break
+      }
+      this.space()
+    }
+    return out
+  }
+}
+
 /** A Workers AI arguments string: JSON, or GLM's markup, or `{ _raw }` for neither. */
 function parseWorkersAiArguments(args: string): unknown {
   const parsed = parseArguments(args)
@@ -1795,6 +1946,15 @@ export function recoverForcedToolCall(params: ChatParams, result: ChatResult): C
     return {
       ...result,
       content: [{ type: 'tool_use', id: crypto.randomUUID(), name, input: markup.input }],
+      stopReason: 'tool_use',
+    }
+  }
+  // Llama writing a pythonic call, `[name(key=value, …)]`, as the reply's text.
+  const pythonic = parsePythonicToolCall(text)
+  if (pythonic?.name === name) {
+    return {
+      ...result,
+      content: [{ type: 'tool_use', id: crypto.randomUUID(), name, input: pythonic.input }],
       stopReason: 'tool_use',
     }
   }
