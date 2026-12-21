@@ -6,7 +6,7 @@
  * `PHASES`; `next` advances only when the current phase's check passes, and never offers a later
  * phase's work. Each check:
  *
- *   setup      `.rocketflare.json` `app` is set, and no example surface is still installed
+ *   setup      `.rocketflare.json` `app` is set (the rename ran)
  *   chart      the map has a ticket; every rule sits in a ticket; every feature has its question;
  *              a stage build someone attends has a `said` (the person asked what else the stage
  *              must do: a design's "Done when" never holds every rule)
@@ -31,7 +31,6 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { readGateRecord, workingTree } from '../gate/gate-record.mjs'
-import { exampleSurfaces, listExamples } from '../plugins/internal/examples-lib.mjs'
 import { readManifest } from '../repository/internal/manifest.mjs'
 import { isKitRepository } from '../repository/kit-repository.mjs'
 import { briefFor, KINDS, TICKET_KINDS } from './map-briefs.mjs'
@@ -146,7 +145,7 @@ export function startBuild(
       state.tickets.push({
         id: 'T1',
         kind: 'setup',
-        goal: 'Rename the app and remove the kit’s examples',
+        goal: 'Rename the app',
         rules: [],
         after: [],
         status: 'open',
@@ -686,11 +685,6 @@ export function phaseUnmet(root, state, phase) {
     if (!manifest) out.push('there is no .rocketflare.json')
     else if (isKitRepository(manifest))
       out.push('.rocketflare.json has no app yet: the rename has not run')
-    const examples = new Set(exampleSurfaces(manifest).map(s => s.id))
-    for (const row of listExamples(root, manifest)) {
-      if (examples.has(row.id) && row.state === 'present')
-        out.push(`the example ${row.id} is still installed`)
-    }
   } else if (phase === 'chart') {
     if (!state.tickets.some(t => t.kind !== 'setup')) out.push('the map has no ticket yet')
     for (const r of state.rules) {
@@ -802,10 +796,7 @@ function unmetBlock(unmet) {
 function render(root, state, unmet) {
   const out = [`Phase: ${state.phase}. Destination: ${state.destination}`]
   if (state.phase === 'setup') {
-    out.push(
-      '',
-      'Set the app up first: the rename and the examples removal. Nothing else starts until it lands.'
-    )
+    out.push('', 'Set the app up first: the rename. Nothing else starts until it lands.')
     out.push(...briefs(state, ['setup']))
   } else if (state.phase === 'chart') {
     out.push(

@@ -13,7 +13,6 @@ import {
   assignLeadSchema,
   type CreateLead,
   createLeadSchema,
-  EXAMPLE_LEAD_SUBJECT,
   type LeadListQuery,
   leadListQuerySchema,
   type UpdateLead,
@@ -21,25 +20,27 @@ import {
 } from '@rocketflare/kit-examples/example-sales/shared'
 import type { RequestCtx } from '@rocketflare/kit-sdk/http'
 import { createRouter, requestCtx, validate } from '@rocketflare/kit-sdk/http'
-import { addLead, assignLead, changeLead, qualifyLead, readLead, removeLead } from './lead-actions'
-import { getLead, leadActivity, leadFunnel, listLeads } from './leads'
+import {
+  addLead,
+  assignLead,
+  changeLead,
+  qualifyLead,
+  readActivity,
+  readFunnel,
+  readLead,
+  readLeads,
+  removeLead,
+} from './lead-actions'
 
 export const exampleSalesRouter = createRouter()
 
 exampleSalesRouter.get('/leads', validate('query', leadListQuerySchema), async c => {
   const ctx: RequestCtx = requestCtx(c)
-  ctx.guard('read', EXAMPLE_LEAD_SUBJECT)
-  const query = ctx.valid<LeadListQuery>('query')
-  const { items, total } = await listLeads(ctx.db, ctx.tenantId, query)
-  return c.json(ctx.page(items, total, query))
+  return c.json(await readLeads(ctx, ctx.valid<LeadListQuery>('query')))
 })
 
 /** The funnel strip over the board: one grouped count, every stage at once. */
-exampleSalesRouter.get('/leads/funnel', async c => {
-  const ctx: RequestCtx = requestCtx(c)
-  ctx.guard('read', EXAMPLE_LEAD_SUBJECT)
-  return c.json(await leadFunnel(ctx.db, ctx.tenantId))
-})
+exampleSalesRouter.get('/leads/funnel', async c => c.json(await readFunnel(requestCtx(c))))
 
 exampleSalesRouter.post('/leads', validate('json', createLeadSchema), async c => {
   const ctx: RequestCtx = requestCtx(c)
@@ -62,13 +63,7 @@ exampleSalesRouter.delete('/leads/:id', async c => {
   return c.body(null, 204)
 })
 
-exampleSalesRouter.get('/leads/:id/activity', async c => {
-  const ctx: RequestCtx = requestCtx(c)
-  ctx.guard('read', EXAMPLE_LEAD_SUBJECT)
-  const id = ctx.uuid('id')
-  if (!(await getLead(ctx.db, ctx.tenantId, id))) ctx.notFound('Lead not found')
-  return c.json({ items: await leadActivity(ctx.db, ctx.tenantId, id) })
-})
+exampleSalesRouter.get('/leads/:id/activity', async c => c.json(await readActivity(requestCtx(c))))
 
 exampleSalesRouter.post('/leads/:id/assign', validate('json', assignLeadSchema), async c => {
   const ctx: RequestCtx = requestCtx(c)

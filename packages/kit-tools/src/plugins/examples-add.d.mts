@@ -18,10 +18,15 @@ export interface AddPlan {
   already: string[]
   refused: string[]
   copies: CopiedFile[]
+  /** The eval files left out: the app has no `apps/evals` (`feature-evals` removed). */
+  skippedEvals: string[]
   writes: AddWrite[]
   run: string[]
   steps: string[]
 }
+
+/** The app's eval package, where an example's `evals` root lands. */
+export const EVALS_DIR: string
 
 export function addableSurfaces(manifest: unknown): ExampleSurface[]
 export function planAdd(

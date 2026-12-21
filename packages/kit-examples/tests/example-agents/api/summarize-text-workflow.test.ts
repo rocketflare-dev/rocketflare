@@ -234,7 +234,9 @@ describe('summarize-text through the agent-run Workflow', () => {
       .where(eq(tables.documents.id, documentId as string))
     expect(doc).toMatchObject({
       tenantId: tenant.id,
+      // Indexed through the SDK, as any unit's ingest; `agent:` keeps it an agent's for trust.
       source: `agent:${EXAMPLE_SUMMARIZE_TEXT_AGENT}`,
+      origin: 'integration',
       // Named for what it is about, not when it was written — research cites it by this title.
       title: 'Summary: Volcanoes erupt',
       status: 'indexed',

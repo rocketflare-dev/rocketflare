@@ -102,6 +102,25 @@ export const APP_DOMAIN_UIS = [exampleHrUi, exampleSalesUi, exampleAgentsUi] as 
 export * from '@rocketflare/kit-examples/example-hr/web/db/schema'
 export * from '@rocketflare/kit-examples/example-sales/web/db/schema'
 `,
+  // The doors the examples publish, as `unit-doors` lists them in an app that added both (the kit's
+  // own app, with no domain, lists none).
+  [`${WEB}/src/units/public-functions.json`]: `{
+  "generatedBy": "node packages/kit-tools/bin/unit-doors.mjs",
+  "units": [
+    {
+      "unit": "example-hr",
+      "kind": "domain",
+      "file": "apps/web/src/example-hr/public.ts",
+      "functions": [
+        {
+          "name": "whoIsOnLeave",
+          "callers": ["example-sales"]
+        }
+      ]
+    }
+  ]
+}
+`,
   [`${WEB}/src/plugins/server.ts`]: `import type { AnyServerPlugin } from '@rocketflare/kit-sdk/plugin-types'
 
 /** The fixture app installs no plugin: a test installs its fixtures (\`withServerPlugins\`). */
@@ -245,7 +264,7 @@ export function render() {
     const dest = snapshotPath(rel)
     if (!dest) throw new Error(`${rel} is outside apps/web and packages/shared`)
     if (rel.endsWith('.json')) {
-      out[dest] = fs.readFileSync(path.join(ROOT, rel), 'utf8')
+      out[dest] = STUBS[rel] ?? fs.readFileSync(path.join(ROOT, rel), 'utf8')
       continue
     }
     let text = STUBS[rel] ?? fs.readFileSync(path.join(ROOT, rel), 'utf8')

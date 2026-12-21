@@ -15,7 +15,7 @@ Contents: [Access and roles](#access-and-roles) · [UI shell](#ui-shell) · [HTT
 | Role cells | `withCells(...)` around `roles` in `apps/web/src/kit.ts` | editing `kitRoles` or permission files | `.claude/skills/rf-how-do-i/roles.md` §1 |
 | Role properties | `withProperties(...)` on the same `roles` (e.g. `seesAllRows`) | role-name checks in kit-core | `.claude/skills/rf-how-do-i/roles.md` §4 |
 | App roles | `APP_ROLES` in `packages/shared/src/units.ts` | role enums in kit-contracts | `.claude/skills/rf-how-do-i/roles.md` §5 |
-| Unit grants | a domain's `grants` and its shared `subjects` (`apps/web/src/example-hr/index.ts`) | a CASL subject added to kit-core | `.claude/skills/rf-how-do-i/roles.md` §9 |
+| Unit grants | a domain's `grants` and its shared `subjects` (`packages/kit-examples/src/example-hr/web/index.ts`) | a CASL subject added to kit-core | `.claude/skills/rf-how-do-i/roles.md` §9 |
 
 ## UI shell
 

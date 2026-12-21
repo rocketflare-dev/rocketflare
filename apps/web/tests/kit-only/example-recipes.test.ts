@@ -11,12 +11,12 @@
  *
  * Kit-only because it judges this checkout's manifest against this checkout's files.
  */
-import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { getTableName, isTable } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import {
   exampleSurfaces,
+  isCopied,
   planRemoval,
   recipeOf,
   recipeProblems,
@@ -29,11 +29,12 @@ const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const { manifest } = readManifest(REPO_ROOT)
 const examples = exampleSurfaces(manifest)
 const surfaces = removableSurfaces(manifest)
-// An example the kit's own app has not added (its anchor absent) has nothing here to remove:
-// adding it into an app and removing it again is `examples-add.test.ts`.
-const removable = surfaces.filter(
-  s => !s.remove?.keep && s.kind !== 'plugin' && existsSync(path.join(REPO_ROOT, s.anchor))
-)
+const removable = surfaces.filter(s => !s.remove?.keep && s.kind !== 'plugin')
+/**
+ * The ones this checkout holds. An example added from `packages/kit-examples` is not in the kit's
+ * own app: its wiring is planned both ways over a copy in `examples-add.test.ts`.
+ */
+const present = removable.filter(s => !isCopied(s))
 
 /** `id` and every example that needs it, directly or not. */
 function withDependents(id: string): string[] {
@@ -69,7 +70,7 @@ describe('the kit’s example recipes', () => {
     }
   })
 
-  it.each(removable.map(s => [s.id]))('%s: planned whole, every edit finding its target', id => {
+  it.each(present.map(s => [s.id]))('%s: planned whole, every edit finding its target', id => {
     const plan = planRemoval(REPO_ROOT, manifest, { ids: withDependents(id) })
     expect(plan.refused).toEqual([])
     const own = plan.writes.flatMap(w => w.results.filter(r => r.surface === id))
@@ -98,14 +99,17 @@ describe('the kit’s example recipes', () => {
     expect(plan.plugins).toEqual(['example-feature'])
     expect(plan.features).toEqual([])
     expect(plan.kept.map(k => k.id).sort()).toEqual(['demo-seed', 'threat-model'])
-    expect(plan.tables).toEqual(['example_leads', 'example_leave_requests', 'example_notes'])
-    expect(plan.flags).toEqual(['example-hr', 'example-sales'])
+    expect(plan.tables).toEqual(['example_notes'])
+    expect(plan.flags).toEqual([])
   })
 
   it('list the feature flags each example domain registers, so the removal deletes their rows', async () => {
     const shared = {
-      'example-hr': (await import('@rocketflare/shared/example-hr/index')).exampleHrShared,
-      'example-sales': (await import('@rocketflare/shared/example-sales/index')).exampleSalesShared,
+      'example-hr': (await import('../../../../packages/kit-examples/src/example-hr/shared/index'))
+        .exampleHrShared,
+      'example-sales': (
+        await import('../../../../packages/kit-examples/src/example-sales/shared/index')
+      ).exampleSalesShared,
     }
     for (const [id, unit] of Object.entries(shared)) {
       expect(recipeOf(surfaces.find(s => s.id === id))?.flags, id).toEqual(

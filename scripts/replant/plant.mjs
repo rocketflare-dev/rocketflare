@@ -402,43 +402,65 @@ function installPhase(ctx, { install }) {
   io.log(`✔ install: ${sha.slice(0, 12)}`)
 }
 
-/** The examples phase: 1.0's `examples remove` for the examples the copy did not have. */
+/**
+ * The examples phase: `examples remove` for the examples the copy did not have, and `examples add`
+ * for the ones it kept that the release ships only for copying (`copyFrom`), so they stay the
+ * app's own domains. One commit.
+ */
 function examplesPhase(ctx) {
   const { wt, state, io } = ctx
   const phase = phaseOf(state, 'examples')
   const ids = phase.remove ?? []
-  if (ids.length === 0) {
-    setPhase(state, 'examples', { state: 'done', remove: [] })
+  const adds = phase.add ?? []
+  if (ids.length === 0 && adds.length === 0) {
+    setPhase(state, 'examples', { state: 'done', remove: [], add: [] })
     writeState(state)
-    io.log('✔ examples: the copy has every example 1.x brings; nothing removed')
+    io.log('✔ examples: the copy has every example 1.x brings; nothing removed or added')
     return
   }
   if (phase.state === 'doing' || git(wt, ['status', '--porcelain']).out.trim() !== '') {
     resetToHead(wt, ctx.guard)
   }
-  setPhase(state, 'examples', { state: 'doing', remove: ids })
+  setPhase(state, 'examples', { state: 'doing', remove: ids, add: adds })
   writeState(state)
   const log = path.join(stateDirOf(wt, state.release.version), 'examples.log')
-  run(wt, 'node', ['packages/kit-tools/bin/examples.mjs', 'remove', ...ids, '--apply'], {
-    log,
-    io,
-  })
+  const examples = 'packages/kit-tools/bin/examples.mjs'
+  if (ids.length) run(wt, 'node', [examples, 'remove', ...ids, '--apply'], { log, io })
+  if (adds.length) {
+    run(
+      wt,
+      'node',
+      [examples, 'add', ...adds, '--apply', ...(ids.length ? ['--allow-dirty'] : [])],
+      {
+        log,
+        io,
+      }
+    )
+  }
   checkpoint('examples')
   addAll(wt)
+  const did = [
+    ...(ids.length ? [`remove the examples this app did not have (${ids.join(', ')})`] : []),
+    ...(adds.length ? [`add the examples this app kept (${adds.join(', ')})`] : []),
+  ]
   const sha = commit(
     wt,
     phaseMessage(
       state,
       'examples',
-      `Replant: remove the examples this app did not have (${ids.join(', ')})`,
-      "The app's 0.x tree had no such example, so its 1.x tree has none either. Their tables are the migrations' business: the app's own migrations are carried whole."
+      `Replant: ${did.join('; ')}`,
+      "The app's 0.x tree is the measure: an example it did not have is removed, and one it kept that 1.x ships only for copying is copied in as the app's own domain. Their tables are the migrations' business: the app's own migrations are carried whole."
     ),
     { allowEmpty: true }
   )
-  setPhase(state, 'examples', { state: 'done', commit: sha, remove: ids })
+  setPhase(state, 'examples', { state: 'done', commit: sha, remove: ids, add: adds })
   state.head = sha
   writeState(state)
-  io.log(`✔ examples: ${sha.slice(0, 12)}, removed ${ids.join(', ')}`)
+  const told = [
+    ...(ids.length ? [`removed ${ids.join(', ')}`] : []),
+    ...(adds.length ? [`added ${adds.join(', ')}`] : []),
+  ]
+  io.log(`✔ examples: ${sha.slice(0, 12)}, ${told.join('; ')}`)
 }
 
 /** Make the branch and its worktree, or find them; the worktree's path. */
@@ -499,9 +521,16 @@ function planLines(run_, options) {
     `     "replanted": ${JSON.stringify(replantedRecord({ from: pin, at: today(), names }))}: one commit`,
     '  3. install: pnpm install, the plugin surface, lint:fix, the lock again: one commit',
     `     (${options.install ? '--install: run here' : 'needs --install, or `pnpm install` run in the worktree first'})`,
-    examples.remove.length
-      ? `  4. remove the examples the copy does not have: ${examples.remove.join(', ')}: one commit`
-      : '  4. no example to remove: the copy has every one 1.x brings',
+    examples.remove.length || examples.add.length
+      ? `  4. ${[
+          ...(examples.remove.length
+            ? [`remove the examples the copy does not have: ${examples.remove.join(', ')}`]
+            : []),
+          ...(examples.add.length
+            ? [`add the examples the copy kept: ${examples.add.join(', ')}`]
+            : []),
+        ].join('; ')}: one commit`
+      : '  4. no example to remove or add: the copy has every one 1.x brings',
     `  5. place the rf-replant skill in the worktree (${SKILL_DIR}), never committed: the repository's`,
     '     info/exclude ignores it, and `finish` removes both',
     '',
@@ -540,22 +569,28 @@ function loadState(run_, options, wt) {
       at: history ? atOfPlanted(wt) : today(),
     })
     state.rebuilt = history ? 'the state file was missing: rebuilt from the commit trailers' : false
-    const removing = history
-      ? examplesToRemove(run_.stage.kitManifest, { ...copy, provenance: baseProv }, base).remove
-      : run_.examples.remove
-    setPhase(state, 'examples', { state: 'todo', remove: removing })
+    const settle = history
+      ? examplesToRemove(run_.stage.kitManifest, { ...copy, provenance: baseProv }, base)
+      : run_.examples
+    setPhase(state, 'examples', { state: 'todo', remove: settle.remove, add: settle.add })
   }
   state.workbench = WORKBENCH
   if (history) reconcile(state, history, gitOut(wt, ['rev-parse', 'HEAD']).trim())
-  // A state `status` rebuilt does not know which examples to remove: the same rule, at the base.
+  // A state `status` rebuilt does not know which examples to remove or add: the same rule, at the
+  // base.
   const examples = phaseOf(state, 'examples')
-  if (examples.state !== 'done' && !Array.isArray(examples.remove)) {
+  if (
+    examples.state !== 'done' &&
+    (!Array.isArray(examples.remove) || !Array.isArray(examples.add))
+  ) {
     const baseProv = provenanceAt(copy.root, state.copy.base) ?? copy.provenance
-    examples.remove = examplesToRemove(
+    const settle = examplesToRemove(
       run_.stage.kitManifest,
       { ...copy, provenance: baseProv },
       state.copy.base
-    ).remove
+    )
+    examples.remove = settle.remove
+    examples.add = settle.add
   }
   return state
 }

@@ -2,7 +2,7 @@
  * `example-sales` — an example APP DOMAIN, shared half: leads moving through a pipeline of stages,
  * their owner, their activity, a funnel over the stages and a qualify agent.
  *
- * It depends on `example-hr` (`dependsOn` in `apps/web/src/example-sales/index.ts`): assigning a lead
+ * It depends on `example-hr` (`dependsOn` in the domain's server `index.ts`): assigning a lead
  * asks HR whether the new owner is on leave through `example-hr`'s `public.ts`, an approved leave
  * hands that person's open leads back to the pool (an event handler), and the qualify agent uses
  * this domain's leads tool and HR's availability tool in one run. docs/CONCEPTS.md §20.

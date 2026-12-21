@@ -57,13 +57,6 @@ export const RUN_SERIES: readonly ChartSeries[] = [
   { key: 'failed', label: 'failed', color: '--color-error' },
 ]
 
-/**
- * The agent an empty workspace is offered first (the research example, when the app added the
- * `example-agents` domain), or the first one listed when the app has no such agent: a `string`,
- * so an app without it still compiles.
- */
-export const STARTER_AGENT: string = 'example-agents.research-topic'
-
 export default function HomeRuns() {
   const { data, isLoading } = useHomeSummary()
   const [day, setDay] = useState<string | null>(null)
@@ -296,7 +289,9 @@ function StartFirstRun() {
   const [running, setRunning] = useState<AgentInfo | null>(null)
   // An agent only its own unit's code starts (`startedBy: 'unit'`) is never the one to try.
   const items = (registry.data?.items ?? []).filter(a => a.startedBy !== 'unit')
-  const starter = items.find(a => a.key === STARTER_AGENT) ?? items[0]
+  // The first agent the registry lists, whichever unit it is: none names an example's key, so an
+  // app with no agent (the kit's own, by default) gets the plain sentence and no button.
+  const starter = items[0]
   const canRun = can('create', 'AgentRun')
 
   return (

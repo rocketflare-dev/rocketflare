@@ -12,7 +12,8 @@ paths:
 
 A domain's entry is `apps/web/src/<id>/ui/index.ts`; its slots, data and loading rules are a plugin's. The UI rules are
 `.claude/rules/kit/ui.md`; a plugin's barrels, boundaries and namespacing are in `apps/web/src/plugins/KIT.md`. Paths below are under
-`apps/web/src/`; the examples are `example-hr/ui/index.ts` and `plugins/example-feature/`.
+`apps/web/src/`; the examples are `plugins/example-feature/` and
+`packages/kit-examples/src/example-hr/web/ui/index.ts`.
 
 ## The entry
 

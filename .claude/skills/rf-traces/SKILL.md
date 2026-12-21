@@ -26,7 +26,7 @@ pnpm cli traces show <traceId | runId | messageId> [--full] [--json]
 ## 2. Read the tree
 
 ```
-invoke_agent research-topic   ERROR …            ← root: the run, turn or job
+invoke_agent orders.triage    ERROR …            ← root: the run, turn or job
   └ execute#0                                     ← one per workflow step (runs only)
     └ chat claude-sonnet-5  1200→340 tok  2.1s    ← a model call: tokens in→out
     └ execute_tool search_knowledge  0.4s         ← in: args · out: result

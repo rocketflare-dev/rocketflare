@@ -68,8 +68,9 @@ export function rewriteForApp(file, text, root, names = null) {
 }
 
 /**
- * The copy of one example: `{ id, files: [{ from, to, text }], problems }` — `from` the package
- * file and `to` the app file (both repo-relative), `text` what is written. `problems`: nothing to
+ * The copy of one example: `{ id, files: [{ from, to, root, text }], problems }` — `from` the package
+ * file and `to` the app file (both repo-relative), `root` its example root (`EXAMPLE_ROOTS`), `text`
+ * what is written. `problems`: nothing to
  * copy, a file in no example root, a package specifier with no app spelling.
  */
 export function exampleCopy(root, surface, names = null) {
@@ -93,7 +94,7 @@ export function exampleCopy(root, surface, names = null) {
       names
     )
     problems.push(...r.problems)
-    files.push({ from, to: at.destination, text: r.text })
+    files.push({ from, to: at.destination, root: at.root, text: r.text })
   }
   return { id, files, problems }
 }

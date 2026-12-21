@@ -4,6 +4,8 @@
 export interface CopiedFile {
   from: string
   to: string
+  /** The example root it sits in (`EXAMPLE_ROOTS`). */
+  root: import('./examples-copy.mjs').ExampleRootName
   text: string
 }
 

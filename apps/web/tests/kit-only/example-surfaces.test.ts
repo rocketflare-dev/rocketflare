@@ -161,7 +161,6 @@ const NAMES_AS_DATA: Record<string, readonly string[]> = {
     'packages/kit-evals/tests/evals/scoring.test.ts',
     'packages/kit-agents/tests/api/agent-directory-paths.test.ts',
     'packages/kit-agents/tests/api/agent-run-subject.test.ts',
-    'apps/web/tests/example-hr/ui/leave-nav.test.tsx',
     'apps/web/tests/kit-only/ui/domain-access.test.tsx',
     'apps/web/tests/kit-only/ui/domain-flows.test.tsx',
     'packages/kit-ui/tests/ui/domain-guard.test.tsx',

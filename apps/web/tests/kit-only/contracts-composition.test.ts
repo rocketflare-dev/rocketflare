@@ -2,9 +2,8 @@
  * The kit's closed contract sets, pinned across the move of the composers onto one contracts
  * object: which agent keys, job types, CASL subjects, feature keys and realtime roots each unit
  * contributes, and the composed lists in their order. The fixture was generated from the composers
- * BEFORE the move, so a difference here is a behaviour change, never a refactor (since: the example
- * agents left the app's own unit for their domain in `packages/kit-examples`). Kit-only: it pins
- * the kit's own makeup (the example plugin and domains), read without the
+ * BEFORE the move, so a difference here is a behaviour change, never a refactor. Kit-only: it pins
+ * the kit's own makeup (the example plugin), read without the
  * plugins kit.yml's CI job adds (`./added-plugins.ts`).
  */
 import { readFileSync } from 'node:fs'
@@ -17,7 +16,12 @@ import { FEATURES } from '@rocketflare/shared/permissions'
 import { invalidationsFor, REALTIME_INVALIDATIONS } from '@rocketflare/shared/realtime'
 import { CONTRACT_UNITS } from '@rocketflare/shared/units'
 import { describe, expect, it } from 'vitest'
-import { ADDED_FEATURE_KEYS, ADDED_PLUGINS, shippedUnits } from './added-plugins'
+import {
+  ADDED_FEATURE_KEYS,
+  ADDED_PLUGINS,
+  shippedUnits,
+  withoutMovedExamples,
+} from './added-plugins'
 
 interface UnitContribution {
   id: string
@@ -38,8 +42,14 @@ interface Composition {
   invalidations: Record<string, string[][]>
 }
 
-const before: Composition = JSON.parse(
-  readFileSync(path.join(import.meta.dirname, 'fixtures/contracts-composition-before.json'), 'utf8')
+/** The record, less the example domains the kit's app no longer composes (`./added-plugins.ts`). */
+const before: Composition = withoutMovedExamples(
+  JSON.parse(
+    readFileSync(
+      path.join(import.meta.dirname, 'fixtures/contracts-composition-before.json'),
+      'utf8'
+    )
+  )
 )
 
 // A plugin namespaces a key with its id: `<id>.x`, or the id itself (one agent named after it).

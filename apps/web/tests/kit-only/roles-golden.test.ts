@@ -3,7 +3,7 @@
  * The fixture (`fixtures/roles-golden-before.json`) was recorded from the code BEFORE the move,
  * when `abilities.ts` held the matrix as a literal of grant functions, so a difference here is a
  * behaviour change, never a refactor. Kit-only: it pins the kit's exact makeup (the example plugin
- * and domains included) and reads it without the plugins kit.yml's CI job adds (`./added-plugins.ts`).
+ * included; the example domains' rows are dropped from the record, `withoutMovedRecord`) and reads it without the plugins kit.yml's CI job adds (`./added-plugins.ts`).
  *
  * For every scenario it records, through the functions every surface builds its ability with:
  *
@@ -20,8 +20,7 @@
  *   stored).
  *
  * Scenarios: `buildAbility` for every role and the global admin with and without a membership, over
- * four unit lists (the kit's units alone, with the example plugin, with the two example domains,
- * everything shipped), each feature on alone and all together, a domain grant raising each role in
+ * three unit lists (the kit's units alone, with the example plugin, everything shipped), each feature on alone and all together, a domain grant raising each role in
  * each governed unit; `tenantAuthContext` (the API key, the CLI's key, an MCP token) for every role
  * with and without the platform flag, over the deployment's gated features, every flag forced on
  * and off for the tenant, each governed unit turned off, restricted to groups and granted; and
@@ -66,7 +65,13 @@ import { abilityFromPackedRules as uiAbilityFromPackedRules } from '@rocketflare
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
-import { ADDED_FEATURE_KEYS, ADDED_PLUGINS, shippedUnits } from './added-plugins'
+import {
+  ADDED_FEATURE_KEYS,
+  ADDED_PLUGINS,
+  isMovedExample,
+  shippedUnits,
+  withoutMovedExamples,
+} from './added-plugins'
 import { scriptedDatabase } from './fixtures/scripted-database'
 
 const FIXTURE = path.join(import.meta.dirname, 'fixtures/roles-golden-before.json')
@@ -92,9 +97,6 @@ const SUBJECTS: readonly string[] = [
 const UNIT_LISTS: Record<string, readonly CoreUnit[]> = {
   kitOnly: units.filter(u => u.kind === 'kit'),
   withExamplePlugin: units.filter(u => u.kind === 'kit' || u.id === 'example-feature'),
-  withExampleDomains: units.filter(
-    u => u.kind === 'kit' || u.id === 'example-hr' || u.id === 'example-sales'
-  ),
   shipped: units,
 }
 
@@ -477,12 +479,36 @@ function expand(stored: ReturnType<typeof compact>): Record<string, unknown> {
   return out
 }
 
+/**
+ * The record less the two example domains, which left the kit's app for `packages/kit-examples`
+ * (`./added-plugins.ts`): their subjects and flags out of every answer string and rule list, and
+ * the scenarios that named them (a grant in one, a flag of one, the unit list that held them) gone.
+ */
+function withoutMovedRecord(stored: ReturnType<typeof compact>): ReturnType<typeof compact> {
+  const subjectOf = (entry: string) => entry.slice(0, entry.lastIndexOf(':'))
+  return {
+    subjects: stored.subjects.filter(s => !isMovedExample(s)),
+    answerTable: stored.answerTable.map(a =>
+      a
+        .split(' ')
+        .filter(entry => !isMovedExample(subjectOf(entry)))
+        .join(' ')
+    ),
+    ruleTable: stored.ruleTable.map(rules => rules.filter(atom => !isMovedExample(atom))),
+    scenarios: withoutMovedExamples(
+      Object.fromEntries(
+        Object.entries(stored.scenarios).filter(([name]) => !name.includes('|withExampleDomains|'))
+      )
+    ),
+  }
+}
+
 describe('the role matrix, answer by answer', () => {
   it('answers every check, on every surface, exactly as before the matrix became data', async () => {
     const now = await record()
     if (WRITE) writeFileSync(FIXTURE, `${JSON.stringify(compact(now))}\n`)
     expect(existsSync(FIXTURE), 'run once with ROLES_GOLDEN_WRITE=1 on the pinned code').toBe(true)
-    const stored = JSON.parse(readFileSync(FIXTURE, 'utf8'))
+    const stored = withoutMovedRecord(JSON.parse(readFileSync(FIXTURE, 'utf8')))
     expect(SUBJECTS).toEqual(stored.subjects)
     const before = expand(stored)
     expect(Object.keys(now).sort()).toEqual(Object.keys(before).sort())

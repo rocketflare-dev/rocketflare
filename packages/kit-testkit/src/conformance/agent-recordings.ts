@@ -1,7 +1,7 @@
 /**
  * The agents' version check over the app's recorded runs (a kit check:
  * `checks/api/agent-recordings.test.ts`): every recording (a settled run written by
- * `pnpm web agent:replay <agent> --tenant <slug> --record tests/agent-recordings`) is replayed
+ * `pnpm web agent:replay <agent> --tenant <slug> --record <folder>`) is replayed
  * STRICTLY against today's code. When the run's `meta.version` is still the agent's and today's
  * code asks its `once` / `decide` / `interrupt` keys in another order, asks a new one, or stops
  * asking one, the check fails with "bump `meta.version`": a run in flight would otherwise resume
@@ -14,7 +14,7 @@
  *
  * The agents are the composed units' (`agentDirectoryOf`, through the test kit), never the app's
  * registry. The folders are the app's `kit-checks.ts` `agentRecordings` (folder → why), else
- * `tests/agent-recordings`, from the app's root.
+ * `DEFAULT_RECORDINGS_DIR`, from the app's root (none there: no recording yet).
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'

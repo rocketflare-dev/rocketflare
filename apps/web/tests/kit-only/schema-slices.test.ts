@@ -4,7 +4,7 @@
  * split: the names (and kinds) `db/schema` and the declared plugin entry `db/schema/kit` export, and
  * every relation drizzle builds from the barrel, with its target table and its columns. A difference
  * is a change to what the app, drizzle-kit or a plugin sees, never a refactor. Kit-only: it pins the
- * kit's exact makeup (the example plugin and domains included), and reads the package map. The
+ * kit's exact makeup (the example plugin included), and reads the package map. The
  * plugins kit.yml's CI job adds are left out: their exports and their tables' relations
  * (`./added-plugins.ts`).
  */
@@ -28,7 +28,7 @@ import { describe, expect, it } from 'vitest'
 import * as schema from '@/db/schema'
 import { createExportReader } from '../../../../packages/kit-tools/src/repository/module-exports.mjs'
 import { analyse, classifyFile, compileMap } from '../../../../scripts/lib/kit-boundaries.mjs'
-import { addedPluginSchemaFiles } from './added-plugins'
+import { addedPluginSchemaFiles, withoutMovedExamples } from './added-plugins'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 /** The app's barrel and relations (shell), and the kit's files by package and subpath. */
@@ -103,9 +103,14 @@ const KIT_ADDED_SINCE = new Set(['agentRuns const', 'documents const', 'files co
 /** Tables the barrel gained after the split, by their export name: kit-core's email outbox. */
 const TABLES_ADDED_SINCE = new Set(['emailOutbox'])
 
-const before: Before = JSON.parse(
-  readFileSync(path.join(import.meta.dirname, 'fixtures/schema-barrel-before.json'), 'utf8')
+/** The record, less the example domains the kit's app no longer composes (`./added-plugins.ts`). */
+const before: Before = withoutMovedExamples(
+  JSON.parse(
+    readFileSync(path.join(import.meta.dirname, 'fixtures/schema-barrel-before.json'), 'utf8')
+  )
 )
+// The example domains' row types, which carry no example prefix.
+before.barrel = before.barrel.filter(e => e !== 'LeadRow type' && e !== 'LeaveRequestRow type')
 
 const reader = createExportReader({ repoRoot: REPO_ROOT, resolve: resolveSpecifier })
 const exportsOf = (file: string) => reader.exportsOf(file).map(e => `${e.name} ${e.kind}`)

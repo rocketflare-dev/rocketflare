@@ -167,3 +167,65 @@ describe('replant plant', () => {
     })
   }
 })
+
+describe('replant plant: an example 1.x ships only for copying', () => {
+  // The doodad example sits in 0.51's tree; 1.0 ships it in a package for `examples add`.
+  const doodad = {
+    id: 'example-doodad',
+    kind: 'example',
+    anchor: 'apps/web/src/doodad/index.ts',
+    paths: ['apps/web/src/doodad/**'],
+  }
+  let copying: ReturnType<typeof replantWorld>
+  beforeAll(() => {
+    copying = replantWorld({
+      old: { 'apps/web/src/doodad/index.ts': "export const doodad = 'd'\n" },
+      next: {
+        'apps/web/src/doodad/index.ts': null,
+        'packages/kit-examples/package.json':
+          '{ "name": "@rocketflare/kit-examples", "version": "1.0.0" }\n',
+        'packages/kit-examples/src/example-doodad/web/index.ts': "export const doodad = 'd1'\n",
+      },
+      surfaces: {
+        old: [doodad],
+        next: [{ ...doodad, copyFrom: 'packages/kit-examples/src/example-doodad' }],
+      },
+    })
+  })
+  afterAll(() => copying?.cleanup())
+
+  const plant = (copy: { root: string }, wt: string) =>
+    replant(
+      ['plant', copy.root, '--kit', copying.kit.dir, '--worktree', wt, '--apply', '--install'],
+      { PATH: `${pnpmBin}${path.delimiter}${process.env.PATH}` }
+    )
+
+  it('a copy that kept it keeps it: the examples phase adds it as the app’s own', () => {
+    const { copy, wt } = copying.freshCopy()
+    const r = plant(copy, wt)
+    expect(r.code, r.out).toBe(0)
+    expect(r.out).toContain('added example-doodad')
+    expect(git(wt, 'log', '-1', '--format=%s')).toBe(
+      'Replant: remove the examples this app did not have (example-gadget); add the examples this app kept (example-doodad)'
+    )
+    expect(readFileSync(path.join(wt, 'apps/web/src/doodad/index.ts'), 'utf8')).toContain('d1')
+    expect(existsSync(path.join(wt, 'apps/web/src/gadget'))).toBe(false)
+    const state = JSON.parse(readFileSync(statePathOf(wt, '1.0.0'), 'utf8'))
+    expect(state.phases[2]).toMatchObject({
+      state: 'done',
+      remove: ['example-gadget'],
+      add: ['example-doodad'],
+    })
+  })
+
+  it('a copy that removed it gets nothing', () => {
+    const { copy, wt } = copying.freshCopy()
+    copy.write('apps/web/src/doodad/index.ts', null)
+    copy.commit('remove the doodad example')
+    const r = plant(copy, wt)
+    expect(r.code, r.out).toBe(0)
+    expect(existsSync(path.join(wt, 'apps/web/src/doodad'))).toBe(false)
+    const state = JSON.parse(readFileSync(statePathOf(wt, '1.0.0'), 'utf8'))
+    expect(state.phases[2]).toMatchObject({ remove: ['example-gadget'], add: [] })
+  })
+})

@@ -34,11 +34,15 @@ export const addableSurfaces = manifest => (manifest?.surfaces ?? []).filter(isC
 const present = (root, surface) =>
   typeof surface?.anchor === 'string' && fs.existsSync(path.join(root, surface.anchor))
 
+/** The app's eval package, where an example's `evals` root lands: absent once `feature-evals` was removed. */
+export const EVALS_DIR = 'apps/evals'
+
 /**
  * What adding the requested examples would do, nothing written. `request` is `{ ids, all }`.
  * `ids` is every example added, each after the ones it requires (`pulled` the ones added only
  * because another needs them); `already` the requested ones present; `copies` the files written
- * (`{ from, to, text }`); `writes` the lists edited (`before`, `after`, what each edit added);
+ * (`{ from, to, root, text }`); `skippedEvals` the eval files left out, the app having no
+ * `apps/evals`; `writes` the lists edited (`before`, `after`, what each edit added);
  * `run` the commands after; `steps` what is left for a person.
  */
 export function planAdd(root, manifest, request) {
@@ -85,11 +89,17 @@ export function planAdd(root, manifest, request) {
   const names = namesOf(manifest)
   const adding = order.map(id => byId.get(id))
   const copies = []
+  // An example's eval suites only where the app runs evals: without `apps/evals` they are left out.
+  const hasEvals = fs.existsSync(path.join(root, EVALS_DIR))
+  const skippedEvals = []
   for (const s of adding) {
     refused.push(...recipeProblems(s))
     const copy = exampleCopy(root, s, names)
     refused.push(...copy.problems)
-    copies.push(...copy.files)
+    for (const file of copy.files) {
+      if (file.root === 'evals' && !hasEvals) skippedEvals.push(file.to)
+      else copies.push(file)
+    }
   }
   const taken = copies.filter(c => fs.existsSync(path.join(root, c.to))).map(c => c.to)
   if (taken.length) {
@@ -134,6 +144,7 @@ export function planAdd(root, manifest, request) {
     already,
     refused,
     copies,
+    skippedEvals,
     writes,
     run: [...new Set(adding.flatMap(s => s.wiring?.run ?? []))],
     steps: [...new Set(adding.flatMap(s => s.wiring?.steps ?? []))],
@@ -158,6 +169,12 @@ export function renderAddPlan(plan, { applied = false, verbose = false } = {}) {
   out.push(`${applied ? 'Added' : 'Add'} ${plan.ids.join(', ')}`, '')
   if (plan.pulled.length) out.push(`(${plan.pulled.join(', ')}: needed by the others)`, '')
   if (plan.already.length) out.push(`Already added: ${plan.already.join(', ')}`, '')
+  if (plan.skippedEvals?.length) {
+    out.push(
+      `Leaves out ${plan.skippedEvals.length} eval file${plan.skippedEvals.length === 1 ? '' : 's'}: this app has no ${EVALS_DIR} (feature-evals removed)`,
+      ''
+    )
+  }
   if (!applied) {
     out.push(`Copies (${plan.copies.length} files, the app’s own code from then on)`)
     const roots = new Map()

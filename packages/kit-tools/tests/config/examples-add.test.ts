@@ -299,6 +299,65 @@ describe('removing an added example', () => {
   })
 })
 
+describe("an example's eval suites", () => {
+  const EVALS = {
+    'packages/kit-examples/src/ex-alpha/evals/suites/ex-alpha/a.eval.ts': 'export {}\n',
+    'packages/kit-examples/src/ex-alpha/evals/datasets/ex-alpha-a.jsonl': '{}\n',
+  }
+  const withEvals = {
+    ...MANIFEST,
+    surfaces: MANIFEST.surfaces.map(s =>
+      s.id === 'ex-alpha'
+        ? {
+            ...s,
+            paths: [
+              ...(s.paths ?? []),
+              'apps/evals/suites/ex-alpha/**',
+              'apps/evals/datasets/ex-alpha-*.jsonl',
+            ],
+          }
+        : s
+    ),
+  }
+
+  it('are copied into apps/evals when the app has it, and removed with the example', () => {
+    const root = checkout({ ...EVALS, 'apps/evals/package.json': '{}\n' }, withEvals)
+    const plan = planAdd(root, withEvals, { ids: ['ex-alpha'] })
+    expect(plan.skippedEvals).toEqual([])
+    expect(plan.copies.map(c => c.to)).toEqual(
+      expect.arrayContaining([
+        'apps/evals/suites/ex-alpha/a.eval.ts',
+        'apps/evals/datasets/ex-alpha-a.jsonl',
+      ])
+    )
+    writeAdd(root, plan)
+    const removal = planRemoval(root, withEvals, { ids: ['ex-alpha'] })
+    expect(removal.refused).toEqual([])
+    expect(removal.deletes).toContain('apps/evals/suites/ex-alpha/a.eval.ts')
+    writePlan(root, removal)
+    expect(existsSync(path.join(root, 'apps/evals/suites/ex-alpha'))).toBe(false)
+    expect(existsSync(path.join(root, 'apps/evals/package.json'))).toBe(true)
+  })
+
+  it('are left out, in one line of the plan, when the app has no apps/evals; remove needs none', () => {
+    const root = checkout(EVALS, withEvals)
+    const plan = planAdd(root, withEvals, { ids: ['ex-alpha'] })
+    expect(plan.refused).toEqual([])
+    expect(plan.skippedEvals.sort()).toEqual([
+      'apps/evals/datasets/ex-alpha-a.jsonl',
+      'apps/evals/suites/ex-alpha/a.eval.ts',
+    ])
+    expect(plan.copies.some(c => c.to.startsWith('apps/evals/'))).toBe(false)
+    expect(renderAddPlan(plan)).toContain('Leaves out 2 eval files: this app has no apps/evals')
+    writeAdd(root, plan)
+    expect(existsSync(path.join(root, 'apps/evals'))).toBe(false)
+    const removal = planRemoval(root, withEvals, { ids: ['ex-alpha'] })
+    expect(removal.refused).toEqual([])
+    expect(removal.deletes.some(f => f.startsWith('apps/evals/'))).toBe(false)
+    expect(removal.edited).toEqual([])
+  })
+})
+
 describe('the wiring recipe', () => {
   it('is checked: copyFrom and wiring go together, and add can insert every edit', () => {
     for (const s of MANIFEST.surfaces) expect(recipeProblems(s)).toEqual([])

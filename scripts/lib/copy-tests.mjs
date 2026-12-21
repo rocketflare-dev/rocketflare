@@ -65,14 +65,6 @@ export const COPY_TESTS = Object.freeze({
     env: '',
     globs: [
       {
-        glob: 'apps/web/tests/*/api/**',
-        why: "the app's domains' api tests, over a host with plugins in it",
-      },
-      {
-        glob: 'apps/web/tests/ui/**',
-        why: "the examples' ui tests, over a host with plugins in it",
-      },
-      {
         glob: 'packages/kit-testkit/checks/driver/**',
         why: 'the driver seam (a kit check), with the plugins’ tables',
       },
@@ -84,7 +76,6 @@ export const COPY_TESTS = Object.freeze({
         glob: 'packages/kit-testkit/checks/api/**',
         why: 'the api kit checks (RLS, routes, roles, prefixes, schema), over a host with plugins in it',
       },
-      { glob: 'apps/web/tests/example-*/**', why: "the example domains' tests beside the plugins" },
       { glob: 'apps/web/src/**/tests/**', why: 'the tests of a plugin folder in the app' },
       { glob: 'packages/plugin-*/tests/**', why: "every installed plugin package's own tests" },
     ],

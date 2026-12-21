@@ -203,6 +203,13 @@ describe('HomeRuns', () => {
     expect(await screen.findByLabelText(/Fixture text/)).toBeInTheDocument()
   })
 
+  it('with no agent registered, says so in one line and offers no starter', async () => {
+    const empty = days.map(d => ({ ...d, succeeded: 0, failed: 0 }))
+    render(summary(agentsPart({ days: empty, recent: [] })), { 'GET /api/agents': { items: [] } })
+    expect(await screen.findByText(/Agents work through longer tasks/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Fixture agent/ })).not.toBeInTheDocument()
+  })
+
   it('renders nothing when the reader may not read runs', async () => {
     const { container } = render(
       summary(null),
