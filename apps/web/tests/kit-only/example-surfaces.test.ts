@@ -139,6 +139,10 @@ function ownedBy(paths: ReadonlySet<string>, file: string): boolean {
  * Shrink this list; never grow it to make a red check green.
  */
 const NAMES_AS_DATA: Record<string, readonly string[]> = {
+  'example-agents': [
+    // The frozen 1.0.0 manifest example names the file `packages/shared/src/ai/example-agents.ts`.
+    'packages/kit-tools/tests/config/fixtures/golden/rocketflare.json',
+  ],
   'example-hr': [
     'packages/kit-cli/tests/cli/commands.test.ts',
     'packages/kit-core/tests/api/job-actor.test.ts',

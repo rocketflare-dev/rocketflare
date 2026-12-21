@@ -58,6 +58,8 @@
     "kit-ui/./components/agents/home-runs#runSummary": { "kind": "function", "tier": "public", "hash": "1ea0810e07d2", "refs": ["runHeadline"] },
     "kit-ui/./components/agents/home-runs#statusOf": { "kind": "const", "tier": "public", "hash": "a92d6452782f", "refs": ["AgentRunStatus"] },
     "kit-ui/./components/agents/interrupts/ActionRequiredPanel#ActionRequiredPanel": { "kind": "function", "tier": "public", "hash": "20aea74b9463", "refs": ["AgentRunInterrupt"] },
+    "kit-ui/./components/agents/outputs/types#AgentOutput": { "kind": "interface", "tier": "public", "hash": "6f472affba0f", "refs": ["AgentArtifact","AgentOutputProps"] },
+    "kit-ui/./components/agents/outputs/types#AgentOutputProps": { "kind": "interface", "tier": "public", "hash": "de858fcc1db7", "refs": [] },
     "kit-ui/./components/agents/rowLink#ABOVE_ROW": { "kind": "const", "tier": "public", "hash": "24784e210b4b", "refs": [] },
     "kit-ui/./components/agents/rowLink#LINK_ROW": { "kind": "const", "tier": "public", "hash": "21deb339405f", "refs": [] },
     "kit-ui/./components/agents/rowLink#ROW_LINK": { "kind": "const", "tier": "public", "hash": "1773fe643271", "refs": [] },

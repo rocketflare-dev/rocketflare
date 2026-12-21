@@ -2,8 +2,9 @@
  * The kit's closed contract sets, pinned across the move of the composers onto one contracts
  * object: which agent keys, job types, CASL subjects, feature keys and realtime roots each unit
  * contributes, and the composed lists in their order. The fixture was generated from the composers
- * BEFORE the move, so a difference here is a behaviour change, never a refactor. Kit-only: it pins
- * the kit's own makeup (the example agents, the example plugin and domains), read without the
+ * BEFORE the move, so a difference here is a behaviour change, never a refactor (since: the example
+ * agents left the app's own unit for their domain in `packages/kit-examples`). Kit-only: it pins
+ * the kit's own makeup (the example plugin and domains), read without the
  * plugins kit.yml's CI job adds (`./added-plugins.ts`).
  */
 import { readFileSync } from 'node:fs'

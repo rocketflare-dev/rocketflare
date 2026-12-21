@@ -18,6 +18,7 @@
     "./components/agents/forms/types": "./src/components/agents/forms/types.ts",
     "./components/agents/home-runs": "./src/components/agents/home-runs.ts",
     "./components/agents/interrupts/ActionRequiredPanel": "./src/components/agents/interrupts/ActionRequiredPanel.tsx",
+    "./components/agents/outputs/types": "./src/components/agents/outputs/types.ts",
     "./components/agents/rowLink": "./src/components/agents/rowLink.ts",
     "./components/agents/RunAgentModal": "./src/components/agents/RunAgentModal.tsx",
     "./components/agents/RunCommitted": "./src/components/agents/RunCommitted.tsx",

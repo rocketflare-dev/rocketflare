@@ -8,7 +8,7 @@ The WIRING half of the UI kit — the only host module a plugin's `ui/index.ts` 
 
 **Constants:** [`featureGuard`](#featureguard) · [`isGuardList`](#isguardlist)
 
-**Interfaces:** [`AgentForm`](#agentform) · [`AgentFormProps`](#agentformprops) · [`ChatCardContext`](#chatcardcontext) · [`ChatCardProps`](#chatcardprops) · [`DomainUiDefinition`](#domainuidefinition) · [`NavBadgeSource`](#navbadgesource) · [`NavDrillItem`](#navdrillitem) · [`NavGroup`](#navgroup) · [`NavLinkItem`](#navlinkitem) · [`NavNestedItem`](#navnesteditem) · [`NavRow`](#navrow) · [`NavRowsDrill`](#navrowsdrill) · [`PluginNavGroup`](#pluginnavgroup) · [`PluginPages`](#pluginpages) · [`PluginSettingsTab`](#pluginsettingstab) · [`QuickLink`](#quicklink) · [`TabConfig`](#tabconfig) · [`UiDomain`](#uidomain) · [`UiPlugin`](#uiplugin) · [`UnitSection`](#unitsection) · [`UnitSectionProps`](#unitsectionprops) · [`UserMenuLink`](#usermenulink)
+**Interfaces:** [`AgentForm`](#agentform) · [`AgentFormProps`](#agentformprops) · [`AgentOutput`](#agentoutput) · [`AgentOutputProps`](#agentoutputprops) · [`ChatCardContext`](#chatcardcontext) · [`ChatCardProps`](#chatcardprops) · [`DomainUiDefinition`](#domainuidefinition) · [`NavBadgeSource`](#navbadgesource) · [`NavDrillItem`](#navdrillitem) · [`NavGroup`](#navgroup) · [`NavLinkItem`](#navlinkitem) · [`NavNestedItem`](#navnesteditem) · [`NavRow`](#navrow) · [`NavRowsDrill`](#navrowsdrill) · [`PluginNavGroup`](#pluginnavgroup) · [`PluginPages`](#pluginpages) · [`PluginSettingsTab`](#pluginsettingstab) · [`QuickLink`](#quicklink) · [`TabConfig`](#tabconfig) · [`UiDomain`](#uidomain) · [`UiPlugin`](#uiplugin) · [`UnitSection`](#unitsection) · [`UnitSectionProps`](#unitsectionprops) · [`UserMenuLink`](#usermenulink)
 
 **Types:** [`AnyUiDomain`](#anyuidomain) · [`AnyUiPlugin`](#anyuiplugin) · [`ChatCards`](#chatcards) · [`NavBadgeTone`](#navbadgetone) · [`NavConfig`](#navconfig) · [`NavGroupAction`](#navgroupaction) · [`NavGuard`](#navguard) · [`NavItem`](#navitem) · [`NavRowsSource`](#navrowssource) · [`PluginHeaderItem`](#pluginheaderitem) · [`PluginHeaderPlacement`](#pluginheaderplacement) · [`PluginHomeCard`](#pluginhomecard) · [`PluginRoute`](#pluginroute) · [`PluginRouteTier`](#pluginroutetier) · [`UiUnit`](#uiunit)
 
@@ -36,6 +36,29 @@ interface AgentFormProps<Draft = unknown>
 - `onChange: (value: Draft) => void`
 - `issues?: readonly { path: readonly PropertyKey[]; message: string }[]` — zod issues from the last failed submit, for `fieldErrorFor`.
 - `disabled?: boolean`
+
+## AgentOutput
+
+interface. Declared in `packages/kit-ui/src/components/agents/outputs/types.ts`.
+
+```ts
+interface AgentOutput<Output = unknown>
+```
+
+- `schema: z.ZodType<Output, unknown>`
+- `Component: ComponentType<AgentOutputProps<Output>>`
+- `artifacts?: (output: Output, runId: string) => AgentArtifact[]` — Artifacts derived from the output for an agent that declares none of its own.
+
+## AgentOutputProps
+
+interface. Declared in `packages/kit-ui/src/components/agents/outputs/types.ts`.
+
+```ts
+interface AgentOutputProps<Output = unknown>
+```
+
+- `output: Output`
+- `runId: string`
 
 ## AnyUiDomain
 
@@ -520,6 +543,7 @@ interface UiPlugin<S extends SharedPlugin = SharedPlugin>
 - `userMenu?: readonly UserMenuLink[]` — Links in the header's account menu (`UserMenuLink`), after the kit's Profile and Notifications, behind each link's guard and the unit's domain.
 - `notificationLinks?: NotificationLinks` — Where a notification of one of its OWN types goes when clicked, in the bell and on `/notifications`.
 - `agentForms?: Readonly<Partial<Record<AgentKeyOf<S> & string, AgentForm>>>` — `AGENT_FORMS` entries for the agents this plugin registers.
+- `agentOutputs?: Readonly<Partial<Record<AgentKeyOf<S> & string, AgentOutput>>>` — The run page's typed output views for the agents this unit registers (`AgentOutput`).
 - `extensions?: Readonly<Record<string, readonly unknown[]>>` — Cross-plugin registries for the browser, the UI twin of `ServerPlugin.extensions`.
 
 ## UiUnit

@@ -58,10 +58,11 @@ export const RUN_SERIES: readonly ChartSeries[] = [
 ]
 
 /**
- * The agent an empty workspace is offered first, or the first one listed when the app has no such
- * agent: a `string`, so removing the research example leaves this compiling.
+ * The agent an empty workspace is offered first (the research example, when the app added the
+ * `example-agents` domain), or the first one listed when the app has no such agent: a `string`,
+ * so an app without it still compiles.
  */
-export const STARTER_AGENT: string = 'research-topic'
+export const STARTER_AGENT: string = 'example-agents.research-topic'
 
 export default function HomeRuns() {
   const { data, isLoading } = useHomeSummary()

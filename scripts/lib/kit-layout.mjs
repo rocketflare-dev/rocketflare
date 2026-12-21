@@ -818,6 +818,7 @@ export const LAYOUT = Object.freeze({
         "agent runs: tables, badges, forms, asks, the run timeline, Home's agents figures",
       'components/agents/fields': 'one form field per JSON-schema type',
       'components/agents/forms': "an agent's input form: from its schema, or a registered one",
+      'components/agents/outputs': "an agent's typed output view, as a unit registers one",
       'components/agents/interrupts':
         'answering an ask: the panel, its fields, the tool-call preview',
       'components/agents/timeline': "a run's timeline: groups, rows, tool calls, results",
@@ -955,6 +956,8 @@ export const LAYOUT = Object.freeze({
     },
     single: {
       'components/mcp': "the MCP feature's one component, named for kit-mcp",
+      'components/agents/outputs':
+        'the output view a unit registers for its agent (`agentOutputs`): the twin of `forms/`, named as it is',
     },
     added: {
       'api/app-version.ts':
@@ -981,6 +984,8 @@ export const LAYOUT = Object.freeze({
         'the mobile drawer’s open state, read from and written to its checkbox: Layout’s, SideNav’s and useNavDrill’s, beside them',
       'components/agents/RunCommitted.tsx':
         'what a failed or cancelled run had already saved (`run.committed`), as short lines: beside the run’s status badge and input summary',
+      'components/agents/outputs/types.ts':
+        'the typed output view a unit supplies for its agent (`agentOutputs`), moved from the app’s `pages/agents/outputs`: beside the form contract it mirrors',
     },
   },
 

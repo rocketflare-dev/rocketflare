@@ -6,6 +6,7 @@
  * it (`pnpm examples add` never copies it), and an app never loads it.
  */
 import type { KitConfig, KitSchema } from '@rocketflare/kit-sdk/types'
+import type { exampleAgentsShared } from './example-agents/shared'
 import type { exampleHrShared } from './example-hr/shared'
 import type * as hrTables from './example-hr/web/db/schema'
 import type { exampleSalesShared } from './example-sales/shared'
@@ -25,6 +26,6 @@ declare module '@rocketflare/kit-core/config/registry' {
 
 declare module '@rocketflare/kit-contracts/registry/registry' {
   interface KitRegistry {
-    units: readonly [typeof exampleHrShared, typeof exampleSalesShared]
+    units: readonly [typeof exampleHrShared, typeof exampleSalesShared, typeof exampleAgentsShared]
   }
 }

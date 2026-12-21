@@ -10,12 +10,15 @@ examples' tests run on every kit gate.
 |---|---|
 | `example-hr` | leave requests and their approval: a tenant table, thin routes over services, a public function, an event, an agent tool, its own knowledge collection, a page behind a flag |
 | `example-sales` | a lead pipeline that depends on `example-hr`: a call through its `public.ts`, a handler of its event, a section in its slot, agents and a chat card, and a CLI half |
+| `example-agents` | the three example agents and nothing else: one forced tool call with an approval (`summarize-text`), a tool loop over the knowledge base (`research-topic`), decisions that escalate to it (`triage-research`); their run forms and output views (`agentForms`, `agentOutputs`), and their eval suites |
 
 ## Where it sits
 
 Imports: `@rocketflare/kit-contracts`, `@rocketflare/kit-sdk`, `@rocketflare/kit-cli` (a CLI half's
-`plugins/api`), and `@rocketflare/kit-core` only in
+`plugins/api`), as any app domain may, and `@rocketflare/kit-core` only in
 `src/registry.test-d.ts`, the type registrations its own typecheck compiles against (no example holds it).
+An example's eval suites import `@rocketflare/kit-evals`; they are compiled and run only where they are
+copied (`apps/evals`), never in this package.
 
 Its tests import the test kit by name, as every package's do.
 
@@ -30,6 +33,7 @@ Each example mirrors where an app domain lives, with the same id, so the copy is
 | `src/<id>/web/` | `apps/web/src/<id>/` |
 | `src/<id>/shared/` | `packages/shared/src/<id>/` |
 | `src/<id>/cli/` | `apps/cli/src/<id>/` |
+| `src/<id>/evals/` | `apps/evals/` (its `suites/`, `datasets/` and `baselines/`, each name carrying the id) |
 | `tests/<id>/` | `apps/web/tests/<id>/` |
 
 A CLI half's test sits beside its command (`src/<id>/cli/*.test.ts`), where the copy lands it and the

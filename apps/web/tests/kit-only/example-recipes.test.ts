@@ -11,6 +11,7 @@
  *
  * Kit-only because it judges this checkout's manifest against this checkout's files.
  */
+import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { getTableName, isTable } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
@@ -28,7 +29,11 @@ const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const { manifest } = readManifest(REPO_ROOT)
 const examples = exampleSurfaces(manifest)
 const surfaces = removableSurfaces(manifest)
-const removable = surfaces.filter(s => !s.remove?.keep && s.kind !== 'plugin')
+// An example the kit's own app has not added (its anchor absent) has nothing here to remove:
+// adding it into an app and removing it again is `examples-add.test.ts`.
+const removable = surfaces.filter(
+  s => !s.remove?.keep && s.kind !== 'plugin' && existsSync(path.join(REPO_ROOT, s.anchor))
+)
 
 /** `id` and every example that needs it, directly or not. */
 function withDependents(id: string): string[] {

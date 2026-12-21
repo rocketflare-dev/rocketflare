@@ -28,6 +28,11 @@ export type {
   AgentForm,
   AgentFormProps,
 } from '@rocketflare/kit-ui/components/agents/forms/types'
+/** A unit's typed output view for one of its agents (`agentOutputs`), types only as above. */
+export type {
+  AgentOutput,
+  AgentOutputProps,
+} from '@rocketflare/kit-ui/components/agents/outputs/types'
 export type {
   ChatCardContext,
   ChatCardProps,

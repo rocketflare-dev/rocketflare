@@ -10,8 +10,8 @@ composers, and each domain's contracts under `<domain>/`. The kit's own contract
   kit literal. A plugin declares it in its package's `./contracts` entry, a domain in
   `<domain>/index.ts`; the composer merges it in. A job also needs its handler, an agent its
   prompt, definition and server entry (`/rf-how-do-i`).
-- **An example agent:** its key in `CORE_AGENT_KEYS` and its schemas in `ai/example-agents.ts`,
-  then its `CORE_AGENTS` entry (`apps/web/src/api/services/agents/registry.ts`).
+- **An agent that belongs to no domain:** its key in `CORE_AGENT_KEYS` and its schemas in
+  `ai/example-agents.ts`, then its `CORE_AGENTS` entry (`apps/web/src/api/services/agents/registry.ts`).
 
 ## Rules
 

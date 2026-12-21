@@ -5,7 +5,7 @@
  *
  * The five composers (`ai/agents.ts`, `jobs.ts`, `permissions.ts`, `features.ts`, `realtime.ts`)
  * publish `contracts`, which the kit's generic builders (`kit/*.ts`) build from `CONTRACT_UNITS`
- * — the example agents' unit, then `SHARED_UNITS` — so a domain's job types, agent keys, subjects, flags and realtime roots
+ * — the app's own agents' unit, then `SHARED_UNITS` — so a domain's job types, agent keys, subjects, flags and realtime roots
  * join the closed sets exactly as a plugin's do, and the kit's contracts never import this file.
  *
  * Plugins first, so a collision (which the boundary check refuses) resolves the way it did before
@@ -21,8 +21,8 @@ import { SHARED_DOMAINS, sharedDomains } from './app'
 import { SHARED_PLUGINS } from './plugins'
 
 /**
- * The example agents' keys and input/output schemas, re-exported for `ai/agents.ts`, which
- * publishes them (it reads this module already, so the examples cost it no second import).
+ * The keys of the app's own agents that belong to no domain, re-exported for `ai/agents.ts`,
+ * which publishes them (it reads this module already, so they cost it no second import).
  */
 export * from './ai/example-agents'
 
@@ -35,9 +35,9 @@ export const sharedUnits: readonly SharedPlugin[] = SHARED_UNITS
 export const sharedDomainIds: ReadonlySet<string> = new Set(sharedDomains.map(d => d.id))
 
 /**
- * What the composers hand the kit's builders: the example agents first (their keys lead
+ * What the composers hand the kit's builders: the app's own agents first (their keys lead
  * `AGENT_KEYS`), then every plugin and domain. Not `SHARED_UNITS` itself, which other code iterates
- * as "the installed plugins and domains" and which the example agents are not.
+ * as "the installed plugins and domains" and which the app's own agents are not.
  */
 export const CONTRACT_UNITS = [
   exampleAgentsUnit,

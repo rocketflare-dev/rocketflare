@@ -90,6 +90,9 @@ export const IGNORED = Object.freeze([
   // An example's CLI half keeps its test beside its command, where its copy lands it
   // (`apps/cli/src/<id>/`): a package test all the same, never shipped in a build.
   'packages/kit-examples/src/*/cli/**/*.test.ts',
+  // An example's eval suites, datasets and baselines: copied into an app's `apps/evals` and run
+  // there by `pnpm eval`, never compiled, run or shipped in the package.
+  'packages/kit-examples/src/*/evals/**',
   ...MAINTAINER,
 ])
 
@@ -861,6 +864,7 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'components/agents/forms/registry',
   'components/agents/forms/types',
   'components/agents/interrupts/ActionRequiredPanel',
+  'components/agents/outputs/types',
   'components/agents/timeline/RunTimeline',
   'components/agents/timeline/timelineModel',
   'components/agents/timeline/toolResults',
@@ -1440,6 +1444,12 @@ const TESTKIT_ENTRIES = Object.freeze([
  * packages go, but no app imports them: an app takes an example by copying it.
  */
 const EXAMPLES_ENTRIES = Object.freeze([
+  'example-agents/shared',
+  'example-agents/web',
+  'example-agents/web/server/summarize-text',
+  'example-agents/web/server/triage-research',
+  'example-agents/web/ui',
+  'example-agents/web/ui/outputs/research-topic',
   'example-hr/shared',
   'example-hr/web',
   'example-hr/web/db/schema',

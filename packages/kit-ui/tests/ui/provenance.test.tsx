@@ -4,7 +4,8 @@
  * place (the viewer, or the passage), a quote carries its "Show in document" deep link, the work
  * line says how the answer was made, and NOTHING renders when there is nothing to show. Then a
  * caller: a chat answer lists its sources numbered under the answer, never as a card inside it.
- * An agent's output is `agent-output-research-topic.test.tsx` (it belongs to that example).
+ * An agent's output is its example's own test, in `packages/kit-examples` (the research agent's
+ * output view).
  */
 import type { DocumentCard as DocumentCardData } from '@rocketflare/kit-contracts/ai/embeddings'
 import { renderWithProviders } from '@rocketflare/kit-testkit/integration'

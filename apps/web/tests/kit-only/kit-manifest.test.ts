@@ -47,6 +47,18 @@ const tracked = execFileSync('git', ['ls-files', '--cached', '--others', '--excl
   .split('\n')
   .filter(f => existsSync(path.join(REPO_ROOT, f)))
 
+/**
+ * The examples `pnpm examples add` copies from `packages/kit-examples` that the kit's own app has
+ * not added: their anchor and paths are where a copy lands, so in the kit they are absent, and
+ * their package folder (`copyFrom`) is what must be tracked.
+ */
+const notAdded = manifest.surfaces
+  .filter(s => {
+    const copyFrom = (s as { copyFrom?: string }).copyFrom
+    return copyFrom !== undefined && !tracked.includes(s.anchor)
+  })
+  .map(s => s.id)
+
 describe('.rocketflare.json in the kit', () => {
   it('is the kit, not an app (the `app` block is what a copy gets)', () => {
     expect(isKitRepository(committed)).toBe(true)
@@ -87,6 +99,16 @@ describe('surfaces in the kit', () => {
   it('every anchor is a tracked FILE, and unique', () => {
     const anchors = new Set<string>()
     for (const s of manifest.surfaces) {
+      if (notAdded.includes(s.id)) {
+        const from = `${(s as { copyFrom?: string }).copyFrom}/`
+        expect(
+          tracked.some(f => f.startsWith(from)),
+          `${s.id} copyFrom`
+        ).toBe(true)
+        expect(anchors.has(s.anchor), `${s.id} anchor is unique`).toBe(false)
+        anchors.add(s.anchor)
+        continue
+      }
       expect(tracked, `${s.id} anchor`).toContain(s.anchor)
       // Presence is `existsSync` on the anchor, so a directory would always read as present.
       expect(statSync(path.join(REPO_ROOT, s.anchor)).isFile(), `${s.id} anchor is a file`).toBe(
@@ -99,6 +121,7 @@ describe('surfaces in the kit', () => {
 
   it('every declared path matches at least one tracked file', () => {
     for (const s of manifest.surfaces) {
+      if (notAdded.includes(s.id)) continue
       for (const glob of s.paths) {
         expect(
           tracked.some(f => matchesAny(f, [glob])),
@@ -116,8 +139,8 @@ describe('surfaces in the kit', () => {
     }
   })
 
-  it('reports nothing absent in the kit itself', () => {
-    expect(absentSurfaces(manifest, tracked)).toEqual([])
+  it('reports nothing absent in the kit itself but the examples it has not added', () => {
+    expect(absentSurfaces(manifest, tracked)).toEqual(notAdded)
   })
 })
 
@@ -199,7 +222,7 @@ describe('the threat model (a surface the copy owns)', () => {
       manifest,
       tracked.filter(f => f !== 'docs/THREAT-MODEL.md')
     )
-    expect(absent).toEqual(['threat-model'])
+    expect(absent.filter(id => !notAdded.includes(id))).toEqual(['threat-model'])
     const c = classifyPath('docs/THREAT-MODEL.md', { manifest, absent, change: 'modified' })
     expect(c.class).toBe('skipped-surface-absent')
   })

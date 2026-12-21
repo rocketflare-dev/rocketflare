@@ -536,9 +536,6 @@
     ["knowledge-context", null, "core"],
     ["knowledge-decide", null, "core"],
     ["evals-judge", null, "core"],
-    ["summarize-text", null, "core"],
-    ["research-topic", null, "core"],
-    ["triage-research", null, "core"],
     ["example-feature-note-stats", "example-feature", "example-feature"],
     ["example-sales-qualify-lead", "example-sales", "example-sales"],
     ["example-sales-lead-follow-up", "example-sales", "example-sales"]
@@ -551,9 +548,6 @@
     ["knowledge-context", "core", "tenant"],
     ["knowledge-decide", "core", "tenant"],
     ["evals-judge", "core", "tenant"],
-    ["summarize-text", "core", "tenant"],
-    ["research-topic", "core", "tenant"],
-    ["triage-research", "core", "tenant"],
     ["example-feature-note-stats", "example-feature", "tenant"],
     ["example-sales-qualify-lead", "example-sales", "tenant"],
     ["example-sales-lead-follow-up", "example-sales", "tenant"]
@@ -594,51 +588,6 @@
         {
           "scope": "domain",
           "key": "example-sales",
-          "ceiling": {
-            "dailyCostUsd": null,
-            "maxActiveRuns": 50
-          },
-          "override": null,
-          "effective": {
-            "dailyCostUsd": null,
-            "maxActiveRuns": 50
-          },
-          "spentTodayUsd": 0,
-          "activeRuns": 0
-        },
-        {
-          "scope": "agent",
-          "key": "summarize-text",
-          "ceiling": {
-            "dailyCostUsd": null,
-            "maxActiveRuns": 50
-          },
-          "override": null,
-          "effective": {
-            "dailyCostUsd": null,
-            "maxActiveRuns": 50
-          },
-          "spentTodayUsd": 0,
-          "activeRuns": 0
-        },
-        {
-          "scope": "agent",
-          "key": "research-topic",
-          "ceiling": {
-            "dailyCostUsd": null,
-            "maxActiveRuns": 50
-          },
-          "override": null,
-          "effective": {
-            "dailyCostUsd": null,
-            "maxActiveRuns": 50
-          },
-          "spentTodayUsd": 0,
-          "activeRuns": 0
-        },
-        {
-          "scope": "agent",
-          "key": "triage-research",
           "ceiling": {
             "dailyCostUsd": null,
             "maxActiveRuns": 50
@@ -710,36 +659,6 @@
       }
     },
     "chains": [
-      {
-        "agent": {
-          "key": "summarize-text"
-        },
-        "domain": null,
-        "tenant": {
-          "key": "t",
-          "maxActiveRuns": 50
-        }
-      },
-      {
-        "agent": {
-          "key": "research-topic"
-        },
-        "domain": null,
-        "tenant": {
-          "key": "t",
-          "maxActiveRuns": 50
-        }
-      },
-      {
-        "agent": {
-          "key": "triage-research"
-        },
-        "domain": null,
-        "tenant": {
-          "key": "t",
-          "maxActiveRuns": 50
-        }
-      },
       {
         "agent": {
           "key": "example-feature.note-stats"
@@ -849,32 +768,7 @@
             "surfaces": ["chat", "agents", "mcp"]
           }
         ],
-        "agents": [
-          {
-            "key": "summarize-text",
-            "title": "Summarize text",
-            "offeredTier": "suggest",
-            "mayExceed": false,
-            "triggers": [],
-            "tenantMaxAutonomy": null
-          },
-          {
-            "key": "research-topic",
-            "title": "Research a topic",
-            "offeredTier": "suggest",
-            "mayExceed": false,
-            "triggers": [],
-            "tenantMaxAutonomy": null
-          },
-          {
-            "key": "triage-research",
-            "title": "Triage research",
-            "offeredTier": "suggest",
-            "mayExceed": false,
-            "triggers": [],
-            "tenantMaxAutonomy": null
-          }
-        ],
+        "agents": [],
         "crons": [],
         "events": {
           "emits": [],

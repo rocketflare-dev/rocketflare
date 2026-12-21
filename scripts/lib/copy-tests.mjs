@@ -64,7 +64,10 @@ export const COPY_TESTS = Object.freeze({
   plugins: {
     env: '',
     globs: [
-      { glob: 'apps/web/tests/api/**', why: "the app's own tests, over a host with plugins in it" },
+      {
+        glob: 'apps/web/tests/*/api/**',
+        why: "the app's domains' api tests, over a host with plugins in it",
+      },
       {
         glob: 'apps/web/tests/ui/**',
         why: "the examples' ui tests, over a host with plugins in it",

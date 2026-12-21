@@ -85,7 +85,6 @@ import { REALTIME_INVALIDATIONS } from '@rocketflare/shared/realtime'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import type { z } from 'zod'
 
-const EXAMPLE_AGENTS = ['summarize-text', 'research-topic', 'triage-research'] as const
 const UNIT_AGENTS = [
   'example-feature.note-stats',
   'example-sales.qualify-lead',
@@ -117,9 +116,7 @@ const kitOwn = (keys: readonly string[], theirs: (key: string) => boolean = ofIn
 
 describe('the composed contracts, as types', () => {
   it('names exactly the kit’s agent keys, job types, flags and subjects', () => {
-    expectTypeOf<AgentKey>().toEqualTypeOf<
-      (typeof EXAMPLE_AGENTS)[number] | (typeof UNIT_AGENTS)[number] | AgentKeyOf<Installed>
-    >()
+    expectTypeOf<AgentKey>().toEqualTypeOf<(typeof UNIT_AGENTS)[number] | AgentKeyOf<Installed>>()
     expectTypeOf<z.infer<typeof agentKeySchema>>().toEqualTypeOf<AgentKey>()
     expectTypeOf<JobType>().toEqualTypeOf<
       (typeof CORE_JOBS)[number] | 'example-feature.ping' | JobTypeOf<Installed>
@@ -169,7 +166,7 @@ describe('the composed contracts, as types', () => {
 
 describe('the composed contracts, at run time', () => {
   it('lists the example agents first, then each unit’s, and accepts only those', () => {
-    expect(kitOwn(AGENT_KEYS)).toEqual([...EXAMPLE_AGENTS, ...UNIT_AGENTS])
+    expect(kitOwn(AGENT_KEYS)).toEqual([...UNIT_AGENTS])
     for (const key of AGENT_KEYS) expect(agentKeySchema.safeParse(key).success, key).toBe(true)
     const refused = agentKeySchema.safeParse('no-such-agent')
     expect(refused.success).toBe(false)

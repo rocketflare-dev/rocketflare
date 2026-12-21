@@ -152,8 +152,9 @@ export interface SeedApp {
   /** The app's contracts (`kit.contracts`): the flag registry `--feature` and `setFeature` write to. */
   readonly contracts: KitContracts
   /**
-   * The example agents' schemas, for the demo's recorded runs of them (`--demo`). None = the app
-   * has none of the kit's example agents: the demo records no run.
+   * The `example-agents` domain's schemas, for the demo's recorded runs of its agents (`--demo`),
+   * handed in by an app that added it (`pnpm examples add example-agents`). None = the app has
+   * none of the kit's example agents: the demo records no run.
    */
   readonly exampleAgents?: SeedExampleAgents
   /** The app's name (`src/brand.ts`): the single tenant's, when `APP_NAME` is not in the env. */
@@ -170,8 +171,10 @@ interface Parses<Output> {
 }
 
 /**
- * The example agents the demo records a run of — the app's own (`ai/example-agents.ts`), handed
- * in by the entry so this library names no app contract.
+ * The example agents the demo records a run of — the `example-agents` domain's contracts, as an app
+ * that copied it holds them (`pnpm examples add example-agents`), handed in by the entry so this
+ * library names no app contract. Their runs carry the domain's keys
+ * (`example-agents.summarize-text`, …).
  */
 interface SeedExampleAgents {
   /** Absent once the app removed that example agent: the demo then records no run of it. */
@@ -1150,51 +1153,147 @@ async function upsertGroup(
 const DEMO_RUN_HISTORY: Array<{
   daysAgo: number
   hour: number
-  agentKey: 'summarize-text' | 'research-topic'
+  agentKey: 'example-agents.summarize-text' | 'example-agents.research-topic'
   status: 'succeeded' | 'failed' | 'cancelled'
   error?: string
   durationSeconds: number
 }> = [
-  { daysAgo: 0, hour: 1, agentKey: 'research-topic', status: 'succeeded', durationSeconds: 52 },
-  { daysAgo: 0, hour: 3, agentKey: 'summarize-text', status: 'succeeded', durationSeconds: 12 },
+  {
+    daysAgo: 0,
+    hour: 1,
+    agentKey: 'example-agents.research-topic',
+    status: 'succeeded',
+    durationSeconds: 52,
+  },
+  {
+    daysAgo: 0,
+    hour: 3,
+    agentKey: 'example-agents.summarize-text',
+    status: 'succeeded',
+    durationSeconds: 12,
+  },
   {
     daysAgo: 1,
     hour: 2,
-    agentKey: 'research-topic',
+    agentKey: 'example-agents.research-topic',
     status: 'failed',
     error: 'The model provider timed out after 3 attempts',
     durationSeconds: 95,
   },
-  { daysAgo: 1, hour: 5, agentKey: 'summarize-text', status: 'succeeded', durationSeconds: 15 },
-  { daysAgo: 1, hour: 7, agentKey: 'research-topic', status: 'succeeded', durationSeconds: 61 },
-  { daysAgo: 3, hour: 4, agentKey: 'summarize-text', status: 'succeeded', durationSeconds: 11 },
-  { daysAgo: 3, hour: 6, agentKey: 'research-topic', status: 'cancelled', durationSeconds: 20 },
-  { daysAgo: 5, hour: 2, agentKey: 'research-topic', status: 'succeeded', durationSeconds: 47 },
-  { daysAgo: 5, hour: 3, agentKey: 'summarize-text', status: 'succeeded', durationSeconds: 13 },
-  { daysAgo: 5, hour: 8, agentKey: 'summarize-text', status: 'succeeded', durationSeconds: 14 },
+  {
+    daysAgo: 1,
+    hour: 5,
+    agentKey: 'example-agents.summarize-text',
+    status: 'succeeded',
+    durationSeconds: 15,
+  },
+  {
+    daysAgo: 1,
+    hour: 7,
+    agentKey: 'example-agents.research-topic',
+    status: 'succeeded',
+    durationSeconds: 61,
+  },
+  {
+    daysAgo: 3,
+    hour: 4,
+    agentKey: 'example-agents.summarize-text',
+    status: 'succeeded',
+    durationSeconds: 11,
+  },
+  {
+    daysAgo: 3,
+    hour: 6,
+    agentKey: 'example-agents.research-topic',
+    status: 'cancelled',
+    durationSeconds: 20,
+  },
+  {
+    daysAgo: 5,
+    hour: 2,
+    agentKey: 'example-agents.research-topic',
+    status: 'succeeded',
+    durationSeconds: 47,
+  },
+  {
+    daysAgo: 5,
+    hour: 3,
+    agentKey: 'example-agents.summarize-text',
+    status: 'succeeded',
+    durationSeconds: 13,
+  },
+  {
+    daysAgo: 5,
+    hour: 8,
+    agentKey: 'example-agents.summarize-text',
+    status: 'succeeded',
+    durationSeconds: 14,
+  },
   {
     daysAgo: 6,
     hour: 5,
-    agentKey: 'summarize-text',
+    agentKey: 'example-agents.summarize-text',
     status: 'failed',
     error: 'The text is longer than this agent accepts',
     durationSeconds: 2,
   },
-  { daysAgo: 7, hour: 3, agentKey: 'research-topic', status: 'succeeded', durationSeconds: 58 },
-  { daysAgo: 8, hour: 6, agentKey: 'summarize-text', status: 'succeeded', durationSeconds: 12 },
-  { daysAgo: 9, hour: 2, agentKey: 'research-topic', status: 'succeeded', durationSeconds: 49 },
-  { daysAgo: 9, hour: 4, agentKey: 'research-topic', status: 'succeeded', durationSeconds: 66 },
-  { daysAgo: 10, hour: 5, agentKey: 'summarize-text', status: 'succeeded', durationSeconds: 10 },
+  {
+    daysAgo: 7,
+    hour: 3,
+    agentKey: 'example-agents.research-topic',
+    status: 'succeeded',
+    durationSeconds: 58,
+  },
+  {
+    daysAgo: 8,
+    hour: 6,
+    agentKey: 'example-agents.summarize-text',
+    status: 'succeeded',
+    durationSeconds: 12,
+  },
+  {
+    daysAgo: 9,
+    hour: 2,
+    agentKey: 'example-agents.research-topic',
+    status: 'succeeded',
+    durationSeconds: 49,
+  },
+  {
+    daysAgo: 9,
+    hour: 4,
+    agentKey: 'example-agents.research-topic',
+    status: 'succeeded',
+    durationSeconds: 66,
+  },
+  {
+    daysAgo: 10,
+    hour: 5,
+    agentKey: 'example-agents.summarize-text',
+    status: 'succeeded',
+    durationSeconds: 10,
+  },
   {
     daysAgo: 11,
     hour: 3,
-    agentKey: 'research-topic',
+    agentKey: 'example-agents.research-topic',
     status: 'failed',
     error: 'No model is configured for agents',
     durationSeconds: 1,
   },
-  { daysAgo: 12, hour: 6, agentKey: 'summarize-text', status: 'succeeded', durationSeconds: 16 },
-  { daysAgo: 13, hour: 4, agentKey: 'research-topic', status: 'succeeded', durationSeconds: 55 },
+  {
+    daysAgo: 12,
+    hour: 6,
+    agentKey: 'example-agents.summarize-text',
+    status: 'succeeded',
+    durationSeconds: 16,
+  },
+  {
+    daysAgo: 13,
+    hour: 4,
+    agentKey: 'example-agents.research-topic',
+    status: 'succeeded',
+    durationSeconds: 55,
+  },
 ]
 
 async function seedDemo(
@@ -1510,7 +1609,7 @@ async function seedDemo(
     })
     return {
       id: demoId('run:summarize-text'),
-      agentKey: 'summarize-text' as const,
+      agentKey: 'example-agents.summarize-text' as const,
       input: summaryInput,
       output: summaryOutput,
       startedAt: ago(4, 3, 12),
@@ -1618,7 +1717,7 @@ Before release, the export coordinator runs the pre-departure checklist — a ve
     }
     return {
       id: demoId('run:research-topic'),
-      agentKey: 'research-topic' as const,
+      agentKey: 'example-agents.research-topic' as const,
       input: researchInput,
       output: researchOutput,
       startedAt: ago(2, 6, 41),
@@ -1754,7 +1853,7 @@ Before release, the export coordinator runs the pre-departure checklist — a ve
   // claims three model turns.
   const runners = [owner, admin, member]
   const historyRuns = DEMO_RUN_HISTORY.flatMap((h, i) => {
-    const base = h.agentKey === 'summarize-text' ? summaryRun : researchRun
+    const base = h.agentKey === 'example-agents.summarize-text' ? summaryRun : researchRun
     if (!base) return []
     const startedAt = ago(h.daysAgo, h.hour, (i * 7) % 50)
     const run = {
@@ -1789,10 +1888,11 @@ Before release, the export coordinator runs the pre-departure checklist — a ve
       .values({
         id: run.id,
         tenantId,
-        // A run is built only for an example agent the app still has (`exampleAgents` above), so
-        // its key is one of the app's; the literal is wider than an app's registry that dropped
-        // the research agent (`pnpm examples remove example-agent-research-topic`).
+        // A run is built only for an example agent the app hands in (`exampleAgents` above), so
+        // its key is one of the app's; the literal is wider than an app's registry without the
+        // `example-agents` domain, whose agents these are (the unit the run is stamped with).
         agentKey: run.agentKey as typeof agentRuns.$inferInsert.agentKey,
+        domain: 'example-agents',
         status: run.status,
         input: run.input,
         output: run.output,
@@ -2060,7 +2160,7 @@ Before release, the export coordinator runs the pre-departure checklist — a ve
       hour: 9,
     },
     {
-      feature: 'agent:summarize-text',
+      feature: 'agent:example-agents.summarize-text',
       ...LLAMA,
       usage: { inputTokens: 1710, outputTokens: 360 },
       daysAgo: 10,
@@ -2074,7 +2174,7 @@ Before release, the export coordinator runs the pre-departure checklist — a ve
       hour: 16,
     },
     {
-      feature: 'agent:research-topic',
+      feature: 'agent:example-agents.research-topic',
       ...LLAMA,
       usage: { inputTokens: 6420, outputTokens: 910 },
       daysAgo: 8,
@@ -2088,7 +2188,7 @@ Before release, the export coordinator runs the pre-departure checklist — a ve
       hour: 10,
     },
     {
-      feature: 'agent:summarize-text',
+      feature: 'agent:example-agents.summarize-text',
       ...CLAUDE,
       usage: { inputTokens: 1880, outputTokens: 331 },
       daysAgo: 6,
@@ -2102,14 +2202,14 @@ Before release, the export coordinator runs the pre-departure checklist — a ve
       hour: 17,
     },
     {
-      feature: 'agent:research-topic',
+      feature: 'agent:example-agents.research-topic',
       ...CLAUDE,
       usage: { inputTokens: 7950, outputTokens: 1180, cacheReadTokens: 2048 },
       daysAgo: 4,
       hour: 9,
     },
     {
-      feature: 'agent:summarize-text',
+      feature: 'agent:example-agents.summarize-text',
       ...LLAMA,
       usage: { inputTokens: 1745, outputTokens: 342 },
       daysAgo: 4,
@@ -2130,7 +2230,7 @@ Before release, the export coordinator runs the pre-departure checklist — a ve
       hour: 5,
     },
     {
-      feature: 'agent:research-topic',
+      feature: 'agent:example-agents.research-topic',
       ...LLAMA,
       usage: { inputTokens: 5880, outputTokens: 864 },
       daysAgo: 2,
@@ -2156,8 +2256,8 @@ Before release, the export coordinator runs the pre-departure checklist — a ve
   // row twice. A row is written only for what the app still has: chat, and each agent's own runs.
   const present: Record<string, boolean> = {
     chat: hasChat,
-    'agent:summarize-text': Boolean(exampleAgents.summarizeText),
-    'agent:research-topic': Boolean(exampleAgents.researchTopic),
+    'agent:example-agents.summarize-text': Boolean(exampleAgents.summarizeText),
+    'agent:example-agents.research-topic': Boolean(exampleAgents.researchTopic),
   }
   const usageRowsWritten = usageRows
     .map((u, i) => ({ ...u, i }))

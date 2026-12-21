@@ -3,9 +3,9 @@
  * Agent runtime contracts, composed for THIS app. The run lifecycle, the event shapes and every
  * schema that embeds the closed agent-key set are generic (`../kit/agents.ts`); this module
  * publishes `contracts.agents` (`../units.ts`, built by `buildAgentContracts` from the app's unit
- * tuple) under the names it always did. The example
- * agents' keys and input/output schemas are the app's own (`./example-agents.ts`, reached through
- * `../units.ts`, the composition module this file already reads).
+ * tuple) under the names it always did. The keys of the app's own agents that belong to no domain
+ * are `./example-agents.ts`, reached through `../units.ts`, the composition module this file
+ * already reads; a domain's agents' schemas are in the domain's contracts.
  */
 
 import type { AgentKeyFrom } from '@rocketflare/kit-contracts/registry/agents'
@@ -78,32 +78,11 @@ export {
   WORKFLOW_EVENT_TYPE_PATTERN,
 } from '@rocketflare/kit-contracts/registry/agents'
 
-/** The example agents' keys and their input/output schemas — the app's, not the kit's. */
-export {
-  CORE_AGENT_KEYS,
-  RESEARCH_TOPIC_MAX_CHARS,
-  RESEARCH_TOPIC_MAX_CITATIONS,
-  type ResearchCitation,
-  type ResearchTopicInput,
-  type ResearchTopicOutput,
-  researchCitationSchema,
-  researchTopicInputSchema,
-  researchTopicOutputSchema,
-  SUMMARIZE_TEXT_MAX_CHARS,
-  type SummarizeTextInput,
-  type SummarizeTextOutput,
-  summarizeTextInputSchema,
-  summarizeTextOutputSchema,
-  TRIAGE_RESEARCH_MAX_CHARS,
-  TRIAGE_ROUTES,
-  type TriageResearchInput,
-  type TriageResearchOutput,
-  triageResearchInputSchema,
-  triageResearchOutputSchema,
-} from '../units'
+/** The keys of the app's own agents that belong to no domain (`./example-agents.ts`). */
+export { CORE_AGENT_KEYS } from '../units'
 
 /**
- * The example agents' keys, then every plugin's and domain's, `agentKeySchema` over them — a
+ * The app's own agents' keys, then every plugin's and domain's, `agentKeySchema` over them — a
  * refined `z.string()` accepting exactly those keys — and every schema that embeds it
  * (`buildAgentContracts`, `../kit/agents.ts`). `agentRunTimelineSchema` is published by
  * `./agent-timeline.ts`.

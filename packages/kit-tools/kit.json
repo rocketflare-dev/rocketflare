@@ -6,7 +6,10 @@
     "feature-analytics": "0.6.0",
     "example-cube-activity-events": "0.6.0",
     "example-cube-tenant-activity-daily": "0.6.0",
-    "example-dashboard-tenant-overview": "0.6.0"
+    "example-dashboard-tenant-overview": "0.6.0",
+    "example-agent-summarize-text": "1.14.0",
+    "example-agent-research-topic": "1.14.0",
+    "example-agent-triage-research": "1.14.0"
   },
   "$guidance": "Who owns each agent guidance file (docs/CONCEPTS.md §13). `kit`: replaced whole by `pnpm kit:upgrade` (the target release's text, translated) while the app has not changed it; a changed one is merged three ways with the kit's change, or, where the merge conflicts, left as it is with the kit's change offered as a suggestion. `app`: the copy's own; an upgrade creates a missing one from the kit's stub and never changes one that exists. A path under a surface is classified by the surface first, so a plugin's CLAUDE.md is the plugin's. `kit:upgrade` reads the TARGET release's lists, as it does `kitOnly`.",
   "guidance": {
@@ -24,276 +27,57 @@
   },
   "surfaces": [
     {
-      "id": "example-agent-summarize-text",
+      "id": "example-agents",
       "kind": "example",
-      "label": "The single-call example agent (one forced tool call)",
-      "anchor": "apps/web/src/api/services/agents/examples/summarize-text.ts",
+      "label": "The example agents app domain (summarize-text: one forced tool call; research-topic: a tool loop over the knowledge base; triage-research: decisions and escalation), with their forms, output views and eval suites",
+      "anchor": "apps/web/src/example-agents/index.ts",
+      "copyFrom": "packages/kit-examples/src/example-agents",
       "paths": [
-        "apps/web/src/api/services/agents/examples/summarize-text.ts",
-        "apps/web/src/ui/pages/agents/forms/summarize-text.tsx",
-        "apps/web/tests/api/agent-runs.test.ts",
-        "apps/web/tests/api/agent-run-workflow.test.ts",
-        "apps/web/src/ui/pages/agents/outputs/summarize-text.tsx",
-        "apps/web/tests/ui/agent-form-summarize-text.test.tsx",
-        "apps/web/tests/ui/agent-output-summarize-text.test.tsx",
-        "apps/evals/suites/agents/summarize-text.eval.ts",
-        "apps/evals/datasets/summarize-text.jsonl",
-        "apps/evals/baselines/agents-summarize-text.json"
+        "apps/web/src/example-agents/**",
+        "packages/shared/src/example-agents/**",
+        "apps/web/tests/example-agents/**",
+        "apps/evals/suites/example-agents/**",
+        "apps/evals/datasets/example-agents-*.jsonl",
+        "apps/evals/baselines/example-agents-*.json"
       ],
-      "registries": [
-        "apps/web/src/api/services/agents/registry.ts#CORE_AGENTS",
-        "apps/web/src/api/services/agents/registry.ts#AGENT_PROMPTS",
-        "packages/shared/src/ai/example-agents.ts#CORE_AGENT_KEYS",
-        "apps/web/src/ui/pages/agents/forms/index.ts#CORE_AGENT_FORMS",
-        "apps/web/src/ui/pages/agents/outputs/index.ts#AGENT_OUTPUTS",
-        "apps/web/scripts/seed.ts#exampleAgents"
-      ],
+      "registries": ["apps/web/src/app.ts", "apps/web/src/app-ui.ts", "packages/shared/src/app.ts"],
       "requires": {
         "surfaces": ["feature-knowledge"]
       },
-      "remove": {
+      "wiring": {
         "edits": [
           {
-            "file": "apps/web/src/api/services/agents/registry.ts",
-            "specifiers": ["summarizeTextAgent", "summarizeTextPrompt"]
+            "file": "apps/web/src/app.ts",
+            "import": "import { exampleAgents } from './example-agents'"
           },
           {
-            "file": "apps/web/src/api/services/agents/registry.ts",
-            "entries": ["summarize-text"],
-            "in": "CORE_AGENTS"
+            "file": "apps/web/src/app.ts",
+            "entries": ["exampleAgents"],
+            "in": "APP_DOMAINS"
           },
           {
-            "file": "apps/web/src/api/services/agents/registry.ts",
-            "entries": ["summarize-text"],
-            "in": "AGENT_PROMPTS"
+            "file": "apps/web/src/app-ui.ts",
+            "import": "import { exampleAgentsUi } from './example-agents/ui'"
           },
           {
-            "file": "packages/shared/src/ai/example-agents.ts",
-            "entries": ["summarize-text"],
-            "in": "CORE_AGENT_KEYS"
+            "file": "apps/web/src/app-ui.ts",
+            "entries": ["exampleAgentsUi"],
+            "in": "APP_DOMAIN_UIS"
           },
           {
-            "file": "packages/shared/src/ai/example-agents.ts",
-            "from": "// ---- The example agent ----",
-            "to": "export type SummarizeTextOutput ="
+            "file": "packages/shared/src/app.ts",
+            "import": "import { exampleAgentsShared } from './example-agents/index'"
           },
           {
-            "file": "packages/shared/src/ai/agents.ts",
-            "specifiers": [
-              "SUMMARIZE_TEXT_MAX_CHARS",
-              "SummarizeTextInput",
-              "SummarizeTextOutput",
-              "summarizeTextInputSchema",
-              "summarizeTextOutputSchema"
-            ]
-          },
-          {
-            "file": "apps/web/src/ui/pages/agents/forms/index.ts",
-            "specifiers": ["summarizeTextForm"]
-          },
-          {
-            "file": "apps/web/src/ui/pages/agents/forms/index.ts",
-            "entries": ["summarize-text"],
-            "in": "CORE_AGENT_FORMS"
-          },
-          {
-            "file": "apps/web/src/ui/pages/agents/outputs/index.ts",
-            "specifiers": ["summarizeTextOutput"]
-          },
-          {
-            "file": "apps/web/src/ui/pages/agents/outputs/index.ts",
-            "entries": ["summarize-text"],
-            "in": "AGENT_OUTPUTS"
-          },
-          {
-            "file": "apps/web/scripts/seed.ts",
-            "specifiers": [
-              "SUMMARIZE_TEXT_MAX_CHARS",
-              "summarizeTextInputSchema",
-              "summarizeTextOutputSchema"
-            ]
-          },
-          {
-            "file": "apps/web/scripts/seed.ts",
-            "entries": ["summarizeText"],
-            "in": "exampleAgents"
+            "file": "packages/shared/src/app.ts",
+            "entries": ["exampleAgentsShared"],
+            "in": "SHARED_DOMAINS"
           }
         ],
+        "run": ["node packages/kit-tools/bin/unit-doors.mjs"],
         "steps": [
-          "Rows a removed example agent left in agent_runs, agent_run_events, prompt_overrides and agent_models are inert data: delete them or leave them"
-        ]
-      }
-    },
-    {
-      "id": "example-agent-research-topic",
-      "kind": "example",
-      "label": "The agentic example agent (tool loop over the knowledge base)",
-      "anchor": "apps/web/src/api/services/agents/examples/research-topic.ts",
-      "paths": [
-        "apps/web/src/api/services/agents/examples/research-topic.ts",
-        "apps/web/src/ui/pages/agents/forms/research-topic.tsx",
-        "apps/web/tests/api/agent-research.test.ts",
-        "apps/web/src/ui/pages/agents/outputs/research-topic.tsx",
-        "apps/web/tests/ui/agent-output-research-topic.test.tsx",
-        "apps/evals/suites/agents/research-topic.eval.ts",
-        "apps/evals/datasets/research-topic.jsonl",
-        "apps/evals/baselines/agents-research-topic.json",
-        "apps/web/tests/agent-recordings/research-topic-onboarding.json"
-      ],
-      "registries": [
-        "apps/web/src/api/services/agents/registry.ts#CORE_AGENTS",
-        "apps/web/src/api/services/agents/registry.ts#AGENT_PROMPTS",
-        "packages/shared/src/ai/example-agents.ts#CORE_AGENT_KEYS",
-        "apps/web/src/ui/pages/agents/forms/index.ts#CORE_AGENT_FORMS",
-        "apps/web/src/ui/pages/agents/outputs/index.ts#AGENT_OUTPUTS",
-        "apps/web/scripts/seed.ts#exampleAgents"
-      ],
-      "requires": {
-        "surfaces": ["feature-knowledge"]
-      },
-      "remove": {
-        "edits": [
-          {
-            "file": "apps/web/src/api/services/agents/registry.ts",
-            "specifiers": ["researchTopicAgent", "researchTopicPrompt"]
-          },
-          {
-            "file": "apps/web/src/api/services/agents/registry.ts",
-            "entries": ["research-topic"],
-            "in": "CORE_AGENTS"
-          },
-          {
-            "file": "apps/web/src/api/services/agents/registry.ts",
-            "entries": ["research-topic"],
-            "in": "AGENT_PROMPTS"
-          },
-          {
-            "file": "packages/shared/src/ai/example-agents.ts",
-            "entries": ["research-topic"],
-            "in": "CORE_AGENT_KEYS"
-          },
-          {
-            "file": "packages/shared/src/ai/example-agents.ts",
-            "from": "// ---- The research agent ----",
-            "to": "export type ResearchTopicOutput ="
-          },
-          {
-            "file": "packages/shared/src/ai/agents.ts",
-            "specifiers": [
-              "RESEARCH_TOPIC_MAX_CHARS",
-              "RESEARCH_TOPIC_MAX_CITATIONS",
-              "ResearchCitation",
-              "ResearchTopicInput",
-              "ResearchTopicOutput",
-              "researchCitationSchema",
-              "researchTopicInputSchema",
-              "researchTopicOutputSchema"
-            ]
-          },
-          {
-            "file": "apps/web/src/ui/pages/agents/forms/index.ts",
-            "specifiers": ["researchTopicForm"]
-          },
-          {
-            "file": "apps/web/src/ui/pages/agents/forms/index.ts",
-            "entries": ["research-topic"],
-            "in": "CORE_AGENT_FORMS"
-          },
-          {
-            "file": "apps/web/src/ui/pages/agents/outputs/index.ts",
-            "specifiers": ["researchTopicOutput"]
-          },
-          {
-            "file": "apps/web/src/ui/pages/agents/outputs/index.ts",
-            "entries": ["research-topic"],
-            "in": "AGENT_OUTPUTS"
-          },
-          {
-            "file": "apps/web/scripts/seed.ts",
-            "specifiers": ["researchTopicInputSchema", "researchTopicOutputSchema"]
-          },
-          {
-            "file": "apps/web/scripts/seed.ts",
-            "entries": ["researchTopic"],
-            "in": "exampleAgents"
-          }
-        ],
-        "steps": [
-          "Rows a removed example agent left in agent_runs, agent_run_events, prompt_overrides and agent_models are inert data: delete them or leave them"
-        ]
-      }
-    },
-    {
-      "id": "example-agent-triage-research",
-      "kind": "example",
-      "label": "The decisions example agent (ctx.decide screen, triage and escalation)",
-      "anchor": "apps/web/src/api/services/agents/examples/triage-research.ts",
-      "paths": [
-        "apps/web/src/api/services/agents/examples/triage-research.ts",
-        "apps/web/src/ui/pages/agents/outputs/triage-research.tsx",
-        "apps/web/tests/api/agent-triage-research.test.ts",
-        "apps/web/tests/api/agent-replay.test.ts",
-        "apps/evals/suites/agents/triage-research.eval.ts",
-        "apps/evals/datasets/triage-research.jsonl"
-      ],
-      "registries": [
-        "apps/web/src/api/services/agents/registry.ts#CORE_AGENTS",
-        "apps/web/src/api/services/agents/registry.ts#AGENT_PROMPTS",
-        "packages/shared/src/ai/example-agents.ts#CORE_AGENT_KEYS",
-        "apps/web/src/ui/pages/agents/outputs/index.ts#AGENT_OUTPUTS"
-      ],
-      "requires": {
-        "surfaces": ["example-agent-research-topic"]
-      },
-      "remove": {
-        "edits": [
-          {
-            "file": "apps/web/src/api/services/agents/registry.ts",
-            "specifiers": ["triageResearchAgent", "triageResearchPrompt"]
-          },
-          {
-            "file": "apps/web/src/api/services/agents/registry.ts",
-            "entries": ["triage-research"],
-            "in": "CORE_AGENTS"
-          },
-          {
-            "file": "apps/web/src/api/services/agents/registry.ts",
-            "entries": ["triage-research"],
-            "in": "AGENT_PROMPTS"
-          },
-          {
-            "file": "packages/shared/src/ai/example-agents.ts",
-            "entries": ["triage-research"],
-            "in": "CORE_AGENT_KEYS"
-          },
-          {
-            "file": "packages/shared/src/ai/example-agents.ts",
-            "from": "// ---- The decisions example agent ----",
-            "to": "export type TriageResearchOutput ="
-          },
-          {
-            "file": "packages/shared/src/ai/agents.ts",
-            "specifiers": [
-              "TRIAGE_RESEARCH_MAX_CHARS",
-              "TRIAGE_ROUTES",
-              "TriageResearchInput",
-              "TriageResearchOutput",
-              "triageResearchInputSchema",
-              "triageResearchOutputSchema"
-            ]
-          },
-          {
-            "file": "apps/web/src/ui/pages/agents/outputs/index.ts",
-            "specifiers": ["triageResearchOutput"]
-          },
-          {
-            "file": "apps/web/src/ui/pages/agents/outputs/index.ts",
-            "entries": ["triage-research"],
-            "in": "AGENT_OUTPUTS"
-          }
-        ],
-        "steps": [
-          "Rows a removed example agent left in agent_runs, agent_run_events, prompt_overrides and agent_models are inert data: delete them or leave them"
+          "The demo's recorded runs of these agents (`pnpm seed --demo`): hand their schemas to `exampleAgents` in apps/web/scripts/seed.ts, as its comment says (and take them out again before removing the example)",
+          "Runs, prompt overrides and model assignments of these agents are rows under their keys (`example-agents.*`): once the example is removed they are inert data, to delete or leave"
         ]
       }
     },

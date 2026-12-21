@@ -7,9 +7,9 @@
 import { CpuChipIcon, EllipsisHorizontalIcon } from '@heroicons/react/24/outline'
 import { pretty, truncate } from '@rocketflare/kit-ui/components/agents/timeline/toolResults'
 import { FeedbackThumbs } from '@rocketflare/kit-ui/components/chat/FeedbackThumbs'
-import { EmptyStateCard } from '@rocketflare/kit-ui/components/shared'
+import { EmptyStateCard, SkeletonRows } from '@rocketflare/kit-ui/components/shared'
 import { useMyFeedback } from '@rocketflare/kit-ui/hooks/useFeedback'
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import { outputFor } from '../../outputs'
 
 export function RunOutputTab({
@@ -95,7 +95,10 @@ export function RunOutputTab({
         )}
       </div>
       {parsed?.success && !raw && entry ? (
-        <entry.Component output={parsed.data} runId={runId} />
+        // A unit's view arrives from a lazy module (`agentOutputs`).
+        <Suspense fallback={<SkeletonRows rows={3} />}>
+          <entry.Component output={parsed.data} runId={runId} />
+        </Suspense>
       ) : (
         <pre className="surface-inset p-3 text-xs whitespace-pre-wrap break-words max-h-[32rem] overflow-auto">
           {truncate(pretty(output), 20_000)}

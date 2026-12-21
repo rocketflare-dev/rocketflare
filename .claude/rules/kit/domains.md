@@ -30,7 +30,7 @@ Read the file you need, never the whole folder. `example-hr` is the small one.
 | seed | `apps/web/src/example-hr/server/seed.ts` |
 | UI half, nav, query keys | `apps/web/src/example-hr/ui/index.ts`, `ui/query-keys.ts` |
 | page with its queries | `apps/web/src/example-hr/ui/pages/LeavePage.tsx` |
-| agent, one forced tool call | `apps/web/src/api/services/agents/examples/summarize-text.ts` |
+| agent, one forced tool call | `packages/kit-examples/src/example-agents/web/server/summarize-text.ts` |
 | agent started on a record | `apps/web/src/example-sales/server/qualify-agent.ts` |
 | API test | `apps/web/tests/example-hr/api/example-hr.test.ts` |
 | UI test | `apps/web/tests/example-hr/ui/leave-nav.test.tsx` |

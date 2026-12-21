@@ -6,6 +6,12 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
+    "./example-agents/shared": "./src/example-agents/shared/index.ts",
+    "./example-agents/web": "./src/example-agents/web/index.ts",
+    "./example-agents/web/server/summarize-text": "./src/example-agents/web/server/summarize-text.ts",
+    "./example-agents/web/server/triage-research": "./src/example-agents/web/server/triage-research.ts",
+    "./example-agents/web/ui": "./src/example-agents/web/ui/index.ts",
+    "./example-agents/web/ui/outputs/research-topic": "./src/example-agents/web/ui/outputs/research-topic.tsx",
     "./example-hr/shared": "./src/example-hr/shared/index.ts",
     "./example-hr/web": "./src/example-hr/web/index.ts",
     "./example-hr/web/db/schema": "./src/example-hr/web/db/schema.ts",

@@ -8,8 +8,8 @@
  * all); cancel flips a queued run to `cancelled` and sets `cancelRequestedAt`; `GET /runs/:id`
  * reconciles a stale active row against the runtime (`not_found` → failed, `errored` → failed,
  * `complete` → succeeded); no binding → 503 `agent_runs_not_configured`; 401 anon; tenant isolation.
- * The example agents' own route behaviour (their defaults, their fields) is in their surfaces'
- * files (`agent-runs.test.ts`), which an app may delete with the example.
+ * The example agents' own route behaviour (their defaults, their fields) is their example's own
+ * test, in `packages/kit-examples`, which an app copies with the example or not at all.
  */
 
 import { agentRunEvents, agentRuns } from '@kit-app/db/schema'

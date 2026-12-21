@@ -15,12 +15,16 @@ export const EXAMPLES_PACKAGE = '@rocketflare/kit-examples'
 
 /**
  * Each root of an example in the package (under `EXAMPLES_DIR`) and the app root it is copied to,
- * `<id>` standing for the example's id. A file sits in exactly one.
+ * `<id>` standing for the example's id. A file sits in exactly one. An example's eval suites,
+ * datasets and baselines (`evals/`) land in the app's eval package as they are laid out under it
+ * (`suites/`, `datasets/`, `baselines/`), so their names carry the id: `pnpm eval` runs them there,
+ * and no kit test run collects them in the package.
  */
 export const EXAMPLE_ROOTS = Object.freeze([
   Object.freeze({ root: 'web', from: 'src/<id>/web/', to: 'apps/web/src/<id>/' }),
   Object.freeze({ root: 'shared', from: 'src/<id>/shared/', to: 'packages/shared/src/<id>/' }),
   Object.freeze({ root: 'cli', from: 'src/<id>/cli/', to: 'apps/cli/src/<id>/' }),
+  Object.freeze({ root: 'evals', from: 'src/<id>/evals/', to: 'apps/evals/' }),
   Object.freeze({ root: 'tests', from: 'tests/<id>/', to: 'apps/web/tests/<id>/' }),
 ])
 

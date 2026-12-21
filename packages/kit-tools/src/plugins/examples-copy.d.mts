@@ -3,7 +3,7 @@
 export const EXAMPLES_DIR: string
 export const EXAMPLES_PACKAGE: string
 
-export type ExampleRootName = 'web' | 'shared' | 'cli' | 'tests'
+export type ExampleRootName = 'web' | 'shared' | 'cli' | 'evals' | 'tests'
 
 export const EXAMPLE_ROOTS: readonly { root: ExampleRootName; from: string; to: string }[]
 

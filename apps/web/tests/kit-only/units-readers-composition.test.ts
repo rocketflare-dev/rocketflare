@@ -11,7 +11,9 @@
  * the example-feature mount given as a loader (one `ALL /api/example-feature/*` for its routes),
  * and the relay's `/__internal` in the worker-first patterns (#418), and the build header on
  * `/api/*` after the tracer (`appBuildHeader`, one more `ALL /api/*`), and `example-sales`' routes
- * for its board and lead page (the funnel, one lead, its PATCH, delete, activity and qualify).
+ * for its board and lead page (the funnel, one lead, its PATCH, delete, activity and qualify), and
+ * the example agents leaving the kit's app for their domain in `packages/kit-examples` (their
+ * prompts, budget rows, chains and inventory entries).
  */
 
 import { readFileSync } from 'node:fs'

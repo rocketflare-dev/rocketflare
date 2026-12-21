@@ -33,6 +33,11 @@ const AUGMENTS = /^declare module ['"]([^'"]+)['"]/gm
 
 /** A test beside its source: kit-examples' CLI halves keep theirs where the copy lands them. */
 const BESIDE_TEST = /\.test\.tsx?$/
+/**
+ * An example's eval suites (kit-examples' `src/<id>/evals/`): compiled and run only where `pnpm
+ * examples add` copies them (`apps/evals`), so neither the package's code nor its tests.
+ */
+const EXAMPLE_EVALS = /^example-[a-z0-9-]+\/evals\//
 
 /**
  * The kit packages the sources under `src` (absolute) that `pick` keeps import, but `self`. Under a
@@ -41,7 +46,7 @@ const BESIDE_TEST = /\.test\.tsx?$/
 function importedKitPackages(
   src: string,
   self: string,
-  pick: (rel: string) => boolean = rel => !BESIDE_TEST.test(rel)
+  pick: (rel: string) => boolean = rel => !BESIDE_TEST.test(rel) && !EXAMPLE_EVALS.test(rel)
 ): Set<string> {
   const out = new Set<string>()
   if (!existsSync(src)) return out

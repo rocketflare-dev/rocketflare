@@ -53,6 +53,7 @@ const DESTINATION_PACKAGE = {
   tests: 'apps/web',
   shared: 'packages/shared',
   cli: 'apps/cli',
+  evals: 'apps/evals',
 }
 const librariesOf = (root: keyof typeof DESTINATION_PACKAGE) => {
   const m = exportsOf(DESTINATION_PACKAGE[root])
@@ -102,7 +103,13 @@ describe("kit-examples' imports", () => {
     expect(files.length).toBeGreaterThan(0)
     expect(kitNames.size).toBeGreaterThan(0)
     expect(files.filter(f => !exampleRootOf(f))).toEqual([])
-    expect(EXAMPLE_ROOTS.map(r => r.root).sort()).toEqual(['cli', 'shared', 'tests', 'web'])
+    expect(EXAMPLE_ROOTS.map(r => r.root).sort()).toEqual([
+      'cli',
+      'evals',
+      'shared',
+      'tests',
+      'web',
+    ])
   })
 
   it('crosses roots only through the table, and otherwise names the kit or an installed library', () => {
