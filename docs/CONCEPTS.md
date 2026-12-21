@@ -382,7 +382,8 @@ MCP prompts, upload targets, events, agents, sign-in, inbound email, hooks, cron
   order between events; no log page, and no replay after `EVENTS_RETENTION_DAYS`
 - **Public surfaces**: the rate limit is approximate and keyed on the IP; under `TENANCY_MODE=multi` a public site
   finds its owner by slug, which can be renamed and reused
-- **`streamChat`** stores no turn, takes no feedback, and has no daily cap but the unit's
+- **`streamChat`** stores no turn, takes no feedback, and has no daily cap but the unit's; `openChat` (a unit's own
+  model loop) stops at a cap only before its next call
 - **UI**: `sections` and `chatCards` have no `load` form, so one slow chunk holds its neighbours; header items get no
   overflow menu; a badge cannot sum several queries
 

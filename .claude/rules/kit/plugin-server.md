@@ -102,6 +102,9 @@ Writing an agent: `.claude/rules/kit/agents.md`.
   tenant, store, enqueue
 - A streamed answer is `return streamChat(c, { … })`, with everything that can fail done before it and
   your `promptKey`; a typed one is `ctx.ai.structured(…)`. Tools: `.claude/rules/kit/tools.md`
+- A model loop you cannot replace with `streamChat` (a library's own agent) runs inside
+  `(await openChat(c, { unitId })).run(…)`, on the client it hands you: never resolve a model or record
+  usage yourself, or the caps and the ledger miss it
 - `ctx.nudge('<id>:<name>', id?)` refreshes open tabs
 
 ## Files and knowledge
