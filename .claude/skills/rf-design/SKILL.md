@@ -140,17 +140,23 @@ pnpm design:docs --open
 It renders `docs/design/` into `docs/design/html/`, locally; nothing is uploaded. Walk them through it page by
 page. Edit the markdown and re-run as they comment.
 
-## 8. Sign-off, then the repository
+## 8. Sign-off, then the build
 
-Ask: "Is this the design you want built, with the fog as listed?" On yes, set `status` to `signed-off` and
-`signedOffAt` to today, run `pnpm design:docs`, and commit `docs/design/` (with `html/`) as "Design signed
-off".
+Ask: "Is this the design you want built, with the fog as listed? Next comes building Stage 1." On yes, set
+`status` to `signed-off` and `signedOffAt` to today, run `pnpm design:docs`, and commit `docs/design/` (with
+`html/`) as "Design signed off".
 
-Then offer a GitHub repository. **Never create it unasked.** On their yes:
+The build reads the stages from `04-stages.md` (`pnpm map start --stage <n>`), so GitHub issues are only for
+people who track the work there. Run `git remote get-url origin` first:
+
+- **A remote exists**: offer only the issues, in that repository. Never offer a new one
+- **No remote**: offer a private repository with the issues. **Never create it unasked**
+
+On their yes:
 
 1. `gh auth status`; if signed out, they run `! gh auth login`.
-2. `gh repo create <owner>/<slug> --private --source . --remote origin --push`. Private unless they say
-   otherwise.
+2. No remote only: `gh repo create <owner>/<slug> --private --source . --remote origin --push`. Private
+   unless they say otherwise.
 3. Labels `rf:map`, `rf:stage`, `rf:fog` (`gh label create … --force`).
 4. One issue per stage (goal, "Done when" as a checklist, decisions, fog); one per fog item (who answers it,
    the stage it blocks); one map issue, "Design: <app>", linking `docs/design/` and every stage.
@@ -158,7 +164,7 @@ Then offer a GitHub repository. **Never create it unasked.** On their yes:
 
 On no, asking for `/rf-design` with "open the issues" does it later.
 
-Under `/rf-start`, return to its §4. Alone, end with `AskUserQuestion`: start Stage 1, or revisit a decision.
+Under `/rf-start`, return to its §4. Alone, end with `AskUserQuestion`: build Stage 1 now (`/rf-build Stage 1`), or revisit a decision.
 
 ## Re-running
 
