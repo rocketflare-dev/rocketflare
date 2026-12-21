@@ -274,7 +274,7 @@ function checkAfterIds(state, after) {
 export function addFeature(root, name, { rules, agent = false, import: withImport = false }) {
   if (!/^[a-z][a-z0-9-]*$/.test(name ?? '')) {
     throw new MapError(
-      'A feature name is its folder name: lowercase letters, digits and hyphens (receipts, leave-requests)',
+      'A feature name is its folder name: lowercase letters, digits and hyphens (bookings, leave-requests)',
       2
     )
   }

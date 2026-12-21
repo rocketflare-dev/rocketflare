@@ -64,21 +64,21 @@ describe('with no open build', () => {
 
 describe('with an open build', () => {
   it('SessionStart prints one line: destination, phase, how to resume and close', () => {
-    startBuild(root, { destination: 'Expenses' })
+    startBuild(root, { destination: 'Equipment booking' })
     const { status, stdout } = hook({ hook_event_name: 'SessionStart', session_id: 's1' })
     expect(status).toBe(0)
     expect(stdout.split('\n')).toHaveLength(1)
-    expect(stdout).toContain('"Expenses"')
+    expect(stdout).toContain('"Equipment booking"')
     expect(stdout).toContain('phase chart')
     expect(stdout).toContain('pnpm map next')
     expect(stdout).toContain('pnpm map stop')
   })
 
   it('PostToolUse records the session that ran pnpm map start or next as the owner', () => {
-    startBuild(root, { destination: 'Expenses' })
+    startBuild(root, { destination: 'Equipment booking' })
     bash('s1', 'pnpm map rule "x"')
     expect(readState(root)?.owner).toBeNull()
-    bash('s1', 'pnpm map start "Expenses"')
+    bash('s1', 'pnpm map start "Equipment booking"')
     expect(readState(root)?.owner).toBe('s1')
     bash('s2', 'cd /x && pnpm --silent map next')
     expect(readState(root)?.owner).toBe('s2')
@@ -92,13 +92,13 @@ describe('with an open build', () => {
   })
 
   it('Stop: another session is let go silently', () => {
-    startBuild(root, { destination: 'Expenses', unattended: true })
+    startBuild(root, { destination: 'Equipment booking', unattended: true })
     bash('owner', 'pnpm map next')
     expect(stop('someone-else')).toEqual({ status: 0, stdout: '', stderr: '' })
   })
 
   it('Stop, interactive: never blocks, and shows the owner a one-line status', () => {
-    startBuild(root, { destination: 'Expenses' })
+    startBuild(root, { destination: 'Equipment booking' })
     addRule(root, 'one')
     bash('owner', 'pnpm map next')
     const { status, stdout, stderr } = stop('owner')
@@ -110,7 +110,7 @@ describe('with an open build', () => {
   })
 
   it('Stop, unattended: holds the turn with the unmet criteria, and lets go once none remain', () => {
-    startBuild(root, { destination: 'Expenses', unattended: true })
+    startBuild(root, { destination: 'Equipment booking', unattended: true })
     bash('owner', 'pnpm map next')
     const held = stop('owner')
     expect(held.status).toBe(2)
@@ -125,7 +125,7 @@ describe('with an open build', () => {
   })
 
   it('fails open on a payload it cannot read', () => {
-    startBuild(root, { destination: 'Expenses' })
+    startBuild(root, { destination: 'Equipment booking' })
     const r = spawnSync(
       process.execPath,
       [path.join(root, 'packages/kit-tools/bin/map-hook.mjs')],

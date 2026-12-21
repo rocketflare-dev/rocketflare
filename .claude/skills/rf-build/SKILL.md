@@ -1,6 +1,6 @@
 ---
 name: rf-build
-description: Builds a stage of the app's design, a feature or a change, step by step with `pnpm map`, which holds the order, the person's rules and each subagent's brief. Use when someone asks for something to be built or changed in this app ("add expense approvals", "build Stage 1", "let people upload receipts", "change how bookings are approved"), not when they only ask how it would be done (that is `/rf-how-do-i`).
+description: Builds a stage of the app's design, a feature or a change, step by step with `pnpm map`, which holds the order, the person's rules and each subagent's brief. Use when someone asks for something to be built or changed in this app ("add leave requests", "build Stage 1", "let members reserve rooms", "change how bookings are approved"), not when they only ask how it would be done (that is `/rf-how-do-i`).
 argument-hint: "[Stage <n> | what to build]"
 ---
 

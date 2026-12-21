@@ -23,7 +23,7 @@
  *   (`APP_ROLES`), seeded into the tenant and offered as a quick login after the kit's three:
  *   `devAccountsExtra: [{ email: 'reviewer@example.test', name: 'Rae Reviewer', role: 'reviewer' as const }]`.
  * - `words` is what the kit's screens call an organisation (the tenant), lower case, singular and
- *   plural: `{ organisation: 'club', organisations: 'clubs' }`. The forms a screen
+ *   plural: `{ organisation: 'practice', organisations: 'practices' }`. The forms a screen
  *   writes are derived from it (`orgWords` in `@rocketflare/kit-contracts/branding`). The server
  *   reads it as `ORG_WORD` and `ORG_WORDS` (`src/config.ts`): its emails and the messages of the
  *   errors it answers say the same word.

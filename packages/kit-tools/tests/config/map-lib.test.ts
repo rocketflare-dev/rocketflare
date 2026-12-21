@@ -123,11 +123,11 @@ describe('one open build', () => {
   })
 
   it('the request defaults to the destination, and said appends', () => {
-    startBuild(root, { destination: 'Expenses for the team' })
-    addSaid(root, 'Receipts are optional under ten pounds.')
+    startBuild(root, { destination: 'Equipment booking for the workshop' })
+    addSaid(root, 'A booking under an hour needs no approval.')
     expect(sentences(readRequest(root))).toEqual([
-      'Expenses for the team',
-      'Receipts are optional under ten pounds.',
+      'Equipment booking for the workshop',
+      'A booking under an hour needs no approval.',
     ])
   })
 })
@@ -334,7 +334,7 @@ describe('feature', () => {
       ['T3', 'server', ['T2'], ['R1', 'R2']],
       ['T4', 'ui', ['T2'], ['R1', 'R2']],
     ])
-    const flagged = addFeature(root, 'receipts', { rules: ['R2'], agent: true, import: true })
+    const flagged = addFeature(root, 'loans', { rules: ['R2'], agent: true, import: true })
     expect(flagged.map(t => t.kind)).toEqual([
       'question',
       'contract',

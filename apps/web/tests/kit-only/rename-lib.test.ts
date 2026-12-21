@@ -780,16 +780,16 @@ describe('appDescription', () => {
   const root = readFileSync(path.resolve(__dirname, '../../../../package.json'), 'utf8')
 
   it('describes the copy instead of the kit, and moves no other line', () => {
-    const out = appDescription(root, 'Supper "Club"')
-    expect(JSON.parse(out ?? '{}').description).toMatch(/^Supper "Club" — pnpm workspace: /)
+    const out = appDescription(root, 'Tidewater "Works"')
+    expect(JSON.parse(out ?? '{}').description).toMatch(/^Tidewater "Works" — pnpm workspace: /)
     expect(out).not.toMatch(/agentic business applications/)
     const rest = (text: string) => text.split('\n').filter(l => !/^\s*"description"/.test(l))
     expect(rest(out ?? '')).toEqual(rest(root))
   })
 
   it("leaves an app's own description alone", () => {
-    const own = root.replace(/("description"\s*:\s*")[^"]*/, '$1Booking for clubs')
-    expect(appDescription(own, 'Supper Club')).toBeNull()
+    const own = root.replace(/("description"\s*:\s*")[^"]*/, '$1Rota for practices')
+    expect(appDescription(own, 'Tidewater Works')).toBeNull()
   })
 })
 

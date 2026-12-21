@@ -1253,7 +1253,7 @@
     "kit-testkit": {
       "name": "@rocketflare/kit-testkit",
       "version": "1.12.0",
-      "digest": "7590a8a6a8bcc340fbe7c23bdf20bbed7a571e31012c07856b8772cb0ff2ca05",
+      "digest": "d63d812594cecc96b6bd9460cedde76f03e781c6c0abf290e45008de085cf558",
       "dependencies": {
         "@iarna/toml": "2.2.5",
         "@modelcontextprotocol/client": "2.4.0",
@@ -1385,7 +1385,7 @@
         "kit-app/web/src/app-schema.ts": "843fbf2439f666ca259c842e95974e2f86b949c59ba73ca141c67242c1ad81bc",
         "kit-app/web/src/app-ui.ts": "682f75b7b700823c6644823e2aa71d77031dbd18b96716585b66cf7db2a91480",
         "kit-app/web/src/app.ts": "fa8d08b63abb0fa0ae4ebe2bef4ced266fa8a432801f546c6ca8d325546bbff8",
-        "kit-app/web/src/brand.ts": "4d39739afa0788b037054f0af4e95c16da77d6bb2b23a203fc679a870e06f79f",
+        "kit-app/web/src/brand.ts": "e287bbfa536f93b4cd1ef7d1f0bebc7a3987c4588d70b775a15f1510f9b975df",
         "kit-app/web/src/config.ts": "64aee7d58bb9015675176df9bbd347ade5598d696edbe45c085d41e9502a112e",
         "kit-app/web/src/db/registered-schema.ts": "bb9d67c2322cd3c7e72289d5421ebdb8cc8f4773fa1320589708d36712dcab82",
         "kit-app/web/src/db/schema/index.ts": "fe47113c1faebfeb91f638e8f63fd80e57ed3b101f82ba538fbe284ecc194a8e",
@@ -1565,7 +1565,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.12.0",
-      "digest": "831364d0c8d6ed766e4a8b2b9de4112b7576d3f29a23309cef6a9239625ded1d",
+      "digest": "30cc26432912db63c8a0dfdf90843f1e3c18b4b1f69450cf37b2c221e4af1f47",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1726,7 +1726,7 @@
         "src/map/map-hooks.d.mts": "5f60861e2f56238fc17248db864ce6efd7713bdd97527d56a4383b665e38db18",
         "src/map/map-hooks.mjs": "0647db949551df50579046da8132255e076b1e02a6ffe422876f2c68448fb823",
         "src/map/map-lib.d.mts": "9d9aab942b72ac746a837a2a2ffad6c7e09f4e9fcc7c59fccc6b4863d013bf48",
-        "src/map/map-lib.mjs": "50319843726d98ad1bfd95a65296b6ed7400785b2fda99b6e8a3da3b72ab53e6",
+        "src/map/map-lib.mjs": "6c5cfe7c2a786a6d8c1d104fc8bf3e5e1a9602b64c30ad32491adeb421d5518a",
         "src/map/map-state.d.mts": "3a04ffc6ed640f01c3c5346ccfe6bce4d7eaf1c63991c60becffaed8644e4332",
         "src/map/map-state.mjs": "3cafbfefb0da337e56c3810480b79251300105fd1136c15c8c97e1276b92e8da",
         "src/plugins/binding-reads.mjs": "da9f6ac9700b0e534ce9ff9e2db708656e1f16d2c7b4d4e5d62588dcae5e9bbe",
@@ -1920,8 +1920,8 @@
         "tests/config/kit-with.test.ts": "c0e70cba2ecb8f82e4e5530636dfb41da8d834f77377da7d5be6217bdb589481",
         "tests/config/lite-parsers.test.ts": "f45994ddc389a9f7b0d0b501b8f42bd2f5098be2e6ccc3355544d4364bbf54ac",
         "tests/config/manifest-lib.test.ts": "699fc856540204accc86ecd767bf7b2f580dd90ce7f1badd5da3f6cd95544c95",
-        "tests/config/map-hook.test.ts": "a3b94bf549c4e2a11eec8a1bb7b4ca9118287a7c15aadd6e62cd3d5b004fe401",
-        "tests/config/map-lib.test.ts": "905fc3c9ecfc5c8beda65a48e5875ed1b6d2cc7ab1cfac699780a0f8e4c7d13b",
+        "tests/config/map-hook.test.ts": "c5911161bf31c6f9f9cb290d374d0db27cfec6f2f3b38cdd1af9e46f12ff4053",
+        "tests/config/map-lib.test.ts": "21a8d77b8762ba8ddbcc562586138d5f4ceb9fdb7128be19214352bd90d5651b",
         "tests/config/mcp-plugin-seam.test.ts": "44209f16ef0dbdcfe4ab43b0265c6a9b45cadb4e9b10d88abcc467ad0044b26b",
         "tests/config/migration-check.test.ts": "185d9754c2fb5255fada5a57ae25c724b25b75439c7ff3b57461a43822ccb8e2",
         "tests/config/node-apis.test.ts": "4955bbde4c4cd6148c580b88cceb35f8db961af22feeb0c29e68e1b0f76f94fd",
@@ -2014,7 +2014,7 @@
     "kit-ui": {
       "name": "@rocketflare/kit-ui",
       "version": "1.12.0",
-      "digest": "76471a2ad26eb0a32bb4bc5b5b8d9583549fcbae0e3f2db3f6126c6219170dc7",
+      "digest": "5d9c4a93ee66d49af1a9f4249c7f254f41b1db07f540383927c73a727d521bf5",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@heroicons/react": "2.2.0",
@@ -2215,7 +2215,7 @@
         "src/hooks/useTenant.ts": "8278499912b1454a511b0136d72084badff5944e06e75dd046f196da453e59c2",
         "src/hooks/useUnitHref.ts": "4e916fd3fd11c506e447af051b33f46cb17c1aaf9ff89a8c8d873d8a684ecd02",
         "src/hooks/useUnitInventory.ts": "aa8925a62a2af6fb99f7101b2e167741a0e8abb2939452f3809ba731eb0c3164",
-        "src/kit-ui.tsx": "80376626419fb5133c7383c8bf1a8eeb119e0124208614e358fa4cdb1800457d",
+        "src/kit-ui.tsx": "6808a56e57c703b40ba05e9f3c0faa734e23a3fe3e4045ccd7688ffc1396fdbd",
         "src/navigation/feature-guards.ts": "31414da19edd9b345e1470415c5c0510a81249bd10042c82a5c7d86dfaa6603a",
         "src/navigation/kit-nav.ts": "d51cd6ee9e14e1fa3888a910ab80a060630f16b31fbefecad8c80df90dbd0201",
         "src/navigation/nav-config.ts": "9846024ed338720debc1a94d66a7145dd91699fa7db906fb0e4fbe93bcd38e11",
