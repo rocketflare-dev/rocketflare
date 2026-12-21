@@ -115,7 +115,8 @@ a change there must keep:
 - A package file both sides changed is merged; a conflict is written with markers, and one that cannot be
   marked keeps the app's file. **A scaffold file never gets markers**: the app's stays and the kit's change is a
   suggestion. A clean merge that breaks what neither side broke (`mergeBreaks`) counts as a conflict
-- **A file is deleted only when the app left it untouched**, and one the app deleted stays deleted
+- **A file is deleted only when the app left it untouched**, and one the app deleted stays deleted. A file under
+  a target surface with `copyFrom` (an example `pnpm examples add` copies) is never deleted: it is the app's domain
 - The plan lists the files that run code on their own before `--apply` is offered
 - A plugin's package is never written; a plugin the release breaks is an item, not a refusal
 - Refuse only when it cannot act safely. Each refusal has its way out in

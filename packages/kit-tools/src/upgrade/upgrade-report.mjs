@@ -490,8 +490,15 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
   section(
     'Files the release removed that the app changed (kept)',
     list(
-      s.keptRemovedByKit,
+      s.keptRemovedByKit.filter(f => !f.example),
       f => `${code(f.path)}: the kit's last change is ${at(f.diff)}${f.why ? `. ${f.why}` : ''}`
+    )
+  )
+  section(
+    'Examples the release no longer ships (kept)',
+    list(
+      s.keptRemovedByKit.filter(f => f.example),
+      f => `${code(f.path)}: ${f.why}`
     )
   )
   section(

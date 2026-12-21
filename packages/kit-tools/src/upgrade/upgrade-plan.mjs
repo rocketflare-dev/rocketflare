@@ -1055,6 +1055,7 @@ function planScaffold(
   }
   const normalised = formOf(base.dir, base.tiers)
   const surfaces = removedSurfaces(root, base, target)
+  const keptExample = keptExampleOf(target)
   // The app's own guidance files (the target release's list): created when missing, never changed.
   const appGuidance = rel => matchesAny(rel, target.treeManifest?.guidance?.app ?? [])
 
@@ -1202,6 +1203,17 @@ function planScaffold(
     if (!kitAfter) {
       // The target no longer ships it.
       if (!app) continue
+      // An example the app kept: copied into the app by `pnpm examples add`, its own domain now.
+      const example = keptExample(rel)
+      if (example) {
+        plan.scaffold.keptRemovedByKit.push({
+          path: rel,
+          diff: kitDiff(),
+          example: example.id,
+          why: `an example you kept: it is your own domain now (\`pnpm examples remove ${example.example}\` takes it out)`,
+        })
+        continue
+      }
       const generated = MOVED_GENERATED_FILES.includes(rel)
       if (generated || (isKits && !APP_OWNED_PATHS.includes(rel) && !appGuidance(rel))) {
         write(plan, rel, { kind: 'delete' }, 'scaffold')
@@ -1607,6 +1619,22 @@ function removedSurfaces(root, base, target) {
     out.push({ id: s.id, matches: rel => matchesAny(rel, globs) })
   }
   return out
+}
+
+/**
+ * The examples the target release copies into an app from a package (a surface with `copyFrom`,
+ * `pnpm examples add`): a file of the app under one's `paths` is the app's own domain, never
+ * deleted by an upgrade, untouched or not. `rel => { id, example } | null`, `example` the id
+ * `pnpm examples` takes (the last segment of `copyFrom`).
+ */
+function keptExampleOf(target) {
+  const out = []
+  for (const s of target.treeManifest?.surfaces ?? []) {
+    if (typeof s?.copyFrom !== 'string' || !Array.isArray(s.paths)) continue
+    const example = s.copyFrom.replace(/\/+$/, '').split('/').pop() || s.id
+    out.push({ id: s.id, example, globs: s.paths })
+  }
+  return rel => out.find(s => matchesAny(rel, s.globs)) ?? null
 }
 
 // ------------------------------------------------------------------ .rocketflare.json
