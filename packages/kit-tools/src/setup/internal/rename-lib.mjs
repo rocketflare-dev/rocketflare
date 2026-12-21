@@ -143,6 +143,11 @@ export const KIT = Object.freeze({
      * checkout on the same test ports, the kit's and each app's, must name one file.
      */
     /rocketflare(?=-test-servers-)/g,
+    /**
+     * The build map's folders, `.rocketflare/build/` and `.rocketflare/builds/`: `pnpm map` (a kit
+     * package) and the app's `.gitignore` and hooks must name the same ones.
+     */
+    /\.rocketflare(?=\/builds?\b)/g,
   ],
 })
 

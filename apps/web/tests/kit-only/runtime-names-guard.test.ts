@@ -72,6 +72,8 @@ const FIXED: Record<string, string> = {
     'the security-audit runs folder: the sealed sandbox command and the app’s audit tools name one folder',
   [KIT.fixedPatterns[3]?.source ?? '']:
     'the machine-wide test-server lock: every checkout on the same test ports names one file',
+  [KIT.fixedPatterns[4]?.source ?? '']:
+    'the build map’s folders: `pnpm map` and the app’s `.gitignore` and hooks name the same ones',
 }
 
 /**

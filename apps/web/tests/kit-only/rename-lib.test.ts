@@ -878,6 +878,12 @@ describe('rf-security after a rename', () => {
     expect(renamed(`${SKILL}/tools/guard-hook.mjs`)).toContain('\\.my-app\\/config\\.json')
   })
 
+  it('keeps the build map’s folders, which pnpm map names, in the app’s .gitignore', () => {
+    const ignore = renamed('.gitignore')
+    expect(ignore).toContain('.rocketflare/build/')
+    expect(ignore).toContain('.rocketflare/builds/')
+  })
+
   it('keeps one sandbox image name across the runner, the sandbox script and compose', () => {
     expect(renamed(`${SKILL}/tools/audit.mjs`)).toContain("'rocketflare-security-sandbox'")
     expect(read('packages/kit-tools/bin/security-sandbox.mjs')).toContain(

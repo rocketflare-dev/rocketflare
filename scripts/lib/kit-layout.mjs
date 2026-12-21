@@ -1057,6 +1057,7 @@ export const LAYOUT = Object.freeze({
       gate: 'the gate and the test run: its steps, what a change reaches, Biome, the test database per checkout',
       guard:
         'the edit guard the agent hooks run: its tiers (generated, package, open, steer), rules and the seam advice the package note gives',
+      map: 'the build map `pnpm map` keeps: its state folder, the verbs and phase checks, the brief per ticket kind',
       upgrade:
         'the update check, the release manifest and `kit:verify`, the retired lock read once, the unified diffs the reports write, `kit:upgrade` (a release fetched and checked, the plan, the run, the report and the rules for the files that run code), the upgrade library the other commands share (release notes, globs, the rename’s kit-only stripping) and the guidance split',
       setup:
@@ -1221,6 +1222,14 @@ export const LAYOUT = Object.freeze({
     },
     single: {},
     added: {
+      'map/map-state.mjs':
+        'the build map’s folder (`.rocketflare/build/`): the state read and written whole under its lock, the request, the reports, the archive',
+      'map/map-state.d.mts': 'with its module',
+      'map/map-lib.mjs':
+        '`pnpm map`: the verbs, a feature’s tickets, the phases and their checks, `done`’s report check, the sentence walk',
+      'map/map-lib.d.mts': 'with its module',
+      'map/map-briefs.mjs': 'the brief `pnpm map next` prints for each ticket kind, and the model that runs it',
+      'map/map-briefs.d.mts': 'with its module',
       'plugins/reference/sdk-reference.mjs':
         'the kit SDK reference `plugin-api-doc` writes beside the plugin API page: each public export’s signature, docblock and members, one page per subpath',
       'plugins/reference/sdk-reference.d.mts': 'with its module',
