@@ -58,6 +58,7 @@ The commands in `bin/` are run by path, never imported:
 | `bin/guard.mjs` | the hooks in `.claude/settings.json` |
 | `bin/kit-app-typecheck.mjs` | the gate's typecheck step |
 | `bin/map.mjs` | `pnpm map` |
+| `bin/map-hook.mjs` | the hooks in `.claude/settings.json`, while a build is open |
 | `bin/migrate.ts` | `db:migrate`, `db:migrate:ci` |
 | `bin/plugin-api-doc.mjs` | a person, after a change to the plugin surface or a kit-sdk export (it writes `docs/kit-sdk/` and `docs/kit-testkit/` too) |
 | `bin/plugin-builds.mjs` | `pnpm build` |
@@ -157,10 +158,13 @@ At the end of a turn it lists changed package files and design-lint findings. An
 the person's words in `request.md`, a report per ticket. The phases and their checks are in the header of
 `src/map/map-lib.mjs`; the briefs are `src/map/map-briefs.mjs`.
 
-- **Only the command writes `state.json`**: whole, through a temporary file and a rename, under `state.lock`
+- **Only the command writes `state.json`** (and the hook its owner): whole, through a temporary file and a rename, under `state.lock`
   (one older than a minute is broken). Never hold the lock across a long command: run it, then lock and re-read
 - `next` alone moves the phase, and only when the current phase's check passes
 - Finishing or `stop` moves the folder to `.rocketflare/builds/<date>-<slug>/`; nothing closes a build by itself
+- **The hooks (`bin/map-hook.mjs`) run on every turn**: each exits before Node starts when no build is open. The
+  session that last ran `pnpm map start` or `next` owns the build; Stop holds the owner's turn only when the build
+  is `--unattended`, and gives an interactive one a status line
 
 ### Provisioning code
 

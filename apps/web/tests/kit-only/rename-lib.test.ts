@@ -882,6 +882,7 @@ describe('rf-security after a rename', () => {
     const ignore = renamed('.gitignore')
     expect(ignore).toContain('.rocketflare/build/')
     expect(ignore).toContain('.rocketflare/builds/')
+    expect(renamed('.claude/settings.json')).toContain('.rocketflare/build/state.json')
   })
 
   it('keeps one sandbox image name across the runner, the sandbox script and compose', () => {

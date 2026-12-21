@@ -1230,6 +1230,9 @@ export const LAYOUT = Object.freeze({
       'map/map-lib.d.mts': 'with its module',
       'map/map-briefs.mjs': 'the brief `pnpm map next` prints for each ticket kind, and the model that runs it',
       'map/map-briefs.d.mts': 'with its module',
+      'map/map-hooks.mjs':
+        'what the build map’s Claude Code hooks decide: the owner, the status at Stop, the block for an unattended build',
+      'map/map-hooks.d.mts': 'with its module',
       'plugins/reference/sdk-reference.mjs':
         'the kit SDK reference `plugin-api-doc` writes beside the plugin API page: each public export’s signature, docblock and members, one page per subpath',
       'plugins/reference/sdk-reference.d.mts': 'with its module',
