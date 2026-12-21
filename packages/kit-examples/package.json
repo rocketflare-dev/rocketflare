@@ -46,7 +46,6 @@
   "devDependencies": {
     "@heroicons/react": "^2.2.0",
     "@rocketflare/kit-testkit": "workspace:*",
-    "@rocketflare/kit-ui": "workspace:*",
     "@tanstack/react-query": "^5.105.1",
     "@testing-library/react": "^16.3.3",
     "@types/react": "^19.3.0",

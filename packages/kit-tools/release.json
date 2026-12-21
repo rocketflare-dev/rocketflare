@@ -1044,7 +1044,7 @@
     "kit-examples": {
       "name": "@rocketflare/kit-examples",
       "version": "1.13.0",
-      "digest": "41a9ff440228d04bad14dc537183d560daee36f24cd95673311f42e54c488a70",
+      "digest": "7156653faffe282c7364189cc1fd27ea8fd2c1f2c677f0d95a812b80259ed125",
       "dependencies": {
         "@heroicons/react": "2.2.0",
         "@tanstack/react-query": "5.105.1",
@@ -1062,7 +1062,7 @@
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "README.md": "62bac78f66a938915584a702568eda3c3777e4461de2742363cb64925da5f75e",
-        "package.json": "c74f1b38e07c016e1c559f295a8ba3df8544bba6a496b62b002212f21d928829",
+        "package.json": "34081dd491f4fef68b002471013981b12b541c1c5c2cdb1b451ef1bba017f311",
         "src/example-hr/shared/index.ts": "035962b2e1f37227f52e72f678f1ebaedcf4da976af1a1fa29b5c98547c0b137",
         "src/example-hr/web/db/schema.ts": "7fd5af3515b624b9e18b049702021d7e143bc4368b0162e96f2c23d62ea5a279",
         "src/example-hr/web/index.ts": "d9debb85a1bae792b3d16a039f93c5c0a3c5a8c7d3b0156e558208bfdf3ea845",
@@ -1119,7 +1119,7 @@
         "tests/example-sales/api/lead-pipeline.test.ts": "de94e62779d21a218520436691c231b102c6c65089f84d5129ad7f2d4f58082f",
         "tests/example-sales/api/prompt-visibility.test.ts": "4b02e74b8681502a45de90b550b03ab15f80f6e2b057cfff8eb80ccce3373406",
         "tests/example-sales/config/chat-cards.test.ts": "97aa58014b50e52ce19c48a7d491cd909b6e9bd9fe26e69569a61fa5ee8d7ac6",
-        "tests/example-sales/ui/chat-card.test.tsx": "7f471b0db418fb949c56c7cda2bae0a6d11a027cadf4cdd6d52c34236b23f78c",
+        "tests/example-sales/ui/chat-card.test.tsx": "bf6243352ee70df9b733f223e57fe7c4721e90f290fc1d7c58e1377650655df2",
         "tests/example-sales/ui/lead-page.test.tsx": "54dfd169e98266fdfad8e62a00bbbf26bd8e52117c0a5d985557c4ed5feb766a",
         "tests/example-sales/ui/lead-query-keys.test.tsx": "c02b6d2009082d0ca84f5703302bd7b47718be5cce18d2e6af80fbf33866c27a",
         "tests/example-sales/ui/leads-board.test.tsx": "babeb1c5c5fb9862877458b3d0cfaa3b4280c1b995179d4ceef20987dbc3caca",
