@@ -7,7 +7,7 @@
  */
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { verifyTree } from '../../../../packages/kit-tools/src/upgrade/verify-lib.mjs'
 import { statePathOf } from '../../../../scripts/replant/state.mjs'
 import {
@@ -23,10 +23,14 @@ import {
 let world: ReturnType<typeof replantWorld>
 let pnpmBin = ''
 beforeAll(() => {
+  // A package this checkout's `pnpm test --kit` may name and the release has not: the commands run
+  // in the replant worktree must not inherit it.
+  vi.stubEnv('TEST_KIT_PACKAGES', 'kit-not-in-old-releases')
   world = replantWorld()
   pnpmBin = fakePnpm()
 })
 afterAll(() => {
+  vi.unstubAllEnvs()
   world?.cleanup()
   if (pnpmBin) rmSync(pnpmBin, { recursive: true, force: true })
 })

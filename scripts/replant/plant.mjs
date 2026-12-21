@@ -43,6 +43,7 @@ import { containedPath } from '../../packages/kit-tools/src/repository/repo-path
 import { biomeFormatter } from '../../packages/kit-tools/src/upgrade/upgrade-plan.mjs'
 import { verifyTree } from '../../packages/kit-tools/src/upgrade/verify-lib.mjs'
 import { compareVersions } from '../lib/replant.mjs'
+import { otherTreeEnv } from '../lib/scratch-checkout.mjs'
 import { COPY_OPTIONS, copyOptions, examplesToRemove, printResults, runChecks } from './check.mjs'
 import {
   branchFor,
@@ -186,6 +187,7 @@ function run(wt, command, args, { log, show = false, io }) {
   const r = spawnSync(command === 'node' ? process.execPath : command, args, {
     cwd: wt,
     encoding: 'utf8',
+    env: otherTreeEnv(),
     stdio: show ? 'inherit' : ['ignore', 'pipe', 'pipe'],
     maxBuffer: 256 * 1024 * 1024,
   })

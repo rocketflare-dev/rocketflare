@@ -45,6 +45,7 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { otherTreeEnv } from '../lib/scratch-checkout.mjs'
 import { dependencyOf, holdsSpecifier, importRefs } from './auto-close.mjs'
 import { isLintTool } from './carry-config.mjs'
 import {
@@ -136,7 +137,7 @@ function run(wt, command, args, env = {}) {
     cwd: wt,
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
-    env: { ...process.env, FORCE_COLOR: '0', ...env },
+    env: { ...otherTreeEnv(), FORCE_COLOR: '0', ...env },
   })
   return { ok: r.status === 0, out: `${r.stdout ?? ''}${r.stderr ?? ''}`.trim() }
 }

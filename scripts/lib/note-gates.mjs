@@ -20,6 +20,7 @@ import {
 import path from 'node:path'
 import { biomeFormatter, planUpgrade } from '../../packages/kit-tools/src/upgrade/upgrade-plan.mjs'
 import { mergeNotes } from '../release.mjs'
+import { otherTreeEnv } from './scratch-checkout.mjs'
 
 export const KIT_ROOT = path.resolve(import.meta.dirname, '..', '..')
 export const UNRELEASED = 'docs/upgrades/unreleased'
@@ -97,7 +98,7 @@ export function renamedApp(base, dir, { slug = 'demo-desk', name = 'Demo Desk' }
   const r = spawnSync(
     process.execPath,
     ['packages/kit-tools/bin/rename.mjs', '--skip-install', slug, name],
-    { cwd: dir, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }
+    { cwd: dir, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: otherTreeEnv() }
   )
   if (r.status !== 0) throw new Error(`rename failed:\n${r.stdout}\n${r.stderr}`)
   // The lock a real app has from its install (`--skip-install` leaves it to `--lock`); a release
@@ -105,6 +106,7 @@ export function renamedApp(base, dir, { slug = 'demo-desk', name = 'Demo Desk' }
   spawnSync(process.execPath, ['packages/kit-tools/bin/rename.mjs', '--lock'], {
     cwd: dir,
     encoding: 'utf8',
+    env: otherTreeEnv(),
   })
   commitAll(dir, 'renamed')
   return dir
