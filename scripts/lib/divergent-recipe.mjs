@@ -264,6 +264,23 @@ export async function seed(ctx: SeedCtx): Promise<void> {
 }
 `
 
+/** `domains-own-order`'s second domain: the least a domain can be, a shared half and a server half. */
+const ALERTS_SHARED = `/** \`alerts\`: a second domain of the app's own, shared half. */
+
+import type { SharedDomain } from '@rocketflare/kit-contracts/plugins/types'
+
+export const alertsShared = {
+  id: 'alerts',
+  label: 'Alerts',
+} as const satisfies SharedDomain
+`
+const ALERTS_SERVER = `/** \`alerts\`: a second domain of the app's own, server half. */
+
+import { defineDomain } from '@rocketflare/kit-sdk/domain'
+import { alertsShared } from '@rocketflare/shared/alerts/index'
+
+export const alerts = defineDomain({ id: 'alerts', shared: alertsShared })
+`
 const DOMAIN_SERVER = `/** \`dispatch\`: the app's own domain, server half. */
 
 import { requireFeature } from '@rocketflare/kit-sdk/auth'
@@ -650,6 +667,33 @@ export const DIVERGENCES = [
         `${schema.trimEnd()}\nexport * from './dispatch/db/schema'\n`
       )
       ctx.state.schemaChanged = true
+    },
+  },
+  {
+    id: 'domains-own-order',
+    reason:
+      'A second domain of the app’s own (`alerts`), listed after `dispatch`: the order of `APP_DOMAINS` is written by hand, while Biome sorts the imports a check reads.',
+    source: 'app (CONCEPTS §20: APP_DOMAINS is written by hand)',
+    needs: ['own-domain'],
+    apply: (_root, ctx) => {
+      ctx.write('packages/shared/src/alerts/index.ts', ALERTS_SHARED)
+      ctx.write('apps/web/src/alerts/index.ts', ALERTS_SERVER)
+      ctx.edit(
+        'packages/shared/src/app.ts',
+        [
+          'export const SHARED_DOMAINS = [dispatchShared]',
+          'export const SHARED_DOMAINS = [dispatchShared, alertsShared]',
+        ],
+        [
+          /\nexport const SHARED_DOMAINS/,
+          m => `\nimport { alertsShared } from './alerts/index'\n${m}`,
+        ]
+      )
+      ctx.edit(
+        'apps/web/src/app.ts',
+        ['export const APP_DOMAINS = [dispatch]', 'export const APP_DOMAINS = [dispatch, alerts]'],
+        [/\nexport const APP_DOMAINS/, m => `\nimport { alerts } from './alerts'\n${m}`]
+      )
     },
   },
   {
