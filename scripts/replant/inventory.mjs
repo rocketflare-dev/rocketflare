@@ -54,6 +54,7 @@ import {
   tierOf,
 } from './classify.mjs'
 import { isEntry, upgradeInFlight } from './common.mjs'
+import { exampleHomes, examplesToAdd, treeSurfaces } from './example-homes.mjs'
 import {
   blobDiffCounts,
   commitOf,
@@ -329,6 +330,14 @@ export function pluginPackageHome(p, files) {
  * pin, not only the ones a copy edited. The inventory and the replant's path map
  * (`./maps.mjs`) both read homes through this, so the two never disagree. `changes: false` skips
  * the kit's line counts (`kitChange` null), which the path map does not need.
+ *
+ * A file of an example the replant adds (`examples`: those ids, every `copyFrom` example of the
+ * target when null) has its home where `pnpm examples add` writes it in the app
+ * (`./example-homes.mjs`), not in `packages/kit-examples`: `source: 'example'`, a scaffold file,
+ * `example: { id, from }` naming the package file it is copied from. Its `kitChange` is the pin's
+ * file against that package file as the add writes it (specifiers rewritten for the app, in the
+ * kit's names, before Biome); the item's proposal merges onto the added copy in the worktree
+ * (`scaffoldProposal`), so a small drift in the count changes nothing it writes.
  */
 export function createHomes({
   kitDir,
@@ -339,8 +348,10 @@ export function createHomes({
   layout,
   isKitOnly,
   changes = true,
+  examples = null,
 }) {
   const moves = renameMap(kitDir, pin, target)
+  const added = exampleHomes({ kitDir, kitTarget, ids: examples })
   const predict = layout ?? (() => null)
   const kitOnly = isKitOnly ?? (() => false)
   const exportsOf = packageExports(kitDir, kitTarget)
@@ -356,11 +367,28 @@ export function createHomes({
   const disagreements = []
   for (const old of kitPin.keys()) {
     if (kitOnly(old)) continue
+    if (added.homeOf(old, gitHome(old).to)) continue
     const home = resolveHome(gitHome(old), predict(old), p => kitTarget.has(p))
     if (home.disagreement) disagreements.push({ path: old, ...home.disagreement })
   }
+  const exampleHomeOf = (old, git, ex) => ({
+    path: ex.path,
+    ...homeKindOf(ex.path),
+    source: 'example',
+    example: { id: ex.example, from: ex.from },
+    status: git.status,
+    score: git.score ?? null,
+    kitChange: changes
+      ? textChange(
+          readBlobs(kitDir, [kitPin.get(old).oid]).get(kitPin.get(old).oid),
+          added.appText(ex.from)
+        )
+      : null,
+  })
   const homeOf = old => {
     const git = gitHome(old)
+    const ex = added.homeOf(old, git.to)
+    if (ex) return exampleHomeOf(old, git, ex)
     const home = resolveHome(git, predict(old), p => kitTarget.has(p))
     const kind = homeKindOf(home.path)
     const module = kind.kind === 'sealed' ? kind.module : null
@@ -391,6 +419,12 @@ export function createHomes({
 
 /** The text of a blob, or null for a binary (by the pin's rule) or a missing one. */
 const textOf = (buf, isBinary) => (buf === undefined || isBinary(buf) ? null : buf.toString('utf8'))
+
+/** The line counts from blob `buf` to text `text` (null: binary or missing). */
+function textChange(buf, text) {
+  if (!buf || buf.includes(0) || text === null) return { added: 0, removed: 0, binary: true }
+  return { ...diffCounts(createFilePatch('file', buf.toString('utf8'), text)), binary: false }
+}
 
 /** Added and removed lines of a unified diff. */
 function diffCounts(patch) {
@@ -609,6 +643,12 @@ export async function takeInventory(options) {
 
     // ---- the kit's own move from the pin to 1.0, and the layout's prediction beside it
     const testHomes = options.testHomes ?? new Map()
+    // The examples the plant adds (its examples phase): their files' homes are the app's.
+    const examplesAdded = examplesToAdd(
+      treeSurfaces(kitDir, kitTarget),
+      prov.manifest.surfaces,
+      p => copyTree.has(p)
+    )
     const { homeOf, disagreements } = createHomes({
       kitDir,
       pin: pin.commit,
@@ -617,6 +657,7 @@ export async function takeInventory(options) {
       kitTarget,
       layout: options.layout,
       isKitOnly,
+      examples: examplesAdded,
     })
 
     // ---- the plugins the copy records
@@ -848,6 +889,7 @@ export async function takeInventory(options) {
         },
         target: { ref: to, commit: target },
       },
+      examplesAdded,
       replant: replantGate(pin.version),
       plugins: pluginSummary(plugins, files),
       surfacesRemoved: removedSurfaces,

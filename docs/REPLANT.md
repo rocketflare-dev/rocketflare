@@ -30,7 +30,9 @@ mechanical carry, or an edit to kit code. Only the edits (and the changed kit te
 are worked by hand, one item each. A kit file whose changed lines are all comments counts as
 identical; an own file at a path an earlier kit release had (left by an old upgrade) is still
 carried, but counted apart and offered for dropping; each file the app edited or added in a
-published plugin is an item too, re-made on that plugin's package.
+published plugin is an item too, re-made on that plugin's package. An edit to a kit example the
+app kept (HR, sales, the example agents) is re-made on the app's own copy of it, which the plant
+adds (`pnpm examples add`), never in `packages/kit-examples`.
 
 | The app edited | Items | What to expect |
 | --- | --- | --- |

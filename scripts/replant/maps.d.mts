@@ -10,7 +10,9 @@ export const GONE_MODULES: Readonly<Record<string, string>>
 export interface PathRecord {
   homes: string[]
   kind: 'sealed' | 'scaffold' | 'gone' | 'kit-only' | string
-  source: 'git' | 'layout' | null
+  source: 'git' | 'layout' | 'example' | null
+  /** A kit example's file: the package file `pnpm examples add` copies to its home. */
+  example?: { id: string; from: string }
   split?: string[]
   tier: 'public' | 'kit-internal' | 'private' | 'scaffold' | null
   spec: string | null

@@ -80,7 +80,9 @@ git add -A && git commit -m "Rename to <slug>"
 [adapting.md](adapting.md) §2 to §6 is what a renamed app may want next: the ids of the examples, removing chat or the
 knowledge base, one organisation only, another embedding dimension.
 
-Say that the kit's examples leave with `pnpm examples remove --all` when they are not wanted. Run it only when
-asked: the plan first, then `--apply`, then the steps it prints.
+Say that the example domains are not in the app: they are read in `packages/kit-examples`, and
+`pnpm examples add <id>` copies one in. `pnpm examples` lists what else the copy still carries, and
+`pnpm examples remove --all` takes that out. Run either only when asked: the plan first, then `--apply`, then the
+steps it prints.
 
 End with `AskUserQuestion`: run it (`/rf-setup`), deploy it (`/rf-provision`, which they type), or stop here.

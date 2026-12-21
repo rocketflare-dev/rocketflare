@@ -324,6 +324,11 @@ async function render(state, wt, item, ctx) {
       L.push(
         `  1.x home: ${home.path} (${home.kind}${home.package ? `, ${home.package} ${home.module} ${home.tier}` : ''})${kc ? `; the kit changed it +${kc.added}/-${kc.removed} between the pin and 1.x` : ''}`
       )
+      if (home.example) {
+        L.push(
+          `  an example the app keeps: the examples phase added this file from ${home.example.from} as the app's own; re-make the edit on that copy`
+        )
+      }
     } else L.push('  1.x home: none (1.x retired this file)')
     if (s.recorded) {
       L.push(
