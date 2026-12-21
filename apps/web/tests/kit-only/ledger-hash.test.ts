@@ -638,7 +638,7 @@ describe('the entries of each package', () => {
 
   it('the kit’s own lists: every listed module once, in one tier, keyed by a future subpath', () => {
     const got = packageEntries(REPO_ROOT)
-    expect(got.size).toBe(12)
+    expect(got.size).toBe(13)
     for (const [pkg, list] of got) {
       expect(new Set(list.map(e => e.subpath)).size, pkg).toBe(list.length)
       for (const e of list) {

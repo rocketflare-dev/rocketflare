@@ -1,0 +1,44 @@
+{
+  "name": "@rocketflare/kit-examples",
+  "version": "1.13.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./example-hr/shared": "./src/example-hr/shared/index.ts",
+    "./example-hr/web": "./src/example-hr/web/index.ts",
+    "./example-hr/web/db/schema": "./src/example-hr/web/db/schema.ts",
+    "./example-hr/web/public": "./src/example-hr/web/public.ts",
+    "./example-hr/web/server/tools": "./src/example-hr/web/server/tools.ts",
+    "./example-hr/web/ui": "./src/example-hr/web/ui/index.ts",
+    "./example-hr/web/ui/query-keys": "./src/example-hr/web/ui/query-keys.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@rocketflare/kit-contracts": "workspace:*",
+    "@rocketflare/kit-core": "workspace:*",
+    "@rocketflare/kit-sdk": "workspace:*"
+  },
+  "peerDependencies": {
+    "@heroicons/react": "^2.2.0",
+    "@tanstack/react-query": "^5.105.1",
+    "drizzle-orm": "^0.45.4",
+    "react": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@heroicons/react": "^2.2.0",
+    "@rocketflare/kit-testkit": "workspace:*",
+    "@tanstack/react-query": "^5.105.1",
+    "@testing-library/react": "^16.3.3",
+    "@types/react": "^19.3.0",
+    "drizzle-orm": "^0.45.4",
+    "react": "^19.3.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.5",
+    "zod": "^4.6.7"
+  }
+}

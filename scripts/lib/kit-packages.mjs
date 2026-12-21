@@ -480,6 +480,13 @@ export const KIT_PACKAGES = Object.freeze([
     ],
   },
   {
+    // The kit's worked examples, each laid out as the app domain it is copied into (`pnpm
+    // examples add`). Born a package, so nothing outside its folder is its; only the fixture app
+    // wires it, never an app.
+    id: 'kit-examples',
+    files: [],
+  },
+  {
     id: 'kit-testkit',
     files: [
       'apps/web/tests/kit/**',
@@ -507,6 +514,13 @@ export const KIT_PACKAGES = Object.freeze([
     files: ['apps/evals/kit/**'],
   },
 ])
+
+/**
+ * The kit packages whose source is an app's own code once copied (`pnpm examples add`): an app
+ * domain's server, UI and contracts, written against the app's types (`Database`) as a domain is.
+ * The package rules about the narrowest view a package function takes do not apply to them.
+ */
+export const APP_CODE_PACKAGES = Object.freeze(['kit-examples'])
 
 /**
  * Where a plugin's seeded host files live (`hostFiles`, imported as `@/host/<id>/…`;
@@ -1416,6 +1430,22 @@ const TESTKIT_ENTRIES = Object.freeze([
   'setup/setup',
 ])
 
+/**
+ * kit-examples' modules the test kit's fixture app wires (each example's server, UI and shared
+ * halves and its tables), and the ones its own tests reach by name across an example's roots
+ * (`EXAMPLE_SPECIFIER_TABLE`, kit-tools' `plugins/examples-copy.mjs`). Public as kit
+ * packages go, but no app imports them: an app takes an example by copying it.
+ */
+const EXAMPLES_ENTRIES = Object.freeze([
+  'example-hr/shared',
+  'example-hr/web',
+  'example-hr/web/db/schema',
+  'example-hr/web/public',
+  'example-hr/web/server/tools',
+  'example-hr/web/ui',
+  'example-hr/web/ui/query-keys',
+])
+
 /** kit-evals' public modules: what the app's eval suites import. */
 const EVALS_ENTRIES = Object.freeze(['.', 'conflict-chat', 'facts'])
 
@@ -1434,6 +1464,7 @@ export const PACKAGE_ENTRIES = Object.freeze({
   'kit-sdk': SDK_ENTRIES,
   'kit-cli': CLI_ENTRIES,
   'kit-tools': TOOLS_ENTRIES,
+  'kit-examples': EXAMPLES_ENTRIES,
   'kit-testkit': TESTKIT_ENTRIES,
   'kit-evals': EVALS_ENTRIES,
 })
@@ -1744,6 +1775,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'setup/internal/rename-lib',
     'upgrade/internal/upgrade-lib',
   ]),
+  'kit-examples': Object.freeze([]),
   'kit-testkit': Object.freeze([
     // The helpers the kit's own tests use and an app's do not: kit-internal, so a package's tests may import them and an app's may not.
     'internal/agent-directory',

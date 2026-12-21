@@ -49,6 +49,7 @@ import path from 'node:path'
 import { mergeKitLists, readKitLists } from '../../repository/internal/kit-lists.mjs'
 import { formatJson } from '../../repository/json-format.mjs'
 import { listPackages, sourceRoots } from '../../repository/source-roots.mjs'
+import { EXAMPLES_DIR } from '../examples-copy.mjs'
 import { assemblyFiles, classify, hasAssembly, isTestFile, mountClaims } from '../plugin-sort.mjs'
 import {
   isDeclaredEntry,
@@ -655,10 +656,12 @@ export function dependencyCycles(domains) {
 
 /**
  * The kit's own tables: every `pgTable('<name>', …)` in a kit package's source, tests left out.
- * `{ name, exportName, file, line }`, as `tableDefinitions`.
+ * `{ name, exportName, file, line }`, as `tableDefinitions`. Not kit-examples': no app's schema
+ * holds them, and an example an app copied defines them again as its own domain's.
  */
 export function kitTableDefinitions(repoRoot) {
   const files = listPackages(repoRoot, { kinds: ['kit'] })
+    .filter(p => p.dir !== EXAMPLES_DIR)
     .flatMap(p => sourceFilesUnder(repoRoot, `${p.dir}/src`))
     .filter(f => /\.tsx?$/.test(f) && !isTestFile(f))
   return tableDefinitions(repoRoot, files)

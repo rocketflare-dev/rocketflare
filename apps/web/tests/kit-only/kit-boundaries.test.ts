@@ -2,7 +2,7 @@
  * The boundary lint over THIS checkout (`pnpm kit:boundaries`): every file in scope is placed exactly once, the import graph and the binding
  * reads, the imports between kit-ai's contexts and the imports past each package's entries each
  * match their committed baseline in both directions (no new crossing, no fixed one left
- * recorded); the entry lists cover the twelve packages, each module once, each naming one file;
+ * recorded); the entry lists cover the thirteen packages, each module once, each naming one file;
  * the future subpaths are one per file; the plugin entries agree with the plugin surface
  * (`./surface.mjs`); the published plugin UI entries re-export only kit-ui's public modules; and
  * the map's own lists name files that exist. The checker's behaviour on fixtures is
@@ -178,8 +178,8 @@ describe('the entry lists', () => {
   const ids = KIT_PACKAGES.map(p => p.id)
   const groupOf = (file: string) => result.files.find(f => f.file === file)?.group
 
-  it('cover every one of the twelve packages, both of them', () => {
-    expect(ids).toHaveLength(12)
+  it('cover every one of the thirteen packages, both of them', () => {
+    expect(ids).toHaveLength(13)
     expect(Object.keys(PACKAGE_ENTRIES).sort()).toEqual([...ids].sort())
     expect(Object.keys(INTERNAL_ENTRIES).sort()).toEqual([...ids].sort())
     expect(PACKAGE_ENTRIES['kit-ui']).toBe(KIT_UI_ENTRIES)

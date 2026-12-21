@@ -19,6 +19,7 @@ import {
   fixtureTestDirs,
   KIT_TESTS_ENV,
   kitTestsCommand,
+  packageKindDirs,
   packageTestDirs,
   platformOf,
   sealedOverride,
@@ -386,6 +387,41 @@ describe('the folders the projects collect', () => {
     ])
     expect(packageTestDirs(root, 'cli', asked)).toEqual([])
     expect(packageTestDirs(root, 'api', testTiers(root, { env: {}, manifest: APP }))).toEqual([])
+  })
+})
+
+describe('a nested package (kit-examples): its tests one folder per example, then kind', () => {
+  beforeEach(() => {
+    write('packages/kit-examples/tests/example-b/api/b.test.ts', '')
+    write('packages/kit-examples/tests/example-a/api/a.test.ts', '')
+    write('packages/kit-examples/tests/example-a/ui/a.test.tsx', '')
+  })
+
+  it('collects each example’s folder of the kind, over the fixture app', () => {
+    expect(packageKindDirs(root, 'kit-examples', 'api')).toEqual([
+      'tests/example-a/api',
+      'tests/example-b/api',
+    ])
+    expect(packageKindDirs(root, 'kit-examples', 'cli')).toEqual([])
+    expect(packageKindDirs(root, 'kit-mcp', 'api')).toEqual(['tests/api'])
+    const tiers = testTiers(root, { env: {}, manifest: KIT })
+    expect(fixtureTestDirs(root, 'api', tiers)).toEqual([
+      path.join(root, 'packages/kit-examples/tests/example-a/api'),
+      path.join(root, 'packages/kit-examples/tests/example-b/api'),
+      path.join(root, 'packages/kit-mcp/tests/api'),
+    ])
+  })
+
+  it('names its tests in the fixture program by a glob of their own', () => {
+    const program = TYPECHECK_PROGRAMS.find(p => p.config === 'apps/web/tsconfig.kit-app.json')
+    if (!program) throw new Error('no fixture program')
+    const kit = testTiers(root, { env: {}, manifest: KIT })
+    expect(typecheckIncludes(root, program, kit)).toEqual([
+      '../../packages/kit-mcp/tests/api/**/*',
+      '../../packages/kit-*/tests/cli/**/*',
+      '../../packages/kit-examples/tests/*/api/**/*',
+      '../../packages/kit-examples/tests/*/ui/**/*',
+    ])
   })
 })
 

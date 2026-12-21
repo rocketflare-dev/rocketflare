@@ -7,6 +7,7 @@ paths:
   - apps/web/src/app-schema.ts
   - packages/shared/src/app.ts
   - apps/cli/src/app.ts
+  - packages/kit-examples/src/**
 ---
 
 # App domains

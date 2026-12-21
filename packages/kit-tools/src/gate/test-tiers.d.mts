@@ -6,6 +6,8 @@ type Env = Record<string, string | undefined>
 
 /** The kit packages whose tests run over the test kit's fixture app, never the checkout's. */
 export const FIXTURE_APP_PACKAGES: readonly string[]
+export const NESTED_TEST_PACKAGES: readonly string[]
+export function packageKindDirs(root: string, id: string, kind: string): string[]
 /** Whether `id`'s tests run over the fixture app. */
 export function runsOverFixtureApp(id: string): boolean
 /** The variable that adds kit packages' tests to one run: a comma list of ids, or `all`. */
