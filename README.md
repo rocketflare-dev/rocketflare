@@ -56,6 +56,7 @@ Then:
 | To | Run in Claude Code | Or read |
 |---|---|---|
 | rename it to your app | `/rf-adapt <slug> "Your App"` | [`.claude/skills/rf-adapt/adapting.md`](.claude/skills/rf-adapt/adapting.md) |
+| build a stage or a feature | `/rf-build` | [`.claude/skills/rf-build/SKILL.md`](.claude/skills/rf-build/SKILL.md) |
 | plan a feature | `/rf-how-do-i` | [`.claude/skills/rf-how-do-i/slice.md`](.claude/skills/rf-how-do-i/slice.md) |
 | add a capability someone already built | `/rf-plugin` | [rocketflare.dev/plugins](https://rocketflare.dev/plugins) |
 | deploy it (creates paid resources) | `/rf-provision` | [`docs/DEPLOY.md`](docs/DEPLOY.md) |

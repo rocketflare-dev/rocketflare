@@ -20,6 +20,11 @@ Five steps, in this order, for someone who may never have used a terminal: detac
 - Say in one sentence what each step does to their machine, then run it and show every `✔` and `✖` line.
 - Ask with `AskUserQuestion`, one question at a time.
 
+**An order to build, not a conversation?** (`claude -p`, or the person says they are away or only to be
+asked when needed.) This skill's steps do not apply: run `pnpm map start --app --unattended "<what done
+looks like>"` with the order on stdin, and follow `pnpm map next`. It puts the setup and rename first, and
+the order is the design.
+
 **First**, in at most five lines: the five steps; that the design conversation is most of the time; that they
 can stop after any step and run `/rf-start` again to pick up.
 
@@ -73,5 +78,5 @@ Say in at most six lines: the folder, the app's name, the design (`docs/design/h
 repository and its Stage 1 issue if there is one, and that `pnpm dev` starts it.
 
 Then the one instruction that matters: **quit Claude and start it again inside the folder**, because the
-hooks and settings load only there. In that session, "build Stage 1 of docs/design" starts the work, and
-`/rf-how-do-i` plans each slice. End here.
+hooks and settings load only there. In that session, `/rf-build Stage 1` starts the work: the stage's "Done
+when" becomes its rules and the design's decisions are already made. End here.

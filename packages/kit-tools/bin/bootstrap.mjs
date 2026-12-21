@@ -37,6 +37,12 @@ import os from 'node:os'
 import path from 'node:path'
 import { createInterface } from 'node:readline'
 import {
+  checkoutDatabaseName,
+  checkoutPath,
+  envTestDatabaseName,
+  envTestDatabaseUrl,
+} from '../src/gate/test-db.mjs'
+import {
   devVarsSecretNotes,
   readAppSecrets,
   withDeclaredSecretLines,
@@ -47,7 +53,9 @@ import {
   aiBlockState,
   BootstrapUsageError,
   bootstrapStepPlan,
+  checkoutTag,
   databaseUrlPort,
+  describeCheckout,
   describeTracing,
   extractSeedKey,
   fillDevVars,
@@ -398,6 +406,9 @@ function stepSecrets({ write, dbUrl = null, driver = null }) {
     notes,
   }
 }
+
+/** A file's text, or '' when it is not there. */
+const readIfExists = file => (existsSync(file) ? readFileSync(file, 'utf8') : '')
 
 const dbCheck = () => pnpm(['web', 'db:check'])
 const dbVerifyLine = output =>
@@ -872,6 +883,22 @@ async function check() {
       : 'not logged in'
     return { verify: `${identity}; [ai] ${state}`, notes: deployNotes }
   })
+  // Informational: what this checkout runs on, so nobody reads the compose files for it.
+  {
+    const devUrl =
+      plan.database === 'external' ? undefined : readDevVars(readIfExists(DEV_VARS)).DATABASE_URL
+    const envTest = readIfExists(path.join(WEB_DIR, '.env.test'))
+    const testBase = envTestDatabaseName(envTest)
+    say(
+      `${dim('·')} ${'checkout'.padEnd(15)} ${describeCheckout({
+        devPort: devPort().port,
+        devDatabaseUrl: devUrl,
+        devProject: devUrl ? `rocketflare-dev-${checkoutTag(WEB_DIR)}` : undefined,
+        testDatabaseUrl: envTestDatabaseUrl(envTest),
+        testDatabase: testBase ? checkoutDatabaseName(testBase, checkoutPath(REPO_ROOT)) : null,
+      })}`
+    )
+  }
   // Informational, never a failure (D32): where AI traces go. Secret values are never printed.
   if (existsSync(DEV_VARS)) {
     say(

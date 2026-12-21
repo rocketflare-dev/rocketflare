@@ -329,9 +329,12 @@ function generateMigrations(out) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kit-app-drizzle-'))
   const config = path.join(dir, 'drizzle.config.ts')
   const schema = path.join(ROOT, FIXTURE_DIR, 'web/src/db/schema/index.ts')
+  // `out` relative to drizzle-kit's cwd: given an absolute one, it reads the previous snapshot from
+  // `./<absolute path>`, prints the ENOENT and exits 0, so a changed schema wrote no migration.
+  const relOut = path.relative(path.join(ROOT, WEB), out)
   fs.writeFileSync(
     config,
-    `export default { schema: ${JSON.stringify(schema)}, out: ${JSON.stringify(out)}, dialect: 'postgresql', strict: true }\n`
+    `export default { schema: ${JSON.stringify(schema)}, out: ${JSON.stringify(relOut)}, dialect: 'postgresql', strict: true }\n`
   )
   try {
     execFileSync(

@@ -84,11 +84,13 @@ export type {
 } from '@rocketflare/kit-ai/knowledge/facts/types'
 
 interface IngestCommon {
+  /** The organisation the document belongs to. */
   tenantId: string
   /** `<plugin id>:<kind>` — `m365:mail`. Required: it is what an `externalId` is unique within. */
   source: string
   /** The item's id upstream. Omit only for a one-off document nothing will ever update. */
   externalId?: string
+  /** The document's title, shown in search results and citations. */
   title?: string
   /** Defaults to `tenant`. See the module comment before syncing anybody's private data. */
   visibility?: ResourceVisibility
@@ -113,8 +115,11 @@ interface IngestCommon {
 export interface PluginIngestTextInput extends IngestCommon {
   /** The app user this belongs to (matched from the upstream owner), or null for the organisation. */
   userId: string | null
+  /** The document's title, shown in search results and citations. */
   title: string
+  /** The plain text to chunk, embed and index. */
   text: string
+  /** The type the text came from (`text/markdown`, say), recorded on the document. */
   contentType?: string
 }
 
@@ -169,7 +174,15 @@ function checkDomain(units: PluginUnits, input: IngestCommon): void {
   }
 }
 
-async function checkGroups(ctx: PluginContext, input: IngestCommon): Promise<void> {
+/**
+ * What an ingest reads of its context: a `PluginContext` has it, and so does an agent run (which
+ * reaches this through `ctx.ingestDocument`, bound to its own organisation).
+ */
+type IngestContext = Pick<PluginContext, 'db' | 'config' | 'units' | 'contracts' | 'actor'> & {
+  platform: Pick<PluginPlatform, 'ai' | 'storage' | 'jobs'>
+} & Partial<Omit<PluginContext, 'db' | 'config' | 'units' | 'contracts' | 'actor' | 'platform'>> // a whole PluginContext literal still fits
+
+async function checkGroups(ctx: Pick<PluginContext, 'db'>, input: IngestCommon): Promise<void> {
   const ids = [...new Set(input.groupIds ?? [])]
   if (ids.length === 0) return
   if (input.visibility !== 'groups') {
@@ -192,7 +205,7 @@ async function checkGroups(ctx: PluginContext, input: IngestCommon): Promise<voi
  * embeddings provider → 503 `ai_not_configured`, checked before anything is written.
  */
 export async function ingestDocument(
-  ctx: PluginContext,
+  ctx: IngestContext,
   input: PluginIngestTextInput
 ): Promise<PluginIngestResult> {
   requireKnowledge(ctx.units)

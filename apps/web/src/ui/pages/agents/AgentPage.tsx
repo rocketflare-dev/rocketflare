@@ -1,6 +1,6 @@
 /**
  * `/agents/:agentKey`: one agent — what it does, its last 30 days as four numbers, and its runs
- * (the shared `RunsTable`, fixed to this agent). Run starts it here. An unknown key is a 404-like
+ * (the shared `RunsTable`, fixed to this agent). Run starts it here, as on `/agents`. An unknown key is a 404-like
  * empty state rather than a crash: a bookmark outlives an agent.
  */
 import { CpuChipIcon, PlayIcon } from '@heroicons/react/24/outline'
@@ -13,9 +13,10 @@ import { RunAgentModal } from '@rocketflare/kit-ui/components/agents/RunAgentMod
 import { RunsTable } from '@rocketflare/kit-ui/components/agents/RunsTable'
 import { EmptyState, PageHeader, SkeletonRows } from '@rocketflare/kit-ui/components/shared'
 import { useAgentList, useAgentStats } from '@rocketflare/kit-ui/hooks/useAgents'
+import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { AgentBadges, STATS_DAYS } from './AgentsPage'
+import { AgentBadges, personStarts, STATS_DAYS, StartsOnItsOwn } from './AgentsPage'
 import { formFor } from './forms'
 
 export default function AgentPage() {
@@ -24,6 +25,7 @@ export default function AgentPage() {
   const agents = useAgentList()
   const stats = useAgentStats(STATS_DAYS)
   const [runOpen, setRunOpen] = useState(false)
+  const canRun = usePermissions().can('create', 'AgentRun')
 
   const items = agents.data?.items ?? []
   const agent = items.find(a => a.key === agentKey)
@@ -65,14 +67,18 @@ export default function AgentPage() {
         breadcrumbs={[{ label: 'Agents', to: '/agents' }, { label: agent.title }]}
         description={agent.description}
         actions={
-          <button
-            type="button"
-            className="btn btn-primary btn-sm gap-1"
-            onClick={() => setRunOpen(true)}
-          >
-            <PlayIcon className="w-4 h-4" />
-            Run
-          </button>
+          !personStarts(agent) ? (
+            <StartsOnItsOwn />
+          ) : canRun ? (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm gap-1"
+              onClick={() => setRunOpen(true)}
+            >
+              <PlayIcon className="w-4 h-4" />
+              Run
+            </button>
+          ) : undefined
         }
       />
       <div className="flex items-center gap-2 flex-wrap">

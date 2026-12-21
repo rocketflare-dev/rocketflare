@@ -35,6 +35,7 @@ import {
   useUploadAvatar,
   validateAvatarFile,
 } from '@rocketflare/kit-ui/hooks/useProfile'
+import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import { hardNavigate } from '@rocketflare/kit-ui/navigation/navigation'
 import { useEffect, useRef, useState } from 'react'
 
@@ -350,6 +351,7 @@ function SignInMethods() {
  */
 function ConnectedApps() {
   const shipped = useFeature('mcp')
+  const words = useOrgWords()
   const { data } = useMyMcpConnections(shipped)
   const revoke = useRevokeMcpConnection('own')
   const items = data?.items ?? []
@@ -358,7 +360,7 @@ function ConnectedApps() {
     <SectionPanel
       flush
       title="Connected apps"
-      description="AI clients you connected. Each acts as you, with your permissions, in one organisation."
+      description={`AI clients you connected. Each acts as you, with your permissions, in one ${words.organisation}.`}
     >
       <McpConnectionsTable
         connections={items}

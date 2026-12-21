@@ -14,6 +14,7 @@
  */
 import { LockClosedIcon } from '@heroicons/react/24/outline'
 import type { GroupRef, ResourceVisibility } from '@rocketflare/kit-contracts/org/groups'
+import { useOrgWords } from '../../kit-ui'
 
 export interface AccessPickerProps {
   visibility: ResourceVisibility
@@ -48,6 +49,7 @@ export function AccessPicker({
   idPrefix = 'access',
 }: AccessPickerProps) {
   const selected = new Set(groupIds)
+  const words = useOrgWords()
   const toggle = (id: string) => {
     const next = new Set(selected)
     if (next.has(id)) next.delete(id)
@@ -68,7 +70,7 @@ export function AccessPicker({
           onChange={() => onChange({ visibility: 'tenant', groupIds: [] })}
         />
         <span className="text-sm">
-          Everyone in {tenantName ?? 'this organisation'}
+          Everyone in {tenantName ?? `this ${words.organisation}`}
           <span className="block text-xs text-muted">The default.</span>
         </span>
       </label>

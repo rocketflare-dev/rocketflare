@@ -293,7 +293,8 @@ function StartFirstRun() {
   const navigate = useNavigate()
   const registry = useAgentList()
   const [running, setRunning] = useState<AgentInfo | null>(null)
-  const items = registry.data?.items ?? []
+  // An agent only its own unit's code starts (`startedBy: 'unit'`) is never the one to try.
+  const items = (registry.data?.items ?? []).filter(a => a.startedBy !== 'unit')
   const starter = items.find(a => a.key === STARTER_AGENT) ?? items[0]
   const canRun = can('create', 'AgentRun')
 

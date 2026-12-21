@@ -9,6 +9,8 @@
 import {
   brandAssetUrlSchema,
   loginPanelArtSchema,
+  type OrgWords,
+  orgWords,
   taglineSchema,
 } from '@rocketflare/kit-contracts/branding'
 import { type IdpAppRole, idpAppRoleSchema } from '@rocketflare/kit-contracts/identity/internal/idp'
@@ -53,6 +55,12 @@ export interface CoreConfigDefaults {
   /** `EMAIL_FROM` when the env sets none. */
   readonly EMAIL_FROM: string
   /**
+   * `ORG_WORD` / `ORG_WORDS` when the env sets none: the app's word for an organisation, singular
+   * and plural, lower case (`words` in the app's brand). Absent, "organisation".
+   */
+  readonly ORG_WORD?: string
+  readonly ORG_WORDS?: string
+  /**
    * `PUBLIC_BODY_MAX_BYTES` when the env sets none: the host ceiling on a public mount's or a public
    * site form's body. Absent, 10 MiB (`MAX_PUBLIC_MOUNT_BODY_BYTES`).
    */
@@ -70,6 +78,13 @@ export interface CoreConfigDefaults {
   readonly idpRoles?: Pick<RoleContracts, 'idpRoleSchema'>
 }
 
+/** A word var: blank is `fallback`, as absent is. */
+const wordOr = (fallback: string) =>
+  z.preprocess(
+    value => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.string().trim().min(1).default(fallback)
+  )
+
 const coreShape = (defaults: CoreConfigDefaults) => ({
   // ---- [vars] (non-secret, wrangler.toml) -------------------------------------------------
   APP_ENV: z.enum(['development', 'staging', 'production']).default('development'),
@@ -81,6 +96,17 @@ const coreShape = (defaults: CoreConfigDefaults) => ({
     .regex(APP_SLUG_RE, 'APP_SLUG must be lowercase letters, digits and hyphens (my-app)')
     .default(defaults.APP_SLUG),
   APP_NAME: z.string().min(1).default(defaults.APP_NAME),
+  /**
+   * The app's word for an organisation, lower case, singular and plural: what the server's emails
+   * and person-facing error messages call the tenant (`orgWordsOf`). The app's choice
+   * (`coreConfig({ ORG_WORD, ORG_WORDS })`, from `words` in its brand; a plural it leaves out is the
+   * singular with an `s`), else "organisation". The screens read the bundled brand, so set it
+   * there, not in `[vars]`, or the server and the screens disagree.
+   */
+  ORG_WORD: wordOr(defaults.ORG_WORD?.trim() || 'organisation'),
+  ORG_WORDS: wordOr(
+    defaults.ORG_WORDS?.trim() || `${defaults.ORG_WORD?.trim() || 'organisation'}s`
+  ),
   /** The one line under the name on the type-only sign-in panel; unset → the bundled line. */
   APP_TAGLINE: blankAsUnset(taglineSchema),
   /** What the sign-in panel shows (`rocket` drawing or `type`); unset → the bundled choice. */
@@ -496,6 +522,14 @@ export type AppEnvName = CoreConfig['APP_ENV']
 export type OAuthProviderName = 'google' | 'microsoft' | 'oidc'
 
 // ---- Derived helpers ---------------------------------------------------------------------
+
+/**
+ * The app's word for an organisation, every form (`ORG_WORD`, `ORG_WORDS`): what an email or a
+ * person-facing message calls the tenant. Write a fixed sentence's word through it, or pass the
+ * sentence through `inOrgWords` (`@rocketflare/kit-contracts/branding`).
+ */
+export const orgWordsOf = (cfg: Pick<CoreConfig, 'ORG_WORD' | 'ORG_WORDS'>): OrgWords =>
+  orgWords({ organisation: cfg.ORG_WORD, organisations: cfg.ORG_WORDS })
 
 export const isProduction = (cfg: CoreConfig): boolean => cfg.APP_ENV === 'production'
 export const isDevelopment = (cfg: CoreConfig): boolean => cfg.APP_ENV === 'development'

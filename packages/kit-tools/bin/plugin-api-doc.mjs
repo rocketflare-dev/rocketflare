@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 /**
  * Generate the kit's plugin surface from the declared entries (D31): `packages/kit-tools/plugin-surface.json`,
- * and `docs/plugin-api.md`, the human-readable page beside it.
+ * `docs/plugin-api.md`, the human-readable page beside it, and the kit SDK's reference
+ * (`docs/kit-sdk/<subpath>.md`) and test kit's (`docs/kit-testkit/<subpath>.md`),
+ * `../src/plugins/reference/sdk-reference.mjs`, which the page links to.
  *
- *     node packages/kit-tools/bin/plugin-api-doc.mjs            write both files
- *     node packages/kit-tools/bin/plugin-api-doc.mjs --check    exit 2 if either is out of date, write nothing
+ *     node packages/kit-tools/bin/plugin-api-doc.mjs            write every file
+ *     node packages/kit-tools/bin/plugin-api-doc.mjs --check    exit 2 if any is out of date, write nothing
  *
  * **What it records.** One row per member the kit provides — its entry, its kind and its name —
  * plus the expanded members of the context family and the slot types (`RequestCtx.guard`), the
@@ -14,8 +16,8 @@
  *
  * **No signatures, and no type checker.** The names come from a parser (`oxc-parser`, through
  * `packages/kit-tools/src/repository/module-exports.mjs`), which follows the barrels' re-exports to each declaration's
- * syntax. A moved-symbol suggestion needs only a name; an agent wanting a signature reads the entry
- * barrel itself. `packages/kit-tools/tests/config/plugin-surface.test.ts` proves the parser lists exactly
+ * syntax. A moved-symbol suggestion needs only a name; an agent wanting a kit-sdk signature reads
+ * its reference page. `packages/kit-tools/tests/config/plugin-surface.test.ts` proves the parser lists exactly
  * what the type checker did.
  *
  * **Two files, one surface.** `plugin-surface.json` is the surface, and the only file `readLedger`
@@ -31,7 +33,7 @@
  * Exit codes: 0 ok · 1 error · 2 out of date (`--check`).
  */
 
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
@@ -39,6 +41,12 @@ import {
   renderSurfaceJson,
   SURFACE_JSON,
 } from '../src/plugins/plugin-surface.mjs'
+import {
+  referenceOutputs as packageReferenceOutputs,
+  REFERENCE_PACKAGES,
+  SDK_REFERENCE_DIR,
+  TESTKIT_REFERENCE_DIR,
+} from '../src/plugins/reference/sdk-reference.mjs'
 import { isEntry } from '../src/repository/repo-paths.mjs'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -71,13 +79,26 @@ deprecated in a released ledger before it is removed) are the promise.
 
 - **What to import for a job** — "handle a request", "enqueue a job", "prove tenant isolation" —
   is the index in \`.claude/skills/rf-plugin/reference.md\` ("What you want to do").
-- **A member's signature** is in the entry's own file; each entry below names it.
+- **A member's signature**: for a \`@rocketflare/kit-sdk\` or \`@rocketflare/kit-testkit\` entry, its page under \`${SDK_REFERENCE_DIR}/\` or \`${TESTKIT_REFERENCE_DIR}/\`
+  (linked below: each export's signature and docblock, each interface's members); for any other
+  entry, the entry's own file.
 - **Every member, by entry** is \`packages/kit-tools/plugin-surface.json\`.
 `
 }
 
 function renderEntries(entries) {
-  const rows = entries.map(e => `| \`${e.import}\` | \`${e.file}\` | ${e.role} |`)
+  // An entry of a package with a reference links to its page.
+  const referenced = [
+    ['@rocketflare/kit-sdk/', SDK_REFERENCE_DIR],
+    ['@rocketflare/kit-testkit/', TESTKIT_REFERENCE_DIR],
+  ]
+  const cell = e => {
+    const hit = referenced.find(([prefix]) => e.import.startsWith(prefix))
+    if (!hit) return `\`${e.import}\``
+    const docs = path.posix.relative('docs', hit[1])
+    return `[\`${e.import}\`](${docs}/${e.import.slice(hit[0].length)}.md)`
+  }
+  const rows = entries.map(e => `| ${cell(e)} | \`${e.file}\` | ${e.role} |`)
   return `## The entries
 
 | Import | File | For |
@@ -152,25 +173,59 @@ export function surfaceOutputs(root = REPO_ROOT) {
   }
 }
 
+/** The kit SDK's and test kit's reference pages, as `{ outputs: [[file, text]] }`, each file absolute. */
+export function referenceOutputs(root = REPO_ROOT) {
+  return {
+    outputs: packageReferenceOutputs(root).map(([file, text]) => [path.join(root, file), text]),
+  }
+}
+
+/** Pages under a reference folder that no subpath writes any more (a subpath removed). */
+function orphanPages(outputs, root = REPO_ROOT) {
+  const written = new Set(outputs.map(([file]) => file))
+  const pagesUnder = dir =>
+    existsSync(dir)
+      ? readdirSync(dir, { withFileTypes: true }).flatMap(d =>
+          d.isDirectory()
+            ? pagesUnder(path.join(dir, d.name))
+            : d.name.endsWith('.md')
+              ? [path.join(dir, d.name)]
+              : []
+        )
+      : []
+  return REFERENCE_PACKAGES.flatMap(p => pagesUnder(path.join(root, p.outDir))).filter(
+    file => !written.has(file)
+  )
+}
+
 function main(argv) {
   const check = argv.includes('--check')
-  const { outputs, count } = surfaceOutputs()
+  const surface = surfaceOutputs()
+  const count = surface.count
+  const outputs = [...surface.outputs, ...referenceOutputs().outputs]
   const stale = outputs.filter(
     ([file, text]) => !existsSync(file) || readFileSync(file, 'utf8') !== text
   )
-  const names = stale.map(([file]) => path.relative(REPO_ROOT, file)).join(' and ')
+  const orphans = orphanPages(outputs)
+  const names = [...stale.map(([file]) => file), ...orphans]
+    .map(file => path.relative(REPO_ROOT, file))
+    .join(', ')
 
   if (check) {
-    if (stale.length === 0) {
+    if (stale.length === 0 && orphans.length === 0) {
       console.log(`✔ the plugin surface is up to date (${count} members)`)
       return 0
     }
     console.error(`✖ ${names} out of date — run \`node packages/kit-tools/bin/plugin-api-doc.mjs\``)
     return 2
   }
-  for (const [file, text] of stale) writeFileSync(file, text)
+  for (const [file, text] of stale) {
+    mkdirSync(path.dirname(file), { recursive: true })
+    writeFileSync(file, text)
+  }
+  for (const file of orphans) rmSync(file)
   console.log(
-    stale.length > 0
+    stale.length + orphans.length > 0
       ? `✔ wrote ${names} (${count} members)`
       : `✔ the plugin surface is up to date (${count} members)`
   )

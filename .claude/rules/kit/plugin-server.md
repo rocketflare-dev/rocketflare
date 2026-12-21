@@ -15,7 +15,7 @@ paths:
 # A unit's server slots (a domain's or a plugin's)
 
 A domain (`defineDomain`) and a plugin (`ServerPlugin`) have the same slots and the same rules. Signatures:
-`docs/plugin-api.md`. Examples: `apps/web/src/example-hr/`, and `packages/plugin-example-feature/` with
+`docs/plugin-api.md`. Examples: a domain's file per need in `.claude/rules/kit/domains.md`, and `packages/plugin-example-feature/` with
 `apps/web/src/plugins/example-feature/`. Declaring a domain, and reaching another unit:
 `.claude/rules/kit/domains.md`. A plugin's barrels, boundaries and namespacing: `apps/web/src/plugins/KIT.md`.
 Writing an agent: `.claude/rules/kit/agents.md`.
@@ -115,6 +115,9 @@ Writing an agent: `.claude/rules/kit/agents.md`.
   person's data passes `userId`, `visibility: 'groups'`, `groupIds: []`. `domain: '<id>'` limits it to
   people who may open your unit, admins included. Pass `reviewerUserId`
 - `ingestPlatformDocument` writes what every organisation reads: never tenant data
+- **Records you index declare `knowledgeDescription`**: one sentence saying what they are and which questions
+  they answer. It joins chat's and agents' prompt whenever `search_knowledge` is offered to someone who may
+  open your unit; without it chat does not know your records are there
 - `knowledgeEntityTypes` are `<id>.<name>`, with schemas that render as JSON Schema (`z.iso.date()`,
   never `z.date()`); your own `resolve` filters by tenant
 

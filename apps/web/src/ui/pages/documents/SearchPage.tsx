@@ -157,6 +157,7 @@ export default function SearchPage() {
           <label className="input flex-1 min-w-0">
             <MagnifyingGlassIcon className="w-4 h-4 text-muted" aria-hidden="true" />
             <span className="sr-only">Search query</span>
+            {/* ui-allow hand-built-search: a query submitted with its button, not a filter as you type */}
             <input
               type="search"
               className="grow min-w-0"

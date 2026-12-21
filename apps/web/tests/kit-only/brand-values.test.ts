@@ -20,6 +20,7 @@ describe("the kit's brand values", () => {
       name: 'Rocketflare',
       tagline: "Your team's work, its knowledge and its agents, in one place.",
       devAccountDomain: 'rocketflare.local',
+      words: { organisation: 'organisation', organisations: 'organisations' },
     })
   })
 

@@ -96,6 +96,9 @@ export const GENERATED_FILES = Object.freeze([
   'docs/plugin-api.md',
 ])
 
+/** Folders a command generates whole, like `GENERATED_FILES`: the kit SDK's and test kit's references (`plugin-api-doc`). */
+export const GENERATED_DIRS = Object.freeze(['docs/kit-sdk/', 'docs/kit-testkit/'])
+
 /**
  * The generated files inside a kit package. They are in the release manifest like any package
  * file, but an upgrade takes the release's whole and never merges one: an app's differs only
@@ -111,11 +114,11 @@ export const MOVED_GENERATED_FILES = Object.freeze(['docs/plugin-surface.json'])
  * birth as a record, not as kit code: the copy's own manifest and lock, the dependency lockfile
  * pnpm writes, its `CHANGELOG.md` (the rename starts it empty: the app's own releases), the app's
  * migration journal (a release never changes one: `db:generate` writes the app's next migration),
- * and the generated files above.
+ * and the generated files and folders above.
  */
 export const SCAFFOLD_EXCLUDED = Object.freeze({
   files: [KIT_MANIFEST, LEGACY_LOCK_FILE, 'pnpm-lock.yaml', 'CHANGELOG.md', ...GENERATED_FILES],
-  prefixes: ['apps/web/migrations/'],
+  prefixes: ['apps/web/migrations/', ...GENERATED_DIRS],
 })
 
 /**

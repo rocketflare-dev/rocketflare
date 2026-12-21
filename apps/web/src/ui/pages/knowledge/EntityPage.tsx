@@ -263,6 +263,7 @@ function PromotePanel({
         <label htmlFor="promote-search" className="label text-sm font-medium">
           Find a {typeLabel.toLowerCase()}
         </label>
+        {/* ui-allow hand-built-search: a labelled field in a form, not a list filter */}
         <input
           id="promote-search"
           type="search"

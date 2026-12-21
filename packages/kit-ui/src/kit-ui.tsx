@@ -19,7 +19,14 @@ import { unitChatCardProblem } from '@rocketflare/kit-contracts/ai/chat'
 import type { LoginPanelArt } from '@rocketflare/kit-contracts/branding'
 import type { KitContractsSlice } from '@rocketflare/kit-contracts/registry/contracts'
 import { unitEntityProblem } from '@rocketflare/kit-contracts/registry/realtime'
-import { type ComponentType, createContext, type ReactNode, useContext, useEffect } from 'react'
+import {
+  type ComponentType,
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useMemo,
+} from 'react'
 import { installUpdateRecovery } from './api/app-version'
 import {
   type AppQueryKeys,
@@ -40,6 +47,7 @@ import type {
   UserMenuLink,
 } from './components/plugins/plugin-slots'
 import { slotOwner, unitSlotProblem } from './components/plugins/plugin-slots'
+import { type KitWords, type OrgWords, orgWords } from './display/words'
 import type { NavGuard } from './hooks/useNavGuard'
 import type { NavBadgeSource } from './navigation/nav-config'
 import { composeNav, type NavConfig, type PluginNavGroup } from './navigation/nav-config'
@@ -149,6 +157,12 @@ export interface KitBrand {
    * (`authHeaderTagline`) and the theme switch stay the kit's. None = the kit's mark and name.
    */
   readonly AuthBrand?: ComponentType<{ name: string; size: 'split' | 'card' }>
+  /**
+   * The app's word for an organisation, which the kit's screens write in its place
+   * (`display/words.ts`): `{ organisation: 'practice', organisations: 'practices' }`. None =
+   * "organisation".
+   */
+  readonly words?: KitWords
 }
 
 /**
@@ -393,7 +407,8 @@ export function createKitUi<
     get nav() {
       return composeNav(
         input.nav,
-        units().flatMap(u => u.nav ?? [])
+        units().flatMap(u => u.nav ?? []),
+        orgWords(brand.words).Organisation
       )
     },
     appNav: input.nav,
@@ -581,6 +596,12 @@ export function useKitUi(): KitUi {
  */
 export function useBrand(): KitBrand {
   return useContext(KitUiContext)?.brand ?? NEUTRAL_BRAND
+}
+
+/** The app's word for an organisation in every form a screen writes (`display/words.ts`). */
+export function useOrgWords(): OrgWords {
+  const words = useBrand().words
+  return useMemo(() => orgWords(words), [words])
 }
 
 /**

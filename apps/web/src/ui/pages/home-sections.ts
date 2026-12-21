@@ -1,9 +1,11 @@
 /**
  * Home's work areas as data. `Home` renders every section whose guard passes, in `order` within
- * its `placement`. A FEATURE contributes its own section here — one entry, pointing at a component
- * in the feature's own directory — so a copy that deletes the feature deletes its entry and Home
- * loses the area with nothing else to edit. Core's sections (team, spend, activity) live in
- * `./home/`. An installed PLUGIN does not edit this file: its cards are `UiPlugin.homeCards`.
+ * its `placement`. Only the kit's own features (chat, knowledge) contribute a section here: one
+ * entry, pointing at a component in the feature's own directory, so a copy that deletes the
+ * feature deletes its entry and Home loses the area with nothing else to edit. Core's sections
+ * (team, spend, activity) live in `./home/`. A UNIT (an app domain or an installed plugin) never
+ * edits this file: its cards are its UI half's `homeCards` (`defineDomainUi`, `UiPlugin`), because
+ * this file may not import a unit and the boundary check fails if it does.
  *
  * A leaf module, like `home-links.ts`: the feature sections are lazy imports, so this file pulls no
  * feature code into the eager bundle. Each section reads its own part of `useHomeSummary()` and

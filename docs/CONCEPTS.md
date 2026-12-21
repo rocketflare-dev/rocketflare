@@ -163,7 +163,8 @@ sending domain; an email whose enqueue fails after the commit is never sent.
 ## 7. UI shell
 
 React pages laid out from kit-ui's blocks and hooks. A theme is two token files; the brand is `src/brand.ts` and
-`ui/brand/`, overridable per deployment. Home, the nav, settings tabs, the user menu and the header are data a unit
+`ui/brand/`, overridable per deployment; its `words` name the organisation on the kit's screens, in the kit's emails and in
+the server's error messages. Home, the nav, settings tabs, the user menu and the header are data a unit
 adds to. "Deploy skew": a tab left open learns of a new build from `X-App-Build`, shows `UpdateBanner`, and reloads at
 its next navigation or first missing chunk.
 
@@ -177,7 +178,8 @@ its next navigation or first missing chunk.
 answers the page shows the bundled name and mark; the tab's title and description are set at build from
 `wrangler.toml`, whatever the environment; one logo image serves every theme; no "system" theme; the brand step
 recolours one light and one dark theme only; a page's queries start when it renders; the built-in roles' labels cannot
-be changed; the CLI prints raw role keys.
+be changed; the CLI prints raw role keys; the organisation is the only kit word an app can change (Members, API keys
+and the rest are fixed); the CLI's own text and the server's logs still say "organisation".
 
 ## 8. Analytics
 
@@ -195,8 +197,9 @@ most six turns. One tool list serves chat, agents and MCP, each tool declaring w
 "Autonomy tier" of a set is computed (the unit inventory, Settings → Domains, lists it), and "The trifecta" (a tool
 that reads content beside one that can send it out) is refused everywhere. An agent run is a row, then a durable
 Workflow instance that can ask a person, decide, spawn children and be replayed. Budgets cap spend per run, agent,
-domain and tenant. Documents are chunked, embedded and searched by meaning and keyword; "Knowledge facts" are typed
-facts read from them. Every call writes usage, a span and, for agents, an audit record.
+domain and tenant. Documents are chunked, embedded and searched by meaning and keyword; a unit that indexes records
+declares what they are (`knowledgeDescription`), and chat's prompt names them while search is offered; "Knowledge
+facts" are typed facts read from them. Every call writes usage, a span and, for agents, an audit record.
 
 **Read**
 - Writing an agent, "Per-call model options", "Budgets", asking a person, decisions, children, versions:
@@ -300,13 +303,16 @@ later 1.x release, merging three ways.
   its repository and its own code, settings and migrations are carried in. `kit:upgrade` refuses the crossing and
   prints the guide. The database step: `docs/RLS.md`, "After a replant". The `0.52` line takes security fixes only
 - **13.9 How an app is born**: `/rf-start` runs the whole path (detach, setup, the design conversation, the rename),
-  `/rf-adapt` the rename alone. `.rocketflare.json` holds the kit release it came from (`kit.version`), the app's
+  `/rf-adapt` the rename alone, `/rf-build` each stage and feature after it (§13.12). `.rocketflare.json` holds the kit release it came from (`kit.version`), the app's
   names, its plugins and the guard's switch; the app's own version starts at `0.1.0`. Who owns each guidance file:
   root `KIT.md`, "Changing the kit's code". An app extends a kit skill in `docs/app/skills/<skill>.md`: it may add
   steps, never relax the skill's safety rules
 - **13.10 Releases and porting notes**: kit repository only
 - **13.11 Around the app's life**: a `SessionStart` hook announces a newer kit release (`ROCKETFLARE_UPDATE_CHECK=0`
   silences it); `docs/THREAT-MODEL.md` is the app's own
+- **13.12 The build map**: `pnpm map` keeps a build's rules, tickets and phases in `.rocketflare/build/`, and hooks
+  hold an unattended build's turn until it is done;
+  `packages/kit-tools/README.md`, "The build map"
 
 **Known gaps**
 - **Upgrader**: it merges line by line, so adjacent edits conflict. It follows no rename of a file across releases. It
@@ -341,7 +347,8 @@ per-organisation kill switch (§1).
 
 **Known gaps:** gated code still ships in the UI bundle (the server is the protection); no per-user forcing or
 scheduling; a platform change reaches open tabs on their next session fetch; a flag cannot gate a surface shown before
-a tenant is chosen.
+a tenant is chosen; a key that leaves the registry keeps its rows, inert: `pnpm examples remove` writes a migration
+deleting a removed example's (its recipe's `remove.flags`), `pnpm plugin remove` deletes none.
 
 ## 16. Plugins
 

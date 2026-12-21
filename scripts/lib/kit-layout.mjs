@@ -959,6 +959,8 @@ export const LAYOUT = Object.freeze({
     added: {
       'api/app-version.ts':
         'deploy skew: the build the tab loaded against the one the server runs, the stale mark, the chunk-failure reload and its loop guard, beside the fetch wrapper that reads the header',
+      'display/words.ts':
+        'the app’s word for an organisation and every form a screen writes, pure so module data and the activity sentences take it: beside the other display wording',
       'components/shared/URLSectionNav.tsx':
         'sections grouped under headings in a left column, `?tab=` like URLTabs (the settings nav): beside the tab row it grows out of',
       'components/shell/UpdateBanner.tsx':
@@ -977,6 +979,8 @@ export const LAYOUT = Object.freeze({
         'the side nav’s drilled level, its peek and its focus: SideNav’s own state, beside it',
       'components/shell/useDrawer.ts':
         'the mobile drawer’s open state, read from and written to its checkbox: Layout’s, SideNav’s and useNavDrill’s, beside them',
+      'components/agents/RunCommitted.tsx':
+        'what a failed or cancelled run had already saved (`run.committed`), as short lines: beside the run’s status badge and input summary',
     },
   },
 
@@ -1046,11 +1050,14 @@ export const LAYOUT = Object.freeze({
         'installing, checking, converting and removing units: the plugin library and its checks (shape, order, surface, dev wiring), turning a tree plugin into a package, the rules a unit’s source keeps (boundaries, binding reads, thin routes and pages), and the examples',
       'plugins/convert':
         '`pnpm plugin convert`: where each file of a tree plugin goes in its package, what each import becomes, and the plan written before anything is',
+      'plugins/reference':
+        'the reference pages `plugin-api-doc` writes from the published entries: the kit SDK’s, each export’s signature, docblock and members',
       'plugins/package':
         'a plugin that is a package (a `plugin-<id>` folder under packages/): its release fetched and checked, the plans for add, upgrade and remove, and its export and check',
       gate: 'the gate and the test run: its steps, what a change reaches, Biome, the test database per checkout',
       guard:
         'the edit guard the agent hooks run: its tiers (generated, package, open, steer), rules and the seam advice the package note gives',
+      map: 'the build map `pnpm map` keeps: its state folder, the verbs and phase checks, the brief per ticket kind',
       upgrade:
         'the update check, the release manifest and `kit:verify`, the retired lock read once, the unified diffs the reports write, `kit:upgrade` (a release fetched and checked, the plan, the run, the report and the rules for the files that run code), the upgrade library the other commands share (release notes, globs, the rename’s kit-only stripping) and the guidance split',
       setup:
@@ -1215,6 +1222,21 @@ export const LAYOUT = Object.freeze({
     },
     single: {},
     added: {
+      'map/map-state.mjs':
+        'the build map’s folder (`.rocketflare/build/`): the state read and written whole under its lock, the request, the reports, the archive',
+      'map/map-state.d.mts': 'with its module',
+      'map/map-lib.mjs':
+        '`pnpm map`: the verbs, a feature’s tickets, the phases and their checks, `done`’s report check, the sentence walk',
+      'map/map-lib.d.mts': 'with its module',
+      'map/map-briefs.mjs':
+        'the brief `pnpm map next` prints for each ticket kind, and the model that runs it',
+      'map/map-briefs.d.mts': 'with its module',
+      'map/map-hooks.mjs':
+        'what the build map’s Claude Code hooks decide: the owner, the status at Stop, the block for an unattended build',
+      'map/map-hooks.d.mts': 'with its module',
+      'plugins/reference/sdk-reference.mjs':
+        'the kit SDK reference `plugin-api-doc` writes beside the plugin API page: each public export’s signature, docblock and members, one page per subpath',
+      'plugins/reference/sdk-reference.d.mts': 'with its module',
       'checks/node-apis.ts':
         'the Node API scanner: no `process.env` or Node-only module in code the Worker or the browser runs; the `node-apis` kit check reads it',
       'checks/driver-results.ts':

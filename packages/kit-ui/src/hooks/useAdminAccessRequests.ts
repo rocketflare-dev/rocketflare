@@ -21,7 +21,7 @@ import { type FormEvent, useState } from 'react'
 import type { z } from 'zod'
 import { cleanFilters, queryKeys } from '../api/query-keys'
 import { callRoute } from '../api/route-call'
-import { useContracts } from '../kit-ui'
+import { useContracts, useOrgWords } from '../kit-ui'
 import { useAdminTenants } from './useAdminTenants'
 import { useAuth } from './useAuth'
 
@@ -73,11 +73,12 @@ export function useApproveAccessRequest(request: AccessRequest, onDone: () => vo
   const organisations = orgs?.items ?? []
   const allowNewOrg = tenancyMode === 'multi'
   const assignable = useContracts().roles.assignableRoleSchema as z.ZodType<TenantRole>
+  const words = useOrgWords()
 
   const [mode, setMode] = useState<'join' | 'new_org'>('join')
   const [tenantId, setTenantId] = useState(request.requestedTenantId ?? '')
   const [role, setRole] = useState<TenantRole>('member')
-  const [name, setName] = useState(`${request.email.split('@')[0]}'s organisation`)
+  const [name, setName] = useState(`${request.email.split('@')[0]}'s ${words.organisation}`)
   const [issues, setIssues] = useState<{ path: PropertyKey[]; message: string }[] | undefined>()
 
   const effectiveTenantId = tenantId || organisations[0]?.id || ''

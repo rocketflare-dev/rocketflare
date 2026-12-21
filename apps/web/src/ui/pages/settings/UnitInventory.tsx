@@ -27,6 +27,7 @@ import {
   SectionPanelSkeleton,
 } from '@rocketflare/kit-ui/components/shared'
 import { useSetAutonomyLimit, useUnitInventory } from '@rocketflare/kit-ui/hooks/useUnitInventory'
+import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 
 const TIER_LABELS: Record<AutonomyTier, string> = {
   suggest: 'Suggest',
@@ -142,14 +143,15 @@ function LimitSelect({
 
 /** A refused trifecta for one set, in words, or nothing. */
 function TrifectaNotice({ where, a }: { where: string; a: ToolSetAssessment }) {
+  const words = useOrgWords()
   if (!a.trifecta.violated) return null
   return (
     <div role="alert" className="alert alert-warning alert-soft text-sm">
       <ExclamationTriangleIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
       <span>
-        {where} can read this organisation’s content ({a.trifecta.readers.join(', ')}) and send data
-        out with nothing to answer for it ({a.trifecta.egress.join(', ')}), so those tools are
-        refused: a planted instruction in a document could make them leak. The code fixes it — a
+        {where} can read this {words.organisation}’s content ({a.trifecta.readers.join(', ')}) and
+        send data out with nothing to answer for it ({a.trifecta.egress.join(', ')}), so those tools
+        are refused: a planted instruction in a document could make them leak. The code fixes it — a
         source rule, a recorded acceptance or <code>requiresApproval</code> on each.
       </span>
     </div>
@@ -157,6 +159,7 @@ function TrifectaNotice({ where, a }: { where: string; a: ToolSetAssessment }) {
 }
 
 function UnitTables({ unit }: { unit: InventoryUnit }) {
+  const words = useOrgWords()
   return (
     <div className="space-y-3 pb-3">
       {unit.unreadable && (
@@ -172,9 +175,10 @@ function UnitTables({ unit }: { unit: InventoryUnit }) {
       {unit.agents.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 px-5">
           <p className="max-w-prose text-sm text-secondary">
-            Limit for every agent of {unit.id} in this organisation. <em>Ask before acting</em>{' '}
-            makes each tool that writes or sends data out wait for a person; <em>Suggest only</em>{' '}
-            stops a run whose tools could act. Limits only lower what the code allows.
+            Limit for every agent of {unit.id} in this {words.organisation}.{' '}
+            <em>Ask before acting</em> makes each tool that writes or sends data out wait for a
+            person; <em>Suggest only</em> stops a run whose tools could act. Limits only lower what
+            the code allows.
           </p>
           <LimitSelect
             scope="domain"
@@ -192,7 +196,7 @@ function UnitTables({ unit }: { unit: InventoryUnit }) {
                 <th>Agent</th>
                 <th>Offered tier</th>
                 <th>Max autonomy</th>
-                <th>Organisation limit</th>
+                <th>{words.Organisation} limit</th>
                 <th>Starts on</th>
               </tr>
             </thead>

@@ -20,6 +20,7 @@
 import type { Actions, Subjects } from '@rocketflare/kit-contracts/registry/permissions'
 import { type ComponentType, useMemo } from 'react'
 import type { PluginSettingsTab, QuickLink } from '../components/plugins/plugin-slots'
+import { orgWords } from '../display/words'
 import { type KitSettings, useKitUi } from '../kit-ui'
 import {
   composeNav,
@@ -73,6 +74,8 @@ export interface NavigationSources {
   readonly nav: NavConfig
   readonly quickLinks: readonly QuickLink[]
   readonly settings: KitSettings
+  /** The label a unit's group lands above when it names none (`composeNav`'s `defaultAnchor`). */
+  readonly navAnchor?: string
 }
 
 /**
@@ -101,7 +104,8 @@ export function navigationEntries(
   const nav = filterNavConfig(
     composeNav(
       sources.nav,
-      plugins.flatMap(p => p.nav ?? [])
+      plugins.flatMap(p => p.nav ?? []),
+      sources.navAnchor
     ),
     canAccess
   )
@@ -193,7 +197,12 @@ export function useNavigationEntries(): NavigationEntry[] {
           canAccess,
           can: (action, subject) => can(action as Actions, subject as Subjects),
         },
-        { nav: kitUi.appNav, quickLinks: kitUi.quickLinks, settings: kitUi.settings }
+        {
+          nav: kitUi.appNav,
+          quickLinks: kitUi.quickLinks,
+          settings: kitUi.settings,
+          navAnchor: orgWords(kitUi.brand.words).Organisation,
+        }
       ),
     [kitUi, canAccess, can]
   )

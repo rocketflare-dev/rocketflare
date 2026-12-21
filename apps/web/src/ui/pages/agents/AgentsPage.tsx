@@ -1,6 +1,7 @@
 /**
  * `/agents`: every registered agent as one row — what it does, its newest run, and its last 30
- * days (runs, tokens, mean duration, cost) — with Run. Built to stay readable at fifty agents: one
+ * days (runs, tokens, mean duration, cost) — with Run for a person who may start agents (an agent
+ * only its own unit's code starts says so instead). Built to stay readable at fifty agents: one
  * row each, one request for every metric (`GET /api/agents/stats`), and an agent's runs on its own
  * page (`/agents/:agentKey`) rather than one table of everything beside the list. Every run, across
  * agents, is `/agents/runs` — where the "waiting on you" link points.
@@ -30,6 +31,7 @@ import {
   useAgentStats,
   useAwaitingInterruptCount,
 } from '@rocketflare/kit-ui/hooks/useAgents'
+import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
 import {
   STACK_BODY,
   STACK_CELL,
@@ -52,6 +54,7 @@ export default function AgentsPage() {
   const agents = useAgentList()
   const stats = useAgentStats(STATS_DAYS)
   const awaiting = useAwaitingInterruptCount()
+  const canRun = usePermissions().can('create', 'AgentRun')
   const [running, setRunning] = useState<AgentInfo | null>(null)
 
   const items = agents.data?.items ?? []
@@ -117,7 +120,7 @@ export default function AgentsPage() {
                     stats={statsOf(agent.key)}
                     columns={columns}
                     loading={stats.isLoading}
-                    onRun={() => setRunning(agent)}
+                    onRun={canRun ? () => setRunning(agent) : undefined}
                   />
                 ))}
               </tbody>
@@ -148,6 +151,19 @@ function metricWords(columns: { tokens: boolean; cost: boolean }): string {
     : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`
 }
 
+/**
+ * Whether a person can start this agent from the kit's pages: not one only its own unit's code
+ * starts (`startedBy: 'unit'`), whose input a person's form cannot make.
+ */
+export function personStarts(agent: AgentInfo): boolean {
+  return agent.startedBy !== 'unit'
+}
+
+/** Said where Run would be, for an agent only its own unit's code starts. */
+export function StartsOnItsOwn({ className = '' }: { className?: string }) {
+  return <span className={`text-xs text-muted ${className}`}>Starts on its own</span>
+}
+
 export function AgentBadges({ agent }: { agent: AgentInfo }) {
   return (
     <>
@@ -174,7 +190,8 @@ function AgentRow({
   stats: AgentStats | undefined
   columns: { tokens: boolean; cost: boolean }
   loading: boolean
-  onRun: () => void
+  /** Absent when the person may not start agents: no Run then. */
+  onRun: (() => void) | undefined
 }) {
   const metric = (value: string) => (loading ? '…' : value)
   return (
@@ -224,15 +241,21 @@ function AgentRow({
         </td>
       )}
       <td className={`text-right ${STACK_END}`}>
-        <button
-          type="button"
-          className={`btn btn-primary btn-xs gap-1 ${ABOVE_ROW}`}
-          onClick={onRun}
-          aria-label={`Run ${agent.title}`}
-        >
-          <PlayIcon className="w-3.5 h-3.5" />
-          Run
-        </button>
+        {!personStarts(agent) ? (
+          <StartsOnItsOwn className="whitespace-nowrap" />
+        ) : (
+          onRun && (
+            <button
+              type="button"
+              className={`btn btn-primary btn-xs gap-1 ${ABOVE_ROW}`}
+              onClick={onRun}
+              aria-label={`Run ${agent.title}`}
+            >
+              <PlayIcon className="w-3.5 h-3.5" />
+              Run
+            </button>
+          )
+        )}
       </td>
     </tr>
   )

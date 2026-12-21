@@ -63,6 +63,12 @@ export const agentRuns = pgTable(
     output: jsonb('output'),
     /** Failure message when `failed`. NULL on a cancel — that is a status, not a message. */
     error: text('error'),
+    /**
+     * What the run has durably done so far (`ctx.committed(value)`), kept whatever the run's end:
+     * a failed or cancelled run carries it, so a page can say what was saved before it failed.
+     * One value, replaced by each call while the run is active; NULL when nothing was recorded.
+     */
+    committed: jsonb('committed'),
     requestedByUserId: uuid('requested_by_user_id').references(() => users.id, {
       onDelete: 'set null',
     }),

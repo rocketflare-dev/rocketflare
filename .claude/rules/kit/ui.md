@@ -48,6 +48,8 @@ above. In an app a ban is a warning: new UI follows the rules, and a style the a
   `EmptyState` that says what to do next)
 - Selection, caret, scrollbars and focus ring themed; tabular numerals where numbers line up
 - Copy in the person's words, never the kit's internals or a raw event code
+- **Use the kit's controls before building one**: a search or filter field is `SearchInput`, a page head
+  `PageHeader`, a box of work `SectionPanel` (`@rocketflare/kit-sdk/ui-kit`; every name: `docs/kit-sdk/ui-kit.md`)
 - One authored motion moment per screen at most
 
 **Bans**, and what to do instead:
@@ -80,6 +82,9 @@ above. In an app a ban is a warning: new UI follows the rules, and a style the a
 - `Modal` asks to close through `onClose` and stays until `open` is false, so a form can confirm first
 - Every list renders `PaginationControls`. A form validates with the server's schema and shows
   `FieldError` per field
+- **An autosaving form never loses a keystroke**: one save in flight at a time, and the form is clean
+  only when what was saved equals what it holds now. Clearing a dirty flag when a save returns drops
+  what was typed during it
 - A long, growing list windows. Auto-scroll only when the reader is at the bottom and the last row's
   id changed
 - Never close the shell's drawer from a link: `Layout` does. Code that sets `#drawer-toggle` itself
@@ -150,5 +155,6 @@ above. In an app a ban is a warning: new UI follows the rules, and a style the a
 
 ## The app's extension points
 
-Edit data, not the shell: `ui/nav.ts`, `pages/home-sections.ts`, `pages/home-links.ts`, and a unit's
-`header` and `homeCards`. UI tests: `.claude/rules/kit/testing.md`.
+Edit data, not the shell: `ui/nav.ts`, `pages/home-links.ts`, and a unit's `header` and `homeCards`.
+**A domain's Home card is its `homeCards`** (`defineDomainUi`), never an entry in `pages/home-sections.ts`:
+that file holds the kit's own features and may not import a unit. UI tests: `.claude/rules/kit/testing.md`.

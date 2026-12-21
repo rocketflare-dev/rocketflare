@@ -12,8 +12,29 @@ paths:
 # App domains
 
 A domain holds this app's own concepts and logic. Its slots are a plugin's:
-`.claude/rules/kit/plugin-server.md`, `.claude/rules/kit/plugin-ui.md`. Worked examples:
-`apps/web/src/example-hr/`, `apps/web/src/example-sales/`.
+`.claude/rules/kit/plugin-server.md`, `.claude/rules/kit/plugin-ui.md`.
+
+## One example file per need
+
+Read the file you need, never the whole folder. `example-hr` is the small one.
+
+| Need | File |
+|---|---|
+| the declaration | `apps/web/src/example-hr/index.ts` |
+| contracts | `packages/shared/src/example-hr/index.ts` |
+| table | `apps/web/src/example-hr/db/schema.ts` |
+| service, tenant-scoped | `apps/web/src/example-hr/server/leave.ts` |
+| routes | `apps/web/src/example-hr/server/routes.ts` |
+| tool for chat and MCP | `apps/web/src/example-hr/server/tools.ts` |
+| seed | `apps/web/src/example-hr/server/seed.ts` |
+| UI half, nav, query keys | `apps/web/src/example-hr/ui/index.ts`, `ui/query-keys.ts` |
+| page with its queries | `apps/web/src/example-hr/ui/pages/LeavePage.tsx` |
+| agent, one forced tool call | `apps/web/src/api/services/agents/examples/summarize-text.ts` |
+| agent started on a record | `apps/web/src/example-sales/server/qualify-agent.ts` |
+| API test | `apps/web/tests/example-hr/api/example-hr.test.ts` |
+| UI test | `apps/web/tests/example-hr/ui/leave-nav.test.tsx` |
+
+Removed the examples? They are still in git: `git show <the commit before "Remove the kit's examples">:<path>`.
 
 ## Declaring one
 
@@ -23,7 +44,8 @@ A domain holds this app's own concepts and logic. Its slots are a plugin's:
   `apps/web/tests/<id>/{api,ui,config}`
 - **Five lists wire it**, one line each: `apps/web/src/app.ts`, `app-ui.ts`, `app-schema.ts`,
   `packages/shared/src/app.ts`, `apps/cli/src/app.ts`. An upgrade never writes them
-- **Everything carries its id**: job types and events `<id>.x`, `/api/<id>`, query keys `<id>:…`, tables from
+- **Everything carries its id**: job types, events and agent keys `<id>.x`, prompt keys `<id>-x` (a hyphen),
+  `/api/<id>`, query keys `<id>:…`, tables from
   its prefix (the id's first segment and `_`, or `tablePrefix`, or an exact `tables` list)
 - **Write `dependsOn`, `tablePrefix` and `tables` as literals**: the boundary check reads them from source
 - **A domain cannot fill** `loginMethods`, `ssoPolicy`, `publicSites` or `apiPrefixes`: those are a plugin's
@@ -56,7 +78,8 @@ A domain holds this app's own concepts and logic. Its slots are a plugin's:
 
 ## The check
 
-`pnpm test config packages/kit-testkit/checks/config/units.test.ts` finds an undeclared kit import,
+**Run it right after wiring the domain into the app's lists, and again after its tests are written**, not
+first in the gate: it takes seconds. `pnpm test config packages/kit-testkit/checks/config/units.test.ts` finds an undeclared kit import,
 another unit's internals, a domain missing from `dependsOn`, an export of `public.ts` without
 `definePublic`, and a table outside its namespace. Each finding names the fix. An import between two
 of the app's own domains, or from a plugin missing from `dependsOn`, only warns; a cycle, an export without

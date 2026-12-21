@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest'
 import { brandHue } from '../../../../packages/kit-tools/src/design/brand.mjs'
 import { themeTokens } from '../../../../packages/kit-tools/src/design/internal/contrast.mjs'
 import {
+  appDescription,
   applyBrand,
   applyColour,
   applyReplacements,
@@ -751,6 +752,7 @@ describe('parseArgs', () => {
       dryRun: true,
       force: false,
       skipInstall: false,
+      verbose: false,
       domain: 'acme.io',
       colour: '#112233',
       slug: 'acme',
@@ -771,6 +773,23 @@ describe('parseArgs', () => {
     })
     expect(parseArgs(['--colour', '145', 'acme'])).toMatchObject({ colour: '145', slug: 'acme' })
     expect(parseArgs(['--help'])).toEqual({ help: true })
+  })
+})
+
+describe('appDescription', () => {
+  const root = readFileSync(path.resolve(__dirname, '../../../../package.json'), 'utf8')
+
+  it('describes the copy instead of the kit, and moves no other line', () => {
+    const out = appDescription(root, 'Tidewater "Works"')
+    expect(JSON.parse(out ?? '{}').description).toMatch(/^Tidewater "Works" — pnpm workspace: /)
+    expect(out).not.toMatch(/agentic business applications/)
+    const rest = (text: string) => text.split('\n').filter(l => !/^\s*"description"/.test(l))
+    expect(rest(out ?? '')).toEqual(rest(root))
+  })
+
+  it("leaves an app's own description alone", () => {
+    const own = root.replace(/("description"\s*:\s*")[^"]*/, '$1Rota for practices')
+    expect(appDescription(own, 'Tidewater Works')).toBeNull()
   })
 })
 
@@ -857,6 +876,13 @@ describe('rf-security after a rename', () => {
     expect(settings).toContain('$HOME/.rocketflare/security-runs/.active')
     // The secret-path rule follows the CLI's renamed config directory.
     expect(renamed(`${SKILL}/tools/guard-hook.mjs`)).toContain('\\.my-app\\/config\\.json')
+  })
+
+  it('keeps the build map’s folders, which pnpm map names, in the app’s .gitignore', () => {
+    const ignore = renamed('.gitignore')
+    expect(ignore).toContain('.rocketflare/build/')
+    expect(ignore).toContain('.rocketflare/builds/')
+    expect(renamed('.claude/settings.json')).toContain('.rocketflare/build/state.json')
   })
 
   it('keeps one sandbox image name across the runner, the sandbox script and compose', () => {

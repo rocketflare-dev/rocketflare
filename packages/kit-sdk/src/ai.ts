@@ -103,6 +103,7 @@ import { kitRoles, roleProperties } from '@rocketflare/kit-core/permissions/role
 import type { ZodType, z } from 'zod'
 import type { AbilityCheck } from './auth'
 import { tenantEmitter } from './emit'
+import type { PluginIngestResult, PluginIngestTextInput } from './knowledge'
 import { filesStorage } from './storage'
 import type { Database, PluginBindings, PluginConfig, PluginContext, PluginPlatform } from './types'
 
@@ -371,11 +372,17 @@ export function defineTool<Input>(tool: DefinedTool<Input>): Tool<Input> {
  * without the second an approved write repeats on a step retry.
  */
 export interface AgentCtx<Input = unknown> {
+  /** The database; filter every query by `tenantId`. */
   db: Database
+  /** The app's typed config: read vars here, never from `env`. */
   config: PluginConfig
+  /** The Worker's bindings, for a binding of the unit's own. */
   env: PluginBindings
+  /** The run's structured logger. */
   logger: AgentContext['logger']
+  /** The organisation the run belongs to. */
   tenantId: string
+  /** This run's id (`agent_runs.id`). */
   runId: string
   /** Who asked; null for a system-triggered run. */
   userId: string | null
@@ -410,6 +417,13 @@ export interface AgentCtx<Input = unknown> {
    * `once`, and derive its `idempotencyKey` from `runId`, so a retried step emits once.
    */
   emit: TenantEmit
+  /**
+   * Index text in this organisation's knowledge base: `ingestDocument`
+   * (`@rocketflare/kit-sdk/knowledge`), bound to the run's organisation and acting as `actor`. A
+   * side effect: wrap it in `once`, and give it an `externalId` so a later run updates the one
+   * document rather than adding a second.
+   */
+  ingestDocument(input: Omit<PluginIngestTextInput, 'tenantId'>): Promise<PluginIngestResult>
   /** The system prompt for this agent's `promptKey`, with `appName`/`tenantName` filled in. */
   prompt(vars?: Record<string, string | undefined>): Promise<string>
   /** A durable timeline row. Never throws — progress must not be able to fail a run. */
@@ -437,6 +451,16 @@ export interface AgentCtx<Input = unknown> {
    * jsonb, so return ids and scalars, never rows.
    */
   once<T>(key: string, fn: () => Promise<T>, options?: { inputs?: unknown }): Promise<T>
+  /**
+   * Record what this run has durably done, so a run that fails or is cancelled later still says
+   * what was kept.
+   *
+   * Call it after the point of no return — the `once` that saved the record or made the booking —
+   * with ids and scalars (`{ invoiceId }`). One value per run, kept whatever its end: each call
+   * replaces it, so a retry that records it again keeps one. A page that follows the run reads
+   * `run.committed` (null when never called) and, on a failed run, says what was saved.
+   */
+  committed(value: unknown): Promise<void>
   /**
    * Start another agent (a kit one or a plugin's) as a CHILD run and resolve with its output.
    * This run parks while the child runs and is woken when it settles; a failed or cancelled child
@@ -561,12 +585,28 @@ export function agentCtx<Input>(
       { db: ctx.db, logger: ctx.logger, platform: ctx.platform, units: ctx.units, actor },
       ctx.tenantId
     ),
+    ingestDocument: async input => {
+      // Loaded on the first ingest, so the knowledge code stays out of every agent's start-up.
+      const { ingestDocument } = await import('./knowledge')
+      return ingestDocument(
+        {
+          db: ctx.db,
+          config: ctx.cfg,
+          platform: ctx.platform,
+          units: ctx.units,
+          contracts: ctx.contracts,
+          actor,
+        },
+        { ...input, tenantId: ctx.tenantId }
+      )
+    },
     prompt: vars => ctx.prompt(vars),
     step: (key, label, status, detail) => ctx.step(key, label, status, detail),
     checkCancelled: () => ctx.checkCancelled(),
     signal: ctx.signal,
     once: (key, fn, options) =>
       ctx.once(key, fn, options?.inputs !== undefined ? { inputs: options.inputs } : undefined),
+    committed: value => ctx.committed(value),
     decide: ctx.decide,
     spawn: (key, agentKey, input) => ctx.spawn(key, agentKey, input),
     interrupt: ask => ctx.interrupt(ask),

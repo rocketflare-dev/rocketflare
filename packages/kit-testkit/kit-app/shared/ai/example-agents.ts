@@ -1,22 +1,24 @@
 // The test kit's fixture app: a snapshot of the kit's `packages/shared/src/ai/example-agents.ts`. Do not edit: it is written from the kit's own file.
 /**
- * The example agents' shared half: their keys, as a unit, and their input/output schemas. The
- * agents the kit ships are EXAMPLES the app owns (the `example-agent-*` surfaces in
- * `.rocketflare.json`), so their keys reach the kit's builders the way any plugin's or domain's
- * do: `../units.ts` puts this unit first in `CONTRACT_UNITS`, which is why they lead `AGENT_KEYS`.
- * `./agents.ts` publishes all of it, through `../units.ts`.
+ * The app's own agents that belong to no domain: their keys, as a unit, and their input/output
+ * schemas (a domain's agents live in the domain). The kit's example agents start here, as the
+ * `example-agent-*` surfaces of `.rocketflare.json`; once `pnpm examples remove` takes them the
+ * list is empty, which is a working state: add an agent here or in a domain. Their keys reach the
+ * kit's builders the way any plugin's or domain's do: `../units.ts` puts this unit first in
+ * `CONTRACT_UNITS`, which is why they lead `AGENT_KEYS`. `./agents.ts` publishes all of it,
+ * through `../units.ts`.
  *
  * A leaf: `../units.ts` imports it, so it imports nothing but zod — no composer, and, as for any
  * unit, nothing derived from the kit's registry.
  */
 import { z } from 'zod'
 
-/** Stable identifier for each example agent. Append LAST; delete a line with its example. */
+/** Stable identifier for each of these agents. Append LAST; delete a line with its agent. */
 export const CORE_AGENT_KEYS = ['summarize-text', 'research-topic', 'triage-research'] as const
 
 /**
- * The examples as a contract unit; `app` is the reserved id for the app's own lists. Each example
- * agent runs with the prompt of its own key (`AGENT_PROMPTS` in the server's agent registry), so
+ * These agents as a contract unit; `app` is the reserved id for the app's own lists. Each one
+ * runs with the prompt of its own key (`AGENT_PROMPTS` in the server's agent registry), so
  * the prompt keys are the agent keys.
  */
 export const exampleAgentsUnit = {

@@ -15,6 +15,7 @@ import {
 } from '@rocketflare/kit-ui/hooks/useAdminAccessRequests'
 import { useMemberAccess } from '@rocketflare/kit-ui/hooks/useMemberAccess'
 import { useRoleLabel } from '@rocketflare/kit-ui/hooks/useRoleLabel'
+import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import { useState } from 'react'
 
 type Issues = { path: PropertyKey[]; message: string }[] | undefined
@@ -43,6 +44,7 @@ export function ApproveRequestModal({
     approveIssue,
   } = useApproveAccessRequest(request, onClose)
   const roleLabel = useRoleLabel()
+  const words = useOrgWords()
   const { offeredRoles } = useMemberAccess()
 
   return (
@@ -81,7 +83,7 @@ export function ApproveRequestModal({
               className={`tab ${mode === 'join' ? 'tab-active' : ''}`}
               onClick={() => setMode('join')}
             >
-              Join an organisation
+              Join {words.anOrganisation}
             </button>
             <button
               type="button"
@@ -89,7 +91,7 @@ export function ApproveRequestModal({
               className={`tab ${mode === 'new_org' ? 'tab-active' : ''}`}
               onClick={() => setMode('new_org')}
             >
-              New organisation
+              New {words.organisation}
             </button>
           </div>
         )}
@@ -98,7 +100,7 @@ export function ApproveRequestModal({
           <>
             <div>
               <label htmlFor="approve-tenant" className="label text-sm">
-                Organisation
+                {words.Organisation}
               </label>
               <select
                 id="approve-tenant"
@@ -106,7 +108,7 @@ export function ApproveRequestModal({
                 value={effectiveTenantId}
                 onChange={e => setTenantId(e.target.value)}
               >
-                {organisations.length === 0 && <option value="">No organisations</option>}
+                {organisations.length === 0 && <option value="">No {words.organisations}</option>}
                 {organisations.map(org => (
                   <option key={org.id} value={org.id}>
                     {org.name} (@{org.slug})
@@ -136,7 +138,7 @@ export function ApproveRequestModal({
         ) : (
           <div>
             <label htmlFor="approve-org-name" className="label text-sm">
-              Organisation name
+              {words.Organisation} name
             </label>
             <input
               id="approve-org-name"

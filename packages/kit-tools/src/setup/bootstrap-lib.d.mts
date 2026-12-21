@@ -17,6 +17,17 @@ export function fillDevVars(
   requiredKeys: string[]
 ): FillDevVarsResult
 export function readDevVars(text: string): Record<string, string>
+/** `dev-db.mjs`'s arguments, checked before anything runs. */
+export function parseDevDbArgs(
+  argv: readonly string[]
+): { help: true } | { error: string } | { command: 'up' | 'down' | 'status' | 'env' }
+export function describeCheckout(parts: {
+  devPort: number | string
+  devDatabaseUrl?: string
+  devProject?: string
+  testDatabaseUrl?: string | null
+  testDatabase?: string | null
+}): string
 export function describeTracing(values: Record<string, string>): string
 
 export type AiBlockState = 'on' | 'off' | 'absent'

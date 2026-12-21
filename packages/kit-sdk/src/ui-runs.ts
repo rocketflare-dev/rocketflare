@@ -14,6 +14,14 @@
  * `GET /api/agents/runs/:id`: a reader who may not see it gets the same 404 as for no run.
  */
 
+/**
+ * What a failed or cancelled run had already saved (`run.committed`), as short lines; renders
+ * nothing when the run recorded nothing.
+ */
+export {
+  RunCommitted,
+  summariseCommitted,
+} from '@rocketflare/kit-ui/components/agents/RunCommitted'
 /** The run's status as the shared status badge, the words and tones the kit's run pages use. */
 export { RunStatusBadge } from '@rocketflare/kit-ui/components/agents/RunStatusBadge'
 /** A run's steps, tool calls and results as they arrive; `settled` stops what was left open. */

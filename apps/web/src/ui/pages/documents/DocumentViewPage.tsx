@@ -62,6 +62,7 @@ import {
   useDocumentPassages,
 } from '@rocketflare/kit-ui/hooks/useDocuments'
 import { useNavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
+import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import { KNOWLEDGE_FACTS_GUARD } from '@rocketflare/kit-ui/navigation/feature-guards'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
@@ -78,6 +79,7 @@ function rendersAsMarkdown(contentType: string): boolean {
 
 export default function DocumentViewPage() {
   const { documentId } = useParams<{ documentId: string }>()
+  const words = useOrgWords()
   const [params] = useSearchParams()
   const document = useDocument(documentId)
   const doc = document.data
@@ -105,7 +107,7 @@ export default function DocumentViewPage() {
         <EmptyState
           icon={DocumentTextIcon}
           message="Document not found"
-          description="It may have been deleted, or it belongs to another organisation."
+          description={`It may have been deleted, or it belongs to another ${words.organisation}.`}
           action={
             <Link to="/documents" className="btn btn-primary btn-sm">
               Back to Knowledge

@@ -46,8 +46,9 @@ Which model an organisation gets, and the adapters that call one. The engines be
   models get a real `tool_choice` and streamed tools. Its comment says how to derive an entry again;
   price every addition. A picker is a list of offers, never validation: a stored model that left it keeps
   working
-- GLM sometimes writes its call markup as text (`parseToolCallMarkup`), and other models write the call
-  as JSON in prose (`recoverForcedToolCall`)
+- GLM sometimes writes its call markup as text (`parseToolCallMarkup`), Llama 4 a pythonic call
+  `[name(key=value)]` (`parsePythonicToolCall`), and other models the call as JSON in prose
+  (`recoverForcedToolCall`)
 - A call cannot be aborted, so it is raced against a deadline. The binding throws with no status: map a
   new retryable code in `internal/errors.ts`, or the run fails for good
 - Never send null content. A schema refusal retries once with a flattened transcript, except one that

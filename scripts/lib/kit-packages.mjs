@@ -822,6 +822,7 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'display/activity-words',
   'display/domain-flows',
   'display/group-in-use',
+  'display/words',
   'navigation/notificationLink',
 
   // hooks/forms: the form and page plumbing a settings or admin page composes with.
@@ -833,6 +834,7 @@ export const KIT_UI_ENTRIES = Object.freeze([
   // agents: the run modal and its form lookup (the app owns the registry), the run workspace's
   // timeline and its model, the runs table and badges, and the hooks over runs.
   'components/agents/RunAgentModal',
+  'components/agents/RunCommitted',
   'components/agents/RunInputSummary',
   'components/agents/RunStatusBadge',
   'components/agents/RunsTable',

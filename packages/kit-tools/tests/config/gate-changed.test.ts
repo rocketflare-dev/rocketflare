@@ -3,6 +3,7 @@
  * packages a change reaches, and which web test files run. The rule under test everywhere: when
  * the selection cannot see a dependency, it runs more, never less.
  */
+import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -15,7 +16,7 @@ import {
   readsFiles,
   selectTests,
 } from '../../src/gate/gate-changed.mjs'
-import { fsHelpers } from '../../src/gate/gate-changed-git.mjs'
+import { fsHelpers, resolveBase } from '../../src/gate/gate-changed-git.mjs'
 import { parseGateArgs } from '../../src/gate/gate-lib.mjs'
 import { planSelectedTests } from '../../src/gate/internal/test-plan.mjs'
 
@@ -319,5 +320,51 @@ describe('pnpm gate --changed: the lint step', () => {
       'biome check --max-diagnostics 50 .',
     ])
       expect(changedLint(script, files), String(script)).toEqual({ full: expect.any(String) })
+  })
+})
+
+describe('the base --changed compares against', () => {
+  const repo = (branch: string) => {
+    const root = mkdtempSync(path.join(tmpdir(), 'gate-base-'))
+    const git = (...args: string[]) =>
+      spawnSync('git', args, { cwd: root, encoding: 'utf8' }).stdout.trim()
+    git('init', '-q', '-b', branch)
+    git(
+      '-c',
+      'user.email=t@example.test',
+      '-c',
+      'user.name=t',
+      'commit',
+      '-q',
+      '--allow-empty',
+      '-m',
+      'one'
+    )
+    return { root, head: git('rev-parse', 'HEAD') }
+  }
+
+  it('is the last commit when there is no main, and HEAD by name says so too', () => {
+    const { root, head } = repo('master')
+    try {
+      expect(resolveBase(root)).toEqual({
+        base: head,
+        label: 'the last commit (no main here)',
+      })
+      expect(resolveBase(root, 'HEAD')).toEqual({ base: head, label: 'the last commit' })
+      expect(resolveBase(root, 'nope')).toEqual({
+        error: "'nope' is not a commit this checkout has",
+      })
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('is the merge base with main when main exists', () => {
+    const { root, head } = repo('main')
+    try {
+      expect(resolveBase(root)).toEqual({ base: head, label: 'merge base with main' })
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 })

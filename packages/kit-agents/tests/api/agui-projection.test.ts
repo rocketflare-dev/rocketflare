@@ -41,6 +41,7 @@ const run = (over: Partial<AgentRun> = {}): AgentRun => ({
   input: { question: 'why' },
   output: { answer: 'because' },
   error: null,
+  committed: null,
   requestedByUserId: null,
   instanceId: RUN_ID,
   attempt: 1,

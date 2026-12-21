@@ -229,6 +229,15 @@ describe('imports between domains', () => {
       ['sales', 'kit-import', SHELL_TEST],
     ])
   })
+
+  it("points a domain's test at the test kit, naming what it imported", () => {
+    const TEST = 'apps/web/tests/sales/api/run.test.ts'
+    const files = twoDomains("import { onLeave } from '@/hr/public'")
+    files[TEST] =
+      "import { noteServerBuild } from '@rocketflare/kit-ui/api/app-version'\nexport {}\n"
+    const [found] = unitFindings(repo(files)).filter(f => f.file === TEST)
+    expect(found?.fix).toContain('grep -w noteServerBuild docs/kit-testkit/llms.txt')
+  })
 })
 
 describe('page slots (UiPlugin.sections)', () => {

@@ -153,6 +153,21 @@ interface SearchKnowledgeToolOptions {
   name?: string
   /** What the model is told the tool searches; replaces the default description's first sentence. */
   description?: string
+  /**
+   * What the organisation's records in the knowledge base are, one sentence per unit (the open
+   * units' `knowledgeDescription`). Non-empty, they become the tool's `promptHint`, so the system
+   * prompt says what the documents hold whenever search is offered.
+   */
+  recordDescriptions?: readonly string[]
+}
+
+/** The prompt hint naming what the organisation's records are; nothing without a description. */
+function recordsHint(descriptions: readonly string[] | undefined): { promptHint?: string } {
+  const lines = (descriptions ?? []).map(d => d.trim()).filter(Boolean)
+  if (lines.length === 0) return {}
+  return {
+    promptHint: `The organisation's documents (\`search_knowledge\`) include these records; search them for questions they answer:\n${lines.map(d => `- ${d}`).join('\n')}`,
+  }
 }
 
 export function searchKnowledgeTool(
@@ -164,6 +179,7 @@ export function searchKnowledgeTool(
     name: options.name ?? SEARCH_KNOWLEDGE_TOOL,
     mcp: { title: options.name ? options.name.replaceAll('_', ' ') : 'Search the knowledge base' },
     description: `${options.description ? `${options.description} Get back` : "Search this workspace's knowledge base — everything people uploaded or pasted — and get back"} the matching PASSAGES in full, grouped by the document they came from and located within it (\`passage\` n of \`totalPassages\`, and a \`charOffset\` you can hand to get_document to read around the match). Results are the CLOSEST passages, not a relevance filter: read them and discard any that do not answer the question, then search again with different wording. Use it before answering any question about the organisation's own material. Narrow to one document with \`documentId\`, read a whole document with \`get_document\`, or see what exists with \`list_documents\`. When nothing matches, the answer lists the documents that do exist so you can re-aim.${options.facts ? ' When the query names a known entity, the answer also carries `facts` about it, each with a `state`: when two facts are `conflicting`, or passages give different values, the sources disagree — say so and give each value with its document, never pick one silently.' : ''}`,
+    ...recordsHint(options.recordDescriptions),
     schema: searchKnowledgeInputSchema,
     // The query goes to the app's own embeddings model and reranker, which are part of the app,
     // not outside it: nothing leaves the organisation.

@@ -74,7 +74,7 @@ Keep `packages/shared` private.
 ```bash
 pnpm examples                          # what is here, and what needs what
 pnpm examples remove --all             # the plan: nothing is written
-pnpm examples remove --all --apply     # needs a clean git tree
+pnpm examples remove --all --apply     # needs a clean git tree; also writes a migration deleting the examples' flags
 pnpm db:generate --name remove-examples   # DROP TABLE for the example tables: read the SQL
 pnpm db:migrate && pnpm gate
 ```

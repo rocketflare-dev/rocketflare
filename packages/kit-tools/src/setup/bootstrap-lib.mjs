@@ -100,6 +100,35 @@ export function readDevVars(text) {
 }
 
 /**
+ * One line naming what this checkout runs on, so nobody reads the compose files for it: the dev
+ * port, the dev database (its port, name and compose project, when it is local) and the test
+ * database the suite uses (`checkoutDatabaseName`). A part it cannot tell is left out.
+ */
+export function describeCheckout({
+  devPort,
+  devDatabaseUrl,
+  devProject,
+  testDatabaseUrl,
+  testDatabase,
+}) {
+  const db = url => {
+    try {
+      const u = new URL(url)
+      return { port: u.port || '5432', name: decodeURIComponent(u.pathname.slice(1)) }
+    } catch {
+      return null
+    }
+  }
+  const parts = [`dev :${devPort}`]
+  const dev = devDatabaseUrl ? db(devDatabaseUrl) : null
+  if (dev)
+    parts.push(`dev db ${dev.name} on :${dev.port}${devProject ? ` (project ${devProject})` : ''}`)
+  const test = testDatabaseUrl ? db(testDatabaseUrl) : null
+  if (test && testDatabase) parts.push(`test db ${testDatabase} on :${test.port}`)
+  return parts.join(' · ')
+}
+
+/**
  * Where AI traces go (D32), as preflight reports it — read from `.dev.vars` values, never printing
  * one that is a secret (keys, `OTEL_EXPORTER_OTLP_HEADERS`). Mirrors `exporterSettings` in
  * `apps/web/src/api/observability/tracing.ts`: an explicit preset wins, else Langfuse when both
@@ -749,4 +778,37 @@ export function bootstrapStepPlan({ dbUrl = null, check = false, devVarsDatabase
     }
   }
   return { docker: true, database: 'compose', target: null, seedEnv: {} }
+}
+
+/** What each `dev-db.mjs` command accepts; `env` takes anything after `--`. */
+const DEV_DB_FLAGS = {
+  up: ['--json', '--port', '--neon', '--postgres'],
+  down: ['--json'],
+  status: ['--json'],
+  env: [],
+}
+
+/**
+ * `dev-db.mjs`'s arguments, checked before anything runs: `{ help: true }` for `--help` or `-h`,
+ * `{ error }` for an unknown command or flag (a mistyped flag must never stop a database), else
+ * `{ command }`. Missing command means `up`; `--port` takes a value (`--port 5440`, `--port=5440`).
+ */
+export function parseDevDbArgs(argv) {
+  const command = argv[0] && !argv[0].startsWith('-') ? argv[0] : 'up'
+  const rest = argv[0] === command ? argv.slice(1) : argv
+  const own = rest.indexOf('--') === -1 ? rest : rest.slice(0, rest.indexOf('--'))
+  if (own.includes('--help') || own.includes('-h')) return { help: true }
+  if (!(command in DEV_DB_FLAGS)) return { error: `unknown command "${command}"` }
+  const allowed = DEV_DB_FLAGS[command]
+  for (let i = 0; i < own.length; i++) {
+    const flag = own[i].split('=')[0]
+    if (!allowed.includes(flag)) return { error: `${command} does not take ${own[i]}` }
+    if (flag === '--port' && !own[i].includes('=')) {
+      if (own[i + 1] === undefined || own[i + 1].startsWith('-'))
+        return { error: '--port needs a value' }
+      i += 1
+    }
+  }
+  if (command === 'env' && rest.indexOf('--') === -1) return { error: 'env needs -- <command>' }
+  return { command }
 }

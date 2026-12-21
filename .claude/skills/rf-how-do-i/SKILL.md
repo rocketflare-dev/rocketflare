@@ -1,6 +1,6 @@
 ---
 name: rf-how-do-i
-description: Coaches someone through adding a feature to this app, naming where each layer goes, the decisions the kit forces and the traps it will fail them on, and writes a plan, never an implementation. Use when someone asks how to add or build a feature, resource or screen ("how do I add orders", "add expense approvals to my app", "I want approvals and a dashboard") or wants a plan before code; how to add a role or change what one can do ("a member who may only chat", "add a reviewer role"); how to change what a kit package does ("change how the chat stream formats tool calls"); and how to run, pin or write tests ("run kit-ai's tests", "a kit test fails after I removed knowledge", "pin my own nav", "test the settings page I changed").
+description: Coaches someone through how a feature would be built in this app, naming where each layer goes, the decisions the kit forces and the traps it will fail them on, and writes a plan, never an implementation. Use when someone asks how a feature, resource or screen would be built ("how do I add orders", "what would approvals take?") or wants a plan before any code, not when they ask for it to be built (that is `/rf-build`); how to add a role or change what one can do ("a member who may only chat", "add a reviewer role"); how to change what a kit package does ("change how the chat stream formats tool calls"); and how to run, pin or write tests ("run kit-ai's tests", "a kit test fails after I removed knowledge", "pin my own nav", "test the settings page I changed").
 argument-hint: "[what you want to build]"
 ---
 
@@ -27,6 +27,7 @@ the steps in order; how you interview is your judgement.
 | a nav count, a menu link, a header, a scoped search | other-questions.md, "A small seam" |
 | running, pinning, waiving or writing a test | other-questions.md, "A test" |
 | letting Claude or ChatGPT use the app | `/rf-mcp` |
+| building it now | `/rf-build` |
 
 ## 0. First question: does a plugin already do this?
 
@@ -83,8 +84,8 @@ plugin fill the slot column; the scaffold column is for what belongs to neither.
 
 The order: contract, schema, route (with its service), hook, page. Each layer is green before the next:
 `pnpm typecheck`, then its test. For each, name **the file in this repository to copy**: find the closest
-feature (`apps/web/src/example-hr/`, `apps/web/src/example-sales/`, or the app's own) instead of inventing
-a shape.
+feature (one file per need: `.claude/rules/kit/domains.md`, "One example file per need"; or the app's
+own) instead of inventing a shape.
 
 **Done when** every layer has a destination path and an existing file to model it on.
 

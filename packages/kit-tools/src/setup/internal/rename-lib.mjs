@@ -143,6 +143,11 @@ export const KIT = Object.freeze({
      * checkout on the same test ports, the kit's and each app's, must name one file.
      */
     /rocketflare(?=-test-servers-)/g,
+    /**
+     * The build map's folders, `.rocketflare/build/` and `.rocketflare/builds/`: `pnpm map` (a kit
+     * package) and the app's `.gitignore` and hooks must name the same ones.
+     */
+    /\.rocketflare(?=\/builds?\b)/g,
   ],
 })
 
@@ -637,6 +642,27 @@ export function restartAppVersion(packageJson, kitVersion) {
   return { packageJson: text, from: pkg.version, to: APP_START_VERSION, changelog: APP_CHANGELOG }
 }
 
+/** The words of the kit's own `package.json` description, which a copy must not keep. */
+const KIT_DESCRIPTION = 'the kit for agentic business applications'
+
+/**
+ * Describe the copy as itself. The root `package.json` arrives with the kit's description of the
+ * kit; while it still says so, it becomes `<display> — pnpm workspace: …`. An app that wrote its
+ * own keeps it. Only the top-level `"description"` value is rewritten, so the formatting survives.
+ * Returns `null` when there is nothing to do.
+ */
+export function appDescription(packageJson, display) {
+  const pkg = JSON.parse(packageJson)
+  if (typeof pkg.description !== 'string' || !pkg.description.includes(KIT_DESCRIPTION)) return null
+  const description = `${display} — pnpm workspace: apps/web (Hono API + React UI on Cloudflare Workers), apps/cli, packages/shared`
+  const escaped = JSON.stringify(description).slice(1, -1).replaceAll('$', '$$$$')
+  const text = packageJson.replace(
+    /^(\s*"description"\s*:\s*")(?:[^"\\]|\\.)*(")/m,
+    `$1${escaped}$2`
+  )
+  return JSON.parse(text).description === description ? text : null
+}
+
 // ---------------------------------------------------------------- argv
 
 export const USAGE = `usage: node packages/kit-tools/bin/rename.mjs [--dry-run] [--force] [--skip-install]
@@ -649,6 +675,7 @@ export const USAGE = `usage: node packages/kit-tools/bin/rename.mjs [--dry-run] 
   --dry-run         print the table of replacements per file and change nothing
   --force           run on a dirty git tree (commit or stash first, normally)
   --skip-install    do not run pnpm install / biome at the end (offline; run them yourself)
+  --verbose         list every file: the replacements per file, each kit-only file, what is kept
   --lock            accepted for older scripts, and does nothing: a copy keeps no lock file
 
 exit 0 ok · 1 error · 2 usage`
@@ -662,6 +689,7 @@ export function parseArgs(argv) {
     dryRun: false,
     force: false,
     skipInstall: false,
+    verbose: false,
     domain: undefined,
     colour: undefined,
   }
@@ -671,6 +699,7 @@ export function parseArgs(argv) {
     if (a === '--dry-run') opts.dryRun = true
     else if (a === '--force') opts.force = true
     else if (a === '--skip-install') opts.skipInstall = true
+    else if (a === '--verbose') opts.verbose = true
     else if (a === '--domain' || a === '--colour' || a === '--color') {
       const v = argv[i + 1]
       if (v === undefined || v.startsWith('--')) return { error: `${a} needs a value` }

@@ -12,6 +12,7 @@ import { useCreateConversation } from '@rocketflare/kit-ui/hooks/useChat'
 import { chatHandOverState } from '@rocketflare/kit-ui/hooks/useHandOver'
 import { useHomeSummary } from '@rocketflare/kit-ui/hooks/useHome'
 import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
+import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import { isAiNotConfigured } from '@rocketflare/kit-ui/streams/aguiStream'
 import { type FormEvent, type KeyboardEvent, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
@@ -152,6 +153,7 @@ export default function HomeComposer() {
 
 function ConnectModel() {
   const { can } = usePermissions()
+  const words = useOrgWords()
   const canConfigure = can('manage', 'AiConfig')
   return (
     <section
@@ -163,7 +165,7 @@ function ConnectModel() {
         <h2 className="text-base font-semibold">Connect a model</h2>
         <p className="text-sm text-secondary max-w-prose">
           {canConfigure
-            ? 'Chat, agents and search answer with a model your organisation chooses. Add one and you can ask anything here.'
+            ? `Chat, agents and search answer with a model your ${words.organisation} chooses. Add one and you can ask anything here.`
             : 'Chat, agents and search need a model. Ask an administrator to add one in Settings → AI.'}
         </p>
       </div>

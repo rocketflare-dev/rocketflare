@@ -15,6 +15,7 @@ import {
   applyEdit,
   dropOrphanImports,
   editProblems,
+  flagCleanupSql,
   keepModule,
   listExamples,
   planRemoval,
@@ -22,6 +23,7 @@ import {
   renderList,
   renderPlan,
   translateEdit,
+  writeFlagMigration,
   writePlan,
 } from '../../src/plugins/internal/examples-lib.mjs'
 import { deriveNames, KIT } from '../../src/setup/internal/rename-lib.mjs'
@@ -285,7 +287,8 @@ describe('the plan', () => {
       [],
       [],
     ])
-    expect(renderPlan(root, plan)).toContain('(already gone)')
+    expect(renderPlan(root, plan)).toMatch(/— \d+ edits?, \d+ already gone/)
+    expect(renderPlan(root, plan, { verbose: true })).toContain('(already gone)')
   })
 })
 
@@ -499,5 +502,90 @@ describe('recipe problems', () => {
     expect(recipeProblems({ id: 's', remove: { tables: ['Bad-Name'] } })).toEqual([
       "s: remove.tables: 'Bad-Name' is not a table name",
     ])
+  })
+})
+
+describe('feature flags', () => {
+  // alpha and beta each register a flag; the removal deletes their rows through a migration.
+  const FLAGGED = {
+    ...MANIFEST,
+    surfaces: MANIFEST.surfaces.map(s =>
+      s.id === 'alpha' || s.id === 'beta'
+        ? { ...s, remove: { ...s.remove, flags: [`${s.id}-flag`] } }
+        : s
+    ),
+  }
+
+  /** A migrations folder with one migration and its snapshot, as drizzle-kit leaves it. */
+  function withMigrations(root: string) {
+    const meta = path.join(root, 'apps/web/migrations/meta')
+    mkdirSync(meta, { recursive: true })
+    writeFileSync(path.join(root, 'apps/web/migrations/0000_init.sql'), 'CREATE TABLE x ();\n')
+    writeFileSync(
+      path.join(meta, '_journal.json'),
+      JSON.stringify({
+        version: '7',
+        dialect: 'postgresql',
+        entries: [{ idx: 0, version: '7', when: 1, tag: '0000_init', breakpoints: true }],
+      })
+    )
+    writeFileSync(
+      path.join(meta, '0000_snapshot.json'),
+      JSON.stringify({ id: 'snap-0', prevId: 'none', version: '7', tables: { x: {} } })
+    )
+    return root
+  }
+
+  it('names the flags in the plan, and says the migration deletes them and their overrides', () => {
+    const root = checkout(FLAGGED)
+    const plan = planRemoval(root, FLAGGED, { all: true })
+    expect(plan.flags).toEqual(['alpha-flag', 'beta-flag'])
+    const text = renderPlan(root, plan)
+    expect(text).toContain(
+      'apps/web/migrations/<next>_remove-examples-flags.sql — deletes the feature flags alpha-flag, beta-flag'
+    )
+    expect(text).toContain('pnpm db:migrate   # also deletes the flags alpha-flag, beta-flag')
+    // A surface with no flags plans none.
+    expect(planRemoval(root, MANIFEST, { all: true }).flags).toEqual([])
+  })
+
+  it('writes the next migration as drizzle-kit --custom would: SQL, journal entry, chained snapshot', () => {
+    const root = withMigrations(checkout(FLAGGED))
+    const plan = planRemoval(root, FLAGGED, { all: true })
+    const written = writeFlagMigration(root, plan, { now: 42, uuid: () => 'snap-1' })
+    expect(written).toBe('apps/web/migrations/0001_remove-examples-flags.sql')
+    expect(read(root, written ?? '')).toBe(flagCleanupSql(['alpha-flag', 'beta-flag']))
+    expect(read(root, written ?? '')).toContain(
+      `DELETE FROM "feature_flags" WHERE "key" IN ('alpha-flag', 'beta-flag');`
+    )
+    const journal = JSON.parse(read(root, 'apps/web/migrations/meta/_journal.json'))
+    expect(journal.entries.at(-1)).toEqual({
+      idx: 1,
+      version: '7',
+      when: 42,
+      tag: '0001_remove-examples-flags',
+      breakpoints: true,
+    })
+    // The schema did not change: the snapshot is the previous one, chained to it.
+    expect(JSON.parse(read(root, 'apps/web/migrations/meta/0001_snapshot.json'))).toEqual({
+      id: 'snap-1',
+      prevId: 'snap-0',
+      version: '7',
+      tables: { x: {} },
+    })
+    // A second run (a half-finished removal) writes nothing more.
+    expect(writeFlagMigration(root, plan)).toBeNull()
+    expect(JSON.parse(read(root, 'apps/web/migrations/meta/_journal.json')).entries).toHaveLength(2)
+  })
+
+  it('writes nothing with no flags or no migrations folder, and refuses a malformed key', () => {
+    const root = withMigrations(checkout())
+    expect(writeFlagMigration(root, planRemoval(root, MANIFEST, { all: true }))).toBeNull()
+    const bare = checkout(FLAGGED)
+    expect(writeFlagMigration(bare, planRemoval(bare, FLAGGED, { all: true }))).toBeNull()
+    expect(recipeProblems({ id: 's', remove: { flags: ["x'; drop table y"] } })).toEqual([
+      "s: remove.flags: 'x'; drop table y' is not a feature flag key",
+    ])
+    expect(() => flagCleanupSql(['ok', 'B A D'])).toThrow(/not a feature flag key/)
   })
 })

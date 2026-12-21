@@ -19,7 +19,7 @@ import {
 import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
 import { useNavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
 import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
-import { type KitUiUnit, useKitUi } from '@rocketflare/kit-ui/kit-ui'
+import { type KitUiUnit, useKitUi, useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import type { Actions, Subjects } from '@rocketflare/shared/permissions'
 import type { ReactElement } from 'react'
 import AgentModelsSettings from './AgentModels'
@@ -58,6 +58,7 @@ export default function SettingsLayout({
 } = {}) {
   const { units } = useKitUi()
   const { tenant, tenancyMode } = useAuth()
+  const words = useOrgWords()
   const { can } = usePermissions()
   const single = tenancyMode === 'single'
   const canAccess = useNavGuard()
@@ -93,7 +94,7 @@ export default function SettingsLayout({
         description={
           single
             ? 'People, API keys and preferences.'
-            : `Manage ${tenant?.name ?? 'this organisation'}.`
+            : `Manage ${tenant?.name ?? `this ${words.organisation}`}.`
         }
       />
       <URLSectionNav

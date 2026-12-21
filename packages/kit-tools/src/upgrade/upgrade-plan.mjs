@@ -106,6 +106,7 @@ import { comparePluginWithKit } from './plugin-compat.mjs'
 import {
   byteOrder,
   classifyPluginFolders,
+  GENERATED_DIRS,
   GENERATED_FILES,
   GENERATED_PACKAGE_FILES,
   hashBytes,
@@ -2168,6 +2169,7 @@ export const NOT_OWN_CODE = Object.freeze([
   'docs/upgrades/**',
   'pnpm-lock.yaml',
   ...GENERATED_FILES,
+  ...GENERATED_DIRS.map(dir => `${dir}**`),
   '**/dist/**',
   '**/.wrangler/**',
   'coverage/**',
@@ -2717,7 +2719,7 @@ export function upgradeCommands(plan) {
       cmd: 'node',
       args: ['packages/kit-tools/bin/plugin-api-doc.mjs'],
       why: 'the plugin API reference',
-      regenerates: ['docs/plugin-api.md', ...GENERATED_PACKAGE_FILES],
+      regenerates: ['docs/plugin-api.md', ...GENERATED_DIRS, ...GENERATED_PACKAGE_FILES],
     },
     {
       id: 'unit-doors',

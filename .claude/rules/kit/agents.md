@@ -11,7 +11,8 @@ paths:
 An agent is a definition (`@rocketflare/kit-agents/definition`) with a `run(ctx)`. A domain or a plugin lists
 its own in its `agents` slot; the app's list is `apps/web/src/api/services/agents/KIT.md`. Starting one from
 a route, a job or an event: `.claude/rules/kit/plugin-server.md`. Its tools: `.claude/rules/kit/tools.md`.
-Running today's code over past runs: `/rf-agent-replay`.
+Running today's code over past runs: `/rf-agent-replay`. Every `meta` field and `AgentCtx` member with its
+type, without reading source: `grep -w AgentCtx docs/kit-sdk/llms.txt` gives its lines in `docs/kit-sdk/ai.md`.
 
 ## What `meta` declares
 
@@ -47,6 +48,23 @@ Running today's code over past runs: `/rf-agent-replay`.
 - **A side effect goes through `ctx.once(key, fn)`.** It is at-least-once with a recorded result; return
   ids, not rows. A key is used once per attempt: in a loop, pass what differs as `{ inputs }`, never a
   counter. A pure model call inside one is `{ replay: 'rerun' }`
+- **Index what a run made with `ctx.ingestDocument`**, inside `once`, with an `externalId`. Never build a
+  `PluginContext` from the run to call `ingestDocument`: the method is bound to the run's organisation
+- **A retry finishes the steps after a saved record.** A run that dies after the insert re-enters
+  `run()`, finds its record and must still do what came after (index it, notify), never return
+  "exists" early. Test it: interrupt the run after the save, run it again, assert the later steps ran
+- **"The model failed" is not "nothing found".** Only an explicit answer means nothing found: a field in
+  the forced tool's schema (`found: false`). A provider error, an answer that fails `structured`'s
+  schema, or one that fails your own check (a required field missing) throws, and the run fails. The
+  page then says the read failed and what was kept, in its own words: `run.error` is the kit's sentence
+  for the log (`submit_answer: the model did not return valid input`), never shown to a person
+- **Leave `maxTokens` at its default (4096) unless the answer needs more.** A structured answer cut off
+  at the limit is asked once more at double it, then fails `cut off at maxTokens N`: raise it, never lower
+  it to save money
+- **Past the point of no return, call `ctx.committed(value)`** (ids and scalars) after the `once` that
+  saved: a failed or cancelled run then carries it as `run.committed`, and the page reads that to say
+  what was kept (null: nothing was), never a guess from `status`. One value per run; each call replaces
+  it, so a retry recording it again keeps one
 - **`ctx.interrupt({ key, spec })` parks the run**, perhaps for days and across a deploy. Derive `key`
   from an entity id, a step name or the question, never from a counter or a clock, or the run asks
   forever. Put what follows it behind `ctx.once`

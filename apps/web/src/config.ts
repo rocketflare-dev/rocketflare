@@ -22,11 +22,14 @@ import { BRAND } from './brand'
 const appConfig = configSlice({})
 
 const slices = [
-  // The app's names (`src/brand.ts`): its slug, and the name it shows and sends mail as.
+  // The app's names (`src/brand.ts`): its slug, the name it shows and sends mail as, its word.
   coreConfig({
     APP_SLUG: BRAND.slug,
     APP_NAME: BRAND.name,
     EMAIL_FROM: `${BRAND.name} <noreply@example.com>`,
+    // What emails and server messages call an organisation: the brand's word, as the screens say.
+    ORG_WORD: BRAND.words.organisation,
+    ORG_WORDS: BRAND.words.organisations,
     // The host ceiling on a plugin public mount's or public site form's body (413 above it): the
     // app's to raise for a protocol that needs more (a SCIM bulk request, a signed SAML POST);
     // `PUBLIC_BODY_MAX_BYTES` in `[vars]` overrides it per deployment.

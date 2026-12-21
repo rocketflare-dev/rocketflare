@@ -78,14 +78,25 @@ export const agentKeyBaseSchema = z.string().min(1)
  * interrupts: `'requester'` (the default — whoever can see the run) or `'admin'`.
  */
 export interface AgentMeta<Input = unknown, Output = unknown> {
+  /** The agent's key, unique among the app's agents: `<unit id>.<name>` by convention. */
   key: AgentKey
+  /** The name a person sees in the agent list and on a run. */
   title: string
+  /** One line saying what the agent does, shown under its title. */
   description: string
-  /** Output type `Input` — the raw (`unknown`) side may carry defaults/coercions. */
+  /**
+   * Validates a run's input at the route and again before `run()`. Output type `Input` — the raw
+   * (`unknown`) side may carry defaults/coercions.
+   */
   inputSchema: z.ZodType<Input, unknown>
+  /** Validates what `run()` returns before the run persists it as its output. */
   outputSchema: z.ZodType<Output, unknown>
   /** Registry prompt (and `agent_models` assignment key) the agent runs with. */
   promptKey: z.infer<typeof promptKeySchema>
+  /**
+   * True: at most one active run (queued, running or awaiting input) per organisation. False: any
+   * number at once.
+   */
   exclusive: boolean
   /**
    * Who may answer this agent's interrupts. `'requester'` (the default) is "whoever
@@ -104,7 +115,7 @@ export interface AgentMeta<Input = unknown, Output = unknown> {
    */
   feature?: FeatureName
   /**
-   * `'unit'`: only its unit's code starts this agent (`RequestCtx.startAgentRun` from its own unit
+   * `'unit'` means only its unit's code starts this agent (`RequestCtx.startAgentRun` from its own unit
    * or one that `dependsOn` it, a job's or a trigger's start), as a domain's page starts its own
    * agents. The kit's generic doors leave it out for everyone but a run admin of its unit (owner,
    * admin, support, a member granted the unit's admin): `GET /api/agents` does not list it and
@@ -141,8 +152,8 @@ export interface AgentMeta<Input = unknown, Output = unknown> {
    */
   version?: number
   /**
-   * Keys from ORDER, not data: a repeated `ctx.once` label is the next occurrence (`label@2`)
-   * rather than a conflict. Only sound when a run never meets another version of the code, so a
+   * True keys `ctx.once` calls by their order, not their data. A repeated `ctx.once` label is the
+   * next occurrence (`label@2`) rather than a conflict. Only sound when a run never meets another version of the code, so a
    * pinned agent's `onVersionChange` is always `fail`.
    */
   pinned?: boolean
@@ -643,6 +654,11 @@ export function buildAgentContracts<const U extends readonly ContractUnit[]>(uni
     /** The ceiling the agent asserts on its computed autonomy tier, when it asserts one. */
     maxAutonomy: maxAutonomySchema.optional(),
     /**
+     * `'unit'` when only its unit's code starts it (`AgentMeta.startedBy`): the Agents pages show
+     * no Run for it, only that it starts on its own. Absent: a person may start it.
+     */
+    startedBy: z.literal('unit').optional(),
+    /**
      * The agent's `inputSchema` as JSON Schema, produced server-side by `toolInputSchema()`
      * (`@rocketflare/kit-ai/tool-loop/agent-loop`). Three reasons it is this and not zod: the
      * conversion already exists; it keeps zod off the client, which is what holds the zod-3/zod-4
@@ -663,6 +679,12 @@ export function buildAgentContracts<const U extends readonly ContractUnit[]>(uni
     input: z.unknown(),
     output: z.unknown().nullable(),
     error: z.string().nullable(),
+    /**
+     * What the run recorded it had durably done (`ctx.committed`), whatever its end: on a failed
+     * or cancelled run, what was saved before it stopped. Null when nothing was recorded; defaulted
+     * for an older server.
+     */
+    committed: z.unknown().nullable().default(null),
     requestedByUserId: z.string().uuid().nullable(),
     /** The Workflow instance id (= run id). Null only for a row created outside the runtime. */
     instanceId: z.string().nullable(),

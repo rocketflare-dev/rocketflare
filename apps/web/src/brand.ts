@@ -21,6 +21,11 @@
  * - `devAccountsExtra` (optional, absent in the kit) adds an account per role the app declares
  *   (`APP_ROLES`), seeded into the tenant and offered as a quick login after the kit's three:
  *   `devAccountsExtra: [{ email: 'reviewer@example.test', name: 'Rae Reviewer', role: 'reviewer' as const }]`.
+ * - `words` is what the kit's screens call an organisation (the tenant), lower case, singular and
+ *   plural: `{ organisation: 'practice', organisations: 'practices' }`. The forms a screen
+ *   writes are derived from it (`orgWords` in `@rocketflare/kit-contracts/branding`). The server
+ *   reads it as `ORG_WORD` and `ORG_WORDS` (`src/config.ts`): its emails and the messages of the
+ *   errors it answers say the same word.
  *
  * Plain data, importing nothing: the seed reads it under Node, the UI through `ui/brand/`. The
  * drawings (the mark, the sign-in panel's art) are `ui/brand/`.
@@ -30,4 +35,5 @@ export const BRAND = Object.freeze({
   name: 'Rocketflare',
   tagline: "Your team's work, its knowledge and its agents, in one place.",
   devAccountDomain: 'rocketflare.local',
+  words: { organisation: 'organisation', organisations: 'organisations' },
 })

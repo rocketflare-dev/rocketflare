@@ -108,6 +108,32 @@ describe('callStructuredTool', () => {
     ).rejects.toBeInstanceOf(StructuredOutputError)
     expect(stubborn.calls).toHaveLength(2)
   })
+
+  it('asks a cut-off answer again at double the limit, then names the limit', async () => {
+    const cut = {
+      stopReason: 'max_tokens' as const,
+      toolUses: [{ name: 'record_summary', input: { summary: 'par' } }],
+    }
+    const client = new FakeChatClient([
+      cut,
+      { toolUses: [{ name: 'record_summary', input: { summary: 'ok', keywords: ['a'] } }] },
+    ])
+    const out = await callStructuredTool(client, {
+      model: 'm',
+      system: 's',
+      messages: [{ role: 'user', content: 'go' }],
+      tool,
+      maxTokens: 1000,
+    })
+    expect(out.summary).toBe('ok')
+    expect(client.calls.map(c => c.maxTokens)).toEqual([1000, 2000])
+    expect(client.calls[1]?.messages).toHaveLength(1)
+
+    const short = new FakeChatClient([cut, cut])
+    await expect(
+      callStructuredTool(short, { model: 'm', system: 's', messages: [], tool, maxTokens: 1000 })
+    ).rejects.toThrow('cut off at maxTokens 2000')
+  })
 })
 
 const ZERO_TEST_USAGE = { inputTokens: 0, outputTokens: 0 }

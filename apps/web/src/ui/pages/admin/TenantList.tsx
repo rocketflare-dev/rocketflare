@@ -15,6 +15,7 @@ import {
 import { timeAgo } from '@rocketflare/kit-ui/display/format'
 import { useAdminTenants } from '@rocketflare/kit-ui/hooks/useAdminTenants'
 import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
+import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import { useState } from 'react'
 import { Link, Navigate } from 'react-router'
 
@@ -26,6 +27,7 @@ const FILTERS: { value: TenantStatus | 'all'; label: string }[] = [
 
 export default function TenantList() {
   const { tenancyMode } = useAuth()
+  const words = useOrgWords()
   const [q, setQ] = useState('')
   const [status, setStatus] = useState<TenantStatus | 'all'>('all')
   const [page, setPage] = useState(1)
@@ -43,7 +45,7 @@ export default function TenantList() {
   return (
     <SectionPanel
       flush
-      title="Organisations"
+      title={words.Organisations}
       description={data ? `${data.pagination.total} total` : undefined}
       actions={
         <>
@@ -80,13 +82,13 @@ export default function TenantList() {
           <SkeletonRows rows={3} />
         </div>
       ) : items.length === 0 ? (
-        <EmptyState icon={BuildingOffice2Icon} message="No organisations match" />
+        <EmptyState icon={BuildingOffice2Icon} message={`No ${words.organisations} match`} />
       ) : (
         <div className="overflow-x-auto">
           <table className="data-table">
             <thead>
               <tr>
-                <th>Organisation</th>
+                <th>{words.Organisation}</th>
                 <th>Members</th>
                 <th>Last active</th>
                 <th>Created</th>

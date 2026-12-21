@@ -13,7 +13,7 @@
  * means is read from `.rocketflare.json` — its surface's `paths`, and its `remove` recipe: the
  * edits to files it does not own, the commands run after, the steps left for a person — so the
  * logic is `packages/kit-tools/src/plugins/internal/examples-lib.mjs` and this file only reads arguments, checks the tree and
- * runs what the plan says. The reference plugin is handed to `pnpm plugin remove`. Nothing is
+ * runs what the plan says, the flag-cleanup migration included. The reference plugin is handed to `pnpm plugin remove`. Nothing is
  * written without `--apply`; with it, the plan is refused whole when any part of it is.
  *
  * Exit codes: 0 ok · 1 refused or failed · 2 usage.
@@ -27,6 +27,7 @@ import {
   planRemoval,
   renderList,
   renderPlan,
+  writeFlagMigration,
   writePlan,
 } from '../src/plugins/internal/examples-lib.mjs'
 import { dirtyTree } from '../src/repository/git-lib.mjs'
@@ -35,7 +36,7 @@ import { readManifest } from '../src/repository/internal/manifest.mjs'
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 
 const USAGE = `usage: pnpm examples [list]
-       pnpm examples remove <id…> | --all [--apply] [--allow-dirty]
+       pnpm examples remove <id…> | --all [--apply] [--allow-dirty] [--verbose]
 
   list                 every example in this checkout: present, removed or kept, and what needs what;
                        then the optional features it can remove (feature-chat, feature-knowledge)
@@ -45,6 +46,7 @@ const USAGE = `usage: pnpm examples [list]
     --apply            carry the plan out: plugins through pnpm plugin remove, then the deletes,
                        the edits, the formatting and the commands the recipes name
     --allow-dirty      apply onto a tree with uncommitted changes
+    --verbose          list each edit in a file, not just how many
 `
 
 function stop(code, ...lines) {
@@ -53,13 +55,21 @@ function stop(code, ...lines) {
 }
 
 function parseArgs(argv) {
-  const args = { command: 'list', ids: [], all: false, apply: false, allowDirty: false }
+  const args = {
+    command: 'list',
+    ids: [],
+    all: false,
+    apply: false,
+    allowDirty: false,
+    verbose: false,
+  }
   const rest = [...argv]
   if (rest[0] === 'list' || rest[0] === 'remove') args.command = rest.shift()
   for (const a of rest) {
     if (a === '--all') args.all = true
     else if (a === '--apply') args.apply = true
     else if (a === '--allow-dirty') args.allowDirty = true
+    else if (a === '--verbose') args.verbose = true
     else if (a === '--help' || a === '-h') stop(0, USAGE)
     else if (a.startsWith('-')) stop(2, `unknown option ${a}`, '', USAGE)
     else args.ids.push(a)
@@ -99,7 +109,7 @@ try {
   stop(1, `✖ ${error instanceof Error ? error.message : error}`)
 }
 if (!args.apply || plan.refused.length || plan.ids.length === 0) {
-  process.stdout.write(renderPlan(REPO_ROOT, plan))
+  process.stdout.write(renderPlan(REPO_ROOT, plan, { verbose: args.verbose }))
   process.exit(plan.refused.length ? 1 : 0)
 }
 
@@ -133,10 +143,14 @@ if (rest.refused.length) {
 }
 const written = writePlan(REPO_ROOT, rest)
 console.log(`✔ deleted ${rest.deletes.length} files, edited ${written.length}`)
+// The flags the removed surfaces registered leave every database through a migration of their own.
+const flagMigration = writeFlagMigration(REPO_ROOT, rest)
+if (flagMigration)
+  console.log(`✔ wrote ${flagMigration} (deletes the flags ${rest.flags.join(', ')})`)
 const formatted = formatWritten(REPO_ROOT, written, { warn: line => console.warn(line) })
 if (formatted) console.log(`✔ ${formatted.replace(/ \(.*\)$/, '')}`)
 for (const command of plan.run) {
   console.log(`→ ${command}`)
   runNode(command)
 }
-process.stdout.write(`\n${renderPlan(REPO_ROOT, plan, { applied: true })}`)
+process.stdout.write(`\n${renderPlan(REPO_ROOT, plan, { applied: true, verbose: args.verbose })}`)

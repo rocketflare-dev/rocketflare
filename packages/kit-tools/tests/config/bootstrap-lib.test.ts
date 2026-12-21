@@ -22,6 +22,7 @@ import {
   chooseDevDbPort,
   databaseUrlPort,
   databaseUrlTarget,
+  describeCheckout,
   describeTracing,
   extractSeedKey,
   fillDevVars,
@@ -31,6 +32,7 @@ import {
   localDriverFor,
   parseBootstrapArgs,
   parseBootstrapSkip,
+  parseDevDbArgs,
   parseNvmrc,
   parseWhoami,
   placeholderBrandWarnings,
@@ -57,6 +59,31 @@ describe('parseNvmrc / versionAtLeast', () => {
     expect(versionAtLeast('v22.12.0', 24)).toBe(false)
     expect(versionAtLeast(undefined, 24)).toBe(false)
     expect(versionAtLeast('node: command not found', 24)).toBe(false)
+  })
+})
+
+describe('describeCheckout (preflight)', () => {
+  it('names the dev port, the dev database with its project, and the test database', () => {
+    expect(
+      describeCheckout({
+        devPort: 23030,
+        devDatabaseUrl: 'postgresql://u:p@localhost:23031/app_dev',
+        devProject: 'rocketflare-dev-0abc123',
+        testDatabaseUrl: 'postgresql://u:p@localhost:5433/app_test',
+        testDatabase: 'app_test_1234abcd',
+      })
+    ).toBe(
+      'dev :23030 · dev db app_dev on :23031 (project rocketflare-dev-0abc123) · test db app_test_1234abcd on :5433'
+    )
+  })
+
+  it('leaves out what it cannot tell, and never prints the password', () => {
+    const line = describeCheckout({
+      devPort: 3000,
+      devDatabaseUrl: 'postgresql://u:secretpw@db.neon.tech/app',
+    })
+    expect(line).toBe('dev :3000 · dev db app on :5432')
+    expect(line).not.toContain('secretpw')
   })
 })
 
@@ -757,5 +784,25 @@ describe('bootstrap.mjs with steps skipped', () => {
     expect(result.status).toBe(2)
     expect(result.stderr).toMatch(/unknown step nope/)
     expect(result.stdout).not.toMatch(/1\/10/)
+  })
+})
+
+describe('parseDevDbArgs (dev-db.mjs)', () => {
+  it('answers help before anything runs, for every command', () => {
+    expect(parseDevDbArgs(['down', '--help'])).toEqual({ help: true })
+    expect(parseDevDbArgs(['-h'])).toEqual({ help: true })
+  })
+
+  it('refuses an unknown flag or command instead of running', () => {
+    expect(parseDevDbArgs(['down', '--force'])).toEqual({ error: 'down does not take --force' })
+    expect(parseDevDbArgs(['stop'])).toEqual({ error: 'unknown command "stop"' })
+    expect(parseDevDbArgs(['up', '--port'])).toEqual({ error: '--port needs a value' })
+  })
+
+  it('accepts what each command takes', () => {
+    expect(parseDevDbArgs([])).toEqual({ command: 'up' })
+    expect(parseDevDbArgs(['up', '--port', '5440', '--neon', '--json'])).toEqual({ command: 'up' })
+    expect(parseDevDbArgs(['up', '--port=5440'])).toEqual({ command: 'up' })
+    expect(parseDevDbArgs(['env', '--', 'pnpm', 'seed', '--help'])).toEqual({ command: 'env' })
   })
 })

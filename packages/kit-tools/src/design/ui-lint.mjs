@@ -125,6 +125,11 @@ export const UI_RULES = {
     message: 'A form of three or more fields in a modal.',
     fix: 'A surface somebody fills in or acts on is usually a page (`.claude/rules/kit/ui.md` "Pages and components"). Does the brief earn the modal?',
   },
+  'hand-built-search': {
+    severity: 'reflex',
+    message: 'A hand-built search field (`<input type="search">`).',
+    fix: '`SearchInput` (`@rocketflare/kit-sdk/ui-kit`) has the icon, the clear button and the debounce. Does the field need what it cannot do?',
+  },
   'section-numbers': {
     severity: 'reflex',
     message: 'A numbered section heading ("01", "1.", "§").',
@@ -522,6 +527,17 @@ function modalFindings(code, file) {
   return out
 }
 
+/** An `<input type="search">` outside kit-ui's own `SearchInput`. */
+function searchInputFindings(code, file) {
+  if (file.endsWith('components/shared/SearchInput.tsx')) return []
+  const out = []
+  const re = /<input\b[^>]*?type=(?:"search"|'search'|\{\s*['"]search['"]\s*\})/g
+  for (let m = re.exec(code); m; m = re.exec(code)) {
+    out.push(finding('hand-built-search', file, lineAt(code, m.index)))
+  }
+  return out
+}
+
 /** The tag that starts at `i` (`<Name` or `</Name` or `<>`), or null. */
 function readTag(code, i) {
   const m = /^<(\/?)([A-Za-z][\w.]*)?/.exec(code.slice(i, i + 80))
@@ -591,6 +607,7 @@ export function lintTsx(text, file = '') {
     ...eyebrowFindings(code, file),
     ...cardGridFindings(code, file),
     ...modalFindings(code, file),
+    ...searchInputFindings(code, file),
     ...(/\.(tsx|jsx)$/.test(file) || file === '' ? nestedCardFindings(code, file) : []),
   ]
   return sortFindings(applyAllows(dedupe(found), text, file))

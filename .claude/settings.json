@@ -50,6 +50,11 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/packages/kit-tools/bin/guard.mjs\"",
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "test -e \"$CLAUDE_PROJECT_DIR/.rocketflare/build/state.json\" || exit 0; node \"$CLAUDE_PROJECT_DIR/packages/kit-tools/bin/map-hook.mjs\"",
+            "timeout": 10
           }
         ]
       }
@@ -64,6 +69,16 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "test -e \"$CLAUDE_PROJECT_DIR/.rocketflare/build/state.json\" || exit 0; node \"$CLAUDE_PROJECT_DIR/packages/kit-tools/bin/map-hook.mjs\"",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "Stop": [
@@ -73,6 +88,11 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/packages/kit-tools/bin/guard.mjs\"",
             "timeout": 15
+          },
+          {
+            "type": "command",
+            "command": "test -e \"$CLAUDE_PROJECT_DIR/.rocketflare/build/state.json\" || exit 0; node \"$CLAUDE_PROJECT_DIR/packages/kit-tools/bin/map-hook.mjs\"",
+            "timeout": 30
           }
         ]
       }

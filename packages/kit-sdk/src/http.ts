@@ -309,6 +309,7 @@ export interface RequestCtx extends PluginContext, PluginAuth {
    * gets shipped.
    */
   enqueue(input: JobInput, options?: { delaySeconds?: number }): Promise<JobEnvelope>
+  /** `enqueue` for several jobs in one send. */
   enqueueMany(inputs: readonly JobInput[], options?: { delaySeconds?: number }): Promise<void>
   /**
    * Tell this organisation's open tabs that a family of rows moved. `entity` IS the query-key
@@ -383,11 +384,17 @@ export interface RequestCtx extends PluginContext, PluginAuth {
 
   // ---- failing -----------------------------------------------------------------------------
 
+  /** Throw a 404 in the error envelope. */
   notFound(message?: string, code?: string): never
+  /** Throw a 400 in the error envelope, `details` carried as is. */
   badRequest(message?: string, code?: string, details?: unknown): never
+  /** Throw a 403 in the error envelope. */
   forbidden(message?: string, code?: string): never
+  /** Throw a 401 in the error envelope. */
   unauthorized(message?: string): never
+  /** Throw a 409 in the error envelope, `details` carried as is. */
   conflict(message?: string, code?: string, details?: unknown): never
+  /** Throw a 503 in the error envelope. */
   unavailable(message?: string, code?: string): never
 
   // ---- escaping ------------------------------------------------------------------------------

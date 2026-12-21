@@ -18,6 +18,8 @@ export interface RemoveRecipe {
   steps?: string[]
   /** A feature's tables, which a kit package defines: dropped by the migration step. */
   tables?: string[]
+  /** The feature flag keys it registers: their rows are deleted by a migration `--apply` writes. */
+  flags?: string[]
 }
 
 export interface ExampleSurface {
@@ -67,6 +69,8 @@ export interface RemovalPlan {
   deletes: string[]
   writes: PlannedWrite[]
   tables: string[]
+  /** The feature flags the removed surfaces registered (`remove.flags`), sorted. */
+  flags: string[]
   run: string[]
   steps: string[]
 }
@@ -74,6 +78,20 @@ export interface RemovalPlan {
 export const EDIT_KINDS: readonly string[]
 export const MIGRATION_NAME: string
 export function migrationName(plan: Pick<RemovalPlan, 'features'>): string
+export const MIGRATIONS_DIR: string
+export function flagMigrationName(plan: Pick<RemovalPlan, 'features'>): string
+/** The SQL that deletes these flags' overrides and platform rows. Throws on a malformed key. */
+export function flagCleanupSql(flags: readonly string[]): string
+/**
+ * Write the plan's flag cleanup as the next migration (SQL, journal entry, copied snapshot), as
+ * `drizzle-kit generate --custom` would. The file written (repo-relative), or null when there is
+ * nothing to write or it is already there.
+ */
+export function writeFlagMigration(
+  root: string,
+  plan: Pick<RemovalPlan, 'features' | 'flags'>,
+  options?: { now?: number; uuid?: () => string }
+): string | null
 export function exampleSurfaces(manifest: unknown): ExampleSurface[]
 export function removableSurfaces(manifest: unknown): ExampleSurface[]
 export function requiredBy(surface: unknown): string[]
@@ -98,5 +116,9 @@ export function planRemoval(
   request: { ids?: readonly string[]; all?: boolean }
 ): RemovalPlan
 export function describeEdit(edit: ExampleEdit): string
-export function renderPlan(root: string, plan: RemovalPlan, options?: { applied?: boolean }): string
+export function renderPlan(
+  root: string,
+  plan: RemovalPlan,
+  options?: { applied?: boolean; verbose?: boolean }
+): string
 export function writePlan(root: string, plan: RemovalPlan): string[]

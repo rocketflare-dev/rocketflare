@@ -992,7 +992,7 @@ export function importFindings(repoRoot, units, { coreFiles = null } = {}) {
           finding('fail', unit.id, 'kit-import', {
             ...where(file, imported.line),
             problem: `imports '${imported.specifier}', a kit module that is not a declared entry`,
-            fix: `replace with: ${suggestionFor(normalised)}`,
+            fix: testKitHint(file, imported) ?? `replace with: ${suggestionFor(normalised)}`,
           })
         )
       }
@@ -1756,4 +1756,17 @@ export function incomingPluginFindings(repoRoot, manifest, { kitManifest = null 
     }
   }
   return out
+}
+
+/**
+ * In a test, a kit module's helper is the test kit's to hand out: name the symbols and where to find
+ * them, rather than the SDK. Null outside `tests/`.
+ */
+function testKitHint(file, imported) {
+  if (!/(^|\/)tests\//.test(file)) return null
+  const names = (imported.names ?? []).join(' ') || '<Name>'
+  return (
+    `in a test, take it from the test kit ('@testkit/integration', '@testkit/unit' or ` +
+    `'@rocketflare/kit-testkit/<subpath>'): grep -w ${names} docs/kit-testkit/llms.txt`
+  )
 }

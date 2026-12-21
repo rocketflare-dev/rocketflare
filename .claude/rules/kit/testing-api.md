@@ -19,7 +19,7 @@ database rules: `.claude/rules/kit/testing.md`. The harness: `packages/kit-testk
 | a producer | the route | `stubs(env).queue.messages`, and that the work was not done inline | the route's own test |
 | a job | `processJobsBatch(batch, { env, config, logger, platform: testPlatform(env), contracts, createDb })` | rows, `ack`, `retry` | `packages/kit-core/tests/api/jobs-consumer.test.ts` |
 | cron | `runCron(cron, env, ctx, { unit, tenants })` | each task's report; unknown cron is `[]` | `packages/kit-core/tests/api/` |
-| an agent run | `runAgent`, or the Workflow with `createFakeWorkflowStep()` | step names, `agent_runs`, `agent_run_events` | `apps/web/tests/api/agent-run-workflow.test.ts` |
+| an agent run | `runAgent`, or the Workflow with `createFakeWorkflowStep()` | step names, `agent_runs`, `agent_run_events` | `packages/kit-agents/tests/api/agent-run-runtime.test.ts` |
 | a nudge | the route, then `waitOnExecutionContext(ctx)` | `stubs(env).hub.broadcasts` | `realtime-nudges.test.ts` |
 | an upload | `directUpload(env, cookie, target, file, fields?)` | the row, `stubs(env).files.objects`, 413 and 415 | `uploads.test.ts` |
 | knowledge | the `RecordingAi` stub as embedder and converter | `documents.status`, chunks, another tenant's search | `ingest-retrieval.test.ts` |
@@ -34,6 +34,10 @@ database rules: `.claude/rules/kit/testing.md`. The harness: `packages/kit-testk
 - An adapter takes an injected `fetch`. No test reaches a provider
 
 ## Traps
+
+- **An app test gets the host as `testHost`** (`@rocketflare/kit-testkit/fixtures/entry-points`): an
+  agent run is `class AgentRunWorkflow extends createAgentRunWorkflow(testHost) {}`. Never import
+  `@/kit` into a test: it reaches every unit's internals, and the unit-boundary check fails
 
 - **Scope `runCron`** with `unit` and `tenants`: unscoped, a tick runs every task for every tenant in the
   suite
