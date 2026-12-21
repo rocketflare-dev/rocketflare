@@ -59,8 +59,14 @@ const IN_SCOPE = [
   /^apps\/evals\//,
   /^packages\/(?:kit|plugin)-[^/]+\/(?:.+\/)?tests\//,
 ]
+/**
+ * kit-examples' own tests run over the test kit's fixture app, which wires the package: removing
+ * an example from an app never touches them.
+ */
+const NOT_SCANNED = /^packages\/kit-examples\//
 const isScanned = (f: string) =>
   IN_SCOPE.some(re => re.test(f)) &&
+  !NOT_SCANNED.test(f) &&
   !f.split('/').includes('kit-only') &&
   /\.(ts|tsx|mts|mjs|js|json|jsonl|md)$/.test(f)
 const scanned = files.filter(isScanned)

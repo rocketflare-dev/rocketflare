@@ -1,7 +1,8 @@
 /**
- * The package projects: every kit package's own tests (its `tests/<kind>` folders), run over
+ * The package projects: every kit package's own tests (its `tests/<kind>` folders, kit-examples'
+ * `tests/<example>/<kind>`), run over
  * the test kit's fixture app (`packages/kit-testkit/kit-app/`, a snapshot of the kit's own scaffold with no
- * domain and no plugin of an app's), never over the checkout's app. `pnpm test` runs them in the
+ * plugin and none of an app's domains: its domains are kit-examples'), never over the checkout's app. `pnpm test` runs them in the
  * kit (`gate/internal/test-plan.mjs`, the `pkg` suite), and in an app for the packages
  * `pnpm test --kit <id>` names (`testTiers(root).fixture`).
  *

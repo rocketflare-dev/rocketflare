@@ -270,6 +270,9 @@ describe("the kit's UI is scanned by the kit's own stylesheet", () => {
     const styled = present
       // kit-tools ships no UI: its `className` is a Durable Object's class (a plugin's binding).
       .filter(p => p.name !== 'kit-tools')
+      // kit-examples' UI reaches no app's bundle: an app copies an example, and its own globs
+      // scan the copy (`src/<domain>/ui/`).
+      .filter(p => p.name !== 'kit-examples')
       .filter(p => isDir(path.join(REPO, p.dir, 'src')))
       .filter(p =>
         walk(path.join(REPO, p.dir, 'src')).some(

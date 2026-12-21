@@ -80,7 +80,15 @@ describe('each kit package declares the kit packages it imports, and only those'
   for (const id of MOVED) {
     it(`${id}: dependencies equal its imports, devDependencies its tests' others, no peer`, () => {
       const manifest = manifestOf(id)
-      const imported = [...importedKitPackages(path.join(REPO_ROOT, 'packages', id, 'src'), id)]
+      // A package's shipped code: its `src/`, and the test kit's fixture app beside it, whose
+      // imports resolve from the package's folder too (it wires kit-examples).
+      const imported = [
+        ...new Set(
+          ['src', 'kit-app'].flatMap(dir => [
+            ...importedKitPackages(path.join(REPO_ROOT, 'packages', id, dir), id),
+          ])
+        ),
+      ]
       const tested = importedKitPackages(path.join(REPO_ROOT, 'packages', id, 'tests'), id)
       for (const dep of imported) tested.delete(dep)
       expect(kitNames(manifest.dependencies), 'dependencies').toEqual(imported.sort())

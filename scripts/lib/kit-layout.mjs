@@ -1218,6 +1218,8 @@ export const LAYOUT = Object.freeze({
         'one family over one record: verify and upgrade both read the release manifest, and the upgrader runs from a fetched release by relative imports alone, so a split would make every module import across it',
       repository:
         'one module per question about the checkout (git, paths, JSON and YAML as the kit writes them, the kit files, the source roots, the module exports, the kit/app switch), each beside its hand-written types',
+      plugins:
+        'one module per rule a unit’s source keeps and per command family over units (plugins, the units check, the examples and where their copies land), each beside its hand-written types: the folder’s subfolders already hold the convert, package and reference families',
       gate: 'one module per step of `pnpm gate` and `pnpm test` (the changed files, the tiers, the plan, the locks, the records, the per-checkout test database and its history): a reader finds a step by its name, and the internal ones are kit-internal so the test kit may import them',
     },
     single: {},
@@ -1252,6 +1254,9 @@ export const LAYOUT = Object.freeze({
       'plugins/internal/kit-names.mjs':
         'what a plugin may import from the kit, by name: the public rows of the kit’s ledger, which `plugin check|add|upgrade` and `kit:upgrade` compare a plugin’s `uses` with',
       'plugins/internal/kit-names.d.mts': 'with its module',
+      'plugins/examples-copy.mjs':
+        'where each part of an example in kit-examples lands in an app, and the import specifiers the copy rewrites (#482): `pnpm examples add` and the kit-only import test read it',
+      'plugins/examples-copy.d.mts': 'with its module',
       'repository/internal/kit-lists.mjs':
         'the kit’s lists (`packages/kit-tools/kit.json`: its surfaces, kit-only and core globs, guidance owners), read with an older tree’s `.rocketflare.json` as the fallback and folded into the manifest',
       'repository/internal/kit-lists.d.mts': 'with its module',

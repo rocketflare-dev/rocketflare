@@ -26,7 +26,8 @@
  * - **Carrier fields do not count**: an interface field or a variable typed `Database` is not a
  *   parameter (`c.get('db')`, `JobContext.db`, the handle `openDatabase` returns).
  *
- * The rule: none, outside the named carriers (`CARRIERS`, below). Every kit package takes its own
+ * The rule: none, outside the named carriers (`CARRIERS`, below), and outside the packages whose
+ * code is an app's once copied (`APP_CODE_PACKAGES`: the examples, typed as an app domain is). Every kit package takes its own
  * view and slice, so a function that names a wide type is either a CARRIER in function form (it
  * hands the app's handle or config on to app or plugin code typed against the app's whole type: a
  * unit's seed hook, a plugin's public-site declaration), listed by file and name with its reason,
@@ -38,7 +39,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { parseSync } from 'oxc-parser'
 import { analyse } from './kit-boundaries.mjs'
-import { KIT_PACKAGES } from './kit-packages.mjs'
+import { APP_CODE_PACKAGES, KIT_PACKAGES } from './kit-packages.mjs'
 
 /** The two wide types, by the name they are exported under. */
 export const WIDE_TYPES = Object.freeze(['Database', 'AppConfig'])
@@ -216,6 +217,8 @@ export function measureWideParams(repoRoot, { files } = {}) {
   const functions = Object.fromEntries(WIDE_TYPES.map(t => [t, []]))
   for (const { file, kind, group } of placed) {
     if (kind !== 'package' || !CODE.test(file) || file.endsWith('.d.ts')) continue
+    // An example is an app domain's code, typed against the app's whole database as one is.
+    if (APP_CODE_PACKAGES.includes(group)) continue
     const text = fs.readFileSync(path.join(repoRoot, file), 'utf8')
     for (const fn of wideFunctions(file, text)) {
       for (const t of fn.types) {

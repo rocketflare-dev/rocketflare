@@ -14,8 +14,10 @@
  *   lists, `ui/kit.ts`), followed from the harness's entry files below;
  * - `web/tests/**`: the harness itself (`tests/test-app.ts` and the setup files the projects run);
  * - `shared/**`: the modules of `packages/shared/src` those reach (the app's contracts);
- * - the app's own units left out: its domains and its installed plugins (`STUBS`), so the fixture
- *   app is the kit's units and the kit's example agents, and nothing an app adds.
+ * - the app's own units replaced (`STUBS`): its domains by the kit's examples, wired from
+ *   `@rocketflare/kit-examples` so that package's tests run over the fixture, and its installed
+ *   plugins by empty lists. The fixture app is the kit's units, its example agents and its example
+ *   domains, and nothing an app adds.
  *
  * - `web/worker-configuration.d.ts`: the kit's generated binding types (`Env`, `GlobalProps`), the
  *   head of the kit's `apps/web/worker-configuration.d.ts` without its runtime types (the program
@@ -74,20 +76,26 @@ export const ENTRIES = Object.freeze([
   `${SHARED}/plugins/index.ts`,
 ])
 
-/** The app's own units, each replaced by an empty list of the same names. */
+/**
+ * The app's own units, each replaced by a list of the same names: its domains by the kit's
+ * examples from `@rocketflare/kit-examples` (left as package imports, never snapshotted), its
+ * plugins by empty lists.
+ */
 export const STUBS = Object.freeze({
   [`${WEB}/src/app.ts`]: `import type { AnyServerDomain } from '@rocketflare/kit-sdk/plugin-types'
+import { exampleHr } from '@rocketflare/kit-examples/example-hr/web'
 
-/** The fixture app has no domains of its own. */
-export const APP_DOMAINS = [] as const satisfies readonly AnyServerDomain[]
+/** The fixture app's domains: the kit's examples, from \`@rocketflare/kit-examples\`, so their tests run over it. */
+export const APP_DOMAINS = [exampleHr] as const satisfies readonly AnyServerDomain[]
 `,
   [`${WEB}/src/app-ui.ts`]: `import type { AnyUiDomain } from '@rocketflare/kit-sdk/plugin-types'
+import { exampleHrUi } from '@rocketflare/kit-examples/example-hr/web/ui'
 
-/** The fixture app has no domains of its own. */
-export const APP_DOMAIN_UIS = [] as const satisfies readonly AnyUiDomain[]
+/** The fixture app's domains, UI halves: the kit's examples. */
+export const APP_DOMAIN_UIS = [exampleHrUi] as const satisfies readonly AnyUiDomain[]
 `,
-  [`${WEB}/src/app-schema.ts`]: `/** The fixture app has no domains, so no tables of its own. */
-export {}
+  [`${WEB}/src/app-schema.ts`]: `/** The fixture app's domains' tables: the kit's examples'. */
+export * from '@rocketflare/kit-examples/example-hr/web/db/schema'
 `,
   [`${WEB}/src/plugins/server.ts`]: `import type { AnyServerPlugin } from '@rocketflare/kit-sdk/plugin-types'
 
@@ -114,9 +122,10 @@ export {}
 export {}
 `,
   [`${SHARED}/app.ts`]: `import type { SharedDomain } from '@rocketflare/kit-contracts/plugins/types'
+import { exampleHrShared } from '@rocketflare/kit-examples/example-hr/shared'
 
-/** The fixture app has no domains of its own. */
-export const SHARED_DOMAINS = [] as const satisfies readonly SharedDomain[]
+/** The fixture app's domains, shared halves: the kit's examples. */
+export const SHARED_DOMAINS = [exampleHrShared] as const satisfies readonly SharedDomain[]
 
 export const sharedDomains: readonly SharedDomain[] = SHARED_DOMAINS
 `,

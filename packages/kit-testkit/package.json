@@ -102,6 +102,7 @@
     "@rocketflare/kit-cli": "workspace:*",
     "@rocketflare/kit-contracts": "workspace:*",
     "@rocketflare/kit-core": "workspace:*",
+    "@rocketflare/kit-examples": "workspace:*",
     "@rocketflare/kit-mcp": "workspace:*",
     "@rocketflare/kit-platform-cloudflare": "workspace:*",
     "@rocketflare/kit-sdk": "workspace:*",
