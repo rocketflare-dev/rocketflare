@@ -1228,7 +1228,8 @@ export const LAYOUT = Object.freeze({
       'map/map-lib.mjs':
         '`pnpm map`: the verbs, a feature’s tickets, the phases and their checks, `done`’s report check, the sentence walk',
       'map/map-lib.d.mts': 'with its module',
-      'map/map-briefs.mjs': 'the brief `pnpm map next` prints for each ticket kind, and the model that runs it',
+      'map/map-briefs.mjs':
+        'the brief `pnpm map next` prints for each ticket kind, and the model that runs it',
       'map/map-briefs.d.mts': 'with its module',
       'map/map-hooks.mjs':
         'what the build map’s Claude Code hooks decide: the owner, the status at Stop, the block for an unattended build',
