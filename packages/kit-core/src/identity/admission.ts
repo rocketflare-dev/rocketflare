@@ -19,7 +19,7 @@ import type { CoreConfig } from '../config'
 import type { KitDatabase } from '../db/client'
 import type { AuthContext } from '../http/types'
 import type { Logger } from '../observability/logger'
-import { hasDeparted } from '../org/departures'
+import { hadMembershipHistory, hasDeparted } from '../org/departures'
 import { createTenantForUser, getSingleTenant } from '../org/internal/tenant-creation'
 import { issuerMayIssue } from '../org/invitations'
 import { tenantCreationRefusal } from '../org/tenants'
@@ -139,7 +139,8 @@ export async function membershipCount(db: KitDatabase, userId: string): Promise<
  * wait on /pending for good. The new-account path's other gates hold too: the domain fence ran
  * first, an issuer-admitted person's tenants come from the claims, and an invitee joins by
  * accepting. The tenant must exist (only a bootstrap admin creates it), and the person must never
- * have been removed from it or left it (`tenant_departures`).
+ * have been removed from it or left it (`tenant_departures`, and for the time before those were
+ * recorded, any `TenantMember` activity about them).
  */
 async function joinsOnReturn(
   db: KitDatabase,
@@ -154,6 +155,8 @@ async function joinsOnReturn(
   const single = await getSingleTenant(db)
   if (!single) return false
   if (await hasDeparted(db, single.id, user.id)) return false
+  // People who left before departures were recorded: the tenant's old activity history.
+  if (await hadMembershipHistory(db, single.id, user.id)) return false
   return !(await hasPendingInvitation(db, roleMatrixOf(host.units), user.email))
 }
 

@@ -3,7 +3,8 @@
  * `APP_ENV === 'development'`, checked here so no route can open it elsewhere. Creates or finds the
  * user (marking the address verified), bypasses sign-up gating (but not a block), runs `onNoTenant`
  * for a member-less user so single-tenant / open modes behave as a real login would, and sets the
- * session cookie.
+ * session cookie. As at a real sign-in, a person who left the single tenant or was removed from it
+ * does not join it again.
  *
  * The SSO-required policy (`ServerPlugin.ssoPolicy`) applies here too, so development shows what
  * production does: 403 `sso_required` with `details.method`, which the login page turns into the
@@ -18,6 +19,8 @@ import type { CoreConfig } from '../../config'
 import type { KitDatabase } from '../../db/client'
 import { ForbiddenError, NotFoundError } from '../../http/errors'
 import type { Logger } from '../../observability/logger'
+import { barredFromRejoining } from '../../org/departures'
+import { getSingleTenant } from '../../org/internal/tenant-creation'
 import type { CoreUnit } from '../../units/units'
 import { findUserByEmail, membershipCount, nameFromEmail, onNoTenant } from '../admission'
 import { refusesNonOidcSignIn } from '../idp/internal/idp-tenancy'
@@ -72,8 +75,15 @@ export async function devSignIn(
       .returning()
     user = updated ?? user
   }
-  if ((await membershipCount(db, user.id)) === 0)
+  if ((await membershipCount(db, user.id)) === 0 && !(await barredInSingle(db, cfg, user.id)))
     await onNoTenant(db, cfg, user, logger, deps, { proof: 'kit' })
 
   return establishSession(deps, jar, meta, user)
+}
+
+/** Under single tenancy, whether the person left THE tenant or was removed from it. */
+async function barredInSingle(db: KitDatabase, cfg: CoreConfig, userId: string): Promise<boolean> {
+  if (cfg.TENANCY_MODE !== 'single') return false
+  const single = await getSingleTenant(db)
+  return single ? barredFromRejoining(db, single.id, userId) : false
 }

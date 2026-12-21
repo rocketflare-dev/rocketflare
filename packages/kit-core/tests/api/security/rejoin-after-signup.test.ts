@@ -14,7 +14,13 @@
  */
 
 import { loadConfig } from '@kit-app/config'
-import { type Tenant, tenantDepartures, tenantUsers, users } from '@kit-app/db/schema'
+import {
+  activityEvents,
+  type Tenant,
+  tenantDepartures,
+  tenantUsers,
+  users,
+} from '@kit-app/db/schema'
 import { kit } from '@kit-app/kit'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
@@ -137,6 +143,48 @@ describe('a departure keeps the person out', () => {
     expect(await departureOf(user.id)).toMatchObject({ how: 'idp_removed' })
     await signIn(user.email)
     expect(await membershipsOf(user.id)).toEqual([])
+  })
+
+  it('a departure holds after the activity log about the person is pruned', async () => {
+    const { user } = await member()
+    await request(`/api/members/${user.id}`, { method: 'DELETE', headers: owner.cookie })
+    await db.delete(activityEvents).where(eq(activityEvents.subjectId, user.id))
+    await signIn(user.email)
+    expect(await membershipsOf(user.id)).toEqual([])
+  })
+
+  it('a member removed before departures were recorded (activity only) does not rejoin', async () => {
+    const user = await createTestUser(db, { email: address() })
+    await db.insert(activityEvents).values({
+      tenantId: tenant.id,
+      userId: owner.id,
+      type: 'member.removed',
+      subjectType: 'TenantMember',
+      subjectId: user.id,
+    })
+    expect(await departureOf(user.id)).toBeUndefined()
+    await signIn(user.email)
+    expect(await membershipsOf(user.id)).toEqual([])
+  })
+
+  it('dev login behaves like a real sign-in: a removed member does not rejoin', async () => {
+    const { user } = await member()
+    await request(`/api/members/${user.id}`, { method: 'DELETE', headers: owner.cookie })
+    const env = createTestEnv({ TENANCY_MODE: 'single', SIGNUP_MODE: 'open' })
+    const res = await request(
+      '/auth/dev-login',
+      { method: 'POST' },
+      { json: { email: user.email }, env }
+    )
+    expect(res.status).toBe(200)
+    expect(await membershipsOf(user.id)).toEqual([])
+  })
+
+  it('dev login still joins a returning account with no history', async () => {
+    const user = await createTestUser(db, { email: address() })
+    const env = createTestEnv({ TENANCY_MODE: 'single', SIGNUP_MODE: 'open' })
+    await request('/auth/dev-login', { method: 'POST' }, { json: { email: user.email }, env })
+    expect(await roleIn(user.id)).toBe('member')
   })
 
   it('a removed member is let back in by an invitation, and is then a member as any other', async () => {
