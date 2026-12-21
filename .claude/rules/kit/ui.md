@@ -82,6 +82,9 @@ above. In an app a ban is a warning: new UI follows the rules, and a style the a
 - `Modal` asks to close through `onClose` and stays until `open` is false, so a form can confirm first
 - Every list renders `PaginationControls`. A form validates with the server's schema and shows
   `FieldError` per field
+- **An autosaving form never loses a keystroke**: one save in flight at a time, and the form is clean
+  only when what was saved equals what it holds now. Clearing a dirty flag when a save returns drops
+  what was typed during it
 - A long, growing list windows. Auto-scroll only when the reader is at the bottom and the last row's
   id changed
 - Never close the shell's drawer from a link: `Layout` does. Code that sets `#drawer-toggle` itself
