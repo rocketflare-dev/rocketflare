@@ -147,6 +147,8 @@ the email at `/login`, copy the magic link from the `pnpm dev` output, open it a
 **Port taken.** Set `DEV_PORT` in `apps/web/.dev.vars` or the shell, and change `APP_URL` in `.dev.vars` to the same
 port: sign-in links, OAuth redirects and the CSRF check are built from it. Use your port for 3000 everywhere below.
 `DEV_ALLOWED_HOSTS=a.example,b.example` makes the server answer for extra hostnames, such as a sandbox preview URL.
+A second local host, such as a public site's, is `http://<name>.localhost:3000`: browsers resolve it to this machine,
+and in development the origin check accepts it while `APP_URL` stays `http://localhost:3000`.
 
 **This machine only.** In development, `POST /auth/dev-login` signs in any email address with no password, so the
 server listens on `127.0.0.1`. `DEV_HOST=true` opens it to your network, for a phone or a sandbox preview.

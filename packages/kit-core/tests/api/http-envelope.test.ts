@@ -7,6 +7,7 @@
 import { brandingSchema } from '@rocketflare/kit-contracts/branding'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import { allowedOrigins, DEV_ORIGINS } from '@rocketflare/kit-core/http/middleware/cors'
+import { assertSameOrigin } from '@rocketflare/kit-core/http/middleware/csrf'
 import { SESSION_COOKIE_NAME } from '@rocketflare/kit-core/identity/sessions/cookies'
 import { createTestEnv } from '@rocketflare/kit-testkit/fixtures/bindings'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
@@ -218,6 +219,51 @@ describe('allowedOrigins', () => {
       'https://staging.example.com/api'
     )
     expect([...allowed].sort()).toEqual(['https://staging.example.com', ...DEV_ORIGINS].sort())
+  })
+
+  it('in development only, adds an http request on a *.localhost host as its own origin', () => {
+    const request = 'http://a.b.localhost:3000/api/x'
+    const dev = allowedOrigins(cfg('development', 'http://localhost:3000'), request)
+    expect(dev.has('http://a.b.localhost:3000')).toBe(true)
+    for (const env of ['staging', 'production'] as const) {
+      const allowed = allowedOrigins(cfg(env, 'https://app.example.com'), request)
+      expect([...allowed].some(o => o.includes('.localhost'))).toBe(false)
+    }
+  })
+
+  it.each([
+    'https://a.localhost:3000/x',
+    'http://localhost.evil.com:3000/x',
+    'http://a.localhost.evil.com:3000/x',
+    'http://evil-localhost:3000/x',
+    'http://evillocalhost:3000/x',
+    'http://-a.localhost:3000/x',
+  ])('in development, adds nothing for a request on %s', request => {
+    const allowed = allowedOrigins(cfg('development', 'http://localhost:3000'), request)
+    const host = new URL(request).hostname
+    expect([...allowed].filter(o => new URL(o).hostname === host)).toEqual([])
+  })
+
+  it('takes the *.localhost origin from the request URL, never from the Origin header', () => {
+    const dev = cfg('development', 'http://localhost:3000')
+    const headers = (origin: string) => new Headers({ Origin: origin })
+    expect(() =>
+      assertSameOrigin(dev, 'http://crm.localhost:3000/api/x', headers('http://crm.localhost:3000'))
+    ).not.toThrow()
+    expect(() =>
+      assertSameOrigin(
+        dev,
+        'http://crm.localhost:3000/api/x',
+        headers('http://evil.localhost:3000')
+      )
+    ).toThrow(expect.objectContaining({ code: ERROR_CODES.csrf }))
+    expect(() =>
+      assertSameOrigin(
+        cfg('staging', 'https://app.example.com'),
+        'http://crm.localhost:3000/api/x',
+        headers('http://crm.localhost:3000')
+      )
+    ).toThrow(expect.objectContaining({ code: ERROR_CODES.csrf }))
   })
 })
 

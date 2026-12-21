@@ -158,7 +158,8 @@ upload target, never a route body. Only allowlisted types render inline.
 **Known gaps:** no quotas and no listing endpoint; a replaced avatar leaves the old object; a direct upload is one
 `PUT`, with no resume; a document is deduplicated only after its bytes are stored; a plugin that deletes a confirmed
 object within its URL's 10 minutes cleans up a second write itself; `pnpm provision` does not onboard a Cloudflare
-sending domain; an email whose enqueue fails after the commit is never sent.
+sending domain; an email whose enqueue fails after the commit is never sent; `bcc`, `replyTo` and extra headers
+(`List-Unsubscribe`) go only through `platform.mailer.send`, never the outbox or Resend.
 
 ## 7. UI shell
 

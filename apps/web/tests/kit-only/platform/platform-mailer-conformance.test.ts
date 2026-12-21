@@ -41,6 +41,9 @@ const cloudflare: MailerImplementation = {
           subject: m.subject,
           html: m.html ?? '',
           text: m.text ?? '',
+          ...(m.bcc !== undefined && { bcc: String(m.bcc) }),
+          ...(m.replyTo !== undefined && { replyTo: String(m.replyTo) }),
+          ...(m.headers !== undefined && { headers: m.headers }),
         })),
       refuse: error => {
         binding.failWith = error

@@ -148,7 +148,7 @@ class RecordingJobsQueue extends NeutralRecordingJobsQueue
 
 class. Declared in `packages/kit-core/src/testing/internal/email.ts`.
 
-A `Mailer` that keeps a copy of every message it accepted in `sent`, answering ids `mail_1`, `mail_2`…; with `failWith` set, `send` rejects with it and keeps nothing.
+A `Mailer` that keeps a copy of every message it accepted in `sent`, `bcc`, `replyTo` and `headers` included, answering ids `mail_1`, `mail_2`…; with `failWith` set, `send` rejects with it and keeps nothing.
 
 ```ts
 class RecordingMailer implements Mailer
