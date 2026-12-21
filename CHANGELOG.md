@@ -7,6 +7,11 @@ copy of the kit forward without recreating anything its owner deleted.
 If you are running a copy: `pnpm kit:upgrade` tells you which of these you are missing. The 0.x
 notes are on the [`0.52` branch](https://github.com/rocketflare-dev/rocketflare/tree/0.52/docs/upgrades).
 
+## 1.13.0 — 2026-12-21
+
+Building runs on `pnpm map` and `/rf-build`, which keep a build's rules, phases and subagent briefs on disk until every rule has a test and the full gate passes; alongside it, agent runs record what they saved, the kit says the app's word for an organisation everywhere, and structured model calls survive answers they used to drop.
+[Porting note](docs/upgrades/1.13.0.md).
+
 ## 1.12.0 — 2026-12-19
 
 Reasoning is one setting for every model, Off · Light · Standard · Deep · Maximum, mapped to each model's own control and settable in Settings → AI, per agent or per call with `reasoning`; Settings becomes a grouped left nav, and a config with thinking on for a model that takes no budget saves again.
