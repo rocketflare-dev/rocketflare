@@ -598,7 +598,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.13.0",
-      "digest": "17e904521afc9f5081262ef3eead72016a45e34d32bd1a3830d7eb7e51d91d1d",
+      "digest": "bfec7f04473a61208ea88d47197e2d7fc5746c8ad4ee33c16440d9c7eb6206d6",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -681,7 +681,7 @@
         "src/http/middleware/body-limit.ts": "936551bd7a880ae9eae769f859a33d81b21e034edfc513edbdecee50c2d7929e",
         "src/http/middleware/config.ts": "e561aef4671fabc8e6e922b818fa5a68cab33aaca6f1608a98b49aa0840a6fd4",
         "src/http/middleware/contracts.ts": "4ab0ab76ef746a7b6db34010c8f854514b1bd626ffe8db953c3ee72ab2be07f9",
-        "src/http/middleware/cors.ts": "a76ecd5ef2132ba77e3b8b4e9b6f589e9e288d7210b9c015650a033f3cda0200",
+        "src/http/middleware/cors.ts": "37d6918e549ed35f839fc89d7d4125105055e4f832dc83fce6d745ba3a48a224",
         "src/http/middleware/csrf.ts": "0672b577b58cfde29b70777c74aebe33a318970532b2b9eb765bb9df38919bba",
         "src/http/middleware/database.ts": "94ac895909a01d88f30003fbb64ba819ce12a189d05536c1e67df11f3930629e",
         "src/http/middleware/error-handler.ts": "e72f900cb294cbd7ac23e05b3bdd2dc7cf288126725461b114671867fb51674e",
@@ -862,7 +862,7 @@
         "tests/api/group-admin-rules.test.ts": "2f99c3d0d93f0f4e4eb84f12bac8c2125ab5e02ac1199c48860c457a47f0cf9e",
         "tests/api/groups.test.ts": "1d968d5a333bfe342ebcc0c689436822c1d12e4423ba5914bc860ca137d808c7",
         "tests/api/home.test.ts": "2d689c1113ebf2258cb3be30e92b6215c99298877174b1921dd5697dfca3d1ec",
-        "tests/api/http-envelope.test.ts": "806ce46a55cfe97871963d78ae41b55f6dfa2a16826e7cc836285e06a78fb98e",
+        "tests/api/http-envelope.test.ts": "ec1f276238d8ee8bdb8afaa06eee250cee7d6da704f32668b468edae41124493",
         "tests/api/identity-sign-in-flows.test.ts": "39c08b36939baabf1e7ad55e9049907cd117413d9aa40ec2a60e1cbc9ca2f8ce",
         "tests/api/invitations-suspended.test.ts": "36324a771941f11c49fff873c024592e3942bbd3624cd8a0b03517c14c287245",
         "tests/api/invitations.test.ts": "f0be8a4419ce970bed74c775d1d37ae3226faacee14d8d6c4169b3aac2ca8b08",
