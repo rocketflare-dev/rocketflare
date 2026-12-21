@@ -1,7 +1,8 @@
 /** Hand-written types for `examples-lib.mjs` (the workspace has no `allowJs`). */
 
-/** One edit to a file an example does not own: exactly one of the six kinds. */
+/** One edit to a file an example does not own: exactly one of the seven kinds. */
 export type ExampleEdit = { file: string } & (
+  | { import: string }
   | { lines: string[] }
   | { from: string; to: string }
   | { statements: string[] }
@@ -22,22 +23,33 @@ export interface RemoveRecipe {
   flags?: string[]
 }
 
+/** An added example's recipe: the edits `add` inserts and `remove` takes out. */
+export interface WiringRecipe {
+  edits?: ExampleEdit[]
+  run?: string[]
+  steps?: string[]
+  flags?: string[]
+}
+
 export interface ExampleSurface {
   id: string
   kind: string
   label?: string
   anchor: string
+  /** An example `pnpm examples add` copies: `packages/kit-examples/src/<id>`. */
+  copyFrom?: string
   paths?: string[]
   registries?: string[]
   requires?: { surfaces?: string[] }
   remove?: RemoveRecipe
+  wiring?: WiringRecipe
 }
 
 export interface ExampleRow {
   id: string
   kind: string
   label: string
-  state: 'present' | 'removed' | 'keep'
+  state: 'present' | 'removed' | 'keep' | 'added' | 'not-added'
   needs: string[]
   neededBy: string[]
   keep: string | null
@@ -67,6 +79,8 @@ export interface RemovalPlan {
   kept: { id: string; reason: string }[]
   refused: string[]
   deletes: string[]
+  /** The deleted files of an added example that are not the package's version. */
+  edited: { file: string; why: 'edited' | 'not-copied' }[]
   writes: PlannedWrite[]
   tables: string[]
   /** The feature flags the removed surfaces registered (`remove.flags`), sorted. */
@@ -76,6 +90,15 @@ export interface RemovalPlan {
 }
 
 export const EDIT_KINDS: readonly string[]
+export const INSERT_KINDS: readonly string[]
+export function isCopied(surface: unknown): boolean
+export function recipeOf(surface: unknown): RemoveRecipe | WiringRecipe | undefined
+export function importedNames(statement: unknown): string[] | null
+export function insertEdit(
+  file: string,
+  text: string,
+  edit: ExampleEdit | Record<string, unknown>
+): { text: string; added: string[] }
 export const MIGRATION_NAME: string
 export function migrationName(plan: Pick<RemovalPlan, 'features'>): string
 export const MIGRATIONS_DIR: string
@@ -113,7 +136,8 @@ export function renderList(rows: readonly ExampleRow[]): string
 export function planRemoval(
   root: string,
   manifest: unknown,
-  request: { ids?: readonly string[]; all?: boolean }
+  request: { ids?: readonly string[]; all?: boolean },
+  options?: { format?: ((file: string, text: string) => string) | null }
 ): RemovalPlan
 export function describeEdit(edit: ExampleEdit): string
 export function renderPlan(
