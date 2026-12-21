@@ -501,6 +501,15 @@ Never edit one by hand. `pnpm kit:regen` runs the first five, in this order:
 | `apps/web/migrations/` | `pnpm db:generate` |
 | `docs/upgrades/<version>.md`, `CHANGELOG.md` | `pnpm kit:release <version>` |
 
+### <a name="kit-examples"></a> The examples package (`packages/kit-examples`)
+
+What it is and its layout: its `README.md`. What only the kit repository does:
+
+- **A new example** is wired into the test kit's fixture app in `STUBS` of `scripts/codemod/kit-app-fixture.mjs`,
+  its subpaths listed in `EXAMPLES_ENTRIES` (`scripts/lib/kit-packages.mjs`); then run
+  `node scripts/codemod/kit-app-fixture.mjs` and `pnpm kit:regen`
+- `apps/web/tests/kit-only/examples-imports.test.ts` holds the import rule
+
 ### <a name="replant"></a> The replant (`scripts/replant.mjs`)
 
 Moving a 0.x app to 1.x. The person's guide is `docs/REPLANT.md`, the agent's is `.claude/skills/rf-replant/SKILL.md`, and

@@ -17,8 +17,7 @@ Imports: `@rocketflare/kit-contracts`, `@rocketflare/kit-sdk`, and `@rocketflare
 
 Its tests import the test kit by name, as every package's do.
 
-Imported by: the test kit's fixture app (`packages/kit-testkit/kit-app/`, wired by
-`scripts/codemod/kit-app-fixture.mjs`), and nothing else.
+Imported by: the test kit's fixture app (`packages/kit-testkit/kit-app/`), and nothing else.
 
 ## Folders
 
@@ -38,7 +37,7 @@ only a specifier in `EXAMPLE_SPECIFIER_TABLE` (kit-tools' `plugins/examples-copy
 copy rewrites to the app's spelling: `@rocketflare/kit-examples/<id>/shared` is
 `@rocketflare/shared/<id>/index`, `…/<id>/web/public` is `@/<id>/public`, and a test's
 `@rocketflare/kit-testkit/…` is `@testkit/…`. Anything else is a kit package's public subpath. Never `@/`,
-`@testkit/` or `@rocketflare/shared`. `apps/web/tests/kit-only/examples-imports.test.ts` holds it.
+`@testkit/` or `@rocketflare/shared`.
 
 ## Public and private
 
@@ -47,9 +46,8 @@ example's tests reach across its folders. Each subpath is its file's path under 
 
 ## Where a new thing goes
 
-- **A new example:** `src/<id>/{web,shared}/` and `tests/<id>/`, the id an app domain id (`example-…`).
-  Wire it in the fixture codemod's `STUBS`, list its subpaths in `exports` and in kit-packages'
-  `EXAMPLES_ENTRIES`, then regenerate the fixture
+- **A new example:** `src/<id>/{web,shared}/` and `tests/<id>/`, the id an app domain id (`example-…`),
+  its subpaths in `exports`. Wiring it into the fixture app is the kit repository's job
 - **A file in an example:** where it would sit in the app domain, under the matching folder
 - **A new crossing between folders:** a row in `EXAMPLE_SPECIFIER_TABLE`, never a relative path out of a
   folder

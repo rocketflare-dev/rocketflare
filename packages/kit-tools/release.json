@@ -1044,7 +1044,7 @@
     "kit-examples": {
       "name": "@rocketflare/kit-examples",
       "version": "1.13.0",
-      "digest": "34f3e96960ab4e30492071432755f4b26a96a649a8c5f6761a04bcb9dc1a71d2",
+      "digest": "1a7a634ac1c0d0e231d7a396573439e61a557de34b2affd407a61df752b104d9",
       "dependencies": {
         "@heroicons/react": "2.2.0",
         "@tanstack/react-query": "5.105.1",
@@ -1060,7 +1060,7 @@
       },
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
-        "README.md": "b15551c1e04e9381478bfdd50578e8a02cbeb55a02d78396ba285ca26d547960",
+        "README.md": "132426382eb93edbf2773e23c55e5dd4fb1add764e0ccadbda1df16ab68dbe00",
         "package.json": "64c8ab9d437e099cbfb2aa88fa736a9fe8b028ce76e48eba92ab324f7869cf8f",
         "src/example-hr/shared/index.ts": "035962b2e1f37227f52e72f678f1ebaedcf4da976af1a1fa29b5c98547c0b137",
         "src/example-hr/web/db/schema.ts": "7fd5af3515b624b9e18b049702021d7e143bc4368b0162e96f2c23d62ea5a279",
