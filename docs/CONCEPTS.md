@@ -310,6 +310,9 @@ later 1.x release, merging three ways.
 - **13.10 Releases and porting notes**: kit repository only
 - **13.11 Around the app's life**: a `SessionStart` hook announces a newer kit release (`ROCKETFLARE_UPDATE_CHECK=0`
   silences it); `docs/THREAT-MODEL.md` is the app's own
+- **13.12 The build map**: `pnpm map` keeps a build's rules, tickets and phases in `.rocketflare/build/`, and hooks
+  hold an unattended build's turn until it is done;
+  `packages/kit-tools/README.md`, "The build map"
 
 **Known gaps**
 - **Upgrader**: it merges line by line, so adjacent edits conflict. It follows no rename of a file across releases. It

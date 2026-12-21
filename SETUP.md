@@ -206,6 +206,7 @@ pnpm test --kit <folder>                  # a kit package's own tests, after edi
 pnpm kit:verify · pnpm kit:upgrade        # the kit files the app edited / plan a later release (/rf-upgrade)
 pnpm eval [suite]                         # real-model evals, never in the gate (/rf-evals)
 pnpm startup                              # the Worker's start-up time
+pnpm map next                             # a build in progress: its next step (pnpm map --help)
 ```
 
 ### 1.10 Public URL via tunnel `[ready]` (optional)

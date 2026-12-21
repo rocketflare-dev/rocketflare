@@ -18,6 +18,10 @@ node_modules/
 .drizzle-cube.json
 .cfld.json
 
+# A build in progress and the finished ones (`pnpm map`, packages/kit-tools/bin/map.mjs)
+.rocketflare/build/
+.rocketflare/builds/
+
 # Logs / coverage
 logs/
 # What the last `pnpm test` (and, in the kit, `pnpm ci:local`) left failing, for `--failed`
