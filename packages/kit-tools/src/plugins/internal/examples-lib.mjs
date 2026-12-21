@@ -27,8 +27,16 @@
  * (`writeFlagMigration`, `<n>_<migration name>-flags.sql`) that deletes those rows, and it reaches
  * every environment the way any migration does (`pnpm db:migrate`, the deploy's `db:migrate:ci`).
  *
+ * **Examples copied from a package.** A surface with `copyFrom` (`packages/kit-examples/src/<id>`)
+ * is wired nowhere until `pnpm examples add` copies it (`../examples-add.mjs`). Its `paths` are the
+ * copy's destinations and its recipe is `wiring` rather than `remove`: the same edits, read both
+ * ways — `add` inserts them (`insertEdit`), `remove` takes them out (`applyEdit`). Removing one
+ * names every copied file that differs from the package's version (`plan.edited`).
+ *
  * **The edit vocabulary.** Each edit names one `file` and exactly one of:
  *
+ *   - `import: "import { a } from './x'"` — the import statement: removing it removes its names
+ *     from every import list (as `specifiers`), inserting it adds the line after the last import;
  *   - `lines: [text…]` — remove every line whose trimmed text equals one of them;
  *   - `from` + `to` — remove the lines from the first whose trimmed text starts with `from` through
  *     the first one at or after it that starts with `to`;
@@ -45,7 +53,10 @@
  *   - `routes: [path…]` — remove each JSX element whose `path` attribute is one of them
  *     (`<Route path="/chat" … />`), with a JSX comment directly before it.
  *
- * The last four read the file with the parser the boundary check uses (`oxc-parser`), never a
+ * `insertEdit` applies only `import`, `lines` (appended at the end of the file) and `entries` into
+ * an array; each is idempotent too, a line or an element already there is left alone.
+ *
+ * The last five read the file with the parser the boundary check uses (`oxc-parser`), never a
  * regex, so a re-wrapped list or a reformatted declaration still matches. Every edit is
  * idempotent: a target already gone is reported, never an error, so a half-removed example (or one
  * an app trimmed by hand) finishes cleanly. A TypeScript file left with no import or export at all
@@ -66,6 +77,7 @@ import path from 'node:path'
 import { containedPath, repoPathProblem } from '../../repository/repo-paths.mjs'
 import { applyReplacements, deriveNames } from '../../setup/internal/rename-lib.mjs'
 import { globToRegExp } from '../../upgrade/internal/upgrade-lib.mjs'
+import { exampleCopy, isEdited } from '../example-copies.mjs'
 import { exampleIdsOf, tableDefinitions } from './units.mjs'
 
 const require = createRequire(import.meta.url)
@@ -85,6 +97,7 @@ function parseModule(file, text) {
 
 /** The edit kinds, as the key that marks each. `from` carries `to` with it. */
 export const EDIT_KINDS = Object.freeze([
+  'import',
   'lines',
   'from',
   'statements',
@@ -114,6 +127,15 @@ export function exampleSurfaces(manifest) {
 /** An optional feature the command can remove by name: it carries a `remove` recipe. */
 const removableFeature = s => s?.kind === 'optional-feature' && s.remove !== undefined
 
+/** An example `pnpm examples add` copies from a package: it names its `copyFrom`. */
+export const isCopied = s => typeof s?.copyFrom === 'string' && s.copyFrom !== ''
+
+/** The recipe the command reads for a surface: its `wiring` (an added example), else its `remove`. */
+export const recipeOf = s => s?.wiring ?? s?.remove
+
+/** The edit kinds `insertEdit` applies: all a `wiring` recipe may hold. */
+export const INSERT_KINDS = Object.freeze(['import', 'lines', 'entries'])
+
 /**
  * Every surface the command can remove by name, in manifest order: the examples, and the optional
  * features that carry a recipe (never taken by `--all`).
@@ -129,13 +151,26 @@ export const requiredBy = surface =>
 
 /** What is wrong with one surface's `remove` block — empty when it is good (or absent). */
 export function recipeProblems(surface) {
-  const remove = surface?.remove
+  const wiring = surface?.wiring !== undefined
+  const copied = isCopied(surface)
+  const id = surface?.id ?? '?'
+  if (wiring && surface?.remove !== undefined)
+    return [`${id}: has both wiring and remove — an added example's wiring is its recipe both ways`]
+  if (copied && !wiring) return [`${id}: copyFrom needs a wiring recipe (what add inserts)`]
+  if (wiring && !copied) return [`${id}: wiring is for an example added from a package (copyFrom)`]
+  const remove = recipeOf(surface)
   if (remove === undefined) return []
-  const at = `${surface?.id ?? '?'}: remove`
+  const at = `${id}: ${wiring ? 'wiring' : 'remove'}`
   if (!remove || typeof remove !== 'object' || Array.isArray(remove))
     return [`${at} is not an object`]
   const problems = []
-  const known = new Set(['keep', 'edits', 'run', 'steps', 'tables', 'flags'])
+  if (copied && !/^packages\/kit-examples\/src\/[a-z][a-z0-9-]*$/.test(surface.copyFrom))
+    problems.push(`${id}: copyFrom must be packages/kit-examples/src/<id>`)
+  const known = new Set(
+    wiring
+      ? ['edits', 'run', 'steps', 'flags']
+      : ['keep', 'edits', 'run', 'steps', 'tables', 'flags']
+  )
   for (const k of Object.keys(remove)) if (!known.has(k)) problems.push(`${at}.${k} is not a key`)
   if ('keep' in remove) {
     if (typeof remove.keep !== 'string' || remove.keep.trim() === '')
@@ -166,8 +201,13 @@ export function recipeProblems(surface) {
   if ('edits' in remove) {
     if (!Array.isArray(remove.edits)) problems.push(`${at}.edits must be a list`)
     else
-      for (const [i, edit] of remove.edits.entries())
-        problems.push(...editProblems(edit, `${at}.edits[${i}]`))
+      for (const [i, edit] of remove.edits.entries()) {
+        const editAt = `${at}.edits[${i}]`
+        const own = editProblems(edit, editAt)
+        problems.push(...own)
+        if (wiring && own.length === 0 && !INSERT_KINDS.some(k => k in edit))
+          problems.push(`${editAt}: add cannot insert it (wiring holds ${INSERT_KINDS.join(', ')})`)
+      }
   }
   return problems
 }
@@ -203,6 +243,9 @@ export function editProblems(edit, at = 'edit') {
     if (typeof edit.from !== 'string' || edit.from.trim() === '')
       problems.push(`${at}.from must be text`)
     if (typeof edit.to !== 'string' || edit.to.trim() === '') problems.push(`${at}.to must be text`)
+  } else if (kind === 'import') {
+    if (typeof edit.import !== 'string' || importedNames(edit.import) === null)
+      problems.push(`${at}.import must be one line: import { name… } from '<specifier>'`)
   } else if (!isStringList(edit[kind])) problems.push(`${at}.${kind} must be a list of strings`)
   if (kind === 'entries' && (typeof edit.in !== 'string' || edit.in === ''))
     problems.push(`${at}.in must name the list`)
@@ -214,6 +257,21 @@ export function editProblems(edit, at = 'edit') {
   )
     problems.push(`${at}: ${kind} edits read source files only`)
   return problems
+}
+
+/** One import statement on one line: `import { a, b as c } from './x'` (`type` allowed). */
+const IMPORT_LINE = /^import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+(['"])([^'"\n]+)\2;?$/
+
+/** The local names an `import` edit's statement binds, or null when it is not one. */
+export function importedNames(statement) {
+  const m = typeof statement === 'string' ? IMPORT_LINE.exec(statement.trim()) : null
+  if (!m) return null
+  const names = (m[1] ?? '')
+    .split(',')
+    .map(s => s.trim().replace(/^type\s+/, ''))
+    .filter(Boolean)
+    .map(s => s.split(/\s+as\s+/).pop())
+  return names.length && names.every(n => /^[A-Za-z_$][\w$]*$/.test(n)) ? names : null
 }
 
 /** The copy's names, or null in the kit (nothing to translate). */
@@ -446,6 +504,11 @@ function listNamed(program, name) {
 
 /** One edit over `text`: `{ text, found }` — `found` lists what it matched (empty = already gone). */
 export function applyEdit(file, text, edit) {
+  if ('import' in edit) {
+    const names = importedNames(edit.import)
+    if (!names) throw new Error(`${file}: '${edit.import}' is not an import statement`)
+    return applyEdit(file, text, { file, specifiers: names, imports: true })
+  }
   if ('lines' in edit) {
     const wanted = new Set(edit.lines.map(l => l.trim()))
     const lines = text.split('\n')
@@ -559,6 +622,71 @@ export function applyEdit(file, text, edit) {
   return { text: ranges.length ? cut(text, ranges) : text, found }
 }
 
+/** An entry as `insertEdit` writes it: an identifier or member path as code, anything else quoted. */
+const entryText = key => (/^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/.test(key) ? key : `'${key}'`)
+
+/**
+ * `applyEdit`'s counterpart for `pnpm examples add`: one `import`, `lines` or `entries` edit put
+ * into `text`, laid out so that `applyEdit` of the same edit gives `text` back byte for byte.
+ * `{ text, added }` — `added` lists what went in (empty = already there). An import goes after the
+ * last import, a line at the end of the file, an entry at the end of the array (on its own line
+ * when the array is one element a line).
+ */
+export function insertEdit(file, text, edit) {
+  if ('lines' in edit) {
+    const have = new Set(text.split('\n').map(l => l.trim()))
+    const missing = [...new Set(edit.lines.map(l => l.trim()))].filter(l => !have.has(l))
+    if (missing.length === 0) return { text, added: [] }
+    const base = text === '' || text.endsWith('\n') ? text : `${text}\n`
+    return { text: `${base}${missing.join('\n')}\n`, added: missing }
+  }
+  if ('import' in edit) {
+    const names = importedNames(edit.import)
+    if (!names) throw new Error(`${file}: '${edit.import}' is not an import statement`)
+    const { program } = parseModule(file, text)
+    const imports = program.body.filter(n => n.type === 'ImportDeclaration')
+    const bound = new Set(imports.flatMap(n => (n.specifiers ?? []).map(s => s.local?.name)))
+    const already = names.filter(n => bound.has(n))
+    if (already.length === names.length) return { text, added: [] }
+    if (already.length)
+      throw new Error(`${file}: ${already.join(', ')} is imported already, from somewhere else`)
+    const line = edit.import.trim()
+    const last = imports.at(-1)
+    if (last) {
+      const nl = text.indexOf('\n', last.end)
+      const at = nl === -1 ? text.length : nl
+      return { text: `${text.slice(0, at)}\n${line}${text.slice(at)}`, added: [line] }
+    }
+    const first = program.body[0]
+    const at = first ? text.lastIndexOf('\n', first.start - 1) + 1 : text.length
+    return { text: `${text.slice(0, at)}${line}\n\n${text.slice(at)}`, added: [line] }
+  }
+  if ('entries' in edit) {
+    const { program } = parseModule(file, text)
+    const list = listNamed(program, edit.in)
+    if (!list) throw new Error(`${file}: no array or object literal named ${edit.in}`)
+    if (list.type !== 'ArrayExpression')
+      throw new Error(`${file}: ${edit.in} is not an array — add inserts into arrays only`)
+    const items = list.elements.filter(Boolean)
+    const have = new Set(items.map(elementKey).filter(k => k !== null))
+    const missing = [...new Set(edit.entries)].filter(k => !have.has(k))
+    if (missing.length === 0) return { text, added: [] }
+    const add = missing.map(entryText)
+    const insert = (at, s) => ({ text: text.slice(0, at) + s + text.slice(at), added: missing })
+    const last = items.at(-1)
+    if (!last) return insert(list.start + 1, add.join(', '))
+    const trailing = /^\s*,/.exec(text.slice(last.end, list.end - 1))
+    const lineStart = text.lastIndexOf('\n', last.start - 1) + 1
+    const indent = text.slice(lineStart, last.start)
+    if (trailing && lineStart > list.start && /^[ \t]*$/.test(indent)) {
+      return insert(last.end + trailing[0].length, add.map(a => `\n${indent}${a},`).join(''))
+    }
+    if (trailing) return insert(last.end + trailing[0].length, add.map(a => ` ${a},`).join(''))
+    return insert(last.end, add.map(a => `, ${a}`).join(''))
+  }
+  throw new Error(`${file}: add inserts only ${INSERT_KINDS.join(', ')} edits`)
+}
+
 /**
  * The imports the edits orphaned: a name `before` used outside its import and `after` no longer
  * does (`import { z } from 'zod'` once the last schema went). An import that was already unused
@@ -659,13 +787,21 @@ export function listExamples(root, manifest) {
       id: s.id,
       kind: s.kind,
       label: s.label ?? '',
-      state: s.remove?.keep ? 'keep' : here ? 'present' : 'removed',
+      state: s.remove?.keep
+        ? 'keep'
+        : isCopied(s)
+          ? here
+            ? 'added'
+            : 'not-added'
+          : here
+            ? 'present'
+            : 'removed',
       needs: requiredBy(s),
       neededBy: surfaces
         .filter(o => present(root, o) && requiredBy(o).includes(s.id))
         .map(o => o.id),
       keep: s.remove?.keep ?? null,
-      recipe: s.kind === 'plugin' || s.remove !== undefined,
+      recipe: s.kind === 'plugin' || recipeOf(s) !== undefined,
     }
   })
 }
@@ -673,11 +809,12 @@ export function listExamples(root, manifest) {
 /** `pnpm examples list`, as text. */
 export function renderList(rows) {
   const width = Math.max(...rows.map(r => r.id.length), 10)
-  const out = ['Examples in this checkout — demo content an app deletes or replaces', '']
+  const out = ['Examples in this checkout — demo content an app adds, deletes or replaces', '']
   const features = rows.filter(r => r.kind === 'optional-feature')
   for (const r of rows) {
     if (r.kind === 'optional-feature') continue
-    const tag = r.kind === 'plugin' && r.state !== 'keep' ? `${r.state} (plugin)` : r.state
+    const state = r.state === 'not-added' ? 'not added' : r.state
+    const tag = r.kind === 'plugin' && r.state !== 'keep' ? `${state} (plugin)` : state
     out.push(`  ${tag.padEnd(17)} ${r.id.padEnd(width)}  ${r.label}`)
     if (r.needs.length)
       out.push(`  ${''.padEnd(17)} ${''.padEnd(width)}  needs ${r.needs.join(', ')}`)
@@ -695,9 +832,14 @@ export function renderList(rows) {
         out.push(`  ${''.padEnd(17)} ${''.padEnd(width)}  needs ${r.needs.join(', ')}`)
     }
   }
-  const removable = rows.filter(r => r.state === 'present')
+  const removable = rows.filter(r => r.state === 'present' || r.state === 'added')
+  const addable = rows.filter(r => r.state === 'not-added')
+  out.push('')
+  if (addable.length)
+    out.push(
+      'Add:    pnpm examples add <id…> | --all      (copies it in as the app’s own domain; --apply does it)'
+    )
   out.push(
-    '',
     removable.length
       ? 'Remove: pnpm examples remove <id…> | --all   (prints the plan; --apply does it)'
       : 'Nothing left to remove.'
@@ -714,9 +856,11 @@ export function renderList(rows) {
  * dependent left behind, an example with no recipe, an edit that cannot be read); the rest is the
  * plan itself: the plugins handed to `pnpm plugin remove`, the files deleted, the files rewritten
  * (`before`/`after` text and what each edit matched), the tables a migration will drop, the
- * commands run after, and the steps left for a person.
+ * commands run after, and the steps left for a person. `edited` names each file of an added
+ * example (`copyFrom`) the deletes take that is not the package's version as `add` wrote it:
+ * `{ file, why: 'edited' | 'not-copied' }` (`format` is the app's Biome, `formatText`).
  */
-export function planRemoval(root, manifest, request) {
+export function planRemoval(root, manifest, request, { format = null } = {}) {
   const examples = exampleSurfaces(manifest)
   const byId = new Map(removableSurfaces(manifest).map(s => [s.id, s]))
   const refused = []
@@ -758,7 +902,7 @@ export function planRemoval(root, manifest, request) {
   }
   const surfaces = wanted.map(id => byId.get(id))
   for (const s of surfaces) {
-    if (s.kind !== 'plugin' && s.remove === undefined) {
+    if (s.kind !== 'plugin' && recipeOf(s) === undefined) {
       refused.push(
         `'${s.id}' has no removal recipe in .rocketflare.json (a copy made before the kit had one) — run pnpm kit:upgrade, which records it, or remove it by hand (.claude/skills/rf-adapt/adapting.md §2)`
       )
@@ -778,7 +922,7 @@ export function planRemoval(root, manifest, request) {
   // Every edit, grouped by file in the order the surfaces list them.
   const byFile = new Map()
   for (const s of owned) {
-    for (const raw of s.remove?.edits ?? []) {
+    for (const raw of recipeOf(s)?.edits ?? []) {
       const edit = translateEdit(raw, names)
       if (deleting.has(edit.file)) continue
       if (!byFile.has(edit.file)) byFile.set(edit.file, [])
@@ -829,9 +973,10 @@ export function planRemoval(root, manifest, request) {
       ...owned.flatMap(s => s.remove?.tables ?? []),
     ]),
   ].sort()
-  const run = [...new Set(owned.flatMap(s => s.remove?.run ?? []))]
-  const steps = [...new Set(owned.flatMap(s => s.remove?.steps ?? []))]
-  const flags = [...new Set(owned.flatMap(s => s.remove?.flags ?? []))].sort()
+  const run = [...new Set(owned.flatMap(s => recipeOf(s)?.run ?? []))]
+  const steps = [...new Set(owned.flatMap(s => recipeOf(s)?.steps ?? []))]
+  const flags = [...new Set(owned.flatMap(s => recipeOf(s)?.flags ?? []))].sort()
+  const edited = editedSinceAdded(root, owned.filter(isCopied), deletes, names, format)
   return {
     ids: wanted,
     features: surfaces.filter(removableFeature).map(s => s.id),
@@ -840,6 +985,7 @@ export function planRemoval(root, manifest, request) {
     kept,
     refused,
     deletes,
+    edited,
     writes,
     tables,
     flags,
@@ -848,8 +994,34 @@ export function planRemoval(root, manifest, request) {
   }
 }
 
+/**
+ * The files among `deletes` that are not what `pnpm examples add` wrote for these surfaces: edited
+ * since (`edited`), or never copied — the app's own file under the example's paths (`not-copied`).
+ */
+function editedSinceAdded(root, surfaces, deletes, names, format) {
+  if (surfaces.length === 0) return []
+  const copied = new Map()
+  for (const s of surfaces)
+    for (const f of exampleCopy(root, s, names).files) copied.set(f.to, f.text)
+  const mine = surfaces.flatMap(s => (s.paths ?? []).map(globToRegExp))
+  const out = []
+  for (const file of deletes) {
+    if (!mine.some(re => re.test(file))) continue
+    const text = copied.get(file)
+    if (text === undefined) {
+      out.push({ file, why: 'not-copied' })
+      continue
+    }
+    const current = fs.readFileSync(path.join(root, file), 'utf8')
+    if (isEdited(current, text, format ? t => format(file, t) : undefined))
+      out.push({ file, why: 'edited' })
+  }
+  return out
+}
+
 /** A one-line account of an edit, for the plan. */
 export function describeEdit(edit) {
+  if ('import' in edit) return `import \`${edit.import}\``
   if ('lines' in edit) return `line ${edit.lines.map(l => `\`${l}\``).join(', ')}`
   if ('from' in edit) return `block \`${edit.from}\` … \`${edit.to}\``
   if ('statements' in edit) return `declaration ${edit.statements.join(', ')}`
@@ -983,6 +1155,14 @@ export function renderPlan(root, plan, { applied = false, verbose = false } = {}
     if (plan.deletes.length) {
       out.push(`Deletes (${plan.deletes.length} files)`)
       for (const l of summariseDeletes(root, plan.deletes)) out.push(`  ${l}`)
+      out.push('')
+    }
+    if (plan.edited?.length) {
+      out.push('Among them, not the package’s version (git keeps them: read before you apply)')
+      for (const e of plan.edited)
+        out.push(
+          `  ${e.file} — ${e.why === 'edited' ? 'edited since it was added' : 'not copied by add: the app’s own file'}`
+        )
       out.push('')
     }
     const changed = plan.writes.filter(w => !w.gone && w.before !== w.after)

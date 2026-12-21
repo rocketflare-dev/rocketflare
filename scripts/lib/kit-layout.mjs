@@ -1257,6 +1257,12 @@ export const LAYOUT = Object.freeze({
       'plugins/examples-copy.mjs':
         'where each part of an example in kit-examples lands in an app, and the import specifiers the copy rewrites (#482): `pnpm examples add` and the kit-only import test read it',
       'plugins/examples-copy.d.mts': 'with its module',
+      'plugins/examples-add.mjs':
+        '`pnpm examples add`: the plan that copies an example from kit-examples into the app and inserts its wiring, refused whole (#482)',
+      'plugins/examples-add.d.mts': 'with its module',
+      'plugins/example-copies.mjs':
+        'the files `pnpm examples add` writes for one example, rewritten to the app’s specifiers, which `remove` reads to name the ones the app edited since',
+      'plugins/example-copies.d.mts': 'with its module',
       'repository/internal/kit-lists.mjs':
         'the kit’s lists (`packages/kit-tools/kit.json`: its surfaces, kit-only and core globs, guidance owners), read with an older tree’s `.rocketflare.json` as the fallback and folded into the manifest',
       'repository/internal/kit-lists.d.mts': 'with its module',

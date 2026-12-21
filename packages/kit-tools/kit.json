@@ -322,6 +322,7 @@
       "kind": "example",
       "label": "The example HR app domain (leave requests, an approval event, an HR-only knowledge source)",
       "anchor": "apps/web/src/example-hr/index.ts",
+      "copyFrom": "packages/kit-examples/src/example-hr",
       "paths": [
         "apps/web/src/example-hr/**",
         "packages/shared/src/example-hr/**",
@@ -336,11 +337,11 @@
       "requires": {
         "surfaces": ["feature-knowledge"]
       },
-      "remove": {
+      "wiring": {
         "edits": [
           {
             "file": "apps/web/src/app.ts",
-            "specifiers": ["exampleHr"]
+            "import": "import { exampleHr } from './example-hr'"
           },
           {
             "file": "apps/web/src/app.ts",
@@ -349,7 +350,7 @@
           },
           {
             "file": "apps/web/src/app-ui.ts",
-            "specifiers": ["exampleHrUi"]
+            "import": "import { exampleHrUi } from './example-hr/ui'"
           },
           {
             "file": "apps/web/src/app-ui.ts",
@@ -362,7 +363,7 @@
           },
           {
             "file": "packages/shared/src/app.ts",
-            "specifiers": ["exampleHrShared"]
+            "import": "import { exampleHrShared } from './example-hr/index'"
           },
           {
             "file": "packages/shared/src/app.ts",
@@ -379,6 +380,7 @@
       "kind": "example",
       "label": "The example sales app domain (leads, a public.ts call into HR, a two-domain agent run)",
       "anchor": "apps/web/src/example-sales/index.ts",
+      "copyFrom": "packages/kit-examples/src/example-sales",
       "paths": [
         "apps/web/src/example-sales/**",
         "packages/shared/src/example-sales/**",
@@ -396,11 +398,11 @@
       "requires": {
         "surfaces": ["example-hr"]
       },
-      "remove": {
+      "wiring": {
         "edits": [
           {
             "file": "apps/web/src/app.ts",
-            "specifiers": ["exampleSales"]
+            "import": "import { exampleSales } from './example-sales'"
           },
           {
             "file": "apps/web/src/app.ts",
@@ -409,7 +411,7 @@
           },
           {
             "file": "apps/web/src/app-ui.ts",
-            "specifiers": ["exampleSalesUi"]
+            "import": "import { exampleSalesUi } from './example-sales/ui'"
           },
           {
             "file": "apps/web/src/app-ui.ts",
@@ -422,7 +424,7 @@
           },
           {
             "file": "packages/shared/src/app.ts",
-            "specifiers": ["exampleSalesShared"]
+            "import": "import { exampleSalesShared } from './example-sales/index'"
           },
           {
             "file": "packages/shared/src/app.ts",
@@ -431,7 +433,7 @@
           },
           {
             "file": "apps/cli/src/app.ts",
-            "specifiers": ["exampleSalesCli"]
+            "import": "import { exampleSalesCli } from './example-sales'"
           },
           {
             "file": "apps/cli/src/app.ts",

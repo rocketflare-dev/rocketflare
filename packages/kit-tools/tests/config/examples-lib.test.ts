@@ -493,7 +493,7 @@ describe('recipe problems', () => {
     ])
     expect(editProblems({ file: '../a.ts', lines: ['x'], specifiers: ['y'] })).toEqual([
       "edit.file has a '..' path segment",
-      'edit needs exactly one of lines, from, statements, specifiers, entries, routes (has lines, specifiers)',
+      'edit needs exactly one of import, lines, from, statements, specifiers, entries, routes (has lines, specifiers)',
     ])
     expect(editProblems({ file: 'a.md', statements: ['X'] })).toEqual([
       'edit: statements edits read source files only',
