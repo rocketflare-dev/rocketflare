@@ -49,6 +49,7 @@ import { type CoreConfig, isIdpManaged } from '../../../config'
 import { isUniqueViolation, type KitDatabase } from '../../../db/client'
 import { ConflictError } from '../../../http/errors'
 import type { Logger } from '../../../observability/logger'
+import { recordDeparture } from '../../../org/departures'
 import { createTenantForUser, uniqueSlug } from '../../../org/internal/tenant-creation'
 import { forgetTenantStatus } from '../../../org/internal/tenant-status'
 import { revokeInvitationsIssuedBy } from '../../../org/invitations'
@@ -598,6 +599,7 @@ async function removeIdpMemberships(
         .returning({ userId: tenantUsers.userId })
       if (!gone) continue
       removed.push({ tenantId, userId })
+      await recordDeparture(tx, { tenantId, userId, how: 'idp_removed' })
       await tx
         .delete(tenantUserSettings)
         .where(

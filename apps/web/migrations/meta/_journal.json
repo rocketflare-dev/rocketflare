@@ -379,6 +379,13 @@
       "when": 1797849388384,
       "tag": "0053_kit-drop-example-domains",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1797874343854,
+      "tag": "0054_kit-tenant-departures",
+      "breakpoints": true
     }
   ]
 }
