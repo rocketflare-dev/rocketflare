@@ -1371,7 +1371,7 @@
     "kit-testkit": {
       "name": "@rocketflare/kit-testkit",
       "version": "1.13.0",
-      "digest": "471b1de46daa421e857406e441c5bb826bf787e61b2fe1ea0b6aa93b042b3a95",
+      "digest": "8d9e68748d0bfac9daaacbd345c798ab271825d7dbb3dddd260a15ec35c78812",
       "dependencies": {
         "@iarna/toml": "2.2.5",
         "@modelcontextprotocol/client": "2.4.0",
@@ -1433,7 +1433,7 @@
         "checks/config/ui-shell-csp.test.ts": "9a3d59b95fcfc234b2451d2388e884dfa12a6c212ff3e2ead043c188981a169f",
         "checks/config/ui-single-copy.test.ts": "62d3246a9a0a99ce45da9722f42cfa67ea0b820e3fcbc14f02c79d5b474c86b5",
         "checks/config/ui-sources.test.ts": "661568fb9f9fc4f87fd8224e52ffdc41d244d5d32cd900986ced354231c08f6f",
-        "checks/config/units.test.ts": "c90f0f0e46613a2508610bd39da4caf74994c3398340d8e6e3ce8feae02bddba",
+        "checks/config/units.test.ts": "1ae8a56aab530baa4ef725a65f88a04335a48e1bda9c89c08d6153c61afa12e1",
         "checks/config/unscoped-allowlist.test.ts": "7dee76a46e9ea760fa89930a63125e5f9f0eeab4f9e12290494d8ef6354b49b3",
         "checks/config/wrangler-parity.test.ts": "6c25f6c7408cd616a6fa39f8d25573cddc139a99212e7f413615e8459312392e",
         "checks/driver/driver.test.ts": "c3893d9fffe945eea61e5301b23606b17666772b7fc285e29ba41a0f6759f7e5",
