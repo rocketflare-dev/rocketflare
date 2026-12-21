@@ -108,15 +108,23 @@ requireUnitOn auth:148-157 function — Refuse unless `unitId` is on for the cal
 seesAllRows auth:158-167 function — Row visibility does not narrow this person (in `unit`, else the tenant).
 Subjects auth:168-177 type — The app's subjects; the core subjects and `Feature:*` only when nothing is registered.
 User auth:178-184 type
-customEventNameIssue chat:15-24 function — Why `name` is not a CUSTOM event `pluginId` may emit, or null when it may.
-InvalidCustomEventError chat:25-37 class — A CUSTOM name a plugin may not emit.
-streamChat chat:38-47 function — Stream one chat turn for a plugin route, as AG-UI (SSE, or protobuf when the client's `Accept` negotiates it).
-StreamChatEmit chat:48-57 type — Emit one CUSTOM event named `<plugin id>.<what>`.
-StreamChatOptions chat:58-77 interface
-StreamChatResult chat:78-94 interface — What the turn produced, handed to `onFinish` and returned in `RUN_FINISHED.result`.
-StreamChatToolCtx chat:95-108 interface — What a plugin's tool builder is handed.
-StreamChatTurn chat:109-121 interface — One prior turn of the plugin's own conversation, oldest first.
-usageFeatureIssue chat:122-130 function — Why `feature` is not a usage label `pluginId` may record under, or null when it may.
+ChatClient chat:15-27 interface
+ChatDelta chat:28-37 type — What `stream()` yields.
+ChatParams chat:38-58 interface
+ChatResult chat:59-71 interface
+customEventNameIssue chat:72-81 function — Why `name` is not a CUSTOM event `pluginId` may emit, or null when it may.
+InvalidCustomEventError chat:82-94 class — A CUSTOM name a plugin may not emit.
+openChat chat:95-104 function — The workspace's chat model for a unit route that runs its OWN model loop.
+OpenChatOptions chat:105-114 interface
+OpenedChat chat:115-129 interface — The workspace's chat model, opened for one unit under the chat budget.
+OpenedChatSession chat:130-142 interface — What `OpenedChat.run` hands the loop, for as long as `run`'s callback runs.
+streamChat chat:143-152 function — Stream one chat turn for a plugin route, as AG-UI (SSE, or protobuf when the client's `Accept` negotiates it).
+StreamChatEmit chat:153-162 type — Emit one CUSTOM event named `<plugin id>.<what>`.
+StreamChatOptions chat:163-182 interface
+StreamChatResult chat:183-199 interface — What the turn produced, handed to `onFinish` and returned in `RUN_FINISHED.result`.
+StreamChatToolCtx chat:200-213 interface — What a plugin's tool builder is handed.
+StreamChatTurn chat:214-226 interface — One prior turn of the plugin's own conversation, oldest first.
+usageFeatureIssue chat:227-235 function — Why `feature` is not a usage label `pluginId` may record under, or null when it may.
 affected db:13-22 function — The number of rows an `insert` / `update` / `delete` without `.returning()` touched.
 allTables db:23-32 function — The whole schema namespace the database handle was opened over, for a library that takes one (drizzle-cube's `createCubeApp({ schema })`), or a kit table no schema symbol names (`allTables(ctx.db).featureFlags`).
 AllTables db:33-42 type — The merged drizzle schema.
