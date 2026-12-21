@@ -623,12 +623,6 @@ importers:
 
   packages/kit-examples:
     dependencies:
-      '@rocketflare/kit-agents':
-        specifier: workspace:*
-        version: link:../kit-agents
-      '@rocketflare/kit-ai':
-        specifier: workspace:*
-        version: link:../kit-ai
       '@rocketflare/kit-cli':
         specifier: workspace:*
         version: link:../kit-cli
@@ -641,16 +635,10 @@ importers:
       '@rocketflare/kit-sdk':
         specifier: workspace:*
         version: link:../kit-sdk
-      '@rocketflare/kit-ui':
-        specifier: workspace:*
-        version: link:../kit-ui
     devDependencies:
       '@heroicons/react':
         specifier: ^2.2.0
         version: 2.2.0(react@19.3.1)
-      '@rocketflare/kit-platform-cloudflare':
-        specifier: workspace:*
-        version: link:../kit-platform-cloudflare
       '@rocketflare/kit-testkit':
         specifier: workspace:*
         version: link:../kit-testkit
