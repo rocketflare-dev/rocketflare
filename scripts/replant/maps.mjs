@@ -7,7 +7,9 @@
  * **The path map** is the inventory's (`createHomes` in `./inventory.mjs`): git's rename map from
  * the pin to the target, checked against the layout, the layout winning where its path exists in
  * 1.0. Each kit file's homes (two for a split file), with what the first home is in 1.0: a sealed
- * package module and its tier, a scaffold file, or nothing.
+ * package module and its tier, a scaffold file, or nothing. A file of a kit example (every one the
+ * release ships for copying: a copy that removed it has none of its files to import) is the app's,
+ * where `pnpm examples add` writes it, its names answered from the package file it is copied from.
  * The kit's scripts (`scripts/`) are mapped by path too (1.0 moved many into a package's `bin/`), not
  * by name: the rewriter names their new place before calling a name gone.
  *
@@ -50,7 +52,7 @@ const posix = path.posix
 const KIT_ROOT = path.resolve(import.meta.dirname, '../..')
 
 /** Bumped when the maps' shape or rules change: a cached map of another format is rebuilt. */
-export const MAPS_FORMAT = 5
+export const MAPS_FORMAT = 6
 
 /**
  * The name the library exports for an `external` export known here as `name`: its `imported`
@@ -580,10 +582,30 @@ export function buildMaps({ kitDir = KIT_ROOT, pin, target, layout }) {
       return { ...base, deprecated: { use } }
     }
 
+    /** An example's app file → the package file `pnpm examples add` copies to it (`homesOf`). */
+    const exampleFrom = new Map()
+
     /** The answer for `name` at 1.0 file `home`, or null when that file does not export it. */
     const answerAt = (home, name, { local = false } = {}, seen = new Set()) => {
       if (seen.has(home)) return null
       seen.add(home)
+      // An example's file in the app: the app's own module, holding what its package file exports.
+      const from = exampleFrom.get(home)
+      if (from) {
+        let decl = null
+        try {
+          decl = targetReader.resolveExport(from, name)
+        } catch {}
+        if (!decl) return null
+        return {
+          to: 'entry',
+          spec: specOf(home).spec,
+          file: home,
+          name,
+          tier: 'scaffold',
+          via: 'home',
+        }
+      }
       const stub = stubOf(home)
       if (stub) {
         const r = answerAt(stub, name, { local }, seen)
@@ -655,7 +677,9 @@ export function buildMaps({ kitDir = KIT_ROOT, pin, target, layout }) {
       if (homeCache.has(old)) return homeCache.get(old)
       const h = homeOf(old)
       const list = h.split ?? (h.path ? [h.path] : [])
-      const out = { home: h, list: list.filter(p => hasTarget(p)) }
+      // An example's app file is not in the target's tree: the add writes it from `example.from`.
+      const out = { home: h, list: list.filter(p => hasTarget(p) || h.example) }
+      if (h.example) exampleFrom.set(h.path, h.example.from)
       homeCache.set(old, out)
       return out
     }
@@ -768,6 +792,7 @@ export function buildMaps({ kitDir = KIT_ROOT, pin, target, layout }) {
         homes: list,
         kind: home.kind,
         source: home.source,
+        ...(home.example ? { example: home.example } : {}),
         ...(home.split ? { split: true } : {}),
         ...(at ? { tier: at.tier, spec: at.spec } : {}),
         ...(stub ? { stub: first, file: stub } : first ? { file: first } : {}),

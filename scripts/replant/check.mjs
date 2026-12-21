@@ -28,6 +28,7 @@ import {
   WORKBENCH,
   worktrees,
 } from './common.mjs'
+import { copiedExampleKept } from './example-homes.mjs'
 import { dropStage, openRelease, stageRelease } from './release.mjs'
 import { stateFromHistory } from './state.mjs'
 
@@ -112,7 +113,7 @@ export function examplesToRemove(releaseManifest, copy, ref) {
     if (typeof s.copyFrom === 'string') {
       // An example the copy kept under the surfaces this one `replaces` (the three
       // `example-agent-*` agents, now the `example-agents` domain) is kept as this one.
-      if (has(s.id) || (s.replaces ?? []).some(has)) add.push(s.id)
+      if (copiedExampleKept(s, has)) add.push(s.id)
     } else (has(s.id) ? keep : remove).push(s.id)
   }
   return { remove, keep, add }

@@ -24,6 +24,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { resolveHome } from './classify.mjs'
 import { git as gitIn, gitOut, TRAILER } from './common.mjs'
+import { exampleHomes } from './example-homes.mjs'
 import {
   commitOf,
   compareVersions,
@@ -144,11 +145,18 @@ export async function kitSide(report, { layout } = {}) {
   const lazyMap = async () => {
     if (map) return map
     const homes = layout ? { layout } : await kitLayoutHome()
+    // The examples the inventory found the plant adds (none recorded by an older inventory).
+    const examples = exampleHomes({
+      kitDir,
+      kitTarget: targetTree,
+      ids: report.examplesAdded ?? [],
+    })
     map = pathMap({
       moves: renameMap(kitDir, pin.commit, target),
       layout: old => GUIDE_MOVES[old] ?? homes.layout?.(old) ?? null,
       pinFiles: [...pinTree.keys()],
       exists: p => targetTree.has(p),
+      example: examples.homeOf,
     })
     return map
   }
@@ -183,9 +191,11 @@ export const GUIDE_MOVES = Object.freeze({
 /**
  * The kit's own moves as a lookup: `file(old)` → `{ path, split? }` (path null: gone), `dir(old)`
  * → the folder's 1.0 path when every file of it that survives moved by the same prefix, else null.
- * The rule is the inventory's (`resolveHome`): the layout where its path exists in 1.0, else git.
+ * The rule is the inventory's (`resolveHome`): the layout where its path exists in 1.0, else git;
+ * a file of an example the replant added is where the add wrote it (`example(old, gitTo)`, the
+ * inventory's `exampleHomes`).
  */
-export function pathMap({ moves, layout, pinFiles, exists }) {
+export function pathMap({ moves, layout, pinFiles, exists, example = () => null }) {
   const files = new Map()
   const fileHome = old => {
     if (files.has(old)) return files.get(old)
@@ -195,7 +205,8 @@ export function pathMap({ moves, layout, pinFiles, exists }) {
       : moves.deleted.has(old)
         ? { status: 'deleted', to: null, score: null }
         : { status: 'unchanged', to: old, score: null }
-    const home = resolveHome(git, layout ? layout(old) : null, exists)
+    const added = example(old, git.to)
+    const home = added ?? resolveHome(git, layout ? layout(old) : null, exists)
     const out = { path: home.path, ...(home.split ? { split: home.split } : {}) }
     files.set(old, out)
     return out

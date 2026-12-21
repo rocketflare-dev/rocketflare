@@ -18,11 +18,31 @@ export function loadSortInputs(
       inventoryFile: string
     }
 export const GUIDE_MOVES: Readonly<Record<string, string>>
+/** The kit's side of a replant, read lazily from an inventory report. */
+export function kitSide(
+  // biome-ignore lint/suspicious/noExplicitAny: the inventory's JSON, typed in inventory.d.mts.
+  report: any,
+  options?: { layout?: (old: string) => string | string[] | null }
+): Promise<{
+  kitDir: string
+  pin: { commit: string; version: string | null }
+  target: string
+  pinTree: Map<string, { oid: string }>
+  targetTree: Map<string, { oid: string }>
+  releases: string[]
+  translate: (rel: string, text: string) => string
+  releaseTexts: (rel: string) => { release: string; text: string }[]
+  pinText: (rel: string) => string | null
+  pathMap: () => Promise<PathMap>
+  close: () => void
+}>
 export function pathMap(context: {
   moves: { renamed: Map<string, { to: string; score: number }>; deleted: Set<string> }
   layout: ((old: string) => string | string[] | null) | null
   pinFiles: readonly string[]
   exists(p: string): boolean
+  /** The app home of an added example's file (`exampleHomes(...).homeOf`), or null. */
+  example?: (old: string, gitTo: string | null) => { path: string } | null
 }): PathMap
 export interface Write {
   path: string

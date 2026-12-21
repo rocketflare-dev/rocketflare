@@ -70,6 +70,8 @@ export function createHomes(options: {
   layout?: LayoutHome
   isKitOnly?: (p: string) => boolean
   changes?: boolean
+  /** The examples the replant adds (`examplesToAdd`); every `copyFrom` example of the target when null. */
+  examples?: readonly string[] | null
 }): {
   homeOf: (oldPath: string) => FileHome
   disagreements: ({ path: string } & Disagreement)[]
@@ -109,7 +111,9 @@ export interface FileHome {
   package?: string
   module?: string | null
   tier?: 'public' | 'kit-internal' | 'private' | null
-  source: 'git' | 'layout'
+  source: 'git' | 'layout' | 'example'
+  /** An example the replant adds: the package file `pnpm examples add` copies to `path`. */
+  example?: { id: string; from: string }
   split?: string[]
   status: 'unchanged' | 'modified' | 'renamed' | 'deleted'
   score: number | null
@@ -236,6 +240,8 @@ export interface Inventory {
     }
   }
   kit: { dir: string; pin: Pin; target: { ref: string; commit: string } }
+  /** The examples the plant adds to the copy, whose files' homes are the app's. */
+  examplesAdded: string[]
   replant: { allowed: boolean; reason: string | null }
   plugins: PluginSummary[]
   surfacesRemoved: { id: string; kind: string; anchor: string }[]
