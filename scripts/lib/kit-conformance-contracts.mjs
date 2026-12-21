@@ -317,7 +317,7 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
       module: './routes/me',
       status: COVERED,
     }),
-    routes('route:members', 'members and their groups', [], ['kit-cli', 'kit-ui'], {
+    routes('route:members', 'members and their groups', [], ['kit-cli', 'kit-examples', 'kit-ui'], {
       module: './routes/members',
       status: COVERED,
     }),

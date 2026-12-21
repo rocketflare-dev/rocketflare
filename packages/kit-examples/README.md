@@ -9,10 +9,12 @@ examples' tests run on every kit gate.
 | Example | What it shows |
 |---|---|
 | `example-hr` | leave requests and their approval: a tenant table, thin routes over services, a public function, an event, an agent tool, its own knowledge collection, a page behind a flag |
+| `example-sales` | a lead pipeline that depends on `example-hr`: a call through its `public.ts`, a handler of its event, a section in its slot, agents and a chat card, and a CLI half |
 
 ## Where it sits
 
-Imports: `@rocketflare/kit-contracts`, `@rocketflare/kit-sdk`, and `@rocketflare/kit-core` only in
+Imports: `@rocketflare/kit-contracts`, `@rocketflare/kit-sdk`, `@rocketflare/kit-cli` (a CLI half's
+`plugins/api`), and `@rocketflare/kit-core` only in
 `src/registry.test-d.ts`, the type registrations its own typecheck compiles against (no example holds it).
 
 Its tests import the test kit by name, as every package's do.
@@ -30,6 +32,9 @@ Each example mirrors where an app domain lives, with the same id, so the copy is
 | `src/<id>/cli/` | `apps/cli/src/<id>/` |
 | `tests/<id>/` | `apps/web/tests/<id>/` |
 
+A CLI half's test sits beside its command (`src/<id>/cli/*.test.ts`), where the copy lands it and the
+CLI's own vitest collects it; the package's `pkg-cli` project runs it here.
+
 ## Imports
 
 Inside one of those folders a file imports relatively. Across them, or into another example, it imports
@@ -46,7 +51,7 @@ example's tests reach across its folders. Each subpath is its file's path under 
 
 ## Where a new thing goes
 
-- **A new example:** `src/<id>/{web,shared}/` and `tests/<id>/`, the id an app domain id (`example-…`),
+- **A new example:** `src/<id>/{web,shared,cli}/` and `tests/<id>/`, the id an app domain id (`example-…`),
   its subpaths in `exports`. Wiring it into the fixture app is the kit repository's job
 - **A file in an example:** where it would sit in the app domain, under the matching folder
 - **A new crossing between folders:** a row in `EXAMPLE_SPECIFIER_TABLE`, never a relative path out of a

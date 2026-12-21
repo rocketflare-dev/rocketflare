@@ -91,6 +91,9 @@ Commands, conventions and where a test lives: `.claude/rules/kit/testing.md`. Th
   `apps/*/tests/`, and `package-tests-scope.test.ts` fails a package test that reads this checkout.
 - The fixture app is generated. After changing scaffold it holds, or a kit table, run
   `node scripts/codemod/kit-app-fixture.mjs`; `--check` names what is stale.
+  It wires kit-examples' examples (the codemod's `STUBS`), so a new example (its subpaths also in
+  `EXAMPLES_ENTRIES`, `scripts/lib/kit-packages.mjs`) or a changed table of one regenerates it too. `apps/web/tests/kit-only/examples-imports.test.ts` holds every import
+  in kit-examples to what `pnpm examples add` can carry.
 - kit-evals' tests run in `apps/evals` (`apps/evals/vitest.unit.config.ts`), not in `pkg-*`.
 - **The local Neon proxy** (`ghcr.io/rocketflare-dev/local-neon-proxy`) is our image, pinned by digest in both compose
   files, which are bumped together. Its start script is baked in: edit `apps/web/docker/neon-proxy-start.sh`, rebuild and
@@ -500,15 +503,6 @@ Never edit one by hand. `pnpm kit:regen` runs the first five, in this order:
 | `apps/web/worker-configuration.d.ts` | `pnpm typecheck` |
 | `apps/web/migrations/` | `pnpm db:generate` |
 | `docs/upgrades/<version>.md`, `CHANGELOG.md` | `pnpm kit:release <version>` |
-
-### <a name="kit-examples"></a> The examples package (`packages/kit-examples`)
-
-What it is and its layout: its `README.md`. What only the kit repository does:
-
-- **A new example** is wired into the test kit's fixture app in `STUBS` of `scripts/codemod/kit-app-fixture.mjs`,
-  its subpaths listed in `EXAMPLES_ENTRIES` (`scripts/lib/kit-packages.mjs`); then run
-  `node scripts/codemod/kit-app-fixture.mjs` and `pnpm kit:regen`
-- `apps/web/tests/kit-only/examples-imports.test.ts` holds the import rule
 
 ### <a name="replant"></a> The replant (`scripts/replant.mjs`)
 

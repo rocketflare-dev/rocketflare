@@ -31,11 +31,22 @@ const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 const KIT = new RegExp(`^${PACKAGE_SCOPE.replace('/', '\\/')}(kit-[a-z-]+)(?:\\/|$)`)
 const AUGMENTS = /^declare module ['"]([^'"]+)['"]/gm
 
-/** The kit packages the sources under `src` (absolute) import, but `self`. */
-function importedKitPackages(src: string, self: string): Set<string> {
+/** A test beside its source: kit-examples' CLI halves keep theirs where the copy lands them. */
+const BESIDE_TEST = /\.test\.tsx?$/
+
+/**
+ * The kit packages the sources under `src` (absolute) that `pick` keeps import, but `self`. Under a
+ * package's `src/`, its shipped code leaves out the tests beside it, which count as its tests.
+ */
+function importedKitPackages(
+  src: string,
+  self: string,
+  pick: (rel: string) => boolean = rel => !BESIDE_TEST.test(rel)
+): Set<string> {
   const out = new Set<string>()
   if (!existsSync(src)) return out
   for (const rel of testFiles(src, /\.(ts|tsx|mts)$/)) {
+    if (!pick(rel)) continue
     const code = readFileSync(path.join(src, rel), 'utf8')
     const specifiers = [
       ...importSpecifiers(code, rel).map(s => s.specifier),
@@ -89,7 +100,12 @@ describe('each kit package declares the kit packages it imports, and only those'
           ])
         ),
       ]
-      const tested = importedKitPackages(path.join(REPO_ROOT, 'packages', id, 'tests'), id)
+      const tested = new Set([
+        ...importedKitPackages(path.join(REPO_ROOT, 'packages', id, 'tests'), id, () => true),
+        ...importedKitPackages(path.join(REPO_ROOT, 'packages', id, 'src'), id, rel =>
+          BESIDE_TEST.test(rel)
+        ),
+      ])
       for (const dep of imported) tested.delete(dep)
       expect(kitNames(manifest.dependencies), 'dependencies').toEqual(imported.sort())
       expect(kitNames(manifest.peerDependencies), 'peerDependencies').toEqual([])

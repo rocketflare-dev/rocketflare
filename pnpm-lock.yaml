@@ -623,6 +623,9 @@ importers:
 
   packages/kit-examples:
     dependencies:
+      '@rocketflare/kit-cli':
+        specifier: workspace:*
+        version: link:../kit-cli
       '@rocketflare/kit-contracts':
         specifier: workspace:*
         version: link:../kit-contracts
@@ -639,6 +642,9 @@ importers:
       '@rocketflare/kit-testkit':
         specifier: workspace:*
         version: link:../kit-testkit
+      '@rocketflare/kit-ui':
+        specifier: workspace:*
+        version: link:../kit-ui
       '@tanstack/react-query':
         specifier: ^5.105.1
         version: 5.105.1(@types/react@19.3.0)(react@19.3.1)
@@ -654,6 +660,9 @@ importers:
       react:
         specifier: ^19.3.1
         version: 19.3.1
+      react-router:
+        specifier: ^7.18.5
+        version: 7.18.5(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       typescript:
         specifier: ^7.0.2
         version: 7.0.2

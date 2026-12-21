@@ -8,10 +8,12 @@
 import type { KitConfig, KitSchema } from '@rocketflare/kit-sdk/types'
 import type { exampleHrShared } from './example-hr/shared'
 import type * as hrTables from './example-hr/web/db/schema'
+import type { exampleSalesShared } from './example-sales/shared'
+import type * as salesTables from './example-sales/web/db/schema'
 
 declare module '@rocketflare/kit-core/db/client' {
   interface DatabaseRegistry {
-    schema: KitSchema & typeof hrTables
+    schema: KitSchema & typeof hrTables & typeof salesTables
   }
 }
 
@@ -23,6 +25,6 @@ declare module '@rocketflare/kit-core/config/registry' {
 
 declare module '@rocketflare/kit-contracts/registry/registry' {
   interface KitRegistry {
-    units: readonly [typeof exampleHrShared]
+    units: readonly [typeof exampleHrShared, typeof exampleSalesShared]
   }
 }

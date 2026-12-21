@@ -84,18 +84,21 @@ export const ENTRIES = Object.freeze([
 export const STUBS = Object.freeze({
   [`${WEB}/src/app.ts`]: `import type { AnyServerDomain } from '@rocketflare/kit-sdk/plugin-types'
 import { exampleHr } from '@rocketflare/kit-examples/example-hr/web'
+import { exampleSales } from '@rocketflare/kit-examples/example-sales/web'
 
 /** The fixture app's domains: the kit's examples, from \`@rocketflare/kit-examples\`, so their tests run over it. */
-export const APP_DOMAINS = [exampleHr] as const satisfies readonly AnyServerDomain[]
+export const APP_DOMAINS = [exampleHr, exampleSales] as const satisfies readonly AnyServerDomain[]
 `,
   [`${WEB}/src/app-ui.ts`]: `import type { AnyUiDomain } from '@rocketflare/kit-sdk/plugin-types'
 import { exampleHrUi } from '@rocketflare/kit-examples/example-hr/web/ui'
+import { exampleSalesUi } from '@rocketflare/kit-examples/example-sales/web/ui'
 
 /** The fixture app's domains, UI halves: the kit's examples. */
-export const APP_DOMAIN_UIS = [exampleHrUi] as const satisfies readonly AnyUiDomain[]
+export const APP_DOMAIN_UIS = [exampleHrUi, exampleSalesUi] as const satisfies readonly AnyUiDomain[]
 `,
   [`${WEB}/src/app-schema.ts`]: `/** The fixture app's domains' tables: the kit's examples'. */
 export * from '@rocketflare/kit-examples/example-hr/web/db/schema'
+export * from '@rocketflare/kit-examples/example-sales/web/db/schema'
 `,
   [`${WEB}/src/plugins/server.ts`]: `import type { AnyServerPlugin } from '@rocketflare/kit-sdk/plugin-types'
 
@@ -123,9 +126,10 @@ export {}
 `,
   [`${SHARED}/app.ts`]: `import type { SharedDomain } from '@rocketflare/kit-contracts/plugins/types'
 import { exampleHrShared } from '@rocketflare/kit-examples/example-hr/shared'
+import { exampleSalesShared } from '@rocketflare/kit-examples/example-sales/shared'
 
 /** The fixture app's domains, shared halves: the kit's examples. */
-export const SHARED_DOMAINS = [exampleHrShared] as const satisfies readonly SharedDomain[]
+export const SHARED_DOMAINS = [exampleHrShared, exampleSalesShared] as const satisfies readonly SharedDomain[]
 
 export const sharedDomains: readonly SharedDomain[] = SHARED_DOMAINS
 `,
