@@ -93,7 +93,7 @@ reading a lot of context up front. Directions weighed (the research and recommen
   map has numbered rules, every rule has a test, the gate passed on this tree); a hook injects the next
   phase's instructions when the last one completes. Settings hooks reach subagents; skill hooks do not.
 - **Instructions arrive when needed, not up front.** The next phase's brief is printed by a command the
-  builder runs (`pnpm build:next`), so the instructions land in context at the moment they apply.
+  builder runs (`pnpm map next`), so the instructions land in context at the moment they apply.
 - **A state file the code reads.** The map becomes structured (rules, tickets, status), so checks and
   hooks can read it instead of trusting the builder's prose.
 
@@ -165,15 +165,15 @@ move to the next phase. Our unattended `claude -p` build has no person between p
 Stop adding prose. Move the method into a small state file, a command that prints the next step, and
 hooks that refuse to move on until the step is done. In order, smallest first:
 
-1. **A build state in JSON, written only through a command.** `pnpm build <verb>` (name to settle) owns
+1. **A build state in JSON, written only through a command.** `pnpm map <verb>` (name to settle) owns
    `$TMPDIR/<app>-build.json`: the destination, the person's rules (numbered, their words), decisions,
    tickets (kind, rules covered, files, status, blocked by), the phase. The builder never edits it by hand;
    the command validates every change (a ticket names the rules it covers; every rule is in some ticket).
-2. **The next step printed when it applies, not read up front.** `pnpm build next` prints the current
+2. **The next step printed when it applies, not read up front.** `pnpm map next` prints the current
    phase's instructions and, for a ticket, its whole brief: goal, contract files, rules with numbers, what
    to read by path, the checks to run, the report shape, the model. The builder pastes it into the `Agent`
    call. `build-map.md`'s content moves into the command's templates; `KIT.md`'s loop shrinks to "run
-   `pnpm build next` and do what it says".
+   `pnpm map next` and do what it says".
 3. **Phase order in the command.** Rename and examples removal is the first phase and the command offers no
    build ticket until it is recorded done. Contracts before build tickets. A long server ticket is split by
    the template (records and their importers as two tickets).
@@ -191,7 +191,7 @@ judgement inside each ticket with the model. What it costs: a kit command, its t
 tests for each, against a `KIT.md` that gets shorter. Change M above becomes the first templates rather
 than more prose.
 
-## Design: `pnpm build`, `/rf-build`, and a thinner `/rf-start`
+## Design: `pnpm map`, `/rf-build`, and a thinner `/rf-start`
 
 Settled in a grilling session on 2026-12-21. The smallest version of the recommendation that serves a new
 app, a stage of a design, and "let's add feature X".
@@ -205,7 +205,7 @@ A git-ignored folder, `.rocketflare/build/` (one line in `.gitignore`; the renam
   phase, `unattended`, the owning session. Written by the command only, to a temporary file then renamed,
   under a short lock file (a lock older than a minute is broken)
 - `request.md`: the person's words, appended only: the request at `start`, each later answer through
-  `pnpm build said "<their words>"`
+  `pnpm map said "<their words>"`
 - `reports/T<n>.md`: one per ticket, written by `done`
 
 Finishing or `stop` moves the folder to `.rocketflare/builds/<date>-<slug>/`, so a later build can read past
@@ -213,7 +213,7 @@ decisions; deleting `.rocketflare/` clears everything. **One open build per chec
 while one is open, naming it and offering `next` or `stop`. Parallel builds use worktrees, each with its
 own folder.
 
-### The command, `pnpm build` (`packages/kit-tools/bin/build.mjs`)
+### The command, `pnpm map` (`pnpm build` is the workspace build) (`packages/kit-tools/bin/map.mjs`)
 
 | Verb | Does |
 |---|---|
@@ -251,7 +251,7 @@ decide and record each decision. A `claude -p` order and `/rf-start`'s nobody-to
 - **Stop**: no open build, or this session is not its owner: exit 0. Interactive build: no block, a
   one-line status to the person (phase, open tickets, rules without a test). Unattended build: `check`,
   and exit 2 with its lines
-- **PostToolUse on Bash**: a `pnpm build start` or `pnpm build next` records this session as the owner,
+- **PostToolUse on Bash**: a `pnpm map start` or `pnpm map next` records this session as the owner,
   so a resumed session takes the build over by running `next`
 - **SessionStart**: the guard's output gains one line while a build is open: its destination, phase and
   age, and that `next` resumes it and `stop` closes it. Nothing closes a build by itself
@@ -264,21 +264,21 @@ decide and record each decision. A `claude -p` order and `/rf-start`'s nobody-to
 | a stage or feature | `/rf-build`, its chart phase | only what the design leaves open for this piece | the build's rules and decisions |
 
 - **`/rf-build`** (new, short): for doing, "add X", "build X", "build Stage 1". Its first step is
-  `pnpm build start`, then `next` until `check` passes
+  `pnpm map start`, then `next` until `check` passes
 - **`/rf-start`**: setup only (detach, setup, design, rename), unchanged for a person; the hand-over says to
   start Claude in the folder and run `/rf-build Stage 1`. With nobody to ask it runs its setup and goes on
   to `/rf-build` in the same session with `--unattended`
 - **`/rf-how-do-i`**: questions and plans only ("how do I…", "plan X with me"); "add X to my app" moves to
   `/rf-build`'s description. Its side files (`slice.md`'s how-tos) stay, and the briefs point at them
 - **`KIT.md`**: "How to build" becomes about five lines: any build, a new app or a feature, starts with
-  `pnpm build start` (`--unattended` with no person between turns), then `pnpm build next`; a small, clear
+  `pnpm map start` (`--unattended` with no person between turns), then `pnpm map next`; a small, clear
   change needs neither. The ticket table goes into the templates; `build-map.md` is deleted
 - The skills are the main path; the `KIT.md` line is the backstop when no skill fires. A SessionStart line
   telling every session how to start a build waits until a run shows the `KIT.md` line is not enough
 
 ### Order of work (local commits, each with a porting note and the full gate)
 
-1. `pnpm build`: the state folder, the verbs, `feature` expansion, the phase table, the saved request and
+1. `pnpm map`: the state folder, the verbs, `feature` expansion, the phase table, the saved request and
    the sentence walk, the brief templates, with tests
 2. The hooks: Stop (blocking only when unattended, for the owner), the owner-recording PostToolUse, the
    SessionStart line
@@ -295,6 +295,6 @@ need.
 ### How we know it worked
 
 Two eval runs of the expenses order, one prompt starting with `/rf-start` and one not, against the run of
-`2a93dd362`. Look for: a skill firing and `pnpm build start` run; `next` followed each step; no phase out of
+`2a93dd362`. Look for: a skill firing and `pnpm map start` run; `next` followed each step; no phase out of
 order; every rule with a test or a reason; the sentence walk done; the Stop hook's firings; the main
 session's reads, the minutes and the cost.
