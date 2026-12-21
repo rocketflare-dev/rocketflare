@@ -5,6 +5,7 @@
  * what a client sees is the deployment's own name.
  */
 import { z } from 'zod'
+import type { Actions, Subjects } from './registry/permissions'
 
 /** The two scopes a client may hold. A scope only narrows what the person may do; it never grants. */
 export const MCP_SCOPES = ['mcp:read', 'mcp:write'] as const
@@ -140,3 +141,27 @@ export const mcpToolCallListQuerySchema = z.object({
 })
 const mcpToolCallListResponseSchema = z.object({ items: z.array(mcpToolCallSchema) })
 export type McpToolCallListResponse = z.infer<typeof mcpToolCallListResponseSchema>
+
+/**
+ * One MCP prompt a unit serves (`ServerPlugin.mcpPrompts`): a reusable instruction a client shows
+ * as a slash command (`prompts/list`, `prompts/get`). `render` answers the text of ONE user message
+ * from the arguments the person typed: plain text, never executed or interpolated into anything
+ * else. A prompt is offered only while its unit is open to the caller and, with a `guard`, only to
+ * a caller whose abilities allow it. Nothing in the text should name the product.
+ */
+export interface McpPromptDef {
+  /** Unique across the app's units, and an `MCP_TOOL_NAME_PATTERN` name: the slash command's. */
+  readonly name: string
+  readonly title?: string
+  readonly description: string
+  /** Each one a string the person types, its name unique in the prompt; absent `required` = optional. */
+  readonly arguments?: readonly {
+    readonly name: string
+    readonly description: string
+    readonly required?: boolean
+  }[]
+  /** The ability the caller must hold for the prompt to be listed or rendered. */
+  readonly guard?: { readonly action: Actions; readonly subject: Subjects }
+  /** Only the declared arguments the person gave arrive in `args`. */
+  render(args: Readonly<Record<string, string>>, ctx: { readonly organisation: string }): string
+}

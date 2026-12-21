@@ -21,6 +21,7 @@ import type { EntityTypeRegistration } from '@rocketflare/kit-ai/knowledge/facts
 import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import type { UnitPromptDefinition } from '@rocketflare/kit-contracts/ai/prompts'
 import type { UnitBudget } from '@rocketflare/kit-contracts/budgets'
+import type { McpPromptDef } from '@rocketflare/kit-contracts/mcp'
 import type { DomainAccess } from '@rocketflare/kit-contracts/org/domain-grants'
 import type {
   AgentKeyOf,
@@ -287,6 +288,20 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
    * to one sentence.
    */
   knowledgeDescription?: string
+  /**
+   * MCP prompts the kit's MCP server serves (`prompts/list`, `prompts/get`): reusable instructions
+   * a client shows as slash commands, each rendering ONE user message from the arguments the
+   * person typed. Listed only while the unit is open to the caller and, with a `guard`, only to a
+   * caller whose abilities allow it. A name another unit's prompt already has, or one that is not
+   * an `MCP_TOOL_NAME_PATTERN` name, stops the app when it is built. Not offered to chat or agents.
+   */
+  mcpPrompts?: readonly McpPromptDef[]
+  /**
+   * A sentence or two the kit's MCP server adds to its instructions (what a client's model reads
+   * on connecting) while the unit is open to the caller: where to start, which tool to read first.
+   * Never data, a secret or a brand. Not offered to chat or agents.
+   */
+  mcpInstructions?: string
   /**
    * Knowledge entity types whose rows extraction may attach facts to — composed with every
    * other unit's by `knowledgeEntityTypes()`. Each `type` is `<unit id>.<name>` (a bare name is
@@ -652,6 +667,7 @@ export type AnyUiPlugin = UiPlugin<SharedPlugin>
 
 // ---- App domains: the other kind of unit ---------------------------------------------------------
 
+export type { McpPromptDef } from '@rocketflare/kit-contracts/mcp'
 export type { UnitKind } from '@rocketflare/kit-contracts/plugins/types'
 
 /**

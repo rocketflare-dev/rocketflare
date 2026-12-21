@@ -67,7 +67,7 @@ import {
   unitGrantScope,
 } from '@rocketflare/kit-core/permissions/unit-grants'
 import { wsRouter } from '@rocketflare/kit-core/realtime/ws-router'
-import { mcpDeploymentGate, mcpRouter } from '@rocketflare/kit-mcp/mcp-router'
+import { assertMcpPrompts, mcpDeploymentGate, mcpRouter } from '@rocketflare/kit-mcp/mcp-router'
 import { oauthRouter, wellKnownRouter } from '@rocketflare/kit-mcp/oauth-router'
 import type { Context, Hono, MiddlewareHandler } from 'hono'
 import { kit } from '../kit'
@@ -127,6 +127,8 @@ export function createApp(units: readonly AppUnit[]): Hono<AppEnv> {
   // The MCP server and its authorization server own `/mcp`, `/oauth` and the OAuth `.well-known`
   // documents; a plugin claiming any of them would shadow or impersonate them. Refused at load.
   assertNoReservedPluginPaths(units)
+  // A unit's MCP prompt whose name is not an MCP name, or one another unit's prompt already has.
+  assertMcpPrompts(units)
   // A unit granting on a subject it does not declare is reported once per app built, not refused
   // yet: the rule still runs (`permissions/unit-grants.ts`).
   warnUnitGrantScope(units)

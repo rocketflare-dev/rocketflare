@@ -356,7 +356,7 @@ deleting a removed example's (its recipe's `remove.flags`), `pnpm plugin remove`
 A plugin is a reusable capability that works across domains and across apps; the app's own concepts are a domain
 (§20). It is a git repository copied in: its engine a workspace package (`packages/plugin-<id>/`), its scaffold
 written into the app, six barrels wiring it. It fills slots: routes, public and outside mounts, public sites, tools,
-upload targets, events, agents, sign-in, inbound email, hooks, cron, pages, nav, cards and settings tabs.
+MCP prompts, upload targets, events, agents, sign-in, inbound email, hooks, cron, pages, nav, cards and settings tabs.
 
 **Read**
 - Installing, upgrading, removing, checking, authoring, "The shape before the split": `/rf-plugin`
@@ -410,7 +410,8 @@ checkout.
 An AI client connects at `/mcp` (or `/mcp/t/<slug>` for one organisation) with an OAuth access token and acts as one
 person in one organisation, with that person's permissions and nothing more. Two switches: `mcp` in
 `FEATURES_ENABLED`, then each organisation's admin at Settings → MCP, off by default. Tools are the list chat uses,
-filtered by the person's access and the organisation's exposure (`read_only` by default, `all` or `selected`).
+filtered by the person's access and the organisation's exposure (`read_only` by default, `all` or `selected`). A unit
+open to the person adds its prompts (slash commands, `mcpPrompts`) and a line to the instructions (`mcpInstructions`).
 
 **Read:** turning it on, connecting a client, proving a tool, `/rf-mcp` and `SETUP.md` 2.10; a safe tool,
 `.claude/rules/kit/tools.md`; the server's invariants, `packages/kit-mcp/README.md`.
@@ -422,7 +423,7 @@ filtered by the person's access and the organisation's exposure (`read_only` by 
 - A call refused before the handler (bad arguments, an unknown tool) is not logged
 - ChatGPT cannot connect to a local dev server
 - A public host name pointing at a private address is stopped by the platform, not the document fetch
-- No resources, prompts, approval tools or agents
+- No resources, approval tools or agents
 
 ## 20. App domains
 

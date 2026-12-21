@@ -94,3 +94,12 @@ copy the "over MCP" cases in `packages/plugin-example-feature/tests/api/example-
    call rejects (`InsufficientScopeError`)
 
 Never mount on `/mcp`, `/oauth/*` or `/.well-known/oauth-*`, and never resolve the caller inside a tool.
+
+## MCP prompts and instructions
+
+- **`mcpPrompts` are slash commands for an MCP client**, never offered to chat or agents. A name is unique
+  across every unit and `^[A-Za-z0-9_-]{1,64}$`, your namespace first: a clash stops the app's build
+- `render` returns one user message from the typed strings: never run or look anything up in it. Put a
+  `guard` on a prompt only some people should see; its unit's door applies anyway
+- `mcpInstructions` is a sentence or two on where to start, read by every client that connects while
+  the unit is open. Never data, a secret or a brand
