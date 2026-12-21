@@ -372,6 +372,13 @@
       "when": 1797781019944,
       "tag": "0052_kit-agent-runs-committed",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1797849388384,
+      "tag": "0053_kit-drop-example-domains",
+      "breakpoints": true
     }
   ]
 }

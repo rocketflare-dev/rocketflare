@@ -1,6 +1,7 @@
 /**
- * The domain's queries: plain `(db, tenantId, …)` functions its route, tool, seed and `public.ts`
- * all call. Private to the domain — another domain reaches this data through `../public.ts`.
+ * The domain's queries: plain `(db, tenantId, …)` functions its actions (`leave-actions.ts`),
+ * tool, seed and `public.ts` all call. Private to the domain — another domain reaches this data
+ * through `../public.ts`.
  */
 
 import type {

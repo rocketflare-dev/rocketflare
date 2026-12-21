@@ -15,6 +15,7 @@ import {
   EXAMPLE_SALES_LEADS_ENTITY,
   LEAD_ACTIVITY,
   type LeadDetail,
+  type LeadListQuery,
   type UpdateLead,
 } from '@rocketflare/kit-examples/example-sales/shared'
 import { DomainUnavailableError } from '@rocketflare/kit-sdk/auth'
@@ -28,6 +29,9 @@ import {
   getLead,
   getLeadWithOwner,
   isMember,
+  leadActivity,
+  leadFunnel,
+  listLeads,
   setLeadOwner,
   updateLead,
 } from './leads'
@@ -67,6 +71,27 @@ async function ownerOnLeave(ctx: RequestCtx, ownerUserId: string | null) {
     if (error instanceof DomainUnavailableError || error instanceof ForbiddenError) return null
     throw error
   }
+}
+
+/** The board's page of leads. */
+export async function readLeads(ctx: RequestCtx, query: LeadListQuery) {
+  ctx.guard('read', EXAMPLE_LEAD_SUBJECT)
+  const { items, total } = await listLeads(ctx.db, ctx.tenantId, query)
+  return ctx.page(items, total, query)
+}
+
+/** The funnel strip over the board: one grouped count, every stage at once. */
+export async function readFunnel(ctx: RequestCtx) {
+  ctx.guard('read', EXAMPLE_LEAD_SUBJECT)
+  return leadFunnel(ctx.db, ctx.tenantId)
+}
+
+/** One lead's history, newest first. */
+export async function readActivity(ctx: RequestCtx) {
+  ctx.guard('read', EXAMPLE_LEAD_SUBJECT)
+  const id = ctx.uuid('id')
+  if (!(await getLead(ctx.db, ctx.tenantId, id))) ctx.notFound('Lead not found')
+  return { items: await leadActivity(ctx.db, ctx.tenantId, id) }
 }
 
 export async function readLead(ctx: RequestCtx): Promise<LeadDetail> {

@@ -12,6 +12,8 @@
  * and the relay's `/__internal` in the worker-first patterns (#418), and the build header on
  * `/api/*` after the tracer (`appBuildHeader`, one more `ALL /api/*`), and `example-sales`' routes
  * for its board and lead page (the funnel, one lead, its PATCH, delete, activity and qualify).
+ * The example domains then left the kit's app for `packages/kit-examples`: their rows are dropped
+ * from the record as it is read (`BEFORE`).
  */
 
 import { readFileSync } from 'node:fs'
@@ -58,12 +60,33 @@ import { agentDirectory as appAgents } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
 import doors from '@/units/public-functions.json'
-import { ADDED_FEATURE_KEYS, ADDED_PLUGINS, shippedUnits } from './added-plugins'
+import {
+  ADDED_FEATURE_KEYS,
+  ADDED_PLUGINS,
+  isMovedExample,
+  shippedUnits,
+  withoutMovedExamples,
+} from './added-plugins'
 import { emptyDatabase } from './fixtures/empty-database'
 
-const BEFORE = JSON.parse(
+const RECORDED = JSON.parse(
   readFileSync(path.join(import.meta.dirname, 'fixtures/units-readers-before.json'), 'utf8')
 ) as Record<string, unknown>
+/** The record, less the example domains the kit's app no longer composes (`./added-plugins.ts`). */
+const BEFORE = withoutMovedExamples(RECORDED)
+{
+  // What the drop cannot reach. `off`, `only` and `someClosed` act on the LAST unit, which was
+  // `example-sales` when the record was written; a surface's tool count counted the examples'.
+  const open = BEFORE.openUnits as Record<'all' | 'off' | 'only', string[]>
+  open.off = open.all.slice(0, -1)
+  open.only = open.all.slice(-1)
+  const requester = BEFORE.requester as { someClosed: { domains: string[] } }
+  requester.someClosed.domains = requester.someClosed.domains.slice(0, -1)
+  const moved = (RECORDED.tools as string[][]).filter(t => isMovedExample(t[1] ?? '')).length
+  const inventory = BEFORE.inventory as { surfaces: Record<string, { tools?: number }> }
+  for (const surface of ['agents', 'chat'])
+    (inventory.surfaces[surface] as { tools: number }).tools -= moved
+}
 
 // The kit's part only: an added plugin's units, agents and flags are its own, not a change here.
 const agentDirectory = createAgentDirectory(
@@ -203,7 +226,7 @@ describe("the units readers' composition", () => {
   it('is what it was before they took the list', async () => {
     const after = JSON.parse(JSON.stringify(await compose())) as Record<string, unknown>
     expect(Object.keys(after)).toEqual(Object.keys(BEFORE))
-    for (const key of Object.keys(BEFORE)) expect(after[key], key).toEqual(BEFORE[key])
+    for (const key of Object.keys(BEFORE)) expect.soft(after[key], key).toEqual(BEFORE[key])
   })
 
   it('treats the kit units added later as every kit unit: never a domain target, placed nowhere', async () => {

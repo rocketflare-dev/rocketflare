@@ -4,5 +4,4 @@
  * (`pnpm db:generate`), RLS-checked and typed exactly like core's and a plugin's. App-owned, like
  * `app.ts`.
  */
-export * from './example-hr/db/schema'
-export * from './example-sales/db/schema'
+export {}
