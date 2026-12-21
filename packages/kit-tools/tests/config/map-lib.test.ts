@@ -457,12 +457,12 @@ describe('the brief', () => {
 describe('the sentence walk', () => {
   it('splits paragraphs, list items and sentences, joining wrapped lines', () => {
     const text =
-      'An app for expenses. People claim\nback what they spend!\n\n- Managers approve\n- Finance pays?\n\n<!-- said x -->\nDone.\n'
+      'An app for the workshop. Members book\nthe lathe by the hour!\n\n- Stewards unlock it\n- Who sweeps up?\n\n<!-- said x -->\nDone.\n'
     expect(sentences(text)).toEqual([
-      'An app for expenses.',
-      'People claim back what they spend!',
-      'Managers approve',
-      'Finance pays?',
+      'An app for the workshop.',
+      'Members book the lathe by the hour!',
+      'Stewards unlock it',
+      'Who sweeps up?',
       'Done.',
     ])
   })
@@ -530,7 +530,7 @@ describe('a stage of the design', () => {
     write('docs/design/04-stages.md', stages)
     write(
       'docs/design/design.json',
-      JSON.stringify({ tenancy: { mode: 'multi', why: 'one club each' }, ai: 'off' })
+      JSON.stringify({ tenancy: { mode: 'multi', why: 'one practice each' }, ai: 'off' })
     )
     const stage = stageFromDesign(root, 1)
     expect(stage.destination).toBe('Stage 1: Bookings — members book equipment by the hour.')

@@ -1565,7 +1565,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.12.0",
-      "digest": "30cc26432912db63c8a0dfdf90843f1e3c18b4b1f69450cf37b2c221e4af1f47",
+      "digest": "b4b879847ea4b366ed6f70c6a863c59580f9b42aa68ce9476b2acb20ce3b5397",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1921,7 +1921,7 @@
         "tests/config/lite-parsers.test.ts": "f45994ddc389a9f7b0d0b501b8f42bd2f5098be2e6ccc3355544d4364bbf54ac",
         "tests/config/manifest-lib.test.ts": "699fc856540204accc86ecd767bf7b2f580dd90ce7f1badd5da3f6cd95544c95",
         "tests/config/map-hook.test.ts": "c5911161bf31c6f9f9cb290d374d0db27cfec6f2f3b38cdd1af9e46f12ff4053",
-        "tests/config/map-lib.test.ts": "21a8d77b8762ba8ddbcc562586138d5f4ceb9fdb7128be19214352bd90d5651b",
+        "tests/config/map-lib.test.ts": "114b82d829af1bed9bd3c2998b14a68285c1733e3dfc0738a99eae468ece72b0",
         "tests/config/mcp-plugin-seam.test.ts": "44209f16ef0dbdcfe4ab43b0265c6a9b45cadb4e9b10d88abcc467ad0044b26b",
         "tests/config/migration-check.test.ts": "185d9754c2fb5255fada5a57ae25c724b25b75439c7ff3b57461a43822ccb8e2",
         "tests/config/node-apis.test.ts": "4955bbde4c4cd6148c580b88cceb35f8db961af22feeb0c29e68e1b0f76f94fd",
