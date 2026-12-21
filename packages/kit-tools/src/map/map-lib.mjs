@@ -823,10 +823,14 @@ function render(root, state, unmet) {
     out.push(
       '',
       'Integrate: wire each new domain into the app’s lists (src/app.ts and its twins), then run the unit check (.claude/rules/kit/domains.md, "The check").',
-      'Then: pnpm map done integrate (it runs the unit check).'
+      'Then pnpm gate --changed (lint, typecheck and the tests the build reaches) until it passes, and pnpm map done integrate (it runs the unit check).'
     )
   } else if (state.phase === 'verify') {
-    out.push('', 'Run pnpm gate until it passes. Then walk the request, sentence by sentence:', '')
+    out.push(
+      '',
+      'Run the full pnpm gate. After a failure, fix it with pnpm gate --failed until that passes, then the full pnpm gate once more: only a full pass counts. Then walk the request, sentence by sentence:',
+      ''
+    )
     out.push('Rules:', ...state.rules.map(r => `  ${r.id}. ${r.text}`), '', 'Sentences:')
     out.push(...sentences(readRequest(root)).map((s, i) => `  S${i + 1}. ${s}`))
     out.push(

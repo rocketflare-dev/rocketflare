@@ -6,7 +6,7 @@ import type { WorkspacePackage } from './gate-changed.mjs'
 
 export function resolveBase(
   root: string,
-  ref: string
+  ref?: string
 ): { base: string; label: string } | { error: string }
 export function changedFiles(root: string, base: string): { changed: string[]; existing: string[] }
 export function workspacePackages(root: string): WorkspacePackage[]

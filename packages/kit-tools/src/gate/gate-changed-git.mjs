@@ -15,7 +15,8 @@ function git(root, args) {
 
 /**
  * The commit `--changed` compares against: `ref` when given, else the merge base of HEAD with
- * `origin/main` (or `main` when there is no remote branch).
+ * `origin/main` (or `main` when there is no remote branch), else HEAD itself, so a fresh copy whose
+ * branch has another name checks what is not yet committed.
  * @returns {{ base: string, label: string } | { error: string }}
  */
 export function resolveBase(root, ref) {
@@ -23,12 +24,13 @@ export function resolveBase(root, ref) {
   for (const c of candidates) {
     if (git(root, ['rev-parse', '--verify', '--quiet', `${c}^{commit}`]) === null) continue
     const base = git(root, ['merge-base', 'HEAD', c])?.trim()
-    if (base) return { base, label: `merge base with ${c}` }
+    if (base) return { base, label: c === 'HEAD' ? 'the last commit' : `merge base with ${c}` }
   }
+  if (ref) return { error: `'${ref}' is not a commit this checkout has` }
+  const head = git(root, ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'])?.trim()
+  if (head) return { base: head, label: 'the last commit (no main here)' }
   return {
-    error: ref
-      ? `'${ref}' is not a commit this checkout has`
-      : 'neither origin/main nor main exists here — name the base: --changed=<ref>',
+    error: 'this checkout has no commit yet — commit once, or name the base: --changed=<ref>',
   }
 }
 

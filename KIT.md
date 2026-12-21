@@ -83,7 +83,8 @@ pnpm preflight                            # read-only check; its `checkout` line
 pnpm dev · pnpm dev:stop                  # the app on :3000; stop it with dev:stop, never by killing a pid
 pnpm db:generate · pnpm db:migrate        # DDL from the table files / role → migrations → grants
 pnpm test api|ui|config|driver [file…]    # the inner loop · pnpm test --failed after a full run
-pnpm gate lint typecheck · pnpm gate      # some steps (`--list` names them) / THE gate, before a push
+pnpm gate --changed                       # while you work: lint, typecheck, the tests a change reaches
+pnpm gate lint typecheck · pnpm gate      # only some steps (`--list` names them) / THE gate, before a push
 ```
 
 The rest (`pnpm seed`, `pnpm cli`, `pnpm kit:upgrade`, `pnpm eval`…): `SETUP.md`. Wrangler lives in
