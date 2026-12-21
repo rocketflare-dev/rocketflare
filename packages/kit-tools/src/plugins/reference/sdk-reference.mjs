@@ -33,9 +33,12 @@ export const TESTKIT_PACKAGE_DIR = 'packages/kit-testkit'
 export const TESTKIT_REFERENCE_DIR = 'docs/kit-testkit'
 
 /** Where the units a builder copies live: their imports pick the `KIT.md` block's names. */
-const UNIT_SOURCE_DIRS = ['apps/web/src', 'apps/cli/src']
-/** Where an app's tests live: their imports of the test kit pick its names. */
-const TEST_SOURCE_DIRS = ['apps/web/tests', 'apps/cli/tests']
+const UNIT_SOURCE_DIRS = ['apps/web/src', 'apps/cli/src', 'packages/kit-examples/src']
+/**
+ * Where an app's tests live: their imports of the test kit pick its names. The examples
+ * (`packages/kit-examples`, which `pnpm examples add` copies into an app) count as the app's.
+ */
+const TEST_SOURCE_DIRS = ['apps/web/tests', 'apps/cli/tests', 'packages/kit-examples/tests']
 
 /**
  * The packages with a reference, in the order the `KIT.md` block lists them. Each is

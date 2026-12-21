@@ -5,7 +5,8 @@ The app's CLI. The framework and every kit command are `@rocketflare/kit-cli`
 
 ## Where a command goes
 
-- A domain's: its folder under `src/` (`src/example-sales/`), one line in `src/app.ts`.
+- A domain's: its folder under `src/`, one line in `src/app.ts` (a worked one:
+  `packages/kit-examples/src/example-sales/cli/`).
 - A plugin's: its folder under `src/plugins/`, wired by `pnpm plugin add`; it sits under the
   plugin's id, so it can never shadow a kit command.
 - Never in `packages/kit-cli`.

@@ -50,8 +50,9 @@ after 5 minutes without one. The server makes an API key named `cli:<hostname>`.
 
 ## Adding a command
 
-A command belongs to the domain it serves: copy `src/example-sales/` and list it in `src/app.ts`. The rules
-load with the files: `.claude/rules/kit/cli.md`. An app's test may not import a package's test files.
+A command belongs to the domain it serves: its folder under `src/`, listed in `src/app.ts` (a worked one:
+`packages/kit-examples/src/example-sales/cli/`, which `pnpm examples add` copies in). The rules load
+with the files: `.claude/rules/kit/cli.md`. An app's test may not import a package's test files.
 
 ## Build and test
 

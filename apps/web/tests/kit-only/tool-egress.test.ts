@@ -27,10 +27,11 @@ import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 
 /**
- * The plugins and example domains the kit itself ships. CI also installs published plugins, which
- * answer on their own schedule.
+ * The plugin the kit itself ships. CI also installs published plugins, which answer on their own
+ * schedule. The example domains' tools answer over the test kit's fixture app, which wires them
+ * (`packages/kit-testkit/checks/config/`).
  */
-const KIT_PLUGINS = new Set(['example-feature', 'example-hr', 'example-sales'])
+const KIT_PLUGINS = new Set(['example-feature'])
 
 describe("the kit's own tools", () => {
   it('every one answers egress and readsContent', async () => {

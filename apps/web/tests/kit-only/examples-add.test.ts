@@ -82,15 +82,6 @@ function unwired(file: string): string {
   return keepModule(file, text)
 }
 
-/**
- * Routes of the examples that check access themselves (`ctx.guard` in the handler) rather than in
- * the service they call: the thin-route rule's `guard`. Shrink this list; never grow it.
- */
-const KNOWN_FAT_ROUTES: Record<string, readonly string[]> = {
-  'apps/web/src/example-hr/server/routes.ts': ['guard'],
-  'apps/web/src/example-sales/server/routes.ts': ['guard'],
-}
-
 let root = ''
 let written: string[] = []
 const before = new Map<string, string>()
@@ -201,9 +192,7 @@ describe('pnpm examples add, over every example the kit ships', () => {
     for (const file of copiedCode()) {
       const text = readFileSync(path.join(root, file), 'utf8')
       const route = routeReasons({ file, text })
-      const fat = (route?.reasons ?? [])
-        .map(r => r.reason)
-        .filter(r => !(KNOWN_FAT_ROUTES[file] ?? []).includes(r))
+      const fat = (route?.reasons ?? []).map(r => r.reason)
       if (fat.length) problems.push(`${file} is a fat route: ${fat.join(', ')}`)
       if (file.endsWith('.tsx'))
         for (const f of splitFindings(lintSource(text, file)).bans)

@@ -7,7 +7,8 @@
  *
  * - `scaffold`: the app's own files (`apps/*`, `packages/shared`), tests included, the kit's own
  *   white-box tests (`apps/web/tests/kit-only/`) excluded: a copy never has them;
- * - `examples`: the example domains (`example-hr`, `example-sales`), wherever their files sit;
+ * - `examples`: the example domains (`example-hr`, `example-sales`): `packages/kit-examples`, which
+ *   `pnpm examples add` copies into an app, and a copy's files wherever they sit;
  * - `example-feature`: the reference plugin, vendored and as a package;
  * - one group per plugin directory handed in (`--plugins`): a plugin repository's checkout.
  *
@@ -84,6 +85,7 @@ export function consumerGroups(repoRoot, pluginDirs = []) {
   const own = [
     ...sourceFilesIn(path.join(repoRoot, 'apps')),
     ...sourceFilesIn(path.join(repoRoot, 'packages/shared')),
+    ...sourceFilesIn(path.join(repoRoot, 'packages/kit-examples')),
     ...sourceFilesIn(path.join(repoRoot, 'packages/plugin-example-feature')),
   ].filter(f => !rel(f).startsWith(KIT_ONLY_TESTS))
   const groups = {

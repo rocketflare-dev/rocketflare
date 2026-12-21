@@ -4,13 +4,18 @@
  * classic failure after files move (the kit packages' move left four such globs). So every glob
  * of every rule under `.claude/rules/` must match at least one file in the checkout, and every
  * source file of a kit package must load at least one rule beyond the repository-wide
- * code-quality one. Kit-only: a copy's own rules and removed examples are its business.
+ * code-quality one (an example's file counts where it lands in an app). Kit-only: a copy's own
+ * rules and removed examples are its business.
  */
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { globToRegExp } from '../../../../packages/kit-tools/src/gate/gate-changed.mjs'
+import {
+  EXAMPLES_DIR,
+  exampleRootOf,
+} from '../../../../packages/kit-tools/src/plugins/examples-copy.mjs'
 
 const REPO = path.resolve(__dirname, '../../../..')
 const files = execFileSync('git', ['ls-files', '-co', '--exclude-standard'], {
@@ -19,6 +24,14 @@ const files = execFileSync('git', ['ls-files', '-co', '--exclude-standard'], {
 })
   .split('\n')
   .filter(f => f && existsSync(path.join(REPO, f)))
+/**
+ * Where `pnpm examples add` lands each file of `packages/kit-examples` in an app: a rule written
+ * for an app domain's folder (`apps/web/src/<id>/server/`) loads for the copy, and the kit's own
+ * app has no domain to match it.
+ */
+const landed = files
+  .filter(f => f.startsWith(`${EXAMPLES_DIR}/`))
+  .flatMap(f => exampleRootOf(f.slice(EXAMPLES_DIR.length + 1))?.destination ?? [])
 
 /** A rule's `paths:` globs, unquoted; [] for a rule with no `paths:` (always loaded). */
 function pathsOf(text: string): string[] {
@@ -40,7 +53,9 @@ describe('path-scoped rules', () => {
 
   it('matches at least one file with every glob', () => {
     const dead = scoped.flatMap(({ rule, globs }) =>
-      globs.filter(g => !files.some(f => globToRegExp(g).test(f))).map(g => `${rule}: ${g}`)
+      globs
+        .filter(g => ![...files, ...landed].some(f => globToRegExp(g).test(f)))
+        .map(g => `${rule}: ${g}`)
     )
     expect(dead).toEqual([])
   })

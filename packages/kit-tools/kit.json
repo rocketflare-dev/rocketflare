@@ -385,8 +385,7 @@
         "apps/web/src/example-sales/**",
         "packages/shared/src/example-sales/**",
         "apps/cli/src/example-sales/**",
-        "apps/web/tests/example-sales/**",
-        "apps/web/tests/ui/example-sales-chat-card.test.tsx"
+        "apps/web/tests/example-sales/**"
       ],
       "registries": [
         "apps/web/src/app.ts",

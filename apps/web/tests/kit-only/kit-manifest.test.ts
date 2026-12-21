@@ -16,6 +16,11 @@ import rawManifest from '../../../../.rocketflare.json'
 import root from '../../../../package.json'
 import kitLists from '../../../../packages/kit-tools/kit.json'
 import {
+  EXAMPLES_DIR,
+  exampleRootOf,
+} from '../../../../packages/kit-tools/src/plugins/examples-copy.mjs'
+import { isCopied } from '../../../../packages/kit-tools/src/plugins/internal/examples-lib.mjs'
+import {
   KIT_LIST_KEYS,
   KIT_LISTS_FILE,
 } from '../../../../packages/kit-tools/src/repository/internal/kit-lists.mjs'
@@ -83,10 +88,25 @@ describe('the kit’s lists', () => {
   })
 })
 
+/**
+ * An example `pnpm examples add` copies from `packages/kit-examples` (`copyFrom`) is not in the
+ * kit's own app: its anchor and paths name where the copy lands, so they are checked against the
+ * package's files as the copy places them.
+ */
+const copied = manifest.surfaces.filter(isCopied)
+const inTheKit = manifest.surfaces.filter(s => !isCopied(s))
+/** Where each of the package's files lands in an app, per example id. */
+const landings = (id: string) =>
+  tracked
+    .filter(f => f.startsWith(`${EXAMPLES_DIR}/`))
+    .map(f => exampleRootOf(f.slice(EXAMPLES_DIR.length + 1)))
+    .filter(r => r?.id === id)
+    .map(r => r?.destination as string)
+
 describe('surfaces in the kit', () => {
   it('every anchor is a tracked FILE, and unique', () => {
     const anchors = new Set<string>()
-    for (const s of manifest.surfaces) {
+    for (const s of inTheKit) {
       expect(tracked, `${s.id} anchor`).toContain(s.anchor)
       // Presence is `existsSync` on the anchor, so a directory would always read as present.
       expect(statSync(path.join(REPO_ROOT, s.anchor)).isFile(), `${s.id} anchor is a file`).toBe(
@@ -97,8 +117,20 @@ describe('surfaces in the kit', () => {
     }
   })
 
+  it('every example added from the package lands its anchor and every path it declares', () => {
+    for (const s of copied) {
+      const lands = landings(s.id)
+      expect(lands, `${s.id} anchor`).toContain(s.anchor)
+      for (const glob of s.paths)
+        expect(
+          lands.some(f => matchesAny(f, [glob])),
+          `${s.id}: ${glob}`
+        ).toBe(true)
+    }
+  })
+
   it('every declared path matches at least one tracked file', () => {
-    for (const s of manifest.surfaces) {
+    for (const s of inTheKit) {
       for (const glob of s.paths) {
         expect(
           tracked.some(f => matchesAny(f, [glob])),
@@ -116,8 +148,8 @@ describe('surfaces in the kit', () => {
     }
   })
 
-  it('reports nothing absent in the kit itself', () => {
-    expect(absentSurfaces(manifest, tracked)).toEqual([])
+  it('reports nothing absent in the kit itself but the examples it has not added', () => {
+    expect(absentSurfaces(manifest, tracked)).toEqual(copied.map(s => s.id))
   })
 })
 
@@ -199,7 +231,7 @@ describe('the threat model (a surface the copy owns)', () => {
       manifest,
       tracked.filter(f => f !== 'docs/THREAT-MODEL.md')
     )
-    expect(absent).toEqual(['threat-model'])
+    expect(absent.filter(id => !copied.some(s => s.id === id))).toEqual(['threat-model'])
     const c = classifyPath('docs/THREAT-MODEL.md', { manifest, absent, change: 'modified' })
     expect(c.class).toBe('skipped-surface-absent')
   })

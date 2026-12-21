@@ -1,6 +1,6 @@
 /**
- * `example-hr`'s ONE public door. Another domain imports this file and nothing else under
- * `apps/web/src/example-hr/`, and only if it lists `example-hr` in its `dependsOn`
+ * `example-hr`'s ONE public door. Another domain imports this file and nothing else of this
+ * domain's folder, and only if it lists `example-hr` in its `dependsOn`
  * (docs/CONCEPTS.md §20). The boundary check fails any other import.
  *
  * What may be exported here: types, constants, zod contracts, and functions that take the CALLER's
