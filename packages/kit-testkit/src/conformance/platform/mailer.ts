@@ -25,10 +25,15 @@
  * - M5 PROMISED: a refusal rejects `send` with the runtime's error, and nothing is sent.
  * - M6 PROMISED: a message is fixed when `send` resolves: changing the object afterwards changes
  *   nothing sent.
+ * - M7 PROMISED: `bcc`, `replyTo` and `headers` reach the runtime verbatim when given.
+ * - M8 PROMISED: a message `checkOutgoingEmail` (`@rocketflare/kit-core/email/outgoing`, which a
+ *   mailer calls first) refuses (a header the mailer owns, in any case; a
+ *   line break in a header value, `to`, `from` or `subject`; a `bcc` or `replyTo` that is not one
+ *   address) rejects `send` with `OutgoingEmailError`, and nothing is sent.
  * - PROMISED, NOT CHECKED HERE: the message reaches the recipient's mailbox, from a sender the
  *   runtime has verified; only a live sender shows either.
  * - NOT PROMISED: the id's format; the order two concurrent sends are accepted in; more than one
- *   recipient, extra headers or attachments (no kit caller sends them); a size or rate limit; a
+ *   recipient or attachments (no kit caller sends them); a size or rate limit; a
  *   subject on one line (the caller's job: `sendEmail` makes it so before any sender); a quoted
  *   display name (`"Acme" <a@x>`) kept verbatim.
  *
@@ -48,6 +53,9 @@ export interface SentMail {
   subject: string
   html: string
   text: string
+  bcc?: string
+  replyTo?: string
+  headers?: Record<string, string>
 }
 
 /** A fresh mailer, and the probes its interface hides. */
@@ -134,6 +142,42 @@ export const describeMailer = conformance(
       message.subject = 'changed'
       message.to = 'someone-else@example.org'
       expect(instance.sent()[0]).toMatchObject({ to: MESSAGE.to, subject: MESSAGE.subject })
+    })
+
+    it('M7 bcc, replyTo and headers arrive verbatim', async () => {
+      const instance = implementation.create()
+      const headers = {
+        'List-Unsubscribe': '<https://app.example.test/u/t0k3n>',
+        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+      }
+      await instance.mailer.send({
+        ...MESSAGE,
+        bcc: 'ops@mail.example.test',
+        replyTo: 'support@example.org',
+        headers,
+      })
+      expect(instance.sent()[0]).toMatchObject({
+        bcc: 'ops@mail.example.test',
+        replyTo: 'support@example.org',
+        headers,
+      })
+    })
+
+    it.each([
+      ['a header the mailer owns', { headers: { 'reply-TO': 'x@example.org' } }],
+      ['a Bcc header', { headers: { BCC: 'x@example.org' } }],
+      ['a line break in a header value', { headers: { 'X-Tag': 'a\r\nBcc: x@example.org' } }],
+      ['a header name with a colon', { headers: { 'X-Tag: y': 'a' } }],
+      ['a line break in the subject', { subject: 'Hi\nBcc: x@example.org' }],
+      ['a line break in to', { to: 'a@example.org\r\nBcc: x@example.org' }],
+      ['a bcc that is two addresses', { bcc: 'a@example.org, b@example.org' }],
+      ['a replyTo that is not an address', { replyTo: 'support' }],
+    ])('M8 %s is refused and nothing is sent', async (_case, change) => {
+      const instance = implementation.create()
+      await expect(instance.mailer.send({ ...MESSAGE, ...change })).rejects.toMatchObject({
+        name: 'OutgoingEmailError',
+      })
+      expect(instance.sent()).toEqual([])
     })
   }
 )

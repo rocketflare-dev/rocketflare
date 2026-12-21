@@ -436,6 +436,16 @@ export interface OutgoingEmail {
   subject: string
   html: string
   text: string
+  /** One bare address that receives a blind copy. No kit caller sends it. */
+  bcc?: string
+  /** One bare address replies go to, when not `from`. No kit caller sends it. */
+  replyTo?: string
+  /**
+   * Extra headers, for example `List-Unsubscribe` and `List-Unsubscribe-Post` (RFC 8058). A name the
+   * mailer owns (`From`, `To`, `Subject`, `Content-Type`…, `MAILER_OWNED_HEADERS`) or a value with a
+   * line break is refused. No kit caller sends them.
+   */
+  headers?: Record<string, string>
 }
 
 /**
@@ -446,8 +456,10 @@ export interface OutgoingEmail {
  * the `email.send` job retries. Absent = the deployment has no such sender: under
  * `EMAIL_SENDER=cloudflare` mail is then logged, never sent.
  *
- * Another runtime's `Mailer` may name other providers in `provider` and carry fields on
- * `OutgoingEmail` no kit caller sends; `send` is the same.
+ * Every `Mailer` passes `bcc`, `replyTo` and `headers` on, and runs `checkOutgoingEmail`
+ * (`@rocketflare/kit-core/email/outgoing`) first: a message it refuses rejects `send` with
+ * `OutgoingEmailError` and nothing is sent. Another runtime's `Mailer` may name other providers in
+ * `provider`; `send` is the same.
  */
 export interface Mailer {
   /** Which sender this is — what a log line names. */

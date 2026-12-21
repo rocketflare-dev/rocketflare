@@ -4,6 +4,7 @@
  * has it). The only file that reads `EMAIL` for the kit; kit code holds `platform.mailer` and never
  * sees the binding. `null` without it.
  */
+import { checkOutgoingEmail } from '@rocketflare/kit-core/email/outgoing'
 import type { Mailer, OutgoingEmail } from '@rocketflare/kit-core/platform/types'
 
 /** The binding as this file uses it. */
@@ -18,12 +19,16 @@ export function cloudflareMailer(env: MailerBindings): Mailer | null {
   return {
     provider: 'cloudflare',
     async send(message: OutgoingEmail) {
+      checkOutgoingEmail(message)
       const { messageId } = await binding.send({
         from: senderOf(message.from),
         to: message.to,
         subject: message.subject,
         html: message.html,
         text: message.text,
+        ...(message.bcc !== undefined && { bcc: message.bcc }),
+        ...(message.replyTo !== undefined && { replyTo: message.replyTo }),
+        ...(message.headers !== undefined && { headers: { ...message.headers } }),
       })
       return { id: messageId }
     },
