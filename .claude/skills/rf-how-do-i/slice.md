@@ -63,7 +63,8 @@ A domain and a plugin fill the same slots. The last column is for something that
 `prompts`. What a `run()` may do: `.claude/rules/kit/agents.md`.
 
 - **If it does anything consequential, ask a person first**: `ctx.interrupt({ key, spec })` for a step the code takes
-  (`summarize-text`), `Tool.requiresApproval` for a tool the model calls (`research-topic`)
+  (`packages/kit-examples/src/example-agents/web/server/summarize-text.ts`), `Tool.requiresApproval` for a tool the
+  model calls (`research-topic.ts` beside it)
 - A run page, timeline and approval panel are there already. Without a form of its own the page builds one from the input schema
 - Test it with a scripted model (`.claude/rules/kit/testing-api.md`). If it asks, also test that answering it leaves one question
   and one copy of what it wrote: `packages/kit-agents/tests/api/agent-interrupts.test.ts` is the model
