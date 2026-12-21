@@ -383,6 +383,8 @@ first join; everyone else joins as `member` (`.claude/skills/rf-how-do-i/roles.m
 
 - It decides the first join only: change someone who is already a member in Settings → People
 - It admits nobody by itself: `SIGNUP_MODE` and `ALLOWED_EMAIL_DOMAINS` still apply
+- With `SIGNUP_MODE=open`, an account with no membership (made before the tenant existed, or while sign-up was
+  closed) joins at its next sign-in. A person who left or was removed does not: invite them back
 - The app refuses to start with it under `multi`, or for an address outside `ALLOWED_EMAIL_DOMAINS`
 
 Set it in `[vars]`, or as a secret to keep the addresses out of git.

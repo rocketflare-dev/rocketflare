@@ -140,6 +140,14 @@ export {
 } from './org/tables/team-invitations'
 export { tenantCreationCounters } from './org/tables/tenant-creation-counters'
 export {
+  DEPARTURE_KINDS,
+  type DepartureKind,
+  type NewTenantDeparture,
+  type TenantDeparture,
+  tenantDepartures,
+  tenantDeparturesRelations,
+} from './org/tables/tenant-departures'
+export {
   type NewTenantSettings,
   type TenantSettings,
   tenantSettings,

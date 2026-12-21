@@ -9,8 +9,9 @@ This document is the kit's, and `kit:upgrade` replaces it. An app records its ow
 ## 1. Tenancy
 
 Every row of domain data belongs to a tenant, and the schema is the same for one tenant or many. `TENANCY_MODE` is
-`multi` (a person joins many organisations) or `single` (multi-only routes answer 404 `tenancy_mode_single`; moving to
-`multi` needs no migration); `SIGNUP_MODE` is `invite_only`, `approval` or `open`. Roles are `owner | admin | member`,
+`multi` (a person joins many organisations) or `single` (moving to `multi` needs no migration); `SIGNUP_MODE` is
+`invite_only`, `approval` or `open`. Under `single` and `open`, an account with no membership joins at sign-in unless
+it left or was removed (`tenant_departures`). Roles are `owner | admin | member`,
 `support` for a visiting global admin, and any the app declares; a role may be confined to named API prefixes. Groups
 restrict reads of documents and other restrictable rows, and grant `member` or `admin` inside one unit. An admin opens
 a unit to chosen groups or turns it off for the organisation (Settings → Domains). `/admin` is the only cross-tenant
