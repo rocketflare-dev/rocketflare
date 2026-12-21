@@ -303,7 +303,7 @@ later 1.x release, merging three ways.
   its repository and its own code, settings and migrations are carried in. `kit:upgrade` refuses the crossing and
   prints the guide. The database step: `docs/RLS.md`, "After a replant". The `0.52` line takes security fixes only
 - **13.9 How an app is born**: `/rf-start` runs the whole path (detach, setup, the design conversation, the rename),
-  `/rf-adapt` the rename alone. `.rocketflare.json` holds the kit release it came from (`kit.version`), the app's
+  `/rf-adapt` the rename alone, `/rf-build` each stage and feature after it (§13.12). `.rocketflare.json` holds the kit release it came from (`kit.version`), the app's
   names, its plugins and the guard's switch; the app's own version starts at `0.1.0`. Who owns each guidance file:
   root `KIT.md`, "Changing the kit's code". An app extends a kit skill in `docs/app/skills/<skill>.md`: it may add
   steps, never relax the skill's safety rules

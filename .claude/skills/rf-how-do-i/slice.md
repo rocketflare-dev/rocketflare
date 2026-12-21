@@ -11,8 +11,8 @@ and `packages/plugin-example-feature/README.md`.
 
 ## The order to build in
 
-Who does each step, and which rules each reads: the root `KIT.md`, "How to build". Each layer is green before the
-next.
+Building it splits these steps between you and subagents: `pnpm map next` hands them out. Each layer is green
+before the next.
 
 1. **Contract**: zod schemas for the record, its create and update bodies, and the list query
 2. **Schema**: the table, with `tenantId: tenantRef(tenants)` and `tenantIsolation('<table>')`. Then `pnpm db:generate`, read the SQL,

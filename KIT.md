@@ -4,44 +4,15 @@ The kit for agentic business applications: one multi-tenant app holding every pr
 agents acting on its records under each user's permissions. A **pnpm workspace**: a Hono API and React UI
 in one Cloudflare Worker (`apps/web`), a CLI (`apps/cli`), private zod contracts (`packages/shared`).
 
-## How to build: chart a map, hand out the tickets
+## How to build: `pnpm map`, one step at a time
 
-Your context is the scarce thing: reading guides, examples and kit source yourself fills it before the
-work starts. Whatever the request (a new app, a domain, a change, a bug, an upgrade), work as a loop, and
-hand each ticket to a subagent (the `Agent` tool, also listed as `Task`). **Read nothing past this section
-until the map file exists**, and never the rules a subagent's ticket will read:
-
-1. **Chart the map** in a scratch file outside the repository: the destination (what done looks like),
-   **the person's rules, one numbered line each in their words**, decisions so far, what is not yet
-   clear, and what is out of scope. A small, clear request is a one-ticket map: do it
-2. **Make tickets of what you can state precisely now**, each one subagent's work. Leave the rest as
-   "not yet clear": it becomes tickets as answers arrive, never sliced up front. **The first tickets are
-   usually questions about the kit**, one per feature the request names ("which slots and example files
-   does a feature like this use?"): send them to Haiku at once. While they run, write the contract from
-   the request (in your scratch folder while a rename runs: it rewrites names); don't read the rules yourself
-3. **Run the frontier**: start every unblocked ticket together, in one message
-4. **Record and re-chart**: one line per answer under decisions, new tickets, things ruled out of scope.
-   An answer from the person that states a rule is a new numbered rule, in their words, at once; tell
-   any running ticket it touches
-5. **Stop** when nothing is unclear or open and `pnpm gate` is green. Read the person's request and every
-   numbered rule again, line by line: each is built and tested, or the report says what differs. Report
-   the decisions you made
-
-| Ticket | Who | Reads |
-|---|---|---|
-| a question about the kit | a subagent on Haiku, answering in a few lines with `file:line` | `docs/kit-sdk/llms.txt`, the rules, the example files |
-| a decision | the person; with nobody to ask, you decide and record it | — |
-| a contract: schemas, tables, a migration | you, before the work that depends on it | `domains.md`, `database.md` |
-| build: server, UI, an agent, a fix | a subagent on Sonnet; your model for judgement | the rules its paths need |
-| rename and examples removal | a subagent, first and alone: everything waits on it | `.claude/skills/rf-adapt/SKILL.md` |
-| brand: colours, logo, wording | a subagent, beside the rest: nothing waits on it | `.claude/skills/rf-adapt/SKILL.md` |
-| integrate and check | you | the app's lists and the unit check (`domains.md`), then `pnpm gate` |
-
-Keep for yourself the map, the contracts between tickets and the integration. **A subagent checks its own
-work** with its tests, `pnpm gate lint typecheck` and the unit check, never the full gate: you run
-`pnpm gate` once, at the end. Never read kit source to
-answer a question: ask it. How to write a brief, and the maps that recur:
-`.claude/skills/rf-how-do-i/build-map.md`, read when a map has more than one ticket.
+Any build, a new app, a stage or a feature, starts with **`pnpm map start "<what done looks like>"`**
+(`--app` on a fresh copy of the kit, which puts the rename and examples removal first; `--unattended`
+when no person is there between turns, as in a `claude -p` order), then
+**`pnpm map next`**, and do what it prints until `pnpm map check` passes. It holds the order, the person's
+rules and every ticket's brief, and hands the work to subagents (the `Agent` tool, also listed as `Task`):
+read nothing it does not name. `/rf-build` runs it with a person. A small, clear change (a one-line
+fix, a question) needs neither.
 
 Tenant isolation is proven by each domain's API tests and the kit checks, not in a browser.
 
@@ -49,8 +20,8 @@ Tenant isolation is proven by each domain's API tests and the kit checks, not in
 
 What exists, and its known gaps: `docs/CONCEPTS.md`, one entry per subsystem; read it before assuming a
 capability. A new app `/rf-start` (settle nothing about its design before it asks); setup only `/rf-setup`;
-the rename `/rf-adapt <slug>`; planning a feature with a person `/rf-how-do-i`; a later release
-`/rf-upgrade`; a plugin `/rf-plugin` (`pnpm plugin list --available` before building one). **`/rf-provision`
+the rename `/rf-adapt <slug>`; building a stage or a feature `/rf-build`; a question or a plan, no code,
+`/rf-how-do-i`; a later release `/rf-upgrade`; a plugin `/rf-plugin` (`pnpm plugin list --available` before building one). **`/rf-provision`
 is the user's to run**: asked to deploy, tell them. **`/rf-security` only when asked**, mode and budget agreed.
 
 ## Where code goes
