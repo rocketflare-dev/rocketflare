@@ -31,6 +31,7 @@
     "./standard-webhooks": "./src/standard-webhooks.ts",
     "./unit": "./src/unit.ts",
     "./webhook-deliveries": "./src/webhook-deliveries.ts",
+    "./webhook-endpoints": "./src/webhook-endpoints.ts",
     "./webhooks-receive": "./src/webhooks-receive.ts",
     "./webhooks-router": "./src/webhooks-router.ts"
   },

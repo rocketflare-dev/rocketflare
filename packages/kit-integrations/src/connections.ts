@@ -39,6 +39,7 @@ import type { Defer, ValidatedJobs } from '@rocketflare/kit-core/platform/types'
 import { and, count, desc, eq, type SQL } from 'drizzle-orm'
 import type { ClientEnv } from './client/env'
 import type { IntegrationsConfig } from './config'
+import { toConnection } from './connection-view'
 import { deleteCredentials, putCredential } from './internal/credentials'
 import type { IntegrationsDatabase } from './internal/database'
 import { type IntegrationUnit, registeredIntegration } from './registry'
@@ -104,26 +105,7 @@ export function connectionInstance(row: ConnectionRow, tenantId: string) {
   )
 }
 
-/** A row on the wire. Never a credential: the vault is a separate table nothing here reads. */
-export function toConnection(row: ConnectionRow): IntegrationConnection {
-  return {
-    id: row.id,
-    integrationId: row.integrationId,
-    installationId: row.installationId,
-    ownerType: row.ownerType,
-    ownerUserId: row.ownerUserId,
-    label: row.label,
-    externalAccountId: row.externalAccountId,
-    state: row.state,
-    scopes: row.scopes,
-    lastProblem: row.lastProblem,
-    healthCheckedAt: row.healthCheckedAt,
-    lastUsedAt: row.lastUsedAt,
-    credentialExpiresAt: row.credentialExpiresAt,
-    createdAt: row.createdAt,
-    createdByUserId: row.createdByUserId,
-  }
-}
+export { toConnection }
 
 /**
  * What a reader who may see an integration's status but not manage its accounts learns of an

@@ -1258,6 +1258,7 @@ const INTEGRATIONS_ENTRIES = Object.freeze([
   'webhooks-receive',
   'webhooks-router',
   'webhook-deliveries',
+  'webhook-endpoints',
   'standard-webhooks',
 ])
 

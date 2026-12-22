@@ -73,6 +73,13 @@ its config into the unit's shared `config`. `pnpm cli integrations connect <id>`
   so `eventTrigger` starts runs from it and `agent_runs.trigger_event_id` leads back to the delivery. For
   a vendor that only says "something changed", fetch with `ctx.client`; it acts as the integration's unit,
   never a person. Never log or throw the payload: a failure's reason on the row is a fixed sentence
+- **An endpoint is made when a connection connects; never make one, a secret or a URL yourself.** With
+  `subscribe` declared the kit calls it after the connection exists, handing `ctx.client`, the endpoint's `url`
+  and its `secret`, and keeps the `subscriptionId` and `expiresAt` you answer. `renew` (the hourly task calls it
+  ahead of the expiry; it is also handed a rotation's new `secret`) and `unsubscribe` (best effort, before the
+  credential goes) follow. A failure never undoes the connection: it is `degraded` with words, and Test retries.
+  Never log or throw what the vendor said. The secret is never shown when you declare `subscribe`; without it, an
+  admin's Rotate shows a new one once, to paste into the vendor's console
 - Replay (admin only) emits **new** events, so the agents run again; a vendor's resend or a queue retry
   never emits twice
 - Test with `deliverWebhook` (`@testkit/integrations`): a bad signature and a stale timestamp are the same 404

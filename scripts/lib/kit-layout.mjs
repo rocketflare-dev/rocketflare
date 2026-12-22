@@ -799,6 +799,10 @@ export const LAYOUT = Object.freeze({
       'standard-webhooks.ts': 'new in 1.x: Standard Webhooks for integrations, kit-core’s code',
       'inbox-job.ts': 'new in 1.x: the `integrations.inbox` job',
       'webhook-deliveries.ts': 'new in 1.x: the admin’s deliveries, a delivery’s thread and Replay',
+      'webhook-endpoints.ts': 'new in 1.x: the admin’s endpoints and rotating an endpoint’s secret',
+      'webhook-subscriptions.ts':
+        'new in 1.x: an endpoint’s life with the vendor: made on connect, subscribed, renewed, ended',
+      'connection-view.ts': 'new in 1.x: a connection row as it goes on the wire',
       'define.ts': 'new in 1.x: `defineIntegration`, what a provider declares',
       'registry.ts': 'new in 1.x: the units’ integrations, composed and validated',
       'installations.ts': 'new in 1.x: an organisation’s installations and the overview',

@@ -162,7 +162,12 @@ describe('what the tables hold', () => {
   it('R1 an endpoint’s id is a fresh random uuid the database draws, never one a caller picks', async () => {
     const conn = await connection(orgs.a.tenant.id)
     const ids = new Set<string>()
-    for (let i = 0; i < 5; i++) ids.add((await endpoint(orgs.a.tenant.id, conn.id)).id)
+    // One endpoint per connection (a unique index), so each draws its own connection.
+    ids.add((await endpoint(orgs.a.tenant.id, conn.id)).id)
+    for (let i = 1; i < 5; i++) {
+      const other = await connection(orgs.a.tenant.id)
+      ids.add((await endpoint(orgs.a.tenant.id, other.id)).id)
+    }
     expect(ids.size).toBe(5)
     for (const id of ids)
       expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
@@ -195,7 +200,7 @@ describe('what the tables hold', () => {
     const tenantId = orgs.a.tenant.id
     const conn = await connection(tenantId)
     const one = await endpoint(tenantId, conn.id)
-    const two = await endpoint(tenantId, conn.id)
+    const two = await endpoint(tenantId, (await connection(tenantId)).id)
     const [first] = await deliver(tenantId, {
       endpointId: one.id,
       connectionId: conn.id,

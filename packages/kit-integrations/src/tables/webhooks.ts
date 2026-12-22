@@ -61,6 +61,15 @@ export const integrationWebhookEndpoints = pgTable(
     /** The vendor's id for its subscription to this URL, and when it lapses unless renewed. */
     subscriptionId: text('subscription_id'),
     subscriptionExpiresAt: timestamp('subscription_expires_at', { withTimezone: true }),
+    /** When the subscription was made or last renewed: its lifetime is `expires - started`. */
+    subscriptionStartedAt: timestamp('subscription_started_at', { withTimezone: true }),
+    /**
+     * The single-flight claim on talking to the vendor about this endpoint (subscribe, renew,
+     * rotate): the caller whose conditional update wins holds it until `claim_expires_at`, so a
+     * holder that died stops blocking. A column on the row, never a `Map`.
+     */
+    claimedBy: text('claimed_by'),
+    claimExpiresAt: timestamp('claim_expires_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     rotatedAt: timestamp('rotated_at', { withTimezone: true }),
   },
@@ -73,7 +82,11 @@ export const integrationWebhookEndpoints = pgTable(
     // The inbox points at `(tenant_id, id)`, so a delivery cannot name another tenant's endpoint. A
     // constraint in the CREATE TABLE, not an index after it, so the inbox's key never comes first.
     unique('integration_webhook_endpoints_tenant_id_key').on(table.tenantId, table.id),
-    index('integration_webhook_endpoints_connection_idx').on(table.tenantId, table.connectionId),
+    // One endpoint per connection: a reconnect finds it again, and two connects cannot make two.
+    uniqueIndex('integration_webhook_endpoints_connection_idx').on(
+      table.tenantId,
+      table.connectionId
+    ),
     // The renewal cron's question: which subscriptions lapse soon.
     index('integration_webhook_endpoints_expiry_idx')
       .on(table.tenantId, table.subscriptionExpiresAt)
