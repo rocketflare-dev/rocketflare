@@ -86,6 +86,8 @@ const CORE_QUERY_KEYS = {
   integrations: {
     all: ['integrations'] as const,
     overview: ['integrations', 'overview'] as const,
+    /** The remote MCP servers the reader may use (all of them for an admin) */
+    mcpServers: ['integrations', 'mcp', 'servers'] as const,
   },
   /** `/api/mcp/*` — the organisation's MCP server settings, its tool list and call log */
   mcp: {

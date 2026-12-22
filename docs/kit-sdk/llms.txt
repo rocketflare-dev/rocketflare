@@ -69,25 +69,25 @@ StopReason ai-2:198-205 type
 StreamingToolCall ai-2:206-219 interface
 StructuredCallOptions ai-2:220-240 interface — What `ctx.ai.structured` takes.
 StructuredOutputError ai-2:241-250 class
-Tool ai-2:251-281 interface — A tool the model may call.
-ToolApproval ai-2:282-299 interface — An answered gate, as the loop consumes it — keyed by `toolCallId` in RunToolLoopOptions.approvals, built by the runtime from the resolved rows.
-ToolAuthorization ai-2:300-309 type — `true` / `{ allow: true }` runs the call; `false` / `{ allow: false, reason }` refuses it.
-ToolCallInfo ai-2:310-322 interface — What a handler is told about the call it is answering.
-ToolCallToAuthorize ai-2:323-337 interface — What RunToolLoopOptions.authorizeTool is asked about.
-toolCtx ai-2:338-347 function — Adapt the runtime's tool context.
-ToolCtx ai-2:348-375 interface — What `ServerPlugin.tools(ctx)` is handed, spelled as the plugin surface rather than as the runtime's internal shape.
-toolInputSchema ai-2:376-385 function — JSON Schema (draft-07, `$schema` stripped) for a tool input.
-ToolLoopCheckpoint ai-2:386-400 interface — Everything a later attempt needs to carry on where this one stopped.
-ToolLoopExhaustion ai-2:401-410 type — Why a loop under a AgentPolicy ran out of road.
-ToolLoopResult ai-2:411-427 interface
-ToolLoopStep ai-2:428-440 interface
-ToolMcpOptions ai-2:441-455 interface — A tool's MCP presentation; see Tool.mcp.
-ToolRequester ai-2:456-472 interface — Who is behind a tool call, as the caller already knows it.
-ToolSurface ai-2:473-480 type
-unitAi ai-2:481-490 function — `ctx.ai` for a context bound to one organisation (a route's, an event handler's).
-UnitAi ai-2:491-502 interface — `ctx.ai` on a route, an event handler and (with a `tenantId`) a job.
-UnitAiDeps ai-2:503-520 interface — What a context's `ai` is built from.
-UsageInput ai-2:521-538 interface
+Tool ai-2:251-282 interface — A tool the model may call.
+ToolApproval ai-2:283-300 interface — An answered gate, as the loop consumes it — keyed by `toolCallId` in RunToolLoopOptions.approvals, built by the runtime from the resolved rows.
+ToolAuthorization ai-2:301-310 type — `true` / `{ allow: true }` runs the call; `false` / `{ allow: false, reason }` refuses it.
+ToolCallInfo ai-2:311-323 interface — What a handler is told about the call it is answering.
+ToolCallToAuthorize ai-2:324-338 interface — What RunToolLoopOptions.authorizeTool is asked about.
+toolCtx ai-2:339-348 function — Adapt the runtime's tool context.
+ToolCtx ai-2:349-376 interface — What `ServerPlugin.tools(ctx)` is handed, spelled as the plugin surface rather than as the runtime's internal shape.
+toolInputSchema ai-2:377-386 function — JSON Schema (draft-07, `$schema` stripped) for a tool input.
+ToolLoopCheckpoint ai-2:387-401 interface — Everything a later attempt needs to carry on where this one stopped.
+ToolLoopExhaustion ai-2:402-411 type — Why a loop under a AgentPolicy ran out of road.
+ToolLoopResult ai-2:412-428 interface
+ToolLoopStep ai-2:429-441 interface
+ToolMcpOptions ai-2:442-456 interface — A tool's MCP presentation; see Tool.mcp.
+ToolRequester ai-2:457-473 interface — Who is behind a tool call, as the caller already knows it.
+ToolSurface ai-2:474-481 type
+unitAi ai-2:482-491 function — `ctx.ai` for a context bound to one organisation (a route's, an event handler's).
+UnitAi ai-2:492-503 interface — `ctx.ai` on a route, an event handler and (with a `tenantId`) a job.
+UnitAiDeps ai-2:504-521 interface — What a context's `ai` is built from.
+UsageInput ai-2:522-539 interface
 PluginPages assembly:11-27 interface — What a plugin's UI assembly attaches to its engine's UI half.
 PluginRoutes assembly:28-42 interface — What a plugin's server assembly attaches to its engine.
 withPages assembly:43-52 function — The UI half of a plugin as installed.

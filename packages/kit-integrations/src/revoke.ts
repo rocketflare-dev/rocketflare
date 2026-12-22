@@ -9,6 +9,8 @@
  *   endpoint uses it (`client_id`, `client_secret` in the body).
  * - `revoke(ctx)`: the integration's own call, through its pinned client, after the URL.
  * - Neither declared, or no credential stored: nothing is called.
+ * - A remote MCP server's connection: RFC 7009 at the revocation endpoint its authorization server
+ *   advertised, when it advertised one (`revokeAtMcpServer`).
  *
  * Every call goes to the integration's pinned `hosts` and is cut off after `REVOKE_TIMEOUT_MS`.
  */
@@ -23,8 +25,9 @@ import { fillTenant, REVOKE_TIMEOUT_MS, requestRevocation } from './client/oauth
 import type { ConnectionRow, IntegrationsScope } from './connections'
 import type { OAuth2Auth } from './define'
 import { readCredentials } from './internal/credentials'
+import { mcpOAuthApp } from './mcp'
 import { registeredIntegration } from './registry'
-import { integrationInstallations } from './schema'
+import { integrationInstallations, integrationMcpServers } from './schema'
 
 export const REVOKE_FAILED_CODE = 'revoke_failed'
 export const REVOKE_FAILED_MESSAGE =
@@ -43,6 +46,7 @@ type Revoker = Pick<IntegrationsScope, 'db' | 'cfg' | 'units'> & {
  * revoke, else the plain-words note to keep on the connection.
  */
 export async function revokeAtVendor(scope: Revoker, row: ConnectionRow): Promise<string | null> {
+  if (row.mcpServerId) return revokeAtMcpServer(scope, row, row.mcpServerId)
   const { db, cfg, units } = scope
   const registered = registeredIntegration(units, row.integrationId)
   if (!registered) return null
@@ -116,21 +120,71 @@ export async function revokeAtVendor(scope: Revoker, row: ConnectionRow): Promis
     }
     return null
   } catch (error) {
-    // Never the error itself: a vendor's message or a URL may carry a token.
-    const code =
-      error instanceof Error && error.name === 'IntegrationError'
-        ? (error as { code?: string }).code
-        : undefined
-    scope.logger?.warn(
-      {
-        tenantId: row.tenantId,
-        connectionId: row.id,
-        integrationId: row.integrationId,
-        step,
-        code,
-      },
-      'integrations: could not revoke a credential at the vendor; disconnecting anyway'
-    )
-    return REVOKE_FAILED_MESSAGE
+    return revokeFailed(scope, row, step, error)
+  }
+}
+
+/** A failed revocation logged (never the error itself: a vendor's message or a URL may carry a token). */
+function revokeFailed(scope: Revoker, row: ConnectionRow, step: string, error: unknown): string {
+  const code =
+    error instanceof Error && error.name === 'IntegrationError'
+      ? (error as { code?: string }).code
+      : undefined
+  scope.logger?.warn(
+    {
+      tenantId: row.tenantId,
+      connectionId: row.id,
+      integrationId: row.integrationId,
+      step,
+      code,
+    },
+    'integrations: could not revoke a credential at the vendor; disconnecting anyway'
+  )
+  return REVOKE_FAILED_MESSAGE
+}
+
+/**
+ * A remote MCP server's connection: RFC 7009 at the revocation endpoint its authorization server
+ * advertised at discovery (already through the URL guard, and the only host this call may reach),
+ * as the client the server knows the app by. A server with no such endpoint, or a key or no
+ * sign-in, has nothing to call.
+ */
+async function revokeAtMcpServer(
+  scope: Revoker,
+  row: ConnectionRow,
+  serverId: string
+): Promise<string | null> {
+  const { db, cfg } = scope
+  let step = 'read'
+  try {
+    const [server] = await db
+      .select()
+      .from(integrationMcpServers)
+      .where(
+        and(
+          eq(integrationMcpServers.tenantId, row.tenantId),
+          eq(integrationMcpServers.id, serverId)
+        )
+      )
+    const endpoint = server?.auth.kind === 'oauth2' ? server.oauth?.revocationEndpoint : null
+    if (!server || !endpoint) return null
+    const { values } = await readCredentials(db, cfg, {
+      tenantId: row.tenantId,
+      connectionId: row.id,
+    })
+    const refreshToken = values.refresh ?? null
+    const token = refreshToken ?? values.access ?? null
+    if (!token) return null
+    step = 'revocation_url'
+    const app = await mcpOAuthApp(cfg, server)
+    await requestRevocation(scope.client?.fetch ?? fetch, endpoint, [new URL(endpoint).hostname], {
+      token,
+      token_type_hint: refreshToken ? 'refresh_token' : 'access_token',
+      client_id: app.clientId,
+      ...(app.clientSecret ? { client_secret: app.clientSecret } : {}),
+    })
+    return null
+  } catch (error) {
+    return revokeFailed(scope, row, step, error)
   }
 }

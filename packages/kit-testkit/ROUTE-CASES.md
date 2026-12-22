@@ -193,6 +193,7 @@ A case id is a public name: a renamed case keeps its old key working for one rel
 | `route:integrations N4` | permission | with a reason and the app’s replacement test | integrations.disconnect, test, remove: parse; 204; unknown and a member’s are 404; dark is 404 |
 | `route:integrations N5` | tenant-isolation | never | integrations: another organisation cannot see, test, disconnect or remove a connection, 404 |
 | `route:integrations N6` | permission | with a reason and the app’s replacement test | integrations: dark, the overview and the list are 404 feature_disabled |
+| `route:integrations N7` | permission | with a reason and the app’s replacement test | integrations.mcp: the servers list parses for the owner and a member; the owner connects their own account; a member who may not use it gets 404; dark is 404 |
 
 ## route:invitations
 

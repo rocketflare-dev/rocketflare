@@ -173,4 +173,59 @@ describe('the chat Connect card', () => {
       view.unmount()
     }
   })
+
+  it('R1: a remote MCP server’s tool makes the same card in kit:integrations’ namespace, and Connect connects the person to that server', async ({
+    skip,
+  }) => {
+    const s = session()
+    if (!s) return skip('no role of this app manages its own connections')
+    const SERVER = '00000000-0000-4000-8000-000000000901'
+    const connect = `POST /api/integrations/mcp/servers/${SERVER}/connections`
+    const assign = vi.fn()
+    vi.stubGlobal('location', { ...window.location, assign })
+    const fetchMock = stubFetch({
+      '/api/integrations/mcp/servers': {
+        items: [
+          {
+            id: SERVER,
+            slug: 'acme',
+            title: 'Acme tracker',
+            url: 'https://mcp.acme.example.com/mcp',
+            auth: { kind: 'oauth2' },
+            ownership: 'both',
+            trust: 'trusted',
+            toolsFetchedAt: '2026-12-01T00:00:00Z',
+            toolCount: 2,
+            exposedToolCount: 1,
+            createdAt: '2026-12-01T00:00:00Z',
+            updatedAt: '2026-12-01T00:00:00Z',
+            createdByUserId: null,
+            updatedByUserId: null,
+          },
+        ],
+      },
+      [connect]: { kind: 'redirect', url: 'https://login.acme.example.com/go' },
+    })
+    renderWithProviders(
+      <UnitChatCards
+        cards={[
+          {
+            name: 'kit:integrations.connect-integration',
+            value: { integrationId: 'mcp', mcpServerId: SERVER },
+          },
+        ]}
+        context={{ conversationId: CONV }}
+      />,
+      { session: s }
+    )
+    const card = await screen.findByTestId('connect-integration-card')
+    expect(within(card).getByText('You have not connected Acme tracker yet.')).toBeInTheDocument()
+    expect(card.textContent).not.toMatch(JARGON)
+    fireEvent.click(within(card).getByRole('button', { name: 'Connect' }))
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('https://login.acme.example.com/go'))
+    expect(requestBody(fetchMock, connect)).toMatchObject({
+      owner: 'user',
+      returnTo: `/chat/${CONV}`,
+    })
+  })
 })

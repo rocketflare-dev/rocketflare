@@ -521,6 +521,8 @@
     "kit-ui/./hooks/useInUseDelete#useInUseDelete": { "kind": "function", "tier": "public", "hash": "e1e661ffb2e1", "refs": ["InUseDelete"] },
     "kit-ui/./hooks/useIntegrations#useAdminIntegrationCounts": { "kind": "function", "tier": "public", "hash": "92572aeb6106", "refs": [] },
     "kit-ui/./hooks/useIntegrations#useConnectIntegration": { "kind": "function", "tier": "public", "hash": "a23880b45e74", "refs": ["StartIntegrationConnectionRequest","StartIntegrationConnectionResponse"] },
+    "kit-ui/./hooks/useIntegrations#useConnectMcpServer": { "kind": "function", "tier": "public", "hash": "5325cd670ddb", "refs": ["IntegrationOwnerType","StartIntegrationConnectionResponse"] },
+    "kit-ui/./hooks/useIntegrations#useIntegrationMcpServers": { "kind": "function", "tier": "public", "hash": "8fedcf5b927c", "refs": ["IntegrationMcpAuth","IntegrationMcpTrust","IntegrationOwnership"] },
     "kit-ui/./hooks/useIntegrations#useIntegrationOverview": { "kind": "function", "tier": "public", "hash": "c5cfa84148ad", "refs": ["IntegrationAppMode","IntegrationAuthKind","IntegrationConnectionState","IntegrationOAuthFlow","IntegrationOwnerType","IntegrationOwnership"] },
     "kit-ui/./hooks/useIntegrations#useTestIntegrationConnection": { "kind": "function", "tier": "public", "hash": "2798dfb4283a", "refs": ["IntegrationConnectionState"] },
     "kit-ui/./hooks/useIntegrations#useTurnOffIntegrationConnection": { "kind": "function", "tier": "public", "hash": "b83ee7fbfd7d", "refs": ["IntegrationConnectionState","IntegrationOwnerType"] },

@@ -577,7 +577,7 @@
     "kit-ai/./tool-loop/agent-loop#StreamingToolCall": { "kind": "interface", "tier": "public", "hash": "c1a1ed23932e", "refs": [] },
     "kit-ai/./tool-loop/agent-loop#StructuredOutputError": { "kind": "class", "tier": "public", "hash": "87f9e6fdac82", "refs": [] },
     "kit-ai/./tool-loop/agent-loop#TOOL_SURFACES": { "kind": "const", "tier": "public", "hash": "9c801303eeb7", "refs": [] },
-    "kit-ai/./tool-loop/agent-loop#Tool": { "kind": "interface", "tier": "public", "hash": "85ad0686c955", "refs": ["EgressGuard","ToolCallInfo","ToolMcpOptions","ToolSurface","UnitChatCard"] },
+    "kit-ai/./tool-loop/agent-loop#Tool": { "kind": "interface", "tier": "public", "hash": "d509d6d7844e", "refs": ["EgressGuard","ToolCallInfo","ToolMcpOptions","ToolSurface","UnitChatCard"] },
     "kit-ai/./tool-loop/agent-loop#ToolApproval": { "kind": "interface", "tier": "public", "hash": "1c7588cefd4b", "refs": [] },
     "kit-ai/./tool-loop/agent-loop#ToolAuthorization": { "kind": "type", "tier": "public", "hash": "1a705cf59480", "refs": [] },
     "kit-ai/./tool-loop/agent-loop#ToolCallInfo": { "kind": "interface", "tier": "public", "hash": "4ff92c710599", "refs": [] },
@@ -674,10 +674,14 @@
     "kit-ai/./tool-loop/internal/surface-limits#unitAutonomyLimits": { "kind": "function", "tier": "kit-internal", "hash": "2a443c7064be", "refs": ["AiInferenceDatabase","MaxAutonomy"] },
     "kit-ai/./tool-loop/internal/surfaces#McpToolProfile": { "kind": "interface", "tier": "kit-internal", "hash": "26224f7c5e7e", "refs": ["McpToolAnnotations","McpToolScope"] },
     "kit-ai/./tool-loop/internal/surfaces#hasApprovalGate": { "kind": "function", "tier": "kit-internal", "hash": "c0a9ee4b60a6", "refs": ["Tool"] },
+    "kit-ai/./tool-loop/internal/surfaces#isRemoteMcpTool": { "kind": "function", "tier": "kit-internal", "hash": "c779d8da07b1", "refs": ["Tool"] },
     "kit-ai/./tool-loop/internal/surfaces#mcpToolProfile": { "kind": "function", "tier": "kit-internal", "hash": "9e6532c66383", "refs": ["McpToolProfile","Tool"] },
     "kit-ai/./tool-loop/internal/surfaces#mcpUnavailableReason": { "kind": "function", "tier": "kit-internal", "hash": "12de8cd99fdd", "refs": ["Tool"] },
     "kit-ai/./tool-loop/internal/surfaces#offeredOn": { "kind": "function", "tier": "kit-internal", "hash": "32e5a32f8272", "refs": ["Tool","ToolSurface"] },
     "kit-ai/./tool-loop/internal/surfaces#toolSurfaces": { "kind": "function", "tier": "kit-internal", "hash": "7120cf3e56cd", "refs": ["Tool","ToolSurface"] },
+    "kit-ai/./tool-loop/internal/untrusted#asUntrusted": { "kind": "function", "tier": "kit-internal", "hash": "ad6a34a8c33b", "refs": [] },
+    "kit-ai/./tool-loop/internal/untrusted#capUntrusted": { "kind": "function", "tier": "kit-internal", "hash": "6a08c7286c67", "refs": [] },
+    "kit-ai/./tool-loop/internal/untrusted#untrustedNotice": { "kind": "function", "tier": "kit-internal", "hash": "88e09c945565", "refs": [] },
     "kit-ai/./unit#createKitAiUnit": { "kind": "function", "tier": "public", "hash": "beb6d0e2f299", "refs": ["AppPrompts","homeSpend"] },
     "kit-ai/./unit#kitAiUnit": { "kind": "const", "tier": "public", "hash": "4f1951827a9f", "refs": ["AppPrompts","homeSpend"] }
   }

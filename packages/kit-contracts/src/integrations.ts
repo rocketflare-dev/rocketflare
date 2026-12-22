@@ -626,6 +626,25 @@ export const addIntegrationMcpServerRequestSchema = z
   })
 export type AddIntegrationMcpServerRequest = z.infer<typeof addIntegrationMcpServerRequestSchema>
 
+/**
+ * Why a listed tool can never be offered, whatever the admin decides:
+ * - `name_clash` — its name, made fit for the model APIs (`<slug>_<tool>`, only A–Z a–z 0–9 _ -,
+ *   at most 64), is another of the server's tools' too, so neither is offered (never renamed);
+ * - `schema_too_large`, `schema_too_deep` — its input schema is over the size or nesting cap;
+ * - `schema_not_object` — its input is not a JSON object, which the model APIs require;
+ * - `schema_unsupported` — its input schema uses something the tool loop cannot check (a
+ *   reference outside the schema, a conditional, a type it does not know).
+ */
+export const INTEGRATION_MCP_TOOL_PROBLEMS = [
+  'name_clash',
+  'schema_too_large',
+  'schema_too_deep',
+  'schema_not_object',
+  'schema_unsupported',
+] as const
+export const integrationMcpToolProblemSchema = z.enum(INTEGRATION_MCP_TOOL_PROBLEMS)
+export type IntegrationMcpToolProblem = z.infer<typeof integrationMcpToolProblemSchema>
+
 /** One tool with the admin's decision on it, as the tools picker shows it. */
 export const integrationMcpServerToolSchema = integrationMcpToolSchema.extend({
   /** Offered to agents. False until an admin exposes it. */
@@ -634,6 +653,10 @@ export const integrationMcpServerToolSchema = integrationMcpToolSchema.extend({
   sideEffects: integrationMcpSideEffectsSchema.nullable(),
   /** What it counts as now (`mcpToolSideEffects`). */
   effectiveSideEffects: integrationMcpSideEffectsSchema,
+  /** The name agents call it by (`<slug>_<tool>`); null when `problem` refuses it. */
+  agentName: z.string().nullable(),
+  /** Why it can never be offered; null when it can. */
+  problem: integrationMcpToolProblemSchema.nullable(),
 })
 export type IntegrationMcpServerTool = z.infer<typeof integrationMcpServerToolSchema>
 
@@ -732,8 +755,13 @@ export type IntegrationMcpExposureChanged = z.infer<typeof integrationMcpExposur
 /**
  * The chat card an integration tool answers when the person has no connection of their own to use
  * (`not_connected`): `<declaring unit id>.connect-integration`, valued `{ integrationId }`. The
- * kit's chat renders it for every unit (`kit-ui`), so a unit registers nothing.
+ * kit's chat renders it for every unit (`kit-ui`), so a unit registers nothing. A remote MCP
+ * server's tool answers it as `kit:integrations.connect-integration`, valued
+ * `{ integrationId: 'mcp', mcpServerId }`: the card then connects the person to that server.
  */
 export const INTEGRATION_CONNECT_CARD = 'connect-integration'
-export const integrationConnectCardValueSchema = z.object({ integrationId: integrationIdSchema })
+export const integrationConnectCardValueSchema = z.object({
+  integrationId: integrationIdSchema,
+  mcpServerId: z.string().uuid().optional(),
+})
 export type IntegrationConnectCardValue = z.infer<typeof integrationConnectCardValueSchema>

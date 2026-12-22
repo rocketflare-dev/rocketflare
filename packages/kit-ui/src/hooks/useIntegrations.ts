@@ -6,13 +6,16 @@
  */
 import type {
   StartIntegrationConnectionRequest,
+  StartIntegrationMcpConnectionRequest,
   UpdateIntegrationInstallationRequest,
 } from '@rocketflare/kit-contracts/integrations'
 import { adminIntegrationCountsRoute } from '@rocketflare/kit-contracts/routes/admin'
 import {
   disconnectIntegrationConnectionRoute,
   getIntegrationOverviewRoute,
+  listIntegrationMcpServersRoute,
   startIntegrationConnectionRoute,
+  startIntegrationMcpConnectionRoute,
   testIntegrationConnectionRoute,
   updateIntegrationInstallationRoute,
 } from '@rocketflare/kit-contracts/routes/integrations'
@@ -40,6 +43,28 @@ export function useConnectIntegration() {
     mutationFn: (args: { integrationId: string; body: StartIntegrationConnectionRequest }) =>
       callRoute(startIntegrationConnectionRoute, {
         params: { integrationId: args.integrationId },
+        body: args.body,
+      }),
+    onSuccess: refetch,
+  })
+}
+
+/** The remote MCP servers the reader may use (every one, for an admin). */
+export function useIntegrationMcpServers(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.integrations.mcpServers,
+    queryFn: () => callRoute(listIntegrationMcpServersRoute, {}),
+    enabled,
+  })
+}
+
+/** Connect to a remote MCP server: a key or no sign-in connects at once, a sign-in answers a URL. */
+export function useConnectMcpServer() {
+  const refetch = useRefetchOverview()
+  return useMutation({
+    mutationFn: (args: { serverId: string; body: StartIntegrationMcpConnectionRequest }) =>
+      callRoute(startIntegrationMcpConnectionRoute, {
+        params: { id: args.serverId },
         body: args.body,
       }),
     onSuccess: refetch,

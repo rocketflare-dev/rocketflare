@@ -14,6 +14,7 @@ import {
 import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import type { AgentToolContext } from '@rocketflare/kit-ai/tool-loop/internal/context'
 import {
+  isRemoteMcpTool,
   mcpToolProfile,
   mcpUnavailableReason,
 } from '@rocketflare/kit-ai/tool-loop/internal/surfaces'
@@ -91,7 +92,10 @@ export async function listMcpTools(
     pluginOfTool(ctx),
     callCountsByTool(db, ctx.scope.tenantId),
   ])
-  return tools.map(tool =>
-    toToolListing(tool, settings, owners.get(tool.name) ?? 'core', counts.get(tool.name) ?? 0)
-  )
+  // A remote MCP server's tool is not this server's to offer: it is not listed at all.
+  return tools
+    .filter(tool => !isRemoteMcpTool(tool))
+    .map(tool =>
+      toToolListing(tool, settings, owners.get(tool.name) ?? 'core', counts.get(tool.name) ?? 0)
+    )
 }

@@ -17,17 +17,25 @@
  *   dark, 404.
  * - N5 PROMISED: another organisation's owner cannot see, test, disconnect or remove it: 404.
  * - N6 PROMISED: dark, the overview and the list are 404 `feature_disabled`.
+ * - N7 PROMISED: `listIntegrationMcpServersRoute` answers the owner every remote MCP server and a
+ *   member only those they may use, each parsing; `startIntegrationMcpConnectionRoute` connects
+ *   the owner's own account to a server with no sign-in (no request leaves the app), and is the
+ *   404 of an absent server to a member who may not use it; dark, both are 404.
  * - N7 PROMISED: each refuses a request with no credentials.
  */
 
 import {
+  addIntegrationMcpServerRoute,
   disconnectIntegrationConnectionRoute,
   getIntegrationOverviewRoute,
   listIntegrationConnectionsRoute,
+  listIntegrationMcpServersRoute,
   removeIntegrationConnectionRoute,
   startIntegrationConnectionRoute,
+  startIntegrationMcpConnectionRoute,
   testIntegrationConnectionRoute,
   updateIntegrationInstallationRoute,
+  updateIntegrationMcpPolicyRoute,
 } from '@rocketflare/kit-contracts/routes/integrations'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { apiKeyAuth, defineIntegration } from '@rocketflare/kit-integrations/define'
@@ -266,6 +274,72 @@ export const describeIntegrationsRoutes = conformance(
       }
     })
 
+    it('N7 integrations.mcp: the servers list parses for the owner and a member; the owner connects their own account; a member who may not use it gets 404; dark is 404', async () => {
+      const { owner, member } = await org()
+      await expectAnswer(
+        host,
+        updateIntegrationMcpPolicyRoute,
+        await callAs(host, updateIntegrationMcpPolicyRoute, owner, { body: { mcpServers: 'any' } })
+      )
+      const added = (await expectAnswer(
+        host,
+        addIntegrationMcpServerRoute,
+        await callAs(host, addIntegrationMcpServerRoute, owner, {
+          body: {
+            slug: 'conformance',
+            title: 'Conformance server',
+            url: 'https://mcp.conformance-ledger.example.com/mcp',
+            auth: { kind: 'none' },
+            ownership: 'both',
+            trust: 'untrusted',
+          },
+        })
+      )) as { id: string }
+      const all = (await expectAnswer(
+        host,
+        listIntegrationMcpServersRoute,
+        await callAs(host, listIntegrationMcpServersRoute, owner)
+      )) as { items: { id: string }[] }
+      expect(all.items.map(s => s.id)).toContain(added.id)
+      // No tool is exposed yet, so a member may use none of them.
+      const mine = (await expectAnswer(
+        host,
+        listIntegrationMcpServersRoute,
+        await callAs(host, listIntegrationMcpServersRoute, member)
+      )) as { items: unknown[] }
+      expect(mine.items).toEqual([])
+      const connected = (await expectAnswer(
+        host,
+        startIntegrationMcpConnectionRoute,
+        await callAs(host, startIntegrationMcpConnectionRoute, owner, {
+          params: { id: added.id },
+          body: { owner: 'user' },
+        })
+      )) as { kind: string }
+      expect(connected.kind).toBe('connected')
+      await expectRefusal(
+        await callAs(host, startIntegrationMcpConnectionRoute, member, {
+          params: { id: added.id },
+          body: { owner: 'user' },
+        }),
+        declared(startIntegrationMcpConnectionRoute, 404, 'not_found')
+      )
+      await expectRefusal(
+        await callAs(host, listIntegrationMcpServersRoute, owner, {}, { without: 'integrations' }),
+        declared(listIntegrationMcpServersRoute, 404, 'feature_disabled')
+      )
+      await expectRefusal(
+        await callAs(
+          host,
+          startIntegrationMcpConnectionRoute,
+          owner,
+          { params: { id: added.id }, body: { owner: 'user' } },
+          { without: 'integrations' }
+        ),
+        declared(startIntegrationMcpConnectionRoute, 404, 'feature_disabled')
+      )
+    })
+
     const one = () => ({ params: { id: NO_SUCH_ID } })
     const integration = () => withIntegration
     itRequiresSignIn(host, getIntegrationOverviewRoute)
@@ -281,6 +355,11 @@ export const describeIntegrationsRoutes = conformance(
     itRequiresSignIn(host, disconnectIntegrationConnectionRoute, one)
     itRequiresSignIn(host, removeIntegrationConnectionRoute, one)
     itRequiresSignIn(host, testIntegrationConnectionRoute, one)
+    itRequiresSignIn(host, listIntegrationMcpServersRoute)
+    itRequiresSignIn(host, startIntegrationMcpConnectionRoute, () => ({
+      ...one(),
+      body: { owner: 'user' },
+    }))
   },
   { unit: KIT_UNIT_IDS.integrations }
 )

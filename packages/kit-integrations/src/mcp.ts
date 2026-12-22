@@ -65,6 +65,7 @@ import { type ActingParty, createIntegrationClient } from './client/client'
 import type { ClientEnv } from './client/env'
 import { IntegrationError } from './client/errors'
 import { guardedUrl, type McpRegisteredClient } from './client/mcp-oauth'
+import { mcpToolShapes } from './client/mcp-tool-shape'
 import { createMcpSession, McpClientError, type McpSession } from './client/mcp-transport'
 import {
   admitIntegrations,
@@ -84,6 +85,7 @@ import {
 import { deleteCredentials, mcpOAuthClientAad, putCredential } from './internal/credentials'
 import type { IntegrationsDatabase } from './internal/database'
 import { type IntegrationUnit, type RegisteredIntegration, registeredIntegration } from './registry'
+import { revokeAtVendor } from './revoke'
 import {
   integrationConnections,
   integrationInstallations,
@@ -211,17 +213,22 @@ function toToolsResponse(
   const mine = exposures.filter(e => e.serverId === row.id)
   const byName = new Map(mine.map(e => [e.toolName, e]))
   const listed = new Set(row.tools.map(t => t.name))
+  // What the tool loop would make of each: the name agents call it by, or why it never can be.
+  const shapes = mcpToolShapes(row.slug, row.tools)
   return {
     server: toMcpServer(row, mine),
     fetchedAt: row.toolsFetchedAt,
     tools: row.tools.map(tool => {
       const decision = byName.get(tool.name)
       const sideEffects = decision?.sideEffects ?? null
+      const shape = shapes.get(tool.name)
       return {
         ...tool,
         exposed: decision?.exposed ?? false,
         sideEffects,
         effectiveSideEffects: mcpToolSideEffects(tool, sideEffects),
+        agentName: shape?.ok ? shape.agentName : null,
+        problem: shape && !shape.ok ? shape.problem : null,
       }
     }),
     missing: mine.filter(e => !listed.has(e.toolName)).map(e => e.toolName),
@@ -924,16 +931,16 @@ export async function updateMcpTrustAs(
 }
 
 /**
- * `DELETE /api/integrations/mcp/servers/:id` → 204: the server, its connections with their
- * credentials, and its decisions, in the database (cascades). The audit names every tool that was
- * exposed.
+ * `DELETE /api/integrations/mcp/servers/:id` → 204: each connection's sign-in revoked at the server
+ * (best effort, `revoke.ts`), then the server, its connections with their credentials, and its
+ * decisions, in the database (cascades). The audit names every tool that was exposed.
  */
 export async function removeMcpServerAs(scope: IntegrationsScope, id: string): Promise<void> {
   const { db } = scope
   const row = await loadMcpServerFor(scope, id, 'delete')
   const exposures = await exposuresOf(db, row.tenantId, [row.id])
   const connections = await db
-    .select({ id: integrationConnections.id })
+    .select()
     .from(integrationConnections)
     .where(
       and(
@@ -942,6 +949,8 @@ export async function removeMcpServerAs(scope: IntegrationsScope, id: string): P
       )
     )
   for (const connection of connections) {
+    // Best effort, as a disconnect: a server that cannot be told never blocks the removal.
+    await revokeAtVendor(scope, connection)
     await deleteCredentials(db, { tenantId: row.tenantId, connectionId: connection.id })
   }
   await db

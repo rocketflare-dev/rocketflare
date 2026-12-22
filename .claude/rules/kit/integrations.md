@@ -80,6 +80,8 @@ The context decides, never an argument. Never pass a user id to pick a credentia
 - Tools come from the declaration and are named `<id>_<tool>`. A write is `sideEffects` and needs approval; an
   integration's tools reach chat, agent runs and MCP alike, under the other rules in `tools.md`
 - A model's URL or path is joined to the integration's own base, never used whole
+- A remote MCP server's tools are the organisation's, added at run time (`docs/CONCEPTS.md` §17): never wrap
+  one in a declared integration, and never set `remoteMcp` on a tool of your own
 
 ## Screens and words
 

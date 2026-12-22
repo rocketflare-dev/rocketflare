@@ -4,14 +4,21 @@
  * organisation's) and brings them back to the same conversation; an API-key service opens its key
  * form in place. Where the organisation does not let people connect their own account the card says
  * to ask an administrator and has no button. Words: no sign-in protocol, no credential, no tool name.
+ * A remote MCP server's tool names the server (`mcpServerId`): the card connects the person to it.
  */
 import {
   type IntegrationOverviewItem,
   integrationConnectCardValueSchema,
+  MCP_INTEGRATION_ID,
 } from '@rocketflare/kit-contracts/integrations'
 import { useState } from 'react'
 import { useAuth } from '../../hooks/useAuth'
-import { useConnectIntegration, useIntegrationOverview } from '../../hooks/useIntegrations'
+import {
+  useConnectIntegration,
+  useConnectMcpServer,
+  useIntegrationMcpServers,
+  useIntegrationOverview,
+} from '../../hooks/useIntegrations'
 import { usePermissions } from '../../hooks/usePermissions'
 import { instanceOf } from '../permissions/AbilityContext'
 import type { ChatCardProps } from '../plugins/plugin-slots'
@@ -34,39 +41,175 @@ function safeVendorUrl(url: string): string | null {
   }
 }
 
-function Frame({ item, children }: { item: IntegrationOverviewItem; children: React.ReactNode }) {
-  const { integration } = item
+function Frame({
+  item,
+  children,
+}: {
+  item: Pick<IntegrationOverviewItem['integration'], 'title' | 'iconUrl'>
+  children: React.ReactNode
+}) {
   return (
     <div
       className="surface-panel flex flex-wrap items-center gap-3 p-3"
       role="group"
-      aria-label={integration.title}
+      aria-label={item.title}
       data-testid="connect-integration-card"
     >
-      <IntegrationMark title={integration.title} iconUrl={integration.iconUrl} />
+      <IntegrationMark title={item.title} iconUrl={item.iconUrl} />
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold">{integration.title}</p>
+        <p className="text-sm font-semibold">{item.title}</p>
         {children}
       </div>
     </div>
   )
 }
 
-export default function ConnectIntegrationCard({ value, conversationId }: ChatCardProps) {
-  const parsed = integrationConnectCardValueSchema.safeParse(value)
-  const integrationId = parsed.success ? parsed.data.integrationId : null
-  const overview = useIntegrationOverview(integrationId !== null)
+export default function ConnectIntegrationCard(props: ChatCardProps) {
+  const parsed = integrationConnectCardValueSchema.safeParse(props.value)
+  if (!parsed.success) return null
+  const { integrationId, mcpServerId } = parsed.data
+  return mcpServerId ? (
+    <ConnectMcpServer serverId={mcpServerId} conversationId={props.conversationId} />
+  ) : (
+    <ConnectDeclared integrationId={integrationId} conversationId={props.conversationId} />
+  )
+}
+
+/**
+ * A remote MCP server the organisation added (`kit:integrations`' tools): the server's name from
+ * the servers the person may use, and Connect for their own account where the server takes one.
+ * A server they may not use is not in their list, so it shows nothing.
+ */
+function ConnectMcpServer({
+  serverId,
+  conversationId,
+}: {
+  serverId: string
+  conversationId: string | undefined
+}) {
+  const servers = useIntegrationMcpServers()
+  const connect = useConnectMcpServer()
+  const { can } = usePermissions()
+  const { user } = useAuth()
+  const [key, setKey] = useState<string | null>(null)
+  const [done, setDone] = useState(false)
+
+  const server = servers.data?.items.find(s => s.id === serverId)
+  if (!server) return null
+  const item = { title: server.title, iconUrl: null }
+  if (done) {
+    return (
+      <Frame item={item}>
+        <p className="text-sm text-muted">
+          You connected {server.title}. Ask again and I will carry on.
+        </p>
+      </Frame>
+    )
+  }
+  const mayConnect =
+    server.ownership !== 'org' &&
+    can(
+      'manage',
+      instanceOf('IntegrationConnection', {
+        integrationId: MCP_INTEGRATION_ID,
+        ownerType: 'user',
+        ownerUserId: user?.id ?? null,
+      })
+    )
+  if (!mayConnect) {
+    return (
+      <Frame item={item}>
+        <p className="text-sm text-muted">
+          {server.title} is not connected for you. Ask an administrator to set it up.
+        </p>
+      </Frame>
+    )
+  }
+
+  async function start(apiKey?: string) {
+    const answer = await connect.mutateAsync({
+      serverId,
+      body: {
+        owner: 'user',
+        ...(apiKey ? { apiKey } : {}),
+        returnTo: chatReturnPath(conversationId),
+      },
+    })
+    if (answer.kind === 'redirect') {
+      const url = safeVendorUrl(answer.url)
+      if (url) window.location.assign(url)
+    } else setDone(true)
+  }
+
+  if (server.auth.kind === 'api_key' && key !== null) {
+    return (
+      <Frame item={item}>
+        <form
+          className="mt-2 flex flex-wrap items-center gap-2"
+          onSubmit={event => {
+            event.preventDefault()
+            if (key.trim()) void start(key.trim())
+          }}
+        >
+          <label className="sr-only" htmlFor={`mcp-key-${serverId}`}>
+            API key
+          </label>
+          <input
+            id={`mcp-key-${serverId}`}
+            type="password"
+            autoComplete="off"
+            className="input input-bordered input-sm min-w-0 flex-1"
+            placeholder="API key"
+            value={key}
+            onChange={event => setKey(event.target.value)}
+          />
+          <button
+            type="submit"
+            className="btn btn-sm btn-primary pointer-coarse:min-h-11"
+            disabled={connect.isPending || !key.trim()}
+          >
+            Save
+          </button>
+        </form>
+      </Frame>
+    )
+  }
+
+  return (
+    <Frame item={item}>
+      <p className="text-sm text-muted">You have not connected {server.title} yet.</p>
+      <button
+        type="button"
+        className="btn btn-sm btn-primary mt-2 pointer-coarse:min-h-11"
+        disabled={connect.isPending}
+        onClick={() => (server.auth.kind === 'api_key' ? setKey('') : void start())}
+      >
+        Connect
+      </button>
+    </Frame>
+  )
+}
+
+function ConnectDeclared({
+  integrationId,
+  conversationId,
+}: {
+  integrationId: string
+  conversationId: string | undefined
+}) {
+  const overview = useIntegrationOverview()
   const connect = useConnectIntegration()
   const { can } = usePermissions()
   const { user } = useAuth()
   const [keyForm, setKeyForm] = useState(false)
   const [done, setDone] = useState(false)
 
-  const item = overview.data?.items.find(i => i.integration.id === integrationId)
-  if (!item) return null
-  const { integration, installation } = item
+  const found = overview.data?.items.find(i => i.integration.id === integrationId)
+  if (!found) return null
+  const { integration, installation } = found
+  const item = integration
 
-  const connected = done || item.myConnections.some(c => c.state !== 'disconnected')
+  const connected = done || found.myConnections.some(c => c.state !== 'disconnected')
   if (connected) {
     return (
       <Frame item={item}>
