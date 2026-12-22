@@ -1471,7 +1471,7 @@
     "kit-testkit": {
       "name": "@rocketflare/kit-testkit",
       "version": "1.14.0",
-      "digest": "536b1a89315fffbceb6af2d6618234c520714cccab8696ec14e05a950bf027d0",
+      "digest": "7e46f809679eed73d5320c691d5a519567b4d5845ff3031566f3fa0dd3e4c167",
       "dependencies": {
         "@iarna/toml": "2.2.5",
         "@modelcontextprotocol/client": "2.4.0",
@@ -1621,8 +1621,8 @@
         "kit-app/web/src/ui/nav.ts": "aa39916eefd9d53795179367363bf75e7005c9eef488ec0f47f50bf315431b8e",
         "kit-app/web/src/ui/pages/agents/forms/index.ts": "533b6d1096a89f79a8039725e7d7c7c7cc306055c68bf2975474acf957d0f846",
         "kit-app/web/src/ui/pages/home-links.ts": "5837492261223855ade11d9dc0c01c40190ee2334a861e3c8b8d1e64d8162195",
-        "kit-app/web/src/ui/pages/integrations-guards.ts": "cd53c49678a7eaf36becf134e7c0929f0007f66fe2d4ce90b25bb471e842b22e",
-        "kit-app/web/src/ui/pages/settings/tabs.ts": "4a37b33b5dcf33787ca2b18d6cd01cef38de468e055750bfc0153a4caf6ff8bc",
+        "kit-app/web/src/ui/pages/integrations-guards.ts": "7aef9edae1b625741f61874fefcd2f705804b34a126ed97bd4a486d10f4dff7d",
+        "kit-app/web/src/ui/pages/settings/tabs.ts": "54bce3a08d1d08a512b574ee8f40cf09d5f4f404fa23f73cf9133ffeec4e2bd8",
         "kit-app/web/src/ui/public/assets/theme-init.js": "7497f35c52c2677e7ba849d06df442d4edcfd50abbb25ed602b686d9771fdbcf",
         "kit-app/web/src/ui/themes.ts": "5a677f413a1a1dea38f101d9bb1ae1279c48605de9e364a6d3c722c789ef68e9",
         "kit-app/web/src/units/public-functions.json": "c1a40713660243e975413aaac260f09b9384569d7348c58e9c70f2c7fd0799a3",
@@ -1797,7 +1797,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.14.0",
-      "digest": "37ee64a24f552aace83ee01355859472a19070177e6c22333aaaef39ae6cc835",
+      "digest": "f905f65d23f0dab5022394ea13967702eb379b5378d19f914969eea055d1b49f",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1877,7 +1877,7 @@
         "ledger/kit-sdk.json": "04e860e0af099659e2190c660953a1a7819416bf4886bd8ff5b479fcf78bfb41",
         "ledger/kit-testkit.json": "8cf75a05b84c40d6ffc1d8c281bd0a43208a8077420431de888e215e8788aae1",
         "ledger/kit-tools.json": "82b39d07444160defdaa07859069219e01a223a9242af9a473dd8ab46b89e88c",
-        "ledger/kit-ui.json": "06d71356c41931caa13dc9a9bb01b00415b025e440bb781981bb45b30d20adfc",
+        "ledger/kit-ui.json": "bc60b37b9769563dbb3446d47013623ce02ae25d569b792539caaafd9610b3fd",
         "package.json": "d605d7112814567f0c456473a36e5aac705de40d87b8405cb73cdd0393e9c87c",
         "plugin-surface.json": "711274a3425967bd9cbb91ae3684d7ef9aa6b11929cda6b480cbad7fcb065f10",
         "src/checks/driver-results.ts": "fc78f37dbd3f987cb1b14658c4a2d89d3e98b3f6980d6952abbd7926198b6fcd",
@@ -2259,7 +2259,7 @@
     "kit-ui": {
       "name": "@rocketflare/kit-ui",
       "version": "1.14.0",
-      "digest": "2e94e65e43e3ba68223516899c8b56e31759ce0659e5e5ba1b0e56912e9cad0c",
+      "digest": "b1d12836d2d92e2c11d524612c496ff91feadaaf89c9ad3ba1b4ec25c3b12840",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@heroicons/react": "2.2.0",
@@ -2283,7 +2283,7 @@
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "README.md": "818656628497aa121ce37a3d7cad6bae7cd4591d706da1ed23b22ec2d6c1551f",
-        "package.json": "b85b5a44812aa00d02e0387fa4425cc404738aa0148f1114949b44e4b9639bd7",
+        "package.json": "386fb770e28c82d8f8038dd0b6ca531379aac2550ddcc56757bd5f467156492e",
         "src/api/api-client.ts": "d89ce34df24ffb08e65c9e58b6db510c5816d73c0e95b85d47985f5f53077709",
         "src/api/app-version.ts": "e1ca9bc3c44e197925e356919a3916398e448bfcafc284cf49dd84404618a1db",
         "src/api/query-key-merge.ts": "c0b4d48d4369f6dec52762feca61d93b9f4eeec6f72a3b01b6c17ab01c93cb6f",
@@ -2340,7 +2340,7 @@
         "src/components/identity/dev-account-label.ts": "7ee53d363d199bfcc1d88989f9cebaadf2feaee253f20119134e7534d4429f3e",
         "src/components/identity/dev-accounts.ts": "9ed7ab625e7397032c0db1412f692ea375eadd1877bb2494b9357b044e45c2e7",
         "src/components/integrations/ApiKeyForm.tsx": "1d778b0021754d61bdfa8302c2f65737c41cd74dee0b8639860b0ce0f733ea69",
-        "src/components/integrations/IntegrationCards.tsx": "b96c767702bf577ab7af6f604e27c6c6be4b9d767b0342a6f48071232dd72e17",
+        "src/components/integrations/IntegrationCards.tsx": "95452c4ca45ec16faa89b12ae70b0794a944fe33e4cf87d72927d5f619327a23",
         "src/components/integrations/OwnAppSection.tsx": "aa9f3cb2564de33e7e3f2950271e819b07361da0a17df26dd2e530194de23295",
         "src/components/knowledge/EntityFactsCard.tsx": "ed866c6adcfe5d34e474bbd0a09f8ee470a1657ba539c605d8329cdaf39d6120",
         "src/components/knowledge/FactParts.tsx": "dd04cc1a12c80cbf1edb31f1f204e1c9beb30ce6e5406d9e4b654f9b704157b8",
@@ -2406,7 +2406,7 @@
         "src/display/domain-flows.ts": "ae040913d0a9089ccb7dc2e185cfdc8e4856d640b476cd4527fea8662155dcdb",
         "src/display/format.ts": "2c337538f6b3405f21f079958399861fc251e01c39fbd575fd36b6d413c535c8",
         "src/display/group-in-use.ts": "f781427379635ee59ce3b5d6ebe167f41467098319af9b5810efd15405e84056",
-        "src/display/integrations.ts": "2f80e0d1c3e31c9be75bae0ac55a7b01cfebf341adccd63b69ff2c5cfe590459",
+        "src/display/integrations.ts": "e83985e570b676ce00939730410c232db939ab5607bb2464e173a44205a76a40",
         "src/display/words.ts": "82ec72a575e54f3a7fe7d5b19c61c5fcb51f97ee4cbeab52e4a4664acf9480a5",
         "src/hooks/useAccessRequests.ts": "ce7bbe2ff855a5f0c4abb1fc920261a38d47f918e61feef709bc4375140e41e3",
         "src/hooks/useActivity.ts": "69b1d93d3a092c658addbf46e7a6394ae4f6395b8d59ea610446eb1686d29256",
@@ -2445,6 +2445,7 @@
         "src/hooks/useKnowledgeReviewCount.ts": "e82724905ac459aacd0a59feea671d6bb056f78627d593bf0fab9e6b64b524b8",
         "src/hooks/useLiveRun.ts": "8acb77ff6a99a1d806efdb5748130b4d3560fcc4cf151df0ba12e4f9c1e1d43f",
         "src/hooks/useLocalStoragePreference.ts": "f8db9ff0ac54c14e571fa50691389250356d28a847fea665f63035182050092e",
+        "src/hooks/useManageableIntegrations.ts": "1d6f2ef998c2c4a0a5bf149fb011d6d50ebf9e8f631fc3cdb5133c289816dfee",
         "src/hooks/useMayAnswer.ts": "466d53a1a2f9ac3eaf7c5c0d51857823c09bbb8f230614745179c767d5fd44ea",
         "src/hooks/useMcp.ts": "7fc1b0a5928f105b3bb826f5de8dcd104dc15050891f59a9ad4bf5c472322c1b",
         "src/hooks/useMemberAccess.ts": "730159f64d0ff9a90e419ad52dd9f330595a8ca04b9b2149ae9ed4a54ca1da81",

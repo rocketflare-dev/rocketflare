@@ -8,6 +8,8 @@
  * A test answers inline, in a polite live region: a calm "Working" line, or the problem sentence with
  * the button that fixes it. One connection shows its actions once, on the card; several get a row each.
  *
+ * `only` shows one integration's card, for its own page in Settings.
+ *
  * Technical detail (ids, granted permissions, the vendor's own message) sits behind "Details". The
  * sign-in redirect lands back here with `?connected=<id>` or `?integration_error=<code>`: both are
  * shown above the cards, in the page, and cleared from the address.
@@ -58,6 +60,8 @@ export interface IntegrationCardsProps {
   returnTo: string
   /** An app's own sentences for sign-in errors, by code, over the kit's. */
   errorWords?: Readonly<Record<string, ErrorWords>>
+  /** Show only this integration's card (a page of its own); none = every card. */
+  only?: string
 }
 
 type Item = IntegrationOverviewItem
@@ -72,14 +76,26 @@ function safeVendorUrl(url: string): string | null {
   }
 }
 
-function Mark({ title, iconUrl }: { title: string; iconUrl: string | null }) {
+/**
+ * The vendor's mark, or a letter tile when it has none or it will not load. `small` is the size of
+ * a navigation icon (a settings sidebar item), the default the card's.
+ */
+export function IntegrationMark({
+  title,
+  iconUrl,
+  small = false,
+}: {
+  title: string
+  iconUrl: string | null
+  small?: boolean
+}) {
   const [broken, setBroken] = useState(false)
   if (iconUrl && !broken) {
     return (
       <img
         src={iconUrl}
         alt=""
-        className="size-10 shrink-0 rounded-lg object-contain"
+        className={`${small ? 'size-4 rounded' : 'size-10 rounded-lg'} shrink-0 object-contain`}
         referrerPolicy="no-referrer"
         onError={() => setBroken(true)}
       />
@@ -88,7 +104,9 @@ function Mark({ title, iconUrl }: { title: string; iconUrl: string | null }) {
   return (
     <span
       aria-hidden
-      className="surface-inset grid size-10 shrink-0 place-items-center rounded-lg text-base font-semibold"
+      className={`surface-inset grid shrink-0 place-items-center font-semibold ${
+        small ? 'size-4 rounded text-xs' : 'size-10 rounded-lg text-base'
+      }`}
     >
       {title.slice(0, 1).toUpperCase()}
     </span>
@@ -370,7 +388,7 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
   return (
     <li className="surface-panel space-y-3" aria-label={integration.title}>
       <div className="flex items-start gap-3">
-        <Mark title={integration.title} iconUrl={integration.iconUrl} />
+        <IntegrationMark title={integration.title} iconUrl={integration.iconUrl} />
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <h3 className="text-base font-semibold">{integration.title}</h3>
@@ -588,7 +606,7 @@ function Outcome({
   return null
 }
 
-export function IntegrationCards({ scope, returnTo, errorWords }: IntegrationCardsProps) {
+export function IntegrationCards({ scope, returnTo, errorWords, only }: IntegrationCardsProps) {
   const { data, isLoading } = useIntegrationOverview()
   const [params, setParams] = useSearchParams()
   const [outcome, setOutcome] = useState<{ connected: string | null; error: string | null }>({
@@ -608,11 +626,13 @@ export function IntegrationCards({ scope, returnTo, errorWords }: IntegrationCar
 
   if (isLoading || !data) return <SectionPanelSkeleton rows={3} />
   const items = data.items.filter(item =>
-    scope === 'org'
-      ? true
-      : (item.integration.ownership === 'user' || item.integration.ownership === 'both') &&
-        item.installation?.enabled !== false &&
-        item.installation?.policy.allowUserConnections !== false
+    only !== undefined && item.integration.id !== only
+      ? false
+      : scope === 'org'
+        ? true
+        : (item.integration.ownership === 'user' || item.integration.ownership === 'both') &&
+          item.installation?.enabled !== false &&
+          item.installation?.policy.allowUserConnections !== false
   )
   const connectedItem = outcome.connected
     ? data.items.find(
@@ -638,7 +658,9 @@ export function IntegrationCards({ scope, returnTo, errorWords }: IntegrationCar
           description={
             scope === 'mine'
               ? 'When your administrator allows it, the accounts you can connect appear here.'
-              : 'This app has no integrations to connect.'
+              : only !== undefined
+                ? 'This integration is not available.'
+                : 'This app has no integrations to connect.'
           }
         />
       ) : (

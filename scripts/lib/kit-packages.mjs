@@ -858,6 +858,7 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'hooks/useFlash',
   'hooks/useInUseDelete',
   'hooks/useIntegrations',
+  'hooks/useManageableIntegrations',
 
   // agents: the run modal and its form lookup (the app owns the registry), the run workspace's
   // timeline and its model, the runs table and badges, and the hooks over runs.

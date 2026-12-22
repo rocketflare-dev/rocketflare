@@ -24,3 +24,10 @@ export const ADMIN_INTEGRATIONS_GUARD: NavGuard = [{ feature: 'integrations' }, 
 
 export const MY_CONNECTIONS_PATH = '/my-connections'
 export const INTEGRATIONS_SETTINGS_PATH = '/settings/integrations'
+
+/** One integration's page in Settings: its card, and its unit's own settings below it. */
+export const integrationSettingsPath = (integrationId: string) =>
+  `${INTEGRATIONS_SETTINGS_PATH}/${encodeURIComponent(integrationId)}`
+
+/** The settings tab an integration's page is, in `/settings?tab=`. */
+export const integrationTabId = (integrationId: string) => `integration-${integrationId}`

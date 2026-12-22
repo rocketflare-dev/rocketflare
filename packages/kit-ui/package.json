@@ -116,6 +116,7 @@
     "./hooks/useInvitations": "./src/hooks/useInvitations.ts",
     "./hooks/useKnowledge": "./src/hooks/useKnowledge.ts",
     "./hooks/useLiveRun": "./src/hooks/useLiveRun.ts",
+    "./hooks/useManageableIntegrations": "./src/hooks/useManageableIntegrations.ts",
     "./hooks/useMayAnswer": "./src/hooks/useMayAnswer.ts",
     "./hooks/useMcp": "./src/hooks/useMcp.ts",
     "./hooks/useMemberAccess": "./src/hooks/useMemberAccess.ts",
