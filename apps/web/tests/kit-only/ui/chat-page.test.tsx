@@ -428,4 +428,88 @@ describe('Chat page', () => {
     )
     expect(screen.queryByLabelText('Message')).not.toBeInTheDocument()
   })
+
+  it('after an approval card is answered, the assistant goes on by itself, with no bubble of the person’s', async () => {
+    const APPROVAL = '78787878-7878-4787-8787-787878787878'
+    const ASK = `/api/chat/conversations/${CONV}/approvals/${APPROVAL}`
+    const approval = (over: Record<string, unknown> = {}) => ({
+      id: APPROVAL,
+      conversationId: CONV,
+      toolCallId: 'call_1',
+      toolName: 'crm_publish',
+      reason: 'tool_call',
+      message: 'Publish the report?',
+      fields: [],
+      moreFields: 0,
+      status: 'pending',
+      failed: null,
+      outcome: null,
+      expiresAt: '2099-01-01T00:00:00Z',
+      answeredAt: null,
+      createdAt: now,
+      ...over,
+    })
+    const asked = {
+      id: ASSISTANT_ID,
+      conversationId: CONV,
+      role: 'assistant',
+      content: 'It is waiting for your approval.',
+      toolCalls: [
+        {
+          id: 'call_1',
+          name: 'crm_publish',
+          input: {},
+          result: '{"status":"awaiting_approval"}',
+          isError: false,
+          cards: [{ name: 'crm.approve-tool-call', value: { approvalId: APPROVAL } }],
+        },
+      ],
+      createdAt: now,
+    }
+    // Stateful, as the server is: once answered, the ask reads as answered, and the reply the
+    // continuation streamed joins the thread.
+    const thread: unknown[] = [asked]
+    let answered: ReturnType<typeof approval> | null = null
+    const fetchMock = mount({
+      [`/api/chat/conversations/${CONV}`]: () => ({ ...conversation, messages: thread }),
+      [`GET ${ASK}`]: () => answered ?? approval(),
+      [`POST ${ASK}`]: () => {
+        answered = approval({
+          status: 'resolved',
+          failed: false,
+          outcome: 'Published q4-report',
+          answeredAt: now,
+        })
+        return answered
+      },
+      [`POST ${ASK}/continue`]: () => {
+        thread.push({
+          id: '91919191-9191-4919-8919-919191919191',
+          conversationId: CONV,
+          role: 'assistant',
+          content: 'It is published.',
+          createdAt: now,
+        })
+        return sseResponse(
+          run({
+            userMessageId: '90909090-9090-4909-8909-909090909090',
+            assistantMessageId: '91919191-9191-4919-8919-919191919191',
+            text: ['It is published.'],
+          })
+        )
+      },
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
+    await waitFor(() =>
+      expect(screen.getByText('Approved: Published q4-report')).toBeInTheDocument()
+    )
+    await waitFor(() => expect(screen.getByText('It is published.')).toBeInTheDocument())
+    const continued = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+    expect(continued.map(([input]) => new URL(String(input), 'http://x').pathname)).toEqual([
+      ASK,
+      `${ASK}/continue`,
+    ])
+    expect(requestBody(fetchMock, `POST ${ASK}/continue`)).toBeUndefined()
+    expect(document.querySelector('[data-speaker="user"]')).toBeNull()
+  })
 })

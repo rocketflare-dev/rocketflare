@@ -9,6 +9,9 @@
  * `chat.conversations` family is invalidated so the list re-sorts and the auto-title arrives.
  * Stop = `AbortController.abort()` — a cancelled run emits NO terminal event, which is the
  * protocol's way of saying "the client went away"; it is a normal end, never an error.
+ * `continueAfter(approvalId)` streams the same way with no user bubble: the assistant going on from
+ * the person's answer to an approval card (`POST …/approvals/:approvalId/continue`); asked while a
+ * reply is still streaming, it waits for that reply to end.
  */
 
 import type { KitNoticeCode } from '@rocketflare/kit-contracts/ai/agui'
@@ -231,29 +234,34 @@ export function useSendMessage(conversationId: string | undefined) {
   }, [conversationId])
 
   const mutation = useMutation({
-    mutationFn: async (content: string): Promise<ChatTurnResult> => {
+    mutationFn: async (turnIn: string | ContinueTurn): Promise<ChatTurnResult> => {
       if (!conversationId) throw new Error('No conversation selected')
       const key = queryKeys.chat.conversations.detail(conversationId)
       const controller = new AbortController()
       abortRef.current = controller
       const optimisticId = `${OPTIMISTIC_PREFIX}${Date.now()}`
+      // A continuation adds no user message, so it shows no bubble of the person's.
+      const content = typeof turnIn === 'string' ? turnIn : undefined
+      const afterApprovalId = typeof turnIn === 'string' ? undefined : turnIn.afterApprovalId
 
-      queryClient.setQueryData<ConversationWithMessages>(key, old =>
-        appendMessage(old, {
-          id: optimisticId,
-          conversationId,
-          role: 'user',
-          content,
-          createdAt: new Date(),
-        })
-      )
+      if (content !== undefined) {
+        queryClient.setQueryData<ConversationWithMessages>(key, old =>
+          appendMessage(old, {
+            id: optimisticId,
+            conversationId,
+            role: 'user',
+            content,
+            createdAt: new Date(),
+          })
+        )
+      }
       setTurn({ ...IDLE_TURN, status: 'streaming' })
 
       let result: ChatTurnResult
       try {
         result = await runChatTurn({
           conversationId,
-          content,
+          ...(afterApprovalId ? { afterApprovalId } : { content }),
           signal: controller.signal,
           onEvent: event => {
             switch (event.type) {
@@ -388,21 +396,55 @@ export function useSendMessage(conversationId: string | undefined) {
     },
     onError: error => {
       if (isAiNotConfigured(error)) return
+      // A continuation already taken, or one the person wrote past: their card says what happened.
+      if (error instanceof ApiError && error.code === 'approval_not_continuable') return
       showToast(error instanceof ApiError ? error.message : 'The reply could not be sent', 'error')
     },
   })
 
   const reset = useCallback(() => setTurn(IDLE_TURN), [])
 
+  // Continuations asked for while a reply was streaming: each runs once that reply has ended. Each
+  // approval is continued once from here (the server holds the same rule).
+  const waiting = useRef<string[]>([])
+  const asked = useRef(new Set<string>())
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a thread's waiting continuations are its own
+  useEffect(() => {
+    waiting.current = []
+    asked.current = new Set()
+  }, [conversationId])
+  const { mutate, mutateAsync, isPending } = mutation
+  const send = useCallback((content: string) => mutate(content), [mutate])
+  const sendAsync = useCallback((content: string) => mutateAsync(content), [mutateAsync])
+  useEffect(() => {
+    const next = isPending ? undefined : waiting.current.shift()
+    if (next) mutate({ afterApprovalId: next })
+  }, [isPending, mutate])
+  const continueAfter = useCallback(
+    (approvalId: string) => {
+      if (asked.current.has(approvalId)) return
+      asked.current.add(approvalId)
+      if (isPending) waiting.current.push(approvalId)
+      else mutate({ afterApprovalId: approvalId })
+    },
+    [isPending, mutate]
+  )
+
   return {
-    send: mutation.mutate,
-    sendAsync: mutation.mutateAsync,
+    send,
+    sendAsync,
+    continueAfter,
     stop,
     reset,
     turn,
     isStreaming: mutation.isPending,
     error: mutation.error,
   }
+}
+
+/** A continuation turn: the assistant goes on from the person's answer to this approval. */
+interface ContinueTurn {
+  afterApprovalId: string
 }
 
 // ---- The inspector (admin+) -------------------------------------------------------------------

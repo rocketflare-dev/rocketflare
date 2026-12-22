@@ -19,7 +19,10 @@
  * `…/approvals/:approvalId` is a tool call the turn asked the caller to approve (a card under the
  * answer): read it, or answer it. Every rule — the caller's own conversation and ask, the expiry,
  * the one compare-and-set, the tool rebuilt for the caller and checked again — is
- * `answerChatApproval`'s (`@rocketflare/kit-agents/interrupts/chat-approvals`).
+ * `answerChatApproval`'s (`@rocketflare/kit-agents/interrupts/chat-approvals`). Once answered, its card
+ * asks `…/continue`: the assistant goes on from the outcome in a turn of its own, streamed like any
+ * reply, with no user message added; `prepareChatTurn`'s `afterApprovalId` holds every rule (the
+ * caller's own answered ask, continued once, nothing written since).
  */
 
 import {
@@ -135,3 +138,12 @@ chatRouter.post(
     )
   }
 )
+
+chatRouter.post('/conversations/:id/approvals/:approvalId/continue', async c => {
+  const { db, tenantId, auth } = withAuthAndDb(c)
+  const conversation = conversationForTurnAs({ db, tenantId, auth }, c.req.param('id'))
+  const params = await prepareChatTurn(c, conversation, '', {
+    afterApprovalId: c.req.param('approvalId'),
+  })
+  return streamChatTurn(c, params)
+})

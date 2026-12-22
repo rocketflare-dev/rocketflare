@@ -3,7 +3,9 @@
  * wants to do, what it will send (each field, capped, a secret never shown), and Approve / Cancel.
  * Everything it shows is the server's (`useChatApproval`), never the card's value, which only
  * names the ask. Once answered, expired, or once the person has written again (`current: false`),
- * it is read-only and says the outcome: Approved: done, Declined, Expired.
+ * it is read-only and says the outcome in plain words, with the result's own short summary when the
+ * tool gave one ("Approved: published q4-report"). After an answer it asks the chat to go on
+ * (`continueAfterApproval`), so the assistant says what happened without the person writing again.
  */
 import { type ChatApproval, chatApprovalCardValueSchema } from '@rocketflare/kit-contracts/ai/chat'
 import { ApiError } from '../../api/api-client'
@@ -12,12 +14,16 @@ import type { ChatCardProps } from '../plugins/plugin-slots'
 
 /** The words for an answered (or lapsed) ask. Pure. */
 export function approvalOutcome(
-  approval: Pick<ChatApproval, 'status' | 'failed'>,
+  approval: Pick<ChatApproval, 'status' | 'failed'> & Partial<Pick<ChatApproval, 'outcome'>>,
   current: boolean | undefined
 ): string | null {
+  const said = approval.outcome?.trim()
   switch (approval.status) {
     case 'resolved':
-      return approval.failed ? 'Approved, but it did not work.' : 'Approved: done.'
+      if (approval.failed) {
+        return said ? `Approved, but it did not work: ${said}` : 'Approved, but it did not work.'
+      }
+      return said ? `Approved: ${said}` : 'Approved: done.'
     case 'cancelled':
       return 'Declined.'
     case 'expired':
@@ -35,6 +41,7 @@ export default function ApproveToolCallCard(props: ChatCardProps) {
       conversationId={props.conversationId}
       approvalId={parsed.data.approvalId}
       current={props.current}
+      onAnswered={props.continueAfterApproval}
     />
   )
 }
@@ -43,10 +50,12 @@ function ApprovalCard({
   conversationId,
   approvalId,
   current,
+  onAnswered,
 }: {
   conversationId: string
   approvalId: string
   current: boolean | undefined
+  onAnswered: ((approvalId: string) => void) | undefined
 }) {
   const approval = useChatApproval(conversationId, approvalId)
   const answer = useAnswerChatApproval(conversationId, approvalId)
@@ -59,6 +68,9 @@ function ApprovalCard({
     ) : null
   }
   const outcome = approvalOutcome(data, current)
+  // Approved (and run) or declined: the assistant goes on from it by itself.
+  const reply = (status: 'resolved' | 'cancelled') =>
+    answer.mutate({ status }, { onSuccess: () => onAnswered?.(approvalId) })
   const failure =
     answer.error instanceof ApiError && answer.error.code !== 'approval_not_pending'
       ? answer.error.message
@@ -102,7 +114,7 @@ function ApprovalCard({
               type="button"
               className="btn btn-sm btn-primary pointer-coarse:min-h-11"
               disabled={answer.isPending}
-              onClick={() => answer.mutate({ status: 'resolved' })}
+              onClick={() => reply('resolved')}
             >
               Approve
             </button>
@@ -110,7 +122,7 @@ function ApprovalCard({
               type="button"
               className="btn btn-sm btn-ghost pointer-coarse:min-h-11"
               disabled={answer.isPending}
-              onClick={() => answer.mutate({ status: 'cancelled' })}
+              onClick={() => reply('cancelled')}
             >
               Cancel
             </button>

@@ -321,6 +321,11 @@ export const chatApprovalSchema = z.object({
   status: chatApprovalStatusSchema,
   /** Set once approved: did the call it ran answer an error. */
   failed: z.boolean().nullable(),
+  /**
+   * Set once approved: the result's own short summary (a JSON result's `summary`, else its first
+   * line), or what went wrong when it failed, capped. Null when the result said nothing short.
+   */
+  outcome: z.string().nullable(),
   expiresAt: z.coerce.date(),
   answeredAt: z.coerce.date().nullable(),
   createdAt: z.coerce.date(),

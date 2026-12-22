@@ -394,6 +394,7 @@
     "GET /api/chat/conversations/:id/approvals/:approvalId",
     "POST /api/chat/conversations/:id/approvals/:approvalId",
     "POST /api/chat/conversations/:id/approvals/:approvalId",
+    "POST /api/chat/conversations/:id/approvals/:approvalId/continue",
     "ALL /api/agui/*",
     "POST /api/agui/run",
     "POST /api/agui/run",

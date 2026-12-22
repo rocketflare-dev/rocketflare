@@ -25,11 +25,17 @@
  *  8. the call runs as the person, under a trace naming who asked and who approved, with ONE
  *     `tool.called` row (`recordApprovedToolCall`) naming the approval; the tool's own result
  *     (a remote server's re-check of policy and trust included) is what the model reads
- *  9. the outcome joins the conversation as a `tool` row the next turn reads (the assistant goes on
- *     from it when the person writes again); the turn is not continued here
+ *  9. the outcome joins the conversation as a `tool` row, and its short summary is kept for the card
+ *     (`outcome`). The turn is not continued here: the card then asks for a continuation
+ *     (`POST …/approvals/:approvalId/continue`, `prepareChatTurn`'s `afterApprovalId`), a turn
+ *     over the thread as it now stands that reads this row and runs nothing again
  */
 
-import { approvalFields, approvalInputDigest } from '@rocketflare/kit-ai/chat/internal/approvals'
+import {
+  approvalFields,
+  approvalInputDigest,
+  approvalOutcomeSummary,
+} from '@rocketflare/kit-ai/chat/internal/approvals'
 import {
   type ChatToolApprovalRow,
   chatToolApprovals,
@@ -182,7 +188,10 @@ export async function answerChatApproval(
   )
   const [done] = await db
     .update(chatToolApprovals)
-    .set({ failed: outcome.isError })
+    .set({
+      failed: outcome.isError,
+      outcome: approvalOutcomeSummary(outcome.text, outcome.isError),
+    })
     .where(and(eq(chatToolApprovals.id, row.id), eq(chatToolApprovals.tenantId, tenantId)))
     .returning()
   await appendOutcome(deps, row, {
@@ -329,6 +338,7 @@ function toChatApproval(row: ChatToolApprovalRow, status: ChatApprovalStatus): C
     ...approvalFields(row.input),
     status,
     failed: row.failed,
+    outcome: row.outcome,
     expiresAt: row.expiresAt,
     answeredAt: row.answeredAt,
     createdAt: row.createdAt,

@@ -442,6 +442,13 @@
       "when": 1797961942102,
       "tag": "0062_kit-chat-tool-approvals",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1797964665454,
+      "tag": "0063_kit-chat-approval-continuation",
+      "breakpoints": true
     }
   ]
 }

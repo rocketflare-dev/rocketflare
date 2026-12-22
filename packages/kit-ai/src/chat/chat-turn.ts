@@ -54,6 +54,7 @@ import { enqueueJob } from '@rocketflare/kit-core/jobs/internal/producer'
 import { withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
 import { accessScopeOf } from '@rocketflare/kit-core/permissions/internal/access'
 import { actorOfAuth } from '@rocketflare/kit-core/permissions/internal/actor'
+import { requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import { authRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
 import { and, desc, eq } from 'drizzle-orm'
 import { stream } from 'hono/streaming'
@@ -86,11 +87,21 @@ import {
   kitCustom,
   unitChatCardsOf,
 } from './internal/agui'
-import { approvalCard, askChatApproval, awaitingApprovalResult } from './internal/approvals'
+import {
+  approvalCard,
+  askChatApproval,
+  awaitingApprovalResult,
+  claimApprovalContinuation,
+  continuableApproval,
+  notContinuable,
+} from './internal/approvals'
 
 interface ChatTurnParams {
   conversation: ConversationRow
-  /** The persisted user turn this run answers. */
+  /**
+   * The persisted row this run answers: the user turn, or for a continuation the `tool` row an
+   * answered approval appended (`kit.chat.ids`' `userMessageId` is then its id).
+   */
   userMessage: MessageRow
   /** Everything the model sees, history first, ending in the user turn. */
   chatMessages: ChatMessage[]
@@ -426,6 +437,15 @@ interface PrepareChatTurnOptions {
   runId?: string
   /** The caller already ran `assertChatBudget` (the AG-UI endpoint does, before it adopts a thread). */
   budgetChecked?: boolean
+  /**
+   * A continuation: the assistant goes on from the caller's answer to this approval
+   * (`POST …/approvals/:approvalId/continue`), over the thread as it stands, with NO user message
+   * added (`content` is ignored). The ask must be the caller's, on this conversation, answered
+   * (approved and run, or declined), never continued, and the person must not have written since;
+   * else 404 or 409 `approval_not_continuable`. Claimed once, after every other check, so a 429 or
+   * a 503 leaves it continuable and two continues at once are one turn.
+   */
+  afterApprovalId?: string
 }
 
 /** What {@link prepareChatTurn} answers: the turn's parameters and the thread as it now stands. */
@@ -458,6 +478,10 @@ export async function prepareChatTurn(
   const { db, tenantId, user, cfg, auth, defer } = withAuthAndDb(c)
   const { units } = hostOf(c)
   const conversationRead = started(Promise.resolve(conversationOrRead))
+  const afterApprovalId =
+    options.afterApprovalId === undefined
+      ? undefined
+      : requireUuid(options.afterApprovalId, 'approvalId')
   const historyOf = (conversationId: string) =>
     db
       .select()
@@ -465,8 +489,17 @@ export async function prepareChatTurn(
       .where(and(eq(messages.conversationId, conversationId), eq(messages.tenantId, tenantId)))
       .orderBy(desc(messages.createdAt), desc(messages.id))
       .limit(HISTORY_FETCH_LIMIT)
-  const [conversation, , resolved, system, recent, replayed] = await inOrder([
+  const [conversation, answered, , resolved, system, recent, replayed] = await inOrder([
     conversationRead,
+    afterApprovalId
+      ? conversationRead.then(row =>
+          continuableApproval(
+            db,
+            { tenantId, conversationId: row.id, userId: user.id },
+            afterApprovalId
+          )
+        )
+      : undefined,
     options.budgetChecked ? undefined : assertChatBudget(db, cfg, tenantId, user.id),
     options.resolved ?? resolveChat(db, cfg, platformOf(c), tenantId, { promptKey: 'chat' }),
     resolvePrompt(db, units, tenantId, 'chat', {
@@ -481,10 +514,17 @@ export async function prepareChatTurn(
   ])
   const history = recent.reverse()
   const earlier = replayed ? history.filter(m => m.id !== replayed.id) : history
-  const isFirstUserTurn = !earlier.some(m => m.role === 'user')
+  const isFirstUserTurn = !answered && !earlier.some(m => m.role === 'user')
+
+  // A continuation goes on from the outcome the answer appended: the row is the turn, and it is
+  // read last (an answer given while its own turn was still streaming lands before that turn's
+  // reply), once. Anything the person wrote since means the conversation moved on.
+  const outcome = answered && outcomeRowOf(earlier, answered)
+  if (answered && !outcome) throw notContinuable('moved_on')
+  const ordered = outcome ? [...earlier.filter(m => m.id !== outcome.id), outcome] : earlier
 
   // Trim to the character budget, newest-first; whatever falls out belongs to the summary.
-  const { window, dropped } = selectHistoryWindow(earlier, { maxChars: cfg.CHAT_HISTORY_MAX_CHARS })
+  const { window, dropped } = selectHistoryWindow(ordered, { maxChars: cfg.CHAT_HISTORY_MAX_CHARS })
   const notices: KitNoticeCode[] = []
   if (dropped.length > 0) {
     notices.push(conversation.summary ? 'history_summarised' : 'history_truncated')
@@ -503,9 +543,10 @@ export async function prepareChatTurn(
 
   // A replayed row is the turn: its stored text is what the model saw the first time, so the
   // caller's copy of it never overrides the record.
-  let userMessage = replayed
+  let userMessage = replayed ?? outcome
   const turnText = userMessage?.content ?? content
   const transcript = [...history]
+  if (answered) await claimApprovalContinuation(db, answered)
   if (!userMessage) {
     const [row] = await db
       .insert(messages)
@@ -534,7 +575,7 @@ export async function prepareChatTurn(
   // the assistant's turns, a tool result or the summary of older turns.
   const requesterUrls = requesterUrlsFromTexts([
     ...window.filter(m => m.role === 'user').map(m => m.content),
-    turnText,
+    ...(answered ? [] : [turnText]),
   ])
   // The window's earlier tool calls, for a source rule: a URL web_search returned two turns ago
   // is as much this conversation's as one it returns now. Older turns fell out with the window.
@@ -545,8 +586,10 @@ export async function prepareChatTurn(
   )
 
   // A `tool` row (an approved or declined call's outcome) reads as the user's side; turns of one
-  // role in a row are joined.
-  const chatMessages: ChatMessage[] = withUserTurn(historyMessages(window), turnText)
+  // role in a row are joined. A continuation adds no turn: the outcome row already ends the window.
+  const chatMessages: ChatMessage[] = answered
+    ? historyMessages(window)
+    : withUserTurn(historyMessages(window), turnText)
 
   return {
     conversation,
@@ -566,4 +609,22 @@ export async function prepareChatTurn(
     notices,
     runId: options.runId,
   }
+}
+
+/**
+ * The `tool` row an answered approval appended, when nothing the person wrote came after it: what a
+ * continuation goes on from. Undefined when the person wrote since, or the row left the read.
+ */
+function outcomeRowOf(
+  rows: readonly MessageRow[],
+  approval: { toolCallId: string }
+): MessageRow | undefined {
+  for (let at = rows.length - 1; at >= 0; at--) {
+    const row = rows[at] as MessageRow
+    if (row.role === 'user') return undefined
+    if (row.role === 'tool' && row.toolCalls?.some(call => call.id === approval.toolCallId)) {
+      return row
+    }
+  }
+  return undefined
 }

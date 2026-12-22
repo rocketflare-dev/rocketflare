@@ -18,6 +18,8 @@
  *   again (a later user message makes it `expired`).
  * - Approving never trusts what was offered then: the tool is rebuilt for the person and checked
  *   again as chat offers it now.
+ * - Once answered, the assistant goes on from it once (`continuedAt`), reading the outcome the
+ *   answer appended to the thread; it never runs the call again.
  */
 import { CHAT_APPROVAL_STATUSES } from '@rocketflare/kit-contracts/ai/chat'
 import { tenantRef, timestamps } from '@rocketflare/kit-core/db/internal/columns'
@@ -70,6 +72,16 @@ export const chatToolApprovals = pgTable(
     }),
     /** Set once the approved call ran: did it answer an error. */
     failed: boolean('failed'),
+    /**
+     * Set once the approved call ran: the result's own short summary (a JSON result's `summary`,
+     * else its first line), or what went wrong, capped. What the card says happened.
+     */
+    outcome: text('outcome'),
+    /**
+     * When the assistant went on from the answer by itself (`prepareChatTurn`'s `afterApprovalId`).
+     * Claimed by ONE compare-and-set on null, so an answer is continued at most once.
+     */
+    continuedAt: timestamp('continued_at', { withTimezone: true }),
     ...timestamps(),
   },
   table => [

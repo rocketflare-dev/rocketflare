@@ -322,37 +322,37 @@ AnyServerPlugin plugin-types:49-60 type — The element type of the barrels — 
 AnyUiDomain plugin-types:61-70 type
 AnyUiPlugin plugin-types:71-80 type
 AuthedOutsideMount plugin-types:81-99 interface — Behind the kit's auth, the unit's door and kill switch, and its optional `gate`.
-ChatCardContext plugin-types:100-112 interface — Where a chat card sits, for a card that acts (confirm a proposal).
-ChatCardProps plugin-types:113-127 interface — What a unit's chat card is handed.
-ChatCards plugin-types:128-137 type — A unit's chat cards (`UiPlugin.chatCards`), by card name.
-DomainDefinition plugin-types:138-159 interface — What `defineDomain` takes.
-DomainServerSlots plugin-types:160-171 type — The `ServerPlugin` slots an app domain may fill.
-DomainUiDefinition plugin-types:172-185 interface — The UI half of a domain.
-McpPromptDef plugin-types:186-202 interface — One MCP prompt a unit serves (`ServerPlugin.mcpPrompts`).
-MembershipEnded plugin-types:203-217 interface — A person's membership ended (`tenantId`), or they were blocked everywhere (no `tenantId`).
-MountedRouter plugin-types:218-227 type — What a mount slot takes.
-NavBadgeSource plugin-types:228-242 interface — A live count a unit or the app puts on a nav item of its own (`UiPlugin.navBadges`, `createKitUi({ navBadges })`), keyed by the `badgeKey` the item names.
-NotificationLinkFn plugin-types:243-252 type — One unit notification type's deep link.
-NotificationLinks plugin-types:253-262 type — A unit's `notificationLinks`.
-PluginHeaderItem plugin-types:263-279 type — One item in the app's top bar — a search box, a help button.
-PluginHeaderPlacement plugin-types:280-289 type — Where in the top bar a plugin header item sits.
-PluginHomeCard plugin-types:290-305 type — One card in Home's "what needs doing" section (`UiPlugin.homeCards`).
-PluginMount plugin-types:306-315 type — One entry of the mount table in `api/index.ts`.
-PluginNavGroup plugin-types:316-330 interface — A nav group, placed after a core item (`after`) or before a named core group (`before`, "Organisation" by default).
-PluginPublicMount plugin-types:331-340 type — One UNAUTHENTICATED mount.
-PluginPublicMountOptions plugin-types:341-353 interface — How the host guards one public mount before its router runs.
-PluginRequires plugin-types:354-367 interface — What `pnpm plugin check` verifies before an install, mirrored from the plugin's manifest.
-PluginRoute plugin-types:368-379 type — One page of a unit.
-PluginRouteFields plugin-types:380-393 interface — What a route says beside its code (`PluginRoute`).
-PluginRouteTier plugin-types:394-401 type
-PluginSeedContext plugin-types:402-418 interface — Everything a plugin's `seed` (`pnpm seed`) and `seedDemo` (`pnpm seed --demo`) hooks are given.
-PluginSettingsTab plugin-types:419-433 interface — One unit settings tab.
-PublicOutsideMount plugin-types:434-453 interface — No session, no key.
-PublicSiteCsp plugin-types:454-469 interface — Developer-declared additions to the strict public CSP.
-PublicSiteFormPath plugin-types:470-481 interface
-PublicSitesDeclaration plugin-types:482-497 interface — A public website answered from the Worker on its own hostnames (`http/middleware/public-sites.ts`).
-RouterLoader plugin-types:498-507 type — A router loaded on first use.
-ServerDomain plugin-types:508-526 interface — A domain as the registries see it.
+ChatCardContext plugin-types:100-113 interface — Where a chat card sits, for a card that acts (confirm a proposal).
+ChatCardProps plugin-types:114-128 interface — What a unit's chat card is handed.
+ChatCards plugin-types:129-138 type — A unit's chat cards (`UiPlugin.chatCards`), by card name.
+DomainDefinition plugin-types:139-160 interface — What `defineDomain` takes.
+DomainServerSlots plugin-types:161-172 type — The `ServerPlugin` slots an app domain may fill.
+DomainUiDefinition plugin-types:173-186 interface — The UI half of a domain.
+McpPromptDef plugin-types:187-203 interface — One MCP prompt a unit serves (`ServerPlugin.mcpPrompts`).
+MembershipEnded plugin-types:204-218 interface — A person's membership ended (`tenantId`), or they were blocked everywhere (no `tenantId`).
+MountedRouter plugin-types:219-228 type — What a mount slot takes.
+NavBadgeSource plugin-types:229-243 interface — A live count a unit or the app puts on a nav item of its own (`UiPlugin.navBadges`, `createKitUi({ navBadges })`), keyed by the `badgeKey` the item names.
+NotificationLinkFn plugin-types:244-253 type — One unit notification type's deep link.
+NotificationLinks plugin-types:254-263 type — A unit's `notificationLinks`.
+PluginHeaderItem plugin-types:264-280 type — One item in the app's top bar — a search box, a help button.
+PluginHeaderPlacement plugin-types:281-290 type — Where in the top bar a plugin header item sits.
+PluginHomeCard plugin-types:291-306 type — One card in Home's "what needs doing" section (`UiPlugin.homeCards`).
+PluginMount plugin-types:307-316 type — One entry of the mount table in `api/index.ts`.
+PluginNavGroup plugin-types:317-331 interface — A nav group, placed after a core item (`after`) or before a named core group (`before`, "Organisation" by default).
+PluginPublicMount plugin-types:332-341 type — One UNAUTHENTICATED mount.
+PluginPublicMountOptions plugin-types:342-354 interface — How the host guards one public mount before its router runs.
+PluginRequires plugin-types:355-368 interface — What `pnpm plugin check` verifies before an install, mirrored from the plugin's manifest.
+PluginRoute plugin-types:369-380 type — One page of a unit.
+PluginRouteFields plugin-types:381-394 interface — What a route says beside its code (`PluginRoute`).
+PluginRouteTier plugin-types:395-402 type
+PluginSeedContext plugin-types:403-419 interface — Everything a plugin's `seed` (`pnpm seed`) and `seedDemo` (`pnpm seed --demo`) hooks are given.
+PluginSettingsTab plugin-types:420-434 interface — One unit settings tab.
+PublicOutsideMount plugin-types:435-454 interface — No session, no key.
+PublicSiteCsp plugin-types:455-470 interface — Developer-declared additions to the strict public CSP.
+PublicSiteFormPath plugin-types:471-482 interface
+PublicSitesDeclaration plugin-types:483-498 interface — A public website answered from the Worker on its own hostnames (`http/middleware/public-sites.ts`).
+RouterLoader plugin-types:499-508 type — A router loaded on first use.
+ServerDomain plugin-types:509-527 interface — A domain as the registries see it.
 ServerPlugin plugin-types-2:9-50 interface
 ServerUnit plugin-types-2:51-72 type — One entry of the unit list every server registry iterates (`apps/web/src/units/server.ts`).
 TenantDeletionRefusal plugin-types-2:73-84 interface — A unit's deliberate "this organisation is not deleted", returned from `onTenantDeleting`.
@@ -426,88 +426,88 @@ AvatarStack ui-kit:127-134 function
 AvatarStackProps ui-kit:135-147 interface
 Breadcrumb ui-kit:148-158 interface
 Breadcrumbs ui-kit:159-168 function — The trail above a page title, on its own for a surface with no `PageHeader` (an editor toolbar).
-ChatCardContext ui-kit:169-181 interface — Where a chat card sits, for a card that acts (confirm a proposal).
-ChatCardProps ui-kit:182-196 interface — What a unit's chat card is handed.
-Citation ui-kit:197-209 interface — A citation as an agent output stores it — any agent's, not one example's.
-ConfirmModal ui-kit:210-219 function — Two-button confirmation on the `<dialog>` Modal.
-DocumentCard ui-kit:220-227 function
-DocumentCardProps ui-kit:228-240 interface
-DocumentLink ui-kit:241-248 function
-documentLinkProps ui-kit:249-258 function — A `DocumentCard` as a one-liner.
-DocumentLinkProps ui-kit:259-273 interface
-EmptyState ui-kit:274-283 function — "Nothing here yet" for lists and panels.
-EmptyStateCard ui-kit:284-293 function — Panel-wrapped empty state for grid layouts.
-FieldError ui-kit:294-303 function — Inline field error.
-fieldErrorFor ui-kit:304-313 function — Pick the first zod issue for a field path out of a `safeParse` failure.
-formatBytes ui-kit:314-323 function — "1.4 MB" — binary units, one decimal past KB, for file sizes on cards and detail rows.
-formatDate ui-kit:324-331 function
-formatDateTime ui-kit:332-339 function
-formatDuration ui-kit:340-349 function — `840ms`, `12s`, `1m 12s`, `18h 2m`, `3d 4h` — how long something took, for run headers, steps and tool calls.
-initials ui-kit:350-359 function — "Olive Owner" → "OO"; falls back to the first letter of the email.
-LoadingIndicator ui-kit:360-369 function — DaisyUI spinner in the primary colour.
-LogoMark ui-kit:370-379 function — The app's logo.
-Markdown ui-kit:380-387 const
-MarkdownImageLink ui-kit:388-395 function
-Modal ui-kit:396-405 function — `<dialog>`-based modal.
-ModalProps ui-kit:406-425 interface
-NavGuard ui-kit:426-435 type — Coarse role flags for routing (`AdminRoute` / `GlobalAdminRoute` semantics), a CASL `{ action, subject }` pair for per-page checks, a feature flag, a list meaning AND, or `{ any }` meaning OR.
-NavigationChecks ui-kit:436-446 interface
-NavigationEntry ui-kit:447-462 interface
-NavigationSources ui-kit:463-479 interface — Where the list's kit entries come from.
-notifyUnauthorized ui-kit:480-489 function — Invoke the 401 handler.
-PageHeader ui-kit:490-499 function — Page title row.
-PaginationControls ui-kit:500-509 function — "Showing X to Y of Z" + Previous/Next.
-passagesLabel ui-kit:510-517 function
-Provenance ui-kit:518-525 function
-ProvenanceLink ui-kit:526-535 function — One source on one line.
-ProvenanceProps ui-kit:536-550 interface
-ProvenanceQuote ui-kit:551-560 function — A cited passage, verbatim, in an inset well, with "Show in document" when it can be located.
-ProvenanceSource ui-kit:561-577 interface
-ProvenanceWork ui-kit:578-591 interface — How the work was done — the run, its steps — on one line.
-SearchInput ui-kit:592-601 function — Debounced search box with a clear button, for server-side search on index pages.
-SectionPanel ui-kit:602-611 function — The default content container.
-SectionPanelSkeleton ui-kit:612-621 function — Loading placeholder shaped like `SectionPanel`, so content does not jump on resolve.
-SettingInput ui-kit:622-631 function — Single-line input variant.
-SettingRow ui-kit:632-641 function — "Label + description on the left, control on the right" — the settings-page row.
-SettingToggle ui-kit:642-651 function — Toggle variant.
-setUnauthorizedHandler ui-kit:652-661 function — Register the global 401 handler.
-showToast ui-kit:662-671 function — Show a toast from anywhere, inside or outside React — optionally carrying an action.
-SideNav ui-kit:672-679 function
-SkeletonRows ui-kit:680-688 function — Placeholder lines on their own, for panels that stay mounted while loading.
-sourceFromCard ui-kit-2:9-18 function — A document card (chat stream, tool result, search) as a source.
-sourceFromCitation ui-kit-2:19-28 function — A citation an agent returned (`{ documentId, title }`) as a source.
-sourceFromFact ui-kit-2:29-38 function — The source of a knowledge fact.
-sourceTypeIcon ui-kit-2:39-48 function — The icon a document's type label earns; a plain page when the type is unknown.
-TabConfig ui-kit-2:49-62 interface
-timeAgo ui-kit-2:63-72 function — "3h ago" — for activity feeds and "last seen".
-Toast ui-kit-2:73-86 interface
-ToastAction ui-kit-2:87-96 type — What a toast carries.
-ToastContainer ui-kit-2:97-106 function — Bottom-right stack.
-ToastOptions ui-kit-2:107-119 interface — `showToast`'s third argument, when it is more than a duration.
-ToastType ui-kit-2:120-127 type
-UnitSectionProps ui-kit-2:128-141 interface — What a host page hands a section it renders in one of its slots (`UnitSections`).
-UnitSections ui-kit-2:142-151 function — The slot.
-UNLABELLED_NAV_GROUP ui-kit-2:152-161 const — The heading an unlabelled nav group gets in a list.
-UpdateBanner ui-kit-2:162-169 function
-URLTabs ui-kit-2:170-179 function — Tabs whose active state lives in `?tab=`, so deep links and back/forward work.
-useAgentContracts ui-kit-2:180-189 function — The app's agent contracts, composed over every unit's agent keys.
-useAppStale ui-kit-2:190-199 function — `isAppStale()`, re-rendering when it changes.
-useAuth ui-kit-2:200-207 function
-useCitationSources ui-kit-2:208-215 function
-useFeature ui-kit-2:216-225 function — Is a feature on for this session? Reads `session.features` — the array the server resolved — and NEVER the ability.
-useGroups ui-kit-2:226-233 function
-useGroupTypes ui-kit-2:234-241 function
-useMyGroups ui-kit-2:242-251 function — Every member may read their OWN groups — the profile list, and what the picker offers them.
-useNavigationEntries ui-kit-2:252-261 function — `navigationEntries` for the signed-in reader, over the app's assembly.
-usePermissions ui-kit-2:262-269 function
-useRoleContracts ui-kit-2:270-277 function
-useRoleLabel ui-kit-2:278-285 function
-useTenancyMode ui-kit-2:286-295 function — `'single'` hides OrgSwitcher, /select-tenant and org create/delete.
-useToastStore ui-kit-2:296-303 const
-useUiExtensions ui-kit-2:304-313 function — Every unit's entries under `key`, from the mounted assembly.
-useUiExtensionSources ui-kit-2:314-323 function — Which units contributed under `key`, from the mounted assembly.
-VisibilityModal ui-kit-2:324-331 function
-VisibilityModalProps ui-kit-2:332-348 interface
+ChatCardContext ui-kit:169-182 interface — Where a chat card sits, for a card that acts (confirm a proposal).
+ChatCardProps ui-kit:183-197 interface — What a unit's chat card is handed.
+Citation ui-kit:198-210 interface — A citation as an agent output stores it — any agent's, not one example's.
+ConfirmModal ui-kit:211-220 function — Two-button confirmation on the `<dialog>` Modal.
+DocumentCard ui-kit:221-228 function
+DocumentCardProps ui-kit:229-241 interface
+DocumentLink ui-kit:242-249 function
+documentLinkProps ui-kit:250-259 function — A `DocumentCard` as a one-liner.
+DocumentLinkProps ui-kit:260-274 interface
+EmptyState ui-kit:275-284 function — "Nothing here yet" for lists and panels.
+EmptyStateCard ui-kit:285-294 function — Panel-wrapped empty state for grid layouts.
+FieldError ui-kit:295-304 function — Inline field error.
+fieldErrorFor ui-kit:305-314 function — Pick the first zod issue for a field path out of a `safeParse` failure.
+formatBytes ui-kit:315-324 function — "1.4 MB" — binary units, one decimal past KB, for file sizes on cards and detail rows.
+formatDate ui-kit:325-332 function
+formatDateTime ui-kit:333-340 function
+formatDuration ui-kit:341-350 function — `840ms`, `12s`, `1m 12s`, `18h 2m`, `3d 4h` — how long something took, for run headers, steps and tool calls.
+initials ui-kit:351-360 function — "Olive Owner" → "OO"; falls back to the first letter of the email.
+LoadingIndicator ui-kit:361-370 function — DaisyUI spinner in the primary colour.
+LogoMark ui-kit:371-380 function — The app's logo.
+Markdown ui-kit:381-388 const
+MarkdownImageLink ui-kit:389-396 function
+Modal ui-kit:397-406 function — `<dialog>`-based modal.
+ModalProps ui-kit:407-426 interface
+NavGuard ui-kit:427-436 type — Coarse role flags for routing (`AdminRoute` / `GlobalAdminRoute` semantics), a CASL `{ action, subject }` pair for per-page checks, a feature flag, a list meaning AND, or `{ any }` meaning OR.
+NavigationChecks ui-kit:437-447 interface
+NavigationEntry ui-kit:448-463 interface
+NavigationSources ui-kit:464-480 interface — Where the list's kit entries come from.
+notifyUnauthorized ui-kit:481-490 function — Invoke the 401 handler.
+PageHeader ui-kit:491-500 function — Page title row.
+PaginationControls ui-kit:501-510 function — "Showing X to Y of Z" + Previous/Next.
+passagesLabel ui-kit:511-518 function
+Provenance ui-kit:519-526 function
+ProvenanceLink ui-kit:527-536 function — One source on one line.
+ProvenanceProps ui-kit:537-551 interface
+ProvenanceQuote ui-kit:552-561 function — A cited passage, verbatim, in an inset well, with "Show in document" when it can be located.
+ProvenanceSource ui-kit:562-578 interface
+ProvenanceWork ui-kit:579-592 interface — How the work was done — the run, its steps — on one line.
+SearchInput ui-kit:593-602 function — Debounced search box with a clear button, for server-side search on index pages.
+SectionPanel ui-kit:603-612 function — The default content container.
+SectionPanelSkeleton ui-kit:613-622 function — Loading placeholder shaped like `SectionPanel`, so content does not jump on resolve.
+SettingInput ui-kit:623-632 function — Single-line input variant.
+SettingRow ui-kit:633-642 function — "Label + description on the left, control on the right" — the settings-page row.
+SettingToggle ui-kit:643-652 function — Toggle variant.
+setUnauthorizedHandler ui-kit:653-662 function — Register the global 401 handler.
+showToast ui-kit:663-672 function — Show a toast from anywhere, inside or outside React — optionally carrying an action.
+SideNav ui-kit:673-679 function
+SkeletonRows ui-kit-2:9-18 function — Placeholder lines on their own, for panels that stay mounted while loading.
+sourceFromCard ui-kit-2:19-28 function — A document card (chat stream, tool result, search) as a source.
+sourceFromCitation ui-kit-2:29-38 function — A citation an agent returned (`{ documentId, title }`) as a source.
+sourceFromFact ui-kit-2:39-48 function — The source of a knowledge fact.
+sourceTypeIcon ui-kit-2:49-58 function — The icon a document's type label earns; a plain page when the type is unknown.
+TabConfig ui-kit-2:59-72 interface
+timeAgo ui-kit-2:73-82 function — "3h ago" — for activity feeds and "last seen".
+Toast ui-kit-2:83-96 interface
+ToastAction ui-kit-2:97-106 type — What a toast carries.
+ToastContainer ui-kit-2:107-116 function — Bottom-right stack.
+ToastOptions ui-kit-2:117-129 interface — `showToast`'s third argument, when it is more than a duration.
+ToastType ui-kit-2:130-137 type
+UnitSectionProps ui-kit-2:138-151 interface — What a host page hands a section it renders in one of its slots (`UnitSections`).
+UnitSections ui-kit-2:152-161 function — The slot.
+UNLABELLED_NAV_GROUP ui-kit-2:162-171 const — The heading an unlabelled nav group gets in a list.
+UpdateBanner ui-kit-2:172-179 function
+URLTabs ui-kit-2:180-189 function — Tabs whose active state lives in `?tab=`, so deep links and back/forward work.
+useAgentContracts ui-kit-2:190-199 function — The app's agent contracts, composed over every unit's agent keys.
+useAppStale ui-kit-2:200-209 function — `isAppStale()`, re-rendering when it changes.
+useAuth ui-kit-2:210-217 function
+useCitationSources ui-kit-2:218-225 function
+useFeature ui-kit-2:226-235 function — Is a feature on for this session? Reads `session.features` — the array the server resolved — and NEVER the ability.
+useGroups ui-kit-2:236-243 function
+useGroupTypes ui-kit-2:244-251 function
+useMyGroups ui-kit-2:252-261 function — Every member may read their OWN groups — the profile list, and what the picker offers them.
+useNavigationEntries ui-kit-2:262-271 function — `navigationEntries` for the signed-in reader, over the app's assembly.
+usePermissions ui-kit-2:272-279 function
+useRoleContracts ui-kit-2:280-287 function
+useRoleLabel ui-kit-2:288-295 function
+useTenancyMode ui-kit-2:296-305 function — `'single'` hides OrgSwitcher, /select-tenant and org create/delete.
+useToastStore ui-kit-2:306-313 const
+useUiExtensions ui-kit-2:314-323 function — Every unit's entries under `key`, from the mounted assembly.
+useUiExtensionSources ui-kit-2:324-333 function — Which units contributed under `key`, from the mounted assembly.
+VisibilityModal ui-kit-2:334-341 function
+VisibilityModalProps ui-kit-2:342-358 interface
 RunCommitted ui-runs:9-16 function
 runOwesAnswer ui-runs:17-26 function — Whether the SERVER still owes this run an answer — **narrower than `isRunActive`, on purpose**.
 RunStatusBadge ui-runs:27-34 function
@@ -521,44 +521,44 @@ AgentOutput ui-wiring:40-51 interface
 AgentOutputProps ui-wiring:52-62 interface
 AnyUiDomain ui-wiring:63-72 type
 AnyUiPlugin ui-wiring:73-82 type
-ChatCardContext ui-wiring:83-95 interface — Where a chat card sits, for a card that acts (confirm a proposal).
-ChatCardProps ui-wiring:96-110 interface — What a unit's chat card is handed.
-ChatCards ui-wiring:111-120 type — A unit's chat cards (`UiPlugin.chatCards`), by card name.
-defineDomainUi ui-wiring:121-130 function — The UI half.
-DomainUiDefinition ui-wiring:131-144 interface — The UI half of a domain.
-featureGuard ui-wiring:145-154 const — `featureGuard(MY_FEATURE, { action: 'read', subject: 'Thing' })` → the flag AND the permission.
-isGuardList ui-wiring:155-164 const — `Array.isArray` widens a `readonly T[]` to `any[]` rather than narrowing the union, so this.
-NavBadgeSource ui-wiring:165-179 interface — A live count a unit or the app puts on a nav item of its own (`UiPlugin.navBadges`, `createKitUi({ navBadges })`), keyed by the `badgeKey` the item names.
-NavBadgeTone ui-wiring:180-189 type — How a count stands out.
-NavConfig ui-wiring:190-197 type
-NavDrillItem ui-wiring:198-223 interface — An area with a nav of its own.
-NavGroup ui-wiring:224-237 interface
-NavGroupAction ui-wiring:238-253 type — A group's action (`New project`).
-NavGuard ui-wiring:254-263 type — Coarse role flags for routing (`AdminRoute` / `GlobalAdminRoute` semantics), a CASL `{ action, subject }` pair for per-page checks, a feature flag, a list meaning AND, or `{ any }` meaning OR.
-NavItem ui-wiring:264-271 type
-NavLinkItem ui-wiring:272-297 interface — An item without children.
-NavNestedItem ui-wiring:298-323 interface — An item with a few sibling pages under it, rendered indented below it and expanded or collapsed in place by its chevron.
-NavRow ui-wiring:324-337 interface — One row a group's `rows` source produced.
-NavRowsDrill ui-wiring:338-349 interface — The panel each row of a source drills into (`NavRowsSource.drill`), as a template.
-NavRowsSource ui-wiring:350-369 type — Rows that come from data.
-PluginHeaderItem ui-wiring:370-386 type — One item in the app's top bar — a search box, a help button.
-PluginHeaderPlacement ui-wiring:387-396 type — Where in the top bar a plugin header item sits.
-PluginHomeCard ui-wiring:397-412 type — One card in Home's "what needs doing" section (`UiPlugin.homeCards`).
-PluginNavGroup ui-wiring:413-427 interface — A nav group, placed after a core item (`after`) or before a named core group (`before`, "Organisation" by default).
-PluginPages ui-wiring:428-444 interface — What a plugin's UI assembly attaches to its engine's UI half.
-PluginRoute ui-wiring:445-456 type — One page of a unit.
-PluginRouteTier ui-wiring:457-464 type
-PluginSettingsTab ui-wiring:465-479 interface — One unit settings tab.
-QuickLink ui-wiring:480-495 interface — A Home quick link (`UiPlugin.homeLinks`, and the app's own core links in `pages/home-links.ts`).
-TabConfig ui-wiring:496-509 interface
-UiDomain ui-wiring:510-523 interface
-UiPlugin ui-wiring:524-548 interface
-UiUnit ui-wiring:549-566 type — The UI twin of `ServerUnit` (`apps/web/src/units/ui.ts`; gated by `createKitUi`).
-UnitSection ui-wiring:567-582 interface — A section one unit puts on another's page (`UiPlugin.sections`), or on its own.
-UnitSectionProps ui-wiring:583-596 interface — What a host page hands a section it renders in one of its slots (`UnitSections`).
-useNavGuard ui-wiring:597-604 function
-UserMenuLink ui-wiring:605-619 interface — A link in the header's account menu (`UiPlugin.userMenu`, `createKitUi({ userMenu })`).
-withPages ui-wiring:620-628 function — The UI half of a plugin as installed.
+ChatCardContext ui-wiring:83-96 interface — Where a chat card sits, for a card that acts (confirm a proposal).
+ChatCardProps ui-wiring:97-111 interface — What a unit's chat card is handed.
+ChatCards ui-wiring:112-121 type — A unit's chat cards (`UiPlugin.chatCards`), by card name.
+defineDomainUi ui-wiring:122-131 function — The UI half.
+DomainUiDefinition ui-wiring:132-145 interface — The UI half of a domain.
+featureGuard ui-wiring:146-155 const — `featureGuard(MY_FEATURE, { action: 'read', subject: 'Thing' })` → the flag AND the permission.
+isGuardList ui-wiring:156-165 const — `Array.isArray` widens a `readonly T[]` to `any[]` rather than narrowing the union, so this.
+NavBadgeSource ui-wiring:166-180 interface — A live count a unit or the app puts on a nav item of its own (`UiPlugin.navBadges`, `createKitUi({ navBadges })`), keyed by the `badgeKey` the item names.
+NavBadgeTone ui-wiring:181-190 type — How a count stands out.
+NavConfig ui-wiring:191-198 type
+NavDrillItem ui-wiring:199-224 interface — An area with a nav of its own.
+NavGroup ui-wiring:225-238 interface
+NavGroupAction ui-wiring:239-254 type — A group's action (`New project`).
+NavGuard ui-wiring:255-264 type — Coarse role flags for routing (`AdminRoute` / `GlobalAdminRoute` semantics), a CASL `{ action, subject }` pair for per-page checks, a feature flag, a list meaning AND, or `{ any }` meaning OR.
+NavItem ui-wiring:265-272 type
+NavLinkItem ui-wiring:273-298 interface — An item without children.
+NavNestedItem ui-wiring:299-324 interface — An item with a few sibling pages under it, rendered indented below it and expanded or collapsed in place by its chevron.
+NavRow ui-wiring:325-338 interface — One row a group's `rows` source produced.
+NavRowsDrill ui-wiring:339-350 interface — The panel each row of a source drills into (`NavRowsSource.drill`), as a template.
+NavRowsSource ui-wiring:351-370 type — Rows that come from data.
+PluginHeaderItem ui-wiring:371-387 type — One item in the app's top bar — a search box, a help button.
+PluginHeaderPlacement ui-wiring:388-397 type — Where in the top bar a plugin header item sits.
+PluginHomeCard ui-wiring:398-413 type — One card in Home's "what needs doing" section (`UiPlugin.homeCards`).
+PluginNavGroup ui-wiring:414-428 interface — A nav group, placed after a core item (`after`) or before a named core group (`before`, "Organisation" by default).
+PluginPages ui-wiring:429-445 interface — What a plugin's UI assembly attaches to its engine's UI half.
+PluginRoute ui-wiring:446-457 type — One page of a unit.
+PluginRouteTier ui-wiring:458-465 type
+PluginSettingsTab ui-wiring:466-480 interface — One unit settings tab.
+QuickLink ui-wiring:481-496 interface — A Home quick link (`UiPlugin.homeLinks`, and the app's own core links in `pages/home-links.ts`).
+TabConfig ui-wiring:497-510 interface
+UiDomain ui-wiring:511-524 interface
+UiPlugin ui-wiring:525-549 interface
+UiUnit ui-wiring:550-567 type — The UI twin of `ServerUnit` (`apps/web/src/units/ui.ts`; gated by `createKitUi`).
+UnitSection ui-wiring:568-583 interface — A section one unit puts on another's page (`UiPlugin.sections`), or on its own.
+UnitSectionProps ui-wiring:584-597 interface — What a host page hands a section it renders in one of its slots (`UnitSections`).
+useNavGuard ui-wiring:598-605 function
+UserMenuLink ui-wiring:606-620 interface — A link in the header's account menu (`UiPlugin.userMenu`, `createKitUi({ userMenu })`).
+withPages ui-wiring:621-629 function — The UI half of a plugin as installed.
 AsyncExportName units:11-20 type — The names of `M`'s exports that are functions returning a promise.
 extensions units:21-30 function — Everything every unit contributed under one `extensions` key, in unit order.
 extensionSources units:31-40 function — Which units contributed under a key.

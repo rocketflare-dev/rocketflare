@@ -11,9 +11,13 @@
  *   only the person asked, in their own organisation, can read or answer it.
  * - R3 who it ran as: one `tool.called` row naming the person and the approval, and a trace naming
  *   who asked and who approved.
+ * - Once answered, the assistant goes on by itself (`POST …/approvals/:approvalId/continue`): a turn
+ *   that reads the outcome once, adds no user message, runs nothing again, and happens once (R1);
+ *   only the person asked can take it, and the card says what happened in the result's words (R2).
  */
 import {
   aiSpans,
+  aiUsage,
   auditEvents,
   autonomyLimits,
   chatToolApprovals,
@@ -57,10 +61,17 @@ interface Ran {
   input: unknown
   requester: string | null
 }
-const state: { client: FakeChatClient | null; withdrawn: boolean; ran: Ran[] } = {
+const state: {
+  client: FakeChatClient | null
+  withdrawn: boolean
+  ran: Ran[]
+  /** What the gated tools answer, when not `{ sent: true }`; `isError` makes them throw it. */
+  result: { text: string; isError?: boolean } | null
+} = {
   client: null,
   withdrawn: false,
   ran: [],
+  result: null,
 }
 
 const noteSchema = z.object({ note: z.string(), apiKey: z.string().optional() })
@@ -69,7 +80,8 @@ function fixtureTools(ctx: AgentToolContext): Tool[] {
   if (state.withdrawn) return []
   const run = (tool: string) => async (input: unknown) => {
     state.ran.push({ tool, input, requester: ctx.requester?.userId ?? null })
-    return JSON.stringify({ sent: true })
+    if (state.result?.isError) throw new Error(state.result.text)
+    return state.result?.text ?? JSON.stringify({ sent: true })
   }
   return [
     {
@@ -115,6 +127,7 @@ beforeEach(() => {
   state.client = null
   state.withdrawn = false
   state.ran = []
+  state.result = null
 })
 afterEach(() => {
   state.client = null
@@ -511,5 +524,177 @@ describe('R3 who it ran as is always captured', () => {
     expect(spans.find(s => s.kind === 'tool' && s.parentSpanId === root?.spanId)?.toolName).toBe(
       'approve_fixture_send'
     )
+  })
+})
+
+const goOn = (p: Person, env: TestEnv, id: string, approvalId: string) =>
+  request(`${url(id, approvalId)}/continue`, { method: 'POST', headers: p.headers }, { env })
+
+const rowsOf = (id: string) =>
+  db.select().from(messages).where(eq(messages.conversationId, id)).orderBy(messages.createdAt)
+
+const occurrences = (haystack: string, needle: string) => haystack.split(needle).length - 1
+
+describe('R1 once answered, the assistant goes on by itself', () => {
+  it('R1 approving streams a continuation turn that reads the result once, and no user message is added', async () => {
+    const p = await person()
+    const { env, id, approval } = await asked(p)
+    expect((await answer(p, env, id, approval.id)).status).toBe(200)
+    const before = await rowsOf(id)
+    const next = script([{ text: 'Done: your note was sent.' }])
+    const res = await goOn(p, env, id, approval.id)
+    expect(res.status).toBe(200)
+    const frames = await aguiFrames(res)
+    expect(frames[0]?.type).toBe('RUN_STARTED')
+    expect(frames.at(-1)?.type).toBe('RUN_FINISHED')
+    const sent = JSON.stringify(next.calls[0]?.messages)
+    expect(occurrences(sent, 'The person approved the call to approve_fixture_send')).toBe(1)
+    expect(occurrences(sent, '{\\"sent\\":true}')).toBe(1)
+    // The model's last message is the outcome, on the person's side: no new turn of theirs.
+    const last = next.calls[0]?.messages.at(-1)
+    expect(last?.role).toBe('user')
+    expect(JSON.stringify(last?.content)).toContain('The person approved the call')
+
+    const after = await rowsOf(id)
+    expect(after.filter(m => m.role === 'user')).toHaveLength(
+      before.filter(m => m.role === 'user').length
+    )
+    expect(after.slice(before.length).map(m => [m.role, m.content])).toEqual([
+      ['assistant', 'Done: your note was sent.'],
+    ])
+    // Metered as any reply is.
+    const usage = await db.select().from(aiUsage).where(eq(aiUsage.tenantId, p.tenantId))
+    expect(usage.filter(u => u.feature === 'chat').length).toBeGreaterThanOrEqual(2)
+
+    // The next answer still sees exactly one copy of the result.
+    const later = script([{ text: 'Anything else?' }])
+    await say(p, env, id, 'Great, thanks')
+    const third = JSON.stringify(later.calls[0]?.messages)
+    expect(occurrences(third, '{\\"sent\\":true}')).toBe(1)
+    expect(third).toContain('Done: your note was sent.')
+  })
+
+  it('R1 declining continues too, and the assistant is told they declined', async () => {
+    const p = await person()
+    const { env, id, approval } = await asked(p)
+    expect((await answer(p, env, id, approval.id, { status: 'cancelled' })).status).toBe(200)
+    const next = script([{ text: 'Understood, I did not send it.' }])
+    const res = await goOn(p, env, id, approval.id)
+    expect(res.status).toBe(200)
+    expect((await aguiFrames(res)).at(-1)?.type).toBe('RUN_FINISHED')
+    expect(JSON.stringify(next.calls[0]?.messages)).toContain(
+      'The person declined the call to approve_fixture_send'
+    )
+    expect(state.ran).toEqual([])
+  })
+
+  it('R1 a second continue is refused, and two at once are one turn', async () => {
+    const p = await person()
+    const { env, id, approval } = await asked(p)
+    await answer(p, env, id, approval.id)
+    script([{ text: 'Sent.' }])
+    await aguiFrames(await goOn(p, env, id, approval.id))
+    const again = await goOn(p, env, id, approval.id)
+    expect(again.status).toBe(409)
+    expect(await errorCode(again)).toMatchObject({
+      code: 'approval_not_continuable',
+      details: { reason: 'continued' },
+    })
+
+    const second = await asked(p)
+    await answer(p, second.env, second.id, second.approval.id)
+    script([{ text: 'Sent.' }, { text: 'Sent.' }])
+    const both = await Promise.all([
+      goOn(p, second.env, second.id, second.approval.id),
+      goOn(p, second.env, second.id, second.approval.id),
+    ])
+    expect(both.map(r => r.status).sort()).toEqual([200, 409])
+    await Promise.all(both.filter(r => r.status === 200).map(r => aguiFrames(r)))
+    const replies = (await rowsOf(second.id)).filter(m => m.content === 'Sent.')
+    expect(replies).toHaveLength(1)
+  })
+
+  it('R1 the tool is not called again: continuing runs nothing, and a model that calls it again is asked about anew', async () => {
+    const p = await person()
+    const { env, id, approval } = await asked(p)
+    await answer(p, env, id, approval.id)
+    expect(state.ran).toHaveLength(1)
+    script([
+      { toolUses: [{ id: 'call_2', name: 'approve_fixture_send', input: { note: 'hello' } }] },
+      { text: 'I asked again.' },
+    ])
+    const res = await goOn(p, env, id, approval.id)
+    expect(res.status).toBe(200)
+    await aguiFrames(res)
+    expect(state.ran).toHaveLength(1)
+    const asks = await db
+      .select()
+      .from(chatToolApprovals)
+      .where(eq(chatToolApprovals.conversationId, id))
+    expect(asks.map(a => [a.toolCallId, a.status]).sort()).toEqual([
+      ['call_1', 'resolved'],
+      ['call_2', 'pending'],
+    ])
+  })
+
+  it('R1 an ask not yet answered, or one the person wrote past, cannot be continued', async () => {
+    const p = await person()
+    const { env, id, approval } = await asked(p)
+    const early = await goOn(p, env, id, approval.id)
+    expect(early.status).toBe(409)
+    expect(await errorCode(early)).toMatchObject({ details: { reason: 'not_answered' } })
+
+    await answer(p, env, id, approval.id)
+    script([{ text: 'Sure.' }])
+    await say(p, env, id, 'Something else first')
+    const late = await goOn(p, env, id, approval.id)
+    expect(late.status).toBe(409)
+    expect(await errorCode(late)).toMatchObject({ details: { reason: 'moved_on' } })
+    expect(state.ran).toHaveLength(1)
+  })
+})
+
+describe('R2 a continuation is the asked person’s, and the card says what happened', () => {
+  it('R2 another person cannot continue someone else’s approval, in the organisation or out of it', async () => {
+    const p = await person()
+    const { env, id, approval } = await asked(p)
+    await answer(p, env, id, approval.id)
+    const sameOrg = await colleague(p)
+    const otherOrg = await person('owner')
+    for (const who of [sameOrg, otherOrg]) {
+      expect((await goOn(who, env, id, approval.id)).status).toBe(404)
+    }
+    const [row] = await db
+      .select()
+      .from(chatToolApprovals)
+      .where(eq(chatToolApprovals.id, approval.id))
+    expect(row?.continuedAt).toBeNull()
+    // Still the asker's to continue.
+    script([{ text: 'Sent.' }])
+    const res = await goOn(p, env, id, approval.id)
+    expect(res.status).toBe(200)
+    await aguiFrames(res)
+  })
+
+  it('R2 the card’s outcome line shows the result’s own summary, or what went wrong', async () => {
+    const p = await person()
+    state.result = { text: JSON.stringify({ id: 'n1', summary: 'Published q4-report' }) }
+    const ok = await asked(p)
+    const res = await answer(p, ok.env, ok.id, ok.approval.id)
+    expect(chatApprovalSchema.parse(await json(res))).toMatchObject({
+      status: 'resolved',
+      failed: false,
+      outcome: 'Published q4-report',
+    })
+    const read_ = chatApprovalSchema.parse(await json(await read(p, ok.env, ok.id, ok.approval.id)))
+    expect(read_.outcome).toBe('Published q4-report')
+
+    state.result = { text: 'The server said no', isError: true }
+    const bad = await asked(p)
+    const failed = chatApprovalSchema.parse(
+      await json(await answer(p, bad.env, bad.id, bad.approval.id))
+    )
+    expect(failed.failed).toBe(true)
+    expect(failed.outcome).toContain('The server said no')
   })
 })

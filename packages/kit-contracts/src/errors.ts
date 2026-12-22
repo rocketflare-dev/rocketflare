@@ -148,6 +148,12 @@ export const ERROR_CODES = {
    * `details.reason` says which. Nothing ran.
    */
   approvalUnavailable: 'approval_unavailable',
+  /**
+   * 409: the assistant cannot go on from this chat approval: it is not answered yet, it lapsed, it
+   * was already continued, or the person wrote again since. `details.reason` says which. Nothing
+   * is streamed and the call never runs again.
+   */
+  approvalNotContinuable: 'approval_not_continuable',
   /** 409: the run is not parked, so there is nothing to resume. */
   runNotAwaitingInput: 'run_not_awaiting_input',
   /**

@@ -196,7 +196,8 @@ tables rebuilt by cron. The kit owns `activity_events` only.
 `kit:ai`, `kit:chat` and `kit:knowledge` are separate units an app may leave out. One resolver picks every model: the
 prompt's, the organisation's, the platform key's, Workers AI, else 503. Chat streams AG-UI and calls tools, for at
 most six turns; a tool that asks first shows the person a card with Approve and Cancel and runs only on Approve,
-re-checked then (`chat_tool_approvals`). One tool list serves chat, agents and MCP, each tool declaring whether it can send data out; the
+re-checked then (`chat_tool_approvals`); once answered, the card says what happened and the assistant goes on by itself,
+once, with no message of the person's. One tool list serves chat, agents and MCP, each tool declaring whether it can send data out; the
 "Autonomy tier" of a set is computed (the unit inventory, Settings → Domains, lists it), and "The trifecta" (a tool
 that reads content beside one that can send it out) is refused everywhere. An agent run is a row, then a durable
 Workflow instance that can ask a person, decide, spawn children and be replayed. Budgets cap spend per run, agent,

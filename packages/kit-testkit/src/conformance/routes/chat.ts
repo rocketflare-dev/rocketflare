@@ -15,13 +15,14 @@
  *   `compactConversationRoute` 202 for a thread longer than the window; a member is refused both with their declared 403.
  * - C6 PROMISED: `deleteConversationRoute` answers 204.
  * - C7 PROMISED: every one of them refuses a request with no credentials.
- * - C8 PROMISED: `getChatApprovalRoute` and `answerChatApprovalRoute` answer an ask that is not the
- *   caller's (an unknown id, or one on another member's conversation) with their declared 404, and
- *   nothing runs.
+ * - C8 PROMISED: `getChatApprovalRoute`, `answerChatApprovalRoute` and `continueChatApprovalRoute`
+ *   answer an ask that is not the caller's (an unknown id, or one on another member's conversation)
+ *   with their declared 404, and nothing runs.
  */
 import {
   answerChatApprovalRoute,
   compactConversationRoute,
+  continueChatApprovalRoute,
   conversationStatsRoute,
   createConversationRoute,
   deleteConversationRoute,
@@ -153,7 +154,7 @@ export const describeChatRoutes = conformance(
       )
     })
 
-    it('C8 chat.approvals: an ask that is not the caller’s is 404, to read and to answer', async () => {
+    it('C8 chat.approvals: an ask that is not the caller’s is 404, to read, to answer and to continue', async () => {
       const { owner, member } = await org()
       for (const id of [await mine(), await create(member)]) {
         const params = { id, approvalId: NO_SUCH_ID }
@@ -167,6 +168,10 @@ export const describeChatRoutes = conformance(
             body: { status: 'resolved' },
           }),
           declared(answerChatApprovalRoute, 404)
+        )
+        await expectRefusal(
+          await callAs(host, continueChatApprovalRoute, owner, { params }),
+          declared(continueChatApprovalRoute, 404)
         )
       }
     })
@@ -189,6 +194,7 @@ export const describeChatRoutes = conformance(
       ...ask(),
       body: { status: 'cancelled' },
     }))
+    itRequiresSignIn(host, continueChatApprovalRoute, ask)
   },
   { unit: KIT_UNIT_IDS.chat }
 )
