@@ -1174,7 +1174,7 @@
     "kit-integrations": {
       "name": "@rocketflare/kit-integrations",
       "version": "1.14.0",
-      "digest": "7f7d008efb839b8e68bdf64ce810879b3aa20935cf2c0f576ee3305c64abeaf5",
+      "digest": "d4aa3a4cf54c1b7f33bc0c74fd8841bae476446e7e5a957f17d63b8fada50e77",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1186,7 +1186,7 @@
       },
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
-        "README.md": "314ec058ed92606bde703482016c35c65051ca6e17cb6e958d6dbe12187fe764",
+        "README.md": "107cf1a63979030cb91377ec031330196f3d950a42aa0353c29994f40b405617",
         "package.json": "f23e0da9dedba18a5ece5e870fbd48061219f53e9ef2fd048e8ae0ba07ad6141",
         "src/admin.ts": "ea27432e54a7198b4d1869591492dd3abadbf138f02a728df363a284fa948708",
         "src/callback.ts": "ef99eb28895467422e29f190aae850633b8ecf0c51a8dad35b731d1e15851a64",
