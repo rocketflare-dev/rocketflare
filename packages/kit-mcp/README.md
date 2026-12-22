@@ -23,14 +23,18 @@ Imports: `@rocketflare/kit-contracts`, `@rocketflare/kit-core`, `@rocketflare/ki
 
 ## How it works
 
-`mcp-router.ts` resolves the caller (`internal/caller.ts`), builds a fresh server with the tools that
-member may use (`internal/tools.ts`, `server.ts`) and answers one JSON-RPC call. The token came from this
+`mcp-router.ts` resolves the caller (`internal/caller.ts`), builds a fresh server with the tools, prompts
+and instructions that member's open units give (`internal/tools.ts`, `server.ts`) and answers one
+JSON-RPC call. The token came from this
 package's own authorisation server (`authorization.ts`, `oauth-router.ts`). Everything answers 404 unless
 the deployment's `FEATURES_ENABLED` names `mcp`, and 403 until the organisation turns it on.
 
 ## Where a new thing goes
 
 - **A tool:** not here. A feature reaches MCP as a tool, never as a route
+- **A prompt or an instruction line:** not here either: a unit's `mcpPrompts` and `mcpInstructions`.
+  `internal/tools.ts` picks the caller's and checks the names (`mcpPromptProblems`, refused at build by
+  `assertMcpPrompts`); `server.ts` registers them
 - **A rule about who may connect or call:** `resolveMcpMember` in `internal/caller.ts`, the one admission
   rule, also used at consent
 - **A limit or a change to how a call runs:** `runMcpToolCall` in `server.ts`, its key in `config.ts`
@@ -57,6 +61,10 @@ Each has a test. Never loosen one to make a change pass.
 - **A grant is bound to the URL it was made on**
 - **Tools are built from the member's own scope, abilities and flags**, with empty `requesterUrls`, then
   filtered by `exposedOverMcp`, the only exposure decision
+- **Prompts and instruction lines pass the tools' door**: only units open to the member give them, a
+  `guard` is asked of their abilities, and a prompt's text is the unit's alone. The `prompts` capability
+  is declared on every handshake, `listChanged: false`. The instructions are built on every message:
+  `initialize` builds no tool list
 - **One call per request**: a JSON-RPC batch is refused before the SDK sees it, or one request passes the
   limits once for many calls. `listChanged` stays false, so no request is held open
 - The limits run in order: connection, person, organisation. They answer as a tool error, never a 429. A

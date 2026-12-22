@@ -4,8 +4,10 @@
  * dev origin (:3000, the one `pnpm dev` port: Vite with the Worker inside it) is added, plus the
  * loopback twin of `APP_URL` and of the request's own loopback origin — so a custom dev port
  * (`DEV_PORT`, `packages/kit-tools/src/setup/dev-ports.mjs`) works with only `APP_URL` following it:
- * the Worker cannot read the shell's environment. A tunnel's origin arrives as `APP_URL`. Runs
- * BEFORE csrf so preflights are answered.
+ * the Worker cannot read the shell's environment. A tunnel's origin arrives as `APP_URL`. In
+ * development only, a request on an `http://<name>.localhost` host adds its own origin, so a second
+ * local host (a public site's) works while `APP_URL` stays `http://localhost:<port>`. Runs BEFORE
+ * csrf so preflights are answered.
  * `/mcp` bypasses it too: the MCP server allows any origin WITHOUT credentials, which this handler
  * (credentials on) must never answer for. WebSocket upgrades (`/ws`) bypass it: CORS does not govern the handshake (the route checks
  * membership), and the DO's 101 response has immutable headers that `cors()` would try to set.
@@ -37,7 +39,8 @@ function loopbackOrigins(value: string): string[] {
 /**
  * Allowed browser origins: APP_URL's origin; outside production also the default dev origins,
  * APP_URL's loopback twin and — given `requestUrl` — the request's own loopback origin (a browser
- * on the dev port, whatever it is).
+ * on the dev port, whatever it is); in development, the request's own `http://*.localhost` origin.
+ * Only the request URL's origin is ever added, never an incoming `Origin`.
  */
 export function allowedOrigins(cfg: CoreConfig, requestUrl?: string): Set<string> {
   const allowed = new Set<string>()
@@ -50,7 +53,24 @@ export function allowedOrigins(cfg: CoreConfig, requestUrl?: string): Set<string
   for (const o of DEV_ORIGINS) allowed.add(o)
   for (const o of loopbackOrigins(cfg.APP_URL)) allowed.add(o)
   if (requestUrl) for (const o of loopbackOrigins(requestUrl)) allowed.add(o)
+  if (cfg.APP_ENV === 'development' && requestUrl) {
+    const own = localhostSubdomainOrigin(requestUrl)
+    if (own) allowed.add(own)
+  }
   return allowed
+}
+
+/** `<label>.localhost` and deeper (RFC 6761): a browser resolves it to loopback, never through DNS. */
+const LOCALHOST_SUBDOMAIN = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+localhost$/
+
+/** `http://crm.localhost:3000/x` → `http://crm.localhost:3000`; any other URL → null. */
+function localhostSubdomainOrigin(value: string): string | null {
+  try {
+    const url = new URL(value)
+    return url.protocol === 'http:' && LOCALHOST_SUBDOMAIN.test(url.hostname) ? url.origin : null
+  } catch {
+    return null
+  }
 }
 
 const corsHandler = cors({

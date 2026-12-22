@@ -1046,6 +1046,8 @@ const CORE_ENTRIES = Object.freeze([
   // The platform: the interface the app builds, its host and the job sender over the contracts.
   'platform/host',
   'platform/types',
+  // The check every runtime's `Mailer` runs before it sends.
+  'email/outgoing',
   'jobs/validated-jobs',
   // Config: the builder, kit-core's slice and the registry the app's `env.ts` augments.
   'config/build',

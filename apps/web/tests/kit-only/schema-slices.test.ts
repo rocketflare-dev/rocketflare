@@ -80,17 +80,23 @@ interface Before {
 
 /**
  * Names the barrel gained after the split, on purpose: kit-agents' SQL supplements, which the
- * migrator reads from the composed schema, kit-core's email outbox (#389), and the type of a
- * `files` row's scope (a kit scope or a unit target's id).
+ * migrator reads from the composed schema, kit-core's email outbox (#389) and departures, and the
+ * type of a `files` row's scope (a kit scope or a unit target's id).
  */
 const ADDED_SINCE = new Set([
   'AGENTS_SQL_SUPPLEMENTS const',
   'AI_USAGE_AGENT_RUN_FK const',
+  'DEPARTURE_KINDS const',
+  'DepartureKind type',
   'emailOutbox const',
   'EmailOutboxRow type',
   'emailOutboxStatusEnum const',
   'NewEmailOutboxRow type',
+  'NewTenantDeparture type',
   'StoredFileScope type',
+  'TenantDeparture type',
+  'tenantDepartures const',
+  'tenantDeparturesRelations const',
 ])
 
 /**
@@ -100,8 +106,8 @@ const ADDED_SINCE = new Set([
  */
 const KIT_ADDED_SINCE = new Set(['agentRuns const', 'documents const', 'files const'])
 
-/** Tables the barrel gained after the split, by their export name: kit-core's email outbox. */
-const TABLES_ADDED_SINCE = new Set(['emailOutbox'])
+/** Tables the barrel gained after the split, by their export name: kit-core's outbox and departures. */
+const TABLES_ADDED_SINCE = new Set(['emailOutbox', 'tenantDepartures'])
 
 /** The record, less the example domains the kit's app no longer composes (`./added-plugins.ts`). */
 const before: Before = withoutMovedExamples(

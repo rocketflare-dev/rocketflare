@@ -16,7 +16,8 @@
  * 5. one message per request — a JSON-RPC batch is refused (-32600) in every protocol era, so
  *    every call passes the call limits one at a time;
  * 6. the caller's tools: `toolsFor('mcp')` built from THEIR access scope and CASL grant, then
- *    the organisation's exposure — once, outside the SDK's server factory;
+ *    the organisation's exposure — once, outside the SDK's server factory — and the prompts and
+ *    instruction lines of the units open to them (`mcpPromptsFor`, `mcpUnitInstructionsFor`);
  * 7. the SDK's handler, inside the tenant scope, with the response buffered so no tool runs
  *    after the scope's transaction has closed.
  *
@@ -42,9 +43,29 @@ import { cors } from 'hono/cors'
 import { createMiddleware } from 'hono/factory'
 import { type McpCaller, McpChallengeError, resolveMcpCaller } from './internal/caller'
 import { mcpResourceMetadataUrl, mcpResourceUrl, touchMcpGrant } from './internal/tokens'
-import { mcpToolsFor } from './internal/tools'
+import {
+  type McpPromptSourceUnit,
+  mcpPromptProblems,
+  mcpPromptsFor,
+  mcpToolsFor,
+  mcpUnitInstructionsFor,
+} from './internal/tools'
 
 export const mcpRouter = createRouter()
+
+/**
+ * Throw, naming every problem, when a unit's `mcpPrompts` break a rule (`mcpPromptProblems`): a
+ * name that is not an MCP name, one two units share, an argument named twice. The app's
+ * `createApp` calls it, so a clash stops the build rather than hiding one unit's prompt.
+ */
+export function assertMcpPrompts(units: readonly McpPromptSourceUnit[]): void {
+  const problems = mcpPromptProblems(units)
+  if (problems.length === 0) return
+  throw new Error(
+    `MCP prompts refused:\n  ${problems.join('\n  ')}\n` +
+      'A prompt name is unique across every unit and 1–64 of A–Z a–z 0–9 _ -.'
+  )
+}
 
 /**
  * Any origin may call it (a client in a browser tab is a client), with NO credentials — a cookie
@@ -124,17 +145,18 @@ async function peekMessage(req: Request): Promise<{ batch: boolean; method?: str
 }
 
 /**
- * The messages that never reach a tool: the handshake, its notifications, a ping and the 2026
- * era's discovery. Their answers name no tool (the tools capability is declared, never derived
- * from the list), so the member's tool list is not built for them. Anything else, an unparsed
- * body included, builds it as every message used to.
+ * The messages that never reach a tool: the handshake, its notifications, a ping, the 2026 era's
+ * discovery and the prompts. Their answers name no tool (the tools capability is declared, never
+ * derived from the list), so the member's tool list is not built for them. Anything else, an
+ * unparsed body included, builds it as every message used to.
  */
 const needsNoTools = (method: string | undefined) =>
   method !== undefined &&
   (method === 'initialize' ||
     method === 'ping' ||
     method === 'server/discover' ||
-    method.startsWith('notifications/'))
+    method.startsWith('notifications/') ||
+    method.startsWith('prompts/'))
 
 function batchRefused(): Response {
   return Response.json(
@@ -205,6 +227,14 @@ async function serve(c: AppContext, slug: string | undefined): Promise<Response>
           auth,
           settings: caller.settings,
         })
+    // Pure, from the caller already resolved: only a message that may read the list builds it.
+    const prompts =
+      message.method === undefined || message.method.startsWith('prompts/')
+        ? mcpPromptsFor({ units: unitsOf(c), auth })
+        : []
+    // On every message, not only with the tools: `initialize`, which carries the instructions,
+    // builds no tool list.
+    const unitInstructions = mcpUnitInstructionsFor({ units: unitsOf(c), auth })
 
     const [{ createMcpHandler }, { buildMcpServer }] = await Promise.all([
       import('@modelcontextprotocol/server'),
@@ -222,7 +252,9 @@ async function serve(c: AppContext, slug: string | undefined): Promise<Response>
             tracer,
             defer,
           },
-          tools
+          tools,
+          prompts,
+          unitInstructions
         ),
       {
         // `auto` answers one JSON body unless a handler emits a message before its result, which

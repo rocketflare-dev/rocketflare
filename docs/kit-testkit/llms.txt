@@ -33,7 +33,7 @@ LimitsInstance conformance/platform/limits:32-47 interface — A fresh limiter a
 describeMailer conformance/platform/mailer:11-18 const
 MailerImplementation conformance/platform/mailer:19-31 interface — What a runtime hands the mailer suite.
 MailerInstance conformance/platform/mailer:32-47 interface — A fresh mailer, and the probes its interface hides.
-SentMail conformance/platform/mailer:48-62 interface — One message as it reached the runtime, the sender as `{ name?, address }`.
+SentMail conformance/platform/mailer:48-65 interface — One message as it reached the runtime, the sender as `{ name?, address }`.
 describeRealtime conformance/platform/realtime:11-18 const
 RealtimeClient conformance/platform/realtime:19-32 interface — One admitted connection, as its client sees it.
 RealtimeImplementation conformance/platform/realtime:33-45 interface — What a runtime hands the realtime suite.
@@ -499,7 +499,7 @@ RecordedJob unit-2:103-113 interface
 RecordedSend unit-2:114-121 type
 RecordingConverter unit-2:122-134 class
 RecordingJobsQueue unit-2:135-146 class — A recording producer that validates against the app's job contracts (read at the first send), or the contracts given.
-RecordingMailer unit-2:147-161 class — A `Mailer` that keeps a copy of every message it accepted in `sent`, answering ids `mail_1`, `mail_2`…; with `failWith` set, `send` rejects with it and keeps nothing.
+RecordingMailer unit-2:147-161 class — A `Mailer` that keeps a copy of every message it accepted in `sent`, `bcc`, `replyTo` and `headers` included, answering ids `mail_1`, `mail_2`…; with `failWith` set, `send` rejects with it and keeps nothing.
 RecordingModelRuntime unit-2:162-174 class
 RecordingRealtimeHub unit-2:175-194 class
 RecordingRunEngine unit-2:195-224 class — A recording `RunEngine`.

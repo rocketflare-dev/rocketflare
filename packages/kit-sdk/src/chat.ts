@@ -57,8 +57,9 @@ import {
 } from '@rocketflare/kit-ai/models/internal/errors'
 import { resolveChat } from '@rocketflare/kit-ai/models/internal/resolve'
 import { traceChatClient } from '@rocketflare/kit-ai/models/internal/tracing'
-import type { StopReason } from '@rocketflare/kit-ai/models/types'
+import type { ChatClient, ChatDelta, StopReason } from '@rocketflare/kit-ai/models/types'
 import type { RegistryPromptKey } from '@rocketflare/kit-ai/prompts/internal/registry'
+import { assertChatBudget } from '@rocketflare/kit-ai/spend/internal/budgets'
 import { recordUsage } from '@rocketflare/kit-ai/spend/usage'
 import {
   runStreamingChat,
@@ -88,10 +89,20 @@ import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
 import { streamDatabase, withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
 import type { AppContext } from '@rocketflare/kit-core/http/types'
 import { withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
+import { DomainUnavailableError } from '@rocketflare/kit-core/org/internal/domain-switch'
 import { accessScopeOf } from '@rocketflare/kit-core/permissions/internal/access-sql'
 import { actorOfAuth } from '@rocketflare/kit-core/permissions/internal/actor'
 import { stream } from 'hono/streaming'
 import { type ToolCtx, toolCtx } from './ai'
+import type { Database } from './types'
+
+/** The kit's provider-neutral model client, and what its calls take and give: what `openChat` hands a loop. */
+export type {
+  ChatClient,
+  ChatDelta,
+  ChatParams,
+  ChatResult,
+} from '@rocketflare/kit-ai/models/types'
 
 /** One prior turn of the plugin's own conversation, oldest first. */
 export interface StreamChatTurn {
@@ -456,4 +467,173 @@ export async function streamChat(c: AppContext, options: StreamChatOptions): Pro
       await tracer.flush()
     }
   })
+}
+
+// ---- openChat: the model for a loop the kit does not run ------------------------------------------
+
+export interface OpenChatOptions {
+  /**
+   * The unit the spend belongs to: installed, and open to this person in this organisation (404
+   * `domain_unavailable` when it is turned off here or restricted to groups they are not in).
+   */
+  unitId: string
+}
+
+/** What `OpenedChat.run` hands the loop, for as long as `run`'s callback runs. */
+export interface OpenedChatSession {
+  /**
+   * The chat model, metered: before each call after the first, the chat and unit caps are judged
+   * again (a spent cap throws the 429 `BudgetExceededError`, `ai_budget_exceeded`), and each call
+   * records its own usage, awaited, as it completes. Traced like `streamChat`'s calls.
+   */
+  client: ChatClient
+  /** A database client for the run's life (the request's closes once the Response returns). */
+  db: Database
+}
+
+/** The workspace's chat model, opened for one unit under the chat budget. */
+export interface OpenedChat {
+  provider: string
+  model: string
+  /** The per-call `max_tokens` ceiling (`AGENT_MAX_OUTPUT_TOKENS`). */
+  maxOutputTokens: number
+  /**
+   * Run the loop. The client and database exist only inside `fn`; when it settles, the database
+   * closes and the trace flushes. Call it inside the stream body, so the loop outlives the request.
+   */
+  run<T>(fn: (session: OpenedChatSession) => Promise<T>): Promise<T>
+}
+
+/**
+ * Wrap a client so every call is judged against the caps before it starts (except the first, which
+ * `openChat` judged before any stream) and records its usage, awaited, when its result arrives. A
+ * stream the caller abandons after its usage arrived still records it.
+ */
+function meteredClient(
+  client: ChatClient,
+  judge: () => Promise<void>,
+  record: (usage: TokenUsage) => Promise<void>
+): ChatClient {
+  let calls = 0
+  const before = async () => {
+    if (calls++ > 0) await judge()
+  }
+  return {
+    provider: client.provider,
+    ...(client.countTokens && { countTokens: client.countTokens.bind(client) }),
+    async complete(params) {
+      await before()
+      const result = await client.complete(params)
+      await record(result.usage)
+      return result
+    },
+    async *stream(params) {
+      await before()
+      let pending: TokenUsage | null = null
+      let recorded = false
+      try {
+        for await (const delta of client.stream(params) as AsyncIterable<ChatDelta>) {
+          if (delta.type === 'usage') pending = delta.usage
+          if (delta.type === 'end') {
+            recorded = true
+            await record(delta.result.usage)
+          }
+          yield delta
+        }
+      } finally {
+        if (!recorded && pending) await record(pending)
+      }
+    },
+  }
+}
+
+/**
+ * The workspace's chat model for a unit route that runs its OWN model loop: a third-party agent
+ * that takes a provider and drives the turns itself. Prefer `streamChat` whenever the kit's loop
+ * fits; this is for a loop the unit cannot replace.
+ *
+ * Before any stream opens, so each is the kit's JSON envelope: the unit must be open to the caller
+ * (404 `domain_unavailable`), the chat caps (`CHAT_TENANT_DAILY_COST_USD`, `CHAT_USER_DAILY_COST_USD`)
+ * and the unit's own daily cap must have room (429 `ai_budget_exceeded`), and a model must resolve
+ * (503 `ai_not_configured`). The spend is the kit chat's (`feature: 'chat'`), labelled with the
+ * unit's `domain`, so both the chat caps and the unit's cap count it. The kit records it, per call:
+ * the unit never handles usage.
+ *
+ * ```ts
+ * router.post('/agent', async c => {
+ *   const chat = await openChat(c, { unitId: 'my-plugin' })
+ *   return new Response(new ReadableStream({
+ *     start: controller => chat.run(async ({ client, db }) => { ...the loop... })
+ *       .finally(() => controller.close()),
+ *   }))
+ * })
+ * ```
+ */
+export async function openChat(c: AppContext, options: OpenChatOptions): Promise<OpenedChat> {
+  const { db, cfg, tenantId, user, auth, tracer } = withAuthAndDb(c)
+  const { units } = hostOf(c)
+  const { unitId } = options
+  if (!units.some(u => u.id === unitId)) {
+    throw new Error(`openChat: '${unitId}' is not an installed unit`)
+  }
+  if (!auth.domains.includes(unitId)) throw new DomainUnavailableError(unitId)
+  // Function-scope, for the cycle the file header names: the budgets read the units.
+  const { assertDomainSpend } = await import('@rocketflare/kit-agents/budgets/budgets')
+  const judge = (on: typeof db) =>
+    inOrder([
+      assertChatBudget(on, cfg, tenantId, user.id),
+      assertDomainSpend(on, units, tenantId, unitId),
+    ]).then(() => undefined)
+  // The caps, then the resolve, judged in that order: the 429 before the 503.
+  const [, resolved] = await inOrder([
+    judge(db),
+    resolveChat(db, cfg, platformOf(c), tenantId, {
+      // The unit's own daily cap counts priced rows only: an unpriced model it pays for is refused.
+      costCapped: declaresDailyCap(units, unitId),
+    }),
+  ])
+
+  return {
+    provider: resolved.provider,
+    model: resolved.model,
+    maxOutputTokens: resolved.maxOutputTokens,
+    async run(fn) {
+      const handle = streamDatabase(c)
+      const sdb = handle.db
+      try {
+        return await withAgentTrace(
+          `${unitId}:chat`,
+          {
+            tracer,
+            tenantId,
+            userId: user.id,
+            tags: [unitId, 'chat'],
+            metadata: { model: resolved.model },
+          },
+          trace =>
+            fn({
+              db: sdb,
+              client: meteredClient(
+                traceChatClient(resolved.client, trace, { provider: resolved.provider }, tracer),
+                () => judge(sdb),
+                async usage => {
+                  await recordUsage(sdb, {
+                    tenantId,
+                    userId: user.id,
+                    feature: 'chat',
+                    domain: unitId,
+                    provider: resolved.provider,
+                    model: resolved.model,
+                    usage,
+                  })
+                }
+              ),
+            })
+        )
+      } finally {
+        await handle.close()
+        await tracer.flush()
+      }
+    },
+  }
 }

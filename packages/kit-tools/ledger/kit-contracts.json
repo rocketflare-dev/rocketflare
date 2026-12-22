@@ -584,6 +584,7 @@
     "kit-contracts/./mcp#McpCallOutcome": { "kind": "type", "tier": "public", "hash": "13724ae9e877", "refs": [] },
     "kit-contracts/./mcp#McpConnectPolicy": { "kind": "type", "tier": "public", "hash": "c52f1dbd5af9", "refs": [] },
     "kit-contracts/./mcp#McpExposure": { "kind": "type", "tier": "public", "hash": "ceedbbd93746", "refs": [] },
+    "kit-contracts/./mcp#McpPromptDef": { "kind": "interface", "tier": "public", "hash": "913cd809eeb8", "refs": ["Actions","Subjects"] },
     "kit-contracts/./mcp#McpScope": { "kind": "type", "tier": "public", "hash": "8bacb739e698", "refs": ["mcpScopeSchema"] },
     "kit-contracts/./mcp#McpSettings": { "kind": "type", "tier": "public", "hash": "e963799b7f58", "refs": ["mcpSettingsSchema"] },
     "kit-contracts/./mcp#McpSettingsResponse": { "kind": "type", "tier": "public", "hash": "e024ea2d7d46", "refs": ["mcpSettingsResponseSchema"] },

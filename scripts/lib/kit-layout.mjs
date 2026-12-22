@@ -471,6 +471,12 @@ export const LAYOUT = Object.freeze({
         "the email outbox (#389): an email is a row and `email.send` carries its id, kit-internal: kit-sdk's `email` publishes `queueEmail` over it",
       'email/tables/email-outbox.ts':
         'the `email_outbox` table (#389), kit-internal: the queued email whose content is cleared once it is sent',
+      'org/tables/tenant-departures.ts':
+        "the `tenant_departures` table, public through the schema slice: a person's membership of an organisation ended (removed, left, the IdP took it), read by sign-in",
+      'org/departures.ts':
+        'writing and reading `tenant_departures`, private: every path that ends a membership writes it, and admission reads it',
+      'email/outgoing.ts':
+        "the check every `Mailer` runs before it sends (`checkOutgoingEmail`), public: a runtime's mailer, an app's own platform's included, and the test kit's recording mailer call it",
     },
     crossed: {
       'files/files.ts': 'kit-ai',

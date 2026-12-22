@@ -35,6 +35,7 @@ import {
 } from '../realtime/internal/realtime'
 import { runAfterMembershipEndedHooks, runMembershipEndedHooks } from '../units/unit-hooks'
 import type { AfterCommitContext, CoreUnit, MembershipEnded } from '../units/units'
+import { recordDeparture } from './departures'
 import { groupsForMembers } from './internal/groups'
 import { tenantUsers } from './internal/tables/tenant-users'
 import { assertMayOwnAnother } from './internal/tenant-creation'
@@ -314,6 +315,12 @@ export async function removeMember(
     await tx
       .delete(tenantUsers)
       .where(and(eq(tenantUsers.tenantId, input.tenantId), eq(tenantUsers.userId, targetUserId)))
+    // The organisation's record that they are out: sign-in does not let them back in by itself.
+    await recordDeparture(tx, {
+      tenantId: input.tenantId,
+      userId: targetUserId,
+      how: input.actor.user.id === targetUserId ? 'left' : 'removed',
+    })
     await tx
       .delete(tenantUserSettings)
       .where(

@@ -4,13 +4,70 @@
 
 `streamChat` — a scoped, streamed chat turn for a plugin route, in AG-UI.
 
-**Functions:** [`customEventNameIssue`](#customeventnameissue) · [`streamChat`](#streamchat) · [`usageFeatureIssue`](#usagefeatureissue)
+**Functions:** [`customEventNameIssue`](#customeventnameissue) · [`openChat`](#openchat) · [`streamChat`](#streamchat) · [`usageFeatureIssue`](#usagefeatureissue)
 
 **Classes:** [`InvalidCustomEventError`](#invalidcustomeventerror)
 
-**Interfaces:** [`StreamChatOptions`](#streamchatoptions) · [`StreamChatResult`](#streamchatresult) · [`StreamChatToolCtx`](#streamchattoolctx) · [`StreamChatTurn`](#streamchatturn)
+**Interfaces:** [`ChatClient`](#chatclient) · [`ChatParams`](#chatparams) · [`ChatResult`](#chatresult) · [`OpenChatOptions`](#openchatoptions) · [`OpenedChat`](#openedchat) · [`OpenedChatSession`](#openedchatsession) · [`StreamChatOptions`](#streamchatoptions) · [`StreamChatResult`](#streamchatresult) · [`StreamChatToolCtx`](#streamchattoolctx) · [`StreamChatTurn`](#streamchatturn)
 
-**Types:** [`StreamChatEmit`](#streamchatemit)
+**Types:** [`ChatDelta`](#chatdelta) · [`StreamChatEmit`](#streamchatemit)
+
+## ChatClient
+
+interface. Declared in `packages/kit-ai/src/models/types.ts`.
+
+```ts
+interface ChatClient
+```
+
+- `readonly provider: AiProvider`
+- `stream(params: ChatParams): AsyncIterable<ChatDelta>`
+- `complete(params: ChatParams): Promise<ChatResult>`
+- `countTokens?(params: Pick<ChatParams, 'model' | 'system' | 'messages' | 'tools'>): Promise<number>` — Anthropic only today; absent means "estimate yourself".
+
+## ChatDelta
+
+type. Declared in `packages/kit-ai/src/models/types.ts`.
+
+What `stream()` yields.
+
+```ts
+type ChatDelta = | { type: 'text'; text: string } | { type: 'tool_use'; id: string; name: string; input: unknown } | { type: 'usage'; usage: TokenUsage } | { type: 'end'; result: ChatResult }
+```
+
+## ChatParams
+
+interface. Declared in `packages/kit-ai/src/models/types.ts`.
+
+```ts
+interface ChatParams
+```
+
+- `model: string`
+- `system?: SystemPrompt`
+- `messages: ChatMessage[]`
+- `maxTokens: number`
+- `tools?: ToolDefinition[]`
+- `toolChoice?: ToolChoice`
+- `temperature?: number`
+- `reasoning?: 'off' | ReasoningLevel` — How hard the model reasons for this call, over the config's setting (`ModelCallOptions`).
+- `privacy?: ModelPrivacy` — `strict`.
+- `requireConfigured?: boolean` — Refuse the call unless the client was resolved from a model the organisation configured — a client `resolveChat` built enforces it; a client built by hand has no source, and ignores it.
+- `signal?: AbortSignal`
+- `cache?: boolean` — Anthropic prompt caching breakpoints on system + last two messages (default true).
+
+## ChatResult
+
+interface. Declared in `packages/kit-ai/src/models/types.ts`.
+
+```ts
+interface ChatResult
+```
+
+- `content: ContentBlock[]`
+- `stopReason: StopReason`
+- `usage: TokenUsage`
+- `model: string`
 
 ## customEventNameIssue
 
@@ -34,6 +91,54 @@ class InvalidCustomEventError extends Error
 
 - `readonly code`
 - `constructor(message: string)`
+
+## openChat
+
+function.
+
+The workspace's chat model for a unit route that runs its OWN model loop.
+
+```ts
+async function openChat(c: AppContext, options: OpenChatOptions): Promise<OpenedChat>
+```
+
+## OpenChatOptions
+
+interface.
+
+```ts
+interface OpenChatOptions
+```
+
+- `unitId: string` — The unit the spend belongs to.
+
+## OpenedChat
+
+interface.
+
+The workspace's chat model, opened for one unit under the chat budget.
+
+```ts
+interface OpenedChat
+```
+
+- `provider: string`
+- `model: string`
+- `maxOutputTokens: number` — The per-call `max_tokens` ceiling (`AGENT_MAX_OUTPUT_TOKENS`).
+- `run<T>(fn: (session: OpenedChatSession) => Promise<T>): Promise<T>` — Run the loop.
+
+## OpenedChatSession
+
+interface.
+
+What `OpenedChat.run` hands the loop, for as long as `run`'s callback runs.
+
+```ts
+interface OpenedChatSession
+```
+
+- `client: ChatClient` — The chat model, metered.
+- `db: Database` — A database client for the run's life (the request's closes once the Response returns).
 
 ## streamChat
 

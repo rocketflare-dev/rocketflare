@@ -6,6 +6,7 @@
  * answered is recorded: `rejected` (the reason, or null) and `forwarded` (each `forward`).
  * `RecordingMailer`: a neutral outbound `Mailer`, for a test of anything handed `platform.mailer`.
  */
+import { checkOutgoingEmail } from '../../email/outgoing'
 import type { InboundEmail, Mailer, OutgoingEmail } from '../../platform/types'
 
 /** An inbound message as a test describes it. */
@@ -61,8 +62,9 @@ export class MemoryInboundEmail implements InboundEmail {
 }
 
 /**
- * A `Mailer` that keeps a copy of every message it accepted in `sent`, answering ids `mail_1`,
- * `mail_2`…; with `failWith` set, `send` rejects with it and keeps nothing.
+ * A `Mailer` that keeps a copy of every message it accepted in `sent`, `bcc`, `replyTo` and
+ * `headers` included, answering ids `mail_1`, `mail_2`…; with `failWith` set, `send` rejects with
+ * it and keeps nothing. It refuses what every mailer refuses (`checkOutgoingEmail`).
  */
 export class RecordingMailer implements Mailer {
   readonly provider = 'memory'
@@ -70,6 +72,7 @@ export class RecordingMailer implements Mailer {
   failWith: Error | undefined
 
   async send(message: OutgoingEmail): Promise<{ id?: string }> {
+    checkOutgoingEmail(message)
     if (this.failWith) throw this.failWith
     this.sent.push(structuredClone(message))
     return { id: `mail_${this.sent.length}` }

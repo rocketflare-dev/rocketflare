@@ -147,6 +147,8 @@ the email at `/login`, copy the magic link from the `pnpm dev` output, open it a
 **Port taken.** Set `DEV_PORT` in `apps/web/.dev.vars` or the shell, and change `APP_URL` in `.dev.vars` to the same
 port: sign-in links, OAuth redirects and the CSRF check are built from it. Use your port for 3000 everywhere below.
 `DEV_ALLOWED_HOSTS=a.example,b.example` makes the server answer for extra hostnames, such as a sandbox preview URL.
+A second local host, such as a public site's, is `http://<name>.localhost:3000`: browsers resolve it to this machine,
+and in development the origin check accepts it while `APP_URL` stays `http://localhost:3000`.
 
 **This machine only.** In development, `POST /auth/dev-login` signs in any email address with no password, so the
 server listens on `127.0.0.1`. `DEV_HOST=true` opens it to your network, for a phone or a sandbox preview.
@@ -381,6 +383,8 @@ first join; everyone else joins as `member` (`.claude/skills/rf-how-do-i/roles.m
 
 - It decides the first join only: change someone who is already a member in Settings → People
 - It admits nobody by itself: `SIGNUP_MODE` and `ALLOWED_EMAIL_DOMAINS` still apply
+- With `SIGNUP_MODE=open`, an account with no membership (made before the tenant existed, or while sign-up was
+  closed) joins at its next sign-in. A person who left or was removed does not: invite them back
 - The app refuses to start with it under `multi`, or for an address outside `ALLOWED_EMAIL_DOMAINS`
 
 Set it in `[vars]`, or as a secret to keep the addresses out of git.

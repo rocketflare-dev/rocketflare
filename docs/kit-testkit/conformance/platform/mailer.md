@@ -60,3 +60,6 @@ interface SentMail
 - `subject: string`
 - `html: string`
 - `text: string`
+- `bcc?: string`
+- `replyTo?: string`
+- `headers?: Record<string, string>`

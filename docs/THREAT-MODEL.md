@@ -53,7 +53,8 @@ counts as deployed.
 Every role boundary is a security boundary: the app's matrix (`kit.roles` in `apps/web/src/kit.ts`,
 `.claude/skills/rf-how-do-i/roles.md`) and the rules that read it (`packages/kit-core/src/permissions/`). `TENANCY_MODE`,
 `SIGNUP_MODE`, `OIDC_MANAGED_TENANCY` and `AUTH_OIDC_ONLY` each change who may be admitted, and each
-is a promise to check in every path that admits someone.
+is a promise to check in every path that admits someone. A removal or a departure is one too: every path that ends a
+membership records it (`tenant_departures`), and sign-in's single-tenant join never undoes it.
 
 ## Trust boundaries and untrusted input
 

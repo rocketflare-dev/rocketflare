@@ -9,8 +9,9 @@ This document is the kit's, and `kit:upgrade` replaces it. An app records its ow
 ## 1. Tenancy
 
 Every row of domain data belongs to a tenant, and the schema is the same for one tenant or many. `TENANCY_MODE` is
-`multi` (a person joins many organisations) or `single` (multi-only routes answer 404 `tenancy_mode_single`; moving to
-`multi` needs no migration); `SIGNUP_MODE` is `invite_only`, `approval` or `open`. Roles are `owner | admin | member`,
+`multi` (a person joins many organisations) or `single` (moving to `multi` needs no migration); `SIGNUP_MODE` is
+`invite_only`, `approval` or `open`. Under `single` and `open`, an account with no membership joins at sign-in unless
+it left or was removed (`tenant_departures`). Roles are `owner | admin | member`,
 `support` for a visiting global admin, and any the app declares; a role may be confined to named API prefixes. Groups
 restrict reads of documents and other restrictable rows, and grant `member` or `admin` inside one unit. An admin opens
 a unit to chosen groups or turns it off for the organisation (Settings → Domains). `/admin` is the only cross-tenant
@@ -158,7 +159,8 @@ upload target, never a route body. Only allowlisted types render inline.
 **Known gaps:** no quotas and no listing endpoint; a replaced avatar leaves the old object; a direct upload is one
 `PUT`, with no resume; a document is deduplicated only after its bytes are stored; a plugin that deletes a confirmed
 object within its URL's 10 minutes cleans up a second write itself; `pnpm provision` does not onboard a Cloudflare
-sending domain; an email whose enqueue fails after the commit is never sent.
+sending domain; an email whose enqueue fails after the commit is never sent; `bcc`, `replyTo` and extra headers
+(`List-Unsubscribe`) go only through `platform.mailer.send`, never the outbox or Resend.
 
 ## 7. UI shell
 
@@ -356,7 +358,7 @@ deleting a removed example's (its recipe's `remove.flags`), `pnpm plugin remove`
 A plugin is a reusable capability that works across domains and across apps; the app's own concepts are a domain
 (§20). It is a git repository copied in: its engine a workspace package (`packages/plugin-<id>/`), its scaffold
 written into the app, six barrels wiring it. It fills slots: routes, public and outside mounts, public sites, tools,
-upload targets, events, agents, sign-in, inbound email, hooks, cron, pages, nav, cards and settings tabs.
+MCP prompts, upload targets, events, agents, sign-in, inbound email, hooks, cron, pages, nav, cards and settings tabs.
 
 **Read**
 - Installing, upgrading, removing, checking, authoring, "The shape before the split": `/rf-plugin`
@@ -381,7 +383,8 @@ upload targets, events, agents, sign-in, inbound email, hooks, cron, pages, nav,
   order between events; no log page, and no replay after `EVENTS_RETENTION_DAYS`
 - **Public surfaces**: the rate limit is approximate and keyed on the IP; under `TENANCY_MODE=multi` a public site
   finds its owner by slug, which can be renamed and reused
-- **`streamChat`** stores no turn, takes no feedback, and has no daily cap but the unit's
+- **`streamChat`** stores no turn, takes no feedback, and has no daily cap but the unit's; `openChat` (a unit's own
+  model loop) stops at a cap only before its next call
 - **UI**: `sections` and `chatCards` have no `load` form, so one slow chunk holds its neighbours; header items get no
   overflow menu; a badge cannot sum several queries
 
@@ -410,7 +413,8 @@ checkout.
 An AI client connects at `/mcp` (or `/mcp/t/<slug>` for one organisation) with an OAuth access token and acts as one
 person in one organisation, with that person's permissions and nothing more. Two switches: `mcp` in
 `FEATURES_ENABLED`, then each organisation's admin at Settings → MCP, off by default. Tools are the list chat uses,
-filtered by the person's access and the organisation's exposure (`read_only` by default, `all` or `selected`).
+filtered by the person's access and the organisation's exposure (`read_only` by default, `all` or `selected`). A unit
+open to the person adds its prompts (slash commands, `mcpPrompts`) and a line to the instructions (`mcpInstructions`).
 
 **Read:** turning it on, connecting a client, proving a tool, `/rf-mcp` and `SETUP.md` 2.10; a safe tool,
 `.claude/rules/kit/tools.md`; the server's invariants, `packages/kit-mcp/README.md`.
@@ -422,7 +426,7 @@ filtered by the person's access and the organisation's exposure (`read_only` by 
 - A call refused before the handler (bad arguments, an unknown tool) is not logged
 - ChatGPT cannot connect to a local dev server
 - A public host name pointing at a private address is stopped by the platform, not the document fetch
-- No resources, prompts, approval tools or agents
+- No resources, approval tools or agents
 
 ## 20. App domains
 

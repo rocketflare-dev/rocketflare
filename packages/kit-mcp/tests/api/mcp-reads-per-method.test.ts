@@ -3,7 +3,7 @@
  *
  * - every message resolves its caller, the handshake and a ping included;
  * - only `tools/list` and `tools/call` build the member's tool list: `initialize`, its
- *   notification and `ping` call no unit's tool builder and read no autonomy limit;
+ *   notification, `ping` and `prompts/list` call no unit's tool builder and read no autonomy limit;
  * - a `tools/list` reads the organisation's unit limits with the member (one wave: the member's row,
  *   their access and the limits), so building a list that holds a write tool reads nothing more.
  */
@@ -125,7 +125,7 @@ async function post(token: string, body: unknown) {
 }
 
 describe('/mcp reads per message', () => {
-  it('the handshake and a ping resolve the caller and build no tool list', async () => {
+  it('the handshake, a ping and the prompts resolve the caller and build no tool list', async () => {
     const token = await connected()
     const messages = [
       {
@@ -140,6 +140,7 @@ describe('/mcp reads per message', () => {
       },
       { jsonrpc: '2.0', method: 'notifications/initialized' },
       { jsonrpc: '2.0', id: 2, method: 'ping' },
+      { jsonrpc: '2.0', id: 4, method: 'prompts/list', params: {} },
     ]
     for (const message of messages) {
       const { res, statements } = await post(token, message)

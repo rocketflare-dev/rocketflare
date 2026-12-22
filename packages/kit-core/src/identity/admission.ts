@@ -4,7 +4,9 @@
  * user row — or a refusal. `emailDomainAllowed` is the deployment's domain fence
  * (`ALLOWED_EMAIL_DOMAINS`), which `admitUser` applies first and the paths that skip it for a
  * linked identity apply themselves. `onNoTenant` is the one hook that decides what a member-less user
- * gets: the single tenant, a personal workspace, or nothing (→ /pending or /select-tenant).
+ * gets: the single tenant, a personal workspace, or nothing (→ /pending or /select-tenant). A
+ * returning account with no membership reaches it as a new account would (`joinsOnReturn`), unless
+ * it was removed from the tenant or left it.
  * `buildSessionResponse` is `/auth/session`'s body, also returned by select-tenant and accept.
  */
 
@@ -17,6 +19,7 @@ import type { CoreConfig } from '../config'
 import type { KitDatabase } from '../db/client'
 import type { AuthContext } from '../http/types'
 import type { Logger } from '../observability/logger'
+import { hadMembershipHistory, hasDeparted } from '../org/departures'
 import { createTenantForUser, getSingleTenant } from '../org/internal/tenant-creation'
 import { issuerMayIssue } from '../org/invitations'
 import { tenantCreationRefusal } from '../org/tenants'
@@ -129,6 +132,34 @@ export async function membershipCount(db: KitDatabase, userId: string): Promise<
   return Number(row?.count ?? 0)
 }
 
+/**
+ * Whether an EXISTING account with no membership joins THE tenant on this sign-in, as a new account
+ * would under `TENANCY_MODE=single` with `SIGNUP_MODE=open`. It covers an account made while it
+ * could not join (before the tenant existed, or while sign-up was closed), which would otherwise
+ * wait on /pending for good. The new-account path's other gates hold too: the domain fence ran
+ * first, an issuer-admitted person's tenants come from the claims, and an invitee joins by
+ * accepting. The tenant must exist (only a bootstrap admin creates it), and the person must never
+ * have been removed from it or left it (`tenant_departures`, and for the time before those were
+ * recorded, any `TenantMember` activity about them).
+ */
+async function joinsOnReturn(
+  db: KitDatabase,
+  cfg: CoreConfig,
+  user: User,
+  input: AdmitInput,
+  host: HostSlice<'features'>
+): Promise<boolean> {
+  if (cfg.TENANCY_MODE !== 'single' || cfg.SIGNUP_MODE !== 'open') return false
+  if (input.admittedBy === 'idp') return false
+  if ((await membershipCount(db, user.id)) > 0) return false
+  const single = await getSingleTenant(db)
+  if (!single) return false
+  if (await hasDeparted(db, single.id, user.id)) return false
+  // People who left before departures were recorded: the tenant's old activity history.
+  if (await hadMembershipHistory(db, single.id, user.id)) return false
+  return !(await hasPendingInvitation(db, roleMatrixOf(host.units), user.email))
+}
+
 async function createUser(
   db: KitDatabase,
   input: AdmitInput,
@@ -189,6 +220,8 @@ export async function admitUser(
       user = updated ?? existing
     }
     if (bootstrap && (await membershipCount(db, user.id)) === 0) {
+      await onNoTenant(db, cfg, user, logger, host, { proof: input.proof })
+    } else if (await joinsOnReturn(db, cfg, user, input, host)) {
       await onNoTenant(db, cfg, user, logger, host, { proof: input.proof })
     }
     return { ok: true, user, created: false }
