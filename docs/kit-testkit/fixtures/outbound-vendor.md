@@ -12,10 +12,10 @@ A fixture integration with one outbound webhook, for a test of the whole path an
 
 const.
 
-The kit event the webhook follows.
+A plain literal, never the registry's type, so its ledger row is the same in every app.
 
 ```ts
-const OUTBOUND_VENDOR_EVENT = KIT_RUN_SETTLED_EVENT
+const OUTBOUND_VENDOR_EVENT: 'kit.agent-run.settled'
 ```
 
 ## OUTBOUND_VENDOR_ID

@@ -23,6 +23,8 @@ regexes = [
   '''_test_0123456789abcdefghijklmnopqrstuvwxyz''',
   '''acme_0123456789''',
   '''integrations-test-key-integrations-test-key-0123''',
+  '''whsec_b3V0Ym91bmQtdmVuZG9yLXRlc3Qtc2VjcmV0LTAxMjM0NTY3''',
+  '''whsec_dGVzdC1zaWduaW5nLXNlY3JldC0wMTIzNDU2Nzg5''',
   '''integrations-previous-key-integrations-previous-45''',
   '''rl:auth-email:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08''',
 ]

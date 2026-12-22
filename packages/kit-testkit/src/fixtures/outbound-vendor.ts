@@ -20,7 +20,8 @@ export const OUTBOUND_VENDOR_ID = 'outbound-vendor'
 /** The key of its one webhook inside the integration. */
 export const OUTBOUND_VENDOR_KEY = 'settled'
 /** The kit event the webhook follows. */
-export const OUTBOUND_VENDOR_EVENT = KIT_RUN_SETTLED_EVENT
+/** A plain literal, never the registry's type, so its ledger row is the same in every app. */
+export const OUTBOUND_VENDOR_EVENT: 'kit.agent-run.settled' = KIT_RUN_SETTLED_EVENT
 /** The secret the fixture signs with (`whsec_` and the base64 of the key). */
 export const OUTBOUND_VENDOR_SECRET = 'whsec_b3V0Ym91bmQtdmVuZG9yLXRlc3Qtc2VjcmV0LTAxMjM0NTY3'
 

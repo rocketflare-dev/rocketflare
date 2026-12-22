@@ -232,7 +232,7 @@ McpToolCallResult fixtures/mcp:73-89 interface — What `callMcpTool` saw.
 TEST_MCP_CLIENT_ID fixtures/mcp:90-97 const
 TestMcpConnection fixtures/mcp:98-110 interface
 toolJson fixtures/mcp:111-119 function — The text of a tool result with the untrusted-data notice line removed, parsed as JSON.
-OUTBOUND_VENDOR_EVENT fixtures/outbound-vendor:11-20 const — The kit event the webhook follows.
+OUTBOUND_VENDOR_EVENT fixtures/outbound-vendor:11-20 const — A plain literal, never the registry's type, so its ledger row is the same in every app.
 OUTBOUND_VENDOR_ID fixtures/outbound-vendor:21-28 const
 OUTBOUND_VENDOR_KEY fixtures/outbound-vendor:29-38 const — The key of its one webhook inside the integration.
 OUTBOUND_VENDOR_SECRET fixtures/outbound-vendor:39-48 const — The secret the fixture signs with (`whsec_` and the base64 of the key).

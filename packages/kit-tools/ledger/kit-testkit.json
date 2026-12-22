@@ -231,7 +231,7 @@
     "kit-testkit/./fixtures/mcp#mcpPost": { "kind": "function", "tier": "public", "hash": "3faef385e7f0", "refs": ["TestEnv"] },
     "kit-testkit/./fixtures/mcp#mcpTestEnv": { "kind": "function", "tier": "public", "hash": "b0175d1603cb", "refs": ["TestEnv"] },
     "kit-testkit/./fixtures/mcp#toolJson": { "kind": "function", "tier": "public", "hash": "cd37ae508898", "refs": [] },
-    "kit-testkit/./fixtures/outbound-vendor#OUTBOUND_VENDOR_EVENT": { "kind": "const", "tier": "public", "hash": "da1b30036763", "refs": ["KitEventName"] },
+    "kit-testkit/./fixtures/outbound-vendor#OUTBOUND_VENDOR_EVENT": { "kind": "const", "tier": "public", "hash": "eee09f0fbc20", "refs": [] },
     "kit-testkit/./fixtures/outbound-vendor#OUTBOUND_VENDOR_ID": { "kind": "const", "tier": "public", "hash": "1c8435c46c22", "refs": [] },
     "kit-testkit/./fixtures/outbound-vendor#OUTBOUND_VENDOR_KEY": { "kind": "const", "tier": "public", "hash": "988dacda52f2", "refs": [] },
     "kit-testkit/./fixtures/outbound-vendor#OUTBOUND_VENDOR_SECRET": { "kind": "const", "tier": "public", "hash": "af4fe9145eb8", "refs": [] },

@@ -1535,7 +1535,7 @@
     "kit-testkit": {
       "name": "@rocketflare/kit-testkit",
       "version": "1.14.0",
-      "digest": "9e278fd68ae11b4a2f36d8d4d1acfdec2cb2cea9ea7fe8b6c4f759e45cf1ce1e",
+      "digest": "7760ecf7520d9050057638cc41936b8c64ef351f9951d072d4d585bc134c13f8",
       "dependencies": {
         "@iarna/toml": "2.2.5",
         "@modelcontextprotocol/client": "2.4.0",
@@ -1809,7 +1809,7 @@
         "src/fixtures/kit-name.ts": "6499198cc60b85062a8989472bf13042f5aae3f2d818bf46aceddf3453ac745f",
         "src/fixtures/knowledge-facts.ts": "3935ca9e966d1cf72a7a86274d7d6266b8e92d4845b9a4744adbac6226a1d45a",
         "src/fixtures/mcp.ts": "271dff1431a7d930a2006f39abbbbf418853d016985f09fa88d40643a01dd0ec",
-        "src/fixtures/outbound-vendor.ts": "469ff1b4e4eb5ab80d768ed890f6281019fc4580570987fa3e9928835a819aca",
+        "src/fixtures/outbound-vendor.ts": "9800ff1870903c22932f211441a8bb9347c66562a19145beeb2a12e6434cec53",
         "src/fixtures/per-app-vendor.ts": "8d16172069f2bd67b1447ddd57a550b78ad249fd577b3777031d373016d02d96",
         "src/fixtures/platform.ts": "019b1c05d965e60d7a7d0675aa479a59588cd6026f7337135cc438aad25054cd",
         "src/fixtures/plugins.ts": "1097c2575b5f72e47c1a37f585029d6833db3ea4beb40eae6326efb3e249ada7",
@@ -1884,7 +1884,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.14.0",
-      "digest": "59a66c4f91bd4a9755e96a6d8f7756718f1fa37f93bd1e01a0eb794216cf7f20",
+      "digest": "484f4156aba2ca7404a78d5aac80de7aafae589f26459dc32abaaa3cd4e29efc",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1962,7 +1962,7 @@
         "ledger/kit-mcp.json": "4a24932721a3baf2c3cafd50c2bf337df6ad7037ffc123d3319cc0d49ac76888",
         "ledger/kit-platform-cloudflare.json": "3a6a5ca5ce524f6fa89f8913030e0ed7cf3797d705d5bc60954c23bffe2c49f6",
         "ledger/kit-sdk.json": "03d58824013f58256a6f8432c4e120bef50360d4d302c3510e7dfb4ab3d0552b",
-        "ledger/kit-testkit.json": "1b77056eb6a9d7529d0b751c2f11543a8d01373b4eda14b896e15dce9efe2eb5",
+        "ledger/kit-testkit.json": "a9ab7ad3d9aae02de110719912c4e2bbb8e14ab26d2a60fbf137eb754be6115e",
         "ledger/kit-tools.json": "82b39d07444160defdaa07859069219e01a223a9242af9a473dd8ab46b89e88c",
         "ledger/kit-ui.json": "34b8b02004c8f37a11d9ef684f0576deb9c937c6812ca169b96c9e709204b788",
         "package.json": "d605d7112814567f0c456473a36e5aac705de40d87b8405cb73cdd0393e9c87c",
