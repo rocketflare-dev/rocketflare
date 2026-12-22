@@ -2281,7 +2281,7 @@
     "kit-ui": {
       "name": "@rocketflare/kit-ui",
       "version": "1.14.0",
-      "digest": "edf4dd12a9040904957af301a78c1c7ea0bfa66410179c76296c1d14b6283efa",
+      "digest": "deff23cce8490c5dda52438c8fccbc760163b76530bb6476f7cc3fb75f223ef4",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@heroicons/react": "2.2.0",
@@ -2369,7 +2369,7 @@
         "src/components/integrations/McpMyConnections.tsx": "25a12063de0f6220c2a5d3689dfab14991dc498dffb18a9d42c6088e4264c614",
         "src/components/integrations/McpOverview.tsx": "5b32e04d62b38bdd270cac56ca9a141ce8de74e9da47d21d61d0904ebb706aba",
         "src/components/integrations/McpServerCard.tsx": "22844e550c3354b2cc8c7ace1795ab1c96bfe66bde5c6c4ab00cced9a1e155b3",
-        "src/components/integrations/McpToolPicker.tsx": "41e5bba5b330999567d845386f8885f5ddd91ea0a1edeeee89d9105cbca50ec9",
+        "src/components/integrations/McpToolPicker.tsx": "dbd018849f7f525c302ae88df5f458900526899c3e621ba8acb24892871247f6",
         "src/components/integrations/OwnAppSection.tsx": "aa9f3cb2564de33e7e3f2950271e819b07361da0a17df26dd2e530194de23295",
         "src/components/knowledge/EntityFactsCard.tsx": "ed866c6adcfe5d34e474bbd0a09f8ee470a1657ba539c605d8329cdaf39d6120",
         "src/components/knowledge/FactParts.tsx": "dd04cc1a12c80cbf1edb31f1f204e1c9beb30ce6e5406d9e4b654f9b704157b8",

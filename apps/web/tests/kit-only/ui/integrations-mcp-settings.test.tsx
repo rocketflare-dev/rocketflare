@@ -566,13 +566,14 @@ describe('Settings → AI tool connections', () => {
     expect(search).toBeChecked()
     expect(within(c).getByText('Does search for you.')).toBeInTheDocument()
     expect(within(c).getByText('Opens a new issue.')).toBeInTheDocument()
-    const rowOf = (text: string) => within(c).getByText(text).closest('li') as HTMLElement
-    // One choice per tool: what the service says, unless the admin says otherwise.
+    // Grouped by what each does: the read in Only read, the write in Can change things.
     expect(
-      within(rowOf('Does search for you.')).getByRole('option', { name: /^Only reads \(as / })
+      within(within(c).getByRole('list', { name: 'Only read' })).getByText('Does search for you.')
     ).toBeInTheDocument()
     expect(
-      within(rowOf('Opens a new issue.')).getByRole('option', { name: /^Can change things \(as / })
+      within(within(c).getByRole('list', { name: 'Can change things' })).getByText(
+        'Opens a new issue.'
+      )
     ).toBeInTheDocument()
     // A tool that has a problem: greyed, with a plain reason, and nothing to switch.
     expect(within(c).getByText(/Another tool has almost the same name/)).toBeInTheDocument()
@@ -586,31 +587,15 @@ describe('Settings → AI tool connections', () => {
         tools: [{ name: 'create_issue', exposed: true, sideEffects: null }],
       })
     )
-    // The admin's word over the service's.
-    fireEvent.change(within(c).getByRole('combobox', { name: 'What Search issues does' }), {
-      target: { value: 'write' },
-    })
-    await waitFor(() =>
-      expect(within(c).getByRole('combobox', { name: 'What Search issues does' })).toHaveValue(
-        'write'
-      )
-    )
-    const calls = fetchMock.mock.calls.filter(([, i]) => i?.method === 'PUT')
-    expect(JSON.parse(String(calls.at(-1)?.[1]?.body))).toEqual({
-      tools: [{ name: 'search', exposed: true, sideEffects: 'write' }],
-    })
-    // And back to what the service says.
-    fireEvent.change(within(c).getByRole('combobox', { name: 'What Search issues does' }), {
-      target: { value: '' },
-    })
+    // The admin's word over the service's, from the row's menu: it moves to the other group.
+    fireEvent.click(within(c).getByLabelText('More for Search issues'))
+    fireEvent.click(within(c).getByRole('button', { name: 'Treat as changing things' }))
     await waitFor(() =>
       expect(
         JSON.parse(
           String(fetchMock.mock.calls.filter(([, i]) => i?.method === 'PUT').at(-1)?.[1]?.body)
         )
-      ).toEqual({
-        tools: [{ name: 'search', exposed: true, sideEffects: null }],
-      })
+      ).toEqual({ tools: [{ name: 'search', exposed: true, sideEffects: 'write' }] })
     )
     // Check for new tools.
     fireEvent.click(within(c).getByRole('button', { name: 'Check for new tools' }))
@@ -623,7 +608,32 @@ describe('Settings → AI tool connections', () => {
     )
   })
 
-  it('R2: Turn on all that only read, Turn on all and Turn off all save every tool at once', async ({
+  it('R2: tools are grouped, those that only read before those that can change things, each A to Z', async ({
+    skip,
+  }) => {
+    const role = admin()
+    if (!role) return skip('no role of this app manages integrations')
+    stub(world())
+    await renderServerTab(role)
+    const c = card()
+    await within(c).findByRole('checkbox', { name: 'Let chat and agents use Search issues' })
+    const lists = within(c).getAllByRole('list', {
+      name: /Only read|Can change things|Cannot be used/,
+    })
+    expect(lists.map(l => l.getAttribute('aria-label'))).toEqual(
+      ['Only read', 'Can change things', 'Cannot be used'].filter(label =>
+        lists.some(l => l.getAttribute('aria-label') === label)
+      )
+    )
+    for (const list of lists) {
+      const names = [...list.querySelectorAll(':scope > li')].map(
+        li => li.querySelector('p')?.textContent ?? ''
+      )
+      expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)))
+    }
+  })
+
+  it('R2: one switch per group turns every tool in it on or off at once, never a tool that cannot be used', async ({
     skip,
   }) => {
     const role = admin()
@@ -635,16 +645,21 @@ describe('Settings → AI tool connections', () => {
     await within(c).findByRole('checkbox', { name: 'Let chat and agents use Search issues' })
     const lastPut = () => {
       const calls = fetchMock.mock.calls.filter(([, i]) => i?.method === 'PUT')
-      return JSON.parse(String(calls.at(-1)?.[1]?.body)) as { tools: { name: string }[] }
+      return JSON.parse(String(calls.at(-1)?.[1]?.body)) as {
+        tools: { name: string; exposed: boolean }[]
+      }
     }
-    fireEvent.click(within(c).getByRole('button', { name: 'Turn on all' }))
-    await waitFor(() => expect(lastPut().tools.map(t => t.name)).toContain('create_issue'))
-    // A tool with a problem is never switched on by a bulk button.
-    expect(lastPut().tools.map(t => t.name)).not.toContain('broken')
-    fireEvent.click(within(c).getByRole('button', { name: 'Turn off all' }))
-    await waitFor(() =>
-      expect(lastPut().tools.every(t => (t as { exposed?: boolean }).exposed === false)).toBe(true)
+    fireEvent.click(
+      within(c).getByRole('checkbox', { name: 'Turn on every tool that can change things' })
     )
+    await waitFor(() => expect(lastPut().tools.map(t => t.name)).toContain('create_issue'))
+    expect(lastPut().tools.every(t => t.exposed)).toBe(true)
+    expect(lastPut().tools.map(t => t.name)).not.toContain('broken')
+    // Every read is on already, so its switch turns them all off.
+    fireEvent.click(
+      within(c).getByRole('checkbox', { name: 'Turn off every tool that only reads' })
+    )
+    await waitFor(() => expect(lastPut().tools.every(t => !t.exposed)).toBe(true))
   })
 
   it('R7: the organisation’s setting is shown in plain words, is off until chosen, and a choice is saved', async ({
