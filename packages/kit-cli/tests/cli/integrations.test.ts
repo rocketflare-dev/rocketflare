@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   runIntegrationsConnect,
+  runIntegrationsEndpoints,
   runIntegrationsList,
   runIntegrationsStatus,
   runIntegrationsTest,
@@ -302,5 +303,68 @@ describe('integrations connect', () => {
         ],
       })
     ).toContain('2 fields')
+  })
+
+  it('endpoints lists each address to give the vendor, per connection and per shared app', async () => {
+    const store = await loggedIn()
+    const descriptor = (id: string, webhooks: unknown) => ({
+      id,
+      unit: 'fixture',
+      title: id,
+      description: 'x',
+      iconUrl: null,
+      auth: ['oauth2'],
+      oauthFlows: ['auth_code'],
+      ownership: 'both',
+      many: false,
+      credentialFields: [],
+      permissions: [],
+      available: true,
+      baseUrl: null,
+      webhooks,
+    })
+    const item = (id: string, webhooks: unknown) => ({
+      integration: descriptor(id, webhooks),
+      installation: null,
+      organisationConnections: id === 'zed' ? [connection('healthy')] : [],
+      myConnections: [],
+    })
+    const address = `http://server.test/api/hooks/integrations/e/${INSTALL}`
+    const api = mockFetch({
+      '/api/integrations': () =>
+        jsonResponse({
+          items: [
+            item('zed', { mode: 'endpoint', subscribes: true }),
+            item('zoom', { mode: 'app', subscribes: false }),
+            item('plain', null),
+          ],
+        }),
+      '/api/integrations/webhooks/endpoints': () =>
+        jsonResponse({
+          items: [
+            {
+              id: INSTALL,
+              integrationId: 'zed',
+              connectionId: CONN,
+              url: address,
+              subscriptionId: null,
+              subscriptionExpiresAt: null,
+              previousSecretValidUntil: null,
+              createdAt: '2026-12-01T10:00:00.000Z',
+              rotatedAt: null,
+            },
+          ],
+        }),
+    })
+    const { ctx, out } = await testContext({ store, fetch: api.fetch })
+    await runIntegrationsEndpoints(ctx)
+    const text = out.content()
+    expect(text).toContain(address)
+    expect(text).toContain('Zed workspace')
+    expect(text).toContain('Not yet')
+    expect(text).toContain('http://server.test/api/hooks/integrations/a/zoom')
+    expect(text).not.toContain('plain')
+    const missing = await captureError(runIntegrationsEndpoints(ctx, 'plain'))
+    expect(missing.message).toContain('plain does not receive updates')
   })
 })

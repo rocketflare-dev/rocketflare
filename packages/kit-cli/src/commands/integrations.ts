@@ -14,10 +14,12 @@ import { readFile } from 'node:fs/promises'
 import {
   INTEGRATION_STATE_LABELS,
   type IntegrationConnectionState,
+  integrationWebhookAppPath,
 } from '@rocketflare/kit-contracts/integrations'
 import {
   getIntegrationOverviewRoute,
   listIntegrationConnectionsRoute,
+  listIntegrationWebhookEndpointsRoute,
   startIntegrationConnectionRoute,
   testIntegrationConnectionRoute,
   updateIntegrationInstallationRoute,
@@ -108,6 +110,69 @@ export async function runIntegrationsStatus(
         },
       },
     ])
+  )
+}
+
+/**
+ * `integrations endpoints [<integration>]`: the address each integration's vendor sends updates to,
+ * for pasting into the vendor, or for a tunnel in local development. One row per connection for an
+ * integration that has an address of its own, one per integration where the whole app shares one.
+ */
+export async function runIntegrationsEndpoints(
+  ctx: CommandContext,
+  integrationId?: string
+): Promise<void> {
+  const client = requireClient(ctx)
+  const { data: overview } = await callRoute(client, getIntegrationOverviewRoute, {})
+  const items = overview.items.filter(
+    i => i.integration.webhooks && (!integrationId || i.integration.id === integrationId)
+  )
+  if (integrationId && items.length === 0) {
+    throw new CliError(`${neutralise(integrationId)} does not receive updates`, {
+      hint: `Run \`${ctx.binName} integrations status\` to see the integrations.`,
+    })
+  }
+  const origin = new URL(ctx.config.serverUrl).origin
+  const rows: { integration: string; name: string; address: string; sending: string }[] = []
+  for (const item of items) {
+    const { integration } = item
+    if (integration.webhooks?.mode === 'app') {
+      rows.push({
+        integration: integration.id,
+        name: 'Every organisation',
+        address: `${origin}${integrationWebhookAppPath(integration.id)}`,
+        sending: 'Set up once by the operator',
+      })
+      continue
+    }
+    const { data } = await callRoute(client, listIntegrationWebhookEndpointsRoute, {
+      query: { integrationId: integration.id },
+    })
+    for (const endpoint of data.items) {
+      const label = [...item.organisationConnections, ...item.myConnections].find(
+        c => c.id === endpoint.connectionId
+      )?.label
+      rows.push({
+        integration: integration.id,
+        name: label ?? endpoint.connectionId,
+        address: endpoint.url,
+        sending: !integration.webhooks?.subscribes
+          ? 'Give this address to the vendor'
+          : endpoint.subscriptionId
+            ? 'On'
+            : 'Not yet',
+      })
+    }
+  }
+  ctx.out.data({ items: rows }, () =>
+    rows.length === 0
+      ? 'No integration has an address for updates yet.'
+      : renderTable(rows, [
+          { header: 'Integration', value: r => r.integration },
+          { header: 'Connection', value: r => neutralise(r.name) },
+          { header: 'Address', value: r => r.address },
+          { header: 'Updates', value: r => r.sending },
+        ])
   )
 }
 

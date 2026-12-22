@@ -93,6 +93,14 @@ const CORE_QUERY_KEYS = {
     /** A server's tools with the admin's decisions */
     mcpTools: (serverId: string) => ['integrations', 'mcp', 'tools', serverId] as const,
     /** The connections to remote MCP servers: `all` for an admin, `mine` for a member */
+    /** What one integration received from its vendor, newest first, `size` of them */
+    deliveries: (integrationId: string, size: number) =>
+      ['integrations', 'webhooks', 'deliveries', integrationId, size] as const,
+    /** One delivery's thread: the runs it started */
+    delivery: (id: string) => ['integrations', 'webhooks', 'delivery', id] as const,
+    /** The addresses one integration's vendor sends to */
+    endpoints: (integrationId: string) =>
+      ['integrations', 'webhooks', 'endpoints', integrationId] as const,
     mcpConnections: (owner: 'all' | 'mine') =>
       ['integrations', 'mcp', 'connections', owner] as const,
   },

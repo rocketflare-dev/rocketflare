@@ -173,6 +173,11 @@ export const integrationBaseUrlFieldSchema = z.object({
 })
 export type IntegrationBaseUrlField = z.infer<typeof integrationBaseUrlFieldSchema>
 
+/** How a vendor's deliveries reach the app: an endpoint per connection, or one per integration. */
+export const INTEGRATION_WEBHOOK_MODES = ['endpoint', 'app'] as const
+export const integrationWebhookModeSchema = z.enum(INTEGRATION_WEBHOOK_MODES)
+export type IntegrationWebhookMode = z.infer<typeof integrationWebhookModeSchema>
+
 /** What an integration is to a client: the card on the overview, and what connecting asks for. */
 export const integrationDescriptorSchema = z.object({
   id: integrationIdSchema,
@@ -199,6 +204,15 @@ export const integrationDescriptorSchema = z.object({
    * regional site): the form's field. Null when the integration's hosts are fixed.
    */
   baseUrl: integrationBaseUrlFieldSchema.nullable(),
+  /**
+   * Set when the vendor sends updates to the app (`webhooks`): how they are routed, and whether the
+   * app asks the vendor for them itself (`subscribes`) or a person pastes an address into the vendor.
+   * Null when the integration receives none.
+   */
+  webhooks: z
+    .object({ mode: integrationWebhookModeSchema, subscribes: z.boolean() })
+    .nullable()
+    .default(null),
 })
 export type IntegrationDescriptor = z.infer<typeof integrationDescriptorSchema>
 
@@ -794,11 +808,6 @@ export type IntegrationConnectCardValue = z.infer<typeof integrationConnectCardV
  * **No response carries a stored secret**: an endpoint shows its public URL, and a rotation shows
  * the new secret once, in its own answer, and never again.
  */
-
-/** How a vendor's deliveries reach the app: an endpoint per connection, or one per integration. */
-export const INTEGRATION_WEBHOOK_MODES = ['endpoint', 'app'] as const
-export const integrationWebhookModeSchema = z.enum(INTEGRATION_WEBHOOK_MODES)
-export type IntegrationWebhookMode = z.infer<typeof integrationWebhookModeSchema>
 
 /**
  * Where one delivery is in its life:

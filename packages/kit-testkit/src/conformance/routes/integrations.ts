@@ -30,6 +30,9 @@
  * - N9 PROMISED: the deliveries' list answers the owner what parses (an empty page for an
  *   integration that received none) and a member the same empty page; one delivery and its Replay
  *   are the declared 404 for an unknown id; dark, 404 `feature_disabled`.
+ * - N10 PROMISED: the endpoints' list answers the owner what parses (none for an integration that
+ *   made none) and a member the same empty list; rotating an unknown endpoint's secret is the
+ *   declared 404; dark, 404 `feature_disabled`.
  * - Each route refuses a request with no credentials.
  */
 
@@ -43,10 +46,12 @@ import {
   listIntegrationDeliveriesRoute,
   listIntegrationMcpServersRoute,
   listIntegrationMcpToolsRoute,
+  listIntegrationWebhookEndpointsRoute,
   refreshIntegrationMcpToolsRoute,
   removeIntegrationConnectionRoute,
   removeIntegrationMcpServerRoute,
   replayIntegrationDeliveryRoute,
+  rotateIntegrationWebhookSecretRoute,
   startIntegrationConnectionRoute,
   startIntegrationMcpConnectionRoute,
   testIntegrationConnectionRoute,
@@ -485,6 +490,42 @@ export const describeIntegrationsRoutes = conformance(
       )
     })
 
+    it('N10 integrations.webhooks endpoints: the list parses (empty for a member too); an unknown endpoint is 404; dark is 404', async () => {
+      const { owner, member } = await org()
+      const query = { query: { integrationId: CONFORMANCE_INTEGRATION } }
+      for (const who of [owner, member]) {
+        const list = (await expectAnswer(
+          host,
+          listIntegrationWebhookEndpointsRoute,
+          await callAs(host, listIntegrationWebhookEndpointsRoute, who, query)
+        )) as { items: unknown[] }
+        expect(list.items).toEqual([])
+      }
+      await expectRefusal(
+        await callAs(host, rotateIntegrationWebhookSecretRoute, owner, {
+          ...params(NO_SUCH_ID),
+          body: { overlapMinutes: 60 },
+        }),
+        declared(rotateIntegrationWebhookSecretRoute, 404, 'not_found')
+      )
+      await expectRefusal(
+        await callAs(
+          host,
+          rotateIntegrationWebhookSecretRoute,
+          owner,
+          { ...params(NO_SUCH_ID), body: { overlapMinutes: 60 } },
+          { without: 'integrations' }
+        ),
+        declared(rotateIntegrationWebhookSecretRoute, 404, 'feature_disabled')
+      )
+      await expectRefusal(
+        await callAs(host, listIntegrationWebhookEndpointsRoute, owner, query, {
+          without: 'integrations',
+        }),
+        declared(listIntegrationWebhookEndpointsRoute, 404, 'feature_disabled')
+      )
+    })
+
     const one = () => ({ params: { id: NO_SUCH_ID } })
     const integration = () => withIntegration
     itRequiresSignIn(host, getIntegrationOverviewRoute)
@@ -505,6 +546,13 @@ export const describeIntegrationsRoutes = conformance(
     }))
     itRequiresSignIn(host, getIntegrationDeliveryRoute, one)
     itRequiresSignIn(host, replayIntegrationDeliveryRoute, one)
+    itRequiresSignIn(host, listIntegrationWebhookEndpointsRoute, () => ({
+      query: { integrationId: CONFORMANCE_INTEGRATION },
+    }))
+    itRequiresSignIn(host, rotateIntegrationWebhookSecretRoute, () => ({
+      ...one(),
+      body: { overlapMinutes: 60 },
+    }))
     itRequiresSignIn(host, listIntegrationMcpServersRoute)
     itRequiresSignIn(host, getIntegrationMcpPolicyRoute)
     itRequiresSignIn(host, listIntegrationMcpToolsRoute, one)

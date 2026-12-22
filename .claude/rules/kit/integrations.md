@@ -82,6 +82,9 @@ its config into the unit's shared `config`. `pnpm cli integrations connect <id>`
   admin's Rotate shows a new one once, to paste into the vendor's console
 - Replay (admin only) emits **new** events, so the agents run again; a vendor's resend or a queue retry
   never emits twice
+- The card's Details shows "Updates from <Vendor>" (recent updates, Replay, the address with Copy, Rotate secret);
+  `pnpm cli integrations endpoints` and the `pnpm dev` banner name the addresses. Its main lines say none of
+  webhook, endpoint, payload, HMAC or subscription
 - Test with `deliverWebhook` (`@testkit/integrations`): a bad signature and a stale timestamp are the same 404
 
 ## Who acts
@@ -125,7 +128,7 @@ The context decides, never an argument. Never pass a user id to pick a credentia
 ## Testing
 
 - Import `@testkit/integrations`: `fakeVendor` (it refuses a host off the list and records who each call ran
-  as), `connectAs` (connects without a sign-in), `tenantIsolationCases`, `overMcpCases`. Copy the scaffold's
+  as), `connectAs` (connects without a sign-in), `deliverWebhook` (a signed or unsigned delivery to an endpoint or an app address), `tenantIsolationCases`, `overMcpCases`. Copy the scaffold's
   test; it passes as written
 - Prove another organisation cannot read the connection, and that a member cannot use another member's
 - Never call the real vendor in a test, and never put a real key in one

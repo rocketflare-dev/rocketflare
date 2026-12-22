@@ -27,6 +27,7 @@ import {
 } from '@rocketflare/kit-cli/commands/groups'
 import {
   runIntegrationsConnect,
+  runIntegrationsEndpoints,
   runIntegrationsList,
   runIntegrationsStatus,
   runIntegrationsTest,
@@ -221,6 +222,16 @@ integrations
         keyFile: cmd.opts().keyFile,
         enable: cmd.opts().enable,
       })
+    )
+  )
+integrations
+  .command('endpoints [integration]')
+  .description(
+    'the address each integration sends updates to (to give the vendor, or to tunnel locally)'
+  )
+  .action(
+    action((ctx, cmd) =>
+      runIntegrationsEndpoints(ctx, cmd.args[0] ? String(cmd.args[0]) : undefined)
     )
   )
 integrations
