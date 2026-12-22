@@ -60,6 +60,7 @@
     "clean": "pnpm -r clean",
     "clean:deep": "pnpm clean && rm -rf node_modules apps/*/node_modules packages/*/node_modules",
     "web": "pnpm --filter @rocketflare/web",
+    "integration": "node packages/kit-tools/bin/integration.mjs",
     "cli": "pnpm --dir apps/cli exec tsx src/cli.ts",
     "deploy": "pnpm --filter @rocketflare/web run deploy",
     "deploy:staging": "pnpm --filter @rocketflare/web run deploy:staging",

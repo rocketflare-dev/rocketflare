@@ -203,6 +203,7 @@ describe('the kit composition across grants, features, Home and upload targets',
         platform: { ai: null },
         auth: {
           tenantId: 't',
+          features: [],
           ability,
           isGlobalAdmin: false,
           tenantUser: { role: 'member' },

@@ -56,6 +56,8 @@ import { paginated } from '@rocketflare/kit-core/http/pagination'
 import { withAuth } from '@rocketflare/kit-core/http/route-helpers'
 import { createRouter } from '@rocketflare/kit-core/http/router'
 import { validate, validateFor } from '@rocketflare/kit-core/http/validate'
+import { adminIntegrationCountsAs } from '@rocketflare/kit-integrations/admin'
+import type { IntegrationUnit } from '@rocketflare/kit-integrations/registry'
 import {
   setTenantOverrideRequestSchema,
   updateFeatureFlagRequestSchema,
@@ -189,6 +191,16 @@ adminRouter.post('/users/:id/block', validate('json', blockUserRequestSchema), a
   const after = { platform: platformOf(c), config: cfg, logger }
   const deps = { db, auth, realtime, units: unitsOf(c), after }
   return c.json(await setUserBlockedAs(deps, c.req.param('id'), blocked))
+})
+
+// ---- Integrations -----------------------------------------------------------------------
+
+// Counts of connections by state for each integration, across organisations: counts and ids only.
+adminRouter.get('/integrations', async c => {
+  const { db, auth } = withAuth(c)
+  return c.json(
+    await adminIntegrationCountsAs({ db, auth, units: unitsOf(c) as readonly IntegrationUnit[] })
+  )
 })
 
 // ---- Feature flags ----------------------------------------------------------------------

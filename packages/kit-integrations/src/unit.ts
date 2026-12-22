@@ -14,10 +14,18 @@
 
 import type { ToolSourceUnit } from '@rocketflare/kit-ai/tool-loop/internal/context'
 import { iterateTenants } from '@rocketflare/kit-core/jobs/internal/tenant-tasks'
+import { roleMatrixOf } from '@rocketflare/kit-core/permissions/internal'
 import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
+import { eq } from 'drizzle-orm'
 import { integrationTools } from './client/tools'
+import { type HealthProbe, probeIdleConnections, settleFromCounters } from './health'
+import { homeIntegrations } from './home'
 import { endConnectionsOf } from './lifecycle'
+import { sendExpiryNotices, stateChangeNotifier } from './notices'
+import type { IntegrationUnit } from './registry'
+import { pruneOperational } from './retention'
 import { rotateSecrets } from './rotation'
+import { integrationConnections } from './schema'
 
 /**
  * Re-seal each organisation's integration secrets under the current key. Per organisation, behind
@@ -44,12 +52,76 @@ const rotateIntegrationSecrets = iterateTenants(
   { feature: 'integrations' }
 )
 
+/**
+ * The hourly probe's way to run an integration's `health(client)` for one connection.
+ *
+ * TODO(kit:integrations T3/T4 hand-off): replace this with the function that builds the client for
+ * the connection (acting as the system) and runs `health` on it (`probeConnection`, exported with
+ * the connect and test code). Until then the hourly task still settles states from the counters and
+ * sends the expiry reminders; it only skips the probe.
+ */
+const probeConnection: HealthProbe | undefined = undefined
+
+/**
+ * Hourly, per organisation: settle each connection's state from its counters, probe the ones with
+ * no traffic, and send the expiry reminders. Every move tells whoever can act (`notices.ts`) and is
+ * an activity event naming the system actor it ran as.
+ */
+export const integrationsHealthTask = iterateTenants(
+  'integrationsHealth',
+  async ({ db, config, logger, tenantId, units, platform, actor }) => {
+    const roles = roleMatrixOf(units)
+    const integrationUnits = units as unknown as readonly IntegrationUnit[]
+    const notices = {
+      db,
+      cfg: config,
+      units: integrationUnits,
+      roles,
+      jobs: platform.jobs,
+      logger,
+    }
+    const env = { db, units: integrationUnits, actor, onStateChange: stateChangeNotifier(notices) }
+    const open = await db
+      .select()
+      .from(integrationConnections)
+      .where(eq(integrationConnections.tenantId, tenantId))
+    let moved = 0
+    for (const row of open) if (await settleFromCounters(env, row)) moved++
+    const probe = await probeIdleConnections(env, tenantId, probeConnection)
+    const reminders = await sendExpiryNotices(notices, tenantId)
+    if (moved + probe.changed + reminders > 0) {
+      logger.info(
+        { tenantId, settled: moved, probed: probe.probed, changed: probe.changed, reminders },
+        'integrationsHealth: connections moved or people reminded'
+      )
+    }
+  },
+  { feature: 'integrations' }
+)
+
+/** Nightly, per organisation: delete counters older than `INTEGRATIONS_RETENTION_DAYS`. */
+const pruneIntegrationData = iterateTenants(
+  'pruneIntegrationData',
+  async ({ db, config, tenantId, logger }) => {
+    const report = await pruneOperational(db, tenantId, config.INTEGRATIONS_RETENTION_DAYS)
+    if (report.counters + report.claims > 0) {
+      logger.info({ tenantId, ...report }, 'pruneIntegrationData: deleted old operational rows')
+    }
+  },
+  { feature: 'integrations' }
+)
+
 export const kitIntegrationsUnit = {
   id: KIT_UNIT_IDS.integrations,
   kind: 'kit',
-  scheduledTasks: { '0 4 * * *': [rotateIntegrationSecrets] },
-  /** The tools every declared integration gives chat, agent runs and MCP (`./tools.ts`). */
+  scheduledTasks: {
+    '0 4 * * *': [rotateIntegrationSecrets, pruneIntegrationData],
+    // Shares the hourly tick the agent sweep already has (both tomls): one wake, not two.
+    '16 * * * *': [integrationsHealthTask],
+  },
+  /** The tools every declared integration gives chat, agent runs and MCP (`./client/tools`). */
   tools: ctx => integrationTools(ctx),
+  homeSections: { integrations: homeIntegrations },
   hooks: {
     async onMembershipEnded(tx, event) {
       await endConnectionsOf(tx, event)

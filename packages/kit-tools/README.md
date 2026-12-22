@@ -26,6 +26,7 @@ A `.mjs` module carries its types beside it in a `.d.mts`: change both.
 | `dev/` | local development: the tunnel and cloudflared, the agent replay and the tool egress report the app’s entries call, the ids-only check over job payloads |
 | `gate/` | the gate and the test run: its steps, what a change reaches, Biome, the test database per checkout |
 | `guard/` | the edit guard the agent hooks run: its tiers (generated, package, open, steer), rules and the seam advice the package note gives |
+| `integrations/` | `pnpm integration new`: the plan for a new integration (its declaration, its test, the operator’s secret names) and the write that never overwrites |
 | `map/` | the build map `pnpm map` keeps: its state folder, the verbs and phase checks, the brief per ticket kind |
 | `plugins/` | installing, checking, converting and removing units: the plugin library and its checks (shape, order, surface, dev wiring), turning a tree plugin into a package, the rules a unit’s source keeps (boundaries, binding reads, thin routes and pages), and the examples |
 | `provision/` | creating what a deployment needs: Cloudflare resources and DNS, Neon, Resend, R2 uploads, tokens and secrets, the toml patches |
@@ -56,6 +57,7 @@ The commands in `bin/` are run by path, never imported:
 | `bin/examples.mjs` | `pnpm examples` |
 | `bin/gate.mjs` | `pnpm gate` |
 | `bin/guard.mjs` | the hooks in `.claude/settings.json` |
+| `bin/integration.mjs` | `pnpm integration new <id>` |
 | `bin/kit-app-typecheck.mjs` | the gate's typecheck step |
 | `bin/map.mjs` | `pnpm map` |
 | `bin/map-hook.mjs` | the hooks in `.claude/settings.json`, while a build is open |

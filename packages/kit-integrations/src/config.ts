@@ -1,5 +1,5 @@
 /**
- * kit-integrations' config slice: how long a token refresh claim holds.
+ * kit-integrations' config slice: how long a token refresh claim holds, and how long its operational tables are kept.
  *
  * The app composes it in its `src/config.ts`. `IntegrationsConfig` is this slice's keys and those
  * of the packages below it: what a kit-integrations function reads. The encryption keys it seals
@@ -18,6 +18,12 @@ export const integrationsConfig = configSlice({
    * answer, short enough that a dead holder is not waited on.
    */
   INTEGRATIONS_REFRESH_CLAIM_SECONDS: optionalPositiveInt(30),
+  /**
+   * How many days the operational tables are kept: each connection's daily call counters, and
+   * (as later tickets add them) the webhook inbox and the delivery log. The nightly task deletes
+   * what is older. Health reads only the last day, so a short value loses nothing it needs.
+   */
+  INTEGRATIONS_RETENTION_DAYS: optionalPositiveInt(30),
 })
 
 /** This slice's keys alone, as they parse. */

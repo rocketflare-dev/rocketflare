@@ -12,6 +12,8 @@
  * - `integration_credentials` — one sealed value per connection and name (`access`, `refresh`,
  *   `apiKey`…). Each is sealed with the row's id as its AAD (`credentials.ts`), and `kid` records
  *   the key that sealed it, so the rotation job finds what is left under an old key.
+ * - `integration_daily_counters` — per connection and UTC day: calls, errors and the last call. The
+ *   health state is computed from these (`health.ts`); the nightly retention prunes them.
  * - `integration_refresh_claims` — a claim row that makes a token refresh single-flight: whoever
  *   inserts it refreshes, the rest wait and read. Never a `Map`.
  *
@@ -31,8 +33,10 @@ import { sql } from 'drizzle-orm'
 import {
   boolean,
   check,
+  date,
   foreignKey,
   index,
+  integer,
   jsonb,
   pgTable,
   text,
@@ -182,6 +186,56 @@ export const integrationRefreshClaims = pgTable(
     uniqueIndex('integration_refresh_claims_connection_idx').on(table.connectionId),
     index('integration_refresh_claims_tenant_idx').on(table.tenantId, table.expiresAt),
     tenantIsolation('integration_refresh_claims'),
+  ]
+)
+
+/**
+ * What each connection did each UTC day: how many calls, how many failed, and when the last one ran.
+ * Counts only, never a URL, a header or a body. One row per `(connection, day)`, written by an
+ * upsert that adds to it, so concurrent calls never lose one. Deleted with the connection, and by
+ * `INTEGRATIONS_RETENTION_DAYS`.
+ */
+export const integrationDailyCounters = pgTable(
+  'integration_daily_counters',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantRef(tenants),
+    connectionId: uuid('connection_id')
+      .notNull()
+      .references(() => integrationConnections.id, { onDelete: 'cascade' }),
+    /** The UTC day, `YYYY-MM-DD`. */
+    day: date('day', { mode: 'string' }).notNull(),
+    calls: integer('calls').notNull().default(0),
+    errors: integer('errors').notNull().default(0),
+    lastCallAt: timestamp('last_call_at', { withTimezone: true }),
+  },
+  table => [
+    uniqueIndex('integration_daily_counters_connection_day_idx').on(table.connectionId, table.day),
+    index('integration_daily_counters_tenant_day_idx').on(table.tenantId, table.day),
+    tenantIsolation('integration_daily_counters'),
+  ]
+)
+
+/**
+ * What people were last told about one connection or installation, so a notice is not sent twice:
+ * the worse state and when (the cooldown), and the expiry reminder last sent (14 or 3 days before).
+ * `subject` is `connection:<id>` or `installation:<id>`; one row per subject. No foreign key to the
+ * subject, so the nightly prune removes the rows no one has touched for the retention period.
+ */
+export const integrationNotices = pgTable(
+  'integration_notices',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantRef(tenants),
+    subject: text('subject').notNull(),
+    notifiedState: text('notified_state').$type<IntegrationConnectionState>(),
+    notifiedAt: timestamp('notified_at', { withTimezone: true }),
+    expiryNoticeDays: integer('expiry_notice_days'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  table => [
+    uniqueIndex('integration_notices_subject_idx').on(table.tenantId, table.subject),
+    tenantIsolation('integration_notices'),
   ]
 )
 

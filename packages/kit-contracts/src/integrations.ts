@@ -62,6 +62,18 @@ export const INTEGRATION_CONNECTION_STATES = [
 export const integrationConnectionStateSchema = z.enum(INTEGRATION_CONNECTION_STATES)
 export type IntegrationConnectionState = z.infer<typeof integrationConnectionStateSchema>
 
+/**
+ * The words a person sees for a state, everywhere (cards, Home, the command line): plain, with no
+ * machinery in them. A screen never invents its own.
+ */
+export const INTEGRATION_STATE_LABELS: Record<IntegrationConnectionState, string> = {
+  healthy: 'Connected',
+  degraded: 'Needs attention',
+  error: 'Needs attention',
+  needs_reconnect: 'Reconnect needed',
+  disconnected: 'Turned off',
+}
+
 /** Whose OAuth app an installation uses: the deployment operator's, or the organisation's own. */
 export const INTEGRATION_APP_MODES = ['operator', 'own_app'] as const
 export const integrationAppModeSchema = z.enum(INTEGRATION_APP_MODES)
@@ -281,3 +293,30 @@ export const integrationTestResponseSchema = z.object({
   problem: integrationProblemSchema.nullable(),
 })
 export type IntegrationTestResponse = z.infer<typeof integrationTestResponseSchema>
+
+/**
+ * `GET /api/admin/integrations` — the platform admin's view across organisations: for each
+ * integration, how many connections are in each state and in how many organisations. **Counts and
+ * ids only**: no organisation, person, label or credential, so the view cannot be used to read
+ * anyone's data.
+ */
+export const adminIntegrationCountsSchema = z.object({
+  items: z.array(
+    z.object({
+      integrationId: integrationIdSchema,
+      title: z.string(),
+      /** Every state is present, 0 when none. */
+      counts: z.object({
+        healthy: z.number().int().nonnegative(),
+        degraded: z.number().int().nonnegative(),
+        needs_reconnect: z.number().int().nonnegative(),
+        error: z.number().int().nonnegative(),
+        disconnected: z.number().int().nonnegative(),
+      }),
+      total: z.number().int().nonnegative(),
+      /** In how many organisations the integration is turned on. */
+      organisations: z.number().int().nonnegative(),
+    })
+  ),
+})
+export type AdminIntegrationCounts = z.infer<typeof adminIntegrationCountsSchema>

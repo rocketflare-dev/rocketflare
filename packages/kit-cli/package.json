@@ -17,6 +17,7 @@
     "./commands/features": "./src/commands/features.ts",
     "./commands/feedback": "./src/commands/feedback.ts",
     "./commands/groups": "./src/commands/groups.ts",
+    "./commands/integrations": "./src/commands/integrations.ts",
     "./commands/keys": "./src/commands/keys.ts",
     "./commands/login": "./src/commands/login.ts",
     "./commands/logout": "./src/commands/logout.ts",
