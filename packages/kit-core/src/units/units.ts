@@ -174,12 +174,15 @@ export interface UnitHooks {
   /** The organisation was suspended (`setTenantSuspended`); not called on reactivation. */
   onTenantSuspended?(db: Database, tenantId: string, ctx: TenantSuspendedContext): Promise<void>
   /**
-   * Inside the transaction that is about to remove a membership, BEFORE the row is deleted and so
-   * before the database cascades what hangs off it (a person's integration connections): the last
-   * point where the person's own rows still exist. Part of the operation, like `onMembershipEnded`:
-   * no try/catch, a throw rolls the removal back, so do only work that cannot fail (best effort,
-   * under a short timeout). Called by the operations that remove a membership and are handed the
-   * context (`removeMember`); never for a block, which deletes nothing.
+   * BEFORE the transaction that removes a membership, handed the database and not a `tx`: the
+   * last point where the person's own rows still exist (the delete cascades them, a person's
+   * integration connections and their credentials with them), and a point where network calls do
+   * not hold a transaction open. Part of the operation, like `onMembershipEnded`: no try/catch, so
+   * do only work that cannot fail (best effort, under a short timeout), and nothing a rollback of
+   * the removal would need undone. Called by every operation that deletes a membership, once per
+   * membership: a member removed or leaving, a provider's sync or event, a `support` row ending
+   * (leaving support, a global-admin revocation). Never for a block, which deletes no
+   * membership; and never when the caller gives no `after`.
    */
   beforeMembershipEnded?(
     tx: Database,

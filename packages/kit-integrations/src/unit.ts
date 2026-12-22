@@ -120,8 +120,8 @@ export const kitIntegrationsUnit = {
   tools: ctx => integrationTools(ctx),
   homeSections: { integrations: homeIntegrations },
   hooks: {
-    async beforeMembershipEnded(tx, event, ctx) {
-      await revokeConnectionsOf(tx as never, ctx, event)
+    async beforeMembershipEnded(db, event, ctx) {
+      await revokeConnectionsOf(db as never, ctx, event)
     },
     async onMembershipEnded(tx, event) {
       await endConnectionsOf(tx, event)

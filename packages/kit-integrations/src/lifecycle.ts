@@ -11,8 +11,11 @@
  * **A removed membership revokes first.** Deleting the membership cascades the person's
  * connections away in the database, credentials with them, before `onMembershipEnded` runs, so the
  * unit's `beforeMembershipEnded` (`revokeConnectionsOf`) asks each vendor to revoke while the
- * credentials still exist. Best effort and under the revocation timeout (`./revoke.ts`): a vendor
- * that does not answer never keeps the person in. A block deletes nothing, so `onMembershipEnded`
+ * credentials still exist. It runs BEFORE the operation's transaction, on the database: a vendor
+ * call never holds a transaction open, and the credential is kept until the vendor has answered or
+ * the attempt has failed. Every path that deletes a membership calls it (removal, leaving, an
+ * identity provider's sync, a support row ending). Best effort and under the revocation timeout
+ * (`./revoke.ts`): a vendor that does not answer never keeps the person in. A block deletes nothing, so `onMembershipEnded`
  * deletes (without a revocation call: a blocked person may be reinstated and the credentials are
  * the organisation's to clean up with Disconnect).
  */
@@ -32,13 +35,13 @@ import { integrationConnections } from './schema'
  * another. Returns how many it asked and how many the vendor did not take. Never throws.
  */
 export async function revokeConnectionsOf(
-  tx: IntegrationsDatabase,
+  db: IntegrationsDatabase,
   ctx: BeforeMembershipEndedContext,
   event: MembershipEnded,
   client?: Parameters<typeof revokeAtVendor>[0]['client']
 ): Promise<{ revoked: number; failed: number }> {
   if (!event.tenantId) return { revoked: 0, failed: 0 }
-  const rows = await tx
+  const rows = await db
     .select()
     .from(integrationConnections)
     .where(
@@ -53,7 +56,7 @@ export async function revokeConnectionsOf(
   for (const row of rows) {
     const note = await revokeAtVendor(
       {
-        db: tx,
+        db,
         cfg: ctx.config as unknown as IntegrationsConfig,
         units: ctx.units as readonly IntegrationUnit[],
         acting: { actor: ctx.actor, userId: event.userId, actingAs: 'member_leaving' },

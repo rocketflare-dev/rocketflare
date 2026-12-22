@@ -226,6 +226,53 @@ export interface EndSupportMembershipsInput {
   bySync?: boolean
 }
 
+/** The `support` rows of one person, in every organisation. */
+const supportRowsOf = (userId: string) =>
+  and(eq(tenantUsers.userId, userId), eq(tenantUsers.role, 'support'))
+
+/**
+ * The units' `beforeMembershipEnded` for each `support` row of `userId` that
+ * {@link endSupportMemberships} is about to delete. Call it BEFORE the transaction that ends them
+ * (the hook makes network calls; `endSupportMemberships` runs in the caller's transaction and
+ * cannot). `after` absent: no hook runs.
+ */
+export async function runBeforeSupportEnded(
+  db: KitDatabase,
+  input: {
+    userId: string
+    actorUserId: string
+    actor?: Actor
+    units: readonly CoreUnit[]
+    after: AfterCommitContext | undefined
+    bySync?: boolean
+    /** Only this organisation's support row (leaving support); absent, every one. */
+    tenantId?: string
+  }
+): Promise<void> {
+  if (!input.after) return
+  const rows = await db
+    .select({ tenantId: tenantUsers.tenantId })
+    .from(tenantUsers)
+    .where(
+      and(
+        supportRowsOf(input.userId),
+        input.tenantId ? eq(tenantUsers.tenantId, input.tenantId) : undefined
+      )
+    )
+  for (const { tenantId } of rows) {
+    await runBeforeMembershipEndedHooks(
+      db,
+      {
+        userId: input.userId,
+        tenantId,
+        reason: 'member_removed',
+        ...(!input.bySync && { actorUserId: input.actorUserId }),
+      },
+      { after: input.after, units: input.units, actor: input.actor }
+    )
+  }
+}
+
 /**
  * The global-admin role is gone, so every `support` row it minted goes with it, in the caller's
  * transaction: membership, the sessions pinned there, the units' `onMembershipEnded` and the
@@ -238,7 +285,7 @@ export async function endSupportMemberships(
 ): Promise<string[]> {
   const ended = await tx
     .delete(tenantUsers)
-    .where(and(eq(tenantUsers.userId, input.userId), eq(tenantUsers.role, 'support')))
+    .where(supportRowsOf(input.userId))
     .returning({ tenantId: tenantUsers.tenantId })
   if (ended.length === 0) return []
   const tenantIds = ended.map(row => row.tenantId)
@@ -315,20 +362,14 @@ export async function removeMember(
     reason: 'member_removed',
     actorUserId: input.actor.user.id,
   }
+  // Before the transaction, while the person's own rows still exist: the units' `beforeMembershipEnded`
+  // (a revocation at an outside service, network I/O). The transaction below then deletes them.
+  await runBeforeMembershipEndedHooks(db, ended, {
+    after: input.after,
+    units: input.units,
+    actor: actorOfAuth(input.actor),
+  })
   const revokedInvitations = await db.transaction(async tx => {
-    // While the person's own rows still exist: the units' `beforeMembershipEnded` (a revocation at
-    // an outside service), then the delete, whose cascade takes those rows.
-    await runBeforeMembershipEndedHooks(
-      tx,
-      input.units,
-      ended,
-      input.after && {
-        config: input.after.config,
-        logger: input.after.logger,
-        units: input.units,
-        actor: actorOfAuth(input.actor),
-      }
-    )
     await tx
       .delete(tenantUsers)
       .where(and(eq(tenantUsers.tenantId, input.tenantId), eq(tenantUsers.userId, targetUserId)))

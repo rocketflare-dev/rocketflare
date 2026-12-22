@@ -46,7 +46,7 @@ import {
 } from '../../org/internal/tenant-creation'
 import { forgetTenantStatus } from '../../org/internal/tenant-status'
 import { revokeEveryInvitationIssuedBy } from '../../org/invitations'
-import { endSupportMemberships } from '../../org/members'
+import { endSupportMemberships, runBeforeSupportEnded } from '../../org/members'
 import type { Actor } from '../../permissions/internal/actor'
 import { kitRoles, type RoleMatrix, roleProperties } from '../../permissions/roles'
 import type { Platform } from '../../platform/types'
@@ -530,10 +530,24 @@ export async function leaveSupport(
     actor: Actor | null | undefined
     /** Every unit (`kit.units`): their `onMembershipEnded` runs in the leave's transaction. */
     units: readonly CoreUnit[]
+    /**
+     * The request's platform, config and logger: each unit's `beforeMembershipEnded` runs before
+     * the transaction when given. Omitted, none runs.
+     */
+    after?: AfterCommitContext
     realtime?: Realtime
   }
 ) {
   const { tenantId, admin } = input
+  // Before the transaction (network calls), and only when there is a support row to end.
+  await runBeforeSupportEnded(db, {
+    userId: admin.id,
+    actorUserId: admin.id,
+    actor: input.actor ?? undefined,
+    units: input.units,
+    after: input.after,
+    tenantId,
+  })
   const removed = await db.transaction(async tx => {
     const rows = await tx
       .delete(tenantUsers)
@@ -671,6 +685,8 @@ export async function setGlobalAdmin(
     actingAs: Actor | null | undefined
     /** Every unit (`kit.units`): an ended support row runs their `onMembershipEnded`. */
     units: readonly CoreUnit[]
+    /** Each unit's `beforeMembershipEnded` runs for an ended support row when given. */
+    after?: AfterCommitContext
     realtime?: Realtime
   }
 ) {
@@ -686,6 +702,16 @@ export async function setGlobalAdmin(
     }
   }
   if (target.isGlobalAdmin === input.isGlobalAdmin) return target
+  // Before the transaction: the units' revocations at outside services (network calls).
+  if (!input.isGlobalAdmin) {
+    await runBeforeSupportEnded(db, {
+      userId: input.userId,
+      actorUserId: input.actor.id,
+      actor: input.actingAs ?? undefined,
+      units: input.units,
+      after: input.after,
+    })
+  }
   // A grant made here is `manual`, so a sign-in without the issuer's global-admin claim never
   // clears it.
   const { updated, endedTenantIds } = await db.transaction(async tx => {
