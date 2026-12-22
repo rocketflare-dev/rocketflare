@@ -435,6 +435,13 @@
       "when": 1797959657191,
       "tag": "0061_kit-integrations-mcp-protocol",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1797961942102,
+      "tag": "0062_kit-chat-tool-approvals",
+      "breakpoints": true
     }
   ]
 }

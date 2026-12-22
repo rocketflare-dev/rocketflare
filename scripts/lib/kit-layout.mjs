@@ -654,6 +654,10 @@ export const LAYOUT = Object.freeze({
         'chat and knowledge are units of their own, so an app can leave either out: the chat unit',
       'chat/schema.ts': "the chat unit's schema slice",
       'chat/relations.ts': "the chat unit's relation part",
+      'chat/tables/tool-approvals.ts':
+        'new in 1.x: a tool call chat asked a person to approve, until they answer',
+      'chat/internal/approvals.ts':
+        "new in 1.x: chat's half of asking a person about a tool call: the ask, its card and what the person is shown",
       'knowledge/unit.ts':
         'chat and knowledge are units of their own, so an app can leave either out: the knowledge unit',
       'knowledge/schema.ts': "the knowledge unit's schema slice",
@@ -767,6 +771,8 @@ export const LAYOUT = Object.freeze({
         "split from runs/sweeps.ts: the audit record's retention is governance's, not the runs'",
       'runs/internal/feature-gate.ts':
         "new in 1.x: an agent's flag (`meta.feature`) on the starts with no person in hand, read from the organisation's features",
+      'interrupts/chat-approvals.ts':
+        "new in 1.x: a person's answer to a tool call chat asked them about, which runs it under the audit record",
       'runs/internal/unit-door.ts':
         "new in 1.x: a unit's door to its own agents' runs (`RequestCtx.answerAgentRun` / `cancelAgentRun`) and the answer and cancel tails the kit routes share with it",
     },
@@ -1064,6 +1070,10 @@ export const LAYOUT = Object.freeze({
         'the output view a unit registers for its agent (`agentOutputs`): the twin of `forms/`, named as it is',
     },
     added: {
+      'hooks/useChatApproval.ts':
+        'a chat approval card’s read and answer: a new route, so no 0.x path places it',
+      'components/chat/ApproveToolCallCard.tsx':
+        'the card a gated tool call shows in chat: what it will send, Approve and Cancel, then the outcome',
       'hooks/useIntegrations.ts':
         "kit:integrations' overview, connect, test, turn-off and installation calls, and the platform admin's counts: a new router, so no 0.x path places it",
       'hooks/useManageableIntegrations.ts':

@@ -305,9 +305,9 @@
             "in": "HOME_SECTIONS"
           }
         ],
-        "tables": ["conversations", "messages"],
+        "tables": ["chat_tool_approvals", "conversations", "messages"],
         "steps": [
-          "Remove CHAT_KNOWLEDGE_TOOLS, CHAT_HISTORY_MAX_CHARS, CHAT_TENANT_DAILY_COST_USD and CHAT_USER_DAILY_COST_USD from both tomls and .dev.vars if you set them: nothing reads them now",
+          "Remove CHAT_KNOWLEDGE_TOOLS, CHAT_HISTORY_MAX_CHARS, CHAT_APPROVAL_TTL_SECONDS, CHAT_TENANT_DAILY_COST_USD and CHAT_USER_DAILY_COST_USD from both tomls and .dev.vars if you set them: nothing reads them now",
           "apps/web/src/env.ts keeps typing the database with every kit-ai table, because the kit's own code reads them: search your own code for db.query.conversations and db.query.messages, which still compile and now fail when run (a table imported from @/db/schema fails to compile)"
         ]
       }

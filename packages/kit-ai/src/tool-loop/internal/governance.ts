@@ -31,7 +31,7 @@ import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import type { Tool, ToolSurface } from '../agent-loop'
 import { answersTrifecta } from './egress-guard'
-import { hasApprovalGate, offeredOn } from './surfaces'
+import { offeredOn } from './surfaces'
 
 /** The facts the checks read off one tool. */
 type JudgedTool = Pick<
@@ -103,14 +103,21 @@ export function assessToolSet(
 }
 
 /**
- * The tools a surface really runs, from the one unfiltered list: what `toolsFor` offers there,
- * minus — on chat — every approval-gated tool, which `runStreamingChat` never offers (it cannot
- * ask a person).
+ * The tools a surface really runs, from the one unfiltered list: what `toolsFor` offers there. A
+ * gated tool is on chat's (the kit's chat asks the person with a card) and never on MCP's
+ * (`offeredOn`).
  */
 export function surfaceToolSet(tools: readonly Tool[], surface: ToolSurface): Tool[] {
-  return tools.filter(
-    tool => offeredOn(tool, surface) && (surface !== 'chat' || !hasApprovalGate(tool))
-  )
+  return tools.filter(tool => offeredOn(tool, surface))
+}
+
+/**
+ * `tool` with its handler replaced by a refusal, and its approval gate dropped: a call that can
+ * only be refused is refused at once, never put to a person first.
+ */
+export function refusingTool(tool: Tool, handler: NonNullable<Tool['handler']>): Tool {
+  const { requiresApproval: _always, requiresApprovalWhen: _when, ...rest } = tool
+  return { ...rest, handler }
 }
 
 /** One sentence naming what broke, for a log line, a gate warning or a run's error event. */
@@ -241,7 +248,8 @@ const loggedChatSets = new Set<string>()
  * The runtime's check on chat's set for one turn: when it breaks the trifecta, each egress tool
  * nothing answers stays on the list (the refusal is said, never a silent absence) but its handler
  * answers `{ error: 'trifecta_refused', … }` instead of running. Logged once per distinct set per
- * isolate. Chat asks a person nothing, so an approval-gated tool is never in it.
+ * isolate. A tool that always asks a person answers it (`approvedAlways`); one refused here asks
+ * nobody (`refusingTool`).
  */
 export function refuseChatTrifecta(tools: readonly Tool[], logger: Pick<Logger, 'error'>): Tool[] {
   const result = trifecta(surfaceToolSet(tools, 'chat'))
@@ -258,19 +266,17 @@ export function refuseChatTrifecta(tools: readonly Tool[], logger: Pick<Logger, 
   const refused = new Set(result.egress)
   return tools.map(tool =>
     refused.has(tool.name) && tool.handler
-      ? {
-          ...tool,
-          handler: async () =>
-            JSON.stringify({
-              error: ERROR_CODES.trifectaRefused,
-              tool: tool.name,
-              message:
-                `${tool.name} sends data out and nothing answers for it here (no approval, ` +
-                "source rule or recorded acceptance), while chat also reads this organisation's " +
-                'content, so it did not run.',
-              hint: 'Do not call this tool again in this conversation; answer without it.',
-            }),
-        }
+      ? refusingTool(tool, async () =>
+          JSON.stringify({
+            error: ERROR_CODES.trifectaRefused,
+            tool: tool.name,
+            message:
+              `${tool.name} sends data out and nothing answers for it here (no approval, ` +
+              "source rule or recorded acceptance), while chat also reads this organisation's " +
+              'content, so it did not run.',
+            hint: 'Do not call this tool again in this conversation; answer without it.',
+          })
+        )
       : tool
   )
 }

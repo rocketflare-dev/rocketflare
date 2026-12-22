@@ -78,7 +78,11 @@ const env = createTestEnv()
 const cfg = loadConfig(env)
 // The built-in tools only close over `db`; with `features` given, building the list never queries
 // (without it, `buildAgentTools` reads the tenant's flags for `lookup_facts`).
-const db = {} as Database
+// No rows anywhere: the one read `toolsFor` makes here is the organisation's autonomy limits (a
+// gated write tool could be limited in chat), and there are none.
+const db = {
+  select: () => ({ from: () => ({ where: async () => [] }) }),
+} as unknown as Database
 
 const ctxFor = (tenantId: string) => ({
   db,

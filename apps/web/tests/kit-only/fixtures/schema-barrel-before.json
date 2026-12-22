@@ -63,6 +63,8 @@
     "BudgetOverrideRow type",
     "budgetOverrides const",
     "CHAT_ROLES const",
+    "ChatToolApprovalRow type",
+    "chatToolApprovals const",
     "ChunkRow type",
     "chunks const",
     "chunksRelations const",
@@ -153,6 +155,7 @@
     "NewAiUsageRow type",
     "NewApiKey type",
     "NewAuditEventRow type",
+    "NewChatToolApprovalRow type",
     "NewChunkRow type",
     "NewConversationRow type",
     "NewDocumentRow type",
@@ -527,6 +530,7 @@
     "auditEvents audit_events": {},
     "autonomyLimits autonomy_limits": {},
     "budgetOverrides budget_overrides": {},
+    "chatToolApprovals chat_tool_approvals": {},
     "chunks chunks": {
       "document": {
         "kind": "One",

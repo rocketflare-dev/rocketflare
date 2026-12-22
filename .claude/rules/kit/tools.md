@@ -37,7 +37,9 @@ editing `buildAgentTools`. MCP's known gaps: `docs/CONCEPTS.md` §19; trying it 
   `false` to silence an error. A terminal tool answers `false`
 - **`readsContent: false`** only if it returns no organisation text (a count, an id)
 - **`durable: true`** only if the handler passes `call.idempotencyKey` to a system that deduplicates
-- `surfaces` limits where it is offered (absent: all). Terminal and approval-gated tools never reach MCP
+- `surfaces` limits where it is offered (absent: all). Terminal and approval-gated tools never reach MCP.
+  In chat a gated call never runs in the turn: the person gets a card with Approve and Cancel, and Approve
+  rebuilds the tool for them and checks it again before the handler runs once. Never ask in the handler
 - `mcp.annotations` are hints, never a security boundary; set `openWorldHint` on a tool that reaches
   the web
 
@@ -60,8 +62,8 @@ time: a planted instruction could send a document out. Answer each egress tool o
 - **Anything else**: `requiresApproval: true`. `requiresApprovalWhen` does not count
 
 The autonomy tier is computed from these answers; an agent may assert `meta.maxAutonomy`. **An
-organisation may tighten a tier**: under its limit a write tool is refused on chat and MCP, which cannot
-ask a person, whatever the tool declares. A tool whose `egressGuard` cannot answer never reaches MCP.
+organisation may tighten a tier**: under its limit a write tool is refused on MCP, and on chat unless it
+asks on every call (`requiresApproval: true`) and the limit is `approve`. A tool whose `egressGuard` cannot answer never reaches MCP.
 Never check an autonomy limit in a handler. A loop passes `admission: ctx.admission` and `journal:
 ctx.journal`.
 

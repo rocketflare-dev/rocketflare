@@ -306,6 +306,79 @@ export async function recordToolCall(
   }
 }
 
+/**
+ * A chat tool call a person approved (`answerChatApproval`): ONE `tool.called` row, `runId` null,
+ * written before the handler runs (a call whose row cannot be written does not run), naming the
+ * person it ran as (`actorUserId`, `actor`) and the approval (`approval.approvalId`,
+ * `approval.approvedByUserId`, `approval.surface: 'chat'`). The handler runs inside a tool-audit
+ * scope, so a tool that says whom it acted as (an integration's) adds that to this row instead of
+ * writing its own. Settled with the outcome, the result digest and the duration.
+ */
+export async function recordApprovedToolCall(
+  db: AgentsDatabase,
+  input: {
+    tenantId: string
+    tool: Pick<Tool, 'name' | 'egress' | 'sideEffects'>
+    toolCallId: string
+    input: unknown
+    actorUserId: string
+    actor: Actor | null | undefined
+    domain: string | null
+    fullArgs: boolean
+    approval: { approvalId: string; approvedByUserId: string }
+  },
+  run: () => Promise<{ text: string; isError: boolean }>
+): Promise<{ text: string; isError: boolean }> {
+  const [row] = await db
+    .insert(auditEvents)
+    .values(
+      toRow({
+        tenantId: input.tenantId,
+        type: 'tool.called',
+        actorUserId: input.actorUserId,
+        actor: input.actor,
+        runId: null,
+        domain: input.domain,
+        data: {
+          tool: input.tool.name,
+          toolCallId: input.toolCallId,
+          ...(await recordedArgs(input.input, input.fullArgs)),
+          egress: input.tool.egress ?? null,
+          sideEffects: input.tool.sideEffects === true,
+          approval: { ...input.approval, surface: 'chat' },
+          outcome: 'started',
+        },
+      })
+    )
+    .returning({ id: auditEvents.id })
+  if (!row) throw new Error('no row returned')
+  const notes: ToolNotes = {}
+  const startedAt = Date.now()
+  const outcome = await withToolAudit(
+    {
+      runId: null,
+      toolCallId: input.toolCallId,
+      note(more: ToolNotes) {
+        Object.assign(notes, more)
+      },
+    },
+    run
+  )
+  await db
+    .update(auditEvents)
+    .set({
+      data: sql`${auditEvents.data} || ${JSON.stringify({
+        ...notes,
+        outcome: outcome.isError ? 'error' : 'ok',
+        resultDigest: await auditDigest(outcome.text),
+        durationMs: Date.now() - startedAt,
+      })}::jsonb`,
+    })
+    .where(and(eq(auditEvents.id, row.id), eq(auditEvents.tenantId, input.tenantId)))
+    .catch(() => {})
+  return outcome
+}
+
 // ---- Runs, decisions, approvals --------------------------------------------------------------------
 
 /**

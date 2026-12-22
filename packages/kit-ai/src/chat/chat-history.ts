@@ -17,11 +17,40 @@
  * rather than by two implementations that drift.
  */
 import { CHAT_HISTORY_MAX_MESSAGES } from '@rocketflare/kit-contracts/ai/chat'
-import type { SystemPrompt } from '../models/types'
+import type { ChatMessage, SystemPrompt } from '../models/types'
 import type { MessageRow } from '../schema'
 
-/** Rows the model sees for a role. Tool rows are not replayed (see `chat-turn.ts`). */
-const REPLAYABLE = new Set(['user', 'assistant'])
+/**
+ * Rows the model sees for a role. A `tool` row is the outcome of a call a person approved or
+ * declined after its turn (`answerChatApproval`): the next turn reads it, so the assistant can go
+ * on from it. A turn's own tool calls are not replayed (see `chat-turn.ts`).
+ */
+const REPLAYABLE = new Set(['user', 'assistant', 'tool'])
+
+/**
+ * The window as the model's messages. A `tool` row is read as the user's side of the conversation
+ * (where a tool's result sits in a loop), and turns of one role in a row are joined, so a provider
+ * that wants alternating turns is never sent two of one.
+ */
+export function historyMessages(window: readonly MessageRow[]): ChatMessage[] {
+  const out: { role: 'user' | 'assistant'; content: string }[] = []
+  for (const row of window) {
+    const role = row.role === 'assistant' ? 'assistant' : 'user'
+    const last = out[out.length - 1]
+    if (last?.role === role) last.content = `${last.content}\n\n${row.content}`
+    else out.push({ role, content: row.content })
+  }
+  return out
+}
+
+/** `messages` with `turn` (a user turn) appended, joined to a trailing user message if there is one. */
+export function withUserTurn(messages: ChatMessage[], turn: string): ChatMessage[] {
+  const last = messages[messages.length - 1]
+  if (last?.role === 'user' && typeof last.content === 'string') {
+    return [...messages.slice(0, -1), { role: 'user', content: `${last.content}\n\n${turn}` }]
+  }
+  return [...messages, { role: 'user', content: turn }]
+}
 
 export interface HistoryWindow {
   /** Oldest → newest: what this turn replays. */
