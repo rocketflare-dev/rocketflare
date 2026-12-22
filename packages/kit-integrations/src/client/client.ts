@@ -23,6 +23,7 @@
  * caller's. **`sdk(factory)`** hands the factory `fetch` (preferred) and `accessToken()`.
  */
 
+import { normalisePublicUrl } from '@rocketflare/kit-contracts/integrations'
 import { activeSpan, withActiveSpan } from '@rocketflare/kit-core/observability/internal/context'
 import {
   ATTR,
@@ -292,9 +293,12 @@ export function createIntegrationClient(
     let url: URL
     try {
       const text = String(input)
-      // A path ("/rest/api/2/myself") is joined to the installation's address; the pin checks the result.
-      const path = address && text.startsWith('/')
-      url = path ? new URL(text, address.origin) : new URL(text)
+      // A path ("/rest/api/2/myself") is appended to the installation's address, after the path it was
+      // entered with; its query is not carried. "//host/x" is not a path. The pin checks the result.
+      const path = address && text.startsWith('/') && !text.startsWith('//')
+      url = path
+        ? new URL(`${address.origin}${address.pathname.replace(/\/+$/, '')}${text}`)
+        : new URL(text)
     } catch {
       throw new IntegrationError('host_not_allowed', 'The URL is not an absolute URL')
     }
@@ -470,6 +474,6 @@ export function createIntegrationClient(
     },
     connection: { id: row.id, ownerType: row.ownerType, ownerUserId: row.ownerUserId },
     actingAs: acting.actingAs,
-    baseUrl: address?.origin ?? null,
+    baseUrl: address ? normalisePublicUrl(address) : null,
   }
 }

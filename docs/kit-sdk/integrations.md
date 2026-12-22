@@ -119,7 +119,7 @@ interface IntegrationClient
 - `sdk<T>(factory: (hooks: IntegrationSdkHooks) => T): T` — A vendor SDK built on this client's `fetch` (preferred) or its token provider.
 - `readonly connection: { readonly id: string readonly ownerType: 'org' | 'user' readonly ownerUserId: string | null }` — The connection this client acts for.
 - `readonly actingAs: string` — Whom the call runs as.
-- `readonly baseUrl: string | null` — The organisation's address for this vendor (`https://jira.acme.com`, an origin), when the integration declares `baseUrl` and an admin has entered one; else null.
+- `readonly baseUrl: string | null` — The organisation's address for this vendor as the admin entered it (`https://jira.acme.com`, or a full URL such as `https://hooks.slack.com/services/T0/B0/x`, query included), when the integration declares `baseUrl` and an admin has entered one; else null.
 
 ## IntegrationConnectedContext
 

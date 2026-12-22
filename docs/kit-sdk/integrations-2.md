@@ -10,7 +10,7 @@ The contents are in [`@rocketflare/kit-sdk/integrations`](integrations.md).
 
 function. Declared in `packages/kit-core/src/identity/idp/internal/standard-webhooks.ts`.
 
-The `webhook-*` headers that sign `body` with `secret` (`whsec_` and the base64 of the key), as a sender writes them.
+A Promise of the `webhook-*` headers (async: the HMAC is Web Crypto's) that sign `body` with `secret` (`whsec_` and the base64 of the key), as a sender writes them.
 
 ```ts
 async function signStandardWebhook( secret: string, input: { id: string; body: string; timestamp?: Date } ): Promise<{ 'webhook-id': string; 'webhook-timestamp': string; 'webhook-signature': string }>

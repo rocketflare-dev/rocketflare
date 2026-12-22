@@ -151,10 +151,13 @@ export interface IntegrationClient {
   /** Whom the call runs as: `person`, `system:<unit>` or `act_as:<userId>`. */
   readonly actingAs: string
   /**
-   * The organisation's address for this vendor (`https://jira.acme.com`, an origin), when the
+   * The organisation's address for this vendor as the admin entered it (`https://jira.acme.com`,
+   * or a full URL such as `https://hooks.slack.com/services/T0/B0/x`, query included), when the
    * integration declares `baseUrl` and an admin has entered one; else null. Calls are pinned to its
-   * host as well as to `hosts`, and `fetch('/rest/api/2/myself')` joins a path to it. `health` and
-   * tools build their URLs from it, never from a literal.
+   * host as well as to `hosts`. One rule: `fetch(client.baseUrl, ...)` posts to the URL exactly as
+   * entered, and `fetch('/rest/api/2/myself')` appends a path to the entered path (its query is not
+   * carried). `health` and tools build their URLs from it, never from a literal. Never log it: a
+   * query or path may hold a token.
    */
   readonly baseUrl: string | null
 }
@@ -456,8 +459,8 @@ export interface IntegrationOutboundWebhook {
   /**
    * Where it is sent. `hosts` (the default): a host the integration declares. `admin`: the address
    * an admin entered for the installation (`baseUrl`), which the integration must declare. There is
-   * one address per installation, not one per webhook; a handler that needs several paths on it
-   * passes them to `client.fetch`.
+   * one address per installation, not one per webhook. A handler posts to `client.baseUrl`, the URL
+   * as entered, or passes a path starting with `/` that is appended to its path.
    */
   readonly target?: IntegrationOutboundTarget
 }
@@ -494,8 +497,8 @@ export interface IntegrationDefinition<Settings extends z.ZodType = z.ZodType> {
   /**
    * The vendor's address differs per organisation (a self-hosted server, a regional site): an
    * admin enters it on the installation, checked by `integrationBaseUrlSchema` (https, no port, no
-   * user name, a public host) and kept as its origin. `by: 'admin'` is the only source; `label`
-   * names the field.
+   * user name, a public host, no fragment) and kept whole, path and query included (a webhook
+   * address is a full URL). `by: 'admin'` is the only source; `label` names the field.
    */
   readonly baseUrl?: { readonly by: 'admin'; readonly label: string; readonly help?: string }
   /** One or more ways to connect. */

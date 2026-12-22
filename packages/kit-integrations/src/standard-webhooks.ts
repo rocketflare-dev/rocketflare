@@ -11,8 +11,8 @@ import { signStandardWebhook } from '@rocketflare/kit-core/identity/idp/internal
 
 /**
  * For an outbound handler whose target expects Standard Webhooks: `standardWebhooks.sign(secret, id,
- * timestamp, body)` answers the `webhook-id`, `webhook-timestamp` and `webhook-signature` headers to
- * send with `body` (the exact string sent). Use `ctx.deliveryId` as the id: it is the same on every
+ * timestamp, body)` is async: it answers a Promise of the `webhook-id`, `webhook-timestamp` and
+ * `webhook-signature` headers to send with `body` (the exact string sent), so `await` it. Use `ctx.deliveryId` as the id: it is the same on every
  * retry, so the target can deduplicate.
  */
 export const standardWebhooks = {

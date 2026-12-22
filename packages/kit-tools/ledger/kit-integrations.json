@@ -128,7 +128,7 @@
     "kit-integrations/./health#stateFromCounters": { "kind": "function", "tier": "public", "hash": "4065dd0360f2", "refs": ["IntegrationConnectionState"] },
     "kit-integrations/./installations#defaultPolicy": { "kind": "function", "tier": "public", "hash": "947928810e70", "refs": ["IntegrationPolicy"] },
     "kit-integrations/./installations#integrationOverviewAs": { "kind": "function", "tier": "public", "hash": "469ad0118ac1", "refs": ["IntegrationOverviewResponse","IntegrationsScope"] },
-    "kit-integrations/./installations#toInstallation": { "kind": "function", "tier": "public", "hash": "1d2c57612fd0", "refs": ["IntegrationInstallation"] },
+    "kit-integrations/./installations#toInstallation": { "kind": "function", "tier": "public", "hash": "4efb8f0487b8", "refs": ["IntegrationInstallation"] },
     "kit-integrations/./installations#updateInstallationAs": { "kind": "function", "tier": "public", "hash": "c36966f8ae31", "refs": ["IntegrationInstallation","IntegrationsScope","UpdateIntegrationInstallationRequest"] },
     "kit-integrations/./internal/credentials#CredentialInput": { "kind": "interface", "tier": "kit-internal", "hash": "1fcd4ad554c7", "refs": [] },
     "kit-integrations/./internal/credentials#OpenedCredentials": { "kind": "interface", "tier": "kit-internal", "hash": "648a333d93b9", "refs": [] },

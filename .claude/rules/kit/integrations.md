@@ -97,7 +97,17 @@ its config into the unit's shared `config`. `pnpm cli integrations connect <id>`
   stand, to fail a try: a 5xx, a 429 and a timeout are retried by the queue, a 4xx fails the delivery at once
 - **A handler for an event about a restrictable row runs as the system actor and must send no more than the
   connected party may see.** It acts as `system:<unit>`, never a person, so the row's own access checks do not
-  narrow it: choose the fields in the handler. Review it like a tool that reads the row for a stranger
+  narrow it: choose the fields in the handler, ids and the few facts the target needs, never the row. Review it
+  like a tool that reads the row for a stranger
+- **The admin's address is a whole URL, path and query kept** (https, a public host; no port, user name or
+  fragment). For `target: 'admin'` post to `ctx.client.baseUrl` exactly as entered, or `client.fetch('/path')` to
+  append a path to the entered one (its query is not carried). Never log it, put it in an error you throw or
+  send it anywhere: a path or query may hold the target's token. Only whoever manages the integration sees more
+  than its host
+- **Sign with `await standardWebhooks.sign(secret, ctx.deliveryId, new Date(), body)`** (async: a Promise of the
+  `webhook-*` headers) for a target that expects Standard Webhooks, over the exact string you send. Prove a
+  handler with `fixtures/outbound-vendor` as the model: emit, `deliverEvents`, `runQueuedJobs(env, db,
+  'integrations.outbound')`, then verify the request with `verifyStandardWebhook`
 - **The handler is idempotent on `ctx.deliveryId`**, the same on every retry and every Replay: send it as the
   message id (`standardWebhooks.sign(secret, ctx.deliveryId, new Date(), body)` for a target that expects
   Standard Webhooks) so the target can drop a repeat. An integration of people's own accounts (`ownership: 'user'`)

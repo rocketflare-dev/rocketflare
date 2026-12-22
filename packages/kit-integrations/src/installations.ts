@@ -44,7 +44,7 @@ import { integrationConnections, integrationInstallations } from './schema'
 type InstallationRow = typeof integrationInstallations.$inferSelect
 
 /** An installation on the wire. Never the secret: only whether one is set. */
-export function toInstallation(row: InstallationRow): IntegrationInstallation {
+export function toInstallation(row: InstallationRow, canManage = true): IntegrationInstallation {
   return {
     id: row.id,
     integrationId: row.integrationId,
@@ -54,7 +54,8 @@ export function toInstallation(row: InstallationRow): IntegrationInstallation {
     ownAppClientId: row.ownAppClientId,
     ownAppSecretExpiresAt: row.ownAppSecretExpiresAt,
     externalTenantId: row.externalTenantId,
-    baseUrl: row.baseUrl,
+    // Whoever may not manage the integration sees the host only: a path or query may hold a token.
+    baseUrl: row.baseUrl && !canManage ? new URL(row.baseUrl).origin : row.baseUrl,
     policy: row.policy,
     settings: row.settings,
     createdAt: row.createdAt,
@@ -144,7 +145,19 @@ export async function integrationOverviewAs(
       )
       return {
         integration: describeIntegration(entry, cfg as unknown as Record<string, unknown>),
-        installation: installation ? toInstallation(installation) : null,
+        installation: installation
+          ? toInstallation(
+              installation,
+              auth.ability.can(
+                'update',
+                tenantInstance(
+                  'Integration',
+                  { tenantId, integrationId: entry.definition.id },
+                  tenantId
+                )
+              )
+            )
+          : null,
         organisationConnections: connections
           .filter(c => c.integrationId === entry.definition.id && c.ownerType === 'org')
           .map(wire),
@@ -190,7 +203,7 @@ export async function updateInstallationAs(
   }
 
   // The address is checked here, not only by the route's schema: a service called any other way
-  // holds the same rule, and what is stored is always an origin on a public https host.
+  // holds the same rule, and what is stored is always a public https URL, its path and query kept.
   let baseUrl: string | null | undefined
   if (request.baseUrl !== undefined && request.baseUrl !== null) {
     if (!definition.baseUrl) {
@@ -287,10 +300,10 @@ export async function updateInstallationAs(
         metadata: {
           integrationId,
           changed: Object.keys(request),
-          // The address is not a secret: the audit says which host it moved from and to.
+          // Which host it moved from and to; never the path or query, which may hold a token.
           ...(addressChanged && {
-            baseUrlFrom: existing?.baseUrl ?? null,
-            baseUrlTo: baseUrl,
+            baseUrlFrom: existing?.baseUrl ? new URL(existing.baseUrl).origin : null,
+            baseUrlTo: baseUrl ? new URL(baseUrl).origin : null,
           }),
         },
       },

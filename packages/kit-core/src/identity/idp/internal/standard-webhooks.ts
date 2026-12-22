@@ -79,8 +79,8 @@ function bytesBase64(bytes: Uint8Array): string {
 }
 
 /**
- * The `webhook-*` headers that sign `body` with `secret` (`whsec_` and the base64 of the key), as a
- * sender writes them: the receiver's `verifyStandardWebhook` accepts them within the tolerance.
+ * A Promise of the `webhook-*` headers (async: the HMAC is Web Crypto's) that sign `body` with
+ * `secret` (`whsec_` and the base64 of the key), as a sender writes them: the receiver's `verifyStandardWebhook` accepts them within the tolerance.
  * `id` is the delivery's id, the same on every retry; `timestamp` defaults to now.
  */
 export async function signStandardWebhook(

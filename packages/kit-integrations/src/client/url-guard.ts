@@ -36,5 +36,5 @@ export function hostAllowed(url: URL, hosts: readonly string[]): boolean {
  */
 export function pinnableBaseUrl(declared: boolean, stored: string | null): URL | null {
   if (!declared || !stored || publicHttpsUrlProblem(stored) !== null) return null
-  return new URL(new URL(stored).origin)
+  return new URL(stored)
 }
