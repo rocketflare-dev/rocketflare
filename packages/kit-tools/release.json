@@ -1176,7 +1176,7 @@
     "kit-integrations": {
       "name": "@rocketflare/kit-integrations",
       "version": "1.14.0",
-      "digest": "92d516cb5074d49b1a77e33f5dde70e6ace5bfdf9a01ab753562b05db40b7f7b",
+      "digest": "9f40cfb6eb8e62aab63d61150035d2371223e65b03934ab8637e55495cfb9c34",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1228,7 +1228,7 @@
         "src/tables/mcp.ts": "75008953bfb09f0675ab235d3b1633a1ca6906a386c89f8b8d08952ba30b45d7",
         "src/unit.ts": "c2c346bd1f884d933788e09759e5d5aa456b5675eadb20fc206957e74c8c03ee",
         "tests/api/integrations-acting.test.ts": "b7c6a5cd0ab6d98acb4ce8b11a924e11bc1c38ca71603d5ed5e2c40ff4fc079d",
-        "tests/api/integrations-base-url.test.ts": "cc95e0f71a207f9d36a880a89fbb9206cfa247de70881082802ac88a3e2a479a",
+        "tests/api/integrations-base-url.test.ts": "3a2e22da41cc061cb670b45f235c9070d6ff6381100465e880ec49a14bce6c32",
         "tests/api/integrations-client-credentials.test.ts": "2b6a1b25891a276d8c29927c36f6799b7a109ad20d5f0ab17efd71495010a9e6",
         "tests/api/integrations-client.test.ts": "d1db9cce22884be1d97212bee15efb78ffd1b7a1e042534934864dc586b6dbc0",
         "tests/api/integrations-connect.test.ts": "a265d0085ea8e9b558642092c3dccb3b5277d0dfd9775023a557977f05750073",
