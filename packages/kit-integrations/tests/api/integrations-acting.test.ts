@@ -89,7 +89,7 @@ describe('whose credential acts', () => {
     })
     const other = await ask(w, 'mine', 'member2')
     expect(other).toMatchObject({ ok: false, error: 'not_connected' })
-    expect((other as { hint: string }).hint).toContain('Connect your own Mine')
+    expect((other as { hint: string }).hint).toContain('their own Mine account')
     expect(await ask(w, 'mine', 'member')).toMatchObject({ ok: true })
   })
 
@@ -270,7 +270,7 @@ describe('R1 a provider declares tools and gets the rest', () => {
       await (byName('mine_notes').handler as (i: unknown) => Promise<string>)({})
     )
     expect(result).toMatchObject({ error: 'not_connected' })
-    expect(result.hint).toContain('Connect your own Mine')
+    expect(result.hint).toContain('their own Mine account')
     expect(vendor.calls).toHaveLength(0)
   })
 

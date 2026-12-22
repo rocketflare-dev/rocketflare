@@ -12,14 +12,19 @@ import {
   MCP_INTEGRATION_ID,
 } from '@rocketflare/kit-contracts/integrations'
 import { useState } from 'react'
+import { CALLBACK_ERROR_WORDS } from '../../display/integrations'
 import { useAuth } from '../../hooks/useAuth'
 import { useConnectIntegration, useIntegrationOverview } from '../../hooks/useIntegrations'
-import { useConnectMcpServer, useIntegrationMcpServers } from '../../hooks/useMcpServers'
+import {
+  useConnectMcpServer,
+  useIntegrationMcpServers,
+  useMcpConnections,
+} from '../../hooks/useMcpServers'
 import { usePermissions } from '../../hooks/usePermissions'
 import { instanceOf } from '../permissions/AbilityContext'
 import type { ChatCardProps } from '../plugins/plugin-slots'
 import { ApiKeyForm } from './ApiKeyForm'
-import { IntegrationMark } from './IntegrationCards'
+import { IntegrationMark, useRedirectOutcome } from './IntegrationCards'
 
 /** The conversation's own path, so the sign-in brings the person back to it. Same-origin, relative. */
 export function chatReturnPath(conversationId: string | undefined): string {
@@ -89,16 +94,26 @@ function ConnectMcpServer({
   const { user } = useAuth()
   const [key, setKey] = useState<string | null>(null)
   const [done, setDone] = useState(false)
+  // Back from the service's sign-in: what it said, and the person's connections as they are now.
+  const { outcome } = useRedirectOutcome()
+  const mine = useMcpConnections('mine')
 
   const server = servers.data?.items.find(s => s.id === serverId)
   if (!server) return null
   const item = { title: server.title, iconUrl: null }
-  if (done) {
+  const connected =
+    done ||
+    (mine.data?.items ?? []).some(
+      c => c.mcpServerId === serverId && c.state !== 'disconnected' && c.state !== 'needs_reconnect'
+    )
+  const failed = outcome.error
+    ? (CALLBACK_ERROR_WORDS[outcome.error]?.text ??
+      `${server.title} did not finish connecting. Try again in a moment.`)
+    : null
+  if (connected) {
     return (
       <Frame item={item}>
-        <p className="text-sm text-muted">
-          You connected {server.title}. Ask again and I will carry on.
-        </p>
+        <p className="text-sm text-muted">Connected. Ask again and I will use {server.title}.</p>
       </Frame>
     )
   }
@@ -173,14 +188,16 @@ function ConnectMcpServer({
 
   return (
     <Frame item={item}>
-      <p className="text-sm text-muted">You have not connected {server.title} yet.</p>
+      <p className="text-sm text-muted" role={failed ? 'alert' : undefined}>
+        {failed ?? `You have not connected ${server.title} yet.`}
+      </p>
       <button
         type="button"
         className="btn btn-sm btn-primary mt-2 pointer-coarse:min-h-11"
         disabled={connect.isPending}
         onClick={() => (server.auth.kind === 'api_key' ? setKey('') : void start())}
       >
-        Connect
+        {failed ? 'Try again' : 'Connect'}
       </button>
     </Frame>
   )
