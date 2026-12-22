@@ -20,6 +20,8 @@ its config into the unit's shared `config`. What the kit holds and its gaps: `do
   run time; a wildcard or a host you do not need lets a model-chosen URL reach it
 - **A secret is only a name in the declaration** (`operatorApp: { clientIdKey, clientSecretKey }`), the value
   in `.dev.vars` and `pnpm provision`, never in a toml, a default or a test
+- **Disconnect and remove revoke at the vendor, best effort**: declare `revocationUrl` in `oauth2Auth` (RFC 7009,
+  on `hosts`) or `revoke(ctx)` on the integration; a failure is noted on the connection, never blocks
 - A vendor conversation the kit cannot do (m365's consent proof) is `completeConsent`, which hands back what
   it proved; it never stores a token itself
 

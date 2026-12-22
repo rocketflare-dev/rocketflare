@@ -31,15 +31,18 @@ import {
   NotFoundError,
 } from '@rocketflare/kit-core/http/errors'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { assertCanOn, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import { rulesToSql } from '@rocketflare/kit-core/permissions/internal/rules-sql'
 import { tenantInstance } from '@rocketflare/kit-core/permissions/internal/subjects'
 import type { Defer } from '@rocketflare/kit-core/platform/types'
 import { and, count, desc, eq, type SQL } from 'drizzle-orm'
+import type { ClientEnv } from './client/env'
 import type { IntegrationsConfig } from './config'
 import { deleteCredentials, putCredential } from './internal/credentials'
 import type { IntegrationsDatabase } from './internal/database'
 import { type IntegrationUnit, registeredIntegration } from './registry'
+import { REVOKE_FAILED_CODE, revokeAtVendor } from './revoke'
 import { integrationConnections, integrationInstallations } from './schema'
 
 /** The row a connection is stored as. */
@@ -52,6 +55,10 @@ export interface IntegrationsScope {
   readonly units: readonly IntegrationUnit[]
   readonly auth: AuthContext
   readonly defer: Defer
+  /** Where a failed revocation is logged (no secret ever is). Absent: not logged. */
+  readonly logger?: Pick<Logger, 'warn'>
+  /** The seams a test replaces (`fetch`, `now`); what the vendor calls go through. */
+  readonly client?: Partial<ClientEnv>
 }
 
 export const INTEGRATIONS_FEATURE = 'integrations'
@@ -304,9 +311,9 @@ export async function createConnectionAs(
 }
 
 /**
- * `POST /api/integrations/connections/:id/disconnect`: delete the credentials, keep the row and
- * whatever the integration mirrored for it, and mark it `disconnected`. (Revoking at the vendor,
- * best effort, is the connect flows' hook, next ticket.)
+ * `POST /api/integrations/connections/:id/disconnect`: revoke the credential at the vendor (best
+ * effort, `./revoke.ts`), delete it, keep the row and whatever the integration mirrored for it, and
+ * mark it `disconnected`. A revocation that failed is noted on the row and never blocks this.
  */
 export async function disconnectConnectionAs(
   scope: IntegrationsScope,
@@ -316,10 +323,14 @@ export async function disconnectConnectionAs(
   admitIntegrations(auth)
   const row = await loadConnectionFor(scope, id, 'update')
   const tenantId = tenantOf(auth)
+  const note = await revokeAtVendor(scope, row)
   await deleteCredentials(db, { tenantId, connectionId: row.id })
   const [updated] = await db
     .update(integrationConnections)
-    .set({ state: 'disconnected', lastProblem: null })
+    .set({
+      state: 'disconnected',
+      lastProblem: note ? { code: REVOKE_FAILED_CODE, message: note, at: new Date() } : null,
+    })
     .where(
       and(eq(integrationConnections.tenantId, tenantId), eq(integrationConnections.id, row.id))
     )
@@ -329,7 +340,7 @@ export async function disconnectConnectionAs(
 }
 
 /**
- * `DELETE /api/integrations/connections/:id`: remove the row, its credentials (cascade) and what a
+ * `DELETE /api/integrations/connections/:id`: revoke at the vendor (best effort), remove the row, its credentials (cascade) and what a
  * plugin keeps for it behind a `(tenant_id, connection_id)` foreign key with `onDelete: 'cascade'`.
  */
 export async function removeConnectionAs(scope: IntegrationsScope, id: string): Promise<void> {
@@ -337,6 +348,7 @@ export async function removeConnectionAs(scope: IntegrationsScope, id: string): 
   admitIntegrations(auth)
   const row = await loadConnectionFor(scope, id, 'delete')
   const tenantId = tenantOf(auth)
+  await revokeAtVendor(scope, row)
   await db
     .delete(integrationConnections)
     .where(

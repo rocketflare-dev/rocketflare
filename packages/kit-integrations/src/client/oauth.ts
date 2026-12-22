@@ -129,6 +129,43 @@ export async function requestToken(
   }
 }
 
+export const REVOKE_TIMEOUT_MS = 5_000
+
+/**
+ * RFC 7009: POST the token to `revocationUrl` (pinned to `hosts`), under a short timeout. Any
+ * non-2xx or a failure to connect throws a sentence with no URL, token or body.
+ */
+export async function requestRevocation(
+  fetchImpl: FetchLike,
+  revocationUrl: string,
+  hosts: readonly string[],
+  body: Record<string, string>,
+  timeoutMs: number = REVOKE_TIMEOUT_MS
+): Promise<void> {
+  const url = new URL(revocationUrl)
+  if (!hostAllowed(url, hosts)) {
+    throw new IntegrationError('host_not_allowed', 'The revocation endpoint host is not allowed')
+  }
+  let response: Response
+  try {
+    response = await fetchImpl(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
+      body: new URLSearchParams(body).toString(),
+      redirect: 'error',
+      signal: AbortSignal.timeout(timeoutMs),
+    })
+  } catch {
+    throw new IntegrationError('request_failed', 'The revocation endpoint could not be reached')
+  }
+  await response.body?.cancel().catch(() => {})
+  if (!response.ok) {
+    throw new IntegrationError('request_failed', 'The revocation endpoint refused the request', {
+      status: response.status,
+    })
+  }
+}
+
 async function readCapped(response: Response): Promise<string> {
   const reader = response.body?.getReader()
   if (!reader) return ''

@@ -8,7 +8,9 @@
  * - **Organisation connections they made are flagged `needs_reconnect`, not deleted**: the
  *   organisation's integration keeps its data and an admin reconnects it with a service account.
  *
- * Revoking the credential at the vendor, best effort, joins this with the connect flows.
+ * No credential is revoked at the vendor here: a removed membership has already cascaded the
+ * person's connections away (credentials with them) before this runs, and a hook in the removal's
+ * transaction has neither the keys nor should it call a vendor. Disconnect and remove revoke (`./revoke.ts`).
  */
 import type { MembershipEnded } from '@rocketflare/kit-core/units/units'
 import { and, eq, ne } from 'drizzle-orm'

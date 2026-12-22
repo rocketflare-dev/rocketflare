@@ -45,6 +45,11 @@ export interface OAuth2Auth {
   readonly kind: 'oauth2'
   readonly authorizeUrl: string
   readonly tokenUrl: string
+  /**
+   * RFC 7009 revocation endpoint, called on disconnect and remove with the refresh token (else the
+   * access token) and the client authentication the token endpoint uses. An https URL on `hosts`.
+   */
+  readonly revocationUrl?: string
   /** The scopes the integration needs; the installation's policy may add, never remove. */
   readonly scopes: readonly string[]
   /** Always on: a code flow without PKCE is refused. */
@@ -139,6 +144,17 @@ export interface IntegrationIdentity {
   readonly externalAccountId?: string
 }
 
+/** What a provider's `revoke` is handed. The tokens are the credential about to be deleted. */
+export interface IntegrationRevokeContext {
+  readonly client: IntegrationClient
+  /** The stored refresh token, when the connection has one: revoke this in preference. */
+  readonly refreshToken: string | null
+  /** The stored access token (or API key), when there is one. */
+  readonly accessToken: string | null
+  /** Aborts at the revocation timeout; pass it to `client.fetch`. */
+  readonly signal: AbortSignal
+}
+
 /** What a provider's `completeConsent` hands back once it has proved the admin's consent. */
 export interface IntegrationConsent {
   /** The vendor's id for the organisation's account (an Entra tenant id). Bound to the installation. */
@@ -184,6 +200,13 @@ export interface IntegrationDefinition<Settings extends z.ZodType = z.ZodType> {
     readonly params: Readonly<Record<string, string>>
     readonly exchange: (tenant: string) => Promise<{ readonly accessToken: string }>
   }) => Promise<IntegrationConsent>
+  /**
+   * A vendor-specific revocation, for a vendor with no RFC 7009 endpoint (or one that needs more).
+   * Called before a connection's credentials are deleted (disconnect, remove), best effort and
+   * under a short timeout: a throw or a timeout is logged, noted on the connection and never
+   * blocks the disconnect. `client` is pinned to `hosts`. After `revocationUrl`, when both are set.
+   */
+  readonly revoke?: (ctx: IntegrationRevokeContext) => Promise<void>
   /** Runs when a connection is made, from Test, and at most hourly. */
   readonly health?: (client: IntegrationClient) => Promise<IntegrationHealth>
   /** Zod contracts of the events the integration emits (`<id>.<name>`). */
@@ -253,12 +276,17 @@ export function integrationProblems(def: IntegrationDefinition): string[] {
       for (const [label, url] of [
         ['authorizeUrl', auth.authorizeUrl],
         ['tokenUrl', auth.tokenUrl],
+        ...(auth.revocationUrl ? ([['revocationUrl', auth.revocationUrl]] as const) : []),
       ] as const) {
         if (!hostOf(url)) problems.push(`oauth2Auth ${label} is not an https URL`)
       }
       const tokenHost = hostOf(auth.tokenUrl)
       if (tokenHost && !def.hosts.includes(tokenHost)) {
         problems.push(`oauth2Auth tokenUrl host "${tokenHost}" is not in hosts`)
+      }
+      const revocationHost = auth.revocationUrl ? hostOf(auth.revocationUrl) : null
+      if (revocationHost && !def.hosts.includes(revocationHost)) {
+        problems.push(`oauth2Auth revocationUrl host "${revocationHost}" is not in hosts`)
       }
       if (auth.flows.includes('admin_consent') && !auth.adminConsentUrl) {
         problems.push('oauth2Auth flow admin_consent needs adminConsentUrl')

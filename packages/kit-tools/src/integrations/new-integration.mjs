@@ -51,6 +51,8 @@ function integrationSource({ id, auth }) {
       ? `    oauth2Auth({
       authorizeUrl: 'https://${login}/oauth/authorize',
       tokenUrl: 'https://${login}/oauth/token',
+      // Revoked at the vendor on disconnect (RFC 7009), best effort; the host must be in \`hosts\`.
+      // revocationUrl: 'https://${login}/oauth/revoke',
       scopes: ['read'],
       pkce: true,
       flows: ['auth_code'],

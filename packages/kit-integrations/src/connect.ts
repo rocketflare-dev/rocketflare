@@ -84,7 +84,7 @@ const connectStateSchema = z.object({
 })
 
 /** What the scope's `fetch` and clock are: the same seams the client uses. */
-export type ConnectScope = IntegrationsScope & { readonly client?: Partial<ClientEnv> }
+export type ConnectScope = IntegrationsScope
 
 function envOf(scope: ConnectScope): ClientEnv {
   return { ...scope.client, db: scope.db, cfg: scope.cfg, units: scope.units }
