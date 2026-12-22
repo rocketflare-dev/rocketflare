@@ -214,6 +214,8 @@ export default defineConfig({
           cwd: WEB,
           encoding: 'utf8',
           stdio: 'pipe',
+          // CI forces colour, which puts escape codes between "Tests" and the count.
+          env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' },
         }
       )
     } catch (error) {
