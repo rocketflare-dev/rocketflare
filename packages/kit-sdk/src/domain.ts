@@ -27,10 +27,21 @@ export function domainIdProblem(id: string, sharedId: string): string | null {
   return null
 }
 
+/** What a domain written without its `shared` half is told: the half, where it goes, and its shape. */
+function missingShared(fn: string, id: unknown): string {
+  return (
+    `${fn}: the domain '${String(id)}' has no \`shared\` half. Add \`shared\` (its \`SharedDomain\`, ` +
+    `\`{ id: '${String(id)}', label: '…' } as const satisfies SharedDomain\` in ` +
+    `packages/shared/src/${String(id)}/index.ts, listed in packages/shared/src/app.ts) to the call. ` +
+    `Rules: .claude/rules/kit/domains.md`
+  )
+}
+
 export function defineDomain<const S extends SharedPlugin>(
   definition: DomainDefinition<S>
 ): ServerDomain<S> {
   const { id, dependsOn = [], tablePrefix: _prefix, tables: _tables, ...slots } = definition
+  if (!definition.shared) throw new Error(missingShared('defineDomain', id))
   const problem = domainIdProblem(id, definition.shared.id)
   if (problem) throw new Error(`defineDomain: ${problem}`)
   return Object.freeze({
@@ -50,6 +61,7 @@ export function defineDomainUi<
   const S extends SharedPlugin,
   const Q extends Readonly<Record<string, unknown>> | undefined = undefined,
 >(definition: DomainUiDefinition<S> & { readonly queryKeys?: Q }): DefinedUiDomain<S, Q> {
+  if (!definition.shared) throw new Error(missingShared('defineDomainUi', definition.id))
   const problem = domainIdProblem(definition.id, definition.shared.id)
   if (problem) throw new Error(`defineDomainUi: ${problem}`)
   return Object.freeze({

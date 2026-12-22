@@ -26,6 +26,7 @@ import {
   runGroupsList,
 } from '@rocketflare/kit-cli/commands/groups'
 import {
+  runIntegrationsConnect,
   runIntegrationsList,
   runIntegrationsStatus,
   runIntegrationsTest,
@@ -190,7 +191,7 @@ features
 
 const integrations = program
   .command('integrations')
-  .description('the connections to outside services (Microsoft 365, …) the key can see')
+  .description('the connections to outside services (a CRM, a calendar, …) the key can see')
 integrations
   .command('list')
   .description('list connections with their status')
@@ -204,6 +205,23 @@ integrations
   .description('each integration, whether it is on, and its connections by status')
   .action(
     action((ctx, cmd) => runIntegrationsStatus(ctx, cmd.args[0] ? String(cmd.args[0]) : undefined))
+  )
+integrations
+  .command('connect <integrationId>')
+  .description(
+    'connect an API-key integration; the key comes from standard input or --key-file, never an argument'
+  )
+  .option('--owner <who>', "org (the organisation's) or user (yours)", 'org')
+  .option('--key-file <path>', 'read the key from this file instead of standard input')
+  .option('--enable', 'turn the integration on for the organisation when it is off')
+  .action(
+    action((ctx, cmd) =>
+      runIntegrationsConnect(ctx, String(cmd.args[0] ?? ''), {
+        owner: cmd.opts().owner,
+        keyFile: cmd.opts().keyFile,
+        enable: cmd.opts().enable,
+      })
+    )
   )
 integrations
   .command('test <connectionId>')

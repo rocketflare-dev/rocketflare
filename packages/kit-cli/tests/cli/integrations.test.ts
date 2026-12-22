@@ -1,6 +1,11 @@
-/** `integrations list | status | test`: plain status words, the contract's routes, exit codes. */
+/** `integrations list | status | connect | test`: plain status words, the contract's routes, exit codes. */
+
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
+  runIntegrationsConnect,
   runIntegrationsList,
   runIntegrationsStatus,
   runIntegrationsTest,
@@ -155,5 +160,147 @@ describe('integrations', () => {
     const { ctx, out } = await testContext({ store, fetch: api.fetch })
     await runIntegrationsTest(ctx, CONN)
     expect(out.content()).toContain('Connected')
+  })
+})
+
+describe('integrations connect', () => {
+  const SECRET = 'sk_live_do-not-print-0123456789'
+  const descriptor = (over: Record<string, unknown> = {}) => ({
+    id: 'crm',
+    unit: 'crm',
+    title: 'Crm',
+    description: 'Contacts in the CRM.',
+    iconUrl: null,
+    auth: ['api_key'],
+    oauthFlows: [],
+    ownership: 'both',
+    many: false,
+    credentialFields: [{ name: 'apiKey', label: 'API key', secret: true }],
+    permissions: [],
+    available: true,
+    baseUrl: null,
+    ...over,
+  })
+  const installation = (enabled: boolean) => ({
+    id: INSTALL,
+    integrationId: 'crm',
+    enabled,
+    appMode: 'operator',
+    hasOwnAppSecret: false,
+    ownAppClientId: null,
+    ownAppSecretExpiresAt: null,
+    externalTenantId: null,
+    baseUrl: null,
+    policy: { allowUserConnections: true, extraScopes: [] },
+    settings: {},
+    createdAt: '2026-12-01T10:00:00.000Z',
+    updatedAt: '2026-12-01T10:00:00.000Z',
+    updatedByUserId: null,
+  })
+  const server = (opts: { enabled: boolean | null; descriptor?: Record<string, unknown> }) =>
+    mockFetch({
+      '/api/integrations': () =>
+        jsonResponse({
+          items: [
+            {
+              integration: descriptor(opts.descriptor),
+              installation: opts.enabled === null ? null : installation(opts.enabled),
+              organisationConnections: [],
+              myConnections: [],
+            },
+          ],
+        }),
+      '/api/integrations/crm/installation': () => jsonResponse(installation(true)),
+      '/api/integrations/crm/connections': () =>
+        jsonResponse({
+          kind: 'connected',
+          connection: connection('healthy', { integrationId: 'crm', label: 'Crm' }),
+        }),
+    })
+  const bodyOf = (call?: { init: RequestInit }) => JSON.parse(String(call?.init.body ?? '{}'))
+  const keyOn = (text = `${SECRET}\n`) => ({ readStdin: async () => text, stdinIsTerminal: false })
+
+  it('R1: connects an organisation key from stdin through the UI routes; the key is in the body only', async () => {
+    const store = await loggedIn()
+    const api = server({ enabled: true })
+    const { ctx, out, log } = await testContext({ store, fetch: api.fetch })
+    await runIntegrationsConnect(ctx, 'crm', keyOn())
+    const post = api.calls.find(c => c.url.pathname === '/api/integrations/crm/connections')
+    expect(post?.init.method).toBe('POST')
+    expect(bodyOf(post)).toEqual({ method: 'api_key', owner: 'org', fields: { apiKey: SECRET } })
+    expect(api.calls.some(c => c.init.method === 'PUT')).toBe(false)
+    expect(out.content()).toContain('Connected Crm for your organisation')
+    expect(out.content()).not.toContain(SECRET)
+    expect(JSON.stringify(log)).not.toContain(SECRET)
+    expect(api.calls.map(c => c.url.href).join(' ')).not.toContain(SECRET)
+  })
+
+  it('R1: --key-file is read and --owner user is sent; the key is not echoed, json included', async () => {
+    const store = await loggedIn()
+    const dir = await mkdtemp(join(tmpdir(), 'rf-key-'))
+    const keyFile = join(dir, 'key')
+    await writeFile(keyFile, `${SECRET}\n`)
+    try {
+      const api = server({ enabled: true })
+      const { ctx, out } = await testContext({ store, fetch: api.fetch, json: true })
+      await runIntegrationsConnect(ctx, 'crm', { keyFile, owner: 'user' })
+      const post = api.calls.find(c => c.url.pathname === '/api/integrations/crm/connections')
+      expect(bodyOf(post)).toMatchObject({ owner: 'user', fields: { apiKey: SECRET } })
+      expect(out.content()).not.toContain(SECRET)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('R1: an integration that is off says so and sends nothing without --enable', async () => {
+    const store = await loggedIn()
+    const api = server({ enabled: false })
+    const { ctx } = await testContext({ store, fetch: api.fetch })
+    const error = await captureError(runIntegrationsConnect(ctx, 'crm', keyOn()))
+    expect(exitCodeFor(error)).toBe(1)
+    expect(error.message).toContain('off for your organisation')
+    expect(JSON.stringify(error)).not.toContain(SECRET)
+    expect(api.calls.map(c => c.url.pathname)).toEqual(['/api/integrations'])
+  })
+
+  it('R1: --enable turns an integration on (also with no installation yet) before it connects', async () => {
+    const store = await loggedIn()
+    for (const enabled of [false, null]) {
+      const api = server({ enabled })
+      const { ctx } = await testContext({ store, fetch: api.fetch })
+      await runIntegrationsConnect(ctx, 'crm', { ...keyOn(), enable: true })
+      expect(api.calls.map(c => `${c.init.method} ${c.url.pathname}`)).toEqual([
+        'GET /api/integrations',
+        'PUT /api/integrations/crm/installation',
+        'POST /api/integrations/crm/connections',
+      ])
+      expect(bodyOf(api.calls[1])).toEqual({ enabled: true })
+    }
+  })
+
+  it('R1: refuses a terminal, an empty key, a bad owner and an integration it cannot fill, before sending a key', async () => {
+    const store = await loggedIn()
+    const run = async (
+      options: Parameters<typeof runIntegrationsConnect>[2],
+      over?: Record<string, unknown>
+    ) => {
+      const api = server({ enabled: true, descriptor: over })
+      const { ctx } = await testContext({ store, fetch: api.fetch })
+      const error = await captureError(runIntegrationsConnect(ctx, 'crm', options))
+      expect(api.calls.some(c => c.url.pathname.endsWith('/connections'))).toBe(false)
+      return error.message
+    }
+    expect(await run({ stdinIsTerminal: true })).toContain('--key-file')
+    expect(await run(keyOn('  \n'))).toContain('empty')
+    expect(await run({ ...keyOn(), owner: 'everyone' as never })).toContain('--owner')
+    expect(await run(keyOn(), { auth: ['oauth2'], credentialFields: [] })).toContain('API key')
+    expect(
+      await run(keyOn(), {
+        credentialFields: [
+          { name: 'a', label: 'A', secret: true },
+          { name: 'b', label: 'B', secret: false },
+        ],
+      })
+    ).toContain('2 fields')
   })
 })

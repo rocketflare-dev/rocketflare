@@ -6,9 +6,12 @@ paths:
 ---
 # Integrations: a vendor an organisation connects
 
-`pnpm integration new <id> [--auth apikey|oauth2] [--in <domain|plugin>]` writes the declaration, its test
-and, for OAuth, the operator's secret names. List the result under the unit's `integrations` slot and spread
-its config into the unit's shared `config`. What the kit holds and its gaps: `docs/CONCEPTS.md` §17.
+`pnpm integration new <id> [--auth apikey|oauth2] [--in <domain|plugin>] [--title <name>] [--host <api host>]`
+writes the declaration, its test and, for OAuth, the operator's secret names. For a vendor that needs a domain
+of its own add `--new-domain`, which also writes the domain and its line in `apps/web/src/app.ts` and
+`packages/shared/src/app.ts`. Otherwise list the result under the unit's `integrations` slot, and for OAuth spread
+its config into the unit's shared `config`. `pnpm cli integrations connect <id>` connects an API-key integration
+(`--enable` turns it on first; the key on stdin or `--key-file`, never an argument). What the kit holds and its gaps: `docs/CONCEPTS.md` §17.
 
 ## Declaring
 
