@@ -28,6 +28,7 @@ import ApiKeys from './ApiKeys'
 import DomainAccessSettings from './DomainAccess'
 import General from './General'
 import GroupsSettings from './Groups'
+import IntegrationsSettings from './Integrations'
 import McpSettings from './Mcp'
 import People from './People'
 import PromptsSettings from './Prompts'
@@ -45,6 +46,7 @@ const CONTENT: Record<CoreSettingsTabId, () => ReactElement> = {
   'agent-models': () => <AgentModelsSettings />,
   usage: () => <UsageSettings />,
   mcp: () => <McpSettings />,
+  integrations: () => <IntegrationsSettings />,
 }
 
 /**

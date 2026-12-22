@@ -60,6 +60,7 @@ import { lazy, Suspense } from 'react'
 import { BrowserRouter, matchRoutes, Navigate, Route, Routes, useLocation } from 'react-router'
 import { kitUi } from '@/ui/kit'
 import Home from '@/ui/pages/Home'
+import { ADMIN_INTEGRATIONS_GUARD, MY_CONNECTIONS_GUARD } from '@/ui/pages/integrations-guards'
 import Login from '@/ui/pages/Login'
 import NotFound from '@/ui/pages/NotFound'
 
@@ -99,6 +100,8 @@ const TenantDetail = lazyPage(() => import('@/ui/pages/admin/TenantDetail'))
 const UserList = lazyPage(() => import('@/ui/pages/admin/UserList'))
 const UserDetail = lazyPage(() => import('@/ui/pages/admin/UserDetail'))
 const FeatureFlags = lazyPage(() => import('@/ui/pages/admin/FeatureFlags'))
+const AdminIntegrations = lazyPage(() => import('@/ui/pages/admin/Integrations'))
+const MyConnections = lazyPage(() => import('@/ui/pages/MyConnections'))
 
 // Dev-only TanStack Query devtools, off unless asked for: set `VITE_QUERY_DEVTOOLS=on` in
 // `apps/web/.env.local` (the toggle sits over the bottom of the page, where drawers, modals and
@@ -203,6 +206,17 @@ function ShellRoutes() {
       </Suspense>
     </Layout>
   )
+}
+
+/**
+ * `/settings/integrations`, the address the sign-in redirect, Home and emails use, opens the
+ * Integrations tab, keeping what the redirect carried (`?connected=`, `?integration_error=`).
+ */
+function IntegrationsLanding() {
+  const { search } = useLocation()
+  const params = new URLSearchParams(search)
+  params.set('tab', 'integrations')
+  return <Navigate to={`/settings?${params.toString()}`} replace />
 }
 
 /** Signed in, tenant optional — the holding pages. */
@@ -323,11 +337,20 @@ const SHELL_ROUTES = (
         </RequireGuard>
       }
     />
+    <Route path="/settings/integrations" element={<IntegrationsLanding />} />
     <Route
       path="/settings"
       element={
         <RequireGuard guard={SETTINGS_GUARD}>
           <SettingsLayout />
+        </RequireGuard>
+      }
+    />
+    <Route
+      path="/my-connections"
+      element={
+        <RequireGuard guard={MY_CONNECTIONS_GUARD}>
+          <MyConnections />
         </RequireGuard>
       }
     />
@@ -346,6 +369,14 @@ const SHELL_ROUTES = (
       <Route path="users" element={<UserList />} />
       <Route path="users/:id" element={<UserDetail />} />
       <Route path="feature-flags" element={<FeatureFlags />} />
+      <Route
+        path="integrations"
+        element={
+          <RequireGuard guard={ADMIN_INTEGRATIONS_GUARD}>
+            <AdminIntegrations />
+          </RequireGuard>
+        }
+      />
     </Route>
     {pluginRoutes('shell')}
     {pluginRoutes('workspace')}

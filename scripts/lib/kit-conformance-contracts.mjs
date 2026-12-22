@@ -303,7 +303,7 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
       'route:integrations',
       'integrations: the overview, installations and connections',
       [],
-      ['kit-cli'],
+      ['kit-cli', 'kit-ui'],
       {
         module: './routes/integrations',
         status: COVERED,

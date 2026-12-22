@@ -1,0 +1,159 @@
+/**
+ * What an integration card says, as pure functions and data: the one plain status for a card, the
+ * button that fixes it, and a sentence for every way the sign-in redirect can fail. Written for
+ * people who are not technical: none of these strings carries a technical word, and a test holds
+ * that. An app that words things differently passes its own `IntegrationWords` to the screens, so
+ * changing the words never means editing a page.
+ */
+import {
+  INTEGRATION_STATE_LABELS,
+  type IntegrationConnection,
+  type IntegrationConnectionState,
+  type IntegrationOverviewItem,
+} from '@rocketflare/kit-contracts/integrations'
+
+/** The status a card shows. `none` is "nothing connected yet", the one status with no connection. */
+export type CardStatus = IntegrationConnectionState | 'none'
+
+export type CardAction = 'connect' | 'reconnect' | 'test'
+
+/** Worst first: a card shows the state that most needs a person. */
+const WORST_FIRST: readonly IntegrationConnectionState[] = [
+  'needs_reconnect',
+  'error',
+  'degraded',
+  'healthy',
+  'disconnected',
+]
+
+/** The state one card shows for several connections: the worst of them, `none` for no connection. */
+export function cardStatus(
+  connections: readonly Pick<IntegrationConnection, 'state'>[]
+): CardStatus {
+  for (const state of WORST_FIRST) if (connections.some(c => c.state === state)) return state
+  return 'none'
+}
+
+/** The words for a card's status. Installation off reads "Turned off" even with nothing connected. */
+export function statusLabel(status: CardStatus, installationOff = false): string {
+  if (status === 'none')
+    return installationOff ? INTEGRATION_STATE_LABELS.disconnected : 'Not connected'
+  return INTEGRATION_STATE_LABELS[status]
+}
+
+/** The daisyUI tone of a status badge. */
+export function statusTone(status: CardStatus): 'success' | 'warning' | 'error' | 'neutral' {
+  if (status === 'healthy') return 'success'
+  if (status === 'needs_reconnect') return 'error'
+  if (status === 'degraded' || status === 'error') return 'warning'
+  return 'neutral'
+}
+
+/** The one main button: what fixes the status, or starts a connection. */
+export function mainAction(status: CardStatus): CardAction {
+  if (status === 'needs_reconnect') return 'reconnect'
+  if (status === 'none' || status === 'disconnected') return 'connect'
+  return 'test'
+}
+
+export const ACTION_LABELS: Record<CardAction, string> = {
+  connect: 'Connect',
+  reconnect: 'Reconnect',
+  test: 'Test connection',
+}
+
+export const TURN_OFF_LABEL = 'Turn off'
+
+/** Which connection the main button acts on: the first one in the card's status. */
+export function connectionToAct(
+  connections: readonly IntegrationConnection[],
+  status: CardStatus
+): IntegrationConnection | undefined {
+  return connections.find(c => c.state === status)
+}
+
+/**
+ * What happened and what to do, for a connection that is not working. Never the vendor's own text
+ * (that is under Details): the same plain sentence for every vendor, with its name filled in.
+ */
+export function problemSentence(title: string, state: IntegrationConnectionState): string | null {
+  switch (state) {
+    case 'needs_reconnect':
+      return `${title} stopped accepting our sign-in. Reconnect to keep everything up to date.`
+    case 'degraded':
+      return `${title} is not answering as it should. Test the connection to check again. If it keeps failing, reconnect.`
+    case 'error':
+      return `${title} hit a problem that reconnecting will not fix. Open Details to see what it says, then test the connection.`
+    case 'disconnected':
+      return `${title} is turned off. Connect it again to start using it.`
+    default:
+      return null
+  }
+}
+
+/** The sentence and the button for each `?integration_error=<code>` the sign-in redirect may carry. */
+export interface ErrorWords {
+  readonly text: string
+  /** The button that fixes it, when one does. */
+  readonly action?: CardAction
+}
+
+export const CALLBACK_ERROR_WORDS: Readonly<Record<string, ErrorWords>> = {
+  signed_out: {
+    text: 'You were signed out before the connection finished. Sign in, then try again.',
+    action: 'connect',
+  },
+  invalid_state: { text: 'That connection link has expired. Start again.', action: 'connect' },
+  state_mismatch: {
+    text: 'That connection was started by someone else, so we stopped it. Start it again yourself.',
+    action: 'connect',
+  },
+  forbidden: { text: 'You are not allowed to connect this. Ask an administrator.' },
+  access_denied: {
+    text: 'The connection was cancelled, so nothing was connected. Connect again when you are ready.',
+    action: 'connect',
+  },
+  no_code: {
+    text: 'The service did not finish signing us in. Try connecting again.',
+    action: 'connect',
+  },
+  grant_refused: {
+    text: 'The service did not accept our sign-in. Try connecting again.',
+    action: 'connect',
+  },
+  consent_refused: {
+    text: 'The service did not receive the approval it needs. Ask the person who runs your account there to approve, then connect again.',
+    action: 'connect',
+  },
+  vendor_unavailable: {
+    text: 'We could not reach the service just now. Wait a moment, then connect again.',
+    action: 'connect',
+  },
+  integration_unavailable: {
+    text: 'This integration is turned off or not set up yet. Ask an administrator.',
+  },
+  flow_not_allowed: {
+    text: 'This integration cannot be connected that way. Ask an administrator.',
+  },
+  tenant_already_bound: {
+    text: 'That account is already connected somewhere else. Use a different account.',
+    action: 'connect',
+  },
+  feature_disabled: { text: 'Integrations are not switched on for this app.' },
+  connect_failed: {
+    text: 'Something went wrong and nothing was connected. Try again, and tell an administrator if it keeps happening.',
+    action: 'connect',
+  },
+}
+
+const UNKNOWN_ERROR: ErrorWords = CALLBACK_ERROR_WORDS.connect_failed as ErrorWords
+
+/** The words for a code, the general one for a code this list does not know. */
+export function callbackErrorWords(code: string): ErrorWords {
+  return CALLBACK_ERROR_WORDS[code] ?? UNKNOWN_ERROR
+}
+
+/** The card list, ready to show: a pure view of the overview (who may connect is the caller's `can`). */
+export function ownerOf(item: IntegrationOverviewItem, scope: 'org' | 'mine') {
+  return scope === 'org' ? item.organisationConnections : item.myConnections
+}

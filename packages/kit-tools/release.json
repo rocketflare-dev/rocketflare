@@ -1459,7 +1459,7 @@
     "kit-testkit": {
       "name": "@rocketflare/kit-testkit",
       "version": "1.14.0",
-      "digest": "cc814f1e5f702339327dc8e9765211b5d03d4d970994a5079e8ada305305196f",
+      "digest": "e8e1fc96c2f6cdb0e4247015f2da6d82049a0368216f081b2b86e763e51f8cce",
       "dependencies": {
         "@iarna/toml": "2.2.5",
         "@modelcontextprotocol/client": "2.4.0",
@@ -1665,7 +1665,7 @@
         "src/conformance/roles.ts": "2f8b6f639f46a6651ecee2532c93492385b6c6fe70ab542d2b13481d6d907abd",
         "src/conformance/routes/access.ts": "b5b80460d7f80a361c5cd67e687994eb784e9052340cbd60691555e19b9b03bb",
         "src/conformance/routes/activity.ts": "b7c78b440860a54ef45bc11fdb18009a19db6c518a4117f4aa0ef5b562bb15a2",
-        "src/conformance/routes/admin.ts": "3a0e1898e19f7499e14caa2a5e6e6bf4dbf4edfaa9f27cb70199fe1f55f8c294",
+        "src/conformance/routes/admin.ts": "4bc327f6f90689f638ff266c8a8801f3687d99c45dab680d534743cf9dbf51d5",
         "src/conformance/routes/agents.ts": "c3914212324252cf22145ad1bf4072521fe21026619dea9678078f8b5a8dfced",
         "src/conformance/routes/ai.ts": "f6941f59a334dd093801ba2878c248edb06398f8a606d66047855809953cca0c",
         "src/conformance/routes/app-host.ts": "c3ec5ec83b2625349a71aa874f805dc37ccd2d1f9fa32a147e43476690d47c88",
@@ -1784,7 +1784,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.14.0",
-      "digest": "2a9e10c330980b03e1a3667f0d4fc429635e78582e9ceb49a408e20933d09b28",
+      "digest": "ae5411ff3a9ab0252e30ccd16fbb6013f043a0aa3146728282efb8343f6fc230",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1864,7 +1864,7 @@
         "ledger/kit-sdk.json": "159c751bad6a307666442183f3baae8c7ac56eb68bcdbea5f9cf02145c0ea668",
         "ledger/kit-testkit.json": "8cf75a05b84c40d6ffc1d8c281bd0a43208a8077420431de888e215e8788aae1",
         "ledger/kit-tools.json": "82b39d07444160defdaa07859069219e01a223a9242af9a473dd8ab46b89e88c",
-        "ledger/kit-ui.json": "d5aa70da0031bdccd599367ef6d6adf53bbb0dd5e900ed8cd857714d12ea53e1",
+        "ledger/kit-ui.json": "53bf52aa7fdbce2b217f19e7aecacad7b3c836293214e805e5de7cb6e8de3282",
         "package.json": "d605d7112814567f0c456473a36e5aac705de40d87b8405cb73cdd0393e9c87c",
         "plugin-surface.json": "1da2684d3b17928fd314128354848fbeee499b889f556debea09b52da7d71d04",
         "src/checks/driver-results.ts": "fc78f37dbd3f987cb1b14658c4a2d89d3e98b3f6980d6952abbd7926198b6fcd",
@@ -2246,7 +2246,7 @@
     "kit-ui": {
       "name": "@rocketflare/kit-ui",
       "version": "1.14.0",
-      "digest": "c80a336524f566c0ff29f91388c58d181edfecf184cdf92a372d0d457f300b76",
+      "digest": "562baaa245373fa1194fd7fe99211d8b9bafa679815f70630e06b5f4c0a176e7",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@heroicons/react": "2.2.0",
@@ -2270,11 +2270,11 @@
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "README.md": "818656628497aa121ce37a3d7cad6bae7cd4591d706da1ed23b22ec2d6c1551f",
-        "package.json": "992050308641555a0396c09e9a1b60f4390c7df35af0ddf65447b5decb12540f",
+        "package.json": "b85b5a44812aa00d02e0387fa4425cc404738aa0148f1114949b44e4b9639bd7",
         "src/api/api-client.ts": "d89ce34df24ffb08e65c9e58b6db510c5816d73c0e95b85d47985f5f53077709",
         "src/api/app-version.ts": "e1ca9bc3c44e197925e356919a3916398e448bfcafc284cf49dd84404618a1db",
         "src/api/query-key-merge.ts": "c0b4d48d4369f6dec52762feca61d93b9f4eeec6f72a3b01b6c17ab01c93cb6f",
-        "src/api/query-keys.ts": "028e8596fb7c8726fbfa9b8b6d76d7e9c82a77b9a757f0d4b92d1c9c8830a47d",
+        "src/api/query-keys.ts": "6e92a6690b2b52ebef702b78c16f53ddc54548a0a33de6e3e2d91be96576a7b9",
         "src/api/queryClient.ts": "636f6c58cb40af938461528c96050edf725044e53660e627491dd150dbe83e75",
         "src/api/route-call.ts": "1f516eaa0b21e00c426afa9faaf0b4a2ae5fbda0f4e827bc0b5b4fda0f2088e3",
         "src/api/upload-routes.ts": "18dbb50d1ad1ab6de69eaa1a3b912046dcfae04cd448846e3ebe277508956150",
@@ -2326,6 +2326,8 @@
         "src/components/identity/ProviderIcons.tsx": "7045b981c2a4d509392327910e6dbbe5ea24701747d4e643b5a3688b7b3b58d6",
         "src/components/identity/dev-account-label.ts": "7ee53d363d199bfcc1d88989f9cebaadf2feaee253f20119134e7534d4429f3e",
         "src/components/identity/dev-accounts.ts": "9ed7ab625e7397032c0db1412f692ea375eadd1877bb2494b9357b044e45c2e7",
+        "src/components/integrations/ApiKeyForm.tsx": "1d778b0021754d61bdfa8302c2f65737c41cd74dee0b8639860b0ce0f733ea69",
+        "src/components/integrations/IntegrationCards.tsx": "e3ab76d15cccabb7c547637da0f8b7bf55a669623df615936dfe4ff0147a4712",
         "src/components/knowledge/EntityFactsCard.tsx": "ed866c6adcfe5d34e474bbd0a09f8ee470a1657ba539c605d8329cdaf39d6120",
         "src/components/knowledge/FactParts.tsx": "dd04cc1a12c80cbf1edb31f1f204e1c9beb30ce6e5406d9e4b654f9b704157b8",
         "src/components/knowledge/PossibleMatch.tsx": "e88cdb88d71cda9d07b4eae5dbe2e996b140350944fb65c98f4141f73ff9c1c6",
@@ -2390,6 +2392,7 @@
         "src/display/domain-flows.ts": "ae040913d0a9089ccb7dc2e185cfdc8e4856d640b476cd4527fea8662155dcdb",
         "src/display/format.ts": "2c337538f6b3405f21f079958399861fc251e01c39fbd575fd36b6d413c535c8",
         "src/display/group-in-use.ts": "f781427379635ee59ce3b5d6ebe167f41467098319af9b5810efd15405e84056",
+        "src/display/integrations.ts": "d7d9ee7df91f7a05cbb045eeadb44cf1659c456f2cbbc01d94ef6f27b527dcc1",
         "src/display/words.ts": "82ec72a575e54f3a7fe7d5b19c61c5fcb51f97ee4cbeab52e4a4664acf9480a5",
         "src/hooks/useAccessRequests.ts": "ce7bbe2ff855a5f0c4abb1fc920261a38d47f918e61feef709bc4375140e41e3",
         "src/hooks/useActivity.ts": "69b1d93d3a092c658addbf46e7a6394ae4f6395b8d59ea610446eb1686d29256",
@@ -2422,6 +2425,7 @@
         "src/hooks/useHandOver.ts": "4ae74c5ceb255f2e9316b8be9a2edcdc138a004c8b34c002019b111c3b4cdc9a",
         "src/hooks/useHome.ts": "bcc8658865185fa637a0d1a54e697a8dbbb720c02adbe8d2dd8d999849fb1e3c",
         "src/hooks/useInUseDelete.ts": "a566ef7526cab0a6f772ccab97d02bba2d686884ac3ee4e52e6f144129a617d3",
+        "src/hooks/useIntegrations.ts": "7ec8cb4a27295e0d1f8294247446e45b287416479f767b4d3ab1a8ba9c71ac26",
         "src/hooks/useInvitations.ts": "9a1b198764ea5672cffa5a306d263b700c3bbcd2460e65235650c2af3d080755",
         "src/hooks/useKnowledge.ts": "2e8f1d076c60e0404d528c7f9688932594af0c8dfc44e0ca7f5a752fe8b945c8",
         "src/hooks/useKnowledgeReviewCount.ts": "e82724905ac459aacd0a59feea671d6bb056f78627d593bf0fab9e6b64b524b8",

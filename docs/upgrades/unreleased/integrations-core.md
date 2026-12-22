@@ -63,6 +63,7 @@ The kit gains `kit:integrations`: one installation, connection and sealed-creden
 - Operations. Every call adds to a per-day counter; a connection is `healthy`, `degraded`, `needs_reconnect`, `error` or `disconnected` by those counters and an hourly probe of connections with no traffic (the agents' `16 * * * *` cron, so neither toml changes). A move is an `integration.health_changed` activity event naming the system actor, and tells the people who can act (the roles that manage connections, or the owner of a person's connection) with one in-app notice and one email, at most once a day unless worse, in plain words. A bring-your-own key or app secret with an expiry is reminded 14 and 3 days before. `INTEGRATIONS_RETENTION_DAYS` (default 30) prunes the counters nightly.
 - Home gains "Integrations need attention" (`homeSections.integrations`, `HomeSummary.integrations`, null when all is well), the platform admin gains `GET /api/admin/integrations` (counts by state, counts and ids only), and the CLI gains `integrations list|status|test`.
 - `pnpm integration new <id> [--auth apikey|oauth2] [--in <domain|plugin>]` scaffolds an integration with its test, and `@testkit/integrations` (`fakeVendor`, `connectAs`, `tenantIsolationCases`, `overMcpCases`) tests one.
+- Screens. Settings → Integrations (a core tab, `apps/web/src/ui/pages/settings/Integrations.tsx`), My connections in the user menu (`/my-connections`) and Admin → Integrations (`/admin/integrations`, counts only). One card per integration with one plain status and one button; ids, granted permissions and the vendor's own error sit behind "Details"; an API key is write-only. `/settings/integrations`, where the sign-in redirect and Home land, opens the tab. Who sees them is data in `apps/web/src/ui/pages/integrations-guards.ts` (the `integrations` feature plus the `Integration` / `IntegrationConnection` abilities, never a role name), and the words are `@rocketflare/kit-ui/display/integrations` (an app passes `errorWords` to the cards to reword a sign-in error). New kit-ui subpaths: `hooks/useIntegrations`, `components/integrations/IntegrationCards`, `display/integrations`.
 
 ## How to apply
 
@@ -76,6 +77,7 @@ The kit gains `kit:integrations`: one installation, connection and sealed-creden
 
 - `apps/web/src/kit.ts` → the integrations unit is added to the kit's unit list before MCP → keep both when merging.
 - `apps/web/src/config.ts` → `integrationsConfig` is added to the slices → keep the app's own slices beside it.
+- `apps/web/src/ui/{App.tsx,kit.ts,pages/settings/{tabs.ts,SettingsLayout.tsx},pages/admin/AdminLayout.tsx}` → one route, one user-menu link, one settings tab and one admin tab are added → keep both when merging.
 - `apps/web/src/api/index.ts` → one more mount line, `['/api/integrations', integrationsRouter, requireFeature('integrations')]`, and its import → keep both when merging.
 - `apps/web/migrations/meta/_journal.json` → a second entry, `0056_kit-integrations-act-as` → keep both and the app's own entries after them.
 - `apps/web/src/db/schema/index.ts` → one more `export * from '@rocketflare/kit-integrations/schema'` line → keep it.

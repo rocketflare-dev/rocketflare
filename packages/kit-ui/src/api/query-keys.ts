@@ -82,6 +82,11 @@ const CORE_QUERY_KEYS = {
     all: ['home'] as const,
     summary: ['home', 'summary'] as const,
   },
+  /** `/api/integrations/*` — the overview (cards, installations, connections) */
+  integrations: {
+    all: ['integrations'] as const,
+    overview: ['integrations', 'overview'] as const,
+  },
   /** `/api/mcp/*` — the organisation's MCP server settings, its tool list and call log */
   mcp: {
     all: ['mcp'] as const,
@@ -252,6 +257,7 @@ const CORE_QUERY_KEYS = {
       all: ['admin', 'feature-flags'] as const,
       overrides: (key: string) => ['admin', 'feature-flags', 'overrides', key] as const,
     },
+    integrations: ['admin', 'integrations'] as const,
     users: {
       all: ['admin', 'users'] as const,
       list: (filters: object = {}) => ['admin', 'users', 'list', filters] as const,
