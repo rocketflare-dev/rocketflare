@@ -1,54 +1,29 @@
-CREATE TABLE "integration_inbox" (
+CREATE TABLE "chat_tool_approvals" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"tenant_id" uuid NOT NULL,
-	"integration_id" text NOT NULL,
-	"endpoint_id" uuid,
-	"connection_id" uuid,
-	"delivery_id" text NOT NULL,
-	"status" text DEFAULT 'received' NOT NULL,
-	"failure_reason" text,
-	"event_ids" uuid[] DEFAULT '{}' NOT NULL,
-	"payload" jsonb NOT NULL,
-	"received_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"processed_at" timestamp with time zone,
-	CONSTRAINT "integration_inbox_status_chk" CHECK ("integration_inbox"."status" IN ('received', 'processed', 'failed')),
-	CONSTRAINT "integration_inbox_endpoint_connection_chk" CHECK ("integration_inbox"."endpoint_id" IS NULL OR "integration_inbox"."connection_id" IS NOT NULL)
-);
---> statement-breakpoint
-ALTER TABLE "integration_inbox" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
-CREATE TABLE "integration_webhook_endpoints" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"tenant_id" uuid NOT NULL,
-	"integration_id" text NOT NULL,
-	"connection_id" uuid NOT NULL,
-	"secret_enc" text NOT NULL,
-	"secret_kid" text,
-	"previous_secret_enc" text,
-	"previous_secret_kid" text,
-	"previous_secret_valid_until" timestamp with time zone,
-	"subscription_id" text,
-	"subscription_expires_at" timestamp with time zone,
-	"subscription_started_at" timestamp with time zone,
-	"claimed_by" text,
-	"claim_expires_at" timestamp with time zone,
+	"conversation_id" uuid NOT NULL,
+	"requested_by_user_id" uuid NOT NULL,
+	"tool_call_id" text NOT NULL,
+	"tool_name" text NOT NULL,
+	"unit" text NOT NULL,
+	"reason" text NOT NULL,
+	"message" text NOT NULL,
+	"input" jsonb NOT NULL,
+	"input_digest" text NOT NULL,
+	"status" text DEFAULT 'pending' NOT NULL,
+	"expires_at" timestamp with time zone NOT NULL,
+	"answered_at" timestamp with time zone,
+	"answered_by_user_id" uuid,
+	"failed" boolean,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"rotated_at" timestamp with time zone,
-	CONSTRAINT "integration_webhook_endpoints_tenant_id_key" UNIQUE("tenant_id","id"),
-	CONSTRAINT "integration_webhook_endpoints_previous_chk" CHECK (("integration_webhook_endpoints"."previous_secret_enc" IS NULL) = ("integration_webhook_endpoints"."previous_secret_valid_until" IS NULL))
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-ALTER TABLE "integration_webhook_endpoints" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
-ALTER TABLE "integration_inbox" ADD CONSTRAINT "integration_inbox_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "integration_inbox" ADD CONSTRAINT "integration_inbox_endpoint_fk" FOREIGN KEY ("tenant_id","endpoint_id") REFERENCES "public"."integration_webhook_endpoints"("tenant_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "integration_inbox" ADD CONSTRAINT "integration_inbox_connection_fk" FOREIGN KEY ("tenant_id","connection_id") REFERENCES "public"."integration_connections"("tenant_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "integration_webhook_endpoints" ADD CONSTRAINT "integration_webhook_endpoints_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "integration_webhook_endpoints" ADD CONSTRAINT "integration_webhook_endpoints_connection_fk" FOREIGN KEY ("tenant_id","connection_id") REFERENCES "public"."integration_connections"("tenant_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-CREATE UNIQUE INDEX "integration_inbox_endpoint_delivery_idx" ON "integration_inbox" USING btree ("tenant_id","endpoint_id","delivery_id") WHERE "integration_inbox"."endpoint_id" IS NOT NULL;--> statement-breakpoint
-CREATE UNIQUE INDEX "integration_inbox_app_delivery_idx" ON "integration_inbox" USING btree ("tenant_id","integration_id","delivery_id") WHERE "integration_inbox"."endpoint_id" IS NULL;--> statement-breakpoint
-CREATE INDEX "integration_inbox_integration_idx" ON "integration_inbox" USING btree ("tenant_id","integration_id","received_at");--> statement-breakpoint
-CREATE INDEX "integration_inbox_connection_idx" ON "integration_inbox" USING btree ("tenant_id","connection_id","received_at");--> statement-breakpoint
-CREATE INDEX "integration_inbox_received_idx" ON "integration_inbox" USING btree ("tenant_id","received_at");--> statement-breakpoint
-CREATE UNIQUE INDEX "integration_webhook_endpoints_connection_idx" ON "integration_webhook_endpoints" USING btree ("tenant_id","connection_id");--> statement-breakpoint
-CREATE INDEX "integration_webhook_endpoints_expiry_idx" ON "integration_webhook_endpoints" USING btree ("tenant_id","subscription_expires_at") WHERE "integration_webhook_endpoints"."subscription_expires_at" IS NOT NULL;--> statement-breakpoint
-CREATE POLICY "integration_inbox_tenant_isolation" ON "integration_inbox" AS PERMISSIVE FOR ALL TO "rocketflare_app" USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "integration_webhook_endpoints_tenant_isolation" ON "integration_webhook_endpoints" AS PERMISSIVE FOR ALL TO "rocketflare_app" USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
+ALTER TABLE "chat_tool_approvals" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "chat_tool_approvals" ADD CONSTRAINT "chat_tool_approvals_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "chat_tool_approvals" ADD CONSTRAINT "chat_tool_approvals_conversation_id_conversations_id_fk" FOREIGN KEY ("conversation_id") REFERENCES "public"."conversations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "chat_tool_approvals" ADD CONSTRAINT "chat_tool_approvals_requested_by_user_id_users_id_fk" FOREIGN KEY ("requested_by_user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "chat_tool_approvals" ADD CONSTRAINT "chat_tool_approvals_answered_by_user_id_users_id_fk" FOREIGN KEY ("answered_by_user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+CREATE UNIQUE INDEX "chat_tool_approvals_conversation_call_idx" ON "chat_tool_approvals" USING btree ("conversation_id","tool_call_id");--> statement-breakpoint
+CREATE INDEX "chat_tool_approvals_tenant_conversation_idx" ON "chat_tool_approvals" USING btree ("tenant_id","conversation_id","status");--> statement-breakpoint
+CREATE POLICY "chat_tool_approvals_tenant_isolation" ON "chat_tool_approvals" AS PERMISSIVE FOR ALL TO "rocketflare_app" USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);

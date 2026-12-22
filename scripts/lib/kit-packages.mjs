@@ -833,6 +833,7 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'hooks/useFeatureFlags',
   'hooks/useGroups',
   'hooks/useHome',
+  'hooks/useHomeConnections',
   'hooks/useInvitations',
   'hooks/useMemberAccess',
   'hooks/useMembers',
@@ -861,6 +862,8 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'hooks/useIntegrations',
   'hooks/useManageableIntegrations',
   'hooks/useManageableMcpServers',
+  'hooks/useMyConnections',
+  'hooks/useFollowLog',
   'hooks/useMcpServers',
 
   // agents: the run modal and its form lookup (the app owns the registry), the run workspace's
@@ -921,9 +924,10 @@ export const KIT_UI_ENTRIES = Object.freeze([
 
   // mcp: the connections table and the MCP settings hooks.
   'components/integrations/IntegrationCards',
-  'components/integrations/McpMyConnections',
+  'components/integrations/MyConnectionsView',
   'components/integrations/McpOverview',
   'components/integrations/McpServerCard',
+  'components/integrations/OutstandingConnectionsBadge',
   'components/mcp/McpConnectionsTable',
   'hooks/useMcp',
 ])
@@ -1214,6 +1218,8 @@ const AGENTS_ENTRIES = Object.freeze([
   'runs/run-reads',
   'runs/run-stream',
   'interrupts/asks',
+  // A tool call chat asked a person about: the card's read and the answer that runs it.
+  'interrupts/chat-approvals',
   // Governance: the audit record, autonomy limits, the inventory, budgets.
   'governance/audit',
   'governance/autonomy-limits',
@@ -1270,6 +1276,8 @@ const INTEGRATIONS_ENTRIES = Object.freeze([
   // own tests pin (`processOutbound`).
   'outbound',
   'outbound-job',
+  // A person's own, stricter choices for the tools of their own connection.
+  'mcp-personal',
 ])
 
 /** kit-mcp's public modules. */
@@ -1756,6 +1764,8 @@ export const INTERNAL_ENTRIES = Object.freeze({
     // Inference for the agent runtime, MCP and the SDK: models, AG-UI, tracing, prompts, errors,
     // the budget engine, the egress guard and the tool plumbing.
     'chat/internal/agui',
+    // Chat's asks: the digest and the input as the card shows it, read by kit-agents' answer.
+    'chat/internal/approvals',
     'spend/internal/budgets',
     'models/internal/client',
     'tool-loop/internal/egress-guard',

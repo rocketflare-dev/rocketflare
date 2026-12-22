@@ -1,29 +1,32 @@
 /**
  * AI tool connections (remote MCP servers, `/api/integrations/mcp/*`): the organisation's rule, the
- * servers the reader may use (every one for an admin), a server's tools with the admin's decisions,
+ * servers the reader may use (every one for an admin), a server's tools with each one's choice,
  * and its connections. Every write refetches what the screens read; a write's error is toasted by
  * the client, and a success shows in the page, never in a toast.
  */
 import type {
   AddIntegrationMcpServerRequest,
+  IntegrationMcpMyToolsResponse,
   IntegrationMcpServerPolicy,
   IntegrationMcpServerToolsResponse,
-  IntegrationMcpTrust,
   StartIntegrationMcpConnectionRequest,
+  UpdateIntegrationMcpMyToolsRequest,
   UpdateIntegrationMcpToolsRequest,
 } from '@rocketflare/kit-contracts/integrations'
 import {
   addIntegrationMcpServerRoute,
   getIntegrationMcpPolicyRoute,
   listIntegrationConnectionsRoute,
+  listIntegrationMcpMyToolsRoute,
   listIntegrationMcpServersRoute,
   listIntegrationMcpToolsRoute,
   refreshIntegrationMcpToolsRoute,
   removeIntegrationMcpServerRoute,
+  resetIntegrationMcpMyToolsRoute,
   startIntegrationMcpConnectionRoute,
+  updateIntegrationMcpMyToolsRoute,
   updateIntegrationMcpPolicyRoute,
   updateIntegrationMcpToolsRoute,
-  updateIntegrationMcpTrustRoute,
 } from '@rocketflare/kit-contracts/routes/integrations'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '../api/query-keys'
@@ -83,18 +86,6 @@ export function useAddMcpServer() {
   })
 }
 
-export function useUpdateMcpTrust() {
-  const refetch = useRefetch()
-  return useMutation({
-    mutationFn: (args: { serverId: string; trust: IntegrationMcpTrust }) =>
-      callRoute(updateIntegrationMcpTrustRoute, {
-        params: { id: args.serverId },
-        body: { trust: args.trust },
-      }),
-    onSuccess: refetch,
-  })
-}
-
 export function useRemoveMcpServer() {
   const refetch = useRefetch()
   return useMutation({
@@ -118,8 +109,8 @@ export function useConnectMcpServer() {
 }
 
 /**
- * A server's tools with the admin's decisions. Read only when `enabled`: the server answers 409 for
- * a server the organisation's rule does not admit, which the screen never asks about.
+ * A server's tools with each one's choice. Read only when `enabled`: the server answers 409 while
+ * the organisation's setting is off, which the screen never asks about.
  */
 export function useMcpTools(serverId: string, enabled = true) {
   return useQuery({
@@ -142,7 +133,10 @@ export function useRefreshMcpTools(serverId: string) {
   })
 }
 
-/** Offer or hide tools, and override what they do. The answer is the whole list again. */
+/**
+ * Set tools to Always allow, Needs approval or Off (a group in one request), and override what they
+ * do. The answer is the whole list again.
+ */
 export function useUpdateMcpTools(serverId: string) {
   const queryClient = useQueryClient()
   const refetch = useRefetch()
@@ -151,6 +145,51 @@ export function useUpdateMcpTools(serverId: string) {
       callRoute(updateIntegrationMcpToolsRoute, { params: { id: serverId }, body }),
     onSuccess: (answer: IntegrationMcpServerToolsResponse) => {
       queryClient.setQueryData(queryKeys.integrations.mcpTools(serverId), answer)
+      return refetch()
+    },
+  })
+}
+
+/**
+ * The tools of the reader's own connection: each one's organisation choice, their own stricter one
+ * and what applies. Read only when `enabled`; a connection that is not theirs answers 404, which
+ * the screen never asks about and does not toast.
+ */
+export function useMyMcpTools(connectionId: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.integrations.mcpMyTools(connectionId),
+    queryFn: () =>
+      callRoute(
+        listIntegrationMcpMyToolsRoute,
+        { params: { id: connectionId } },
+        { showErrorToast: false }
+      ),
+    enabled,
+  })
+}
+
+/** Make tools stricter for the reader's own account, or `null` back to the organisation's choice. */
+export function useUpdateMyMcpTools(connectionId: string) {
+  const queryClient = useQueryClient()
+  const refetch = useRefetch()
+  return useMutation({
+    mutationFn: (body: UpdateIntegrationMcpMyToolsRequest) =>
+      callRoute(updateIntegrationMcpMyToolsRoute, { params: { id: connectionId }, body }),
+    onSuccess: (answer: IntegrationMcpMyToolsResponse) => {
+      queryClient.setQueryData(queryKeys.integrations.mcpMyTools(connectionId), answer)
+      return refetch()
+    },
+  })
+}
+
+/** Every tool of the reader's own connection back to the organisation's choice. */
+export function useResetMyMcpTools(connectionId: string) {
+  const queryClient = useQueryClient()
+  const refetch = useRefetch()
+  return useMutation({
+    mutationFn: () => callRoute(resetIntegrationMcpMyToolsRoute, { params: { id: connectionId } }),
+    onSuccess: (answer: IntegrationMcpMyToolsResponse) => {
+      queryClient.setQueryData(queryKeys.integrations.mcpMyTools(connectionId), answer)
       return refetch()
     },
   })

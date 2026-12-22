@@ -126,6 +126,8 @@ interface IsolationSetup
   - `readonly webhooks?: IntegrationWebhooks` — Inbound webhooks.
   - `readonly outbound?: Readonly<Record<string, IntegrationOutboundWebhook>>` — Outbound webhooks, by key.
   - `readonly tools?: ( ctx: AgentToolContext, client: IntegrationClient ) => readonly Tool[] | Promise<readonly Tool[]>` — Ordinary tools, built per request; their names get the integration id as a namespace.
+  - `readonly kind?: 'mcp'` — Set by `defineIntegration({ kind: 'mcp', ... })`, never by hand.
+  - `readonly mcp?: McpIntegrationSpec`
 - `readonly a: { tenant: Tenant; user: Person }` — Two organisations, each with a person.
 - `readonly b: { tenant: Tenant; user: Person }`
 - `readonly creds: Credentials` — Credentials to connect with, e.g. `{ access: 'token-a' }`.
@@ -160,6 +162,8 @@ interface McpCasesSetup
   - `readonly webhooks?: IntegrationWebhooks` — Inbound webhooks.
   - `readonly outbound?: Readonly<Record<string, IntegrationOutboundWebhook>>` — Outbound webhooks, by key.
   - `readonly tools?: ( ctx: AgentToolContext, client: IntegrationClient ) => readonly Tool[] | Promise<readonly Tool[]>` — Ordinary tools, built per request; their names get the integration id as a namespace.
+  - `readonly kind?: 'mcp'` — Set by `defineIntegration({ kind: 'mcp', ... })`, never by hand.
+  - `readonly mcp?: McpIntegrationSpec`
 - `readonly tenant: Tenant`
 - `readonly user: Person`
 - `readonly other: Person` — A person of the same organisation who has NOT connected.

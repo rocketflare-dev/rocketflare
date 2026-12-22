@@ -6,6 +6,16 @@ The COMPONENTS half of the UI kit — for a plugin's PAGES, never for its `ui/in
 
 The contents are in [`@rocketflare/kit-sdk/ui-kit`](ui-kit.md).
 
+## SkeletonRows
+
+function. Declared in `packages/kit-ui/src/components/shared/SectionPanel.tsx`.
+
+Placeholder lines on their own, for panels that stay mounted while loading.
+
+```ts
+function SkeletonRows({ rows = 4, className = '' }: { rows?: number; className?: string })
+```
+
 ## sourceFromCard
 
 function. Declared in `packages/kit-ui/src/components/shared/Provenance.tsx`.

@@ -25,13 +25,19 @@ export function UserMenu() {
   const roleLabel = useRoleLabel()
   const extra = useKitUi().userMenu.filter(link => canAccess(link.guard))
   const ref = useRef<HTMLDetailsElement>(null)
+  // What a link's badge reads is fetched once the menu has been opened, never on every page load.
+  const [opened, setOpened] = useState(false)
   const [brokenAvatarUrl, setBrokenAvatarUrl] = useState<string | null>(null)
   if (!user) return null
 
   const close = () => ref.current?.removeAttribute('open')
 
   return (
-    <details ref={ref} className="dropdown dropdown-end">
+    <details
+      ref={ref}
+      className="dropdown dropdown-end"
+      onToggle={event => event.currentTarget.open && setOpened(true)}
+    >
       <summary
         className="btn btn-ghost btn-sm btn-circle avatar list-none pointer-coarse:min-h-11 pointer-coarse:min-w-11"
         aria-label="Your account"
@@ -92,6 +98,7 @@ export function UserMenu() {
                   className="nav-item flex items-center gap-2 px-2.5 py-1.5 text-sm pointer-coarse:min-h-11"
                 >
                   <link.icon className="w-4 h-4" /> {link.label}
+                  {link.badge && opened && <link.badge />}
                 </Link>
               </li>
             ))}

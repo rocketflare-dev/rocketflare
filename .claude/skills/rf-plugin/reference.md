@@ -48,6 +48,7 @@ The one name to import for each job. A dotted name is a member of a context type
 | Add rows to `pnpm seed --demo` | `SeedCtx` | `@rocketflare/kit-sdk/db` |
 | Declare a vendor an organisation connects (the `integrations` slot) | `defineIntegration` | `@rocketflare/kit-sdk/integrations` |
 | Call that vendor from a tool, agent, event or job | `ContextIntegrations` (`ctx.integrations.client`) | `@rocketflare/kit-sdk/integrations` |
+| Call an MCP server's tool from code, with no approval | `ContextIntegrations` (`ctx.integrations.mcp`) | `@rocketflare/kit-sdk/integrations` |
 | Give every agent run a tool | `defineTool` | `@rocketflare/kit-sdk/ai` |
 | Read what the run’s requester may read | `ToolCtx` | `@rocketflare/kit-sdk/ai` |
 | Write an agent | `AgentCtx` | `@rocketflare/kit-sdk/ai` |

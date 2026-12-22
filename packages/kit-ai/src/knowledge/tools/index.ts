@@ -32,7 +32,7 @@ import {
   limitSurfaceTools,
   unitAutonomyLimits,
 } from '../../tool-loop/internal/surface-limits'
-import { hasApprovalGate, offeredOn } from '../../tool-loop/internal/surfaces'
+import { offeredOn } from '../../tool-loop/internal/surfaces'
 import { getDocumentTool } from './get-document'
 import { listDocumentsTool } from './list-documents'
 import { lookupFactsTool } from './lookup-facts'
@@ -188,10 +188,11 @@ export function knowledgeRegistered(units: readonly { readonly id: string }[]): 
 }
 
 /**
- * Could a unit's limit change this tool on chat or MCP? Only one that runs, writes or may egress,
- * and asks nobody (a gated tool is never run there anyway). With none, the limits are not read.
+ * Could a unit's limit change this tool on chat or MCP? Only one that runs, writes or may egress
+ * (a gated one too: chat asks about it, and `suggest` refuses it there). With none, the limits are
+ * not read.
  */
-const mayBeLimited = (tool: Tool) => !!tool.handler && acts(tool) && !hasApprovalGate(tool)
+const mayBeLimited = (tool: Tool) => !!tool.handler && acts(tool)
 
 /** The unit each built tool came from, by object identity (a filter keeps it). */
 const toolOwners = new WeakMap<Tool, string>()

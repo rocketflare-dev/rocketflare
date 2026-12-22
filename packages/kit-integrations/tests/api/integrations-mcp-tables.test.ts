@@ -5,7 +5,7 @@
  *
  * - tenant isolation: under the app role another organisation reads none of the rows, and cannot
  *   point a row of its own at another's server (composite foreign keys);
- * - the slug is unique per organisation, the defaults fail closed (untrusted, not exposed, `off`),
+ * - the slug is unique per organisation, the defaults fail closed (a decision row asks, the policy `off`),
  *   and removing a server removes its connections, their credentials and its tool decisions;
  * - R1, R2, R7: the rule's words are in the test names.
  */
@@ -125,7 +125,7 @@ describe('tenant isolation', () => {
     const server = await addServer(a)
     await db
       .insert(integrationMcpToolExposures)
-      .values({ tenantId: a, serverId: server.id, toolName: 'search', exposed: true })
+      .values({ tenantId: a, serverId: server.id, toolName: 'search', approval: 'allow' })
     await db
       .insert(integrationOrgSettings)
       .values({ tenantId: a, mcpServers: 'any' })
@@ -151,7 +151,7 @@ describe('tenant isolation', () => {
     const exposure = await failure(() =>
       db
         .insert(integrationMcpToolExposures)
-        .values({ tenantId: b, serverId: server.id, toolName: 'search', exposed: true })
+        .values({ tenantId: b, serverId: server.id, toolName: 'search', approval: 'allow' })
     )
     expect(pgErrorCode(exposure)).toBe('23503')
 
@@ -170,9 +170,9 @@ describe('what the tables hold', () => {
     })
   })
 
-  it('R2 a new server is untrusted and none of its tools is offered until an admin exposes it', async () => {
+  it('R2 a new server has no tools and no logo, and a decision row with no choice asks', async () => {
     const server = await addServer(orgs.a.tenant.id)
-    expect(server.trust).toBe('untrusted')
+    expect(server.logo).toBeNull()
     expect(server.ownership).toBe('org')
     expect(server.tools).toEqual([])
     expect(server.toolsFetchedAt).toBeNull()
@@ -180,12 +180,12 @@ describe('what the tables hold', () => {
       .insert(integrationMcpToolExposures)
       .values({ tenantId: orgs.a.tenant.id, serverId: server.id, toolName: 'search' })
       .returning()
-    expect(decision).toMatchObject({ exposed: false, sideEffects: null })
+    expect(decision).toMatchObject({ approval: 'ask', sideEffects: null })
     const bad = await failure(() =>
       db
-        .update(integrationMcpServers)
-        .set({ trust: 'sort-of' as never })
-        .where(eq(integrationMcpServers.id, server.id))
+        .update(integrationMcpToolExposures)
+        .set({ approval: 'sort-of' as never })
+        .where(eq(integrationMcpToolExposures.id, decision?.id as string))
     )
     expect(pgErrorCode(bad)).toBe('23514')
   })
@@ -201,8 +201,8 @@ describe('what the tables hold', () => {
       { tenantId, connectionId: keptConnection.id, name: 'apiKey', valueEnc: 'sealed' },
     ])
     await db.insert(integrationMcpToolExposures).values([
-      { tenantId, serverId: gone.id, toolName: 'search', exposed: true },
-      { tenantId, serverId: kept.id, toolName: 'search', exposed: true },
+      { tenantId, serverId: gone.id, toolName: 'search', approval: 'allow' },
+      { tenantId, serverId: kept.id, toolName: 'search', approval: 'allow' },
     ])
 
     await db.delete(integrationMcpServers).where(eq(integrationMcpServers.id, gone.id))

@@ -4,7 +4,7 @@
 
 The COMPONENTS half of the UI kit — for a plugin's PAGES, never for its `ui/index.ts`.
 
-**Functions:** [`AccessBadge`](#accessbadge) · [`AccessPicker`](#accesspicker) · [`AlertModal`](#alertmodal) · [`Avatar`](#avatar) · [`AvatarStack`](#avatarstack) · [`Breadcrumbs`](#breadcrumbs) · [`ConfirmModal`](#confirmmodal) · [`DocumentCard`](#documentcard) · [`DocumentLink`](#documentlink) · [`documentLinkProps`](#documentlinkprops) · [`EmptyState`](#emptystate) · [`EmptyStateCard`](#emptystatecard) · [`FieldError`](#fielderror) · [`fieldErrorFor`](#fielderrorfor) · [`formatBytes`](#formatbytes) · [`formatDate`](#formatdate) · [`formatDateTime`](#formatdatetime) · [`formatDuration`](#formatduration) · [`initials`](#initials) · [`LoadingIndicator`](#loadingindicator) · [`LogoMark`](#logomark) · [`MarkdownImageLink`](#markdownimagelink) · [`Modal`](#modal) · [`notifyUnauthorized`](#notifyunauthorized) · [`PageHeader`](#pageheader) · [`PaginationControls`](#paginationcontrols) · [`passagesLabel`](#passageslabel) · [`Provenance`](#provenance) · [`ProvenanceLink`](#provenancelink) · [`ProvenanceQuote`](#provenancequote) · [`SearchInput`](#searchinput) · [`SectionPanel`](#sectionpanel) · [`SectionPanelSkeleton`](#sectionpanelskeleton) · [`SettingInput`](#settinginput) · [`SettingRow`](#settingrow) · [`SettingToggle`](#settingtoggle) · [`setUnauthorizedHandler`](#setunauthorizedhandler) · [`showToast`](#showtoast) · [`SideNav`](#sidenav) · [`SkeletonRows`](#skeletonrows) · [`sourceFromCard`](ui-kit-2.md#sourcefromcard) · [`sourceFromCitation`](ui-kit-2.md#sourcefromcitation) · [`sourceFromFact`](ui-kit-2.md#sourcefromfact) · [`sourceTypeIcon`](ui-kit-2.md#sourcetypeicon) · [`timeAgo`](ui-kit-2.md#timeago) · [`ToastContainer`](ui-kit-2.md#toastcontainer) · [`UnitSections`](ui-kit-2.md#unitsections) · [`UpdateBanner`](ui-kit-2.md#updatebanner) · [`URLTabs`](ui-kit-2.md#urltabs) · [`useAgentContracts`](ui-kit-2.md#useagentcontracts) · [`useAppStale`](ui-kit-2.md#useappstale) · [`useAuth`](ui-kit-2.md#useauth) · [`useCitationSources`](ui-kit-2.md#usecitationsources) · [`useFeature`](ui-kit-2.md#usefeature) · [`useGroups`](ui-kit-2.md#usegroups) · [`useGroupTypes`](ui-kit-2.md#usegrouptypes) · [`useMyGroups`](ui-kit-2.md#usemygroups) · [`useNavigationEntries`](ui-kit-2.md#usenavigationentries) · [`usePermissions`](ui-kit-2.md#usepermissions) · [`useRoleContracts`](ui-kit-2.md#userolecontracts) · [`useRoleLabel`](ui-kit-2.md#userolelabel) · [`useTenancyMode`](ui-kit-2.md#usetenancymode) · [`useUiExtensions`](ui-kit-2.md#useuiextensions) · [`useUiExtensionSources`](ui-kit-2.md#useuiextensionsources) · [`VisibilityModal`](ui-kit-2.md#visibilitymodal)
+**Functions:** [`AccessBadge`](#accessbadge) · [`AccessPicker`](#accesspicker) · [`AlertModal`](#alertmodal) · [`Avatar`](#avatar) · [`AvatarStack`](#avatarstack) · [`Breadcrumbs`](#breadcrumbs) · [`ConfirmModal`](#confirmmodal) · [`DocumentCard`](#documentcard) · [`DocumentLink`](#documentlink) · [`documentLinkProps`](#documentlinkprops) · [`EmptyState`](#emptystate) · [`EmptyStateCard`](#emptystatecard) · [`FieldError`](#fielderror) · [`fieldErrorFor`](#fielderrorfor) · [`formatBytes`](#formatbytes) · [`formatDate`](#formatdate) · [`formatDateTime`](#formatdatetime) · [`formatDuration`](#formatduration) · [`initials`](#initials) · [`LoadingIndicator`](#loadingindicator) · [`LogoMark`](#logomark) · [`MarkdownImageLink`](#markdownimagelink) · [`Modal`](#modal) · [`notifyUnauthorized`](#notifyunauthorized) · [`PageHeader`](#pageheader) · [`PaginationControls`](#paginationcontrols) · [`passagesLabel`](#passageslabel) · [`Provenance`](#provenance) · [`ProvenanceLink`](#provenancelink) · [`ProvenanceQuote`](#provenancequote) · [`SearchInput`](#searchinput) · [`SectionPanel`](#sectionpanel) · [`SectionPanelSkeleton`](#sectionpanelskeleton) · [`SettingInput`](#settinginput) · [`SettingRow`](#settingrow) · [`SettingToggle`](#settingtoggle) · [`setUnauthorizedHandler`](#setunauthorizedhandler) · [`showToast`](#showtoast) · [`SideNav`](#sidenav) · [`SkeletonRows`](ui-kit-2.md#skeletonrows) · [`sourceFromCard`](ui-kit-2.md#sourcefromcard) · [`sourceFromCitation`](ui-kit-2.md#sourcefromcitation) · [`sourceFromFact`](ui-kit-2.md#sourcefromfact) · [`sourceTypeIcon`](ui-kit-2.md#sourcetypeicon) · [`timeAgo`](ui-kit-2.md#timeago) · [`ToastContainer`](ui-kit-2.md#toastcontainer) · [`UnitSections`](ui-kit-2.md#unitsections) · [`UpdateBanner`](ui-kit-2.md#updatebanner) · [`URLTabs`](ui-kit-2.md#urltabs) · [`useAgentContracts`](ui-kit-2.md#useagentcontracts) · [`useAppStale`](ui-kit-2.md#useappstale) · [`useAuth`](ui-kit-2.md#useauth) · [`useCitationSources`](ui-kit-2.md#usecitationsources) · [`useFeature`](ui-kit-2.md#usefeature) · [`useGroups`](ui-kit-2.md#usegroups) · [`useGroupTypes`](ui-kit-2.md#usegrouptypes) · [`useMyGroups`](ui-kit-2.md#usemygroups) · [`useNavigationEntries`](ui-kit-2.md#usenavigationentries) · [`usePermissions`](ui-kit-2.md#usepermissions) · [`useRoleContracts`](ui-kit-2.md#userolecontracts) · [`useRoleLabel`](ui-kit-2.md#userolelabel) · [`useTenancyMode`](ui-kit-2.md#usetenancymode) · [`useUiExtensions`](ui-kit-2.md#useuiextensions) · [`useUiExtensionSources`](ui-kit-2.md#useuiextensionsources) · [`VisibilityModal`](ui-kit-2.md#visibilitymodal)
 
 **Constants:** [`api`](#api) · [`Markdown`](#markdown) · [`UNLABELLED_NAV_GROUP`](ui-kit-2.md#unlabelled_nav_group) · [`useToastStore`](ui-kit-2.md#usetoaststore)
 
@@ -178,6 +178,7 @@ interface ChatCardContext
 
 - `readonly conversationId?: string`
 - `readonly current?: boolean`
+- `readonly continueAfterApproval?: (approvalId: string) => void` — The person answered a chat approval card (`<unit id>.approve-tool-call`).
 
 ## ChatCardProps
 
@@ -675,14 +676,4 @@ function. Declared in `packages/kit-ui/src/components/shell/SideNav.tsx`.
 
 ```ts
 function SideNav({ items, footer, forceCollapsed }: SideNavProps)
-```
-
-## SkeletonRows
-
-function. Declared in `packages/kit-ui/src/components/shared/SectionPanel.tsx`.
-
-Placeholder lines on their own, for panels that stay mounted while loading.
-
-```ts
-function SkeletonRows({ rows = 4, className = '' }: { rows?: number; className?: string })
 ```

@@ -134,6 +134,26 @@ export const ERROR_CODES = {
    * "somebody else answered", not as an error.
    */
   interruptNotPending: 'interrupt_not_pending',
+  /**
+   * 409: a chat approval was already answered (a second Approve, or Approve after Cancel). The
+   * call ran at most once; the card shows the outcome.
+   */
+  approvalNotPending: 'approval_not_pending',
+  /** 409: a chat approval's time ran out, or the person wrote again first: ask again. */
+  approvalExpired: 'approval_expired',
+  /**
+   * 409: the approved call may no longer run as asked: the tool is no longer offered to this
+   * person in chat (the organisation's policy, trust, exposure, autonomy limit or the unit's door
+   * changed), its URL is refused, or the stored input no longer matches what was asked about.
+   * `details.reason` says which. Nothing ran.
+   */
+  approvalUnavailable: 'approval_unavailable',
+  /**
+   * 409: the assistant cannot go on from this chat approval: it is not answered yet, it lapsed, it
+   * was already continued, or the person wrote again since. `details.reason` says which. Nothing
+   * is streamed and the call never runs again.
+   */
+  approvalNotContinuable: 'approval_not_continuable',
   /** 409: the run is not parked, so there is nothing to resume. */
   runNotAwaitingInput: 'run_not_awaiting_input',
   /**

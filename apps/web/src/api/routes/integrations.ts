@@ -14,8 +14,9 @@
  * - `GET|PUT /mcp/policy`              — which remote MCP servers the organisation allows.
  * - `GET|POST /mcp/servers`            — the servers the reader may use; add one (admin).
  * - `POST /mcp/servers/:id/connections` — connect to one (a key or none at once; OAuth answers its URL).
- * - `GET|PUT /mcp/servers/:id/tools`, `POST …/tools/refresh` — its tools and the admin's decisions.
- * - `PUT /mcp/servers/:id/trust`, `DELETE /mcp/servers/:id` — trust it, remove it.
+ * - `GET|PUT /mcp/servers/:id/tools`, `POST …/tools/refresh` — its tools, each allow, ask or off.
+ * - `GET|PUT|DELETE /mcp/connections/:id/tools` — the reader's own connection: make tools stricter, or back.
+ * - `DELETE /mcp/servers/:id`         — remove it.
  * - `GET /webhooks/deliveries`, `GET …/:id`, `POST …/:id/replay` — what webhooks delivered (never the
  *   payload), a delivery's events and runs, and run one again (admin).
  * - `GET /outbound`, `PUT /outbound/:integrationId/:key`, `GET /outbound/deliveries`,
@@ -40,9 +41,9 @@ import {
   startIntegrationConnectionRequestSchema,
   startIntegrationMcpConnectionRequestSchema,
   updateIntegrationInstallationRequestSchema,
+  updateIntegrationMcpMyToolsRequestSchema,
   updateIntegrationMcpPolicyRequestSchema,
   updateIntegrationMcpToolsRequestSchema,
-  updateIntegrationMcpTrustRequestSchema,
   updateIntegrationOutboundRequestSchema,
 } from '@rocketflare/kit-contracts/integrations'
 import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
@@ -70,9 +71,13 @@ import {
   removeMcpServerAs,
   updateMcpPolicyAs,
   updateMcpToolsAs,
-  updateMcpTrustAs,
 } from '@rocketflare/kit-integrations/mcp'
 import { startMcpConnectionAs } from '@rocketflare/kit-integrations/mcp-connect'
+import {
+  listMyMcpToolsAs,
+  resetMyMcpToolsAs,
+  updateMyMcpToolsAs,
+} from '@rocketflare/kit-integrations/mcp-personal'
 import {
   listOutboundAs,
   listOutboundDeliveriesAs,
@@ -164,10 +169,18 @@ integrationsRouter.put(
   async c => c.json(await updateMcpToolsAs(scopeOf(c), c.req.param('id'), c.req.valid('json')))
 )
 
+integrationsRouter.get('/mcp/connections/:id/tools', async c =>
+  c.json(await listMyMcpToolsAs(scopeOf(c), c.req.param('id')))
+)
+
 integrationsRouter.put(
-  '/mcp/servers/:id/trust',
-  validate('json', updateIntegrationMcpTrustRequestSchema),
-  async c => c.json(await updateMcpTrustAs(scopeOf(c), c.req.param('id'), c.req.valid('json')))
+  '/mcp/connections/:id/tools',
+  validate('json', updateIntegrationMcpMyToolsRequestSchema),
+  async c => c.json(await updateMyMcpToolsAs(scopeOf(c), c.req.param('id'), c.req.valid('json')))
+)
+
+integrationsRouter.delete('/mcp/connections/:id/tools', async c =>
+  c.json(await resetMyMcpToolsAs(scopeOf(c), c.req.param('id')))
 )
 
 integrationsRouter.delete('/mcp/servers/:id', async c => {

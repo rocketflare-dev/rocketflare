@@ -37,6 +37,7 @@ import {
   statusTone,
   TESTING_LABEL,
   TURN_OFF_LABEL,
+  takesPersonalAccount,
   testSuccessSentence,
 } from '../../display/integrations'
 import { useAuth } from '../../hooks/useAuth'
@@ -247,6 +248,13 @@ function ConnectionRow({
       <TestOutcome title={title} result={result} />
     </li>
   )
+}
+
+/** Where a tool is offered, in words. */
+const SURFACE_WORDS: Readonly<Record<string, string>> = {
+  chat: 'chat',
+  agents: 'agent runs',
+  mcp: 'other AI apps',
 }
 
 /** The technical facts of one connection, behind "Details". */
@@ -533,6 +541,19 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
               <> · Sign-in: {integration.oauthFlows.join(', ')}</>
             )}
           </p>
+          {integration.usedWithoutAsking && integration.usedWithoutAsking.length > 0 && (
+            <div className="text-sm text-muted">
+              <p>Used without asking in:</p>
+              <ul className="list-disc pl-5">
+                {integration.usedWithoutAsking.map(u => (
+                  <li key={u.tool}>
+                    <span className="break-all">{u.tool}</span> (
+                    {u.surfaces.map(s => SURFACE_WORDS[s] ?? s).join(', ')})
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {connections.length === 0 ? (
             <p className="text-sm text-muted">Nothing is connected yet.</p>
           ) : (
@@ -551,7 +572,7 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
           {scope === 'org' && mayChangeUpdates && (
             <IntegrationOutbound integration={integration} installation={installation} />
           )}
-          {mayConfigure && integration.auth.includes('oauth2') && (
+          {mayConfigure && integration.auth.includes('oauth2') && !integration.discoversSignIn && (
             <OwnAppSection
               integration={integration}
               installation={installation}
@@ -683,9 +704,7 @@ export function IntegrationCards({
       ? false
       : scope === 'org'
         ? true
-        : (item.integration.ownership === 'user' || item.integration.ownership === 'both') &&
-          item.installation?.enabled !== false &&
-          item.installation?.policy.allowUserConnections !== false
+        : takesPersonalAccount(item)
   )
   const connectedItem = outcome.connected
     ? data.items.find(

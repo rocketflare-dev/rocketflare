@@ -109,6 +109,7 @@ interface ChatCardContext
 
 - `readonly conversationId?: string`
 - `readonly current?: boolean`
+- `readonly continueAfterApproval?: (approvalId: string) => void` — The person answered a chat approval card (`<unit id>.approve-tool-call`).
 
 ## ChatCardProps
 

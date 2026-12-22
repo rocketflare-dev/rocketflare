@@ -7,9 +7,9 @@
  * the errors below name the default matrix's answer. The OAuth callback is a public mount, not a
  * route a client calls, so it has no contract here.
  *
- * The remote MCP servers (`/api/integrations/mcp/…`) are the organisation's: only an admin adds,
- * trusts, exposes or removes one, or sets the organisation's policy. A member lists only the
- * servers they may use (the policy on, the trust the policy admits, at least one tool exposed) and
+ * The remote MCP servers (`/api/integrations/mcp/…`) are the organisation's: only an admin adds
+ * one, chooses how each of its tools may be used, or removes it, or sets the organisation's policy.
+ * A member lists only the servers they may use (the policy on, at least one tool not off) and
  * never a server's tool picker. No response carries a credential.
  *
  * Inbound webhooks (`/api/integrations/webhooks/…`) are managed by whoever may manage the
@@ -29,6 +29,7 @@ import {
   integrationInboxItemSchema,
   integrationInboxListQuerySchema,
   integrationInstallationSchema,
+  integrationMcpMyToolsResponseSchema,
   integrationMcpPolicySchema,
   integrationMcpServerListResponseSchema,
   integrationMcpServerSchema,
@@ -48,9 +49,9 @@ import {
   startIntegrationConnectionResponseSchema,
   startIntegrationMcpConnectionRequestSchema,
   updateIntegrationInstallationRequestSchema,
+  updateIntegrationMcpMyToolsRequestSchema,
   updateIntegrationMcpPolicyRequestSchema,
   updateIntegrationMcpToolsRequestSchema,
-  updateIntegrationMcpTrustRequestSchema,
   updateIntegrationOutboundRequestSchema,
 } from '../integrations'
 import { paginatedResponse } from '../pagination'
@@ -177,10 +178,20 @@ const NO_SUCH_SERVER = {
   code: 'not_found',
   when: 'no remote MCP server the caller may see has the id',
 }
+const NO_SUCH_OWN_CONNECTION = {
+  status: 404,
+  code: 'not_found',
+  when: "the connection is not the caller's own AI tool connection (another person's, the organisation's, or not there)",
+}
+const LOOSER_THAN_ORGANISATION = {
+  status: 400,
+  code: 'looser_than_organisation',
+  when: "a choice is looser than the organisation's own for that tool",
+}
 const MCP_POLICY_REFUSED = {
   status: 409,
   code: 'mcp_policy_refused',
-  when: "the organisation's policy is `off`, or `trusted_only` and the server is not added as trusted",
+  when: "the organisation's policy is `off`",
 }
 const MCP_SLUG_TAKEN = {
   status: 409,
@@ -231,7 +242,7 @@ export const listIntegrationMcpServersRoute = defineRoute({
   errors: [DARK],
 })
 
-/** `POST /api/integrations/mcp/servers` → 201: add a server, untrusted unless said otherwise. */
+/** `POST /api/integrations/mcp/servers` → 201: add a server; its tools start on as `mcpDefaultApproval` says. */
 export const addIntegrationMcpServerRoute = defineRoute({
   id: 'integrations.mcp.add-server',
   method: 'POST',
@@ -251,7 +262,7 @@ export const listIntegrationMcpToolsRoute = defineRoute({
   errors: [FORBIDDEN, DARK, NO_SUCH_SERVER],
 })
 
-/** `POST /api/integrations/mcp/servers/:id/tools/refresh`: fetch `tools/list` now and cache it. */
+/** `POST /api/integrations/mcp/servers/:id/tools/refresh`: fetch `tools/list` and the logo now, and cache them. */
 export const refreshIntegrationMcpToolsRoute = defineRoute({
   id: 'integrations.mcp.refresh-tools',
   method: 'POST',
@@ -260,7 +271,7 @@ export const refreshIntegrationMcpToolsRoute = defineRoute({
   errors: [FORBIDDEN, DARK, NO_SUCH_SERVER, MCP_NOT_CONNECTED, MCP_SERVER_UNREACHABLE],
 })
 
-/** `PUT /api/integrations/mcp/servers/:id/tools`: expose or hide tools, and override what they do. */
+/** `PUT /api/integrations/mcp/servers/:id/tools`: set tools to allow, ask or off, and override what they do. */
 export const updateIntegrationMcpToolsRoute = defineRoute({
   id: 'integrations.mcp.update-tools',
   method: 'PUT',
@@ -270,17 +281,32 @@ export const updateIntegrationMcpToolsRoute = defineRoute({
   errors: [FORBIDDEN, DARK, NO_SUCH_SERVER],
 })
 
-/**
- * `PUT /api/integrations/mcp/servers/:id/trust`: trusted or untrusted, whatever the policy (the
- * policy decides what is offered, so a server lowered under `trusted_only` is simply not offered).
- */
-export const updateIntegrationMcpTrustRoute = defineRoute({
-  id: 'integrations.mcp.update-trust',
+/** `GET /api/integrations/mcp/connections/:id/tools`: the caller's own connection's tools, the organisation's choice, theirs and what applies. */
+export const listIntegrationMcpMyToolsRoute = defineRoute({
+  id: 'integrations.mcp.my-tools',
+  method: 'GET',
+  path: '/api/integrations/mcp/connections/:id/tools',
+  response: integrationMcpMyToolsResponseSchema,
+  errors: [FORBIDDEN, DARK, NO_SUCH_OWN_CONNECTION],
+})
+
+/** `PUT /api/integrations/mcp/connections/:id/tools`: make tools stricter for the caller's own connection, or go back to the organisation's choice. */
+export const updateIntegrationMcpMyToolsRoute = defineRoute({
+  id: 'integrations.mcp.update-my-tools',
   method: 'PUT',
-  path: '/api/integrations/mcp/servers/:id/trust',
-  body: updateIntegrationMcpTrustRequestSchema,
-  response: integrationMcpServerSchema,
-  errors: [FORBIDDEN, DARK, NO_SUCH_SERVER],
+  path: '/api/integrations/mcp/connections/:id/tools',
+  body: updateIntegrationMcpMyToolsRequestSchema,
+  response: integrationMcpMyToolsResponseSchema,
+  errors: [FORBIDDEN, DARK, NO_SUCH_OWN_CONNECTION, LOOSER_THAN_ORGANISATION],
+})
+
+/** `DELETE /api/integrations/mcp/connections/:id/tools`: every tool back to the organisation's choice. */
+export const resetIntegrationMcpMyToolsRoute = defineRoute({
+  id: 'integrations.mcp.reset-my-tools',
+  method: 'DELETE',
+  path: '/api/integrations/mcp/connections/:id/tools',
+  response: integrationMcpMyToolsResponseSchema,
+  errors: [FORBIDDEN, DARK, NO_SUCH_OWN_CONNECTION],
 })
 
 /** `DELETE /api/integrations/mcp/servers/:id` → 204: remove it, its connections and its decisions. */

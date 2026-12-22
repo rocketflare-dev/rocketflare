@@ -20,8 +20,10 @@
  *   is written with `runId` null before the handler runs, and a call whose row cannot be written
  *   does not run. Never a second row.
  *
+ * A declared MCP integration's tools are the server's, named in its declaration
+ * (`./mcp-declared.ts`), built here under the organisation's MCP policy and wrapped the same way.
  * The remote MCP servers an organisation added are built beside them (`./mcp-tools.ts`), under the
- * same record and the organisation's own trust and policy.
+ * same record and the organisation's own policy and each tool's choice.
  */
 
 import { AsyncLocalStorage } from 'node:async_hooks'
@@ -42,7 +44,14 @@ import { resolveConnection } from './acting'
 import { createIntegrationClient } from './client'
 import type { ClientEnv } from './env'
 import { IntegrationError, NotConnectedError } from './errors'
-import { remoteMcpTools } from './mcp-tools'
+import {
+  cachedDeclaredMcpTools,
+  declaredMcpModelTools,
+  declaredMcpToolsFresh,
+  isDeclaredMcp,
+  listDeclaredMcpTools,
+} from './mcp-declared'
+import { policyOf, remoteMcpTools } from './mcp-tools'
 
 /** The connection a running tool call resolved: what the provider's `client` delegates to. */
 const running = new AsyncLocalStorage<{ client: IntegrationClient }>()
@@ -107,7 +116,9 @@ async function declaredIntegrationTools(ctx: AgentToolContext, env: ClientEnv): 
   const { db, units } = env
   const tenantId = ctx.scope.tenantId
   const open = new Set(openUnits(ctx).map(u => u.id))
-  const declared = registeredIntegrations(units).filter(r => open.has(r.unit) && r.definition.tools)
+  const declared = registeredIntegrations(units).filter(
+    r => open.has(r.unit) && (r.definition.tools || isDeclaredMcp(r.definition))
+  )
   if (declared.length === 0) return []
   const on = new Set(
     (
@@ -129,7 +140,9 @@ async function declaredIntegrationTools(ctx: AgentToolContext, env: ClientEnv): 
     if (!on.has(definition.id)) continue
     let built: readonly Tool[]
     try {
-      built = (await definition.tools?.(ctx, delegating(definition.id))) ?? []
+      built = isDeclaredMcp(definition)
+        ? await declaredMcpTools(ctx, env, registered)
+        : ((await definition.tools?.(ctx, delegating(definition.id))) ?? [])
     } catch (err) {
       log.warn({ err, integration: definition.id }, 'integration tools failed; left out')
       continue
@@ -139,6 +152,61 @@ async function declaredIntegrationTools(ctx: AgentToolContext, env: ClientEnv): 
     }
   }
   return out
+}
+
+/**
+ * A declared MCP integration's model tools (`./mcp-declared.ts`), under the organisation's MCP
+ * policy: none while it is `off`. The server's list comes from the installation's cache; a stale or
+ * missing one is listed again over the connection whoever asks would use, and a failure falls back
+ * to what the cache held.
+ */
+async function declaredMcpTools(
+  ctx: AgentToolContext,
+  env: ClientEnv,
+  registered: ReturnType<typeof registeredIntegrations>[number]
+): Promise<Tool[]> {
+  const { definition } = registered
+  if (!isDeclaredMcp(definition)) return []
+  const tenantId = ctx.scope.tenantId
+  const policyNow = () => policyOf(env, tenantId)
+  const policy = await policyNow()
+  if (policy === 'off') return []
+  const cache = await cachedDeclaredMcpTools(env, tenantId, definition.id)
+  let listing = cache?.tools ?? null
+  if (!declaredMcpToolsFresh(cache, (env.now ?? (() => new Date()))())) {
+    const resolution = await resolveConnection(env, {
+      tenantId,
+      integrationId: definition.id,
+      requesterUserId: ctx.requester?.userId ?? null,
+      ...(ctx.actAs && { actAs: ctx.actAs }),
+      actor: ctx.actor,
+      runId: activeToolAudit()?.runId ?? null,
+    })
+    if (resolution.ok) {
+      try {
+        listing = await listDeclaredMcpTools(
+          env,
+          definition,
+          createIntegrationClient(env, resolution),
+          resolution.row
+        )
+      } catch (err) {
+        loggerFor(ctx.cfg, {}).warn(
+          { err, integration: definition.id },
+          'declared MCP tools could not be listed; the cached list stands'
+        )
+      }
+    }
+  }
+  return declaredMcpModelTools(
+    ctx,
+    env,
+    definition,
+    delegating(definition.id),
+    listing,
+    policy,
+    policyNow
+  )
 }
 
 function isNotConnected(result: string): boolean {

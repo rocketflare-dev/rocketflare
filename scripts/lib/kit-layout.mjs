@@ -654,6 +654,10 @@ export const LAYOUT = Object.freeze({
         'chat and knowledge are units of their own, so an app can leave either out: the chat unit',
       'chat/schema.ts': "the chat unit's schema slice",
       'chat/relations.ts': "the chat unit's relation part",
+      'chat/tables/tool-approvals.ts':
+        'new in 1.x: a tool call chat asked a person to approve, until they answer',
+      'chat/internal/approvals.ts':
+        "new in 1.x: chat's half of asking a person about a tool call: the ask, its card and what the person is shown",
       'knowledge/unit.ts':
         'chat and knowledge are units of their own, so an app can leave either out: the knowledge unit',
       'knowledge/schema.ts': "the knowledge unit's schema slice",
@@ -767,6 +771,8 @@ export const LAYOUT = Object.freeze({
         "split from runs/sweeps.ts: the audit record's retention is governance's, not the runs'",
       'runs/internal/feature-gate.ts':
         "new in 1.x: an agent's flag (`meta.feature`) on the starts with no person in hand, read from the organisation's features",
+      'interrupts/chat-approvals.ts':
+        "new in 1.x: a person's answer to a tool call chat asked them about, which runs it under the audit record",
       'runs/internal/unit-door.ts':
         "new in 1.x: a unit's door to its own agents' runs (`RequestCtx.answerAgentRun` / `cancelAgentRun`) and the answer and cancel tails the kit routes share with it",
     },
@@ -852,6 +858,12 @@ export const LAYOUT = Object.freeze({
       'client/mcp-tool-shape.ts':
         'new in 1.x: a remote MCP tool’s name and input schema made fit for the tool loop, or why not',
       'client/env.ts': 'new in 1.x: what the client and token machinery are handed',
+      'client/mcp-logo.ts':
+        'new in 1.x: a remote MCP server’s logo, fetched by the server through the URL guard and kept as a data URL',
+      'client/mcp-declared.ts':
+        'new in 1.x: a vendor’s MCP server declared in code: its address, tool list cache, health and model tools',
+      'client/mcp-direct.ts':
+        'new in 1.x: ctx.integrations.mcp, code calling an MCP tool itself under the policy, the switch and the record',
       'client/mcp-transport.ts':
         'new in 1.x: a remote MCP server spoken to over Streamable HTTP, MCP 2026-07-28 first and the 2025 era by fallback, through the pinned client',
       'client/mcp-headers.ts':
@@ -862,11 +874,17 @@ export const LAYOUT = Object.freeze({
         'new in 1.x: remote MCP servers as an organisation manages them: policy, servers, tools, trust, health',
       'mcp-connect.ts':
         'new in 1.x: connecting to a remote MCP server: none, an API key, or OAuth with the app’s client metadata document',
+      'mcp-personal.ts':
+        'new in 1.x: a person’s own, stricter choice for a tool of their own AI tool connection, under the admin’s choice',
       'health.ts':
         'new in 1.x: a connection’s state from its daily call counters and the hourly probe',
       'notices.ts':
         'new in 1.x: the plain-words notifications and emails for a connection that stopped working or a secret about to expire',
       'home.ts': 'new in 1.x: Home’s “Integrations need attention”, only when something is wrong',
+      'home-connections.ts':
+        'new in 1.x: Home’s “Connect your accounts”: the reader’s own accounts that agents use for them and they have not connected',
+      'client/mcp-declared-oauth.ts':
+        'new in 1.x: a declared MCP integration’s sign-in, found from its server as an added one’s is',
       'admin.ts':
         'new in 1.x: the platform admin’s counts of connections by state, counts and ids only',
       'retention.ts': 'new in 1.x: deleting the operational tables’ rows past their retention',
@@ -1082,6 +1100,10 @@ export const LAYOUT = Object.freeze({
         'the output view a unit registers for its agent (`agentOutputs`): the twin of `forms/`, named as it is',
     },
     added: {
+      'hooks/useChatApproval.ts':
+        'a chat approval card’s read and answer: a new route, so no 0.x path places it',
+      'components/chat/ApproveToolCallCard.tsx':
+        'the card a gated tool call shows in chat: what it will send, Approve and Cancel, then the outcome',
       'hooks/useIntegrations.ts':
         "kit:integrations' overview, connect, test, turn-off and installation calls, and the platform admin's counts: a new router, so no 0.x path places it",
       'hooks/useManageableIntegrations.ts':
@@ -1094,6 +1116,12 @@ export const LAYOUT = Object.freeze({
         'the write-only API-key form of a card, beside the cards that open it',
       'components/integrations/ConnectIntegrationCard.tsx':
         'the chat card an integration tool answers when the person has not connected it: the mark, one sentence and Connect, beside the cards it starts a connection for',
+      'hooks/useHomeConnections.ts':
+        'new in 1.x: Home’s outstanding accounts and the button that starts one',
+      'components/integrations/OutstandingConnectionsBadge.tsx':
+        'new in 1.x: the count beside My connections in the account menu',
+      'hooks/useFollowLog.ts':
+        'new in 1.x: keep a chat log at its end while it grows, a late card included',
       'hooks/useMcpServers.ts':
         "the AI tool connections' (remote MCP servers) policy, servers, tools and connections: one hook file per resource, a new feature's, so no 0.x path places it",
       'hooks/useManageableMcpServers.ts':
@@ -1110,8 +1138,10 @@ export const LAYOUT = Object.freeze({
         'the card\'s "Sends to <Vendor>": the declared sends with their switch, Turn on again and Recent sends with Replay, under its Details, beside the card that holds it',
       'components/integrations/McpOverview.tsx':
         "Settings → AI tool connections: the organisation's setting, the list and Add, beside the cards",
-      'components/integrations/McpMyConnections.tsx':
-        'My connections → AI tool connections a person may link their own account to, beside the cards',
+      'components/integrations/MyConnectionsView.tsx':
+        'My connections: the left nav of the services and AI tool connections a person may link their own account to, and the one card opened, beside the cards',
+      'hooks/useMyConnections.ts':
+        "the services and AI tool connections a person may link their own account to, one My connections nav item each, with a dot when one needs connecting: over the overview, the servers and the person's own connections, beside `useManageableIntegrations`",
       'components/integrations/AddMcpServerForm.tsx':
         '"Add an AI tool connection": the address, a short name and how it signs in, beside the cards',
       'components/integrations/BaseUrlField.tsx':

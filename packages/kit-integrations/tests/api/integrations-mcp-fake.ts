@@ -66,6 +66,8 @@ export interface FakeMcpOptions {
   hang?: boolean
   /** The MCP endpoint answers `tools/list` with this many bytes of padding. */
   hugeBytes?: number
+  /** The icons its `serverInfo` names (`Icon[]`); none by default. */
+  icons?: Record<string, unknown>[]
 }
 
 const json = (body: unknown, init: ResponseInit = {}) =>
@@ -89,6 +91,11 @@ export function fakeMcpServer(options: FakeMcpOptions = {}) {
   const calls: FakeCall[] = []
   let sessions = 0
   const LEGACY_VERSION = '2025-11-25'
+  const serverInfo = () => ({
+    name: 'Acme MCP',
+    version: '1',
+    ...(opts.icons ? { icons: opts.icons } : {}),
+  })
 
   function asMetadata(issuer: string) {
     return {
@@ -188,7 +195,7 @@ export function fakeMcpServer(options: FakeMcpOptions = {}) {
           resultType: 'complete',
           supportedVersions: versions,
           capabilities: { tools: {} },
-          _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'Acme MCP', version: '1' } },
+          _meta: { 'io.modelcontextprotocol/serverInfo': serverInfo() },
           ...hints,
         },
       })
@@ -266,7 +273,7 @@ export function fakeMcpServer(options: FakeMcpOptions = {}) {
           result: {
             protocolVersion: LEGACY_VERSION,
             capabilities: { tools: {} },
-            serverInfo: { name: 'Acme MCP', version: '1' },
+            serverInfo: serverInfo(),
           },
         },
         { 'mcp-session-id': `session-${sessions}` }

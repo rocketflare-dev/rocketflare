@@ -24,6 +24,7 @@
     "APP_URL",
     "AUTH_OIDC_ONLY",
     "BOOTSTRAP_ADMIN_EMAILS",
+    "CHAT_APPROVAL_TTL_SECONDS",
     "CHAT_HISTORY_MAX_CHARS",
     "CHAT_KNOWLEDGE_TOOLS",
     "CHAT_MAX_OUTPUT_TOKENS",
@@ -125,6 +126,7 @@
     "APP_URL": "http://localhost:3001",
     "AUTH_OIDC_ONLY": false,
     "BOOTSTRAP_ADMIN_EMAILS": [],
+    "CHAT_APPROVAL_TTL_SECONDS": 600,
     "CHAT_HISTORY_MAX_CHARS": 24000,
     "CHAT_KNOWLEDGE_TOOLS": true,
     "DATABASE_DRIVER": "postgres",
@@ -297,6 +299,7 @@
       "APP_URL": "https://app.example.org",
       "AUTH_OIDC_ONLY": false,
       "BOOTSTRAP_ADMIN_EMAILS": ["ada@example.org", "bob@example.org"],
+      "CHAT_APPROVAL_TTL_SECONDS": 300,
       "CHAT_HISTORY_MAX_CHARS": 48000,
       "CHAT_KNOWLEDGE_TOOLS": false,
       "CHAT_MAX_OUTPUT_TOKENS": 4096,
@@ -418,6 +421,7 @@
         "APP_URL": "https://app.rocketflare.dev",
         "AUTH_OIDC_ONLY": false,
         "BOOTSTRAP_ADMIN_EMAILS": [],
+        "CHAT_APPROVAL_TTL_SECONDS": 600,
         "CHAT_HISTORY_MAX_CHARS": 24000,
         "CHAT_KNOWLEDGE_TOOLS": true,
         "DATABASE_DRIVER": "neon",
@@ -496,6 +500,7 @@
         "APP_URL": "https://app.rocketflare.dev",
         "AUTH_OIDC_ONLY": false,
         "BOOTSTRAP_ADMIN_EMAILS": [],
+        "CHAT_APPROVAL_TTL_SECONDS": 600,
         "CHAT_HISTORY_MAX_CHARS": 24000,
         "CHAT_KNOWLEDGE_TOOLS": true,
         "DATABASE_DRIVER": "neon",
@@ -587,6 +592,7 @@
         "APP_URL": "https://staging.rocketflare.dev",
         "AUTH_OIDC_ONLY": false,
         "BOOTSTRAP_ADMIN_EMAILS": [],
+        "CHAT_APPROVAL_TTL_SECONDS": 600,
         "CHAT_HISTORY_MAX_CHARS": 24000,
         "CHAT_KNOWLEDGE_TOOLS": true,
         "DATABASE_DRIVER": "neon",
@@ -665,6 +671,7 @@
         "APP_URL": "https://staging.rocketflare.dev",
         "AUTH_OIDC_ONLY": false,
         "BOOTSTRAP_ADMIN_EMAILS": [],
+        "CHAT_APPROVAL_TTL_SECONDS": 600,
         "CHAT_HISTORY_MAX_CHARS": 24000,
         "CHAT_KNOWLEDGE_TOOLS": true,
         "DATABASE_DRIVER": "neon",
@@ -743,6 +750,7 @@
       "APP_URL": "http://localhost:3001",
       "AUTH_OIDC_ONLY": false,
       "BOOTSTRAP_ADMIN_EMAILS": [],
+      "CHAT_APPROVAL_TTL_SECONDS": 600,
       "CHAT_HISTORY_MAX_CHARS": 24000,
       "CHAT_KNOWLEDGE_TOOLS": true,
       "DATABASE_DRIVER": "postgres",
@@ -916,6 +924,11 @@
     "BOOTSTRAP_ADMIN_EMAILS": {
       "ok": {
         "BOOTSTRAP_ADMIN_EMAILS": ["ada@example.org", "bob@example.org"]
+      }
+    },
+    "CHAT_APPROVAL_TTL_SECONDS": {
+      "ok": {
+        "CHAT_APPROVAL_TTL_SECONDS": 300
       }
     },
     "CHAT_HISTORY_MAX_CHARS": {
@@ -1632,6 +1645,12 @@
       "ok": {}
     },
     "BOOTSTRAP_ADMIN_EMAILS='  '": {
+      "ok": {}
+    },
+    "CHAT_APPROVAL_TTL_SECONDS=''": {
+      "ok": {}
+    },
+    "CHAT_APPROVAL_TTL_SECONDS='  '": {
       "ok": {}
     },
     "CHAT_HISTORY_MAX_CHARS=''": {
@@ -2676,6 +2695,7 @@
         "APP_URL": "http://localhost:3001",
         "AUTH_OIDC_ONLY": false,
         "BOOTSTRAP_ADMIN_EMAILS": [],
+        "CHAT_APPROVAL_TTL_SECONDS": 600,
         "CHAT_HISTORY_MAX_CHARS": 24000,
         "CHAT_KNOWLEDGE_TOOLS": true,
         "DATABASE_DRIVER": "postgres",
@@ -2744,6 +2764,7 @@
         "APP_URL": "http://localhost:3001",
         "AUTH_OIDC_ONLY": false,
         "BOOTSTRAP_ADMIN_EMAILS": [],
+        "CHAT_APPROVAL_TTL_SECONDS": 600,
         "CHAT_HISTORY_MAX_CHARS": 24000,
         "CHAT_KNOWLEDGE_TOOLS": true,
         "DATABASE_DRIVER": "postgres",
@@ -3657,6 +3678,7 @@
         "APP_URL": "http://localhost:3001",
         "AUTH_OIDC_ONLY": false,
         "BOOTSTRAP_ADMIN_EMAILS": [],
+        "CHAT_APPROVAL_TTL_SECONDS": 600,
         "CHAT_HISTORY_MAX_CHARS": 24000,
         "CHAT_KNOWLEDGE_TOOLS": true,
         "DATABASE_DRIVER": "postgres",
@@ -3772,6 +3794,58 @@
         ]
       }
     },
+    "CHAT_APPROVAL_TTL_SECONDS=<number 0>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - CHAT_APPROVAL_TTL_SECONDS: Too small: expected number to be >0",
+        "issues": [
+          {
+            "path": ["CHAT_APPROVAL_TTL_SECONDS"],
+            "code": "too_small",
+            "message": "Too small: expected number to be >0"
+          }
+        ]
+      }
+    },
+    "CHAT_APPROVAL_TTL_SECONDS=<object>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - CHAT_APPROVAL_TTL_SECONDS: Invalid input: expected number, received NaN",
+        "issues": [
+          {
+            "path": ["CHAT_APPROVAL_TTL_SECONDS"],
+            "code": "invalid_type",
+            "message": "Invalid input: expected number, received NaN"
+          }
+        ]
+      }
+    },
+    "CHAT_APPROVAL_TTL_SECONDS=\"0\"": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - CHAT_APPROVAL_TTL_SECONDS: Too small: expected number to be >0",
+        "issues": [
+          {
+            "path": ["CHAT_APPROVAL_TTL_SECONDS"],
+            "code": "too_small",
+            "message": "Too small: expected number to be >0"
+          }
+        ]
+      }
+    },
+    "CHAT_APPROVAL_TTL_SECONDS=\"1.5\"": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - CHAT_APPROVAL_TTL_SECONDS: Invalid input: expected int, received number",
+        "issues": [
+          {
+            "path": ["CHAT_APPROVAL_TTL_SECONDS"],
+            "code": "invalid_type",
+            "message": "Invalid input: expected int, received number"
+          }
+        ]
+      }
+    },
     "CHAT_HISTORY_MAX_CHARS=<number 0>": {
       "error": {
         "name": "ConfigError",
@@ -3816,6 +3890,7 @@
         "APP_URL": "http://localhost:3001",
         "AUTH_OIDC_ONLY": false,
         "BOOTSTRAP_ADMIN_EMAILS": [],
+        "CHAT_APPROVAL_TTL_SECONDS": 600,
         "CHAT_HISTORY_MAX_CHARS": 24000,
         "CHAT_KNOWLEDGE_TOOLS": false,
         "DATABASE_DRIVER": "postgres",
@@ -3884,6 +3959,7 @@
         "APP_URL": "http://localhost:3001",
         "AUTH_OIDC_ONLY": false,
         "BOOTSTRAP_ADMIN_EMAILS": [],
+        "CHAT_APPROVAL_TTL_SECONDS": 600,
         "CHAT_HISTORY_MAX_CHARS": 24000,
         "CHAT_KNOWLEDGE_TOOLS": true,
         "DATABASE_DRIVER": "postgres",
@@ -5460,6 +5536,7 @@
         "APP_URL": "http://localhost:3001",
         "AUTH_OIDC_ONLY": false,
         "BOOTSTRAP_ADMIN_EMAILS": [],
+        "CHAT_APPROVAL_TTL_SECONDS": 600,
         "CHAT_HISTORY_MAX_CHARS": 24000,
         "CHAT_KNOWLEDGE_TOOLS": true,
         "DATABASE_DRIVER": "postgres",
@@ -5528,6 +5605,7 @@
         "APP_URL": "http://localhost:3001",
         "AUTH_OIDC_ONLY": false,
         "BOOTSTRAP_ADMIN_EMAILS": [],
+        "CHAT_APPROVAL_TTL_SECONDS": 600,
         "CHAT_HISTORY_MAX_CHARS": 24000,
         "CHAT_KNOWLEDGE_TOOLS": true,
         "DATABASE_DRIVER": "postgres",
@@ -5635,6 +5713,7 @@
         "APP_URL": "http://localhost:3001",
         "AUTH_OIDC_ONLY": false,
         "BOOTSTRAP_ADMIN_EMAILS": [],
+        "CHAT_APPROVAL_TTL_SECONDS": 600,
         "CHAT_HISTORY_MAX_CHARS": 24000,
         "CHAT_KNOWLEDGE_TOOLS": true,
         "DATABASE_DRIVER": "postgres",
@@ -5703,6 +5782,7 @@
         "APP_URL": "http://localhost:3001",
         "AUTH_OIDC_ONLY": false,
         "BOOTSTRAP_ADMIN_EMAILS": [],
+        "CHAT_APPROVAL_TTL_SECONDS": 600,
         "CHAT_HISTORY_MAX_CHARS": 24000,
         "CHAT_KNOWLEDGE_TOOLS": true,
         "DATABASE_DRIVER": "postgres",
@@ -6083,6 +6163,7 @@
         "APP_URL": "http://localhost:3001",
         "AUTH_OIDC_ONLY": false,
         "BOOTSTRAP_ADMIN_EMAILS": [],
+        "CHAT_APPROVAL_TTL_SECONDS": 600,
         "CHAT_HISTORY_MAX_CHARS": 24000,
         "CHAT_KNOWLEDGE_TOOLS": true,
         "DATABASE_DRIVER": "postgres",
@@ -6346,6 +6427,7 @@
         "APP_URL": "http://localhost:3001",
         "AUTH_OIDC_ONLY": false,
         "BOOTSTRAP_ADMIN_EMAILS": [],
+        "CHAT_APPROVAL_TTL_SECONDS": 600,
         "CHAT_HISTORY_MAX_CHARS": 24000,
         "CHAT_KNOWLEDGE_TOOLS": true,
         "DATABASE_DRIVER": "postgres",
@@ -6414,6 +6496,7 @@
         "APP_URL": "http://localhost:3001",
         "AUTH_OIDC_ONLY": false,
         "BOOTSTRAP_ADMIN_EMAILS": [],
+        "CHAT_APPROVAL_TTL_SECONDS": 600,
         "CHAT_HISTORY_MAX_CHARS": 24000,
         "CHAT_KNOWLEDGE_TOOLS": true,
         "DATABASE_DRIVER": "postgres",
@@ -6872,6 +6955,7 @@
         "APP_URL": "http://localhost:3001",
         "AUTH_OIDC_ONLY": false,
         "BOOTSTRAP_ADMIN_EMAILS": [],
+        "CHAT_APPROVAL_TTL_SECONDS": 600,
         "CHAT_HISTORY_MAX_CHARS": 24000,
         "CHAT_KNOWLEDGE_TOOLS": true,
         "DATABASE_DRIVER": "postgres",

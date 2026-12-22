@@ -92,6 +92,9 @@ const CORE_QUERY_KEYS = {
     mcpPolicy: ['integrations', 'mcp', 'policy'] as const,
     /** A server's tools with the admin's decisions */
     mcpTools: (serverId: string) => ['integrations', 'mcp', 'tools', serverId] as const,
+    /** The tools of the reader's own connection: the admin's choice, their own and what applies */
+    mcpMyTools: (connectionId: string) =>
+      ['integrations', 'mcp', 'my-tools', connectionId] as const,
     /** The connections to remote MCP servers: `all` for an admin, `mine` for a member */
     /** What one integration received from its vendor, newest first, `size` of them */
     deliveries: (integrationId: string, size: number) =>
@@ -238,6 +241,9 @@ const CORE_QUERY_KEYS = {
       detail: (id: string) => ['chat', 'conversations', 'detail', id] as const,
       /** The inspector's derived view of one thread (admin+); same family, so a turn refreshes it. */
       stats: (id: string) => ['chat', 'conversations', 'stats', id] as const,
+      /** One tool call a turn asked the reader to approve (its card). */
+      approval: (id: string, approvalId: string) =>
+        ['chat', 'conversations', 'approval', id, approvalId] as const,
     },
   },
   /**

@@ -3,19 +3,20 @@
  * Built by the `kit:integrations` unit beside the declared integrations' tools (`tools.ts`), per
  * request or step, from this organisation's rows only.
  *
- * **What is offered** (`docs/CONCEPTS.md` §17, "Trust is the organisation's call"):
- * - nothing under the policy `off` (no row); only trusted servers under `trusted_only`;
- * - of a server, only the tools an admin exposed that it still lists and the tool loop can take
- *   (`mcp-tool-shape.ts`: the name, the schema);
- * - **an untrusted server's** tools ask a person on every call (`requiresApproval`) and are offered in
- *   agent runs only (`surfaces: ['agents']`);
- * - **a trusted server's** egress is the organisation's choice (`egressAccepted`, naming the
- *   server); a read runs freely, a write (the admin's override, else `readOnlyHint`, unknown is a
- *   write) asks a person, so chat never offers it (chat offers no tool with a gate);
+ * **What is offered** (`docs/CONCEPTS.md` §17, "Each tool's choice is the organisation's"): each
+ * tool by its own choice (`approvalOf`: the admin's row, else the one it starts with) under the
+ * organisation's policy and, for a call made with the requester's OWN connection, their own
+ * stricter choice (`mcp-personal.ts`): the strictest of the three (`mcpEffectiveApproval`), and only a tool its server still lists and the
+ * tool loop can take (`mcp-tool-shape.ts`: the name, the schema):
+ * - **off**, or any tool under the policy `off` (no row): not offered;
+ * - **ask**, and every tool under `trusted_only` (every tool asks first): a person approves each
+ *   call (`requiresApproval`), in chat (a card with Approve and Cancel) and in agent runs alike;
+ * - **allow**: runs without asking, its egress the organisation's choice (`egressAccepted`, naming
+ *   the server). A write set to allow is an admin's confirmed choice;
  * - **never the app's own `/mcp`**: every tool carries `remoteMcp`, which `offeredOn` and the MCP
  *   server's list refuse, and names no `mcp` surface.
  *
- * **Every call** re-reads the policy, the server and the admin's decision first and runs only if
+ * **Every call** re-reads the policy, the server and the tool's choice first and runs only if
  * they still say what they said when the tool was built (a run can wait hours for an approval);
  * resolves whose connection acts (`resolveMcpConnection`: the requester's own, else the
  * organisation's where the server allows it; no requester, the organisation's only); writes the
@@ -36,8 +37,9 @@ import {
   type IntegrationMcpServerPolicy,
   type IntegrationMcpSideEffects,
   type IntegrationMcpTool,
-  type IntegrationMcpTrust,
+  type IntegrationMcpToolApproval,
   MCP_INTEGRATION_ID,
+  mcpEffectiveApproval,
   mcpToolSideEffects,
 } from '@rocketflare/kit-contracts/integrations'
 import { loggerFor } from '@rocketflare/kit-core/observability/logger'
@@ -46,14 +48,15 @@ import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import type { ConnectionRow } from '../connections'
 import {
+  approvalOf,
   credentialRefused,
   type McpServerRow,
   mcpInstance,
   mcpSessionFor,
-  policyAdmits,
   resolveMcpConnection,
   withFreshMcpTools,
 } from '../mcp'
+import { ownChoiceFor, personalChoicesOf } from '../mcp-personal'
 import {
   integrationMcpServers,
   integrationMcpToolExposures,
@@ -73,7 +76,8 @@ const UNIT = KIT_UNIT_IDS.integrations
 
 /** What a tool was built under, checked again before each call. */
 interface Decision {
-  readonly trust: IntegrationMcpTrust
+  /** The choice as offered: the tool's own under the policy (`mcpEffectiveApproval`), never `off`. */
+  readonly approval: Exclude<IntegrationMcpToolApproval, 'off'>
   readonly sideEffects: IntegrationMcpSideEffects
 }
 
@@ -95,15 +99,13 @@ export async function remoteMcpTools(
   const tenantId = ctx.scope.tenantId
   const policy = await policyOf(env, tenantId)
   if (policy === 'off') return []
-  const servers = (
-    await env.db
-      .select()
-      .from(integrationMcpServers)
-      .where(eq(integrationMcpServers.tenantId, tenantId))
-      .orderBy(integrationMcpServers.slug)
-  ).filter(server => policyAdmits(policy, server.trust))
+  const servers = await env.db
+    .select()
+    .from(integrationMcpServers)
+    .where(eq(integrationMcpServers.tenantId, tenantId))
+    .orderBy(integrationMcpServers.slug)
   if (servers.length === 0) return []
-  const exposures = await exposedIn(env, tenantId)
+  const exposures = await decisionsIn(env, tenantId)
   const log = loggerFor(ctx.cfg, {})
   const out: Tool[] = []
   const requesterUserId = ctx.requester?.userId ?? null
@@ -118,9 +120,15 @@ export async function remoteMcpTools(
     )
     const before = out.length
     const shapes = mcpToolShapes(server.slug, server.tools)
+    // The person's own choices count only for a call made with their own connection: the one that
+    // would act, resolved here and again before each call.
+    const acts = await resolveMcpConnection(env, server, listing)
+    const mine = acts ? await personalChoicesOf(env.db, tenantId, acts.id) : new Map()
     for (const listed of server.tools) {
-      const decision = decided.get(listed.name)
-      if (!decision?.exposed) continue
+      const row = decided.get(listed.name)
+      const own = ownChoiceFor(acts, requesterUserId, mine, listed.name)
+      const approval = mcpEffectiveApproval(policy, approvalOf(listed, row), own)
+      if (approval === 'off') continue
       const shape = shapes.get(listed.name)
       if (!shape?.ok) continue
       if (taken.has(shape.agentName)) {
@@ -130,9 +138,13 @@ export async function remoteMcpTools(
         )
         continue
       }
-      out.push(remoteTool(ctx, env, server, listed, decision, shape.agentName, shape.schema))
+      const built: Decision = {
+        approval,
+        sideEffects: mcpToolSideEffects(listed, row?.sideEffects ?? null),
+      }
+      out.push(remoteTool(ctx, env, server, listed, built, shape.agentName, shape.schema))
     }
-    // Nothing of it offered yet (nobody connected and listed its tools, or none is switched on):
+    // Nothing of it offered yet (nobody connected and listed its tools, or every one is off):
     // one tool that only says it exists, so chat can offer the Connect card or say what is
     // missing, instead of never hearing of it.
     // Only for someone who may manage it: a member never sees a server with nothing offered, so a
@@ -192,7 +204,7 @@ function connectTool(
           )
         : answer(
             'mcp_tools_off',
-            `${server.title} is connected, but none of its tools is switched on for agents yet. An admin chooses which to offer on ${server.title}'s page in Settings.`
+            `${server.title} is connected, but every one of its tools is turned off. An admin chooses which to offer on ${server.title}'s page in Settings.`
           )
     },
   }
@@ -203,17 +215,14 @@ function remoteTool(
   env: ClientEnv,
   server: McpServerRow,
   listed: IntegrationMcpTool,
-  exposure: ExposureRow,
+  built: Decision,
   name: string,
   schema: Tool['schema']
 ): Tool {
-  const built: Decision = {
-    trust: server.trust,
-    sideEffects: mcpToolSideEffects(listed, exposure.sideEffects),
-  }
-  const trusted = built.trust === 'trusted'
+  const allowed = built.approval === 'allow'
   const writes = built.sideEffects === 'write'
-  const surfaces: readonly ToolSurface[] = trusted ? ['chat', 'agents'] : ['agents']
+  // Chat and runs both ask a person; never `mcp` (and `remoteMcp` refuses it there anyway).
+  const surfaces: readonly ToolSurface[] = ['chat', 'agents']
   const own = listed.description?.trim().slice(0, MCP_TOOL_DESCRIPTION_MAX_CHARS)
   const tool: Tool = {
     name,
@@ -224,13 +233,14 @@ function remoteTool(
     egress: true,
     readsContent: true,
     sideEffects: writes,
-    ...(trusted ? { egressAccepted: `the organisation added ${server.title}` } : {}),
-    ...(!trusted || writes
-      ? {
+    // Allow: the organisation chose to let it run, its egress included. Ask: a person approves
+    // each call, which is what lets its egress through.
+    ...(allowed
+      ? { egressAccepted: `the organisation allows ${server.title}'s ${listed.name}` }
+      : {
           requiresApproval: true,
           approvalMessage: `Call ${listed.title ?? listed.name} on ${server.title}?`,
-        }
-      : {}),
+        }),
     surfaces,
     remoteMcp: { serverId: server.id, slug: server.slug },
     mcp: { annotations: { openWorldHint: true } },
@@ -250,11 +260,6 @@ function remoteTool(
     ...tool,
     async handler(input, call) {
       const outer = activeToolAudit()
-      const current = await currentServer(env, server, listed.name, built)
-      if (!current.ok) {
-        outer?.note({ integration: MCP_INTEGRATION_ID, mcpServer: server.slug, connectionId: null })
-        return answer('mcp_tool_unavailable', current.hint)
-      }
       const acting: ActingParty = requesterUserId
         ? {
             actor: ctx.actor,
@@ -268,7 +273,12 @@ function remoteTool(
             actingAs: `system:${UNIT}`,
             runId: outer?.runId ?? null,
           }
-      const row = await resolveMcpConnection(env, current.server, acting)
+      const current = await currentServer(env, server, listed.name, built, acting)
+      if (!current.ok) {
+        outer?.note({ integration: MCP_INTEGRATION_ID, mcpServer: server.slug, connectionId: null })
+        return answer('mcp_tool_unavailable', current.hint)
+      }
+      const row = current.connection
       if (!row || row.state === 'needs_reconnect') {
         outer?.note({ integration: MCP_INTEGRATION_ID, mcpServer: server.slug, connectionId: null })
         return answer('not_connected', connectHint(current.server, row, requesterUserId))
@@ -338,16 +348,21 @@ function remoteTool(
 }
 
 /**
- * The server as it is now, if it may still run this tool as built: the policy admits it, the
- * admin still exposes the tool, and its trust and side effects are what the tool was built with.
- * Read from `server.tenantId`'s rows only.
+ * The server as it is now, if it may still run this tool as built: it is still there and lists
+ * the tool, and the tool's choice under the policy (the admin's, and the acting person's own if the
+ * connection that acts is theirs) and its side effects are what it was built
+ * with (a tool built to ask that is now off, or built to run that now asks, does not run). Read
+ * from `server.tenantId`'s rows only.
  */
 async function currentServer(
   env: ClientEnv,
   server: McpServerRow,
   toolName: string,
-  built: Decision
-): Promise<{ ok: true; server: McpServerRow } | { ok: false; hint: string }> {
+  built: Decision,
+  acting: ActingParty
+): Promise<
+  { ok: true; server: McpServerRow; connection: ConnectionRow | null } | { ok: false; hint: string }
+> {
   const changed = {
     ok: false as const,
     hint: `The organisation changed how ${server.title} may be used. Ask again to use it as it is now.`,
@@ -362,7 +377,7 @@ async function currentServer(
         eq(integrationMcpServers.id, server.id)
       )
     )
-  if (!now || !policyAdmits(policy, now.trust) || now.trust !== built.trust) return changed
+  if (!now) return changed
   const listed = now.tools.find(t => t.name === toolName)
   const [decision] = await env.db
     .select()
@@ -374,13 +389,30 @@ async function currentServer(
         eq(integrationMcpToolExposures.toolName, toolName)
       )
     )
-  if (!listed || !decision?.exposed) return changed
-  if (mcpToolSideEffects(listed, decision.sideEffects) !== built.sideEffects) return changed
-  return { ok: true, server: now }
+  if (!listed) return changed
+  // The connection that acts now, and its person's own choice if it is theirs.
+  const connection = await resolveMcpConnection(env, now, acting)
+  const own = connection
+    ? ownChoiceFor(
+        connection,
+        acting.userId,
+        await personalChoicesOf(env.db, server.tenantId, connection.id),
+        toolName
+      )
+    : null
+  if (mcpEffectiveApproval(policy, approvalOf(listed, decision), own) !== built.approval) {
+    return changed
+  }
+  if (mcpToolSideEffects(listed, decision?.sideEffects ?? null) !== built.sideEffects)
+    return changed
+  return { ok: true, server: now, connection }
 }
 
 /** The organisation's policy (`mcp.ts`'s rule: no row is `off`), read for this call, never kept. */
-async function policyOf(env: ClientEnv, tenantId: string): Promise<IntegrationMcpServerPolicy> {
+export async function policyOf(
+  env: ClientEnv,
+  tenantId: string
+): Promise<IntegrationMcpServerPolicy> {
   const [row] = await env.db
     .select({ mcpServers: integrationOrgSettings.mcpServers })
     .from(integrationOrgSettings)
@@ -390,17 +422,12 @@ async function policyOf(env: ClientEnv, tenantId: string): Promise<IntegrationMc
 
 type ExposureRow = typeof integrationMcpToolExposures.$inferSelect
 
-/** The tools an admin exposed, in `tenantId` only. */
-async function exposedIn(env: ClientEnv, tenantId: string): Promise<ExposureRow[]> {
+/** Every tool's decision, in `tenantId` only. */
+async function decisionsIn(env: ClientEnv, tenantId: string): Promise<ExposureRow[]> {
   return env.db
     .select()
     .from(integrationMcpToolExposures)
-    .where(
-      and(
-        eq(integrationMcpToolExposures.tenantId, tenantId),
-        eq(integrationMcpToolExposures.exposed, true)
-      )
-    )
+    .where(eq(integrationMcpToolExposures.tenantId, tenantId))
 }
 
 function connectHint(

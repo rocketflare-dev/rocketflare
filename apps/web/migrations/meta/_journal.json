@@ -439,15 +439,50 @@
     {
       "idx": 62,
       "version": "7",
-      "when": 1797962057648,
-      "tag": "0062_kit-integrations-webhooks",
+      "when": 1797961942102,
+      "tag": "0062_kit-chat-tool-approvals",
       "breakpoints": true
     },
     {
       "idx": 63,
       "version": "7",
-      "when": 1797968377816,
-      "tag": "0063_kit-integrations-outbound",
+      "when": 1797964665454,
+      "tag": "0063_kit-chat-approval-continuation",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1797966694382,
+      "tag": "0064_kit-integrations-mcp-declared",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1797967737815,
+      "tag": "0065_kit-integrations-mcp-approval",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1797967740255,
+      "tag": "0066_kit-integrations-mcp-approval-cleanup",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1797971828005,
+      "tag": "0067_kit-integrations-mcp-personal-choices",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1797975823710,
+      "tag": "0068_kit-integrations-webhooks-outbound",
       "breakpoints": true
     }
   ]

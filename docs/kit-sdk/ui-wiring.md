@@ -4,7 +4,7 @@
 
 The WIRING half of the UI kit — the only host module a plugin's `ui/index.ts` may import.
 
-**Functions:** [`defineDomainUi`](#definedomainui) · [`useNavGuard`](#usenavguard) · [`withPages`](#withpages)
+**Functions:** [`defineDomainUi`](#definedomainui) · [`useNavGuard`](#usenavguard) · [`withPages`](ui-wiring-2.md#withpages)
 
 **Constants:** [`featureGuard`](#featureguard) · [`isGuardList`](#isguardlist)
 
@@ -92,6 +92,7 @@ interface ChatCardContext
 
 - `readonly conversationId?: string`
 - `readonly current?: boolean`
+- `readonly continueAfterApproval?: (approvalId: string) => void` — The person answered a chat approval card (`<unit id>.approve-tool-call`).
 
 ## ChatCardProps
 
@@ -616,13 +617,4 @@ interface UserMenuLink
 - `label: string`
 - `icon: ComponentType<{ className?: string }>`
 - `guard?: NavGuard`
-
-## withPages
-
-function. Declared in `packages/kit-sdk/src/assembly.ts`.
-
-The UI half of a plugin as installed.
-
-```ts
-function withPages<E extends UiEngine>( engine: E, pages: PagesArg ): Assembled<E, UiPlugin<E['shared']>, PageSlot>
-```
+- `badge?: ComponentType` — A count or mark shown at the end of the link, read when the menu is opened; renders nothing to hide.

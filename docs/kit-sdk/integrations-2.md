@@ -6,6 +6,80 @@ Integrations (`kit:integrations`).
 
 The contents are in [`@rocketflare/kit-sdk/integrations`](integrations.md).
 
+## noAuth
+
+const. Declared in `packages/kit-integrations/src/define.ts`.
+
+A connection with no credential (a public API, a webhook-only integration).
+
+```ts
+const noAuth: NoAuth
+```
+
+## NoAuth
+
+interface. Declared in `packages/kit-integrations/src/define.ts`.
+
+```ts
+interface NoAuth
+```
+
+- `readonly kind: 'none'`
+
+## NotConnectedError
+
+class. Declared in `packages/kit-integrations/src/client/errors.ts`.
+
+No connection may act for this call (see `acting.ts`).
+
+```ts
+class NotConnectedError extends IntegrationError
+```
+
+- `constructor(readonly hint: string)`
+
+## oauth2Auth
+
+function. Declared in `packages/kit-integrations/src/define.ts`.
+
+`oauth2Auth({ authorizeUrl, tokenUrl, scopes, pkce: true, flows })`.
+
+```ts
+function oauth2Auth(spec: Omit<OAuth2Auth, 'kind'>): OAuth2Auth
+```
+
+## OAuth2Auth
+
+interface. Declared in `packages/kit-integrations/src/define.ts`.
+
+An OAuth 2 credential.
+
+```ts
+interface OAuth2Auth
+```
+
+- `readonly kind: 'oauth2'`
+- `readonly authorizeUrl?: string` — The vendor's sign-in page and token endpoint.
+- `readonly tokenUrl?: string`
+- `readonly discover?: true` — Only on `defineIntegration({ kind: 'mcp' })`, and only the code flow.
+- `readonly revocationUrl?: string` — RFC 7009 revocation endpoint, called on disconnect and remove with the refresh token (else the access token) and the client authentication the token endpoint uses.
+- `readonly scopes: readonly string[]` — The scopes the integration needs; the installation's policy may add, never remove.
+- `readonly pkce: true` — Always on.
+- `readonly flows: readonly IntegrationOAuthFlow[]`
+- `readonly adminConsentUrl?: string` — Where an admin grants the app to their whole vendor tenant (`admin_consent`).
+- `readonly clientCredentialsScope?: string` — The `scope` a `client_credentials` token is requested with, when it differs from `scopes` (Microsoft: `https://graph.microsoft.com/.default`).
+- `readonly operatorApp?: { readonly clientIdKey: string; readonly clientSecretKey: string }` — The names of the operator's secrets holding the app's client id and secret (config keys, in the integration's `shared` contract).
+
+## on
+
+function. Declared in `packages/kit-integrations/src/define.ts`.
+
+`outbound: { order_placed: on('shop.order_placed', 'When an order is placed', handler) }`.
+
+```ts
+function on( event: string, title: string, handler: IntegrationOutboundWebhook['handler'], options: { readonly target?: IntegrationOutboundTarget } = {} ): IntegrationOutboundWebhook
+```
+
 ## signStandardWebhook
 
 function. Declared in `packages/kit-core/src/identity/idp/internal/standard-webhooks.ts`.

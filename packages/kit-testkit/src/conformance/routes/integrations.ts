@@ -22,18 +22,21 @@
  *   the owner's own account to a server with no sign-in (no request leaves the app), and is the
  *   404 of an absent server to a member who may not use it; dark, both are 404.
  * - N8 PROMISED: the management of a remote MCP server: `getIntegrationMcpPolicyRoute` and
- *   `listIntegrationMcpToolsRoute` answer the owner what parses; `updateIntegrationMcpTrustRoute`
- *   changes the trust; `updateIntegrationMcpToolsRoute` refuses a tool the server never listed
+ *   `listIntegrationMcpToolsRoute` answer the owner what parses; `updateIntegrationMcpPolicyRoute`
+ *   takes "every tool asks first"; `updateIntegrationMcpToolsRoute` refuses a tool the server never listed
  *   (400); `refreshIntegrationMcpToolsRoute` with no connection is its 409; a member gets the 403
  *   of each change and of the tool list; an unknown server is the 404 of each; removal answers 204
  *   and the server is gone; dark, each is 404.
- * - N9 PROMISED: the deliveries' list answers the owner what parses (an empty page for an
+ * - N9 PROMISED: `listIntegrationMcpMyToolsRoute`, `updateIntegrationMcpMyToolsRoute` and
+ *   `resetIntegrationMcpMyToolsRoute` answer the owner of the connection what parses; a choice for a
+ *   tool the server never listed is 400; another person, an unknown id and dark are 404.
+ * - N10 PROMISED: the deliveries' list answers the owner what parses (an empty page for an
  *   integration that received none) and a member the same empty page; one delivery and its Replay
  *   are the declared 404 for an unknown id; dark, 404 `feature_disabled`.
- * - N10 PROMISED: the endpoints' list answers the owner what parses (none for an integration that
+ * - N11 PROMISED: the endpoints' list answers the owner what parses (none for an integration that
  *   made none) and a member the same empty list; rotating an unknown endpoint's secret is the
  *   declared 404; dark, 404 `feature_disabled`.
- * - N11 PROMISED: the outbound webhooks: the list and the delivery log answer the owner what parses
+ * - N12 PROMISED: the outbound webhooks: the list and the delivery log answer the owner what parses
  *   (none declared by the check's integration, an empty log); a switch for a webhook the
  *   integration never declared, or an unknown integration, and a Replay of an unknown delivery are
  *   the declared 404; dark, each is 404 `feature_disabled`.
@@ -48,6 +51,7 @@ import {
   getIntegrationOverviewRoute,
   listIntegrationConnectionsRoute,
   listIntegrationDeliveriesRoute,
+  listIntegrationMcpMyToolsRoute,
   listIntegrationMcpServersRoute,
   listIntegrationMcpToolsRoute,
   listIntegrationOutboundDeliveriesRoute,
@@ -58,14 +62,15 @@ import {
   removeIntegrationMcpServerRoute,
   replayIntegrationDeliveryRoute,
   replayIntegrationOutboundDeliveryRoute,
+  resetIntegrationMcpMyToolsRoute,
   rotateIntegrationWebhookSecretRoute,
   startIntegrationConnectionRoute,
   startIntegrationMcpConnectionRoute,
   testIntegrationConnectionRoute,
   updateIntegrationInstallationRoute,
+  updateIntegrationMcpMyToolsRoute,
   updateIntegrationMcpPolicyRoute,
   updateIntegrationMcpToolsRoute,
-  updateIntegrationMcpTrustRoute,
   updateIntegrationOutboundRoute,
 } from '@rocketflare/kit-contracts/routes/integrations'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
@@ -322,7 +327,6 @@ export const describeIntegrationsRoutes = conformance(
             url: 'https://mcp.conformance-ledger.example.com/mcp',
             auth: { kind: 'none' },
             ownership: 'both',
-            trust: 'untrusted',
           },
         })
       )) as { id: string }
@@ -332,7 +336,7 @@ export const describeIntegrationsRoutes = conformance(
         await callAs(host, listIntegrationMcpServersRoute, owner)
       )) as { items: { id: string }[] }
       expect(all.items.map(s => s.id)).toContain(added.id)
-      // No tool is exposed yet, so a member may use none of them.
+      // No tool is listed yet, so a member may use none of them.
       const mine = (await expectAnswer(
         host,
         listIntegrationMcpServersRoute,
@@ -371,7 +375,88 @@ export const describeIntegrationsRoutes = conformance(
       )
     })
 
-    it('N8 integrations.mcp management: policy and tools parse; trust changes; a member gets 403; unknown is 404; removal is 204; dark is 404', async () => {
+    it('N9 integrations.mcp own tools: the owner reads their own connection’s tools, and a choice for a tool the server never listed is 400; another person, an unknown id and a dark deployment are 404', async () => {
+      const { owner, member } = await org()
+      await expectAnswer(
+        host,
+        updateIntegrationMcpPolicyRoute,
+        await callAs(host, updateIntegrationMcpPolicyRoute, owner, { body: { mcpServers: 'any' } })
+      )
+      const added = (await expectAnswer(
+        host,
+        addIntegrationMcpServerRoute,
+        await callAs(host, addIntegrationMcpServerRoute, owner, {
+          body: {
+            slug: 'own-tools',
+            title: 'Own tools server',
+            url: 'https://mcp.conformance-ledger.example.com/own-tools',
+            auth: { kind: 'none' },
+            ownership: 'both',
+          },
+        })
+      )) as { id: string }
+      await expectAnswer(
+        host,
+        startIntegrationMcpConnectionRoute,
+        await callAs(host, startIntegrationMcpConnectionRoute, owner, {
+          params: { id: added.id },
+          body: { owner: 'user' },
+        })
+      )
+      const connections = (await expectAnswer(
+        host,
+        listIntegrationConnectionsRoute,
+        await callAs(host, listIntegrationConnectionsRoute, owner, {
+          query: { owner: 'mine', integrationId: 'mcp' },
+        })
+      )) as { items: { id: string; mcpServerId: string | null }[] }
+      const own = connections.items.find(c => c.mcpServerId === added.id)?.id as string
+      expect(own).toBeTruthy()
+      const mine = (await expectAnswer(
+        host,
+        listIntegrationMcpMyToolsRoute,
+        await callAs(host, listIntegrationMcpMyToolsRoute, owner, params(own))
+      )) as { connectionId: string; tools: unknown[] }
+      expect(mine.connectionId).toBe(own)
+      const unlisted = await callAs(host, updateIntegrationMcpMyToolsRoute, owner, {
+        ...params(own),
+        body: { tools: [{ name: 'never_listed', approval: 'off' }] },
+      })
+      expect(unlisted.status).toBe(400)
+      await expectAnswer(
+        host,
+        resetIntegrationMcpMyToolsRoute,
+        await callAs(host, resetIntegrationMcpMyToolsRoute, owner, params(own))
+      )
+      const changes = [
+        [listIntegrationMcpMyToolsRoute, {}],
+        [updateIntegrationMcpMyToolsRoute, { body: { tools: [{ name: 'x', approval: 'off' }] } }],
+        [resetIntegrationMcpMyToolsRoute, {}],
+      ] as const
+      for (const [route, extra] of changes) {
+        // Another person's connection answers as an absent one.
+        await expectRefusal(
+          await callAs(host, route, member, { ...params(own), ...extra }),
+          declared(route, 404, 'not_found')
+        )
+        await expectRefusal(
+          await callAs(host, route, owner, { params: { id: NO_SUCH_ID }, ...extra }),
+          declared(route, 404, 'not_found')
+        )
+        await expectRefusal(
+          await callAs(
+            host,
+            route,
+            owner,
+            { ...params(own), ...extra },
+            { without: 'integrations' }
+          ),
+          declared(route, 404, 'feature_disabled')
+        )
+      }
+    })
+
+    it('N8 integrations.mcp management: policy and tools parse; every tool asks first; a member gets 403; unknown is 404; removal is 204; dark is 404', async () => {
       const { owner, member } = await org()
       await expectAnswer(
         host,
@@ -394,7 +479,6 @@ export const describeIntegrationsRoutes = conformance(
             url: 'https://mcp.conformance-ledger.example.com/managed',
             auth: { kind: 'oauth2' },
             ownership: 'org',
-            trust: 'untrusted',
           },
         })
       )) as { id: string }
@@ -405,19 +489,18 @@ export const describeIntegrationsRoutes = conformance(
         await callAs(host, listIntegrationMcpToolsRoute, owner, params(id))
       )) as { tools: unknown[] }
       expect(tools.tools).toEqual([])
-      const trusted = (await expectAnswer(
+      const asksFirst = (await expectAnswer(
         host,
-        updateIntegrationMcpTrustRoute,
-        await callAs(host, updateIntegrationMcpTrustRoute, owner, {
-          ...params(id),
-          body: { trust: 'trusted' },
+        updateIntegrationMcpPolicyRoute,
+        await callAs(host, updateIntegrationMcpPolicyRoute, owner, {
+          body: { mcpServers: 'trusted_only' },
         })
-      )) as { trust: string }
-      expect(trusted.trust).toBe('trusted')
+      )) as { mcpServers: string }
+      expect(asksFirst.mcpServers).toBe('trusted_only')
       // A tool the server never listed cannot be decided on.
       const unlisted = await callAs(host, updateIntegrationMcpToolsRoute, owner, {
         ...params(id),
-        body: { tools: [{ name: 'never_listed', exposed: true, sideEffects: null }] },
+        body: { tools: [{ name: 'never_listed', approval: 'allow' }] },
       })
       expect(unlisted.status).toBe(400)
       // Nothing is connected, so there is no one to ask for its tools.
@@ -428,11 +511,7 @@ export const describeIntegrationsRoutes = conformance(
       const changes = [
         [listIntegrationMcpToolsRoute, {}],
         [refreshIntegrationMcpToolsRoute, {}],
-        [updateIntegrationMcpTrustRoute, { body: { trust: 'trusted' } }],
-        [
-          updateIntegrationMcpToolsRoute,
-          { body: { tools: [{ name: 'x', exposed: true, sideEffects: null }] } },
-        ],
+        [updateIntegrationMcpToolsRoute, { body: { tools: [{ name: 'x', approval: 'allow' }] } }],
         [removeIntegrationMcpServerRoute, {}],
       ] as const
       for (const [route, extra] of changes) {
@@ -469,7 +548,7 @@ export const describeIntegrationsRoutes = conformance(
       )
     })
 
-    it('N9 integrations.webhooks: the list parses (empty for a member too); an unknown delivery is 404; dark is 404', async () => {
+    it('N10 integrations.webhooks: the list parses (empty for a member too); an unknown delivery is 404; dark is 404', async () => {
       const { owner, member } = await org()
       const query = { query: { integrationId: CONFORMANCE_INTEGRATION } }
       for (const who of [owner, member]) {
@@ -498,7 +577,7 @@ export const describeIntegrationsRoutes = conformance(
       )
     })
 
-    it('N10 integrations.webhooks endpoints: the list parses (empty for a member too); an unknown endpoint is 404; dark is 404', async () => {
+    it('N11 integrations.webhooks endpoints: the list parses (empty for a member too); an unknown endpoint is 404; dark is 404', async () => {
       const { owner, member } = await org()
       const query = { query: { integrationId: CONFORMANCE_INTEGRATION } }
       for (const who of [owner, member]) {
@@ -534,7 +613,7 @@ export const describeIntegrationsRoutes = conformance(
       )
     })
 
-    it('N11 integrations.outbound: the list and the log parse; an undeclared switch and an unknown delivery are 404; dark is 404', async () => {
+    it('N12 integrations.outbound: the list and the log parse; an undeclared switch and an unknown delivery are 404; dark is 404', async () => {
       const { owner } = await org()
       const query = { query: { integrationId: CONFORMANCE_INTEGRATION } }
       const list = (await expectAnswer(
@@ -628,6 +707,12 @@ export const describeIntegrationsRoutes = conformance(
     itRequiresSignIn(host, listIntegrationMcpServersRoute)
     itRequiresSignIn(host, getIntegrationMcpPolicyRoute)
     itRequiresSignIn(host, listIntegrationMcpToolsRoute, one)
+    itRequiresSignIn(host, listIntegrationMcpMyToolsRoute, one)
+    itRequiresSignIn(host, updateIntegrationMcpMyToolsRoute, () => ({
+      ...one(),
+      body: { tools: [{ name: 'x', approval: 'off' }] },
+    }))
+    itRequiresSignIn(host, resetIntegrationMcpMyToolsRoute, one)
     itRequiresSignIn(host, removeIntegrationMcpServerRoute, one)
     itRequiresSignIn(host, startIntegrationMcpConnectionRoute, () => ({
       ...one(),

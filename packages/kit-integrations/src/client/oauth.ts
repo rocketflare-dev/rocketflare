@@ -9,6 +9,7 @@
  * - A refusal is an `OAuthGrantError` carrying the vendor's `error` code and nothing else: the
  *   response body is never kept, so a token or a hint of one cannot reach a log or a response.
  */
+import type { OAuth2Auth } from '../define'
 import { IntegrationError, OAuthGrantError } from './errors'
 import { hostAllowed } from './url-guard'
 
@@ -26,6 +27,14 @@ export async function pkcePair(): Promise<{ verifier: string; challenge: string 
   const verifier = base64Url(crypto.getRandomValues(new Uint8Array(32)))
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))
   return { verifier, challenge: base64Url(new Uint8Array(digest)) }
+}
+
+/** The endpoints a declaration names; an integration that discovers its own (`discover`) names none. */
+export function declaredEndpoints(oauth: OAuth2Auth): { authorizeUrl: string; tokenUrl: string } {
+  if (!oauth.authorizeUrl || !oauth.tokenUrl) {
+    throw new IntegrationError('credential_missing', 'This integration names no sign-in endpoints')
+  }
+  return { authorizeUrl: oauth.authorizeUrl, tokenUrl: oauth.tokenUrl }
 }
 
 /** Fill `{tenant}` in a vendor URL template; `common` until the installation is bound. */

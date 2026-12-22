@@ -19,6 +19,7 @@ target shows the catalogue and asks which one, never "which repository?".
 - **Before anyone writes a plugin**, check that none does the job (`pnpm plugin list --available`), then
   decide domain or plugin by `docs/CONCEPTS.md` §20: the app's own concepts are a domain
   (`/rf-how-do-i`).
+- **Connecting a vendor** (its API, SDK or MCP server), in a plugin or a domain, is `/rf-integrate`.
 - **Never hand-edit** `.rocketflare.json`, `.rocketflare.local.json` or the six barrels, never copy a
   plugin's migration or touch `apps/web/migrations/meta/`, and never type a resource id into a wrangler
   toml: the commands below write them.

@@ -45,6 +45,7 @@
 
 import { IntegrationError } from './errors'
 import { encodeMcpHeaderValue, mcpHeaderParams, mcpParamHeaders } from './mcp-headers'
+import { iconsOf, type McpIcon } from './mcp-logo'
 
 /** The version asked for first. */
 export const MCP_PROTOCOL_VERSION = '2026-07-28'
@@ -168,6 +169,8 @@ export interface McpServerHello {
   readonly era: McpEra
   readonly protocolVersion: string
   readonly serverName: string | null
+  /** The icons it names for itself (`serverInfo.icons`), by shape only: `mcp-logo.ts` fetches one. */
+  readonly icons: readonly McpIcon[]
 }
 
 export interface McpSession {
@@ -487,7 +490,12 @@ export function createMcpSession(
     if (!MCP_LEGACY_PROTOCOL_VERSIONS.includes(agreed)) unsupported()
     version = agreed
     await notify('notifications/initialized')
-    hello = { era: 'legacy', protocolVersion: agreed, serverName: nameOf(result.serverInfo) }
+    hello = {
+      era: 'legacy',
+      protocolVersion: agreed,
+      serverName: nameOf(result.serverInfo),
+      icons: iconsOf(result.serverInfo),
+    }
     await remember()
   }
 
@@ -516,10 +524,12 @@ export function createMcpSession(
         if (eraNow() === 'legacy') return
         continue
       }
+      const info = asObject(result._meta)?.[META_SERVER] ?? result.serverInfo
       hello = {
         era: 'modern',
         protocolVersion: version as string,
-        serverName: nameOf(asObject(result._meta)?.[META_SERVER] ?? result.serverInfo),
+        serverName: nameOf(info),
+        icons: iconsOf(info),
       }
       await remember()
       return

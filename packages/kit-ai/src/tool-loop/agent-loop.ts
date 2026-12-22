@@ -197,8 +197,9 @@ export interface Tool<Input = unknown> {
   /**
    * Gate this call on a person: the loop stops, asks, and runs the handler only on a
    * `resolved` answer. Enforced by {@link runToolLoop}, never by the handler — a handler that
-   * checks for itself is a handler that has already run. {@link runStreamingChat} cannot ask, so
-   * chat never offers or runs a tool with a gate.
+   * checks for itself is a handler that has already run. In the kit's chat the call is stored and
+   * the person shown a card ({@link RunStreamingChatOptions.askApproval}); the handler runs only
+   * when they approve it. Never offered on MCP, which has nobody to ask.
    */
   requiresApproval?: boolean
   /**
@@ -1048,7 +1049,8 @@ function isAllowed(decision: ToolAuthorization): { allow: boolean; reason?: stri
 }
 
 /**
- * THE tool runner — both loops call it, so it is also where every tool execution becomes an
+ * THE tool runner — both loops call it, and so does a chat approval's answer
+ * (`runApprovedToolCall`), so it is also where every tool execution becomes an
  * `execute_tool <name>` span under whatever span is active. Untraced when nothing is.
  */
 function runHandler(
@@ -1087,6 +1089,35 @@ async function executeHandler(
     // `runStreamingChat` deliberately does NOT get this rethrow — see the note on its handler loop.
     if (err instanceof InterruptRequested) throw err
     return { text: err instanceof Error ? err.message : 'Tool execution failed', isError: true }
+  }
+}
+
+/**
+ * Run one call a person approved outside a loop (a chat approval): the same runner as the loops —
+ * the schema checked, the `execute_tool` span, a thrown error turned into an error result.
+ */
+export function runApprovedToolCall(
+  tool: Tool,
+  input: unknown,
+  toolCallId: string
+): Promise<{ text: string; isError: boolean }> {
+  return runHandler(tool, tool.name, input, toolCallId)
+}
+
+/**
+ * Does this call of `tool` ask a person first? `requiresApprovalWhen` decides when the tool has
+ * one (a predicate that throws asks, fail closed), else `requiresApproval`. An input that does not
+ * parse asks nothing: the call is refused as invalid before anything runs.
+ */
+export function callNeedsApproval(tool: Tool, input: unknown): boolean {
+  if (!tool.requiresApproval && !tool.requiresApprovalWhen) return false
+  const parsed = tool.schema.safeParse(input)
+  if (!parsed.success) return false
+  if (!tool.requiresApprovalWhen) return tool.requiresApproval === true
+  try {
+    return tool.requiresApprovalWhen(parsed.data)
+  } catch {
+    return true
   }
 }
 
@@ -1830,12 +1861,27 @@ export interface StreamingToolCall {
   isError?: boolean
 }
 
-interface RunStreamingChatOptions extends ModelCallOptions {
+/** A gated call chat stops at, for {@link RunStreamingChatOptions.askApproval}. */
+export interface ChatApprovalAsk {
+  tool: Tool
+  toolUseId: string
+  /** The model's input, already checked against the tool's schema. */
+  input: unknown
+}
+
+export interface RunStreamingChatOptions extends ModelCallOptions {
   model: string
   system: SystemPrompt
   messages: ChatMessage[]
-  /** Read tools only (every tool here has a handler); zero by default. */
+  /** The tools offered (every one here has a handler); zero by default. */
   tools?: Tool[]
+  /**
+   * Ask the person about a gated call instead of running it: store it, show them a card, and
+   * return what the model reads (that it is waiting). With it, a tool with an approval gate is
+   * offered and its handler never runs here; the person's answer runs it later. Without it (a
+   * plugin's `streamChat`), a gated tool is withheld: not offered, and refused if named.
+   */
+  askApproval?: (ask: ChatApprovalAsk) => Promise<string>
   maxTurns?: number
   maxTokens?: number
   signal?: AbortSignal
@@ -1880,9 +1926,12 @@ export async function runStreamingChat(
   opts: RunStreamingChatOptions
 ): Promise<StreamingChatResult> {
   const maxTurns = opts.maxTurns ?? 8
-  // Chat cannot park a turn for a person's answer, so a tool that declares a gate is withheld: the
-  // model is not offered it, and naming it anyway finds no tool and gets an error result.
-  const tools = (opts.tools ?? []).filter(t => !t.requiresApproval && !t.requiresApprovalWhen)
+  // A gated tool is offered only where the host can ask a person (`askApproval`); otherwise it is
+  // withheld: the model is not offered it, and naming it anyway finds no tool and gets an error.
+  const askApproval = opts.askApproval
+  const tools = askApproval
+    ? (opts.tools ?? [])
+    : (opts.tools ?? []).filter(t => !t.requiresApproval && !t.requiresApprovalWhen)
   const byName = new Map(tools.map(t => [t.name, t]))
   const definitions = tools.map(toToolDefinition)
   // Hints for the tools offered only: a withheld (gated) tool's hint would describe a tool the
@@ -1934,12 +1983,10 @@ export async function runStreamingChat(
     }
     messages.push({ role: 'assistant', content: result.content })
     const results: ContentBlock[] = []
-    // No interrupt gate here, deliberately: gated tools were withheld above. Chat has no host that
-    // can park a turn — there is no Workflow to unwind and no `agent_runs` row to hold the answer —
-    // so a tool raising
+    // A gated call never runs here: `askApproval` stores it and the person's answer runs it later,
+    // outside this turn (or, without it, the tool was withheld above). A tool raising
     // `InterruptRequested` in a chat is a BUG, and `runHandler` turning it into an `isError` result
     // is what we want to see: a visible wrong answer rather than a stream that never terminates.
-    // Chat HITL is Part 3 and arrives as `onInterrupt: 'return'` plus a conversation checkpoint.
     for (const block of toolUses) {
       const tool = byName.get(block.name)
       await opts.onToolStart?.({
@@ -1955,11 +2002,17 @@ export async function runStreamingChat(
               sourcedUrls(tool, byName, opts.egress ?? {}, transcriptCalls(messages))
             )
           : null
-      // Refused by the source rule: a typed result the model reads, the handler never run.
+      // Refused by the source rule: a typed result the model reads, the handler never run. A gated
+      // call that passes it asks the person, the handler never run either.
       const { text, isError } =
         tool && verdict && !verdict.ok
           ? { text: egressRefusalResult(tool, verdict), isError: false }
-          : await runHandler(tool, block.name, block.input, block.id)
+          : tool && askApproval && callNeedsApproval(tool, block.input)
+            ? {
+                text: await askApproval({ tool, toolUseId: block.id, input: block.input }),
+                isError: false,
+              }
+            : await runHandler(tool, block.name, block.input, block.id)
       toolCalls.push({ id: block.id, name: block.name, input: block.input, result: text, isError })
       results.push({ type: 'tool_result', toolUseId: block.id, content: text, isError })
       await opts.onToolEnd?.({ toolUseId: block.id, name: block.name, result: text, isError })

@@ -2,29 +2,44 @@
  * What the AI tool connection screens say (a remote MCP server an admin adds), as pure functions and
  * data, in plain words: no protocol, token, scope, endpoint or slug in any sentence a person reads
  * without opening Details. An app that words things differently passes its own words to the screens,
- * so changing the words never means editing a page. The rules themselves (the address, the name, what
- * a policy admits) are the contracts', asked here, never copied.
+ * so changing the words never means editing a page. The rules themselves (the address, the name, how
+ * the organisation's setting bears on a tool's choice) are the contracts', asked here, never copied.
+ *
+ * Each tool has one choice, as Claude's connectors do: Always allow, Needs approval or Off. The
+ * organisation's setting sits over all of them: Off, "On, every tool asks first", or On.
  */
 import {
   type IntegrationMcpAuth,
   type IntegrationMcpServerPolicy,
   type IntegrationMcpServerTool,
   type IntegrationMcpSideEffects,
+  type IntegrationMcpToolApproval,
   type IntegrationMcpToolProblem,
-  type IntegrationMcpTrust,
   type IntegrationOwnership,
   integrationMcpServerSlugSchema,
-  mcpPolicyAdmits,
+  mcpPersonalChoiceAllowed,
   publicHttpsUrlProblem,
 } from '@rocketflare/kit-contracts/integrations'
-
-export { mcpPolicyAdmits }
 
 /** The name of the whole feature, as the sidebar, the page and the buttons say it. */
 export const MCP_TITLE = 'AI tool connections'
 export const MCP_ADD_LABEL = 'Add an AI tool connection'
+/** What one connection is, under its name in its header: "AI tool connection · acme.com". */
+export const MCP_KIND_LABEL = 'AI tool connection'
 
-/** What each of the organisation's three choices is called, and one sentence on what it does. */
+/** The header's second line: what it is, and the service's own address, its host only. */
+export function connectionKindLine(url: string): string {
+  try {
+    return `${MCP_KIND_LABEL} · ${new URL(url).hostname}`
+  } catch {
+    return MCP_KIND_LABEL
+  }
+}
+
+/**
+ * What each of the organisation's three choices is called, and one sentence on what it does. The
+ * stored values keep their released names: `trusted_only` is "every tool asks first".
+ */
 export const MCP_POLICY_CHOICES: readonly {
   value: IntegrationMcpServerPolicy
   label: string
@@ -32,63 +47,112 @@ export const MCP_POLICY_CHOICES: readonly {
 }[] = [
   {
     value: 'off',
-    label: 'Turned off',
+    label: 'Off',
     help: 'Agents use none of them, and none can be added.',
   },
   {
     value: 'trusted_only',
-    label: 'Only those allowed to run without asking',
-    help: 'You can add and use only the ones you have allowed to run without asking.',
+    label: 'On, every tool asks first',
+    help: 'Agents ask a person before every use of a tool, even one set to Always allow.',
   },
   {
     value: 'any',
-    label: 'All',
-    help: 'You can add and use any of them. Each still asks before every use unless you allow it not to.',
+    label: 'On',
+    help: 'Each tool works as you set it: Always allow, Needs approval or Off.',
   },
 ]
+
+export function policyLabel(policy: IntegrationMcpServerPolicy): string {
+  return MCP_POLICY_CHOICES.find(c => c.value === policy)?.label ?? policy
+}
 
 /** The note under the setting: why it exists, and that it starts off. */
 export const MCP_POLICY_NOTE =
   'An AI tool connection lets agents use another service’s tools. Nothing is available until you choose here, and turning it off stops all of them at once.'
 
-/** The two plain choices of trust, with one sentence each. */
-export const MCP_TRUST_CHOICES: readonly {
-  value: IntegrationMcpTrust
+/** Under the list while the setting is Off: how to add one. */
+export function policyOffHint(): string {
+  return `Choose “${policyLabel('trusted_only')}” or “${policyLabel('any')}” above to add one.`
+}
+
+/** A tool's one choice: what it is called, and one sentence on what it means. */
+export const MCP_APPROVAL_CHOICES: readonly {
+  value: IntegrationMcpToolApproval
   label: string
   help: string
 }[] = [
-  {
-    value: 'untrusted',
-    label: 'Ask before each use',
-    help: 'An agent asks a person first, every time it uses one of its tools.',
-  },
-  {
-    value: 'trusted',
-    label: 'Allowed to run without asking',
-    help: 'Tools that only read run on their own. Anything it does that changes data still asks first.',
-  },
+  { value: 'allow', label: 'Always allow', help: 'Agents use it without asking anyone.' },
+  { value: 'ask', label: 'Needs approval', help: 'Agents ask a person before each use.' },
+  { value: 'off', label: 'Off', help: 'Agents never use it.' },
 ]
 
-export function trustLabel(trust: IntegrationMcpTrust): string {
-  return (MCP_TRUST_CHOICES.find(c => c.value === trust) as (typeof MCP_TRUST_CHOICES)[number])
-    .label
+export function approvalLabel(approval: IntegrationMcpToolApproval): string {
+  return MCP_APPROVAL_CHOICES.find(c => c.value === approval)?.label ?? approval
 }
 
-/** The confirmation before the trust changes: what will be different, in a sentence. */
-export function trustChangeWords(
+/** Beside a tool's choice in My connections while it is the organisation's own. */
+export const SET_BY_ORGANISATION_LABEL = 'Set by your organisation'
+
+/** Puts a tool, or every tool, back to what the organisation chose. */
+export const BACK_TO_ORGANISATION_LABEL = "Back to your organisation's setting"
+
+/** What My connections says above a connection's tools. */
+export const MY_TOOLS_HELP =
+  'Your organisation decides what each tool may do. You can make any of them stricter for your own account, never looser.'
+
+/** Which choices a person is offered where the organisation chose `floor`: that one, and every stricter. */
+export function personalChoices(floor: IntegrationMcpToolApproval): typeof MCP_APPROVAL_CHOICES {
+  return MCP_APPROVAL_CHOICES.filter(c => mcpPersonalChoiceAllowed(floor, c.value))
+}
+
+/** What the opened row says of the organisation's choice. */
+export function organisationChoseSentence(floor: IntegrationMcpToolApproval): string {
+  return `Your organisation chose ${approvalLabel(floor)}.`
+}
+
+/** What a group's choice says when its tools are not all set the same. */
+export const MIXED_LABEL = 'Mixed'
+
+/** The two groups of the picker, and the one for tools that can never be used. */
+export const MCP_TOOL_GROUPS: Record<IntegrationMcpSideEffects | 'refused', string> = {
+  read: 'Read-only tools',
+  write: 'Tools that change things',
+  refused: 'Cannot be used',
+}
+
+/** The picker's note while the organisation's setting overrides a tool's own choice. Null when none does. */
+export function policyOverrideNote(policy: IntegrationMcpServerPolicy): string | null {
+  if (policy === 'off') {
+    return 'AI tool connections are turned off, so agents use none of these tools. Change it under AI tool connections.'
+  }
+  if (policy === 'trusted_only') {
+    return 'Every tool asks first: the organisation’s setting overrides Always allow.'
+  }
+  return null
+}
+
+/** Beside a tool set to Always allow while the organisation's setting makes every tool ask first. */
+export const ASKS_ANYWAY_LABEL = 'Asks first'
+
+/**
+ * The confirmation before a tool that changes things, or a group of them, runs without asking.
+ * `tool` is the tool's heading; null for the whole group of `count` tools.
+ */
+export function allowWritesWords(
   title: string,
-  to: IntegrationMcpTrust
+  tool: string | null,
+  count = 1
 ): { title: string; message: string; confirm: string } {
-  return to === 'trusted'
+  return tool
     ? {
-        title: `Let ${title} run without asking?`,
-        message: `Agents will use the tools of ${title} that only read without asking a person first. Anything that changes data still asks first.`,
-        confirm: 'Allow without asking',
+        title: `Always allow ${tool}?`,
+        message: `${tool} can change things. The AI could then change data in ${title} without asking anyone.`,
+        confirm: 'Always allow',
       }
     : {
-        title: `Ask before each use of ${title}?`,
-        message: `Agents will ask a person before every use of a tool of ${title}.`,
-        confirm: 'Ask before each use',
+        title: `Always allow ${count === 1 ? 'a tool that changes' : `${count} tools that change`} things?`,
+        message: `The AI could then change data in ${title} without asking anyone.`,
+        confirm: 'Always allow',
       }
 }
 
@@ -188,17 +252,15 @@ export function toolHeading(tool: Pick<IntegrationMcpServerTool, 'title' | 'name
   return tool.title?.trim() || tool.name
 }
 
-/** The line under a server's name when nothing is wrong: how many tools agents are offered. */
-export function offeredSentence(exposed: number, total: number, fetched: boolean): string {
+/** The line under a server's name when nothing is wrong: how many of its tools agents may use. */
+export function offeredSentence(on: number, total: number, fetched: boolean): string {
   if (!fetched) return 'Check for new tools to see what it can do.'
   if (total === 0) return 'It has no tools to offer.'
-  if (exposed === 0) return 'No tools are offered to agents yet. Choose which ones below.'
-  return `Agents are offered ${exposed} of its ${total} tool${total === 1 ? '' : 's'}.`
+  if (on === 0) return 'Every tool is off. Choose which ones agents may use below.'
+  return `Agents may use ${on} of its ${total} tool${total === 1 ? '' : 's'}.`
 }
 
-/** Why the organisation's setting stops a connection from being used right now. */
-export function notAllowedSentence(policy: IntegrationMcpServerPolicy): string {
-  return policy === 'off'
-    ? 'AI tool connections are turned off, so agents cannot use this one. Change the setting under AI tool connections.'
-    : 'The setting allows only connections that run without asking, so agents cannot use this one. Change it, or allow this one to run without asking.'
+/** Why the organisation's setting stops a connection from being used: only while it is Off. */
+export function notAllowedSentence(): string {
+  return 'AI tool connections are turned off, so agents cannot use this one. Change the setting under AI tool connections.'
 }

@@ -20,13 +20,19 @@
  *   and a side-effect override. Rows, not a field of the cache, so a refresh never loses a
  *   decision and a tool the server drops and lists again comes back as the admin left it. No row
  *   is not offered.
+ * - `integration_mcp_connection_tool_choices` (declared in `integrations.ts`, which holds the connections it points at) — a person's own, stricter choice for one tool of
+ *   THEIR connection (`ask` or `off`; never `allow`, which is the admin's to give). Keyed to the
+ *   connection by `(tenant_id, connection_id)` and deleted with it. A row is kept only where it is
+ *   stricter than the admin's choice when it was made; what applies is always the strictest of
+ *   the organisation's setting, the admin's choice and this row (`mcpEffectiveApproval`), so a row
+ *   the admin later overtakes does no harm. No row: the organisation's choice.
  */
 import type {
   IntegrationMcpAuth,
   IntegrationMcpServerPolicy,
   IntegrationMcpSideEffects,
   IntegrationMcpTool,
-  IntegrationMcpTrust,
+  IntegrationMcpToolApproval,
   IntegrationOwnership,
 } from '@rocketflare/kit-contracts/integrations'
 import { tenantRef, timestamps } from '@rocketflare/kit-core/db/internal/columns'
@@ -34,7 +40,6 @@ import { tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
 import { tenants, users } from '@rocketflare/kit-core/schema'
 import { sql } from 'drizzle-orm'
 import {
-  boolean,
   check,
   foreignKey,
   jsonb,
@@ -80,7 +85,6 @@ export const integrationMcpServers = pgTable(
     /** How the app signs in; never the key. */
     auth: jsonb('auth').$type<IntegrationMcpAuth>().notNull(),
     ownership: text('ownership').$type<IntegrationOwnership>().notNull().default('org'),
-    trust: text('trust').$type<IntegrationMcpTrust>().notNull().default('untrusted'),
     /** The last `tools/list`, as the server gave it: shown to an admin, never trusted. */
     tools: jsonb('tools').$type<IntegrationMcpTool[]>().notNull().default([]),
     toolsFetchedAt: timestamp('tools_fetched_at', { withTimezone: true }),
@@ -96,6 +100,11 @@ export const integrationMcpServers = pgTable(
      * its AAD. Null when no authorization server has needed one.
      */
     oauthClientEnc: text('oauth_client_enc'),
+    /**
+     * The service's logo as a `data:` URL (`mcpLogoSchema`): fetched by the server through the URL
+     * guard (`client/mcp-logo.ts`) when its tools are checked, never by a browser. Null: none.
+     */
+    logo: text('logo'),
     createdByUserId: uuid('created_by_user_id').references(() => users.id, {
       onDelete: 'set null',
     }),
@@ -108,7 +117,6 @@ export const integrationMcpServers = pgTable(
     uniqueIndex('integration_mcp_servers_tenant_slug_idx').on(table.tenantId, table.slug),
     // Connections and exposures point at `(tenant_id, id)` and cascade from it.
     uniqueIndex('integration_mcp_servers_tenant_id_idx').on(table.tenantId, table.id),
-    check('integration_mcp_servers_trust_chk', sql`${table.trust} IN ('trusted', 'untrusted')`),
     tenantIsolation('integration_mcp_servers'),
   ]
 )
@@ -121,7 +129,8 @@ export const integrationMcpToolExposures = pgTable(
     serverId: uuid('server_id').notNull(),
     /** The tool's name on the server, as `tools/list` gave it. */
     toolName: text('tool_name').notNull(),
-    exposed: boolean('exposed').notNull().default(false),
+    /** `allow`, `ask` or `off` (`IntegrationMcpToolApproval`). */
+    approval: text('approval').$type<IntegrationMcpToolApproval>().notNull().default('ask'),
     /** The admin's override of `readOnlyHint`; null when the hint decides. */
     sideEffects: text('side_effects').$type<IntegrationMcpSideEffects>(),
     updatedByUserId: uuid('updated_by_user_id').references(() => users.id, {
@@ -139,6 +148,10 @@ export const integrationMcpToolExposures = pgTable(
       table.tenantId,
       table.serverId,
       table.toolName
+    ),
+    check(
+      'integration_mcp_tool_exposures_approval_chk',
+      sql`${table.approval} IN ('allow', 'ask', 'off')`
     ),
     check(
       'integration_mcp_tool_exposures_side_effects_chk',

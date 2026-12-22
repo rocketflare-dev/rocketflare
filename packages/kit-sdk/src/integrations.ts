@@ -35,10 +35,21 @@
  * system run, the organisation's only; `actAs` only under that person's recorded consent). Every
  * call's span and the tool's audit row say whom it ran as. A tool, an event handler and an agent run
  * have their organisation; a job or a cron task names it per call (`tenantId`).
+ *
+ * `mcp(target)` is reviewed code calling an MCP server's tool itself: a declared MCP integration's
+ * id or an admin-added server's slug. No approval (the code decides, not a model), but the
+ * organisation's MCP policy, the installation's switch, who acts and the tool being listed are
+ * checked at every call, and every call writes `tool.called` (the run's id when in one) saying whom
+ * it ran as. The result is the server's word: hand it to a model only as untrusted data.
+ *
+ * ```ts
+ * const result = await ctx.integrations.mcp('linear').callTool('create_issue', { title })
+ * ```
  */
 export type {
   BackgroundIntegrations,
   ContextIntegrations,
+  IntegrationMcp,
   IntegrationTarget,
 } from '@rocketflare/kit-integrations/client/context'
 /**
@@ -82,6 +93,9 @@ export {
   type IntegrationWebhooks,
   type IntegrationWebhookVerdict,
   type IntegrationWebhookVerifier,
+  type McpIntegrationDeclaration,
+  type McpIntegrationTool,
+  type McpToolApproval,
   type NoAuth,
   noAuth,
   type OAuth2Auth,

@@ -87,11 +87,20 @@ The app's client id is its own metadata document (`mcpClientMetadata`), the call
 hands an MCP state to `completeMcpConnectAs`). Health is a session opening. A cached tool list with the server's
 `ttlMs` is fetched again when it runs out (`withFreshMcpTools`). Who may do what is `Integration { integrationId: 'mcp' }`; the
 organisation's policy (`integration_org_settings`) narrows it. **Its tools** (`client/mcp-tools.ts`) join the
-declared integrations' through the same unit builder: each exposed tool a `Tool` named by
+declared integrations' through the same unit builder: each tool not `off` a `Tool` named by
 `client/mcp-tool-shape.ts` (`<slug>_<tool>`, its schema checked; the admin's tool list says why one is refused),
-marked `remoteMcp` so the app's own `/mcp` never serves it, and checked again against the policy, the trust and the
-exposure before each call. Disconnecting or removing revokes an OAuth server's sign-in at the revocation endpoint
+`allow` running unasked and `ask` asking a person (`mcpEffectiveApproval` lays the policy over the choice), marked
+`remoteMcp` so the app's own `/mcp` never serves it, and checked again against the policy and the tool's choice
+before each call. A tool's choice starts as `mcpDefaultApproval` when its server first lists it. The server's logo
+is `client/mcp-logo.ts`, fetched when its tools are checked. Disconnecting or removing revokes an OAuth server's sign-in at the revocation endpoint
 it advertised (`revoke.ts`).
+
+**A declared MCP integration** (`defineIntegration({ kind: 'mcp' })`) is an ordinary integration whose MCP half is
+`client/mcp-declared.ts`: the session over the connection's own client, the tool list cached on the installation
+(`mcp_tools`), the health (a named tool the server dropped is a problem) and the model's tools, which `client/tools.ts`
+wraps like any declared tool. **Code calling a tool itself** is `ctx.integrations.mcp(target)`
+(`client/mcp-direct.ts`, loaded on first use by `client/context.ts`): either kind, no approval, the policy, switch,
+who acts and the record checked at every call.
 
 **Operations** (`health.ts`, `notices.ts`): every call adds to its day's counters
 (`integration_daily_counters`); the hourly task (`unit.ts`, on the agents' `16 * * * *` tick) settles each
@@ -153,13 +162,15 @@ Each has a test. Never loosen one to make a change pass.
   the ability again; the PKCE verifier travels sealed
 - **Everything an MCP server's discovery names goes through the URL guard**: its resource metadata only on
   its own host, the authorization server and its endpoints https on public hosts, and the token requests
-  pinned to the endpoint found; a trust or exposure change writes `integration.mcp_exposure_changed`
+  pinned to the endpoint found; a change to a tool's choice writes `integration.mcp_exposure_changed`
 - **A person's token is never borrowed silently**: no requester means the organisation's connection;
   `actAs` needs that person's own consent
 - **Who a call ran as is always recorded**: on its span and on the existing `tool.called` row, never a second row
-- **A remote MCP server's tool is the organisation's call**: offered only under a policy that admits its trust,
-  only when an admin exposed it; an untrusted server's asks a person every time and reaches agent runs only; a
-  write or an unknown asks; its result is marked as data and capped; and it never reaches the app's own `/mcp`
+- **A remote MCP server's tool is the organisation's call**: offered only while the policy is on and its choice is
+  not `off`; `ask`, and every tool under "every tool asks first", asks a person each call; a write runs unasked only
+  when an admin set it to `allow`; its result is marked as data and capped; it never reaches the app's own `/mcp`
+- **A logo never makes the browser call the vendor**: the server fetches it through the URL guard, pinned to one
+  host, a raster image of at most 64 KB checked by its bytes (SVG refused), and keeps it as a `data:` URL
 - **A hand-over of a refresh is a claim row**, never a `Map`: one caller wins, a dead holder is outlasted
 - **A person leaving ends their connections** in the same transaction (`onMembershipEnded`)
 - **The installation's policy narrows the matrix and never grants a power**

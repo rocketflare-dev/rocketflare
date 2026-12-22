@@ -1,7 +1,8 @@
 /**
- * A chat turn has no way to park for a person's answer, so a tool that declares an approval gate
- * (`requiresApproval` or `requiresApprovalWhen`) is not offered to the model and cannot run there.
- * The gated tools arrive the way a real one would, from a plugin (`withServerPlugins`).
+ * A chat turn never runs a gated tool's handler: a tool that declares an approval gate
+ * (`requiresApproval`, or `requiresApprovalWhen` answering yes) is offered, and its call is stored
+ * as an ask the person answers later (the answer: kit-agents' `chat-approvals.test.ts`). The gated
+ * tools arrive the way a real one would, from a plugin (`withServerPlugins`).
  */
 
 import type { AnyServerPlugin } from '@kit-app/plugins/server'
@@ -44,7 +45,7 @@ const gatedTools: Tool<{ value: string }>[] = [
     schema,
     handler: handlers.conditional,
     egress: false,
-    requiresApprovalWhen: () => false,
+    requiresApprovalWhen: () => true,
   },
   { name: 'open_read', description: 'A read', schema, handler: handlers.open, egress: false },
 ]
@@ -90,17 +91,17 @@ async function send(ctx: Awaited<ReturnType<typeof adminChat>>) {
 }
 
 describe('approval-gated tools in chat', () => {
-  it('offers the model no tool that declares an approval gate, and keeps the others', async () => {
+  it('offers the model the tools that declare an approval gate, beside the others', async () => {
     state.client = new FakeChatClient([{ text: 'Hello.' }], 'anthropic_compatible')
     await send(await adminChat())
     const offered = (state.client.calls[0]?.tools ?? []).map(t => t.name)
     expect(offered).toContain('open_read')
     expect(offered).toContain('search_knowledge')
-    expect(offered).not.toContain('gated_write')
-    expect(offered).not.toContain('conditionally_gated_write')
+    expect(offered).toContain('gated_write')
+    expect(offered).toContain('conditionally_gated_write')
   })
 
-  it('never runs the handler of a gated tool the model names anyway', async () => {
+  it('never runs the handler of a gated tool in the turn: the call waits for the person', async () => {
     state.client = new FakeChatClient(
       [
         {
@@ -118,7 +119,11 @@ describe('approval-gated tools in chat', () => {
     expect(handlers.always).not.toHaveBeenCalled()
     expect(handlers.conditional).not.toHaveBeenCalled()
     expect(handlers.open).toHaveBeenCalledOnce()
-    const results = frames.filter(f => f.type === 'TOOL_CALL_RESULT')
+    const results = frames.filter(f => f.type === 'TOOL_CALL_RESULT') as { content: string }[]
     expect(results).toHaveLength(3)
+    expect(results.slice(0, 2).map(r => JSON.parse(r.content).status)).toEqual([
+      'awaiting_approval',
+      'awaiting_approval',
+    ])
   })
 })
