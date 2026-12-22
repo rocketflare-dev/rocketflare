@@ -9,6 +9,9 @@
  *   hint worded for a person (a tool lets it propagate; `tools.ts` turns it into `not_connected`).
  * - `resolveConnection({ integration })` answers the resolution without throwing, for code that
  *   would rather branch than catch.
+ * - `mcp(target)` answers `{ listTools, callTool }` for a declared MCP integration's id or an
+ *   admin-added server's slug: code calling a tool itself, with no approval, under the policy, the
+ *   switch, who acts and the record (`mcp-direct.ts`). Loaded on first use.
  *
  * A context with a tenant (a tool, an event, an agent run) takes no `tenantId`; a job or a cron
  * task, which has none, names it per call.
@@ -22,6 +25,9 @@ import { type ActingRequest, type Resolution, resolveConnection } from './acting
 import { createIntegrationClient } from './client'
 import type { ClientEnv } from './env'
 import { NotConnectedError } from './errors'
+import type { IntegrationMcp } from './mcp-direct'
+
+export type { IntegrationMcp }
 
 export interface IntegrationTarget {
   readonly integration: string
@@ -33,12 +39,15 @@ export interface IntegrationTarget {
 export interface ContextIntegrations {
   client(target: IntegrationTarget): Promise<IntegrationClient>
   resolveConnection(target: IntegrationTarget): Promise<Resolution>
+  /** A declared MCP integration's id, or an admin-added server's slug: its tools, called by code. */
+  mcp(target: string): IntegrationMcp
 }
 
 /** What a job or a cron task offers: the organisation per call. */
 export interface BackgroundIntegrations {
   client(target: IntegrationTarget & { tenantId: string }): Promise<IntegrationClient>
   resolveConnection(target: IntegrationTarget & { tenantId: string }): Promise<Resolution>
+  mcp(target: string, options: { tenantId: string }): IntegrationMcp
 }
 
 /** Who the context's calls run as: set by the SDK from the context, never by the plugin. */
@@ -105,6 +114,20 @@ async function clientFor(
   return createIntegrationClient(deps.env, resolution)
 }
 
+/** `mcp(target)`, its code loaded on the first call so a context that never uses it pays nothing. */
+function mcpFor(deps: ContextIntegrationsDeps, tenantId: string, target: string): IntegrationMcp {
+  const opened = async () => {
+    const { integrationMcp } = await import('./mcp-direct')
+    return integrationMcp(deps, tenantId, target, integration =>
+      resolveFor(deps, tenantId, { integration })
+    )
+  }
+  return {
+    listTools: async () => (await opened()).listTools(),
+    callTool: async (name, args) => (await opened()).callTool(name, args),
+  }
+}
+
 /** For a context that has a tenant. */
 export function contextIntegrations(
   deps: ContextIntegrationsDeps,
@@ -113,6 +136,7 @@ export function contextIntegrations(
   return {
     client: target => clientFor(deps, tenantId, target),
     resolveConnection: target => resolveFor(deps, tenantId, target),
+    mcp: target => mcpFor(deps, tenantId, target),
   }
 }
 
@@ -121,5 +145,6 @@ export function backgroundIntegrations(deps: ContextIntegrationsDeps): Backgroun
   return {
     client: ({ tenantId, ...target }) => clientFor(deps, tenantId, target),
     resolveConnection: ({ tenantId, ...target }) => resolveFor(deps, tenantId, target),
+    mcp: (target, { tenantId }) => mcpFor(deps, tenantId, target),
   }
 }

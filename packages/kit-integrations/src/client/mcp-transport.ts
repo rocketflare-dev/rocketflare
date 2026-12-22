@@ -43,9 +43,9 @@
  * header or a body, so it can be logged and shown.
  */
 
-import { iconsOf, type McpIcon } from './mcp-logo'
 import { IntegrationError } from './errors'
 import { encodeMcpHeaderValue, mcpHeaderParams, mcpParamHeaders } from './mcp-headers'
+import { iconsOf, type McpIcon } from './mcp-logo'
 
 /** The version asked for first. */
 export const MCP_PROTOCOL_VERSION = '2026-07-28'

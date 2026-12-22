@@ -10,9 +10,9 @@ Integrations (`kit:integrations`).
 
 **Classes:** [`IntegrationDefinitionError`](#integrationdefinitionerror) · [`IntegrationError`](#integrationerror) · [`NotConnectedError`](#notconnectederror)
 
-**Interfaces:** [`ApiKeyAuth`](#apikeyauth-1) · [`BackgroundIntegrations`](#backgroundintegrations) · [`ContextIntegrations`](#contextintegrations) · [`IntegrationClient`](#integrationclient) · [`IntegrationConnectedContext`](#integrationconnectedcontext) · [`IntegrationConsent`](#integrationconsent) · [`IntegrationConsentContinue`](#integrationconsentcontinue) · [`IntegrationConsentInput`](#integrationconsentinput) · [`IntegrationDefinition`](#integrationdefinition) · [`IntegrationIdentity`](#integrationidentity) · [`IntegrationSdkHooks`](#integrationsdkhooks) · [`IntegrationTarget`](#integrationtarget) · [`NoAuth`](#noauth-1) · [`OAuth2Auth`](#oauth2auth-1)
+**Interfaces:** [`ApiKeyAuth`](#apikeyauth-1) · [`BackgroundIntegrations`](#backgroundintegrations) · [`ContextIntegrations`](#contextintegrations) · [`IntegrationClient`](#integrationclient) · [`IntegrationConnectedContext`](#integrationconnectedcontext) · [`IntegrationConsent`](#integrationconsent) · [`IntegrationConsentContinue`](#integrationconsentcontinue) · [`IntegrationConsentInput`](#integrationconsentinput) · [`IntegrationDefinition`](#integrationdefinition) · [`IntegrationIdentity`](#integrationidentity) · [`IntegrationMcp`](#integrationmcp) · [`IntegrationSdkHooks`](#integrationsdkhooks) · [`IntegrationTarget`](#integrationtarget) · [`McpIntegrationDeclaration`](#mcpintegrationdeclaration) · [`McpIntegrationTool`](#mcpintegrationtool) · [`NoAuth`](#noauth-1) · [`OAuth2Auth`](#oauth2auth-1)
 
-**Types:** [`ApiKeyPlacement`](#apikeyplacement) · [`IntegrationAuth`](#integrationauth) · [`IntegrationErrorCode`](#integrationerrorcode) · [`IntegrationHealth`](#integrationhealth)
+**Types:** [`ApiKeyPlacement`](#apikeyplacement) · [`IntegrationAuth`](#integrationauth) · [`IntegrationErrorCode`](#integrationerrorcode) · [`IntegrationHealth`](#integrationhealth) · [`McpToolApproval`](#mcptoolapproval)
 
 ## apiKeyAuth
 
@@ -62,6 +62,7 @@ interface BackgroundIntegrations
 
 - `client(target: IntegrationTarget & { tenantId: string }): Promise<IntegrationClient>`
 - `resolveConnection(target: IntegrationTarget & { tenantId: string }): Promise<Resolution>`
+- `mcp(target: string, options: { tenantId: string }): IntegrationMcp`
 
 ## ContextIntegrations
 
@@ -75,6 +76,7 @@ interface ContextIntegrations
 
 - `client(target: IntegrationTarget): Promise<IntegrationClient>`
 - `resolveConnection(target: IntegrationTarget): Promise<Resolution>`
+- `mcp(target: string): IntegrationMcp` — A declared MCP integration's id, or an admin-added server's slug.
 
 ## defineIntegration
 
@@ -83,7 +85,7 @@ function. Declared in `packages/kit-integrations/src/define.ts`.
 Declare an integration.
 
 ```ts
-function defineIntegration<Settings extends z.ZodType = z.ZodType>( def: IntegrationDefinition<Settings> ): IntegrationDefinition<Settings>
+function defineIntegration<Settings extends z.ZodType = z.ZodType>( def: IntegrationDefinition<Settings> | McpIntegrationDeclaration<Settings> ): IntegrationDefinition<Settings>
 ```
 
 ## IntegrationAuth
@@ -198,6 +200,11 @@ interface IntegrationDefinition<Settings extends z.ZodType = z.ZodType>
 - `readonly health?: (client: IntegrationClient) => Promise<IntegrationHealth>` — Runs when a connection is made, from Test, and at most hourly.
 - `readonly events?: Readonly<Record<string, z.ZodType>>` — Zod contracts of the events the integration emits (`<id>.<name>`).
 - `readonly tools?: ( ctx: AgentToolContext, client: IntegrationClient ) => readonly Tool[] | Promise<readonly Tool[]>` — Ordinary tools, built per request; their names get the integration id as a namespace.
+- `readonly kind?: 'mcp'` — Set by `defineIntegration({ kind: 'mcp', ... })`, never by hand.
+- `readonly mcp?: McpIntegrationSpec`
+  - `readonly url?: string` — The server's fixed address (https, its host on `hosts`); absent with `baseUrl`.
+  - `readonly path?: string` — With `baseUrl`.
+  - `readonly tools: readonly McpIntegrationTool[]`
 
 ## IntegrationDefinitionError
 
@@ -228,7 +235,7 @@ type. Declared in `packages/kit-integrations/src/client/errors.ts`.
 What the client throws.
 
 ```ts
-type IntegrationErrorCode = | 'host_not_allowed' | 'base_url_missing' | 'redirect_refused' | 'timeout' | 'response_too_large' | 'rate_limited' | 'needs_reconnect' | 'not_connected' | 'credential_missing' | 'token_refused' | 'token_unavailable' | 'request_failed'
+type IntegrationErrorCode = | 'host_not_allowed' | 'base_url_missing' | 'redirect_refused' | 'timeout' | 'response_too_large' | 'rate_limited' | 'needs_reconnect' | 'not_connected' | 'credential_missing' | 'token_refused' | 'token_unavailable' | 'request_failed' /** `ctx.integrations.mcp`: the organisation's MCP policy, or the server's switch, refuses it. */ | 'mcp_not_allowed' /** `ctx.integratio …
 ```
 
 ## IntegrationHealth
@@ -254,6 +261,19 @@ interface IntegrationIdentity
 - `readonly label?: string`
 - `readonly externalAccountId?: string`
 
+## IntegrationMcp
+
+interface. Declared in `packages/kit-integrations/src/client/mcp-direct.ts`.
+
+What `ctx.integrations.mcp(target)` answers.
+
+```ts
+interface IntegrationMcp
+```
+
+- `listTools(): Promise<readonly IntegrationMcpTool[]>` — The tools the server lists now (cached as the server allows).
+- `callTool(name: string, args?: Record<string, unknown>): Promise<McpToolResult>` — Call `name` with `args`, with no approval.
+
 ## IntegrationSdkHooks
 
 interface. Declared in `packages/kit-integrations/src/define.ts`.
@@ -277,6 +297,45 @@ interface IntegrationTarget
 
 - `readonly integration: string`
 - `readonly connectionId?: string` — One of several connections of the owner (`many`); absent.
+
+## McpIntegrationDeclaration
+
+interface. Declared in `packages/kit-integrations/src/define.ts`.
+
+A vendor's MCP server, declared in code.
+
+```ts
+interface McpIntegrationDeclaration<Settings extends z.ZodType = z.ZodType> extends Omit<IntegrationDefinition<Settings>, 'tools' | 'health' | 'kind' | 'mcp'>
+```
+
+- `readonly kind: 'mcp'`
+- `readonly url?: string` — The server's address (https, its host on `hosts`); or `baseUrl` with `path`.
+- `readonly path?: string` — With `baseUrl`.
+- `readonly tools: readonly McpIntegrationTool[]`
+
+## McpIntegrationTool
+
+interface. Declared in `packages/kit-integrations/src/define.ts`.
+
+One tool of a declared MCP integration the app uses, by its name on the server.
+
+```ts
+interface McpIntegrationTool
+```
+
+- `readonly name: string` — The tool's name as the server lists it (`create_issue`).
+- `readonly approval?: McpToolApproval` — `ask`.
+- `readonly surfaces?: readonly ToolSurface[]` — Where the model is offered it; absent.
+
+## McpToolApproval
+
+type. Declared in `packages/kit-integrations/src/define.ts`.
+
+Whether a person approves each model call of a declared MCP tool.
+
+```ts
+type McpToolApproval = 'ask' | 'never'
+```
 
 ## noAuth
 

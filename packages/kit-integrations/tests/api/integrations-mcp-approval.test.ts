@@ -114,9 +114,9 @@ function toolCtx(w: World, who: Who | null): AgentToolContext {
 
 /** The remote tools offered to `who` (null: a run nobody requested), by name. */
 async function offered(w: World, who: Who | null, fake?: Fake) {
-  const tools = (
-    await integrationTools(toolCtx(w, who), fake ? { fetch: fake.fetch } : {})
-  ).filter(t => t.remoteMcp)
+  const tools = (await integrationTools(toolCtx(w, who), fake ? { fetch: fake.fetch } : {})).filter(
+    t => t.remoteMcp
+  )
   return new Map(tools.map(t => [t.name, t]))
 }
 
@@ -309,7 +309,7 @@ describe('the logo', () => {
     return { fetching, asked }
   }
   const image = (bytes: Uint8Array, type: string, headers: Record<string, string> = {}) =>
-    new Response(bytes, { status: 200, headers: { 'content-type': type, ...headers } })
+    new Response(bytes as BodyInit, { status: 200, headers: { 'content-type': type, ...headers } })
   const icon = (src: string, extra: Partial<McpIcon> = {}): McpIcon => ({
     src,
     mimeType: null,
@@ -345,7 +345,10 @@ describe('the logo', () => {
   it('a redirect off the icon’s host, or to a private one, is not followed', async () => {
     const { fetching, asked } = site({
       'https://cdn.acme.example.com/logo.png': () =>
-        new Response(null, { status: 302, headers: { location: 'https://evil.example.net/x.png' } }),
+        new Response(null, {
+          status: 302,
+          headers: { location: 'https://evil.example.net/x.png' },
+        }),
       'https://cdn.acme.example.com/two.png': () =>
         new Response(null, { status: 302, headers: { location: 'https://127.0.0.1/x.png' } }),
     })
@@ -360,7 +363,8 @@ describe('the logo', () => {
   it('a wrong type is refused: by its header, or by bytes that are not what the header says', async () => {
     const { fetching } = site({
       'https://cdn.acme.example.com/a.gif': () => image(PNG, 'image/gif'),
-      'https://cdn.acme.example.com/b.png': () => image(new TextEncoder().encode('<html>'), 'image/png'),
+      'https://cdn.acme.example.com/b.png': () =>
+        image(new TextEncoder().encode('<html>'), 'image/png'),
       'https://cdn.acme.example.com/c.html': () => image(PNG, 'text/html'),
     })
     for (const src of ['a.gif', 'b.png', 'c.html']) {
@@ -391,7 +395,8 @@ describe('the logo', () => {
     const big = new Uint8Array(MCP_LOGO_MAX_BYTES + 1)
     big.set(PNG)
     const { fetching } = site({
-      'https://cdn.acme.example.com/said.png': () => image(PNG, 'image/png', { 'content-length': String(MCP_LOGO_MAX_BYTES + 1) }),
+      'https://cdn.acme.example.com/said.png': () =>
+        image(PNG, 'image/png', { 'content-length': String(MCP_LOGO_MAX_BYTES + 1) }),
       'https://cdn.acme.example.com/sent.png': () => image(big, 'image/png'),
     })
     for (const src of ['said.png', 'sent.png']) {
@@ -401,7 +406,11 @@ describe('the logo', () => {
         ])
       ).toBeNull()
     }
-    expect(await fetchMcpLogo(fetching, 'https://10.0.0.2/mcp', [icon(`data:image/png;base64,${b64(big)}`)])).toBeNull()
+    expect(
+      await fetchMcpLogo(fetching, 'https://10.0.0.2/mcp', [
+        icon(`data:image/png;base64,${b64(big)}`),
+      ])
+    ).toBeNull()
   })
 
   it('with no icon named, the site’s own link rel=icon on the server’s host, else its /favicon.ico; a link to another host is not followed', async () => {
@@ -410,7 +419,10 @@ describe('the logo', () => {
       <link rel="shortcut icon" href="/brand/icon.png?v=2"></head></html>`
     const linked = site({
       'https://mcp.acme.example.com/': () =>
-        new Response(page, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } }),
+        new Response(page, {
+          status: 200,
+          headers: { 'content-type': 'text/html; charset=utf-8' },
+        }),
       'https://mcp.acme.example.com/brand/icon.png?v=2': () => image(PNG, 'image/png'),
     })
     expect(await fetchMcpLogo(linked.fetching, MCP_URL, [])).toBe(PNG_DATA)
@@ -458,9 +470,13 @@ describe('R5 an app decides who chooses a tool’s approval, with withCells', ()
     toolSteward: { label: 'Tool steward', rank: 40, like: 'member' },
   })
   const stewardMatrix = checkMatrix(
-    withCells(withAppRoles(kitRoles, ROLES), 'toolSteward' as never, {
-      Integration: [{ actions: ['read', 'update'], when: { integrationId: 'mcp' } }],
-    } as never)
+    withCells(
+      withAppRoles(kitRoles, ROLES),
+      'toolSteward' as never,
+      {
+        Integration: [{ actions: ['read', 'update'], when: { integrationId: 'mcp' } }],
+      } as never
+    )
   )
   const narrowedAdmin = checkMatrix(
     withCells(kitRoles, 'admin', {
@@ -485,7 +501,9 @@ describe('R5 an app decides who chooses a tool’s approval, with withCells', ()
     const set = { tools: [{ name: 'create', approval: 'allow' as const }] }
     const steward = scopeAs(w, 'member', 'toolSteward', stewardMatrix)
     await expect(updateMcpToolsAs(steward, id, set)).resolves.toMatchObject({
-      tools: expect.arrayContaining([expect.objectContaining({ name: 'create', approval: 'allow' })]),
+      tools: expect.arrayContaining([
+        expect.objectContaining({ name: 'create', approval: 'allow' }),
+      ]),
     })
     expect(await status(() => updateMcpToolsAs(scopeAs(w, 'member2', 'member'), id, set))).toBe(403)
     expect(

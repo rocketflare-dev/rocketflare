@@ -20,6 +20,7 @@ import { type Actor, actorOfAuth } from '@rocketflare/kit-core/permissions/inter
 import { installationBaseUrl } from './base-url'
 import { type ActingParty, createIntegrationClient } from './client/client'
 import type { ClientEnv } from './client/env'
+import { isDeclaredMcp, probeDeclaredMcp } from './client/mcp-declared'
 import type { ConnectionRow } from './connections'
 import type { IntegrationHealth } from './define'
 import { probeMcpConnection } from './mcp'
@@ -52,7 +53,8 @@ export async function probeConnection(
   }
   const registered = registeredIntegration(env.units, row.integrationId)
   const health = registered?.definition.health
-  if (!registered || !health) return { ok: true }
+  const declaredMcp = registered ? isDeclaredMcp(registered.definition) : false
+  if (!registered || (!health && !declaredMcp)) return { ok: true }
   const party: ActingParty =
     'scheduled' in acting
       ? { actor: acting.scheduled, userId: null, actingAs: `system:${registered.unit}` }
@@ -66,7 +68,10 @@ export async function probeConnection(
         message: 'Enter the address first, then test the connection.',
       }
     }
-    return await health(createIntegrationClient(env, { registered, row, acting: party, baseUrl }))
+    const client = createIntegrationClient(env, { registered, row, acting: party, baseUrl })
+    // A declared MCP integration's health is the kit's: the session opens, every declared tool is listed.
+    if (declaredMcp) return await probeDeclaredMcp(env, registered, client, row)
+    return await (health as NonNullable<typeof health>)(client)
   } catch {
     return {
       ok: false,

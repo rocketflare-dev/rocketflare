@@ -150,7 +150,7 @@ async function addServer(w: World, setup: ServerSetup = {}) {
     tools: listed.map(t => {
       if (!chosen.has(t.name)) return { name: t.name, approval: 'off' as const }
       const sideEffects = chosen.get(t.name) ?? null
-      const hint = { readOnlyHint: t.annotations?.readOnlyHint ?? null }
+      const hint = { readOnlyHint: (t.annotations?.readOnlyHint as boolean | undefined) ?? null }
       return {
         name: t.name,
         sideEffects,
@@ -885,9 +885,9 @@ describe('R5 an app decides who adds servers and chooses their tools, with withC
     await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'any' })
     const steward = scopeAs(w, 'member', 'mcpSteward', stewardMatrix)
     await addMcpServerAs(steward, request('acme'))
-    await expect(
-      updateMcpPolicyAs(steward, { mcpServers: 'trusted_only' })
-    ).resolves.toMatchObject({ mcpServers: 'trusted_only' })
+    await expect(updateMcpPolicyAs(steward, { mcpServers: 'trusted_only' })).resolves.toMatchObject(
+      { mcpServers: 'trusted_only' }
+    )
     const member = scopeAs(w, 'member2', 'member')
     expect(await status(() => addMcpServerAs(member, request('beta')))).toBe(403)
     expect(await status(() => updateMcpPolicyAs(member, { mcpServers: 'any' }))).toBe(403)

@@ -238,7 +238,9 @@ describe('tools, their choices and the policy', () => {
     ]) {
       expect(mcpLogoSchema.safeParse(value).success, value.slice(0, 40)).toBe(false)
     }
-    expect(integrationMcpServerSchema.safeParse({ ...SERVER, logo: 'https://x.com/a.png' }).success).toBe(false)
+    expect(
+      integrationMcpServerSchema.safeParse({ ...SERVER, logo: 'https://x.com/a.png' }).success
+    ).toBe(false)
   })
 
   it('R7 the MCP server policy is the organisation’s own setting, not an installation’s', () => {

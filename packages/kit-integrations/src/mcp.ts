@@ -562,7 +562,12 @@ export async function addMcpServerAs(
         body.apiKey !== undefined ? [{ name: MCP_API_KEY_FIELD, value: body.apiKey.trim() }] : [],
     })
   }
-  await recordExposureChange(scope, { serverId: row.id, slug: row.slug, server: 'added', tools: [] })
+  await recordExposureChange(scope, {
+    serverId: row.id,
+    slug: row.slug,
+    server: 'added',
+    tools: [],
+  })
   return toMcpServer(row, [])
 }
 

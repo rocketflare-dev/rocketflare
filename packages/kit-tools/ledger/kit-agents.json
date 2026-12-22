@@ -67,7 +67,7 @@
     "kit-agents/./governance/audit#recordAudit": { "kind": "function", "tier": "public", "hash": "e1630b089db3", "refs": ["Actor","AgentsDatabase","AuditEventData","AuditEventType"] },
     "kit-agents/./governance/audit#recordDecision": { "kind": "function", "tier": "public", "hash": "ef15efc87e4c", "refs": ["Actor","AgentRunDecisionRow","AgentsDatabase"] },
     "kit-agents/./governance/audit#recordRunSettled": { "kind": "function", "tier": "public", "hash": "1462a114cf21", "refs": ["Actor","AgentRunRow","AgentsDatabase"] },
-    "kit-agents/./governance/audit#recordToolCall": { "kind": "function", "tier": "public", "hash": "5918e033766b", "refs": ["Actor","AgentsDatabase","AuditEventData","Tool"] },
+    "kit-agents/./governance/audit#recordToolCall": { "kind": "function", "tier": "public", "hash": "ade0183753f7", "refs": ["Actor","AgentsDatabase","AuditEventData","Tool"] },
     "kit-agents/./governance/autonomy-limits#assertAutonomyTarget": { "kind": "function", "tier": "public", "hash": "8e00932b782e", "refs": ["AgentDirectory","AutonomyLimitScope","CoreUnit"] },
     "kit-agents/./governance/autonomy-limits#listAutonomyLimits": { "kind": "function", "tier": "public", "hash": "82eed65c8b57", "refs": ["AiInferenceDatabase","AutonomyLimit"] },
     "kit-agents/./governance/autonomy-limits#removeAutonomyLimitAs": { "kind": "function", "tier": "public", "hash": "bfb822688144", "refs": ["AgentsDatabase","AuthContext","AutonomyLimitScope","Defer"] },

@@ -380,12 +380,16 @@ async function currentServer(
     )
   if (!listed) return changed
   if (mcpEffectiveApproval(policy, approvalOf(listed, decision)) !== built.approval) return changed
-  if (mcpToolSideEffects(listed, decision?.sideEffects ?? null) !== built.sideEffects) return changed
+  if (mcpToolSideEffects(listed, decision?.sideEffects ?? null) !== built.sideEffects)
+    return changed
   return { ok: true, server: now }
 }
 
 /** The organisation's policy (`mcp.ts`'s rule: no row is `off`), read for this call, never kept. */
-async function policyOf(env: ClientEnv, tenantId: string): Promise<IntegrationMcpServerPolicy> {
+export async function policyOf(
+  env: ClientEnv,
+  tenantId: string
+): Promise<IntegrationMcpServerPolicy> {
   const [row] = await env.db
     .select({ mcpServers: integrationOrgSettings.mcpServers })
     .from(integrationOrgSettings)

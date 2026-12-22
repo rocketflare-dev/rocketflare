@@ -840,6 +840,12 @@ export const LAYOUT = Object.freeze({
       'client/mcp-tool-shape.ts':
         'new in 1.x: a remote MCP tool’s name and input schema made fit for the tool loop, or why not',
       'client/env.ts': 'new in 1.x: what the client and token machinery are handed',
+      'client/mcp-logo.ts':
+        'new in 1.x: a remote MCP server’s logo, fetched by the server through the URL guard and kept as a data URL',
+      'client/mcp-declared.ts':
+        'new in 1.x: a vendor’s MCP server declared in code: its address, tool list cache, health and model tools',
+      'client/mcp-direct.ts':
+        'new in 1.x: ctx.integrations.mcp, code calling an MCP tool itself under the policy, the switch and the record',
       'client/mcp-transport.ts':
         'new in 1.x: a remote MCP server spoken to over Streamable HTTP, MCP 2026-07-28 first and the 2025 era by fallback, through the pinned client',
       'client/mcp-headers.ts':

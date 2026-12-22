@@ -4,7 +4,7 @@
 
 `@testkit/unit` — builders for the plugin context family.
 
-**Functions:** [`buildAgentTools`](#buildagenttools) · [`expectOwnContributions`](#expectowncontributions) · [`isOwnContribution`](#isowncontribution) · [`makeAgentToolContext`](#makeagenttoolcontext) · [`makeCronCtx`](#makecronctx) · [`makeEmailCtx`](#makeemailctx) · [`makeJobCtx`](#makejobctx) · [`makeRequestCtx`](#makerequestctx) · [`makeToolCtx`](#maketoolctx) · [`makeWorkflowCtx`](#makeworkflowctx) · [`ownContributions`](unit-2.md#owncontributions) · [`testContracts`](unit-2.md#testcontracts)
+**Functions:** [`buildAgentTools`](#buildagenttools) · [`expectOwnContributions`](#expectowncontributions) · [`isOwnContribution`](#isowncontribution) · [`makeAgentToolContext`](#makeagenttoolcontext) · [`makeCronCtx`](#makecronctx) · [`makeEmailCtx`](#makeemailctx) · [`makeJobCtx`](#makejobctx) · [`makeRequestCtx`](#makerequestctx) · [`makeToolCtx`](unit-2.md#maketoolctx) · [`makeWorkflowCtx`](unit-2.md#makeworkflowctx) · [`ownContributions`](unit-2.md#owncontributions) · [`testContracts`](unit-2.md#testcontracts)
 
 **Classes:** [`MemoryInboundEmail`](unit-2.md#memoryinboundemail) · [`MemoryLocks`](unit-2.md#memorylocks) · [`MemoryPublicSiteSwitches`](unit-2.md#memorypublicsiteswitches) · [`MemoryRateLimiter`](unit-2.md#memoryratelimiter) · [`MemoryStorage`](unit-2.md#memorystorage) · [`RecordingConverter`](unit-2.md#recordingconverter) · [`RecordingJobsQueue`](unit-2.md#recordingjobsqueue) · [`RecordingMailer`](unit-2.md#recordingmailer) · [`RecordingModelRuntime`](unit-2.md#recordingmodelruntime) · [`RecordingRealtimeHub`](unit-2.md#recordingrealtimehub) · [`RecordingRunEngine`](unit-2.md#recordingrunengine)
 
@@ -119,6 +119,7 @@ Inherited from `BackgroundMethods` (`packages/kit-sdk/src/jobs.ts`):
 - `readonly integrations: BackgroundIntegrations` — The integrations of the organisation each call names (`ctx.integrations.client({ tenantId, integration })`), as the context's own actor.
   - `client(target: IntegrationTarget & { tenantId: string }): Promise<IntegrationClient>`
   - `resolveConnection(target: IntegrationTarget & { tenantId: string }): Promise<Resolution>`
+  - `mcp(target: string, options: { tenantId: string }): IntegrationMcp`
 - `startAgentRun(input: StartAgentRunInput): Promise<StartedAgentRun>` — Start an agent run for one organisation and return its id — `POST /api/agents/runs` from a job, through the same `enqueueRun`.
 - `emit: Emit` — Emit a declared plugin event for one organisation.
 
@@ -158,6 +159,7 @@ Inherited from `BackgroundMethods` (`packages/kit-sdk/src/jobs.ts`):
 - `readonly integrations: BackgroundIntegrations` — The integrations of the organisation each call names (`ctx.integrations.client({ tenantId, integration })`), as the context's own actor.
   - `client(target: IntegrationTarget & { tenantId: string }): Promise<IntegrationClient>`
   - `resolveConnection(target: IntegrationTarget & { tenantId: string }): Promise<Resolution>`
+  - `mcp(target: string, options: { tenantId: string }): IntegrationMcp`
 - `startAgentRun(input: StartAgentRunInput): Promise<StartedAgentRun>` — Start an agent run for one organisation and return its id — `POST /api/agents/runs` from a job, through the same `enqueueRun`.
 - `emit: Emit` — Emit a declared plugin event for one organisation.
 
@@ -199,6 +201,7 @@ Inherited from `BackgroundMethods` (`packages/kit-sdk/src/jobs.ts`):
 - `readonly integrations: BackgroundIntegrations` — The integrations of the organisation each call names (`ctx.integrations.client({ tenantId, integration })`), as the context's own actor.
   - `client(target: IntegrationTarget & { tenantId: string }): Promise<IntegrationClient>`
   - `resolveConnection(target: IntegrationTarget & { tenantId: string }): Promise<Resolution>`
+  - `mcp(target: string, options: { tenantId: string }): IntegrationMcp`
 - `startAgentRun(input: StartAgentRunInput): Promise<StartedAgentRun>` — Start an agent run for one organisation and return its id — `POST /api/agents/runs` from a job, through the same `enqueueRun`.
 - `emit: Emit` — Emit a declared plugin event for one organisation.
 
@@ -385,24 +388,4 @@ A `RequestCtx` with no request behind it.
 
 ```ts
 function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx
-```
-
-## makeToolCtx
-
-function.
-
-What `ServerPlugin.tools(ctx)` is handed, through the kit's own `toolCtx` adapter.
-
-```ts
-function makeToolCtx(options: ToolCtxOptions): ToolCtx
-```
-
-## makeWorkflowCtx
-
-function.
-
-A `WorkflowCtx` over a recording step.
-
-```ts
-function makeWorkflowCtx(options: WorkflowCtxOptions): FakeWorkflowCtx
 ```

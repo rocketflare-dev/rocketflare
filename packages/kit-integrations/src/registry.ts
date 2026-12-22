@@ -98,8 +98,9 @@ export function integrationTitle(units: readonly IntegrationUnit[], id: string):
 
 /** Whether a connection of `id` has a health check: a declared `health`, or a remote MCP server's session opening. */
 export function hasHealthCheck(units: readonly IntegrationUnit[], id: string): boolean {
+  const definition = registeredIntegration(units, id)?.definition
   return (
-    id === MCP_INTEGRATION_ID || registeredIntegration(units, id)?.definition.health !== undefined
+    id === MCP_INTEGRATION_ID || definition?.health !== undefined || definition?.mcp !== undefined
   )
 }
 
@@ -132,5 +133,11 @@ export function describeIntegration(
     permissions: [...(def.permissions ?? [])],
     available,
     baseUrl: def.baseUrl ? { label: def.baseUrl.label, help: def.baseUrl.help } : null,
+    ...(def.mcp && {
+      // A declared MCP integration's tools the model calls with no approval, chosen in code.
+      usedWithoutAsking: def.mcp.tools
+        .filter(t => t.approval === 'never')
+        .map(t => ({ tool: t.name, surfaces: [...(t.surfaces ?? ['chat', 'agents'])] })),
+    }),
   }
 }

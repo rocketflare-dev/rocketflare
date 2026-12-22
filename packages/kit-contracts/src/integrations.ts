@@ -199,6 +199,13 @@ export const integrationDescriptorSchema = z.object({
    * regional site): the form's field. Null when the integration's hosts are fixed.
    */
   baseUrl: integrationBaseUrlFieldSchema.nullable(),
+  /**
+   * A declared MCP integration's tools the model calls with no approval (`approval: 'never'`, a
+   * choice made in code), and where. Absent for any other integration.
+   */
+  usedWithoutAsking: z
+    .array(z.object({ tool: z.string(), surfaces: z.array(z.string()) }))
+    .optional(),
 })
 export type IntegrationDescriptor = z.infer<typeof integrationDescriptorSchema>
 

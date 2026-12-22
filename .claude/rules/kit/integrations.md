@@ -82,10 +82,26 @@ The context decides, never an argument. Never pass a user id to pick a credentia
   person approves a write on a card, and it runs as them on one `tool.called` row naming the approval;
   the assistant then goes on from the outcome by itself (`…/approvals/:approvalId/continue`, once)
 - A model's URL or path is joined to the integration's own base, never used whole
-- A remote MCP server's tools are the organisation's, added at run time (`docs/CONCEPTS.md` §17): never wrap
-  one in a declared integration, and never set `remoteMcp` on a tool of your own. They reach chat and runs, never
-  `/mcp`. Each has ONE choice, `allow`, `ask` or `off` (`mcpDefaultApproval` starts it, an admin changes it), and
-  the organisation's setting is laid over it with `mcpEffectiveApproval`: ask that, never re-derive it
+
+## MCP servers: three kinds of use
+
+All three sit under the organisation's MCP policy (`off` refuses everything) and an on/off switch, and write one
+`tool.called` row per call saying whom it ran as. Pick by who decides that a tool runs:
+
+- **Code decides: `ctx.integrations.mcp(target).callTool(name, args)`**, `target` a declared MCP integration's id
+  or an admin-added server's slug (a job passes `{ tenantId }`). No approval, and the admin's per-tool choices on an
+  added server do not apply: they govern what the MODEL is offered, never reviewed code. Who acts, the switch and the
+  tool being listed still do. The result is the server's word: hand it to a model only as untrusted data
+- **The app ships the vendor: `defineIntegration({ kind: 'mcp', url, auth, ownership, tools: [{ name, approval }] })`**
+  (`baseUrl` + `path` for a per-organisation address). An ordinary integration (card, switch, connections, health);
+  its named tools reach the model as `<id>_<tool>`, egress accepted, `readsContent`. Leave `approval` out unless you
+  mean it: absent, only a tool the server marks read-only runs without asking. `'never'` is a reviewed choice per
+  tool, and the card's Details lists it. A named tool the server drops is a health problem; never a `tools()` or
+  `health` of your own
+- **The organisation adds it: an AI tool connection** (`docs/CONCEPTS.md` §17). Never wrap one in a declared
+  integration, and never set `remoteMcp` on a tool of your own. They reach chat and runs, never `/mcp`. Each tool
+  has ONE choice, `allow`, `ask` or `off` (`mcpDefaultApproval` starts it, an admin changes it), and the
+  organisation's setting is laid over it with `mcpEffectiveApproval`: ask that, never re-derive it
 - **A remote server's logo is fetched by the server**, through `client/mcp-logo.ts` (guarded, pinned, a small
   raster image), and shown as the stored `data:` URL: never an `<img>` pointing at the vendor
 

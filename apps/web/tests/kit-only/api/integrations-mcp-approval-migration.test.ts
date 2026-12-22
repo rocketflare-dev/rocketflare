@@ -1,6 +1,6 @@
 /**
  * The migration from a server's trust and a tool's switch to one choice per tool
- * (`0064_kit-integrations-mcp-approval.sql`): as shipped, nothing an organisation offered changes.
+ * (`0065_kit-integrations-mcp-approval.sql`): as shipped, nothing an organisation offered changes.
  * It reads the checkout's `apps/web/migrations/`, which the fixture app does not have, and finds
  * its statements by their text, as the run-domain backfill test does: a copy generates its own
  * migration files and hand-ports these statements into one.
@@ -57,7 +57,7 @@ describe('the approval migration', () => {
     const found = STARTS.map(start => statements().find(s => s.startsWith(start)))
     expect(
       found.every(Boolean),
-      "a migration lacks the approval mapping: hand-port it from the kit's 0064_kit-integrations-mcp-approval.sql"
+      "a migration lacks the approval mapping: hand-port it from the kit's 0065_kit-integrations-mcp-approval.sql"
     ).toBe(true)
 
     const any = (await createTestTenant(db)).id

@@ -316,9 +316,11 @@ describe('tools', () => {
     expect(last?.metadata).toMatchObject({ server: 'removed' })
     expect(
       Object.fromEntries(
-        (last?.metadata as { tools: { name: string; before: { approval: string } }[] }).tools.map(
-          t => [t.name, t.before.approval]
-        )
+        (
+          (last as { metadata: unknown }).metadata as {
+            tools: { name: string; before: { approval: string } }[]
+          }
+        ).tools.map(t => [t.name, t.before.approval])
       )
     ).toEqual({ tool_1: 'allow', tool_2: 'off', tool_3: 'allow' })
   })

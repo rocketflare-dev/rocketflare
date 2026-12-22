@@ -18,7 +18,7 @@
 
 import {
   MCP_LOGO_MAX_BYTES,
-  MCP_LOGO_TYPES,
+  type MCP_LOGO_TYPES,
   publicHttpsUrlProblem,
 } from '@rocketflare/kit-contracts/integrations'
 
@@ -262,9 +262,9 @@ export async function fetchMcpLogo(
     const page = await getPinned(fetchImpl, home, host, 'text/html')
     if (page) {
       const type = (page.headers.get('content-type') ?? '').toLowerCase()
-      const bytes = type.startsWith('text/html')
-        ? await readCapped(page, MCP_LOGO_PAGE_MAX_BYTES)
-        : (await page.body?.cancel().catch(() => {}), null)
+      let bytes: Uint8Array | null = null
+      if (type.startsWith('text/html')) bytes = await readCapped(page, MCP_LOGO_PAGE_MAX_BYTES)
+      else await page.body?.cancel().catch(() => {})
       for (const href of bytes ? iconLinks(new TextDecoder().decode(bytes)) : []) {
         const url = guarded(href, home)
         // The site's own icon only: a link to another host is not followed.

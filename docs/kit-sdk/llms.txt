@@ -237,28 +237,32 @@ SsoRequirement identity:169-183 interface — What a plugin's `ssoPolicy` answer
 apiKeyAuth integrations:17-26 function — `apiKeyAuth({ fields, place })`.
 ApiKeyAuth integrations:27-42 interface — An API-key credential.
 ApiKeyPlacement integrations:43-52 type — Where an API key goes on a request.
-BackgroundIntegrations integrations:53-65 interface — What a job or a cron task offers.
-ContextIntegrations integrations:66-78 interface — What a context with a tenant offers.
-defineIntegration integrations:79-88 function — Declare an integration.
-IntegrationAuth integrations:89-96 type
-IntegrationClient integrations:97-113 interface — What an integration's code is handed to call the vendor, implemented by the client (`client.ts`).
-IntegrationConnectedContext integrations:114-128 interface — What a provider's `onConnected` is handed.
-IntegrationConsent integrations:129-142 interface — What a provider's `completeConsent` hands back once it has proved the admin's consent.
-IntegrationConsentContinue integrations:143-154 interface — The hook asks for one more step.
-IntegrationConsentInput integrations:155-172 interface — What a provider's `completeConsent` is handed, on every step.
-IntegrationDefinition integrations:173-201 interface — The integration, as a unit declares it.
-IntegrationDefinitionError integrations:202-213 class — A declaration refused.
-IntegrationError integrations:214-223 class
-IntegrationErrorCode integrations:224-233 type — What the client throws.
-IntegrationHealth integrations:234-243 type — What a provider's `health` answers.
-IntegrationIdentity integrations:244-256 interface — What a vendor tells the kit about the account a connection was made for.
-IntegrationSdkHooks integrations:257-269 interface — What `client.sdk(factory)` hands a vendor SDK's constructor.
-IntegrationTarget integrations:270-280 interface
-noAuth integrations:281-290 const — A connection with no credential (a public API, a webhook-only integration).
-NoAuth integrations:291-300 interface
-NotConnectedError integrations:301-312 class — No connection may act for this call (see `acting.ts`).
-oauth2Auth integrations:313-322 function — `oauth2Auth({ authorizeUrl, tokenUrl, scopes, pkce: true, flows })`.
-OAuth2Auth integrations:323-342 interface — An OAuth 2 credential.
+BackgroundIntegrations integrations:53-66 interface — What a job or a cron task offers.
+ContextIntegrations integrations:67-80 interface — What a context with a tenant offers.
+defineIntegration integrations:81-90 function — Declare an integration.
+IntegrationAuth integrations:91-98 type
+IntegrationClient integrations:99-115 interface — What an integration's code is handed to call the vendor, implemented by the client (`client.ts`).
+IntegrationConnectedContext integrations:116-130 interface — What a provider's `onConnected` is handed.
+IntegrationConsent integrations:131-144 interface — What a provider's `completeConsent` hands back once it has proved the admin's consent.
+IntegrationConsentContinue integrations:145-156 interface — The hook asks for one more step.
+IntegrationConsentInput integrations:157-174 interface — What a provider's `completeConsent` is handed, on every step.
+IntegrationDefinition integrations:175-208 interface — The integration, as a unit declares it.
+IntegrationDefinitionError integrations:209-220 class — A declaration refused.
+IntegrationError integrations:221-230 class
+IntegrationErrorCode integrations:231-240 type — What the client throws.
+IntegrationHealth integrations:241-250 type — What a provider's `health` answers.
+IntegrationIdentity integrations:251-263 interface — What a vendor tells the kit about the account a connection was made for.
+IntegrationMcp integrations:264-276 interface — What `ctx.integrations.mcp(target)` answers.
+IntegrationSdkHooks integrations:277-289 interface — What `client.sdk(factory)` hands a vendor SDK's constructor.
+IntegrationTarget integrations:290-300 interface
+McpIntegrationDeclaration integrations:301-315 interface — A vendor's MCP server, declared in code.
+McpIntegrationTool integrations:316-329 interface — One tool of a declared MCP integration the app uses, by its name on the server.
+McpToolApproval integrations:330-339 type — Whether a person approves each model call of a declared MCP tool.
+noAuth integrations:340-349 const — A connection with no credential (a public API, a webhook-only integration).
+NoAuth integrations:350-359 interface
+NotConnectedError integrations:360-371 class — No connection may act for this call (see `acting.ts`).
+oauth2Auth integrations:372-381 function — `oauth2Auth({ authorizeUrl, tokenUrl, scopes, pkce: true, flows })`.
+OAuth2Auth integrations:382-401 interface — An OAuth 2 credential.
 backgroundMethods jobs:13-22 function — Shared by `JobCtx`, `CronCtx`, `EmailCtx` and the public-mount context (`./public`).
 BackgroundMethods jobs:23-42 interface — What every background context can do, tenant supplied per call.
 cronCtx jobs:43-52 function — Adapt the core `TaskContext`.
