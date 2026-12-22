@@ -128,7 +128,7 @@ export async function resolveConnection(
     needsReconnect
       ? `The ${definition.title} connection needs to be reconnected.`
       : whose === 'own'
-        ? `Connect your own ${definition.title} account (My connections) to use this.`
+        ? `They have not connected their own ${definition.title} account. A Connect button for it is shown with this answer: point them to it, and do not send them anywhere else.`
         : `${definition.title} is not connected for your organisation. Ask an admin to connect it.`
 
   if (req.actAs) {

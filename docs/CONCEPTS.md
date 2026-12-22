@@ -402,7 +402,11 @@ operating it, `SETUP.md` and `docs/DEPLOY.md`.
 
 **Known gaps**
 - Inbound webhooks are received, verified, deduplicated and stored (`/api/hooks/integrations/e/:id` and `/a/:id`), and turned into typed events that start agent runs on one thread (delivery, event, run), which an admin reads and Replays through `/api/integrations/webhooks/deliveries`, an endpoint is made when its connection connects, subscribed through the declaration's `subscribe`, renewed hourly ahead of its expiry, unsubscribed on disconnect and remove, and rotated by an admin (`/api/integrations/webhooks/endpoints`), but there is no screen for the endpoints or the deliveries. No outbound webhooks
-- An admin can add a remote MCP server, connect it and pick its tools (`/api/integrations/mcp/…`), but agents are not offered its tools yet, and Settings has no screen for it
+- The remote MCP client speaks MCP 2026-07-28 and falls back to the 2025 revisions. It lists and calls tools only:
+  no resources, prompts, subscriptions, sampling or elicitation (an `input_required` result is refused), no
+  step-up on a 403 (the person reconnects), no pre-registered client (the app's metadata document, else a
+  registration), and a client secret goes in the token request's body, never HTTP Basic
+- A remote MCP server is an "AI tool connection" in Settings (the organisation's setting and Add, then one item each with the card, trust and the tool picker) and, where it takes a personal account, in My connections; the CLI has no command to add one. Its exposed tools reach agent runs (and, for a trusted server's reads, chat), never the app's own `/mcp`. A run that acts as a person (`actAs`) uses the organisation's connection to a server, never the person's
 - Revocation at the vendor is best effort and not retried. A member whose membership ends by removal, leaving, an identity provider's sync or event, or a `support` row ending has their own connections revoked first, before the operation's transaction; a block deletes them without a call, and deleting an organisation (a cascade over every member) revokes none. The kit has no account deletion
 - The vendor's redirect must return in the browser that started it (the session and the signed state name one person)
 - Switching an installation back to the operator's app is tested at the service level, not in a browser

@@ -13,7 +13,9 @@
  *   integration `mcp`, keyed to it by `(tenant_id, mcp_server_id)` and deleted with it. For an
  *   `oauth2` server, what discovery found (`oauth`: the endpoints every sign-in and refresh is
  *   pinned to) and, only where its authorization server required a registration, the client it
- *   registered for the app, sealed bound to the row (`oauth_client_enc`).
+ *   registered for the app, one per issuer, sealed bound to the row (`oauth_client_enc`). The
+ *   protocol era the server was found to speak (`protocol`), and the cached list's caching hints
+ *   (`tools_cache`).
  * - `integration_mcp_tool_exposures` — the admin's decision on one tool, by name: offered or not,
  *   and a side-effect override. Rows, not a field of the cache, so a refresh never loses a
  *   decision and a tool the server drops and lists again comes back as the admin left it. No row
@@ -43,6 +45,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core'
 import type { McpOAuthDiscovery } from '../client/mcp-oauth'
+import type { McpProtocolRecord, McpToolsCache } from '../client/mcp-transport'
 
 export const integrationOrgSettings = pgTable(
   'integration_org_settings',
@@ -81,12 +84,16 @@ export const integrationMcpServers = pgTable(
     /** The last `tools/list`, as the server gave it: shown to an admin, never trusted. */
     tools: jsonb('tools').$type<IntegrationMcpTool[]>().notNull().default([]),
     toolsFetchedAt: timestamp('tools_fetched_at', { withTimezone: true }),
+    /** How fresh the cached list may be thought, from its `ttlMs` and `cacheScope`; null before the first. */
+    toolsCache: jsonb('tools_cache').$type<McpToolsCache>(),
+    /** The era and version the server was last found to speak (`client/mcp-transport.ts`). */
+    protocol: jsonb('protocol').$type<McpProtocolRecord>(),
     /** What OAuth discovery found (`client/mcp-oauth.ts`); null until the first sign-in starts. */
     oauth: jsonb('oauth').$type<McpOAuthDiscovery>(),
     /**
-     * The client a dynamic registration gave the app (`McpRegisteredClient`, JSON), sealed with
-     * `integration_mcp_servers:<id>:oauth_client` as its AAD. Null when the app's own client
-     * metadata document is its client id.
+     * The clients dynamic registrations gave the app, one per issuer (`{ clients:
+     * McpRegisteredClient[] }`, JSON), sealed with `integration_mcp_servers:<id>:oauth_client` as
+     * its AAD. Null when no authorization server has needed one.
      */
     oauthClientEnc: text('oauth_client_enc'),
     createdByUserId: uuid('created_by_user_id').references(() => users.id, {

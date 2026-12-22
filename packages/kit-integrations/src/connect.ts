@@ -91,6 +91,10 @@ const connectStateSchema = z.object({
   vs: z.string().optional(),
   /** A remote MCP server's sign-in (`mcp-connect.ts`): the server it is for. */
   mcpServerId: z.string().uuid().optional(),
+  /** That sign-in's authorization server, as discovery recorded it (RFC 9207's expected `iss`). */
+  iss: z.string().max(2048).optional(),
+  /** That server said it names itself on the redirect: one without `iss` is refused. */
+  issReq: z.literal(true).optional(),
   /** A consent's second step: its single-use id, the nonce and what the hook asked to have back. */
   cont: z
     .object({
@@ -137,13 +141,21 @@ export const connectAad = (installationId: string, userId: string) =>
 export async function peekConnectState(
   cfg: IntegrationsScope['cfg'],
   token: string
-): Promise<{ integrationId: string; returnTo?: string; mcpServerId?: string } | null> {
+): Promise<{
+  integrationId: string
+  returnTo?: string
+  mcpServerId?: string
+  iss?: string
+  issReq?: true
+} | null> {
   const state = await readConnectState(cfg, token)
   if (!state) return null
   return {
     integrationId: state.integrationId,
     ...(state.returnTo ? { returnTo: state.returnTo } : {}),
     ...(state.mcpServerId ? { mcpServerId: state.mcpServerId } : {}),
+    ...(state.iss ? { iss: state.iss } : {}),
+    ...(state.issReq ? { issReq: state.issReq } : {}),
   }
 }
 
@@ -160,7 +172,14 @@ function pinnedFetch(fetchImpl: typeof fetch, hosts: readonly string[]): typeof 
     if (!url || !hostAllowed(url, hosts)) {
       throw new IntegrationError('host_not_allowed', "The URL is not on this integration's hosts")
     }
-    return fetchImpl(input, { ...init, redirect: 'error' })
+    // 'manual', never 'error' (workerd refuses it): a 3xx comes back as a refusal, never followed.
+    return fetchImpl(input, { ...init, redirect: 'manual' }).then(response => {
+      if (response.status >= 300 && response.status < 400) {
+        void response.body?.cancel().catch(() => {})
+        throw new IntegrationError('host_not_allowed', 'The vendor answered with a redirect')
+      }
+      return response
+    })
   }
 }
 

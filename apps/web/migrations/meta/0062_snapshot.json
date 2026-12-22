@@ -1,6 +1,6 @@
 {
-  "id": "9320494b-e6c8-4fbe-a5c6-232287aa2a20",
-  "prevId": "0821cfb6-876a-4896-a0f2-4b456116fb15",
+  "id": "bbda42c3-9767-421b-9007-cddf3488ae8e",
+  "prevId": "0c9b79a5-f31f-49a8-9408-1e613688419c",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -9372,6 +9372,18 @@
         "tools_fetched_at": {
           "name": "tools_fetched_at",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tools_cache": {
+          "name": "tools_cache",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "protocol": {
+          "name": "protocol",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },

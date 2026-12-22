@@ -19,7 +19,8 @@
  * the public callback beneath it (`/api/integrations/callback`) after the example plugin's hooks,
  * then the app's client metadata document beside the callback and the remote MCP servers' routes,
  * then the public webhook receiving routes after them (`/api/hooks/integrations`), and the
- * deliveries' list, detail and Replay in the integrations router (`/api/integrations/webhooks`).
+ * deliveries' list, detail and Replay in the integrations router (`/api/integrations/webhooks`),
+ * then the endpoints' list and their secret rotation beside them.
  */
 
 import { readFileSync } from 'node:fs'

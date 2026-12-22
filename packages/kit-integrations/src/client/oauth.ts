@@ -88,11 +88,17 @@ export async function requestToken(
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
       body: new URLSearchParams(body).toString(),
-      redirect: 'error',
+      // 'manual', never 'error': workerd refuses 'error' (no fetch_redirect_error flag). A 3xx is
+      // refused just below, so a redirect is never followed with the grant in it.
+      redirect: 'manual',
       signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS),
     })
   } catch {
     throw new IntegrationError('token_unavailable', 'The token endpoint could not be reached')
+  }
+  if (response.status >= 300 && response.status < 400) {
+    await response.body?.cancel().catch(() => {})
+    throw new IntegrationError('token_unavailable', 'The token endpoint answered with a redirect')
   }
   const text = await readCapped(response)
   let json: Record<string, unknown> = {}
@@ -152,7 +158,7 @@ export async function requestRevocation(
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
       body: new URLSearchParams(body).toString(),
-      redirect: 'error',
+      redirect: 'manual',
       signal: AbortSignal.timeout(timeoutMs),
     })
   } catch {

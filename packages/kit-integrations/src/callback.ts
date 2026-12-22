@@ -12,6 +12,7 @@
 import { isSameOriginPath } from '@rocketflare/kit-contracts/plugins/api'
 import { ApiError } from '@rocketflare/kit-core/http/errors'
 import { loggerFor } from '@rocketflare/kit-core/observability/logger'
+import { authorizationResponseIssuerOk } from './client/mcp-oauth'
 import { type ConnectScope, peekConnectState, stepConnectAs } from './connect'
 import { INTEGRATIONS_FEATURE } from './connections'
 import { completeMcpConnectAs } from './mcp-connect'
@@ -75,6 +76,17 @@ export async function finishCallback(
   if (!scope) return settingsRedirect({ error: 'signed_out' }, returnTo)
   if (!scope.auth.features.includes(INTEGRATIONS_FEATURE)) {
     return settingsRedirect({ error: 'feature_disabled' }, returnTo)
+  }
+  // RFC 9207: an MCP sign-in's answer, an error included, from an issuer other than the one the
+  // sign-in was sent to is not acted on, nor its error shown.
+  if (
+    peeked.iss &&
+    !authorizationResponseIssuerOk(query.iss, {
+      issuer: peeked.iss,
+      issParameterSupported: peeked.issReq,
+    })
+  ) {
+    return settingsRedirect({ error: 'invalid_state' }, returnTo)
   }
   // The vendor refused or the person declined: nothing to exchange.
   if (query.error && !query.code && !query.admin_consent) {

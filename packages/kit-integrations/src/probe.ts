@@ -43,7 +43,7 @@ export async function probeConnection(
   acting: ProbeActing
 ): Promise<IntegrationHealth> {
   if (row.integrationId === MCP_INTEGRATION_ID) {
-    // A remote MCP server's health is that `initialize` succeeds (`mcp.ts`).
+    // A remote MCP server's health is that a session opens (`mcp.ts`).
     const party: ActingParty =
       'scheduled' in acting
         ? { actor: acting.scheduled, userId: null, actingAs: 'system:kit-integrations' }

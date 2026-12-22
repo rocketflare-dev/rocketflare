@@ -28,6 +28,9 @@ CREATE TABLE "integration_webhook_endpoints" (
 	"previous_secret_valid_until" timestamp with time zone,
 	"subscription_id" text,
 	"subscription_expires_at" timestamp with time zone,
+	"subscription_started_at" timestamp with time zone,
+	"claimed_by" text,
+	"claim_expires_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"rotated_at" timestamp with time zone,
 	CONSTRAINT "integration_webhook_endpoints_tenant_id_key" UNIQUE("tenant_id","id"),
@@ -45,7 +48,7 @@ CREATE UNIQUE INDEX "integration_inbox_app_delivery_idx" ON "integration_inbox" 
 CREATE INDEX "integration_inbox_integration_idx" ON "integration_inbox" USING btree ("tenant_id","integration_id","received_at");--> statement-breakpoint
 CREATE INDEX "integration_inbox_connection_idx" ON "integration_inbox" USING btree ("tenant_id","connection_id","received_at");--> statement-breakpoint
 CREATE INDEX "integration_inbox_received_idx" ON "integration_inbox" USING btree ("tenant_id","received_at");--> statement-breakpoint
-CREATE INDEX "integration_webhook_endpoints_connection_idx" ON "integration_webhook_endpoints" USING btree ("tenant_id","connection_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "integration_webhook_endpoints_connection_idx" ON "integration_webhook_endpoints" USING btree ("tenant_id","connection_id");--> statement-breakpoint
 CREATE INDEX "integration_webhook_endpoints_expiry_idx" ON "integration_webhook_endpoints" USING btree ("tenant_id","subscription_expires_at") WHERE "integration_webhook_endpoints"."subscription_expires_at" IS NOT NULL;--> statement-breakpoint
 CREATE POLICY "integration_inbox_tenant_isolation" ON "integration_inbox" AS PERMISSIVE FOR ALL TO "rocketflare_app" USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "integration_webhook_endpoints_tenant_isolation" ON "integration_webhook_endpoints" AS PERMISSIVE FOR ALL TO "rocketflare_app" USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);

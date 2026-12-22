@@ -104,12 +104,18 @@ The context decides, never an argument. Never pass a user id to pick a credentia
 - Tools come from the declaration and are named `<id>_<tool>`. A write is `sideEffects` and needs approval; an
   integration's tools reach chat, agent runs and MCP alike, under the other rules in `tools.md`
 - A model's URL or path is joined to the integration's own base, never used whole
+- A remote MCP server's tools are the organisation's, added at run time (`docs/CONCEPTS.md` §17): never wrap
+  one in a declared integration, and never set `remoteMcp` on a tool of your own
 
 ## Screens and words
 
 - **The overview is plain**: one card, one status, one button. "Connected", "Needs attention", "Reconnect
   needed", "Turned off"; "Connect", "Reconnect", "Test connection". Never OAuth, token, scope, webhook,
   endpoint, tenant or payload in the main view; ids, permissions and the vendor's error sit behind "Details"
+- **A remote MCP server is an "AI tool connection"** on screen, never "server", "MCP" or "slug" outside Details; its
+  words are `@rocketflare/kit-ui/display/mcp`, who sees it the `update`, `create` and `delete` cells of `Integration`
+- **A declared `baseUrl` is a field on the integration's card**, labelled by the integration; until it is saved the
+  card says "Enter the address first" and offers no Connect
 - **Every problem says what happened and what to do**, with the button that fixes it. An app rewords a
   vendor's sign-in error with `errorWords`, never by editing the kit's words
 - A credential is write-only in every form. Show "Saved", never the value

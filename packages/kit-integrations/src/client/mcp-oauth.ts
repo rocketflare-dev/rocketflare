@@ -1,14 +1,22 @@
 /**
  * How the app learns to sign in to a remote MCP server that takes OAuth, pure of the database:
  *
- * 1. **Protected-resource metadata (RFC 9728).** An unauthenticated `initialize` is answered 401
- *    with `WWW-Authenticate: Bearer resource_metadata="…"`; else the well-known URLs on the
- *    server's own origin (`/.well-known/oauth-protected-resource<path>`, then the root). It names
- *    the resource (the RFC 8707 indicator every grant carries) and its authorization server.
+ * 1. **Protected-resource metadata (RFC 9728).** An unauthenticated request (a modern
+ *    `server/discover`, else a legacy `initialize`) is answered 401 with
+ *    `WWW-Authenticate: Bearer resource_metadata="…"`; else the well-known URLs on the server's own
+ *    origin (`/.well-known/oauth-protected-resource<path>`, then the root). It names the resource
+ *    (the RFC 8707 indicator every grant carries) and its authorization server.
  * 2. **Authorization-server metadata (RFC 8414**, then OpenID discovery): the endpoints, whether it
- *    takes a client metadata document as a client id, and PKCE S256, which is required.
- * 3. **Dynamic client registration (RFC 7591)**, only when the server takes no metadata document
- *    and advertises a registration endpoint (`registerMcpClient`).
+ *    takes a client metadata document as a client id, whether it names itself on the redirect (RFC
+ *    9207), and PKCE S256, which is required. The document must name exactly the issuer it was
+ *    fetched for, or it is not used.
+ * 3. **Dynamic client registration (RFC 7591)**, deprecated by MCP 2026-07-28 and kept for an
+ *    authorization server that takes no metadata document but advertises a registration endpoint
+ *    (`registerMcpClient`), with the `application_type` OpenID registration expects. A registered
+ *    client belongs to the issuer that registered it: they are kept per issuer
+ *    (`registeredClientFor`) and never offered to another.
+ * 4. **The redirect back** (`authorizationResponseIssuerOk`): RFC 9207's `iss`, compared as a plain
+ *    string with the issuer recorded when the sign-in started, before the code goes anywhere.
  *
  * **Every URL is guarded.** The resource metadata must be on the MCP server's own host. A host
  * other than the server's is allowed only as the authorization server and the endpoints its
@@ -34,6 +42,12 @@ export interface McpOAuthDiscovery {
   readonly scopes: readonly string[]
   /** The server takes a client metadata document URL as a client id. */
   readonly clientIdMetadataDocument: boolean
+  /**
+   * The server says it names itself on the redirect back (RFC 9207
+   * `authorization_response_iss_parameter_supported`): a redirect without `iss` is then refused.
+   * Absent on a discovery stored before it was read, which counts as false.
+   */
+  readonly issParameterSupported?: boolean
   readonly discoveredAt: string
 }
 
@@ -149,16 +163,33 @@ export function bearerChallenge(header: string | null): Record<string, string> {
   return out
 }
 
-/** The challenge an unauthenticated `initialize` gets, or an empty one. */
+/**
+ * The challenge an unauthenticated request gets, or an empty one: a modern `server/discover`
+ * first, then a legacy `initialize` for a server that answers the first with anything but a 401.
+ */
 async function challengeOf(fetchImpl: FetchLike, server: URL): Promise<Record<string, string>> {
-  try {
-    const response = await fetchImpl(server, {
-      method: 'POST',
+  const probes: { headers: Record<string, string>; body: unknown }[] = [
+    {
       headers: {
-        'content-type': 'application/json',
-        accept: 'application/json, text/event-stream',
+        'mcp-protocol-version': '2026-07-28',
+        'mcp-method': 'server/discover',
       },
-      body: JSON.stringify({
+      body: {
+        jsonrpc: '2.0',
+        id: 0,
+        method: 'server/discover',
+        params: {
+          _meta: {
+            'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+            'io.modelcontextprotocol/clientCapabilities': {},
+            'io.modelcontextprotocol/clientInfo': { name: 'integrations-client', version: '1' },
+          },
+        },
+      },
+    },
+    {
+      headers: {},
+      body: {
         jsonrpc: '2.0',
         id: 0,
         method: 'initialize',
@@ -167,15 +198,31 @@ async function challengeOf(fetchImpl: FetchLike, server: URL): Promise<Record<st
           capabilities: {},
           clientInfo: { name: 'integrations-client', version: '1' },
         },
-      }),
-      redirect: 'manual',
-      signal: AbortSignal.timeout(MCP_DISCOVERY_TIMEOUT_MS),
-    })
-    await response.body?.cancel().catch(() => {})
-    return response.status === 401 ? bearerChallenge(response.headers.get('www-authenticate')) : {}
-  } catch {
-    return {}
+      },
+    },
+  ]
+  for (const probe of probes) {
+    try {
+      const response = await fetchImpl(server, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+          ...probe.headers,
+        },
+        body: JSON.stringify(probe.body),
+        redirect: 'manual',
+        signal: AbortSignal.timeout(MCP_DISCOVERY_TIMEOUT_MS),
+      })
+      await response.body?.cancel().catch(() => {})
+      if (response.status === 401) return bearerChallenge(response.headers.get('www-authenticate'))
+      // A server that answers at all without a 401 will not challenge the other era either.
+      if (response.status < 400 || response.status >= 500) return {}
+    } catch {
+      return {}
+    }
   }
+  return {}
 }
 
 const trimSlash = (path: string) => path.replace(/\/+$/, '')
@@ -252,7 +299,8 @@ export async function discoverMcpOAuth(
   if (servers.length === 0) {
     throw new McpOAuthError('discovery_failed', 'The server names no authorization server')
   }
-  const issuerUrl = guardedUrl(servers[0])
+  const issuer = servers[0] as string
+  const issuerUrl = guardedUrl(issuer)
   if (!issuerUrl) refused()
 
   let asMeta: Record<string, unknown> | null = null
@@ -263,10 +311,8 @@ export async function discoverMcpOAuth(
   if (!asMeta) {
     throw new McpOAuthError('discovery_failed', 'The authorization server does not describe itself')
   }
-  // RFC 8414 §3.3: the document must name the issuer it was fetched for.
-  if (typeof asMeta.issuer !== 'string' || trimSlash(asMeta.issuer) !== trimSlash(issuerUrl.href)) {
-    refused()
-  }
+  // RFC 8414 §3.3: the document must name, identically, the issuer it was fetched for.
+  if (asMeta.issuer !== issuer) refused()
   const authorize = guardedUrl(asMeta.authorization_endpoint)
   const token = guardedUrl(asMeta.token_endpoint)
   if (!authorize || !token) refused()
@@ -285,20 +331,23 @@ export async function discoverMcpOAuth(
   return {
     // Exactly as the server named it: the authorization server compares it as a string.
     resource: prm.resource as string,
-    issuer: asMeta.issuer,
+    issuer,
     authorizationEndpoint: authorize.href,
     tokenEndpoint: token.href,
     revocationEndpoint: revocation,
     registrationEndpoint: registration,
     scopes: challengeScopes.length > 0 ? challengeScopes : strings(prm.scopes_supported),
     clientIdMetadataDocument: asMeta.client_id_metadata_document_supported === true,
+    issParameterSupported: asMeta.authorization_response_iss_parameter_supported === true,
     discoveredAt: now.toISOString(),
   }
 }
 
 /**
  * Register the app with an authorization server that requires it (RFC 7591): a public client by
- * the code flow with PKCE, redirected only to the app's own callback.
+ * the code flow with PKCE, redirected only to the app's own callback. `application_type` is `web`
+ * for an app on a public host, `native` for one on `localhost` (OpenID registration, which MCP
+ * 2026-07-28 requires a client to send).
  */
 export async function registerMcpClient(
   fetchImpl: FetchLike,
@@ -321,6 +370,7 @@ export async function registerMcpClient(
         grant_types: ['authorization_code', 'refresh_token'],
         response_types: ['code'],
         token_endpoint_auth_method: 'none',
+        application_type: applicationType(client.redirectUri),
       }),
       redirect: 'manual',
       signal: AbortSignal.timeout(MCP_DISCOVERY_TIMEOUT_MS),
@@ -345,4 +395,58 @@ export async function registerMcpClient(
     clientSecret:
       typeof doc.client_secret === 'string' && doc.client_secret ? doc.client_secret : null,
   }
+}
+
+/** `native` for a redirect to this machine (a local app), else `web`. */
+export function applicationType(redirectUri: string): 'native' | 'web' {
+  try {
+    const host = new URL(redirectUri).hostname
+    return host === 'localhost' || host === '127.0.0.1' || host === '[::1]' ? 'native' : 'web'
+  } catch {
+    return 'web'
+  }
+}
+
+/**
+ * The clients registrations gave the app, as they are sealed on the server row: one per issuer,
+ * newest last, at most `MCP_REGISTERED_CLIENTS_KEPT`. Reads the earlier one-client shape too.
+ */
+export const MCP_REGISTERED_CLIENTS_KEPT = 5
+
+export function registeredClients(stored: unknown): McpRegisteredClient[] {
+  const valid = (c: unknown): c is McpRegisteredClient =>
+    !!c &&
+    typeof c === 'object' &&
+    typeof (c as McpRegisteredClient).issuer === 'string' &&
+    typeof (c as McpRegisteredClient).clientId === 'string'
+  if (valid(stored)) return [stored]
+  const list = (stored as { clients?: unknown } | null)?.clients
+  return Array.isArray(list) ? list.filter(valid) : []
+}
+
+/** The client registered with `issuer`, and only that issuer: never another's (MCP 2026-07-28). */
+export function registeredClientFor(stored: unknown, issuer: string): McpRegisteredClient | null {
+  return registeredClients(stored).find(c => c.issuer === issuer) ?? null
+}
+
+/** `stored` with `client` as its issuer's, the oldest dropped past the cap. */
+export function withRegisteredClient(
+  stored: unknown,
+  client: McpRegisteredClient
+): { clients: McpRegisteredClient[] } {
+  const others = registeredClients(stored).filter(c => c.issuer !== client.issuer)
+  return { clients: [...others, client].slice(-MCP_REGISTERED_CLIENTS_KEPT) }
+}
+
+/**
+ * RFC 9207 §2.4 as MCP 2026-07-28 applies it, before the code is sent anywhere: a present `iss`
+ * must equal the issuer recorded when the sign-in started, as a plain string with no
+ * normalisation; an absent one is refused only when the server said it sends one.
+ */
+export function authorizationResponseIssuerOk(
+  iss: string | undefined,
+  expected: { readonly issuer: string; readonly issParameterSupported?: boolean }
+): boolean {
+  if (iss === undefined) return expected.issParameterSupported !== true
+  return iss === expected.issuer
 }

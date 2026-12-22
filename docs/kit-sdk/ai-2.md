@@ -278,6 +278,7 @@ interface Tool<Input = unknown>
 - `surfaces?: readonly ToolSurface[]` — Where the tool is offered.
 - `cards?(result: string, input: Input): readonly UnitChatCard[]` — **Cards for the chat** (`UnitChatCard`).
 - `mcp?: ToolMcpOptions` — How the tool reads to an MCP client.
+- `remoteMcp?: { readonly serverId: string; readonly slug: string }` — **A remote MCP server's tool**, offered here by `kit:integrations`.
 
 ## ToolApproval
 

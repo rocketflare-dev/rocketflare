@@ -662,6 +662,8 @@ export const LAYOUT = Object.freeze({
       'models/relations.ts': "the AI base unit's relation part",
       'models/internal/images.ts':
         'image content blocks: the checks every chat client makes before a call that carries one, and what a trace keeps of one',
+      'tool-loop/internal/untrusted.ts':
+        'the untrusted-data notice and size cap, shared by the MCP server and the remote MCP tools',
     },
   },
 
@@ -841,9 +843,15 @@ export const LAYOUT = Object.freeze({
         'new in 1.x: the connect flows (API key, authorization code with PKCE, admin consent, client credentials)',
       'client/tools.ts':
         'new in 1.x: an integration’s tools for chat, runs and MCP, one audit thread',
+      'client/mcp-tools.ts':
+        'new in 1.x: a remote MCP server’s exposed tools for chat and runs, under the organisation’s trust and policy',
+      'client/mcp-tool-shape.ts':
+        'new in 1.x: a remote MCP tool’s name and input schema made fit for the tool loop, or why not',
       'client/env.ts': 'new in 1.x: what the client and token machinery are handed',
       'client/mcp-transport.ts':
-        'new in 1.x: a remote MCP server spoken to over Streamable HTTP, four JSON-RPC messages through the pinned client',
+        'new in 1.x: a remote MCP server spoken to over Streamable HTTP, MCP 2026-07-28 first and the 2025 era by fallback, through the pinned client',
+      'client/mcp-headers.ts':
+        'new in 1.x: the request headers MCP 2026-07-28 mirrors from the body: the value encoding and a tool’s x-mcp-header parameters',
       'client/mcp-oauth.ts':
         'new in 1.x: a remote MCP server’s sign-in discovery (RFC 9728, RFC 8414) and registration (RFC 7591), every URL guarded',
       'mcp.ts':
@@ -1082,6 +1090,24 @@ export const LAYOUT = Object.freeze({
         'the write-only API-key form of a card, beside the cards that open it',
       'components/integrations/ConnectIntegrationCard.tsx':
         'the chat card an integration tool answers when the person has not connected it: the mark, one sentence and Connect, beside the cards it starts a connection for',
+      'hooks/useMcpServers.ts':
+        "the AI tool connections' (remote MCP servers) policy, servers, tools and connections: one hook file per resource, a new feature's, so no 0.x path places it",
+      'hooks/useManageableMcpServers.ts':
+        'the AI tool connections the reader may manage, one settings sidebar item each, and the ones a person may link their own account to: over the servers and the role matrix, beside `useManageableIntegrations`',
+      'display/mcp.ts':
+        'the words of an AI tool connection, pure: the address and name checks, the two plain trusts, the three policy choices and a sentence for each tool problem, beside the integration words',
+      'components/integrations/McpServerCard.tsx':
+        'one AI tool connection as the integration card is: status, Test connection, Connect, Turn off, trust and Remove, beside the cards it matches',
+      'components/integrations/McpToolPicker.tsx':
+        "the tools of one AI tool connection with the admin's switch and override, beside the card that holds it",
+      'components/integrations/McpOverview.tsx':
+        "Settings → AI tool connections: the organisation's setting, the list and Add, beside the cards",
+      'components/integrations/McpMyConnections.tsx':
+        'My connections → AI tool connections a person may link their own account to, beside the cards',
+      'components/integrations/AddMcpServerForm.tsx':
+        '"Add an AI tool connection": the address, a short name and how it signs in, beside the cards',
+      'components/integrations/BaseUrlField.tsx':
+        'the address an admin enters for an integration that asks for one, on its card, beside the cards that hold it',
       'components/integrations/OwnAppSection.tsx':
         'the bring-your-own-app section of a card, behind Details: App ID, write-only App secret and the way back, beside the cards that hold it',
       'api/app-version.ts':

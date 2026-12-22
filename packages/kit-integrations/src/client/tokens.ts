@@ -81,6 +81,7 @@ interface Stored {
   accessExpiresAt: Date | null
   refresh: string | null
   grant: string | null
+  values: Readonly<Record<string, string>>
 }
 
 async function readStored(env: ClientEnv, row: ConnectionRow): Promise<Stored> {
@@ -93,6 +94,7 @@ async function readStored(env: ClientEnv, row: ConnectionRow): Promise<Stored> {
     accessExpiresAt: expiresAt.access ?? null,
     refresh: values.refresh ?? null,
     grant: values.grant ?? null,
+    values,
   }
 }
 
@@ -163,6 +165,16 @@ async function refresh(
       )
     )
   if (!installation) throw new IntegrationError('credential_missing', 'The installation is gone')
+  const bound = registered.oauthClient
+  const grantIssuer = bound?.issuerCredential ? stored.values[bound.issuerCredential] : undefined
+  if (bound?.issuer && grantIssuer !== undefined && grantIssuer !== bound.issuer) {
+    // The grant came from another authorization server: its token is never sent to this one.
+    await flagConnection(env, row, 'needs_reconnect', {
+      code: 'issuer_changed',
+      message: `${definition.title} now signs in elsewhere. Reconnect to carry on.`,
+    })
+    throw new IntegrationError('needs_reconnect', 'The connection needs to be reconnected')
+  }
   const app = registered.oauthClient
     ? await registered.oauthClient.app()
     : await appCredentials(env.cfg as never, installation, oauth)

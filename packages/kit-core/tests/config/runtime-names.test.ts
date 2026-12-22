@@ -105,6 +105,7 @@ describe('traces', () => {
       integrationEventIds: 'rocketflare.integration.event_ids',
       integrationId: 'rocketflare.integration.id',
       integrationInboxId: 'rocketflare.integration.inbox_id',
+      integrationMcpServerId: 'rocketflare.integration.mcp_server_id',
       provider: 'rocketflare.provider',
       rfConversationId: 'rocketflare.conversation_id',
       runId: 'rocketflare.run_id',
