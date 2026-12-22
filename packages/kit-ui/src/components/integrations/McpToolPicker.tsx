@@ -14,14 +14,14 @@
  */
 import {
   ArrowPathIcon,
-  EllipsisHorizontalIcon,
   ExclamationTriangleIcon,
+  InformationCircleIcon,
 } from '@heroicons/react/24/outline'
 import type {
   IntegrationMcpServerTool,
   IntegrationMcpSideEffects,
 } from '@rocketflare/kit-contracts/integrations'
-import { useRef } from 'react'
+import { useState } from 'react'
 import { timeAgo } from '../../display/format'
 import { TOOL_PROBLEM_WORDS, toolHeading } from '../../display/mcp'
 import { useMcpTools, useRefreshMcpTools, useUpdateMcpTools } from '../../hooks/useMcpServers'
@@ -36,61 +36,40 @@ const serviceSays = (tool: IntegrationMcpServerTool): IntegrationMcpSideEffects 
 const byName = (a: IntegrationMcpServerTool, b: IntegrationMcpServerTool) =>
   toolHeading(a).localeCompare(toolHeading(b))
 
-/** The row's small menu: what the tool counts as, over what the service says. */
-function EffectMenu({
-  tool,
-  title,
+/** A tool's switch, with its state in words beside it: On or Off. */
+function OnOff({
+  checked,
+  label,
   busy,
   onChange,
 }: {
-  tool: IntegrationMcpServerTool
-  title: string
+  checked: boolean
+  label: string
   busy: boolean
-  onChange: (change: Change) => void
+  onChange: (on: boolean) => void
 }) {
-  const ref = useRef<HTMLDetailsElement>(null)
-  const heading = toolHeading(tool)
-  const other: IntegrationMcpSideEffects = tool.effectiveSideEffects === 'read' ? 'write' : 'read'
-  const choose = (sideEffects: IntegrationMcpSideEffects | null) => {
-    ref.current?.removeAttribute('open')
-    onChange({ name: tool.name, exposed: tool.exposed, sideEffects })
-  }
   return (
-    <details ref={ref} className="dropdown dropdown-end">
-      <summary
-        className="btn btn-ghost btn-sm btn-square list-none pointer-coarse:min-h-11"
-        aria-label={`More for ${heading}`}
-      >
-        <EllipsisHorizontalIcon className="size-4" aria-hidden />
-      </summary>
-      <ul className="dropdown-content popover-surface z-50 mt-1 w-64 space-y-0.5 p-1.5">
-        <li>
-          <button
-            type="button"
-            className="nav-item w-full px-2.5 py-1.5 text-left text-sm"
-            disabled={busy}
-            onClick={() => choose(other)}
-          >
-            {other === 'write' ? 'Treat as changing things' : 'Treat as only reading'}
-          </button>
-        </li>
-        {tool.sideEffects !== null && (
-          <li>
-            <button
-              type="button"
-              className="nav-item w-full px-2.5 py-1.5 text-left text-sm"
-              disabled={busy}
-              onClick={() => choose(null)}
-            >
-              {`Go by what ${title} says`}
-            </button>
-          </li>
-        )}
-      </ul>
-    </details>
+    <label className="flex shrink-0 items-center gap-2 text-sm">
+      <input
+        type="checkbox"
+        className="toggle toggle-sm toggle-primary"
+        aria-label={label}
+        checked={checked}
+        disabled={busy}
+        onChange={e => onChange(e.target.checked)}
+      />
+      <span className={`w-6 ${checked ? 'font-medium' : 'text-muted'}`} aria-hidden>
+        {checked ? 'On' : 'Off'}
+      </span>
+    </label>
   )
 }
 
+/**
+ * One tool, one dense line: its name, an (i) that opens what it does, and On or Off. The rare
+ * correction of what the service says it does sits inside the (i), and moves the tool to the other
+ * group.
+ */
 function ToolRow({
   tool,
   title,
@@ -102,32 +81,70 @@ function ToolRow({
   busy: boolean
   onChange: (change: Change) => void
 }) {
+  const [open, setOpen] = useState(false)
   const heading = toolHeading(tool)
   const corrected = tool.sideEffects !== null && tool.sideEffects !== serviceSays(tool)
+  const other: IntegrationMcpSideEffects = tool.effectiveSideEffects === 'read' ? 'write' : 'read'
+  const panel = `tool-${tool.name}-about`
+  const set = (sideEffects: IntegrationMcpSideEffects | null) =>
+    onChange({ name: tool.name, exposed: tool.exposed, sideEffects })
   return (
-    <li className="flex items-center gap-3 py-2.5">
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{heading}</p>
-        {tool.description && (
-          <p className="truncate text-sm text-muted" title={tool.description}>
-            {tool.description}
-          </p>
-        )}
-        {corrected && (
-          <p className="text-xs text-muted">{`You changed this from what ${title} says.`}</p>
-        )}
+    <li className="py-1">
+      <div className="flex items-center gap-2">
+        <p className="min-w-0 truncate text-sm">{heading}</p>
+        <button
+          type="button"
+          className="btn btn-ghost btn-xs btn-circle shrink-0 text-muted pointer-coarse:min-h-11"
+          aria-label={`About ${heading}`}
+          aria-expanded={open}
+          aria-controls={panel}
+          onClick={() => setOpen(o => !o)}
+        >
+          <InformationCircleIcon className="size-4" aria-hidden />
+        </button>
+        {corrected && <span className="shrink-0 text-xs text-muted">changed by you</span>}
+        <span className="flex-1" />
+        <OnOff
+          checked={tool.exposed}
+          label={`Let chat and agents use ${heading}`}
+          busy={busy}
+          onChange={on => onChange({ name: tool.name, exposed: on, sideEffects: tool.sideEffects })}
+        />
       </div>
-      <EffectMenu tool={tool} title={title} busy={busy} onChange={onChange} />
-      <input
-        type="checkbox"
-        className="toggle toggle-sm"
-        aria-label={`Let chat and agents use ${heading}`}
-        checked={tool.exposed}
-        disabled={busy}
-        onChange={e =>
-          onChange({ name: tool.name, exposed: e.target.checked, sideEffects: tool.sideEffects })
-        }
-      />
+      {open && (
+        <div id={panel} className="surface-inset mt-1 mb-1.5 space-y-2 px-3 py-2 text-sm">
+          {tool.description ? (
+            <p className="whitespace-pre-wrap text-secondary">{tool.description}</p>
+          ) : (
+            <p className="text-muted">{`${title} gives no description of this tool.`}</p>
+          )}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted">
+            <span>
+              {corrected
+                ? `You set it to ${tool.effectiveSideEffects === 'read' ? 'only reading' : 'changing things'}.`
+                : `${title} says it ${tool.effectiveSideEffects === 'read' ? 'only reads' : 'can change things'}.`}
+            </span>
+            <button
+              type="button"
+              className="link link-hover"
+              disabled={busy}
+              onClick={() => set(other)}
+            >
+              {other === 'write' ? 'Treat as changing things' : 'Treat as only reading'}
+            </button>
+            {tool.sideEffects !== null && (
+              <button
+                type="button"
+                className="link link-hover"
+                disabled={busy}
+                onClick={() => set(null)}
+              >
+                {`Go by what ${title} says`}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
     </li>
   )
 }
@@ -180,7 +197,7 @@ function Group({
           />
         </label>
       </div>
-      <ul aria-label={label} className="divide-y divide-[color:var(--border-subtle)]">
+      <ul aria-label={label}>
         {tools.map(tool => (
           <ToolRow
             key={tool.name}

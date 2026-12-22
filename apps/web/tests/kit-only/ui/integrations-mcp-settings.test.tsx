@@ -564,6 +564,10 @@ describe('Settings → AI tool connections', () => {
       name: 'Let chat and agents use Search issues',
     })
     expect(search).toBeChecked()
+    // A row is the tool's name and its switch; what it does opens from the (i).
+    expect(within(c).queryByText('Does search for you.')).toBeNull()
+    fireEvent.click(within(c).getByRole('button', { name: 'About Search issues' }))
+    fireEvent.click(within(c).getByRole('button', { name: 'About create_issue' }))
     expect(within(c).getByText('Does search for you.')).toBeInTheDocument()
     expect(within(c).getByText('Opens a new issue.')).toBeInTheDocument()
     // Grouped by what each does: the read in Only read, the write in Can change things.
@@ -588,7 +592,6 @@ describe('Settings → AI tool connections', () => {
       })
     )
     // The admin's word over the service's, from the row's menu: it moves to the other group.
-    fireEvent.click(within(c).getByLabelText('More for Search issues'))
     fireEvent.click(within(c).getByRole('button', { name: 'Treat as changing things' }))
     await waitFor(() =>
       expect(

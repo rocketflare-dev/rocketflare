@@ -36,7 +36,7 @@ export default function IntegrationsLanding() {
       />
     )
   return (
-    <div className="max-w-6xl">
+    <div>
       <PageHeader title="Integrations" description="Connect the services your team uses." />
       <EmptyState
         icon={LinkIcon}

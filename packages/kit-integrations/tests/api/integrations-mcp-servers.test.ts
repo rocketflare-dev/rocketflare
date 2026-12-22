@@ -514,8 +514,10 @@ describe('OAuth', () => {
       client_id: CLIENT_ID,
       resource: MCP_URL,
     })
+    // The same request twice: refused with the old token, then retried once with the new one.
+    // (Connecting already listed the tools, so the server's era is known and no probe comes first.)
     const first = after.filter(c => c.url.href === MCP_URL).slice(0, 2)
-    expect(first.map(c => c.rpc)).toEqual(['server/discover', 'server/discover'])
+    expect(first[0]?.rpc).toBe(first[1]?.rpc)
     expect(first.map(c => c.headers.get('authorization'))).toEqual([
       'Bearer access-1',
       'Bearer access-2',

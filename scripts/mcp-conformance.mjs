@@ -19,6 +19,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { isEntry } from '../packages/kit-tools/src/repository/repo-paths.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 export const MCP_CONFORMANCE_REVISIONS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26']
@@ -59,7 +60,7 @@ export async function runConformance(revision) {
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isEntry(import.meta.url)) {
   const at = process.argv.indexOf('--spec-version')
   const revisions = at >= 0 ? [process.argv[at + 1]] : MCP_CONFORMANCE_REVISIONS
   let failed = 0

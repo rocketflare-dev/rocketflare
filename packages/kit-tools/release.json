@@ -1177,7 +1177,7 @@
     "kit-integrations": {
       "name": "@rocketflare/kit-integrations",
       "version": "1.14.0",
-      "digest": "e7e82e24971118f4b27e6606cb3fcaf6ce51722ec650b50b33f03fea38e66189",
+      "digest": "d2d6ed829856ccb554b5c49a8b5d74fc7a5ebfb496253e8c5190a2c54e8c8892",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1223,7 +1223,7 @@
         "src/lifecycle.ts": "50cec974c95bb73551f913c5e7125b95a8caf1eefd6394b659c11fc21c66e083",
         "src/management.ts": "9ef6851db589043044ef6f18bacd84873f63647ede1281a3791b1fcb24ea8ba2",
         "src/mcp-connect.ts": "b483250423c2477cc7ec6824fc4958d9ac0ce65978baf64e26e436fe7d93b220",
-        "src/mcp.ts": "c68884dd6c13ebbf7e99d588aec556f32e71426a8ac22b8e8389079608acf88e",
+        "src/mcp.ts": "9a35cdec1fc37dcadd9cb60e5e31826686b84b369e53d02c6a7977f5b300a5ca",
         "src/notices.ts": "a26882246d8a5dcc3c9d8f67eeb65b2aa4cf79eb9ff7c0c45c9f6c21819f3331",
         "src/probe.ts": "06d6688622985f26bce9bd4ebdd69d455e8d2cee6ec480cde8f10075e03fc7ae",
         "src/registry.test-d.ts": "df6b5e8c6e65bfad4bd185d7ed71be5c5bd808433153104203bf21d4694d8a66",
@@ -1245,7 +1245,7 @@
         "tests/api/integrations-health.test.ts": "09bacc6bf3e43afc426769fdb14081740750a7c662f5e9818fe75a1333399af0",
         "tests/api/integrations-management.test.ts": "afec70e0c6bb5b0dd8b393547608adbc1ce07c4d5824272d08d0efa1ab3b70e6",
         "tests/api/integrations-mcp-fake.ts": "3c6cb348e15632ff493b617aa34c543a1a8be1b2bc99141cfae459cb8f71ee78",
-        "tests/api/integrations-mcp-servers.test.ts": "b7882ef5b6da6e48b51931297d8530ad6a5e86978ff5ef25b96a548a406b6d91",
+        "tests/api/integrations-mcp-servers.test.ts": "c30b9568f3872c467ba094f4e477f1480dc6e4f4a2874642f815c23c9aa28aeb",
         "tests/api/integrations-mcp-tables.test.ts": "4187b4a0c56054ec1b35963d0eed475f607536b8b2dd06c52f01ad1bdf1fdc6d",
         "tests/api/integrations-mcp-tools.test.ts": "7ed71fc8497b9f03c5c29b83c2101906054eab39fafc2fc8513fa5be729422b4",
         "tests/api/integrations-mcp-transport.test.ts": "fb5dcafb094d8fed414752c2e29662b6056779d2912517b29c82940b0fc2443d",
@@ -2286,7 +2286,7 @@
     "kit-ui": {
       "name": "@rocketflare/kit-ui",
       "version": "1.14.0",
-      "digest": "63c3d03e42cd1ac85395c07a5160c831049d02d77b179fa669b4d417379485e4",
+      "digest": "47328b292a48e0397c04a294fb1bc54cf987d8c20ab253f97f8c6662c4c7ed24",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@heroicons/react": "2.2.0",
@@ -2374,7 +2374,7 @@
         "src/components/integrations/McpMyConnections.tsx": "25a12063de0f6220c2a5d3689dfab14991dc498dffb18a9d42c6088e4264c614",
         "src/components/integrations/McpOverview.tsx": "5b32e04d62b38bdd270cac56ca9a141ce8de74e9da47d21d61d0904ebb706aba",
         "src/components/integrations/McpServerCard.tsx": "22844e550c3354b2cc8c7ace1795ab1c96bfe66bde5c6c4ab00cced9a1e155b3",
-        "src/components/integrations/McpToolPicker.tsx": "e3c74ddd9770efd3379dc6815524e4e5eef551b59c5db654c16241ab0e75c006",
+        "src/components/integrations/McpToolPicker.tsx": "6e70977ac6f54897ce943bc224d615d401ef3bcf503d42e181f3c4c1ddb808df",
         "src/components/integrations/OwnAppSection.tsx": "aa9f3cb2564de33e7e3f2950271e819b07361da0a17df26dd2e530194de23295",
         "src/components/knowledge/EntityFactsCard.tsx": "ed866c6adcfe5d34e474bbd0a09f8ee470a1657ba539c605d8329cdaf39d6120",
         "src/components/knowledge/FactParts.tsx": "dd04cc1a12c80cbf1edb31f1f204e1c9beb30ce6e5406d9e4b654f9b704157b8",

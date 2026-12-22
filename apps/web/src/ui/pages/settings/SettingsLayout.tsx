@@ -205,7 +205,7 @@ export default function SettingsLayout({
     return <Navigate to={`/settings?${next.toString()}`} replace />
   }
   return (
-    <div className="max-w-6xl">
+    <div>
       <PageHeader
         title={single ? 'Workspace settings' : 'Settings'}
         description={
