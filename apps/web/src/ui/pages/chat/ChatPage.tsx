@@ -301,13 +301,44 @@ function Transcript({
   useEffect(() => {
     const el = bottomRef.current
     if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'end' })
-  }, [count, turn.text, turn.status, conversationId])
+  }, [count, turn.text, turn.status, turn.cards?.length, conversationId])
+
+  // A card loads a moment after its message (lazily) and an answered one grows: while the reader
+  // is at the end, follow the log as it grows, so a card is never left half below the fold.
+  const logRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const log = logRef.current
+    if (!log || typeof ResizeObserver === 'undefined') return
+    let atEnd = true
+    const onScroll = () => {
+      atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 80
+    }
+    const follow = new ResizeObserver(() => {
+      if (atEnd) bottomRef.current?.scrollIntoView?.({ block: 'end' })
+    })
+    for (const child of Array.from(log.children)) follow.observe(child)
+    const added = new MutationObserver(records => {
+      for (const record of records) {
+        for (const node of Array.from(record.addedNodes)) {
+          if (node instanceof Element) follow.observe(node)
+        }
+      }
+    })
+    added.observe(log, { childList: true })
+    log.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      follow.disconnect()
+      added.disconnect()
+      log.removeEventListener('scroll', onScroll)
+    }
+  }, [])
 
   // Entity cards link to a page behind the flag: shown only while the reader has it.
   const facts = useNavGuard()(KNOWLEDGE_FACTS_GUARD)
   const showTurn = turn.status !== 'idle'
   return (
     <div
+      ref={logRef}
       className="flex-1 overflow-y-auto px-4 py-3 space-y-1"
       role="log"
       aria-live="polite"
