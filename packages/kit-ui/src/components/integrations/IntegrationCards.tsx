@@ -31,6 +31,7 @@ import {
   statusTone,
   TURN_OFF_LABEL,
 } from '../../display/integrations'
+import { useAuth } from '../../hooks/useAuth'
 import {
   useConnectIntegration,
   useIntegrationOverview,
@@ -39,6 +40,7 @@ import {
   useUpdateIntegrationInstallation,
 } from '../../hooks/useIntegrations'
 import { usePermissions } from '../../hooks/usePermissions'
+import { instanceOf } from '../permissions/AbilityContext'
 import { ConfirmModal, EmptyState, SectionPanelSkeleton } from '../shared'
 import { ApiKeyForm } from './ApiKeyForm'
 import { OwnAppSection } from './OwnAppSection'
@@ -191,6 +193,7 @@ function ConnectionDetail({
 
 function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; returnTo: string }) {
   const { can } = usePermissions()
+  const { user } = useAuth()
   const connect = useConnectIntegration()
   const test = useTestIntegrationConnection()
   const turnOff = useTurnOffIntegrationConnection()
@@ -204,8 +207,18 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
   const off = installation?.enabled === false
   const owner = scope === 'org' ? 'org' : 'user'
   const allowedHere = integration.ownership === 'both' || integration.ownership === owner
-  const mayManage = can('manage', 'IntegrationConnection')
-  const mayConfigure = scope === 'org' && can('manage', 'Integration')
+  // The connection this card would make, as the rules see it: a person manages their own and, by
+  // role, the organisation's. Never a check by name, which answers yes when any record could match.
+  const mayManage = can(
+    'manage',
+    instanceOf('IntegrationConnection', {
+      integrationId: integration.id,
+      ownerType: owner,
+      ownerUserId: owner === 'user' ? (user?.id ?? null) : null,
+    })
+  )
+  const mayConfigure =
+    scope === 'org' && can('manage', instanceOf('Integration', { integrationId: integration.id }))
   const busy = connect.isPending || test.isPending || turnOff.isPending || update.isPending
   const action = mainAction(status)
   const target = connectionToAct(connections, status)

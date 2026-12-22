@@ -10,7 +10,13 @@
  *   plain problem the owner reads, and the caller gets `IntegrationError('needs_reconnect')`.
  *   Another refusal (a wrong client secret) makes it `error`; a vendor outage changes nothing.
  * - A connection made by `admin_consent` or `client_credentials` has no refresh token: a stale
- *   token is replaced by asking for a new one with the app's own identity.
+ *   token is replaced by asking for a new one with the app's own identity: the installation's app
+ *   (the operator's or its own), the integration's `clientCredentialsScope`, and a token URL whose
+ *   `{tenant}` is the installation's `externalTenantId`. Nothing else is needed, so a connection
+ *   made without the connect flow (a migration: the installation and connection rows, a cached
+ *   token or none) mints on its first call and no plugin writes the vault. It counts as one of
+ *   these when its stored `grant` says so, or when it has no `grant` and no refresh token and the
+ *   integration declares one of those flows.
  */
 import { and, eq } from 'drizzle-orm'
 import { claimRefresh, releaseRefreshClaim } from '../claims'
@@ -32,6 +38,17 @@ export function oauthOf(registered: RegisteredIntegration): OAuth2Auth {
   const oauth = registered.definition.auth.find(a => a.kind === 'oauth2')
   if (!oauth) throw new IntegrationError('credential_missing', 'This integration has no OAuth')
   return oauth
+}
+
+/** Whether the integration declares a flow whose token the app mints with its own identity. */
+export function declaresAppOnlyFlow(auth: readonly { kind: string }[]): boolean {
+  return auth.some(
+    a =>
+      a.kind === 'oauth2' &&
+      (a as OAuth2Auth).flows.some(
+        flow => flow === 'client_credentials' || flow === 'admin_consent'
+      )
+  )
 }
 
 /** Move a connection to a worse state, with a problem a person can act on. */
@@ -148,7 +165,9 @@ async function refresh(
   if (!installation) throw new IntegrationError('credential_missing', 'The installation is gone')
   const app = await appCredentials(env.cfg as never, installation, oauth)
   const useRefresh = stored.refresh !== null
-  if (!useRefresh && stored.grant !== 'client_credentials') {
+  const appOnly =
+    stored.grant === 'client_credentials' || (stored.grant === null && declaresAppOnlyFlow([oauth]))
+  if (!useRefresh && !appOnly) {
     await flagConnection(env, row, 'needs_reconnect', {
       code: 'no_refresh_token',
       message: `${definition.title} needs you to sign in again.`,
@@ -167,6 +186,10 @@ async function refresh(
         scope: oauth.clientCredentialsScope ?? oauth.scopes.join(' '),
       }
   if (app.clientSecret) body.client_secret = app.clientSecret
+  if (!useRefresh && oauth.tokenUrl.includes('{tenant}') && !installation.externalTenantId) {
+    // `common` is no tenant for an app-only token: say what is missing rather than ask the vendor.
+    throw new IntegrationError('credential_missing', 'The installation is not bound to a tenant')
+  }
   const tokenUrl = fillTenant(oauth.tokenUrl, installation.externalTenantId)
   try {
     const grant = await requestToken(env.fetch ?? fetch, tokenUrl, definition.hosts, body, now())

@@ -22,6 +22,7 @@ import {
   startIntegrationConnectionRequestSchema,
   updateIntegrationInstallationRequestSchema,
 } from '@rocketflare/kit-contracts/integrations'
+import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
 import { unitsOf } from '@rocketflare/kit-core/http/middleware/units'
 import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
 import { createRouter } from '@rocketflare/kit-core/http/router'
@@ -41,10 +42,18 @@ import type { IntegrationUnit } from '@rocketflare/kit-integrations/registry'
 
 export const integrationsRouter = createRouter()
 
-/** The services' scope: this request's database, config, units and caller. */
+/** The services' scope: this request's database, config, units, caller and jobs producer. */
 function scopeOf(c: Parameters<typeof withAuthAndDb>[0]): IntegrationsScope {
   const { db, cfg, auth, defer, logger } = withAuthAndDb(c)
-  return { db, cfg, auth, defer, logger, units: unitsOf(c) as readonly IntegrationUnit[] }
+  return {
+    db,
+    cfg,
+    auth,
+    defer,
+    logger,
+    jobs: platformOf(c).jobs,
+    units: unitsOf(c) as readonly IntegrationUnit[],
+  }
 }
 
 integrationsRouter.get('/', async c => c.json(await integrationOverviewAs(scopeOf(c))))

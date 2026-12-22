@@ -23,6 +23,7 @@ import type {
   IntegrationConnection,
   IntegrationOAuthFlow,
 } from '@rocketflare/kit-contracts/integrations'
+import type { JobInput } from '@rocketflare/kit-contracts/registry/jobs'
 import {
   BadRequestError,
   ConflictError,
@@ -34,6 +35,8 @@ import {
   signState,
   verifyState,
 } from '@rocketflare/kit-core/identity/providers/internal/signed-state'
+import { jobsActingAs } from '@rocketflare/kit-core/jobs/internal/job-actor'
+import { enqueueJob } from '@rocketflare/kit-core/jobs/internal/producer'
 import { actorOfAuth } from '@rocketflare/kit-core/permissions/internal/actor'
 import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
@@ -366,9 +369,15 @@ async function finishConnect(
       acting: { actor: actorOfAuth(auth), userId: auth.user.id, actingAs: 'person' },
     })
     const logger = scope.logger ?? { warn: () => undefined }
+    // The producer stamps the person who connected, as the hook's client acts as them.
+    const jobs = scope.jobs ? jobsActingAs(scope.jobs, actorOfAuth(auth)) : null
+    const enqueue = async (input: JobInput): Promise<void> => {
+      const payload = { ...(input.payload as object), tenantId }
+      await enqueueJob(jobs, { ...input, payload } as JobInput)
+    }
     scope.defer(async () => {
       try {
-        await hook({ tenantId, client, logger }, connection)
+        await hook({ tenantId, client, logger, enqueue }, connection)
       } catch (error) {
         // Never the error itself: a vendor's message may carry a URL or a token.
         logger.warn(

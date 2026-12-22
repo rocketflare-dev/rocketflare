@@ -24,6 +24,7 @@ import type {
   IntegrationOwnership,
 } from '@rocketflare/kit-contracts/integrations'
 import { INTEGRATION_ID_PATTERN } from '@rocketflare/kit-contracts/integrations'
+import type { JobInput } from '@rocketflare/kit-contracts/registry/jobs'
 import type { z } from 'zod'
 
 /** Where an API key goes on a request. */
@@ -153,6 +154,14 @@ export interface IntegrationConnectedContext {
   readonly client: IntegrationClient
   /** Where a failure of the hook is noted (never a secret). */
   readonly logger: { warn(fields: Record<string, unknown>, message: string): void }
+  /**
+   * Enqueue a job of the app's own (the first sync). Bound to `tenantId`: the payload's
+   * `tenantId` is set to it whatever the input says, so a job never runs for another organisation.
+   * It carries the stamp of the person who connected (the job runs as them, while they still have
+   * access). Payloads are ids, never content: the job reads the connection by its id and calls
+   * `ctx.integrations.client(...)` itself. Without a jobs queue it throws, and the failure is logged.
+   */
+  enqueue(input: JobInput): Promise<void>
 }
 
 /** What a provider's `revoke` is handed. The tokens are the credential about to be deleted. */
