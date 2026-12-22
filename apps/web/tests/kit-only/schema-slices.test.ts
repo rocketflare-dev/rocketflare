@@ -91,6 +91,7 @@ const ADDED_SINCE = new Set([
   'DEPARTURE_KINDS const',
   'DepartureKind type',
   'emailOutbox const',
+  'integrationActAsConsents const',
   'integrationConnections const',
   'integrationCredentials const',
   'integrationInstallations const',
@@ -115,6 +116,7 @@ const KIT_ADDED_SINCE = new Set(['agentRuns const', 'documents const', 'files co
 /** Tables the barrel gained after the split, by their export name: kit-core's outbox and departures. */
 const TABLES_ADDED_SINCE = new Set([
   'emailOutbox',
+  'integrationActAsConsents',
   'integrationConnections',
   'integrationCredentials',
   'integrationInstallations',

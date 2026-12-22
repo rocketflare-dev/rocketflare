@@ -2,6 +2,7 @@
 breaking: false
 migrations:
   - "integration_installations, integration_connections, integration_credentials, integration_refresh_claims: an organisation's installation of an integration, the connections under it, their sealed credentials and the single-flight refresh claims (0055_kit-integrations)"
+  - "integration_act_as_consents: a person's recorded consent that a trigger may act as them (0056_kit-integrations-act-as)"
 areas: [api, database, config, plugins, roles, security]
 touches_surfaces: []
 requires_surfaces: []
@@ -47,11 +48,16 @@ The kit gains `kit:integrations`: one installation, connection and sealed-creden
 - New subjects `Integration` and `IntegrationConnection` in the role matrix: owner and admin manage both, a member reads `Integration` and manages their own user connections, support reads. `withCells` and `withAppRoles` change them like any other cell.
 - `sealSecret` and `openSecret` now write `v1.<key id>.<value>` and bind to an optional `aad`. A value written before still opens (version 0, no AAD), under the current or the previous key.
 - New optional secret `OAUTH_ENCRYPTION_KEY_PREVIOUS`, set only while rotating `OAUTH_ENCRYPTION_KEY`.
+- The client (`@rocketflare/kit-integrations/client/client`): `fetch` pinned to the integration's `hosts` with the credential attached, a redirect to another host never carrying it, single-flight token refresh by claim row, one refresh and retry on a 401, `Retry-After` honoured within a cap, timeouts and response-size caps, `credentials()` and `sdk(factory)` for vendor SDKs. No secret appears in an error, a log line or a response.
+- The connect flows (`connect`): API key, OAuth authorization code with PKCE S256 (signed, short-lived state bound to organisation, person and installation), client credentials, and admin consent through the provider's `completeConsent` hook; a reconnect replaces a connection's credentials in place.
+- Whose credential acts (`client/acting`): a requester's own connection, the organisation's as the fallback only for `both`, the organisation's alone with no requester, and `actAs` only with the person's own consent (`integration_act_as_consents`, audited as `integration.act_as_set`).
+- An integration's tools reach chat, agent runs and MCP through the `kit:integrations` unit's `tools` builder: namespaced `<id>_<tool>`, egress accepted, writes gated for approval. The existing `tool.called` audit row (and the run's `tool.end` event) gains `integration`, `connectionId`, `connectionOwner` and `actingAs`; chat and MCP write the same row with `runId` null. Outbound call spans carry `rocketflare.integration.{id,connection_id,connection_owner,acting_as}` beside the tenant, user and run.
+- `signState` and `verifyState` now live in kit-core (kit-internal) and kit-sdk re-exports them unchanged; the URL guard (`isPublicHostname`) moved to kit-integrations and kit-mcp imports it.
 - New `integrations` slot on a plugin or domain unit, and `INTEGRATIONS_REFRESH_CLAIM_SECONDS` (default 30).
 
 ## How to apply
 
-- Run `pnpm db:generate` if the app has its own tables, then `pnpm db:migrate`: the release adds migration `apps/web/migrations/0055_kit-integrations.sql` (four tables, each with row-level security).
+- Run `pnpm db:generate` if the app has its own tables, then `pnpm db:migrate`: the release adds migrations `apps/web/migrations/0055_kit-integrations.sql` (four tables) and `0056_kit-integrations-act-as.sql` (one), each with row-level security.
 - To rotate `OAUTH_ENCRYPTION_KEY`, put the old value in `OAUTH_ENCRYPTION_KEY_PREVIOUS` (a secret, never in a toml), set the new one, deploy, and drop the previous one after the nightly `rotateIntegrationSecrets` run reports nothing failed. Add the name to `apps/web/.dev.vars.example` if the app keeps its own copy.
 - Add the new subjects to any app-owned role matrix that lists every subject by hand (`Integration`, `IntegrationConnection`); an app that uses `kitRoles`, `withCells` or `withAppRoles` needs nothing.
 - A plugin that sealed its own values with `sealSecret` needs nothing: its old values open and are written in the new form on their next save. A downgrade after the first new write cannot read `v1.` values.
@@ -60,6 +66,7 @@ The kit gains `kit:integrations`: one installation, connection and sealed-creden
 
 - `apps/web/src/kit.ts` → the integrations unit is added to the kit's unit list before MCP → keep both when merging.
 - `apps/web/src/config.ts` → `integrationsConfig` is added to the slices → keep the app's own slices beside it.
+- `apps/web/migrations/meta/_journal.json` → a second entry, `0056_kit-integrations-act-as` → keep both and the app's own entries after them.
 - `apps/web/src/db/schema/index.ts` → one more `export * from '@rocketflare/kit-integrations/schema'` line → keep it.
 
 ## Verify

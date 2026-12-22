@@ -8,11 +8,11 @@ Integrations (`kit:integrations`).
 
 **Constants:** [`noAuth`](#noauth)
 
-**Classes:** [`IntegrationDefinitionError`](#integrationdefinitionerror)
+**Classes:** [`IntegrationDefinitionError`](#integrationdefinitionerror) · [`IntegrationError`](#integrationerror) · [`NotConnectedError`](#notconnectederror)
 
-**Interfaces:** [`ApiKeyAuth`](#apikeyauth-1) · [`IntegrationClient`](#integrationclient) · [`IntegrationDefinition`](#integrationdefinition) · [`NoAuth`](#noauth-1) · [`OAuth2Auth`](#oauth2auth-1)
+**Interfaces:** [`ApiKeyAuth`](#apikeyauth-1) · [`IntegrationClient`](#integrationclient) · [`IntegrationConsent`](#integrationconsent) · [`IntegrationDefinition`](#integrationdefinition) · [`IntegrationIdentity`](#integrationidentity) · [`IntegrationSdkHooks`](#integrationsdkhooks) · [`NoAuth`](#noauth-1) · [`OAuth2Auth`](#oauth2auth-1)
 
-**Types:** [`ApiKeyPlacement`](#apikeyplacement) · [`IntegrationAuth`](#integrationauth) · [`IntegrationHealth`](#integrationhealth)
+**Types:** [`ApiKeyPlacement`](#apikeyplacement) · [`IntegrationAuth`](#integrationauth) · [`IntegrationErrorCode`](#integrationerrorcode) · [`IntegrationHealth`](#integrationhealth)
 
 ## apiKeyAuth
 
@@ -72,7 +72,7 @@ type IntegrationAuth = ApiKeyAuth | OAuth2Auth | NoAuth
 
 interface. Declared in `packages/kit-integrations/src/define.ts`.
 
-What an integration's code is handed to call the vendor, implemented by the client (`kit-integrations`' client, next ticket).
+What an integration's code is handed to call the vendor, implemented by the client (`client.ts`).
 
 ```ts
 interface IntegrationClient
@@ -80,7 +80,23 @@ interface IntegrationClient
 
 - `fetch(input: string | URL, init?: RequestInit): Promise<Response>` — `fetch`, with the credential attached and the host pinned.
 - `credentials(): Promise<Readonly<Record<string, string>>>` — The raw credential fields (a fresh access token, an API key).
+- `sdk<T>(factory: (hooks: IntegrationSdkHooks) => T): T` — A vendor SDK built on this client's `fetch` (preferred) or its token provider.
 - `readonly connection: { readonly id: string readonly ownerType: 'org' | 'user' readonly ownerUserId: string | null }` — The connection this client acts for.
+- `readonly actingAs: string` — Whom the call runs as.
+
+## IntegrationConsent
+
+interface. Declared in `packages/kit-integrations/src/define.ts`.
+
+What a provider's `completeConsent` hands back once it has proved the admin's consent.
+
+```ts
+interface IntegrationConsent
+```
+
+- `readonly externalTenantId: string` — The vendor's id for the organisation's account (an Entra tenant id).
+- `readonly label?: string`
+- `readonly externalAccountId?: string`
 
 ## IntegrationDefinition
 
@@ -102,6 +118,8 @@ interface IntegrationDefinition<Settings extends z.ZodType = z.ZodType>
 - `readonly ownership: IntegrationOwnership` — Who may own a connection.
 - `readonly many?: boolean` — Several connections per owner (two workspaces), or one.
 - `readonly settings?: Settings` — Validates an installation's `settings` on write.
+- `readonly identify?: (client: IntegrationClient) => Promise<IntegrationIdentity>` — Names the account a connection was just made for (its label, the vendor's id for it), called with the new connection's client.
+- `readonly completeConsent?: (input: { readonly params: Readonly<Record<string, string>> readonly exchange: (tenant: string) => Promise<{ readonly accessToken: string }> }) => Promise<IntegrationConsent>` — The vendor conversation after an `admin_consent` redirect, which the kit cannot know (m365's `admin_consent=True` plus an `id_token` that proves the tenant).
 - `readonly health?: (client: IntegrationClient) => Promise<IntegrationHealth>` — Runs when a connection is made, from Test, and at most hourly.
 - `readonly events?: Readonly<Record<string, z.ZodType>>` — Zod contracts of the events the integration emits (`<id>.<name>`).
 - `readonly tools?: ( ctx: AgentToolContext, client: IntegrationClient ) => readonly Tool[] | Promise<readonly Tool[]>` — Ordinary tools, built per request; their names get the integration id as a namespace.
@@ -118,6 +136,26 @@ class IntegrationDefinitionError extends Error
 
 - `constructor( readonly integrationId: string, readonly problems: readonly string[] )`
 
+## IntegrationError
+
+class. Declared in `packages/kit-integrations/src/client/errors.ts`.
+
+```ts
+class IntegrationError extends Error
+```
+
+- `constructor( readonly code: IntegrationErrorCode, message: string, readonly extra: { retryAfterSeconds?: number; status?: number } = {} )`
+
+## IntegrationErrorCode
+
+type. Declared in `packages/kit-integrations/src/client/errors.ts`.
+
+What the client throws.
+
+```ts
+type IntegrationErrorCode = | 'host_not_allowed' | 'redirect_refused' | 'timeout' | 'response_too_large' | 'rate_limited' | 'needs_reconnect' | 'not_connected' | 'credential_missing' | 'token_refused' | 'token_unavailable' | 'request_failed'
+```
+
 ## IntegrationHealth
 
 type. Declared in `packages/kit-integrations/src/define.ts`.
@@ -127,6 +165,32 @@ What a provider's `health` answers.
 ```ts
 type IntegrationHealth = | { readonly ok: true } | { readonly ok: false readonly code: string readonly message: string readonly needsReconnect?: boolean }
 ```
+
+## IntegrationIdentity
+
+interface. Declared in `packages/kit-integrations/src/define.ts`.
+
+What a vendor tells the kit about the account a connection was made for.
+
+```ts
+interface IntegrationIdentity
+```
+
+- `readonly label?: string`
+- `readonly externalAccountId?: string`
+
+## IntegrationSdkHooks
+
+interface. Declared in `packages/kit-integrations/src/define.ts`.
+
+What `client.sdk(factory)` hands a vendor SDK's constructor.
+
+```ts
+interface IntegrationSdkHooks
+```
+
+- `readonly fetch: typeof fetch` — `client.fetch`, as a `fetch`.
+- `accessToken(): Promise<string>` — A fresh access token, refreshed under the claim row.
 
 ## noAuth
 
@@ -147,6 +211,18 @@ interface NoAuth
 ```
 
 - `readonly kind: 'none'`
+
+## NotConnectedError
+
+class. Declared in `packages/kit-integrations/src/client/errors.ts`.
+
+No connection may act for this call (see `acting.ts`).
+
+```ts
+class NotConnectedError extends IntegrationError
+```
+
+- `constructor(readonly hint: string)`
 
 ## oauth2Auth
 
@@ -175,4 +251,5 @@ interface OAuth2Auth
 - `readonly pkce: true` — Always on.
 - `readonly flows: readonly IntegrationOAuthFlow[]`
 - `readonly adminConsentUrl?: string` — Where an admin grants the app to their whole vendor tenant (`admin_consent`).
+- `readonly clientCredentialsScope?: string` — The `scope` a `client_credentials` token is requested with, when it differs from `scopes` (Microsoft: `https://graph.microsoft.com/.default`).
 - `readonly operatorApp?: { readonly clientIdKey: string; readonly clientSecretKey: string }` — The names of the operator's secrets holding the app's client id and secret (config keys, in the integration's `shared` contract).

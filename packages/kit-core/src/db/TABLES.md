@@ -80,6 +80,7 @@ means `tenantIsolation()`; "revoked" means `RLS_REVOKED_TABLES`; "excluded" mean
 | `integration_installations` | `packages/kit-integrations/src/tables/integrations.ts` | `tenant_id` | ✓ | an organisation's installation of one integration, unique per `(tenant_id, integration_id)`: `enabled`, `appMode` (`operator` or `own_app`), the own app's `ownAppClientId` and sealed `ownAppSecretEnc`, `externalTenantId` (unique per integration when set), `policy` and `settings` (jsonb) |
 | `integration_connections` | `packages/kit-integrations/src/tables/integrations.ts` | `tenant_id` | ✓ | one connected account: `installationId` cascade, `ownerType` (`org` or `user`, the user one holding a `tenant_users` foreign key that cascades), `slot`, `state`, `scopes text[]`, `lastProblem`. Never a secret |
 | `integration_credentials` | `packages/kit-integrations/src/tables/integrations.ts` | `tenant_id` | ✓ | one sealed value of a connection (`name`, `valueEnc`, `kid`, `expiresAt`), bound to its row id as AAD; unique per `(connection_id, name)` |
+| `integration_act_as_consents` | `packages/kit-integrations/src/tables/integrations.ts` | `tenant_id` | ✓ | a person's consent that a trigger may act as them (`userId`, `integrationId`, `triggerKey`, or `*`); the `tenant_users` foreign key cascades, so leaving deletes it |
 | `integration_refresh_claims` | `packages/kit-integrations/src/tables/integrations.ts` | `tenant_id` | ✓ | one row per connection being refreshed (`claimedBy`, `expiresAt`): the single-flight claim, taken over once it lapses |
 
 ### kit-mcp

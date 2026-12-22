@@ -393,6 +393,13 @@
       "when": 1797925451491,
       "tag": "0055_kit-integrations",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1797927865192,
+      "tag": "0056_kit-integrations-act-as",
+      "breakpoints": true
     }
   ]
 }

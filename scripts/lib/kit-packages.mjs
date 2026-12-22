@@ -1228,6 +1228,13 @@ const INTEGRATIONS_ENTRIES = Object.freeze([
   // The installation and connection services the app's routes call.
   'installations',
   'connections',
+  // The connect flows and the consent to act as a person the routes call, and what the app's own
+  // jobs use to call a vendor: the client, whose errors and URL guard (also the MCP server's) it shares.
+  'connect',
+  'client/acting',
+  'client/client',
+  'client/errors',
+  'client/url-guard',
 ])
 
 /** kit-mcp's public modules. */
@@ -1607,6 +1614,8 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'identity/sign-in/internal/login-redirects',
     'identity/providers/internal/oauth-encryption',
     'identity/providers/internal/keyring',
+    // Signed state, which kit-sdk re-exports and kit-integrations' connect flows sign with.
+    'identity/providers/internal/signed-state',
     'identity/sign-in/internal/plugin-login-methods',
     // The session resolver the database conformance suite reads through the driver.
     'identity/sessions/internal/sessions',
@@ -1748,6 +1757,9 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'knowledge/facts/internal/review',
   ]),
   'kit-agents': Object.freeze([
+    // What a tool says about the call it runs (an integration's connection and whom it acted as):
+    // kit-integrations' tools say it, the run's audit row and timeline read it.
+    'governance/internal/tool-notes',
     // The runtime the Workflow class, the SDK, the replay tool and the test and eval kits drive.
     'internal/database',
     'runtime/internal/decisions',

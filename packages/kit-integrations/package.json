@@ -6,7 +6,12 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
+    "./client/acting": "./src/client/acting.ts",
+    "./client/client": "./src/client/client.ts",
+    "./client/errors": "./src/client/errors.ts",
+    "./client/url-guard": "./src/client/url-guard.ts",
     "./config": "./src/config.ts",
+    "./connect": "./src/connect.ts",
     "./connections": "./src/connections.ts",
     "./define": "./src/define.ts",
     "./installations": "./src/installations.ts",

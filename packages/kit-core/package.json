@@ -87,6 +87,7 @@
     "./identity/providers": "./src/identity/providers/index.ts",
     "./identity/providers/internal/keyring": "./src/identity/providers/internal/keyring.ts",
     "./identity/providers/internal/oauth-encryption": "./src/identity/providers/internal/oauth-encryption.ts",
+    "./identity/providers/internal/signed-state": "./src/identity/providers/internal/signed-state.ts",
     "./identity/providers/oauth-providers": "./src/identity/providers/oauth-providers.ts",
     "./identity/sessions/cookies": "./src/identity/sessions/cookies.ts",
     "./identity/sessions/internal/sessions": "./src/identity/sessions/internal/sessions.ts",

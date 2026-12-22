@@ -272,6 +272,7 @@
     "kit-ai/./knowledge/tools#buildAgentTools": { "kind": "function", "tier": "public", "hash": "9a078e07bb41", "refs": ["AgentToolContext","Tool"] },
     "kit-ai/./knowledge/tools#knowledgeRegistered": { "kind": "function", "tier": "public", "hash": "8d9dfc412c60", "refs": [] },
     "kit-ai/./knowledge/tools#openUnits": { "kind": "function", "tier": "public", "hash": "0f760ee90c09", "refs": ["AgentToolContext","ToolSourceUnit"] },
+    "kit-ai/./knowledge/tools#ownTool": { "kind": "function", "tier": "public", "hash": "65cdf4e0bca0", "refs": ["Tool"] },
     "kit-ai/./knowledge/tools#pluginKnowledgeSources": { "kind": "function", "tier": "public", "hash": "c62cdcc82dbc", "refs": ["AccessScope","ToolSourceUnit"] },
     "kit-ai/./knowledge/tools#pluginTools": { "kind": "function", "tier": "public", "hash": "c5e879847dca", "refs": ["AgentToolContext","Tool","ToolSourceUnit"] },
     "kit-ai/./knowledge/tools#summariseToolResult": { "kind": "function", "tier": "public", "hash": "56f04e56be44", "refs": [] },

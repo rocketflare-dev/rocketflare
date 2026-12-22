@@ -184,3 +184,37 @@ export const integrationRefreshClaims = pgTable(
     tenantIsolation('integration_refresh_claims'),
   ]
 )
+
+/**
+ * A person's recorded consent that a trigger may act as them (`actAs`): the run engine, an event
+ * or a schedule borrows nobody's connection silently. One row per `(person, integration, trigger)`;
+ * the person creates it for themselves, whatever their role, and withdrawing it deletes the row.
+ * Losing the membership deletes the person's consents, in the database (composite foreign key).
+ * The audit row `integration.act_as_set` is the durable record of granting and withdrawing.
+ */
+export const integrationActAsConsents = pgTable(
+  'integration_act_as_consents',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantRef(tenants),
+    userId: uuid('user_id').notNull(),
+    integrationId: text('integration_id').notNull(),
+    /** What the person consented to: a trigger's key (`agent:daily-digest`), or `*` for any. */
+    triggerKey: text('trigger_key').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  table => [
+    foreignKey({
+      columns: [table.tenantId, table.userId],
+      foreignColumns: [tenantUsers.tenantId, tenantUsers.userId],
+      name: 'integration_act_as_consents_membership_fk',
+    }).onDelete('cascade'),
+    uniqueIndex('integration_act_as_consents_unique_idx').on(
+      table.tenantId,
+      table.userId,
+      table.integrationId,
+      table.triggerKey
+    ),
+    tenantIsolation('integration_act_as_consents'),
+  ]
+)

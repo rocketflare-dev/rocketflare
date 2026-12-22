@@ -5,7 +5,7 @@ installation of it, the connections under that (the organisation's own or a pers
 credentials, and the abilities that guard them. A provider is a `defineIntegration` in a unit's
 `integrations` slot, never a table, a route or crypto of its own.
 
-**Not here:** the connect flows, the HTTP client, health checks and the pages (later tickets of the
+**Not here:** health checks, notifications, webhooks, the MCP client and the pages (later tickets of the
 same capability). The keyring itself is kit-core's (`identity/providers/internal/keyring.ts`); this
 package seals its credentials through it.
 
@@ -19,8 +19,9 @@ Imports: `@rocketflare/kit-contracts`, `@rocketflare/kit-core`, `@rocketflare/ki
 | Folder | What lives there |
 |---|---|
 | (root) | flat: the standard files, the declaration and its registry, the services, the vault and its rotation (one capability) |
+| `client/` | what runs a call: the client, token refresh, OAuth mechanics, whose credential acts, the tools that carry it, the URL guard, the errors |
 | `internal/` | the database view |
-| `tables/` | `integrations.ts`, the four tenant tables |
+| `tables/` | `integrations.ts`, the five tenant tables |
 
 ## How it works
 
@@ -31,6 +32,16 @@ admin then makes a connection (`connections.ts`), whose credentials are stored b
 sealed with the row's id as additional data, and re-sealed by a nightly job (`rotation.ts`) when
 the key changes. Everything answers 404 unless `FEATURES_ENABLED` names `integrations`.
 
+**A call** (`client/client.ts`): `createIntegrationClient` gives `fetch`, `credentials()` and `sdk()` for one
+connection acting as one party. `fetch` is pinned to `hosts`, attaches the credential, drops it on a redirect
+to another host, refreshes once on a 401 (`client/tokens.ts`, single-flight by claim row), waits out a `429`
+within a cap, and is a span saying whom it ran as. **Who acts** is `client/acting.ts` (the requester's own
+connection, else the organisation's where the integration allows it, never a person's with no requester,
+`actAs` only with their recorded consent). **Connecting** is `connect.ts` (API key, authorization code with
+PKCE, client credentials, admin consent through the provider's `completeConsent`). **Tools**
+(`client/tools.ts`) are built by this package's unit for every declared integration and enrich the one
+`tool.called` audit row, in a run or not.
+
 ## Where a new thing goes
 
 - **A provider:** not here. A `defineIntegration` in the unit that owns the work, listed under `integrations`
@@ -38,6 +49,8 @@ the key changes. Everything answers 404 unless `FEATURES_ENABLED` names `integra
   `installations.ts`; it checks the flag, the id, loads the row by tenant, then asserts the ability on that
   row. Never a role name
 - **A secret at rest:** `credentials.ts`, bound to its row. Never a column of plain text
+- **A way to call a vendor or to refresh a token:** `client/`, never an integration's own `fetch`. A host is
+  allowed only by `hosts`; a message that carries a URL's query, a header or a vendor's body is a leak
 - **A table:** `tables/`, re-exported from `schema.ts`, with `tenantIsolation`
 - **A background job:** a cron on `unit.ts`, its body in its own module
 - **Who may do what:** the role matrix's `Integration` and `IntegrationConnection` cells, which an app
@@ -55,6 +68,15 @@ Each has a test. Never loosen one to make a change pass.
   state, never a credential, and a member sees an organisation connection's state only
 - **A value with no key id is version 0**: it opens without additional data and is re-sealed by the rotation.
   Never refuse one
+- **A call goes only to a declared host**, over https on the default port, and the credential goes no
+  further than that host: a redirect elsewhere carries none
+- **No secret in an error, a log line, a span, a response or a tool result**; a refresh token is never
+  handed out, even by `credentials()`
+- **OAuth state is signed, bound to organisation, person and installation, and short**; the callback asks
+  the ability again; the PKCE verifier travels sealed
+- **A person's token is never borrowed silently**: no requester means the organisation's connection;
+  `actAs` needs that person's own consent
+- **Who a call ran as is always recorded**: on its span and on the existing `tool.called` row, never a second row
 - **A hand-over of a refresh is a claim row**, never a `Map`: one caller wins, a dead holder is outlasted
 - **A person leaving ends their connections** in the same transaction (`onMembershipEnded`)
 - **The installation's policy narrows the matrix and never grants a power**

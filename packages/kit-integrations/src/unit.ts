@@ -5,11 +5,17 @@
  * transaction that ended it. An optional unit like knowledge: the line in `src/kit.ts`, and the
  * schema line in `db/schema/index.ts`, are all it takes to have it or not.
  *
+ * Its `tools` builder is the one place integrations reach the tool list: it builds the tools of
+ * every integration the other units declare, so a provider's tools are offered like any unit's.
+ *
  * The integrations themselves are declared by plugins and domains (`integrations: [...]`,
  * `./define.ts`); this unit declares none.
  */
+
+import type { ToolSourceUnit } from '@rocketflare/kit-ai/tool-loop/internal/context'
 import { iterateTenants } from '@rocketflare/kit-core/jobs/internal/tenant-tasks'
 import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
+import { integrationTools } from './client/tools'
 import { endConnectionsOf } from './lifecycle'
 import { rotateSecrets } from './rotation'
 
@@ -42,9 +48,11 @@ export const kitIntegrationsUnit = {
   id: KIT_UNIT_IDS.integrations,
   kind: 'kit',
   scheduledTasks: { '0 4 * * *': [rotateIntegrationSecrets] },
+  /** The tools every declared integration gives chat, agent runs and MCP (`./tools.ts`). */
+  tools: ctx => integrationTools(ctx),
   hooks: {
     async onMembershipEnded(tx, event) {
       await endConnectionsOf(tx, event)
     },
   },
-} as const satisfies CoreUnit
+} as const satisfies CoreUnit & Pick<ToolSourceUnit, 'tools'>

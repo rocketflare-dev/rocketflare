@@ -23,6 +23,17 @@
  * an app changes with `withCells` / `withAppRoles` (`@rocketflare/kit-core/permissions/roles`): the
  * kit's services check by instance and never a role name.
  */
+
+/**
+ * What the client throws, with no secret in any message: `host_not_allowed` (a URL off `hosts`),
+ * `needs_reconnect`, `rate_limited` (carrying `extra.retryAfterSeconds`), `timeout`,
+ * `response_too_large`. A tool handler may let them propagate; the run records the failure.
+ */
+export {
+  IntegrationError,
+  type IntegrationErrorCode,
+  NotConnectedError,
+} from '@rocketflare/kit-integrations/client/errors'
 export {
   type ApiKeyAuth,
   type ApiKeyPlacement,
@@ -30,9 +41,12 @@ export {
   defineIntegration,
   type IntegrationAuth,
   type IntegrationClient,
+  type IntegrationConsent,
   type IntegrationDefinition,
   IntegrationDefinitionError,
   type IntegrationHealth,
+  type IntegrationIdentity,
+  type IntegrationSdkHooks,
   type NoAuth,
   noAuth,
   type OAuth2Auth,

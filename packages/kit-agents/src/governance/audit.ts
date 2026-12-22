@@ -51,6 +51,7 @@ import {
   agentRuns,
   auditEvents,
 } from '../schema'
+import { leaveToolNotes, type ToolNotes, withToolAudit } from './internal/tool-notes'
 
 /** A tool's arguments kept in the record under `AGENT_AUDIT_FULL_ARGS`, as JSON characters. */
 const AUDIT_FULL_ARGS_CHARS = 8_000
@@ -194,9 +195,21 @@ export function auditedTools(tools: readonly Tool[], deps: ToolAuditDeps): Tool[
           throw new Error(UNRECORDED_TOOL_CALL)
         }
         const startedAt = Date.now()
+        // What the tool says about the call (an integration's connection and whom it acted as)
+        // joins this row, never a second one, and the run's `tool.end` event.
+        const notes: ToolNotes = {}
+        const scope = {
+          runId: deps.runId,
+          toolCallId: call?.toolCallId,
+          note(more: ToolNotes) {
+            Object.assign(notes, more)
+            if (call?.toolCallId) leaveToolNotes(call.toolCallId, more)
+          },
+        }
         try {
-          const text = await handler.call(tool, input, call)
+          const text = await withToolAudit(scope, () => handler.call(tool, input, call))
           await settleToolCall(deps, id, {
+            ...notes,
             outcome: 'ok',
             resultDigest: await auditDigest(text),
             durationMs: Date.now() - startedAt,
@@ -207,6 +220,7 @@ export function auditedTools(tools: readonly Tool[], deps: ToolAuditDeps): Tool[
           // calls the handler again, which is recorded as its own call.
           const asked = err instanceof InterruptRequested
           await settleToolCall(deps, id, {
+            ...notes,
             outcome: asked ? 'interrupted' : 'error',
             durationMs: Date.now() - startedAt,
           })
@@ -228,6 +242,67 @@ async function settleToolCall(deps: ToolAuditDeps, id: string, outcome: AuditEve
   } catch (err) {
     // The row already says the call ran; only its outcome is missing. Never fail the call for it.
     deps.logger.warn({ err, auditId: id }, 'audit: could not record a tool call outcome')
+  }
+}
+
+/**
+ * A tool call made where no run records it (chat, the MCP server, a job): the same `tool.called`
+ * row, `runId` null, written BEFORE the call so one whose record cannot be written does not run.
+ * Returns what settles it. `data` is the tool's own (`integration`, `connectionId`…).
+ */
+export async function recordToolCall(
+  db: AgentsDatabase,
+  input: {
+    tenantId: string
+    tool: Pick<Tool, 'name' | 'egress' | 'sideEffects'>
+    toolCallId: string | null
+    input: unknown
+    actorUserId: string | null
+    actor: Actor | null | undefined
+    domain: string | null
+    fullArgs: boolean
+    data: AuditEventData
+  }
+): Promise<{
+  settle(outcome: 'ok' | 'error', result?: unknown, durationMs?: number): Promise<void>
+}> {
+  const [row] = await db
+    .insert(auditEvents)
+    .values(
+      toRow({
+        tenantId: input.tenantId,
+        type: 'tool.called',
+        actorUserId: input.actorUserId,
+        actor: input.actor,
+        runId: null,
+        domain: input.domain,
+        data: {
+          tool: input.tool.name,
+          toolCallId: input.toolCallId,
+          ...(await recordedArgs(input.input, input.fullArgs)),
+          egress: input.tool.egress ?? null,
+          sideEffects: input.tool.sideEffects === true,
+          approval: null,
+          outcome: 'started',
+          ...input.data,
+        },
+      })
+    )
+    .returning({ id: auditEvents.id })
+  if (!row) throw new Error('no row returned')
+  return {
+    async settle(outcome, result, durationMs) {
+      await db
+        .update(auditEvents)
+        .set({
+          data: sql`${auditEvents.data} || ${JSON.stringify({
+            outcome,
+            ...(result === undefined ? {} : { resultDigest: await auditDigest(result) }),
+            ...(durationMs === undefined ? {} : { durationMs }),
+          })}::jsonb`,
+        })
+        .where(and(eq(auditEvents.id, row.id), eq(auditEvents.tenantId, input.tenantId)))
+    },
   }
 }
 

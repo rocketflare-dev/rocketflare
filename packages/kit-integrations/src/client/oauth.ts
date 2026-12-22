@@ -1,0 +1,154 @@
+/**
+ * The OAuth 2 mechanics, pure of the database: PKCE (S256), the authorize URL, and the token
+ * endpoint (authorization code, refresh token, client credentials). The flows that use them and
+ * store their results are `connect.ts` and `tokens.ts`.
+ *
+ * - The token endpoint is reached with the same pin as every call: https, no port, and a host in
+ *   the integration's `hosts`. A `{tenant}` placeholder in a URL is filled only with a vendor
+ *   tenant id of `[A-Za-z0-9._-]`, so a stored value cannot rewrite the path.
+ * - A refusal is an `OAuthGrantError` carrying the vendor's `error` code and nothing else: the
+ *   response body is never kept, so a token or a hint of one cannot reach a log or a response.
+ */
+import { IntegrationError, OAuthGrantError } from './errors'
+import { hostAllowed } from './url-guard'
+
+export const TOKEN_TIMEOUT_MS = 15_000
+const TOKEN_MAX_BYTES = 64 * 1024
+
+function base64Url(bytes: Uint8Array): string {
+  let binary = ''
+  for (const b of bytes) binary += String.fromCharCode(b)
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+/** A PKCE pair: a 256-bit verifier and its S256 challenge (RFC 7636). */
+export async function pkcePair(): Promise<{ verifier: string; challenge: string }> {
+  const verifier = base64Url(crypto.getRandomValues(new Uint8Array(32)))
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))
+  return { verifier, challenge: base64Url(new Uint8Array(digest)) }
+}
+
+/** Fill `{tenant}` in a vendor URL template; `common` until the installation is bound. */
+export function fillTenant(template: string, externalTenantId: string | null): string {
+  const tenant =
+    externalTenantId && /^[A-Za-z0-9._-]{1,128}$/.test(externalTenantId)
+      ? externalTenantId
+      : 'common'
+  return template.replaceAll('{tenant}', tenant)
+}
+
+/** The URL a person is sent to: code flow with PKCE S256, or an admin-consent grant. */
+export function authorizationUrl(input: {
+  readonly base: string
+  readonly clientId: string
+  readonly redirectUri: string
+  readonly state: string
+  /** Absent for an admin-consent URL, which has no code to protect. */
+  readonly challenge?: string
+  readonly scopes?: readonly string[]
+}): string {
+  const url = new URL(input.base)
+  url.searchParams.set('client_id', input.clientId)
+  url.searchParams.set('redirect_uri', input.redirectUri)
+  url.searchParams.set('state', input.state)
+  if (input.challenge) {
+    url.searchParams.set('response_type', 'code')
+    url.searchParams.set('code_challenge', input.challenge)
+    url.searchParams.set('code_challenge_method', 'S256')
+    if (input.scopes?.length) url.searchParams.set('scope', input.scopes.join(' '))
+  }
+  return url.toString()
+}
+
+/** What a token endpoint answered, as the kit stores it. */
+export interface TokenGrant {
+  readonly accessToken: string
+  readonly refreshToken: string | null
+  readonly expiresAt: Date | null
+  readonly scopes: readonly string[]
+}
+
+type FetchLike = (input: string | URL, init?: RequestInit) => Promise<Response>
+
+/** POST a grant to `tokenUrl` (pinned to `hosts`) and read the answer. */
+export async function requestToken(
+  fetchImpl: FetchLike,
+  tokenUrl: string,
+  hosts: readonly string[],
+  body: Record<string, string>,
+  now: Date = new Date()
+): Promise<TokenGrant> {
+  const url = new URL(tokenUrl)
+  if (!hostAllowed(url, hosts)) {
+    throw new IntegrationError('host_not_allowed', `The token endpoint host is not allowed`)
+  }
+  let response: Response
+  try {
+    response = await fetchImpl(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
+      body: new URLSearchParams(body).toString(),
+      redirect: 'error',
+      signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS),
+    })
+  } catch {
+    throw new IntegrationError('token_unavailable', 'The token endpoint could not be reached')
+  }
+  const text = await readCapped(response)
+  let json: Record<string, unknown> = {}
+  try {
+    const parsed: unknown = JSON.parse(text)
+    if (parsed && typeof parsed === 'object') json = parsed as Record<string, unknown>
+  } catch {
+    // not JSON: handled below by status
+  }
+  if (!response.ok) {
+    const error = typeof json.error === 'string' ? json.error.slice(0, 64) : 'token_error'
+    // A 5xx is the vendor failing, not our grant being refused.
+    if (response.status >= 500) {
+      throw new IntegrationError('token_unavailable', 'The token endpoint is unavailable', {
+        status: response.status,
+      })
+    }
+    throw new OAuthGrantError(error, response.status)
+  }
+  const accessToken = json.access_token
+  if (typeof accessToken !== 'string' || !accessToken) {
+    throw new IntegrationError('token_unavailable', 'The token endpoint sent no access token')
+  }
+  const expiresIn = Number(json.expires_in)
+  return {
+    accessToken,
+    refreshToken:
+      typeof json.refresh_token === 'string' && json.refresh_token ? json.refresh_token : null,
+    expiresAt:
+      Number.isFinite(expiresIn) && expiresIn > 0
+        ? new Date(now.getTime() + expiresIn * 1000)
+        : null,
+    scopes: typeof json.scope === 'string' ? json.scope.split(/[\s,]+/).filter(Boolean) : [],
+  }
+}
+
+async function readCapped(response: Response): Promise<string> {
+  const reader = response.body?.getReader()
+  if (!reader) return ''
+  const chunks: Uint8Array[] = []
+  let total = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    total += value.byteLength
+    if (total > TOKEN_MAX_BYTES) {
+      await reader.cancel()
+      throw new IntegrationError('response_too_large', 'The token endpoint answer was too large')
+    }
+    chunks.push(value)
+  }
+  const joined = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) {
+    joined.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return new TextDecoder().decode(joined)
+}
