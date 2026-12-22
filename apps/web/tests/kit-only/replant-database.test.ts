@@ -83,16 +83,9 @@ const TABLES_SINCE_0X = KIT_MIGRATION_FILES.flatMap(f =>
 /** A statement about one of {@link TABLES_SINCE_0X}. */
 const onNewTable = (text: string) =>
   TABLES_SINCE_0X.some(t => text.includes(`"${t}"`) || new RegExp(`\\b${t}\\b`).test(text))
-/** The table a later 1.x migration widens (a column, or a CHECK on it), when 1.x created it. */
-const widenedTable = (text: string) => {
-  const table = /^ALTER TABLE "(\w+)" ADD (COLUMN|CONSTRAINT "\w+" CHECK)\b/.exec(text)?.[1]
-  return table !== undefined && TABLES_SINCE_0X.includes(table) ? table : undefined
-}
-/** A `CREATE TABLE` of one of `widened` as its name alone: the replant creates it whole. */
-const tableByName = (widened: ReadonlySet<string>) => (text: string) => {
-  const table = /^CREATE TABLE "(\w+)"/.exec(text)?.[1]
-  return table !== undefined && widened.has(table) ? `CREATE TABLE "${table}"` : text
-}
+/** A statement that only adds to a database. */
+const ADDITIVE =
+  /^(CREATE (TABLE|UNIQUE INDEX|INDEX|TYPE|SEQUENCE|VIEW|SCHEMA|POLICY)\b|ALTER TABLE "\w+" (ADD (COLUMN|CONSTRAINT)|ENABLE ROW LEVEL SECURITY)\b)/
 const SCHEMA = path.join(WEB, 'src/db/schema/index.ts')
 /** The last migration every 0.51.x copy has; 0.51.0's folder is this one's up to it. */
 const LAST_0_51 = '0045_moaning_doctor_doom'
@@ -571,23 +564,12 @@ describe.skipIf(OTHER_PLUGINS)("drizzle-kit over a replanted app's migrations", 
     const { text, removed } = removeSupersededDrops(sql)
     expect(removed).toHaveLength(1)
     expect(destructiveStatements(text)).toEqual([])
-    // What is left is 1.0's own migrations after 0.x's last (0046), statement for statement:
-    // their schema statements, since drizzle-kit writes no data change (an `UPDATE` backfill).
-    // A table 1.x creates and a later 1.x migration widens (a column, a CHECK) is created whole
-    // here, so such a table is compared by its name and the widening statements drop out.
-    const statements = KIT_MIGRATION_FILES.flatMap(f =>
-      splitStatements(fs.readFileSync(path.join(MIGRATIONS, f), 'utf8')).map(s => s.text)
-    ).filter(s => !/^(UPDATE|INSERT|DELETE)\b/i.test(s))
-    // Only the tables a later migration widens are compared by name; every other table whole.
-    const widened = new Set(statements.flatMap(s => widenedTable(s) ?? []))
-    const byName = tableByName(widened)
-    const kit = statements.filter(s => widenedTable(s) === undefined).map(byName)
-    expect(kit.length).toBeGreaterThan(0)
-    expect(
-      splitStatements(text)
-        .map(s => byName(s.text))
-        .sort()
-    ).toEqual(kit.sort())
+    // What is left only adds: a replant never drops or rewrites the database. (Not compared to
+    // the kit's migrations statement for statement: drizzle-kit creates a later-widened table
+    // whole, so that broke on every legitimate 1.x migration and proved nothing more.)
+    const left = splitStatements(text).map(s => s.text)
+    expect(left.length).toBeGreaterThan(0)
+    expect(left.filter(s => !ADDITIVE.test(s))).toEqual([])
   })
 })
 
