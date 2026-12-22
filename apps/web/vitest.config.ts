@@ -37,7 +37,7 @@ const TESTKIT_SRC = path.resolve(import.meta.dirname, '../../packages/kit-testki
 const alias = [
   { find: '@', replacement: path.resolve(import.meta.dirname, './src') },
   /**
-   * The test kit: `@testkit/integration` is the harness, `@testkit/unit` the context builders,
+   * The test kit: `@testkit/integration` is the harness, `@testkit/integrations` the integration helpers, `@testkit/unit` the context builders,
    * then the conformance suites, the fixtures and the setup files: its PUBLIC entries, and nothing
    * else (`@testkit/internal/…` resolves to nothing). It is registered HERE and in
    * `tsconfig.json`, and deliberately NOT in `vite.config.ts` — so a `src/` file importing it fails
@@ -46,7 +46,7 @@ const alias = [
    * names the test kit package's source (`@rocketflare/kit-testkit`).
    */
   {
-    find: /^@testkit\/(integration|unit|conformance\/[\w/-]+|fixtures\/[\w-]+|setup\/[\w-]+)$/,
+    find: /^@testkit\/(integration|integrations|unit|conformance\/[\w/-]+|fixtures\/[\w-]+|setup\/[\w-]+)$/,
     replacement: `${TESTKIT_SRC}/$1`,
   },
   // Worker-only module: DurableObject / WorkflowEntrypoint base classes. Tests run under Node

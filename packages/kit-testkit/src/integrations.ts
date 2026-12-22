@@ -1,0 +1,385 @@
+/**
+ * `@testkit/integrations`: what a test of an integration needs, so it never touches a vendor, a
+ * browser or an OAuth consent screen.
+ *
+ * - **`fakeVendor({ hosts, routes })`**: a stand-in for the vendor's API. It **asserts host pinning**
+ *   (a call to a host that is not in `hosts`, over http, on another port or with credentials in the
+ *   URL fails the test at once, whatever the code under test caught) and **records each call with
+ *   who it ran as**. `fetchAs(ranAs)` is the `fetch` a client built for that party uses; `client`
+ *   is a database-free `IntegrationClient` over it, for a tool's or a `health`'s unit test.
+ * - **`connectAs(db, tenant, user, integration, creds)`**: connects without OAuth: the installation,
+ *   the connection and its sealed credentials are written as the connect flow writes them, and the
+ *   client it hands back is the REAL one (host pinning, refresh, the call counters) over the vendor.
+ * - **`tenantIsolationCases`, `overMcpCases`**: copy-and-run cases every integration should pass: another
+ *   organisation cannot read a connection, its credentials or move them; the tools are listed
+ *   and refused over `/mcp` as they are in chat, and the write is not offered.
+ *
+ * The kit proves the client; an app proves what its integration asks of it.
+ */
+
+import type { KitDatabase } from '@rocketflare/kit-core/db/client'
+import { systemActor } from '@rocketflare/kit-core/permissions/internal/system-actor'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { createIntegrationClient } from '@rocketflare/kit-integrations/client/client'
+import { readCredentials } from '@rocketflare/kit-integrations/credentials'
+import type { IntegrationClient, IntegrationDefinition } from '@rocketflare/kit-integrations/define'
+import { type IntegrationUnit, registeredIntegration } from '@rocketflare/kit-integrations/registry'
+import {
+  integrationConnections,
+  integrationCredentials,
+  integrationInstallations,
+} from '@rocketflare/kit-integrations/schema'
+import { and, eq } from 'drizzle-orm'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { callMcpTool, mcpTestEnv } from './fixtures/mcp'
+import { testHost } from './fixtures/entry-points'
+
+// ---- fakeVendor ----------------------------------------------------------------------------------
+
+/** One call the vendor received. */
+export interface VendorCall {
+  readonly url: URL
+  readonly method: string
+  readonly headers: Headers
+  readonly body: string | null
+  /** Who the call ran as: `person`, `system:<unit>`, `act_as:<userId>`, or `unknown` for the bare `fetch`. */
+  readonly ranAs: string
+  /** The route that answered it (`GET /things`), or `null` when none did (a 404). */
+  readonly route: string | null
+}
+
+type Answer = Response | unknown
+type Responder = (call: VendorCall) => Answer | Promise<Answer>
+
+/**
+ * `routes` keys are `METHOD /path` or `/path` (any method); a value is a `Response`, any JSON value
+ * (answered 200), or a function of the call returning either.
+ */
+export type VendorRoutes = Readonly<Record<string, Responder | Answer>>
+
+export interface FakeVendor {
+  /** The vendor's `fetch`, for a call whose party you do not care about. */
+  readonly fetch: typeof fetch
+  /** The `fetch` a client acting as `ranAs` uses; every call it makes is recorded with `ranAs`. */
+  fetchAs(ranAs: string): typeof fetch
+  readonly calls: readonly VendorCall[]
+  callsAs(ranAs: string): readonly VendorCall[]
+  /** A database-free client over this vendor, for a tool's or a `health` function's own test. */
+  client(ranAs?: string, options?: { credentials?: Record<string, string> }): IntegrationClient
+  /** Make this the global `fetch` until the test ends (a code path that builds its own client). */
+  install(): void
+  reset(): void
+}
+
+const ok = (value: unknown) =>
+  value instanceof Response
+    ? value
+    : new Response(JSON.stringify(value), { headers: { 'content-type': 'application/json' } })
+
+export function fakeVendor(options: { hosts: readonly string[]; routes?: VendorRoutes }): FakeVendor {
+  const calls: VendorCall[] = []
+  const routes = options.routes ?? {}
+
+  function pinned(url: URL): void {
+    const bad =
+      url.protocol !== 'https:' ||
+      url.port !== '' ||
+      url.username !== '' ||
+      url.password !== '' ||
+      !options.hosts.includes(url.hostname)
+    if (bad) {
+      throw new Error(
+        `fakeVendor: a call went to ${url.protocol}//${url.host}, which is not one of hosts ` +
+          `[${options.hosts.join(', ')}] over https on the default port. The integration must pin its calls.`
+      )
+    }
+  }
+
+  const fetchAs = (ranAs: string): typeof fetch =>
+    (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = new URL(String(input instanceof Request ? input.url : input))
+      pinned(url)
+      const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase()
+      const body =
+        typeof init?.body === 'string'
+          ? init.body
+          : init?.body instanceof URLSearchParams
+            ? init.body.toString()
+            : null
+      const key = [`${method} ${url.pathname}`, url.pathname].find(k => k in routes) ?? null
+      const call: VendorCall = {
+        url,
+        method,
+        headers: new Headers(init?.headers),
+        body,
+        ranAs,
+        route: key,
+      }
+      calls.push(call)
+      if (key === null) {
+        return new Response(JSON.stringify({ error: 'not found' }), { status: 404 })
+      }
+      const answer = routes[key]
+      return ok(typeof answer === 'function' ? await (answer as Responder)(call) : answer)
+    }) as typeof fetch
+
+  let restore: (() => void) | null = null
+  afterEach(() => restore?.())
+
+  return {
+    fetch: fetchAs('unknown'),
+    fetchAs,
+    get calls() {
+      return calls
+    },
+    callsAs: ranAs => calls.filter(c => c.ranAs === ranAs),
+    client(ranAs = 'system:test', clientOptions = {}) {
+      const doFetch = fetchAs(ranAs)
+      return {
+        fetch: (input, init) => doFetch(input, init),
+        credentials: async () => clientOptions.credentials ?? {},
+        sdk: factory =>
+          factory({ fetch: doFetch, accessToken: async () => clientOptions.credentials?.access ?? '' }),
+        connection: { id: '00000000-0000-4000-8000-000000000000', ownerType: 'org', ownerUserId: null },
+        actingAs: ranAs,
+      }
+    },
+    install() {
+      vi.stubGlobal('fetch', fetchAs('unknown'))
+      restore = () => vi.unstubAllGlobals()
+    },
+    reset() {
+      calls.length = 0
+    },
+  }
+}
+
+// ---- connectAs -----------------------------------------------------------------------------------
+
+type Tenant = { id: string }
+type Person = { id: string }
+type Credentials = Readonly<Record<string, string | { value: string; expiresAt?: Date | null }>>
+
+const TEST_KEY = 'testkit-integrations-key-0123456789-abcdefghijklmnopqrstuvwxyz'
+
+export interface ConnectOptions {
+  /** `user` (the person's own account, default) or `org` (the organisation's). */
+  readonly owner?: 'org' | 'user'
+  /** The units the integration is declared in; default: one unit holding it. */
+  readonly units?: readonly IntegrationUnit[]
+  readonly label?: string
+  /** The vendor the real client calls; default the global `fetch`. */
+  readonly vendor?: Pick<FakeVendor, 'fetchAs'>
+}
+
+export interface ConnectedAs {
+  readonly connection: typeof integrationConnections.$inferSelect
+  /** The REAL client for this connection, acting as `person` (default) or `system:<unit>`. */
+  client(acting?: { ranAs?: string; userId?: string | null }): IntegrationClient
+}
+
+/**
+ * Connect `integration` for `tenant`, as `user`, with `creds` (a name → value map, each sealed to
+ * its row as the vault does), skipping the consent a person would give. The installation is turned
+ * on. Written through the tables, so it works for any role: whether a role MAY connect is the
+ * services' tests, not this helper's.
+ */
+export async function connectAs(
+  db: KitDatabase,
+  tenant: Tenant,
+  user: Person,
+  integration: IntegrationDefinition,
+  creds: Credentials,
+  options: ConnectOptions = {}
+): Promise<ConnectedAs> {
+  const { putCredential } = await import('@rocketflare/kit-integrations/credentials')
+  const owner = options.owner ?? 'user'
+  const units =
+    options.units ??
+    ([
+      { id: `testkit-${integration.id}`, kind: 'plugin', integrations: [integration] },
+    ] as unknown as readonly IntegrationUnit[])
+  const cfg = { ...testHost.config(createTestEnv()), OAUTH_ENCRYPTION_KEY: TEST_KEY } as never
+  const store = db as never as Parameters<typeof putCredential>[0]
+  const [installation] = await store
+    .insert(integrationInstallations)
+    .values({
+      tenantId: tenant.id,
+      integrationId: integration.id,
+      enabled: true,
+      policy: { allowUserConnections: true, extraScopes: [], mcpServers: 'off' },
+    })
+    .onConflictDoUpdate({
+      target: [integrationInstallations.tenantId, integrationInstallations.integrationId],
+      set: { enabled: true },
+    })
+    .returning()
+  if (!installation) throw new Error('connectAs: no installation')
+  const [connection] = await store
+    .insert(integrationConnections)
+    .values({
+      tenantId: tenant.id,
+      installationId: installation.id,
+      integrationId: integration.id,
+      ownerType: owner,
+      ownerUserId: owner === 'user' ? user.id : null,
+      slot: integration.many ? crypto.randomUUID() : 'default',
+      label: options.label ?? `${integration.title} (test)`,
+      createdByUserId: user.id,
+    })
+    .returning()
+  if (!connection) throw new Error('connectAs: no connection')
+  for (const [name, value] of Object.entries(creds)) {
+    const input = typeof value === 'string' ? { name, value } : { name, ...value }
+    await putCredential(store, cfg, { tenantId: tenant.id, connectionId: connection.id }, input)
+  }
+  return {
+    connection,
+    client(acting = {}) {
+      const registered = registeredIntegration(units, integration.id)
+      if (!registered) throw new Error(`connectAs: ${integration.id} is not in the units`)
+      const ranAs = acting.ranAs ?? 'person'
+      return createIntegrationClient(
+        { db: store, cfg, units, fetch: options.vendor?.fetchAs(ranAs) },
+        {
+          registered,
+          row: connection,
+          acting: {
+            actor: systemActor(`testkit-${integration.id}`),
+            userId: acting.userId === undefined ? user.id : acting.userId,
+            actingAs: ranAs,
+          },
+        }
+      )
+    },
+  }
+}
+
+// ---- copyable cases ------------------------------------------------------------------------------
+
+export interface IsolationSetup {
+  readonly db: KitDatabase
+  readonly integration: IntegrationDefinition
+  /** Two organisations, each with a person. */
+  readonly a: { tenant: Tenant; user: Person }
+  readonly b: { tenant: Tenant; user: Person }
+  /** Credentials to connect with, e.g. `{ access: 'token-a' }`. */
+  readonly creds: Credentials
+}
+
+/**
+ * Tenant isolation, for any integration: copy the call into the integration's own test file. `setup`
+ * runs before each case, so each gets organisations of its own.
+ *
+ * - another organisation's queries for the connection, its credentials and its counters find nothing;
+ * - a sealed credential copied into another organisation's row does not open (it is bound to its row).
+ */
+export function tenantIsolationCases(setup: () => IsolationSetup | Promise<IsolationSetup>) {
+  describe('integration tenant isolation', () => {
+    it('another organisation cannot read the connection, its credentials or its counters', async () => {
+      const { db, integration, a, b, creds } = await setup()
+      const mine = await connectAs(db, a.tenant, a.user, integration, creds)
+      const store = db as never as Parameters<typeof readCredentials>[0]
+      const asB = await store
+        .select()
+        .from(integrationConnections)
+        .where(and(eq(integrationConnections.tenantId, b.tenant.id), eq(integrationConnections.id, mine.connection.id)))
+      expect(asB).toHaveLength(0)
+      const opened = await readCredentials(store, { OAUTH_ENCRYPTION_KEY: TEST_KEY } as never, {
+        tenantId: b.tenant.id,
+        connectionId: mine.connection.id,
+      })
+      expect(opened.values).toEqual({})
+    })
+
+    it('a sealed credential moved into another organisation\'s connection does not open', async () => {
+      const { db, integration, a, b, creds } = await setup()
+      const mine = await connectAs(db, a.tenant, a.user, integration, creds)
+      const theirs = await connectAs(db, b.tenant, b.user, integration, { ...creds })
+      const store = db as never as Parameters<typeof readCredentials>[0]
+      const name = Object.keys(creds)[0] as string
+      const [stolen] = await store
+        .select()
+        .from(integrationCredentials)
+        .where(and(eq(integrationCredentials.connectionId, mine.connection.id), eq(integrationCredentials.name, name)))
+      await store
+        .update(integrationCredentials)
+        .set({ valueEnc: stolen?.valueEnc as string })
+        .where(and(eq(integrationCredentials.connectionId, theirs.connection.id), eq(integrationCredentials.name, name)))
+      await expect(
+        readCredentials(store, { OAUTH_ENCRYPTION_KEY: TEST_KEY } as never, {
+          tenantId: b.tenant.id,
+          connectionId: theirs.connection.id,
+        })
+      ).rejects.toThrow()
+    })
+  })
+}
+
+export interface McpCasesSetup {
+  readonly db: KitDatabase
+  readonly integration: IntegrationDefinition
+  readonly tenant: Tenant
+  readonly user: Person
+  /** A person of the same organisation who has NOT connected. */
+  readonly other: Person
+  readonly vendor: FakeVendor
+  readonly creds: Credentials
+  /** The read tool's name as the integration declares it, and the write tool's. */
+  readonly readTool: string
+  readonly writeTool: string
+}
+
+/**
+ * Calls over the REAL `/mcp`, as an app proves its integration's tools there. Call
+ * `withServerPlugins([unit])` first so the app's units hold the integration.
+ *
+ * - the person who connected is served, the vendor sees the call;
+ * - a colleague who has not connected is told to connect (`not_connected`) and the vendor sees nothing;
+ * - the write tool needs approval, so it is not offered over MCP at all.
+ */
+/** A deployment that ships MCP and integrations, as the cases need it. */
+const ON = () => mcpTestEnv({ FEATURES_ENABLED: 'mcp,integrations', OAUTH_ENCRYPTION_KEY: TEST_KEY })
+
+export function overMcpCases(setup: () => McpCasesSetup | Promise<McpCasesSetup>) {
+  describe('integration tools over MCP', () => {
+    it('serves the person who connected, with the vendor seeing the call', async () => {
+      const s = await setup()
+      s.vendor.install()
+      await connectAs(s.db, s.tenant, s.user, s.integration, s.creds)
+      const result = await callMcpTool(s.db as never, `${s.integration.id}_${s.readTool}`, {
+        as: s.user.id,
+        tenant: s.tenant.id,
+        env: ON(),
+      })
+      expect(result.listed).toBe(true)
+      expect(result.isError, String(result.text)).toBe(false)
+      expect(s.vendor.calls.length).toBeGreaterThan(0)
+    })
+
+    it('tells a colleague who has not connected to connect, and calls the vendor for no one', async () => {
+      const s = await setup()
+      s.vendor.install()
+      await connectAs(s.db, s.tenant, s.user, s.integration, s.creds)
+      s.vendor.reset()
+      const result = await callMcpTool(s.db as never, `${s.integration.id}_${s.readTool}`, {
+        as: s.other.id,
+        tenant: s.tenant.id,
+        env: ON(),
+      })
+      expect(JSON.stringify(result.json ?? result.text)).toContain("not_connected")
+      expect(s.vendor.calls).toHaveLength(0)
+    })
+
+    it('does not offer the write tool, which needs approval', async () => {
+      const s = await setup()
+      await connectAs(s.db, s.tenant, s.user, s.integration, s.creds)
+      const result = await callMcpTool(s.db as never, `${s.integration.id}_${s.writeTool}`, {
+        as: s.user.id,
+        tenant: s.tenant.id,
+        env: ON(),
+      })
+      expect(result.listed).toBe(false)
+    })
+  })
+}

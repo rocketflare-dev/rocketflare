@@ -1524,6 +1524,8 @@ export const LAYOUT = Object.freeze({
     },
     single: {},
     added: {
+      'integrations.ts':
+        'new in 1.x: `@testkit/integrations`: a fake vendor that asserts host pinning and records who each call ran as, `connectAs`, and the copyable tenant-isolation and over-MCP cases',
       'fixtures/cli.ts':
         "a CLI command's in-process test context, public: a domain's or a plugin's CLI test uses it instead of copying kit-cli's own helpers",
       'fixtures/agent-runs.ts':

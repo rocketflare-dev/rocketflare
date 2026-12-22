@@ -14,6 +14,7 @@
     "./config": "./src/config.ts",
     "./connect": "./src/connect.ts",
     "./connections": "./src/connections.ts",
+    "./credentials": "./src/credentials.ts",
     "./define": "./src/define.ts",
     "./health": "./src/health.ts",
     "./installations": "./src/installations.ts",

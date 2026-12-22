@@ -1242,6 +1242,8 @@ const INTEGRATIONS_ENTRIES = Object.freeze([
   'health',
   'notices',
   'admin',
+  // The vault's seal and open, bound to the row: the test kit's `connectAs` and isolation cases use it.
+  'credentials',
 ])
 
 /** kit-mcp's public modules. */
@@ -1395,6 +1397,7 @@ const TOOLS_ENTRIES = Object.freeze([
 const TESTKIT_ENTRIES = Object.freeze([
   // The declared entries (`@testkit/integration`, `@testkit/unit`): what a plugin's tests import.
   'integration',
+  'integrations',
   'unit',
   // The database driver's suites, which the driver checks (`checks/driver/`) run.
   'conformance/database',
