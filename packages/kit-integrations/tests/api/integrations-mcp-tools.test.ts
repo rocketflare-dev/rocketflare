@@ -543,6 +543,38 @@ describe('R3 who acts, and the record of it', () => {
     expect(byName('acme_search').cards?.('{"ok":true}', { q: 'x' })).toEqual([])
   })
 
+  it('R3 a server nobody has connected yet is still offered in chat, as one tool that only shows the Connect card', async () => {
+    const w = await world(db)
+    await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'any' })
+    const fake = fakeMcpServer({ tools: TOOLS })
+    for (const trust of ['trusted', 'untrusted'] as const) {
+      const added = await addMcpServerAs(as(w, 'admin'), {
+        slug: trust === 'trusted' ? 'acme' : 'wiki',
+        title: trust === 'trusted' ? 'Acme' : 'Wiki',
+        url: MCP_URL,
+        auth: { kind: 'none' },
+        ownership: 'user',
+        trust,
+      })
+      const name = trust === 'trusted' ? 'acme_connect' : 'wiki_connect'
+      const { byName } = await build(w, 'member', fake)
+      const tool = byName(name)
+      // It sends nothing and needs no approval, so chat offers it at either trust level.
+      expect(offeredOn(tool, 'chat')).toBe(true)
+      expect(tool.egress).toBe(false)
+      expect(tool.requiresApproval).toBeFalsy()
+      const text = await call(tool, {})
+      expect(JSON.parse(text).error).toBe('not_connected')
+      expect(tool.cards?.(text, {})).toEqual([
+        {
+          name: 'kit:integrations.connect-integration',
+          value: { integrationId: 'mcp', mcpServerId: added.id },
+        },
+      ])
+    }
+    expect(fake.calls).toHaveLength(0)
+  })
+
   it('R3 a run’s call names the integration, the server, the connection, its owner and who it acted as, on the audit row and on every span', async () => {
     const w = await world(db)
     const { id, fake } = await addServer(w)

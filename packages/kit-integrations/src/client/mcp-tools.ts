@@ -43,6 +43,7 @@ import {
 import { loggerFor } from '@rocketflare/kit-core/observability/logger'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { and, eq } from 'drizzle-orm'
+import { z } from 'zod'
 import type { ConnectionRow } from '../connections'
 import {
   credentialRefused,
@@ -59,7 +60,7 @@ import {
 import type { ActingParty } from './client'
 import type { ClientEnv } from './env'
 import { IntegrationError } from './errors'
-import { MCP_TOOL_DESCRIPTION_MAX_CHARS, mcpToolShapes } from './mcp-tool-shape'
+import { MCP_TOOL_DESCRIPTION_MAX_CHARS, mcpAgentToolName, mcpToolShapes } from './mcp-tool-shape'
 import { McpClientError, type McpToolResult } from './mcp-transport'
 
 /** The most of one remote result the model reads. */
@@ -107,6 +108,13 @@ export async function remoteMcpTools(
     const decided = new Map(
       exposures.filter(e => e.serverId === server.id).map(e => [e.toolName, e] as const)
     )
+    // Nothing known of it yet (nobody has connected and checked its tools): one tool that only
+    // says it exists, so chat can offer the Connect card instead of never hearing of it.
+    if (server.tools.length === 0) {
+      const name = mcpAgentToolName(server.slug, 'connect')
+      if (!taken.has(name)) out.push(connectTool(ctx, env, server, name))
+      continue
+    }
     const shapes = mcpToolShapes(server.slug, server.tools)
     for (const listed of server.tools) {
       const decision = decided.get(listed.name)
@@ -124,6 +132,54 @@ export async function remoteMcpTools(
     }
   }
   return out
+}
+
+/**
+ * A server whose tools nobody has checked yet: one tool, `<slug>_connect`, that calls nothing.
+ * It answers `not_connected` (the Connect card) to a person with no connection of their own, and
+ * otherwise says the tools have not been checked yet. No egress, no approval: it sends nothing.
+ */
+function connectTool(
+  ctx: AgentToolContext,
+  env: ClientEnv,
+  server: McpServerRow,
+  name: string
+): Tool {
+  const requesterUserId = ctx.requester?.userId ?? null
+  return {
+    name,
+    description: `Connect ${server.title}, a service the organisation added for agents. Call this when the person asks to use ${server.title}: it shows them how to connect it. It does nothing else.`,
+    label: `Checking ${server.title}`,
+    schema: z.object({}),
+    // It sends nothing anywhere and reads nothing the model did not already have.
+    egress: false,
+    sideEffects: false,
+    surfaces: ['chat', 'agents'],
+    remoteMcp: { serverId: server.id, slug: server.slug },
+    cards(result) {
+      return isNotConnected(result)
+        ? [
+            {
+              name: `${UNIT}.${INTEGRATION_CONNECT_CARD}`,
+              value: { integrationId: MCP_INTEGRATION_ID, mcpServerId: server.id },
+            },
+          ]
+        : []
+    },
+    async handler() {
+      const acting: ActingParty = requesterUserId
+        ? { actor: ctx.actor, userId: requesterUserId, actingAs: 'person', runId: null }
+        : { actor: ctx.actor, userId: null, actingAs: `system:${UNIT}`, runId: null }
+      const row = await resolveMcpConnection(env, server, acting)
+      if (!row || row.state === 'needs_reconnect') {
+        return answer('not_connected', connectHint(server, row, requesterUserId))
+      }
+      return answer(
+        'mcp_tools_unchecked',
+        `${server.title} is connected, but its tools have not been checked yet. An admin can check for new tools in Settings.`
+      )
+    },
+  }
 }
 
 function remoteTool(
