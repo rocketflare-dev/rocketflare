@@ -189,6 +189,57 @@ export async function listConnectionsAs(
   }
 }
 
+/**
+ * May the caller make a connection of `owner` kind to `integrationId` now? The flag, the
+ * integration, the ability to `create` on the draft instance (a member only their own, by
+ * default), the integration's ownership and the installation's policy. Returns what it loaded.
+ * The connect flows ask it twice, when they start and again when the vendor calls back.
+ */
+export async function assertMayConnect(
+  scope: Pick<IntegrationsScope, 'db' | 'units' | 'auth'>,
+  integrationId: string,
+  owner: 'org' | 'user'
+) {
+  const { db, units, auth } = scope
+  admitIntegrations(auth)
+  const tenantId = tenantOf(auth)
+  const registered = registeredIntegration(units, integrationId)
+  if (!registered) throw new NotFoundError('Not found: integration')
+  const ownerUserId = owner === 'user' ? auth.user.id : null
+  const draft = tenantInstance(
+    'IntegrationConnection',
+    { tenantId, integrationId, ownerType: owner, ownerUserId },
+    tenantId
+  )
+  assertCanOn(auth.ability, 'create', draft)
+  const { ownership } = registered.definition
+  if (ownership !== 'both' && ownership !== owner) {
+    throw new ForbiddenError(
+      `${registered.definition.title} does not allow ${owner === 'user' ? 'personal' : 'organisation'} connections`,
+      'user_connections_off'
+    )
+  }
+  const [installation] = await db
+    .select()
+    .from(integrationInstallations)
+    .where(
+      and(
+        eq(integrationInstallations.tenantId, tenantId),
+        eq(integrationInstallations.integrationId, integrationId)
+      )
+    )
+  if (!installation?.enabled) {
+    throw new ConflictError(
+      'The integration is turned off for this organisation',
+      'integration_unavailable'
+    )
+  }
+  if (owner === 'user' && !installation.policy.allowUserConnections) {
+    throw new ForbiddenError('Personal connections are turned off', 'user_connections_off')
+  }
+  return { tenantId, installation, registered }
+}
+
 /** What a new connection is made from (the connect flows, next ticket, call `createConnectionAs`). */
 export interface NewConnection {
   readonly integrationId: string
@@ -212,43 +263,14 @@ export async function createConnectionAs(
   scope: IntegrationsScope,
   input: NewConnection
 ): Promise<IntegrationConnection> {
-  const { db, cfg, units, auth } = scope
-  admitIntegrations(auth)
-  const tenantId = tenantOf(auth)
-  const registered = registeredIntegration(units, input.integrationId)
-  if (!registered) throw new NotFoundError('Not found: integration')
-  const ownerUserId = input.owner === 'user' ? auth.user.id : null
-  const draft = tenantInstance(
-    'IntegrationConnection',
-    { tenantId, integrationId: input.integrationId, ownerType: input.owner, ownerUserId },
-    tenantId
+  const { db, cfg, auth } = scope
+  const { tenantId, installation, registered } = await assertMayConnect(
+    scope,
+    input.integrationId,
+    input.owner
   )
-  assertCanOn(auth.ability, 'create', draft)
-  const { ownership, many } = registered.definition
-  if (ownership !== 'both' && ownership !== input.owner) {
-    throw new ForbiddenError(
-      `${registered.definition.title} does not allow ${input.owner === 'user' ? 'personal' : 'organisation'} connections`,
-      'user_connections_off'
-    )
-  }
-  const [installation] = await db
-    .select()
-    .from(integrationInstallations)
-    .where(
-      and(
-        eq(integrationInstallations.tenantId, tenantId),
-        eq(integrationInstallations.integrationId, input.integrationId)
-      )
-    )
-  if (!installation?.enabled) {
-    throw new ConflictError(
-      'The integration is turned off for this organisation',
-      'integration_unavailable'
-    )
-  }
-  if (input.owner === 'user' && !installation.policy.allowUserConnections) {
-    throw new ForbiddenError('Personal connections are turned off', 'user_connections_off')
-  }
+  const ownerUserId = input.owner === 'user' ? auth.user.id : null
+  const { many } = registered.definition
   let row: ConnectionRow | undefined
   try {
     ;[row] = await db
@@ -323,7 +345,7 @@ export async function removeConnectionAs(scope: IntegrationsScope, id: string): 
   recordConnectionActivity(scope, 'integration.removed', row)
 }
 
-function recordConnectionActivity(
+export function recordConnectionActivity(
   scope: Pick<IntegrationsScope, 'db' | 'auth' | 'defer'>,
   type: string,
   row: ConnectionRow

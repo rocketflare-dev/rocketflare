@@ -53,6 +53,11 @@ export interface OAuth2Auth {
   /** Where an admin grants the app to their whole vendor tenant (`admin_consent`). */
   readonly adminConsentUrl?: string
   /**
+   * The `scope` a `client_credentials` token is requested with, when it differs from `scopes`
+   * (Microsoft: `https://graph.microsoft.com/.default`). Absent: `scopes`.
+   */
+  readonly clientCredentialsScope?: string
+  /**
    * The names of the operator's secrets holding the app's client id and secret (config keys, in
    * the integration's `shared` contract). Absent: only an organisation's own app can connect.
    */
@@ -88,23 +93,58 @@ export type IntegrationHealth =
       readonly needsReconnect?: boolean
     }
 
+/** What `client.sdk(factory)` hands a vendor SDK's constructor. */
+export interface IntegrationSdkHooks {
+  /**
+   * `client.fetch`, as a `fetch`: host pinning, the credential, retries and spans. Preferred:
+   * `new Octokit({ request: { fetch: hooks.fetch } })`.
+   */
+  readonly fetch: typeof fetch
+  /**
+   * A fresh access token, refreshed under the claim row. The fallback for an SDK that cannot take a
+   * `fetch`: it loses the client's retries and per-call spans (the tool span and the `tool.called`
+   * row still record the call), and host pinning is then the SDK's.
+   */
+  accessToken(): Promise<string>
+}
+
 /**
  * What an integration's code is handed to call the vendor, implemented by the client
- * (`kit-integrations`' client, next ticket). Every call is pinned to `hosts` and carries the
- * credential; `credentials()` is the explicit way to get the raw token for a vendor SDK, and host
- * pinning is then the caller's.
+ * (`client.ts`). Every call is pinned to `hosts` and carries the credential; `credentials()` is
+ * the explicit way to get the raw token for a vendor SDK, and host pinning is then the caller's.
  */
 export interface IntegrationClient {
   /** `fetch`, with the credential attached and the host pinned. */
   fetch(input: string | URL, init?: RequestInit): Promise<Response>
-  /** The raw credential fields (a fresh access token, an API key). The escape hatch. */
+  /**
+   * The raw credential fields (a fresh access token, an API key). The escape hatch. A refresh
+   * token is never among them.
+   */
   credentials(): Promise<Readonly<Record<string, string>>>
+  /** A vendor SDK built on this client's `fetch` (preferred) or its token provider. */
+  sdk<T>(factory: (hooks: IntegrationSdkHooks) => T): T
   /** The connection this client acts for. */
   readonly connection: {
     readonly id: string
     readonly ownerType: 'org' | 'user'
     readonly ownerUserId: string | null
   }
+  /** Whom the call runs as: `person`, `system:<unit>` or `act_as:<userId>`. */
+  readonly actingAs: string
+}
+
+/** What a vendor tells the kit about the account a connection was made for. */
+export interface IntegrationIdentity {
+  readonly label?: string
+  readonly externalAccountId?: string
+}
+
+/** What a provider's `completeConsent` hands back once it has proved the admin's consent. */
+export interface IntegrationConsent {
+  /** The vendor's id for the organisation's account (an Entra tenant id). Bound to the installation. */
+  readonly externalTenantId: string
+  readonly label?: string
+  readonly externalAccountId?: string
 }
 
 /** The integration, as a unit declares it. */
@@ -128,6 +168,22 @@ export interface IntegrationDefinition<Settings extends z.ZodType = z.ZodType> {
   readonly many?: boolean
   /** Validates an installation's `settings` on write. Absent: no settings. */
   readonly settings?: Settings
+  /**
+   * Names the account a connection was just made for (its label, the vendor's id for it), called
+   * with the new connection's client. Absent or failing: the label is the integration's title.
+   */
+  readonly identify?: (client: IntegrationClient) => Promise<IntegrationIdentity>
+  /**
+   * The vendor conversation after an `admin_consent` redirect, which the kit cannot know (m365's
+   * `admin_consent=True` plus an `id_token` that proves the tenant). Gets what the vendor put on
+   * the callback and returns the vendor's tenant id, or throws to refuse. The kit has already
+   * verified the signed state; `exchange` obtains a `client_credentials` token for the app so the
+   * hook can prove the consent took.
+   */
+  readonly completeConsent?: (input: {
+    readonly params: Readonly<Record<string, string>>
+    readonly exchange: (tenant: string) => Promise<{ readonly accessToken: string }>
+  }) => Promise<IntegrationConsent>
   /** Runs when a connection is made, from Test, and at most hourly. */
   readonly health?: (client: IntegrationClient) => Promise<IntegrationHealth>
   /** Zod contracts of the events the integration emits (`<id>.<name>`). */

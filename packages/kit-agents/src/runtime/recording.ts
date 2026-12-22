@@ -30,6 +30,7 @@ import { AiError, describeAiError, redactSecrets } from '@rocketflare/kit-ai/mod
 import type { ChatClient, ChatParams, ChatResult } from '@rocketflare/kit-ai/models/types'
 import type { ToolLoopEvent } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import type { AgentEvent } from '../definition'
+import { takeToolNotes } from '../governance/internal/tool-notes'
 
 /** A tool input kept on a `tool.start` row, as JSON characters. Past it: a clipped preview. */
 export const RECORDED_INPUT_CHARS = 2_000
@@ -175,6 +176,8 @@ export function loopEventSink(emit: Emit): (event: ToolLoopEvent) => Promise<voi
       await emit({
         type: 'tool.end',
         data: {
+          // What the tool said about whom it ran as (an integration call) joins the event.
+          ...takeToolNotes(event.toolUseId),
           name: event.name,
           toolCallId: event.toolUseId,
           isError: event.isError,

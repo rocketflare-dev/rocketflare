@@ -25,11 +25,6 @@
  * re-seal your own with `resealSecret`, then drop the previous key.
  */
 
-import {
-  encryptionKey,
-  type KeyringConfig,
-} from '@rocketflare/kit-core/identity/providers/internal/keyring'
-
 export {
   currentKeyId,
   isSealedWithCurrentKey,
@@ -39,9 +34,6 @@ export {
   sealedKeyId,
   sealSecret,
 } from '@rocketflare/kit-core/identity/providers/internal/keyring'
-
-/** What signing reads: the one key, so any config that carries it will do. */
-type SecretsConfig = KeyringConfig
 
 // ---- Signed state ------------------------------------------------------------------------------
 
@@ -66,86 +58,7 @@ type SecretsConfig = KeyringConfig
  * minute lifetime is the right price.
  */
 
-const STATE_KEY_INFO = 'rocketflare:signed-state:v1'
-const DEFAULT_STATE_TTL_SECONDS = 600
-
-function toBase64Url(bytes: Uint8Array): string {
-  let binary = ''
-  for (const b of bytes) binary += String.fromCharCode(b)
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-}
-
-function fromBase64Url(value: string): Uint8Array<ArrayBuffer> {
-  const b64 = value.replace(/-/g, '+').replace(/_/g, '/')
-  const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4)
-  return Uint8Array.from(atob(padded), ch => ch.charCodeAt(0))
-}
-
-async function stateKey(config: SecretsConfig): Promise<CryptoKey> {
-  const material = await crypto.subtle.importKey(
-    'raw',
-    new TextEncoder().encode(encryptionKey(config)),
-    'HKDF',
-    false,
-    ['deriveKey']
-  )
-  return crypto.subtle.deriveKey(
-    {
-      name: 'HKDF',
-      hash: 'SHA-256',
-      salt: new Uint8Array(0),
-      info: new TextEncoder().encode(STATE_KEY_INFO),
-    },
-    material,
-    { name: 'HMAC', hash: 'SHA-256', length: 256 },
-    false,
-    ['sign', 'verify']
-  )
-}
-
-/** Sign `payload` for `purpose`. The result is URL-safe: `<body>.<signature>`, both base64url. */
-export async function signState(
-  config: SecretsConfig,
-  purpose: string,
-  payload: Record<string, unknown>,
-  opts: { ttlSeconds?: number } = {}
-): Promise<string> {
-  const key = await stateKey(config)
-  const exp = Math.floor(Date.now() / 1000) + (opts.ttlSeconds ?? DEFAULT_STATE_TTL_SECONDS)
-  const body = toBase64Url(
-    new TextEncoder().encode(JSON.stringify({ ...payload, p: purpose, exp }))
-  )
-  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(body)))
-  return `${body}.${toBase64Url(sig)}`
-}
-
-/**
- * The payload `signState` signed for this `purpose`, or `null`. `p` and `exp` are stripped, so the
- * caller gets back exactly what it put in. Parse the result with zod before trusting its SHAPE —
- * the signature proves who wrote it, not that an older release wrote the fields you expect.
- */
-export async function verifyState<T = Record<string, unknown>>(
-  config: SecretsConfig,
-  purpose: string,
-  token: string
-): Promise<T | null> {
-  const key = await stateKey(config)
-  const [body, sig, extra] = token.split('.')
-  if (!body || !sig || extra !== undefined) return null
-  try {
-    const ok = await crypto.subtle.verify(
-      'HMAC',
-      key,
-      fromBase64Url(sig),
-      new TextEncoder().encode(body)
-    )
-    if (!ok) return null
-    const decoded = JSON.parse(new TextDecoder().decode(fromBase64Url(body))) as unknown
-    if (!decoded || typeof decoded !== 'object' || Array.isArray(decoded)) return null
-    const { p, exp, ...payload } = decoded as Record<string, unknown>
-    if (p !== purpose || typeof exp !== 'number' || exp < Math.floor(Date.now() / 1000)) return null
-    return payload as T
-  } catch {
-    return null
-  }
-}
+export {
+  signState,
+  verifyState,
+} from '@rocketflare/kit-core/identity/providers/internal/signed-state'

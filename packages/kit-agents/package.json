@@ -17,6 +17,7 @@
     "./governance/audit": "./src/governance/audit.ts",
     "./governance/autonomy-limits": "./src/governance/autonomy-limits.ts",
     "./governance/internal/loop-admission": "./src/governance/internal/loop-admission.ts",
+    "./governance/internal/tool-notes": "./src/governance/internal/tool-notes.ts",
     "./governance/inventory": "./src/governance/inventory.ts",
     "./internal/database": "./src/internal/database.ts",
     "./interrupts/asks": "./src/interrupts/asks.ts",

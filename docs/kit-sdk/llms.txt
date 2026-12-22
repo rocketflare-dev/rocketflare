@@ -239,14 +239,20 @@ ApiKeyAuth integrations:27-42 interface — An API-key credential.
 ApiKeyPlacement integrations:43-52 type — Where an API key goes on a request.
 defineIntegration integrations:53-62 function — Declare an integration.
 IntegrationAuth integrations:63-70 type
-IntegrationClient integrations:71-84 interface — What an integration's code is handed to call the vendor, implemented by the client (`kit-integrations`' client, next ticket).
-IntegrationDefinition integrations:85-108 interface — The integration, as a unit declares it.
-IntegrationDefinitionError integrations:109-120 class — A declaration refused.
-IntegrationHealth integrations:121-130 type — What a provider's `health` answers.
-noAuth integrations:131-140 const — A connection with no credential (a public API, a webhook-only integration).
-NoAuth integrations:141-150 interface
-oauth2Auth integrations:151-160 function — `oauth2Auth({ authorizeUrl, tokenUrl, scopes, pkce: true, flows })`.
-OAuth2Auth integrations:161-178 interface — An OAuth 2 credential.
+IntegrationClient integrations:71-86 interface — What an integration's code is handed to call the vendor, implemented by the client (`client.ts`).
+IntegrationConsent integrations:87-100 interface — What a provider's `completeConsent` hands back once it has proved the admin's consent.
+IntegrationDefinition integrations:101-126 interface — The integration, as a unit declares it.
+IntegrationDefinitionError integrations:127-138 class — A declaration refused.
+IntegrationError integrations:139-148 class
+IntegrationErrorCode integrations:149-158 type — What the client throws.
+IntegrationHealth integrations:159-168 type — What a provider's `health` answers.
+IntegrationIdentity integrations:169-181 interface — What a vendor tells the kit about the account a connection was made for.
+IntegrationSdkHooks integrations:182-194 interface — What `client.sdk(factory)` hands a vendor SDK's constructor.
+noAuth integrations:195-204 const — A connection with no credential (a public API, a webhook-only integration).
+NoAuth integrations:205-214 interface
+NotConnectedError integrations:215-226 class — No connection may act for this call (see `acting.ts`).
+oauth2Auth integrations:227-236 function — `oauth2Auth({ authorizeUrl, tokenUrl, scopes, pkce: true, flows })`.
+OAuth2Auth integrations:237-255 interface — An OAuth 2 credential.
 backgroundMethods jobs:13-22 function — Shared by `JobCtx`, `CronCtx`, `EmailCtx` and the public-mount context (`./public`).
 BackgroundMethods jobs:23-41 interface — What every background context can do, tenant supplied per call.
 cronCtx jobs:42-51 function — Adapt the core `TaskContext`.

@@ -440,6 +440,8 @@ export const LAYOUT = Object.freeze({
       home: 'Home is a page every package adds a section to; this is the summary that gathers them, where a reader looks for "home"',
     },
     added: {
+      'identity/providers/internal/signed-state.ts':
+        'new in 1.x: signed, short-lived state for flows that leave and return (kit-sdk re-exports it for plugins; kit-integrations signs its connect flows with it)',
       'identity/providers/internal/keyring.ts':
         'new in 1.x: sealed values that name their key and bind to their row, kit-internal: kit-sdk re-exports it for plugins and kit-integrations seals its credentials through it',
       'http/middleware/app-build.ts':
@@ -757,6 +759,8 @@ export const LAYOUT = Object.freeze({
     large: {},
     single: {},
     added: {
+      'governance/internal/tool-notes.ts':
+        "new in 1.x: what a tool says about the call it runs (an integration call: connection and whom it acted as), joined to the run's audit row and tool.end event",
       'governance/audit-retention.ts':
         "split from runs/sweeps.ts: the audit record's retention is governance's, not the runs'",
       'runs/internal/feature-gate.ts':
@@ -771,6 +775,8 @@ export const LAYOUT = Object.freeze({
       'The integrations foundation: what a provider declares, an organisation’s installation of it, the connections under it and their sealed credentials.',
     folders: {
       '': 'flat: the standard files, the declaration and its registry, the services, the vault and its rotation (one capability)',
+      client:
+        'what runs a call: the host-pinned client, its token refresh and OAuth mechanics, whose credential acts, the tools that carry it, and the URL guard and errors they share',
     },
     rules: [],
     large: {},
@@ -790,7 +796,22 @@ export const LAYOUT = Object.freeze({
       'rotation.ts': 'new in 1.x: re-sealing under the current key',
       'lifecycle.ts': 'new in 1.x: what a membership ending does to connections',
       'internal/database.ts': 'new in 1.x: the package’s view of the database',
-      'tables/integrations.ts': 'new in 1.x: the four tenant tables',
+      'tables/integrations.ts': 'new in 1.x: the five tenant tables',
+      'client/url-guard.ts':
+        'new in 1.x: which hosts a server-side request may reach, shared with the MCP server’s client-metadata fetch',
+      'client/errors.ts': 'new in 1.x: what the client throws, with no secret in any message',
+      'client/oauth.ts': 'new in 1.x: PKCE, the authorize URL and the token endpoint',
+      'client/app.ts':
+        'new in 1.x: whose OAuth app an installation uses, resolved at the last moment',
+      'client/tokens.ts':
+        'new in 1.x: a connection’s access token, refreshed single-flight under a claim row',
+      'client/client.ts': 'new in 1.x: the host-pinned client every integration call goes through',
+      'client/acting.ts': 'new in 1.x: whose credential acts, and the person’s act-as consent',
+      'connect.ts':
+        'new in 1.x: the connect flows (API key, authorization code with PKCE, admin consent, client credentials)',
+      'client/tools.ts':
+        'new in 1.x: an integration’s tools for chat, runs and MCP, one audit thread',
+      'client/env.ts': 'new in 1.x: what the client and token machinery are handed',
     },
   },
 

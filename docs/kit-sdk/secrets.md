@@ -82,7 +82,7 @@ interface SecretOptions
 
 ## signState
 
-function.
+function. Declared in `packages/kit-core/src/identity/providers/internal/signed-state.ts`.
 
 Sign `payload` for `purpose`.
 
@@ -92,7 +92,7 @@ async function signState( config: SecretsConfig, purpose: string, payload: Recor
 
 ## verifyState
 
-function.
+function. Declared in `packages/kit-core/src/identity/providers/internal/signed-state.ts`.
 
 The payload `signState` signed for this `purpose`, or `null`.
 

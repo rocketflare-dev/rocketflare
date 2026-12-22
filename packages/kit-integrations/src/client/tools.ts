@@ -1,0 +1,201 @@
+/**
+ * An integration's tools, wired for chat, agent runs and the MCP server. The kit unit
+ * `kit:integrations` builds them (`unit.ts`: `tools`) for every integration a plugin or domain
+ * declares (`define.ts`: `tools(ctx, client)`), and the one tool list every surface reads
+ * (`buildAgentTools`) carries them, so a provider writes its tools once.
+ *
+ * What the kit adds to what the provider wrote:
+ * - **The name** gets the integration id as a namespace (`xero_list_invoices`).
+ * - **Who acts is resolved per call** (`acting.ts`), not when the list is built: the person's own
+ *   connection, the organisation's, or none, which answers `{ error: 'not_connected', hint }`
+ *   without running the handler. The `client` the provider's builder was handed delegates to the
+ *   connection resolved for the running call.
+ * - **Egress** defaults to accepted: a tool that sends data out and said nothing more gets
+ *   `egressAccepted: 'the organisation connected <title>'`.
+ * - **A write is gated**: a `sideEffects` tool is `requiresApproval` unless the provider decided
+ *   either way (`requiresApproval`, `requiresApprovalWhen`).
+ * - **The record is one thread.** Inside a run the existing `tool.called` row is enriched with
+ *   `integration`, `connectionId`, `connectionOwner` and `actingAs` (and the run's `tool.end`
+ *   event with the same). Where nothing records the call (chat, MCP) the same `tool.called` row
+ *   is written with `runId` null before the handler runs, and a call whose row cannot be written
+ *   does not run. Never a second row.
+ */
+
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { recordToolCall } from '@rocketflare/kit-agents/governance/audit'
+import { activeToolAudit } from '@rocketflare/kit-agents/governance/internal/tool-notes'
+import { openUnits, ownTool } from '@rocketflare/kit-ai/knowledge/tools'
+import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import type { AgentToolContext } from '@rocketflare/kit-ai/tool-loop/internal/context'
+import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
+import { loggerFor } from '@rocketflare/kit-core/observability/logger'
+import { and, eq } from 'drizzle-orm'
+import { INTEGRATIONS_FEATURE } from '../connections'
+import type { IntegrationClient } from '../define'
+import { type IntegrationUnit, registeredIntegrations } from '../registry'
+import { integrationInstallations } from '../schema'
+import { resolveConnection } from './acting'
+import { createIntegrationClient } from './client'
+import type { ClientEnv } from './env'
+import { IntegrationError, NotConnectedError } from './errors'
+
+/** The connection a running tool call resolved: what the provider's `client` delegates to. */
+const running = new AsyncLocalStorage<{ client: IntegrationClient }>()
+
+function delegating(integrationId: string): IntegrationClient {
+  const current = () => {
+    const store = running.getStore()
+    if (!store) {
+      throw new IntegrationError(
+        'not_connected',
+        `The ${integrationId} client is only usable while one of its tools runs`
+      )
+    }
+    return store.client
+  }
+  return {
+    fetch: (input, init) => current().fetch(input, init),
+    credentials: () => current().credentials(),
+    sdk: factory => current().sdk(factory),
+    get connection() {
+      return current().connection
+    },
+    get actingAs() {
+      return current().actingAs
+    },
+  }
+}
+
+const ownerOf = (c: { ownerType: 'org' | 'user'; ownerUserId: string | null }) =>
+  c.ownerType === 'user' ? `user:${c.ownerUserId}` : 'org'
+
+/** The tools of every integration the open units declare and this organisation has turned on. */
+export async function integrationTools(
+  ctx: AgentToolContext,
+  clientEnv: Omit<ClientEnv, 'db' | 'cfg' | 'units'> = {}
+): Promise<Tool[]> {
+  const units = ctx.units as unknown as readonly IntegrationUnit[]
+  const open = new Set(openUnits(ctx).map(u => u.id))
+  const declared = registeredIntegrations(units).filter(r => open.has(r.unit) && r.definition.tools)
+  if (declared.length === 0) return []
+  const tenantId = ctx.scope.tenantId
+  const features = ctx.features ?? (await tenantFeatures(ctx.db, ctx.cfg, ctx, tenantId))
+  if (!features.includes(INTEGRATIONS_FEATURE)) return []
+  const db = ctx.db as unknown as ClientEnv['db']
+  const env: ClientEnv = { ...clientEnv, db, cfg: ctx.cfg as unknown as ClientEnv['cfg'], units }
+  const on = new Set(
+    (
+      await db
+        .select({ id: integrationInstallations.integrationId })
+        .from(integrationInstallations)
+        .where(
+          and(
+            eq(integrationInstallations.tenantId, tenantId),
+            eq(integrationInstallations.enabled, true)
+          )
+        )
+    ).map(r => r.id)
+  )
+  const log = loggerFor(ctx.cfg, {})
+  const out: Tool[] = []
+  for (const registered of declared) {
+    const { definition } = registered
+    if (!on.has(definition.id)) continue
+    let built: readonly Tool[]
+    try {
+      built = (await definition.tools?.(ctx, delegating(definition.id))) ?? []
+    } catch (err) {
+      log.warn({ err, integration: definition.id }, 'integration tools failed; left out')
+      continue
+    }
+    for (const tool of built) {
+      out.push(ownTool(wrap(tool, registered, ctx, env), registered.unit))
+    }
+  }
+  return out
+}
+
+function wrap(
+  tool: Tool,
+  registered: ReturnType<typeof registeredIntegrations>[number],
+  ctx: AgentToolContext,
+  env: ClientEnv
+): Tool {
+  const { definition } = registered
+  const handler = tool.handler
+  const name = tool.name.startsWith(`${definition.id}_`)
+    ? tool.name
+    : `${definition.id}_${tool.name}`
+  const gated =
+    tool.sideEffects === true &&
+    tool.requiresApproval === undefined &&
+    tool.requiresApprovalWhen === undefined
+  const base: Tool = {
+    ...tool,
+    name,
+    ...(tool.egress && !tool.egressAccepted && !tool.egressGuard
+      ? { egressAccepted: `the organisation connected ${definition.title}` }
+      : {}),
+    ...(gated ? { requiresApproval: true } : {}),
+  }
+  if (!handler) return base
+  const requesterUserId = ctx.requester?.userId ?? null
+  return {
+    ...base,
+    async handler(input, call) {
+      const outer = activeToolAudit()
+      const resolution = await resolveConnection(env, {
+        tenantId: ctx.scope.tenantId,
+        integrationId: definition.id,
+        requesterUserId,
+        actor: ctx.actor,
+        runId: outer?.runId ?? null,
+      })
+      if (!resolution.ok) {
+        outer?.note({ integration: definition.id, connectionId: null, actingAs: null })
+        return JSON.stringify({ error: resolution.error, hint: resolution.hint })
+      }
+      const { row, acting } = resolution
+      const notes = {
+        integration: definition.id,
+        connectionId: row.id,
+        connectionOwner: ownerOf(row),
+        actingAs: acting.actingAs,
+      }
+      outer?.note(notes)
+      const client = createIntegrationClient(env, resolution)
+      let record: Awaited<ReturnType<typeof recordToolCall>> | undefined
+      if (!outer) {
+        try {
+          record = await recordToolCall(env.db as never, {
+            tenantId: row.tenantId,
+            tool: base,
+            toolCallId: call?.toolCallId ?? null,
+            input,
+            actorUserId: requesterUserId,
+            actor: ctx.actor,
+            domain: registered.unit,
+            fullArgs:
+              (ctx.cfg as { AGENT_AUDIT_FULL_ARGS?: boolean }).AGENT_AUDIT_FULL_ARGS === true,
+            data: notes,
+          })
+        } catch (err) {
+          loggerFor(ctx.cfg, {}).error({ err, tool: name }, 'audit: could not record a tool call')
+          throw new Error('This call could not be recorded in the audit log, so it did not run.')
+        }
+      }
+      const startedAt = Date.now()
+      try {
+        const text = await running.run({ client }, () => handler.call(tool, input, call))
+        await record?.settle('ok', text, Date.now() - startedAt).catch(() => {})
+        return text
+      } catch (err) {
+        await record?.settle('error', undefined, Date.now() - startedAt).catch(() => {})
+        if (err instanceof NotConnectedError) {
+          return JSON.stringify({ error: 'not_connected', hint: err.hint })
+        }
+        throw err
+      }
+    },
+  }
+}

@@ -97,10 +97,55 @@ export async function assembleAgentTools(
     (pluginId, tool, problem) =>
       loggerFor(ctx.cfg, { pluginId }).warn({ tool }, `plugin tool left out: ${problem}`)
   )
-  const tools = [...knowledge, ...fromPlugins]
+  const fromKitUnits = await kitUnitTools(
+    ctx,
+    new Set([...knowledge, ...fromPlugins].map(t => t.name))
+  )
+  for (const { tool, owner } of fromKitUnits) owners.set(tool.name, owner)
+  const tools = [...knowledge, ...fromPlugins, ...fromKitUnits.map(({ tool }) => tool)]
   for (const name of CORE_TOOL_NAMES) owners.set(name, 'core')
   for (const tool of tools) toolOwners.set(tool, owners.get(tool.name) ?? 'core')
   return { tools, owners }
+}
+
+/**
+ * The tools a KIT unit contributes through its own `tools` builder (`kit:integrations`, whose
+ * tools are the ones the plugins' and domains' integrations declare). Each tool is owned by the
+ * unit that declared it, which the builder says with {@link ownTool}, else by the kit unit; names
+ * are admitted by the same rule as a plugin's, and a builder that throws is logged and skipped.
+ */
+async function kitUnitTools(
+  ctx: AgentToolContext,
+  taken: ReadonlySet<string>
+): Promise<{ tool: Tool; owner: string }[]> {
+  const kitUnits = ctx.units.filter(unit => unit.kind === 'kit' && unit.tools)
+  if (kitUnits.length === 0) return []
+  const built = await Promise.allSettled(kitUnits.map(unit => pluginTools(unit, ctx) ?? []))
+  const out: { tool: Tool; owner: string }[] = []
+  const names = new Set(taken)
+  built.forEach((result, i) => {
+    const unit = kitUnits[i]
+    if (!unit) return
+    if (result.status === 'rejected') {
+      loggerFor(ctx.cfg, { pluginId: unit.id }).warn(
+        { err: result.reason },
+        'kit unit tools failed; its tools are left out of this run'
+      )
+      return
+    }
+    for (const tool of result.value) {
+      if (names.has(tool.name) || CORE_TOOL_NAMES.includes(tool.name)) continue
+      names.add(tool.name)
+      out.push({ tool, owner: toolOwners.get(tool) ?? unit.id })
+    }
+  })
+  return out
+}
+
+/** Say which unit a tool built by a kit unit belongs to (an integration's tools: the declaring unit). */
+export function ownTool(tool: Tool, unitId: string): Tool {
+  toolOwners.set(tool, unitId)
+  return tool
 }
 
 /**

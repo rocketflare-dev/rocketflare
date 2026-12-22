@@ -100,7 +100,9 @@ describe('a renamed copy: the kit’s names stay', () => {
   })
 
   it('the signed-state label, the eval targets, the tooling switches and the themes', () => {
-    expect(renamed('kit-sdk/secrets')).toContain("STATE_KEY_INFO = 'rocketflare:signed-state:v1'")
+    expect(renamed('kit-core/identity/providers/internal/signed-state')).toContain(
+      "STATE_KEY_INFO = 'rocketflare:signed-state:v1'"
+    )
     expect(renamed('kit-evals/judge-harness')).toContain("name: 'rocketflare-judge'")
     // biome-ignore lint/suspicious/noTemplateCurlyInString: source text, not a template
     expect(renamed('kit-evals/agent-target')).toContain('`rocketflare-agent:${agentKey}`')
