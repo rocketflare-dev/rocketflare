@@ -406,7 +406,7 @@
     "kit-sdk/./types#Database": { "kind": "type", "tier": "public", "hash": "aba836e4f648", "refs": ["RegisteredSchema","SchemaDatabase"] },
     "kit-sdk/./types#DatabaseHandle": { "kind": "interface", "tier": "public", "hash": "ef0a5409934f", "refs": ["DatabaseSchema","RegisteredSchema","SchemaDatabase"] },
     "kit-sdk/./types#KitConfig": { "kind": "type", "tier": "public", "hash": "51b814bd07d9", "refs": ["AgentsConfig"] },
-    "kit-sdk/./types#KitSchema": { "kind": "type", "tier": "public", "hash": "8a45b54eb6c9", "refs": ["AgentsSchema","integrationActAsConsents","integrationConnections","integrationCredentials","integrationDailyCounters","integrationInstallations","integrationMcpServers","integrationMcpToolExposures","integrationNotices","integrationOrgSettings","integrationRefreshClaims"] },
+    "kit-sdk/./types#KitSchema": { "kind": "type", "tier": "public", "hash": "489ff8ce742e", "refs": ["AgentsSchema","integrationActAsConsents","integrationConnections","integrationCredentials","integrationDailyCounters","integrationInstallations","integrationMcpConnectionToolChoices","integrationMcpServers","integrationMcpToolExposures","integrationNotices","integrationOrgSettings","integrationRefreshClaims"] },
     "kit-sdk/./types#Logger": { "kind": "type", "tier": "public", "hash": "388aed0dfc88", "refs": [] },
     "kit-sdk/./types#PluginBindings": { "kind": "type", "tier": "public", "hash": "087d7911706a", "refs": ["RegisteredBindings"] },
     "kit-sdk/./types#PluginConfig": { "kind": "type", "tier": "public", "hash": "ce313c8f832c", "refs": ["AppConfig"] },

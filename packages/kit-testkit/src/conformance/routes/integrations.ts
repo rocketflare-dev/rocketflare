@@ -36,15 +36,18 @@ import {
   getIntegrationMcpPolicyRoute,
   getIntegrationOverviewRoute,
   listIntegrationConnectionsRoute,
+  listIntegrationMcpMyToolsRoute,
   listIntegrationMcpServersRoute,
   listIntegrationMcpToolsRoute,
   refreshIntegrationMcpToolsRoute,
   removeIntegrationConnectionRoute,
   removeIntegrationMcpServerRoute,
+  resetIntegrationMcpMyToolsRoute,
   startIntegrationConnectionRoute,
   startIntegrationMcpConnectionRoute,
   testIntegrationConnectionRoute,
   updateIntegrationInstallationRoute,
+  updateIntegrationMcpMyToolsRoute,
   updateIntegrationMcpPolicyRoute,
   updateIntegrationMcpToolsRoute,
 } from '@rocketflare/kit-contracts/routes/integrations'
@@ -350,6 +353,87 @@ export const describeIntegrationsRoutes = conformance(
       )
     })
 
+    it('N9 integrations.mcp own tools: the owner reads their own connection’s tools, and a choice for a tool the server never listed is 400; another person, an unknown id and a dark deployment are 404', async () => {
+      const { owner, member } = await org()
+      await expectAnswer(
+        host,
+        updateIntegrationMcpPolicyRoute,
+        await callAs(host, updateIntegrationMcpPolicyRoute, owner, { body: { mcpServers: 'any' } })
+      )
+      const added = (await expectAnswer(
+        host,
+        addIntegrationMcpServerRoute,
+        await callAs(host, addIntegrationMcpServerRoute, owner, {
+          body: {
+            slug: 'own-tools',
+            title: 'Own tools server',
+            url: 'https://mcp.conformance-ledger.example.com/own-tools',
+            auth: { kind: 'none' },
+            ownership: 'both',
+          },
+        })
+      )) as { id: string }
+      await expectAnswer(
+        host,
+        startIntegrationMcpConnectionRoute,
+        await callAs(host, startIntegrationMcpConnectionRoute, owner, {
+          params: { id: added.id },
+          body: { owner: 'user' },
+        })
+      )
+      const connections = (await expectAnswer(
+        host,
+        listIntegrationConnectionsRoute,
+        await callAs(host, listIntegrationConnectionsRoute, owner, {
+          query: { owner: 'mine', integrationId: 'mcp' },
+        })
+      )) as { items: { id: string; mcpServerId: string | null }[] }
+      const own = connections.items.find(c => c.mcpServerId === added.id)?.id as string
+      expect(own).toBeTruthy()
+      const mine = (await expectAnswer(
+        host,
+        listIntegrationMcpMyToolsRoute,
+        await callAs(host, listIntegrationMcpMyToolsRoute, owner, params(own))
+      )) as { connectionId: string; tools: unknown[] }
+      expect(mine.connectionId).toBe(own)
+      const unlisted = await callAs(host, updateIntegrationMcpMyToolsRoute, owner, {
+        ...params(own),
+        body: { tools: [{ name: 'never_listed', approval: 'off' }] },
+      })
+      expect(unlisted.status).toBe(400)
+      await expectAnswer(
+        host,
+        resetIntegrationMcpMyToolsRoute,
+        await callAs(host, resetIntegrationMcpMyToolsRoute, owner, params(own))
+      )
+      const changes = [
+        [listIntegrationMcpMyToolsRoute, {}],
+        [updateIntegrationMcpMyToolsRoute, { body: { tools: [{ name: 'x', approval: 'off' }] } }],
+        [resetIntegrationMcpMyToolsRoute, {}],
+      ] as const
+      for (const [route, extra] of changes) {
+        // Another person's connection answers as an absent one.
+        await expectRefusal(
+          await callAs(host, route, member, { ...params(own), ...extra }),
+          declared(route, 404, 'not_found')
+        )
+        await expectRefusal(
+          await callAs(host, route, owner, { params: { id: NO_SUCH_ID }, ...extra }),
+          declared(route, 404, 'not_found')
+        )
+        await expectRefusal(
+          await callAs(
+            host,
+            route,
+            owner,
+            { ...params(own), ...extra },
+            { without: 'integrations' }
+          ),
+          declared(route, 404, 'feature_disabled')
+        )
+      }
+    })
+
     it('N8 integrations.mcp management: policy and tools parse; every tool asks first; a member gets 403; unknown is 404; removal is 204; dark is 404', async () => {
       const { owner, member } = await org()
       await expectAnswer(
@@ -460,6 +544,12 @@ export const describeIntegrationsRoutes = conformance(
     itRequiresSignIn(host, listIntegrationMcpServersRoute)
     itRequiresSignIn(host, getIntegrationMcpPolicyRoute)
     itRequiresSignIn(host, listIntegrationMcpToolsRoute, one)
+    itRequiresSignIn(host, listIntegrationMcpMyToolsRoute, one)
+    itRequiresSignIn(host, updateIntegrationMcpMyToolsRoute, () => ({
+      ...one(),
+      body: { tools: [{ name: 'x', approval: 'off' }] },
+    }))
+    itRequiresSignIn(host, resetIntegrationMcpMyToolsRoute, one)
     itRequiresSignIn(host, removeIntegrationMcpServerRoute, one)
     itRequiresSignIn(host, startIntegrationMcpConnectionRoute, () => ({
       ...one(),

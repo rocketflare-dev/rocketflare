@@ -5,7 +5,8 @@
  *
  * **What is offered** (`docs/CONCEPTS.md` §17, "Each tool's choice is the organisation's"): each
  * tool by its own choice (`approvalOf`: the admin's row, else the one it starts with) under the
- * organisation's policy (`mcpEffectiveApproval`), and only a tool its server still lists and the
+ * organisation's policy and, for a call made with the requester's OWN connection, their own
+ * stricter choice (`mcp-personal.ts`): the strictest of the three (`mcpEffectiveApproval`), and only a tool its server still lists and the
  * tool loop can take (`mcp-tool-shape.ts`: the name, the schema):
  * - **off**, or any tool under the policy `off` (no row): not offered;
  * - **ask**, and every tool under `trusted_only` (every tool asks first): a person approves each
@@ -55,6 +56,7 @@ import {
   resolveMcpConnection,
   withFreshMcpTools,
 } from '../mcp'
+import { ownChoiceFor, personalChoicesOf } from '../mcp-personal'
 import {
   integrationMcpServers,
   integrationMcpToolExposures,
@@ -118,9 +120,14 @@ export async function remoteMcpTools(
     )
     const before = out.length
     const shapes = mcpToolShapes(server.slug, server.tools)
+    // The person's own choices count only for a call made with their own connection: the one that
+    // would act, resolved here and again before each call.
+    const acts = await resolveMcpConnection(env, server, listing)
+    const mine = acts ? await personalChoicesOf(env.db, tenantId, acts.id) : new Map()
     for (const listed of server.tools) {
       const row = decided.get(listed.name)
-      const approval = mcpEffectiveApproval(policy, approvalOf(listed, row))
+      const own = ownChoiceFor(acts, requesterUserId, mine, listed.name)
+      const approval = mcpEffectiveApproval(policy, approvalOf(listed, row), own)
       if (approval === 'off') continue
       const shape = shapes.get(listed.name)
       if (!shape?.ok) continue
@@ -253,11 +260,6 @@ function remoteTool(
     ...tool,
     async handler(input, call) {
       const outer = activeToolAudit()
-      const current = await currentServer(env, server, listed.name, built)
-      if (!current.ok) {
-        outer?.note({ integration: MCP_INTEGRATION_ID, mcpServer: server.slug, connectionId: null })
-        return answer('mcp_tool_unavailable', current.hint)
-      }
       const acting: ActingParty = requesterUserId
         ? {
             actor: ctx.actor,
@@ -271,7 +273,12 @@ function remoteTool(
             actingAs: `system:${UNIT}`,
             runId: outer?.runId ?? null,
           }
-      const row = await resolveMcpConnection(env, current.server, acting)
+      const current = await currentServer(env, server, listed.name, built, acting)
+      if (!current.ok) {
+        outer?.note({ integration: MCP_INTEGRATION_ID, mcpServer: server.slug, connectionId: null })
+        return answer('mcp_tool_unavailable', current.hint)
+      }
+      const row = current.connection
       if (!row || row.state === 'needs_reconnect') {
         outer?.note({ integration: MCP_INTEGRATION_ID, mcpServer: server.slug, connectionId: null })
         return answer('not_connected', connectHint(current.server, row, requesterUserId))
@@ -342,7 +349,8 @@ function remoteTool(
 
 /**
  * The server as it is now, if it may still run this tool as built: it is still there and lists
- * the tool, and the tool's choice under the policy and its side effects are what it was built
+ * the tool, and the tool's choice under the policy (the admin's, and the acting person's own if the
+ * connection that acts is theirs) and its side effects are what it was built
  * with (a tool built to ask that is now off, or built to run that now asks, does not run). Read
  * from `server.tenantId`'s rows only.
  */
@@ -350,8 +358,11 @@ async function currentServer(
   env: ClientEnv,
   server: McpServerRow,
   toolName: string,
-  built: Decision
-): Promise<{ ok: true; server: McpServerRow } | { ok: false; hint: string }> {
+  built: Decision,
+  acting: ActingParty
+): Promise<
+  { ok: true; server: McpServerRow; connection: ConnectionRow | null } | { ok: false; hint: string }
+> {
   const changed = {
     ok: false as const,
     hint: `The organisation changed how ${server.title} may be used. Ask again to use it as it is now.`,
@@ -379,10 +390,22 @@ async function currentServer(
       )
     )
   if (!listed) return changed
-  if (mcpEffectiveApproval(policy, approvalOf(listed, decision)) !== built.approval) return changed
+  // The connection that acts now, and its person's own choice if it is theirs.
+  const connection = await resolveMcpConnection(env, now, acting)
+  const own = connection
+    ? ownChoiceFor(
+        connection,
+        acting.userId,
+        await personalChoicesOf(env.db, server.tenantId, connection.id),
+        toolName
+      )
+    : null
+  if (mcpEffectiveApproval(policy, approvalOf(listed, decision), own) !== built.approval) {
+    return changed
+  }
   if (mcpToolSideEffects(listed, decision?.sideEffects ?? null) !== built.sideEffects)
     return changed
-  return { ok: true, server: now }
+  return { ok: true, server: now, connection }
 }
 
 /** The organisation's policy (`mcp.ts`'s rule: no row is `off`), read for this call, never kept. */

@@ -196,6 +196,7 @@ A case id is a public name: a renamed case keeps its old key working for one rel
 | `route:integrations N6` | permission | with a reason and the app’s replacement test | integrations: dark, the overview and the list are 404 feature_disabled |
 | `route:integrations N7` | permission | with a reason and the app’s replacement test | integrations.mcp: the servers list parses for the owner and a member; the owner connects their own account; a member who may not use it gets 404; dark is 404 |
 | `route:integrations N8` | permission | with a reason and the app’s replacement test | integrations.mcp management: policy and tools parse; every tool asks first; a member gets 403; unknown is 404; removal is 204; dark is 404 |
+| `route:integrations N9` | permission | with a reason and the app’s replacement test | integrations.mcp own tools: the owner reads their own connection’s tools, and a choice for a tool the server never listed is 400; another person, an unknown id and a dark deployment are 404 |
 
 ## route:invitations
 

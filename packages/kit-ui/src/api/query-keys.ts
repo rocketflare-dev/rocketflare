@@ -92,6 +92,9 @@ const CORE_QUERY_KEYS = {
     mcpPolicy: ['integrations', 'mcp', 'policy'] as const,
     /** A server's tools with the admin's decisions */
     mcpTools: (serverId: string) => ['integrations', 'mcp', 'tools', serverId] as const,
+    /** The tools of the reader's own connection: the admin's choice, their own and what applies */
+    mcpMyTools: (connectionId: string) =>
+      ['integrations', 'mcp', 'my-tools', connectionId] as const,
     /** The connections to remote MCP servers: `all` for an admin, `mine` for a member */
     mcpConnections: (owner: 'all' | 'mine') =>
       ['integrations', 'mcp', 'connections', owner] as const,

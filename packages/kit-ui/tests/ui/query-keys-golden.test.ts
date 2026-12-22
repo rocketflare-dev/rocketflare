@@ -67,6 +67,8 @@ const KIT_GOLDEN = {
   'integrations.mcpPolicy': ['integrations', 'mcp', 'policy'],
   'integrations.mcpTools()': ['integrations', 'mcp', 'tools', undefined],
   'integrations.mcpTools(sample)': ['integrations', 'mcp', 'tools', 'srv-1'],
+  'integrations.mcpMyTools()': ['integrations', 'mcp', 'my-tools', undefined],
+  'integrations.mcpMyTools(sample)': ['integrations', 'mcp', 'my-tools', 'conn-1'],
   'integrations.mcpConnections()': ['integrations', 'mcp', 'connections', undefined],
   'integrations.mcpConnections(sample)': ['integrations', 'mcp', 'connections', 'mine'],
   'mcp.all': ['mcp'],
