@@ -84,7 +84,10 @@ The context decides, never an argument. Never pass a user id to pick a credentia
 - A model's URL or path is joined to the integration's own base, never used whole
 - A remote MCP server's tools are the organisation's, added at run time (`docs/CONCEPTS.md` §17): never wrap
   one in a declared integration, and never set `remoteMcp` on a tool of your own. They reach chat and runs, never
-  `/mcp`; a write, and every tool of a server not allowed to run without asking, asks the person each call
+  `/mcp`. Each has ONE choice, `allow`, `ask` or `off` (`mcpDefaultApproval` starts it, an admin changes it), and
+  the organisation's setting is laid over it with `mcpEffectiveApproval`: ask that, never re-derive it
+- **A remote server's logo is fetched by the server**, through `client/mcp-logo.ts` (guarded, pinned, a small
+  raster image), and shown as the stored `data:` URL: never an `<img>` pointing at the vendor
 
 ## Screens and words
 

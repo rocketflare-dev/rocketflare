@@ -1,19 +1,27 @@
 /**
- * Settings → AI tool connections: the organisation's one choice over them, its connections at a
- * glance, and "Add an AI tool connection". Each connection is also its own item in the sidebar,
- * with the full card. The choice is off until an admin makes it, and stopping all of them is one
- * click. What the reader may do is `can()` over the role matrix, never a role name.
+ * Settings → AI tool connections: the organisation's one choice over them (Off; On, every tool asks
+ * first; On), its connections at a glance, each with its logo, and "Add an AI tool connection".
+ * Each connection is also its own item in the sidebar, with the full card, where each tool gets its
+ * own choice. The setting is off until an admin chooses, stopping all of them is one click, and
+ * "every tool asks first" makes even a tool set to Always allow ask a person. What the reader may
+ * do is `can()` over the role matrix, never a role name.
  */
 import { PlusIcon, SparklesIcon } from '@heroicons/react/24/outline'
 import type { IntegrationMcpServerPolicy } from '@rocketflare/kit-contracts/integrations'
 import { useState } from 'react'
 import { statusLabel } from '../../display/integrations'
-import { MCP_ADD_LABEL, MCP_POLICY_CHOICES, MCP_POLICY_NOTE, MCP_TITLE } from '../../display/mcp'
+import {
+  MCP_ADD_LABEL,
+  MCP_POLICY_CHOICES,
+  MCP_POLICY_NOTE,
+  MCP_TITLE,
+  policyOffHint,
+} from '../../display/mcp'
 import { useManageableMcpServers } from '../../hooks/useManageableMcpServers'
 import { useUpdateMcpPolicy } from '../../hooks/useMcpServers'
 import { EmptyState, SectionPanelSkeleton } from '../shared'
 import { AddMcpServerForm } from './AddMcpServerForm'
-import { StatusBadge } from './IntegrationCards'
+import { IntegrationMark, StatusBadge } from './IntegrationCards'
 
 export function McpOverview({ onOpen }: { onOpen: (slug: string) => void }) {
   const { servers, policy, canCreate, isLoading } = useManageableMcpServers()
@@ -23,7 +31,6 @@ export function McpOverview({ onOpen }: { onOpen: (slug: string) => void }) {
   if (adding) {
     return (
       <AddMcpServerForm
-        policy={policy}
         onCancel={() => setAdding(false)}
         onAdded={slug => {
           setAdding(false)
@@ -80,11 +87,7 @@ export function McpOverview({ onOpen }: { onOpen: (slug: string) => void }) {
             </button>
           )}
         </div>
-        {off && canCreate && (
-          <p className="text-sm text-muted">
-            Choose “Only those allowed to run without asking” or “All” above to add one.
-          </p>
-        )}
+        {off && canCreate && <p className="text-sm text-muted">{policyOffHint()}</p>}
         {servers.length === 0 ? (
           <EmptyState
             icon={SparklesIcon}
@@ -102,11 +105,14 @@ export function McpOverview({ onOpen }: { onOpen: (slug: string) => void }) {
                 key={server.id}
                 className="flex flex-wrap items-center justify-between gap-2 py-3"
               >
-                <div className="min-w-0">
-                  <p className="text-sm font-medium">{server.title}</p>
-                  <p className="text-sm text-muted">
-                    {server.exposedToolCount} of {server.toolCount} tools offered to agents
-                  </p>
+                <div className="flex min-w-0 items-center gap-3">
+                  <IntegrationMark title={server.title} iconUrl={server.logo} />
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">{server.title}</p>
+                    <p className="text-sm text-muted">
+                      {server.exposedToolCount} of {server.toolCount} tools on
+                    </p>
+                  </div>
                 </div>
                 <div className="flex items-center gap-3">
                   {off ? (

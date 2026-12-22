@@ -1,8 +1,10 @@
 /**
- * One AI tool connection (a remote MCP server), as the same card an integration is: its name, ONE
- * plain status, the one button that fixes it, an inline answer to "Test connection", then "Turn
- * off". In Settings (`scope="org"`) an admin also chooses how far it is trusted and which of its
- * tools agents are offered, and may remove it; in My connections (`scope="mine"`) a person links
+ * One AI tool connection (a remote MCP server), as the same card an integration is: its header (the
+ * service's logo, its name, "AI tool connection · <its host>"), ONE plain status, the one button
+ * that fixes it, an inline answer to "Test connection", then "Turn off". The logo is the one the app
+ * keeps (a `data:` URL), so the page loads nothing from the service; without one it is a letter. In
+ * Settings (`scope="org"`) an admin also chooses, tool by tool, whether agents may use it without
+ * asking, only after a person approves, or not at all (`McpToolPicker`), and may remove it; in My connections (`scope="mine"`) a person links
  * their own account where the organisation allows it. What a person may do comes from `can()` over
  * the role matrix (the reserved `mcp` integration), never a role name; the words are
  * `display/mcp.ts` and `display/integrations.ts`. The address, the short name and the service's own
@@ -12,7 +14,6 @@ import { ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import {
   type IntegrationConnection,
   type IntegrationMcpServer,
-  type IntegrationMcpTrust,
   MCP_INTEGRATION_ID,
 } from '@rocketflare/kit-contracts/integrations'
 import { useState } from 'react'
@@ -28,13 +29,11 @@ import {
   TURN_OFF_LABEL,
 } from '../../display/integrations'
 import {
+  connectionKindLine,
   MCP_AUTH_CHOICES,
   MCP_OWNERSHIP_CHOICES,
-  MCP_TRUST_CHOICES,
-  mcpPolicyAdmits,
   notAllowedSentence,
   offeredSentence,
-  trustChangeWords,
 } from '../../display/mcp'
 import { useAuth } from '../../hooks/useAuth'
 import {
@@ -47,7 +46,6 @@ import {
   useMcpConnections,
   useMcpPolicy,
   useRemoveMcpServer,
-  useUpdateMcpTrust,
 } from '../../hooks/useMcpServers'
 import { usePermissions } from '../../hooks/usePermissions'
 import { instanceOf } from '../permissions/AbilityContext'
@@ -131,48 +129,6 @@ function KeyModal({
   )
 }
 
-/** How far the organisation trusts this connection: two plain choices, each change confirmed. */
-function TrustChoice({ server, disabled }: { server: IntegrationMcpServer; disabled: boolean }) {
-  const update = useUpdateMcpTrust()
-  const [asking, setAsking] = useState<IntegrationMcpTrust | null>(null)
-  const words = asking ? trustChangeWords(server.title, asking) : null
-  return (
-    <fieldset className="space-y-2" disabled={disabled}>
-      <legend className="text-sm font-medium">When agents use it</legend>
-      {MCP_TRUST_CHOICES.map(choice => (
-        <label key={choice.value} className="flex items-start gap-2 text-sm">
-          <input
-            type="radio"
-            name={`trust-${server.id}`}
-            className="radio radio-sm mt-0.5"
-            checked={server.trust === choice.value}
-            onChange={() => server.trust !== choice.value && setAsking(choice.value)}
-          />
-          <span>
-            <span className="block font-medium">{choice.label}</span>
-            <span className="block text-muted">{choice.help}</span>
-          </span>
-        </label>
-      ))}
-      <ConfirmModal
-        isOpen={asking !== null}
-        title={words?.title ?? ''}
-        message={words?.message ?? ''}
-        confirmText={words?.confirm ?? 'Change'}
-        isLoading={update.isPending}
-        onCancel={() => setAsking(null)}
-        onConfirm={() =>
-          asking &&
-          update.mutate(
-            { serverId: server.id, trust: asking },
-            { onSuccess: () => setAsking(null) }
-          )
-        }
-      />
-    </fieldset>
-  )
-}
-
 export function McpServerCard({
   serverId,
   scope,
@@ -213,7 +169,8 @@ export function McpServerCard({
     : stored
   const status = cardStatus(connections)
   const rule = policy.data?.mcpServers ?? 'off'
-  const admitted = mcpPolicyAdmits(rule, server.trust)
+  // Usable while the organisation's setting is on; each tool's own choice says how.
+  const admitted = rule !== 'off'
   const allowedHere = server.ownership === 'both' || server.ownership === owner
   const mayManage = can(
     'manage',
@@ -304,7 +261,7 @@ export function McpServerCard({
 
   const reason = !admitted
     ? mayConfigure
-      ? notAllowedSentence(rule)
+      ? notAllowedSentence()
       : 'Your administrator has turned this one off for now.'
     : !allowedHere
       ? scope === 'org'
@@ -323,10 +280,13 @@ export function McpServerCard({
     <li className="surface-panel space-y-4" aria-label={server.title}>
       <div className="space-y-3">
         <div className="flex items-start gap-3">
-          <IntegrationMark title={server.title} iconUrl={null} />
+          <IntegrationMark title={server.title} iconUrl={server.logo} />
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-              <h3 className="text-base font-semibold">{server.title}</h3>
+              <div className="min-w-0">
+                <h3 className="text-base font-semibold">{server.title}</h3>
+                <p className="truncate text-sm text-muted">{connectionKindLine(server.url)}</p>
+              </div>
               <div className="flex items-center gap-2">
                 {checked && admitted && <span className="text-xs text-muted">{checked}</span>}
                 {admitted ? (
@@ -418,18 +378,13 @@ export function McpServerCard({
         </div>
       </div>
 
-      {mayConfigure && (
-        <div className="border-t border-[color:var(--border-subtle)] pt-4 pl-[3.25rem]">
-          <TrustChoice server={server} disabled={busy} />
-        </div>
-      )}
-
       {mayConfigure && admitted && (
         <div className="border-t border-[color:var(--border-subtle)] pt-4">
           <McpToolPicker
             serverId={server.id}
             title={server.title}
             canRefresh={live.length > 0 || connections.length > 0 || mine.length > 0}
+            policy={rule}
           />
         </div>
       )}
@@ -493,7 +448,7 @@ export function McpServerCard({
       <ConfirmModal
         isOpen={confirming === 'remove'}
         title={`Remove ${server.title}?`}
-        message={`Agents can no longer use it. Its connections and your choices about its tools are deleted.`}
+        message="Agents can no longer use it. Its connections and your choices about its tools are deleted."
         confirmText="Remove"
         confirmButtonClass="btn-error"
         isLoading={remove.isPending}

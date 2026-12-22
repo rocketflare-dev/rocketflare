@@ -1,7 +1,7 @@
 /**
  * Remote MCP servers end to end, against the in-process fake (`integrations-mcp-fake.ts`, shaped
- * like the kit's own MCP server): the organisation's policy, an admin adding, refreshing, exposing,
- * trusting and removing a server, connecting by API key and by OAuth (discovery, the app's client
+ * like the kit's own MCP server): the organisation's policy, an admin adding, refreshing, choosing
+ * how each tool may be used and removing a server, connecting by API key and by OAuth (discovery, the app's client
  * metadata document as its client id, PKCE, the resource indicator, a registration only when the
  * server requires one), a 401 refreshed once, the URL guard on everything discovered, health, the
  * abilities and tenant isolation.
@@ -30,11 +30,12 @@ import {
   listMcpServersAs,
   listMcpToolsAs,
   mcpRegistered,
+  mcpSessionFor,
   refreshMcpToolsAs,
   removeMcpServerAs,
+  resolveMcpConnection,
   updateMcpPolicyAs,
   updateMcpToolsAs,
-  updateMcpTrustAs,
   withFreshMcpTools,
 } from '../../src/mcp'
 import { completeMcpConnectAs, startMcpConnectionAs } from '../../src/mcp-connect'
@@ -81,10 +82,12 @@ function body(over: Partial<AddIntegrationMcpServerRequest> = {}): AddIntegratio
     url: MCP_URL,
     auth: { kind: 'none' },
     ownership: 'org',
-    trust: 'untrusted',
     ...over,
   }
 }
+
+/** The requests to the MCP endpoint itself (not its sign-in or its logo). */
+const mcpCalls = (server: Fake) => server.calls.filter(c => c.url.href === MCP_URL)
 
 async function code(run: () => Promise<unknown>): Promise<{ status: number; code?: string }> {
   try {
@@ -132,7 +135,7 @@ async function oauthConnected(w: World, server: Fake) {
 }
 
 describe('the organisation’s policy', () => {
-  it('defaults to off, and off refuses every server; trusted_only refuses an untrusted one', async () => {
+  it('defaults to off, and off refuses every server; every tool asks first adds one', async () => {
     const w = await world(db)
     expect((await getMcpPolicyAs(as(w, 'member'))).mcpServers).toBe('off')
     expect(await code(() => addMcpServerAs(as(w, 'admin'), body()))).toEqual({
@@ -140,32 +143,23 @@ describe('the organisation’s policy', () => {
       code: 'mcp_policy_refused',
     })
     await allow(w, 'trusted_only')
-    expect(await code(() => addMcpServerAs(as(w, 'admin'), body()))).toEqual({
-      status: 409,
-      code: 'mcp_policy_refused',
-    })
-    const added = await addMcpServerAs(as(w, 'admin'), body({ trust: 'trusted' }))
-    expect(added.trust).toBe('trusted')
+    const added = await addMcpServerAs(as(w, 'admin'), body())
+    expect(added).toMatchObject({ slug: 'acme', logo: null, exposedToolCount: 0 })
     expect((await getMcpPolicyAs(as(w, 'member'))).mcpServers).toBe('trusted_only')
   })
 })
 
 describe('who may manage a server', () => {
-  it('a member cannot add a server, change its trust, its tools or the policy, nor see its picker', async () => {
+  it('a member cannot add a server, change its tools or the policy, nor see its picker', async () => {
     const w = await world(db)
     await allow(w)
     const added = await addMcpServerAs(as(w, 'admin'), body())
-    expect(added.trust).toBe('untrusted')
     const member = as(w, 'member')
     for (const run of [
       // A server that would connect nobody: only the ability to add stands in the way.
       () =>
         addMcpServerAs(member, body({ slug: 'other', auth: { kind: 'api_key', place: 'bearer' } })),
-      () => updateMcpTrustAs(member, added.id, { trust: 'trusted' }),
-      () =>
-        updateMcpToolsAs(member, added.id, {
-          tools: [{ name: 'tool_1', exposed: true, sideEffects: null }],
-        }),
+      () => updateMcpToolsAs(member, added.id, { tools: [{ name: 'tool_1', approval: 'allow' }] }),
       () => updateMcpPolicyAs(member, { mcpServers: 'off' }),
       () => listMcpToolsAs(member, added.id),
       () => refreshMcpToolsAs(member, added.id),
@@ -173,11 +167,6 @@ describe('who may manage a server', () => {
     ]) {
       expect((await code(run)).status).toBe(403)
     }
-    const [row] = await db
-      .select()
-      .from(integrationMcpServers)
-      .where(eq(integrationMcpServers.id, added.id))
-    expect(row?.trust).toBe('untrusted')
     expect((await listMcpServersAs(as(w, 'admin'))).items.map(s => s.slug)).toEqual(['acme'])
   })
 
@@ -204,61 +193,68 @@ describe('who may manage a server', () => {
     })
   })
 
-  it('a member lists only servers the policy admits with a tool exposed; an admin lists all', async () => {
+  it('a member lists only servers with a tool on while the policy is on; an admin lists all', async () => {
     const w = await world(db)
     const server = fakeMcpServer()
     await allow(w)
     const added = await addMcpServerAs(as(w, 'admin'), body())
     expect((await listMcpServersAs(as(w, 'member'))).items).toEqual([])
+    // Listed, its tools start on: the member may use it.
     await refreshMcpToolsAs(as(w, 'admin', server), added.id)
+    expect((await listMcpServersAs(as(w, 'member'))).items.map(s => s.slug)).toEqual(['acme'])
+    await updateMcpToolsAs(as(w, 'admin'), added.id, {
+      tools: ['tool_1', 'tool_2', 'tool_3'].map(name => ({ name, approval: 'off' as const })),
+    })
     expect((await listMcpServersAs(as(w, 'member'))).items).toEqual([])
     await updateMcpToolsAs(as(w, 'admin'), added.id, {
-      tools: [{ name: 'tool_1', exposed: true, sideEffects: null }],
+      tools: [{ name: 'tool_1', approval: 'ask' }],
     })
     expect((await listMcpServersAs(as(w, 'member'))).items.map(s => s.slug)).toEqual(['acme'])
     await allow(w, 'trusted_only')
+    expect((await listMcpServersAs(as(w, 'member'))).items.map(s => s.slug)).toEqual(['acme'])
+    await allow(w, 'off')
     expect((await listMcpServersAs(as(w, 'member'))).items).toEqual([])
     expect((await listMcpServersAs(as(w, 'admin'))).items.map(s => s.exposedToolCount)).toEqual([1])
   })
 })
 
 describe('tools', () => {
-  it('a refresh caches every page; exposure and overrides are kept across refreshes and audited', async () => {
+  it('a refresh caches every page; choices and overrides are kept across refreshes and audited', async () => {
     const w = await world(db)
     const server = fakeMcpServer({ pageSize: 2 })
     await allow(w)
     const added = await addMcpServerAs(as(w, 'admin'), body())
     const listed = await refreshMcpToolsAs(as(w, 'admin', server), added.id)
-    expect(listed.tools.map(t => [t.name, t.exposed, t.effectiveSideEffects])).toEqual([
-      ['tool_1', false, 'read'],
-      ['tool_2', false, 'write'],
-      ['tool_3', false, 'read'],
+    expect(listed.tools.map(t => [t.name, t.approval, t.effectiveSideEffects])).toEqual([
+      ['tool_1', 'allow', 'read'],
+      ['tool_2', 'ask', 'write'],
+      ['tool_3', 'allow', 'read'],
     ])
     const after = await updateMcpToolsAs(as(w, 'admin'), added.id, {
       tools: [
-        { name: 'tool_1', exposed: true, sideEffects: 'write' },
-        { name: 'tool_2', exposed: true, sideEffects: null },
+        { name: 'tool_1', sideEffects: 'write' },
+        { name: 'tool_2', approval: 'off' },
       ],
     })
-    expect(after.tools.map(t => [t.name, t.exposed, t.effectiveSideEffects])).toEqual([
-      ['tool_1', true, 'write'],
-      ['tool_2', true, 'write'],
-      ['tool_3', false, 'read'],
+    // tool_1 now writes, and nobody chose to let that run unasked: it asks.
+    expect(after.tools.map(t => [t.name, t.approval, t.effectiveSideEffects])).toEqual([
+      ['tool_1', 'ask', 'write'],
+      ['tool_2', 'off', 'write'],
+      ['tool_3', 'allow', 'read'],
     ])
     expect(
       await code(() =>
         updateMcpToolsAs(as(w, 'admin'), added.id, {
-          tools: [{ name: 'never_listed', exposed: true, sideEffects: null }],
+          tools: [{ name: 'never_listed', approval: 'allow' }],
         })
       )
     ).toEqual({ status: 400, code: 'unknown_tool' })
     // The server drops a tool: the decision is kept, and named as missing.
-    server.options.tools = server.options.tools?.filter(t => t.name !== 'tool_2')
+    server.options.tools = server.options.tools?.filter(t => t.name !== 'tool_3')
     const again = await refreshMcpToolsAs(as(w, 'admin', server), added.id)
-    expect(again.missing).toEqual(['tool_2'])
+    expect(again.missing).toEqual(['tool_3'])
     expect(again.server.exposedToolCount).toBe(1)
 
-    await updateMcpTrustAs(as(w, 'admin'), added.id, { trust: 'trusted' })
     const audit = await db
       .select()
       .from(activityEvents)
@@ -269,18 +265,22 @@ describe('tools', () => {
         )
       )
       .orderBy(activityEvents.createdAt)
-    expect(audit.map(a => (a.metadata as { trust: unknown }).trust)).toEqual([
-      { before: null, after: 'untrusted' },
-      { before: 'untrusted', after: 'untrusted' },
-      { before: 'untrusted', after: 'trusted' },
-    ])
+    expect(audit.map(a => (a.metadata as { server: unknown }).server)).toEqual(['added', null])
     expect((audit[1]?.metadata as { tools?: unknown } | undefined)?.tools).toEqual([
-      { name: 'tool_1', before: null, after: { exposed: true, sideEffects: 'write' } },
-      { name: 'tool_2', before: null, after: { exposed: true, sideEffects: null } },
+      {
+        name: 'tool_1',
+        before: { approval: 'allow', sideEffects: null },
+        after: { approval: 'ask', sideEffects: 'write' },
+      },
+      {
+        name: 'tool_2',
+        before: { approval: 'ask', sideEffects: null },
+        after: { approval: 'off', sideEffects: null },
+      },
     ])
   })
 
-  it('removing a server removes its connections, their credentials and its decisions, and says what was exposed', async () => {
+  it('removing a server removes its connections, their credentials and its decisions, and says what they were', async () => {
     const w = await world(db)
     const server = fakeMcpServer({ accepts: { kind: 'bearer', tokens: new Set(['k-1']) } })
     await allow(w)
@@ -290,7 +290,7 @@ describe('tools', () => {
     )
     await refreshMcpToolsAs(as(w, 'admin', server), added.id)
     await updateMcpToolsAs(as(w, 'admin'), added.id, {
-      tools: [{ name: 'tool_1', exposed: true, sideEffects: null }],
+      tools: [{ name: 'tool_2', approval: 'off' }],
     })
     const [connection] = await connectionsOf(w, added.id)
     await removeMcpServerAs(as(w, 'admin'), added.id)
@@ -313,10 +313,14 @@ describe('tools', () => {
         )
         .orderBy(activityEvents.createdAt)
     ).slice(-1)
-    expect(last?.metadata).toMatchObject({
-      trust: { before: 'untrusted', after: null },
-      tools: [{ name: 'tool_1', before: { exposed: true, sideEffects: null }, after: null }],
-    })
+    expect(last?.metadata).toMatchObject({ server: 'removed' })
+    expect(
+      Object.fromEntries(
+        (last?.metadata as { tools: { name: string; before: { approval: string } }[] }).tools.map(
+          t => [t.name, t.before.approval]
+        )
+      )
+    ).toEqual({ tool_1: 'allow', tool_2: 'off', tool_3: 'allow' })
   })
 })
 
@@ -349,7 +353,7 @@ describe('foundation', () => {
     expect(JSON.stringify([stored, serverRow, connection])).not.toContain('acme-key-1')
 
     await refreshMcpToolsAs(as(w, 'admin', server), added.id)
-    expect(server.calls.at(-1)?.headers.get('x-acme-key')).toBe('acme-key-1')
+    expect(mcpCalls(server).at(-1)?.headers.get('x-acme-key')).toBe('acme-key-1')
     const [counted] = await db
       .select()
       .from(integrationDailyCounters)
@@ -377,7 +381,7 @@ describe('foundation', () => {
     )
     await refreshMcpToolsAs(as(w, 'admin', server), personal.id)
     await updateMcpToolsAs(as(w, 'admin'), personal.id, {
-      tools: [{ name: 'tool_1', exposed: true, sideEffects: null }],
+      tools: [{ name: 'tool_1', approval: 'allow' }],
     })
     expect(
       await code(() =>
@@ -411,7 +415,7 @@ describe('foundation', () => {
       })
     }
     await updateMcpToolsAs(as(w, 'admin'), added.id, {
-      tools: [{ name: 'tool_1', exposed: true, sideEffects: null }],
+      tools: [{ name: 'tool_1', approval: 'off' }],
     })
     const rows = await db
       .select()
@@ -467,7 +471,7 @@ describe('OAuth', () => {
     expect(opened.values.access).toBe('access-1')
     // The connection works: its token goes to the server, and only there.
     await refreshMcpToolsAs(as(w, 'admin', server), added.id)
-    expect(server.calls.at(-1)?.headers.get('authorization')).toBe('Bearer access-1')
+    expect(mcpCalls(server).at(-1)?.headers.get('authorization')).toBe('Bearer access-1')
   })
 
   it('the app’s client metadata document names the app’s own callback, and is dark without integrations', () => {
@@ -648,7 +652,7 @@ describe('tenant isolation', () => {
     const added = await addMcpServerAs(as(a, 'admin'), body())
     await refreshMcpToolsAs(as(a, 'admin', server), added.id)
     await updateMcpToolsAs(as(a, 'admin'), added.id, {
-      tools: [{ name: 'tool_1', exposed: true, sideEffects: null }],
+      tools: [{ name: 'tool_1', approval: 'allow' }],
     })
     expect((await listMcpServersAs(as(b, 'admin'))).items).toEqual([])
     expect((await listMcpServersAs(as(b, 'member'))).items).toEqual([])
@@ -658,9 +662,8 @@ describe('tenant isolation', () => {
       () => refreshMcpToolsAs(theirs, added.id),
       () =>
         updateMcpToolsAs(theirs, added.id, {
-          tools: [{ name: 'tool_1', exposed: false, sideEffects: null }],
+          tools: [{ name: 'tool_1', approval: 'off' }],
         }),
-      () => updateMcpTrustAs(theirs, added.id, { trust: 'trusted' }),
       () => startMcpConnectionAs(theirs, added.id, { owner: 'org' }),
       () => removeMcpServerAs(theirs, added.id),
     ]) {
@@ -668,7 +671,7 @@ describe('tenant isolation', () => {
     }
     // B's own server may take the same slug: slugs are unique per organisation.
     expect((await addMcpServerAs(as(b, 'admin'), body())).slug).toBe('acme')
-    expect((await listMcpToolsAs(as(a, 'admin'), added.id)).server.exposedToolCount).toBe(1)
+    expect((await listMcpToolsAs(as(a, 'admin'), added.id)).server.exposedToolCount).toBe(3)
   })
 })
 
@@ -716,8 +719,14 @@ describe('MCP 2026-07-28', () => {
         era,
         version: era === 'modern' ? '2026-07-28' : '2025-11-25',
       })
-      const before = server.calls.length
-      await refreshMcpToolsAs(as(w, 'admin', server), added.id)
+      // A later call over a new session (Check for new tools asks the server who it is again, for
+      // its icons; a call does not).
+      const row = await serverRow(added.id)
+      const env = { db: db as never, cfg: APP, units: [], fetch: server.fetch }
+      const acting = { actor: systemActor('kit-integrations'), userId: null, actingAs: 'system' }
+      const connection = await resolveMcpConnection(env, row, acting as never)
+      const before = server.rpcs().length
+      await mcpSessionFor(env as never, row, connection as never, acting as never).listTools()
       expect(server.rpcs().slice(before)).toEqual(
         era === 'modern'
           ? ['tools/list']

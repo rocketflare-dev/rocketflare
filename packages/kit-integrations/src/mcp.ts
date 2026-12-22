@@ -1,6 +1,6 @@
 /**
  * Remote MCP servers, as an organisation manages them: its policy, the servers an admin adds, their
- * tools and the admin's decisions on each, trust, and removal. Behind the `/api/integrations/mcp/…`
+ * tools and the admin's choice for each (allow, ask, off), their logo, and removal. Behind the `/api/integrations/mcp/…`
  * routes. Connecting to a server is `mcp-connect.ts`; speaking to one is `client/mcp-transport.ts`
  * over the integrations client.
  *
@@ -12,16 +12,17 @@
  * (`oauthClient`) instead of an installation's app.
  *
  * **Who may do what is the role matrix's**, asked of `Integration { integrationId: 'mcp' }`: `read`
- * to list and read the policy, `create` to add, `update` to refresh, expose, trust or set the
- * policy, `delete` to remove. Never a role name. Every entry point asserts for itself in the order
+ * to list and read the policy, `create` to add, `update` to refresh, choose a tool's approval or
+ * set the policy, `delete` to remove. Never a role name. Every entry point asserts for itself in the order
  * `connections.ts` documents: the flag, the row by the caller's tenant (404), then the ability.
  *
- * - **The policy narrows, never grants**: `off` (no row) refuses every add and offers nothing,
- *   `trusted_only` admits only servers marked trusted. A member lists only servers they may use:
- *   the policy admits their trust and an admin exposed at least one tool.
- * - **A trust or exposure change writes `integration.mcp_exposure_changed`**, naming who made it,
- *   with the decisions before and after. Adding a server is a change from nothing, removing one a
- *   change to nothing.
+ * - **The policy narrows, never grants**: `off` (no row) refuses every add and offers nothing;
+ *   `trusted_only` (every tool asks first) turns every `allow` into `ask` (`mcpEffectiveApproval`).
+ *   A member lists only servers they may use: the policy is on and at least one tool is not off.
+ * - **Each tool has one choice**, a row by name (`approvalOf`): it starts as `mcpDefaultApproval`
+ *   says (read-only: allow; else ask) when its server first lists it, and an admin changes it.
+ * - **A change to a tool's choice writes `integration.mcp_exposure_changed`**, naming who made it,
+ *   with the decisions before and after. Adding and removing a server write it too.
  * - **No credential leaves**: an API key is sealed in the vault on the way in; a server on the wire
  *   says nothing of how it signs in beyond its kind.
  */
@@ -36,14 +37,15 @@ import {
   type IntegrationMcpServerListResponse,
   type IntegrationMcpServerPolicy,
   type IntegrationMcpServerToolsResponse,
-  type IntegrationMcpTrust,
+  type IntegrationMcpTool,
+  type IntegrationMcpToolApproval,
   integrationMcpToolSchema,
   MCP_INTEGRATION_ID,
-  mcpPolicyAdmits,
+  mcpDefaultApproval,
+  mcpLogoSchema,
   mcpToolSideEffects,
   type UpdateIntegrationMcpPolicyRequest,
   type UpdateIntegrationMcpToolsRequest,
-  type UpdateIntegrationMcpTrustRequest,
 } from '@rocketflare/kit-contracts/integrations'
 import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
 import { deploymentFeatures } from '@rocketflare/kit-core/features/internal/resolve'
@@ -65,6 +67,7 @@ import { and, eq, inArray } from 'drizzle-orm'
 import { type ActingParty, createIntegrationClient } from './client/client'
 import type { ClientEnv } from './client/env'
 import { IntegrationError } from './client/errors'
+import { fetchMcpLogo } from './client/mcp-logo'
 import { guardedUrl, registeredClientFor } from './client/mcp-oauth'
 import { mcpToolShapes } from './client/mcp-tool-shape'
 import {
@@ -119,12 +122,20 @@ export function mcpInstance(tenantId: string) {
   return tenantInstance('Integration', { tenantId, integrationId: MCP_INTEGRATION_ID }, tenantId)
 }
 
-/** Does `policy` admit a server of `trust`? */
-export function policyAdmits(
-  policy: IntegrationMcpServerPolicy,
-  trust: IntegrationMcpTrust
-): boolean {
-  return mcpPolicyAdmits(policy, trust)
+/** Does `policy` let any server be added and used? Only `off` refuses. */
+export function policyOn(policy: IntegrationMcpServerPolicy): boolean {
+  return policy !== 'off'
+}
+
+/**
+ * A tool's own choice: the admin's row, else the one it starts with (`mcpDefaultApproval`). The
+ * organisation's policy is laid over it apart (`mcpEffectiveApproval`).
+ */
+export function approvalOf(
+  tool: Pick<IntegrationMcpTool, 'readOnlyHint'>,
+  row: Pick<ExposureRow, 'approval' | 'sideEffects'> | undefined
+): IntegrationMcpToolApproval {
+  return row?.approval ?? mcpDefaultApproval(tool, row?.sideEffects ?? null)
 }
 
 /** The organisation's policy; no row is `off`. */
@@ -187,10 +198,12 @@ async function exposuresOf(
     )
 }
 
-/** The tools an admin exposed that the server still lists. */
+/** The tools the server lists that are not `off`. */
 function exposedCount(row: McpServerRow, exposures: readonly ExposureRow[]): number {
-  const listed = new Set(row.tools.map(t => t.name))
-  return exposures.filter(e => e.serverId === row.id && e.exposed && listed.has(e.toolName)).length
+  const byName = new Map(
+    exposures.filter(e => e.serverId === row.id).map(e => [e.toolName, e] as const)
+  )
+  return row.tools.filter(t => approvalOf(t, byName.get(t.name)) !== 'off').length
 }
 
 /** A server on the wire: never a credential, a discovery or a registered client. */
@@ -205,7 +218,8 @@ export function toMcpServer(
     url: row.url,
     auth: row.auth,
     ownership: row.ownership,
-    trust: row.trust,
+    // A value written any other way than the logo fetch is not shown.
+    logo: row.logo && mcpLogoSchema.safeParse(row.logo).success ? row.logo : null,
     toolsFetchedAt: row.toolsFetchedAt,
     toolCount: row.tools.length,
     exposedToolCount: exposedCount(row, exposures),
@@ -234,7 +248,7 @@ function toToolsResponse(
       const shape = shapes.get(tool.name)
       return {
         ...tool,
-        exposed: decision?.exposed ?? false,
+        approval: approvalOf(tool, decision),
         sideEffects,
         effectiveSideEffects: mcpToolSideEffects(tool, sideEffects),
         agentName: shape?.ok ? shape.agentName : null,
@@ -271,8 +285,8 @@ export async function loadMcpServerFor(
 
 /**
  * A server the caller may connect to or use. An admin (who may `update` the organisation's MCP
- * servers) reaches any, refused 409 when the policy does not admit it; anyone else reaches only
- * one they could list (the policy admits it and a tool is exposed), else the 404 of an absent one.
+ * servers) reaches any, refused 409 while the policy is off; anyone else reaches only one they
+ * could list (the policy is on and a tool is not off), else the 404 of an absent one.
  */
 export async function loadUsableMcpServer(
   scope: Pick<IntegrationsScope, 'db' | 'auth'>,
@@ -281,7 +295,7 @@ export async function loadUsableMcpServer(
   const row = await loadMcpServerFor(scope, id, 'read')
   const tenantId = tenantOf(scope.auth)
   const policy = await readMcpPolicy(scope.db, tenantId)
-  const admitted = policyAdmits(policy.mcpServers, row.trust)
+  const admitted = policyOn(policy.mcpServers)
   if (scope.auth.ability.can('update', mcpInstance(tenantId))) {
     if (!admitted) {
       throw new ConflictError(
@@ -350,7 +364,7 @@ export async function updateMcpPolicyAs(
 
 /**
  * `GET /api/integrations/mcp/servers`: every server for whoever may change them, else only the
- * ones the caller may use (the policy admits it, an admin exposed a tool).
+ * ones the caller may use (the policy is on, a tool is not off).
  */
 export async function listMcpServersAs(
   scope: IntegrationsScope
@@ -376,7 +390,7 @@ export async function listMcpServersAs(
   const policy = await readMcpPolicy(db, tenantId)
   return {
     items: rows
-      .filter(row => policyAdmits(policy.mcpServers, row.trust) && exposedCount(row, exposures) > 0)
+      .filter(row => policyOn(policy.mcpServers) && exposedCount(row, exposures) > 0)
       .map(row => toMcpServer(row, exposures)),
   }
 }
@@ -497,11 +511,9 @@ export async function addMcpServerAs(
   if (!parsed.success) throw new ValidationError(parsed.error.issues)
   const body = parsed.data
   const policy = await readMcpPolicy(db, tenantId)
-  if (!policyAdmits(policy.mcpServers, body.trust)) {
+  if (!policyOn(policy.mcpServers)) {
     throw new ConflictError(
-      policy.mcpServers === 'off'
-        ? 'The organisation does not allow MCP servers. Change the policy first.'
-        : 'The organisation allows only trusted MCP servers.',
+      'The organisation does not allow MCP servers. Change the policy first.',
       'mcp_policy_refused'
     )
   }
@@ -529,7 +541,6 @@ export async function addMcpServerAs(
         url: body.url,
         auth: body.auth,
         ownership: body.ownership,
-        trust: body.trust,
         createdByUserId: auth.user.id,
         updatedByUserId: auth.user.id,
       })
@@ -551,12 +562,7 @@ export async function addMcpServerAs(
         body.apiKey !== undefined ? [{ name: MCP_API_KEY_FIELD, value: body.apiKey.trim() }] : [],
     })
   }
-  await recordExposureChange(scope, {
-    serverId: row.id,
-    slug: row.slug,
-    trust: { before: null, after: row.trust },
-    tools: [],
-  })
+  await recordExposureChange(scope, { serverId: row.id, slug: row.slug, server: 'added', tools: [] })
   return toMcpServer(row, [])
 }
 
@@ -845,14 +851,23 @@ function envOf(scope: IntegrationsScope): ClientEnv {
  */
 export const MCP_TOOLS_MIN_FRESH_MS = 60_000
 
-/** Every page of `tools/list` over `connection`, cached on the row with its caching hints. */
+/**
+ * Every page of `tools/list` over `connection`, cached on the row with its caching hints. A tool
+ * listed for the first time gets its starting choice as a row (`mcpDefaultApproval`), so a later
+ * change of the server's hint never changes what the admin found. With `logo`, the session's
+ * hello names the server's icons and the logo is fetched again (`client/mcp-logo.ts`); none found
+ * keeps the one there was.
+ */
 async function listAndCache(
   env: ClientEnv,
   server: McpServerRow,
   connection: ConnectionRow,
-  acting: ActingParty
+  acting: ActingParty,
+  options: { readonly logo?: boolean } = {}
 ): Promise<McpServerRow> {
-  const list: McpToolList = await mcpSessionFor(env, server, connection, acting).listTools()
+  const session = mcpSessionFor(env, server, connection, acting)
+  const hello = options.logo ? await session.open() : null
+  const list: McpToolList = await session.listTools()
   if (list.dropped.length > 0) {
     loggerFor(env.cfg as never, {}).warn(
       {
@@ -870,10 +885,25 @@ async function listAndCache(
     return parsed.success ? [parsed.data] : []
   })
   const fetchedAt = (env.now ?? (() => new Date()))()
+  const logo = hello ? await fetchMcpLogo(env.fetch ?? fetch, server.url, hello.icons) : null
+  if (tools.length > 0) {
+    await env.db
+      .insert(integrationMcpToolExposures)
+      .values(
+        tools.map(tool => ({
+          tenantId: server.tenantId,
+          serverId: server.id,
+          toolName: tool.name,
+          approval: mcpDefaultApproval(tool, null),
+        }))
+      )
+      .onConflictDoNothing()
+  }
   const [updated] = await env.db
     .update(integrationMcpServers)
     .set({
       tools,
+      ...(logo ? { logo } : {}),
       toolsFetchedAt: fetchedAt,
       toolsCache: {
         ttlMs: list.ttlMs,
@@ -938,7 +968,7 @@ export async function withFreshMcpTools(
  * probe or `initialize` the server's era needs), cached as the server gave them (a tool the cache's
  * schema refuses, or whose `x-mcp-header` is invalid, is left out) with its caching hints. Run as
  * the admin who asked, on their own connection where the server allows one, else the
- * organisation's.
+ * organisation's. The logo is fetched again with it.
  */
 export async function refreshMcpToolsAs(
   scope: IntegrationsScope,
@@ -953,7 +983,7 @@ export async function refreshMcpToolsAs(
   }
   let updated: McpServerRow
   try {
-    updated = await listAndCache(envOf(scope), row, connection, acting)
+    updated = await listAndCache(envOf(scope), row, connection, acting, { logo: true })
   } catch (error) {
     if (error instanceof McpClientError || error instanceof IntegrationError) {
       throw new ApiError(
@@ -970,10 +1000,9 @@ export async function refreshMcpToolsAs(
 }
 
 /**
- * The first connection to a server whose tools nobody has listed yet lists them, as the person
- * who connected, so an admin finds them ready to switch on. Best effort: a failure leaves the
- * list empty for Check for new tools, and never undoes the connection. Offering a tool stays the
- * admin's choice.
+ * The first connection to a server whose tools nobody has listed yet lists them (and fetches its
+ * logo), as the person who connected, so an admin finds them with their starting choices. Best
+ * effort: a failure leaves the list empty for Check for new tools, and never undoes the connection.
  */
 export async function listToolsOnFirstConnection(
   scope: IntegrationsScope,
@@ -996,7 +1025,7 @@ export async function listToolsOnFirstConnection(
       userId: scope.auth.user.id,
       actingAs: 'person',
     }
-    await listAndCache(envOf(scope), row, connection, acting)
+    await listAndCache(envOf(scope), row, connection, acting, { logo: true })
   } catch (err) {
     loggerFor(scope.cfg, {}).warn(
       { err, integration: MCP_INTEGRATION_ID, server: serverId },
@@ -1006,8 +1035,11 @@ export async function listToolsOnFirstConnection(
 }
 
 /**
- * `PUT /api/integrations/mcp/servers/:id/tools`: expose or hide the tools named, and set or clear
- * their side-effect override. A name the server never listed and nobody decided on is a 400.
+ * `PUT /api/integrations/mcp/servers/:id/tools`: set the tools named to `allow`, `ask` or `off`, and
+ * set or clear their side-effect override; a field left out keeps its value. A name the server
+ * never listed and nobody decided on is a 400. A write set to `allow` is recorded as asked: the
+ * screen confirms it first. An override that makes an `allow` tool a write, with no approval in
+ * the same entry, moves it to `ask`: nobody chose to let that write run unasked.
  */
 export async function updateMcpToolsAs(
   scope: IntegrationsScope,
@@ -1018,7 +1050,8 @@ export async function updateMcpToolsAs(
   const row = await loadMcpServerFor(scope, id, 'update')
   const before = await exposuresOf(db, row.tenantId, [row.id])
   const byName = new Map(before.map(e => [e.toolName, e]))
-  const known = new Set([...row.tools.map(t => t.name), ...byName.keys()])
+  const listedByName = new Map(row.tools.map(t => [t.name, t]))
+  const known = new Set([...listedByName.keys(), ...byName.keys()])
   const unknown = request.tools.map(t => t.name).filter(name => !known.has(name))
   if (unknown.length > 0) {
     throw new BadRequestError(`${row.title} has no tool of that name`, 'unknown_tool', {
@@ -1028,11 +1061,16 @@ export async function updateMcpToolsAs(
   const changed: IntegrationMcpExposureChanged['tools'] = []
   for (const tool of request.tools) {
     const was = byName.get(tool.name)
-    const values = {
-      exposed: tool.exposed,
-      sideEffects: tool.sideEffects,
-      updatedByUserId: auth.user.id,
-    }
+    const listed = listedByName.get(tool.name) ?? { readOnlyHint: null }
+    const wasApproval = approvalOf(listed, was)
+    const wasSideEffects = was?.sideEffects ?? null
+    const sideEffects = tool.sideEffects === undefined ? wasSideEffects : tool.sideEffects
+    const nowWrites =
+      mcpToolSideEffects(listed, sideEffects) === 'write' &&
+      mcpToolSideEffects(listed, wasSideEffects) === 'read'
+    const approval =
+      tool.approval ?? (nowWrites && wasApproval === 'allow' ? ('ask' as const) : wasApproval)
+    const values = { approval, sideEffects, updatedByUserId: auth.user.id }
     await db
       .insert(integrationMcpToolExposures)
       .values({ tenantId: row.tenantId, serverId: row.id, toolName: tool.name, ...values })
@@ -1044,11 +1082,11 @@ export async function updateMcpToolsAs(
         ],
         set: values,
       })
-    if (was?.exposed !== tool.exposed || (was?.sideEffects ?? null) !== tool.sideEffects) {
+    if (!was || wasApproval !== approval || wasSideEffects !== sideEffects) {
       changed.push({
         name: tool.name,
-        before: was ? { exposed: was.exposed, sideEffects: was.sideEffects } : null,
-        after: { exposed: tool.exposed, sideEffects: tool.sideEffects },
+        before: was ? { approval: wasApproval, sideEffects: wasSideEffects } : null,
+        after: { approval, sideEffects },
       })
     }
   }
@@ -1062,7 +1100,7 @@ export async function updateMcpToolsAs(
     await recordExposureChange(scope, {
       serverId: row.id,
       slug: row.slug,
-      trust: { before: row.trust, after: row.trust },
+      server: null,
       tools: changed,
     })
   }
@@ -1070,38 +1108,9 @@ export async function updateMcpToolsAs(
 }
 
 /**
- * `PUT /api/integrations/mcp/servers/:id/trust`: whatever the policy (the policy decides what is
- * offered, so a server lowered under `trusted_only` is simply no longer offered).
- */
-export async function updateMcpTrustAs(
-  scope: IntegrationsScope,
-  id: string,
-  request: UpdateIntegrationMcpTrustRequest
-): Promise<IntegrationMcpServer> {
-  const { db, auth } = scope
-  const row = await loadMcpServerFor(scope, id, 'update')
-  const [updated] = await db
-    .update(integrationMcpServers)
-    .set({ trust: request.trust, updatedByUserId: auth.user.id })
-    .where(
-      and(eq(integrationMcpServers.tenantId, row.tenantId), eq(integrationMcpServers.id, row.id))
-    )
-    .returning()
-  if (row.trust !== request.trust) {
-    await recordExposureChange(scope, {
-      serverId: row.id,
-      slug: row.slug,
-      trust: { before: row.trust, after: request.trust },
-      tools: [],
-    })
-  }
-  return toMcpServer(updated ?? row, await exposuresOf(db, row.tenantId, [row.id]))
-}
-
-/**
  * `DELETE /api/integrations/mcp/servers/:id` → 204: each connection's sign-in revoked at the server
  * (best effort, `revoke.ts`), then the server, its connections with their credentials, and its
- * decisions, in the database (cascades). The audit names every tool that was exposed.
+ * decisions, in the database (cascades). The audit names every tool's decision as it was.
  */
 export async function removeMcpServerAs(scope: IntegrationsScope, id: string): Promise<void> {
   const { db } = scope
@@ -1129,10 +1138,10 @@ export async function removeMcpServerAs(scope: IntegrationsScope, id: string): P
   await recordExposureChange(scope, {
     serverId: row.id,
     slug: row.slug,
-    trust: { before: row.trust, after: null },
+    server: 'removed',
     tools: exposures.map(e => ({
       name: e.toolName,
-      before: { exposed: e.exposed, sideEffects: e.sideEffects },
+      before: { approval: e.approval, sideEffects: e.sideEffects },
       after: null,
     })),
   })

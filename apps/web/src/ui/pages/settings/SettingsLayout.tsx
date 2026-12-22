@@ -159,7 +159,7 @@ export default function SettingsLayout({
     }
   )
   // AI tool connections: the organisation's rule and where one is added (in the AI group), then
-  // one item each in Integrations. Who
+  // one item each in Integrations, with the service's logo. Who
   // sees them is the matrix asked about the reserved `mcp` integration (`useManageableMcpServers`).
   const mcp = useManageableMcpServers()
   const [params, setParams] = useSearchParams()
@@ -182,7 +182,8 @@ export default function SettingsLayout({
         ...mcp.servers.map(({ server, attention }) => ({
           id: mcpServerTabId(server.slug),
           label: server.title,
-          icon: <IntegrationMark title={server.title} iconUrl={null} small />,
+          // The service's logo, as the app keeps it (a `data:` URL): nothing loads from the service.
+          icon: <IntegrationMark title={server.title} iconUrl={server.logo} small />,
           badge: attention ? (
             <>
               <span className="sr-only">, needs attention</span>

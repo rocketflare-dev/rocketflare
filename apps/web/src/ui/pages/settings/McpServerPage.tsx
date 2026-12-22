@@ -1,6 +1,7 @@
 /**
- * Settings → AI tool connections → one connection: its card (status, the one button that fixes it,
- * how far it is trusted, which tools agents are offered, the details), and what the sign-in redirect
+ * Settings → AI tool connections → one connection: its card (its logo, name and host, the status,
+ * the one button that fixes it, each tool's choice of Always allow, Needs approval or Off, the
+ * details), and what the sign-in redirect
  * said when it brought the person back. The card and its words are the kit's
  * (`components/integrations`); this is its frame.
  */

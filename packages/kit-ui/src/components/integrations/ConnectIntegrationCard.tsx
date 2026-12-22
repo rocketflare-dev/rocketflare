@@ -4,7 +4,8 @@
  * organisation's) and brings them back to the same conversation; an API-key service opens its key
  * form in place. Where the organisation does not let people connect their own account the card says
  * to ask an administrator and has no button. Words: no sign-in protocol, no credential, no tool name.
- * A remote MCP server's tool names the server (`mcpServerId`): the card connects the person to it.
+ * A remote MCP server's tool names the server (`mcpServerId`): the card connects the person to it,
+ * under the service's logo as the app keeps it (a `data:` URL, so nothing loads from the service).
  */
 import {
   type IntegrationOverviewItem,
@@ -100,7 +101,7 @@ function ConnectMcpServer({
 
   const server = servers.data?.items.find(s => s.id === serverId)
   if (!server) return null
-  const item = { title: server.title, iconUrl: null }
+  const item = { title: server.title, iconUrl: server.logo }
   const connected =
     done ||
     (mine.data?.items ?? []).some(

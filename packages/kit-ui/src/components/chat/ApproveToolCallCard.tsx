@@ -6,10 +6,21 @@
  * it is read-only and says the outcome in plain words, with the result's own short summary when the
  * tool gave one ("Approved: published q4-report"). After an answer it asks the chat to go on
  * (`continueAfterApproval`), so the assistant says what happened without the person writing again.
+ * A call to an AI tool connection's tool (`<its short name>_<tool>`) shows that service's logo
+ * beside the ask, from the connections the person may use; it asks for them only where the
+ * `integrations` feature is on and the name could be one, and a name that matches none leaves the
+ * card as it is.
  */
 import { type ChatApproval, chatApprovalCardValueSchema } from '@rocketflare/kit-contracts/ai/chat'
+import {
+  type IntegrationMcpServer,
+  MCP_SERVER_SLUG_PATTERN,
+} from '@rocketflare/kit-contracts/integrations'
 import { ApiError } from '../../api/api-client'
 import { useAnswerChatApproval, useChatApproval } from '../../hooks/useChatApproval'
+import { useIntegrationMcpServers } from '../../hooks/useMcpServers'
+import { useFeature } from '../../hooks/usePermissions'
+import { IntegrationMark } from '../integrations/IntegrationCards'
 import type { ChatCardProps } from '../plugins/plugin-slots'
 
 /** The words for an answered (or lapsed) ask. Pure. */
@@ -31,6 +42,20 @@ export function approvalOutcome(
     default:
       return current === false ? 'Expired.' : null
   }
+}
+
+/** Could `toolName` be an AI tool connection's tool: a short name, `_`, then the tool? Pure. */
+export function couldBeConnectionTool(toolName: string | undefined): boolean {
+  const cut = toolName?.indexOf('_') ?? -1
+  return cut > 0 && MCP_SERVER_SLUG_PATTERN.test((toolName as string).slice(0, cut))
+}
+
+/** The AI tool connection whose tool `toolName` is, among `servers`; undefined when none. Pure. */
+export function connectionForTool(
+  toolName: string,
+  servers: readonly IntegrationMcpServer[]
+): IntegrationMcpServer | undefined {
+  return servers.find(s => toolName.startsWith(`${s.slug}_`))
 }
 
 export default function ApproveToolCallCard(props: ChatCardProps) {
@@ -60,6 +85,9 @@ function ApprovalCard({
   const approval = useChatApproval(conversationId, approvalId)
   const answer = useAnswerChatApproval(conversationId, approvalId)
   const data = approval.data
+  const integrations = useFeature('integrations')
+  const servers = useIntegrationMcpServers(integrations && couldBeConnectionTool(data?.toolName))
+  const service = data ? connectionForTool(data.toolName, servers.data?.items ?? []) : undefined
   if (!data) {
     return approval.isPending ? (
       <div className="surface-panel p-3" aria-busy="true" data-testid="approve-tool-call-card">
@@ -82,7 +110,14 @@ function ApprovalCard({
       aria-label={data.message}
       data-testid="approve-tool-call-card"
     >
-      <p className="text-sm font-semibold">{data.message}</p>
+      {service ? (
+        <div className="flex items-center gap-2">
+          <IntegrationMark title={service.title} iconUrl={service.logo} small />
+          <p className="min-w-0 text-sm font-semibold">{data.message}</p>
+        </div>
+      ) : (
+        <p className="text-sm font-semibold">{data.message}</p>
+      )}
       {data.fields.length > 0 && (
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
           {data.fields.map(field => (
