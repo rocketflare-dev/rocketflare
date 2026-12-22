@@ -11,6 +11,8 @@ export const SAMPLE_ARGS: Readonly<Record<string, readonly unknown[]>> = {
   'integrations.mcpConnections': ['mine'],
   'integrations.deliveries': ['calendar', 20],
   'integrations.delivery': ['del-1'],
+  'integrations.outbound': ['shop'],
+  'integrations.outboundDeliveries': ['shop', 20],
   'integrations.endpoints': ['calendar'],
   'members.list': [{ page: 2, q: 'ann' }],
   'invitations.list': [{ page: 2 }],

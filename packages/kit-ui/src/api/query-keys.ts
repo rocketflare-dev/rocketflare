@@ -101,6 +101,12 @@ const CORE_QUERY_KEYS = {
     /** The addresses one integration's vendor sends to */
     endpoints: (integrationId: string) =>
       ['integrations', 'webhooks', 'endpoints', integrationId] as const,
+    /** The outbound webhooks one integration declares, with this organisation's switches */
+    outbound: (integrationId: string) =>
+      ['integrations', 'outbound', 'list', integrationId] as const,
+    /** The send log of one integration, newest first, `size` of them */
+    outboundDeliveries: (integrationId: string, size: number) =>
+      ['integrations', 'outbound', 'deliveries', integrationId, size] as const,
     mcpConnections: (owner: 'all' | 'mine') =>
       ['integrations', 'mcp', 'connections', owner] as const,
   },

@@ -102,6 +102,7 @@ its config into the unit's shared `config`. `pnpm cli integrations connect <id>`
   message id (`standardWebhooks.sign(secret, ctx.deliveryId, new Date(), body)` for a target that expects
   Standard Webhooks) so the target can drop a repeat. An integration of people's own accounts (`ownership: 'user'`)
   sends nothing: an outbound send is the organisation's
+- The card's Details shows "Sends to <Vendor>": a switch with On or Off beside it per declared send, Turn on again after an automatic shut-off, and "Recent sends" with Replay. Its main lines say none of webhook, payload, endpoint, HMAC or digest
 - The log keeps a digest of what went out, never the body, and a reason in fixed words: never put a body, a URL
   with a secret or the vendor's message in an error you throw. `INTEGRATIONS_OUTBOUND_MAX_FAILURES` deliveries
   failing in a row turn the key off and tell the admins once

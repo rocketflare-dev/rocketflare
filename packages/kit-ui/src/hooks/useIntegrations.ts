@@ -14,12 +14,16 @@ import {
   getIntegrationDeliveryRoute,
   getIntegrationOverviewRoute,
   listIntegrationDeliveriesRoute,
+  listIntegrationOutboundDeliveriesRoute,
+  listIntegrationOutboundRoute,
   listIntegrationWebhookEndpointsRoute,
   replayIntegrationDeliveryRoute,
+  replayIntegrationOutboundDeliveryRoute,
   rotateIntegrationWebhookSecretRoute,
   startIntegrationConnectionRoute,
   testIntegrationConnectionRoute,
   updateIntegrationInstallationRoute,
+  updateIntegrationOutboundRoute,
 } from '@rocketflare/kit-contracts/routes/integrations'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '../api/query-keys'
@@ -134,6 +138,56 @@ export function useRotateIntegrationWebhookSecret() {
         params: { id },
         body: { overlapMinutes: 24 * 60 },
       }),
+    onSuccess: refetch,
+  })
+}
+
+/** The outbound webhooks an integration declares, with this organisation's switches. */
+export function useIntegrationOutbound(integrationId: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.integrations.outbound(integrationId),
+    queryFn: () => callRoute(listIntegrationOutboundRoute, { query: { integrationId } }),
+    enabled,
+  })
+}
+
+/** The one thing an admin sets: a declared webhook on or off. */
+export function useSetIntegrationOutbound() {
+  const refetch = useRefetchOverview()
+  return useMutation({
+    mutationFn: (args: { integrationId: string; key: string; enabled: boolean }) =>
+      callRoute(updateIntegrationOutboundRoute, {
+        params: { integrationId: args.integrationId, key: args.key },
+        body: { enabled: args.enabled },
+      }),
+    onSuccess: refetch,
+  })
+}
+
+/** What an integration sent, newest first, the first `size`; read again while one is in flight. */
+export function useIntegrationOutboundDeliveries(
+  integrationId: string,
+  size: number,
+  enabled = true
+) {
+  return useQuery({
+    queryKey: queryKeys.integrations.outboundDeliveries(integrationId, size),
+    queryFn: () =>
+      callRoute(listIntegrationOutboundDeliveriesRoute, {
+        query: { integrationId, page: 1, pageSize: size },
+      }),
+    enabled,
+    refetchInterval: query =>
+      query.state.data?.items.some(i => i.status === 'pending') ? 3000 : false,
+  })
+}
+
+/** Send one delivery again. The log and the lines are read again. */
+export function useReplayIntegrationOutboundDelivery() {
+  const refetch = useRefetchOverview()
+  return useMutation({
+    mutationFn: (id: string) =>
+      callRoute(replayIntegrationOutboundDeliveryRoute, { params: { id } }),
     onSuccess: refetch,
   })
 }
