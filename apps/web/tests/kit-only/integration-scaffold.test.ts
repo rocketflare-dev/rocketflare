@@ -12,9 +12,12 @@
  */
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
+  addToList,
+  formatWritten,
   planIntegration,
   ScaffoldError,
   writePlan,
@@ -23,6 +26,8 @@ import {
 const REPO = path.resolve(import.meta.dirname, '../../../..')
 const WEB = path.join(REPO, 'apps/web')
 const UNIT = 'zz-scaffold-check'
+/** A domain that does not exist yet: the scaffold creates it (`--new-domain`). */
+const NEW_UNIT = 'zz-scaffold-new'
 const inMemory = (present: string[]) => (rel: string) => present.includes(rel)
 
 describe('the plan', () => {
@@ -64,6 +69,71 @@ describe('the plan', () => {
     expect(shared?.content).toContain('BIG_CO_CLIENT_SECRET')
     expect(plan.devVars?.append).toContain('# BIG_CO_CLIENT_SECRET=')
     expect(plan.files[0].content).toContain("clientIdKey: 'BIG_CO_CLIENT_ID'")
+  })
+
+  it('R1: a missing domain is refused with the flag that creates it, and created with it', () => {
+    const none = inMemory([])
+    expect(() => planIntegration({ id: 'crm-link', unit: 'crm-link', exists: none })).toThrow(
+      /--new-domain/
+    )
+    const present = inMemory(['apps/web/src/app.ts', 'packages/shared/src/app.ts'])
+    const plan = planIntegration({
+      id: 'crm-link',
+      unit: 'crm-link',
+      exists: present,
+      newDomain: true,
+      title: 'Acme CRM',
+      host: 'api.acmecrm.com',
+    })
+    expect(plan.files.map((f: { path: string }) => f.path).sort()).toEqual([
+      'apps/web/src/crm-link/index.ts',
+      'apps/web/src/crm-link/integrations/crm-link.ts',
+      'apps/web/tests/crm-link/config/crm-link-integration.test.ts',
+      'packages/shared/src/crm-link/index.ts',
+    ])
+    expect(plan.edits.map((e: { path: string }) => e.path)).toEqual([
+      'apps/web/src/app.ts',
+      'packages/shared/src/app.ts',
+    ])
+    const source = plan.files.find((f: { path: string }) =>
+      f.path.endsWith('integrations/crm-link.ts')
+    )
+    expect(source?.content).toContain("title: 'Acme CRM'")
+    expect(source?.content).toContain("hosts: ['api.acmecrm.com']")
+    expect(source?.content).not.toContain('example.com')
+    // An existing domain is never re-created, whatever the flag says.
+    const there = planIntegration({
+      id: 'acme',
+      unit: 'billing',
+      exists: inMemory(['apps/web/src/billing']),
+      newDomain: true,
+    })
+    expect(there.files).toHaveLength(2)
+  })
+
+  it('R1: --title and --host are checked, so a quote or a URL cannot break the generated file', () => {
+    const exists1 = inMemory(['apps/web/src/billing'])
+    const plan = (over: object) =>
+      planIntegration({ id: 'acme', unit: 'billing', exists: exists1, ...over })
+    expect(() => plan({ title: "Acme's" })).toThrow(/--title/)
+    expect(() => plan({ host: 'https://api.acme.com' })).toThrow(/--host/)
+    expect(() => plan({ host: 'localhost' })).toThrow(/--host/)
+    expect(() => plan({ auth: 'oauth2', loginHost: 'nope' })).toThrow(/--login-host/)
+    expect(plan({ title: 'Rocketflare CRM' }).files[0].content).toContain('Rocketflare CRM')
+  })
+
+  it('R1: addToList keeps the entries a list already has', () => {
+    const src = `import type { X } from 'x'\n\nexport const APP_DOMAINS = [a, b] as const satisfies readonly X[]\n`
+    const out = addToList(src, {
+      list: 'APP_DOMAINS',
+      importLine: "import { c } from './c'",
+      entry: 'c',
+    })
+    expect(out).toContain('APP_DOMAINS = [a, b, c] as const')
+    expect(out).toContain("import { c } from './c'")
+    expect(() =>
+      addToList('export {}', { list: 'APP_DOMAINS', importLine: '', entry: 'c' })
+    ).toThrow(/by hand/)
   })
 
   it('a plugin keeps its test inside itself', () => {
@@ -124,23 +194,63 @@ describe('what it writes', () => {
   // which run beside this test), so packages resolve as they do from the app.
   const SCRATCH = path.join(WEB, 'node_modules/.scaffold-check')
   const scratchExists = (rel: string) => fs.existsSync(path.join(SCRATCH, rel))
-  const clean = () => fs.rmSync(SCRATCH, { recursive: true, force: true })
+  const BIOME_BIN = path.join(REPO, 'node_modules/.bin/biome')
+  const BIOME = path.join(os.tmpdir(), 'scaffold-check-biome')
+  const clean = () => {
+    fs.rmSync(SCRATCH, { recursive: true, force: true })
+    fs.rmSync(BIOME, { recursive: true, force: true })
+  }
   let count = 0
+
+  /** Every file the scaffold wrote or edited, as the scratch root sees it. */
+  let writtenFiles: string[] = []
+  let formatted = ''
 
   beforeAll(() => {
     clean()
     fs.mkdirSync(path.join(SCRATCH, 'apps/web/src', UNIT), { recursive: true })
     fs.writeFileSync(path.join(SCRATCH, 'apps/web/src', UNIT, 'index.ts'), 'export {}\n')
-    for (const [id, auth] of [
-      ['scaffold-key', 'apikey'],
-      ['scaffold-oauth', 'oauth2'],
+    // The two lists a new domain is wired into, as a fresh app has them.
+    for (const list of ['apps/web/src/app.ts', 'packages/shared/src/app.ts']) {
+      fs.mkdirSync(path.dirname(path.join(SCRATCH, list)), { recursive: true })
+      fs.copyFileSync(path.join(REPO, list), path.join(SCRATCH, list))
+    }
+    for (const [id, auth, unit, newDomain] of [
+      ['scaffold-key', 'apikey', UNIT, false],
+      ['scaffold-oauth', 'oauth2', UNIT, false],
+      ['scaffold-fresh', 'apikey', NEW_UNIT, true],
     ] as const) {
-      count += writePlan(
-        planIntegration({ id, auth, unit: UNIT, exists: scratchExists }),
+      const written = writePlan(
+        planIntegration({ id, auth, unit, newDomain, exists: scratchExists }),
         SCRATCH,
         fs
-      ).length
+      )
+      count += written.length
+      writtenFiles.push(...written)
     }
+    writtenFiles = [...new Set(writtenFiles)]
+    // The CLI formats what it wrote (`bin/integration.mjs`). Biome does not process files under
+    // `node_modules`, where the scratch root sits, so the files go through a copy of the repo's
+    // config in a temporary folder and come back formatted.
+    const config = JSON.parse(fs.readFileSync(path.join(REPO, 'biome.json'), 'utf8'))
+    config.vcs.enabled = false
+    config.root = true
+    config.files.includes = ['**/*.ts']
+    fs.rmSync(BIOME, { recursive: true, force: true })
+    fs.mkdirSync(BIOME, { recursive: true })
+    fs.writeFileSync(path.join(BIOME, 'biome.json'), JSON.stringify(config))
+    const ts = writtenFiles.filter(f => f.endsWith('.ts'))
+    for (const f of ts) {
+      fs.mkdirSync(path.dirname(path.join(BIOME, f)), { recursive: true })
+      fs.copyFileSync(path.join(SCRATCH, f), path.join(BIOME, f))
+    }
+    formatted = formatWritten(ts, {
+      cwd: BIOME,
+      // `pnpm exec biome …` needs a package; the repo's biome binary does the same from here.
+      run: (_pnpm: string, args: string[], opts: object) =>
+        execFileSync(BIOME_BIN, args.slice(2), { ...opts, encoding: 'utf8', stdio: 'pipe' }),
+    })
+    for (const f of ts) fs.copyFileSync(path.join(BIOME, f), path.join(SCRATCH, f))
   })
   afterAll(clean)
 
@@ -153,6 +263,10 @@ describe('what it writes', () => {
           paths: {
             '@/*': [`${SCRATCH}/apps/web/src/*`, `${WEB}/src/*`],
             '@testkit/*': [`${REPO}/packages/kit-testkit/src/*`],
+            '@rocketflare/shared/*': [
+              `${SCRATCH}/packages/shared/src/*`,
+              `${REPO}/packages/shared/src/*`,
+            ],
           },
         },
         // `exclude: []`: the scratch root sits in node_modules, which the app's tsconfig skips.
@@ -177,7 +291,7 @@ describe('what it writes', () => {
         `the scaffold's output does not typecheck:\n${(error as { stdout?: string }).stdout}`
       )
     }
-    expect(count).toBeGreaterThanOrEqual(5)
+    expect(count).toBeGreaterThanOrEqual(9)
     // Not vacuous: the same program does see a file of the scratch root.
     const listed = execFileSync(
       'pnpm',
@@ -185,6 +299,30 @@ describe('what it writes', () => {
       { cwd: WEB, encoding: 'utf8' }
     )
     expect(listed).toContain('scaffold-oauth.ts')
+  })
+
+  it('R1: the files pass biome as written, with no --write afterwards', {
+    timeout: 120_000,
+  }, () => {
+    expect(formatted).toBe('')
+    expect(writtenFiles.length).toBeGreaterThanOrEqual(9)
+    try {
+      execFileSync(
+        BIOME_BIN,
+        ['check', '--error-on-warnings', ...writtenFiles.filter(f => f.endsWith('.ts'))],
+        { cwd: BIOME, encoding: 'utf8', stdio: 'pipe' }
+      )
+    } catch (error) {
+      const e = error as { stdout?: string; stderr?: string }
+      throw new Error(`the scaffold's output fails biome check:\n${e.stdout}\n${e.stderr}`)
+    }
+  })
+
+  it('R1: a fresh domain is wired into both lists', { timeout: 120_000 }, () => {
+    const web = fs.readFileSync(path.join(SCRATCH, 'apps/web/src/app.ts'), 'utf8')
+    const shared = fs.readFileSync(path.join(SCRATCH, 'packages/shared/src/app.ts'), 'utf8')
+    expect(web).toContain(`APP_DOMAINS = [zzScaffoldNew] as const`)
+    expect(shared).toContain(`SHARED_DOMAINS = [zzScaffoldNewShared] as const`)
   })
 
   it('R3: the test it writes passes as written, and asserts who each call ran as', {
@@ -195,13 +333,28 @@ describe('what it writes', () => {
       `import { defineConfig } from 'vitest/config'
 export default defineConfig({
   root: ${JSON.stringify(SCRATCH)},
-  test: { include: ['apps/web/tests/${UNIT}/config/*.test.ts'], exclude: [], environment: 'node' },
+  test: { include: ['apps/web/tests/*/config/*.test.ts'], exclude: [], environment: 'node' },
   resolve: {
     alias: [
       { find: /^@testkit\\/integrations$/, replacement: ${JSON.stringify(`${REPO}/packages/kit-testkit/src/integrations.ts`)} },
+      { find: /^@rocketflare\\/shared\\/(zz-.*)$/, replacement: ${JSON.stringify(`${SCRATCH}/packages/shared/src/`)} + '$1' },
       { find: /^@\\//, replacement: ${JSON.stringify(`${SCRATCH}/apps/web/src/`)} },
     ],
   },
+})
+`
+    )
+    fs.mkdirSync(path.join(SCRATCH, 'apps/web/tests', NEW_UNIT, 'config'), { recursive: true })
+    fs.writeFileSync(
+      path.join(SCRATCH, 'apps/web/tests', NEW_UNIT, 'config/domain-wired.test.ts'),
+      `import { expect, it } from 'vitest'
+import { APP_DOMAINS } from '../../../src/app'
+import { SHARED_DOMAINS } from '../../../../../packages/shared/src/app'
+
+it('the new domain loads, and its two halves agree', () => {
+  expect(APP_DOMAINS.map(d => d.id)).toEqual(['${NEW_UNIT}'])
+  expect(SHARED_DOMAINS.map(d => d.id)).toEqual(['${NEW_UNIT}'])
+  expect(APP_DOMAINS[0]?.integrations?.map(i => i.id)).toEqual(['scaffold-fresh'])
 })
 `
     )
@@ -222,7 +375,7 @@ export default defineConfig({
       const e = error as { stdout?: string; stderr?: string }
       throw new Error(`the scaffold's test does not pass:\n${e.stdout}\n${e.stderr}`)
     }
-    expect(out).toMatch(/Tests\s+8 passed/)
+    expect(out).toMatch(/Tests\s+13 passed/)
     const source = fs.readFileSync(
       path.join(SCRATCH, `apps/web/tests/${UNIT}/config/scaffold-key-integration.test.ts`),
       'utf8'

@@ -9,6 +9,7 @@
  * - A refusal is an `OAuthGrantError` carrying the vendor's `error` code and nothing else: the
  *   response body is never kept, so a token or a hint of one cannot reach a log or a response.
  */
+import type { OAuth2Auth } from '../define'
 import { IntegrationError, OAuthGrantError } from './errors'
 import { hostAllowed } from './url-guard'
 
@@ -26,6 +27,14 @@ export async function pkcePair(): Promise<{ verifier: string; challenge: string 
   const verifier = base64Url(crypto.getRandomValues(new Uint8Array(32)))
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))
   return { verifier, challenge: base64Url(new Uint8Array(digest)) }
+}
+
+/** The endpoints a declaration names; an integration that discovers its own (`discover`) names none. */
+export function declaredEndpoints(oauth: OAuth2Auth): { authorizeUrl: string; tokenUrl: string } {
+  if (!oauth.authorizeUrl || !oauth.tokenUrl) {
+    throw new IntegrationError('credential_missing', 'This integration names no sign-in endpoints')
+  }
+  return { authorizeUrl: oauth.authorizeUrl, tokenUrl: oauth.tokenUrl }
 }
 
 /** Fill `{tenant}` in a vendor URL template; `common` until the installation is bound. */
@@ -88,11 +97,17 @@ export async function requestToken(
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
       body: new URLSearchParams(body).toString(),
-      redirect: 'error',
+      // 'manual', never 'error': workerd refuses 'error' (no fetch_redirect_error flag). A 3xx is
+      // refused just below, so a redirect is never followed with the grant in it.
+      redirect: 'manual',
       signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS),
     })
   } catch {
     throw new IntegrationError('token_unavailable', 'The token endpoint could not be reached')
+  }
+  if (response.status >= 300 && response.status < 400) {
+    await response.body?.cancel().catch(() => {})
+    throw new IntegrationError('token_unavailable', 'The token endpoint answered with a redirect')
   }
   const text = await readCapped(response)
   let json: Record<string, unknown> = {}
@@ -152,7 +167,7 @@ export async function requestRevocation(
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
       body: new URLSearchParams(body).toString(),
-      redirect: 'error',
+      redirect: 'manual',
       signal: AbortSignal.timeout(timeoutMs),
     })
   } catch {

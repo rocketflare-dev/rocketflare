@@ -30,6 +30,7 @@ import {
   autonomyTier,
   refuseChatTrifecta,
   surfaceToolSet,
+  trifecta,
 } from '../../src/tool-loop/internal/governance'
 
 const tool = (name: string, extra: Partial<Tool> = {}): Tool =>
@@ -221,11 +222,13 @@ describe('the trifecta', () => {
     )
   })
 
-  it('judges chat without its approval-gated tools, which chat never offers', () => {
+  it('judges chat with its approval-gated tools, which chat asks a person about, and MCP without them', () => {
     const gated = sender('s', { requiresApproval: true })
-    expect(surfaceToolSet([reader(), gated], 'chat').map(t => t.name)).toEqual(['notes_read'])
+    expect(surfaceToolSet([reader(), gated], 'chat').map(t => t.name)).toEqual(['notes_read', 's'])
     expect(surfaceToolSet([reader(), gated], 'agents')).toHaveLength(2)
-    expect(inventoryTool(gated).surfaces).toEqual(['agents'])
+    expect(surfaceToolSet([reader(), gated], 'mcp').map(t => t.name)).toEqual(['notes_read'])
+    expect(trifecta(surfaceToolSet([reader(), gated], 'chat')).violated).toBe(false)
+    expect(inventoryTool(gated).surfaces).toEqual(['chat', 'agents'])
   })
 })
 

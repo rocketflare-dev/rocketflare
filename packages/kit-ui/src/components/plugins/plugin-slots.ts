@@ -125,6 +125,8 @@ export interface UserMenuLink {
   label: string
   icon: ComponentType<{ className?: string }>
   guard?: NavGuard
+  /** A count or mark shown at the end of the link, read when the menu is opened; renders nothing to hide. */
+  badge?: ComponentType
 }
 
 /** One unit settings tab: a `TabConfig`, plus the guard the host checks before showing it. */
@@ -214,6 +216,12 @@ export interface ChatCardProps extends ChatCardContext {
 export interface ChatCardContext {
   readonly conversationId?: string
   readonly current?: boolean
+  /**
+   * The person answered a chat approval card (`<unit id>.approve-tool-call`): the chat lets the
+   * assistant go on from the outcome by itself (`useSendMessage().continueAfter`). Absent where no
+   * chat can continue, when the card only says what happened.
+   */
+  readonly continueAfterApproval?: (approvalId: string) => void
 }
 
 /**

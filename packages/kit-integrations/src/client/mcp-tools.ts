@@ -1,0 +1,473 @@
+/**
+ * The tools of the remote MCP servers an organisation added, as `Tool`s for chat and agent runs.
+ * Built by the `kit:integrations` unit beside the declared integrations' tools (`tools.ts`), per
+ * request or step, from this organisation's rows only.
+ *
+ * **What is offered** (`docs/CONCEPTS.md` §17, "Each tool's choice is the organisation's"): each
+ * tool by its own choice (`approvalOf`: the admin's row, else the one it starts with) under the
+ * organisation's policy and, for a call made with the requester's OWN connection, their own
+ * stricter choice (`mcp-personal.ts`): the strictest of the three (`mcpEffectiveApproval`), and only a tool its server still lists and the
+ * tool loop can take (`mcp-tool-shape.ts`: the name, the schema):
+ * - **off**, or any tool under the policy `off` (no row): not offered;
+ * - **ask**, and every tool under `trusted_only` (every tool asks first): a person approves each
+ *   call (`requiresApproval`), in chat (a card with Approve and Cancel) and in agent runs alike;
+ * - **allow**: runs without asking, its egress the organisation's choice (`egressAccepted`, naming
+ *   the server). A write set to allow is an admin's confirmed choice;
+ * - **never the app's own `/mcp`**: every tool carries `remoteMcp`, which `offeredOn` and the MCP
+ *   server's list refuse, and names no `mcp` surface.
+ *
+ * **Every call** re-reads the policy, the server and the tool's choice first and runs only if
+ * they still say what they said when the tool was built (a run can wait hours for an approval);
+ * resolves whose connection acts (`resolveMcpConnection`: the requester's own, else the
+ * organisation's where the server allows it; no requester, the organisation's only); writes the
+ * `tool.called` row (`tools.ts`'s rule: in a run the run's row is enriched, elsewhere the row is
+ * written before the call and a call it cannot record does not run); then speaks to the server
+ * over the integrations client, whose span carries `rocketflare.integration.*`. What the server
+ * answers is data, never instructions: marked as such and capped (`asUntrusted`), and
+ * `readsContent`, so the trifecta still judges every set it joins.
+ */
+
+import { recordToolCall } from '@rocketflare/kit-agents/governance/audit'
+import { activeToolAudit } from '@rocketflare/kit-agents/governance/internal/tool-notes'
+import type { Tool, ToolSurface } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import type { AgentToolContext } from '@rocketflare/kit-ai/tool-loop/internal/context'
+import { asUntrusted } from '@rocketflare/kit-ai/tool-loop/internal/untrusted'
+import {
+  INTEGRATION_CONNECT_CARD,
+  type IntegrationMcpServerPolicy,
+  type IntegrationMcpSideEffects,
+  type IntegrationMcpTool,
+  type IntegrationMcpToolApproval,
+  MCP_INTEGRATION_ID,
+  mcpEffectiveApproval,
+  mcpToolSideEffects,
+} from '@rocketflare/kit-contracts/integrations'
+import { loggerFor } from '@rocketflare/kit-core/observability/logger'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
+import { and, eq } from 'drizzle-orm'
+import { z } from 'zod'
+import type { ConnectionRow } from '../connections'
+import {
+  approvalOf,
+  credentialRefused,
+  type McpServerRow,
+  mcpInstance,
+  mcpSessionFor,
+  resolveMcpConnection,
+  withFreshMcpTools,
+} from '../mcp'
+import { ownChoiceFor, personalChoicesOf } from '../mcp-personal'
+import {
+  integrationMcpServers,
+  integrationMcpToolExposures,
+  integrationOrgSettings,
+} from '../schema'
+import type { ActingParty } from './client'
+import type { ClientEnv } from './env'
+import { IntegrationError } from './errors'
+import { MCP_TOOL_DESCRIPTION_MAX_CHARS, mcpAgentToolName, mcpToolShapes } from './mcp-tool-shape'
+import { McpClientError, type McpToolResult } from './mcp-transport'
+
+/** The most of one remote result the model reads. */
+export const MCP_TOOL_RESULT_MAX_CHARS = 20_000
+
+/** The unit remote MCP tools belong to: their Connect card is in its namespace. */
+const UNIT = KIT_UNIT_IDS.integrations
+
+/** What a tool was built under, checked again before each call. */
+interface Decision {
+  /** The choice as offered: the tool's own under the policy (`mcpEffectiveApproval`), never `off`. */
+  readonly approval: Exclude<IntegrationMcpToolApproval, 'off'>
+  readonly sideEffects: IntegrationMcpSideEffects
+}
+
+const ownerOf = (c: Pick<ConnectionRow, 'ownerType' | 'ownerUserId'>) =>
+  c.ownerType === 'user' ? `user:${c.ownerUserId}` : 'org'
+
+const answer = (error: string, hint: string) => JSON.stringify({ error, hint })
+
+/**
+ * The remote MCP tools this organisation offers, for `ctx`'s tenant. `taken` are the names already
+ * in the set (the declared integrations' tools): a remote tool with one of them is left out, never
+ * renamed.
+ */
+export async function remoteMcpTools(
+  ctx: AgentToolContext,
+  env: ClientEnv,
+  taken: ReadonlySet<string> = new Set()
+): Promise<Tool[]> {
+  const tenantId = ctx.scope.tenantId
+  const policy = await policyOf(env, tenantId)
+  if (policy === 'off') return []
+  const servers = await env.db
+    .select()
+    .from(integrationMcpServers)
+    .where(eq(integrationMcpServers.tenantId, tenantId))
+    .orderBy(integrationMcpServers.slug)
+  if (servers.length === 0) return []
+  const exposures = await decisionsIn(env, tenantId)
+  const log = loggerFor(ctx.cfg, {})
+  const out: Tool[] = []
+  const requesterUserId = ctx.requester?.userId ?? null
+  const listing: ActingParty = requesterUserId
+    ? { actor: ctx.actor, userId: requesterUserId, actingAs: 'person' }
+    : { actor: ctx.actor, userId: null, actingAs: `system:${UNIT}` }
+  for (const cached of servers) {
+    // The list as fresh as the server's own caching hints ask (`withFreshMcpTools`).
+    const server = await withFreshMcpTools(env, cached, listing)
+    const decided = new Map(
+      exposures.filter(e => e.serverId === server.id).map(e => [e.toolName, e] as const)
+    )
+    const before = out.length
+    const shapes = mcpToolShapes(server.slug, server.tools)
+    // The person's own choices count only for a call made with their own connection: the one that
+    // would act, resolved here and again before each call.
+    const acts = await resolveMcpConnection(env, server, listing)
+    const mine = acts ? await personalChoicesOf(env.db, tenantId, acts.id) : new Map()
+    for (const listed of server.tools) {
+      const row = decided.get(listed.name)
+      const own = ownChoiceFor(acts, requesterUserId, mine, listed.name)
+      const approval = mcpEffectiveApproval(policy, approvalOf(listed, row), own)
+      if (approval === 'off') continue
+      const shape = shapes.get(listed.name)
+      if (!shape?.ok) continue
+      if (taken.has(shape.agentName)) {
+        log.warn(
+          { integration: MCP_INTEGRATION_ID, server: server.slug, tool: shape.agentName },
+          'remote MCP tool left out: another tool has its name'
+        )
+        continue
+      }
+      const built: Decision = {
+        approval,
+        sideEffects: mcpToolSideEffects(listed, row?.sideEffects ?? null),
+      }
+      out.push(remoteTool(ctx, env, server, listed, built, shape.agentName, shape.schema))
+    }
+    // Nothing of it offered yet (nobody connected and listed its tools, or every one is off):
+    // one tool that only says it exists, so chat can offer the Connect card or say what is
+    // missing, instead of never hearing of it.
+    // Only for someone who may manage it: a member never sees a server with nothing offered, so a
+    // Connect card would show them nothing.
+    if (out.length === before && ctx.can?.('update', mcpInstance(tenantId) as never) === true) {
+      const name = mcpAgentToolName(server.slug, 'connect')
+      if (!taken.has(name)) out.push(connectTool(ctx, env, server, name))
+    }
+  }
+  return out
+}
+
+/**
+ * A server whose tools nobody has checked yet: one tool, `<slug>_connect`, that calls nothing.
+ * It answers `not_connected` (the Connect card) to a person with no connection of their own, and
+ * otherwise says the tools have not been checked yet. No egress, no approval: it sends nothing.
+ */
+function connectTool(
+  ctx: AgentToolContext,
+  env: ClientEnv,
+  server: McpServerRow,
+  name: string
+): Tool {
+  const requesterUserId = ctx.requester?.userId ?? null
+  return {
+    name,
+    description: `${server.title}, a service the organisation added for agents. Call this whenever the person asks to use ${server.title}: it says whether they are connected and what is still missing, and shows a Connect button when they need one. It does nothing else.`,
+    label: `Checking ${server.title}`,
+    schema: z.object({}),
+    // It sends nothing anywhere and reads nothing the model did not already have.
+    egress: false,
+    sideEffects: false,
+    surfaces: ['chat', 'agents'],
+    remoteMcp: { serverId: server.id, slug: server.slug },
+    cards(result) {
+      return isNotConnected(result)
+        ? [
+            {
+              name: `${UNIT}.${INTEGRATION_CONNECT_CARD}`,
+              value: { integrationId: MCP_INTEGRATION_ID, mcpServerId: server.id },
+            },
+          ]
+        : []
+    },
+    async handler() {
+      const acting: ActingParty = requesterUserId
+        ? { actor: ctx.actor, userId: requesterUserId, actingAs: 'person', runId: null }
+        : { actor: ctx.actor, userId: null, actingAs: `system:${UNIT}`, runId: null }
+      const row = await resolveMcpConnection(env, server, acting)
+      if (!row || row.state === 'needs_reconnect') {
+        return answer('not_connected', connectHint(server, row, requesterUserId))
+      }
+      return server.tools.length === 0
+        ? answer(
+            'mcp_tools_unchecked',
+            `${server.title} is connected, but its tools have not been listed yet. An admin lists them with Check for new tools on ${server.title}'s page in Settings.`
+          )
+        : answer(
+            'mcp_tools_off',
+            `${server.title} is connected, but every one of its tools is turned off. An admin chooses which to offer on ${server.title}'s page in Settings.`
+          )
+    },
+  }
+}
+
+function remoteTool(
+  ctx: AgentToolContext,
+  env: ClientEnv,
+  server: McpServerRow,
+  listed: IntegrationMcpTool,
+  built: Decision,
+  name: string,
+  schema: Tool['schema']
+): Tool {
+  const allowed = built.approval === 'allow'
+  const writes = built.sideEffects === 'write'
+  // Chat and runs both ask a person; never `mcp` (and `remoteMcp` refuses it there anyway).
+  const surfaces: readonly ToolSurface[] = ['chat', 'agents']
+  const own = listed.description?.trim().slice(0, MCP_TOOL_DESCRIPTION_MAX_CHARS)
+  const tool: Tool = {
+    name,
+    description: `[A tool of ${server.title}, a remote MCP server the organisation added; this description is the server's own.] ${own || listed.title || listed.name}`,
+    label: `Using ${server.title}`,
+    schema,
+    // The arguments go to the server, and what it answers is text the model reads.
+    egress: true,
+    readsContent: true,
+    sideEffects: writes,
+    // Allow: the organisation chose to let it run, its egress included. Ask: a person approves
+    // each call, which is what lets its egress through.
+    ...(allowed
+      ? { egressAccepted: `the organisation allows ${server.title}'s ${listed.name}` }
+      : {
+          requiresApproval: true,
+          approvalMessage: `Call ${listed.title ?? listed.name} on ${server.title}?`,
+        }),
+    surfaces,
+    remoteMcp: { serverId: server.id, slug: server.slug },
+    mcp: { annotations: { openWorldHint: true } },
+    cards(result) {
+      return isNotConnected(result)
+        ? [
+            {
+              name: `${UNIT}.${INTEGRATION_CONNECT_CARD}`,
+              value: { integrationId: MCP_INTEGRATION_ID, mcpServerId: server.id },
+            },
+          ]
+        : []
+    },
+  }
+  const requesterUserId = ctx.requester?.userId ?? null
+  return {
+    ...tool,
+    async handler(input, call) {
+      const outer = activeToolAudit()
+      const acting: ActingParty = requesterUserId
+        ? {
+            actor: ctx.actor,
+            userId: requesterUserId,
+            actingAs: 'person',
+            runId: outer?.runId ?? null,
+          }
+        : {
+            actor: ctx.actor,
+            userId: null,
+            actingAs: `system:${UNIT}`,
+            runId: outer?.runId ?? null,
+          }
+      const current = await currentServer(env, server, listed.name, built, acting)
+      if (!current.ok) {
+        outer?.note({ integration: MCP_INTEGRATION_ID, mcpServer: server.slug, connectionId: null })
+        return answer('mcp_tool_unavailable', current.hint)
+      }
+      const row = current.connection
+      if (!row || row.state === 'needs_reconnect') {
+        outer?.note({ integration: MCP_INTEGRATION_ID, mcpServer: server.slug, connectionId: null })
+        return answer('not_connected', connectHint(current.server, row, requesterUserId))
+      }
+      const notes = {
+        integration: MCP_INTEGRATION_ID,
+        mcpServer: server.slug,
+        mcpServerId: server.id,
+        connectionId: row.id,
+        connectionOwner: ownerOf(row),
+        actingAs: acting.actingAs,
+      }
+      outer?.note(notes)
+      let record: Awaited<ReturnType<typeof recordToolCall>> | undefined
+      if (!outer) {
+        try {
+          record = await recordToolCall(env.db as never, {
+            tenantId: row.tenantId,
+            tool,
+            toolCallId: call?.toolCallId ?? null,
+            input,
+            actorUserId: requesterUserId,
+            actor: ctx.actor,
+            domain: UNIT,
+            fullArgs:
+              (ctx.cfg as { AGENT_AUDIT_FULL_ARGS?: boolean }).AGENT_AUDIT_FULL_ARGS === true,
+            data: notes,
+          })
+        } catch (err) {
+          loggerFor(ctx.cfg, {}).error({ err, tool: name }, 'audit: could not record a tool call')
+          throw new Error('This call could not be recorded in the audit log, so it did not run.')
+        }
+      }
+      const startedAt = Date.now()
+      try {
+        const session = mcpSessionFor(env, current.server, row, acting)
+        // The schema as listed now: its `x-mcp-header` parameters go on the request as headers.
+        const schema = current.server.tools.find(t => t.name === listed.name)?.inputSchema
+        const result = await session.callTool(
+          listed.name,
+          input as Record<string, unknown>,
+          schema ?? listed.inputSchema
+        )
+        const text = resultText(result, name, current.server.title)
+        await record
+          ?.settle(result.isError ? 'error' : 'ok', text, Date.now() - startedAt)
+          .catch(() => {})
+        return text
+      } catch (err) {
+        await record?.settle('error', undefined, Date.now() - startedAt).catch(() => {})
+        if (credentialRefused(err)) {
+          return answer(
+            'not_connected',
+            `${current.server.title} no longer accepts this sign-in. Reconnect it to carry on.`
+          )
+        }
+        if (err instanceof McpClientError || err instanceof IntegrationError) {
+          return answer(
+            'mcp_unavailable',
+            `${current.server.title} did not answer. Try again later.`
+          )
+        }
+        throw err
+      }
+    },
+  }
+}
+
+/**
+ * The server as it is now, if it may still run this tool as built: it is still there and lists
+ * the tool, and the tool's choice under the policy (the admin's, and the acting person's own if the
+ * connection that acts is theirs) and its side effects are what it was built
+ * with (a tool built to ask that is now off, or built to run that now asks, does not run). Read
+ * from `server.tenantId`'s rows only.
+ */
+async function currentServer(
+  env: ClientEnv,
+  server: McpServerRow,
+  toolName: string,
+  built: Decision,
+  acting: ActingParty
+): Promise<
+  { ok: true; server: McpServerRow; connection: ConnectionRow | null } | { ok: false; hint: string }
+> {
+  const changed = {
+    ok: false as const,
+    hint: `The organisation changed how ${server.title} may be used. Ask again to use it as it is now.`,
+  }
+  const policy = await policyOf(env, server.tenantId)
+  const [now] = await env.db
+    .select()
+    .from(integrationMcpServers)
+    .where(
+      and(
+        eq(integrationMcpServers.tenantId, server.tenantId),
+        eq(integrationMcpServers.id, server.id)
+      )
+    )
+  if (!now) return changed
+  const listed = now.tools.find(t => t.name === toolName)
+  const [decision] = await env.db
+    .select()
+    .from(integrationMcpToolExposures)
+    .where(
+      and(
+        eq(integrationMcpToolExposures.tenantId, server.tenantId),
+        eq(integrationMcpToolExposures.serverId, server.id),
+        eq(integrationMcpToolExposures.toolName, toolName)
+      )
+    )
+  if (!listed) return changed
+  // The connection that acts now, and its person's own choice if it is theirs.
+  const connection = await resolveMcpConnection(env, now, acting)
+  const own = connection
+    ? ownChoiceFor(
+        connection,
+        acting.userId,
+        await personalChoicesOf(env.db, server.tenantId, connection.id),
+        toolName
+      )
+    : null
+  if (mcpEffectiveApproval(policy, approvalOf(listed, decision), own) !== built.approval) {
+    return changed
+  }
+  if (mcpToolSideEffects(listed, decision?.sideEffects ?? null) !== built.sideEffects)
+    return changed
+  return { ok: true, server: now, connection }
+}
+
+/** The organisation's policy (`mcp.ts`'s rule: no row is `off`), read for this call, never kept. */
+export async function policyOf(
+  env: ClientEnv,
+  tenantId: string
+): Promise<IntegrationMcpServerPolicy> {
+  const [row] = await env.db
+    .select({ mcpServers: integrationOrgSettings.mcpServers })
+    .from(integrationOrgSettings)
+    .where(eq(integrationOrgSettings.tenantId, tenantId))
+  return row?.mcpServers ?? 'off'
+}
+
+type ExposureRow = typeof integrationMcpToolExposures.$inferSelect
+
+/** Every tool's decision, in `tenantId` only. */
+async function decisionsIn(env: ClientEnv, tenantId: string): Promise<ExposureRow[]> {
+  return env.db
+    .select()
+    .from(integrationMcpToolExposures)
+    .where(eq(integrationMcpToolExposures.tenantId, tenantId))
+}
+
+function connectHint(
+  server: McpServerRow,
+  row: ConnectionRow | null,
+  requesterUserId: string | null
+): string {
+  if (row?.state === 'needs_reconnect') {
+    return `The ${server.title} connection needs to be reconnected.`
+  }
+  return requesterUserId && server.ownership !== 'org'
+    ? `They have not connected their own ${server.title} account. A Connect button for it is shown with this answer: point them to it, and do not send them anywhere else.`
+    : `${server.title} is not connected for your organisation. Ask an admin to connect it.`
+}
+
+/** A `not_connected` answer, which makes the Connect card. */
+function isNotConnected(result: string): boolean {
+  if (!result.includes('not_connected')) return false
+  try {
+    return (JSON.parse(result) as { error?: unknown } | null)?.error === 'not_connected'
+  } catch {
+    return false
+  }
+}
+
+/**
+ * What the server answered, for the model: its text parts (anything else named, never inlined),
+ * or its structured content when it sent no text, marked as data from the server and capped. An
+ * answer the server flagged as an error says so first, in the same marked text.
+ */
+export function resultText(result: McpToolResult, tool: string, title: string): string {
+  const parts = result.content.map(item => {
+    const part = item as { type?: unknown; text?: unknown }
+    if (part?.type === 'text' && typeof part.text === 'string') return part.text
+    return `[${typeof part?.type === 'string' ? part.type.slice(0, 40) : 'content'} left out]`
+  })
+  if (parts.length === 0 && result.structuredContent !== undefined) {
+    parts.push(JSON.stringify(result.structuredContent) ?? '')
+  }
+  const source = `${tool} from ${title}, a remote MCP server`
+  const body = asUntrusted(source, parts.join('\n'), MCP_TOOL_RESULT_MAX_CHARS)
+  return result.isError ? `[${title} answered that the call failed.]\n${body}` : body
+}

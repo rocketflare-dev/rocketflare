@@ -23,9 +23,11 @@ export type TokenUsage = z.infer<typeof tokenUsageSchema>
 
 /**
  * `<unit id>.<name>`: a unit's chat card name, its AG-UI CUSTOM event name on the wire. Never
- * `kit.` (the kit's own namespace), always the id of the unit whose tool made it.
+ * `kit.` (the kit's own namespace), always the id of the unit whose tool made it: a plugin's or a
+ * domain's (`crm`), or a kit unit's (`kit:integrations`, whose remote MCP tools answer the
+ * Connect card).
  */
-export const UNIT_CHAT_CARD_RE = /^[a-z][a-z0-9-]*\.[a-z0-9][a-z0-9._-]*$/
+export const UNIT_CHAT_CARD_RE = /^[a-z][a-z0-9-]*(?::[a-z][a-z0-9-]*)?\.[a-z0-9][a-z0-9._-]*$/
 
 /** `null` when `name` is a card name in unit `unitId`'s namespace, else the sentence saying why not. */
 export function unitChatCardProblem(unitId: string, name: string): string | null {
@@ -270,3 +272,72 @@ export const compactConversationResponseSchema = z.object({
   pendingChars: z.number().int().nonnegative(),
 })
 export type CompactConversationResponse = z.infer<typeof compactConversationResponseSchema>
+
+// ---- A person approves a tool call in chat --------------------------------------------------------
+
+/**
+ * The statuses a chat approval moves through — the agent runs' asks' own
+ * (`AGENT_INTERRUPT_STATUSES`): `pending` → `resolved` (approved, and the call ran) | `cancelled`
+ * (the person declined) | `expired` (its time ran out, or the person wrote again first). A refusal
+ * is a status, never an `approved` boolean.
+ */
+export const CHAT_APPROVAL_STATUSES = ['pending', 'resolved', 'cancelled', 'expired'] as const
+export const chatApprovalStatusSchema = z.enum(CHAT_APPROVAL_STATUSES)
+export type ChatApprovalStatus = z.infer<typeof chatApprovalStatusSchema>
+
+/**
+ * The card a gated tool call makes in chat: `<unit id>.approve-tool-call`, in the namespace of the
+ * unit whose tool asked (`core` for an app's own tool). The kit's chat renders it for every unit,
+ * so a unit registers nothing. Its value names the ask only: what it shows is read from the server.
+ */
+export const CHAT_APPROVAL_CARD = 'approve-tool-call'
+export const chatApprovalCardValueSchema = z.object({ approvalId: z.string().uuid() })
+export type ChatApprovalCardValue = z.infer<typeof chatApprovalCardValueSchema>
+
+/** One line of what a call will send, for the person to read before approving. */
+const chatApprovalFieldSchema = z.object({
+  /** The input's own key (`title`), as written. */
+  label: z.string(),
+  /** Its value, as text, capped; a value under a secret-looking key is never shown. */
+  value: z.string(),
+})
+
+/** `GET /api/chat/conversations/:id/approvals/:approvalId`: one ask, as its card shows it. */
+export const chatApprovalSchema = z.object({
+  id: z.string().uuid(),
+  conversationId: z.string().uuid(),
+  /** The model's id for the call it gates. */
+  toolCallId: z.string(),
+  toolName: z.string(),
+  /** The AG-UI `Interrupt.reason` (`tool_call`), from `aguiReasonFor`. */
+  reason: z.string(),
+  /** The tool's `approvalMessage`, else its `label`, else a sentence naming it. */
+  message: z.string(),
+  /** What will be sent: the input's fields, readable and capped. */
+  fields: z.array(chatApprovalFieldSchema),
+  /** Fields left out of `fields` by the cap. */
+  moreFields: z.number().int().nonnegative(),
+  /** `expired` once `expiresAt` passed or the person wrote again, though the row still says `pending`. */
+  status: chatApprovalStatusSchema,
+  /** Set once approved: did the call it ran answer an error. */
+  failed: z.boolean().nullable(),
+  /**
+   * Set once approved: the result's own short summary (a JSON result's `summary`, else its first
+   * line), or what went wrong when it failed, capped. Null when the result said nothing short.
+   */
+  outcome: z.string().nullable(),
+  expiresAt: z.coerce.date(),
+  answeredAt: z.coerce.date().nullable(),
+  createdAt: z.coerce.date(),
+})
+export type ChatApproval = z.infer<typeof chatApprovalSchema>
+
+/**
+ * `POST /api/chat/conversations/:id/approvals/:approvalId`: the person's answer, in AG-UI's
+ * vocabulary — `resolved` runs the call they were shown, `cancelled` declines it. Nothing else:
+ * the input that runs is the one stored with the ask, never one sent here.
+ */
+export const answerChatApprovalRequestSchema = z
+  .object({ status: z.enum(['resolved', 'cancelled']) })
+  .strict()
+export type AnswerChatApprovalRequest = z.infer<typeof answerChatApprovalRequestSchema>

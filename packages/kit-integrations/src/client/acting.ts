@@ -53,6 +53,8 @@ export type Resolution =
       readonly registered: RegisteredIntegration
       readonly row: ConnectionRow
       readonly acting: ActingParty
+      /** The installation's address, for the client; null for an integration that takes none. */
+      readonly baseUrl: string | null
     }
   | { readonly ok: false; readonly error: 'not_connected'; readonly hint: string }
 
@@ -71,7 +73,11 @@ export async function resolveConnection(
   if (!registered) return refuse('That integration is not available.')
   const { definition } = registered
   const [installation] = await db
-    .select({ enabled: integrationInstallations.enabled, policy: integrationInstallations.policy })
+    .select({
+      enabled: integrationInstallations.enabled,
+      policy: integrationInstallations.policy,
+      baseUrl: integrationInstallations.baseUrl,
+    })
     .from(integrationInstallations)
     .where(
       and(
@@ -82,6 +88,12 @@ export async function resolveConnection(
   if (!installation?.enabled) {
     return refuse(
       `${definition.title} is turned off for this organisation. Ask an admin to turn it on.`
+    )
+  }
+  // An integration that asks for an address calls nowhere until an admin has entered one.
+  if (definition.baseUrl && !installation.baseUrl) {
+    return refuse(
+      `Enter the address first: an admin sets "${definition.baseUrl.label}" in the ${definition.title} settings.`
     )
   }
   const rows = await db
@@ -109,13 +121,14 @@ export async function resolveConnection(
     registered,
     row,
     acting: { ...acting, actor: req.actor, runId: req.runId ?? null },
+    baseUrl: installation.baseUrl,
   })
   const needsReconnect = rows.some(r => r.state === 'needs_reconnect')
   const connectHint = (whose: 'own' | 'org') =>
     needsReconnect
       ? `The ${definition.title} connection needs to be reconnected.`
       : whose === 'own'
-        ? `Connect your own ${definition.title} account (My connections) to use this.`
+        ? `They have not connected their own ${definition.title} account. A Connect button for it is shown with this answer: point them to it, and do not send them anywhere else.`
         : `${definition.title} is not connected for your organisation. Ask an admin to connect it.`
 
   if (req.actAs) {

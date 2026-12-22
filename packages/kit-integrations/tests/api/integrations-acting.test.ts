@@ -21,6 +21,7 @@ import { auditedTools } from '@rocketflare/kit-agents/governance/audit'
 import { takeToolNotes } from '@rocketflare/kit-agents/governance/internal/tool-notes'
 import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import type { AgentToolContext } from '@rocketflare/kit-ai/tool-loop/internal/context'
+import { unitChatCardProblem } from '@rocketflare/kit-contracts/ai/chat'
 import { withActiveSpan } from '@rocketflare/kit-core/observability/internal/context'
 import { personActor } from '@rocketflare/kit-core/permissions/internal/actor'
 import { systemActor } from '@rocketflare/kit-core/permissions/internal/system-actor'
@@ -88,7 +89,7 @@ describe('whose credential acts', () => {
     })
     const other = await ask(w, 'mine', 'member2')
     expect(other).toMatchObject({ ok: false, error: 'not_connected' })
-    expect((other as { hint: string }).hint).toContain('Connect your own Mine')
+    expect((other as { hint: string }).hint).toContain('their own Mine account')
     expect(await ask(w, 'mine', 'member')).toMatchObject({ ok: true })
   })
 
@@ -269,8 +270,23 @@ describe('R1 a provider declares tools and gets the rest', () => {
       await (byName('mine_notes').handler as (i: unknown) => Promise<string>)({})
     )
     expect(result).toMatchObject({ error: 'not_connected' })
-    expect(result.hint).toContain('Connect your own Mine')
+    expect(result.hint).toContain('their own Mine account')
     expect(vendor.calls).toHaveLength(0)
+  })
+
+  it('R1 a not_connected answer makes the Connect card in its unit’s namespace, and nothing else does', async () => {
+    const w = await world(db)
+    await turnOn(w, 'mine')
+    const { byName } = await build(w, 'member')
+    const tool = byName('mine_notes')
+    const cards = tool.cards?.(JSON.stringify({ error: 'not_connected', hint: 'x' }), {}) ?? []
+    expect(cards).toHaveLength(1)
+    const card = cards[0] as { name: string; value: unknown }
+    expect(card.value).toEqual({ integrationId: 'mine' })
+    expect(card.name.endsWith('.connect-integration')).toBe(true)
+    expect(unitChatCardProblem(card.name.split('.')[0] as string, card.name)).toBeNull()
+    expect(tool.cards?.(JSON.stringify({ things: [] }), {})).toEqual([])
+    expect(tool.cards?.('not json, says not_connected', {})).toEqual([])
   })
 })
 

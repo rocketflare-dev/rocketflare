@@ -4,7 +4,13 @@
  * its owner) may see, one integration's or every integration's state at a glance, and the health
  * check of one connection now. States are worded as the screens word them
  * (`INTEGRATION_STATE_LABELS`); a credential never comes back from the server, so none is printed.
+ *
+ * `integrations connect <id>` connects an API-key integration through the routes the screen uses
+ * (`POST /api/integrations/:id/connections`, `PUT /api/integrations/:id/installation`). The key comes from stdin or
+ * `--key-file`, never an argument (an argument is in the shell history and the process list), and
+ * is never printed or logged.
  */
+import { readFile } from 'node:fs/promises'
 import {
   INTEGRATION_STATE_LABELS,
   type IntegrationConnectionState,
@@ -12,7 +18,9 @@ import {
 import {
   getIntegrationOverviewRoute,
   listIntegrationConnectionsRoute,
+  startIntegrationConnectionRoute,
   testIntegrationConnectionRoute,
+  updateIntegrationInstallationRoute,
 } from '@rocketflare/kit-contracts/routes/integrations'
 import chalk from 'chalk'
 import { type CommandContext, requireClient } from '../context'
@@ -123,4 +131,111 @@ export async function runIntegrationsTest(
       hint: data.problem ? undefined : 'Reconnect it in Settings, then test again.',
     })
   }
+}
+
+interface ConnectOptions {
+  owner?: 'org' | 'user'
+  /** A file holding the key. Without it the key is read from standard input. */
+  keyFile?: string
+  /** Turn the integration on for the organisation when it is off. */
+  enable?: boolean
+  /** Where the key comes from when there is no file: standard input unless a test says. */
+  readStdin?: () => Promise<string>
+  /** True when standard input is a terminal (the key would be typed and echoed). */
+  stdinIsTerminal?: boolean
+}
+
+async function readProcessStdin(): Promise<string> {
+  const chunks: Buffer[] = []
+  for await (const chunk of process.stdin) chunks.push(Buffer.from(chunk))
+  return Buffer.concat(chunks).toString('utf8')
+}
+
+/**
+ * `integrations connect <integrationId> [--owner org|user] [--key-file <path>] [--enable]`: connect
+ * an API-key integration. The integration must be on for the organisation: `--enable` turns it on
+ * (an admin's action, as in Settings), and without it the command stops and says it is off.
+ */
+export async function runIntegrationsConnect(
+  ctx: CommandContext,
+  integrationId: string,
+  options: ConnectOptions = {}
+): Promise<void> {
+  const owner = options.owner ?? 'org'
+  if (owner !== 'org' && owner !== 'user') throw new CliError('--owner is org or user')
+  if (!integrationId) {
+    throw new CliError(`Give the integration: ${ctx.binName} integrations connect <integrationId>`)
+  }
+  const client = requireClient(ctx)
+  const { data: overview } = await callRoute(client, getIntegrationOverviewRoute, {})
+  const item = overview.items.find(i => i.integration.id === integrationId)
+  if (!item) {
+    throw new CliError(`No integration called ${neutralise(integrationId)}`, {
+      hint: `Run \`${ctx.binName} integrations status\` to see them all.`,
+    })
+  }
+  const { integration } = item
+  if (!integration.auth.includes('api_key')) {
+    throw new CliError(`${neutralise(integration.title)} does not connect with an API key`, {
+      hint: 'Connect it in Settings, under Integrations.',
+    })
+  }
+  if (!integration.available) {
+    throw new CliError(`${neutralise(integration.title)} is not set up by the operator of this app`)
+  }
+  const fields = integration.credentialFields
+  const field = fields[0]
+  if (!field || fields.length !== 1) {
+    throw new CliError(
+      `${neutralise(integration.title)} asks for ${fields.length} fields, which a single key cannot fill`,
+      { hint: 'Connect it in Settings, under Integrations.' }
+    )
+  }
+  const turnedOn = Boolean(item.installation?.enabled)
+  if (!turnedOn && !options.enable) {
+    throw new CliError(`${neutralise(integration.title)} is off for your organisation`, {
+      hint: `Add --enable to turn it on and connect: ${ctx.binName} integrations connect ${neutralise(integrationId)} --enable`,
+    })
+  }
+
+  let raw: string
+  if (options.keyFile) {
+    try {
+      raw = await readFile(options.keyFile, 'utf8')
+    } catch {
+      throw new CliError(`Cannot read the key file ${neutralise(options.keyFile)}`)
+    }
+  } else {
+    if (options.stdinIsTerminal ?? process.stdin.isTTY) {
+      throw new CliError('Give the key on standard input or with --key-file <path>', {
+        hint: `For example: pbpaste | ${ctx.binName} integrations connect ${neutralise(integrationId)}`,
+      })
+    }
+    raw = await (options.readStdin ?? readProcessStdin)()
+  }
+  const key = raw.replace(/\r?\n$/, '')
+  if (!key.trim()) throw new CliError('The key is empty')
+
+  if (!turnedOn) {
+    await callRoute(client, updateIntegrationInstallationRoute, {
+      params: { integrationId },
+      body: { enabled: true },
+    })
+    ctx.log.info(`Turned ${neutralise(integration.title)} on for your organisation.`)
+  }
+  const { data, raw: body } = await callRoute(client, startIntegrationConnectionRoute, {
+    params: { integrationId },
+    body: { method: 'api_key', owner, fields: { [field.name]: key } },
+  })
+  if (data.kind !== 'connected') {
+    throw new CliError('The server asked for a browser sign-in, which an API key does not need')
+  }
+  const { connection } = data
+  ctx.out.data(body, () =>
+    [
+      `Connected ${neutralise(integration.title)} for ${owner === 'org' ? 'your organisation' : 'you'}`,
+      `  Connection  ${connection.id}`,
+      `  Status      ${word(connection.state)}`,
+    ].join('\n')
+  )
 }

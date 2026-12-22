@@ -28,7 +28,7 @@ import type { ConnectionRow } from './connections'
 import { recentTotals } from './counters'
 import type { IntegrationHealth } from './define'
 import type { IntegrationsDatabase } from './internal/database'
-import { type IntegrationUnit, registeredIntegration } from './registry'
+import { hasHealthCheck, type IntegrationUnit, integrationTitle } from './registry'
 import { integrationConnections, integrationInstallations } from './schema'
 
 /** Calls in the window before a failure rate means anything. */
@@ -107,8 +107,7 @@ export async function moveToState(
 ): Promise<boolean> {
   if (row.state === next || row.state === 'disconnected') return false
   const at = (env.now ?? (() => new Date()))()
-  const title =
-    registeredIntegration(env.units, row.integrationId)?.definition.title ?? row.integrationId
+  const title = integrationTitle(env.units, row.integrationId)
   const words = problem === undefined ? problemFor(title, next) : problem
   const moved = await env.db
     .update(integrationConnections)
@@ -213,8 +212,8 @@ export async function probeIdleConnections(
   let probed = 0
   let changed = 0
   for (const { connection: row } of rows) {
-    const definition = registeredIntegration(env.units, row.integrationId)?.definition
-    if (!definition?.health) continue
+    const title = integrationTitle(env.units, row.integrationId)
+    if (!hasHealthCheck(env.units, row.integrationId)) continue
     probed++
     let verdict: IntegrationHealth
     try {
@@ -223,7 +222,7 @@ export async function probeIdleConnections(
       verdict = {
         ok: false,
         code: 'probe_failed',
-        message: `The check could not reach ${definition.title}. Choose Test connection to try again.`,
+        message: `The check could not reach ${title}. Choose Test connection to try again.`,
       }
     }
     const next: IntegrationConnectionState = verdict.ok
@@ -234,7 +233,7 @@ export async function probeIdleConnections(
     // The words are ours, so they are plain; the integration's own code is kept for support.
     const problem = verdict.ok
       ? null
-      : { code: verdict.code, message: problemFor(definition.title, next)?.message ?? '' }
+      : { code: verdict.code, message: problemFor(title, next)?.message ?? '' }
     if (await moveToState(env, row, next, 'probe', problem)) changed++
     else {
       await env.db

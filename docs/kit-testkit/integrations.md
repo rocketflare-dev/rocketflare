@@ -43,6 +43,7 @@ interface ConnectOptions
 - `readonly units?: readonly IntegrationUnit[]` — The units the integration is declared in; default.
 - `readonly label?: string`
 - `readonly vendor?: Pick<FakeVendor, 'fetchAs'>` — The vendor the real client calls; default the global `fetch`.
+- `readonly baseUrl?: string` — The installation's address, for an integration that declares `baseUrl`.
 
 ## fakeVendor
 
@@ -64,7 +65,7 @@ interface FakeVendor
 - `fetchAs(ranAs: string): typeof fetch` — The `fetch` a client acting as `ranAs` uses; every call it makes is recorded with `ranAs`.
 - `readonly calls: readonly VendorCall[]`
 - `callsAs(ranAs: string): readonly VendorCall[]`
-- `client(ranAs?: string, options?: { credentials?: Record<string, string> }): IntegrationClient` — A database-free client over this vendor, for a tool's or a `health` function's own test.
+- `client( ranAs?: string, options?: { credentials?: Record<string, string>; baseUrl?: string } ): IntegrationClient` — A database-free client over this vendor, for a tool's or a `health` function's own test.
 - `install(): void` — Make this the global `fetch` until the test ends (a code path that builds its own client).
 - `reset(): void`
 
@@ -84,6 +85,7 @@ interface IsolationSetup
   - `readonly icon?: string` — An image URL; absent, the screens' fallback mark.
   - `readonly permissions?: readonly string[]` — What a connection may do, as plain sentences ("Can read calendars").
   - `readonly hosts: readonly string[]` — The allow-list.
+  - `readonly baseUrl?: { readonly by: 'admin'; readonly label: string; readonly help?: string }` — The vendor's address differs per organisation (a self-hosted server, a regional site).
   - `readonly auth: readonly IntegrationAuth[]` — One or more ways to connect.
   - `readonly ownership: IntegrationOwnership` — Who may own a connection.
   - `readonly many?: boolean` — Several connections per owner (two workspaces), or one.
@@ -95,6 +97,8 @@ interface IsolationSetup
   - `readonly health?: (client: IntegrationClient) => Promise<IntegrationHealth>` — Runs when a connection is made, from Test, and at most hourly.
   - `readonly events?: Readonly<Record<string, z.ZodType>>` — Zod contracts of the events the integration emits (`<id>.<name>`).
   - `readonly tools?: ( ctx: AgentToolContext, client: IntegrationClient ) => readonly Tool[] | Promise<readonly Tool[]>` — Ordinary tools, built per request; their names get the integration id as a namespace.
+  - `readonly kind?: 'mcp'` — Set by `defineIntegration({ kind: 'mcp', ... })`, never by hand.
+  - `readonly mcp?: McpIntegrationSpec`
 - `readonly a: { tenant: Tenant; user: Person }` — Two organisations, each with a person.
 - `readonly b: { tenant: Tenant; user: Person }`
 - `readonly creds: Credentials` — Credentials to connect with, e.g. `{ access: 'token-a' }`.
@@ -115,6 +119,7 @@ interface McpCasesSetup
   - `readonly icon?: string` — An image URL; absent, the screens' fallback mark.
   - `readonly permissions?: readonly string[]` — What a connection may do, as plain sentences ("Can read calendars").
   - `readonly hosts: readonly string[]` — The allow-list.
+  - `readonly baseUrl?: { readonly by: 'admin'; readonly label: string; readonly help?: string }` — The vendor's address differs per organisation (a self-hosted server, a regional site).
   - `readonly auth: readonly IntegrationAuth[]` — One or more ways to connect.
   - `readonly ownership: IntegrationOwnership` — Who may own a connection.
   - `readonly many?: boolean` — Several connections per owner (two workspaces), or one.
@@ -126,6 +131,8 @@ interface McpCasesSetup
   - `readonly health?: (client: IntegrationClient) => Promise<IntegrationHealth>` — Runs when a connection is made, from Test, and at most hourly.
   - `readonly events?: Readonly<Record<string, z.ZodType>>` — Zod contracts of the events the integration emits (`<id>.<name>`).
   - `readonly tools?: ( ctx: AgentToolContext, client: IntegrationClient ) => readonly Tool[] | Promise<readonly Tool[]>` — Ordinary tools, built per request; their names get the integration id as a namespace.
+  - `readonly kind?: 'mcp'` — Set by `defineIntegration({ kind: 'mcp', ... })`, never by hand.
+  - `readonly mcp?: McpIntegrationSpec`
 - `readonly tenant: Tenant`
 - `readonly user: Person`
 - `readonly other: Person` — A person of the same organisation who has NOT connected.

@@ -23,12 +23,14 @@ import { claimRefresh, releaseRefreshClaim } from '../claims'
 import type { ConnectionRow } from '../connections'
 import type { OAuth2Auth } from '../define'
 import { putCredential, readCredentials } from '../internal/credentials'
+import { MCP_GRANT_ISSUER_FIELD } from '../mcp'
 import type { RegisteredIntegration } from '../registry'
 import { integrationConnections, integrationInstallations } from '../schema'
 import { appCredentials } from './app'
 import { type ClientEnv, sleepFor } from './env'
 import { IntegrationError, OAuthGrantError } from './errors'
-import { fillTenant, requestToken } from './oauth'
+import { discoverDeclaredOAuth, discoversOAuth } from './mcp-declared-oauth'
+import { declaredEndpoints, fillTenant, requestToken } from './oauth'
 
 /** A token this close to expiring is refreshed rather than used. */
 export const TOKEN_SKEW_MS = 60_000
@@ -81,6 +83,7 @@ interface Stored {
   accessExpiresAt: Date | null
   refresh: string | null
   grant: string | null
+  values: Readonly<Record<string, string>>
 }
 
 async function readStored(env: ClientEnv, row: ConnectionRow): Promise<Stored> {
@@ -93,6 +96,7 @@ async function readStored(env: ClientEnv, row: ConnectionRow): Promise<Stored> {
     accessExpiresAt: expiresAt.access ?? null,
     refresh: values.refresh ?? null,
     grant: values.grant ?? null,
+    values,
   }
 }
 
@@ -163,7 +167,43 @@ async function refresh(
       )
     )
   if (!installation) throw new IntegrationError('credential_missing', 'The installation is gone')
-  const app = await appCredentials(env.cfg as never, installation, oauth)
+  // A declared MCP integration finds its sign-in again from its server: the grant is kept to the
+  // issuer it was made with, and the token endpoint is the one that issuer names now.
+  let found: Awaited<ReturnType<typeof discoverDeclaredOAuth>> | null = null
+  if (discoversOAuth(oauth)) {
+    try {
+      found = await discoverDeclaredOAuth(env, definition, installation.baseUrl, now())
+    } catch (error) {
+      if (error instanceof IntegrationError && error.code === 'sign_in_unavailable') {
+        throw new IntegrationError('token_unavailable', 'The sign-in could not be found now')
+      }
+      throw error
+    }
+  }
+  const bound =
+    registered.oauthClient ??
+    (found
+      ? {
+          issuer: found.discovery.issuer,
+          issuerCredential: MCP_GRANT_ISSUER_FIELD,
+          tokenParams: { resource: found.discovery.resource },
+          tokenHosts: [new URL(found.discovery.tokenEndpoint).hostname],
+        }
+      : undefined)
+  const grantIssuer = bound?.issuerCredential ? stored.values[bound.issuerCredential] : undefined
+  if (bound?.issuer && (grantIssuer !== undefined || found) && grantIssuer !== bound.issuer) {
+    // The grant came from another authorization server: its token is never sent to this one.
+    await flagConnection(env, row, 'needs_reconnect', {
+      code: 'issuer_changed',
+      message: `${definition.title} now signs in elsewhere. Reconnect to carry on.`,
+    })
+    throw new IntegrationError('needs_reconnect', 'The connection needs to be reconnected')
+  }
+  const app = found
+    ? { clientId: found.clientId, clientSecret: null }
+    : registered.oauthClient
+      ? await registered.oauthClient.app()
+      : await appCredentials(env.cfg as never, installation, oauth)
   const useRefresh = stored.refresh !== null
   const appOnly =
     stored.grant === 'client_credentials' || (stored.grant === null && declaresAppOnlyFlow([oauth]))
@@ -186,13 +226,21 @@ async function refresh(
         scope: oauth.clientCredentialsScope ?? oauth.scopes.join(' '),
       }
   if (app.clientSecret) body.client_secret = app.clientSecret
-  if (!useRefresh && oauth.tokenUrl.includes('{tenant}') && !installation.externalTenantId) {
+  Object.assign(body, bound?.tokenParams)
+  const endpoints = found ? { tokenUrl: found.discovery.tokenEndpoint } : declaredEndpoints(oauth)
+  if (!useRefresh && endpoints.tokenUrl.includes('{tenant}') && !installation.externalTenantId) {
     // `common` is no tenant for an app-only token: say what is missing rather than ask the vendor.
     throw new IntegrationError('credential_missing', 'The installation is not bound to a tenant')
   }
-  const tokenUrl = fillTenant(oauth.tokenUrl, installation.externalTenantId)
+  const tokenUrl = fillTenant(endpoints.tokenUrl, installation.externalTenantId)
   try {
-    const grant = await requestToken(env.fetch ?? fetch, tokenUrl, definition.hosts, body, now())
+    const grant = await requestToken(
+      env.fetch ?? fetch,
+      tokenUrl,
+      bound?.tokenHosts ?? definition.hosts,
+      body,
+      now()
+    )
     const scope = { tenantId: row.tenantId, connectionId: row.id }
     // The refresh token first: losing an access token costs a refresh, losing this costs a reconnect.
     if (grant.refreshToken) {

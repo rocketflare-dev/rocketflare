@@ -106,5 +106,6 @@ export function clientFor(
     registered,
     row,
     acting: { actor: systemActor('fixture-zed'), ...acting },
+    baseUrl: null,
   })
 }

@@ -15,12 +15,18 @@
  *   `compactConversationRoute` 202 for a thread longer than the window; a member is refused both with their declared 403.
  * - C6 PROMISED: `deleteConversationRoute` answers 204.
  * - C7 PROMISED: every one of them refuses a request with no credentials.
+ * - C8 PROMISED: `getChatApprovalRoute`, `answerChatApprovalRoute` and `continueChatApprovalRoute`
+ *   answer an ask that is not the caller's (an unknown id, or one on another member's conversation)
+ *   with their declared 404, and nothing runs.
  */
 import {
+  answerChatApprovalRoute,
   compactConversationRoute,
+  continueChatApprovalRoute,
   conversationStatsRoute,
   createConversationRoute,
   deleteConversationRoute,
+  getChatApprovalRoute,
   getConversationRoute,
   listConversationsRoute,
   sendMessageRoute,
@@ -148,6 +154,28 @@ export const describeChatRoutes = conformance(
       )
     })
 
+    it('C8 chat.approvals: an ask that is not the caller’s is 404, to read, to answer and to continue', async () => {
+      const { owner, member } = await org()
+      for (const id of [await mine(), await create(member)]) {
+        const params = { id, approvalId: NO_SUCH_ID }
+        await expectRefusal(
+          await callAs(host, getChatApprovalRoute, owner, { params }),
+          declared(getChatApprovalRoute, 404)
+        )
+        await expectRefusal(
+          await callAs(host, answerChatApprovalRoute, owner, {
+            params,
+            body: { status: 'resolved' },
+          }),
+          declared(answerChatApprovalRoute, 404)
+        )
+        await expectRefusal(
+          await callAs(host, continueChatApprovalRoute, owner, { params }),
+          declared(continueChatApprovalRoute, 404)
+        )
+      }
+    })
+
     const unknown = () => ({ params: { id: NO_SUCH_ID } })
     itRequiresSignIn(host, listConversationsRoute)
     itRequiresSignIn(host, createConversationRoute, () => ({ body: {} }))
@@ -160,6 +188,13 @@ export const describeChatRoutes = conformance(
       itRequiresSignIn(host, route, unknown)
     }
     itRequiresSignIn(host, sendMessageRoute, () => ({ ...unknown(), body: { content: 'Hi' } }))
+    const ask = () => ({ params: { id: NO_SUCH_ID, approvalId: NO_SUCH_ID } })
+    itRequiresSignIn(host, getChatApprovalRoute, ask)
+    itRequiresSignIn(host, answerChatApprovalRoute, () => ({
+      ...ask(),
+      body: { status: 'cancelled' },
+    }))
+    itRequiresSignIn(host, continueChatApprovalRoute, ask)
   },
   { unit: KIT_UNIT_IDS.chat }
 )

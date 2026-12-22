@@ -96,7 +96,10 @@ import { groupsRouter } from './routes/groups'
 import { healthRouter } from './routes/health'
 import { homeRouter } from './routes/home'
 import { integrationsRouter } from './routes/integrations'
-import { integrationsCallbackRouter } from './routes/integrations-callback'
+import {
+  integrationsCallbackRouter,
+  integrationsClientMetadataRouter,
+} from './routes/integrations-callback'
 import { invitationsRouter } from './routes/invitations'
 import { inviteRouter } from './routes/invite'
 import { keysRouter } from './routes/keys'
@@ -262,6 +265,9 @@ export function createApp(units: readonly AppUnit[]): Hono<AppEnv> {
   // signed state AND their session; every outcome redirects to Settings (`routes/integrations-callback.ts`).
   app.use('/api/integrations/callback', authRateLimit)
   app.route('/api/integrations/callback', integrationsCallbackRouter)
+  // The app as an OAuth client: the metadata document a remote MCP server fetches by its URL, the
+  // client id the app signs in with. Public, the same JSON for everyone (`routes/integrations-callback.ts`).
+  app.route('/api/integrations/client-metadata.json', integrationsClientMetadataRouter)
   const mounts: readonly (readonly [string, MountedRouter, MiddlewareHandler?, string?])[] = [
     ['/api/me', meRouter],
     ['/api/tenant', tenantRouter],

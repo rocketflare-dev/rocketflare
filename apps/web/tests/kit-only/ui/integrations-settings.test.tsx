@@ -43,6 +43,7 @@ const descriptor = (over: Record<string, unknown>) => ({
   credentialFields: [],
   permissions: ['Can read calendars'],
   available: true,
+  baseUrl: null,
   ...over,
 })
 
@@ -55,7 +56,8 @@ const installation = (integrationId: string, over: Record<string, unknown> = {})
   ownAppClientId: null,
   ownAppSecretExpiresAt: null,
   externalTenantId: null,
-  policy: { allowUserConnections: true, extraScopes: [], mcpServers: 'off' },
+  baseUrl: null,
+  policy: { allowUserConnections: true, extraScopes: [] },
   settings: {},
   createdAt: '2026-12-01T00:00:00Z',
   updatedAt: '2026-12-01T00:00:00Z',
@@ -158,6 +160,9 @@ function sessionFor(role: NonNullable<ReturnType<typeof manager>>) {
     permissions: rulesFor(role, false, ['integrations']),
   })
 }
+
+/** Words that mean nothing to someone who has never heard how a sign-in works. */
+const JARGON = /oauth|token|scope|webhook|endpoint|tenant|payload|api key|\bmcp\b|server|\bid\b/i
 
 const TITLES: Record<string, string> = {
   calendar: 'Calendar',
@@ -691,10 +696,36 @@ describe('Settings → Integrations', () => {
 describe('My connections', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('R2: a person sees only the accounts they may connect, and connects their own', async ({
+  /** The person's services: Notes is connected and Calendar is not, with an organisation-only Ledger. */
+  const mine = (...ids: string[]) => ({
+    items: ids.map(id => overview.items.find(i => i.integration.id === id) as never),
+  })
+  const member = () => roleThatCan('manage', 'IntegrationConnection')
+  const nav = () => screen.getByRole('navigation', { name: 'My connections sections' })
+
+  it('R2: the nav lists the services a person may connect, each with its name and a dot when one needs connecting', async ({
     skip,
   }) => {
-    const role = roleThatCan('manage', 'IntegrationConnection')
+    const role = member()
+    if (!role) return skip('no role of this app manages connections')
+    stub()
+    renderWithProviders(<MyConnections />, { route: '/my-connections', session: sessionFor(role) })
+    await screen.findByRole('heading', { name: 'My connections' })
+    const calendar = await within(
+      await screen.findByRole('navigation', { name: 'My connections sections' })
+    ).findByRole('tab', { name: /Calendar/ })
+    const notes = within(nav()).getByRole('tab', { name: /Notes/ })
+    // Not connected yet: a dot, said in words for a screen reader. Connected: none.
+    expect(within(calendar).getByText(', needs connecting')).toBeInTheDocument()
+    expect(within(notes).queryByText(', needs connecting')).toBeNull()
+    // An organisation-only integration is not offered here.
+    expect(within(nav()).queryByRole('tab', { name: /Ledger/ })).toBeNull()
+  })
+
+  it('R2: an item opens only its card, and the person connects their own account from it', async ({
+    skip,
+  }) => {
+    const role = member()
     if (!role) return skip('no role of this app manages connections')
     const fetchMock = stub({
       'POST /api/integrations/calendar/connections': {
@@ -705,22 +736,71 @@ describe('My connections', () => {
     const assign = vi.fn()
     vi.stubGlobal('location', { ...window.location, assign })
     renderWithProviders(<MyConnections />, { route: '/my-connections', session: sessionFor(role) })
-    await screen.findByRole('heading', { name: 'My connections' })
-    expect(await screen.findByRole('listitem', { name: 'Calendar' })).toBeInTheDocument()
-    expect(screen.getByRole('listitem', { name: 'Notes' })).toBeInTheDocument()
-    // An organisation-only integration is not offered here.
-    expect(screen.queryByRole('listitem', { name: 'Ledger' })).toBeNull()
-    fireEvent.click(mainButton(screen.getByRole('listitem', { name: 'Calendar' }), 'Connect'))
+    const calendar = await screen.findByRole('listitem', { name: 'Calendar' })
+    expect(screen.queryByRole('listitem', { name: 'Notes' })).toBeNull()
+    fireEvent.click(within(nav()).getByRole('tab', { name: /Notes/ }))
+    expect(await screen.findByRole('listitem', { name: 'Notes' })).toBeInTheDocument()
+    expect(screen.queryByRole('listitem', { name: 'Calendar' })).toBeNull()
+    fireEvent.click(within(nav()).getByRole('tab', { name: /Calendar/ }))
+    fireEvent.click(
+      mainButton(await screen.findByRole('listitem', { name: 'Calendar' }), 'Connect')
+    )
     await waitFor(() => expect(assign).toHaveBeenCalled())
+    // The sign-in brings the person back to this item, not to the top of the page.
     expect(requestBody(fetchMock, 'POST /api/integrations/calendar/connections')).toMatchObject({
       method: 'oauth2',
       owner: 'user',
-      returnTo: '/my-connections',
+      returnTo: '/my-connections?tab=service-calendar',
     })
+    expect(calendar).toBeDefined()
+  })
+
+  it('R2: the landing opens the first item that needs connecting, else the first', async ({
+    skip,
+  }) => {
+    const role = member()
+    if (!role) return skip('no role of this app manages connections')
+    // Notes (connected) comes first, Calendar (not connected) second: Calendar opens.
+    stub({ '/api/integrations': mine('notes', 'calendar') })
+    const view = renderWithProviders(<MyConnections />, {
+      route: '/my-connections',
+      session: sessionFor(role),
+    })
+    expect(await screen.findByRole('listitem', { name: 'Calendar' })).toBeInTheDocument()
+    expect(screen.queryByRole('listitem', { name: 'Notes' })).toBeNull()
+    view.unmount()
+    // Everything connected: the first opens.
+    stub({ '/api/integrations': mine('notes') })
+    renderWithProviders(<MyConnections />, { route: '/my-connections', session: sessionFor(role) })
+    expect(await screen.findByRole('listitem', { name: 'Notes' })).toBeInTheDocument()
+  })
+
+  it('R2: with nothing to connect, a plain message says so', async ({ skip }) => {
+    const role = member()
+    if (!role) return skip('no role of this app manages connections')
+    stub({ '/api/integrations': mine('ledger') })
+    renderWithProviders(<MyConnections />, { route: '/my-connections', session: sessionFor(role) })
+    expect(await screen.findByText('Nothing to connect yet')).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'My connections sections' })).toBeNull()
+  })
+
+  it('R2: a return from sign-in lands on the item it started from and says it is connected', async ({
+    skip,
+  }) => {
+    const role = member()
+    if (!role) return skip('no role of this app manages connections')
+    stub()
+    renderWithProviders(<MyConnections />, {
+      route: '/my-connections?tab=service-notes&connected=notes',
+      session: sessionFor(role),
+    })
+    expect(await screen.findByRole('listitem', { name: 'Notes' })).toBeInTheDocument()
+    expect(screen.queryByRole('listitem', { name: 'Calendar' })).toBeNull()
+    expect(await screen.findByText('Notes is connected.')).toBeInTheDocument()
   })
 
   it('R2: a test in My connections answers in the card too', async ({ skip }) => {
-    const role = roleThatCan('manage', 'IntegrationConnection')
+    const role = member()
     if (!role) return skip('no role of this app manages connections')
     stub({
       [`POST /api/integrations/connections/${ID(4)}/test`]: {
@@ -729,9 +809,47 @@ describe('My connections', () => {
         problem: null,
       },
     })
-    renderWithProviders(<MyConnections />, { route: '/my-connections', session: sessionFor(role) })
+    renderWithProviders(<MyConnections />, {
+      route: '/my-connections?tab=service-notes',
+      session: sessionFor(role),
+    })
     const notes = await screen.findByRole('listitem', { name: 'Notes' })
     fireEvent.click(mainButton(notes, 'Test connection'))
     expect(await within(notes).findByText(/^Working\. Notes answered just now\.$/)).toBeVisible()
+  })
+
+  it('R6: the page uses none of the technical words, in the nav or on a card', async ({ skip }) => {
+    const role = member()
+    if (!role) return skip('no role of this app manages connections')
+    stub()
+    const { container } = renderWithProviders(<MyConnections />, {
+      route: '/my-connections',
+      session: sessionFor(role),
+    })
+    await screen.findByRole('listitem', { name: 'Calendar' })
+    expect(mainViewText(container)).not.toMatch(JARGON)
+  })
+
+  it('R2: a service an installed plugin declares joins the nav with no change to the page', async ({
+    skip,
+  }) => {
+    const role = member()
+    if (!role) return skip('no role of this app manages connections')
+    const plugin = {
+      integration: descriptor({ id: 'zz-plugin', unit: 'plugin:zz', title: 'Plugin tool' }),
+      installation: installation('zz-plugin'),
+      organisationConnections: [],
+      myConnections: [],
+    }
+    stub({ '/api/integrations': { items: [...overview.items, plugin] } })
+    renderWithProviders(<MyConnections />, { route: '/my-connections', session: sessionFor(role) })
+    fireEvent.click(
+      await within(
+        await screen.findByRole('navigation', { name: 'My connections sections' })
+      ).findByRole('tab', {
+        name: /Plugin tool/,
+      })
+    )
+    expect(await screen.findByRole('listitem', { name: 'Plugin tool' })).toBeInTheDocument()
   })
 })

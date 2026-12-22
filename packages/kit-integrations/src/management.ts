@@ -37,7 +37,7 @@ import {
 import type { IntegrationHealth } from './define'
 import { putCredential } from './internal/credentials'
 import { actingOfAuth, probeConnection } from './probe'
-import { registeredIntegration } from './registry'
+import { hasHealthCheck, registeredIntegration } from './registry'
 import { integrationConnections } from './schema'
 
 /** Runs the integration's `health` for one connection; supplied by whoever owns the client. */
@@ -283,8 +283,9 @@ export async function testConnectionAs(
   if (row.state === 'disconnected') {
     return { state: 'disconnected', checkedAt, problem: row.lastProblem }
   }
-  const definition = registeredIntegration(units, row.integrationId)?.definition
-  if (!definition?.health) return { state: row.state, checkedAt, problem: row.lastProblem }
+  if (!hasHealthCheck(units, row.integrationId)) {
+    return { state: row.state, checkedAt, problem: row.lastProblem }
+  }
   const startedAt = Date.now()
   const verdict = await runProbe(probe, row)
   const durationMs = Math.max(0, Date.now() - startedAt)

@@ -62,7 +62,10 @@ export interface FakeVendor {
   readonly calls: readonly VendorCall[]
   callsAs(ranAs: string): readonly VendorCall[]
   /** A database-free client over this vendor, for a tool's or a `health` function's own test. */
-  client(ranAs?: string, options?: { credentials?: Record<string, string> }): IntegrationClient
+  client(
+    ranAs?: string,
+    options?: { credentials?: Record<string, string>; baseUrl?: string }
+  ): IntegrationClient
   /** Make this the global `fetch` until the test ends (a code path that builds its own client). */
   install(): void
   reset(): void
@@ -151,6 +154,7 @@ export function fakeVendor(options: {
           ownerUserId: null,
         },
         actingAs: ranAs,
+        baseUrl: clientOptions.baseUrl ?? null,
       }
     },
     install() {
@@ -179,6 +183,8 @@ export interface ConnectOptions {
   readonly label?: string
   /** The vendor the real client calls; default the global `fetch`. */
   readonly vendor?: Pick<FakeVendor, 'fetchAs'>
+  /** The installation's address, for an integration that declares `baseUrl`. */
+  readonly baseUrl?: string
 }
 
 export interface ConnectedAs {
@@ -221,11 +227,12 @@ export async function connectAs(
       tenantId: tenant.id,
       integrationId: integration.id,
       enabled: true,
-      policy: { allowUserConnections: true, extraScopes: [], mcpServers: 'off' },
+      policy: { allowUserConnections: true, extraScopes: [] },
+      baseUrl: options.baseUrl ?? null,
     })
     .onConflictDoUpdate({
       target: [integrationInstallations.tenantId, integrationInstallations.integrationId],
-      set: { enabled: true },
+      set: { enabled: true, ...(options.baseUrl ? { baseUrl: options.baseUrl } : {}) },
     })
     .returning()
   if (!installation) throw new Error('connectAs: no installation')
@@ -263,6 +270,7 @@ export async function connectAs(
             userId: acting.userId === undefined ? user.id : acting.userId,
             actingAs: ranAs,
           },
+          baseUrl: installation.baseUrl,
         }
       )
     },

@@ -19,6 +19,11 @@
  *   event with the same). Where nothing records the call (chat, MCP) the same `tool.called` row
  *   is written with `runId` null before the handler runs, and a call whose row cannot be written
  *   does not run. Never a second row.
+ *
+ * A declared MCP integration's tools are the server's, named in its declaration
+ * (`./mcp-declared.ts`), built here under the organisation's MCP policy and wrapped the same way.
+ * The remote MCP servers an organisation added are built beside them (`./mcp-tools.ts`), under the
+ * same record and the organisation's own policy and each tool's choice.
  */
 
 import { AsyncLocalStorage } from 'node:async_hooks'
@@ -27,6 +32,7 @@ import { activeToolAudit } from '@rocketflare/kit-agents/governance/internal/too
 import { openUnits, ownTool } from '@rocketflare/kit-ai/knowledge/tools'
 import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import type { AgentToolContext } from '@rocketflare/kit-ai/tool-loop/internal/context'
+import { INTEGRATION_CONNECT_CARD } from '@rocketflare/kit-contracts/integrations'
 import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
 import { loggerFor } from '@rocketflare/kit-core/observability/logger'
 import { and, eq } from 'drizzle-orm'
@@ -38,6 +44,14 @@ import { resolveConnection } from './acting'
 import { createIntegrationClient } from './client'
 import type { ClientEnv } from './env'
 import { IntegrationError, NotConnectedError } from './errors'
+import {
+  cachedDeclaredMcpTools,
+  declaredMcpModelTools,
+  declaredMcpToolsFresh,
+  isDeclaredMcp,
+  listDeclaredMcpTools,
+} from './mcp-declared'
+import { policyOf, remoteMcpTools } from './mcp-tools'
 
 /** The connection a running tool call resolved: what the provider's `client` delegates to. */
 const running = new AsyncLocalStorage<{ client: IntegrationClient }>()
@@ -63,26 +77,49 @@ function delegating(integrationId: string): IntegrationClient {
     get actingAs() {
       return current().actingAs
     },
+    get baseUrl() {
+      return current().baseUrl
+    },
   }
 }
 
 const ownerOf = (c: { ownerType: 'org' | 'user'; ownerUserId: string | null }) =>
   c.ownerType === 'user' ? `user:${c.ownerUserId}` : 'org'
 
-/** The tools of every integration the open units declare and this organisation has turned on. */
+/**
+ * The tools of every integration the open units declare and this organisation has turned on, then
+ * those of the remote MCP servers it added (`./mcp-tools.ts`). Behind the `integrations` flag.
+ */
 export async function integrationTools(
   ctx: AgentToolContext,
   clientEnv: Omit<ClientEnv, 'db' | 'cfg' | 'units'> = {}
 ): Promise<Tool[]> {
   const units = ctx.units as unknown as readonly IntegrationUnit[]
-  const open = new Set(openUnits(ctx).map(u => u.id))
-  const declared = registeredIntegrations(units).filter(r => open.has(r.unit) && r.definition.tools)
-  if (declared.length === 0) return []
   const tenantId = ctx.scope.tenantId
   const features = ctx.features ?? (await tenantFeatures(ctx.db, ctx.cfg, ctx, tenantId))
   if (!features.includes(INTEGRATIONS_FEATURE)) return []
   const db = ctx.db as unknown as ClientEnv['db']
   const env: ClientEnv = { ...clientEnv, db, cfg: ctx.cfg as unknown as ClientEnv['cfg'], units }
+  const declared = await declaredIntegrationTools(ctx, env)
+  let remote: Tool[] = []
+  try {
+    remote = await remoteMcpTools(ctx, env, new Set(declared.map(t => t.name)))
+  } catch (err) {
+    // One organisation's servers must not take the declared tools down with them. The tool
+    // checks build with no database at all, and see no remote tool (there is none to see).
+    loggerFor(ctx.cfg, {}).warn({ err }, 'remote MCP tools failed; left out')
+  }
+  return [...declared, ...remote]
+}
+
+async function declaredIntegrationTools(ctx: AgentToolContext, env: ClientEnv): Promise<Tool[]> {
+  const { db, units } = env
+  const tenantId = ctx.scope.tenantId
+  const open = new Set(openUnits(ctx).map(u => u.id))
+  const declared = registeredIntegrations(units).filter(
+    r => open.has(r.unit) && (r.definition.tools || isDeclaredMcp(r.definition))
+  )
+  if (declared.length === 0) return []
   const on = new Set(
     (
       await db
@@ -103,7 +140,9 @@ export async function integrationTools(
     if (!on.has(definition.id)) continue
     let built: readonly Tool[]
     try {
-      built = (await definition.tools?.(ctx, delegating(definition.id))) ?? []
+      built = isDeclaredMcp(definition)
+        ? await declaredMcpTools(ctx, env, registered)
+        : ((await definition.tools?.(ctx, delegating(definition.id))) ?? [])
     } catch (err) {
       log.warn({ err, integration: definition.id }, 'integration tools failed; left out')
       continue
@@ -113,6 +152,70 @@ export async function integrationTools(
     }
   }
   return out
+}
+
+/**
+ * A declared MCP integration's model tools (`./mcp-declared.ts`), under the organisation's MCP
+ * policy: none while it is `off`. The server's list comes from the installation's cache; a stale or
+ * missing one is listed again over the connection whoever asks would use, and a failure falls back
+ * to what the cache held.
+ */
+async function declaredMcpTools(
+  ctx: AgentToolContext,
+  env: ClientEnv,
+  registered: ReturnType<typeof registeredIntegrations>[number]
+): Promise<Tool[]> {
+  const { definition } = registered
+  if (!isDeclaredMcp(definition)) return []
+  const tenantId = ctx.scope.tenantId
+  const policyNow = () => policyOf(env, tenantId)
+  const policy = await policyNow()
+  if (policy === 'off') return []
+  const cache = await cachedDeclaredMcpTools(env, tenantId, definition.id)
+  let listing = cache?.tools ?? null
+  if (!declaredMcpToolsFresh(cache, (env.now ?? (() => new Date()))())) {
+    const resolution = await resolveConnection(env, {
+      tenantId,
+      integrationId: definition.id,
+      requesterUserId: ctx.requester?.userId ?? null,
+      ...(ctx.actAs && { actAs: ctx.actAs }),
+      actor: ctx.actor,
+      runId: activeToolAudit()?.runId ?? null,
+    })
+    if (resolution.ok) {
+      try {
+        listing = await listDeclaredMcpTools(
+          env,
+          definition,
+          createIntegrationClient(env, resolution),
+          resolution.row
+        )
+      } catch (err) {
+        loggerFor(ctx.cfg, {}).warn(
+          { err, integration: definition.id },
+          'declared MCP tools could not be listed; the cached list stands'
+        )
+      }
+    }
+  }
+  return declaredMcpModelTools(
+    ctx,
+    env,
+    definition,
+    delegating(definition.id),
+    listing,
+    policy,
+    policyNow
+  )
+}
+
+function isNotConnected(result: string): boolean {
+  if (!result.includes('not_connected')) return false
+  try {
+    return (JSON.parse(result) as { error?: unknown } | null)?.error === 'not_connected'
+  } catch {
+    return false
+  }
 }
 
 function wrap(
@@ -137,6 +240,19 @@ function wrap(
       ? { egressAccepted: `the organisation connected ${definition.title}` }
       : {}),
     ...(gated ? { requiresApproval: true } : {}),
+    // The provider's own cards stay; a `not_connected` answer adds the Connect card.
+    cards(result, input) {
+      const own = tool.cards?.(result, input) ?? []
+      return isNotConnected(result)
+        ? [
+            ...own,
+            {
+              name: `${registered.unit}.${INTEGRATION_CONNECT_CARD}`,
+              value: { integrationId: definition.id },
+            },
+          ]
+        : own
+    },
   }
   if (!handler) return base
   const requesterUserId = ctx.requester?.userId ?? null

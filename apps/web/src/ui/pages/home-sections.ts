@@ -15,6 +15,7 @@
 import type { NavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
 import { type ComponentType, lazy } from 'react'
 import { HomeActivity } from './home/HomeActivity'
+import { HomeConnections } from './home/HomeConnections'
 import { HomeIntegrations } from './home/HomeIntegrations'
 import { HomeSpend } from './home/HomeSpend'
 import { HomeTeam } from './home/HomeTeam'
@@ -56,6 +57,8 @@ export const HOME_SECTIONS: readonly HomeSection[] = [
   // kit:integrations: shown only when something is wrong (its part is `null` otherwise), so it
   // leads the work column; hidden for a deployment that does not ship it.
   { id: 'integrations', placement: 'main', order: -10, Component: HomeIntegrations },
+  // kit:integrations: the reader's own accounts still to connect; hidden when none are outstanding.
+  { id: 'connections', placement: 'main', order: -5, Component: HomeConnections },
   // feature-knowledge
   // In the narrow column: its rows are a title and a date, and the runs area alone is as tall
   // as the team and the activity together, so the two columns end level.

@@ -28,7 +28,8 @@
  * `CHAT_MAX_OUTPUT_TOKENS` (a chat reply's output cap), the same; and for `TENANT_ADMIN_EMAILS`
  * (who joins the single tenant as admin), the same; and for `TENANT_CREATION` (who creates an
  * organisation by hand), the same; and for `ORG_WORD` / `ORG_WORDS` (the app's word for an
- * organisation), the same.
+ * organisation), the same; and for `CHAT_APPROVAL_TTL_SECONDS` (how long a chat approval waits),
+ * the same.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -142,6 +143,7 @@ const VALID: Record<string, string> = {
   AGENT_INTERRUPT_TIMEOUT: '30 minutes',
   CHAT_HISTORY_MAX_CHARS: '48000',
   CHAT_MAX_OUTPUT_TOKENS: '4096',
+  CHAT_APPROVAL_TTL_SECONDS: '300',
   AI_IMAGE_MAX_BYTES: '1000000',
   AI_IMAGE_MAX_TOTAL_BYTES: '4000000',
   FEATURES_ENABLED: ' MCP, Example-Sales ,,',
@@ -240,6 +242,7 @@ const INVALID_STRINGS: Record<string, string[]> = {
   CHAT_TENANT_DAILY_COST_USD: ['0'],
   CHAT_USER_DAILY_COST_USD: ['0'],
   CHAT_MAX_OUTPUT_TOKENS: ['0', '1.5'],
+  CHAT_APPROVAL_TTL_SECONDS: ['0', '1.5'],
   KNOWLEDGE_TENANT_DAILY_COST_USD: ['0'],
   RERANK_CANDIDATES: ['4', '101', '7.5'],
   RERANK_MIN_SCORE: ['1.5', '-0.1'],

@@ -79,6 +79,8 @@ export const ATTR = {
   integrationConnectionId: 'rocketflare.integration.connection_id',
   integrationConnectionOwner: 'rocketflare.integration.connection_owner',
   integrationActingAs: 'rocketflare.integration.acting_as',
+  /** A remote MCP server's call (integration `mcp`): which server the organisation added. */
+  integrationMcpServerId: 'rocketflare.integration.mcp_server_id',
 
   oiSpanKind: 'openinference.span.kind',
   oiInputValue: 'input.value',
@@ -270,6 +272,8 @@ export function integrationAttributes(params: {
   ownerType: 'org' | 'user'
   ownerUserId: string | null
   actingAs: string
+  /** The remote MCP server a connection of the `mcp` integration belongs to. */
+  mcpServerId?: string | null
 }): SpanAttributes {
   return {
     [ATTR.integrationId]: params.integrationId,
@@ -277,6 +281,7 @@ export function integrationAttributes(params: {
     [ATTR.integrationConnectionOwner]:
       params.ownerType === 'user' ? `user:${params.ownerUserId}` : 'org',
     [ATTR.integrationActingAs]: params.actingAs,
+    ...(params.mcpServerId ? { [ATTR.integrationMcpServerId]: params.mcpServerId } : {}),
   }
 }
 

@@ -209,12 +209,46 @@ export const homeIntegrationsSchema = z.object({
 })
 export type HomeIntegrations = z.infer<typeof homeIntegrationsSchema>
 
+/**
+ * One account the reader has still to connect (`kit:integrations`): an integration or an AI tool
+ * connection that agents use for them, in plain words. `action` is the button; `method` says how
+ * Home starts it (a sign-in, a key typed on My connections, or nothing to ask).
+ */
+const homeConnectItemSchema = z.object({
+  /** Stable per line: the integration's id, or `mcp:<server id>`. */
+  key: z.string(),
+  integrationId: z.string(),
+  /** The AI tool connection this line is for; null for a declared integration. */
+  mcpServerId: z.string().uuid().nullable(),
+  title: z.string(),
+  /** The logo as the app keeps it (a `data:` URL, or the integration's own image); null: a letter tile. */
+  iconUrl: z.string().nullable(),
+  status: z.enum(['not_connected', 'reconnect_needed']),
+  /** "Agents use Fling for you" or "Reconnect Fling: it stopped accepting your sign-in". */
+  reason: z.string(),
+  action: z.enum(['Connect', 'Reconnect']),
+  method: z.enum(['oauth2', 'api_key', 'none']),
+  /** The reader's own connection to renew; null when there is none. */
+  connectionId: z.string().uuid().nullable(),
+})
+export type HomeConnectItem = z.infer<typeof homeConnectItemSchema>
+
+/** The reader's own accounts still to connect. `null` when none are outstanding. */
+export const homeConnectionsSchema = z.object({
+  items: z.array(homeConnectItemSchema).min(1),
+  /** How many are outstanding in all; `items` is the first few. */
+  total: z.number().int().positive(),
+})
+export type HomeConnections = z.infer<typeof homeConnectionsSchema>
+
 export const homeSummarySchema = z.object({
   chat: homeChatSchema.nullable(),
   agents: homeAgentsSchema.nullable(),
   knowledge: homeKnowledgeSchema.nullable(),
   /** Shown only when something is wrong; `null` otherwise. */
   integrations: homeIntegrationsSchema.nullable(),
+  /** The reader's own accounts to connect; `null` (or absent) when none are outstanding. */
+  connections: homeConnectionsSchema.nullable().optional(),
   team: homeTeamSchema.nullable(),
   /** Admin-level only, and only when a daily budget is set — otherwise there is nothing to measure. */
   spend: z.object({ lines: z.array(homeSpendLineSchema).min(1) }).nullable(),

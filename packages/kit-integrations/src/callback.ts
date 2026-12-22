@@ -12,8 +12,10 @@
 import { isSameOriginPath } from '@rocketflare/kit-contracts/plugins/api'
 import { ApiError } from '@rocketflare/kit-core/http/errors'
 import { loggerFor } from '@rocketflare/kit-core/observability/logger'
+import { authorizationResponseIssuerOk } from './client/mcp-oauth'
 import { type ConnectScope, peekConnectState, stepConnectAs } from './connect'
 import { INTEGRATIONS_FEATURE } from './connections'
+import { completeMcpConnectAs } from './mcp-connect'
 
 /** Where the callback sends the browser, and where the vendor is told to. */
 export const INTEGRATIONS_SETTINGS_PATH = '/settings/integrations'
@@ -75,6 +77,17 @@ export async function finishCallback(
   if (!scope.auth.features.includes(INTEGRATIONS_FEATURE)) {
     return settingsRedirect({ error: 'feature_disabled' }, returnTo)
   }
+  // RFC 9207: an MCP sign-in's answer, an error included, from an issuer other than the one the
+  // sign-in was sent to is not acted on, nor its error shown.
+  if (
+    peeked.iss &&
+    !authorizationResponseIssuerOk(query.iss, {
+      issuer: peeked.iss,
+      issParameterSupported: peeked.issReq,
+    })
+  ) {
+    return settingsRedirect({ error: 'invalid_state' }, returnTo)
+  }
   // The vendor refused or the person declined: nothing to exchange.
   if (query.error && !query.code && !query.admin_consent) {
     return settingsRedirect({ error: 'access_denied' }, returnTo)
@@ -84,6 +97,11 @@ export async function finishCallback(
     if (key !== 'state') params[key] = value.slice(0, MAX_PARAM_LENGTH)
   }
   try {
+    // A remote MCP server's sign-in: the same state and checks, its own exchange.
+    if (peeked.mcpServerId) {
+      const connected = await completeMcpConnectAs(scope, { state, params })
+      return settingsRedirect({ connected: connected.integrationId }, returnTo)
+    }
     const step = await stepConnectAs(scope, { state, params })
     // A consent that needs a further sign-in: on to the vendor, with a new signed state.
     if ('continueAt' in step) return step.continueAt

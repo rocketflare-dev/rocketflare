@@ -21,6 +21,7 @@
     "./governance/inventory": "./src/governance/inventory.ts",
     "./internal/database": "./src/internal/database.ts",
     "./interrupts/asks": "./src/interrupts/asks.ts",
+    "./interrupts/chat-approvals": "./src/interrupts/chat-approvals.ts",
     "./interrupts/internal/hitl": "./src/interrupts/internal/hitl.ts",
     "./interrupts/internal/interrupts": "./src/interrupts/internal/interrupts.ts",
     "./relations": "./src/relations.ts",

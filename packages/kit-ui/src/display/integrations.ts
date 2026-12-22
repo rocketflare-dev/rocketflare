@@ -179,6 +179,15 @@ export function callbackErrorWords(code: string): ErrorWords {
   return CALLBACK_ERROR_WORDS[code] ?? UNKNOWN_ERROR
 }
 
+/** A person may link their own account: it takes one, and the organisation has not turned them off. */
+export function takesPersonalAccount(item: IntegrationOverviewItem): boolean {
+  return (
+    (item.integration.ownership === 'user' || item.integration.ownership === 'both') &&
+    item.installation?.enabled !== false &&
+    item.installation?.policy.allowUserConnections !== false
+  )
+}
+
 /** The card list, ready to show: a pure view of the overview (who may connect is the caller's `can`). */
 export function ownerOf(item: IntegrationOverviewItem, scope: 'org' | 'mine') {
   return scope === 'org' ? item.organisationConnections : item.myConnections

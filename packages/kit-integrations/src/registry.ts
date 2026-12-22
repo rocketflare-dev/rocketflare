@@ -4,9 +4,10 @@
  * composed once per unit list and refuses a clash at start-up: two units declaring one id, or an
  * event named twice.
  */
-import type {
-  IntegrationAuthKind,
-  IntegrationDescriptor,
+import {
+  type IntegrationAuthKind,
+  type IntegrationDescriptor,
+  MCP_INTEGRATION_ID,
 } from '@rocketflare/kit-contracts/integrations'
 import { type CoreUnit, isGovernedUnit } from '@rocketflare/kit-core/units/units'
 import { type IntegrationDefinition, integrationProblems } from './define'
@@ -20,6 +21,22 @@ export interface IntegrationUnit extends CoreUnit {
 export interface RegisteredIntegration {
   readonly unit: string
   readonly definition: IntegrationDefinition
+  /**
+   * An integration an admin adds at run time (a remote MCP server, `mcp.ts`) brings its own OAuth
+   * client instead of the installation's app: its client id (and secret, when a registration gave
+   * one), the token requests' extra parameters (the RFC 8707 `resource`) and the one host its token
+   * endpoint may be on. Absent for every declared integration. `issuer` is the authorization
+   * server those are for, and `issuerCredential` the vault name a grant's own issuer is kept under:
+   * a grant from another issuer is never refreshed here (MCP 2026-07-28: credentials are bound to
+   * the authorization server that issued them).
+   */
+  readonly oauthClient?: {
+    readonly app: () => Promise<{ readonly clientId: string; readonly clientSecret: string | null }>
+    readonly issuer?: string
+    readonly issuerCredential?: string
+    readonly tokenParams: Readonly<Record<string, string>>
+    readonly tokenHosts: readonly string[]
+  }
 }
 
 const memo = new WeakMap<
@@ -73,6 +90,20 @@ export function registeredIntegration(
   return registeredIntegrations(units).find(i => i.definition.id === id)
 }
 
+/** An integration's name in a notice: its title, or "The MCP server" for a remote MCP server's connection. */
+export function integrationTitle(units: readonly IntegrationUnit[], id: string): string {
+  if (id === MCP_INTEGRATION_ID) return 'The MCP server'
+  return registeredIntegration(units, id)?.definition.title ?? id
+}
+
+/** Whether a connection of `id` has a health check: a declared `health`, or a remote MCP server's session opening. */
+export function hasHealthCheck(units: readonly IntegrationUnit[], id: string): boolean {
+  const definition = registeredIntegration(units, id)?.definition
+  return (
+    id === MCP_INTEGRATION_ID || definition?.health !== undefined || definition?.mcp !== undefined
+  )
+}
+
 /** What a client reads of an integration: the card on the overview, and what connecting asks for. */
 export function describeIntegration(
   entry: RegisteredIntegration,
@@ -101,5 +132,13 @@ export function describeIntegration(
     credentialFields: apiKey ? [...apiKey.fields] : [],
     permissions: [...(def.permissions ?? [])],
     available,
+    ...(oauth?.discover && { discoversSignIn: true as const }),
+    baseUrl: def.baseUrl ? { label: def.baseUrl.label, help: def.baseUrl.help } : null,
+    ...(def.mcp && {
+      // A declared MCP integration's tools the model calls with no approval, chosen in code.
+      usedWithoutAsking: def.mcp.tools
+        .filter(t => t.approval === 'never')
+        .map(t => ({ tool: t.name, surfaces: [...(t.surfaces ?? ['chat', 'agents'])] })),
+    }),
   }
 }

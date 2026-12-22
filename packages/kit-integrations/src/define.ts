@@ -11,19 +11,22 @@
  * (a bad id, no hosts, a token URL off the allow-list, two fields of one name), naming every
  * problem at once.
  *
- * Inbound and outbound webhooks and the MCP kind are declared in later phases; the shape grows by
- * adding optional slots, never by changing these.
+ * Inbound and outbound webhooks are declared in later phases; the shape grows by adding optional
+ * slots, never by changing these. A remote MCP server an admin adds at run time is not declared: it
+ * lives under the reserved id `mcp` (`MCP_INTEGRATION_ID`). A vendor's MCP server the app's own code
+ * uses is: `defineIntegration({ kind: 'mcp', url, tools: [...] })` (`McpIntegrationDeclaration`),
+ * an ordinary integration whose tools are the server's, named in code with their approval.
  */
 
 import type { AgentToolContext } from '@rocketflare/kit-ai/knowledge/tools'
-import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import type { Tool, ToolSurface } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import type {
   IntegrationConnection,
   IntegrationCredentialField,
   IntegrationOAuthFlow,
   IntegrationOwnership,
 } from '@rocketflare/kit-contracts/integrations'
-import { INTEGRATION_ID_PATTERN } from '@rocketflare/kit-contracts/integrations'
+import { INTEGRATION_ID_PATTERN, MCP_INTEGRATION_ID } from '@rocketflare/kit-contracts/integrations'
 import type { JobInput } from '@rocketflare/kit-contracts/registry/jobs'
 import type { z } from 'zod'
 
@@ -45,8 +48,20 @@ export interface ApiKeyAuth {
 /** An OAuth 2 credential. Client id and secret come from the operator's secrets or the organisation's own app. */
 export interface OAuth2Auth {
   readonly kind: 'oauth2'
-  readonly authorizeUrl: string
-  readonly tokenUrl: string
+  /**
+   * The vendor's sign-in page and token endpoint. Both are required, except for a declared MCP
+   * integration that sets `discover`: it signs in as an admin-added server does (the server's own
+   * discovery, the app's client metadata document), so it names neither.
+   */
+  readonly authorizeUrl?: string
+  readonly tokenUrl?: string
+  /**
+   * Only on `defineIntegration({ kind: 'mcp' })`, and only the code flow: the sign-in is found
+   * from the MCP server itself (RFC 9728, then RFC 8414), the app is known by its own client
+   * metadata document, and every grant carries PKCE and the server as its resource (RFC 8707).
+   * No endpoint, no operator's app and no revocation address is declared with it.
+   */
+  readonly discover?: true
   /**
    * RFC 7009 revocation endpoint, called on disconnect and remove with the refresh token (else the
    * access token) and the client authentication the token endpoint uses. An https URL on `hosts`.
@@ -138,6 +153,13 @@ export interface IntegrationClient {
   }
   /** Whom the call runs as: `person`, `system:<unit>` or `act_as:<userId>`. */
   readonly actingAs: string
+  /**
+   * The organisation's address for this vendor (`https://jira.acme.com`, an origin), when the
+   * integration declares `baseUrl` and an admin has entered one; else null. Calls are pinned to its
+   * host as well as to `hosts`, and `fetch('/rest/api/2/myself')` joins a path to it. `health` and
+   * tools build their URLs from it, never from a literal.
+   */
+  readonly baseUrl: string | null
 }
 
 /** What a vendor tells the kit about the account a connection was made for. */
@@ -224,8 +246,18 @@ export interface IntegrationDefinition<Settings extends z.ZodType = z.ZodType> {
   readonly icon?: string
   /** What a connection may do, as plain sentences ("Can read calendars"). */
   readonly permissions?: readonly string[]
-  /** The allow-list: the client refuses every other host. Bare hostnames, no scheme, no path. */
+  /**
+   * The allow-list: the client refuses every other host. Bare hostnames, no scheme, no path. May
+   * be empty only with `baseUrl`, whose host the installation supplies.
+   */
   readonly hosts: readonly string[]
+  /**
+   * The vendor's address differs per organisation (a self-hosted server, a regional site): an
+   * admin enters it on the installation, checked by `integrationBaseUrlSchema` (https, no port, no
+   * user name, a public host) and kept as its origin. `by: 'admin'` is the only source; `label`
+   * names the field.
+   */
+  readonly baseUrl?: { readonly by: 'admin'; readonly label: string; readonly help?: string }
   /** One or more ways to connect. */
   readonly auth: readonly IntegrationAuth[]
   /** Who may own a connection: the organisation, one person, or either. */
@@ -284,6 +316,57 @@ export interface IntegrationDefinition<Settings extends z.ZodType = z.ZodType> {
     ctx: AgentToolContext,
     client: IntegrationClient
   ) => readonly Tool[] | Promise<readonly Tool[]>
+  /**
+   * Set by `defineIntegration({ kind: 'mcp', ... })`, never by hand: the integration is a vendor's
+   * MCP server. Its health is the kit's (a session opens and every declared tool is still listed),
+   * and its model tools are the declared ones (`client/tools.ts`).
+   */
+  readonly kind?: 'mcp'
+  readonly mcp?: McpIntegrationSpec
+}
+
+/** Whether a person approves each model call of a declared MCP tool. */
+export type McpToolApproval = 'ask' | 'never'
+
+/** One tool of a declared MCP integration the app uses, by its name on the server. */
+export interface McpIntegrationTool {
+  /** The tool's name as the server lists it (`create_issue`). */
+  readonly name: string
+  /**
+   * `ask`: a person approves every model call. `never`: the model calls it with no approval, a
+   * reviewed choice made per tool. Absent: `never` only when the server marks the tool read-only,
+   * else `ask`. Code that calls the tool itself (`ctx.integrations.mcp`) never asks.
+   */
+  readonly approval?: McpToolApproval
+  /** Where the model is offered it; absent: chat and agent runs (never the app's own `/mcp`). */
+  readonly surfaces?: readonly ToolSurface[]
+}
+
+/** The MCP half of a declared MCP integration, as `defineIntegration` stores it. */
+export interface McpIntegrationSpec {
+  /** The server's fixed address (https, its host on `hosts`); absent with `baseUrl`. */
+  readonly url?: string
+  /** With `baseUrl`: the server's path under the admin's address (`/mcp`). */
+  readonly path?: string
+  readonly tools: readonly McpIntegrationTool[]
+}
+
+/**
+ * A vendor's MCP server, declared in code: `defineIntegration({ kind: 'mcp', ... })`. It is an
+ * ordinary integration (an admin turns it on, connects it and can turn it off; it has a card, a
+ * health and connections), with the trust of a declared one: its tools' egress is accepted naming
+ * it, and what they answer is untrusted content. Its tools are the server's, named here, offered to
+ * the model as `<id>_<tool>` with the approval each declares; code reaches any tool the server lists
+ * with `ctx.integrations.mcp(id)`. `auth` is `noAuth`, `apiKeyAuth` or `oauth2Auth`.
+ */
+export interface McpIntegrationDeclaration<Settings extends z.ZodType = z.ZodType>
+  extends Omit<IntegrationDefinition<Settings>, 'tools' | 'health' | 'kind' | 'mcp'> {
+  readonly kind: 'mcp'
+  /** The server's address (https, its host on `hosts`); or `baseUrl` with `path`. */
+  readonly url?: string
+  /** With `baseUrl`: the server's path under the admin's address; default `/`. */
+  readonly path?: string
+  readonly tools: readonly McpIntegrationTool[]
 }
 
 /** A declaration refused: every problem at once. */
@@ -313,9 +396,17 @@ function hostOf(url: string): string | null {
 export function integrationProblems(def: IntegrationDefinition): string[] {
   const problems: string[] = []
   if (!INTEGRATION_ID_PATTERN.test(def.id)) problems.push(`id "${def.id}" is not a valid id`)
+  if (def.id === MCP_INTEGRATION_ID) {
+    problems.push(`id "${MCP_INTEGRATION_ID}" is reserved for the remote MCP servers`)
+  }
   if (!def.title.trim()) problems.push('title is empty')
   if (!def.description.trim()) problems.push('description is empty')
-  if (def.hosts.length === 0) problems.push('hosts is empty: the client would refuse every call')
+  if (def.hosts.length === 0 && !def.baseUrl) {
+    problems.push('hosts is empty: the client would refuse every call')
+  }
+  if (def.baseUrl && !def.baseUrl.label.trim()) {
+    problems.push('baseUrl needs a label for the field')
+  }
   for (const host of def.hosts) {
     if (!HOST_PATTERN.test(host)) {
       problems.push(`host "${host}" is not a bare lower-case hostname (no scheme, port or path)`)
@@ -338,9 +429,31 @@ export function integrationProblems(def: IntegrationDefinition): string[] {
         problems.push(`apiKeyAuth place "${auth.place}" needs a name (the header or parameter)`)
       }
     }
-    if (auth.kind === 'oauth2') {
+    if (auth.kind === 'oauth2' && auth.discover) {
+      if (auth.pkce !== true) problems.push('oauth2Auth must set pkce: true')
+      if (def.kind !== 'mcp') problems.push('oauth2Auth discover is for an MCP integration only')
+      if (auth.flows.length !== 1 || auth.flows[0] !== 'auth_code') {
+        problems.push('oauth2Auth discover signs in with the auth_code flow only')
+      }
+      for (const key of [
+        'authorizeUrl',
+        'tokenUrl',
+        'revocationUrl',
+        'adminConsentUrl',
+        'operatorApp',
+        'clientCredentialsScope',
+      ] as const) {
+        if (auth[key] !== undefined) {
+          problems.push(`oauth2Auth discover finds its own endpoints and app: remove ${key}`)
+        }
+      }
+    } else if (auth.kind === 'oauth2') {
       if (auth.pkce !== true) problems.push('oauth2Auth must set pkce: true')
       if (auth.flows.length === 0) problems.push('oauth2Auth has no flows')
+      if (!auth.authorizeUrl || !auth.tokenUrl) {
+        problems.push('oauth2Auth needs authorizeUrl and tokenUrl (or discover, for an MCP server)')
+        continue
+      }
       for (const [label, url] of [
         ['authorizeUrl', auth.authorizeUrl],
         ['tokenUrl', auth.tokenUrl],
@@ -367,6 +480,41 @@ export function integrationProblems(def: IntegrationDefinition): string[] {
   for (const name of Object.keys(def.events ?? {})) {
     if (!/^[a-z][a-z0-9_]*$/.test(name)) problems.push(`event "${name}" is not snake_case`)
   }
+  if (def.kind === 'mcp' || def.mcp) problems.push(...mcpProblems(def))
+  return problems
+}
+
+/** An MCP tool name as MCP allows it. */
+const MCP_TOOL = /^[A-Za-z0-9_.-]{1,128}$/
+
+function mcpProblems(def: IntegrationDefinition): string[] {
+  const problems: string[] = []
+  const spec = def.mcp
+  if (def.kind !== 'mcp' || !spec) return ['an MCP integration is declared with kind: "mcp"']
+  if (def.tools || def.health) {
+    problems.push(
+      'an MCP integration takes its tools and health from the server: no tools() or health'
+    )
+  }
+  if (spec.url && def.baseUrl) problems.push('an MCP integration takes url or baseUrl, not both')
+  if (!spec.url && !def.baseUrl) problems.push('an MCP integration needs url or baseUrl')
+  if (spec.url) {
+    const host = hostOf(spec.url)
+    if (!host) problems.push('url is not an https URL')
+    else if (!def.hosts.includes(host)) problems.push(`url host "${host}" is not in hosts`)
+  }
+  if (spec.path !== undefined && (!def.baseUrl || !spec.path.startsWith('/'))) {
+    problems.push('path is a path starting with / under baseUrl')
+  }
+  if (spec.tools.length === 0) problems.push('an MCP integration names the tools it uses')
+  const names = spec.tools.map(t => t.name)
+  if (new Set(names).size !== names.length) problems.push('tools names one tool twice')
+  for (const tool of spec.tools) {
+    if (!MCP_TOOL.test(tool.name)) problems.push(`tool "${tool.name}" is not an MCP tool name`)
+    if (tool.approval !== undefined && tool.approval !== 'ask' && tool.approval !== 'never') {
+      problems.push(`tool "${tool.name}" approval is ask or never`)
+    }
+  }
   return problems
 }
 
@@ -375,9 +523,24 @@ export function integrationProblems(def: IntegrationDefinition): string[] {
  * sound; otherwise the same declaration, frozen.
  */
 export function defineIntegration<Settings extends z.ZodType = z.ZodType>(
-  def: IntegrationDefinition<Settings>
+  def: IntegrationDefinition<Settings> | McpIntegrationDeclaration<Settings>
 ): IntegrationDefinition<Settings> {
-  const problems = integrationProblems(def)
+  const normal: IntegrationDefinition<Settings> =
+    def.kind === 'mcp' && !('mcp' in def && def.mcp)
+      ? (() => {
+          const { url, path, tools, ...rest } = def as McpIntegrationDeclaration<Settings>
+          return {
+            ...rest,
+            kind: 'mcp' as const,
+            mcp: Object.freeze({
+              ...(url !== undefined && { url }),
+              ...(path !== undefined && { path }),
+              tools: Object.freeze(tools.map(t => Object.freeze({ ...t }))),
+            }),
+          }
+        })()
+      : (def as IntegrationDefinition<Settings>)
+  const problems = integrationProblems(normal)
   if (problems.length > 0) throw new IntegrationDefinitionError(def.id, problems)
-  return Object.freeze({ ...def })
+  return Object.freeze({ ...normal })
 }

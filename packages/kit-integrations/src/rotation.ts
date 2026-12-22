@@ -18,9 +18,9 @@ import {
   sealedKeyId,
 } from '@rocketflare/kit-core/identity/providers/internal/keyring'
 import { and, asc, eq, gt } from 'drizzle-orm'
-import { credentialAad, ownAppSecretAad } from './internal/credentials'
+import { credentialAad, mcpOAuthClientAad, ownAppSecretAad } from './internal/credentials'
 import type { IntegrationsDatabase } from './internal/database'
-import { integrationCredentials, integrationInstallations } from './schema'
+import { integrationCredentials, integrationInstallations, integrationMcpServers } from './schema'
 
 const BATCH = 100
 
@@ -34,7 +34,7 @@ export interface RotationReport {
   readonly current: number
 }
 
-/** Re-seal every credential and own-app secret of `tenantId` that is not under the current key. */
+/** Re-seal every credential, own-app secret and MCP server's registered client of `tenantId` not under the current key. */
 export async function rotateSecrets(
   db: IntegrationsDatabase,
   config: KeyringConfig,
@@ -125,6 +125,36 @@ export async function rotateSecrets(
       } catch {
         failed++
       }
+    }
+  }
+  // A remote MCP server's registered OAuth client (`mcp-connect.ts`), bound to the server row.
+  const servers = await db
+    .select({ id: integrationMcpServers.id, sealed: integrationMcpServers.oauthClientEnc })
+    .from(integrationMcpServers)
+    .where(eq(integrationMcpServers.tenantId, tenantId))
+  for (const row of servers) {
+    if (!row.sealed) continue
+    try {
+      if (await isSealedWithCurrentKey(config, row.sealed)) {
+        current++
+        continue
+      }
+      const next = await resealSecret(config, row.sealed, { aad: mcpOAuthClientAad(row.id) })
+      const written = await db
+        .update(integrationMcpServers)
+        .set({ oauthClientEnc: next.sealed })
+        .where(
+          and(
+            eq(integrationMcpServers.id, row.id),
+            eq(integrationMcpServers.tenantId, tenantId),
+            eq(integrationMcpServers.oauthClientEnc, row.sealed)
+          )
+        )
+        .returning({ id: integrationMcpServers.id })
+      if (written.length > 0) resealed++
+      else current++
+    } catch {
+      failed++
     }
   }
   return { resealed, failed, current }

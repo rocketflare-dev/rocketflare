@@ -558,7 +558,7 @@ export const describeRoles = conformance(
               .values({
                 tenantId,
                 integrationId,
-                policy: { allowUserConnections: true, extraScopes: [], mcpServers: 'off' },
+                policy: { allowUserConnections: true, extraScopes: [] },
               })
               .returning()
             rows.Integration.push({ id: installation?.id ?? '', fields: { integrationId } })

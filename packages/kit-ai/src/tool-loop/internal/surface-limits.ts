@@ -5,10 +5,11 @@
  * An agent run honours a limit by asking a person (`approve`) or refusing the loop (`suggest`,
  * `tightenTools` / `admitAgentTools` in `./governance.ts`). Chat and MCP have no agent, so
  * only a UNIT's limit (`scope: 'domain'`, `core` included) reaches them, applied to the tools that
- * unit contributes; an agent's own limit has nothing to apply to there. Neither surface can ask a
- * person (chat has no host to park a turn on; an MCP client acts as the person, one stateless
- * request per call), so under either value a tool of a limited unit that writes or may send data
- * out is REFUSED at call time, nothing run:
+ * unit contributes; an agent's own limit has nothing to apply to there. MCP cannot ask a person
+ * (an MCP client acts as the person, one stateless request per call); chat can, with a card, but
+ * only for a tool that asks on every call. So a tool of a limited unit that writes or may send
+ * data out is REFUSED at call time, nothing run and nobody asked — except, in chat under
+ * `approve`, a tool that always asks a person (`approvedAlways`), which already meets the limit:
  *
  * - chat: the handler answers `{ error: 'autonomy_limited', … }`, a result the model reads and
  *   can explain to the person, like every other tool dead end;
@@ -31,7 +32,7 @@ import type { AiInferenceDatabase } from '../../models/internal/database'
 import { autonomyLimits } from '../../schema'
 import type { Tool } from '../agent-loop'
 import { judgeEgressCall } from './egress-guard'
-import { acts } from './governance'
+import { acts, approvedAlways, refusingTool } from './governance'
 
 /** The surfaces a unit's limit is applied to here (an agent run applies its own). */
 export type LimitedSurface = 'chat' | 'mcp'
@@ -74,10 +75,13 @@ export function autonomyLimitedMessage(
   limit: MaxAutonomy,
   surface: LimitedSurface
 ): string {
-  const where = surface === 'chat' ? 'chat' : 'a connected app'
+  const cannot =
+    surface === 'chat'
+      ? `${tool} does not ask for it on every call`
+      : 'a connected app cannot ask for it'
   return limit === 'approve'
     ? `This organisation requires a person's approval before ${unit} tools that make changes or ` +
-        `send data out run, and ${where} cannot ask for it, so ${tool} did not run. Start the ` +
+        `send data out run, and ${cannot}, so ${tool} did not run. Start the ` +
         'work from an agent in the app, where a person can approve it.'
     : `This organisation lets ${unit} tools only read and suggest: ${tool} makes changes or ` +
         'sends data out, so it did not run. Describe what you would do instead.'
@@ -99,22 +103,20 @@ export function limitSurfaceTools(
     const unit = ownerOf(tool)
     const limit = limits.get(unit)
     if (!limit || !tool.handler || !acts(tool)) return tool
+    if (surface === 'chat' && limit === 'approve' && approvedAlways(tool)) return tool
     const message = autonomyLimitedMessage(tool.name, unit, limit, surface)
     const details = { tool: tool.name, unit, maxAutonomy: limit }
-    return {
-      ...tool,
-      handler: async () => {
-        if (surface === 'mcp') {
-          throw new ForbiddenError(message, ERROR_CODES.autonomyLimited, details)
-        }
-        return JSON.stringify({
-          error: ERROR_CODES.autonomyLimited,
-          ...details,
-          message,
-          hint: 'Do not call this tool again in this conversation; tell the person why it did not run.',
-        })
-      },
-    }
+    return refusingTool(tool, async () => {
+      if (surface === 'mcp') {
+        throw new ForbiddenError(message, ERROR_CODES.autonomyLimited, details)
+      }
+      return JSON.stringify({
+        error: ERROR_CODES.autonomyLimited,
+        ...details,
+        message,
+        hint: 'Do not call this tool again in this conversation; tell the person why it did not run.',
+      })
+    })
   })
 }
 

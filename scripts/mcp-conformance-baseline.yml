@@ -1,0 +1,30 @@
+# What the remote MCP client (`packages/kit-integrations/src/client/`) is known to fail in the
+# official MCP conformance suite, each with its reason. Read by `scripts/mcp-conformance.mjs`.
+# A failure not listed fails the run; a listed one that passes fails it too (a stale line).
+client:
+  # The app does not step up: a 403 asks a person to reconnect the server (the Connect card).
+  - auth/scope-step-up:scope-step-up-escalation
+  # The app registers as a public client (`none`); a secret a server issues anyway is sent as
+  # client_secret_post, never HTTP Basic.
+  - auth/token-endpoint-auth-basic:token-endpoint-auth-method
+  # No pre-registered client for an MCP server: the app's client metadata document, else DCR.
+  - auth/pre-registration:pre-registration-auth
+  # Extensions, not required by any revision: no client-credentials, enterprise, DPoP or
+  # workload-identity grant to an MCP server.
+  - auth/client-credentials-jwt
+  - auth/client-credentials-basic
+  - auth/enterprise-managed-authorization
+  - auth/dpop
+  - auth/dpop-nonce
+  - auth/wif-jwt-bearer
+  # The client declares no elicitation, sampling or roots capability: an input_required result
+  # (2026-07-28) or an elicitation request (2025-11-25) is refused.
+  - sep-2322-client-request-state
+  - elicitation-sep1034-client-defaults
+  # 2025-11-25 only: the client never resumes a stream with Last-Event-ID (2026-07-28 removed
+  # resumption; a broken stream is re-issued as a new request).
+  - sse-retry
+  # 2025-03-26 only: sign-in needs RFC 9728 resource metadata; the endpoints at the server's
+  # own origin are not guessed.
+  - auth/2025-03-26-oauth-metadata-backcompat
+  - auth/2025-03-26-oauth-endpoint-fallback

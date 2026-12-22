@@ -41,7 +41,7 @@ import { integrationConnections } from '../schema'
 import { type ClientEnv, DEFAULT_CLIENT_LIMITS, sleepFor } from './env'
 import { IntegrationError } from './errors'
 import { accessTokenFor, declaresAppOnlyFlow } from './tokens'
-import { hostAllowed, isPublicHostname } from './url-guard'
+import { hostAllowed, isPublicHostname, pinnableBaseUrl } from './url-guard'
 
 /** Whom a client acts as, and where in a run. */
 export interface ActingParty {
@@ -123,10 +123,16 @@ export function createIntegrationClient(
     readonly registered: RegisteredIntegration
     readonly row: ConnectionRow
     readonly acting: ActingParty
+    /** The installation's address (`installations.base_url`); null when it has none. */
+    readonly baseUrl: string | null
   }
 ): IntegrationClient {
   const { registered, row, acting } = target
   const { definition } = registered
+  // The installation's own host joins the declared ones; with none entered a declaration that asks
+  // for one calls nowhere.
+  const address = pinnableBaseUrl(definition.baseUrl !== undefined, target.baseUrl)
+  const pinnedHosts = address ? [...definition.hosts, address.hostname] : definition.hosts
   const limits = { ...DEFAULT_CLIENT_LIMITS, ...env.limits }
   const sleep = sleepFor(env)
   const now = () => (env.now ?? (() => new Date()))()
@@ -146,6 +152,7 @@ export function createIntegrationClient(
       ownerType: row.ownerType,
       ownerUserId: row.ownerUserId,
       actingAs: acting.actingAs,
+      mcpServerId: row.mcpServerId,
     }),
   }
 
@@ -243,7 +250,7 @@ export function createIntegrationClient(
       if (next.protocol !== 'https:' || next.username || next.password) {
         throw new IntegrationError('redirect_refused', 'The redirect was not a plain https URL')
       }
-      if (!hostAllowed(next, definition.hosts)) {
+      if (!hostAllowed(next, pinnedHosts)) {
         // Another host: only a public one, and nothing that proves who we are goes with it.
         if (next.port !== '' || !isPublicHostname(next.hostname)) {
           throw new IntegrationError('redirect_refused', 'The redirect led somewhere not allowed')
@@ -263,13 +270,19 @@ export function createIntegrationClient(
   }
 
   function toUrl(input: string | URL): URL {
+    if (definition.baseUrl && !address) {
+      throw new IntegrationError('base_url_missing', 'Enter the address first')
+    }
     let url: URL
     try {
-      url = new URL(String(input))
+      const text = String(input)
+      // A path ("/rest/api/2/myself") is joined to the installation's address; the pin checks the result.
+      const path = address && text.startsWith('/')
+      url = path ? new URL(text, address.origin) : new URL(text)
     } catch {
       throw new IntegrationError('host_not_allowed', 'The URL is not an absolute URL')
     }
-    if (!hostAllowed(url, definition.hosts)) {
+    if (!hostAllowed(url, pinnedHosts)) {
       throw new IntegrationError(
         'host_not_allowed',
         `${definition.title} may not call ${url.hostname.slice(0, 100)}`
@@ -441,5 +454,6 @@ export function createIntegrationClient(
     },
     connection: { id: row.id, ownerType: row.ownerType, ownerUserId: row.ownerUserId },
     actingAs: acting.actingAs,
+    baseUrl: address?.origin ?? null,
   }
 }

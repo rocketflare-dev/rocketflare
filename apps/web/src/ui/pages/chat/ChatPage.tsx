@@ -1,7 +1,7 @@
 /**
  * `/chat` and `/chat/:conversationId`: a left rail of MY conversations (new, delete,
  * paginated) and the thread pane — `ChatBubble` list, the streaming assistant bubble from
- * `useSendMessage`, and the composer (Enter sends, Shift+Enter newline, Stop aborts). A tenant with
+ * `useSendMessage` (which also goes on by itself once an approval card is answered), and the composer (Enter sends, Shift+Enter newline, Stop aborts). A tenant with
  * no chat provider (readiness `none`, or a 503 `ai_not_configured` from create/send) gets a call
  * to action — "Configure AI" for `manage AiConfig` holders, "ask an admin" for everyone else — as
  * the pane's `EmptyState` with no thread open, or in place of the composer under an open thread,
@@ -40,12 +40,13 @@ import {
   useSendMessage,
 } from '@rocketflare/kit-ui/hooks/useChat'
 import { useMyFeedback } from '@rocketflare/kit-ui/hooks/useFeedback'
+import { useFollowLog } from '@rocketflare/kit-ui/hooks/useFollowLog'
 import { useHandOverMessage } from '@rocketflare/kit-ui/hooks/useHandOver'
 import { useNavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
 import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
 import { KNOWLEDGE_FACTS_GUARD } from '@rocketflare/kit-ui/navigation/feature-guards'
 import { isAiNotConfigured } from '@rocketflare/kit-ui/streams/aguiStream'
-import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react'
+import { type FormEvent, type KeyboardEvent, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 
 /** Whether the inspector was left open. Remembered, because it is a working posture, not a task. */
@@ -81,7 +82,14 @@ export default function ChatPage() {
   const create = useCreateConversation()
   const remove = useDeleteConversation()
   const thread = useConversation(conversationId)
-  const { send, stop, turn, isStreaming, error: sendError } = useSendMessage(conversationId)
+  const {
+    send,
+    continueAfter,
+    stop,
+    turn,
+    isStreaming,
+    error: sendError,
+  } = useSendMessage(conversationId)
   // A first message handed over from Home's composer is sent once the thread has loaded.
   useHandOverMessage(conversationId, Boolean(thread.data) && !isStreaming, send)
   const [deleting, setDeleting] = useState<Conversation | null>(null)
@@ -227,6 +235,8 @@ export default function ChatPage() {
               loading={thread.isLoading}
               messages={thread.data?.messages}
               turn={turn}
+              // An answered approval card: the assistant goes on from the outcome by itself.
+              continueAfterApproval={continueAfter}
               // Token counts and the model are inspector detail: shown only with Stats open.
               showUsage={canConfigure && showStats}
             />
@@ -282,32 +292,36 @@ function Transcript({
   loading,
   messages,
   turn,
+  continueAfterApproval,
   showUsage,
 }: {
   conversationId: string
+  continueAfterApproval: (approvalId: string) => void
   loading: boolean
   showUsage: boolean
   messages: NonNullable<ReturnType<typeof useConversation>['data']>['messages'] | undefined
   turn: Turn
 }) {
-  const bottomRef = useRef<HTMLDivElement>(null)
   const count = messages?.length ?? 0
   // One query for the page's answers, not one per bubble.
   const answerIds = (messages ?? []).filter(m => m.role === 'assistant').map(m => m.id)
   const { data: myVotes } = useMyFeedback('message', answerIds)
 
-  // Follow the reply: every delta and every new message scrolls the log to its end.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: scroll on content changes, not on ref identity
-  useEffect(() => {
-    const el = bottomRef.current
-    if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'end' })
-  }, [count, turn.text, turn.status, conversationId])
+  // Follow the reply, and anything that grows after it (a card), while the reader is at the end.
+  const { logRef, bottomRef } = useFollowLog([
+    count,
+    turn.text,
+    turn.status,
+    turn.cards?.length,
+    conversationId,
+  ])
 
   // Entity cards link to a page behind the flag: shown only while the reader has it.
   const facts = useNavGuard()(KNOWLEDGE_FACTS_GUARD)
   const showTurn = turn.status !== 'idle'
   return (
     <div
+      ref={logRef}
       className="flex-1 overflow-y-auto px-4 py-3 space-y-1"
       role="log"
       aria-live="polite"
@@ -335,6 +349,7 @@ function Transcript({
               // person has written again, or while the row is still the optimistic one.
               cardContext={{
                 conversationId,
+                continueAfterApproval,
                 current:
                   !shown.slice(index + 1).some(m => m.role === 'user') &&
                   !message.id.startsWith('optimistic-'),
@@ -363,7 +378,7 @@ function Transcript({
           documents={turn.documents}
           entities={facts ? turn.entities : undefined}
           cards={turn.cards}
-          cardContext={{ conversationId, current: true }}
+          cardContext={{ conversationId, current: true, continueAfterApproval }}
           error={turn.error?.message}
         />
       )}

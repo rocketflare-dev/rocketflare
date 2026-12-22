@@ -1,6 +1,6 @@
 # Integrations foundation: `kit:integrations`
 
-Status: phase 1 (foundation) landed in `packages/kit-integrations`; its design is now its README, its tests, `.claude/rules/kit/integrations.md` and `docs/CONCEPTS.md` §17. What is left is the m365 migration of phase 1, and phases 2 to 5. Kit-only: delete each part as it lands.
+Status: phases 1 (foundation) and 2 (MCP client) landed in `packages/kit-integrations`; their design is its README, its tests, `.claude/rules/kit/integrations.md` and `docs/CONCEPTS.md` §17. What is left: the m365 migration of phase 1, the rest of phase 3's documentation, and phases 3 to 5. Kit-only: delete each part as it lands.
 
 ## Context
 
@@ -8,10 +8,9 @@ Goal: every integration quick to build, secure by default and manageable by an o
 left to cover:
 - Inbound webhooks
 - Outbound webhooks
-- Remote MCP servers
 - Events agents react to
 
-Nothing in the kit or the plugins yet does outbound webhooks, per-user OAuth with PKCE outside the foundation, or an MCP client.
+Nothing in the kit or the plugins yet does outbound webhooks, or per-user OAuth with PKCE outside the foundation.
 
 **Settled with the owner (2026-12-22):**
 - Copy Executor's model natively; do not embed Executor. Executor's model is:
@@ -103,42 +102,17 @@ Outbound webhooks are declared by the developer in the integration. There is no 
 - The rule: a handler for an event about a restrictable row runs as the system actor, and must send no more
   than the connected party may see. This is checked in review and stated in the integrations rule.
 
-### MCP client (built in)
-An integration kind, `mcp`. An admin adds a remote server URL, which goes through the URL guard. Auth is one of:
-- OAuth 2.1 with PKCE. The app publishes its own CIMD client metadata document, and uses DCR only where the
-  remote server requires it. This matches the MCP server's no-DCR stance as far as servers allow.
-- An API key
-- None
-
-Its tools:
-- `tools/list` is cached per connection. The admin picks which tools are exposed. They become `Tool`s named
-  `<connection slug>_<tool>`.
-- `readsContent: true`, and `egressAccepted` (the organisation chose this server).
-- `sideEffects` comes from the tool's `readOnlyHint` and the admin's override. Unknown means side-effecting,
-  and therefore `requiresApproval` in runs.
-- Remote tools never re-expose through our `/mcp`, which prevents MCP-to-MCP laundering.
-
-**Trust is the organisation's call** (settled 2026-12-22):
-- Only an admin adds an MCP server and sets its trust level. A member may only link their own account to a
-  server the organisation has added.
-- The organisation's policy is `mcpServers: off | trusted_only | any`.
-- **Trusted** servers (a vendor's own server, the organisation's Executor):
-  - `egressAccepted`, naming the server
-  - Reads run freely.
-  - Writes follow `readOnlyHint` and the admin's override. Unknown means `requiresApproval` in runs.
-- **Untrusted** is the default for a new server.
-  - Every tool is `requiresApproval`.
-  - It is offered only in agent runs, never in chat or MCP.
-- At either level:
-  - Results are wrapped as untrusted content and count as `readsContent`, so the trifecta still applies.
-  - Remote tools never re-expose through our `/mcp`.
-  - A change to trust or exposure writes `integration.mcp_exposure_changed`.
-
-Connecting an Executor instance is the interop proof.
+### Phase 2 decisions (MCP client, landed)
+- **No per-server trust levels.** The first design (`off | trusted_only | any`, trusted and untrusted servers) was replaced by one choice per tool, Always allow, Needs approval or Off, under an organisation setting of Off, every tool asks first or On. Off until an admin sets it
+- **The admin's tool choices govern only what the model is offered**; reviewed code calling `ctx.integrations.mcp(...)` is never gated by them
+- **Three kinds of use:** code decides (direct calls), the app ships the vendor (`kind: 'mcp'`), the organisation adds it (an AI tool connection). Remote tools never reach our `/mcp`
+- **Chat asks a person** for a gated call on a card, runs it as them once, and the assistant goes on by itself; this reversed "remote tools are agent runs only"
+- **OAuth by discovery and the app's client metadata document**, no registration fallback for declared servers; the client speaks MCP 2026-07-28 and falls back to 2025, proved by the official conformance suite (`pnpm mcp:conformance`)
+- **The vendor's logo is fetched by the server**, guarded, as a small raster image stored as a `data:` URL
+- **An address an admin enters** per installation, checked by the URL guard and pinned
 
 ### Management still to add
-- Per connection: its webhook endpoints, the inbox and the outbound delivery log with Replay, and for MCP servers
-  the tools picker, behind "Details" in Settings → Integrations, in the plain words of the foundation's screens
+- Per connection: its webhook endpoints, the inbox and the outbound delivery log with Replay, behind "Details" in Settings → Integrations, in the plain words of the foundation's screens
 - CLI: `integrations deliveries|replay`
 - An `activity_events` row for replay
 - **Provider subscriptions** are renewed by the hourly cron well before they expire. A failed renewal marks the
@@ -154,11 +128,9 @@ vendor them. The long tail is reached through the MCP client.
 
 ## Phases (each its own `pnpm map` build, ≤2 subagents at once, one PR per phase; order settled 2026-12-22)
 
-1. **Foundation: landed.** Left of it, in the `rocketflare-plugins` repository: move `connectors` and `m365` onto
+1. **Foundation and MCP client: landed.** Left of it, in the `rocketflare-plugins` repository: move `connectors` and `m365` onto
    `kit:integrations`, migrating in place. That is the end-to-end proof of the foundation
 
-2. **MCP client**, with organisation trust levels. It is proved against Executor's self-hosted image and
-   one vendor MCP server. It reuses phase 1's OAuth and per-user connections.
 3. **Inbound webhooks and events.** Both routing modes: per endpoint, proved by m365 Graph subscriptions
    (`validationToken`, `clientState`, renewal by cron); per app, proved by a Zoom-style fixture.
    `connectors` emits change events for agents.
@@ -184,9 +156,8 @@ Kit obligations, in every phase:
 
 ## Verification
 - **Tests:** API tests per new table and route: a second organisation cannot read endpoints, inbox or deliveries.
-  `callMcpTool` cases for remote MCP tools: exposure, trust, and the trifecta refused. Webhook verification: bad
+  Webhook verification: bad
   signature, replay, a stale timestamp, a duplicate delivery id. Mutation-proven access tests, with the table reported
 - **Commands:** `pnpm test --kit kit-integrations`, `pnpm kit:boundaries`, `pnpm gate`, `pnpm ci:local` before the PR
 - **Real artefact:** `pnpm seed` under Node, and `pnpm dev` on a free `DEV_PORT`. Then connect a real m365 dev
-  tenant, receive a real Graph notification through a named tunnel, see the event start an agent run, and (phase 2)
-  connect a local Executor container and call one of its tools from chat
+  tenant, receive a real Graph notification through a named tunnel, see the event start an agent run

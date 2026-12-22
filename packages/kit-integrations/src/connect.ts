@@ -25,6 +25,7 @@ import type {
 } from '@rocketflare/kit-contracts/integrations'
 import type { JobInput } from '@rocketflare/kit-contracts/registry/jobs'
 import {
+  ApiError,
   BadRequestError,
   ConflictError,
   ForbiddenError,
@@ -40,12 +41,16 @@ import { enqueueJob } from '@rocketflare/kit-core/jobs/internal/producer'
 import { actorOfAuth } from '@rocketflare/kit-core/permissions/internal/actor'
 import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
+import { installationBaseUrl } from './base-url'
 import { appCredentials } from './client/app'
 import { createIntegrationClient } from './client/client'
 import type { ClientEnv } from './client/env'
 import { IntegrationError, OAuthGrantError } from './client/errors'
+import { discoverDeclaredOAuth } from './client/mcp-declared-oauth'
+import { authorizationResponseIssuerOk } from './client/mcp-oauth'
 import {
   authorizationUrl,
+  declaredEndpoints,
   fillTenant,
   pkcePair,
   requestToken,
@@ -64,6 +69,7 @@ import {
   toConnection,
 } from './connections'
 import { deleteCredentials, putCredential } from './internal/credentials'
+import { MCP_GRANT_ISSUER_FIELD } from './mcp'
 import type { RegisteredIntegration } from './registry'
 import { integrationConnections, integrationInstallations, integrationNotices } from './schema'
 
@@ -87,6 +93,12 @@ const connectStateSchema = z.object({
   returnTo: z.string().max(500).optional(),
   /** The PKCE verifier, sealed. Absent for admin consent. */
   vs: z.string().optional(),
+  /** A remote MCP server's sign-in (`mcp-connect.ts`): the server it is for. */
+  mcpServerId: z.string().uuid().optional(),
+  /** That sign-in's authorization server, as discovery recorded it (RFC 9207's expected `iss`). */
+  iss: z.string().max(2048).optional(),
+  /** That server said it names itself on the redirect: one without `iss` is refused. */
+  issReq: z.literal(true).optional(),
   /** A consent's second step: its single-use id, the nonce and what the hook asked to have back. */
   cont: z
     .object({
@@ -97,14 +109,32 @@ const connectStateSchema = z.object({
     .optional(),
 })
 
+/** What a signed connect state carries. */
+export type ConnectState = z.infer<typeof connectStateSchema>
+
 /** What the scope's `fetch` and clock are: the same seams the client uses. */
 export type ConnectScope = IntegrationsScope
+
+/** Sign a connect state: ten minutes, for the callback. */
+export function signConnectState(cfg: IntegrationsScope['cfg'], state: ConnectState) {
+  return signState(cfg, CONNECT_STATE_PURPOSE, state, { ttlSeconds: CONNECT_STATE_TTL_SECONDS })
+}
+
+/** A connect state the callback was handed, verified; null when forged, expired or malformed. */
+export async function readConnectState(
+  cfg: IntegrationsScope['cfg'],
+  token: string
+): Promise<ConnectState | null> {
+  const parsed = connectStateSchema.safeParse(await verifyState(cfg, CONNECT_STATE_PURPOSE, token))
+  return parsed.success ? parsed.data : null
+}
 
 function envOf(scope: ConnectScope): ClientEnv {
   return { ...scope.client, db: scope.db, cfg: scope.cfg, units: scope.units }
 }
 
-const connectAad = (installationId: string, userId: string) =>
+/** The AAD the PKCE verifier is sealed with inside a state. */
+export const connectAad = (installationId: string, userId: string) =>
   `integrations:connect:${installationId}:${userId}`
 
 /**
@@ -115,12 +145,21 @@ const connectAad = (installationId: string, userId: string) =>
 export async function peekConnectState(
   cfg: IntegrationsScope['cfg'],
   token: string
-): Promise<{ integrationId: string; returnTo?: string } | null> {
-  const parsed = connectStateSchema.safeParse(await verifyState(cfg, CONNECT_STATE_PURPOSE, token))
-  if (!parsed.success) return null
+): Promise<{
+  integrationId: string
+  returnTo?: string
+  mcpServerId?: string
+  iss?: string
+  issReq?: true
+} | null> {
+  const state = await readConnectState(cfg, token)
+  if (!state) return null
   return {
-    integrationId: parsed.data.integrationId,
-    ...(parsed.data.returnTo ? { returnTo: parsed.data.returnTo } : {}),
+    integrationId: state.integrationId,
+    ...(state.returnTo ? { returnTo: state.returnTo } : {}),
+    ...(state.mcpServerId ? { mcpServerId: state.mcpServerId } : {}),
+    ...(state.iss ? { iss: state.iss } : {}),
+    ...(state.issReq ? { issReq: state.issReq } : {}),
   }
 }
 
@@ -137,7 +176,14 @@ function pinnedFetch(fetchImpl: typeof fetch, hosts: readonly string[]): typeof 
     if (!url || !hostAllowed(url, hosts)) {
       throw new IntegrationError('host_not_allowed', "The URL is not on this integration's hosts")
     }
-    return fetchImpl(input, { ...init, redirect: 'error' })
+    // 'manual', never 'error' (workerd refuses it): a 3xx comes back as a refusal, never followed.
+    return fetchImpl(input, { ...init, redirect: 'manual' }).then(response => {
+      if (response.status >= 300 && response.status < 400) {
+        void response.body?.cancel().catch(() => {})
+        throw new IntegrationError('host_not_allowed', 'The vendor answered with a redirect')
+      }
+      return response
+    })
   }
 }
 
@@ -204,9 +250,13 @@ export async function startConnectAs(
   if (input.flow === 'admin_consent' && input.owner !== 'org') {
     throw new BadRequestError('Admin consent connects the organisation', 'flow_not_allowed')
   }
+  // A declared MCP server's sign-in is found from the server, as an admin-added one's is.
+  const found = oauth.discover ? await discoverSignIn(scope, registered, installation) : null
   let app: Awaited<ReturnType<typeof appCredentials>>
   try {
-    app = await appCredentials(scope.cfg as never, installation, oauth)
+    app = found
+      ? { clientId: found.clientId, clientSecret: null }
+      : await appCredentials(scope.cfg as never, installation, oauth)
   } catch (error) {
     if (error instanceof IntegrationError) {
       throw new ConflictError('This integration is not set up yet', 'integration_unavailable')
@@ -229,6 +279,12 @@ export async function startConnectAs(
       ...(input.label ? { label: input.label } : {}),
       ...(input.reconnectId ? { reconnectId: input.reconnectId } : {}),
       ...(input.returnTo ? { returnTo: input.returnTo } : {}),
+      ...(found
+        ? {
+            iss: found.discovery.issuer,
+            ...(found.discovery.issParameterSupported ? { issReq: true as const } : {}),
+          }
+        : {}),
       ...(pkce
         ? {
             vs: await sealSecret(scope.cfg, pkce.verifier, {
@@ -239,24 +295,59 @@ export async function startConnectAs(
     },
     { ttlSeconds: CONNECT_STATE_TTL_SECONDS }
   )
-  const base =
-    input.flow === 'admin_consent'
+  const base = found
+    ? found.discovery.authorizationEndpoint
+    : input.flow === 'admin_consent'
       ? (oauth.adminConsentUrl as string)
-      : fillTenant(oauth.authorizeUrl, installation.externalTenantId)
-  return {
-    url: authorizationUrl({
+      : fillTenant(declaredEndpoints(oauth).authorizeUrl, installation.externalTenantId)
+  const url = new URL(
+    authorizationUrl({
       base,
       clientId: app.clientId,
       redirectUri: input.redirectUri,
       state,
       challenge: pkce?.challenge,
-      scopes: [...oauth.scopes, ...installation.policy.extraScopes],
-    }),
+      scopes: [
+        ...(found && oauth.scopes.length === 0 ? found.discovery.scopes : oauth.scopes),
+        ...installation.policy.extraScopes,
+      ],
+    })
+  )
+  // RFC 8707: the grant is for this server.
+  if (found) url.searchParams.set('resource', found.discovery.resource)
+  return { url: url.toString() }
+}
+
+/** The sign-in a declared MCP server offers, or the fixed sentence saying it offers none this app can use. */
+async function discoverSignIn(
+  scope: ConnectScope,
+  registered: RegisteredIntegration,
+  installation: { readonly baseUrl: string | null }
+) {
+  try {
+    return await discoverDeclaredOAuth(
+      scope.client?.fetch ? { cfg: scope.cfg, fetch: scope.client.fetch } : { cfg: scope.cfg },
+      registered.definition,
+      installation.baseUrl,
+      (scope.client?.now ?? (() => new Date()))()
+    )
+  } catch (error) {
+    if (error instanceof IntegrationError && error.code === 'sign_in_unavailable') {
+      throw new ApiError(
+        502,
+        `${registered.definition.title} does not offer a sign-in this app can use. Ask its provider.`,
+        'mcp_sign_in_unavailable'
+      )
+    }
+    if (error instanceof IntegrationError && error.code === 'base_url_missing') {
+      throw new ConflictError('Enter the address first', 'integration_unavailable')
+    }
+    throw error
   }
 }
 
 /** Store a grant's tokens on a connection. The refresh token goes first (see `tokens.ts`). */
-async function storeGrant(
+export async function storeGrant(
   scope: ConnectScope,
   ids: { tenantId: string; connectionId: string },
   grant: TokenGrant,
@@ -341,6 +432,7 @@ async function finishConnect(
         registered,
         row,
         acting: { actor: actorOfAuth(auth), userId: auth.user.id, actingAs: 'person' },
+        baseUrl: await installationBaseUrl(db, row),
       })
       const who = await definition.identify(client)
       const [named] = await db
@@ -367,6 +459,7 @@ async function finishConnect(
       registered,
       row,
       acting: { actor: actorOfAuth(auth), userId: auth.user.id, actingAs: 'person' },
+      baseUrl: await installationBaseUrl(db, row),
     })
     const logger = scope.logger ?? { warn: () => undefined }
     // The producer stamps the person who connected, as the hook's client acts as them.
@@ -431,6 +524,13 @@ export async function stepConnectAs(
     )
   }
   const state = verified.data
+  // A remote MCP server's sign-in finishes in `mcp-connect.ts`, never here.
+  if (state.mcpServerId) {
+    throw new BadRequestError(
+      'This sign-in link is invalid or has expired. Start again.',
+      'invalid_state'
+    )
+  }
   if (state.tenantId !== auth.tenantId || state.userId !== auth.user.id) {
     throw new ForbiddenError('This sign-in was started by someone else', 'state_mismatch')
   }
@@ -450,9 +550,35 @@ export async function stepConnectAs(
   const title = registered.definition.title
   const env = envOf(scope)
   const fetchImpl = env.fetch ?? fetch
-  const app = await appCredentials(cfg as never, installation, oauth).catch(() => {
-    throw new ConflictError('This integration is not set up yet', 'integration_unavailable')
-  })
+  const found =
+    state.flow === 'auth_code' && oauth.discover
+      ? await discoverSignIn(scope, registered, installation)
+      : null
+  if (found && state.iss !== found.discovery.issuer) {
+    // The sign-in was sent to the issuer the state recorded; the server must still name it.
+    throw new BadRequestError(
+      'This sign-in link is invalid or has expired. Start again.',
+      'invalid_state'
+    )
+  }
+  if (
+    found &&
+    !authorizationResponseIssuerOk(input.params.iss, {
+      issuer: found.discovery.issuer,
+      issParameterSupported:
+        state.issReq === true || found.discovery.issParameterSupported === true,
+    })
+  ) {
+    throw new BadRequestError(
+      'This sign-in link is invalid or has expired. Start again.',
+      'invalid_state'
+    )
+  }
+  const app = found
+    ? { clientId: found.clientId, clientSecret: null }
+    : await appCredentials(cfg as never, installation, oauth).catch(() => {
+        throw new ConflictError('This integration is not set up yet', 'integration_unavailable')
+      })
   const withSecret = (body: Record<string, string>) =>
     app.clientSecret ? { ...body, client_secret: app.clientSecret } : body
   const label = state.label || title
@@ -468,14 +594,17 @@ export async function stepConnectAs(
     try {
       grant = await requestToken(
         fetchImpl,
-        fillTenant(oauth.tokenUrl, installation.externalTenantId),
-        registered.definition.hosts,
+        found
+          ? found.discovery.tokenEndpoint
+          : fillTenant(declaredEndpoints(oauth).tokenUrl, installation.externalTenantId),
+        found ? [new URL(found.discovery.tokenEndpoint).hostname] : registered.definition.hosts,
         withSecret({
           grant_type: 'authorization_code',
           code,
           redirect_uri: state.redirectUri,
           client_id: app.clientId,
           code_verifier: verifier,
+          ...(found ? { resource: found.discovery.resource } : {}),
         }),
         env.now?.()
       )
@@ -488,7 +617,16 @@ export async function stepConnectAs(
         label,
         scopes: grant.scopes,
         reconnect,
-        store: ids => storeGrant(scope, ids, grant, 'auth_code'),
+        store: async ids => {
+          await storeGrant(scope, ids, grant, 'auth_code')
+          // The grant belongs to the issuer that gave it: a refresh never takes it elsewhere.
+          if (found) {
+            await putCredential(scope.db, cfg, ids, {
+              name: MCP_GRANT_ISSUER_FIELD,
+              value: found.discovery.issuer,
+            })
+          }
+        },
       }),
     }
   }
@@ -500,7 +638,7 @@ export async function stepConnectAs(
   const exchange = async (tenant: string) => {
     const granted = await requestToken(
       fetchImpl,
-      fillTenant(oauth.tokenUrl, tenant),
+      fillTenant(declaredEndpoints(oauth).tokenUrl, tenant),
       hosts,
       withSecret({
         grant_type: 'client_credentials',
@@ -570,7 +708,7 @@ export async function stepConnectAs(
   try {
     grant = await requestToken(
       fetchImpl,
-      fillTenant(oauth.tokenUrl, consent.externalTenantId),
+      fillTenant(declaredEndpoints(oauth).tokenUrl, consent.externalTenantId),
       registered.definition.hosts,
       withSecret({
         grant_type: 'client_credentials',
@@ -629,7 +767,7 @@ export async function connectClientCredentialsAs(
   try {
     grant = await requestToken(
       env.fetch ?? fetch,
-      fillTenant(oauth.tokenUrl, installation.externalTenantId),
+      fillTenant(declaredEndpoints(oauth).tokenUrl, installation.externalTenantId),
       registered.definition.hosts,
       {
         grant_type: 'client_credentials',

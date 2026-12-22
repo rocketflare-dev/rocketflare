@@ -7,7 +7,13 @@
 
 import { CHAT_HISTORY_MAX_MESSAGES } from '@rocketflare/kit-contracts/ai/chat'
 import { describe, expect, it } from 'vitest'
-import { pendingCompaction, selectHistoryWindow, withSummary } from '../../src/chat/chat-history'
+import {
+  historyMessages,
+  pendingCompaction,
+  selectHistoryWindow,
+  withSummary,
+  withUserTurn,
+} from '../../src/chat/chat-history'
 import type { MessageRow } from '../../src/schema'
 
 const row = (id: string, content: string, role: MessageRow['role'] = 'user'): MessageRow =>
@@ -51,11 +57,23 @@ describe('selectHistoryWindow', () => {
     expect(dropped).toEqual([])
   })
 
-  it('ignores roles that are never replayed', () => {
-    const rows = [row('t', 'tool output', 'tool'), row('u', 'hello')]
+  it('ignores roles that are never replayed, and replays an approved call’s outcome (a tool row)', () => {
+    const rows = [
+      row('s', 'system note', 'system'),
+      row('t', 'tool output', 'tool'),
+      row('u', 'hello'),
+    ]
     const { window, dropped } = selectHistoryWindow(rows, { maxChars: 10_000 })
-    expect(window.map(r => r.id)).toEqual(['u'])
+    expect(window.map(r => r.id)).toEqual(['t', 'u'])
     expect(dropped).toEqual([])
+  })
+
+  it('reads a tool row as the user’s side, joining turns of one role so none is sent twice in a row', () => {
+    const rows = [row('a', 'asked', 'assistant'), row('t', 'result', 'tool'), row('u', 'thanks')]
+    expect(withUserTurn(historyMessages(rows), 'next')).toEqual([
+      { role: 'assistant', content: 'asked' },
+      { role: 'user', content: 'result\n\nthanks\n\nnext' },
+    ])
   })
 
   it('is empty-safe', () => {

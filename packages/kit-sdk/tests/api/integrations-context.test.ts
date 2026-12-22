@@ -288,7 +288,7 @@ describe('R1 a plugin never builds a client: the context hands one, as the conte
     expect(await ctx.integrations.resolveConnection({ integration: 'solo' })).toMatchObject({
       ok: false,
       error: 'not_connected',
-      hint: expect.stringContaining('Connect your own Solo'),
+      hint: expect.stringContaining('their own Solo account'),
     })
     expect(vendor.calls).toHaveLength(calls)
   })

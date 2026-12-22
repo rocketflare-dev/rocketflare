@@ -10,6 +10,7 @@
     "./chat/chat-turn": "./src/chat/chat-turn.ts",
     "./chat/conversations": "./src/chat/conversations.ts",
     "./chat/internal/agui": "./src/chat/internal/agui.ts",
+    "./chat/internal/approvals": "./src/chat/internal/approvals.ts",
     "./chat/internal/home-sections": "./src/chat/internal/home-sections.ts",
     "./chat/relations": "./src/chat/relations.ts",
     "./chat/schema": "./src/chat/schema.ts",
@@ -74,6 +75,7 @@
     "./tool-loop/internal/requester-urls": "./src/tool-loop/internal/requester-urls.ts",
     "./tool-loop/internal/surface-limits": "./src/tool-loop/internal/surface-limits.ts",
     "./tool-loop/internal/surfaces": "./src/tool-loop/internal/surfaces.ts",
+    "./tool-loop/internal/untrusted": "./src/tool-loop/internal/untrusted.ts",
     "./unit": "./src/unit.ts"
   },
   "scripts": {

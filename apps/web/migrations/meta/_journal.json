@@ -414,6 +414,69 @@
       "when": 1797931800619,
       "tag": "0058_agent-runs-act-as",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1797950502092,
+      "tag": "0059_kit-integrations-mcp",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1797953198339,
+      "tag": "0060_kit-integrations-mcp-oauth",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1797959657191,
+      "tag": "0061_kit-integrations-mcp-protocol",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1797961942102,
+      "tag": "0062_kit-chat-tool-approvals",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1797964665454,
+      "tag": "0063_kit-chat-approval-continuation",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1797966694382,
+      "tag": "0064_kit-integrations-mcp-declared",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1797967737815,
+      "tag": "0065_kit-integrations-mcp-approval",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1797967740255,
+      "tag": "0066_kit-integrations-mcp-approval-cleanup",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1797971828005,
+      "tag": "0067_kit-integrations-mcp-personal-choices",
+      "breakpoints": true
     }
   ]
 }

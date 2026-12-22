@@ -23,6 +23,7 @@ import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plug
 import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
+import { settingsRedirect } from '../../src/callback'
 import { defineIntegration, oauth2Auth } from '../../src/define'
 import { KEY } from './integrations-fixture'
 import { fakeVendor, json, tokens } from './integrations-vendor'
@@ -328,5 +329,32 @@ describe('R1 the OAuth round trip, start to active connection, over HTTP', () =>
     expect(await down.json()).toMatchObject({ state: 'error', problem: { code: 'down' } })
     // A person without the ability to change it cannot probe it.
     expect((await api(o.member, 'POST', `/connections/${row?.id}/test`)).status).toBe(404)
+  })
+})
+
+describe('R1 the return path of a sign-in', () => {
+  it('R1 comes back to a same-origin relative path, and any other falls back to Settings', async () => {
+    vendorUp()
+    const back = async (returnTo: string) => {
+      const { state } = await start(a, a.admin, { returnTo })
+      const res = await callback(a.admin, { state, code: 'the-code' })
+      expect(res.status).toBe(302)
+      return location(res)
+    }
+    const ok = await back('/chat/12121212-1212-4121-8121-121212121212')
+    expect(ok.pathname).toBe('/chat/12121212-1212-4121-8121-121212121212')
+    expect(ok.origin).toBe('http://app')
+    const evil = await back('https://evil.example/chat')
+    expect(evil.origin).toBe('http://app')
+    expect(evil.pathname).toBe('/settings/integrations')
+    // The rest of what is not a relative path of this app, by the rule the redirect itself uses.
+    for (const bad of [
+      '//evil.example/chat',
+      '/\\evil.example',
+      'chat/abc',
+      'javascript:alert(1)',
+    ]) {
+      expect(settingsRedirect({ connected: 'oz' }, bad)).toBe('/settings/integrations?connected=oz')
+    }
   })
 })

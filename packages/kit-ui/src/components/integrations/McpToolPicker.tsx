@@ -1,0 +1,621 @@
+/**
+ * How chat and agents may use each tool of one AI tool connection, as Claude's connector
+ * permissions are: one dense list, one choice per tool.
+ *
+ * - A one-line head: "Tools", how many are on, and Check for new tools. Under it, while the
+ *   organisation's setting overrides the tools' own choices ("every tool asks first", or off), a
+ *   muted note says so.
+ * - Two collapsible groups, "Read-only tools" then "Tools that change things", each A to Z. Each
+ *   header carries the same choice as its rows, reading "Mixed" when they differ; choosing there
+ *   sets every tool in the group in ONE request. A tool that can never be used sits last, greyed,
+ *   with the reason.
+ * - A row: the tool's name, its description on one line (the whole of it on hover and in the
+ *   opened row), and its choice: Always allow, Needs approval or Off. The rare correction of what
+ *   the service says it does ("treat as changing things") is inside the opened row, and moves the
+ *   tool to the other group.
+ *
+ * A tool that changes things set to Always allow, alone or with its group, is confirmed first:
+ * the AI could then change data without asking anyone. Every change is one save, and the controls
+ * wait for it, so two quick changes never cross.
+ *
+ * **With `connectionId` the same list is a person's own** (My connections): the organisation's
+ * choice for each tool is the floor, so a row offers only that choice and the stricter ones
+ * (`personalChoices`), "Set by your organisation" sits beside a tool they have not changed and
+ * "Back to your organisation's setting" beside one they have (and above the list, for all). A tool
+ * the organisation turned Off is shown Off and cannot be chosen. There is no "Check for new tools"
+ * and no correction of what a tool does: those are the admin's.
+ */
+import {
+  ArrowPathIcon,
+  CheckCircleIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  ExclamationTriangleIcon,
+  HandRaisedIcon,
+  NoSymbolIcon,
+} from '@heroicons/react/24/outline'
+import type {
+  IntegrationMcpMyTool,
+  IntegrationMcpServerPolicy,
+  IntegrationMcpServerTool,
+  IntegrationMcpSideEffects,
+  IntegrationMcpToolApproval,
+  UpdateIntegrationMcpToolsRequest,
+} from '@rocketflare/kit-contracts/integrations'
+import { mcpPersonalChoiceAllowed } from '@rocketflare/kit-contracts/integrations'
+import { type ComponentType, type SVGProps, useEffect, useId, useRef, useState } from 'react'
+import { timeAgo } from '../../display/format'
+import {
+  ASKS_ANYWAY_LABEL,
+  allowWritesWords,
+  approvalLabel,
+  BACK_TO_ORGANISATION_LABEL,
+  MCP_APPROVAL_CHOICES,
+  MCP_TOOL_GROUPS,
+  MIXED_LABEL,
+  MY_TOOLS_HELP,
+  organisationChoseSentence,
+  personalChoices,
+  policyOverrideNote,
+  SET_BY_ORGANISATION_LABEL,
+  TOOL_PROBLEM_WORDS,
+  toolHeading,
+} from '../../display/mcp'
+import {
+  useMcpTools,
+  useMyMcpTools,
+  useRefreshMcpTools,
+  useResetMyMcpTools,
+  useUpdateMcpTools,
+  useUpdateMyMcpTools,
+} from '../../hooks/useMcpServers'
+import { ConfirmModal, SectionPanelSkeleton } from '../shared'
+
+type Change = UpdateIntegrationMcpToolsRequest['tools'][number]
+
+/**
+ * A tool as the list shows it. In a person's own list `approval` is what they see (their own
+ * choice, else the organisation's), `floor` the organisation's, `own` theirs.
+ */
+type PickerTool = IntegrationMcpServerTool & {
+  floor?: IntegrationMcpToolApproval
+  own?: IntegrationMcpMyTool['mine']
+}
+type SetTools = (
+  tools: readonly PickerTool[],
+  approval: IntegrationMcpToolApproval,
+  /** One row's choice, not its group's: the confirmation names the tool. */
+  single: boolean
+) => void
+
+const APPROVAL_ICONS: Record<IntegrationMcpToolApproval, ComponentType<SVGProps<SVGSVGElement>>> = {
+  allow: CheckCircleIcon,
+  ask: HandRaisedIcon,
+  off: NoSymbolIcon,
+}
+
+/** What the service itself says the tool does: a write unless it says it only reads. */
+const serviceSays = (tool: PickerTool): IntegrationMcpSideEffects =>
+  tool.readOnlyHint === true ? 'read' : 'write'
+
+const byName = (a: PickerTool, b: PickerTool) => toolHeading(a).localeCompare(toolHeading(b))
+
+/**
+ * The compact choice on a row or a group header: its icon and label, and a menu of the three.
+ * `value` null reads "Mixed". The menu closes on a choice, on Escape and on a click elsewhere.
+ */
+function ApprovalMenu({
+  value,
+  label,
+  busy,
+  choices = MCP_APPROVAL_CHOICES,
+  onChoose,
+}: {
+  value: IntegrationMcpToolApproval | null
+  /** What the control is about, for a screen reader: "Search issues", "Every read-only tool". */
+  label: string
+  busy: boolean
+  /** What the menu offers: all three, or in a person's own list only those at or stricter than the organisation's. */
+  choices?: typeof MCP_APPROVAL_CHOICES
+  onChoose: (approval: IntegrationMcpToolApproval) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  const menu = useId()
+  useEffect(() => {
+    if (!open) return
+    const away = (e: MouseEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', away)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', away)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+  const Icon = value ? APPROVAL_ICONS[value] : null
+  const shown = value ? approvalLabel(value) : MIXED_LABEL
+  return (
+    <div ref={root} className="relative shrink-0">
+      <button
+        type="button"
+        className={`btn btn-ghost btn-sm gap-1.5 px-2 font-normal pointer-coarse:min-h-11 ${
+          value === 'off' ? 'text-muted' : ''
+        }`}
+        aria-label={`${label}: ${shown}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? menu : undefined}
+        disabled={busy}
+        onClick={() => setOpen(o => !o)}
+      >
+        {Icon && <Icon className="size-4 shrink-0" aria-hidden />}
+        <span>{shown}</span>
+        <ChevronDownIcon className="size-3.5 shrink-0 text-muted" aria-hidden />
+      </button>
+      {open && (
+        <div
+          id={menu}
+          role="menu"
+          aria-label={label}
+          className="popover-surface absolute right-0 z-50 mt-1 w-64 space-y-0.5 p-1.5"
+        >
+          {choices.map(choice => {
+            const ChoiceIcon = APPROVAL_ICONS[choice.value]
+            return (
+              <button
+                key={choice.value}
+                type="button"
+                role="menuitemradio"
+                aria-checked={value === choice.value}
+                className="nav-item flex w-full items-start gap-2 px-2.5 py-1.5 text-left text-sm pointer-coarse:min-h-11"
+                onClick={() => {
+                  setOpen(false)
+                  if (choice.value !== value) onChoose(choice.value)
+                }}
+              >
+                <ChoiceIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium">{choice.label}</span>
+                  <span className="block text-muted">{choice.help}</span>
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * One tool, one dense line: its name, its description cut to a line, its choice, and a chevron
+ * that opens the whole description and the correction of what it does.
+ */
+function ToolRow({
+  tool,
+  title,
+  busy,
+  asksAnyway,
+  onChoose,
+  onCorrect,
+  onBack,
+}: {
+  tool: PickerTool
+  title: string
+  busy: boolean
+  /** The organisation's setting makes every tool ask first. */
+  asksAnyway: boolean
+  onChoose: (approval: IntegrationMcpToolApproval) => void
+  onCorrect: (sideEffects: IntegrationMcpSideEffects | null) => void
+  /** A person's own list: this tool back to the organisation's choice. */
+  onBack: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const heading = toolHeading(tool)
+  const corrected = tool.sideEffects !== null && tool.sideEffects !== serviceSays(tool)
+  const other: IntegrationMcpSideEffects = tool.effectiveSideEffects === 'read' ? 'write' : 'read'
+  const panel = `tool-${tool.name}-about`
+  const floor = tool.floor
+  const personal = floor !== undefined
+  // The organisation turned it off: it is shown off and there is nothing to choose.
+  const locked = floor === 'off'
+  return (
+    <li className="py-1">
+      <div className="flex items-center gap-3">
+        <p className="min-w-0 flex-1 truncate text-sm sm:w-56 sm:flex-none" title={heading}>
+          {heading}
+        </p>
+        <p
+          className="hidden min-w-0 flex-1 truncate text-sm text-muted sm:block"
+          title={tool.description ?? undefined}
+        >
+          {tool.description}
+        </p>
+        {asksAnyway && tool.approval === 'allow' && (
+          <span className="shrink-0 text-xs text-muted">{ASKS_ANYWAY_LABEL}</span>
+        )}
+        {locked ? (
+          <>
+            <span className="shrink-0 text-xs text-muted">{SET_BY_ORGANISATION_LABEL}</span>
+            <span
+              className="flex shrink-0 items-center gap-1.5 px-2 text-sm text-muted"
+              role="img"
+              aria-label={`${heading}: ${approvalLabel('off')}`}
+            >
+              <NoSymbolIcon className="size-4" aria-hidden />
+              {approvalLabel('off')}
+            </span>
+          </>
+        ) : (
+          <>
+            {personal &&
+              (tool.own ? (
+                <button
+                  type="button"
+                  className="link link-hover shrink-0 text-xs text-muted"
+                  disabled={busy}
+                  onClick={onBack}
+                >
+                  {BACK_TO_ORGANISATION_LABEL}
+                </button>
+              ) : (
+                <span className="shrink-0 text-xs text-muted">{SET_BY_ORGANISATION_LABEL}</span>
+              ))}
+            <ApprovalMenu
+              value={tool.approval}
+              label={heading}
+              busy={busy}
+              choices={floor ? personalChoices(floor) : undefined}
+              onChoose={onChoose}
+            />
+          </>
+        )}
+        <button
+          type="button"
+          className="btn btn-ghost btn-xs btn-circle shrink-0 text-muted pointer-coarse:min-h-11"
+          aria-label={`More about ${heading}`}
+          aria-expanded={open}
+          aria-controls={panel}
+          onClick={() => setOpen(o => !o)}
+        >
+          <ChevronRightIcon
+            className={`size-4 transition-transform ${open ? 'rotate-90' : ''}`}
+            aria-hidden
+          />
+        </button>
+      </div>
+      {open && (
+        <div id={panel} className="surface-inset mt-1 mb-1.5 space-y-2 px-3 py-2 text-sm">
+          {tool.description ? (
+            <p className="whitespace-pre-wrap text-secondary">{tool.description}</p>
+          ) : (
+            <p className="text-muted">{`${title} gives no description of this tool.`}</p>
+          )}
+          {personal && floor && <p className="text-muted">{organisationChoseSentence(floor)}</p>}
+          {!personal && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted">
+              <span>
+                {corrected
+                  ? `You set it to ${tool.effectiveSideEffects === 'read' ? 'only reading' : 'changing things'}.`
+                  : `${title} says it ${tool.effectiveSideEffects === 'read' ? 'only reads' : 'can change things'}.`}
+              </span>
+              <button
+                type="button"
+                className="link link-hover"
+                disabled={busy}
+                onClick={() => onCorrect(other)}
+              >
+                {other === 'write' ? 'Treat as changing things' : 'Treat as only reading'}
+              </button>
+              {tool.sideEffects !== null && (
+                <button
+                  type="button"
+                  className="link link-hover"
+                  disabled={busy}
+                  onClick={() => onCorrect(null)}
+                >
+                  {`Go by what ${title} says`}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </li>
+  )
+}
+
+function Group({
+  label,
+  every,
+  tools,
+  title,
+  busy,
+  asksAnyway,
+  onSet,
+  onCorrect,
+  personal,
+}: {
+  label: string
+  /** How the group's choice names its tools, for a screen reader: "Every read-only tool". */
+  every: string
+  tools: readonly PickerTool[]
+  title: string
+  busy: boolean
+  asksAnyway: boolean
+  onSet: SetTools
+  onCorrect: (tool: PickerTool, sideEffects: IntegrationMcpSideEffects | null) => void
+  /** A person's own list: the group's choice sets only what the organisation left open. */
+  personal: boolean
+}) {
+  const [open, setOpen] = useState(true)
+  const list = useId()
+  // Tools the organisation turned off are not the person's to set, so they do not count here.
+  const adjustable = personal ? tools.filter(t => t.floor !== 'off') : tools
+  const first = adjustable[0]?.approval ?? null
+  const same = adjustable.every(t => t.approval === first) ? first : null
+  return (
+    <div>
+      <div className="flex items-center gap-3 border-b border-[color:var(--border-subtle)] pb-1">
+        <h5 className="min-w-0 flex-1">
+          <button
+            type="button"
+            className="flex items-center gap-1.5 text-sm font-semibold pointer-coarse:min-h-11"
+            aria-expanded={open}
+            aria-controls={list}
+            onClick={() => setOpen(o => !o)}
+          >
+            {label}
+            <span className="font-normal text-muted tabular-nums">{tools.length}</span>
+            <ChevronDownIcon
+              className={`size-4 text-muted transition-transform ${open ? '' : '-rotate-90'}`}
+              aria-hidden
+            />
+          </button>
+        </h5>
+        {adjustable.length > 0 ? (
+          <ApprovalMenu
+            value={same}
+            label={every}
+            busy={busy}
+            choices={personal ? personalChoices('ask') : undefined}
+            onChoose={approval =>
+              onSet(
+                adjustable.filter(t => t.approval !== approval),
+                approval,
+                false
+              )
+            }
+          />
+        ) : (
+          <span className="w-0" aria-hidden />
+        )}
+        {/* Lines the group's choice up with the rows' choices, which have a chevron after them. */}
+        <span className="w-6 shrink-0" aria-hidden />
+      </div>
+      <ul id={list} aria-label={label} hidden={!open}>
+        {tools.map(tool => (
+          <ToolRow
+            key={tool.name}
+            tool={tool}
+            title={title}
+            busy={busy}
+            asksAnyway={asksAnyway}
+            onChoose={approval => onSet([tool], approval, true)}
+            onCorrect={sideEffects => onCorrect(tool, sideEffects)}
+            onBack={() => onSet([tool], tool.floor ?? tool.approval, true)}
+          />
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+export function McpToolPicker({
+  serverId,
+  title,
+  canRefresh,
+  policy,
+  connectionId,
+}: {
+  serverId: string
+  title: string
+  /** The service has a connection to ask: without one, "Check for new tools" cannot work. */
+  canRefresh: boolean
+  /** The organisation's setting, which may override every tool's own choice. */
+  policy: IntegrationMcpServerPolicy
+  /** The reader's own connection: the list is theirs to make stricter, not the organisation's to set. */
+  connectionId?: string
+}) {
+  const personal = connectionId !== undefined
+  const adminTools = useMcpTools(serverId, !personal)
+  const myTools = useMyMcpTools(connectionId ?? '', personal)
+  const refresh = useRefreshMcpTools(serverId)
+  const update = useUpdateMcpTools(serverId)
+  const mineUpdate = useUpdateMyMcpTools(connectionId ?? '')
+  const mineReset = useResetMyMcpTools(connectionId ?? '')
+  const isLoading = personal ? myTools.isLoading : adminTools.isLoading
+  const data: { fetchedAt: Date | null; missing: string[]; tools: PickerTool[] } | undefined =
+    personal
+      ? myTools.data && {
+          fetchedAt: myTools.data.fetchedAt,
+          missing: [] as string[],
+          tools: myTools.data.tools.map(
+            (t): PickerTool => ({
+              ...t,
+              floor: t.approval,
+              own: t.mine,
+              approval: t.mine ?? t.approval,
+            })
+          ),
+        }
+      : adminTools.data
+  /** Changes that let a tool that changes things run without asking, until the admin confirms. */
+  const [confirming, setConfirming] = useState<{
+    changes: Change[]
+    tool: string | null
+    count: number
+  } | null>(null)
+  const busy = refresh.isPending || update.isPending || mineUpdate.isPending || mineReset.isPending
+  if (isLoading) return <SectionPanelSkeleton rows={2} />
+  // A person's own list the service would not give (nothing of theirs to choose): no list.
+  if (!data) return null
+  if (personal && data.tools.length === 0) return null
+  const tools = data.tools
+  const usable = tools.filter(t => t.problem === null)
+  const reads = usable.filter(t => t.effectiveSideEffects === 'read').sort(byName)
+  const writes = usable.filter(t => t.effectiveSideEffects === 'write').sort(byName)
+  const refused = tools.filter(t => t.problem !== null).sort(byName)
+  const on = usable.filter(t => t.approval !== 'off').length
+  const rule = personal ? (myTools.data?.policy ?? policy) : policy
+  const note = policyOverrideNote(rule)
+  const asksAnyway = rule === 'trusted_only'
+  const anyOwn = tools.some(t => t.own)
+  const save = (changes: Change[]) => {
+    if (changes.length > 0) update.mutate({ tools: changes })
+  }
+  const set: SetTools = (chosen, approval, single) => {
+    if (personal) {
+      // Only what the organisation left open; the floor's own choice is "back to the organisation's".
+      const mine = chosen
+        .filter(t => t.floor && mcpPersonalChoiceAllowed(t.floor, approval))
+        .map(t => ({
+          name: t.name,
+          approval: approval === t.floor ? null : (approval as 'ask' | 'off'),
+        }))
+      if (mine.length > 0) mineUpdate.mutate({ tools: mine })
+      return
+    }
+    const changes = chosen.map(t => ({ name: t.name, approval }))
+    const risky = approval === 'allow' ? chosen.filter(t => t.effectiveSideEffects === 'write') : []
+    const first = risky[0]
+    if (first) {
+      setConfirming({ changes, tool: single ? toolHeading(first) : null, count: risky.length })
+    } else save(changes)
+  }
+  const words = confirming ? allowWritesWords(title, confirming.tool, confirming.count) : null
+  const group = (label: string, every: string, list: PickerTool[]) =>
+    list.length > 0 && (
+      <Group
+        label={label}
+        every={every}
+        tools={list}
+        title={title}
+        busy={busy}
+        asksAnyway={asksAnyway}
+        personal={personal}
+        onSet={set}
+        onCorrect={(tool, sideEffects) => save([{ name: tool.name, sideEffects }])}
+      />
+    )
+  return (
+    <section aria-labelledby={`tools-${connectionId ?? serverId}`} className="space-y-4">
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <h4 id={`tools-${connectionId ?? serverId}`} className="text-sm font-semibold">
+            Tools
+            {usable.length > 0 && (
+              <span className="ml-2 font-normal text-muted tabular-nums">
+                {on} of {usable.length} on
+              </span>
+            )}
+          </h4>
+          <p className="text-sm text-muted">
+            {personal
+              ? MY_TOOLS_HELP
+              : `Choose how chat and agents may use each tool.${data.fetchedAt ? ` Checked ${timeAgo(data.fetchedAt)}.` : ''}`}
+          </p>
+        </div>
+        {personal ? (
+          anyOwn && (
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost pointer-coarse:min-h-11"
+              disabled={busy}
+              onClick={() => mineReset.mutate()}
+            >
+              {BACK_TO_ORGANISATION_LABEL}
+            </button>
+          )
+        ) : (
+          <button
+            type="button"
+            className="btn btn-sm btn-ghost pointer-coarse:min-h-11"
+            disabled={busy || !canRefresh}
+            title={canRefresh ? undefined : `Connect ${title} first`}
+            onClick={() => refresh.mutate()}
+          >
+            <ArrowPathIcon className="size-4" aria-hidden />
+            {refresh.isPending ? 'Checking…' : 'Check for new tools'}
+          </button>
+        )}
+      </div>
+
+      {note && tools.length > 0 && <p className="text-sm text-muted">{note}</p>}
+
+      {tools.length === 0 ? (
+        <p className="text-sm text-muted">
+          {data.fetchedAt
+            ? `${title} has no tools to offer.`
+            : `Connect ${title}, then check for new tools to see what it can do.`}
+        </p>
+      ) : (
+        <div className="space-y-5">
+          {group(MCP_TOOL_GROUPS.read, 'Every read-only tool', reads)}
+          {group(MCP_TOOL_GROUPS.write, 'Every tool that changes things', writes)}
+          {refused.length > 0 && (
+            <div>
+              <h5 className="border-b border-[color:var(--border-subtle)] pb-1.5 text-sm font-semibold">
+                {MCP_TOOL_GROUPS.refused}
+              </h5>
+              <ul
+                aria-label={MCP_TOOL_GROUPS.refused}
+                className="divide-y divide-[color:var(--border-subtle)]"
+              >
+                {refused.map(tool => (
+                  <li key={tool.name} className="py-2 text-muted">
+                    <p className="truncate text-sm font-medium">{toolHeading(tool)}</p>
+                    {tool.problem && (
+                      <p className="flex items-start gap-2 text-sm">
+                        <ExclamationTriangleIcon
+                          className="mt-0.5 size-4 shrink-0 text-warning"
+                          aria-hidden
+                        />
+                        <span>{TOOL_PROBLEM_WORDS[tool.problem]}</span>
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+      {data.missing.length > 0 && (
+        <p className="text-sm text-muted">
+          {data.missing.length === 1
+            ? 'One tool you chose is no longer listed by the service. It is not used unless the service lists it again.'
+            : `${data.missing.length} tools you chose are no longer listed by the service. They are not used unless it lists them again.`}
+        </p>
+      )}
+      <ConfirmModal
+        isOpen={confirming !== null}
+        title={words?.title ?? ''}
+        message={words?.message ?? ''}
+        confirmText={words?.confirm ?? 'Always allow'}
+        confirmButtonClass="btn-warning"
+        isLoading={update.isPending}
+        onCancel={() => setConfirming(null)}
+        onConfirm={() =>
+          confirming &&
+          update.mutate({ tools: confirming.changes }, { onSuccess: () => setConfirming(null) })
+        }
+      />
+    </section>
+  )
+}

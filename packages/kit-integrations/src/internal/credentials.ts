@@ -24,6 +24,10 @@ export const credentialAad = (rowId: string) => `integration_credentials:${rowId
 export const ownAppSecretAad = (installationId: string) =>
   `integration_installations:${installationId}:own_app_secret`
 
+/** The AAD a remote MCP server's registered OAuth client is bound to. */
+export const mcpOAuthClientAad = (serverId: string) =>
+  `integration_mcp_servers:${serverId}:oauth_client`
+
 type SecretsKeys = KeyringConfig
 
 /** One sealed value to store: a field of the credential, and when it stops working. */

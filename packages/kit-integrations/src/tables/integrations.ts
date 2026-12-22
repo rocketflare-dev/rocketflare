@@ -3,7 +3,9 @@
  *
  * - `integration_installations` — an organisation's installation of one integration: on or off,
  *   whose OAuth app it uses (the operator's, or its own with the secret sealed), the vendor's id
- *   for the organisation, the policy and the settings. Unique per `(tenant, integration)`.
+ *   for the organisation, the address an admin entered (`base_url`), the policy and the settings,
+ *   and for a declared MCP integration the server's last `tools/list` (`mcp_tools`, the server's
+ *   word: shown to the model as data, never trusted). Unique per `(tenant, integration)`.
  * - `integration_connections` — an account with a credential, held by the organisation
  *   (`owner_type = 'org'`) or by one person (`'user'`). Losing the person's membership deletes
  *   their connections in the database (composite foreign key, cascade). **Disconnect** keeps the
@@ -44,6 +46,8 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
+import type { DeclaredMcpToolsCache } from '../client/mcp-declared'
+import { integrationMcpServers } from './mcp'
 
 export const integrationInstallations = pgTable(
   'integration_installations',
@@ -60,9 +64,13 @@ export const integrationInstallations = pgTable(
     ownAppSecretExpiresAt: timestamp('own_app_secret_expires_at', { withTimezone: true }),
     /** The vendor's id for this organisation (an Entra tenant id), once bound. */
     externalTenantId: text('external_tenant_id'),
+    /** The vendor's address an admin entered, an origin (`defineIntegration({ baseUrl })`). */
+    baseUrl: text('base_url'),
     policy: jsonb('policy').$type<IntegrationPolicy>().notNull(),
     /** Validated by the integration's own settings schema on write. */
     settings: jsonb('settings').$type<Record<string, unknown>>().notNull().default({}),
+    /** A declared MCP integration's last `tools/list` and its caching hint; null before the first. */
+    mcpTools: jsonb('mcp_tools').$type<DeclaredMcpToolsCache>(),
     updatedByUserId: uuid('updated_by_user_id').references(() => users.id, {
       onDelete: 'set null',
     }),
@@ -101,6 +109,11 @@ export const integrationConnections = pgTable(
      */
     slot: text('slot').notNull().default('default'),
     label: text('label').notNull(),
+    /**
+     * The remote MCP server a connection of the reserved integration `mcp` is for, and only then.
+     * Removing the server removes its connections (and their credentials) in the database.
+     */
+    mcpServerId: uuid('mcp_server_id'),
     externalAccountId: text('external_account_id'),
     state: text('state').$type<IntegrationConnectionState>().notNull().default('healthy'),
     scopes: text('scopes').array().notNull().default([]),
@@ -123,6 +136,15 @@ export const integrationConnections = pgTable(
       foreignColumns: [tenantUsers.tenantId, tenantUsers.userId],
       name: 'integration_connections_membership_fk',
     }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.tenantId, table.mcpServerId],
+      foreignColumns: [integrationMcpServers.tenantId, integrationMcpServers.id],
+      name: 'integration_connections_mcp_server_fk',
+    }).onDelete('cascade'),
+    check(
+      'integration_connections_mcp_server_chk',
+      sql`(${table.integrationId} = 'mcp') = (${table.mcpServerId} IS NOT NULL)`
+    ),
     // A plugin's own tables point at `(tenant_id, id)` and cascade from it.
     uniqueIndex('integration_connections_tenant_id_idx').on(table.tenantId, table.id),
     uniqueIndex('integration_connections_owner_slot_idx').on(
@@ -271,5 +293,36 @@ export const integrationActAsConsents = pgTable(
       table.triggerKey
     ),
     tenantIsolation('integration_act_as_consents'),
+  ]
+)
+
+export const integrationMcpConnectionToolChoices = pgTable(
+  'integration_mcp_connection_tool_choices',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantRef(tenants),
+    connectionId: uuid('connection_id').notNull(),
+    /** The tool's name on the server, as `tools/list` gave it. */
+    toolName: text('tool_name').notNull(),
+    /** `ask` or `off`: only ever stricter than the admin's choice. */
+    approval: text('approval').$type<'ask' | 'off'>().notNull(),
+    ...timestamps(),
+  },
+  table => [
+    foreignKey({
+      columns: [table.tenantId, table.connectionId],
+      foreignColumns: [integrationConnections.tenantId, integrationConnections.id],
+      name: 'integration_mcp_connection_tool_choices_connection_fk',
+    }).onDelete('cascade'),
+    uniqueIndex('integration_mcp_connection_tool_choices_tool_idx').on(
+      table.tenantId,
+      table.connectionId,
+      table.toolName
+    ),
+    check(
+      'integration_mcp_connection_tool_choices_approval_chk',
+      sql`${table.approval} IN ('ask', 'off')`
+    ),
+    tenantIsolation('integration_mcp_connection_tool_choices'),
   ]
 )

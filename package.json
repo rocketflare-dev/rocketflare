@@ -33,6 +33,7 @@
     "kit:regen": "node scripts/kit-regen.mjs",
     "kit:divergent": "node scripts/divergent.mjs",
     "ci:local": "node scripts/ci-local.mjs",
+    "mcp:conformance": "node scripts/mcp-conformance.mjs",
     "plugin": "node packages/kit-tools/bin/plugin.mjs",
     "preflight": "node packages/kit-tools/bin/bootstrap.mjs --check",
     "security:sandbox": "node packages/kit-tools/bin/security-sandbox.mjs",
@@ -69,6 +70,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.4",
+    "@modelcontextprotocol/conformance": "0.2.0",
     "oxc-parser": "0.160.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",

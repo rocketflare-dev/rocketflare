@@ -6,7 +6,8 @@
  * schema line in `db/schema/index.ts`, are all it takes to have it or not.
  *
  * Its `tools` builder is the one place integrations reach the tool list: it builds the tools of
- * every integration the other units declare, so a provider's tools are offered like any unit's.
+ * every integration the other units declare, so a provider's tools are offered like any unit's,
+ * and those of the remote MCP servers the organisation added (never on the app's own `/mcp`).
  *
  * The integrations themselves are declared by plugins and domains (`integrations: [...]`,
  * `./define.ts`); this unit declares none.
@@ -20,6 +21,7 @@ import { eq } from 'drizzle-orm'
 import { integrationTools } from './client/tools'
 import { type HealthProbe, probeIdleConnections, settleFromCounters } from './health'
 import { homeIntegrations } from './home'
+import { homeConnections } from './home-connections'
 import { endConnectionsOf, revokeConnectionsOf } from './lifecycle'
 import { sendExpiryNotices, stateChangeNotifier } from './notices'
 import { probeConnection } from './probe'
@@ -118,7 +120,7 @@ export const kitIntegrationsUnit = {
   },
   /** The tools every declared integration gives chat, agent runs and MCP (`./client/tools`). */
   tools: ctx => integrationTools(ctx),
-  homeSections: { integrations: homeIntegrations },
+  homeSections: { integrations: homeIntegrations, connections: homeConnections },
   hooks: {
     async beforeMembershipEnded(db, event, ctx) {
       await revokeConnectionsOf(db as never, ctx, event)
