@@ -471,6 +471,7 @@ describe('Home, the platform view, retention', () => {
       claims: 1,
       notices: 0,
       inbox: 0,
+      deliveries: 0,
     })
     const left = await db
       .select()
