@@ -206,6 +206,12 @@ export const integrationDescriptorSchema = z.object({
   usedWithoutAsking: z
     .array(z.object({ tool: z.string(), surfaces: z.array(z.string()) }))
     .optional(),
+  /**
+   * A declared MCP integration that finds its own sign-in (`oauth2Auth({ discover: true })`): the app
+   * is known to the server by its own client metadata document, so an organisation's own app has
+   * no part in it. Absent for any other integration.
+   */
+  discoversSignIn: z.literal(true).optional(),
 })
 export type IntegrationDescriptor = z.infer<typeof integrationDescriptorSchema>
 

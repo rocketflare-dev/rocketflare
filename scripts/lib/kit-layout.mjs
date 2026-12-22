@@ -861,6 +861,10 @@ export const LAYOUT = Object.freeze({
       'notices.ts':
         'new in 1.x: the plain-words notifications and emails for a connection that stopped working or a secret about to expire',
       'home.ts': 'new in 1.x: Home’s “Integrations need attention”, only when something is wrong',
+      'home-connections.ts':
+        'new in 1.x: Home’s “Connect your accounts”: the reader’s own accounts that agents use for them and they have not connected',
+      'client/mcp-declared-oauth.ts':
+        'new in 1.x: a declared MCP integration’s sign-in, found from its server as an added one’s is',
       'admin.ts':
         'new in 1.x: the platform admin’s counts of connections by state, counts and ids only',
       'retention.ts': 'new in 1.x: deleting the operational tables’ rows past their retention',
@@ -1092,6 +1096,10 @@ export const LAYOUT = Object.freeze({
         'the write-only API-key form of a card, beside the cards that open it',
       'components/integrations/ConnectIntegrationCard.tsx':
         'the chat card an integration tool answers when the person has not connected it: the mark, one sentence and Connect, beside the cards it starts a connection for',
+      'hooks/useHomeConnections.ts':
+        'new in 1.x: Home’s outstanding accounts and the button that starts one',
+      'components/integrations/OutstandingConnectionsBadge.tsx':
+        'new in 1.x: the count beside My connections in the account menu',
       'hooks/useFollowLog.ts':
         'new in 1.x: keep a chat log at its end while it grows, a late card included',
       'hooks/useMcpServers.ts':

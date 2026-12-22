@@ -235,7 +235,7 @@ type. Declared in `packages/kit-integrations/src/client/errors.ts`.
 What the client throws.
 
 ```ts
-type IntegrationErrorCode = | 'host_not_allowed' | 'base_url_missing' | 'redirect_refused' | 'timeout' | 'response_too_large' | 'rate_limited' | 'needs_reconnect' | 'not_connected' | 'credential_missing' | 'token_refused' | 'token_unavailable' | 'request_failed' /** `ctx.integrations.mcp`: the organisation's MCP policy, or the server's switch, refuses it. */ | 'mcp_not_allowed' /** `ctx.integratio …
+type IntegrationErrorCode = | 'host_not_allowed' | 'base_url_missing' | 'redirect_refused' | 'timeout' | 'response_too_large' | 'rate_limited' | 'needs_reconnect' | 'not_connected' | 'credential_missing' | 'token_refused' | 'token_unavailable' | 'request_failed' /** A declared MCP integration's server offers no sign-in this app can use (`mcp-declared-oauth.ts`). */ | 'sign_in_unavailable' /** `ctx …
 ```
 
 ## IntegrationHealth
@@ -390,8 +390,9 @@ interface OAuth2Auth
 ```
 
 - `readonly kind: 'oauth2'`
-- `readonly authorizeUrl: string`
-- `readonly tokenUrl: string`
+- `readonly authorizeUrl?: string` — The vendor's sign-in page and token endpoint.
+- `readonly tokenUrl?: string`
+- `readonly discover?: true` — Only on `defineIntegration({ kind: 'mcp' })`, and only the code flow.
 - `readonly revocationUrl?: string` — RFC 7009 revocation endpoint, called on disconnect and remove with the refresh token (else the access token) and the client authentication the token endpoint uses.
 - `readonly scopes: readonly string[]` — The scopes the integration needs; the installation's policy may add, never remove.
 - `readonly pkce: true` — Always on.

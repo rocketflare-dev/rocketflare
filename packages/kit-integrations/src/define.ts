@@ -48,8 +48,20 @@ export interface ApiKeyAuth {
 /** An OAuth 2 credential. Client id and secret come from the operator's secrets or the organisation's own app. */
 export interface OAuth2Auth {
   readonly kind: 'oauth2'
-  readonly authorizeUrl: string
-  readonly tokenUrl: string
+  /**
+   * The vendor's sign-in page and token endpoint. Both are required, except for a declared MCP
+   * integration that sets `discover`: it signs in as an admin-added server does (the server's own
+   * discovery, the app's client metadata document), so it names neither.
+   */
+  readonly authorizeUrl?: string
+  readonly tokenUrl?: string
+  /**
+   * Only on `defineIntegration({ kind: 'mcp' })`, and only the code flow: the sign-in is found
+   * from the MCP server itself (RFC 9728, then RFC 8414), the app is known by its own client
+   * metadata document, and every grant carries PKCE and the server as its resource (RFC 8707).
+   * No endpoint, no operator's app and no revocation address is declared with it.
+   */
+  readonly discover?: true
   /**
    * RFC 7009 revocation endpoint, called on disconnect and remove with the refresh token (else the
    * access token) and the client authentication the token endpoint uses. An https URL on `hosts`.
@@ -417,9 +429,31 @@ export function integrationProblems(def: IntegrationDefinition): string[] {
         problems.push(`apiKeyAuth place "${auth.place}" needs a name (the header or parameter)`)
       }
     }
-    if (auth.kind === 'oauth2') {
+    if (auth.kind === 'oauth2' && auth.discover) {
+      if (auth.pkce !== true) problems.push('oauth2Auth must set pkce: true')
+      if (def.kind !== 'mcp') problems.push('oauth2Auth discover is for an MCP integration only')
+      if (auth.flows.length !== 1 || auth.flows[0] !== 'auth_code') {
+        problems.push('oauth2Auth discover signs in with the auth_code flow only')
+      }
+      for (const key of [
+        'authorizeUrl',
+        'tokenUrl',
+        'revocationUrl',
+        'adminConsentUrl',
+        'operatorApp',
+        'clientCredentialsScope',
+      ] as const) {
+        if (auth[key] !== undefined) {
+          problems.push(`oauth2Auth discover finds its own endpoints and app: remove ${key}`)
+        }
+      }
+    } else if (auth.kind === 'oauth2') {
       if (auth.pkce !== true) problems.push('oauth2Auth must set pkce: true')
       if (auth.flows.length === 0) problems.push('oauth2Auth has no flows')
+      if (!auth.authorizeUrl || !auth.tokenUrl) {
+        problems.push('oauth2Auth needs authorizeUrl and tokenUrl (or discover, for an MCP server)')
+        continue
+      }
       for (const [label, url] of [
         ['authorizeUrl', auth.authorizeUrl],
         ['tokenUrl', auth.tokenUrl],

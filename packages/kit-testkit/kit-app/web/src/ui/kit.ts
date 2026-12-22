@@ -14,6 +14,7 @@
  */
 
 import { LinkIcon } from '@heroicons/react/24/outline'
+import { OutstandingConnectionsBadge } from '@rocketflare/kit-ui/components/integrations/OutstandingConnectionsBadge'
 import { createKitUi } from '@rocketflare/kit-ui/kit-ui'
 import { contracts } from '../../../shared/contracts'
 import { uiUnits } from '../units/ui'
@@ -34,6 +35,7 @@ export const kitUi = createKitUi({
       label: 'My connections',
       icon: LinkIcon,
       guard: MY_CONNECTIONS_GUARD,
+      badge: OutstandingConnectionsBadge,
     },
   ],
   settings: { guard: SETTINGS_PAGE_GUARD, tabs: CORE_SETTINGS_TABS },

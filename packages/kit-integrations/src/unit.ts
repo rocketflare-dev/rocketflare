@@ -21,6 +21,7 @@ import { eq } from 'drizzle-orm'
 import { integrationTools } from './client/tools'
 import { type HealthProbe, probeIdleConnections, settleFromCounters } from './health'
 import { homeIntegrations } from './home'
+import { homeConnections } from './home-connections'
 import { endConnectionsOf, revokeConnectionsOf } from './lifecycle'
 import { sendExpiryNotices, stateChangeNotifier } from './notices'
 import { probeConnection } from './probe'
@@ -119,7 +120,7 @@ export const kitIntegrationsUnit = {
   },
   /** The tools every declared integration gives chat, agent runs and MCP (`./client/tools`). */
   tools: ctx => integrationTools(ctx),
-  homeSections: { integrations: homeIntegrations },
+  homeSections: { integrations: homeIntegrations, connections: homeConnections },
   hooks: {
     async beforeMembershipEnded(db, event, ctx) {
       await revokeConnectionsOf(db as never, ctx, event)

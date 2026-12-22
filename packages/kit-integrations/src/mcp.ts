@@ -206,6 +206,36 @@ function exposedCount(row: McpServerRow, exposures: readonly ExposureRow[]): num
   return row.tools.filter(t => approvalOf(t, byName.get(t.name)) !== 'off').length
 }
 
+/**
+ * The servers the reader could link their own account to, for Home: the organisation's setting is
+ * on, the reader may read AI tool connections, the server takes a personal account and offers at
+ * least one tool that is not Off. Only what the reader's own request may see.
+ */
+export async function mcpServersForOwnAccounts(
+  scope: Pick<IntegrationsScope, 'db' | 'auth'>
+): Promise<McpServerRow[]> {
+  const { db, auth } = scope
+  const tenantId = tenantOf(auth)
+  if (!auth.ability.can('read', mcpInstance(tenantId))) return []
+  if (!policyOn((await readMcpPolicy(db, tenantId)).mcpServers)) return []
+  const rows = await db
+    .select()
+    .from(integrationMcpServers)
+    .where(
+      and(
+        eq(integrationMcpServers.tenantId, tenantId),
+        inArray(integrationMcpServers.ownership, ['user', 'both'])
+      )
+    )
+    .orderBy(integrationMcpServers.slug)
+  const exposures = await exposuresOf(
+    db,
+    tenantId,
+    rows.map(r => r.id)
+  )
+  return rows.filter(row => exposedCount(row, exposures) > 0)
+}
+
 /** A server on the wire: never a credential, a discovery or a registered client. */
 export function toMcpServer(
   row: McpServerRow,

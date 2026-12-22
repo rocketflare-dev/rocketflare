@@ -262,7 +262,7 @@ noAuth integrations:340-349 const — A connection with no credential (a public 
 NoAuth integrations:350-359 interface
 NotConnectedError integrations:360-371 class — No connection may act for this call (see `acting.ts`).
 oauth2Auth integrations:372-381 function — `oauth2Auth({ authorizeUrl, tokenUrl, scopes, pkce: true, flows })`.
-OAuth2Auth integrations:382-401 interface — An OAuth 2 credential.
+OAuth2Auth integrations:382-402 interface — An OAuth 2 credential.
 backgroundMethods jobs:13-22 function — Shared by `JobCtx`, `CronCtx`, `EmailCtx` and the public-mount context (`./public`).
 BackgroundMethods jobs:23-42 interface — What every background context can do, tenant supplied per call.
 cronCtx jobs:43-52 function — Adapt the core `TaskContext`.
@@ -368,7 +368,7 @@ UnitKind plugin-types-2:171-180 type — What a unit is.
 UnitOutsideMount plugin-types-2:181-188 type
 UnitSection plugin-types-2:189-204 interface — A section one unit puts on another's page (`UiPlugin.sections`), or on its own.
 UnitSectionProps plugin-types-2:205-218 interface — What a host page hands a section it renders in one of its slots (`UnitSections`).
-UserMenuLink plugin-types-2:219-232 interface — A link in the header's account menu (`UiPlugin.userMenu`, `createKitUi({ userMenu })`).
+UserMenuLink plugin-types-2:219-233 interface — A link in the header's account menu (`UiPlugin.userMenu`, `createKitUi({ userMenu })`).
 memberCan public:13-22 function — Does this person hold this grant in this tenant RIGHT NOW? For a public callback completing something a signed state started — an OAuth connection, a consent — where the state only proves who minted it, and when.
 PUBLIC_MOUNT_ROOT public:23-32 const — The prefix every public mount lives under; the plugin's id is the next segment.
 PUBLIC_SITE_PAGE_CSP_HEADER public:33-42 const — A router's per-page additions to the public CSP (JSON, `PublicSiteCsp` shape).
@@ -562,7 +562,7 @@ UnitSection ui-wiring:568-583 interface — A section one unit puts on another's
 UnitSectionProps ui-wiring:584-597 interface — What a host page hands a section it renders in one of its slots (`UnitSections`).
 useNavGuard ui-wiring:598-605 function
 UserMenuLink ui-wiring:606-620 interface — A link in the header's account menu (`UiPlugin.userMenu`, `createKitUi({ userMenu })`).
-withPages ui-wiring:621-629 function — The UI half of a plugin as installed.
+withPages ui-wiring-2:9-17 function — The UI half of a plugin as installed.
 AsyncExportName units:11-20 type — The names of `M`'s exports that are functions returning a promise.
 extensions units:21-30 function — Everything every unit contributed under one `extensions` key, in unit order.
 extensionSources units:31-40 function — Which units contributed under a key.

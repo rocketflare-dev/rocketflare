@@ -389,7 +389,16 @@
     "null:false:none": []
   },
   "home": {
-    "keys": ["chat", "agents", "knowledge", "integrations", "team", "spend", "activity"],
+    "keys": [
+      "chat",
+      "agents",
+      "knowledge",
+      "integrations",
+      "connections",
+      "team",
+      "spend",
+      "activity"
+    ],
     "summary": {
       "chat": {
         "ready": "chat-ready"
@@ -403,7 +412,8 @@
       "team": null,
       "spend": null,
       "activity": null,
-      "integrations": null
+      "integrations": null,
+      "connections": null
     }
   },
   "uploadTargets": [
