@@ -1233,8 +1233,11 @@ const INTEGRATIONS_ENTRIES = Object.freeze([
   // The connect flows and the consent to act as a person the routes call, and what the app's own
   // jobs use to call a vendor: the client, whose errors and URL guard (also the MCP server's) it shares.
   'connect',
+  'callback',
+  'probe',
   'client/acting',
   'client/client',
+  'client/context',
   'client/errors',
   'client/url-guard',
 ])

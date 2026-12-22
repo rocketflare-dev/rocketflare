@@ -95,6 +95,7 @@ import { groupsRouter } from './routes/groups'
 import { healthRouter } from './routes/health'
 import { homeRouter } from './routes/home'
 import { integrationsRouter } from './routes/integrations'
+import { integrationsCallbackRouter } from './routes/integrations-callback'
 import { invitationsRouter } from './routes/invitations'
 import { inviteRouter } from './routes/invite'
 import { keysRouter } from './routes/keys'
@@ -255,6 +256,11 @@ export function createApp(units: readonly AppUnit[]): Hono<AppEnv> {
   // Before the authed table, which never claims `/api/hooks`, so order is belt and braces. Each is
   // rate-limited per IP in its own bucket unless it opts out (`middleware/public-mounts.ts`).
   mountPublicRoutes(app, publicMounts)
+  // The vendor's redirect back after a sign-in or an admin consent to an integration: the URL a
+  // vendor registers, so a public route beneath the authed mount below. The person is proved by the
+  // signed state AND their session; every outcome redirects to Settings (`routes/integrations-callback.ts`).
+  app.use('/api/integrations/callback', authRateLimit)
+  app.route('/api/integrations/callback', integrationsCallbackRouter)
   const mounts: readonly (readonly [string, MountedRouter, MiddlewareHandler?, string?])[] = [
     ['/api/me', meRouter],
     ['/api/tenant', tenantRouter],

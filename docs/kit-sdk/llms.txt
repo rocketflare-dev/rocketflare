@@ -18,76 +18,76 @@ settleAgentRun agent-runs:55-64 function — Settle one of this organisation's r
 StartAgentRun agent-runs:65-72 type
 StartAgentRunInput agent-runs:73-88 interface
 StartedAgentRun agent-runs:89-99 interface
-AgentContext ai:15-65 interface — What `run()` receives.
-agentCtx ai:66-75 function — Adapt the runtime's `AgentContext`.
-AgentCtx ai:76-113 interface — What a plugin's `run(ctx)` is handed.
-AgentDecide ai:114-127 interface — `ctx.decide` — callable, with the two shapes as properties.
-AgentEvent ai:128-140 interface — Emitted by the run into `agent_run_events` (and nudged to viewers).
-AgentInterruptAnswer ai:141-155 interface — The answer.
-AgentInterruptAsk ai:156-169 interface — What an agent asks a person through AgentContext.interrupt.
-AgentSummary ai:170-183 interface — One registered agent, as a catalogue lists it.
-AgentToolContext ai:184-211 type — What a unit's `tools(ctx)` builder is handed.
-AiError ai:212-221 class
-AiErrorCode ai:222-229 type
-AiNotConfiguredError ai:230-241 class — 503 `ai_not_configured`.
-anyTermTsquery ai:242-251 function — The lexical half's query.
-BindableAgent ai:252-259 type
-candidatePoolSize ai:260-269 function — "Retrieve wide, fuse narrow".
-ChatMessage ai:270-280 interface
-chatModelAvailable ai:281-290 function — Would a chat model resolve for this prompt key and tenant? Answers the same question `resolveChat` will, without building a client, so a plugin's route or UI can say "no model" up front instead of failing inside a run.
-ChatModelContext ai:291-302 type — What `chatModelAvailable` reads of its context.
-Decision ai:303-319 interface — What `ctx.decide(...)` resolves to.
-DefinedTool ai:320-335 type — A tool as defineTool takes it.
-defineTool ai:336-345 function — Declare a tool.
-describeAiError ai:346-355 function — The actionable sentence for a person, derived from the code — never the vendor body.
-EgressGuard ai:356-368 interface — A source rule on an egress tool that requests a URL.
-fuseByRank ai:369-378 function — Reciprocal Rank Fusion of two ordered candidate lists (best first).
-FusedItem ai:379-392 interface
-ImageBlock ai:393-402 type — An image a person's turn carries, for a model that reads images.
-ImageMediaType ai:403-412 type — The image types every adapter accepts (`IMAGE_MEDIA_TYPES`); anything else is refused.
-InterruptRequest ai:413-426 interface — One question the loop needs answered before it can go on.
-isRetryableAiError ai:427-436 function — A provider failure that a later attempt may not meet.
-jobAi ai:437-446 function — `ctx.ai` for a job.
-JobAi ai:447-458 interface — `ctx.ai` in a job.
-listAgents ai:459-468 function — Every agent of the app — the kit's and every installed unit's — as `{ key, title, description }`, the same catalogue `GET /api/agents` serves, read from the context's units.
-listBindableAgents ai:469-478 function — The agents that opt in (`bindable`) to being started by `event` — what an editor's agent picker lists — read from the context's units.
-MapOptions ai:479-489 interface
-McpToolAnnotations ai:490-504 interface — MCP's tool annotations — hints a client shows its person; never a security boundary.
-McpToolScope ai:505-514 type — The OAuth scope an MCP call needs.
-ModelCallOptions ai:515-529 interface — Per-call model options, accepted by the tool loop, a structured call, `ctx.decide`, an agent's `meta.modelCall` and a unit's `ctx.ai.structured`.
-ModelPrivacy ai:530-538 type — How private one model call is.
-OnceOptions ai-2:9-21 interface — How a replay treats one `ctx.once` — see AgentContext.once.
-PickOptions ai-2:22-38 interface
-PickResult ai-2:39-51 interface
-PluginAgent ai-2:52-89 type — A plugin's agent, as `ServerPlugin.agents` takes it.
-PluginStructuredOptions ai-2:90-114 type — `callStructuredTool` minus what the runtime supplies.
-PluginToolLoopOptions ai-2:115-148 type — `runToolLoop` minus what the runtime supplies.
-recordUsage ai-2:149-158 function — Returns the cost it froze onto the row (null when the model has no price).
-SiftOptions ai-2:159-175 interface
-SiftResult ai-2:176-187 interface
-StopReason ai-2:188-195 type
-StreamingToolCall ai-2:196-209 interface
-StructuredCallOptions ai-2:210-230 interface — What `ctx.ai.structured` takes.
-StructuredOutputError ai-2:231-240 class
-Tool ai-2:241-271 interface — A tool the model may call.
-ToolApproval ai-2:272-289 interface — An answered gate, as the loop consumes it — keyed by `toolCallId` in RunToolLoopOptions.approvals, built by the runtime from the resolved rows.
-ToolAuthorization ai-2:290-299 type — `true` / `{ allow: true }` runs the call; `false` / `{ allow: false, reason }` refuses it.
-ToolCallInfo ai-2:300-312 interface — What a handler is told about the call it is answering.
-ToolCallToAuthorize ai-2:313-327 interface — What RunToolLoopOptions.authorizeTool is asked about.
-toolCtx ai-2:328-337 function — Adapt the runtime's tool context.
-ToolCtx ai-2:338-364 interface — What `ServerPlugin.tools(ctx)` is handed, spelled as the plugin surface rather than as the runtime's internal shape.
-toolInputSchema ai-2:365-374 function — JSON Schema (draft-07, `$schema` stripped) for a tool input.
-ToolLoopCheckpoint ai-2:375-389 interface — Everything a later attempt needs to carry on where this one stopped.
-ToolLoopExhaustion ai-2:390-399 type — Why a loop under a AgentPolicy ran out of road.
-ToolLoopResult ai-2:400-416 interface
-ToolLoopStep ai-2:417-429 interface
-ToolMcpOptions ai-2:430-444 interface — A tool's MCP presentation; see Tool.mcp.
-ToolRequester ai-2:445-461 interface — Who is behind a tool call, as the caller already knows it.
-ToolSurface ai-2:462-469 type
-unitAi ai-2:470-479 function — `ctx.ai` for a context bound to one organisation (a route's, an event handler's).
-UnitAi ai-2:480-491 interface — `ctx.ai` on a route, an event handler and (with a `tenantId`) a job.
-UnitAiDeps ai-2:492-509 interface — What a context's `ai` is built from.
-UsageInput ai-2:510-527 interface
+AgentContext ai:15-66 interface — What `run()` receives.
+agentCtx ai:67-76 function — Adapt the runtime's `AgentContext`.
+AgentCtx ai:77-115 interface — What a plugin's `run(ctx)` is handed.
+AgentDecide ai:116-129 interface — `ctx.decide` — callable, with the two shapes as properties.
+AgentEvent ai:130-142 interface — Emitted by the run into `agent_run_events` (and nudged to viewers).
+AgentInterruptAnswer ai:143-157 interface — The answer.
+AgentInterruptAsk ai:158-171 interface — What an agent asks a person through AgentContext.interrupt.
+AgentSummary ai:172-185 interface — One registered agent, as a catalogue lists it.
+AgentToolContext ai:186-214 type — What a unit's `tools(ctx)` builder is handed.
+AiError ai:215-224 class
+AiErrorCode ai:225-232 type
+AiNotConfiguredError ai:233-244 class — 503 `ai_not_configured`.
+anyTermTsquery ai:245-254 function — The lexical half's query.
+BindableAgent ai:255-262 type
+candidatePoolSize ai:263-272 function — "Retrieve wide, fuse narrow".
+ChatMessage ai:273-283 interface
+chatModelAvailable ai:284-293 function — Would a chat model resolve for this prompt key and tenant? Answers the same question `resolveChat` will, without building a client, so a plugin's route or UI can say "no model" up front instead of failing inside a run.
+ChatModelContext ai:294-305 type — What `chatModelAvailable` reads of its context.
+Decision ai:306-322 interface — What `ctx.decide(...)` resolves to.
+DefinedTool ai:323-338 type — A tool as defineTool takes it.
+defineTool ai:339-348 function — Declare a tool.
+describeAiError ai:349-358 function — The actionable sentence for a person, derived from the code — never the vendor body.
+EgressGuard ai:359-371 interface — A source rule on an egress tool that requests a URL.
+fuseByRank ai:372-381 function — Reciprocal Rank Fusion of two ordered candidate lists (best first).
+FusedItem ai:382-395 interface
+ImageBlock ai:396-405 type — An image a person's turn carries, for a model that reads images.
+ImageMediaType ai:406-415 type — The image types every adapter accepts (`IMAGE_MEDIA_TYPES`); anything else is refused.
+InterruptRequest ai:416-429 interface — One question the loop needs answered before it can go on.
+isRetryableAiError ai:430-439 function — A provider failure that a later attempt may not meet.
+jobAi ai:440-449 function — `ctx.ai` for a job.
+JobAi ai:450-461 interface — `ctx.ai` in a job.
+listAgents ai:462-471 function — Every agent of the app — the kit's and every installed unit's — as `{ key, title, description }`, the same catalogue `GET /api/agents` serves, read from the context's units.
+listBindableAgents ai:472-481 function — The agents that opt in (`bindable`) to being started by `event` — what an editor's agent picker lists — read from the context's units.
+MapOptions ai:482-492 interface
+McpToolAnnotations ai:493-507 interface — MCP's tool annotations — hints a client shows its person; never a security boundary.
+McpToolScope ai:508-517 type — The OAuth scope an MCP call needs.
+ModelCallOptions ai:518-531 interface — Per-call model options, accepted by the tool loop, a structured call, `ctx.decide`, an agent's `meta.modelCall` and a unit's `ctx.ai.structured`.
+ModelPrivacy ai-2:9-18 type — How private one model call is.
+OnceOptions ai-2:19-31 interface — How a replay treats one `ctx.once` — see AgentContext.once.
+PickOptions ai-2:32-48 interface
+PickResult ai-2:49-61 interface
+PluginAgent ai-2:62-99 type — A plugin's agent, as `ServerPlugin.agents` takes it.
+PluginStructuredOptions ai-2:100-124 type — `callStructuredTool` minus what the runtime supplies.
+PluginToolLoopOptions ai-2:125-158 type — `runToolLoop` minus what the runtime supplies.
+recordUsage ai-2:159-168 function — Returns the cost it froze onto the row (null when the model has no price).
+SiftOptions ai-2:169-185 interface
+SiftResult ai-2:186-197 interface
+StopReason ai-2:198-205 type
+StreamingToolCall ai-2:206-219 interface
+StructuredCallOptions ai-2:220-240 interface — What `ctx.ai.structured` takes.
+StructuredOutputError ai-2:241-250 class
+Tool ai-2:251-281 interface — A tool the model may call.
+ToolApproval ai-2:282-299 interface — An answered gate, as the loop consumes it — keyed by `toolCallId` in RunToolLoopOptions.approvals, built by the runtime from the resolved rows.
+ToolAuthorization ai-2:300-309 type — `true` / `{ allow: true }` runs the call; `false` / `{ allow: false, reason }` refuses it.
+ToolCallInfo ai-2:310-322 interface — What a handler is told about the call it is answering.
+ToolCallToAuthorize ai-2:323-337 interface — What RunToolLoopOptions.authorizeTool is asked about.
+toolCtx ai-2:338-347 function — Adapt the runtime's tool context.
+ToolCtx ai-2:348-375 interface — What `ServerPlugin.tools(ctx)` is handed, spelled as the plugin surface rather than as the runtime's internal shape.
+toolInputSchema ai-2:376-385 function — JSON Schema (draft-07, `$schema` stripped) for a tool input.
+ToolLoopCheckpoint ai-2:386-400 interface — Everything a later attempt needs to carry on where this one stopped.
+ToolLoopExhaustion ai-2:401-410 type — Why a loop under a AgentPolicy ran out of road.
+ToolLoopResult ai-2:411-427 interface
+ToolLoopStep ai-2:428-440 interface
+ToolMcpOptions ai-2:441-455 interface — A tool's MCP presentation; see Tool.mcp.
+ToolRequester ai-2:456-472 interface — Who is behind a tool call, as the caller already knows it.
+ToolSurface ai-2:473-480 type
+unitAi ai-2:481-490 function — `ctx.ai` for a context bound to one organisation (a route's, an event handler's).
+UnitAi ai-2:491-502 interface — `ctx.ai` on a route, an event handler and (with a `tenantId`) a job.
+UnitAiDeps ai-2:503-520 interface — What a context's `ai` is built from.
+UsageInput ai-2:521-538 interface
 PluginPages assembly:11-27 interface — What a plugin's UI assembly attaches to its engine's UI half.
 PluginRoutes assembly:28-42 interface — What a plugin's server assembly attaches to its engine.
 withPages assembly:43-52 function — The UI half of a plugin as installed.
@@ -159,22 +159,22 @@ PluginEmailMessage email:177-186 type — The message a plugin's handler receive
 QueuedEmail email:187-204 interface — A transactional email a unit queues.
 queueEmail email:205-214 function — Queue a transactional email from any context (a route's, a job's, a cron task's, an inbound email's).
 writeEmail email:215-223 function — The first half of `queueEmail`, for an email that must commit with the change that caused it.
-AgentEventBinding emit:13-25 interface — An OPT-IN.
-AgentEventTrigger emit:26-40 interface — An AUTOMATIC agent start.
-DeliveredEvent emit:41-56 interface — One recorded event, as a subscriber receives it.
-Emit emit:57-66 type — A unit emits its own events only.
-EmitInput emit:67-80 interface — The background `emit`.
-EmittedEvent emit:81-94 interface — What `ctx.emit` answers.
-EventContext emit:95-132 interface — What an event handler is given.
-eventCtx emit:133-142 function — Adapt the host's `EventContext`.
-EventCtx emit:143-166 interface — What an event handler works with, BOUND to the delivered event's tenant.
-eventEmitter emit:167-176 function — The background `emit` — the tenant named per call.
-EventHandler emit:177-190 interface — One subscription.
-EventName emit:191-200 type — Every event name a unit may subscribe to.
-EventPayload emit:201-210 type — The parsed payload of event `E`, as its declaration's schema outputs it.
-TenantEmit emit:211-218 type
-TenantEmitInput emit:219-230 type — The same input where the context is already bound to one tenant (a request, a run, a handler).
-tenantEmitter emit:231-239 function — The same, bound to one tenant — a request's, a run's, a delivered event's.
+AgentEventBinding emit:13-26 interface — An OPT-IN.
+AgentEventTrigger emit:27-42 interface — An AUTOMATIC agent start.
+DeliveredEvent emit:43-58 interface — One recorded event, as a subscriber receives it.
+Emit emit:59-68 type — A unit emits its own events only.
+EmitInput emit:69-82 interface — The background `emit`.
+EmittedEvent emit:83-96 interface — What `ctx.emit` answers.
+EventContext emit:97-134 interface — What an event handler is given.
+eventCtx emit:135-144 function — Adapt the host's `EventContext`.
+EventCtx emit:145-169 interface — What an event handler works with, BOUND to the delivered event's tenant.
+eventEmitter emit:170-179 function — The background `emit` — the tenant named per call.
+EventHandler emit:180-193 interface — One subscription.
+EventName emit:194-203 type — Every event name a unit may subscribe to.
+EventPayload emit:204-213 type — The parsed payload of event `E`, as its declaration's schema outputs it.
+TenantEmit emit:214-221 type
+TenantEmitInput emit:222-233 type — The same input where the context is already bound to one tenant (a request, a run, a handler).
+tenantEmitter emit:234-242 function — The same, bound to one tenant — a request's, a run's, a delivered event's.
 ApiError errors:11-21 class
 BadRequestError errors:22-31 class
 ConflictError errors:32-41 class
@@ -237,40 +237,43 @@ SsoRequirement identity:169-183 interface — What a plugin's `ssoPolicy` answer
 apiKeyAuth integrations:17-26 function — `apiKeyAuth({ fields, place })`.
 ApiKeyAuth integrations:27-42 interface — An API-key credential.
 ApiKeyPlacement integrations:43-52 type — Where an API key goes on a request.
-defineIntegration integrations:53-62 function — Declare an integration.
-IntegrationAuth integrations:63-70 type
-IntegrationClient integrations:71-86 interface — What an integration's code is handed to call the vendor, implemented by the client (`client.ts`).
-IntegrationConsent integrations:87-100 interface — What a provider's `completeConsent` hands back once it has proved the admin's consent.
-IntegrationDefinition integrations:101-126 interface — The integration, as a unit declares it.
-IntegrationDefinitionError integrations:127-138 class — A declaration refused.
-IntegrationError integrations:139-148 class
-IntegrationErrorCode integrations:149-158 type — What the client throws.
-IntegrationHealth integrations:159-168 type — What a provider's `health` answers.
-IntegrationIdentity integrations:169-181 interface — What a vendor tells the kit about the account a connection was made for.
-IntegrationSdkHooks integrations:182-194 interface — What `client.sdk(factory)` hands a vendor SDK's constructor.
-noAuth integrations:195-204 const — A connection with no credential (a public API, a webhook-only integration).
-NoAuth integrations:205-214 interface
-NotConnectedError integrations:215-226 class — No connection may act for this call (see `acting.ts`).
-oauth2Auth integrations:227-236 function — `oauth2Auth({ authorizeUrl, tokenUrl, scopes, pkce: true, flows })`.
-OAuth2Auth integrations:237-255 interface — An OAuth 2 credential.
+BackgroundIntegrations integrations:53-65 interface — What a job or a cron task offers.
+ContextIntegrations integrations:66-78 interface — What a context with a tenant offers.
+defineIntegration integrations:79-88 function — Declare an integration.
+IntegrationAuth integrations:89-96 type
+IntegrationClient integrations:97-112 interface — What an integration's code is handed to call the vendor, implemented by the client (`client.ts`).
+IntegrationConsent integrations:113-126 interface — What a provider's `completeConsent` hands back once it has proved the admin's consent.
+IntegrationDefinition integrations:127-152 interface — The integration, as a unit declares it.
+IntegrationDefinitionError integrations:153-164 class — A declaration refused.
+IntegrationError integrations:165-174 class
+IntegrationErrorCode integrations:175-184 type — What the client throws.
+IntegrationHealth integrations:185-194 type — What a provider's `health` answers.
+IntegrationIdentity integrations:195-207 interface — What a vendor tells the kit about the account a connection was made for.
+IntegrationSdkHooks integrations:208-220 interface — What `client.sdk(factory)` hands a vendor SDK's constructor.
+IntegrationTarget integrations:221-231 interface
+noAuth integrations:232-241 const — A connection with no credential (a public API, a webhook-only integration).
+NoAuth integrations:242-251 interface
+NotConnectedError integrations:252-263 class — No connection may act for this call (see `acting.ts`).
+oauth2Auth integrations:264-273 function — `oauth2Auth({ authorizeUrl, tokenUrl, scopes, pkce: true, flows })`.
+OAuth2Auth integrations:274-292 interface — An OAuth 2 credential.
 backgroundMethods jobs:13-22 function — Shared by `JobCtx`, `CronCtx`, `EmailCtx` and the public-mount context (`./public`).
-BackgroundMethods jobs:23-41 interface — What every background context can do, tenant supplied per call.
-cronCtx jobs:42-51 function — Adapt the core `TaskContext`.
-CronCtx jobs:52-68 interface — One cron run.
-jobCtx jobs:69-78 function — Adapt the core `JobContext`.
-JobCtx jobs:79-95 interface — One queue message.
-JobEnvelope jobs:96-103 type
-JobHandler jobs:104-111 type
-JobInput jobs:112-119 type
-JobOf jobs:120-127 type
-JobType jobs:128-135 type
-perTenantTask jobs:136-145 function — A unit's cron task, run by the kit once per organisation — and never for one where the unit is turned off.
-PerTenantTaskOptions jobs:146-157 interface — `perTenantTask`'s options.
-ScheduledTask jobs:158-167 type — A cron task.
-StartAgentRun jobs:168-175 type
-StartAgentRunInput jobs:176-191 interface
-StartedAgentRun jobs:192-203 interface
-TenantCronCtx jobs:204-216 interface — One organisation's turn of a `perTenantTask`.
+BackgroundMethods jobs:23-42 interface — What every background context can do, tenant supplied per call.
+cronCtx jobs:43-52 function — Adapt the core `TaskContext`.
+CronCtx jobs:53-69 interface — One cron run.
+jobCtx jobs:70-79 function — Adapt the core `JobContext`.
+JobCtx jobs:80-96 interface — One queue message.
+JobEnvelope jobs:97-104 type
+JobHandler jobs:105-112 type
+JobInput jobs:113-120 type
+JobOf jobs:121-128 type
+JobType jobs:129-136 type
+perTenantTask jobs:137-146 function — A unit's cron task, run by the kit once per organisation — and never for one where the unit is turned off.
+PerTenantTaskOptions jobs:147-158 interface — `perTenantTask`'s options.
+ScheduledTask jobs:159-168 type — A cron task.
+StartAgentRun jobs:169-176 type
+StartAgentRunInput jobs:177-192 interface
+StartedAgentRun jobs:193-204 interface
+TenantCronCtx jobs:205-217 interface — One organisation's turn of a `perTenantTask`.
 DEFAULT_RESOLVE_MIN_SCORE knowledge:17-26 const — `pg_trgm`'s own default `similarity_threshold`.
 defaultEntityResolver knowledge:27-36 function — The resolver a registration with a table gets when it brings none.
 deleteIngestedDocument knowledge:37-46 function — The item is gone upstream.

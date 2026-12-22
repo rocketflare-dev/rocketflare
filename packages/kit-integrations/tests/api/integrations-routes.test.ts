@@ -2,7 +2,7 @@
  * `/api/integrations` over the real app, through every middleware: a second organisation's 404s, a
  * member's reach (their own connection, never another's, never an installation), the flag off at
  * the mount, write-only credentials, disconnect (the row stays) against remove (the row goes), and
- * the API-key connect with the OAuth kinds answering a clear not-yet.
+ * the API-key connect (the OAuth round trip is `integrations-oauth-http.test.ts`).
  */
 import {
   integrationConnections,
@@ -206,10 +206,10 @@ describe('connections', () => {
     expect(await wrong.json()).toMatchObject({ code: 'invalid_method' })
   })
 
-  it('answers OAuth with a clear not-yet (501), after the same checks', async () => {
+  it('answers an OAuth start for an app nobody set up with 409 integration_unavailable, after the same checks', async () => {
     const res = await call(a.admin, 'POST', '/xero/connections', { method: 'oauth2', owner: 'org' })
-    expect(res.status).toBe(501)
-    expect(await res.json()).toMatchObject({ code: 'oauth_not_available' })
+    expect(res.status).toBe(409)
+    expect(await res.json()).toMatchObject({ code: 'integration_unavailable' })
     // A member may not make an organisation connection: the ability answers first.
     const member = await call(a.member, 'POST', '/xero/connections', {
       method: 'oauth2',

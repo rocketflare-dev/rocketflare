@@ -67,6 +67,11 @@ export interface AgentToolContext {
    */
   requester?: ToolRequester
   /**
+   * The person an event-started run acts AS on integrations (the run's `actAsUserId`), with the
+   * key their consent is recorded under (the agent's key). Not a requester: it grants no access.
+   */
+  actAs?: { readonly userId: string; readonly triggerKey: string }
+  /**
    * For work nobody requested (a system run): the units turned off for the tenant, whose tools and
    * knowledge sources stay out. A requester's own `domains`, or without one a scope carrying
    * `domains`, already decide, so this is read only when neither does.

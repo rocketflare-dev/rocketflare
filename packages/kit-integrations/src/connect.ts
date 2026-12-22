@@ -77,6 +77,8 @@ const connectStateSchema = z.object({
   redirectUri: z.string().url(),
   label: z.string().max(200).optional(),
   reconnectId: z.string().uuid().optional(),
+  /** A same-origin path to come back to after the callback. */
+  returnTo: z.string().max(500).optional(),
   /** The PKCE verifier, sealed. Absent for admin consent. */
   vs: z.string().optional(),
 })
@@ -90,6 +92,23 @@ function envOf(scope: ConnectScope): ClientEnv {
 
 const connectAad = (installationId: string, userId: string) =>
   `integrations:connect:${installationId}:${userId}`
+
+/**
+ * What a callback may know before it has proved anything else: the signed state's integration and
+ * return path, or null for a state that is forged, expired or of another purpose. Reads, writes
+ * nothing; `completeConnectAs` verifies it again and asks the abilities.
+ */
+export async function peekConnectState(
+  cfg: IntegrationsScope['cfg'],
+  token: string
+): Promise<{ integrationId: string; returnTo?: string } | null> {
+  const parsed = connectStateSchema.safeParse(await verifyState(cfg, CONNECT_STATE_PURPOSE, token))
+  if (!parsed.success) return null
+  return {
+    integrationId: parsed.data.integrationId,
+    ...(parsed.data.returnTo ? { returnTo: parsed.data.returnTo } : {}),
+  }
+}
 
 /** Existing connection to reconnect, loaded under the caller's ability to change it. */
 async function reconnectTarget(
@@ -127,6 +146,7 @@ export async function startConnectAs(
     redirectUri: string
     label?: string
     reconnectId?: string
+    returnTo?: string
   }
 ): Promise<{ url: string }> {
   const { auth } = scope
@@ -164,6 +184,7 @@ export async function startConnectAs(
       redirectUri: input.redirectUri,
       ...(input.label ? { label: input.label } : {}),
       ...(input.reconnectId ? { reconnectId: input.reconnectId } : {}),
+      ...(input.returnTo ? { returnTo: input.returnTo } : {}),
       ...(pkce
         ? {
             vs: await sealSecret(scope.cfg, pkce.verifier, {

@@ -148,6 +148,7 @@ function wrap(
         tenantId: ctx.scope.tenantId,
         integrationId: definition.id,
         requesterUserId,
+        ...(ctx.actAs && { actAs: ctx.actAs }),
         actor: ctx.actor,
         runId: outer?.runId ?? null,
       })

@@ -8,7 +8,7 @@
  * - `GET  /`                          — the overview: one card per integration the reader may read.
  * - `PUT  /:integrationId/installation` — turn on or off, policy, settings, the organisation's own app.
  * - `GET  /connections`                — the connections the reader may see, a page at a time.
- * - `POST /:integrationId/connections` — connect (an API key at once; OAuth is not available yet).
+ * - `POST /:integrationId/connections` — connect (an API key at once; OAuth answers the vendor's URL).
  * - `POST /connections/:id/disconnect` — delete the credential, keep the row and its data.
  * - `DELETE /connections/:id`          — remove the row and what hangs off it.
  * - `POST /connections/:id/test`       — run the health probe now.

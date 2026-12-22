@@ -1,7 +1,7 @@
 /**
  * The management services the routes call: connecting an API key (with the vendor's first check
  * when a probe is supplied) and testing a connection. An integration of its own declares `health`;
- * the probe is injected, as the client's will be.
+ * a test may inject the probe, and with none the real one runs `health` through the client.
  */
 import { integrationConnections } from '@kit-app/db/schema'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
@@ -97,13 +97,14 @@ describe('R2 the first check and Test make a connection manageable', () => {
     expect(up).toMatchObject({ state: 'healthy', problem: null })
   })
 
-  it('R2 an integration with a health check and no probe supplied answers a clear not-yet (501)', async () => {
+  it('R2 with no probe supplied Test runs the integration’s own health through the client', async () => {
     const [row] = await db
       .select()
       .from(integrationConnections)
       .where(eq(integrationConnections.integrationId, 'probed'))
-    await expect(testConnectionAs(admin(), row?.id ?? '')).rejects.toMatchObject({
-      statusCode: 501,
+    await expect(testConnectionAs(admin(), row?.id ?? '')).resolves.toMatchObject({
+      state: 'healthy',
+      problem: null,
     })
   })
 

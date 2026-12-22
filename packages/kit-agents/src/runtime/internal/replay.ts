@@ -425,6 +425,7 @@ async function replayInside(
     scope: requester.scope,
     can: requester.can,
     ...(requester.requester && { requester: requester.requester }),
+    ...(run.actAsUserId && { actAs: { userId: run.actAsUserId, triggerKey: run.agentKey } }),
     requesterUrls: requesterUrlsForRun(run, run.input),
   })
   const tools: Tool[] = live
@@ -494,6 +495,7 @@ async function replayInside(
     runId,
     userId: run.requestedByUserId,
     subject: subjectOf(run),
+    actAs: run.actAsUserId ? { userId: run.actAsUserId, triggerKey: run.agentKey } : null,
     input: parsedInput.data,
     emit: async event => {
       events.push(event)
@@ -926,6 +928,7 @@ export function recordingRunRow(
     instanceId: null,
     subjectType: null,
     subjectId: null,
+    actAsUserId: null,
     attempt: 1,
     startedAt: now,
     finishedAt: now,

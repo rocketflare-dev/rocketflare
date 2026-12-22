@@ -791,6 +791,11 @@ export const LAYOUT = Object.freeze({
       'connections.ts': 'new in 1.x: connections, with their ability checks',
       'management.ts':
         'new in 1.x: starting an API-key connection and testing one, for the management routes',
+      'callback.ts':
+        'new in 1.x: the OAuth callback as a service, every outcome a redirect to Settings with a stable code',
+      'probe.ts': 'new in 1.x: an integration’s declared health check, run through the client',
+      'client/context.ts':
+        'new in 1.x: `ctx.integrations`, the client a context hands a tool, job, event or run, as its own actor',
       'credentials.ts': 'new in 1.x: the vault over the keyring, bound to the row',
       'claims.ts': 'new in 1.x: single-flight refresh claims',
       'rotation.ts': 'new in 1.x: re-sealing under the current key',
@@ -1081,6 +1086,8 @@ export const LAYOUT = Object.freeze({
         '`ctx.units` as a unit reads it, public: `extensions(ctx, key)` and `extensionSources(ctx, key)`, the forms of the app-written `@/plugins/api/peers` members a sealed plugin cannot import',
       'ui-runs.ts':
         "one agent run shown live on a unit's page, public: `useAgentRun`, `useLiveRun`, `RunTimeline` and `RunStatusBadge`, apart from `ui-kit` because the timeline carries the markdown renderer",
+      'context-integrations.ts':
+        'how the contexts get `ctx.integrations`: the kit’s client code loads on first use, as the context’s own actor',
       'integrations.ts':
         "what a unit declares to connect the app to an outside service, public: `defineIntegration` and the auth declarations a plugin's or domain's `integrations` slot takes",
     },

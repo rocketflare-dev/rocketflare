@@ -25,6 +25,23 @@
  */
 
 /**
+ * `ctx.integrations`: the client a tool, a job, an event handler or an agent run reaches an
+ * integration through, so a plugin or a domain never builds one. `client({ integration })` answers
+ * the {@link IntegrationClient} (or throws `NotConnectedError` whose `hint` is worded for a person);
+ * `resolveConnection({ integration })` answers `{ ok: false, error: 'not_connected', hint }` instead
+ * of throwing. **Whose credential acts is never an argument**: the actor, the requester, the run and
+ * an `actAs` person come from the context, by the rules in `docs/CONCEPTS.md` (a requester's own
+ * connection, else the organisation's where the integration allows it; an event, a schedule or a
+ * system run, the organisation's only; `actAs` only under that person's recorded consent). Every
+ * call's span and the tool's audit row say whom it ran as. A tool, an event handler and an agent run
+ * have their organisation; a job or a cron task names it per call (`tenantId`).
+ */
+export type {
+  BackgroundIntegrations,
+  ContextIntegrations,
+  IntegrationTarget,
+} from '@rocketflare/kit-integrations/client/context'
+/**
  * What the client throws, with no secret in any message: `host_not_allowed` (a URL off `hosts`),
  * `needs_reconnect`, `rate_limited` (carrying `extra.retryAfterSeconds`), `timeout`,
  * `response_too_large`. A tool handler may let them propagate; the run records the failure.

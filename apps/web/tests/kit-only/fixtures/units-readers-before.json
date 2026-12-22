@@ -164,6 +164,8 @@
     "GET /api/hooks/example-feature/sso/start",
     "GET /api/hooks/example-feature/sso/callback",
     "GET /api/hooks/example-feature/ping",
+    "ALL /api/integrations/callback",
+    "GET /api/integrations/callback",
     "ALL /api/me/*",
     "GET /api/me",
     "PATCH /api/me",

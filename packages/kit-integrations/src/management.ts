@@ -8,11 +8,10 @@
  * **No secret ever leaves.** An API key arrives in the request and is sealed on the way in
  * (`putCredential`); the answer is the connection's wire shape, which has no credential.
  *
- * The probe is a seam, not a dependency: the HTTP client that builds an `IntegrationClient` and
- * runs `health` belongs to the client of this package, so a caller hands in `probe` when it has
- * one. With none, an integration that declares `health` cannot be tested (501) and an API key
- * connects without the first check; one that declares none answers with the stored state.
- * OAuth connect flows are not here either: they answer 501 `oauth_not_available` until they are.
+ * The probe is the integration's own `health(client)`, run through the client (`probe.ts`) as the
+ * person who pressed the button. A scope may hand in `probe` to replace it (a test). OAuth:
+ * `startConnectionAs` answers the vendor's URL for a sign-in or an admin consent (`connect.ts`; the
+ * vendor returns to `callback.ts`), and connects client credentials at once.
  */
 import type {
   IntegrationProblem,
@@ -20,30 +19,50 @@ import type {
   StartIntegrationConnectionRequest,
   StartIntegrationConnectionResponse,
 } from '@rocketflare/kit-contracts/integrations'
+import { isSameOriginPath } from '@rocketflare/kit-contracts/plugins/api'
 import { ApiError, BadRequestError, NotFoundError } from '@rocketflare/kit-core/http/errors'
 import { assertCanOn } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import { tenantInstance } from '@rocketflare/kit-core/permissions/internal/subjects'
 import { and, eq } from 'drizzle-orm'
+import { callbackUrl } from './callback'
+import { type ConnectScope, connectClientCredentialsAs, startConnectAs } from './connect'
 import {
   admitIntegrations,
   type ConnectionRow,
   createConnectionAs,
-  type IntegrationsScope,
   loadConnectionFor,
   tenantOf,
   toConnection,
 } from './connections'
 import { putCredential } from './credentials'
 import type { IntegrationHealth } from './define'
+import { actingOfAuth, probeConnection } from './probe'
 import { registeredIntegration } from './registry'
 import { integrationConnections } from './schema'
 
 /** Runs the integration's `health` for one connection; supplied by whoever owns the client. */
 export type ConnectionProbe = (row: ConnectionRow) => Promise<IntegrationHealth>
 
-/** What these entry points read: a connection scope, and the probe when there is one. */
-export interface ManagementScope extends IntegrationsScope {
+/**
+ * What these entry points read: a connection scope, the client's seams (`client`: a test's `fetch`
+ * and clock), and a `probe` to replace the real one (`probe.ts`, which runs the integration's own
+ * `health` through the client). A caller that gives none gets the real probe.
+ */
+export interface ManagementScope extends ConnectScope {
   readonly probe?: ConnectionProbe
+}
+
+/** The probe a scope runs: its own, else the integration's `health` through the real client. */
+function probeOf(scope: ManagementScope): ConnectionProbe {
+  return (
+    scope.probe ??
+    (row =>
+      probeConnection(
+        { ...scope.client, db: scope.db, cfg: scope.cfg, units: scope.units },
+        row,
+        actingOfAuth(scope.auth)
+      ))
+  )
 }
 
 /** A probe that threw: worded for a person, never the vendor's text. */
@@ -80,7 +99,8 @@ export async function startConnectionAs(
   integrationId: string,
   request: StartIntegrationConnectionRequest
 ): Promise<StartIntegrationConnectionResponse> {
-  const { db, cfg, units, auth, probe } = scope
+  const { db, cfg, units, auth } = scope
+  const probe = probeOf(scope)
   admitIntegrations(auth)
   const tenantId = tenantOf(auth)
   const registered = registeredIntegration(units, integrationId)
@@ -106,7 +126,38 @@ export async function startConnectionAs(
     )
   }
   if (request.method === 'oauth2') {
-    throw new ApiError(501, 'Connecting with a sign-in is not available yet', 'oauth_not_available')
+    const oauth = definition.auth.find(a => a.kind === 'oauth2')
+    const flows = oauth?.kind === 'oauth2' ? oauth.flows : []
+    const flow =
+      request.flow ??
+      (flows.includes('auth_code')
+        ? 'auth_code'
+        : flows.includes('admin_consent')
+          ? 'admin_consent'
+          : 'client_credentials')
+    if (flow === 'client_credentials') {
+      // The app's own identity: nobody to send anywhere, so it connects at once.
+      return {
+        kind: 'connected',
+        connection: await connectClientCredentialsAs(scope, {
+          integrationId,
+          ...(request.label ? { label: request.label } : {}),
+          ...(request.connectionId ? { reconnectId: request.connectionId } : {}),
+        }),
+      }
+    }
+    const { url } = await startConnectAs(scope, {
+      integrationId,
+      owner: request.owner,
+      flow,
+      redirectUri: callbackUrl(cfg),
+      ...(request.label ? { label: request.label } : {}),
+      ...(request.connectionId ? { reconnectId: request.connectionId } : {}),
+      ...(request.returnTo && isSameOriginPath(request.returnTo)
+        ? { returnTo: request.returnTo }
+        : {}),
+    })
+    return { kind: 'redirect', url }
   }
 
   const label = request.label ?? definition.title
@@ -162,7 +213,7 @@ export async function startConnectionAs(
       )
       .returning()
     const after = updated ?? row
-    if (probe && definition.health) {
+    if (definition.health) {
       const verdict = await runProbe(probe, after)
       if (!verdict.ok) {
         await db
@@ -187,7 +238,7 @@ export async function startConnectionAs(
     credentialExpiresAt: request.expiresAt ?? null,
     credentials,
   })
-  if (probe && definition.health) {
+  if (definition.health) {
     const [row] = await db
       .select()
       .from(integrationConnections)
@@ -223,7 +274,8 @@ export async function testConnectionAs(
   scope: ManagementScope,
   id: string
 ): Promise<IntegrationTestResponse> {
-  const { db, units, auth, probe } = scope
+  const { db, units, auth } = scope
+  const probe = probeOf(scope)
   admitIntegrations(auth)
   const row = await loadConnectionFor(scope, id, 'update')
   const tenantId = tenantOf(auth)
@@ -233,9 +285,6 @@ export async function testConnectionAs(
   }
   const definition = registeredIntegration(units, row.integrationId)?.definition
   if (!definition?.health) return { state: row.state, checkedAt, problem: row.lastProblem }
-  if (!probe) {
-    throw new ApiError(501, 'Testing this connection is not available yet', 'test_not_available')
-  }
   const verdict = await runProbe(probe, row)
   const next = verdict.ok
     ? ({ state: 'healthy', lastProblem: null } as const)

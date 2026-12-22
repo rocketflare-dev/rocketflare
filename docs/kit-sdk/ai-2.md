@@ -6,6 +6,16 @@ Agent tools and agents, as a plugin writes them.
 
 The contents are in [`@rocketflare/kit-sdk/ai`](ai.md).
 
+## ModelPrivacy
+
+type. Declared in `packages/kit-contracts/src/ai/config.ts`.
+
+How private one model call is.
+
+```ts
+type ModelPrivacy = 'standard' | 'strict'
+```
+
 ## OnceOptions
 
 interface. Declared in `packages/kit-agents/src/definition.ts`.
@@ -361,6 +371,7 @@ interface ToolCtx
 - `isUnitAdmin: boolean` — Admin-level inside this unit (a global admin always is); `false` with no requester.
 - `units: PluginContext['units']` — The app's units, as the run was handed them.
 - `actor: Actor` — Who the tools act for.
+- `integrations: ContextIntegrations` — The integrations the requester's call may use (`./integrations`).
 
 ## toolInputSchema
 

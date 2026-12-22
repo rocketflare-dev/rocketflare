@@ -10,7 +10,7 @@ Integrations (`kit:integrations`).
 
 **Classes:** [`IntegrationDefinitionError`](#integrationdefinitionerror) · [`IntegrationError`](#integrationerror) · [`NotConnectedError`](#notconnectederror)
 
-**Interfaces:** [`ApiKeyAuth`](#apikeyauth-1) · [`IntegrationClient`](#integrationclient) · [`IntegrationConsent`](#integrationconsent) · [`IntegrationDefinition`](#integrationdefinition) · [`IntegrationIdentity`](#integrationidentity) · [`IntegrationSdkHooks`](#integrationsdkhooks) · [`NoAuth`](#noauth-1) · [`OAuth2Auth`](#oauth2auth-1)
+**Interfaces:** [`ApiKeyAuth`](#apikeyauth-1) · [`BackgroundIntegrations`](#backgroundintegrations) · [`ContextIntegrations`](#contextintegrations) · [`IntegrationClient`](#integrationclient) · [`IntegrationConsent`](#integrationconsent) · [`IntegrationDefinition`](#integrationdefinition) · [`IntegrationIdentity`](#integrationidentity) · [`IntegrationSdkHooks`](#integrationsdkhooks) · [`IntegrationTarget`](#integrationtarget) · [`NoAuth`](#noauth-1) · [`OAuth2Auth`](#oauth2auth-1)
 
 **Types:** [`ApiKeyPlacement`](#apikeyplacement) · [`IntegrationAuth`](#integrationauth) · [`IntegrationErrorCode`](#integrationerrorcode) · [`IntegrationHealth`](#integrationhealth)
 
@@ -49,6 +49,32 @@ Where an API key goes on a request.
 ```ts
 type ApiKeyPlacement = 'bearer' | 'header' | 'query'
 ```
+
+## BackgroundIntegrations
+
+interface. Declared in `packages/kit-integrations/src/client/context.ts`.
+
+What a job or a cron task offers.
+
+```ts
+interface BackgroundIntegrations
+```
+
+- `client(target: IntegrationTarget & { tenantId: string }): Promise<IntegrationClient>`
+- `resolveConnection(target: IntegrationTarget & { tenantId: string }): Promise<Resolution>`
+
+## ContextIntegrations
+
+interface. Declared in `packages/kit-integrations/src/client/context.ts`.
+
+What a context with a tenant offers.
+
+```ts
+interface ContextIntegrations
+```
+
+- `client(target: IntegrationTarget): Promise<IntegrationClient>`
+- `resolveConnection(target: IntegrationTarget): Promise<Resolution>`
 
 ## defineIntegration
 
@@ -191,6 +217,17 @@ interface IntegrationSdkHooks
 
 - `readonly fetch: typeof fetch` — `client.fetch`, as a `fetch`.
 - `accessToken(): Promise<string>` — A fresh access token, refreshed under the claim row.
+
+## IntegrationTarget
+
+interface. Declared in `packages/kit-integrations/src/client/context.ts`.
+
+```ts
+interface IntegrationTarget
+```
+
+- `readonly integration: string`
+- `readonly connectionId?: string` — One of several connections of the owner (`many`); absent.
 
 ## noAuth
 

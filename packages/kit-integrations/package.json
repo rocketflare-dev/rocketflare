@@ -6,8 +6,10 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
+    "./callback": "./src/callback.ts",
     "./client/acting": "./src/client/acting.ts",
     "./client/client": "./src/client/client.ts",
+    "./client/context": "./src/client/context.ts",
     "./client/errors": "./src/client/errors.ts",
     "./client/url-guard": "./src/client/url-guard.ts",
     "./config": "./src/config.ts",
@@ -17,6 +19,7 @@
     "./installations": "./src/installations.ts",
     "./internal/database": "./src/internal/database.ts",
     "./management": "./src/management.ts",
+    "./probe": "./src/probe.ts",
     "./registry": "./src/registry.ts",
     "./schema": "./src/schema.ts",
     "./unit": "./src/unit.ts"

@@ -3,6 +3,7 @@ breaking: false
 migrations:
   - "integration_installations, integration_connections, integration_credentials, integration_refresh_claims: an organisation's installation of an integration, the connections under it, their sealed credentials and the single-flight refresh claims (0055_kit-integrations)"
   - "integration_act_as_consents: a person's recorded consent that a trigger may act as them (0056_kit-integrations-act-as)"
+  - "agent_runs.act_as_user_id: the person an event-started run acts as on integrations (0057_agent-runs-act-as)"
 areas: [api, database, config, plugins, roles, security]
 touches_surfaces: []
 requires_surfaces: []
@@ -79,3 +80,7 @@ The kit gains `kit:integrations`: one installation, connection and sealed-creden
 - `pnpm test --kit kit-integrations` passes.
 - `pnpm web roles:table` shows `Integration` and `IntegrationConnection` rows, and `docs/roles-table.md` is unchanged after it.
 - `pnpm gate` passes.
+- Connecting from the screen works end to end. `POST /api/integrations/:id/connections` with `method: 'oauth2'` answers `{ kind: 'redirect', url }` (authorization code with PKCE, or admin consent through the provider's hook) or connects client credentials at once; the 501 `oauth_not_available` is gone. The vendor's redirect lands on the public `GET /api/integrations/callback` (`apps/web/src/api/routes/integrations-callback.ts`, rate-limited, registered before the authed mount): the signed state and the session cookie must name the same person in the same organisation, the ability is asked again, and every outcome is a redirect to `/settings/integrations` carrying `?connected=<id>` or `?integration_error=<code>` from a fixed list, never a message or a secret. Register `<APP_URL>/api/integrations/callback` with each vendor app.
+- `POST /api/integrations/connections/:id/test` (and an API key's first check) now runs the integration's declared `health(client)` through the client (`probeConnection` in `@rocketflare/kit-integrations/probe`), as the person pressing the button; the 501 `test_not_available` is gone. A scheduled probe calls the same function and runs as the integration's unit.
+- `ctx.integrations.client({ integration })` and `ctx.integrations.resolveConnection({ integration })` on `ToolCtx`, `AgentCtx` and `EventCtx` (the organisation is the context's), and on `JobCtx`, `CronCtx`, `EmailCtx` and `PublicCtx` (`tenantId` per call). Whose credential acts is the context's, never an argument; a use inside an audited tool call is noted on that call's `tool.called` row with the same facts as an integration's own tool.
+- `actAs` on `eventTrigger` and `eventBinding`: `actAs: p => p.userId` names the person a started run acts as on integrations. The run stays a system run with no access of its own; `agent_runs.act_as_user_id` carries the person into `AgentCtx` and the tool context (`actAs: { userId, triggerKey: <agent key> }`), and the connection is that person's own only under their recorded consent for this agent or for every trigger, else `not_connected`. The run's activity row records `actAs`. The migration adds one nullable column.

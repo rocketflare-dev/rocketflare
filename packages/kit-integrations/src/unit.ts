@@ -48,7 +48,7 @@ export const kitIntegrationsUnit = {
   id: KIT_UNIT_IDS.integrations,
   kind: 'kit',
   scheduledTasks: { '0 4 * * *': [rotateIntegrationSecrets] },
-  /** The tools every declared integration gives chat, agent runs and MCP (`./tools.ts`). */
+  /** The tools every declared integration gives chat, agent runs and MCP (`./client/tools.ts`). */
   tools: ctx => integrationTools(ctx),
   hooks: {
     async onMembershipEnded(tx, event) {

@@ -33,7 +33,9 @@ import type { StorageService } from '@rocketflare/kit-core/files/internal/storag
 import { enqueueJob, enqueueJobs } from '@rocketflare/kit-core/jobs/internal/producer'
 import { agentRunStarter, type StartAgentRunInput, type StartedAgentRun } from './agent-runs'
 import { type UnitAi, unitAi } from './ai'
+import { boundIntegrations } from './context-integrations'
 import type { DurableObjectNamespaceLike } from './events'
+import type { ContextIntegrations } from './integrations'
 import { stepRealtime } from './realtime-step'
 import { filesStorage } from './storage'
 import type { PluginContext } from './types'
@@ -121,6 +123,12 @@ export interface EventCtx extends PluginContext {
    * delivery's actor: budgeted, ledgered, traced under the delivery (`UnitAi.structured`).
    */
   readonly ai: UnitAi
+  /**
+   * The integrations this organisation has connected, as the delivery's own actor: an event has no
+   * requester, so only the organisation's connection acts, and never a person's token
+   * (`ctx.integrations.client({ integration })`; `./integrations`).
+   */
+  readonly integrations: ContextIntegrations
 }
 
 /** Adapt the host's `EventContext`. The only place a plugin's event half names a core internal. */
@@ -154,6 +162,17 @@ export function eventCtx(ctx: EventContext): EventCtx {
     durableObject: (namespace, key) =>
       namespace.get(namespace.idFromName(key ? `${tenantId}:${key}` : tenantId)),
     startAgentRun: input => start({ ...input, tenantId }),
+    integrations: boundIntegrations(
+      {
+        db: ctx.db,
+        config: ctx.config,
+        units: ctx.units,
+        ...(ctx.tracer && { tracer: ctx.tracer }),
+        who: () => ({ actor: ctx.actor }),
+        features: id => tenantFeatures(ctx.db, ctx.config, ctx, id),
+      },
+      tenantId
+    ),
     ai: unitAi(
       {
         db: ctx.db,

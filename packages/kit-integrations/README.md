@@ -5,7 +5,7 @@ installation of it, the connections under that (the organisation's own or a pers
 credentials, and the abilities that guard them. A provider is a `defineIntegration` in a unit's
 `integrations` slot, never a table, a route or crypto of its own.
 
-**Not here:** health checks, notifications, webhooks, the MCP client and the pages (later tickets of the
+**Not here:** the scheduled probe and health states, notifications, webhooks, the MCP client and the pages (later tickets of the
 same capability). The keyring itself is kit-core's (`identity/providers/internal/keyring.ts`); this
 package seals its credentials through it.
 
@@ -19,7 +19,7 @@ Imports: `@rocketflare/kit-contracts`, `@rocketflare/kit-core`, `@rocketflare/ki
 | Folder | What lives there |
 |---|---|
 | (root) | flat: the standard files, the declaration and its registry, the services, the vault and its rotation (one capability) |
-| `client/` | what runs a call: the client, token refresh, OAuth mechanics, whose credential acts, the tools that carry it, the URL guard, the errors |
+| `client/` | what runs a call: the host-pinned client, its token refresh and OAuth mechanics, whose credential acts, the tools that carry it, and the URL guard and errors they share |
 | `internal/` | the database view |
 | `tables/` | `integrations.ts`, the five tenant tables |
 
@@ -38,7 +38,14 @@ to another host, refreshes once on a 401 (`client/tokens.ts`, single-flight by c
 within a cap, and is a span saying whom it ran as. **Who acts** is `client/acting.ts` (the requester's own
 connection, else the organisation's where the integration allows it, never a person's with no requester,
 `actAs` only with their recorded consent). **Connecting** is `connect.ts` (API key, authorization code with
-PKCE, client credentials, admin consent through the provider's `completeConsent`). **Tools**
+PKCE, client credentials, admin consent through the provider's `completeConsent`); `management.ts` starts it
+from the screen (the vendor's URL for a sign-in, a direct connect for client credentials) and the vendor's
+redirect returns to `callback.ts`, which answers only a redirect to Settings with a code from a fixed list.
+**A context's client** (`client/context.ts`) is `ctx.integrations.client({ integration })` on the SDK's tool,
+agent, event and job contexts: the actor, requester, run and `actAs` come from the context, never an
+argument, and a use inside an audited tool call is noted on that call's row. **A health check** is
+`probe.ts` (`probeConnection`): the declared `health(client)` through the client, for a person's Test and
+for a scheduled probe alike. **Tools**
 (`client/tools.ts`) are built by this package's unit for every declared integration and enrich the one
 `tool.called` audit row, in a run or not.
 
@@ -49,6 +56,8 @@ PKCE, client credentials, admin consent through the provider's `completeConsent`
   `installations.ts`; it checks the flag, the id, loads the row by tenant, then asserts the ability on that
   row. Never a role name
 - **A secret at rest:** `credentials.ts`, bound to its row. Never a column of plain text
+- **A health check or a test of a connection:** `probe.ts`, which says whom it ran as
+- **How a context reaches an integration:** `client/context.ts`, handed by the SDK's contexts, never built by a plugin
 - **A way to call a vendor or to refresh a token:** `client/`, never an integration's own `fetch`. A host is
   allowed only by `hosts`; a message that carries a URL's query, a header or a vendor's body is a leak
 - **A table:** `tables/`, re-exported from `schema.ts`, with `tenantIsolation`
