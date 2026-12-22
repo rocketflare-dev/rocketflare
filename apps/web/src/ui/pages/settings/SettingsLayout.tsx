@@ -158,7 +158,8 @@ export default function SettingsLayout({
       }
     }
   )
-  // AI tool connections: the organisation's rule and where one is added, then one item each. Who
+  // AI tool connections: the organisation's rule and where one is added (in the AI group), then
+  // one item each in Integrations. Who
   // sees them is the matrix asked about the reserved `mcp` integration (`useManageableMcpServers`).
   const mcp = useManageableMcpServers()
   const [params, setParams] = useSearchParams()
@@ -174,7 +175,9 @@ export default function SettingsLayout({
           label: MCP_TITLE,
           icon: <SparklesIcon className="w-4 h-4" />,
           content: <McpOverview onOpen={openServer} />,
-          group: 'Integrations',
+          // Where they are managed sits with the other AI settings; each connection added is an
+          // integration like any other, in the Integrations group.
+          group: 'AI',
         },
         ...mcp.servers.map(({ server, attention }) => ({
           id: mcpServerTabId(server.slug),

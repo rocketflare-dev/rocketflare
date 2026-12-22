@@ -235,7 +235,7 @@ const JARGON = /\b(mcp|server|token|endpoint|oauth|scope|slug|webhook|payload|te
 describe('Settings → AI tool connections', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('R2: each connection is its own item in the Integrations group, with a dot when it needs attention', async ({
+  it('R2: each connection is its own item in the Integrations group, with a dot when it needs attention, and AI tool connections sits with AI', async ({
     skip,
   }) => {
     const role = admin()
@@ -248,7 +248,13 @@ describe('Settings → AI tool connections', () => {
     renderWithProviders(<SettingsLayout />, { session: sessionFor(role) })
     await screen.findByRole('tab', { name: /^Acme tracker/ })
     const group = inGroup()
-    expect(within(group).getByRole('tab', { name: 'AI tool connections' })).toBeInTheDocument()
+    // Where they are managed sits with the AI settings, apart from the connections themselves.
+    expect(within(group).queryByRole('tab', { name: 'AI tool connections' })).toBeNull()
+    expect(
+      within(screen.getByRole('tablist', { name: 'AI' })).getByRole('tab', {
+        name: 'AI tool connections',
+      })
+    ).toBeInTheDocument()
     expect(within(group).getByRole('tab', { name: 'Acme tracker' })).toBeInTheDocument()
     expect(
       within(group).getByRole('tab', { name: /Team notes.*needs attention/ })
@@ -447,6 +453,30 @@ describe('Settings → AI tool connections', () => {
       ).toMatchObject({ owner: 'org' })
     )
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('R2: on a server where each person connects their own account, the admin connects theirs on its page', async ({
+    skip,
+  }) => {
+    const role = admin()
+    if (!role) return skip('no role of this app manages integrations')
+    const assign = vi.fn()
+    vi.stubGlobal('location', { ...window.location, assign })
+    const w = world({ servers: [server(1, { ownership: 'user' })], connections: [] })
+    const fetchMock = stub(w, {
+      [`POST /api/integrations/mcp/servers/${ID(1)}/connections`]: {
+        kind: 'redirect',
+        url: 'https://login.acme.example/go',
+      },
+    })
+    await renderServerTab(role)
+    expect(within(card()).getByText(/Each person connects their own account/)).toBeInTheDocument()
+    fireEvent.click(within(card()).getByRole('button', { name: 'Connect your own account' }))
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('https://login.acme.example/go'))
+    expect(
+      requestBody(fetchMock, `POST /api/integrations/mcp/servers/${ID(1)}/connections`)
+    ).toMatchObject({ owner: 'user' })
+    vi.unstubAllGlobals()
   })
 
   it('R2: Reconnect names the broken connection, and Remove asks first', async ({ skip }) => {

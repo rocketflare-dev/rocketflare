@@ -191,7 +191,7 @@ export function McpServerCard({
   const test = useTestIntegrationConnection()
   const turnOff = useTurnOffIntegrationConnection()
   const remove = useRemoveMcpServer()
-  const [keyFor, setKeyFor] = useState<{ connectionId?: string } | null>(null)
+  const [keyFor, setKeyFor] = useState<{ connectionId?: string; as?: 'org' | 'user' } | null>(null)
   const [confirming, setConfirming] = useState<'off' | 'remove' | null>(null)
   const [result, setResult] = useState<TestResult | null>(null)
 
@@ -242,13 +242,35 @@ export function McpServerCard({
   const problem = status === 'none' ? null : problemSentence(server.title, status)
   const broken = status === 'needs_reconnect' || status === 'degraded' || status === 'error'
   const showProblem = !admitted ? false : !(failed && connections.length === 1)
+  // A server where each person connects their own account: the admin who added it connects theirs
+  // here too, so they can test it and load its tools without leaving the page.
+  const ownOnly = scope === 'org' && server.ownership === 'user'
+  const mine = ownOnly
+    ? (connectionsQuery.data?.items ?? []).filter(
+        c =>
+          c.mcpServerId === server.id &&
+          c.ownerType === 'user' &&
+          c.ownerUserId === (user?.id ?? null) &&
+          c.state !== 'disconnected'
+      )
+    : []
+  const mayManageOwn =
+    ownOnly &&
+    can(
+      'manage',
+      instanceOf('IntegrationConnection', {
+        integrationId: MCP_INTEGRATION_ID,
+        ownerType: 'user',
+        ownerUserId: user?.id ?? null,
+      })
+    )
 
-  async function start(connectionId?: string, apiKey?: string) {
+  async function start(connectionId?: string, apiKey?: string, as: 'org' | 'user' = owner) {
     setResult(null)
     const answer = await connect.mutateAsync({
       serverId: (server as IntegrationMcpServer).id,
       body: {
-        owner,
+        owner: as,
         ...(connectionId ? { connectionId } : {}),
         ...(apiKey ? { apiKey } : {}),
         returnTo,
@@ -260,11 +282,11 @@ export function McpServerCard({
     }
   }
 
-  function begin(connectionId?: string) {
+  function begin(connectionId?: string, as: 'org' | 'user' = owner) {
     if (server?.auth.kind === 'api_key') {
       setResult(null)
-      setKeyFor({ connectionId })
-    } else void start(connectionId)
+      setKeyFor({ connectionId, as })
+    } else void start(connectionId, undefined, as)
   }
 
   function runTest(id: string) {
@@ -349,7 +371,26 @@ export function McpServerCard({
               {mainLabel}
             </button>
           ) : (
-            reason && admitted && <p className="text-sm text-muted">{reason}</p>
+            reason &&
+            admitted && (
+              <>
+                <p className="text-sm text-muted">{reason}</p>
+                {mayManageOwn && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary pointer-coarse:min-h-11"
+                    disabled={busy}
+                    onClick={() => (mine[0] ? runTest(mine[0].id) : begin(undefined, 'user'))}
+                  >
+                    {mine[0]
+                      ? test.isPending
+                        ? TESTING_LABEL
+                        : 'Test your account'
+                      : 'Connect your own account'}
+                  </button>
+                )}
+              </>
+            )
           )}
           {live.length > 0 && mayManage && admitted && (
             <button
@@ -388,7 +429,7 @@ export function McpServerCard({
           <McpToolPicker
             serverId={server.id}
             title={server.title}
-            canRefresh={live.length > 0 || connections.length > 0}
+            canRefresh={live.length > 0 || connections.length > 0 || mine.length > 0}
           />
         </div>
       )}
@@ -428,7 +469,12 @@ export function McpServerCard({
         pending={connect.isPending}
         onClose={() => setKeyFor(null)}
         onSubmit={async key => {
-          await start(keyFor?.connectionId ?? disconnectedOf(connections)?.id, key)
+          await start(
+            keyFor?.connectionId ??
+              (keyFor?.as === 'user' ? undefined : disconnectedOf(connections)?.id),
+            key,
+            keyFor?.as ?? owner
+          )
           setKeyFor(null)
         }}
       />
