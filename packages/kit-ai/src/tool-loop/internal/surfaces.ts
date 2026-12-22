@@ -25,17 +25,23 @@ export function hasApprovalGate(tool: Pick<Tool, 'requiresApproval' | 'requiresA
 /**
  * Is this tool offered on `surface`? It must name the surface (or name none). On `mcp` it must
  * also have a handler — a terminal tool's input is an agent's answer, meaningless to a client —
- * and no approval gate, because an MCP client has nobody to ask.
+ * and no approval gate, because an MCP client has nobody to ask, and it must not be a remote MCP
+ * server's tool (`Tool.remoteMcp`), which never re-exposes through the app's own server.
  */
 export function offeredOn(tool: Tool, surface: ToolSurface): boolean {
   if (!toolSurfaces(tool).includes(surface)) return false
   if (surface !== 'mcp') return true
-  return typeof tool.handler === 'function' && !hasApprovalGate(tool)
+  return typeof tool.handler === 'function' && !hasApprovalGate(tool) && !isRemoteMcpTool(tool)
+}
+
+/** Is `tool` a remote MCP server's (`Tool.remoteMcp`)? Never offered on the app's own MCP server. */
+export function isRemoteMcpTool(tool: Pick<Tool, 'remoteMcp'>): boolean {
+  return tool.remoteMcp !== undefined
 }
 
 /** Why a tool that names `mcp` is still not offered there, or `null` when it is. */
 export function mcpUnavailableReason(tool: Tool): 'not_on_mcp' | 'terminal' | 'approval' | null {
-  if (!toolSurfaces(tool).includes('mcp')) return 'not_on_mcp'
+  if (isRemoteMcpTool(tool) || !toolSurfaces(tool).includes('mcp')) return 'not_on_mcp'
   if (typeof tool.handler !== 'function') return 'terminal'
   if (hasApprovalGate(tool)) return 'approval'
   return null

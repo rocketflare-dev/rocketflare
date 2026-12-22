@@ -23,9 +23,11 @@ export type TokenUsage = z.infer<typeof tokenUsageSchema>
 
 /**
  * `<unit id>.<name>`: a unit's chat card name, its AG-UI CUSTOM event name on the wire. Never
- * `kit.` (the kit's own namespace), always the id of the unit whose tool made it.
+ * `kit.` (the kit's own namespace), always the id of the unit whose tool made it: a plugin's or a
+ * domain's (`crm`), or a kit unit's (`kit:integrations`, whose remote MCP tools answer the
+ * Connect card).
  */
-export const UNIT_CHAT_CARD_RE = /^[a-z][a-z0-9-]*\.[a-z0-9][a-z0-9._-]*$/
+export const UNIT_CHAT_CARD_RE = /^[a-z][a-z0-9-]*(?::[a-z][a-z0-9-]*)?\.[a-z0-9][a-z0-9._-]*$/
 
 /** `null` when `name` is a card name in unit `unitId`'s namespace, else the sentence saying why not. */
 export function unitChatCardProblem(unitId: string, name: string): string | null {

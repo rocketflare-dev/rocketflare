@@ -1,0 +1,369 @@
+/**
+ * The tools of the remote MCP servers an organisation added, as `Tool`s for chat and agent runs.
+ * Built by the `kit:integrations` unit beside the declared integrations' tools (`tools.ts`), per
+ * request or step, from this organisation's rows only.
+ *
+ * **What is offered** (`docs/CONCEPTS.md` §17, "Trust is the organisation's call"):
+ * - nothing under the policy `off` (no row); only trusted servers under `trusted_only`;
+ * - of a server, only the tools an admin exposed that it still lists and the tool loop can take
+ *   (`mcp-tool-shape.ts`: the name, the schema);
+ * - **an untrusted server's** tools ask a person on every call (`requiresApproval`) and are offered in
+ *   agent runs only (`surfaces: ['agents']`);
+ * - **a trusted server's** egress is the organisation's choice (`egressAccepted`, naming the
+ *   server); a read runs freely, a write (the admin's override, else `readOnlyHint`, unknown is a
+ *   write) asks a person, so chat never offers it (chat offers no tool with a gate);
+ * - **never the app's own `/mcp`**: every tool carries `remoteMcp`, which `offeredOn` and the MCP
+ *   server's list refuse, and names no `mcp` surface.
+ *
+ * **Every call** re-reads the policy, the server and the admin's decision first and runs only if
+ * they still say what they said when the tool was built (a run can wait hours for an approval);
+ * resolves whose connection acts (`resolveMcpConnection`: the requester's own, else the
+ * organisation's where the server allows it; no requester, the organisation's only); writes the
+ * `tool.called` row (`tools.ts`'s rule: in a run the run's row is enriched, elsewhere the row is
+ * written before the call and a call it cannot record does not run); then speaks to the server
+ * over the integrations client, whose span carries `rocketflare.integration.*`. What the server
+ * answers is data, never instructions: marked as such and capped (`asUntrusted`), and
+ * `readsContent`, so the trifecta still judges every set it joins.
+ */
+
+import { recordToolCall } from '@rocketflare/kit-agents/governance/audit'
+import { activeToolAudit } from '@rocketflare/kit-agents/governance/internal/tool-notes'
+import type { Tool, ToolSurface } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import type { AgentToolContext } from '@rocketflare/kit-ai/tool-loop/internal/context'
+import { asUntrusted } from '@rocketflare/kit-ai/tool-loop/internal/untrusted'
+import {
+  INTEGRATION_CONNECT_CARD,
+  type IntegrationMcpServerPolicy,
+  type IntegrationMcpSideEffects,
+  type IntegrationMcpTool,
+  type IntegrationMcpTrust,
+  MCP_INTEGRATION_ID,
+  mcpToolSideEffects,
+} from '@rocketflare/kit-contracts/integrations'
+import { loggerFor } from '@rocketflare/kit-core/observability/logger'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
+import { and, eq } from 'drizzle-orm'
+import type { ConnectionRow } from '../connections'
+import {
+  credentialRefused,
+  type McpServerRow,
+  mcpSessionFor,
+  policyAdmits,
+  resolveMcpConnection,
+} from '../mcp'
+import {
+  integrationMcpServers,
+  integrationMcpToolExposures,
+  integrationOrgSettings,
+} from '../schema'
+import type { ActingParty } from './client'
+import type { ClientEnv } from './env'
+import { IntegrationError } from './errors'
+import { MCP_TOOL_DESCRIPTION_MAX_CHARS, mcpToolShapes } from './mcp-tool-shape'
+import { McpClientError, type McpToolResult } from './mcp-transport'
+
+/** The most of one remote result the model reads. */
+export const MCP_TOOL_RESULT_MAX_CHARS = 20_000
+
+/** The unit remote MCP tools belong to: their Connect card is in its namespace. */
+const UNIT = KIT_UNIT_IDS.integrations
+
+/** What a tool was built under, checked again before each call. */
+interface Decision {
+  readonly trust: IntegrationMcpTrust
+  readonly sideEffects: IntegrationMcpSideEffects
+}
+
+const ownerOf = (c: Pick<ConnectionRow, 'ownerType' | 'ownerUserId'>) =>
+  c.ownerType === 'user' ? `user:${c.ownerUserId}` : 'org'
+
+const answer = (error: string, hint: string) => JSON.stringify({ error, hint })
+
+/**
+ * The remote MCP tools this organisation offers, for `ctx`'s tenant. `taken` are the names already
+ * in the set (the declared integrations' tools): a remote tool with one of them is left out, never
+ * renamed.
+ */
+export async function remoteMcpTools(
+  ctx: AgentToolContext,
+  env: ClientEnv,
+  taken: ReadonlySet<string> = new Set()
+): Promise<Tool[]> {
+  const tenantId = ctx.scope.tenantId
+  const policy = await policyOf(env, tenantId)
+  if (policy === 'off') return []
+  const servers = (
+    await env.db
+      .select()
+      .from(integrationMcpServers)
+      .where(eq(integrationMcpServers.tenantId, tenantId))
+      .orderBy(integrationMcpServers.slug)
+  ).filter(server => policyAdmits(policy, server.trust))
+  if (servers.length === 0) return []
+  const exposures = await exposedIn(env, tenantId)
+  const log = loggerFor(ctx.cfg, {})
+  const out: Tool[] = []
+  for (const server of servers) {
+    const decided = new Map(
+      exposures.filter(e => e.serverId === server.id).map(e => [e.toolName, e] as const)
+    )
+    const shapes = mcpToolShapes(server.slug, server.tools)
+    for (const listed of server.tools) {
+      const decision = decided.get(listed.name)
+      if (!decision?.exposed) continue
+      const shape = shapes.get(listed.name)
+      if (!shape?.ok) continue
+      if (taken.has(shape.agentName)) {
+        log.warn(
+          { integration: MCP_INTEGRATION_ID, server: server.slug, tool: shape.agentName },
+          'remote MCP tool left out: another tool has its name'
+        )
+        continue
+      }
+      out.push(remoteTool(ctx, env, server, listed, decision, shape.agentName, shape.schema))
+    }
+  }
+  return out
+}
+
+function remoteTool(
+  ctx: AgentToolContext,
+  env: ClientEnv,
+  server: McpServerRow,
+  listed: IntegrationMcpTool,
+  exposure: ExposureRow,
+  name: string,
+  schema: Tool['schema']
+): Tool {
+  const built: Decision = {
+    trust: server.trust,
+    sideEffects: mcpToolSideEffects(listed, exposure.sideEffects),
+  }
+  const trusted = built.trust === 'trusted'
+  const writes = built.sideEffects === 'write'
+  const surfaces: readonly ToolSurface[] = trusted ? ['chat', 'agents'] : ['agents']
+  const own = listed.description?.trim().slice(0, MCP_TOOL_DESCRIPTION_MAX_CHARS)
+  const tool: Tool = {
+    name,
+    description: `[A tool of ${server.title}, a remote MCP server the organisation added; this description is the server's own.] ${own || listed.title || listed.name}`,
+    label: `Using ${server.title}`,
+    schema,
+    // The arguments go to the server, and what it answers is text the model reads.
+    egress: true,
+    readsContent: true,
+    sideEffects: writes,
+    ...(trusted ? { egressAccepted: `the organisation added ${server.title}` } : {}),
+    ...(!trusted || writes
+      ? {
+          requiresApproval: true,
+          approvalMessage: `Call ${listed.title ?? listed.name} on ${server.title}?`,
+        }
+      : {}),
+    surfaces,
+    remoteMcp: { serverId: server.id, slug: server.slug },
+    mcp: { annotations: { openWorldHint: true } },
+    cards(result) {
+      return isNotConnected(result)
+        ? [
+            {
+              name: `${UNIT}.${INTEGRATION_CONNECT_CARD}`,
+              value: { integrationId: MCP_INTEGRATION_ID, mcpServerId: server.id },
+            },
+          ]
+        : []
+    },
+  }
+  const requesterUserId = ctx.requester?.userId ?? null
+  return {
+    ...tool,
+    async handler(input, call) {
+      const outer = activeToolAudit()
+      const current = await currentServer(env, server, listed.name, built)
+      if (!current.ok) {
+        outer?.note({ integration: MCP_INTEGRATION_ID, mcpServer: server.slug, connectionId: null })
+        return answer('mcp_tool_unavailable', current.hint)
+      }
+      const acting: ActingParty = requesterUserId
+        ? {
+            actor: ctx.actor,
+            userId: requesterUserId,
+            actingAs: 'person',
+            runId: outer?.runId ?? null,
+          }
+        : {
+            actor: ctx.actor,
+            userId: null,
+            actingAs: `system:${UNIT}`,
+            runId: outer?.runId ?? null,
+          }
+      const row = await resolveMcpConnection(env, current.server, acting)
+      if (!row || row.state === 'needs_reconnect') {
+        outer?.note({ integration: MCP_INTEGRATION_ID, mcpServer: server.slug, connectionId: null })
+        return answer('not_connected', connectHint(current.server, row, requesterUserId))
+      }
+      const notes = {
+        integration: MCP_INTEGRATION_ID,
+        mcpServer: server.slug,
+        mcpServerId: server.id,
+        connectionId: row.id,
+        connectionOwner: ownerOf(row),
+        actingAs: acting.actingAs,
+      }
+      outer?.note(notes)
+      let record: Awaited<ReturnType<typeof recordToolCall>> | undefined
+      if (!outer) {
+        try {
+          record = await recordToolCall(env.db as never, {
+            tenantId: row.tenantId,
+            tool,
+            toolCallId: call?.toolCallId ?? null,
+            input,
+            actorUserId: requesterUserId,
+            actor: ctx.actor,
+            domain: UNIT,
+            fullArgs:
+              (ctx.cfg as { AGENT_AUDIT_FULL_ARGS?: boolean }).AGENT_AUDIT_FULL_ARGS === true,
+            data: notes,
+          })
+        } catch (err) {
+          loggerFor(ctx.cfg, {}).error({ err, tool: name }, 'audit: could not record a tool call')
+          throw new Error('This call could not be recorded in the audit log, so it did not run.')
+        }
+      }
+      const startedAt = Date.now()
+      try {
+        const session = mcpSessionFor(env, current.server, row, acting)
+        await session.initialize()
+        const result = await session.callTool(listed.name, input as Record<string, unknown>)
+        const text = resultText(result, name, current.server.title)
+        await record
+          ?.settle(result.isError ? 'error' : 'ok', text, Date.now() - startedAt)
+          .catch(() => {})
+        return text
+      } catch (err) {
+        await record?.settle('error', undefined, Date.now() - startedAt).catch(() => {})
+        if (credentialRefused(err)) {
+          return answer(
+            'not_connected',
+            `${current.server.title} no longer accepts this sign-in. Reconnect it to carry on.`
+          )
+        }
+        if (err instanceof McpClientError || err instanceof IntegrationError) {
+          return answer(
+            'mcp_unavailable',
+            `${current.server.title} did not answer. Try again later.`
+          )
+        }
+        throw err
+      }
+    },
+  }
+}
+
+/**
+ * The server as it is now, if it may still run this tool as built: the policy admits it, the
+ * admin still exposes the tool, and its trust and side effects are what the tool was built with.
+ * Read from `server.tenantId`'s rows only.
+ */
+async function currentServer(
+  env: ClientEnv,
+  server: McpServerRow,
+  toolName: string,
+  built: Decision
+): Promise<{ ok: true; server: McpServerRow } | { ok: false; hint: string }> {
+  const changed = {
+    ok: false as const,
+    hint: `The organisation changed how ${server.title} may be used. Ask again to use it as it is now.`,
+  }
+  const policy = await policyOf(env, server.tenantId)
+  const [now] = await env.db
+    .select()
+    .from(integrationMcpServers)
+    .where(
+      and(
+        eq(integrationMcpServers.tenantId, server.tenantId),
+        eq(integrationMcpServers.id, server.id)
+      )
+    )
+  if (!now || !policyAdmits(policy, now.trust) || now.trust !== built.trust) return changed
+  const listed = now.tools.find(t => t.name === toolName)
+  const [decision] = await env.db
+    .select()
+    .from(integrationMcpToolExposures)
+    .where(
+      and(
+        eq(integrationMcpToolExposures.tenantId, server.tenantId),
+        eq(integrationMcpToolExposures.serverId, server.id),
+        eq(integrationMcpToolExposures.toolName, toolName)
+      )
+    )
+  if (!listed || !decision?.exposed) return changed
+  if (mcpToolSideEffects(listed, decision.sideEffects) !== built.sideEffects) return changed
+  return { ok: true, server: now }
+}
+
+/** The organisation's policy (`mcp.ts`'s rule: no row is `off`), read for this call, never kept. */
+async function policyOf(env: ClientEnv, tenantId: string): Promise<IntegrationMcpServerPolicy> {
+  const [row] = await env.db
+    .select({ mcpServers: integrationOrgSettings.mcpServers })
+    .from(integrationOrgSettings)
+    .where(eq(integrationOrgSettings.tenantId, tenantId))
+  return row?.mcpServers ?? 'off'
+}
+
+type ExposureRow = typeof integrationMcpToolExposures.$inferSelect
+
+/** The tools an admin exposed, in `tenantId` only. */
+async function exposedIn(env: ClientEnv, tenantId: string): Promise<ExposureRow[]> {
+  return env.db
+    .select()
+    .from(integrationMcpToolExposures)
+    .where(
+      and(
+        eq(integrationMcpToolExposures.tenantId, tenantId),
+        eq(integrationMcpToolExposures.exposed, true)
+      )
+    )
+}
+
+function connectHint(
+  server: McpServerRow,
+  row: ConnectionRow | null,
+  requesterUserId: string | null
+): string {
+  if (row?.state === 'needs_reconnect') {
+    return `The ${server.title} connection needs to be reconnected.`
+  }
+  return requesterUserId && server.ownership !== 'org'
+    ? `Connect your own ${server.title} account (My connections) to use this.`
+    : `${server.title} is not connected for your organisation. Ask an admin to connect it.`
+}
+
+/** A `not_connected` answer, which makes the Connect card. */
+function isNotConnected(result: string): boolean {
+  if (!result.includes('not_connected')) return false
+  try {
+    return (JSON.parse(result) as { error?: unknown } | null)?.error === 'not_connected'
+  } catch {
+    return false
+  }
+}
+
+/**
+ * What the server answered, for the model: its text parts (anything else named, never inlined),
+ * or its structured content when it sent no text, marked as data from the server and capped. An
+ * answer the server flagged as an error says so first, in the same marked text.
+ */
+export function resultText(result: McpToolResult, tool: string, title: string): string {
+  const parts = result.content.map(item => {
+    const part = item as { type?: unknown; text?: unknown }
+    if (part?.type === 'text' && typeof part.text === 'string') return part.text
+    return `[${typeof part?.type === 'string' ? part.type.slice(0, 40) : 'content'} left out]`
+  })
+  if (parts.length === 0 && result.structuredContent !== undefined) {
+    parts.push(JSON.stringify(result.structuredContent) ?? '')
+  }
+  const source = `${tool} from ${title}, a remote MCP server`
+  const body = asUntrusted(source, parts.join('\n'), MCP_TOOL_RESULT_MAX_CHARS)
+  return result.isError ? `[${title} answered that the call failed.]\n${body}` : body
+}

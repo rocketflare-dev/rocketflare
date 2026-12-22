@@ -6,6 +6,7 @@
 
 import { type ToolSourceUnit, toolsFor } from '@rocketflare/kit-ai/knowledge/tools'
 import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import { isRemoteMcpTool } from '@rocketflare/kit-ai/tool-loop/internal/surfaces'
 import {
   MCP_TOOL_NAME_PATTERN,
   type McpPromptDef,
@@ -56,7 +57,10 @@ export async function mcpToolsFor(input: {
     // The client's model typed every argument; no URL here was written by a person in our UI.
     requesterUrls: new Set(),
   })
-  return tools.filter(tool => exposedOverMcp(tool, input.settings))
+  // A remote MCP server's tool is never served here, whatever else says so: `toolsFor('mcp')`
+  // refuses it already, and this list refuses it again, so no change to one can launder a remote
+  // server's tool through the app to another client.
+  return tools.filter(tool => !isRemoteMcpTool(tool) && exposedOverMcp(tool, input.settings))
 }
 
 /** What the prompt list and the instructions read from a unit: a plugin or a domain may fill them. */

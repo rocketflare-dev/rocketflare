@@ -19,6 +19,9 @@
  *   event with the same). Where nothing records the call (chat, MCP) the same `tool.called` row
  *   is written with `runId` null before the handler runs, and a call whose row cannot be written
  *   does not run. Never a second row.
+ *
+ * The remote MCP servers an organisation added are built beside them (`./mcp-tools.ts`), under the
+ * same record and the organisation's own trust and policy.
  */
 
 import { AsyncLocalStorage } from 'node:async_hooks'
@@ -39,6 +42,7 @@ import { resolveConnection } from './acting'
 import { createIntegrationClient } from './client'
 import type { ClientEnv } from './env'
 import { IntegrationError, NotConnectedError } from './errors'
+import { remoteMcpTools } from './mcp-tools'
 
 /** The connection a running tool call resolved: what the provider's `client` delegates to. */
 const running = new AsyncLocalStorage<{ client: IntegrationClient }>()
@@ -73,20 +77,38 @@ function delegating(integrationId: string): IntegrationClient {
 const ownerOf = (c: { ownerType: 'org' | 'user'; ownerUserId: string | null }) =>
   c.ownerType === 'user' ? `user:${c.ownerUserId}` : 'org'
 
-/** The tools of every integration the open units declare and this organisation has turned on. */
+/**
+ * The tools of every integration the open units declare and this organisation has turned on, then
+ * those of the remote MCP servers it added (`./mcp-tools.ts`). Behind the `integrations` flag.
+ */
 export async function integrationTools(
   ctx: AgentToolContext,
   clientEnv: Omit<ClientEnv, 'db' | 'cfg' | 'units'> = {}
 ): Promise<Tool[]> {
   const units = ctx.units as unknown as readonly IntegrationUnit[]
-  const open = new Set(openUnits(ctx).map(u => u.id))
-  const declared = registeredIntegrations(units).filter(r => open.has(r.unit) && r.definition.tools)
-  if (declared.length === 0) return []
   const tenantId = ctx.scope.tenantId
   const features = ctx.features ?? (await tenantFeatures(ctx.db, ctx.cfg, ctx, tenantId))
   if (!features.includes(INTEGRATIONS_FEATURE)) return []
   const db = ctx.db as unknown as ClientEnv['db']
   const env: ClientEnv = { ...clientEnv, db, cfg: ctx.cfg as unknown as ClientEnv['cfg'], units }
+  const declared = await declaredIntegrationTools(ctx, env)
+  let remote: Tool[] = []
+  try {
+    remote = await remoteMcpTools(ctx, env, new Set(declared.map(t => t.name)))
+  } catch (err) {
+    // One organisation's servers must not take the declared tools down with them. The tool
+    // checks build with no database at all, and see no remote tool (there is none to see).
+    loggerFor(ctx.cfg, {}).warn({ err }, 'remote MCP tools failed; left out')
+  }
+  return [...declared, ...remote]
+}
+
+async function declaredIntegrationTools(ctx: AgentToolContext, env: ClientEnv): Promise<Tool[]> {
+  const { db, units } = env
+  const tenantId = ctx.scope.tenantId
+  const open = new Set(openUnits(ctx).map(u => u.id))
+  const declared = registeredIntegrations(units).filter(r => open.has(r.unit) && r.definition.tools)
+  if (declared.length === 0) return []
   const on = new Set(
     (
       await db

@@ -57,7 +57,12 @@ deadline and a size cap); OAuth discovery and registration are `client/mcp-oauth
 only where required, every URL guarded, what was found kept on the row). The app's client id is its own metadata
 document (`mcpClientMetadata`), the callback the foundation's (`callback.ts` hands an MCP state to
 `completeMcpConnectAs`). Health is `initialize`. Who may do what is `Integration { integrationId: 'mcp' }`; the
-organisation's policy (`integration_org_settings`) narrows it.
+organisation's policy (`integration_org_settings`) narrows it. **Its tools** (`client/mcp-tools.ts`) join the
+declared integrations' through the same unit builder: each exposed tool a `Tool` named by
+`client/mcp-tool-shape.ts` (`<slug>_<tool>`, its schema checked; the admin's tool list says why one is refused),
+marked `remoteMcp` so the app's own `/mcp` never serves it, and checked again against the policy, the trust and the
+exposure before each call. Disconnecting or removing revokes an OAuth server's sign-in at the revocation endpoint
+it advertised (`revoke.ts`).
 
 **Operations** (`health.ts`, `notices.ts`): every call adds to its day's counters
 (`integration_daily_counters`); the hourly task (`unit.ts`, on the agents' `16 * * * *` tick) settles each
@@ -114,6 +119,9 @@ Each has a test. Never loosen one to make a change pass.
 - **A person's token is never borrowed silently**: no requester means the organisation's connection;
   `actAs` needs that person's own consent
 - **Who a call ran as is always recorded**: on its span and on the existing `tool.called` row, never a second row
+- **A remote MCP server's tool is the organisation's call**: offered only under a policy that admits its trust,
+  only when an admin exposed it; an untrusted server's asks a person every time and reaches agent runs only; a
+  write or an unknown asks; its result is marked as data and capped; and it never reaches the app's own `/mcp`
 - **A hand-over of a refresh is a claim row**, never a `Map`: one caller wins, a dead holder is outlasted
 - **A person leaving ends their connections** in the same transaction (`onMembershipEnded`)
 - **The installation's policy narrows the matrix and never grants a power**

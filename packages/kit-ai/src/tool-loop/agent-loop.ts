@@ -249,6 +249,13 @@ export interface Tool<Input = unknown> {
    * MCP client has no way to ask a person.
    */
   mcp?: ToolMcpOptions
+  /**
+   * **A remote MCP server's tool**, offered here by `kit:integrations`: the server an admin added
+   * and its slug. Set only by the kit. Such a tool is never offered on the app's own MCP server,
+   * whatever {@link Tool.surfaces} says (`offeredOn` and the server's own list both refuse
+   * it), so a remote server's tool cannot be laundered through this app to another client.
+   */
+  remoteMcp?: { readonly serverId: string; readonly slug: string }
 }
 
 /** The surfaces a tool can be offered on. */

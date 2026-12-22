@@ -152,6 +152,7 @@ export function createIntegrationClient(
       ownerType: row.ownerType,
       ownerUserId: row.ownerUserId,
       actingAs: acting.actingAs,
+      mcpServerId: row.mcpServerId,
     }),
   }
 

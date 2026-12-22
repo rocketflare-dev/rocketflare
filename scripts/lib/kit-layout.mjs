@@ -662,6 +662,8 @@ export const LAYOUT = Object.freeze({
       'models/relations.ts': "the AI base unit's relation part",
       'models/internal/images.ts':
         'image content blocks: the checks every chat client makes before a call that carries one, and what a trace keeps of one',
+      'tool-loop/internal/untrusted.ts':
+        'the untrusted-data notice and size cap, shared by the MCP server and the remote MCP tools',
     },
   },
 
@@ -827,6 +829,10 @@ export const LAYOUT = Object.freeze({
         'new in 1.x: the connect flows (API key, authorization code with PKCE, admin consent, client credentials)',
       'client/tools.ts':
         'new in 1.x: an integration’s tools for chat, runs and MCP, one audit thread',
+      'client/mcp-tools.ts':
+        'new in 1.x: a remote MCP server’s exposed tools for chat and runs, under the organisation’s trust and policy',
+      'client/mcp-tool-shape.ts':
+        'new in 1.x: a remote MCP tool’s name and input schema made fit for the tool loop, or why not',
       'client/env.ts': 'new in 1.x: what the client and token machinery are handed',
       'client/mcp-transport.ts':
         'new in 1.x: a remote MCP server spoken to over Streamable HTTP, four JSON-RPC messages through the pinned client',

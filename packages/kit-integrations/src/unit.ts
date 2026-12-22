@@ -6,7 +6,8 @@
  * schema line in `db/schema/index.ts`, are all it takes to have it or not.
  *
  * Its `tools` builder is the one place integrations reach the tool list: it builds the tools of
- * every integration the other units declare, so a provider's tools are offered like any unit's.
+ * every integration the other units declare, so a provider's tools are offered like any unit's,
+ * and those of the remote MCP servers the organisation added (never on the app's own `/mcp`).
  *
  * The integrations themselves are declared by plugins and domains (`integrations: [...]`,
  * `./define.ts`); this unit declares none.
