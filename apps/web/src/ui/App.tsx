@@ -57,10 +57,22 @@ import {
 } from '@rocketflare/kit-ui/navigation/route-preload'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { lazy, Suspense } from 'react'
-import { BrowserRouter, matchRoutes, Navigate, Route, Routes, useLocation } from 'react-router'
+import {
+  BrowserRouter,
+  matchRoutes,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useParams,
+} from 'react-router'
 import { kitUi } from '@/ui/kit'
 import Home from '@/ui/pages/Home'
-import { ADMIN_INTEGRATIONS_GUARD, MY_CONNECTIONS_GUARD } from '@/ui/pages/integrations-guards'
+import {
+  ADMIN_INTEGRATIONS_GUARD,
+  integrationTabId,
+  MY_CONNECTIONS_GUARD,
+} from '@/ui/pages/integrations-guards'
 import Login from '@/ui/pages/Login'
 import NotFound from '@/ui/pages/NotFound'
 
@@ -78,6 +90,7 @@ const NoAccess = lazyPage(() => import('@/ui/pages/NoAccess'))
 const Profile = lazyPage(() => import('@/ui/pages/Profile'))
 const Notifications = lazyPage(() => import('@/ui/pages/Notifications'))
 const Activity = lazyPage(() => import('@/ui/pages/Activity'))
+const IntegrationsLanding = lazyPage(() => import('@/ui/pages/settings/IntegrationsLanding'))
 const SettingsLayout = lazyPage(() => import('@/ui/pages/settings/SettingsLayout'))
 // Its own chunk — the markdown renderer must not ride in the main bundle.
 const ChatPage = lazyPage(() => import('@/ui/pages/chat/ChatPage'))
@@ -209,13 +222,14 @@ function ShellRoutes() {
 }
 
 /**
- * `/settings/integrations`, the address the sign-in redirect, Home and emails use, opens the
- * Integrations tab, keeping what the redirect carried (`?connected=`, `?integration_error=`).
+ * `/settings/integrations/:id` is one integration's page, `/settings?tab=integration-<id>`, keeping
+ * what the sign-in redirect carried (`?connected=`, `?integration_error=`).
  */
-function IntegrationsLanding() {
+function IntegrationPageLanding() {
+  const { id = '' } = useParams()
   const { search } = useLocation()
   const params = new URLSearchParams(search)
-  params.set('tab', 'integrations')
+  params.set('tab', integrationTabId(id))
   return <Navigate to={`/settings?${params.toString()}`} replace />
 }
 
@@ -337,7 +351,15 @@ const SHELL_ROUTES = (
         </RequireGuard>
       }
     />
-    <Route path="/settings/integrations" element={<IntegrationsLanding />} />
+    <Route
+      path="/settings/integrations"
+      element={
+        <RequireGuard guard={SETTINGS_GUARD}>
+          <IntegrationsLanding />
+        </RequireGuard>
+      }
+    />
+    <Route path="/settings/integrations/:id" element={<IntegrationPageLanding />} />
     <Route
       path="/settings"
       element={

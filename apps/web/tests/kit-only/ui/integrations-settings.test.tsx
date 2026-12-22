@@ -9,6 +9,7 @@ import { CALLBACK_ERROR_CODES } from '@rocketflare/kit-integrations/callback'
 import { roleThatCan, roleThatCannot } from '@rocketflare/kit-testkit/fixtures/roles'
 import { CALLBACK_ERROR_WORDS } from '@rocketflare/kit-ui/display/integrations'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   ADMIN_INTEGRATIONS_GUARD,
@@ -16,6 +17,7 @@ import {
   MY_CONNECTIONS_GUARD,
 } from '@/ui/pages/integrations-guards'
 import MyConnections from '@/ui/pages/MyConnections'
+import IntegrationsLanding from '@/ui/pages/settings/IntegrationsLanding'
 import SettingsLayout from '@/ui/pages/settings/SettingsLayout'
 import {
   makeSession,
@@ -157,12 +159,20 @@ function sessionFor(role: NonNullable<ReturnType<typeof manager>>) {
   })
 }
 
-async function renderAdminTab(role: NonNullable<ReturnType<typeof manager>>) {
+const TITLES: Record<string, string> = {
+  calendar: 'Calendar',
+  mail365: 'Microsoft 365',
+  ledger: 'Ledger',
+  notes: 'Notes',
+}
+
+/** One integration's page: `/settings/integrations/:id` lands on `?tab=integration-<id>`. */
+async function renderAdminTab(role: NonNullable<ReturnType<typeof manager>>, id = 'calendar') {
   const view = renderWithProviders(<SettingsLayout />, {
-    route: '/settings?tab=integrations',
+    route: `/settings?tab=integration-${id}`,
     session: sessionFor(role),
   })
-  await screen.findByRole('heading', { name: 'Calendar' })
+  await screen.findByRole('heading', { name: TITLES[id] })
   return view
 }
 
@@ -192,13 +202,15 @@ describe('Settings → Integrations', () => {
     const calendar = screen.getByRole('listitem', { name: 'Calendar' })
     expect(within(calendar).getByText('Connected')).toBeInTheDocument()
     expect(mainButton(calendar, 'Test connection')).toBeInTheDocument()
-    const mail = screen.getByRole('listitem', { name: 'Microsoft 365' })
+    fireEvent.click(screen.getByRole('tab', { name: /Microsoft 365/ }))
+    const mail = await screen.findByRole('listitem', { name: 'Microsoft 365' })
     expect(within(mail).getByText('Reconnect needed')).toBeInTheDocument()
     expect(
       within(mail).getByText(/Microsoft 365 stopped accepting our sign-in\. Reconnect to keep/)
     ).toBeInTheDocument()
     expect(mainButton(mail, 'Reconnect')).toBeInTheDocument()
-    const ledger = screen.getByRole('listitem', { name: 'Ledger' })
+    fireEvent.click(screen.getByRole('tab', { name: /Ledger/ }))
+    const ledger = await screen.findByRole('listitem', { name: 'Ledger' })
     expect(mainButton(ledger, 'Connect')).toBeInTheDocument()
   })
 
@@ -215,7 +227,7 @@ describe('Settings → Integrations', () => {
         url: 'https://login.example.test/go',
       },
     })
-    await renderAdminTab(role)
+    await renderAdminTab(role, 'mail365')
     const mail = screen.getByRole('listitem', { name: 'Microsoft 365' })
     fireEvent.click(mainButton(mail, 'Reconnect'))
     await waitFor(() => expect(assign).toHaveBeenCalledWith('https://login.example.test/go'))
@@ -223,8 +235,106 @@ describe('Settings → Integrations', () => {
       method: 'oauth2',
       owner: 'org',
       connectionId: ID(2),
-      returnTo: '/settings/integrations',
+      returnTo: '/settings/integrations/mail365',
     })
+  })
+
+  it('R2: each integration is its own item in the Integrations group and opens only its card', async ({
+    skip,
+  }) => {
+    const role = manager()
+    if (!role) return skip('no role of this app manages integrations')
+    stub()
+    renderWithProviders(<SettingsLayout />, { session: sessionFor(role) })
+    const group = await screen.findByRole('tablist', { name: 'Integrations' })
+    for (const title of ['Calendar', 'Microsoft 365', 'Ledger', 'Notes']) {
+      expect(within(group).getByRole('tab', { name: new RegExp(`^${title}`) })).toBeInTheDocument()
+    }
+    // The one overview item is gone: nothing is called "Integrations" but the group's heading.
+    expect(screen.queryByRole('tab', { name: 'Integrations' })).toBeNull()
+    fireEvent.click(within(group).getByRole('tab', { name: /Microsoft 365/ }))
+    const card = await screen.findByRole('listitem', { name: 'Microsoft 365' })
+    expect(within(card).getByRole('heading', { name: 'Microsoft 365' })).toBeInTheDocument()
+    expect(screen.queryByRole('listitem', { name: 'Calendar' })).toBeNull()
+    expect(screen.queryByRole('listitem', { name: 'Ledger' })).toBeNull()
+  })
+
+  it('R2: an integration that needs attention is marked in the sidebar', async ({ skip }) => {
+    const role = manager()
+    if (!role) return skip('no role of this app manages integrations')
+    stub()
+    renderWithProviders(<SettingsLayout />, { session: sessionFor(role) })
+    expect(
+      await screen.findByRole('tab', { name: /Microsoft 365.*needs attention/ })
+    ).toBeInTheDocument()
+    // A working one, and one nobody connected, carry no mark.
+    expect(screen.getByRole('tab', { name: 'Calendar' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Ledger' })).toBeInTheDocument()
+  })
+
+  it('R6: a plugin that declares an integration and a settings tab shows once', async ({
+    skip,
+  }) => {
+    const role = manager()
+    if (!role) return skip('no role of this app manages integrations')
+    const crm = {
+      integration: descriptor({ id: 'crm', unit: 'rocketcrm', title: 'RocketCRM' }),
+      installation: installation('crm'),
+      organisationConnections: [connection(6, 'crm')],
+      myConnections: [],
+    }
+    stub({ '/api/integrations': { items: [...overview.items, crm] } })
+    const plugins = [
+      {
+        kind: 'plugin' as const,
+        shared: { id: 'rocketcrm' },
+        settingsTabs: () => [
+          { id: 'crm-settings', label: 'CRM options', content: <p>Pipeline stages</p> },
+        ],
+      },
+      {
+        kind: 'plugin' as const,
+        shared: { id: 'search' },
+        settingsTabs: () => [{ id: 'search', label: 'Search', content: <p>Search options</p> }],
+      },
+    ]
+    renderWithProviders(<SettingsLayout plugins={plugins} />, {
+      route: '/settings?tab=crm-settings',
+      session: sessionFor(role),
+    })
+    // The old link lands on the integration's page: the card on top, the unit's own settings below.
+    const card = await screen.findByRole('listitem', { name: 'RocketCRM' })
+    const own = screen.getByText('Pipeline stages')
+    expect(card.compareDocumentPosition(own) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'RocketCRM' })).toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: /CRM options/ })).toBeNull()
+    // A unit with no integration keeps its own item.
+    expect(screen.getByRole('tab', { name: 'Search' })).toBeInTheDocument()
+  })
+
+  it('R2: /settings/integrations opens the first integration, or says there are none', async ({
+    skip,
+  }) => {
+    const role = manager()
+    const no = roleThatCannot('manage', 'Integration')
+    if (!role || !no) return skip("the app's roles do not split on Integration")
+    stub()
+    const Here = () => <p data-testid="here">{useLocation().pathname}</p>
+    const open = (r: NonNullable<typeof role>) =>
+      renderWithProviders(
+        <Routes>
+          <Route path="/settings/integrations" element={<IntegrationsLanding />} />
+          <Route path="*" element={<Here />} />
+        </Routes>,
+        { route: '/settings/integrations?connected=mail365', session: sessionFor(r) }
+      )
+    const view = open(role)
+    await waitFor(() =>
+      expect(screen.getByTestId('here')).toHaveTextContent('/settings/integrations/calendar')
+    )
+    view.unmount()
+    open(no)
+    expect(await screen.findByText('Nothing to connect yet')).toBeInTheDocument()
   })
 
   it('R2: Turn off asks first, then turns that connection off', async ({ skip }) => {
@@ -264,7 +374,7 @@ describe('Settings → Integrations', () => {
         connection: connection(6, 'ledger'),
       },
     })
-    await renderAdminTab(role)
+    await renderAdminTab(role, 'ledger')
     const ledger = screen.getByRole('listitem', { name: 'Ledger' })
     fireEvent.click(mainButton(ledger, 'Connect'))
     const field = (await screen.findByLabelText('API key')) as HTMLInputElement
@@ -468,7 +578,7 @@ describe('Settings → Integrations', () => {
     if (!role) return skip('no role of this app manages integrations')
     stub()
     renderWithProviders(<SettingsLayout />, {
-      route: '/settings?tab=integrations&integration_error=access_denied',
+      route: '/settings?tab=integration-calendar&integration_error=access_denied',
       session: sessionFor(role),
     })
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -482,7 +592,7 @@ describe('Settings → Integrations', () => {
     }
   })
 
-  it('R5: the tab shows for whoever the matrix lets manage integrations, and for nobody else', async ({
+  it('R5: each integration item shows for whoever the matrix lets manage it, and for nobody else', async ({
     skip,
   }) => {
     const yes = manager()
@@ -490,14 +600,19 @@ describe('Settings → Integrations', () => {
     if (!yes || !no) return skip("the app's roles do not split on Integration")
     stub()
     const view = renderWithProviders(<SettingsLayout />, { session: sessionFor(yes) })
-    expect(await screen.findByRole('tab', { name: 'Integrations' })).toBeInTheDocument()
+    for (const title of Object.values(TITLES)) {
+      expect(await screen.findByRole('tab', { name: new RegExp(`^${title}`) })).toBeInTheDocument()
+    }
     view.unmount()
     renderWithProviders(<SettingsLayout />, { session: sessionFor(no) })
     await screen.findByRole('tab', { name: /general/i })
-    expect(screen.queryByRole('tab', { name: 'Integrations' })).toBeNull()
+    for (const title of Object.values(TITLES)) {
+      expect(screen.queryByRole('tab', { name: new RegExp(`^${title}`) })).toBeNull()
+    }
+    expect(screen.queryByRole('heading', { name: 'Integrations' })).toBeNull()
   })
 
-  it('R5: the tab is dark where the deployment does not ship integrations', async ({ skip }) => {
+  it('R5: the items are dark where the deployment does not ship integrations', async ({ skip }) => {
     const role = manager()
     if (!role) return skip('no role of this app manages integrations')
     stub()
@@ -505,7 +620,8 @@ describe('Settings → Integrations', () => {
       session: makeSession({ tenant: makeTenant({ role }), permissions: rulesFor(role) }),
     })
     await screen.findByRole('tab', { name: /general/i })
-    expect(screen.queryByRole('tab', { name: 'Integrations' })).toBeNull()
+    expect(screen.queryByRole('tab', { name: 'Calendar' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Integrations' })).toBeNull()
   })
 
   it('R5: the guards are data over the feature and the abilities, never a role name', () => {
@@ -543,9 +659,11 @@ describe('Settings → Integrations', () => {
     const role = manager()
     if (!role) return skip('no role of this app manages integrations')
     stub()
-    const { container } = await renderAdminTab(role)
+    const { container } = await renderAdminTab(role, 'mail365')
     const main = mainViewText(container)
     expect(main).toMatch(/Reconnect needed/)
+    // One integration, one card: the others are sidebar items, not on this page.
+    expect(screen.getAllByRole('listitem', { name: /./ })).toHaveLength(1)
     expect(main).not.toMatch(
       /oauth|token|scope|webhook|endpoint|mcp|tenant|payload|AADSTS|invalid_grant|Calendars\.Read/i
     )

@@ -1046,6 +1046,8 @@ export const LAYOUT = Object.freeze({
     added: {
       'hooks/useIntegrations.ts':
         "kit:integrations' overview, connect, test, turn-off and installation calls, and the platform admin's counts: a new router, so no 0.x path places it",
+      'hooks/useManageableIntegrations.ts':
+        "the integrations the reader may manage, one settings sidebar item each: over the overview and the role matrix, so a page only lays them out; a new feature's hook, so no 0.x path places it",
       'display/integrations.ts':
         'the words of an integration card, pure: the one status, the button that fixes it and a sentence for each sign-in error, beside the other display wording',
       'components/integrations/IntegrationCards.tsx':

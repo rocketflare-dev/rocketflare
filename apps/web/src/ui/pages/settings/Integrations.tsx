@@ -1,19 +1,29 @@
 /**
- * Settings → Integrations: one card per integration the organisation can connect, each with its
- * status and the one button that fixes it. The cards, their words and what a person may do are the
- * kit's (`components/integrations`), over the role matrix; this tab is its frame.
+ * Settings → Integrations → one integration: its card (status, the one button that fixes it, who can
+ * connect, the details) and, when the unit that declares it has settings of its own, those below.
+ * The sidebar lists one item per integration (`useManageableIntegrations`); the cards, their words and what
+ * a person may do are the kit's (`components/integrations`), over the role matrix; this is its frame.
  */
 import { IntegrationCards } from '@rocketflare/kit-ui/components/integrations/IntegrationCards'
-import { INTEGRATIONS_SETTINGS_PATH } from '../integrations-guards'
+import type { ReactNode } from 'react'
+import { integrationSettingsPath } from '../integrations-guards'
 
-export default function IntegrationsSettings() {
+export default function IntegrationPage({
+  integrationId,
+  children,
+}: {
+  integrationId: string
+  /** The declaring unit's own settings tab content, shown under the card. */
+  children?: ReactNode
+}) {
   return (
-    <div className="space-y-4">
-      <p className="text-sm text-secondary">
-        Connect the services your team uses. Each card shows whether it is working, and what to do
-        when it is not.
-      </p>
-      <IntegrationCards scope="org" returnTo={INTEGRATIONS_SETTINGS_PATH} />
+    <div className="space-y-8">
+      <IntegrationCards
+        scope="org"
+        only={integrationId}
+        returnTo={integrationSettingsPath(integrationId)}
+      />
+      {children}
     </div>
   )
 }

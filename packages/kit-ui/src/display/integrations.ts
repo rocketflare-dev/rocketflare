@@ -42,6 +42,11 @@ export function statusLabel(status: CardStatus, installationOff = false): string
   return INTEGRATION_STATE_LABELS[status]
 }
 
+/** True when a person should look: "Needs attention", "Reconnect needed" or an error. */
+export function needsAttention(status: CardStatus): boolean {
+  return status === 'needs_reconnect' || status === 'degraded' || status === 'error'
+}
+
 /** The daisyUI tone of a status badge. */
 export function statusTone(status: CardStatus): 'success' | 'warning' | 'error' | 'neutral' {
   if (status === 'healthy') return 'success'
