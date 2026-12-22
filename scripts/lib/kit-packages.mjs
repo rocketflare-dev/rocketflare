@@ -968,6 +968,8 @@ const CONTRACTS_ENTRIES = Object.freeze([
   // MCP and the OAuth server.
   'mcp',
   'oauth',
+  // Integrations: installations, connections, their states and policy.
+  'integrations',
   // AI: chat, configs and agent models, prompts, usage and pricing, knowledge, evals.
   'ai/agent-models',
   'ai/chat',
@@ -1019,6 +1021,7 @@ const CONTRACTS_ENTRIES = Object.freeze([
   'routes/groups',
   'routes/health',
   'routes/home',
+  'routes/integrations',
   'routes/invitations',
   'routes/keys',
   'routes/knowledge',

@@ -165,6 +165,10 @@ export const LAYOUT = Object.freeze({
         "the build a deployment runs on the wire (`X-App-Build`, the dev id), public: kit-core's header middleware and kit-ui's version check read it",
       'checks.ts':
         "the shape of the app's inputs to the kit checks (`apps/web/src/kit-checks.ts`) and its `defineKitChecks`, public: the app's own file imports it, and it imports nothing so Node can load that file",
+      'integrations.ts':
+        "kit:integrations' records on the wire: integrations, installations, connections, their states and policy, public: the integrations routes validate them and kit-ui and kit-cli parse them",
+      'routes/integrations.ts':
+        'the route contract of `/api/integrations`, which kit-ui and kit-cli call: a new router, so no 0.x path places it',
     },
   },
 
