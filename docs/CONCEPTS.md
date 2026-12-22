@@ -388,14 +388,14 @@ MCP prompts, upload targets, events, agents, sign-in, inbound email, hooks, cron
 - **UI**: `sections` and `chatCards` have no `load` form, so one slow chunk holds its neighbours; header items get no
   overflow menu; a badge cannot sum several queries
 
-## 17. Connectors
+## 17. Integrations
 
 A vendor an organisation connects is an **integration**: a `defineIntegration` in a unit's `integrations` slot
 (`kit:integrations`, flag `integrations`). The kit holds the installation, the connections (the organisation's or a
 person's) with sealed, rotated credentials, the sign-in flows, the host-pinned client, whose credential acts, tools
 for chat, runs and MCP, health notices and the audit record, and shows them in Settings → Integrations, My
 connections and Admin. Access is the `Integration` and `IntegrationConnection` cells of the role matrix. It is not
-login (§2). The `connectors`, `m365` and `freeagent` plugins still run their own stack.
+login (§2). The `connectors` and `m365` plugins (5.0.0) run on it; `freeagent` still runs its own stack.
 
 **Read:** `.claude/rules/kit/integrations.md`, `pnpm integration new`, `packages/kit-integrations/README.md`;
 operating it, `SETUP.md` and `docs/DEPLOY.md`.
