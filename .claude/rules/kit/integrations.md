@@ -97,7 +97,8 @@ All three sit under the organisation's MCP policy (`off` refuses everything) and
   its named tools reach the model as `<id>_<tool>`, egress accepted, `readsContent`. Leave `approval` out unless you
   mean it: absent, only a tool the server marks read-only runs without asking. `'never'` is a reviewed choice per
   tool, and the card's Details lists it. A named tool the server drops is a health problem; never a `tools()` or
-  `health` of your own
+  `health` of your own. A server that takes OAuth declares `oauth2Auth({ discover: true, scopes: [], pkce: true, flows: ['auth_code'] })`:
+  no endpoint, no app of your own, the app's metadata document is its client id
 - **The organisation adds it: an AI tool connection** (`docs/CONCEPTS.md` §17). Never wrap one in a declared
   integration, and never set `remoteMcp` on a tool of your own. They reach chat and runs, never `/mcp`. Each tool
   has ONE choice, `allow`, `ask` or `off` (`mcpDefaultApproval` starts it, an admin changes it), and the

@@ -31,7 +31,7 @@
     "kit-integrations/./client/context#backgroundIntegrations": { "kind": "function", "tier": "public", "hash": "642cb4e4dd7c", "refs": ["BackgroundIntegrations","ContextIntegrationsDeps"] },
     "kit-integrations/./client/context#contextIntegrations": { "kind": "function", "tier": "public", "hash": "3ea01c32c8ba", "refs": ["ContextIntegrations","ContextIntegrationsDeps"] },
     "kit-integrations/./client/errors#IntegrationError": { "kind": "class", "tier": "public", "hash": "0f125827272d", "refs": ["IntegrationErrorCode"] },
-    "kit-integrations/./client/errors#IntegrationErrorCode": { "kind": "type", "tier": "public", "hash": "320e14cc330e", "refs": [] },
+    "kit-integrations/./client/errors#IntegrationErrorCode": { "kind": "type", "tier": "public", "hash": "214aa4dd26ab", "refs": [] },
     "kit-integrations/./client/errors#NotConnectedError": { "kind": "class", "tier": "public", "hash": "3a780d9ab7d1", "refs": ["IntegrationError"] },
     "kit-integrations/./client/errors#OAuthGrantError": { "kind": "class", "tier": "public", "hash": "32b1f5c69b61", "refs": [] },
     "kit-integrations/./client/url-guard#hostAllowed": { "kind": "function", "tier": "public", "hash": "b10b1b69c6f1", "refs": [] },
@@ -93,7 +93,7 @@
     "kit-integrations/./define#McpIntegrationTool": { "kind": "interface", "tier": "public", "hash": "a2bad2c3c405", "refs": ["McpToolApproval","ToolSurface"] },
     "kit-integrations/./define#McpToolApproval": { "kind": "type", "tier": "public", "hash": "5a526d9bfe73", "refs": [] },
     "kit-integrations/./define#NoAuth": { "kind": "interface", "tier": "public", "hash": "68796a0de73a", "refs": [] },
-    "kit-integrations/./define#OAuth2Auth": { "kind": "interface", "tier": "public", "hash": "6dc016c378ff", "refs": ["IntegrationOAuthFlow"] },
+    "kit-integrations/./define#OAuth2Auth": { "kind": "interface", "tier": "public", "hash": "2bf7436b70b7", "refs": ["IntegrationOAuthFlow"] },
     "kit-integrations/./define#apiKeyAuth": { "kind": "function", "tier": "public", "hash": "06b1d9d6c7d2", "refs": ["ApiKeyAuth"] },
     "kit-integrations/./define#defineIntegration": { "kind": "function", "tier": "public", "hash": "e23b928e8f5d", "refs": ["IntegrationDefinition","McpIntegrationDeclaration"] },
     "kit-integrations/./define#integrationProblems": { "kind": "function", "tier": "public", "hash": "3762866fcbc5", "refs": ["IntegrationDefinition"] },
@@ -156,6 +156,7 @@
     "kit-integrations/./mcp#mcpOAuthApp": { "kind": "function", "tier": "public", "hash": "211cef8afb46", "refs": ["IntegrationsScope","McpServerRow"] },
     "kit-integrations/./mcp#mcpRedirectUri": { "kind": "function", "tier": "public", "hash": "c37fb5515c81", "refs": ["IntegrationsScope"] },
     "kit-integrations/./mcp#mcpRegistered": { "kind": "function", "tier": "public", "hash": "c60874aeb9bf", "refs": ["IntegrationsScope","McpServerRow","RegisteredIntegration"] },
+    "kit-integrations/./mcp#mcpServersForOwnAccounts": { "kind": "function", "tier": "public", "hash": "d71803fcaa9a", "refs": ["IntegrationsScope","McpServerRow"] },
     "kit-integrations/./mcp#mcpSessionFor": { "kind": "function", "tier": "public", "hash": "16dc5b986560", "refs": ["ActingParty","ClientEnv","ConnectionRow","McpServerRow","McpSession"] },
     "kit-integrations/./mcp#policyOn": { "kind": "function", "tier": "public", "hash": "13f4df1654fe", "refs": ["IntegrationMcpServerPolicy"] },
     "kit-integrations/./mcp#probeMcpConnection": { "kind": "function", "tier": "public", "hash": "1983e8a88f05", "refs": ["ActingParty","ClientEnv","ConnectionRow","IntegrationHealth"] },
@@ -200,6 +201,6 @@
     "kit-integrations/./schema#integrationOrgSettings": { "kind": "const", "tier": "public", "hash": "985012112a39", "refs": ["IntegrationMcpServerPolicy"] },
     "kit-integrations/./schema#integrationRefreshClaims": { "kind": "const", "tier": "public", "hash": "4243c0ea5245", "refs": [] },
     "kit-integrations/./unit#integrationsHealthTask": { "kind": "const", "tier": "public", "hash": "866d5f0d5056", "refs": ["ScheduledTask"] },
-    "kit-integrations/./unit#kitIntegrationsUnit": { "kind": "const", "tier": "public", "hash": "d052b28d3d41", "refs": ["AgentToolContext","BeforeMembershipEndedContext","Database","MembershipEnded","ScheduledTask","Tool","homeIntegrations"] }
+    "kit-integrations/./unit#kitIntegrationsUnit": { "kind": "const", "tier": "public", "hash": "090d81444712", "refs": ["AgentToolContext","BeforeMembershipEndedContext","Database","MembershipEnded","ScheduledTask","Tool","homeConnections","homeIntegrations"] }
   }
 }

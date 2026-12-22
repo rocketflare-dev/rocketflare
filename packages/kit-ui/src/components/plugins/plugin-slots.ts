@@ -125,6 +125,8 @@ export interface UserMenuLink {
   label: string
   icon: ComponentType<{ className?: string }>
   guard?: NavGuard
+  /** A count or mark shown at the end of the link, read when the menu is opened; renders nothing to hide. */
+  badge?: ComponentType
 }
 
 /** One unit settings tab: a `TabConfig`, plus the guard the host checks before showing it. */

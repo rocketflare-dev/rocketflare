@@ -25,6 +25,7 @@ import type {
 } from '@rocketflare/kit-contracts/integrations'
 import type { JobInput } from '@rocketflare/kit-contracts/registry/jobs'
 import {
+  ApiError,
   BadRequestError,
   ConflictError,
   ForbiddenError,
@@ -45,8 +46,11 @@ import { appCredentials } from './client/app'
 import { createIntegrationClient } from './client/client'
 import type { ClientEnv } from './client/env'
 import { IntegrationError, OAuthGrantError } from './client/errors'
+import { discoverDeclaredOAuth } from './client/mcp-declared-oauth'
+import { authorizationResponseIssuerOk } from './client/mcp-oauth'
 import {
   authorizationUrl,
+  declaredEndpoints,
   fillTenant,
   pkcePair,
   requestToken,
@@ -65,6 +69,7 @@ import {
   toConnection,
 } from './connections'
 import { deleteCredentials, putCredential } from './internal/credentials'
+import { MCP_GRANT_ISSUER_FIELD } from './mcp'
 import type { RegisteredIntegration } from './registry'
 import { integrationConnections, integrationInstallations, integrationNotices } from './schema'
 
@@ -245,9 +250,13 @@ export async function startConnectAs(
   if (input.flow === 'admin_consent' && input.owner !== 'org') {
     throw new BadRequestError('Admin consent connects the organisation', 'flow_not_allowed')
   }
+  // A declared MCP server's sign-in is found from the server, as an admin-added one's is.
+  const found = oauth.discover ? await discoverSignIn(scope, registered, installation) : null
   let app: Awaited<ReturnType<typeof appCredentials>>
   try {
-    app = await appCredentials(scope.cfg as never, installation, oauth)
+    app = found
+      ? { clientId: found.clientId, clientSecret: null }
+      : await appCredentials(scope.cfg as never, installation, oauth)
   } catch (error) {
     if (error instanceof IntegrationError) {
       throw new ConflictError('This integration is not set up yet', 'integration_unavailable')
@@ -270,6 +279,12 @@ export async function startConnectAs(
       ...(input.label ? { label: input.label } : {}),
       ...(input.reconnectId ? { reconnectId: input.reconnectId } : {}),
       ...(input.returnTo ? { returnTo: input.returnTo } : {}),
+      ...(found
+        ? {
+            iss: found.discovery.issuer,
+            ...(found.discovery.issParameterSupported ? { issReq: true as const } : {}),
+          }
+        : {}),
       ...(pkce
         ? {
             vs: await sealSecret(scope.cfg, pkce.verifier, {
@@ -280,19 +295,54 @@ export async function startConnectAs(
     },
     { ttlSeconds: CONNECT_STATE_TTL_SECONDS }
   )
-  const base =
-    input.flow === 'admin_consent'
+  const base = found
+    ? found.discovery.authorizationEndpoint
+    : input.flow === 'admin_consent'
       ? (oauth.adminConsentUrl as string)
-      : fillTenant(oauth.authorizeUrl, installation.externalTenantId)
-  return {
-    url: authorizationUrl({
+      : fillTenant(declaredEndpoints(oauth).authorizeUrl, installation.externalTenantId)
+  const url = new URL(
+    authorizationUrl({
       base,
       clientId: app.clientId,
       redirectUri: input.redirectUri,
       state,
       challenge: pkce?.challenge,
-      scopes: [...oauth.scopes, ...installation.policy.extraScopes],
-    }),
+      scopes: [
+        ...(found && oauth.scopes.length === 0 ? found.discovery.scopes : oauth.scopes),
+        ...installation.policy.extraScopes,
+      ],
+    })
+  )
+  // RFC 8707: the grant is for this server.
+  if (found) url.searchParams.set('resource', found.discovery.resource)
+  return { url: url.toString() }
+}
+
+/** The sign-in a declared MCP server offers, or the fixed sentence saying it offers none this app can use. */
+async function discoverSignIn(
+  scope: ConnectScope,
+  registered: RegisteredIntegration,
+  installation: { readonly baseUrl: string | null }
+) {
+  try {
+    return await discoverDeclaredOAuth(
+      scope.client?.fetch ? { cfg: scope.cfg, fetch: scope.client.fetch } : { cfg: scope.cfg },
+      registered.definition,
+      installation.baseUrl,
+      (scope.client?.now ?? (() => new Date()))()
+    )
+  } catch (error) {
+    if (error instanceof IntegrationError && error.code === 'sign_in_unavailable') {
+      throw new ApiError(
+        502,
+        `${registered.definition.title} does not offer a sign-in this app can use. Ask its provider.`,
+        'mcp_sign_in_unavailable'
+      )
+    }
+    if (error instanceof IntegrationError && error.code === 'base_url_missing') {
+      throw new ConflictError('Enter the address first', 'integration_unavailable')
+    }
+    throw error
   }
 }
 
@@ -500,9 +550,35 @@ export async function stepConnectAs(
   const title = registered.definition.title
   const env = envOf(scope)
   const fetchImpl = env.fetch ?? fetch
-  const app = await appCredentials(cfg as never, installation, oauth).catch(() => {
-    throw new ConflictError('This integration is not set up yet', 'integration_unavailable')
-  })
+  const found =
+    state.flow === 'auth_code' && oauth.discover
+      ? await discoverSignIn(scope, registered, installation)
+      : null
+  if (found && state.iss !== found.discovery.issuer) {
+    // The sign-in was sent to the issuer the state recorded; the server must still name it.
+    throw new BadRequestError(
+      'This sign-in link is invalid or has expired. Start again.',
+      'invalid_state'
+    )
+  }
+  if (
+    found &&
+    !authorizationResponseIssuerOk(input.params.iss, {
+      issuer: found.discovery.issuer,
+      issParameterSupported:
+        state.issReq === true || found.discovery.issParameterSupported === true,
+    })
+  ) {
+    throw new BadRequestError(
+      'This sign-in link is invalid or has expired. Start again.',
+      'invalid_state'
+    )
+  }
+  const app = found
+    ? { clientId: found.clientId, clientSecret: null }
+    : await appCredentials(cfg as never, installation, oauth).catch(() => {
+        throw new ConflictError('This integration is not set up yet', 'integration_unavailable')
+      })
   const withSecret = (body: Record<string, string>) =>
     app.clientSecret ? { ...body, client_secret: app.clientSecret } : body
   const label = state.label || title
@@ -518,14 +594,17 @@ export async function stepConnectAs(
     try {
       grant = await requestToken(
         fetchImpl,
-        fillTenant(oauth.tokenUrl, installation.externalTenantId),
-        registered.definition.hosts,
+        found
+          ? found.discovery.tokenEndpoint
+          : fillTenant(declaredEndpoints(oauth).tokenUrl, installation.externalTenantId),
+        found ? [new URL(found.discovery.tokenEndpoint).hostname] : registered.definition.hosts,
         withSecret({
           grant_type: 'authorization_code',
           code,
           redirect_uri: state.redirectUri,
           client_id: app.clientId,
           code_verifier: verifier,
+          ...(found ? { resource: found.discovery.resource } : {}),
         }),
         env.now?.()
       )
@@ -538,7 +617,16 @@ export async function stepConnectAs(
         label,
         scopes: grant.scopes,
         reconnect,
-        store: ids => storeGrant(scope, ids, grant, 'auth_code'),
+        store: async ids => {
+          await storeGrant(scope, ids, grant, 'auth_code')
+          // The grant belongs to the issuer that gave it: a refresh never takes it elsewhere.
+          if (found) {
+            await putCredential(scope.db, cfg, ids, {
+              name: MCP_GRANT_ISSUER_FIELD,
+              value: found.discovery.issuer,
+            })
+          }
+        },
       }),
     }
   }
@@ -550,7 +638,7 @@ export async function stepConnectAs(
   const exchange = async (tenant: string) => {
     const granted = await requestToken(
       fetchImpl,
-      fillTenant(oauth.tokenUrl, tenant),
+      fillTenant(declaredEndpoints(oauth).tokenUrl, tenant),
       hosts,
       withSecret({
         grant_type: 'client_credentials',
@@ -620,7 +708,7 @@ export async function stepConnectAs(
   try {
     grant = await requestToken(
       fetchImpl,
-      fillTenant(oauth.tokenUrl, consent.externalTenantId),
+      fillTenant(declaredEndpoints(oauth).tokenUrl, consent.externalTenantId),
       registered.definition.hosts,
       withSecret({
         grant_type: 'client_credentials',
@@ -679,7 +767,7 @@ export async function connectClientCredentialsAs(
   try {
     grant = await requestToken(
       env.fetch ?? fetch,
-      fillTenant(oauth.tokenUrl, installation.externalTenantId),
+      fillTenant(declaredEndpoints(oauth).tokenUrl, installation.externalTenantId),
       registered.definition.hosts,
       {
         grant_type: 'client_credentials',

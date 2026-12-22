@@ -418,9 +418,15 @@ operating it, `SETUP.md` and `docs/DEPLOY.md`.
   registration), and a client secret goes in the token request's body, never HTTP Basic
 - A remote MCP server is an "AI tool connection" in Settings (the organisation's setting, Off / On, every tool asks first / On, and Add; then one item each with its logo, the card and its tools' permissions) and, where it takes a personal account, in My connections; the CLI has no command to add one. Each tool has one choice, Always allow, Needs approval or Off; a new tool starts on (read-only: Always allow, else Needs approval), and "every tool asks first" overrides Always allow. Its tools reach agent runs and chat, never the app's own `/mcp`. Its logo is fetched by the app's server when its tools are checked, a small PNG, ICO, WebP or JPEG only (SVG refused). A run that acts as a person (`actAs`) uses the organisation's connection to a server, never the person's
 - Revocation at the vendor is best effort and not retried. A member whose membership ends by removal, leaving, an identity provider's sync or event, or a `support` row ending has their own connections revoked first, before the operation's transaction; a block deletes them without a call, and deleting an organisation (a cascade over every member) revokes none. The kit has no account deletion
-- A declared MCP integration signs in with an API key, none, or `oauth2Auth` with its endpoints: OAuth discovery
-  and the app's client metadata document are only for AI tool connections. `ctx.integrations.mcp` with `actAs` works
-  only for a declared integration
+- A declared MCP integration signs in with an API key, none, `oauth2Auth` with its endpoints, or `oauth2Auth({ discover: true })`,
+  which finds the sign-in from the server as an AI tool connection does (RFC 9728, then 8414, the app's client metadata document,
+  PKCE, the resource indicator), asked again at each sign-in and refresh and bound to the issuer that gave the grant. Discovery
+  has no registration fallback (a server that takes no metadata document, or a local `APP_URL`, offers no sign-in), and no
+  revocation at the vendor. `ctx.integrations.mcp` with `actAs` works only for a declared integration
+- Home's "Connect your accounts" lists the reader's own accounts that agents would use for them and that they have not connected
+  (or that need reconnecting), for declared integrations and AI tool connections alike, and the account menu's My connections
+  carries their count once it is opened. It reads only the reader's own connections; an integration only a trigger acting as
+  people uses is found by its event's `<id>.` prefix, and an account that takes an API key is finished on My connections
 - The vendor's redirect must return in the browser that started it (the session and the signed state name one person)
 - Switching an installation back to the operator's app is tested at the service level, not in a browser
 - No Google Workspace provider is published

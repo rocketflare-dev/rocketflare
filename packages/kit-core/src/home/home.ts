@@ -38,7 +38,7 @@ export interface HomeContext {
 /** The parts of Home a unit answers; the rest are kit-core's own. */
 export type HomeUnitSection = keyof Pick<
   HomeSummary,
-  'chat' | 'agents' | 'knowledge' | 'spend' | 'integrations'
+  'chat' | 'agents' | 'knowledge' | 'spend' | 'integrations' | 'connections'
 >
 
 /** A unit's Home parts: each loads its part for the reader, or `null` when they may not see it. */
@@ -71,16 +71,18 @@ export async function homeSummary(
   units: readonly CoreUnit[]
 ): Promise<HomeSummary> {
   const sections = homeSectionsOf(units)
-  const [chat, agents, knowledge, integrations, team, spend, activity] = await Promise.all([
-    sections.chat?.(ctx) ?? null,
-    sections.agents?.(ctx) ?? null,
-    sections.knowledge?.(ctx) ?? null,
-    sections.integrations?.({ ...ctx, units }) ?? null,
-    homeTeam(ctx),
-    sections.spend?.(ctx) ?? null,
-    homeActivity(ctx),
-  ])
-  return { chat, agents, knowledge, integrations, team, spend, activity }
+  const [chat, agents, knowledge, integrations, connections, team, spend, activity] =
+    await Promise.all([
+      sections.chat?.(ctx) ?? null,
+      sections.agents?.(ctx) ?? null,
+      sections.knowledge?.(ctx) ?? null,
+      sections.integrations?.({ ...ctx, units }) ?? null,
+      sections.connections?.({ ...ctx, units }) ?? null,
+      homeTeam(ctx),
+      sections.spend?.(ctx) ?? null,
+      homeActivity(ctx),
+    ])
+  return { chat, agents, knowledge, integrations, connections, team, spend, activity }
 }
 
 async function homeTeam({ db, auth }: HomeContext): Promise<HomeTeam | null> {

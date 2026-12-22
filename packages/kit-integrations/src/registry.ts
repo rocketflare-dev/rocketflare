@@ -132,6 +132,7 @@ export function describeIntegration(
     credentialFields: apiKey ? [...apiKey.fields] : [],
     permissions: [...(def.permissions ?? [])],
     available,
+    ...(oauth?.discover && { discoversSignIn: true as const }),
     baseUrl: def.baseUrl ? { label: def.baseUrl.label, help: def.baseUrl.help } : null,
     ...(def.mcp && {
       // A declared MCP integration's tools the model calls with no approval, chosen in code.

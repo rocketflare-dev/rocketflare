@@ -230,3 +230,4 @@ interface UserMenuLink
 - `label: string`
 - `icon: ComponentType<{ className?: string }>`
 - `guard?: NavGuard`
+- `badge?: ComponentType` — A count or mark shown at the end of the link, read when the menu is opened; renders nothing to hide.

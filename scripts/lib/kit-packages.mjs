@@ -833,6 +833,7 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'hooks/useFeatureFlags',
   'hooks/useGroups',
   'hooks/useHome',
+  'hooks/useHomeConnections',
   'hooks/useInvitations',
   'hooks/useMemberAccess',
   'hooks/useMembers',
@@ -925,6 +926,7 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'components/integrations/McpMyConnections',
   'components/integrations/McpOverview',
   'components/integrations/McpServerCard',
+  'components/integrations/OutstandingConnectionsBadge',
   'components/mcp/McpConnectionsTable',
   'hooks/useMcp',
 ])

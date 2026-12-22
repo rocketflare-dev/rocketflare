@@ -552,7 +552,7 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
               <ConnectionFacts key={c.id} connection={c} heading={several ? c.label : null} />
             ))
           )}
-          {mayConfigure && integration.auth.includes('oauth2') && (
+          {mayConfigure && integration.auth.includes('oauth2') && !integration.discoversSignIn && (
             <OwnAppSection
               integration={integration}
               installation={installation}

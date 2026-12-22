@@ -292,7 +292,7 @@
     "kit-core/./home/home#HOME_TEAM_FACES": { "kind": "const", "tier": "public", "hash": "ff00d872d6bf", "refs": [] },
     "kit-core/./home/home#HomeContext": { "kind": "interface", "tier": "public", "hash": "67cd15916158", "refs": ["AppConfig","AuthContext","CoreUnit","Database","Platform"] },
     "kit-core/./home/home#HomeSections": { "kind": "type", "tier": "public", "hash": "87b53e1cfdfe", "refs": ["HomeContext","HomeSummary","HomeUnitSection"] },
-    "kit-core/./home/home#HomeUnitSection": { "kind": "type", "tier": "public", "hash": "52022a9ffc7b", "refs": ["HomeSummary"] },
+    "kit-core/./home/home#HomeUnitSection": { "kind": "type", "tier": "public", "hash": "45cd47566338", "refs": ["HomeSummary"] },
     "kit-core/./home/home#homeSectionsOf": { "kind": "function", "tier": "public", "hash": "86ae8894b71c", "refs": ["CoreUnit","HomeSections"] },
     "kit-core/./home/home#homeSummary": { "kind": "function", "tier": "public", "hash": "45252e35bb8d", "refs": ["CoreUnit","HomeContext","HomeSummary"] },
     "kit-core/./http/api-prefixes#PUBLIC_SITES_WORKER_FIRST": { "kind": "const", "tier": "public", "hash": "f074fb711bac", "refs": [] },
