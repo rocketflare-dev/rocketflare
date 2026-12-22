@@ -39,7 +39,7 @@ packages/kit-*/           the kit's code; each README.md says where a new thing 
 - **A new business process is a domain**; a plugin is a capability several apps or domains reuse. Reach
   another domain through its `public.ts` along a `dependsOn` edge, or by its event, never its tables
 - **Import only a kit package's public subpaths**, never `/internal/`. Packages import only earlier ones:
-  contracts, core, ai, agents, mcp, platform-cloudflare, ui, sdk, cli, tools, examples, testkit, evals
+  contracts, core, ai, agents, integrations, mcp, platform-cloudflare, ui, sdk, cli, tools, examples, testkit, evals
 
 <!-- BEGIN:kit-sdk-index -->
 The names units import and the guides name, by package and subpath (generated). Every export, the test kit's included, with its lines: `grep -w <Name> docs/kit-sdk/llms.txt docs/kit-testkit/llms.txt`
@@ -60,6 +60,7 @@ The names units import and the guides name, by package and subpath (generated). 
 |events:{recordActivityAs}
 |http:{cookieJar,createRouter,rateLimit,requestCtx,RequestCtx,setFlowCookie,validate}
 |identity:{identityFor,IdpAppRole,provisionFor,resolveOwnerTenant,SsoRequirement}
+|integrations:{defineIntegration}
 |jobs:{jobCtx,JobCtx,JobHandler,perTenantTask}
 |knowledge:{EntityTypeRegistration,ingestDocument,ingestDocumentFile,ingestPlatformDocument,knowledgeSearchTool,searchKnowledge}
 |plugin-types:{AnyServerDomain,AnyServerPlugin,AnyUiDomain,AnyUiPlugin,PluginRouteTier,ServerPlugin,ServerUnit,UiPlugin,UiUnit}

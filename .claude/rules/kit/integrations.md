@@ -1,0 +1,82 @@
+---
+paths:
+  - packages/kit-integrations/src/**
+  - "**/integrations/**"
+  - apps/web/tests/**/*integration*
+---
+# Integrations: a vendor an organisation connects
+
+`pnpm integration new <id> [--auth apikey|oauth2] [--in <domain|plugin>]` writes the declaration, its test
+and, for OAuth, the operator's secret names. List the result under the unit's `integrations` slot and spread
+its config into the unit's shared `config`. What the kit holds and its gaps: `docs/CONCEPTS.md` §17.
+
+## Declaring
+
+- **Declare with `defineIntegration`** (`@rocketflare/kit-sdk/integrations`): id, `hosts`, auth, `ownership`
+  (`org`, `user` or `both`), a `health(client)`, tools. Never your own table, route, token column or crypto:
+  the kit holds the installation, the connection and the sealed credential, and a second copy has no
+  rotation, no audit and no health
+- **`hosts` is every host the vendor is called on**, bare names, https. A host you forget is refused at
+  run time; a wildcard or a host you do not need lets a model-chosen URL reach it
+- **A secret is only a name in the declaration** (`operatorApp: { clientIdKey, clientSecretKey }`), the value
+  in `.dev.vars` and `pnpm provision`, never in a toml, a default or a test
+- A vendor conversation the kit cannot do (m365's consent proof) is `completeConsent`, which hands back what
+  it proved; it never stores a token itself
+
+## Calling
+
+- **Reach a vendor only through `ctx.integrations.client({ integration })`** (tool, agent, event, job, cron,
+  email and public contexts; a job passes `tenantId`). `client.fetch` pins `hosts`, attaches the credential,
+  drops it on a redirect to another host, refreshes once on a 401, waits out a 429, and records who it ran
+  as. A bare `fetch` skips all of that and leaks the credential to whatever host the URL names
+- **Never store a token or read the vault.** No column, no jsonb, no log line, no tool result, no response.
+  A connection on the wire carries its state, never a credential
+- **A vendor SDK takes `client.sdk(factory)`**: hand it the `fetch` hook (host pinning, retries, spans), and
+  the `accessToken()` hook only when the SDK cannot take a fetch. `client.credentials()` is the escape hatch
+  and **host pinning is then yours**: a token sent to a host you did not check is a leak the kit cannot see
+- **An SDK must run on workerd and load with `import()` inside the handler**, never at the top of a file: a
+  Node-only SDK stops the Worker at deploy, and a heavy one slows every cold start. Prove it with `pnpm dev`,
+  not only the tests. When it does not run, use its types with `client.fetch`
+- **Plugin state** (a cursor, a mirror) lives in the unit's own table with a composite foreign key
+  `(tenant_id, connection_id)` to the connection, `onDelete: 'cascade'`. Never a jsonb on the connection, and
+  never a cascade left out: removing a connection would strand the rows
+
+## Who acts
+
+The context decides, never an argument. Never pass a user id to pick a credential.
+
+- **A run with a requester** uses that person's own connection; the organisation's is the fallback only for
+  `both`. For `user` alone a missing connection answers `not_connected`, which chat shows as Connect
+- **No requester** (an event, a cron, a job) uses the organisation's connection only. Borrowing a person's
+  token silently is a leak of their access
+- **`actAs` on `eventTrigger` or `eventBinding` needs that person's recorded consent** for the agent. The run
+  stays a system run with no access of its own
+- **A tool call names its integration**, and the existing `tool.called` row carries who it ran as. Never write
+  a second audit row, and never a tool outside the unit's `tools` list that calls the vendor unrecorded
+- **A handler for an event about a restricted row runs as the system actor**: send no more than the
+  connected party may see
+
+## Tools
+
+- Tools come from the declaration and are named `<id>_<tool>`. A write is `sideEffects` and needs approval; an
+  integration's tools reach chat, agent runs and MCP alike, under the other rules in `tools.md`
+- A model's URL or path is joined to the integration's own base, never used whole
+
+## Screens and words
+
+- **The overview is plain**: one card, one status, one button. "Connected", "Needs attention", "Reconnect
+  needed", "Turned off"; "Connect", "Reconnect", "Test connection". Never OAuth, token, scope, webhook,
+  endpoint, tenant or payload in the main view; ids, permissions and the vendor's error sit behind "Details"
+- **Every problem says what happened and what to do**, with the button that fixes it. An app rewords a
+  vendor's sign-in error with `errorWords`, never by editing the kit's words
+- A credential is write-only in every form. Show "Saved", never the value
+- Who sees a screen is the ability on the row (`Integration`, `IntegrationConnection`) plus the flag, never a
+  role name. Change it with `withCells` or `withAppRoles` (`.claude/skills/rf-how-do-i/roles.md`)
+
+## Testing
+
+- Import `@testkit/integrations`: `fakeVendor` (it refuses a host off the list and records who each call ran
+  as), `connectAs` (connects without a sign-in), `tenantIsolationCases`, `overMcpCases`. Copy the scaffold's
+  test; it passes as written
+- Prove another organisation cannot read the connection, and that a member cannot use another member's
+- Never call the real vendor in a test, and never put a real key in one

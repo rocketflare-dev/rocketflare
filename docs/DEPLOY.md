@@ -306,7 +306,9 @@ split the step.
 
 - To set a var the tomls do not list, add its key to **both**. A name that is missing takes its default
 - **Use different secrets in each environment**
-- **Rotating `OAUTH_ENCRYPTION_KEY` makes every stored AI key and OAuth token unreadable** ("Rollback"). Rotating
+- **Replacing `OAUTH_ENCRYPTION_KEY` outright makes every stored AI key and OAuth token unreadable** ("Rollback"); to
+  rotate without loss, keep the old value in `OAUTH_ENCRYPTION_KEY_PREVIOUS` until the nightly run has re-sealed
+  integrations' credentials (`SETUP.md`, "Integrations"). Rotating
   `INTERNAL_DISPATCH_SECRET` only makes jobs in flight retry
 - The page's `<title>` and description come from `APP_NAME` and `APP_TAGLINE` in `wrangler.toml` at build, whatever
   the environment

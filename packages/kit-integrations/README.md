@@ -5,7 +5,7 @@ installation of it, the connections under that (the organisation's own or a pers
 credentials, and the abilities that guard them. A provider is a `defineIntegration` in a unit's
 `integrations` slot, never a table, a route or crypto of its own.
 
-**Not here:** webhooks, the MCP client and the pages (later tickets of the same capability). The keyring itself is kit-core's (`identity/providers/internal/keyring.ts`); this
+**Not here:** webhooks and the MCP client (later phases). The keyring itself is kit-core's (`identity/providers/internal/keyring.ts`); this
 package seals its credentials through it.
 
 ## Where it sits

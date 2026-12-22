@@ -42,6 +42,58 @@ exports:
     change: compatible
   - row: kit-sdk/./secrets#verifyState
     change: compatible
+  - row: kit-agents/./definition#AgentContext
+    change: compatible
+  - row: kit-agents/./schema#agentRuns
+    change: compatible
+  - row: kit-ai/./knowledge/tools#AgentToolContext
+    change: compatible
+  - row: kit-contracts/./ai/audit#AUDIT_EVENT_TYPES
+    change: compatible
+  - row: kit-contracts/./ai/audit#AuditEventType
+    change: compatible
+  - row: kit-contracts/./ai/audit#auditEventSchema
+    change: compatible
+  - row: kit-contracts/./ai/audit#auditExportLineSchema
+    change: compatible
+  - row: kit-contracts/./ai/audit#auditExportQuerySchema
+    change: compatible
+  - row: kit-contracts/./home#homeSummarySchema
+    change: compatible
+  - row: kit-contracts/./routes/agents#exportAuditRoute
+    change: compatible
+  - row: kit-contracts/./routes/home#getHomeSummaryRoute
+    change: compatible
+  - row: kit-core/./home/home#HomeContext
+    change: compatible
+  - row: kit-core/./home/home#HomeUnitSection
+    change: compatible
+  - row: kit-sdk/./ai#AgentContext
+    change: compatible
+  - row: kit-sdk/./ai#AgentCtx
+    change: compatible
+  - row: kit-sdk/./ai#ToolCtx
+    change: compatible
+  - row: kit-sdk/./emit#AgentEventBinding
+    change: compatible
+  - row: kit-sdk/./emit#AgentEventTrigger
+    change: compatible
+  - row: kit-sdk/./emit#EventCtx
+    change: compatible
+  - row: kit-sdk/./jobs#BackgroundMethods
+    change: compatible
+  - row: kit-sdk/./schema-symbols#agentRuns
+    change: compatible
+  - row: kit-testkit/./fixtures/agent-runs#readRun
+    change: compatible
+  - row: kit-testkit/./fixtures/agent-runs#startRun
+    change: compatible
+  - row: kit-testkit/./integration#runAgent
+    change: compatible
+  - row: kit-ui/./hooks/useHome#homeSummaryQueryOptions
+    change: compatible
+  - row: kit-ui/./hooks/useHome#useHomeSummary
+    change: compatible
 ---
 
 ## What changed
@@ -68,9 +120,10 @@ The kit gains `kit:integrations`: one installation, connection and sealed-creden
 
 ## How to apply
 
-- Run `pnpm db:generate` if the app has its own tables, then `pnpm db:migrate`: the release adds migrations `apps/web/migrations/0055_kit-integrations.sql` (four tables) and `0056_kit-integrations-act-as.sql` (one), each with row-level security.
+- Run `pnpm db:generate` if the app has its own tables, then `pnpm db:migrate`: the release adds `apps/web/migrations/0055_kit-integrations.sql` (four tables), `0056_kit-integrations-act-as.sql` (one table), `0057_kit-integrations-health.sql` (a counters table and notice columns) and `0058_agent-runs-act-as.sql` (one nullable column on `agent_runs`), each table with row-level security.
 - To rotate `OAUTH_ENCRYPTION_KEY`, put the old value in `OAUTH_ENCRYPTION_KEY_PREVIOUS` (a secret, never in a toml), set the new one, deploy, and drop the previous one after the nightly `rotateIntegrationSecrets` run reports nothing failed. Add the name to `apps/web/.dev.vars.example` if the app keeps its own copy.
 - If the app builds a `HomeSummary` by hand (a test helper, a seed), add `integrations: null`. If it lists the crons it expects, the integrations unit shares `16 * * * *` and `0 4 * * *`; no toml changes.
+- Add `integrations` to `FEATURES_ENABLED` in both tomls only where the app wants the surface; it is fail-closed, so an app that does nothing keeps every integrations route and screen dark. A deployment may set `INTEGRATIONS_RETENTION_DAYS` (default 30) and `INTEGRATIONS_REFRESH_CLAIM_SECONDS` (default 30) in both tomls' `[vars]`.
 - Add the new subjects to any app-owned role matrix that lists every subject by hand (`Integration`, `IntegrationConnection`); an app that uses `kitRoles`, `withCells` or `withAppRoles` needs nothing.
 - A plugin that sealed its own values with `sealSecret` needs nothing: its old values open and are written in the new form on their next save. A downgrade after the first new write cannot read `v1.` values.
 
@@ -80,12 +133,13 @@ The kit gains `kit:integrations`: one installation, connection and sealed-creden
 - `apps/web/src/config.ts` → `integrationsConfig` is added to the slices → keep the app's own slices beside it.
 - `apps/web/src/ui/{App.tsx,kit.ts,pages/settings/{tabs.ts,SettingsLayout.tsx},pages/admin/AdminLayout.tsx}` → one route, one user-menu link, one settings tab and one admin tab are added → keep both when merging.
 - `apps/web/src/api/index.ts` → one more mount line, `['/api/integrations', integrationsRouter, requireFeature('integrations')]`, and its import → keep both when merging.
-- `apps/web/migrations/meta/_journal.json` → a second entry, `0056_kit-integrations-act-as` → keep both and the app's own entries after them.
+- `apps/web/migrations/meta/_journal.json` → entries `0055_kit-integrations` to `0058_agent-runs-act-as` → keep all four and the app's own entries after them.
 - `apps/web/src/db/schema/index.ts` → one more `export * from '@rocketflare/kit-integrations/schema'` line → keep it.
 
 ## Verify
 
 - `pnpm test --kit kit-integrations` passes.
+- `pnpm integration new smoke --auth apikey --in <a domain>` writes a declaration and a test that passes as written (`pnpm test config`); delete both afterwards.
 - `pnpm web roles:table` shows `Integration` and `IntegrationConnection` rows, and `docs/roles-table.md` is unchanged after it.
 - `pnpm gate` passes.
 - Connecting from the screen works end to end. `POST /api/integrations/:id/connections` with `method: 'oauth2'` answers `{ kind: 'redirect', url }` (authorization code with PKCE, or admin consent through the provider's hook) or connects client credentials at once; the 501 `oauth_not_available` is gone. The vendor's redirect lands on the public `GET /api/integrations/callback` (`apps/web/src/api/routes/integrations-callback.ts`, rate-limited, registered before the authed mount): the signed state and the session cookie must name the same person in the same organisation, the ability is asked again, and every outcome is a redirect to `/settings/integrations` carrying `?connected=<id>` or `?integration_error=<code>` from a fixed list, never a message or a secret. Register `<APP_URL>/api/integrations/callback` with each vendor app.
