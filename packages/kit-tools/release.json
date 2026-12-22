@@ -1411,7 +1411,7 @@
     "kit-sdk": {
       "name": "@rocketflare/kit-sdk",
       "version": "1.14.0",
-      "digest": "d684459a3a2d6d34134cd3509d5d3118e4755e577ab4952fdb6f250567b40a60",
+      "digest": "354df736f48fd201868e9e9cb5c61b842eed18cacb46836b9d54c070329af374",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1465,7 +1465,7 @@
         "src/workflow.ts": "afd34d66db01ac301a26e441480e05705f9aaa184044af5fee78d37637944aca",
         "tests/api/agent-ingest.test.ts": "c66ee089d9e5536a049b3096d7281fadfe4ef544407f77473564fd51dea00a46",
         "tests/api/context-forms.test.ts": "9fedc5d2db46c93be25b30f756996649c8fe4a45c819cb81608813594f1aca7b",
-        "tests/api/integrations-context.test.ts": "ffd03ac863222ca3bce73c53751fd3759af095a520bf104864ae75ad4f262ad8",
+        "tests/api/integrations-context.test.ts": "15b08b406be633033849aae58c3e766099cedc2d7984e6f8e4e462209ae64abf",
         "tests/api/knowledge-reads.test.ts": "7f7d636d4c9dced7912ee0f73c87224fa19cccef4aab91b7f0a268f76be1a2d3",
         "tests/api/knowledge-search-tool.test.ts": "a5f9d49a196b7ffc36321ff14b70ba992aebdd8ce9440d4a54c8e60288b32d88",
         "tests/api/mcp-plugin-tools.test.ts": "62f1008aa36c2fd3a73e1730f5e0dd8cd2a54641aa421b3ad22b156f4464f885",
@@ -1510,7 +1510,7 @@
     "kit-testkit": {
       "name": "@rocketflare/kit-testkit",
       "version": "1.14.0",
-      "digest": "7b6837fae1b8c299fac2bab202728fb6809dc24fb7813ef17ba7faaea935a2d4",
+      "digest": "a01ea5860168a069d27a228e5005425c1d0ec4ecc752c56166331a64bd562887",
       "dependencies": {
         "@iarna/toml": "2.2.5",
         "@modelcontextprotocol/client": "2.4.0",
@@ -1541,7 +1541,7 @@
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "README.md": "79db2f0f0035006a1726acb29137c78eba9dabb496b84b9b6d47f9dbf75e463a",
-        "ROUTE-CASES.md": "ff427fd7b0717f10d721352cab3ab055d89f30c797a56e95d1a2996708d6d662",
+        "ROUTE-CASES.md": "c19aaf2efbe54bf249d950240426544f25142596f39e2eb44826052f89f4ba84",
         "checks/api/agent-recordings.test.ts": "49f2bf2ae2ac87b2a1204d19224edd1eeafc79b7f81541f0f4ed2b14f6b550fa",
         "checks/api/api-prefixes.test.ts": "d0c5f90b604600c3b60fc79e3cdc6ad7a67cffa0a10ff982e880ef587dc5b2c5",
         "checks/api/middleware-once.test.ts": "b8d51a77d68eb2898a7eea5fa90c7c76dc619686c5fc4a791dfce887d76f8c49",
@@ -1732,7 +1732,7 @@
         "src/conformance/routes/app-host.ts": "c3ec5ec83b2625349a71aa874f805dc37ccd2d1f9fa32a147e43476690d47c88",
         "src/conformance/routes/auth.ts": "2cc62b7194fc4d7e0dee705ab80f095bdac073fbbe167867f256c58429a5851c",
         "src/conformance/routes/budgets.ts": "da19eb58ee981f7eae53cdbbdc354d60393d19d1e62ce0761edd41ce00fecb4b",
-        "src/conformance/routes/cases.ts": "80c605256d7b2c641f745b6c48eb78f9f5ad08ea5d9fe357394ed53edc18e44e",
+        "src/conformance/routes/cases.ts": "7dbf4e299599276f61d4bc2114686f40da1b5bc21e1d1007cf00cc7d47e39f33",
         "src/conformance/routes/chat.ts": "ee172fb517ba8b939123eef931c5025ee9fa6d3902f2c93d7e49a262380f923d",
         "src/conformance/routes/documents.ts": "aee7952bcda0416b8e553de5654556b2f175fcfb85774c124ba2c36a0ce960be",
         "src/conformance/routes/domain-grants.ts": "cb4adb50f8138256122d0e3209106d871309c96b5936e8db8894af1a0355cbd1",
