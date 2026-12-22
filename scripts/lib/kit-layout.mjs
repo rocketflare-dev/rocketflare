@@ -809,6 +809,8 @@ export const LAYOUT = Object.freeze({
       'revoke.ts':
         'new in 1.x: revoking a credential at the vendor on disconnect and remove, best effort',
       'lifecycle.ts': 'new in 1.x: what a membership ending does to connections',
+      'internal/base-url.ts':
+        'new in 1.x: an installation’s address, read for the clients built from a connection row',
       'internal/database.ts': 'new in 1.x: the package’s view of the database',
       'tables/integrations.ts': 'new in 1.x: the five tenant tables',
       'client/url-guard.ts':

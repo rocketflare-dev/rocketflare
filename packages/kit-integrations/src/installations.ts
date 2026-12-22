@@ -9,12 +9,13 @@
  * **No secret ever leaves.** The organisation's own app secret is write-only (sealed with the
  * installation's id as AAD); a response says only whether one is set.
  */
-import type {
-  IntegrationConnection,
-  IntegrationInstallation,
-  IntegrationOverviewResponse,
-  IntegrationPolicy,
-  UpdateIntegrationInstallationRequest,
+import {
+  type IntegrationConnection,
+  type IntegrationInstallation,
+  type IntegrationOverviewResponse,
+  type IntegrationPolicy,
+  integrationBaseUrlSchema,
+  type UpdateIntegrationInstallationRequest,
 } from '@rocketflare/kit-contracts/integrations'
 import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
 import {
@@ -188,9 +189,21 @@ export async function updateInstallationAs(
     }
   }
 
-  if (request.baseUrl !== undefined && request.baseUrl !== null && !definition.baseUrl) {
-    throw new BadRequestError(`${definition.title} takes no address`, 'invalid_base_url')
+  // The address is checked here, not only by the route's schema: a service called any other way
+  // holds the same rule, and what is stored is always an origin on a public https host.
+  let baseUrl: string | null | undefined
+  if (request.baseUrl !== undefined && request.baseUrl !== null) {
+    if (!definition.baseUrl) {
+      throw new BadRequestError(`${definition.title} takes no address`, 'invalid_base_url')
+    }
+    const parsed = integrationBaseUrlSchema.safeParse(request.baseUrl)
+    if (!parsed.success) throw new ValidationError(parsed.error.issues)
+    baseUrl = parsed.data
+  } else if (request.baseUrl === null) {
+    baseUrl = null
   }
+  // Changing the address re-pins the connections to the new host; it disconnects nothing.
+  const addressChanged = baseUrl !== undefined && baseUrl !== (existing?.baseUrl ?? null)
 
   const id = existing?.id ?? crypto.randomUUID()
   const policy: IntegrationPolicy = {
@@ -234,7 +247,7 @@ export async function updateInstallationAs(
     policy,
     settings,
     updatedByUserId: auth.user.id,
-    ...(request.baseUrl !== undefined ? { baseUrl: request.baseUrl } : {}),
+    ...(baseUrl !== undefined ? { baseUrl } : {}),
     ...own,
   }
   const [row] = await db
@@ -271,7 +284,15 @@ export async function updateInstallationAs(
         subjectType: 'Integration',
         subjectId: row.id,
         // Which parts changed; never a value (a secret, a setting).
-        metadata: { integrationId, changed: Object.keys(request) },
+        metadata: {
+          integrationId,
+          changed: Object.keys(request),
+          // The address is not a secret: the audit says which host it moved from and to.
+          ...(addressChanged && {
+            baseUrlFrom: existing?.baseUrl ?? null,
+            baseUrlTo: baseUrl,
+          }),
+        },
       },
       auth.actor
     )

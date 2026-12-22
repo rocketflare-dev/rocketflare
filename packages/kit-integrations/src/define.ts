@@ -139,6 +139,13 @@ export interface IntegrationClient {
   }
   /** Whom the call runs as: `person`, `system:<unit>` or `act_as:<userId>`. */
   readonly actingAs: string
+  /**
+   * The organisation's address for this vendor (`https://jira.acme.com`, an origin), when the
+   * integration declares `baseUrl` and an admin has entered one; else null. Calls are pinned to its
+   * host as well as to `hosts`, and `fetch('/rest/api/2/myself')` joins a path to it. `health` and
+   * tools build their URLs from it, never from a literal.
+   */
+  readonly baseUrl: string | null
 }
 
 /** What a vendor tells the kit about the account a connection was made for. */

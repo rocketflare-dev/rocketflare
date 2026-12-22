@@ -6,6 +6,7 @@
 
 export type IntegrationErrorCode =
   | 'host_not_allowed'
+  | 'base_url_missing'
   | 'redirect_refused'
   | 'timeout'
   | 'response_too_large'

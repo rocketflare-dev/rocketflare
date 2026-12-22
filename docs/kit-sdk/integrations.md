@@ -109,6 +109,7 @@ interface IntegrationClient
 - `sdk<T>(factory: (hooks: IntegrationSdkHooks) => T): T` — A vendor SDK built on this client's `fetch` (preferred) or its token provider.
 - `readonly connection: { readonly id: string readonly ownerType: 'org' | 'user' readonly ownerUserId: string | null }` — The connection this client acts for.
 - `readonly actingAs: string` — Whom the call runs as.
+- `readonly baseUrl: string | null` — The organisation's address for this vendor (`https://jira.acme.com`, an origin), when the integration declares `baseUrl` and an admin has entered one; else null.
 
 ## IntegrationConnectedContext
 
@@ -227,7 +228,7 @@ type. Declared in `packages/kit-integrations/src/client/errors.ts`.
 What the client throws.
 
 ```ts
-type IntegrationErrorCode = | 'host_not_allowed' | 'redirect_refused' | 'timeout' | 'response_too_large' | 'rate_limited' | 'needs_reconnect' | 'not_connected' | 'credential_missing' | 'token_refused' | 'token_unavailable' | 'request_failed'
+type IntegrationErrorCode = | 'host_not_allowed' | 'base_url_missing' | 'redirect_refused' | 'timeout' | 'response_too_large' | 'rate_limited' | 'needs_reconnect' | 'not_connected' | 'credential_missing' | 'token_refused' | 'token_unavailable' | 'request_failed'
 ```
 
 ## IntegrationHealth
