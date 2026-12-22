@@ -1237,6 +1237,11 @@ const INTEGRATIONS_ENTRIES = Object.freeze([
   'client/client',
   'client/errors',
   'client/url-guard',
+  // Health states and the probe, the notices a state change sends (the function a caller hands the
+  // client as `onStateChange`), and the platform admin's counts.
+  'health',
+  'notices',
+  'admin',
 ])
 
 /** kit-mcp's public modules. */
@@ -1337,6 +1342,7 @@ const CLI_ENTRIES = Object.freeze([
   'commands/features',
   'commands/feedback',
   'commands/groups',
+  'commands/integrations',
   'commands/keys',
   'commands/login',
   'commands/logout',

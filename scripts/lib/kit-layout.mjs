@@ -812,6 +812,14 @@ export const LAYOUT = Object.freeze({
       'client/tools.ts':
         'new in 1.x: an integration’s tools for chat, runs and MCP, one audit thread',
       'client/env.ts': 'new in 1.x: what the client and token machinery are handed',
+      'health.ts':
+        'new in 1.x: a connection’s state from its daily call counters and the hourly probe',
+      'notices.ts':
+        'new in 1.x: the plain-words notifications and emails for a connection that stopped working or a secret about to expire',
+      'home.ts': 'new in 1.x: Home’s “Integrations need attention”, only when something is wrong',
+      'admin.ts':
+        'new in 1.x: the platform admin’s counts of connections by state, counts and ids only',
+      'retention.ts': 'new in 1.x: deleting the operational tables’ rows past their retention',
     },
   },
 
@@ -1104,6 +1112,8 @@ export const LAYOUT = Object.freeze({
     large: {},
     single: {},
     added: {
+      'commands/integrations.ts':
+        'new in 1.x: `integrations list|status|test` over the integrations routes, with the screens’ plain status words',
       'report.ts':
         "the CLI's one error report, public: `reportError`, which the app's cli.ts calls for anything a command throws (the human line on stderr, the envelope on stdout under --json)",
     },

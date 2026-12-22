@@ -8,14 +8,17 @@ import type { IntegrationsConfig } from '../config'
 import type { IntegrationsDatabase } from '../internal/database'
 import type { IntegrationUnit } from '../registry'
 
-/** The state a connection moved to and why, for whoever notifies the people who can act. */
+/**
+ * The state a connection moved to and why, for whoever notifies the people who can act
+ * (`stateChangeNotifier` in `../notices.ts`). `healthy` is a recovery.
+ */
 export interface ConnectionStateChange {
   readonly tenantId: string
   readonly connectionId: string
   readonly integrationId: string
   readonly ownerType: 'org' | 'user'
   readonly ownerUserId: string | null
-  readonly state: 'needs_reconnect' | 'error' | 'degraded'
+  readonly state: 'needs_reconnect' | 'error' | 'degraded' | 'healthy'
   readonly code: string
 }
 
@@ -49,7 +52,7 @@ export interface ClientEnv {
   /** Starts a trace for a call made outside any active span (a route, a sync job). */
   readonly tracer?: Tracer
   readonly limits?: Partial<ClientLimits>
-  /** Called when a call moves a connection to a worse state (T4 notifies from here). */
+  /** Called when a call moves a connection to a worse state (`stateChangeNotifier` is what a caller hands here). */
   readonly onStateChange?: (change: ConnectionStateChange) => void | Promise<void>
 }
 

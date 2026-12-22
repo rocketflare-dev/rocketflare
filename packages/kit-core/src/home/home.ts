@@ -31,10 +31,15 @@ export interface HomeContext {
   platform: Pick<Platform, 'ai'>
   auth: TenantAuth
   now?: Date
+  /** The app's units, for a section that words something by a unit's declaration (`homeSummary` sets it). */
+  units?: readonly CoreUnit[]
 }
 
 /** The parts of Home a unit answers; the rest are kit-core's own. */
-export type HomeUnitSection = keyof Pick<HomeSummary, 'chat' | 'agents' | 'knowledge' | 'spend'>
+export type HomeUnitSection = keyof Pick<
+  HomeSummary,
+  'chat' | 'agents' | 'knowledge' | 'spend' | 'integrations'
+>
 
 /** A unit's Home parts: each loads its part for the reader, or `null` when they may not see it. */
 export type HomeSections = {
@@ -66,15 +71,16 @@ export async function homeSummary(
   units: readonly CoreUnit[]
 ): Promise<HomeSummary> {
   const sections = homeSectionsOf(units)
-  const [chat, agents, knowledge, team, spend, activity] = await Promise.all([
+  const [chat, agents, knowledge, integrations, team, spend, activity] = await Promise.all([
     sections.chat?.(ctx) ?? null,
     sections.agents?.(ctx) ?? null,
     sections.knowledge?.(ctx) ?? null,
+    sections.integrations?.({ ...ctx, units }) ?? null,
     homeTeam(ctx),
     sections.spend?.(ctx) ?? null,
     homeActivity(ctx),
   ])
-  return { chat, agents, knowledge, team, spend, activity }
+  return { chat, agents, knowledge, integrations, team, spend, activity }
 }
 
 async function homeTeam({ db, auth }: HomeContext): Promise<HomeTeam | null> {

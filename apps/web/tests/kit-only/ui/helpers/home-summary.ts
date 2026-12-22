@@ -80,6 +80,7 @@ export function summary(overrides: Partial<HomeSummary> = {}): HomeSummary {
     chat: { ready: true },
     agents: { days: days(14), recent: [], previous: { runs: 0, succeeded: 0 }, byAgent: [] },
     knowledge: { recent: [DOC], total: 1, pending: 0 },
+    integrations: null,
     team: TEAM,
     spend: null,
     activity: [INVITED],

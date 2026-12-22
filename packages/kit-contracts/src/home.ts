@@ -181,10 +181,40 @@ const homeSpendLineSchema = z.object({
 })
 export type HomeSpendLine = z.infer<typeof homeSpendLineSchema>
 
+/**
+ * One connection that needs a person, in plain words (`kit:integrations`): what happened, and the
+ * one thing to do. `status` is the wording's key: "Needs attention" or "Reconnect needed".
+ */
+const homeIntegrationItemSchema = z.object({
+  connectionId: z.string().uuid(),
+  integrationId: z.string(),
+  /** The integration's name ("Microsoft 365"). */
+  title: z.string(),
+  status: z.enum(['needs_attention', 'reconnect_needed']),
+  statusLabel: z.string(),
+  /** What happened and what to do. No codes, no vendor text. */
+  message: z.string(),
+  /** Whether the reader may act on it; otherwise `message` says whom to ask. */
+  canFix: z.boolean(),
+  /** The button's label ("Reconnect", "Test connection"); null when the reader cannot fix it. */
+  action: z.string().nullable(),
+})
+export type HomeIntegrationItem = z.infer<typeof homeIntegrationItemSchema>
+
+/** Integrations that need attention. `null` when nothing is wrong (or the reader sees none). */
+export const homeIntegrationsSchema = z.object({
+  items: z.array(homeIntegrationItemSchema).min(1),
+  /** How many need attention in all; `items` is the first few. */
+  total: z.number().int().positive(),
+})
+export type HomeIntegrations = z.infer<typeof homeIntegrationsSchema>
+
 export const homeSummarySchema = z.object({
   chat: homeChatSchema.nullable(),
   agents: homeAgentsSchema.nullable(),
   knowledge: homeKnowledgeSchema.nullable(),
+  /** Shown only when something is wrong; `null` otherwise. */
+  integrations: homeIntegrationsSchema.nullable(),
   team: homeTeamSchema.nullable(),
   /** Admin-level only, and only when a daily budget is set — otherwise there is nothing to measure. */
   spend: z.object({ lines: z.array(homeSpendLineSchema).min(1) }).nullable(),
