@@ -285,7 +285,9 @@ export async function testConnectionAs(
   }
   const definition = registeredIntegration(units, row.integrationId)?.definition
   if (!definition?.health) return { state: row.state, checkedAt, problem: row.lastProblem }
+  const startedAt = Date.now()
   const verdict = await runProbe(probe, row)
+  const durationMs = Math.max(0, Date.now() - startedAt)
   const next = verdict.ok
     ? ({ state: 'healthy', lastProblem: null } as const)
     : ({
@@ -298,5 +300,5 @@ export async function testConnectionAs(
     .where(
       and(eq(integrationConnections.tenantId, tenantId), eq(integrationConnections.id, row.id))
     )
-  return { state: next.state, checkedAt, problem: next.lastProblem }
+  return { state: next.state, checkedAt, problem: next.lastProblem, durationMs }
 }

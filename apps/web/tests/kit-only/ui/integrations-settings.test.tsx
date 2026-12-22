@@ -345,6 +345,103 @@ describe('Settings → Integrations', () => {
     )
   })
 
+  it('R2: a test that works says so in the card, in a live region, and shows no toast', async ({
+    skip,
+  }) => {
+    const role = manager()
+    if (!role) return skip('no role of this app manages integrations')
+    const fetchMock = stub({
+      [`POST /api/integrations/connections/${ID(1)}/test`]: {
+        state: 'healthy',
+        checkedAt: new Date().toISOString(),
+        problem: null,
+        durationMs: 420,
+      },
+    })
+    await renderAdminTab(role)
+    const calendar = screen.getByRole('listitem', { name: 'Calendar' })
+    fireEvent.click(mainButton(calendar, 'Test connection'))
+    await waitFor(() =>
+      expect(within(calendar).getByText(/^Working\. Calendar answered/)).toBeVisible()
+    )
+    expect(within(calendar).getByText(/answered just now, in under a second\./)).toBeInTheDocument()
+    expect(within(calendar).getByRole('status')).toHaveAttribute('aria-live', 'polite')
+    expect(within(calendar).getByText('Checked just now')).toBeInTheDocument()
+    expect(document.querySelector('[data-sonner-toast], .toast, [role="alert"]')).toBeNull()
+    expect(
+      fetchMock.mock.calls.filter(([url]) => String(url).endsWith(`${ID(1)}/test`))
+    ).toHaveLength(1)
+  })
+
+  it('R2: while a test runs the button says Testing and is disabled', async ({ skip }) => {
+    const role = manager()
+    if (!role) return skip('no role of this app manages integrations')
+    const base = stub()
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).endsWith('/test') ? new Promise<Response>(() => {}) : base(input, init)
+    )
+    await renderAdminTab(role)
+    const calendar = screen.getByRole('listitem', { name: 'Calendar' })
+    fireEvent.click(mainButton(calendar, 'Test connection'))
+    const busy = await within(calendar).findByRole('button', { name: 'Testing…' })
+    expect(busy).toBeDisabled()
+  })
+
+  it('R2: a test that fails says what happened and offers the button that fixes it', async ({
+    skip,
+  }) => {
+    const role = manager()
+    if (!role) return skip('no role of this app manages integrations')
+    stub({
+      [`POST /api/integrations/connections/${ID(1)}/test`]: {
+        state: 'needs_reconnect',
+        checkedAt: new Date().toISOString(),
+        problem: { code: 'invalid_grant', message: 'refused', at: new Date().toISOString() },
+      },
+    })
+    await renderAdminTab(role)
+    const calendar = screen.getByRole('listitem', { name: 'Calendar' })
+    fireEvent.click(mainButton(calendar, 'Test connection'))
+    expect(
+      await within(calendar).findByText(/Calendar stopped accepting our sign-in\. Reconnect/)
+    ).toBeInTheDocument()
+    expect(within(calendar).getAllByRole('button', { name: 'Reconnect' })).toHaveLength(1)
+    expect(within(calendar).getByText('Reconnect needed')).toBeInTheDocument()
+    expect(within(calendar).queryByText(/^Working\./)).toBeNull()
+  })
+
+  it('R2: one connection shows its actions once; several get a row each', async ({ skip }) => {
+    const role = manager()
+    if (!role) return skip('no role of this app manages integrations')
+    stub()
+    const view = await renderAdminTab(role)
+    const calendar = screen.getByRole('listitem', { name: 'Calendar' })
+    expect(within(calendar).getAllByRole('button', { name: 'Test connection' })).toHaveLength(1)
+    expect(within(calendar).getAllByRole('button', { name: 'Turn off' })).toHaveLength(1)
+    expect(within(calendar).queryByText(/Last checked/)).toBeNull()
+    expect(within(calendar).getByText('Who can connect')).toBeInTheDocument()
+    view.unmount()
+    const first = overview.items[0] as (typeof overview.items)[number]
+    stubFetch({
+      '/api/integrations': {
+        items: [
+          {
+            ...first,
+            integration: descriptor({ id: 'calendar', title: 'Calendar', many: true }),
+            organisationConnections: [
+              connection(1, 'calendar', { label: 'Sales' }),
+              connection(7, 'calendar', { label: 'Support' }),
+            ],
+          },
+        ],
+      },
+    })
+    await renderAdminTab(role)
+    const many = screen.getByRole('listitem', { name: 'Calendar' })
+    expect(within(many).getAllByRole('button', { name: 'Test connection' })).toHaveLength(2)
+    expect(within(many).getAllByRole('button', { name: 'Turn off' })).toHaveLength(2)
+  })
+
   it('R6: the bring-your-own-app screen uses plain words: App ID and App secret, no OAuth, token, scope or client jargon', async ({
     skip,
   }) => {
@@ -500,5 +597,21 @@ describe('My connections', () => {
       owner: 'user',
       returnTo: '/my-connections',
     })
+  })
+
+  it('R2: a test in My connections answers in the card too', async ({ skip }) => {
+    const role = roleThatCan('manage', 'IntegrationConnection')
+    if (!role) return skip('no role of this app manages connections')
+    stub({
+      [`POST /api/integrations/connections/${ID(4)}/test`]: {
+        state: 'healthy',
+        checkedAt: new Date().toISOString(),
+        problem: null,
+      },
+    })
+    renderWithProviders(<MyConnections />, { route: '/my-connections', session: sessionFor(role) })
+    const notes = await screen.findByRole('listitem', { name: 'Notes' })
+    fireEvent.click(mainButton(notes, 'Test connection'))
+    expect(await within(notes).findByText(/^Working\. Notes answered just now\.$/)).toBeVisible()
   })
 })

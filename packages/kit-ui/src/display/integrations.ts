@@ -11,6 +11,7 @@ import {
   type IntegrationConnectionState,
   type IntegrationOverviewItem,
 } from '@rocketflare/kit-contracts/integrations'
+import { timeAgo } from './format'
 
 /** The status a card shows. `none` is "nothing connected yet", the one status with no connection. */
 export type CardStatus = IntegrationConnectionState | 'none'
@@ -64,6 +65,9 @@ export const ACTION_LABELS: Record<CardAction, string> = {
 
 export const TURN_OFF_LABEL = 'Turn off'
 
+/** The test button while the answer is on its way. */
+export const TESTING_LABEL = 'Testing…'
+
 /** Which connection the main button acts on: the first one in the card's status. */
 export function connectionToAct(
   connections: readonly IntegrationConnection[],
@@ -89,6 +93,23 @@ export function problemSentence(title: string, state: IntegrationConnectionState
     default:
       return null
   }
+}
+
+/** The calm line after a test that worked: who answered, when, and how fast when the server said. */
+export function testSuccessSentence(title: string, checkedAt: Date, durationMs?: number): string {
+  const when = timeAgo(checkedAt)
+  const took =
+    durationMs === undefined
+      ? ''
+      : durationMs < 1000
+        ? ', in under a second'
+        : `, in ${(durationMs / 1000).toFixed(1)} seconds`
+  return `Working. ${title} answered ${when}${took}.`
+}
+
+/** The quiet "Checked just now" beside the status, from the last time anything was checked. */
+export function checkedSentence(checkedAt: Date | null | undefined): string | null {
+  return checkedAt ? `Checked ${timeAgo(checkedAt)}` : null
 }
 
 /** The sentence and the button for each `?integration_error=<code>` the sign-in redirect may carry. */

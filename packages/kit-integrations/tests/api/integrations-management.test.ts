@@ -95,6 +95,7 @@ describe('R2 the first check and Test make a connection manageable', () => {
     expect(JSON.stringify(thrown)).not.toContain('secret-detail')
     const up = await testConnectionAs(admin(verdict({ ok: true })), id)
     expect(up).toMatchObject({ state: 'healthy', problem: null })
+    expect(up.durationMs).toBeGreaterThanOrEqual(0)
   })
 
   it('R2 with no probe supplied Test runs the integration’s own health through the client', async () => {
