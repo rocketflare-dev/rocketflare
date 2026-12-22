@@ -221,7 +221,7 @@ export async function connectAs(
       tenantId: tenant.id,
       integrationId: integration.id,
       enabled: true,
-      policy: { allowUserConnections: true, extraScopes: [], mcpServers: 'off' },
+      policy: { allowUserConnections: true, extraScopes: [] },
     })
     .onConflictDoUpdate({
       target: [integrationInstallations.tenantId, integrationInstallations.integrationId],

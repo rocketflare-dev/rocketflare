@@ -11,8 +11,9 @@
  * (a bad id, no hosts, a token URL off the allow-list, two fields of one name), naming every
  * problem at once.
  *
- * Inbound and outbound webhooks and the MCP kind are declared in later phases; the shape grows by
- * adding optional slots, never by changing these.
+ * Inbound and outbound webhooks are declared in later phases; the shape grows by adding optional
+ * slots, never by changing these. A remote MCP server is not declared: an admin adds it at run
+ * time, under the reserved id `mcp` (`MCP_INTEGRATION_ID`).
  */
 
 import type { AgentToolContext } from '@rocketflare/kit-ai/knowledge/tools'
@@ -23,7 +24,7 @@ import type {
   IntegrationOAuthFlow,
   IntegrationOwnership,
 } from '@rocketflare/kit-contracts/integrations'
-import { INTEGRATION_ID_PATTERN } from '@rocketflare/kit-contracts/integrations'
+import { INTEGRATION_ID_PATTERN, MCP_INTEGRATION_ID } from '@rocketflare/kit-contracts/integrations'
 import type { JobInput } from '@rocketflare/kit-contracts/registry/jobs'
 import type { z } from 'zod'
 
@@ -224,8 +225,18 @@ export interface IntegrationDefinition<Settings extends z.ZodType = z.ZodType> {
   readonly icon?: string
   /** What a connection may do, as plain sentences ("Can read calendars"). */
   readonly permissions?: readonly string[]
-  /** The allow-list: the client refuses every other host. Bare hostnames, no scheme, no path. */
+  /**
+   * The allow-list: the client refuses every other host. Bare hostnames, no scheme, no path. May
+   * be empty only with `baseUrl`, whose host the installation supplies.
+   */
   readonly hosts: readonly string[]
+  /**
+   * The vendor's address differs per organisation (a self-hosted server, a regional site): an
+   * admin enters it on the installation, checked by `integrationBaseUrlSchema` (https, no port, no
+   * user name, a public host) and kept as its origin. `by: 'admin'` is the only source; `label`
+   * names the field.
+   */
+  readonly baseUrl?: { readonly by: 'admin'; readonly label: string; readonly help?: string }
   /** One or more ways to connect. */
   readonly auth: readonly IntegrationAuth[]
   /** Who may own a connection: the organisation, one person, or either. */
@@ -313,9 +324,17 @@ function hostOf(url: string): string | null {
 export function integrationProblems(def: IntegrationDefinition): string[] {
   const problems: string[] = []
   if (!INTEGRATION_ID_PATTERN.test(def.id)) problems.push(`id "${def.id}" is not a valid id`)
+  if (def.id === MCP_INTEGRATION_ID) {
+    problems.push(`id "${MCP_INTEGRATION_ID}" is reserved for the remote MCP servers`)
+  }
   if (!def.title.trim()) problems.push('title is empty')
   if (!def.description.trim()) problems.push('description is empty')
-  if (def.hosts.length === 0) problems.push('hosts is empty: the client would refuse every call')
+  if (def.hosts.length === 0 && !def.baseUrl) {
+    problems.push('hosts is empty: the client would refuse every call')
+  }
+  if (def.baseUrl && !def.baseUrl.label.trim()) {
+    problems.push('baseUrl needs a label for the field')
+  }
   for (const host of def.hosts) {
     if (!HOST_PATTERN.test(host)) {
       problems.push(`host "${host}" is not a bare lower-case hostname (no scheme, port or path)`)

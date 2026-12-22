@@ -1,0 +1,130 @@
+/**
+ * The remote MCP servers' tables and the organisation's integration settings. All are
+ * tenant-scoped and call `tenantIsolation()`. The contracts: `@rocketflare/kit-contracts/integrations`.
+ *
+ * - `integration_org_settings` — one row per organisation that has set its policy; no row is every
+ *   default (`mcp_servers = 'off'`). The unit's own row, like `mcp_settings`, rather than a key in
+ *   `tenant_settings.settings`: that bag is the app's, shallow-merged by a route that neither
+ *   validates nor audits it, and kit-core cannot know this unit's fields.
+ * - `integration_mcp_servers` — a server an admin added: its URL, how it signs in (never the key:
+ *   that is a connection's credential in the vault), whose connection its tools use, its trust
+ *   (`untrusted` by default) and the cached `tools/list`. The slug names its tools, so it is unique
+ *   per organisation. Its connections are `integration_connections` rows of the reserved
+ *   integration `mcp`, keyed to it by `(tenant_id, mcp_server_id)` and deleted with it.
+ * - `integration_mcp_tool_exposures` — the admin's decision on one tool, by name: offered or not,
+ *   and a side-effect override. Rows, not a field of the cache, so a refresh never loses a
+ *   decision and a tool the server drops and lists again comes back as the admin left it. No row
+ *   is not offered.
+ */
+import type {
+  IntegrationMcpAuth,
+  IntegrationMcpServerPolicy,
+  IntegrationMcpSideEffects,
+  IntegrationMcpTool,
+  IntegrationMcpTrust,
+  IntegrationOwnership,
+} from '@rocketflare/kit-contracts/integrations'
+import { tenantRef, timestamps } from '@rocketflare/kit-core/db/internal/columns'
+import { tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
+import { tenants, users } from '@rocketflare/kit-core/schema'
+import { sql } from 'drizzle-orm'
+import {
+  boolean,
+  check,
+  foreignKey,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core'
+
+export const integrationOrgSettings = pgTable(
+  'integration_org_settings',
+  {
+    tenantId: tenantRef(tenants).primaryKey(),
+    /** Which remote MCP servers the organisation allows: `off`, `trusted_only` or `any`. */
+    mcpServers: text('mcp_servers').$type<IntegrationMcpServerPolicy>().notNull().default('off'),
+    updatedByUserId: uuid('updated_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    ...timestamps(),
+  },
+  table => [
+    check(
+      'integration_org_settings_mcp_servers_chk',
+      sql`${table.mcpServers} IN ('off', 'trusted_only', 'any')`
+    ),
+    tenantIsolation('integration_org_settings'),
+  ]
+)
+
+export const integrationMcpServers = pgTable(
+  'integration_mcp_servers',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantRef(tenants),
+    /** Names its tools `<slug>_<tool>`. */
+    slug: text('slug').notNull(),
+    title: text('title').notNull(),
+    /** Origin and path, checked by `integrationMcpServerUrlSchema`. */
+    url: text('url').notNull(),
+    /** How the app signs in; never the key. */
+    auth: jsonb('auth').$type<IntegrationMcpAuth>().notNull(),
+    ownership: text('ownership').$type<IntegrationOwnership>().notNull().default('org'),
+    trust: text('trust').$type<IntegrationMcpTrust>().notNull().default('untrusted'),
+    /** The last `tools/list`, as the server gave it: shown to an admin, never trusted. */
+    tools: jsonb('tools').$type<IntegrationMcpTool[]>().notNull().default([]),
+    toolsFetchedAt: timestamp('tools_fetched_at', { withTimezone: true }),
+    createdByUserId: uuid('created_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    updatedByUserId: uuid('updated_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    ...timestamps(),
+  },
+  table => [
+    uniqueIndex('integration_mcp_servers_tenant_slug_idx').on(table.tenantId, table.slug),
+    // Connections and exposures point at `(tenant_id, id)` and cascade from it.
+    uniqueIndex('integration_mcp_servers_tenant_id_idx').on(table.tenantId, table.id),
+    check('integration_mcp_servers_trust_chk', sql`${table.trust} IN ('trusted', 'untrusted')`),
+    tenantIsolation('integration_mcp_servers'),
+  ]
+)
+
+export const integrationMcpToolExposures = pgTable(
+  'integration_mcp_tool_exposures',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantRef(tenants),
+    serverId: uuid('server_id').notNull(),
+    /** The tool's name on the server, as `tools/list` gave it. */
+    toolName: text('tool_name').notNull(),
+    exposed: boolean('exposed').notNull().default(false),
+    /** The admin's override of `readOnlyHint`; null when the hint decides. */
+    sideEffects: text('side_effects').$type<IntegrationMcpSideEffects>(),
+    updatedByUserId: uuid('updated_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    ...timestamps(),
+  },
+  table => [
+    foreignKey({
+      columns: [table.tenantId, table.serverId],
+      foreignColumns: [integrationMcpServers.tenantId, integrationMcpServers.id],
+      name: 'integration_mcp_tool_exposures_server_fk',
+    }).onDelete('cascade'),
+    uniqueIndex('integration_mcp_tool_exposures_tool_idx').on(
+      table.tenantId,
+      table.serverId,
+      table.toolName
+    ),
+    check(
+      'integration_mcp_tool_exposures_side_effects_chk',
+      sql`${table.sideEffects} IS NULL OR ${table.sideEffects} IN ('read', 'write')`
+    ),
+    tenantIsolation('integration_mcp_tool_exposures'),
+  ]
+)

@@ -122,6 +122,9 @@ Its tools:
 - Only an admin adds an MCP server and sets its trust level. A member may only link their own account to a
   server the organisation has added.
 - The organisation's policy is `mcpServers: off | trusted_only | any`.
+  It lives in `integration_org_settings`, one row per organisation (no row is `off`), the unit's own
+  row as `mcp_settings` is: not in `tenant_settings.settings`, the app's bag that a route shallow-merges
+  with no validation or audit, and not on an installation, which is per integration (phase 2, T1).
 - **Trusted** servers (a vendor's own server, the organisation's Executor):
   - `egressAccepted`, naming the server
   - Reads run freely.

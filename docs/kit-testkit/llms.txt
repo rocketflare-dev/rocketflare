@@ -450,12 +450,12 @@ ConnectedAs integrations:23-33 interface
 ConnectOptions integrations:34-46 interface
 fakeVendor integrations:47-54 function
 FakeVendor integrations:55-70 interface
-IsolationSetup integrations:71-101 interface
-McpCasesSetup integrations:102-136 interface
-overMcpCases integrations:137-144 function
-tenantIsolationCases integrations:145-154 function — Tenant isolation, for any integration.
-VendorCall integrations:155-171 interface — One call the vendor received.
-VendorRoutes integrations:172-180 type — `routes` keys are `METHOD /path` or `/path` (any method); a value is a `Response`, any JSON value (answered 200), or a function of the call returning either.
+IsolationSetup integrations:71-102 interface
+McpCasesSetup integrations:103-138 interface
+overMcpCases integrations:139-146 function
+tenantIsolationCases integrations:147-156 function — Tenant isolation, for any integration.
+VendorCall integrations:157-173 interface — One call the vendor received.
+VendorRoutes integrations:174-182 type — `routes` keys are `METHOD /path` or `/path` (any method); a value is a `Response`, any JSON value (answered 200), or a function of the call returning either.
 ALWAYS_PROJECTS setup/isolation:11-20 const — The vitest projects each kind of kit check runs in, by the scaffold's names.
 alwaysProjectOf setup/isolation:21-30 function — The project a kit check of `kind` runs in, by its source.
 apiTestFiles setup/isolation:31-40 function — All *.test.ts files under `dir`, relative to it, recursively, sorted.

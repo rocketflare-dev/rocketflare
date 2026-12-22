@@ -10,19 +10,13 @@
  * - `hostAllowed`: is the host one the integration declared in `hosts`?
  */
 
-const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/
-const PRIVATE_SUFFIXES = ['.local', '.internal', '.localhost', '.localdomain', '.home.arpa']
+import { isPublicHostname } from '@rocketflare/kit-contracts/integrations'
 
-/** A hostname that names something on the internet, not inside a network or this machine. */
-export function isPublicHostname(hostname: string): boolean {
-  const host = hostname.toLowerCase().replace(/\.$/, '')
-  if (!host || host.startsWith('[') || host.includes(':')) return false // IPv6 literal
-  if (IPV4.test(host)) return false
-  // `0x7f.1`, `2130706433` and friends: an all-numeric or hex label is an address, not a name.
-  if (/^(0x[0-9a-f]+|\d+)(\.(0x[0-9a-f]+|\d+))*$/i.test(host)) return false
-  if (host === 'localhost' || !host.includes('.')) return false
-  return !PRIVATE_SUFFIXES.some(suffix => host.endsWith(suffix))
-}
+/**
+ * A hostname that names something on the internet, not inside a network or this machine. Defined
+ * in the contracts, so the schemas that check an admin-entered address hold the same rule.
+ */
+export { isPublicHostname }
 
 /**
  * Is `url` an https URL on the default port, with no credentials in it, whose host is exactly one

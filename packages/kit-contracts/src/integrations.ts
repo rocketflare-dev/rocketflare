@@ -79,21 +79,16 @@ export const INTEGRATION_APP_MODES = ['operator', 'own_app'] as const
 export const integrationAppModeSchema = z.enum(INTEGRATION_APP_MODES)
 export type IntegrationAppMode = z.infer<typeof integrationAppModeSchema>
 
-/** Which remote MCP servers an organisation's admins may add. Read from the MCP client's phase. */
-export const INTEGRATION_MCP_SERVER_POLICIES = ['off', 'trusted_only', 'any'] as const
-export const integrationMcpServerPolicySchema = z.enum(INTEGRATION_MCP_SERVER_POLICIES)
-export type IntegrationMcpServerPolicy = z.infer<typeof integrationMcpServerPolicySchema>
-
 /**
  * An installation's policy. Configuration that narrows what the role matrix allows, never a
  * power: a member connects their own account only when the matrix lets them AND
- * `allowUserConnections` is on.
+ * `allowUserConnections` is on. The organisation's MCP server policy is not here: it is one per
+ * organisation, not per integration (`integrationMcpPolicySchema`).
  */
 export const integrationPolicySchema = z.object({
   allowUserConnections: z.boolean(),
   /** Extra OAuth scopes to request beyond the integration's own; never fewer. */
   extraScopes: z.array(z.string().min(1).max(200)).max(50),
-  mcpServers: integrationMcpServerPolicySchema,
 })
 export type IntegrationPolicy = z.infer<typeof integrationPolicySchema>
 
@@ -107,6 +102,76 @@ export const integrationCredentialFieldSchema = z.object({
   help: z.string().optional(),
 })
 export type IntegrationCredentialField = z.infer<typeof integrationCredentialFieldSchema>
+
+/**
+ * A host name that names something on the internet, not inside a network or on this machine: no
+ * IP literal (v4, v6, or a numeric or hex form of one), no single label, no `localhost`, no
+ * private suffix. A Worker cannot resolve DNS, so a public name that resolves to a private address
+ * is not caught here; the platform's egress does not reach private networks, which is the layer
+ * that holds. The one copy: the URL guard (`kit-integrations`' `client/url-guard.ts`) and the
+ * MCP server's metadata fetch use it, and so do the schemas below.
+ */
+export function isPublicHostname(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/\.$/, '')
+  if (!host || host.startsWith('[') || host.includes(':')) return false // IPv6 literal
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return false
+  // `0x7f.1`, `2130706433` and friends: an all-numeric or hex label is an address, not a name.
+  if (/^(0x[0-9a-f]+|\d+)(\.(0x[0-9a-f]+|\d+))*$/i.test(host)) return false
+  if (host === 'localhost' || !host.includes('.')) return false
+  return !PRIVATE_HOST_SUFFIXES.some(suffix => host.endsWith(suffix))
+}
+const PRIVATE_HOST_SUFFIXES = ['.local', '.internal', '.localhost', '.localdomain', '.home.arpa']
+
+/**
+ * Why `value` cannot be an address an admin enters for the app to call, or null when it can: an
+ * https URL on the default port, with no user name or password in it, on a public host
+ * (`isPublicHostname`). The rule both admin-entered addresses share (an installation's base URL,
+ * a remote MCP server's URL); the URL guard holds the same at call time.
+ */
+export function publicHttpsUrlProblem(value: string): string | null {
+  let url: URL
+  try {
+    url = new URL(value)
+  } catch {
+    return 'not a URL'
+  }
+  if (url.protocol !== 'https:') return 'must be an https address'
+  if (url.port !== '') return 'must not name a port'
+  if (url.username || url.password) return 'must not carry a user name or password'
+  if (!isPublicHostname(url.hostname)) return 'must be a public address, not a private or local one'
+  return null
+}
+
+/** A URL refused by `publicHttpsUrlProblem`, as a schema issue; else the parsed URL. */
+function parsePublicHttpsUrl(value: string, ctx: z.RefinementCtx): URL | null {
+  const problem = publicHttpsUrlProblem(value)
+  if (problem) {
+    ctx.addIssue({ code: 'custom', message: `The address ${problem}` })
+    return null
+  }
+  return new URL(value)
+}
+
+/**
+ * An installation's base URL, as an admin enters it: checked by `publicHttpsUrlProblem`, then
+ * normalised to its origin (`https://jira.acme.com/secure/x?y` is `https://jira.acme.com`), so
+ * the client joins every path to the origin alone and nothing an admin pasted rides along.
+ */
+export const integrationBaseUrlSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(2048)
+  .transform((value, ctx) => parsePublicHttpsUrl(value, ctx)?.origin ?? z.NEVER)
+
+/** The base URL field an integration asks an admin for (`defineIntegration({ baseUrl })`). */
+export const integrationBaseUrlFieldSchema = z.object({
+  /** Plain words for the field ("Your Jira site"). */
+  label: z.string().min(1),
+  /** Where to find it, in plain words. */
+  help: z.string().optional(),
+})
+export type IntegrationBaseUrlField = z.infer<typeof integrationBaseUrlFieldSchema>
 
 /** What an integration is to a client: the card on the overview, and what connecting asks for. */
 export const integrationDescriptorSchema = z.object({
@@ -129,6 +194,11 @@ export const integrationDescriptorSchema = z.object({
   permissions: z.array(z.string()),
   /** False when the operator's app secrets this integration needs are not configured. */
   available: z.boolean(),
+  /**
+   * Set when an admin enters the vendor's address for their organisation (a self-hosted server, a
+   * regional site): the form's field. Null when the integration's hosts are fixed.
+   */
+  baseUrl: integrationBaseUrlFieldSchema.nullable(),
 })
 export type IntegrationDescriptor = z.infer<typeof integrationDescriptorSchema>
 
@@ -146,6 +216,11 @@ export const integrationInstallationSchema = z.object({
   ownAppSecretExpiresAt: z.coerce.date().nullable(),
   /** The vendor's id for the organisation's account there (an Entra tenant id), once bound. */
   externalTenantId: z.string().nullable(),
+  /**
+   * The vendor's address for this organisation, an origin (`integrationBaseUrlSchema`), when the
+   * integration asks for one; null until an admin enters it.
+   */
+  baseUrl: z.string().nullable(),
   policy: integrationPolicySchema,
   /** Validated by the integration's own settings schema on write. */
   settings: z.record(z.string(), z.unknown()),
@@ -232,6 +307,8 @@ export const updateIntegrationInstallationRequestSchema = z
       .strict(),
     policy: integrationPolicySchema.partial().strict(),
     settings: z.record(z.string(), z.unknown()),
+    /** Only for an integration that asks for one (its descriptor's `baseUrl`); `null` clears it. */
+    baseUrl: integrationBaseUrlSchema.nullable(),
   })
   .partial()
   .strict()
@@ -324,3 +401,312 @@ export const adminIntegrationCountsSchema = z.object({
   ),
 })
 export type AdminIntegrationCounts = z.infer<typeof adminIntegrationCountsSchema>
+
+/*
+ * ── Remote MCP servers (the `mcp` integration kind) ─────────────────────────────────────────────
+ *
+ * An admin adds a remote MCP server: its URL, how it signs in, how far the organisation trusts it,
+ * and which of its tools agents are offered. Its connections are ordinary connections of the
+ * reserved integration `mcp` (one per owner per server: the connection's slot is the server's id),
+ * so they get the vault, refresh, health and revocation of every other integration.
+ *
+ * - **The organisation decides** (`integrationMcpPolicySchema`): `off` (the default) adds and
+ *   offers none, `trusted_only` adds and offers only servers an admin marked trusted, `any` both.
+ * - **Untrusted is the default**: its every tool needs approval, and it is offered in agent runs
+ *   only, never in chat or through the app's own `/mcp`.
+ * - **No tool is offered until an admin exposes it**: a tool with no exposure row is off, so a new
+ *   tool on the server reaches nobody by itself.
+ * - A change to trust or exposure writes the audit row `integration.mcp_exposure_changed`
+ *   (`integrationMcpExposureChangedSchema`).
+ */
+
+/** The reserved integration id the remote MCP servers' connections belong to. No unit may declare it. */
+export const MCP_INTEGRATION_ID = 'mcp'
+
+/** Which remote MCP servers an organisation's admins may add and its agents may use. */
+export const INTEGRATION_MCP_SERVER_POLICIES = ['off', 'trusted_only', 'any'] as const
+export const integrationMcpServerPolicySchema = z.enum(INTEGRATION_MCP_SERVER_POLICIES)
+export type IntegrationMcpServerPolicy = z.infer<typeof integrationMcpServerPolicySchema>
+
+/**
+ * The organisation's policy, one per organisation. With no row it is `off`: an organisation that
+ * never chose reaches no remote server.
+ */
+export const integrationMcpPolicySchema = z.object({
+  mcpServers: integrationMcpServerPolicySchema,
+  /** Null until an admin first sets it. */
+  updatedAt: z.coerce.date().nullable(),
+  updatedByUserId: z.string().uuid().nullable(),
+})
+export type IntegrationMcpPolicy = z.infer<typeof integrationMcpPolicySchema>
+
+/** `PUT /api/integrations/mcp/policy`. */
+export const updateIntegrationMcpPolicyRequestSchema = z
+  .object({ mcpServers: integrationMcpServerPolicySchema })
+  .strict()
+export type UpdateIntegrationMcpPolicyRequest = z.infer<
+  typeof updateIntegrationMcpPolicyRequestSchema
+>
+
+/** How far the organisation trusts a server. A new server is `untrusted`. */
+export const INTEGRATION_MCP_TRUST_LEVELS = ['trusted', 'untrusted'] as const
+export const integrationMcpTrustSchema = z.enum(INTEGRATION_MCP_TRUST_LEVELS)
+export type IntegrationMcpTrust = z.infer<typeof integrationMcpTrustSchema>
+
+/**
+ * A server's slug: it names its tools `<slug>_<tool>`, unique in the organisation. Lower case,
+ * digits and single `-` inside, at most 24 characters. No `_`, so the first `_` of a tool's name
+ * always ends the slug.
+ */
+export const MCP_SERVER_SLUG_PATTERN = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
+export const integrationMcpServerSlugSchema = z
+  .string()
+  .max(24)
+  .regex(
+    MCP_SERVER_SLUG_PATTERN,
+    'lower case letters, digits and single dashes, starting with a letter'
+  )
+  .refine(slug => slug !== MCP_INTEGRATION_ID, `"${MCP_INTEGRATION_ID}" is reserved`)
+
+/**
+ * A remote MCP server's URL: `publicHttpsUrlProblem`'s rule, with no query and no fragment (a
+ * key in a URL would be shown back to every admin). Normalised to origin and path, the path's
+ * trailing `/` dropped: `https://mcp.acme.com/mcp/`  is `https://mcp.acme.com/mcp`.
+ */
+export const integrationMcpServerUrlSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(2048)
+  .transform((value, ctx) => {
+    const url = parsePublicHttpsUrl(value, ctx)
+    if (!url) return z.NEVER
+    if (url.search || url.hash || value.includes('?') || value.includes('#')) {
+      ctx.addIssue({ code: 'custom', message: 'The address must not carry a query or a fragment' })
+      return z.NEVER
+    }
+    return url.origin + url.pathname.replace(/\/+$/, '')
+  })
+
+/**
+ * Headers an API key may not be sent in: the transport's own, and the MCP protocol's. Lower case.
+ */
+const RESERVED_MCP_KEY_HEADERS = new Set([
+  'host',
+  'cookie',
+  'connection',
+  'content-length',
+  'content-type',
+  'transfer-encoding',
+  'accept',
+  'mcp-session-id',
+  'mcp-protocol-version',
+  'last-event-id',
+])
+
+/**
+ * How the app signs in to a server. The key itself is never here: it is write-only, sent once in
+ * `addIntegrationMcpServerRequestSchema` and kept in the vault.
+ *
+ * - `none` — a public server;
+ * - `api_key` — a key sent as `Authorization: Bearer <key>` (`bearer`) or in a header of the
+ *   server's choosing (`header`, `headerName`);
+ * - `oauth2` — OAuth 2.1 with PKCE, the app's client metadata document (and dynamic registration
+ *   only where the server requires it).
+ */
+export const integrationMcpAuthSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('none') }).strict(),
+  z
+    .object({
+      kind: z.literal('api_key'),
+      place: z.enum(['bearer', 'header']),
+      /** The header's name, for `header`. */
+      headerName: z
+        .string()
+        .regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/, 'not a header name')
+        .refine(name => !RESERVED_MCP_KEY_HEADERS.has(name.toLowerCase()), 'a reserved header')
+        .optional(),
+    })
+    .strict()
+    .refine(auth => (auth.place === 'header') === (auth.headerName !== undefined), {
+      message: 'a header key needs headerName, and a bearer key takes none',
+      path: ['headerName'],
+    }),
+  z.object({ kind: z.literal('oauth2') }).strict(),
+])
+export type IntegrationMcpAuth = z.infer<typeof integrationMcpAuthSchema>
+
+/** What the admin decided a tool does, over the server's own `readOnlyHint`. Unset: the hint decides. */
+export const INTEGRATION_MCP_SIDE_EFFECTS = ['read', 'write'] as const
+export const integrationMcpSideEffectsSchema = z.enum(INTEGRATION_MCP_SIDE_EFFECTS)
+export type IntegrationMcpSideEffects = z.infer<typeof integrationMcpSideEffectsSchema>
+
+/**
+ * One tool as the server listed it (`tools/list`), cached. Everything in it is the server's word,
+ * shown to an admin and never trusted: `inputSchema` is opaque JSON, passed on and never read.
+ */
+export const integrationMcpToolSchema = z.object({
+  /** MCP allows 128 characters and `.`; a name the chat models refuse is never offered. */
+  name: z.string().min(1).max(128),
+  title: z.string().max(500).nullable(),
+  description: z.string().max(20_000).nullable(),
+  inputSchema: z.record(z.string(), z.unknown()),
+  /** The server's `annotations.readOnlyHint`; null when it gave none. */
+  readOnlyHint: z.boolean().nullable(),
+})
+export type IntegrationMcpTool = z.infer<typeof integrationMcpToolSchema>
+
+/** The cached tool list: what `tools/list` answered, and when. */
+export const integrationMcpToolCacheSchema = z.object({
+  tools: z.array(integrationMcpToolSchema).max(1000),
+  fetchedAt: z.coerce.date(),
+})
+export type IntegrationMcpToolCache = z.infer<typeof integrationMcpToolCacheSchema>
+
+/**
+ * Whether a tool reads or writes: the admin's override, else the server's `readOnlyHint`, and
+ * **unknown is a write** (needs approval in runs). A server's hint can loosen nothing the admin set.
+ */
+export function mcpToolSideEffects(
+  tool: Pick<IntegrationMcpTool, 'readOnlyHint'>,
+  override: IntegrationMcpSideEffects | null
+): IntegrationMcpSideEffects {
+  return override ?? (tool.readOnlyHint === true ? 'read' : 'write')
+}
+
+/** One server. Never a credential: only whether the organisation's key or sign-in is held. */
+export const integrationMcpServerSchema = z.object({
+  id: z.string().uuid(),
+  slug: integrationMcpServerSlugSchema,
+  /** A name an admin chose ("Acme tracker"). */
+  title: z.string(),
+  url: z.string(),
+  auth: integrationMcpAuthSchema,
+  /** Whose connection its tools run on: the organisation's, each person's own, or either. */
+  ownership: integrationOwnershipSchema,
+  trust: integrationMcpTrustSchema,
+  /** When the tool list was last fetched; null before the first. */
+  toolsFetchedAt: z.coerce.date().nullable(),
+  toolCount: z.number().int().nonnegative(),
+  exposedToolCount: z.number().int().nonnegative(),
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
+  createdByUserId: z.string().uuid().nullable(),
+  updatedByUserId: z.string().uuid().nullable(),
+})
+export type IntegrationMcpServer = z.infer<typeof integrationMcpServerSchema>
+
+/** `GET /api/integrations/mcp/servers`: only the servers the reader may use, or all for an admin. */
+export const integrationMcpServerListResponseSchema = z.object({
+  items: z.array(integrationMcpServerSchema),
+})
+export type IntegrationMcpServerListResponse = z.infer<
+  typeof integrationMcpServerListResponseSchema
+>
+
+/**
+ * `POST /api/integrations/mcp/servers`. Trust is `untrusted` unless the admin says otherwise; under
+ * `trusted_only` a server must be added as `trusted`. `apiKey` is the organisation's key, write-only,
+ * for `api_key` auth with organisation ownership.
+ */
+export const addIntegrationMcpServerRequestSchema = z
+  .object({
+    slug: integrationMcpServerSlugSchema,
+    title: z.string().trim().min(1).max(120),
+    url: integrationMcpServerUrlSchema,
+    auth: integrationMcpAuthSchema,
+    ownership: integrationOwnershipSchema.default('org'),
+    trust: integrationMcpTrustSchema.default('untrusted'),
+    apiKey: z.string().min(1).max(4000).optional(),
+  })
+  .strict()
+  .refine(body => body.apiKey === undefined || body.auth.kind === 'api_key', {
+    message: 'an API key is only for api_key sign-in',
+    path: ['apiKey'],
+  })
+export type AddIntegrationMcpServerRequest = z.infer<typeof addIntegrationMcpServerRequestSchema>
+
+/** One tool with the admin's decision on it, as the tools picker shows it. */
+export const integrationMcpServerToolSchema = integrationMcpToolSchema.extend({
+  /** Offered to agents. False until an admin exposes it. */
+  exposed: z.boolean(),
+  /** The admin's override; null when the server's hint decides. */
+  sideEffects: integrationMcpSideEffectsSchema.nullable(),
+  /** What it counts as now (`mcpToolSideEffects`). */
+  effectiveSideEffects: integrationMcpSideEffectsSchema,
+})
+export type IntegrationMcpServerTool = z.infer<typeof integrationMcpServerToolSchema>
+
+/**
+ * `GET|PUT /api/integrations/mcp/servers/:id/tools`, `POST …/tools/refresh`. `missing` names the
+ * tools an admin decided on that the server no longer lists: kept, and offered again only if it
+ * lists them again.
+ */
+export const integrationMcpServerToolsResponseSchema = z.object({
+  server: integrationMcpServerSchema,
+  fetchedAt: z.coerce.date().nullable(),
+  tools: z.array(integrationMcpServerToolSchema),
+  missing: z.array(z.string()),
+})
+export type IntegrationMcpServerToolsResponse = z.infer<
+  typeof integrationMcpServerToolsResponseSchema
+>
+
+/** `PUT /api/integrations/mcp/servers/:id/tools`: the tools named change; the rest stay as they are. */
+export const updateIntegrationMcpToolsRequestSchema = z
+  .object({
+    tools: z
+      .array(
+        z
+          .object({
+            name: z.string().min(1).max(128),
+            exposed: z.boolean(),
+            /** `null` hands the decision back to the server's hint. */
+            sideEffects: integrationMcpSideEffectsSchema.nullable(),
+          })
+          .strict()
+      )
+      .min(1)
+      .max(1000)
+      .refine(tools => new Set(tools.map(t => t.name)).size === tools.length, 'a tool named twice'),
+  })
+  .strict()
+export type UpdateIntegrationMcpToolsRequest = z.infer<
+  typeof updateIntegrationMcpToolsRequestSchema
+>
+
+/** `PUT /api/integrations/mcp/servers/:id/trust`. */
+export const updateIntegrationMcpTrustRequestSchema = z
+  .object({ trust: integrationMcpTrustSchema })
+  .strict()
+export type UpdateIntegrationMcpTrustRequest = z.infer<
+  typeof updateIntegrationMcpTrustRequestSchema
+>
+
+/** A tool's decision, before or after a change. */
+const mcpToolDecisionSchema = z.object({
+  exposed: z.boolean(),
+  sideEffects: integrationMcpSideEffectsSchema.nullable(),
+})
+
+/**
+ * The data of `integration.mcp_exposure_changed`: which server, its trust before and after, and
+ * each tool whose decision changed, before and after. `null` before: it was added (or had no row);
+ * `null` after: it was removed. Names and decisions only, never a tool's schema or a result.
+ */
+export const integrationMcpExposureChangedSchema = z.object({
+  serverId: z.string().uuid(),
+  slug: integrationMcpServerSlugSchema,
+  trust: z.object({
+    before: integrationMcpTrustSchema.nullable(),
+    after: integrationMcpTrustSchema.nullable(),
+  }),
+  tools: z.array(
+    z.object({
+      name: z.string().min(1).max(128),
+      before: mcpToolDecisionSchema.nullable(),
+      after: mcpToolDecisionSchema.nullable(),
+    })
+  ),
+})
+export type IntegrationMcpExposureChanged = z.infer<typeof integrationMcpExposureChangedSchema>

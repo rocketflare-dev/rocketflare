@@ -84,6 +84,7 @@ interface IsolationSetup
   - `readonly icon?: string` — An image URL; absent, the screens' fallback mark.
   - `readonly permissions?: readonly string[]` — What a connection may do, as plain sentences ("Can read calendars").
   - `readonly hosts: readonly string[]` — The allow-list.
+  - `readonly baseUrl?: { readonly by: 'admin'; readonly label: string; readonly help?: string }` — The vendor's address differs per organisation (a self-hosted server, a regional site).
   - `readonly auth: readonly IntegrationAuth[]` — One or more ways to connect.
   - `readonly ownership: IntegrationOwnership` — Who may own a connection.
   - `readonly many?: boolean` — Several connections per owner (two workspaces), or one.
@@ -115,6 +116,7 @@ interface McpCasesSetup
   - `readonly icon?: string` — An image URL; absent, the screens' fallback mark.
   - `readonly permissions?: readonly string[]` — What a connection may do, as plain sentences ("Can read calendars").
   - `readonly hosts: readonly string[]` — The allow-list.
+  - `readonly baseUrl?: { readonly by: 'admin'; readonly label: string; readonly help?: string }` — The vendor's address differs per organisation (a self-hosted server, a regional site).
   - `readonly auth: readonly IntegrationAuth[]` — One or more ways to connect.
   - `readonly ownership: IntegrationOwnership` — Who may own a connection.
   - `readonly many?: boolean` — Several connections per owner (two workspaces), or one.

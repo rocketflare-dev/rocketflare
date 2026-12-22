@@ -414,6 +414,13 @@
       "when": 1797931800619,
       "tag": "0058_agent-runs-act-as",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1797950502092,
+      "tag": "0059_kit-integrations-mcp",
+      "breakpoints": true
     }
   ]
 }
