@@ -1807,6 +1807,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'internal/database',
     // The vault's seal and open, bound to the row, with no actor: the client, the connect flows and
     // the test kit's `connectAs` reach it here, never a plugin or domain.
+    'internal/base-url',
     'internal/credentials',
   ]),
   'kit-mcp': Object.freeze([

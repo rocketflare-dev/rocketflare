@@ -404,7 +404,7 @@
     "kit-cli": {
       "name": "@rocketflare/kit-cli",
       "version": "1.14.0",
-      "digest": "0895dd7d6dd765617fee06b4cb756d469579937dab1dd5af5cd5bb83aec0584e",
+      "digest": "7f2c709d96e30c76705a2d1c3e58192577b7a0df7d89713bb9db00d980c189d0",
       "dependencies": {
         "chalk": "6.0.1",
         "commander": "15.0.0",
@@ -433,7 +433,7 @@
         "src/commands/features.ts": "6431cbc0fe4d4598f2cf5276073015cfb59e32faf5d57f640faf2565d42216b4",
         "src/commands/feedback.ts": "bb9aee94750d3fbaf3cc4b04528bb7f077749c77422c5e9c1a715c366252f365",
         "src/commands/groups.ts": "aeffce88f77fe73012fb3598bdd6f27ef744d680f73362130c52a4826f329259",
-        "src/commands/integrations.ts": "08b56175e1cb5174765eb00bf4c17bcb62b344c7fe06d7f840fdd0a848b09854",
+        "src/commands/integrations.ts": "4186fd2197aa24ef3fadae3cce1a678ef6ae239ba41dd3458c520027f6ebd880",
         "src/commands/keys.ts": "df31f5acc740f65c070d35837654bf068ed48a42a8a563da64f0989a58f33b66",
         "src/commands/login.ts": "9c400f0a4a0341dfdead5a5892d062aa9a8009bfb9562313cc241467895b64c0",
         "src/commands/logout.ts": "9cec2dbd11e8468a05461d466988c9e06a490ad92c73a4a3dbbd5f568871e9d6",
@@ -1176,7 +1176,7 @@
     "kit-integrations": {
       "name": "@rocketflare/kit-integrations",
       "version": "1.14.0",
-      "digest": "895c31bffb89d2537a2887977b838f0e0389c99a5e4c94c1d4b615ff9efdc9e8",
+      "digest": "be808c31f3d26f380237acc32accdfc8841bf3804e098498d685f1d5689dba01",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1189,7 +1189,7 @@
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "README.md": "17ee0a133cca3b46f7be6a13894d6eeceb57e186d5c68489a686c77cec6edb63",
-        "package.json": "f23e0da9dedba18a5ece5e870fbd48061219f53e9ef2fd048e8ae0ba07ad6141",
+        "package.json": "6d7c5b360f786647b9e88071f61ebc81b627269b207a59961c211cb58336c54f",
         "src/admin.ts": "ea27432e54a7198b4d1869591492dd3abadbf138f02a728df363a284fa948708",
         "src/callback.ts": "4fd554aa4e7b558dbaa4811e63c4cf64e046188e72e370f960f0f47fae8d717a",
         "src/claims.ts": "0b7e454c752a13ac13c6a3c3ef884b7ba64bf128b748ced30de9aedeb2d00612",
@@ -1805,7 +1805,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.14.0",
-      "digest": "2292bb4c2c6a6b7a1659612995b0a960f9072ed3e58b8b917a67134035e53d46",
+      "digest": "c7a141082eb6fa7789ea3ba08b96481cb2ffe9f02f2486fe5e5a59ef35927837",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1879,7 +1879,7 @@
         "ledger/kit-core.json": "aef660f254d7aff456c34e445ae1d563c4252eec6ade14616aafd02a72451445",
         "ledger/kit-evals.json": "05a74724feabfce697d954a3e7faf186431668a3b2a788c7cc4ffa70e41737ed",
         "ledger/kit-examples.json": "6514d82f633601566571a93c777256520c3cd98723288e559e34dc2fe3d4c2aa",
-        "ledger/kit-integrations.json": "48a61297e49848747fb49f7faf8320879da928d9f13664c908d93d43956fbadc",
+        "ledger/kit-integrations.json": "33f495cfc253dda6e239a09dc432a4c57caad3fefaedc870a1e6c66427fdf078",
         "ledger/kit-mcp.json": "4a24932721a3baf2c3cafd50c2bf337df6ad7037ffc123d3319cc0d49ac76888",
         "ledger/kit-platform-cloudflare.json": "3a6a5ca5ce524f6fa89f8913030e0ed7cf3797d705d5bc60954c23bffe2c49f6",
         "ledger/kit-sdk.json": "1e8d0cdb3ae71ac02d8442171d44c3d7fefeab8adbb20100ea862b0cdbaef554",
@@ -1965,7 +1965,7 @@
         "src/guard/kit-guard-lib.d.mts": "63c0c4756c55e83ad014f79dcec539cfc0ffc029a2d511b6cd000a1ae27908fe",
         "src/guard/kit-guard-lib.mjs": "d8ac0d355b32b167aaffbf07cb87ebe91e981801c94674b2b324a733129f45e3",
         "src/integrations/new-integration.d.mts": "a6ff446bf3f2829277e9021678f6b4146423adfed3c7572e1b3fb919bb61ab97",
-        "src/integrations/new-integration.mjs": "ba5ba5f849627c464fcce6c64c928ad991ab83746ce94fa8be06796c01dc2a49",
+        "src/integrations/new-integration.mjs": "996509e1cffe519365c06be5dd05d81ea781126753d39bfbfd596ecd37bdd71e",
         "src/map/map-briefs.d.mts": "d758201c7383dba24d4e645580fb189cac0cf4d60e66761e3fd3d4b4b45b79a5",
         "src/map/map-briefs.mjs": "c29f0802937a7d92193d0f3ed79d77f2bb96fb3a365acd07a4fa49534fb0282e",
         "src/map/map-hooks.d.mts": "5f60861e2f56238fc17248db864ce6efd7713bdd97527d56a4383b665e38db18",

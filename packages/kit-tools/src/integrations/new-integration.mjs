@@ -396,7 +396,7 @@ export function planIntegration({
   let dir
   let created = null
   if (newDomain && !exists(`apps/web/src/${unit}`) && !exists(`apps/web/src/plugins/${unit}`)) {
-    if (!UNIT_PATTERN.test(unit) || unit.includes('rocketflare')) {
+    if (!UNIT_PATTERN.test(unit)) {
       throw new ScaffoldError(`"${unit}" is not a legal domain id`)
     }
     dir = `apps/web/src/${unit}`

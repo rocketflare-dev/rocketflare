@@ -6,7 +6,7 @@
  * (`INTEGRATION_STATE_LABELS`); a credential never comes back from the server, so none is printed.
  *
  * `integrations connect <id>` connects an API-key integration through the routes the screen uses
- * (`POST /api/integrations/:id/connections`, `PUT .../installation`). The key comes from stdin or
+ * (`POST /api/integrations/:id/connections`, `PUT /api/integrations/:id/installation`). The key comes from stdin or
  * `--key-file`, never an argument (an argument is in the shell history and the process list), and
  * is never printed or logged.
  */
