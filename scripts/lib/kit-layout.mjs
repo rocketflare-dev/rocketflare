@@ -1100,6 +1100,8 @@ export const LAYOUT = Object.freeze({
         'one AI tool connection as the integration card is: status, Test connection, Connect, Turn off, trust and Remove, beside the cards it matches',
       'components/integrations/McpToolPicker.tsx':
         "the tools of one AI tool connection with the admin's switch and override, beside the card that holds it",
+      'components/integrations/IntegrationUpdates.tsx':
+        'the card\'s "Updates from <Vendor>": what the vendor sent, Replay, the address with Copy and Rotate secret, under its Details, beside the card that holds it',
       'components/integrations/McpOverview.tsx':
         "Settings → AI tool connections: the organisation's setting, the list and Add, beside the cards",
       'components/integrations/McpMyConnections.tsx':

@@ -11,7 +11,12 @@ import type {
 import { adminIntegrationCountsRoute } from '@rocketflare/kit-contracts/routes/admin'
 import {
   disconnectIntegrationConnectionRoute,
+  getIntegrationDeliveryRoute,
   getIntegrationOverviewRoute,
+  listIntegrationDeliveriesRoute,
+  listIntegrationWebhookEndpointsRoute,
+  replayIntegrationDeliveryRoute,
+  rotateIntegrationWebhookSecretRoute,
   startIntegrationConnectionRoute,
   testIntegrationConnectionRoute,
   updateIntegrationInstallationRoute,
@@ -71,6 +76,63 @@ export function useUpdateIntegrationInstallation() {
       callRoute(updateIntegrationInstallationRoute, {
         params: { integrationId: args.integrationId },
         body: args.body,
+      }),
+    onSuccess: refetch,
+  })
+}
+
+/**
+ * What an integration received from its vendor, newest first, the first `size`. While one is still
+ * being worked on the list is read again every few seconds, so a Replay settles on screen.
+ */
+export function useIntegrationDeliveries(integrationId: string, size: number, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.integrations.deliveries(integrationId, size),
+    queryFn: () =>
+      callRoute(listIntegrationDeliveriesRoute, {
+        query: { integrationId, page: 1, pageSize: size },
+      }),
+    enabled,
+    refetchInterval: query =>
+      query.state.data?.items.some(i => i.status === 'received') ? 3000 : false,
+  })
+}
+
+/** One delivery's thread, for the runs it started. */
+export function useIntegrationDelivery(id: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.integrations.delivery(id),
+    queryFn: () => callRoute(getIntegrationDeliveryRoute, { params: { id } }),
+    enabled,
+  })
+}
+
+/** Run a delivery again. The list is read again, so the row shows it working. */
+export function useReplayIntegrationDelivery() {
+  const refetch = useRefetchOverview()
+  return useMutation({
+    mutationFn: (id: string) => callRoute(replayIntegrationDeliveryRoute, { params: { id } }),
+    onSuccess: refetch,
+  })
+}
+
+/** The addresses an integration's vendor sends updates to, one per connection. */
+export function useIntegrationWebhookEndpoints(integrationId: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.integrations.endpoints(integrationId),
+    queryFn: () => callRoute(listIntegrationWebhookEndpointsRoute, { query: { integrationId } }),
+    enabled,
+  })
+}
+
+/** A new secret for one address. The answer carries it once, when a person must paste it. */
+export function useRotateIntegrationWebhookSecret() {
+  const refetch = useRefetchOverview()
+  return useMutation({
+    mutationFn: (id: string) =>
+      callRoute(rotateIntegrationWebhookSecretRoute, {
+        params: { id },
+        body: { overlapMinutes: 24 * 60 },
       }),
     onSuccess: refetch,
   })

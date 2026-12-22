@@ -377,6 +377,7 @@ async function start({ verbose }) {
     process.stdout.write(
       `${COLOR.web}✔${COLOR.reset} dev ready in ${secs}s  ${COLOR.web}http://localhost:${DEV_PORT.port}${COLOR.reset}\n` +
         `${COLOR.dim}  the UI, the API and /ws on one port · stop with pnpm dev:stop${COLOR.reset}\n` +
+        `${COLOR.dim}  vendor updates arrive at http://localhost:${DEV_PORT.port}/api/hooks/integrations/e/<id> (one per connection) and /a/<integration> (shared); list yours with pnpm cli integrations endpoints, and expose them to a vendor with pnpm dev:tunnel${COLOR.reset}\n` +
         (DEV_HOST.network
           ? `${COLOR.red}⚠ on the network (DEV_HOST=${DEV_HOST.host}): dev sign-in takes any email with no password, so anyone who reaches the addresses below signs in as anyone${COLOR.reset}\n`
           : '')
