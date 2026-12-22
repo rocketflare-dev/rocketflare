@@ -1,7 +1,10 @@
 /**
  * An in-process fake of a remote MCP server and its authorization server, a `fetch` that never
- * touches the network. It behaves like the kit's own MCP server (`packages/kit-mcp`): Streamable
- * HTTP over POST, answering JSON or an SSE stream; a 401 whose challenge names the RFC 9728
+ * touches the network. Streamable HTTP over POST, answering JSON or an SSE stream, in either era:
+ * `modern` (2026-07-28: no session, `_meta` on every request, the mirrored headers checked against
+ * the body as a modern server must, `server/discover`, caching hints), `legacy` (2025-11-25:
+ * `initialize` and a session every later request must carry, which refuses anything else with a
+ * bare 400), or `dual` (both, by how the request opens). A 401 whose challenge names the RFC 9728
  * resource metadata at `/.well-known/oauth-protected-resource/mcp`; an authorization server whose
  * RFC 8414 metadata advertises PKCE S256, public clients and a client metadata document as the
  * client id. Each part can be changed per test, and every request is recorded.
@@ -12,6 +15,10 @@ export const PRM_URL = 'https://mcp.acme.example.com/.well-known/oauth-protected
 export const ISSUER = 'https://auth.acme.example.com'
 export const TOKEN_URL = `${ISSUER}/oauth/token`
 export const REGISTER_URL = `${ISSUER}/oauth/register`
+/** A second authorization server the resource metadata may move to. */
+export const ISSUER_2 = 'https://login.acme.example.com'
+export const TOKEN_URL_2 = `${ISSUER_2}/oauth/token`
+export const REGISTER_URL_2 = `${ISSUER_2}/oauth/register`
 
 export interface FakeCall {
   readonly url: URL
@@ -32,6 +39,13 @@ export interface FakeTool {
 export interface FakeMcpOptions {
   /** How the MCP endpoint answers: one JSON body, or an SSE stream. */
   mode?: 'json' | 'sse'
+  /** Which era it speaks; `modern` by default. */
+  era?: 'modern' | 'legacy' | 'dual'
+  /** The modern versions it takes; any other is refused with `UnsupportedProtocolVersion`. */
+  modernVersions?: string[]
+  /** The caching hints on `tools/list` (modern): `ttlMs` (null leaves it out) and `cacheScope`. */
+  ttlMs?: number | null
+  cacheScope?: 'public' | 'private'
   tools?: FakeTool[]
   /** Tools per `tools/list` page; every page but the last carries a `nextCursor`. */
   pageSize?: number
@@ -74,13 +88,14 @@ export function fakeMcpServer(options: FakeMcpOptions = {}) {
   const opts: FakeMcpOptions = { mode: 'json', tools: defaultTools(3), ...options }
   const calls: FakeCall[] = []
   let sessions = 0
+  const LEGACY_VERSION = '2025-11-25'
 
-  function asMetadata() {
+  function asMetadata(issuer: string) {
     return {
-      issuer: ISSUER,
-      authorization_endpoint: `${ISSUER}/oauth/authorize`,
-      token_endpoint: TOKEN_URL,
-      revocation_endpoint: `${ISSUER}/oauth/revoke`,
+      issuer,
+      authorization_endpoint: `${issuer}/oauth/authorize`,
+      token_endpoint: `${issuer}/oauth/token`,
+      revocation_endpoint: `${issuer}/oauth/revoke`,
       response_types_supported: ['code'],
       grant_types_supported: ['authorization_code', 'refresh_token'],
       code_challenge_methods_supported: ['S256'],
@@ -123,8 +138,123 @@ export function fakeMcpServer(options: FakeMcpOptions = {}) {
     return json(message, { headers: extraHeaders })
   }
 
+  const rpcError = (id: unknown, code: number, extra: Record<string, unknown> = {}) =>
+    json(
+      { jsonrpc: '2.0', id, error: { code, message: 'SECRET-SERVER-TEXT', ...extra } },
+      { status: 400 }
+    )
+
+  /** A modern request: the headers must mirror the body, the version must be one it takes. */
+  function modern(call: FakeCall, message: Record<string, unknown>): Response {
+    const id = message.id
+    const method = message.method as string
+    const params = (message.params ?? {}) as Record<string, unknown>
+    const meta = (params._meta ?? {}) as Record<string, unknown>
+    const version = meta['io.modelcontextprotocol/protocolVersion']
+    const h = call.headers
+    const decode = (v: string | null) => {
+      const m = v?.match(/^=\?base64\?(.*)\?=$/)
+      return m
+        ? new TextDecoder().decode(Uint8Array.from(atob(m[1] as string), c => c.charCodeAt(0)))
+        : v
+    }
+    if (
+      h.get('mcp-protocol-version') !== version ||
+      h.get('mcp-method') !== method ||
+      (method === 'tools/call' && decode(h.get('mcp-name')) !== params.name) ||
+      typeof meta['io.modelcontextprotocol/clientCapabilities'] !== 'object' ||
+      typeof meta['io.modelcontextprotocol/clientInfo'] !== 'object'
+    ) {
+      return rpcError(id, -32020)
+    }
+    const versions = opts.modernVersions ?? ['2026-07-28']
+    if (!versions.includes(version as string)) {
+      return rpcError(id, -32022, {
+        data: {
+          supported: [...versions, ...(opts.era === 'dual' ? [LEGACY_VERSION] : [])],
+          requested: version,
+        },
+      })
+    }
+    const hints = {
+      ...(opts.ttlMs === null ? {} : { ttlMs: opts.ttlMs ?? 300_000 }),
+      cacheScope: opts.cacheScope ?? 'public',
+    }
+    if (method === 'server/discover') {
+      return answer({
+        jsonrpc: '2.0',
+        id,
+        result: {
+          resultType: 'complete',
+          supportedVersions: versions,
+          capabilities: { tools: {} },
+          _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'Acme MCP', version: '1' } },
+          ...hints,
+        },
+      })
+    }
+    if (method === 'tools/list' || method === 'tools/call') {
+      const legacy = listOrCall(id, method, params)
+      const result = (legacy as { result?: Record<string, unknown> }).result
+      return answer(
+        result
+          ? {
+              ...legacy,
+              result: {
+                resultType: 'complete',
+                ...result,
+                ...(method === 'tools/list' ? hints : {}),
+              },
+            }
+          : legacy
+      )
+    }
+    return json(
+      { jsonrpc: '2.0', id, error: { code: -32601, message: 'Method not found' } },
+      { status: 404 }
+    )
+  }
+
+  /** `tools/list` and `tools/call` as both eras answer them, before the era's own fields. */
+  function listOrCall(id: unknown, method: string, params: Record<string, unknown>) {
+    if (method === 'tools/list') {
+      const tools = opts.tools ?? []
+      const size = opts.pageSize ?? (tools.length || 1)
+      const cursor = (params as { cursor?: string }).cursor
+      const start = cursor ? Number(cursor.replace('page-', '')) : 0
+      const page = tools.slice(start, start + size)
+      const next = start + size < tools.length ? `page-${start + size}` : undefined
+      return {
+        jsonrpc: '2.0',
+        id,
+        result: {
+          tools: page,
+          ...(next ? { nextCursor: next } : {}),
+          ...(opts.hugeBytes ? { padding: 'x'.repeat(opts.hugeBytes) } : {}),
+        },
+      }
+    }
+    const call = params as { name: string; arguments: unknown }
+    if (!(opts.tools ?? []).some(t => t.name === call.name)) {
+      return {
+        jsonrpc: '2.0',
+        id,
+        error: { code: -32602, message: 'Unknown tool SECRET-SERVER-TEXT' },
+      }
+    }
+    return {
+      jsonrpc: '2.0',
+      id,
+      result: { content: [{ type: 'text', text: JSON.stringify(call.arguments) }] },
+    }
+  }
+
   function mcp(call: FakeCall, message: Record<string, unknown>): Response {
     if (!authorised(call.headers)) return challenge()
+    const era = opts.era ?? 'modern'
+    const params = (message.params ?? {}) as Record<string, unknown>
+    const opensModern = typeof params._meta === 'object' && message.method !== 'initialize'
+    if (era === 'modern' || (era === 'dual' && opensModern)) return modern(call, message)
     const id = message.id
     const method = message.method
     if (method === 'initialize') {
@@ -134,7 +264,7 @@ export function fakeMcpServer(options: FakeMcpOptions = {}) {
           jsonrpc: '2.0',
           id,
           result: {
-            protocolVersion: '2025-11-25',
+            protocolVersion: LEGACY_VERSION,
             capabilities: { tools: {} },
             serverInfo: { name: 'Acme MCP', version: '1' },
           },
@@ -145,37 +275,8 @@ export function fakeMcpServer(options: FakeMcpOptions = {}) {
     // Stateful, as a server that issues a session is: every later request must carry it.
     if (!call.headers.get('mcp-session-id')) return new Response('no session', { status: 400 })
     if (method === 'notifications/initialized') return new Response(null, { status: 202 })
-    if (method === 'tools/list') {
-      const tools = opts.tools ?? []
-      const size = opts.pageSize ?? (tools.length || 1)
-      const cursor = (message.params as { cursor?: string } | undefined)?.cursor
-      const start = cursor ? Number(cursor.replace('page-', '')) : 0
-      const page = tools.slice(start, start + size)
-      const next = start + size < tools.length ? `page-${start + size}` : undefined
-      return answer({
-        jsonrpc: '2.0',
-        id,
-        result: {
-          tools: page,
-          ...(next ? { nextCursor: next } : {}),
-          ...(opts.hugeBytes ? { padding: 'x'.repeat(opts.hugeBytes) } : {}),
-        },
-      })
-    }
-    if (method === 'tools/call') {
-      const params = message.params as { name: string; arguments: unknown }
-      if (!(opts.tools ?? []).some(t => t.name === params.name)) {
-        return answer({
-          jsonrpc: '2.0',
-          id,
-          error: { code: -32602, message: 'Unknown tool SECRET-SERVER-TEXT' },
-        })
-      }
-      return answer({
-        jsonrpc: '2.0',
-        id,
-        result: { content: [{ type: 'text', text: JSON.stringify(params.arguments) }] },
-      })
+    if (method === 'tools/list' || method === 'tools/call') {
+      return answer(listOrCall(id, method, params))
     }
     return answer({ jsonrpc: '2.0', id, error: { code: -32601, message: 'Method not found' } })
   }
@@ -226,10 +327,11 @@ export function fakeMcpServer(options: FakeMcpOptions = {}) {
         ...opts.prm,
       })
     }
-    if (url.href === `${ISSUER}/.well-known/oauth-authorization-server` && method === 'GET') {
-      return json(asMetadata())
+    const issuer = [ISSUER, ISSUER_2].find(i => url.origin === i)
+    if (issuer && url.pathname === '/.well-known/oauth-authorization-server' && method === 'GET') {
+      return json(asMetadata(issuer))
     }
-    if (url.href === TOKEN_URL && method === 'POST') {
+    if (issuer && url.pathname === '/oauth/token' && method === 'POST') {
       const form = new URLSearchParams(body ?? '')
       if (opts.token) return opts.token(form)
       return json({
@@ -240,9 +342,11 @@ export function fakeMcpServer(options: FakeMcpOptions = {}) {
         scope: 'mcp:tools',
       })
     }
-    if (url.href === REGISTER_URL && method === 'POST') {
+    if (issuer && url.pathname === '/oauth/register' && method === 'POST') {
+      // Each authorization server registers its own client.
+      const n = issuer === ISSUER ? 1 : 2
       return json(
-        { client_id: 'registered-client-1', client_secret: 'registered-secret-1' },
+        { client_id: `registered-client-${n}`, client_secret: `registered-secret-${n}` },
         { status: 201 }
       )
     }

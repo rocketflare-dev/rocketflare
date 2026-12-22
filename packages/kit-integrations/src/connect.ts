@@ -90,6 +90,10 @@ const connectStateSchema = z.object({
   vs: z.string().optional(),
   /** A remote MCP server's sign-in (`mcp-connect.ts`): the server it is for. */
   mcpServerId: z.string().uuid().optional(),
+  /** That sign-in's authorization server, as discovery recorded it (RFC 9207's expected `iss`). */
+  iss: z.string().max(2048).optional(),
+  /** That server said it names itself on the redirect: one without `iss` is refused. */
+  issReq: z.literal(true).optional(),
   /** A consent's second step: its single-use id, the nonce and what the hook asked to have back. */
   cont: z
     .object({
@@ -136,13 +140,21 @@ export const connectAad = (installationId: string, userId: string) =>
 export async function peekConnectState(
   cfg: IntegrationsScope['cfg'],
   token: string
-): Promise<{ integrationId: string; returnTo?: string; mcpServerId?: string } | null> {
+): Promise<{
+  integrationId: string
+  returnTo?: string
+  mcpServerId?: string
+  iss?: string
+  issReq?: true
+} | null> {
   const state = await readConnectState(cfg, token)
   if (!state) return null
   return {
     integrationId: state.integrationId,
     ...(state.returnTo ? { returnTo: state.returnTo } : {}),
     ...(state.mcpServerId ? { mcpServerId: state.mcpServerId } : {}),
+    ...(state.iss ? { iss: state.iss } : {}),
+    ...(state.issReq ? { issReq: state.issReq } : {}),
   }
 }
 

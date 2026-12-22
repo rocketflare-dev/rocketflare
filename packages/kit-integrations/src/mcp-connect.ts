@@ -2,7 +2,7 @@
  * Connecting to a remote MCP server: the organisation (an admin) or a person, by the server's sign-in.
  *
  * - **None**: a connection with no credential, at once.
- * - **API key**: sealed in the vault (`apiKey`), then `initialize` with it; a key the server refuses
+ * - **API key**: sealed in the vault (`apiKey`), then a session opened with it; a key the server refuses
  *   never becomes a connection (422 `credential_refused`), and a reconnect it refuses is left
  *   `needs_reconnect`.
  * - **OAuth 2.1** (`startMcpConnectionAs` → the server's sign-in → `completeMcpConnectAs`):
@@ -10,15 +10,18 @@
  *   server row so every later refresh is pinned to what was found. **The app's client id is its own
  *   metadata document** (`mcpClientMetadata`, a public URL); a registration (RFC 7591) only when the
  *   server takes no document (or the app's address cannot be one: a local http `APP_URL`) and
- *   advertises a registration endpoint, the client it gives sealed on the server row. PKCE S256,
- *   and the RFC 8707 `resource` on the authorization and every token request. The state is the
- *   foundation's (`connect.ts`: signed, ten minutes, bound to organisation, person and
- *   installation, the verifier sealed inside), and the callback is the foundation's too
- *   (`callback.ts`), which hands an MCP state here.
+ *   advertises a registration endpoint, the client it gives sealed on the server row, kept per
+ *   issuer and never offered to another authorization server. PKCE S256, and the RFC 8707
+ *   `resource` on the authorization and every token request. The state is the foundation's
+ *   (`connect.ts`: signed, ten minutes, bound to organisation, person and installation, the
+ *   verifier sealed inside, and the issuer the sign-in was sent to), and the callback is the
+ *   foundation's too (`callback.ts`), which hands an MCP state here.
  *
  * The callback asks everything again: the same person in the same organisation, the server still
- * usable under the policy, the ability to connect. Nothing here returns a token, a key or the
- * verifier, and a failure says what to do, never what the server said.
+ * usable under the policy, the ability to connect, and RFC 9207's `iss` against the issuer the
+ * state recorded, before the code goes anywhere. The grant is stored with the issuer that gave it,
+ * so a refresh never takes its token to another authorization server. Nothing here returns a
+ * token, a key or the verifier, and a failure says what to do, never what the server said.
  */
 import type {
   IntegrationConnection,
@@ -40,11 +43,14 @@ import { and, eq } from 'drizzle-orm'
 import type { ClientEnv } from './client/env'
 import { IntegrationError, OAuthGrantError } from './client/errors'
 import {
+  authorizationResponseIssuerOk,
   discoverMcpOAuth,
   type McpOAuthDiscovery,
   McpOAuthError,
   type McpRegisteredClient,
+  registeredClientFor,
   registerMcpClient,
+  withRegisteredClient,
 } from './client/mcp-oauth'
 import { authorizationUrl, pkcePair, requestToken, type TokenGrant } from './client/oauth'
 import { connectAad, readConnectState, signConnectState, storeGrant } from './connect'
@@ -66,6 +72,7 @@ import {
   listToolsOnFirstConnection,
   loadUsableMcpServer,
   MCP_API_KEY_FIELD,
+  MCP_GRANT_ISSUER_FIELD,
   type McpServerRow,
   mcpClientMetadataUrl,
   mcpClientMetadataUsable,
@@ -122,7 +129,7 @@ async function renew(
   return updated ?? row
 }
 
-/** `initialize` with the connection's credential: whether the server refused it. */
+/** Open a session with the connection's credential: whether the server refused it. */
 async function refusedBy(
   scope: IntegrationsScope,
   server: McpServerRow,
@@ -133,7 +140,7 @@ async function refusedBy(
       actor: actorOfAuth(scope.auth),
       userId: scope.auth.user.id,
       actingAs: 'person',
-    }).initialize()
+    }).open()
     return false
   } catch (error) {
     return credentialRefused(error)
@@ -141,9 +148,10 @@ async function refusedBy(
 }
 
 /**
- * The client identity an OAuth server will know the app by, and the discovery to keep. The app's
- * metadata document where the server takes one (and the app's address can be one); else a
- * registration, reused while the issuer is the same; else none.
+ * The client identity an OAuth server will know the app by, and the registrations to keep. The
+ * app's metadata document where the server takes one (and the app's address can be one); else the
+ * registration this issuer gave, or a new one with it; else none. A registration with another
+ * issuer is kept for that issuer and never sent here.
  */
 async function clientIdentity(
   scope: IntegrationsScope,
@@ -152,13 +160,16 @@ async function clientIdentity(
 ): Promise<{ clientId: string; sealed: string | null }> {
   const { cfg } = scope
   if (discovery.clientIdMetadataDocument && mcpClientMetadataUsable(cfg)) {
-    return { clientId: mcpClientMetadataUrl(cfg), sealed: null }
+    return { clientId: mcpClientMetadataUrl(cfg), sealed: server.oauthClientEnc }
   }
   if (!discovery.registrationEndpoint) throw SIGN_IN_UNAVAILABLE(server.title)
-  if (server.oauthClientEnc && server.oauth?.issuer === discovery.issuer) {
-    const app = await mcpOAuthApp(cfg, server)
-    return { clientId: app.clientId, sealed: server.oauthClientEnc }
-  }
+  const stored = server.oauthClientEnc
+    ? JSON.parse(
+        await openSecret(cfg, server.oauthClientEnc, { aad: mcpOAuthClientAad(server.id) })
+      )
+    : null
+  const known = registeredClientFor(stored, discovery.issuer)
+  if (known) return { clientId: known.clientId, sealed: server.oauthClientEnc }
   let registered: McpRegisteredClient
   try {
     registered = await registerMcpClient(scope.client?.fetch ?? fetch, discovery, {
@@ -170,7 +181,7 @@ async function clientIdentity(
     if (error instanceof McpOAuthError) throw SIGN_IN_UNAVAILABLE(server.title)
     throw error
   }
-  const sealed = await sealSecret(cfg, JSON.stringify(registered), {
+  const sealed = await sealSecret(cfg, JSON.stringify(withRegisteredClient(stored, registered)), {
     aad: mcpOAuthClientAad(server.id),
   })
   return { clientId: registered.clientId, sealed }
@@ -274,6 +285,8 @@ export async function startMcpConnectionAs(
     flow: 'auth_code',
     redirectUri,
     mcpServerId: server.id,
+    iss: discovery.issuer,
+    ...(discovery.issParameterSupported ? { issReq: true } : {}),
     ...(reconnect ? { reconnectId: reconnect.id } : {}),
     ...(request.returnTo && isSameOriginPath(request.returnTo)
       ? { returnTo: request.returnTo }
@@ -339,8 +352,19 @@ export async function completeMcpConnectAs(
   if (installation.id !== state.installationId) throw invalid()
   const oauth = server.oauth
   if (server.auth.kind !== 'oauth2' || !oauth) throw invalid()
-  // RFC 9207: a server that names its issuer on the redirect must name the one discovery found.
-  if (input.params.iss !== undefined && input.params.iss !== oauth.issuer) throw invalid()
+  // The sign-in was sent to the issuer the state recorded; the row must still name it, or the code
+  // would go to another authorization server's token endpoint.
+  const expected = state.iss ?? oauth.issuer
+  if (expected !== oauth.issuer) throw invalid()
+  // RFC 9207, before the code goes anywhere.
+  if (
+    !authorizationResponseIssuerOk(input.params.iss, {
+      issuer: expected,
+      issParameterSupported: state.issReq === true || oauth.issParameterSupported === true,
+    })
+  ) {
+    throw invalid()
+  }
   const code = input.params.code
   if (!code || !state.vs) {
     throw new BadRequestError('The sign-in did not finish. Try again.', 'no_code')
@@ -370,8 +394,11 @@ export async function completeMcpConnectAs(
   } catch (error) {
     refused(error, server.title)
   }
-  const store = (ids: { tenantId: string; connectionId: string }) =>
-    storeGrant(scope, ids, grant, 'auth_code')
+  const store = async (ids: { tenantId: string; connectionId: string }) => {
+    await storeGrant(scope, ids, grant, 'auth_code')
+    // The grant belongs to the issuer that gave it: a refresh never takes it elsewhere.
+    await putCredential(scope.db, cfg, ids, { name: MCP_GRANT_ISSUER_FIELD, value: expected })
+  }
   const row = reconnect
     ? await renew(scope, reconnect, store)
     : await createMcpConnection(scope, server, { owner: state.owner })

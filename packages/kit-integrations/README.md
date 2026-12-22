@@ -52,11 +52,13 @@ for a scheduled probe alike. **Tools**
 id `mcp`: a row in `integration_mcp_servers`, its connections ordinary connections (slot = the server's id), so the
 vault, refresh, counters, health and notices above are theirs too. `mcpRegistered` turns a row into the registration
 the client reads (the server's host, its auth, an OAuth server's own client in `oauthClient`). The transport is
-`client/mcp-transport.ts` (four JSON-RPC messages over Streamable HTTP through the pinned client, JSON or SSE, a
-deadline and a size cap); OAuth discovery and registration are `client/mcp-oauth.ts` (RFC 9728, RFC 8414, RFC 7591
-only where required, every URL guarded, what was found kept on the row). The app's client id is its own metadata
-document (`mcpClientMetadata`), the callback the foundation's (`callback.ts` hands an MCP state to
-`completeMcpConnectAs`). Health is `initialize`. Who may do what is `Integration { integrationId: 'mcp' }`; the
+`client/mcp-transport.ts` (MCP 2026-07-28 first, the 2025 `initialize` era by its fallback, the era kept on the row;
+JSON-RPC over Streamable HTTP through the pinned client, JSON or SSE, a deadline and a size cap; the mirrored headers
+are `client/mcp-headers.ts`); OAuth discovery and registration are `client/mcp-oauth.ts` (RFC 9728, RFC 8414, RFC
+7591 only where required and kept per issuer, RFC 9207's `iss`, every URL guarded, what was found kept on the row).
+The app's client id is its own metadata document (`mcpClientMetadata`), the callback the foundation's (`callback.ts`
+hands an MCP state to `completeMcpConnectAs`). Health is a session opening. A cached tool list with the server's
+`ttlMs` is fetched again when it runs out (`withFreshMcpTools`). Who may do what is `Integration { integrationId: 'mcp' }`; the
 organisation's policy (`integration_org_settings`) narrows it. **Its tools** (`client/mcp-tools.ts`) join the
 declared integrations' through the same unit builder: each exposed tool a `Tool` named by
 `client/mcp-tool-shape.ts` (`<slug>_<tool>`, its schema checked; the admin's tool list says why one is refused),

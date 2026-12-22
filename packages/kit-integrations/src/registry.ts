@@ -25,10 +25,15 @@ export interface RegisteredIntegration {
    * An integration an admin adds at run time (a remote MCP server, `mcp.ts`) brings its own OAuth
    * client instead of the installation's app: its client id (and secret, when a registration gave
    * one), the token requests' extra parameters (the RFC 8707 `resource`) and the one host its token
-   * endpoint may be on. Absent for every declared integration.
+   * endpoint may be on. Absent for every declared integration. `issuer` is the authorization
+   * server those are for, and `issuerCredential` the vault name a grant's own issuer is kept under:
+   * a grant from another issuer is never refreshed here (MCP 2026-07-28: credentials are bound to
+   * the authorization server that issued them).
    */
   readonly oauthClient?: {
     readonly app: () => Promise<{ readonly clientId: string; readonly clientSecret: string | null }>
+    readonly issuer?: string
+    readonly issuerCredential?: string
     readonly tokenParams: Readonly<Record<string, string>>
     readonly tokenHosts: readonly string[]
   }
@@ -91,7 +96,7 @@ export function integrationTitle(units: readonly IntegrationUnit[], id: string):
   return registeredIntegration(units, id)?.definition.title ?? id
 }
 
-/** Whether a connection of `id` has a health check: a declared `health`, or a remote MCP server's `initialize`. */
+/** Whether a connection of `id` has a health check: a declared `health`, or a remote MCP server's session opening. */
 export function hasHealthCheck(units: readonly IntegrationUnit[], id: string): boolean {
   return (
     id === MCP_INTEGRATION_ID || registeredIntegration(units, id)?.definition.health !== undefined

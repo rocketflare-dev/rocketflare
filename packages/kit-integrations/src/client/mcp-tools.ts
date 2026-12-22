@@ -52,6 +52,7 @@ import {
   mcpSessionFor,
   policyAdmits,
   resolveMcpConnection,
+  withFreshMcpTools,
 } from '../mcp'
 import {
   integrationMcpServers,
@@ -105,7 +106,13 @@ export async function remoteMcpTools(
   const exposures = await exposedIn(env, tenantId)
   const log = loggerFor(ctx.cfg, {})
   const out: Tool[] = []
-  for (const server of servers) {
+  const requesterUserId = ctx.requester?.userId ?? null
+  const listing: ActingParty = requesterUserId
+    ? { actor: ctx.actor, userId: requesterUserId, actingAs: 'person' }
+    : { actor: ctx.actor, userId: null, actingAs: `system:${UNIT}` }
+  for (const cached of servers) {
+    // The list as fresh as the server's own caching hints ask (`withFreshMcpTools`).
+    const server = await withFreshMcpTools(env, cached, listing)
     const decided = new Map(
       exposures.filter(e => e.serverId === server.id).map(e => [e.toolName, e] as const)
     )
@@ -298,8 +305,13 @@ function remoteTool(
       const startedAt = Date.now()
       try {
         const session = mcpSessionFor(env, current.server, row, acting)
-        await session.initialize()
-        const result = await session.callTool(listed.name, input as Record<string, unknown>)
+        // The schema as listed now: its `x-mcp-header` parameters go on the request as headers.
+        const schema = current.server.tools.find(t => t.name === listed.name)?.inputSchema
+        const result = await session.callTool(
+          listed.name,
+          input as Record<string, unknown>,
+          schema ?? listed.inputSchema
+        )
         const text = resultText(result, name, current.server.title)
         await record
           ?.settle(result.isError ? 'error' : 'ok', text, Date.now() - startedAt)
