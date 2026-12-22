@@ -9,7 +9,9 @@
  *   specifier for one (no extension), or a git-ignored path (`.dev.vars`);
  * - a relative Markdown link outside a code span or fence;
  * - a `pnpm <script>` in a code span or a fenced block: defined at the root, in the file's own
- *   package, in `apps/web` for `pnpm web <script>`, or in the package a `--filter` names.
+ *   package, in `apps/web` for `pnpm web <script>`, or in the package a `--filter` names;
+ * - for a command whose source is in `COMMAND_SOURCES`, each `--flag` it is written with, and the
+ *   command of a kit `pnpm cli <group> <command>`: defined in that source.
  *
  * Narrow exclusions, each with its reason (below): a placeholder is a template, not a reference;
  * a path an app creates (its own guidance, its design, its lock) is
@@ -241,11 +243,55 @@ function scriptProblems(doc: string, span: string): string[] {
   return out
 }
 
+/** Commands whose subcommands and flags are checked, and the file that defines them. */
+const COMMAND_SOURCES: Record<string, string> = {
+  cli: 'apps/cli/src/cli.ts',
+  integration: 'packages/kit-tools/bin/integration.mjs',
+}
+const sourceCache = new Map<string, string>()
+const sourceOf = (rel: string) => {
+  if (!sourceCache.has(rel)) sourceCache.set(rel, readFileSync(path.join(REPO, rel), 'utf8'))
+  return sourceCache.get(rel) as string
+}
+
+/** A `pnpm cli` command or a flag the source does not define. Each command checked is counted. */
+function commandProblems(span: string, counted: () => void): string[] {
+  const out: string[] = []
+  for (const m of span.matchAll(/(?:^|[\s;&|(])pnpm\s+(-s\s+)?([\w:-]+)((?:\s+[^\s;&)`]+)*)/g)) {
+    const [, , script, tail] = m
+    const rel = COMMAND_SOURCES[script]
+    if (!rel) continue
+    counted()
+    const source = sourceOf(rel)
+    const words = tail
+      .split(/\s#|\s\|\s/)[0]
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+    if (script === 'cli') {
+      const [group, command] = words
+      const defined = (name: string) =>
+        new RegExp(`\\.command\\(['"\`]${name}[\\s'"\`]`).test(source)
+      // A group the source does not define is a plugin's (`pnpm cli example-feature`).
+      if (group && defined(group) && command && /^[a-z][\w-]*$/.test(command) && !defined(command))
+        out.push(`\`pnpm cli ${group} ${command}\`: no such command in ${rel}`)
+    }
+    for (const word of words) {
+      const flag = /^(--[a-z][\w-]*)/.exec(word)?.[1]
+      if (flag && !new RegExp(`${flag}(?![\\w-])`).test(source))
+        out.push(`\`pnpm ${script} … ${flag}\`: no such flag in ${rel}`)
+    }
+  }
+  return out
+}
+
 function scan() {
   const findings: string[] = []
   let paths = 0
   let commands = 0
+  const checked = new Map<string, number>()
   for (const doc of DOCS) {
+    const counted = () => checked.set(doc, (checked.get(doc) ?? 0) + 1)
     const raw = readFileSync(path.join(REPO, doc), 'utf8')
     const text = raw.replace(/<!--[\s\S]*?-->/g, m => m.replace(/[^\n]/g, ' '))
     // A worked example of files a reader would create (`/rf-how-do-i`'s orders domain) marks
@@ -260,6 +306,7 @@ function scan() {
       }
       if (fenced) {
         for (const p of scriptProblems(doc, line)) findings.push(`${at} ${p}`)
+        for (const p of commandProblems(line, counted)) findings.push(`${at} ${p}`)
         if (/\bpnpm\s/.test(line)) commands++
         return
       }
@@ -272,6 +319,7 @@ function scan() {
         if (/\bno $/.test(line.slice(0, m.index))) continue
         if (/\bpnpm\s/.test(span)) commands++
         for (const s of scriptProblems(doc, span)) findings.push(`${at} ${s}`)
+        for (const s of commandProblems(span, counted)) findings.push(`${at} ${s}`)
       }
       for (const [, target] of line.replace(/`[^`\n]*`/g, '').matchAll(/\]\(([^)\s]+)\)/g)) {
         const p = linkProblem(doc, target)
@@ -279,11 +327,11 @@ function scan() {
       }
     })
   }
-  return { findings, paths, commands }
+  return { findings, paths, commands, checked }
 }
 
 describe('references in the kit’s Markdown', () => {
-  const { findings, paths, commands } = scan()
+  const { findings, paths, commands, checked } = scan()
 
   it('reads the docs: a hundred and more files, thousands of spans, hundreds of commands', () => {
     expect(DOCS.length).toBeGreaterThan(100)
@@ -293,5 +341,13 @@ describe('references in the kit’s Markdown', () => {
 
   it('names only paths that exist and pnpm scripts that are defined', () => {
     expect(findings).toEqual([])
+  })
+
+  it('R1. /rf-integrate names only paths, commands and flags that exist', () => {
+    const skill = DOCS.filter(f => f.startsWith('.claude/skills/rf-integrate/'))
+    expect(skill).toContain('.claude/skills/rf-integrate/SKILL.md')
+    // It names the scaffold and the CLI, each with flags this test checks.
+    expect(skill.reduce((n, f) => n + (checked.get(f) ?? 0), 0)).toBeGreaterThan(2)
+    expect(findings.filter(f => skill.some(doc => f.startsWith(`${doc}:`)))).toEqual([])
   })
 })

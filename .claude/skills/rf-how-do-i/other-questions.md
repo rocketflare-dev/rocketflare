@@ -1,7 +1,7 @@
 # Questions that are not a feature
 
 Contents: [A role](#a-role) · [Kit behaviour](#kit-behaviour) · [A small seam](#a-small-seam) ·
-[A test](#a-test) · [An integration](#an-integration)
+[A test](#a-test)
 
 These end in a plan too (SKILL.md step 5), and you still write no code.
 
@@ -92,22 +92,3 @@ the case when no role fits.
 under `apps/web/tests/ui/`, with `renderWithProviders`. Start from the kit's test of that page: the
 repository in `.rocketflare.json` `kit.repo`, at tag `kit.version`, file `tests/kit-only/ui/<page>.test.tsx`
 under `apps/web/`. Drop the cases about what the app removed, and assert what its page does now.
-
-## An integration
-
-"Connect to X" (Xero, Slack, a calendar, a CRM). The kit holds the connection, the sealed credential, the
-sign-in, the refresh, the screens and the audit; the person writes only what X is and what the app does with
-it. Read `docs/CONCEPTS.md` §17 for what exists and its gaps (no inbound or outbound webhooks, no MCP client),
-and `pnpm plugin list --available` for a published one first.
-
-1. **Settle with them**: whose account acts (the organisation's, each person's, or either), how X signs in (an
-   API key, or a sign-in the person grants), what the app reads and writes there, and which writes need a yes.
-2. **The path**: `pnpm integration new <id> --auth apikey|oauth2 --in <domain|plugin>` (`--new-domain` when the
-   vendor gets a domain of its own) writes the declaration, its test and the operator's secret names. They fill in `hosts`, `health` and the tools, list it under the
-   unit's `integrations` slot and run the scaffolded test, which uses `@testkit/integrations`
-3. **Who may connect or manage it** is the role matrix (`roles.md`, "Integrations"); never a screen of their own
-4. **Name the traps**: the rules in `.claude/rules/kit/integrations.md` (one client, no stored token, who
-   acts, an SDK that must run on workerd). For OAuth the operator registers `<APP_URL>/api/integrations/callback`
-   with the vendor and sets two secrets
-
-Size: an API-key vendor with a few tools is small; a vendor that pushes changes to the app is not, until webhooks exist.

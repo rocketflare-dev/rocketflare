@@ -407,7 +407,7 @@ on/off switch, each call on one `tool.called` row saying whom it ran as: **code*
 offers the model the tools the code names, with the approval each sets; an **AI tool connection** an admin adds at
 run time offers the tools the admin picks, under the admin's trust.
 
-**Read:** `.claude/rules/kit/integrations.md`, `pnpm integration new`, `packages/kit-integrations/README.md`;
+**Read:** `/rf-integrate` to connect a vendor, `.claude/rules/kit/integrations.md`, `pnpm integration new`, `packages/kit-integrations/README.md`;
 operating it, `SETUP.md` and `docs/DEPLOY.md`.
 
 **Known gaps**
