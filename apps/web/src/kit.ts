@@ -23,6 +23,7 @@ import type { CoreHost, EnvHost } from '@rocketflare/kit-core/platform/host'
 import type { Platform } from '@rocketflare/kit-core/platform/types'
 import { createKitCoreUnit } from '@rocketflare/kit-core/unit'
 import { checkedUnits } from '@rocketflare/kit-core/units/units'
+import { kitIntegrationsUnit } from '@rocketflare/kit-integrations/unit'
 import { kitMcpUnit } from '@rocketflare/kit-mcp/unit'
 import { cloudflareDatabase } from '@rocketflare/kit-platform-cloudflare/database'
 import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platform'
@@ -55,6 +56,7 @@ const kitUnits = [
   kitChatUnit,
   kitKnowledgeUnit,
   createKitAgentsUnit(agentDirectory, AGENT_PROMPTS),
+  kitIntegrationsUnit,
   kitMcpUnit,
 ] as const
 

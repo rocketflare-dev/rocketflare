@@ -11,7 +11,7 @@ before any tool call (`kit-ai`'s `tool-loop/`). Known gaps: `docs/CONCEPTS.md`
 ## Where it sits
 
 Imports: `@rocketflare/kit-contracts`, `@rocketflare/kit-core`, `@rocketflare/kit-ai`,
-`@rocketflare/kit-agents`.
+`@rocketflare/kit-agents`, `@rocketflare/kit-integrations` (its schema view extends theirs).
 
 ## Folders
 

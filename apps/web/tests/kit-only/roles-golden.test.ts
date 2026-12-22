@@ -88,7 +88,7 @@ const unitSubjects = contracts.units
   .flatMap(u => [...((u as { subjects?: readonly string[] }).subjects ?? [])])
 /** Every subject an answer is recorded for. */
 const SUBJECTS: readonly string[] = [
-  ...CORE_SUBJECTS,
+  ...CORE_SUBJECTS.filter(s => !['Integration', 'IntegrationConnection'].includes(s)),
   ...unitSubjects,
   ...featureKeys.map(k => `Feature:${k}`),
   'Feature:not-a-flag',
@@ -142,7 +142,8 @@ function canonical(rules: readonly RuleLike[]): string[] {
         ? ` when ${Object.keys(r.conditions).sort().join(',')}`
         : ''
     for (const a of list(r.action))
-      for (const s of list(r.subject)) if (!isAddedFlag(s)) atoms.push(`${a} ${s}${when}`)
+      for (const s of list(r.subject))
+        if (!isAddedFlag(s) && !NEWER_SUBJECTS.includes(s)) atoms.push(`${a} ${s}${when}`)
   }
   return subsume(atoms)
 }
@@ -153,7 +154,13 @@ function isAddedFlag(subject: string): boolean {
 }
 
 /** The subjects a default-matrix condition may sit on. */
-const CONDITIONED = ['AgentRun', 'Document', 'File']
+const CONDITIONED = ['AgentRun', 'Document', 'File', 'Integration', 'IntegrationConnection']
+
+/**
+ * The integration subjects are newer than the record: left out of every answer and rule atom here,
+ * and pinned by `default-matrix.test.ts`, the roles table and the conformance suite.
+ */
+const NEWER_SUBJECTS = ['Integration', 'IntegrationConnection']
 
 /** Inverted and field rules: none. Conditional rules: only on the conditioned subjects. */
 function shape(rules: readonly RuleLike[]) {

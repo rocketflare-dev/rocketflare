@@ -20,6 +20,7 @@
       "pruneEmailOutbox",
       "pruneAgentTurns",
       "pruneAuditEvents",
+      "rotateIntegrationSecrets",
       "pruneMcp",
       "prunePendingUploads"
     ],

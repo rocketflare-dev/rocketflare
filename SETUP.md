@@ -556,7 +556,8 @@ pnpm provision all                                 # 10–20 minutes; deploys st
   `--skip-email` leaves Resend out. Every flag: `pnpm provision --help`
 - `all` stops at the first failure. Fix it and run it again: each phase finds what it already made.
   **`--rotate` is not a retry**: it replaces `OAUTH_ENCRYPTION_KEY`, and every stored AI key and OAuth token becomes
-  unreadable
+  unreadable. To change the key without losing them, put the old one in `OAUTH_ENCRYPTION_KEY_PREVIOUS` first: values
+  open under either key and the nightly job re-seals them under the new one
 
 `all` runs these phases, and each runs alone as `pnpm provision <phase> [env]`:
 

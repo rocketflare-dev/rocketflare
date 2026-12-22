@@ -1,5 +1,5 @@
 /**
- * The exact folder layout of the twelve `packages/kit-*` packages:
+ * The exact folder layout of the thirteen `packages/kit-*` packages:
  * where every file lands under `packages/<id>/src/`, and kit-tools' commands beside it in `bin/`. Data and three pure
  * functions; the package map (`./kit-packages.mjs`) reads it through `movedPathOf`, its one seam,
  * so a file's subpath, the codemod's destination, the ledger's keys and the entry lists all come
@@ -54,12 +54,13 @@ function libRules(folder, ...lists) {
 /** `{ '<dir>/<file>': 'bin/<file>' }`: commands that keep their file name in `bin/`. */
 const binsOf = (dir, names) => Object.fromEntries(names.map(n => [`${dir}/${n}`, `bin/${n}`]))
 
-/** The twelve packages the layout places, lowest first, as in `KIT_PACKAGES`. */
+/** The packages the layout places, lowest first, as in `KIT_PACKAGES`. */
 export const LAYOUT_PACKAGES = Object.freeze([
   'kit-contracts',
   'kit-core',
   'kit-ai',
   'kit-agents',
+  'kit-integrations',
   'kit-mcp',
   'kit-platform-cloudflare',
   'kit-ui',
@@ -439,6 +440,8 @@ export const LAYOUT = Object.freeze({
       home: 'Home is a page every package adds a section to; this is the summary that gathers them, where a reader looks for "home"',
     },
     added: {
+      'identity/providers/internal/keyring.ts':
+        'new in 1.x: sealed values that name their key and bind to their row, kit-internal: kit-sdk re-exports it for plugins and kit-integrations seals its credentials through it',
       'http/middleware/app-build.ts':
         'the build the Worker runs on every API answer (`X-App-Build`) and its reader, public: the app mounts it on `/api/*` and its health route answers the build',
       'http/validation-message.ts':
@@ -763,6 +766,32 @@ export const LAYOUT = Object.freeze({
     },
   },
 
+  'kit-integrations': {
+    purpose:
+      'The integrations foundation: what a provider declares, an organisation’s installation of it, the connections under it and their sealed credentials.',
+    folders: {
+      '': 'flat: the standard files, the declaration and its registry, the services, the vault and its rotation (one capability)',
+    },
+    rules: [],
+    large: {},
+    single: {},
+    added: {
+      'unit.ts': 'new in 1.x: the package’s unit: the rotation job and the membership rule',
+      'config.ts': 'new in 1.x: the package’s config slice',
+      'schema.ts': 'new in 1.x: the package’s schema slice',
+      'define.ts': 'new in 1.x: `defineIntegration`, what a provider declares',
+      'registry.ts': 'new in 1.x: the units’ integrations, composed and validated',
+      'installations.ts': 'new in 1.x: an organisation’s installations and the overview',
+      'connections.ts': 'new in 1.x: connections, with their ability checks',
+      'credentials.ts': 'new in 1.x: the vault over the keyring, bound to the row',
+      'claims.ts': 'new in 1.x: single-flight refresh claims',
+      'rotation.ts': 'new in 1.x: re-sealing under the current key',
+      'lifecycle.ts': 'new in 1.x: what a membership ending does to connections',
+      'internal/database.ts': 'new in 1.x: the package’s view of the database',
+      'tables/integrations.ts': 'new in 1.x: the four tenant tables',
+    },
+  },
+
   'kit-mcp': {
     purpose: 'The MCP server and the OAuth 2.1 authorisation server it needs.',
     folders: {
@@ -1029,6 +1058,8 @@ export const LAYOUT = Object.freeze({
         '`ctx.units` as a unit reads it, public: `extensions(ctx, key)` and `extensionSources(ctx, key)`, the forms of the app-written `@/plugins/api/peers` members a sealed plugin cannot import',
       'ui-runs.ts':
         "one agent run shown live on a unit's page, public: `useAgentRun`, `useLiveRun`, `RunTimeline` and `RunStatusBadge`, apart from `ui-kit` because the timeline carries the markdown renderer",
+      'integrations.ts':
+        "what a unit declares to connect the app to an outside service, public: `defineIntegration` and the auth declarations a plugin's or domain's `integrations` slot takes",
     },
   },
 

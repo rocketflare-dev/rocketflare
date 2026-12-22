@@ -55,6 +55,7 @@ export const SERVER_PACKAGES = Object.freeze([
   'kit-core',
   'kit-ai',
   'kit-agents',
+  'kit-integrations',
   'kit-mcp',
   'kit-sdk',
   'kit-platform-cloudflare',

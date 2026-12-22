@@ -13,37 +13,35 @@
  *
  * No `OAUTH_ENCRYPTION_KEY` → 503 `encryption_key_missing`, on both sides. There is no plaintext
  * fallback, deliberately.
+ *
+ * **The keyring.** A value sealed now is `v1.<kid>.<base64>`: `kid` names the key that sealed it
+ * (8 hex characters, one-way). `openSecret` opens it with `OAUTH_ENCRYPTION_KEY` or, while a
+ * rotation is in progress, `OAUTH_ENCRYPTION_KEY_PREVIOUS`, whichever the `kid` names. **Pass `aad`**
+ * (the row's table and id) wherever the value lives in a row: it is authenticated with the value,
+ * so a ciphertext copied into another row stops opening. A value sealed before the keyring is
+ * unprefixed base64, "version 0": it has no `kid` and no `aad`, and still opens under either key;
+ * `resealSecret` upgrades it. To rotate: set the new key, move the old to
+ * `OAUTH_ENCRYPTION_KEY_PREVIOUS`, let the rotation job (`kit:integrations`) re-seal its rows and
+ * re-seal your own with `resealSecret`, then drop the previous key.
  */
 
-import type { CoreConfig } from '@rocketflare/kit-core/config'
-import { ServiceUnavailableError } from '@rocketflare/kit-core/http/errors'
 import {
-  decrypt,
-  encrypt,
-} from '@rocketflare/kit-core/identity/providers/internal/oauth-encryption'
+  encryptionKey,
+  type KeyringConfig,
+} from '@rocketflare/kit-core/identity/providers/internal/keyring'
 
-/** What sealing and signing read: the one key, so any config that carries it will do. */
-type SecretsConfig = Pick<CoreConfig, 'OAUTH_ENCRYPTION_KEY'>
+export {
+  currentKeyId,
+  isSealedWithCurrentKey,
+  openSecret,
+  resealSecret,
+  type SecretOptions,
+  sealedKeyId,
+  sealSecret,
+} from '@rocketflare/kit-core/identity/providers/internal/keyring'
 
-function encryptionKey(config: SecretsConfig): string {
-  if (!config.OAUTH_ENCRYPTION_KEY) {
-    throw new ServiceUnavailableError(
-      'OAUTH_ENCRYPTION_KEY is not configured; credentials cannot be stored or read',
-      'encryption_key_missing'
-    )
-  }
-  return config.OAUTH_ENCRYPTION_KEY
-}
-
-/** Encrypt a credential for storage. The output is opaque base64; keep it in a `*_enc` column. */
-export async function sealSecret(config: SecretsConfig, plaintext: string): Promise<string> {
-  return encrypt(plaintext, encryptionKey(config))
-}
-
-/** Decrypt what `sealSecret` produced. Throws on a value sealed under another key. */
-export async function openSecret(config: SecretsConfig, sealed: string): Promise<string> {
-  return decrypt(sealed, encryptionKey(config))
-}
+/** What signing reads: the one key, so any config that carries it will do. */
+type SecretsConfig = KeyringConfig
 
 // ---- Signed state ------------------------------------------------------------------------------
 

@@ -24,7 +24,7 @@
     "kit-mcp/./internal/caller#resolveMcpCaller": { "kind": "function", "tier": "kit-internal", "hash": "819da747344a", "refs": ["McpCaller","ResolveMcpCallerInput"] },
     "kit-mcp/./internal/caller#resolveMcpMember": { "kind": "function", "tier": "kit-internal", "hash": "981065dc96c3", "refs": ["CoreUnit","KitContracts","McpConfig","McpDatabase","McpMember"] },
     "kit-mcp/./internal/database#McpDatabase": { "kind": "type", "tier": "kit-internal", "hash": "6d3b7c8d50b0", "refs": ["KitDatabase","McpSchema"] },
-    "kit-mcp/./internal/database#McpSchema": { "kind": "type", "tier": "kit-internal", "hash": "bf0a667c4bc8", "refs": ["AgentsSchema","MCP_TOKEN_KINDS","McpGrantRow","McpSettingsRow","McpTokenKind","McpTokenRow","McpToolCallRow","NewMcpGrantRow","OAuthClientRow","OAuthRequestRow","mcpGrants","mcpGrantsRelations","mcpSettings","mcpTokens","mcpToolCalls","oauthClients","oauthRequests"] },
+    "kit-mcp/./internal/database#McpSchema": { "kind": "type", "tier": "kit-internal", "hash": "fd1b179b82d7", "refs": ["IntegrationsSchema","MCP_TOKEN_KINDS","McpGrantRow","McpSettingsRow","McpTokenKind","McpTokenRow","McpToolCallRow","NewMcpGrantRow","OAuthClientRow","OAuthRequestRow","mcpGrants","mcpGrantsRelations","mcpSettings","mcpTokens","mcpToolCalls","oauthClients","oauthRequests"] },
     "kit-mcp/./internal/settings#DEFAULT_MCP_SETTINGS": { "kind": "const", "tier": "kit-internal", "hash": "53f88cec1e91", "refs": ["McpSettings"] },
     "kit-mcp/./internal/settings#exposedOverMcp": { "kind": "function", "tier": "kit-internal", "hash": "50aa50830381", "refs": ["McpSettings","Tool"] },
     "kit-mcp/./internal/settings#getMcpSettings": { "kind": "function", "tier": "kit-internal", "hash": "afe0b778ade9", "refs": ["McpDatabase","McpSettings"] },

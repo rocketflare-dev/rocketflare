@@ -70,6 +70,20 @@ export const CORE_SUBJECTS = [
    * manages only their OWN connections, which is a route predicate, never this).
    */
   'McpSettings',
+  /**
+   * An organisation's installation of an integration (`kit:integrations`): on or off, whose app,
+   * its policy and settings. Shaped by `integrationId`, so a role may be scoped to one
+   * integration (`manage Integration { integrationId: 'xero' }`). Owner and admin `manage`;
+   * member and support `read` (status only: no secret is ever returned to anyone).
+   */
+  'Integration',
+  /**
+   * One connection (an account with a credential) of an integration. Shaped by `integrationId`,
+   * `ownerType` and `ownerUserId`, so a member manages only their own (`ownerType: 'user'`,
+   * `ownerUserId` themselves) and a role may be scoped to one integration. Owner and admin
+   * `manage`; support `read`.
+   */
+  'IntegrationConnection',
 ] as const
 export type CoreSubject = (typeof CORE_SUBJECTS)[number]
 

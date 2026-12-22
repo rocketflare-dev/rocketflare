@@ -17,6 +17,7 @@ export * from '@rocketflare/kit-ai/chat/schema'
 export * from '@rocketflare/kit-ai/knowledge/schema'
 export * from '@rocketflare/kit-ai/models/schema'
 export * from '@rocketflare/kit-core/schema'
+export * from '@rocketflare/kit-integrations/schema'
 export * from '@rocketflare/kit-mcp/schema'
 /**
  * The app domains' tables (`app-schema.ts`, docs/CONCEPTS.md §20), then the installed plugins'.

@@ -45,6 +45,7 @@ deprecated in a released ledger before it is removed) are the promise.
 | [`@rocketflare/kit-sdk/events`](kit-sdk/events.md) | `packages/kit-sdk/src/events.ts` | Realtime nudges, notifications, activity and Durable Objects. |
 | [`@rocketflare/kit-sdk/http`](kit-sdk/http.md) | `packages/kit-sdk/src/http.ts` | `RequestCtx` — everything a plugin's route handler needs, as one injected object. |
 | [`@rocketflare/kit-sdk/identity`](kit-sdk/identity.md) | `packages/kit-sdk/src/identity.ts` | `identityFor(c, pluginId)` — how a plugin signs a person in and provisions memberships without touching `user_sessions`, cookie flags, sign-up rules or `tenant_users` itself. |
+| [`@rocketflare/kit-sdk/integrations`](kit-sdk/integrations.md) | `packages/kit-sdk/src/integrations.ts` | Integrations (`kit:integrations`). |
 | [`@rocketflare/kit-sdk/jobs`](kit-sdk/jobs.md) | `packages/kit-sdk/src/jobs.ts` | Background work. |
 | [`@rocketflare/kit-sdk/knowledge`](kit-sdk/knowledge.md) | `packages/kit-sdk/src/knowledge.ts` | Putting text into the knowledge base from a plugin — how a connector makes a synced message, event or file something chat and agents can retrieve. |
 | [`@rocketflare/kit-sdk/observability`](kit-sdk/observability.md) | `packages/kit-sdk/src/observability.ts` | Logging and tracing, as a plugin sees them. |

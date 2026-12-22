@@ -408,6 +408,12 @@ export const KIT_PACKAGES = Object.freeze([
     ],
   },
   {
+    // The integrations foundation (`kit:integrations`): installations, connections and their
+    // sealed credentials. Born in the packages (no 0.x path), so it claims no old file.
+    id: 'kit-integrations',
+    files: [],
+  },
+  {
     id: 'kit-mcp',
     files: [
       `${SVC}/mcp/**`,
@@ -1210,6 +1216,20 @@ const AGENTS_ENTRIES = Object.freeze([
   'evals/traces',
 ])
 
+/** kit-integrations' public modules. */
+const INTEGRATIONS_ENTRIES = Object.freeze([
+  // The unit, its config slice and its schema slice.
+  'unit',
+  'config',
+  'schema',
+  // What a provider declares, and the registry of what the units declared.
+  'define',
+  'registry',
+  // The installation and connection services the app's routes call.
+  'installations',
+  'connections',
+])
+
 /** kit-mcp's public modules. */
 const MCP_ENTRIES = Object.freeze([
   // The two protocol routers: the MCP server and its OAuth authorization server.
@@ -1267,6 +1287,7 @@ const SDK_ENTRIES = Object.freeze([
   'events',
   'http',
   'identity',
+  'integrations',
   'jobs',
   'knowledge',
   'observability',
@@ -1488,6 +1509,7 @@ export const PACKAGE_ENTRIES = Object.freeze({
   'kit-core': CORE_ENTRIES,
   'kit-ai': AI_ENTRIES,
   'kit-agents': AGENTS_ENTRIES,
+  'kit-integrations': INTEGRATIONS_ENTRIES,
   'kit-mcp': MCP_ENTRIES,
   'kit-platform-cloudflare': PLATFORM_ENTRIES,
   'kit-ui': KIT_UI_ENTRIES,
@@ -1584,6 +1606,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'identity/api-keys/internal/api-keys',
     'identity/sign-in/internal/login-redirects',
     'identity/providers/internal/oauth-encryption',
+    'identity/providers/internal/keyring',
     'identity/sign-in/internal/plugin-login-methods',
     // The session resolver the database conformance suite reads through the driver.
     'identity/sessions/internal/sessions',
@@ -1749,6 +1772,10 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'runs/internal/artifacts',
     'runs/internal/subject',
     'runs/internal/visibility',
+  ]),
+  'kit-integrations': Object.freeze([
+    // What the test kit's fixtures seed and the app's checks read.
+    'internal/database',
   ]),
   'kit-mcp': Object.freeze([
     // What the test kit's MCP and OAuth helpers seed.

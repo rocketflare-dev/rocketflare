@@ -172,7 +172,15 @@ describe('the kit composition across grants, features, Home and upload targets',
       }
       expected[key] = now
     }
-    expect(canonical(grants)).toEqual(expected)
+    // The integration subjects are newer than the record: their cells are pinned by
+    // `default-matrix.test.ts`, the roles table and the conformance suite.
+    const withoutIntegrations = Object.fromEntries(
+      Object.entries(canonical(grants)).map(([key, atoms]) => [
+        key,
+        atoms.filter(atom => !/ Integration(Connection)?( |$)/.test(atom)),
+      ])
+    )
+    expect(withoutIntegrations).toEqual(expected)
     for (const [key, packed] of Object.entries(grants) as [string, PackedRules][]) {
       // `[actions, subjects, conditions?, inverted?, fields?]`: a condition on the member's own
       // records only, never an inverted or a field rule.

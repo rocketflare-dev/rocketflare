@@ -386,6 +386,13 @@
       "when": 1797874343854,
       "tag": "0054_kit-tenant-departures",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1797925451491,
+      "tag": "0055_kit-integrations",
+      "breakpoints": true
     }
   ]
 }

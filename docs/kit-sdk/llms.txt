@@ -234,6 +234,19 @@ PluginSignInInput identity:128-148 interface — What a plugin's IdP proved abou
 provisionFor identity:149-158 function — The cookie-free half.
 resolveOwnerTenant identity:159-168 function — The tenant that owns a public surface.
 SsoRequirement identity:169-183 interface — What a plugin's `ssoPolicy` answers for an email whose domain one of its connections claims.
+apiKeyAuth integrations:17-26 function — `apiKeyAuth({ fields, place })`.
+ApiKeyAuth integrations:27-42 interface — An API-key credential.
+ApiKeyPlacement integrations:43-52 type — Where an API key goes on a request.
+defineIntegration integrations:53-62 function — Declare an integration.
+IntegrationAuth integrations:63-70 type
+IntegrationClient integrations:71-84 interface — What an integration's code is handed to call the vendor, implemented by the client (`kit-integrations`' client, next ticket).
+IntegrationDefinition integrations:85-108 interface — The integration, as a unit declares it.
+IntegrationDefinitionError integrations:109-120 class — A declaration refused.
+IntegrationHealth integrations:121-130 type — What a provider's `health` answers.
+noAuth integrations:131-140 const — A connection with no credential (a public API, a webhook-only integration).
+NoAuth integrations:141-150 interface
+oauth2Auth integrations:151-160 function — `oauth2Auth({ authorizeUrl, tokenUrl, scopes, pkce: true, flows })`.
+OAuth2Auth integrations:161-178 interface — An OAuth 2 credential.
 backgroundMethods jobs:13-22 function — Shared by `JobCtx`, `CronCtx`, `EmailCtx` and the public-mount context (`./public`).
 BackgroundMethods jobs:23-41 interface — What every background context can do, tenant supplied per call.
 cronCtx jobs:42-51 function — Adapt the core `TaskContext`.
@@ -328,18 +341,18 @@ PublicSiteFormPath plugin-types:470-481 interface
 PublicSitesDeclaration plugin-types:482-497 interface — A public website answered from the Worker on its own hostnames (`http/middleware/public-sites.ts`).
 RouterLoader plugin-types:498-507 type — A router loaded on first use.
 ServerDomain plugin-types:508-526 interface — A domain as the registries see it.
-ServerPlugin plugin-types-2:9-49 interface
-ServerUnit plugin-types-2:50-71 type — One entry of the unit list every server registry iterates (`apps/web/src/units/server.ts`).
-TenantDeletionRefusal plugin-types-2:72-83 interface — A unit's deliberate "this organisation is not deleted", returned from `onTenantDeleting`.
-TenantSuspendedContext plugin-types-2:84-112 interface — What a unit's `onTenantSuspended` is handed besides the database and the tenant.
-UiDomain plugin-types-2:113-126 interface
-UiPlugin plugin-types-2:127-151 interface
-UiUnit plugin-types-2:152-169 type — The UI twin of `ServerUnit` (`apps/web/src/units/ui.ts`; gated by `createKitUi`).
-UnitKind plugin-types-2:170-179 type — What a unit is.
-UnitOutsideMount plugin-types-2:180-187 type
-UnitSection plugin-types-2:188-203 interface — A section one unit puts on another's page (`UiPlugin.sections`), or on its own.
-UnitSectionProps plugin-types-2:204-217 interface — What a host page hands a section it renders in one of its slots (`UnitSections`).
-UserMenuLink plugin-types-2:218-231 interface — A link in the header's account menu (`UiPlugin.userMenu`, `createKitUi({ userMenu })`).
+ServerPlugin plugin-types-2:9-50 interface
+ServerUnit plugin-types-2:51-72 type — One entry of the unit list every server registry iterates (`apps/web/src/units/server.ts`).
+TenantDeletionRefusal plugin-types-2:73-84 interface — A unit's deliberate "this organisation is not deleted", returned from `onTenantDeleting`.
+TenantSuspendedContext plugin-types-2:85-113 interface — What a unit's `onTenantSuspended` is handed besides the database and the tenant.
+UiDomain plugin-types-2:114-127 interface
+UiPlugin plugin-types-2:128-152 interface
+UiUnit plugin-types-2:153-170 type — The UI twin of `ServerUnit` (`apps/web/src/units/ui.ts`; gated by `createKitUi`).
+UnitKind plugin-types-2:171-180 type — What a unit is.
+UnitOutsideMount plugin-types-2:181-188 type
+UnitSection plugin-types-2:189-204 interface — A section one unit puts on another's page (`UiPlugin.sections`), or on its own.
+UnitSectionProps plugin-types-2:205-218 interface — What a host page hands a section it renders in one of its slots (`UnitSections`).
+UserMenuLink plugin-types-2:219-232 interface — A link in the header's account menu (`UiPlugin.userMenu`, `createKitUi({ userMenu })`).
 memberCan public:13-22 function — Does this person hold this grant in this tenant RIGHT NOW? For a public callback completing something a signed state started — an OAuth connection, a consent — where the state only proves who minted it, and when.
 PUBLIC_MOUNT_ROOT public:23-32 const — The prefix every public mount lives under; the plugin's id is the next segment.
 PUBLIC_SITE_PAGE_CSP_HEADER public:33-42 const — A router's per-page additions to the public CSP (JSON, `PublicSiteCsp` shape).
@@ -362,10 +375,15 @@ tenants schema-symbols:107-114 const
 tenantUsers schema-symbols:115-122 const
 timestamps schema-symbols:123-132 function — `created_at` / `updated_at` as `timestamptz`, both defaulting to now().
 users schema-symbols:133-139 const
-openSecret secrets:9-18 function — Decrypt what `sealSecret` produced.
-sealSecret secrets:19-28 function — Encrypt a credential for storage.
-signState secrets:29-38 function — Sign `payload` for `purpose`.
-verifyState secrets:39-47 function — The payload `signState` signed for this `purpose`, or `null`.
+currentKeyId secrets:11-20 function — The id of the key new values are sealed under (`OAUTH_ENCRYPTION_KEY`).
+isSealedWithCurrentKey secrets:21-30 function — Whether `sealed` is already what `sealSecret` would write now.
+openSecret secrets:31-40 function — Decrypt what `sealSecret` produced, with the current key or the previous one.
+resealSecret secrets:41-50 function — `sealed` opened and sealed again under the current key, bound to `options.aad`; `changed` is false (and `sealed` the same string) when it already was under the current key.
+sealedKeyId secrets:51-60 function — The key id a sealed value names, or `null` for a value sealed before the keyring (version 0).
+sealSecret secrets:61-70 function — Encrypt a credential for storage.
+SecretOptions secrets:71-82 interface — Options of a seal or an open.
+signState secrets:83-92 function — Sign `payload` for `purpose`.
+verifyState secrets:93-101 function — The payload `signState` signed for this `purpose`, or `null`.
 Actor types:11-20 type — Who a piece of work acts for.
 Database types:21-30 type — The app's database.
 DatabaseHandle types:31-41 interface

@@ -35,6 +35,7 @@ type Level =
   | 'createOwn'
   | 'createOwnDelete'
   | 'manageOwn'
+  | 'manageOwnConnection'
   | 'createOnly'
   | 'review'
   | 'none'
@@ -47,7 +48,13 @@ const SOMEONE = 'someone-else'
 const own = (subject: string, who: string | null) =>
   subject === 'AgentRun'
     ? instanceOf('AgentRun', { agentKey: 'any', requestedByUserId: who, domain: 'core' })
-    : instanceOf(subject as 'Document' | 'File', { ownerUserId: who })
+    : subject === 'IntegrationConnection'
+      ? instanceOf('IntegrationConnection', {
+          integrationId: 'any',
+          ownerType: who === null ? 'org' : 'user',
+          ownerUserId: who,
+        })
+      : instanceOf(subject as 'Document' | 'File', { ownerUserId: who })
 
 /** Subject → per-role level, transcribed from the matrix. */
 const MATRIX: Record<string, Record<BuiltInRole, Level>> = {
@@ -78,6 +85,15 @@ const MATRIX: Record<string, Record<BuiltInRole, Level>> = {
   KnowledgeFact: { owner: 'manage', admin: 'manage', support: 'manage', member: 'review' },
   // MCP settings: owners and admins only — never support, which acts for the platform.
   McpSettings: { owner: 'manage', admin: 'manage', support: 'none', member: 'none' },
+  // Integrations: owners and admins manage; support and members read the status, never a secret;
+  // a member manages only the connections that are their own (`ownerType: 'user'`, themselves).
+  Integration: { owner: 'manage', admin: 'manage', support: 'read', member: 'read' },
+  IntegrationConnection: {
+    owner: 'manage',
+    admin: 'manage',
+    support: 'read',
+    member: 'manageOwnConnection',
+  },
 }
 
 const actor = (role: Role | null) =>
@@ -124,6 +140,12 @@ describe("the kit's default matrix", () => {
             }
           } else if (level === 'manageOwn') {
             expect(ability.can('create', own(s, SOMEONE))).toBe(true)
+            for (const a of ['manage', 'read', 'update', 'delete'] as Actions[]) {
+              expect(ability.can(a, own(s, ME))).toBe(true)
+              expect(ability.can(a, own(s, SOMEONE))).toBe(false)
+              expect(ability.can(a, own(s, null))).toBe(false)
+            }
+          } else if (level === 'manageOwnConnection') {
             for (const a of ['manage', 'read', 'update', 'delete'] as Actions[]) {
               expect(ability.can(a, own(s, ME))).toBe(true)
               expect(ability.can(a, own(s, SOMEONE))).toBe(false)
@@ -182,6 +204,11 @@ describe("the kit's default matrix", () => {
             subject: 'Document',
             conditions: { ownerUserId: 'me' },
           },
+          {
+            action: 'manage',
+            subject: 'IntegrationConnection',
+            conditions: { ownerType: 'user', ownerUserId: 'me' },
+          },
         ])
       }
     }
@@ -193,6 +220,7 @@ describe("the kit's default matrix", () => {
       { ownerUserId: { $in: [] } },
       { requestedByUserId: { $in: [] } },
       { ownerUserId: { $in: [] } },
+      { ownerType: 'user', ownerUserId: { $in: [] } },
     ])
   })
 })

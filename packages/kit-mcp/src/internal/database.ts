@@ -3,9 +3,9 @@
  * `@rocketflare/kit-ai/internal/database` says how it is used.
  */
 
-import type { AgentsSchema } from '@rocketflare/kit-agents/internal/database'
 import type { KitDatabase } from '@rocketflare/kit-core/db/client'
+import type { IntegrationsSchema } from '@rocketflare/kit-integrations/internal/database'
 
-export type McpSchema = AgentsSchema & typeof import('../schema')
+export type McpSchema = IntegrationsSchema & typeof import('../schema')
 
 export type McpDatabase = KitDatabase<McpSchema>

@@ -178,8 +178,8 @@ describe('the entry lists', () => {
   const ids = KIT_PACKAGES.map(p => p.id)
   const groupOf = (file: string) => result.files.find(f => f.file === file)?.group
 
-  it('cover every one of the thirteen packages, both of them', () => {
-    expect(ids).toHaveLength(13)
+  it('cover every one of the fourteen packages, both of them', () => {
+    expect(ids).toHaveLength(14)
     expect(Object.keys(PACKAGE_ENTRIES).sort()).toEqual([...ids].sort())
     expect(Object.keys(INTERNAL_ENTRIES).sort()).toEqual([...ids].sort())
     expect(PACKAGE_ENTRIES['kit-ui']).toBe(KIT_UI_ENTRIES)

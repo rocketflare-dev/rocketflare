@@ -97,7 +97,7 @@ const CORE_JOBS = [
   'knowledge.extract',
   'document.contextualize',
 ] as const
-const CORE_FEATURE_KEYS = ['knowledge-facts', 'mcp', 'knowledge-context'] as const
+const CORE_FEATURE_KEYS = ['knowledge-facts', 'mcp', 'knowledge-context', 'integrations'] as const
 const UNIT_FEATURES = ['example-feature'] as const
 
 /** The plugins installed beside the vendored `example-feature`: none in the kit as it ships. */

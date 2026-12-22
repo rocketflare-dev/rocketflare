@@ -40,3 +40,5 @@ rule to the records it names (`you` is the person asking).
 | Feedback | create, read | create, read | create, read | create |
 | KnowledgeFact | manage | manage | manage | read, update |
 | McpSettings | manage | manage | — | — |
+| Integration | manage | manage | read | read |
+| IntegrationConnection | manage | manage | read | manage when ownerType = user and ownerUserId = you |

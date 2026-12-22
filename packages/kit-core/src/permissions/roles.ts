@@ -104,6 +104,9 @@ export const CONDITIONAL_ACTIONS: { readonly [S in ShapedSubjectType]: readonly 
   // Who may READ a document or file is its visibility, a SQL predicate the rules do not reach yet.
   Document: ['update', 'delete'],
   File: ['update', 'delete'],
+  // Services check by instance and list through `rulesToSql`, so any action may be conditional.
+  Integration: ['manage', 'create', 'read', 'update', 'delete'],
+  IntegrationConnection: ['manage', 'create', 'read', 'update', 'delete'],
 }
 
 /**
@@ -196,6 +199,10 @@ const adminCells: RoleCells = {
   // Rating answers, and reading everyone's ratings (the promotion queue).
   Feedback: ['create', 'read'],
   KnowledgeFact: manage,
+  // Integrations: installations and connections. Support reads (status and the delivery log); it
+  // never manages, and no cell ever returns a secret.
+  Integration: manage,
+  IntegrationConnection: manage,
 }
 
 /** Owner and admin: see every row, and are the organisation's own people. */
@@ -242,6 +249,8 @@ function freezeMatrix<R extends string>(matrix: RoleMatrix<R>): RoleMatrix<R> {
  * | Feedback       | create+read | create+read | create+read | create (on answers they can read) |
  * | KnowledgeFact  | manage | manage | manage  | read+update (own review items — the service's check) |
  * | McpSettings    | manage | manage | –       | –      (a member's own connections are a service predicate) |
+ * | Integration    | manage | manage | read    | read   (status only: no secret is ever returned) |
+ * | IntegrationConnection | manage | manage | read | manage when `ownerType: 'user'` and `ownerUserId` is them |
  */
 export const kitRoles: RoleMatrix<BuiltInRole> = deepFreeze({
   roles: {
@@ -257,7 +266,14 @@ export const kitRoles: RoleMatrix<BuiltInRole> = deepFreeze({
       seesAllRows: true,
       platform: true,
       countsAsMember: false,
-      cells: { all: ['access'], Tenant: manage, ...adminCells },
+      cells: {
+        all: ['access'],
+        Tenant: manage,
+        ...adminCells,
+        // A visiting support role reads integrations, never changes one.
+        Integration: read,
+        IntegrationConnection: read,
+      },
     },
     member: {
       seesAllRows: false,
@@ -294,6 +310,13 @@ export const kitRoles: RoleMatrix<BuiltInRole> = deepFreeze({
         Feedback: ['create'],
         // Anyone may settle a review item addressed to them; anyone's is `manage` (admin+).
         KnowledgeFact: ['read', 'update'],
+        // The status of what the organisation has connected; never a secret.
+        Integration: read,
+        // A member connects, tests and disconnects their OWN accounts; the installation's policy
+        // (`allowUserConnections`) is ANDed with this by the service, and never grants a power.
+        IntegrationConnection: [
+          { actions: ['manage'], when: { ownerType: 'user', ownerUserId: me } },
+        ],
       },
     },
   },

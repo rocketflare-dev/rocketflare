@@ -58,6 +58,7 @@ export const FIXTURE_APP_PACKAGES = Object.freeze([
   'kit-contracts',
   'kit-core',
   'kit-examples',
+  'kit-integrations',
   'kit-mcp',
   'kit-platform-cloudflare',
   'kit-sdk',

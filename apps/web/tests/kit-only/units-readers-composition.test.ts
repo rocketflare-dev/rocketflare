@@ -101,7 +101,7 @@ const agentDirectory = createAgentDirectory(
   appAgents.unitOf
 )
 /** Kit units added after the fixture was written: probed apart from it. */
-const ADDED_KIT_UNITS = new Set(['kit:chat', 'kit:knowledge'])
+const ADDED_KIT_UNITS = new Set(['kit:chat', 'kit:knowledge', 'kit:integrations'])
 const SHIPPED_FEATURE_KEYS = FEATURE_KEYS.filter(key => !ADDED_FEATURE_KEYS.has(key))
 const shipped = (keys: readonly string[]) => keys.filter(key => !ADDED_FEATURE_KEYS.has(key))
 

@@ -39,8 +39,9 @@
  * - R13 PROMISED: a field rule reads only its fields — a role whose every roster read names fields
  *   reads exactly those, and one with an unlimited read reads every field.
  * - D1 PROMISED (database): for every role, the rules as SQL select exactly the rows the instance
- *   check passes — runs, documents, files (each when the app composes the unit whose table it is:
- *   no documents without `kit:knowledge`); with and without the platform flag.
+ *   check passes — runs, documents, files, integration installations and connections (each when
+ *   the app composes the unit whose table it is: no documents without `kit:knowledge`, no
+ *   connections without `kit:integrations`); with and without the platform flag.
  * - D2 PROMISED (database, through the app): no role but owner makes, unmakes, removes or invites
  *   an owner, whatever its cells say; and the last owner stays.
  * - D3 PROMISED (database, through the app): every role reads its own organisation's roster and
@@ -95,6 +96,10 @@ import {
 import { files, tenantUsers } from '@rocketflare/kit-core/schema'
 import { createKitCoreUnit } from '@rocketflare/kit-core/unit'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
+import {
+  integrationConnections,
+  integrationInstallations,
+} from '@rocketflare/kit-integrations/schema'
 import { and, eq, type SQL } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { conformance } from './index'
@@ -460,7 +465,7 @@ export const describeRoles = conformance(
       const rows: Record<
         ShapedSubjectType,
         { id: string; fields: Record<string, string | null> }[]
-      > = { AgentRun: [], Document: [], File: [] }
+      > = { AgentRun: [], Document: [], File: [], Integration: [], IntegrationConnection: [] }
       /** Each shaped subject's table, and the unit whose table it is: probed when composed. */
       const TABLES = {
         AgentRun: {
@@ -481,6 +486,20 @@ export const describeRoles = conformance(
           unit: KIT_UNIT_IDS.core,
           table: files,
           columns: { ownerUserId: files.ownerUserId },
+        },
+        Integration: {
+          unit: KIT_UNIT_IDS.integrations,
+          table: integrationInstallations,
+          columns: { integrationId: integrationInstallations.integrationId },
+        },
+        IntegrationConnection: {
+          unit: KIT_UNIT_IDS.integrations,
+          table: integrationConnections,
+          columns: {
+            integrationId: integrationConnections.integrationId,
+            ownerType: integrationConnections.ownerType,
+            ownerUserId: integrationConnections.ownerUserId,
+          },
         },
       } as const
       /** The shaped subjects whose table the app composes (no documents without knowledge). */
@@ -522,6 +541,49 @@ export const describeRoles = conformance(
             .values({ tenantId, title: 'd', content: 'x', status: 'indexed', ownerUserId })
             .returning()
           rows.Document.push({ id: doc?.id ?? '', fields: { ownerUserId } })
+        }
+        if (probed.includes('Integration')) {
+          // Every integration id a condition names, and one it does not (a role scoped to one).
+          const integrationIds = [
+            ...new Set([
+              'probe-unnamed',
+              ...valuesFor(matrix, 'integrationId').filter(
+                (v): v is string => !!v && /^[a-z][a-z0-9_-]{0,47}$/.test(v)
+              ),
+            ]),
+          ].slice(0, 4)
+          for (const integrationId of integrationIds) {
+            const [installation] = await db
+              .insert(integrationInstallations)
+              .values({
+                tenantId,
+                integrationId,
+                policy: { allowUserConnections: true, extraScopes: [], mcpServers: 'off' },
+              })
+              .returning()
+            rows.Integration.push({ id: installation?.id ?? '', fields: { integrationId } })
+            const owners = [
+              { ownerType: 'org', ownerUserId: null },
+              { ownerType: 'user', ownerUserId: me.userId },
+              { ownerType: 'user', ownerUserId: other.userId },
+            ] as const
+            for (const owner of owners) {
+              const [connection] = await db
+                .insert(integrationConnections)
+                .values({
+                  tenantId,
+                  installationId: installation?.id ?? '',
+                  integrationId,
+                  ...owner,
+                  label: 'probe',
+                })
+                .returning()
+              rows.IntegrationConnection.push({
+                id: connection?.id ?? '',
+                fields: { integrationId, ...owner },
+              })
+            }
+          }
         }
         for (const ownerUserId of [me.userId, other.userId]) {
           const [file] = await db

@@ -27,6 +27,7 @@
     "@rocketflare/kit-ai": "workspace:*",
     "@rocketflare/kit-contracts": "workspace:*",
     "@rocketflare/kit-core": "workspace:*",
+    "@rocketflare/kit-integrations": "workspace:*",
     "hono-pino": "^0.10.3"
   },
   "peerDependencies": {

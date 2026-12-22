@@ -33,12 +33,13 @@ import { PACKAGE_SCOPE } from './source-roots.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 
-/** The thirteen kit packages, lowest first: the ids a key may start with. */
+/** The fourteen kit packages, lowest first: the ids a key may start with. */
 export const KIT_PACKAGE_IDS = Object.freeze([
   'kit-contracts',
   'kit-core',
   'kit-ai',
   'kit-agents',
+  'kit-integrations',
   'kit-mcp',
   'kit-platform-cloudflare',
   'kit-ui',

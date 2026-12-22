@@ -20,6 +20,7 @@
     "./events": "./src/events.ts",
     "./http": "./src/http.ts",
     "./identity": "./src/identity.ts",
+    "./integrations": "./src/integrations.ts",
     "./jobs": "./src/jobs.ts",
     "./knowledge": "./src/knowledge.ts",
     "./observability": "./src/observability.ts",
@@ -45,6 +46,7 @@
     "@rocketflare/kit-ai": "workspace:*",
     "@rocketflare/kit-contracts": "workspace:*",
     "@rocketflare/kit-core": "workspace:*",
+    "@rocketflare/kit-integrations": "workspace:*",
     "@rocketflare/kit-ui": "workspace:*"
   },
   "peerDependencies": {

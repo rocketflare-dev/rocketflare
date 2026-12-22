@@ -1,0 +1,231 @@
+/**
+ * What a provider declares: `defineIntegration({...})`. An integration is a unit's declaration of
+ * a vendor it talks to: the hosts its calls may reach, how a connection proves itself, who may own
+ * a connection, a health probe, the tools and events it gives agents. It is a slot on a plugin or
+ * a domain (`integrations: [defineIntegration({...})]`), read by the registry (`./registry.ts`),
+ * the installation and connection services and, in the next tickets, the client and the screens.
+ *
+ * **Declaring is data plus a few reviewed functions.** There is no proxy and no secret handle:
+ * integration code is reviewed, a plugin is not sandboxed, and the client pins `hosts` and attaches
+ * the credential (`IntegrationClient`). `defineIntegration` refuses a bad declaration at start-up
+ * (a bad id, no hosts, a token URL off the allow-list, two fields of one name), naming every
+ * problem at once.
+ *
+ * Inbound and outbound webhooks and the MCP kind are declared in later phases; the shape grows by
+ * adding optional slots, never by changing these.
+ */
+
+import type { AgentToolContext } from '@rocketflare/kit-ai/knowledge/tools'
+import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import type {
+  IntegrationCredentialField,
+  IntegrationOAuthFlow,
+  IntegrationOwnership,
+} from '@rocketflare/kit-contracts/integrations'
+import { INTEGRATION_ID_PATTERN } from '@rocketflare/kit-contracts/integrations'
+import type { z } from 'zod'
+
+/** Where an API key goes on a request. */
+export type ApiKeyPlacement = 'bearer' | 'header' | 'query'
+
+/** An API-key credential: a form of fields, one of which is the key. */
+export interface ApiKeyAuth {
+  readonly kind: 'api_key'
+  /** The form a person fills in. Names are the fields' keys in the stored credential. */
+  readonly fields: readonly IntegrationCredentialField[]
+  readonly place: ApiKeyPlacement
+  /** The header or query parameter's name; required for `header` and `query`. */
+  readonly name?: string
+  /** The field holding the key; default: the first `secret` field. */
+  readonly keyField?: string
+}
+
+/** An OAuth 2 credential. Client id and secret come from the operator's secrets or the organisation's own app. */
+export interface OAuth2Auth {
+  readonly kind: 'oauth2'
+  readonly authorizeUrl: string
+  readonly tokenUrl: string
+  /** The scopes the integration needs; the installation's policy may add, never remove. */
+  readonly scopes: readonly string[]
+  /** Always on: a code flow without PKCE is refused. */
+  readonly pkce: true
+  readonly flows: readonly IntegrationOAuthFlow[]
+  /** Where an admin grants the app to their whole vendor tenant (`admin_consent`). */
+  readonly adminConsentUrl?: string
+  /**
+   * The names of the operator's secrets holding the app's client id and secret (config keys, in
+   * the integration's `shared` contract). Absent: only an organisation's own app can connect.
+   */
+  readonly operatorApp?: { readonly clientIdKey: string; readonly clientSecretKey: string }
+}
+
+export interface NoAuth {
+  readonly kind: 'none'
+}
+
+export type IntegrationAuth = ApiKeyAuth | OAuth2Auth | NoAuth
+
+/** `apiKeyAuth({ fields, place })`: one declaration of an API-key credential. */
+export function apiKeyAuth(spec: Omit<ApiKeyAuth, 'kind'>): ApiKeyAuth {
+  return { kind: 'api_key', ...spec }
+}
+
+/** `oauth2Auth({ authorizeUrl, tokenUrl, scopes, pkce: true, flows })`. */
+export function oauth2Auth(spec: Omit<OAuth2Auth, 'kind'>): OAuth2Auth {
+  return { kind: 'oauth2', ...spec }
+}
+
+/** A connection with no credential (a public API, a webhook-only integration). */
+export const noAuth: NoAuth = Object.freeze({ kind: 'none' })
+
+/** What a provider's `health` answers. A throw is `error`; `needsReconnect` is the vendor refusing the credential. */
+export type IntegrationHealth =
+  | { readonly ok: true }
+  | {
+      readonly ok: false
+      readonly code: string
+      readonly message: string
+      readonly needsReconnect?: boolean
+    }
+
+/**
+ * What an integration's code is handed to call the vendor, implemented by the client
+ * (`kit-integrations`' client, next ticket). Every call is pinned to `hosts` and carries the
+ * credential; `credentials()` is the explicit way to get the raw token for a vendor SDK, and host
+ * pinning is then the caller's.
+ */
+export interface IntegrationClient {
+  /** `fetch`, with the credential attached and the host pinned. */
+  fetch(input: string | URL, init?: RequestInit): Promise<Response>
+  /** The raw credential fields (a fresh access token, an API key). The escape hatch. */
+  credentials(): Promise<Readonly<Record<string, string>>>
+  /** The connection this client acts for. */
+  readonly connection: {
+    readonly id: string
+    readonly ownerType: 'org' | 'user'
+    readonly ownerUserId: string | null
+  }
+}
+
+/** The integration, as a unit declares it. */
+export interface IntegrationDefinition<Settings extends z.ZodType = z.ZodType> {
+  /** Lower case, `-` or `_` inside; the namespace of the integration's tools and events. */
+  readonly id: string
+  readonly title: string
+  /** One plain sentence: what connecting it lets the app do. */
+  readonly description: string
+  /** An image URL; absent, the screens' fallback mark. */
+  readonly icon?: string
+  /** What a connection may do, as plain sentences ("Can read calendars"). */
+  readonly permissions?: readonly string[]
+  /** The allow-list: the client refuses every other host. Bare hostnames, no scheme, no path. */
+  readonly hosts: readonly string[]
+  /** One or more ways to connect. */
+  readonly auth: readonly IntegrationAuth[]
+  /** Who may own a connection: the organisation, one person, or either. */
+  readonly ownership: IntegrationOwnership
+  /** Several connections per owner (two workspaces), or one. */
+  readonly many?: boolean
+  /** Validates an installation's `settings` on write. Absent: no settings. */
+  readonly settings?: Settings
+  /** Runs when a connection is made, from Test, and at most hourly. */
+  readonly health?: (client: IntegrationClient) => Promise<IntegrationHealth>
+  /** Zod contracts of the events the integration emits (`<id>.<name>`). */
+  readonly events?: Readonly<Record<string, z.ZodType>>
+  /** Ordinary tools, built per request; their names get the integration id as a namespace. */
+  readonly tools?: (
+    ctx: AgentToolContext,
+    client: IntegrationClient
+  ) => readonly Tool[] | Promise<readonly Tool[]>
+}
+
+/** A declaration refused: every problem at once. */
+export class IntegrationDefinitionError extends Error {
+  constructor(
+    readonly integrationId: string,
+    readonly problems: readonly string[]
+  ) {
+    super(`integration "${integrationId}" is not valid:\n- ${problems.join('\n- ')}`)
+    this.name = 'IntegrationDefinitionError'
+  }
+}
+
+/** A hostname the client may be pinned to: lower-case labels, no scheme, port, path or wildcard. */
+const HOST_PATTERN = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/
+
+function hostOf(url: string): string | null {
+  try {
+    const parsed = new URL(url)
+    return parsed.protocol === 'https:' ? parsed.hostname : null
+  } catch {
+    return null
+  }
+}
+
+/** Every problem with a declaration; empty when it is sound. */
+export function integrationProblems(def: IntegrationDefinition): string[] {
+  const problems: string[] = []
+  if (!INTEGRATION_ID_PATTERN.test(def.id)) problems.push(`id "${def.id}" is not a valid id`)
+  if (!def.title.trim()) problems.push('title is empty')
+  if (!def.description.trim()) problems.push('description is empty')
+  if (def.hosts.length === 0) problems.push('hosts is empty: the client would refuse every call')
+  for (const host of def.hosts) {
+    if (!HOST_PATTERN.test(host)) {
+      problems.push(`host "${host}" is not a bare lower-case hostname (no scheme, port or path)`)
+    }
+  }
+  if (def.auth.length === 0)
+    problems.push('auth is empty: declare apiKeyAuth, oauth2Auth or noAuth')
+  const kinds = def.auth.map(a => a.kind)
+  if (new Set(kinds).size !== kinds.length) problems.push('auth names one kind twice')
+  for (const auth of def.auth) {
+    if (auth.kind === 'api_key') {
+      const names = auth.fields.map(f => f.name)
+      if (names.length === 0) problems.push('apiKeyAuth has no fields')
+      if (new Set(names).size !== names.length) problems.push('apiKeyAuth names a field twice')
+      const keyField = auth.keyField ?? auth.fields.find(f => f.secret)?.name
+      if (!keyField || !names.includes(keyField)) {
+        problems.push('apiKeyAuth has no secret field to carry the key (set keyField)')
+      }
+      if (auth.place !== 'bearer' && !auth.name) {
+        problems.push(`apiKeyAuth place "${auth.place}" needs a name (the header or parameter)`)
+      }
+    }
+    if (auth.kind === 'oauth2') {
+      if (auth.pkce !== true) problems.push('oauth2Auth must set pkce: true')
+      if (auth.flows.length === 0) problems.push('oauth2Auth has no flows')
+      for (const [label, url] of [
+        ['authorizeUrl', auth.authorizeUrl],
+        ['tokenUrl', auth.tokenUrl],
+      ] as const) {
+        if (!hostOf(url)) problems.push(`oauth2Auth ${label} is not an https URL`)
+      }
+      const tokenHost = hostOf(auth.tokenUrl)
+      if (tokenHost && !def.hosts.includes(tokenHost)) {
+        problems.push(`oauth2Auth tokenUrl host "${tokenHost}" is not in hosts`)
+      }
+      if (auth.flows.includes('admin_consent') && !auth.adminConsentUrl) {
+        problems.push('oauth2Auth flow admin_consent needs adminConsentUrl')
+      }
+      if (auth.adminConsentUrl && !hostOf(auth.adminConsentUrl)) {
+        problems.push('oauth2Auth adminConsentUrl is not an https URL')
+      }
+    }
+  }
+  for (const name of Object.keys(def.events ?? {})) {
+    if (!/^[a-z][a-z0-9_]*$/.test(name)) problems.push(`event "${name}" is not snake_case`)
+  }
+  return problems
+}
+
+/**
+ * Declare an integration. Refused at start-up, naming every problem, when the declaration is not
+ * sound; otherwise the same declaration, frozen.
+ */
+export function defineIntegration<Settings extends z.ZodType = z.ZodType>(
+  def: IntegrationDefinition<Settings>
+): IntegrationDefinition<Settings> {
+  const problems = integrationProblems(def)
+  if (problems.length > 0) throw new IntegrationDefinitionError(def.id, problems)
+  return Object.freeze({ ...def })
+}

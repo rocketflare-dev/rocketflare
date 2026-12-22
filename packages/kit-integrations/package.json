@@ -1,0 +1,42 @@
+{
+  "name": "@rocketflare/kit-integrations",
+  "version": "1.14.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./config": "./src/config.ts",
+    "./connections": "./src/connections.ts",
+    "./define": "./src/define.ts",
+    "./installations": "./src/installations.ts",
+    "./internal/database": "./src/internal/database.ts",
+    "./registry": "./src/registry.ts",
+    "./schema": "./src/schema.ts",
+    "./unit": "./src/unit.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@rocketflare/kit-agents": "workspace:*",
+    "@rocketflare/kit-ai": "workspace:*",
+    "@rocketflare/kit-contracts": "workspace:*",
+    "@rocketflare/kit-core": "workspace:*"
+  },
+  "peerDependencies": {
+    "drizzle-orm": "^0.45.4",
+    "hono": "^4.13.16",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@rocketflare/kit-platform-cloudflare": "workspace:*",
+    "@rocketflare/kit-testkit": "workspace:*",
+    "@rocketflare/shared": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^4.13.16",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.5",
+    "zod": "^4.6.7"
+  }
+}

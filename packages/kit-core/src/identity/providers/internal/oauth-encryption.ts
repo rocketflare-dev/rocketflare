@@ -33,12 +33,21 @@ async function importKey(key: string, usage: 'encrypt' | 'decrypt'): Promise<Cry
   return crypto.subtle.importKey('raw', material, { name: 'AES-GCM' }, false, [usage])
 }
 
-export async function encrypt(plaintext: string, key: string): Promise<string> {
+/**
+ * `aad` is the additional authenticated data (AES-GCM): a value sealed with it opens only with the
+ * same string, so a ciphertext copied into another row stops opening. Absent, none (every value
+ * sealed before the keyring has none).
+ */
+export async function encrypt(plaintext: string, key: string, aad?: string): Promise<string> {
   const iv = crypto.getRandomValues(new Uint8Array(IV_LENGTH))
   const cryptoKey = await importKey(key, 'encrypt')
   const sealed = new Uint8Array(
     await crypto.subtle.encrypt(
-      { name: 'AES-GCM', iv },
+      {
+        name: 'AES-GCM',
+        iv,
+        ...(aad !== undefined && { additionalData: new TextEncoder().encode(aad) }),
+      },
       cryptoKey,
       new TextEncoder().encode(plaintext)
     )
@@ -49,16 +58,32 @@ export async function encrypt(plaintext: string, key: string): Promise<string> {
   return toBase64(out)
 }
 
-export async function decrypt(encrypted: string, key: string): Promise<string> {
+export async function decrypt(encrypted: string, key: string, aad?: string): Promise<string> {
   const data = fromBase64(encrypted)
   if (data.length < IV_LENGTH + TAG_LENGTH) throw new Error('Invalid ciphertext: too short')
   const cryptoKey = await importKey(key, 'decrypt')
   const plain = await crypto.subtle.decrypt(
-    { name: 'AES-GCM', iv: data.slice(0, IV_LENGTH) },
+    {
+      name: 'AES-GCM',
+      iv: data.slice(0, IV_LENGTH),
+      ...(aad !== undefined && { additionalData: new TextEncoder().encode(aad) }),
+    },
     cryptoKey,
     data.slice(IV_LENGTH)
   )
   return new TextDecoder().decode(plain)
+}
+
+/**
+ * A short, stable name for a key (8 hex characters of a SHA-256 over it, with a domain tag): what a
+ * sealed value records so a reader knows which configured key opens it. One-way and truncated: it
+ * reveals nothing usable of the key.
+ */
+export async function keyIdOf(key: string): Promise<string> {
+  const digest = new Uint8Array(
+    await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`kid:v1:${key}`))
+  )
+  return Array.from(digest.slice(0, 4), b => b.toString(16).padStart(2, '0')).join('')
 }
 
 /** The configured key, or a 503 `oauth_encryption_key_missing` — checked at USE time. */

@@ -104,6 +104,7 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
         'kit-evals',
         // Its own typecheck registers its tables on the handle (`src/registry.test-d.ts`).
         'kit-examples',
+        'kit-integrations',
         'kit-mcp',
         'kit-platform-cloudflare',
         'kit-sdk',
@@ -212,6 +213,7 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
         'kit-agents',
         'kit-ai',
         'kit-core',
+        'kit-integrations',
         'kit-mcp',
         'kit-sdk',
         'kit-testkit',

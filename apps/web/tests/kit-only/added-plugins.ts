@@ -49,9 +49,11 @@ export function addedPluginSchemaFiles(): string[] {
 }
 
 /** The feature keys the added plugins declare (a plugin's flags join the app's registry). */
-export const ADDED_FEATURE_KEYS: ReadonlySet<string> = new Set(
-  sharedUnits.filter(u => ADDED_PLUGINS.has(u.id)).flatMap(u => Object.keys(u.features ?? {}))
-)
+export const ADDED_FEATURE_KEYS: ReadonlySet<string> = new Set([
+  ...sharedUnits.filter(u => ADDED_PLUGINS.has(u.id)).flatMap(u => Object.keys(u.features ?? {})),
+  // Newer than the recorded makeup, as an added plugin's flag is (`NEWER_FEATURE_KEYS`, below).
+  'integrations',
+])
 
 /** The crons the added plugins declare (their package's `plugin.json`) that the kit does not run itself. */
 export const ADDED_CRONS: ReadonlySet<string> = new Set(

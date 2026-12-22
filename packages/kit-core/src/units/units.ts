@@ -259,6 +259,7 @@ export const KIT_UNIT_IDS = Object.freeze({
   chat: 'kit:chat',
   knowledge: 'kit:knowledge',
   agents: 'kit:agents',
+  integrations: 'kit:integrations',
   mcp: 'kit:mcp',
 } as const)
 

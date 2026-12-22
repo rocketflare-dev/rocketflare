@@ -51,6 +51,7 @@ export const CORE_FEATURES = [
   'knowledge-facts',
   'mcp',
   'knowledge-context',
+  'integrations',
 ] as const satisfies readonly string[]
 export type CoreFeatureName = (typeof CORE_FEATURES)[number]
 
@@ -104,6 +105,23 @@ export const CORE_FEATURE_FLAGS = {
     description:
       'Lets members connect AI clients (Claude, ChatGPT) to the workspace at /mcp, with the ' +
       "tools the organisation's admins expose, acting with each member's own permissions.",
+    defaultState: 'on',
+    defaultRolloutUnit: 'tenant',
+    environmentGated: true,
+  },
+  /**
+   * Integrations (`kit:integrations`): connecting the organisation, or each person, to outside
+   * services; the Settings → Integrations and My connections pages, and the tools a connection
+   * gives agents. Environment-gated while it is built: a deployment ships it only when
+   * `FEATURES_ENABLED` names `integrations`; where it ships it is ON for every tenant, and each
+   * organisation's admins still turn each integration on.
+   */
+  integrations: {
+    label: 'Integrations',
+    description:
+      'Lets admins connect the workspace, and members their own accounts, to outside services, ' +
+      'and gives agents the tools those connections allow, acting with the connecting ' +
+      "person's or the organisation's credential.",
     defaultState: 'on',
     defaultRolloutUnit: 'tenant',
     environmentGated: true,
