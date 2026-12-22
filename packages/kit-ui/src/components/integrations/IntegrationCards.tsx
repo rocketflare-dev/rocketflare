@@ -247,6 +247,13 @@ function ConnectionRow({
   )
 }
 
+/** Where a tool is offered, in words. */
+const SURFACE_WORDS: Readonly<Record<string, string>> = {
+  chat: 'chat',
+  agents: 'agent runs',
+  mcp: 'other AI apps',
+}
+
 /** The technical facts of one connection, behind "Details". */
 export function ConnectionFacts({
   connection,
@@ -525,6 +532,19 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
               <> · Sign-in: {integration.oauthFlows.join(', ')}</>
             )}
           </p>
+          {integration.usedWithoutAsking && integration.usedWithoutAsking.length > 0 && (
+            <div className="text-sm text-muted">
+              <p>Used without asking in:</p>
+              <ul className="list-disc pl-5">
+                {integration.usedWithoutAsking.map(u => (
+                  <li key={u.tool}>
+                    <span className="break-all">{u.tool}</span> (
+                    {u.surfaces.map(s => SURFACE_WORDS[s] ?? s).join(', ')})
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {connections.length === 0 ? (
             <p className="text-sm text-muted">Nothing is connected yet.</p>
           ) : (

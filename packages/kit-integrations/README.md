@@ -66,6 +66,13 @@ marked `remoteMcp` so the app's own `/mcp` never serves it, and checked again ag
 exposure before each call. Disconnecting or removing revokes an OAuth server's sign-in at the revocation endpoint
 it advertised (`revoke.ts`).
 
+**A declared MCP integration** (`defineIntegration({ kind: 'mcp' })`) is an ordinary integration whose MCP half is
+`client/mcp-declared.ts`: the session over the connection's own client, the tool list cached on the installation
+(`mcp_tools`), the health (a named tool the server dropped is a problem) and the model's tools, which `client/tools.ts`
+wraps like any declared tool. **Code calling a tool itself** is `ctx.integrations.mcp(target)`
+(`client/mcp-direct.ts`, loaded on first use by `client/context.ts`): either kind, no approval, the policy, switch,
+who acts and the record checked at every call.
+
 **Operations** (`health.ts`, `notices.ts`): every call adds to its day's counters
 (`integration_daily_counters`); the hourly task (`unit.ts`, on the agents' `16 * * * *` tick) settles each
 connection's state from them (`degraded` at half of five or more calls failing, `healthy` again under a tenth,

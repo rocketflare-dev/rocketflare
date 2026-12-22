@@ -6,6 +6,26 @@
 
 The contents are in [`@rocketflare/kit-testkit/unit`](unit.md).
 
+## makeToolCtx
+
+function.
+
+What `ServerPlugin.tools(ctx)` is handed, through the kit's own `toolCtx` adapter.
+
+```ts
+function makeToolCtx(options: ToolCtxOptions): ToolCtx
+```
+
+## makeWorkflowCtx
+
+function.
+
+A `WorkflowCtx` over a recording step.
+
+```ts
+function makeWorkflowCtx(options: WorkflowCtxOptions): FakeWorkflowCtx
+```
+
 ## MemoryInboundEmail
 
 class. Declared in `packages/kit-core/src/testing/internal/email.ts`.
