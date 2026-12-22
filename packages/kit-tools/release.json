@@ -1421,7 +1421,7 @@
     "kit-testkit": {
       "name": "@rocketflare/kit-testkit",
       "version": "1.14.0",
-      "digest": "9470d13c505d1a39cb593a6dbea6d87187b03a4d195db9494a83b12b5349ba5b",
+      "digest": "b2596ab8c98a529efb0499a2d94c334b029d245cf019fa902293f41d1fe38bd6",
       "dependencies": {
         "@iarna/toml": "2.2.5",
         "@modelcontextprotocol/client": "2.4.0",
@@ -1584,7 +1584,7 @@
         "kit-app/web/tests/ui/helpers/renderWithProviders.tsx": "d4055d28986a45926514ac2693508c36eb804960919557dd422e0abdb4a9a277",
         "kit-app/web/tests/ui/jest-dom-vitest.d.ts": "38b181ab2f17d17d64bd769026e5425ce38da6bda4019053579878f969e90f2b",
         "kit-app/web/tests/ui/setup.ts": "99cc114ce61dbb7429fbd32639f333fe148597d54db08446fe35491353661774",
-        "kit-app/web/worker-configuration.d.ts": "fe2b9b439ef8799ba55f68f9671b7ae4dd1658c22194ea990fc0781f4e648cee",
+        "kit-app/web/worker-configuration.d.ts": "4cec271bb595c0775b39fe3de852998ad5f28a83e4842cde4ed2cec7a9fb75ef",
         "migrations/0000_kit_app.sql": "62eb4c19b549d56143ad440a3668f596f789fe167bbfcd854e1e631c7e39492b",
         "migrations/0001_kit_app.sql": "8ded663d78530bf84c8fe405114d3ae4beb4bb432fdb0c5ff4d2195aee7995b1",
         "migrations/0002_kit_app.sql": "3ac0b81e4023a034b42e1e197db5c74b4a43616ce389bea60cb4f9337464d71b",
