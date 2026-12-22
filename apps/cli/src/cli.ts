@@ -25,6 +25,11 @@ import {
   runGroupMembers,
   runGroupsList,
 } from '@rocketflare/kit-cli/commands/groups'
+import {
+  runIntegrationsList,
+  runIntegrationsStatus,
+  runIntegrationsTest,
+} from '@rocketflare/kit-cli/commands/integrations'
 import { runKeysList } from '@rocketflare/kit-cli/commands/keys'
 import { runLogin } from '@rocketflare/kit-cli/commands/login'
 import { runLogout } from '@rocketflare/kit-cli/commands/logout'
@@ -182,6 +187,28 @@ features
   .command('list', { isDefault: true })
   .description('list features and whether they are on')
   .action(action(runFeaturesList))
+
+const integrations = program
+  .command('integrations')
+  .description('the connections to outside services (Microsoft 365, …) the key can see')
+integrations
+  .command('list')
+  .description('list connections with their status')
+  .option('--integration <id>', 'only this integration')
+  .option('--owner <who>', "org (the organisation's), mine (yours) or all", 'all')
+  .option('--page <n>', 'page number', positiveInt('--page'))
+  .option('--page-size <n>', 'items per page (max 200)', positiveInt('--page-size'))
+  .action(action((ctx, cmd) => runIntegrationsList(ctx, cmd.opts())))
+integrations
+  .command('status [integration]')
+  .description('each integration, whether it is on, and its connections by status')
+  .action(
+    action((ctx, cmd) => runIntegrationsStatus(ctx, cmd.args[0] ? String(cmd.args[0]) : undefined))
+  )
+integrations
+  .command('test <connectionId>')
+  .description('check one connection now; exits 1 when it is not working')
+  .action(action((ctx, cmd) => runIntegrationsTest(ctx, String(cmd.args[0] ?? ''))))
 
 const keys = program.command('keys').description('API keys of the active tenant')
 keys.command('list').description('list API keys (prefixes only)').action(action(runKeysList))

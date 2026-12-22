@@ -35,6 +35,7 @@ import { and, eq, isNull, lt, or } from 'drizzle-orm'
 import type { ConnectionRow } from '../connections'
 import { readCredentials } from '../credentials'
 import type { ApiKeyAuth, IntegrationClient, IntegrationSdkHooks } from '../define'
+import { recordCall } from '../health'
 import type { RegisteredIntegration } from '../registry'
 import { integrationConnections } from '../schema'
 import { type ClientEnv, DEFAULT_CLIENT_LIMITS, sleepFor } from './env'
@@ -345,7 +346,11 @@ export function createIntegrationClient(
         let refreshed = false
         let rateRetries = 0
         for (;;) {
-          const response = await send(url, init, credential)
+          const response = await send(url, init, credential).catch(async error => {
+            // A call that never got an answer (timeout, refused redirect) is a failed call.
+            await recordCall(env.db, row, { failed: true }, now())
+            throw error
+          })
           if (response.status === 401 && credential.kind === 'oauth' && !refreshed && canReplay) {
             refreshed = true
             void response.body?.cancel()
@@ -364,6 +369,7 @@ export function createIntegrationClient(
               rateRetries >= limits.maxRateLimitRetries
             ) {
               span?.setAttributes({ 'http.response.status_code': 429 })
+              await recordCall(env.db, row, { failed: true }, now())
               throw new IntegrationError(
                 'rate_limited',
                 `${definition.title} is rate limiting us`,
@@ -382,6 +388,12 @@ export function createIntegrationClient(
             [ATTR.errorType]: response.status >= 500 ? String(response.status) : undefined,
           })
           await touch()
+          await recordCall(
+            env.db,
+            row,
+            { failed: response.status >= 500 || response.status === 401 },
+            now()
+          )
           return capped(response, limits.maxResponseBytes)
         }
       }

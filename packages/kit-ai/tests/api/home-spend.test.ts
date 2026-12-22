@@ -138,6 +138,7 @@ describe('Home spend', () => {
       'chat',
       'agents',
       'knowledge',
+      'integrations',
       'team',
       'spend',
       'activity',

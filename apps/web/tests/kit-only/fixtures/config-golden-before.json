@@ -47,6 +47,7 @@
     "GOOGLE_CLIENT_SECRET",
     "IDENTITY_WEBHOOK_SECRET",
     "INTEGRATIONS_REFRESH_CLAIM_SECONDS",
+    "INTEGRATIONS_RETENTION_DAYS",
     "INVITATION_EMAILS_PER_TENANT_PER_DAY",
     "INVITATION_EMAILS_PER_USER_PER_DAY",
     "KNOWLEDGE_TENANT_DAILY_COST_USD",
@@ -135,6 +136,7 @@
     "GOLDEN_PLUGIN_LIMIT": 5,
     "GOLDEN_PLUGIN_REGION": "eu",
     "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
+    "INTEGRATIONS_RETENTION_DAYS": 30,
     "INVITATION_EMAILS_PER_TENANT_PER_DAY": 1000,
     "INVITATION_EMAILS_PER_USER_PER_DAY": 500,
     "LANGFUSE_BASE_URL": "https://cloud.langfuse.com",
@@ -316,6 +318,7 @@
       "GOOGLE_CLIENT_SECRET": "g-secret",
       "IDENTITY_WEBHOOK_SECRET": "whsec_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
       "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 45,
+      "INTEGRATIONS_RETENTION_DAYS": 14,
       "INVITATION_EMAILS_PER_TENANT_PER_DAY": 40,
       "INVITATION_EMAILS_PER_USER_PER_DAY": 20,
       "KNOWLEDGE_TENANT_DAILY_COST_USD": 2,
@@ -429,6 +432,7 @@
         "GOLDEN_PLUGIN_LIMIT": 5,
         "GOLDEN_PLUGIN_REGION": "eu",
         "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
+        "INTEGRATIONS_RETENTION_DAYS": 30,
         "INVITATION_EMAILS_PER_TENANT_PER_DAY": 1000,
         "INVITATION_EMAILS_PER_USER_PER_DAY": 500,
         "LANGFUSE_BASE_URL": "https://cloud.langfuse.com",
@@ -504,6 +508,7 @@
         "GOLDEN_PLUGIN_LIMIT": 5,
         "GOLDEN_PLUGIN_REGION": "eu",
         "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
+        "INTEGRATIONS_RETENTION_DAYS": 30,
         "INVITATION_EMAILS_PER_TENANT_PER_DAY": 1000,
         "INVITATION_EMAILS_PER_USER_PER_DAY": 500,
         "LANGFUSE_BASE_URL": "https://cloud.langfuse.com",
@@ -594,6 +599,7 @@
         "GOLDEN_PLUGIN_LIMIT": 5,
         "GOLDEN_PLUGIN_REGION": "eu",
         "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
+        "INTEGRATIONS_RETENTION_DAYS": 30,
         "INVITATION_EMAILS_PER_TENANT_PER_DAY": 1000,
         "INVITATION_EMAILS_PER_USER_PER_DAY": 500,
         "LANGFUSE_BASE_URL": "https://cloud.langfuse.com",
@@ -669,6 +675,7 @@
         "GOLDEN_PLUGIN_LIMIT": 5,
         "GOLDEN_PLUGIN_REGION": "eu",
         "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
+        "INTEGRATIONS_RETENTION_DAYS": 30,
         "INVITATION_EMAILS_PER_TENANT_PER_DAY": 1000,
         "INVITATION_EMAILS_PER_USER_PER_DAY": 500,
         "LANGFUSE_BASE_URL": "https://cloud.langfuse.com",
@@ -744,6 +751,7 @@
       "GOOGLE_CLIENT_ID": "test_google_client_id",
       "GOOGLE_CLIENT_SECRET": "test_google_client_secret",
       "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
+      "INTEGRATIONS_RETENTION_DAYS": 30,
       "INVITATION_EMAILS_PER_TENANT_PER_DAY": 1000,
       "INVITATION_EMAILS_PER_USER_PER_DAY": 500,
       "LANGFUSE_BASE_URL": "https://cloud.langfuse.com",
@@ -1013,6 +1021,11 @@
     "INTEGRATIONS_REFRESH_CLAIM_SECONDS": {
       "ok": {
         "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 45
+      }
+    },
+    "INTEGRATIONS_RETENTION_DAYS": {
+      "ok": {
+        "INTEGRATIONS_RETENTION_DAYS": 14
       }
     },
     "INVITATION_EMAILS_PER_TENANT_PER_DAY": {
@@ -1942,6 +1955,12 @@
     "INTEGRATIONS_REFRESH_CLAIM_SECONDS='  '": {
       "ok": {}
     },
+    "INTEGRATIONS_RETENTION_DAYS=''": {
+      "ok": {}
+    },
+    "INTEGRATIONS_RETENTION_DAYS='  '": {
+      "ok": {}
+    },
     "INVITATION_EMAILS_PER_TENANT_PER_DAY=''": {
       "ok": {}
     },
@@ -2650,6 +2669,7 @@
         "GOLDEN_PLUGIN_LIMIT": 5,
         "GOLDEN_PLUGIN_REGION": "eu",
         "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
+        "INTEGRATIONS_RETENTION_DAYS": 30,
         "INVITATION_EMAILS_PER_TENANT_PER_DAY": 1000,
         "INVITATION_EMAILS_PER_USER_PER_DAY": 500,
         "LANGFUSE_BASE_URL": "https://cloud.langfuse.com",
@@ -2716,6 +2736,7 @@
         "GOLDEN_PLUGIN_LIMIT": 5,
         "GOLDEN_PLUGIN_REGION": "eu",
         "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
+        "INTEGRATIONS_RETENTION_DAYS": 30,
         "INVITATION_EMAILS_PER_TENANT_PER_DAY": 1000,
         "INVITATION_EMAILS_PER_USER_PER_DAY": 500,
         "LANGFUSE_BASE_URL": "https://cloud.langfuse.com",
@@ -3627,6 +3648,7 @@
         "GOLDEN_PLUGIN_LIMIT": 5,
         "GOLDEN_PLUGIN_REGION": "eu",
         "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
+        "INTEGRATIONS_RETENTION_DAYS": 30,
         "INVITATION_EMAILS_PER_TENANT_PER_DAY": 1000,
         "INVITATION_EMAILS_PER_USER_PER_DAY": 500,
         "LANGFUSE_BASE_URL": "https://cloud.langfuse.com",
@@ -3784,6 +3806,7 @@
         "GOLDEN_PLUGIN_LIMIT": 5,
         "GOLDEN_PLUGIN_REGION": "eu",
         "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
+        "INTEGRATIONS_RETENTION_DAYS": 30,
         "INVITATION_EMAILS_PER_TENANT_PER_DAY": 1000,
         "INVITATION_EMAILS_PER_USER_PER_DAY": 500,
         "LANGFUSE_BASE_URL": "https://cloud.langfuse.com",
@@ -3850,6 +3873,7 @@
         "GOLDEN_PLUGIN_LIMIT": 5,
         "GOLDEN_PLUGIN_REGION": "eu",
         "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
+        "INTEGRATIONS_RETENTION_DAYS": 30,
         "INVITATION_EMAILS_PER_TENANT_PER_DAY": 1000,
         "INVITATION_EMAILS_PER_USER_PER_DAY": 500,
         "LANGFUSE_BASE_URL": "https://cloud.langfuse.com",
@@ -4640,6 +4664,45 @@
         ]
       }
     },
+    "INTEGRATIONS_RETENTION_DAYS=<number 0>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - INTEGRATIONS_RETENTION_DAYS: Too small: expected number to be >0",
+        "issues": [
+          {
+            "path": ["INTEGRATIONS_RETENTION_DAYS"],
+            "code": "too_small",
+            "message": "Too small: expected number to be >0"
+          }
+        ]
+      }
+    },
+    "INTEGRATIONS_RETENTION_DAYS=<object>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - INTEGRATIONS_RETENTION_DAYS: Invalid input: expected number, received NaN",
+        "issues": [
+          {
+            "path": ["INTEGRATIONS_RETENTION_DAYS"],
+            "code": "invalid_type",
+            "message": "Invalid input: expected number, received NaN"
+          }
+        ]
+      }
+    },
+    "INTEGRATIONS_RETENTION_DAYS=\"0\"": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - INTEGRATIONS_RETENTION_DAYS: Too small: expected number to be >0",
+        "issues": [
+          {
+            "path": ["INTEGRATIONS_RETENTION_DAYS"],
+            "code": "too_small",
+            "message": "Too small: expected number to be >0"
+          }
+        ]
+      }
+    },
     "INVITATION_EMAILS_PER_TENANT_PER_DAY=<number 0>": {
       "error": {
         "name": "ConfigError",
@@ -5346,6 +5409,7 @@
         "GOLDEN_PLUGIN_LIMIT": 5,
         "GOLDEN_PLUGIN_REGION": "eu",
         "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
+        "INTEGRATIONS_RETENTION_DAYS": 30,
         "INVITATION_EMAILS_PER_TENANT_PER_DAY": 1000,
         "INVITATION_EMAILS_PER_USER_PER_DAY": 500,
         "LANGFUSE_BASE_URL": "https://cloud.langfuse.com",
@@ -5412,6 +5476,7 @@
         "GOLDEN_PLUGIN_LIMIT": 5,
         "GOLDEN_PLUGIN_REGION": "eu",
         "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
+        "INTEGRATIONS_RETENTION_DAYS": 30,
         "INVITATION_EMAILS_PER_TENANT_PER_DAY": 1000,
         "INVITATION_EMAILS_PER_USER_PER_DAY": 500,
         "LANGFUSE_BASE_URL": "https://cloud.langfuse.com",
@@ -5517,6 +5582,7 @@
         "GOLDEN_PLUGIN_LIMIT": 5,
         "GOLDEN_PLUGIN_REGION": "eu",
         "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
+        "INTEGRATIONS_RETENTION_DAYS": 30,
         "INVITATION_EMAILS_PER_TENANT_PER_DAY": 1000,
         "INVITATION_EMAILS_PER_USER_PER_DAY": 500,
         "LANGFUSE_BASE_URL": "https://cloud.langfuse.com",
@@ -5583,6 +5649,7 @@
         "GOLDEN_PLUGIN_LIMIT": 5,
         "GOLDEN_PLUGIN_REGION": "eu",
         "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
+        "INTEGRATIONS_RETENTION_DAYS": 30,
         "INVITATION_EMAILS_PER_TENANT_PER_DAY": 1000,
         "INVITATION_EMAILS_PER_USER_PER_DAY": 500,
         "LANGFUSE_BASE_URL": "https://cloud.langfuse.com",
@@ -5961,6 +6028,7 @@
         "GOLDEN_PLUGIN_LIMIT": 5,
         "GOLDEN_PLUGIN_REGION": "eu",
         "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
+        "INTEGRATIONS_RETENTION_DAYS": 30,
         "INVITATION_EMAILS_PER_TENANT_PER_DAY": 1000,
         "INVITATION_EMAILS_PER_USER_PER_DAY": 500,
         "LANGFUSE_BASE_URL": "https://cloud.langfuse.com",
@@ -6222,6 +6290,7 @@
         "GOLDEN_PLUGIN_LIMIT": 5,
         "GOLDEN_PLUGIN_REGION": "eu",
         "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
+        "INTEGRATIONS_RETENTION_DAYS": 30,
         "INVITATION_EMAILS_PER_TENANT_PER_DAY": 1000,
         "INVITATION_EMAILS_PER_USER_PER_DAY": 500,
         "LANGFUSE_BASE_URL": "https://cloud.langfuse.com",
@@ -6288,6 +6357,7 @@
         "GOLDEN_PLUGIN_LIMIT": 5,
         "GOLDEN_PLUGIN_REGION": "eu",
         "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
+        "INTEGRATIONS_RETENTION_DAYS": 30,
         "INVITATION_EMAILS_PER_TENANT_PER_DAY": 1000,
         "INVITATION_EMAILS_PER_USER_PER_DAY": 500,
         "LANGFUSE_BASE_URL": "https://cloud.langfuse.com",
@@ -6744,6 +6814,7 @@
         "GOLDEN_PLUGIN_LIMIT": 5,
         "GOLDEN_PLUGIN_REGION": "eu",
         "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
+        "INTEGRATIONS_RETENTION_DAYS": 30,
         "INVITATION_EMAILS_PER_TENANT_PER_DAY": 1000,
         "INVITATION_EMAILS_PER_USER_PER_DAY": 500,
         "LANGFUSE_BASE_URL": "https://cloud.langfuse.com",

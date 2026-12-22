@@ -9,6 +9,9 @@ pnpm cli login                  # browser → API key
 pnpm cli whoami
 pnpm cli members list --page 1 --page-size 25
 pnpm cli --json members list    # raw JSON on stdout, nothing else
+pnpm cli integrations list [--integration <id>] [--owner org|mine|all]   # connections, with their status
+pnpm cli integrations status [<id>]       # each integration, whether it is on, its connections by status
+pnpm cli integrations test <connectionId> # check one connection now (exit 1 when it is not working)
 pnpm cli config get | set <key> <value> | path
 ```
 

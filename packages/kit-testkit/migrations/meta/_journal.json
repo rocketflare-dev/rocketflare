@@ -54,8 +54,15 @@
     {
       "idx": 7,
       "version": "7",
-      "when": 1797929562923,
+      "when": 1797930738901,
       "tag": "0007_kit_app",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797931804953,
+      "tag": "0008_kit_app",
       "breakpoints": true
     }
   ]

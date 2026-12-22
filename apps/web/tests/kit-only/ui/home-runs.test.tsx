@@ -65,7 +65,15 @@ const agentsPart = (
 ): HomeSummary['agents'] => ({ previous: { runs: 1, succeeded: 1 }, byAgent: [], ...part })
 
 function summary(agents: HomeSummary['agents']): HomeSummary {
-  return { chat: null, agents, knowledge: null, team: null, spend: null, activity: null }
+  return {
+    chat: null,
+    agents,
+    knowledge: null,
+    integrations: null,
+    team: null,
+    spend: null,
+    activity: null,
+  }
 }
 
 const homeRun = (id: string, status: string, error: string | null = null) => ({

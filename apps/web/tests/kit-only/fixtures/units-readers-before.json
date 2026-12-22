@@ -151,6 +151,7 @@
     "POST /api/admin/users/:id/global-admin",
     "POST /api/admin/users/:id/block",
     "POST /api/admin/users/:id/block",
+    "GET /api/admin/integrations",
     "GET /api/admin/feature-flags",
     "PATCH /api/admin/feature-flags/:key",
     "PATCH /api/admin/feature-flags/:key",

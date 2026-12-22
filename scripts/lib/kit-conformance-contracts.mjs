@@ -117,7 +117,7 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
       'platform:jobs',
       'a send is validated against its contracts, a batch whole, each with its delay and its actor stamp; a consumer gets each envelope, stamp included, attempts 1, and settles it by ack or retry',
       ['JobsQueue', 'ValidatedJobs', 'JobSendOptions', 'JobSendRequest', 'JobMessage', 'JobBatch'],
-      ['kit-core'],
+      ['kit-core', 'kit-integrations'],
       COVERED
     ),
     platform(
@@ -303,7 +303,7 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
       'route:integrations',
       'integrations: the overview, installations and connections',
       [],
-      [],
+      ['kit-cli'],
       {
         module: './routes/integrations',
         status: COVERED,

@@ -5,8 +5,7 @@ installation of it, the connections under that (the organisation's own or a pers
 credentials, and the abilities that guard them. A provider is a `defineIntegration` in a unit's
 `integrations` slot, never a table, a route or crypto of its own.
 
-**Not here:** the scheduled probe and health states, notifications, webhooks, the MCP client and the pages (later tickets of the
-same capability). The keyring itself is kit-core's (`identity/providers/internal/keyring.ts`); this
+**Not here:** webhooks, the MCP client and the pages (later tickets of the same capability). The keyring itself is kit-core's (`identity/providers/internal/keyring.ts`); this
 package seals its credentials through it.
 
 ## Where it sits
@@ -48,6 +47,19 @@ argument, and a use inside an audited tool call is noted on that call's row. **A
 for a scheduled probe alike. **Tools**
 (`client/tools.ts`) are built by this package's unit for every declared integration and enrich the one
 `tool.called` audit row, in a run or not.
+
+**Operations** (`health.ts`, `notices.ts`): every call adds to its day's counters
+(`integration_daily_counters`); the hourly task (`unit.ts`, on the agents' `16 * * * *` tick) settles each
+connection's state from them (`degraded` at half of five or more calls failing, `healthy` again under a tenth,
+a refusal such as `needs_reconnect` never cleared by traffic), probes only connections with no traffic in the
+hour, and sends the 14- and 3-day expiry reminders. Every move is an `integration.health_changed` activity
+event naming the system actor, then `onStateChange`: `stateChangeNotifier` tells the roles that can manage
+connections (an organisation's) or the owner (a person's), one in-app notice and one email each, once per
+24 hours unless worse, in plain words (`plainWords`: what happened, what to do, never OAuth, token, scope,
+webhook, endpoint, tenant or payload). `home.ts` is Home's "Integrations need attention" (nothing when all is
+well), `admin.ts` the platform's counts by state (counts and ids only), `retention.ts` the nightly prune
+(`INTEGRATIONS_RETENTION_DAYS`). The scaffold is `pnpm integration new`; the tests' helpers are
+`@testkit/integrations`.
 
 ## Where a new thing goes
 

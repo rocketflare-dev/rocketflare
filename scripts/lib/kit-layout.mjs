@@ -779,7 +779,9 @@ export const LAYOUT = Object.freeze({
         'what runs a call: the host-pinned client, its token refresh and OAuth mechanics, whose credential acts, the tools that carry it, and the URL guard and errors they share',
     },
     rules: [],
-    large: {},
+    large: {
+      '': 'one capability, flat: each module is one step of it (declare, install, connect, call, probe, notify), and a folder per step would hide that they share one table set',
+    },
     single: {},
     added: {
       'unit.ts': 'new in 1.x: the package’s unit: the rotation job and the membership rule',
@@ -817,6 +819,14 @@ export const LAYOUT = Object.freeze({
       'client/tools.ts':
         'new in 1.x: an integration’s tools for chat, runs and MCP, one audit thread',
       'client/env.ts': 'new in 1.x: what the client and token machinery are handed',
+      'health.ts':
+        'new in 1.x: a connection’s state from its daily call counters and the hourly probe',
+      'notices.ts':
+        'new in 1.x: the plain-words notifications and emails for a connection that stopped working or a secret about to expire',
+      'home.ts': 'new in 1.x: Home’s “Integrations need attention”, only when something is wrong',
+      'admin.ts':
+        'new in 1.x: the platform admin’s counts of connections by state, counts and ids only',
+      'retention.ts': 'new in 1.x: deleting the operational tables’ rows past their retention',
     },
   },
 
@@ -1111,6 +1121,8 @@ export const LAYOUT = Object.freeze({
     large: {},
     single: {},
     added: {
+      'commands/integrations.ts':
+        'new in 1.x: `integrations list|status|test` over the integrations routes, with the screens’ plain status words',
       'report.ts':
         "the CLI's one error report, public: `reportError`, which the app's cli.ts calls for anything a command throws (the human line on stderr, the envelope on stdout under --json)",
     },
@@ -1130,6 +1142,8 @@ export const LAYOUT = Object.freeze({
         'the reference pages `plugin-api-doc` writes from the published entries: the kit SDK’s, each export’s signature, docblock and members',
       'plugins/package':
         'a plugin that is a package (a `plugin-<id>` folder under packages/): its release fetched and checked, the plans for add, upgrade and remove, and its export and check',
+      integrations:
+        '`pnpm integration new`: the plan for a new integration (its declaration, its test, the operator’s secret names) and the write that never overwrites',
       gate: 'the gate and the test run: its steps, what a change reaches, Biome, the test database per checkout',
       guard:
         'the edit guard the agent hooks run: its tiers (generated, package, open, steer), rules and the seam advice the package note gives',
@@ -1300,6 +1314,10 @@ export const LAYOUT = Object.freeze({
     },
     single: {},
     added: {
+      'integrations/new-integration.mjs':
+        'new in 1.x: the plan and the write of `pnpm integration new`, the scaffold for an integration',
+      'integrations/new-integration.d.mts':
+        'new in 1.x: hand-written types for `integrations/new-integration.mjs`',
       'map/map-state.mjs':
         'the build map’s folder (`.rocketflare/build/`): the state read and written whole under its lock, the request, the reports, the archive',
       'map/map-state.d.mts': 'with its module',
@@ -1521,6 +1539,8 @@ export const LAYOUT = Object.freeze({
     },
     single: {},
     added: {
+      'integrations.ts':
+        'new in 1.x: `@testkit/integrations`: a fake vendor that asserts host pinning and records who each call ran as, `connectAs`, and the copyable tenant-isolation and over-MCP cases',
       'fixtures/cli.ts':
         "a CLI command's in-process test context, public: a domain's or a plugin's CLI test uses it instead of copying kit-cli's own helpers",
       'fixtures/agent-runs.ts':
