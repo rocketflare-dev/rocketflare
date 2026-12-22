@@ -861,6 +861,7 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'hooks/useIntegrations',
   'hooks/useManageableIntegrations',
   'hooks/useManageableMcpServers',
+  'hooks/useFollowLog',
   'hooks/useMcpServers',
 
   // agents: the run modal and its form lookup (the app owns the registry), the run workspace's

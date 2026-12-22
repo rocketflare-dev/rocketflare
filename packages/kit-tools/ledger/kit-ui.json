@@ -523,6 +523,7 @@
     "kit-ui/./hooks/useFeedback#useMyFeedback": { "kind": "function", "tier": "public", "hash": "5fdc09f504dd", "refs": ["FeedbackRating","FeedbackTarget"] },
     "kit-ui/./hooks/useFeedback#useRateAnswer": { "kind": "function", "tier": "public", "hash": "44d5602ce401", "refs": ["FeedbackTarget"] },
     "kit-ui/./hooks/useFlash#useFlash": { "kind": "function", "tier": "public", "hash": "9ea6c47b8727", "refs": [] },
+    "kit-ui/./hooks/useFollowLog#useFollowLog": { "kind": "function", "tier": "public", "hash": "e5c859f8e058", "refs": [] },
     "kit-ui/./hooks/useGroups#SetVisibilityInput": { "kind": "interface", "tier": "public", "hash": "174608d690ad", "refs": ["SetVisibilityRequest"] },
     "kit-ui/./hooks/useGroups#useAddGroupMembers": { "kind": "function", "tier": "public", "hash": "811e5d9826c8", "refs": [] },
     "kit-ui/./hooks/useGroups#useCreateGroup": { "kind": "function", "tier": "public", "hash": "53e3d40228b6", "refs": [] },

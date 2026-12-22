@@ -1086,6 +1086,8 @@ export const LAYOUT = Object.freeze({
         'the write-only API-key form of a card, beside the cards that open it',
       'components/integrations/ConnectIntegrationCard.tsx':
         'the chat card an integration tool answers when the person has not connected it: the mark, one sentence and Connect, beside the cards it starts a connection for',
+      'hooks/useFollowLog.ts':
+        'new in 1.x: keep a chat log at its end while it grows, a late card included',
       'hooks/useMcpServers.ts':
         "the AI tool connections' (remote MCP servers) policy, servers, tools and connections: one hook file per resource, a new feature's, so no 0.x path places it",
       'hooks/useManageableMcpServers.ts':

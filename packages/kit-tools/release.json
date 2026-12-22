@@ -1832,7 +1832,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.14.0",
-      "digest": "17f823fc9b80a173f80de36f9f8d3ba707a227d803bdc932874dfe16c7d84268",
+      "digest": "fddb1d6d1b245b81d22e1aa8bde82c39537dd6e5d76ba4222caf93150928b0a5",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1912,7 +1912,7 @@
         "ledger/kit-sdk.json": "1ceda8e498d11ae50e134964039ba5492af5b4cf7026eb9d027416f619b7f36d",
         "ledger/kit-testkit.json": "9f43e35bf04ad8d5ab9077a9bd2b90778971783e3b82e542608c61fdf9d2f783",
         "ledger/kit-tools.json": "82b39d07444160defdaa07859069219e01a223a9242af9a473dd8ab46b89e88c",
-        "ledger/kit-ui.json": "9e18ceedd2238cbd7b6756507c5ffc901e88510180e7a26dec9ffd78ae950229",
+        "ledger/kit-ui.json": "fdbd00fe96b66e1735c60ecbf5a88aa026778640108f77965be0e82ecf08fef6",
         "package.json": "d605d7112814567f0c456473a36e5aac705de40d87b8405cb73cdd0393e9c87c",
         "plugin-surface.json": "711274a3425967bd9cbb91ae3684d7ef9aa6b11929cda6b480cbad7fcb065f10",
         "src/checks/driver-results.ts": "fc78f37dbd3f987cb1b14658c4a2d89d3e98b3f6980d6952abbd7926198b6fcd",
@@ -2294,7 +2294,7 @@
     "kit-ui": {
       "name": "@rocketflare/kit-ui",
       "version": "1.14.0",
-      "digest": "8e4029fd7fedc8dadcead34d8213e7ba09f03878f6bb6dc0200fc7308fdd670c",
+      "digest": "db8f34b94386242d76f23963a5154445e6d577c6d123a663dcabade60c55a442",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@heroicons/react": "2.2.0",
@@ -2318,7 +2318,7 @@
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "README.md": "818656628497aa121ce37a3d7cad6bae7cd4591d706da1ed23b22ec2d6c1551f",
-        "package.json": "65e807a5245eed834af7bd5e305a9f67888a2d2f65a17c79f2e7b52021fdb54e",
+        "package.json": "1614562cf98a3b85cb70edfecb712f300a506dc7d2c0596a433763f1e1c1a172",
         "src/api/api-client.ts": "d89ce34df24ffb08e65c9e58b6db510c5816d73c0e95b85d47985f5f53077709",
         "src/api/app-version.ts": "e1ca9bc3c44e197925e356919a3916398e448bfcafc284cf49dd84404618a1db",
         "src/api/query-key-merge.ts": "c0b4d48d4369f6dec52762feca61d93b9f4eeec6f72a3b01b6c17ab01c93cb6f",
@@ -2480,6 +2480,7 @@
         "src/hooks/useFeatureFlags.ts": "7b4f9f58537ddc20fe5c2edd1e4620fa14d5e70475841bdfecaafed117bbd892",
         "src/hooks/useFeedback.ts": "219ffdab668a606889455413d208c5a227faf380008ffdb56f99dc54542c81ff",
         "src/hooks/useFlash.ts": "7cd226c9797486d39440333a60f5852d2089bdda4d0262b4051d252920b93ad1",
+        "src/hooks/useFollowLog.ts": "daa2bc02f3ba4be1465493792d9df1bba50b670a109dfe4fcec05564a0fb0127",
         "src/hooks/useGroups.ts": "15cc95caa1067f80769f2690ec4bc4eeb9460e213102225e96b7affa1b9e725e",
         "src/hooks/useHandOver.ts": "4ae74c5ceb255f2e9316b8be9a2edcdc138a004c8b34c002019b111c3b4cdc9a",
         "src/hooks/useHome.ts": "bcc8658865185fa637a0d1a54e697a8dbbb720c02adbe8d2dd8d999849fb1e3c",

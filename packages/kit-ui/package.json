@@ -112,6 +112,7 @@
     "./hooks/useFeatureFlags": "./src/hooks/useFeatureFlags.ts",
     "./hooks/useFeedback": "./src/hooks/useFeedback.ts",
     "./hooks/useFlash": "./src/hooks/useFlash.ts",
+    "./hooks/useFollowLog": "./src/hooks/useFollowLog.ts",
     "./hooks/useGroups": "./src/hooks/useGroups.ts",
     "./hooks/useHandOver": "./src/hooks/useHandOver.ts",
     "./hooks/useHome": "./src/hooks/useHome.ts",
