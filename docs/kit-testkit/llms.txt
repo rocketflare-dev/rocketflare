@@ -232,6 +232,19 @@ McpToolCallResult fixtures/mcp:73-89 interface — What `callMcpTool` saw.
 TEST_MCP_CLIENT_ID fixtures/mcp:90-97 const
 TestMcpConnection fixtures/mcp:98-110 interface
 toolJson fixtures/mcp:111-119 function — The text of a tool result with the untrusted-data notice line removed, parsed as JSON.
+perapp fixtures/per-app-vendor:11-18 const
+PERAPP_AGENT fixtures/per-app-vendor:19-26 const
+PERAPP_EVENT fixtures/per-app-vendor:27-34 const
+PERAPP_ID fixtures/per-app-vendor:35-42 const
+PERAPP_SECRET_KEY fixtures/per-app-vendor:43-52 const — The config key holding the operator's app secret.
+PERAPP_SIGNATURE_HEADER fixtures/per-app-vendor:53-60 const
+PERAPP_TIMESTAMP_HEADER fixtures/per-app-vendor:61-68 const
+perappServer fixtures/per-app-vendor:69-76 const
+perappShared fixtures/per-app-vendor:77-84 const
+perAppValidationAnswer fixtures/per-app-vendor:85-94 function — What the vendor expects back to its URL validation.
+signPerAppDelivery fixtures/per-app-vendor:95-104 function — The headers the vendor sends with `rawBody`, signed with `secret` at `timestamp` (default now).
+withPerAppServer fixtures/per-app-vendor:105-112 function
+withPerAppShared fixtures/per-app-vendor:113-119 function
 RecordedJob fixtures/platform:13-23 interface
 RecordingJobsQueue fixtures/platform:24-35 class — A recording producer that validates against the app's job contracts (read at the first send), or the contracts given.
 testPlatform fixtures/platform:36-45 function — The app's `kit.platform` over this env (`null` members without their bindings).
