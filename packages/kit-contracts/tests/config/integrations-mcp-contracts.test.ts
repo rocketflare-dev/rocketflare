@@ -244,6 +244,7 @@ describe('the routes', () => {
       'GET /api/integrations/mcp/servers',
       'GET /api/integrations/mcp/servers/:id/tools',
       'POST /api/integrations/mcp/servers',
+      'POST /api/integrations/mcp/servers/:id/connections',
       'POST /api/integrations/mcp/servers/:id/tools/refresh',
       'PUT /api/integrations/mcp/policy',
       'PUT /api/integrations/mcp/servers/:id/tools',

@@ -421,6 +421,13 @@
       "when": 1797950502092,
       "tag": "0059_kit-integrations-mcp",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1797953198339,
+      "tag": "0060_kit-integrations-mcp-oauth",
+      "breakpoints": true
     }
   ]
 }

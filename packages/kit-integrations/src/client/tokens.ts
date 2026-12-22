@@ -163,7 +163,9 @@ async function refresh(
       )
     )
   if (!installation) throw new IntegrationError('credential_missing', 'The installation is gone')
-  const app = await appCredentials(env.cfg as never, installation, oauth)
+  const app = registered.oauthClient
+    ? await registered.oauthClient.app()
+    : await appCredentials(env.cfg as never, installation, oauth)
   const useRefresh = stored.refresh !== null
   const appOnly =
     stored.grant === 'client_credentials' || (stored.grant === null && declaresAppOnlyFlow([oauth]))
@@ -186,13 +188,20 @@ async function refresh(
         scope: oauth.clientCredentialsScope ?? oauth.scopes.join(' '),
       }
   if (app.clientSecret) body.client_secret = app.clientSecret
+  Object.assign(body, registered.oauthClient?.tokenParams)
   if (!useRefresh && oauth.tokenUrl.includes('{tenant}') && !installation.externalTenantId) {
     // `common` is no tenant for an app-only token: say what is missing rather than ask the vendor.
     throw new IntegrationError('credential_missing', 'The installation is not bound to a tenant')
   }
   const tokenUrl = fillTenant(oauth.tokenUrl, installation.externalTenantId)
   try {
-    const grant = await requestToken(env.fetch ?? fetch, tokenUrl, definition.hosts, body, now())
+    const grant = await requestToken(
+      env.fetch ?? fetch,
+      tokenUrl,
+      registered.oauthClient?.tokenHosts ?? definition.hosts,
+      body,
+      now()
+    )
     const scope = { tenantId: row.tenantId, connectionId: row.id }
     // The refresh token first: losing an access token costs a refresh, losing this costs a reconnect.
     if (grant.refreshToken) {

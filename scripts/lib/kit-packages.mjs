@@ -1249,6 +1249,10 @@ const INTEGRATIONS_ENTRIES = Object.freeze([
   'health',
   'notices',
   'admin',
+  // Remote MCP servers: the services the routes call (and the client metadata document), and
+  // connecting to one.
+  'mcp',
+  'mcp-connect',
 ])
 
 /** kit-mcp's public modules. */

@@ -776,7 +776,7 @@ export const LAYOUT = Object.freeze({
     folders: {
       '': 'flat: the standard files, the declaration and its registry, the services, the vault and its rotation (one capability)',
       client:
-        'what runs a call: the host-pinned client, its token refresh and OAuth mechanics, whose credential acts, the tools that carry it, and the URL guard and errors they share',
+        "what runs a call: the host-pinned client, its token refresh and OAuth mechanics, whose credential acts, the tools that carry it, the URL guard and errors they share, and a remote MCP server's transport and sign-in discovery",
     },
     rules: [],
     large: {
@@ -828,6 +828,14 @@ export const LAYOUT = Object.freeze({
       'client/tools.ts':
         'new in 1.x: an integration’s tools for chat, runs and MCP, one audit thread',
       'client/env.ts': 'new in 1.x: what the client and token machinery are handed',
+      'client/mcp-transport.ts':
+        'new in 1.x: a remote MCP server spoken to over Streamable HTTP, four JSON-RPC messages through the pinned client',
+      'client/mcp-oauth.ts':
+        'new in 1.x: a remote MCP server’s sign-in discovery (RFC 9728, RFC 8414) and registration (RFC 7591), every URL guarded',
+      'mcp.ts':
+        'new in 1.x: remote MCP servers as an organisation manages them: policy, servers, tools, trust, health',
+      'mcp-connect.ts':
+        'new in 1.x: connecting to a remote MCP server: none, an API key, or OAuth with the app’s client metadata document',
       'health.ts':
         'new in 1.x: a connection’s state from its daily call counters and the hourly probe',
       'notices.ts':

@@ -675,6 +675,24 @@ export type UpdateIntegrationMcpToolsRequest = z.infer<
   typeof updateIntegrationMcpToolsRequestSchema
 >
 
+/**
+ * `POST /api/integrations/mcp/servers/:id/connections`: connect the organisation (an admin) or the
+ * caller to a server. `api_key` takes `apiKey` (write-only) and connects at once; `oauth2` answers
+ * the server's sign-in URL; `none` connects at once. `connectionId` reconnects that connection.
+ */
+export const startIntegrationMcpConnectionRequestSchema = z
+  .object({
+    owner: integrationOwnerTypeSchema,
+    apiKey: z.string().min(1).max(4000).optional(),
+    connectionId: z.string().uuid().optional(),
+    /** A same-origin path to come back to after a sign-in; checked with `isSameOriginPath`. */
+    returnTo: z.string().max(500).optional(),
+  })
+  .strict()
+export type StartIntegrationMcpConnectionRequest = z.infer<
+  typeof startIntegrationMcpConnectionRequestSchema
+>
+
 /** `PUT /api/integrations/mcp/servers/:id/trust`. */
 export const updateIntegrationMcpTrustRequestSchema = z
   .object({ trust: integrationMcpTrustSchema })

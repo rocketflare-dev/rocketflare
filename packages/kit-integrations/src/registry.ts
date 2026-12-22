@@ -4,9 +4,10 @@
  * composed once per unit list and refuses a clash at start-up: two units declaring one id, or an
  * event named twice.
  */
-import type {
-  IntegrationAuthKind,
-  IntegrationDescriptor,
+import {
+  type IntegrationAuthKind,
+  type IntegrationDescriptor,
+  MCP_INTEGRATION_ID,
 } from '@rocketflare/kit-contracts/integrations'
 import { type CoreUnit, isGovernedUnit } from '@rocketflare/kit-core/units/units'
 import { type IntegrationDefinition, integrationProblems } from './define'
@@ -20,6 +21,17 @@ export interface IntegrationUnit extends CoreUnit {
 export interface RegisteredIntegration {
   readonly unit: string
   readonly definition: IntegrationDefinition
+  /**
+   * An integration an admin adds at run time (a remote MCP server, `mcp.ts`) brings its own OAuth
+   * client instead of the installation's app: its client id (and secret, when a registration gave
+   * one), the token requests' extra parameters (the RFC 8707 `resource`) and the one host its token
+   * endpoint may be on. Absent for every declared integration.
+   */
+  readonly oauthClient?: {
+    readonly app: () => Promise<{ readonly clientId: string; readonly clientSecret: string | null }>
+    readonly tokenParams: Readonly<Record<string, string>>
+    readonly tokenHosts: readonly string[]
+  }
 }
 
 const memo = new WeakMap<
@@ -71,6 +83,19 @@ export function registeredIntegration(
   id: string
 ): RegisteredIntegration | undefined {
   return registeredIntegrations(units).find(i => i.definition.id === id)
+}
+
+/** An integration's name in a notice: its title, or "The MCP server" for a remote MCP server's connection. */
+export function integrationTitle(units: readonly IntegrationUnit[], id: string): string {
+  if (id === MCP_INTEGRATION_ID) return 'The MCP server'
+  return registeredIntegration(units, id)?.definition.title ?? id
+}
+
+/** Whether a connection of `id` has a health check: a declared `health`, or a remote MCP server's `initialize`. */
+export function hasHealthCheck(units: readonly IntegrationUnit[], id: string): boolean {
+  return (
+    id === MCP_INTEGRATION_ID || registeredIntegration(units, id)?.definition.health !== undefined
+  )
 }
 
 /** What a client reads of an integration: the card on the overview, and what connecting asks for. */

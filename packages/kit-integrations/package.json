@@ -23,6 +23,8 @@
     "./internal/credentials": "./src/internal/credentials.ts",
     "./internal/database": "./src/internal/database.ts",
     "./management": "./src/management.ts",
+    "./mcp": "./src/mcp.ts",
+    "./mcp-connect": "./src/mcp-connect.ts",
     "./notices": "./src/notices.ts",
     "./probe": "./src/probe.ts",
     "./registry": "./src/registry.ts",
