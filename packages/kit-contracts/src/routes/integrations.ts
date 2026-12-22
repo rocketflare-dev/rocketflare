@@ -317,6 +317,16 @@ const NO_SUCH_ENDPOINT = {
   code: 'not_found',
   when: 'no webhook endpoint the caller may manage has the id',
 }
+const ENDPOINT_BUSY = {
+  status: 409,
+  code: 'endpoint_busy',
+  when: 'the vendor is being told something else about the endpoint: try again in a moment',
+}
+const VENDOR_UNAVAILABLE_ENDPOINT = {
+  status: 409,
+  code: 'vendor_unavailable',
+  when: 'the vendor would not take the new secret: nothing changed',
+}
 const DELIVERY_IN_FLIGHT = {
   status: 409,
   code: 'delivery_in_flight',
@@ -371,8 +381,10 @@ export const listIntegrationWebhookEndpointsRoute = defineRoute({
 })
 
 /**
- * `POST /api/integrations/webhooks/endpoints/:id/rotate`: a new secret, shown in this answer once
- * and never again; the one before verifies until the overlap ends. Audited as
+ * `POST /api/integrations/webhooks/endpoints/:id/rotate`: a new secret; the one before verifies until
+ * the overlap ends. Admin only. The new secret is shown in this answer once and never again, and only
+ * for an integration whose vendor has a person paste it (`secret` is null when the app subscribes
+ * through the vendor's API and hands the secret over itself). Audited as
  * `integration.webhook_secret_rotated`.
  */
 export const rotateIntegrationWebhookSecretRoute = defineRoute({
@@ -381,5 +393,5 @@ export const rotateIntegrationWebhookSecretRoute = defineRoute({
   path: '/api/integrations/webhooks/endpoints/:id/rotate',
   body: rotateIntegrationWebhookSecretRequestSchema,
   response: rotateIntegrationWebhookSecretResponseSchema,
-  errors: [FORBIDDEN, DARK, NO_SUCH_ENDPOINT],
+  errors: [FORBIDDEN, DARK, NO_SUCH_ENDPOINT, ENDPOINT_BUSY, VENDOR_UNAVAILABLE_ENDPOINT],
 })

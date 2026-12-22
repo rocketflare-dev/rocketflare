@@ -18,6 +18,8 @@
  * - `PUT /mcp/servers/:id/trust`, `DELETE /mcp/servers/:id` — trust it, remove it.
  * - `GET /webhooks/deliveries`, `GET …/:id`, `POST …/:id/replay` — what webhooks delivered (never the
  *   payload), a delivery's events and runs, and run one again (admin).
+ * - `GET /webhooks/endpoints`, `POST …/:id/rotate` — the endpoints' URLs and subscriptions (never a
+ *   secret), and rotate one's secret (admin; shown once, and only when a person must paste it).
  *
  * Thin: each handler validates, calls ONE service of `@rocketflare/kit-integrations` with the
  * caller's `auth`, and answers. The flag (again), the ability on the row, the tenant and every
@@ -28,6 +30,8 @@ import {
   addIntegrationMcpServerRequestSchema,
   integrationConnectionListQuerySchema,
   integrationInboxListQuerySchema,
+  integrationWebhookEndpointListQuerySchema,
+  rotateIntegrationWebhookSecretRequestSchema,
   startIntegrationConnectionRequestSchema,
   startIntegrationMcpConnectionRequestSchema,
   updateIntegrationInstallationRequestSchema,
@@ -69,6 +73,10 @@ import {
   listDeliveriesAs,
   replayDeliveryAs,
 } from '@rocketflare/kit-integrations/webhook-deliveries'
+import {
+  listEndpointsAs,
+  rotateEndpointSecretAs,
+} from '@rocketflare/kit-integrations/webhook-endpoints'
 
 export const integrationsRouter = createRouter()
 
@@ -167,6 +175,19 @@ integrationsRouter.get('/webhooks/deliveries/:id', async c =>
 
 integrationsRouter.post('/webhooks/deliveries/:id/replay', async c =>
   c.json(await replayDeliveryAs(scopeOf(c), c.req.param('id')), 202)
+)
+
+integrationsRouter.get(
+  '/webhooks/endpoints',
+  validate('query', integrationWebhookEndpointListQuerySchema),
+  async c => c.json(await listEndpointsAs(scopeOf(c), c.req.valid('query')))
+)
+
+integrationsRouter.post(
+  '/webhooks/endpoints/:id/rotate',
+  validate('json', rotateIntegrationWebhookSecretRequestSchema),
+  async c =>
+    c.json(await rotateEndpointSecretAs(scopeOf(c), c.req.param('id'), c.req.valid('json')))
 )
 
 integrationsRouter.put(

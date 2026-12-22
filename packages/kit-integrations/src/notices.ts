@@ -28,6 +28,7 @@ import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import { tenantUsers, users } from '@rocketflare/kit-core/schema'
 import { and, eq, gt, inArray, isNotNull, ne } from 'drizzle-orm'
 import type { ConnectionStateChange } from './client/env'
+import { isWebhookProblem } from './health'
 import type { IntegrationsDatabase } from './internal/database'
 import { type IntegrationUnit, registeredIntegration } from './registry'
 import { integrationConnections, integrationInstallations, integrationNotices } from './schema'
@@ -64,7 +65,13 @@ export interface Words {
 /** What a problem says: what happened, what to do. Every notification and email is made of these. */
 export function plainWords(
   integrationTitle: string,
-  kind: 'needs_reconnect' | 'error' | 'degraded' | 'expiring_key' | 'expiring_app',
+  kind:
+    | 'needs_reconnect'
+    | 'error'
+    | 'degraded'
+    | 'updates_stopped'
+    | 'expiring_key'
+    | 'expiring_app',
   daysLeft = 0
 ): Words {
   const name = integrationTitle
@@ -91,6 +98,12 @@ export function plainWords(
       return {
         title: `${name} needs attention`,
         body: `Many recent requests to ${name} did not go through. This is often temporary. If it lasts, open Integrations and choose Test connection.`,
+        action: 'Open Integrations',
+      }
+    case 'updates_stopped':
+      return {
+        title: `${name} is not sending updates`,
+        body: `${name} is not sending updates, or may stop soon. Open Integrations and choose Test connection to try again.`,
         action: 'Open Integrations',
       }
     case 'expiring_key':
@@ -222,7 +235,10 @@ export function stateChangeNotifier(deps: NoticeDeps) {
     if (told && SEVERITY[change.state] <= SEVERITY[memory.notifiedState ?? 'healthy']) return
     const title =
       registeredIntegration(deps.units, row.integrationId)?.definition.title ?? row.integrationId
-    const words = plainWords(title, change.state)
+    const words = plainWords(
+      title,
+      isWebhookProblem(change.code) ? 'updates_stopped' : change.state
+    )
     const recipients =
       row.ownerType === 'user'
         ? row.ownerUserId

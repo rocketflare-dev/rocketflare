@@ -31,6 +31,7 @@ import type { IntegrationUnit } from './registry'
 import { pruneOperational } from './retention'
 import { rotateSecrets } from './rotation'
 import { integrationConnections } from './schema'
+import { renewDueSubscriptions } from './webhook-subscriptions'
 
 /**
  * Re-seal each organisation's integration secrets under the current key. Per organisation, behind
@@ -59,7 +60,7 @@ const rotateIntegrationSecrets = iterateTenants(
 
 /**
  * Hourly, per organisation: settle each connection's state from its counters, probe the ones with
- * no traffic, and send the expiry reminders. Every move tells whoever can act (`notices.ts`) and is
+ * no traffic, renew the webhook subscriptions about to lapse, and send the expiry reminders. Every move tells whoever can act (`notices.ts`) and is
  * an activity event naming the system actor it ran as.
  */
 export const integrationsHealthTask = iterateTenants(
@@ -89,10 +90,23 @@ export const integrationsHealthTask = iterateTenants(
     let moved = 0
     for (const row of open) if (await settleFromCounters(env, row)) moved++
     const probe = await probeIdleConnections(env, tenantId, runHealth)
+    // The vendor's webhook subscriptions: a lapsing one renewed, a failed first one tried again.
+    const subscriptions = await renewDueSubscriptions(
+      { db, cfg: config, units: integrationUnits, actor, logger, onStateChange },
+      tenantId
+    )
     const reminders = await sendExpiryNotices(notices, tenantId)
-    if (moved + probe.changed + reminders > 0) {
+    if (moved + probe.changed + reminders + subscriptions.renewed + subscriptions.failed > 0) {
       logger.info(
-        { tenantId, settled: moved, probed: probe.probed, changed: probe.changed, reminders },
+        {
+          tenantId,
+          settled: moved,
+          probed: probe.probed,
+          changed: probe.changed,
+          reminders,
+          renewed: subscriptions.renewed,
+          renewalsFailed: subscriptions.failed,
+        },
         'integrationsHealth: connections moved or people reminded'
       )
     }

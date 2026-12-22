@@ -849,12 +849,14 @@ export type RotateIntegrationWebhookSecretRequest = z.infer<
 >
 
 /**
- * The rotation's answer, the one time the new secret is shown: give it to the vendor now. No other
- * response carries it, and it cannot be read back.
+ * The rotation's answer. `secret` is the one time a new secret is shown, for an integration whose
+ * vendor has a person paste it into its console: give it to the vendor now. No other response carries
+ * it, and it cannot be read back. `null` when the integration subscribes through an API
+ * (`webhooks.subscribe`): the vendor was given the secret by the app and nobody needs to see it.
  */
 export const rotateIntegrationWebhookSecretResponseSchema = z.object({
   endpoint: integrationWebhookEndpointSchema,
-  secret: z.string().min(1),
+  secret: z.string().min(1).nullable(),
 })
 export type RotateIntegrationWebhookSecretResponse = z.infer<
   typeof rotateIntegrationWebhookSecretResponseSchema

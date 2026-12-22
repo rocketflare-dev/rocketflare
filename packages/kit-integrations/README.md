@@ -66,6 +66,15 @@ sentence (never the payload or what `toEvents` said). Its span is `integrations.
 and does: the list, a delivery's thread (event ids from the row, run ids from `agent_runs.trigger_event_id`) and
 Replay, which claims the row once and emits new events under a key carrying its own `replayId`.
 
+**Endpoints and subscriptions** (`webhook-subscriptions.ts`, `webhook-endpoints.ts`): a connection's endpoint
+(id, sealed secret, the vendor's subscription and its expiry) is made when it connects (`finishConnect`); `subscribe`
+runs deferred, and a failure leaves the connection connected and `degraded` with words (Test retries it; a probe that
+works does not clear it). The hourly task (`renewDueSubscriptions`) renews before the expiry, a failed renewal is
+`degraded`, and every vendor call about an endpoint is single-flight through `claimed_by` on its row.
+`revokeAtVendor` unsubscribes first, while the credential exists. `webhook-endpoints.ts` is the admin's list and
+rotation: the new secret current, the old one kept until the cut-over, the vendor told through `renew` or
+`subscribe`, one audit row; the secret is shown once, and only for an integration with no `subscribe`.
+
 **Remote MCP servers** (`mcp.ts`, `mcp-connect.ts`) are integrations an admin adds at run time under the reserved
 id `mcp`: a row in `integration_mcp_servers`, its connections ordinary connections (slot = the server's id), so the
 vault, refresh, counters, health and notices above are theirs too. `mcpRegistered` turns a row into the registration
