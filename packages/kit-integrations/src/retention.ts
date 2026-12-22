@@ -5,7 +5,7 @@
  * here when their tickets add them. Per organisation, so the one query is scoped by its id.
  */
 import { and, eq, lt } from 'drizzle-orm'
-import { utcDay } from './internal/counters'
+import { utcDay } from './counters'
 import type { IntegrationsDatabase } from './internal/database'
 import { integrationDailyCounters, integrationNotices, integrationRefreshClaims } from './schema'
 

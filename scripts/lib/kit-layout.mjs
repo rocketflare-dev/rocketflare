@@ -800,7 +800,7 @@ export const LAYOUT = Object.freeze({
         'new in 1.x: `ctx.integrations`, the client a context hands a tool, job, event or run, as its own actor',
       'internal/credentials.ts':
         'new in 1.x: the vault over the keyring, bound to the row, with no actor, so kit-internal',
-      'internal/counters.ts':
+      'counters.ts':
         'new in 1.x: the per-day call counters the client adds to and the health state reads',
       'claims.ts': 'new in 1.x: single-flight refresh claims',
       'rotation.ts': 'new in 1.x: re-sealing under the current key',
@@ -896,6 +896,8 @@ export const LAYOUT = Object.freeze({
         'the building blocks pages share, behind one barrel (`components/shared`)',
       'components/agents':
         "agent runs: tables, badges, forms, asks, the run timeline, Home's agents figures",
+      'components/integrations':
+        'integrations: the cards, the API-key form and the own-app section of Settings → Integrations',
       'components/agents/fields': 'one form field per JSON-schema type',
       'components/agents/forms': "an agent's input form: from its schema, or a registered one",
       'components/agents/outputs': "an agent's typed output view, as a unit registers one",

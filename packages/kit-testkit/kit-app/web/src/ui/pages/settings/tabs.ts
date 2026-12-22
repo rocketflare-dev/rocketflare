@@ -16,12 +16,14 @@ import {
   PuzzlePieceIcon,
   RectangleGroupIcon,
   SparklesIcon,
+  Squares2X2Icon,
   UserGroupIcon,
 } from '@heroicons/react/24/outline'
 import { orgWords } from '@rocketflare/kit-ui/display/words'
 import type { SettingsTabInfo } from '@rocketflare/kit-ui/kit-ui'
 import { SETTINGS_GUARD } from '@rocketflare/kit-ui/navigation/kit-nav'
 import { BRAND } from '../../../brand'
+import { INTEGRATIONS_SETTINGS_GUARD } from '../integrations-guards'
 
 export type { SettingsTabInfo } from '@rocketflare/kit-ui/kit-ui'
 export { settingsTabPath } from '@rocketflare/kit-ui/navigation/settings-path'
@@ -37,6 +39,7 @@ export type CoreSettingsTabId =
   | 'agent-models'
   | 'usage'
   | 'mcp'
+  | 'integrations'
 
 /** Who may open the page at all: the route's own guard (`App.tsx`), and the nav item's. */
 export const SETTINGS_PAGE_GUARD = SETTINGS_GUARD
@@ -116,5 +119,14 @@ export const CORE_SETTINGS_TABS: readonly SettingsTabInfo<CoreSettingsTabId>[] =
     // The deployment ships it (the flag), and the reader may change it (owners and admins).
     guard: [{ feature: 'mcp' }, { action: 'manage', subject: 'McpSettings' }],
     keywords: ['claude', 'chatgpt', 'connectors', 'model context protocol', 'clients'],
+  },
+  {
+    id: 'integrations',
+    group: 'Connections',
+    label: 'Integrations',
+    icon: Squares2X2Icon,
+    // The deployment ships it (the flag), and the matrix lets the reader manage installations.
+    guard: INTEGRATIONS_SETTINGS_GUARD,
+    keywords: ['connect', 'accounts', 'calendar', 'email', 'services', 'apps'],
   },
 ]

@@ -28,6 +28,7 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { adminIntegrationCountsAs } from '../../src/admin'
+import { recentTotals, utcDay } from '../../src/counters'
 import {
   DEGRADED_MIN_CALLS,
   type HealthEnv,
@@ -37,7 +38,6 @@ import {
   stateFromCounters,
 } from '../../src/health'
 import { homeIntegrations } from '../../src/home'
-import { recentTotals, utcDay } from '../../src/internal/counters'
 import {
   expiryNoticeDue,
   NOTICE_COOLDOWN_MS,

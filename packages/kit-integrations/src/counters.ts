@@ -4,9 +4,9 @@
  * person's data.
  */
 import { and, eq, gte, sql } from 'drizzle-orm'
-import type { ConnectionRow } from '../connections'
-import { integrationDailyCounters } from '../schema'
-import type { IntegrationsDatabase } from './database'
+import type { ConnectionRow } from './connections'
+import type { IntegrationsDatabase } from './internal/database'
+import { integrationDailyCounters } from './schema'
 
 /** The UTC day of `at`, `YYYY-MM-DD`: the counters' bucket. */
 export function utcDay(at: Date): string {

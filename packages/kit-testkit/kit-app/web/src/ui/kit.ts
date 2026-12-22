@@ -13,12 +13,14 @@
  * it must import no page — the two `pages/` modules here are data.
  */
 
+import { LinkIcon } from '@heroicons/react/24/outline'
 import { createKitUi } from '@rocketflare/kit-ui/kit-ui'
 import { contracts } from '../../../shared/contracts'
 import { uiUnits } from '../units/ui'
 import { brand } from './brand'
 import { NAV } from './nav'
 import { CORE_QUICK_LINKS } from './pages/home-links'
+import { MY_CONNECTIONS_GUARD, MY_CONNECTIONS_PATH } from './pages/integrations-guards'
 import { CORE_SETTINGS_TABS, SETTINGS_PAGE_GUARD } from './pages/settings/tabs'
 import { themes } from './themes'
 
@@ -26,6 +28,14 @@ export const kitUi = createKitUi({
   units: uiUnits,
   nav: NAV,
   quickLinks: CORE_QUICK_LINKS,
+  userMenu: [
+    {
+      to: MY_CONNECTIONS_PATH,
+      label: 'My connections',
+      icon: LinkIcon,
+      guard: MY_CONNECTIONS_GUARD,
+    },
+  ],
   settings: { guard: SETTINGS_PAGE_GUARD, tabs: CORE_SETTINGS_TABS },
   brand,
   contracts,
