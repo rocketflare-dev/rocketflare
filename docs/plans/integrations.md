@@ -7,11 +7,10 @@ Status: phase 1 (foundation) landed in `packages/kit-integrations`; its design i
 Goal: every integration quick to build, secure by default and manageable by an organisation's admin. What is
 left to cover:
 - Inbound webhooks
-- Outbound webhooks
 - Remote MCP servers
 - Events agents react to
 
-Nothing in the kit or the plugins yet does outbound webhooks, per-user OAuth with PKCE outside the foundation, or an MCP client.
+Nothing in the kit or the plugins yet does per-user OAuth with PKCE outside the foundation, or an MCP client.
 
 **Settled with the owner (2026-12-22):**
 - Copy Executor's model natively; do not embed Executor. Executor's model is:
@@ -77,41 +76,6 @@ Declaration additions (the `defineIntegration` fields of phase 3 and 4):
 - **Pattern to follow:** `apps/web/src/plugins/example-feature/api/public.ts`.
 - **Vendor-fixed paths:** use `outsideMounts`.
 
-### Outbound webhooks (settled 2026-12-22)
-Outbound webhooks are declared by the developer in the integration. There is no generic admin
-"subscribe a URL to an event".
-- `outbound: { <key>: on('<event>', async (event, { client }) => client.fetch(...)) }` sits next to the
-  integration's tools. The handler shapes the payload in reviewed code.
-- It runs on the existing event delivery, as a job for each organisation connection. Retries use the queue's
-  backoff.
-- It goes through `client.fetch`, so it gets host pinning, the credential, and spans that say who it ran as.
-- `standardWebhooks.sign()` is a helper for targets that expect Standard Webhooks. Move the signer and
-  verifier out of `kit-core/src/identity/idp/standard-webhooks.ts` into the new package; identity then
-  imports them.
-- The target URL is either:
-  - the integration's `hosts`, or
-  - a URL setting the developer declares in the settings schema (a Slack or Teams incoming webhook, a
-    customer's endpoint).
-
-  An admin enters that URL. It is checked by the URL guard and becomes the pinned host.
-- An admin can:
-  - enable or disable each declared webhook for the installation
-  - view the delivery log, and replay a delivery
-
-  A webhook is auto-disabled after N consecutive failures, and admins are notified. Enabling or disabling
-  writes an `integration.*` audit row. The event id goes on the delivery row and the span.
-- **Built (phase 4, T2):**
-  - The integrations unit derives one event subscriber per declared webhook (`eventSubscribers(units)`).
-  - On an event it enqueues one `integrations.outbound` job, ids only, per organisation connection. The
-    organisation's connections only: an integration of people's own accounts sends nothing.
-  - The job's delivery row is unique on connection, key and event, and claimed by moving `attempts`.
-  - The handler runs as `system:<unit>`. The client is pinned to `hosts` alone or to the admin's address alone.
-  - A 4xx fails the delivery at once. Anything else is retried by the queue, and fails after four tries.
-  - The digest is of the body the client sent, seen at the transport.
-  - Replay claims the row (`failed` or `sent` to `pending`, once), so a double press is a 409.
-- The rule: a handler for an event about a restrictable row runs as the system actor, and must send no more
-  than the connected party may see. This is checked in review and stated in the integrations rule.
-
 ### MCP client (built in)
 An integration kind, `mcp`. An admin adds a remote server URL, which goes through the URL guard. Auth is one of:
 - OAuth 2.1 with PKCE. The app publishes its own CIMD client metadata document, and uses DCR only where the
@@ -158,7 +122,7 @@ Connecting an Executor instance is the interop proof.
 - **Inbox and outbox**: failed items stay in the log, with Replay
 - **Local webhooks**: `pnpm dev` prints each endpoint's local URL; the guide shows a named Cloudflare tunnel (`cfld`)
 - `@testkit/integrations` gains `deliverWebhook(endpoint, payload, { sign })`
-- The integrations rule gains the outbound-handler rule below, and `CONCEPTS.md` §17's gaps shrink with each phase
+- `CONCEPTS.md` §17's gaps shrink with each phase
 
 ### Catalogue
 There is no catalogue or generator. Executor's catalogue entries have no stated licence, so the kit does not
@@ -174,7 +138,6 @@ vendor them. The long tail is reached through the MCP client.
 3. **Inbound webhooks and events.** Both routing modes: per endpoint, proved by m365 Graph subscriptions
    (`validationToken`, `clientState`, renewal by cron); per app, proved by a Zoom-style fixture.
    `connectors` emits change events for agents.
-4. **Outbound webhooks**: declared `outbound` handlers, signing helper, outbox and log, replay, admin enable/disable, auto-disable.
 5. **freeagent migration**, which proves refresh-token rotation. `web-knowledge` moves its key into the vault.
 
 **Cut:** the OpenAPI generator, because MCP covers the long tail. Revisit it only if hand-written
@@ -191,7 +154,7 @@ Kit obligations, in every phase:
 - Reuse: `emitEvent` and `eventTrigger` (`packages/kit-sdk/src/agent-runs.ts`), `perTenantTask`, `rateLimit`,
   the public mount pattern (`apps/web/src/plugins/example-feature/api/public.ts`), the queue backoff in
   `kit-core/src/jobs/internal/consumer.ts`, the Standard Webhooks verifier in
-  `kit-core/src/identity/idp/standard-webhooks.ts` (moves into `kit-integrations`; identity then imports it)
+  `kit-core/src/identity/idp/internal/standard-webhooks.ts`
 - Plugins repo: `plugins/connectors/**`, `plugins/m365/**`, later `plugins/freeagent/**`
 
 ## Verification

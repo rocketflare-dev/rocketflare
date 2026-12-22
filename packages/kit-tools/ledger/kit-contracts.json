@@ -723,6 +723,7 @@
     "kit-contracts/./integrations#isPublicHostname": { "kind": "function", "tier": "public", "hash": "6c2ad5efb37d", "refs": [] },
     "kit-contracts/./integrations#mcpPolicyAdmits": { "kind": "function", "tier": "public", "hash": "c9efa4972b19", "refs": ["IntegrationMcpServerPolicy","IntegrationMcpTrust"] },
     "kit-contracts/./integrations#mcpToolSideEffects": { "kind": "function", "tier": "public", "hash": "05e148266e02", "refs": ["IntegrationMcpSideEffects","IntegrationMcpTool"] },
+    "kit-contracts/./integrations#normalisePublicUrl": { "kind": "function", "tier": "public", "hash": "5da3524d45c9", "refs": [] },
     "kit-contracts/./integrations#publicHttpsUrlProblem": { "kind": "function", "tier": "public", "hash": "b279363ede5d", "refs": [] },
     "kit-contracts/./integrations#rotateIntegrationWebhookSecretRequestSchema": { "kind": "const", "tier": "public", "hash": "21ddbd26df1d", "refs": [] },
     "kit-contracts/./integrations#rotateIntegrationWebhookSecretResponseSchema": { "kind": "const", "tier": "public", "hash": "54789371062a", "refs": [] },

@@ -197,6 +197,7 @@ A case id is a public name: a renamed case keeps its old key working for one rel
 | `route:integrations N8` | permission | with a reason and the app’s replacement test | integrations.mcp management: policy and tools parse; trust changes; a member gets 403; unknown is 404; removal is 204; dark is 404 |
 | `route:integrations N9` | permission | with a reason and the app’s replacement test | integrations.webhooks: the list parses (empty for a member too); an unknown delivery is 404; dark is 404 |
 | `route:integrations N10` | permission | with a reason and the app’s replacement test | integrations.webhooks endpoints: the list parses (empty for a member too); an unknown endpoint is 404; dark is 404 |
+| `route:integrations N11` | permission | with a reason and the app’s replacement test | integrations.outbound: the list and the log parse; an undeclared switch and an unknown delivery are 404; dark is 404 |
 
 ## route:invitations
 

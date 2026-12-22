@@ -138,6 +138,7 @@ export function publicHttpsUrlProblem(value: string): string | null {
   if (url.protocol !== 'https:') return 'must be an https address'
   if (url.port !== '') return 'must not name a port'
   if (url.username || url.password) return 'must not carry a user name or password'
+  if (url.hash) return 'must not carry a fragment (the part after #)'
   if (!isPublicHostname(url.hostname)) return 'must be a public address, not a private or local one'
   return null
 }
@@ -153,16 +154,29 @@ function parsePublicHttpsUrl(value: string, ctx: z.RefinementCtx): URL | null {
 }
 
 /**
- * An installation's base URL, as an admin enters it: checked by `publicHttpsUrlProblem`, then
- * normalised to its origin (`https://jira.acme.com/secure/x?y` is `https://jira.acme.com`), so
- * the client joins every path to the origin alone and nothing an admin pasted rides along.
+ * The URL as kept: origin, path without a trailing slash, query. `https://x.com/` is
+ * `https://x.com`; `https://x.com/a/?k=v` is `https://x.com/a?k=v`.
+ */
+export function normalisePublicUrl(url: URL): string {
+  return `${url.origin}${url.pathname.replace(/\/+$/, '')}${url.search}`
+}
+
+/**
+ * An installation's base URL, as an admin enters it: checked by `publicHttpsUrlProblem`, then kept
+ * whole with `normalisePublicUrl`: its path and its query stay, because the addresses admins enter
+ * for outbound webhooks (Slack, Teams, Svix incoming-webhook URLs) are full URLs, and some carry
+ * their token in the query. A fragment is refused. A query may hold a secret, so it is never
+ * logged or audited, and only someone who may manage the integration is shown it.
  */
 export const integrationBaseUrlSchema = z
   .string()
   .trim()
   .min(1)
   .max(2048)
-  .transform((value, ctx) => parsePublicHttpsUrl(value, ctx)?.origin ?? z.NEVER)
+  .transform((value, ctx) => {
+    const url = parsePublicHttpsUrl(value, ctx)
+    return url ? normalisePublicUrl(url) : z.NEVER
+  })
 
 /** The base URL field an integration asks an admin for (`defineIntegration({ baseUrl })`). */
 export const integrationBaseUrlFieldSchema = z.object({
@@ -231,8 +245,9 @@ export const integrationInstallationSchema = z.object({
   /** The vendor's id for the organisation's account there (an Entra tenant id), once bound. */
   externalTenantId: z.string().nullable(),
   /**
-   * The vendor's address for this organisation, an origin (`integrationBaseUrlSchema`), when the
-   * integration asks for one; null until an admin enters it.
+   * The vendor's address for this organisation, the URL as entered (`integrationBaseUrlSchema`),
+   * when the integration asks for one; null until an admin enters it. Someone who may not manage
+   * the integration sees its origin only: a path or query may hold a token.
    */
   baseUrl: z.string().nullable(),
   policy: integrationPolicySchema,

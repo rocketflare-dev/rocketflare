@@ -76,10 +76,15 @@ describe('an address an admin enters', () => {
     expect(isPublicHostname('jira.acme.com.')).toBe(true)
   })
 
-  it('a base URL is kept as its origin, so nothing pasted after it rides along', () => {
+  it('a base URL is kept whole, path and query, without a trailing slash; a fragment is refused', () => {
     expect(
-      integrationBaseUrlSchema.parse(' https://Jira.Acme.com/secure/Dashboard.jspa?x=1#y ')
-    ).toBe('https://jira.acme.com')
+      integrationBaseUrlSchema.parse(' https://Jira.Acme.com/secure/Dashboard.jspa?x=1 ')
+    ).toBe('https://jira.acme.com/secure/Dashboard.jspa?x=1')
+    expect(integrationBaseUrlSchema.parse('https://hooks.acme.com/services/T0/B0/')).toBe(
+      'https://hooks.acme.com/services/T0/B0'
+    )
+    expect(integrationBaseUrlSchema.parse('https://jira.acme.com/')).toBe('https://jira.acme.com')
+    expect(integrationBaseUrlSchema.safeParse('https://jira.acme.com/x#y').success).toBe(false)
   })
 
   it('a server URL keeps its path without a trailing slash, and refuses a query or a fragment', () => {
@@ -99,7 +104,7 @@ describe('an address an admin enters', () => {
   it('an installation update takes a base URL through the same check, and null clears it', () => {
     expect(
       updateIntegrationInstallationRequestSchema.parse({ baseUrl: 'https://jira.acme.com/x' })
-    ).toEqual({ baseUrl: 'https://jira.acme.com' })
+    ).toEqual({ baseUrl: 'https://jira.acme.com/x' })
     expect(updateIntegrationInstallationRequestSchema.parse({ baseUrl: null })).toEqual({
       baseUrl: null,
     })

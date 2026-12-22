@@ -1487,6 +1487,7 @@ const TESTKIT_ENTRIES = Object.freeze([
   'fixtures/kit-name',
   'fixtures/knowledge-facts',
   'fixtures/mcp',
+  'fixtures/outbound-vendor',
   'fixtures/per-app-vendor',
   'fixtures/platform',
   'fixtures/plugins',
