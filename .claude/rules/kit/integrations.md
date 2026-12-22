@@ -67,6 +67,14 @@ its config into the unit's shared `config`. `pnpm cli integrations connect <id>`
   `integrationWebhookRouter({ mode, id })`, with its reason
 - A provider `verify` compares in constant time and refuses a stale timestamp; it never logs the body or
   the signature. `app` mode's `appSecretKey` names a secret set by `pnpm provision`, never a toml value
+- **`toEvents(payload, ctx)` only maps**: it returns events the integration declared in `events`, each
+  validated against its contract before any is emitted (a refusal marks the delivery `failed`, nothing
+  emitted). Emitted as `<integration id>.<name>` with `inboxId`, `connectionId` and `integrationId` added,
+  so `eventTrigger` starts runs from it and `agent_runs.trigger_event_id` leads back to the delivery. For
+  a vendor that only says "something changed", fetch with `ctx.client`; it acts as the integration's unit,
+  never a person. Never log or throw the payload: a failure's reason on the row is a fixed sentence
+- Replay (admin only) emits **new** events, so the agents run again; a vendor's resend or a queue retry
+  never emits twice
 - Test with `deliverWebhook` (`@testkit/integrations`): a bad signature and a stale timestamp are the same 404
 
 ## Who acts

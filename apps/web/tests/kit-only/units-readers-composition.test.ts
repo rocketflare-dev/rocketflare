@@ -18,7 +18,8 @@
  * the record itself. The integrations routes (`/api/integrations`) joined it with their mount, and
  * the public callback beneath it (`/api/integrations/callback`) after the example plugin's hooks,
  * then the app's client metadata document beside the callback and the remote MCP servers' routes,
- * then the public webhook receiving routes after them (`/api/hooks/integrations`).
+ * then the public webhook receiving routes after them (`/api/hooks/integrations`), and the
+ * deliveries' list, detail and Replay in the integrations router (`/api/integrations/webhooks`).
  */
 
 import { readFileSync } from 'node:fs'

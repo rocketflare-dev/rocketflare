@@ -183,6 +183,11 @@ export type EventDeliverPayload = z.infer<typeof eventDeliverPayloadSchema>
 export const integrationsInboxPayloadSchema = z.object({
   tenantId: z.string().uuid(),
   inboxId: z.string().uuid(),
+  /**
+   * Set by an admin's Replay: this run's own id, so its events get idempotency keys of their own
+   * and start runs again. A queue retry of the same message keeps it, so a retry emits nothing twice.
+   */
+  replayId: z.string().uuid().optional(),
 })
 export type IntegrationsInboxPayload = z.infer<typeof integrationsInboxPayloadSchema>
 

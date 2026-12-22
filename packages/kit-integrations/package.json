@@ -30,6 +30,7 @@
     "./schema": "./src/schema.ts",
     "./standard-webhooks": "./src/standard-webhooks.ts",
     "./unit": "./src/unit.ts",
+    "./webhook-deliveries": "./src/webhook-deliveries.ts",
     "./webhooks-receive": "./src/webhooks-receive.ts",
     "./webhooks-router": "./src/webhooks-router.ts"
   },
