@@ -798,7 +798,10 @@ export const LAYOUT = Object.freeze({
       'probe.ts': 'new in 1.x: an integration’s declared health check, run through the client',
       'client/context.ts':
         'new in 1.x: `ctx.integrations`, the client a context hands a tool, job, event or run, as its own actor',
-      'credentials.ts': 'new in 1.x: the vault over the keyring, bound to the row',
+      'internal/credentials.ts':
+        'new in 1.x: the vault over the keyring, bound to the row, with no actor, so kit-internal',
+      'internal/counters.ts':
+        'new in 1.x: the per-day call counters the client adds to and the health state reads',
       'claims.ts': 'new in 1.x: single-flight refresh claims',
       'rotation.ts': 'new in 1.x: re-sealing under the current key',
       'lifecycle.ts': 'new in 1.x: what a membership ending does to connections',

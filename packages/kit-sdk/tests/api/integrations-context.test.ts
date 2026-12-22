@@ -293,6 +293,32 @@ describe('R1 a plugin never builds a client: the context hands one, as the conte
     expect(vendor.calls).toHaveLength(calls)
   })
 
+  it('R1 with the integrations flag off, ctx.integrations.client refuses and calls nothing, though the connection exists', async () => {
+    const w = await world(db)
+    await connect(w, 'shared', 'org', 'org-token')
+    await connect(w, 'shared', 'user', 'member-token', 'member')
+    const vendor = fakeVendor()
+    vi.stubGlobal('fetch', vendor.fetch)
+
+    const off = toolCtx(toolContext(w, 'member', { features: [] }))
+    await expect(off.integrations.client({ integration: 'shared' })).rejects.toBeInstanceOf(
+      NotConnectedError
+    )
+    expect(await off.integrations.resolveConnection({ integration: 'shared' })).toMatchObject({
+      ok: false,
+      error: 'not_connected',
+      hint: expect.stringContaining('not turned on'),
+    })
+    expect(vendor.calls).toHaveLength(0)
+
+    // The same context with the flag on is served, so the refusal was the flag's.
+    const on = await toolCtx(toolContext(w, 'member')).integrations.client({
+      integration: 'shared',
+    })
+    await on.fetch('https://api.shared.example.com/things')
+    expect(vendor.calls).toHaveLength(1)
+  })
+
   it('R1 a job and an event handler have only the organisation’s connection, never a person’s, and the actor is theirs', async () => {
     const w = await world(db)
     await connect(w, 'shared', 'user', 'member-token', 'member')

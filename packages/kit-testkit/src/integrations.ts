@@ -20,8 +20,8 @@
 import type { KitDatabase } from '@rocketflare/kit-core/db/client'
 import { systemActor } from '@rocketflare/kit-core/permissions/internal/system-actor'
 import { createIntegrationClient } from '@rocketflare/kit-integrations/client/client'
-import { readCredentials } from '@rocketflare/kit-integrations/credentials'
 import type { IntegrationClient, IntegrationDefinition } from '@rocketflare/kit-integrations/define'
+import { readCredentials } from '@rocketflare/kit-integrations/internal/credentials'
 import { type IntegrationUnit, registeredIntegration } from '@rocketflare/kit-integrations/registry'
 import {
   integrationConnections,
@@ -201,7 +201,7 @@ export async function connectAs(
   creds: Credentials,
   options: ConnectOptions = {}
 ): Promise<ConnectedAs> {
-  const { putCredential } = await import('@rocketflare/kit-integrations/credentials')
+  const { putCredential } = await import('@rocketflare/kit-integrations/internal/credentials')
   const owner = options.owner ?? 'user'
   const units =
     options.units ??

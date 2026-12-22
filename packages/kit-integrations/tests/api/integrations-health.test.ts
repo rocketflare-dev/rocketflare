@@ -33,12 +33,11 @@ import {
   type HealthEnv,
   moveToState,
   probeIdleConnections,
-  recentTotals,
   settleFromCounters,
   stateFromCounters,
-  utcDay,
 } from '../../src/health'
 import { homeIntegrations } from '../../src/home'
+import { recentTotals, utcDay } from '../../src/internal/counters'
 import {
   expiryNoticeDue,
   NOTICE_COOLDOWN_MS,

@@ -17,8 +17,8 @@ import {
   connectClientCredentialsAs,
   startConnectAs,
 } from '../../src/connect'
-import { readCredentials } from '../../src/credentials'
 import { updateInstallationAs } from '../../src/installations'
+import { readCredentials } from '../../src/internal/credentials'
 import { fakeVendor, json, tokens } from './integrations-vendor'
 import { cfgZ, rowOf, scopeIn, turnOn, world } from './integrations-world'
 

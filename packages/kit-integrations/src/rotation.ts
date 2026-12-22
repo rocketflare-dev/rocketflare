@@ -18,7 +18,7 @@ import {
   sealedKeyId,
 } from '@rocketflare/kit-core/identity/providers/internal/keyring'
 import { and, asc, eq, gt } from 'drizzle-orm'
-import { credentialAad, ownAppSecretAad } from './credentials'
+import { credentialAad, ownAppSecretAad } from './internal/credentials'
 import type { IntegrationsDatabase } from './internal/database'
 import { integrationCredentials, integrationInstallations } from './schema'
 

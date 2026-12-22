@@ -5,8 +5,8 @@
  * Never returned to a route: callers here are the connect flows and the token refresh.
  */
 import { openSecret } from '@rocketflare/kit-core/identity/providers/internal/keyring'
-import { ownAppSecretAad } from '../credentials'
 import type { OAuth2Auth } from '../define'
+import { ownAppSecretAad } from '../internal/credentials'
 import type { integrationInstallations } from '../schema'
 import { IntegrationError } from './errors'
 

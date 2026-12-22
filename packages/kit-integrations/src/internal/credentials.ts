@@ -14,8 +14,8 @@ import {
   sealSecret,
 } from '@rocketflare/kit-core/identity/providers/internal/keyring'
 import { and, eq } from 'drizzle-orm'
-import type { IntegrationsDatabase } from './internal/database'
-import { integrationCredentials } from './schema'
+import { integrationCredentials } from '../schema'
+import type { IntegrationsDatabase } from './database'
 
 /** The AAD a credential row's value is bound to. */
 export const credentialAad = (rowId: string) => `integration_credentials:${rowId}`
