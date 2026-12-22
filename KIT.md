@@ -55,7 +55,7 @@ The names units import and the guides name, by package and subpath (generated). 
 |db:{affected,allTables,containsPattern,escapeLike,forgetForRequest,HookCtx,isUniqueViolation,pgErrorCode,prefixPattern,rememberForRequest,rows,SeedCtx,Tenant}
 |domain:{defineDomain,defineDomainUi}
 |email:{emailButton,emailShell,enqueueEmail,escapeHtml,queueEmail,writeEmail}
-|emit:{DeliveredEvent,eventCtx,EventCtx,EventHandler}
+|emit:{DeliveredEvent,eventCtx,EventCtx,EventHandler,EventName}
 |errors:{ApiError,ForbiddenError}
 |events:{recordActivityAs}
 |http:{cookieJar,createRouter,rateLimit,requestCtx,RequestCtx,setFlowCookie,validate}

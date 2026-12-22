@@ -1,12 +1,11 @@
 # Integrations foundation: `kit:integrations`
 
-Status: phase 1 (foundation) landed in `packages/kit-integrations`; its design is now its README, its tests, `.claude/rules/kit/integrations.md` and `docs/CONCEPTS.md` §17. What is left is the m365 migration of phase 1, and phases 2 to 5. Kit-only: delete each part as it lands.
+Status: phases 1 (foundation) and 3 (inbound webhooks) landed in `packages/kit-integrations`; their design is now its README, its tests, `.claude/rules/kit/integrations.md` and `docs/CONCEPTS.md` §17. What is left is the m365 migration of phase 1, the plugins' side of phase 3 (below) and phases 2, 4 and 5. Kit-only: delete each part as it lands.
 
 ## Context
 
 Goal: every integration quick to build, secure by default and manageable by an organisation's admin. What is
 left to cover:
-- Inbound webhooks
 - Outbound webhooks
 - Remote MCP servers
 - Events agents react to
@@ -34,9 +33,6 @@ a connection and its installation (`integration_connections`, `integration_insta
 (it already prunes the daily counters; phase 3 and 4 tables join it).
 
 New tables for the later phases, all `tenantRef` + `tenantIsolation()`:
-- `integration_webhook_endpoints`: an opaque endpoint id per connection, its sealed signing secret (two during
-  rotation), and the provider subscription id and expiry
-- `integration_inbox`: each received delivery, `delivery_id` unique per endpoint (deduplicates), status, retention
 - `integration_outbound_state`: one row per installation per declared outbound key: `enabled`, failure count, `disabled_reason`
 - `integration_deliveries`: the outbox and delivery log, with attempts, response code and the next retry time
 
@@ -51,31 +47,6 @@ Declaration additions (the `defineIntegration` fields of phase 3 and 4):
   `handshake(req)` (Graph's `validationToken`), `toEvents(payload)`, and `subscribe` / `renew` / `unsubscribe` for
   subscriptions the provider expires
 - **`events`**: zod contracts emitted through `emitEvent`, so `eventTrigger` starts runs with no new mechanism
-
-### Inbound webhooks
-- **Two routing modes** (settled 2026-12-22). Zoom and operator-registered apps need the second.
-  - **Per endpoint**: `/api/hooks/integrations/e/:endpointId`. The id is random and unguessable, and gives
-    one tenant and one connection. Each endpoint has its own sealed secret.
-  - **Per app**: `/api/hooks/integrations/a/:integrationId`.
-    1. The signature is verified first, with the operator's app secret.
-    2. `resolveInstallation(payload)` returns the vendor's account id.
-    3. The tenant is looked up through a unique index on `(integration_id, external_tenant_id)`.
-    4. The request continues under `requireOn(tenantId)`.
-
-    That lookup is the one cross-tenant read. It goes in the unscoped allowlist with its reason, and it
-    returns only a tenant id.
-  - An unknown id, a bad signature and an unknown account all get the same `404`.
-  - Vendor URL handshakes are covered by `handshake`: Zoom's `endpoint.url_validation`, Slack's
-    `url_verification` and Graph's `validationToken`.
-- **Order of work:**
-  1. Rate limit
-  2. Handshake
-  3. Verify, against a cap on body size and a timestamp tolerance
-  4. Insert into the inbox, deduplicating on the delivery id
-  5. Answer `202` and enqueue `integrations.inbox`
-- **The job** runs `toEvents`, validates each event against its declared contract, then `emitEvent` with `idempotencyKey = <inbox id>:<index>`. Replay emits new events under `<inbox id>:<replay id>:<index>`, so the agents run again.
-- **Pattern to follow:** `apps/web/src/plugins/example-feature/api/public.ts`.
-- **Vendor-fixed paths:** use `outsideMounts`.
 
 ### Outbound webhooks (settled 2026-12-22)
 Outbound webhooks are declared by the developer in the integration. There is no generic admin
@@ -140,15 +111,9 @@ Its tools:
 Connecting an Executor instance is the interop proof.
 
 ### Management still to add
-- Per connection: its webhook endpoints, the inbox and the outbound delivery log with Replay, and for MCP servers
-  the tools picker, behind "Details" in Settings → Integrations, in the plain words of the foundation's screens
-- CLI: `integrations deliveries|replay`
-- An `activity_events` row for replay
-- **Provider subscriptions** are renewed by the hourly cron well before they expire. A failed renewal marks the
-  connection `degraded`, and sync falls back to polling, so data arrives late but is not lost
-- **Inbox and outbox**: failed items stay in the log, with Replay
-- **Local webhooks**: `pnpm dev` prints each endpoint's local URL; the guide shows a named Cloudflare tunnel (`cfld`)
-- `@testkit/integrations` gains `deliverWebhook(endpoint, payload, { sign })`
+- Per connection: the outbound delivery log with Replay, behind "Details" in Settings → Integrations, in the plain words of the foundation's screens
+- CLI: `integrations deliveries|replay` for the outbound log
+- **Outbox**: failed items stay in the log, with Replay
 - The integrations rule gains the outbound-handler rule below, and `CONCEPTS.md` §17's gaps shrink with each phase
 
 ### Catalogue
@@ -162,9 +127,7 @@ vendor them. The long tail is reached through the MCP client.
 
 2. **MCP client**, with organisation trust levels. It is proved against Executor's self-hosted image and
    one vendor MCP server. It reuses phase 1's OAuth and per-user connections.
-3. **Inbound webhooks and events.** Both routing modes: per endpoint, proved by m365 Graph subscriptions
-   (`validationToken`, `clientState`, renewal by cron); per app, proved by a Zoom-style fixture.
-   `connectors` emits change events for agents.
+3. **Inbound webhooks and events: landed in the kit.** Decisions kept: two routing modes (per endpoint, per app with one tenant-id-only lookup); one 404 for every miss; Standard Webhooks by default; one thread (delivery, event, run) with `<inbox id>:<index>` idempotency and Replay emitting new events; subscriptions renewed hourly, a failed one `degraded`. Left, in the plugins repository: `m365` proves it with Graph subscriptions (`validationToken`, `clientState`, renewal) and `connectors` emits change events for agents.
 4. **Outbound webhooks**: declared `outbound` handlers, signing helper, outbox and log, replay, admin enable/disable, auto-disable.
 5. **freeagent migration**, which proves refresh-token rotation. `web-knowledge` moves its key into the vault.
 
@@ -191,5 +154,5 @@ Kit obligations, in every phase:
   signature, replay, a stale timestamp, a duplicate delivery id. Mutation-proven access tests, with the table reported
 - **Commands:** `pnpm test --kit kit-integrations`, `pnpm kit:boundaries`, `pnpm gate`, `pnpm ci:local` before the PR
 - **Real artefact:** `pnpm seed` under Node, and `pnpm dev` on a free `DEV_PORT`. Then connect a real m365 dev
-  tenant, receive a real Graph notification through a named tunnel, see the event start an agent run, and (phase 2)
+  tenant, receive a real Graph notification through a tunnel, see the event start an agent run, and (phase 2)
   connect a local Executor container and call one of its tools from chat

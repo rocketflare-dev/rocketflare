@@ -97,7 +97,7 @@ under `apps/web/`. Drop the cases about what the app removed, and assert what it
 
 "Connect to X" (Xero, Slack, a calendar, a CRM). The kit holds the connection, the sealed credential, the
 sign-in, the refresh, the screens and the audit; the person writes only what X is and what the app does with
-it. Read `docs/CONCEPTS.md` §17 for what exists and its gaps (no inbound or outbound webhooks, no MCP client),
+it. Read `docs/CONCEPTS.md` §17 for what exists and its gaps (no outbound webhooks),
 and `pnpm plugin list --available` for a published one first.
 
 1. **Settle with them**: whose account acts (the organisation's, each person's, or either), how X signs in (an
@@ -110,4 +110,4 @@ and `pnpm plugin list --available` for a published one first.
    acts, an SDK that must run on workerd). For OAuth the operator registers `<APP_URL>/api/integrations/callback`
    with the vendor and sets two secrets
 
-Size: an API-key vendor with a few tools is small; a vendor that pushes changes to the app is not, until webhooks exist.
+Size: an API-key vendor with a few tools is small; a vendor that pushes changes to the app adds `webhooks` and `events` (the rule, "Receiving webhooks").
