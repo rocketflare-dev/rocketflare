@@ -103,6 +103,8 @@ exports:
     change: compatible
   - row: kit-core/./units/units#UnitHooks
     change: compatible
+  - row: kit-ui/./components/chat/UnitChatCards#chatCardComponent
+    change: compatible
 ---
 
 ## What changed
@@ -134,6 +136,7 @@ The kit gains `kit:integrations`: one installation, connection and sealed-creden
 - Bring your own app. Behind a card's Details an administrator can "Use your own <Vendor> app" (an App ID, an App secret that is write-only and shown only as "Saved", and an optional end date that feeds the 14- and 3-day reminders). The installation on the wire gains `ownAppSecretExpiresAt`; switching the installation back to `appMode: 'operator'` deletes the sealed secret and its end date. The connect flows already used the organisation's app in `own_app` mode. New kit-ui subpath: `components/integrations/OwnAppSection`.
 - `onConnected` can start work: its context gains `enqueue(input)`, a jobs producer bound to the connection's organisation (the payload's `tenantId` is set to it) and stamped with the person who connected, so the first sync is a job that runs as them. Payloads stay ids. `IntegrationsScope` gains an optional `jobs` (`platformOf(c).jobs`), which the kit's two integrations routes pass; an app's own route that builds the scope and connects passes it too, else `enqueue` throws and the failure is logged without undoing the connection.
 - An app-only connection (`client_credentials`, `admin_consent`) mints and re-mints its token from the installation alone: the installation's app, `clientCredentialsScope` and a token URL whose `{tenant}` is `externalTenantId` (an unbound installation is refused, not sent to `common`). With no stored `grant` and no refresh token, an integration declaring one of those flows mints; a stored `grant` of `auth_code` still needs a reconnect. A migrated connection (installation and connection rows, a cached token or none) works with no plugin-written credential, and a plugin never writes `integration_credentials`.
+- The chat Connect card. An integration tool that answers `not_connected` makes the card `<declaring unit id>.connect-integration` (`INTEGRATION_CONNECT_CARD`, value `{ integrationId }`), which the kit's chat renders for every unit (`chatCardComponent` resolves that one name itself, so a unit registers nothing): the service's mark and name, "You have not connected X yet." and a Connect button that starts the person's own connection and returns to the same conversation (`returnTo` `/chat/<id>`, kept only when `isSameOriginPath`); an API-key service opens its key form in place; where the organisation does not let people connect their own account the card says to ask an administrator and has no button. A provider's own `cards` on a tool are kept beside it.
 - `IntegrationCards` checks each card's connection and installation by instance (`instanceOf`), not by name.
 
 - `defineDomain` and `defineDomainUi` called without `shared` now throw an error that names the missing `shared` half and where it goes, instead of `Cannot read properties of undefined`.

@@ -102,7 +102,7 @@
     "kit-ui/./components/chat/StatRows#formatCost": { "kind": "function", "tier": "public", "hash": "890befd626d4", "refs": [] },
     "kit-ui/./components/chat/UnitChatCards#UnitChatCards": { "kind": "function", "tier": "public", "hash": "b15cc4bd7ee2", "refs": ["UnitChatCardsProps"] },
     "kit-ui/./components/chat/UnitChatCards#UnitChatCardsProps": { "kind": "interface", "tier": "public", "hash": "bc28a1183e65", "refs": ["ChatCardContext","ChatCardProps"] },
-    "kit-ui/./components/chat/UnitChatCards#chatCardComponent": { "kind": "function", "tier": "public", "hash": "f4ec88fe2aa6", "refs": ["ChatCardProps","ChatCards"] },
+    "kit-ui/./components/chat/UnitChatCards#chatCardComponent": { "kind": "function", "tier": "public", "hash": "19dde3dc6c4f", "refs": ["ChatCardProps","ChatCards","default"] },
     "kit-ui/./components/documents/IngestTextForm#IngestTextForm": { "kind": "function", "tier": "public", "hash": "493700069c7b", "refs": [] },
     "kit-ui/./components/documents/UploadDocumentForm#UploadDocumentForm": { "kind": "function", "tier": "public", "hash": "493700069c7b", "refs": [] },
     "kit-ui/./components/documents/highlight#HighlightSegment": { "kind": "interface", "tier": "public", "hash": "0facda6e5761", "refs": [] },

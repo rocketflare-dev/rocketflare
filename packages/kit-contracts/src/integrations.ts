@@ -710,3 +710,12 @@ export const integrationMcpExposureChangedSchema = z.object({
   ),
 })
 export type IntegrationMcpExposureChanged = z.infer<typeof integrationMcpExposureChangedSchema>
+
+/**
+ * The chat card an integration tool answers when the person has no connection of their own to use
+ * (`not_connected`): `<declaring unit id>.connect-integration`, valued `{ integrationId }`. The
+ * kit's chat renders it for every unit (`kit-ui`), so a unit registers nothing.
+ */
+export const INTEGRATION_CONNECT_CARD = 'connect-integration'
+export const integrationConnectCardValueSchema = z.object({ integrationId: integrationIdSchema })
+export type IntegrationConnectCardValue = z.infer<typeof integrationConnectCardValueSchema>

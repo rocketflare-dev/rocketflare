@@ -27,6 +27,7 @@ import { activeToolAudit } from '@rocketflare/kit-agents/governance/internal/too
 import { openUnits, ownTool } from '@rocketflare/kit-ai/knowledge/tools'
 import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import type { AgentToolContext } from '@rocketflare/kit-ai/tool-loop/internal/context'
+import { INTEGRATION_CONNECT_CARD } from '@rocketflare/kit-contracts/integrations'
 import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
 import { loggerFor } from '@rocketflare/kit-core/observability/logger'
 import { and, eq } from 'drizzle-orm'
@@ -118,6 +119,15 @@ export async function integrationTools(
   return out
 }
 
+function isNotConnected(result: string): boolean {
+  if (!result.includes('not_connected')) return false
+  try {
+    return (JSON.parse(result) as { error?: unknown } | null)?.error === 'not_connected'
+  } catch {
+    return false
+  }
+}
+
 function wrap(
   tool: Tool,
   registered: ReturnType<typeof registeredIntegrations>[number],
@@ -140,6 +150,19 @@ function wrap(
       ? { egressAccepted: `the organisation connected ${definition.title}` }
       : {}),
     ...(gated ? { requiresApproval: true } : {}),
+    // The provider's own cards stay; a `not_connected` answer adds the Connect card.
+    cards(result, input) {
+      const own = tool.cards?.(result, input) ?? []
+      return isNotConnected(result)
+        ? [
+            ...own,
+            {
+              name: `${registered.unit}.${INTEGRATION_CONNECT_CARD}`,
+              value: { integrationId: definition.id },
+            },
+          ]
+        : own
+    },
   }
   if (!handler) return base
   const requesterUserId = ctx.requester?.userId ?? null
