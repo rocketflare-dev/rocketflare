@@ -10,6 +10,9 @@
  * - **`connectAs(db, tenant, user, integration, creds)`**: connects without OAuth: the installation,
  *   the connection and its sealed credentials are written as the connect flow writes them, and the
  *   client it hands back is the REAL one (host pinning, refresh, the call counters) over the vendor.
+ * - **`deliverWebhook(target, payload, { secret })`**: sends a vendor's delivery to the receiving
+ *   route (`/api/hooks/integrations/e/<endpoint id>` or `/a/<integration id>`) through the whole
+ *   app, signed with Standard Webhooks, or with a provider's own headers, or not at all.
  * - **`tenantIsolationCases`, `overMcpCases`**: copy-and-run cases every integration should pass: another
  *   organisation cannot read a connection, its credentials or move them; the tools are listed
  *   and refused over `/mcp` as they are in chat, and the write is not offered.
@@ -275,6 +278,79 @@ export async function connectAs(
       )
     },
   }
+}
+
+// ---- deliverWebhook ------------------------------------------------------------------------------
+
+/** Where a delivery goes: an endpoint (`endpoint` mode) or an integration (`app` mode). */
+export type WebhookDestination =
+  | { readonly endpointId: string }
+  | { readonly integrationId: string }
+
+export interface DeliverWebhookOptions {
+  /**
+   * How it is signed: `true` (default) Standard Webhooks with `secret`; `false` no signature at all;
+   * a function for a provider's own scheme, answering the headers to send for the raw body.
+   */
+  readonly sign?:
+    | boolean
+    | ((
+        rawBody: string
+      ) => Readonly<Record<string, string>> | Promise<Readonly<Record<string, string>>>)
+  /** The `whsec_` secret Standard Webhooks signs with: the endpoint's, or the operator's app secret. */
+  readonly secret?: string
+  /** When it was signed (`webhook-timestamp`); default now. A stale one proves the tolerance. */
+  readonly timestamp?: Date
+  /** `webhook-id`, the same on a retry; default a fresh id. */
+  readonly deliveryId?: string
+  /** The raw body sent in place of `JSON.stringify(payload)` (an oversized or a non-JSON one). */
+  readonly rawBody?: string
+  /** More headers (a client IP for the rate limit: `cf-connecting-ip`). */
+  readonly headers?: Readonly<Record<string, string>>
+  /** The query string, for a handshake that carries its token there (`?validationToken=`). */
+  readonly query?: Readonly<Record<string, string>>
+  /** The bindings; default a fresh test env. Give the one whose `FEATURES_ENABLED` names `integrations`. */
+  readonly env?: import('@rocketflare/kit-platform-cloudflare/testing/internal/bindings').TestEnv
+}
+
+/**
+ * POST `payload` to the receiving webhook route through the whole app, as the vendor would. The
+ * route answers 202 for a new delivery, 200 for one it already has, a handshake's own answer, and
+ * the one 404 for every miss.
+ */
+export async function deliverWebhook(
+  destination: WebhookDestination,
+  payload: unknown,
+  options: DeliverWebhookOptions = {}
+): Promise<Response> {
+  const { signStandardWebhook } = await import('@rocketflare/kit-integrations/standard-webhooks')
+  const { request } = await import('./fixtures/request')
+  const rawBody = options.rawBody ?? JSON.stringify(payload)
+  const headers: Record<string, string> = { 'content-type': 'application/json' }
+  const sign = options.sign ?? true
+  if (typeof sign === 'function') Object.assign(headers, await sign(rawBody))
+  else if (sign) {
+    if (!options.secret) throw new Error('deliverWebhook: signing needs a secret (or sign: false)')
+    Object.assign(
+      headers,
+      await signStandardWebhook(options.secret, {
+        id: options.deliveryId ?? `msg_${crypto.randomUUID()}`,
+        body: rawBody,
+        timestamp: options.timestamp,
+      })
+    )
+  }
+  Object.assign(headers, options.headers ?? {})
+  const path =
+    'endpointId' in destination
+      ? `/api/hooks/integrations/e/${destination.endpointId}`
+      : `/api/hooks/integrations/a/${destination.integrationId}`
+  const query = options.query ? `?${new URLSearchParams(options.query)}` : ''
+  return request(
+    `${path}${query}`,
+    { method: 'POST', headers, body: rawBody },
+    { env: options.env }
+  )
 }
 
 // ---- copyable cases ------------------------------------------------------------------------------

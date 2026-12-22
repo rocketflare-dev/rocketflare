@@ -237,6 +237,7 @@ export const GUARD_RULES = [
       'apps/web/src/api/routes/health.ts',
       'apps/web/src/api/routes/home.ts',
       'apps/web/src/api/routes/integrations-callback.ts',
+      'apps/web/src/api/routes/integrations-hooks.ts',
       'apps/web/src/api/routes/integrations.ts',
       'apps/web/src/api/routes/invitations.ts',
       'apps/web/src/api/routes/invite.ts',

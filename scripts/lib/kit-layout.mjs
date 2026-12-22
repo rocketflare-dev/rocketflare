@@ -790,6 +790,14 @@ export const LAYOUT = Object.freeze({
       'tables/mcp.ts':
         'new in 1.x: the organisation’s integration settings and the remote MCP servers’ tables',
       'tables/webhooks.ts': 'new in 1.x: the inbound webhooks’ endpoints and inbox',
+      'webhooks-receive.ts':
+        'new in 1.x: receiving a vendor’s webhook delivery, every check in its order',
+      'webhooks-router.ts':
+        'new in 1.x: the receiving handler over a request, and a router for a vendor-fixed path',
+      'webhook-routing.ts':
+        'new in 1.x: the two cross-tenant reads that find a delivery’s organisation',
+      'standard-webhooks.ts': 'new in 1.x: Standard Webhooks for integrations, kit-core’s code',
+      'inbox-job.ts': 'new in 1.x: the `integrations.inbox` job',
       'define.ts': 'new in 1.x: `defineIntegration`, what a provider declares',
       'registry.ts': 'new in 1.x: the units’ integrations, composed and validated',
       'installations.ts': 'new in 1.x: an organisation’s installations and the overview',

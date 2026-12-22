@@ -448,14 +448,17 @@ withRoleMatrix integration-2:273-281 function — Run this file's tests under `m
 connectAs integrations:13-22 function — Connect `integration` for `tenant`, as `user`, with `creds` (a name → value map, each sealed to its row as the vault does), skipping the consent a person would give.
 ConnectedAs integrations:23-33 interface
 ConnectOptions integrations:34-47 interface
-fakeVendor integrations:48-55 function
-FakeVendor integrations:56-71 interface
-IsolationSetup integrations:72-104 interface
-McpCasesSetup integrations:105-141 interface
-overMcpCases integrations:142-149 function
-tenantIsolationCases integrations:150-159 function — Tenant isolation, for any integration.
-VendorCall integrations:160-176 interface — One call the vendor received.
-VendorRoutes integrations:177-185 type — `routes` keys are `METHOD /path` or `/path` (any method); a value is a `Response`, any JSON value (answered 200), or a function of the call returning either.
+deliverWebhook integrations:48-57 function — POST `payload` to the receiving webhook route through the whole app, as the vendor would.
+DeliverWebhookOptions integrations:58-74 interface
+fakeVendor integrations:75-82 function
+FakeVendor integrations:83-98 interface
+IsolationSetup integrations:99-131 interface
+McpCasesSetup integrations:132-168 interface
+overMcpCases integrations:169-176 function
+tenantIsolationCases integrations:177-186 function — Tenant isolation, for any integration.
+VendorCall integrations:187-203 interface — One call the vendor received.
+VendorRoutes integrations:204-213 type — `routes` keys are `METHOD /path` or `/path` (any method); a value is a `Response`, any JSON value (answered 200), or a function of the call returning either.
+WebhookDestination integrations:214-222 type — Where a delivery goes.
 ALWAYS_PROJECTS setup/isolation:11-20 const — The vitest projects each kind of kit check runs in, by the scaffold's names.
 alwaysProjectOf setup/isolation:21-30 function — The project a kit check of `kind` runs in, by its source.
 apiTestFiles setup/isolation:31-40 function — All *.test.ts files under `dir`, relative to it, recursively, sorted.

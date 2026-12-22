@@ -96,6 +96,7 @@ const CORE_JOBS = [
   'event.deliver',
   'knowledge.extract',
   'document.contextualize',
+  'integrations.inbox',
 ] as const
 const CORE_FEATURE_KEYS = ['knowledge-facts', 'mcp', 'knowledge-context', 'integrations'] as const
 const UNIT_FEATURES = ['example-feature'] as const

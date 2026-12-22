@@ -92,6 +92,7 @@ const PAYLOADS: Record<CoreJobType, (tenantId: string) => unknown> = {
   }),
   'knowledge.extract': tenantId => ({ tenantId, documentId: crypto.randomUUID() }),
   'document.contextualize': tenantId => ({ tenantId, documentId: crypto.randomUUID() }),
+  'integrations.inbox': tenantId => ({ tenantId, inboxId: crypto.randomUUID() }),
 }
 
 afterEach(() => {

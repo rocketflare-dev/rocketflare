@@ -60,6 +60,15 @@ its config into the unit's shared `config`. `pnpm cli integrations connect <id>`
   `(tenant_id, connection_id)` to the connection, `onDelete: 'cascade'`. Never a jsonb on the connection, and
   never a cascade left out: removing a connection would strand the rows
 
+## Receiving webhooks
+
+- **Declare `webhooks: defineWebhooks(events, {...})`; never a route of your own.** The kit's routes verify,
+  deduplicate, store and enqueue. A vendor-fixed path is a public `outsideMounts` entry over
+  `integrationWebhookRouter({ mode, id })`, with its reason
+- A provider `verify` compares in constant time and refuses a stale timestamp; it never logs the body or
+  the signature. `app` mode's `appSecretKey` names a secret set by `pnpm provision`, never a toml value
+- Test with `deliverWebhook` (`@testkit/integrations`): a bad signature and a stale timestamp are the same 404
+
 ## Who acts
 
 The context decides, never an argument. Never pass a user id to pick a credential.

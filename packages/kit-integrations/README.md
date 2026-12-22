@@ -5,7 +5,7 @@ installation of it, the connections under that (the organisation's own or a pers
 credentials, and the abilities that guard them. A provider is a `defineIntegration` in a unit's
 `integrations` slot, never a table, a route or crypto of its own.
 
-**Not here:** webhooks (a later phase). The keyring itself is kit-core's (`identity/providers/internal/keyring.ts`); this
+**Not here:** outbound webhooks (a later phase). The keyring itself is kit-core's (`identity/providers/internal/keyring.ts`); this
 package seals its credentials through it.
 
 ## Where it sits
@@ -47,6 +47,14 @@ argument, and a use inside an audited tool call is noted on that call's row. **A
 for a scheduled probe alike. **Tools**
 (`client/tools.ts`) are built by this package's unit for every declared integration and enrich the one
 `tool.called` audit row, in a run or not.
+
+**Receiving webhooks** (`webhooks-receive.ts`, `webhooks-router.ts`): the public routes
+`/api/hooks/integrations/e/:endpointId` and `/a/:integrationId` call `receiveWebhook`, which holds every check in
+order (rate limit per endpoint and IP, a body cap, the handshake, verify, the organisation, the inbox row deduplicated
+on the delivery id, then 202 and the `integrations.inbox` job with ids only) and answers every miss with one 404. Its
+two reads before an organisation is known, each returning only a tenant id, are `webhook-routing.ts`. Standard
+Webhooks is kit-core's code, re-exported as `standard-webhooks.ts`. `integrationWebhookRouter` mounts the same at a
+vendor-fixed path (a public `outsideMounts` entry).
 
 **Remote MCP servers** (`mcp.ts`, `mcp-connect.ts`) are integrations an admin adds at run time under the reserved
 id `mcp`: a row in `integration_mcp_servers`, its connections ordinary connections (slot = the server's id), so the

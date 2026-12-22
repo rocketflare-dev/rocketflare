@@ -4,7 +4,8 @@
  * contributes, and the composed lists in their order. The fixture was generated from the composers
  * BEFORE the move, so a difference here is a behaviour change, never a refactor. Kit-only: it pins
  * the kit's own makeup (the example plugin), read without the
- * plugins kit.yml's CI job adds (`./added-plugins.ts`).
+ * plugins kit.yml's CI job adds (`./added-plugins.ts`). Updated since, on purpose, for the core job
+ * `integrations.inbox` (a received webhook delivery, kit:integrations).
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'

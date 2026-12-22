@@ -175,6 +175,17 @@ export const eventDeliverPayloadSchema = z.object({
 })
 export type EventDeliverPayload = z.infer<typeof eventDeliverPayloadSchema>
 
+/**
+ * Turn one received webhook delivery into its events (`kit:integrations`). Ids only: the payload
+ * the vendor sent stays in its `integration_inbox` row, which the handler reads under the tenant
+ * predicate. Enqueued by the receiving route once the row is written.
+ */
+export const integrationsInboxPayloadSchema = z.object({
+  tenantId: z.string().uuid(),
+  inboxId: z.string().uuid(),
+})
+export type IntegrationsInboxPayload = z.infer<typeof integrationsInboxPayloadSchema>
+
 // ---- Envelope ------------------------------------------------------------------------------
 
 /**
@@ -194,6 +205,7 @@ export const CORE_JOB_VARIANTS = [
     type: z.literal('document.contextualize'),
     payload: documentContextualizePayloadSchema,
   }),
+  z.object({ type: z.literal('integrations.inbox'), payload: integrationsInboxPayloadSchema }),
 ] as const
 
 export type CoreJobType = z.infer<(typeof CORE_JOB_VARIANTS)[number]>['type']

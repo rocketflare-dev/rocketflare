@@ -28,7 +28,10 @@
     "./probe": "./src/probe.ts",
     "./registry": "./src/registry.ts",
     "./schema": "./src/schema.ts",
-    "./unit": "./src/unit.ts"
+    "./standard-webhooks": "./src/standard-webhooks.ts",
+    "./unit": "./src/unit.ts",
+    "./webhooks-receive": "./src/webhooks-receive.ts",
+    "./webhooks-router": "./src/webhooks-router.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
