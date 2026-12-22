@@ -40,7 +40,7 @@ import type { RegisteredIntegration } from '../registry'
 import { integrationConnections } from '../schema'
 import { type ClientEnv, DEFAULT_CLIENT_LIMITS, sleepFor } from './env'
 import { IntegrationError } from './errors'
-import { accessTokenFor } from './tokens'
+import { accessTokenFor, declaresAppOnlyFlow } from './tokens'
 import { hostAllowed, isPublicHostname } from './url-guard'
 
 /** Whom a client acts as, and where in a run. */
@@ -132,6 +132,7 @@ export function createIntegrationClient(
   const now = () => (env.now ?? (() => new Date()))()
   const apiKey = definition.auth.find((a): a is ApiKeyAuth => a.kind === 'api_key')
   const hasOAuth = definition.auth.some(a => a.kind === 'oauth2')
+  const appOnlyFlow = declaresAppOnlyFlow(definition.auth)
 
   const attrs = {
     ...contextAttributes({
@@ -161,7 +162,7 @@ export function createIntegrationClient(
     { kind: 'oauth'; token: string } | { kind: 'api_key'; key: string } | { kind: 'none' }
   > {
     const opened = await stored()
-    if (hasOAuth && (opened.values.access || opened.values.grant)) {
+    if (hasOAuth && (opened.values.access || opened.values.grant || appOnlyFlow)) {
       return { kind: 'oauth', token: await oauthToken() }
     }
     if (apiKey) {

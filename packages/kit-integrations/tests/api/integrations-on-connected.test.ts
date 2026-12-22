@@ -2,8 +2,13 @@
  * `onConnected(ctx, connection)`: called once after a connection becomes active (a connect or a
  * reconnect), deferred, never inline, and a failure never undoes the connection. A connection made
  * any other way (`createConnectionAs`, what a migration uses) does not call it.
+ *
+ * `ctx.enqueue` starts the first sync: a job bound to the connection's organisation, stamped with
+ * the person who connected.
+ * - R1: foundational capabilities that make building integrations fast, secure, simple to maintain.
  */
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { RecordingJobsQueue } from '@rocketflare/kit-testkit/fixtures/platform'
 import { describe, expect, it } from 'vitest'
 import { connectApiKeyAs } from '../../src/connect'
 import { createConnectionAs } from '../../src/connections'
@@ -17,6 +22,7 @@ const db = setupTestDatabase()
 
 const seen: { tenantId: string; connectionId: string; state: string; actingAs: string }[] = []
 let failNext = false
+let enqueueFor: string | null = null
 const hooked = defineIntegration({
   id: 'hooked',
   title: 'Hooked',
@@ -27,6 +33,13 @@ const hooked = defineIntegration({
   ],
   ownership: 'org',
   async onConnected(ctx: IntegrationConnectedContext, connection) {
+    if (enqueueFor) {
+      await ctx.enqueue({
+        type: 'email.send',
+        // A hook that names another organisation: the context's own wins.
+        payload: { emailId: connection.id, tenantId: enqueueFor },
+      })
+    }
     const res = await ctx.client.fetch('https://api.hooked.example.com/first-sync')
     seen.push({
       tenantId: ctx.tenantId,
@@ -110,5 +123,63 @@ describe('onConnected', () => {
     await createConnectionAs(scope, { integrationId: 'hooked', owner: 'org', label: 'migrated' })
     await Promise.all(pending.splice(0))
     expect(seen).toHaveLength(0)
+  })
+
+  it('R1 enqueue starts work bound to this organisation and the person who connected', async () => {
+    const w = await world(db)
+    const other = await world(db)
+    const jobs = new RecordingJobsQueue()
+    const pending: Promise<unknown>[] = []
+    const scope = {
+      ...scopeIn(w, 'admin', pending, { units }),
+      jobs,
+      client: { fetch: fakeVendor(() => json({ ok: true })).fetch },
+    }
+    await updateInstallationAs(scope, 'hooked', { enabled: true, policy: {} })
+    enqueueFor = other.tenant.id
+    try {
+      const made = await connectApiKeyAs(scope, {
+        integrationId: 'hooked',
+        owner: 'org',
+        fields: { token: 'k-1' },
+      })
+      await Promise.all(pending.splice(0))
+      expect(jobs.jobs).toHaveLength(1)
+      const [job] = jobs.jobs
+      expect(job).toMatchObject({
+        type: 'email.send',
+        payload: { emailId: made.id, tenantId: w.tenant.id },
+        actor: { kind: 'person', userId: w.people.admin.id, tenantId: w.tenant.id },
+      })
+      // Nothing was addressed to the other organisation.
+      expect(JSON.stringify(jobs.jobs)).not.toContain(other.tenant.id)
+    } finally {
+      enqueueFor = null
+    }
+  })
+
+  it('R1 enqueue without a jobs queue fails the hook, never the connection', async () => {
+    const w = await world(db)
+    const logged: string[] = []
+    const pending: Promise<unknown>[] = []
+    const scope = {
+      ...scopeIn(w, 'admin', pending, { units }),
+      client: { fetch: fakeVendor(() => json({})).fetch },
+      logger: { warn: (...args: unknown[]) => void logged.push(JSON.stringify(args)) },
+    }
+    await updateInstallationAs(scope, 'hooked', { enabled: true, policy: {} })
+    enqueueFor = w.tenant.id
+    try {
+      const made = await connectApiKeyAs(scope, {
+        integrationId: 'hooked',
+        owner: 'org',
+        fields: { token: 'k-1' },
+      })
+      await Promise.all(pending.splice(0))
+      expect(made.state).toBe('healthy')
+      expect(logged.join()).toContain('onConnected failed')
+    } finally {
+      enqueueFor = null
+    }
   })
 })

@@ -35,7 +35,7 @@ import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { assertCanOn, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import { rulesToSql } from '@rocketflare/kit-core/permissions/internal/rules-sql'
 import { tenantInstance } from '@rocketflare/kit-core/permissions/internal/subjects'
-import type { Defer } from '@rocketflare/kit-core/platform/types'
+import type { Defer, ValidatedJobs } from '@rocketflare/kit-core/platform/types'
 import { and, count, desc, eq, type SQL } from 'drizzle-orm'
 import type { ClientEnv } from './client/env'
 import type { IntegrationsConfig } from './config'
@@ -55,6 +55,8 @@ export interface IntegrationsScope {
   readonly units: readonly IntegrationUnit[]
   readonly auth: AuthContext
   readonly defer: Defer
+  /** The request's jobs producer (`platformOf(c).jobs`), for `onConnected`'s `enqueue`. */
+  readonly jobs?: ValidatedJobs | null
   /** Where a failed revocation is logged (no secret ever is). Absent: not logged. */
   readonly logger?: Pick<Logger, 'warn'>
   /** The seams a test replaces (`fetch`, `now`); what the vendor calls go through. */

@@ -123,6 +123,7 @@ interface IntegrationConnectedContext
 - `readonly tenantId: string` — The organisation the connection belongs to.
 - `readonly client: IntegrationClient` — The connection's own client, pinned to `hosts`, acting as the person who connected it.
 - `readonly logger: { warn(fields: Record<string, unknown>, message: string): void }` — Where a failure of the hook is noted (never a secret).
+- `enqueue(input: JobInput): Promise<void>` — Enqueue a job of the app's own (the first sync).
 
 ## IntegrationConsent
 

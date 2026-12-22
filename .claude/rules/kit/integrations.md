@@ -31,7 +31,9 @@ its config into the unit's shared `config`. What the kit holds and its gaps: `do
 - **Register `<APP_URL>/api/integrations/callback` with every vendor app** (the redirect URI, one per
   environment): every OAuth and consent flow returns there, an operator's app and an organisation's own alike
 - `onConnected(ctx, connection)` runs deferred after a connect or reconnect, as the connecting person; keep it
-  to starting the first sync by enqueueing a job. A plugin's table keyed to a connection imports
+  to starting the first sync with `ctx.enqueue(job)` (bound to the organisation, stamped with that person,
+  ids only). An app-only connection (`client_credentials`, `admin_consent`) mints its own token from the
+  installation: a plugin never writes `integration_credentials`, a migration included. A plugin's table keyed to a connection imports
   `integrationConnections` from `@rocketflare/kit-sdk/schema-symbols`
 - A member whose membership ends (removed, left, synced away, a support row) has their own connections
   revoked at the vendor first (`beforeMembershipEnded`, run before the operation's transaction, never inside

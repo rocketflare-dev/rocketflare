@@ -240,7 +240,7 @@
     "kit-sdk/./integrations#ContextIntegrations": { "kind": "interface", "tier": "public", "hash": "1d1b26e15fa7", "refs": ["IntegrationClient","IntegrationTarget","Resolution"] },
     "kit-sdk/./integrations#IntegrationAuth": { "kind": "type", "tier": "public", "hash": "983cbc544a8e", "refs": ["ApiKeyAuth","NoAuth","OAuth2Auth"] },
     "kit-sdk/./integrations#IntegrationClient": { "kind": "interface", "tier": "public", "hash": "879ca71155ea", "refs": ["IntegrationSdkHooks"] },
-    "kit-sdk/./integrations#IntegrationConnectedContext": { "kind": "interface", "tier": "public", "hash": "6e3d731e92f9", "refs": ["IntegrationClient"] },
+    "kit-sdk/./integrations#IntegrationConnectedContext": { "kind": "interface", "tier": "public", "hash": "bf0c5241b885", "refs": ["IntegrationClient","JobInput"] },
     "kit-sdk/./integrations#IntegrationConsent": { "kind": "interface", "tier": "public", "hash": "d04f075081f8", "refs": [] },
     "kit-sdk/./integrations#IntegrationConsentContinue": { "kind": "interface", "tier": "public", "hash": "b4305814bead", "refs": [] },
     "kit-sdk/./integrations#IntegrationConsentInput": { "kind": "interface", "tier": "public", "hash": "6f23e93ec264", "refs": [] },

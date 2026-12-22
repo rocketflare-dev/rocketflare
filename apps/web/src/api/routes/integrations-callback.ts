@@ -12,6 +12,7 @@
  */
 
 import { reauthenticate } from '@rocketflare/kit-core/http/middleware/auth'
+import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
 import { unitsOf } from '@rocketflare/kit-core/http/middleware/units'
 import { makeDefer } from '@rocketflare/kit-core/http/route-helpers'
 import { createRouter } from '@rocketflare/kit-core/http/router'
@@ -35,6 +36,7 @@ integrationsCallbackRouter.get('/', async c => {
         cfg,
         auth,
         defer: makeDefer(c),
+        jobs: platformOf(c).jobs,
         units: unitsOf(c) as readonly IntegrationUnit[],
       }
     : null
