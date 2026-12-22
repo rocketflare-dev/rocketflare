@@ -27,10 +27,9 @@ its config into the unit's shared `config`. `pnpm cli integrations connect <id>`
   on `hosts`) or `revoke(ctx)` on the integration; a failure is noted on the connection, never blocks
 - A vendor conversation the kit cannot do (m365's consent proof) is `completeConsent`, which hands back what
   it proved; it never stores a token itself. When the redirect is only a claim, answer
-  `{ continue: { url, state } }`: the kit signs the next step's state (same organisation, person and
-  installation, 5 minutes, single use, one extra step), sends the browser to `url` on a declared host, and
-  calls the hook again with `continuation` and the same `nonce`. Prove the vendor's own signature, the
-  tenant, the `nonce` and the admin role before returning; throw to refuse, and nothing is bound
+  `{ continue: { url, state } }` (one extra signed step to a declared host, then the hook is called again with
+  `continuation` and the same `nonce`). Prove the vendor's signature, the tenant, the `nonce` and the admin
+  role before returning; throw to refuse, and nothing is bound
 - **Register `<APP_URL>/api/integrations/callback` with every vendor app** (the redirect URI, one per
   environment): every OAuth and consent flow returns there, an operator's app and an organisation's own alike
 - `onConnected(ctx, connection)` runs deferred after a connect or reconnect, as the connecting person; keep it
@@ -65,7 +64,8 @@ its config into the unit's shared `config`. `pnpm cli integrations connect <id>`
 The context decides, never an argument. Never pass a user id to pick a credential.
 
 - **A run with a requester** uses that person's own connection; the organisation's is the fallback only for
-  `both`. For `user` alone a missing connection answers `not_connected`, which chat shows as Connect
+  `both`. For `user` alone a missing connection answers `not_connected`, which chat shows as Connect. The same
+  holds for a declared MCP integration and an AI tool connection; `ctx.integrations.mcp` follows the context too
 - **No requester** (an event, a cron, a job) uses the organisation's connection only. Borrowing a person's
   token silently is a leak of their access
 - **`actAs` on `eventTrigger` or `eventBinding` needs that person's recorded consent** for the agent. The run
@@ -111,8 +111,8 @@ All three sit under the organisation's MCP policy (`off` refuses everything) and
 - **The overview is plain**: one card, one status, one button. "Connected", "Needs attention", "Reconnect
   needed", "Turned off"; "Connect", "Reconnect", "Test connection". Never OAuth, token, scope, webhook,
   endpoint, tenant or payload in the main view; ids, permissions and the vendor's error sit behind "Details"
-- **A remote MCP server is an "AI tool connection"** on screen, never "server", "MCP" or "slug" outside Details; its
-  words are `@rocketflare/kit-ui/display/mcp`, who sees it the `update`, `create` and `delete` cells of `Integration`
+- **A remote MCP server is an "AI tool connection"** on screen, never "server", "MCP" or "slug" outside Details;
+  its words are `@rocketflare/kit-ui/display/mcp`
 - **A declared `baseUrl` is a field on the integration's card**, labelled by the integration; until it is saved the
   card says "Enter the address first" and offers no Connect
 - **Every problem says what happened and what to do**, with the button that fixes it. An app rewords a
