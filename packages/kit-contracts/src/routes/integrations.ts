@@ -11,11 +11,19 @@
  * trusts, exposes or removes one, or sets the organisation's policy. A member lists only the
  * servers they may use (the policy on, the trust the policy admits, at least one tool exposed) and
  * never a server's tool picker. No response carries a credential.
+ *
+ * Inbound webhooks (`/api/integrations/webhooks/…`) are managed by whoever may manage the
+ * connection they are for: the deliveries, one delivery's thread, Replay, the endpoints and a
+ * secret's rotation. The vendor's own calls land on `/api/hooks/integrations/…`, a public mount
+ * with no contract here. No answer carries the vendor's payload or a stored secret.
  */
 import {
   addIntegrationMcpServerRequestSchema,
   integrationConnectionListQuerySchema,
   integrationConnectionSchema,
+  integrationInboxDetailSchema,
+  integrationInboxItemSchema,
+  integrationInboxListQuerySchema,
   integrationInstallationSchema,
   integrationMcpPolicySchema,
   integrationMcpServerListResponseSchema,
@@ -23,6 +31,10 @@ import {
   integrationMcpServerToolsResponseSchema,
   integrationOverviewResponseSchema,
   integrationTestResponseSchema,
+  integrationWebhookEndpointListQuerySchema,
+  integrationWebhookEndpointListResponseSchema,
+  rotateIntegrationWebhookSecretRequestSchema,
+  rotateIntegrationWebhookSecretResponseSchema,
   startIntegrationConnectionRequestSchema,
   startIntegrationConnectionResponseSchema,
   startIntegrationMcpConnectionRequestSchema,
@@ -293,4 +305,80 @@ export const startIntegrationMcpConnectionRoute = defineRoute({
     CREDENTIAL_REFUSED,
     MCP_SIGN_IN_UNAVAILABLE,
   ],
+})
+
+const NO_SUCH_DELIVERY = {
+  status: 404,
+  code: 'not_found',
+  when: 'no delivery the caller may manage has the id',
+}
+const NO_SUCH_ENDPOINT = {
+  status: 404,
+  code: 'not_found',
+  when: 'no webhook endpoint the caller may manage has the id',
+}
+const DELIVERY_IN_FLIGHT = {
+  status: 409,
+  code: 'delivery_in_flight',
+  when: 'the delivery is still being processed: wait for it to finish or fail',
+}
+
+/**
+ * `GET /api/integrations/webhooks/deliveries`: what one integration or one connection received,
+ * newest first, a page at a time. Never the vendor's payload.
+ */
+export const listIntegrationDeliveriesRoute = defineRoute({
+  id: 'integrations.webhooks.deliveries',
+  method: 'GET',
+  path: '/api/integrations/webhooks/deliveries',
+  query: integrationInboxListQuerySchema,
+  response: paginatedResponse(integrationInboxItemSchema),
+  errors: [FORBIDDEN, DARK],
+})
+
+/** `GET /api/integrations/webhooks/deliveries/:id`: one delivery, its events and the runs they started. */
+export const getIntegrationDeliveryRoute = defineRoute({
+  id: 'integrations.webhooks.delivery',
+  method: 'GET',
+  path: '/api/integrations/webhooks/deliveries/:id',
+  response: integrationInboxDetailSchema,
+  errors: [FORBIDDEN, DARK, NO_SUCH_DELIVERY],
+})
+
+/**
+ * `POST /api/integrations/webhooks/deliveries/:id/replay` → 202: run a processed or failed delivery
+ * again from what was stored. Its events carry the delivery id as their idempotency key, so an
+ * event already emitted is not emitted twice. Audited as `integration.webhook_replayed`.
+ */
+export const replayIntegrationDeliveryRoute = defineRoute({
+  id: 'integrations.webhooks.replay',
+  method: 'POST',
+  path: '/api/integrations/webhooks/deliveries/:id/replay',
+  response: integrationInboxItemSchema,
+  status: [202],
+  errors: [FORBIDDEN, DARK, NO_SUCH_DELIVERY, DELIVERY_IN_FLIGHT],
+})
+
+/** `GET /api/integrations/webhooks/endpoints`: one integration's or one connection's, with their URLs. */
+export const listIntegrationWebhookEndpointsRoute = defineRoute({
+  id: 'integrations.webhooks.endpoints',
+  method: 'GET',
+  path: '/api/integrations/webhooks/endpoints',
+  query: integrationWebhookEndpointListQuerySchema,
+  response: integrationWebhookEndpointListResponseSchema,
+  errors: [FORBIDDEN, DARK],
+})
+
+/**
+ * `POST /api/integrations/webhooks/endpoints/:id/rotate`: a new secret, shown in this answer once
+ * and never again; the one before verifies until the overlap ends. Audited as
+ * `integration.webhook_secret_rotated`.
+ */
+export const rotateIntegrationWebhookSecretRoute = defineRoute({
+  id: 'integrations.webhooks.rotate',
+  method: 'POST',
+  path: '/api/integrations/webhooks/endpoints/:id/rotate',
+  body: rotateIntegrationWebhookSecretRequestSchema,
+  response: rotateIntegrationWebhookSecretResponseSchema,
+  errors: [FORBIDDEN, DARK, NO_SUCH_ENDPOINT],
 })

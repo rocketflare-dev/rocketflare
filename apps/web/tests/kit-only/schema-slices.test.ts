@@ -101,6 +101,10 @@ const ADDED_SINCE = new Set([
   'integrationMcpToolExposures const',
   'integrationOrgSettings const',
   'integrationRefreshClaims const',
+  'integrationInbox const',
+  'integrationWebhookEndpoints const',
+  'IntegrationInboxRow type',
+  'IntegrationWebhookEndpointRow type',
   'EmailOutboxRow type',
   'emailOutboxStatusEnum const',
   'NewEmailOutboxRow type',
@@ -137,6 +141,8 @@ const TABLES_ADDED_SINCE = new Set([
   'integrationMcpToolExposures',
   'integrationOrgSettings',
   'integrationRefreshClaims',
+  'integrationInbox',
+  'integrationWebhookEndpoints',
   'tenantDepartures',
 ])
 

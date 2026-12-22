@@ -95,7 +95,8 @@ interface IsolationSetup
   - `readonly revoke?: (ctx: IntegrationRevokeContext) => Promise<void>` — A vendor-specific revocation, for a vendor with no RFC 7009 endpoint (or one that needs more).
   - `readonly onConnected?: ( ctx: IntegrationConnectedContext, connection: IntegrationConnection ) => Promise<void>` — Called once after a connection becomes active.
   - `readonly health?: (client: IntegrationClient) => Promise<IntegrationHealth>` — Runs when a connection is made, from Test, and at most hourly.
-  - `readonly events?: Readonly<Record<string, z.ZodType>>` — Zod contracts of the events the integration emits (`<id>.<name>`).
+  - `readonly events?: IntegrationEvents` — Zod contracts of the events the integration emits (`<id>.<name>`).
+  - `readonly webhooks?: IntegrationWebhooks` — Inbound webhooks.
   - `readonly tools?: ( ctx: AgentToolContext, client: IntegrationClient ) => readonly Tool[] | Promise<readonly Tool[]>` — Ordinary tools, built per request; their names get the integration id as a namespace.
 - `readonly a: { tenant: Tenant; user: Person }` — Two organisations, each with a person.
 - `readonly b: { tenant: Tenant; user: Person }`
@@ -127,7 +128,8 @@ interface McpCasesSetup
   - `readonly revoke?: (ctx: IntegrationRevokeContext) => Promise<void>` — A vendor-specific revocation, for a vendor with no RFC 7009 endpoint (or one that needs more).
   - `readonly onConnected?: ( ctx: IntegrationConnectedContext, connection: IntegrationConnection ) => Promise<void>` — Called once after a connection becomes active.
   - `readonly health?: (client: IntegrationClient) => Promise<IntegrationHealth>` — Runs when a connection is made, from Test, and at most hourly.
-  - `readonly events?: Readonly<Record<string, z.ZodType>>` — Zod contracts of the events the integration emits (`<id>.<name>`).
+  - `readonly events?: IntegrationEvents` — Zod contracts of the events the integration emits (`<id>.<name>`).
+  - `readonly webhooks?: IntegrationWebhooks` — Inbound webhooks.
   - `readonly tools?: ( ctx: AgentToolContext, client: IntegrationClient ) => readonly Tool[] | Promise<readonly Tool[]>` — Ordinary tools, built per request; their names get the integration id as a namespace.
 - `readonly tenant: Tenant`
 - `readonly user: Person`

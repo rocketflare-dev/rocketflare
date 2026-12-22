@@ -35,6 +35,10 @@ import { actorRecordFields } from '../activity'
  *   granted }`
  * - `integration.outbound_toggled` — an admin turned a declared outbound webhook on or off
  * - `integration.mcp_exposure_changed` — an admin changed a remote MCP server's trust or exposed tools
+ * - `integration.webhook_replayed` — an admin ran a received delivery again
+ *   (`integrationWebhookReplayedSchema`: ids and the status before, never the payload)
+ * - `integration.webhook_secret_rotated` — an admin rotated a webhook endpoint's secret
+ *   (`integrationWebhookSecretRotatedSchema`: the endpoint and the overlap's end, never a secret)
  *
  * An integration's tool call is a `tool.called`, its data enriched with `integration`,
  * `connectionId`, `connectionOwner` and `actingAs`: one record, never a second row.
@@ -58,6 +62,8 @@ export const AUDIT_EVENT_TYPES = [
   'integration.act_as_set',
   'integration.outbound_toggled',
   'integration.mcp_exposure_changed',
+  'integration.webhook_replayed',
+  'integration.webhook_secret_rotated',
 ] as const
 const auditEventTypeSchema = z.enum(AUDIT_EVENT_TYPES)
 export type AuditEventType = z.infer<typeof auditEventTypeSchema>

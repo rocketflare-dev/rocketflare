@@ -789,6 +789,7 @@ export const LAYOUT = Object.freeze({
       'schema.ts': 'new in 1.x: the package’s schema slice',
       'tables/mcp.ts':
         'new in 1.x: the organisation’s integration settings and the remote MCP servers’ tables',
+      'tables/webhooks.ts': 'new in 1.x: the inbound webhooks’ endpoints and inbox',
       'define.ts': 'new in 1.x: `defineIntegration`, what a provider declares',
       'registry.ts': 'new in 1.x: the units’ integrations, composed and validated',
       'installations.ts': 'new in 1.x: an organisation’s installations and the overview',

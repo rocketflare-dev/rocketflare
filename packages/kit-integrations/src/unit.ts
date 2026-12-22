@@ -96,12 +96,12 @@ export const integrationsHealthTask = iterateTenants(
   { feature: 'integrations' }
 )
 
-/** Nightly, per organisation: delete counters older than `INTEGRATIONS_RETENTION_DAYS`. */
+/** Nightly, per organisation: delete counters and deliveries older than `INTEGRATIONS_RETENTION_DAYS`. */
 const pruneIntegrationData = iterateTenants(
   'pruneIntegrationData',
   async ({ db, config, tenantId, logger }) => {
     const report = await pruneOperational(db, tenantId, config.INTEGRATIONS_RETENTION_DAYS)
-    if (report.counters + report.claims > 0) {
+    if (report.counters + report.claims + report.inbox > 0) {
       logger.info({ tenantId, ...report }, 'pruneIntegrationData: deleted old operational rows')
     }
   },
