@@ -528,6 +528,17 @@ describe('legacy and rotated secrets', () => {
       .where(eq(integrationCredentials.id, row?.id ?? ABSENT))
     const scope = { tenantId: orgs.a.tenant.id, connectionId: connection.id }
     expect((await readCredentials(db, cfg, scope)).values).toEqual({ apiKey: 'legacy-secret' })
+    // The first read through the vault sealed it again, bound to its row (`integrations-vault-binding`).
+    const [read] = await db
+      .select()
+      .from(integrationCredentials)
+      .where(eq(integrationCredentials.id, row?.id ?? ABSENT))
+    expect(read?.valueEnc).toMatch(/^v1\./)
+    // Back to a version-0 value, so the nightly job has one to re-seal.
+    await db
+      .update(integrationCredentials)
+      .set({ valueEnc: await encrypt('legacy-secret', KEY), kid: null })
+      .where(eq(integrationCredentials.id, row?.id ?? ABSENT))
 
     const report = await rotateSecrets(db, cfg, orgs.a.tenant.id)
     expect(report.resealed).toBeGreaterThanOrEqual(1)

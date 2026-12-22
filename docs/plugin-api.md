@@ -66,6 +66,7 @@ deprecated in a released ledger before it is removed) are the promise.
 | `@rocketflare/kit-cli/plugins/api` | `packages/kit-cli/src/plugins/api.ts` | The CLI half: the one `fetch` site, the exit codes, the output helpers. |
 | `@rocketflare/kit-cli/plugins/types` | `packages/kit-cli/src/plugins/types.ts` | `CliPlugin` and the `action()` wrapper it registers with. |
 | [`@rocketflare/kit-testkit/integration`](kit-testkit/integration.md) | `packages/kit-testkit/src/integration.ts` | The harness: a real database, the real Hono app, real bindings-shaped stubs, the provider tree. |
+| [`@rocketflare/kit-testkit/integrations`](kit-testkit/integrations.md) | `packages/kit-testkit/src/integrations.ts` | `@testkit/integrations`. |
 | [`@rocketflare/kit-testkit/unit`](kit-testkit/unit.md) | `packages/kit-testkit/src/unit.ts` | Builders for the context family, for tests that never touch data. |
 
 **The registered types** (`JobType`, `JobOf`, `AgentKey`, `AgentRun`, `FeatureName`,

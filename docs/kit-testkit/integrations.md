@@ -89,8 +89,9 @@ interface IsolationSetup
   - `readonly many?: boolean` — Several connections per owner (two workspaces), or one.
   - `readonly settings?: Settings` — Validates an installation's `settings` on write.
   - `readonly identify?: (client: IntegrationClient) => Promise<IntegrationIdentity>` — Names the account a connection was just made for (its label, the vendor's id for it), called with the new connection's client.
-  - `readonly completeConsent?: (input: { readonly params: Readonly<Record<string, string>> readonly exchange: (tenant: string) => Promise<{ readonly accessToken: string }> }) => Promise<IntegrationConsent>` — The vendor conversation after an `admin_consent` redirect, which the kit cannot know (m365's `admin_consent=True` plus an `id_token` that proves the tenant).
+  - `readonly completeConsent?: ( input: IntegrationConsentInput ) => Promise<IntegrationConsent | IntegrationConsentContinue>` — The vendor conversation after an `admin_consent` redirect, which the kit cannot know (m365's `admin_consent=True` plus an `id_token` that proves the tenant).
   - `readonly revoke?: (ctx: IntegrationRevokeContext) => Promise<void>` — A vendor-specific revocation, for a vendor with no RFC 7009 endpoint (or one that needs more).
+  - `readonly onConnected?: ( ctx: IntegrationConnectedContext, connection: IntegrationConnection ) => Promise<void>` — Called once after a connection becomes active.
   - `readonly health?: (client: IntegrationClient) => Promise<IntegrationHealth>` — Runs when a connection is made, from Test, and at most hourly.
   - `readonly events?: Readonly<Record<string, z.ZodType>>` — Zod contracts of the events the integration emits (`<id>.<name>`).
   - `readonly tools?: ( ctx: AgentToolContext, client: IntegrationClient ) => readonly Tool[] | Promise<readonly Tool[]>` — Ordinary tools, built per request; their names get the integration id as a namespace.
@@ -119,8 +120,9 @@ interface McpCasesSetup
   - `readonly many?: boolean` — Several connections per owner (two workspaces), or one.
   - `readonly settings?: Settings` — Validates an installation's `settings` on write.
   - `readonly identify?: (client: IntegrationClient) => Promise<IntegrationIdentity>` — Names the account a connection was just made for (its label, the vendor's id for it), called with the new connection's client.
-  - `readonly completeConsent?: (input: { readonly params: Readonly<Record<string, string>> readonly exchange: (tenant: string) => Promise<{ readonly accessToken: string }> }) => Promise<IntegrationConsent>` — The vendor conversation after an `admin_consent` redirect, which the kit cannot know (m365's `admin_consent=True` plus an `id_token` that proves the tenant).
+  - `readonly completeConsent?: ( input: IntegrationConsentInput ) => Promise<IntegrationConsent | IntegrationConsentContinue>` — The vendor conversation after an `admin_consent` redirect, which the kit cannot know (m365's `admin_consent=True` plus an `id_token` that proves the tenant).
   - `readonly revoke?: (ctx: IntegrationRevokeContext) => Promise<void>` — A vendor-specific revocation, for a vendor with no RFC 7009 endpoint (or one that needs more).
+  - `readonly onConnected?: ( ctx: IntegrationConnectedContext, connection: IntegrationConnection ) => Promise<void>` — Called once after a connection becomes active.
   - `readonly health?: (client: IntegrationClient) => Promise<IntegrationHealth>` — Runs when a connection is made, from Test, and at most hourly.
   - `readonly events?: Readonly<Record<string, z.ZodType>>` — Zod contracts of the events the integration emits (`<id>.<name>`).
   - `readonly tools?: ( ctx: AgentToolContext, client: IntegrationClient ) => readonly Tool[] | Promise<readonly Tool[]>` — Ordinary tools, built per request; their names get the integration id as a namespace.

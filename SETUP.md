@@ -648,6 +648,11 @@ that died holding it is outlasted; raise it only if a vendor's token endpoint is
 drop the previous one once the nightly `rotateIntegrationSecrets` run reports nothing failed or remaining. It re-seals
 only integrations' credentials: any other value sealed under the old key (a stored AI key) opens while the previous key
 is set, and is written under the new one the next time it is saved.
+**Register the callback with each vendor app.** Every integration's OAuth and consent flow returns to
+`<APP_URL>/api/integrations/callback` (for example `https://app.example.com/api/integrations/callback`, and
+`http://localhost:3000/api/integrations/callback` locally): add it as a redirect URI on the operator's app and
+tell an organisation that brings its own app to do the same.
+
 An integration's operator app (`<NAME>_CLIENT_ID`, `<NAME>_CLIENT_SECRET`) is two secrets named by its scaffold
 (`pnpm integration new <id> --auth oauth2`), which also writes them, commented, into `apps/web/.dev.vars.example`.
 

@@ -16,7 +16,7 @@ import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { actorOfAuth } from '@rocketflare/kit-core/permissions/internal/actor'
 import { and, eq } from 'drizzle-orm'
 import { appCredentials } from './client/app'
-import { createIntegrationClient } from './client/client'
+import { type ActingParty, createIntegrationClient } from './client/client'
 import type { ClientEnv } from './client/env'
 import { fillTenant, REVOKE_TIMEOUT_MS, requestRevocation } from './client/oauth'
 import type { ConnectionRow, IntegrationsScope } from './connections'
@@ -29,7 +29,10 @@ export const REVOKE_FAILED_CODE = 'revoke_failed'
 export const REVOKE_FAILED_MESSAGE =
   'Disconnected here, but the service could not be told to revoke access. Revoke it in the service’s own settings if you need to be sure.'
 
-type Revoker = Pick<IntegrationsScope, 'db' | 'cfg' | 'units' | 'auth'> & {
+type Revoker = Pick<IntegrationsScope, 'db' | 'cfg' | 'units'> & {
+  /** Whom the call runs as: a person's request (`auth`), or a given party (a member leaving). */
+  readonly auth?: IntegrationsScope['auth']
+  readonly acting?: ActingParty
   readonly client?: Partial<ClientEnv>
   readonly logger?: Pick<Logger, 'warn'>
 }
@@ -39,7 +42,7 @@ type Revoker = Pick<IntegrationsScope, 'db' | 'cfg' | 'units' | 'auth'> & {
  * revoke, else the plain-words note to keep on the connection.
  */
 export async function revokeAtVendor(scope: Revoker, row: ConnectionRow): Promise<string | null> {
-  const { db, cfg, units, auth } = scope
+  const { db, cfg, units } = scope
   const registered = registeredIntegration(units, row.integrationId)
   if (!registered) return null
   const { definition } = registered
@@ -84,10 +87,16 @@ export async function revokeAtVendor(scope: Revoker, row: ConnectionRow): Promis
     }
     if (definition.revoke) {
       step = 'revoke'
+      const party =
+        scope.acting ??
+        (scope.auth
+          ? { actor: actorOfAuth(scope.auth), userId: scope.auth.user.id, actingAs: 'person' }
+          : null)
+      if (!party) throw new Error('no acting party')
       const client = createIntegrationClient(env, {
         registered,
         row,
-        acting: { actor: actorOfAuth(auth), userId: auth.user.id, actingAs: 'person' },
+        acting: party,
       })
       const signal = AbortSignal.timeout(REVOKE_TIMEOUT_MS)
       let timer: ReturnType<typeof setTimeout> | undefined

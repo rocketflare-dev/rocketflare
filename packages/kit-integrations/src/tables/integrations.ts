@@ -219,7 +219,8 @@ export const integrationDailyCounters = pgTable(
 /**
  * What people were last told about one connection or installation, so a notice is not sent twice:
  * the worse state and when (the cooldown), and the expiry reminder last sent (14 or 3 days before).
- * `subject` is `connection:<id>` or `installation:<id>`; one row per subject. No foreign key to the
+ * `subject` is `connection:<id>` or `installation:<id>`; one row per subject. A `consent:<id>` row is a
+ * spent consent step (`connect.ts`): its unique subject is what makes a continuation single use. No foreign key to the
  * subject, so the nightly prune removes the rows no one has touched for the retention period.
  */
 export const integrationNotices = pgTable(

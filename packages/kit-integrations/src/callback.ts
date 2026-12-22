@@ -1,6 +1,7 @@
 /**
  * The OAuth callback, as a service: what the vendor's redirect lands on, answered as WHERE TO SEND
- * THE BROWSER. Every outcome is a redirect to the Settings page, a success with `?connected=<id>`
+ * THE BROWSER. Every outcome is a redirect to the Settings page (but a consent that needs a further
+ * sign-in sends the browser on to the vendor once more, under a new signed state), a success with `?connected=<id>`
  * and a failure with `?integration_error=<code>`; the code is one of a fixed list, never a message,
  * a stack, a vendor's text or a secret, so the page can say what to do and nothing leaks.
  *
@@ -11,7 +12,7 @@
 import { isSameOriginPath } from '@rocketflare/kit-contracts/plugins/api'
 import { ApiError } from '@rocketflare/kit-core/http/errors'
 import { loggerFor } from '@rocketflare/kit-core/observability/logger'
-import { type ConnectScope, completeConnectAs, peekConnectState } from './connect'
+import { type ConnectScope, peekConnectState, stepConnectAs } from './connect'
 import { INTEGRATIONS_FEATURE } from './connections'
 
 /** Where the callback sends the browser, and where the vendor is told to. */
@@ -83,8 +84,10 @@ export async function finishCallback(
     if (key !== 'state') params[key] = value.slice(0, MAX_PARAM_LENGTH)
   }
   try {
-    const connection = await completeConnectAs(scope, { state, params })
-    return settingsRedirect({ connected: connection.integrationId }, returnTo)
+    const step = await stepConnectAs(scope, { state, params })
+    // A consent that needs a further sign-in: on to the vendor, with a new signed state.
+    if ('continueAt' in step) return step.continueAt
+    return settingsRedirect({ connected: step.connected.integrationId }, returnTo)
   } catch (error) {
     const code =
       error instanceof ApiError && error.code && KNOWN.has(error.code)

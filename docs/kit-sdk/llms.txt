@@ -242,20 +242,23 @@ ContextIntegrations integrations:66-78 interface — What a context with a tenan
 defineIntegration integrations:79-88 function — Declare an integration.
 IntegrationAuth integrations:89-96 type
 IntegrationClient integrations:97-112 interface — What an integration's code is handed to call the vendor, implemented by the client (`client.ts`).
-IntegrationConsent integrations:113-126 interface — What a provider's `completeConsent` hands back once it has proved the admin's consent.
-IntegrationDefinition integrations:127-153 interface — The integration, as a unit declares it.
-IntegrationDefinitionError integrations:154-165 class — A declaration refused.
-IntegrationError integrations:166-175 class
-IntegrationErrorCode integrations:176-185 type — What the client throws.
-IntegrationHealth integrations:186-195 type — What a provider's `health` answers.
-IntegrationIdentity integrations:196-208 interface — What a vendor tells the kit about the account a connection was made for.
-IntegrationSdkHooks integrations:209-221 interface — What `client.sdk(factory)` hands a vendor SDK's constructor.
-IntegrationTarget integrations:222-232 interface
-noAuth integrations:233-242 const — A connection with no credential (a public API, a webhook-only integration).
-NoAuth integrations:243-252 interface
-NotConnectedError integrations:253-264 class — No connection may act for this call (see `acting.ts`).
-oauth2Auth integrations:265-274 function — `oauth2Auth({ authorizeUrl, tokenUrl, scopes, pkce: true, flows })`.
-OAuth2Auth integrations:275-294 interface — An OAuth 2 credential.
+IntegrationConnectedContext integrations:113-126 interface — What a provider's `onConnected` is handed.
+IntegrationConsent integrations:127-140 interface — What a provider's `completeConsent` hands back once it has proved the admin's consent.
+IntegrationConsentContinue integrations:141-152 interface — The hook asks for one more step.
+IntegrationConsentInput integrations:153-170 interface — What a provider's `completeConsent` is handed, on every step.
+IntegrationDefinition integrations:171-198 interface — The integration, as a unit declares it.
+IntegrationDefinitionError integrations:199-210 class — A declaration refused.
+IntegrationError integrations:211-220 class
+IntegrationErrorCode integrations:221-230 type — What the client throws.
+IntegrationHealth integrations:231-240 type — What a provider's `health` answers.
+IntegrationIdentity integrations:241-253 interface — What a vendor tells the kit about the account a connection was made for.
+IntegrationSdkHooks integrations:254-266 interface — What `client.sdk(factory)` hands a vendor SDK's constructor.
+IntegrationTarget integrations:267-277 interface
+noAuth integrations:278-287 const — A connection with no credential (a public API, a webhook-only integration).
+NoAuth integrations:288-297 interface
+NotConnectedError integrations:298-309 class — No connection may act for this call (see `acting.ts`).
+oauth2Auth integrations:310-319 function — `oauth2Auth({ authorizeUrl, tokenUrl, scopes, pkce: true, flows })`.
+OAuth2Auth integrations:320-339 interface — An OAuth 2 credential.
 backgroundMethods jobs:13-22 function — Shared by `JobCtx`, `CronCtx`, `EmailCtx` and the public-mount context (`./public`).
 BackgroundMethods jobs:23-42 interface — What every background context can do, tenant supplied per call.
 cronCtx jobs:43-52 function — Adapt the core `TaskContext`.
@@ -376,14 +379,16 @@ files schema-symbols:35-42 const
 groupMembers schema-symbols:43-50 const
 groups schema-symbols:51-58 const
 groupTypes schema-symbols:59-66 const
-membershipIsolation schema-symbols:67-76 function — `users` has no `tenant_id` — a user is global and belongs to MANY tenants through `tenant_users` — so it is scoped by MEMBERSHIP of the active tenant instead.
-RESOURCE_VISIBILITY_VALUES schema-symbols:77-86 const — The values of a resource's `visibility` column.
-tenantIsolation schema-symbols:87-96 function — ONE policy predicate, shared by every table.
-tenantRef schema-symbols:97-106 function — `tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE`.
-tenants schema-symbols:107-114 const
-tenantUsers schema-symbols:115-122 const
-timestamps schema-symbols:123-132 function — `created_at` / `updated_at` as `timestamptz`, both defaulting to now().
-users schema-symbols:133-139 const
+integrationConnections schema-symbols:67-74 const
+integrationInstallations schema-symbols:75-82 const
+membershipIsolation schema-symbols:83-92 function — `users` has no `tenant_id` — a user is global and belongs to MANY tenants through `tenant_users` — so it is scoped by MEMBERSHIP of the active tenant instead.
+RESOURCE_VISIBILITY_VALUES schema-symbols:93-102 const — The values of a resource's `visibility` column.
+tenantIsolation schema-symbols:103-112 function — ONE policy predicate, shared by every table.
+tenantRef schema-symbols:113-122 function — `tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE`.
+tenants schema-symbols:123-130 const
+tenantUsers schema-symbols:131-138 const
+timestamps schema-symbols:139-148 function — `created_at` / `updated_at` as `timestamptz`, both defaulting to now().
+users schema-symbols:149-155 const
 currentKeyId secrets:11-20 function — The id of the key new values are sealed under (`OAUTH_ENCRYPTION_KEY`).
 isSealedWithCurrentKey secrets:21-30 function — Whether `sealed` is already what `sealSecret` would write now.
 openSecret secrets:31-40 function — Decrypt what `sealSecret` produced, with the current key or the previous one.

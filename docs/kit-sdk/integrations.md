@@ -10,7 +10,7 @@ Integrations (`kit:integrations`).
 
 **Classes:** [`IntegrationDefinitionError`](#integrationdefinitionerror) · [`IntegrationError`](#integrationerror) · [`NotConnectedError`](#notconnectederror)
 
-**Interfaces:** [`ApiKeyAuth`](#apikeyauth-1) · [`BackgroundIntegrations`](#backgroundintegrations) · [`ContextIntegrations`](#contextintegrations) · [`IntegrationClient`](#integrationclient) · [`IntegrationConsent`](#integrationconsent) · [`IntegrationDefinition`](#integrationdefinition) · [`IntegrationIdentity`](#integrationidentity) · [`IntegrationSdkHooks`](#integrationsdkhooks) · [`IntegrationTarget`](#integrationtarget) · [`NoAuth`](#noauth-1) · [`OAuth2Auth`](#oauth2auth-1)
+**Interfaces:** [`ApiKeyAuth`](#apikeyauth-1) · [`BackgroundIntegrations`](#backgroundintegrations) · [`ContextIntegrations`](#contextintegrations) · [`IntegrationClient`](#integrationclient) · [`IntegrationConnectedContext`](#integrationconnectedcontext) · [`IntegrationConsent`](#integrationconsent) · [`IntegrationConsentContinue`](#integrationconsentcontinue) · [`IntegrationConsentInput`](#integrationconsentinput) · [`IntegrationDefinition`](#integrationdefinition) · [`IntegrationIdentity`](#integrationidentity) · [`IntegrationSdkHooks`](#integrationsdkhooks) · [`IntegrationTarget`](#integrationtarget) · [`NoAuth`](#noauth-1) · [`OAuth2Auth`](#oauth2auth-1)
 
 **Types:** [`ApiKeyPlacement`](#apikeyplacement) · [`IntegrationAuth`](#integrationauth) · [`IntegrationErrorCode`](#integrationerrorcode) · [`IntegrationHealth`](#integrationhealth)
 
@@ -110,6 +110,20 @@ interface IntegrationClient
 - `readonly connection: { readonly id: string readonly ownerType: 'org' | 'user' readonly ownerUserId: string | null }` — The connection this client acts for.
 - `readonly actingAs: string` — Whom the call runs as.
 
+## IntegrationConnectedContext
+
+interface. Declared in `packages/kit-integrations/src/define.ts`.
+
+What a provider's `onConnected` is handed.
+
+```ts
+interface IntegrationConnectedContext
+```
+
+- `readonly tenantId: string` — The organisation the connection belongs to.
+- `readonly client: IntegrationClient` — The connection's own client, pinned to `hosts`, acting as the person who connected it.
+- `readonly logger: { warn(fields: Record<string, unknown>, message: string): void }` — Where a failure of the hook is noted (never a secret).
+
 ## IntegrationConsent
 
 interface. Declared in `packages/kit-integrations/src/define.ts`.
@@ -123,6 +137,36 @@ interface IntegrationConsent
 - `readonly externalTenantId: string` — The vendor's id for the organisation's account (an Entra tenant id).
 - `readonly label?: string`
 - `readonly externalAccountId?: string`
+
+## IntegrationConsentContinue
+
+interface. Declared in `packages/kit-integrations/src/define.ts`.
+
+The hook asks for one more step.
+
+```ts
+interface IntegrationConsentContinue
+```
+
+- `readonly continue: { readonly url: string readonly state?: Readonly<Record<string, string>> }`
+
+## IntegrationConsentInput
+
+interface. Declared in `packages/kit-integrations/src/define.ts`.
+
+What a provider's `completeConsent` is handed, on every step.
+
+```ts
+interface IntegrationConsentInput
+```
+
+- `readonly params: Readonly<Record<string, string>>` — What the vendor put on the callback URL this step (never `state`).
+- `readonly exchange: (tenant: string) => Promise<{ readonly accessToken: string }>` — A `client_credentials` token for the app in `tenant`, to prove the consent took.
+- `readonly redirectUri: string` — The app's own callback.
+- `readonly app: { readonly clientId: string; readonly clientSecret?: string }` — The OAuth app this installation uses.
+- `readonly fetch: typeof fetch` — `fetch` pinned to the integration's `hosts`, with no credential attached.
+- `readonly nonce: string` — A fresh random value for this consent, the same on every step.
+- `readonly continuation?: Readonly<Record<string, string>>` — The `state` the previous step returned; absent on the first call.
 
 ## IntegrationDefinition
 
@@ -145,8 +189,9 @@ interface IntegrationDefinition<Settings extends z.ZodType = z.ZodType>
 - `readonly many?: boolean` — Several connections per owner (two workspaces), or one.
 - `readonly settings?: Settings` — Validates an installation's `settings` on write.
 - `readonly identify?: (client: IntegrationClient) => Promise<IntegrationIdentity>` — Names the account a connection was just made for (its label, the vendor's id for it), called with the new connection's client.
-- `readonly completeConsent?: (input: { readonly params: Readonly<Record<string, string>> readonly exchange: (tenant: string) => Promise<{ readonly accessToken: string }> }) => Promise<IntegrationConsent>` — The vendor conversation after an `admin_consent` redirect, which the kit cannot know (m365's `admin_consent=True` plus an `id_token` that proves the tenant).
+- `readonly completeConsent?: ( input: IntegrationConsentInput ) => Promise<IntegrationConsent | IntegrationConsentContinue>` — The vendor conversation after an `admin_consent` redirect, which the kit cannot know (m365's `admin_consent=True` plus an `id_token` that proves the tenant).
 - `readonly revoke?: (ctx: IntegrationRevokeContext) => Promise<void>` — A vendor-specific revocation, for a vendor with no RFC 7009 endpoint (or one that needs more).
+- `readonly onConnected?: ( ctx: IntegrationConnectedContext, connection: IntegrationConnection ) => Promise<void>` — Called once after a connection becomes active.
 - `readonly health?: (client: IntegrationClient) => Promise<IntegrationHealth>` — Runs when a connection is made, from Test, and at most hourly.
 - `readonly events?: Readonly<Record<string, z.ZodType>>` — Zod contracts of the events the integration emits (`<id>.<name>`).
 - `readonly tools?: ( ctx: AgentToolContext, client: IntegrationClient ) => readonly Tool[] | Promise<readonly Tool[]>` — Ordinary tools, built per request; their names get the integration id as a namespace.

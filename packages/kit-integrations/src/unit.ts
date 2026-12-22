@@ -20,7 +20,7 @@ import { eq } from 'drizzle-orm'
 import { integrationTools } from './client/tools'
 import { type HealthProbe, probeIdleConnections, settleFromCounters } from './health'
 import { homeIntegrations } from './home'
-import { endConnectionsOf } from './lifecycle'
+import { endConnectionsOf, revokeConnectionsOf } from './lifecycle'
 import { sendExpiryNotices, stateChangeNotifier } from './notices'
 import { probeConnection } from './probe'
 import type { IntegrationUnit } from './registry'
@@ -120,6 +120,9 @@ export const kitIntegrationsUnit = {
   tools: ctx => integrationTools(ctx),
   homeSections: { integrations: homeIntegrations },
   hooks: {
+    async beforeMembershipEnded(tx, event, ctx) {
+      await revokeConnectionsOf(tx as never, ctx, event)
+    },
     async onMembershipEnded(tx, event) {
       await endConnectionsOf(tx, event)
     },

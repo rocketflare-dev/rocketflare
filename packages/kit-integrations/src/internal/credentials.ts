@@ -113,10 +113,36 @@ export async function readCredentials(
   const values: Record<string, string> = {}
   const expiresAt: Record<string, Date | null> = {}
   for (const row of rows) {
-    values[row.name] = await openSecret(config, row.valueEnc, { aad: credentialAad(row.id) })
+    const aad = credentialAad(row.id)
+    values[row.name] = await openSecret(config, row.valueEnc, { aad })
     expiresAt[row.name] = row.expiresAt
+    // A value sealed before the keyring (version 0) has no binding to its row: it opens, and is
+    // sealed again bound to this row now. A v1 value never takes this path, so its binding is
+    // never weakened: a v1 value copied from another row fails `openSecret` above.
+    if (sealedKeyId(row.valueEnc) === null)
+      await bindLegacy(db, config, row, values[row.name] as string)
   }
   return { values, expiresAt }
+}
+
+/** Seal a legacy value again, bound to its row; written only if the row still holds what was read. */
+async function bindLegacy(
+  db: IntegrationsDatabase,
+  config: SecretsKeys,
+  row: { id: string; tenantId: string; valueEnc: string },
+  plaintext: string
+): Promise<void> {
+  const valueEnc = await sealSecret(config, plaintext, { aad: credentialAad(row.id) })
+  await db
+    .update(integrationCredentials)
+    .set({ valueEnc, kid: sealedKeyId(valueEnc) })
+    .where(
+      and(
+        eq(integrationCredentials.id, row.id),
+        eq(integrationCredentials.tenantId, row.tenantId),
+        eq(integrationCredentials.valueEnc, row.valueEnc)
+      )
+    )
 }
 
 /** Which names a connection holds, never a value. */

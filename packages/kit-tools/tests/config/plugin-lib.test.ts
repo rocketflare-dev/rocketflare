@@ -21,6 +21,7 @@ import {
   normaliseBarrel,
   parsePluginRequirement,
   pluginIdProblem,
+  pluginImportCrossing,
   pluginMigrationTag,
   pruneWorkerFirst,
   rangeWithin,
@@ -833,5 +834,19 @@ describe('the egress value check’s outcome', () => {
       report,
       reason: null,
     })
+  })
+})
+
+describe('a plugin that keys its tables to a connection', () => {
+  it('reaches the host only through declared entries: the schema symbols and the integrations test kit', () => {
+    const file = 'packages/plugin-foo/src/schema/index.ts'
+    const test = 'packages/plugin-foo/tests/api/sync.test.ts'
+    expect(pluginImportCrossing(file, '@rocketflare/kit-sdk/schema-symbols', 1)).toBeNull()
+    expect(pluginImportCrossing(test, '@rocketflare/kit-testkit/integrations', 1)).toBeNull()
+    expect(pluginImportCrossing(test, '@testkit/integrations', 1)).toBeNull()
+    // The tables themselves stay the kit's: a plugin never imports the package's own schema file.
+    expect(
+      pluginImportCrossing(file, '@rocketflare/kit-integrations/schema', 1)?.message
+    ).toContain("replace with: reach the host through '@rocketflare/kit-sdk'")
   })
 })

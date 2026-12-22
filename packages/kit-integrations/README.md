@@ -37,7 +37,7 @@ to another host, refreshes once on a 401 (`client/tokens.ts`, single-flight by c
 within a cap, and is a span saying whom it ran as. **Who acts** is `client/acting.ts` (the requester's own
 connection, else the organisation's where the integration allows it, never a person's with no requester,
 `actAs` only with their recorded consent). **Connecting** is `connect.ts` (API key, authorization code with
-PKCE, client credentials, admin consent through the provider's `completeConsent`); `management.ts` starts it
+PKCE, client credentials, admin consent through the provider's `completeConsent`, which may ask for one further signed step: `stepConnectAs`, single use, nothing bound until the proof); `management.ts` starts it
 from the screen (the vendor's URL for a sign-in, a direct connect for client credentials) and the vendor's
 redirect returns to `callback.ts`, which answers only a redirect to Settings with a code from a fixed list.
 **A context's client** (`client/context.ts`) is `ctx.integrations.client({ integration })` on the SDK's tool,

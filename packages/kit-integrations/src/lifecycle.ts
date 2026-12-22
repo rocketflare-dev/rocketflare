@@ -8,14 +8,64 @@
  * - **Organisation connections they made are flagged `needs_reconnect`, not deleted**: the
  *   organisation's integration keeps its data and an admin reconnects it with a service account.
  *
- * No credential is revoked at the vendor here: a removed membership has already cascaded the
- * person's connections away (credentials with them) before this runs, and a hook in the removal's
- * transaction has neither the keys nor should it call a vendor. Disconnect and remove revoke (`./revoke.ts`).
+ * **A removed membership revokes first.** Deleting the membership cascades the person's
+ * connections away in the database, credentials with them, before `onMembershipEnded` runs, so the
+ * unit's `beforeMembershipEnded` (`revokeConnectionsOf`) asks each vendor to revoke while the
+ * credentials still exist. Best effort and under the revocation timeout (`./revoke.ts`): a vendor
+ * that does not answer never keeps the person in. A block deletes nothing, so `onMembershipEnded`
+ * deletes (without a revocation call: a blocked person may be reinstated and the credentials are
+ * the organisation's to clean up with Disconnect).
  */
-import type { MembershipEnded } from '@rocketflare/kit-core/units/units'
+import type {
+  BeforeMembershipEndedContext,
+  MembershipEnded,
+} from '@rocketflare/kit-core/units/units'
 import { and, eq, ne } from 'drizzle-orm'
+import type { IntegrationsConfig } from './config'
 import type { IntegrationsDatabase } from './internal/database'
+import type { IntegrationUnit } from './registry'
+import { revokeAtVendor } from './revoke'
 import { integrationConnections } from './schema'
+
+/**
+ * Revoke at the vendor every connection of the person whose membership is about to end, one after
+ * another. Returns how many it asked and how many the vendor did not take. Never throws.
+ */
+export async function revokeConnectionsOf(
+  tx: IntegrationsDatabase,
+  ctx: BeforeMembershipEndedContext,
+  event: MembershipEnded,
+  client?: Parameters<typeof revokeAtVendor>[0]['client']
+): Promise<{ revoked: number; failed: number }> {
+  if (!event.tenantId) return { revoked: 0, failed: 0 }
+  const rows = await tx
+    .select()
+    .from(integrationConnections)
+    .where(
+      and(
+        eq(integrationConnections.tenantId, event.tenantId),
+        eq(integrationConnections.ownerType, 'user'),
+        eq(integrationConnections.ownerUserId, event.userId),
+        ne(integrationConnections.state, 'disconnected')
+      )
+    )
+  let failed = 0
+  for (const row of rows) {
+    const note = await revokeAtVendor(
+      {
+        db: tx,
+        cfg: ctx.config as unknown as IntegrationsConfig,
+        units: ctx.units as readonly IntegrationUnit[],
+        acting: { actor: ctx.actor, userId: event.userId, actingAs: 'member_leaving' },
+        logger: ctx.logger,
+        ...(client && { client }),
+      },
+      row
+    )
+    if (note) failed++
+  }
+  return { revoked: rows.length - failed, failed }
+}
 
 export async function endConnectionsOf(
   tx: IntegrationsDatabase,

@@ -49,6 +49,7 @@ import {
   type TokenGrant,
 } from './client/oauth'
 import { oauthOf } from './client/tokens'
+import { hostAllowed } from './client/url-guard'
 import {
   assertMayConnect,
   type ConnectionRow,
@@ -61,10 +62,12 @@ import {
 } from './connections'
 import { deleteCredentials, putCredential } from './internal/credentials'
 import type { RegisteredIntegration } from './registry'
-import { integrationConnections, integrationInstallations } from './schema'
+import { integrationConnections, integrationInstallations, integrationNotices } from './schema'
 
 export const CONNECT_STATE_PURPOSE = 'integrations:connect'
 export const CONNECT_STATE_TTL_SECONDS = 600
+/** A consent's further step is signed for less: the person is already at the vendor. */
+export const CONSENT_STEP_TTL_SECONDS = 300
 
 const connectStateSchema = z.object({
   v: z.literal(1),
@@ -81,6 +84,14 @@ const connectStateSchema = z.object({
   returnTo: z.string().max(500).optional(),
   /** The PKCE verifier, sealed. Absent for admin consent. */
   vs: z.string().optional(),
+  /** A consent's second step: its single-use id, the nonce and what the hook asked to have back. */
+  cont: z
+    .object({
+      id: z.string().uuid(),
+      nonce: z.string(),
+      data: z.record(z.string(), z.string()),
+    })
+    .optional(),
 })
 
 /** What the scope's `fetch` and clock are: the same seams the client uses. */
@@ -108,6 +119,36 @@ export async function peekConnectState(
     integrationId: parsed.data.integrationId,
     ...(parsed.data.returnTo ? { returnTo: parsed.data.returnTo } : {}),
   }
+}
+
+/** `fetch` that refuses any host the integration did not declare, and any redirect. */
+function pinnedFetch(fetchImpl: typeof fetch, hosts: readonly string[]): typeof fetch {
+  return (input, init) => {
+    const raw = typeof input === 'string' || input instanceof URL ? input : input.url
+    let url: URL | null = null
+    try {
+      url = new URL(raw)
+    } catch {
+      // refused below
+    }
+    if (!url || !hostAllowed(url, hosts)) {
+      throw new IntegrationError('host_not_allowed', "The URL is not on this integration's hosts")
+    }
+    return fetchImpl(input, { ...init, redirect: 'error' })
+  }
+}
+
+/**
+ * Spend a one-time marker for this organisation: true for the first caller, false for any other.
+ * The marker is a row of `integration_notices` (unique per subject), pruned by the retention job.
+ */
+async function consumeOnce(scope: ConnectScope, subject: string): Promise<boolean> {
+  const inserted = await scope.db
+    .insert(integrationNotices)
+    .values({ tenantId: tenantOf(scope.auth), subject })
+    .onConflictDoNothing()
+    .returning({ id: integrationNotices.id })
+  return inserted.length > 0
 }
 
 /** Existing connection to reconnect, loaded under the caller's ability to change it. */
@@ -316,17 +357,60 @@ async function finishConnect(
       // The provider could not name the account: the default label stands.
     }
   }
-  return toConnection(row)
+  const connection = toConnection(row)
+  if (definition.onConnected) {
+    const hook = definition.onConnected
+    const client = createIntegrationClient(envOf(scope), {
+      registered,
+      row,
+      acting: { actor: actorOfAuth(auth), userId: auth.user.id, actingAs: 'person' },
+    })
+    const logger = scope.logger ?? { warn: () => undefined }
+    scope.defer(async () => {
+      try {
+        await hook({ tenantId, client, logger }, connection)
+      } catch (error) {
+        // Never the error itself: a vendor's message may carry a URL or a token.
+        logger.warn(
+          {
+            tenantId,
+            connectionId: row.id,
+            integrationId: definition.id,
+            name: (error as Error)?.name,
+          },
+          'integrations: onConnected failed; the connection stands'
+        )
+      }
+    })
+  }
+  return connection
 }
 
+/** What a callback step came to: a connection, or one more place to send the browser. */
+export type ConnectStep =
+  | { readonly connected: IntegrationConnection }
+  | { readonly continueAt: string }
+
 /**
- * The vendor called back. `params` is what it put on the URL (`code`, or the consent's own);
- * `state` is the one `startConnectAs` signed. Same person, same organisation, ability asked again.
+ * The vendor called back, for a connect that finishes in one step. `params` is what it put on the
+ * URL (`code`, or the consent's own); `state` is the one `startConnectAs` signed. Same person, same
+ * organisation, ability asked again. A consent that asks for a further step is refused here: the
+ * callback route uses `stepConnectAs`.
  */
 export async function completeConnectAs(
   scope: ConnectScope,
   input: { state: string; params: Readonly<Record<string, string>> }
 ): Promise<IntegrationConnection> {
+  const step = await stepConnectAs(scope, input)
+  if ('connected' in step) return step.connected
+  throw new BadRequestError('This connection needs a further sign-in', 'consent_refused')
+}
+
+/** `completeConnectAs`, for a callback that may answer "go on to the vendor again". */
+export async function stepConnectAs(
+  scope: ConnectScope,
+  input: { state: string; params: Readonly<Record<string, string>> }
+): Promise<ConnectStep> {
   const { auth, db, cfg } = scope
   const verified = connectStateSchema.safeParse(
     await verifyState(cfg, CONNECT_STATE_PURPOSE, input.state)
@@ -389,23 +473,26 @@ export async function completeConnectAs(
     } catch (error) {
       refused(error, title)
     }
-    return finishConnect(scope, registered, {
-      owner: state.owner,
-      label,
-      scopes: grant.scopes,
-      reconnect,
-      store: ids => storeGrant(scope, ids, grant, 'auth_code'),
-    })
+    return {
+      connected: await finishConnect(scope, registered, {
+        owner: state.owner,
+        label,
+        scopes: grant.scopes,
+        reconnect,
+        store: ids => storeGrant(scope, ids, grant, 'auth_code'),
+      }),
+    }
   }
 
-  // admin_consent: the provider proves the consent, the kit binds the tenant it names.
+  // admin_consent: the provider proves the consent (in one step or two), the kit binds the tenant it names.
   const hook = registered.definition.completeConsent
   if (!hook) throw new BadRequestError(`${title} cannot be connected this way`, 'flow_not_allowed')
+  const hosts = registered.definition.hosts
   const exchange = async (tenant: string) => {
     const granted = await requestToken(
       fetchImpl,
       fillTenant(oauth.tokenUrl, tenant),
-      registered.definition.hosts,
+      hosts,
       withSecret({
         grant_type: 'client_credentials',
         client_id: app.clientId,
@@ -415,15 +502,60 @@ export async function completeConnectAs(
     )
     return { accessToken: granted.accessToken }
   }
+  if (state.cont && !(await consumeOnce(scope, `consent:${state.cont.id}`))) {
+    // The same continuation twice: the second use proves nothing and binds nothing.
+    throw new BadRequestError(
+      'This sign-in link is invalid or has expired. Start again.',
+      'invalid_state'
+    )
+  }
+  const nonce = state.cont?.nonce ?? crypto.randomUUID()
   let consent: Awaited<ReturnType<NonNullable<typeof hook>>>
   try {
-    consent = await hook({ params: input.params, exchange })
+    consent = await hook({
+      params: input.params,
+      exchange,
+      redirectUri: state.redirectUri,
+      app: {
+        clientId: app.clientId,
+        ...(app.clientSecret ? { clientSecret: app.clientSecret } : {}),
+      },
+      fetch: pinnedFetch(fetchImpl, hosts),
+      nonce,
+      ...(state.cont ? { continuation: state.cont.data } : {}),
+    })
   } catch (error) {
     if (error instanceof IntegrationError || error instanceof OAuthGrantError) refused(error, title)
     throw new BadRequestError(
       `${title} could not confirm the consent. Try again.`,
       'consent_refused'
     )
+  }
+  if ('continue' in consent) {
+    // One further step at most, and only to a host the integration declared.
+    const target = consent.continue.url
+    let next: URL | null = null
+    try {
+      next = new URL(target)
+    } catch {
+      // refused below
+    }
+    if (state.cont || !next || !hostAllowed(next, hosts)) {
+      throw new BadRequestError(
+        `${title} could not confirm the consent. Try again.`,
+        'consent_refused'
+      )
+    }
+    next.searchParams.set(
+      'state',
+      await signState(
+        cfg,
+        CONNECT_STATE_PURPOSE,
+        { ...state, cont: { id: crypto.randomUUID(), nonce, data: { ...consent.continue.state } } },
+        { ttlSeconds: CONSENT_STEP_TTL_SECONDS }
+      )
+    )
+    return { continueAt: next.toString() }
   }
   let grant: TokenGrant
   try {
@@ -460,13 +592,15 @@ export async function completeConnectAs(
     }
     throw error
   }
-  return finishConnect(scope, registered, {
-    owner: 'org',
-    label: consent.label ?? label,
-    scopes: grant.scopes,
-    reconnect,
-    store: ids => storeGrant(scope, ids, grant, 'client_credentials'),
-  })
+  return {
+    connected: await finishConnect(scope, registered, {
+      owner: 'org',
+      label: consent.label ?? label,
+      scopes: grant.scopes,
+      reconnect,
+      store: ids => storeGrant(scope, ids, grant, 'client_credentials'),
+    }),
+  }
 }
 
 /** An integration with the `client_credentials` flow, connected by the app's own identity. */

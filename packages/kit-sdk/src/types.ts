@@ -41,7 +41,11 @@ import type { CoreUnit } from '@rocketflare/kit-core/units/units'
  * `src/registry.test-d.ts` registers them (`pnpm plugin convert` writes it); an app never does, it
  * registers its own composition.
  */
-export type KitSchema = AgentsSchema
+export type KitSchema = AgentsSchema &
+  Pick<
+    typeof import('@rocketflare/kit-integrations/schema'),
+    'integrationInstallations' | 'integrationConnections'
+  >
 
 /** The kit's config, for a package compiled on its own (`KitSchema`). */
 export type KitConfig = AgentsConfig
