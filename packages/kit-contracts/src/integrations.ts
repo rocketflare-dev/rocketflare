@@ -293,6 +293,8 @@ export const integrationTestResponseSchema = z.object({
   state: integrationConnectionStateSchema,
   checkedAt: z.coerce.date(),
   problem: integrationProblemSchema.nullable(),
+  /** How long the vendor took to answer, in milliseconds. Absent when no call was made. */
+  durationMs: z.number().int().nonnegative().optional(),
 })
 export type IntegrationTestResponse = z.infer<typeof integrationTestResponseSchema>
 

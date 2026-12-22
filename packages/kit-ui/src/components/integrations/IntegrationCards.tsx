@@ -5,6 +5,9 @@
  * do comes from `can()` over the role matrix, never a role name, and the words from
  * `display/integrations.ts`, so an app rewords or regates them without touching this file.
  *
+ * A test answers inline, in a polite live region: a calm "Working" line, or the problem sentence with
+ * the button that fixes it. One connection shows its actions once, on the card; several get a row each.
+ *
  * Technical detail (ids, granted permissions, the vendor's own message) sits behind "Details". The
  * sign-in redirect lands back here with `?connected=<id>` or `?integration_error=<code>`: both are
  * shown above the cards, in the page, and cleared from the address.
@@ -12,16 +15,17 @@
 import { CheckCircleIcon, ExclamationTriangleIcon, LinkIcon } from '@heroicons/react/24/outline'
 import type {
   IntegrationConnection,
+  IntegrationConnectionState,
   IntegrationOverviewItem,
 } from '@rocketflare/kit-contracts/integrations'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { timeAgo } from '../../display/format'
 import {
   ACTION_LABELS,
   type CardStatus,
   callbackErrorWords,
   cardStatus,
+  checkedSentence,
   connectionToAct,
   type ErrorWords,
   mainAction,
@@ -29,7 +33,9 @@ import {
   problemSentence,
   statusLabel,
   statusTone,
+  TESTING_LABEL,
   TURN_OFF_LABEL,
+  testSuccessSentence,
 } from '../../display/integrations'
 import { useAuth } from '../../hooks/useAuth'
 import {
@@ -95,48 +101,102 @@ function StatusBadge({ status, off }: { status: CardStatus; off: boolean }) {
   return <span className={`badge ${cls} shrink-0`}>{statusLabel(status, off)}</span>
 }
 
+/** What a test just answered, for one connection. It stays until the person's next action. */
+interface TestResult {
+  connectionId: string
+  state: IntegrationConnectionState
+  checkedAt: Date
+  durationMs?: number
+}
+
 /** The line under the name: what is wrong and what to do, or what the integration is for. */
-function Sentence({ item, status }: { item: Item; status: CardStatus }) {
+function Sentence({
+  item,
+  status,
+  showProblem,
+}: {
+  item: Item
+  status: CardStatus
+  showProblem: boolean
+}) {
   const problem = status === 'none' ? null : problemSentence(item.integration.title, status)
   const broken = status === 'needs_reconnect' || status === 'degraded' || status === 'error'
+  const showing = showProblem && problem && status !== 'disconnected'
   return (
-    <p className={`text-sm ${broken ? 'flex items-start gap-2 text-secondary' : 'text-secondary'}`}>
-      {broken && (
+    <p className={`text-sm ${showing && broken ? 'flex items-start gap-2' : ''} text-secondary`}>
+      {showing && broken && (
         <ExclamationTriangleIcon className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
       )}
-      <span>{problem && status !== 'disconnected' ? problem : item.integration.description}</span>
+      <span>{showing ? problem : item.integration.description}</span>
     </p>
   )
 }
 
-function ConnectionDetail({
+/**
+ * The answer to "Test connection", in the page and never a toast. The region is always there, so a
+ * screen reader announces the line when it appears. A failure says what happened; the button that
+ * fixes it is the card's (or the row's) own, which follows the same state.
+ */
+function TestOutcome({ title, result }: { title: string; result: TestResult | null }) {
+  const failed = result !== null && result.state !== 'healthy'
+  return (
+    <div role="status" aria-live="polite" className="text-sm">
+      {result && !failed && (
+        <p className="flex items-start gap-2 text-success">
+          <CheckCircleIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span>{testSuccessSentence(title, result.checkedAt, result.durationMs)}</span>
+        </p>
+      )}
+      {result && failed && (
+        <p className="flex items-start gap-2 text-secondary">
+          <ExclamationTriangleIcon className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+          <span>{problemSentence(title, result.state)}</span>
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** One of several connections: its name and state, its own result and its own buttons. */
+function ConnectionRow({
+  title,
   connection,
+  result,
   canAct,
   busy,
+  testing,
   onTest,
   onReconnect,
   onTurnOff,
   canReconnect,
 }: {
+  title: string
   connection: IntegrationConnection
+  result: TestResult | null
   canAct: boolean
   busy: boolean
+  testing: boolean
   onTest: () => void
   onReconnect: () => void
   onTurnOff: () => void
   canReconnect: boolean
 }) {
+  const state = result?.state ?? connection.state
+  const checked = checkedSentence(result?.checkedAt ?? connection.healthCheckedAt)
   return (
-    <li className="space-y-2 py-3">
+    <li className="space-y-1.5 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-medium">
           {connection.label}{' '}
-          <span className="font-normal text-muted">· {statusLabel(connection.state)}</span>
+          <span className="font-normal text-muted">
+            · {statusLabel(state)}
+            {checked && ` · ${checked}`}
+          </span>
         </p>
         {canAct && (
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn btn-xs btn-ghost" disabled={busy} onClick={onTest}>
-              {ACTION_LABELS.test}
+              {testing ? TESTING_LABEL : ACTION_LABELS.test}
             </button>
             {canReconnect && (
               <button
@@ -148,7 +208,7 @@ function ConnectionDetail({
                 {ACTION_LABELS.reconnect}
               </button>
             )}
-            {connection.state !== 'disconnected' && (
+            {state !== 'disconnected' && (
               <button
                 type="button"
                 className="btn btn-xs btn-ghost"
@@ -161,6 +221,22 @@ function ConnectionDetail({
           </div>
         )}
       </div>
+      <TestOutcome title={title} result={result} />
+    </li>
+  )
+}
+
+/** The technical facts of one connection, behind "Details". */
+function ConnectionFacts({
+  connection,
+  heading,
+}: {
+  connection: IntegrationConnection
+  heading: string | null
+}) {
+  return (
+    <div className="space-y-1">
+      {heading && <p className="text-sm font-medium">{heading}</p>}
       <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm text-muted">
         <dt>Connection id</dt>
         <dd className="break-all">{connection.id}</dd>
@@ -170,8 +246,6 @@ function ConnectionDetail({
             <dd className="break-all">{connection.externalAccountId}</dd>
           </>
         )}
-        <dt>Last checked</dt>
-        <dd>{connection.healthCheckedAt ? timeAgo(connection.healthCheckedAt) : 'Not yet'}</dd>
         {connection.scopes.length > 0 && (
           <>
             <dt>Granted</dt>
@@ -187,7 +261,7 @@ function ConnectionDetail({
           </>
         )}
       </dl>
-    </li>
+    </div>
   )
 }
 
@@ -200,9 +274,14 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
   const update = useUpdateIntegrationInstallation()
   const [keyFormFor, setKeyFormFor] = useState<{ connectionId?: string } | null>(null)
   const [confirming, setConfirming] = useState<IntegrationConnection | null>(null)
+  const [result, setResult] = useState<TestResult | null>(null)
 
   const { integration, installation } = item
-  const connections = ownerOf(item, scope)
+  const stored = ownerOf(item, scope)
+  // What the last test answered counts at once, until the refetch brings the same word.
+  const connections = result
+    ? stored.map(c => (c.id === result.connectionId ? { ...c, state: result.state } : c))
+    : stored
   const status = cardStatus(connections)
   const off = installation?.enabled === false
   const owner = scope === 'org' ? 'org' : 'user'
@@ -220,10 +299,21 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
   const mayConfigure =
     scope === 'org' && can('manage', instanceOf('Integration', { integrationId: integration.id }))
   const busy = connect.isPending || test.isPending || turnOff.isPending || update.isPending
+  const testingId = test.isPending ? test.variables : null
   const action = mainAction(status)
   const target = connectionToAct(connections, status)
   const usesKey = !integration.auth.includes('oauth2') && integration.auth.includes('api_key')
   const ready = integration.available && allowedHere && mayManage
+  // One connection is the common case: its actions live on the card, once. Several get a row each.
+  const several = connections.length > 1
+  const failed = result !== null && result.state !== 'healthy'
+  const checkedAt =
+    result?.checkedAt ??
+    connections.reduce<Date | null>((latest, c) => {
+      const at = c.healthCheckedAt
+      return at && (!latest || at > latest) ? at : latest
+    }, null)
+  const checked = status === 'none' || status === 'disconnected' ? null : checkedSentence(checkedAt)
 
   /** Connecting an integration an admin turned off turns it back on first. */
   async function ensureOn() {
@@ -233,6 +323,7 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
   }
 
   async function start(connectionId?: string) {
+    setResult(null)
     if (usesKey) return setKeyFormFor({ connectionId })
     await ensureOn()
     const body = integration.auth.includes('oauth2')
@@ -245,14 +336,29 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
     }
   }
 
+  function runTest(id: string) {
+    setResult(null)
+    test.mutate(id, {
+      onSuccess: answer =>
+        setResult({
+          connectionId: id,
+          state: answer.state,
+          checkedAt: answer.checkedAt,
+          durationMs: answer.durationMs,
+        }),
+    })
+  }
+
   function runMain() {
-    if (action === 'test') return target && test.mutate(target.id)
+    if (action === 'test') return target && runTest(target.id)
     return start(action === 'reconnect' ? target?.id : undefined)
   }
 
   const active = connections.filter(c => c.state !== 'disconnected')
-  const mainLabel = ACTION_LABELS[action]
+  const mainLabel = action === 'test' && test.isPending ? TESTING_LABEL : ACTION_LABELS[action]
   const canMain = action === 'test' ? mayManage || scope === 'mine' : ready
+  // With several connections each row has its own buttons; the card keeps only "Connect".
+  const showMain = canMain && (!several || action === 'connect')
   const reason = !integration.available
     ? 'The person who runs this app has not set this one up yet.'
     : !allowedHere
@@ -266,11 +372,14 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
       <div className="flex items-start gap-3">
         <Mark title={integration.title} iconUrl={integration.iconUrl} />
         <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <h3 className="text-base font-semibold">{integration.title}</h3>
-            <StatusBadge status={status} off={off} />
+            <div className="flex items-center gap-2">
+              {checked && <span className="text-xs text-muted">{checked}</span>}
+              <StatusBadge status={status} off={off} />
+            </div>
           </div>
-          <Sentence item={item} status={status} />
+          <Sentence item={item} status={status} showProblem={!(failed && !several)} />
         </div>
       </div>
 
@@ -282,8 +391,35 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
         </ul>
       )}
 
+      {several ? (
+        <ul className="divide-y divide-[color:var(--border-subtle)] pl-[3.25rem]">
+          {connections.map(c => (
+            <ConnectionRow
+              key={c.id}
+              title={integration.title}
+              connection={c}
+              result={result?.connectionId === c.id ? result : null}
+              canAct={mayManage && ready}
+              busy={busy}
+              testing={testingId === c.id}
+              canReconnect={integration.auth.some(a => a !== 'none')}
+              onTest={() => runTest(c.id)}
+              onReconnect={() => void start(c.id)}
+              onTurnOff={() => {
+                setResult(null)
+                setConfirming(c)
+              }}
+            />
+          ))}
+        </ul>
+      ) : (
+        <div className="pl-[3.25rem]">
+          <TestOutcome title={integration.title} result={result} />
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center gap-2 pl-[3.25rem]">
-        {canMain && !reason ? (
+        {showMain && !reason ? (
           <button
             type="button"
             className="btn btn-sm btn-primary pointer-coarse:min-h-11"
@@ -295,17 +431,52 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
         ) : (
           reason && <p className="text-sm text-muted">{reason}</p>
         )}
-        {active.length > 0 && mayManage && !reason && (
+        {!several && active.length > 0 && mayManage && !reason && (
           <button
             type="button"
             className="btn btn-sm btn-ghost pointer-coarse:min-h-11"
             disabled={busy}
-            onClick={() => setConfirming(active[0] as IntegrationConnection)}
+            onClick={() => {
+              setResult(null)
+              setConfirming(active[0] as IntegrationConnection)
+            }}
           >
             {TURN_OFF_LABEL}
           </button>
         )}
+        {integration.many && ready && connections.length > 0 && (
+          <button
+            type="button"
+            className="btn btn-sm btn-ghost pointer-coarse:min-h-11"
+            disabled={busy}
+            onClick={() => void start()}
+          >
+            Add another account
+          </button>
+        )}
       </div>
+
+      {mayConfigure && integration.ownership !== 'org' && installation && (
+        <fieldset className="space-y-1 pl-[3.25rem]">
+          <legend className="text-sm font-medium">Who can connect</legend>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="checkbox checkbox-sm"
+              checked={installation.policy.allowUserConnections}
+              disabled={busy}
+              onChange={e => {
+                setResult(null)
+                update.mutate({
+                  integrationId: integration.id,
+                  body: { policy: { allowUserConnections: e.target.checked } },
+                })
+              }}
+            />
+            Let people connect their own account
+          </label>
+        </fieldset>
+      )}
 
       <details className="pl-[3.25rem]">
         <summary className="cursor-pointer text-sm text-muted">Details</summary>
@@ -319,30 +490,9 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
           {connections.length === 0 ? (
             <p className="text-sm text-muted">Nothing is connected yet.</p>
           ) : (
-            <ul className="divide-y divide-[color:var(--border-subtle)]">
-              {connections.map(c => (
-                <ConnectionDetail
-                  key={c.id}
-                  connection={c}
-                  canAct={mayManage && ready}
-                  busy={busy}
-                  canReconnect={integration.auth.some(a => a !== 'none')}
-                  onTest={() => test.mutate(c.id)}
-                  onReconnect={() => void start(c.id)}
-                  onTurnOff={() => setConfirming(c)}
-                />
-              ))}
-            </ul>
-          )}
-          {integration.many && ready && connections.length > 0 && (
-            <button
-              type="button"
-              className="btn btn-sm btn-ghost"
-              disabled={busy}
-              onClick={() => void start()}
-            >
-              Add another account
-            </button>
+            connections.map(c => (
+              <ConnectionFacts key={c.id} connection={c} heading={several ? c.label : null} />
+            ))
           )}
           {mayConfigure && integration.auth.includes('oauth2') && (
             <OwnAppSection
@@ -351,23 +501,6 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
               busy={busy}
               onSave={body => update.mutateAsync({ integrationId: integration.id, body })}
             />
-          )}
-          {mayConfigure && integration.ownership !== 'org' && installation && (
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                className="checkbox checkbox-sm"
-                checked={installation.policy.allowUserConnections}
-                disabled={busy}
-                onChange={e =>
-                  update.mutate({
-                    integrationId: integration.id,
-                    body: { policy: { allowUserConnections: e.target.checked } },
-                  })
-                }
-              />
-              Let people connect their own account
-            </label>
           )}
         </div>
       </details>
