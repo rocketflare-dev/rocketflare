@@ -1,0 +1,962 @@
+/**
+ * Remote MCP servers, as an organisation manages them: its policy, the servers an admin adds, their
+ * tools and the admin's decisions on each, trust, and removal. Behind the `/api/integrations/mcp/…`
+ * routes. Connecting to a server is `mcp-connect.ts`; speaking to one is `client/mcp-transport.ts`
+ * over the integrations client.
+ *
+ * **A server is an integration an admin adds at run time**, under the reserved id `mcp`: its
+ * connections are ordinary `integration_connections` rows (one per owner per server, the slot is
+ * the server's id), so the vault, the single-flight refresh, the counters, health and its notices
+ * are the foundation's. `mcpRegistered` turns a server row into the registration the client reads:
+ * its one host is the server's, its auth the row's, and an OAuth server brings its own client
+ * (`oauthClient`) instead of an installation's app.
+ *
+ * **Who may do what is the role matrix's**, asked of `Integration { integrationId: 'mcp' }`: `read`
+ * to list and read the policy, `create` to add, `update` to refresh, expose, trust or set the
+ * policy, `delete` to remove. Never a role name. Every entry point asserts for itself in the order
+ * `connections.ts` documents: the flag, the row by the caller's tenant (404), then the ability.
+ *
+ * - **The policy narrows, never grants**: `off` (no row) refuses every add and offers nothing,
+ *   `trusted_only` admits only servers marked trusted. A member lists only servers they may use:
+ *   the policy admits their trust and an admin exposed at least one tool.
+ * - **A trust or exposure change writes `integration.mcp_exposure_changed`**, naming who made it,
+ *   with the decisions before and after. Adding a server is a change from nothing, removing one a
+ *   change to nothing.
+ * - **No credential leaves**: an API key is sealed in the vault on the way in; a server on the wire
+ *   says nothing of how it signs in beyond its kind.
+ */
+
+import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
+import {
+  type AddIntegrationMcpServerRequest,
+  addIntegrationMcpServerRequestSchema,
+  type IntegrationMcpExposureChanged,
+  type IntegrationMcpPolicy,
+  type IntegrationMcpServer,
+  type IntegrationMcpServerListResponse,
+  type IntegrationMcpServerPolicy,
+  type IntegrationMcpServerToolsResponse,
+  type IntegrationMcpTool,
+  type IntegrationMcpTrust,
+  integrationMcpToolSchema,
+  MCP_INTEGRATION_ID,
+  mcpToolSideEffects,
+  type UpdateIntegrationMcpPolicyRequest,
+  type UpdateIntegrationMcpToolsRequest,
+  type UpdateIntegrationMcpTrustRequest,
+} from '@rocketflare/kit-contracts/integrations'
+import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
+import { deploymentFeatures } from '@rocketflare/kit-core/features/internal/resolve'
+import {
+  ApiError,
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  isUniqueViolation,
+  NotFoundError,
+  ValidationError,
+} from '@rocketflare/kit-core/http/errors'
+import { openSecret } from '@rocketflare/kit-core/identity/providers/internal/keyring'
+import { actorOfAuth } from '@rocketflare/kit-core/permissions/internal/actor'
+import { assertCanOn, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
+import { tenantInstance } from '@rocketflare/kit-core/permissions/internal/subjects'
+import { and, eq, inArray } from 'drizzle-orm'
+import { type ActingParty, createIntegrationClient } from './client/client'
+import type { ClientEnv } from './client/env'
+import { IntegrationError } from './client/errors'
+import { guardedUrl, type McpRegisteredClient } from './client/mcp-oauth'
+import { createMcpSession, McpClientError, type McpSession } from './client/mcp-transport'
+import {
+  admitIntegrations,
+  type ConnectionRow,
+  INTEGRATIONS_FEATURE,
+  type IntegrationsScope,
+  recordConnectionActivity,
+  tenantOf,
+} from './connections'
+import {
+  apiKeyAuth,
+  type IntegrationAuth,
+  type IntegrationHealth,
+  noAuth,
+  oauth2Auth,
+} from './define'
+import { deleteCredentials, mcpOAuthClientAad, putCredential } from './internal/credentials'
+import type { IntegrationsDatabase } from './internal/database'
+import { type IntegrationUnit, type RegisteredIntegration, registeredIntegration } from './registry'
+import {
+  integrationConnections,
+  integrationInstallations,
+  integrationMcpServers,
+  integrationMcpToolExposures,
+  integrationOrgSettings,
+} from './schema'
+
+/** A server as it is stored. */
+export type McpServerRow = typeof integrationMcpServers.$inferSelect
+type ExposureRow = typeof integrationMcpToolExposures.$inferSelect
+
+/** The path the app's own client metadata document is served at (`mcpClientMetadata`). */
+export const MCP_CLIENT_METADATA_PATH = '/api/integrations/client-metadata.json'
+
+/** The credential name an MCP server's API key is kept under in the vault. */
+export const MCP_API_KEY_FIELD = 'apiKey'
+
+/** The `Integration` instance every MCP ability is asked of. */
+export function mcpInstance(tenantId: string) {
+  return tenantInstance('Integration', { tenantId, integrationId: MCP_INTEGRATION_ID }, tenantId)
+}
+
+/** Does `policy` admit a server of `trust`? */
+export function policyAdmits(
+  policy: IntegrationMcpServerPolicy,
+  trust: IntegrationMcpTrust
+): boolean {
+  return policy === 'any' || (policy === 'trusted_only' && trust === 'trusted')
+}
+
+/** The organisation's policy; no row is `off`. */
+async function readMcpPolicy(
+  db: IntegrationsDatabase,
+  tenantId: string
+): Promise<IntegrationMcpPolicy> {
+  const [row] = await db
+    .select()
+    .from(integrationOrgSettings)
+    .where(eq(integrationOrgSettings.tenantId, tenantId))
+  return row
+    ? { mcpServers: row.mcpServers, updatedAt: row.updatedAt, updatedByUserId: row.updatedByUserId }
+    : { mcpServers: 'off', updatedAt: null, updatedByUserId: null }
+}
+
+/** The `mcp` installation the servers' connections hang off, made on first use by the caller. */
+export async function ensureMcpInstallation(scope: Pick<IntegrationsScope, 'db' | 'auth'>) {
+  const { db, auth } = scope
+  const tenantId = tenantOf(auth)
+  const userId = auth.user.id
+  await db
+    .insert(integrationInstallations)
+    .values({
+      tenantId,
+      integrationId: MCP_INTEGRATION_ID,
+      enabled: true,
+      // Whose connection a server takes is the server's `ownership`, set by an admin.
+      policy: { allowUserConnections: true, extraScopes: [] },
+      updatedByUserId: userId,
+    })
+    .onConflictDoNothing()
+  const [installation] = await db
+    .select()
+    .from(integrationInstallations)
+    .where(
+      and(
+        eq(integrationInstallations.tenantId, tenantId),
+        eq(integrationInstallations.integrationId, MCP_INTEGRATION_ID)
+      )
+    )
+  if (!installation) throw new Error('the mcp installation could not be made')
+  return installation
+}
+
+async function exposuresOf(
+  db: IntegrationsDatabase,
+  tenantId: string,
+  serverIds: readonly string[]
+): Promise<ExposureRow[]> {
+  if (serverIds.length === 0) return []
+  return db
+    .select()
+    .from(integrationMcpToolExposures)
+    .where(
+      and(
+        eq(integrationMcpToolExposures.tenantId, tenantId),
+        inArray(integrationMcpToolExposures.serverId, [...serverIds])
+      )
+    )
+}
+
+/** The tools an admin exposed that the server still lists. */
+function exposedCount(row: McpServerRow, exposures: readonly ExposureRow[]): number {
+  const listed = new Set(row.tools.map(t => t.name))
+  return exposures.filter(e => e.serverId === row.id && e.exposed && listed.has(e.toolName)).length
+}
+
+/** A server on the wire: never a credential, a discovery or a registered client. */
+export function toMcpServer(
+  row: McpServerRow,
+  exposures: readonly ExposureRow[]
+): IntegrationMcpServer {
+  return {
+    id: row.id,
+    slug: row.slug,
+    title: row.title,
+    url: row.url,
+    auth: row.auth,
+    ownership: row.ownership,
+    trust: row.trust,
+    toolsFetchedAt: row.toolsFetchedAt,
+    toolCount: row.tools.length,
+    exposedToolCount: exposedCount(row, exposures),
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    createdByUserId: row.createdByUserId,
+    updatedByUserId: row.updatedByUserId,
+  }
+}
+
+function toToolsResponse(
+  row: McpServerRow,
+  exposures: readonly ExposureRow[]
+): IntegrationMcpServerToolsResponse {
+  const mine = exposures.filter(e => e.serverId === row.id)
+  const byName = new Map(mine.map(e => [e.toolName, e]))
+  const listed = new Set(row.tools.map(t => t.name))
+  return {
+    server: toMcpServer(row, mine),
+    fetchedAt: row.toolsFetchedAt,
+    tools: row.tools.map(tool => {
+      const decision = byName.get(tool.name)
+      const sideEffects = decision?.sideEffects ?? null
+      return {
+        ...tool,
+        exposed: decision?.exposed ?? false,
+        sideEffects,
+        effectiveSideEffects: mcpToolSideEffects(tool, sideEffects),
+      }
+    }),
+    missing: mine.filter(e => !listed.has(e.toolName)).map(e => e.toolName),
+  }
+}
+
+/**
+ * The server `id` of the caller's organisation, for an admin's `action`. 404 when it is not there
+ * or the caller may not even read the organisation's MCP servers; 403 when they may read but not
+ * `action`.
+ */
+export async function loadMcpServerFor(
+  scope: Pick<IntegrationsScope, 'db' | 'auth'>,
+  id: string,
+  action: 'read' | 'create' | 'update' | 'delete'
+): Promise<McpServerRow> {
+  const { db, auth } = scope
+  admitIntegrations(auth)
+  const tenantId = tenantOf(auth)
+  requireUuid(id, 'MCP server')
+  const [row] = await db
+    .select()
+    .from(integrationMcpServers)
+    .where(and(eq(integrationMcpServers.tenantId, tenantId), eq(integrationMcpServers.id, id)))
+  const instance = mcpInstance(tenantId)
+  if (!row || !auth.ability.can('read', instance)) throw new NotFoundError('Not found: MCP server')
+  if (action !== 'read') assertCanOn(auth.ability, action, instance)
+  return row
+}
+
+/**
+ * A server the caller may connect to or use. An admin (who may `update` the organisation's MCP
+ * servers) reaches any, refused 409 when the policy does not admit it; anyone else reaches only
+ * one they could list (the policy admits it and a tool is exposed), else the 404 of an absent one.
+ */
+export async function loadUsableMcpServer(
+  scope: Pick<IntegrationsScope, 'db' | 'auth'>,
+  id: string
+): Promise<McpServerRow> {
+  const row = await loadMcpServerFor(scope, id, 'read')
+  const tenantId = tenantOf(scope.auth)
+  const policy = await readMcpPolicy(scope.db, tenantId)
+  const admitted = policyAdmits(policy.mcpServers, row.trust)
+  if (scope.auth.ability.can('update', mcpInstance(tenantId))) {
+    if (!admitted) {
+      throw new ConflictError(
+        "The organisation's policy does not allow this server",
+        'mcp_policy_refused'
+      )
+    }
+    return row
+  }
+  const exposures = await exposuresOf(scope.db, tenantId, [row.id])
+  if (!admitted || exposedCount(row, exposures) === 0) {
+    throw new NotFoundError('Not found: MCP server')
+  }
+  return row
+}
+
+/** `GET /api/integrations/mcp/policy`. */
+export async function getMcpPolicyAs(scope: IntegrationsScope): Promise<IntegrationMcpPolicy> {
+  const { db, auth } = scope
+  admitIntegrations(auth)
+  const tenantId = tenantOf(auth)
+  if (!auth.ability.can('read', mcpInstance(tenantId))) {
+    throw new NotFoundError('Not found: MCP policy')
+  }
+  return readMcpPolicy(db, tenantId)
+}
+
+/** `PUT /api/integrations/mcp/policy`: `off` stops every server's tools at once. */
+export async function updateMcpPolicyAs(
+  scope: IntegrationsScope,
+  request: UpdateIntegrationMcpPolicyRequest
+): Promise<IntegrationMcpPolicy> {
+  const { db, auth } = scope
+  admitIntegrations(auth)
+  const tenantId = tenantOf(auth)
+  const instance = mcpInstance(tenantId)
+  if (!auth.ability.can('read', instance)) throw new NotFoundError('Not found: MCP policy')
+  assertCanOn(auth.ability, 'update', instance)
+  const before = await readMcpPolicy(db, tenantId)
+  const values = { mcpServers: request.mcpServers, updatedByUserId: auth.user.id }
+  await db
+    .insert(integrationOrgSettings)
+    .values({ tenantId, ...values })
+    .onConflictDoUpdate({ target: integrationOrgSettings.tenantId, set: values })
+  if (before.mcpServers !== request.mcpServers) {
+    await recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'integration.updated',
+        subjectType: 'Integration',
+        subjectId: null,
+        metadata: {
+          integrationId: MCP_INTEGRATION_ID,
+          changed: ['mcpServers'],
+          mcpServersFrom: before.mcpServers,
+          mcpServersTo: request.mcpServers,
+        },
+      },
+      auth.actor
+    )
+  }
+  return readMcpPolicy(db, tenantId)
+}
+
+/**
+ * `GET /api/integrations/mcp/servers`: every server for whoever may change them, else only the
+ * ones the caller may use (the policy admits it, an admin exposed a tool).
+ */
+export async function listMcpServersAs(
+  scope: IntegrationsScope
+): Promise<IntegrationMcpServerListResponse> {
+  const { db, auth } = scope
+  admitIntegrations(auth)
+  const tenantId = tenantOf(auth)
+  const instance = mcpInstance(tenantId)
+  if (!auth.ability.can('read', instance)) return { items: [] }
+  const rows = await db
+    .select()
+    .from(integrationMcpServers)
+    .where(eq(integrationMcpServers.tenantId, tenantId))
+    .orderBy(integrationMcpServers.slug)
+  const exposures = await exposuresOf(
+    db,
+    tenantId,
+    rows.map(r => r.id)
+  )
+  if (auth.ability.can('update', instance)) {
+    return { items: rows.map(row => toMcpServer(row, exposures)) }
+  }
+  const policy = await readMcpPolicy(db, tenantId)
+  return {
+    items: rows
+      .filter(row => policyAdmits(policy.mcpServers, row.trust) && exposedCount(row, exposures) > 0)
+      .map(row => toMcpServer(row, exposures)),
+  }
+}
+
+async function recordExposureChange(
+  scope: Pick<IntegrationsScope, 'db' | 'auth'>,
+  change: IntegrationMcpExposureChanged
+): Promise<void> {
+  const { db, auth } = scope
+  await recordActivityAs(
+    db,
+    {
+      tenantId: tenantOf(auth),
+      userId: auth.user.id,
+      type: 'integration.mcp_exposure_changed',
+      subjectType: 'Integration',
+      subjectId: change.serverId,
+      metadata: change as unknown as Record<string, unknown>,
+    },
+    auth.actor
+  )
+}
+
+/**
+ * Make the connection of `owner` to `server`, with its sealed credentials: the ability to
+ * `create` on the draft (a member only their own, by default), the server's ownership, then one
+ * row per owner per server (409 `already_connected` for a second).
+ */
+export async function createMcpConnection(
+  scope: IntegrationsScope,
+  server: McpServerRow,
+  input: {
+    readonly owner: 'org' | 'user'
+    readonly credentials?: readonly { name: string; value: string; expiresAt?: Date | null }[]
+  }
+): Promise<ConnectionRow> {
+  const { db, cfg, auth } = scope
+  const tenantId = tenantOf(auth)
+  assertMayConnectMcp(scope, server, input.owner)
+  const installation = await ensureMcpInstallation(scope)
+  let row: ConnectionRow | undefined
+  try {
+    ;[row] = await db
+      .insert(integrationConnections)
+      .values({
+        tenantId,
+        installationId: installation.id,
+        integrationId: MCP_INTEGRATION_ID,
+        ownerType: input.owner,
+        ownerUserId: input.owner === 'user' ? auth.user.id : null,
+        slot: server.id,
+        label: server.title,
+        mcpServerId: server.id,
+        createdByUserId: auth.user.id,
+      })
+      .returning()
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      throw new ConflictError('This owner already has a connection', 'already_connected')
+    }
+    throw error
+  }
+  if (!row) throw new Error('mcp connection insert returned no row')
+  for (const credential of input.credentials ?? []) {
+    await putCredential(db, cfg, { tenantId, connectionId: row.id }, credential)
+  }
+  recordConnectionActivity(scope, 'integration.connected', row)
+  return row
+}
+
+/** May the caller connect `owner` to `server`? The ability on the draft, then the server's ownership. */
+export function assertMayConnectMcp(
+  scope: Pick<IntegrationsScope, 'auth'>,
+  server: McpServerRow,
+  owner: 'org' | 'user'
+): void {
+  const { auth } = scope
+  const tenantId = tenantOf(auth)
+  assertCanOn(
+    auth.ability,
+    'create',
+    tenantInstance(
+      'IntegrationConnection',
+      {
+        tenantId,
+        integrationId: MCP_INTEGRATION_ID,
+        ownerType: owner,
+        ownerUserId: owner === 'user' ? auth.user.id : null,
+      },
+      tenantId
+    )
+  )
+  if (server.ownership !== 'both' && server.ownership !== owner) {
+    throw new ForbiddenError(
+      `${server.title} does not allow ${owner === 'user' ? 'personal' : 'organisation'} connections`,
+      'user_connections_off'
+    )
+  }
+}
+
+/**
+ * `POST /api/integrations/mcp/servers` → 201. The request is checked again here (the URL's guard,
+ * the slug), not only by the route, so a service called any other way holds the same rule. An
+ * organisation server with no sign-in, or with the organisation's key, is connected at once; no
+ * call reaches the server until its tools are refreshed.
+ */
+export async function addMcpServerAs(
+  scope: IntegrationsScope,
+  request: AddIntegrationMcpServerRequest
+): Promise<IntegrationMcpServer> {
+  const { db, units, auth } = scope
+  admitIntegrations(auth)
+  const tenantId = tenantOf(auth)
+  const instance = mcpInstance(tenantId)
+  if (!auth.ability.can('read', instance)) throw new NotFoundError('Not found: MCP servers')
+  assertCanOn(auth.ability, 'create', instance)
+  const parsed = addIntegrationMcpServerRequestSchema.safeParse(request)
+  if (!parsed.success) throw new ValidationError(parsed.error.issues)
+  const body = parsed.data
+  const policy = await readMcpPolicy(db, tenantId)
+  if (!policyAdmits(policy.mcpServers, body.trust)) {
+    throw new ConflictError(
+      policy.mcpServers === 'off'
+        ? 'The organisation does not allow MCP servers. Change the policy first.'
+        : 'The organisation allows only trusted MCP servers.',
+      'mcp_policy_refused'
+    )
+  }
+  if (registeredIntegration(units, body.slug)) {
+    throw new ConflictError(
+      'An integration already names its tools with that slug',
+      'mcp_slug_taken'
+    )
+  }
+  if (body.apiKey !== undefined && body.ownership === 'user') {
+    throw new BadRequestError(
+      'An organisation key needs a server the organisation connects',
+      'invalid_credentials'
+    )
+  }
+  await ensureMcpInstallation(scope)
+  let row: McpServerRow | undefined
+  try {
+    ;[row] = await db
+      .insert(integrationMcpServers)
+      .values({
+        tenantId,
+        slug: body.slug,
+        title: body.title,
+        url: body.url,
+        auth: body.auth,
+        ownership: body.ownership,
+        trust: body.trust,
+        createdByUserId: auth.user.id,
+        updatedByUserId: auth.user.id,
+      })
+      .returning()
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      throw new ConflictError('The organisation has a server with that slug', 'mcp_slug_taken')
+    }
+    throw error
+  }
+  if (!row) throw new Error('mcp server insert returned no row')
+  const organisationConnects =
+    body.ownership !== 'user' &&
+    (body.auth.kind === 'none' || (body.auth.kind === 'api_key' && body.apiKey !== undefined))
+  if (organisationConnects) {
+    await createMcpConnection(scope, row, {
+      owner: 'org',
+      credentials:
+        body.apiKey !== undefined ? [{ name: MCP_API_KEY_FIELD, value: body.apiKey.trim() }] : [],
+    })
+  }
+  await recordExposureChange(scope, {
+    serverId: row.id,
+    slug: row.slug,
+    trust: { before: null, after: row.trust },
+    tools: [],
+  })
+  return toMcpServer(row, [])
+}
+
+/** `GET /api/integrations/mcp/servers/:id/tools`: the cache with the admin's decisions. */
+export async function listMcpToolsAs(
+  scope: IntegrationsScope,
+  id: string
+): Promise<IntegrationMcpServerToolsResponse> {
+  const row = await loadMcpServerFor(scope, id, 'update')
+  return toToolsResponse(row, await exposuresOf(scope.db, row.tenantId, [row.id]))
+}
+
+/**
+ * The connection a server's calls use, for whoever acts: with a person (`acting.userId`), their own
+ * (`user`, `both`), else the organisation's where the server allows it (`both`); with none (a cron,
+ * the hourly probe), the organisation's only. A disconnected one is no connection.
+ */
+export async function resolveMcpConnection(
+  env: Pick<ClientEnv, 'db'>,
+  server: McpServerRow,
+  acting: ActingParty
+): Promise<ConnectionRow | null> {
+  const requesterUserId = acting.userId
+  const rows = await env.db
+    .select()
+    .from(integrationConnections)
+    .where(
+      and(
+        eq(integrationConnections.tenantId, server.tenantId),
+        eq(integrationConnections.mcpServerId, server.id)
+      )
+    )
+  const live = rows.filter(r => r.state !== 'disconnected')
+  const own = requesterUserId
+    ? live.find(r => r.ownerType === 'user' && r.ownerUserId === requesterUserId)
+    : undefined
+  const org = live.find(r => r.ownerType === 'org')
+  if (requesterUserId && server.ownership !== 'org' && own) return own
+  if (server.ownership === 'org' || server.ownership === 'both') return org ?? null
+  return null
+}
+
+/** The client id and secret an OAuth server knows the app by: a registration's, else the app's document. */
+export async function mcpOAuthApp(
+  cfg: IntegrationsScope['cfg'],
+  server: Pick<McpServerRow, 'id' | 'oauthClientEnc'>
+): Promise<{ clientId: string; clientSecret: string | null }> {
+  if (server.oauthClientEnc) {
+    const opened = JSON.parse(
+      await openSecret(cfg as never, server.oauthClientEnc, { aad: mcpOAuthClientAad(server.id) })
+    ) as McpRegisteredClient
+    return { clientId: opened.clientId, clientSecret: opened.clientSecret }
+  }
+  return { clientId: mcpClientMetadataUrl(cfg), clientSecret: null }
+}
+
+/**
+ * The app's integrations callback (`callback.ts`'s `callbackUrl`, repeated here because that file
+ * hands an MCP sign-in to `mcp-connect.ts`, which reads this one).
+ */
+export function mcpRedirectUri(cfg: Pick<IntegrationsScope['cfg'], 'APP_URL'>): string {
+  return new URL('/api/integrations/callback', cfg.APP_URL).toString()
+}
+
+/** The URL of the app's own client metadata document: its client id with a server that takes one. */
+export function mcpClientMetadataUrl(cfg: Pick<IntegrationsScope['cfg'], 'APP_URL'>): string {
+  return new URL(MCP_CLIENT_METADATA_PATH, cfg.APP_URL).toString()
+}
+
+/**
+ * Whether the app's own address can be a client id: an https URL on a public host. A local
+ * development address cannot, and a server is then asked to register the app instead.
+ */
+export function mcpClientMetadataUsable(cfg: Pick<IntegrationsScope['cfg'], 'APP_URL'>): boolean {
+  return guardedUrl(mcpClientMetadataUrl(cfg)) !== null
+}
+
+/**
+ * The app as an OAuth client (a Client ID Metadata Document): a public client by the code flow
+ * with PKCE, redirected only to the app's own integrations callback. Served at
+ * `MCP_CLIENT_METADATA_PATH`; `client_id` is that URL, as a server that fetches it requires.
+ */
+export function mcpClientMetadata(cfg: Pick<IntegrationsScope['cfg'], 'APP_URL' | 'APP_NAME'>) {
+  return {
+    client_id: mcpClientMetadataUrl(cfg),
+    client_name: cfg.APP_NAME,
+    client_uri: new URL('/', cfg.APP_URL).toString(),
+    redirect_uris: [mcpRedirectUri(cfg)],
+    grant_types: ['authorization_code', 'refresh_token'],
+    response_types: ['code'],
+    token_endpoint_auth_method: 'none',
+  }
+}
+
+/**
+ * `GET /api/integrations/client-metadata.json`: `mcpClientMetadata`, or the 404 `feature_disabled`
+ * when the deployment does not ship integrations. No session: the document is public.
+ */
+export function clientMetadataDocument(
+  cfg: IntegrationsScope['cfg'],
+  units: readonly IntegrationUnit[]
+): ReturnType<typeof mcpClientMetadata> {
+  if (!deploymentFeatures(cfg as never, units as never).includes(INTEGRATIONS_FEATURE)) {
+    throw new NotFoundError('Not found', ERROR_CODES.featureDisabled)
+  }
+  return mcpClientMetadata(cfg)
+}
+
+/**
+ * A server row as the registration the client reads: its one host is the server's (the token
+ * endpoint's host is pinned apart, for the refresh only), its auth the row's. An OAuth server not
+ * yet discovered has no credential to carry: its client refuses every call.
+ */
+export function mcpRegistered(
+  cfg: IntegrationsScope['cfg'],
+  server: McpServerRow
+): RegisteredIntegration {
+  const host = new URL(server.url).hostname
+  const auth = server.auth
+  const oauth = server.oauth
+  const declared: IntegrationAuth[] =
+    auth.kind === 'api_key'
+      ? [
+          apiKeyAuth({
+            fields: [{ name: MCP_API_KEY_FIELD, label: 'API key', secret: true }],
+            place: auth.place,
+            ...(auth.headerName ? { name: auth.headerName } : {}),
+          }),
+        ]
+      : auth.kind === 'oauth2' && oauth
+        ? [
+            oauth2Auth({
+              authorizeUrl: oauth.authorizationEndpoint,
+              tokenUrl: oauth.tokenEndpoint,
+              scopes: [...oauth.scopes],
+              pkce: true,
+              flows: ['auth_code'],
+            }),
+          ]
+        : [noAuth]
+  return {
+    unit: 'kit-integrations',
+    definition: {
+      id: MCP_INTEGRATION_ID,
+      title: server.title,
+      description: 'A remote MCP server the organisation added.',
+      hosts: [host],
+      auth: declared,
+      ownership: server.ownership,
+    },
+    ...(auth.kind === 'oauth2' && oauth
+      ? {
+          oauthClient: {
+            app: () => mcpOAuthApp(cfg, server),
+            tokenParams: { resource: oauth.resource },
+            tokenHosts: [new URL(oauth.tokenEndpoint).hostname],
+          },
+        }
+      : {}),
+  }
+}
+
+/** The integrations client for one connection to `server`, acting as `acting`. */
+export function mcpClientFor(
+  env: ClientEnv,
+  server: McpServerRow,
+  row: ConnectionRow,
+  acting: ActingParty
+) {
+  if (server.auth.kind === 'oauth2' && !server.oauth) {
+    throw new IntegrationError('credential_missing', 'The connection has no credential')
+  }
+  return createIntegrationClient(env, {
+    registered: mcpRegistered(env.cfg, server),
+    row,
+    acting,
+    baseUrl: null,
+  })
+}
+
+/** A session with `server` over one connection's client: the four messages, pinned and recorded. */
+export function mcpSessionFor(
+  env: ClientEnv,
+  server: McpServerRow,
+  row: ConnectionRow,
+  acting: ActingParty
+): McpSession {
+  return createMcpSession(mcpClientFor(env, server, row, acting).fetch, server.url, env.mcpLimits)
+}
+
+/** Did a failure mean the server refused the credential? */
+export function credentialRefused(error: unknown): boolean {
+  return (
+    (error instanceof McpClientError && error.code === 'unauthorized') ||
+    (error instanceof IntegrationError &&
+      (error.code === 'needs_reconnect' || error.code === 'token_refused'))
+  )
+}
+
+/**
+ * Health, for a server's connection: `initialize` succeeds. A refused credential needs a
+ * reconnect; anything else is the server not answering. Never the server's text.
+ */
+export async function probeMcpConnection(
+  env: ClientEnv,
+  row: ConnectionRow,
+  acting: ActingParty
+): Promise<IntegrationHealth> {
+  if (!row.mcpServerId) return { ok: true }
+  const [server] = await env.db
+    .select()
+    .from(integrationMcpServers)
+    .where(
+      and(
+        eq(integrationMcpServers.tenantId, row.tenantId),
+        eq(integrationMcpServers.id, row.mcpServerId)
+      )
+    )
+  if (!server) return { ok: true }
+  try {
+    await mcpSessionFor(env, server, row, acting).initialize()
+    return { ok: true }
+  } catch (error) {
+    if (credentialRefused(error)) {
+      return {
+        ok: false,
+        code: 'credential_refused',
+        message: `${server.title} no longer accepts this sign-in. Reconnect to carry on.`,
+        needsReconnect: true,
+      }
+    }
+    return {
+      ok: false,
+      code: 'mcp_unreachable',
+      message: `${server.title} did not answer. Try again, or check the server's address.`,
+    }
+  }
+}
+
+function envOf(scope: IntegrationsScope): ClientEnv {
+  return { ...scope.client, db: scope.db, cfg: scope.cfg, units: scope.units }
+}
+
+/**
+ * `POST /api/integrations/mcp/servers/:id/tools/refresh`: `initialize`, every page of `tools/list`,
+ * cached as the server gave them (a tool the cache's schema refuses is left out). Run as the admin
+ * who asked, on their own connection where the server allows one, else the organisation's.
+ */
+export async function refreshMcpToolsAs(
+  scope: IntegrationsScope,
+  id: string
+): Promise<IntegrationMcpServerToolsResponse> {
+  const { db, auth } = scope
+  const row = await loadMcpServerFor(scope, id, 'update')
+  const acting: ActingParty = { actor: actorOfAuth(auth), userId: auth.user.id, actingAs: 'person' }
+  const connection = await resolveMcpConnection(scope, row, acting)
+  if (!connection) {
+    throw new ConflictError('Connect to the server first', 'not_connected')
+  }
+  let listed: IntegrationMcpTool[]
+  try {
+    const session = mcpSessionFor(envOf(scope), row, connection, acting)
+    await session.initialize()
+    listed = (await session.listTools()).flatMap(tool => {
+      const parsed = integrationMcpToolSchema.safeParse(tool)
+      return parsed.success ? [parsed.data] : []
+    })
+  } catch (error) {
+    if (error instanceof McpClientError || error instanceof IntegrationError) {
+      throw new ApiError(
+        502,
+        credentialRefused(error)
+          ? `${row.title} refused the sign-in. Reconnect it, then refresh.`
+          : `${row.title} did not answer with its tools. Try again in a moment.`,
+        'mcp_server_unreachable'
+      )
+    }
+    throw error
+  }
+  const fetchedAt = (scope.client?.now ?? (() => new Date()))()
+  const [updated] = await db
+    .update(integrationMcpServers)
+    .set({ tools: listed, toolsFetchedAt: fetchedAt })
+    .where(
+      and(eq(integrationMcpServers.tenantId, row.tenantId), eq(integrationMcpServers.id, row.id))
+    )
+    .returning()
+  return toToolsResponse(updated ?? row, await exposuresOf(db, row.tenantId, [row.id]))
+}
+
+/**
+ * `PUT /api/integrations/mcp/servers/:id/tools`: expose or hide the tools named, and set or clear
+ * their side-effect override. A name the server never listed and nobody decided on is a 400.
+ */
+export async function updateMcpToolsAs(
+  scope: IntegrationsScope,
+  id: string,
+  request: UpdateIntegrationMcpToolsRequest
+): Promise<IntegrationMcpServerToolsResponse> {
+  const { db, auth } = scope
+  const row = await loadMcpServerFor(scope, id, 'update')
+  const before = await exposuresOf(db, row.tenantId, [row.id])
+  const byName = new Map(before.map(e => [e.toolName, e]))
+  const known = new Set([...row.tools.map(t => t.name), ...byName.keys()])
+  const unknown = request.tools.map(t => t.name).filter(name => !known.has(name))
+  if (unknown.length > 0) {
+    throw new BadRequestError(`${row.title} has no tool of that name`, 'unknown_tool', {
+      unknown: unknown.slice(0, 20),
+    })
+  }
+  const changed: IntegrationMcpExposureChanged['tools'] = []
+  for (const tool of request.tools) {
+    const was = byName.get(tool.name)
+    const values = {
+      exposed: tool.exposed,
+      sideEffects: tool.sideEffects,
+      updatedByUserId: auth.user.id,
+    }
+    await db
+      .insert(integrationMcpToolExposures)
+      .values({ tenantId: row.tenantId, serverId: row.id, toolName: tool.name, ...values })
+      .onConflictDoUpdate({
+        target: [
+          integrationMcpToolExposures.tenantId,
+          integrationMcpToolExposures.serverId,
+          integrationMcpToolExposures.toolName,
+        ],
+        set: values,
+      })
+    if (was?.exposed !== tool.exposed || (was?.sideEffects ?? null) !== tool.sideEffects) {
+      changed.push({
+        name: tool.name,
+        before: was ? { exposed: was.exposed, sideEffects: was.sideEffects } : null,
+        after: { exposed: tool.exposed, sideEffects: tool.sideEffects },
+      })
+    }
+  }
+  if (changed.length > 0) {
+    await db
+      .update(integrationMcpServers)
+      .set({ updatedByUserId: auth.user.id })
+      .where(
+        and(eq(integrationMcpServers.tenantId, row.tenantId), eq(integrationMcpServers.id, row.id))
+      )
+    await recordExposureChange(scope, {
+      serverId: row.id,
+      slug: row.slug,
+      trust: { before: row.trust, after: row.trust },
+      tools: changed,
+    })
+  }
+  return toToolsResponse(row, await exposuresOf(db, row.tenantId, [row.id]))
+}
+
+/**
+ * `PUT /api/integrations/mcp/servers/:id/trust`: whatever the policy (the policy decides what is
+ * offered, so a server lowered under `trusted_only` is simply no longer offered).
+ */
+export async function updateMcpTrustAs(
+  scope: IntegrationsScope,
+  id: string,
+  request: UpdateIntegrationMcpTrustRequest
+): Promise<IntegrationMcpServer> {
+  const { db, auth } = scope
+  const row = await loadMcpServerFor(scope, id, 'update')
+  const [updated] = await db
+    .update(integrationMcpServers)
+    .set({ trust: request.trust, updatedByUserId: auth.user.id })
+    .where(
+      and(eq(integrationMcpServers.tenantId, row.tenantId), eq(integrationMcpServers.id, row.id))
+    )
+    .returning()
+  if (row.trust !== request.trust) {
+    await recordExposureChange(scope, {
+      serverId: row.id,
+      slug: row.slug,
+      trust: { before: row.trust, after: request.trust },
+      tools: [],
+    })
+  }
+  return toMcpServer(updated ?? row, await exposuresOf(db, row.tenantId, [row.id]))
+}
+
+/**
+ * `DELETE /api/integrations/mcp/servers/:id` → 204: the server, its connections with their
+ * credentials, and its decisions, in the database (cascades). The audit names every tool that was
+ * exposed.
+ */
+export async function removeMcpServerAs(scope: IntegrationsScope, id: string): Promise<void> {
+  const { db } = scope
+  const row = await loadMcpServerFor(scope, id, 'delete')
+  const exposures = await exposuresOf(db, row.tenantId, [row.id])
+  const connections = await db
+    .select({ id: integrationConnections.id })
+    .from(integrationConnections)
+    .where(
+      and(
+        eq(integrationConnections.tenantId, row.tenantId),
+        eq(integrationConnections.mcpServerId, row.id)
+      )
+    )
+  for (const connection of connections) {
+    await deleteCredentials(db, { tenantId: row.tenantId, connectionId: connection.id })
+  }
+  await db
+    .delete(integrationMcpServers)
+    .where(
+      and(eq(integrationMcpServers.tenantId, row.tenantId), eq(integrationMcpServers.id, row.id))
+    )
+  await recordExposureChange(scope, {
+    serverId: row.id,
+    slug: row.slug,
+    trust: { before: row.trust, after: null },
+    tools: exposures.map(e => ({
+      name: e.toolName,
+      before: { exposed: e.exposed, sideEffects: e.sideEffects },
+      after: null,
+    })),
+  })
+}

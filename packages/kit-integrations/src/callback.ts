@@ -14,6 +14,7 @@ import { ApiError } from '@rocketflare/kit-core/http/errors'
 import { loggerFor } from '@rocketflare/kit-core/observability/logger'
 import { type ConnectScope, peekConnectState, stepConnectAs } from './connect'
 import { INTEGRATIONS_FEATURE } from './connections'
+import { completeMcpConnectAs } from './mcp-connect'
 
 /** Where the callback sends the browser, and where the vendor is told to. */
 export const INTEGRATIONS_SETTINGS_PATH = '/settings/integrations'
@@ -84,6 +85,11 @@ export async function finishCallback(
     if (key !== 'state') params[key] = value.slice(0, MAX_PARAM_LENGTH)
   }
   try {
+    // A remote MCP server's sign-in: the same state and checks, its own exchange.
+    if (peeked.mcpServerId) {
+      const connected = await completeMcpConnectAs(scope, { state, params })
+      return settingsRedirect({ connected: connected.integrationId }, returnTo)
+    }
     const step = await stepConnectAs(scope, { state, params })
     // A consent that needs a further sign-in: on to the vendor, with a new signed state.
     if ('continueAt' in step) return step.continueAt

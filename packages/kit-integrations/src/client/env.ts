@@ -7,6 +7,7 @@ import type { Tracer } from '@rocketflare/kit-core/observability/internal/tracer
 import type { IntegrationsConfig } from '../config'
 import type { IntegrationsDatabase } from '../internal/database'
 import type { IntegrationUnit } from '../registry'
+import type { McpLimits } from './mcp-transport'
 
 /**
  * The state a connection moved to and why, for whoever notifies the people who can act
@@ -52,6 +53,8 @@ export interface ClientEnv {
   /** Starts a trace for a call made outside any active span (a route, a sync job). */
   readonly tracer?: Tracer
   readonly limits?: Partial<ClientLimits>
+  /** A remote MCP server's exchanges (`mcp-transport.ts`): deadline, size cap, pages. */
+  readonly mcpLimits?: Partial<McpLimits>
   /** Called when a call moves a connection to a worse state (`stateChangeNotifier` is what a caller hands here). */
   readonly onStateChange?: (change: ConnectionStateChange) => void | Promise<void>
 }

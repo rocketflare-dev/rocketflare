@@ -14,6 +14,7 @@
  * the connection's state; the caller decides (`recordProbeVerdict` in `management.ts`).
  */
 
+import { MCP_INTEGRATION_ID } from '@rocketflare/kit-contracts/integrations'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import { type Actor, actorOfAuth } from '@rocketflare/kit-core/permissions/internal/actor'
 import { type ActingParty, createIntegrationClient } from './client/client'
@@ -21,6 +22,7 @@ import type { ClientEnv } from './client/env'
 import type { ConnectionRow } from './connections'
 import type { IntegrationHealth } from './define'
 import { installationBaseUrl } from './internal/base-url'
+import { probeMcpConnection } from './mcp'
 import { registeredIntegration } from './registry'
 
 /** Who a person's request acts as when it probes. */
@@ -40,6 +42,14 @@ export async function probeConnection(
   row: ConnectionRow,
   acting: ProbeActing
 ): Promise<IntegrationHealth> {
+  if (row.integrationId === MCP_INTEGRATION_ID) {
+    // A remote MCP server's health is that `initialize` succeeds (`mcp.ts`).
+    const party: ActingParty =
+      'scheduled' in acting
+        ? { actor: acting.scheduled, userId: null, actingAs: 'system:kit-integrations' }
+        : acting
+    return probeMcpConnection(env, row, party)
+  }
   const registered = registeredIntegration(env.units, row.integrationId)
   const health = registered?.definition.health
   if (!registered || !health) return { ok: true }

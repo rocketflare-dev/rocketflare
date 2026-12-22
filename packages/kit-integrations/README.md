@@ -5,7 +5,7 @@ installation of it, the connections under that (the organisation's own or a pers
 credentials, and the abilities that guard them. A provider is a `defineIntegration` in a unit's
 `integrations` slot, never a table, a route or crypto of its own.
 
-**Not here:** webhooks and the MCP client (later phases). The keyring itself is kit-core's (`identity/providers/internal/keyring.ts`); this
+**Not here:** webhooks (a later phase). The keyring itself is kit-core's (`identity/providers/internal/keyring.ts`); this
 package seals its credentials through it.
 
 ## Where it sits
@@ -18,9 +18,9 @@ Imports: `@rocketflare/kit-contracts`, `@rocketflare/kit-core`, `@rocketflare/ki
 | Folder | What lives there |
 |---|---|
 | (root) | flat: the standard files, the declaration and its registry, the services, the vault and its rotation (one capability) |
-| `client/` | what runs a call: the host-pinned client, its token refresh and OAuth mechanics, whose credential acts, the tools that carry it, and the URL guard and errors they share |
+| `client/` | what runs a call: the host-pinned client, its token refresh and OAuth mechanics, whose credential acts, the tools that carry it, the URL guard and errors they share, and a remote MCP server's transport and sign-in discovery |
 | `internal/` | the database view |
-| `tables/` | `integrations.ts`, the five tenant tables |
+| `tables/` | `integrations.ts`, the five tenant tables; `mcp.ts`, the remote MCP servers' and the organisation's settings |
 
 ## How it works
 
@@ -48,6 +48,17 @@ for a scheduled probe alike. **Tools**
 (`client/tools.ts`) are built by this package's unit for every declared integration and enrich the one
 `tool.called` audit row, in a run or not.
 
+**Remote MCP servers** (`mcp.ts`, `mcp-connect.ts`) are integrations an admin adds at run time under the reserved
+id `mcp`: a row in `integration_mcp_servers`, its connections ordinary connections (slot = the server's id), so the
+vault, refresh, counters, health and notices above are theirs too. `mcpRegistered` turns a row into the registration
+the client reads (the server's host, its auth, an OAuth server's own client in `oauthClient`). The transport is
+`client/mcp-transport.ts` (four JSON-RPC messages over Streamable HTTP through the pinned client, JSON or SSE, a
+deadline and a size cap); OAuth discovery and registration are `client/mcp-oauth.ts` (RFC 9728, RFC 8414, RFC 7591
+only where required, every URL guarded, what was found kept on the row). The app's client id is its own metadata
+document (`mcpClientMetadata`), the callback the foundation's (`callback.ts` hands an MCP state to
+`completeMcpConnectAs`). Health is `initialize`. Who may do what is `Integration { integrationId: 'mcp' }`; the
+organisation's policy (`integration_org_settings`) narrows it.
+
 **Operations** (`health.ts`, `notices.ts`): every call adds to its day's counters
 (`integration_daily_counters`); the hourly task (`unit.ts`, on the agents' `16 * * * *` tick) settles each
 connection's state from them (`degraded` at half of five or more calls failing, `healthy` again under a tenth,
@@ -69,6 +80,8 @@ well), `admin.ts` the platform's counts by state (counts and ids only), `retenti
   row. Never a role name
 - **A secret at rest:** `credentials.ts`, bound to its row. Never a column of plain text
 - **A health check or a test of a connection:** `probe.ts`, which says whom it ran as
+- **Something an admin does to a remote MCP server:** an `…As` service in `mcp.ts`, asking the ability of
+  `mcpInstance`; a step of connecting to one, `mcp-connect.ts`; a message of the protocol, `client/mcp-transport.ts`
 - **How a context reaches an integration:** `client/context.ts`, handed by the SDK's contexts, never built by a plugin
 - **A way to call a vendor or to refresh a token:** `client/`, never an integration's own `fetch`. A host is
   allowed only by `hosts`; a message that carries a URL's query, a header or a vendor's body is a leak
@@ -95,6 +108,9 @@ Each has a test. Never loosen one to make a change pass.
   handed out, even by `credentials()`
 - **OAuth state is signed, bound to organisation, person and installation, and short**; the callback asks
   the ability again; the PKCE verifier travels sealed
+- **Everything an MCP server's discovery names goes through the URL guard**: its resource metadata only on
+  its own host, the authorization server and its endpoints https on public hosts, and the token requests
+  pinned to the endpoint found; a trust or exposure change writes `integration.mcp_exposure_changed`
 - **A person's token is never borrowed silently**: no requester means the organisation's connection;
   `actAs` needs that person's own consent
 - **Who a call ran as is always recorded**: on its span and on the existing `tool.called` row, never a second row

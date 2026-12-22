@@ -88,6 +88,8 @@ const connectStateSchema = z.object({
   returnTo: z.string().max(500).optional(),
   /** The PKCE verifier, sealed. Absent for admin consent. */
   vs: z.string().optional(),
+  /** A remote MCP server's sign-in (`mcp-connect.ts`): the server it is for. */
+  mcpServerId: z.string().uuid().optional(),
   /** A consent's second step: its single-use id, the nonce and what the hook asked to have back. */
   cont: z
     .object({
@@ -98,14 +100,32 @@ const connectStateSchema = z.object({
     .optional(),
 })
 
+/** What a signed connect state carries. */
+export type ConnectState = z.infer<typeof connectStateSchema>
+
 /** What the scope's `fetch` and clock are: the same seams the client uses. */
 export type ConnectScope = IntegrationsScope
+
+/** Sign a connect state: ten minutes, for the callback. */
+export function signConnectState(cfg: IntegrationsScope['cfg'], state: ConnectState) {
+  return signState(cfg, CONNECT_STATE_PURPOSE, state, { ttlSeconds: CONNECT_STATE_TTL_SECONDS })
+}
+
+/** A connect state the callback was handed, verified; null when forged, expired or malformed. */
+export async function readConnectState(
+  cfg: IntegrationsScope['cfg'],
+  token: string
+): Promise<ConnectState | null> {
+  const parsed = connectStateSchema.safeParse(await verifyState(cfg, CONNECT_STATE_PURPOSE, token))
+  return parsed.success ? parsed.data : null
+}
 
 function envOf(scope: ConnectScope): ClientEnv {
   return { ...scope.client, db: scope.db, cfg: scope.cfg, units: scope.units }
 }
 
-const connectAad = (installationId: string, userId: string) =>
+/** The AAD the PKCE verifier is sealed with inside a state. */
+export const connectAad = (installationId: string, userId: string) =>
   `integrations:connect:${installationId}:${userId}`
 
 /**
@@ -116,12 +136,13 @@ const connectAad = (installationId: string, userId: string) =>
 export async function peekConnectState(
   cfg: IntegrationsScope['cfg'],
   token: string
-): Promise<{ integrationId: string; returnTo?: string } | null> {
-  const parsed = connectStateSchema.safeParse(await verifyState(cfg, CONNECT_STATE_PURPOSE, token))
-  if (!parsed.success) return null
+): Promise<{ integrationId: string; returnTo?: string; mcpServerId?: string } | null> {
+  const state = await readConnectState(cfg, token)
+  if (!state) return null
   return {
-    integrationId: parsed.data.integrationId,
-    ...(parsed.data.returnTo ? { returnTo: parsed.data.returnTo } : {}),
+    integrationId: state.integrationId,
+    ...(state.returnTo ? { returnTo: state.returnTo } : {}),
+    ...(state.mcpServerId ? { mcpServerId: state.mcpServerId } : {}),
   }
 }
 
@@ -257,7 +278,7 @@ export async function startConnectAs(
 }
 
 /** Store a grant's tokens on a connection. The refresh token goes first (see `tokens.ts`). */
-async function storeGrant(
+export async function storeGrant(
   scope: ConnectScope,
   ids: { tenantId: string; connectionId: string },
   grant: TokenGrant,
@@ -434,6 +455,13 @@ export async function stepConnectAs(
     )
   }
   const state = verified.data
+  // A remote MCP server's sign-in finishes in `mcp-connect.ts`, never here.
+  if (state.mcpServerId) {
+    throw new BadRequestError(
+      'This sign-in link is invalid or has expired. Start again.',
+      'invalid_state'
+    )
+  }
   if (state.tenantId !== auth.tenantId || state.userId !== auth.user.id) {
     throw new ForbiddenError('This sign-in was started by someone else', 'state_mismatch')
   }

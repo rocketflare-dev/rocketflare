@@ -25,6 +25,7 @@ import {
   integrationTestResponseSchema,
   startIntegrationConnectionRequestSchema,
   startIntegrationConnectionResponseSchema,
+  startIntegrationMcpConnectionRequestSchema,
   updateIntegrationInstallationRequestSchema,
   updateIntegrationMcpPolicyRequestSchema,
   updateIntegrationMcpToolsRequestSchema,
@@ -164,6 +165,16 @@ const MCP_SLUG_TAKEN = {
   code: 'mcp_slug_taken',
   when: 'the organisation has a server with that slug, or an integration of that id names its tools',
 }
+const MCP_NOT_CONNECTED = {
+  status: 409,
+  code: 'not_connected',
+  when: 'no connection the caller may use is made to the server yet: connect it first',
+}
+const MCP_SIGN_IN_UNAVAILABLE = {
+  status: 502,
+  code: 'mcp_sign_in_unavailable',
+  when: "the server does not say how to sign in to it, points its sign-in somewhere not allowed, or takes neither the app's metadata document nor a registration",
+}
 const MCP_SERVER_UNREACHABLE = {
   status: 502,
   code: 'mcp_server_unreachable',
@@ -224,7 +235,7 @@ export const refreshIntegrationMcpToolsRoute = defineRoute({
   method: 'POST',
   path: '/api/integrations/mcp/servers/:id/tools/refresh',
   response: integrationMcpServerToolsResponseSchema,
-  errors: [FORBIDDEN, DARK, NO_SUCH_SERVER, MCP_SERVER_UNREACHABLE],
+  errors: [FORBIDDEN, DARK, NO_SUCH_SERVER, MCP_NOT_CONNECTED, MCP_SERVER_UNREACHABLE],
 })
 
 /** `PUT /api/integrations/mcp/servers/:id/tools`: expose or hide tools, and override what they do. */
@@ -258,4 +269,28 @@ export const removeIntegrationMcpServerRoute = defineRoute({
   response: null,
   status: [204],
   errors: [FORBIDDEN, DARK, NO_SUCH_SERVER],
+})
+
+/**
+ * `POST /api/integrations/mcp/servers/:id/connections`: connect to a server the caller may use. An
+ * admin connects the organisation, a member themselves where the server allows personal
+ * connections. An API key or no sign-in connects at once (a refused key is the 422); OAuth answers
+ * the server's sign-in URL, and the server sends the browser back to the integrations callback.
+ */
+export const startIntegrationMcpConnectionRoute = defineRoute({
+  id: 'integrations.mcp.connect',
+  method: 'POST',
+  path: '/api/integrations/mcp/servers/:id/connections',
+  body: startIntegrationMcpConnectionRequestSchema,
+  response: startIntegrationConnectionResponseSchema,
+  errors: [
+    FORBIDDEN,
+    DARK,
+    NO_SUCH_SERVER,
+    MCP_POLICY_REFUSED,
+    USER_CONNECTIONS_OFF,
+    ALREADY_CONNECTED,
+    CREDENTIAL_REFUSED,
+    MCP_SIGN_IN_UNAVAILABLE,
+  ],
 })
