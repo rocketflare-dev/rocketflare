@@ -114,6 +114,7 @@ export function toConnection(row: ConnectionRow): IntegrationConnection {
     ownerUserId: row.ownerUserId,
     label: row.label,
     externalAccountId: row.externalAccountId,
+    mcpServerId: row.mcpServerId,
     state: row.state,
     scopes: row.scopes,
     lastProblem: row.lastProblem,

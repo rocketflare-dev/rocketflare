@@ -97,7 +97,7 @@ export const ROUTE_CASES: Readonly<Record<string, Readonly<Record<string, CaseGu
   'route:invitations': { I1: B, I2: P, I3: P, I4: P, I5: P, I6: B, I7: B, I8: A },
   'route:keys': { K1: B, K2: P, K3: P },
   'route:knowledge': { N1: P, N2: B, N3: B, N5: B, N6: B, N7: B, N8: B, N9: B },
-  'route:integrations': { N1: B, N2: P, N3: P, N4: P, N5: T, N6: P, N7: P },
+  'route:integrations': { N1: B, N2: P, N3: P, N4: P, N5: T, N6: P, N7: P, N8: P },
   'route:mcp': { C1: P, C2: P, C3: P, C4: A },
   'route:me': { Y1: B, Y2: B, Y3: B },
   'route:members': { M1: B, M2: P, M3: P, M4: P },

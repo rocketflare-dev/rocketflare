@@ -32,3 +32,11 @@ export const integrationSettingsPath = (integrationId: string) =>
 
 /** The settings tab an integration's page is, in `/settings?tab=`. */
 export const integrationTabId = (integrationId: string) => `integration-${integrationId}`
+
+/** Settings → AI tool connections: the organisation's rule over them, and where one is added. */
+export const MCP_OVERVIEW_TAB = 'ai-tools'
+
+/** One AI tool connection's page in Settings: its card, and its tools. */
+export const mcpServerTabId = (slug: string) => `ai-tool-${slug}`
+export const mcpServerSettingsPath = (slug: string) =>
+  `/settings?tab=${encodeURIComponent(mcpServerTabId(slug))}`

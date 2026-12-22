@@ -1074,6 +1074,24 @@ export const LAYOUT = Object.freeze({
         'the write-only API-key form of a card, beside the cards that open it',
       'components/integrations/ConnectIntegrationCard.tsx':
         'the chat card an integration tool answers when the person has not connected it: the mark, one sentence and Connect, beside the cards it starts a connection for',
+      'hooks/useMcpServers.ts':
+        "the AI tool connections' (remote MCP servers) policy, servers, tools and connections: one hook file per resource, a new feature's, so no 0.x path places it",
+      'hooks/useManageableMcpServers.ts':
+        'the AI tool connections the reader may manage, one settings sidebar item each, and the ones a person may link their own account to: over the servers and the role matrix, beside `useManageableIntegrations`',
+      'display/mcp.ts':
+        'the words of an AI tool connection, pure: the address and name checks, the two plain trusts, the three policy choices and a sentence for each tool problem, beside the integration words',
+      'components/integrations/McpServerCard.tsx':
+        'one AI tool connection as the integration card is: status, Test connection, Connect, Turn off, trust and Remove, beside the cards it matches',
+      'components/integrations/McpToolPicker.tsx':
+        "the tools of one AI tool connection with the admin's switch and override, beside the card that holds it",
+      'components/integrations/McpOverview.tsx':
+        "Settings → AI tool connections: the organisation's setting, the list and Add, beside the cards",
+      'components/integrations/McpMyConnections.tsx':
+        'My connections → AI tool connections a person may link their own account to, beside the cards',
+      'components/integrations/AddMcpServerForm.tsx':
+        '"Add an AI tool connection": the address, a short name and how it signs in, beside the cards',
+      'components/integrations/BaseUrlField.tsx':
+        'the address an admin enters for an integration that asks for one, on its card, beside the cards that hold it',
       'components/integrations/OwnAppSection.tsx':
         'the bring-your-own-app section of a card, behind Details: App ID, write-only App secret and the way back, beside the cards that hold it',
       'api/app-version.ts':

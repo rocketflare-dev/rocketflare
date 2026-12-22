@@ -402,7 +402,7 @@ operating it, `SETUP.md` and `docs/DEPLOY.md`.
 
 **Known gaps**
 - No inbound or outbound webhooks: an integration is called, it never pushes events
-- An admin adds a remote MCP server, connects it and picks its tools through `/api/integrations/mcp/…` only: Settings has no screen for it yet. Its exposed tools reach agent runs (and, for a trusted server's reads, chat), never the app's own `/mcp`. A run that acts as a person (`actAs`) uses the organisation's connection to a server, never the person's
+- A remote MCP server is an "AI tool connection" in Settings (the organisation's setting and Add, then one item each with the card, trust and the tool picker) and, where it takes a personal account, in My connections; the CLI has no command to add one. Its exposed tools reach agent runs (and, for a trusted server's reads, chat), never the app's own `/mcp`. A run that acts as a person (`actAs`) uses the organisation's connection to a server, never the person's
 - Revocation at the vendor is best effort and not retried. A member whose membership ends by removal, leaving, an identity provider's sync or event, or a `support` row ending has their own connections revoked first, before the operation's transaction; a block deletes them without a call, and deleting an organisation (a cascade over every member) revokes none. The kit has no account deletion
 - The vendor's redirect must return in the browser that started it (the session and the signed state name one person)
 - Switching an installation back to the operator's app is tested at the service level, not in a browser

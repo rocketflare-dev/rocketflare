@@ -251,6 +251,8 @@ export const integrationConnectionSchema = z.object({
   label: z.string(),
   /** The vendor's account id, shown under Details. */
   externalAccountId: z.string().nullable(),
+  /** The remote MCP server this connection is to (`integrationId` is then `mcp`); null for every other. */
+  mcpServerId: z.string().uuid().nullable().default(null),
   state: integrationConnectionStateSchema,
   /** The scopes the vendor granted, shown under Details. */
   scopes: z.array(z.string()),
@@ -572,6 +574,14 @@ export function mcpToolSideEffects(
   override: IntegrationMcpSideEffects | null
 ): IntegrationMcpSideEffects {
   return override ?? (tool.readOnlyHint === true ? 'read' : 'write')
+}
+
+/** Does `policy` admit a server of `trust`? The one rule: the services and the screens ask it. */
+export function mcpPolicyAdmits(
+  policy: IntegrationMcpServerPolicy,
+  trust: IntegrationMcpTrust
+): boolean {
+  return policy === 'any' || (policy === 'trusted_only' && trust === 'trusted')
 }
 
 /** One server. Never a credential: only whether the organisation's key or sign-in is held. */
