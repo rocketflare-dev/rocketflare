@@ -7,6 +7,8 @@
 /** The sample arguments for every key function, by its path. A new function needs a line. */
 export const SAMPLE_ARGS: Readonly<Record<string, readonly unknown[]>> = {
   'oauthConsent.detail': ['req-1'],
+  'integrations.mcpTools': ['srv-1'],
+  'integrations.mcpConnections': ['mine'],
   'members.list': [{ page: 2, q: 'ann' }],
   'invitations.list': [{ page: 2 }],
   'invitations.details': ['tok-1'],
