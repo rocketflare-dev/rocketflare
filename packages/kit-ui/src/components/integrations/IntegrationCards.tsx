@@ -52,6 +52,7 @@ import { instanceOf } from '../permissions/AbilityContext'
 import { ConfirmModal, EmptyState, SectionPanelSkeleton } from '../shared'
 import { ApiKeyForm } from './ApiKeyForm'
 import { BaseUrlField } from './BaseUrlField'
+import { addressFieldId, IntegrationOutbound } from './IntegrationOutbound'
 import { IntegrationUpdates } from './IntegrationUpdates'
 import { OwnAppSection } from './OwnAppSection'
 
@@ -429,6 +430,7 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
           field={integration.baseUrl}
           installation={installation}
           busy={busy}
+          inputId={addressFieldId(integration.id)}
           onSave={baseUrl =>
             update.mutateAsync({ integrationId: integration.id, body: { baseUrl } })
           }
@@ -545,6 +547,9 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
               canReplay={mayChangeUpdates}
               canRotate={mayChangeUpdates}
             />
+          )}
+          {scope === 'org' && mayChangeUpdates && (
+            <IntegrationOutbound integration={integration} installation={installation} />
           )}
           {mayConfigure && integration.auth.includes('oauth2') && (
             <OwnAppSection

@@ -1106,6 +1106,8 @@ export const LAYOUT = Object.freeze({
         "the tools of one AI tool connection with the admin's switch and override, beside the card that holds it",
       'components/integrations/IntegrationUpdates.tsx':
         'the card\'s "Updates from <Vendor>": what the vendor sent, Replay, the address with Copy and Rotate secret, under its Details, beside the card that holds it',
+      'components/integrations/IntegrationOutbound.tsx':
+        'the card\'s "Sends to <Vendor>": the declared sends with their switch, Turn on again and Recent sends with Replay, under its Details, beside the card that holds it',
       'components/integrations/McpOverview.tsx':
         "Settings → AI tool connections: the organisation's setting, the list and Add, beside the cards",
       'components/integrations/McpMyConnections.tsx':

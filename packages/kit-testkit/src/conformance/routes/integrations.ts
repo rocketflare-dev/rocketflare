@@ -33,6 +33,10 @@
  * - N10 PROMISED: the endpoints' list answers the owner what parses (none for an integration that
  *   made none) and a member the same empty list; rotating an unknown endpoint's secret is the
  *   declared 404; dark, 404 `feature_disabled`.
+ * - N11 PROMISED: the outbound webhooks: the list and the delivery log answer the owner what parses
+ *   (none declared by the check's integration, an empty log); a switch for a webhook the
+ *   integration never declared, or an unknown integration, and a Replay of an unknown delivery are
+ *   the declared 404; dark, each is 404 `feature_disabled`.
  * - Each route refuses a request with no credentials.
  */
 
@@ -46,11 +50,14 @@ import {
   listIntegrationDeliveriesRoute,
   listIntegrationMcpServersRoute,
   listIntegrationMcpToolsRoute,
+  listIntegrationOutboundDeliveriesRoute,
+  listIntegrationOutboundRoute,
   listIntegrationWebhookEndpointsRoute,
   refreshIntegrationMcpToolsRoute,
   removeIntegrationConnectionRoute,
   removeIntegrationMcpServerRoute,
   replayIntegrationDeliveryRoute,
+  replayIntegrationOutboundDeliveryRoute,
   rotateIntegrationWebhookSecretRoute,
   startIntegrationConnectionRoute,
   startIntegrationMcpConnectionRoute,
@@ -59,6 +66,7 @@ import {
   updateIntegrationMcpPolicyRoute,
   updateIntegrationMcpToolsRoute,
   updateIntegrationMcpTrustRoute,
+  updateIntegrationOutboundRoute,
 } from '@rocketflare/kit-contracts/routes/integrations'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { apiKeyAuth, defineIntegration } from '@rocketflare/kit-integrations/define'
@@ -526,6 +534,59 @@ export const describeIntegrationsRoutes = conformance(
       )
     })
 
+    it('N11 integrations.outbound: the list and the log parse; an undeclared switch and an unknown delivery are 404; dark is 404', async () => {
+      const { owner } = await org()
+      const query = { query: { integrationId: CONFORMANCE_INTEGRATION } }
+      const list = (await expectAnswer(
+        host,
+        listIntegrationOutboundRoute,
+        await callAs(host, listIntegrationOutboundRoute, owner, query)
+      )) as { items: unknown[] }
+      expect(list.items).toEqual([])
+      const log = (await expectAnswer(
+        host,
+        listIntegrationOutboundDeliveriesRoute,
+        await callAs(host, listIntegrationOutboundDeliveriesRoute, owner, query)
+      )) as { items: unknown[] }
+      expect(log.items).toEqual([])
+      const undeclared = {
+        params: { integrationId: CONFORMANCE_INTEGRATION, key: 'never-declared' },
+        body: { enabled: true },
+      }
+      await expectRefusal(
+        await callAs(host, updateIntegrationOutboundRoute, owner, undeclared),
+        declared(updateIntegrationOutboundRoute, 404, 'not_found')
+      )
+      await expectRefusal(
+        await callAs(host, updateIntegrationOutboundRoute, owner, {
+          params: { integrationId: 'no-such-integration', key: 'never-declared' },
+          body: { enabled: true },
+        }),
+        declared(updateIntegrationOutboundRoute, 404, 'not_found')
+      )
+      await expectRefusal(
+        await callAs(host, replayIntegrationOutboundDeliveryRoute, owner, params(NO_SUCH_ID)),
+        declared(replayIntegrationOutboundDeliveryRoute, 404, 'not_found')
+      )
+      const dark = { without: 'integrations' as const }
+      await expectRefusal(
+        await callAs(host, listIntegrationOutboundRoute, owner, query, dark),
+        declared(listIntegrationOutboundRoute, 404, 'feature_disabled')
+      )
+      await expectRefusal(
+        await callAs(host, listIntegrationOutboundDeliveriesRoute, owner, query, dark),
+        declared(listIntegrationOutboundDeliveriesRoute, 404, 'feature_disabled')
+      )
+      await expectRefusal(
+        await callAs(host, updateIntegrationOutboundRoute, owner, undeclared, dark),
+        declared(updateIntegrationOutboundRoute, 404, 'feature_disabled')
+      )
+      await expectRefusal(
+        await callAs(host, replayIntegrationOutboundDeliveryRoute, owner, params(NO_SUCH_ID), dark),
+        declared(replayIntegrationOutboundDeliveryRoute, 404, 'feature_disabled')
+      )
+    })
+
     const one = () => ({ params: { id: NO_SUCH_ID } })
     const integration = () => withIntegration
     itRequiresSignIn(host, getIntegrationOverviewRoute)
@@ -553,6 +614,17 @@ export const describeIntegrationsRoutes = conformance(
       ...one(),
       body: { overlapMinutes: 60 },
     }))
+    itRequiresSignIn(host, listIntegrationOutboundRoute, () => ({
+      query: { integrationId: CONFORMANCE_INTEGRATION },
+    }))
+    itRequiresSignIn(host, updateIntegrationOutboundRoute, () => ({
+      params: { integrationId: CONFORMANCE_INTEGRATION, key: 'never-declared' },
+      body: { enabled: true },
+    }))
+    itRequiresSignIn(host, listIntegrationOutboundDeliveriesRoute, () => ({
+      query: { integrationId: CONFORMANCE_INTEGRATION },
+    }))
+    itRequiresSignIn(host, replayIntegrationOutboundDeliveryRoute, one)
     itRequiresSignIn(host, listIntegrationMcpServersRoute)
     itRequiresSignIn(host, getIntegrationMcpPolicyRoute)
     itRequiresSignIn(host, listIntegrationMcpToolsRoute, one)
