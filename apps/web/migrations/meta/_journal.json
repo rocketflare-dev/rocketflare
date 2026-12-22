@@ -470,6 +470,13 @@
       "when": 1797967740255,
       "tag": "0066_kit-integrations-mcp-approval-cleanup",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1797971828005,
+      "tag": "0067_kit-integrations-mcp-personal-choices",
+      "breakpoints": true
     }
   ]
 }

@@ -17,6 +17,7 @@ import {
   type IntegrationMcpToolProblem,
   type IntegrationOwnership,
   integrationMcpServerSlugSchema,
+  mcpPersonalChoiceAllowed,
   publicHttpsUrlProblem,
 } from '@rocketflare/kit-contracts/integrations'
 
@@ -87,6 +88,26 @@ export const MCP_APPROVAL_CHOICES: readonly {
 
 export function approvalLabel(approval: IntegrationMcpToolApproval): string {
   return MCP_APPROVAL_CHOICES.find(c => c.value === approval)?.label ?? approval
+}
+
+/** Beside a tool's choice in My connections while it is the organisation's own. */
+export const SET_BY_ORGANISATION_LABEL = 'Set by your organisation'
+
+/** Puts a tool, or every tool, back to what the organisation chose. */
+export const BACK_TO_ORGANISATION_LABEL = "Back to your organisation's setting"
+
+/** What My connections says above a connection's tools. */
+export const MY_TOOLS_HELP =
+  'Your organisation decides what each tool may do. You can make any of them stricter for your own account, never looser.'
+
+/** Which choices a person is offered where the organisation chose `floor`: that one, and every stricter. */
+export function personalChoices(floor: IntegrationMcpToolApproval): typeof MCP_APPROVAL_CHOICES {
+  return MCP_APPROVAL_CHOICES.filter(c => mcpPersonalChoiceAllowed(floor, c.value))
+}
+
+/** What the opened row says of the organisation's choice. */
+export function organisationChoseSentence(floor: IntegrationMcpToolApproval): string {
+  return `Your organisation chose ${approvalLabel(floor)}.`
 }
 
 /** What a group's choice says when its tools are not all set the same. */

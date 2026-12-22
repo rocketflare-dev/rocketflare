@@ -12,11 +12,13 @@
 
 import { packRules } from '@casl/ability/extra'
 import type { AnyUiPlugin } from '@rocketflare/kit-sdk/plugin-types'
-import { roleThatCan, roleThatCannot } from '@rocketflare/kit-testkit/fixtures/roles'
+import { roleThatCan, roleThatCannot, roleWhere } from '@rocketflare/kit-testkit/fixtures/roles'
+import { instanceOf } from '@rocketflare/kit-ui/components/permissions/AbilityContext'
 import {
   ASKS_ANYWAY_LABEL,
   addressProblemWords,
   allowWritesWords,
+  BACK_TO_ORGANISATION_LABEL,
   EFFECT_LABELS,
   MCP_ADD_LABEL,
   MCP_APPROVAL_CHOICES,
@@ -34,6 +36,7 @@ import {
   offeredSentence,
   policyOffHint,
   policyOverrideNote,
+  SET_BY_ORGANISATION_LABEL,
   TOOL_PROBLEM_WORDS,
 } from '@rocketflare/kit-ui/display/mcp'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
@@ -1212,6 +1215,254 @@ describe('My connections: AI tool connections', () => {
       session,
     })
     await screen.findByRole('listitem', { name: 'Acme tracker' })
+    expect(mainViewText(container)).not.toMatch(JARGON)
+  })
+})
+
+describe('My connections: making a connection’s tools stricter', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  const OWN = ID(21)
+  const URL_OWN = `/api/integrations/mcp/connections/${OWN}/tools`
+
+  /** A person's own tool: the organisation's choice (`approval`), theirs (`mine`) and what applies. */
+  const mineTool = (name: string, over: Record<string, unknown> = {}) => ({
+    ...tool(name, { title: name }),
+    mine: null as 'ask' | 'off' | null,
+    effective: 'allow',
+    ...over,
+  })
+
+  function own(init: { policy?: 'trusted_only' | 'any' } = {}) {
+    const w = world({
+      servers: [server(1, { ownership: 'both', logo: LOGO })],
+      connections: [
+        connection(21, ID(1), { ownerType: 'user', ownerUserId: IDS.user, label: 'Mine' }),
+      ],
+      policy: init.policy ?? 'any',
+    })
+    const state = {
+      tools: [
+        mineTool('search', { title: 'Search issues' }),
+        mineTool('list_projects', { title: 'List projects', approval: 'ask', effective: 'ask' }),
+        mineTool('create_issue', {
+          title: 'Create issue',
+          readOnlyHint: false,
+          approval: 'ask',
+          effective: 'ask',
+          effectiveSideEffects: 'write',
+          description: 'Opens a new issue.',
+        }),
+        mineTool('purge', {
+          title: 'Purge everything',
+          readOnlyHint: false,
+          approval: 'off',
+          effective: 'off',
+          effectiveSideEffects: 'write',
+          description: 'Deletes it all.',
+        }),
+      ],
+    }
+    const answer = () => ({
+      connectionId: OWN,
+      policy: w.state.policy,
+      server: w.state.servers[0],
+      fetchedAt: NOW,
+      tools: state.tools,
+    })
+    const routes = {
+      ...w.routes,
+      [URL_OWN]: answer,
+      [`PUT ${URL_OWN}`]: (init: RequestInit | undefined) => {
+        for (const change of JSON.parse(String(init?.body)).tools) {
+          state.tools = state.tools.map(t =>
+            t.name === change.name
+              ? {
+                  ...t,
+                  mine: change.approval,
+                  effective: change.approval ?? t.approval,
+                }
+              : t
+          )
+        }
+        return answer()
+      },
+      [`DELETE ${URL_OWN}`]: () => {
+        state.tools = state.tools.map(t => ({ ...t, mine: null, effective: t.approval }))
+        return answer()
+      },
+    }
+    return { w, state, routes }
+  }
+
+  /** Every body sent to the person's own tools, in order. */
+  const sent = (fetchMock: ReturnType<typeof stubFetch>) =>
+    fetchMock.mock.calls
+      .filter(([u, i]) => String(u).endsWith(URL_OWN) && i?.method === 'PUT')
+      .map(([, i]) => JSON.parse(String(i?.body)))
+
+  /** A person who may manage their own AI tool connection, and not the organisation's. */
+  function person() {
+    const me = instanceOf('IntegrationConnection', {
+      integrationId: 'mcp',
+      ownerType: 'user',
+      ownerUserId: IDS.user,
+    })
+    const role = roleWhere(a => a.can('manage', me) && !a.can('update', mcpIntegration()))
+    return role ? sessionFor(role) : null
+  }
+  const mcpIntegration = () => instanceOf('Integration', { integrationId: 'mcp' })
+
+  async function open(session: NonNullable<ReturnType<typeof person>>, routes: object) {
+    const fetchMock = stubFetch(routes as never)
+    const view = renderWithProviders(<MyConnections />, { route: MY_CONNECTIONS_PATH, session })
+    const mine = await screen.findByRole('listitem', { name: 'Acme tracker' })
+    await within(mine).findByRole('region', { name: /^Tools/ })
+    return { fetchMock, mine, ...view }
+  }
+
+  it('R2: the list is the admin’s own, a logo header and the two groups with one choice per tool, and offers only what is as strict as the organisation chose', async ({
+    skip,
+  }) => {
+    const session = person()
+    if (!session) return skip('no role of this app lets a person manage only their own connection')
+    const { routes } = own()
+    const { mine } = await open(session, routes)
+    // The logo header, then the groups the admin sees.
+    expect(within(mine).getByRole('heading', { name: 'Acme tracker' })).toBeInTheDocument()
+    expect(mine.querySelector(`img[src="${LOGO}"]`)).not.toBeNull()
+    expect(within(mine).getByRole('list', { name: MCP_TOOL_GROUPS.read })).toBeInTheDocument()
+    expect(within(mine).getByRole('list', { name: MCP_TOOL_GROUPS.write })).toBeInTheDocument()
+    // Not the admin's: nothing to check for, nothing to correct.
+    expect(within(mine).queryByRole('button', { name: 'Check for new tools' })).toBeNull()
+    // Where the organisation chose Always allow, all three; Needs approval, that and Off.
+    const choicesOf = (name: string) => {
+      fireEvent.click(within(mine).getByRole('button', { name }))
+      const menu = within(mine).getByRole('menu')
+      const labels = within(menu)
+        .getAllByRole('menuitemradio')
+        .map(i => i.querySelector('.font-medium')?.textContent)
+      fireEvent.keyDown(document, { key: 'Escape' })
+      return labels
+    }
+    expect(choicesOf('Search issues: Always allow')).toEqual([
+      'Always allow',
+      'Needs approval',
+      'Off',
+    ])
+    expect(choicesOf('Create issue: Needs approval')).toEqual(['Needs approval', 'Off'])
+    // Where it chose Off: Off, said, and nothing to choose.
+    expect(within(mine).queryByRole('button', { name: /^Purge everything/ })).toBeNull()
+    expect(within(mine).getByRole('img', { name: 'Purge everything: Off' })).toBeInTheDocument()
+    // "Set by your organisation" sits beside every choice nobody changed.
+    expect(within(mine).getAllByText(SET_BY_ORGANISATION_LABEL)).toHaveLength(4)
+  })
+
+  it('R2: a choice sends that tool alone, and Back to your organisation’s setting is per tool and for all', async ({
+    skip,
+  }) => {
+    const session = person()
+    if (!session) return skip('no role of this app lets a person manage only their own connection')
+    const { routes } = own()
+    const { mine, fetchMock } = await open(session, routes)
+    fireEvent.click(within(mine).getByRole('button', { name: 'Search issues: Always allow' }))
+    fireEvent.click(within(mine).getByRole('menuitemradio', { name: /Needs approval/ }))
+    await waitFor(() =>
+      expect(requestBody(fetchMock, `PUT ${URL_OWN}`)).toEqual({
+        tools: [{ name: 'search', approval: 'ask' }],
+      })
+    )
+    fireEvent.click(
+      await within(mine).findByRole('button', { name: 'Create issue: Needs approval' })
+    )
+    fireEvent.click(within(mine).getByRole('menuitemradio', { name: /Off/ }))
+    await within(mine).findByRole('button', { name: 'Create issue: Off' })
+    // Two tools are now the person's own: each has its own way back, and so has the list.
+    expect(
+      within(mine).getAllByRole('button', { name: BACK_TO_ORGANISATION_LABEL }).length
+    ).toBeGreaterThanOrEqual(3)
+    const row = within(mine)
+      .getByRole('button', { name: 'Search issues: Needs approval' })
+      .closest('li') as HTMLElement
+    fireEvent.click(within(row).getByRole('button', { name: BACK_TO_ORGANISATION_LABEL }))
+    await within(mine).findByRole('button', { name: 'Search issues: Always allow' })
+    expect(sent(fetchMock).at(-1)).toEqual({ tools: [{ name: 'search', approval: null }] })
+    // The one above the list comes first.
+    const all = within(mine).getAllByRole('button', {
+      name: BACK_TO_ORGANISATION_LABEL,
+    })[0] as HTMLElement
+    fireEvent.click(all)
+    await within(mine).findByRole('button', { name: 'Create issue: Needs approval' })
+    expect(
+      fetchMock.mock.calls.some(([u, i]) => String(u).endsWith(URL_OWN) && i?.method === 'DELETE')
+    ).toBe(true)
+    expect(within(mine).queryByRole('button', { name: BACK_TO_ORGANISATION_LABEL })).toBeNull()
+  })
+
+  it('R2: a group sets every tool in it the organisation left open, and never a tool it turned Off', async ({
+    skip,
+  }) => {
+    const session = person()
+    if (!session) return skip('no role of this app lets a person manage only their own connection')
+    const { routes } = own()
+    const { mine, fetchMock } = await open(session, routes)
+    fireEvent.click(
+      within(mine).getByRole('button', { name: 'Every tool that changes things: Needs approval' })
+    )
+    // A group offers only the stricter choices; Always allow is the organisation's to give.
+    const menu = within(mine).getByRole('menu')
+    expect(within(menu).queryByRole('menuitemradio', { name: /Always allow/ })).toBeNull()
+    fireEvent.click(within(menu).getByRole('menuitemradio', { name: /Off/ }))
+    await waitFor(() =>
+      expect(requestBody(fetchMock, `PUT ${URL_OWN}`)).toEqual({
+        tools: [{ name: 'create_issue', approval: 'off' }],
+      })
+    )
+  })
+
+  it('R7: while every tool asks first the list says so, and the organisation’s setting is named beside the tools', async ({
+    skip,
+  }) => {
+    const session = person()
+    if (!session) return skip('no role of this app lets a person manage only their own connection')
+    const { routes } = own({ policy: 'trusted_only' })
+    const { mine } = await open(session, routes)
+    expect(within(mine).getByText(policyOverrideNote('trusted_only') as string)).toBeInTheDocument()
+    expect(within(mine).getAllByText(ASKS_ANYWAY_LABEL).length).toBeGreaterThan(0)
+  })
+
+  it('R5: the choices follow the role matrix on the person’s own connection: a role that may only read it sees none', async ({
+    skip,
+  }) => {
+    const me = instanceOf('IntegrationConnection', {
+      integrationId: 'mcp',
+      ownerType: 'user',
+      ownerUserId: IDS.user,
+    })
+    const reader = roleWhere(a => a.can('read', me) && !a.can('update', me))
+    if (!reader) return skip('no role of this app reads a connection it may not change')
+    const { routes } = own()
+    const fetchMock = stubFetch(routes as never)
+    renderWithProviders(<MyConnections />, {
+      route: MY_CONNECTIONS_PATH,
+      session: sessionFor(reader),
+    })
+    await screen.findByRole('listitem', { name: 'Acme tracker' })
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    expect(screen.queryByRole('region', { name: /^Tools/ })).toBeNull()
+    expect(fetchMock.mock.calls.some(([u]) => String(u).endsWith(URL_OWN))).toBe(false)
+  })
+
+  it('R6: the list says none of the technical words, with the choices opened and the tool described', async ({
+    skip,
+  }) => {
+    const session = person()
+    if (!session) return skip('no role of this app lets a person manage only their own connection')
+    const { routes } = own()
+    const { mine, container } = await open(session, routes)
+    fireEvent.click(within(mine).getByRole('button', { name: 'More about Search issues' }))
+    fireEvent.click(within(mine).getByRole('button', { name: 'Search issues: Always allow' }))
+    expect(within(mine).getByText('Your organisation chose Always allow.')).toBeInTheDocument()
     expect(mainViewText(container)).not.toMatch(JARGON)
   })
 })

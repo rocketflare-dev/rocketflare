@@ -20,6 +20,12 @@
  *   and a side-effect override. Rows, not a field of the cache, so a refresh never loses a
  *   decision and a tool the server drops and lists again comes back as the admin left it. No row
  *   is not offered.
+ * - `integration_mcp_connection_tool_choices` (declared in `integrations.ts`, which holds the connections it points at) — a person's own, stricter choice for one tool of
+ *   THEIR connection (`ask` or `off`; never `allow`, which is the admin's to give). Keyed to the
+ *   connection by `(tenant_id, connection_id)` and deleted with it. A row is kept only where it is
+ *   stricter than the admin's choice when it was made; what applies is always the strictest of
+ *   the organisation's setting, the admin's choice and this row (`mcpEffectiveApproval`), so a row
+ *   the admin later overtakes does no harm. No row: the organisation's choice.
  */
 import type {
   IntegrationMcpAuth,

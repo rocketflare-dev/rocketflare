@@ -856,6 +856,8 @@ export const LAYOUT = Object.freeze({
         'new in 1.x: remote MCP servers as an organisation manages them: policy, servers, tools, trust, health',
       'mcp-connect.ts':
         'new in 1.x: connecting to a remote MCP server: none, an API key, or OAuth with the app’s client metadata document',
+      'mcp-personal.ts':
+        'new in 1.x: a person’s own, stricter choice for a tool of their own AI tool connection, under the admin’s choice',
       'health.ts':
         'new in 1.x: a connection’s state from its daily call counters and the hourly probe',
       'notices.ts':

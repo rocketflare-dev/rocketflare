@@ -610,17 +610,42 @@ export function mcpDefaultApproval(
   return mcpToolSideEffects(tool, override) === 'read' ? 'allow' : 'ask'
 }
 
+/** How strict each choice is: Always allow the loosest, then Needs approval, then Off. */
+const APPROVAL_STRICTNESS: Record<IntegrationMcpToolApproval, number> = { allow: 0, ask: 1, off: 2 }
+
+/** The stricter of two choices. */
+export function mcpStricter(
+  a: IntegrationMcpToolApproval,
+  b: IntegrationMcpToolApproval
+): IntegrationMcpToolApproval {
+  return APPROVAL_STRICTNESS[b] > APPROVAL_STRICTNESS[a] ? b : a
+}
+
 /**
- * How a tool is offered now: the organisation's policy over the tool's own choice. `off` offers
- * nothing; `trusted_only` (every tool asks first) turns `allow` into `ask`. The one rule: the
- * services and the screens ask it.
+ * May a person choose `own` where the admin chose `admin`? Only the same or stricter: the admin's
+ * choice is the floor. The one rule the service refuses by and the screen offers by.
+ */
+export function mcpPersonalChoiceAllowed(
+  admin: IntegrationMcpToolApproval,
+  own: IntegrationMcpToolApproval
+): boolean {
+  return APPROVAL_STRICTNESS[own] >= APPROVAL_STRICTNESS[admin]
+}
+
+/**
+ * How a tool is offered now: the strictest of the organisation's policy, the admin's choice and,
+ * for a call made with a person's OWN connection, that person's choice (`own`, null when they made
+ * none or the connection is the organisation's). `off` offers nothing; `trusted_only` (every tool
+ * asks first) turns `allow` into `ask`. The one rule: the services and the screens ask it.
  */
 export function mcpEffectiveApproval(
   policy: IntegrationMcpServerPolicy,
-  approval: IntegrationMcpToolApproval
+  approval: IntegrationMcpToolApproval,
+  own: IntegrationMcpToolApproval | null = null
 ): IntegrationMcpToolApproval {
-  if (policy === 'off' || approval === 'off') return 'off'
-  return policy === 'trusted_only' ? 'ask' : approval
+  const set: IntegrationMcpToolApproval =
+    policy === 'off' || approval === 'off' ? 'off' : policy === 'trusted_only' ? 'ask' : approval
+  return own ? mcpStricter(set, own) : set
 }
 
 /**
@@ -764,6 +789,60 @@ export const updateIntegrationMcpToolsRequestSchema = z
   .strict()
 export type UpdateIntegrationMcpToolsRequest = z.infer<
   typeof updateIntegrationMcpToolsRequestSchema
+>
+
+/**
+ * What a person may choose for one tool of their own connection: only Needs approval or Off
+ * (Always allow is the admin's to give, and the loosest there is). Which of the two is open
+ * depends on the admin's choice (`mcpPersonalChoiceAllowed`).
+ */
+export const integrationMcpPersonalApprovalSchema = z.enum(['ask', 'off'])
+export type IntegrationMcpPersonalApproval = z.infer<typeof integrationMcpPersonalApprovalSchema>
+
+/**
+ * `GET|PUT|DELETE /api/integrations/mcp/connections/:id/tools`: a person's own AI tool connection,
+ * its tools as the organisation chose them (`approval`, the floor), the person's own stricter
+ * choice (`mine`, null when they made none) and what applies to a call made with it (`effective`:
+ * the strictest of the organisation's setting, the admin's choice and `mine`).
+ */
+export const integrationMcpMyToolSchema = integrationMcpServerToolSchema.extend({
+  mine: integrationMcpPersonalApprovalSchema.nullable(),
+  effective: integrationMcpToolApprovalSchema,
+})
+export type IntegrationMcpMyTool = z.infer<typeof integrationMcpMyToolSchema>
+
+export const integrationMcpMyToolsResponseSchema = integrationMcpServerToolsResponseSchema
+  .omit({ tools: true, missing: true })
+  .extend({
+    connectionId: z.string().uuid(),
+    /** The organisation's setting, which still limits every tool. */
+    policy: integrationMcpServerPolicySchema,
+    tools: z.array(integrationMcpMyToolSchema),
+  })
+export type IntegrationMcpMyToolsResponse = z.infer<typeof integrationMcpMyToolsResponseSchema>
+
+/**
+ * `PUT /api/integrations/mcp/connections/:id/tools`: set each named tool to `ask` or `off`, or
+ * `null` to go back to the organisation's choice. A choice looser than the admin's is a 400.
+ */
+export const updateIntegrationMcpMyToolsRequestSchema = z
+  .object({
+    tools: z
+      .array(
+        z
+          .object({
+            name: z.string().min(1).max(128),
+            approval: integrationMcpPersonalApprovalSchema.nullable(),
+          })
+          .strict()
+      )
+      .min(1)
+      .max(1000)
+      .refine(tools => new Set(tools.map(t => t.name)).size === tools.length, 'a tool named twice'),
+  })
+  .strict()
+export type UpdateIntegrationMcpMyToolsRequest = z.infer<
+  typeof updateIntegrationMcpMyToolsRequestSchema
 >
 
 /**

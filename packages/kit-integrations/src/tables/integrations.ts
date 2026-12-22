@@ -295,3 +295,34 @@ export const integrationActAsConsents = pgTable(
     tenantIsolation('integration_act_as_consents'),
   ]
 )
+
+export const integrationMcpConnectionToolChoices = pgTable(
+  'integration_mcp_connection_tool_choices',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantRef(tenants),
+    connectionId: uuid('connection_id').notNull(),
+    /** The tool's name on the server, as `tools/list` gave it. */
+    toolName: text('tool_name').notNull(),
+    /** `ask` or `off`: only ever stricter than the admin's choice. */
+    approval: text('approval').$type<'ask' | 'off'>().notNull(),
+    ...timestamps(),
+  },
+  table => [
+    foreignKey({
+      columns: [table.tenantId, table.connectionId],
+      foreignColumns: [integrationConnections.tenantId, integrationConnections.id],
+      name: 'integration_mcp_connection_tool_choices_connection_fk',
+    }).onDelete('cascade'),
+    uniqueIndex('integration_mcp_connection_tool_choices_tool_idx').on(
+      table.tenantId,
+      table.connectionId,
+      table.toolName
+    ),
+    check(
+      'integration_mcp_connection_tool_choices_approval_chk',
+      sql`${table.approval} IN ('ask', 'off')`
+    ),
+    tenantIsolation('integration_mcp_connection_tool_choices'),
+  ]
+)

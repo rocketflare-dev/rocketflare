@@ -18,9 +18,12 @@ import {
   mcpDefaultApproval,
   mcpEffectiveApproval,
   mcpLogoSchema,
+  mcpPersonalChoiceAllowed,
+  mcpStricter,
   mcpToolSideEffects,
   publicHttpsUrlProblem,
   updateIntegrationInstallationRequestSchema,
+  updateIntegrationMcpMyToolsRequestSchema,
   updateIntegrationMcpPolicyRequestSchema,
   updateIntegrationMcpToolsRequestSchema,
 } from '../../src/integrations'
@@ -228,6 +231,47 @@ describe('tools, their choices and the policy', () => {
     ])
   })
 
+  it('the effective choice is the strictest of the setting, the admin’s choice and the person’s, and a person is never looser than the admin', () => {
+    const all = ['allow', 'ask', 'off'] as const
+    const rows: string[] = []
+    for (const policy of ['off', 'trusted_only', 'any'] as const) {
+      for (const admin of all) {
+        for (const own of [null, 'ask', 'off'] as const) {
+          const base = mcpEffectiveApproval(policy, admin)
+          const got = mcpEffectiveApproval(policy, admin, own)
+          // Never looser than either, and exactly the stricter of the two.
+          expect(got).toBe(mcpStricter(base, own ?? 'allow'))
+          rows.push(`${policy}/${admin}/${own} ${got}`)
+        }
+      }
+    }
+    expect(rows).toContain('any/allow/null allow')
+    expect(rows).toContain('any/allow/ask ask')
+    expect(rows).toContain('any/ask/off off')
+    expect(rows).toContain('any/off/ask off')
+    expect(rows).toContain('trusted_only/allow/null ask')
+    expect(rows).toContain('trusted_only/allow/off off')
+    expect(rows).toContain('off/allow/ask off')
+    expect(
+      all.flatMap(admin =>
+        all.filter(own => mcpPersonalChoiceAllowed(admin, own)).map(o => `${admin}>${o}`)
+      )
+    ).toEqual(['allow>allow', 'allow>ask', 'allow>off', 'ask>ask', 'ask>off', 'off>off'])
+  })
+
+  it('a person’s request names Needs approval or Off, or null to go back; never Always allow', () => {
+    const ok = (approval: unknown) =>
+      updateIntegrationMcpMyToolsRequestSchema.safeParse({ tools: [{ name: 'a', approval }] })
+        .success
+    expect([ok('ask'), ok('off'), ok(null), ok('allow'), ok(undefined)]).toEqual([
+      true,
+      true,
+      true,
+      false,
+      false,
+    ])
+  })
+
   it('a logo is a small raster data URL, never SVG or a link', () => {
     expect(mcpLogoSchema.safeParse('data:image/png;base64,iVBORw0KGgo=').success).toBe(true)
     for (const value of [
@@ -277,13 +321,16 @@ describe('the routes', () => {
 
   it('R2 every way to manage a server is a route beside the foundation’s, and every change names its 403', () => {
     expect(mcpRoutes.map(r => `${r.method} ${r.path}`).sort()).toEqual([
+      'DELETE /api/integrations/mcp/connections/:id/tools',
       'DELETE /api/integrations/mcp/servers/:id',
+      'GET /api/integrations/mcp/connections/:id/tools',
       'GET /api/integrations/mcp/policy',
       'GET /api/integrations/mcp/servers',
       'GET /api/integrations/mcp/servers/:id/tools',
       'POST /api/integrations/mcp/servers',
       'POST /api/integrations/mcp/servers/:id/connections',
       'POST /api/integrations/mcp/servers/:id/tools/refresh',
+      'PUT /api/integrations/mcp/connections/:id/tools',
       'PUT /api/integrations/mcp/policy',
       'PUT /api/integrations/mcp/servers/:id/tools',
     ])

@@ -15,6 +15,7 @@
  * - `GET|POST /mcp/servers`            — the servers the reader may use; add one (admin).
  * - `POST /mcp/servers/:id/connections` — connect to one (a key or none at once; OAuth answers its URL).
  * - `GET|PUT /mcp/servers/:id/tools`, `POST …/tools/refresh` — its tools, each allow, ask or off.
+ * - `GET|PUT|DELETE /mcp/connections/:id/tools` — the reader's own connection: make tools stricter, or back.
  * - `DELETE /mcp/servers/:id`         — remove it.
  *
  * Thin: each handler validates, calls ONE service of `@rocketflare/kit-integrations` with the
@@ -28,6 +29,7 @@ import {
   startIntegrationConnectionRequestSchema,
   startIntegrationMcpConnectionRequestSchema,
   updateIntegrationInstallationRequestSchema,
+  updateIntegrationMcpMyToolsRequestSchema,
   updateIntegrationMcpPolicyRequestSchema,
   updateIntegrationMcpToolsRequestSchema,
 } from '@rocketflare/kit-contracts/integrations'
@@ -58,6 +60,11 @@ import {
   updateMcpToolsAs,
 } from '@rocketflare/kit-integrations/mcp'
 import { startMcpConnectionAs } from '@rocketflare/kit-integrations/mcp-connect'
+import {
+  listMyMcpToolsAs,
+  resetMyMcpToolsAs,
+  updateMyMcpToolsAs,
+} from '@rocketflare/kit-integrations/mcp-personal'
 import type { IntegrationUnit } from '@rocketflare/kit-integrations/registry'
 
 export const integrationsRouter = createRouter()
@@ -132,6 +139,20 @@ integrationsRouter.put(
   '/mcp/servers/:id/tools',
   validate('json', updateIntegrationMcpToolsRequestSchema),
   async c => c.json(await updateMcpToolsAs(scopeOf(c), c.req.param('id'), c.req.valid('json')))
+)
+
+integrationsRouter.get('/mcp/connections/:id/tools', async c =>
+  c.json(await listMyMcpToolsAs(scopeOf(c), c.req.param('id')))
+)
+
+integrationsRouter.put(
+  '/mcp/connections/:id/tools',
+  validate('json', updateIntegrationMcpMyToolsRequestSchema),
+  async c => c.json(await updateMyMcpToolsAs(scopeOf(c), c.req.param('id'), c.req.valid('json')))
+)
+
+integrationsRouter.delete('/mcp/connections/:id/tools', async c =>
+  c.json(await resetMyMcpToolsAs(scopeOf(c), c.req.param('id')))
 )
 
 integrationsRouter.delete('/mcp/servers/:id', async c => {

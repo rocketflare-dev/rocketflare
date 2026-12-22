@@ -8,6 +8,7 @@
 export const SAMPLE_ARGS: Readonly<Record<string, readonly unknown[]>> = {
   'oauthConsent.detail': ['req-1'],
   'integrations.mcpTools': ['srv-1'],
+  'integrations.mcpMyTools': ['conn-1'],
   'integrations.mcpConnections': ['mine'],
   'members.list': [{ page: 2, q: 'ann' }],
   'invitations.list': [{ page: 2 }],

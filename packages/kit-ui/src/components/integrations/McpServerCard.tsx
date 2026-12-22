@@ -5,7 +5,8 @@
  * keeps (a `data:` URL), so the page loads nothing from the service; without one it is a letter. In
  * Settings (`scope="org"`) an admin also chooses, tool by tool, whether agents may use it without
  * asking, only after a person approves, or not at all (`McpToolPicker`), and may remove it; in My connections (`scope="mine"`) a person links
- * their own account where the organisation allows it. What a person may do comes from `can()` over
+ * their own account where the organisation allows it, and makes any of its tools stricter than the
+ * organisation chose (the same picker, `connectionId`), never looser. What a person may do comes from `can()` over
  * the role matrix (the reserved `mcp` integration), never a role name; the words are
  * `display/mcp.ts` and `display/integrations.ts`. The address, the short name and the service's own
  * errors sit behind "Details".
@@ -385,6 +386,18 @@ export function McpServerCard({
             title={server.title}
             canRefresh={live.length > 0 || connections.length > 0 || mine.length > 0}
             policy={rule}
+          />
+        </div>
+      )}
+
+      {scope === 'mine' && admitted && mayManage && live[0] && (
+        <div className="border-t border-[color:var(--border-subtle)] pt-4">
+          <McpToolPicker
+            serverId={server.id}
+            title={server.title}
+            canRefresh={false}
+            policy={rule}
+            connectionId={live[0].id}
           />
         </div>
       )}

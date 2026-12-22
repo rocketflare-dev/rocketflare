@@ -1264,6 +1264,8 @@ const INTEGRATIONS_ENTRIES = Object.freeze([
   // connecting to one.
   'mcp',
   'mcp-connect',
+  // A person's own, stricter choices for the tools of their own connection.
+  'mcp-personal',
 ])
 
 /** kit-mcp's public modules. */

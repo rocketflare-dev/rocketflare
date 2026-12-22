@@ -17,6 +17,13 @@
  * A tool that changes things set to Always allow, alone or with its group, is confirmed first:
  * the AI could then change data without asking anyone. Every change is one save, and the controls
  * wait for it, so two quick changes never cross.
+ *
+ * **With `connectionId` the same list is a person's own** (My connections): the organisation's
+ * choice for each tool is the floor, so a row offers only that choice and the stricter ones
+ * (`personalChoices`), "Set by your organisation" sits beside a tool they have not changed and
+ * "Back to your organisation's setting" beside one they have (and above the list, for all). A tool
+ * the organisation turned Off is shown Off and cannot be chosen. There is no "Check for new tools"
+ * and no correction of what a tool does: those are the admin's.
  */
 import {
   ArrowPathIcon,
@@ -28,31 +35,54 @@ import {
   NoSymbolIcon,
 } from '@heroicons/react/24/outline'
 import type {
+  IntegrationMcpMyTool,
   IntegrationMcpServerPolicy,
   IntegrationMcpServerTool,
   IntegrationMcpSideEffects,
   IntegrationMcpToolApproval,
   UpdateIntegrationMcpToolsRequest,
 } from '@rocketflare/kit-contracts/integrations'
+import { mcpPersonalChoiceAllowed } from '@rocketflare/kit-contracts/integrations'
 import { type ComponentType, type SVGProps, useEffect, useId, useRef, useState } from 'react'
 import { timeAgo } from '../../display/format'
 import {
   ASKS_ANYWAY_LABEL,
   allowWritesWords,
   approvalLabel,
+  BACK_TO_ORGANISATION_LABEL,
   MCP_APPROVAL_CHOICES,
   MCP_TOOL_GROUPS,
   MIXED_LABEL,
+  MY_TOOLS_HELP,
+  organisationChoseSentence,
+  personalChoices,
   policyOverrideNote,
+  SET_BY_ORGANISATION_LABEL,
   TOOL_PROBLEM_WORDS,
   toolHeading,
 } from '../../display/mcp'
-import { useMcpTools, useRefreshMcpTools, useUpdateMcpTools } from '../../hooks/useMcpServers'
+import {
+  useMcpTools,
+  useMyMcpTools,
+  useRefreshMcpTools,
+  useResetMyMcpTools,
+  useUpdateMcpTools,
+  useUpdateMyMcpTools,
+} from '../../hooks/useMcpServers'
 import { ConfirmModal, SectionPanelSkeleton } from '../shared'
 
 type Change = UpdateIntegrationMcpToolsRequest['tools'][number]
+
+/**
+ * A tool as the list shows it. In a person's own list `approval` is what they see (their own
+ * choice, else the organisation's), `floor` the organisation's, `own` theirs.
+ */
+type PickerTool = IntegrationMcpServerTool & {
+  floor?: IntegrationMcpToolApproval
+  own?: IntegrationMcpMyTool['mine']
+}
 type SetTools = (
-  tools: readonly IntegrationMcpServerTool[],
+  tools: readonly PickerTool[],
   approval: IntegrationMcpToolApproval,
   /** One row's choice, not its group's: the confirmation names the tool. */
   single: boolean
@@ -65,11 +95,10 @@ const APPROVAL_ICONS: Record<IntegrationMcpToolApproval, ComponentType<SVGProps<
 }
 
 /** What the service itself says the tool does: a write unless it says it only reads. */
-const serviceSays = (tool: IntegrationMcpServerTool): IntegrationMcpSideEffects =>
+const serviceSays = (tool: PickerTool): IntegrationMcpSideEffects =>
   tool.readOnlyHint === true ? 'read' : 'write'
 
-const byName = (a: IntegrationMcpServerTool, b: IntegrationMcpServerTool) =>
-  toolHeading(a).localeCompare(toolHeading(b))
+const byName = (a: PickerTool, b: PickerTool) => toolHeading(a).localeCompare(toolHeading(b))
 
 /**
  * The compact choice on a row or a group header: its icon and label, and a menu of the three.
@@ -79,12 +108,15 @@ function ApprovalMenu({
   value,
   label,
   busy,
+  choices = MCP_APPROVAL_CHOICES,
   onChoose,
 }: {
   value: IntegrationMcpToolApproval | null
   /** What the control is about, for a screen reader: "Search issues", "Every read-only tool". */
   label: string
   busy: boolean
+  /** What the menu offers: all three, or in a person's own list only those at or stricter than the organisation's. */
+  choices?: typeof MCP_APPROVAL_CHOICES
   onChoose: (approval: IntegrationMcpToolApproval) => void
 }) {
   const [open, setOpen] = useState(false)
@@ -132,7 +164,7 @@ function ApprovalMenu({
           aria-label={label}
           className="popover-surface absolute right-0 z-50 mt-1 w-64 space-y-0.5 p-1.5"
         >
-          {MCP_APPROVAL_CHOICES.map(choice => {
+          {choices.map(choice => {
             const ChoiceIcon = APPROVAL_ICONS[choice.value]
             return (
               <button
@@ -171,20 +203,27 @@ function ToolRow({
   asksAnyway,
   onChoose,
   onCorrect,
+  onBack,
 }: {
-  tool: IntegrationMcpServerTool
+  tool: PickerTool
   title: string
   busy: boolean
   /** The organisation's setting makes every tool ask first. */
   asksAnyway: boolean
   onChoose: (approval: IntegrationMcpToolApproval) => void
   onCorrect: (sideEffects: IntegrationMcpSideEffects | null) => void
+  /** A person's own list: this tool back to the organisation's choice. */
+  onBack: () => void
 }) {
   const [open, setOpen] = useState(false)
   const heading = toolHeading(tool)
   const corrected = tool.sideEffects !== null && tool.sideEffects !== serviceSays(tool)
   const other: IntegrationMcpSideEffects = tool.effectiveSideEffects === 'read' ? 'write' : 'read'
   const panel = `tool-${tool.name}-about`
+  const floor = tool.floor
+  const personal = floor !== undefined
+  // The organisation turned it off: it is shown off and there is nothing to choose.
+  const locked = floor === 'off'
   return (
     <li className="py-1">
       <div className="flex items-center gap-3">
@@ -200,7 +239,42 @@ function ToolRow({
         {asksAnyway && tool.approval === 'allow' && (
           <span className="shrink-0 text-xs text-muted">{ASKS_ANYWAY_LABEL}</span>
         )}
-        <ApprovalMenu value={tool.approval} label={heading} busy={busy} onChoose={onChoose} />
+        {locked ? (
+          <>
+            <span className="shrink-0 text-xs text-muted">{SET_BY_ORGANISATION_LABEL}</span>
+            <span
+              className="flex shrink-0 items-center gap-1.5 px-2 text-sm text-muted"
+              role="img"
+              aria-label={`${heading}: ${approvalLabel('off')}`}
+            >
+              <NoSymbolIcon className="size-4" aria-hidden />
+              {approvalLabel('off')}
+            </span>
+          </>
+        ) : (
+          <>
+            {personal &&
+              (tool.own ? (
+                <button
+                  type="button"
+                  className="link link-hover shrink-0 text-xs text-muted"
+                  disabled={busy}
+                  onClick={onBack}
+                >
+                  {BACK_TO_ORGANISATION_LABEL}
+                </button>
+              ) : (
+                <span className="shrink-0 text-xs text-muted">{SET_BY_ORGANISATION_LABEL}</span>
+              ))}
+            <ApprovalMenu
+              value={tool.approval}
+              label={heading}
+              busy={busy}
+              choices={floor ? personalChoices(floor) : undefined}
+              onChoose={onChoose}
+            />
+          </>
+        )}
         <button
           type="button"
           className="btn btn-ghost btn-xs btn-circle shrink-0 text-muted pointer-coarse:min-h-11"
@@ -222,31 +296,34 @@ function ToolRow({
           ) : (
             <p className="text-muted">{`${title} gives no description of this tool.`}</p>
           )}
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted">
-            <span>
-              {corrected
-                ? `You set it to ${tool.effectiveSideEffects === 'read' ? 'only reading' : 'changing things'}.`
-                : `${title} says it ${tool.effectiveSideEffects === 'read' ? 'only reads' : 'can change things'}.`}
-            </span>
-            <button
-              type="button"
-              className="link link-hover"
-              disabled={busy}
-              onClick={() => onCorrect(other)}
-            >
-              {other === 'write' ? 'Treat as changing things' : 'Treat as only reading'}
-            </button>
-            {tool.sideEffects !== null && (
+          {personal && floor && <p className="text-muted">{organisationChoseSentence(floor)}</p>}
+          {!personal && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted">
+              <span>
+                {corrected
+                  ? `You set it to ${tool.effectiveSideEffects === 'read' ? 'only reading' : 'changing things'}.`
+                  : `${title} says it ${tool.effectiveSideEffects === 'read' ? 'only reads' : 'can change things'}.`}
+              </span>
               <button
                 type="button"
                 className="link link-hover"
                 disabled={busy}
-                onClick={() => onCorrect(null)}
+                onClick={() => onCorrect(other)}
               >
-                {`Go by what ${title} says`}
+                {other === 'write' ? 'Treat as changing things' : 'Treat as only reading'}
               </button>
-            )}
-          </div>
+              {tool.sideEffects !== null && (
+                <button
+                  type="button"
+                  className="link link-hover"
+                  disabled={busy}
+                  onClick={() => onCorrect(null)}
+                >
+                  {`Go by what ${title} says`}
+                </button>
+              )}
+            </div>
+          )}
         </div>
       )}
     </li>
@@ -262,21 +339,26 @@ function Group({
   asksAnyway,
   onSet,
   onCorrect,
+  personal,
 }: {
   label: string
   /** How the group's choice names its tools, for a screen reader: "Every read-only tool". */
   every: string
-  tools: readonly IntegrationMcpServerTool[]
+  tools: readonly PickerTool[]
   title: string
   busy: boolean
   asksAnyway: boolean
   onSet: SetTools
-  onCorrect: (tool: IntegrationMcpServerTool, sideEffects: IntegrationMcpSideEffects | null) => void
+  onCorrect: (tool: PickerTool, sideEffects: IntegrationMcpSideEffects | null) => void
+  /** A person's own list: the group's choice sets only what the organisation left open. */
+  personal: boolean
 }) {
   const [open, setOpen] = useState(true)
   const list = useId()
-  const first = tools[0]?.approval ?? null
-  const same = tools.every(t => t.approval === first) ? first : null
+  // Tools the organisation turned off are not the person's to set, so they do not count here.
+  const adjustable = personal ? tools.filter(t => t.floor !== 'off') : tools
+  const first = adjustable[0]?.approval ?? null
+  const same = adjustable.every(t => t.approval === first) ? first : null
   return (
     <div>
       <div className="flex items-center gap-3 border-b border-[color:var(--border-subtle)] pb-1">
@@ -296,18 +378,23 @@ function Group({
             />
           </button>
         </h5>
-        <ApprovalMenu
-          value={same}
-          label={every}
-          busy={busy}
-          onChoose={approval =>
-            onSet(
-              tools.filter(t => t.approval !== approval),
-              approval,
-              false
-            )
-          }
-        />
+        {adjustable.length > 0 ? (
+          <ApprovalMenu
+            value={same}
+            label={every}
+            busy={busy}
+            choices={personal ? personalChoices('ask') : undefined}
+            onChoose={approval =>
+              onSet(
+                adjustable.filter(t => t.approval !== approval),
+                approval,
+                false
+              )
+            }
+          />
+        ) : (
+          <span className="w-0" aria-hidden />
+        )}
         {/* Lines the group's choice up with the rows' choices, which have a chevron after them. */}
         <span className="w-6 shrink-0" aria-hidden />
       </div>
@@ -321,6 +408,7 @@ function Group({
             asksAnyway={asksAnyway}
             onChoose={approval => onSet([tool], approval, true)}
             onCorrect={sideEffects => onCorrect(tool, sideEffects)}
+            onBack={() => onSet([tool], tool.floor ?? tool.approval, true)}
           />
         ))}
       </ul>
@@ -333,6 +421,7 @@ export function McpToolPicker({
   title,
   canRefresh,
   policy,
+  connectionId,
 }: {
   serverId: string
   title: string
@@ -340,30 +429,68 @@ export function McpToolPicker({
   canRefresh: boolean
   /** The organisation's setting, which may override every tool's own choice. */
   policy: IntegrationMcpServerPolicy
+  /** The reader's own connection: the list is theirs to make stricter, not the organisation's to set. */
+  connectionId?: string
 }) {
-  const { data, isLoading } = useMcpTools(serverId)
+  const personal = connectionId !== undefined
+  const adminTools = useMcpTools(serverId, !personal)
+  const myTools = useMyMcpTools(connectionId ?? '', personal)
   const refresh = useRefreshMcpTools(serverId)
   const update = useUpdateMcpTools(serverId)
+  const mineUpdate = useUpdateMyMcpTools(connectionId ?? '')
+  const mineReset = useResetMyMcpTools(connectionId ?? '')
+  const isLoading = personal ? myTools.isLoading : adminTools.isLoading
+  const data: { fetchedAt: Date | null; missing: string[]; tools: PickerTool[] } | undefined =
+    personal
+      ? myTools.data && {
+          fetchedAt: myTools.data.fetchedAt,
+          missing: [] as string[],
+          tools: myTools.data.tools.map(
+            (t): PickerTool => ({
+              ...t,
+              floor: t.approval,
+              own: t.mine,
+              approval: t.mine ?? t.approval,
+            })
+          ),
+        }
+      : adminTools.data
   /** Changes that let a tool that changes things run without asking, until the admin confirms. */
   const [confirming, setConfirming] = useState<{
     changes: Change[]
     tool: string | null
     count: number
   } | null>(null)
-  const busy = refresh.isPending || update.isPending
-  if (isLoading || !data) return <SectionPanelSkeleton rows={2} />
+  const busy = refresh.isPending || update.isPending || mineUpdate.isPending || mineReset.isPending
+  if (isLoading) return <SectionPanelSkeleton rows={2} />
+  // A person's own list the service would not give (nothing of theirs to choose): no list.
+  if (!data) return null
+  if (personal && data.tools.length === 0) return null
   const tools = data.tools
   const usable = tools.filter(t => t.problem === null)
   const reads = usable.filter(t => t.effectiveSideEffects === 'read').sort(byName)
   const writes = usable.filter(t => t.effectiveSideEffects === 'write').sort(byName)
   const refused = tools.filter(t => t.problem !== null).sort(byName)
   const on = usable.filter(t => t.approval !== 'off').length
-  const note = policyOverrideNote(policy)
-  const asksAnyway = policy === 'trusted_only'
+  const rule = personal ? (myTools.data?.policy ?? policy) : policy
+  const note = policyOverrideNote(rule)
+  const asksAnyway = rule === 'trusted_only'
+  const anyOwn = tools.some(t => t.own)
   const save = (changes: Change[]) => {
     if (changes.length > 0) update.mutate({ tools: changes })
   }
   const set: SetTools = (chosen, approval, single) => {
+    if (personal) {
+      // Only what the organisation left open; the floor's own choice is "back to the organisation's".
+      const mine = chosen
+        .filter(t => t.floor && mcpPersonalChoiceAllowed(t.floor, approval))
+        .map(t => ({
+          name: t.name,
+          approval: approval === t.floor ? null : (approval as 'ask' | 'off'),
+        }))
+      if (mine.length > 0) mineUpdate.mutate({ tools: mine })
+      return
+    }
     const changes = chosen.map(t => ({ name: t.name, approval }))
     const risky = approval === 'allow' ? chosen.filter(t => t.effectiveSideEffects === 'write') : []
     const first = risky[0]
@@ -372,7 +499,7 @@ export function McpToolPicker({
     } else save(changes)
   }
   const words = confirming ? allowWritesWords(title, confirming.tool, confirming.count) : null
-  const group = (label: string, every: string, list: IntegrationMcpServerTool[]) =>
+  const group = (label: string, every: string, list: PickerTool[]) =>
     list.length > 0 && (
       <Group
         label={label}
@@ -381,15 +508,16 @@ export function McpToolPicker({
         title={title}
         busy={busy}
         asksAnyway={asksAnyway}
+        personal={personal}
         onSet={set}
         onCorrect={(tool, sideEffects) => save([{ name: tool.name, sideEffects }])}
       />
     )
   return (
-    <section aria-labelledby={`tools-${serverId}`} className="space-y-4">
+    <section aria-labelledby={`tools-${connectionId ?? serverId}`} className="space-y-4">
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
-          <h4 id={`tools-${serverId}`} className="text-sm font-semibold">
+          <h4 id={`tools-${connectionId ?? serverId}`} className="text-sm font-semibold">
             Tools
             {usable.length > 0 && (
               <span className="ml-2 font-normal text-muted tabular-nums">
@@ -398,20 +526,34 @@ export function McpToolPicker({
             )}
           </h4>
           <p className="text-sm text-muted">
-            Choose how chat and agents may use each tool.
-            {data.fetchedAt && ` Checked ${timeAgo(data.fetchedAt)}.`}
+            {personal
+              ? MY_TOOLS_HELP
+              : `Choose how chat and agents may use each tool.${data.fetchedAt ? ` Checked ${timeAgo(data.fetchedAt)}.` : ''}`}
           </p>
         </div>
-        <button
-          type="button"
-          className="btn btn-sm btn-ghost pointer-coarse:min-h-11"
-          disabled={busy || !canRefresh}
-          title={canRefresh ? undefined : `Connect ${title} first`}
-          onClick={() => refresh.mutate()}
-        >
-          <ArrowPathIcon className="size-4" aria-hidden />
-          {refresh.isPending ? 'Checking…' : 'Check for new tools'}
-        </button>
+        {personal ? (
+          anyOwn && (
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost pointer-coarse:min-h-11"
+              disabled={busy}
+              onClick={() => mineReset.mutate()}
+            >
+              {BACK_TO_ORGANISATION_LABEL}
+            </button>
+          )
+        ) : (
+          <button
+            type="button"
+            className="btn btn-sm btn-ghost pointer-coarse:min-h-11"
+            disabled={busy || !canRefresh}
+            title={canRefresh ? undefined : `Connect ${title} first`}
+            onClick={() => refresh.mutate()}
+          >
+            <ArrowPathIcon className="size-4" aria-hidden />
+            {refresh.isPending ? 'Checking…' : 'Check for new tools'}
+          </button>
+        )}
       </div>
 
       {note && tools.length > 0 && <p className="text-sm text-muted">{note}</p>}
