@@ -137,6 +137,7 @@
     "kit-integrations/./mcp#getMcpPolicyAs": { "kind": "function", "tier": "public", "hash": "600b0333b2d5", "refs": ["IntegrationMcpPolicy","IntegrationsScope"] },
     "kit-integrations/./mcp#listMcpServersAs": { "kind": "function", "tier": "public", "hash": "5fc078b0bef8", "refs": ["IntegrationMcpServerListResponse","IntegrationsScope"] },
     "kit-integrations/./mcp#listMcpToolsAs": { "kind": "function", "tier": "public", "hash": "f9bca548c285", "refs": ["IntegrationMcpServerToolsResponse","IntegrationsScope"] },
+    "kit-integrations/./mcp#listToolsOnFirstConnection": { "kind": "function", "tier": "public", "hash": "63f8e3aa6f7a", "refs": ["ConnectionRow","IntegrationsScope"] },
     "kit-integrations/./mcp#loadMcpServerFor": { "kind": "function", "tier": "public", "hash": "b2c041a3cb8c", "refs": ["IntegrationsScope","McpServerRow"] },
     "kit-integrations/./mcp#loadUsableMcpServer": { "kind": "function", "tier": "public", "hash": "80248790070d", "refs": ["IntegrationsScope","McpServerRow"] },
     "kit-integrations/./mcp#mcpClientFor": { "kind": "function", "tier": "public", "hash": "f963e94eb664", "refs": ["ActingParty","ClientEnv","ConnectionRow","IntegrationClient","McpServerRow"] },

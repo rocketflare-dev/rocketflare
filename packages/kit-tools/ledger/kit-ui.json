@@ -341,7 +341,6 @@
     "kit-ui/./display/integrations#statusLabel": { "kind": "function", "tier": "public", "hash": "615895c5f17a", "refs": ["CardStatus"] },
     "kit-ui/./display/integrations#statusTone": { "kind": "function", "tier": "public", "hash": "15bf81d2b6d5", "refs": ["CardStatus"] },
     "kit-ui/./display/integrations#testSuccessSentence": { "kind": "function", "tier": "public", "hash": "c55df06a32d2", "refs": [] },
-    "kit-ui/./display/mcp#EFFECT_CHOICES": { "kind": "const", "tier": "public", "hash": "5c7d91a56295", "refs": ["IntegrationMcpSideEffects"] },
     "kit-ui/./display/mcp#EFFECT_LABELS": { "kind": "const", "tier": "public", "hash": "450ada5e0632", "refs": ["IntegrationMcpSideEffects"] },
     "kit-ui/./display/mcp#MCP_ADD_LABEL": { "kind": "const", "tier": "public", "hash": "72f59f2710fc", "refs": [] },
     "kit-ui/./display/mcp#MCP_AUTH_CHOICES": { "kind": "const", "tier": "public", "hash": "e0c354683b86", "refs": ["IntegrationMcpAuth"] },

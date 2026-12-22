@@ -173,13 +173,6 @@ export const EFFECT_LABELS: Record<IntegrationMcpSideEffects, string> = {
   write: 'Can change things',
 }
 
-/** The small choice an admin makes over what the service says: `null` is "as the service says". */
-export const EFFECT_CHOICES: readonly { value: IntegrationMcpSideEffects | ''; label: string }[] = [
-  { value: '', label: 'As the service says' },
-  { value: 'read', label: EFFECT_LABELS.read },
-  { value: 'write', label: EFFECT_LABELS.write },
-]
-
 /** Why a tool cannot be offered, and what the admin can do about it. */
 export const TOOL_PROBLEM_WORDS: Record<IntegrationMcpToolProblem, string> = {
   name_clash:

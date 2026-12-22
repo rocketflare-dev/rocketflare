@@ -425,7 +425,7 @@ export function McpServerCard({
       )}
 
       {mayConfigure && admitted && (
-        <div className="border-t border-[color:var(--border-subtle)] pt-4 pl-[3.25rem]">
+        <div className="border-t border-[color:var(--border-subtle)] pt-4">
           <McpToolPicker
             serverId={server.id}
             title={server.title}

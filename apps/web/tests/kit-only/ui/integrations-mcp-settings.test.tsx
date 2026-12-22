@@ -551,7 +551,7 @@ describe('Settings → AI tool connections', () => {
     )
   })
 
-  it('R2: the tool picker lists each tool with its description, whether it reads or changes things, and an Offer to agents switch; a tool that cannot be offered is greyed with the reason', async ({
+  it('R2: the tool picker lists each tool with its description, whether it reads or changes things, and an Allowed switch; a tool that cannot be allowed is greyed with the reason', async ({
     skip,
   }) => {
     const role = admin()
@@ -560,33 +560,38 @@ describe('Settings → AI tool connections', () => {
     const fetchMock = stub(w)
     await renderServerTab(role)
     const c = card()
-    const search = await within(c).findByRole('checkbox', { name: 'Offer Search issues to agents' })
+    const search = await within(c).findByRole('checkbox', {
+      name: 'Let chat and agents use Search issues',
+    })
     expect(search).toBeChecked()
     expect(within(c).getByText('Does search for you.')).toBeInTheDocument()
     expect(within(c).getByText('Opens a new issue.')).toBeInTheDocument()
     const rowOf = (text: string) => within(c).getByText(text).closest('li') as HTMLElement
+    // One choice per tool: what the service says, unless the admin says otherwise.
     expect(
-      within(rowOf('Does search for you.')).getByText('Only reads', { selector: '.badge' })
+      within(rowOf('Does search for you.')).getByRole('option', { name: /^Only reads \(as / })
     ).toBeInTheDocument()
     expect(
-      within(rowOf('Opens a new issue.')).getByText('Can change things', { selector: '.badge' })
+      within(rowOf('Opens a new issue.')).getByRole('option', { name: /^Can change things \(as / })
     ).toBeInTheDocument()
     // A tool that has a problem: greyed, with a plain reason, and nothing to switch.
     expect(within(c).getByText(/Another tool has almost the same name/)).toBeInTheDocument()
-    expect(within(c).queryByRole('checkbox', { name: /Offer broken to agents/ })).toBeNull()
+    expect(within(c).queryByRole('checkbox', { name: /Let chat and agents use broken/ })).toBeNull()
     // Offering one tool sends that tool alone.
-    fireEvent.click(within(c).getByRole('checkbox', { name: 'Offer create_issue to agents' }))
+    fireEvent.click(
+      within(c).getByRole('checkbox', { name: 'Let chat and agents use create_issue' })
+    )
     await waitFor(() =>
       expect(requestBody(fetchMock, `PUT /api/integrations/mcp/servers/${ID(1)}/tools`)).toEqual({
         tools: [{ name: 'create_issue', exposed: true, sideEffects: null }],
       })
     )
     // The admin's word over the service's.
-    fireEvent.change(within(c).getByRole('combobox', { name: 'How Search issues counts' }), {
+    fireEvent.change(within(c).getByRole('combobox', { name: 'What Search issues does' }), {
       target: { value: 'write' },
     })
     await waitFor(() =>
-      expect(within(c).getByRole('combobox', { name: 'How Search issues counts' })).toHaveValue(
+      expect(within(c).getByRole('combobox', { name: 'What Search issues does' })).toHaveValue(
         'write'
       )
     )
@@ -595,7 +600,7 @@ describe('Settings → AI tool connections', () => {
       tools: [{ name: 'search', exposed: true, sideEffects: 'write' }],
     })
     // And back to what the service says.
-    fireEvent.change(within(c).getByRole('combobox', { name: 'How Search issues counts' }), {
+    fireEvent.change(within(c).getByRole('combobox', { name: 'What Search issues does' }), {
       target: { value: '' },
     })
     await waitFor(() =>
@@ -615,6 +620,30 @@ describe('Settings → AI tool connections', () => {
           ([u, i]) => String(u).endsWith('/tools/refresh') && i?.method === 'POST'
         )
       ).toBe(true)
+    )
+  })
+
+  it('R2: Turn on all that only read, Turn on all and Turn off all save every tool at once', async ({
+    skip,
+  }) => {
+    const role = admin()
+    if (!role) return skip('no role of this app manages integrations')
+    const w = world()
+    const fetchMock = stub(w)
+    await renderServerTab(role)
+    const c = card()
+    await within(c).findByRole('checkbox', { name: 'Let chat and agents use Search issues' })
+    const lastPut = () => {
+      const calls = fetchMock.mock.calls.filter(([, i]) => i?.method === 'PUT')
+      return JSON.parse(String(calls.at(-1)?.[1]?.body)) as { tools: { name: string }[] }
+    }
+    fireEvent.click(within(c).getByRole('button', { name: 'Turn on all' }))
+    await waitFor(() => expect(lastPut().tools.map(t => t.name)).toContain('create_issue'))
+    // A tool with a problem is never switched on by a bulk button.
+    expect(lastPut().tools.map(t => t.name)).not.toContain('broken')
+    fireEvent.click(within(c).getByRole('button', { name: 'Turn off all' }))
+    await waitFor(() =>
+      expect(lastPut().tools.every(t => (t as { exposed?: boolean }).exposed === false)).toBe(true)
     )
   })
 
@@ -861,7 +890,7 @@ describe('Settings → AI tool connections', () => {
     ).not.toMatch(JARGON)
     view.unmount()
     const page = await renderServerTab(role)
-    await screen.findByRole('checkbox', { name: 'Offer Search issues to agents' })
+    await screen.findByRole('checkbox', { name: 'Let chat and agents use Search issues' })
     const main = mainViewText(page.container.querySelector('[role="tabpanel"]') as HTMLElement)
     expect(main).toMatch(/Reconnect needed/)
     expect(main).not.toMatch(JARGON)

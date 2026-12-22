@@ -1,9 +1,10 @@
 /**
- * What agents may use of one AI tool connection: its tools, each with the service's own plain
- * description, whether it only reads or can change things (the admin may override the service's
- * word), and a switch to offer it to agents. A tool that can never be offered is greyed with the
- * reason. Nothing is offered until an admin switches it on. Every change is one save of that one
- * tool, and the controls wait for it, so two quick changes never cross.
+ * What chat and agents may use of one AI tool connection: its tools, each with the service's own
+ * plain description, one choice of whether it only reads or can change things (what the service
+ * says, unless the admin says otherwise), and an Allowed switch. Turn on all that only read, Turn on
+ * all and Turn off all save every tool at once. A tool that can never be allowed is greyed with the
+ * reason. Nothing is allowed until an admin switches it on. Every change is one save, and the
+ * controls wait for it, so two quick changes never cross.
  */
 import { ArrowPathIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import type {
@@ -11,16 +12,22 @@ import type {
   IntegrationMcpSideEffects,
 } from '@rocketflare/kit-contracts/integrations'
 import { timeAgo } from '../../display/format'
-import { EFFECT_CHOICES, EFFECT_LABELS, TOOL_PROBLEM_WORDS, toolHeading } from '../../display/mcp'
+import { EFFECT_LABELS, TOOL_PROBLEM_WORDS, toolHeading } from '../../display/mcp'
 import { useMcpTools, useRefreshMcpTools, useUpdateMcpTools } from '../../hooks/useMcpServers'
 import { SectionPanelSkeleton } from '../shared'
 
+/** What the service itself says the tool does: a write unless it says it only reads. */
+const serviceSays = (tool: IntegrationMcpServerTool): IntegrationMcpSideEffects =>
+  tool.readOnlyHint === true ? 'read' : 'write'
+
 function ToolRow({
   tool,
+  title,
   busy,
   onChange,
 }: {
   tool: IntegrationMcpServerTool
+  title: string
   busy: boolean
   onChange: (change: { exposed: boolean; sideEffects: IntegrationMcpSideEffects | null }) => void
 }) {
@@ -46,13 +53,11 @@ function ToolRow({
       </div>
       {!refused && (
         <div className="flex flex-wrap items-center gap-3">
-          <span className="badge badge-neutral badge-soft shrink-0">
-            {EFFECT_LABELS[tool.effectiveSideEffects]}
-          </span>
           <label className="flex items-center gap-2 text-sm">
+            <span className="sr-only">What {heading} does</span>
             <select
               className="select select-sm"
-              aria-label={`How ${heading} counts`}
+              aria-label={`What ${heading} does`}
               value={tool.sideEffects ?? ''}
               disabled={busy}
               onChange={e =>
@@ -62,23 +67,21 @@ function ToolRow({
                 })
               }
             >
-              {EFFECT_CHOICES.map(c => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
+              <option value="">{`${EFFECT_LABELS[serviceSays(tool)]} (as ${title} says)`}</option>
+              <option value="read">{EFFECT_LABELS.read}</option>
+              <option value="write">{EFFECT_LABELS.write}</option>
             </select>
           </label>
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
               className="toggle toggle-sm"
-              aria-label={`Offer ${heading} to agents`}
+              aria-label={`Let chat and agents use ${heading}`}
               checked={tool.exposed}
               disabled={busy}
               onChange={e => onChange({ exposed: e.target.checked, sideEffects: tool.sideEffects })}
             />
-            Offer to agents
+            Allowed
           </label>
         </div>
       )}
@@ -102,17 +105,25 @@ export function McpToolPicker({
   const busy = refresh.isPending || update.isPending
   if (isLoading || !data) return <SectionPanelSkeleton rows={2} />
   const tools = data.tools
+  const usable = tools.filter(t => t.problem === null)
+  // One save for every tool whose switch changes; the override each has is kept.
+  const setAll = (allowed: (tool: IntegrationMcpServerTool) => boolean) => {
+    const changes = usable
+      .filter(t => allowed(t) !== t.exposed)
+      .map(t => ({ name: t.name, exposed: allowed(t), sideEffects: t.sideEffects }))
+    if (changes.length > 0) update.mutate({ tools: changes })
+  }
   return (
     <section aria-labelledby={`tools-${serverId}`} className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h4 id={`tools-${serverId}`} className="text-sm font-semibold">
-            What agents can use
+            What chat and agents may use
           </h4>
           <p className="text-sm text-muted">
             {data.fetchedAt
-              ? `Checked ${timeAgo(data.fetchedAt)}. Nothing is offered until you switch it on.`
-              : 'Nothing is offered until you switch it on.'}
+              ? `Checked ${timeAgo(data.fetchedAt)}. A tool is used only once you allow it.`
+              : 'A tool is used only once you allow it.'}
           </p>
         </div>
         <button
@@ -133,16 +144,45 @@ export function McpToolPicker({
             : `Connect ${title}, then check for new tools to see what it can do.`}
         </p>
       ) : (
-        <ul className="divide-y divide-[color:var(--border-subtle)]">
-          {tools.map(tool => (
-            <ToolRow
-              key={tool.name}
-              tool={tool}
-              busy={busy}
-              onChange={change => update.mutate({ tools: [{ name: tool.name, ...change }] })}
-            />
-          ))}
-        </ul>
+        <>
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Allow tools">
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost pointer-coarse:min-h-11"
+              disabled={busy || !usable.some(t => !t.exposed && t.effectiveSideEffects === 'read')}
+              onClick={() => setAll(t => (t.effectiveSideEffects === 'read' ? true : t.exposed))}
+            >
+              Turn on all that only read
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost pointer-coarse:min-h-11"
+              disabled={busy || usable.every(t => t.exposed)}
+              onClick={() => setAll(() => true)}
+            >
+              Turn on all
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost pointer-coarse:min-h-11"
+              disabled={busy || usable.every(t => !t.exposed)}
+              onClick={() => setAll(() => false)}
+            >
+              Turn off all
+            </button>
+          </div>
+          <ul className="divide-y divide-[color:var(--border-subtle)]">
+            {tools.map(tool => (
+              <ToolRow
+                key={tool.name}
+                tool={tool}
+                title={title}
+                busy={busy}
+                onChange={change => update.mutate({ tools: [{ name: tool.name, ...change }] })}
+              />
+            ))}
+          </ul>
+        </>
       )}
       {data.missing.length > 0 && (
         <p className="text-sm text-muted">
