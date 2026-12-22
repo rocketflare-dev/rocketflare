@@ -63,6 +63,9 @@ function delegating(integrationId: string): IntegrationClient {
     get actingAs() {
       return current().actingAs
     },
+    get baseUrl() {
+      return current().baseUrl
+    },
   }
 }
 

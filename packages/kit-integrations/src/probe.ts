@@ -20,6 +20,7 @@ import { type ActingParty, createIntegrationClient } from './client/client'
 import type { ClientEnv } from './client/env'
 import type { ConnectionRow } from './connections'
 import type { IntegrationHealth } from './define'
+import { installationBaseUrl } from './internal/base-url'
 import { registeredIntegration } from './registry'
 
 /** Who a person's request acts as when it probes. */
@@ -47,7 +48,15 @@ export async function probeConnection(
       ? { actor: acting.scheduled, userId: null, actingAs: `system:${registered.unit}` }
       : acting
   try {
-    return await health(createIntegrationClient(env, { registered, row, acting: party }))
+    const baseUrl = await installationBaseUrl(env.db, row)
+    if (registered.definition.baseUrl && !baseUrl) {
+      return {
+        ok: false,
+        code: 'address_missing',
+        message: 'Enter the address first, then test the connection.',
+      }
+    }
+    return await health(createIntegrationClient(env, { registered, row, acting: party, baseUrl }))
   } catch {
     return {
       ok: false,

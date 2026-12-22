@@ -21,6 +21,7 @@ import type { ClientEnv } from './client/env'
 import { fillTenant, REVOKE_TIMEOUT_MS, requestRevocation } from './client/oauth'
 import type { ConnectionRow, IntegrationsScope } from './connections'
 import type { OAuth2Auth } from './define'
+import { installationBaseUrl } from './internal/base-url'
 import { readCredentials } from './internal/credentials'
 import { registeredIntegration } from './registry'
 import { integrationInstallations } from './schema'
@@ -97,6 +98,7 @@ export async function revokeAtVendor(scope: Revoker, row: ConnectionRow): Promis
         registered,
         row,
         acting: party,
+        baseUrl: await installationBaseUrl(env.db, row),
       })
       const signal = AbortSignal.timeout(REVOKE_TIMEOUT_MS)
       let timer: ReturnType<typeof setTimeout> | undefined

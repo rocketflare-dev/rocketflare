@@ -10,7 +10,7 @@
  * - `hostAllowed`: is the host one the integration declared in `hosts`?
  */
 
-import { isPublicHostname } from '@rocketflare/kit-contracts/integrations'
+import { isPublicHostname, publicHttpsUrlProblem } from '@rocketflare/kit-contracts/integrations'
 
 /**
  * A hostname that names something on the internet, not inside a network or this machine. Defined
@@ -27,4 +27,14 @@ export function hostAllowed(url: URL, hosts: readonly string[]): boolean {
   if (url.protocol !== 'https:' || url.port !== '') return false
   if (url.username || url.password) return false
   return hosts.includes(url.hostname.toLowerCase().replace(/\.$/, ''))
+}
+
+/**
+ * The address an installation holds, when it may pin a host: only for an integration that declared
+ * `baseUrl`, and only if it still passes the rule it was entered under (a value written some other
+ * way is not trusted). Null otherwise, and then nothing is pinned beyond `hosts`.
+ */
+export function pinnableBaseUrl(declared: boolean, stored: string | null): URL | null {
+  if (!declared || !stored || publicHttpsUrlProblem(stored) !== null) return null
+  return new URL(new URL(stored).origin)
 }

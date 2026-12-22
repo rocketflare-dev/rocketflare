@@ -43,6 +43,7 @@ interface ConnectOptions
 - `readonly units?: readonly IntegrationUnit[]` — The units the integration is declared in; default.
 - `readonly label?: string`
 - `readonly vendor?: Pick<FakeVendor, 'fetchAs'>` — The vendor the real client calls; default the global `fetch`.
+- `readonly baseUrl?: string` — The installation's address, for an integration that declares `baseUrl`.
 
 ## fakeVendor
 
@@ -64,7 +65,7 @@ interface FakeVendor
 - `fetchAs(ranAs: string): typeof fetch` — The `fetch` a client acting as `ranAs` uses; every call it makes is recorded with `ranAs`.
 - `readonly calls: readonly VendorCall[]`
 - `callsAs(ranAs: string): readonly VendorCall[]`
-- `client(ranAs?: string, options?: { credentials?: Record<string, string> }): IntegrationClient` — A database-free client over this vendor, for a tool's or a `health` function's own test.
+- `client( ranAs?: string, options?: { credentials?: Record<string, string>; baseUrl?: string } ): IntegrationClient` — A database-free client over this vendor, for a tool's or a `health` function's own test.
 - `install(): void` — Make this the global `fetch` until the test ends (a code path that builds its own client).
 - `reset(): void`
 

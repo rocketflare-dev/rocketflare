@@ -63,6 +63,7 @@ import {
   tenantOf,
   toConnection,
 } from './connections'
+import { installationBaseUrl } from './internal/base-url'
 import { deleteCredentials, putCredential } from './internal/credentials'
 import type { RegisteredIntegration } from './registry'
 import { integrationConnections, integrationInstallations, integrationNotices } from './schema'
@@ -341,6 +342,7 @@ async function finishConnect(
         registered,
         row,
         acting: { actor: actorOfAuth(auth), userId: auth.user.id, actingAs: 'person' },
+        baseUrl: await installationBaseUrl(db, row),
       })
       const who = await definition.identify(client)
       const [named] = await db
@@ -367,6 +369,7 @@ async function finishConnect(
       registered,
       row,
       acting: { actor: actorOfAuth(auth), userId: auth.user.id, actingAs: 'person' },
+      baseUrl: await installationBaseUrl(db, row),
     })
     const logger = scope.logger ?? { warn: () => undefined }
     // The producer stamps the person who connected, as the hook's client acts as them.
