@@ -848,6 +848,7 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'display/activity-words',
   'display/domain-flows',
   'display/group-in-use',
+  'display/integrations',
   'display/words',
   'navigation/notificationLink',
 
@@ -856,6 +857,7 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'hooks/useDraft',
   'hooks/useFlash',
   'hooks/useInUseDelete',
+  'hooks/useIntegrations',
 
   // agents: the run modal and its form lookup (the app owns the registry), the run workspace's
   // timeline and its model, the runs table and badges, and the hooks over runs.
@@ -914,6 +916,7 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'hooks/useDocuments',
 
   // mcp: the connections table and the MCP settings hooks.
+  'components/integrations/IntegrationCards',
   'components/mcp/McpConnectionsTable',
   'hooks/useMcp',
 ])

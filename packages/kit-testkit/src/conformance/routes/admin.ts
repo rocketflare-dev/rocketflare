@@ -15,7 +15,8 @@
  *   person is each one's 404).
  * - X6 PROMISED: the flag routes answer what the app's flag contracts parse; an unknown flag is the
  *   update's 404; an override is set (204) and cleared (204).
- * - X7 PROMISED: a signed-in person who is not a global admin is each route's declared 403.
+ * - X7 PROMISED: a signed-in person who is not a global admin is each route's declared 403
+ *   (the integrations counts included).
  * - X8 PROMISED: each refuses a request with no credentials, and an API key.
  *
  * In a `TENANCY_MODE=single` app, the routes that only make sense with several organisations
@@ -23,6 +24,7 @@
  * declared 404 `tenancy_mode_single` to a global admin instead, whatever the id (`closedHere`).
  */
 import {
+  adminIntegrationCountsRoute,
   blockUserRoute,
   clearTenantOverrideRoute,
   decideAccessRequestRoute,
@@ -247,6 +249,7 @@ export const describeAdminRoutes = conformance(
         () => ({ params: { key: 'no-such-flag', tenantId: NO_SUCH_ID }, body: { enabled: true } }),
       ],
       [clearTenantOverrideRoute, () => ({ params: { key: 'no-such-flag', tenantId: NO_SUCH_ID } })],
+      [adminIntegrationCountsRoute, () => ({})],
     ]
 
     it('X7 every route: a signed-in person who is not a global admin is 403', async () => {

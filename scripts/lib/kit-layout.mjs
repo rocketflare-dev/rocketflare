@@ -1037,6 +1037,14 @@ export const LAYOUT = Object.freeze({
         'the output view a unit registers for its agent (`agentOutputs`): the twin of `forms/`, named as it is',
     },
     added: {
+      'hooks/useIntegrations.ts':
+        "kit:integrations' overview, connect, test, turn-off and installation calls, and the platform admin's counts: a new router, so no 0.x path places it",
+      'display/integrations.ts':
+        'the words of an integration card, pure: the one status, the button that fixes it and a sentence for each sign-in error, beside the other display wording',
+      'components/integrations/IntegrationCards.tsx':
+        'the integration cards, shared by Settings → Integrations and My connections: a new feature folder, named for what it shows',
+      'components/integrations/ApiKeyForm.tsx':
+        'the write-only API-key form of a card, beside the cards that open it',
       'api/app-version.ts':
         'deploy skew: the build the tab loaded against the one the server runs, the stale mark, the chunk-failure reload and its loop guard, beside the fetch wrapper that reads the header',
       'display/words.ts':

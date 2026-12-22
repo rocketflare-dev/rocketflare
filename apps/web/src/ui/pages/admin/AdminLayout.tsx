@@ -7,14 +7,17 @@
 import { PageHeader } from '@rocketflare/kit-ui/components/shared'
 import { useAdminAccessRequests } from '@rocketflare/kit-ui/hooks/useAdminAccessRequests'
 import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
+import { useNavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
 import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import { NavLink, Outlet } from 'react-router'
+import { ADMIN_INTEGRATIONS_GUARD } from '../integrations-guards'
 
 export default function AdminLayout() {
   const { tenancyMode } = useAuth()
   const { data } = useAdminAccessRequests({ status: 'pending', pageSize: 1 })
   const pendingCount = data?.pagination.total ?? 0
   const words = useOrgWords()
+  const canAccess = useNavGuard()
 
   const tabs = [
     { to: '/admin/access-requests', label: 'Access requests', badge: pendingCount },
@@ -24,6 +27,9 @@ export default function AdminLayout() {
     },
     { to: '/admin/users', label: 'Users' },
     { to: '/admin/feature-flags', label: 'Feature flags' },
+    ...(canAccess(ADMIN_INTEGRATIONS_GUARD)
+      ? [{ to: '/admin/integrations', label: 'Integrations' }]
+      : []),
   ]
 
   return (
