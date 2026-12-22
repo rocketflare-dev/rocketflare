@@ -56,7 +56,7 @@ type.
 The kit's registrations for a package compiled on its own, in place of an app's `src/env.ts`.
 
 ```ts
-type KitSchema = AgentsSchema
+type KitSchema = AgentsSchema & Pick< typeof import('@rocketflare/kit-integrations/schema'), 'integrationInstallations' | 'integrationConnections' >
 ```
 
 ## Logger

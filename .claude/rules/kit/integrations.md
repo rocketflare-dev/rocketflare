@@ -23,7 +23,18 @@ its config into the unit's shared `config`. What the kit holds and its gaps: `do
 - **Disconnect and remove revoke at the vendor, best effort**: declare `revocationUrl` in `oauth2Auth` (RFC 7009,
   on `hosts`) or `revoke(ctx)` on the integration; a failure is noted on the connection, never blocks
 - A vendor conversation the kit cannot do (m365's consent proof) is `completeConsent`, which hands back what
-  it proved; it never stores a token itself
+  it proved; it never stores a token itself. When the redirect is only a claim, answer
+  `{ continue: { url, state } }`: the kit signs the next step's state (same organisation, person and
+  installation, 5 minutes, single use, one extra step), sends the browser to `url` on a declared host, and
+  calls the hook again with `continuation` and the same `nonce`. Prove the vendor's own signature, the
+  tenant, the `nonce` and the admin role before returning; throw to refuse, and nothing is bound
+- **Register `<APP_URL>/api/integrations/callback` with every vendor app** (the redirect URI, one per
+  environment): every OAuth and consent flow returns there, an operator's app and an organisation's own alike
+- `onConnected(ctx, connection)` runs deferred after a connect or reconnect, as the connecting person; keep it
+  to starting the first sync by enqueueing a job. A plugin's table keyed to a connection imports
+  `integrationConnections` from `@rocketflare/kit-sdk/schema-symbols`
+- A member who leaves has their own connections revoked at the vendor first (`beforeMembershipEnded`), then
+  deleted; organisation connections they made are flagged `needs_reconnect`
 
 ## Calling
 

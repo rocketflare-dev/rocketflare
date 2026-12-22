@@ -127,6 +127,10 @@ export const LEDGER_ENTRIES = [
     import: '@rocketflare/kit-testkit/integration',
     file: `${PACKAGES_DIR}/kit-testkit/src/integration.ts`,
   },
+  {
+    import: '@rocketflare/kit-testkit/integrations',
+    file: `${PACKAGES_DIR}/kit-testkit/src/integrations.ts`,
+  },
   { import: '@rocketflare/kit-testkit/unit', file: `${PACKAGES_DIR}/kit-testkit/src/unit.ts` },
 ]
 
@@ -197,6 +201,7 @@ const TESTKIT_SRC = `${PACKAGES_DIR}/kit-testkit/src`
  */
 export const TESTKIT_PUBLIC_ENTRIES = [
   'integration',
+  'integrations',
   'unit',
   'conformance',
   'fixtures',

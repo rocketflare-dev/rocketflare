@@ -60,3 +60,13 @@ export { users } from '@rocketflare/kit-core/identity/tables/users'
 export { groupMembers, groups, groupTypes } from '@rocketflare/kit-core/org/internal/tables/groups'
 export { tenantUsers } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
 export { tenants } from '@rocketflare/kit-core/org/tables/tenants'
+/**
+ * The installation and connection tables of `kit:integrations`, **FK targets only**: a plugin's
+ * table keys itself to a connection with a composite foreign key `(tenant_id, connection_id)` onto
+ * `integrationConnections` (`tenant_id, id`), cascading, so removing a connection removes its rows.
+ * Never the credentials, claims or consents: a secret has no reader but the kit's client.
+ */
+export {
+  integrationConnections,
+  integrationInstallations,
+} from '@rocketflare/kit-integrations/schema'

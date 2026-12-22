@@ -108,6 +108,22 @@ exports:
     change: compatible
   - row: kit-sdk/./integrations#OAuth2Auth
     change: compatible
+  - row: kit-sdk/./integrations#IntegrationConsentContinue
+    change: compatible
+  - row: kit-sdk/./integrations#IntegrationConsentInput
+    change: compatible
+  - row: kit-sdk/./integrations#IntegrationConnectedContext
+    change: compatible
+  - row: kit-sdk/./schema-symbols#integrationConnections
+    change: compatible
+  - row: kit-sdk/./schema-symbols#integrationInstallations
+    change: compatible
+  - row: kit-sdk/./types#KitSchema
+    change: compatible
+  - row: kit-core/./units/units#BeforeMembershipEndedContext
+    change: compatible
+  - row: kit-core/./units/units#UnitHooks
+    change: compatible
 ---
 
 ## What changed
@@ -118,7 +134,12 @@ The kit gains `kit:integrations`: one installation, connection and sealed-creden
 - New subjects `Integration` and `IntegrationConnection` in the role matrix: owner and admin manage both, a member reads `Integration` and manages their own user connections, support reads. `withCells` and `withAppRoles` change them like any other cell.
 - `sealSecret` and `openSecret` now write `v1.<key id>.<value>` and bind to an optional `aad`. A value written before still opens (version 0, no AAD), under the current or the previous key.
 - New optional secret `OAUTH_ENCRYPTION_KEY_PREVIOUS`, set only while rotating `OAUTH_ENCRYPTION_KEY`; `pnpm provision` and the secret-name check treat it as a kit secret, so an app cannot declare one of that name.
-- Disconnect and remove revoke the credential at the vendor first, best effort: `oauth2Auth({ revocationUrl })` (RFC 7009, the refresh token else the access token, on the integration's `hosts`, refused at definition otherwise) and an optional `revoke(ctx)` on `defineIntegration`, each under a 5 second timeout. A failure is logged without a secret, noted on the connection (`lastProblem.code` `revoke_failed`) and never blocks the disconnect. A member's own connections removed with their membership are not revoked (the database cascade runs first).
+- Multi-step consent: `completeConsent` is handed `{ params, exchange, redirectUri, app, fetch, nonce, continuation? }` (`fetch` pinned to the integration's `hosts`) and may answer `{ continue: { url, state } }`; the kit signs the next step (bound to organisation, person and installation, 5 minutes, single use, one extra step) and the callback follows it. Nothing is bound to the installation until a call returns a result.
+- A sealed value from before the keyring is sealed again, bound to its row, the first time the vault reads it; a `v1` value whose binding does not match is still refused.
+- `integrationInstallations` and `integrationConnections` are exported from `@rocketflare/kit-sdk/schema-symbols` (a plugin's table keys to a connection with a composite foreign key) and are part of `KitSchema`; `@rocketflare/kit-testkit/integrations` is a declared entry a plugin's tests may import.
+- `onConnected(ctx, connection)` on `defineIntegration`: deferred, after a connect or a reconnect.
+- New unit hook `beforeMembershipEnded(tx, event, ctx)` (kit-core): inside the removal, before the membership row is deleted.
+- Disconnect and remove revoke the credential at the vendor first, best effort: `oauth2Auth({ revocationUrl })` (RFC 7009, the refresh token else the access token, on the integration's `hosts`, refused at definition otherwise) and an optional `revoke(ctx)` on `defineIntegration`, each under a 5 second timeout. A failure is logged without a secret, noted on the connection (`lastProblem.code` `revoke_failed`) and never blocks the disconnect. A member removed from an organisation (`removeMember`) has their own connections revoked first, by the unit hook `beforeMembershipEnded`, which runs inside the removal before the membership row (and with it the connections) is deleted; removals by an identity provider's sync and blocks do not revoke.
 - New routes under `/api/integrations` (`apps/web/src/api/routes/integrations.ts`, mounted behind `requireFeature('integrations')`): the overview, an installation's update, the connection list, connecting an API key, and a connection's test, disconnect (the row stays) and remove. Each is a thin call to a service that asserts the flag and the ability on the row, so an app's `withCells` or `withAppRoles` change reaches every route. A credential is write-only: no response carries one.
 - The route conformance check composes one integration of its own and ships `integrations` with `mcp` (`ROUTE_CHECK_FEATURES`); a new suite, `route:integrations`, holds the routes to their contract.
 - The client (`@rocketflare/kit-integrations/client/client`): `fetch` pinned to the integration's `hosts` with the credential attached, a redirect to another host never carrying it, single-flight token refresh by claim row, one refresh and retry on a 401, `Retry-After` honoured within a cap, timeouts and response-size caps, `credentials()` and `sdk(factory)` for vendor SDKs. No secret appears in an error, a log line or a response.
@@ -140,6 +161,7 @@ The kit gains `kit:integrations`: one installation, connection and sealed-creden
 - If the app builds a `HomeSummary` by hand (a test helper, a seed), add `integrations: null`. If it lists the crons it expects, the integrations unit shares `16 * * * *` and `0 4 * * *`; no toml changes.
 - Add `integrations` to `FEATURES_ENABLED` in both tomls only where the app wants the surface; it is fail-closed, so an app that does nothing keeps every integrations route and screen dark. A deployment may set `INTEGRATIONS_RETENTION_DAYS` (default 30) and `INTEGRATIONS_REFRESH_CLAIM_SECONDS` (default 30) in both tomls' `[vars]`.
 - Add the new subjects to any app-owned role matrix that lists every subject by hand (`Integration`, `IntegrationConnection`); an app that uses `kitRoles`, `withCells` or `withAppRoles` needs nothing.
+- **Register `<APP_URL>/api/integrations/callback` as a redirect URI on every vendor app that connects through the kit**, one per environment, in the operator's app and in any organisation's own app. An existing Microsoft 365 organisation that connects again must add it to its Entra app registration (Authentication, Web redirect URIs), because admin consent now returns to the kit's callback and not to the connectors plugin's.
 - A plugin that sealed its own values with `sealSecret` needs nothing: its old values open and are written in the new form on their next save. A downgrade after the first new write cannot read `v1.` values.
 
 ## Conflicts to expect

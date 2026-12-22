@@ -23,7 +23,7 @@ import { asCount, pageWindow } from '../http/pagination'
 import type { AuthContext } from '../http/types'
 import { userSessions } from '../identity/tables/user-sessions'
 import { users } from '../identity/tables/users'
-import type { Actor } from '../permissions/internal/actor'
+import { type Actor, actorOfAuth } from '../permissions/internal/actor'
 import { assertCan, requireUuid } from '../permissions/internal/assert-can'
 import { rosterFieldsOf } from '../permissions/internal/subjects'
 import { roleProperties } from '../permissions/roles'
@@ -33,7 +33,11 @@ import {
   type Realtime,
   realtimeEvent,
 } from '../realtime/internal/realtime'
-import { runAfterMembershipEndedHooks, runMembershipEndedHooks } from '../units/unit-hooks'
+import {
+  runAfterMembershipEndedHooks,
+  runBeforeMembershipEndedHooks,
+  runMembershipEndedHooks,
+} from '../units/unit-hooks'
 import type { AfterCommitContext, CoreUnit, MembershipEnded } from '../units/units'
 import { recordDeparture } from './departures'
 import { groupsForMembers } from './internal/groups'
@@ -312,6 +316,19 @@ export async function removeMember(
     actorUserId: input.actor.user.id,
   }
   const revokedInvitations = await db.transaction(async tx => {
+    // While the person's own rows still exist: the units' `beforeMembershipEnded` (a revocation at
+    // an outside service), then the delete, whose cascade takes those rows.
+    await runBeforeMembershipEndedHooks(
+      tx,
+      input.units,
+      ended,
+      input.after && {
+        config: input.after.config,
+        logger: input.after.logger,
+        units: input.units,
+        actor: actorOfAuth(input.actor),
+      }
+    )
     await tx
       .delete(tenantUsers)
       .where(and(eq(tenantUsers.tenantId, input.tenantId), eq(tenantUsers.userId, targetUserId)))

@@ -30,6 +30,7 @@ import type { Logger } from '../observability/logger'
 import type { Tenant } from '../org/tables/tenants'
 import type { RoleGrant } from '../permissions/internal/abilities'
 import type { VisibilityResource } from '../permissions/internal/access'
+import type { Actor } from '../permissions/internal/actor'
 import type { RoleMatrix } from '../permissions/roles'
 import type { Platform } from '../platform/types'
 import type { Realtime } from '../realtime/internal/realtime'
@@ -78,6 +79,20 @@ export interface AfterCommitContext {
   readonly platform: Platform
   readonly config: CoreConfig
   readonly logger: Pick<Logger, 'warn' | 'error'>
+}
+
+/**
+ * What a unit's `beforeMembershipEnded` is handed: the pieces it needs to do work the membership
+ * cannot be ended without (revoke a person's credentials at an outside service), which a
+ * transaction hook is otherwise not given.
+ */
+export interface BeforeMembershipEndedContext {
+  readonly config: CoreConfig
+  readonly logger: Pick<Logger, 'warn' | 'error'>
+  /** Every unit (`kit.units`). */
+  readonly units: readonly CoreUnit[]
+  /** Who ended the membership, as the operation's own actor. */
+  readonly actor: Actor
 }
 
 /** A person's membership ended (`tenantId`), or they were blocked everywhere (no `tenantId`). */
@@ -158,6 +173,19 @@ export interface UnitHooks {
   ): Promise<void>
   /** The organisation was suspended (`setTenantSuspended`); not called on reactivation. */
   onTenantSuspended?(db: Database, tenantId: string, ctx: TenantSuspendedContext): Promise<void>
+  /**
+   * Inside the transaction that is about to remove a membership, BEFORE the row is deleted and so
+   * before the database cascades what hangs off it (a person's integration connections): the last
+   * point where the person's own rows still exist. Part of the operation, like `onMembershipEnded`:
+   * no try/catch, a throw rolls the removal back, so do only work that cannot fail (best effort,
+   * under a short timeout). Called by the operations that remove a membership and are handed the
+   * context (`removeMember`); never for a block, which deletes nothing.
+   */
+  beforeMembershipEnded?(
+    tx: Database,
+    event: MembershipEnded,
+    ctx: BeforeMembershipEndedContext
+  ): Promise<void>
   /** `tx` is the transaction that removed the membership or set the block. */
   onMembershipEnded?(tx: Database, event: MembershipEnded): Promise<void>
   /**

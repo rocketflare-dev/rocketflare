@@ -18,6 +18,7 @@ import type { Tenant } from '../org/tables/tenants'
 import { systemActor } from '../permissions/internal/system-actor'
 import type {
   AfterCommitContext,
+  BeforeMembershipEndedContext,
   CoreUnit,
   MembershipEnded,
   TenantDeletionRefusal,
@@ -35,6 +36,21 @@ export async function runTenantSuspendedHooks(
   for (const unit of units) {
     await unit.hooks?.onTenantSuspended?.(asAppDatabase(db), tenantId, handed)
   }
+}
+
+/**
+ * Inside the transaction, before the membership row is deleted: every unit's
+ * `beforeMembershipEnded`, in list order, no try/catch. No `ctx` (a caller that has no config or
+ * actor to hand), no calls.
+ */
+export async function runBeforeMembershipEndedHooks(
+  tx: KitDatabase,
+  units: readonly CoreUnit[],
+  event: MembershipEnded,
+  ctx: BeforeMembershipEndedContext | undefined
+): Promise<void> {
+  if (!ctx) return
+  for (const unit of units) await unit.hooks?.beforeMembershipEnded?.(asAppDatabase(tx), event, ctx)
 }
 
 /** Inside the transaction that removed a membership or set a block: a throw rolls it back. */

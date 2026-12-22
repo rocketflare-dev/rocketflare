@@ -18,6 +18,7 @@
 import type { AgentToolContext } from '@rocketflare/kit-ai/knowledge/tools'
 import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import type {
+  IntegrationConnection,
   IntegrationCredentialField,
   IntegrationOAuthFlow,
   IntegrationOwnership,
@@ -144,6 +145,16 @@ export interface IntegrationIdentity {
   readonly externalAccountId?: string
 }
 
+/** What a provider's `onConnected` is handed. */
+export interface IntegrationConnectedContext {
+  /** The organisation the connection belongs to. */
+  readonly tenantId: string
+  /** The connection's own client, pinned to `hosts`, acting as the person who connected it. */
+  readonly client: IntegrationClient
+  /** Where a failure of the hook is noted (never a secret). */
+  readonly logger: { warn(fields: Record<string, unknown>, message: string): void }
+}
+
 /** What a provider's `revoke` is handed. The tokens are the credential about to be deleted. */
 export interface IntegrationRevokeContext {
   readonly client: IntegrationClient
@@ -161,6 +172,36 @@ export interface IntegrationConsent {
   readonly externalTenantId: string
   readonly label?: string
   readonly externalAccountId?: string
+}
+
+/**
+ * The hook asks for one more step: send the browser to `url` (the kit adds the signed `state`
+ * parameter, so the URL must not carry one). `state` comes back to the hook, as strings, under the
+ * kit's signature: tamper-evident, not secret, so never put a secret in it.
+ */
+export interface IntegrationConsentContinue {
+  readonly continue: {
+    readonly url: string
+    readonly state?: Readonly<Record<string, string>>
+  }
+}
+
+/** What a provider's `completeConsent` is handed, on every step. */
+export interface IntegrationConsentInput {
+  /** What the vendor put on the callback URL this step (never `state`). */
+  readonly params: Readonly<Record<string, string>>
+  /** A `client_credentials` token for the app in `tenant`, to prove the consent took. */
+  readonly exchange: (tenant: string) => Promise<{ readonly accessToken: string }>
+  /** The app's own callback: the redirect URI to put on a further step's URL and to exchange a code with. */
+  readonly redirectUri: string
+  /** The OAuth app this installation uses: the operator's, or the organisation's own. Never log it. */
+  readonly app: { readonly clientId: string; readonly clientSecret?: string }
+  /** `fetch` pinned to the integration's `hosts`, with no credential attached. */
+  readonly fetch: typeof fetch
+  /** A fresh random value for this consent, the same on every step: use it as an OIDC nonce. */
+  readonly nonce: string
+  /** The `state` the previous step returned; absent on the first call. */
+  readonly continuation?: Readonly<Record<string, string>>
 }
 
 /** The integration, as a unit declares it. */
@@ -195,11 +236,19 @@ export interface IntegrationDefinition<Settings extends z.ZodType = z.ZodType> {
    * the callback and returns the vendor's tenant id, or throws to refuse. The kit has already
    * verified the signed state; `exchange` obtains a `client_credentials` token for the app so the
    * hook can prove the consent took.
+   *
+   * **More than one step.** The redirect is only a claim (its `tenant` is whatever the browser
+   * sent), so a vendor may need the person to sign in once more. Answer `{ continue: { url, state } }`
+   * instead of a result: the kit signs a new state (bound to the same organisation, person and
+   * installation, five minutes, single use, carrying a fresh `nonce`), adds it to `url` as `state`,
+   * and sends the browser there. The vendor's next redirect lands on the same callback and the hook
+   * is called again with that step's `params`, the `state` it returned as `continuation` and the
+   * same `nonce`. Nothing is bound to the installation until a call returns a result. A throw at
+   * any step refuses the connect and binds nothing.
    */
-  readonly completeConsent?: (input: {
-    readonly params: Readonly<Record<string, string>>
-    readonly exchange: (tenant: string) => Promise<{ readonly accessToken: string }>
-  }) => Promise<IntegrationConsent>
+  readonly completeConsent?: (
+    input: IntegrationConsentInput
+  ) => Promise<IntegrationConsent | IntegrationConsentContinue>
   /**
    * A vendor-specific revocation, for a vendor with no RFC 7009 endpoint (or one that needs more).
    * Called before a connection's credentials are deleted (disconnect, remove), best effort and
@@ -207,6 +256,16 @@ export interface IntegrationDefinition<Settings extends z.ZodType = z.ZodType> {
    * blocks the disconnect. `client` is pinned to `hosts`. After `revocationUrl`, when both are set.
    */
   readonly revoke?: (ctx: IntegrationRevokeContext) => Promise<void>
+  /**
+   * Called once after a connection becomes active: a connect or a reconnect (not a migrated
+   * connection, not a health recovery). It runs deferred, after the response, and its failure is
+   * logged and never undoes the connection. Keep it short: start the first sync by enqueueing a
+   * job of your own, never by doing the work here. Delivery is at most once.
+   */
+  readonly onConnected?: (
+    ctx: IntegrationConnectedContext,
+    connection: IntegrationConnection
+  ) => Promise<void>
   /** Runs when a connection is made, from Test, and at most hourly. */
   readonly health?: (client: IntegrationClient) => Promise<IntegrationHealth>
   /** Zod contracts of the events the integration emits (`<id>.<name>`). */
