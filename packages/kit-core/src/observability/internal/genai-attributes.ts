@@ -84,6 +84,8 @@ export const ATTR = {
   integrationDeliveryId: 'rocketflare.integration.delivery_id',
   /** The `plugin_events` ids the delivery became, comma separated. */
   integrationEventIds: 'rocketflare.integration.event_ids',
+  /** The declared outbound webhook (its key in the integration) a span sent for. */
+  integrationOutboundKey: 'rocketflare.integration.outbound_key',
   /** A remote MCP server's call (integration `mcp`): which server the organisation added. */
   integrationMcpServerId: 'rocketflare.integration.mcp_server_id',
 

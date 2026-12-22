@@ -103,6 +103,7 @@ describe('traces', () => {
       integrationConnectionOwner: 'rocketflare.integration.connection_owner',
       integrationDeliveryId: 'rocketflare.integration.delivery_id',
       integrationEventIds: 'rocketflare.integration.event_ids',
+      integrationOutboundKey: 'rocketflare.integration.outbound_key',
       integrationId: 'rocketflare.integration.id',
       integrationInboxId: 'rocketflare.integration.inbox_id',
       integrationMcpServerId: 'rocketflare.integration.mcp_server_id',

@@ -5,7 +5,7 @@ installation of it, the connections under that (the organisation's own or a pers
 credentials, and the abilities that guard them. A provider is a `defineIntegration` in a unit's
 `integrations` slot, never a table, a route or crypto of its own.
 
-**Not here:** outbound webhooks (a later phase). The keyring itself is kit-core's (`identity/providers/internal/keyring.ts`); this
+**Not here:** the keyring itself is kit-core's (`identity/providers/internal/keyring.ts`); this
 package seals its credentials through it.
 
 ## Where it sits
@@ -103,7 +103,16 @@ connections (an organisation's) or the owner (a person's), one in-app notice and
 24 hours unless worse, in plain words (`plainWords`: what happened, what to do, never OAuth, token, scope,
 webhook, endpoint, tenant or payload). `home.ts` is Home's "Integrations need attention" (nothing when all is
 well), `admin.ts` the platform's counts by state (counts and ids only), `retention.ts` the nightly prune
-(`INTEGRATIONS_RETENTION_DAYS`). The scaffold is `pnpm integration new`; the tests' helpers are
+(`INTEGRATIONS_RETENTION_DAYS`).
+
+**Outbound webhooks** (`outbound-job.ts`, `outbound.ts`): the integration declares each (`outbound`, `on(event, title,
+handler, { target })`); this unit derives one event subscriber per webhook, so it rides the kit's event delivery, and
+an event enqueues one `integrations.outbound` job (ids only) per organisation connection where the flag, the declaring
+unit, the installation and the key's switch are all on. The job makes or finds the delivery row (unique on connection,
+key and event: a redelivered event sends once), claims it by moving `attempts`, runs the handler as `system:<unit>`
+with the connection's client pinned to `hosts` or the admin's address, and leaves the row `sent`, retrying (the queue's
+backoff) or `failed`. `INTEGRATIONS_OUTBOUND_MAX_FAILURES` failed deliveries in a row turn the key off and tell the
+admins once. Admins switch, read the log and Replay through `outbound.ts`; there is no way to add one. The scaffold is `pnpm integration new`; the tests' helpers are
 `@testkit/integrations`.
 
 ## Where a new thing goes

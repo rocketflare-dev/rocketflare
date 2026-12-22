@@ -57,7 +57,7 @@ export function eventSubscribersOf(units: readonly CoreUnit[]): readonly EventSu
         handlerSubscriber(`handler:${unit.id}`, h, unit.id, ownerUnitId(unit))
       )
     ),
-    ...units.flatMap(unit => unit.eventSubscribers?.() ?? []),
+    ...units.flatMap(unit => unit.eventSubscribers?.(units) ?? []),
   ]
 }
 

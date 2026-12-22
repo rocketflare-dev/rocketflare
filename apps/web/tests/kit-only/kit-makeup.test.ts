@@ -20,6 +20,7 @@ describe("the kit's core", () => {
       | 'knowledge.extract'
       | 'document.contextualize'
       | 'integrations.inbox'
+      | 'integrations.outbound'
     >()
   })
 })

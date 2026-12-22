@@ -6,6 +6,26 @@ Integrations (`kit:integrations`).
 
 The contents are in [`@rocketflare/kit-sdk/integrations`](integrations.md).
 
+## signStandardWebhook
+
+function. Declared in `packages/kit-core/src/identity/idp/internal/standard-webhooks.ts`.
+
+The `webhook-*` headers that sign `body` with `secret` (`whsec_` and the base64 of the key), as a sender writes them.
+
+```ts
+async function signStandardWebhook( secret: string, input: { id: string; body: string; timestamp?: Date } ): Promise<{ 'webhook-id': string; 'webhook-timestamp': string; 'webhook-signature': string }>
+```
+
+## standardWebhooks
+
+const. Declared in `packages/kit-integrations/src/standard-webhooks.ts`.
+
+For an outbound handler whose target expects Standard Webhooks.
+
+```ts
+const standardWebhooks = { … }
+```
+
 ## WebhookTarget
 
 interface. Declared in `packages/kit-integrations/src/webhooks-receive.ts`.

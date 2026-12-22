@@ -23,6 +23,7 @@ import {
 } from '@rocketflare/kit-core/notifications/notifications'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { type RoleMatrix, rolesThatCan } from '@rocketflare/kit-core/permissions/internal'
+import type { Actor } from '@rocketflare/kit-core/permissions/internal/actor'
 import type { ValidatedJobs } from '@rocketflare/kit-core/platform/types'
 import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import { tenantUsers, users } from '@rocketflare/kit-core/schema'
@@ -30,13 +31,14 @@ import { and, eq, gt, inArray, isNotNull, ne } from 'drizzle-orm'
 import type { ConnectionStateChange } from './client/env'
 import { isWebhookProblem } from './health'
 import type { IntegrationsDatabase } from './internal/database'
-import { type IntegrationUnit, registeredIntegration } from './registry'
+import { type IntegrationUnit, integrationTitle, registeredIntegration } from './registry'
 import { integrationConnections, integrationInstallations, integrationNotices } from './schema'
 
 /** In-app notification types: what the bell groups by, and what a recovery marks read. */
 export const NOTICE_TYPES = {
   attention: 'integration_attention',
   expiring: 'integration_expiring',
+  outboundOff: 'integration_outbound_off',
 } as const
 
 /** Once told, nobody is told again for this long (unless it got worse). */
@@ -118,6 +120,18 @@ export function plainWords(
         body: `The sign-in details for your own ${name} app ${when}. Add new ones in Integrations before then so ${name} keeps working.`,
         action: 'Add new details',
       }
+  }
+}
+
+/**
+ * What the admins are told once, when the kit turns an outbound webhook off after it kept failing:
+ * what stopped, and that they turn it on again once it is fixed.
+ */
+export function outboundOffWords(vendor: string, appName: string, webhookTitle: string): Words {
+  return {
+    title: `${vendor} stopped accepting updates`,
+    body: `${vendor} stopped accepting updates from ${appName}: ${webhookTitle} is turned off. Turn it on again once it's fixed.`,
+    action: 'Open Integrations',
   }
 }
 
@@ -406,4 +420,33 @@ export async function sendExpiryNotices(deps: NoticeDeps, tenantId: string): Pro
     sent++
   }
   return sent
+}
+
+/**
+ * Tell the people who may turn integrations on and off (the roles that can `update` `Integration`)
+ * that the kit turned one of an integration's outbound webhooks off. The caller calls it once, for the
+ * one failure that turned it off.
+ */
+export async function notifyOutboundOff(
+  deps: NoticeDeps & { readonly actor: Actor },
+  tenantId: string,
+  input: { integrationId: string; key: string; webhookTitle: string }
+): Promise<void> {
+  const roles = rolesThatCan(deps.roles, 'update', 'Integration')
+  if (roles.length === 0) return
+  const rows = await deps.db
+    .select({ userId: tenantUsers.userId })
+    .from(tenantUsers)
+    .where(
+      and(eq(tenantUsers.tenantId, tenantId), inArray(tenantUsers.role, roles as MembershipRole[]))
+    )
+  const vendor = integrationTitle(deps.units, input.integrationId)
+  await tell(
+    deps,
+    tenantId,
+    rows.map(r => r.userId),
+    NOTICE_TYPES.outboundOff,
+    outboundOffWords(vendor, deps.cfg.APP_NAME, input.webhookTitle),
+    { integrationId: input.integrationId, key: input.key }
+  )
 }

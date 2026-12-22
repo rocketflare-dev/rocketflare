@@ -100,6 +100,15 @@ Outbound webhooks are declared by the developer in the integration. There is no 
 
   A webhook is auto-disabled after N consecutive failures, and admins are notified. Enabling or disabling
   writes an `integration.*` audit row. The event id goes on the delivery row and the span.
+- **Built (phase 4, T2):**
+  - The integrations unit derives one event subscriber per declared webhook (`eventSubscribers(units)`).
+  - On an event it enqueues one `integrations.outbound` job, ids only, per organisation connection. The
+    organisation's connections only: an integration of people's own accounts sends nothing.
+  - The job's delivery row is unique on connection, key and event, and claimed by moving `attempts`.
+  - The handler runs as `system:<unit>`. The client is pinned to `hosts` alone or to the admin's address alone.
+  - A 4xx fails the delivery at once. Anything else is retried by the queue, and fails after four tries.
+  - The digest is of the body the client sent, seen at the transport.
+  - Replay claims the row (`failed` or `sent` to `pending`, once), so a double press is a 409.
 - The rule: a handler for an event about a restrictable row runs as the system actor, and must send no more
   than the connected party may see. This is checked in review and stated in the integrations rule.
 

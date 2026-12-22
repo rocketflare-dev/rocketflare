@@ -58,6 +58,10 @@ describe('the kit composition of hooks and event subscribers', () => {
       'kit:integrations',
       'kit:mcp',
     ])
-    expect(units.filter(u => u.eventSubscribers).map(u => u.id)).toEqual(['kit:agents'])
+    // kit:integrations derives one subscriber per outbound webhook the other units' integrations declare.
+    expect(units.filter(u => u.eventSubscribers).map(u => u.id)).toEqual([
+      'kit:agents',
+      'kit:integrations',
+    ])
   })
 })

@@ -125,14 +125,30 @@ export function createIntegrationClient(
     readonly acting: ActingParty
     /** The installation's address (`installations.base_url`); null when it has none. */
     readonly baseUrl: string | null
+    /**
+     * Narrows where the client may call. Absent: the declared `hosts` and the installation's
+     * address. `declared`: the declared hosts only, the address never. `address`: the installation's
+     * address only, no declared host. An outbound webhook goes to one of them (`target`).
+     */
+    readonly pin?: 'declared' | 'address'
   }
 ): IntegrationClient {
   const { registered, row, acting } = target
   const { definition } = registered
   // The installation's own host joins the declared ones; with none entered a declaration that asks
   // for one calls nowhere.
-  const address = pinnableBaseUrl(definition.baseUrl !== undefined, target.baseUrl)
-  const pinnedHosts = address ? [...definition.hosts, address.hostname] : definition.hosts
+  const address =
+    target.pin === 'declared'
+      ? null
+      : pinnableBaseUrl(definition.baseUrl !== undefined, target.baseUrl)
+  const pinnedHosts =
+    target.pin === 'address'
+      ? address
+        ? [address.hostname]
+        : []
+      : address
+        ? [...definition.hosts, address.hostname]
+        : definition.hosts
   const limits = { ...DEFAULT_CLIENT_LIMITS, ...env.limits }
   const sleep = sleepFor(env)
   const now = () => (env.now ?? (() => new Date()))()
@@ -270,7 +286,7 @@ export function createIntegrationClient(
   }
 
   function toUrl(input: string | URL): URL {
-    if (definition.baseUrl && !address) {
+    if (target.pin !== 'declared' && definition.baseUrl && !address) {
       throw new IntegrationError('base_url_missing', 'Enter the address first')
     }
     let url: URL

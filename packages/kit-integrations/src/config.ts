@@ -24,6 +24,12 @@ export const integrationsConfig = configSlice({
    * what is older. Health reads only the last day, so a short value loses nothing it needs.
    */
   INTEGRATIONS_RETENTION_DAYS: optionalPositiveInt(30),
+  /**
+   * How many deliveries of an outbound webhook may fail in a row (each after its retries) before the
+   * kit turns that webhook off for the organisation and tells its admins. A delivery that goes
+   * through starts the count again, and an admin turning the webhook on clears it.
+   */
+  INTEGRATIONS_OUTBOUND_MAX_FAILURES: optionalPositiveInt(10),
 })
 
 /** This slice's keys alone, as they parse. */

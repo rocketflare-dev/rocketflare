@@ -92,8 +92,12 @@ export {
  * Receiving webhooks at a path a vendor fixes in its console: `integrationWebhookRouter({ mode,
  * id })` is a router for a public `outsideMounts` entry (`access: 'public'`, with its reason), the
  * same gate, checks and answers as `/api/hooks/integrations/e/:endpointId` and `/a/:integrationId`.
- * `signStandardWebhook` writes the `webhook-*` headers a Standard Webhooks receiver verifies.
+ * `signStandardWebhook` writes the `webhook-*` headers a Standard Webhooks receiver verifies;
+ * `standardWebhooks.sign(secret, id, timestamp, body)` is the same for an outbound handler.
  */
-export { signStandardWebhook } from '@rocketflare/kit-integrations/standard-webhooks'
+export {
+  signStandardWebhook,
+  standardWebhooks,
+} from '@rocketflare/kit-integrations/standard-webhooks'
 export type { WebhookTarget } from '@rocketflare/kit-integrations/webhooks-receive'
 export { integrationWebhookRouter } from '@rocketflare/kit-integrations/webhooks-router'

@@ -49,6 +49,7 @@
     "knowledge.extract",
     "document.contextualize",
     "integrations.inbox",
+    "integrations.outbound",
     "example-feature.ping"
   ],
   "features": [

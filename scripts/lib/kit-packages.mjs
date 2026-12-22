@@ -1266,6 +1266,10 @@ const INTEGRATIONS_ENTRIES = Object.freeze([
   'webhook-deliveries',
   'webhook-endpoints',
   'standard-webhooks',
+  // Outbound webhooks: the admin's services the routes call, and the job the tests run and the app's
+  // own tests pin (`processOutbound`).
+  'outbound',
+  'outbound-job',
 ])
 
 /** kit-mcp's public modules. */

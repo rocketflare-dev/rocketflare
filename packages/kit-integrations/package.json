@@ -25,6 +25,8 @@
     "./mcp": "./src/mcp.ts",
     "./mcp-connect": "./src/mcp-connect.ts",
     "./notices": "./src/notices.ts",
+    "./outbound": "./src/outbound.ts",
+    "./outbound-job": "./src/outbound-job.ts",
     "./probe": "./src/probe.ts",
     "./registry": "./src/registry.ts",
     "./schema": "./src/schema.ts",

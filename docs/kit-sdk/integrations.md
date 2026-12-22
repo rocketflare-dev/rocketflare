@@ -4,9 +4,9 @@
 
 Integrations (`kit:integrations`).
 
-**Functions:** [`apiKeyAuth`](#apikeyauth) · [`defineIntegration`](#defineintegration) · [`defineWebhooks`](#definewebhooks) · [`integrationWebhookRouter`](#integrationwebhookrouter) · [`oauth2Auth`](#oauth2auth) · [`on`](#on) · [`signStandardWebhook`](#signstandardwebhook)
+**Functions:** [`apiKeyAuth`](#apikeyauth) · [`defineIntegration`](#defineintegration) · [`defineWebhooks`](#definewebhooks) · [`integrationWebhookRouter`](#integrationwebhookrouter) · [`oauth2Auth`](#oauth2auth) · [`on`](#on) · [`signStandardWebhook`](integrations-2.md#signstandardwebhook)
 
-**Constants:** [`noAuth`](#noauth)
+**Constants:** [`noAuth`](#noauth) · [`standardWebhooks`](integrations-2.md#standardwebhooks)
 
 **Classes:** [`IntegrationDefinitionError`](#integrationdefinitionerror) · [`IntegrationError`](#integrationerror) · [`NotConnectedError`](#notconnectederror)
 
@@ -558,14 +558,4 @@ function. Declared in `packages/kit-integrations/src/define.ts`.
 
 ```ts
 function on( event: string, title: string, handler: IntegrationOutboundWebhook['handler'], options: { readonly target?: IntegrationOutboundTarget } = {} ): IntegrationOutboundWebhook
-```
-
-## signStandardWebhook
-
-function. Declared in `packages/kit-core/src/identity/idp/internal/standard-webhooks.ts`.
-
-The `webhook-*` headers that sign `body` with `secret` (`whsec_` and the base64 of the key), as a sender writes them.
-
-```ts
-async function signStandardWebhook( secret: string, input: { id: string; body: string; timestamp?: Date } ): Promise<{ 'webhook-id': string; 'webhook-timestamp': string; 'webhook-signature': string }>
 ```

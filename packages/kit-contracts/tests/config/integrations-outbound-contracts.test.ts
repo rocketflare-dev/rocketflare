@@ -30,6 +30,8 @@ const declared = {
   consecutiveFailures: 0,
   disabledReason: null,
   disabledAt: null,
+  lastSentAt: null,
+  lastError: null,
 }
 
 describe('what an admin sees and sets', () => {
