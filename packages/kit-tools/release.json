@@ -1177,7 +1177,7 @@
     "kit-integrations": {
       "name": "@rocketflare/kit-integrations",
       "version": "1.14.0",
-      "digest": "c001de43fdfd45f6c4df15bdb6e998c8455a2590263ae984facddc57b9ec3673",
+      "digest": "896012905b0a992054234fffe4680fb67825f88074a5d45803e88899620aac7f",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1271,7 +1271,7 @@
         "tests/api/integrations-testkit.test.ts": "8197883a786625be575e901378ff5aa1a5039dea32a8cc7141dfcf32f9fb9e5e",
         "tests/api/integrations-vault-binding.test.ts": "1270f917e63202054926def72bb459c12a091be1dd2e0e2a3fdbc6fc3f474165",
         "tests/api/integrations-vendor.ts": "6f9405c58740efe1ef06b6386e52975ba3d493a522c234c6733edac5126c4970",
-        "tests/api/integrations-webhook-subscriptions.test.ts": "d38481e3959f9a6121deeb272fbbcd29e66352697330411579ba2a4b741cac69",
+        "tests/api/integrations-webhook-subscriptions.test.ts": "fbea4461be9f6a8ef7effe78f52762620578f50d6e1d669c34209dcdaa764910",
         "tests/api/integrations-webhook-tables.test.ts": "aab406004e66214181a738cfb64881f6b0e3d6b37156c65ae3c7315e82c05dc9",
         "tests/api/integrations-webhooks-inbox.test.ts": "a765db89fad1a0020ba3317c4e216cf9f724603efd69c6aa9f58d8831b454d0e",
         "tests/api/integrations-webhooks-receive.test.ts": "242dba8e70ed8ea4ac517215013a8681bdd23095027854e5270fc10cc83b85bc",
