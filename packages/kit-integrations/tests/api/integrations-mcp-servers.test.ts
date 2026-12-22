@@ -19,6 +19,7 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { finishCallback } from '../../src/callback'
+import { accessTokenFor } from '../../src/client/tokens'
 import type { IntegrationsScope } from '../../src/connections'
 import { readCredentials } from '../../src/internal/credentials'
 import { testConnectionAs } from '../../src/management'
@@ -28,15 +29,26 @@ import {
   getMcpPolicyAs,
   listMcpServersAs,
   listMcpToolsAs,
+  mcpRegistered,
   refreshMcpToolsAs,
   removeMcpServerAs,
   updateMcpPolicyAs,
   updateMcpToolsAs,
   updateMcpTrustAs,
+  withFreshMcpTools,
 } from '../../src/mcp'
 import { completeMcpConnectAs, startMcpConnectionAs } from '../../src/mcp-connect'
 import { probeConnection } from '../../src/probe'
-import { fakeMcpServer, ISSUER, MCP_URL, REGISTER_URL, TOKEN_URL } from './integrations-mcp-fake'
+import {
+  fakeMcpServer,
+  ISSUER,
+  ISSUER_2,
+  MCP_URL,
+  REGISTER_URL,
+  REGISTER_URL_2,
+  TOKEN_URL,
+  TOKEN_URL_2,
+} from './integrations-mcp-fake'
 import { recordingTracer } from './integrations-vendor'
 import { cfgZ, scopeIn, type World, world } from './integrations-world'
 
@@ -342,8 +354,8 @@ describe('foundation', () => {
       .select()
       .from(integrationDailyCounters)
       .where(eq(integrationDailyCounters.connectionId, connection?.id as string))
-    // initialize, notifications/initialized, tools/list: each a call of the connection.
-    expect(counted?.calls).toBe(3)
+    // server/discover, tools/list: each a call of the connection.
+    expect(counted?.calls).toBe(2)
 
     expect((await testConnectionAs(as(w, 'admin', server), connection?.id as string)).state).toBe(
       'healthy'
@@ -389,7 +401,7 @@ describe('foundation', () => {
       added.id
     )
     const fetches = spans.filter(s => s.name === 'integration.fetch mcp')
-    expect(fetches.length).toBeGreaterThanOrEqual(3)
+    expect(fetches.length).toBeGreaterThanOrEqual(2)
     for (const span of fetches) {
       expect(span.attributes).toMatchObject({
         'user.id': w.people.admin.id,
@@ -502,8 +514,9 @@ describe('OAuth', () => {
       client_id: CLIENT_ID,
       resource: MCP_URL,
     })
-    const inits = after.filter(c => c.rpc === 'initialize')
-    expect(inits.map(c => c.headers.get('authorization'))).toEqual([
+    const first = after.filter(c => c.url.href === MCP_URL).slice(0, 2)
+    expect(first.map(c => c.rpc)).toEqual(['server/discover', 'server/discover'])
+    expect(first.map(c => c.headers.get('authorization'))).toEqual([
       'Bearer access-1',
       'Bearer access-2',
     ])
@@ -658,9 +671,9 @@ describe('tenant isolation', () => {
 })
 
 describe('health', () => {
-  it('the scheduled probe is initialize, run as the system and never as the connection’s owner', async () => {
+  it('the scheduled probe opens a session (server/discover; initialize on a 2025 server), run as the system and never as the connection’s owner', async () => {
     const w = await world(db)
-    const server = fakeMcpServer()
+    const server = fakeMcpServer({ era: 'legacy' })
     const { tracer, spans } = recordingTracer()
     await allow(w)
     const added = await addMcpServerAs(as(w, 'admin'), body())
@@ -668,7 +681,7 @@ describe('health', () => {
     const env = { db: db as never, cfg: APP, units: [], fetch: server.fetch, tracer }
     const actor = systemActor('kit-integrations')
     expect(await probeConnection(env, row as never, { scheduled: actor })).toEqual({ ok: true })
-    expect(server.rpcs()).toEqual(['initialize', 'notifications/initialized'])
+    expect(server.rpcs()).toEqual(['server/discover', 'initialize', 'notifications/initialized'])
     for (const span of spans.filter(s => s.name === 'integration.fetch mcp')) {
       expect(span.attributes['rocketflare.integration.acting_as']).toBe('system:kit-integrations')
       expect(span.attributes['user.id']).toBeUndefined()
@@ -678,5 +691,267 @@ describe('health', () => {
       scheduled: actor,
     })
     expect(verdict).toMatchObject({ ok: false, code: 'mcp_unreachable' })
+  })
+})
+
+describe('MCP 2026-07-28', () => {
+  async function serverRow(id: string) {
+    const [row] = await db
+      .select()
+      .from(integrationMcpServers)
+      .where(eq(integrationMcpServers.id, id))
+    return row as typeof integrationMcpServers.$inferSelect
+  }
+
+  it('the era a server answered in is kept on its row, so a later call does not probe again', async () => {
+    for (const era of ['modern', 'legacy'] as const) {
+      const w = await world(db)
+      const server = fakeMcpServer({ era })
+      await allow(w)
+      const added = await addMcpServerAs(as(w, 'admin'), body())
+      await refreshMcpToolsAs(as(w, 'admin', server), added.id)
+      expect((await serverRow(added.id)).protocol).toMatchObject({
+        era,
+        version: era === 'modern' ? '2026-07-28' : '2025-11-25',
+      })
+      const before = server.calls.length
+      await refreshMcpToolsAs(as(w, 'admin', server), added.id)
+      expect(server.rpcs().slice(before)).toEqual(
+        era === 'modern'
+          ? ['tools/list']
+          : ['initialize', 'notifications/initialized', 'tools/list']
+      )
+    }
+  })
+
+  it('RFC 9207: the redirect’s iss is checked against the issuer the sign-in recorded, before the code goes anywhere', async () => {
+    const w = await world(db)
+    const server = fakeMcpServer()
+    await allow(w)
+    const added = await addMcpServerAs(as(w, 'admin'), body({ auth: { kind: 'oauth2' } }))
+    const start = async () => {
+      const started = await startMcpConnectionAs(as(w, 'admin', server), added.id, { owner: 'org' })
+      return new URL((started as { url: string }).url).searchParams.get('state') as string
+    }
+    const tokenCalls = () => server.calls.filter(c => c.url.href === TOKEN_URL).length
+    // The server advertises iss: a redirect without it, or with it changed in any way, is refused.
+    for (const iss of [undefined, `${ISSUER}/`, ISSUER.toUpperCase(), 'https://evil.example.net']) {
+      const state = await start()
+      expect(
+        await code(() =>
+          completeMcpConnectAs(as(w, 'admin', server), {
+            state,
+            params: { code: 'c', ...(iss === undefined ? {} : { iss }) },
+          })
+        )
+      ).toEqual({ status: 400, code: 'invalid_state' })
+    }
+    // An error from the wrong issuer is not acted on: not shown as the person declining.
+    const errored = await finishCallback(
+      as(w, 'admin', server),
+      { state: await start(), error: 'access_denied', iss: 'https://evil.example.net' },
+      APP
+    )
+    expect(errored).toContain('integration_error=invalid_state')
+    expect(tokenCalls()).toBe(0)
+
+    // A server that does not advertise it: no iss proceeds, a wrong one is still refused.
+    server.options.asMeta = { authorization_response_iss_parameter_supported: false }
+    const quiet = await start()
+    const wrong = await start()
+    expect(
+      await code(() =>
+        completeMcpConnectAs(as(w, 'admin', server), {
+          state: wrong,
+          params: { code: 'c', iss: 'https://evil.example.net' },
+        })
+      )
+    ).toEqual({ status: 400, code: 'invalid_state' })
+    expect(tokenCalls()).toBe(0)
+    await completeMcpConnectAs(as(w, 'admin', server), { state: quiet, params: { code: 'c' } })
+    expect(tokenCalls()).toBe(1)
+  })
+
+  it('registered clients and grants are kept per issuer, and never reused with another authorization server', async () => {
+    const w = await world(db)
+    // Each authorization server takes no metadata document, and registers clients of its own.
+    const withRegistration = (issuer: string) => ({
+      client_id_metadata_document_supported: false,
+      registration_endpoint: `${issuer}/oauth/register`,
+    })
+    const server = fakeMcpServer({
+      accepts: { kind: 'bearer', tokens: new Set(['access-1']) },
+      asMeta: withRegistration(ISSUER),
+    })
+    const { added, url } = await oauthConnected(w, server)
+    expect(url.searchParams.get('client_id')).toBe('registered-client-1')
+    const registration = JSON.parse(
+      server.calls.find(c => c.url.href === REGISTER_URL)?.body as string
+    )
+    // OpenID registration's application_type: a web app on a public host.
+    expect(registration.application_type).toBe('web')
+
+    // The resource now names another authorization server.
+    server.options.prm = { authorization_servers: [ISSUER_2] }
+    server.options.asMeta = withRegistration(ISSUER_2)
+    const moved = await startMcpConnectionAs(as(w, 'admin', server), added.id, { owner: 'org' })
+    const movedUrl = new URL((moved as { url: string }).url)
+    expect(movedUrl.origin).toBe(ISSUER_2)
+    expect(movedUrl.searchParams.get('client_id')).toBe('registered-client-2')
+    expect(server.calls.filter(c => c.url.href === REGISTER_URL_2)).toHaveLength(1)
+    // Nothing of the first authorization server's client reached the second.
+    for (const call of server.calls.filter(c => c.url.origin === ISSUER_2)) {
+      expect(`${call.url.href} ${call.body ?? ''}`).not.toContain('registered-client-1')
+      expect(`${call.url.href} ${call.body ?? ''}`).not.toContain('registered-secret-1')
+    }
+
+    // The organisation's grant came from the first issuer: a refresh never takes it to the second.
+    const row = await serverRow(added.id)
+    const [connection] = await connectionsOf(w, added.id)
+    await expect(
+      accessTokenFor(
+        { db: db as never, cfg: APP, units: [], fetch: server.fetch },
+        mcpRegistered(APP, row),
+        connection as never,
+        { force: true }
+      )
+    ).rejects.toMatchObject({ code: 'needs_reconnect' })
+    expect(server.calls.some(c => c.url.href === TOKEN_URL_2)).toBe(false)
+    const [flagged] = await connectionsOf(w, added.id)
+    expect(flagged?.lastProblem).toMatchObject({ code: 'issuer_changed' })
+
+    // Back to the first: its own registration is used again, not a new one.
+    server.options.prm = {}
+    server.options.asMeta = withRegistration(ISSUER)
+    const back = await startMcpConnectionAs(as(w, 'admin', server), added.id, { owner: 'org' })
+    expect(new URL((back as { url: string }).url).searchParams.get('client_id')).toBe(
+      'registered-client-1'
+    )
+    expect(server.calls.filter(c => c.url.href === REGISTER_URL)).toHaveLength(1)
+  })
+
+  it('a sign-in started with one issuer is refused at the callback once the server names another', async () => {
+    const w = await world(db)
+    const server = fakeMcpServer()
+    await allow(w)
+    const added = await addMcpServerAs(as(w, 'admin'), body({ auth: { kind: 'oauth2' } }))
+    const first = await startMcpConnectionAs(as(w, 'admin', server), added.id, { owner: 'org' })
+    const state = new URL((first as { url: string }).url).searchParams.get('state') as string
+    server.options.prm = { authorization_servers: [ISSUER_2] }
+    await startMcpConnectionAs(as(w, 'admin', server), added.id, { owner: 'org' })
+    expect(
+      await code(() =>
+        completeMcpConnectAs(as(w, 'admin', server), { state, params: { code: 'c', iss: ISSUER } })
+      )
+    ).toEqual({ status: 400, code: 'invalid_state' })
+    expect(server.calls.some(c => c.url.href === TOKEN_URL || c.url.href === TOKEN_URL_2)).toBe(
+      false
+    )
+  })
+
+  it('a registration from a local address says it is native', async () => {
+    const w = await world(db)
+    const server = fakeMcpServer({
+      asMeta: { client_id_metadata_document_supported: false, registration_endpoint: REGISTER_URL },
+    })
+    await allow(w)
+    const local = { ...APP, APP_URL: 'http://localhost:3000' } as IntegrationsScope['cfg']
+    const added = await addMcpServerAs(as(w, 'admin'), body({ auth: { kind: 'oauth2' } }))
+    await startMcpConnectionAs(as(w, 'admin', server, { cfg: local }), added.id, { owner: 'org' })
+    const registration = JSON.parse(
+      server.calls.find(c => c.url.href === REGISTER_URL)?.body as string
+    )
+    expect(registration).toMatchObject({
+      application_type: 'native',
+      redirect_uris: ['http://localhost:3000/api/integrations/callback'],
+    })
+  })
+
+  it('the cached tool list honours its ttlMs and cacheScope; a list with no hint is the admin’s to refresh', async () => {
+    const w = await world(db)
+    const server = fakeMcpServer({ ttlMs: 300_000 })
+    await allow(w)
+    const added = await addMcpServerAs(as(w, 'admin'), body())
+    const t0 = new Date('2026-12-22T10:00:00Z')
+    const at = (ms: number) => ({
+      client: { fetch: server.fetch, now: () => new Date(t0.getTime() + ms) },
+    })
+    await refreshMcpToolsAs(as(w, 'admin', server, at(0)), added.id)
+    expect((await serverRow(added.id)).toolsCache).toMatchObject({
+      ttlMs: 300_000,
+      cacheScope: 'public',
+    })
+    const acting = {
+      actor: systemActor('kit-integrations'),
+      userId: null,
+      actingAs: 'system:kit-integrations',
+    } as const
+    const env = (ms: number) => ({
+      db: db as never,
+      cfg: APP,
+      units: [],
+      fetch: server.fetch,
+      now: () => new Date(t0.getTime() + ms),
+    })
+    const lists = () => server.rpcs().filter(r => r === 'tools/list').length
+
+    // Fresh: the cache is used.
+    await withFreshMcpTools(env(60_000), await serverRow(added.id), acting)
+    expect(lists()).toBe(1)
+    // Stale: fetched again on this access, and what the server dropped is gone.
+    server.options.tools = server.options.tools?.slice(0, 1)
+    const fresh = await withFreshMcpTools(env(301_000), await serverRow(added.id), acting)
+    expect(lists()).toBe(2)
+    expect(fresh.tools.map(t => t.name)).toEqual(['tool_1'])
+
+    // A failed re-fetch keeps the list, and is not tried again at once.
+    server.options.hang = true
+    const kept = await withFreshMcpTools(
+      { ...env(700_000), mcpLimits: { timeoutMs: 20 } },
+      await serverRow(added.id),
+      acting
+    )
+    expect(kept.tools.map(t => t.name)).toEqual(['tool_1'])
+    const tried = server.calls.length
+    await withFreshMcpTools(env(701_000), await serverRow(added.id), acting)
+    expect(server.calls.length).toBe(tried)
+    server.options.hang = false
+
+    // A private list is fetched again only over the connection that fetched it.
+    await db
+      .update(integrationMcpServers)
+      .set({
+        toolsFetchedAt: t0,
+        toolsCache: {
+          ttlMs: 1000,
+          cacheScope: 'private',
+          connectionId: crypto.randomUUID(),
+          retryAt: null,
+        },
+      })
+      .where(eq(integrationMcpServers.id, added.id))
+    await withFreshMcpTools(env(10_000_000), await serverRow(added.id), acting)
+    expect(server.calls.length).toBe(tried)
+
+    // A legacy server gives no hint: nothing is fetched behind the admin's back.
+    const w2 = await world(db)
+    const legacy = fakeMcpServer({ era: 'legacy' })
+    await allow(w2)
+    const old = await addMcpServerAs(as(w2, 'admin'), body())
+    await refreshMcpToolsAs(as(w2, 'admin', legacy), old.id)
+    expect((await serverRow(old.id)).toolsCache).toMatchObject({ ttlMs: null })
+    const calls = legacy.calls.length
+    await withFreshMcpTools(
+      {
+        db: db as never,
+        cfg: APP,
+        units: [],
+        fetch: legacy.fetch,
+        now: () => new Date(Date.now() + 86_400_000),
+      },
+      await serverRow(old.id),
+      acting
+    )
+    expect(legacy.calls.length).toBe(calls)
   })
 })

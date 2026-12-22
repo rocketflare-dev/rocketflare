@@ -36,7 +36,6 @@ import {
   type IntegrationMcpServerListResponse,
   type IntegrationMcpServerPolicy,
   type IntegrationMcpServerToolsResponse,
-  type IntegrationMcpTool,
   type IntegrationMcpTrust,
   integrationMcpToolSchema,
   MCP_INTEGRATION_ID,
@@ -58,6 +57,7 @@ import {
   ValidationError,
 } from '@rocketflare/kit-core/http/errors'
 import { openSecret } from '@rocketflare/kit-core/identity/providers/internal/keyring'
+import { loggerFor } from '@rocketflare/kit-core/observability/logger'
 import { actorOfAuth } from '@rocketflare/kit-core/permissions/internal/actor'
 import { assertCanOn, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import { tenantInstance } from '@rocketflare/kit-core/permissions/internal/subjects'
@@ -65,9 +65,15 @@ import { and, eq, inArray } from 'drizzle-orm'
 import { type ActingParty, createIntegrationClient } from './client/client'
 import type { ClientEnv } from './client/env'
 import { IntegrationError } from './client/errors'
-import { guardedUrl, type McpRegisteredClient } from './client/mcp-oauth'
+import { guardedUrl, registeredClientFor } from './client/mcp-oauth'
 import { mcpToolShapes } from './client/mcp-tool-shape'
-import { createMcpSession, McpClientError, type McpSession } from './client/mcp-transport'
+import {
+  createMcpSession,
+  McpClientError,
+  type McpProtocolRecord,
+  type McpSession,
+  type McpToolList,
+} from './client/mcp-transport'
 import {
   admitIntegrations,
   type ConnectionRow,
@@ -104,6 +110,9 @@ export const MCP_CLIENT_METADATA_PATH = '/api/integrations/client-metadata.json'
 
 /** The credential name an MCP server's API key is kept under in the vault. */
 export const MCP_API_KEY_FIELD = 'apiKey'
+
+/** The credential name the issuer of a connection's OAuth grant is kept under, beside the tokens. */
+export const MCP_GRANT_ISSUER_FIELD = 'issuer'
 
 /** The `Integration` instance every MCP ability is asked of. */
 export function mcpInstance(tenantId: string) {
@@ -590,18 +599,29 @@ export async function resolveMcpConnection(
   return null
 }
 
-/** The client id and secret an OAuth server knows the app by: a registration's, else the app's document. */
+/**
+ * The client id and secret the server's current authorization server knows the app by: the app's
+ * document where that server takes one (as `mcp-connect.ts` chose at sign-in), else the client it
+ * registered, and only its own: a registration with another issuer is never offered.
+ */
 export async function mcpOAuthApp(
   cfg: IntegrationsScope['cfg'],
-  server: Pick<McpServerRow, 'id' | 'oauthClientEnc'>
+  server: Pick<McpServerRow, 'id' | 'oauthClientEnc' | 'oauth'>
 ): Promise<{ clientId: string; clientSecret: string | null }> {
-  if (server.oauthClientEnc) {
-    const opened = JSON.parse(
-      await openSecret(cfg as never, server.oauthClientEnc, { aad: mcpOAuthClientAad(server.id) })
-    ) as McpRegisteredClient
-    return { clientId: opened.clientId, clientSecret: opened.clientSecret }
+  const oauth = server.oauth
+  if (!oauth || (oauth.clientIdMetadataDocument && mcpClientMetadataUsable(cfg))) {
+    return { clientId: mcpClientMetadataUrl(cfg), clientSecret: null }
   }
-  return { clientId: mcpClientMetadataUrl(cfg), clientSecret: null }
+  const stored = server.oauthClientEnc
+    ? JSON.parse(
+        await openSecret(cfg as never, server.oauthClientEnc, { aad: mcpOAuthClientAad(server.id) })
+      )
+    : null
+  const registered = registeredClientFor(stored, oauth.issuer)
+  if (!registered) {
+    throw new IntegrationError('credential_missing', 'The app is not registered with this server')
+  }
+  return { clientId: registered.clientId, clientSecret: registered.clientSecret }
 }
 
 /**
@@ -702,6 +722,8 @@ export function mcpRegistered(
       ? {
           oauthClient: {
             app: () => mcpOAuthApp(cfg, server),
+            issuer: oauth.issuer,
+            issuerCredential: MCP_GRANT_ISSUER_FIELD,
             tokenParams: { resource: oauth.resource },
             tokenHosts: [new URL(oauth.tokenEndpoint).hostname],
           },
@@ -728,14 +750,39 @@ export function mcpClientFor(
   })
 }
 
-/** A session with `server` over one connection's client: the four messages, pinned and recorded. */
+/**
+ * A session with `server` over one connection's client, pinned and recorded. It starts from the era
+ * the row remembers and writes back what it learns (`client/mcp-transport.ts`: the probe, the
+ * fallback, the daily re-check of a legacy server).
+ */
 export function mcpSessionFor(
   env: ClientEnv,
   server: McpServerRow,
   row: ConnectionRow,
   acting: ActingParty
 ): McpSession {
-  return createMcpSession(mcpClientFor(env, server, row, acting).fetch, server.url, env.mcpLimits)
+  return createMcpSession(mcpClientFor(env, server, row, acting).fetch, server.url, env.mcpLimits, {
+    known: server.protocol,
+    now: env.now,
+    onProtocol: record => rememberProtocol(env, server, record),
+  })
+}
+
+/** Keep what a session learned of the server's era on its row (by the row's tenant). */
+async function rememberProtocol(
+  env: Pick<ClientEnv, 'db'>,
+  server: Pick<McpServerRow, 'tenantId' | 'id'>,
+  record: McpProtocolRecord
+): Promise<void> {
+  await env.db
+    .update(integrationMcpServers)
+    .set({ protocol: record })
+    .where(
+      and(
+        eq(integrationMcpServers.tenantId, server.tenantId),
+        eq(integrationMcpServers.id, server.id)
+      )
+    )
 }
 
 /** Did a failure mean the server refused the credential? */
@@ -748,7 +795,8 @@ export function credentialRefused(error: unknown): boolean {
 }
 
 /**
- * Health, for a server's connection: `initialize` succeeds. A refused credential needs a
+ * Health, for a server's connection: a session opens (`server/discover`, or a legacy server's
+ * `initialize`). A refused credential needs a
  * reconnect; anything else is the server not answering. Never the server's text.
  */
 export async function probeMcpConnection(
@@ -768,7 +816,7 @@ export async function probeMcpConnection(
     )
   if (!server) return { ok: true }
   try {
-    await mcpSessionFor(env, server, row, acting).initialize()
+    await mcpSessionFor(env, server, row, acting).open()
     return { ok: true }
   } catch (error) {
     if (credentialRefused(error)) {
@@ -792,9 +840,105 @@ function envOf(scope: IntegrationsScope): ClientEnv {
 }
 
 /**
- * `POST /api/integrations/mcp/servers/:id/tools/refresh`: `initialize`, every page of `tools/list`,
- * cached as the server gave them (a tool the cache's schema refuses is left out). Run as the admin
- * who asked, on their own connection where the server allows one, else the organisation's.
+ * A list fetched with no `ttlMs` is the admin's to refresh; one with a hint is fresh for its
+ * `ttlMs`, but never less than this (a hint of 0 would otherwise fetch on every chat step).
+ */
+export const MCP_TOOLS_MIN_FRESH_MS = 60_000
+
+/** Every page of `tools/list` over `connection`, cached on the row with its caching hints. */
+async function listAndCache(
+  env: ClientEnv,
+  server: McpServerRow,
+  connection: ConnectionRow,
+  acting: ActingParty
+): Promise<McpServerRow> {
+  const list: McpToolList = await mcpSessionFor(env, server, connection, acting).listTools()
+  if (list.dropped.length > 0) {
+    loggerFor(env.cfg as never, {}).warn(
+      {
+        integration: MCP_INTEGRATION_ID,
+        server: server.slug,
+        tools: list.dropped
+          .slice(0, 20)
+          .map(d => ({ name: d.name.slice(0, 128), reason: d.reason })),
+      },
+      'remote MCP tools left out: their definition is invalid'
+    )
+  }
+  const tools = list.tools.flatMap(tool => {
+    const parsed = integrationMcpToolSchema.safeParse(tool)
+    return parsed.success ? [parsed.data] : []
+  })
+  const fetchedAt = (env.now ?? (() => new Date()))()
+  const [updated] = await env.db
+    .update(integrationMcpServers)
+    .set({
+      tools,
+      toolsFetchedAt: fetchedAt,
+      toolsCache: {
+        ttlMs: list.ttlMs,
+        cacheScope: list.cacheScope,
+        connectionId: connection.id,
+        retryAt: null,
+      },
+    })
+    .where(
+      and(
+        eq(integrationMcpServers.tenantId, server.tenantId),
+        eq(integrationMcpServers.id, server.id)
+      )
+    )
+    .returning()
+  return updated ?? server
+}
+
+/**
+ * The server with its tool list as fresh as the server asked (MCP caching: `ttlMs`, `cacheScope`).
+ * A list the server gave a `ttlMs` is fetched again on the first access after it runs out (never
+ * sooner than `MCP_TOOLS_MIN_FRESH_MS`), over the connection whoever acts may use; a `private` list
+ * only over the connection that fetched it, so one caller's list never replaces the shared one by
+ * another's credential. A list with no hint (a legacy server) is the admin's to refresh. When the
+ * fetch fails the cached list stands, and it is not tried again for the same span. The admin's
+ * decisions are by name and untouched: a tool the server drops is no longer offered.
+ */
+export async function withFreshMcpTools(
+  env: ClientEnv,
+  server: McpServerRow,
+  acting: ActingParty
+): Promise<McpServerRow> {
+  const cache = server.toolsCache
+  if (!cache || cache.ttlMs === null || !server.toolsFetchedAt) return server
+  const now = (env.now ?? (() => new Date()))().getTime()
+  const span = Math.max(cache.ttlMs, MCP_TOOLS_MIN_FRESH_MS)
+  if (server.toolsFetchedAt.getTime() + span > now) return server
+  if (cache.retryAt && Date.parse(cache.retryAt) > now) return server
+  const connection = await resolveMcpConnection(env, server, acting)
+  if (!connection || connection.state === 'needs_reconnect') return server
+  if (cache.cacheScope === 'private' && connection.id !== cache.connectionId) return server
+  try {
+    return await listAndCache(env, server, connection, acting)
+  } catch (error) {
+    if (!(error instanceof McpClientError || error instanceof IntegrationError)) throw error
+    const toolsCache = { ...cache, retryAt: new Date(now + span).toISOString() }
+    await env.db
+      .update(integrationMcpServers)
+      .set({ toolsCache })
+      .where(
+        and(
+          eq(integrationMcpServers.tenantId, server.tenantId),
+          eq(integrationMcpServers.id, server.id)
+        )
+      )
+    return { ...server, toolsCache }
+  }
+}
+
+/**
+ * `POST /api/integrations/mcp/servers/:id/tools/refresh`: every page of `tools/list` (after the
+ * probe or `initialize` the server's era needs), cached as the server gave them (a tool the cache's
+ * schema refuses, or whose `x-mcp-header` is invalid, is left out) with its caching hints. Run as
+ * the admin who asked, on their own connection where the server allows one, else the
+ * organisation's.
  */
 export async function refreshMcpToolsAs(
   scope: IntegrationsScope,
@@ -807,14 +951,9 @@ export async function refreshMcpToolsAs(
   if (!connection) {
     throw new ConflictError('Connect to the server first', 'not_connected')
   }
-  let listed: IntegrationMcpTool[]
+  let updated: McpServerRow
   try {
-    const session = mcpSessionFor(envOf(scope), row, connection, acting)
-    await session.initialize()
-    listed = (await session.listTools()).flatMap(tool => {
-      const parsed = integrationMcpToolSchema.safeParse(tool)
-      return parsed.success ? [parsed.data] : []
-    })
+    updated = await listAndCache(envOf(scope), row, connection, acting)
   } catch (error) {
     if (error instanceof McpClientError || error instanceof IntegrationError) {
       throw new ApiError(
@@ -827,15 +966,7 @@ export async function refreshMcpToolsAs(
     }
     throw error
   }
-  const fetchedAt = (scope.client?.now ?? (() => new Date()))()
-  const [updated] = await db
-    .update(integrationMcpServers)
-    .set({ tools: listed, toolsFetchedAt: fetchedAt })
-    .where(
-      and(eq(integrationMcpServers.tenantId, row.tenantId), eq(integrationMcpServers.id, row.id))
-    )
-    .returning()
-  return toToolsResponse(updated ?? row, await exposuresOf(db, row.tenantId, [row.id]))
+  return toToolsResponse(updated, await exposuresOf(db, row.tenantId, [row.id]))
 }
 
 /**

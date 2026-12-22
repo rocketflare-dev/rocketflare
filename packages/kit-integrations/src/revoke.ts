@@ -25,7 +25,7 @@ import { fillTenant, REVOKE_TIMEOUT_MS, requestRevocation } from './client/oauth
 import type { ConnectionRow, IntegrationsScope } from './connections'
 import type { OAuth2Auth } from './define'
 import { readCredentials } from './internal/credentials'
-import { mcpOAuthApp } from './mcp'
+import { MCP_GRANT_ISSUER_FIELD, mcpOAuthApp } from './mcp'
 import { registeredIntegration } from './registry'
 import { integrationInstallations, integrationMcpServers } from './schema'
 
@@ -175,6 +175,9 @@ async function revokeAtMcpServer(
     const refreshToken = values.refresh ?? null
     const token = refreshToken ?? values.access ?? null
     if (!token) return null
+    // A grant from another authorization server is never sent to this one, not even to revoke it.
+    const issuer = values[MCP_GRANT_ISSUER_FIELD]
+    if (issuer !== undefined && issuer !== server.oauth?.issuer) return null
     step = 'revocation_url'
     const app = await mcpOAuthApp(cfg, server)
     await requestRevocation(scope.client?.fetch ?? fetch, endpoint, [new URL(endpoint).hostname], {

@@ -835,7 +835,9 @@ export const LAYOUT = Object.freeze({
         'new in 1.x: a remote MCP tool’s name and input schema made fit for the tool loop, or why not',
       'client/env.ts': 'new in 1.x: what the client and token machinery are handed',
       'client/mcp-transport.ts':
-        'new in 1.x: a remote MCP server spoken to over Streamable HTTP, four JSON-RPC messages through the pinned client',
+        'new in 1.x: a remote MCP server spoken to over Streamable HTTP, MCP 2026-07-28 first and the 2025 era by fallback, through the pinned client',
+      'client/mcp-headers.ts':
+        'new in 1.x: the request headers MCP 2026-07-28 mirrors from the body: the value encoding and a tool’s x-mcp-header parameters',
       'client/mcp-oauth.ts':
         'new in 1.x: a remote MCP server’s sign-in discovery (RFC 9728, RFC 8414) and registration (RFC 7591), every URL guarded',
       'mcp.ts':

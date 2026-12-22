@@ -597,7 +597,7 @@ describe('R3 who acts, and the record of it', () => {
       },
     })
     const spans = parent.spans.filter(s => s.name === 'integration.fetch mcp')
-    expect(spans.length).toBeGreaterThanOrEqual(2)
+    expect(spans.length).toBeGreaterThanOrEqual(1)
     for (const span of spans) {
       expect(span.attributes).toMatchObject({
         'rocketflare.tenant_id': w.tenant.id,
