@@ -19,7 +19,6 @@
 
 import type { KitDatabase } from '@rocketflare/kit-core/db/client'
 import { systemActor } from '@rocketflare/kit-core/permissions/internal/system-actor'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { createIntegrationClient } from '@rocketflare/kit-integrations/client/client'
 import { readCredentials } from '@rocketflare/kit-integrations/credentials'
 import type { IntegrationClient, IntegrationDefinition } from '@rocketflare/kit-integrations/define'
@@ -31,8 +30,6 @@ import {
 } from '@rocketflare/kit-integrations/schema'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { callMcpTool, mcpTestEnv } from './fixtures/mcp'
-import { testHost } from './fixtures/entry-points'
 
 // ---- fakeVendor ----------------------------------------------------------------------------------
 
@@ -76,7 +73,10 @@ const ok = (value: unknown) =>
     ? value
     : new Response(JSON.stringify(value), { headers: { 'content-type': 'application/json' } })
 
-export function fakeVendor(options: { hosts: readonly string[]; routes?: VendorRoutes }): FakeVendor {
+export function fakeVendor(options: {
+  hosts: readonly string[]
+  routes?: VendorRoutes
+}): FakeVendor {
   const calls: VendorCall[] = []
   const routes = options.routes ?? {}
 
@@ -99,7 +99,9 @@ export function fakeVendor(options: { hosts: readonly string[]; routes?: VendorR
     (async (input: string | URL | Request, init?: RequestInit) => {
       const url = new URL(String(input instanceof Request ? input.url : input))
       pinned(url)
-      const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase()
+      const method = (
+        init?.method ?? (input instanceof Request ? input.method : 'GET')
+      ).toUpperCase()
       const body =
         typeof init?.body === 'string'
           ? init.body
@@ -139,8 +141,15 @@ export function fakeVendor(options: { hosts: readonly string[]; routes?: VendorR
         fetch: (input, init) => doFetch(input, init),
         credentials: async () => clientOptions.credentials ?? {},
         sdk: factory =>
-          factory({ fetch: doFetch, accessToken: async () => clientOptions.credentials?.access ?? '' }),
-        connection: { id: '00000000-0000-4000-8000-000000000000', ownerType: 'org', ownerUserId: null },
+          factory({
+            fetch: doFetch,
+            accessToken: async () => clientOptions.credentials?.access ?? '',
+          }),
+        connection: {
+          id: '00000000-0000-4000-8000-000000000000',
+          ownerType: 'org',
+          ownerUserId: null,
+        },
         actingAs: ranAs,
       }
     },
@@ -199,6 +208,11 @@ export async function connectAs(
     ([
       { id: `testkit-${integration.id}`, kind: 'plugin', integrations: [integration] },
     ] as unknown as readonly IntegrationUnit[])
+  // Loaded here, not on import: `fakeVendor` alone needs no app, so a config-tier test can use it.
+  const { testHost } = await import('./fixtures/entry-points')
+  const { createTestEnv } = await import(
+    '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+  )
   const cfg = { ...testHost.config(createTestEnv()), OAUTH_ENCRYPTION_KEY: TEST_KEY } as never
   const store = db as never as Parameters<typeof putCredential>[0]
   const [installation] = await store
@@ -283,7 +297,12 @@ export function tenantIsolationCases(setup: () => IsolationSetup | Promise<Isola
       const asB = await store
         .select()
         .from(integrationConnections)
-        .where(and(eq(integrationConnections.tenantId, b.tenant.id), eq(integrationConnections.id, mine.connection.id)))
+        .where(
+          and(
+            eq(integrationConnections.tenantId, b.tenant.id),
+            eq(integrationConnections.id, mine.connection.id)
+          )
+        )
       expect(asB).toHaveLength(0)
       const opened = await readCredentials(store, { OAUTH_ENCRYPTION_KEY: TEST_KEY } as never, {
         tenantId: b.tenant.id,
@@ -292,7 +311,7 @@ export function tenantIsolationCases(setup: () => IsolationSetup | Promise<Isola
       expect(opened.values).toEqual({})
     })
 
-    it('a sealed credential moved into another organisation\'s connection does not open', async () => {
+    it("a sealed credential moved into another organisation's connection does not open", async () => {
       const { db, integration, a, b, creds } = await setup()
       const mine = await connectAs(db, a.tenant, a.user, integration, creds)
       const theirs = await connectAs(db, b.tenant, b.user, integration, { ...creds })
@@ -301,11 +320,21 @@ export function tenantIsolationCases(setup: () => IsolationSetup | Promise<Isola
       const [stolen] = await store
         .select()
         .from(integrationCredentials)
-        .where(and(eq(integrationCredentials.connectionId, mine.connection.id), eq(integrationCredentials.name, name)))
+        .where(
+          and(
+            eq(integrationCredentials.connectionId, mine.connection.id),
+            eq(integrationCredentials.name, name)
+          )
+        )
       await store
         .update(integrationCredentials)
         .set({ valueEnc: stolen?.valueEnc as string })
-        .where(and(eq(integrationCredentials.connectionId, theirs.connection.id), eq(integrationCredentials.name, name)))
+        .where(
+          and(
+            eq(integrationCredentials.connectionId, theirs.connection.id),
+            eq(integrationCredentials.name, name)
+          )
+        )
       await expect(
         readCredentials(store, { OAUTH_ENCRYPTION_KEY: TEST_KEY } as never, {
           tenantId: b.tenant.id,
@@ -339,7 +368,13 @@ export interface McpCasesSetup {
  * - the write tool needs approval, so it is not offered over MCP at all.
  */
 /** A deployment that ships MCP and integrations, as the cases need it. */
-const ON = () => mcpTestEnv({ FEATURES_ENABLED: 'mcp,integrations', OAUTH_ENCRYPTION_KEY: TEST_KEY })
+const ON = async () =>
+  (await import('./fixtures/mcp')).mcpTestEnv({
+    FEATURES_ENABLED: 'mcp,integrations',
+    OAUTH_ENCRYPTION_KEY: TEST_KEY,
+  })
+const callMcpTool: typeof import('./fixtures/mcp').callMcpTool = async (...args) =>
+  (await import('./fixtures/mcp')).callMcpTool(...args)
 
 export function overMcpCases(setup: () => McpCasesSetup | Promise<McpCasesSetup>) {
   describe('integration tools over MCP', () => {
@@ -350,7 +385,7 @@ export function overMcpCases(setup: () => McpCasesSetup | Promise<McpCasesSetup>
       const result = await callMcpTool(s.db as never, `${s.integration.id}_${s.readTool}`, {
         as: s.user.id,
         tenant: s.tenant.id,
-        env: ON(),
+        env: await ON(),
       })
       expect(result.listed).toBe(true)
       expect(result.isError, String(result.text)).toBe(false)
@@ -365,9 +400,9 @@ export function overMcpCases(setup: () => McpCasesSetup | Promise<McpCasesSetup>
       const result = await callMcpTool(s.db as never, `${s.integration.id}_${s.readTool}`, {
         as: s.other.id,
         tenant: s.tenant.id,
-        env: ON(),
+        env: await ON(),
       })
-      expect(JSON.stringify(result.json ?? result.text)).toContain("not_connected")
+      expect(JSON.stringify(result.json ?? result.text)).toContain('not_connected')
       expect(s.vendor.calls).toHaveLength(0)
     })
 
@@ -377,7 +412,7 @@ export function overMcpCases(setup: () => McpCasesSetup | Promise<McpCasesSetup>
       const result = await callMcpTool(s.db as never, `${s.integration.id}_${s.writeTool}`, {
         as: s.user.id,
         tenant: s.tenant.id,
-        env: ON(),
+        env: await ON(),
       })
       expect(result.listed).toBe(false)
     })

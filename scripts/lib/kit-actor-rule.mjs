@@ -93,6 +93,55 @@ export const EXEMPTION_KINDS = Object.freeze(['deprecated', 'read-only', 'by-des
  */
 export const ACTOR_EXEMPT = Object.freeze([
   Object.freeze({
+    file: 'kit-integrations/credentials',
+    name: 'credentialNames',
+    kind: 'by-design',
+    reason:
+      'the vault: values are sealed bound to their row and read only by the connect flows, the client and the test kit’s `connectAs`; the act is recorded by the caller’s own span, audit row or activity event',
+  }),
+  Object.freeze({
+    file: 'kit-integrations/credentials',
+    name: 'deleteCredentials',
+    kind: 'by-design',
+    reason:
+      'the vault: values are sealed bound to their row and read only by the connect flows, the client and the test kit’s `connectAs`; the act is recorded by the caller’s own span, audit row or activity event',
+  }),
+  Object.freeze({
+    file: 'kit-integrations/credentials',
+    name: 'putCredential',
+    kind: 'by-design',
+    reason:
+      'the vault: values are sealed bound to their row and read only by the connect flows, the client and the test kit’s `connectAs`; the act is recorded by the caller’s own span, audit row or activity event',
+  }),
+  Object.freeze({
+    file: 'kit-integrations/credentials',
+    name: 'readCredentials',
+    kind: 'by-design',
+    reason:
+      'the vault: values are sealed bound to their row and read only by the connect flows, the client and the test kit’s `connectAs`; the act is recorded by the caller’s own span, audit row or activity event',
+  }),
+  Object.freeze({
+    file: 'kit-integrations/health',
+    name: 'recentTotals',
+    kind: 'by-design',
+    reason:
+      'a per-day call counter holds counts and no person’s data; who a call ran as is on its own span, and every state it causes is an activity event naming the actor',
+  }),
+  Object.freeze({
+    file: 'kit-integrations/health',
+    name: 'recordCall',
+    kind: 'by-design',
+    reason:
+      'a per-day call counter holds counts and no person’s data; who a call ran as is on its own span, and every state it causes is an activity event naming the actor',
+  }),
+  Object.freeze({
+    file: 'kit-integrations/notices',
+    name: 'sendExpiryNotices',
+    kind: 'by-design',
+    reason:
+      'the reminders are messages TO the people who can act (as `notify`), written by the hourly system task; the memory it keeps is which stage was sent',
+  }),
+  Object.freeze({
     file: 'kit-core/files/internal/storage',
     name: 'storeUploadedFile',
     kind: 'by-design',

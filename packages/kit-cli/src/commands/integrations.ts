@@ -80,7 +80,7 @@ export async function runIntegrationsStatus(
       hint: `Run \`${ctx.binName} integrations status\` to see them all.`,
     })
   }
-  ctx.out.data(integrationId ? { ...raw, items } : raw, () =>
+  ctx.out.data(integrationId ? { items } : raw, () =>
     renderTable(items, [
       { header: 'Integration', value: i => i.integration.id },
       { header: 'Name', value: i => i.integration.title },

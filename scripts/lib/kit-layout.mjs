@@ -1133,6 +1133,8 @@ export const LAYOUT = Object.freeze({
         'the reference pages `plugin-api-doc` writes from the published entries: the kit SDK’s, each export’s signature, docblock and members',
       'plugins/package':
         'a plugin that is a package (a `plugin-<id>` folder under packages/): its release fetched and checked, the plans for add, upgrade and remove, and its export and check',
+      integrations:
+        '`pnpm integration new`: the plan for a new integration (its declaration, its test, the operator’s secret names) and the write that never overwrites',
       gate: 'the gate and the test run: its steps, what a change reaches, Biome, the test database per checkout',
       guard:
         'the edit guard the agent hooks run: its tiers (generated, package, open, steer), rules and the seam advice the package note gives',
@@ -1303,6 +1305,10 @@ export const LAYOUT = Object.freeze({
     },
     single: {},
     added: {
+      'integrations/new-integration.mjs':
+        'new in 1.x: the plan and the write of `pnpm integration new`, the scaffold for an integration',
+      'integrations/new-integration.d.mts':
+        'new in 1.x: hand-written types for `integrations/new-integration.mjs`',
       'map/map-state.mjs':
         'the build map’s folder (`.rocketflare/build/`): the state read and written whole under its lock, the request, the reports, the archive',
       'map/map-state.d.mts': 'with its module',

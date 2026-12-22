@@ -119,7 +119,7 @@ export const kitIntegrationsUnit = {
     // Shares the hourly tick the agent sweep already has (both tomls): one wake, not two.
     '16 * * * *': [integrationsHealthTask],
   },
-  /** The tools every declared integration gives chat, agent runs and MCP (`./tools.ts`). */
+  /** The tools every declared integration gives chat, agent runs and MCP (`./client/tools`). */
   tools: ctx => integrationTools(ctx),
   homeSections: { integrations: homeIntegrations },
   hooks: {

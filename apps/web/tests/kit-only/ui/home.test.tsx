@@ -44,7 +44,7 @@ describe('home-sections registry', () => {
   it('puts the composer first and owns one section per area', () => {
     expect(sectionsFor(HOME_SECTIONS, 'lead').map(s => s.id)).toEqual(['chat'])
     expect(HOME_SECTIONS.map(s => s.id).sort()).toEqual(
-      ['activity', 'agents', 'chat', 'knowledge', 'spend', 'team'].sort()
+      ['activity', 'agents', 'chat', 'integrations', 'knowledge', 'spend', 'team'].sort()
     )
   })
 

@@ -3,6 +3,7 @@ breaking: false
 migrations:
   - "integration_installations, integration_connections, integration_credentials, integration_refresh_claims: an organisation's installation of an integration, the connections under it, their sealed credentials and the single-flight refresh claims (0055_kit-integrations)"
   - "integration_act_as_consents: a person's recorded consent that a trigger may act as them (0056_kit-integrations-act-as)"
+  - "integration_daily_counters, and notice memory columns on connections and installations: the health states, their notifications and the expiry reminders (0057_kit-integrations-health)"
 areas: [api, database, config, plugins, roles, security]
 touches_surfaces: []
 requires_surfaces: []
@@ -58,11 +59,15 @@ The kit gains `kit:integrations`: one installation, connection and sealed-creden
 - An integration's tools reach chat, agent runs and MCP through the `kit:integrations` unit's `tools` builder: namespaced `<id>_<tool>`, egress accepted, writes gated for approval. The existing `tool.called` audit row (and the run's `tool.end` event) gains `integration`, `connectionId`, `connectionOwner` and `actingAs`; chat and MCP write the same row with `runId` null. Outbound call spans carry `rocketflare.integration.{id,connection_id,connection_owner,acting_as}` beside the tenant, user and run.
 - `signState` and `verifyState` now live in kit-core (kit-internal) and kit-sdk re-exports them unchanged; the URL guard (`isPublicHostname`) moved to kit-integrations and kit-mcp imports it.
 - New `integrations` slot on a plugin or domain unit, and `INTEGRATIONS_REFRESH_CLAIM_SECONDS` (default 30).
+- Operations. Every call adds to a per-day counter; a connection is `healthy`, `degraded`, `needs_reconnect`, `error` or `disconnected` by those counters and an hourly probe of connections with no traffic (the agents' `16 * * * *` cron, so neither toml changes). A move is an `integration.health_changed` activity event naming the system actor, and tells the people who can act (the roles that manage connections, or the owner of a person's connection) with one in-app notice and one email, at most once a day unless worse, in plain words. A bring-your-own key or app secret with an expiry is reminded 14 and 3 days before. `INTEGRATIONS_RETENTION_DAYS` (default 30) prunes the counters nightly.
+- Home gains "Integrations need attention" (`homeSections.integrations`, `HomeSummary.integrations`, null when all is well), the platform admin gains `GET /api/admin/integrations` (counts by state, counts and ids only), and the CLI gains `integrations list|status|test`.
+- `pnpm integration new <id> [--auth apikey|oauth2] [--in <domain|plugin>]` scaffolds an integration with its test, and `@testkit/integrations` (`fakeVendor`, `connectAs`, `tenantIsolationCases`, `overMcpCases`) tests one.
 
 ## How to apply
 
 - Run `pnpm db:generate` if the app has its own tables, then `pnpm db:migrate`: the release adds migrations `apps/web/migrations/0055_kit-integrations.sql` (four tables) and `0056_kit-integrations-act-as.sql` (one), each with row-level security.
 - To rotate `OAUTH_ENCRYPTION_KEY`, put the old value in `OAUTH_ENCRYPTION_KEY_PREVIOUS` (a secret, never in a toml), set the new one, deploy, and drop the previous one after the nightly `rotateIntegrationSecrets` run reports nothing failed. Add the name to `apps/web/.dev.vars.example` if the app keeps its own copy.
+- If the app builds a `HomeSummary` by hand (a test helper, a seed), add `integrations: null`. If it lists the crons it expects, the integrations unit shares `16 * * * *` and `0 4 * * *`; no toml changes.
 - Add the new subjects to any app-owned role matrix that lists every subject by hand (`Integration`, `IntegrationConnection`); an app that uses `kitRoles`, `withCells` or `withAppRoles` needs nothing.
 - A plugin that sealed its own values with `sealSecret` needs nothing: its old values open and are written in the new form on their next save. A downgrade after the first new write cannot read `v1.` values.
 

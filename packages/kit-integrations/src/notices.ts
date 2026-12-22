@@ -30,7 +30,7 @@ import { and, eq, gt, inArray, isNotNull, ne } from 'drizzle-orm'
 import type { ConnectionStateChange } from './client/env'
 import type { IntegrationsDatabase } from './internal/database'
 import { type IntegrationUnit, registeredIntegration } from './registry'
-import { integrationConnections, integrationInstallations } from './schema'
+import { integrationConnections, integrationInstallations, integrationNotices } from './schema'
 
 /** In-app notification types: what the bell groups by, and what a recovery marks read. */
 export const NOTICE_TYPES = {
@@ -210,19 +210,16 @@ export function stateChangeNotifier(deps: NoticeDeps) {
         [row.id],
         deps.realtime
       )
-      await deps.db
-        .update(integrationConnections)
-        .set({ notifiedState: null, notifiedAt: null })
-        .where(
-          and(
-            eq(integrationConnections.tenantId, row.tenantId),
-            eq(integrationConnections.id, row.id)
-          )
-        )
+      await remember(deps.db, row.tenantId, connectionSubject(row.id), {
+        notifiedState: null,
+        notifiedAt: null,
+      })
       return
     }
-    const told = row.notifiedAt && now.getTime() - row.notifiedAt.getTime() < NOTICE_COOLDOWN_MS
-    if (told && SEVERITY[change.state] <= SEVERITY[row.notifiedState ?? 'healthy']) return
+    const memory = await memoryOf(deps.db, row.tenantId, connectionSubject(row.id))
+    const told =
+      memory.notifiedAt && now.getTime() - memory.notifiedAt.getTime() < NOTICE_COOLDOWN_MS
+    if (told && SEVERITY[change.state] <= SEVERITY[memory.notifiedState ?? 'healthy']) return
     const title =
       registeredIntegration(deps.units, row.integrationId)?.definition.title ?? row.integrationId
     const words = plainWords(title, change.state)
@@ -232,15 +229,10 @@ export function stateChangeNotifier(deps: NoticeDeps) {
           ? [row.ownerUserId]
           : []
         : await managersOf(deps, row.tenantId)
-    await deps.db
-      .update(integrationConnections)
-      .set({ notifiedState: change.state, notifiedAt: now })
-      .where(
-        and(
-          eq(integrationConnections.tenantId, row.tenantId),
-          eq(integrationConnections.id, row.id)
-        )
-      )
+    await remember(deps.db, row.tenantId, connectionSubject(row.id), {
+      notifiedState: change.state,
+      notifiedAt: now,
+    })
     await tell(deps, row.tenantId, recipients, NOTICE_TYPES.attention, words, {
       connectionId: row.id,
       integrationId: row.integrationId,
@@ -261,6 +253,47 @@ export function expiryNoticeDue(
   if (daysLeft <= 3 && (lastSent === null || lastSent > 3)) return { days: 3, daysLeft }
   if (daysLeft <= 14 && daysLeft > 3 && lastSent === null) return { days: 14, daysLeft }
   return null
+}
+
+type NoticeMemory = {
+  notifiedState: IntegrationConnectionState | null
+  notifiedAt: Date | null
+  expiryNoticeDays: number | null
+}
+
+const connectionSubject = (id: string) => `connection:${id}`
+const installationSubject = (id: string) => `installation:${id}`
+
+/** What people were last told about one subject (`integrationNotices`); nothing yet reads as all null. */
+async function memoryOf(
+  db: IntegrationsDatabase,
+  tenantId: string,
+  subject: string
+): Promise<NoticeMemory> {
+  const [row] = await db
+    .select()
+    .from(integrationNotices)
+    .where(and(eq(integrationNotices.tenantId, tenantId), eq(integrationNotices.subject, subject)))
+  return {
+    notifiedState: row?.notifiedState ?? null,
+    notifiedAt: row?.notifiedAt ?? null,
+    expiryNoticeDays: row?.expiryNoticeDays ?? null,
+  }
+}
+
+async function remember(
+  db: IntegrationsDatabase,
+  tenantId: string,
+  subject: string,
+  patch: Partial<NoticeMemory>
+): Promise<void> {
+  await db
+    .insert(integrationNotices)
+    .values({ tenantId, subject, ...patch })
+    .onConflictDoUpdate({
+      target: [integrationNotices.tenantId, integrationNotices.subject],
+      set: { ...patch, updatedAt: new Date() },
+    })
 }
 
 /**
@@ -286,21 +319,13 @@ export async function sendExpiryNotices(deps: NoticeDeps, tenantId: string): Pro
   for (const row of connections) {
     const expiresAt = row.credentialExpiresAt
     if (!expiresAt) continue
+    const subject = connectionSubject(row.id)
+    const last = (await memoryOf(deps.db, tenantId, subject)).expiryNoticeDays
     if (expiresAt > horizon) {
-      if (row.expiryNoticeDays !== null) {
-        await deps.db
-          .update(integrationConnections)
-          .set({ expiryNoticeDays: null })
-          .where(
-            and(
-              eq(integrationConnections.tenantId, tenantId),
-              eq(integrationConnections.id, row.id)
-            )
-          )
-      }
+      if (last !== null) await remember(deps.db, tenantId, subject, { expiryNoticeDays: null })
       continue
     }
-    const due = expiryNoticeDue(expiresAt, row.expiryNoticeDays, now)
+    const due = expiryNoticeDue(expiresAt, last, now)
     if (!due) continue
     const title =
       registeredIntegration(deps.units, row.integrationId)?.definition.title ?? row.integrationId
@@ -310,12 +335,7 @@ export async function sendExpiryNotices(deps: NoticeDeps, tenantId: string): Pro
           ? [row.ownerUserId]
           : []
         : await managersOf(deps, tenantId)
-    await deps.db
-      .update(integrationConnections)
-      .set({ expiryNoticeDays: due.days })
-      .where(
-        and(eq(integrationConnections.tenantId, tenantId), eq(integrationConnections.id, row.id))
-      )
+    await remember(deps.db, tenantId, subject, { expiryNoticeDays: due.days })
     await tell(
       deps,
       tenantId,
@@ -345,33 +365,17 @@ export async function sendExpiryNotices(deps: NoticeDeps, tenantId: string): Pro
   for (const inst of installations) {
     const expiresAt = inst.ownAppSecretExpiresAt
     if (!expiresAt) continue
+    const subject = installationSubject(inst.id)
+    const last = (await memoryOf(deps.db, tenantId, subject)).expiryNoticeDays
     if (expiresAt > horizon) {
-      if (inst.ownAppExpiryNoticeDays !== null) {
-        await deps.db
-          .update(integrationInstallations)
-          .set({ ownAppExpiryNoticeDays: null })
-          .where(
-            and(
-              eq(integrationInstallations.tenantId, tenantId),
-              eq(integrationInstallations.id, inst.id)
-            )
-          )
-      }
+      if (last !== null) await remember(deps.db, tenantId, subject, { expiryNoticeDays: null })
       continue
     }
-    const due = expiryNoticeDue(expiresAt, inst.ownAppExpiryNoticeDays, now)
+    const due = expiryNoticeDue(expiresAt, last, now)
     if (!due) continue
     const title =
       registeredIntegration(deps.units, inst.integrationId)?.definition.title ?? inst.integrationId
-    await deps.db
-      .update(integrationInstallations)
-      .set({ ownAppExpiryNoticeDays: due.days })
-      .where(
-        and(
-          eq(integrationInstallations.tenantId, tenantId),
-          eq(integrationInstallations.id, inst.id)
-        )
-      )
+    await remember(deps.db, tenantId, subject, { expiryNoticeDays: due.days })
     await tell(
       deps,
       tenantId,

@@ -17,6 +17,7 @@ import {
   integrationConnections,
   integrationDailyCounters,
   integrationInstallations,
+  integrationNotices,
   integrationRefreshClaims,
   notifications,
 } from '@kit-app/db/schema'
@@ -349,7 +350,11 @@ describe('expiring secrets', () => {
     // The key is replaced: a new, far expiry resets, and the next approach tells again.
     await set(at(60))
     await sendExpiryNotices(d(), w.tenant.id)
-    expect((await rowOf(w, row.id)).expiryNoticeDays).toBeNull()
+    const [memory] = await db
+      .select()
+      .from(integrationNotices)
+      .where(eq(integrationNotices.subject, `connection:${row.id}`))
+    expect(memory?.expiryNoticeDays ?? null).toBeNull()
     expect(expiryNoticeDue(new Date(now.getTime() + 2 * day), null, now)?.days).toBe(3)
     expect(expiryNoticeDue(new Date(now.getTime() + 2 * day), 3, now)).toBeNull()
   })
@@ -462,7 +467,11 @@ describe('Home, the platform view, retention', () => {
       claimedBy: 'dead',
       expiresAt: new Date(Date.now() - 1000),
     })
-    expect(await pruneOperational(db as never, w.tenant.id, 30)).toEqual({ counters: 1, claims: 1 })
+    expect(await pruneOperational(db as never, w.tenant.id, 30)).toEqual({
+      counters: 1,
+      claims: 1,
+      notices: 0,
+    })
     const left = await db
       .select()
       .from(integrationDailyCounters)

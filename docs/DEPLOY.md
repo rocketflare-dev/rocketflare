@@ -238,8 +238,8 @@ Adding one: `.claude/rules/kit/cloudflare.md`.
 
 | Expression | What it does |
 |---|---|
-| `0 4 * * *` | deletes what is past its retention: sessions and links, traces, events, unconfirmed uploads, sent email, agent transcripts, the audit record, MCP calls. The periods are the `*_RETENTION_DAYS` vars |
-| `16 * * * *` | settles agent runs whose Workflow instance was lost, and sends reminders for waiting questions. Hourly, so an idle Neon compute can suspend |
+| `0 4 * * *` | deletes what is past its retention: sessions and links, traces, events, unconfirmed uploads, sent email, agent transcripts, the audit record, MCP calls, integrations' daily call counters. The periods are the `*_RETENTION_DAYS` vars |
+| `16 * * * *` | settles agent runs whose Workflow instance was lost, and sends reminders for waiting questions; for integrations, settles each connection's health state, probes the idle ones and sends expiry reminders. Hourly, so an idle Neon compute can suspend |
 
 An installed plugin adds its own. Firing one locally: `.claude/rules/kit/cloudflare.md`, "Running the entry points
 locally".

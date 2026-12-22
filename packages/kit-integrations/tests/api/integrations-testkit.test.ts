@@ -60,10 +60,17 @@ describe('connectAs', () => {
   it('R2: connects without OAuth, seals the credentials, and gives the real client over the vendor', async () => {
     const w = await world(db)
     const vendor = fakeVendor({ hosts: ['api.zed.example.com'], routes })
-    const connected = await connectAs(db, w.tenant, w.people.member, zed, { access: 'plain-access' }, {
-      vendor,
-      units: toolUnits,
-    })
+    const connected = await connectAs(
+      db,
+      w.tenant,
+      w.people.member,
+      zed,
+      { access: 'plain-access' },
+      {
+        vendor,
+        units: toolUnits,
+      }
+    )
     const stored = await db
       .select()
       .from(integrationCredentials)

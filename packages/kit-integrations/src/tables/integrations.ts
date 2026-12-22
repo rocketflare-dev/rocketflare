@@ -58,8 +58,6 @@ export const integrationInstallations = pgTable(
     ownAppClientId: text('own_app_client_id'),
     ownAppSecretEnc: text('own_app_secret_enc'),
     ownAppSecretExpiresAt: timestamp('own_app_secret_expires_at', { withTimezone: true }),
-    /** The expiry reminder last sent for the own app's secret (14 or 3 days before). */
-    ownAppExpiryNoticeDays: integer('own_app_expiry_notice_days'),
     /** The vendor's id for this organisation (an Entra tenant id), once bound. */
     externalTenantId: text('external_tenant_id'),
     policy: jsonb('policy').$type<IntegrationPolicy>().notNull(),
@@ -111,11 +109,6 @@ export const integrationConnections = pgTable(
     lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
     /** When the credential the vendor gave expires (an API key, an app secret), for the reminders. */
     credentialExpiresAt: timestamp('credential_expires_at', { withTimezone: true }),
-    /** The worse state people were last told about, and when: the cooldown reads these (`health.ts`). */
-    notifiedState: text('notified_state').$type<IntegrationConnectionState>(),
-    notifiedAt: timestamp('notified_at', { withTimezone: true }),
-    /** The expiry reminder last sent (14 or 3 days before); null when none yet for this expiry. */
-    expiryNoticeDays: integer('expiry_notice_days'),
     /** Who made it; for an OAuth organisation connection, whose vendor account it holds. */
     createdByUserId: uuid('created_by_user_id').references(() => users.id, {
       onDelete: 'set null',
@@ -220,6 +213,29 @@ export const integrationDailyCounters = pgTable(
     uniqueIndex('integration_daily_counters_connection_day_idx').on(table.connectionId, table.day),
     index('integration_daily_counters_tenant_day_idx').on(table.tenantId, table.day),
     tenantIsolation('integration_daily_counters'),
+  ]
+)
+
+/**
+ * What people were last told about one connection or installation, so a notice is not sent twice:
+ * the worse state and when (the cooldown), and the expiry reminder last sent (14 or 3 days before).
+ * `subject` is `connection:<id>` or `installation:<id>`; one row per subject. No foreign key to the
+ * subject, so the nightly prune removes the rows no one has touched for the retention period.
+ */
+export const integrationNotices = pgTable(
+  'integration_notices',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantRef(tenants),
+    subject: text('subject').notNull(),
+    notifiedState: text('notified_state').$type<IntegrationConnectionState>(),
+    notifiedAt: timestamp('notified_at', { withTimezone: true }),
+    expiryNoticeDays: integer('expiry_notice_days'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  table => [
+    uniqueIndex('integration_notices_subject_idx').on(table.tenantId, table.subject),
+    tenantIsolation('integration_notices'),
   ]
 )
 

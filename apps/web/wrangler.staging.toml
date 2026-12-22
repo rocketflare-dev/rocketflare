@@ -178,8 +178,7 @@ id = "<KV_RATE_LIMIT_STAGING_ID>"
 crons = [
   "0 4 * * *",     # Daily 04:00 UTC — prune expired sessions, magic links, rate-limit state
   "16 * * * *",    # Hourly at :16 — settle agent runs whose Workflow instance ended unsettled, send
-                   # HITL reminders; and kit:integrations' health: settle each connection's state, probe the idle
-                   # ones, send expiry reminders. Hourly so an idle Neon compute can suspend; :16 so it shares
+                   # HITL reminders. Hourly so an idle Neon compute can suspend; :16 so it shares
                    # the wake of the analytics plugin's "15 * * * *" without sharing its expression
   # An installed plugin's crons go here too, identical in both files: a plugin declares the
   # EXPRESSION in its `plugin.json` and contributes the TASK through `ServerPlugin.scheduledTasks`,

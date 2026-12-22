@@ -640,6 +640,11 @@ printf '%s' "$VALUE" | pnpm web exec wrangler secret put <NAME> -c wrangler.stag
 | `RESEND_API_KEY` | under `EMAIL_SENDER = "resend"` (2.1) |
 | the rest | as you use them: 2.2 to 2.6, and `R2_ACCESS_KEY_ID` with `R2_SECRET_ACCESS_KEY` for uploads over 10 MB (`docs/DEPLOY.md`, "Direct uploads") |
 
+**Integrations.** One optional `[vars]` entry, `INTEGRATIONS_RETENTION_DAYS` (default 30, in neither toml unless you
+change it): how long the nightly task keeps each connection's daily call counters. Health reads only the last day.
+An integration's operator app (`<NAME>_CLIENT_ID`, `<NAME>_CLIENT_SECRET`) is two secrets named by its scaffold
+(`pnpm integration new <id> --auth oauth2`), which also writes them, commented, into `apps/web/.dev.vars.example`.
+
 `pnpm provision secrets <env>` does this for every name exported or in `apps/web/.provision.env`, and generates the
 two keys. It does not copy `IDENTITY_WEBHOOK_SECRET` or `TENANT_ADMIN_EMAILS`: put those by hand.
 

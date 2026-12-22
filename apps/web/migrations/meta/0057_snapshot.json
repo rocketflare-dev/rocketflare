@@ -1,5 +1,5 @@
 {
-  "id": "057f57f7-5928-4572-814f-54b9494cee61",
+  "id": "992a8a3c-9d3e-4e71-902f-2d7d13b9605a",
   "prevId": "1784a566-b3ee-458e-8062-46545211c138",
   "version": "7",
   "dialect": "postgresql",
@@ -8349,24 +8349,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "notified_state": {
-          "name": "notified_state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "notified_at": {
-          "name": "notified_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "expiry_notice_days": {
-          "name": "expiry_notice_days",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_by_user_id": {
           "name": "created_by_user_id",
           "type": "uuid",
@@ -8915,12 +8897,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "own_app_expiry_notice_days": {
-          "name": "own_app_expiry_notice_days",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "external_tenant_id": {
           "name": "external_tenant_id",
           "type": "text",
@@ -9039,6 +9015,110 @@
       "policies": {
         "integration_installations_tenant_isolation": {
           "name": "integration_installations_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "rocketflare_app"
+          ],
+          "using": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid",
+          "withCheck": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.integration_notices": {
+      "name": "integration_notices",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subject": {
+          "name": "subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "notified_state": {
+          "name": "notified_state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "notified_at": {
+          "name": "notified_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expiry_notice_days": {
+          "name": "expiry_notice_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "integration_notices_subject_idx": {
+          "name": "integration_notices_subject_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "subject",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "integration_notices_tenant_id_tenants_id_fk": {
+          "name": "integration_notices_tenant_id_tenants_id_fk",
+          "tableFrom": "integration_notices",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "integration_notices_tenant_isolation": {
+          "name": "integration_notices_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
