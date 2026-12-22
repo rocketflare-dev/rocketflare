@@ -12,19 +12,15 @@
  * - an unknown account and a bad signature are the same 404 as every other miss;
  * - a replayed delivery does nothing.
  */
-import { loadConfig } from '@kit-app/config'
 import {
   agentRuns,
   integrationInbox,
   integrationInstallations,
   pluginEvents,
 } from '@kit-app/db/schema'
-import { kit } from '@kit-app/kit'
-import { processJobsBatch } from '@rocketflare/kit-core/jobs/internal/consumer'
 import {
   createTestEnv,
   stubs,
-  type TestEnv,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { createTestTenant } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
@@ -36,7 +32,7 @@ import {
   perAppValidationAnswer,
   signPerAppDelivery,
 } from '@rocketflare/kit-testkit/fixtures/per-app-vendor'
-import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { deliverEvents, runQueuedJobs } from '@rocketflare/kit-testkit/integration'
 import { deliverWebhook } from '@rocketflare/kit-testkit/integrations'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
@@ -108,46 +104,16 @@ const eventsOf = (tenantId: string) =>
 const runsOf = (tenantId: string) =>
   db.select().from(agentRuns).where(eq(agentRuns.tenantId, tenantId))
 
-const typeOf = (m: { body: unknown }) => (m.body as { type: string }).type
-
-/** The queue's messages of `type`, as consumer messages; they are taken off the queue. */
-function drain(on: TestEnv, type: string) {
-  const queue = stubs(on).queue
-  const all = queue.messages.map(m => ({
-    id: crypto.randomUUID(),
-    body: m.body,
-    attempts: 1,
-    ack: vi.fn(),
-    retry: vi.fn(),
-  }))
-  queue.clear()
-  for (const kept of all.filter(m => typeOf(m) !== type)) {
-    void (on.JOBS_QUEUE as unknown as { send(body: unknown): Promise<void> }).send(kept.body)
-  }
-  return all.filter(m => typeOf(m) === type)
-}
-
-async function consume(on: TestEnv, messages: ReturnType<typeof drain>) {
-  const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), child: () => log }
-  await processJobsBatch(
-    { queue: 'rocketflare-jobs', messages, ackAll: vi.fn(), retryAll: vi.fn() } as never,
-    {
-      env: on,
-      config: loadConfig(on),
-      platform: testPlatform(on),
-      logger: log as never,
-      units: kit.units,
-      contracts: kit.contracts,
-      createDb: () => ({ db, close: async () => {} }),
-    }
-  )
-}
-
 /** The inbox job, then the deliveries of what it emitted (the triggers start the runs). */
 async function settle() {
-  await consume(env, drain(env, 'integrations.inbox'))
-  await consume(env, drain(env, 'event.deliver'))
+  await runQueuedJobs(env, db, 'integrations.inbox')
+  await deliverEvents(env, db)
 }
+
+/** How many `integrations.inbox` jobs are waiting. */
+const inboxJobs = () =>
+  stubs(env).queue.messages.filter(m => (m.body as { type?: string }).type === 'integrations.inbox')
+    .length
 
 const MISS = JSON.stringify(webhookMiss().toJSON())
 async function expectMiss(res: Response) {
@@ -167,7 +133,7 @@ describe('a per-app vendor: one URL for the integration, routed by account', () 
     expect(await res.json()).toEqual(await perAppValidationAnswer(APP_SECRET, 'tok-123'))
     const rows = await db.select().from(integrationInbox)
     expect(rows.filter(r => r.integrationId === PERAPP_ID)).toHaveLength(0)
-    expect(drain(env, 'integrations.inbox')).toHaveLength(0)
+    expect(inboxJobs()).toBe(0)
   })
 
   it('R6: a signed delivery for account X lands in the organisation bound to X, as one event and one run', async () => {
@@ -203,7 +169,7 @@ describe('a per-app vendor: one URL for the integration, routed by account', () 
     const org = await organisationOf('acct-known')
     await expectMiss(await send(changed('acct-nobody', 'evt-unknown')))
     expect(await inboxOf(org.id)).toHaveLength(0)
-    expect(drain(env, 'integrations.inbox')).toHaveLength(0)
+    expect(inboxJobs()).toBe(0)
   })
 
   it('R6: a bad signature, a wrong secret and a stale timestamp are the same 404, and store nothing', async () => {
@@ -213,7 +179,7 @@ describe('a per-app vendor: one URL for the integration, routed by account', () 
     await expectMiss(await send(payload, { secret: 'not-the-operator-secret' }))
     await expectMiss(await send(payload, { timestamp: new Date(Date.now() - 3_600_000) }))
     expect(await inboxOf(org.id)).toHaveLength(0)
-    expect(drain(env, 'integrations.inbox')).toHaveLength(0)
+    expect(inboxJobs()).toBe(0)
   })
 
   it('R6: a replayed delivery answers 200 and does nothing more', async () => {

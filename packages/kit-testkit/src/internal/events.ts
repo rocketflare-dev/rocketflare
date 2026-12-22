@@ -23,16 +23,21 @@ export interface EventDelivery {
   outcome: 'ack' | 'retry'
 }
 
-export async function deliverEvents(env: TestEnv, db: Database): Promise<EventDelivery[]> {
+/** Run every queued job whose `type` is `type` through the real consumer; the others stay queued. */
+async function runQueued(
+  env: TestEnv,
+  db: Database,
+  type: string
+): Promise<{ body: unknown; outcome: EventDelivery['outcome'] }[]> {
   const queue = stubs(env).queue
-  const isDelivery = (body: unknown) => (body as { type?: string })?.type === 'event.deliver'
-  const taken = queue.messages.filter(m => isDelivery(m.body))
-  const kept = queue.messages.filter(m => !isDelivery(m.body))
+  const isWanted = (body: unknown) => (body as { type?: string })?.type === type
+  const taken = queue.messages.filter(m => isWanted(m.body))
+  const kept = queue.messages.filter(m => !isWanted(m.body))
   queue.clear()
   queue.messages.push(...kept)
 
   const config = testHost.config(env)
-  const out: EventDelivery[] = []
+  const out: { body: unknown; outcome: EventDelivery['outcome'] }[] = []
   for (const m of taken) {
     let outcome: EventDelivery['outcome'] = 'ack'
     const message = {
@@ -57,9 +62,33 @@ export async function deliverEvents(env: TestEnv, db: Database): Promise<EventDe
         createDb: () => ({ db, close: async () => {} }),
       }
     )
-    const { subscriber, eventId } = (m.body as { payload: { subscriber: string; eventId: string } })
-      .payload
-    out.push({ subscriber, eventId, outcome })
+    out.push({ body: m.body, outcome })
   }
   return out
+}
+
+export async function deliverEvents(env: TestEnv, db: Database): Promise<EventDelivery[]> {
+  const ran = await runQueued(env, db, 'event.deliver')
+  return ran.map(({ body, outcome }) => {
+    const { subscriber, eventId } = (body as { payload: { subscriber: string; eventId: string } })
+      .payload
+    return { subscriber, eventId, outcome }
+  })
+}
+
+/**
+ * `runQueuedJobs(env, db, type)` — run the queued jobs of one `type` (`integrations.inbox`, a
+ * plugin's own) through the real consumer and say whether each acked or would be retried. Other
+ * jobs stay queued, so a test proves one hop at a time: a webhook's inbox job, then
+ * `deliverEvents` for the events it emitted, then the job a handler enqueued.
+ */
+export async function runQueuedJobs(
+  env: TestEnv,
+  db: Database,
+  type: string
+): Promise<{ payload: unknown; outcome: EventDelivery['outcome'] }[]> {
+  return (await runQueued(env, db, type)).map(({ body, outcome }) => ({
+    payload: (body as { payload: unknown }).payload,
+    outcome,
+  }))
 }
