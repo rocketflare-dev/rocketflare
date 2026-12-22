@@ -1058,6 +1058,8 @@ export const LAYOUT = Object.freeze({
         'the integration cards, shared by Settings → Integrations and My connections: a new feature folder, named for what it shows',
       'components/integrations/ApiKeyForm.tsx':
         'the write-only API-key form of a card, beside the cards that open it',
+      'components/integrations/ConnectIntegrationCard.tsx':
+        'the chat card an integration tool answers when the person has not connected it: the mark, one sentence and Connect, beside the cards it starts a connection for',
       'components/integrations/OwnAppSection.tsx':
         'the bring-your-own-app section of a card, behind Details: App ID, write-only App secret and the way back, beside the cards that hold it',
       'api/app-version.ts':
