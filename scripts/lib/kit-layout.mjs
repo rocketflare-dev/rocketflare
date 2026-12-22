@@ -1116,8 +1116,10 @@ export const LAYOUT = Object.freeze({
         "the tools of one AI tool connection with the admin's switch and override, beside the card that holds it",
       'components/integrations/McpOverview.tsx':
         "Settings → AI tool connections: the organisation's setting, the list and Add, beside the cards",
-      'components/integrations/McpMyConnections.tsx':
-        'My connections → AI tool connections a person may link their own account to, beside the cards',
+      'components/integrations/MyConnectionsView.tsx':
+        'My connections: the left nav of the services and AI tool connections a person may link their own account to, and the one card opened, beside the cards',
+      'hooks/useMyConnections.ts':
+        "the services and AI tool connections a person may link their own account to, one My connections nav item each, with a dot when one needs connecting: over the overview, the servers and the person's own connections, beside `useManageableIntegrations`",
       'components/integrations/AddMcpServerForm.tsx':
         '"Add an AI tool connection": the address, a short name and how it signs in, beside the cards',
       'components/integrations/BaseUrlField.tsx':
