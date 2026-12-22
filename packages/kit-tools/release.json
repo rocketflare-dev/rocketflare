@@ -1408,7 +1408,7 @@
     "kit-sdk": {
       "name": "@rocketflare/kit-sdk",
       "version": "1.14.0",
-      "digest": "605a410187aa1194c90653cb7c6118f28c70b5d19e9818c86b2cdc7ddee8b8cd",
+      "digest": "2bd63ba0586170d1d06f7cc3de73bd99dc6723a833ec317701594fd976f05a74",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1462,7 +1462,7 @@
         "src/workflow.ts": "afd34d66db01ac301a26e441480e05705f9aaa184044af5fee78d37637944aca",
         "tests/api/agent-ingest.test.ts": "c66ee089d9e5536a049b3096d7281fadfe4ef544407f77473564fd51dea00a46",
         "tests/api/context-forms.test.ts": "9fedc5d2db46c93be25b30f756996649c8fe4a45c819cb81608813594f1aca7b",
-        "tests/api/integrations-context.test.ts": "ffd03ac863222ca3bce73c53751fd3759af095a520bf104864ae75ad4f262ad8",
+        "tests/api/integrations-context.test.ts": "15b08b406be633033849aae58c3e766099cedc2d7984e6f8e4e462209ae64abf",
         "tests/api/knowledge-reads.test.ts": "7f7d636d4c9dced7912ee0f73c87224fa19cccef4aab91b7f0a268f76be1a2d3",
         "tests/api/knowledge-search-tool.test.ts": "a5f9d49a196b7ffc36321ff14b70ba992aebdd8ce9440d4a54c8e60288b32d88",
         "tests/api/mcp-plugin-tools.test.ts": "62f1008aa36c2fd3a73e1730f5e0dd8cd2a54641aa421b3ad22b156f4464f885",
