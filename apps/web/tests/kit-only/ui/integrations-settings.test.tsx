@@ -51,6 +51,7 @@ const installation = (integrationId: string, over: Record<string, unknown> = {})
   appMode: 'operator',
   hasOwnAppSecret: false,
   ownAppClientId: null,
+  ownAppSecretExpiresAt: null,
   externalTenantId: null,
   policy: { allowUserConnections: true, extraScopes: [], mcpServers: 'off' },
   settings: {},
@@ -279,6 +280,88 @@ describe('Settings → Integrations', () => {
       })
     )
     expect(document.body.textContent).not.toContain('sk-secret-123')
+  })
+
+  it('R2: an administrator brings their own app: the App ID is shown, the secret is sent once and never shown again', async ({
+    skip,
+  }) => {
+    const role = manager()
+    if (!role) return skip('no role of this app manages integrations')
+    const fetchMock = stub({
+      'PUT /api/integrations/calendar/installation': installation('calendar', {
+        appMode: 'own_app',
+        hasOwnAppSecret: true,
+        ownAppClientId: 'org-app-id',
+        ownAppSecretExpiresAt: '2027-03-01T00:00:00Z',
+      }),
+    })
+    await renderAdminTab(role)
+    const calendar = screen.getByRole('listitem', { name: 'Calendar' })
+    fireEvent.click(within(calendar).getByRole('button', { name: 'Use your own Calendar app' }))
+    const dialog = await screen.findByRole('listitem', { name: 'Calendar' })
+    const secret = within(dialog).getByLabelText('App secret') as HTMLInputElement
+    expect(secret.type).toBe('password')
+    fireEvent.change(within(dialog).getByLabelText('App ID'), { target: { value: 'org-app-id' } })
+    fireEvent.change(secret, { target: { value: 'super-secret-value' } })
+    fireEvent.change(within(dialog).getByLabelText('Secret ends on (optional)'), {
+      target: { value: '2027-03-01' },
+    })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(requestBody(fetchMock, 'PUT /api/integrations/calendar/installation')).toMatchObject({
+        appMode: 'own_app',
+        ownApp: { clientId: 'org-app-id', clientSecret: 'super-secret-value' },
+      })
+    )
+    await waitFor(() => expect(screen.queryByLabelText('App secret')).not.toBeInTheDocument())
+    expect(document.body.textContent).not.toContain('super-secret-value')
+  })
+
+  it('R2: with their own app saved, the card shows the App ID, "Saved" and when it ends, and offers the way back', async ({
+    skip,
+  }) => {
+    const role = manager()
+    if (!role) return skip('no role of this app manages integrations')
+    const own = installation('calendar', {
+      appMode: 'own_app',
+      hasOwnAppSecret: true,
+      ownAppClientId: 'org-app-id',
+      ownAppSecretExpiresAt: '2027-03-01T00:00:00Z',
+    })
+    const fetchMock = stubFetch({
+      '/api/integrations': { items: [{ ...overview.items[0], installation: own }] },
+      'PUT /api/integrations/calendar/installation': installation('calendar'),
+    })
+    await renderAdminTab(role)
+    const calendar = screen.getByRole('listitem', { name: 'Calendar' })
+    expect(within(calendar).getByText('org-app-id')).toBeInTheDocument()
+    expect(within(calendar).getByText('Saved')).toBeInTheDocument()
+    expect(within(calendar).getByText('Ends on')).toBeInTheDocument()
+    fireEvent.click(within(calendar).getByRole('button', { name: 'Use the provided app again' }))
+    await waitFor(() =>
+      expect(requestBody(fetchMock, 'PUT /api/integrations/calendar/installation')).toEqual({
+        appMode: 'operator',
+      })
+    )
+  })
+
+  it('R6: the bring-your-own-app screen uses plain words: App ID and App secret, no OAuth, token, scope or client jargon', async ({
+    skip,
+  }) => {
+    const role = manager()
+    if (!role) return skip('no role of this app manages integrations')
+    stub()
+    await renderAdminTab(role)
+    const calendar = screen.getByRole('listitem', { name: 'Calendar' })
+    // Nothing of it before "Details" is opened, and a member never sees it at all.
+    expect(mainViewText(calendar)).not.toContain('own Calendar app')
+    fireEvent.click(within(calendar).getByRole('button', { name: 'Use your own Calendar app' }))
+    await screen.findByLabelText('App secret')
+    const words = calendar.textContent ?? ''
+    expect(words).toContain('Use your own Calendar app')
+    expect(words).toContain('App ID')
+    expect(words).toContain('App secret')
+    expect(words).not.toMatch(/oauth|token|scope|client[ _-]?(id|secret|credentials)/i)
   })
 
   it('R2: the sign-in redirect says what happened, with the button to try again', async ({
