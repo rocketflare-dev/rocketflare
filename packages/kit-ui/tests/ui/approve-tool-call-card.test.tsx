@@ -33,14 +33,24 @@ const approval = (over: Record<string, unknown> = {}) => ({
   moreFields: 2,
   status: 'pending',
   failed: null,
+  outcome: null,
   expiresAt: '2026-12-22T10:10:00.000Z',
   answeredAt: null,
   createdAt: '2026-12-22T10:00:00.000Z',
   ...over,
 })
 
-const render = (current = true) =>
-  renderWithProviders(<UnitChatCards cards={CARD} context={{ conversationId: CONV, current }} />)
+const render = (current = true, continueAfterApproval?: (approvalId: string) => void) =>
+  renderWithProviders(
+    <UnitChatCards
+      cards={CARD}
+      context={{
+        conversationId: CONV,
+        current,
+        ...(continueAfterApproval && { continueAfterApproval }),
+      }}
+    />
+  )
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -112,6 +122,64 @@ describe('the chat approval card', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled())
   })
 
+  it('R2 the outcome line shows the result’s own summary once approved', async () => {
+    stubFetch({
+      [`GET ${PATH}`]: () =>
+        jsonResponse(
+          approval({
+            status: 'resolved',
+            failed: false,
+            outcome: 'Published q4-report',
+            answeredAt: '2026-12-22T10:01:00.000Z',
+          })
+        ),
+    })
+    render()
+    expect(await screen.findByRole('status')).toHaveTextContent('Approved: Published q4-report')
+  })
+
+  it('R1 Approve, then the chat is asked to go on from it', async () => {
+    const continueAfter = vi.fn()
+    stubFetch({
+      [`GET ${PATH}`]: () => jsonResponse(approval()),
+      [`POST ${PATH}`]: () =>
+        jsonResponse(
+          approval({ status: 'resolved', failed: false, answeredAt: '2026-12-22T10:01:00.000Z' })
+        ),
+    })
+    render(true, continueAfter)
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
+    await waitFor(() => expect(continueAfter).toHaveBeenCalledWith(APPROVAL))
+    expect(continueAfter).toHaveBeenCalledTimes(1)
+  })
+
+  it('R1 Cancel also asks the chat to go on, so the assistant acknowledges it', async () => {
+    const continueAfter = vi.fn()
+    stubFetch({
+      [`GET ${PATH}`]: () => jsonResponse(approval()),
+      [`POST ${PATH}`]: () => jsonResponse(approval({ status: 'cancelled' })),
+    })
+    render(true, continueAfter)
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(continueAfter).toHaveBeenCalledWith(APPROVAL))
+  })
+
+  it('R1 an answer refused (409) does not ask the chat to go on', async () => {
+    const continueAfter = vi.fn()
+    stubFetch({
+      [`GET ${PATH}`]: () => jsonResponse(approval()),
+      [`POST ${PATH}`]: () =>
+        jsonResponse(
+          { error: 'Already answered', statusCode: 409, code: 'approval_not_pending' },
+          409
+        ),
+    })
+    render(true, continueAfter)
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled())
+    expect(continueAfter).not.toHaveBeenCalled()
+  })
+
   it('words every outcome', () => {
     expect(approvalOutcome({ status: 'resolved', failed: false }, true)).toBe('Approved: done.')
     expect(approvalOutcome({ status: 'resolved', failed: true }, true)).toBe(
@@ -121,5 +189,11 @@ describe('the chat approval card', () => {
     expect(approvalOutcome({ status: 'expired', failed: null }, true)).toBe('Expired.')
     expect(approvalOutcome({ status: 'pending', failed: null }, true)).toBeNull()
     expect(approvalOutcome({ status: 'pending', failed: null }, false)).toBe('Expired.')
+    expect(
+      approvalOutcome({ status: 'resolved', failed: false, outcome: 'Published q4-report' }, true)
+    ).toBe('Approved: Published q4-report')
+    expect(
+      approvalOutcome({ status: 'resolved', failed: true, outcome: 'Server said no' }, true)
+    ).toBe('Approved, but it did not work: Server said no')
   })
 })

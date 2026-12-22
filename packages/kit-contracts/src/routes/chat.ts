@@ -148,3 +148,27 @@ export const answerChatApprovalRoute = defineRoute({
     },
   ],
 })
+
+/**
+ * `POST /api/chat/conversations/:id/approvals/:approvalId/continue`: once the caller answered an ask
+ * (approved and it ran, or declined), the assistant takes a turn over the thread as it now stands,
+ * the outcome included, with no new user message; the reply streams like `sendMessageRoute`'s.
+ * Once per answer: a second continue, or one after the person wrote again, is refused.
+ */
+export const continueChatApprovalRoute = defineRoute({
+  id: 'chat.approvals.continue',
+  method: 'POST',
+  path: '/api/chat/conversations/:id/approvals/:approvalId/continue',
+  response: kitAguiEventSchema,
+  answer: 'sse',
+  stream: { terminal: ['RUN_FINISHED', 'RUN_ERROR'], onClose: 'cancelled' },
+  errors: [
+    NO_SUCH_APPROVAL,
+    {
+      status: 409,
+      code: 'approval_not_continuable',
+      when: 'it is not answered, it lapsed, it was continued already, or the person wrote again since',
+    },
+    NO_MODEL,
+  ],
+})
