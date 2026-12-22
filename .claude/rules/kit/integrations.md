@@ -62,30 +62,43 @@ its config into the unit's shared `config`. `pnpm cli integrations connect <id>`
 
 ## Receiving webhooks
 
-- **Declare `webhooks: defineWebhooks(events, {...})`; never a route of your own.** The kit's routes verify,
-  deduplicate, store and enqueue. A vendor-fixed path is a public `outsideMounts` entry over
-  `integrationWebhookRouter({ mode, id })`, with its reason
-- A provider `verify` compares in constant time and refuses a stale timestamp; it never logs the body or
-  the signature. `app` mode's `appSecretKey` names a secret set by `pnpm provision`, never a toml value
-- **`toEvents(payload, ctx)` only maps**: it returns events the integration declared in `events`, each
-  validated against its contract before any is emitted (a refusal marks the delivery `failed`, nothing
-  emitted). Emitted as `<integration id>.<name>` with `inboxId`, `connectionId` and `integrationId` added,
-  so `eventTrigger` starts runs from it and `agent_runs.trigger_event_id` leads back to the delivery. For
-  a vendor that only says "something changed", fetch with `ctx.client`; it acts as the integration's unit,
-  never a person. Never log or throw the payload: a failure's reason on the row is a fixed sentence
+- **Declare `webhooks: defineWebhooks(events, {...})` and `events` (zod contracts); never a route of your own.**
+  The kit's routes rate-limit, cap the body, answer the `handshake`, verify, deduplicate, store, answer 202 and
+  enqueue. A vendor-fixed path is a public `outsideMounts` entry over `integrationWebhookRouter({ mode, id })`,
+  with its reason
+- **Pick the mode by who registers the URL.** `endpoint`: the vendor is told a URL per connection (an
+  organisation's own account, a vendor that takes a subscription call): the kit makes the endpoint and its secret
+  when the connection connects. `app`: one URL for the whole integration, registered once by the operator in the
+  vendor's app console, signed with an operator secret (`appSecretKey`, a name set by `pnpm provision`, never a
+  toml value); `resolveInstallation` names the vendor account and the kit finds the organisation by it
+- **A declaration needs**: `mode`, `toEvents`, and `events`; a provider `verify` (default is Standard
+  Webhooks) needs `deliveryId`; `handshake` for a vendor's URL check; `subscribe` with `unsubscribe` (and
+  `renew`) when the vendor expires subscriptions. `defineIntegration` refuses a bad slot at start-up. A provider
+  `verify` compares in constant time and refuses a stale timestamp; it never logs the body or the signature
+- **`toEvents(payload, ctx)` only maps, and an event carries ids, not personal data**: a record id, a change
+  kind. A handler fetches the rest with `ctx.client` (it acts as the integration's unit, never a person) under
+  the receiving agent's own permissions. Events are validated against their contracts before any is emitted
+  (a refusal marks the delivery `failed`) and emitted as `<integration id>.<name>` with `inboxId`,
+  `connectionId` and `integrationId` added, so a run's `trigger_event_id` leads back to the delivery. Never log
+  or throw the payload: a failure's reason on the row is a fixed sentence
+- **Known gap: `eventTrigger` and `eventBinding` type `event` from the installed units' own events, not an
+  integration's**: a trigger on `<integration id>.<name>` needs a cast to `EventName`, and the compiler does not check the name
 - **An endpoint is made when a connection connects; never make one, a secret or a URL yourself.** With
-  `subscribe` declared the kit calls it after the connection exists, handing `ctx.client`, the endpoint's `url`
-  and its `secret`, and keeps the `subscriptionId` and `expiresAt` you answer. `renew` (the hourly task calls it
-  ahead of the expiry; it is also handed a rotation's new `secret`) and `unsubscribe` (best effort, before the
-  credential goes) follow. A failure never undoes the connection: it is `degraded` with words, and Test retries.
-  Never log or throw what the vendor said. The secret is never shown when you declare `subscribe`; without it, an
-  admin's Rotate shows a new one once, to paste into the vendor's console
-- Replay (admin only) emits **new** events, so the agents run again; a vendor's resend or a queue retry
-  never emits twice
-- The card's Details shows "Updates from <Vendor>" (recent updates, Replay, the address with Copy, Rotate secret);
-  `pnpm cli integrations endpoints` and the `pnpm dev` banner name the addresses. Its main lines say none of
-  webhook, endpoint, payload, HMAC or subscription
-- Test with `deliverWebhook` (`@testkit/integrations`): a bad signature and a stale timestamp are the same 404
+  `subscribe` the kit calls it after the connection exists with `ctx.client`, the endpoint's `url` and `secret`,
+  and keeps the `subscriptionId` and `expiresAt` you answer; the hourly task calls `renew` ahead of expiry (also
+  with a rotation's new `secret`), `unsubscribe` runs best effort before the credential goes. A failure never
+  undoes the connection: it is `degraded` with words, and Test retries. Never log or throw what the vendor said.
+  Without `subscribe`, an admin's Rotate shows the new secret once, to paste into the vendor's console
+- Replay (admin only) emits **new** events, so the agents run again; a vendor's resend or a queue retry never
+  emits twice
+- The card's Details shows "Updates from <Vendor>" (recent updates, Replay, the address with Copy, Rotate
+  secret); its main lines say none of webhook, endpoint, payload, HMAC or subscription
+- **Local**: `pnpm cli integrations endpoints` and the `pnpm dev` banner name the addresses; a vendor reaches
+  them only through the tunnel (`pnpm dev:tunnel`, `SETUP.md` 1.10, read its warning first)
+- Test with `deliverWebhook` (`@testkit/integrations`; an endpoint or an app address, signed or not) and
+  `runQueuedJobs(env, db, 'integrations.inbox')` to follow a delivery to its events. A bad signature, a stale
+  timestamp and an unknown id or account are the same 404. The per-app fixture
+  (`@rocketflare/kit-testkit/fixtures/per-app-vendor`) is the pattern for `app` mode
 
 ## Sending webhooks
 
@@ -158,7 +171,7 @@ The context decides, never an argument. Never pass a user id to pick a credentia
 ## Testing
 
 - Import `@testkit/integrations`: `fakeVendor` (it refuses a host off the list and records who each call ran
-  as), `connectAs` (connects without a sign-in), `deliverWebhook` (a signed or unsigned delivery to an endpoint or an app address), `tenantIsolationCases`, `overMcpCases`. Copy the scaffold's
+  as), `connectAs` (connects without a sign-in), `deliverWebhook`, `tenantIsolationCases`, `overMcpCases`. Copy the scaffold's
   test; it passes as written
 - Prove another organisation cannot read the connection, and that a member cannot use another member's
 - Never call the real vendor in a test, and never put a real key in one
