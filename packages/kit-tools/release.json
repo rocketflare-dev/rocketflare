@@ -159,7 +159,7 @@
     "kit-ai": {
       "name": "@rocketflare/kit-ai",
       "version": "1.14.0",
-      "digest": "cace1235e5029cb7adebe2197980a452ce1485bba3399e5a3fd73e31a9bb9f23",
+      "digest": "507d9a62d5a9f05f654f9b204f57c3e6986c13cad0cfcad2e90dc3808d263cf0",
       "dependencies": {
         "@ag-ui/encoder": "1.0.4",
         "@anthropic-ai/sdk": "1.23.0",
@@ -330,7 +330,7 @@
         "tests/api/document-reembed.test.ts": "52e5305f36428ad3a1fc82bde5f13427fb0c0a508f71db4e103a150da8420e32",
         "tests/api/document-upload.test.ts": "7a98e173a61e5cb2297e7a865028fa0b6b03f45b53ec8a2fe67ce36a52406dd9",
         "tests/api/facts-entity-names.test.ts": "e848927b006bec3150e65144123dc8dc06ad83b7f714491e0f87109b8fad9819",
-        "tests/api/home-spend.test.ts": "85313c302b8254a4ecf07d2584768674bc40a9da798fcbdc3b85ffa2b89ddba3",
+        "tests/api/home-spend.test.ts": "8c114cd5f3ce7a80c41ae181afa03c656b62de82ae29b3588db1e2bdd0592d8f",
         "tests/api/ingest-retrieval.test.ts": "3551d297831cfbf225083ddc9d49e30d57ec05bb459400412d0cc2784962ff00",
         "tests/api/knowledge-browse.test.ts": "7d7ef0887c761cd301d5be75622064a5021e4e790a8a8e89b3dd5bfb82354dc4",
         "tests/api/knowledge-context.test.ts": "351dd64b6a426ec6a5b48b3d2487b1b828694bfb5c207c9da480243d294f1f86",
