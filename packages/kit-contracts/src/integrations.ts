@@ -737,3 +737,194 @@ export type IntegrationMcpExposureChanged = z.infer<typeof integrationMcpExposur
 export const INTEGRATION_CONNECT_CARD = 'connect-integration'
 export const integrationConnectCardValueSchema = z.object({ integrationId: integrationIdSchema })
 export type IntegrationConnectCardValue = z.infer<typeof integrationConnectCardValueSchema>
+
+/*
+ * ── Inbound webhooks ────────────────────────────────────────────────────────────────────────────
+ *
+ * A vendor tells the app something happened by calling it. Two ways to route a delivery
+ * (`defineIntegration({ webhooks: { mode } })`):
+ *
+ * - `endpoint` — one URL per connection, `/api/hooks/integrations/e/<endpoint id>`. The id is a
+ *   random uuid and names one organisation and one connection; each endpoint has its own
+ *   secret, sealed, and a second one while a rotation overlaps.
+ * - `app` — one URL per integration, `/api/hooks/integrations/a/<integration id>`, signed with the
+ *   operator's app secret. The integration names the vendor's account in the delivery, and the
+ *   installation bound to that account (`external_tenant_id`) names the organisation.
+ *
+ * Every delivery is a row of the inbox, deduplicated on the vendor's delivery id, which becomes
+ * events, which start runs: one thread an admin follows from the delivery to what it led to.
+ * **No response carries a stored secret**: an endpoint shows its public URL, and a rotation shows
+ * the new secret once, in its own answer, and never again.
+ */
+
+/** How a vendor's deliveries reach the app: an endpoint per connection, or one per integration. */
+export const INTEGRATION_WEBHOOK_MODES = ['endpoint', 'app'] as const
+export const integrationWebhookModeSchema = z.enum(INTEGRATION_WEBHOOK_MODES)
+export type IntegrationWebhookMode = z.infer<typeof integrationWebhookModeSchema>
+
+/**
+ * Where one delivery is in its life:
+ *
+ * - `received` — verified and stored; the job has not finished with it
+ * - `processed` — its events were emitted (none is also processed)
+ * - `failed` — the job gave up; `failureReason` says why, in plain words, and Replay runs it again
+ */
+export const INTEGRATION_INBOX_STATUSES = ['received', 'processed', 'failed'] as const
+export const integrationInboxStatusSchema = z.enum(INTEGRATION_INBOX_STATUSES)
+export type IntegrationInboxStatus = z.infer<typeof integrationInboxStatusSchema>
+
+/** The path an endpoint-mode delivery is sent to, after the app's origin. */
+export const integrationWebhookEndpointPath = (endpointId: string) =>
+  `/api/hooks/integrations/e/${endpointId}`
+
+/** The path an app-mode delivery is sent to, after the app's origin. */
+export const integrationWebhookAppPath = (integrationId: string) =>
+  `/api/hooks/integrations/a/${integrationId}`
+
+/**
+ * An endpoint's id: a random v4 uuid. It is the URL, so it is what names the organisation and the
+ * connection a delivery is for; the signature is still checked against the endpoint's own secret.
+ */
+export const integrationWebhookEndpointIdSchema = z.string().uuid()
+
+/** One endpoint. Its public URL, never a secret: only whether a rotation's overlap is running. */
+export const integrationWebhookEndpointSchema = z.object({
+  id: integrationWebhookEndpointIdSchema,
+  integrationId: integrationIdSchema,
+  connectionId: z.string().uuid(),
+  /** What to give the vendor: the app's origin and the endpoint's path. */
+  url: z.string().url(),
+  /** The vendor's id for its subscription to this URL, for a vendor whose subscriptions expire. */
+  subscriptionId: z.string().nullable(),
+  /** When the vendor stops sending unless the subscription is renewed. */
+  subscriptionExpiresAt: z.coerce.date().nullable(),
+  /** Until then the secret before the last rotation still verifies; null when no overlap runs. */
+  previousSecretValidUntil: z.coerce.date().nullable(),
+  createdAt: z.coerce.date(),
+  /** When the secret was last rotated; null when it never was. */
+  rotatedAt: z.coerce.date().nullable(),
+})
+export type IntegrationWebhookEndpoint = z.infer<typeof integrationWebhookEndpointSchema>
+
+/** `GET /api/integrations/webhooks/endpoints`: one integration's, or one connection's. */
+export const integrationWebhookEndpointListQuerySchema = z
+  .object({
+    integrationId: integrationIdSchema.optional(),
+    connectionId: z.string().uuid().optional(),
+  })
+  .strict()
+  .refine(q => q.integrationId !== undefined || q.connectionId !== undefined, {
+    message: 'name an integration or a connection',
+  })
+export type IntegrationWebhookEndpointListQuery = z.infer<
+  typeof integrationWebhookEndpointListQuerySchema
+>
+
+export const integrationWebhookEndpointListResponseSchema = z.object({
+  items: z.array(integrationWebhookEndpointSchema),
+})
+export type IntegrationWebhookEndpointListResponse = z.infer<
+  typeof integrationWebhookEndpointListResponseSchema
+>
+
+/** The longest a rotated-out secret may keep verifying: a week, in minutes. */
+export const INTEGRATION_WEBHOOK_MAX_OVERLAP_MINUTES = 7 * 24 * 60
+
+/**
+ * `POST /api/integrations/webhooks/endpoints/:id/rotate`. The secret before it keeps verifying for
+ * `overlapMinutes` (default a day), time to give the vendor the new one; 0 ends it at once.
+ */
+export const rotateIntegrationWebhookSecretRequestSchema = z
+  .object({
+    overlapMinutes: z
+      .number()
+      .int()
+      .min(0)
+      .max(INTEGRATION_WEBHOOK_MAX_OVERLAP_MINUTES)
+      .default(24 * 60),
+  })
+  .strict()
+export type RotateIntegrationWebhookSecretRequest = z.infer<
+  typeof rotateIntegrationWebhookSecretRequestSchema
+>
+
+/**
+ * The rotation's answer, the one time the new secret is shown: give it to the vendor now. No other
+ * response carries it, and it cannot be read back.
+ */
+export const rotateIntegrationWebhookSecretResponseSchema = z.object({
+  endpoint: integrationWebhookEndpointSchema,
+  secret: z.string().min(1),
+})
+export type RotateIntegrationWebhookSecretResponse = z.infer<
+  typeof rotateIntegrationWebhookSecretResponseSchema
+>
+
+/** One delivery as the admin's list shows it. Never the vendor's payload. */
+export const integrationInboxItemSchema = z.object({
+  id: z.string().uuid(),
+  integrationId: integrationIdSchema,
+  /** The connection it is for; null for an app-mode delivery the job has not matched to one. */
+  connectionId: z.string().uuid().nullable(),
+  /** The endpoint it came to; null for an app-mode delivery. */
+  endpointId: integrationWebhookEndpointIdSchema.nullable(),
+  /** The vendor's id for the delivery, the same on every retry. */
+  deliveryId: z.string(),
+  status: integrationInboxStatusSchema,
+  /** What went wrong and what to do, in plain words, when it failed. */
+  failureReason: z.string().nullable(),
+  /** How many events it became. */
+  eventCount: z.number().int().nonnegative(),
+  receivedAt: z.coerce.date(),
+  processedAt: z.coerce.date().nullable(),
+})
+export type IntegrationInboxItem = z.infer<typeof integrationInboxItemSchema>
+
+/** One delivery's thread: the events it became and the runs those started. */
+export const integrationInboxDetailSchema = integrationInboxItemSchema.extend({
+  eventIds: z.array(z.string().uuid()),
+  /** Runs whose trigger event is one of `eventIds`. */
+  runIds: z.array(z.string().uuid()),
+})
+export type IntegrationInboxDetail = z.infer<typeof integrationInboxDetailSchema>
+
+/** `GET /api/integrations/webhooks/deliveries`: one integration's or one connection's, newest first. */
+export const integrationInboxListQuerySchema = z
+  .object({
+    integrationId: integrationIdSchema.optional(),
+    connectionId: z.string().uuid().optional(),
+    status: integrationInboxStatusSchema.optional(),
+    page: z.coerce.number().int().min(1).default(1),
+    pageSize: z.coerce.number().int().min(1).max(200).default(25),
+  })
+  .strict()
+  .refine(q => q.integrationId !== undefined || q.connectionId !== undefined, {
+    message: 'name an integration or a connection',
+  })
+export type IntegrationInboxListQuery = z.infer<typeof integrationInboxListQuerySchema>
+
+/**
+ * The data of `integration.webhook_replayed`: which delivery an admin ran again, and where it was
+ * before. Ids and a status only, never the payload.
+ */
+export const integrationWebhookReplayedSchema = z.object({
+  inboxId: z.string().uuid(),
+  integrationId: integrationIdSchema,
+  connectionId: z.string().uuid().nullable(),
+  endpointId: integrationWebhookEndpointIdSchema.nullable(),
+  deliveryId: z.string(),
+  previousStatus: integrationInboxStatusSchema,
+})
+export type IntegrationWebhookReplayed = z.infer<typeof integrationWebhookReplayedSchema>
+
+/**
+ * The data of `integration.webhook_secret_rotated`: which endpoint, and until when the secret
+ * before keeps verifying. Never a secret.
+ */
+export const integrationWebhookSecretRotatedSchema = z.object({
+  endpointId: integrationWebhookEndpointIdSchema,
+  integrationId: integrationIdSchema,
+  connectionId: z.string().uuid(),
+  previousSecretValidUntil: z.coerce.date().nullable(),
+})
+export type IntegrationWebhookSecretRotated = z.infer<typeof integrationWebhookSecretRotatedSchema>

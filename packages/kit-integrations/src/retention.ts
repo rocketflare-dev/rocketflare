@@ -1,18 +1,28 @@
 /**
  * Retention for the operational tables this package owns: each connection's daily call counters,
- * what people were told, and refresh claims whose holder died. `INTEGRATIONS_RETENTION_DAYS` (default 30) says how long the
- * counters are kept; health reads only the last day. The webhook inbox and the delivery log join
- * here when their tickets add them. Per organisation, so the one query is scoped by its id.
+ * what people were told, refresh claims whose holder died, and the webhook inbox.
+ * `INTEGRATIONS_RETENTION_DAYS` (default 30) says how long the counters and the inbox's
+ * deliveries (their payloads with them) are kept; health reads only the last day. The outbound
+ * delivery log joins here when its ticket adds it. Per organisation, so each query is scoped by
+ * its id.
  */
 import { and, eq, lt } from 'drizzle-orm'
 import { utcDay } from './counters'
 import type { IntegrationsDatabase } from './internal/database'
-import { integrationDailyCounters, integrationNotices, integrationRefreshClaims } from './schema'
+import {
+  integrationDailyCounters,
+  integrationInbox,
+  integrationNotices,
+  integrationRefreshClaims,
+} from './schema'
+
+const DAY_MS = 24 * 60 * 60 * 1000
 
 export interface RetentionReport {
   readonly counters: number
   readonly claims: number
   readonly notices: number
+  readonly inbox: number
 }
 
 export async function pruneOperational(
@@ -46,5 +56,21 @@ export async function pruneOperational(
       and(eq(integrationNotices.tenantId, tenantId), lt(integrationNotices.updatedAt, noticeCutoff))
     )
     .returning({ id: integrationNotices.id })
-  return { counters: counters.length, claims: claims.length, notices: notices.length }
+  // A delivery and its payload go after the retention period, whatever their status: Replay is for
+  // the recent past, and the vendor's data is not kept longer than the counters.
+  const inbox = await db
+    .delete(integrationInbox)
+    .where(
+      and(
+        eq(integrationInbox.tenantId, tenantId),
+        lt(integrationInbox.receivedAt, new Date(now.getTime() - retentionDays * DAY_MS))
+      )
+    )
+    .returning({ id: integrationInbox.id })
+  return {
+    counters: counters.length,
+    claims: claims.length,
+    notices: notices.length,
+    inbox: inbox.length,
+  }
 }

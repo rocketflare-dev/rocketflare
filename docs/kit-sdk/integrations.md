@@ -4,15 +4,15 @@
 
 Integrations (`kit:integrations`).
 
-**Functions:** [`apiKeyAuth`](#apikeyauth) · [`defineIntegration`](#defineintegration) · [`oauth2Auth`](#oauth2auth)
+**Functions:** [`apiKeyAuth`](#apikeyauth) · [`defineIntegration`](#defineintegration) · [`defineWebhooks`](#definewebhooks) · [`oauth2Auth`](#oauth2auth)
 
 **Constants:** [`noAuth`](#noauth)
 
 **Classes:** [`IntegrationDefinitionError`](#integrationdefinitionerror) · [`IntegrationError`](#integrationerror) · [`NotConnectedError`](#notconnectederror)
 
-**Interfaces:** [`ApiKeyAuth`](#apikeyauth-1) · [`BackgroundIntegrations`](#backgroundintegrations) · [`ContextIntegrations`](#contextintegrations) · [`IntegrationClient`](#integrationclient) · [`IntegrationConnectedContext`](#integrationconnectedcontext) · [`IntegrationConsent`](#integrationconsent) · [`IntegrationConsentContinue`](#integrationconsentcontinue) · [`IntegrationConsentInput`](#integrationconsentinput) · [`IntegrationDefinition`](#integrationdefinition) · [`IntegrationIdentity`](#integrationidentity) · [`IntegrationSdkHooks`](#integrationsdkhooks) · [`IntegrationTarget`](#integrationtarget) · [`NoAuth`](#noauth-1) · [`OAuth2Auth`](#oauth2auth-1)
+**Interfaces:** [`ApiKeyAuth`](#apikeyauth-1) · [`BackgroundIntegrations`](#backgroundintegrations) · [`ContextIntegrations`](#contextintegrations) · [`IntegrationClient`](#integrationclient) · [`IntegrationConnectedContext`](#integrationconnectedcontext) · [`IntegrationConsent`](#integrationconsent) · [`IntegrationConsentContinue`](#integrationconsentcontinue) · [`IntegrationConsentInput`](#integrationconsentinput) · [`IntegrationDefinition`](#integrationdefinition) · [`IntegrationIdentity`](#integrationidentity) · [`IntegrationSdkHooks`](#integrationsdkhooks) · [`IntegrationTarget`](#integrationtarget) · [`IntegrationWebhookContext`](#integrationwebhookcontext) · [`IntegrationWebhookHandshakeAnswer`](#integrationwebhookhandshakeanswer) · [`IntegrationWebhookRequest`](#integrationwebhookrequest) · [`IntegrationWebhooks`](#integrationwebhooks) · [`IntegrationWebhookSubscribeContext`](#integrationwebhooksubscribecontext) · [`IntegrationWebhookSubscription`](#integrationwebhooksubscription) · [`NoAuth`](#noauth-1) · [`OAuth2Auth`](#oauth2auth-1)
 
-**Types:** [`ApiKeyPlacement`](#apikeyplacement) · [`IntegrationAuth`](#integrationauth) · [`IntegrationErrorCode`](#integrationerrorcode) · [`IntegrationHealth`](#integrationhealth)
+**Types:** [`ApiKeyPlacement`](#apikeyplacement) · [`IntegrationAuth`](#integrationauth) · [`IntegrationErrorCode`](#integrationerrorcode) · [`IntegrationEvents`](#integrationevents) · [`IntegrationHealth`](#integrationhealth) · [`IntegrationWebhookEvent`](#integrationwebhookevent) · [`IntegrationWebhookHandshake`](#integrationwebhookhandshake) · [`IntegrationWebhookVerdict`](#integrationwebhookverdict) · [`IntegrationWebhookVerifier`](#integrationwebhookverifier)
 
 ## apiKeyAuth
 
@@ -84,6 +84,16 @@ Declare an integration.
 
 ```ts
 function defineIntegration<Settings extends z.ZodType = z.ZodType>( def: IntegrationDefinition<Settings> ): IntegrationDefinition<Settings>
+```
+
+## defineWebhooks
+
+function. Declared in `packages/kit-integrations/src/define.ts`.
+
+`webhooks: defineWebhooks(events, { mode, toEvents, ... })`.
+
+```ts
+function defineWebhooks<Events extends IntegrationEvents>( _events: Events, webhooks: IntegrationWebhooks<Events> ): IntegrationWebhooks
 ```
 
 ## IntegrationAuth
@@ -196,7 +206,8 @@ interface IntegrationDefinition<Settings extends z.ZodType = z.ZodType>
 - `readonly revoke?: (ctx: IntegrationRevokeContext) => Promise<void>` — A vendor-specific revocation, for a vendor with no RFC 7009 endpoint (or one that needs more).
 - `readonly onConnected?: ( ctx: IntegrationConnectedContext, connection: IntegrationConnection ) => Promise<void>` — Called once after a connection becomes active.
 - `readonly health?: (client: IntegrationClient) => Promise<IntegrationHealth>` — Runs when a connection is made, from Test, and at most hourly.
-- `readonly events?: Readonly<Record<string, z.ZodType>>` — Zod contracts of the events the integration emits (`<id>.<name>`).
+- `readonly events?: IntegrationEvents` — Zod contracts of the events the integration emits (`<id>.<name>`).
+- `readonly webhooks?: IntegrationWebhooks` — Inbound webhooks.
 - `readonly tools?: ( ctx: AgentToolContext, client: IntegrationClient ) => readonly Tool[] | Promise<readonly Tool[]>` — Ordinary tools, built per request; their names get the integration id as a namespace.
 
 ## IntegrationDefinitionError
@@ -229,6 +240,16 @@ What the client throws.
 
 ```ts
 type IntegrationErrorCode = | 'host_not_allowed' | 'base_url_missing' | 'redirect_refused' | 'timeout' | 'response_too_large' | 'rate_limited' | 'needs_reconnect' | 'not_connected' | 'credential_missing' | 'token_refused' | 'token_unavailable' | 'request_failed'
+```
+
+## IntegrationEvents
+
+type. Declared in `packages/kit-integrations/src/define.ts`.
+
+The events an integration declares.
+
+```ts
+type IntegrationEvents = Readonly<Record<string, z.ZodType>>
 ```
 
 ## IntegrationHealth
@@ -277,6 +298,139 @@ interface IntegrationTarget
 
 - `readonly integration: string`
 - `readonly connectionId?: string` — One of several connections of the owner (`many`); absent.
+
+## IntegrationWebhookContext
+
+interface. Declared in `packages/kit-integrations/src/define.ts`.
+
+What `toEvents` is handed with a verified delivery's payload.
+
+```ts
+interface IntegrationWebhookContext
+```
+
+- `readonly tenantId: string` — The organisation the delivery is for.
+- `readonly inboxId: string` — The inbox row; each event carries it, so a run leads back to the delivery.
+- `readonly deliveryId: string` — The vendor's delivery id (the inbox's dedupe key).
+- `readonly connection: IntegrationConnection | null` — The connection it is for; null for an `app` delivery with no organisation connection.
+- `readonly client: IntegrationClient | null` — The connection's client, pinned to `hosts`, acting as the integration's unit.
+
+## IntegrationWebhookEvent
+
+type. Declared in `packages/kit-integrations/src/define.ts`.
+
+One event `toEvents` hands back.
+
+```ts
+type IntegrationWebhookEvent<Events extends IntegrationEvents = IntegrationEvents> = { readonly [Name in keyof Events & string]: { readonly name: Name readonly payload: z.input<Events[Name]> } }[keyof Events & string]
+```
+
+## IntegrationWebhookHandshake
+
+type. Declared in `packages/kit-integrations/src/define.ts`.
+
+A vendor's URL validation, answered before the signature is verified.
+
+```ts
+type IntegrationWebhookHandshake = ( request: IntegrationWebhookRequest, rawBody: string, secrets: readonly string[] ) => IntegrationWebhookHandshakeAnswer | null | Promise<IntegrationWebhookHandshakeAnswer | null>
+```
+
+## IntegrationWebhookHandshakeAnswer
+
+interface. Declared in `packages/kit-integrations/src/define.ts`.
+
+What a handshake answers the vendor, as the vendor asked.
+
+```ts
+interface IntegrationWebhookHandshakeAnswer
+```
+
+- `readonly status?: number` — Default 200.
+- `readonly contentType: 'text/plain' | 'application/json'`
+- `readonly body: string`
+
+## IntegrationWebhookRequest
+
+interface. Declared in `packages/kit-integrations/src/define.ts`.
+
+A vendor's request as the webhook hooks see it.
+
+```ts
+interface IntegrationWebhookRequest
+```
+
+- `readonly method: string`
+- `readonly url: URL`
+- `readonly headers: Headers`
+
+## IntegrationWebhooks
+
+interface. Declared in `packages/kit-integrations/src/define.ts`.
+
+Inbound webhooks.
+
+```ts
+interface IntegrationWebhooks<Events extends IntegrationEvents = IntegrationEvents>
+```
+
+- `readonly mode: IntegrationWebhookMode` — `endpoint`.
+- `readonly appSecretKey?: string` — `app` mode only.
+- `readonly verify?: IntegrationWebhookVerifier` — Absent.
+- `readonly handshake?: IntegrationWebhookHandshake`
+- `readonly deliveryId?: (request: IntegrationWebhookRequest, payload: unknown) => string | null` — The vendor's id for a delivery, the same on every retry.
+- `readonly toEvents: ( payload: unknown, ctx: IntegrationWebhookContext ) => | readonly IntegrationWebhookEvent<Events>[] | Promise<readonly IntegrationWebhookEvent<Events>[]>` — The events a verified delivery becomes, each a name in `events` with a payload its contract accepts; none is fine.
+- `readonly resolveInstallation?: (payload: unknown) => string | null` — `app` mode only, and required there.
+- `readonly subscribe?: ( ctx: IntegrationWebhookSubscribeContext ) => Promise<IntegrationWebhookSubscription>` — `endpoint` mode, for a vendor whose subscriptions are made by API and expire (Graph).
+- `readonly renew?: ( ctx: IntegrationWebhookSubscribeContext & { readonly subscriptionId: string } ) => Promise<IntegrationWebhookSubscription>` — Extend a subscription before it expires; the hourly cron calls it well ahead.
+- `readonly unsubscribe?: (ctx: { readonly client: IntegrationClient readonly subscriptionId: string }) => Promise<void>` — End a subscription at the vendor, best effort, when its endpoint or connection goes.
+
+## IntegrationWebhookSubscribeContext
+
+interface. Declared in `packages/kit-integrations/src/define.ts`.
+
+What `subscribe` and `renew` are handed.
+
+```ts
+interface IntegrationWebhookSubscribeContext
+```
+
+- `readonly client: IntegrationClient` — The connection's client, pinned to `hosts`.
+- `readonly connection: IntegrationConnection`
+- `readonly url: string` — The endpoint's public URL, to register with the vendor.
+- `readonly secret: string` — The endpoint's current secret, for a vendor that echoes one back (Graph's `clientState`).
+
+## IntegrationWebhookSubscription
+
+interface. Declared in `packages/kit-integrations/src/define.ts`.
+
+What the vendor answered a subscribe or a renew.
+
+```ts
+interface IntegrationWebhookSubscription
+```
+
+- `readonly subscriptionId: string`
+- `readonly expiresAt: Date | null` — Null.
+
+## IntegrationWebhookVerdict
+
+type. Declared in `packages/kit-integrations/src/define.ts`.
+
+A verifier's answer.
+
+```ts
+type IntegrationWebhookVerdict = | { readonly ok: true } | { readonly ok: false; readonly reason: string }
+```
+
+## IntegrationWebhookVerifier
+
+type. Declared in `packages/kit-integrations/src/define.ts`.
+
+A provider's own signature check (an HMAC of its making), in place of Standard Webhooks.
+
+```ts
+type IntegrationWebhookVerifier = ( request: IntegrationWebhookRequest, rawBody: string, secrets: readonly string[] ) => IntegrationWebhookVerdict | Promise<IntegrationWebhookVerdict>
+```
 
 ## noAuth
 

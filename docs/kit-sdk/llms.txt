@@ -240,25 +240,37 @@ ApiKeyPlacement integrations:43-52 type — Where an API key goes on a request.
 BackgroundIntegrations integrations:53-65 interface — What a job or a cron task offers.
 ContextIntegrations integrations:66-78 interface — What a context with a tenant offers.
 defineIntegration integrations:79-88 function — Declare an integration.
-IntegrationAuth integrations:89-96 type
-IntegrationClient integrations:97-113 interface — What an integration's code is handed to call the vendor, implemented by the client (`client.ts`).
-IntegrationConnectedContext integrations:114-128 interface — What a provider's `onConnected` is handed.
-IntegrationConsent integrations:129-142 interface — What a provider's `completeConsent` hands back once it has proved the admin's consent.
-IntegrationConsentContinue integrations:143-154 interface — The hook asks for one more step.
-IntegrationConsentInput integrations:155-172 interface — What a provider's `completeConsent` is handed, on every step.
-IntegrationDefinition integrations:173-201 interface — The integration, as a unit declares it.
-IntegrationDefinitionError integrations:202-213 class — A declaration refused.
-IntegrationError integrations:214-223 class
-IntegrationErrorCode integrations:224-233 type — What the client throws.
-IntegrationHealth integrations:234-243 type — What a provider's `health` answers.
-IntegrationIdentity integrations:244-256 interface — What a vendor tells the kit about the account a connection was made for.
-IntegrationSdkHooks integrations:257-269 interface — What `client.sdk(factory)` hands a vendor SDK's constructor.
-IntegrationTarget integrations:270-280 interface
-noAuth integrations:281-290 const — A connection with no credential (a public API, a webhook-only integration).
-NoAuth integrations:291-300 interface
-NotConnectedError integrations:301-312 class — No connection may act for this call (see `acting.ts`).
-oauth2Auth integrations:313-322 function — `oauth2Auth({ authorizeUrl, tokenUrl, scopes, pkce: true, flows })`.
-OAuth2Auth integrations:323-342 interface — An OAuth 2 credential.
+defineWebhooks integrations:89-98 function — `webhooks: defineWebhooks(events, { mode, toEvents, ... })`.
+IntegrationAuth integrations:99-106 type
+IntegrationClient integrations:107-123 interface — What an integration's code is handed to call the vendor, implemented by the client (`client.ts`).
+IntegrationConnectedContext integrations:124-138 interface — What a provider's `onConnected` is handed.
+IntegrationConsent integrations:139-152 interface — What a provider's `completeConsent` hands back once it has proved the admin's consent.
+IntegrationConsentContinue integrations:153-164 interface — The hook asks for one more step.
+IntegrationConsentInput integrations:165-182 interface — What a provider's `completeConsent` is handed, on every step.
+IntegrationDefinition integrations:183-212 interface — The integration, as a unit declares it.
+IntegrationDefinitionError integrations:213-224 class — A declaration refused.
+IntegrationError integrations:225-234 class
+IntegrationErrorCode integrations:235-244 type — What the client throws.
+IntegrationEvents integrations:245-254 type — The events an integration declares.
+IntegrationHealth integrations:255-264 type — What a provider's `health` answers.
+IntegrationIdentity integrations:265-277 interface — What a vendor tells the kit about the account a connection was made for.
+IntegrationSdkHooks integrations:278-290 interface — What `client.sdk(factory)` hands a vendor SDK's constructor.
+IntegrationTarget integrations:291-301 interface
+IntegrationWebhookContext integrations:302-317 interface — What `toEvents` is handed with a verified delivery's payload.
+IntegrationWebhookEvent integrations:318-327 type — One event `toEvents` hands back.
+IntegrationWebhookHandshake integrations:328-337 type — A vendor's URL validation, answered before the signature is verified.
+IntegrationWebhookHandshakeAnswer integrations:338-351 interface — What a handshake answers the vendor, as the vendor asked.
+IntegrationWebhookRequest integrations:352-365 interface — A vendor's request as the webhook hooks see it.
+IntegrationWebhooks integrations:366-386 interface — Inbound webhooks.
+IntegrationWebhookSubscribeContext integrations:387-401 interface — What `subscribe` and `renew` are handed.
+IntegrationWebhookSubscription integrations:402-414 interface — What the vendor answered a subscribe or a renew.
+IntegrationWebhookVerdict integrations:415-424 type — A verifier's answer.
+IntegrationWebhookVerifier integrations:425-434 type — A provider's own signature check (an HMAC of its making), in place of Standard Webhooks.
+noAuth integrations:435-444 const — A connection with no credential (a public API, a webhook-only integration).
+NoAuth integrations:445-454 interface
+NotConnectedError integrations:455-466 class — No connection may act for this call (see `acting.ts`).
+oauth2Auth integrations:467-476 function — `oauth2Auth({ authorizeUrl, tokenUrl, scopes, pkce: true, flows })`.
+OAuth2Auth integrations:477-496 interface — An OAuth 2 credential.
 backgroundMethods jobs:13-22 function — Shared by `JobCtx`, `CronCtx`, `EmailCtx` and the public-mount context (`./public`).
 BackgroundMethods jobs:23-42 interface — What every background context can do, tenant supplied per call.
 cronCtx jobs:43-52 function — Adapt the core `TaskContext`.
