@@ -220,8 +220,7 @@ facts" are typed facts read from them. Every call writes usage, a span and, for 
 **Known gaps**
 - **Models**: what each model accepts is parsed from its id and kept by hand; Haiku 5.5's price above 100k tokens is
   not modelled; a decision on TypeSafe is unpriced
-- **Chat**: no images and no frontend tools; an approved tool call's result reaches the model with the person's next
-  message, not by continuing the turn, and a card the approved call makes (a Connect card) is not shown; the history
+- **Chat**: no images and no frontend tools; the history
   budget counts characters; a reloaded thread's past tool calls are not relabelled; no prompt versioning
 - **Governance**: an agent's own tools are invisible to the gate and the inventory, so only the run refuses them; an
   agent limit does not reach chat or MCP; chat's tool calls are not in the audit record (an approved one and an
@@ -405,7 +404,7 @@ An MCP server is used three ways, all under the organisation's MCP policy (`off`
 on/off switch, each call on one `tool.called` row saying whom it ran as: **code** calls a tool itself with
 `ctx.integrations.mcp(idOrSlug)`, no approval; a **declared MCP integration** (`defineIntegration({ kind: 'mcp' })`)
 offers the model the tools the code names, with the approval each sets; an **AI tool connection** an admin adds at
-run time offers the tools the admin picks, under the admin's trust.
+run time offers the tools whose permission the admin set, one choice each.
 
 **Read:** `/rf-integrate` to connect a vendor, `.claude/rules/kit/integrations.md`, `pnpm integration new`, `packages/kit-integrations/README.md`;
 operating it, `SETUP.md` and `docs/DEPLOY.md`.
@@ -416,7 +415,7 @@ operating it, `SETUP.md` and `docs/DEPLOY.md`.
   no resources, prompts, subscriptions, sampling or elicitation (an `input_required` result is refused), no
   step-up on a 403 (the person reconnects), no pre-registered client (the app's metadata document, else a
   registration), and a client secret goes in the token request's body, never HTTP Basic
-- A remote MCP server is an "AI tool connection" in Settings (the organisation's setting, Off / On, every tool asks first / On, and Add; then one item each with its logo, the card and its tools' permissions) and, where it takes a personal account, in My connections; the CLI has no command to add one. Each tool has one choice, Always allow, Needs approval or Off; a new tool starts on (read-only: Always allow, else Needs approval), and "every tool asks first" overrides Always allow. Its tools reach agent runs and chat, never the app's own `/mcp`. Its logo is fetched by the app's server when its tools are checked, a small PNG, ICO, WebP or JPEG only (SVG refused). A run that acts as a person (`actAs`) uses the organisation's connection to a server, never the person's
+- A remote MCP server is an "AI tool connection" (Settings, and My connections where it takes a personal account); the CLI cannot add one. Each tool has one choice, Always allow, Needs approval or Off (new: read-only Always allow, else Needs approval); the organisation's setting (Off, every tool asks first, On) is laid over it. The tools reach agent runs and chat, never `/mcp`. Its logo is fetched by the server, a small PNG, ICO, WebP or JPEG (SVG refused). A run that acts as a person (`actAs`) uses the organisation's connection to a server, never the person's
 - Revocation at the vendor is best effort and not retried. A member whose membership ends by removal, leaving, an identity provider's sync or event, or a `support` row ending has their own connections revoked first, before the operation's transaction; a block deletes them without a call, and deleting an organisation (a cascade over every member) revokes none. The kit has no account deletion
 - A declared MCP integration signs in with an API key, none, `oauth2Auth` with its endpoints, or `oauth2Auth({ discover: true })`,
   which finds the sign-in from the server as an AI tool connection does (RFC 9728, then 8414, the app's client metadata document,
