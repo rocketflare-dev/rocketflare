@@ -37,6 +37,7 @@ import {
   statusTone,
   TESTING_LABEL,
   TURN_OFF_LABEL,
+  takesPersonalAccount,
   testSuccessSentence,
 } from '../../display/integrations'
 import { useAuth } from '../../hooks/useAuth'
@@ -684,9 +685,7 @@ export function IntegrationCards({
       ? false
       : scope === 'org'
         ? true
-        : (item.integration.ownership === 'user' || item.integration.ownership === 'both') &&
-          item.installation?.enabled !== false &&
-          item.installation?.policy.allowUserConnections !== false
+        : takesPersonalAccount(item)
   )
   const connectedItem = outcome.connected
     ? data.items.find(

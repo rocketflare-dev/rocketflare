@@ -1174,7 +1174,7 @@ describe('My connections: AI tool connections', () => {
       requestBody(fetchMock, `POST /api/integrations/mcp/servers/${ID(1)}/connections`)
     ).toMatchObject({
       owner: 'user',
-      returnTo: MY_CONNECTIONS_PATH,
+      returnTo: `${MY_CONNECTIONS_PATH}?tab=ai-tool-tracker`,
     })
   })
 
@@ -1203,6 +1203,36 @@ describe('My connections: AI tool connections', () => {
     expect(
       await within(mine).findByText(/^Working\. Acme tracker answered just now\.$/)
     ).toBeVisible()
+  })
+
+  it('R2: each AI tool connection is a nav item with its logo and a dot until the person links their own account, and opens only its card', async ({
+    skip,
+  }) => {
+    const session = memberSession()
+    if (!session) return skip('no role of this app splits on managing connections')
+    const w = world({
+      servers: [
+        server(1, { ownership: 'user', logo: LOGO }),
+        server(2, { slug: 'notes-hub', title: 'Notes hub', ownership: 'both' }),
+      ],
+      connections: [
+        connection(21, ID(2), { ownerType: 'user', ownerUserId: IDS.user, label: 'Mine' }),
+      ],
+    })
+    stub(w)
+    renderWithProviders(<MyConnections />, { route: MY_CONNECTIONS_PATH, session })
+    const nav = await screen.findByRole('navigation', { name: 'My connections sections' })
+    const tracker = within(nav).getByRole('tab', { name: /Acme tracker/ })
+    expect(within(tracker).getByText(', needs connecting')).toBeInTheDocument()
+    expect(within(nav).getByRole('tab', { name: /Notes hub/ })).not.toHaveTextContent(
+      'needs connecting'
+    )
+    // The landing is the one still to connect, and only its card shows.
+    expect(await screen.findByRole('listitem', { name: 'Acme tracker' })).toBeInTheDocument()
+    expect(screen.queryByRole('listitem', { name: 'Notes hub' })).toBeNull()
+    fireEvent.click(within(nav).getByRole('tab', { name: /Notes hub/ }))
+    expect(await screen.findByRole('listitem', { name: 'Notes hub' })).toBeInTheDocument()
+    expect(screen.queryByRole('listitem', { name: 'Acme tracker' })).toBeNull()
   })
 
   it('R6: the member’s view uses none of the technical words', async ({ skip }) => {

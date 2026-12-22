@@ -862,6 +862,7 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'hooks/useIntegrations',
   'hooks/useManageableIntegrations',
   'hooks/useManageableMcpServers',
+  'hooks/useMyConnections',
   'hooks/useFollowLog',
   'hooks/useMcpServers',
 
@@ -923,7 +924,7 @@ export const KIT_UI_ENTRIES = Object.freeze([
 
   // mcp: the connections table and the MCP settings hooks.
   'components/integrations/IntegrationCards',
-  'components/integrations/McpMyConnections',
+  'components/integrations/MyConnectionsView',
   'components/integrations/McpOverview',
   'components/integrations/McpServerCard',
   'components/integrations/OutstandingConnectionsBadge',
