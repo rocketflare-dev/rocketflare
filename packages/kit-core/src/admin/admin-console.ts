@@ -332,6 +332,11 @@ export interface LeaveSupportDeps extends AdminConsoleConfigScope {
    * required. Pass `unitsOf(c)`; the deprecation is of the optional form, not of the field.
    */
   units?: readonly CoreUnit[]
+  /**
+   * The request's platform, config and logger: each unit's `beforeMembershipEnded` runs for the
+   * support row that ends. Omitted, none runs.
+   */
+  after?: AfterCommitContext
 }
 
 /** Leave support (`POST /tenants/:id/support/leave`): the `support` row removed, session unpinned. */
@@ -348,6 +353,7 @@ export async function leaveSupportAs(
     sessionId: auth.session.id,
     actor: auth.actor,
     units: deps.units ?? [],
+    after: deps.after,
     realtime,
   })
   return refreshedSession(db, cfg, refreshAuth)
@@ -383,6 +389,8 @@ export interface SetGlobalAdminDeps extends AdminConsoleScope {
    * required. Pass `unitsOf(c)`; the deprecation is of the optional form, not of the field.
    */
   units?: readonly CoreUnit[]
+  /** The request's platform, config and logger: each unit's `beforeMembershipEnded` runs for an ended support row. */
+  after?: AfterCommitContext
 }
 
 /** Grant or take away the platform flag (`POST /users/:id/global-admin`); the last one stays. */
@@ -399,6 +407,7 @@ export async function setGlobalAdminAs(
     actor: auth.user,
     actingAs: auth.actor,
     units: deps.units ?? [],
+    after: deps.after,
     realtime,
   })
   return { id: updated.id, isGlobalAdmin: updated.isGlobalAdmin }

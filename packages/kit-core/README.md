@@ -66,8 +66,9 @@ Area guides, loaded with their files:
 - **The unit list and the contracts travel as one value**, `HostSlice<K>`, `K` naming the contract parts read:
   two parameters could come from two compositions. A route passes `hostOf(c)`; a job, cron or plugin context
   already is one. A function that needs one list takes `unitsOf(c)` or `contractsOf(c)`
-- A unit hook that is part of an operation (`onTenantSuspended`, `onMembershipEnded`) runs with no
-  try/catch; every other hook is best-effort. A hook that runs after the commit is handed
+- A unit hook that is part of an operation (`onTenantSuspended`, `onMembershipEnded`, `beforeMembershipEnded`) runs
+  with no try/catch; `beforeMembershipEnded` runs before the transaction, on `db`, because it makes
+  network calls and no transaction stays open across one. Every other hook is best-effort. A hook that runs after the commit is handed
   `afterCommitFor(unit, after)`, so its jobs carry the unit's stamp and not the acting person's
 
 **Entry points a route calls** take `{ db, tenantId, auth, … }`, never the Hono context.

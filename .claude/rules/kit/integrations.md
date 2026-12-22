@@ -33,8 +33,9 @@ its config into the unit's shared `config`. What the kit holds and its gaps: `do
 - `onConnected(ctx, connection)` runs deferred after a connect or reconnect, as the connecting person; keep it
   to starting the first sync by enqueueing a job. A plugin's table keyed to a connection imports
   `integrationConnections` from `@rocketflare/kit-sdk/schema-symbols`
-- A member who leaves has their own connections revoked at the vendor first (`beforeMembershipEnded`), then
-  deleted; organisation connections they made are flagged `needs_reconnect`
+- A member whose membership ends (removed, left, synced away, a support row) has their own connections
+  revoked at the vendor first (`beforeMembershipEnded`, run before the operation's transaction, never inside
+  one), then deleted; organisation connections they made are flagged `needs_reconnect`
 
 ## Calling
 
