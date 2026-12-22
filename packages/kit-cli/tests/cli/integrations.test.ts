@@ -105,6 +105,7 @@ describe('integrations', () => {
             credentialFields: [],
             permissions: [],
             available: true,
+            baseUrl: null,
           },
           installation: null,
           organisationConnections: [connection('degraded'), connection('healthy', { id: INSTALL })],

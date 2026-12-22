@@ -787,6 +787,8 @@ export const LAYOUT = Object.freeze({
       'unit.ts': 'new in 1.x: the package’s unit: the rotation job and the membership rule',
       'config.ts': 'new in 1.x: the package’s config slice',
       'schema.ts': 'new in 1.x: the package’s schema slice',
+      'tables/mcp.ts':
+        'new in 1.x: the organisation’s integration settings and the remote MCP servers’ tables',
       'define.ts': 'new in 1.x: `defineIntegration`, what a provider declares',
       'registry.ts': 'new in 1.x: the units’ integrations, composed and validated',
       'installations.ts': 'new in 1.x: an organisation’s installations and the overview',

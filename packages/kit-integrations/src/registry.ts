@@ -101,5 +101,6 @@ export function describeIntegration(
     credentialFields: apiKey ? [...apiKey.fields] : [],
     permissions: [...(def.permissions ?? [])],
     available,
+    baseUrl: def.baseUrl ? { label: def.baseUrl.label, help: def.baseUrl.help } : null,
   }
 }

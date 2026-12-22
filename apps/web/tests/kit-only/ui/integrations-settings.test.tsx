@@ -43,6 +43,7 @@ const descriptor = (over: Record<string, unknown>) => ({
   credentialFields: [],
   permissions: ['Can read calendars'],
   available: true,
+  baseUrl: null,
   ...over,
 })
 
@@ -55,7 +56,8 @@ const installation = (integrationId: string, over: Record<string, unknown> = {})
   ownAppClientId: null,
   ownAppSecretExpiresAt: null,
   externalTenantId: null,
-  policy: { allowUserConnections: true, extraScopes: [], mcpServers: 'off' },
+  baseUrl: null,
+  policy: { allowUserConnections: true, extraScopes: [] },
   settings: {},
   createdAt: '2026-12-01T00:00:00Z',
   updatedAt: '2026-12-01T00:00:00Z',

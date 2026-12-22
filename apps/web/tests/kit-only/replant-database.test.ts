@@ -83,6 +83,16 @@ const TABLES_SINCE_0X = KIT_MIGRATION_FILES.flatMap(f =>
 /** A statement about one of {@link TABLES_SINCE_0X}. */
 const onNewTable = (text: string) =>
   TABLES_SINCE_0X.some(t => text.includes(`"${t}"`) || new RegExp(`\\b${t}\\b`).test(text))
+/** A later 1.x migration widening a table 1.x created: a column, or a CHECK on it. */
+const widensNewTable = (text: string) => {
+  const table = /^ALTER TABLE "(\w+)" ADD (COLUMN|CONSTRAINT "\w+" CHECK)\b/.exec(text)?.[1]
+  return table !== undefined && TABLES_SINCE_0X.includes(table)
+}
+/** A `CREATE TABLE` of a table 1.x created, as its name alone: a later migration may have widened it. */
+const tableByName = (text: string) => {
+  const table = /^CREATE TABLE "(\w+)"/.exec(text)?.[1]
+  return table !== undefined && TABLES_SINCE_0X.includes(table) ? `CREATE TABLE "${table}"` : text
+}
 const SCHEMA = path.join(WEB, 'src/db/schema/index.ts')
 /** The last migration every 0.51.x copy has; 0.51.0's folder is this one's up to it. */
 const LAST_0_51 = '0045_moaning_doctor_doom'
@@ -563,13 +573,18 @@ describe.skipIf(OTHER_PLUGINS)("drizzle-kit over a replanted app's migrations", 
     expect(destructiveStatements(text)).toEqual([])
     // What is left is 1.0's own migrations after 0.x's last (0046), statement for statement:
     // their schema statements, since drizzle-kit writes no data change (an `UPDATE` backfill).
+    // A table 1.x creates and a later 1.x migration widens (a column, a CHECK) is created whole
+    // here, so such a table is compared by its name and the widening statements drop out.
     const kit = KIT_MIGRATION_FILES.flatMap(f =>
       splitStatements(fs.readFileSync(path.join(MIGRATIONS, f), 'utf8')).map(s => s.text)
-    ).filter(s => !/^(UPDATE|INSERT|DELETE)\b/i.test(s))
+    )
+      .filter(s => !/^(UPDATE|INSERT|DELETE)\b/i.test(s))
+      .filter(s => !widensNewTable(s))
+      .map(tableByName)
     expect(kit.length).toBeGreaterThan(0)
     expect(
       splitStatements(text)
-        .map(s => s.text)
+        .map(s => tableByName(s.text))
         .sort()
     ).toEqual(kit.sort())
   })

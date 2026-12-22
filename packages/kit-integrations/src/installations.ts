@@ -53,6 +53,7 @@ export function toInstallation(row: InstallationRow): IntegrationInstallation {
     ownAppClientId: row.ownAppClientId,
     ownAppSecretExpiresAt: row.ownAppSecretExpiresAt,
     externalTenantId: row.externalTenantId,
+    baseUrl: row.baseUrl,
     policy: row.policy,
     settings: row.settings,
     createdAt: row.createdAt,
@@ -63,7 +64,7 @@ export function toInstallation(row: InstallationRow): IntegrationInstallation {
 
 /** What an installation's policy is until an admin changes it: personal accounts allowed where the integration has them. */
 export function defaultPolicy(ownership: 'org' | 'user' | 'both'): IntegrationPolicy {
-  return { allowUserConnections: ownership !== 'org', extraScopes: [], mcpServers: 'off' }
+  return { allowUserConnections: ownership !== 'org', extraScopes: [] }
 }
 
 /** The installation of `integrationId` in the caller's organisation, or null. Private: a public function over a database and a tenant takes an actor. */
@@ -187,6 +188,10 @@ export async function updateInstallationAs(
     }
   }
 
+  if (request.baseUrl !== undefined && request.baseUrl !== null && !definition.baseUrl) {
+    throw new BadRequestError(`${definition.title} takes no address`, 'invalid_base_url')
+  }
+
   const id = existing?.id ?? crypto.randomUUID()
   const policy: IntegrationPolicy = {
     ...(existing?.policy ?? defaultPolicy(definition.ownership)),
@@ -229,6 +234,7 @@ export async function updateInstallationAs(
     policy,
     settings,
     updatedByUserId: auth.user.id,
+    ...(request.baseUrl !== undefined ? { baseUrl: request.baseUrl } : {}),
     ...own,
   }
   const [row] = await db
