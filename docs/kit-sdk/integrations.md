@@ -146,6 +146,7 @@ interface IntegrationDefinition<Settings extends z.ZodType = z.ZodType>
 - `readonly settings?: Settings` — Validates an installation's `settings` on write.
 - `readonly identify?: (client: IntegrationClient) => Promise<IntegrationIdentity>` — Names the account a connection was just made for (its label, the vendor's id for it), called with the new connection's client.
 - `readonly completeConsent?: (input: { readonly params: Readonly<Record<string, string>> readonly exchange: (tenant: string) => Promise<{ readonly accessToken: string }> }) => Promise<IntegrationConsent>` — The vendor conversation after an `admin_consent` redirect, which the kit cannot know (m365's `admin_consent=True` plus an `id_token` that proves the tenant).
+- `readonly revoke?: (ctx: IntegrationRevokeContext) => Promise<void>` — A vendor-specific revocation, for a vendor with no RFC 7009 endpoint (or one that needs more).
 - `readonly health?: (client: IntegrationClient) => Promise<IntegrationHealth>` — Runs when a connection is made, from Test, and at most hourly.
 - `readonly events?: Readonly<Record<string, z.ZodType>>` — Zod contracts of the events the integration emits (`<id>.<name>`).
 - `readonly tools?: ( ctx: AgentToolContext, client: IntegrationClient ) => readonly Tool[] | Promise<readonly Tool[]>` — Ordinary tools, built per request; their names get the integration id as a namespace.
@@ -284,6 +285,7 @@ interface OAuth2Auth
 - `readonly kind: 'oauth2'`
 - `readonly authorizeUrl: string`
 - `readonly tokenUrl: string`
+- `readonly revocationUrl?: string` — RFC 7009 revocation endpoint, called on disconnect and remove with the refresh token (else the access token) and the client authentication the token endpoint uses.
 - `readonly scopes: readonly string[]` — The scopes the integration needs; the installation's policy may add, never remove.
 - `readonly pkce: true` — Always on.
 - `readonly flows: readonly IntegrationOAuthFlow[]`

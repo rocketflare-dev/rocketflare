@@ -94,6 +94,20 @@ exports:
     change: compatible
   - row: kit-ui/./hooks/useHome#useHomeSummary
     change: compatible
+  - row: kit-integrations/./connect#ConnectScope
+    change: compatible
+  - row: kit-integrations/./connections#IntegrationsScope
+    change: compatible
+  - row: kit-integrations/./define#IntegrationDefinition
+    change: compatible
+  - row: kit-integrations/./define#IntegrationRevokeContext
+    change: compatible
+  - row: kit-integrations/./define#OAuth2Auth
+    change: compatible
+  - row: kit-sdk/./integrations#IntegrationDefinition
+    change: compatible
+  - row: kit-sdk/./integrations#OAuth2Auth
+    change: compatible
 ---
 
 ## What changed
@@ -104,6 +118,7 @@ The kit gains `kit:integrations`: one installation, connection and sealed-creden
 - New subjects `Integration` and `IntegrationConnection` in the role matrix: owner and admin manage both, a member reads `Integration` and manages their own user connections, support reads. `withCells` and `withAppRoles` change them like any other cell.
 - `sealSecret` and `openSecret` now write `v1.<key id>.<value>` and bind to an optional `aad`. A value written before still opens (version 0, no AAD), under the current or the previous key.
 - New optional secret `OAUTH_ENCRYPTION_KEY_PREVIOUS`, set only while rotating `OAUTH_ENCRYPTION_KEY`; `pnpm provision` and the secret-name check treat it as a kit secret, so an app cannot declare one of that name.
+- Disconnect and remove revoke the credential at the vendor first, best effort: `oauth2Auth({ revocationUrl })` (RFC 7009, the refresh token else the access token, on the integration's `hosts`, refused at definition otherwise) and an optional `revoke(ctx)` on `defineIntegration`, each under a 5 second timeout. A failure is logged without a secret, noted on the connection (`lastProblem.code` `revoke_failed`) and never blocks the disconnect. A member's own connections removed with their membership are not revoked (the database cascade runs first).
 - New routes under `/api/integrations` (`apps/web/src/api/routes/integrations.ts`, mounted behind `requireFeature('integrations')`): the overview, an installation's update, the connection list, connecting an API key, and a connection's test, disconnect (the row stays) and remove. Each is a thin call to a service that asserts the flag and the ability on the row, so an app's `withCells` or `withAppRoles` change reaches every route. A credential is write-only: no response carries one.
 - The route conformance check composes one integration of its own and ships `integrations` with `mcp` (`ROUTE_CHECK_FEATURES`); a new suite, `route:integrations`, holds the routes to their contract.
 - The client (`@rocketflare/kit-integrations/client/client`): `fetch` pinned to the integration's `hosts` with the credential attached, a redirect to another host never carrying it, single-flight token refresh by claim row, one refresh and retry on a 401, `Retry-After` honoured within a cap, timeouts and response-size caps, `credentials()` and `sdk(factory)` for vendor SDKs. No secret appears in an error, a log line or a response.

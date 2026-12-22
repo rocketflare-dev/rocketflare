@@ -44,8 +44,8 @@ export const integrationsRouter = createRouter()
 
 /** The services' scope: this request's database, config, units and caller. */
 function scopeOf(c: Parameters<typeof withAuthAndDb>[0]): IntegrationsScope {
-  const { db, cfg, auth, defer } = withAuthAndDb(c)
-  return { db, cfg, auth, defer, units: unitsOf(c) as readonly IntegrationUnit[] }
+  const { db, cfg, auth, defer, logger } = withAuthAndDb(c)
+  return { db, cfg, auth, defer, logger, units: unitsOf(c) as readonly IntegrationUnit[] }
 }
 
 integrationsRouter.get('/', async c => c.json(await integrationOverviewAs(scopeOf(c))))
