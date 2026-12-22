@@ -68,6 +68,9 @@ export {
   type IntegrationEvents,
   type IntegrationHealth,
   type IntegrationIdentity,
+  type IntegrationOutboundContext,
+  type IntegrationOutboundEvent,
+  type IntegrationOutboundWebhook,
   type IntegrationSdkHooks,
   type IntegrationWebhookContext,
   type IntegrationWebhookEvent,
@@ -83,6 +86,7 @@ export {
   noAuth,
   type OAuth2Auth,
   oauth2Auth,
+  on,
 } from '@rocketflare/kit-integrations/define'
 /**
  * Receiving webhooks at a path a vendor fixes in its console: `integrationWebhookRouter({ mode,

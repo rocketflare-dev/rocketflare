@@ -4,13 +4,13 @@
 
 Integrations (`kit:integrations`).
 
-**Functions:** [`apiKeyAuth`](#apikeyauth) · [`defineIntegration`](#defineintegration) · [`defineWebhooks`](#definewebhooks) · [`integrationWebhookRouter`](#integrationwebhookrouter) · [`oauth2Auth`](#oauth2auth) · [`signStandardWebhook`](#signstandardwebhook)
+**Functions:** [`apiKeyAuth`](#apikeyauth) · [`defineIntegration`](#defineintegration) · [`defineWebhooks`](#definewebhooks) · [`integrationWebhookRouter`](#integrationwebhookrouter) · [`oauth2Auth`](#oauth2auth) · [`on`](#on) · [`signStandardWebhook`](#signstandardwebhook)
 
 **Constants:** [`noAuth`](#noauth)
 
 **Classes:** [`IntegrationDefinitionError`](#integrationdefinitionerror) · [`IntegrationError`](#integrationerror) · [`NotConnectedError`](#notconnectederror)
 
-**Interfaces:** [`ApiKeyAuth`](#apikeyauth-1) · [`BackgroundIntegrations`](#backgroundintegrations) · [`ContextIntegrations`](#contextintegrations) · [`IntegrationClient`](#integrationclient) · [`IntegrationConnectedContext`](#integrationconnectedcontext) · [`IntegrationConsent`](#integrationconsent) · [`IntegrationConsentContinue`](#integrationconsentcontinue) · [`IntegrationConsentInput`](#integrationconsentinput) · [`IntegrationDefinition`](#integrationdefinition) · [`IntegrationIdentity`](#integrationidentity) · [`IntegrationSdkHooks`](#integrationsdkhooks) · [`IntegrationTarget`](#integrationtarget) · [`IntegrationWebhookContext`](#integrationwebhookcontext) · [`IntegrationWebhookHandshakeAnswer`](#integrationwebhookhandshakeanswer) · [`IntegrationWebhookRequest`](#integrationwebhookrequest) · [`IntegrationWebhooks`](#integrationwebhooks) · [`IntegrationWebhookSubscribeContext`](#integrationwebhooksubscribecontext) · [`IntegrationWebhookSubscription`](#integrationwebhooksubscription) · [`NoAuth`](#noauth-1) · [`OAuth2Auth`](#oauth2auth-1) · [`WebhookTarget`](#webhooktarget)
+**Interfaces:** [`ApiKeyAuth`](#apikeyauth-1) · [`BackgroundIntegrations`](#backgroundintegrations) · [`ContextIntegrations`](#contextintegrations) · [`IntegrationClient`](#integrationclient) · [`IntegrationConnectedContext`](#integrationconnectedcontext) · [`IntegrationConsent`](#integrationconsent) · [`IntegrationConsentContinue`](#integrationconsentcontinue) · [`IntegrationConsentInput`](#integrationconsentinput) · [`IntegrationDefinition`](#integrationdefinition) · [`IntegrationIdentity`](#integrationidentity) · [`IntegrationOutboundContext`](#integrationoutboundcontext) · [`IntegrationOutboundEvent`](#integrationoutboundevent) · [`IntegrationOutboundWebhook`](#integrationoutboundwebhook) · [`IntegrationSdkHooks`](#integrationsdkhooks) · [`IntegrationTarget`](#integrationtarget) · [`IntegrationWebhookContext`](#integrationwebhookcontext) · [`IntegrationWebhookHandshakeAnswer`](#integrationwebhookhandshakeanswer) · [`IntegrationWebhookRequest`](#integrationwebhookrequest) · [`IntegrationWebhooks`](#integrationwebhooks) · [`IntegrationWebhookSubscribeContext`](#integrationwebhooksubscribecontext) · [`IntegrationWebhookSubscription`](#integrationwebhooksubscription) · [`NoAuth`](#noauth-1) · [`OAuth2Auth`](#oauth2auth-1) · [`WebhookTarget`](integrations-2.md#webhooktarget)
 
 **Types:** [`ApiKeyPlacement`](#apikeyplacement) · [`IntegrationAuth`](#integrationauth) · [`IntegrationErrorCode`](#integrationerrorcode) · [`IntegrationEvents`](#integrationevents) · [`IntegrationHealth`](#integrationhealth) · [`IntegrationWebhookEvent`](#integrationwebhookevent) · [`IntegrationWebhookHandshake`](#integrationwebhookhandshake) · [`IntegrationWebhookVerdict`](#integrationwebhookverdict) · [`IntegrationWebhookVerifier`](#integrationwebhookverifier)
 
@@ -208,6 +208,7 @@ interface IntegrationDefinition<Settings extends z.ZodType = z.ZodType>
 - `readonly health?: (client: IntegrationClient) => Promise<IntegrationHealth>` — Runs when a connection is made, from Test, and at most hourly.
 - `readonly events?: IntegrationEvents` — Zod contracts of the events the integration emits (`<id>.<name>`).
 - `readonly webhooks?: IntegrationWebhooks` — Inbound webhooks.
+- `readonly outbound?: Readonly<Record<string, IntegrationOutboundWebhook>>` — Outbound webhooks, by key.
 - `readonly tools?: ( ctx: AgentToolContext, client: IntegrationClient ) => readonly Tool[] | Promise<readonly Tool[]>` — Ordinary tools, built per request; their names get the integration id as a namespace.
 
 ## IntegrationDefinitionError
@@ -274,6 +275,50 @@ interface IntegrationIdentity
 
 - `readonly label?: string`
 - `readonly externalAccountId?: string`
+
+## IntegrationOutboundContext
+
+interface. Declared in `packages/kit-integrations/src/define.ts`.
+
+What an outbound handler is handed beside the event.
+
+```ts
+interface IntegrationOutboundContext
+```
+
+- `readonly client: IntegrationClient` — The connection's client, pinned to `hosts` (and to the admin's address for `target: 'admin'`), acting as the integration's unit.
+- `readonly connectionId: string`
+- `readonly key: string` — The webhook's key, as declared.
+- `readonly deliveryId: string` — The delivery row.
+
+## IntegrationOutboundEvent
+
+interface. Declared in `packages/kit-integrations/src/define.ts`.
+
+The event an outbound handler is run for, read back from the event log.
+
+```ts
+interface IntegrationOutboundEvent
+```
+
+- `readonly id: string` — The `plugin_events` row.
+- `readonly name: string` — The declared event name, such as `shop.order_placed`.
+- `readonly payload: unknown` — The payload its declaration's contract accepts.
+
+## IntegrationOutboundWebhook
+
+interface. Declared in `packages/kit-integrations/src/define.ts`.
+
+One outbound webhook.
+
+```ts
+interface IntegrationOutboundWebhook
+```
+
+- `readonly on: string` — The event it follows.
+- `readonly title: string` — What an admin sees beside the switch, such as "When an order is placed".
+- `readonly handler: ( event: IntegrationOutboundEvent, ctx: IntegrationOutboundContext ) => Promise<void>`
+- `readonly target?: IntegrationOutboundTarget` — Where it is sent.
 
 ## IntegrationSdkHooks
 
@@ -505,6 +550,16 @@ interface OAuth2Auth
 - `readonly clientCredentialsScope?: string` — The `scope` a `client_credentials` token is requested with, when it differs from `scopes` (Microsoft: `https://graph.microsoft.com/.default`).
 - `readonly operatorApp?: { readonly clientIdKey: string; readonly clientSecretKey: string }` — The names of the operator's secrets holding the app's client id and secret (config keys, in the integration's `shared` contract).
 
+## on
+
+function. Declared in `packages/kit-integrations/src/define.ts`.
+
+`outbound: { order_placed: on('shop.order_placed', 'When an order is placed', handler) }`.
+
+```ts
+function on( event: string, title: string, handler: IntegrationOutboundWebhook['handler'], options: { readonly target?: IntegrationOutboundTarget } = {} ): IntegrationOutboundWebhook
+```
+
 ## signStandardWebhook
 
 function. Declared in `packages/kit-core/src/identity/idp/internal/standard-webhooks.ts`.
@@ -514,16 +569,3 @@ The `webhook-*` headers that sign `body` with `secret` (`whsec_` and the base64 
 ```ts
 async function signStandardWebhook( secret: string, input: { id: string; body: string; timestamp?: Date } ): Promise<{ 'webhook-id': string; 'webhook-timestamp': string; 'webhook-signature': string }>
 ```
-
-## WebhookTarget
-
-interface. Declared in `packages/kit-integrations/src/webhooks-receive.ts`.
-
-Which route a delivery came to, and the id in its path.
-
-```ts
-interface WebhookTarget
-```
-
-- `readonly mode: IntegrationWebhookMode`
-- `readonly id: string`

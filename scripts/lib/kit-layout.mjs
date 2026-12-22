@@ -791,6 +791,7 @@ export const LAYOUT = Object.freeze({
       'schema.ts': 'new in 1.x: the package’s schema slice',
       'tables/mcp.ts':
         'new in 1.x: the organisation’s integration settings and the remote MCP servers’ tables',
+      'tables/outbound.ts': 'new in 1.x: the outbound webhooks’ switches and delivery log',
       'tables/webhooks.ts': 'new in 1.x: the inbound webhooks’ endpoints and inbox',
       'webhooks-receive.ts':
         'new in 1.x: receiving a vendor’s webhook delivery, every check in its order',

@@ -9,6 +9,7 @@ migrations:
   - "integration_mcp_servers.oauth and integration_mcp_servers.oauth_client_enc: what OAuth discovery found for a remote MCP server, and the client a registration gave the app, sealed (0060_kit-integrations-mcp-oauth)"
   - "integration_mcp_servers.protocol and integration_mcp_servers.tools_cache: the MCP era and version a remote server was found to speak, and the caching hints of its cached tool list (0061_kit-integrations-mcp-protocol)"
   - "integration_webhook_endpoints and integration_inbox: inbound webhooks' per-connection endpoints (an unguessable id, a sealed secret and its rotation overlap, the vendor's subscription, when it started, and the single-flight claim on the vendor conversation; one endpoint per connection) and every delivery received, deduplicated per endpoint or per integration, its payload kept for INTEGRATIONS_RETENTION_DAYS (0062_kit-integrations-webhooks)"
+  - "integration_outbound_state and integration_deliveries: an admin's switch for each outbound webhook an integration declares (off until turned on, with its failure streak and why the kit turned it off; one row per organisation, integration and key) and the delivery log (one row per event, connection and webhook, a digest of what was sent and never the payload, kept for INTEGRATIONS_RETENTION_DAYS) (0063_kit-integrations-outbound)"
 areas: [api, database, config, plugins, roles, security]
 touches_surfaces: []
 requires_surfaces: []

@@ -466,13 +466,13 @@ deliverWebhook integrations:48-57 function — POST `payload` to the receiving w
 DeliverWebhookOptions integrations:58-74 interface
 fakeVendor integrations:75-82 function
 FakeVendor integrations:83-98 interface
-IsolationSetup integrations:99-131 interface
-McpCasesSetup integrations:132-168 interface
-overMcpCases integrations:169-176 function
-tenantIsolationCases integrations:177-186 function — Tenant isolation, for any integration.
-VendorCall integrations:187-203 interface — One call the vendor received.
-VendorRoutes integrations:204-213 type — `routes` keys are `METHOD /path` or `/path` (any method); a value is a `Response`, any JSON value (answered 200), or a function of the call returning either.
-WebhookDestination integrations:214-222 type — Where a delivery goes.
+IsolationSetup integrations:99-132 interface
+McpCasesSetup integrations:133-170 interface
+overMcpCases integrations:171-178 function
+tenantIsolationCases integrations:179-188 function — Tenant isolation, for any integration.
+VendorCall integrations:189-205 interface — One call the vendor received.
+VendorRoutes integrations:206-215 type — `routes` keys are `METHOD /path` or `/path` (any method); a value is a `Response`, any JSON value (answered 200), or a function of the call returning either.
+WebhookDestination integrations:216-224 type — Where a delivery goes.
 ALWAYS_PROJECTS setup/isolation:11-20 const — The vitest projects each kind of kit check runs in, by the scaffold's names.
 alwaysProjectOf setup/isolation:21-30 function — The project a kit check of `kind` runs in, by its source.
 apiTestFiles setup/isolation:31-40 function — All *.test.ts files under `dir`, relative to it, recursively, sorted.
