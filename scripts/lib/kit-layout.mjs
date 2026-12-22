@@ -1616,6 +1616,8 @@ export const LAYOUT = Object.freeze({
     added: {
       'integrations.ts':
         'new in 1.x: `@testkit/integrations`: a fake vendor that asserts host pinning and records who each call ran as, `connectAs`, and the copyable tenant-isolation and over-MCP cases',
+      'fixtures/per-app-vendor.ts':
+        'a generic per-app webhook vendor (one URL for the integration, an operator secret, a URL-validation handshake, a signed timestamp, an account id in the payload) with the agent its event starts: what a test of `app`-mode inbound webhooks installs',
       'fixtures/cli.ts':
         "a CLI command's in-process test context, public: a domain's or a plugin's CLI test uses it instead of copying kit-cli's own helpers",
       'fixtures/agent-runs.ts':

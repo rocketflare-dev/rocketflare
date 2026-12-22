@@ -232,6 +232,19 @@ McpToolCallResult fixtures/mcp:73-89 interface — What `callMcpTool` saw.
 TEST_MCP_CLIENT_ID fixtures/mcp:90-97 const
 TestMcpConnection fixtures/mcp:98-110 interface
 toolJson fixtures/mcp:111-119 function — The text of a tool result with the untrusted-data notice line removed, parsed as JSON.
+perapp fixtures/per-app-vendor:11-18 const
+PERAPP_AGENT fixtures/per-app-vendor:19-26 const
+PERAPP_EVENT fixtures/per-app-vendor:27-34 const
+PERAPP_ID fixtures/per-app-vendor:35-42 const
+PERAPP_SECRET_KEY fixtures/per-app-vendor:43-52 const — The config key holding the operator's app secret.
+PERAPP_SIGNATURE_HEADER fixtures/per-app-vendor:53-60 const
+PERAPP_TIMESTAMP_HEADER fixtures/per-app-vendor:61-68 const
+perappServer fixtures/per-app-vendor:69-76 const
+perappShared fixtures/per-app-vendor:77-84 const
+perAppValidationAnswer fixtures/per-app-vendor:85-94 function — What the vendor expects back to its URL validation.
+signPerAppDelivery fixtures/per-app-vendor:95-104 function — The headers the vendor sends with `rawBody`, signed with `secret` at `timestamp` (default now).
+withPerAppServer fixtures/per-app-vendor:105-112 function
+withPerAppShared fixtures/per-app-vendor:113-119 function
 RecordedJob fixtures/platform:13-23 interface
 RecordingJobsQueue fixtures/platform:24-35 class — A recording producer that validates against the app's job contracts (read at the first send), or the contracts given.
 testPlatform fixtures/platform:36-45 function — The app's `kit.platform` over this env (`null` members without their bindings).
@@ -420,31 +433,32 @@ rulesFor integration:605-614 function — Packed rules exactly as the server emi
 runAgent integration:615-622 function
 RunAgentOptions integration:623-640 interface
 runCron integration-2:9-18 function — One cron tick through the real dispatcher; a report per task it ran.
-SCHEDULED_TASKS integration-2:19-28 const — The merged cron table — the kit's tasks, then every installed plugin's and domain's — derived from the app's units on every read, as the dispatcher derives it on every tick.
-ScheduledTask integration-2:29-38 type — A cron task.
-scriptPlatformChat integration-2:39-48 function — Script the PLATFORM chat model — the `AI` binding's stub — so a request resolves a real chat client through the real seam (`resolveChat` → `platformChat` → the Workers AI adapter) and no module needs `vi.mock`.
-SESSION_COOKIE_NAME integration-2:49-58 const — The login cookie.
-sessionCookieHeader integration-2:59-68 function — `{ Cookie }` header for a token from `createTestSession`.
-setupTestDatabase integration-2:69-78 function — Shared pooled handle for fixtures/assertions (max 5 connections per fork).
-stubFetch integration-2:79-88 function — Stub `fetch` from a route table.
-stubHealthFetch integration-2:89-98 function — Stub `fetch` so `/api/health` answers with the given app info; everything else 404s.
-stubs integration-2:99-108 function — Typed access to the in-memory stubs behind a `createTestEnv()` env.
-stubSessionFetch integration-2:109-118 function — Layer a `/auth/session` answer over whatever `fetch` the test already installed.
-TaskReport integration-2:119-132 interface
-tenantRoleKeys integration-2:133-142 function — The organisation's roles of the matrix in force, highest rank first, the platform's visiting role left out.
-testDatabaseUrl integration-2:143-150 function
-TestEnv integration-2:151-165 type — Structurally `Cloudflare.Env` so it can be passed straight to `app.request`, `queue()` and `scheduled()`.
-testKitUi integration-2:166-173 function
-TestMcpConnection integration-2:174-186 interface
-TestSeed integration-2:187-202 interface — Plain, JSON-serialisable — vitest's `provide()` requires it.
-TestUploadFile integration-2:203-214 interface
-toolJson integration-2:215-224 function — The text of a tool result with the untrusted-data notice line removed, parsed as JSON.
-unauthorizedResponse integration-2:225-232 const
-uniqueId integration-2:233-242 function — Unique suffix for parallel-safe fixtures, and SLUG-SAFE.
-waitOnExecutionContext integration-2:243-252 function — Await everything passed to `waitUntil`, including promises enqueued while draining.
-withAppRoleMatrix integration-2:253-262 function — Run this plugin package's test file under the app's composed matrix instead of the kit's default.
-withKitDefaultRoles integration-2:263-272 function — Run this file's tests under the kit's default cells (kitDefaultRoleMatrix).
-withRoleMatrix integration-2:273-281 function — Run this file's tests under `matrix` (a value, or a function read when the file starts).
+runQueuedJobs integration-2:19-28 function — `runQueuedJobs(env, db, type)` — run the queued jobs of one `type` (`integrations.inbox`, a plugin's own) through the real consumer and say whether each acked or would be retried.
+SCHEDULED_TASKS integration-2:29-38 const — The merged cron table — the kit's tasks, then every installed plugin's and domain's — derived from the app's units on every read, as the dispatcher derives it on every tick.
+ScheduledTask integration-2:39-48 type — A cron task.
+scriptPlatformChat integration-2:49-58 function — Script the PLATFORM chat model — the `AI` binding's stub — so a request resolves a real chat client through the real seam (`resolveChat` → `platformChat` → the Workers AI adapter) and no module needs `vi.mock`.
+SESSION_COOKIE_NAME integration-2:59-68 const — The login cookie.
+sessionCookieHeader integration-2:69-78 function — `{ Cookie }` header for a token from `createTestSession`.
+setupTestDatabase integration-2:79-88 function — Shared pooled handle for fixtures/assertions (max 5 connections per fork).
+stubFetch integration-2:89-98 function — Stub `fetch` from a route table.
+stubHealthFetch integration-2:99-108 function — Stub `fetch` so `/api/health` answers with the given app info; everything else 404s.
+stubs integration-2:109-118 function — Typed access to the in-memory stubs behind a `createTestEnv()` env.
+stubSessionFetch integration-2:119-128 function — Layer a `/auth/session` answer over whatever `fetch` the test already installed.
+TaskReport integration-2:129-142 interface
+tenantRoleKeys integration-2:143-152 function — The organisation's roles of the matrix in force, highest rank first, the platform's visiting role left out.
+testDatabaseUrl integration-2:153-160 function
+TestEnv integration-2:161-175 type — Structurally `Cloudflare.Env` so it can be passed straight to `app.request`, `queue()` and `scheduled()`.
+testKitUi integration-2:176-183 function
+TestMcpConnection integration-2:184-196 interface
+TestSeed integration-2:197-212 interface — Plain, JSON-serialisable — vitest's `provide()` requires it.
+TestUploadFile integration-2:213-224 interface
+toolJson integration-2:225-234 function — The text of a tool result with the untrusted-data notice line removed, parsed as JSON.
+unauthorizedResponse integration-2:235-242 const
+uniqueId integration-2:243-252 function — Unique suffix for parallel-safe fixtures, and SLUG-SAFE.
+waitOnExecutionContext integration-2:253-262 function — Await everything passed to `waitUntil`, including promises enqueued while draining.
+withAppRoleMatrix integration-2:263-272 function — Run this plugin package's test file under the app's composed matrix instead of the kit's default.
+withKitDefaultRoles integration-2:273-282 function — Run this file's tests under the kit's default cells (kitDefaultRoleMatrix).
+withRoleMatrix integration-2:283-291 function — Run this file's tests under `matrix` (a value, or a function read when the file starts).
 connectAs integrations:13-22 function — Connect `integration` for `tenant`, as `user`, with `creds` (a name → value map, each sealed to its row as the vault does), skipping the consent a person would give.
 ConnectedAs integrations:23-33 interface
 ConnectOptions integrations:34-47 interface

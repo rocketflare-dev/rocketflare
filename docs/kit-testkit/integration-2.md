@@ -16,6 +16,16 @@ One cron tick through the real dispatcher; a report per task it ran.
 async function runCron( cron: string, env: TestEnv, ctx: WaitUntil, scope?: CronScope | CronTable ): Promise<TaskReport[]>
 ```
 
+## runQueuedJobs
+
+function. Declared in `packages/kit-testkit/src/internal/events.ts`.
+
+`runQueuedJobs(env, db, type)` — run the queued jobs of one `type` (`integrations.inbox`, a plugin's own) through the real consumer and say whether each acked or would be retried.
+
+```ts
+async function runQueuedJobs( env: TestEnv, db: Database, type: string ): Promise<{ payload: unknown; outcome: EventDelivery['outcome'] }[]>
+```
+
 ## SCHEDULED_TASKS
 
 const. Declared in `packages/kit-testkit/src/fixtures/entry-points.ts`.

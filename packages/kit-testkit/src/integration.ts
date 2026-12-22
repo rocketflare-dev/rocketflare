@@ -134,8 +134,10 @@ export { type RunAgentOptions, runAgent } from './internal/agent-runs'
 /**
  * Run the `event.deliver` jobs an emit queued through the real consumer — each subscriber's
  * own delivery — and report `{ subscriber, eventId, outcome }` for each. Other jobs stay queued.
+ * `runQueuedJobs(env, db, type)` runs the queued jobs of any one type the same way (a webhook's
+ * `integrations.inbox`, a plugin's own).
  */
-export { deliverEvents, type EventDelivery } from './internal/events'
+export { deliverEvents, type EventDelivery, runQueuedJobs } from './internal/events'
 /**
  * A person's direct upload through the real app: `directUpload(env, cookie, target, { bytes, name,
  * type }, fields?)` runs `POST /api/uploads` → the Worker's own PUT URL → confirm, and answers the
