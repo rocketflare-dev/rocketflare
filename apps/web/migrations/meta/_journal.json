@@ -456,6 +456,20 @@
       "when": 1797966694382,
       "tag": "0064_kit-integrations-mcp-declared",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1797967737815,
+      "tag": "0065_kit-integrations-mcp-approval",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1797967740255,
+      "tag": "0066_kit-integrations-mcp-approval-cleanup",
+      "breakpoints": true
     }
   ]
 }

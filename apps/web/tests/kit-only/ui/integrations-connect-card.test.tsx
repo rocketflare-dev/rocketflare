@@ -174,7 +174,7 @@ describe('the chat Connect card', () => {
     }
   })
 
-  it('R1: a remote MCP server’s tool makes the same card in kit:integrations’ namespace, and Connect connects the person to that server', async ({
+  it('R1: a remote MCP server’s tool makes the same card in kit:integrations’ namespace, and Connect connects the person to that server, under its logo', async ({
     skip,
   }) => {
     const s = session()
@@ -193,7 +193,7 @@ describe('the chat Connect card', () => {
             url: 'https://mcp.acme.example.com/mcp',
             auth: { kind: 'oauth2' },
             ownership: 'both',
-            trust: 'trusted',
+            logo: 'data:image/png;base64,iVBORw0KGgo=',
             toolsFetchedAt: '2026-12-01T00:00:00Z',
             toolCount: 2,
             exposedToolCount: 1,
@@ -220,6 +220,10 @@ describe('the chat Connect card', () => {
     )
     const card = await screen.findByTestId('connect-integration-card')
     expect(within(card).getByText('You have not connected Acme tracker yet.')).toBeInTheDocument()
+    // The service's logo as the app keeps it: nothing loads from the service.
+    expect(card.querySelector('img')?.getAttribute('src')).toBe(
+      'data:image/png;base64,iVBORw0KGgo='
+    )
     expect(card.textContent).not.toMatch(JARGON)
     fireEvent.click(within(card).getByRole('button', { name: 'Connect' }))
     await waitFor(() => expect(assign).toHaveBeenCalledWith('https://login.acme.example.com/go'))

@@ -15,8 +15,8 @@
  * - `GET|PUT /mcp/policy`              — which remote MCP servers the organisation allows.
  * - `GET|POST /mcp/servers`            — the servers the reader may use; add one (admin).
  * - `POST /mcp/servers/:id/connections` — connect to one (a key or none at once; OAuth answers its URL).
- * - `GET|PUT /mcp/servers/:id/tools`, `POST …/tools/refresh` — its tools and the admin's decisions.
- * - `PUT /mcp/servers/:id/trust`, `DELETE /mcp/servers/:id` — trust it, remove it.
+ * - `GET|PUT /mcp/servers/:id/tools`, `POST …/tools/refresh` — its tools, each allow, ask or off.
+ * - `DELETE /mcp/servers/:id`         — remove it.
  *
  * Thin: each handler validates, calls ONE service of `@rocketflare/kit-integrations` with the
  * caller's `auth`, and answers. The flag (again), the ability on the row, the tenant and every
@@ -31,7 +31,6 @@ import {
   updateIntegrationInstallationRequestSchema,
   updateIntegrationMcpPolicyRequestSchema,
   updateIntegrationMcpToolsRequestSchema,
-  updateIntegrationMcpTrustRequestSchema,
 } from '@rocketflare/kit-contracts/integrations'
 import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
 import { unitsOf } from '@rocketflare/kit-core/http/middleware/units'
@@ -58,7 +57,6 @@ import {
   removeMcpServerAs,
   updateMcpPolicyAs,
   updateMcpToolsAs,
-  updateMcpTrustAs,
 } from '@rocketflare/kit-integrations/mcp'
 import { startMcpConnectionAs } from '@rocketflare/kit-integrations/mcp-connect'
 import type { IntegrationUnit } from '@rocketflare/kit-integrations/registry'
@@ -135,12 +133,6 @@ integrationsRouter.put(
   '/mcp/servers/:id/tools',
   validate('json', updateIntegrationMcpToolsRequestSchema),
   async c => c.json(await updateMcpToolsAs(scopeOf(c), c.req.param('id'), c.req.valid('json')))
-)
-
-integrationsRouter.put(
-  '/mcp/servers/:id/trust',
-  validate('json', updateIntegrationMcpTrustRequestSchema),
-  async c => c.json(await updateMcpTrustAs(scopeOf(c), c.req.param('id'), c.req.valid('json')))
 )
 
 integrationsRouter.delete('/mcp/servers/:id', async c => {

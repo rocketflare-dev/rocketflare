@@ -17,6 +17,7 @@
  *   schema (checked and capped, `mcp-tool-shape.ts`), `readsContent`, egress accepted naming the
  *   integration (a declared integration's trust), and the approval the declaration set: `ask`, or
  *   `never` chosen per tool; absent, only a tool the server marks read-only runs without asking.
+ *   The organisation's "every tool asks first" (`trusted_only`) makes every one ask, `never` too.
  *   `client/tools.ts` wraps them as it wraps every declared tool: who acts, the one `tool.called`
  *   row, the Connect card.
  */
@@ -24,6 +25,7 @@
 import type { Tool, ToolSurface } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import type { AgentToolContext } from '@rocketflare/kit-ai/tool-loop/internal/context'
 import {
+  type IntegrationMcpServerPolicy,
   type IntegrationMcpTool,
   integrationMcpToolSchema,
 } from '@rocketflare/kit-contracts/integrations'
@@ -202,7 +204,10 @@ const answer = (error: string, hint: string) => JSON.stringify({ error, hint })
  * delegates to the connection resolved for the running call. `listing` is the server's list, or
  * null when it is not known yet (nobody connected): every declared tool is then offered with an
  * open schema, so a call can answer `not_connected` and chat shows Connect. A declared tool the
- * server no longer lists is left out (its health says so). `policyOn` is asked again at each call.
+ * server no longer lists is left out (its health says so). `policy` is the organisation's setting
+ * the tools are built under; `policyNow` is asked again at each call, and a call runs only while it
+ * still allows what the tool was built as (off refuses; every tool asks first refuses a tool built
+ * to run without asking).
  */
 export function declaredMcpModelTools(
   ctx: Pick<AgentToolContext, 'cfg'>,
@@ -210,7 +215,8 @@ export function declaredMcpModelTools(
   definition: McpDefinition,
   client: IntegrationClient,
   listing: readonly IntegrationMcpTool[] | null,
-  policyOn: () => Promise<boolean>
+  policy: IntegrationMcpServerPolicy,
+  policyNow: () => Promise<IntegrationMcpServerPolicy>
 ): Tool[] {
   const title = definition.title
   const byName = new Map((listing ?? []).map(t => [t.name, t] as const))
@@ -228,7 +234,7 @@ export function declaredMcpModelTools(
       continue
     }
     const name = shape?.ok ? shape.agentName : mcpAgentToolName(definition.id, declared.name)
-    const asks = declaredToolAsks(declared, listed)
+    const asks = policy === 'trusted_only' || declaredToolAsks(declared, listed)
     const own = listed?.description?.trim().slice(0, MCP_TOOL_DESCRIPTION_MAX_CHARS)
     out.push({
       name,
@@ -244,10 +250,17 @@ export function declaredMcpModelTools(
       surfaces: declared.surfaces ?? DEFAULT_SURFACES,
       mcp: { annotations: { openWorldHint: true } },
       async handler(input) {
-        if (!(await policyOn())) {
+        const now = await policyNow()
+        if (now === 'off') {
           return answer(
             'mcp_tool_unavailable',
             `The organisation does not allow MCP servers now, so ${title} cannot be used.`
+          )
+        }
+        if (now === 'trusted_only' && !asks) {
+          return answer(
+            'mcp_tool_unavailable',
+            `The organisation now asks a person before every use of ${title}. Ask again to use it as it is now.`
           )
         }
         try {

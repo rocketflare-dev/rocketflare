@@ -19,7 +19,8 @@
  * the public callback beneath it (`/api/integrations/callback`) after the example plugin's hooks,
  * then the app's client metadata document beside the callback and the remote MCP servers' routes,
  * and chat's approval routes (`/api/chat/conversations/:id/approvals/:approvalId`, and its `/continue`)
- * after its turn.
+ * after its turn. A remote server's trust route (`PUT …/mcp/servers/:id/trust`) then left it: each
+ * tool's choice replaced the trust.
  */
 
 import { readFileSync } from 'node:fs'

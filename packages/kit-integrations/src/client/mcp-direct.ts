@@ -5,8 +5,7 @@
  *
  * What still gates every call, read again each time:
  * - the `integrations` flag, and the organisation's MCP policy (`off` refuses all three kinds of
- *   MCP use; an admin-added server only where the policy admits its trust; a declared one is
- *   trusted);
+ *   MCP use; "every tool asks first" asks nothing of code: it governs what the MODEL may run);
  * - the installation (declared) or the organisation's MCP switch (added) being on;
  * - a connection whoever acts may use (`acting.ts`'s rules: the requester's own, else the
  *   organisation's where allowed; with nobody, the organisation's only; `actAs` only under that
@@ -27,7 +26,7 @@ import { MCP_INTEGRATION_ID } from '@rocketflare/kit-contracts/integrations'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { and, eq } from 'drizzle-orm'
 import type { ConnectionRow } from '../connections'
-import { mcpSessionFor, policyAdmits, resolveMcpConnection, withFreshMcpTools } from '../mcp'
+import { mcpSessionFor, policyOn, resolveMcpConnection, withFreshMcpTools } from '../mcp'
 import { registeredIntegration } from '../registry'
 import { integrationInstallations, integrationMcpServers } from '../schema'
 import type { Resolution } from './acting'
@@ -126,7 +125,7 @@ async function open(
       and(eq(integrationMcpServers.tenantId, tenantId), eq(integrationMcpServers.slug, target))
     )
   if (!server) throw new NotConnectedError('That MCP server is not available.')
-  if (!policyAdmits(policy, server.trust)) {
+  if (!policyOn(policy)) {
     throw notAllowed(`The organisation's policy does not allow ${server.title} now.`)
   }
   const [installation] = await env.db

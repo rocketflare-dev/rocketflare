@@ -22,8 +22,8 @@
  *   the owner's own account to a server with no sign-in (no request leaves the app), and is the
  *   404 of an absent server to a member who may not use it; dark, both are 404.
  * - N8 PROMISED: the management of a remote MCP server: `getIntegrationMcpPolicyRoute` and
- *   `listIntegrationMcpToolsRoute` answer the owner what parses; `updateIntegrationMcpTrustRoute`
- *   changes the trust; `updateIntegrationMcpToolsRoute` refuses a tool the server never listed
+ *   `listIntegrationMcpToolsRoute` answer the owner what parses; `updateIntegrationMcpPolicyRoute`
+ *   takes "every tool asks first"; `updateIntegrationMcpToolsRoute` refuses a tool the server never listed
  *   (400); `refreshIntegrationMcpToolsRoute` with no connection is its 409; a member gets the 403
  *   of each change and of the tool list; an unknown server is the 404 of each; removal answers 204
  *   and the server is gone; dark, each is 404.
@@ -47,7 +47,6 @@ import {
   updateIntegrationInstallationRoute,
   updateIntegrationMcpPolicyRoute,
   updateIntegrationMcpToolsRoute,
-  updateIntegrationMcpTrustRoute,
 } from '@rocketflare/kit-contracts/routes/integrations'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { apiKeyAuth, defineIntegration } from '@rocketflare/kit-integrations/define'
@@ -303,7 +302,6 @@ export const describeIntegrationsRoutes = conformance(
             url: 'https://mcp.conformance-ledger.example.com/mcp',
             auth: { kind: 'none' },
             ownership: 'both',
-            trust: 'untrusted',
           },
         })
       )) as { id: string }
@@ -313,7 +311,7 @@ export const describeIntegrationsRoutes = conformance(
         await callAs(host, listIntegrationMcpServersRoute, owner)
       )) as { items: { id: string }[] }
       expect(all.items.map(s => s.id)).toContain(added.id)
-      // No tool is exposed yet, so a member may use none of them.
+      // No tool is listed yet, so a member may use none of them.
       const mine = (await expectAnswer(
         host,
         listIntegrationMcpServersRoute,
@@ -352,7 +350,7 @@ export const describeIntegrationsRoutes = conformance(
       )
     })
 
-    it('N8 integrations.mcp management: policy and tools parse; trust changes; a member gets 403; unknown is 404; removal is 204; dark is 404', async () => {
+    it('N8 integrations.mcp management: policy and tools parse; every tool asks first; a member gets 403; unknown is 404; removal is 204; dark is 404', async () => {
       const { owner, member } = await org()
       await expectAnswer(
         host,
@@ -375,7 +373,6 @@ export const describeIntegrationsRoutes = conformance(
             url: 'https://mcp.conformance-ledger.example.com/managed',
             auth: { kind: 'oauth2' },
             ownership: 'org',
-            trust: 'untrusted',
           },
         })
       )) as { id: string }
@@ -386,19 +383,18 @@ export const describeIntegrationsRoutes = conformance(
         await callAs(host, listIntegrationMcpToolsRoute, owner, params(id))
       )) as { tools: unknown[] }
       expect(tools.tools).toEqual([])
-      const trusted = (await expectAnswer(
+      const asksFirst = (await expectAnswer(
         host,
-        updateIntegrationMcpTrustRoute,
-        await callAs(host, updateIntegrationMcpTrustRoute, owner, {
-          ...params(id),
-          body: { trust: 'trusted' },
+        updateIntegrationMcpPolicyRoute,
+        await callAs(host, updateIntegrationMcpPolicyRoute, owner, {
+          body: { mcpServers: 'trusted_only' },
         })
-      )) as { trust: string }
-      expect(trusted.trust).toBe('trusted')
+      )) as { mcpServers: string }
+      expect(asksFirst.mcpServers).toBe('trusted_only')
       // A tool the server never listed cannot be decided on.
       const unlisted = await callAs(host, updateIntegrationMcpToolsRoute, owner, {
         ...params(id),
-        body: { tools: [{ name: 'never_listed', exposed: true, sideEffects: null }] },
+        body: { tools: [{ name: 'never_listed', approval: 'allow' }] },
       })
       expect(unlisted.status).toBe(400)
       // Nothing is connected, so there is no one to ask for its tools.
@@ -409,11 +405,7 @@ export const describeIntegrationsRoutes = conformance(
       const changes = [
         [listIntegrationMcpToolsRoute, {}],
         [refreshIntegrationMcpToolsRoute, {}],
-        [updateIntegrationMcpTrustRoute, { body: { trust: 'trusted' } }],
-        [
-          updateIntegrationMcpToolsRoute,
-          { body: { tools: [{ name: 'x', exposed: true, sideEffects: null }] } },
-        ],
+        [updateIntegrationMcpToolsRoute, { body: { tools: [{ name: 'x', approval: 'allow' }] } }],
         [removeIntegrationMcpServerRoute, {}],
       ] as const
       for (const [route, extra] of changes) {

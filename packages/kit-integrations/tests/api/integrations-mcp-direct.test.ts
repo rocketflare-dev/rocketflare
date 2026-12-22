@@ -108,12 +108,8 @@ async function declare(w: World, fake: Fake) {
   })
 }
 
-/** An admin-added server, `acme`, with nothing offered to the model. */
-async function addServer(
-  w: World,
-  fake: Fake,
-  setup: { trust?: 'trusted' | 'untrusted'; ownership?: 'org' | 'both' } = {}
-) {
+/** An admin-added server, `acme`, its tools listed. */
+async function addServer(w: World, fake: Fake, setup: { ownership?: 'org' | 'both' } = {}) {
   await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'any' })
   const added = await addMcpServerAs(as(w, 'admin'), {
     slug: 'acme',
@@ -121,7 +117,6 @@ async function addServer(
     url: MCP_URL,
     auth: { kind: 'none' },
     ownership: setup.ownership ?? 'org',
-    trust: setup.trust ?? 'trusted',
   })
   await refreshMcpToolsAs(as(w, 'admin', fake), added.id)
   return added.id
@@ -369,19 +364,44 @@ describe('R7 the organisation’s policy and the switch gate code as they gate t
     expect(await integrationTools(chatCtx(w, 'member'), { fetch: fake.fetch })).toEqual([])
   })
 
-  it('R7 trusted_only refuses an untrusted added server, and admits a declared integration', async () => {
+  it('R7 every tool asks first asks nothing of code: a direct call to an added server and to a declared one runs', async () => {
     const w = await world(db)
     const fake = fakeMcpServer({ tools: TOOLS })
-    await addServer(w, fake, { trust: 'untrusted' })
+    await addServer(w, fake)
     await declare(w, fake)
     await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'trusted_only' })
-    await expect(
-      job(fake).mcp('acme', { tenantId: w.tenant.id }).callTool('search', { q: 'x' })
-    ).rejects.toMatchObject({ code: 'mcp_not_allowed' })
-    const ok = await job(fake)
-      .mcp('tracker', { tenantId: w.tenant.id })
-      .callTool('search', { q: 'x' })
-    expect(ok.isError).toBe(false)
+    for (const target of ['acme', 'tracker']) {
+      const ok = await job(fake)
+        .mcp(target, { tenantId: w.tenant.id })
+        .callTool('search', { q: 'x' })
+      expect(ok.isError).toBe(false)
+    }
+  })
+
+  it('R7 every tool asks first makes each of a declared integration’s model tools ask, never included, and is read again before a call', async () => {
+    const w = await world(db)
+    const fake = fakeMcpServer({ tools: TOOLS })
+    await declare(w, fake)
+    const before = (await integrationTools(chatCtx(w, 'member'), { fetch: fake.fetch })).find(
+      t => t.name === 'tracker_search'
+    ) as Tool
+    expect(before.requiresApproval).toBe(false)
+    await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'trusted_only' })
+    const mine = (await integrationTools(chatCtx(w, 'member'), { fetch: fake.fetch })).filter(t =>
+      t.name.startsWith('tracker_')
+    )
+    expect(mine).toHaveLength(3)
+    expect(mine.every(t => t.requiresApproval === true)).toBe(true)
+    // Built to run without asking before the change: it does not run now.
+    fake.calls.length = 0
+    const text = await (before.handler as NonNullable<Tool['handler']>)(
+      { q: 'x' },
+      {
+        toolCallId: 'c-1',
+      }
+    )
+    expect(JSON.parse(text)).toMatchObject({ error: 'mcp_tool_unavailable' })
+    expect(fake.rpcs()).not.toContain('tools/call')
   })
 
   it('R7 a turned-off installation refuses a direct call, and nothing reaches the server', async () => {

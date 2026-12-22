@@ -356,8 +356,6 @@
     "POST /api/integrations/mcp/servers/:id/tools/refresh",
     "PUT /api/integrations/mcp/servers/:id/tools",
     "PUT /api/integrations/mcp/servers/:id/tools",
-    "PUT /api/integrations/mcp/servers/:id/trust",
-    "PUT /api/integrations/mcp/servers/:id/trust",
     "DELETE /api/integrations/mcp/servers/:id",
     "PUT /api/integrations/:integrationId/installation",
     "PUT /api/integrations/:integrationId/installation",

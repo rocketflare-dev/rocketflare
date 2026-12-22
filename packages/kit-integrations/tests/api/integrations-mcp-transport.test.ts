@@ -40,6 +40,7 @@ describe.each(['json', 'sse'] as const)('a modern server that answers %s', mode 
       era: 'modern',
       protocolVersion: '2026-07-28',
       serverName: 'Acme MCP',
+      icons: [],
     })
     const list = await session.listTools()
     expect(list.tools.map(t => [t.name, t.readOnlyHint])).toEqual([

@@ -1,14 +1,13 @@
 /**
  * "Add an AI tool connection": the address, a short name and how it signs in, in plain words, and
  * each mistake said beside its field before anything is sent. The short name becomes what agents
- * call the connection's tools. A surface somebody acts on is a page: this opens in place of the
+ * call the connection's tools. Its tools start on (those that only read run without asking, the
+ * rest ask a person first), and the admin changes each on its page afterwards. A surface somebody acts on is a page: this opens in place of the
  * list, with focus on its heading, and goes back to it when done.
  */
 import type {
   AddIntegrationMcpServerRequest,
   IntegrationMcpAuth,
-  IntegrationMcpServerPolicy,
-  IntegrationMcpTrust,
   IntegrationOwnership,
 } from '@rocketflare/kit-contracts/integrations'
 import { useEffect, useId, useRef, useState } from 'react'
@@ -18,7 +17,6 @@ import {
   MCP_ADD_LABEL,
   MCP_AUTH_CHOICES,
   MCP_OWNERSHIP_CHOICES,
-  MCP_TRUST_CHOICES,
   nameHelp,
   nameProblemWords,
   nameToHandle,
@@ -41,11 +39,9 @@ function refusalWords(error: unknown): { field: 'name' | 'form'; text: string } 
 }
 
 export function AddMcpServerForm({
-  policy,
   onAdded,
   onCancel,
 }: {
-  policy: IntegrationMcpServerPolicy
   /** The added connection's short name (what its page is named by), once the list has it. */
   onAdded: (slug: string) => void
   onCancel: () => void
@@ -57,9 +53,6 @@ export function AddMcpServerForm({
   const [name, setName] = useState('')
   const [signIn, setSignIn] = useState<IntegrationMcpAuth['kind']>('oauth2')
   const [ownership, setOwnership] = useState<IntegrationOwnership>('org')
-  const [trust, setTrust] = useState<IntegrationMcpTrust>(
-    policy === 'trusted_only' ? 'trusted' : 'untrusted'
-  )
   const [touched, setTouched] = useState(false)
   const [refusal, setRefusal] = useState<ReturnType<typeof refusalWords> | null>(null)
 
@@ -79,7 +72,6 @@ export function AddMcpServerForm({
       url: address.trim(),
       auth: signIn === 'api_key' ? { kind: 'api_key', place: 'bearer' } : { kind: signIn },
       ownership,
-      trust,
     }
     try {
       const server = await add.mutateAsync(body)
@@ -104,7 +96,8 @@ export function AddMcpServerForm({
           {MCP_ADD_LABEL}
         </h2>
         <p className="text-sm text-secondary">
-          Give agents the tools of another service. You choose which ones they may use afterwards.
+          Give agents the tools of another service. Its tools start on: those that only read run
+          without asking, the rest ask a person first. You can change each one afterwards.
         </p>
       </div>
 
@@ -188,33 +181,6 @@ export function AddMcpServerForm({
           ))}
         </select>
       </div>
-
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">When agents use it</legend>
-        {MCP_TRUST_CHOICES.map(choice => {
-          const refused = policy === 'trusted_only' && choice.value === 'untrusted'
-          return (
-            <label key={choice.value} className="flex items-start gap-2 text-sm">
-              <input
-                type="radio"
-                name={`${id}-trust`}
-                className="radio radio-sm mt-0.5"
-                checked={trust === choice.value}
-                disabled={refused}
-                onChange={() => setTrust(choice.value)}
-              />
-              <span>
-                <span className="block font-medium">{choice.label}</span>
-                <span className="block text-muted">
-                  {refused
-                    ? 'Your setting adds only connections that run without asking.'
-                    : choice.help}
-                </span>
-              </span>
-            </label>
-          )
-        })}
-      </fieldset>
 
       {refusal?.field === 'form' && (
         <p role="alert" className="text-sm text-error">

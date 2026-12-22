@@ -15,6 +15,9 @@ import {
   integrationMcpServerUrlSchema,
   integrationPolicySchema,
   isPublicHostname,
+  mcpDefaultApproval,
+  mcpEffectiveApproval,
+  mcpLogoSchema,
   mcpToolSideEffects,
   publicHttpsUrlProblem,
   updateIntegrationInstallationRequestSchema,
@@ -50,7 +53,7 @@ const SERVER = {
   url: 'https://mcp.acme.com/mcp',
   auth: { kind: 'api_key', place: 'bearer' },
   ownership: 'org',
-  trust: 'untrusted',
+  logo: null,
   toolsFetchedAt: null,
   toolCount: 0,
   exposedToolCount: 0,
@@ -110,18 +113,17 @@ describe('an address an admin enters', () => {
 })
 
 describe('adding a remote MCP server', () => {
-  it('R2 a new server is untrusted and the organisation’s unless the admin says otherwise', () => {
+  it('R2 a new server is the organisation’s unless the admin says otherwise, and takes no trust', () => {
     const added = addIntegrationMcpServerRequestSchema.parse({
       slug: 'acme',
       title: 'Acme tracker',
       url: 'https://mcp.acme.com/mcp',
       auth: { kind: 'none' },
     })
-    expect(added.trust).toBe('untrusted')
     expect(added.ownership).toBe('org')
-    expect(addIntegrationMcpServerRequestSchema.parse({ ...added, trust: 'trusted' }).trust).toBe(
-      'trusted'
-    )
+    expect(
+      addIntegrationMcpServerRequestSchema.safeParse({ ...added, trust: 'trusted' }).success
+    ).toBe(false)
   })
 
   it('a slug is one name part, so a tool name splits at its first underscore, and `mcp` is reserved', () => {
@@ -186,7 +188,7 @@ describe('adding a remote MCP server', () => {
   })
 })
 
-describe('tools, trust and the policy', () => {
+describe('tools, their choices and the policy', () => {
   it('a tool with no readOnlyHint is a write, and the admin’s override wins over the server’s hint', () => {
     expect(mcpToolSideEffects({ readOnlyHint: null }, null)).toBe('write')
     expect(mcpToolSideEffects({ readOnlyHint: false }, null)).toBe('write')
@@ -195,13 +197,50 @@ describe('tools, trust and the policy', () => {
     expect(mcpToolSideEffects({ readOnlyHint: null }, 'read')).toBe('read')
   })
 
-  it('an exposure change names each tool once', () => {
-    const tool = { name: 'search', exposed: true, sideEffects: null }
-    expect(updateIntegrationMcpToolsRequestSchema.safeParse({ tools: [tool] }).success).toBe(true)
-    expect(updateIntegrationMcpToolsRequestSchema.safeParse({ tools: [tool, tool] }).success).toBe(
-      false
-    )
-    expect(updateIntegrationMcpToolsRequestSchema.safeParse({ tools: [] }).success).toBe(false)
+  it('a tool change names each tool once, and says what changes', () => {
+    const tool = { name: 'search', approval: 'allow' }
+    const parse = (tools: unknown[]) =>
+      updateIntegrationMcpToolsRequestSchema.safeParse({ tools }).success
+    expect(parse([tool])).toBe(true)
+    expect(parse([{ name: 'search', sideEffects: null }])).toBe(true)
+    expect(parse([tool, tool])).toBe(false)
+    expect(parse([])).toBe(false)
+    expect(parse([{ name: 'search' }])).toBe(false)
+    expect(parse([{ name: 'search', approval: 'sometimes' }])).toBe(false)
+    expect(parse([{ name: 'search', exposed: true, sideEffects: null }])).toBe(false)
+  })
+
+  it('a tool starts allowed when it only reads, else asks; the organisation’s setting is laid over it', () => {
+    expect(mcpDefaultApproval({ readOnlyHint: true }, null)).toBe('allow')
+    expect(mcpDefaultApproval({ readOnlyHint: false }, null)).toBe('ask')
+    expect(mcpDefaultApproval({ readOnlyHint: null }, null)).toBe('ask')
+    expect(mcpDefaultApproval({ readOnlyHint: true }, 'write')).toBe('ask')
+    const table = (['allow', 'ask', 'off'] as const).map(a => [
+      a,
+      mcpEffectiveApproval('off', a),
+      mcpEffectiveApproval('trusted_only', a),
+      mcpEffectiveApproval('any', a),
+    ])
+    expect(table).toEqual([
+      ['allow', 'off', 'ask', 'allow'],
+      ['ask', 'off', 'ask', 'ask'],
+      ['off', 'off', 'off', 'off'],
+    ])
+  })
+
+  it('a logo is a small raster data URL, never SVG or a link', () => {
+    expect(mcpLogoSchema.safeParse('data:image/png;base64,iVBORw0KGgo=').success).toBe(true)
+    for (const value of [
+      'data:image/svg+xml;base64,PHN2Zy8+',
+      'https://cdn.acme.com/logo.png',
+      'data:text/html;base64,PGh0bWw+',
+      `data:image/png;base64,${'A'.repeat(100_000)}`,
+    ]) {
+      expect(mcpLogoSchema.safeParse(value).success, value.slice(0, 40)).toBe(false)
+    }
+    expect(
+      integrationMcpServerSchema.safeParse({ ...SERVER, logo: 'https://x.com/a.png' }).success
+    ).toBe(false)
   })
 
   it('R7 the MCP server policy is the organisation’s own setting, not an installation’s', () => {
@@ -216,20 +255,19 @@ describe('tools, trust and the policy', () => {
     expect(routes.updateIntegrationMcpPolicyRoute.errors?.map(e => e.status)).toContain(403)
   })
 
-  it('the exposure audit row carries the trust and each changed tool, before and after', () => {
+  it('the exposure audit row says whether the server came or went, and each changed tool, before and after', () => {
     const data = {
       serverId: SERVER.id,
       slug: 'acme',
-      trust: { before: 'untrusted', after: 'trusted' },
+      server: null,
       tools: [
-        { name: 'search', before: null, after: { exposed: true, sideEffects: null } },
-        { name: 'delete', before: { exposed: true, sideEffects: 'write' }, after: null },
+        { name: 'search', before: null, after: { approval: 'allow', sideEffects: null } },
+        { name: 'delete', before: { approval: 'ask', sideEffects: 'write' }, after: null },
       ],
     }
     expect(integrationMcpExposureChangedSchema.parse(data)).toEqual(data)
     expect(
-      integrationMcpExposureChangedSchema.safeParse({ ...data, trust: { before: 'untrusted' } })
-        .success
+      integrationMcpExposureChangedSchema.safeParse({ ...data, server: 'trusted' }).success
     ).toBe(false)
   })
 })
@@ -248,7 +286,6 @@ describe('the routes', () => {
       'POST /api/integrations/mcp/servers/:id/tools/refresh',
       'PUT /api/integrations/mcp/policy',
       'PUT /api/integrations/mcp/servers/:id/tools',
-      'PUT /api/integrations/mcp/servers/:id/trust',
     ])
     expect(new Set(Object.values(routes).map(r => r.id)).size).toBe(Object.values(routes).length)
     for (const route of mcpRoutes) {

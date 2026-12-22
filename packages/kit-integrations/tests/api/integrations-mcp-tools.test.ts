@@ -2,17 +2,17 @@
  * Remote MCP tools reach the agent, safely (`client/mcp-tools.ts`, `client/mcp-tool-shape.ts`),
  * against the in-process fake server (`integrations-mcp-fake.ts`):
  *
- * - R1: an exposed tool becomes a `Tool` with the kit's rules attached: namespaced, described as
- *   the server's, its schema checked and capped, `readsContent`, its result marked as data and
+ * - R1: a tool that is not off becomes a `Tool` with the kit's rules attached: namespaced, described
+ *   as the server's, its schema checked and capped, `readsContent`, its result marked as data and
  *   capped; a clash or an unusable schema refused and said so in the admin's list;
- * - trust: a trusted server's egress is accepted naming it, a read runs freely, a write or an
- *   unknown asks; an untrusted server's every tool asks, in agent runs only;
- * - R7: the organisation's policy (`off`, `trusted_only`, `any`), read again before every call, and
- *   only this organisation's servers;
+ * - each tool's choice: `allow` runs without asking, its egress accepted naming the server; `ask`
+ *   asks a person each call; `off` is not offered (the full matrix: `integrations-mcp-approval.test.ts`);
+ * - R7: the organisation's policy (`off`, `trusted_only` = every tool asks first, `any`), read again
+ *   before every call, and only this organisation's servers;
  * - never through the app's own `/mcp` (the `remoteMcp` marker), and the trifecta still holds;
  * - R3: who acts (the requester's own connection, the organisation's, none) and the record of it,
  *   on the audit row and the span; R4: one `tool.called` row, written before the call;
- * - R5: an app's role, changed with `withCells`, decides who adds servers and sets trust;
+ * - R5: an app's role, changed with `withCells`, decides who adds servers and sets tools' choices;
  * - revocation at the server's advertised endpoint on disconnect and remove, best effort.
  */
 import {
@@ -35,7 +35,10 @@ import {
 } from '@rocketflare/kit-ai/tool-loop/internal/governance'
 import { mcpUnavailableReason, offeredOn } from '@rocketflare/kit-ai/tool-loop/internal/surfaces'
 import { unitChatCardProblem } from '@rocketflare/kit-contracts/ai/chat'
-import type { AddIntegrationMcpServerRequest } from '@rocketflare/kit-contracts/integrations'
+import {
+  type AddIntegrationMcpServerRequest,
+  mcpDefaultApproval,
+} from '@rocketflare/kit-contracts/integrations'
 import { buildRoleContracts } from '@rocketflare/kit-contracts/registry/roles'
 import { withActiveSpan } from '@rocketflare/kit-core/observability/internal/context'
 import { noopTracer } from '@rocketflare/kit-core/observability/internal/tracer'
@@ -65,7 +68,6 @@ import {
   removeMcpServerAs,
   updateMcpPolicyAs,
   updateMcpToolsAs,
-  updateMcpTrustAs,
 } from '../../src/mcp'
 import { startMcpConnectionAs } from '../../src/mcp-connect'
 import { authFor, scopeFor } from './integrations-fixture'
@@ -117,14 +119,15 @@ function as(w: World, who: Who, server?: Fake, extra: Partial<IntegrationsScope>
 interface ServerSetup {
   slug?: string
   title?: string
-  trust?: 'trusted' | 'untrusted'
+  /** Every offered tool's choice; by default each keeps the one it starts with. */
+  approval?: 'allow' | 'ask'
   ownership?: 'org' | 'user' | 'both'
   tools?: FakeTool[]
-  /** The tools exposed, with the admin's override; every listed tool, no override, by default. */
+  /** The tools not off, with the admin's override; every listed tool, no override, by default. */
   expose?: { name: string; sideEffects?: 'read' | 'write' | null }[]
 }
 
-/** A server with no sign-in, its tools fetched and exposed, under the policy `any`. */
+/** A server with no sign-in, its tools fetched and chosen, under the policy `any`. */
 async function addServer(w: World, setup: ServerSetup = {}) {
   await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'any' })
   const fake = fakeMcpServer({ tools: setup.tools ?? TOOLS })
@@ -134,17 +137,26 @@ async function addServer(w: World, setup: ServerSetup = {}) {
     url: MCP_URL,
     auth: { kind: 'none' },
     ownership: setup.ownership ?? 'org',
-    trust: setup.trust ?? 'trusted',
   }
   const added = await addMcpServerAs(as(w, 'admin'), request)
   if (request.ownership === 'user') {
     await startMcpConnectionAs(as(w, 'admin', fake), added.id, { owner: 'user' })
   }
   await refreshMcpToolsAs(as(w, 'admin', fake), added.id)
-  const expose =
-    setup.expose ?? (setup.tools ?? TOOLS).map(t => ({ name: t.name, sideEffects: null }))
+  const listed = setup.tools ?? TOOLS
+  const expose = setup.expose ?? listed.map(t => ({ name: t.name, sideEffects: null }))
+  const chosen = new Map(expose.map(t => [t.name, t.sideEffects ?? null]))
   await updateMcpToolsAs(as(w, 'admin'), added.id, {
-    tools: expose.map(t => ({ name: t.name, exposed: true, sideEffects: t.sideEffects ?? null })),
+    tools: listed.map(t => {
+      if (!chosen.has(t.name)) return { name: t.name, approval: 'off' as const }
+      const sideEffects = chosen.get(t.name) ?? null
+      const hint = { readOnlyHint: (t.annotations?.readOnlyHint as boolean | undefined) ?? null }
+      return {
+        name: t.name,
+        sideEffects,
+        approval: setup.approval ?? mcpDefaultApproval(hint, sideEffects),
+      }
+    }),
   })
   return { id: added.id, fake }
 }
@@ -207,8 +219,8 @@ const quiet = {
   },
 }
 
-describe('R1 a remote server’s exposed tools become Tools with the kit’s rules', () => {
-  it('R1 a trusted server’s tools are namespaced, described as the server’s, readsContent and egress accepted naming the server', async () => {
+describe('R1 a remote server’s tools that are not off become Tools with the kit’s rules', () => {
+  it('R1 its tools are namespaced, described as the server’s, readsContent, and an allowed one’s egress accepted naming the server', async () => {
     const w = await world(db)
     const { id } = await addServer(w)
     const { names, byName } = await build(w, 'member')
@@ -218,7 +230,7 @@ describe('R1 a remote server’s exposed tools become Tools with the kit’s rul
       egress: true,
       readsContent: true,
       sideEffects: false,
-      egressAccepted: 'the organisation added Acme',
+      egressAccepted: "the organisation allows Acme's search",
       surfaces: ['chat', 'agents'],
       remoteMcp: { serverId: id, slug: 'acme' },
     })
@@ -240,7 +252,7 @@ describe('R1 a remote server’s exposed tools become Tools with the kit’s rul
     )
   })
 
-  it('R1 a trusted read runs without approval; a write or an unknown needs approval, in chat as in a run', async () => {
+  it('R1 by default a read runs without approval; a write or an unknown needs approval, in chat as in a run', async () => {
     const w = await world(db)
     const { id } = await addServer(w)
     const { tools, byName } = await build(w, 'member')
@@ -249,17 +261,17 @@ describe('R1 a remote server’s exposed tools become Tools with the kit’s rul
     expect(surfaceToolSet(tools, 'chat')).toHaveLength(3)
     expect(surfaceToolSet(tools, 'agents')).toHaveLength(3)
     expect(surfaceToolSet(tools, 'mcp')).toEqual([])
-    // The admin's override decides over the server's hint.
+    // The admin's choice decides, whatever the server's hint.
     await updateMcpToolsAs(as(w, 'admin'), id, {
-      tools: [{ name: 'mystery', exposed: true, sideEffects: 'read' }],
+      tools: [{ name: 'mystery', approval: 'allow', sideEffects: 'read' }],
     })
     const after = await build(w, 'member')
     expect(after.byName('acme_mystery').requiresApproval).toBeUndefined()
   })
 
-  it('R1 an untrusted server’s tool is offered in chat and in runs, and every call asks a person', async () => {
+  it('R1 a tool set to ask is offered in chat and in runs, and every call asks a person', async () => {
     const w = await world(db)
-    await addServer(w, { trust: 'untrusted' })
+    await addServer(w, { approval: 'ask' })
     const { tools } = await build(w, 'member')
     expect(tools).toHaveLength(3)
     for (const tool of tools) {
@@ -273,7 +285,7 @@ describe('R1 a remote server’s exposed tools become Tools with the kit’s rul
     expect(surfaceToolSet(tools, 'agents')).toHaveLength(3)
   })
 
-  it('R1 only the tools an admin exposed are offered', async () => {
+  it('R1 a tool an admin turned off is not offered', async () => {
     const w = await world(db)
     await addServer(w, { expose: [{ name: 'search' }] })
     expect((await build(w, 'member')).names).toEqual(['acme_search'])
@@ -359,37 +371,38 @@ describe('R1 a remote server’s exposed tools become Tools with the kit’s rul
 })
 
 describe('R7 the organisation’s policy decides, per request', () => {
-  it('R7 off hides every server, trusted_only hides untrusted ones, any offers both', async () => {
+  it('R7 off hides every server, every-tool-asks-first offers both and asks, any offers each as chosen', async () => {
     const w = await world(db)
-    await addServer(w, { slug: 'acme', trust: 'trusted', expose: [{ name: 'search' }] })
-    await addServer(w, { slug: 'beta', trust: 'untrusted', expose: [{ name: 'search' }] })
-    expect((await build(w, 'member')).names).toEqual(['acme_search', 'beta_search'])
+    await addServer(w, { slug: 'acme', expose: [{ name: 'search' }] })
+    await addServer(w, { slug: 'beta', approval: 'ask', expose: [{ name: 'search' }] })
+    const on = await build(w, 'member')
+    expect(on.names).toEqual(['acme_search', 'beta_search'])
+    expect(on.byName('acme_search').requiresApproval).toBeUndefined()
     await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'trusted_only' })
-    expect((await build(w, 'member')).names).toEqual(['acme_search'])
+    const asking = await build(w, 'member')
+    expect(asking.names).toEqual(['acme_search', 'beta_search'])
+    expect(asking.tools.every(t => t.requiresApproval === true)).toBe(true)
     await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'off' })
     expect((await build(w, 'member')).names).toEqual([])
   })
 
-  it('R7 the policy, the trust and the exposure are read again before each call: a tool built before a change never reaches the server', async () => {
+  it('R7 the policy and the tool’s choice are read again before each call: a tool built before a change never reaches the server', async () => {
     const w = await world(db)
     const { id, fake } = await addServer(w)
     const changes: (() => Promise<unknown>)[] = [
       () => updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'off' }),
-      () => updateMcpTrustAs(as(w, 'admin'), id, { trust: 'untrusted' }),
+      () => updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'trusted_only' }),
+      () => updateMcpToolsAs(as(w, 'admin'), id, { tools: [{ name: 'search', approval: 'off' }] }),
+      () => updateMcpToolsAs(as(w, 'admin'), id, { tools: [{ name: 'search', approval: 'ask' }] }),
       () =>
         updateMcpToolsAs(as(w, 'admin'), id, {
-          tools: [{ name: 'search', exposed: false, sideEffects: null }],
-        }),
-      () =>
-        updateMcpToolsAs(as(w, 'admin'), id, {
-          tools: [{ name: 'search', exposed: true, sideEffects: 'write' }],
+          tools: [{ name: 'search', sideEffects: 'write' }],
         }),
     ]
     for (const change of changes) {
       await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'any' })
-      await updateMcpTrustAs(as(w, 'admin'), id, { trust: 'trusted' })
       await updateMcpToolsAs(as(w, 'admin'), id, {
-        tools: [{ name: 'search', exposed: true, sideEffects: null }],
+        tools: [{ name: 'search', approval: 'allow', sideEffects: null }],
       })
       const { byName } = await build(w, 'member', fake)
       const search = byName('acme_search')
@@ -451,10 +464,10 @@ describe('never through the app’s own /mcp', () => {
     expect((await callMcpTool(db as never, 'fixture_remote_echo', opts)).listed).toBe(false)
   })
 
-  it('a trusted server’s read and an untrusted server’s tool are absent from the real /mcp', async () => {
+  it('an allowed tool and an asking one are absent from the real /mcp', async () => {
     const w = await world(db)
-    await addServer(w, { slug: 'acme', trust: 'trusted', expose: [{ name: 'search' }] })
-    await addServer(w, { slug: 'beta', trust: 'untrusted', expose: [{ name: 'search' }] })
+    await addServer(w, { slug: 'acme', approval: 'allow', expose: [{ name: 'search' }] })
+    await addServer(w, { slug: 'beta', approval: 'ask', expose: [{ name: 'search' }] })
     const opts = { as: w.people.member.id, tenant: w.tenant.id, env: env() }
     expect((await callMcpTool(db as never, 'acme_search', opts)).listed).toBe(false)
     expect((await callMcpTool(db as never, 'beta_search', opts)).listed).toBe(false)
@@ -501,7 +514,7 @@ describe('R1 a chat approval of a remote tool', () => {
 
   it('R1 the organisation’s policy is checked again at approval: turned off after the ask, the call is refused and the server never called', async () => {
     const w = await world(db)
-    const { fake } = await addServer(w, { trust: 'untrusted' })
+    const { fake } = await addServer(w, { approval: 'ask' })
     const tool = (await build(w, 'member', fake)).byName('acme_create_issue')
     const ask = await askInChat(w, 'member', tool, { title: 'Bug' })
     await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'off' })
@@ -517,7 +530,7 @@ describe('R1 a chat approval of a remote tool', () => {
 
   it('R1 approved, the remote call runs once as the person, on one tool.called row naming the server, the connection and the approver', async () => {
     const w = await world(db)
-    const { fake } = await addServer(w, { trust: 'untrusted' })
+    const { fake } = await addServer(w, { approval: 'ask' })
     const tool = (await build(w, 'member', fake)).byName('acme_create_issue')
     const ask = await askInChat(w, 'member', tool, { title: 'Bug' })
     fake.calls.length = 0
@@ -550,10 +563,10 @@ describe('R1 a chat approval of a remote tool', () => {
 describe('the trifecta still holds', () => {
   it('an untrusted result cannot make a later tool send data out without the existing gate', async () => {
     const w = await world(db)
-    await addServer(w, { slug: 'acme', trust: 'trusted' })
-    await addServer(w, { slug: 'beta', trust: 'untrusted' })
+    await addServer(w, { slug: 'acme' })
+    await addServer(w, { slug: 'beta', approval: 'ask' })
     const { tools } = await build(w, 'member')
-    // On their own every egress is answered: accepted (trusted) or approved (untrusted).
+    // On their own every egress is answered: accepted (allow) or approved (ask).
     expect(trifecta(tools).violated).toBe(false)
     expect(trifecta(tools).readers).toEqual(expect.arrayContaining(['acme_search', 'beta_search']))
     const sends: Tool = {
@@ -569,7 +582,7 @@ describe('the trifecta still holds', () => {
     const judged = trifecta([...tools, sends])
     expect(judged.violated).toBe(true)
     expect(judged.egress).toEqual(['fixture_post_webhook'])
-    // Chat, where the trusted read is offered: the unanswered sender is refused, never run.
+    // Chat, where the allowed read is offered: the unanswered sender is refused, never run.
     const chat = refuseChatTrifecta([...tools, sends], quiet)
     const refused = chat.find(t => t.name === 'fixture_post_webhook')
     expect(JSON.parse(await call(refused as Tool, {}))).toMatchObject({ error: 'trifecta_refused' })
@@ -645,21 +658,20 @@ describe('R3 who acts, and the record of it', () => {
     const w = await world(db)
     await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'any' })
     const fake = fakeMcpServer({ tools: TOOLS })
-    for (const trust of ['trusted', 'untrusted'] as const) {
+    for (const slug of ['acme', 'wiki'] as const) {
       const added = await addMcpServerAs(as(w, 'admin'), {
-        slug: trust === 'trusted' ? 'acme' : 'wiki',
-        title: trust === 'trusted' ? 'Acme' : 'Wiki',
+        slug,
+        title: slug === 'acme' ? 'Acme' : 'Wiki',
         url: MCP_URL,
         auth: { kind: 'none' },
         ownership: 'user',
-        trust,
       })
-      const name = trust === 'trusted' ? 'acme_connect' : 'wiki_connect'
+      const name = `${slug}_connect`
       // A member never sees a server with nothing offered, so it is not offered to them.
       expect((await build(w, 'member', fake)).names).not.toContain(name)
       const { byName } = await build(w, 'admin', fake)
       const tool = byName(name)
-      // It sends nothing and needs no approval, so chat offers it at either trust level.
+      // It sends nothing and needs no approval, so chat offers it.
       expect(offeredOn(tool, 'chat')).toBe(true)
       expect(tool.egress).toBe(false)
       expect(tool.requiresApproval).toBeFalsy()
@@ -675,7 +687,7 @@ describe('R3 who acts, and the record of it', () => {
     expect(fake.calls).toHaveLength(0)
   })
 
-  it('R2 the first connection lists the server’s tools for the admin, and until one is switched on chat says so', async () => {
+  it('R2 the first connection lists the server’s tools for the admin, each on as it starts, and with every one off chat says so', async () => {
     const w = await world(db)
     await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'any' })
     const fake = fakeMcpServer({ tools: TOOLS })
@@ -685,13 +697,24 @@ describe('R3 who acts, and the record of it', () => {
       url: MCP_URL,
       auth: { kind: 'none' },
       ownership: 'user',
-      trust: 'trusted',
     })
     await startMcpConnectionAs(as(w, 'admin', fake), added.id, { owner: 'user' })
     // Listed by the connection itself: nobody pressed Check for new tools.
     const listed = await listMcpToolsAs(as(w, 'admin'), added.id)
-    expect(listed.tools.map(t => t.name).sort()).toEqual(TOOLS.map(t => t.name).sort())
-    // Nothing is offered until an admin switches one on: the one tool says what is missing.
+    expect(Object.fromEntries(listed.tools.map(t => [t.name, t.approval]))).toEqual({
+      search: 'allow',
+      'create.issue': 'ask',
+      mystery: 'ask',
+    })
+    expect((await build(w, 'admin', fake)).names).toEqual([
+      'acme_create_issue',
+      'acme_mystery',
+      'acme_search',
+    ])
+    // Every one turned off: the one tool says what is missing.
+    await updateMcpToolsAs(as(w, 'admin'), added.id, {
+      tools: TOOLS.map(t => ({ name: t.name, approval: 'off' as const })),
+    })
     const { byName, names } = await build(w, 'admin', fake)
     expect(names).toEqual(['acme_connect'])
     expect(JSON.parse(await call(byName('acme_connect'), {})).error).toBe('mcp_tools_off')
@@ -819,7 +842,7 @@ describe('R4 one thread: the same row, written before the call', () => {
   })
 })
 
-describe('R5 an app decides who adds servers and sets their trust, with withCells', () => {
+describe('R5 an app decides who adds servers and chooses their tools, with withCells', () => {
   const ROLES = buildRoleContracts({
     mcpSteward: { label: 'MCP steward', rank: 40, like: 'member' },
   })
@@ -850,7 +873,6 @@ describe('R5 an app decides who adds servers and sets their trust, with withCell
     url: MCP_URL,
     auth: { kind: 'none' },
     ownership: 'org',
-    trust: 'untrusted',
   })
   const status = async (run: () => Promise<unknown>) =>
     run().then(
@@ -858,30 +880,29 @@ describe('R5 an app decides who adds servers and sets their trust, with withCell
       (e: { statusCode?: number }) => e.statusCode ?? 0
     )
 
-  it('R5 a role the app gives the ability adds a server and trusts it; the built-in member may not', async () => {
+  it('R5 a role the app gives the ability adds a server and sets the policy; the built-in member may not', async () => {
     const w = await world(db)
     await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'any' })
     const steward = scopeAs(w, 'member', 'mcpSteward', stewardMatrix)
-    const added = await addMcpServerAs(steward, request('acme'))
-    await expect(updateMcpTrustAs(steward, added.id, { trust: 'trusted' })).resolves.toMatchObject({
-      trust: 'trusted',
-    })
+    await addMcpServerAs(steward, request('acme'))
+    await expect(updateMcpPolicyAs(steward, { mcpServers: 'trusted_only' })).resolves.toMatchObject(
+      { mcpServers: 'trusted_only' }
+    )
     const member = scopeAs(w, 'member2', 'member')
     expect(await status(() => addMcpServerAs(member, request('beta')))).toBe(403)
-    expect(await status(() => updateMcpTrustAs(member, added.id, { trust: 'untrusted' }))).toBe(403)
+    expect(await status(() => updateMcpPolicyAs(member, { mcpServers: 'any' }))).toBe(403)
   })
 
-  it('R5 the built-in admin, narrowed by the app to reading, may no longer add a server or set its trust', async () => {
+  it('R5 the built-in admin, narrowed by the app to reading, may no longer add a server or set the policy', async () => {
     const w = await world(db)
     await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'any' })
-    const added = await addMcpServerAs(as(w, 'admin'), request('acme'))
     const narrowed = scopeAs(w, 'admin', 'admin', narrowedAdmin)
     expect(await status(() => addMcpServerAs(narrowed, request('beta')))).toBe(403)
-    expect(await status(() => updateMcpTrustAs(narrowed, added.id, { trust: 'trusted' }))).toBe(403)
+    expect(await status(() => updateMcpPolicyAs(narrowed, { mcpServers: 'off' }))).toBe(403)
     // The same call under the kit's own matrix is allowed: the app's cell decided, not a role name.
     await expect(
-      updateMcpTrustAs(scopeAs(w, 'admin', 'admin'), added.id, { trust: 'trusted' })
-    ).resolves.toMatchObject({ trust: 'trusted' })
+      updateMcpPolicyAs(scopeAs(w, 'admin', 'admin'), { mcpServers: 'off' })
+    ).resolves.toMatchObject({ mcpServers: 'off' })
   })
 })
 
@@ -906,7 +927,6 @@ describe('revocation at the server, best effort', () => {
       url: MCP_URL,
       auth: { kind: 'oauth2' },
       ownership: 'org',
-      trust: 'trusted',
     })
     const connect = async () => {
       const started = await startMcpConnectionAs(scope(), added.id, { owner: 'org' })

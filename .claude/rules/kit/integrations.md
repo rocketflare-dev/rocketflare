@@ -98,9 +98,12 @@ All three sit under the organisation's MCP policy (`off` refuses everything) and
   mean it: absent, only a tool the server marks read-only runs without asking. `'never'` is a reviewed choice per
   tool, and the card's Details lists it. A named tool the server drops is a health problem; never a `tools()` or
   `health` of your own
-- **The organisation adds it: an AI tool connection** (`docs/CONCEPTS.md` §17), its tools the admin's to offer and
-  trust. Never wrap one in a declared integration, and never set `remoteMcp` on a tool of your own. They reach chat
-  and runs, never `/mcp`; a write, and every tool of a server not allowed to run without asking, asks each call
+- **The organisation adds it: an AI tool connection** (`docs/CONCEPTS.md` §17). Never wrap one in a declared
+  integration, and never set `remoteMcp` on a tool of your own. They reach chat and runs, never `/mcp`. Each tool
+  has ONE choice, `allow`, `ask` or `off` (`mcpDefaultApproval` starts it, an admin changes it), and the
+  organisation's setting is laid over it with `mcpEffectiveApproval`: ask that, never re-derive it
+- **A remote server's logo is fetched by the server**, through `client/mcp-logo.ts` (guarded, pinned, a small
+  raster image), and shown as the stored `data:` URL: never an `<img>` pointing at the vendor
 
 ## Screens and words
 

@@ -5,13 +5,18 @@
  */
 import {
   jsonResponse,
+  makeSession,
   renderWithProviders,
   requestBody,
   stubFetch,
 } from '@rocketflare/kit-testkit/integration'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { approvalOutcome } from '../../src/components/chat/ApproveToolCallCard'
+import {
+  approvalOutcome,
+  connectionForTool,
+  couldBeConnectionTool,
+} from '../../src/components/chat/ApproveToolCallCard'
 import { UnitChatCards } from '../../src/components/chat/UnitChatCards'
 
 const CONV = '12121212-1212-4121-8121-121212121212'
@@ -195,5 +200,81 @@ describe('the chat approval card', () => {
     expect(
       approvalOutcome({ status: 'resolved', failed: true, outcome: 'Server said no' }, true)
     ).toBe('Approved, but it did not work: Server said no')
+  })
+
+  describe("an AI tool connection's tool", () => {
+    const LOGO = 'data:image/png;base64,iVBORw0KGgo='
+    const SERVERS = '/api/integrations/mcp/servers'
+    const server = (logo: string | null) => ({
+      id: '56565656-5656-4565-8565-565656565656',
+      slug: 'acme',
+      title: 'Acme tracker',
+      url: 'https://tools.acme.example/mcp',
+      auth: { kind: 'oauth2' },
+      ownership: 'org',
+      logo,
+      toolsFetchedAt: '2026-12-22T10:00:00.000Z',
+      toolCount: 2,
+      exposedToolCount: 2,
+      createdAt: '2026-12-22T10:00:00.000Z',
+      updatedAt: '2026-12-22T10:00:00.000Z',
+      createdByUserId: null,
+      updatedByUserId: null,
+    })
+    const renderAs = (features: string[]) =>
+      renderWithProviders(
+        <UnitChatCards cards={CARD} context={{ conversationId: CONV, current: true }} />,
+        { session: makeSession({ features: features as never }) }
+      )
+
+    it("shows the service's logo beside the ask, as the app keeps it", async () => {
+      stubFetch({
+        [`GET ${PATH}`]: () => jsonResponse(approval({ toolName: 'acme_create_issue' })),
+        [SERVERS]: () => jsonResponse({ items: [server(LOGO)] }),
+      })
+      renderAs(['integrations'])
+      const card = await screen.findByTestId('approve-tool-call-card')
+      await waitFor(() => expect(card.querySelector('img')?.getAttribute('src')).toBe(LOGO))
+      expect(within(card).getByText('Send this note?')).toBeInTheDocument()
+    })
+
+    it('asks for nothing without the integrations feature, and a tool of no connection leaves the card as it is', async () => {
+      let fetchMock = stubFetch({
+        [`GET ${PATH}`]: () => jsonResponse(approval({ toolName: 'acme_create_issue' })),
+        [SERVERS]: () => jsonResponse({ items: [server(LOGO)] }),
+      })
+      const view = renderAs([])
+      let card = await screen.findByTestId('approve-tool-call-card')
+      await within(card).findByText('Send this note?')
+      expect(fetchMock.mock.calls.some(([u]) => String(u).includes(SERVERS))).toBe(false)
+      expect(card.querySelector('img')).toBeNull()
+      view.unmount()
+
+      fetchMock = stubFetch({
+        [`GET ${PATH}`]: () => jsonResponse(approval({ toolName: 'crm_send' })),
+        [SERVERS]: () => jsonResponse({ items: [server(LOGO)] }),
+      })
+      renderAs(['integrations'])
+      card = await screen.findByTestId('approve-tool-call-card')
+      await within(card).findByText('Send this note?')
+      await waitFor(() =>
+        expect(fetchMock.mock.calls.some(([u]) => String(u).includes(SERVERS))).toBe(true)
+      )
+      expect(card.querySelector('img')).toBeNull()
+      expect(card.querySelector('[aria-hidden].surface-inset')).toBeNull()
+    })
+
+    it('knows which names could be a connection tool, and finds its connection', () => {
+      expect(couldBeConnectionTool('acme_search')).toBe(true)
+      expect(couldBeConnectionTool('acme-tracker_search')).toBe(true)
+      expect(couldBeConnectionTool('search')).toBe(false)
+      expect(couldBeConnectionTool('_search')).toBe(false)
+      expect(couldBeConnectionTool('Acme_search')).toBe(false)
+      expect(couldBeConnectionTool(undefined)).toBe(false)
+      const servers = [server(null), { ...server(null), slug: 'acme-tracker' }] as never
+      expect(connectionForTool('acme_search', servers)?.slug).toBe('acme')
+      expect(connectionForTool('acme-tracker_search', servers)?.slug).toBe('acme-tracker')
+      expect(connectionForTool('acmex_search', servers)).toBeUndefined()
+    })
   })
 })

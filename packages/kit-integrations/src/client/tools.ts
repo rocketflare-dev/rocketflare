@@ -23,7 +23,7 @@
  * A declared MCP integration's tools are the server's, named in its declaration
  * (`./mcp-declared.ts`), built here under the organisation's MCP policy and wrapped the same way.
  * The remote MCP servers an organisation added are built beside them (`./mcp-tools.ts`), under the
- * same record and the organisation's own trust and policy.
+ * same record and the organisation's own policy and each tool's choice.
  */
 
 import { AsyncLocalStorage } from 'node:async_hooks'
@@ -168,8 +168,9 @@ async function declaredMcpTools(
   const { definition } = registered
   if (!isDeclaredMcp(definition)) return []
   const tenantId = ctx.scope.tenantId
-  const policyOn = async () => (await policyOf(env, tenantId)) !== 'off'
-  if (!(await policyOn())) return []
+  const policyNow = () => policyOf(env, tenantId)
+  const policy = await policyNow()
+  if (policy === 'off') return []
   const cache = await cachedDeclaredMcpTools(env, tenantId, definition.id)
   let listing = cache?.tools ?? null
   if (!declaredMcpToolsFresh(cache, (env.now ?? (() => new Date()))())) {
@@ -197,7 +198,15 @@ async function declaredMcpTools(
       }
     }
   }
-  return declaredMcpModelTools(ctx, env, definition, delegating(definition.id), listing, policyOn)
+  return declaredMcpModelTools(
+    ctx,
+    env,
+    definition,
+    delegating(definition.id),
+    listing,
+    policy,
+    policyNow
+  )
 }
 
 function isNotConnected(result: string): boolean {

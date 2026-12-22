@@ -1,6 +1,6 @@
 /**
  * AI tool connections (remote MCP servers, `/api/integrations/mcp/*`): the organisation's rule, the
- * servers the reader may use (every one for an admin), a server's tools with the admin's decisions,
+ * servers the reader may use (every one for an admin), a server's tools with each one's choice,
  * and its connections. Every write refetches what the screens read; a write's error is toasted by
  * the client, and a success shows in the page, never in a toast.
  */
@@ -8,7 +8,6 @@ import type {
   AddIntegrationMcpServerRequest,
   IntegrationMcpServerPolicy,
   IntegrationMcpServerToolsResponse,
-  IntegrationMcpTrust,
   StartIntegrationMcpConnectionRequest,
   UpdateIntegrationMcpToolsRequest,
 } from '@rocketflare/kit-contracts/integrations'
@@ -23,7 +22,6 @@ import {
   startIntegrationMcpConnectionRoute,
   updateIntegrationMcpPolicyRoute,
   updateIntegrationMcpToolsRoute,
-  updateIntegrationMcpTrustRoute,
 } from '@rocketflare/kit-contracts/routes/integrations'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '../api/query-keys'
@@ -83,18 +81,6 @@ export function useAddMcpServer() {
   })
 }
 
-export function useUpdateMcpTrust() {
-  const refetch = useRefetch()
-  return useMutation({
-    mutationFn: (args: { serverId: string; trust: IntegrationMcpTrust }) =>
-      callRoute(updateIntegrationMcpTrustRoute, {
-        params: { id: args.serverId },
-        body: { trust: args.trust },
-      }),
-    onSuccess: refetch,
-  })
-}
-
 export function useRemoveMcpServer() {
   const refetch = useRefetch()
   return useMutation({
@@ -118,8 +104,8 @@ export function useConnectMcpServer() {
 }
 
 /**
- * A server's tools with the admin's decisions. Read only when `enabled`: the server answers 409 for
- * a server the organisation's rule does not admit, which the screen never asks about.
+ * A server's tools with each one's choice. Read only when `enabled`: the server answers 409 while
+ * the organisation's setting is off, which the screen never asks about.
  */
 export function useMcpTools(serverId: string, enabled = true) {
   return useQuery({
@@ -142,7 +128,10 @@ export function useRefreshMcpTools(serverId: string) {
   })
 }
 
-/** Offer or hide tools, and override what they do. The answer is the whole list again. */
+/**
+ * Set tools to Always allow, Needs approval or Off (a group in one request), and override what they
+ * do. The answer is the whole list again.
+ */
 export function useUpdateMcpTools(serverId: string) {
   const queryClient = useQueryClient()
   const refetch = useRefetch()

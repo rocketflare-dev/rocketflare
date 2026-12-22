@@ -7,9 +7,9 @@
  * the errors below name the default matrix's answer. The OAuth callback is a public mount, not a
  * route a client calls, so it has no contract here.
  *
- * The remote MCP servers (`/api/integrations/mcp/…`) are the organisation's: only an admin adds,
- * trusts, exposes or removes one, or sets the organisation's policy. A member lists only the
- * servers they may use (the policy on, the trust the policy admits, at least one tool exposed) and
+ * The remote MCP servers (`/api/integrations/mcp/…`) are the organisation's: only an admin adds
+ * one, chooses how each of its tools may be used, or removes it, or sets the organisation's policy.
+ * A member lists only the servers they may use (the policy on, at least one tool not off) and
  * never a server's tool picker. No response carries a credential.
  */
 import {
@@ -29,7 +29,6 @@ import {
   updateIntegrationInstallationRequestSchema,
   updateIntegrationMcpPolicyRequestSchema,
   updateIntegrationMcpToolsRequestSchema,
-  updateIntegrationMcpTrustRequestSchema,
 } from '../integrations'
 import { paginatedResponse } from '../pagination'
 import { defineRoute } from './contract'
@@ -158,7 +157,7 @@ const NO_SUCH_SERVER = {
 const MCP_POLICY_REFUSED = {
   status: 409,
   code: 'mcp_policy_refused',
-  when: "the organisation's policy is `off`, or `trusted_only` and the server is not added as trusted",
+  when: "the organisation's policy is `off`",
 }
 const MCP_SLUG_TAKEN = {
   status: 409,
@@ -209,7 +208,7 @@ export const listIntegrationMcpServersRoute = defineRoute({
   errors: [DARK],
 })
 
-/** `POST /api/integrations/mcp/servers` → 201: add a server, untrusted unless said otherwise. */
+/** `POST /api/integrations/mcp/servers` → 201: add a server; its tools start on as `mcpDefaultApproval` says. */
 export const addIntegrationMcpServerRoute = defineRoute({
   id: 'integrations.mcp.add-server',
   method: 'POST',
@@ -229,7 +228,7 @@ export const listIntegrationMcpToolsRoute = defineRoute({
   errors: [FORBIDDEN, DARK, NO_SUCH_SERVER],
 })
 
-/** `POST /api/integrations/mcp/servers/:id/tools/refresh`: fetch `tools/list` now and cache it. */
+/** `POST /api/integrations/mcp/servers/:id/tools/refresh`: fetch `tools/list` and the logo now, and cache them. */
 export const refreshIntegrationMcpToolsRoute = defineRoute({
   id: 'integrations.mcp.refresh-tools',
   method: 'POST',
@@ -238,26 +237,13 @@ export const refreshIntegrationMcpToolsRoute = defineRoute({
   errors: [FORBIDDEN, DARK, NO_SUCH_SERVER, MCP_NOT_CONNECTED, MCP_SERVER_UNREACHABLE],
 })
 
-/** `PUT /api/integrations/mcp/servers/:id/tools`: expose or hide tools, and override what they do. */
+/** `PUT /api/integrations/mcp/servers/:id/tools`: set tools to allow, ask or off, and override what they do. */
 export const updateIntegrationMcpToolsRoute = defineRoute({
   id: 'integrations.mcp.update-tools',
   method: 'PUT',
   path: '/api/integrations/mcp/servers/:id/tools',
   body: updateIntegrationMcpToolsRequestSchema,
   response: integrationMcpServerToolsResponseSchema,
-  errors: [FORBIDDEN, DARK, NO_SUCH_SERVER],
-})
-
-/**
- * `PUT /api/integrations/mcp/servers/:id/trust`: trusted or untrusted, whatever the policy (the
- * policy decides what is offered, so a server lowered under `trusted_only` is simply not offered).
- */
-export const updateIntegrationMcpTrustRoute = defineRoute({
-  id: 'integrations.mcp.update-trust',
-  method: 'PUT',
-  path: '/api/integrations/mcp/servers/:id/trust',
-  body: updateIntegrationMcpTrustRequestSchema,
-  response: integrationMcpServerSchema,
   errors: [FORBIDDEN, DARK, NO_SUCH_SERVER],
 })
 
