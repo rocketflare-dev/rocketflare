@@ -53,6 +53,8 @@ import { instanceOf } from '../permissions/AbilityContext'
 import { ConfirmModal, EmptyState, SectionPanelSkeleton } from '../shared'
 import { ApiKeyForm } from './ApiKeyForm'
 import { BaseUrlField } from './BaseUrlField'
+import { addressFieldId, IntegrationOutbound } from './IntegrationOutbound'
+import { IntegrationUpdates } from './IntegrationUpdates'
 import { OwnAppSection } from './OwnAppSection'
 
 export interface IntegrationCardsProps {
@@ -327,6 +329,11 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
   )
   const mayConfigure =
     scope === 'org' && can('manage', instanceOf('Integration', { integrationId: integration.id }))
+  // Replay and Rotate secret are what the server asks `update` of, on the integration.
+  const mayChangeUpdates = can(
+    'update',
+    instanceOf('Integration', { integrationId: integration.id })
+  )
   const busy = connect.isPending || test.isPending || turnOff.isPending || update.isPending
   const testingId = test.isPending ? test.variables : null
   const action = mainAction(status)
@@ -431,6 +438,7 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
           field={integration.baseUrl}
           installation={installation}
           busy={busy}
+          inputId={addressFieldId(integration.id)}
           onSave={baseUrl =>
             update.mutateAsync({ integrationId: integration.id, body: { baseUrl } })
           }
@@ -552,6 +560,17 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
             connections.map(c => (
               <ConnectionFacts key={c.id} connection={c} heading={several ? c.label : null} />
             ))
+          )}
+          {scope === 'org' && mayManage && mayChangeUpdates && integration.webhooks && (
+            <IntegrationUpdates
+              integration={integration}
+              connections={connections}
+              canReplay={mayChangeUpdates}
+              canRotate={mayChangeUpdates}
+            />
+          )}
+          {scope === 'org' && mayChangeUpdates && (
+            <IntegrationOutbound integration={integration} installation={installation} />
           )}
           {mayConfigure && integration.auth.includes('oauth2') && !integration.discoversSignIn && (
             <OwnAppSection

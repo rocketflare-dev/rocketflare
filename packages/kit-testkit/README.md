@@ -18,6 +18,8 @@ Imports: `@rocketflare/kit-agents`, `@rocketflare/kit-ai`, `@rocketflare/kit-cli
 
 `@testkit/*` resolves the public entries only, and in test configurations only.
 
+`@testkit/integrations`: `fakeVendor`, `connectAs`, `tenantIsolationCases`, `overMcpCases`, and `deliverWebhook` (a vendor's delivery, signed or not, to an endpoint address or an app address, through the whole app).
+
 ## Folders
 
 | Folder | What lives there |

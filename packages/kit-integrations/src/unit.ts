@@ -2,7 +2,8 @@
  * kit-integrations as a unit of the app's `kit.units` (`@rocketflare/kit-core/units/units`): the
  * nightly re-seal of integration secrets under the current encryption key, and the rule that a
  * person's connections end with their membership (or everywhere, with a block), in the
- * transaction that ended it. An optional unit like knowledge: the line in `src/kit.ts`, and the
+ * transaction that ended it, and the `integrations.inbox` job a received webhook delivery
+ * enqueues (`./inbox-job.ts`). An optional unit like knowledge: the line in `src/kit.ts`, and the
  * schema line in `db/schema/index.ts`, are all it takes to have it or not.
  *
  * Its `tools` builder is the one place integrations reach the tool list: it builds the tools of
@@ -14,6 +15,8 @@
  */
 
 import type { ToolSourceUnit } from '@rocketflare/kit-ai/tool-loop/internal/context'
+import type { CoreJobType } from '@rocketflare/kit-contracts/registry/jobs'
+import type { JobHandler } from '@rocketflare/kit-core/jobs/internal/consumer'
 import { iterateTenants } from '@rocketflare/kit-core/jobs/internal/tenant-tasks'
 import { roleMatrixOf } from '@rocketflare/kit-core/permissions/internal'
 import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
@@ -22,13 +25,16 @@ import { integrationTools } from './client/tools'
 import { type HealthProbe, probeIdleConnections, settleFromCounters } from './health'
 import { homeIntegrations } from './home'
 import { homeConnections } from './home-connections'
+import { handleIntegrationsInbox } from './inbox-job'
 import { endConnectionsOf, revokeConnectionsOf } from './lifecycle'
 import { sendExpiryNotices, stateChangeNotifier } from './notices'
+import { handleIntegrationsOutbound, outboundSubscribers } from './outbound-job'
 import { probeConnection } from './probe'
 import type { IntegrationUnit } from './registry'
 import { pruneOperational } from './retention'
 import { rotateSecrets } from './rotation'
 import { integrationConnections } from './schema'
+import { renewDueSubscriptions } from './webhook-subscriptions'
 
 /**
  * Re-seal each organisation's integration secrets under the current key. Per organisation, behind
@@ -57,7 +63,7 @@ const rotateIntegrationSecrets = iterateTenants(
 
 /**
  * Hourly, per organisation: settle each connection's state from its counters, probe the ones with
- * no traffic, and send the expiry reminders. Every move tells whoever can act (`notices.ts`) and is
+ * no traffic, renew the webhook subscriptions about to lapse, and send the expiry reminders. Every move tells whoever can act (`notices.ts`) and is
  * an activity event naming the system actor it ran as.
  */
 export const integrationsHealthTask = iterateTenants(
@@ -87,10 +93,23 @@ export const integrationsHealthTask = iterateTenants(
     let moved = 0
     for (const row of open) if (await settleFromCounters(env, row)) moved++
     const probe = await probeIdleConnections(env, tenantId, runHealth)
+    // The vendor's webhook subscriptions: a lapsing one renewed, a failed first one tried again.
+    const subscriptions = await renewDueSubscriptions(
+      { db, cfg: config, units: integrationUnits, actor, logger, onStateChange },
+      tenantId
+    )
     const reminders = await sendExpiryNotices(notices, tenantId)
-    if (moved + probe.changed + reminders > 0) {
+    if (moved + probe.changed + reminders + subscriptions.renewed + subscriptions.failed > 0) {
       logger.info(
-        { tenantId, settled: moved, probed: probe.probed, changed: probe.changed, reminders },
+        {
+          tenantId,
+          settled: moved,
+          probed: probe.probed,
+          changed: probe.changed,
+          reminders,
+          renewed: subscriptions.renewed,
+          renewalsFailed: subscriptions.failed,
+        },
         'integrationsHealth: connections moved or people reminded'
       )
     }
@@ -98,21 +117,32 @@ export const integrationsHealthTask = iterateTenants(
   { feature: 'integrations' }
 )
 
-/** Nightly, per organisation: delete counters older than `INTEGRATIONS_RETENTION_DAYS`. */
+/** Nightly, per organisation: delete counters and deliveries older than `INTEGRATIONS_RETENTION_DAYS`. */
 const pruneIntegrationData = iterateTenants(
   'pruneIntegrationData',
   async ({ db, config, tenantId, logger }) => {
     const report = await pruneOperational(db, tenantId, config.INTEGRATIONS_RETENTION_DAYS)
-    if (report.counters + report.claims > 0) {
+    if (report.counters + report.claims + report.inbox > 0) {
       logger.info({ tenantId, ...report }, 'pruneIntegrationData: deleted old operational rows')
     }
   },
   { feature: 'integrations' }
 )
 
+/** The core job types this unit handles: a received webhook delivery, and one send of an outbound webhook. */
+type KitIntegrationsJobType = Extract<CoreJobType, 'integrations.inbox' | 'integrations.outbound'>
+
+const jobHandlers: { [T in KitIntegrationsJobType]: JobHandler<T> } = {
+  'integrations.inbox': handleIntegrationsInbox,
+  'integrations.outbound': handleIntegrationsOutbound,
+}
+
 export const kitIntegrationsUnit = {
   id: KIT_UNIT_IDS.integrations,
   kind: 'kit',
+  jobHandlers,
+  /** One subscriber per outbound webhook the other units' integrations declare (`./outbound-job.ts`). */
+  eventSubscribers: (units: readonly CoreUnit[]) => outboundSubscribers(units),
   scheduledTasks: {
     '0 4 * * *': [rotateIntegrationSecrets, pruneIntegrationData],
     // Shares the hourly tick the agent sweep already has (both tomls): one wake, not two.

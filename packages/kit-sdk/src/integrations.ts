@@ -67,6 +67,7 @@ export {
   type ApiKeyPlacement,
   apiKeyAuth,
   defineIntegration,
+  defineWebhooks,
   type IntegrationAuth,
   type IntegrationClient,
   type IntegrationConnectedContext,
@@ -75,9 +76,23 @@ export {
   type IntegrationConsentInput,
   type IntegrationDefinition,
   IntegrationDefinitionError,
+  type IntegrationEvents,
   type IntegrationHealth,
   type IntegrationIdentity,
+  type IntegrationOutboundContext,
+  type IntegrationOutboundEvent,
+  type IntegrationOutboundWebhook,
   type IntegrationSdkHooks,
+  type IntegrationWebhookContext,
+  type IntegrationWebhookEvent,
+  type IntegrationWebhookHandshake,
+  type IntegrationWebhookHandshakeAnswer,
+  type IntegrationWebhookRequest,
+  type IntegrationWebhookSubscribeContext,
+  type IntegrationWebhookSubscription,
+  type IntegrationWebhooks,
+  type IntegrationWebhookVerdict,
+  type IntegrationWebhookVerifier,
   type McpIntegrationDeclaration,
   type McpIntegrationTool,
   type McpToolApproval,
@@ -85,4 +100,18 @@ export {
   noAuth,
   type OAuth2Auth,
   oauth2Auth,
+  on,
 } from '@rocketflare/kit-integrations/define'
+/**
+ * Receiving webhooks at a path a vendor fixes in its console: `integrationWebhookRouter({ mode,
+ * id })` is a router for a public `outsideMounts` entry (`access: 'public'`, with its reason), the
+ * same gate, checks and answers as `/api/hooks/integrations/e/:endpointId` and `/a/:integrationId`.
+ * `signStandardWebhook` writes the `webhook-*` headers a Standard Webhooks receiver verifies;
+ * `standardWebhooks.sign(secret, id, timestamp, body)` is the same for an outbound handler.
+ */
+export {
+  signStandardWebhook,
+  standardWebhooks,
+} from '@rocketflare/kit-integrations/standard-webhooks'
+export type { WebhookTarget } from '@rocketflare/kit-integrations/webhooks-receive'
+export { integrationWebhookRouter } from '@rocketflare/kit-integrations/webhooks-router'

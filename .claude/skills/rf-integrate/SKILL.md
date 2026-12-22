@@ -58,6 +58,8 @@ Ask with `AskUserQuestion`, one question at a time, only what step 1 left open:
 - **Webhooks**, when step 1 found events: `endpoint` mode (an address per connection, subscribed by the kit
   or pasted into the vendor's console) or `app` mode (one address for the operator's vendor app, every
   organisation's deliveries signed with its secret).
+- **Sends to the vendor**, when the app must tell it of its own events: each is an `outbound` webhook (an
+  event, a title, a handler), to the declared hosts or to an address an admin enters; an admin turns each on.
 - **Which writes may skip the person's yes**: none by default. Each exception is the person's, per tool.
 
 **Done when** each choice is answered, and added to the comparison file.
@@ -85,6 +87,8 @@ vendor's documentation:
   as not needing a yes, is a choice made per tool in step 2.
 - **Webhooks and events**: the events step 1 listed, with `defineWebhooks` in the mode step 2 chose. An agent
   that reacts to one starts from its event.
+- **Outbound**: `outbound: { <key>: on('<event>', '<title>', handler) }` for each send step 2 settled; the
+  handler shapes the body and posts with `client.fetch`.
 
 ## 4. Tests
 
@@ -104,7 +108,7 @@ pnpm test api <the test>
 `pnpm cli integrations connect <id> --enable --key-file <file>`, and `pnpm cli integrations test <connectionId>`.
 Ask the assistant in chat to use a tool, and approve a write on its card. A vendor sending webhooks must
 reach this machine: `pnpm dev:tunnel` gives a public address (the person's yes first), and the integration's
-card in Settings shows the address to give the vendor.
+card in Settings shows the address to give the vendor (`pnpm cli integrations endpoints` lists them).
 
 ## 6. Check the safety rules
 

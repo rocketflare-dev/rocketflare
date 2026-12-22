@@ -138,6 +138,7 @@ export function publicHttpsUrlProblem(value: string): string | null {
   if (url.protocol !== 'https:') return 'must be an https address'
   if (url.port !== '') return 'must not name a port'
   if (url.username || url.password) return 'must not carry a user name or password'
+  if (url.hash) return 'must not carry a fragment (the part after #)'
   if (!isPublicHostname(url.hostname)) return 'must be a public address, not a private or local one'
   return null
 }
@@ -153,16 +154,29 @@ function parsePublicHttpsUrl(value: string, ctx: z.RefinementCtx): URL | null {
 }
 
 /**
- * An installation's base URL, as an admin enters it: checked by `publicHttpsUrlProblem`, then
- * normalised to its origin (`https://jira.acme.com/secure/x?y` is `https://jira.acme.com`), so
- * the client joins every path to the origin alone and nothing an admin pasted rides along.
+ * The URL as kept: origin, path without a trailing slash, query. `https://x.com/` is
+ * `https://x.com`; `https://x.com/a/?k=v` is `https://x.com/a?k=v`.
+ */
+export function normalisePublicUrl(url: URL): string {
+  return `${url.origin}${url.pathname.replace(/\/+$/, '')}${url.search}`
+}
+
+/**
+ * An installation's base URL, as an admin enters it: checked by `publicHttpsUrlProblem`, then kept
+ * whole with `normalisePublicUrl`: its path and its query stay, because the addresses admins enter
+ * for outbound webhooks (Slack, Teams, Svix incoming-webhook URLs) are full URLs, and some carry
+ * their token in the query. A fragment is refused. A query may hold a secret, so it is never
+ * logged or audited, and only someone who may manage the integration is shown it.
  */
 export const integrationBaseUrlSchema = z
   .string()
   .trim()
   .min(1)
   .max(2048)
-  .transform((value, ctx) => parsePublicHttpsUrl(value, ctx)?.origin ?? z.NEVER)
+  .transform((value, ctx) => {
+    const url = parsePublicHttpsUrl(value, ctx)
+    return url ? normalisePublicUrl(url) : z.NEVER
+  })
 
 /** The base URL field an integration asks an admin for (`defineIntegration({ baseUrl })`). */
 export const integrationBaseUrlFieldSchema = z.object({
@@ -172,6 +186,11 @@ export const integrationBaseUrlFieldSchema = z.object({
   help: z.string().optional(),
 })
 export type IntegrationBaseUrlField = z.infer<typeof integrationBaseUrlFieldSchema>
+
+/** How a vendor's deliveries reach the app: an endpoint per connection, or one per integration. */
+export const INTEGRATION_WEBHOOK_MODES = ['endpoint', 'app'] as const
+export const integrationWebhookModeSchema = z.enum(INTEGRATION_WEBHOOK_MODES)
+export type IntegrationWebhookMode = z.infer<typeof integrationWebhookModeSchema>
 
 /** What an integration is to a client: the card on the overview, and what connecting asks for. */
 export const integrationDescriptorSchema = z.object({
@@ -199,6 +218,15 @@ export const integrationDescriptorSchema = z.object({
    * regional site): the form's field. Null when the integration's hosts are fixed.
    */
   baseUrl: integrationBaseUrlFieldSchema.nullable(),
+  /**
+   * Set when the vendor sends updates to the app (`webhooks`): how they are routed, and whether the
+   * app asks the vendor for them itself (`subscribes`) or a person pastes an address into the vendor.
+   * Null when the integration receives none.
+   */
+  webhooks: z
+    .object({ mode: integrationWebhookModeSchema, subscribes: z.boolean() })
+    .nullable()
+    .default(null),
   /**
    * A declared MCP integration's tools the model calls with no approval (`approval: 'never'`, a
    * choice made in code), and where. Absent for any other integration.
@@ -230,8 +258,9 @@ export const integrationInstallationSchema = z.object({
   /** The vendor's id for the organisation's account there (an Entra tenant id), once bound. */
   externalTenantId: z.string().nullable(),
   /**
-   * The vendor's address for this organisation, an origin (`integrationBaseUrlSchema`), when the
-   * integration asks for one; null until an admin enters it.
+   * The vendor's address for this organisation, the URL as entered (`integrationBaseUrlSchema`),
+   * when the integration asks for one; null until an admin enters it. Someone who may not manage
+   * the integration sees its origin only: a path or query may hold a token.
    */
   baseUrl: z.string().nullable(),
   policy: integrationPolicySchema,
@@ -903,3 +932,364 @@ export const integrationConnectCardValueSchema = z.object({
   mcpServerId: z.string().uuid().optional(),
 })
 export type IntegrationConnectCardValue = z.infer<typeof integrationConnectCardValueSchema>
+
+/*
+ * ── Inbound webhooks ────────────────────────────────────────────────────────────────────────────
+ *
+ * A vendor tells the app something happened by calling it. Two ways to route a delivery
+ * (`defineIntegration({ webhooks: { mode } })`):
+ *
+ * - `endpoint` — one URL per connection, `/api/hooks/integrations/e/<endpoint id>`. The id is a
+ *   random uuid and names one organisation and one connection; each endpoint has its own
+ *   secret, sealed, and a second one while a rotation overlaps.
+ * - `app` — one URL per integration, `/api/hooks/integrations/a/<integration id>`, signed with the
+ *   operator's app secret. The integration names the vendor's account in the delivery, and the
+ *   installation bound to that account (`external_tenant_id`) names the organisation.
+ *
+ * Every delivery is a row of the inbox, deduplicated on the vendor's delivery id, which becomes
+ * events, which start runs: one thread an admin follows from the delivery to what it led to.
+ * **No response carries a stored secret**: an endpoint shows its public URL, and a rotation shows
+ * the new secret once, in its own answer, and never again.
+ */
+
+/**
+ * Where one delivery is in its life:
+ *
+ * - `received` — verified and stored; the job has not finished with it
+ * - `processed` — its events were emitted (none is also processed)
+ * - `failed` — the job gave up; `failureReason` says why, in plain words, and Replay runs it again
+ */
+export const INTEGRATION_INBOX_STATUSES = ['received', 'processed', 'failed'] as const
+export const integrationInboxStatusSchema = z.enum(INTEGRATION_INBOX_STATUSES)
+export type IntegrationInboxStatus = z.infer<typeof integrationInboxStatusSchema>
+
+/** The path an endpoint-mode delivery is sent to, after the app's origin. */
+export const integrationWebhookEndpointPath = (endpointId: string) =>
+  `/api/hooks/integrations/e/${endpointId}`
+
+/** The path an app-mode delivery is sent to, after the app's origin. */
+export const integrationWebhookAppPath = (integrationId: string) =>
+  `/api/hooks/integrations/a/${integrationId}`
+
+/**
+ * An endpoint's id: a random v4 uuid. It is the URL, so it is what names the organisation and the
+ * connection a delivery is for; the signature is still checked against the endpoint's own secret.
+ */
+export const integrationWebhookEndpointIdSchema = z.string().uuid()
+
+/** One endpoint. Its public URL, never a secret: only whether a rotation's overlap is running. */
+export const integrationWebhookEndpointSchema = z.object({
+  id: integrationWebhookEndpointIdSchema,
+  integrationId: integrationIdSchema,
+  connectionId: z.string().uuid(),
+  /** What to give the vendor: the app's origin and the endpoint's path. */
+  url: z.string().url(),
+  /** The vendor's id for its subscription to this URL, for a vendor whose subscriptions expire. */
+  subscriptionId: z.string().nullable(),
+  /** When the vendor stops sending unless the subscription is renewed. */
+  subscriptionExpiresAt: z.coerce.date().nullable(),
+  /** Until then the secret before the last rotation still verifies; null when no overlap runs. */
+  previousSecretValidUntil: z.coerce.date().nullable(),
+  createdAt: z.coerce.date(),
+  /** When the secret was last rotated; null when it never was. */
+  rotatedAt: z.coerce.date().nullable(),
+})
+export type IntegrationWebhookEndpoint = z.infer<typeof integrationWebhookEndpointSchema>
+
+/** `GET /api/integrations/webhooks/endpoints`: one integration's, or one connection's. */
+export const integrationWebhookEndpointListQuerySchema = z
+  .object({
+    integrationId: integrationIdSchema.optional(),
+    connectionId: z.string().uuid().optional(),
+  })
+  .strict()
+  .refine(q => q.integrationId !== undefined || q.connectionId !== undefined, {
+    message: 'name an integration or a connection',
+  })
+export type IntegrationWebhookEndpointListQuery = z.infer<
+  typeof integrationWebhookEndpointListQuerySchema
+>
+
+export const integrationWebhookEndpointListResponseSchema = z.object({
+  items: z.array(integrationWebhookEndpointSchema),
+})
+export type IntegrationWebhookEndpointListResponse = z.infer<
+  typeof integrationWebhookEndpointListResponseSchema
+>
+
+/** The longest a rotated-out secret may keep verifying: a week, in minutes. */
+export const INTEGRATION_WEBHOOK_MAX_OVERLAP_MINUTES = 7 * 24 * 60
+
+/**
+ * `POST /api/integrations/webhooks/endpoints/:id/rotate`. The secret before it keeps verifying for
+ * `overlapMinutes` (default a day), time to give the vendor the new one; 0 ends it at once.
+ */
+export const rotateIntegrationWebhookSecretRequestSchema = z
+  .object({
+    overlapMinutes: z
+      .number()
+      .int()
+      .min(0)
+      .max(INTEGRATION_WEBHOOK_MAX_OVERLAP_MINUTES)
+      .default(24 * 60),
+  })
+  .strict()
+export type RotateIntegrationWebhookSecretRequest = z.infer<
+  typeof rotateIntegrationWebhookSecretRequestSchema
+>
+
+/**
+ * The rotation's answer. `secret` is the one time a new secret is shown, for an integration whose
+ * vendor has a person paste it into its console: give it to the vendor now. No other response carries
+ * it, and it cannot be read back. `null` when the integration subscribes through an API
+ * (`webhooks.subscribe`): the vendor was given the secret by the app and nobody needs to see it.
+ */
+export const rotateIntegrationWebhookSecretResponseSchema = z.object({
+  endpoint: integrationWebhookEndpointSchema,
+  secret: z.string().min(1).nullable(),
+})
+export type RotateIntegrationWebhookSecretResponse = z.infer<
+  typeof rotateIntegrationWebhookSecretResponseSchema
+>
+
+/** One delivery as the admin's list shows it. Never the vendor's payload. */
+export const integrationInboxItemSchema = z.object({
+  id: z.string().uuid(),
+  integrationId: integrationIdSchema,
+  /** The connection it is for; null for an app-mode delivery the job has not matched to one. */
+  connectionId: z.string().uuid().nullable(),
+  /** The endpoint it came to; null for an app-mode delivery. */
+  endpointId: integrationWebhookEndpointIdSchema.nullable(),
+  /** The vendor's id for the delivery, the same on every retry. */
+  deliveryId: z.string(),
+  status: integrationInboxStatusSchema,
+  /** What went wrong and what to do, in plain words, when it failed. */
+  failureReason: z.string().nullable(),
+  /** How many events it became. */
+  eventCount: z.number().int().nonnegative(),
+  receivedAt: z.coerce.date(),
+  processedAt: z.coerce.date().nullable(),
+})
+export type IntegrationInboxItem = z.infer<typeof integrationInboxItemSchema>
+
+/** One delivery's thread: the events it became and the runs those started. */
+export const integrationInboxDetailSchema = integrationInboxItemSchema.extend({
+  eventIds: z.array(z.string().uuid()),
+  /** Runs whose trigger event is one of `eventIds`. */
+  runIds: z.array(z.string().uuid()),
+})
+export type IntegrationInboxDetail = z.infer<typeof integrationInboxDetailSchema>
+
+/** `GET /api/integrations/webhooks/deliveries`: one integration's or one connection's, newest first. */
+export const integrationInboxListQuerySchema = z
+  .object({
+    integrationId: integrationIdSchema.optional(),
+    connectionId: z.string().uuid().optional(),
+    status: integrationInboxStatusSchema.optional(),
+    page: z.coerce.number().int().min(1).default(1),
+    pageSize: z.coerce.number().int().min(1).max(200).default(25),
+  })
+  .strict()
+  .refine(q => q.integrationId !== undefined || q.connectionId !== undefined, {
+    message: 'name an integration or a connection',
+  })
+export type IntegrationInboxListQuery = z.infer<typeof integrationInboxListQuerySchema>
+
+/**
+ * The data of `integration.webhook_replayed`: which delivery an admin ran again, and where it was
+ * before. Ids and a status only, never the payload.
+ */
+export const integrationWebhookReplayedSchema = z.object({
+  inboxId: z.string().uuid(),
+  integrationId: integrationIdSchema,
+  connectionId: z.string().uuid().nullable(),
+  endpointId: integrationWebhookEndpointIdSchema.nullable(),
+  deliveryId: z.string(),
+  previousStatus: integrationInboxStatusSchema,
+})
+export type IntegrationWebhookReplayed = z.infer<typeof integrationWebhookReplayedSchema>
+
+/**
+ * The data of `integration.webhook_secret_rotated`: which endpoint, and until when the secret
+ * before keeps verifying. Never a secret.
+ */
+export const integrationWebhookSecretRotatedSchema = z.object({
+  endpointId: integrationWebhookEndpointIdSchema,
+  integrationId: integrationIdSchema,
+  connectionId: z.string().uuid(),
+  previousSecretValidUntil: z.coerce.date().nullable(),
+})
+export type IntegrationWebhookSecretRotated = z.infer<typeof integrationWebhookSecretRotatedSchema>
+
+/*
+ * ── The thread from a delivery to a run ─────────────────────────────────────────────────────────
+ *
+ * An event a delivery becomes is `<integration id>.<name>`, declared by the integration's `events`.
+ * Every one carries where it came from, beside the fields its own contract declares, so a run
+ * started by it leads back to the delivery (`agent_runs.trigger_event_id` → the event → `inboxId`).
+ */
+
+/** What every event an integration's delivery becomes carries, added by the kit. */
+export const integrationEventOriginSchema = z.object({
+  inboxId: z.string().uuid(),
+  /** The connection the delivery is for; null when an app-mode delivery has none to name. */
+  connectionId: z.string().uuid().nullable(),
+  integrationId: integrationIdSchema,
+})
+export type IntegrationEventOrigin = z.infer<typeof integrationEventOriginSchema>
+
+/** The name an integration's declared event is emitted and subscribed to under. */
+export const integrationEventName = (integrationId: string, name: string) =>
+  `${integrationId}.${name}`
+
+/**
+ * The contract the event registry holds for an integration's declared event: the integration's own
+ * `declared` contract over everything but the origin keys, which the kit adds and `declared` need
+ * not (and a `.strict()` one must not) name. Its issues carry paths and messages, never values.
+ */
+export function integrationEventSchema(declared: z.ZodType): z.ZodType {
+  return z.unknown().transform((value, ctx) => {
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+      ctx.addIssue({ code: 'custom', message: 'An event payload is an object' })
+      return z.NEVER
+    }
+    const { inboxId, connectionId, integrationId, ...own } = value as Record<string, unknown>
+    const origin = integrationEventOriginSchema.safeParse({ inboxId, connectionId, integrationId })
+    const parsed = declared.safeParse(own)
+    for (const issue of [
+      ...(origin.success ? [] : origin.error.issues),
+      ...(parsed.success ? [] : parsed.error.issues),
+    ]) {
+      ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path })
+    }
+    if (!origin.success || !parsed.success) return z.NEVER
+    const fields = parsed.data && typeof parsed.data === 'object' ? parsed.data : {}
+    return { ...fields, ...origin.data }
+  })
+}
+
+/*
+ * ── Outbound webhooks ───────────────────────────────────────────────────────────────────────────
+ *
+ * The developer declares each outbound webhook in the integration (`outbound` on
+ * `defineIntegration`): the event it follows, what to call it in plain words and the handler that
+ * shapes what is sent. **An admin has no way to add one or to name a URL.** They may only turn each
+ * declared webhook on or off for the installation, see its deliveries and run one again.
+ *
+ * - A webhook is **off until an admin turns it on**: it sends data out of the app, so nothing leaves
+ *   before someone chose that. (An MCP tool is the other way round: it only reads for an agent.)
+ * - A webhook that fails `INTEGRATION_OUTBOUND_MAX_FAILURES` times in a row is turned off with a
+ *   reason, and the admins are told. Turning it on again clears the count.
+ * - Each send is a row of the delivery log: its event, its connection, its status and what the
+ *   vendor answered. The log keeps a digest of what was sent, never the payload, and the nightly
+ *   prune deletes it after `INTEGRATIONS_RETENTION_DAYS`.
+ */
+
+/** Where a webhook is sent: the integration's `hosts`, or the address an admin entered (`baseUrl`). */
+export const INTEGRATION_OUTBOUND_TARGETS = ['hosts', 'admin'] as const
+export const integrationOutboundTargetSchema = z.enum(INTEGRATION_OUTBOUND_TARGETS)
+export type IntegrationOutboundTarget = z.infer<typeof integrationOutboundTargetSchema>
+
+/** Consecutive failures after which a webhook is turned off, with a reason, until an admin turns it on. */
+export const INTEGRATION_OUTBOUND_MAX_FAILURES = 10
+
+/** A webhook's key inside its integration: lower case, `_` or `-` inside. */
+export const INTEGRATION_OUTBOUND_KEY_PATTERN = /^[a-z][a-z0-9_-]{0,63}$/
+export const integrationOutboundKeySchema = z.string().regex(INTEGRATION_OUTBOUND_KEY_PATTERN)
+
+/**
+ * Where one send is:
+ *
+ * - `pending` — queued, or waiting for its next try (`nextRetryAt`)
+ * - `sent` — the target answered with a success
+ * - `failed` — the tries ran out, or the target refused for good; `lastError` says why. Replay sends it again
+ */
+export const INTEGRATION_OUTBOUND_STATUSES = ['pending', 'sent', 'failed'] as const
+export const integrationOutboundStatusSchema = z.enum(INTEGRATION_OUTBOUND_STATUSES)
+export type IntegrationOutboundStatus = z.infer<typeof integrationOutboundStatusSchema>
+
+/** One declared outbound webhook with this organisation's switch. */
+export const integrationOutboundSchema = z.object({
+  integrationId: integrationIdSchema,
+  key: integrationOutboundKeySchema,
+  /** The developer's words for it, such as "When an order is placed". */
+  title: z.string().min(1),
+  /** The event it follows. */
+  event: z.string().min(1),
+  target: integrationOutboundTargetSchema,
+  /** Off until an admin turns it on. */
+  enabled: z.boolean(),
+  consecutiveFailures: z.number().int().nonnegative(),
+  /** Why it was turned off by the kit, in plain words; null when it never was or was turned on since. */
+  disabledReason: z.string().nullable(),
+  disabledAt: z.coerce.date().nullable(),
+  /** When the target last accepted a delivery; null when none has. */
+  lastSentAt: z.coerce.date().nullable(),
+  /** What went wrong with the latest failed delivery, in plain words; null when the last one went through. */
+  lastError: z.string().nullable(),
+})
+export type IntegrationOutbound = z.infer<typeof integrationOutboundSchema>
+
+/** `GET /api/integrations/outbound`: the webhooks one integration declares, or every integration's. */
+export const integrationOutboundListQuerySchema = z
+  .object({ integrationId: integrationIdSchema.optional() })
+  .strict()
+export type IntegrationOutboundListQuery = z.infer<typeof integrationOutboundListQuerySchema>
+
+export const integrationOutboundListResponseSchema = z.object({
+  items: z.array(integrationOutboundSchema),
+})
+export type IntegrationOutboundListResponse = z.infer<typeof integrationOutboundListResponseSchema>
+
+/** `PUT /api/integrations/outbound/:integrationId/:key`: the one thing an admin sets. */
+export const updateIntegrationOutboundRequestSchema = z.object({ enabled: z.boolean() }).strict()
+export type UpdateIntegrationOutboundRequest = z.infer<
+  typeof updateIntegrationOutboundRequestSchema
+>
+
+/** One send as the admin's log shows it. Never what was sent: a digest only. */
+export const integrationOutboundDeliverySchema = z.object({
+  id: z.string().uuid(),
+  integrationId: integrationIdSchema,
+  key: integrationOutboundKeySchema,
+  connectionId: z.string().uuid(),
+  /** The `plugin_events` row it followed: the thread back to what happened. */
+  eventId: z.string().uuid(),
+  status: integrationOutboundStatusSchema,
+  attempts: z.number().int().nonnegative(),
+  /** What the target last answered; null before a try, or when it never answered. */
+  lastStatusCode: z.number().int().nullable(),
+  /** What went wrong, in plain words. Never the payload or a secret. */
+  lastError: z.string().nullable(),
+  nextRetryAt: z.coerce.date().nullable(),
+  sentAt: z.coerce.date().nullable(),
+  createdAt: z.coerce.date(),
+})
+export type IntegrationOutboundDelivery = z.infer<typeof integrationOutboundDeliverySchema>
+
+/** `GET /api/integrations/outbound/deliveries`: newest first, a page at a time. */
+export const integrationOutboundDeliveryListQuerySchema = z
+  .object({
+    integrationId: integrationIdSchema.optional(),
+    key: integrationOutboundKeySchema.optional(),
+    connectionId: z.string().uuid().optional(),
+    status: integrationOutboundStatusSchema.optional(),
+    page: z.coerce.number().int().min(1).default(1),
+    pageSize: z.coerce.number().int().min(1).max(200).default(25),
+  })
+  .strict()
+export type IntegrationOutboundDeliveryListQuery = z.infer<
+  typeof integrationOutboundDeliveryListQuerySchema
+>
+
+/**
+ * The data of `integration.outbound_toggled`: which webhook an admin turned on or off, and the
+ * switch before. Ids and booleans only.
+ */
+export const integrationOutboundToggledSchema = z.object({
+  integrationId: integrationIdSchema,
+  key: integrationOutboundKeySchema,
+  enabled: z.boolean(),
+  previousEnabled: z.boolean(),
+})
+export type IntegrationOutboundToggled = z.infer<typeof integrationOutboundToggledSchema>

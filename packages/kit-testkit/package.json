@@ -60,6 +60,8 @@
     "./fixtures/kit-name": "./src/fixtures/kit-name.ts",
     "./fixtures/knowledge-facts": "./src/fixtures/knowledge-facts.ts",
     "./fixtures/mcp": "./src/fixtures/mcp.ts",
+    "./fixtures/outbound-vendor": "./src/fixtures/outbound-vendor.ts",
+    "./fixtures/per-app-vendor": "./src/fixtures/per-app-vendor.ts",
     "./fixtures/platform": "./src/fixtures/platform.ts",
     "./fixtures/plugins": "./src/fixtures/plugins.ts",
     "./fixtures/request": "./src/fixtures/request.ts",

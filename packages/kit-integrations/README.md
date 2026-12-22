@@ -5,7 +5,7 @@ installation of it, the connections under that (the organisation's own or a pers
 credentials, and the abilities that guard them. A provider is a `defineIntegration` in a unit's
 `integrations` slot, never a table, a route or crypto of its own.
 
-**Not here:** webhooks (a later phase). The keyring itself is kit-core's (`identity/providers/internal/keyring.ts`); this
+**Not here:** the keyring itself is kit-core's (`identity/providers/internal/keyring.ts`); this
 package seals its credentials through it.
 
 ## Where it sits
@@ -48,6 +48,33 @@ for a scheduled probe alike. **Tools**
 (`client/tools.ts`) are built by this package's unit for every declared integration and enrich the one
 `tool.called` audit row, in a run or not.
 
+**Receiving webhooks** (`webhooks-receive.ts`, `webhooks-router.ts`): the public routes
+`/api/hooks/integrations/e/:endpointId` and `/a/:integrationId` call `receiveWebhook`, which holds every check in
+order (rate limit per endpoint and IP, a body cap, the handshake, verify, the organisation, the inbox row deduplicated
+on the delivery id, then 202 and the `integrations.inbox` job with ids only) and answers every miss with one 404. Its
+two reads before an organisation is known, each returning only a tenant id, are `webhook-routing.ts`. Standard
+Webhooks is kit-core's code, re-exported as `standard-webhooks.ts`. `integrationWebhookRouter` mounts the same at a
+vendor-fixed path (a public `outsideMounts` entry).
+
+**The inbox job** (`inbox-job.ts`, `integrations.inbox`) turns a stored delivery into events: the declaration's
+`toEvents(payload, ctx)` (the connection, and a client acting as the integration's unit for any follow-up fetch),
+each event validated against its declared contract before any is emitted, then `emitEvent` as
+`<integration id>.<name>` carrying `inboxId`, `connectionId` and `integrationId`, keyed `<inbox id>:<index>` so a
+retried job or a resend never emits twice. The row ends `processed` with the event ids, or `failed` with a fixed
+sentence (never the payload or what `toEvents` said). Its span is `integrations.inbox <id>` with the
+`rocketflare.integration.*` keys, the inbox id and the delivery id. `webhook-deliveries.ts` is what an admin reads
+and does: the list, a delivery's thread (event ids from the row, run ids from `agent_runs.trigger_event_id`) and
+Replay, which claims the row once and emits new events under a key carrying its own `replayId`.
+
+**Endpoints and subscriptions** (`webhook-subscriptions.ts`, `webhook-endpoints.ts`): a connection's endpoint
+(id, sealed secret, the vendor's subscription and its expiry) is made when it connects (`finishConnect`); `subscribe`
+runs deferred, and a failure leaves the connection connected and `degraded` with words (Test retries it; a probe that
+works does not clear it). The hourly task (`renewDueSubscriptions`) renews before the expiry, a failed renewal is
+`degraded`, and every vendor call about an endpoint is single-flight through `claimed_by` on its row.
+`revokeAtVendor` unsubscribes first, while the credential exists. `webhook-endpoints.ts` is the admin's list and
+rotation: the new secret current, the old one kept until the cut-over, the vendor told through `renew` or
+`subscribe`, one audit row; the secret is shown once, and only for an integration with no `subscribe`.
+
 **Remote MCP servers** (`mcp.ts`, `mcp-connect.ts`) are integrations an admin adds at run time under the reserved
 id `mcp`: a row in `integration_mcp_servers`, its connections ordinary connections (slot = the server's id), so the
 vault, refresh, counters, health and notices above are theirs too. `mcpRegistered` turns a row into the registration
@@ -85,7 +112,16 @@ connections (an organisation's) or the owner (a person's), one in-app notice and
 24 hours unless worse, in plain words (`plainWords`: what happened, what to do, never OAuth, token, scope,
 webhook, endpoint, tenant or payload). `home.ts` is Home's "Integrations need attention" (nothing when all is
 well), `admin.ts` the platform's counts by state (counts and ids only), `retention.ts` the nightly prune
-(`INTEGRATIONS_RETENTION_DAYS`). The scaffold is `pnpm integration new`; the tests' helpers are
+(`INTEGRATIONS_RETENTION_DAYS`).
+
+**Outbound webhooks** (`outbound-job.ts`, `outbound.ts`): the integration declares each (`outbound`, `on(event, title,
+handler, { target })`); this unit derives one event subscriber per webhook, so it rides the kit's event delivery, and
+an event enqueues one `integrations.outbound` job (ids only) per organisation connection where the flag, the declaring
+unit, the installation and the key's switch are all on. The job makes or finds the delivery row (unique on connection,
+key and event: a redelivered event sends once), claims it by moving `attempts`, runs the handler as `system:<unit>`
+with the connection's client pinned to `hosts` or the admin's address, and leaves the row `sent`, retrying (the queue's
+backoff) or `failed`. `INTEGRATIONS_OUTBOUND_MAX_FAILURES` failed deliveries in a row turn the key off and tell the
+admins once. Admins switch, read the log and Replay through `outbound.ts`; there is no way to add one. The scaffold is `pnpm integration new`; the tests' helpers are
 `@testkit/integrations`.
 
 ## Where a new thing goes

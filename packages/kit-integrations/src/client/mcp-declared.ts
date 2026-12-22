@@ -66,13 +66,20 @@ export function isDeclaredMcp(definition: IntegrationDefinition): definition is 
   return definition.kind === 'mcp' && definition.mcp !== undefined
 }
 
-/** The server's address: the declared `url`, or the admin's address joined with `path`. */
+/**
+ * The server's address: the declared `url`, or the admin's address joined with `path`. The address
+ * keeps the path it was entered with, as `client.fetch('/x')` does: `path` is appended to it (its
+ * query is not carried), and with no `path` the address is the server's, as entered.
+ */
 export function declaredMcpUrl(definition: McpDefinition, baseUrl: string | null): string {
   if (definition.mcp.url) return definition.mcp.url
   if (!baseUrl) {
     throw new IntegrationError('base_url_missing', 'Enter the address first')
   }
-  return new URL(definition.mcp.path ?? '/', baseUrl).toString()
+  const address = new URL(baseUrl)
+  const path = definition.mcp.path
+  if (path === undefined) return address.toString()
+  return new URL(`${address.origin}${address.pathname.replace(/\/+$/, '')}${path}`).toString()
 }
 
 /** A session with the server over `client`: pinned, credentialed and recorded by the client. */

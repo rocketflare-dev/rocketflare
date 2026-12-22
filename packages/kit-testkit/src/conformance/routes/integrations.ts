@@ -27,22 +27,43 @@
  *   (400); `refreshIntegrationMcpToolsRoute` with no connection is its 409; a member gets the 403
  *   of each change and of the tool list; an unknown server is the 404 of each; removal answers 204
  *   and the server is gone; dark, each is 404.
+ * - N9 PROMISED: `listIntegrationMcpMyToolsRoute`, `updateIntegrationMcpMyToolsRoute` and
+ *   `resetIntegrationMcpMyToolsRoute` answer the owner of the connection what parses; a choice for a
+ *   tool the server never listed is 400; another person, an unknown id and dark are 404.
+ * - N10 PROMISED: the deliveries' list answers the owner what parses (an empty page for an
+ *   integration that received none) and a member the same empty page; one delivery and its Replay
+ *   are the declared 404 for an unknown id; dark, 404 `feature_disabled`.
+ * - N11 PROMISED: the endpoints' list answers the owner what parses (none for an integration that
+ *   made none) and a member the same empty list; rotating an unknown endpoint's secret is the
+ *   declared 404; dark, 404 `feature_disabled`.
+ * - N12 PROMISED: the outbound webhooks: the list and the delivery log answer the owner what parses
+ *   (none declared by the check's integration, an empty log); a switch for a webhook the
+ *   integration never declared, or an unknown integration, and a Replay of an unknown delivery are
+ *   the declared 404; dark, each is 404 `feature_disabled`.
  * - Each route refuses a request with no credentials.
  */
 
 import {
   addIntegrationMcpServerRoute,
   disconnectIntegrationConnectionRoute,
+  getIntegrationDeliveryRoute,
   getIntegrationMcpPolicyRoute,
   getIntegrationOverviewRoute,
   listIntegrationConnectionsRoute,
+  listIntegrationDeliveriesRoute,
   listIntegrationMcpMyToolsRoute,
   listIntegrationMcpServersRoute,
   listIntegrationMcpToolsRoute,
+  listIntegrationOutboundDeliveriesRoute,
+  listIntegrationOutboundRoute,
+  listIntegrationWebhookEndpointsRoute,
   refreshIntegrationMcpToolsRoute,
   removeIntegrationConnectionRoute,
   removeIntegrationMcpServerRoute,
+  replayIntegrationDeliveryRoute,
+  replayIntegrationOutboundDeliveryRoute,
   resetIntegrationMcpMyToolsRoute,
+  rotateIntegrationWebhookSecretRoute,
   startIntegrationConnectionRoute,
   startIntegrationMcpConnectionRoute,
   testIntegrationConnectionRoute,
@@ -50,6 +71,7 @@ import {
   updateIntegrationMcpMyToolsRoute,
   updateIntegrationMcpPolicyRoute,
   updateIntegrationMcpToolsRoute,
+  updateIntegrationOutboundRoute,
 } from '@rocketflare/kit-contracts/routes/integrations'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { apiKeyAuth, defineIntegration } from '@rocketflare/kit-integrations/define'
@@ -526,6 +548,124 @@ export const describeIntegrationsRoutes = conformance(
       )
     })
 
+    it('N10 integrations.webhooks: the list parses (empty for a member too); an unknown delivery is 404; dark is 404', async () => {
+      const { owner, member } = await org()
+      const query = { query: { integrationId: CONFORMANCE_INTEGRATION } }
+      for (const who of [owner, member]) {
+        const page = (await expectAnswer(
+          host,
+          listIntegrationDeliveriesRoute,
+          await callAs(host, listIntegrationDeliveriesRoute, who, query)
+        )) as { items: unknown[] }
+        expect(page.items).toEqual([])
+      }
+      for (const route of [getIntegrationDeliveryRoute, replayIntegrationDeliveryRoute]) {
+        await expectRefusal(
+          await callAs(host, route, owner, params(NO_SUCH_ID)),
+          declared(route, 404, 'not_found')
+        )
+        await expectRefusal(
+          await callAs(host, route, owner, params(NO_SUCH_ID), { without: 'integrations' }),
+          declared(route, 404, 'feature_disabled')
+        )
+      }
+      await expectRefusal(
+        await callAs(host, listIntegrationDeliveriesRoute, owner, query, {
+          without: 'integrations',
+        }),
+        declared(listIntegrationDeliveriesRoute, 404, 'feature_disabled')
+      )
+    })
+
+    it('N11 integrations.webhooks endpoints: the list parses (empty for a member too); an unknown endpoint is 404; dark is 404', async () => {
+      const { owner, member } = await org()
+      const query = { query: { integrationId: CONFORMANCE_INTEGRATION } }
+      for (const who of [owner, member]) {
+        const list = (await expectAnswer(
+          host,
+          listIntegrationWebhookEndpointsRoute,
+          await callAs(host, listIntegrationWebhookEndpointsRoute, who, query)
+        )) as { items: unknown[] }
+        expect(list.items).toEqual([])
+      }
+      await expectRefusal(
+        await callAs(host, rotateIntegrationWebhookSecretRoute, owner, {
+          ...params(NO_SUCH_ID),
+          body: { overlapMinutes: 60 },
+        }),
+        declared(rotateIntegrationWebhookSecretRoute, 404, 'not_found')
+      )
+      await expectRefusal(
+        await callAs(
+          host,
+          rotateIntegrationWebhookSecretRoute,
+          owner,
+          { ...params(NO_SUCH_ID), body: { overlapMinutes: 60 } },
+          { without: 'integrations' }
+        ),
+        declared(rotateIntegrationWebhookSecretRoute, 404, 'feature_disabled')
+      )
+      await expectRefusal(
+        await callAs(host, listIntegrationWebhookEndpointsRoute, owner, query, {
+          without: 'integrations',
+        }),
+        declared(listIntegrationWebhookEndpointsRoute, 404, 'feature_disabled')
+      )
+    })
+
+    it('N12 integrations.outbound: the list and the log parse; an undeclared switch and an unknown delivery are 404; dark is 404', async () => {
+      const { owner } = await org()
+      const query = { query: { integrationId: CONFORMANCE_INTEGRATION } }
+      const list = (await expectAnswer(
+        host,
+        listIntegrationOutboundRoute,
+        await callAs(host, listIntegrationOutboundRoute, owner, query)
+      )) as { items: unknown[] }
+      expect(list.items).toEqual([])
+      const log = (await expectAnswer(
+        host,
+        listIntegrationOutboundDeliveriesRoute,
+        await callAs(host, listIntegrationOutboundDeliveriesRoute, owner, query)
+      )) as { items: unknown[] }
+      expect(log.items).toEqual([])
+      const undeclared = {
+        params: { integrationId: CONFORMANCE_INTEGRATION, key: 'never-declared' },
+        body: { enabled: true },
+      }
+      await expectRefusal(
+        await callAs(host, updateIntegrationOutboundRoute, owner, undeclared),
+        declared(updateIntegrationOutboundRoute, 404, 'not_found')
+      )
+      await expectRefusal(
+        await callAs(host, updateIntegrationOutboundRoute, owner, {
+          params: { integrationId: 'no-such-integration', key: 'never-declared' },
+          body: { enabled: true },
+        }),
+        declared(updateIntegrationOutboundRoute, 404, 'not_found')
+      )
+      await expectRefusal(
+        await callAs(host, replayIntegrationOutboundDeliveryRoute, owner, params(NO_SUCH_ID)),
+        declared(replayIntegrationOutboundDeliveryRoute, 404, 'not_found')
+      )
+      const dark = { without: 'integrations' as const }
+      await expectRefusal(
+        await callAs(host, listIntegrationOutboundRoute, owner, query, dark),
+        declared(listIntegrationOutboundRoute, 404, 'feature_disabled')
+      )
+      await expectRefusal(
+        await callAs(host, listIntegrationOutboundDeliveriesRoute, owner, query, dark),
+        declared(listIntegrationOutboundDeliveriesRoute, 404, 'feature_disabled')
+      )
+      await expectRefusal(
+        await callAs(host, updateIntegrationOutboundRoute, owner, undeclared, dark),
+        declared(updateIntegrationOutboundRoute, 404, 'feature_disabled')
+      )
+      await expectRefusal(
+        await callAs(host, replayIntegrationOutboundDeliveryRoute, owner, params(NO_SUCH_ID), dark),
+        declared(replayIntegrationOutboundDeliveryRoute, 404, 'feature_disabled')
+      )
+    })
+
     const one = () => ({ params: { id: NO_SUCH_ID } })
     const integration = () => withIntegration
     itRequiresSignIn(host, getIntegrationOverviewRoute)
@@ -541,6 +681,29 @@ export const describeIntegrationsRoutes = conformance(
     itRequiresSignIn(host, disconnectIntegrationConnectionRoute, one)
     itRequiresSignIn(host, removeIntegrationConnectionRoute, one)
     itRequiresSignIn(host, testIntegrationConnectionRoute, one)
+    itRequiresSignIn(host, listIntegrationDeliveriesRoute, () => ({
+      query: { integrationId: CONFORMANCE_INTEGRATION },
+    }))
+    itRequiresSignIn(host, getIntegrationDeliveryRoute, one)
+    itRequiresSignIn(host, replayIntegrationDeliveryRoute, one)
+    itRequiresSignIn(host, listIntegrationWebhookEndpointsRoute, () => ({
+      query: { integrationId: CONFORMANCE_INTEGRATION },
+    }))
+    itRequiresSignIn(host, rotateIntegrationWebhookSecretRoute, () => ({
+      ...one(),
+      body: { overlapMinutes: 60 },
+    }))
+    itRequiresSignIn(host, listIntegrationOutboundRoute, () => ({
+      query: { integrationId: CONFORMANCE_INTEGRATION },
+    }))
+    itRequiresSignIn(host, updateIntegrationOutboundRoute, () => ({
+      params: { integrationId: CONFORMANCE_INTEGRATION, key: 'never-declared' },
+      body: { enabled: true },
+    }))
+    itRequiresSignIn(host, listIntegrationOutboundDeliveriesRoute, () => ({
+      query: { integrationId: CONFORMANCE_INTEGRATION },
+    }))
+    itRequiresSignIn(host, replayIntegrationOutboundDeliveryRoute, one)
     itRequiresSignIn(host, listIntegrationMcpServersRoute)
     itRequiresSignIn(host, getIntegrationMcpPolicyRoute)
     itRequiresSignIn(host, listIntegrationMcpToolsRoute, one)

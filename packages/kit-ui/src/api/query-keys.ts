@@ -96,6 +96,20 @@ const CORE_QUERY_KEYS = {
     mcpMyTools: (connectionId: string) =>
       ['integrations', 'mcp', 'my-tools', connectionId] as const,
     /** The connections to remote MCP servers: `all` for an admin, `mine` for a member */
+    /** What one integration received from its vendor, newest first, `size` of them */
+    deliveries: (integrationId: string, size: number) =>
+      ['integrations', 'webhooks', 'deliveries', integrationId, size] as const,
+    /** One delivery's thread: the runs it started */
+    delivery: (id: string) => ['integrations', 'webhooks', 'delivery', id] as const,
+    /** The addresses one integration's vendor sends to */
+    endpoints: (integrationId: string) =>
+      ['integrations', 'webhooks', 'endpoints', integrationId] as const,
+    /** The outbound webhooks one integration declares, with this organisation's switches */
+    outbound: (integrationId: string) =>
+      ['integrations', 'outbound', 'list', integrationId] as const,
+    /** The send log of one integration, newest first, `size` of them */
+    outboundDeliveries: (integrationId: string, size: number) =>
+      ['integrations', 'outbound', 'deliveries', integrationId, size] as const,
     mcpConnections: (owner: 'all' | 'mine') =>
       ['integrations', 'mcp', 'connections', owner] as const,
   },

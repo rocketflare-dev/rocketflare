@@ -16,6 +16,10 @@
  */
 
 import {
+  integrationEventName,
+  integrationEventSchema,
+} from '@rocketflare/kit-contracts/integrations'
+import {
   type EventNameOf,
   type EventPayloadOf,
   eventNameProblem,
@@ -62,6 +66,14 @@ export interface EventDefinition {
 export interface EventSourceUnit {
   readonly id: string
   readonly shared?: Pick<SharedPlugin, 'id' | 'events'>
+  /**
+   * The integrations a unit declares (`kit:integrations`): each one's `events` are the events its
+   * webhook deliveries become, registered as `<integration id>.<name>`.
+   */
+  readonly integrations?: readonly {
+    readonly id: string
+    readonly events?: Readonly<Record<string, ZodTypeAny>>
+  }[]
 }
 
 const tables = new WeakMap<readonly EventSourceUnit[], ReadonlyMap<string, EventDefinition>>()
@@ -82,10 +94,22 @@ export function eventDefinitions(
   }
   for (const unit of units) {
     const declared = unit.shared
-    if (!declared) continue
-    for (const [name, schema] of Object.entries(declared.events ?? {})) {
-      if (eventNameProblem(declared.id, name) !== null || table.has(name)) continue
+    for (const [name, schema] of Object.entries(declared?.events ?? {})) {
+      if (!declared || eventNameProblem(declared.id, name) !== null || table.has(name)) continue
       table.set(name, { name, source: declared.id, schema })
+    }
+    // An integration's declared events: `<integration id>.<name>`, each carrying where it came
+    // from. The integration's id names them, not the unit's, so a unit may declare several.
+    for (const integration of unit.integrations ?? []) {
+      for (const [short, schema] of Object.entries(integration.events ?? {})) {
+        const name = integrationEventName(integration.id, short)
+        if (table.has(name)) continue
+        table.set(name, {
+          name,
+          source: declared?.id ?? unit.id,
+          schema: integrationEventSchema(schema),
+        })
+      }
     }
   }
   tables.set(units, table)

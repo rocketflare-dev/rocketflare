@@ -85,4 +85,6 @@ export const handlers: { [T in JobType]: (job: JobOf<T>) => string } = {
   'event.deliver': job => job.payload.subscriber,
   'knowledge.extract': job => job.payload.documentId,
   'document.contextualize': job => job.payload.documentId,
+  'integrations.inbox': job => job.payload.inboxId,
+  'integrations.outbound': job => job.payload.eventId,
 }

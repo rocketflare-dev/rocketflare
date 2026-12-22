@@ -18,6 +18,9 @@
  * the record itself. The integrations routes (`/api/integrations`) joined it with their mount, and
  * the public callback beneath it (`/api/integrations/callback`) after the example plugin's hooks,
  * then the app's client metadata document beside the callback and the remote MCP servers' routes,
+ * then the public webhook receiving routes after them (`/api/hooks/integrations`), and the
+ * deliveries' list, detail and Replay in the integrations router (`/api/integrations/webhooks`),
+ * then the endpoints' list and their secret rotation beside them,
  * and chat's approval routes (`/api/chat/conversations/:id/approvals/:approvalId`, and its `/continue`)
  * after its turn. A remote server's trust route (`PUT …/mcp/servers/:id/trust`) then left it: each
  * tool's choice replaced the trust.

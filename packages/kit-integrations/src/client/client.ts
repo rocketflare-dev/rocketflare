@@ -23,6 +23,7 @@
  * caller's. **`sdk(factory)`** hands the factory `fetch` (preferred) and `accessToken()`.
  */
 
+import { normalisePublicUrl } from '@rocketflare/kit-contracts/integrations'
 import { activeSpan, withActiveSpan } from '@rocketflare/kit-core/observability/internal/context'
 import {
   ATTR,
@@ -125,14 +126,30 @@ export function createIntegrationClient(
     readonly acting: ActingParty
     /** The installation's address (`installations.base_url`); null when it has none. */
     readonly baseUrl: string | null
+    /**
+     * Narrows where the client may call. Absent: the declared `hosts` and the installation's
+     * address. `declared`: the declared hosts only, the address never. `address`: the installation's
+     * address only, no declared host. An outbound webhook goes to one of them (`target`).
+     */
+    readonly pin?: 'declared' | 'address'
   }
 ): IntegrationClient {
   const { registered, row, acting } = target
   const { definition } = registered
   // The installation's own host joins the declared ones; with none entered a declaration that asks
   // for one calls nowhere.
-  const address = pinnableBaseUrl(definition.baseUrl !== undefined, target.baseUrl)
-  const pinnedHosts = address ? [...definition.hosts, address.hostname] : definition.hosts
+  const address =
+    target.pin === 'declared'
+      ? null
+      : pinnableBaseUrl(definition.baseUrl !== undefined, target.baseUrl)
+  const pinnedHosts =
+    target.pin === 'address'
+      ? address
+        ? [address.hostname]
+        : []
+      : address
+        ? [...definition.hosts, address.hostname]
+        : definition.hosts
   const limits = { ...DEFAULT_CLIENT_LIMITS, ...env.limits }
   const sleep = sleepFor(env)
   const now = () => (env.now ?? (() => new Date()))()
@@ -270,15 +287,18 @@ export function createIntegrationClient(
   }
 
   function toUrl(input: string | URL): URL {
-    if (definition.baseUrl && !address) {
+    if (target.pin !== 'declared' && definition.baseUrl && !address) {
       throw new IntegrationError('base_url_missing', 'Enter the address first')
     }
     let url: URL
     try {
       const text = String(input)
-      // A path ("/rest/api/2/myself") is joined to the installation's address; the pin checks the result.
-      const path = address && text.startsWith('/')
-      url = path ? new URL(text, address.origin) : new URL(text)
+      // A path ("/rest/api/2/myself") is appended to the installation's address, after the path it was
+      // entered with; its query is not carried. "//host/x" is not a path. The pin checks the result.
+      const path = address && text.startsWith('/') && !text.startsWith('//')
+      url = path
+        ? new URL(`${address.origin}${address.pathname.replace(/\/+$/, '')}${text}`)
+        : new URL(text)
     } catch {
       throw new IntegrationError('host_not_allowed', 'The URL is not an absolute URL')
     }
@@ -454,6 +474,6 @@ export function createIntegrationClient(
     },
     connection: { id: row.id, ownerType: row.ownerType, ownerUserId: row.ownerUserId },
     actingAs: acting.actingAs,
-    baseUrl: address?.origin ?? null,
+    baseUrl: address ? normalisePublicUrl(address) : null,
   }
 }

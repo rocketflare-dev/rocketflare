@@ -57,6 +57,17 @@ export function stateFromCounters(
   return null
 }
 
+/**
+ * The codes of a problem the webhook subscription caused (`webhook-subscriptions.ts`): the vendor
+ * is not sending updates, or the subscription could not be renewed. Traffic or a probe that looks
+ * fine does not clear one (the calls we make work; the vendor's calls to us do not): a successful
+ * subscribe or renew does.
+ */
+export const WEBHOOK_SUBSCRIBE_FAILED_CODE = 'webhook_subscribe_failed'
+export const WEBHOOK_RENEW_FAILED_CODE = 'webhook_renew_failed'
+export const isWebhookProblem = (code: string | null | undefined): boolean =>
+  code === WEBHOOK_SUBSCRIBE_FAILED_CODE || code === WEBHOOK_RENEW_FAILED_CODE
+
 /** What a move needs: the database, the units (for titles), the clock and who it runs as. */
 export interface HealthEnv {
   readonly db: IntegrationsDatabase
@@ -102,7 +113,7 @@ export async function moveToState(
   env: HealthEnv,
   row: ConnectionRow,
   next: IntegrationConnectionState,
-  found: 'counters' | 'probe',
+  found: 'counters' | 'probe' | 'webhook',
   problem?: Omit<IntegrationProblem, 'at'> | null
 ): Promise<boolean> {
   if (row.state === next || row.state === 'disconnected') return false
@@ -159,6 +170,8 @@ export async function moveToState(
 export async function settleFromCounters(env: HealthEnv, row: ConnectionRow): Promise<boolean> {
   const now = (env.now ?? (() => new Date()))()
   const next = stateFromCounters(row.state, await recentTotals(env.db, row, now))
+  // Good traffic does not say the vendor is sending us updates.
+  if (next === 'healthy' && isWebhookProblem(row.lastProblem?.code)) return false
   return next ? moveToState(env, row, next, 'counters') : false
 }
 
@@ -225,6 +238,8 @@ export async function probeIdleConnections(
         message: `The check could not reach ${title}. Choose Test connection to try again.`,
       }
     }
+    // A probe that works does not clear a subscription problem: only a subscribe or renew does.
+    const keepsWebhookProblem = verdict.ok && isWebhookProblem(row.lastProblem?.code)
     const next: IntegrationConnectionState = verdict.ok
       ? 'healthy'
       : verdict.needsReconnect
@@ -234,7 +249,7 @@ export async function probeIdleConnections(
     const problem = verdict.ok
       ? null
       : { code: verdict.code, message: problemFor(title, next)?.message ?? '' }
-    if (await moveToState(env, row, next, 'probe', problem)) changed++
+    if (!keepsWebhookProblem && (await moveToState(env, row, next, 'probe', problem))) changed++
     else {
       await env.db
         .update(integrationConnections)

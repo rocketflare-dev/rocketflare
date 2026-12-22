@@ -797,6 +797,24 @@ export const LAYOUT = Object.freeze({
       'schema.ts': 'new in 1.x: the package’s schema slice',
       'tables/mcp.ts':
         'new in 1.x: the organisation’s integration settings and the remote MCP servers’ tables',
+      'tables/outbound.ts': 'new in 1.x: the outbound webhooks’ switches and delivery log',
+      'tables/webhooks.ts': 'new in 1.x: the inbound webhooks’ endpoints and inbox',
+      'webhooks-receive.ts':
+        'new in 1.x: receiving a vendor’s webhook delivery, every check in its order',
+      'webhooks-router.ts':
+        'new in 1.x: the receiving handler over a request, and a router for a vendor-fixed path',
+      'webhook-routing.ts':
+        'new in 1.x: the two cross-tenant reads that find a delivery’s organisation',
+      'standard-webhooks.ts': 'new in 1.x: Standard Webhooks for integrations, kit-core’s code',
+      'inbox-job.ts': 'new in 1.x: the `integrations.inbox` job',
+      'outbound.ts':
+        'new in 1.x: the admin’s outbound webhooks: the switches, the delivery log and Replay',
+      'outbound-job.ts': 'new in 1.x: the outbound subscribers and the `integrations.outbound` job',
+      'webhook-deliveries.ts': 'new in 1.x: the admin’s deliveries, a delivery’s thread and Replay',
+      'webhook-endpoints.ts': 'new in 1.x: the admin’s endpoints and rotating an endpoint’s secret',
+      'webhook-subscriptions.ts':
+        'new in 1.x: an endpoint’s life with the vendor: made on connect, subscribed, renewed, ended',
+      'connection-view.ts': 'new in 1.x: a connection row as it goes on the wire',
       'define.ts': 'new in 1.x: `defineIntegration`, what a provider declares',
       'registry.ts': 'new in 1.x: the units’ integrations, composed and validated',
       'installations.ts': 'new in 1.x: an organisation’s installations and the overview',
@@ -1114,6 +1132,10 @@ export const LAYOUT = Object.freeze({
         'one AI tool connection as the integration card is: status, Test connection, Connect, Turn off, trust and Remove, beside the cards it matches',
       'components/integrations/McpToolPicker.tsx':
         "the tools of one AI tool connection with the admin's switch and override, beside the card that holds it",
+      'components/integrations/IntegrationUpdates.tsx':
+        'the card\'s "Updates from <Vendor>": what the vendor sent, Replay, the address with Copy and Rotate secret, under its Details, beside the card that holds it',
+      'components/integrations/IntegrationOutbound.tsx':
+        'the card\'s "Sends to <Vendor>": the declared sends with their switch, Turn on again and Recent sends with Replay, under its Details, beside the card that holds it',
       'components/integrations/McpOverview.tsx':
         "Settings → AI tool connections: the organisation's setting, the list and Add, beside the cards",
       'components/integrations/MyConnectionsView.tsx':
@@ -1630,6 +1652,10 @@ export const LAYOUT = Object.freeze({
     added: {
       'integrations.ts':
         'new in 1.x: `@testkit/integrations`: a fake vendor that asserts host pinning and records who each call ran as, `connectAs`, and the copyable tenant-isolation and over-MCP cases',
+      'fixtures/outbound-vendor.ts':
+        'a fixture integration with one outbound webhook to the admin-entered address, signed with Standard Webhooks, on the kit’s own run-settled event: what a test of outbound webhooks installs',
+      'fixtures/per-app-vendor.ts':
+        'a generic per-app webhook vendor (one URL for the integration, an operator secret, a URL-validation handshake, a signed timestamp, an account id in the payload) with the agent its event starts: what a test of `app`-mode inbound webhooks installs',
       'fixtures/cli.ts':
         "a CLI command's in-process test context, public: a domain's or a plugin's CLI test uses it instead of copying kit-cli's own helpers",
       'fixtures/agent-runs.ts':

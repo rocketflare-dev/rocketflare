@@ -161,7 +161,9 @@ IPs whose signature is the gate; `bodyLimitBytes` is at most 10 MB.
 
 A webhook URL the vendor fixes is an outside mount in `withRoutes`:
 `outsideMounts: [{ path, router, access: 'public', reason, rateLimit?, bodyLimitBytes? }]`. The handler
-verifies the signature before anything else. `access: 'authed'` (optional `gate`) adds auth. Details:
+verifies the signature before anything else; for a declared integration's `webhooks`, mount
+`integrationWebhookRouter({ mode, id })` (`@rocketflare/kit-sdk/integrations`), which runs the kit's checks.
+`access: 'authed'` (optional `gate`) adds auth. Details:
 `.claude/rules/kit/plugin-server.md`, "Routes".
 
 ## Identity and SSO

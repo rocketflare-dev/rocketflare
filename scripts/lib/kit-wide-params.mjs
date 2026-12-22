@@ -80,6 +80,20 @@ export const CARRIERS = Object.freeze([
       "`@testkit/integration`: hands the test's handle to the real jobs consumer as `createDb`, so every subscriber's handler (a plugin's, an app's) receives it as `JobContext.db`",
   }),
   Object.freeze({
+    type: 'Database',
+    file: 'packages/kit-testkit/src/internal/events.ts',
+    name: 'runQueuedJobs',
+    reason:
+      "`@testkit/integration`: hands the test's handle to the real jobs consumer as `createDb`, so a queued job of any one type (a webhook's `integrations.inbox`, a plugin's own) runs as it does in production",
+  }),
+  Object.freeze({
+    type: 'Database',
+    file: 'packages/kit-testkit/src/internal/events.ts',
+    name: 'runQueued',
+    reason:
+      "`@testkit/integration`: hands the test's handle to the real jobs consumer as `createDb`, so a queued job of any one type (a webhook's `integrations.inbox`, a plugin's own) runs as it does in production",
+  }),
+  Object.freeze({
     type: 'AppConfig',
     file: 'packages/kit-tools/src/dev/agent-replay.ts',
     name: 'borrowModels',

@@ -477,6 +477,13 @@
       "when": 1797971828005,
       "tag": "0067_kit-integrations-mcp-personal-choices",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1797975823710,
+      "tag": "0068_kit-integrations-webhooks-outbound",
+      "breakpoints": true
     }
   ]
 }

@@ -26,10 +26,17 @@
     "./mcp-connect": "./src/mcp-connect.ts",
     "./mcp-personal": "./src/mcp-personal.ts",
     "./notices": "./src/notices.ts",
+    "./outbound": "./src/outbound.ts",
+    "./outbound-job": "./src/outbound-job.ts",
     "./probe": "./src/probe.ts",
     "./registry": "./src/registry.ts",
     "./schema": "./src/schema.ts",
-    "./unit": "./src/unit.ts"
+    "./standard-webhooks": "./src/standard-webhooks.ts",
+    "./unit": "./src/unit.ts",
+    "./webhook-deliveries": "./src/webhook-deliveries.ts",
+    "./webhook-endpoints": "./src/webhook-endpoints.ts",
+    "./webhooks-receive": "./src/webhooks-receive.ts",
+    "./webhooks-router": "./src/webhooks-router.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

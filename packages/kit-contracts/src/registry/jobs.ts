@@ -175,6 +175,36 @@ export const eventDeliverPayloadSchema = z.object({
 })
 export type EventDeliverPayload = z.infer<typeof eventDeliverPayloadSchema>
 
+/**
+ * Turn one received webhook delivery into its events (`kit:integrations`). Ids only: the payload
+ * the vendor sent stays in its `integration_inbox` row, which the handler reads under the tenant
+ * predicate. Enqueued by the receiving route once the row is written.
+ */
+export const integrationsInboxPayloadSchema = z.object({
+  tenantId: z.string().uuid(),
+  inboxId: z.string().uuid(),
+  /**
+   * Set by an admin's Replay: this run's own id, so its events get idempotency keys of their own
+   * and start runs again. A queue retry of the same message keeps it, so a retry emits nothing twice.
+   */
+  replayId: z.string().uuid().optional(),
+})
+export type IntegrationsInboxPayload = z.infer<typeof integrationsInboxPayloadSchema>
+
+/**
+ * `integrations.outbound`: one send of one declared outbound webhook, to one connection, for one
+ * event. Ids only: the event is re-read from `plugin_events`, and the handler makes the body. Enqueued
+ * by the event's delivery to the integrations unit (`./outbound-job.ts`) or by an admin's Replay.
+ */
+export const integrationsOutboundPayloadSchema = z.object({
+  tenantId: z.string().uuid(),
+  integrationId: z.string().min(1).max(64),
+  key: z.string().min(1).max(64),
+  eventId: z.string().uuid(),
+  connectionId: z.string().uuid(),
+})
+export type IntegrationsOutboundPayload = z.infer<typeof integrationsOutboundPayloadSchema>
+
 // ---- Envelope ------------------------------------------------------------------------------
 
 /**
@@ -193,6 +223,11 @@ export const CORE_JOB_VARIANTS = [
   z.object({
     type: z.literal('document.contextualize'),
     payload: documentContextualizePayloadSchema,
+  }),
+  z.object({ type: z.literal('integrations.inbox'), payload: integrationsInboxPayloadSchema }),
+  z.object({
+    type: z.literal('integrations.outbound'),
+    payload: integrationsOutboundPayloadSchema,
   }),
 ] as const
 

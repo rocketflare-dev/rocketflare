@@ -28,6 +28,7 @@ import { readCredentials } from './internal/credentials'
 import { MCP_GRANT_ISSUER_FIELD, mcpOAuthApp } from './mcp'
 import { registeredIntegration } from './registry'
 import { integrationInstallations, integrationMcpServers } from './schema'
+import { unsubscribeAtVendor } from './webhook-subscriptions'
 
 export const REVOKE_FAILED_CODE = 'revoke_failed'
 export const REVOKE_FAILED_MESSAGE =
@@ -51,6 +52,26 @@ export async function revokeAtVendor(scope: Revoker, row: ConnectionRow): Promis
   const registered = registeredIntegration(units, row.integrationId)
   if (!registered) return null
   const { definition } = registered
+  // First, while the credential still exists: the vendor stops sending before the sign-in is revoked.
+  const party: ActingParty | null =
+    scope.acting ??
+    (scope.auth
+      ? { actor: actorOfAuth(scope.auth), userId: scope.auth.user.id, actingAs: 'person' }
+      : null)
+  if (party && definition.webhooks?.unsubscribe) {
+    await unsubscribeAtVendor(
+      {
+        db,
+        cfg,
+        units,
+        actor: party.actor,
+        ...(scope.client && { client: scope.client }),
+        ...(scope.logger && { logger: scope.logger }),
+      },
+      row,
+      party
+    )
+  }
   const oauth = definition.auth.find((a): a is OAuth2Auth => a.kind === 'oauth2')
   const revocationUrl = oauth?.revocationUrl
   if (!revocationUrl && !definition.revoke) return null
@@ -92,11 +113,6 @@ export async function revokeAtVendor(scope: Revoker, row: ConnectionRow): Promis
     }
     if (definition.revoke) {
       step = 'revoke'
-      const party =
-        scope.acting ??
-        (scope.auth
-          ? { actor: actorOfAuth(scope.auth), userId: scope.auth.user.id, actingAs: 'person' }
-          : null)
       if (!party) throw new Error('no acting party')
       const client = createIntegrationClient(env, {
         registered,

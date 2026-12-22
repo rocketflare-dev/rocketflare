@@ -24,6 +24,13 @@ export const credentialAad = (rowId: string) => `integration_credentials:${rowId
 export const ownAppSecretAad = (installationId: string) =>
   `integration_installations:${installationId}:own_app_secret`
 
+/**
+ * The AAD a webhook endpoint's secret is bound to. The current and the previous secret share it, so
+ * a rotation moves a ciphertext from one column to the other without opening it.
+ */
+export const webhookSecretAad = (endpointId: string) =>
+  `integration_webhook_endpoints:${endpointId}:secret`
+
 /** The AAD a remote MCP server's registered OAuth client is bound to. */
 export const mcpOAuthClientAad = (serverId: string) =>
   `integration_mcp_servers:${serverId}:oauth_client`

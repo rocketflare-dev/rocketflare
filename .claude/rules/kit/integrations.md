@@ -59,6 +59,76 @@ its config into the unit's shared `config`. `pnpm cli integrations connect <id>`
   `(tenant_id, connection_id)` to the connection, `onDelete: 'cascade'`. Never a jsonb on the connection, and
   never a cascade left out: removing a connection would strand the rows
 
+## Receiving webhooks
+
+- **Declare `webhooks: defineWebhooks(events, {...})` and `events` (zod contracts); never a route of your own.**
+  The kit's routes rate-limit, cap the body, answer the `handshake`, verify, deduplicate, store, answer 202 and
+  enqueue. A vendor-fixed path is a public `outsideMounts` entry over `integrationWebhookRouter({ mode, id })`,
+  with its reason
+- **Pick the mode by who registers the URL.** `endpoint`: the vendor is told a URL per connection (an
+  organisation's own account, a vendor that takes a subscription call): the kit makes the endpoint and its secret
+  when the connection connects. `app`: one URL for the whole integration, registered once by the operator in the
+  vendor's app console, signed with an operator secret (`appSecretKey`, a name set by `pnpm provision`, never a
+  toml value); `resolveInstallation` names the vendor account and the kit finds the organisation by it
+- **A declaration needs**: `mode`, `toEvents`, and `events`; a provider `verify` (default is Standard
+  Webhooks) needs `deliveryId`; `handshake` for a vendor's URL check; `subscribe` with `unsubscribe` (and
+  `renew`) when the vendor expires subscriptions. `defineIntegration` refuses a bad slot at start-up. A provider
+  `verify` compares in constant time and refuses a stale timestamp; it never logs the body or the signature
+- **`toEvents(payload, ctx)` only maps, and an event carries ids, not personal data**: a record id, a change
+  kind. A handler fetches the rest with `ctx.client` (it acts as the integration's unit, never a person) under
+  the receiving agent's own permissions. Events are validated against their contracts before any is emitted
+  (a refusal marks the delivery `failed`) and emitted as `<integration id>.<name>` with `inboxId`,
+  `connectionId` and `integrationId` added, so a run's `trigger_event_id` leads back to the delivery. Never log
+  or throw the payload: a failure's reason on the row is a fixed sentence
+- **Known gap: `eventTrigger` and `eventBinding` type `event` from the installed units' own events, not an
+  integration's**: a trigger on `<integration id>.<name>` needs a cast to `EventName`, and the compiler does not check the name
+- **An endpoint is made when a connection connects; never make one, a secret or a URL yourself.** With
+  `subscribe` the kit calls it after the connection exists with `ctx.client`, the endpoint's `url` and `secret`,
+  and keeps the `subscriptionId` and `expiresAt` you answer; the hourly task calls `renew` ahead of expiry (also
+  with a rotation's new `secret`), `unsubscribe` runs best effort before the credential goes. A failure never
+  undoes the connection: it is `degraded` with words, and Test retries. Never log or throw what the vendor said.
+  Without `subscribe`, an admin's Rotate shows the new secret once, to paste into the vendor's console
+- Replay (admin only) emits **new** events, so the agents run again; a vendor's resend or a queue retry never
+  emits twice
+- The card's Details shows "Updates from <Vendor>" (recent updates, Replay, the address with Copy, Rotate
+  secret); its main lines say none of webhook, endpoint, payload, HMAC or subscription
+- **Local**: `pnpm cli integrations endpoints` and the `pnpm dev` banner name the addresses; a vendor reaches
+  them only through the tunnel (`pnpm dev:tunnel`, `SETUP.md` 1.10, read its warning first)
+- Test with `deliverWebhook` (`@testkit/integrations`; an endpoint or an app address, signed or not) and
+  `runQueuedJobs(env, db, 'integrations.inbox')` to follow a delivery to its events. A bad signature, a stale
+  timestamp and an unknown id or account are the same 404. The per-app fixture
+  (`@rocketflare/kit-testkit/fixtures/per-app-vendor`) is the pattern for `app` mode
+
+## Sending webhooks
+
+- **Declare `outbound: { key: on(event, title, handler, { target }) }`; never a route, a subscriber or a job of
+  your own.** The developer declares each webhook and an admin only turns it on or off, reads the log and Replays
+  one; there is no way for an admin to add one or name an address. It is off until an admin turns it on
+- **Send only through `ctx.client.fetch`.** It is pinned to `hosts` (the default) or, for `target: 'admin'`, to the
+  address an admin entered and nothing else; a handler never builds a URL from the event. Throw, or let a refusal
+  stand, to fail a try: a 5xx, a 429 and a timeout are retried by the queue, a 4xx fails the delivery at once
+- **A handler for an event about a restrictable row runs as the system actor and must send no more than the
+  connected party may see.** It acts as `system:<unit>`, never a person, so the row's own access checks do not
+  narrow it: choose the fields in the handler, ids and the few facts the target needs, never the row. Review it
+  like a tool that reads the row for a stranger
+- **The admin's address is a whole URL, path and query kept** (https, a public host; no port, user name or
+  fragment). For `target: 'admin'` post to `ctx.client.baseUrl` exactly as entered, or `client.fetch('/path')` to
+  append a path to the entered one (its query is not carried). Never log it, put it in an error you throw or
+  send it anywhere: a path or query may hold the target's token. Only whoever manages the integration sees more
+  than its host
+- **Sign with `await standardWebhooks.sign(secret, ctx.deliveryId, new Date(), body)`** (async: a Promise of the
+  `webhook-*` headers) for a target that expects Standard Webhooks, over the exact string you send. Prove a
+  handler with `fixtures/outbound-vendor` as the model: emit, `deliverEvents`, `runQueuedJobs(env, db,
+  'integrations.outbound')`, then verify the request with `verifyStandardWebhook`
+- **The handler is idempotent on `ctx.deliveryId`**, the same on every retry and every Replay: send it as the
+  message id (`standardWebhooks.sign(secret, ctx.deliveryId, new Date(), body)` for a target that expects
+  Standard Webhooks) so the target can drop a repeat. An integration of people's own accounts (`ownership: 'user'`)
+  sends nothing: an outbound send is the organisation's
+- The card's Details shows "Sends to <Vendor>": a switch with On or Off beside it per declared send, Turn on again after an automatic shut-off, and "Recent sends" with Replay. Its main lines say none of webhook, payload, endpoint, HMAC or digest
+- The log keeps a digest of what went out, never the body, and a reason in fixed words: never put a body, a URL
+  with a secret or the vendor's message in an error you throw. `INTEGRATIONS_OUTBOUND_MAX_FAILURES` deliveries
+  failing in a row turn the key off and tell the admins once
+
 ## Who acts
 
 The context decides, never an argument. Never pass a user id to pick a credential.
@@ -124,7 +194,7 @@ All three sit under the organisation's MCP policy (`off` refuses everything) and
 ## Testing
 
 - Import `@testkit/integrations`: `fakeVendor` (it refuses a host off the list and records who each call ran
-  as), `connectAs` (connects without a sign-in), `tenantIsolationCases`, `overMcpCases`. Copy the scaffold's
+  as), `connectAs` (connects without a sign-in), `deliverWebhook`, `tenantIsolationCases`, `overMcpCases`. Copy the scaffold's
   test; it passes as written
 - Prove another organisation cannot read the connection, and that a member cannot use another member's
 - Never call the real vendor in a test, and never put a real key in one

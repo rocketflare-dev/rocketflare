@@ -155,7 +155,7 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
       'platform:limits',
       'a key is allowed up to its limit in a sliding window and admits again as the window passes; a lock admits one holder until released or its TTL passes; neither is atomic',
       ['RateLimiter', 'RateLimitDecision', 'Locks'],
-      ['kit-ai', 'kit-core', 'kit-mcp'],
+      ['kit-ai', 'kit-core', 'kit-integrations', 'kit-mcp'],
       COVERED
     ),
     platform(

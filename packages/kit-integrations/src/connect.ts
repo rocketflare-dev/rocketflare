@@ -72,6 +72,7 @@ import { deleteCredentials, putCredential } from './internal/credentials'
 import { MCP_GRANT_ISSUER_FIELD } from './mcp'
 import type { RegisteredIntegration } from './registry'
 import { integrationConnections, integrationInstallations, integrationNotices } from './schema'
+import { ensureEndpoint, reconcileSubscription } from './webhook-subscriptions'
 
 export const CONNECT_STATE_PURPOSE = 'integrations:connect'
 export const CONNECT_STATE_TTL_SECONDS = 600
@@ -453,6 +454,45 @@ async function finishConnect(
     }
   }
   const connection = toConnection(row)
+  if (definition.webhooks?.mode === 'endpoint') {
+    // The endpoint is made now; the vendor is told after the answer, and a failure there leaves the
+    // connection connected and degraded (`webhook-subscriptions.ts`).
+    const subs = {
+      db,
+      cfg: scope.cfg,
+      units: scope.units,
+      actor: actorOfAuth(auth),
+      ...(scope.client && { client: scope.client }),
+      ...(scope.logger && { logger: scope.logger }),
+    }
+    const connected = row
+    try {
+      await ensureEndpoint(subs, connected)
+      if (definition.webhooks.subscribe) {
+        scope.defer(async () => {
+          try {
+            await reconcileSubscription(subs, connected, {
+              actor: actorOfAuth(auth),
+              userId: auth.user.id,
+              actingAs: 'person',
+            })
+          } catch {
+            // Test connection tries again.
+          }
+        })
+      }
+    } catch (error) {
+      scope.logger?.warn(
+        {
+          tenantId,
+          connectionId: row.id,
+          integrationId: definition.id,
+          name: (error as Error)?.name,
+        },
+        'integrations: could not make the webhook endpoint; the connection stands'
+      )
+    }
+  }
   if (definition.onConnected) {
     const hook = definition.onConnected
     const client = createIntegrationClient(envOf(scope), {

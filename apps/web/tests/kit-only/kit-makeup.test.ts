@@ -19,6 +19,8 @@ describe("the kit's core", () => {
       | 'event.deliver'
       | 'knowledge.extract'
       | 'document.contextualize'
+      | 'integrations.inbox'
+      | 'integrations.outbound'
     >()
   })
 })

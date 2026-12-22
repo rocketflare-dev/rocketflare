@@ -96,6 +96,8 @@ const CORE_JOBS = [
   'event.deliver',
   'knowledge.extract',
   'document.contextualize',
+  'integrations.inbox',
+  'integrations.outbound',
 ] as const
 const CORE_FEATURE_KEYS = ['knowledge-facts', 'mcp', 'knowledge-context', 'integrations'] as const
 const UNIT_FEATURES = ['example-feature'] as const
@@ -111,7 +113,7 @@ const kitOwn = (keys: readonly string[], theirs: (key: string) => boolean = ofIn
   keys.filter(key => !theirs(key))
 
 describe('the composed contracts, as types', () => {
-  it('names exactly the kit’s agent keys, job types, flags and subjects', () => {
+  it('names exactly the kit’s agent keys, job types and flags, and at least its subjects', () => {
     expectTypeOf<AgentKey>().toEqualTypeOf<(typeof UNIT_AGENTS)[number] | AgentKeyOf<Installed>>()
     expectTypeOf<z.infer<typeof agentKeySchema>>().toEqualTypeOf<AgentKey>()
     expectTypeOf<JobType>().toEqualTypeOf<
@@ -121,9 +123,11 @@ describe('the composed contracts, as types', () => {
       (typeof CORE_FEATURE_KEYS)[number] | (typeof UNIT_FEATURES)[number] | FeatureKeyOf<Installed>
     >()
     expectTypeOf<z.infer<typeof featureNameSchema>>().toEqualTypeOf<FeatureName>()
-    expectTypeOf<Subjects>().toEqualTypeOf<
+    // An app adds its own CASL subjects to the union (`Subjects`): its choice must not fail the kit's
+    // test, so the kit's makeup is pinned as a subset, never as the whole.
+    expectTypeOf<
       CoreSubject | 'ExampleNote' | FeatureSubject | SubjectOf<Installed>
-    >()
+    >().toMatchTypeOf<Subjects>()
   })
 
   it('gives generic code, through the registry, the very same types', () => {

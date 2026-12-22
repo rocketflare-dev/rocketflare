@@ -12,7 +12,7 @@
  *
  * The server trusts claims only from an id_token it verified itself
  * (`packages/kit-core/src/identity/providers/oidc.ts`) and events only with a valid signature
- * (`packages/kit-core/src/identity/idp/standard-webhooks.ts`).
+ * (`packages/kit-core/src/identity/idp/internal/standard-webhooks.ts`).
  */
 import { z } from 'zod'
 import type { RegisteredRole } from '../../registry/registry'

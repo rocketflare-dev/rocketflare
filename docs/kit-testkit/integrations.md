@@ -4,11 +4,11 @@
 
 `@testkit/integrations`.
 
-**Functions:** [`connectAs`](#connectas) · [`fakeVendor`](#fakevendor) · [`overMcpCases`](#overmcpcases) · [`tenantIsolationCases`](#tenantisolationcases)
+**Functions:** [`connectAs`](#connectas) · [`deliverWebhook`](#deliverwebhook) · [`fakeVendor`](#fakevendor) · [`overMcpCases`](#overmcpcases) · [`tenantIsolationCases`](#tenantisolationcases)
 
-**Interfaces:** [`ConnectedAs`](#connectedas) · [`ConnectOptions`](#connectoptions) · [`FakeVendor`](#fakevendor-1) · [`IsolationSetup`](#isolationsetup) · [`McpCasesSetup`](#mcpcasessetup) · [`VendorCall`](#vendorcall)
+**Interfaces:** [`ConnectedAs`](#connectedas) · [`ConnectOptions`](#connectoptions) · [`DeliverWebhookOptions`](#deliverwebhookoptions) · [`FakeVendor`](#fakevendor-1) · [`IsolationSetup`](#isolationsetup) · [`McpCasesSetup`](#mcpcasessetup) · [`VendorCall`](#vendorcall)
 
-**Types:** [`VendorRoutes`](#vendorroutes)
+**Types:** [`VendorRoutes`](#vendorroutes) · [`WebhookDestination`](#webhookdestination)
 
 ## connectAs
 
@@ -44,6 +44,33 @@ interface ConnectOptions
 - `readonly label?: string`
 - `readonly vendor?: Pick<FakeVendor, 'fetchAs'>` — The vendor the real client calls; default the global `fetch`.
 - `readonly baseUrl?: string` — The installation's address, for an integration that declares `baseUrl`.
+
+## deliverWebhook
+
+function.
+
+POST `payload` to the receiving webhook route through the whole app, as the vendor would.
+
+```ts
+async function deliverWebhook( destination: WebhookDestination, payload: unknown, options: DeliverWebhookOptions = {} ): Promise<Response>
+```
+
+## DeliverWebhookOptions
+
+interface.
+
+```ts
+interface DeliverWebhookOptions
+```
+
+- `readonly sign?: | boolean | (( rawBody: string ) => Readonly<Record<string, string>> | Promise<Readonly<Record<string, string>>>)` — How it is signed.
+- `readonly secret?: string` — The `whsec_` secret Standard Webhooks signs with.
+- `readonly timestamp?: Date` — When it was signed (`webhook-timestamp`); default now.
+- `readonly deliveryId?: string` — `webhook-id`, the same on a retry; default a fresh id.
+- `readonly rawBody?: string` — The raw body sent in place of `JSON.stringify(payload)` (an oversized or a non-JSON one).
+- `readonly headers?: Readonly<Record<string, string>>` — More headers (a client IP for the rate limit: `cf-connecting-ip`).
+- `readonly query?: Readonly<Record<string, string>>` — The query string, for a handshake that carries its token there (`?validationToken=`).
+- `readonly env?: import('@rocketflare/kit-platform-cloudflare/testing/internal/bindings').TestEnv` — The bindings; default a fresh test env.
 
 ## fakeVendor
 
@@ -95,7 +122,9 @@ interface IsolationSetup
   - `readonly revoke?: (ctx: IntegrationRevokeContext) => Promise<void>` — A vendor-specific revocation, for a vendor with no RFC 7009 endpoint (or one that needs more).
   - `readonly onConnected?: ( ctx: IntegrationConnectedContext, connection: IntegrationConnection ) => Promise<void>` — Called once after a connection becomes active.
   - `readonly health?: (client: IntegrationClient) => Promise<IntegrationHealth>` — Runs when a connection is made, from Test, and at most hourly.
-  - `readonly events?: Readonly<Record<string, z.ZodType>>` — Zod contracts of the events the integration emits (`<id>.<name>`).
+  - `readonly events?: IntegrationEvents` — Zod contracts of the events the integration emits (`<id>.<name>`).
+  - `readonly webhooks?: IntegrationWebhooks` — Inbound webhooks.
+  - `readonly outbound?: Readonly<Record<string, IntegrationOutboundWebhook>>` — Outbound webhooks, by key.
   - `readonly tools?: ( ctx: AgentToolContext, client: IntegrationClient ) => readonly Tool[] | Promise<readonly Tool[]>` — Ordinary tools, built per request; their names get the integration id as a namespace.
   - `readonly kind?: 'mcp'` — Set by `defineIntegration({ kind: 'mcp', ... })`, never by hand.
   - `readonly mcp?: McpIntegrationSpec`
@@ -129,7 +158,9 @@ interface McpCasesSetup
   - `readonly revoke?: (ctx: IntegrationRevokeContext) => Promise<void>` — A vendor-specific revocation, for a vendor with no RFC 7009 endpoint (or one that needs more).
   - `readonly onConnected?: ( ctx: IntegrationConnectedContext, connection: IntegrationConnection ) => Promise<void>` — Called once after a connection becomes active.
   - `readonly health?: (client: IntegrationClient) => Promise<IntegrationHealth>` — Runs when a connection is made, from Test, and at most hourly.
-  - `readonly events?: Readonly<Record<string, z.ZodType>>` — Zod contracts of the events the integration emits (`<id>.<name>`).
+  - `readonly events?: IntegrationEvents` — Zod contracts of the events the integration emits (`<id>.<name>`).
+  - `readonly webhooks?: IntegrationWebhooks` — Inbound webhooks.
+  - `readonly outbound?: Readonly<Record<string, IntegrationOutboundWebhook>>` — Outbound webhooks, by key.
   - `readonly tools?: ( ctx: AgentToolContext, client: IntegrationClient ) => readonly Tool[] | Promise<readonly Tool[]>` — Ordinary tools, built per request; their names get the integration id as a namespace.
   - `readonly kind?: 'mcp'` — Set by `defineIntegration({ kind: 'mcp', ... })`, never by hand.
   - `readonly mcp?: McpIntegrationSpec`
@@ -184,4 +215,14 @@ type.
 
 ```ts
 type VendorRoutes = Readonly<Record<string, Responder | Answer>>
+```
+
+## WebhookDestination
+
+type.
+
+Where a delivery goes.
+
+```ts
+type WebhookDestination = | { readonly endpointId: string } | { readonly integrationId: string }
 ```

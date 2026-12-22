@@ -99,6 +99,7 @@ import {
   integrationsCallbackRouter,
   integrationsClientMetadataRouter,
 } from './routes/integrations-callback'
+import { integrationsHooksRouter } from './routes/integrations-hooks'
 import { invitationsRouter } from './routes/invitations'
 import { inviteRouter } from './routes/invite'
 import { keysRouter } from './routes/keys'
@@ -267,6 +268,10 @@ export function createApp(units: readonly AppUnit[]): Hono<AppEnv> {
   // The app as an OAuth client: the metadata document a remote MCP server fetches by its URL, the
   // client id the app signs in with. Public, the same JSON for everyone (`routes/integrations-callback.ts`).
   app.route('/api/integrations/client-metadata.json', integrationsClientMetadataRouter)
+  // A vendor's webhook deliveries to a connected integration: public, the signature is the
+  // authentication. Its own rate limit (per endpoint and IP), body cap and flag gate run in the
+  // service, and every miss is one 404 (`routes/integrations-hooks.ts`).
+  app.route('/api/hooks/integrations', integrationsHooksRouter)
   const mounts: readonly (readonly [string, MountedRouter, MiddlewareHandler?, string?])[] = [
     ['/api/me', meRouter],
     ['/api/tenant', tenantRouter],

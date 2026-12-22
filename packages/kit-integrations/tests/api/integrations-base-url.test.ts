@@ -114,12 +114,33 @@ describe('the address an admin enters', () => {
     expect(wikiCard?.installation?.baseUrl).toBe(SITE)
   })
 
-  it('R1: is kept as its origin, whatever path the admin pasted', async () => {
+  it('R1: keeps the path and the query the admin pasted, and refuses a fragment', async () => {
     const { w } = await wikiWorld(null)
+    await expect(
+      updateInstallationAs(admin(w), 'wiki', { baseUrl: `${SITE}/wiki/home#top` })
+    ).rejects.toThrow()
     const saved = await updateInstallationAs(admin(w), 'wiki', {
-      baseUrl: `${SITE}/wiki/home?x=1#top`,
+      baseUrl: `${SITE}/wiki/home/?sig=abc`,
     })
-    expect(saved.baseUrl).toBe(SITE)
+    expect(saved.baseUrl).toBe(`${SITE}/wiki/home?sig=abc`)
+  })
+
+  it('R1: someone who may not manage it sees the host only, and the audit never holds the path', async () => {
+    const { w } = await wikiWorld(null)
+    await updateInstallationAs(admin(w), 'wiki', { baseUrl: `${SITE}/hook/secret?sig=abc` })
+    const asAdmin = await integrationOverviewAs(admin(w))
+    expect(asAdmin.items.find(i => i.integration.id === 'wiki')?.installation?.baseUrl).toBe(
+      `${SITE}/hook/secret?sig=abc`
+    )
+    const asMember = await integrationOverviewAs(scopeIn(w, 'member', [], { units }))
+    const seen = asMember.items.find(i => i.integration.id === 'wiki')?.installation?.baseUrl
+    expect(seen === undefined || seen === SITE).toBe(true)
+    const audit = await w.db
+      .select({ metadata: activityEvents.metadata })
+      .from(activityEvents)
+      .where(eq(activityEvents.tenantId, w.tenant.id))
+    expect(JSON.stringify(audit)).not.toContain('secret')
+    expect(JSON.stringify(audit)).not.toContain('sig=abc')
   })
 
   it('R1: is refused for an integration that did not ask for one', async () => {

@@ -1,5 +1,5 @@
 {
-  "source": "Generated from kit/1.0-phase-a at 446916ae (before units dispatch): the consumer's merged handler table (job type -> handler function name) and SCHEDULED_TASKS (cron -> task names, in run order). Since edited by hand for #389: `activity.record` retired, `pruneEmailOutbox` added.",
+  "source": "Generated from kit/1.0-phase-a at 446916ae (before units dispatch): the consumer's merged handler table (job type -> handler function name) and SCHEDULED_TASKS (cron -> task names, in run order). Since edited by hand for #389: `activity.record` retired, `pruneEmailOutbox` added; then `integrations.inbox`, the received webhook delivery's job (kit:integrations).",
   "jobs": {
     "chat.compact": "handleChatCompact",
     "document.contextualize": "handleDocumentContextualize",
@@ -9,6 +9,8 @@
     "email.send": "handleEmailSend",
     "event.deliver": "handleEventDeliver",
     "example-feature.ping": "handleExamplePing",
+    "integrations.inbox": "handleIntegrationsInbox",
+    "integrations.outbound": "handleIntegrationsOutbound",
     "knowledge.extract": "handleKnowledgeExtract",
     "tenant.purge": "handleTenantPurge"
   },

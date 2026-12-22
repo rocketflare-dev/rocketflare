@@ -11,9 +11,12 @@
  * (a bad id, no hosts, a token URL off the allow-list, two fields of one name), naming every
  * problem at once.
  *
- * Inbound and outbound webhooks are declared in later phases; the shape grows by adding optional
- * slots, never by changing these. A remote MCP server an admin adds at run time is not declared: it
- * lives under the reserved id `mcp` (`MCP_INTEGRATION_ID`). A vendor's MCP server the app's own code
+ * Inbound webhooks are the `webhooks` slot (`IntegrationWebhooks`): how deliveries are routed,
+ * verified and deduplicated, and the declared `events` they become. Outbound webhooks are the
+ * `outbound` slot: the developer names each one, the event it follows and the handler that shapes
+ * what is sent; an admin may only turn each on or off. The shape grows by adding optional slots,
+ * never by changing these. A remote MCP server an admin adds at run time is not declared: it lives
+ * under the reserved id `mcp` (`MCP_INTEGRATION_ID`). A vendor's MCP server the app's own code
  * uses is: `defineIntegration({ kind: 'mcp', url, tools: [...] })` (`McpIntegrationDeclaration`),
  * an ordinary integration whose tools are the server's, named in code with their approval.
  */
@@ -25,8 +28,16 @@ import type {
   IntegrationCredentialField,
   IntegrationOAuthFlow,
   IntegrationOwnership,
+  IntegrationWebhookMode,
 } from '@rocketflare/kit-contracts/integrations'
-import { INTEGRATION_ID_PATTERN, MCP_INTEGRATION_ID } from '@rocketflare/kit-contracts/integrations'
+import {
+  INTEGRATION_ID_PATTERN,
+  INTEGRATION_OUTBOUND_KEY_PATTERN,
+  INTEGRATION_OUTBOUND_TARGETS,
+  INTEGRATION_WEBHOOK_MODES,
+  type IntegrationOutboundTarget,
+  MCP_INTEGRATION_ID,
+} from '@rocketflare/kit-contracts/integrations'
 import type { JobInput } from '@rocketflare/kit-contracts/registry/jobs'
 import type { z } from 'zod'
 
@@ -154,10 +165,13 @@ export interface IntegrationClient {
   /** Whom the call runs as: `person`, `system:<unit>` or `act_as:<userId>`. */
   readonly actingAs: string
   /**
-   * The organisation's address for this vendor (`https://jira.acme.com`, an origin), when the
+   * The organisation's address for this vendor as the admin entered it (`https://jira.acme.com`,
+   * or a full URL such as `https://hooks.slack.com/services/T0/B0/x`, query included), when the
    * integration declares `baseUrl` and an admin has entered one; else null. Calls are pinned to its
-   * host as well as to `hosts`, and `fetch('/rest/api/2/myself')` joins a path to it. `health` and
-   * tools build their URLs from it, never from a literal.
+   * host as well as to `hosts`. One rule: `fetch(client.baseUrl, ...)` posts to the URL exactly as
+   * entered, and `fetch('/rest/api/2/myself')` appends a path to the entered path (its query is not
+   * carried). `health` and tools build their URLs from it, never from a literal. Never log it: a
+   * query or path may hold a token.
    */
   readonly baseUrl: string | null
 }
@@ -235,6 +249,249 @@ export interface IntegrationConsentInput {
   readonly continuation?: Readonly<Record<string, string>>
 }
 
+/** The events an integration declares: `<name>` → its zod contract, emitted as `<id>.<name>`. */
+export type IntegrationEvents = Readonly<Record<string, z.ZodType>>
+
+/**
+ * One event `toEvents` hands back: a declared name and a payload its contract accepts. The kit
+ * emits it as `<integration id>.<name>`, validated, with the delivery as its idempotency key, so
+ * `eventTrigger` starts runs from it with no new mechanism.
+ */
+export type IntegrationWebhookEvent<Events extends IntegrationEvents = IntegrationEvents> = {
+  readonly [Name in keyof Events & string]: {
+    readonly name: Name
+    readonly payload: z.input<Events[Name]>
+  }
+}[keyof Events & string]
+
+/**
+ * A vendor's request as the webhook hooks see it: what it was sent to and its headers. The body is
+ * handed beside it, as the bytes the signature covers (`rawBody`) or parsed (`payload`).
+ */
+export interface IntegrationWebhookRequest {
+  readonly method: string
+  readonly url: URL
+  readonly headers: Headers
+}
+
+/** A verifier's answer: the signature holds, or why not (logged, never shown to the sender). */
+export type IntegrationWebhookVerdict =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly reason: string }
+
+/**
+ * A provider's own signature check (an HMAC of its making), in place of Standard Webhooks.
+ * `secrets` are those that may have signed it, newest first: the endpoint's secret and, while a
+ * rotation overlaps, the one before; in `app` mode, the operator's app secret. Compare in constant
+ * time (`crypto.subtle.verify`), and refuse a stale timestamp when the vendor sends one.
+ */
+export type IntegrationWebhookVerifier = (
+  request: IntegrationWebhookRequest,
+  rawBody: string,
+  secrets: readonly string[]
+) => IntegrationWebhookVerdict | Promise<IntegrationWebhookVerdict>
+
+/**
+ * What a handshake answers the vendor, as the vendor asked: Graph's `validationToken` echoed as
+ * `text/plain`, Slack's `challenge`, Zoom's `plainToken` with its HMAC as JSON. The kit sends it
+ * with no other header and caps its size.
+ */
+export interface IntegrationWebhookHandshakeAnswer {
+  /** Default 200. */
+  readonly status?: number
+  readonly contentType: 'text/plain' | 'application/json'
+  readonly body: string
+}
+
+/**
+ * A vendor's URL validation, answered before the signature is verified: return the answer when the
+ * request is one, else null and the delivery goes on to `verify`. `secrets` as for the verifier,
+ * for a vendor whose challenge is signed (Zoom's `encryptedToken`). Nothing is stored and no event
+ * is emitted for a handshake.
+ */
+export type IntegrationWebhookHandshake = (
+  request: IntegrationWebhookRequest,
+  rawBody: string,
+  secrets: readonly string[]
+) => IntegrationWebhookHandshakeAnswer | null | Promise<IntegrationWebhookHandshakeAnswer | null>
+
+/** What `toEvents` is handed with a verified delivery's payload. */
+export interface IntegrationWebhookContext {
+  /** The organisation the delivery is for. */
+  readonly tenantId: string
+  /** The inbox row; each event carries it, so a run leads back to the delivery. */
+  readonly inboxId: string
+  /** The vendor's delivery id (the inbox's dedupe key). */
+  readonly deliveryId: string
+  /** The connection it is for; null for an `app` delivery with no organisation connection. */
+  readonly connection: IntegrationConnection | null
+  /**
+   * The connection's client, pinned to `hosts`, acting as the integration's unit: for a vendor
+   * whose notification only names what changed (Graph), fetch the change here. Null with no
+   * connection.
+   */
+  readonly client: IntegrationClient | null
+}
+
+/** What `subscribe` and `renew` are handed. */
+export interface IntegrationWebhookSubscribeContext {
+  /** The connection's client, pinned to `hosts`. */
+  readonly client: IntegrationClient
+  readonly connection: IntegrationConnection
+  /** The endpoint's public URL, to register with the vendor. */
+  readonly url: string
+  /** The endpoint's current secret, for a vendor that echoes one back (Graph's `clientState`). */
+  readonly secret: string
+}
+
+/** What the vendor answered a subscribe or a renew: its id for the subscription, and its expiry. */
+export interface IntegrationWebhookSubscription {
+  readonly subscriptionId: string
+  /** Null: it never expires. */
+  readonly expiresAt: Date | null
+}
+
+/**
+ * Inbound webhooks: how a vendor's deliveries reach the app and what they become. The kit holds the
+ * endpoints, their sealed secrets, the inbox, deduplication, Replay and the receiving route; the
+ * declaration holds only what differs per vendor.
+ *
+ * Receiving runs in this order: rate limit, `handshake`, `verify` (with a body-size cap), the inbox
+ * row deduplicated on `deliveryId`, a `202`, then a job that calls `toEvents` and emits each event.
+ */
+export interface IntegrationWebhooks<Events extends IntegrationEvents = IntegrationEvents> {
+  /**
+   * `endpoint`: a URL and a secret per connection, which the kit makes. `app`: one URL for the
+   * integration, signed with the operator's app secret (`appSecretKey`); the organisation is the one
+   * whose installation is bound to the account `resolveInstallation` names. Zoom needs `app`.
+   */
+  readonly mode: IntegrationWebhookMode
+  /**
+   * `app` mode only: the name of the operator's secret that signs every delivery (a config key in
+   * the integration's `shared` contract, like `operatorApp`'s). Never the value.
+   */
+  readonly appSecretKey?: string
+  /** Absent: Standard Webhooks (`webhook-id`, `webhook-timestamp`, `webhook-signature`). */
+  readonly verify?: IntegrationWebhookVerifier
+  readonly handshake?: IntegrationWebhookHandshake
+  /**
+   * The vendor's id for a delivery, the same on every retry: the inbox's dedupe key and the events'
+   * idempotency key. Required with a provider `verify`; absent with Standard Webhooks, `webhook-id`.
+   * Null when the vendor sends none: the kit uses the SHA-256 of the raw body.
+   */
+  readonly deliveryId?: (request: IntegrationWebhookRequest, payload: unknown) => string | null
+  /**
+   * The events a verified delivery becomes, each a name in `events` with a payload its contract
+   * accepts; none is fine. Runs in the job, not the request, and may call the vendor through
+   * `ctx.client`. A throw fails the delivery, with Replay; never put the payload in the message.
+   */
+  readonly toEvents: (
+    payload: unknown,
+    ctx: IntegrationWebhookContext
+  ) =>
+    | readonly IntegrationWebhookEvent<Events>[]
+    | Promise<readonly IntegrationWebhookEvent<Events>[]>
+  /**
+   * `app` mode only, and required there: the vendor's id for the account a verified delivery is
+   * about (Zoom's `account_id`), matched to an installation's `externalTenantId`. Null: no account,
+   * and the delivery is refused like an unknown one.
+   */
+  readonly resolveInstallation?: (payload: unknown) => string | null
+  /**
+   * `endpoint` mode, for a vendor whose subscriptions are made by API and expire (Graph): register
+   * the endpoint's URL with the vendor. Called when an endpoint is made; `unsubscribe` is then
+   * required, so removing a connection stops the vendor sending.
+   */
+  readonly subscribe?: (
+    ctx: IntegrationWebhookSubscribeContext
+  ) => Promise<IntegrationWebhookSubscription>
+  /** Extend a subscription before it expires; the hourly cron calls it well ahead. Needs `subscribe`. */
+  readonly renew?: (
+    ctx: IntegrationWebhookSubscribeContext & { readonly subscriptionId: string }
+  ) => Promise<IntegrationWebhookSubscription>
+  /** End a subscription at the vendor, best effort, when its endpoint or connection goes. */
+  readonly unsubscribe?: (ctx: {
+    readonly client: IntegrationClient
+    readonly subscriptionId: string
+  }) => Promise<void>
+}
+
+/**
+ * `webhooks: defineWebhooks(events, { mode, toEvents, ... })`: the slot, with `toEvents` typed by
+ * the integration's `events` (pass the same object as its `events`), so an undeclared name or a
+ * payload its contract refuses does not compile. The declaration keeps the slot untyped: the kit
+ * validates each event against its contract when it emits it.
+ */
+export function defineWebhooks<Events extends IntegrationEvents>(
+  _events: Events,
+  webhooks: IntegrationWebhooks<Events>
+): IntegrationWebhooks {
+  // A typed event (`name: 'changed'`) is an untyped one (`name: string`); TypeScript cannot see
+  // that through the generic `keyof Events`, so the slot is widened here, once.
+  return webhooks as unknown as IntegrationWebhooks
+}
+
+/** The event an outbound handler is run for, read back from the event log. */
+export interface IntegrationOutboundEvent {
+  /** The `plugin_events` row: the id on the delivery row and the span. */
+  readonly id: string
+  /** The declared event name, such as `shop.order_placed`. */
+  readonly name: string
+  /** The payload its declaration's contract accepts. */
+  readonly payload: unknown
+}
+
+/** What an outbound handler is handed beside the event. */
+export interface IntegrationOutboundContext {
+  /**
+   * The connection's client, pinned to `hosts` (and to the admin's address for `target: 'admin'`),
+   * acting as the integration's unit. Send only through `client.fetch`.
+   */
+  readonly client: IntegrationClient
+  readonly connectionId: string
+  /** The webhook's key, as declared. */
+  readonly key: string
+  /** The delivery row: the same on every retry, so a target can deduplicate on it. */
+  readonly deliveryId: string
+}
+
+/**
+ * One outbound webhook: the event it follows, its title in plain words, and the handler that sends.
+ * The handler shapes the payload in reviewed code and sends it with `ctx.client.fetch`; a throw, or
+ * a response the handler throws on, is a failed try. **A handler for an event about a restrictable
+ * row runs as the system actor: send no more than the connected party may see.**
+ */
+export interface IntegrationOutboundWebhook {
+  /** The event it follows: a name the app declares (a plugin's, or an integration's `<id>.<name>`). */
+  readonly on: string
+  /** What an admin sees beside the switch, such as "When an order is placed". */
+  readonly title: string
+  readonly handler: (
+    event: IntegrationOutboundEvent,
+    ctx: IntegrationOutboundContext
+  ) => Promise<void>
+  /**
+   * Where it is sent. `hosts` (the default): a host the integration declares. `admin`: the address
+   * an admin entered for the installation (`baseUrl`), which the integration must declare. There is
+   * one address per installation, not one per webhook. A handler posts to `client.baseUrl`, the URL
+   * as entered, or passes a path starting with `/` that is appended to its path.
+   */
+  readonly target?: IntegrationOutboundTarget
+}
+
+/**
+ * `outbound: { order_placed: on('shop.order_placed', 'When an order is placed', handler) }`:
+ * writes one webhook declaration, so the slot reads as a list of what is sent and when.
+ */
+export function on(
+  event: string,
+  title: string,
+  handler: IntegrationOutboundWebhook['handler'],
+  options: { readonly target?: IntegrationOutboundTarget } = {}
+): IntegrationOutboundWebhook {
+  return { on: event, title, handler, ...options }
+}
+
 /** The integration, as a unit declares it. */
 export interface IntegrationDefinition<Settings extends z.ZodType = z.ZodType> {
   /** Lower case, `-` or `_` inside; the namespace of the integration's tools and events. */
@@ -254,8 +511,8 @@ export interface IntegrationDefinition<Settings extends z.ZodType = z.ZodType> {
   /**
    * The vendor's address differs per organisation (a self-hosted server, a regional site): an
    * admin enters it on the installation, checked by `integrationBaseUrlSchema` (https, no port, no
-   * user name, a public host) and kept as its origin. `by: 'admin'` is the only source; `label`
-   * names the field.
+   * user name, a public host, no fragment) and kept whole, path and query included (a webhook
+   * address is a full URL). `by: 'admin'` is the only source; `label` names the field.
    */
   readonly baseUrl?: { readonly by: 'admin'; readonly label: string; readonly help?: string }
   /** One or more ways to connect. */
@@ -310,7 +567,18 @@ export interface IntegrationDefinition<Settings extends z.ZodType = z.ZodType> {
   /** Runs when a connection is made, from Test, and at most hourly. */
   readonly health?: (client: IntegrationClient) => Promise<IntegrationHealth>
   /** Zod contracts of the events the integration emits (`<id>.<name>`). */
-  readonly events?: Readonly<Record<string, z.ZodType>>
+  readonly events?: IntegrationEvents
+  /**
+   * Inbound webhooks: how the vendor's deliveries arrive and the `events` they become. Write it
+   * with `defineWebhooks(events, {...})` for a typed `toEvents`.
+   */
+  readonly webhooks?: IntegrationWebhooks
+  /**
+   * Outbound webhooks, by key: what the app sends to the vendor when an event happens. Declared
+   * here and nowhere else; an admin may only turn each on or off (off until they do). Write each
+   * with `on(event, title, handler)`.
+   */
+  readonly outbound?: Readonly<Record<string, IntegrationOutboundWebhook>>
   /** Ordinary tools, built per request; their names get the integration id as a namespace. */
   readonly tools?: (
     ctx: AgentToolContext,
@@ -480,7 +748,129 @@ export function integrationProblems(def: IntegrationDefinition): string[] {
   for (const name of Object.keys(def.events ?? {})) {
     if (!/^[a-z][a-z0-9_]*$/.test(name)) problems.push(`event "${name}" is not snake_case`)
   }
+  if (def.webhooks) problems.push(...webhookProblems(def.webhooks, def))
+  if (def.outbound) problems.push(...outboundProblems(def.outbound, def))
   if (def.kind === 'mcp' || def.mcp) problems.push(...mcpProblems(def))
+  return problems
+}
+
+/** Every problem with an `outbound` slot that needs no knowledge of the app's events. */
+function outboundProblems(
+  outbound: Readonly<Record<string, IntegrationOutboundWebhook>>,
+  def: IntegrationDefinition
+): string[] {
+  const problems: string[] = []
+  const seen = new Map<string, string>()
+  for (const [key, hook] of Object.entries(outbound)) {
+    if (!INTEGRATION_OUTBOUND_KEY_PATTERN.test(key)) {
+      problems.push(`outbound key "${key}" is not a valid key: lower case, "_" or "-" inside`)
+    }
+    // `order-placed` and `order_placed` would be two switches that read as one.
+    const folded = key.replaceAll('-', '_')
+    const clash = seen.get(folded)
+    if (clash !== undefined) problems.push(`outbound keys "${clash}" and "${key}" are the same key`)
+    else seen.set(folded, key)
+    if (!hook || typeof hook !== 'object') {
+      problems.push(`outbound ${key} is not a declaration: write it with on(event, title, handler)`)
+      continue
+    }
+    if (typeof hook.on !== 'string' || !hook.on.trim())
+      problems.push(`outbound ${key} needs an event`)
+    if (typeof hook.title !== 'string' || !hook.title.trim()) {
+      problems.push(`outbound ${key} needs a title, the words an admin sees beside its switch`)
+    }
+    if (typeof hook.handler !== 'function') problems.push(`outbound ${key} needs a handler`)
+    const target = hook.target ?? 'hosts'
+    if (!(INTEGRATION_OUTBOUND_TARGETS as readonly string[]).includes(target)) {
+      problems.push(`outbound ${key} target "${String(target)}" is not hosts or admin`)
+    } else if (target !== 'hosts' && !def.baseUrl) {
+      problems.push(
+        `outbound ${key} sends to the admin's address, and the integration declares no baseUrl`
+      )
+    } else if (target === 'hosts' && def.hosts.length === 0) {
+      problems.push(`outbound ${key} sends to hosts, and the integration declares none`)
+    }
+  }
+  return problems
+}
+
+/**
+ * The outbound webhooks that follow an event the app does not declare: the other half of the
+ * declaration's check, which needs the app's events (`isEvent`), so the registry runs it.
+ */
+export function outboundEventProblems(
+  def: IntegrationDefinition,
+  isEvent: (name: string) => boolean
+): string[] {
+  return Object.entries(def.outbound ?? {})
+    .filter(([, hook]) => typeof hook?.on === 'string' && hook.on.trim() && !isEvent(hook.on))
+    .map(([key, hook]) => `outbound ${key} follows "${hook.on}", an event the app does not declare`)
+}
+
+/** A config key naming a secret: the shape `operatorApp`'s keys take. */
+const SECRET_KEY_PATTERN = /^[A-Z][A-Z0-9_]*$/
+
+/** Every problem with a `webhooks` slot. */
+function webhookProblems(hooks: IntegrationWebhooks, def: IntegrationDefinition): string[] {
+  const problems: string[] = []
+  const fn = (value: unknown) => typeof value === 'function'
+  if (!(INTEGRATION_WEBHOOK_MODES as readonly string[]).includes(hooks.mode)) {
+    problems.push(`webhooks mode "${String(hooks.mode)}" is not endpoint or app`)
+  }
+  if (Object.keys(def.events ?? {}).length === 0) {
+    problems.push('webhooks needs events: declare the events toEvents emits')
+  }
+  if (!fn(hooks.toEvents)) problems.push('webhooks needs toEvents')
+  for (const key of [
+    'verify',
+    'handshake',
+    'deliveryId',
+    'resolveInstallation',
+    'subscribe',
+    'renew',
+    'unsubscribe',
+  ] as const) {
+    if (hooks[key] !== undefined && !fn(hooks[key]))
+      problems.push(`webhooks ${key} is not a function`)
+  }
+  if (hooks.verify && !hooks.deliveryId) {
+    problems.push('webhooks with its own verify needs deliveryId (Standard Webhooks alone has one)')
+  }
+  if (hooks.mode === 'app') {
+    if (!hooks.resolveInstallation) {
+      problems.push('webhooks mode app needs resolveInstallation, to find the organisation')
+    }
+    if (!hooks.appSecretKey || !SECRET_KEY_PATTERN.test(hooks.appSecretKey)) {
+      problems.push(
+        "webhooks mode app needs appSecretKey, the name of the operator's signing secret"
+      )
+    }
+    if (hooks.subscribe || hooks.renew || hooks.unsubscribe) {
+      problems.push(
+        'webhooks mode app takes no subscribe, renew or unsubscribe: the operator registers the app once'
+      )
+    }
+  }
+  if (hooks.mode === 'endpoint') {
+    if (hooks.resolveInstallation) {
+      problems.push(
+        'webhooks mode endpoint takes no resolveInstallation: the endpoint names the connection'
+      )
+    }
+    if (hooks.appSecretKey) {
+      problems.push(
+        'webhooks mode endpoint takes no appSecretKey: each endpoint has its own secret'
+      )
+    }
+  }
+  if ((hooks.renew || hooks.unsubscribe) && !hooks.subscribe) {
+    problems.push('webhooks renew and unsubscribe need subscribe')
+  }
+  if (hooks.subscribe && !hooks.unsubscribe) {
+    problems.push(
+      'webhooks subscribe needs unsubscribe, so removing a connection stops the vendor sending'
+    )
+  }
   return problems
 }
 

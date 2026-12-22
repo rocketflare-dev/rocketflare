@@ -21,6 +21,7 @@ import type {
 } from '@rocketflare/kit-contracts/integrations'
 import { isSameOriginPath } from '@rocketflare/kit-contracts/plugins/api'
 import { ApiError, BadRequestError, NotFoundError } from '@rocketflare/kit-core/http/errors'
+import { actorOfAuth } from '@rocketflare/kit-core/permissions/internal/actor'
 import { assertCanOn } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import { tenantInstance } from '@rocketflare/kit-core/permissions/internal/subjects'
 import { and, eq } from 'drizzle-orm'
@@ -35,10 +36,12 @@ import {
   toConnection,
 } from './connections'
 import type { IntegrationHealth } from './define'
+import { isWebhookProblem } from './health'
 import { putCredential } from './internal/credentials'
 import { actingOfAuth, probeConnection } from './probe'
 import { hasHealthCheck, registeredIntegration } from './registry'
 import { integrationConnections } from './schema'
+import { reconcileSubscription } from './webhook-subscriptions'
 
 /** Runs the integration's `health` for one connection; supplied by whoever owns the client. */
 export type ConnectionProbe = (row: ConnectionRow) => Promise<IntegrationHealth>
@@ -283,23 +286,55 @@ export async function testConnectionAs(
   if (row.state === 'disconnected') {
     return { state: 'disconnected', checkedAt, problem: row.lastProblem }
   }
-  if (!hasHealthCheck(units, row.integrationId)) {
-    return { state: row.state, checkedAt, problem: row.lastProblem }
+  let durationMs: number | undefined
+  let verdictOk = true
+  if (hasHealthCheck(units, row.integrationId)) {
+    const startedAt = Date.now()
+    const verdict = await runProbe(probe, row)
+    durationMs = Math.max(0, Date.now() - startedAt)
+    verdictOk = verdict.ok
+    // A probe that works does not clear a subscription problem: the retry below decides.
+    const keepsWebhookProblem = verdict.ok && isWebhookProblem(row.lastProblem?.code)
+    const next = verdict.ok
+      ? ({ state: 'healthy', lastProblem: null } as const)
+      : ({
+          state: verdict.needsReconnect ? 'needs_reconnect' : 'error',
+          lastProblem: verdict.problem,
+        } as const)
+    await db
+      .update(integrationConnections)
+      .set(
+        keepsWebhookProblem
+          ? { healthCheckedAt: checkedAt }
+          : { ...next, healthCheckedAt: checkedAt }
+      )
+      .where(
+        and(eq(integrationConnections.tenantId, tenantId), eq(integrationConnections.id, row.id))
+      )
   }
-  const startedAt = Date.now()
-  const verdict = await runProbe(probe, row)
-  const durationMs = Math.max(0, Date.now() - startedAt)
-  const next = verdict.ok
-    ? ({ state: 'healthy', lastProblem: null } as const)
-    : ({
-        state: verdict.needsReconnect ? 'needs_reconnect' : 'error',
-        lastProblem: verdict.problem,
-      } as const)
-  await db
-    .update(integrationConnections)
-    .set({ ...next, healthCheckedAt: checkedAt })
-    .where(
-      and(eq(integrationConnections.tenantId, tenantId), eq(integrationConnections.id, row.id))
+  // The vendor's updates: a subscription that failed or lapsed is made again (`webhook-subscriptions.ts`).
+  const registered = registeredIntegration(units, row.integrationId)
+  if (verdictOk && registered?.definition.webhooks?.subscribe) {
+    const current = await loadConnectionFor(scope, row.id, 'read')
+    await reconcileSubscription(
+      {
+        db,
+        cfg: scope.cfg,
+        units,
+        actor: actorOfAuth(auth),
+        ...(scope.client && { client: scope.client }),
+        ...(scope.logger && { logger: scope.logger }),
+      },
+      current,
+      actingOfAuth(auth),
+      { force: isWebhookProblem(current.lastProblem?.code) }
     )
-  return { state: next.state, checkedAt, problem: next.lastProblem, durationMs }
+  }
+  const after = await loadConnectionFor(scope, row.id, 'read')
+  return {
+    state: after.state,
+    checkedAt,
+    problem: after.lastProblem,
+    ...(durationMs !== undefined && { durationMs }),
+  }
 }

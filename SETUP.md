@@ -640,10 +640,12 @@ printf '%s' "$VALUE" | pnpm web exec wrangler secret put <NAME> -c wrangler.stag
 | `RESEND_API_KEY` | under `EMAIL_SENDER = "resend"` (2.1) |
 | the rest | as you use them: 2.2 to 2.6, and `R2_ACCESS_KEY_ID` with `R2_SECRET_ACCESS_KEY` for uploads over 10 MB (`docs/DEPLOY.md`, "Direct uploads") |
 
-**Integrations.** Two optional `[vars]` entries, in neither toml unless you change them. `INTEGRATIONS_RETENTION_DAYS`
+**Integrations.** Three optional `[vars]` entries, in neither toml unless you change them. `INTEGRATIONS_RETENTION_DAYS`
 (default 30): how long the nightly task keeps each connection's daily call counters; health reads only the last day.
 `INTEGRATIONS_REFRESH_CLAIM_SECONDS` (default 30): how long one caller's token refresh blocks the others, so a caller
 that died holding it is outlasted; raise it only if a vendor's token endpoint is slower.
+`INTEGRATIONS_OUTBOUND_MAX_FAILURES` (default 10): how many deliveries of an outbound webhook may fail in a row before
+the kit turns it off for the organisation and tells its admins.
 **To rotate `OAUTH_ENCRYPTION_KEY`:** put the old value in `OAUTH_ENCRYPTION_KEY_PREVIOUS`, set the new one, deploy, and
 drop the previous one once the nightly `rotateIntegrationSecrets` run reports nothing failed or remaining. It re-seals
 only integrations' credentials: any other value sealed under the old key (a stored AI key) opens while the previous key

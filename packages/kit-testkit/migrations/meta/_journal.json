@@ -127,6 +127,13 @@
       "when": 1797971896181,
       "tag": "0017_kit_app",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797976841926,
+      "tag": "0018_kit_app",
+      "breakpoints": true
     }
   ]
 }

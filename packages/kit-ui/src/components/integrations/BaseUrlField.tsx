@@ -17,13 +17,17 @@ export function BaseUrlField({
   installation,
   busy,
   onSave,
+  inputId,
 }: {
   field: IntegrationBaseUrlField
   installation: IntegrationInstallation | null
   busy: boolean
   onSave: (baseUrl: string) => Promise<unknown>
+  /** A fixed id for the field, so a line elsewhere on the card can point at it. */
+  inputId?: string
 }) {
-  const id = useId()
+  const generated = useId()
+  const id = inputId ?? generated
   const saved = installation?.baseUrl ?? ''
   const [typed, setTyped] = useState<string | null>(null)
   const [touched, setTouched] = useState(false)

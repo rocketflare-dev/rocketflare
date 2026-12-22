@@ -259,9 +259,10 @@ export interface CoreUnit {
   readonly eventHandlers?: readonly EventHandler[]
   /**
    * Subscribers the unit derives rather than declares (the kit's agents: one per agent trigger),
-   * listed after every unit's `eventHandlers`. Read on each emit and delivery.
+   * listed after every unit's `eventHandlers`. Read on each emit and delivery, and handed every
+   * unit, for a subscriber derived from what the others declare (an integration's outbound webhooks).
    */
-  eventSubscribers?(): readonly EventSubscriber[]
+  eventSubscribers?(units: readonly CoreUnit[]): readonly EventSubscriber[]
   /**
    * Resources the unit lets an organisation restrict to groups, beside the kit's documents
    * (`permissions/internal/access.ts`, `visibilityResources(units)`).
