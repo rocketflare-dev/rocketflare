@@ -1,0 +1,700 @@
+/**
+ * The connect flows: how a connection comes to hold a credential.
+ *
+ * - **API key** (`connectApiKeyAs`): the person fills the integration's form; each field is sealed.
+ * - **OAuth, authorization code with PKCE S256** (`startConnectAs` → the vendor → `completeConnectAs`).
+ *   The `state` is signed (`signState`, purpose `integrations:connect`, ten minutes) and binds
+ *   tenant, person and installation; the PKCE verifier rides in it SEALED (the browser carries the
+ *   state but cannot read the verifier). The callback re-verifies the state, requires the same
+ *   person in the same organisation, and asks the ability again before anything is stored.
+ * - **OAuth, admin consent** (`completeConnectAs` with the provider's `completeConsent` hook): the
+ *   vendor conversation the kit cannot know stays in the provider; the kit verifies the state,
+ *   hands the hook what the vendor sent, and binds the tenant id it returns to the installation.
+ * - **OAuth, client credentials** (`connectClientCredentialsAs`): the app's own identity; nobody signs in.
+ *
+ * A reconnect (`reconnectId`) replaces the credentials of an existing connection and clears its
+ * problem, so a `needs_reconnect` connection keeps its data and its place.
+ *
+ * Nothing here returns a token, a secret or the verifier. A failure says what to do, never what
+ * the vendor said.
+ */
+
+import type {
+  IntegrationConnection,
+  IntegrationOAuthFlow,
+} from '@rocketflare/kit-contracts/integrations'
+import type { JobInput } from '@rocketflare/kit-contracts/registry/jobs'
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  isUniqueViolation,
+} from '@rocketflare/kit-core/http/errors'
+import { openSecret, sealSecret } from '@rocketflare/kit-core/identity/providers/internal/keyring'
+import {
+  signState,
+  verifyState,
+} from '@rocketflare/kit-core/identity/providers/internal/signed-state'
+import { jobsActingAs } from '@rocketflare/kit-core/jobs/internal/job-actor'
+import { enqueueJob } from '@rocketflare/kit-core/jobs/internal/producer'
+import { actorOfAuth } from '@rocketflare/kit-core/permissions/internal/actor'
+import { and, eq } from 'drizzle-orm'
+import { z } from 'zod'
+import { appCredentials } from './client/app'
+import { createIntegrationClient } from './client/client'
+import type { ClientEnv } from './client/env'
+import { IntegrationError, OAuthGrantError } from './client/errors'
+import {
+  authorizationUrl,
+  fillTenant,
+  pkcePair,
+  requestToken,
+  type TokenGrant,
+} from './client/oauth'
+import { oauthOf } from './client/tokens'
+import { hostAllowed } from './client/url-guard'
+import {
+  assertMayConnect,
+  type ConnectionRow,
+  createConnectionAs,
+  type IntegrationsScope,
+  loadConnectionFor,
+  recordConnectionActivity,
+  tenantOf,
+  toConnection,
+} from './connections'
+import { deleteCredentials, putCredential } from './internal/credentials'
+import type { RegisteredIntegration } from './registry'
+import { integrationConnections, integrationInstallations, integrationNotices } from './schema'
+
+export const CONNECT_STATE_PURPOSE = 'integrations:connect'
+export const CONNECT_STATE_TTL_SECONDS = 600
+/** A consent's further step is signed for less: the person is already at the vendor. */
+export const CONSENT_STEP_TTL_SECONDS = 300
+
+const connectStateSchema = z.object({
+  v: z.literal(1),
+  tenantId: z.string().uuid(),
+  userId: z.string().uuid(),
+  installationId: z.string().uuid(),
+  integrationId: z.string(),
+  owner: z.enum(['org', 'user']),
+  flow: z.enum(['auth_code', 'admin_consent']),
+  redirectUri: z.string().url(),
+  label: z.string().max(200).optional(),
+  reconnectId: z.string().uuid().optional(),
+  /** A same-origin path to come back to after the callback. */
+  returnTo: z.string().max(500).optional(),
+  /** The PKCE verifier, sealed. Absent for admin consent. */
+  vs: z.string().optional(),
+  /** A consent's second step: its single-use id, the nonce and what the hook asked to have back. */
+  cont: z
+    .object({
+      id: z.string().uuid(),
+      nonce: z.string(),
+      data: z.record(z.string(), z.string()),
+    })
+    .optional(),
+})
+
+/** What the scope's `fetch` and clock are: the same seams the client uses. */
+export type ConnectScope = IntegrationsScope
+
+function envOf(scope: ConnectScope): ClientEnv {
+  return { ...scope.client, db: scope.db, cfg: scope.cfg, units: scope.units }
+}
+
+const connectAad = (installationId: string, userId: string) =>
+  `integrations:connect:${installationId}:${userId}`
+
+/**
+ * What a callback may know before it has proved anything else: the signed state's integration and
+ * return path, or null for a state that is forged, expired or of another purpose. Reads, writes
+ * nothing; `completeConnectAs` verifies it again and asks the abilities.
+ */
+export async function peekConnectState(
+  cfg: IntegrationsScope['cfg'],
+  token: string
+): Promise<{ integrationId: string; returnTo?: string } | null> {
+  const parsed = connectStateSchema.safeParse(await verifyState(cfg, CONNECT_STATE_PURPOSE, token))
+  if (!parsed.success) return null
+  return {
+    integrationId: parsed.data.integrationId,
+    ...(parsed.data.returnTo ? { returnTo: parsed.data.returnTo } : {}),
+  }
+}
+
+/** `fetch` that refuses any host the integration did not declare, and any redirect. */
+function pinnedFetch(fetchImpl: typeof fetch, hosts: readonly string[]): typeof fetch {
+  return (input, init) => {
+    const raw = typeof input === 'string' || input instanceof URL ? input : input.url
+    let url: URL | null = null
+    try {
+      url = new URL(raw)
+    } catch {
+      // refused below
+    }
+    if (!url || !hostAllowed(url, hosts)) {
+      throw new IntegrationError('host_not_allowed', "The URL is not on this integration's hosts")
+    }
+    return fetchImpl(input, { ...init, redirect: 'error' })
+  }
+}
+
+/**
+ * Spend a one-time marker for this organisation: true for the first caller, false for any other.
+ * The marker is a row of `integration_notices` (unique per subject), pruned by the retention job.
+ */
+async function consumeOnce(scope: ConnectScope, subject: string): Promise<boolean> {
+  const inserted = await scope.db
+    .insert(integrationNotices)
+    .values({ tenantId: tenantOf(scope.auth), subject })
+    .onConflictDoNothing()
+    .returning({ id: integrationNotices.id })
+  return inserted.length > 0
+}
+
+/** Existing connection to reconnect, loaded under the caller's ability to change it. */
+async function reconnectTarget(
+  scope: IntegrationsScope,
+  integrationId: string,
+  reconnectId: string | undefined
+): Promise<ConnectionRow | null> {
+  if (!reconnectId) return null
+  const row = await loadConnectionFor(scope, reconnectId, 'update')
+  if (row.integrationId !== integrationId) throw new BadRequestError('Not that integration')
+  return row
+}
+
+function oauthRegistered(registered: RegisteredIntegration, flow: IntegrationOAuthFlow) {
+  const oauth = oauthOf(registered)
+  if (!oauth.flows.includes(flow)) {
+    throw new BadRequestError(
+      `${registered.definition.title} cannot be connected this way`,
+      'flow_not_allowed'
+    )
+  }
+  return oauth
+}
+
+/**
+ * Begin an OAuth connect: the URL to send the person to. `redirectUri` is the app's own callback
+ * (the route that calls `completeConnectAs`); the vendor must have it registered.
+ */
+export async function startConnectAs(
+  scope: ConnectScope,
+  input: {
+    integrationId: string
+    owner: 'org' | 'user'
+    flow: 'auth_code' | 'admin_consent'
+    redirectUri: string
+    label?: string
+    reconnectId?: string
+    returnTo?: string
+  }
+): Promise<{ url: string }> {
+  const { auth } = scope
+  const { tenantId, installation, registered } = await assertMayConnect(
+    scope,
+    input.integrationId,
+    input.owner
+  )
+  await reconnectTarget(scope, input.integrationId, input.reconnectId)
+  const oauth = oauthRegistered(registered, input.flow)
+  if (input.flow === 'admin_consent' && input.owner !== 'org') {
+    throw new BadRequestError('Admin consent connects the organisation', 'flow_not_allowed')
+  }
+  let app: Awaited<ReturnType<typeof appCredentials>>
+  try {
+    app = await appCredentials(scope.cfg as never, installation, oauth)
+  } catch (error) {
+    if (error instanceof IntegrationError) {
+      throw new ConflictError('This integration is not set up yet', 'integration_unavailable')
+    }
+    throw error
+  }
+  const pkce = input.flow === 'auth_code' ? await pkcePair() : null
+  const state = await signState(
+    scope.cfg,
+    CONNECT_STATE_PURPOSE,
+    {
+      v: 1,
+      tenantId,
+      userId: auth.user.id,
+      installationId: installation.id,
+      integrationId: input.integrationId,
+      owner: input.owner,
+      flow: input.flow,
+      redirectUri: input.redirectUri,
+      ...(input.label ? { label: input.label } : {}),
+      ...(input.reconnectId ? { reconnectId: input.reconnectId } : {}),
+      ...(input.returnTo ? { returnTo: input.returnTo } : {}),
+      ...(pkce
+        ? {
+            vs: await sealSecret(scope.cfg, pkce.verifier, {
+              aad: connectAad(installation.id, auth.user.id),
+            }),
+          }
+        : {}),
+    },
+    { ttlSeconds: CONNECT_STATE_TTL_SECONDS }
+  )
+  const base =
+    input.flow === 'admin_consent'
+      ? (oauth.adminConsentUrl as string)
+      : fillTenant(oauth.authorizeUrl, installation.externalTenantId)
+  return {
+    url: authorizationUrl({
+      base,
+      clientId: app.clientId,
+      redirectUri: input.redirectUri,
+      state,
+      challenge: pkce?.challenge,
+      scopes: [...oauth.scopes, ...installation.policy.extraScopes],
+    }),
+  }
+}
+
+/** Store a grant's tokens on a connection. The refresh token goes first (see `tokens.ts`). */
+async function storeGrant(
+  scope: ConnectScope,
+  ids: { tenantId: string; connectionId: string },
+  grant: TokenGrant,
+  mode: 'auth_code' | 'client_credentials'
+): Promise<void> {
+  if (grant.refreshToken)
+    await putCredential(scope.db, scope.cfg, ids, { name: 'refresh', value: grant.refreshToken })
+  await putCredential(scope.db, scope.cfg, ids, { name: 'grant', value: mode })
+  await putCredential(scope.db, scope.cfg, ids, {
+    name: 'access',
+    value: grant.accessToken,
+    expiresAt: grant.expiresAt,
+  })
+}
+
+/** A vendor refusing a grant, as the person sees it: what to do, not what the vendor said. */
+function refused(error: unknown, title: string): never {
+  if (error instanceof OAuthGrantError) {
+    throw new BadRequestError(
+      `${title} did not accept the sign-in. Try connecting again.`,
+      'grant_refused'
+    )
+  }
+  if (error instanceof IntegrationError) {
+    throw new ConflictError(
+      `${title} could not be reached. Try again in a moment.`,
+      'vendor_unavailable'
+    )
+  }
+  throw error
+}
+
+interface NewConnectionParts {
+  owner: 'org' | 'user'
+  label: string
+  scopes: readonly string[]
+  reconnect: ConnectionRow | null
+  store: (ids: { tenantId: string; connectionId: string }) => Promise<void>
+  credentialExpiresAt?: Date | null
+}
+
+/**
+ * Make the connection (or renew the one being reconnected), store its credentials through `store`,
+ * then let the provider name the account (`identify`). The ability is asked inside
+ * (`createConnectionAs`, or `update` for a reconnect).
+ */
+async function finishConnect(
+  scope: ConnectScope,
+  registered: RegisteredIntegration,
+  parts: NewConnectionParts
+): Promise<IntegrationConnection> {
+  const { db, auth } = scope
+  const tenantId = tenantOf(auth)
+  const { definition } = registered
+  let row: ConnectionRow
+  if (parts.reconnect) {
+    const target = await loadConnectionFor(scope, parts.reconnect.id, 'update')
+    await deleteCredentials(db, { tenantId, connectionId: target.id })
+    await parts.store({ tenantId, connectionId: target.id })
+    ;[row] = await db
+      .update(integrationConnections)
+      .set({ state: 'healthy', lastProblem: null, scopes: [...parts.scopes] })
+      .where(
+        and(eq(integrationConnections.tenantId, tenantId), eq(integrationConnections.id, target.id))
+      )
+      .returning()
+    recordConnectionActivity(scope, 'integration.connected', row as ConnectionRow)
+  } else {
+    const made = await createConnectionAs(scope, {
+      integrationId: definition.id,
+      owner: parts.owner,
+      label: parts.label,
+      scopes: parts.scopes,
+      credentialExpiresAt: parts.credentialExpiresAt,
+    })
+    row = await loadConnectionFor(scope, made.id, 'read')
+    await parts.store({ tenantId, connectionId: row.id })
+  }
+  if (definition.identify) {
+    try {
+      const client = createIntegrationClient(envOf(scope), {
+        registered,
+        row,
+        acting: { actor: actorOfAuth(auth), userId: auth.user.id, actingAs: 'person' },
+      })
+      const who = await definition.identify(client)
+      const [named] = await db
+        .update(integrationConnections)
+        .set({
+          ...(who.label ? { label: who.label.slice(0, 200) } : {}),
+          ...(who.externalAccountId
+            ? { externalAccountId: who.externalAccountId.slice(0, 200) }
+            : {}),
+        })
+        .where(
+          and(eq(integrationConnections.tenantId, tenantId), eq(integrationConnections.id, row.id))
+        )
+        .returning()
+      if (named) row = named
+    } catch {
+      // The provider could not name the account: the default label stands.
+    }
+  }
+  const connection = toConnection(row)
+  if (definition.onConnected) {
+    const hook = definition.onConnected
+    const client = createIntegrationClient(envOf(scope), {
+      registered,
+      row,
+      acting: { actor: actorOfAuth(auth), userId: auth.user.id, actingAs: 'person' },
+    })
+    const logger = scope.logger ?? { warn: () => undefined }
+    // The producer stamps the person who connected, as the hook's client acts as them.
+    const jobs = scope.jobs ? jobsActingAs(scope.jobs, actorOfAuth(auth)) : null
+    const enqueue = async (input: JobInput): Promise<void> => {
+      const payload = { ...(input.payload as object), tenantId }
+      await enqueueJob(jobs, { ...input, payload } as JobInput)
+    }
+    scope.defer(async () => {
+      try {
+        await hook({ tenantId, client, logger, enqueue }, connection)
+      } catch (error) {
+        // Never the error itself: a vendor's message may carry a URL or a token.
+        logger.warn(
+          {
+            tenantId,
+            connectionId: row.id,
+            integrationId: definition.id,
+            name: (error as Error)?.name,
+          },
+          'integrations: onConnected failed; the connection stands'
+        )
+      }
+    })
+  }
+  return connection
+}
+
+/** What a callback step came to: a connection, or one more place to send the browser. */
+export type ConnectStep =
+  | { readonly connected: IntegrationConnection }
+  | { readonly continueAt: string }
+
+/**
+ * The vendor called back, for a connect that finishes in one step. `params` is what it put on the
+ * URL (`code`, or the consent's own); `state` is the one `startConnectAs` signed. Same person, same
+ * organisation, ability asked again. A consent that asks for a further step is refused here: the
+ * callback route uses `stepConnectAs`.
+ */
+export async function completeConnectAs(
+  scope: ConnectScope,
+  input: { state: string; params: Readonly<Record<string, string>> }
+): Promise<IntegrationConnection> {
+  const step = await stepConnectAs(scope, input)
+  if ('connected' in step) return step.connected
+  throw new BadRequestError('This connection needs a further sign-in', 'consent_refused')
+}
+
+/** `completeConnectAs`, for a callback that may answer "go on to the vendor again". */
+export async function stepConnectAs(
+  scope: ConnectScope,
+  input: { state: string; params: Readonly<Record<string, string>> }
+): Promise<ConnectStep> {
+  const { auth, db, cfg } = scope
+  const verified = connectStateSchema.safeParse(
+    await verifyState(cfg, CONNECT_STATE_PURPOSE, input.state)
+  )
+  if (!verified.success) {
+    throw new BadRequestError(
+      'This sign-in link is invalid or has expired. Start again.',
+      'invalid_state'
+    )
+  }
+  const state = verified.data
+  if (state.tenantId !== auth.tenantId || state.userId !== auth.user.id) {
+    throw new ForbiddenError('This sign-in was started by someone else', 'state_mismatch')
+  }
+  const { installation, registered } = await assertMayConnect(
+    scope,
+    state.integrationId,
+    state.owner
+  )
+  if (installation.id !== state.installationId) {
+    throw new BadRequestError(
+      'This sign-in link is invalid or has expired. Start again.',
+      'invalid_state'
+    )
+  }
+  const reconnect = await reconnectTarget(scope, state.integrationId, state.reconnectId)
+  const oauth = oauthRegistered(registered, state.flow)
+  const title = registered.definition.title
+  const env = envOf(scope)
+  const fetchImpl = env.fetch ?? fetch
+  const app = await appCredentials(cfg as never, installation, oauth).catch(() => {
+    throw new ConflictError('This integration is not set up yet', 'integration_unavailable')
+  })
+  const withSecret = (body: Record<string, string>) =>
+    app.clientSecret ? { ...body, client_secret: app.clientSecret } : body
+  const label = state.label || title
+
+  if (state.flow === 'auth_code') {
+    const code = input.params.code
+    if (!code || !state.vs)
+      throw new BadRequestError('The sign-in did not finish. Try again.', 'no_code')
+    const verifier = await openSecret(cfg, state.vs, {
+      aad: connectAad(state.installationId, state.userId),
+    })
+    let grant: TokenGrant
+    try {
+      grant = await requestToken(
+        fetchImpl,
+        fillTenant(oauth.tokenUrl, installation.externalTenantId),
+        registered.definition.hosts,
+        withSecret({
+          grant_type: 'authorization_code',
+          code,
+          redirect_uri: state.redirectUri,
+          client_id: app.clientId,
+          code_verifier: verifier,
+        }),
+        env.now?.()
+      )
+    } catch (error) {
+      refused(error, title)
+    }
+    return {
+      connected: await finishConnect(scope, registered, {
+        owner: state.owner,
+        label,
+        scopes: grant.scopes,
+        reconnect,
+        store: ids => storeGrant(scope, ids, grant, 'auth_code'),
+      }),
+    }
+  }
+
+  // admin_consent: the provider proves the consent (in one step or two), the kit binds the tenant it names.
+  const hook = registered.definition.completeConsent
+  if (!hook) throw new BadRequestError(`${title} cannot be connected this way`, 'flow_not_allowed')
+  const hosts = registered.definition.hosts
+  const exchange = async (tenant: string) => {
+    const granted = await requestToken(
+      fetchImpl,
+      fillTenant(oauth.tokenUrl, tenant),
+      hosts,
+      withSecret({
+        grant_type: 'client_credentials',
+        client_id: app.clientId,
+        scope: oauth.clientCredentialsScope ?? oauth.scopes.join(' '),
+      }),
+      env.now?.()
+    )
+    return { accessToken: granted.accessToken }
+  }
+  if (state.cont && !(await consumeOnce(scope, `consent:${state.cont.id}`))) {
+    // The same continuation twice: the second use proves nothing and binds nothing.
+    throw new BadRequestError(
+      'This sign-in link is invalid or has expired. Start again.',
+      'invalid_state'
+    )
+  }
+  const nonce = state.cont?.nonce ?? crypto.randomUUID()
+  let consent: Awaited<ReturnType<NonNullable<typeof hook>>>
+  try {
+    consent = await hook({
+      params: input.params,
+      exchange,
+      redirectUri: state.redirectUri,
+      app: {
+        clientId: app.clientId,
+        ...(app.clientSecret ? { clientSecret: app.clientSecret } : {}),
+      },
+      fetch: pinnedFetch(fetchImpl, hosts),
+      nonce,
+      ...(state.cont ? { continuation: state.cont.data } : {}),
+    })
+  } catch (error) {
+    if (error instanceof IntegrationError || error instanceof OAuthGrantError) refused(error, title)
+    throw new BadRequestError(
+      `${title} could not confirm the consent. Try again.`,
+      'consent_refused'
+    )
+  }
+  if ('continue' in consent) {
+    // One further step at most, and only to a host the integration declared.
+    const target = consent.continue.url
+    let next: URL | null = null
+    try {
+      next = new URL(target)
+    } catch {
+      // refused below
+    }
+    if (state.cont || !next || !hostAllowed(next, hosts)) {
+      throw new BadRequestError(
+        `${title} could not confirm the consent. Try again.`,
+        'consent_refused'
+      )
+    }
+    next.searchParams.set(
+      'state',
+      await signState(
+        cfg,
+        CONNECT_STATE_PURPOSE,
+        { ...state, cont: { id: crypto.randomUUID(), nonce, data: { ...consent.continue.state } } },
+        { ttlSeconds: CONSENT_STEP_TTL_SECONDS }
+      )
+    )
+    return { continueAt: next.toString() }
+  }
+  let grant: TokenGrant
+  try {
+    grant = await requestToken(
+      fetchImpl,
+      fillTenant(oauth.tokenUrl, consent.externalTenantId),
+      registered.definition.hosts,
+      withSecret({
+        grant_type: 'client_credentials',
+        client_id: app.clientId,
+        scope: oauth.clientCredentialsScope ?? oauth.scopes.join(' '),
+      }),
+      env.now?.()
+    )
+  } catch (error) {
+    refused(error, title)
+  }
+  try {
+    await db
+      .update(integrationInstallations)
+      .set({ externalTenantId: consent.externalTenantId, updatedByUserId: auth.user.id })
+      .where(
+        and(
+          eq(integrationInstallations.tenantId, state.tenantId),
+          eq(integrationInstallations.id, installation.id)
+        )
+      )
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      throw new ConflictError(
+        `That ${title} account is already connected to another organisation`,
+        'tenant_already_bound'
+      )
+    }
+    throw error
+  }
+  return {
+    connected: await finishConnect(scope, registered, {
+      owner: 'org',
+      label: consent.label ?? label,
+      scopes: grant.scopes,
+      reconnect,
+      store: ids => storeGrant(scope, ids, grant, 'client_credentials'),
+    }),
+  }
+}
+
+/** An integration with the `client_credentials` flow, connected by the app's own identity. */
+export async function connectClientCredentialsAs(
+  scope: ConnectScope,
+  input: { integrationId: string; label?: string; reconnectId?: string }
+): Promise<IntegrationConnection> {
+  const { installation, registered } = await assertMayConnect(scope, input.integrationId, 'org')
+  const reconnect = await reconnectTarget(scope, input.integrationId, input.reconnectId)
+  const oauth = oauthRegistered(registered, 'client_credentials')
+  const env = envOf(scope)
+  const title = registered.definition.title
+  const app = await appCredentials(scope.cfg as never, installation, oauth).catch(() => {
+    throw new ConflictError('This integration is not set up yet', 'integration_unavailable')
+  })
+  let grant: TokenGrant
+  try {
+    grant = await requestToken(
+      env.fetch ?? fetch,
+      fillTenant(oauth.tokenUrl, installation.externalTenantId),
+      registered.definition.hosts,
+      {
+        grant_type: 'client_credentials',
+        client_id: app.clientId,
+        ...(app.clientSecret ? { client_secret: app.clientSecret } : {}),
+        scope: oauth.clientCredentialsScope ?? oauth.scopes.join(' '),
+      },
+      env.now?.()
+    )
+  } catch (error) {
+    refused(error, title)
+  }
+  return finishConnect(scope, registered, {
+    owner: 'org',
+    label: input.label || title,
+    scopes: grant.scopes,
+    reconnect,
+    store: ids => storeGrant(scope, ids, grant, 'client_credentials'),
+  })
+}
+
+/** An API-key connection: the integration's form, each field sealed. */
+export async function connectApiKeyAs(
+  scope: ConnectScope,
+  input: {
+    integrationId: string
+    owner: 'org' | 'user'
+    label?: string
+    fields: Readonly<Record<string, string>>
+    reconnectId?: string
+    credentialExpiresAt?: Date | null
+  }
+): Promise<IntegrationConnection> {
+  const { registered } = await assertMayConnect(scope, input.integrationId, input.owner)
+  const reconnect = await reconnectTarget(scope, input.integrationId, input.reconnectId)
+  const auth = registered.definition.auth.find(a => a.kind === 'api_key')
+  if (auth?.kind !== 'api_key') {
+    throw new BadRequestError(
+      `${registered.definition.title} does not use an API key`,
+      'flow_not_allowed'
+    )
+  }
+  const known = new Set(auth.fields.map(f => f.name))
+  for (const name of Object.keys(input.fields)) {
+    if (!known.has(name))
+      throw new BadRequestError(`Unknown field "${name.slice(0, 50)}"`, 'unknown_field')
+  }
+  for (const field of auth.fields) {
+    if (!input.fields[field.name]?.trim()) {
+      throw new BadRequestError(`${field.label} is required`, 'field_required')
+    }
+  }
+  return finishConnect(scope, registered, {
+    owner: input.owner,
+    label: input.label || registered.definition.title,
+    scopes: [],
+    reconnect,
+    credentialExpiresAt: input.credentialExpiresAt,
+    store: async ids => {
+      for (const field of auth.fields) {
+        await putCredential(scope.db, scope.cfg, ids, {
+          name: field.name,
+          value: (input.fields[field.name] as string).trim(),
+        })
+      }
+    },
+  })
+}

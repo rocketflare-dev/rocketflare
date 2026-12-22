@@ -14,6 +14,7 @@ import { agentsConfig } from '@rocketflare/kit-agents/config'
 import { aiConfig } from '@rocketflare/kit-ai/config'
 import { coreConfig } from '@rocketflare/kit-core/config'
 import { buildConfig, type ConfigOf, configSlice } from '@rocketflare/kit-core/config/build'
+import { integrationsConfig } from '@rocketflare/kit-integrations/config'
 import { mcpConfig } from '@rocketflare/kit-mcp/config'
 import { contracts, sharedUnits } from '@rocketflare/shared/units'
 import { BRAND } from './brand'
@@ -39,6 +40,7 @@ const slices = [
   }),
   aiConfig,
   agentsConfig,
+  integrationsConfig,
   mcpConfig,
   appConfig,
 ] as const

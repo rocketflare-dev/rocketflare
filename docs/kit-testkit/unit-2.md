@@ -6,6 +6,25 @@
 
 The contents are in [`@rocketflare/kit-testkit/unit`](unit.md).
 
+## MemoryInboundEmail
+
+class. Declared in `packages/kit-core/src/testing/internal/email.ts`.
+
+```ts
+class MemoryInboundEmail implements InboundEmail
+```
+
+- `readonly from: string`
+- `readonly to: string`
+- `readonly headers: Headers`
+- `readonly raw: ReadableStream<Uint8Array>`
+- `readonly rawSize: number`
+- `rejected: string | null` — The reason given to `setReject`, or null while the message is not rejected.
+- `readonly forwarded: { rcptTo: string; headers: Record<string, string> }[]` — Every `forward`, in order, its extra headers as a plain record.
+- `constructor(init: InboundEmailInit)`
+- `setReject(reason: string): void`
+- `async forward(rcptTo: string, headers?: Headers): Promise<unknown>`
+
 ## MemoryLocks
 
 class. Declared in `packages/kit-core/src/testing/internal/limits.ts`.

@@ -19,7 +19,7 @@ import { documents } from '@rocketflare/kit-ai/schema'
 import type { Actions } from '@rocketflare/kit-contracts/registry/permissions'
 import type { RegisteredRole } from '@rocketflare/kit-contracts/registry/registry'
 import { buildRoleContracts } from '@rocketflare/kit-contracts/registry/roles'
-import type { ShapedSubjectType } from '@rocketflare/kit-contracts/registry/subjects'
+import type { ShapedSubjectType as AllShapedSubjectType } from '@rocketflare/kit-contracts/registry/subjects'
 import { createTestTenant, createTestUser } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { and, eq, type SQL } from 'drizzle-orm'
@@ -48,6 +48,14 @@ import {
 import { systemActor } from '../../src/permissions/internal/system-actor'
 import { createKitCoreUnit } from '../../src/unit'
 import { KIT_UNIT_IDS } from '../../src/units/units'
+
+/**
+ * The subjects this file seeds and generates cells for. The integration subjects
+ * (`kit:integrations`, an optional unit whose tables are not core's) are held to the same
+ * agreement by the roles conformance suite's D1 (`@testkit/conformance/roles`), over the app's
+ * own matrix.
+ */
+type ShapedSubjectType = Exclude<AllShapedSubjectType, 'Integration' | 'IntegrationConnection'>
 
 const db = setupTestDatabase()
 

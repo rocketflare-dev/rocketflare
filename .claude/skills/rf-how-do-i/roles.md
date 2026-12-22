@@ -42,6 +42,8 @@ the member's rule for their own documents. There is no `cannot`: a narrower role
 | `AgentRun` | `agentKey`, `requestedByUserId`, `domain` | every action |
 | `Document` | `ownerUserId` | `update`, `delete` |
 | `File` | `ownerUserId` | `update`, `delete` |
+| `Integration` | `integrationId` | every action |
+| `IntegrationConnection` | `integrationId`, `ownerType`, `ownerUserId` | every action |
 
 A test is a string, `null`, `actorRef('userId')` (the person asking), or one of `$eq`, `$ne`, `$in`, `$nin`.
 
@@ -72,6 +74,21 @@ answers yes when the role may delete *some* document.
 
 Who may READ a document or file is not a condition: that is its visibility and groups. On any other subject, "only
 their own" is a filter in the service.
+
+**Integrations.** `Integration` is an organisation's installation of a vendor, `IntegrationConnection` an account
+under it. Scope a role to one vendor with `integrationId`; the services, routes, screens and tools all ask the
+ability on the row, so nothing else changes.
+
+```ts
+// A finance role that runs Xero and nothing else. `withAppRoles` first, as in section 5.
+roles = withCells(roles, 'finance', {
+  Integration: [{ actions: ['read', 'update'], when: { integrationId: 'xero' } }],
+  IntegrationConnection: [{ actions: ['manage'], when: { integrationId: 'xero' } }],
+})
+```
+
+An installation's own policy ("members may connect their own account") only narrows the matrix. Where the
+role asks for a screen: `apps/web/src/ui/pages/integrations-guards.ts`.
 
 ## 3. Add a field rule
 

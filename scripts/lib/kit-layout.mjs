@@ -1,5 +1,5 @@
 /**
- * The exact folder layout of the twelve `packages/kit-*` packages:
+ * The exact folder layout of the thirteen `packages/kit-*` packages:
  * where every file lands under `packages/<id>/src/`, and kit-tools' commands beside it in `bin/`. Data and three pure
  * functions; the package map (`./kit-packages.mjs`) reads it through `movedPathOf`, its one seam,
  * so a file's subpath, the codemod's destination, the ledger's keys and the entry lists all come
@@ -54,12 +54,13 @@ function libRules(folder, ...lists) {
 /** `{ '<dir>/<file>': 'bin/<file>' }`: commands that keep their file name in `bin/`. */
 const binsOf = (dir, names) => Object.fromEntries(names.map(n => [`${dir}/${n}`, `bin/${n}`]))
 
-/** The twelve packages the layout places, lowest first, as in `KIT_PACKAGES`. */
+/** The packages the layout places, lowest first, as in `KIT_PACKAGES`. */
 export const LAYOUT_PACKAGES = Object.freeze([
   'kit-contracts',
   'kit-core',
   'kit-ai',
   'kit-agents',
+  'kit-integrations',
   'kit-mcp',
   'kit-platform-cloudflare',
   'kit-ui',
@@ -165,6 +166,10 @@ export const LAYOUT = Object.freeze({
         "the build a deployment runs on the wire (`X-App-Build`, the dev id), public: kit-core's header middleware and kit-ui's version check read it",
       'checks.ts':
         "the shape of the app's inputs to the kit checks (`apps/web/src/kit-checks.ts`) and its `defineKitChecks`, public: the app's own file imports it, and it imports nothing so Node can load that file",
+      'integrations.ts':
+        "kit:integrations' records on the wire: integrations, installations, connections, their states and policy, public: the integrations routes validate them and kit-ui and kit-cli parse them",
+      'routes/integrations.ts':
+        'the route contract of `/api/integrations`, which kit-ui and kit-cli call: a new router, so no 0.x path places it',
     },
   },
 
@@ -435,6 +440,10 @@ export const LAYOUT = Object.freeze({
       home: 'Home is a page every package adds a section to; this is the summary that gathers them, where a reader looks for "home"',
     },
     added: {
+      'identity/providers/internal/signed-state.ts':
+        'new in 1.x: signed, short-lived state for flows that leave and return (kit-sdk re-exports it for plugins; kit-integrations signs its connect flows with it)',
+      'identity/providers/internal/keyring.ts':
+        'new in 1.x: sealed values that name their key and bind to their row, kit-internal: kit-sdk re-exports it for plugins and kit-integrations seals its credentials through it',
       'http/middleware/app-build.ts':
         'the build the Worker runs on every API answer (`X-App-Build`) and its reader, public: the app mounts it on `/api/*` and its health route answers the build',
       'http/validation-message.ts':
@@ -750,12 +759,79 @@ export const LAYOUT = Object.freeze({
     large: {},
     single: {},
     added: {
+      'governance/internal/tool-notes.ts':
+        "new in 1.x: what a tool says about the call it runs (an integration call: connection and whom it acted as), joined to the run's audit row and tool.end event",
       'governance/audit-retention.ts':
         "split from runs/sweeps.ts: the audit record's retention is governance's, not the runs'",
       'runs/internal/feature-gate.ts':
         "new in 1.x: an agent's flag (`meta.feature`) on the starts with no person in hand, read from the organisation's features",
       'runs/internal/unit-door.ts':
         "new in 1.x: a unit's door to its own agents' runs (`RequestCtx.answerAgentRun` / `cancelAgentRun`) and the answer and cancel tails the kit routes share with it",
+    },
+  },
+
+  'kit-integrations': {
+    purpose:
+      'The integrations foundation: what a provider declares, an organisation’s installation of it, the connections under it and their sealed credentials.',
+    folders: {
+      '': 'flat: the standard files, the declaration and its registry, the services, the vault and its rotation (one capability)',
+      client:
+        'what runs a call: the host-pinned client, its token refresh and OAuth mechanics, whose credential acts, the tools that carry it, and the URL guard and errors they share',
+    },
+    rules: [],
+    large: {
+      '': 'one capability, flat: each module is one step of it (declare, install, connect, call, probe, notify), and a folder per step would hide that they share one table set',
+    },
+    single: {},
+    added: {
+      'unit.ts': 'new in 1.x: the package’s unit: the rotation job and the membership rule',
+      'config.ts': 'new in 1.x: the package’s config slice',
+      'schema.ts': 'new in 1.x: the package’s schema slice',
+      'define.ts': 'new in 1.x: `defineIntegration`, what a provider declares',
+      'registry.ts': 'new in 1.x: the units’ integrations, composed and validated',
+      'installations.ts': 'new in 1.x: an organisation’s installations and the overview',
+      'connections.ts': 'new in 1.x: connections, with their ability checks',
+      'management.ts':
+        'new in 1.x: starting an API-key connection and testing one, for the management routes',
+      'callback.ts':
+        'new in 1.x: the OAuth callback as a service, every outcome a redirect to Settings with a stable code',
+      'probe.ts': 'new in 1.x: an integration’s declared health check, run through the client',
+      'client/context.ts':
+        'new in 1.x: `ctx.integrations`, the client a context hands a tool, job, event or run, as its own actor',
+      'internal/credentials.ts':
+        'new in 1.x: the vault over the keyring, bound to the row, with no actor, so kit-internal',
+      'counters.ts':
+        'new in 1.x: the per-day call counters the client adds to and the health state reads',
+      'claims.ts': 'new in 1.x: single-flight refresh claims',
+      'rotation.ts': 'new in 1.x: re-sealing under the current key',
+      'revoke.ts':
+        'new in 1.x: revoking a credential at the vendor on disconnect and remove, best effort',
+      'lifecycle.ts': 'new in 1.x: what a membership ending does to connections',
+      'internal/database.ts': 'new in 1.x: the package’s view of the database',
+      'tables/integrations.ts': 'new in 1.x: the five tenant tables',
+      'client/url-guard.ts':
+        'new in 1.x: which hosts a server-side request may reach, shared with the MCP server’s client-metadata fetch',
+      'client/errors.ts': 'new in 1.x: what the client throws, with no secret in any message',
+      'client/oauth.ts': 'new in 1.x: PKCE, the authorize URL and the token endpoint',
+      'client/app.ts':
+        'new in 1.x: whose OAuth app an installation uses, resolved at the last moment',
+      'client/tokens.ts':
+        'new in 1.x: a connection’s access token, refreshed single-flight under a claim row',
+      'client/client.ts': 'new in 1.x: the host-pinned client every integration call goes through',
+      'client/acting.ts': 'new in 1.x: whose credential acts, and the person’s act-as consent',
+      'connect.ts':
+        'new in 1.x: the connect flows (API key, authorization code with PKCE, admin consent, client credentials)',
+      'client/tools.ts':
+        'new in 1.x: an integration’s tools for chat, runs and MCP, one audit thread',
+      'client/env.ts': 'new in 1.x: what the client and token machinery are handed',
+      'health.ts':
+        'new in 1.x: a connection’s state from its daily call counters and the hourly probe',
+      'notices.ts':
+        'new in 1.x: the plain-words notifications and emails for a connection that stopped working or a secret about to expire',
+      'home.ts': 'new in 1.x: Home’s “Integrations need attention”, only when something is wrong',
+      'admin.ts':
+        'new in 1.x: the platform admin’s counts of connections by state, counts and ids only',
+      'retention.ts': 'new in 1.x: deleting the operational tables’ rows past their retention',
     },
   },
 
@@ -822,6 +898,8 @@ export const LAYOUT = Object.freeze({
         'the building blocks pages share, behind one barrel (`components/shared`)',
       'components/agents':
         "agent runs: tables, badges, forms, asks, the run timeline, Home's agents figures",
+      'components/integrations':
+        'integrations: the cards, the API-key form and the own-app section of Settings → Integrations',
       'components/agents/fields': 'one form field per JSON-schema type',
       'components/agents/forms': "an agent's input form: from its schema, or a registered one",
       'components/agents/outputs': "an agent's typed output view, as a unit registers one",
@@ -966,6 +1044,18 @@ export const LAYOUT = Object.freeze({
         'the output view a unit registers for its agent (`agentOutputs`): the twin of `forms/`, named as it is',
     },
     added: {
+      'hooks/useIntegrations.ts':
+        "kit:integrations' overview, connect, test, turn-off and installation calls, and the platform admin's counts: a new router, so no 0.x path places it",
+      'hooks/useManageableIntegrations.ts':
+        "the integrations the reader may manage, one settings sidebar item each: over the overview and the role matrix, so a page only lays them out; a new feature's hook, so no 0.x path places it",
+      'display/integrations.ts':
+        'the words of an integration card, pure: the one status, the button that fixes it and a sentence for each sign-in error, beside the other display wording',
+      'components/integrations/IntegrationCards.tsx':
+        'the integration cards, shared by Settings → Integrations and My connections: a new feature folder, named for what it shows',
+      'components/integrations/ApiKeyForm.tsx':
+        'the write-only API-key form of a card, beside the cards that open it',
+      'components/integrations/OwnAppSection.tsx':
+        'the bring-your-own-app section of a card, behind Details: App ID, write-only App secret and the way back, beside the cards that hold it',
       'api/app-version.ts':
         'deploy skew: the build the tab loaded against the one the server runs, the stale mark, the chunk-failure reload and its loop guard, beside the fetch wrapper that reads the header',
       'display/words.ts':
@@ -1025,6 +1115,10 @@ export const LAYOUT = Object.freeze({
         '`ctx.units` as a unit reads it, public: `extensions(ctx, key)` and `extensionSources(ctx, key)`, the forms of the app-written `@/plugins/api/peers` members a sealed plugin cannot import',
       'ui-runs.ts':
         "one agent run shown live on a unit's page, public: `useAgentRun`, `useLiveRun`, `RunTimeline` and `RunStatusBadge`, apart from `ui-kit` because the timeline carries the markdown renderer",
+      'context-integrations.ts':
+        'how the contexts get `ctx.integrations`: the kit’s client code loads on first use, as the context’s own actor',
+      'integrations.ts':
+        "what a unit declares to connect the app to an outside service, public: `defineIntegration` and the auth declarations a plugin's or domain's `integrations` slot takes",
     },
   },
 
@@ -1046,6 +1140,8 @@ export const LAYOUT = Object.freeze({
     large: {},
     single: {},
     added: {
+      'commands/integrations.ts':
+        'new in 1.x: `integrations list|status|test` over the integrations routes, with the screens’ plain status words',
       'report.ts':
         "the CLI's one error report, public: `reportError`, which the app's cli.ts calls for anything a command throws (the human line on stderr, the envelope on stdout under --json)",
     },
@@ -1065,6 +1161,8 @@ export const LAYOUT = Object.freeze({
         'the reference pages `plugin-api-doc` writes from the published entries: the kit SDK’s, each export’s signature, docblock and members',
       'plugins/package':
         'a plugin that is a package (a `plugin-<id>` folder under packages/): its release fetched and checked, the plans for add, upgrade and remove, and its export and check',
+      integrations:
+        '`pnpm integration new`: the plan for a new integration (its declaration, its test, the operator’s secret names) and the write that never overwrites',
       gate: 'the gate and the test run: its steps, what a change reaches, Biome, the test database per checkout',
       guard:
         'the edit guard the agent hooks run: its tiers (generated, package, open, steer), rules and the seam advice the package note gives',
@@ -1235,6 +1333,10 @@ export const LAYOUT = Object.freeze({
     },
     single: {},
     added: {
+      'integrations/new-integration.mjs':
+        'new in 1.x: the plan and the write of `pnpm integration new`, the scaffold for an integration',
+      'integrations/new-integration.d.mts':
+        'new in 1.x: hand-written types for `integrations/new-integration.mjs`',
       'map/map-state.mjs':
         'the build map’s folder (`.rocketflare/build/`): the state read and written whole under its lock, the request, the reports, the archive',
       'map/map-state.d.mts': 'with its module',
@@ -1456,6 +1558,8 @@ export const LAYOUT = Object.freeze({
     },
     single: {},
     added: {
+      'integrations.ts':
+        'new in 1.x: `@testkit/integrations`: a fake vendor that asserts host pinning and records who each call ran as, `connectAs`, and the copyable tenant-isolation and over-MCP cases',
       'fixtures/cli.ts':
         "a CLI command's in-process test context, public: a domain's or a plugin's CLI test uses it instead of copying kit-cli's own helpers",
       'fixtures/agent-runs.ts':
@@ -1503,6 +1607,8 @@ export const LAYOUT = Object.freeze({
         'the roles suite’s implementation over the app as composed, which the roles check hands it: private, where it was an app test helper',
       'conformance/routes/app-host.ts':
         'the route host the route conformance check hands every route suite (the app’s routes, seeds and fixtures): private, where it was the app’s test file',
+      'conformance/routes/integrations.ts':
+        'the integrations routes’ suite (`route:integrations`) and the one integration of its own the route host composes, public: an app runs it over its routes; new in 1.x, so no 0.x path places it',
       'conformance/routes/route-features.ts':
         'the flags the route suites ship (`mcp` and the app’s own `routeFeatures`) and the refusal of an entry that excuses nothing: private, read by the route host and the route check',
       'conformance/waivers.ts':

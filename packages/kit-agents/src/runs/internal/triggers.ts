@@ -78,6 +78,8 @@ const eventRunKey = (eventId: string) => `event:${eventId}`
 interface StartAs {
   userId: string | null
   subject: RunSubject | null
+  /** The person the run acts as on integrations; the declaration's `actAs`. */
+  actAsUserId?: string | null
 }
 
 /** Start `agent` for `event` with `input` — the shared tail of both paths. */
@@ -106,6 +108,7 @@ async function startForEvent(
     input,
     userId: as.userId,
     subject: as.subject,
+    actAsUserId: as.actAsUserId ?? null,
     realtime,
     idempotencyKey: eventRunKey(event.id),
     trigger: { event: event.name, eventId: event.id },
@@ -121,7 +124,14 @@ async function startForEvent(
         type: 'agent_run.requested',
         subjectType: 'AgentRun',
         subjectId: run.id,
-        metadata: { agentKey, via: 'event', event: event.name, eventId: event.id, mode },
+        metadata: {
+          agentKey,
+          via: 'event',
+          event: event.name,
+          eventId: event.id,
+          mode,
+          ...(as.actAsUserId && { actAs: as.actAsUserId }),
+        },
       },
       ctx.actor
     ).catch(err =>
@@ -167,7 +177,12 @@ async function runTrigger(
     return startFollowUp(ctx, agent, trigger, event, input)
   }
   const subject = trigger.subject?.(event.payload) ?? null
-  return startForEvent(ctx, agent.meta.key, event, input, 'trigger', { userId: null, subject })
+  const actAsUserId = trigger.actAs?.(event.payload) ?? null
+  return startForEvent(ctx, agent.meta.key, event, input, 'trigger', {
+    userId: null,
+    subject,
+    actAsUserId,
+  })
 }
 
 /**
@@ -261,5 +276,9 @@ export async function startBoundAgent(
       ERROR_CODES.agentNotBindable
     )
   }
-  return startForEvent(ctx, agentKey as AgentKey, event, binding.input(event.payload), 'bindable')
+  return startForEvent(ctx, agentKey as AgentKey, event, binding.input(event.payload), 'bindable', {
+    userId: null,
+    subject: null,
+    actAsUserId: binding.actAs?.(event.payload) ?? null,
+  })
 }

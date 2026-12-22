@@ -30,6 +30,7 @@ import type { Logger } from '../observability/logger'
 import type { Tenant } from '../org/tables/tenants'
 import type { RoleGrant } from '../permissions/internal/abilities'
 import type { VisibilityResource } from '../permissions/internal/access'
+import type { Actor } from '../permissions/internal/actor'
 import type { RoleMatrix } from '../permissions/roles'
 import type { Platform } from '../platform/types'
 import type { Realtime } from '../realtime/internal/realtime'
@@ -78,6 +79,20 @@ export interface AfterCommitContext {
   readonly platform: Platform
   readonly config: CoreConfig
   readonly logger: Pick<Logger, 'warn' | 'error'>
+}
+
+/**
+ * What a unit's `beforeMembershipEnded` is handed: the pieces it needs to do work the membership
+ * cannot be ended without (revoke a person's credentials at an outside service), which a
+ * transaction hook is otherwise not given.
+ */
+export interface BeforeMembershipEndedContext {
+  readonly config: CoreConfig
+  readonly logger: Pick<Logger, 'warn' | 'error'>
+  /** Every unit (`kit.units`). */
+  readonly units: readonly CoreUnit[]
+  /** Who ended the membership, as the operation's own actor. */
+  readonly actor: Actor
 }
 
 /** A person's membership ended (`tenantId`), or they were blocked everywhere (no `tenantId`). */
@@ -158,6 +173,22 @@ export interface UnitHooks {
   ): Promise<void>
   /** The organisation was suspended (`setTenantSuspended`); not called on reactivation. */
   onTenantSuspended?(db: Database, tenantId: string, ctx: TenantSuspendedContext): Promise<void>
+  /**
+   * BEFORE the transaction that removes a membership, handed the database and not a `tx`: the
+   * last point where the person's own rows still exist (the delete cascades them, a person's
+   * integration connections and their credentials with them), and a point where network calls do
+   * not hold a transaction open. Part of the operation, like `onMembershipEnded`: no try/catch, so
+   * do only work that cannot fail (best effort, under a short timeout), and nothing a rollback of
+   * the removal would need undone. Called by every operation that deletes a membership, once per
+   * membership: a member removed or leaving, a provider's sync or event, a `support` row ending
+   * (leaving support, a global-admin revocation). Never for a block, which deletes no
+   * membership; and never when the caller gives no `after`.
+   */
+  beforeMembershipEnded?(
+    tx: Database,
+    event: MembershipEnded,
+    ctx: BeforeMembershipEndedContext
+  ): Promise<void>
   /** `tx` is the transaction that removed the membership or set the block. */
   onMembershipEnded?(tx: Database, event: MembershipEnded): Promise<void>
   /**
@@ -259,6 +290,7 @@ export const KIT_UNIT_IDS = Object.freeze({
   chat: 'kit:chat',
   knowledge: 'kit:knowledge',
   agents: 'kit:agents',
+  integrations: 'kit:integrations',
   mcp: 'kit:mcp',
 } as const)
 

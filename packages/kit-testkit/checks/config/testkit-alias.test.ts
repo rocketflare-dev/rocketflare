@@ -45,6 +45,7 @@ describe('the @testkit alias', () => {
       )
     ).toEqual({
       '@testkit/integration': [`${src}/integration.ts`],
+      '@testkit/integrations': [`${src}/integrations.ts`],
       '@testkit/unit': [`${src}/unit.ts`],
       '@testkit/conformance/*': [`${src}/conformance/*`],
       '@testkit/fixtures/*': [`${src}/fixtures/*`],
@@ -59,6 +60,7 @@ describe('the @testkit alias', () => {
     const re = new RegExp(String(pattern).slice(1, -1))
     for (const entry of [
       'integration',
+      'integrations',
       'unit',
       'conformance/routes/me',
       'conformance/platform/ai',
@@ -83,9 +85,10 @@ describe('the @testkit alias', () => {
     expect(read('vite.config.ts')).not.toMatch(/@testkit/)
   })
 
-  it('names two entries that exist', () => {
+  it('names the entries that exist', () => {
     for (const entry of [
       '../../packages/kit-testkit/src/integration.ts',
+      '../../packages/kit-testkit/src/integrations.ts',
       '../../packages/kit-testkit/src/unit.ts',
     ]) {
       expect(existsSync(path.join(WEB_ROOT, entry)), entry).toBe(true)

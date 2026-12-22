@@ -74,6 +74,11 @@ export const ATTR = {
   decisionQuestionsHash: 'rocketflare.decision.questions_hash',
   decisionMinConfidence: 'rocketflare.decision.min_confidence',
   decisionReplayed: 'rocketflare.decision.replayed',
+  /** Who an outbound integration call ran as: the integration, the connection and whose it is. */
+  integrationId: 'rocketflare.integration.id',
+  integrationConnectionId: 'rocketflare.integration.connection_id',
+  integrationConnectionOwner: 'rocketflare.integration.connection_owner',
+  integrationActingAs: 'rocketflare.integration.acting_as',
 
   oiSpanKind: 'openinference.span.kind',
   oiInputValue: 'input.value',
@@ -251,6 +256,27 @@ export function toolAttributes(params: { name: string; toolCallId?: string }): S
     [ATTR.toolType]: 'function',
     [ATTR.toolCallId]: params.toolCallId,
     [ATTR.oiToolName]: params.name,
+  }
+}
+
+/**
+ * An outbound integration call: which integration and connection, whose connection it is
+ * (`org` | `user:<id>`) and whom it acted as (`person` | `system:<unit>` | `act_as:<id>`). The
+ * tenant, the acting person and the run ride on every span already (`contextAttributes`).
+ */
+export function integrationAttributes(params: {
+  integrationId: string
+  connectionId: string
+  ownerType: 'org' | 'user'
+  ownerUserId: string | null
+  actingAs: string
+}): SpanAttributes {
+  return {
+    [ATTR.integrationId]: params.integrationId,
+    [ATTR.integrationConnectionId]: params.connectionId,
+    [ATTR.integrationConnectionOwner]:
+      params.ownerType === 'user' ? `user:${params.ownerUserId}` : 'org',
+    [ATTR.integrationActingAs]: params.actingAs,
   }
 }
 

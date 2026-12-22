@@ -73,6 +73,16 @@ means `tenantIsolation()`; "revoked" means `RLS_REVOKED_TABLES`; "excluded" mean
 | `budget_overrides` | `packages/kit-agents/src/budgets/tables/budget-overrides.ts` | `tenant_id` | ✓ | a tenant admin lowering one agent's or one unit's caps: primary key `(tenant_id, scope, key)`, `scope` `agent\|domain`, `key` the agent key or unit id with no foreign key, `dailyCostMicrocents` and `maxActiveRuns`, each nullable, `updatedByUserId` set null. The chain takes the lower of code and override (`budgets/budgets.ts`) |
 | `ai_feedback` | `packages/kit-agents/src/evals/tables/ai-feedback.ts` | `tenant_id` | ✓ | thumbs on AI answers: `target` `message\|agent_run`, `targetId` **plain uuid, no foreign key** (it points at one of two tables, and deleting a thread must not rewrite the promotion queue), `rating` `1\|-1`, `comment`, `userId` → `users` set null, `traceId` copied from the rated row. Unique `(tenant_id, target, target_id, user_id)`: voting again is an upsert, withdrawing a delete. Written by `evals/feedback.ts`, which proves the rater can read the target |
 
+### kit-integrations
+
+| Table | File | Tenant key | RLS | Notes |
+|---|---|---|---|---|
+| `integration_installations` | `packages/kit-integrations/src/tables/integrations.ts` | `tenant_id` | ✓ | an organisation's installation of one integration, unique per `(tenant_id, integration_id)`: `enabled`, `appMode` (`operator` or `own_app`), the own app's `ownAppClientId` and sealed `ownAppSecretEnc`, `externalTenantId` (unique per integration when set), `policy` and `settings` (jsonb) |
+| `integration_connections` | `packages/kit-integrations/src/tables/integrations.ts` | `tenant_id` | ✓ | one connected account: `installationId` cascade, `ownerType` (`org` or `user`, the user one holding a `tenant_users` foreign key that cascades), `slot`, `state`, `scopes text[]`, `lastProblem`. Never a secret |
+| `integration_credentials` | `packages/kit-integrations/src/tables/integrations.ts` | `tenant_id` | ✓ | one sealed value of a connection (`name`, `valueEnc`, `kid`, `expiresAt`), bound to its row id as AAD; unique per `(connection_id, name)` |
+| `integration_act_as_consents` | `packages/kit-integrations/src/tables/integrations.ts` | `tenant_id` | ✓ | a person's consent that a trigger may act as them (`userId`, `integrationId`, `triggerKey`, or `*`); the `tenant_users` foreign key cascades, so leaving deletes it |
+| `integration_refresh_claims` | `packages/kit-integrations/src/tables/integrations.ts` | `tenant_id` | ✓ | one row per connection being refreshed (`claimedBy`, `expiresAt`): the single-flight claim, taken over once it lapses |
+
 ### kit-mcp
 
 | Table | File | Tenant key | RLS | Notes |

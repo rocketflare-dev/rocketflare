@@ -53,7 +53,11 @@ describe('the kit composition of hooks and event subscribers', () => {
 
   it('has exactly the kit’s two in-operation hooks, each on the unit that owns the work', () => {
     expect(units.filter(u => u.hooks?.onTenantSuspended).map(u => u.id)).toEqual(['kit:agents'])
-    expect(units.filter(u => u.hooks?.onMembershipEnded).map(u => u.id)).toEqual(['kit:mcp'])
+    // kit:integrations ends a person's connections when their membership ends.
+    expect(units.filter(u => u.hooks?.onMembershipEnded).map(u => u.id)).toEqual([
+      'kit:integrations',
+      'kit:mcp',
+    ])
     expect(units.filter(u => u.eventSubscribers).map(u => u.id)).toEqual(['kit:agents'])
   })
 })

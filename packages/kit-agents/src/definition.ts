@@ -145,6 +145,8 @@ export interface AgentContext<Input = unknown> {
    * run has its parent's. The kit nudges it on each state change of the run.
    */
   subject: RunSubject | null
+  /** The person the run acts as on integrations (`AgentEventTrigger.actAs`); null for none. */
+  actAs?: { readonly userId: string; readonly triggerKey: string } | null
   /** Validated against `meta.inputSchema` at enqueue AND before `run()`. */
   input: Input
   /** Append a durable progress event (+ realtime nudge). Never throws. */

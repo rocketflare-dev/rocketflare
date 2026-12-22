@@ -28,6 +28,16 @@ import { actorRecordFields } from '../activity'
  * - `run.refused` — RESERVED for the governance checks: the runtime refusing to start a run whose
  *   tool set fails a check. Nothing writes it yet; the type is here so a writer needs no contract
  *   change
+ * - `integration.connected|disconnected|removed|rotated` — a connection was made (or reconnected),
+ *   had its credential deleted, was removed, or had a secret rotated: `{ integrationId,
+ *   connectionId, ownerType, ownerUserId }`. Never a credential
+ * - `integration.act_as_set` — a person granted or withdrew an `actAs` on a trigger: `{ triggerKey,
+ *   granted }`
+ * - `integration.outbound_toggled` — an admin turned a declared outbound webhook on or off
+ * - `integration.mcp_exposure_changed` — an admin changed a remote MCP server's trust or exposed tools
+ *
+ * An integration's tool call is a `tool.called`, its data enriched with `integration`,
+ * `connectionId`, `connectionOwner` and `actingAs`: one record, never a second row.
  */
 export const AUDIT_EVENT_TYPES = [
   'run.settled',
@@ -41,6 +51,13 @@ export const AUDIT_EVENT_TYPES = [
   'budget_override.removed',
   'autonomy.changed',
   'run.refused',
+  'integration.connected',
+  'integration.disconnected',
+  'integration.removed',
+  'integration.rotated',
+  'integration.act_as_set',
+  'integration.outbound_toggled',
+  'integration.mcp_exposure_changed',
 ] as const
 const auditEventTypeSchema = z.enum(AUDIT_EVENT_TYPES)
 export type AuditEventType = z.infer<typeof auditEventTypeSchema>

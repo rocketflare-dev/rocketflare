@@ -26,6 +26,7 @@ import { describeFeedbackRoutes } from '../../src/conformance/routes/feedback'
 import { describeGroupsRoutes } from '../../src/conformance/routes/groups'
 import { describeHealthRoutes } from '../../src/conformance/routes/health'
 import { describeHomeRoutes } from '../../src/conformance/routes/home'
+import { describeIntegrationsRoutes } from '../../src/conformance/routes/integrations'
 import { describeInvitationsRoutes } from '../../src/conformance/routes/invitations'
 import { describeKeysRoutes } from '../../src/conformance/routes/keys'
 import { describeKnowledgeRoutes } from '../../src/conformance/routes/knowledge'
@@ -66,6 +67,7 @@ describeFeedbackRoutes(host)
 describeGroupsRoutes(host)
 describeHealthRoutes(host)
 describeHomeRoutes(host)
+describeIntegrationsRoutes(host)
 describeInvitationsRoutes(host)
 describeKeysRoutes(host)
 describeKnowledgeRoutes(host)

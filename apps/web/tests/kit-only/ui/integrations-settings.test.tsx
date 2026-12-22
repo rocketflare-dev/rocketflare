@@ -1,0 +1,737 @@
+/**
+ * Settings → Integrations and My connections: one card per integration with ONE plain status and ONE
+ * main button; every problem says what happened and carries the button that fixes it; technical
+ * detail sits behind "Details"; an API key is write-only. Who sees what follows the role matrix
+ * (`Integration`, `IntegrationConnection`), never a role name, so an app changes it in its cells.
+ */
+
+import { CALLBACK_ERROR_CODES } from '@rocketflare/kit-integrations/callback'
+import { roleThatCan, roleThatCannot } from '@rocketflare/kit-testkit/fixtures/roles'
+import { CALLBACK_ERROR_WORDS } from '@rocketflare/kit-ui/display/integrations'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { Route, Routes, useLocation } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  ADMIN_INTEGRATIONS_GUARD,
+  INTEGRATIONS_SETTINGS_GUARD,
+  MY_CONNECTIONS_GUARD,
+} from '@/ui/pages/integrations-guards'
+import MyConnections from '@/ui/pages/MyConnections'
+import IntegrationsLanding from '@/ui/pages/settings/IntegrationsLanding'
+import SettingsLayout from '@/ui/pages/settings/SettingsLayout'
+import {
+  makeSession,
+  makeTenant,
+  renderWithProviders,
+  requestBody,
+  rulesFor,
+  stubFetch,
+} from '../../ui/helpers/renderWithProviders'
+
+const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+
+const descriptor = (over: Record<string, unknown>) => ({
+  id: 'calendar',
+  unit: 'kit:integrations',
+  title: 'Calendar',
+  description: 'Keeps your calendars up to date.',
+  iconUrl: null,
+  auth: ['oauth2'],
+  oauthFlows: ['auth_code'],
+  ownership: 'both',
+  many: false,
+  credentialFields: [],
+  permissions: ['Can read calendars'],
+  available: true,
+  ...over,
+})
+
+const installation = (integrationId: string, over: Record<string, unknown> = {}) => ({
+  id: ID(900),
+  integrationId,
+  enabled: true,
+  appMode: 'operator',
+  hasOwnAppSecret: false,
+  ownAppClientId: null,
+  ownAppSecretExpiresAt: null,
+  externalTenantId: null,
+  policy: { allowUserConnections: true, extraScopes: [], mcpServers: 'off' },
+  settings: {},
+  createdAt: '2026-12-01T00:00:00Z',
+  updatedAt: '2026-12-01T00:00:00Z',
+  updatedByUserId: null,
+  ...over,
+})
+
+const connection = (id: number, integrationId: string, over: Record<string, unknown> = {}) => ({
+  id: ID(id),
+  integrationId,
+  installationId: ID(900),
+  ownerType: 'org',
+  ownerUserId: null,
+  label: 'Acme workspace',
+  externalAccountId: 'acct-77',
+  state: 'healthy',
+  scopes: ['Calendars.Read'],
+  lastProblem: null,
+  healthCheckedAt: '2026-12-22T08:00:00Z',
+  lastUsedAt: null,
+  credentialExpiresAt: null,
+  createdAt: '2026-12-01T00:00:00Z',
+  createdByUserId: null,
+  ...over,
+})
+
+/** A working integration, a broken one, a key-based one and one nobody has connected. */
+const overview = {
+  items: [
+    {
+      integration: descriptor({ id: 'calendar', title: 'Calendar' }),
+      installation: installation('calendar'),
+      organisationConnections: [connection(1, 'calendar')],
+      myConnections: [],
+    },
+    {
+      integration: descriptor({
+        id: 'mail365',
+        title: 'Microsoft 365',
+        permissions: ['Can read email'],
+      }),
+      installation: installation('mail365'),
+      organisationConnections: [
+        connection(2, 'mail365', {
+          state: 'needs_reconnect',
+          lastProblem: {
+            code: 'invalid_grant',
+            message: 'AADSTS70008 refresh token revoked',
+            at: '2026-12-21T00:00:00Z',
+          },
+        }),
+      ],
+      myConnections: [],
+    },
+    {
+      integration: descriptor({
+        id: 'ledger',
+        title: 'Ledger',
+        auth: ['api_key'],
+        oauthFlows: [],
+        ownership: 'org',
+        permissions: ['Can read invoices'],
+        credentialFields: [
+          {
+            name: 'apiKey',
+            label: 'API key',
+            secret: true,
+            help: 'Find it in your Ledger account.',
+          },
+        ],
+      }),
+      installation: null,
+      organisationConnections: [],
+      myConnections: [],
+    },
+    {
+      integration: descriptor({ id: 'notes', title: 'Notes', ownership: 'user' }),
+      installation: installation('notes'),
+      organisationConnections: [],
+      myConnections: [connection(4, 'notes', { ownerType: 'user', ownerUserId: ID(5) })],
+    },
+  ],
+}
+
+function stub(extra: Record<string, unknown> = {}) {
+  return stubFetch({
+    '/api/integrations': overview,
+    ...extra,
+  })
+}
+
+function manager() {
+  return roleThatCan('manage', 'Integration')
+}
+
+function sessionFor(role: NonNullable<ReturnType<typeof manager>>) {
+  return makeSession({
+    tenant: makeTenant({ role }),
+    features: ['integrations'],
+    permissions: rulesFor(role, false, ['integrations']),
+  })
+}
+
+const TITLES: Record<string, string> = {
+  calendar: 'Calendar',
+  mail365: 'Microsoft 365',
+  ledger: 'Ledger',
+  notes: 'Notes',
+}
+
+/** One integration's page: `/settings/integrations/:id` lands on `?tab=integration-<id>`. */
+async function renderAdminTab(role: NonNullable<ReturnType<typeof manager>>, id = 'calendar') {
+  const view = renderWithProviders(<SettingsLayout />, {
+    route: `/settings?tab=integration-${id}`,
+    session: sessionFor(role),
+  })
+  await screen.findByRole('heading', { name: TITLES[id] })
+  return view
+}
+
+/** A card's main-row button: the first in the card, before the ones under Details. */
+const mainButton = (card: HTMLElement, name: string) =>
+  within(card).getAllByRole('button', { name })[0] as HTMLElement
+
+/** The page as a reader sees it before opening anything: no `Details` content. */
+function mainViewText(root: HTMLElement): string {
+  const clone = root.cloneNode(true) as HTMLElement
+  for (const d of clone.querySelectorAll('details')) {
+    for (const child of [...d.children]) if (child.tagName !== 'SUMMARY') child.remove()
+  }
+  return clone.textContent ?? ''
+}
+
+describe('Settings → Integrations', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('R2: a working and a broken integration each show one status and one fixing button', async ({
+    skip,
+  }) => {
+    const role = manager()
+    if (!role) return skip('no role of this app manages integrations')
+    stub()
+    await renderAdminTab(role)
+    const calendar = screen.getByRole('listitem', { name: 'Calendar' })
+    expect(within(calendar).getByText('Connected')).toBeInTheDocument()
+    expect(mainButton(calendar, 'Test connection')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: /Microsoft 365/ }))
+    const mail = await screen.findByRole('listitem', { name: 'Microsoft 365' })
+    expect(within(mail).getByText('Reconnect needed')).toBeInTheDocument()
+    expect(
+      within(mail).getByText(/Microsoft 365 stopped accepting our sign-in\. Reconnect to keep/)
+    ).toBeInTheDocument()
+    expect(mainButton(mail, 'Reconnect')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: /Ledger/ }))
+    const ledger = await screen.findByRole('listitem', { name: 'Ledger' })
+    expect(mainButton(ledger, 'Connect')).toBeInTheDocument()
+  })
+
+  it('R2: Reconnect starts a sign-in for that connection and follows the address it answers', async ({
+    skip,
+  }) => {
+    const role = manager()
+    if (!role) return skip('no role of this app manages integrations')
+    const assign = vi.fn()
+    vi.stubGlobal('location', { ...window.location, assign })
+    const fetchMock = stub({
+      'POST /api/integrations/mail365/connections': {
+        kind: 'redirect',
+        url: 'https://login.example.test/go',
+      },
+    })
+    await renderAdminTab(role, 'mail365')
+    const mail = screen.getByRole('listitem', { name: 'Microsoft 365' })
+    fireEvent.click(mainButton(mail, 'Reconnect'))
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('https://login.example.test/go'))
+    expect(requestBody(fetchMock, 'POST /api/integrations/mail365/connections')).toMatchObject({
+      method: 'oauth2',
+      owner: 'org',
+      connectionId: ID(2),
+      returnTo: '/settings/integrations/mail365',
+    })
+  })
+
+  it('R2: each integration is its own item in the Integrations group and opens only its card', async ({
+    skip,
+  }) => {
+    const role = manager()
+    if (!role) return skip('no role of this app manages integrations')
+    stub()
+    renderWithProviders(<SettingsLayout />, { session: sessionFor(role) })
+    // Wait for the integrations to load: an installed plugin's tab can fill the group before them.
+    await screen.findByRole('tab', { name: /^Calendar/ })
+    const group = screen.getByRole('tablist', { name: 'Integrations' })
+    for (const title of ['Calendar', 'Microsoft 365', 'Ledger', 'Notes']) {
+      expect(within(group).getByRole('tab', { name: new RegExp(`^${title}`) })).toBeInTheDocument()
+    }
+    // The one overview item is gone: nothing is called "Integrations" but the group's heading.
+    expect(screen.queryByRole('tab', { name: 'Integrations' })).toBeNull()
+    fireEvent.click(within(group).getByRole('tab', { name: /Microsoft 365/ }))
+    const card = await screen.findByRole('listitem', { name: 'Microsoft 365' })
+    expect(within(card).getByRole('heading', { name: 'Microsoft 365' })).toBeInTheDocument()
+    expect(screen.queryByRole('listitem', { name: 'Calendar' })).toBeNull()
+    expect(screen.queryByRole('listitem', { name: 'Ledger' })).toBeNull()
+  })
+
+  it('R2: an integration that needs attention is marked in the sidebar', async ({ skip }) => {
+    const role = manager()
+    if (!role) return skip('no role of this app manages integrations')
+    stub()
+    renderWithProviders(<SettingsLayout />, { session: sessionFor(role) })
+    expect(
+      await screen.findByRole('tab', { name: /Microsoft 365.*needs attention/ })
+    ).toBeInTheDocument()
+    // A working one, and one nobody connected, carry no mark.
+    expect(screen.getByRole('tab', { name: 'Calendar' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Ledger' })).toBeInTheDocument()
+  })
+
+  it('R6: a plugin that declares an integration and a settings tab shows once', async ({
+    skip,
+  }) => {
+    const role = manager()
+    if (!role) return skip('no role of this app manages integrations')
+    const crm = {
+      integration: descriptor({ id: 'crm', unit: 'rocketcrm', title: 'RocketCRM' }),
+      installation: installation('crm'),
+      organisationConnections: [connection(6, 'crm')],
+      myConnections: [],
+    }
+    stub({ '/api/integrations': { items: [...overview.items, crm] } })
+    const plugins = [
+      {
+        kind: 'plugin' as const,
+        shared: { id: 'rocketcrm' },
+        settingsTabs: () => [
+          { id: 'crm-settings', label: 'CRM options', content: <p>Pipeline stages</p> },
+        ],
+      },
+      {
+        kind: 'plugin' as const,
+        shared: { id: 'search' },
+        settingsTabs: () => [{ id: 'search', label: 'Search', content: <p>Search options</p> }],
+      },
+    ]
+    renderWithProviders(<SettingsLayout plugins={plugins} />, {
+      route: '/settings?tab=crm-settings',
+      session: sessionFor(role),
+    })
+    // The old link lands on the integration's page: the card on top, the unit's own settings below.
+    const card = await screen.findByRole('listitem', { name: 'RocketCRM' })
+    const own = screen.getByText('Pipeline stages')
+    expect(card.compareDocumentPosition(own) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'RocketCRM' })).toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: /CRM options/ })).toBeNull()
+    // A unit with no integration keeps its own item.
+    expect(screen.getByRole('tab', { name: 'Search' })).toBeInTheDocument()
+  })
+
+  it('R2: /settings/integrations opens the first integration, or says there are none', async ({
+    skip,
+  }) => {
+    const role = manager()
+    const no = roleThatCannot('manage', 'Integration')
+    if (!role || !no) return skip("the app's roles do not split on Integration")
+    stub()
+    const Here = () => <p data-testid="here">{useLocation().pathname}</p>
+    const open = (r: NonNullable<typeof role>) =>
+      renderWithProviders(
+        <Routes>
+          <Route path="/settings/integrations" element={<IntegrationsLanding />} />
+          <Route path="*" element={<Here />} />
+        </Routes>,
+        { route: '/settings/integrations?connected=mail365', session: sessionFor(r) }
+      )
+    const view = open(role)
+    await waitFor(() =>
+      expect(screen.getByTestId('here')).toHaveTextContent('/settings/integrations/calendar')
+    )
+    view.unmount()
+    open(no)
+    expect(await screen.findByText('Nothing to connect yet')).toBeInTheDocument()
+  })
+
+  it('R2: Turn off asks first, then turns that connection off', async ({ skip }) => {
+    const role = manager()
+    if (!role) return skip('no role of this app manages integrations')
+    const fetchMock = stub({
+      [`POST /api/integrations/connections/${ID(1)}/disconnect`]: connection(1, 'calendar', {
+        state: 'disconnected',
+      }),
+    })
+    await renderAdminTab(role)
+    const calendar = screen.getByRole('listitem', { name: 'Calendar' })
+    fireEvent.click(mainButton(calendar, 'Turn off'))
+    const dialog = await screen.findByRole('dialog')
+    expect(
+      within(dialog).getByText(/stops working until someone connects it again/)
+    ).toBeInTheDocument()
+    fireEvent.click(mainButton(dialog, 'Turn off'))
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(
+          ([url, init]) => String(url).endsWith(`${ID(1)}/disconnect`) && init?.method === 'POST'
+        )
+      ).toBe(true)
+    )
+  })
+
+  it("R2: an API key is sent once from the integration's own fields and never shown again", async ({
+    skip,
+  }) => {
+    const role = manager()
+    if (!role) return skip('no role of this app manages integrations')
+    const fetchMock = stub({
+      'PUT /api/integrations/ledger/installation': installation('ledger'),
+      'POST /api/integrations/ledger/connections': {
+        kind: 'connected',
+        connection: connection(6, 'ledger'),
+      },
+    })
+    await renderAdminTab(role, 'ledger')
+    const ledger = screen.getByRole('listitem', { name: 'Ledger' })
+    fireEvent.click(mainButton(ledger, 'Connect'))
+    const field = (await screen.findByLabelText('API key')) as HTMLInputElement
+    expect(field.type).toBe('password')
+    expect(screen.getByText('Find it in your Ledger account.')).toBeInTheDocument()
+    fireEvent.change(field, { target: { value: 'sk-secret-123' } })
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Connect' }))
+    await waitFor(() =>
+      expect(requestBody(fetchMock, 'POST /api/integrations/ledger/connections')).toMatchObject({
+        method: 'api_key',
+        owner: 'org',
+        fields: { apiKey: 'sk-secret-123' },
+      })
+    )
+    expect(document.body.textContent).not.toContain('sk-secret-123')
+  })
+
+  it('R2: an administrator brings their own app: the App ID is shown, the secret is sent once and never shown again', async ({
+    skip,
+  }) => {
+    const role = manager()
+    if (!role) return skip('no role of this app manages integrations')
+    const fetchMock = stub({
+      'PUT /api/integrations/calendar/installation': installation('calendar', {
+        appMode: 'own_app',
+        hasOwnAppSecret: true,
+        ownAppClientId: 'org-app-id',
+        ownAppSecretExpiresAt: '2027-03-01T00:00:00Z',
+      }),
+    })
+    await renderAdminTab(role)
+    const calendar = screen.getByRole('listitem', { name: 'Calendar' })
+    fireEvent.click(within(calendar).getByRole('button', { name: 'Use your own Calendar app' }))
+    const dialog = await screen.findByRole('listitem', { name: 'Calendar' })
+    const secret = within(dialog).getByLabelText('App secret') as HTMLInputElement
+    expect(secret.type).toBe('password')
+    fireEvent.change(within(dialog).getByLabelText('App ID'), { target: { value: 'org-app-id' } })
+    fireEvent.change(secret, { target: { value: 'super-secret-value' } })
+    fireEvent.change(within(dialog).getByLabelText('Secret ends on (optional)'), {
+      target: { value: '2027-03-01' },
+    })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(requestBody(fetchMock, 'PUT /api/integrations/calendar/installation')).toMatchObject({
+        appMode: 'own_app',
+        ownApp: { clientId: 'org-app-id', clientSecret: 'super-secret-value' },
+      })
+    )
+    await waitFor(() => expect(screen.queryByLabelText('App secret')).not.toBeInTheDocument())
+    expect(document.body.textContent).not.toContain('super-secret-value')
+  })
+
+  it('R2: with their own app saved, the card shows the App ID, "Saved" and when it ends, and offers the way back', async ({
+    skip,
+  }) => {
+    const role = manager()
+    if (!role) return skip('no role of this app manages integrations')
+    const own = installation('calendar', {
+      appMode: 'own_app',
+      hasOwnAppSecret: true,
+      ownAppClientId: 'org-app-id',
+      ownAppSecretExpiresAt: '2027-03-01T00:00:00Z',
+    })
+    const fetchMock = stubFetch({
+      '/api/integrations': { items: [{ ...overview.items[0], installation: own }] },
+      'PUT /api/integrations/calendar/installation': installation('calendar'),
+    })
+    await renderAdminTab(role)
+    const calendar = screen.getByRole('listitem', { name: 'Calendar' })
+    expect(within(calendar).getByText('org-app-id')).toBeInTheDocument()
+    expect(within(calendar).getByText('Saved')).toBeInTheDocument()
+    expect(within(calendar).getByText('Ends on')).toBeInTheDocument()
+    fireEvent.click(within(calendar).getByRole('button', { name: 'Use the provided app again' }))
+    await waitFor(() =>
+      expect(requestBody(fetchMock, 'PUT /api/integrations/calendar/installation')).toEqual({
+        appMode: 'operator',
+      })
+    )
+  })
+
+  it('R2: a test that works says so in the card, in a live region, and shows no toast', async ({
+    skip,
+  }) => {
+    const role = manager()
+    if (!role) return skip('no role of this app manages integrations')
+    const fetchMock = stub({
+      [`POST /api/integrations/connections/${ID(1)}/test`]: {
+        state: 'healthy',
+        checkedAt: new Date().toISOString(),
+        problem: null,
+        durationMs: 420,
+      },
+    })
+    await renderAdminTab(role)
+    const calendar = screen.getByRole('listitem', { name: 'Calendar' })
+    fireEvent.click(mainButton(calendar, 'Test connection'))
+    await waitFor(() =>
+      expect(within(calendar).getByText(/^Working\. Calendar answered/)).toBeVisible()
+    )
+    expect(within(calendar).getByText(/answered just now, in under a second\./)).toBeInTheDocument()
+    expect(within(calendar).getByRole('status')).toHaveAttribute('aria-live', 'polite')
+    expect(within(calendar).getByText('Checked just now')).toBeInTheDocument()
+    expect(document.querySelector('[data-sonner-toast], .toast, [role="alert"]')).toBeNull()
+    expect(
+      fetchMock.mock.calls.filter(([url]) => String(url).endsWith(`${ID(1)}/test`))
+    ).toHaveLength(1)
+  })
+
+  it('R2: while a test runs the button says Testing and is disabled', async ({ skip }) => {
+    const role = manager()
+    if (!role) return skip('no role of this app manages integrations')
+    const base = stub()
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).endsWith('/test') ? new Promise<Response>(() => {}) : base(input, init)
+    )
+    await renderAdminTab(role)
+    const calendar = screen.getByRole('listitem', { name: 'Calendar' })
+    fireEvent.click(mainButton(calendar, 'Test connection'))
+    const busy = await within(calendar).findByRole('button', { name: 'Testing…' })
+    expect(busy).toBeDisabled()
+  })
+
+  it('R2: a test that fails says what happened and offers the button that fixes it', async ({
+    skip,
+  }) => {
+    const role = manager()
+    if (!role) return skip('no role of this app manages integrations')
+    stub({
+      [`POST /api/integrations/connections/${ID(1)}/test`]: {
+        state: 'needs_reconnect',
+        checkedAt: new Date().toISOString(),
+        problem: { code: 'invalid_grant', message: 'refused', at: new Date().toISOString() },
+      },
+    })
+    await renderAdminTab(role)
+    const calendar = screen.getByRole('listitem', { name: 'Calendar' })
+    fireEvent.click(mainButton(calendar, 'Test connection'))
+    expect(
+      await within(calendar).findByText(/Calendar stopped accepting our sign-in\. Reconnect/)
+    ).toBeInTheDocument()
+    expect(within(calendar).getAllByRole('button', { name: 'Reconnect' })).toHaveLength(1)
+    expect(within(calendar).getByText('Reconnect needed')).toBeInTheDocument()
+    expect(within(calendar).queryByText(/^Working\./)).toBeNull()
+  })
+
+  it('R2: one connection shows its actions once; several get a row each', async ({ skip }) => {
+    const role = manager()
+    if (!role) return skip('no role of this app manages integrations')
+    stub()
+    const view = await renderAdminTab(role)
+    const calendar = screen.getByRole('listitem', { name: 'Calendar' })
+    expect(within(calendar).getAllByRole('button', { name: 'Test connection' })).toHaveLength(1)
+    expect(within(calendar).getAllByRole('button', { name: 'Turn off' })).toHaveLength(1)
+    expect(within(calendar).queryByText(/Last checked/)).toBeNull()
+    expect(within(calendar).getByText('Who can connect')).toBeInTheDocument()
+    view.unmount()
+    const first = overview.items[0] as (typeof overview.items)[number]
+    stubFetch({
+      '/api/integrations': {
+        items: [
+          {
+            ...first,
+            integration: descriptor({ id: 'calendar', title: 'Calendar', many: true }),
+            organisationConnections: [
+              connection(1, 'calendar', { label: 'Sales' }),
+              connection(7, 'calendar', { label: 'Support' }),
+            ],
+          },
+        ],
+      },
+    })
+    await renderAdminTab(role)
+    const many = screen.getByRole('listitem', { name: 'Calendar' })
+    expect(within(many).getAllByRole('button', { name: 'Test connection' })).toHaveLength(2)
+    expect(within(many).getAllByRole('button', { name: 'Turn off' })).toHaveLength(2)
+  })
+
+  it('R6: the bring-your-own-app screen uses plain words: App ID and App secret, no OAuth, token, scope or client jargon', async ({
+    skip,
+  }) => {
+    const role = manager()
+    if (!role) return skip('no role of this app manages integrations')
+    stub()
+    await renderAdminTab(role)
+    const calendar = screen.getByRole('listitem', { name: 'Calendar' })
+    // Nothing of it before "Details" is opened, and a member never sees it at all.
+    expect(mainViewText(calendar)).not.toContain('own Calendar app')
+    fireEvent.click(within(calendar).getByRole('button', { name: 'Use your own Calendar app' }))
+    await screen.findByLabelText('App secret')
+    const words = calendar.textContent ?? ''
+    expect(words).toContain('Use your own Calendar app')
+    expect(words).toContain('App ID')
+    expect(words).toContain('App secret')
+    expect(words).not.toMatch(/oauth|token|scope|client[ _-]?(id|secret|credentials)/i)
+  })
+
+  it('R2: the sign-in redirect says what happened, with the button to try again', async ({
+    skip,
+  }) => {
+    const role = manager()
+    if (!role) return skip('no role of this app manages integrations')
+    stub()
+    renderWithProviders(<SettingsLayout />, {
+      route: '/settings?tab=integration-calendar&integration_error=access_denied',
+      session: sessionFor(role),
+    })
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /cancelled, so nothing was connected/
+    )
+  })
+
+  it('R2: every code the sign-in redirect can carry has a sentence in plain words', () => {
+    for (const code of CALLBACK_ERROR_CODES) {
+      expect(CALLBACK_ERROR_WORDS[code]?.text, code).toBeTruthy()
+    }
+  })
+
+  it('R5: each integration item shows for whoever the matrix lets manage it, and for nobody else', async ({
+    skip,
+  }) => {
+    const yes = manager()
+    const no = roleThatCannot('manage', 'Integration')
+    if (!yes || !no) return skip("the app's roles do not split on Integration")
+    stub()
+    const view = renderWithProviders(<SettingsLayout />, { session: sessionFor(yes) })
+    for (const title of Object.values(TITLES)) {
+      expect(await screen.findByRole('tab', { name: new RegExp(`^${title}`) })).toBeInTheDocument()
+    }
+    view.unmount()
+    renderWithProviders(<SettingsLayout />, { session: sessionFor(no) })
+    await screen.findByRole('tab', { name: /general/i })
+    for (const title of Object.values(TITLES)) {
+      expect(screen.queryByRole('tab', { name: new RegExp(`^${title}`) })).toBeNull()
+    }
+    // The group's heading may stay: an installed plugin's own tabs live in it too.
+  })
+
+  it('R5: the items are dark where the deployment does not ship integrations', async ({ skip }) => {
+    const role = manager()
+    if (!role) return skip('no role of this app manages integrations')
+    stub()
+    renderWithProviders(<SettingsLayout />, {
+      session: makeSession({ tenant: makeTenant({ role }), permissions: rulesFor(role) }),
+    })
+    await screen.findByRole('tab', { name: /general/i })
+    expect(screen.queryByRole('tab', { name: 'Calendar' })).toBeNull()
+    // The group's heading may stay: an installed plugin's own tabs live in it too.
+  })
+
+  it('R5: the guards are data over the feature and the abilities, never a role name', () => {
+    const text = JSON.stringify([
+      INTEGRATIONS_SETTINGS_GUARD,
+      MY_CONNECTIONS_GUARD,
+      ADMIN_INTEGRATIONS_GUARD,
+    ])
+    expect(text).toContain('Integration')
+    expect(text).toContain('IntegrationConnection')
+    expect(text).not.toMatch(/"(owner|admin|member|support)"/)
+  })
+
+  it('R5: an app words a sign-in error its own way without touching a page', async ({ skip }) => {
+    const role = manager()
+    if (!role) return skip('no role of this app manages integrations')
+    stub()
+    const { IntegrationCards } = await import(
+      '@rocketflare/kit-ui/components/integrations/IntegrationCards'
+    )
+    renderWithProviders(
+      <IntegrationCards
+        scope="org"
+        returnTo="/settings/integrations"
+        errorWords={{ access_denied: { text: 'Ask Dana in IT to approve it.' } }}
+      />,
+      { route: '/x?integration_error=access_denied', session: sessionFor(role) }
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ask Dana in IT to approve it.')
+  })
+
+  it('R6: the main view uses none of the technical words; they stay behind Details', async ({
+    skip,
+  }) => {
+    const role = manager()
+    if (!role) return skip('no role of this app manages integrations')
+    stub()
+    const { container } = await renderAdminTab(role, 'mail365')
+    const main = mainViewText(container)
+    expect(main).toMatch(/Reconnect needed/)
+    // One integration, one card: the others are sidebar items, not on this page.
+    expect(screen.getAllByRole('listitem', { name: /./ })).toHaveLength(1)
+    expect(main).not.toMatch(
+      /oauth|token|scope|webhook|endpoint|mcp|tenant|payload|AADSTS|invalid_grant|Calendars\.Read/i
+    )
+    // The technical part is there, one click away.
+    const mail = screen.getByRole('listitem', { name: 'Microsoft 365' })
+    expect(within(mail).getByText('Details')).toBeInTheDocument()
+    expect(mail.textContent).toContain('invalid_grant')
+  })
+
+  it('R6: each problem state names what happened and what to do, without technical words', async () => {
+    const { problemSentence } = await import('@rocketflare/kit-ui/display/integrations')
+    for (const state of ['needs_reconnect', 'degraded', 'error', 'disconnected'] as const) {
+      const text = problemSentence('Xero', state)
+      expect(text, state).toMatch(/Xero/)
+      expect(text, state).not.toMatch(/oauth|token|scope|webhook|endpoint|mcp|tenant|payload/i)
+    }
+    for (const [code, words] of Object.entries(CALLBACK_ERROR_WORDS)) {
+      expect(words.text, code).not.toMatch(/oauth|token|scope|webhook|endpoint|mcp|tenant|payload/i)
+    }
+  })
+})
+
+describe('My connections', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('R2: a person sees only the accounts they may connect, and connects their own', async ({
+    skip,
+  }) => {
+    const role = roleThatCan('manage', 'IntegrationConnection')
+    if (!role) return skip('no role of this app manages connections')
+    const fetchMock = stub({
+      'POST /api/integrations/calendar/connections': {
+        kind: 'redirect',
+        url: 'https://login.example.test/me',
+      },
+    })
+    const assign = vi.fn()
+    vi.stubGlobal('location', { ...window.location, assign })
+    renderWithProviders(<MyConnections />, { route: '/my-connections', session: sessionFor(role) })
+    await screen.findByRole('heading', { name: 'My connections' })
+    expect(await screen.findByRole('listitem', { name: 'Calendar' })).toBeInTheDocument()
+    expect(screen.getByRole('listitem', { name: 'Notes' })).toBeInTheDocument()
+    // An organisation-only integration is not offered here.
+    expect(screen.queryByRole('listitem', { name: 'Ledger' })).toBeNull()
+    fireEvent.click(mainButton(screen.getByRole('listitem', { name: 'Calendar' }), 'Connect'))
+    await waitFor(() => expect(assign).toHaveBeenCalled())
+    expect(requestBody(fetchMock, 'POST /api/integrations/calendar/connections')).toMatchObject({
+      method: 'oauth2',
+      owner: 'user',
+      returnTo: '/my-connections',
+    })
+  })
+
+  it('R2: a test in My connections answers in the card too', async ({ skip }) => {
+    const role = roleThatCan('manage', 'IntegrationConnection')
+    if (!role) return skip('no role of this app manages connections')
+    stub({
+      [`POST /api/integrations/connections/${ID(4)}/test`]: {
+        state: 'healthy',
+        checkedAt: new Date().toISOString(),
+        problem: null,
+      },
+    })
+    renderWithProviders(<MyConnections />, { route: '/my-connections', session: sessionFor(role) })
+    const notes = await screen.findByRole('listitem', { name: 'Notes' })
+    fireEvent.click(mainButton(notes, 'Test connection'))
+    expect(await within(notes).findByText(/^Working\. Notes answered just now\.$/)).toBeVisible()
+  })
+})

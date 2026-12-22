@@ -56,6 +56,7 @@ import type {
   TenantDeletionRefusal,
   TenantSuspendedContext,
 } from '@rocketflare/kit-core/units/units'
+import type { IntegrationDefinition } from '@rocketflare/kit-integrations/define'
 import type { AgentForm } from '@rocketflare/kit-ui/components/agents/forms/types'
 import type { AgentOutput } from '@rocketflare/kit-ui/components/agents/outputs/types'
 import type {
@@ -313,6 +314,15 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
    * NOT write a fact into the plugin's columns: applying one is an approved action, never automatic.
    */
   knowledgeEntityTypes?: readonly EntityTypeRegistration[]
+  /**
+   * The outside services this unit connects the app to (`defineIntegration`, from
+   * `@rocketflare/kit-sdk/integrations`): the hosts calls may reach, how a connection proves
+   * itself, who may own one, and the health probe, tools and events it gives agents. Composed with
+   * every other unit's by `registeredIntegrations(units)`, which refuses two with one id when the
+   * app is built. Read only where the app ships `kit:integrations` (its line in `src/kit.ts`) and
+   * the deployment ships the `integrations` feature; an organisation's admins turn each on.
+   */
+  integrations?: readonly IntegrationDefinition[]
   /**
    * Cron expression → tasks, read from `kit.units` on each tick (tasks on a cron the kit already
    * runs are appended after the kit units'). Each task chooses `perTenant` (`perTenantTask`) or

@@ -46,6 +46,7 @@ const SLICES = {
   aiKnowledge: kitFile('kit-ai/knowledge/schema'),
   aiModels: kitFile('kit-ai/models/schema'),
   agents: kitFile('kit-agents/schema'),
+  integrations: kitFile('kit-integrations/schema'),
   mcp: kitFile('kit-mcp/schema'),
 } as const
 /** The package that owns each slice. */
@@ -55,6 +56,7 @@ const SLICE_PACKAGE: Record<keyof typeof SLICES, string> = {
   aiKnowledge: 'kit-ai',
   aiModels: 'kit-ai',
   agents: 'kit-agents',
+  integrations: 'kit-integrations',
   mcp: 'kit-mcp',
 }
 /**
@@ -64,9 +66,9 @@ const SLICE_PACKAGE: Record<keyof typeof SLICES, string> = {
  */
 const tableFiles = () =>
   [
-    ...kitFiles(['kit-core', 'kit-ai', 'kit-agents', 'kit-mcp'], { match: /\.ts$/ }).filter(f =>
-      /(^|\/)tables\//.test(kitKeyOf(f) ?? '')
-    ),
+    ...kitFiles(['kit-core', 'kit-ai', 'kit-agents', 'kit-integrations', 'kit-mcp'], {
+      match: /\.ts$/,
+    }).filter(f => /(^|\/)tables\//.test(kitKeyOf(f) ?? '')),
     kitFile('kit-core/db/internal/columns'),
     kitFile('kit-core/db/internal/rls'),
     kitFile('kit-agents/supplements'),
@@ -89,6 +91,13 @@ const ADDED_SINCE = new Set([
   'DEPARTURE_KINDS const',
   'DepartureKind type',
   'emailOutbox const',
+  'integrationActAsConsents const',
+  'integrationConnections const',
+  'integrationDailyCounters const',
+  'integrationNotices const',
+  'integrationCredentials const',
+  'integrationInstallations const',
+  'integrationRefreshClaims const',
   'EmailOutboxRow type',
   'emailOutboxStatusEnum const',
   'NewEmailOutboxRow type',
@@ -102,12 +111,28 @@ const ADDED_SINCE = new Set([
 /**
  * Names the declared plugin entry gained after the split, on purpose: the kit tables a unit's own
  * table holds a foreign key to (a stored document, the run that read it, the knowledge-base
- * document a row was ingested as).
+ * document a row was ingested as, the connection a plugin's rows belong to).
  */
-const KIT_ADDED_SINCE = new Set(['agentRuns const', 'documents const', 'files const'])
+const KIT_ADDED_SINCE = new Set([
+  'agentRuns const',
+  'documents const',
+  'files const',
+  'integrationConnections const',
+  'integrationInstallations const',
+])
 
 /** Tables the barrel gained after the split, by their export name: kit-core's outbox and departures. */
-const TABLES_ADDED_SINCE = new Set(['emailOutbox', 'tenantDepartures'])
+const TABLES_ADDED_SINCE = new Set([
+  'emailOutbox',
+  'integrationActAsConsents',
+  'integrationConnections',
+  'integrationDailyCounters',
+  'integrationNotices',
+  'integrationCredentials',
+  'integrationInstallations',
+  'integrationRefreshClaims',
+  'tenantDepartures',
+])
 
 /** The record, less the example domains the kit's app no longer composes (`./added-plugins.ts`). */
 const before: Before = withoutMovedExamples(
@@ -253,6 +278,7 @@ describe('the schema barrel across its split into package slices', () => {
       SLICES.aiKnowledge,
       SLICES.aiModels,
       SLICES.core,
+      SLICES.integrations,
       SLICES.mcp,
       'apps/web/src/app-schema.ts',
       'apps/web/src/plugins/schema.ts',

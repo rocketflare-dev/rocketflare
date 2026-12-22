@@ -23,10 +23,13 @@ import type { JobContext } from '@rocketflare/kit-core/jobs/internal/consumer'
 import { enqueueJob, enqueueJobs } from '@rocketflare/kit-core/jobs/internal/producer'
 import type { ScheduledTask, TaskContext } from '@rocketflare/kit-core/jobs/internal/scheduled'
 import { iterateTenants } from '@rocketflare/kit-core/jobs/internal/tenant-tasks'
+import type { Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
 import { agentRunStarter, type StartAgentRunInput, type StartedAgentRun } from './agent-runs'
 import { type JobAi, jobAi } from './ai'
+import { backgroundContextIntegrations } from './context-integrations'
 import { type Emit, eventEmitter } from './emit'
 import type { DurableObjectNamespaceLike } from './events'
+import type { BackgroundIntegrations } from './integrations'
 import { stepRealtime } from './realtime-step'
 import { filesStorage } from './storage'
 import type { PluginContext } from './types'
@@ -76,6 +79,12 @@ export interface BackgroundMethods {
    * `tenants/<tenantId>/<plugin id>/…` so the `tenant.purge` job removes the objects with the tenant.
    */
   storage(): StorageService
+  /**
+   * The integrations of the organisation each call names (`ctx.integrations.client({ tenantId,
+   * integration })`), as the context's own actor. Nobody asked, so only the organisation's
+   * connection acts: a person's token is never borrowed (`./integrations`).
+   */
+  readonly integrations: BackgroundIntegrations
   /**
    * Start an agent run for one organisation and return its id — `POST /api/agents/runs` from a
    * job, through the same `enqueueRun`: an agent behind a flag (`meta.feature`) off for the
@@ -142,6 +151,14 @@ export function backgroundMethods(ctx: PluginContext): BackgroundMethods {
     storage: () => filesStorage(platform.storage),
     startAgentRun: agentRunStarter(ctx),
     emit: eventEmitter(ctx),
+    integrations: backgroundContextIntegrations({
+      db: ctx.db,
+      config: ctx.config,
+      units: ctx.units,
+      ...((ctx as { tracer?: Tracer }).tracer && { tracer: (ctx as { tracer?: Tracer }).tracer }),
+      who: () => ({ actor: ctx.actor }),
+      features: tenantId => tenantFeatures(db, config, ctx, tenantId),
+    }),
   }
 }
 

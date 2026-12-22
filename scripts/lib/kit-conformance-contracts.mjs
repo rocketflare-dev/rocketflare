@@ -104,6 +104,7 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
         'kit-evals',
         // Its own typecheck registers its tables on the handle (`src/registry.test-d.ts`).
         'kit-examples',
+        'kit-integrations',
         'kit-mcp',
         'kit-platform-cloudflare',
         'kit-sdk',
@@ -116,7 +117,7 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
       'platform:jobs',
       'a send is validated against its contracts, a batch whole, each with its delay and its actor stamp; a consumer gets each envelope, stamp included, attempts 1, and settles it by ack or retry',
       ['JobsQueue', 'ValidatedJobs', 'JobSendOptions', 'JobSendRequest', 'JobMessage', 'JobBatch'],
-      ['kit-core'],
+      ['kit-core', 'kit-integrations'],
       COVERED
     ),
     platform(
@@ -212,6 +213,7 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
         'kit-agents',
         'kit-ai',
         'kit-core',
+        'kit-integrations',
         'kit-mcp',
         'kit-sdk',
         'kit-testkit',
@@ -297,6 +299,16 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
       module: './routes/home',
       status: COVERED,
     }),
+    routes(
+      'route:integrations',
+      'integrations: the overview, installations and connections',
+      [],
+      ['kit-cli', 'kit-ui'],
+      {
+        module: './routes/integrations',
+        status: COVERED,
+      }
+    ),
     routes('route:invitations', 'invitations, sent and accepted', [], ['kit-ui'], {
       module: ['./routes/invitations', './routes/pending-invitations'],
       status: COVERED,

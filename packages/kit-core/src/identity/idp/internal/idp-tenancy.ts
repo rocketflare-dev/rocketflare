@@ -53,7 +53,7 @@ import { recordDeparture } from '../../../org/departures'
 import { createTenantForUser, uniqueSlug } from '../../../org/internal/tenant-creation'
 import { forgetTenantStatus } from '../../../org/internal/tenant-status'
 import { revokeInvitationsIssuedBy } from '../../../org/invitations'
-import { endSupportMemberships } from '../../../org/members'
+import { endSupportMemberships, runBeforeSupportEnded } from '../../../org/members'
 import type { HostSlice } from '../../../platform/host'
 import { closeUserSockets, type Realtime } from '../../../realtime/internal/realtime'
 import {
@@ -67,7 +67,11 @@ import {
   userSessions,
   users,
 } from '../../../schema'
-import { runAfterMembershipEndedHooks, runMembershipEndedHooks } from '../../../units/unit-hooks'
+import {
+  runAfterMembershipEndedHooks,
+  runBeforeMembershipEndedHooks,
+  runMembershipEndedHooks,
+} from '../../../units/unit-hooks'
 import type { AfterCommitContext, CoreUnit } from '../../../units/units'
 import { findUserByEmail } from '../../admission'
 import { findProviderLink } from '../../providers/oauth-providers'
@@ -224,7 +228,7 @@ export async function reconcileIdpClaims(
   const updated = await reconcileGlobalAdmin(
     db,
     user,
-    { globalAdmin: claims.globalAdmin, units: host.units },
+    { globalAdmin: claims.globalAdmin, units: host.units, after },
     logger,
     realtime
   )
@@ -588,6 +592,15 @@ async function removeIdpMemberships(
       )
     )
   if (stale.length === 0) return []
+  // Before the transaction (network calls): each candidate's `beforeMembershipEnded`. A row a later
+  // sign-in stamps is then spared by the check below, and keeps a connection that was revoked.
+  for (const { tenantId, userId } of stale) {
+    await runBeforeMembershipEndedHooks(
+      db,
+      { userId, tenantId, reason: 'member_removed' },
+      { after, units }
+    )
+  }
   const removed: typeof stale = []
   await db.transaction(async tx => {
     for (const { tenantId, userId } of stale) {
@@ -646,7 +659,7 @@ async function removeIdpMemberships(
 async function reconcileGlobalAdmin(
   db: KitDatabase,
   user: User,
-  wanted: { globalAdmin: boolean; units: readonly CoreUnit[] },
+  wanted: { globalAdmin: boolean; units: readonly CoreUnit[]; after?: AfterCommitContext },
   logger: IdpLogger,
   realtime?: Realtime
 ): Promise<User> {
@@ -660,7 +673,7 @@ async function reconcileGlobalAdmin(
       { userId: user.id },
       'IdP-managed tenancy: the global-admin claim is gone → not global admin'
     )
-    return (await clearIdpGlobalAdmin(db, user.id, wanted.units, realtime)) ?? user
+    return (await clearIdpGlobalAdmin(db, user.id, wanted.units, wanted.after, realtime)) ?? user
   }
   if (!patch) return user
   const [updated] = await db.update(users).set(patch).where(eq(users.id, user.id)).returning()
@@ -676,8 +689,19 @@ async function clearIdpGlobalAdmin(
   db: KitDatabase,
   userId: string,
   units: readonly CoreUnit[],
+  after: AfterCommitContext | undefined,
   realtime?: Realtime
 ): Promise<User | undefined> {
+  const [issued] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(
+      and(eq(users.id, userId), eq(users.isGlobalAdmin, true), eq(users.globalAdminSource, 'idp'))
+    )
+  // Before the transaction (network calls): the units' `beforeMembershipEnded` for each support row.
+  if (issued) {
+    await runBeforeSupportEnded(db, { userId, actorUserId: userId, units, after, bySync: true })
+  }
   const { updated, endedTenantIds } = await db.transaction(async tx => {
     const [row] = await tx
       .update(users)
@@ -789,7 +813,7 @@ export async function applyIdentityEvent(
         realtime
       )
       // Issuer-granted platform access goes with the suspension; a `manual` grant stays.
-      const demoted = await clearIdpGlobalAdmin(db, user.id, units, realtime)
+      const demoted = await clearIdpGlobalAdmin(db, user.id, units, after, realtime)
       if (ended.length > 0) closeUserSockets(realtime, memberOf, user.id)
       return ended.length + removed.length > 0 || demoted ? 'applied' : 'stale'
     }

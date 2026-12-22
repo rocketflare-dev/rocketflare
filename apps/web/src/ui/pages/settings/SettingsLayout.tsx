@@ -10,6 +10,7 @@
  * than no tab.
  */
 
+import { IntegrationMark } from '@rocketflare/kit-ui/components/integrations/IntegrationCards'
 import {
   groupTabs,
   PageHeader,
@@ -17,17 +18,21 @@ import {
   URLSectionNav,
 } from '@rocketflare/kit-ui/components/shared'
 import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
-import { useNavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
+import { useManageableIntegrations } from '@rocketflare/kit-ui/hooks/useManageableIntegrations'
+import { type NavGuard, useNavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
 import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
 import { type KitUiUnit, useKitUi, useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import type { Actions, Subjects } from '@rocketflare/shared/permissions'
 import type { ReactElement } from 'react'
+import { Navigate, useSearchParams } from 'react-router'
+import { INTEGRATIONS_SETTINGS_GUARD, integrationTabId } from '../integrations-guards'
 import AgentModelsSettings from './AgentModels'
 import AiSettings from './AI'
 import ApiKeys from './ApiKeys'
 import DomainAccessSettings from './DomainAccess'
 import General from './General'
 import GroupsSettings from './Groups'
+import IntegrationPage from './Integrations'
 import McpSettings from './Mcp'
 import People from './People'
 import PromptsSettings from './Prompts'
@@ -54,7 +59,8 @@ const CONTENT: Record<CoreSettingsTabId, () => ReactElement> = {
 export default function SettingsLayout({
   plugins,
 }: {
-  plugins?: readonly Pick<KitUiUnit, 'settingsTabs' | 'kind'>[]
+  plugins?: readonly (Pick<KitUiUnit, 'settingsTabs' | 'kind'> &
+    Partial<Pick<KitUiUnit, 'id' | 'shared'>>)[]
 } = {}) {
   const { units } = useKitUi()
   const { tenant, tenancyMode } = useAuth()
@@ -77,16 +83,82 @@ export default function SettingsLayout({
   // `can` is widened to strings on the way out, the same way a `NavGuard` pair is: a plugin's
   // subjects are not in the core union until it is installed, and the ability takes them anyway.
   // A tab's own `guard` (a feature, say) goes through the same `useNavGuard` as a core tab's.
-  const pluginTabs: (TabConfig & { group?: string })[] = (plugins ?? units)
+  const unitTabs: (TabConfig & {
+    group?: string
+    guard?: NavGuard
+    unit?: string
+    plain?: boolean
+  })[] = (plugins ?? units)
     .flatMap(p =>
       (
         p.settingsTabs?.({
           can: (action, subject) => can(action as Actions, subject as Subjects),
         }) ?? []
-      ).map(tab => ({ ...tab, group: tab.group ?? (p.kind === 'domain' ? 'App' : 'Integrations') }))
+      ).map(tab => ({
+        ...tab,
+        unit: p.shared?.id ?? p.id,
+        plain: tab.group === undefined,
+        group: tab.group ?? (p.kind === 'domain' ? 'App' : 'Integrations'),
+      }))
     )
     .filter(t => canAccess(t.guard))
-    .map(({ guard: _guard, ...tab }) => tab)
+
+  // One sidebar item per integration the reader may manage, in the "Integrations" group: its logo,
+  // its title and a dot when it needs attention. The unit that declares it may also have a settings
+  // tab of its own in its default group; that is not a second item, it is shown under the card, on
+  // the first of the unit's integrations. Anything else the unit adds (a group of its own) stays.
+  const { integrations } = useManageableIntegrations(INTEGRATIONS_SETTINGS_GUARD)
+  const merged = new Map<string, typeof unitTabs>()
+  for (const { item } of integrations) {
+    const unit = item.integration.unit
+    if (merged.has(unit)) continue
+    // A tab that names no group of its own is the unit's settings: it joins its integration.
+    merged.set(
+      unit,
+      unitTabs.filter(t => t.unit === unit && t.plain)
+    )
+  }
+  const absorbed = new Map<string, string>()
+  const integrationTabs: (TabConfig & { group: string })[] = integrations.map(
+    ({ item, attention }) => {
+      const { id, title, iconUrl, unit } = item.integration
+      const own = merged.get(unit) ?? []
+      merged.set(unit, [])
+      for (const t of own) absorbed.set(t.id, integrationTabId(id))
+      return {
+        id: integrationTabId(id),
+        label: title,
+        icon: <IntegrationMark title={title} iconUrl={iconUrl} small />,
+        badge: attention ? (
+          <>
+            <span className="sr-only">, needs attention</span>
+            <span aria-hidden className="size-2 shrink-0 rounded-full bg-warning" />
+          </>
+        ) : undefined,
+        content: (
+          <IntegrationPage integrationId={id}>
+            {own.map(t => (
+              <section key={t.id} aria-label={t.label}>
+                {t.content}
+              </section>
+            ))}
+          </IntegrationPage>
+        ),
+        group: 'Integrations',
+      }
+    }
+  )
+  const pluginTabs = unitTabs
+    .filter(t => !absorbed.has(t.id))
+    .map(({ guard: _guard, unit: _unit, plain: _plain, ...tab }) => tab)
+  // A link to a tab that now lives on an integration's page (`?tab=search`) lands on that page.
+  const [params] = useSearchParams()
+  const moved = absorbed.get(params.get('tab') ?? '')
+  if (moved) {
+    const next = new URLSearchParams(params)
+    next.set('tab', moved)
+    return <Navigate to={`/settings?${next.toString()}`} replace />
+  }
   return (
     <div className="max-w-6xl">
       <PageHeader
@@ -100,7 +172,7 @@ export default function SettingsLayout({
       <URLSectionNav
         label="Settings sections"
         defaultTab="general"
-        groups={groupTabs([...coreTabs, ...pluginTabs], 'Integrations')}
+        groups={groupTabs([...coreTabs, ...integrationTabs, ...pluginTabs], 'Integrations')}
       />
     </div>
   )

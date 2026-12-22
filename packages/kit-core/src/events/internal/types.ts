@@ -99,6 +99,14 @@ export interface AgentEventTrigger<E extends EventName = EventName, Input = unkn
    * on the kit's run-settled event, where the follow-up is about the settled run's subject.
    */
   subject?(payload: EventPayload<E>): RunSubject | null
+  /**
+   * The person the run acts AS on integrations (`integration_act_as_consents`): their user id, from
+   * the payload, or `null` for none. The run stays system-started and gains no access; its
+   * integration calls use that person's own connection only where they have recorded consent for
+   * this agent (or for every trigger), else the organisation's, else `not_connected`. Every such
+   * call says `act_as:<id>` on its audit row and span.
+   */
+  actAs?(payload: EventPayload<E>): string | null
 }
 
 /**
@@ -110,4 +118,6 @@ export interface AgentEventTrigger<E extends EventName = EventName, Input = unkn
 export interface AgentEventBinding<E extends EventName = EventName, Input = unknown> {
   event: E
   input(payload: EventPayload<E>): Input
+  /** As `AgentEventTrigger.actAs`: the person the started run acts as on integrations. */
+  actAs?(payload: EventPayload<E>): string | null
 }

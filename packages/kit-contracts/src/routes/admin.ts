@@ -24,6 +24,7 @@ import {
   decideAccessRequestSchemaFor,
 } from '../identity/access-requests'
 import { sessionResponseSchema } from '../identity/auth'
+import { adminIntegrationCountsSchema } from '../integrations'
 import { adminDeleteTenantRequestSchema } from '../org/tenants'
 import { paginatedResponse } from '../pagination'
 import type { KitContractsSlice } from '../registry/contracts'
@@ -265,4 +266,16 @@ export const clearTenantOverrideRoute = defineRoute({
   response: null,
   status: [204],
   errors: [GLOBAL_ADMIN_ONLY, MULTI_TENANT_ONLY],
+})
+
+// ---- Integrations --------------------------------------------------------------------------
+
+/** `GET /api/admin/integrations`: connections by state for each integration, across organisations. Counts and ids only. */
+export const adminIntegrationCountsRoute = defineRoute({
+  id: 'admin.integrations',
+  method: 'GET',
+  path: '/api/admin/integrations',
+  auth: 'session',
+  response: adminIntegrationCountsSchema,
+  errors: [GLOBAL_ADMIN_ONLY],
 })

@@ -10,7 +10,7 @@ Agent tools and agents, as a plugin writes them.
 
 **Interfaces:** [`AgentContext`](#agentcontext) · [`AgentCtx`](#agentctx-1) · [`AgentDecide`](#agentdecide) · [`AgentEvent`](#agentevent) · [`AgentInterruptAnswer`](#agentinterruptanswer) · [`AgentInterruptAsk`](#agentinterruptask) · [`AgentSummary`](#agentsummary) · [`ChatMessage`](#chatmessage) · [`Decision`](#decision) · [`EgressGuard`](#egressguard) · [`FusedItem`](#fuseditem) · [`InterruptRequest`](#interruptrequest) · [`JobAi`](#jobai-1) · [`MapOptions`](#mapoptions) · [`McpToolAnnotations`](#mcptoolannotations) · [`ModelCallOptions`](#modelcalloptions) · [`OnceOptions`](ai-2.md#onceoptions) · [`PickOptions`](ai-2.md#pickoptions) · [`PickResult`](ai-2.md#pickresult) · [`SiftOptions`](ai-2.md#siftoptions) · [`SiftResult`](ai-2.md#siftresult) · [`StreamingToolCall`](ai-2.md#streamingtoolcall) · [`StructuredCallOptions`](ai-2.md#structuredcalloptions) · [`Tool`](ai-2.md#tool) · [`ToolApproval`](ai-2.md#toolapproval) · [`ToolCallInfo`](ai-2.md#toolcallinfo) · [`ToolCallToAuthorize`](ai-2.md#toolcalltoauthorize) · [`ToolCtx`](ai-2.md#toolctx-1) · [`ToolLoopCheckpoint`](ai-2.md#toolloopcheckpoint) · [`ToolLoopResult`](ai-2.md#toolloopresult) · [`ToolLoopStep`](ai-2.md#toolloopstep) · [`ToolMcpOptions`](ai-2.md#toolmcpoptions) · [`ToolRequester`](ai-2.md#toolrequester) · [`UnitAi`](ai-2.md#unitai-1) · [`UnitAiDeps`](ai-2.md#unitaideps) · [`UsageInput`](ai-2.md#usageinput)
 
-**Types:** [`AgentToolContext`](#agenttoolcontext) · [`AiErrorCode`](#aierrorcode) · [`BindableAgent`](#bindableagent) · [`ChatModelContext`](#chatmodelcontext) · [`DefinedTool`](#definedtool) · [`ImageBlock`](#imageblock) · [`ImageMediaType`](#imagemediatype) · [`McpToolScope`](#mcptoolscope) · [`ModelPrivacy`](#modelprivacy) · [`PluginAgent`](ai-2.md#pluginagent) · [`PluginStructuredOptions`](ai-2.md#pluginstructuredoptions) · [`PluginToolLoopOptions`](ai-2.md#plugintoolloopoptions) · [`StopReason`](ai-2.md#stopreason) · [`ToolAuthorization`](ai-2.md#toolauthorization) · [`ToolLoopExhaustion`](ai-2.md#toolloopexhaustion) · [`ToolSurface`](ai-2.md#toolsurface)
+**Types:** [`AgentToolContext`](#agenttoolcontext) · [`AiErrorCode`](#aierrorcode) · [`BindableAgent`](#bindableagent) · [`ChatModelContext`](#chatmodelcontext) · [`DefinedTool`](#definedtool) · [`ImageBlock`](#imageblock) · [`ImageMediaType`](#imagemediatype) · [`McpToolScope`](#mcptoolscope) · [`ModelPrivacy`](ai-2.md#modelprivacy) · [`PluginAgent`](ai-2.md#pluginagent) · [`PluginStructuredOptions`](ai-2.md#pluginstructuredoptions) · [`PluginToolLoopOptions`](ai-2.md#plugintoolloopoptions) · [`StopReason`](ai-2.md#stopreason) · [`ToolAuthorization`](ai-2.md#toolauthorization) · [`ToolLoopExhaustion`](ai-2.md#toolloopexhaustion) · [`ToolSurface`](ai-2.md#toolsurface)
 
 ## AgentContext
 
@@ -36,6 +36,7 @@ interface AgentContext<Input = unknown>
 - `userId: string | null` — Who asked (attached to usage and the trace); null for a system-triggered run.
 - `actor?: Actor` — Who the run acts as.
 - `subject: RunSubject | null` — The record the run is about (`{ type, id }`), set when it was started; null for none.
+- `actAs?: { readonly userId: string; readonly triggerKey: string } | null` — The person the run acts as on integrations (`AgentEventTrigger.actAs`); null for none.
 - `input: Input` — Validated against `meta.inputSchema` at enqueue AND before `run()`.
 - `emit(event: AgentEvent): Promise<void>` — Append a durable progress event (+ realtime nudge).
 - `nudge(entity: string, id?: string): void` — Tell this organisation's open screens that one of THIS unit's entities changed — `entity.changed { entity, id }`, sent at once (the step awaits it before it ends).
@@ -93,6 +94,7 @@ interface AgentCtx<Input = unknown>
 - `actor: Actor` — Who the run acts as.
 - `subject: RunSubject | null` — The record the run is about (`{ type, id }`), named when it was started; null for none.
 - `input: Input` — Already validated against the agent's own `inputSchema`, twice.
+- `integrations: ContextIntegrations` — The integrations this run may call by itself (`ctx.integrations.client({ integration })`), as the run's own actor.
 - `nudge(entity: string, id?: string): void` — Refresh this organisation's screens of one of YOUR entities — `entity.changed { entity, id }`, sent at once.
 - `tools: Tool[]` — The built-in knowledge tools plus every installed plugin's, bound to this run's scope.
 - `storage(): StorageService` — R2 (the `FILES` bucket), or a 503 `storage_not_configured` — the same service every other context's `storage()` returns.
@@ -203,6 +205,7 @@ Members of `AgentToolContext` (`packages/kit-ai/src/tool-loop/internal/context.t
 - `requesterUrls?: ReadonlySet<string>` — URLs the requester wrote (`./requester-urls.ts`).
 - `features?: readonly string[]` — The reader's effective feature flags, when the caller already has them (chat: the request's `auth.features`).
 - `requester?: ToolRequester` — The person behind the call (`ToolRequester`); absent for a run nobody started, and for a run whose requester was since removed or blocked — whose `scope.domains` then opens no unit.
+- `actAs?: { readonly userId: string; readonly triggerKey: string }` — The person an event-started run acts AS on integrations (the run's `actAsUserId`), with the key their consent is recorded under (the agent's key).
 - `unitsOff?: ReadonlySet<string>` — For work nobody requested (a system run).
 - `unitId?: string` — The unit whose `tools(ctx)` builder this context was handed to — stamped by `pluginTools`, so `toolCtx(ctx).unitRole` is the requester's role in THAT unit.
 - `units: readonly ToolSourceUnit[]` — The app's units (`kit.units`), as the caller holds them.
@@ -526,13 +529,3 @@ interface ModelCallOptions
 - `requireConfigured?: boolean`
 - `temperature?: number`
 - `reasoning?: 'off' | ReasoningLevel`
-
-## ModelPrivacy
-
-type. Declared in `packages/kit-contracts/src/ai/config.ts`.
-
-How private one model call is.
-
-```ts
-type ModelPrivacy = 'standard' | 'strict'
-```

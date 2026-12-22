@@ -36,6 +36,7 @@ interface BackgroundMethods
 - `durableObject<Id, Stub>( namespace: DurableObjectNamespaceLike<Id, Stub>, tenantId: string, key?: string ): Stub` — A per-tenant Durable Object stub, with the tenant prefix built here rather than by the caller.
 - `features(tenantId: string): Promise<readonly string[]>` — The feature keys one organisation has — what `auth.features` is on a request, resolved here for a tenant named per call.
 - `storage(): StorageService` — R2 (the `FILES` bucket), or a 503 `storage_not_configured` — loud, because a silently absent bucket loses bytes.
+- `readonly integrations: BackgroundIntegrations` — The integrations of the organisation each call names (`ctx.integrations.client({ tenantId, integration })`), as the context's own actor.
 - `startAgentRun(input: StartAgentRunInput): Promise<StartedAgentRun>` — Start an agent run for one organisation and return its id — `POST /api/agents/runs` from a job, through the same `enqueueRun`.
 - `emit: Emit` — Emit a declared plugin event for one organisation.
 

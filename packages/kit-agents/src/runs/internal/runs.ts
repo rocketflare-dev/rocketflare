@@ -239,6 +239,8 @@ export interface EnqueueRunInput {
   idempotencyKey?: string
   /** The plugin event that started the run, stored as `trigger_event` / `trigger_event_id`. */
   trigger?: { event: string; eventId: string }
+  /** The person the run acts as on integrations (`AgentEventTrigger.actAs`); never a requester. */
+  actAsUserId?: string | null
   /**
    * The person named by `userId` typed `input` (the API routes only) — `input_from_requester`, which
    * makes the URLs in it `ToolCtx.requesterUrls`. Never set from a plugin or an event.
@@ -451,6 +453,7 @@ export async function enqueueRun(
         parentRunId: input.parentRunId ?? null,
         budget: input.budget ?? null,
         ...subjectColumns(input.subject),
+        actAsUserId: input.actAsUserId ?? null,
         ...(input.trigger && {
           triggerEvent: input.trigger.event,
           triggerEventId: input.trigger.eventId,

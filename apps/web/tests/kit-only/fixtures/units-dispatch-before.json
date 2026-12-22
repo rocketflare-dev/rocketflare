@@ -20,9 +20,11 @@
       "pruneEmailOutbox",
       "pruneAgentTurns",
       "pruneAuditEvents",
+      "rotateIntegrationSecrets",
+      "pruneIntegrationData",
       "pruneMcp",
       "prunePendingUploads"
     ],
-    "16 * * * *": ["sweepLostRuns", "sendReminders"]
+    "16 * * * *": ["sweepLostRuns", "sendReminders", "integrationsHealth"]
   }
 }

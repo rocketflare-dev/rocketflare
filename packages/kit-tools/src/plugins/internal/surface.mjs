@@ -76,6 +76,10 @@ export const LEDGER_ENTRIES = [
   { import: '@rocketflare/kit-sdk/events', file: `${PACKAGES_DIR}/kit-sdk/src/events.ts` },
   { import: '@rocketflare/kit-sdk/http', file: `${PACKAGES_DIR}/kit-sdk/src/http.ts` },
   { import: '@rocketflare/kit-sdk/identity', file: `${PACKAGES_DIR}/kit-sdk/src/identity.ts` },
+  {
+    import: '@rocketflare/kit-sdk/integrations',
+    file: `${PACKAGES_DIR}/kit-sdk/src/integrations.ts`,
+  },
   { import: '@rocketflare/kit-sdk/jobs', file: `${PACKAGES_DIR}/kit-sdk/src/jobs.ts` },
   { import: '@rocketflare/kit-sdk/knowledge', file: `${PACKAGES_DIR}/kit-sdk/src/knowledge.ts` },
   {
@@ -122,6 +126,10 @@ export const LEDGER_ENTRIES = [
   {
     import: '@rocketflare/kit-testkit/integration',
     file: `${PACKAGES_DIR}/kit-testkit/src/integration.ts`,
+  },
+  {
+    import: '@rocketflare/kit-testkit/integrations',
+    file: `${PACKAGES_DIR}/kit-testkit/src/integrations.ts`,
   },
   { import: '@rocketflare/kit-testkit/unit', file: `${PACKAGES_DIR}/kit-testkit/src/unit.ts` },
 ]
@@ -193,6 +201,7 @@ const TESTKIT_SRC = `${PACKAGES_DIR}/kit-testkit/src`
  */
 export const TESTKIT_PUBLIC_ENTRIES = [
   'integration',
+  'integrations',
   'unit',
   'conformance',
   'fixtures',

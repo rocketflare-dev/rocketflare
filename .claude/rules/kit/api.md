@@ -7,6 +7,7 @@ paths:
   - packages/kit-core/src/**
   - packages/kit-ai/src/**
   - packages/kit-agents/src/**
+  - packages/kit-integrations/src/**
   - packages/kit-mcp/src/**
   - packages/kit-sdk/src/**
   - packages/kit-contracts/src/**

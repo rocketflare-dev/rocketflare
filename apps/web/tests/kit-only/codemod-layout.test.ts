@@ -96,8 +96,14 @@ describe('the layout over this checkout', () => {
     // the CLI's stored config (`~/.rocketflare/config.json`), each kit-platform-cloudflare
     // module is named for the Platform capability it implements (`database`, `storage`, `queue`),
     // and kit-testkit's `unit.ts` is `@testkit/unit`, the entry a plugin's tests import by name.
+    // kit-integrations was born in the packages: its standard files are declared in the layout's
+    // `added`, and are the real ones.
     expect(impostors.map(p => `${p.pkg}:${p.dest}`).sort()).toEqual([
       'kit-cli:config.ts',
+      'kit-integrations:config.ts',
+      'kit-integrations:internal/database.ts',
+      'kit-integrations:schema.ts',
+      'kit-integrations:unit.ts',
       'kit-platform-cloudflare:database.ts',
       'kit-testkit:unit.ts',
     ])

@@ -1,0 +1,286 @@
+/**
+ * The integrations routes' conformance suite (`route:integrations`,
+ * `@rocketflare/kit-contracts/routes/integrations`). The host composes one integration of the
+ * check's own ({@link CONFORMANCE_INTEGRATION}: an API-key integration an organisation or a person
+ * may connect), so the routes have something to act on in an app that declares none.
+ *
+ * - N1 PROMISED: `getIntegrationOverviewRoute` and `listIntegrationConnectionsRoute` answer the
+ *   owner what parses, and the integration is on the overview.
+ * - N2 PROMISED: `updateIntegrationInstallationRoute` answers the owner what parses; a member gets
+ *   its 403; an unknown integration is its 404; dark, its 404 `feature_disabled`.
+ * - N3 PROMISED: `startIntegrationConnectionRoute` connects an API key (a connection, no
+ *   credential in the answer); a member may not connect for the organisation (403) but may for
+ *   themselves; a blank field is a 400; an unknown integration is its 404; dark, its 404.
+ * - N4 PROMISED: `disconnectIntegrationConnectionRoute` keeps the row, `testIntegrationConnectionRoute`
+ *   answers the state, `removeIntegrationConnectionRoute` answers 204; an unknown id is 404, and so
+ *   is the organisation's connection to a member, who may not even read it (the default cells);
+ *   dark, 404.
+ * - N5 PROMISED: another organisation's owner cannot see, test, disconnect or remove it: 404.
+ * - N6 PROMISED: dark, the overview and the list are 404 `feature_disabled`.
+ * - N7 PROMISED: each refuses a request with no credentials.
+ */
+
+import {
+  disconnectIntegrationConnectionRoute,
+  getIntegrationOverviewRoute,
+  listIntegrationConnectionsRoute,
+  removeIntegrationConnectionRoute,
+  startIntegrationConnectionRoute,
+  testIntegrationConnectionRoute,
+  updateIntegrationInstallationRoute,
+} from '@rocketflare/kit-contracts/routes/integrations'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
+import { apiKeyAuth, defineIntegration } from '@rocketflare/kit-integrations/define'
+import { expect, it } from 'vitest'
+import { conformance } from '../index'
+import {
+  callAs,
+  declared,
+  expectAnswer,
+  expectRefusal,
+  itRequiresSignIn,
+  NO_SUCH_ID,
+  once,
+  type RouteHost,
+} from './host'
+
+/** The id of the integration the host composes for these suites. */
+export const CONFORMANCE_INTEGRATION = 'conformance-ledger'
+
+const ledger = defineIntegration({
+  id: CONFORMANCE_INTEGRATION,
+  title: 'Conformance ledger',
+  description: 'A fixture integration for the route suites.',
+  hosts: ['api.conformance-ledger.example.com'],
+  auth: [
+    apiKeyAuth({ fields: [{ name: 'apiKey', label: 'API key', secret: true }], place: 'bearer' }),
+  ],
+  ownership: 'both',
+  many: true,
+})
+
+/** The server plugin the route host installs: one integration, nothing else. */
+export const conformanceIntegrationsPlugin = {
+  shared: { id: 'conformance-integrations' },
+  integrations: [ledger],
+}
+
+const SECRET = 'conformance-secret-key'
+const key = { method: 'api_key' as const, fields: { apiKey: SECRET } }
+
+export const describeIntegrationsRoutes = conformance(
+  'route:integrations',
+  (host: RouteHost) => `route:integrations over ${host.name}`,
+  host => {
+    const org = once(async () => {
+      const made = await host.organisation()
+      const on = await callAs(host, updateIntegrationInstallationRoute, made.owner, {
+        params: { integrationId: CONFORMANCE_INTEGRATION },
+        body: { enabled: true },
+      })
+      await expectAnswer(host, updateIntegrationInstallationRoute, on)
+      return made
+    })
+    /** A connection of the organisation, made by its owner: its id. */
+    const connect = async (owner: 'org' | 'user' = 'org') => {
+      const { owner: as } = await org()
+      const res = await callAs(host, startIntegrationConnectionRoute, as, {
+        params: { integrationId: CONFORMANCE_INTEGRATION },
+        body: { ...key, owner },
+      })
+      const answer = (await expectAnswer(host, startIntegrationConnectionRoute, res)) as {
+        kind: string
+        connection: { id: string }
+      }
+      expect(answer.kind).toBe('connected')
+      return answer.connection.id
+    }
+    const params = (id: string) => ({ params: { id } })
+    const withIntegration = { params: { integrationId: CONFORMANCE_INTEGRATION } }
+
+    it('N1 integrations.overview and connections: what the owner reads parses', async () => {
+      const { owner } = await org()
+      await connect()
+      const overview = (await expectAnswer(
+        host,
+        getIntegrationOverviewRoute,
+        await callAs(host, getIntegrationOverviewRoute, owner)
+      )) as { items: { integration: { id: string } }[] }
+      expect(overview.items.map(i => i.integration.id)).toContain(CONFORMANCE_INTEGRATION)
+      await expectAnswer(
+        host,
+        listIntegrationConnectionsRoute,
+        await callAs(host, listIntegrationConnectionsRoute, owner, { query: { owner: 'all' } })
+      )
+    })
+
+    it('N2 integrations.update-installation: parses; 403 for a member; unknown is 404; dark is 404', async () => {
+      const { owner, member } = await org()
+      const body = { policy: { extraScopes: [] } }
+      await expectAnswer(
+        host,
+        updateIntegrationInstallationRoute,
+        await callAs(host, updateIntegrationInstallationRoute, owner, { ...withIntegration, body })
+      )
+      await expectRefusal(
+        await callAs(host, updateIntegrationInstallationRoute, member, {
+          ...withIntegration,
+          body,
+        }),
+        declared(updateIntegrationInstallationRoute, 403)
+      )
+      await expectRefusal(
+        await callAs(host, updateIntegrationInstallationRoute, owner, {
+          params: { integrationId: 'no-such-integration' },
+          body,
+        }),
+        declared(updateIntegrationInstallationRoute, 404, 'not_found')
+      )
+      await expectRefusal(
+        await callAs(
+          host,
+          updateIntegrationInstallationRoute,
+          owner,
+          { ...withIntegration, body },
+          { without: 'integrations' }
+        ),
+        declared(updateIntegrationInstallationRoute, 404, 'feature_disabled')
+      )
+    })
+
+    it('N3 integrations.connect: an API key connects with no credential in the answer; 403, 400, 404 as declared', async () => {
+      const { owner, member } = await org()
+      const res = await callAs(host, startIntegrationConnectionRoute, owner, {
+        ...withIntegration,
+        body: { ...key, owner: 'org' },
+      })
+      const text = await res.clone().text()
+      await expectAnswer(host, startIntegrationConnectionRoute, res)
+      expect(text).not.toContain(SECRET)
+      await expectRefusal(
+        await callAs(host, startIntegrationConnectionRoute, member, {
+          ...withIntegration,
+          body: { ...key, owner: 'org' },
+        }),
+        declared(startIntegrationConnectionRoute, 403)
+      )
+      await expectAnswer(
+        host,
+        startIntegrationConnectionRoute,
+        await callAs(host, startIntegrationConnectionRoute, member, {
+          ...withIntegration,
+          body: { ...key, owner: 'user' },
+        })
+      )
+      const blank = await callAs(host, startIntegrationConnectionRoute, owner, {
+        ...withIntegration,
+        body: { method: 'api_key', owner: 'org', fields: { apiKey: ' ' } },
+      })
+      expect(blank.status).toBe(400)
+      await expectRefusal(
+        await callAs(host, startIntegrationConnectionRoute, owner, {
+          params: { integrationId: 'no-such-integration' },
+          body: { ...key, owner: 'org' },
+        }),
+        declared(startIntegrationConnectionRoute, 404, 'not_found')
+      )
+      await expectRefusal(
+        await callAs(
+          host,
+          startIntegrationConnectionRoute,
+          owner,
+          { ...withIntegration, body: { ...key, owner: 'org' } },
+          { without: 'integrations' }
+        ),
+        declared(startIntegrationConnectionRoute, 404, 'feature_disabled')
+      )
+    })
+
+    it('N4 integrations.disconnect, test, remove: parse; 204; unknown and a member’s are 404; dark is 404', async () => {
+      const { owner, member } = await org()
+      const id = await connect()
+      for (const route of [
+        disconnectIntegrationConnectionRoute,
+        testIntegrationConnectionRoute,
+        removeIntegrationConnectionRoute,
+      ]) {
+        await expectRefusal(
+          await callAs(host, route, member, params(id)),
+          declared(route, 404, 'not_found')
+        )
+        await expectRefusal(
+          await callAs(host, route, owner, params(NO_SUCH_ID)),
+          declared(route, 404, 'not_found')
+        )
+        await expectRefusal(
+          await callAs(host, route, owner, params(id), { without: 'integrations' }),
+          declared(route, 404, 'feature_disabled')
+        )
+      }
+      await expectAnswer(
+        host,
+        testIntegrationConnectionRoute,
+        await callAs(host, testIntegrationConnectionRoute, owner, params(id))
+      )
+      const disconnected = (await expectAnswer(
+        host,
+        disconnectIntegrationConnectionRoute,
+        await callAs(host, disconnectIntegrationConnectionRoute, owner, params(id))
+      )) as { state: string }
+      expect(disconnected.state).toBe('disconnected')
+      await expectAnswer(
+        host,
+        removeIntegrationConnectionRoute,
+        await callAs(host, removeIntegrationConnectionRoute, owner, params(id))
+      )
+    })
+
+    it('N5 integrations: another organisation cannot see, test, disconnect or remove a connection, 404', async () => {
+      const id = await connect()
+      const other = await host.organisation()
+      for (const route of [
+        disconnectIntegrationConnectionRoute,
+        testIntegrationConnectionRoute,
+        removeIntegrationConnectionRoute,
+      ]) {
+        await expectRefusal(
+          await callAs(host, route, other.owner, params(id)),
+          declared(route, 404, 'not_found')
+        )
+      }
+      const list = (await expectAnswer(
+        host,
+        listIntegrationConnectionsRoute,
+        await callAs(host, listIntegrationConnectionsRoute, other.owner)
+      )) as { items: { id: string }[] }
+      expect(list.items.map(c => c.id)).not.toContain(id)
+    })
+
+    it('N6 integrations: dark, the overview and the list are 404 feature_disabled', async () => {
+      const { owner } = await org()
+      for (const route of [getIntegrationOverviewRoute, listIntegrationConnectionsRoute]) {
+        await expectRefusal(
+          await callAs(host, route, owner, {}, { without: 'integrations' }),
+          declared(route, 404, 'feature_disabled')
+        )
+      }
+    })
+
+    const one = () => ({ params: { id: NO_SUCH_ID } })
+    const integration = () => withIntegration
+    itRequiresSignIn(host, getIntegrationOverviewRoute)
+    itRequiresSignIn(host, listIntegrationConnectionsRoute)
+    itRequiresSignIn(host, updateIntegrationInstallationRoute, () => ({
+      ...integration(),
+      body: { enabled: true },
+    }))
+    itRequiresSignIn(host, startIntegrationConnectionRoute, () => ({
+      ...integration(),
+      body: { method: 'none', owner: 'org' },
+    }))
+    itRequiresSignIn(host, disconnectIntegrationConnectionRoute, one)
+    itRequiresSignIn(host, removeIntegrationConnectionRoute, one)
+    itRequiresSignIn(host, testIntegrationConnectionRoute, one)
+  },
+  { unit: KIT_UNIT_IDS.integrations }
+)

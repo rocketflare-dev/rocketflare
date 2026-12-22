@@ -29,6 +29,7 @@ import {
   type AgentInterruptAsk,
   agentDefinitions,
 } from '@rocketflare/kit-agents/definition'
+import { activeToolAudit } from '@rocketflare/kit-agents/governance/internal/tool-notes'
 import type { AgentDecide } from '@rocketflare/kit-agents/runtime/internal/decisions'
 import type { AgentToolContext as CoreAgentToolContext } from '@rocketflare/kit-ai/knowledge/tools'
 import {
@@ -102,7 +103,9 @@ import type { ToolRequester } from '@rocketflare/kit-core/permissions/internal/m
 import { kitRoles, roleProperties } from '@rocketflare/kit-core/permissions/roles'
 import type { ZodType, z } from 'zod'
 import type { AbilityCheck } from './auth'
+import { boundIntegrations } from './context-integrations'
 import { tenantEmitter } from './emit'
+import type { ContextIntegrations } from './integrations'
 import type { PluginIngestResult, PluginIngestTextInput } from './knowledge'
 import { filesStorage } from './storage'
 import type { Database, PluginBindings, PluginConfig, PluginContext, PluginPlatform } from './types'
@@ -273,6 +276,12 @@ export interface ToolCtx {
    * one.
    */
   actor: Actor
+  /**
+   * The integrations the requester's call may use (`./integrations`): `await ctx.integrations.client({
+   * integration: 'xero' })`. Whose credential acts is the run's, never an argument, and the audit row
+   * and the span say so.
+   */
+  integrations: ContextIntegrations
 }
 
 /** One lazy read, shared by every call of the returned function. */
@@ -307,6 +316,24 @@ export function toolCtx(ctx: AgentToolContext): ToolCtx {
     // Set on every context the kit builds for tools that run; the public actor stands in for a
     // hand-built one that names nobody (`actorOrPublic`).
     actor: actorOrPublic(ctx.actor),
+    integrations: boundIntegrations(
+      {
+        db: ctx.db,
+        config: ctx.cfg,
+        units: ctx.units,
+        who: () => ({
+          actor: actorOrPublic(ctx.actor),
+          requesterUserId: ctx.requester?.userId ?? null,
+          ...(ctx.actAs && { actAs: ctx.actAs }),
+          runId: () => activeToolAudit()?.runId ?? null,
+        }),
+        features: tenantId =>
+          ctx.features
+            ? Promise.resolve(ctx.features)
+            : tenantFeatures(ctx.db, ctx.cfg, ctx, tenantId),
+      },
+      ctx.scope.tenantId
+    ),
   }
 }
 
@@ -398,6 +425,12 @@ export interface AgentCtx<Input = unknown> {
   subject: RunSubject | null
   /** Already validated against the agent's own `inputSchema`, twice: at enqueue and before `run()`. */
   input: Input
+  /**
+   * The integrations this run may call by itself (`ctx.integrations.client({ integration })`), as
+   * the run's own actor: its requester's connection, else the organisation's, and an `actAs` person's
+   * only under their consent. Tools the run calls resolve the same way.
+   */
+  integrations: ContextIntegrations
   /**
    * Refresh this organisation's screens of one of YOUR entities — `entity.changed { entity, id }`,
    * sent at once. `entity` is in your unit's namespace (`<id>:<name>`, the query-key root); any
@@ -578,6 +611,22 @@ export function agentCtx<Input>(
     actor,
     subject: ctx.subject ?? null,
     input: ctx.input,
+    integrations: boundIntegrations(
+      {
+        db: ctx.db,
+        config: ctx.cfg,
+        units: ctx.units,
+        tracer: ctx.tracer,
+        who: () => ({
+          actor,
+          requesterUserId: ctx.userId,
+          ...(ctx.actAs && { actAs: ctx.actAs }),
+          runId: ctx.runId,
+        }),
+        features: tenantId => tenantFeatures(ctx.db, ctx.cfg, ctx, tenantId),
+      },
+      ctx.tenantId
+    ),
     nudge: (entity, id) => ctx.nudge(entity, id),
     tools: ctx.tools,
     storage: () => filesStorage(ctx.platform.storage),

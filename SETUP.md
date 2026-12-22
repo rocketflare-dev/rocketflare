@@ -556,7 +556,8 @@ pnpm provision all                                 # 10–20 minutes; deploys st
   `--skip-email` leaves Resend out. Every flag: `pnpm provision --help`
 - `all` stops at the first failure. Fix it and run it again: each phase finds what it already made.
   **`--rotate` is not a retry**: it replaces `OAUTH_ENCRYPTION_KEY`, and every stored AI key and OAuth token becomes
-  unreadable
+  unreadable. To change the key without losing them, put the old one in `OAUTH_ENCRYPTION_KEY_PREVIOUS` first: values
+  open under either key and the nightly job re-seals them under the new one
 
 `all` runs these phases, and each runs alone as `pnpm provision <phase> [env]`:
 
@@ -634,9 +635,26 @@ printf '%s' "$VALUE" | pnpm web exec wrangler secret put <NAME> -c wrangler.stag
 |---|---|
 | `DATABASE_URL` | always under `neon`: the branch's **pooled** URL. Never under `postgres` |
 | `OAUTH_ENCRYPTION_KEY`, `INTERNAL_DISPATCH_SECRET` | always: `openssl rand -hex 32` each, **different in each environment** |
+| `OAUTH_ENCRYPTION_KEY_PREVIOUS` | only while rotating `OAUTH_ENCRYPTION_KEY`: the key being replaced. Values open under either key and the nightly `rotateIntegrationSecrets` job re-seals them under the new one; drop it once a run reports nothing failed. Never in a toml |
 | `BOOTSTRAP_ADMIN_EMAILS` | always (2.4) |
 | `RESEND_API_KEY` | under `EMAIL_SENDER = "resend"` (2.1) |
 | the rest | as you use them: 2.2 to 2.6, and `R2_ACCESS_KEY_ID` with `R2_SECRET_ACCESS_KEY` for uploads over 10 MB (`docs/DEPLOY.md`, "Direct uploads") |
+
+**Integrations.** Two optional `[vars]` entries, in neither toml unless you change them. `INTEGRATIONS_RETENTION_DAYS`
+(default 30): how long the nightly task keeps each connection's daily call counters; health reads only the last day.
+`INTEGRATIONS_REFRESH_CLAIM_SECONDS` (default 30): how long one caller's token refresh blocks the others, so a caller
+that died holding it is outlasted; raise it only if a vendor's token endpoint is slower.
+**To rotate `OAUTH_ENCRYPTION_KEY`:** put the old value in `OAUTH_ENCRYPTION_KEY_PREVIOUS`, set the new one, deploy, and
+drop the previous one once the nightly `rotateIntegrationSecrets` run reports nothing failed or remaining. It re-seals
+only integrations' credentials: any other value sealed under the old key (a stored AI key) opens while the previous key
+is set, and is written under the new one the next time it is saved.
+**Register the callback with each vendor app.** Every integration's OAuth and consent flow returns to
+`<APP_URL>/api/integrations/callback` (for example `https://app.example.com/api/integrations/callback`, and
+`http://localhost:3000/api/integrations/callback` locally): add it as a redirect URI on the operator's app and
+tell an organisation that brings its own app to do the same.
+
+An integration's operator app (`<NAME>_CLIENT_ID`, `<NAME>_CLIENT_SECRET`) is two secrets named by its scaffold
+(`pnpm integration new <id> --auth oauth2`), which also writes them, commented, into `apps/web/.dev.vars.example`.
 
 `pnpm provision secrets <env>` does this for every name exported or in `apps/web/.provision.env`, and generates the
 two keys. It does not copy `IDENTITY_WEBHOOK_SECRET` or `TENANT_ADMIN_EMAILS`: put those by hand.

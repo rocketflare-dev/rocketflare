@@ -35,6 +35,7 @@ interface ServerPlugin<S extends SharedPlugin = SharedPlugin>
 - `mcpPrompts?: readonly McpPromptDef[]` — MCP prompts the kit's MCP server serves (`prompts/list`, `prompts/get`).
 - `mcpInstructions?: string` — A sentence or two the kit's MCP server adds to its instructions (what a client's model reads on connecting) while the unit is open to the caller.
 - `knowledgeEntityTypes?: readonly EntityTypeRegistration[]` — Knowledge entity types whose rows extraction may attach facts to — composed with every other unit's by `knowledgeEntityTypes()`.
+- `integrations?: readonly IntegrationDefinition[]` — The outside services this unit connects the app to (`defineIntegration`, from `@rocketflare/kit-sdk/integrations`).
 - `scheduledTasks?: Readonly<Record<string, ScheduledTask[]>>` — Cron expression → tasks, read from `kit.units` on each tick (tasks on a cron the kit already runs are appended after the kit units').
 - `emailHandlers?: readonly EmailHandler[]` — Inbound email (Cloudflare Email Routing → the Worker's `email` handler), read from `kit.units` by `emailHandlersOf` in `@rocketflare/kit-core/email/internal/inbound` and matched on the recipient's local part (`receipts` takes `receipts@…` and `receipts+tag@…`; `*` is the catch-all).
 - `eventHandlers?: readonly EventHandler[]` — Subscriptions to plugin events — this plugin's own or any other installed plugin's, named by `event` and declared in some `SharedPlugin.events`.

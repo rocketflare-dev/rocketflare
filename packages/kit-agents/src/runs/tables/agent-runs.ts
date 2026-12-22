@@ -153,6 +153,12 @@ export const agentRuns = pgTable(
      * and the app's own key for the record — opaque text, not a uuid. Both NULL for a run about
      * nothing. A label: it grants nothing, and every read of it goes through the run's visibility.
      */
+    /**
+     * The person an event-started run acts AS on integrations (`AgentEventTrigger.actAs`). The run
+     * stays a system run; this grants no access, and an integration call uses the person's own
+     * connection only under their recorded consent (`integration_act_as_consents`). NULL: nobody.
+     */
+    actAsUserId: uuid('act_as_user_id').references(() => users.id, { onDelete: 'set null' }),
     subjectType: text('subject_type'),
     subjectId: text('subject_id'),
     ...timestamps(),

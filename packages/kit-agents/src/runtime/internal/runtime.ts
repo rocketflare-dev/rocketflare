@@ -749,6 +749,7 @@ export async function executeRun(
           userId: run.requestedByUserId,
           actor,
           subject: subjectOf(run),
+          actAs: run.actAsUserId ? { userId: run.actAsUserId, triggerKey: run.agentKey } : null,
           input,
           emit,
           nudge: (entity, id) => {
@@ -785,6 +786,9 @@ export async function executeRun(
                     { unitsOff: await unitsOff(db, tenantId) }
                   : // A requester who lost access (removed, blocked): their scope opens no unit.
                     {}),
+              ...(run.actAsUserId && {
+                actAs: { userId: run.actAsUserId, triggerKey: run.agentKey },
+              }),
               // Recomputed every attempt, so a resumed run keeps them. Only a person's own input.
               requesterUrls: requesterUrlsForRun(run, input),
             }),

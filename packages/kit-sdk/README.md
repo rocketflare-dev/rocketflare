@@ -13,7 +13,7 @@ lines) and the short index in the root `KIT.md`.
 ## Where it sits
 
 Imports: `@rocketflare/kit-contracts`, `@rocketflare/kit-core`, `@rocketflare/kit-ai`,
-`@rocketflare/kit-agents`, `@rocketflare/kit-ui`.
+`@rocketflare/kit-agents`, `@rocketflare/kit-integrations`, `@rocketflare/kit-ui`.
 
 Every module here is public but `registry.test-d.ts`, which is for this package's own typecheck.
 

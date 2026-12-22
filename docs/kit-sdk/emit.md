@@ -22,6 +22,7 @@ interface AgentEventBinding<E extends EventName = EventName, Input = unknown>
 
 - `event: E`
 - `input(payload: EventPayload<E>): Input`
+- `actAs?(payload: EventPayload<E>): string | null` — As `AgentEventTrigger.actAs`.
 
 ## AgentEventTrigger
 
@@ -37,6 +38,7 @@ interface AgentEventTrigger<E extends EventName = EventName, Input = unknown>
 - `where?(payload: EventPayload<E>): boolean` — A pure filter over the payload; omitted = every event.
 - `input(payload: EventPayload<E>): Input` — The agent's input, built from the payload.
 - `subject?(payload: EventPayload<E>): RunSubject | null` — The record the started run is about, from the payload; `null` for none.
+- `actAs?(payload: EventPayload<E>): string | null` — The person the run acts AS on integrations (`integration_act_as_consents`).
 
 ## DeliveredEvent
 
@@ -161,6 +163,7 @@ interface EventCtx extends PluginContext
 - `startAgentRun(input: Omit<StartAgentRunInput, 'tenantId'>): Promise<StartedAgentRun>` — `startAgentRun` in this organisation (the route's own gates; each refusal throws).
 - `startBoundAgent(agentKey: AgentKey | string): Promise<StartedAgentRun>` — Start the agent a SUBJECT named for THIS event — the form block's "On submit, start" choice, read from the plugin's own stored, published configuration, never from the payload a visitor sent.
 - `readonly ai: UnitAi` — One structured model call in the event's organisation, on this unit's own prompt, as the delivery's actor.
+- `readonly integrations: ContextIntegrations` — The integrations this organisation has connected, as the delivery's own actor.
 
 Inherited from [`PluginContext`](types.md#plugincontext).
 

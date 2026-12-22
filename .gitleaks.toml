@@ -22,6 +22,8 @@ regexes = [
   # Fixtures written before the convention.
   '''_test_0123456789abcdefghijklmnopqrstuvwxyz''',
   '''acme_0123456789''',
+  '''integrations-test-key-integrations-test-key-0123''',
+  '''integrations-previous-key-integrations-previous-45''',
   '''rl:auth-email:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08''',
 ]
 # Kept because the scan covers history: these files held fixtures from before the shapes above.

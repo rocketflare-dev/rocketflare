@@ -8,6 +8,10 @@
 import { type AgentsSliceConfig, agentsConfig } from '@rocketflare/kit-agents/config'
 import { type AiSliceConfig, aiConfig } from '@rocketflare/kit-ai/config'
 import { type CoreConfig, coreConfig } from '@rocketflare/kit-core/config'
+import {
+  type IntegrationsSliceConfig,
+  integrationsConfig,
+} from '@rocketflare/kit-integrations/config'
 import { type McpSliceConfig, mcpConfig } from '@rocketflare/kit-mcp/config'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import type { AppConfig } from '@/config'
@@ -68,6 +72,7 @@ type CoreKeys =
   | 'PREVIEW_DATABASE_URL'
   | 'NEON_LOCAL_PROXY'
   | 'OAUTH_ENCRYPTION_KEY'
+  | 'OAUTH_ENCRYPTION_KEY_PREVIOUS'
   | 'INTERNAL_DISPATCH_SECRET'
   | 'IDENTITY_WEBHOOK_SECRET'
   | 'RESEND_API_KEY'
@@ -111,6 +116,7 @@ type AgentsKeys =
   | 'AGENT_RUN_MAX_TOKENS'
   | 'AGENT_RUN_MAX_COST_USD'
   | 'AGENT_INTERRUPT_TIMEOUT'
+type IntegrationsKeys = 'INTEGRATIONS_REFRESH_CLAIM_SECONDS' | 'INTEGRATIONS_RETENTION_DAYS'
 type McpKeys =
   | 'MCP_GRANT_IDLE_DAYS'
   | 'MCP_GRANT_MAX_DAYS'
@@ -176,6 +182,7 @@ const KEYS = {
     'PREVIEW_DATABASE_URL',
     'NEON_LOCAL_PROXY',
     'OAUTH_ENCRYPTION_KEY',
+    'OAUTH_ENCRYPTION_KEY_PREVIOUS',
     'INTERNAL_DISPATCH_SECRET',
     'IDENTITY_WEBHOOK_SECRET',
     'RESEND_API_KEY',
@@ -222,6 +229,7 @@ const KEYS = {
     'AGENT_RUN_MAX_COST_USD',
     'AGENT_INTERRUPT_TIMEOUT',
   ],
+  integrations: ['INTEGRATIONS_REFRESH_CLAIM_SECONDS', 'INTEGRATIONS_RETENTION_DAYS'],
   mcp: [
     'MCP_GRANT_IDLE_DAYS',
     'MCP_GRANT_MAX_DAYS',
@@ -237,8 +245,11 @@ describe('the kit packages’ config slices', () => {
     expectTypeOf<keyof CoreConfig>().toEqualTypeOf<CoreKeys>()
     expectTypeOf<keyof AiSliceConfig>().toEqualTypeOf<AiKeys>()
     expectTypeOf<keyof AgentsSliceConfig>().toEqualTypeOf<AgentsKeys>()
+    expectTypeOf<keyof IntegrationsSliceConfig>().toEqualTypeOf<IntegrationsKeys>()
     expectTypeOf<keyof McpSliceConfig>().toEqualTypeOf<McpKeys>()
-    expectTypeOf<keyof AppConfig>().toEqualTypeOf<CoreKeys | AiKeys | AgentsKeys | McpKeys>()
+    expectTypeOf<keyof AppConfig>().toEqualTypeOf<
+      CoreKeys | AiKeys | AgentsKeys | IntegrationsKeys | McpKeys
+    >()
   })
 
   it('each shape declares exactly those keys, and no key twice', () => {
@@ -246,6 +257,7 @@ describe('the kit packages’ config slices', () => {
       core: coreConfig({ APP_SLUG: 'x', APP_NAME: 'x', EMAIL_FROM: 'x' }).shape,
       ai: aiConfig.shape,
       agents: agentsConfig.shape,
+      integrations: integrationsConfig.shape,
       mcp: mcpConfig.shape,
     }
     for (const [pkg, shape] of Object.entries(shapes)) {

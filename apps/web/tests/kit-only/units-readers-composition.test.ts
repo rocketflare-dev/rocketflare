@@ -15,7 +15,8 @@
  * The example domains then left the kit's app for `packages/kit-examples`: their rows are dropped
  * from the record as it is read (`BEFORE`). The example agents left with them, as the
  * `example-agents` domain: their prompts, budget rows, chains and inventory entries are gone from
- * the record itself.
+ * the record itself. The integrations routes (`/api/integrations`) joined it with their mount, and
+ * the public callback beneath it (`/api/integrations/callback`) after the example plugin's hooks.
  */
 
 import { readFileSync } from 'node:fs'
@@ -101,7 +102,7 @@ const agentDirectory = createAgentDirectory(
   appAgents.unitOf
 )
 /** Kit units added after the fixture was written: probed apart from it. */
-const ADDED_KIT_UNITS = new Set(['kit:chat', 'kit:knowledge'])
+const ADDED_KIT_UNITS = new Set(['kit:chat', 'kit:knowledge', 'kit:integrations'])
 const SHIPPED_FEATURE_KEYS = FEATURE_KEYS.filter(key => !ADDED_FEATURE_KEYS.has(key))
 const shipped = (keys: readonly string[]) => keys.filter(key => !ADDED_FEATURE_KEYS.has(key))
 

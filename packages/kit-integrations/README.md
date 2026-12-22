@@ -1,0 +1,110 @@
+# @rocketflare/kit-integrations
+
+What every integration shares, so a provider declares one thing and gets the rest: an organisation's
+installation of it, the connections under that (the organisation's own or a person's), their sealed
+credentials, and the abilities that guard them. A provider is a `defineIntegration` in a unit's
+`integrations` slot, never a table, a route or crypto of its own.
+
+**Not here:** webhooks and the MCP client (later phases). The keyring itself is kit-core's (`identity/providers/internal/keyring.ts`); this
+package seals its credentials through it.
+
+## Where it sits
+
+Imports: `@rocketflare/kit-contracts`, `@rocketflare/kit-core`, `@rocketflare/kit-ai`,
+`@rocketflare/kit-agents`.
+
+## Folders
+
+| Folder | What lives there |
+|---|---|
+| (root) | flat: the standard files, the declaration and its registry, the services, the vault and its rotation (one capability) |
+| `client/` | what runs a call: the host-pinned client, its token refresh and OAuth mechanics, whose credential acts, the tools that carry it, and the URL guard and errors they share |
+| `internal/` | the database view |
+| `tables/` | `integrations.ts`, the five tenant tables |
+
+## How it works
+
+`define.ts` validates what a provider declares (id, hosts, auth, settings) when the app starts, and
+`registry.ts` composes every unit's declarations and refuses a duplicate id. An organisation's admin turns
+one on (`installations.ts`: policy, settings, an own app's client id and sealed secret); a person or an
+admin then makes a connection (`connections.ts`), whose credentials are stored by `credentials.ts`,
+sealed with the row's id as additional data (`management.ts` starts an API-key connection and runs a test), and re-sealed by a nightly job (`rotation.ts`) when
+the key changes. Everything answers 404 unless `FEATURES_ENABLED` names `integrations`.
+
+**A call** (`client/client.ts`): `createIntegrationClient` gives `fetch`, `credentials()` and `sdk()` for one
+connection acting as one party. `fetch` is pinned to `hosts`, attaches the credential, drops it on a redirect
+to another host, refreshes once on a 401 (`client/tokens.ts`, single-flight by claim row), waits out a `429`
+within a cap, and is a span saying whom it ran as. **Who acts** is `client/acting.ts` (the requester's own
+connection, else the organisation's where the integration allows it, never a person's with no requester,
+`actAs` only with their recorded consent). **Connecting** is `connect.ts` (API key, authorization code with
+PKCE, client credentials, admin consent through the provider's `completeConsent`, which may ask for one further signed step: `stepConnectAs`, single use, nothing bound until the proof); `management.ts` starts it
+from the screen (the vendor's URL for a sign-in, a direct connect for client credentials) and the vendor's
+redirect returns to `callback.ts`, which answers only a redirect to Settings with a code from a fixed list.
+**A context's client** (`client/context.ts`) is `ctx.integrations.client({ integration })` on the SDK's tool,
+agent, event and job contexts: the actor, requester, run and `actAs` come from the context, never an
+argument, and a use inside an audited tool call is noted on that call's row. **A health check** is
+`probe.ts` (`probeConnection`): the declared `health(client)` through the client, for a person's Test and
+for a scheduled probe alike. **Tools**
+(`client/tools.ts`) are built by this package's unit for every declared integration and enrich the one
+`tool.called` audit row, in a run or not.
+
+**Operations** (`health.ts`, `notices.ts`): every call adds to its day's counters
+(`integration_daily_counters`); the hourly task (`unit.ts`, on the agents' `16 * * * *` tick) settles each
+connection's state from them (`degraded` at half of five or more calls failing, `healthy` again under a tenth,
+a refusal such as `needs_reconnect` never cleared by traffic), probes only connections with no traffic in the
+hour, and sends the 14- and 3-day expiry reminders. Every move is an `integration.health_changed` activity
+event naming the system actor, then `onStateChange`: `stateChangeNotifier` tells the roles that can manage
+connections (an organisation's) or the owner (a person's), one in-app notice and one email each, once per
+24 hours unless worse, in plain words (`plainWords`: what happened, what to do, never OAuth, token, scope,
+webhook, endpoint, tenant or payload). `home.ts` is Home's "Integrations need attention" (nothing when all is
+well), `admin.ts` the platform's counts by state (counts and ids only), `retention.ts` the nightly prune
+(`INTEGRATIONS_RETENTION_DAYS`). The scaffold is `pnpm integration new`; the tests' helpers are
+`@testkit/integrations`.
+
+## Where a new thing goes
+
+- **A provider:** not here. A `defineIntegration` in the unit that owns the work, listed under `integrations`
+- **Something a connection or installation may do:** an `…As` service in `connections.ts` or
+  `installations.ts`; it checks the flag, the id, loads the row by tenant, then asserts the ability on that
+  row. Never a role name
+- **A secret at rest:** `credentials.ts`, bound to its row. Never a column of plain text
+- **A health check or a test of a connection:** `probe.ts`, which says whom it ran as
+- **How a context reaches an integration:** `client/context.ts`, handed by the SDK's contexts, never built by a plugin
+- **A way to call a vendor or to refresh a token:** `client/`, never an integration's own `fetch`. A host is
+  allowed only by `hosts`; a message that carries a URL's query, a header or a vendor's body is a leak
+- **A table:** `tables/`, re-exported from `schema.ts`, with `tenantIsolation`
+- **A background job:** a cron on `unit.ts`, its body in its own module
+- **Who may do what:** the role matrix's `Integration` and `IntegrationConnection` cells, which an app
+  changes with `withCells` or `withAppRoles`
+
+## Rules you must not break
+
+Each has a test. Never loosen one to make a change pass.
+
+- **An ability is asked of the row** (`assertCanOn`, an instance) and a list is built from the same rules
+  (`rulesToSql`). A role name never appears in a service, so an app's matrix change reaches every door
+- **A row the person may not read is a 404**, the same as a row that is not there; a row they may read but
+  not change is a 403
+- **A secret is sealed bound to its row** and never leaves a service: a connection on the wire carries its
+  state, never a credential, and a member sees an organisation connection's state only
+- **A value with no key id is version 0**: it opens without additional data and is re-sealed by the rotation.
+  Never refuse one
+- **A call goes only to a declared host**, over https on the default port, and the credential goes no
+  further than that host: a redirect elsewhere carries none
+- **No secret in an error, a log line, a span, a response or a tool result**; a refresh token is never
+  handed out, even by `credentials()`
+- **OAuth state is signed, bound to organisation, person and installation, and short**; the callback asks
+  the ability again; the PKCE verifier travels sealed
+- **A person's token is never borrowed silently**: no requester means the organisation's connection;
+  `actAs` needs that person's own consent
+- **Who a call ran as is always recorded**: on its span and on the existing `tool.called` row, never a second row
+- **A hand-over of a refresh is a claim row**, never a `Map`: one caller wins, a dead holder is outlasted
+- **A person leaving ends their connections** in the same transaction (`onMembershipEnded`)
+- **The installation's policy narrows the matrix and never grants a power**
+
+## Testing it
+
+What a package test may import and how to run it: `.claude/rules/kit/testing.md`.
+
+- `pnpm test api config packages/kit-integrations/tests` (in an app: `pnpm test --kit kit-integrations`)
+- `pnpm --filter @rocketflare/kit-integrations typecheck`

@@ -22,6 +22,7 @@ import type { AiSliceConfig } from '@rocketflare/kit-ai/config'
 import type { IdpAppRole } from '@rocketflare/kit-contracts/identity/internal/idp'
 import type { BuiltInRole } from '@rocketflare/kit-contracts/registry/roles'
 import type { CoreConfig } from '@rocketflare/kit-core/config'
+import type { IntegrationsSliceConfig } from '@rocketflare/kit-integrations/config'
 import type { McpSliceConfig } from '@rocketflare/kit-mcp/config'
 import { describe, expectTypeOf, it } from 'vitest'
 import type { AppConfig } from '@/config'
@@ -90,6 +91,9 @@ interface AppConfigBefore {
   NEON_LOCAL_PROXY?: string | undefined
   NO_INDEX: boolean
   OAUTH_ENCRYPTION_KEY?: string | undefined
+  OAUTH_ENCRYPTION_KEY_PREVIOUS?: string | undefined
+  INTEGRATIONS_REFRESH_CLAIM_SECONDS: number
+  INTEGRATIONS_RETENTION_DAYS: number
   INTERNAL_DISPATCH_SECRET?: string | undefined
   OBSERVABILITY_CAPTURE_CONTENT: boolean
   OBSERVABILITY_PRESET?: 'langfuse' | 'phoenix' | 'generic' | undefined
@@ -139,8 +143,12 @@ describe('AppConfig', () => {
     expectTypeOf<string>().not.toExtend<keyof AppConfig>()
   })
 
-  it('is exactly the four package slices intersected: the kit’s appConfig is empty', () => {
-    type Intersected = CoreConfig & AiSliceConfig & AgentsSliceConfig & McpSliceConfig
+  it('is exactly the five package slices intersected: the kit’s appConfig is empty', () => {
+    type Intersected = CoreConfig &
+      AiSliceConfig &
+      AgentsSliceConfig &
+      IntegrationsSliceConfig &
+      McpSliceConfig
     expectTypeOf<AppConfig>().toEqualTypeOf<{ [K in keyof Intersected]: Intersected[K] }>()
   })
 

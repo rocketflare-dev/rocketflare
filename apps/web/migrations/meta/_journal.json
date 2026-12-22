@@ -386,6 +386,34 @@
       "when": 1797874343854,
       "tag": "0054_kit-tenant-departures",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1797925451491,
+      "tag": "0055_kit-integrations",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1797927865192,
+      "tag": "0056_kit-integrations-act-as",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1797930696541,
+      "tag": "0057_kit-integrations-health",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1797931800619,
+      "tag": "0058_agent-runs-act-as",
+      "breakpoints": true
     }
   ]
 }

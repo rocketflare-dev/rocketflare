@@ -452,6 +452,10 @@ export const ALONE_REGISTRATIONS = Object.freeze({
     schema: [['kit-agents/internal/database', 'AgentsSchema']],
     config: [['kit-agents/config', 'AgentsConfig']],
   },
+  'kit-integrations': {
+    schema: [['kit-integrations/internal/database', 'IntegrationsSchema']],
+    config: [['kit-integrations/config', 'IntegrationsConfig']],
+  },
   'kit-mcp': {
     schema: [['kit-mcp/internal/database', 'McpSchema']],
     config: [

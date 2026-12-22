@@ -388,13 +388,25 @@ MCP prompts, upload targets, events, agents, sign-in, inbound email, hooks, cron
 - **UI**: `sections` and `chatCards` have no `load` form, so one slow chunk holds its neighbours; header items get no
   overflow menu; a badge cannot sum several queries
 
-## 17. Connectors
+## 17. Integrations
 
-An organisation's connection to Microsoft 365 (its directory and calendars) is the `connectors` and `m365` plugins,
-whose own guides hold the detail. It is not login (§2). The kit gives such a plugin public mounts, `signState` /
-`verifyState`, `sealSecret` and `ingestDocument` with an `externalId` (§16).
+A vendor an organisation connects is an **integration**: a `defineIntegration` in a unit's `integrations` slot
+(`kit:integrations`, flag `integrations`). The kit holds the installation, the connections (the organisation's or a
+person's) with sealed, rotated credentials, the sign-in flows, the host-pinned client, whose credential acts, tools
+for chat, runs and MCP, health notices and the audit record, and shows them in Settings → Integrations, My
+connections and Admin. Access is the `Integration` and `IntegrationConnection` cells of the role matrix. It is not
+login (§2). The `connectors` and `m365` plugins (5.0.0) run on it; `freeagent` still runs its own stack.
 
-**Known gaps:** no Google Workspace provider is published; the kit has no MCP client.
+**Read:** `.claude/rules/kit/integrations.md`, `pnpm integration new`, `packages/kit-integrations/README.md`;
+operating it, `SETUP.md` and `docs/DEPLOY.md`.
+
+**Known gaps**
+- No inbound or outbound webhooks: an integration is called, it never pushes events
+- The kit has no MCP client
+- Revocation at the vendor is best effort and not retried. A member whose membership ends by removal, leaving, an identity provider's sync or event, or a `support` row ending has their own connections revoked first, before the operation's transaction; a block deletes them without a call, and deleting an organisation (a cascade over every member) revokes none. The kit has no account deletion
+- The vendor's redirect must return in the browser that started it (the session and the signed state name one person)
+- Switching an installation back to the operator's app is tested at the service level, not in a browser
+- No Google Workspace provider is published
 
 ## 18. Security testing
 
@@ -427,6 +439,8 @@ open to the person adds its prompts (slash commands, `mcpPrompts`) and a line to
 - ChatGPT cannot connect to a local dev server
 - A public host name pointing at a private address is stopped by the platform, not the document fetch
 - No resources, approval tools or agents
+
+An integration's tools (§17) are in that list too.
 
 ## 20. App domains
 

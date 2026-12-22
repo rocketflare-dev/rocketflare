@@ -60,6 +60,7 @@ import { withKitDefaultRoles } from '../../fixtures/roles'
 import { withServerPlugins } from '../../fixtures/server-plugins'
 import type { Waivers } from '../waivers'
 import type { RouteHost, RouteOrganisation } from './host'
+import { conformanceIntegrationsPlugin } from './integrations'
 import { routeFeaturesEnabled } from './route-features'
 
 /**
@@ -87,11 +88,18 @@ export function appRouteHost(waive: Waivers, features: readonly string[] = []): 
           FEATURES_ENABLED: routeFeaturesEnabled(features, { withCheckFeatures: false }),
         })
       : createTestEnv()
+  const noIntegrations = createTestEnv({
+    FEATURES_ENABLED: enabled
+      .split(',')
+      .filter(flag => flag !== 'integrations')
+      .join(','),
+  })
   const envWithout = {
     embeddings: noEmbeddings,
     models: noEmbeddings,
     runs: noRuns,
     mcp: noMcp,
+    integrations: noIntegrations,
   } as const
   /** The app's chat history window, read from its config once the app is loaded. */
   const chatHistoryChars = () =>
@@ -112,6 +120,8 @@ export function appRouteHost(waive: Waivers, features: readonly string[] = []): 
           ? { required: true as const, methodId: 'sso', label: 'Conformance SSO' }
           : null,
     },
+    // An integration of the check's own, so the installation and connection routes have one to act on.
+    conformanceIntegrationsPlugin,
   ])
 
   /** A browser session for `userId`, acting in `tenantId`. */

@@ -51,6 +51,7 @@ export const PACKAGE_ORDER = Object.freeze([
   'kit-core',
   'kit-ai',
   'kit-agents',
+  'kit-integrations',
   'kit-mcp',
   'kit-platform-cloudflare',
   'kit-ui',

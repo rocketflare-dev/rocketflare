@@ -6,7 +6,7 @@
 
 **Functions:** [`buildAgentTools`](#buildagenttools) · [`expectOwnContributions`](#expectowncontributions) · [`isOwnContribution`](#isowncontribution) · [`makeAgentToolContext`](#makeagenttoolcontext) · [`makeCronCtx`](#makecronctx) · [`makeEmailCtx`](#makeemailctx) · [`makeJobCtx`](#makejobctx) · [`makeRequestCtx`](#makerequestctx) · [`makeToolCtx`](#maketoolctx) · [`makeWorkflowCtx`](#makeworkflowctx) · [`ownContributions`](unit-2.md#owncontributions) · [`testContracts`](unit-2.md#testcontracts)
 
-**Classes:** [`MemoryInboundEmail`](#memoryinboundemail) · [`MemoryLocks`](unit-2.md#memorylocks) · [`MemoryPublicSiteSwitches`](unit-2.md#memorypublicsiteswitches) · [`MemoryRateLimiter`](unit-2.md#memoryratelimiter) · [`MemoryStorage`](unit-2.md#memorystorage) · [`RecordingConverter`](unit-2.md#recordingconverter) · [`RecordingJobsQueue`](unit-2.md#recordingjobsqueue) · [`RecordingMailer`](unit-2.md#recordingmailer) · [`RecordingModelRuntime`](unit-2.md#recordingmodelruntime) · [`RecordingRealtimeHub`](unit-2.md#recordingrealtimehub) · [`RecordingRunEngine`](unit-2.md#recordingrunengine)
+**Classes:** [`MemoryInboundEmail`](unit-2.md#memoryinboundemail) · [`MemoryLocks`](unit-2.md#memorylocks) · [`MemoryPublicSiteSwitches`](unit-2.md#memorypublicsiteswitches) · [`MemoryRateLimiter`](unit-2.md#memoryratelimiter) · [`MemoryStorage`](unit-2.md#memorystorage) · [`RecordingConverter`](unit-2.md#recordingconverter) · [`RecordingJobsQueue`](unit-2.md#recordingjobsqueue) · [`RecordingMailer`](unit-2.md#recordingmailer) · [`RecordingModelRuntime`](unit-2.md#recordingmodelruntime) · [`RecordingRealtimeHub`](unit-2.md#recordingrealtimehub) · [`RecordingRunEngine`](unit-2.md#recordingrunengine)
 
 **Interfaces:** [`AgentToolContextOptions`](#agenttoolcontextoptions) · [`BackgroundCtxOptions`](#backgroundctxoptions) · [`CronCtxOptions`](#cronctxoptions) · [`InboundEmailInit`](#inboundemailinit) · [`RecordedAgentRun`](unit-2.md#recordedagentrun) · [`RecordedJob`](unit-2.md#recordedjob) · [`RecordsAgentRuns`](unit-2.md#recordsagentruns) · [`RequestCtxOptions`](unit-2.md#requestctxoptions) · [`ToolCtxOptions`](unit-2.md#toolctxoptions) · [`WorkflowCtxOptions`](unit-2.md#workflowctxoptions)
 
@@ -116,6 +116,9 @@ Inherited from `BackgroundMethods` (`packages/kit-sdk/src/jobs.ts`):
 - `durableObject<Id, Stub>( namespace: DurableObjectNamespaceLike<Id, Stub>, tenantId: string, key?: string ): Stub` — A per-tenant Durable Object stub, with the tenant prefix built here rather than by the caller.
 - `features(tenantId: string): Promise<readonly string[]>` — The feature keys one organisation has — what `auth.features` is on a request, resolved here for a tenant named per call.
 - `storage(): StorageService` — R2 (the `FILES` bucket), or a 503 `storage_not_configured` — loud, because a silently absent bucket loses bytes.
+- `readonly integrations: BackgroundIntegrations` — The integrations of the organisation each call names (`ctx.integrations.client({ tenantId, integration })`), as the context's own actor.
+  - `client(target: IntegrationTarget & { tenantId: string }): Promise<IntegrationClient>`
+  - `resolveConnection(target: IntegrationTarget & { tenantId: string }): Promise<Resolution>`
 - `startAgentRun(input: StartAgentRunInput): Promise<StartedAgentRun>` — Start an agent run for one organisation and return its id — `POST /api/agents/runs` from a job, through the same `enqueueRun`.
 - `emit: Emit` — Emit a declared plugin event for one organisation.
 
@@ -152,6 +155,9 @@ Inherited from `BackgroundMethods` (`packages/kit-sdk/src/jobs.ts`):
 - `durableObject<Id, Stub>( namespace: DurableObjectNamespaceLike<Id, Stub>, tenantId: string, key?: string ): Stub` — A per-tenant Durable Object stub, with the tenant prefix built here rather than by the caller.
 - `features(tenantId: string): Promise<readonly string[]>` — The feature keys one organisation has — what `auth.features` is on a request, resolved here for a tenant named per call.
 - `storage(): StorageService` — R2 (the `FILES` bucket), or a 503 `storage_not_configured` — loud, because a silently absent bucket loses bytes.
+- `readonly integrations: BackgroundIntegrations` — The integrations of the organisation each call names (`ctx.integrations.client({ tenantId, integration })`), as the context's own actor.
+  - `client(target: IntegrationTarget & { tenantId: string }): Promise<IntegrationClient>`
+  - `resolveConnection(target: IntegrationTarget & { tenantId: string }): Promise<Resolution>`
 - `startAgentRun(input: StartAgentRunInput): Promise<StartedAgentRun>` — Start an agent run for one organisation and return its id — `POST /api/agents/runs` from a job, through the same `enqueueRun`.
 - `emit: Emit` — Emit a declared plugin event for one organisation.
 
@@ -190,6 +196,9 @@ Inherited from `BackgroundMethods` (`packages/kit-sdk/src/jobs.ts`):
 - `durableObject<Id, Stub>( namespace: DurableObjectNamespaceLike<Id, Stub>, tenantId: string, key?: string ): Stub` — A per-tenant Durable Object stub, with the tenant prefix built here rather than by the caller.
 - `features(tenantId: string): Promise<readonly string[]>` — The feature keys one organisation has — what `auth.features` is on a request, resolved here for a tenant named per call.
 - `storage(): StorageService` — R2 (the `FILES` bucket), or a 503 `storage_not_configured` — loud, because a silently absent bucket loses bytes.
+- `readonly integrations: BackgroundIntegrations` — The integrations of the organisation each call names (`ctx.integrations.client({ tenantId, integration })`), as the context's own actor.
+  - `client(target: IntegrationTarget & { tenantId: string }): Promise<IntegrationClient>`
+  - `resolveConnection(target: IntegrationTarget & { tenantId: string }): Promise<Resolution>`
 - `startAgentRun(input: StartAgentRunInput): Promise<StartedAgentRun>` — Start an agent run for one organisation and return its id — `POST /api/agents/runs` from a job, through the same `enqueueRun`.
 - `emit: Emit` — Emit a declared plugin event for one organisation.
 
@@ -397,22 +406,3 @@ A `WorkflowCtx` over a recording step.
 ```ts
 function makeWorkflowCtx(options: WorkflowCtxOptions): FakeWorkflowCtx
 ```
-
-## MemoryInboundEmail
-
-class. Declared in `packages/kit-core/src/testing/internal/email.ts`.
-
-```ts
-class MemoryInboundEmail implements InboundEmail
-```
-
-- `readonly from: string`
-- `readonly to: string`
-- `readonly headers: Headers`
-- `readonly raw: ReadableStream<Uint8Array>`
-- `readonly rawSize: number`
-- `rejected: string | null` — The reason given to `setReject`, or null while the message is not rejected.
-- `readonly forwarded: { rcptTo: string; headers: Record<string, string> }[]` — Every `forward`, in order, its extra headers as a plain record.
-- `constructor(init: InboundEmailInit)`
-- `setReject(reason: string): void`
-- `async forward(rcptTo: string, headers?: Headers): Promise<unknown>`

@@ -27,6 +27,17 @@ export interface SubjectShapes {
     /** Who uploaded it. */
     ownerUserId: string | null
   }
+  Integration: {
+    /** The integration's id (`xero`, `m365`). */
+    integrationId: string
+  }
+  IntegrationConnection: {
+    integrationId: string
+    /** `org` (the organisation's account) or `user` (one person's). */
+    ownerType: 'org' | 'user'
+    /** The person who owns it; null for an organisation connection. */
+    ownerUserId: string | null
+  }
 }
 
 /** The subjects a condition may be written on. */
@@ -39,6 +50,8 @@ export const SUBJECT_FIELDS: {
   AgentRun: ['agentKey', 'requestedByUserId', 'domain'],
   Document: ['ownerUserId'],
   File: ['ownerUserId'],
+  Integration: ['integrationId'],
+  IntegrationConnection: ['integrationId', 'ownerType', 'ownerUserId'],
 }
 
 /**

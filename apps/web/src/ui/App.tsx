@@ -57,9 +57,22 @@ import {
 } from '@rocketflare/kit-ui/navigation/route-preload'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { lazy, Suspense } from 'react'
-import { BrowserRouter, matchRoutes, Navigate, Route, Routes, useLocation } from 'react-router'
+import {
+  BrowserRouter,
+  matchRoutes,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useParams,
+} from 'react-router'
 import { kitUi } from '@/ui/kit'
 import Home from '@/ui/pages/Home'
+import {
+  ADMIN_INTEGRATIONS_GUARD,
+  integrationTabId,
+  MY_CONNECTIONS_GUARD,
+} from '@/ui/pages/integrations-guards'
 import Login from '@/ui/pages/Login'
 import NotFound from '@/ui/pages/NotFound'
 
@@ -77,6 +90,7 @@ const NoAccess = lazyPage(() => import('@/ui/pages/NoAccess'))
 const Profile = lazyPage(() => import('@/ui/pages/Profile'))
 const Notifications = lazyPage(() => import('@/ui/pages/Notifications'))
 const Activity = lazyPage(() => import('@/ui/pages/Activity'))
+const IntegrationsLanding = lazyPage(() => import('@/ui/pages/settings/IntegrationsLanding'))
 const SettingsLayout = lazyPage(() => import('@/ui/pages/settings/SettingsLayout'))
 // Its own chunk — the markdown renderer must not ride in the main bundle.
 const ChatPage = lazyPage(() => import('@/ui/pages/chat/ChatPage'))
@@ -99,6 +113,8 @@ const TenantDetail = lazyPage(() => import('@/ui/pages/admin/TenantDetail'))
 const UserList = lazyPage(() => import('@/ui/pages/admin/UserList'))
 const UserDetail = lazyPage(() => import('@/ui/pages/admin/UserDetail'))
 const FeatureFlags = lazyPage(() => import('@/ui/pages/admin/FeatureFlags'))
+const AdminIntegrations = lazyPage(() => import('@/ui/pages/admin/Integrations'))
+const MyConnections = lazyPage(() => import('@/ui/pages/MyConnections'))
 
 // Dev-only TanStack Query devtools, off unless asked for: set `VITE_QUERY_DEVTOOLS=on` in
 // `apps/web/.env.local` (the toggle sits over the bottom of the page, where drawers, modals and
@@ -203,6 +219,18 @@ function ShellRoutes() {
       </Suspense>
     </Layout>
   )
+}
+
+/**
+ * `/settings/integrations/:id` is one integration's page, `/settings?tab=integration-<id>`, keeping
+ * what the sign-in redirect carried (`?connected=`, `?integration_error=`).
+ */
+function IntegrationPageLanding() {
+  const { id = '' } = useParams()
+  const { search } = useLocation()
+  const params = new URLSearchParams(search)
+  params.set('tab', integrationTabId(id))
+  return <Navigate to={`/settings?${params.toString()}`} replace />
 }
 
 /** Signed in, tenant optional — the holding pages. */
@@ -324,10 +352,27 @@ const SHELL_ROUTES = (
       }
     />
     <Route
+      path="/settings/integrations"
+      element={
+        <RequireGuard guard={SETTINGS_GUARD}>
+          <IntegrationsLanding />
+        </RequireGuard>
+      }
+    />
+    <Route path="/settings/integrations/:id" element={<IntegrationPageLanding />} />
+    <Route
       path="/settings"
       element={
         <RequireGuard guard={SETTINGS_GUARD}>
           <SettingsLayout />
+        </RequireGuard>
+      }
+    />
+    <Route
+      path="/my-connections"
+      element={
+        <RequireGuard guard={MY_CONNECTIONS_GUARD}>
+          <MyConnections />
         </RequireGuard>
       }
     />
@@ -346,6 +391,14 @@ const SHELL_ROUTES = (
       <Route path="users" element={<UserList />} />
       <Route path="users/:id" element={<UserDetail />} />
       <Route path="feature-flags" element={<FeatureFlags />} />
+      <Route
+        path="integrations"
+        element={
+          <RequireGuard guard={ADMIN_INTEGRATIONS_GUARD}>
+            <AdminIntegrations />
+          </RequireGuard>
+        }
+      />
     </Route>
     {pluginRoutes('shell')}
     {pluginRoutes('workspace')}

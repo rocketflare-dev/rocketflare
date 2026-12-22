@@ -55,6 +55,7 @@ export const SERVER_PACKAGES = Object.freeze([
   'kit-core',
   'kit-ai',
   'kit-agents',
+  'kit-integrations',
   'kit-mcp',
   'kit-sdk',
   'kit-platform-cloudflare',
@@ -91,6 +92,13 @@ export const EXEMPTION_KINDS = Object.freeze(['deprecated', 'read-only', 'by-des
  * (a kit file by package and subpath, `./kit-files.mjs`) and name. Each has a `kind` the checker confirms and a `reason` in words.
  */
 export const ACTOR_EXEMPT = Object.freeze([
+  Object.freeze({
+    file: 'kit-integrations/notices',
+    name: 'sendExpiryNotices',
+    kind: 'by-design',
+    reason:
+      'the reminders are messages TO the people who can act (as `notify`), written by the hourly system task; the memory it keeps is which stage was sent',
+  }),
   Object.freeze({
     file: 'kit-core/files/internal/storage',
     name: 'storeUploadedFile',

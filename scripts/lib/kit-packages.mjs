@@ -408,6 +408,12 @@ export const KIT_PACKAGES = Object.freeze([
     ],
   },
   {
+    // The integrations foundation (`kit:integrations`): installations, connections and their
+    // sealed credentials. Born in the packages (no 0.x path), so it claims no old file.
+    id: 'kit-integrations',
+    files: [],
+  },
+  {
     id: 'kit-mcp',
     files: [
       `${SVC}/mcp/**`,
@@ -842,6 +848,7 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'display/activity-words',
   'display/domain-flows',
   'display/group-in-use',
+  'display/integrations',
   'display/words',
   'navigation/notificationLink',
 
@@ -850,6 +857,8 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'hooks/useDraft',
   'hooks/useFlash',
   'hooks/useInUseDelete',
+  'hooks/useIntegrations',
+  'hooks/useManageableIntegrations',
 
   // agents: the run modal and its form lookup (the app owns the registry), the run workspace's
   // timeline and its model, the runs table and badges, and the hooks over runs.
@@ -908,6 +917,7 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'hooks/useDocuments',
 
   // mcp: the connections table and the MCP settings hooks.
+  'components/integrations/IntegrationCards',
   'components/mcp/McpConnectionsTable',
   'hooks/useMcp',
 ])
@@ -968,6 +978,8 @@ const CONTRACTS_ENTRIES = Object.freeze([
   // MCP and the OAuth server.
   'mcp',
   'oauth',
+  // Integrations: installations, connections, their states and policy.
+  'integrations',
   // AI: chat, configs and agent models, prompts, usage and pricing, knowledge, evals.
   'ai/agent-models',
   'ai/chat',
@@ -1019,6 +1031,7 @@ const CONTRACTS_ENTRIES = Object.freeze([
   'routes/groups',
   'routes/health',
   'routes/home',
+  'routes/integrations',
   'routes/invitations',
   'routes/keys',
   'routes/knowledge',
@@ -1207,6 +1220,37 @@ const AGENTS_ENTRIES = Object.freeze([
   'evals/traces',
 ])
 
+/** kit-integrations' public modules. */
+const INTEGRATIONS_ENTRIES = Object.freeze([
+  // The unit, its config slice and its schema slice.
+  'unit',
+  'config',
+  'schema',
+  // What a provider declares, and the registry of what the units declared.
+  'define',
+  'registry',
+  // The installation and connection services the app's routes call.
+  'installations',
+  'connections',
+  // Starting an API-key connection and testing one.
+  'management',
+  // The connect flows and the consent to act as a person the routes call, and what the app's own
+  // jobs use to call a vendor: the client, whose errors and URL guard (also the MCP server's) it shares.
+  'connect',
+  'callback',
+  'probe',
+  'client/acting',
+  'client/client',
+  'client/context',
+  'client/errors',
+  'client/url-guard',
+  // Health states and the probe, the notices a state change sends (the function a caller hands the
+  // client as `onStateChange`), and the platform admin's counts.
+  'health',
+  'notices',
+  'admin',
+])
+
 /** kit-mcp's public modules. */
 const MCP_ENTRIES = Object.freeze([
   // The two protocol routers: the MCP server and its OAuth authorization server.
@@ -1264,6 +1308,7 @@ const SDK_ENTRIES = Object.freeze([
   'events',
   'http',
   'identity',
+  'integrations',
   'jobs',
   'knowledge',
   'observability',
@@ -1304,6 +1349,7 @@ const CLI_ENTRIES = Object.freeze([
   'commands/features',
   'commands/feedback',
   'commands/groups',
+  'commands/integrations',
   'commands/keys',
   'commands/login',
   'commands/logout',
@@ -1356,6 +1402,7 @@ const TOOLS_ENTRIES = Object.freeze([
 const TESTKIT_ENTRIES = Object.freeze([
   // The declared entries (`@testkit/integration`, `@testkit/unit`): what a plugin's tests import.
   'integration',
+  'integrations',
   'unit',
   // The database driver's suites, which the driver checks (`checks/driver/`) run.
   'conformance/database',
@@ -1389,6 +1436,7 @@ const TESTKIT_ENTRIES = Object.freeze([
   'conformance/routes/health',
   'conformance/routes/home',
   'conformance/routes/host',
+  'conformance/routes/integrations',
   'conformance/routes/invitations',
   'conformance/routes/keys',
   'conformance/routes/knowledge',
@@ -1485,6 +1533,7 @@ export const PACKAGE_ENTRIES = Object.freeze({
   'kit-core': CORE_ENTRIES,
   'kit-ai': AI_ENTRIES,
   'kit-agents': AGENTS_ENTRIES,
+  'kit-integrations': INTEGRATIONS_ENTRIES,
   'kit-mcp': MCP_ENTRIES,
   'kit-platform-cloudflare': PLATFORM_ENTRIES,
   'kit-ui': KIT_UI_ENTRIES,
@@ -1581,6 +1630,9 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'identity/api-keys/internal/api-keys',
     'identity/sign-in/internal/login-redirects',
     'identity/providers/internal/oauth-encryption',
+    'identity/providers/internal/keyring',
+    // Signed state, which kit-sdk re-exports and kit-integrations' connect flows sign with.
+    'identity/providers/internal/signed-state',
     'identity/sign-in/internal/plugin-login-methods',
     // The session resolver the database conformance suite reads through the driver.
     'identity/sessions/internal/sessions',
@@ -1722,6 +1774,9 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'knowledge/facts/internal/review',
   ]),
   'kit-agents': Object.freeze([
+    // What a tool says about the call it runs (an integration's connection and whom it acted as):
+    // kit-integrations' tools say it, the run's audit row and timeline read it.
+    'governance/internal/tool-notes',
     // The runtime the Workflow class, the SDK, the replay tool and the test and eval kits drive.
     'internal/database',
     'runtime/internal/decisions',
@@ -1746,6 +1801,13 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'runs/internal/artifacts',
     'runs/internal/subject',
     'runs/internal/visibility',
+  ]),
+  'kit-integrations': Object.freeze([
+    // What the test kit's fixtures seed and the app's checks read.
+    'internal/database',
+    // The vault's seal and open, bound to the row, with no actor: the client, the connect flows and
+    // the test kit's `connectAs` reach it here, never a plugin or domain.
+    'internal/credentials',
   ]),
   'kit-mcp': Object.freeze([
     // What the test kit's MCP and OAuth helpers seed.

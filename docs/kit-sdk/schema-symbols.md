@@ -6,7 +6,7 @@ The schema kit — the build-time symbols a plugin's table file needs at MODULE 
 
 **Functions:** [`membershipIsolation`](#membershipisolation) · [`tenantIsolation`](#tenantisolation) · [`tenantRef`](#tenantref) · [`timestamps`](#timestamps)
 
-**Constants:** [`activityEvents`](#activityevents) · [`agentRuns`](#agentruns) · [`documents`](#documents) · [`files`](#files) · [`groupMembers`](#groupmembers) · [`groups`](#groups) · [`groupTypes`](#grouptypes) · [`RESOURCE_VISIBILITY_VALUES`](#resource_visibility_values) · [`tenants`](#tenants) · [`tenantUsers`](#tenantusers) · [`users`](#users)
+**Constants:** [`activityEvents`](#activityevents) · [`agentRuns`](#agentruns) · [`documents`](#documents) · [`files`](#files) · [`groupMembers`](#groupmembers) · [`groups`](#groups) · [`groupTypes`](#grouptypes) · [`integrationConnections`](#integrationconnections) · [`integrationInstallations`](#integrationinstallations) · [`RESOURCE_VISIBILITY_VALUES`](#resource_visibility_values) · [`tenants`](#tenants) · [`tenantUsers`](#tenantusers) · [`users`](#users)
 
 ## activityEvents
 
@@ -62,6 +62,22 @@ const. Declared in `packages/kit-core/src/org/internal/tables/groups.ts`.
 
 ```ts
 const groupTypes = pgTable(…)
+```
+
+## integrationConnections
+
+const. Declared in `packages/kit-integrations/src/tables/integrations.ts`.
+
+```ts
+const integrationConnections = pgTable(…)
+```
+
+## integrationInstallations
+
+const. Declared in `packages/kit-integrations/src/tables/integrations.ts`.
+
+```ts
+const integrationInstallations = pgTable(…)
 ```
 
 ## membershipIsolation

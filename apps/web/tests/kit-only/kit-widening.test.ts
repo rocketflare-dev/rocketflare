@@ -41,6 +41,7 @@ const SERVER = [
   'kit-core',
   'kit-ai',
   'kit-agents',
+  'kit-integrations',
   'kit-mcp',
   'kit-platform-cloudflare',
   'kit-sdk',

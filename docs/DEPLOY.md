@@ -238,8 +238,8 @@ Adding one: `.claude/rules/kit/cloudflare.md`.
 
 | Expression | What it does |
 |---|---|
-| `0 4 * * *` | deletes what is past its retention: sessions and links, traces, events, unconfirmed uploads, sent email, agent transcripts, the audit record, MCP calls. The periods are the `*_RETENTION_DAYS` vars |
-| `16 * * * *` | settles agent runs whose Workflow instance was lost, and sends reminders for waiting questions. Hourly, so an idle Neon compute can suspend |
+| `0 4 * * *` | deletes what is past its retention: sessions and links, traces, events, unconfirmed uploads, sent email, agent transcripts, the audit record, MCP calls, integrations' daily call counters. The periods are the `*_RETENTION_DAYS` vars |
+| `16 * * * *` | settles agent runs whose Workflow instance was lost, and sends reminders for waiting questions; for integrations, settles each connection's health state, probes the idle ones and sends expiry reminders. Hourly, so an idle Neon compute can suspend |
 
 An installed plugin adds its own. Firing one locally: `.claude/rules/kit/cloudflare.md`, "Running the entry points
 locally".
@@ -306,7 +306,9 @@ split the step.
 
 - To set a var the tomls do not list, add its key to **both**. A name that is missing takes its default
 - **Use different secrets in each environment**
-- **Rotating `OAUTH_ENCRYPTION_KEY` makes every stored AI key and OAuth token unreadable** ("Rollback"). Rotating
+- **Replacing `OAUTH_ENCRYPTION_KEY` outright makes every stored AI key and OAuth token unreadable** ("Rollback"); to
+  rotate without loss, keep the old value in `OAUTH_ENCRYPTION_KEY_PREVIOUS` until the nightly run has re-sealed
+  integrations' credentials (`SETUP.md`, "Integrations"). Rotating
   `INTERNAL_DISPATCH_SECRET` only makes jobs in flight retry
 - The page's `<title>` and description come from `APP_NAME` and `APP_TAGLINE` in `wrangler.toml` at build, whatever
   the environment

@@ -15,9 +15,11 @@ import { ConflictError } from '../http/errors'
 import { platformReplacingStampAs } from '../jobs/internal/job-actor'
 import type { Logger } from '../observability/logger'
 import type { Tenant } from '../org/tables/tenants'
+import type { Actor } from '../permissions/internal/actor'
 import { systemActor } from '../permissions/internal/system-actor'
 import type {
   AfterCommitContext,
+  BeforeMembershipEndedContext,
   CoreUnit,
   MembershipEnded,
   TenantDeletionRefusal,
@@ -34,6 +36,42 @@ export async function runTenantSuspendedHooks(
   const handed = { ...ctx, units }
   for (const unit of units) {
     await unit.hooks?.onTenantSuspended?.(asAppDatabase(db), tenantId, handed)
+  }
+}
+
+/**
+ * What {@link runBeforeMembershipEndedHooks} hands each unit besides the event: the request's
+ * `after` (config, logger; absent, no hook runs) and who ended the membership (absent: a
+ * provider's sync, each unit then runs as its own system actor).
+ */
+export interface BeforeMembershipEndedInput {
+  readonly after: AfterCommitContext | undefined
+  readonly units: readonly CoreUnit[]
+  readonly actor?: Actor
+}
+
+/**
+ * BEFORE the transaction that ends a membership, handed the database (never a `tx`): every unit's
+ * `beforeMembershipEnded`, in list order, no try/catch. The hook is where a person's credentials
+ * are revoked at an outside service, so it makes network calls, and a transaction is never held
+ * open across one; the delete (and the hook's own cascade) comes after it, in the operation's
+ * transaction. No `after`, no calls.
+ */
+export async function runBeforeMembershipEndedHooks(
+  db: KitDatabase,
+  event: MembershipEnded,
+  input: BeforeMembershipEndedInput
+): Promise<void> {
+  const { after, units } = input
+  if (!after) return
+  for (const unit of units) {
+    const ctx: BeforeMembershipEndedContext = {
+      config: after.config,
+      logger: after.logger,
+      units,
+      actor: input.actor ?? systemActor(unit.id),
+    }
+    await unit.hooks?.beforeMembershipEnded?.(asAppDatabase(db), event, ctx)
   }
 }
 
