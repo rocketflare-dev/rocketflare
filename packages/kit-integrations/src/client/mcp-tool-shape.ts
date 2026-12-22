@@ -45,9 +45,13 @@ const SCHEMA_LIST = new Set(['anyOf', 'oneOf', 'allOf', 'prefixItems'])
 /** Keywords whose value maps names to schemas. */
 const SCHEMA_MAP = new Set(['properties', '$defs', 'definitions', 'dependentSchemas'])
 
-/** The name the model calls `tool` of the server `slug` by. */
+/**
+ * The name the model calls `tool` of the server `slug` by: `<slug>_<tool>`, unless the server
+ * already named it that way (`fling_list` on `fling` stays `fling_list`, never `fling_fling_list`).
+ */
 export function mcpAgentToolName(slug: string, tool: string): string {
-  return `${slug}_${tool.replace(/[^A-Za-z0-9_-]/g, '_')}`.slice(0, NAME_MAX)
+  const clean = tool.replace(/[^A-Za-z0-9_-]/g, '_')
+  return (clean.startsWith(`${slug}_`) ? clean : `${slug}_${clean}`).slice(0, NAME_MAX)
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
