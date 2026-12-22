@@ -2,8 +2,8 @@
  * Retention for the operational tables this package owns: each connection's daily call counters,
  * what people were told, refresh claims whose holder died, and the webhook inbox.
  * `INTEGRATIONS_RETENTION_DAYS` (default 30) says how long the counters and the inbox's
- * deliveries (their payloads with them) are kept; health reads only the last day. The outbound
- * delivery log joins here when its ticket adds it. Per organisation, so each query is scoped by
+ * deliveries (their payloads with them) and the outbound delivery log are kept; health reads only
+ * the last day. Per organisation, so each query is scoped by
  * its id.
  */
 import { and, eq, lt } from 'drizzle-orm'
@@ -11,6 +11,7 @@ import { utcDay } from './counters'
 import type { IntegrationsDatabase } from './internal/database'
 import {
   integrationDailyCounters,
+  integrationDeliveries,
   integrationInbox,
   integrationNotices,
   integrationRefreshClaims,
@@ -23,6 +24,7 @@ export interface RetentionReport {
   readonly claims: number
   readonly notices: number
   readonly inbox: number
+  readonly deliveries: number
 }
 
 export async function pruneOperational(
@@ -67,10 +69,22 @@ export async function pruneOperational(
       )
     )
     .returning({ id: integrationInbox.id })
+  // The outbound log: a row says that something went and what the target answered, for as long as
+  // the inbox keeps what came in.
+  const deliveries = await db
+    .delete(integrationDeliveries)
+    .where(
+      and(
+        eq(integrationDeliveries.tenantId, tenantId),
+        lt(integrationDeliveries.createdAt, new Date(now.getTime() - retentionDays * DAY_MS))
+      )
+    )
+    .returning({ id: integrationDeliveries.id })
   return {
     counters: counters.length,
     claims: claims.length,
     notices: notices.length,
     inbox: inbox.length,
+    deliveries: deliveries.length,
   }
 }

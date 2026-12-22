@@ -9,8 +9,9 @@ import {
   type IntegrationDescriptor,
   MCP_INTEGRATION_ID,
 } from '@rocketflare/kit-contracts/integrations'
+import { eventDefinitions } from '@rocketflare/kit-core/events/internal/registry'
 import { type CoreUnit, isGovernedUnit } from '@rocketflare/kit-core/units/units'
-import { type IntegrationDefinition, integrationProblems } from './define'
+import { type IntegrationDefinition, integrationProblems, outboundEventProblems } from './define'
 
 /** What the registry reads from a unit: the integrations it declares. */
 export interface IntegrationUnit extends CoreUnit {
@@ -53,8 +54,14 @@ export function composeIntegrations(
     .flatMap(unit => (unit.integrations ?? []).map(definition => ({ unit: unit.id, definition })))
   const issues: string[] = []
   const seen = new Map<string, string>()
+  const events = all.some(({ definition }) => definition.outbound)
+    ? eventDefinitions(units as Parameters<typeof eventDefinitions>[0])
+    : null
   for (const { unit, definition } of all) {
-    for (const problem of integrationProblems(definition)) {
+    for (const problem of [
+      ...integrationProblems(definition),
+      ...(events ? outboundEventProblems(definition, name => events.has(name)) : []),
+    ]) {
       issues.push(`${unit}: integration "${definition.id}": ${problem}`)
     }
     const owner = seen.get(definition.id)

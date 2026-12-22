@@ -16,6 +16,10 @@
  * connection they are for: the deliveries, one delivery's thread, Replay, the endpoints and a
  * secret's rotation. The vendor's own calls land on `/api/hooks/integrations/…`, a public mount
  * with no contract here. No answer carries the vendor's payload or a stored secret.
+ *
+ * Outbound webhooks (`/api/integrations/outbound/…`) are declared by the developer; an admin only
+ * turns each on or off, reads the delivery log and replays a delivery. There is no route that adds
+ * one or names a URL.
  */
 import {
   addIntegrationMcpServerRequestSchema,
@@ -29,6 +33,11 @@ import {
   integrationMcpServerListResponseSchema,
   integrationMcpServerSchema,
   integrationMcpServerToolsResponseSchema,
+  integrationOutboundDeliveryListQuerySchema,
+  integrationOutboundDeliverySchema,
+  integrationOutboundListQuerySchema,
+  integrationOutboundListResponseSchema,
+  integrationOutboundSchema,
   integrationOverviewResponseSchema,
   integrationTestResponseSchema,
   integrationWebhookEndpointListQuerySchema,
@@ -42,6 +51,7 @@ import {
   updateIntegrationMcpPolicyRequestSchema,
   updateIntegrationMcpToolsRequestSchema,
   updateIntegrationMcpTrustRequestSchema,
+  updateIntegrationOutboundRequestSchema,
 } from '../integrations'
 import { paginatedResponse } from '../pagination'
 import { defineRoute } from './contract'
@@ -394,4 +404,73 @@ export const rotateIntegrationWebhookSecretRoute = defineRoute({
   body: rotateIntegrationWebhookSecretRequestSchema,
   response: rotateIntegrationWebhookSecretResponseSchema,
   errors: [FORBIDDEN, DARK, NO_SUCH_ENDPOINT, ENDPOINT_BUSY, VENDOR_UNAVAILABLE_ENDPOINT],
+})
+
+const NO_SUCH_OUTBOUND = {
+  status: 404,
+  code: 'not_found',
+  when: 'the integration declares no outbound webhook with this key',
+}
+const NO_SUCH_OUTBOUND_DELIVERY = {
+  status: 404,
+  code: 'not_found',
+  when: 'no outbound delivery in this organisation has the id',
+}
+const OUTBOUND_IN_FLIGHT = {
+  status: 409,
+  code: 'delivery_in_flight',
+  when: 'the delivery is still being sent: wait for it to finish or fail',
+}
+const OUTBOUND_NO_ADDRESS = {
+  status: 409,
+  code: 'address_missing',
+  when: 'the webhook sends to the address an admin enters and the installation has none yet',
+}
+
+/** `GET /api/integrations/outbound`: the declared webhooks with this organisation's switches. */
+export const listIntegrationOutboundRoute = defineRoute({
+  id: 'integrations.outbound',
+  method: 'GET',
+  path: '/api/integrations/outbound',
+  query: integrationOutboundListQuerySchema,
+  response: integrationOutboundListResponseSchema,
+  errors: [FORBIDDEN, DARK, NO_SUCH_INTEGRATION],
+})
+
+/**
+ * `PUT /api/integrations/outbound/:integrationId/:key`: turn one declared webhook on or off. Admin
+ * only. Turning it on clears the failure count and the reason it was turned off. Audited as
+ * `integration.outbound_toggled`.
+ */
+export const updateIntegrationOutboundRoute = defineRoute({
+  id: 'integrations.outbound.update',
+  method: 'PUT',
+  path: '/api/integrations/outbound/:integrationId/:key',
+  body: updateIntegrationOutboundRequestSchema,
+  response: integrationOutboundSchema,
+  errors: [FORBIDDEN, DARK, NO_SUCH_INTEGRATION, NO_SUCH_OUTBOUND, OUTBOUND_NO_ADDRESS],
+})
+
+/** `GET /api/integrations/outbound/deliveries`: the log, newest first, a page at a time. Never what was sent. */
+export const listIntegrationOutboundDeliveriesRoute = defineRoute({
+  id: 'integrations.outbound.deliveries',
+  method: 'GET',
+  path: '/api/integrations/outbound/deliveries',
+  query: integrationOutboundDeliveryListQuerySchema,
+  response: paginatedResponse(integrationOutboundDeliverySchema),
+  errors: [FORBIDDEN, DARK],
+})
+
+/**
+ * `POST /api/integrations/outbound/deliveries/:id/replay` -> 202: send a failed (or sent) delivery
+ * again; the handler runs again on its event, so what is sent is what the handler makes now. Admin
+ * only. 409 `delivery_in_flight` while it is being sent.
+ */
+export const replayIntegrationOutboundDeliveryRoute = defineRoute({
+  id: 'integrations.outbound.replay',
+  method: 'POST',
+  path: '/api/integrations/outbound/deliveries/:id/replay',
+  response: integrationOutboundDeliverySchema,
+  status: [202],
+  errors: [FORBIDDEN, DARK, NO_SUCH_OUTBOUND_DELIVERY, OUTBOUND_IN_FLIGHT],
 })

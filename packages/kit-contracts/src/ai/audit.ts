@@ -34,6 +34,7 @@ import { actorRecordFields } from '../activity'
  * - `integration.act_as_set` — a person granted or withdrew an `actAs` on a trigger: `{ triggerKey,
  *   granted }`
  * - `integration.outbound_toggled` — an admin turned a declared outbound webhook on or off
+ *   (`integrationOutboundToggledSchema`: the webhook and the switch before)
  * - `integration.mcp_exposure_changed` — an admin changed a remote MCP server's trust or exposed tools
  * - `integration.webhook_replayed` — an admin ran a received delivery again
  *   (`integrationWebhookReplayedSchema`: ids and the status before, never the payload)

@@ -1024,3 +1024,125 @@ export function integrationEventSchema(declared: z.ZodType): z.ZodType {
     return { ...fields, ...origin.data }
   })
 }
+
+/*
+ * ── Outbound webhooks ───────────────────────────────────────────────────────────────────────────
+ *
+ * The developer declares each outbound webhook in the integration (`outbound` on
+ * `defineIntegration`): the event it follows, what to call it in plain words and the handler that
+ * shapes what is sent. **An admin has no way to add one or to name a URL.** They may only turn each
+ * declared webhook on or off for the installation, see its deliveries and run one again.
+ *
+ * - A webhook is **off until an admin turns it on**: it sends data out of the app, so nothing leaves
+ *   before someone chose that. (An MCP tool is the other way round: it only reads for an agent.)
+ * - A webhook that fails `INTEGRATION_OUTBOUND_MAX_FAILURES` times in a row is turned off with a
+ *   reason, and the admins are told. Turning it on again clears the count.
+ * - Each send is a row of the delivery log: its event, its connection, its status and what the
+ *   vendor answered. The log keeps a digest of what was sent, never the payload, and the nightly
+ *   prune deletes it after `INTEGRATIONS_RETENTION_DAYS`.
+ */
+
+/** Where a webhook is sent: the integration's `hosts`, or the address an admin entered (`baseUrl`). */
+export const INTEGRATION_OUTBOUND_TARGETS = ['hosts', 'admin'] as const
+export const integrationOutboundTargetSchema = z.enum(INTEGRATION_OUTBOUND_TARGETS)
+export type IntegrationOutboundTarget = z.infer<typeof integrationOutboundTargetSchema>
+
+/** Consecutive failures after which a webhook is turned off, with a reason, until an admin turns it on. */
+export const INTEGRATION_OUTBOUND_MAX_FAILURES = 10
+
+/** A webhook's key inside its integration: lower case, `_` or `-` inside. */
+export const INTEGRATION_OUTBOUND_KEY_PATTERN = /^[a-z][a-z0-9_-]{0,63}$/
+export const integrationOutboundKeySchema = z.string().regex(INTEGRATION_OUTBOUND_KEY_PATTERN)
+
+/**
+ * Where one send is:
+ *
+ * - `pending` — queued, or waiting for its next try (`nextRetryAt`)
+ * - `sent` — the target answered with a success
+ * - `failed` — the tries ran out, or the target refused for good; `lastError` says why. Replay sends it again
+ */
+export const INTEGRATION_OUTBOUND_STATUSES = ['pending', 'sent', 'failed'] as const
+export const integrationOutboundStatusSchema = z.enum(INTEGRATION_OUTBOUND_STATUSES)
+export type IntegrationOutboundStatus = z.infer<typeof integrationOutboundStatusSchema>
+
+/** One declared outbound webhook with this organisation's switch. */
+export const integrationOutboundSchema = z.object({
+  integrationId: integrationIdSchema,
+  key: integrationOutboundKeySchema,
+  /** The developer's words for it, such as "When an order is placed". */
+  title: z.string().min(1),
+  /** The event it follows. */
+  event: z.string().min(1),
+  target: integrationOutboundTargetSchema,
+  /** Off until an admin turns it on. */
+  enabled: z.boolean(),
+  consecutiveFailures: z.number().int().nonnegative(),
+  /** Why it was turned off by the kit, in plain words; null when it never was or was turned on since. */
+  disabledReason: z.string().nullable(),
+  disabledAt: z.coerce.date().nullable(),
+})
+export type IntegrationOutbound = z.infer<typeof integrationOutboundSchema>
+
+/** `GET /api/integrations/outbound`: the webhooks one integration declares, or every integration's. */
+export const integrationOutboundListQuerySchema = z
+  .object({ integrationId: integrationIdSchema.optional() })
+  .strict()
+export type IntegrationOutboundListQuery = z.infer<typeof integrationOutboundListQuerySchema>
+
+export const integrationOutboundListResponseSchema = z.object({
+  items: z.array(integrationOutboundSchema),
+})
+export type IntegrationOutboundListResponse = z.infer<typeof integrationOutboundListResponseSchema>
+
+/** `PUT /api/integrations/outbound/:integrationId/:key`: the one thing an admin sets. */
+export const updateIntegrationOutboundRequestSchema = z.object({ enabled: z.boolean() }).strict()
+export type UpdateIntegrationOutboundRequest = z.infer<
+  typeof updateIntegrationOutboundRequestSchema
+>
+
+/** One send as the admin's log shows it. Never what was sent: a digest only. */
+export const integrationOutboundDeliverySchema = z.object({
+  id: z.string().uuid(),
+  integrationId: integrationIdSchema,
+  key: integrationOutboundKeySchema,
+  connectionId: z.string().uuid(),
+  /** The `plugin_events` row it followed: the thread back to what happened. */
+  eventId: z.string().uuid(),
+  status: integrationOutboundStatusSchema,
+  attempts: z.number().int().nonnegative(),
+  /** What the target last answered; null before a try, or when it never answered. */
+  lastStatusCode: z.number().int().nullable(),
+  /** What went wrong, in plain words. Never the payload or a secret. */
+  lastError: z.string().nullable(),
+  nextRetryAt: z.coerce.date().nullable(),
+  sentAt: z.coerce.date().nullable(),
+  createdAt: z.coerce.date(),
+})
+export type IntegrationOutboundDelivery = z.infer<typeof integrationOutboundDeliverySchema>
+
+/** `GET /api/integrations/outbound/deliveries`: newest first, a page at a time. */
+export const integrationOutboundDeliveryListQuerySchema = z
+  .object({
+    integrationId: integrationIdSchema.optional(),
+    key: integrationOutboundKeySchema.optional(),
+    connectionId: z.string().uuid().optional(),
+    status: integrationOutboundStatusSchema.optional(),
+    page: z.coerce.number().int().min(1).default(1),
+    pageSize: z.coerce.number().int().min(1).max(200).default(25),
+  })
+  .strict()
+export type IntegrationOutboundDeliveryListQuery = z.infer<
+  typeof integrationOutboundDeliveryListQuerySchema
+>
+
+/**
+ * The data of `integration.outbound_toggled`: which webhook an admin turned on or off, and the
+ * switch before. Ids and booleans only.
+ */
+export const integrationOutboundToggledSchema = z.object({
+  integrationId: integrationIdSchema,
+  key: integrationOutboundKeySchema,
+  enabled: z.boolean(),
+  previousEnabled: z.boolean(),
+})
+export type IntegrationOutboundToggled = z.infer<typeof integrationOutboundToggledSchema>

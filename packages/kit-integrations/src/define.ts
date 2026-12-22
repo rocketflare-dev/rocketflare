@@ -12,9 +12,11 @@
  * problem at once.
  *
  * Inbound webhooks are the `webhooks` slot (`IntegrationWebhooks`): how deliveries are routed,
- * verified and deduplicated, and the declared `events` they become. Outbound webhooks are declared
- * in a later phase; the shape grows by adding optional slots, never by changing these. A remote MCP server is not declared: an admin adds it at run
- * time, under the reserved id `mcp` (`MCP_INTEGRATION_ID`).
+ * verified and deduplicated, and the declared `events` they become. Outbound webhooks are the
+ * `outbound` slot: the developer names each one, the event it follows and the handler that shapes
+ * what is sent; an admin may only turn each on or off. The shape grows by adding optional slots,
+ * never by changing these. A remote MCP server is not declared: an admin adds it at run time, under
+ * the reserved id `mcp` (`MCP_INTEGRATION_ID`).
  */
 
 import type { AgentToolContext } from '@rocketflare/kit-ai/knowledge/tools'
@@ -28,7 +30,10 @@ import type {
 } from '@rocketflare/kit-contracts/integrations'
 import {
   INTEGRATION_ID_PATTERN,
+  INTEGRATION_OUTBOUND_KEY_PATTERN,
+  INTEGRATION_OUTBOUND_TARGETS,
   INTEGRATION_WEBHOOK_MODES,
+  type IntegrationOutboundTarget,
   MCP_INTEGRATION_ID,
 } from '@rocketflare/kit-contracts/integrations'
 import type { JobInput } from '@rocketflare/kit-contracts/registry/jobs'
@@ -409,6 +414,67 @@ export function defineWebhooks<Events extends IntegrationEvents>(
   return webhooks as unknown as IntegrationWebhooks
 }
 
+/** The event an outbound handler is run for, read back from the event log. */
+export interface IntegrationOutboundEvent {
+  /** The `plugin_events` row: the id on the delivery row and the span. */
+  readonly id: string
+  /** The declared event name, such as `shop.order_placed`. */
+  readonly name: string
+  /** The payload its declaration's contract accepts. */
+  readonly payload: unknown
+}
+
+/** What an outbound handler is handed beside the event. */
+export interface IntegrationOutboundContext {
+  /**
+   * The connection's client, pinned to `hosts` (and to the admin's address for `target: 'admin'`),
+   * acting as the integration's unit. Send only through `client.fetch`.
+   */
+  readonly client: IntegrationClient
+  readonly connectionId: string
+  /** The webhook's key, as declared. */
+  readonly key: string
+  /** The delivery row: the same on every retry, so a target can deduplicate on it. */
+  readonly deliveryId: string
+}
+
+/**
+ * One outbound webhook: the event it follows, its title in plain words, and the handler that sends.
+ * The handler shapes the payload in reviewed code and sends it with `ctx.client.fetch`; a throw, or
+ * a response the handler throws on, is a failed try. **A handler for an event about a restrictable
+ * row runs as the system actor: send no more than the connected party may see.**
+ */
+export interface IntegrationOutboundWebhook {
+  /** The event it follows: a name the app declares (a plugin's, or an integration's `<id>.<name>`). */
+  readonly on: string
+  /** What an admin sees beside the switch, such as "When an order is placed". */
+  readonly title: string
+  readonly handler: (
+    event: IntegrationOutboundEvent,
+    ctx: IntegrationOutboundContext
+  ) => Promise<void>
+  /**
+   * Where it is sent. `hosts` (the default): a host the integration declares. `admin`: the address
+   * an admin entered for the installation (`baseUrl`), which the integration must declare. There is
+   * one address per installation, not one per webhook; a handler that needs several paths on it
+   * passes them to `client.fetch`.
+   */
+  readonly target?: IntegrationOutboundTarget
+}
+
+/**
+ * `outbound: { order_placed: on('shop.order_placed', 'When an order is placed', handler) }`:
+ * writes one webhook declaration, so the slot reads as a list of what is sent and when.
+ */
+export function on(
+  event: string,
+  title: string,
+  handler: IntegrationOutboundWebhook['handler'],
+  options: { readonly target?: IntegrationOutboundTarget } = {}
+): IntegrationOutboundWebhook {
+  return { on: event, title, handler, ...options }
+}
+
 /** The integration, as a unit declares it. */
 export interface IntegrationDefinition<Settings extends z.ZodType = z.ZodType> {
   /** Lower case, `-` or `_` inside; the namespace of the integration's tools and events. */
@@ -490,6 +556,12 @@ export interface IntegrationDefinition<Settings extends z.ZodType = z.ZodType> {
    * with `defineWebhooks(events, {...})` for a typed `toEvents`.
    */
   readonly webhooks?: IntegrationWebhooks
+  /**
+   * Outbound webhooks, by key: what the app sends to the vendor when an event happens. Declared
+   * here and nowhere else; an admin may only turn each on or off (off until they do). Write each
+   * with `on(event, title, handler)`.
+   */
+  readonly outbound?: Readonly<Record<string, IntegrationOutboundWebhook>>
   /** Ordinary tools, built per request; their names get the integration id as a namespace. */
   readonly tools?: (
     ctx: AgentToolContext,
@@ -587,7 +659,61 @@ export function integrationProblems(def: IntegrationDefinition): string[] {
     if (!/^[a-z][a-z0-9_]*$/.test(name)) problems.push(`event "${name}" is not snake_case`)
   }
   if (def.webhooks) problems.push(...webhookProblems(def.webhooks, def))
+  if (def.outbound) problems.push(...outboundProblems(def.outbound, def))
   return problems
+}
+
+/** Every problem with an `outbound` slot that needs no knowledge of the app's events. */
+function outboundProblems(
+  outbound: Readonly<Record<string, IntegrationOutboundWebhook>>,
+  def: IntegrationDefinition
+): string[] {
+  const problems: string[] = []
+  const seen = new Map<string, string>()
+  for (const [key, hook] of Object.entries(outbound)) {
+    if (!INTEGRATION_OUTBOUND_KEY_PATTERN.test(key)) {
+      problems.push(`outbound key "${key}" is not a valid key: lower case, "_" or "-" inside`)
+    }
+    // `order-placed` and `order_placed` would be two switches that read as one.
+    const folded = key.replaceAll('-', '_')
+    const clash = seen.get(folded)
+    if (clash !== undefined) problems.push(`outbound keys "${clash}" and "${key}" are the same key`)
+    else seen.set(folded, key)
+    if (!hook || typeof hook !== 'object') {
+      problems.push(`outbound ${key} is not a declaration: write it with on(event, title, handler)`)
+      continue
+    }
+    if (typeof hook.on !== 'string' || !hook.on.trim())
+      problems.push(`outbound ${key} needs an event`)
+    if (typeof hook.title !== 'string' || !hook.title.trim()) {
+      problems.push(`outbound ${key} needs a title, the words an admin sees beside its switch`)
+    }
+    if (typeof hook.handler !== 'function') problems.push(`outbound ${key} needs a handler`)
+    const target = hook.target ?? 'hosts'
+    if (!(INTEGRATION_OUTBOUND_TARGETS as readonly string[]).includes(target)) {
+      problems.push(`outbound ${key} target "${String(target)}" is not hosts or admin`)
+    } else if (target !== 'hosts' && !def.baseUrl) {
+      problems.push(
+        `outbound ${key} sends to the admin's address, and the integration declares no baseUrl`
+      )
+    } else if (target === 'hosts' && def.hosts.length === 0) {
+      problems.push(`outbound ${key} sends to hosts, and the integration declares none`)
+    }
+  }
+  return problems
+}
+
+/**
+ * The outbound webhooks that follow an event the app does not declare: the other half of the
+ * declaration's check, which needs the app's events (`isEvent`), so the registry runs it.
+ */
+export function outboundEventProblems(
+  def: IntegrationDefinition,
+  isEvent: (name: string) => boolean
+): string[] {
+  return Object.entries(def.outbound ?? {})
+    .filter(([, hook]) => typeof hook?.on === 'string' && hook.on.trim() && !isEvent(hook.on))
+    .map(([key, hook]) => `outbound ${key} follows "${hook.on}", an event the app does not declare`)
 }
 
 /** A config key naming a secret: the shape `operatorApp`'s keys take. */

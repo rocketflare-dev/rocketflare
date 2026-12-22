@@ -103,6 +103,10 @@ const ADDED_SINCE = new Set([
   'integrationRefreshClaims const',
   'integrationInbox const',
   'integrationWebhookEndpoints const',
+  'integrationOutboundState const',
+  'integrationDeliveries const',
+  'IntegrationOutboundStateRow type',
+  'IntegrationDeliveryRow type',
   'IntegrationInboxRow type',
   'IntegrationWebhookEndpointRow type',
   'EmailOutboxRow type',
@@ -143,6 +147,8 @@ const TABLES_ADDED_SINCE = new Set([
   'integrationRefreshClaims',
   'integrationInbox',
   'integrationWebhookEndpoints',
+  'integrationOutboundState',
+  'integrationDeliveries',
   'tenantDepartures',
 ])
 
