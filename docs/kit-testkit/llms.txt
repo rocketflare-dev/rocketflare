@@ -93,6 +93,9 @@ RoutePerson conformance/routes/host:252-265 interface — A signed-in person wit
 runsAheadOfRollout conformance/routes/host:266-275 function — Whether the app runs `role` ahead of rollout (`aheadOfRollout` on its role contracts).
 tenancyModeOf conformance/routes/host:276-285 function — The tenancy mode the app runs in, as its own session answer states it (`tenancyMode`).
 Without conformance/routes/host:286-294 type — What a request may be sent without (`RouteHost.send`).
+CONFORMANCE_INTEGRATION conformance/routes/integrations:9-18 const — The id of the integration the host composes for these suites.
+conformanceIntegrationsPlugin conformance/routes/integrations:19-28 const — The server plugin the route host installs.
+describeIntegrationsRoutes conformance/routes/integrations:29-35 const
 describeInvitationsRoutes conformance/routes/invitations:9-15 const
 describeKeysRoutes conformance/routes/keys:9-15 const
 describeKnowledgeRoutes conformance/routes/knowledge:9-15 const

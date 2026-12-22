@@ -65,8 +65,8 @@ export function defaultPolicy(ownership: 'org' | 'user' | 'both'): IntegrationPo
   return { allowUserConnections: ownership !== 'org', extraScopes: [], mcpServers: 'off' }
 }
 
-/** The installation of `integrationId` in the caller's organisation, or null. */
-export async function findInstallation(
+/** The installation of `integrationId` in the caller's organisation, or null. Private: a public function over a database and a tenant takes an actor. */
+async function findInstallation(
   db: IntegrationsScope['db'],
   tenantId: string,
   integrationId: string

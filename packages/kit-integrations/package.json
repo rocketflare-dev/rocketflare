@@ -11,6 +11,7 @@
     "./define": "./src/define.ts",
     "./installations": "./src/installations.ts",
     "./internal/database": "./src/internal/database.ts",
+    "./management": "./src/management.ts",
     "./registry": "./src/registry.ts",
     "./schema": "./src/schema.ts",
     "./unit": "./src/unit.ts"

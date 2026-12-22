@@ -94,6 +94,7 @@ import { filesRouter } from './routes/files'
 import { groupsRouter } from './routes/groups'
 import { healthRouter } from './routes/health'
 import { homeRouter } from './routes/home'
+import { integrationsRouter } from './routes/integrations'
 import { invitationsRouter } from './routes/invitations'
 import { inviteRouter } from './routes/invite'
 import { keysRouter } from './routes/keys'
@@ -278,6 +279,9 @@ export function createApp(units: readonly AppUnit[]): Hono<AppEnv> {
     ['/api/ai/documents', aiDocumentsRouter],
     // Knowledge facts review (D43): dark unless the tenant has the flag — a 404 `feature_disabled`.
     ['/api/knowledge', knowledgeRouter, requireFeature('knowledge-facts')],
+    // Integrations: the overview, installations and connections. Dark unless the deployment ships
+    // `integrations`; each service asserts the flag and the ability itself.
+    ['/api/integrations', integrationsRouter, requireFeature('integrations')],
     // The MCP server's settings (admin+), dark unless the deployment ships `mcp`.
     ['/api/mcp', mcpSettingsRouter, requireFeature('mcp')],
     // A person's own AI-client connections across organisations — the deployment gate only.

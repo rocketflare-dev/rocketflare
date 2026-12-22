@@ -35,6 +35,7 @@
     "./conformance/routes/health": "./src/conformance/routes/health.ts",
     "./conformance/routes/home": "./src/conformance/routes/home.ts",
     "./conformance/routes/host": "./src/conformance/routes/host.ts",
+    "./conformance/routes/integrations": "./src/conformance/routes/integrations.ts",
     "./conformance/routes/invitations": "./src/conformance/routes/invitations.ts",
     "./conformance/routes/keys": "./src/conformance/routes/keys.ts",
     "./conformance/routes/knowledge": "./src/conformance/routes/knowledge.ts",

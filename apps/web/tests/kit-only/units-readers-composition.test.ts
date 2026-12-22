@@ -15,7 +15,7 @@
  * The example domains then left the kit's app for `packages/kit-examples`: their rows are dropped
  * from the record as it is read (`BEFORE`). The example agents left with them, as the
  * `example-agents` domain: their prompts, budget rows, chains and inventory entries are gone from
- * the record itself.
+ * the record itself. The integrations routes (`/api/integrations`) joined it with their mount.
  */
 
 import { readFileSync } from 'node:fs'

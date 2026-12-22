@@ -783,6 +783,8 @@ export const LAYOUT = Object.freeze({
       'registry.ts': 'new in 1.x: the units’ integrations, composed and validated',
       'installations.ts': 'new in 1.x: an organisation’s installations and the overview',
       'connections.ts': 'new in 1.x: connections, with their ability checks',
+      'management.ts':
+        'new in 1.x: starting an API-key connection and testing one, for the management routes',
       'credentials.ts': 'new in 1.x: the vault over the keyring, bound to the row',
       'claims.ts': 'new in 1.x: single-flight refresh claims',
       'rotation.ts': 'new in 1.x: re-sealing under the current key',
@@ -1538,6 +1540,8 @@ export const LAYOUT = Object.freeze({
         'the roles suite’s implementation over the app as composed, which the roles check hands it: private, where it was an app test helper',
       'conformance/routes/app-host.ts':
         'the route host the route conformance check hands every route suite (the app’s routes, seeds and fixtures): private, where it was the app’s test file',
+      'conformance/routes/integrations.ts':
+        'the integrations routes’ suite (`route:integrations`) and the one integration of its own the route host composes, public: an app runs it over its routes; new in 1.x, so no 0.x path places it',
       'conformance/routes/route-features.ts':
         'the flags the route suites ship (`mcp` and the app’s own `routeFeatures`) and the refusal of an entry that excuses nothing: private, read by the route host and the route check',
       'conformance/waivers.ts':

@@ -299,6 +299,16 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
       module: './routes/home',
       status: COVERED,
     }),
+    routes(
+      'route:integrations',
+      'integrations: the overview, installations and connections',
+      [],
+      [],
+      {
+        module: './routes/integrations',
+        status: COVERED,
+      }
+    ),
     routes('route:invitations', 'invitations, sent and accepted', [], ['kit-ui'], {
       module: ['./routes/invitations', './routes/pending-invitations'],
       status: COVERED,

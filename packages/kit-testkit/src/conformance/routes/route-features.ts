@@ -1,6 +1,6 @@
 /**
  * The deployment the route suites run as (`app-host.ts`): the flags its `FEATURES_ENABLED` ships.
- * The check ships the MCP server always, and with it the app's own `environmentGated` flags named
+ * The check ships the MCP server and integrations always, and with it the app's own `environmentGated` flags named
  * in `apps/web/src/kit-checks.ts` under `routeFeatures` (flag → why), so a kit route the app mounts
  * behind a gate of its own answers as it does deployed, not 404 `feature_disabled` (#453).
  *
@@ -10,7 +10,7 @@
  */
 
 /** The flags every run of the route suites ships, whatever the app says. */
-export const ROUTE_CHECK_FEATURES: readonly string[] = ['mcp']
+export const ROUTE_CHECK_FEATURES: readonly string[] = ['mcp', 'integrations']
 
 /** The problems with the app's `routeFeatures` entries, against its feature registry. */
 export function routeFeatureProblems(

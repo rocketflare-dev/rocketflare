@@ -290,5 +290,5 @@ type.
 What a request may be sent without (`RouteHost.send`).
 
 ```ts
-type Without = 'embeddings' | 'models' | 'runs' | 'mcp'
+type Without = 'embeddings' | 'models' | 'runs' | 'mcp' | 'integrations'
 ```

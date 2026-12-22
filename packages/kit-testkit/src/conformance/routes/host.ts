@@ -186,7 +186,7 @@ export interface RouteHost extends Waivable {
 }
 
 /** What a request may be sent without (`RouteHost.send`). */
-export type Without = 'embeddings' | 'models' | 'runs' | 'mcp'
+export type Without = 'embeddings' | 'models' | 'runs' | 'mcp' | 'integrations'
 
 /** A knowledge entity as a route names it. */
 export interface Entity {

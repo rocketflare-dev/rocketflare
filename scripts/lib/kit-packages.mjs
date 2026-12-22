@@ -1228,6 +1228,8 @@ const INTEGRATIONS_ENTRIES = Object.freeze([
   // The installation and connection services the app's routes call.
   'installations',
   'connections',
+  // Starting an API-key connection and testing one.
+  'management',
 ])
 
 /** kit-mcp's public modules. */
@@ -1413,6 +1415,7 @@ const TESTKIT_ENTRIES = Object.freeze([
   'conformance/routes/health',
   'conformance/routes/home',
   'conformance/routes/host',
+  'conformance/routes/integrations',
   'conformance/routes/invitations',
   'conformance/routes/keys',
   'conformance/routes/knowledge',

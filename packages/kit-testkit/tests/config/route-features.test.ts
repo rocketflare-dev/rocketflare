@@ -1,6 +1,6 @@
 /**
  * The deployment the route suites run as (`src/conformance/routes/route-features.ts`): the check
- * ships `mcp` and the app's own gated flags from `routeFeatures`, and refuses an entry that would
+ * ships `mcp`, `integrations` and the app's own gated flags from `routeFeatures`, and refuses an entry that would
  * excuse nothing (#453).
  */
 import { describe, expect, it } from 'vitest'
@@ -19,10 +19,10 @@ const WHY = 'this deployment mounts the AI routes behind it'
 
 describe('routeFeatures', () => {
   it("ships the app's gated flag beside mcp, once each", () => {
-    expect(ROUTE_CHECK_FEATURES).toEqual(['mcp'])
-    expect(routeFeaturesEnabled([])).toBe('mcp')
-    expect(routeFeaturesEnabled(['kit-ai'])).toBe('mcp,kit-ai')
-    expect(routeFeaturesEnabled(['kit-ai', 'mcp'])).toBe('mcp,kit-ai')
+    expect(ROUTE_CHECK_FEATURES).toEqual(['mcp', 'integrations'])
+    expect(routeFeaturesEnabled([])).toBe('mcp,integrations')
+    expect(routeFeaturesEnabled(['kit-ai'])).toBe('mcp,integrations,kit-ai')
+    expect(routeFeaturesEnabled(['kit-ai', 'mcp'])).toBe('mcp,integrations,kit-ai')
     expect(routeFeaturesEnabled(['kit-ai'], { withCheckFeatures: false })).toBe('kit-ai')
   })
 

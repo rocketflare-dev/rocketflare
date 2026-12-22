@@ -28,7 +28,7 @@ Imports: `@rocketflare/kit-contracts`, `@rocketflare/kit-core`, `@rocketflare/ki
 `registry.ts` composes every unit's declarations and refuses a duplicate id. An organisation's admin turns
 one on (`installations.ts`: policy, settings, an own app's client id and sealed secret); a person or an
 admin then makes a connection (`connections.ts`), whose credentials are stored by `credentials.ts`,
-sealed with the row's id as additional data, and re-sealed by a nightly job (`rotation.ts`) when
+sealed with the row's id as additional data (`management.ts` starts an API-key connection and runs a test), and re-sealed by a nightly job (`rotation.ts`) when
 the key changes. Everything answers 404 unless `FEATURES_ENABLED` names `integrations`.
 
 ## Where a new thing goes
