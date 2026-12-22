@@ -17,6 +17,10 @@ export type IntegrationErrorCode =
   | 'token_refused'
   | 'token_unavailable'
   | 'request_failed'
+  /** `ctx.integrations.mcp`: the organisation's MCP policy, or the server's switch, refuses it. */
+  | 'mcp_not_allowed'
+  /** `ctx.integrations.mcp`: the server does not list the tool named. */
+  | 'mcp_tool_not_found'
 
 export class IntegrationError extends Error {
   constructor(

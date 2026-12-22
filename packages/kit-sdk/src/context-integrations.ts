@@ -73,6 +73,16 @@ export function boundIntegrations(
       const { contextIntegrations, deps } = await ready()
       return contextIntegrations(deps, tenantId).resolveConnection(target)
     },
+    mcp: target => ({
+      listTools: async () => {
+        const { contextIntegrations, deps } = await ready()
+        return contextIntegrations(deps, tenantId).mcp(target).listTools()
+      },
+      callTool: async (name, args) => {
+        const { contextIntegrations, deps } = await ready()
+        return contextIntegrations(deps, tenantId).mcp(target).callTool(name, args)
+      },
+    }),
   }
 }
 
@@ -90,6 +100,16 @@ export function backgroundContextIntegrations(
       const { backgroundIntegrations, deps } = await ready()
       return backgroundIntegrations(deps).resolveConnection(target)
     },
+    mcp: (target, options) => ({
+      listTools: async () => {
+        const { backgroundIntegrations, deps } = await ready()
+        return backgroundIntegrations(deps).mcp(target, options).listTools()
+      },
+      callTool: async (name, args) => {
+        const { backgroundIntegrations, deps } = await ready()
+        return backgroundIntegrations(deps).mcp(target, options).callTool(name, args)
+      },
+    }),
   }
 }
 

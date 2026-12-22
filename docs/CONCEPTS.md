@@ -401,6 +401,12 @@ for chat, runs and MCP, health notices and the audit record, and shows them in S
 connections and Admin. Access is the `Integration` and `IntegrationConnection` cells of the role matrix. It is not
 login (§2). The `connectors` and `m365` plugins (5.0.0) run on it; `freeagent` still runs its own stack.
 
+An MCP server is used three ways, all under the organisation's MCP policy (`off` until an admin sets it) and an
+on/off switch, each call on one `tool.called` row saying whom it ran as: **code** calls a tool itself with
+`ctx.integrations.mcp(idOrSlug)`, no approval; a **declared MCP integration** (`defineIntegration({ kind: 'mcp' })`)
+offers the model the tools the code names, with the approval each sets; an **AI tool connection** an admin adds at
+run time offers the tools the admin picks, under the admin's trust.
+
 **Read:** `.claude/rules/kit/integrations.md`, `pnpm integration new`, `packages/kit-integrations/README.md`;
 operating it, `SETUP.md` and `docs/DEPLOY.md`.
 
@@ -412,6 +418,9 @@ operating it, `SETUP.md` and `docs/DEPLOY.md`.
   registration), and a client secret goes in the token request's body, never HTTP Basic
 - A remote MCP server is an "AI tool connection" in Settings (the organisation's setting and Add, then one item each with the card, trust and the tool picker) and, where it takes a personal account, in My connections; the CLI has no command to add one. Its exposed tools reach agent runs and chat (a write, or any tool of a server not allowed to run without asking, asks the person first), never the app's own `/mcp`. A run that acts as a person (`actAs`) uses the organisation's connection to a server, never the person's
 - Revocation at the vendor is best effort and not retried. A member whose membership ends by removal, leaving, an identity provider's sync or event, or a `support` row ending has their own connections revoked first, before the operation's transaction; a block deletes them without a call, and deleting an organisation (a cascade over every member) revokes none. The kit has no account deletion
+- A declared MCP integration signs in with an API key, none, or `oauth2Auth` with its endpoints: OAuth discovery
+  and the app's client metadata document are only for AI tool connections. `ctx.integrations.mcp` with `actAs` works
+  only for a declared integration
 - The vendor's redirect must return in the browser that started it (the session and the signed state name one person)
 - Switching an installation back to the operator's app is tested at the service level, not in a browser
 - No Google Workspace provider is published

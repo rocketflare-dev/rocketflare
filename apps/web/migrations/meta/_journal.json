@@ -449,6 +449,13 @@
       "when": 1797964665454,
       "tag": "0063_kit-chat-approval-continuation",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1797966694382,
+      "tag": "0064_kit-integrations-mcp-declared",
+      "breakpoints": true
     }
   ]
 }

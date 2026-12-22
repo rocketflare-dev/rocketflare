@@ -246,8 +246,9 @@ async function settleToolCall(deps: ToolAuditDeps, id: string, outcome: AuditEve
 }
 
 /**
- * A tool call made where no run records it (chat, the MCP server, a job): the same `tool.called`
- * row, `runId` null, written BEFORE the call so one whose record cannot be written does not run.
+ * A tool call made where no run records it (chat, the MCP server, a job, or code that calls a tool
+ * itself, which names its run in `runId`): the same `tool.called` row, `runId` null unless named,
+ * written BEFORE the call so one whose record cannot be written does not run.
  * Returns what settles it. `data` is the tool's own (`integration`, `connectionId`…).
  */
 export async function recordToolCall(
@@ -262,6 +263,8 @@ export async function recordToolCall(
     domain: string | null
     fullArgs: boolean
     data: AuditEventData
+    /** The run the call belongs to, when code in a run makes it itself (`ctx.integrations.mcp`). */
+    runId?: string | null
   }
 ): Promise<{
   settle(outcome: 'ok' | 'error', result?: unknown, durationMs?: number): Promise<void>
@@ -274,7 +277,7 @@ export async function recordToolCall(
         type: 'tool.called',
         actorUserId: input.actorUserId,
         actor: input.actor,
-        runId: null,
+        runId: input.runId ?? null,
         domain: input.domain,
         data: {
           tool: input.tool.name,

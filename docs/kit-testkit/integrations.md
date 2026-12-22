@@ -97,6 +97,8 @@ interface IsolationSetup
   - `readonly health?: (client: IntegrationClient) => Promise<IntegrationHealth>` — Runs when a connection is made, from Test, and at most hourly.
   - `readonly events?: Readonly<Record<string, z.ZodType>>` — Zod contracts of the events the integration emits (`<id>.<name>`).
   - `readonly tools?: ( ctx: AgentToolContext, client: IntegrationClient ) => readonly Tool[] | Promise<readonly Tool[]>` — Ordinary tools, built per request; their names get the integration id as a namespace.
+  - `readonly kind?: 'mcp'` — Set by `defineIntegration({ kind: 'mcp', ... })`, never by hand.
+  - `readonly mcp?: McpIntegrationSpec`
 - `readonly a: { tenant: Tenant; user: Person }` — Two organisations, each with a person.
 - `readonly b: { tenant: Tenant; user: Person }`
 - `readonly creds: Credentials` — Credentials to connect with, e.g. `{ access: 'token-a' }`.
@@ -129,6 +131,8 @@ interface McpCasesSetup
   - `readonly health?: (client: IntegrationClient) => Promise<IntegrationHealth>` — Runs when a connection is made, from Test, and at most hourly.
   - `readonly events?: Readonly<Record<string, z.ZodType>>` — Zod contracts of the events the integration emits (`<id>.<name>`).
   - `readonly tools?: ( ctx: AgentToolContext, client: IntegrationClient ) => readonly Tool[] | Promise<readonly Tool[]>` — Ordinary tools, built per request; their names get the integration id as a namespace.
+  - `readonly kind?: 'mcp'` — Set by `defineIntegration({ kind: 'mcp', ... })`, never by hand.
+  - `readonly mcp?: McpIntegrationSpec`
 - `readonly tenant: Tenant`
 - `readonly user: Person`
 - `readonly other: Person` — A person of the same organisation who has NOT connected.
