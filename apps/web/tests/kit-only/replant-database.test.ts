@@ -83,15 +83,15 @@ const TABLES_SINCE_0X = KIT_MIGRATION_FILES.flatMap(f =>
 /** A statement about one of {@link TABLES_SINCE_0X}. */
 const onNewTable = (text: string) =>
   TABLES_SINCE_0X.some(t => text.includes(`"${t}"`) || new RegExp(`\\b${t}\\b`).test(text))
-/** A later 1.x migration widening a table 1.x created: a column, or a CHECK on it. */
-const widensNewTable = (text: string) => {
+/** The table a later 1.x migration widens (a column, or a CHECK on it), when 1.x created it. */
+const widenedTable = (text: string) => {
   const table = /^ALTER TABLE "(\w+)" ADD (COLUMN|CONSTRAINT "\w+" CHECK)\b/.exec(text)?.[1]
-  return table !== undefined && TABLES_SINCE_0X.includes(table)
+  return table !== undefined && TABLES_SINCE_0X.includes(table) ? table : undefined
 }
-/** A `CREATE TABLE` of a table 1.x created, as its name alone: a later migration may have widened it. */
-const tableByName = (text: string) => {
+/** A `CREATE TABLE` of one of `widened` as its name alone: the replant creates it whole. */
+const tableByName = (widened: ReadonlySet<string>) => (text: string) => {
   const table = /^CREATE TABLE "(\w+)"/.exec(text)?.[1]
-  return table !== undefined && TABLES_SINCE_0X.includes(table) ? `CREATE TABLE "${table}"` : text
+  return table !== undefined && widened.has(table) ? `CREATE TABLE "${table}"` : text
 }
 const SCHEMA = path.join(WEB, 'src/db/schema/index.ts')
 /** The last migration every 0.51.x copy has; 0.51.0's folder is this one's up to it. */
@@ -575,16 +575,17 @@ describe.skipIf(OTHER_PLUGINS)("drizzle-kit over a replanted app's migrations", 
     // their schema statements, since drizzle-kit writes no data change (an `UPDATE` backfill).
     // A table 1.x creates and a later 1.x migration widens (a column, a CHECK) is created whole
     // here, so such a table is compared by its name and the widening statements drop out.
-    const kit = KIT_MIGRATION_FILES.flatMap(f =>
+    const statements = KIT_MIGRATION_FILES.flatMap(f =>
       splitStatements(fs.readFileSync(path.join(MIGRATIONS, f), 'utf8')).map(s => s.text)
-    )
-      .filter(s => !/^(UPDATE|INSERT|DELETE)\b/i.test(s))
-      .filter(s => !widensNewTable(s))
-      .map(tableByName)
+    ).filter(s => !/^(UPDATE|INSERT|DELETE)\b/i.test(s))
+    // Only the tables a later migration widens are compared by name; every other table whole.
+    const widened = new Set(statements.flatMap(s => widenedTable(s) ?? []))
+    const byName = tableByName(widened)
+    const kit = statements.filter(s => widenedTable(s) === undefined).map(byName)
     expect(kit.length).toBeGreaterThan(0)
     expect(
       splitStatements(text)
-        .map(s => tableByName(s.text))
+        .map(s => byName(s.text))
         .sort()
     ).toEqual(kit.sort())
   })
