@@ -18,6 +18,9 @@
  * - `PUT /mcp/servers/:id/trust`, `DELETE /mcp/servers/:id` — trust it, remove it.
  * - `GET /webhooks/deliveries`, `GET …/:id`, `POST …/:id/replay` — what webhooks delivered (never the
  *   payload), a delivery's events and runs, and run one again (admin).
+ * - `GET /outbound`, `PUT /outbound/:integrationId/:key`, `GET /outbound/deliveries`,
+ *   `POST /outbound/deliveries/:id/replay` — the outbound webhooks the integrations declare: which are on
+ *   (an admin's switch, nothing more), what was sent (never the body) and send one again (admin).
  * - `GET /webhooks/endpoints`, `POST …/:id/rotate` — the endpoints' URLs and subscriptions (never a
  *   secret), and rotate one's secret (admin; shown once, and only when a person must paste it).
  *
@@ -30,6 +33,8 @@ import {
   addIntegrationMcpServerRequestSchema,
   integrationConnectionListQuerySchema,
   integrationInboxListQuerySchema,
+  integrationOutboundDeliveryListQuerySchema,
+  integrationOutboundListQuerySchema,
   integrationWebhookEndpointListQuerySchema,
   rotateIntegrationWebhookSecretRequestSchema,
   startIntegrationConnectionRequestSchema,
@@ -38,6 +43,7 @@ import {
   updateIntegrationMcpPolicyRequestSchema,
   updateIntegrationMcpToolsRequestSchema,
   updateIntegrationMcpTrustRequestSchema,
+  updateIntegrationOutboundRequestSchema,
 } from '@rocketflare/kit-contracts/integrations'
 import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
 import { unitsOf } from '@rocketflare/kit-core/http/middleware/units'
@@ -67,6 +73,12 @@ import {
   updateMcpTrustAs,
 } from '@rocketflare/kit-integrations/mcp'
 import { startMcpConnectionAs } from '@rocketflare/kit-integrations/mcp-connect'
+import {
+  listOutboundAs,
+  listOutboundDeliveriesAs,
+  replayOutboundDeliveryAs,
+  updateOutboundAs,
+} from '@rocketflare/kit-integrations/outbound'
 import type { IntegrationUnit } from '@rocketflare/kit-integrations/registry'
 import {
   getDeliveryAs,
@@ -175,6 +187,36 @@ integrationsRouter.get('/webhooks/deliveries/:id', async c =>
 
 integrationsRouter.post('/webhooks/deliveries/:id/replay', async c =>
   c.json(await replayDeliveryAs(scopeOf(c), c.req.param('id')), 202)
+)
+
+integrationsRouter.get(
+  '/outbound',
+  validate('query', integrationOutboundListQuerySchema),
+  async c => c.json(await listOutboundAs(scopeOf(c), c.req.valid('query')))
+)
+
+integrationsRouter.get(
+  '/outbound/deliveries',
+  validate('query', integrationOutboundDeliveryListQuerySchema),
+  async c => c.json(await listOutboundDeliveriesAs(scopeOf(c), c.req.valid('query')))
+)
+
+integrationsRouter.post('/outbound/deliveries/:id/replay', async c =>
+  c.json(await replayOutboundDeliveryAs(scopeOf(c), c.req.param('id')), 202)
+)
+
+integrationsRouter.put(
+  '/outbound/:integrationId/:key',
+  validate('json', updateIntegrationOutboundRequestSchema),
+  async c =>
+    c.json(
+      await updateOutboundAs(
+        scopeOf(c),
+        c.req.param('integrationId'),
+        c.req.param('key'),
+        c.req.valid('json')
+      )
+    )
 )
 
 integrationsRouter.get(

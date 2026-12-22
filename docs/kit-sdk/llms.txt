@@ -275,9 +275,10 @@ NoAuth integrations:500-509 interface
 NotConnectedError integrations:510-521 class — No connection may act for this call (see `acting.ts`).
 oauth2Auth integrations:522-531 function — `oauth2Auth({ authorizeUrl, tokenUrl, scopes, pkce: true, flows })`.
 OAuth2Auth integrations:532-552 interface — An OAuth 2 credential.
-on integrations:553-562 function — `outbound: { order_placed: on('shop.order_placed', 'When an order is placed', handler) }`.
-signStandardWebhook integrations:563-571 function — The `webhook-*` headers that sign `body` with `secret` (`whsec_` and the base64 of the key), as a sender writes them.
-WebhookTarget integrations-2:9-20 interface — Which route a delivery came to, and the id in its path.
+on integrations:553-561 function — `outbound: { order_placed: on('shop.order_placed', 'When an order is placed', handler) }`.
+signStandardWebhook integrations-2:9-18 function — The `webhook-*` headers that sign `body` with `secret` (`whsec_` and the base64 of the key), as a sender writes them.
+standardWebhooks integrations-2:19-28 const — For an outbound handler whose target expects Standard Webhooks.
+WebhookTarget integrations-2:29-40 interface — Which route a delivery came to, and the id in its path.
 backgroundMethods jobs:13-22 function — Shared by `JobCtx`, `CronCtx`, `EmailCtx` and the public-mount context (`./public`).
 BackgroundMethods jobs:23-42 interface — What every background context can do, tenant supplied per call.
 cronCtx jobs:43-52 function — Adapt the core `TaskContext`.

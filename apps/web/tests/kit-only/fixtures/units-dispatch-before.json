@@ -10,6 +10,7 @@
     "event.deliver": "handleEventDeliver",
     "example-feature.ping": "handleExamplePing",
     "integrations.inbox": "handleIntegrationsInbox",
+    "integrations.outbound": "handleIntegrationsOutbound",
     "knowledge.extract": "handleKnowledgeExtract",
     "tenant.purge": "handleTenantPurge"
   },

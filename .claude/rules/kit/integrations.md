@@ -87,6 +87,25 @@ its config into the unit's shared `config`. `pnpm cli integrations connect <id>`
   webhook, endpoint, payload, HMAC or subscription
 - Test with `deliverWebhook` (`@testkit/integrations`): a bad signature and a stale timestamp are the same 404
 
+## Sending webhooks
+
+- **Declare `outbound: { key: on(event, title, handler, { target }) }`; never a route, a subscriber or a job of
+  your own.** The developer declares each webhook and an admin only turns it on or off, reads the log and Replays
+  one; there is no way for an admin to add one or name an address. It is off until an admin turns it on
+- **Send only through `ctx.client.fetch`.** It is pinned to `hosts` (the default) or, for `target: 'admin'`, to the
+  address an admin entered and nothing else; a handler never builds a URL from the event. Throw, or let a refusal
+  stand, to fail a try: a 5xx, a 429 and a timeout are retried by the queue, a 4xx fails the delivery at once
+- **A handler for an event about a restrictable row runs as the system actor and must send no more than the
+  connected party may see.** It acts as `system:<unit>`, never a person, so the row's own access checks do not
+  narrow it: choose the fields in the handler. Review it like a tool that reads the row for a stranger
+- **The handler is idempotent on `ctx.deliveryId`**, the same on every retry and every Replay: send it as the
+  message id (`standardWebhooks.sign(secret, ctx.deliveryId, new Date(), body)` for a target that expects
+  Standard Webhooks) so the target can drop a repeat. An integration of people's own accounts (`ownership: 'user'`)
+  sends nothing: an outbound send is the organisation's
+- The log keeps a digest of what went out, never the body, and a reason in fixed words: never put a body, a URL
+  with a secret or the vendor's message in an error you throw. `INTEGRATIONS_OUTBOUND_MAX_FAILURES` deliveries
+  failing in a row turn the key off and tell the admins once
+
 ## Who acts
 
 The context decides, never an argument. Never pass a user id to pick a credential.

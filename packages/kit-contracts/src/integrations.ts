@@ -1080,6 +1080,10 @@ export const integrationOutboundSchema = z.object({
   /** Why it was turned off by the kit, in plain words; null when it never was or was turned on since. */
   disabledReason: z.string().nullable(),
   disabledAt: z.coerce.date().nullable(),
+  /** When the target last accepted a delivery; null when none has. */
+  lastSentAt: z.coerce.date().nullable(),
+  /** What went wrong with the latest failed delivery, in plain words; null when the last one went through. */
+  lastError: z.string().nullable(),
 })
 export type IntegrationOutbound = z.infer<typeof integrationOutboundSchema>
 

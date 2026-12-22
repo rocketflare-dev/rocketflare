@@ -7,6 +7,19 @@
  * there, and kit-core comes before this package, so it cannot import from here. This module is the
  * name integrations reach it by.
  */
+import { signStandardWebhook } from '@rocketflare/kit-core/identity/idp/internal/standard-webhooks'
+
+/**
+ * For an outbound handler whose target expects Standard Webhooks: `standardWebhooks.sign(secret, id,
+ * timestamp, body)` answers the `webhook-id`, `webhook-timestamp` and `webhook-signature` headers to
+ * send with `body` (the exact string sent). Use `ctx.deliveryId` as the id: it is the same on every
+ * retry, so the target can deduplicate.
+ */
+export const standardWebhooks = {
+  sign: (secret: string, id: string, timestamp: Date, body: string) =>
+    signStandardWebhook(secret, { id, body, timestamp }),
+}
+
 export {
   newStandardWebhookSecret,
   signStandardWebhook,

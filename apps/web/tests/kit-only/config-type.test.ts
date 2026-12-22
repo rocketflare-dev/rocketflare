@@ -94,6 +94,7 @@ interface AppConfigBefore {
   OAUTH_ENCRYPTION_KEY_PREVIOUS?: string | undefined
   INTEGRATIONS_REFRESH_CLAIM_SECONDS: number
   INTEGRATIONS_RETENTION_DAYS: number
+  INTEGRATIONS_OUTBOUND_MAX_FAILURES: number
   INTERNAL_DISPATCH_SECRET?: string | undefined
   OBSERVABILITY_CAPTURE_CONTENT: boolean
   OBSERVABILITY_PRESET?: 'langfuse' | 'phoenix' | 'generic' | undefined

@@ -278,6 +278,7 @@
     "kit-sdk/./integrations#oauth2Auth": { "kind": "function", "tier": "public", "hash": "41bee1726460", "refs": ["OAuth2Auth"] },
     "kit-sdk/./integrations#on": { "kind": "function", "tier": "public", "hash": "cd9950d0767b", "refs": ["IntegrationOutboundTarget","IntegrationOutboundWebhook"] },
     "kit-sdk/./integrations#signStandardWebhook": { "kind": "function", "tier": "public", "hash": "0368d8b524df", "refs": [] },
+    "kit-sdk/./integrations#standardWebhooks": { "kind": "const", "tier": "public", "hash": "258d352be57a", "refs": [] },
     "kit-sdk/./jobs#BackgroundMethods": { "kind": "interface", "tier": "public", "hash": "ea6a56e1d5b8", "refs": ["BackgroundIntegrations","DurableObjectNamespaceLike","Emit","JobEnvelope","JobInput","StartAgentRunInput","StartedAgentRun","StorageService"] },
     "kit-sdk/./jobs#CronCtx": { "kind": "interface", "tier": "public", "hash": "f161d092dea7", "refs": ["BackgroundMethods","PluginContext"] },
     "kit-sdk/./jobs#JobCtx": { "kind": "interface", "tier": "public", "hash": "818045b9d24b", "refs": ["BackgroundMethods","JobAi","PluginContext"] },

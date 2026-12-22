@@ -191,6 +191,20 @@ export const integrationsInboxPayloadSchema = z.object({
 })
 export type IntegrationsInboxPayload = z.infer<typeof integrationsInboxPayloadSchema>
 
+/**
+ * `integrations.outbound`: one send of one declared outbound webhook, to one connection, for one
+ * event. Ids only: the event is re-read from `plugin_events`, and the handler makes the body. Enqueued
+ * by the event's delivery to the integrations unit (`./outbound-job.ts`) or by an admin's Replay.
+ */
+export const integrationsOutboundPayloadSchema = z.object({
+  tenantId: z.string().uuid(),
+  integrationId: z.string().min(1).max(64),
+  key: z.string().min(1).max(64),
+  eventId: z.string().uuid(),
+  connectionId: z.string().uuid(),
+})
+export type IntegrationsOutboundPayload = z.infer<typeof integrationsOutboundPayloadSchema>
+
 // ---- Envelope ------------------------------------------------------------------------------
 
 /**
@@ -211,6 +225,10 @@ export const CORE_JOB_VARIANTS = [
     payload: documentContextualizePayloadSchema,
   }),
   z.object({ type: z.literal('integrations.inbox'), payload: integrationsInboxPayloadSchema }),
+  z.object({
+    type: z.literal('integrations.outbound'),
+    payload: integrationsOutboundPayloadSchema,
+  }),
 ] as const
 
 export type CoreJobType = z.infer<(typeof CORE_JOB_VARIANTS)[number]>['type']

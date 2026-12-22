@@ -27,6 +27,7 @@ import { homeIntegrations } from './home'
 import { handleIntegrationsInbox } from './inbox-job'
 import { endConnectionsOf, revokeConnectionsOf } from './lifecycle'
 import { sendExpiryNotices, stateChangeNotifier } from './notices'
+import { handleIntegrationsOutbound, outboundSubscribers } from './outbound-job'
 import { probeConnection } from './probe'
 import type { IntegrationUnit } from './registry'
 import { pruneOperational } from './retention'
@@ -127,17 +128,20 @@ const pruneIntegrationData = iterateTenants(
   { feature: 'integrations' }
 )
 
-/** The core job types this unit handles: a received webhook delivery. */
-type KitIntegrationsJobType = Extract<CoreJobType, 'integrations.inbox'>
+/** The core job types this unit handles: a received webhook delivery, and one send of an outbound webhook. */
+type KitIntegrationsJobType = Extract<CoreJobType, 'integrations.inbox' | 'integrations.outbound'>
 
 const jobHandlers: { [T in KitIntegrationsJobType]: JobHandler<T> } = {
   'integrations.inbox': handleIntegrationsInbox,
+  'integrations.outbound': handleIntegrationsOutbound,
 }
 
 export const kitIntegrationsUnit = {
   id: KIT_UNIT_IDS.integrations,
   kind: 'kit',
   jobHandlers,
+  /** One subscriber per outbound webhook the other units' integrations declare (`./outbound-job.ts`). */
+  eventSubscribers: (units: readonly CoreUnit[]) => outboundSubscribers(units),
   scheduledTasks: {
     '0 4 * * *': [rotateIntegrationSecrets, pruneIntegrationData],
     // Shares the hourly tick the agent sweep already has (both tomls): one wake, not two.
