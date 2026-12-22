@@ -928,3 +928,50 @@ export const integrationWebhookSecretRotatedSchema = z.object({
   previousSecretValidUntil: z.coerce.date().nullable(),
 })
 export type IntegrationWebhookSecretRotated = z.infer<typeof integrationWebhookSecretRotatedSchema>
+
+/*
+ * ── The thread from a delivery to a run ─────────────────────────────────────────────────────────
+ *
+ * An event a delivery becomes is `<integration id>.<name>`, declared by the integration's `events`.
+ * Every one carries where it came from, beside the fields its own contract declares, so a run
+ * started by it leads back to the delivery (`agent_runs.trigger_event_id` → the event → `inboxId`).
+ */
+
+/** What every event an integration's delivery becomes carries, added by the kit. */
+export const integrationEventOriginSchema = z.object({
+  inboxId: z.string().uuid(),
+  /** The connection the delivery is for; null when an app-mode delivery has none to name. */
+  connectionId: z.string().uuid().nullable(),
+  integrationId: integrationIdSchema,
+})
+export type IntegrationEventOrigin = z.infer<typeof integrationEventOriginSchema>
+
+/** The name an integration's declared event is emitted and subscribed to under. */
+export const integrationEventName = (integrationId: string, name: string) =>
+  `${integrationId}.${name}`
+
+/**
+ * The contract the event registry holds for an integration's declared event: the integration's own
+ * `declared` contract over everything but the origin keys, which the kit adds and `declared` need
+ * not (and a `.strict()` one must not) name. Its issues carry paths and messages, never values.
+ */
+export function integrationEventSchema(declared: z.ZodType): z.ZodType {
+  return z.unknown().transform((value, ctx) => {
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+      ctx.addIssue({ code: 'custom', message: 'An event payload is an object' })
+      return z.NEVER
+    }
+    const { inboxId, connectionId, integrationId, ...own } = value as Record<string, unknown>
+    const origin = integrationEventOriginSchema.safeParse({ inboxId, connectionId, integrationId })
+    const parsed = declared.safeParse(own)
+    for (const issue of [
+      ...(origin.success ? [] : origin.error.issues),
+      ...(parsed.success ? [] : parsed.error.issues),
+    ]) {
+      ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path })
+    }
+    if (!origin.success || !parsed.success) return z.NEVER
+    const fields = parsed.data && typeof parsed.data === 'object' ? parsed.data : {}
+    return { ...fields, ...origin.data }
+  })
+}

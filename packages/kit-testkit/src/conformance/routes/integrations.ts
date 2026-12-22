@@ -18,13 +18,19 @@
  * - N5 PROMISED: another organisation's owner cannot see, test, disconnect or remove it: 404.
  * - N6 PROMISED: dark, the overview and the list are 404 `feature_disabled`.
  * - N7 PROMISED: each refuses a request with no credentials.
+ * - N8 PROMISED: the deliveries' list answers the owner what parses (an empty page for an
+ *   integration that received none) and a member the same empty page; one delivery and its Replay
+ *   are the declared 404 for an unknown id; dark, 404 `feature_disabled`.
  */
 
 import {
   disconnectIntegrationConnectionRoute,
+  getIntegrationDeliveryRoute,
   getIntegrationOverviewRoute,
   listIntegrationConnectionsRoute,
+  listIntegrationDeliveriesRoute,
   removeIntegrationConnectionRoute,
+  replayIntegrationDeliveryRoute,
   startIntegrationConnectionRoute,
   testIntegrationConnectionRoute,
   updateIntegrationInstallationRoute,
@@ -266,6 +272,35 @@ export const describeIntegrationsRoutes = conformance(
       }
     })
 
+    it('N8 integrations.webhooks: the list parses (empty for a member too); an unknown delivery is 404; dark is 404', async () => {
+      const { owner, member } = await org()
+      const query = { query: { integrationId: CONFORMANCE_INTEGRATION } }
+      for (const who of [owner, member]) {
+        const page = (await expectAnswer(
+          host,
+          listIntegrationDeliveriesRoute,
+          await callAs(host, listIntegrationDeliveriesRoute, who, query)
+        )) as { items: unknown[] }
+        expect(page.items).toEqual([])
+      }
+      for (const route of [getIntegrationDeliveryRoute, replayIntegrationDeliveryRoute]) {
+        await expectRefusal(
+          await callAs(host, route, owner, params(NO_SUCH_ID)),
+          declared(route, 404, 'not_found')
+        )
+        await expectRefusal(
+          await callAs(host, route, owner, params(NO_SUCH_ID), { without: 'integrations' }),
+          declared(route, 404, 'feature_disabled')
+        )
+      }
+      await expectRefusal(
+        await callAs(host, listIntegrationDeliveriesRoute, owner, query, {
+          without: 'integrations',
+        }),
+        declared(listIntegrationDeliveriesRoute, 404, 'feature_disabled')
+      )
+    })
+
     const one = () => ({ params: { id: NO_SUCH_ID } })
     const integration = () => withIntegration
     itRequiresSignIn(host, getIntegrationOverviewRoute)
@@ -281,6 +316,11 @@ export const describeIntegrationsRoutes = conformance(
     itRequiresSignIn(host, disconnectIntegrationConnectionRoute, one)
     itRequiresSignIn(host, removeIntegrationConnectionRoute, one)
     itRequiresSignIn(host, testIntegrationConnectionRoute, one)
+    itRequiresSignIn(host, listIntegrationDeliveriesRoute, () => ({
+      query: { integrationId: CONFORMANCE_INTEGRATION },
+    }))
+    itRequiresSignIn(host, getIntegrationDeliveryRoute, one)
+    itRequiresSignIn(host, replayIntegrationDeliveryRoute, one)
   },
   { unit: KIT_UNIT_IDS.integrations }
 )

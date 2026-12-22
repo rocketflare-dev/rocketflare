@@ -73,7 +73,7 @@ Declaration additions (the `defineIntegration` fields of phase 3 and 4):
   3. Verify, against a cap on body size and a timestamp tolerance
   4. Insert into the inbox, deduplicating on the delivery id
   5. Answer `202` and enqueue `integrations.inbox`
-- **The job** runs `toEvents`, then `emitEvent` with `idempotencyKey = delivery id`.
+- **The job** runs `toEvents`, validates each event against its declared contract, then `emitEvent` with `idempotencyKey = <inbox id>:<index>`. Replay emits new events under `<inbox id>:<replay id>:<index>`, so the agents run again.
 - **Pattern to follow:** `apps/web/src/plugins/example-feature/api/public.ts`.
 - **Vendor-fixed paths:** use `outsideMounts`.
 

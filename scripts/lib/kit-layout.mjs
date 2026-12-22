@@ -798,6 +798,7 @@ export const LAYOUT = Object.freeze({
         'new in 1.x: the two cross-tenant reads that find a delivery’s organisation',
       'standard-webhooks.ts': 'new in 1.x: Standard Webhooks for integrations, kit-core’s code',
       'inbox-job.ts': 'new in 1.x: the `integrations.inbox` job',
+      'webhook-deliveries.ts': 'new in 1.x: the admin’s deliveries, a delivery’s thread and Replay',
       'define.ts': 'new in 1.x: `defineIntegration`, what a provider declares',
       'registry.ts': 'new in 1.x: the units’ integrations, composed and validated',
       'installations.ts': 'new in 1.x: an organisation’s installations and the overview',

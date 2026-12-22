@@ -17,6 +17,8 @@
  * - `POST /mcp/servers/:id/connections` — connect to one (a key or none at once; OAuth answers its URL).
  * - `GET|PUT /mcp/servers/:id/tools`, `POST …/tools/refresh` — its tools and the admin's decisions.
  * - `PUT /mcp/servers/:id/trust`, `DELETE /mcp/servers/:id` — trust it, remove it.
+ * - `GET /webhooks/deliveries`, `GET …/:id`, `POST …/:id/replay` — what webhooks delivered (never the
+ *   payload), a delivery's events and runs, and run one again (admin).
  *
  * Thin: each handler validates, calls ONE service of `@rocketflare/kit-integrations` with the
  * caller's `auth`, and answers. The flag (again), the ability on the row, the tenant and every
@@ -26,6 +28,7 @@
 import {
   addIntegrationMcpServerRequestSchema,
   integrationConnectionListQuerySchema,
+  integrationInboxListQuerySchema,
   startIntegrationConnectionRequestSchema,
   startIntegrationMcpConnectionRequestSchema,
   updateIntegrationInstallationRequestSchema,
@@ -62,6 +65,11 @@ import {
 } from '@rocketflare/kit-integrations/mcp'
 import { startMcpConnectionAs } from '@rocketflare/kit-integrations/mcp-connect'
 import type { IntegrationUnit } from '@rocketflare/kit-integrations/registry'
+import {
+  getDeliveryAs,
+  listDeliveriesAs,
+  replayDeliveryAs,
+} from '@rocketflare/kit-integrations/webhook-deliveries'
 
 export const integrationsRouter = createRouter()
 
@@ -147,6 +155,20 @@ integrationsRouter.delete('/mcp/servers/:id', async c => {
   await removeMcpServerAs(scopeOf(c), c.req.param('id'))
   return c.body(null, 204)
 })
+
+integrationsRouter.get(
+  '/webhooks/deliveries',
+  validate('query', integrationInboxListQuerySchema),
+  async c => c.json(await listDeliveriesAs(scopeOf(c), c.req.valid('query')))
+)
+
+integrationsRouter.get('/webhooks/deliveries/:id', async c =>
+  c.json(await getDeliveryAs(scopeOf(c), c.req.param('id')))
+)
+
+integrationsRouter.post('/webhooks/deliveries/:id/replay', async c =>
+  c.json(await replayDeliveryAs(scopeOf(c), c.req.param('id')), 202)
+)
 
 integrationsRouter.put(
   '/:integrationId/installation',

@@ -1257,6 +1257,7 @@ const INTEGRATIONS_ENTRIES = Object.freeze([
   // path's router), and Standard Webhooks for the SDK and the test kit.
   'webhooks-receive',
   'webhooks-router',
+  'webhook-deliveries',
   'standard-webhooks',
 ])
 

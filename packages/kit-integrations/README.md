@@ -56,6 +56,16 @@ two reads before an organisation is known, each returning only a tenant id, are 
 Webhooks is kit-core's code, re-exported as `standard-webhooks.ts`. `integrationWebhookRouter` mounts the same at a
 vendor-fixed path (a public `outsideMounts` entry).
 
+**The inbox job** (`inbox-job.ts`, `integrations.inbox`) turns a stored delivery into events: the declaration's
+`toEvents(payload, ctx)` (the connection, and a client acting as the integration's unit for any follow-up fetch),
+each event validated against its declared contract before any is emitted, then `emitEvent` as
+`<integration id>.<name>` carrying `inboxId`, `connectionId` and `integrationId`, keyed `<inbox id>:<index>` so a
+retried job or a resend never emits twice. The row ends `processed` with the event ids, or `failed` with a fixed
+sentence (never the payload or what `toEvents` said). Its span is `integrations.inbox <id>` with the
+`rocketflare.integration.*` keys, the inbox id and the delivery id. `webhook-deliveries.ts` is what an admin reads
+and does: the list, a delivery's thread (event ids from the row, run ids from `agent_runs.trigger_event_id`) and
+Replay, which claims the row once and emits new events under a key carrying its own `replayId`.
+
 **Remote MCP servers** (`mcp.ts`, `mcp-connect.ts`) are integrations an admin adds at run time under the reserved
 id `mcp`: a row in `integration_mcp_servers`, its connections ordinary connections (slot = the server's id), so the
 vault, refresh, counters, health and notices above are theirs too. `mcpRegistered` turns a row into the registration

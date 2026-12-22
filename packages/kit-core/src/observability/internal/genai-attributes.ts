@@ -79,6 +79,11 @@ export const ATTR = {
   integrationConnectionId: 'rocketflare.integration.connection_id',
   integrationConnectionOwner: 'rocketflare.integration.connection_owner',
   integrationActingAs: 'rocketflare.integration.acting_as',
+  /** The received webhook delivery (`integration_inbox` row) a span worked on. */
+  integrationInboxId: 'rocketflare.integration.inbox_id',
+  integrationDeliveryId: 'rocketflare.integration.delivery_id',
+  /** The `plugin_events` ids the delivery became, comma separated. */
+  integrationEventIds: 'rocketflare.integration.event_ids',
 
   oiSpanKind: 'openinference.span.kind',
   oiInputValue: 'input.value',

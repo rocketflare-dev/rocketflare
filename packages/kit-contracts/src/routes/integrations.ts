@@ -347,8 +347,9 @@ export const getIntegrationDeliveryRoute = defineRoute({
 
 /**
  * `POST /api/integrations/webhooks/deliveries/:id/replay` → 202: run a processed or failed delivery
- * again from what was stored. Its events carry the delivery id as their idempotency key, so an
- * event already emitted is not emitted twice. Audited as `integration.webhook_replayed`.
+ * again from what was stored. Admin only. Replay emits afresh: its events are new (the key carries
+ * the replay's own id), so the agents they trigger run again; a queue retry of one Replay emits
+ * nothing twice. 409 `delivery_in_flight` while it runs. Audited as `integration.webhook_replayed`.
  */
 export const replayIntegrationDeliveryRoute = defineRoute({
   id: 'integrations.webhooks.replay',
