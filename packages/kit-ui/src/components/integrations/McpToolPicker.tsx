@@ -159,23 +159,26 @@ function Group({
             {on} of {tools.length} on
           </span>
         </h5>
-        <input
-          type="checkbox"
-          className="toggle toggle-sm"
-          aria-label={`${all ? 'Turn off' : 'Turn on'} ${every}`}
-          checked={all}
-          ref={el => {
-            if (el) el.indeterminate = on > 0 && !all
-          }}
-          disabled={busy}
-          onChange={() =>
-            onChange(
-              tools
-                .filter(t => t.exposed === all)
-                .map(t => ({ name: t.name, exposed: !all, sideEffects: t.sideEffects }))
-            )
-          }
-        />
+        <label className="flex items-center gap-2 text-sm text-muted">
+          {all ? 'All on' : 'Turn all on'}
+          <input
+            type="checkbox"
+            className="toggle toggle-sm"
+            aria-label={`${all ? 'Turn off' : 'Turn on'} ${every}`}
+            checked={all}
+            ref={el => {
+              if (el) el.indeterminate = on > 0 && !all
+            }}
+            disabled={busy}
+            onChange={() =>
+              onChange(
+                tools
+                  .filter(t => t.exposed === all)
+                  .map(t => ({ name: t.name, exposed: !all, sideEffects: t.sideEffects }))
+              )
+            }
+          />
+        </label>
       </div>
       <ul aria-label={label} className="divide-y divide-[color:var(--border-subtle)]">
         {tools.map(tool => (
