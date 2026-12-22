@@ -7,6 +7,11 @@ copy of the kit forward without recreating anything its owner deleted.
 If you are running a copy: `pnpm kit:upgrade` tells you which of these you are missing. The 0.x
 notes are on the [`0.52` branch](https://github.com/rocketflare-dev/rocketflare/tree/0.52/docs/upgrades).
 
+## 1.14.0 — 2026-12-22
+
+The kit's examples move into their own package, added back with `pnpm examples add`; units gain MCP slash commands and instructions and an `openChat` door for their own model loops; mail carries `bcc`, `replyTo` and checked headers; `*.localhost` hosts work in development; and under single tenancy with open sign-up a returning account with no membership joins unless it left or was removed.
+[Porting note](docs/upgrades/1.14.0.md).
+
 ## 1.13.0 — 2026-12-21
 
 Building runs on `pnpm map` and `/rf-build`, which keep a build's rules, phases and subagent briefs on disk until every rule has a test and the full gate passes; alongside it, agent runs record what they saved, the kit says the app's word for an organisation everywhere, and structured model calls survive answers they used to drop.
