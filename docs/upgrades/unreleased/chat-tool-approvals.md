@@ -1,0 +1,42 @@
+---
+breaking: false
+migrations:
+  - "chat_tool_approvals: a tool call chat asked a person to approve, until they answer (0062_kit-chat-tool-approvals)"
+areas: [api, database, config, ui, security]
+touches_surfaces: []
+requires_surfaces: []
+manual: false
+exports:
+  - row: kit-ai/./config#aiConfig
+    change: compatible
+  - row: kit-ai/./tool-loop/agent-loop#runStreamingChat
+    change: compatible
+  - row: kit-contracts/./errors#ERROR_CODES
+    change: compatible
+  - row: kit-contracts/./plugins/api#ERROR_CODES
+    change: compatible
+---
+
+## What changed
+
+Chat asks a person before a tool that needs approval runs: a card shows what it will send with Approve and Cancel, and Approve re-checks the tool, then runs it once as them.
+
+- A tool with `requiresApproval` (or `requiresApprovalWhen` answering yes) is now offered in the kit's chat. Its call never runs in the turn: it is stored in `chat_tool_approvals` (the input with its digest, the person, the conversation, `expiresAt`), the model is told it is waiting, and the turn shows the card `<unit id>.approve-tool-call` (`CHAT_APPROVAL_CARD`), which the kit's chat renders for every unit.
+- New routes `GET` and `POST /api/chat/conversations/:id/approvals/:approvalId` (`answerChatApproval`, `@rocketflare/kit-agents/interrupts/chat-approvals`): only the person asked, in their own conversation, before it expires and before they write again; one compare-and-set on `pending` (a second answer is 409 `approval_not_pending`). Approve rebuilds the tool for the person and refuses with 409 `approval_unavailable` when it is no longer offered or no longer asks (policy, trust, exposure, autonomy limit, the unit's door) or its stored input changed; then it runs the stored input under one `tool.called` row whose `approval` names the approval and the approver, inside a trace naming who asked and who approved. The outcome, or the decline, joins the conversation as a `tool` message the next turn reads.
+- A remote MCP server's tools that ask first (every tool of a server not allowed to run without asking, and a write of any server) are now offered in chat too. They still never reach the app's own `/mcp`, nor does any gated tool.
+- Under an organisation's `approve` limit, a chat tool that asks on every call is no longer refused; `suggest` still refuses it, and a refused tool no longer asks first.
+- New optional variable `CHAT_APPROVAL_TTL_SECONDS` (default 600). A plugin's `streamChat` still withholds gated tools.
+
+## How to apply
+
+- Run `pnpm db:migrate` to create `chat_tool_approvals`.
+- In `apps/web/src/api/routes/chat.ts`, take the kit's two `…/approvals/:approvalId` routes if the app keeps its own copy of the file.
+
+## Conflicts to expect
+
+- `apps/web/src/api/routes/chat.ts` → two routes and their imports added at the end → keep the app's routes and add the kit's.
+
+## Verify
+
+- `pnpm test api packages/kit-agents/tests/api/chat-approvals.test.ts`
+- In chat, ask for something a tool that needs approval does: a card with Approve and Cancel appears, and Approve says "Approved: done."

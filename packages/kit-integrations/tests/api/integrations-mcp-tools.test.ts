@@ -15,11 +15,18 @@
  * - R5: an app's role, changed with `withCells`, decides who adds servers and sets trust;
  * - revocation at the server's advertised endpoint on disconnect and remove, best effort.
  */
-import { activityEvents, auditEvents, integrationConnections } from '@kit-app/db/schema'
+import {
+  activityEvents,
+  auditEvents,
+  conversations,
+  integrationConnections,
+} from '@kit-app/db/schema'
 import { kit } from '@kit-app/kit'
 import { auditedTools } from '@rocketflare/kit-agents/governance/audit'
+import { answerChatApproval } from '@rocketflare/kit-agents/interrupts/chat-approvals'
+import { askChatApproval } from '@rocketflare/kit-ai/chat/internal/approvals'
 import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
-import { toolInputSchema } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import { callNeedsApproval, toolInputSchema } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import type { AgentToolContext } from '@rocketflare/kit-ai/tool-loop/internal/context'
 import {
   refuseChatTrifecta,
@@ -31,6 +38,7 @@ import { unitChatCardProblem } from '@rocketflare/kit-contracts/ai/chat'
 import type { AddIntegrationMcpServerRequest } from '@rocketflare/kit-contracts/integrations'
 import { buildRoleContracts } from '@rocketflare/kit-contracts/registry/roles'
 import { withActiveSpan } from '@rocketflare/kit-core/observability/internal/context'
+import { noopTracer } from '@rocketflare/kit-core/observability/internal/tracer'
 import {
   checkMatrix,
   kitRoles,
@@ -232,37 +240,35 @@ describe('R1 a remote server’s exposed tools become Tools with the kit’s rul
     )
   })
 
-  it('R1 a trusted read runs without approval; a write or an unknown needs approval, and chat never offers it', async () => {
+  it('R1 a trusted read runs without approval; a write or an unknown needs approval, in chat as in a run', async () => {
     const w = await world(db)
     const { id } = await addServer(w)
     const { tools, byName } = await build(w, 'member')
     expect(byName('acme_create_issue')).toMatchObject({ sideEffects: true, requiresApproval: true })
     expect(byName('acme_mystery')).toMatchObject({ sideEffects: true, requiresApproval: true })
-    expect(surfaceToolSet(tools, 'chat').map(t => t.name)).toEqual(['acme_search'])
+    expect(surfaceToolSet(tools, 'chat')).toHaveLength(3)
     expect(surfaceToolSet(tools, 'agents')).toHaveLength(3)
+    expect(surfaceToolSet(tools, 'mcp')).toEqual([])
     // The admin's override decides over the server's hint.
     await updateMcpToolsAs(as(w, 'admin'), id, {
       tools: [{ name: 'mystery', exposed: true, sideEffects: 'read' }],
     })
     const after = await build(w, 'member')
     expect(after.byName('acme_mystery').requiresApproval).toBeUndefined()
-    expect(
-      surfaceToolSet(after.tools, 'chat')
-        .map(t => t.name)
-        .sort()
-    ).toEqual(['acme_mystery', 'acme_search'])
   })
 
-  it('R1 an untrusted server’s every tool needs approval and is offered in agent runs only', async () => {
+  it('R1 an untrusted server’s tool is offered in chat and in runs, and every call asks a person', async () => {
     const w = await world(db)
     await addServer(w, { trust: 'untrusted' })
     const { tools } = await build(w, 'member')
     expect(tools).toHaveLength(3)
     for (const tool of tools) {
-      expect(tool).toMatchObject({ requiresApproval: true, surfaces: ['agents'] })
+      expect(tool).toMatchObject({ requiresApproval: true, surfaces: ['chat', 'agents'] })
+      expect(tool.requiresApprovalWhen).toBeUndefined()
       expect(tool.egressAccepted).toBeUndefined()
+      expect(callNeedsApproval(tool, tool.name === 'acme_search' ? { q: 'x' } : {})).toBe(true)
     }
-    expect(surfaceToolSet(tools, 'chat')).toEqual([])
+    expect(surfaceToolSet(tools, 'chat')).toHaveLength(3)
     expect(surfaceToolSet(tools, 'mcp')).toEqual([])
     expect(surfaceToolSet(tools, 'agents')).toHaveLength(3)
   })
@@ -452,6 +458,92 @@ describe('never through the app’s own /mcp', () => {
     const opts = { as: w.people.member.id, tenant: w.tenant.id, env: env() }
     expect((await callMcpTool(db as never, 'acme_search', opts)).listed).toBe(false)
     expect((await callMcpTool(db as never, 'beta_search', opts)).listed).toBe(false)
+  })
+})
+
+describe('R1 a chat approval of a remote tool', () => {
+  /** A pending chat ask for `tool` in a conversation of `who`'s, as a chat turn stores one. */
+  async function askInChat(w: World, who: Who, tool: Tool, input: unknown) {
+    const [conversation] = await db
+      .insert(conversations)
+      .values({
+        tenantId: w.tenant.id,
+        userId: w.people[who].id,
+        provider: 'anthropic',
+        model: 'm',
+      })
+      .returning()
+    if (!conversation) throw new Error('no conversation')
+    const approval = await askChatApproval(db as never, {
+      tenantId: w.tenant.id,
+      conversationId: conversation.id,
+      requestedByUserId: w.people[who].id,
+      tool,
+      unit: 'kit:integrations',
+      toolCallId: 'chat-call-1',
+      input,
+      ttlSeconds: 600,
+    })
+    return { conversationId: conversation.id, approvalId: approval.id }
+  }
+
+  function answering(w: World, who: Who, fake: Fake) {
+    return {
+      db: db as never,
+      tenantId: w.tenant.id,
+      auth: as(w, who).auth,
+      cfg: {},
+      logger: quiet,
+      tracer: noopTracer,
+      buildTools: async () => (await build(w, who, fake)).tools,
+    }
+  }
+
+  it('R1 the organisation’s policy is checked again at approval: turned off after the ask, the call is refused and the server never called', async () => {
+    const w = await world(db)
+    const { fake } = await addServer(w, { trust: 'untrusted' })
+    const tool = (await build(w, 'member', fake)).byName('acme_create_issue')
+    const ask = await askInChat(w, 'member', tool, { title: 'Bug' })
+    await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'off' })
+    fake.calls.length = 0
+    await expect(
+      answerChatApproval(answering(w, 'member', fake), ask.conversationId, ask.approvalId, {
+        status: 'resolved',
+      })
+    ).rejects.toMatchObject({ code: 'approval_unavailable', details: { reason: 'not_offered' } })
+    expect(fake.calls.filter(c => c.url.href === MCP_URL)).toHaveLength(0)
+    expect(await toolCalls(w)).toHaveLength(0)
+  })
+
+  it('R1 approved, the remote call runs once as the person, on one tool.called row naming the server, the connection and the approver', async () => {
+    const w = await world(db)
+    const { fake } = await addServer(w, { trust: 'untrusted' })
+    const tool = (await build(w, 'member', fake)).byName('acme_create_issue')
+    const ask = await askInChat(w, 'member', tool, { title: 'Bug' })
+    fake.calls.length = 0
+    const answered = await answerChatApproval(
+      answering(w, 'member', fake),
+      ask.conversationId,
+      ask.approvalId,
+      { status: 'resolved' }
+    )
+    expect(answered.status).toBe('resolved')
+    const called = fake.calls.filter(c => c.url.href === MCP_URL && c.rpc === 'tools/call')
+    expect(called).toHaveLength(1)
+    const rows = await toolCalls(w)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({
+      runId: null,
+      actorUserId: w.people.member.id,
+      data: {
+        tool: 'acme_create_issue',
+        integration: 'mcp',
+        mcpServer: 'acme',
+        actingAs: 'person',
+        outcome: 'ok',
+        approval: { approvalId: ask.approvalId, approvedByUserId: w.people.member.id },
+      },
+    })
   })
 })
 

@@ -1214,6 +1214,8 @@ const AGENTS_ENTRIES = Object.freeze([
   'runs/run-reads',
   'runs/run-stream',
   'interrupts/asks',
+  // A tool call chat asked a person about: the card's read and the answer that runs it.
+  'interrupts/chat-approvals',
   // Governance: the audit record, autonomy limits, the inventory, budgets.
   'governance/audit',
   'governance/autonomy-limits',
@@ -1741,6 +1743,8 @@ export const INTERNAL_ENTRIES = Object.freeze({
     // Inference for the agent runtime, MCP and the SDK: models, AG-UI, tracing, prompts, errors,
     // the budget engine, the egress guard and the tool plumbing.
     'chat/internal/agui',
+    // Chat's asks: the digest and the input as the card shows it, read by kit-agents' answer.
+    'chat/internal/approvals',
     'spend/internal/budgets',
     'models/internal/client',
     'tool-loop/internal/egress-guard',

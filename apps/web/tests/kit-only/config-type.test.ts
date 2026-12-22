@@ -8,8 +8,8 @@
  * email sender), `NO_INDEX` (1.0: ask search engines not to index the app) and
  * `ALLOWED_EMAIL_DOMAINS` (1.0: the email domains that may sign in), `PUBLIC_BODY_MAX_BYTES`
  * (the host ceiling on a public body, the app's to raise), `VALIDATION_MESSAGES` (the 400
- * message's wording, the app's to choose) and `ORG_WORD` / `ORG_WORDS` (the app's word for an
- * organisation, from its brand).
+ * message's wording, the app's to choose), `ORG_WORD` / `ORG_WORDS` (the app's word for an
+ * organisation, from its brand) and `CHAT_APPROVAL_TTL_SECONDS` (how long a chat approval waits).
  *
  * `OIDC_ROLE_MAP`'s value is the app's roles an issuer may map to (`IdpAppRole`), so an app role
  * added the documented way (`APP_ROLES`, .claude/skills/rf-how-do-i/roles.md §5) widens it. The member is pinned to that
@@ -51,6 +51,7 @@ interface AppConfigBefore {
   APP_URL: string
   AUTH_OIDC_ONLY: boolean
   BOOTSTRAP_ADMIN_EMAILS: string[]
+  CHAT_APPROVAL_TTL_SECONDS: number
   CHAT_HISTORY_MAX_CHARS: number
   CHAT_KNOWLEDGE_TOOLS: boolean
   CHAT_MAX_OUTPUT_TOKENS?: number | undefined

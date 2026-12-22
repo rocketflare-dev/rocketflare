@@ -89,6 +89,11 @@ export const aiConfig = configSlice({
    */
   CHAT_MAX_OUTPUT_TOKENS: optionalCap('int'),
   /**
+   * Seconds a person has to answer a chat approval (a tool call that asks first, shown as a card
+   * with Approve and Cancel) before it expires and the model must ask again. 600 by default.
+   */
+  CHAT_APPROVAL_TTL_SECONDS: optionalPositiveInt(600),
+  /**
    * Decoded bytes one image content block may hold (a document photo, a receipt), checked by every
    * chat client before the call (`models/internal/images.ts`). 5 000 000 is Anthropic's own limit;
    * lower it to keep large uploads off the model, never raise it past what the provider takes.

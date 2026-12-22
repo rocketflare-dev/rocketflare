@@ -224,6 +224,9 @@ const CORE_QUERY_KEYS = {
       detail: (id: string) => ['chat', 'conversations', 'detail', id] as const,
       /** The inspector's derived view of one thread (admin+); same family, so a turn refreshes it. */
       stats: (id: string) => ['chat', 'conversations', 'stats', id] as const,
+      /** One tool call a turn asked the reader to approve (its card). */
+      approval: (id: string, approvalId: string) =>
+        ['chat', 'conversations', 'approval', id, approvalId] as const,
     },
   },
   /**

@@ -109,6 +109,7 @@ A case id is a public name: a renamed case keeps its old key working for one rel
 | `route:chat C4` | behaviour | with a reason | chat.conversations.messages.send: a stream to RUN_FINISHED; no model is 503 |
 | `route:chat C5` | permission | with a reason and the app’s replacement test | chat.conversations.stats/compact: an admin reads and compacts; a member 403 |
 | `route:chat C6` | behaviour | with a reason | chat.conversations.delete: 204 |
+| `route:chat C8` | permission | with a reason and the app’s replacement test | chat.approvals: an ask that is not the caller’s is 404, to read and to answer |
 
 ## route:documents
 

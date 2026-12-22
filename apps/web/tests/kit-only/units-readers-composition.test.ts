@@ -17,7 +17,8 @@
  * `example-agents` domain: their prompts, budget rows, chains and inventory entries are gone from
  * the record itself. The integrations routes (`/api/integrations`) joined it with their mount, and
  * the public callback beneath it (`/api/integrations/callback`) after the example plugin's hooks,
- * then the app's client metadata document beside the callback and the remote MCP servers' routes.
+ * then the app's client metadata document beside the callback and the remote MCP servers' routes,
+ * and chat's approval routes (`/api/chat/conversations/:id/approvals/:approvalId`) after its turn.
  */
 
 import { readFileSync } from 'node:fs'

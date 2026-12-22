@@ -7,11 +7,11 @@
  * - nothing under the policy `off` (no row); only trusted servers under `trusted_only`;
  * - of a server, only the tools an admin exposed that it still lists and the tool loop can take
  *   (`mcp-tool-shape.ts`: the name, the schema);
- * - **an untrusted server's** tools ask a person on every call (`requiresApproval`) and are offered in
- *   agent runs only (`surfaces: ['agents']`);
+ * - **an untrusted server's** tools ask a person on every call (`requiresApproval`), in chat (a card
+ *   with Approve and Cancel) and in agent runs alike;
  * - **a trusted server's** egress is the organisation's choice (`egressAccepted`, naming the
  *   server); a read runs freely, a write (the admin's override, else `readOnlyHint`, unknown is a
- *   write) asks a person, so chat never offers it (chat offers no tool with a gate);
+ *   write) asks a person, in chat as in a run;
  * - **never the app's own `/mcp`**: every tool carries `remoteMcp`, which `offeredOn` and the MCP
  *   server's list refuse, and names no `mcp` surface.
  *
@@ -213,7 +213,8 @@ function remoteTool(
   }
   const trusted = built.trust === 'trusted'
   const writes = built.sideEffects === 'write'
-  const surfaces: readonly ToolSurface[] = trusted ? ['chat', 'agents'] : ['agents']
+  // Chat and runs both ask a person; never `mcp` (and `remoteMcp` refuses it there anyway).
+  const surfaces: readonly ToolSurface[] = ['chat', 'agents']
   const own = listed.description?.trim().slice(0, MCP_TOOL_DESCRIPTION_MAX_CHARS)
   const tool: Tool = {
     name,

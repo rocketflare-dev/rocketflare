@@ -72,7 +72,13 @@ import { recordUsage } from '../spend/usage'
 import { runStreamingChat, type Tool } from '../tool-loop/agent-loop'
 import type { EgressProvenance } from '../tool-loop/internal/egress-guard'
 import { requesterUrlsFromTexts } from '../tool-loop/internal/requester-urls'
-import { pendingCompaction, selectHistoryWindow, withSummary } from './chat-history'
+import {
+  historyMessages,
+  pendingCompaction,
+  selectHistoryWindow,
+  withSummary,
+  withUserTurn,
+} from './chat-history'
 import {
   aguiTextSegmenter,
   aguiToolEvents,
@@ -80,6 +86,7 @@ import {
   kitCustom,
   unitChatCardsOf,
 } from './internal/agui'
+import { approvalCard, askChatApproval, awaitingApprovalResult } from './internal/approvals'
 
 interface ChatTurnParams {
   conversation: ConversationRow
@@ -150,7 +157,14 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
     // record, so a reloaded thread shows them again. A card outside the unit's namespace is dropped.
     const toolsByName = new Map(tools.map(t => [t.name, t]))
     const cardsByCall = new Map<string, UnitChatCard[]>()
+    // A gated call the person was asked about: its approval card, in place of the tool's own.
+    const asked = new Map<string, UnitChatCard>()
     const toolEvents = aguiToolEvents(emit, text, call => {
+      const ask = asked.get(call.toolUseId)
+      if (ask) {
+        cardsByCall.set(call.toolUseId, [ask])
+        return [ask]
+      }
       const tool = toolsByName.get(call.name)
       if (!tool?.cards) return []
       const { cards, dropped } = unitChatCardsOf(tool, unitOfTool(tool), call)
@@ -178,10 +192,12 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
           provider: resolved.provider,
           model: resolved.model,
           tools: tools.map(t => t.name),
-          // Chat has no human-in-the-loop path yet (agent RUNS do). Declaring it
-          // honestly is the point: a client that reads `supported: true` renders an approve button,
-          // and here that button would do nothing at all. `feedback` is real: a thumbs on the
-          // answer is `POST /api/feedback` with the `assistantMessageId` from `kit.chat.ids`.
+          // Chat asks a person through its own card and route (a gated call's
+          // `<unit>.approve-tool-call` CUSTOM event, answered at
+          // `POST /api/chat/conversations/:id/approvals/:approvalId`), not AG-UI's interrupt, so a
+          // generic client reading `supported: true` would render a button that does nothing.
+          // `feedback` is real: a thumbs on the answer is `POST /api/feedback` with the
+          // `assistantMessageId` from `kit.chat.ids`.
           capabilities: { humanInTheLoop: { supported: false, feedback: true } },
         },
       })
@@ -230,6 +246,23 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
             onDelta: delta => text.delta(delta),
             onToolStart: toolEvents.onToolStart,
             onToolEnd: toolEvents.onToolEnd,
+            // A gated call is stored and shown as a card; the person's Approve runs it later
+            // (`answerChatApproval`), as them, after the tool is checked again.
+            askApproval: async ({ tool, toolUseId, input }) => {
+              const unit = unitOfTool(tool)
+              const row = await askChatApproval(sdb, {
+                tenantId,
+                conversationId: conversation.id,
+                requestedByUserId: user.id,
+                tool,
+                unit,
+                toolCallId: toolUseId,
+                input,
+                ttlSeconds: cfg.CHAT_APPROVAL_TTL_SECONDS,
+              })
+              asked.set(toolUseId, approvalCard(unit, row.id))
+              return awaitingApprovalResult(tool.name)
+            },
             ...(params.egress && { egress: params.egress }),
           })
         }
@@ -324,6 +357,44 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
 }
 
 /**
+ * The tools chat offers the person this request is from, built on `db`: what a turn offers, and
+ * what a chat approval's answer rebuilds to check the call again (`toolsFor('chat', …)`, with the
+ * person's own scope, rights, flags and units). None when `CHAT_KNOWLEDGE_TOOLS` is off.
+ */
+export function chatToolsFor(
+  c: AppContext,
+  db: Database,
+  requesterUrls: ReadonlySet<string> = new Set()
+): Promise<Tool[]> {
+  const { cfg, auth } = withAuthAndDb(c)
+  if (!cfg.CHAT_KNOWLEDGE_TOOLS) return Promise.resolve([])
+  const { units, contracts } = hostOf(c)
+  return toolsFor('chat', {
+    db,
+    cfg,
+    env: c.env,
+    platform: platformOf(c),
+    units,
+    contracts,
+    actor: actorOfAuth(auth),
+    // The chatting person's own visibility — chat cannot surface a document its reader could not
+    // open on the Knowledge page.
+    scope: accessScopeOf(auth),
+    can: (action, subject) => auth.ability.can(action, subject),
+    // The request's own flags — `lookup_facts` rides on `knowledge-facts`.
+    features: auth.features,
+    requester: authRequester(auth, units),
+    // An agent run may read 50 000 characters of a document because that is the job; a chat turn
+    // may not, because the result sits in the same window as the history and every turn after it.
+    // The prompt already discourages it — this is the limit.
+    maxDocumentChars: CHAT_GET_DOCUMENT_MAX_CHARS,
+    // What this person typed — their own turns (a conversation has one owner) and this one. Never
+    // the assistant's turns, a tool result or the summary of older turns.
+    requesterUrls,
+  })
+}
+
+/**
  * Rows read per turn: one more than the count backstop, so "is there an older prefix?" is answered
  * exactly rather than inferred from a full page. The real budget is characters — see
  * `chat-history.ts` for why a count alone produces a thread that fails on every turn.
@@ -385,8 +456,7 @@ export async function prepareChatTurn(
   options: PrepareChatTurnOptions = {}
 ): Promise<PreparedChatTurn> {
   const { db, tenantId, user, cfg, auth, defer } = withAuthAndDb(c)
-  const { units, contracts } = hostOf(c)
-  const scope = accessScopeOf(auth)
+  const { units } = hostOf(c)
   const conversationRead = started(Promise.resolve(conversationOrRead))
   const historyOf = (conversationId: string) =>
     db
@@ -474,10 +544,9 @@ export async function prepareChatTurn(
       : []
   )
 
-  const chatMessages: ChatMessage[] = [
-    ...window.map(m => ({ role: m.role as 'user' | 'assistant', content: m.content })),
-    { role: 'user', content: turnText },
-  ]
+  // A `tool` row (an approved or declined call's outcome) reads as the user's side; turns of one
+  // role in a row are joined.
+  const chatMessages: ChatMessage[] = withUserTurn(historyMessages(window), turnText)
 
   return {
     conversation,
@@ -489,32 +558,7 @@ export async function prepareChatTurn(
     resolved,
     // `AGENT_MAX_TURNS` (30) is a budget for a Workflow step with a ten-minute timeout; an
     // interactive reply shares the Worker's CPU and subrequest budget, so it gets the lower cap.
-    buildTools: cfg.CHAT_KNOWLEDGE_TOOLS
-      ? sdb =>
-          toolsFor('chat', {
-            db: sdb,
-            cfg,
-            env: c.env,
-            platform: platformOf(c),
-            units,
-            contracts,
-            actor: actorOfAuth(auth),
-            // The chatting person's own visibility — chat cannot surface a document its
-            // reader could not open on the Knowledge page.
-            scope,
-            can: (action, subject) => auth.ability.can(action, subject),
-            // The request's own flags — `lookup_facts` rides on `knowledge-facts`.
-            features: auth.features,
-            requester: authRequester(auth, units),
-            // An agent run may read 50 000 characters of a document because that is the job; a chat
-            // turn may not, because the result sits in the same window as the history and every
-            // turn after it. The prompt already discourages it — this is the limit.
-            maxDocumentChars: CHAT_GET_DOCUMENT_MAX_CHARS,
-            // What this person typed — their own turns (a conversation has one owner) and this
-            // one. Never the assistant's turns, a tool result or the summary of older turns.
-            requesterUrls,
-          })
-      : async () => [],
+    buildTools: sdb => chatToolsFor(c, sdb, requesterUrls),
     egress: { requesterUrls, earlierCalls },
     maxTurns: Math.min(cfg.AGENT_MAX_TURNS, CHAT_MAX_TOOL_TURNS),
     isFirstUserTurn,

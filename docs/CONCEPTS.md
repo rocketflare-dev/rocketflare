@@ -195,7 +195,8 @@ tables rebuilt by cron. The kit owns `activity_events` only.
 `kit-ai` holds models, chat, knowledge and prompts; `kit-agents` holds agent runs, budgets and the audit record.
 `kit:ai`, `kit:chat` and `kit:knowledge` are separate units an app may leave out. One resolver picks every model: the
 prompt's, the organisation's, the platform key's, Workers AI, else 503. Chat streams AG-UI and calls tools, for at
-most six turns. One tool list serves chat, agents and MCP, each tool declaring whether it can send data out; the
+most six turns; a tool that asks first shows the person a card with Approve and Cancel and runs only on Approve,
+re-checked then (`chat_tool_approvals`). One tool list serves chat, agents and MCP, each tool declaring whether it can send data out; the
 "Autonomy tier" of a set is computed (the unit inventory, Settings → Domains, lists it), and "The trifecta" (a tool
 that reads content beside one that can send it out) is refused everywhere. An agent run is a row, then a durable
 Workflow instance that can ask a person, decide, spawn children and be replayed. Budgets cap spend per run, agent,
@@ -218,10 +219,12 @@ facts" are typed facts read from them. Every call writes usage, a span and, for 
 **Known gaps**
 - **Models**: what each model accepts is parsed from its id and kept by hand; Haiku 5.5's price above 100k tokens is
   not modelled; a decision on TypeSafe is unpriced
-- **Chat**: no images, no frontend tools and no human approval; the history budget counts characters; a reloaded
-  thread's past tool calls are not relabelled; no prompt versioning
+- **Chat**: no images and no frontend tools; an approved tool call's result reaches the model with the person's next
+  message, not by continuing the turn, and a card the approved call makes (a Connect card) is not shown; the history
+  budget counts characters; a reloaded thread's past tool calls are not relabelled; no prompt versioning
 - **Governance**: an agent's own tools are invisible to the gate and the inventory, so only the run refuses them; an
-  agent limit does not reach chat or MCP; chat's tool calls are not in the audit record, nor a handler an agent calls
+  agent limit does not reach chat or MCP; chat's tool calls are not in the audit record (an approved one and an
+  integration's are), nor a handler an agent calls
   directly; the record is append-only by convention, not tamper-evident
 - **Budgets** are counted, not locked: a burst can overshoot the run cap, and a run overshoots by the calls in flight.
   An override reaches only runs that start after it, and a day is a UTC day
@@ -406,7 +409,7 @@ operating it, `SETUP.md` and `docs/DEPLOY.md`.
   no resources, prompts, subscriptions, sampling or elicitation (an `input_required` result is refused), no
   step-up on a 403 (the person reconnects), no pre-registered client (the app's metadata document, else a
   registration), and a client secret goes in the token request's body, never HTTP Basic
-- A remote MCP server is an "AI tool connection" in Settings (the organisation's setting and Add, then one item each with the card, trust and the tool picker) and, where it takes a personal account, in My connections; the CLI has no command to add one. Its exposed tools reach agent runs (and, for a trusted server's reads, chat), never the app's own `/mcp`. A run that acts as a person (`actAs`) uses the organisation's connection to a server, never the person's
+- A remote MCP server is an "AI tool connection" in Settings (the organisation's setting and Add, then one item each with the card, trust and the tool picker) and, where it takes a personal account, in My connections; the CLI has no command to add one. Its exposed tools reach agent runs and chat (a write, or any tool of a server not allowed to run without asking, asks the person first), never the app's own `/mcp`. A run that acts as a person (`actAs`) uses the organisation's connection to a server, never the person's
 - Revocation at the vendor is best effort and not retried. A member whose membership ends by removal, leaving, an identity provider's sync or event, or a `support` row ending has their own connections revoked first, before the operation's transaction; a block deletes them without a call, and deleting an organisation (a cascade over every member) revokes none. The kit has no account deletion
 - The vendor's redirect must return in the browser that started it (the session and the signed state name one person)
 - Switching an installation back to the operator's app is tested at the service level, not in a browser

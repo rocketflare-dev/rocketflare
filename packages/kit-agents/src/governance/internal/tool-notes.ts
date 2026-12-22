@@ -8,8 +8,10 @@
  *   and merges the notes into the row when the call settles);
  * - the `tool.end` timeline event of the run (`loopEventSink` takes the notes the call left under
  *   its tool call id);
- * - nothing else in this module: a surface with no run (chat, MCP) has no wrapper, so the tool
- *   writes its own `tool.called` row (`recordToolCall`).
+ * - the `tool.called` row of a call a person approved in chat (`recordApprovedToolCall`), whose
+ *   scope has no run;
+ * - nothing else in this module: otherwise a surface with no run (chat, MCP) has no wrapper, so
+ *   the tool writes its own `tool.called` row (`recordToolCall`).
  *
  * `AsyncLocalStorage` carries the scope per invocation. The by-id hand-off is a few entries that
  * live from the end of a handler to the event that follows it in the same invocation, so it is
@@ -20,8 +22,8 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 export type ToolNotes = Record<string, unknown>
 
 export interface ToolAuditScope {
-  /** The run the call belongs to. */
-  readonly runId: string
+  /** The run the call belongs to; null for a chat call a person approved. */
+  readonly runId: string | null
   readonly toolCallId: string | undefined
   /** Add facts about this call; later notes win. */
   note(notes: ToolNotes): void

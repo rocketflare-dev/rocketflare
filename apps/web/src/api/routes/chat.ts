@@ -15,9 +15,18 @@
  * also calls). Both take the Hono context — the stream's transport, database and flush are the
  * request's — so they stay where the stream is. Frames are spec AG-UI: `data: <json>` with no
  * `event:` line, or protobuf when the client negotiates it.
+ *
+ * `…/approvals/:approvalId` is a tool call the turn asked the caller to approve (a card under the
+ * answer): read it, or answer it. Every rule — the caller's own conversation and ask, the expiry,
+ * the one compare-and-set, the tool rebuilt for the caller and checked again — is
+ * `answerChatApproval`'s (`@rocketflare/kit-agents/interrupts/chat-approvals`).
  */
 
-import { prepareChatTurn, streamChatTurn } from '@rocketflare/kit-ai/chat/chat-turn'
+import {
+  answerChatApproval,
+  getChatApprovalAs,
+} from '@rocketflare/kit-agents/interrupts/chat-approvals'
+import { chatToolsFor, prepareChatTurn, streamChatTurn } from '@rocketflare/kit-ai/chat/chat-turn'
 import {
   compactConversationAs,
   conversationForTurnAs,
@@ -28,6 +37,7 @@ import {
   listConversationsAs,
 } from '@rocketflare/kit-ai/chat/conversations'
 import {
+  answerChatApprovalRequestSchema,
   conversationListQuerySchema,
   createConversationRequestSchema,
   sendMessageRequestSchema,
@@ -100,5 +110,28 @@ chatRouter.post(
     const conversation = conversationForTurnAs({ db, tenantId, auth }, c.req.param('id'))
     const params = await prepareChatTurn(c, conversation, c.req.valid('json').content)
     return streamChatTurn(c, params)
+  }
+)
+
+chatRouter.get('/conversations/:id/approvals/:approvalId', async c => {
+  const { db, tenantId, auth } = withAuthAndDb(c)
+  return c.json(
+    await getChatApprovalAs({ db, tenantId, auth }, c.req.param('id'), c.req.param('approvalId'))
+  )
+})
+
+chatRouter.post(
+  '/conversations/:id/approvals/:approvalId',
+  validate('json', answerChatApprovalRequestSchema),
+  async c => {
+    const { db, tenantId, auth, cfg, logger, tracer } = withAuthAndDb(c)
+    return c.json(
+      await answerChatApproval(
+        { db, tenantId, auth, cfg, logger, tracer, buildTools: () => chatToolsFor(c, db) },
+        c.req.param('id'),
+        c.req.param('approvalId'),
+        c.req.valid('json')
+      )
+    )
   }
 )

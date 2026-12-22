@@ -53,6 +53,13 @@ export const WIDE_TYPES = Object.freeze(['Database', 'AppConfig'])
 export const CARRIERS = Object.freeze([
   Object.freeze({
     type: 'Database',
+    file: 'packages/kit-ai/src/chat/chat-turn.ts',
+    name: 'chatToolsFor',
+    reason:
+      "hands the stream's (or the approval route's) database to every unit's `tools(ctx)` builder (`AgentToolContext.db`), which a plugin or domain writes against its own tables",
+  }),
+  Object.freeze({
+    type: 'Database',
     file: 'packages/kit-tools/src/seed/seed-features.ts',
     name: 'runPluginSeedHooks',
     reason:

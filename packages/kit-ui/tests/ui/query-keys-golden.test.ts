@@ -134,6 +134,8 @@ const KIT_GOLDEN = {
   'chat.conversations.detail(sample)': ['chat', 'conversations', 'detail', 'conv-1'],
   'chat.conversations.stats()': ['chat', 'conversations', 'stats', undefined],
   'chat.conversations.stats(sample)': ['chat', 'conversations', 'stats', 'conv-1'],
+  'chat.conversations.approval()': ['chat', 'conversations', 'approval', undefined, undefined],
+  'chat.conversations.approval(sample)': ['chat', 'conversations', 'approval', 'conv-1', 'ap-1'],
   'groups.all': ['groups'],
   'groups.types': ['groups', 'types'],
   'groups.list()': ['groups', 'list', {}],
