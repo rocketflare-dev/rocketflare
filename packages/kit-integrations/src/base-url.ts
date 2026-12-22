@@ -3,9 +3,9 @@
  * instead of resolving one (`resolveConnection` answers it with the row): connect, probe, revoke.
  */
 import { and, eq } from 'drizzle-orm'
-import type { ConnectionRow } from '../connections'
-import { integrationInstallations } from '../schema'
-import type { IntegrationsDatabase } from './database'
+import type { ConnectionRow } from './connections'
+import type { IntegrationsDatabase } from './internal/database'
+import { integrationInstallations } from './schema'
 
 export async function installationBaseUrl(
   db: IntegrationsDatabase,

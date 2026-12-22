@@ -40,6 +40,7 @@ import { enqueueJob } from '@rocketflare/kit-core/jobs/internal/producer'
 import { actorOfAuth } from '@rocketflare/kit-core/permissions/internal/actor'
 import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
+import { installationBaseUrl } from './base-url'
 import { appCredentials } from './client/app'
 import { createIntegrationClient } from './client/client'
 import type { ClientEnv } from './client/env'
@@ -63,7 +64,6 @@ import {
   tenantOf,
   toConnection,
 } from './connections'
-import { installationBaseUrl } from './internal/base-url'
 import { deleteCredentials, putCredential } from './internal/credentials'
 import type { RegisteredIntegration } from './registry'
 import { integrationConnections, integrationInstallations, integrationNotices } from './schema'

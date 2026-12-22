@@ -17,11 +17,11 @@
 import { MCP_INTEGRATION_ID } from '@rocketflare/kit-contracts/integrations'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import { type Actor, actorOfAuth } from '@rocketflare/kit-core/permissions/internal/actor'
+import { installationBaseUrl } from './base-url'
 import { type ActingParty, createIntegrationClient } from './client/client'
 import type { ClientEnv } from './client/env'
 import type { ConnectionRow } from './connections'
 import type { IntegrationHealth } from './define'
-import { installationBaseUrl } from './internal/base-url'
 import { probeMcpConnection } from './mcp'
 import { registeredIntegration } from './registry'
 
