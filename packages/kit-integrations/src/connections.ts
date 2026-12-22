@@ -37,7 +37,7 @@ import { tenantInstance } from '@rocketflare/kit-core/permissions/internal/subje
 import type { Defer } from '@rocketflare/kit-core/platform/types'
 import { and, count, desc, eq, type SQL } from 'drizzle-orm'
 import type { IntegrationsConfig } from './config'
-import { deleteCredentials, putCredential } from './credentials'
+import { deleteCredentials, putCredential } from './internal/credentials'
 import type { IntegrationsDatabase } from './internal/database'
 import { type IntegrationUnit, registeredIntegration } from './registry'
 import { integrationConnections, integrationInstallations } from './schema'

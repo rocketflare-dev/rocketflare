@@ -22,7 +22,10 @@ export interface RegisteredIntegration {
   readonly definition: IntegrationDefinition
 }
 
-const memo = new WeakMap<readonly IntegrationUnit[], readonly RegisteredIntegration[]>()
+const memo = new WeakMap<
+  readonly IntegrationUnit[],
+  { readonly seen: readonly IntegrationUnit[]; readonly composed: readonly RegisteredIntegration[] }
+>()
 
 /** Compose and validate; throws with every issue at once. */
 export function composeIntegrations(
@@ -45,15 +48,20 @@ export function composeIntegrations(
   return all
 }
 
-/** Every governed unit's integrations, validated and memoised per unit list. */
+/**
+ * Every governed unit's integrations, validated and memoised per unit list. The memo remembers the
+ * units it composed and is dropped when the list holds others, so a list changed in place (a test's
+ * fixture units spliced in and out) is never read through a stale composition.
+ */
 export function registeredIntegrations(
   units: readonly IntegrationUnit[]
 ): readonly RegisteredIntegration[] {
-  let composed = memo.get(units)
-  if (!composed) {
-    composed = composeIntegrations(units)
-    memo.set(units, composed)
+  const held = memo.get(units)
+  if (held && held.seen.length === units.length && held.seen.every((u, i) => u === units[i])) {
+    return held.composed
   }
+  const composed = composeIntegrations(units)
+  memo.set(units, { seen: [...units], composed })
   return composed
 }
 

@@ -1245,8 +1245,6 @@ const INTEGRATIONS_ENTRIES = Object.freeze([
   'health',
   'notices',
   'admin',
-  // The vault's seal and open, bound to the row: the test kit's `connectAs` and isolation cases use it.
-  'credentials',
 ])
 
 /** kit-mcp's public modules. */
@@ -1803,6 +1801,9 @@ export const INTERNAL_ENTRIES = Object.freeze({
   'kit-integrations': Object.freeze([
     // What the test kit's fixtures seed and the app's checks read.
     'internal/database',
+    // The vault's seal and open, bound to the row, with no actor: the client, the connect flows and
+    // the test kit's `connectAs` reach it here, never a plugin or domain.
+    'internal/credentials',
   ]),
   'kit-mcp': Object.freeze([
     // What the test kit's MCP and OAuth helpers seed.

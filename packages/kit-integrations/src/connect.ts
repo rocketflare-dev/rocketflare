@@ -59,7 +59,7 @@ import {
   tenantOf,
   toConnection,
 } from './connections'
-import { deleteCredentials, putCredential } from './credentials'
+import { deleteCredentials, putCredential } from './internal/credentials'
 import type { RegisteredIntegration } from './registry'
 import { integrationConnections, integrationInstallations } from './schema'
 

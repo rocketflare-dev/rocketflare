@@ -22,17 +22,14 @@ import type {
 } from '@rocketflare/kit-contracts/integrations'
 import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
 import type { Actor } from '@rocketflare/kit-core/permissions/internal/actor'
-import { and, eq, gte, isNull, lt, ne, or, sql } from 'drizzle-orm'
+import { and, eq, isNull, lt, ne, or } from 'drizzle-orm'
 import type { ConnectionStateChange } from './client/env'
 import type { ConnectionRow } from './connections'
 import type { IntegrationHealth } from './define'
+import { recentTotals } from './internal/counters'
 import type { IntegrationsDatabase } from './internal/database'
 import { type IntegrationUnit, registeredIntegration } from './registry'
-import {
-  integrationConnections,
-  integrationDailyCounters,
-  integrationInstallations,
-} from './schema'
+import { integrationConnections, integrationInstallations } from './schema'
 
 /** Calls in the window before a failure rate means anything. */
 export const DEGRADED_MIN_CALLS = 5
@@ -42,73 +39,6 @@ export const DEGRADED_ERROR_RATE = 0.5
 export const RECOVERED_ERROR_RATE = 0.1
 /** A connection with no call for this long is probed (and not probed again for as long). */
 export const PROBE_IDLE_MS = 60 * 60 * 1000
-
-/** The UTC day of `at`, `YYYY-MM-DD`: the counters' bucket. */
-export function utcDay(at: Date): string {
-  return at.toISOString().slice(0, 10)
-}
-
-/**
- * Add one call to its day. An upsert that adds, so concurrent calls never lose one. Never throws:
- * a counter is not worth failing a call for.
- */
-export async function recordCall(
-  db: IntegrationsDatabase,
-  row: Pick<ConnectionRow, 'tenantId' | 'id'>,
-  outcome: { failed: boolean },
-  at: Date = new Date()
-): Promise<void> {
-  try {
-    await db
-      .insert(integrationDailyCounters)
-      .values({
-        tenantId: row.tenantId,
-        connectionId: row.id,
-        day: utcDay(at),
-        calls: 1,
-        errors: outcome.failed ? 1 : 0,
-        lastCallAt: at,
-      })
-      .onConflictDoUpdate({
-        target: [integrationDailyCounters.connectionId, integrationDailyCounters.day],
-        set: {
-          calls: sql`${integrationDailyCounters.calls} + 1`,
-          errors: sql`${integrationDailyCounters.errors} + ${outcome.failed ? 1 : 0}`,
-          lastCallAt: sql`greatest(${integrationDailyCounters.lastCallAt}, ${at.toISOString()}::timestamptz)`,
-        },
-      })
-  } catch {
-    // A counter is never worth failing a call for.
-  }
-}
-
-/** Calls and errors over today and yesterday (UTC), which is what "the last day" means here. */
-export async function recentTotals(
-  db: IntegrationsDatabase,
-  row: Pick<ConnectionRow, 'tenantId' | 'id'>,
-  now: Date
-): Promise<{ calls: number; errors: number; lastCallAt: Date | null }> {
-  const since = utcDay(new Date(now.getTime() - 24 * 60 * 60 * 1000))
-  const [totals] = await db
-    .select({
-      calls: sql<number>`coalesce(sum(${integrationDailyCounters.calls}), 0)::int`,
-      errors: sql<number>`coalesce(sum(${integrationDailyCounters.errors}), 0)::int`,
-      lastCallAt: sql<Date | null>`max(${integrationDailyCounters.lastCallAt})`,
-    })
-    .from(integrationDailyCounters)
-    .where(
-      and(
-        eq(integrationDailyCounters.tenantId, row.tenantId),
-        eq(integrationDailyCounters.connectionId, row.id),
-        gte(integrationDailyCounters.day, since)
-      )
-    )
-  return {
-    calls: Number(totals?.calls ?? 0),
-    errors: Number(totals?.errors ?? 0),
-    lastCallAt: totals?.lastCallAt ? new Date(totals.lastCallAt) : null,
-  }
-}
 
 /**
  * The state the counters say, or `null` for no change. Pure: the rules above, in one place.

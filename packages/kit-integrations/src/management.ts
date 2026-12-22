@@ -34,8 +34,8 @@ import {
   tenantOf,
   toConnection,
 } from './connections'
-import { putCredential } from './credentials'
 import type { IntegrationHealth } from './define'
+import { putCredential } from './internal/credentials'
 import { actingOfAuth, probeConnection } from './probe'
 import { registeredIntegration } from './registry'
 import { integrationConnections } from './schema'

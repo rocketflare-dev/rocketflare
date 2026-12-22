@@ -27,14 +27,14 @@ import {
   listConnectionsAs,
   removeConnectionAs,
 } from '../../src/connections'
+import { defineIntegration, IntegrationDefinitionError } from '../../src/define'
+import { integrationOverviewAs, updateInstallationAs } from '../../src/installations'
 import {
   credentialAad,
   credentialNames,
   putCredential,
   readCredentials,
-} from '../../src/credentials'
-import { defineIntegration, IntegrationDefinitionError } from '../../src/define'
-import { integrationOverviewAs, updateInstallationAs } from '../../src/installations'
+} from '../../src/internal/credentials'
 import { endConnectionsOf } from '../../src/lifecycle'
 import { composeIntegrations } from '../../src/registry'
 import { rotateSecrets } from '../../src/rotation'

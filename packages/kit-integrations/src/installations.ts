@@ -36,7 +36,7 @@ import {
   toConnection,
   toConnectionStatus,
 } from './connections'
-import { ownAppSecretAad } from './credentials'
+import { ownAppSecretAad } from './internal/credentials'
 import { describeIntegration, registeredIntegration, registeredIntegrations } from './registry'
 import { integrationConnections, integrationInstallations } from './schema'
 
