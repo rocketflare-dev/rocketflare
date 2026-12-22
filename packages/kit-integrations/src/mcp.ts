@@ -40,6 +40,7 @@ import {
   type IntegrationMcpTrust,
   integrationMcpToolSchema,
   MCP_INTEGRATION_ID,
+  mcpPolicyAdmits,
   mcpToolSideEffects,
   type UpdateIntegrationMcpPolicyRequest,
   type UpdateIntegrationMcpToolsRequest,
@@ -114,7 +115,7 @@ export function policyAdmits(
   policy: IntegrationMcpServerPolicy,
   trust: IntegrationMcpTrust
 ): boolean {
-  return policy === 'any' || (policy === 'trusted_only' && trust === 'trusted')
+  return mcpPolicyAdmits(policy, trust)
 }
 
 /** The organisation's policy; no row is `off`. */

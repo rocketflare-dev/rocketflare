@@ -51,6 +51,7 @@ import { usePermissions } from '../../hooks/usePermissions'
 import { instanceOf } from '../permissions/AbilityContext'
 import { ConfirmModal, EmptyState, SectionPanelSkeleton } from '../shared'
 import { ApiKeyForm } from './ApiKeyForm'
+import { BaseUrlField } from './BaseUrlField'
 import { OwnAppSection } from './OwnAppSection'
 
 export interface IntegrationCardsProps {
@@ -62,12 +63,14 @@ export interface IntegrationCardsProps {
   errorWords?: Readonly<Record<string, ErrorWords>>
   /** Show only this integration's card (a page of its own); none = every card. */
   only?: string
+  /** Say nothing when there is no card: a page that shows other connections below carries the words. */
+  hideWhenEmpty?: boolean
 }
 
 type Item = IntegrationOverviewItem
 
 /** Only a web address is ever followed: the vendor's sign-in page. */
-function safeVendorUrl(url: string): string | null {
+export function safeVendorUrl(url: string): string | null {
   try {
     const parsed = new URL(url)
     return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.toString() : null
@@ -113,14 +116,14 @@ export function IntegrationMark({
   )
 }
 
-function StatusBadge({ status, off }: { status: CardStatus; off: boolean }) {
+export function StatusBadge({ status, off }: { status: CardStatus; off: boolean }) {
   const tone = statusTone(status)
   const cls = tone === 'neutral' ? 'badge-neutral badge-soft' : `badge-${tone} badge-soft`
   return <span className={`badge ${cls} shrink-0`}>{statusLabel(status, off)}</span>
 }
 
 /** What a test just answered, for one connection. It stays until the person's next action. */
-interface TestResult {
+export interface TestResult {
   connectionId: string
   state: IntegrationConnectionState
   checkedAt: Date
@@ -155,7 +158,7 @@ function Sentence({
  * screen reader announces the line when it appears. A failure says what happened; the button that
  * fixes it is the card's (or the row's) own, which follows the same state.
  */
-function TestOutcome({ title, result }: { title: string; result: TestResult | null }) {
+export function TestOutcome({ title, result }: { title: string; result: TestResult | null }) {
   const failed = result !== null && result.state !== 'healthy'
   return (
     <div role="status" aria-live="polite" className="text-sm">
@@ -245,7 +248,7 @@ function ConnectionRow({
 }
 
 /** The technical facts of one connection, behind "Details". */
-function ConnectionFacts({
+export function ConnectionFacts({
   connection,
   heading,
 }: {
@@ -321,6 +324,8 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
   const action = mainAction(status)
   const target = connectionToAct(connections, status)
   const usesKey = !integration.auth.includes('oauth2') && integration.auth.includes('api_key')
+  // An integration that lives at the organisation's own address cannot connect before it is entered.
+  const needsAddress = integration.baseUrl !== null && !installation?.baseUrl
   const ready = integration.available && allowedHere && mayManage
   // One connection is the common case: its actions live on the card, once. Several get a row each.
   const several = connections.length > 1
@@ -383,7 +388,11 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
       ? scope === 'org'
         ? 'Each person connects their own account, under My connections.'
         : 'Your administrator connects this one for everyone.'
-      : null
+      : needsAddress
+        ? scope === 'org' && mayConfigure
+          ? 'Enter the address first'
+          : 'Your administrator has not entered the address yet.'
+        : null
 
   return (
     <li className="surface-panel space-y-3" aria-label={integration.title}>
@@ -407,6 +416,17 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
             <li key={p}>{p}</li>
           ))}
         </ul>
+      )}
+
+      {mayConfigure && integration.baseUrl && (
+        <BaseUrlField
+          field={integration.baseUrl}
+          installation={installation}
+          busy={busy}
+          onSave={baseUrl =>
+            update.mutateAsync({ integrationId: integration.id, body: { baseUrl } })
+          }
+        />
       )}
 
       {several ? (
@@ -562,7 +582,7 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
 }
 
 /** What the redirect said, once, above the cards. */
-function Outcome({
+export function Outcome({
   connectedName,
   error,
   errorWords,
@@ -606,8 +626,11 @@ function Outcome({
   return null
 }
 
-export function IntegrationCards({ scope, returnTo, errorWords, only }: IntegrationCardsProps) {
-  const { data, isLoading } = useIntegrationOverview()
+/**
+ * What the sign-in redirect said (`?connected=<id>` or `?integration_error=<code>`), kept in the
+ * page and cleared from the address, so a reload does not show it again.
+ */
+export function useRedirectOutcome() {
   const [params, setParams] = useSearchParams()
   const [outcome, setOutcome] = useState<{ connected: string | null; error: string | null }>({
     connected: null,
@@ -623,7 +646,18 @@ export function IntegrationCards({ scope, returnTo, errorWords, only }: Integrat
     next.delete('integration_error')
     setParams(next, { replace: true })
   }, [connectedParam, errorParam, params, setParams])
+  return { outcome, dismiss: () => setOutcome({ connected: null, error: null }) }
+}
 
+export function IntegrationCards({
+  scope,
+  returnTo,
+  errorWords,
+  only,
+  hideWhenEmpty,
+}: IntegrationCardsProps) {
+  const { data, isLoading } = useIntegrationOverview()
+  const { outcome, dismiss } = useRedirectOutcome()
   if (isLoading || !data) return <SectionPanelSkeleton rows={3} />
   const items = data.items.filter(item =>
     only !== undefined && item.integration.id !== only
@@ -649,20 +683,22 @@ export function IntegrationCards({ scope, returnTo, errorWords, only }: Integrat
         }
         error={outcome.error}
         errorWords={errorWords}
-        onDismiss={() => setOutcome({ connected: null, error: null })}
+        onDismiss={dismiss}
       />
       {items.length === 0 ? (
-        <EmptyState
-          icon={LinkIcon}
-          message="Nothing to connect yet"
-          description={
-            scope === 'mine'
-              ? 'When your administrator allows it, the accounts you can connect appear here.'
-              : only !== undefined
-                ? 'This integration is not available.'
-                : 'This app has no integrations to connect.'
-          }
-        />
+        hideWhenEmpty ? null : (
+          <EmptyState
+            icon={LinkIcon}
+            message="Nothing to connect yet"
+            description={
+              scope === 'mine'
+                ? 'When your administrator allows it, the accounts you can connect appear here.'
+                : only !== undefined
+                  ? 'This integration is not available.'
+                  : 'This app has no integrations to connect.'
+            }
+          />
+        )
       ) : (
         <ul className="space-y-3">
           {items.map(item => (

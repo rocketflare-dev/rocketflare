@@ -21,21 +21,33 @@
  *   member only those they may use, each parsing; `startIntegrationMcpConnectionRoute` connects
  *   the owner's own account to a server with no sign-in (no request leaves the app), and is the
  *   404 of an absent server to a member who may not use it; dark, both are 404.
- * - N7 PROMISED: each refuses a request with no credentials.
+ * - N8 PROMISED: the management of a remote MCP server: `getIntegrationMcpPolicyRoute` and
+ *   `listIntegrationMcpToolsRoute` answer the owner what parses; `updateIntegrationMcpTrustRoute`
+ *   changes the trust; `updateIntegrationMcpToolsRoute` refuses a tool the server never listed
+ *   (400); `refreshIntegrationMcpToolsRoute` with no connection is its 409; a member gets the 403
+ *   of each change and of the tool list; an unknown server is the 404 of each; removal answers 204
+ *   and the server is gone; dark, each is 404.
+ * - Each route refuses a request with no credentials.
  */
 
 import {
   addIntegrationMcpServerRoute,
   disconnectIntegrationConnectionRoute,
+  getIntegrationMcpPolicyRoute,
   getIntegrationOverviewRoute,
   listIntegrationConnectionsRoute,
   listIntegrationMcpServersRoute,
+  listIntegrationMcpToolsRoute,
+  refreshIntegrationMcpToolsRoute,
   removeIntegrationConnectionRoute,
+  removeIntegrationMcpServerRoute,
   startIntegrationConnectionRoute,
   startIntegrationMcpConnectionRoute,
   testIntegrationConnectionRoute,
   updateIntegrationInstallationRoute,
   updateIntegrationMcpPolicyRoute,
+  updateIntegrationMcpToolsRoute,
+  updateIntegrationMcpTrustRoute,
 } from '@rocketflare/kit-contracts/routes/integrations'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { apiKeyAuth, defineIntegration } from '@rocketflare/kit-integrations/define'
@@ -340,6 +352,104 @@ export const describeIntegrationsRoutes = conformance(
       )
     })
 
+    it('N8 integrations.mcp management: policy and tools parse; trust changes; a member gets 403; unknown is 404; removal is 204; dark is 404', async () => {
+      const { owner, member } = await org()
+      await expectAnswer(
+        host,
+        updateIntegrationMcpPolicyRoute,
+        await callAs(host, updateIntegrationMcpPolicyRoute, owner, { body: { mcpServers: 'any' } })
+      )
+      const policy = (await expectAnswer(
+        host,
+        getIntegrationMcpPolicyRoute,
+        await callAs(host, getIntegrationMcpPolicyRoute, owner)
+      )) as { mcpServers: string }
+      expect(policy.mcpServers).toBe('any')
+      const added = (await expectAnswer(
+        host,
+        addIntegrationMcpServerRoute,
+        await callAs(host, addIntegrationMcpServerRoute, owner, {
+          body: {
+            slug: 'managed',
+            title: 'Managed server',
+            url: 'https://mcp.conformance-ledger.example.com/managed',
+            auth: { kind: 'oauth2' },
+            ownership: 'org',
+            trust: 'untrusted',
+          },
+        })
+      )) as { id: string }
+      const id = added.id
+      const tools = (await expectAnswer(
+        host,
+        listIntegrationMcpToolsRoute,
+        await callAs(host, listIntegrationMcpToolsRoute, owner, params(id))
+      )) as { tools: unknown[] }
+      expect(tools.tools).toEqual([])
+      const trusted = (await expectAnswer(
+        host,
+        updateIntegrationMcpTrustRoute,
+        await callAs(host, updateIntegrationMcpTrustRoute, owner, {
+          ...params(id),
+          body: { trust: 'trusted' },
+        })
+      )) as { trust: string }
+      expect(trusted.trust).toBe('trusted')
+      // A tool the server never listed cannot be decided on.
+      const unlisted = await callAs(host, updateIntegrationMcpToolsRoute, owner, {
+        ...params(id),
+        body: { tools: [{ name: 'never_listed', exposed: true, sideEffects: null }] },
+      })
+      expect(unlisted.status).toBe(400)
+      // Nothing is connected, so there is no one to ask for its tools.
+      await expectRefusal(
+        await callAs(host, refreshIntegrationMcpToolsRoute, owner, params(id)),
+        declared(refreshIntegrationMcpToolsRoute, 409, 'not_connected')
+      )
+      const changes = [
+        [listIntegrationMcpToolsRoute, {}],
+        [refreshIntegrationMcpToolsRoute, {}],
+        [updateIntegrationMcpTrustRoute, { body: { trust: 'trusted' } }],
+        [
+          updateIntegrationMcpToolsRoute,
+          { body: { tools: [{ name: 'x', exposed: true, sideEffects: null }] } },
+        ],
+        [removeIntegrationMcpServerRoute, {}],
+      ] as const
+      for (const [route, extra] of changes) {
+        await expectRefusal(
+          await callAs(host, route, member, { ...params(id), ...extra }),
+          declared(route, 403)
+        )
+        await expectRefusal(
+          await callAs(host, route, owner, { params: { id: NO_SUCH_ID }, ...extra }),
+          declared(route, 404, 'not_found')
+        )
+        await expectRefusal(
+          await callAs(
+            host,
+            route,
+            owner,
+            { ...params(id), ...extra },
+            { without: 'integrations' }
+          ),
+          declared(route, 404, 'feature_disabled')
+        )
+      }
+      await expectRefusal(
+        await callAs(host, updateIntegrationMcpPolicyRoute, member, {
+          body: { mcpServers: 'off' },
+        }),
+        declared(updateIntegrationMcpPolicyRoute, 403)
+      )
+      const removed = await callAs(host, removeIntegrationMcpServerRoute, owner, params(id))
+      await expectAnswer(host, removeIntegrationMcpServerRoute, removed)
+      await expectRefusal(
+        await callAs(host, listIntegrationMcpToolsRoute, owner, params(id)),
+        declared(listIntegrationMcpToolsRoute, 404, 'not_found')
+      )
+    })
+
     const one = () => ({ params: { id: NO_SUCH_ID } })
     const integration = () => withIntegration
     itRequiresSignIn(host, getIntegrationOverviewRoute)
@@ -356,6 +466,9 @@ export const describeIntegrationsRoutes = conformance(
     itRequiresSignIn(host, removeIntegrationConnectionRoute, one)
     itRequiresSignIn(host, testIntegrationConnectionRoute, one)
     itRequiresSignIn(host, listIntegrationMcpServersRoute)
+    itRequiresSignIn(host, getIntegrationMcpPolicyRoute)
+    itRequiresSignIn(host, listIntegrationMcpToolsRoute, one)
+    itRequiresSignIn(host, removeIntegrationMcpServerRoute, one)
     itRequiresSignIn(host, startIntegrationMcpConnectionRoute, () => ({
       ...one(),
       body: { owner: 'user' },

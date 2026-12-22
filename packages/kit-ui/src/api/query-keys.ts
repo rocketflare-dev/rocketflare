@@ -88,6 +88,13 @@ const CORE_QUERY_KEYS = {
     overview: ['integrations', 'overview'] as const,
     /** The remote MCP servers the reader may use (all of them for an admin) */
     mcpServers: ['integrations', 'mcp', 'servers'] as const,
+    /** The organisation's rule for remote MCP servers */
+    mcpPolicy: ['integrations', 'mcp', 'policy'] as const,
+    /** A server's tools with the admin's decisions */
+    mcpTools: (serverId: string) => ['integrations', 'mcp', 'tools', serverId] as const,
+    /** The connections to remote MCP servers: `all` for an admin, `mine` for a member */
+    mcpConnections: (owner: 'all' | 'mine') =>
+      ['integrations', 'mcp', 'connections', owner] as const,
   },
   /** `/api/mcp/*` — the organisation's MCP server settings, its tool list and call log */
   mcp: {

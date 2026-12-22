@@ -66,7 +66,7 @@
     "kit-integrations/./connections#connectionInstance": { "kind": "function", "tier": "public", "hash": "5a10ab585bb4", "refs": ["ConnectionRow","ShapedSubject"] },
     "kit-integrations/./connections#createConnectionAs": { "kind": "function", "tier": "public", "hash": "7c214adf272b", "refs": ["IntegrationConnection","IntegrationsScope","NewConnection"] },
     "kit-integrations/./connections#disconnectConnectionAs": { "kind": "function", "tier": "public", "hash": "be44b88d4b1b", "refs": ["IntegrationConnection","IntegrationsScope"] },
-    "kit-integrations/./connections#listConnectionsAs": { "kind": "function", "tier": "public", "hash": "f0da5d1b0539", "refs": ["IntegrationConnectionListQuery","IntegrationConnectionState","IntegrationOwnerType","IntegrationsScope"] },
+    "kit-integrations/./connections#listConnectionsAs": { "kind": "function", "tier": "public", "hash": "aa66f1684c79", "refs": ["IntegrationConnectionListQuery","IntegrationConnectionState","IntegrationOwnerType","IntegrationsScope"] },
     "kit-integrations/./connections#loadConnectionFor": { "kind": "function", "tier": "public", "hash": "9e69991ceff1", "refs": ["ConnectionRow","IntegrationsScope"] },
     "kit-integrations/./connections#recordConnectionActivity": { "kind": "function", "tier": "public", "hash": "e2cb90c23cfd", "refs": ["ConnectionRow","IntegrationsScope"] },
     "kit-integrations/./connections#removeConnectionAs": { "kind": "function", "tier": "public", "hash": "e7e5acd384ed", "refs": ["IntegrationsScope"] },

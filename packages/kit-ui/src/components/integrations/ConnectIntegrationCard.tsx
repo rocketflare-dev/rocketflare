@@ -13,12 +13,8 @@ import {
 } from '@rocketflare/kit-contracts/integrations'
 import { useState } from 'react'
 import { useAuth } from '../../hooks/useAuth'
-import {
-  useConnectIntegration,
-  useConnectMcpServer,
-  useIntegrationMcpServers,
-  useIntegrationOverview,
-} from '../../hooks/useIntegrations'
+import { useConnectIntegration, useIntegrationOverview } from '../../hooks/useIntegrations'
+import { useConnectMcpServer, useIntegrationMcpServers } from '../../hooks/useMcpServers'
 import { usePermissions } from '../../hooks/usePermissions'
 import { instanceOf } from '../permissions/AbilityContext'
 import type { ChatCardProps } from '../plugins/plugin-slots'

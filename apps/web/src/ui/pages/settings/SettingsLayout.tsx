@@ -10,22 +10,31 @@
  * than no tab.
  */
 
+import { SparklesIcon } from '@heroicons/react/24/outline'
 import { IntegrationMark } from '@rocketflare/kit-ui/components/integrations/IntegrationCards'
+import { McpOverview } from '@rocketflare/kit-ui/components/integrations/McpOverview'
 import {
   groupTabs,
   PageHeader,
   type TabConfig,
   URLSectionNav,
 } from '@rocketflare/kit-ui/components/shared'
+import { MCP_TITLE } from '@rocketflare/kit-ui/display/mcp'
 import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
 import { useManageableIntegrations } from '@rocketflare/kit-ui/hooks/useManageableIntegrations'
+import { useManageableMcpServers } from '@rocketflare/kit-ui/hooks/useManageableMcpServers'
 import { type NavGuard, useNavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
 import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
 import { type KitUiUnit, useKitUi, useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import type { Actions, Subjects } from '@rocketflare/shared/permissions'
 import type { ReactElement } from 'react'
 import { Navigate, useSearchParams } from 'react-router'
-import { INTEGRATIONS_SETTINGS_GUARD, integrationTabId } from '../integrations-guards'
+import {
+  INTEGRATIONS_SETTINGS_GUARD,
+  integrationTabId,
+  MCP_OVERVIEW_TAB,
+  mcpServerTabId,
+} from '../integrations-guards'
 import AgentModelsSettings from './AgentModels'
 import AiSettings from './AI'
 import ApiKeys from './ApiKeys'
@@ -34,6 +43,7 @@ import General from './General'
 import GroupsSettings from './Groups'
 import IntegrationPage from './Integrations'
 import McpSettings from './Mcp'
+import McpServerPage from './McpServerPage'
 import People from './People'
 import PromptsSettings from './Prompts'
 import { CORE_SETTINGS_TABS, type CoreSettingsTabId } from './tabs'
@@ -148,11 +158,43 @@ export default function SettingsLayout({
       }
     }
   )
+  // AI tool connections: the organisation's rule and where one is added, then one item each. Who
+  // sees them is the matrix asked about the reserved `mcp` integration (`useManageableMcpServers`).
+  const mcp = useManageableMcpServers()
+  const [params, setParams] = useSearchParams()
+  const openServer = (slug: string) => {
+    const next = new URLSearchParams(params)
+    next.set('tab', mcpServerTabId(slug))
+    setParams(next)
+  }
+  const mcpTabs: (TabConfig & { group: string })[] = mcp.open
+    ? [
+        {
+          id: MCP_OVERVIEW_TAB,
+          label: MCP_TITLE,
+          icon: <SparklesIcon className="w-4 h-4" />,
+          content: <McpOverview onOpen={openServer} />,
+          group: 'Integrations',
+        },
+        ...mcp.servers.map(({ server, attention }) => ({
+          id: mcpServerTabId(server.slug),
+          label: server.title,
+          icon: <IntegrationMark title={server.title} iconUrl={null} small />,
+          badge: attention ? (
+            <>
+              <span className="sr-only">, needs attention</span>
+              <span aria-hidden className="size-2 shrink-0 rounded-full bg-warning" />
+            </>
+          ) : undefined,
+          content: <McpServerPage serverId={server.id} slug={server.slug} />,
+          group: 'Integrations',
+        })),
+      ]
+    : []
   const pluginTabs = unitTabs
     .filter(t => !absorbed.has(t.id))
     .map(({ guard: _guard, unit: _unit, plain: _plain, ...tab }) => tab)
   // A link to a tab that now lives on an integration's page (`?tab=search`) lands on that page.
-  const [params] = useSearchParams()
   const moved = absorbed.get(params.get('tab') ?? '')
   if (moved) {
     const next = new URLSearchParams(params)
@@ -172,7 +214,10 @@ export default function SettingsLayout({
       <URLSectionNav
         label="Settings sections"
         defaultTab="general"
-        groups={groupTabs([...coreTabs, ...integrationTabs, ...pluginTabs], 'Integrations')}
+        groups={groupTabs(
+          [...coreTabs, ...integrationTabs, ...mcpTabs, ...pluginTabs],
+          'Integrations'
+        )}
       />
     </div>
   )
