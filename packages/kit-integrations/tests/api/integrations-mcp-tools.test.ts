@@ -155,6 +155,12 @@ function toolCtx(w: World, who: Who | null, ctxDb: unknown = w.db): AgentToolCon
       ? personActor('runRequester', { userId, tenantId: w.tenant.id, role: 'member', groupIds: [] })
       : systemActor('fixture-zed'),
     features: ['integrations'],
+    ...(who
+      ? {
+          can: (action: string, subject: unknown) =>
+            as(w, who).auth.ability.can(action as never, subject as never),
+        }
+      : {}),
     ...(userId ? { requester: { userId, role: 'member', isAdmin: false, groups: [] } } : {}),
   } as AgentToolContext
 }
@@ -543,7 +549,7 @@ describe('R3 who acts, and the record of it', () => {
     expect(byName('acme_search').cards?.('{"ok":true}', { q: 'x' })).toEqual([])
   })
 
-  it('R3 a server nobody has connected yet is still offered in chat, as one tool that only shows the Connect card', async () => {
+  it('R3 a server nobody has connected yet is still offered in chat to whoever may manage it, as one tool that only shows the Connect card', async () => {
     const w = await world(db)
     await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'any' })
     const fake = fakeMcpServer({ tools: TOOLS })
@@ -557,7 +563,9 @@ describe('R3 who acts, and the record of it', () => {
         trust,
       })
       const name = trust === 'trusted' ? 'acme_connect' : 'wiki_connect'
-      const { byName } = await build(w, 'member', fake)
+      // A member never sees a server with nothing offered, so it is not offered to them.
+      expect((await build(w, 'member', fake)).names).not.toContain(name)
+      const { byName } = await build(w, 'admin', fake)
       const tool = byName(name)
       // It sends nothing and needs no approval, so chat offers it at either trust level.
       expect(offeredOn(tool, 'chat')).toBe(true)
@@ -573,6 +581,28 @@ describe('R3 who acts, and the record of it', () => {
       ])
     }
     expect(fake.calls).toHaveLength(0)
+  })
+
+  it('R2 the first connection lists the server’s tools for the admin, and until one is switched on chat says so', async () => {
+    const w = await world(db)
+    await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'any' })
+    const fake = fakeMcpServer({ tools: TOOLS })
+    const added = await addMcpServerAs(as(w, 'admin'), {
+      slug: 'acme',
+      title: 'Acme',
+      url: MCP_URL,
+      auth: { kind: 'none' },
+      ownership: 'user',
+      trust: 'trusted',
+    })
+    await startMcpConnectionAs(as(w, 'admin', fake), added.id, { owner: 'user' })
+    // Listed by the connection itself: nobody pressed Check for new tools.
+    const listed = await listMcpToolsAs(as(w, 'admin'), added.id)
+    expect(listed.tools.map(t => t.name).sort()).toEqual(TOOLS.map(t => t.name).sort())
+    // Nothing is offered until an admin switches one on: the one tool says what is missing.
+    const { byName, names } = await build(w, 'admin', fake)
+    expect(names).toEqual(['acme_connect'])
+    expect(JSON.parse(await call(byName('acme_connect'), {})).error).toBe('mcp_tools_off')
   })
 
   it('R3 a run’s call names the integration, the server, the connection, its owner and who it acted as, on the audit row and on every span', async () => {

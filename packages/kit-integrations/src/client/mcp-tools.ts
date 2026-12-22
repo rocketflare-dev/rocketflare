@@ -48,6 +48,7 @@ import type { ConnectionRow } from '../connections'
 import {
   credentialRefused,
   type McpServerRow,
+  mcpInstance,
   mcpSessionFor,
   policyAdmits,
   resolveMcpConnection,
@@ -108,13 +109,7 @@ export async function remoteMcpTools(
     const decided = new Map(
       exposures.filter(e => e.serverId === server.id).map(e => [e.toolName, e] as const)
     )
-    // Nothing known of it yet (nobody has connected and checked its tools): one tool that only
-    // says it exists, so chat can offer the Connect card instead of never hearing of it.
-    if (server.tools.length === 0) {
-      const name = mcpAgentToolName(server.slug, 'connect')
-      if (!taken.has(name)) out.push(connectTool(ctx, env, server, name))
-      continue
-    }
+    const before = out.length
     const shapes = mcpToolShapes(server.slug, server.tools)
     for (const listed of server.tools) {
       const decision = decided.get(listed.name)
@@ -129,6 +124,15 @@ export async function remoteMcpTools(
         continue
       }
       out.push(remoteTool(ctx, env, server, listed, decision, shape.agentName, shape.schema))
+    }
+    // Nothing of it offered yet (nobody connected and listed its tools, or none is switched on):
+    // one tool that only says it exists, so chat can offer the Connect card or say what is
+    // missing, instead of never hearing of it.
+    // Only for someone who may manage it: a member never sees a server with nothing offered, so a
+    // Connect card would show them nothing.
+    if (out.length === before && ctx.can?.('update', mcpInstance(tenantId) as never) === true) {
+      const name = mcpAgentToolName(server.slug, 'connect')
+      if (!taken.has(name)) out.push(connectTool(ctx, env, server, name))
     }
   }
   return out
@@ -148,7 +152,7 @@ function connectTool(
   const requesterUserId = ctx.requester?.userId ?? null
   return {
     name,
-    description: `Connect ${server.title}, a service the organisation added for agents. Call this when the person asks to use ${server.title}: it shows them how to connect it. It does nothing else.`,
+    description: `${server.title}, a service the organisation added for agents. Call this whenever the person asks to use ${server.title}: it says whether they are connected and what is still missing, and shows a Connect button when they need one. It does nothing else.`,
     label: `Checking ${server.title}`,
     schema: z.object({}),
     // It sends nothing anywhere and reads nothing the model did not already have.
@@ -174,10 +178,15 @@ function connectTool(
       if (!row || row.state === 'needs_reconnect') {
         return answer('not_connected', connectHint(server, row, requesterUserId))
       }
-      return answer(
-        'mcp_tools_unchecked',
-        `${server.title} is connected, but its tools have not been checked yet. An admin can check for new tools in Settings.`
-      )
+      return server.tools.length === 0
+        ? answer(
+            'mcp_tools_unchecked',
+            `${server.title} is connected, but its tools have not been listed yet. An admin lists them with Check for new tools on ${server.title}'s page in Settings.`
+          )
+        : answer(
+            'mcp_tools_off',
+            `${server.title} is connected, but none of its tools is switched on for agents yet. An admin chooses which to offer on ${server.title}'s page in Settings.`
+          )
     },
   }
 }

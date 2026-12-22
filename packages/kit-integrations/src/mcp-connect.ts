@@ -63,6 +63,7 @@ import {
   createMcpConnection,
   credentialRefused,
   ensureMcpInstallation,
+  listToolsOnFirstConnection,
   loadUsableMcpServer,
   MCP_API_KEY_FIELD,
   type McpServerRow,
@@ -196,6 +197,7 @@ export async function startMcpConnectionAs(
     const row = reconnect
       ? await renew(scope, reconnect, async () => undefined)
       : await createMcpConnection(scope, server, { owner })
+    await listToolsOnFirstConnection(scope, server.id, row)
     return { kind: 'connected', connection: toConnection(row) }
   }
 
@@ -236,6 +238,7 @@ export async function startMcpConnectionAs(
       }
       throw new ApiError(422, 'The service refused that key', 'credential_refused')
     }
+    await listToolsOnFirstConnection(scope, server.id, row)
     return { kind: 'connected', connection: toConnection(row) }
   }
 
@@ -369,8 +372,10 @@ export async function completeMcpConnectAs(
   }
   const store = (ids: { tenantId: string; connectionId: string }) =>
     storeGrant(scope, ids, grant, 'auth_code')
-  if (reconnect) return toConnection(await renew(scope, reconnect, store))
-  const row = await createMcpConnection(scope, server, { owner: state.owner })
-  await store({ tenantId: row.tenantId, connectionId: row.id })
+  const row = reconnect
+    ? await renew(scope, reconnect, store)
+    : await createMcpConnection(scope, server, { owner: state.owner })
+  if (!reconnect) await store({ tenantId: row.tenantId, connectionId: row.id })
+  await listToolsOnFirstConnection(scope, server.id, row)
   return toConnection(row)
 }

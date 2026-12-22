@@ -58,6 +58,7 @@ import {
   ValidationError,
 } from '@rocketflare/kit-core/http/errors'
 import { openSecret } from '@rocketflare/kit-core/identity/providers/internal/keyring'
+import { loggerFor } from '@rocketflare/kit-core/observability/logger'
 import { actorOfAuth } from '@rocketflare/kit-core/permissions/internal/actor'
 import { assertCanOn, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import { tenantInstance } from '@rocketflare/kit-core/permissions/internal/subjects'
@@ -800,13 +801,24 @@ export async function refreshMcpToolsAs(
   scope: IntegrationsScope,
   id: string
 ): Promise<IntegrationMcpServerToolsResponse> {
-  const { db, auth } = scope
+  const { auth } = scope
   const row = await loadMcpServerFor(scope, id, 'update')
   const acting: ActingParty = { actor: actorOfAuth(auth), userId: auth.user.id, actingAs: 'person' }
   const connection = await resolveMcpConnection(scope, row, acting)
   if (!connection) {
     throw new ConflictError('Connect to the server first', 'not_connected')
   }
+  const updated = await storeListedTools(scope, row, connection, acting)
+  return toToolsResponse(updated, await exposuresOf(scope.db, row.tenantId, [row.id]))
+}
+
+/** Ask the server for its tools through `connection` and keep them on its row. */
+async function storeListedTools(
+  scope: IntegrationsScope,
+  row: McpServerRow,
+  connection: ConnectionRow,
+  acting: ActingParty
+): Promise<McpServerRow> {
   let listed: IntegrationMcpTool[]
   try {
     const session = mcpSessionFor(envOf(scope), row, connection, acting)
@@ -828,14 +840,50 @@ export async function refreshMcpToolsAs(
     throw error
   }
   const fetchedAt = (scope.client?.now ?? (() => new Date()))()
-  const [updated] = await db
+  const [updated] = await scope.db
     .update(integrationMcpServers)
     .set({ tools: listed, toolsFetchedAt: fetchedAt })
     .where(
       and(eq(integrationMcpServers.tenantId, row.tenantId), eq(integrationMcpServers.id, row.id))
     )
     .returning()
-  return toToolsResponse(updated ?? row, await exposuresOf(db, row.tenantId, [row.id]))
+  return updated ?? row
+}
+
+/**
+ * The first connection to a server whose tools nobody has listed yet lists them, as the person
+ * who connected, so an admin finds them ready to switch on. Best effort: a failure leaves the
+ * list empty for Check for new tools, and never undoes the connection. Offering a tool stays the
+ * admin's choice.
+ */
+export async function listToolsOnFirstConnection(
+  scope: IntegrationsScope,
+  serverId: string,
+  connection: ConnectionRow
+): Promise<void> {
+  try {
+    const [row] = await scope.db
+      .select()
+      .from(integrationMcpServers)
+      .where(
+        and(
+          eq(integrationMcpServers.tenantId, connection.tenantId),
+          eq(integrationMcpServers.id, serverId)
+        )
+      )
+    if (!row || row.toolsFetchedAt !== null) return
+    const acting: ActingParty = {
+      actor: actorOfAuth(scope.auth),
+      userId: scope.auth.user.id,
+      actingAs: 'person',
+    }
+    await storeListedTools(scope, row, connection, acting)
+  } catch (err) {
+    loggerFor(scope.cfg, {}).warn(
+      { err, integration: MCP_INTEGRATION_ID, server: serverId },
+      'mcp: could not list a server’s tools on its first connection'
+    )
+  }
 }
 
 /**
