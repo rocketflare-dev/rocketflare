@@ -102,8 +102,8 @@ and `pnpm plugin list --available` for a published one first.
 
 1. **Settle with them**: whose account acts (the organisation's, each person's, or either), how X signs in (an
    API key, or a sign-in the person grants), what the app reads and writes there, and which writes need a yes.
-2. **The path**: `pnpm integration new <id> --auth apikey|oauth2 --in <domain|plugin>` writes the declaration,
-   its test and the operator's secret names. They fill in `hosts`, `health` and the tools, list it under the
+2. **The path**: `pnpm integration new <id> --auth apikey|oauth2 --in <domain|plugin>` (`--new-domain` when the
+   vendor gets a domain of its own) writes the declaration, its test and the operator's secret names. They fill in `hosts`, `health` and the tools, list it under the
    unit's `integrations` slot and run the scaffolded test, which uses `@testkit/integrations`
 3. **Who may connect or manage it** is the role matrix (`roles.md`, "Integrations"); never a screen of their own
 4. **Name the traps**: the rules in `.claude/rules/kit/integrations.md` (one client, no stored token, who

@@ -2,18 +2,27 @@
 /**
  * Scaffold an integration.
  *
- *     pnpm integration new <id> [--auth apikey|oauth2] [--in <domain|plugin>]
+ *     pnpm integration new <id> [--auth apikey|oauth2] [--in <domain|plugin>] [--new-domain]
+ *                          [--title <name>] [--host <api host>] [--login-host <oauth host>]
  *
  * Writes a `defineIntegration` (hosts, auth, health, a read tool and an approval-gated write tool),
  * its test, and, for OAuth, the operator's secret names in the shared contract and
- * `apps/web/.dev.vars.example`. Never overwrites a file. The plan is `src/integrations/new-integration.mjs`.
+ * `apps/web/.dev.vars.example`. With `--new-domain` the domain `--in` names (default: the id) is
+ * created too, with its line in `apps/web/src/app.ts` and `packages/shared/src/app.ts`. The new
+ * TypeScript is formatted with biome. Never overwrites a file. The plan is `src/integrations/new-integration.mjs`.
  *
  * Exit codes: 0 ok · 1 error.
  */
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { planIntegration, ScaffoldError, writePlan } from '../src/integrations/new-integration.mjs'
+import {
+  formatWritten,
+  planIntegration,
+  ScaffoldError,
+  writePlan,
+} from '../src/integrations/new-integration.mjs'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 const exists = rel => fs.existsSync(path.join(REPO_ROOT, rel))
@@ -36,19 +45,33 @@ function main(argv) {
   const [command, id, ...rest] = argv
   if (command !== 'new' || !id) {
     throw new ScaffoldError(
-      'Usage: pnpm integration new <id> [--auth apikey|oauth2] [--in <domain|plugin>]'
+      'Usage: pnpm integration new <id> [--auth apikey|oauth2] [--in <domain|plugin>] [--new-domain] [--title <name>] [--host <host>] [--login-host <host>]'
     )
   }
   const option = name => {
     const i = rest.indexOf(name)
     return i === -1 ? undefined : rest[i + 1]
   }
-  const unit = option('--in') ?? onlyDomain()
+  const newDomain = rest.includes('--new-domain')
+  const unit = option('--in') ?? (newDomain ? id.replace(/_/g, '-') : onlyDomain())
   if (!unit) {
-    throw new ScaffoldError('Which domain or plugin owns it? Add --in <domain|plugin>.')
+    throw new ScaffoldError(
+      'Which domain or plugin owns it? Add --in <domain|plugin>, or --new-domain to create one.'
+    )
   }
-  const plan = planIntegration({ id, auth: option('--auth') ?? 'apikey', unit, exists })
+  const plan = planIntegration({
+    id,
+    auth: option('--auth') ?? 'apikey',
+    unit,
+    exists,
+    newDomain,
+    title: option('--title'),
+    host: option('--host'),
+    loginHost: option('--login-host'),
+  })
   const written = writePlan(plan, REPO_ROOT, fs)
+  const skipped = formatWritten(written, { cwd: REPO_ROOT, run: execFileSync })
+  if (skipped) console.error(skipped)
   console.log(
     `Wrote:\n${written.map(f => `  ${f}`).join('\n')}\n\nNext:\n${plan.notes.map(n => `  - ${n}`).join('\n')}`
   )
