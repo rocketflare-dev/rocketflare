@@ -10,6 +10,10 @@ touches_surfaces: []
 requires_surfaces: []
 manual: false
 exports:
+  - row: kit-core/./admin/admin-console#LeaveSupportDeps
+    change: compatible
+  - row: kit-core/./admin/admin-console#SetGlobalAdminDeps
+    change: compatible
   - row: kit-contracts/./registry/contracts#KitContractsFrom
     change: compatible
   - row: kit-contracts/./registry/contracts#buildKitContracts
@@ -94,33 +98,7 @@ exports:
     change: compatible
   - row: kit-ui/./hooks/useHome#useHomeSummary
     change: compatible
-  - row: kit-integrations/./connect#ConnectScope
-    change: compatible
-  - row: kit-integrations/./connections#IntegrationsScope
-    change: compatible
-  - row: kit-integrations/./define#IntegrationDefinition
-    change: compatible
-  - row: kit-integrations/./define#IntegrationRevokeContext
-    change: compatible
-  - row: kit-integrations/./define#OAuth2Auth
-    change: compatible
-  - row: kit-sdk/./integrations#IntegrationDefinition
-    change: compatible
-  - row: kit-sdk/./integrations#OAuth2Auth
-    change: compatible
-  - row: kit-sdk/./integrations#IntegrationConsentContinue
-    change: compatible
-  - row: kit-sdk/./integrations#IntegrationConsentInput
-    change: compatible
-  - row: kit-sdk/./integrations#IntegrationConnectedContext
-    change: compatible
-  - row: kit-sdk/./schema-symbols#integrationConnections
-    change: compatible
-  - row: kit-sdk/./schema-symbols#integrationInstallations
-    change: compatible
   - row: kit-sdk/./types#KitSchema
-    change: compatible
-  - row: kit-core/./units/units#BeforeMembershipEndedContext
     change: compatible
   - row: kit-core/./units/units#UnitHooks
     change: compatible
