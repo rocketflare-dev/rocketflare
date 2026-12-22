@@ -142,6 +142,8 @@ export const integrationInstallationSchema = z.object({
   hasOwnAppSecret: z.boolean(),
   /** The organisation's own app's client id, which is not a secret. */
   ownAppClientId: z.string().nullable(),
+  /** When the organisation's own app secret expires, for the reminders; null when none was given. */
+  ownAppSecretExpiresAt: z.coerce.date().nullable(),
   /** The vendor's id for the organisation's account there (an Entra tenant id), once bound. */
   externalTenantId: z.string().nullable(),
   policy: integrationPolicySchema,

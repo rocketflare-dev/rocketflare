@@ -41,6 +41,7 @@ import {
 import { usePermissions } from '../../hooks/usePermissions'
 import { ConfirmModal, EmptyState, SectionPanelSkeleton } from '../shared'
 import { ApiKeyForm } from './ApiKeyForm'
+import { OwnAppSection } from './OwnAppSection'
 
 export interface IntegrationCardsProps {
   /** `org`: the organisation's accounts. `mine`: the reader's own. */
@@ -329,6 +330,14 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
             >
               Add another account
             </button>
+          )}
+          {mayConfigure && integration.auth.includes('oauth2') && (
+            <OwnAppSection
+              integration={integration}
+              installation={installation}
+              busy={busy}
+              onSave={body => update.mutateAsync({ integrationId: integration.id, body })}
+            />
           )}
           {mayConfigure && integration.ownership !== 'org' && installation && (
             <label className="flex items-center gap-2 text-sm">

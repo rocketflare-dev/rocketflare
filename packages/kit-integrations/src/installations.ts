@@ -51,6 +51,7 @@ export function toInstallation(row: InstallationRow): IntegrationInstallation {
     appMode: row.appMode,
     hasOwnAppSecret: row.ownAppSecretEnc !== null,
     ownAppClientId: row.ownAppClientId,
+    ownAppSecretExpiresAt: row.ownAppSecretExpiresAt,
     externalTenantId: row.externalTenantId,
     policy: row.policy,
     settings: row.settings,
@@ -205,6 +206,11 @@ export async function updateInstallationAs(
     }
   }
   const appMode = request.appMode ?? existing?.appMode ?? 'operator'
+  if (appMode === 'operator' && request.appMode === 'operator') {
+    // Back to the operator's app: the organisation's secret and its expiry are deleted, not kept.
+    own.ownAppSecretEnc = null
+    own.ownAppSecretExpiresAt = null
+  }
   const enabled = request.enabled ?? existing?.enabled ?? false
   const hasSecret =
     own.ownAppSecretEnc !== undefined
