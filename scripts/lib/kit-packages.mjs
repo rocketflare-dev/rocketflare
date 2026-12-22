@@ -1253,6 +1253,11 @@ const INTEGRATIONS_ENTRIES = Object.freeze([
   // connecting to one.
   'mcp',
   'mcp-connect',
+  // Receiving webhooks: the service and its handler the app's routes call (and a vendor-fixed
+  // path's router), and Standard Webhooks for the SDK and the test kit.
+  'webhooks-receive',
+  'webhooks-router',
+  'standard-webhooks',
 ])
 
 /** kit-mcp's public modules. */
@@ -1637,6 +1642,8 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'identity/providers/internal/keyring',
     // Signed state, which kit-sdk re-exports and kit-integrations' connect flows sign with.
     'identity/providers/internal/signed-state',
+    // Standard Webhooks: identity's events verify with it here; kit-integrations re-exports it.
+    'identity/idp/internal/standard-webhooks',
     'identity/sign-in/internal/plugin-login-methods',
     // The session resolver the database conformance suite reads through the driver.
     'identity/sessions/internal/sessions',

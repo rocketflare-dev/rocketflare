@@ -48,6 +48,7 @@
     "event.deliver",
     "knowledge.extract",
     "document.contextualize",
+    "integrations.inbox",
     "example-feature.ping"
   ],
   "features": [

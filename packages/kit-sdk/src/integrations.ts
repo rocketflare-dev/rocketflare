@@ -84,3 +84,12 @@ export {
   type OAuth2Auth,
   oauth2Auth,
 } from '@rocketflare/kit-integrations/define'
+/**
+ * Receiving webhooks at a path a vendor fixes in its console: `integrationWebhookRouter({ mode,
+ * id })` is a router for a public `outsideMounts` entry (`access: 'public'`, with its reason), the
+ * same gate, checks and answers as `/api/hooks/integrations/e/:endpointId` and `/a/:integrationId`.
+ * `signStandardWebhook` writes the `webhook-*` headers a Standard Webhooks receiver verifies.
+ */
+export { signStandardWebhook } from '@rocketflare/kit-integrations/standard-webhooks'
+export type { WebhookTarget } from '@rocketflare/kit-integrations/webhooks-receive'
+export { integrationWebhookRouter } from '@rocketflare/kit-integrations/webhooks-router'

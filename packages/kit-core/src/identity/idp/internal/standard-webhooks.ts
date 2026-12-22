@@ -9,6 +9,9 @@
  * The secret is `whsec_` and the base64 of the HMAC key. During a rotation the sender signs with the
  * old and the new secret, so a request carries two signatures and either verifies. A timestamp more
  * than five minutes from this server's clock is refused, which bounds a replay. Web Crypto only.
+ *
+ * It stays in kit-core because identity (here) verifies with it and a package never imports a later
+ * one; `@rocketflare/kit-integrations/standard-webhooks` re-exports it for webhooks in and out.
  */
 
 /** How far `webhook-timestamp` may be from this server's clock. */
@@ -66,4 +69,47 @@ export async function verifyStandardWebhook(
     if (await crypto.subtle.verify('HMAC', key, given, content)) return true
   }
   return false
+}
+
+/** Bytes to base64 with `btoa` (no `Buffer` in a Worker). */
+function bytesBase64(bytes: Uint8Array): string {
+  let binary = ''
+  for (const byte of bytes) binary += String.fromCharCode(byte)
+  return btoa(binary)
+}
+
+/**
+ * The `webhook-*` headers that sign `body` with `secret` (`whsec_` and the base64 of the key), as a
+ * sender writes them: the receiver's `verifyStandardWebhook` accepts them within the tolerance.
+ * `id` is the delivery's id, the same on every retry; `timestamp` defaults to now.
+ */
+export async function signStandardWebhook(
+  secret: string,
+  input: { id: string; body: string; timestamp?: Date }
+): Promise<{ 'webhook-id': string; 'webhook-timestamp': string; 'webhook-signature': string }> {
+  if (!secret.startsWith(SECRET_PREFIX))
+    throw new TypeError('A Standard Webhooks secret starts with whsec_')
+  const secretKey = base64Bytes(secret.slice(SECRET_PREFIX.length))
+  if (!secretKey || secretKey.length === 0)
+    throw new TypeError('The secret is not base64 after whsec_')
+  const timestamp = String(Math.floor((input.timestamp ?? new Date()).getTime() / 1000))
+  const key = await crypto.subtle.importKey(
+    'raw',
+    secretKey,
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  )
+  const content = new TextEncoder().encode(`${input.id}.${timestamp}.${input.body}`)
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, content))
+  return {
+    'webhook-id': input.id,
+    'webhook-timestamp': timestamp,
+    'webhook-signature': `v1,${bytesBase64(mac)}`,
+  }
+}
+
+/** A fresh secret in the Standard Webhooks form: `whsec_` and 32 random bytes in base64. */
+export function newStandardWebhookSecret(): string {
+  return `${SECRET_PREFIX}${bytesBase64(crypto.getRandomValues(new Uint8Array(32)))}`
 }

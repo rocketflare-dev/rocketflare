@@ -401,7 +401,7 @@ login (§2). The `connectors` and `m365` plugins (5.0.0) run on it; `freeagent` 
 operating it, `SETUP.md` and `docs/DEPLOY.md`.
 
 **Known gaps**
-- No inbound or outbound webhooks: an integration is called, it never pushes events
+- Inbound webhooks are received, verified, deduplicated and stored (`/api/hooks/integrations/e/:id` and `/a/:id`), but not yet turned into events, and endpoints are not yet made or rotated from a screen. No outbound webhooks
 - An admin can add a remote MCP server, connect it and pick its tools (`/api/integrations/mcp/…`), but agents are not offered its tools yet, and Settings has no screen for it
 - Revocation at the vendor is best effort and not retried. A member whose membership ends by removal, leaving, an identity provider's sync or event, or a `support` row ending has their own connections revoked first, before the operation's transaction; a block deletes them without a call, and deleting an organisation (a cascade over every member) revokes none. The kit has no account deletion
 - The vendor's redirect must return in the browser that started it (the session and the signed state name one person)

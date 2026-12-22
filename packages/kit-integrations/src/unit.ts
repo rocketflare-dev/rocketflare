@@ -2,7 +2,8 @@
  * kit-integrations as a unit of the app's `kit.units` (`@rocketflare/kit-core/units/units`): the
  * nightly re-seal of integration secrets under the current encryption key, and the rule that a
  * person's connections end with their membership (or everywhere, with a block), in the
- * transaction that ended it. An optional unit like knowledge: the line in `src/kit.ts`, and the
+ * transaction that ended it, and the `integrations.inbox` job a received webhook delivery
+ * enqueues (`./inbox-job.ts`). An optional unit like knowledge: the line in `src/kit.ts`, and the
  * schema line in `db/schema/index.ts`, are all it takes to have it or not.
  *
  * Its `tools` builder is the one place integrations reach the tool list: it builds the tools of
@@ -13,6 +14,8 @@
  */
 
 import type { ToolSourceUnit } from '@rocketflare/kit-ai/tool-loop/internal/context'
+import type { CoreJobType } from '@rocketflare/kit-contracts/registry/jobs'
+import type { JobHandler } from '@rocketflare/kit-core/jobs/internal/consumer'
 import { iterateTenants } from '@rocketflare/kit-core/jobs/internal/tenant-tasks'
 import { roleMatrixOf } from '@rocketflare/kit-core/permissions/internal'
 import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
@@ -20,6 +23,7 @@ import { eq } from 'drizzle-orm'
 import { integrationTools } from './client/tools'
 import { type HealthProbe, probeIdleConnections, settleFromCounters } from './health'
 import { homeIntegrations } from './home'
+import { handleIntegrationsInbox } from './inbox-job'
 import { endConnectionsOf, revokeConnectionsOf } from './lifecycle'
 import { sendExpiryNotices, stateChangeNotifier } from './notices'
 import { probeConnection } from './probe'
@@ -108,9 +112,17 @@ const pruneIntegrationData = iterateTenants(
   { feature: 'integrations' }
 )
 
+/** The core job types this unit handles: a received webhook delivery. */
+type KitIntegrationsJobType = Extract<CoreJobType, 'integrations.inbox'>
+
+const jobHandlers: { [T in KitIntegrationsJobType]: JobHandler<T> } = {
+  'integrations.inbox': handleIntegrationsInbox,
+}
+
 export const kitIntegrationsUnit = {
   id: KIT_UNIT_IDS.integrations,
   kind: 'kit',
+  jobHandlers,
   scheduledTasks: {
     '0 4 * * *': [rotateIntegrationSecrets, pruneIntegrationData],
     // Shares the hourly tick the agent sweep already has (both tomls): one wake, not two.

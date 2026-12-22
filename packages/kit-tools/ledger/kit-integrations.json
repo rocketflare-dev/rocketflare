@@ -207,7 +207,24 @@
     "kit-integrations/./schema#integrationOrgSettings": { "kind": "const", "tier": "public", "hash": "985012112a39", "refs": ["IntegrationMcpServerPolicy"] },
     "kit-integrations/./schema#integrationRefreshClaims": { "kind": "const", "tier": "public", "hash": "4243c0ea5245", "refs": [] },
     "kit-integrations/./schema#integrationWebhookEndpoints": { "kind": "const", "tier": "public", "hash": "29096f6eea9e", "refs": [] },
+    "kit-integrations/./standard-webhooks#WEBHOOK_TOLERANCE_S": { "kind": "const", "tier": "public", "hash": "601307f02c40", "refs": [] },
+    "kit-integrations/./standard-webhooks#newStandardWebhookSecret": { "kind": "function", "tier": "public", "hash": "2492886defa4", "refs": [] },
+    "kit-integrations/./standard-webhooks#signStandardWebhook": { "kind": "function", "tier": "public", "hash": "0368d8b524df", "refs": [] },
+    "kit-integrations/./standard-webhooks#verifyStandardWebhook": { "kind": "function", "tier": "public", "hash": "6797a19946b5", "refs": [] },
+    "kit-integrations/./standard-webhooks#webhookHeaders": { "kind": "function", "tier": "public", "hash": "058983c81b99", "refs": [] },
     "kit-integrations/./unit#integrationsHealthTask": { "kind": "const", "tier": "public", "hash": "866d5f0d5056", "refs": ["ScheduledTask"] },
-    "kit-integrations/./unit#kitIntegrationsUnit": { "kind": "const", "tier": "public", "hash": "d052b28d3d41", "refs": ["AgentToolContext","BeforeMembershipEndedContext","Database","MembershipEnded","ScheduledTask","Tool","homeIntegrations"] }
+    "kit-integrations/./unit#kitIntegrationsUnit": { "kind": "const", "tier": "public", "hash": "3ed918785820", "refs": ["AgentToolContext","BeforeMembershipEndedContext","Database","JobHandler","MembershipEnded","ScheduledTask","Tool","homeIntegrations"] },
+    "kit-integrations/./webhooks-receive#INTEGRATION_WEBHOOK_HANDSHAKE_MAX_BYTES": { "kind": "const", "tier": "public", "hash": "8bb555f6c71c", "refs": [] },
+    "kit-integrations/./webhooks-receive#INTEGRATION_WEBHOOK_MAX_BODY_BYTES": { "kind": "const", "tier": "public", "hash": "601307f02c40", "refs": [] },
+    "kit-integrations/./webhooks-receive#INTEGRATION_WEBHOOK_RATE_LIMIT": { "kind": "const", "tier": "public", "hash": "726ad6cf151f", "refs": [] },
+    "kit-integrations/./webhooks-receive#ReceiveWebhookEnv": { "kind": "interface", "tier": "public", "hash": "a1c9542155f8", "refs": ["HostSlice","IntegrationsConfig","IntegrationsDatabase","Logger","RateLimiter","ValidatedJobs"] },
+    "kit-integrations/./webhooks-receive#WebhookAnswer": { "kind": "interface", "tier": "public", "hash": "80132deae5b9", "refs": ["IntegrationWebhookHandshakeAnswer"] },
+    "kit-integrations/./webhooks-receive#WebhookDelivery": { "kind": "interface", "tier": "public", "hash": "90b17e191747", "refs": [] },
+    "kit-integrations/./webhooks-receive#WebhookTarget": { "kind": "interface", "tier": "public", "hash": "22f193884f68", "refs": ["IntegrationWebhookMode"] },
+    "kit-integrations/./webhooks-receive#receiveWebhook": { "kind": "function", "tier": "public", "hash": "3f291f7c8a56", "refs": ["ReceiveWebhookEnv","WebhookAnswer","WebhookDelivery","WebhookTarget"] },
+    "kit-integrations/./webhooks-receive#webhookMiss": { "kind": "function", "tier": "public", "hash": "2bac25e7fced", "refs": ["NotFoundError"] },
+    "kit-integrations/./webhooks-receive#webhooksShipped": { "kind": "function", "tier": "public", "hash": "701f72d273f1", "refs": ["HostSlice","IntegrationsConfig"] },
+    "kit-integrations/./webhooks-router#integrationWebhookRouter": { "kind": "function", "tier": "public", "hash": "9143def02005", "refs": ["AppEnv","WebhookTarget"] },
+    "kit-integrations/./webhooks-router#receiveWebhookAt": { "kind": "function", "tier": "public", "hash": "18ad09d4a73b", "refs": ["AppContext","WebhookTarget"] }
   }
 }
