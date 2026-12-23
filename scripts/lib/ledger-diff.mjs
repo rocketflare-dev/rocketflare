@@ -572,19 +572,33 @@ export function withExports(text, { entries, added = [], internal = [] }) {
       ...(e.use ? [`    use: ${q(e.use)}`] : []),
     ]),
   ]
+  // An app must look at a changed, deprecated or removed export: those are listed one by one. An
+  // addition asks nothing of it, and a kit-internal row promises nothing: each is one sentence (the
+  // released ledger, `packages/kit-tools/ledger/`, lists every row).
+  const addedCount = added.reduce((n, a) => n + a.count, 0)
+  const fresh = added.filter(a => a.newPackage).map(a => `\`${a.scope}\``)
   const table = [
     '',
-    '| Export | Change | Replacement |',
-    '|---|---|---|',
-    ...entries.map(
-      e =>
-        `| \`${e.row}${e.member ? `.${e.member}` : ''}\` | ${e.change} | ${e.use ? `\`${e.use}\`` : ''} |`
-    ),
-    ...added.map(
-      a => `| \`${a.scope}\`${a.newPackage ? ' (new package)' : ''} | ${a.count} added |  |`
-    ),
+    ...(entries.length > 0
+      ? [
+          '| Export | Change | Replacement |',
+          '|---|---|---|',
+          ...entries.map(
+            e =>
+              `| \`${e.row}${e.member ? `.${e.member}` : ''}\` | ${e.change} | ${e.use ? `\`${e.use}\`` : ''} |`
+          ),
+          '',
+        ]
+      : []),
+    ...(addedCount > 0
+      ? [
+          `${addedCount} public export${addedCount === 1 ? '' : 's'} added${fresh.length > 0 ? ` (new package${fresh.length === 1 ? '' : 's'}: ${fresh.join(', ')})` : ''}: an addition asks nothing of an app; the ledger lists each.`,
+        ]
+      : []),
     ...(internal.length > 0
-      ? ['', `Kit-internal rows changed (no promise): ${internal.map(k => `\`${k}\``).join(', ')}.`]
+      ? [
+          `${internal.length} kit-internal row${internal.length === 1 ? '' : 's'} changed (no promise).`,
+        ]
       : []),
   ]
   const withYaml =

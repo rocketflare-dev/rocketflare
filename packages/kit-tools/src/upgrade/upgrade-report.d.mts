@@ -32,6 +32,8 @@ export function runsCodeLines(
 export function lineCountGroups(entries: { path: string; why: string }[]): [string, string[]][]
 export function howToApplyLines(note: UpgradePlan['notes'][number], at?: string): string[]
 export function reportJson(plan: UpgradePlan, extra?: Record<string, unknown>): Record<string, unknown>
+/** The "Export changes" lines: additions named only in a package the app edited, else counted. */
+export function exportChangeLines(plan: Pick<UpgradePlan, 'exportChanges'> & { packages?: Partial<UpgradePlan['packages']> }): string[]
 export function reportMarkdown(plan: UpgradePlan, options: { diffDir: string; run?: RunInfo | null }): string
 export function writeReport(
   workDir: string,

@@ -701,11 +701,11 @@ describe('what the release note carries', () => {
     expect(noteProblems(note, { version: '1.3.0' })).toEqual([])
     expect(parseNote(note)?.data.exports).toEqual(exp.entries)
     expect(note).toContain(
-      `A summary sentence.\n\n| Export | Change | Replacement |\n|---|---|---|\n| \`${A}\` | compatible |  |\n| \`${B}\` | deprecated | \`alpha\` |\n| \`kit-fx/./a\` | 1 added |  |\n\nKit-internal rows changed (no promise): \`kit-fx/./a#inner (added)\`.\n\n## How to apply`
+      `A summary sentence.\n\n| Export | Change | Replacement |\n|---|---|---|\n| \`${A}\` | compatible |  |\n| \`${B}\` | deprecated | \`alpha\` |\n\n1 public export added: an addition asks nothing of an app; the ledger lists each.\n1 kit-internal row changed (no promise).\n\n## How to apply`
     )
   })
 
-  it('sums a new package’s additions as one line, and an old package’s by subpath', () => {
+  it('counts the additions in one sentence, naming a new package; no table without a change to look at', () => {
     const diff = diffLedgers(new Map([[A, storedOf(live(A))]]), [
       live(A),
       live(B),
@@ -724,7 +724,10 @@ describe('what the release note carries', () => {
     const note = withExports(NOTE, exp)
     expect(noteProblems(note, { version: '1.3.0' })).toEqual([])
     expect(parseNote(note)?.data.exports).toBeUndefined()
-    expect(note).toContain('| `kit-new` (new package) | 2 added |  |')
+    expect(note).toContain(
+      '5 public exports added (new package: `kit-new`): an addition asks nothing of an app; the ledger lists each.'
+    )
+    expect(note).not.toContain('| Export |')
   })
 
   it('nothing to say: the note is byte for byte what it was', () => {

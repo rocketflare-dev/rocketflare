@@ -247,6 +247,33 @@ export function howToApplyLines(note, at = note.path) {
 }
 
 /** The report as Markdown. `diffDir` is where the diffs it names were written, relative to root. */
+/**
+ * The "Export changes" lines. A package the app edited may already define a name the release adds,
+ * so there its additions are named; elsewhere an addition asks nothing of the app and is counted
+ * (the release's ledger names each). A removed or changed export is always named.
+ */
+export function exportChangeLines(plan) {
+  const editedPackages = new Set(
+    ['merged', 'conflicts', 'appFileThere', 'deletedByApp'].flatMap(k =>
+      (plan.packages?.[k] ?? []).map(x => x.id)
+    )
+  )
+  return list(plan.exportChanges ?? [], e =>
+    [
+      `${e.package}:`,
+      e.added.length
+        ? editedPackages.has(e.package)
+          ? `added (this app edited the package: check for a name it already uses) ${e.added.map(code).join(', ')}`
+          : `${e.added.length} added`
+        : null,
+      e.removed.length ? `removed ${e.removed.map(code).join(', ')}` : null,
+      e.changed.length ? `changed ${e.changed.map(code).join(', ')}` : null,
+    ]
+      .filter(Boolean)
+      .join(' ')
+  )
+}
+
 export function reportMarkdown(plan, { diffDir, run = null } = {}) {
   const at = p => code(`${diffDir}/${p}`)
   const out = []
@@ -577,19 +604,7 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
     ],
     'The upgrade writes a migration with `drizzle-kit generate` when a table changed, with no terminal (a question it would ask is listed here instead), and reads it for statements that are not plainly additive; it never connects to a database. Read the new SQL, then `pnpm db:generate --check` (a scratch database) and `pnpm db:migrate`.'
   )
-  section(
-    'Export changes',
-    list(plan.exportChanges, e =>
-      [
-        `${e.package}:`,
-        e.added.length ? `added ${e.added.map(code).join(', ')}` : null,
-        e.removed.length ? `removed ${e.removed.map(code).join(', ')}` : null,
-        e.changed.length ? `changed ${e.changed.map(code).join(', ')}` : null,
-      ]
-        .filter(Boolean)
-        .join(' ')
-    )
-  )
+  section('Export changes', exportChangeLines(plan))
   if (plan.notes.length) {
     out.push('## What a person must do (porting notes)', '')
     if (plan.porting) out.push(portingCountLine(plan.porting), '')

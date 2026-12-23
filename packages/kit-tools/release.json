@@ -1889,7 +1889,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.14.0",
-      "digest": "f543a5724091bcc19640341d5153db4929137420d9d1f8e8621abbcff6702fc5",
+      "digest": "112bff93f56a9ac34a98ac37fe6a741d6eadead5e0f21e58f32c8918353b8827",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -2186,8 +2186,8 @@
         "src/upgrade/update-check-lib.mjs": "663bba88c20a8f1c7d82db4115e677112fd979a14e30fc480bba7d592d626644",
         "src/upgrade/upgrade-plan.d.mts": "9a3100c71548700c001902f8e7bd3414448171c9d54f841c9f04671b1df27438",
         "src/upgrade/upgrade-plan.mjs": "b46308713222173c30ea1923e36b787a5291e8b28991e91cc6f186cabedc9d4c",
-        "src/upgrade/upgrade-report.d.mts": "97764f93bc2da8c2ac5cbd101ac3d0ca6526a1a93bab2f25d777b83138639335",
-        "src/upgrade/upgrade-report.mjs": "a1f0708c23bf11d72597568485245419483a9db79ebd26d37088ceb19d6ea93f",
+        "src/upgrade/upgrade-report.d.mts": "a32bb411da959f817fb41ca376b4fc22a33d59823c8d3e06d959cc5d77c1f6e8",
+        "src/upgrade/upgrade-report.mjs": "eaf609534b1391438f0ea7ca3090ac0a55cca940a0edc30bbbe2ff3e4bf6c052",
         "src/upgrade/upgrade-run.d.mts": "8710804cb1e74c0c12059faca1fd93b404b82c19d7ec8f463eae83ad63c7547d",
         "src/upgrade/upgrade-run.mjs": "d9de1442e462615d94dc8af2f7cb860611df0c97acc10e57fb99ec83da9c185f",
         "src/upgrade/verify-lib.d.mts": "38af825146e2435c87711ef0a00fbc2fb4c198a91090c2dc76f3403d3758959d",
@@ -2343,6 +2343,7 @@
         "tests/config/upgrade-moved-tests.test.ts": "18b51e653c7431925b350d9fbed0d0b7053ff04966cf5d5613f0ee234b57a2d6",
         "tests/config/upgrade-paths.test.ts": "b342c614883e26e8d880fe4f35abcf91adab6a0b6758df7b843eddbab6d1895b",
         "tests/config/upgrade-refusals.test.ts": "65a84da4ed096e650910b099248c21113bb24034b48f9434d12155e7c30b3ceb",
+        "tests/config/upgrade-report-exports.test.ts": "379de9b2859e25aaccea1e7f795cc480a86f553af46cc804d9bfec15619330ce",
         "tests/config/upgrade-report-steps.test.ts": "5021cfc744db49df0cd23e3a4f952f4b12128af32de1cbe74f2f99398d6982c8",
         "tests/config/upgrade-runs-code.test.ts": "d2eadadf6acdb897d5460f6e64f32a9305e17f94647033d6218992b6a987b5a5",
         "tests/config/upgrade-scaffold-merge.test.ts": "0898d3f45a1f80edba69551d94375bd6ad6356a5ca6a207d90c02a7c70ac4529",
