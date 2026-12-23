@@ -1889,7 +1889,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.14.0",
-      "digest": "a8262eaf92c74d10303a3d1919b6512635798efea731916ee2c03f20d1b0a0b3",
+      "digest": "f543a5724091bcc19640341d5153db4929137420d9d1f8e8621abbcff6702fc5",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1976,7 +1976,7 @@
         "src/checks/instance-checks.ts": "5b939903366d2e25894b60fe2c48d44607d0033a4f2380318dcfd2990bdbfa24",
         "src/checks/node-apis.ts": "a3679f1739df824a800cb1be7db8bd7844397ef8f37abf944820353d3a928d5c",
         "src/checks/shared-imports.ts": "d2c7b36f4360e3196beddefcb513973ea5d3f3c47a23a36cd17aa624047fd312",
-        "src/checks/unscoped.ts": "6e8a34cdc7ff75bdfd3f81e2b9868d548dce97e498c8a93667c312e877c8eb08",
+        "src/checks/unscoped.ts": "d34ac2343db2cbc36d73bacce89716c3d8da1b3cde35f419405aad1b7f88f36d",
         "src/database/db-roles.ts": "f0e2e5ae54d7680bc8f3271ebb2b11db76abf1811cc7a44f3e969afb2b6fb25f",
         "src/database/internal/sql.ts": "ba0b5c4cf08ef7d28a032bb436ccb42a0d46f98b7a250def886f19e9d6c74b80",
         "src/database/internal/statement-order.d.mts": "0a35fd74554fcc742fa81cc4b2ef9e34cb7bbbb6dc033f5789f2e18133b5157f",
