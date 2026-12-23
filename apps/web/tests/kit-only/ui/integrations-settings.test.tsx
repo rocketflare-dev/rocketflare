@@ -344,26 +344,37 @@ describe('Settings → Integrations', () => {
     expect(await screen.findByText('Nothing to connect yet')).toBeInTheDocument()
   })
 
-  it('R2: Turn off asks first, then turns that connection off', async ({ skip }) => {
+  it("R2: Turn off asks first, then turns that connection off and, the organisation's last, the integration too", async ({
+    skip,
+  }) => {
     const role = manager()
     if (!role) return skip('no role of this app manages integrations')
     const fetchMock = stub({
       [`POST /api/integrations/connections/${ID(1)}/disconnect`]: connection(1, 'calendar', {
         state: 'disconnected',
       }),
+      'PUT /api/integrations/calendar/installation': installation('calendar'),
     })
     await renderAdminTab(role)
     const calendar = screen.getByRole('listitem', { name: 'Calendar' })
     fireEvent.click(mainButton(calendar, 'Turn off'))
     const dialog = await screen.findByRole('dialog')
-    expect(
-      within(dialog).getByText(/stops working until someone connects it again/)
-    ).toBeInTheDocument()
+    expect(within(dialog).getByText(/turned off for everyone/)).toBeInTheDocument()
     fireEvent.click(mainButton(dialog, 'Turn off'))
     await waitFor(() =>
       expect(
         fetchMock.mock.calls.some(
           ([url, init]) => String(url).endsWith(`${ID(1)}/disconnect`) && init?.method === 'POST'
+        )
+      ).toBe(true)
+    )
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(
+          ([url, init]) =>
+            String(url).endsWith('/calendar/installation') &&
+            init?.method === 'PUT' &&
+            JSON.parse(String(init.body)).enabled === false
         )
       ).toBe(true)
     )

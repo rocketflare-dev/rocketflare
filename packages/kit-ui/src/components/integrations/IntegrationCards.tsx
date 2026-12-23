@@ -305,6 +305,7 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
   const update = useUpdateIntegrationInstallation()
   const [keyFormFor, setKeyFormFor] = useState<{ connectionId?: string } | null>(null)
   const [confirming, setConfirming] = useState<IntegrationConnection | null>(null)
+  const [confirmingOff, setConfirmingOff] = useState(false)
   const [result, setResult] = useState<TestResult | null>(null)
 
   const { integration, installation } = item
@@ -352,6 +353,15 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
       return at && (!latest || at > latest) ? at : latest
     }, null)
   const checked = status === 'none' || status === 'disconnected' ? null : checkedSentence(checkedAt)
+
+  /**
+   * An admin turning off the organisation's last working account turns the integration off too:
+   * otherwise one people may connect themselves stays offered in chat, with a Connect card.
+   */
+  function turnsIntegrationOff(connection: IntegrationConnection | null): boolean {
+    if (!connection || scope !== 'org' || !mayConfigure || off) return false
+    return !connections.some(c => c.id !== connection.id && c.state !== 'disconnected')
+  }
 
   /** Connecting an integration an admin turned off turns it back on first. */
   async function ensureOn() {
@@ -498,6 +508,33 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
             {TURN_OFF_LABEL}
           </button>
         )}
+        {/* Turned off, where the admin has no Connect of their own that would turn it back on. */}
+        {off && mayConfigure && !allowedHere && (
+          <button
+            type="button"
+            className="btn btn-sm btn-primary pointer-coarse:min-h-11"
+            disabled={busy}
+            onClick={() =>
+              update.mutate({ integrationId: integration.id, body: { enabled: true } })
+            }
+          >
+            Turn on
+          </button>
+        )}
+        {/* Nothing of the organisation's to turn off, and still on: people may connect their own. */}
+        {active.length === 0 && mayConfigure && !off && integration.ownership !== 'org' && (
+          <button
+            type="button"
+            className="btn btn-sm btn-ghost pointer-coarse:min-h-11"
+            disabled={busy}
+            onClick={() => {
+              setResult(null)
+              setConfirmingOff(true)
+            }}
+          >
+            {TURN_OFF_LABEL}
+          </button>
+        )}
         {integration.many && ready && connections.length > 0 && (
           <button
             type="button"
@@ -606,16 +643,47 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
         }}
       />
       <ConfirmModal
+        isOpen={confirmingOff}
+        title={`Turn off ${integration.title}?`}
+        message={`${integration.title} is turned off for everyone, and its tools leave chat and agents, until an admin connects it again. What it already collected stays.`}
+        confirmText={TURN_OFF_LABEL}
+        confirmButtonClass="btn-error"
+        isLoading={update.isPending}
+        onCancel={() => setConfirmingOff(false)}
+        onConfirm={() =>
+          update.mutate(
+            { integrationId: integration.id, body: { enabled: false } },
+            { onSuccess: () => setConfirmingOff(false) }
+          )
+        }
+      />
+      <ConfirmModal
         isOpen={confirming !== null}
         title={`Turn off ${integration.title}?`}
-        message={`${integration.title} stops working until someone connects it again. What it already collected stays.`}
+        message={
+          turnsIntegrationOff(confirming)
+            ? `${integration.title} is turned off for everyone, and its tools leave chat and agents, until an admin connects it again. What it already collected stays.`
+            : `${integration.title} stops working until someone connects it again. What it already collected stays.`
+        }
         confirmText={TURN_OFF_LABEL}
         confirmButtonClass="btn-error"
         isLoading={turnOff.isPending}
         onCancel={() => setConfirming(null)}
-        onConfirm={() =>
-          confirming && turnOff.mutate(confirming.id, { onSuccess: () => setConfirming(null) })
-        }
+        onConfirm={() => {
+          if (!confirming) return
+          const offForEveryone = turnsIntegrationOff(confirming)
+          turnOff.mutate(confirming.id, {
+            onSuccess: async () => {
+              if (offForEveryone) {
+                await update.mutateAsync({
+                  integrationId: integration.id,
+                  body: { enabled: false },
+                })
+              }
+              setConfirming(null)
+            },
+          })
+        }}
       />
     </li>
   )
