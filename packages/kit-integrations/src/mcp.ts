@@ -13,7 +13,7 @@
  *
  * **Who may do what is the role matrix's**, asked of `Integration { integrationId: 'mcp' }`: `read`
  * to list and read the policy, `create` to add, `update` to refresh, choose a tool's approval or
- * set the policy, `delete` to remove. Never a role name. Every entry point asserts for itself in the order
+ * set the policy or edit a server, `delete` to remove. Never a role name. Every entry point asserts for itself in the order
  * `connections.ts` documents: the flag, the row by the caller's tenant (404), then the ability.
  *
  * - **The policy narrows, never grants**: `off` (no row) refuses every add and offers nothing;
@@ -22,7 +22,9 @@
  * - **Each tool has one choice**, a row by name (`approvalOf`): it starts as `mcpDefaultApproval`
  *   says (read-only: allow; else ask) when its server first lists it, and an admin changes it.
  * - **A change to a tool's choice writes `integration.mcp_exposure_changed`**, naming who made it,
- *   with the decisions before and after. Adding and removing a server write it too.
+ *   with the decisions before and after. Adding, editing and removing a server write it too.
+ * - **An address is checked before it is kept** (`assertMcpServerAnswers`): on add and on a new
+ *   address, something must answer it. Any HTTP answer counts, a 401 included.
  * - **No credential leaves**: an API key is sealed in the vault on the way in; a server on the wire
  *   says nothing of how it signs in beyond its kind.
  */
@@ -45,7 +47,9 @@ import {
   mcpLogoSchema,
   mcpToolSideEffects,
   type UpdateIntegrationMcpPolicyRequest,
+  type UpdateIntegrationMcpServerRequest,
   type UpdateIntegrationMcpToolsRequest,
+  updateIntegrationMcpServerRequestSchema,
 } from '@rocketflare/kit-contracts/integrations'
 import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
 import { deploymentFeatures } from '@rocketflare/kit-core/features/internal/resolve'
@@ -98,6 +102,7 @@ import { type IntegrationUnit, type RegisteredIntegration, registeredIntegration
 import { revokeAtVendor } from './revoke'
 import {
   integrationConnections,
+  integrationCredentials,
   integrationInstallations,
   integrationMcpServers,
   integrationMcpToolExposures,
@@ -521,11 +526,47 @@ export function assertMayConnectMcp(
   }
 }
 
+/** How long the address check waits for any answer. */
+export const MCP_ADDRESS_CHECK_TIMEOUT_MS = 5_000
+
+/**
+ * Does anything answer at `url`? One `HEAD`, no credential, no redirect followed (`manual`: workerd
+ * throws on `error`), cut off after `MCP_ADDRESS_CHECK_TIMEOUT_MS`. Any HTTP answer counts, a 401,
+ * a 405 or a redirect included: the address names a server, which is all this asks. A failure to
+ * reach it (no such name, refused, no answer in time) is a 422 naming the host, so a mistyped
+ * address is caught before it is kept. The URL guard is asked again first, so nothing private is
+ * ever called, however the service is reached.
+ */
+async function assertMcpServerAnswers(
+  scope: Pick<IntegrationsScope, 'client'>,
+  url: string
+): Promise<void> {
+  const target = guardedUrl(url)
+  if (!target) throw new BadRequestError('The address is not one the app may call', 'invalid_url')
+  const fetchImpl = scope.client?.fetch ?? fetch
+  try {
+    const response = await fetchImpl(target, {
+      method: 'HEAD',
+      redirect: 'manual',
+      credentials: 'omit',
+      signal: AbortSignal.timeout(MCP_ADDRESS_CHECK_TIMEOUT_MS),
+    })
+    await response.body?.cancel().catch(() => {})
+  } catch {
+    throw new ApiError(
+      422,
+      `Nothing answered at ${target.hostname}. Check the address.`,
+      'mcp_server_unreachable'
+    )
+  }
+}
+
 /**
  * `POST /api/integrations/mcp/servers` → 201. The request is checked again here (the URL's guard,
- * the slug), not only by the route, so a service called any other way holds the same rule. An
- * organisation server with no sign-in, or with the organisation's key, is connected at once; no
- * call reaches the server until its tools are refreshed.
+ * the slug), not only by the route, so a service called any other way holds the same rule. The
+ * address must answer (`assertMcpServerAnswers`). An organisation server with no sign-in, or with
+ * the organisation's key, is connected at once; nothing else reaches the server until its tools
+ * are refreshed.
  */
 export async function addMcpServerAs(
   scope: IntegrationsScope,
@@ -559,6 +600,7 @@ export async function addMcpServerAs(
       'invalid_credentials'
     )
   }
+  await assertMcpServerAnswers(scope, body.url)
   await ensureMcpInstallation(scope)
   let row: McpServerRow | undefined
   try {
@@ -599,6 +641,169 @@ export async function addMcpServerAs(
     tools: [],
   })
   return toMcpServer(row, [])
+}
+
+/** Is `a` the same way of signing in as `b`? The kind decides; a key's place is the same key. */
+function sameSignIn(a: McpServerRow['auth'], b: McpServerRow['auth']): boolean {
+  return a.kind === b.kind
+}
+
+/** Is `a` exactly `b`, the key's place and header included? Field by field: jsonb reorders keys. */
+function sameAuth(a: McpServerRow['auth'], b: McpServerRow['auth']): boolean {
+  if (a.kind !== 'api_key' || b.kind !== 'api_key') return a.kind === b.kind
+  return a.place === b.place && (a.headerName ?? null) === (b.headerName ?? null)
+}
+
+/**
+ * `PATCH /api/integrations/mcp/servers/:id`: change its name, address or how it signs in, checked
+ * as the add is, asking `update`. The slug never changes: its tools keep their names.
+ *
+ * **A new address or a new kind of sign-in is another server as far as credentials go**: the
+ * address must answer first (`assertMcpServerAnswers`), then each connection's sign-in is revoked
+ * at the old server (best effort, before anything is deleted, as a removal does), and in one
+ * transaction every connection is deleted (its credentials and its owner's own choices with it),
+ * the admin's choices for its tools too, and what was found about the old server (its tools,
+ * their caching hints, the protocol, the sign-in discovery and any registered client, the logo).
+ * An organisation server with no sign-in is connected again at once, as the add does; its tools
+ * are listed when they are next checked. A new name alone keeps everything.
+ */
+export async function updateMcpServerAs(
+  scope: IntegrationsScope,
+  id: string,
+  request: UpdateIntegrationMcpServerRequest
+): Promise<IntegrationMcpServer> {
+  const { db, auth } = scope
+  const row = await loadMcpServerFor(scope, id, 'update')
+  const parsed = updateIntegrationMcpServerRequestSchema.safeParse(request)
+  if (!parsed.success) throw new ValidationError(parsed.error.issues)
+  const body = parsed.data
+  const fields: ('title' | 'url' | 'auth')[] = []
+  if (body.title !== undefined && body.title !== row.title) fields.push('title')
+  if (body.url !== undefined && body.url !== row.url) fields.push('url')
+  if (body.auth !== undefined && !sameAuth(body.auth, row.auth)) {
+    fields.push('auth')
+  }
+  if (fields.length === 0) {
+    return toMcpServer(row, await exposuresOf(db, row.tenantId, [row.id]))
+  }
+  const nextAuth = body.auth ?? row.auth
+  const nextUrl = body.url ?? row.url
+  const reset = nextUrl !== row.url || !sameSignIn(nextAuth, row.auth)
+  const scoped = and(
+    eq(integrationMcpServers.tenantId, row.tenantId),
+    eq(integrationMcpServers.id, row.id)
+  )
+  if (!reset) {
+    const [updated] = await db
+      .update(integrationMcpServers)
+      .set({
+        title: body.title ?? row.title,
+        auth: nextAuth,
+        updatedByUserId: auth.user.id,
+      })
+      .where(scoped)
+      .returning()
+    if (!updated) throw new NotFoundError('Not found: MCP server')
+    await recordExposureChange(scope, {
+      serverId: row.id,
+      slug: row.slug,
+      server: 'edited',
+      fields,
+      tools: [],
+    })
+    return toMcpServer(updated, await exposuresOf(db, row.tenantId, [row.id]))
+  }
+
+  const policy = await readMcpPolicy(db, row.tenantId)
+  if (!policyOn(policy.mcpServers)) {
+    throw new ConflictError(
+      'The organisation does not allow MCP servers. Change the policy first.',
+      'mcp_policy_refused'
+    )
+  }
+  if (nextUrl !== row.url) await assertMcpServerAnswers(scope, nextUrl)
+  const exposures = await exposuresOf(db, row.tenantId, [row.id])
+  const connections = await db
+    .select()
+    .from(integrationConnections)
+    .where(
+      and(
+        eq(integrationConnections.tenantId, row.tenantId),
+        eq(integrationConnections.mcpServerId, row.id)
+      )
+    )
+  for (const connection of connections) {
+    // Best effort, while the old server's sign-in and the credential still exist: a server that
+    // cannot be told never blocks the change.
+    await revokeAtVendor(scope, connection)
+  }
+  const updated = await db.transaction(async tx => {
+    const ids = connections.map(c => c.id)
+    if (ids.length > 0) {
+      await tx
+        .delete(integrationCredentials)
+        .where(
+          and(
+            eq(integrationCredentials.tenantId, row.tenantId),
+            inArray(integrationCredentials.connectionId, ids)
+          )
+        )
+      // A person's own choices for their connection's tools go with it (cascade).
+      await tx
+        .delete(integrationConnections)
+        .where(
+          and(
+            eq(integrationConnections.tenantId, row.tenantId),
+            inArray(integrationConnections.id, ids)
+          )
+        )
+    }
+    await tx
+      .delete(integrationMcpToolExposures)
+      .where(
+        and(
+          eq(integrationMcpToolExposures.tenantId, row.tenantId),
+          eq(integrationMcpToolExposures.serverId, row.id)
+        )
+      )
+    const [saved] = await tx
+      .update(integrationMcpServers)
+      .set({
+        title: body.title ?? row.title,
+        url: nextUrl,
+        auth: nextAuth,
+        tools: [],
+        toolsFetchedAt: null,
+        toolsCache: null,
+        protocol: null,
+        oauth: null,
+        oauthClientEnc: null,
+        logo: null,
+        updatedByUserId: auth.user.id,
+      })
+      .where(scoped)
+      .returning()
+    return saved
+  })
+  if (!updated) throw new NotFoundError('Not found: MCP server')
+  for (const connection of connections) {
+    recordConnectionActivity(scope, 'integration.removed', connection)
+  }
+  if (updated.ownership !== 'user' && updated.auth.kind === 'none') {
+    await createMcpConnection(scope, updated, { owner: 'org' })
+  }
+  await recordExposureChange(scope, {
+    serverId: row.id,
+    slug: row.slug,
+    server: 'edited',
+    fields,
+    tools: exposures.map(e => ({
+      name: e.toolName,
+      before: { approval: e.approval, sideEffects: e.sideEffects },
+      after: null,
+    })),
+  })
+  return toMcpServer(updated, [])
 }
 
 /** `GET /api/integrations/mcp/servers/:id/tools`: the cache with the admin's decisions. */

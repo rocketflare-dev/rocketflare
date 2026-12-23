@@ -25,7 +25,10 @@ import { useAddMcpServer } from '../../hooks/useMcpServers'
 import { FieldError } from '../shared'
 
 /** What a refusal from the server says to a person, beside the field it is about. */
-function refusalWords(error: unknown): { field: 'name' | 'form'; text: string } {
+function refusalWords(error: unknown): { field: 'address' | 'name' | 'form'; text: string } {
+  if (error instanceof ApiError && error.code === 'mcp_server_unreachable') {
+    return { field: 'address', text: error.message }
+  }
   if (error instanceof ApiError && error.code === 'mcp_slug_taken') {
     return { field: 'name', text: 'You already have a connection with that name. Choose another.' }
   }
@@ -52,13 +55,14 @@ export function AddMcpServerForm({
   const [address, setAddress] = useState('')
   const [name, setName] = useState('')
   const [signIn, setSignIn] = useState<IntegrationMcpAuth['kind']>('oauth2')
-  const [ownership, setOwnership] = useState<IntegrationOwnership>('org')
+  const [ownership, setOwnership] = useState<IntegrationOwnership>('user')
   const [touched, setTouched] = useState(false)
   const [refusal, setRefusal] = useState<ReturnType<typeof refusalWords> | null>(null)
 
   useEffect(() => heading.current?.focus(), [])
 
-  const addressProblem = touched ? addressProblemWords(address) : null
+  const addressProblem =
+    refusal?.field === 'address' ? refusal.text : touched ? addressProblemWords(address) : null
   const nameProblem =
     refusal?.field === 'name' ? refusal.text : touched ? nameProblemWords(name) : null
 
@@ -116,7 +120,10 @@ export function AddMcpServerForm({
           value={address}
           aria-invalid={addressProblem ? true : undefined}
           aria-describedby={`${id}-address-help`}
-          onChange={e => setAddress(e.target.value)}
+          onChange={e => {
+            setAddress(e.target.value)
+            if (refusal?.field === 'address') setRefusal(null)
+          }}
         />
         <FieldError message={addressProblem} />
         <p id={`${id}-address-help`} className="text-sm text-muted">

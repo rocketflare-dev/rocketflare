@@ -25,6 +25,7 @@ import {
   updateIntegrationInstallationRequestSchema,
   updateIntegrationMcpMyToolsRequestSchema,
   updateIntegrationMcpPolicyRequestSchema,
+  updateIntegrationMcpServerRequestSchema,
   updateIntegrationMcpToolsRequestSchema,
 } from '../../src/integrations'
 import * as routes from '../../src/routes/integrations'
@@ -319,6 +320,24 @@ describe('tools, their choices and the policy', () => {
       integrationMcpExposureChangedSchema.safeParse({ ...data, server: 'trusted' }).success
     ).toBe(false)
   })
+
+  it('an edit names a field at least, checks the address as the add does, and never takes the slug', () => {
+    expect(updateIntegrationMcpServerRequestSchema.safeParse({}).success).toBe(false)
+    expect(
+      updateIntegrationMcpServerRequestSchema.parse({ url: 'https://mcp.acme.example.com/mcp/' })
+    ).toEqual({ url: 'https://mcp.acme.example.com/mcp' })
+    for (const body of [
+      { url: 'http://mcp.acme.example.com/mcp' },
+      { url: 'https://10.0.0.1/mcp' },
+      { title: '  ' },
+      { slug: 'other' },
+    ]) {
+      expect(
+        updateIntegrationMcpServerRequestSchema.safeParse(body).success,
+        JSON.stringify(body)
+      ).toBe(false)
+    }
+  })
 })
 
 describe('the routes', () => {
@@ -332,6 +351,7 @@ describe('the routes', () => {
       'GET /api/integrations/mcp/policy',
       'GET /api/integrations/mcp/servers',
       'GET /api/integrations/mcp/servers/:id/tools',
+      'PATCH /api/integrations/mcp/servers/:id',
       'POST /api/integrations/mcp/servers',
       'POST /api/integrations/mcp/servers/:id/connections',
       'POST /api/integrations/mcp/servers/:id/tools/refresh',

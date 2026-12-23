@@ -23,7 +23,8 @@
  * then the endpoints' list and their secret rotation beside them,
  * and chat's approval routes (`/api/chat/conversations/:id/approvals/:approvalId`, and its `/continue`)
  * after its turn. A remote server's trust route (`PUT …/mcp/servers/:id/trust`) then left it: each
- * tool's choice replaced the trust.
+ * tool's choice replaced the trust, and editing a server (`PATCH …/mcp/servers/:id`) joined it
+ * before its removal.
  */
 
 import { readFileSync } from 'node:fs'

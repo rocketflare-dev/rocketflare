@@ -71,7 +71,7 @@ import {
 } from '../../src/mcp'
 import { startMcpConnectionAs } from '../../src/mcp-connect'
 import { authFor, scopeFor } from './integrations-fixture'
-import { type FakeTool, fakeMcpServer, ISSUER, MCP_URL } from './integrations-mcp-fake'
+import { answering, type FakeTool, fakeMcpServer, ISSUER, MCP_URL } from './integrations-mcp-fake'
 import { recordingTracer, toolUnits } from './integrations-vendor'
 import { cfgZ, scopeIn, type World, world } from './integrations-world'
 
@@ -138,7 +138,7 @@ async function addServer(w: World, setup: ServerSetup = {}) {
     auth: { kind: 'none' },
     ownership: setup.ownership ?? 'org',
   }
-  const added = await addMcpServerAs(as(w, 'admin'), request)
+  const added = await addMcpServerAs(answering(as(w, 'admin')), request)
   if (request.ownership === 'user') {
     await startMcpConnectionAs(as(w, 'admin', fake), added.id, { owner: 'user' })
   }
@@ -659,7 +659,7 @@ describe('R3 who acts, and the record of it', () => {
     await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'any' })
     const fake = fakeMcpServer({ tools: TOOLS })
     for (const slug of ['acme', 'wiki'] as const) {
-      const added = await addMcpServerAs(as(w, 'admin'), {
+      const added = await addMcpServerAs(answering(as(w, 'admin')), {
         slug,
         title: slug === 'acme' ? 'Acme' : 'Wiki',
         url: MCP_URL,
@@ -691,7 +691,7 @@ describe('R3 who acts, and the record of it', () => {
     const w = await world(db)
     await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'any' })
     const fake = fakeMcpServer({ tools: TOOLS })
-    const added = await addMcpServerAs(as(w, 'admin'), {
+    const added = await addMcpServerAs(answering(as(w, 'admin')), {
       slug: 'acme',
       title: 'Acme',
       url: MCP_URL,
@@ -884,7 +884,7 @@ describe('R5 an app decides who adds servers and chooses their tools, with withC
     const w = await world(db)
     await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'any' })
     const steward = scopeAs(w, 'member', 'mcpSteward', stewardMatrix)
-    await addMcpServerAs(steward, request('acme'))
+    await addMcpServerAs(answering(steward), request('acme'))
     await expect(updateMcpPolicyAs(steward, { mcpServers: 'trusted_only' })).resolves.toMatchObject(
       { mcpServers: 'trusted_only' }
     )
@@ -921,7 +921,7 @@ describe('revocation at the server, best effort', () => {
       return fake.fetch(input, init)
     }) as typeof fetch
     const scope = () => as(w, 'admin', undefined, { cfg: APP, client: { fetch: fetching } })
-    const added = await addMcpServerAs(scope(), {
+    const added = await addMcpServerAs(answering(scope()), {
       slug: 'acme',
       title: 'Acme',
       url: MCP_URL,
