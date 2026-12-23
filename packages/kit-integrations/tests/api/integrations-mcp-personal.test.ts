@@ -132,6 +132,7 @@ async function orgConnectionOf(w: World, serverId: string) {
 
 function toolCtx(w: World, who: Who | null): AgentToolContext {
   const userId = who ? w.people[who].id : null
+  const ability = who ? scopeIn(w, who).auth.ability : null
   return {
     db: w.db as never,
     cfg: cfgZ as never,
@@ -144,6 +145,8 @@ function toolCtx(w: World, who: Who | null): AgentToolContext {
       ? personActor('runRequester', { userId, tenantId: w.tenant.id, role: 'member', groupIds: [] })
       : systemActor('fixture-zed'),
     features: ['integrations'],
+    // The requester's grant, as a chat or a run hands it: tools follow the ability.
+    ...(ability ? { can: (action, subject) => ability.can(action, subject) } : {}),
     ...(userId ? { requester: { userId, role: 'member', isAdmin: false, groups: [] } } : {}),
   } as AgentToolContext
 }

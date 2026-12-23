@@ -1154,8 +1154,11 @@ export const MCP_TOOLS_MIN_FRESH_MS = 60_000
 
 /**
  * Every page of `tools/list` over `connection`, cached on the row with its caching hints. A tool
- * listed for the first time gets its starting choice as a row (`mcpDefaultApproval`), so a later
- * change of the server's hint never changes what the admin found. With `logo`, the session's
+ * listed for the first time over the organisation's connection, or by someone who may manage the
+ * servers (`byAdmin`), gets its starting choice as a row (`mcpDefaultApproval`), so a later change
+ * of the server's hint never changes what the admin found. A listing over a member's own
+ * connection writes no choice: the organisation's choices never start from what one person's
+ * account was shown, and an unrecorded tool keeps its starting choice. With `logo`, the session's
  * hello names the server's icons and the logo is fetched again (`client/mcp-logo.ts`); none found
  * keeps the one there was.
  */
@@ -1164,7 +1167,7 @@ async function listAndCache(
   server: McpServerRow,
   connection: ConnectionRow,
   acting: ActingParty,
-  options: { readonly logo?: boolean } = {}
+  options: { readonly logo?: boolean; readonly byAdmin?: boolean } = {}
 ): Promise<McpServerRow> {
   const session = mcpSessionFor(env, server, connection, acting)
   const hello = options.logo ? await session.open() : null
@@ -1187,7 +1190,7 @@ async function listAndCache(
   })
   const fetchedAt = (env.now ?? (() => new Date()))()
   const logo = hello ? await fetchMcpLogo(env.fetch ?? fetch, server.url, hello.icons) : null
-  if (tools.length > 0) {
+  if (tools.length > 0 && (connection.ownerType === 'org' || options.byAdmin === true)) {
     await env.db
       .insert(integrationMcpToolExposures)
       .values(
@@ -1226,9 +1229,10 @@ async function listAndCache(
 /**
  * The server with its tool list as fresh as the server asked (MCP caching: `ttlMs`, `cacheScope`).
  * A list the server gave a `ttlMs` is fetched again on the first access after it runs out (never
- * sooner than `MCP_TOOLS_MIN_FRESH_MS`), over the connection whoever acts may use; a `private` list
- * only over the connection that fetched it, so one caller's list never replaces the shared one by
- * another's credential. A list with no hint (a legacy server) is the admin's to refresh. When the
+ * sooner than `MCP_TOOLS_MIN_FRESH_MS`), over the connection whoever acts may use only when the
+ * server said the list is `public`; a `private` list, or one the server gave no scope, only over
+ * the connection that fetched it, so one caller's list never replaces the shared one by another's
+ * credential. A list with no hint (a legacy server) is the admin's to refresh. When the
  * fetch fails the cached list stands, and it is not tried again for the same span. The admin's
  * decisions are by name and untouched: a tool the server drops is no longer offered.
  */
@@ -1245,7 +1249,7 @@ export async function withFreshMcpTools(
   if (cache.retryAt && Date.parse(cache.retryAt) > now) return server
   const connection = await resolveMcpConnection(env, server, acting)
   if (!connection || connection.state === 'needs_reconnect') return server
-  if (cache.cacheScope === 'private' && connection.id !== cache.connectionId) return server
+  if (cache.cacheScope !== 'public' && connection.id !== cache.connectionId) return server
   try {
     return await listAndCache(env, server, connection, acting)
   } catch (error) {
@@ -1284,7 +1288,10 @@ export async function refreshMcpToolsAs(
   }
   let updated: McpServerRow
   try {
-    updated = await listAndCache(envOf(scope), row, connection, acting, { logo: true })
+    updated = await listAndCache(envOf(scope), row, connection, acting, {
+      logo: true,
+      byAdmin: true,
+    })
   } catch (error) {
     if (error instanceof McpClientError || error instanceof IntegrationError) {
       throw new ApiError(
@@ -1326,7 +1333,10 @@ export async function listToolsOnFirstConnection(
       userId: scope.auth.user.id,
       actingAs: 'person',
     }
-    await listAndCache(envOf(scope), row, connection, acting, { logo: true })
+    await listAndCache(envOf(scope), row, connection, acting, {
+      logo: true,
+      byAdmin: scope.auth.ability.can('update', mcpInstance(connection.tenantId)),
+    })
   } catch (err) {
     loggerFor(scope.cfg, {}).warn(
       { err, integration: MCP_INTEGRATION_ID, server: serverId },

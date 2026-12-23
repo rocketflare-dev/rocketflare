@@ -27,7 +27,7 @@ import {
 import { sealSecret } from '@rocketflare/kit-core/identity/providers/internal/keyring'
 import { assertCanOn } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import { tenantInstance } from '@rocketflare/kit-core/permissions/internal/subjects'
-import { and, eq, inArray, or } from 'drizzle-orm'
+import { and, eq, inArray, ne, or } from 'drizzle-orm'
 import {
   admitIntegrations,
   type ConnectionRow,
@@ -39,9 +39,51 @@ import {
 } from './connections'
 import { ownAppSecretAad } from './internal/credentials'
 import { describeIntegration, registeredIntegration, registeredIntegrations } from './registry'
-import { integrationConnections, integrationInstallations } from './schema'
+import { integrationConnections, integrationCredentials, integrationInstallations } from './schema'
 
 type InstallationRow = typeof integrationInstallations.$inferSelect
+
+/**
+ * Every person's own connection of an integration whose address moved: `needs_reconnect`, its
+ * sealed credentials deleted. Its owner gave them for the old host; only they may give one for the
+ * new host, by reconnecting.
+ */
+async function holdPersonalConnections(
+  tx: IntegrationsScope['db'],
+  tenantId: string,
+  integrationId: string
+): Promise<void> {
+  const held = await tx
+    .update(integrationConnections)
+    .set({
+      state: 'needs_reconnect',
+      lastProblem: {
+        code: 'address_changed',
+        message:
+          'The address of this integration changed. Reconnect your account to use it at the new address.',
+        at: new Date(),
+      },
+    })
+    .where(
+      and(
+        eq(integrationConnections.tenantId, tenantId),
+        eq(integrationConnections.integrationId, integrationId),
+        eq(integrationConnections.ownerType, 'user'),
+        ne(integrationConnections.state, 'disconnected')
+      )
+    )
+    .returning({ id: integrationConnections.id })
+  if (held.length === 0) return
+  await tx.delete(integrationCredentials).where(
+    and(
+      eq(integrationCredentials.tenantId, tenantId),
+      inArray(
+        integrationCredentials.connectionId,
+        held.map(h => h.id)
+      )
+    )
+  )
+}
 
 /** An installation on the wire. Never the secret: only whether one is set. */
 export function toInstallation(row: InstallationRow, canManage = true): IntegrationInstallation {
@@ -215,7 +257,9 @@ export async function updateInstallationAs(
   } else if (request.baseUrl === null) {
     baseUrl = null
   }
-  // Changing the address re-pins the connections to the new host; it disconnects nothing.
+  // Changing the address re-pins the organisation's connections to the new host. A person's own
+  // connection is not carried over: its credential was given for the old host, so it is held for
+  // reconnect and its credentials are deleted in the same transaction as the change.
   const addressChanged = baseUrl !== undefined && baseUrl !== (existing?.baseUrl ?? null)
 
   const id = existing?.id ?? crypto.randomUUID()
@@ -263,14 +307,18 @@ export async function updateInstallationAs(
     ...(baseUrl !== undefined ? { baseUrl } : {}),
     ...own,
   }
-  const [row] = await db
-    .insert(integrationInstallations)
-    .values({ id, tenantId, integrationId, ...values })
-    .onConflictDoUpdate({
-      target: [integrationInstallations.tenantId, integrationInstallations.integrationId],
-      set: values,
-    })
-    .returning()
+  const [row] = await db.transaction(async tx => {
+    const saved = await tx
+      .insert(integrationInstallations)
+      .values({ id, tenantId, integrationId, ...values })
+      .onConflictDoUpdate({
+        target: [integrationInstallations.tenantId, integrationInstallations.integrationId],
+        set: values,
+      })
+      .returning()
+    if (addressChanged) await holdPersonalConnections(tx, tenantId, integrationId)
+    return saved
+  })
   if (!row) throw new Error('integration installation upsert returned no row')
   if (row.id !== id && own.ownAppSecretEnc) {
     // Two admins created the installation at once and the other's row won: the secret was sealed

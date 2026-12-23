@@ -25,6 +25,7 @@ import { actorOfAuth } from '@rocketflare/kit-core/permissions/internal/actor'
 import { assertCanOn } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import { tenantInstance } from '@rocketflare/kit-core/permissions/internal/subjects'
 import { and, eq } from 'drizzle-orm'
+import { mayRenewOwner } from './access'
 import { callbackUrl } from './callback'
 import { type ConnectScope, connectClientCredentialsAs, startConnectAs } from './connect'
 import {
@@ -201,7 +202,11 @@ export async function startConnectionAs(
 
   if (request.connectionId) {
     const row = await loadConnectionFor(scope, request.connectionId, 'update')
-    if (row.integrationId !== integrationId || row.ownerType !== request.owner) {
+    if (
+      row.integrationId !== integrationId ||
+      row.ownerType !== request.owner ||
+      !mayRenewOwner(row, scope.auth.user.id)
+    ) {
       throw new NotFoundError('Not found: connection')
     }
     for (const credential of credentials) {
