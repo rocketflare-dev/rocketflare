@@ -46,8 +46,8 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
+import type { DeclaredMcpToolsCache } from '../table-types'
 import { integrationMcpServers } from './mcp'
-import type { DeclaredMcpToolsCache } from './types'
 
 export const integrationInstallations = pgTable(
   'integration_installations',

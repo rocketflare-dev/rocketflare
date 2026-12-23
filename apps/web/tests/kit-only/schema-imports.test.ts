@@ -8,7 +8,7 @@
  * `PluginContext`) typechecks every module the schema reaches, in a program that registers no
  * schema. A table that imported a type from `client/mcp-declared.ts` pulled in the registry,
  * kit-ai and the knowledge tools there, and failed the app's typecheck. A shape a `jsonb` column
- * keeps is declared beside the tables (`kit-integrations/src/tables/types.ts`) and re-exported by
+ * keeps is declared in a types-only leaf (`kit-integrations/src/table-types.ts`) and re-exported by
  * the module that writes it.
  *
  * Kit-only: it judges the kit's packages; the copy's own typecheck over that case is the divergent
@@ -30,6 +30,8 @@ const LEAF_HELPERS: Record<string, string> = {
   'packages/kit-core/src/db/supplements.ts': 'the SQL supplements a schema barrel exports',
   'packages/kit-core/src/units/internal/kit-unit-ids.ts':
     "the kit units' ids a supplement is keyed by",
+  'packages/kit-integrations/src/table-types.ts':
+    'the shapes the integrations tables keep in jsonb columns, types only over the contracts',
   'packages/kit-core/src/permissions/internal/actor.ts':
     "the actor's kinds, which the activity and audit rows record; imports only the contracts",
 }

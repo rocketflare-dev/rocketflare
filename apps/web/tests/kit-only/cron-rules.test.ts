@@ -37,7 +37,14 @@ describe("the kit's own crons", () => {
   })
 
   it('are each dispatched by a kit unit', () => {
-    const units = ['kit-core/unit', 'kit-agents/unit', 'kit-mcp/unit']
+    // The hourly expression is kit-core's `KIT_HOURLY_CRON`, which the agents and integrations
+    // units key their hourly tasks on.
+    const units = [
+      'kit-core/unit',
+      'kit-core/jobs/internal/scheduled',
+      'kit-agents/unit',
+      'kit-mcp/unit',
+    ]
       .map(key => read(kitFile(key)))
       .join('\n')
     for (const c of KIT_CRONS) expect(units, c).toContain(`'${c}'`)

@@ -799,7 +799,7 @@ export const LAYOUT = Object.freeze({
       'tenants-with-work.ts':
         'new in 1.x: the organisations each of the unit’s scheduled tasks has anything to do for',
       'schema.ts': 'new in 1.x: the package’s schema slice',
-      'tables/types.ts':
+      'table-types.ts':
         'the shapes the tables keep in `jsonb` columns, types only, so a table imports no runtime module',
       'tables/mcp.ts':
         'new in 1.x: the organisation’s integration settings and the remote MCP servers’ tables',

@@ -37,7 +37,7 @@ import type { IntegrationClient, IntegrationDefinition, IntegrationHealth } from
 import { credentialRefused } from '../mcp'
 import type { RegisteredIntegration } from '../registry'
 import { integrationInstallations } from '../schema'
-import type { DeclaredMcpToolsCache } from '../tables/types'
+import type { DeclaredMcpToolsCache } from '../table-types'
 import type { ClientEnv } from './env'
 import { IntegrationError } from './errors'
 import { MCP_TOOL_DESCRIPTION_MAX_CHARS, mcpAgentToolName, mcpToolShapes } from './mcp-tool-shape'

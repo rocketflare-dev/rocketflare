@@ -1,10 +1,10 @@
 /**
- * The shapes the integrations tables keep in their `jsonb` columns. Types only, beside the tables
- * and importing nothing but the contracts: a table file must never import a runtime module, even
- * for a type, because an app's contracts reach the tables through `KitSchema` (`kit-sdk/types`)
- * and would pull the client, the registry and kit-ai into a program with no registered schema.
- * The modules that write these columns (`client/mcp-transport.ts`, `client/mcp-oauth.ts`,
- * `client/mcp-declared.ts`) re-export them.
+ * The shapes the integrations tables keep in their `jsonb` columns: types only, importing nothing
+ * but the contracts. A table file never imports a runtime module, even for a type: an app's
+ * contracts reach the tables through `KitSchema` (`kit-sdk/types`), and would pull the client, the
+ * registry and kit-ai into a program with no registered schema
+ * (`apps/web/tests/kit-only/schema-imports.test.ts`). The modules that write these columns
+ * (`client/mcp-transport.ts`, `client/mcp-oauth.ts`, `client/mcp-declared.ts`) re-export them.
  */
 import type { IntegrationMcpTool } from '@rocketflare/kit-contracts/integrations'
 

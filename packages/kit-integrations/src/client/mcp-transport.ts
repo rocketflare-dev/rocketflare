@@ -43,7 +43,7 @@
  * header or a body, so it can be logged and shown.
  */
 
-import type { McpEra, McpProtocolRecord, McpToolsCache } from '../tables/types'
+import type { McpEra, McpProtocolRecord, McpToolsCache } from '../table-types'
 import { IntegrationError } from './errors'
 import { encodeMcpHeaderValue, mcpHeaderParams, mcpParamHeaders } from './mcp-headers'
 import { iconsOf, type McpIcon } from './mcp-logo'

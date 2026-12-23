@@ -28,7 +28,7 @@
  */
 
 import { publicHttpsUrlProblem } from '@rocketflare/kit-contracts/integrations'
-import type { McpOAuthDiscovery } from '../tables/types'
+import type { McpOAuthDiscovery } from '../table-types'
 
 export type { McpOAuthDiscovery }
 
