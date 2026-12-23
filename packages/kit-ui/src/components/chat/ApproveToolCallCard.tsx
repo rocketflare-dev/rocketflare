@@ -1,6 +1,7 @@
 /**
  * The card a gated tool call shows in chat (`<unit id>.approve-tool-call`): what the assistant
- * wants to do, what it will send (each field, capped, a secret never shown), and Approve / Cancel.
+ * wants to do, what it will send (every field the call runs with, each value capped, a secret never
+ * shown), and Approve / Cancel.
  * Everything it shows is the server's (`useChatApproval`), never the card's value, which only
  * names the ask. Once answered, expired, or once the person has written again (`current: false`),
  * it is read-only and says the outcome in plain words, with the result's own short summary when the
@@ -127,11 +128,6 @@ function ApprovalCard({
             </div>
           ))}
         </dl>
-      )}
-      {data.moreFields > 0 && (
-        <p className="text-sm text-muted">
-          and {data.moreFields} more {data.moreFields === 1 ? 'field' : 'fields'}
-        </p>
       )}
       {outcome ? (
         <p className="text-sm text-muted" role="status">

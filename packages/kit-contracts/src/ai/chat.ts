@@ -313,9 +313,9 @@ export const chatApprovalSchema = z.object({
   reason: z.string(),
   /** The tool's `approvalMessage`, else its `label`, else a sentence naming it. */
   message: z.string(),
-  /** What will be sent: the input's fields, readable and capped. */
+  /** What will be sent: every field of the input the call runs with, each value readable and capped. */
   fields: z.array(chatApprovalFieldSchema),
-  /** Fields left out of `fields` by the cap. */
+  /** Fields left out of `fields`: always 0, since every field is listed. Kept so a reader still parses. */
   moreFields: z.number().int().nonnegative(),
   /** `expired` once `expiresAt` passed or the person wrote again, though the row still says `pending`. */
   status: chatApprovalStatusSchema,

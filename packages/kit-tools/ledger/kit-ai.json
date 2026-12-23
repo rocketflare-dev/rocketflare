@@ -30,7 +30,6 @@
     "kit-ai/./chat/internal/agui#createAguiEncoder": { "kind": "function", "tier": "kit-internal", "hash": "853b7e9bd873", "refs": ["AguiEncoder"] },
     "kit-ai/./chat/internal/agui#kitCustom": { "kind": "function", "tier": "kit-internal", "hash": "1a1034874e9d", "refs": ["KitAguiEvent","KitCustomEventName"] },
     "kit-ai/./chat/internal/agui#unitChatCardsOf": { "kind": "function", "tier": "kit-internal", "hash": "fd6d2ecb4886", "refs": ["Tool","ToolCallForCards","UnitChatCard"] },
-    "kit-ai/./chat/internal/approvals#APPROVAL_MAX_FIELDS": { "kind": "const", "tier": "kit-internal", "hash": "8ffc603a9c4e", "refs": [] },
     "kit-ai/./chat/internal/approvals#APPROVAL_MAX_VALUE_CHARS": { "kind": "const", "tier": "kit-internal", "hash": "1a19fcb21505", "refs": [] },
     "kit-ai/./chat/internal/approvals#APPROVAL_OUTCOME_MAX_CHARS": { "kind": "const", "tier": "kit-internal", "hash": "4bbaaa22e671", "refs": [] },
     "kit-ai/./chat/internal/approvals#ApprovalContinuationRefusal": { "kind": "type", "tier": "kit-internal", "hash": "50fc24ccb647", "refs": [] },

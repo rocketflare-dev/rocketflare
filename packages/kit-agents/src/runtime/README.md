@@ -35,8 +35,9 @@ wires steps; their work is in `internal/runtime.ts`.
   `InterruptRequested`, `InterruptDeclinedError` and `ToolLoopExhaustedError` are never retryable
 - Parking writes the ask's rows first and parks second: a row with no park asks again, a park with no
   row hangs. A run waiting on a child parks with no ask and wakes itself if the child already settled
-- A suspended organisation's or a turned-off unit's run settles `cancelled` before any model resolves.
-  Start the prelude's reads together and judge them in their gates' order
+- A suspended organisation's or a turned-off unit's run settles `cancelled` before any model resolves,
+  and so does a run whose requester was removed or blocked (`requester_lost_access`), before any model
+  call or tool. Start the prelude's reads together and judge them in their gates' order
 - **No chat provider is not a failure.** `ctx.chat` throws only when it is read, so a model-free agent
   runs: never read `ctx.chat.model` or `client.provider` early
 - One database client per step, closed in `finally`. No `waitUntil`: await everything, nudges included

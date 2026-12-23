@@ -59,7 +59,10 @@ export const chatToolApprovals = pgTable(
     reason: text('reason').notNull(),
     /** What the person is asked: the tool's `approvalMessage`, else its `label`. */
     message: text('message').notNull(),
-    /** The validated input the call will run with. */
+    /**
+     * The call's input as the tool's schema parsed it, in its stored JSON form: what the card
+     * shows, field for field, and exactly what runs once approved.
+     */
     input: jsonb('input').notNull(),
     /** `sha256:<hex>` over `input`'s canonical JSON, checked before the call runs. */
     inputDigest: text('input_digest').notNull(),

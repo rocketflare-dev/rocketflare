@@ -195,12 +195,14 @@ tables rebuilt by cron. The kit owns `activity_events` only.
 `kit-ai` holds models, chat, knowledge and prompts; `kit-agents` holds agent runs, budgets and the audit record.
 `kit:ai`, `kit:chat` and `kit:knowledge` are separate units an app may leave out. One resolver picks every model: the
 prompt's, the organisation's, the platform key's, Workers AI, else 503. Chat streams AG-UI and calls tools, for at
-most six turns; a tool that asks first shows the person a card with Approve and Cancel and runs only on Approve,
-re-checked then (`chat_tool_approvals`); once answered, the card says what happened and the assistant goes on by itself,
+most six turns; a tool that asks first shows the person a card with every field the call runs with (its input as the
+tool's schema parsed it) and Approve and Cancel, and runs only on Approve, re-checked then (`chat_tool_approvals`); once answered, the card says what happened and the assistant goes on by itself,
 once, with no message of the person's. One tool list serves chat, agents and MCP, each tool declaring whether it can send data out; the
 "Autonomy tier" of a set is computed (the unit inventory, Settings → Domains, lists it), and "The trifecta" (a tool
 that reads content beside one that can send it out) is refused everywhere. An agent run is a row, then a durable
-Workflow instance that can ask a person, decide, spawn children and be replayed. Budgets cap spend per run, agent,
+Workflow instance that can ask a person, decide, spawn children and be replayed; a run whose requester was removed or
+blocked settles cancelled at its next attempt, and an approver's edit to a tool call is judged by the loop's policy
+(`authorizeTool`) before it runs. Budgets cap spend per run, agent,
 domain and tenant. Documents are chunked, embedded and searched by meaning and keyword; a unit that indexes records
 declares what they are (`knowledgeDescription`), and chat's prompt names them while search is offered; "Knowledge
 facts" are typed facts read from them. Every call writes usage, a span and, for agents, an audit record.

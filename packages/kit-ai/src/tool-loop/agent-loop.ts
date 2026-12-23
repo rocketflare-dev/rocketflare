@@ -947,7 +947,8 @@ export interface RunToolLoopOptions extends ModelCallOptions {
    * Decide, before anything else happens to it, whether a tool call may run at all — a deny by
    * POLICY, where `requiresApproval` asks a PERSON. A denied call is never gated and never
    * executed: the model gets an error result saying why and carries on. Runs on the resume path
-   * too, so an answer to an old gate cannot slip a call past a rule that changed while it waited.
+   * too, so an answer to an old gate cannot slip a call past a rule that changed while it waited,
+   * and once more on an approver's edited input, just before the handler would run it.
    */
   authorizeTool?: (call: ToolCallToAuthorize) => ToolAuthorization | Promise<ToolAuthorization>
   /**
@@ -966,7 +967,10 @@ export interface RunToolLoopOptions extends ModelCallOptions {
   key?: string
 }
 
-/** What {@link RunToolLoopOptions.authorizeTool} is asked about. `input` is the model's, unparsed. */
+/**
+ * What {@link RunToolLoopOptions.authorizeTool} is asked about. `input` is the model's, unparsed;
+ * for a call an approver edited, it is asked again about the edit, as the schema parsed it.
+ */
 export interface ToolCallToAuthorize {
   name: string
   input: unknown
@@ -1046,6 +1050,11 @@ function countToolResults(
 
 function isAllowed(decision: ToolAuthorization): { allow: boolean; reason?: string } {
   return typeof decision === 'boolean' ? { allow: decision } : decision
+}
+
+/** Is `input` other than the model's `original`: an edit nobody's policy has judged yet? Pure. */
+function edits(original: unknown, input: unknown): boolean {
+  return input !== original && canonicalJson(input) !== canonicalJson(original)
 }
 
 /**
@@ -1451,7 +1460,7 @@ export async function runToolLoop(
    * otherwise the call runs — `started` first when it has side effects — and settles its record.
    */
   const executeSingleToolUse = async (block: ToolUseBlock, turn: number): Promise<ToolOutcome> => {
-    if (!record) return executeToolUse(block)
+    if (!record) return executeToolUse(block, turn)
     const tool = byName.get(block.name)
     const recorded = record.toolCall(block.id)
     if (recorded?.status === 'settled') {
@@ -1466,7 +1475,7 @@ export async function runToolLoop(
     if (risky && !recorded) await record.startToolCall(turn, block.id, block.name)
     let outcome: ToolOutcome
     try {
-      outcome = await executeToolUse(block)
+      outcome = await executeToolUse(block, turn)
     } catch (err) {
       // A handler that ASKED did not finish: the resumed attempt calls it again with the answer.
       if (risky && err instanceof InterruptRequested) await record.forgetToolCall(block.id)
@@ -1476,7 +1485,7 @@ export async function runToolLoop(
     return outcome
   }
 
-  const executeToolUse = async (block: ToolUseBlock): Promise<ToolOutcome> => {
+  const executeToolUse = async (block: ToolUseBlock, turn: number): Promise<ToolOutcome> => {
     const tool = byName.get(block.name)
     const approval = opts.approvals?.get(block.id)
     if (approval?.status === 'cancelled') {
@@ -1509,7 +1518,25 @@ export async function runToolLoop(
       if (problem) {
         return { text: `This call was refused by policy: ${edited}: ${problem}.`, isError: true }
       }
-      const run = () => runHandler(tool, block.name, input, block.id)
+      // `authorize` judged the model's input; an approver's edit is judged too, by the same policy,
+      // immediately before the handler would run it.
+      const judged = !edits(block.input, input)
+      const run = async () => {
+        if (!judged && opts.authorizeTool) {
+          const decision = isAllowed(
+            await opts.authorizeTool({ name: block.name, input, toolUseId: block.id, turn })
+          )
+          if (!decision.allow) {
+            return {
+              text: decision.reason
+                ? `This call was refused by policy: ${decision.reason}`
+                : `This call was refused by policy: ${block.name} may not run here.`,
+              isError: true,
+            }
+          }
+        }
+        return runHandler(tool, block.name, input, block.id)
+      }
       return opts.runApproved
         ? await opts.runApproved(`tool:${approval.interruptId}`, run)
         : await run()
@@ -1865,7 +1892,10 @@ export interface StreamingToolCall {
 export interface ChatApprovalAsk {
   tool: Tool
   toolUseId: string
-  /** The model's input, already checked against the tool's schema. */
+  /**
+   * The input as the tool's schema parsed it: what the person is shown, and exactly what runs
+   * once they approve. A call whose input does not parse is never asked about.
+   */
   input: unknown
 }
 
@@ -2002,14 +2032,21 @@ export async function runStreamingChat(
               sourcedUrls(tool, byName, opts.egress ?? {}, transcriptCalls(messages))
             )
           : null
+      // A gated call is asked about with its input as the schema parsed it: the person approves
+      // the very arguments the handler will run with (an input that does not parse asks nothing,
+      // and the handler refuses it as invalid).
+      const gated =
+        tool && askApproval && callNeedsApproval(tool, block.input)
+          ? tool.schema.safeParse(block.input)
+          : null
       // Refused by the source rule: a typed result the model reads, the handler never run. A gated
       // call that passes it asks the person, the handler never run either.
       const { text, isError } =
         tool && verdict && !verdict.ok
           ? { text: egressRefusalResult(tool, verdict), isError: false }
-          : tool && askApproval && callNeedsApproval(tool, block.input)
+          : tool && askApproval && gated?.success
             ? {
-                text: await askApproval({ tool, toolUseId: block.id, input: block.input }),
+                text: await askApproval({ tool, toolUseId: block.id, input: gated.data }),
                 isError: false,
               }
             : await runHandler(tool, block.name, block.input, block.id)
