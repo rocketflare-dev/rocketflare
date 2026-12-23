@@ -115,8 +115,16 @@ Add `unreleased/<slug>.md` in the pull request that makes the change. CI refuses
   package file an app may have edited
 - **`## Verify`**: unnumbered commands and checks, nothing else
 
-Keep a release's note under 150 lines: `pnpm kit:release` warns above that. Give one sentence of reason per change at
-most, and link to `docs/CONCEPTS.md` for the rest.
+Keep a release's note under 150 lines: `pnpm kit:release` warns above that. The note is for an app upgrading, not
+a catalogue:
+
+- **A purely additive feature is one short block** in "What changed": what it is, and its package `README.md` or
+  `docs/CONCEPTS.md` entry. Never every route, export, column, component or file
+- **Detail only where an app must act or could be surprised**: a step, a change to existing behaviour, a new public
+  or security-relevant route, a change to an existing table, anything a rollback cannot undo
+- **Give every step a condition**, so an untouched copy sees only what it must do (`node scripts/note-gates.mjs`)
+- **When the upgrader can make the change itself, write an anchored edit**
+  (`packages/kit-tools/src/upgrade/anchored-edits.mjs`) instead of a step
 
 `pnpm kit:release <version>` folds the fragments into `X.Y.Z.md` and deletes them (`mergeNotes` in
 `scripts/release.mjs`). It joins every fragment's summary into the first paragraph, so tighten that in the note and in
