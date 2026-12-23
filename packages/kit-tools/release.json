@@ -611,7 +611,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.15.0",
-      "digest": "4e9b7e525d6dc114fed4f10e1ec09c1ef82e1721e7332126c2aeb6455e7765a2",
+      "digest": "730c280d92c2b11e2dac095912b39bb44c0102c9607b30b78defcb82b6889256",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -1010,7 +1010,7 @@
         "tests/config/storage.test.ts": "f5ebe46071cd0ff147712d2604f94328915d3e621957f5f914c5f378679c9d35",
         "tests/config/strip-control-chars.test.ts": "508116e2266b3c113cba9142617b099748286684d76e58fef2534c9f88c42755",
         "tests/config/telemetry.test.ts": "235df99e60dd9492824f4e538887a10aa199a43b97857e109473e296fceb8c6e",
-        "tests/config/tenant-task-candidates.test.ts": "0112e22b579bbcc61dc041c9a277caa95ce89c8046746544e67c5e69930deedf",
+        "tests/config/tenant-task-candidates.test.ts": "f9c8b99eba6ecc61055a34ff7f2a0c252a4c173f7378547b183a9f62b4d493fd",
         "tests/config/tool-ctx.test.ts": "72a4b00b09c8ae25b0c13b8376ec880baa35bac6027b49469952c8e53d21fe82",
         "tests/config/units-dispatch.test.ts": "f2217bdef0f0cfac5b35298e158c44fdd1d4370bcc6ecbb7ebb0b9dc1c27913a",
         "tests/config/units-grants.test.ts": "c998c3c6e7da5d497fcd5772d0dfa4bc383cd75ede33becb0efe66f0ffb4ed95",
@@ -1445,7 +1445,7 @@
     "kit-sdk": {
       "name": "@rocketflare/kit-sdk",
       "version": "1.15.0",
-      "digest": "cfa197f614e6f3fa69d273ba731a2f107237be74a12a7ca747da123eb22c16ae",
+      "digest": "ab32fd8c280476f29971c960169a624427dca5478f4519331b7392747490143e",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1527,7 +1527,7 @@
         "tests/config/define-public-sql.test.ts": "ff4acec7d3aa92514202261fc839a1d594e04ea61aa93996012fae97826d7d12",
         "tests/config/flow-cookie.test.ts": "d337d085b462de8a2d4a198d58778edaf00f02b962f86e6c77864c6b2f7a7ee4",
         "tests/config/in-operation-hooks.test.ts": "746fb80f4866facb692778102c1fdb1f44f4e26f7d70ff9fd339c13c381cfcd7",
-        "tests/config/kit-contexts-carry-actor.test.ts": "0e4e304b4d620a2cab1eebaf617050b47ca7acf3f2554fc7713f753c9b085b33",
+        "tests/config/kit-contexts-carry-actor.test.ts": "62ecaedf7ddb29804a3395ef8f2438d19bea8b911ee53735ba1bff27966f407f",
         "tests/config/knowledge-not-installed.test.ts": "9d43ae43ab056f22f877c643c266caf338e89d99bd1d47defa8dddc0d72f1386",
         "tests/config/list-agents.test.ts": "f581ce2fb5d2f89e40779839eeffe0ac8e88490578598afafe769042a6a07e1a",
         "tests/config/plugin-context-platform.test.ts": "8272c07c2232fa472b31124689ec896cf3322c122df864eb1aa8ebd99c050c9d",
@@ -1896,7 +1896,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.15.0",
-      "digest": "5c7d408c300e529f206dccef2d745186268d3fc63f63fa50ca5593b6883ad05d",
+      "digest": "58c63d8058bc2371eed39cf07fea1fe8f7db8c2767458512439cc964977c229e",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -2259,8 +2259,8 @@
         "tests/config/fixtures/sealed-tree.ts": "ae6ac96877e67225c442b91663a8c9547ff780a8ba5615e8c28726b604685e19",
         "tests/config/fixtures/upgrade-kit.ts": "7ec88b212e1a41de6432a99c6d2a1a90c498b7835d00e4cb1bbc141d6534c43b",
         "tests/config/fixtures/upgrade-run.ts": "b66de7d07cf9f0be26787810cfc157c8af582c319e9b890fea6e73ae6d44ec90",
-        "tests/config/fixtures/wrangler.staging.toml": "77676d1929da1ba9b746eccedad46a4889ca786740984f2476dd6222fa9e74c8",
-        "tests/config/fixtures/wrangler.toml": "4497b2e6fd115678e11d0c680909408a426888235a05d29ea47f678a43515aef",
+        "tests/config/fixtures/wrangler.staging.toml": "708ee450190488431e0d80a85dd26edd2e7c1454c850b3c246b1b698f4a73471",
+        "tests/config/fixtures/wrangler.toml": "cb458729f5326912c0c0345be98b3bfba9897cd8d599ac5283c88950b3544ae7",
         "tests/config/gate-changed.test.ts": "86299a736e93c98ee5590140599972cb0286957414adcaaea8644bc6df73e2a6",
         "tests/config/gate-record.test.ts": "1e602345bce335913d7e848df8566368efb14ed44d78aef555c5d4ac8d96901f",
         "tests/config/gate.test.ts": "e2ef263fd7d9b22fd05b173073276c73977150661df9b5ca33b38572b1147810",
