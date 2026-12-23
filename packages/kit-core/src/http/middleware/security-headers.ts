@@ -10,6 +10,11 @@
  * (WebSocket upgrade from the `NotificationsHub` DO) is returned untouched: its headers are
  * immutable and re-wrapping a 101 `Response` drops the socket.
  *
+ * The SPA shell and the static files are answered by the asset layer before the Worker runs, so
+ * this never sees them: the app's `src/ui/public/_headers` gives them the same strict CSP and
+ * headers, and the `shell-headers` kit check holds the two equal. A change to a value here is a
+ * change to that file.
+ *
  * `NO_INDEX = "true"` adds `X-Robots-Tag: noindex, nofollow` to every app response (never a
  * public site's). The app's and the units' own headers are `response-headers.ts`, inside this one.
  *

@@ -47,7 +47,8 @@ Writing an agent: `.claude/rules/kit/agents.md`.
   suspended organisation, never with your own query
 - A route that serves a framed PDF or image calls `ctx.embeddable(row.contentType)` before any 304.
   `responseHeaders` and `cspSources` add headers and exact https origins; a kit header, a wildcard or `'unsafe-inline'` stops the
-  app at start
+  app at start. The app copies a unit's `cspSources` into the policy in `apps/web/src/ui/public/_headers`, which the SPA
+  shell is served with (the `shell-headers` kit check prints the line)
 
 ## Permissions
 
