@@ -22,8 +22,8 @@ import {
   useReplayIntegrationOutboundDelivery,
   useSetIntegrationOutbound,
 } from '../../hooks/useIntegrations'
-import { ConfirmModal, ShowMore } from '../shared'
-import { CardSection } from './CardSection'
+import { ConfirmModal, EmptyState, ShowMore, SkeletonRows } from '../shared'
+import { CardBlock, CardSection, Fact, FactGroup, Facts, ROWS_CLASS } from './CardSection'
 
 const PAGE = 10
 
@@ -97,9 +97,9 @@ function OutboundRow({
     onSet(true)
   }
   return (
-    <li className="py-1.5">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <p className="min-w-0 flex-1 truncate text-sm">{line.title}</p>
+    <li className="py-2.5 first:pt-0 last:pb-0">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <p className="min-w-0 flex-1 basis-48 truncate text-sm font-medium">{line.title}</p>
         <time
           className="shrink-0 text-sm text-muted"
           dateTime={line.lastSentAt?.toISOString()}
@@ -122,7 +122,7 @@ function OutboundRow({
           {!line.enabled && line.disabledReason && (
             <button
               type="button"
-              className="btn btn-xs btn-ghost pointer-coarse:min-h-11"
+              className="btn btn-xs btn-outline pointer-coarse:min-h-11"
               disabled={busy}
               onClick={turnOn}
             >
@@ -134,7 +134,7 @@ function OutboundRow({
               Enter the address first.{' '}
               <button
                 type="button"
-                className="link"
+                className="btn btn-xs btn-outline pointer-coarse:min-h-11"
                 onClick={() => {
                   const field = document.getElementById(addressFieldId(line.integrationId))
                   field?.scrollIntoView?.({ block: 'center' })
@@ -171,7 +171,7 @@ function LogRow({
   const at = item.createdAt
   const state = sendWords(item)
   return (
-    <li className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-1.5 text-sm">
+    <li className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-0.5 py-1.5 text-sm">
       <time
         className="w-20 shrink-0 text-muted"
         dateTime={at.toISOString()}
@@ -187,7 +187,7 @@ function LogRow({
       {item.status !== 'pending' && (
         <button
           type="button"
-          className="btn btn-xs btn-ghost pointer-coarse:min-h-11"
+          className="btn btn-xs btn-outline pointer-coarse:min-h-11"
           disabled={busy}
           aria-label={`Replay the send from ${formatDateTime(at)}`}
           onClick={onReplay}
@@ -228,11 +228,11 @@ export function IntegrationOutbound({
   const replayingId = replay.isPending ? replay.variables : null
 
   return (
-    <CardSection title={`Sends to ${vendor}`}>
-      <ul
-        className="divide-y divide-[color:var(--border-subtle)]"
-        aria-label={`What is sent to ${vendor}`}
-      >
+    <CardSection
+      title={`Sends to ${vendor}`}
+      description={`What this app tells ${vendor}. Turn each one on or off.`}
+    >
+      <ul className={ROWS_CLASS} aria-label={`What is sent to ${vendor}`}>
         {items.map(line => (
           <OutboundRow
             key={line.key}
@@ -244,39 +244,45 @@ export function IntegrationOutbound({
         ))}
       </ul>
 
-      <h5 className="pt-1 text-sm font-medium">Recent sends</h5>
-      {log.isPending ? (
-        <p className="text-sm text-muted">Loading…</p>
-      ) : sends.length === 0 ? (
-        <p className="text-sm text-muted">Nothing has been sent to {vendor} yet.</p>
-      ) : (
-        <ShowMore
-          items={sends}
-          noun="recent sends"
-          more={
-            sends.length < total
-              ? { onMore: () => setSize(n => n + PAGE), pending: log.isFetching }
-              : undefined
-          }
-        >
-          {shown => (
-            <ul
-              className="divide-y divide-[color:var(--border-subtle)]"
-              aria-label={`Recent sends to ${vendor}`}
-            >
-              {shown.map(item => (
-                <LogRow
-                  key={item.id}
-                  item={item}
-                  title={titleOf(item.key)}
-                  busy={replayingId === item.id}
-                  onReplay={() => setReplaying(item)}
-                />
-              ))}
-            </ul>
-          )}
-        </ShowMore>
-      )}
+      <CardBlock title="Recent sends">
+        {log.isPending ? (
+          <SkeletonRows rows={3} />
+        ) : sends.length === 0 ? (
+          <EmptyState
+            size="sm"
+            message={`Nothing has been sent to ${vendor} yet.`}
+            description="Each send appears here, with Replay."
+          />
+        ) : (
+          <ShowMore
+            items={sends}
+            noun="recent sends"
+            more={
+              sends.length < total
+                ? {
+                    onMore: () => setSize(n => n + PAGE),
+                    pending: log.isFetching,
+                    count: Math.min(PAGE, total - sends.length),
+                  }
+                : undefined
+            }
+          >
+            {shown => (
+              <ul className={ROWS_CLASS} aria-label={`Recent sends to ${vendor}`}>
+                {shown.map(item => (
+                  <LogRow
+                    key={item.id}
+                    item={item}
+                    title={titleOf(item.key)}
+                    busy={replayingId === item.id}
+                    onReplay={() => setReplaying(item)}
+                  />
+                ))}
+              </ul>
+            )}
+          </ShowMore>
+        )}
+      </CardBlock>
 
       <ConfirmModal
         isOpen={replaying !== null}
@@ -312,30 +318,33 @@ export function IntegrationOutboundFacts({
   const address = installation?.baseUrl ?? null
   const sends = log.data?.items ?? []
   return (
-    <div className="space-y-1">
-      <p className="font-medium">Sends to {integration.title}</p>
-      <ul className="space-y-0.5">
+    <FactGroup title={`Sends to ${integration.title}`}>
+      <Facts>
         {items.map(l => (
-          <li key={l.key} className="break-all">
-            {l.key} · follows {l.event} · sends to{' '}
-            {l.target !== 'hosts' ? (address ?? 'an address not entered yet') : 'the vendor'}
-            {l.consecutiveFailures > 0 ? ` · ${l.consecutiveFailures} failed in a row` : ''}
-          </li>
+          <Fact key={l.key} name={<span className="break-all">{l.key}</span>}>
+            <span className="break-all">
+              follows {l.event} · sends to{' '}
+              {l.target !== 'hosts' ? (address ?? 'an address not entered yet') : 'the vendor'}
+              {l.consecutiveFailures > 0 ? ` · ${l.consecutiveFailures} failed in a row` : ''}
+            </span>
+          </Fact>
         ))}
-      </ul>
-      {sends.length > 0 && (
-        <ShowMore items={sends} noun="send ids">
-          {shown => (
-            <ul className="space-y-0.5" aria-label={`Recent send ids for ${integration.title}`}>
-              {shown.map(s => (
-                <li key={s.id} className="break-all">
-                  {s.id} · event {s.eventId}
-                </li>
-              ))}
-            </ul>
-          )}
-        </ShowMore>
-      )}
-    </div>
+        {sends.length > 0 && (
+          <Fact name="Recent send ids">
+            <ShowMore items={sends} noun="send ids">
+              {shown => (
+                <ul className="space-y-0.5" aria-label={`Recent send ids for ${integration.title}`}>
+                  {shown.map(s => (
+                    <li key={s.id} className="break-all">
+                      {s.id} · event {s.eventId}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </ShowMore>
+          </Fact>
+        )}
+      </Facts>
+    </FactGroup>
   )
 }

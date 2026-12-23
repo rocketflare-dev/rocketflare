@@ -34,6 +34,7 @@ import {
   ExclamationTriangleIcon,
   HandRaisedIcon,
   NoSymbolIcon,
+  WrenchScrewdriverIcon,
 } from '@heroicons/react/24/outline'
 import type {
   IntegrationMcpMyTool,
@@ -70,7 +71,8 @@ import {
   useUpdateMcpTools,
   useUpdateMyMcpTools,
 } from '../../hooks/useMcpServers'
-import { ConfirmModal, SectionPanelSkeleton, ShowMore } from '../shared'
+import { ConfirmModal, EmptyState, SectionPanelSkeleton, ShowMore } from '../shared'
+import { CardSection, ROWS_CLASS } from './CardSection'
 
 type Change = UpdateIntegrationMcpToolsRequest['tools'][number]
 
@@ -147,7 +149,7 @@ function ApprovalMenu({
     <div ref={root} className="relative shrink-0">
       <button
         type="button"
-        className={`btn btn-ghost btn-sm gap-1.5 px-2 font-normal pointer-coarse:min-h-11 ${
+        className={`btn btn-sm btn-outline w-36 justify-between sm:w-44 gap-1.5 px-2.5 font-normal pointer-coarse:min-h-11 ${
           value === 'off' ? 'text-muted' : ''
         }`}
         aria-label={`${label}: ${shown}`}
@@ -157,8 +159,10 @@ function ApprovalMenu({
         disabled={busy}
         onClick={() => setOpen(o => !o)}
       >
-        {Icon && <Icon className="size-4 shrink-0" aria-hidden />}
-        <span>{shown}</span>
+        <span className="flex min-w-0 items-center gap-1.5">
+          {Icon && <Icon className="size-4 shrink-0" aria-hidden />}
+          <span className="truncate">{shown}</span>
+        </span>
         <ChevronDownIcon className="size-3.5 shrink-0 text-muted" aria-hidden />
       </button>
       {open && (
@@ -229,9 +233,12 @@ function ToolRow({
   // The organisation turned it off: it is shown off and there is nothing to choose.
   const locked = floor === 'off'
   return (
-    <li className="py-1">
-      <div className="flex items-center gap-3">
-        <p className="min-w-0 flex-1 truncate text-sm sm:w-56 sm:flex-none" title={heading}>
+    <li className="py-1.5">
+      <div className="flex min-h-9 items-center gap-3">
+        <p
+          className="min-w-0 flex-1 truncate text-sm font-medium sm:w-56 sm:flex-none"
+          title={heading}
+        >
           {heading}
         </p>
         <p
@@ -261,7 +268,7 @@ function ToolRow({
               (tool.own ? (
                 <button
                   type="button"
-                  className="link link-hover shrink-0 text-xs text-muted"
+                  className="btn btn-xs btn-ghost shrink-0 pointer-coarse:min-h-11"
                   disabled={busy}
                   onClick={onBack}
                 >
@@ -294,7 +301,7 @@ function ToolRow({
         </button>
       </div>
       {open && (
-        <div id={panel} className="surface-inset mt-1 mb-1.5 space-y-2 px-3 py-2 text-sm">
+        <div id={panel} className="surface-inset mt-1.5 mb-0.5 space-y-2 px-3 py-2 text-sm">
           {tool.description ? (
             <p className="whitespace-pre-wrap text-secondary">{tool.description}</p>
           ) : (
@@ -310,7 +317,7 @@ function ToolRow({
               </span>
               <button
                 type="button"
-                className="link link-hover"
+                className="btn btn-xs btn-outline pointer-coarse:min-h-11"
                 disabled={busy}
                 onClick={() => onCorrect(other)}
               >
@@ -319,7 +326,7 @@ function ToolRow({
               {tool.sideEffects !== null && (
                 <button
                   type="button"
-                  className="link link-hover"
+                  className="btn btn-xs btn-outline pointer-coarse:min-h-11"
                   disabled={busy}
                   onClick={() => onCorrect(null)}
                 >
@@ -363,11 +370,11 @@ function Group({
   const same = adjustable.every(t => t.approval === first) ? first : null
   return (
     <div>
-      <div className="flex items-center gap-3 border-b border-[color:var(--border-subtle)] pb-1">
-        <h5 className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-semibold">
-          {label}
+      <div className="flex min-h-9 items-center gap-3 border-b border-[color:var(--border-strong)] pb-2">
+        <h3 className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5 text-sm font-semibold">
+          <span className="whitespace-nowrap">{label}</span>
           <span className="font-normal text-muted tabular-nums">{tools.length}</span>
-        </h5>
+        </h3>
         {adjustable.length > 0 ? (
           <ApprovalMenu
             value={same}
@@ -390,7 +397,7 @@ function Group({
       </div>
       <ShowMore items={tools} initial={GROUP_INITIAL} noun={label.toLowerCase()}>
         {shown => (
-          <ul aria-label={label}>
+          <ul aria-label={label} className={ROWS_CLASS}>
             {shown.map(tool => (
               <ToolRow
                 key={tool.name}
@@ -507,76 +514,77 @@ export function McpToolPicker({
         onCorrect={(tool, sideEffects) => save([{ name: tool.name, sideEffects }])}
       />
     )
+  const headAction = personal ? (
+    anyOwn && (
+      <button
+        type="button"
+        className="btn btn-sm btn-outline pointer-coarse:min-h-11"
+        disabled={busy}
+        onClick={() => mineReset.mutate()}
+      >
+        {BACK_TO_ORGANISATION_LABEL}
+      </button>
+    )
+  ) : (
+    <button
+      type="button"
+      className="btn btn-sm btn-outline gap-1.5 pointer-coarse:min-h-11"
+      disabled={busy || !canRefresh}
+      title={canRefresh ? undefined : `Connect ${title} first`}
+      onClick={() => refresh.mutate()}
+    >
+      <ArrowPathIcon className="size-4" aria-hidden />
+      {refresh.isPending ? 'Checking…' : 'Check for new tools'}
+    </button>
+  )
   return (
-    <section aria-labelledby={`tools-${connectionId ?? serverId}`} className="space-y-4">
-      <div className="flex items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <h4 id={`tools-${connectionId ?? serverId}`} className="text-sm font-semibold">
-            Tools
-            {usable.length > 0 && (
-              <span className="ml-2 font-normal text-muted tabular-nums">
-                {on} of {usable.length} on
-              </span>
-            )}
-          </h4>
-          <p className="text-sm text-muted">
-            {personal
-              ? MY_TOOLS_HELP
-              : `Choose how chat and agents may use each tool.${data.fetchedAt ? ` Checked ${timeAgo(data.fetchedAt)}.` : ''}`}
-          </p>
-        </div>
-        {personal ? (
-          anyOwn && (
-            <button
-              type="button"
-              className="btn btn-sm btn-ghost pointer-coarse:min-h-11"
-              disabled={busy}
-              onClick={() => mineReset.mutate()}
-            >
-              {BACK_TO_ORGANISATION_LABEL}
-            </button>
-          )
-        ) : (
-          <button
-            type="button"
-            className="btn btn-sm btn-ghost pointer-coarse:min-h-11"
-            disabled={busy || !canRefresh}
-            title={canRefresh ? undefined : `Connect ${title} first`}
-            onClick={() => refresh.mutate()}
-          >
-            <ArrowPathIcon className="size-4" aria-hidden />
-            {refresh.isPending ? 'Checking…' : 'Check for new tools'}
-          </button>
-        )}
-      </div>
-
+    <CardSection
+      title={
+        <>
+          Tools
+          {usable.length > 0 && (
+            <span className="ml-2 text-sm font-normal text-muted tabular-nums">
+              {on} of {usable.length} on
+            </span>
+          )}
+        </>
+      }
+      description={
+        personal
+          ? MY_TOOLS_HELP
+          : `Choose how chat and agents may use each tool.${data.fetchedAt ? ` Checked ${timeAgo(data.fetchedAt)}.` : ''}`
+      }
+      actions={headAction}
+    >
       {note && tools.length > 0 && <p className="text-sm text-muted">{note}</p>}
 
       {tools.length === 0 ? (
-        <p className="text-sm text-muted">
-          {data.fetchedAt
-            ? `${title} has no tools to offer.`
-            : `Connect ${title}, then check for new tools to see what it can do.`}
-        </p>
+        <EmptyState
+          size="sm"
+          icon={WrenchScrewdriverIcon}
+          message={data.fetchedAt ? `${title} has no tools to offer.` : 'No tools yet'}
+          description={
+            data.fetchedAt
+              ? undefined
+              : `Connect ${title}, then check for new tools to see what it can do.`
+          }
+        />
       ) : (
-        <div className="space-y-5">
+        <div className="space-y-8">
           {group(MCP_TOOL_GROUPS.read, 'Every read-only tool', reads)}
           {group(MCP_TOOL_GROUPS.write, 'Every tool that changes things', writes)}
           {refused.length > 0 && (
             <div>
-              <h5 className="border-b border-[color:var(--border-subtle)] pb-1.5 text-sm font-semibold">
+              <h3 className="flex min-h-9 items-center border-b border-[color:var(--border-strong)] pb-2 text-sm font-semibold">
                 {MCP_TOOL_GROUPS.refused}
-              </h5>
+              </h3>
               <ShowMore
                 items={refused}
                 initial={GROUP_INITIAL}
                 noun={MCP_TOOL_GROUPS.refused.toLowerCase()}
               >
                 {shown => (
-                  <ul
-                    aria-label={MCP_TOOL_GROUPS.refused}
-                    className="divide-y divide-[color:var(--border-subtle)]"
-                  >
+                  <ul aria-label={MCP_TOOL_GROUPS.refused} className={ROWS_CLASS}>
                     {shown.map(tool => (
                       <li key={tool.name} className="py-2 text-muted">
                         <p className="truncate text-sm font-medium">{toolHeading(tool)}</p>
@@ -618,6 +626,6 @@ export function McpToolPicker({
           update.mutate({ tools: confirming.changes }, { onSuccess: () => setConfirming(null) })
         }
       />
-    </section>
+    </CardSection>
   )
 }

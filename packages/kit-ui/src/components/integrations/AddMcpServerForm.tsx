@@ -96,7 +96,12 @@ export function AddMcpServerForm({
       }}
     >
       <div className="space-y-1">
-        <h2 id={`${id}-title`} ref={heading} tabIndex={-1} className="text-lg font-semibold">
+        <h2
+          id={`${id}-title`}
+          ref={heading}
+          tabIndex={-1}
+          className="text-base font-semibold leading-6"
+        >
           {MCP_ADD_LABEL}
         </h2>
         <p className="text-sm text-secondary">
@@ -111,7 +116,7 @@ export function AddMcpServerForm({
         </label>
         <input
           id={`${id}-address`}
-          className={`input input-bordered w-full ${addressProblem ? 'input-error' : ''}`}
+          className={`input input-bordered w-full max-w-xl ${addressProblem ? 'input-error' : ''}`}
           type="url"
           inputMode="url"
           autoComplete="off"
@@ -137,7 +142,7 @@ export function AddMcpServerForm({
         </label>
         <input
           id={`${id}-name`}
-          className={`input input-bordered w-full ${nameProblem ? 'input-error' : ''}`}
+          className={`input input-bordered w-full max-w-xl ${nameProblem ? 'input-error' : ''}`}
           autoComplete="off"
           spellCheck={false}
           maxLength={60}
@@ -196,10 +201,19 @@ export function AddMcpServerForm({
       )}
 
       <div className="flex flex-wrap gap-2">
-        <button type="submit" className="btn btn-primary" disabled={add.isPending}>
+        <button
+          type="submit"
+          className="btn btn-sm btn-primary pointer-coarse:min-h-11"
+          disabled={add.isPending}
+        >
           {add.isPending ? 'Adding…' : 'Add'}
         </button>
-        <button type="button" className="btn btn-ghost" onClick={onCancel} disabled={add.isPending}>
+        <button
+          type="button"
+          className="btn btn-sm btn-outline pointer-coarse:min-h-11"
+          onClick={onCancel}
+          disabled={add.isPending}
+        >
           Cancel
         </button>
       </div>

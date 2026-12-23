@@ -245,7 +245,7 @@
     "kit-ui/./components/shared#SettingRow": { "kind": "function", "tier": "public", "hash": "77362117dffe", "refs": [] },
     "kit-ui/./components/shared#SettingToggle": { "kind": "function", "tier": "public", "hash": "0d40453226ed", "refs": [] },
     "kit-ui/./components/shared#ShowMore": { "kind": "function", "tier": "public", "hash": "90e86b6ea234", "refs": ["ShowMoreProps"] },
-    "kit-ui/./components/shared#ShowMoreProps": { "kind": "interface", "tier": "public", "hash": "16fe445e36e8", "refs": [] },
+    "kit-ui/./components/shared#ShowMoreProps": { "kind": "interface", "tier": "public", "hash": "d82317ba9cf5", "refs": [] },
     "kit-ui/./components/shared#SkeletonRows": { "kind": "function", "tier": "public", "hash": "98b608530d79", "refs": [] },
     "kit-ui/./components/shared#TabConfig": { "kind": "interface", "tier": "public", "hash": "a448bd5478e3", "refs": [] },
     "kit-ui/./components/shared#TabGroup": { "kind": "interface", "tier": "public", "hash": "d96a9ae17f95", "refs": ["TabConfig"] },

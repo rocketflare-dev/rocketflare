@@ -315,17 +315,20 @@ describe('Settings → an integration → Sends to', () => {
       fetchMock.mock.calls.some(([url]) =>
         /\/outbound\/deliveries\?.*pageSize=20$/.test(String(url))
       )
-    const more = await within(section).findByRole('button', { name: 'Show more recent sends' })
+    // The button says how many more it brings: the rest of the page, then the next page's.
+    const more = await within(section).findByRole('button', { name: 'Show 5 more recent sends' })
     expect(rows()).toHaveLength(5)
     // The first click shows the rest of the page it has, and asks the server for nothing.
     fireEvent.click(more)
     expect(rows()).toHaveLength(10)
     expect(askedNextTen()).toBe(false)
     // The next reads the next ten; once everything is shown, Show more goes.
-    fireEvent.click(within(section).getByRole('button', { name: 'Show more recent sends' }))
+    fireEvent.click(within(section).getByRole('button', { name: 'Show 2 more recent sends' }))
     await waitFor(() => expect(askedNextTen()).toBe(true))
     await waitFor(() => expect(rows()).toHaveLength(12))
-    expect(within(section).queryByRole('button', { name: 'Show more recent sends' })).toBeNull()
+    expect(
+      within(section).queryByRole('button', { name: /^Show \d* ?more recent sends/ })
+    ).toBeNull()
     fireEvent.click(within(section).getByRole('button', { name: 'Show less recent sends' }))
     expect(rows()).toHaveLength(5)
   })

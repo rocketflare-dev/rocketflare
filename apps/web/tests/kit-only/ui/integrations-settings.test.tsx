@@ -188,8 +188,8 @@ const mainButton = (card: HTMLElement, name: string) =>
 /** The page's plain words: everything but each card's "Technical details" section. */
 function mainViewText(root: HTMLElement): string {
   const clone = root.cloneNode(true) as HTMLElement
-  for (const h of clone.querySelectorAll('h4')) {
-    if (h.textContent === 'Technical details') h.closest('section')?.remove()
+  for (const h of clone.querySelectorAll('h1, h2, h3, h4, h5, h6')) {
+    if (h.textContent === 'Technical details') h.closest('[role="region"]')?.remove()
   }
   return clone.textContent ?? ''
 }
