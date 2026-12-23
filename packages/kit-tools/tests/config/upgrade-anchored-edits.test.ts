@@ -8,7 +8,12 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { kitAiAppPrompts, workerFirstInternal } from '../../src/upgrade/anchored-edits.mjs'
+import {
+  integrationsConfigSlice,
+  kitAiAppPrompts,
+  kitIntegrationsUnit,
+  workerFirstInternal,
+} from '../../src/upgrade/anchored-edits.mjs'
 import { type Copy, type Kit, kitRepo, renamedCopy } from './fixtures/upgrade-kit'
 import { upgrade } from './fixtures/upgrade-run'
 
@@ -191,5 +196,45 @@ describe('a 1.2.1 app upgraded to 1.5.0', () => {
     expect(leftAlone).toContain(KIT_TS)
     const md = readFileSync(r.report?.md ?? '', 'utf8')
     expect(md).toContain("Not done by the upgrade, the app's lines differ")
+  })
+})
+
+describe('1.15.0’s integrations edits, on the kit’s own 1.14.0 files', () => {
+  const kitTs = at('1.14.0', 'kit.ts.txt')
+  const configTs = at('1.14.0', 'config.ts.txt')
+
+  it('add the unit before kitMcpUnit and the slice before mcpConfig, each with its import', () => {
+    const unit = kitIntegrationsUnit(kitTs)
+    expect(unit.state).toBe('applied')
+    const unitText = (unit as { text: string }).text
+    expect(unitText).toContain(
+      "import { kitIntegrationsUnit } from '@rocketflare/kit-integrations/unit'\nimport { kitMcpUnit }"
+    )
+    expect(unitText).toContain('\n  kitIntegrationsUnit,\n  kitMcpUnit,\n')
+    expect(kitIntegrationsUnit(unitText)).toEqual({ state: 'present' })
+
+    const slice = integrationsConfigSlice(configTs)
+    expect(slice.state).toBe('applied')
+    const sliceText = (slice as { text: string }).text
+    expect(sliceText).toContain(
+      "import { integrationsConfig } from '@rocketflare/kit-integrations/config'\nimport { mcpConfig }"
+    )
+    expect(sliceText).toMatch(/\n {2}integrationsConfig,\n {2}mcpConfig,\n/)
+    expect(integrationsConfigSlice(sliceText)).toEqual({ state: 'present' })
+  })
+
+  it('leave an app’s own shape alone, with why', () => {
+    const noMcp = kitTs.replace('\n  kitMcpUnit,\n', '\n')
+    expect(kitIntegrationsUnit(noMcp).state).toBe('differs')
+    const ownSlice = configTs.replace(
+      '\n  mcpConfig,\n',
+      '\n  createMcpConfig({ MCP_ENABLED_DEFAULT: true }),\n'
+    )
+    expect(integrationsConfigSlice(ownSlice).state).toBe('differs')
+    const ownDefaults = configTs.replace(
+      '\n  mcpConfig,\n',
+      "\n  createIntegrationsConfig({ INTEGRATIONS_MCP_SERVERS_DEFAULT: 'any' }),\n  mcpConfig,\n"
+    )
+    expect(integrationsConfigSlice(ownDefaults).state).toBe('differs')
   })
 })

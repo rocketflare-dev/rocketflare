@@ -15,6 +15,7 @@
 const TOMLS = ['apps/web/wrangler.toml', 'apps/web/wrangler.staging.toml']
 const KIT_TS = 'apps/web/src/kit.ts'
 const APP_PROMPTS = 'apps/web/src/app-prompts.ts'
+const CONFIG_TS = 'apps/web/src/config.ts'
 
 const count = (text, needle) => text.split(needle).length - 1
 
@@ -102,6 +103,62 @@ export function kitAiAppPrompts(text, ctx = {}) {
   return { state: 'applied', text: withImport(edited, PROMPTS_IMPORT, './app-prompts') }
 }
 
+const MCP_IMPORT = "import { kitMcpUnit } from '@rocketflare/kit-mcp/unit'\n"
+const MCP_UNIT = '\n  kitMcpUnit,\n'
+const INTEGRATIONS_IMPORT =
+  "import { kitIntegrationsUnit } from '@rocketflare/kit-integrations/unit'\n"
+
+/** `kitIntegrationsUnit` in the kit's unit list, before `kitMcpUnit` (1.15.0). */
+export function kitIntegrationsUnit(text) {
+  const names = (text.match(/\bkitIntegrationsUnit\b/g) ?? []).length
+  if (text.includes(INTEGRATIONS_IMPORT) && names >= 2) return { state: 'present' }
+  if (names > 0) return { state: 'differs', why: 'it names `kitIntegrationsUnit` already' }
+  if (count(text, MCP_IMPORT) !== 1 || count(text, MCP_UNIT) !== 1) {
+    return { state: 'differs', why: "its kit-mcp import or `kitMcpUnit,` line is not the kit's" }
+  }
+  return {
+    state: 'applied',
+    text: text
+      .replace(MCP_IMPORT, `${INTEGRATIONS_IMPORT}${MCP_IMPORT}`)
+      .replace(MCP_UNIT, '\n  kitIntegrationsUnit,\n  kitMcpUnit,\n'),
+  }
+}
+
+const MCP_CONFIG_IMPORT = "import { mcpConfig } from '@rocketflare/kit-mcp/config'\n"
+const MCP_SLICE = '\n  mcpConfig,\n'
+const INTEGRATIONS_CONFIG_IMPORT =
+  "import { integrationsConfig } from '@rocketflare/kit-integrations/config'\n"
+const INTEGRATIONS_SLICE = [
+  '',
+  '  // What an organisation that never chose starts with: `createIntegrationsConfig({',
+  "  // INTEGRATIONS_MCP_SERVERS_DEFAULT: 'trusted_only' })` for AI tool connections, and",
+  '  // `createMcpConfig({ MCP_ENABLED_DEFAULT: true })` for the MCP server, in place of these two.',
+  '  integrationsConfig,',
+  '',
+].join('\n')
+
+/** `integrationsConfig` among the config slices, before `mcpConfig` (1.15.0). */
+export function integrationsConfigSlice(text) {
+  if (/[iI]ntegrationsConfig/.test(text)) {
+    return /\b(?:integrationsConfig|createIntegrationsConfig\()/.test(text) &&
+      text.includes("'@rocketflare/kit-integrations/config'")
+      ? { state: 'present' }
+      : { state: 'differs', why: 'it names `integrationsConfig` already' }
+  }
+  if (count(text, MCP_CONFIG_IMPORT) !== 1 || count(text, MCP_SLICE) !== 1) {
+    return {
+      state: 'differs',
+      why: "its kit-mcp config import or `mcpConfig,` line is not the kit's",
+    }
+  }
+  return {
+    state: 'applied',
+    text: text
+      .replace(MCP_CONFIG_IMPORT, `${INTEGRATIONS_CONFIG_IMPORT}${MCP_CONFIG_IMPORT}`)
+      .replace(MCP_SLICE, `${INTEGRATIONS_SLICE}  mcpConfig,\n`),
+  }
+}
+
 /** The security audit's guide moved into its skill (1.13.0); the rename wrote the old path. */
 export function securityGuidePath(text) {
   if (!text.includes('docs/SECURITY-AUDIT.md')) return { state: 'present' }
@@ -135,5 +192,21 @@ export const ANCHORED_EDITS = Object.freeze([
     files: ['SECURITY.md'],
     what: '`.claude/skills/rf-security/guide.md` in place of `docs/SECURITY-AUDIT.md`',
     apply: securityGuidePath,
+  },
+  {
+    id: 'kit-integrations-unit',
+    version: '1.15.0',
+    step: /`kitIntegrationsUnit` to `kitUnits`/,
+    files: [KIT_TS],
+    what: '`kitIntegrationsUnit` added to `kitUnits` before `kitMcpUnit`, imported from `@rocketflare/kit-integrations/unit`',
+    apply: kitIntegrationsUnit,
+  },
+  {
+    id: 'kit-integrations-config',
+    version: '1.15.0',
+    step: /`integrationsConfig`[\s\S]*to `slices`/,
+    files: [CONFIG_TS],
+    what: '`integrationsConfig` added to the config slices before `mcpConfig`, imported from `@rocketflare/kit-integrations/config`',
+    apply: integrationsConfigSlice,
   },
 ])

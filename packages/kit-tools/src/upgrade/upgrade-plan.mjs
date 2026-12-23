@@ -1268,9 +1268,12 @@ function planScaffold(
       plan.scaffold.ownSinceBirth.push({
         path: rel,
         diff: kitDiff(),
-        why: APP_OWNED_PATHS.includes(rel)
-          ? "the app's own assembly or unit list"
-          : "the app's agent guidance",
+        why:
+          rel === 'apps/web/src/kit.ts'
+            ? "the app's own assembly: carry over each kit unit the diff adds to `kitUnits` (the gate's `kit-units` check fails while a shipped kit feature's unit is missing), with its config slice in `src/config.ts`"
+            : APP_OWNED_PATHS.includes(rel)
+              ? "the app's own assembly or unit list"
+              : "the app's agent guidance",
       })
       continue
     }

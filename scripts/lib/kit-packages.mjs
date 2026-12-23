@@ -1880,6 +1880,9 @@ export const INTERNAL_ENTRIES = Object.freeze({
     // The SQL helpers and the plugin rules the test kit runs (one definition with
     // `pnpm plugin check`).
     'database/internal/sql',
+    // The foreign-key order check the test kit's `migration-order` check runs (one definition with
+    // `pnpm db:generate` and `kit:upgrade`).
+    'database/internal/statement-order',
     'plugins/internal/plugin-lib',
     'plugins/internal/surface',
     // What a plugin may import from the kit, by name: `kit:upgrade` reads a release's ledger.

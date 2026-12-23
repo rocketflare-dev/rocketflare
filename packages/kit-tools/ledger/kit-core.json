@@ -699,7 +699,7 @@
     "kit-core/./jobs/internal/scheduled#runPruneExpired": { "kind": "function", "tier": "kit-internal", "hash": "a0d20fc825a1", "refs": ["KitDatabase"] },
     "kit-core/./jobs/internal/scheduled#scheduledTasksOf": { "kind": "function", "tier": "kit-internal", "hash": "be1db2842667", "refs": ["CoreUnit","ScheduledTask"] },
     "kit-core/./jobs/internal/tenant-tasks#TenantTaskContext": { "kind": "interface", "tier": "kit-internal", "hash": "b03df769f0ac", "refs": ["TaskContext"] },
-    "kit-core/./jobs/internal/tenant-tasks#iterateTenants": { "kind": "function", "tier": "kit-internal", "hash": "62a4e50e045a", "refs": ["ScheduledTask","TenantTaskContext"] },
+    "kit-core/./jobs/internal/tenant-tasks#iterateTenants": { "kind": "function", "tier": "kit-internal", "hash": "0cc1d4bc975d", "refs": ["ScheduledTask","TaskContext","TenantTaskContext"] },
     "kit-core/./jobs/validated-jobs#SEND_BATCH_LIMIT": { "kind": "const", "tier": "public", "hash": "cebd4f21f3f0", "refs": [] },
     "kit-core/./jobs/validated-jobs#jobsWithContracts": { "kind": "function", "tier": "public", "hash": "180f771ca76c", "refs": ["JobContracts","JobsQueue","ValidatedJobs"] },
     "kit-core/./jobs/validated-jobs#platformWithContracts": { "kind": "function", "tier": "public", "hash": "9593e266f602", "refs": ["JobsQueue","KitContractsSlice","Platform"] },

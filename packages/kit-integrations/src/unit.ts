@@ -3,8 +3,10 @@
  * nightly re-seal of integration secrets under the current encryption key, and the rule that a
  * person's connections end with their membership (or everywhere, with a block), in the
  * transaction that ended it, and the `integrations.inbox` job a received webhook delivery
- * enqueues (`./inbox-job.ts`). An optional unit like knowledge: the line in `src/kit.ts`, and the
- * schema line in `db/schema/index.ts`, are all it takes to have it or not.
+ * enqueues (`./inbox-job.ts`). An app leaves it out by removing its line in `src/kit.ts` AND
+ * turning the `integrations` flag off in both tomls (`FEATURES_DISABLED`): the scaffold's routes
+ * are mounted behind the flag alone, and the gate's `kit-units` check fails on a shipped flag
+ * without its unit.
  *
  * Its `tools` builder is the one place integrations reach the tool list: it builds the tools of
  * every integration the other units declare, so a provider's tools are offered like any unit's,
@@ -34,11 +36,17 @@ import type { IntegrationUnit } from './registry'
 import { pruneOperational } from './retention'
 import { rotateSecrets } from './rotation'
 import { integrationConnections } from './schema'
+import {
+  tenantsWithConnections,
+  tenantsWithOperationalRows,
+  tenantsWithSecrets,
+} from './tenants-with-work'
 import { renewDueSubscriptions } from './webhook-subscriptions'
 
 /**
  * Re-seal each organisation's integration secrets under the current key. Per organisation, behind
- * the `integrations` flag, so an organisation without it is never read. Runs on the nightly cron
+ * the `integrations` flag, so an organisation without it is never read, and only those holding a
+ * sealed secret (`./tenants-with-work.ts`). Runs on the nightly cron
  * the kit already has; a row that cannot be opened is counted and logged, never fatal.
  */
 const rotateIntegrationSecrets = iterateTenants(
@@ -58,11 +66,11 @@ const rotateIntegrationSecrets = iterateTenants(
       )
     }
   },
-  { feature: 'integrations' }
+  { feature: 'integrations', candidates: ({ db }) => tenantsWithSecrets(db as never) }
 )
 
 /**
- * Hourly, per organisation: settle each connection's state from its counters, probe the ones with
+ * Hourly, per organisation with a connection or an installation (`./tenants-with-work.ts`): settle each connection's state from its counters, probe the ones with
  * no traffic, renew the webhook subscriptions about to lapse, and send the expiry reminders. Every move tells whoever can act (`notices.ts`) and is
  * an activity event naming the system actor it ran as.
  */
@@ -114,10 +122,10 @@ export const integrationsHealthTask = iterateTenants(
       )
     }
   },
-  { feature: 'integrations' }
+  { feature: 'integrations', candidates: ({ db }) => tenantsWithConnections(db as never) }
 )
 
-/** Nightly, per organisation: delete counters and deliveries older than `INTEGRATIONS_RETENTION_DAYS`. */
+/** Nightly, per organisation holding any (`./tenants-with-work.ts`): delete counters and deliveries older than `INTEGRATIONS_RETENTION_DAYS`. */
 const pruneIntegrationData = iterateTenants(
   'pruneIntegrationData',
   async ({ db, config, tenantId, logger }) => {
@@ -126,7 +134,7 @@ const pruneIntegrationData = iterateTenants(
       logger.info({ tenantId, ...report }, 'pruneIntegrationData: deleted old operational rows')
     }
   },
-  { feature: 'integrations' }
+  { feature: 'integrations', candidates: ({ db }) => tenantsWithOperationalRows(db as never) }
 )
 
 /** The core job types this unit handles: a received webhook delivery, and one send of an outbound webhook. */

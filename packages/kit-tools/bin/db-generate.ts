@@ -2,9 +2,10 @@
  * `pnpm db:generate` — `drizzle-kit generate`, then a scratch check: when it wrote a migration,
  * every migration is applied to a throwaway database on the local dev Postgres, which is dropped
  * afterwards. A migration Postgres refuses is reported in plain words while it is still unapplied
- * and editable (drizzle-kit can order a composite FOREIGN KEY before the UNIQUE it needs). Before
- * it, a static read refuses a generated column whose expression reads a column the same migration
- * adds only later — the one order fault it can see without a database, so it also runs on Neon.
+ * and editable. Before it, a composite FOREIGN KEY drizzle-kit wrote ahead of the unique index it
+ * references is moved below it (`orderForeignKeys`), and a static read refuses a generated column
+ * whose expression reads a column the same migration adds only later — order faults it can see
+ * without a database, so they also run on Neon.
  *
  *   pnpm db:generate [drizzle-kit generate flags…]   # e.g. --name kit-mcp-server, --custom
  *   pnpm db:generate --check                          # only the scratch check, after a hand fix
@@ -23,11 +24,15 @@
  */
 import { spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { pgErrorCode } from '@rocketflare/kit-core/db/client'
 import { APP_ROLE } from '@rocketflare/kit-core/db/internal/rls'
 import postgres from 'postgres'
+import {
+  foreignKeyOrderIssues,
+  orderForeignKeys,
+} from '../src/database/internal/statement-order.mjs'
 import { runMigrations } from '../src/database/migrate'
 import {
   describeMigrationFailure,
@@ -137,6 +142,15 @@ function orderCheck(files: readonly string[]): number {
           '  then run `pnpm db:generate --check`.'
       )
     }
+    for (const issue of foreignKeyOrderIssues(sql)) {
+      failed++
+      console.error(
+        `✖ migrations/${file}: statement ${issue.at} adds the foreign key "${issue.constraint}" onto ` +
+          `"${issue.references}" (${issue.columns.join(', ')}), which statement ${issue.uniqueAt} only ` +
+          'makes unique — Postgres refuses it (42830). Move the foreign key below it, then run ' +
+          '`pnpm db:generate --check`.'
+      )
+    }
     for (const issue of generatedColumnOrderIssues(sql)) {
       failed++
       console.error(
@@ -148,6 +162,24 @@ function orderCheck(files: readonly string[]): number {
     }
   }
   return failed > 0 ? 1 : 0
+}
+
+/**
+ * drizzle-kit writes every foreign key before every index, so a composite foreign key onto a key a
+ * new unique index makes comes first and Postgres refuses it (42830). Each new file is put right in
+ * place, before the checks below apply it (`../src/database/internal/statement-order.mjs`).
+ */
+function orderForeignKeysIn(files: readonly string[]): void {
+  for (const file of files) {
+    const p = path.join(MIGRATIONS, file)
+    const { sql, moved } = orderForeignKeys(readFileSync(p, 'utf8'))
+    if (moved.length === 0) continue
+    writeFileSync(p, sql)
+    console.log(
+      `· migrations/${file}: moved ${moved.map(m => m.constraint).join(', ')} after the unique ` +
+        'index each references (drizzle-kit wrote it first).'
+    )
+  }
 }
 
 /**
@@ -200,6 +232,7 @@ async function main(argv: string[]): Promise<number> {
     }
   }
   if (added.length === 0) return 0
+  orderForeignKeysIn(added)
   return orderCheck(added) || scratchCheck(added)
 }
 

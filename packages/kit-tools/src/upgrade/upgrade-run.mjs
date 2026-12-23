@@ -38,6 +38,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import path from 'node:path'
+import { orderForeignKeys } from '../database/internal/statement-order.mjs'
 import { formatJson } from '../repository/json-format.mjs'
 import { isKitRepository } from '../repository/kit-repository.mjs'
 import { destructiveStatements, reviewStatements } from './destructive-sql.mjs'
@@ -889,11 +890,20 @@ function readGenerated(root, plan, r, before) {
   if (r.status !== 0) return { failed: true }
   for (const file of migrationFiles(root).filter(f => !before.includes(f))) {
     const rel = `${MIGRATIONS_DIR}/${file}`
-    plan.database.generated.push({ path: rel })
+    const entry = { path: rel }
+    plan.database.generated.push(entry)
     let flagged
     let review = []
     try {
-      const sql = readFileSync(path.join(root, rel), 'utf8')
+      let sql = readFileSync(path.join(root, rel), 'utf8')
+      // drizzle-kit writes a composite foreign key before the unique index it references when both
+      // are new: put right before anything applies it (`../database/internal/statement-order.mjs`).
+      const ordered = orderForeignKeys(sql)
+      if (ordered.moved.length > 0) {
+        writeFileSync(path.join(root, rel), ordered.sql)
+        sql = ordered.sql
+        entry.foreignKeysMoved = ordered.moved.map(m => m.constraint)
+      }
       flagged = destructiveStatements(sql)
       review = reviewStatements(sql)
     } catch (err) {

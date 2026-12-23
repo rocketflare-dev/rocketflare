@@ -560,7 +560,11 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
       ...list(plan.database.migrations, m => `${m.version}: ${m.migration}`),
       ...list(plan.database.supplements, x => `supplement changed: ${code(x.path)}`),
       ...list(plan.database.warnings, w => w),
-      ...list(plan.database.generated ?? [], g => `generated: ${code(g.path)}`),
+      ...list(
+        plan.database.generated ?? [],
+        g =>
+          `generated: ${code(g.path)}${g.foreignKeysMoved?.length ? ` (${g.foreignKeysMoved.length} foreign key${g.foreignKeysMoved.length === 1 ? '' : 's'} moved after the unique index ${g.foreignKeysMoved.length === 1 ? 'it references' : 'they reference'}, which drizzle-kit wrote later)` : ''}`
+      ),
       ...list(
         plan.database.destructive ?? [],
         d => `**destructive**, ${code(`${d.path}:${d.line}`)}: ${d.kind}: ${d.why}`

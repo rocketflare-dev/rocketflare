@@ -23,3 +23,5 @@ export const ANCHORED_EDITS: readonly AnchoredEdit[]
 export function workerFirstInternal(text: string): AnchoredEditOutcome
 export function securityGuidePath(text: string): AnchoredEditOutcome
 export function kitAiAppPrompts(text: string, ctx?: AnchoredEditContext): AnchoredEditOutcome
+export function kitIntegrationsUnit(text: string): AnchoredEditOutcome
+export function integrationsConfigSlice(text: string): AnchoredEditOutcome

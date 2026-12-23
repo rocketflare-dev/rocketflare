@@ -794,6 +794,8 @@ export const LAYOUT = Object.freeze({
     added: {
       'unit.ts': 'new in 1.x: the package’s unit: the rotation job and the membership rule',
       'config.ts': 'new in 1.x: the package’s config slice',
+      'tenants-with-work.ts':
+        'new in 1.x: the organisations each of the unit’s scheduled tasks has anything to do for',
       'schema.ts': 'new in 1.x: the package’s schema slice',
       'tables/mcp.ts':
         'new in 1.x: the organisation’s integration settings and the remote MCP servers’ tables',
@@ -1468,6 +1470,9 @@ export const LAYOUT = Object.freeze({
       'plugins/examples-copy.mjs':
         'where each part of an example in kit-examples lands in an app, and the import specifiers the copy rewrites (#482): `pnpm examples add` and the kit-only import test read it',
       'plugins/examples-copy.d.mts': 'with its module',
+      'database/internal/statement-order.mjs':
+        'a foreign key drizzle-kit wrote before the unique index it references, found and moved below it: `db:generate`, `kit:upgrade` and the `migration-order` kit check read it',
+      'database/internal/statement-order.d.mts': 'with its module',
       'plugins/examples-add.mjs':
         '`pnpm examples add`: the plan that copies an example from kit-examples into the app and inserts its wiring, refused whole (#482)',
       'plugins/examples-add.d.mts': 'with its module',
