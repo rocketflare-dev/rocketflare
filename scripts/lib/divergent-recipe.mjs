@@ -594,21 +594,13 @@ export const DIVERGENCES = [
   {
     id: 'integrations-dropped',
     reason:
-      'The integrations unit left out of `src/kit.ts` and its config slice out of `src/config.ts`, with the `integrations` flag off in both tomls (`FEATURES_DISABLED`): the `kit-units` check accepts a dropped kit unit whose feature the deployment does not ship.',
+      'The integrations unit left out of `src/kit.ts`, with the `integrations` flag off in both tomls (`FEATURES_DISABLED`): the `kit-units` check accepts a dropped kit unit whose feature the deployment does not ship. Its config slice stays: the routes the app keeps read it.',
     source: 'app (a kit unit left out, its feature off)',
     apply: (_root, ctx) => {
       ctx.edit(
         'apps/web/src/kit.ts',
         ["import { kitIntegrationsUnit } from '@rocketflare/kit-integrations/unit'\n", ''],
         ['  kitIntegrationsUnit,\n', '']
-      )
-      ctx.edit(
-        'apps/web/src/config.ts',
-        ["import { integrationsConfig } from '@rocketflare/kit-integrations/config'\n", ''],
-        [
-          /^ {2}\/\/ What an organisation that never chose starts with:[\s\S]*?^ {2}integrationsConfig,\n/m,
-          '',
-        ]
       )
       setVar(ctx, 'FEATURES_DISABLED', 'integrations')
     },
