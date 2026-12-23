@@ -22,8 +22,8 @@
 import type { AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
 import { agentRuns } from '@rocketflare/kit-agents/schema'
 import { agentDirectoryOf } from '@rocketflare/kit-agents/unit'
-import type { EntityTypeRegistration } from '@rocketflare/kit-ai/knowledge/facts/types'
 import { approvalInputDigest } from '@rocketflare/kit-ai/chat/internal/approvals'
+import type { EntityTypeRegistration } from '@rocketflare/kit-ai/knowledge/facts/types'
 import {
   chatToolApprovals,
   conversations,

@@ -611,7 +611,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.14.0",
-      "digest": "70ecd7c742b82c0b069ac403567eef63bd3f551fb8af64d1a166f9be441e639e",
+      "digest": "221346128b55d87cf0241e771713d7635ba31b22b4fe11bffd15d971cf11e644",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -844,7 +844,7 @@
         "src/units/lazy-handler.ts": "b97f45206c0d5f650d4dc551593f508bcf255529f82adb62a4eaae9f05d63b96",
         "src/units/live-record.ts": "fde0a3b3efc82fd2fe411e1a9f23502adc943914445b9a3d45f73993f6c7929d",
         "src/units/unit-hooks.ts": "877e5a089905394a2ecc79254e1019c40ca86b20b66dab18587256b7d38c5e4b",
-        "src/units/units.ts": "c30b5c851217e287b47ca8e73e11d463a8b94eac1af1e59cde7e1365f7aea93e",
+        "src/units/units.ts": "fca99cbe9437100416619ad20c77176a926c1fc0131c7d4c1c5d5ed4411c313c",
         "tests/api/__pins__/role-rules-authority.json": "360a301296e3e3c021f4f85886ff7f895dcbaed561c0bd4eb7dfc616380a46e8",
         "tests/api/__pins__/role-rules-principals.json": "75789168a17bf13196e44f034884d234c33174b489980d81655e1e238d36af81",
         "tests/api/__pins__/role-rules-reads.json": "e1f3d9e0d669529cebebdcc5a691181b390845534da4852ca38820ec02d940b1",
@@ -1009,7 +1009,7 @@
         "tests/config/telemetry.test.ts": "235df99e60dd9492824f4e538887a10aa199a43b97857e109473e296fceb8c6e",
         "tests/config/tenant-task-candidates.test.ts": "0112e22b579bbcc61dc041c9a277caa95ce89c8046746544e67c5e69930deedf",
         "tests/config/tool-ctx.test.ts": "72a4b00b09c8ae25b0c13b8376ec880baa35bac6027b49469952c8e53d21fe82",
-        "tests/config/units-dispatch.test.ts": "61fb4aeb92672018101fbe301fe68737e1e66da5e55c5f16231d4c824a189e44",
+        "tests/config/units-dispatch.test.ts": "f2217bdef0f0cfac5b35298e158c44fdd1d4370bcc6ecbb7ebb0b9dc1c27913a",
         "tests/config/units-grants.test.ts": "c998c3c6e7da5d497fcd5772d0dfa4bc383cd75ede33becb0efe66f0ffb4ed95",
         "tests/config/units-import-order.test.ts": "a5f8fe2a3a7c02924769cdfc5b4d2d7b9db3119d5e531b0b7a50b7c17a96d758",
         "tests/config/validate.test.ts": "51ecc706eb1787d6c203732ded73689d7e22962a577a434a26db19dfd32b97da",
@@ -1541,7 +1541,7 @@
     "kit-testkit": {
       "name": "@rocketflare/kit-testkit",
       "version": "1.14.0",
-      "digest": "4f257fbe30900a4641ffb8d46aad5fa9cdfdefc8deef4da0c5e454ee75bb9241",
+      "digest": "cb09ad07b60cd2bf3647abbdc70310d9032fff72203c0fe6817593db761e6828",
       "dependencies": {
         "@iarna/toml": "2.2.5",
         "@modelcontextprotocol/client": "2.4.0",
@@ -1774,7 +1774,7 @@
         "src/conformance/routes/admin.ts": "4bc327f6f90689f638ff266c8a8801f3687d99c45dab680d534743cf9dbf51d5",
         "src/conformance/routes/agents.ts": "c3914212324252cf22145ad1bf4072521fe21026619dea9678078f8b5a8dfced",
         "src/conformance/routes/ai.ts": "f6941f59a334dd093801ba2878c248edb06398f8a606d66047855809953cca0c",
-        "src/conformance/routes/app-host.ts": "5c13e1cf7fd3650edba75aa32c5d7a3324d7afa2b74eefa029e1882b1d167fee",
+        "src/conformance/routes/app-host.ts": "6bf0ca0a1b473d874f4a797cd1f52881886c6255d67a265b49c6180f17be4434",
         "src/conformance/routes/auth.ts": "2cc62b7194fc4d7e0dee705ab80f095bdac073fbbe167867f256c58429a5851c",
         "src/conformance/routes/budgets.ts": "da19eb58ee981f7eae53cdbbdc354d60393d19d1e62ce0761edd41ce00fecb4b",
         "src/conformance/routes/cases.ts": "de75a65a7a668ad450a39554b255f1cbaddde04816b38ffe049d184be3c4248e",
@@ -1892,7 +1892,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.14.0",
-      "digest": "6b0a560b343d4efa9a5b73d46ae6ea22ad605d7fb4d7ed90eb717f3dc2004c85",
+      "digest": "09c7839aed5719f950fdf3c55c2ed861f095a68d4885b01f1f347573f833aa4d",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -2154,7 +2154,7 @@
         "src/setup/internal/rename-lib.mjs": "bc6c92feac7eddcc1f9f430eedcd01c0e86b972a35df38f70e7382e9e9ac3a60",
         "src/setup/prereqs.sh": "83a03ee2fdbe882c6f3b65e4ff787a8f431df6a9fbfc761a6866f15fa6c8f8db",
         "src/upgrade/anchored-edits.d.mts": "6310e4f3b52333448100e64126ef46d8a1f253d128144a8b60cf0b66ccab8711",
-        "src/upgrade/anchored-edits.mjs": "e33ce5315ac4f51ae21f36aa1a2cac72b6a6ef5266be993e99dfde4e9170ed1f",
+        "src/upgrade/anchored-edits.mjs": "8cb1be1ad21d0d1b810b6b92d36aa172a79761afd3ebc21c5a8c1f10eb0e2012",
         "src/upgrade/destructive-sql.d.mts": "bf1fc1a22697ee5daac6c7e588204120269c1e92d4fab444ceab4ed715f296ff",
         "src/upgrade/destructive-sql.mjs": "56292768c3c90b88307278ab0762923ac01df623aef8569f0d6e780eb0d95706",
         "src/upgrade/guidance-split.d.mts": "f13320c6205f1cfd26996223ab9e60c4358e7c7c3a5aef2a523df4723bd3b281",
@@ -2178,7 +2178,7 @@
         "src/upgrade/runs-code.d.mts": "f475c58e722173e580aaaf9fc6d2f454ae29b82b951ffd855a63a51e36a7132d",
         "src/upgrade/runs-code.mjs": "143ef27f38cb5ed7398a486329abbc073a0cff4ce01bfa27f0d9955de91c1357",
         "src/upgrade/schema-reach.d.mts": "f43a76378c9aadda40a71daded73c631285f039c1760adcd38891037a53d6621",
-        "src/upgrade/schema-reach.mjs": "71acafa9588410ac076865138c1765f45a39ae62af09d9864bfcc6ea8a927a54",
+        "src/upgrade/schema-reach.mjs": "b14c22e7935d0ee74d86d70a529b31627291ddd1241aba9fc6aebed46de52ca0",
         "src/upgrade/sql-lexer.d.mts": "d95d7f9bdabb4d4fbe418be0c7137a5fa6c7eacc9573f65c7be7e989196edf7c",
         "src/upgrade/sql-lexer.mjs": "ebc305d4a7f1516e232ec460565abe3611de6494db0f242fb5a7704d6f6c0061",
         "src/upgrade/step-conditions.d.mts": "f1fa930b8a0594bcc8091f2361918a856a6de354af77e00165331b58a25242dc",

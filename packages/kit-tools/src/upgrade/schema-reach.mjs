@@ -66,7 +66,11 @@ function probe(root, base) {
   const stems = [base, base.replace(/\.(?:m?js|jsx)$/, '')]
   for (const stem of stems) {
     for (const ext of ['', '.ts', '.tsx', '.mts', '.js', '.mjs', '/index.ts', '/index.tsx']) {
-      if (isFile(stem + ext)) return path.relative(root, stem + ext).split(path.sep).join('/')
+      if (isFile(stem + ext))
+        return path
+          .relative(root, stem + ext)
+          .split(path.sep)
+          .join('/')
     }
   }
   return null

@@ -357,7 +357,7 @@ export function checkedUnits<T>(source: string, list: readonly (T | undefined)[]
  * is a copy; the list is returned as it is when nothing moved.
  */
 function withKitHourlyCron<T>(list: readonly T[]): readonly T[] {
-  const units = list as readonly CoreUnit[]
+  const units = list as unknown as readonly CoreUnit[]
   const hourly = units.find(u => u.kind === 'kit' && u.kitHourlyCron)?.kitHourlyCron
   if (!hourly || hourly === KIT_HOURLY_CRON) return list
   return units.map(unit => {
@@ -365,5 +365,5 @@ function withKitHourlyCron<T>(list: readonly T[]): readonly T[] {
     if (unit.kind !== 'kit' || !unit.scheduledTasks || !moved) return unit
     const { [KIT_HOURLY_CRON]: _, ...rest } = unit.scheduledTasks
     return { ...unit, scheduledTasks: { ...rest, [hourly]: [...(rest[hourly] ?? []), ...moved] } }
-  }) as readonly T[]
+  }) as unknown as readonly T[]
 }

@@ -192,7 +192,9 @@ describe('cron tasks', () => {
       scheduledTasks: { '*/10 * * * *': [task('own')], [KIT_HOURLY_CRON]: [task('health')] },
     }
     expect(
-      checkedUnits('kitUnits', [agents, both])[1]?.scheduledTasks?.['*/10 * * * *']?.map(t => t.name)
+      checkedUnits('kitUnits', [agents, both])[1]?.scheduledTasks?.['*/10 * * * *']?.map(
+        t => t.name
+      )
     ).toEqual(['own', 'health'])
   })
 

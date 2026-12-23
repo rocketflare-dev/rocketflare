@@ -214,7 +214,10 @@ export function testkitIntegrationsAlias(text) {
   }
   if (/(?:^|\|)integrations[|)]/.test(patterns[0][1])) return { state: 'present' }
   if (count(text, TESTKIT_ALIAS_ANCHOR) !== 1) {
-    return { state: 'differs', why: "its `@testkit` alias does not start with the kit's `integration`" }
+    return {
+      state: 'differs',
+      why: "its `@testkit` alias does not start with the kit's `integration`",
+    }
   }
   return {
     state: 'applied',
