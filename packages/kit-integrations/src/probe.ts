@@ -41,7 +41,8 @@ export type ProbeActing = ActingParty | { readonly scheduled: Actor }
 export async function probeConnection(
   env: ClientEnv,
   row: ConnectionRow,
-  acting: ProbeActing
+  acting: ProbeActing,
+  options: { readonly logo?: boolean } = {}
 ): Promise<IntegrationHealth> {
   if (row.integrationId === MCP_INTEGRATION_ID) {
     // A remote MCP server's health is that a session opens (`mcp.ts`).
@@ -49,7 +50,7 @@ export async function probeConnection(
       'scheduled' in acting
         ? { actor: acting.scheduled, userId: null, actingAs: 'system:kit-integrations' }
         : acting
-    return probeMcpConnection(env, row, party)
+    return probeMcpConnection(env, row, party, options)
   }
   const registered = registeredIntegration(env.units, row.integrationId)
   const health = registered?.definition.health

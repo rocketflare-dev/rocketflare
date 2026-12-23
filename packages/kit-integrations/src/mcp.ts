@@ -1059,12 +1059,15 @@ export function credentialRefused(error: unknown): boolean {
 /**
  * Health, for a server's connection: a session opens (`server/discover`, or a legacy server's
  * `initialize`). A refused credential needs a
- * reconnect; anything else is the server not answering. Never the server's text.
+ * reconnect; anything else is the server not answering. Never the server's text. With `logo` (a
+ * person's Test connection, never the hourly check), the hello's icons fetch the logo again, best
+ * effort: none found, or a failure, keeps the one there was.
  */
 export async function probeMcpConnection(
   env: ClientEnv,
   row: ConnectionRow,
-  acting: ActingParty
+  acting: ActingParty,
+  options: { readonly logo?: boolean } = {}
 ): Promise<IntegrationHealth> {
   if (!row.mcpServerId) return { ok: true }
   const [server] = await env.db
@@ -1078,7 +1081,8 @@ export async function probeMcpConnection(
     )
   if (!server) return { ok: true }
   try {
-    await mcpSessionFor(env, server, row, acting).open()
+    const hello = await mcpSessionFor(env, server, row, acting).open()
+    if (options.logo) await refreshLogo(env, server, hello.icons)
     return { ok: true }
   } catch (error) {
     if (credentialRefused(error)) {
@@ -1094,6 +1098,29 @@ export async function probeMcpConnection(
       code: 'mcp_unreachable',
       message: `${server.title} did not answer. Try again, or check the server's address.`,
     }
+  }
+}
+
+/** The server's logo fetched again from `icons` and its site; kept as it was when none is found. */
+async function refreshLogo(
+  env: ClientEnv,
+  server: McpServerRow,
+  icons: Parameters<typeof fetchMcpLogo>[2]
+): Promise<void> {
+  try {
+    const logo = await fetchMcpLogo(env.fetch ?? fetch, server.url, icons)
+    if (!logo || logo === server.logo) return
+    await env.db
+      .update(integrationMcpServers)
+      .set({ logo })
+      .where(
+        and(
+          eq(integrationMcpServers.tenantId, server.tenantId),
+          eq(integrationMcpServers.id, server.id)
+        )
+      )
+  } catch (err) {
+    loggerFor(env.cfg as never, {}).warn({ err, server: server.slug }, 'MCP logo not refreshed')
   }
 }
 

@@ -35,6 +35,7 @@ import { describe, expect, it } from 'vitest'
 import { fetchMcpLogo, iconLinks, type McpIcon, plainSvg } from '../../src/client/mcp-logo'
 import { integrationTools } from '../../src/client/tools'
 import type { IntegrationsScope } from '../../src/connections'
+import { testConnectionAs } from '../../src/management'
 import {
   addMcpServerAs,
   listMcpServersAs,
@@ -43,6 +44,7 @@ import {
   updateMcpPolicyAs,
   updateMcpToolsAs,
 } from '../../src/mcp'
+import { integrationConnections } from '../../src/schema'
 import { authFor, scopeFor } from './integrations-fixture'
 import { answering, type FakeTool, fakeMcpServer, MCP_URL } from './integrations-mcp-fake'
 import { toolUnits } from './integrations-vendor'
@@ -564,6 +566,39 @@ describe('the logo', () => {
     expect((await listMcpServersAs(as(w, 'member'))).items[0]?.logo).toBe(PNG_DATA)
     // A check that finds none keeps the one there was.
     await refreshMcpToolsAs(as(w, 'admin', fake.fetch), added.id)
+    expect((await listMcpServersAs(as(w, 'admin'))).items[0]?.logo).toBe(PNG_DATA)
+  })
+
+  it('is fetched again when a person tests the connection, and a test that finds none keeps it', async () => {
+    const w = await world(db)
+    const fake = fakeMcpServer({
+      tools: TOOLS,
+      icons: [{ src: 'https://cdn.acme.example.com/logo.png', mimeType: 'image/png' }],
+    })
+    const fetching = (async (input: string | URL | Request, init?: RequestInit) =>
+      String(input) === 'https://cdn.acme.example.com/logo.png'
+        ? image(PNG, 'image/png')
+        : fake.fetch(input, init)) as typeof fetch
+    await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'any' })
+    const added = await addMcpServerAs(answering(as(w, 'admin')), {
+      slug: 'acme',
+      title: 'Acme',
+      url: MCP_URL,
+      auth: { kind: 'none' },
+      ownership: 'org',
+    })
+    const [connection] = await db
+      .select({ id: integrationConnections.id })
+      .from(integrationConnections)
+      .where(eq(integrationConnections.mcpServerId, added.id))
+    expect(connection).toBeDefined()
+    const tested = await testConnectionAs(
+      as(w, 'admin', fetching) as never,
+      connection?.id as string
+    )
+    expect(tested.state).toBe('healthy')
+    expect((await listMcpServersAs(as(w, 'admin'))).items[0]?.logo).toBe(PNG_DATA)
+    await testConnectionAs(as(w, 'admin', fake.fetch) as never, connection?.id as string)
     expect((await listMcpServersAs(as(w, 'admin'))).items[0]?.logo).toBe(PNG_DATA)
   })
 })
