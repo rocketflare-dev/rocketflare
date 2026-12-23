@@ -501,24 +501,25 @@ As a global admin, **Admin → Feature flags** sets a flag on, off or to a perce
 organisation.
 
 `FEATURES_ENABLED` in `[vars]` lists the `environmentGated` flags a deployment ships at all: one not named there is
-off, whatever the page says. Locally, `.dev.vars` must name them too. Adding a flag: `features` in a unit's shared contract (`packages/kit-examples/src/example-hr/shared/index.ts`).
+off, whatever the page says. Locally, `.dev.vars` must name them too. `FEATURES_DISABLED` is the kill switch: a flag
+named there is off for every organisation and person, gated or not, whatever the page says (`mcp,integrations` keeps the
+MCP server and integrations out of a deployment); set it in both tomls. Adding a flag: `features` in a unit's shared contract (`packages/kit-examples/src/example-hr/shared/index.ts`).
 Verify: `pnpm cli features list --json` prints the flags in effect.
 
 ### 2.9 Rebrand checklist
 [`.claude/skills/rf-adapt/adapting.md`](.claude/skills/rf-adapt/adapting.md) §1.
 
 ### 2.10 MCP server: let AI clients connect `[ready]`
-The app is an MCP server at `<APP_URL>/mcp` (`docs/CONCEPTS.md` §19), off until you turn it on:
-
-1. Add `mcp` to `FEATURES_ENABLED`: in `apps/web/.dev.vars` locally, in both tomls deployed.
-2. As an owner or admin, **Settings → MCP**: turn it on, choose which tools are offered (read-only ones by default)
-   and who may connect (everyone by default).
+The app is an MCP server at `<APP_URL>/mcp` (`docs/CONCEPTS.md` §19), off in each organisation until its admin
+turns it on: as an owner or admin, **Settings → MCP server**, turn it on, choose which tools are offered (read-only ones by
+default) and who may connect (everyone by default). For new organisations to start with it on, compose
+`createMcpConfig({ MCP_ENABLED_DEFAULT: true })` in `apps/web/src/config.ts`.
 
 Connecting Claude, Claude Code or ChatGPT, testing through the tunnel (**read the warning in 1.10 first**) and every
 error: `/rf-mcp`, or `.claude/skills/rf-mcp/SKILL.md`. Rate limits and retention are the `MCP_*` vars in
 `packages/kit-mcp/src/config.ts`.
-Verify: `curl -si -X POST <APP_URL>/mcp` answers 401 with a `WWW-Authenticate` header. A 404 means `mcp` is not in
-`FEATURES_ENABLED`.
+Verify: `curl -si -X POST <APP_URL>/mcp` answers 401 with a `WWW-Authenticate` header. A 404 means `FEATURES_DISABLED`
+names `mcp`, or a global admin turned the flag off (**Admin → Feature flags**).
 
 ---
 

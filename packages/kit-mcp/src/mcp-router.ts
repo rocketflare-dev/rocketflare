@@ -27,7 +27,7 @@
 
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import { withTenantScope } from '@rocketflare/kit-core/db/internal/tenant-scope'
-import { deploymentFeatures } from '@rocketflare/kit-core/features/internal/resolve'
+import { shipsCoreFeature } from '@rocketflare/kit-core/features/internal/resolve'
 import { NotFoundError } from '@rocketflare/kit-core/http/errors'
 import { allowedOrigins } from '@rocketflare/kit-core/http/middleware/cors'
 import { isAllowedOrigin } from '@rocketflare/kit-core/http/middleware/csrf'
@@ -104,8 +104,7 @@ function refuse(c: AppContext, status: 403 | 405, code: string, error: string) {
  * authorization server's routes and documents sit behind the same gate.
  */
 export const mcpDeploymentGate = createMiddleware<AppEnv>(async (c, next) => {
-  const deployed = deploymentFeatures(c.get('config'), unitsOf(c))
-  if (!deployed.includes('mcp')) {
+  if (!shipsCoreFeature(c.get('config'), unitsOf(c), 'mcp')) {
     throw new NotFoundError(`Not found: ${c.req.path}`, ERROR_CODES.featureDisabled)
   }
   await next()

@@ -38,6 +38,7 @@
     "EMAIL_SENDER",
     "EMBEDDINGS_API_KEY",
     "EVENTS_RETENTION_DAYS",
+    "FEATURES_DISABLED",
     "FEATURES_ENABLED",
     "FILES_BUCKET_NAME",
     "GOLDEN_DOMAIN_MODE",
@@ -47,6 +48,7 @@
     "GOOGLE_CLIENT_ID",
     "GOOGLE_CLIENT_SECRET",
     "IDENTITY_WEBHOOK_SECRET",
+    "INTEGRATIONS_MCP_SERVERS_DEFAULT",
     "INTEGRATIONS_OUTBOUND_MAX_FAILURES",
     "INTEGRATIONS_REFRESH_CLAIM_SECONDS",
     "INTEGRATIONS_RETENTION_DAYS",
@@ -64,6 +66,7 @@
     "MCP_CALLS_PER_TENANT_PER_MINUTE",
     "MCP_CALLS_PER_USER_PER_MINUTE",
     "MCP_CALL_RETENTION_DAYS",
+    "MCP_ENABLED_DEFAULT",
     "MCP_GRANT_IDLE_DAYS",
     "MCP_GRANT_MAX_DAYS",
     "MICROSOFT_CLIENT_ID",
@@ -134,10 +137,12 @@
     "EMAIL_FROM": "Rocketflare <noreply@example.com>",
     "EMAIL_SENDER": "resend",
     "EVENTS_RETENTION_DAYS": 7,
+    "FEATURES_DISABLED": [],
     "FEATURES_ENABLED": [],
     "GOLDEN_DOMAIN_MODE": "a",
     "GOLDEN_PLUGIN_LIMIT": 5,
     "GOLDEN_PLUGIN_REGION": "eu",
+    "INTEGRATIONS_MCP_SERVERS_DEFAULT": "off",
     "INTEGRATIONS_OUTBOUND_MAX_FAILURES": 10,
     "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
     "INTEGRATIONS_RETENTION_DAYS": 30,
@@ -150,6 +155,7 @@
     "MCP_CALLS_PER_TENANT_PER_MINUTE": 600,
     "MCP_CALLS_PER_USER_PER_MINUTE": 120,
     "MCP_CALL_RETENTION_DAYS": 90,
+    "MCP_ENABLED_DEFAULT": false,
     "MCP_GRANT_IDLE_DAYS": 30,
     "MCP_GRANT_MAX_DAYS": 90,
     "NO_INDEX": false,
@@ -313,6 +319,7 @@
       "EMAIL_SENDER": "cloudflare",
       "EMBEDDINGS_API_KEY": "emb",
       "EVENTS_RETENTION_DAYS": 3,
+      "FEATURES_DISABLED": ["example-hr"],
       "FEATURES_ENABLED": ["mcp", "example-sales"],
       "FILES_BUCKET_NAME": "files-bucket",
       "GOLDEN_DOMAIN_MODE": "b",
@@ -322,6 +329,7 @@
       "GOOGLE_CLIENT_ID": "g-id",
       "GOOGLE_CLIENT_SECRET": "g-secret",
       "IDENTITY_WEBHOOK_SECRET": "whsec_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "INTEGRATIONS_MCP_SERVERS_DEFAULT": "trusted_only",
       "INTEGRATIONS_OUTBOUND_MAX_FAILURES": 4,
       "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 45,
       "INTEGRATIONS_RETENTION_DAYS": 14,
@@ -339,6 +347,7 @@
       "MCP_CALLS_PER_TENANT_PER_MINUTE": 60,
       "MCP_CALLS_PER_USER_PER_MINUTE": 12,
       "MCP_CALL_RETENTION_DAYS": 25,
+      "MCP_ENABLED_DEFAULT": true,
       "MCP_GRANT_IDLE_DAYS": 5,
       "MCP_GRANT_MAX_DAYS": 15,
       "MICROSOFT_CLIENT_ID": "m-id",
@@ -433,11 +442,13 @@
         "EMAIL_FROM": "Rocketflare <noreply@rocketflare.dev>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "FILES_BUCKET_NAME": "rocketflare-files",
         "GOLDEN_DOMAIN_MODE": "a",
         "GOLDEN_PLUGIN_LIMIT": 5,
         "GOLDEN_PLUGIN_REGION": "eu",
+        "INTEGRATIONS_MCP_SERVERS_DEFAULT": "off",
         "INTEGRATIONS_OUTBOUND_MAX_FAILURES": 10,
         "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
         "INTEGRATIONS_RETENTION_DAYS": 30,
@@ -451,6 +462,7 @@
         "MCP_CALLS_PER_TENANT_PER_MINUTE": 600,
         "MCP_CALLS_PER_USER_PER_MINUTE": 120,
         "MCP_CALL_RETENTION_DAYS": 90,
+        "MCP_ENABLED_DEFAULT": false,
         "MCP_GRANT_IDLE_DAYS": 30,
         "MCP_GRANT_MAX_DAYS": 90,
         "NO_INDEX": false,
@@ -511,11 +523,13 @@
         "EMAIL_FROM": "Rocketflare <noreply@rocketflare.dev>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "FILES_BUCKET_NAME": "rocketflare-files",
         "GOLDEN_DOMAIN_MODE": "a",
         "GOLDEN_PLUGIN_LIMIT": 5,
         "GOLDEN_PLUGIN_REGION": "eu",
+        "INTEGRATIONS_MCP_SERVERS_DEFAULT": "off",
         "INTEGRATIONS_OUTBOUND_MAX_FAILURES": 10,
         "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
         "INTEGRATIONS_RETENTION_DAYS": 30,
@@ -529,6 +543,7 @@
         "MCP_CALLS_PER_TENANT_PER_MINUTE": 600,
         "MCP_CALLS_PER_USER_PER_MINUTE": 120,
         "MCP_CALL_RETENTION_DAYS": 90,
+        "MCP_ENABLED_DEFAULT": false,
         "MCP_GRANT_IDLE_DAYS": 30,
         "MCP_GRANT_MAX_DAYS": 90,
         "NO_INDEX": false,
@@ -604,11 +619,13 @@
         "EMAIL_FROM": "Rocketflare <noreply@rocketflare.dev>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "FILES_BUCKET_NAME": "rocketflare-files-staging",
         "GOLDEN_DOMAIN_MODE": "a",
         "GOLDEN_PLUGIN_LIMIT": 5,
         "GOLDEN_PLUGIN_REGION": "eu",
+        "INTEGRATIONS_MCP_SERVERS_DEFAULT": "off",
         "INTEGRATIONS_OUTBOUND_MAX_FAILURES": 10,
         "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
         "INTEGRATIONS_RETENTION_DAYS": 30,
@@ -622,6 +639,7 @@
         "MCP_CALLS_PER_TENANT_PER_MINUTE": 600,
         "MCP_CALLS_PER_USER_PER_MINUTE": 120,
         "MCP_CALL_RETENTION_DAYS": 90,
+        "MCP_ENABLED_DEFAULT": false,
         "MCP_GRANT_IDLE_DAYS": 30,
         "MCP_GRANT_MAX_DAYS": 90,
         "NO_INDEX": true,
@@ -682,11 +700,13 @@
         "EMAIL_FROM": "Rocketflare <noreply@rocketflare.dev>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "FILES_BUCKET_NAME": "rocketflare-files-staging",
         "GOLDEN_DOMAIN_MODE": "a",
         "GOLDEN_PLUGIN_LIMIT": 5,
         "GOLDEN_PLUGIN_REGION": "eu",
+        "INTEGRATIONS_MCP_SERVERS_DEFAULT": "off",
         "INTEGRATIONS_OUTBOUND_MAX_FAILURES": 10,
         "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
         "INTEGRATIONS_RETENTION_DAYS": 30,
@@ -700,6 +720,7 @@
         "MCP_CALLS_PER_TENANT_PER_MINUTE": 600,
         "MCP_CALLS_PER_USER_PER_MINUTE": 120,
         "MCP_CALL_RETENTION_DAYS": 90,
+        "MCP_ENABLED_DEFAULT": false,
         "MCP_GRANT_IDLE_DAYS": 30,
         "MCP_GRANT_MAX_DAYS": 90,
         "NO_INDEX": true,
@@ -759,12 +780,14 @@
       "EMAIL_FROM": "Rocketflare <noreply@example.com>",
       "EMAIL_SENDER": "resend",
       "EVENTS_RETENTION_DAYS": 7,
+      "FEATURES_DISABLED": [],
       "FEATURES_ENABLED": [],
       "GOLDEN_DOMAIN_MODE": "a",
       "GOLDEN_PLUGIN_LIMIT": 5,
       "GOLDEN_PLUGIN_REGION": "eu",
       "GOOGLE_CLIENT_ID": "test_google_client_id",
       "GOOGLE_CLIENT_SECRET": "test_google_client_secret",
+      "INTEGRATIONS_MCP_SERVERS_DEFAULT": "off",
       "INTEGRATIONS_OUTBOUND_MAX_FAILURES": 10,
       "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
       "INTEGRATIONS_RETENTION_DAYS": 30,
@@ -777,6 +800,7 @@
       "MCP_CALLS_PER_TENANT_PER_MINUTE": 600,
       "MCP_CALLS_PER_USER_PER_MINUTE": 120,
       "MCP_CALL_RETENTION_DAYS": 90,
+      "MCP_ENABLED_DEFAULT": false,
       "MCP_GRANT_IDLE_DAYS": 30,
       "MCP_GRANT_MAX_DAYS": 90,
       "MICROSOFT_CLIENT_ID": "test_microsoft_client_id",
@@ -994,6 +1018,11 @@
         "EVENTS_RETENTION_DAYS": 3
       }
     },
+    "FEATURES_DISABLED": {
+      "ok": {
+        "FEATURES_DISABLED": ["example-hr"]
+      }
+    },
     "FEATURES_ENABLED": {
       "ok": {
         "FEATURES_ENABLED": ["mcp", "example-sales"]
@@ -1037,6 +1066,11 @@
     "IDENTITY_WEBHOOK_SECRET": {
       "ok": {
         "IDENTITY_WEBHOOK_SECRET": "whsec_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+      }
+    },
+    "INTEGRATIONS_MCP_SERVERS_DEFAULT": {
+      "ok": {
+        "INTEGRATIONS_MCP_SERVERS_DEFAULT": "trusted_only"
       }
     },
     "INTEGRATIONS_OUTBOUND_MAX_FAILURES": {
@@ -1122,6 +1156,11 @@
     "MCP_CALL_RETENTION_DAYS": {
       "ok": {
         "MCP_CALL_RETENTION_DAYS": 25
+      }
+    },
+    "MCP_ENABLED_DEFAULT": {
+      "ok": {
+        "MCP_ENABLED_DEFAULT": true
       }
     },
     "MCP_GRANT_IDLE_DAYS": {
@@ -1815,6 +1854,12 @@
     "EVENTS_RETENTION_DAYS='  '": {
       "ok": {}
     },
+    "FEATURES_DISABLED=''": {
+      "ok": {}
+    },
+    "FEATURES_DISABLED='  '": {
+      "ok": {}
+    },
     "FEATURES_ENABLED=''": {
       "ok": {}
     },
@@ -1980,6 +2025,12 @@
           "$undefined": true
         }
       }
+    },
+    "INTEGRATIONS_MCP_SERVERS_DEFAULT=''": {
+      "ok": {}
+    },
+    "INTEGRATIONS_MCP_SERVERS_DEFAULT='  '": {
+      "ok": {}
     },
     "INTEGRATIONS_OUTBOUND_MAX_FAILURES=''": {
       "ok": {}
@@ -2161,6 +2212,12 @@
       "ok": {}
     },
     "MCP_CALL_RETENTION_DAYS='  '": {
+      "ok": {}
+    },
+    "MCP_ENABLED_DEFAULT=''": {
+      "ok": {}
+    },
+    "MCP_ENABLED_DEFAULT='  '": {
       "ok": {}
     },
     "MCP_GRANT_IDLE_DAYS=''": {
@@ -2703,10 +2760,12 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
         "GOLDEN_PLUGIN_LIMIT": 5,
         "GOLDEN_PLUGIN_REGION": "eu",
+        "INTEGRATIONS_MCP_SERVERS_DEFAULT": "off",
         "INTEGRATIONS_OUTBOUND_MAX_FAILURES": 10,
         "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
         "INTEGRATIONS_RETENTION_DAYS": 30,
@@ -2719,6 +2778,7 @@
         "MCP_CALLS_PER_TENANT_PER_MINUTE": 600,
         "MCP_CALLS_PER_USER_PER_MINUTE": 120,
         "MCP_CALL_RETENTION_DAYS": 90,
+        "MCP_ENABLED_DEFAULT": false,
         "MCP_GRANT_IDLE_DAYS": 30,
         "MCP_GRANT_MAX_DAYS": 90,
         "NO_INDEX": false,
@@ -2772,10 +2832,12 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
         "GOLDEN_PLUGIN_LIMIT": 5,
         "GOLDEN_PLUGIN_REGION": "eu",
+        "INTEGRATIONS_MCP_SERVERS_DEFAULT": "off",
         "INTEGRATIONS_OUTBOUND_MAX_FAILURES": 10,
         "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
         "INTEGRATIONS_RETENTION_DAYS": 30,
@@ -2788,6 +2850,7 @@
         "MCP_CALLS_PER_TENANT_PER_MINUTE": 600,
         "MCP_CALLS_PER_USER_PER_MINUTE": 120,
         "MCP_CALL_RETENTION_DAYS": 90,
+        "MCP_ENABLED_DEFAULT": false,
         "MCP_GRANT_IDLE_DAYS": 30,
         "MCP_GRANT_MAX_DAYS": 90,
         "NO_INDEX": false,
@@ -3686,10 +3749,12 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
         "GOLDEN_PLUGIN_LIMIT": 5,
         "GOLDEN_PLUGIN_REGION": "eu",
+        "INTEGRATIONS_MCP_SERVERS_DEFAULT": "off",
         "INTEGRATIONS_OUTBOUND_MAX_FAILURES": 10,
         "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
         "INTEGRATIONS_RETENTION_DAYS": 30,
@@ -3702,6 +3767,7 @@
         "MCP_CALLS_PER_TENANT_PER_MINUTE": 600,
         "MCP_CALLS_PER_USER_PER_MINUTE": 120,
         "MCP_CALL_RETENTION_DAYS": 90,
+        "MCP_ENABLED_DEFAULT": false,
         "MCP_GRANT_IDLE_DAYS": 30,
         "MCP_GRANT_MAX_DAYS": 90,
         "NO_INDEX": false,
@@ -3898,10 +3964,12 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
         "GOLDEN_PLUGIN_LIMIT": 5,
         "GOLDEN_PLUGIN_REGION": "eu",
+        "INTEGRATIONS_MCP_SERVERS_DEFAULT": "off",
         "INTEGRATIONS_OUTBOUND_MAX_FAILURES": 10,
         "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
         "INTEGRATIONS_RETENTION_DAYS": 30,
@@ -3914,6 +3982,7 @@
         "MCP_CALLS_PER_TENANT_PER_MINUTE": 600,
         "MCP_CALLS_PER_USER_PER_MINUTE": 120,
         "MCP_CALL_RETENTION_DAYS": 90,
+        "MCP_ENABLED_DEFAULT": false,
         "MCP_GRANT_IDLE_DAYS": 30,
         "MCP_GRANT_MAX_DAYS": 90,
         "NO_INDEX": false,
@@ -3967,10 +4036,12 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
         "GOLDEN_PLUGIN_LIMIT": 5,
         "GOLDEN_PLUGIN_REGION": "eu",
+        "INTEGRATIONS_MCP_SERVERS_DEFAULT": "off",
         "INTEGRATIONS_OUTBOUND_MAX_FAILURES": 10,
         "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
         "INTEGRATIONS_RETENTION_DAYS": 30,
@@ -3983,6 +4054,7 @@
         "MCP_CALLS_PER_TENANT_PER_MINUTE": 600,
         "MCP_CALLS_PER_USER_PER_MINUTE": 120,
         "MCP_CALL_RETENTION_DAYS": 90,
+        "MCP_ENABLED_DEFAULT": false,
         "MCP_GRANT_IDLE_DAYS": 30,
         "MCP_GRANT_MAX_DAYS": 90,
         "NO_INDEX": false,
@@ -4400,6 +4472,32 @@
         ]
       }
     },
+    "FEATURES_DISABLED=<number 0>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - FEATURES_DISABLED: Invalid input: expected array, received number",
+        "issues": [
+          {
+            "path": ["FEATURES_DISABLED"],
+            "code": "invalid_type",
+            "message": "Invalid input: expected array, received number"
+          }
+        ]
+      }
+    },
+    "FEATURES_DISABLED=<object>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - FEATURES_DISABLED: Invalid input: expected array, received object",
+        "issues": [
+          {
+            "path": ["FEATURES_DISABLED"],
+            "code": "invalid_type",
+            "message": "Invalid input: expected array, received object"
+          }
+        ]
+      }
+    },
     "FEATURES_ENABLED=<number 0>": {
       "error": {
         "name": "ConfigError",
@@ -4721,6 +4819,45 @@
             "path": ["IDENTITY_WEBHOOK_SECRET"],
             "code": "invalid_format",
             "message": "a Standard Webhooks secret: whsec_ and base64"
+          }
+        ]
+      }
+    },
+    "INTEGRATIONS_MCP_SERVERS_DEFAULT=<number 0>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - INTEGRATIONS_MCP_SERVERS_DEFAULT: Invalid option: expected one of \"off\"|\"trusted_only\"|\"any\"",
+        "issues": [
+          {
+            "path": ["INTEGRATIONS_MCP_SERVERS_DEFAULT"],
+            "code": "invalid_value",
+            "message": "Invalid option: expected one of \"off\"|\"trusted_only\"|\"any\""
+          }
+        ]
+      }
+    },
+    "INTEGRATIONS_MCP_SERVERS_DEFAULT=<object>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - INTEGRATIONS_MCP_SERVERS_DEFAULT: Invalid option: expected one of \"off\"|\"trusted_only\"|\"any\"",
+        "issues": [
+          {
+            "path": ["INTEGRATIONS_MCP_SERVERS_DEFAULT"],
+            "code": "invalid_value",
+            "message": "Invalid option: expected one of \"off\"|\"trusted_only\"|\"any\""
+          }
+        ]
+      }
+    },
+    "INTEGRATIONS_MCP_SERVERS_DEFAULT=\"open\"": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - INTEGRATIONS_MCP_SERVERS_DEFAULT: Invalid option: expected one of \"off\"|\"trusted_only\"|\"any\"",
+        "issues": [
+          {
+            "path": ["INTEGRATIONS_MCP_SERVERS_DEFAULT"],
+            "code": "invalid_value",
+            "message": "Invalid option: expected one of \"off\"|\"trusted_only\"|\"any\""
           }
         ]
       }
@@ -5349,6 +5486,150 @@
         ]
       }
     },
+    "MCP_ENABLED_DEFAULT=<number 0>": {
+      "ok": {
+        "AGENT_AUDIT_FULL_ARGS": false,
+        "AGENT_AUDIT_RETENTION_DAYS": 190,
+        "AGENT_INTERRUPT_TIMEOUT": "168 hours",
+        "AGENT_MAX_ACTIVE_RUNS_PER_TENANT": 50,
+        "AGENT_MAX_OUTPUT_TOKENS": 16384,
+        "AGENT_MAX_TURNS": 30,
+        "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
+        "AI_IMAGE_MAX_BYTES": 5000000,
+        "AI_IMAGE_MAX_TOTAL_BYTES": 20000000,
+        "ALLOWED_EMAIL_DOMAINS": [],
+        "APP_ENV": "development",
+        "APP_NAME": "Rocketflare",
+        "APP_SLUG": "rocketflare",
+        "APP_URL": "http://localhost:3001",
+        "AUTH_OIDC_ONLY": false,
+        "BOOTSTRAP_ADMIN_EMAILS": [],
+        "CHAT_APPROVAL_TTL_SECONDS": 600,
+        "CHAT_HISTORY_MAX_CHARS": 24000,
+        "CHAT_KNOWLEDGE_TOOLS": true,
+        "DATABASE_DRIVER": "postgres",
+        "DEV_COOKIE_SCOPE": "port",
+        "EMAIL_FROM": "Rocketflare <noreply@example.com>",
+        "EMAIL_SENDER": "resend",
+        "EVENTS_RETENTION_DAYS": 7,
+        "FEATURES_DISABLED": [],
+        "FEATURES_ENABLED": [],
+        "GOLDEN_DOMAIN_MODE": "a",
+        "GOLDEN_PLUGIN_LIMIT": 5,
+        "GOLDEN_PLUGIN_REGION": "eu",
+        "INTEGRATIONS_MCP_SERVERS_DEFAULT": "off",
+        "INTEGRATIONS_OUTBOUND_MAX_FAILURES": 10,
+        "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
+        "INTEGRATIONS_RETENTION_DAYS": 30,
+        "INVITATION_EMAILS_PER_TENANT_PER_DAY": 1000,
+        "INVITATION_EMAILS_PER_USER_PER_DAY": 500,
+        "LANGFUSE_BASE_URL": "https://cloud.langfuse.com",
+        "LOG_LEVEL": "info",
+        "MAX_OWNED_TENANTS_PER_USER": 10,
+        "MCP_CALLS_PER_GRANT_PER_MINUTE": 60,
+        "MCP_CALLS_PER_TENANT_PER_MINUTE": 600,
+        "MCP_CALLS_PER_USER_PER_MINUTE": 120,
+        "MCP_CALL_RETENTION_DAYS": 90,
+        "MCP_ENABLED_DEFAULT": false,
+        "MCP_GRANT_IDLE_DAYS": 30,
+        "MCP_GRANT_MAX_DAYS": 90,
+        "NO_INDEX": false,
+        "OBSERVABILITY_CAPTURE_CONTENT": false,
+        "OBSERVABILITY_SPAN_RETENTION_DAYS": 14,
+        "OIDC_LABEL": "Single sign-on",
+        "OIDC_MANAGED_TENANCY": false,
+        "OIDC_ORGS_CLAIM": "orgs",
+        "OIDC_ROLE_MAP": {
+          "admin": "admin",
+          "member": "member"
+        },
+        "OIDC_SCOPES": "openid email profile",
+        "OIDC_SESSION_MAX_AGE_DAYS": 7,
+        "OIDC_TRUST_EMAIL": false,
+        "ORG_WORD": "organisation",
+        "ORG_WORDS": "organisations",
+        "PUBLIC_BODY_MAX_BYTES": 10485760,
+        "RELEASE_VERSION": "dev",
+        "SIGNUP_MODE": "invite_only",
+        "TENANCY_MODE": "multi",
+        "TENANT_ADMIN_EMAILS": [],
+        "TENANT_CREATION": "self_service",
+        "TENANT_SCOPE_MODE": "off",
+        "VALIDATION_MESSAGES": "paths"
+      }
+    },
+    "MCP_ENABLED_DEFAULT=<object>": {
+      "ok": {
+        "AGENT_AUDIT_FULL_ARGS": false,
+        "AGENT_AUDIT_RETENTION_DAYS": 190,
+        "AGENT_INTERRUPT_TIMEOUT": "168 hours",
+        "AGENT_MAX_ACTIVE_RUNS_PER_TENANT": 50,
+        "AGENT_MAX_OUTPUT_TOKENS": 16384,
+        "AGENT_MAX_TURNS": 30,
+        "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
+        "AI_IMAGE_MAX_BYTES": 5000000,
+        "AI_IMAGE_MAX_TOTAL_BYTES": 20000000,
+        "ALLOWED_EMAIL_DOMAINS": [],
+        "APP_ENV": "development",
+        "APP_NAME": "Rocketflare",
+        "APP_SLUG": "rocketflare",
+        "APP_URL": "http://localhost:3001",
+        "AUTH_OIDC_ONLY": false,
+        "BOOTSTRAP_ADMIN_EMAILS": [],
+        "CHAT_APPROVAL_TTL_SECONDS": 600,
+        "CHAT_HISTORY_MAX_CHARS": 24000,
+        "CHAT_KNOWLEDGE_TOOLS": true,
+        "DATABASE_DRIVER": "postgres",
+        "DEV_COOKIE_SCOPE": "port",
+        "EMAIL_FROM": "Rocketflare <noreply@example.com>",
+        "EMAIL_SENDER": "resend",
+        "EVENTS_RETENTION_DAYS": 7,
+        "FEATURES_DISABLED": [],
+        "FEATURES_ENABLED": [],
+        "GOLDEN_DOMAIN_MODE": "a",
+        "GOLDEN_PLUGIN_LIMIT": 5,
+        "GOLDEN_PLUGIN_REGION": "eu",
+        "INTEGRATIONS_MCP_SERVERS_DEFAULT": "off",
+        "INTEGRATIONS_OUTBOUND_MAX_FAILURES": 10,
+        "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
+        "INTEGRATIONS_RETENTION_DAYS": 30,
+        "INVITATION_EMAILS_PER_TENANT_PER_DAY": 1000,
+        "INVITATION_EMAILS_PER_USER_PER_DAY": 500,
+        "LANGFUSE_BASE_URL": "https://cloud.langfuse.com",
+        "LOG_LEVEL": "info",
+        "MAX_OWNED_TENANTS_PER_USER": 10,
+        "MCP_CALLS_PER_GRANT_PER_MINUTE": 60,
+        "MCP_CALLS_PER_TENANT_PER_MINUTE": 600,
+        "MCP_CALLS_PER_USER_PER_MINUTE": 120,
+        "MCP_CALL_RETENTION_DAYS": 90,
+        "MCP_ENABLED_DEFAULT": true,
+        "MCP_GRANT_IDLE_DAYS": 30,
+        "MCP_GRANT_MAX_DAYS": 90,
+        "NO_INDEX": false,
+        "OBSERVABILITY_CAPTURE_CONTENT": false,
+        "OBSERVABILITY_SPAN_RETENTION_DAYS": 14,
+        "OIDC_LABEL": "Single sign-on",
+        "OIDC_MANAGED_TENANCY": false,
+        "OIDC_ORGS_CLAIM": "orgs",
+        "OIDC_ROLE_MAP": {
+          "admin": "admin",
+          "member": "member"
+        },
+        "OIDC_SCOPES": "openid email profile",
+        "OIDC_SESSION_MAX_AGE_DAYS": 7,
+        "OIDC_TRUST_EMAIL": false,
+        "ORG_WORD": "organisation",
+        "ORG_WORDS": "organisations",
+        "PUBLIC_BODY_MAX_BYTES": 10485760,
+        "RELEASE_VERSION": "dev",
+        "SIGNUP_MODE": "invite_only",
+        "TENANCY_MODE": "multi",
+        "TENANT_ADMIN_EMAILS": [],
+        "TENANT_CREATION": "self_service",
+        "TENANT_SCOPE_MODE": "off",
+        "VALIDATION_MESSAGES": "paths"
+      }
+    },
     "MCP_GRANT_IDLE_DAYS=<number 0>": {
       "error": {
         "name": "ConfigError",
@@ -5544,10 +5825,12 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
         "GOLDEN_PLUGIN_LIMIT": 5,
         "GOLDEN_PLUGIN_REGION": "eu",
+        "INTEGRATIONS_MCP_SERVERS_DEFAULT": "off",
         "INTEGRATIONS_OUTBOUND_MAX_FAILURES": 10,
         "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
         "INTEGRATIONS_RETENTION_DAYS": 30,
@@ -5560,6 +5843,7 @@
         "MCP_CALLS_PER_TENANT_PER_MINUTE": 600,
         "MCP_CALLS_PER_USER_PER_MINUTE": 120,
         "MCP_CALL_RETENTION_DAYS": 90,
+        "MCP_ENABLED_DEFAULT": false,
         "MCP_GRANT_IDLE_DAYS": 30,
         "MCP_GRANT_MAX_DAYS": 90,
         "NO_INDEX": false,
@@ -5613,10 +5897,12 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
         "GOLDEN_PLUGIN_LIMIT": 5,
         "GOLDEN_PLUGIN_REGION": "eu",
+        "INTEGRATIONS_MCP_SERVERS_DEFAULT": "off",
         "INTEGRATIONS_OUTBOUND_MAX_FAILURES": 10,
         "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
         "INTEGRATIONS_RETENTION_DAYS": 30,
@@ -5629,6 +5915,7 @@
         "MCP_CALLS_PER_TENANT_PER_MINUTE": 600,
         "MCP_CALLS_PER_USER_PER_MINUTE": 120,
         "MCP_CALL_RETENTION_DAYS": 90,
+        "MCP_ENABLED_DEFAULT": false,
         "MCP_GRANT_IDLE_DAYS": 30,
         "MCP_GRANT_MAX_DAYS": 90,
         "NO_INDEX": true,
@@ -5721,10 +6008,12 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
         "GOLDEN_PLUGIN_LIMIT": 5,
         "GOLDEN_PLUGIN_REGION": "eu",
+        "INTEGRATIONS_MCP_SERVERS_DEFAULT": "off",
         "INTEGRATIONS_OUTBOUND_MAX_FAILURES": 10,
         "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
         "INTEGRATIONS_RETENTION_DAYS": 30,
@@ -5737,6 +6026,7 @@
         "MCP_CALLS_PER_TENANT_PER_MINUTE": 600,
         "MCP_CALLS_PER_USER_PER_MINUTE": 120,
         "MCP_CALL_RETENTION_DAYS": 90,
+        "MCP_ENABLED_DEFAULT": false,
         "MCP_GRANT_IDLE_DAYS": 30,
         "MCP_GRANT_MAX_DAYS": 90,
         "NO_INDEX": false,
@@ -5790,10 +6080,12 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
         "GOLDEN_PLUGIN_LIMIT": 5,
         "GOLDEN_PLUGIN_REGION": "eu",
+        "INTEGRATIONS_MCP_SERVERS_DEFAULT": "off",
         "INTEGRATIONS_OUTBOUND_MAX_FAILURES": 10,
         "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
         "INTEGRATIONS_RETENTION_DAYS": 30,
@@ -5806,6 +6098,7 @@
         "MCP_CALLS_PER_TENANT_PER_MINUTE": 600,
         "MCP_CALLS_PER_USER_PER_MINUTE": 120,
         "MCP_CALL_RETENTION_DAYS": 90,
+        "MCP_ENABLED_DEFAULT": false,
         "MCP_GRANT_IDLE_DAYS": 30,
         "MCP_GRANT_MAX_DAYS": 90,
         "NO_INDEX": false,
@@ -6171,10 +6464,12 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
         "GOLDEN_PLUGIN_LIMIT": 5,
         "GOLDEN_PLUGIN_REGION": "eu",
+        "INTEGRATIONS_MCP_SERVERS_DEFAULT": "off",
         "INTEGRATIONS_OUTBOUND_MAX_FAILURES": 10,
         "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
         "INTEGRATIONS_RETENTION_DAYS": 30,
@@ -6187,6 +6482,7 @@
         "MCP_CALLS_PER_TENANT_PER_MINUTE": 600,
         "MCP_CALLS_PER_USER_PER_MINUTE": 120,
         "MCP_CALL_RETENTION_DAYS": 90,
+        "MCP_ENABLED_DEFAULT": false,
         "MCP_GRANT_IDLE_DAYS": 30,
         "MCP_GRANT_MAX_DAYS": 90,
         "NO_INDEX": false,
@@ -6435,10 +6731,12 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
         "GOLDEN_PLUGIN_LIMIT": 5,
         "GOLDEN_PLUGIN_REGION": "eu",
+        "INTEGRATIONS_MCP_SERVERS_DEFAULT": "off",
         "INTEGRATIONS_OUTBOUND_MAX_FAILURES": 10,
         "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
         "INTEGRATIONS_RETENTION_DAYS": 30,
@@ -6451,6 +6749,7 @@
         "MCP_CALLS_PER_TENANT_PER_MINUTE": 600,
         "MCP_CALLS_PER_USER_PER_MINUTE": 120,
         "MCP_CALL_RETENTION_DAYS": 90,
+        "MCP_ENABLED_DEFAULT": false,
         "MCP_GRANT_IDLE_DAYS": 30,
         "MCP_GRANT_MAX_DAYS": 90,
         "NO_INDEX": false,
@@ -6504,10 +6803,12 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
         "GOLDEN_PLUGIN_LIMIT": 5,
         "GOLDEN_PLUGIN_REGION": "eu",
+        "INTEGRATIONS_MCP_SERVERS_DEFAULT": "off",
         "INTEGRATIONS_OUTBOUND_MAX_FAILURES": 10,
         "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
         "INTEGRATIONS_RETENTION_DAYS": 30,
@@ -6520,6 +6821,7 @@
         "MCP_CALLS_PER_TENANT_PER_MINUTE": 600,
         "MCP_CALLS_PER_USER_PER_MINUTE": 120,
         "MCP_CALL_RETENTION_DAYS": 90,
+        "MCP_ENABLED_DEFAULT": false,
         "MCP_GRANT_IDLE_DAYS": 30,
         "MCP_GRANT_MAX_DAYS": 90,
         "NO_INDEX": false,
@@ -6963,10 +7265,12 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
         "GOLDEN_PLUGIN_LIMIT": 5,
         "GOLDEN_PLUGIN_REGION": "eu",
+        "INTEGRATIONS_MCP_SERVERS_DEFAULT": "off",
         "INTEGRATIONS_OUTBOUND_MAX_FAILURES": 10,
         "INTEGRATIONS_REFRESH_CLAIM_SECONDS": 30,
         "INTEGRATIONS_RETENTION_DAYS": 30,
@@ -6979,6 +7283,7 @@
         "MCP_CALLS_PER_TENANT_PER_MINUTE": 600,
         "MCP_CALLS_PER_USER_PER_MINUTE": 120,
         "MCP_CALL_RETENTION_DAYS": 90,
+        "MCP_ENABLED_DEFAULT": false,
         "MCP_GRANT_IDLE_DAYS": 30,
         "MCP_GRANT_MAX_DAYS": 90,
         "NO_INDEX": false,

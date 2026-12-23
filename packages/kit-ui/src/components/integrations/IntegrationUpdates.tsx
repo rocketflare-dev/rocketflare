@@ -1,12 +1,13 @@
 /**
- * "Updates from <Vendor>", under an integration card's Details: what the vendor has sent, newest
- * first, one dense line each (when, a plain status, what it became); the address to give the vendor,
- * with Copy; where the vendor is told by the app, whether updates are on; and Rotate secret. Replay
- * runs a finished or failed update again, for whoever may change the integration.
+ * "Updates from <Vendor>", a section of an integration card: the address to give the vendor, with
+ * Copy; where the vendor is told by the app, whether updates are on; Rotate secret; and under
+ * "Recent updates" what the vendor has sent, newest first, the latest few with Show more, one dense
+ * line each (when, a plain status, what it became). Replay runs a finished or failed update again,
+ * for whoever may change the integration.
  *
  * Words: the main lines never say webhook, endpoint, payload, signature or subscription. Ids and the
- * vendor's own details sit behind "Technical details". A secret is shown once, in the answer to
- * Rotate secret, and never again.
+ * vendor's own details are `IntegrationUpdatesFacts`, in the card's "Technical details". A secret is
+ * shown once, in the answer to Rotate secret, and never again.
  */
 import type {
   IntegrationConnection,
@@ -25,7 +26,8 @@ import {
   useReplayIntegrationDelivery,
   useRotateIntegrationWebhookSecret,
 } from '../../hooks/useIntegrations'
-import { ConfirmModal } from '../shared'
+import { ConfirmModal, EmptyState, ShowMore, SkeletonRows } from '../shared'
+import { CardBlock, CardSection, Fact, FactGroup, Facts, ROWS_CLASS } from './CardSection'
 
 const PAGE = 10
 
@@ -38,7 +40,7 @@ function CopyButton({ value, label }: { value: string; label: string }) {
   return (
     <button
       type="button"
-      className="btn btn-xs btn-ghost pointer-coarse:min-h-11"
+      className="btn btn-sm btn-outline pointer-coarse:min-h-11"
       aria-label={label}
       onClick={async () => {
         try {
@@ -109,7 +111,7 @@ function UpdateRow({
 }) {
   const at = item.receivedAt
   return (
-    <li className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-1.5 text-sm">
+    <li className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-0.5 py-1.5 text-sm">
       <time
         className="w-20 shrink-0 text-muted"
         dateTime={at.toISOString()}
@@ -126,7 +128,7 @@ function UpdateRow({
       {canReplay && item.status !== 'received' && (
         <button
           type="button"
-          className="btn btn-xs btn-ghost pointer-coarse:min-h-11"
+          className="btn btn-xs btn-outline pointer-coarse:min-h-11"
           disabled={busy}
           aria-label={`Replay the update from ${formatDateTime(at)}`}
           onClick={onReplay}
@@ -155,23 +157,27 @@ function AddressBlock({
   rotating: boolean
 }) {
   return (
-    <div className="space-y-0.5 text-sm">
+    <div className="space-y-2 text-sm">
       {connectionLabel && <p className="font-medium">{connectionLabel}</p>}
       {state && <p className="text-secondary">{state}</p>}
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="text-muted">Address for {vendor}</span>
-        <code className="min-w-0 break-all text-xs">{address}</code>
-        <CopyButton value={address} label={`Copy the address for ${vendor}`} />
-        {onRotate && (
-          <button
-            type="button"
-            className="btn btn-xs btn-ghost pointer-coarse:min-h-11"
-            disabled={rotating}
-            onClick={onRotate}
-          >
-            Rotate secret
-          </button>
-        )}
+      <div className="space-y-1">
+        <p className="text-muted">Address for {vendor}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <code className="surface-inset min-w-0 flex-1 basis-64 break-all px-2.5 py-1.5 text-xs">
+            {address}
+          </code>
+          <CopyButton value={address} label={`Copy the address for ${vendor}`} />
+          {onRotate && (
+            <button
+              type="button"
+              className="btn btn-sm btn-outline pointer-coarse:min-h-11"
+              disabled={rotating}
+              onClick={onRotate}
+            >
+              Rotate secret
+            </button>
+          )}
+        </div>
       </div>
     </div>
   )
@@ -223,9 +229,10 @@ export function IntegrationUpdates({
   const origin = typeof window === 'undefined' ? '' : window.location.origin
 
   return (
-    <section className="space-y-3" aria-label={`Updates from ${vendor}`}>
-      <h4 className="text-sm font-semibold">Updates from {vendor}</h4>
-
+    <CardSection
+      title={`Updates from ${vendor}`}
+      description={`What ${vendor} tells this app, and what each update started.`}
+    >
       {hooks.mode === 'app' ? (
         <AddressBlock
           vendor={vendor}
@@ -250,74 +257,62 @@ export function IntegrationUpdates({
       )}
 
       {fresh && (
-        <div className="surface-inset space-y-1 px-3 py-2 text-sm" role="status">
+        <div className="surface-inset space-y-2 px-3 py-3 text-sm" role="status">
           <p className="font-medium">Your new secret</p>
           <div className="flex flex-wrap items-center gap-2">
-            <code className="min-w-0 break-all text-xs">{fresh}</code>
+            <code className="min-w-0 flex-1 basis-64 break-all text-xs">{fresh}</code>
             <CopyButton value={fresh} label="Copy the new secret" />
-          </div>
-          <p className="text-muted">
-            Give it to {vendor} now. You won't see this again.{' '}
-            <button type="button" className="link" onClick={() => setFresh(null)}>
+            <button
+              type="button"
+              className="btn btn-sm btn-primary pointer-coarse:min-h-11"
+              onClick={() => setFresh(null)}
+            >
               Done
             </button>
-          </p>
+          </div>
+          <p className="text-muted">Give it to {vendor} now. You won't see this again.</p>
         </div>
       )}
 
-      {list.isPending ? (
-        <p className="text-sm text-muted">Loading…</p>
-      ) : items.length === 0 ? (
-        <p className="text-sm text-muted">Nothing has arrived from {vendor} yet.</p>
-      ) : (
-        <ul
-          className="divide-y divide-[color:var(--border-subtle)]"
-          aria-label={`Recent updates from ${vendor}`}
-        >
-          {items.map(item => (
-            <UpdateRow
-              key={item.id}
-              item={item}
-              canReplay={canReplay}
-              busy={replay.isPending}
-              onReplay={() => setReplaying(item)}
-            />
-          ))}
-        </ul>
-      )}
-      {items.length < total && (
-        <button
-          type="button"
-          className="btn btn-xs btn-ghost pointer-coarse:min-h-11"
-          disabled={list.isFetching}
-          onClick={() => setSize(n => n + PAGE)}
-        >
-          Show more
-        </button>
-      )}
-
-      <details>
-        <summary className="cursor-pointer text-xs text-muted">Technical details</summary>
-        <ul className="mt-1 space-y-0.5 text-xs text-muted">
-          {eps.map(e => (
-            <li key={e.id} className="break-all">
-              Address id {e.id}
-              {e.subscriptionId ? ` · vendor reference ${e.subscriptionId}` : ''}
-              {e.subscriptionExpiresAt
-                ? ` · runs until ${formatDateTime(e.subscriptionExpiresAt)}`
-                : ''}
-              {e.previousSecretValidUntil
-                ? ` · the old secret works until ${formatDateTime(e.previousSecretValidUntil)}`
-                : ''}
-            </li>
-          ))}
-          {items.map(i => (
-            <li key={i.id} className="break-all">
-              {i.deliveryId} · {i.eventCount} {i.eventCount === 1 ? 'event' : 'events'}
-            </li>
-          ))}
-        </ul>
-      </details>
+      <CardBlock title="Recent updates">
+        {list.isPending ? (
+          <SkeletonRows rows={3} />
+        ) : items.length === 0 ? (
+          <EmptyState
+            size="sm"
+            message={`Nothing has arrived from ${vendor} yet.`}
+            description="Each update appears here, with what it started."
+          />
+        ) : (
+          <ShowMore
+            items={items}
+            noun="recent updates"
+            more={
+              items.length < total
+                ? {
+                    onMore: () => setSize(n => n + PAGE),
+                    pending: list.isFetching,
+                    count: Math.min(PAGE, total - items.length),
+                  }
+                : undefined
+            }
+          >
+            {shown => (
+              <ul className={ROWS_CLASS} aria-label={`Recent updates from ${vendor}`}>
+                {shown.map(item => (
+                  <UpdateRow
+                    key={item.id}
+                    item={item}
+                    canReplay={canReplay}
+                    busy={replay.isPending}
+                    onReplay={() => setReplaying(item)}
+                  />
+                ))}
+              </ul>
+            )}
+          </ShowMore>
+        )}
+      </CardBlock>
 
       <ConfirmModal
         isOpen={replaying !== null}
@@ -347,6 +342,59 @@ export function IntegrationUpdates({
           })
         }
       />
-    </section>
+    </CardSection>
+  )
+}
+
+/**
+ * The updates' technical facts, for the card's "Technical details": each address's id, the vendor's
+ * reference and when it runs out, and the ids of the latest updates. It reads the same queries as
+ * the section, so it asks the server for nothing more.
+ */
+export function IntegrationUpdatesFacts({ integration }: { integration: IntegrationDescriptor }) {
+  const hooks = integration.webhooks
+  const list = useIntegrationDeliveries(integration.id, PAGE, hooks !== null)
+  const endpoints = useIntegrationWebhookEndpoints(integration.id, hooks?.mode === 'endpoint')
+  if (!hooks) return null
+  const eps = endpoints.data?.items ?? []
+  const items = list.data?.items ?? []
+  if (eps.length === 0 && items.length === 0) return null
+  return (
+    <FactGroup title={`Updates from ${integration.title}`}>
+      <Facts>
+        {eps.map(e => (
+          <Fact key={e.id} name="Address id">
+            <span className="break-all">
+              {e.id}
+              {e.subscriptionId ? ` · vendor reference ${e.subscriptionId}` : ''}
+              {e.subscriptionExpiresAt
+                ? ` · runs until ${formatDateTime(e.subscriptionExpiresAt)}`
+                : ''}
+              {e.previousSecretValidUntil
+                ? ` · the old secret works until ${formatDateTime(e.previousSecretValidUntil)}`
+                : ''}
+            </span>
+          </Fact>
+        ))}
+        {items.length > 0 && (
+          <Fact name="Recent update ids">
+            <ShowMore items={items} noun="update ids">
+              {shown => (
+                <ul
+                  className="space-y-0.5"
+                  aria-label={`Recent update ids from ${integration.title}`}
+                >
+                  {shown.map(i => (
+                    <li key={i.id} className="break-all">
+                      {i.deliveryId} · {i.eventCount} {i.eventCount === 1 ? 'event' : 'events'}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </ShowMore>
+          </Fact>
+        )}
+      </Facts>
+    </FactGroup>
   )
 }

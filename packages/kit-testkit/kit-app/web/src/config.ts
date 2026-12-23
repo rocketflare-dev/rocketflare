@@ -41,6 +41,9 @@ const slices = [
   }),
   aiConfig,
   agentsConfig,
+  // What an organisation that never chose starts with: `createIntegrationsConfig({
+  // INTEGRATIONS_MCP_SERVERS_DEFAULT: 'trusted_only' })` for AI tool connections, and
+  // `createMcpConfig({ MCP_ENABLED_DEFAULT: true })` for the MCP server, in place of these two.
   integrationsConfig,
   mcpConfig,
   appConfig,

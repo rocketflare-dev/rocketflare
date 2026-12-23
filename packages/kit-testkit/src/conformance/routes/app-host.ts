@@ -76,24 +76,16 @@ export function appRouteHost(waive: Waivers, features: readonly string[] = []): 
   withKitDefaultRoles()
 
   const db = setupTestDatabase()
-  // The deployment ships the MCP server, so its settings routes answer, and the app's own gated
-  // flags, so a kit route it mounts behind one answers; `without: 'mcp'` is one without the server.
+  // The deployment ships the MCP server and integrations (nothing in `FEATURES_DISABLED`), so their
+  // routes answer, and the app's own gated flags, so a kit route it mounts behind one answers;
+  // `without: 'mcp'` or `'integrations'` is a deployment that disables one.
   const enabled = routeFeaturesEnabled(features)
-  const env = createTestEnv({ FEATURES_ENABLED: enabled })
-  const noEmbeddings = createTestEnv({ AI: undefined, FEATURES_ENABLED: enabled })
-  const noRuns = createTestEnv({ AGENT_RUN_WORKFLOW: undefined, FEATURES_ENABLED: enabled })
-  const noMcp =
-    features.length > 0
-      ? createTestEnv({
-          FEATURES_ENABLED: routeFeaturesEnabled(features, { withCheckFeatures: false }),
-        })
-      : createTestEnv()
-  const noIntegrations = createTestEnv({
-    FEATURES_ENABLED: enabled
-      .split(',')
-      .filter(flag => flag !== 'integrations')
-      .join(','),
-  })
+  const shipped = { FEATURES_ENABLED: enabled, FEATURES_DISABLED: '' }
+  const env = createTestEnv(shipped)
+  const noEmbeddings = createTestEnv({ AI: undefined, ...shipped })
+  const noRuns = createTestEnv({ AGENT_RUN_WORKFLOW: undefined, ...shipped })
+  const noMcp = createTestEnv({ ...shipped, FEATURES_DISABLED: 'mcp' })
+  const noIntegrations = createTestEnv({ ...shipped, FEATURES_DISABLED: 'integrations' })
   const envWithout = {
     embeddings: noEmbeddings,
     models: noEmbeddings,

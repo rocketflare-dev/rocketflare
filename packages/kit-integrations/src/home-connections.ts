@@ -21,6 +21,7 @@ import { hasFeature } from '@rocketflare/kit-core/features/internal/flags'
 import type { HomeContext } from '@rocketflare/kit-core/home/home'
 import { tenantInstance } from '@rocketflare/kit-core/permissions/internal/subjects'
 import { and, eq, inArray } from 'drizzle-orm'
+import type { IntegrationsConfig } from './config'
 import { connectionInstance, INTEGRATIONS_FEATURE } from './connections'
 import type { IntegrationDefinition } from './define'
 import type { IntegrationsDatabase } from './internal/database'
@@ -119,7 +120,7 @@ export async function homeConnections(ctx: HomeContext): Promise<HomeConnections
   )
   const servers =
     may('read', MCP_INTEGRATION_ID) && may('create', MCP_INTEGRATION_ID)
-      ? await mcpServersForOwnAccounts({ db, auth })
+      ? await mcpServersForOwnAccounts({ db, cfg: ctx.cfg as unknown as IntegrationsConfig, auth })
       : []
   if (declared.length === 0 && servers.length === 0) return null
 

@@ -14,7 +14,8 @@ import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/inte
 import { KIT_NAME } from '@rocketflare/kit-testkit/fixtures/kit-name'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { exposedOverMcp, mayConnect } from '../../src/internal/settings'
+import { createMcpConfig, mcpConfig } from '../../src/config'
+import { exposedOverMcp, mayConnect, toMcpSettings } from '../../src/internal/settings'
 import { mcpResourceMetadataUrl, mcpResourceUrl } from '../../src/internal/tokens'
 import { capResult, mcpInstructions, untrustedNotice } from '../../src/server'
 
@@ -150,5 +151,23 @@ describe('what a client is told', () => {
     expect(mcpResourceMetadataUrl(`${origin}/mcp/t/acme`)).toBe(
       `${origin}/.well-known/oauth-protected-resource/mcp/t/acme`
     )
+  })
+})
+
+describe("an organisation's starting point", () => {
+  const parse = (slice: typeof mcpConfig, vars: Record<string, string> = {}) =>
+    z.object(slice.shape).parse(vars).MCP_ENABLED_DEFAULT
+
+  it('is off with nothing set, on where the app sets it in code, and a var still overrides it', () => {
+    expect(parse(mcpConfig)).toBe(false)
+    const on = createMcpConfig({ MCP_ENABLED_DEFAULT: true })
+    expect(parse(on)).toBe(true)
+    expect(parse(on, { MCP_ENABLED_DEFAULT: 'false' })).toBe(false)
+    expect(parse(mcpConfig, { MCP_ENABLED_DEFAULT: '' })).toBe(false)
+  })
+
+  it('decides only an organisation with no saved row', () => {
+    expect(toMcpSettings(undefined, { MCP_ENABLED_DEFAULT: true }).enabled).toBe(true)
+    expect(toMcpSettings(undefined, { MCP_ENABLED_DEFAULT: false }).enabled).toBe(false)
   })
 })

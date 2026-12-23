@@ -88,7 +88,7 @@
       "description": "Lets members connect AI clients (Claude, ChatGPT) to the workspace at /mcp, with the tools the organisation's admins expose, acting with each member's own permissions.",
       "defaultState": "on",
       "defaultRolloutUnit": "tenant",
-      "environmentGated": true
+      "environmentGated": false
     },
     "example-feature": {
       "label": "Example feature",

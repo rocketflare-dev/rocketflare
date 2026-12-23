@@ -400,7 +400,8 @@ for chat, runs and MCP, health notices and the audit record, and shows them in S
 connections and Admin. Access is the `Integration` and `IntegrationConnection` cells of the role matrix. It is not
 login (§2). The `connectors` and `m365` plugins (5.0.0) run on it; `freeagent` still runs its own stack.
 
-An MCP server is used three ways, all under the organisation's MCP policy (`off` until an admin sets it) and an
+An MCP server is used three ways, all under the organisation's MCP policy (`off` until an admin sets it, or `createIntegrationsConfig` in the app's
+`src/config.ts` starts it elsewhere) and an
 on/off switch, each call on one `tool.called` row saying whom it ran as: **code** calls a tool itself with
 `ctx.integrations.mcp(idOrSlug)`, no approval; a **declared MCP integration** (`defineIntegration({ kind: 'mcp' })`)
 offers the model the tools the code names, with the approval each sets; an **AI tool connection** an admin adds at
@@ -416,7 +417,7 @@ operating it, `SETUP.md` and `docs/DEPLOY.md`.
   no resources, prompts, subscriptions, sampling or elicitation (an `input_required` result is refused), no
   step-up on a 403 (the person reconnects), no pre-registered client (the app's metadata document, else a
   registration), and a client secret goes in the token request's body, never HTTP Basic
-- A remote MCP server is an "AI tool connection" (Settings, and My connections where it takes a personal account); the CLI cannot add one. Each tool has one choice, Always allow, Needs approval or Off (new: read-only Always allow, else Needs approval); the organisation's setting (Off, every tool asks first, On) is laid over it. A person may make the tools of their own connection stricter (never looser than the admin's choice), in My connections; the strictest of the three applies, and the organisation's own connection ignores it. The tools reach agent runs and chat, never `/mcp`. Its logo is fetched by the server, a small PNG, ICO, WebP or JPEG (SVG refused). A run that acts as a person (`actAs`) uses the organisation's connection to a server, never the person's
+- A remote MCP server is an "AI tool connection" (Settings, and My connections where it takes a personal account); the CLI cannot add one. An admin edits its name, address and sign-in; a new address or sign-in signs everyone out and its tools are chosen again, and an address must answer before it is kept. Each tool has one choice, Always allow, Needs approval or Off (new: read-only Always allow, else Needs approval); the organisation's setting (Off, every tool asks first, On) is laid over it. A person may make the tools of their own connection stricter (never looser than the admin's choice), in My connections; the strictest of the three applies, and the organisation's own connection ignores it. The tools reach agent runs and chat, never `/mcp`. Its logo is fetched by the server, a small PNG, ICO, WebP, JPEG or SVG (an SVG only with nothing in it that could load or run, and shown only as an image). A run that acts as a person (`actAs`) uses the organisation's connection to a server, never the person's
 - Revocation at the vendor is best effort and not retried. A member whose membership ends by removal, leaving, an identity provider's sync or event, or a `support` row ending has their own connections revoked first, before the operation's transaction; a block deletes them without a call, and deleting an organisation (a cascade over every member) revokes none. The kit has no account deletion
 - A declared MCP integration signs in with an API key, none, `oauth2Auth` with its endpoints, or `oauth2Auth({ discover: true })`,
   which finds the sign-in from the server as an AI tool connection does (RFC 9728, then 8414, the app's client metadata document,
@@ -446,8 +447,9 @@ checkout.
 ## 19. MCP server
 
 An AI client connects at `/mcp` (or `/mcp/t/<slug>` for one organisation) with an OAuth access token and acts as one
-person in one organisation, with that person's permissions and nothing more. Two switches: `mcp` in
-`FEATURES_ENABLED`, then each organisation's admin at Settings → MCP, off by default. Tools are the list chat uses,
+person in one organisation, with that person's permissions and nothing more. The `mcp` flag ships on
+(`FEATURES_DISABLED` turns it off); each organisation's admin turns it on at Settings → MCP server, off by default
+(`createMcpConfig` in the app's `src/config.ts` sets where an organisation starts). Tools are the list chat uses,
 filtered by the person's access and the organisation's exposure (`read_only` by default, `all` or `selected`). A unit
 open to the person adds its prompts (slash commands, `mcpPrompts`) and a line to the instructions (`mcpInstructions`).
 

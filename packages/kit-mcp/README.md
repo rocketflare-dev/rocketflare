@@ -26,8 +26,8 @@ Imports: `@rocketflare/kit-contracts`, `@rocketflare/kit-core`, `@rocketflare/ki
 `mcp-router.ts` resolves the caller (`internal/caller.ts`), builds a fresh server with the tools, prompts
 and instructions that member's open units give (`internal/tools.ts`, `server.ts`) and answers one
 JSON-RPC call. The token came from this
-package's own authorisation server (`authorization.ts`, `oauth-router.ts`). Everything answers 404 unless
-the deployment's `FEATURES_ENABLED` names `mcp`, and 403 until the organisation turns it on.
+package's own authorisation server (`authorization.ts`, `oauth-router.ts`). Everything answers 404 while
+the `mcp` flag is off, and 403 until the organisation turns it on.
 
 ## Where a new thing goes
 
@@ -38,7 +38,9 @@ the deployment's `FEATURES_ENABLED` names `mcp`, and 403 until the organisation 
 - **A rule about who may connect or call:** `resolveMcpMember` in `internal/caller.ts`, the one admission
   rule, also used at consent
 - **A limit or a change to how a call runs:** `runMcpToolCall` in `server.ts`, its key in `config.ts`
-- **An endpoint for Settings → MCP:** an `…As` entry point in `admin.ts`, called by the app's route. It
+- **A setting an organisation starts with:** a key in `createMcpConfig` (`config.ts`), read where the
+  settings default (`internal/settings.ts`)
+- **An endpoint for Settings → MCP server:** an `…As` entry point in `admin.ts`, called by the app's route. It
   checks the `mcp` flag, then the ability, then the raw id
 - **A table:** `tables/`, re-exported from `schema.ts`
 - **A sweep:** a cron on `unit.ts`, its body in `retention.ts`

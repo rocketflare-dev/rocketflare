@@ -69,7 +69,7 @@ import {
   toConnection,
 } from './connections'
 import { deleteCredentials, putCredential } from './internal/credentials'
-import { MCP_GRANT_ISSUER_FIELD } from './mcp'
+import { MCP_GRANT_ISSUER_FIELD, NEEDS_PUBLIC_ADDRESS } from './mcp'
 import type { RegisteredIntegration } from './registry'
 import { integrationConnections, integrationInstallations, integrationNotices } from './schema'
 import { ensureEndpoint, reconcileSubscription } from './webhook-subscriptions'
@@ -333,6 +333,9 @@ async function discoverSignIn(
       (scope.client?.now ?? (() => new Date()))()
     )
   } catch (error) {
+    if (error instanceof IntegrationError && error.code === 'sign_in_needs_public_address') {
+      throw NEEDS_PUBLIC_ADDRESS(registered.definition.title, scope.cfg.APP_URL)
+    }
     if (error instanceof IntegrationError && error.code === 'sign_in_unavailable') {
       throw new ApiError(
         502,

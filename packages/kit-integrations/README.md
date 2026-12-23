@@ -29,7 +29,7 @@ Imports: `@rocketflare/kit-contracts`, `@rocketflare/kit-core`, `@rocketflare/ki
 one on (`installations.ts`: policy, settings, an own app's client id and sealed secret); a person or an
 admin then makes a connection (`connections.ts`), whose credentials are stored by `credentials.ts`,
 sealed with the row's id as additional data (`management.ts` starts an API-key connection and runs a test), and re-sealed by a nightly job (`rotation.ts`) when
-the key changes. Everything answers 404 unless `FEATURES_ENABLED` names `integrations`.
+the key changes. Everything answers 404 while the `integrations` flag is off.
 
 **A call** (`client/client.ts`): `createIntegrationClient` gives `fetch`, `credentials()` and `sdk()` for one
 connection acting as one party. `fetch` is pinned to `hosts`, attaches the credential, drops it on a redirect
@@ -92,7 +92,9 @@ declared integrations' through the same unit builder: each tool not `off` a `Too
 `allow` running unasked and `ask` asking a person (`mcpEffectiveApproval` lays the policy over the choice), marked
 `remoteMcp` so the app's own `/mcp` never serves it, and checked again against the policy and the tool's choice
 before each call. A tool's choice starts as `mcpDefaultApproval` when its server first lists it. The server's logo
-is `client/mcp-logo.ts`, fetched when its tools are checked. Disconnecting or removing revokes an OAuth server's sign-in at the revocation endpoint
+is `client/mcp-logo.ts`, fetched when its tools are checked. An address is kept only once something answers it (on add and on an edit). An edit that moves the address or the kind of sign-in is another server to
+credentials: its connections (credentials and personal choices with them), the admin's tool choices and what was found about the old server are deleted,
+as `updateMcpServerAs` says. Disconnecting, removing or such an edit revokes an OAuth server's sign-in at the revocation endpoint
 it advertised (`revoke.ts`).
 
 **A declared MCP integration** (`defineIntegration({ kind: 'mcp' })`) is an ordinary integration whose MCP half is
@@ -133,7 +135,8 @@ admins once. Admins switch, read the log and Replay through `outbound.ts`; there
 - **A secret at rest:** `credentials.ts`, bound to its row. Never a column of plain text
 - **A health check or a test of a connection:** `probe.ts`, which says whom it ran as
 - **Something an admin does to a remote MCP server:** an `…As` service in `mcp.ts`, asking the ability of
-  `mcpInstance`; a step of connecting to one, `mcp-connect.ts`; a message of the protocol, `client/mcp-transport.ts`
+  `mcpInstance`; a step of connecting to one, `mcp-connect.ts`; a message of the protocol, `client/mcp-transport.ts`.
+  The policy an organisation starts with is `INTEGRATIONS_MCP_SERVERS_DEFAULT` (`createIntegrationsConfig`)
 - **How a context reaches an integration:** `client/context.ts`, handed by the SDK's contexts, never built by a plugin
 - **A way to call a vendor or to refresh a token:** `client/`, never an integration's own `fetch`. A host is
   allowed only by `hosts`; a message that carries a URL's query, a header or a vendor's body is a leak
@@ -170,7 +173,8 @@ Each has a test. Never loosen one to make a change pass.
   not `off`; `ask`, and every tool under "every tool asks first", asks a person each call; a write runs unasked only
   when an admin set it to `allow`; its result is marked as data and capped; it never reaches the app's own `/mcp`
 - **A logo never makes the browser call the vendor**: the server fetches it through the URL guard, pinned to one
-  host, a raster image of at most 64 KB checked by its bytes (SVG refused), and keeps it as a `data:` URL
+  host, an image of at most 64 KB checked by its bytes (an SVG only when `plainSvg` finds nothing that could load
+  or run), and keeps it as a `data:` URL, shown only through `<img>`
 - **A hand-over of a refresh is a claim row**, never a `Map`: one caller wins, a dead holder is outlasted
 - **A person leaving ends their connections** in the same transaction (`onMembershipEnded`)
 - **The installation's policy narrows the matrix and never grants a power**

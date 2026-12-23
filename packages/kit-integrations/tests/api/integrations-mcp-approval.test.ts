@@ -32,9 +32,10 @@ import { systemActor } from '@rocketflare/kit-core/permissions/internal/system-a
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { fetchMcpLogo, iconLinks, type McpIcon } from '../../src/client/mcp-logo'
+import { fetchMcpLogo, iconLinks, type McpIcon, plainSvg } from '../../src/client/mcp-logo'
 import { integrationTools } from '../../src/client/tools'
 import type { IntegrationsScope } from '../../src/connections'
+import { testConnectionAs } from '../../src/management'
 import {
   addMcpServerAs,
   listMcpServersAs,
@@ -43,8 +44,9 @@ import {
   updateMcpPolicyAs,
   updateMcpToolsAs,
 } from '../../src/mcp'
+import { integrationConnections } from '../../src/schema'
 import { authFor, scopeFor } from './integrations-fixture'
-import { type FakeTool, fakeMcpServer, MCP_URL } from './integrations-mcp-fake'
+import { answering, type FakeTool, fakeMcpServer, MCP_URL } from './integrations-mcp-fake'
 import { toolUnits } from './integrations-vendor'
 import { cfgZ, scopeIn, type World, world } from './integrations-world'
 
@@ -72,8 +74,26 @@ const TOOLS: FakeTool[] = [
 /** The smallest bytes each sniffer takes for its type. */
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4])
 const ICO = new Uint8Array([0, 0, 1, 0, 1, 0, 16, 16])
-const SVG = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>')
+const utf8 = (text: string) => new TextEncoder().encode(text)
+const SVG = utf8('<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>')
+/** A plain logo: a gradient referenced by fragment, a reused path, a style, a title. */
+const CLEAN_SVG = utf8(`<?xml version="1.0" encoding="UTF-8"?>
+<!-- Acme -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 32 32">
+  <title>Acme &amp; Co</title>
+  <style>.a { fill: url(#g); font-family: 'Open Sans'; }</style>
+  <defs><linearGradient id="g"><stop offset="0" stop-color="#f60"/></linearGradient>
+  <path id="p" d="M0 0h32v32H0z"/></defs>
+  <polygon points="0,0 8,8 0,8" fill="none" stroke="url('#g')"/>
+  <use xlink:href="#p" class="a"/><use href="#p" opacity=".5"/>
+</svg>`)
 const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes))
+const SVG_DATA = `data:image/svg+xml;base64,${b64(CLEAN_SVG)}`
+/** A plain SVG of exactly `size` bytes, padded with a comment. */
+const svgOf = (size: number) => {
+  const shell = '<svg xmlns="http://www.w3.org/2000/svg"><!----></svg>'
+  return shell.replace('<!---->', `<!--${'a'.repeat(size - shell.length)}-->`)
+}
 const PNG_DATA = `data:image/png;base64,${b64(PNG)}`
 
 function as(w: World, who: Who, fetching?: typeof fetch) {
@@ -83,7 +103,7 @@ function as(w: World, who: Who, fetching?: typeof fetch) {
 /** A server with no sign-in under the policy `any`, its tools listed (each on as it starts). */
 async function addServer(w: World, fake: Fake = fakeMcpServer({ tools: TOOLS })) {
   await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'any' })
-  const added = await addMcpServerAs(as(w, 'admin'), {
+  const added = await addMcpServerAs(answering(as(w, 'admin')), {
     slug: 'acme',
     title: 'Acme',
     url: MCP_URL,
@@ -376,19 +396,81 @@ describe('the logo', () => {
     }
   })
 
-  it('SVG is refused, as a fetched file, as a data URL, and as PNG bytes that are really markup', async () => {
+  it('a plain SVG the server names is kept as an SVG data URL, fetched or as a data URL', async () => {
+    const { fetching } = site({
+      'https://cdn.acme.example.com/logo.svg': () =>
+        image(CLEAN_SVG, 'image/svg+xml; charset=utf-8'),
+    })
+    expect(
+      await fetchMcpLogo(fetching, MCP_URL, [
+        icon('https://cdn.acme.example.com/logo.svg', { mimeType: 'image/svg+xml' }),
+      ])
+    ).toBe(SVG_DATA)
+    expect(await fetchMcpLogo(fetching, MCP_URL, [icon(SVG_DATA)])).toBe(SVG_DATA)
+  })
+
+  it('an SVG with script is refused, as a fetched file, as a data URL, and as markup under another type', async () => {
     const { fetching, asked } = site({
       'https://cdn.acme.example.com/logo.svg': () => image(SVG, 'image/svg+xml'),
-      'https://cdn.acme.example.com/sneaky.png': () => image(SVG, 'image/png'),
+      'https://cdn.acme.example.com/sneaky.png': () => image(CLEAN_SVG, 'image/png'),
+      'https://cdn.acme.example.com/raster.svg': () => image(PNG, 'image/svg+xml'),
     })
     const icons = [
       icon('https://cdn.acme.example.com/logo.svg'),
       icon(`data:image/svg+xml;base64,${b64(SVG)}`),
-      icon(`data:image/png;base64,${b64(SVG)}`),
+      icon(`data:image/png;base64,${b64(CLEAN_SVG)}`),
       icon('https://cdn.acme.example.com/sneaky.png'),
+      icon('https://cdn.acme.example.com/raster.svg'),
     ]
     expect(await fetchMcpLogo(fetching, 'https://10.0.0.2/mcp', icons)).toBeNull()
     expect(asked).toContain('https://cdn.acme.example.com/sneaky.png')
+  })
+
+  it('an SVG holding anything that could load or run is refused, never repaired', () => {
+    expect(plainSvg(CLEAN_SVG)).toBe(true)
+    const svg = (inner: string, attrs = '') =>
+      `<svg xmlns="http://www.w3.org/2000/svg"${attrs}>${inner}</svg>`
+    const refused: Record<string, string> = {
+      script: svg('<script>alert(1)</script>'),
+      'script, upper case': svg('<SCRIPT>alert(1)</SCRIPT>'),
+      foreignObject: svg('<foreignObject><div/></foreignObject>'),
+      iframe: svg('<iframe src="#x"/>'),
+      embed: svg('<embed src="#x"/>'),
+      object: svg('<object data="x"/>'),
+      'use, external href': svg('<use href="https://evil.example.net/s.svg#a"/>'),
+      'use, external xlink:href': svg('<use xlink:href="other.svg#a"/>'),
+      'event handler': svg('', ' onload="alert(1)"'),
+      'event handler, mixed case on a child': svg('<g OnClick="x()"/>'),
+      'event handler, spaced': svg('', ' o n load="alert(1)"'),
+      'javascript: href': svg('<a href="javascript:alert(1)"><path d="M0 0"/></a>'),
+      'javascript:, entity-encoded': svg('<a href="&#106;avascript:alert(1)"/>'),
+      'javascript:, hex entity and spaces': svg('<a href="java&#x09;script&#x3a;x"/>'),
+      'data: href': svg('<image href="data:image/png;base64,iVBORw0KGgo="/>'),
+      'http: xlink:href': svg('<image xlink:href="http://evil.example.net/x.png"/>'),
+      'https: src': svg('<image src="https://evil.example.net/x.png"/>'),
+      'unquoted href': svg('<use href=#a />'),
+      'style url() to a host': svg('<rect style="fill: url(https://evil.example.net/x)"/>'),
+      'style url() to data:': svg('<rect style="background:url(data:image/png;base64,AA)"/>'),
+      '<style> @import': svg('<style>@import "https://evil.example.net/a.css";</style>'),
+      '<style> url() to a host': svg('<style>.a{fill:url("//evil.example.net/x")}</style>'),
+      '<style> CSS escape': svg('<style>.a{fill:\\75rl(x)}</style>'),
+      'paint url() to a file': svg('<rect fill="url(other.svg#g)"/>'),
+      DOCTYPE: `<!DOCTYPE svg [<!ENTITY a "aaaa">]>${svg('<text>&a;</text>')}`,
+      ENTITY: svg('<!ENTITY x SYSTEM "file:///etc/passwd">'),
+      'unknown named entity': svg('<text>&colon;</text>'),
+      'xml-stylesheet': `<?xml-stylesheet href="https://evil.example.net/a.css"?>${svg('')}`,
+      'animation setting href': svg('<set attributeName="href" to="#a"/>'),
+      'animation setting an event handler': svg('<set attributeName="onclick" to="x"/>'),
+      'encoded NUL': svg('<a href="java&#0;script:x"/>'),
+      'root is not svg': '<html><svg xmlns="http://www.w3.org/2000/svg"></svg></html>',
+      'root is a namespaced svg': '<svg:svg xmlns:svg="http://www.w3.org/2000/svg"/>',
+    }
+    for (const [name, markup] of Object.entries(refused)) {
+      expect(plainSvg(utf8(markup)), name).toBe(false)
+    }
+    expect(plainSvg(new Uint8Array([0x3c, 0x73, 0x76, 0x67, 0x20, 0xff, 0x3e])), 'not UTF-8').toBe(
+      false
+    )
   })
 
   it('more than 64 KB is refused, by its length or by what arrives', async () => {
@@ -409,6 +491,17 @@ describe('the logo', () => {
     expect(
       await fetchMcpLogo(fetching, 'https://10.0.0.2/mcp', [
         icon(`data:image/png;base64,${b64(big)}`),
+      ])
+    ).toBeNull()
+    const bigSvg = utf8(svgOf(MCP_LOGO_MAX_BYTES + 1))
+    const svgSite = site({
+      'https://cdn.acme.example.com/big.svg': () => image(bigSvg, 'image/svg+xml'),
+    })
+    expect(plainSvg(bigSvg)).toBe(true)
+    expect(
+      await fetchMcpLogo(svgSite.fetching, 'https://10.0.0.2/mcp', [
+        icon('https://cdn.acme.example.com/big.svg'),
+        icon(`data:image/svg+xml;base64,${b64(bigSvg)}`),
       ])
     ).toBeNull()
   })
@@ -437,6 +530,18 @@ describe('the logo', () => {
     )
   })
 
+  it('a site whose only icon is an SVG link, its /favicon.ico an HTML page, gets the SVG', async () => {
+    const page = `<html><head><link rel="icon" type="image/svg+xml" href="/favicon.svg"></head></html>`
+    const html = (body: string) =>
+      new Response(body, { status: 200, headers: { 'content-type': 'text/html' } })
+    const { fetching } = site({
+      'https://mcp.acme.example.com/': () => html(page),
+      'https://mcp.acme.example.com/favicon.svg': () => image(CLEAN_SVG, 'image/svg+xml'),
+      'https://mcp.acme.example.com/favicon.ico': () => html('<html></html>'),
+    })
+    expect(await fetchMcpLogo(fetching, MCP_URL, [])).toBe(SVG_DATA)
+  })
+
   it('is fetched when the tools are checked, kept on the server, and shown to whoever may list it', async () => {
     const w = await world(db)
     const fake = fakeMcpServer({
@@ -448,7 +553,7 @@ describe('the logo', () => {
         ? image(PNG, 'image/png')
         : fake.fetch(input, init)) as typeof fetch
     await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'any' })
-    const added = await addMcpServerAs(as(w, 'admin'), {
+    const added = await addMcpServerAs(answering(as(w, 'admin')), {
       slug: 'acme',
       title: 'Acme',
       url: MCP_URL,
@@ -461,6 +566,62 @@ describe('the logo', () => {
     expect((await listMcpServersAs(as(w, 'member'))).items[0]?.logo).toBe(PNG_DATA)
     // A check that finds none keeps the one there was.
     await refreshMcpToolsAs(as(w, 'admin', fake.fetch), added.id)
+    expect((await listMcpServersAs(as(w, 'admin'))).items[0]?.logo).toBe(PNG_DATA)
+  })
+
+  it('is fetched from the site when the server is added, before anyone connects', async () => {
+    const w = await world(db)
+    const fetching = (async (input: string | URL | Request) => {
+      const url = String(input instanceof Request ? input.url : input)
+      if (url === 'https://mcp.acme.example.com/')
+        return new Response('<link rel="icon" type="image/png" href="/logo.png">', {
+          status: 200,
+          headers: { 'content-type': 'text/html' },
+        })
+      if (url === 'https://mcp.acme.example.com/logo.png') return image(PNG, 'image/png')
+      return new Response(null, { status: 401 })
+    }) as typeof fetch
+    await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'any' })
+    const added = await addMcpServerAs(as(w, 'admin', fetching), {
+      slug: 'acme',
+      title: 'Acme',
+      url: MCP_URL,
+      auth: { kind: 'oauth2' },
+      ownership: 'user',
+    })
+    expect(added.logo).toBe(PNG_DATA)
+  })
+
+  it('is fetched again when a person tests the connection, and a test that finds none keeps it', async () => {
+    const w = await world(db)
+    const fake = fakeMcpServer({
+      tools: TOOLS,
+      icons: [{ src: 'https://cdn.acme.example.com/logo.png', mimeType: 'image/png' }],
+    })
+    const fetching = (async (input: string | URL | Request, init?: RequestInit) =>
+      String(input) === 'https://cdn.acme.example.com/logo.png'
+        ? image(PNG, 'image/png')
+        : fake.fetch(input, init)) as typeof fetch
+    await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'any' })
+    const added = await addMcpServerAs(answering(as(w, 'admin')), {
+      slug: 'acme',
+      title: 'Acme',
+      url: MCP_URL,
+      auth: { kind: 'none' },
+      ownership: 'org',
+    })
+    const [connection] = await db
+      .select({ id: integrationConnections.id })
+      .from(integrationConnections)
+      .where(eq(integrationConnections.mcpServerId, added.id))
+    expect(connection).toBeDefined()
+    const tested = await testConnectionAs(
+      as(w, 'admin', fetching) as never,
+      connection?.id as string
+    )
+    expect(tested.state).toBe('healthy')
+    expect((await listMcpServersAs(as(w, 'admin'))).items[0]?.logo).toBe(PNG_DATA)
+    await testConnectionAs(as(w, 'admin', fake.fetch) as never, connection?.id as string)
     expect((await listMcpServersAs(as(w, 'admin'))).items[0]?.logo).toBe(PNG_DATA)
   })
 })

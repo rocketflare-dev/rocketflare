@@ -169,7 +169,9 @@ describe('/mcp reads per message', () => {
     const limits = timeline.find(s => s.text.toLowerCase().includes('from "autonomy_limits"'))
     const member = timeline.find(s => s.text.toLowerCase().includes('from "users"'))
     expect(limits && member && limits.started < (member.settled ?? -1)).toBe(true)
-    // The token; the member, their access and the limits; the grant's touch (deferred).
-    expect(roundTrips(timeline, s => !/^update/i.test(s.text))).toBe(2)
+    // The token; the member, their access and the limits; then the integrations' reads (the
+    // organisation's AI tool connections and its servers), which need the member's abilities and
+    // so follow them; the grant's touch (deferred). Accepted by the owner on 2026-12-23.
+    expect(roundTrips(timeline, s => !/^update/i.test(s.text))).toBe(3)
   })
 })

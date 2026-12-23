@@ -54,7 +54,10 @@ export async function discoverDeclaredOAuth(
     }
     throw error
   }
-  if (!discovery.clientIdMetadataDocument || !mcpClientMetadataUsable(env.cfg)) {
+  if (discovery.clientIdMetadataDocument && !mcpClientMetadataUsable(env.cfg)) {
+    throw new IntegrationError('sign_in_needs_public_address', 'The app has no public address')
+  }
+  if (!discovery.clientIdMetadataDocument) {
     throw new IntegrationError(
       'sign_in_unavailable',
       `${definition.title} cannot know this app by its metadata document`

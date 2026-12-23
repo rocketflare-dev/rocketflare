@@ -1,5 +1,5 @@
 /**
- * Settings → MCP: the tab appears only where the deployment ships `mcp` AND the reader may manage
+ * Settings → MCP server: the tab appears only where the deployment ships `mcp` AND the reader may manage
  * it; the page shows the organisation's own URL and setup snippets named from the deployment (never
  * the kit's name); the switch and the modes save at once, "Enable all" only after a confirmation;
  * the tools are grouped Knowledge first, unavailable ones greyed with their reason, and under
@@ -98,7 +98,7 @@ function stubMcp(over: Record<string, unknown> = {}, extra: Record<string, unkno
   })
 }
 
-describe('Settings → MCP', () => {
+describe('Settings → MCP server', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   // Under the app's matrix: the reader who manages MCP is whichever role the app's cells say.
@@ -112,7 +112,7 @@ describe('Settings → MCP', () => {
       session: makeSession({ tenant: makeTenant({ role }), permissions: rulesFor(role) }),
     })
     await screen.findByRole('tab', { name: /general/i })
-    expect(screen.queryByRole('tab', { name: 'MCP' })).toBeNull()
+    expect(screen.queryByRole('tab', { name: 'MCP server' })).toBeNull()
     off.unmount()
 
     renderWithProviders(<SettingsLayout />, {
@@ -122,7 +122,7 @@ describe('Settings → MCP', () => {
         permissions: rulesFor(role, false, ['mcp']),
       }),
     })
-    expect(await screen.findByRole('tab', { name: 'MCP' })).toBeInTheDocument()
+    expect(await screen.findByRole('tab', { name: 'MCP server' })).toBeInTheDocument()
   })
 
   it('hides the tab from a reader who does not manage MCP, even when the flag is on', async ({
@@ -136,7 +136,7 @@ describe('Settings → MCP', () => {
       session: makeSession({ tenant, features: ['mcp'], permissions: rulesFor(role) }),
     })
     await screen.findByRole('tab', { name: /general/i })
-    expect(screen.queryByRole('tab', { name: 'MCP' })).toBeNull()
+    expect(screen.queryByRole('tab', { name: 'MCP server' })).toBeNull()
   })
 
   it('gives the organisation URL and snippets named from the deployment, never the kit', async () => {

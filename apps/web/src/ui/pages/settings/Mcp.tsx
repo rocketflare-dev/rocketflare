@@ -1,5 +1,5 @@
 /**
- * Settings → MCP: whether AI clients (Claude, ChatGPT) may connect to this organisation, who may
+ * Settings → MCP server: whether AI clients (Claude, ChatGPT) may connect to this organisation, who may
  * connect, and which tools they reach. Every client acts as the person who connected it, with that
  * person's own permissions — the settings here only ever narrow that.
  *

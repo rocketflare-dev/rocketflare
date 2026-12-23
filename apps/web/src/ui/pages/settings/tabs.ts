@@ -109,8 +109,9 @@ export const CORE_SETTINGS_TABS: readonly SettingsTabInfo<CoreSettingsTabId>[] =
   },
   {
     id: 'mcp',
-    group: 'Connections',
-    label: 'MCP',
+    // With the other AI settings: AI clients (Claude, ChatGPT) connecting to this app.
+    group: 'AI',
+    label: 'MCP server',
     icon: LinkIcon,
     // The deployment ships it (the flag), and the reader may change it (owners and admins).
     guard: [{ feature: 'mcp' }, { action: 'manage', subject: 'McpSettings' }],

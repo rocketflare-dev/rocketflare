@@ -89,8 +89,9 @@ interface ScheduledTaskBase {
   /**
    * A feature flag the task belongs to. Where it resolves off for an organisation (no user, as for
    * any background work) the organisation joins `tenantsOff`, so a per-tenant task skips it and an
-   * all-tenants one is told; where the deployment does not ship it at all (`environmentGated`, not
-   * in `FEATURES_ENABLED`, or not a registered key) the whole task is skipped. Logged once per
+   * all-tenants one is told; where the deployment does not ship it at all (in `FEATURES_DISABLED`,
+   * `environmentGated` and not in `FEATURES_ENABLED`, or not a registered key) the whole task is
+   * skipped. Logged once per
    * tick, never per organisation. Absent: the task runs as before.
    */
   readonly feature?: string

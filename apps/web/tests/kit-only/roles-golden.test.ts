@@ -78,7 +78,8 @@ const FIXTURE = path.join(import.meta.dirname, 'fixtures/roles-golden-before.jso
 const WRITE = process.env.ROLES_GOLDEN_WRITE === '1'
 
 const env = createTestEnv()
-const cfg = loadConfig(env)
+// `mcp` was gated when this was pinned: a deployment shipping no gated flag disables it now.
+const cfg = { ...loadConfig(env), FEATURES_DISABLED: ['mcp'] }
 const contracts = kit.contracts
 const units = shippedUnits(kit.units)
 const governed = units.filter(isGovernedUnit).map(u => u.id)
@@ -364,7 +365,11 @@ async function record(): Promise<Record<string, unknown>> {
     for (const isGlobalAdmin of [false, true]) {
       for (const [vName, v] of Object.entries(variations)) {
         const auth = await tenantAuthContext(
-          { ...cfg, FEATURES_ENABLED: v.gated ? [...featureKeys] : [] },
+          {
+            ...cfg,
+            FEATURES_ENABLED: v.gated ? [...featureKeys] : [],
+            FEATURES_DISABLED: v.gated ? [] : ['mcp'],
+          },
           {
             units,
             contracts,

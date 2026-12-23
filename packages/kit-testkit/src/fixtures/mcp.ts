@@ -22,9 +22,9 @@ import {
 import { testHost } from './entry-points'
 import { request } from './request'
 
-/** A test env whose deployment ships the MCP server. */
+/** A test env whose deployment ships the MCP server: any, unless `FEATURES_DISABLED` names `mcp`. */
 export function mcpTestEnv(overrides: Record<string, unknown> = {}): TestEnv {
-  return createTestEnv({ FEATURES_ENABLED: 'mcp', ...overrides } as Partial<TestEnv>)
+  return createTestEnv(overrides as Partial<TestEnv>)
 }
 
 export const TEST_MCP_CLIENT_ID = 'https://client.example.com/oauth/metadata.json'

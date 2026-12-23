@@ -59,8 +59,10 @@ export interface McpRegisteredClient {
 }
 
 export type McpOAuthErrorCode =
-  /** Nothing usable was found, or the server could not be reached. */
+  /** The server answered, and nothing usable was found. */
   | 'discovery_failed'
+  /** The server's address did not answer at all (no such host, refused, timed out). */
+  | 'unreachable'
   /** Something was found that the guard refuses: a host, a scheme, an issuer that does not match. */
   | 'discovery_refused'
   /** The server takes neither a metadata document nor a registration. */
@@ -201,6 +203,7 @@ async function challengeOf(fetchImpl: FetchLike, server: URL): Promise<Record<st
       },
     },
   ]
+  let answered = false
   for (const probe of probes) {
     try {
       const response = await fetchImpl(server, {
@@ -214,11 +217,13 @@ async function challengeOf(fetchImpl: FetchLike, server: URL): Promise<Record<st
         redirect: 'manual',
         signal: AbortSignal.timeout(MCP_DISCOVERY_TIMEOUT_MS),
       })
+      answered = true
       await response.body?.cancel().catch(() => {})
       if (response.status === 401) return bearerChallenge(response.headers.get('www-authenticate'))
       // A server that answers at all without a 401 will not challenge the other era either.
       if (response.status < 400 || response.status >= 500) return {}
     } catch {
+      if (!answered) throw new McpOAuthError('unreachable', 'The server could not be reached')
       return {}
     }
   }

@@ -10,8 +10,8 @@
  *
  * A session with NO organisation has no features at all (`resolveFeatures`), and every gated
  * surface is tenant-scoped, so it gets what the rest of the tenant API answers: 403 `no_tenant`
- * (or `pending_approval`). Only where this deployment ships the feature: an environment-gated
- * feature missing from `FEATURES_ENABLED` stays a 404 for it too.
+ * (or `pending_approval`). Only where this deployment ships the feature: one `FEATURES_DISABLED`
+ * names, or an environment-gated one missing from `FEATURES_ENABLED`, stays a 404 for it too.
  *
  * It reads `AuthContext.features` — the same array `cubesFor` and `listTemplates` read — so there is
  * exactly one answer to "is this feature on for this request", and never the CASL ability, whose
@@ -22,7 +22,6 @@ import type { FeatureName } from '@rocketflare/kit-contracts/registry/features'
 import { createMiddleware } from 'hono/factory'
 import { availableInEnvironment } from '../../features/internal/features'
 import { hasFeature } from '../../features/internal/flags'
-import { deploymentFeatures } from '../../features/internal/resolve'
 import { NotFoundError } from '../errors'
 import type { AppContext, AppEnv } from '../types'
 import { hostOf } from './host'
@@ -46,10 +45,5 @@ export function requireFeature(feature: FeatureName) {
 
 /** Does this deployment ship `feature` at all (the environment layer, before any rollout)? */
 function shippedHere(c: AppContext, feature: FeatureName): boolean {
-  const host = hostOf(c)
-  return availableInEnvironment(
-    host.contracts,
-    deploymentFeatures(c.get('config'), host.units),
-    feature
-  )
+  return availableInEnvironment(c.get('config'), hostOf(c), feature)
 }

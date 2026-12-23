@@ -83,7 +83,7 @@ export function connectionToAct(
 
 /**
  * What happened and what to do, for a connection that is not working. Never the vendor's own text
- * (that is under Details): the same plain sentence for every vendor, with its name filled in.
+ * (that is in the card's Technical details): the same plain sentence for every vendor, with its name filled in.
  */
 export function problemSentence(title: string, state: IntegrationConnectionState): string | null {
   switch (state) {
@@ -92,7 +92,7 @@ export function problemSentence(title: string, state: IntegrationConnectionState
     case 'degraded':
       return `${title} is not answering as it should. Test the connection to check again. If it keeps failing, reconnect.`
     case 'error':
-      return `${title} hit a problem that reconnecting will not fix. Open Details to see what it says, then test the connection.`
+      return `${title} hit a problem that reconnecting will not fix. See what it said under Technical details, then test the connection.`
     case 'disconnected':
       return `${title} is turned off. Connect it again to start using it.`
     default:

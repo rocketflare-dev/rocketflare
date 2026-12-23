@@ -5,14 +5,19 @@
  * - A one-line head: "Tools", how many are on, and Check for new tools. Under it, while the
  *   organisation's setting overrides the tools' own choices ("every tool asks first", or off), a
  *   muted note says so.
- * - Two collapsible groups, "Read-only tools" then "Tools that change things", each A to Z. Each
- *   header carries the same choice as its rows, reading "Mixed" when they differ; choosing there
- *   sets every tool in the group in ONE request. A tool that can never be used sits last, greyed,
+ * - Two groups, always visible under their headings, "Read-only tools" then "Tools that change
+ *   things", each A to Z; a long group shows its first tools and Show more. Each header carries the
+ *   same choice as its rows, reading "Mixed" when they differ; choosing there sets every tool in the
+ *   group (shown or not) in ONE request. A tool that can never be used sits last, greyed,
  *   with the reason.
  * - A row: the tool's name, its description on one line (the whole of it on hover and in the
- *   opened row), and its choice: Always allow, Needs approval or Off. The rare correction of what
- *   the service says it does ("treat as changing things") is inside the opened row, and moves the
- *   tool to the other group.
+ *   opened row), and its choice: Always allow, Needs approval or Off. A click anywhere on the row
+ *   but its choice opens it (its name and description are one button, stretched over the row);
+ *   the chevron at the end shows which way. The rare correction of what the service says it does
+ *   ("treat as changing things") is inside the opened row, and moves the tool to the other group.
+ * - A row carries no label that would repeat down the list. An icon, explained on hover and focus,
+ *   shows only where the reader would otherwise miss something: a tool set to Always allow that
+ *   asks first anyway under the organisation's setting.
  *
  * A tool that changes things set to Always allow, alone or with its group, is confirmed first:
  * the AI could then change data without asking anyone. Every change is one save, and the controls
@@ -20,19 +25,24 @@
  *
  * **With `connectionId` the same list is a person's own** (My connections): the organisation's
  * choice for each tool is the floor, so a row offers only that choice and the stricter ones
- * (`personalChoices`), "Set by your organisation" sits beside a tool they have not changed and
- * "Back to your organisation's setting" beside one they have (and above the list, for all). A tool
- * the organisation turned Off is shown Off and cannot be chosen. There is no "Check for new tools"
- * and no correction of what a tool does: those are the admin's.
+ * (the looser ones are in the menu, disabled, saying why). A tool that follows the organisation's
+ * choice shows nothing more. One the person made stricter shows a "your own choice" icon and a way
+ * back to the organisation's setting (and above the list, a way back for all). One the organisation
+ * turned Off shows Off with a lock and cannot be chosen. There is no "Check for new tools" and no
+ * correction of what a tool does: those are the admin's.
  */
 import {
   ArrowPathIcon,
+  ArrowUturnLeftIcon,
   CheckCircleIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   ExclamationTriangleIcon,
   HandRaisedIcon,
+  LockClosedIcon,
   NoSymbolIcon,
+  UserIcon,
+  WrenchScrewdriverIcon,
 } from '@heroicons/react/24/outline'
 import type {
   IntegrationMcpMyTool,
@@ -43,21 +53,32 @@ import type {
   UpdateIntegrationMcpToolsRequest,
 } from '@rocketflare/kit-contracts/integrations'
 import { mcpPersonalChoiceAllowed } from '@rocketflare/kit-contracts/integrations'
-import { type ComponentType, type SVGProps, useEffect, useId, useRef, useState } from 'react'
+import {
+  type ComponentType,
+  type ReactNode,
+  type SVGProps,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react'
 import { timeAgo } from '../../display/format'
 import {
-  ASKS_ANYWAY_LABEL,
+  ASKS_ANYWAY_WORDS,
   allowWritesWords,
   approvalLabel,
   BACK_TO_ORGANISATION_LABEL,
+  backToOrganisationWords,
+  GROUP_ALLOW_NOT_YOURS_WORDS,
+  LOCKED_BY_ORGANISATION_WORDS,
+  looserThanOrganisationWords,
   MCP_APPROVAL_CHOICES,
   MCP_TOOL_GROUPS,
   MIXED_LABEL,
   MY_TOOLS_HELP,
   organisationChoseSentence,
-  personalChoices,
+  ownChoiceWords,
   policyOverrideNote,
-  SET_BY_ORGANISATION_LABEL,
   TOOL_PROBLEM_WORDS,
   toolHeading,
 } from '../../display/mcp'
@@ -69,9 +90,14 @@ import {
   useUpdateMcpTools,
   useUpdateMyMcpTools,
 } from '../../hooks/useMcpServers'
-import { ConfirmModal, SectionPanelSkeleton } from '../shared'
+import { LINK_ROW, ROW_LINK } from '../agents/rowLink'
+import { ConfirmModal, EmptyState, SectionPanelSkeleton, ShowMore } from '../shared'
+import { CardSection, ROWS_CLASS } from './CardSection'
 
 type Change = UpdateIntegrationMcpToolsRequest['tools'][number]
+
+/** How many tools a group shows before "Show more": one line each, so more than a log's few. */
+const GROUP_INITIAL = 8
 
 /**
  * A tool as the list shows it. In a person's own list `approval` is what they see (their own
@@ -100,6 +126,47 @@ const serviceSays = (tool: PickerTool): IntegrationMcpSideEffects =>
 
 const byName = (a: PickerTool, b: PickerTool) => toolHeading(a).localeCompare(toolHeading(b))
 
+/** Which choices a menu lets the reader pick, and why the others are disabled. */
+type ChoiceLimit = {
+  allowed: (approval: IntegrationMcpToolApproval) => boolean
+  why: string
+}
+
+/**
+ * A row's icon with its words in a tooltip, on hover and on keyboard focus; the same words are
+ * the focused element's accessible name. `children` is that one focusable element.
+ */
+function Hint({ words, children }: { words: string; children: ReactNode }) {
+  return (
+    <span className="tooltip tooltip-left flex shrink-0" data-tip={words}>
+      {children}
+    </span>
+  )
+}
+
+/** An icon that only explains: focusable, so a keyboard reaches its words too. */
+function HintIcon({
+  words,
+  icon: Icon,
+}: {
+  words: string
+  icon: ComponentType<SVGProps<SVGSVGElement>>
+}) {
+  return (
+    <Hint words={words}>
+      <span
+        role="img"
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: focus is how a keyboard reads the icon's words
+        tabIndex={0}
+        aria-label={words}
+        className="flex size-6 items-center justify-center rounded-[var(--radius-control)] text-muted"
+      >
+        <Icon className="size-4" aria-hidden />
+      </span>
+    </Hint>
+  )
+}
+
 /**
  * The compact choice on a row or a group header: its icon and label, and a menu of the three.
  * `value` null reads "Mixed". The menu closes on a choice, on Escape and on a click elsewhere.
@@ -108,15 +175,15 @@ function ApprovalMenu({
   value,
   label,
   busy,
-  choices = MCP_APPROVAL_CHOICES,
+  limit,
   onChoose,
 }: {
   value: IntegrationMcpToolApproval | null
   /** What the control is about, for a screen reader: "Search issues", "Every read-only tool". */
   label: string
   busy: boolean
-  /** What the menu offers: all three, or in a person's own list only those at or stricter than the organisation's. */
-  choices?: typeof MCP_APPROVAL_CHOICES
+  /** In a person's own list: the choices looser than the organisation's are shown disabled, saying why. */
+  limit?: ChoiceLimit
   onChoose: (approval: IntegrationMcpToolApproval) => void
 }) {
   const [open, setOpen] = useState(false)
@@ -143,7 +210,7 @@ function ApprovalMenu({
     <div ref={root} className="relative shrink-0">
       <button
         type="button"
-        className={`btn btn-ghost btn-sm gap-1.5 px-2 font-normal pointer-coarse:min-h-11 ${
+        className={`btn btn-sm btn-outline w-36 justify-between sm:w-44 gap-1.5 px-2.5 font-normal pointer-coarse:min-h-11 ${
           value === 'off' ? 'text-muted' : ''
         }`}
         aria-label={`${label}: ${shown}`}
@@ -153,8 +220,10 @@ function ApprovalMenu({
         disabled={busy}
         onClick={() => setOpen(o => !o)}
       >
-        {Icon && <Icon className="size-4 shrink-0" aria-hidden />}
-        <span>{shown}</span>
+        <span className="flex min-w-0 items-center gap-1.5">
+          {Icon && <Icon className="size-4 shrink-0" aria-hidden />}
+          <span className="truncate">{shown}</span>
+        </span>
         <ChevronDownIcon className="size-3.5 shrink-0 text-muted" aria-hidden />
       </button>
       {open && (
@@ -164,15 +233,17 @@ function ApprovalMenu({
           aria-label={label}
           className="popover-surface absolute right-0 z-50 mt-1 w-64 space-y-0.5 p-1.5"
         >
-          {choices.map(choice => {
+          {MCP_APPROVAL_CHOICES.map(choice => {
             const ChoiceIcon = APPROVAL_ICONS[choice.value]
+            const blocked = limit !== undefined && !limit.allowed(choice.value)
             return (
               <button
                 key={choice.value}
                 type="button"
                 role="menuitemradio"
                 aria-checked={value === choice.value}
-                className="nav-item flex w-full items-start gap-2 px-2.5 py-1.5 text-left text-sm pointer-coarse:min-h-11"
+                disabled={blocked}
+                className="nav-item flex w-full items-start gap-2 px-2.5 py-1.5 text-left text-sm pointer-coarse:min-h-11 disabled:pointer-events-none disabled:text-muted"
                 onClick={() => {
                   setOpen(false)
                   if (choice.value !== value) onChoose(choice.value)
@@ -181,7 +252,7 @@ function ApprovalMenu({
                 <ChoiceIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium">{choice.label}</span>
-                  <span className="block text-muted">{choice.help}</span>
+                  <span className="block text-muted">{blocked ? limit.why : choice.help}</span>
                 </span>
               </button>
             )
@@ -193,8 +264,9 @@ function ApprovalMenu({
 }
 
 /**
- * One tool, one dense line: its name, its description cut to a line, its choice, and a chevron
- * that opens the whole description and the correction of what it does.
+ * One tool, one dense line: its name and its description cut to a line, which together are the
+ * button that opens the row (stretched over the whole row, so a click anywhere but the choice
+ * opens it), any icon the row needs, its choice, and a chevron showing whether it is open.
  */
 function ToolRow({
   tool,
@@ -225,72 +297,85 @@ function ToolRow({
   // The organisation turned it off: it is shown off and there is nothing to choose.
   const locked = floor === 'off'
   return (
-    <li className="py-1">
-      <div className="flex items-center gap-3">
-        <p className="min-w-0 flex-1 truncate text-sm sm:w-56 sm:flex-none" title={heading}>
-          {heading}
-        </p>
-        <p
-          className="hidden min-w-0 flex-1 truncate text-sm text-muted sm:block"
-          title={tool.description ?? undefined}
-        >
-          {tool.description}
-        </p>
-        {asksAnyway && tool.approval === 'allow' && (
-          <span className="shrink-0 text-xs text-muted">{ASKS_ANYWAY_LABEL}</span>
-        )}
-        {locked ? (
-          <>
-            <span className="shrink-0 text-xs text-muted">{SET_BY_ORGANISATION_LABEL}</span>
-            <span
-              className="flex shrink-0 items-center gap-1.5 px-2 text-sm text-muted"
-              role="img"
-              aria-label={`${heading}: ${approvalLabel('off')}`}
-            >
-              <NoSymbolIcon className="size-4" aria-hidden />
-              {approvalLabel('off')}
-            </span>
-          </>
-        ) : (
-          <>
-            {personal &&
-              (tool.own ? (
-                <button
-                  type="button"
-                  className="link link-hover shrink-0 text-xs text-muted"
-                  disabled={busy}
-                  onClick={onBack}
-                >
-                  {BACK_TO_ORGANISATION_LABEL}
-                </button>
-              ) : (
-                <span className="shrink-0 text-xs text-muted">{SET_BY_ORGANISATION_LABEL}</span>
-              ))}
-            <ApprovalMenu
-              value={tool.approval}
-              label={heading}
-              busy={busy}
-              choices={floor ? personalChoices(floor) : undefined}
-              onChoose={onChoose}
-            />
-          </>
-        )}
+    <li className="py-0.5">
+      <div
+        className={`${LINK_ROW} -mx-2 flex min-h-9 items-center gap-3 rounded-[var(--radius-control)] px-2 py-1 pointer-coarse:min-h-11`}
+      >
         <button
           type="button"
-          className="btn btn-ghost btn-xs btn-circle shrink-0 text-muted pointer-coarse:min-h-11"
+          className={`${ROW_LINK} flex min-w-0 flex-1 items-center gap-3 text-left`}
           aria-label={`More about ${heading}`}
           aria-expanded={open}
           aria-controls={panel}
+          title={tool.description ?? heading}
           onClick={() => setOpen(o => !o)}
         >
-          <ChevronRightIcon
-            className={`size-4 transition-transform ${open ? 'rotate-90' : ''}`}
-            aria-hidden
-          />
+          <span className="min-w-0 flex-1 truncate text-sm font-medium sm:w-56 sm:flex-none">
+            {heading}
+          </span>
+          <span className="hidden min-w-0 flex-1 truncate text-sm text-muted sm:block">
+            {tool.description}
+          </span>
         </button>
+        {/* Positioned after the row's button, so it sits above its stretched overlay: a click here never opens the row. */}
+        <div className="relative flex shrink-0 items-center gap-1.5">
+          {asksAnyway && tool.approval === 'allow' && (
+            <HintIcon words={ASKS_ANYWAY_WORDS} icon={HandRaisedIcon} />
+          )}
+          {locked ? (
+            <Hint words={LOCKED_BY_ORGANISATION_WORDS}>
+              <span
+                role="img"
+                // biome-ignore lint/a11y/noNoninteractiveTabindex: focus is how a keyboard reads why it is locked
+                tabIndex={0}
+                aria-label={`${heading}: ${approvalLabel('off')}. ${LOCKED_BY_ORGANISATION_WORDS}`}
+                className="flex h-8 w-36 items-center gap-1.5 rounded-[var(--radius-control)] px-2.5 text-sm text-muted sm:w-44"
+              >
+                <LockClosedIcon className="size-4 shrink-0" aria-hidden />
+                {approvalLabel('off')}
+              </span>
+            </Hint>
+          ) : (
+            <>
+              {personal && tool.own && (
+                <>
+                  <HintIcon words={ownChoiceWords(floor)} icon={UserIcon} />
+                  <Hint words={backToOrganisationWords(floor)}>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-xs btn-square text-muted pointer-coarse:min-h-11"
+                      aria-label={backToOrganisationWords(floor)}
+                      disabled={busy}
+                      onClick={onBack}
+                    >
+                      <ArrowUturnLeftIcon className="size-4" aria-hidden />
+                    </button>
+                  </Hint>
+                </>
+              )}
+              <ApprovalMenu
+                value={tool.approval}
+                label={heading}
+                busy={busy}
+                limit={
+                  floor
+                    ? {
+                        allowed: approval => mcpPersonalChoiceAllowed(floor, approval),
+                        why: looserThanOrganisationWords(floor),
+                      }
+                    : undefined
+                }
+                onChoose={onChoose}
+              />
+            </>
+          )}
+        </div>
+        <span className="flex w-6 shrink-0 justify-center text-muted" aria-hidden>
+          <ChevronRightIcon className={`size-4 transition-transform ${open ? 'rotate-90' : ''}`} />
+        </span>
       </div>
       {open && (
-        <div id={panel} className="surface-inset mt-1 mb-1.5 space-y-2 px-3 py-2 text-sm">
+        <div id={panel} className="surface-inset mt-1.5 mb-0.5 space-y-2 px-3 py-2 text-sm">
           {tool.description ? (
             <p className="whitespace-pre-wrap text-secondary">{tool.description}</p>
           ) : (
@@ -306,7 +391,7 @@ function ToolRow({
               </span>
               <button
                 type="button"
-                className="link link-hover"
+                className="btn btn-xs btn-outline pointer-coarse:min-h-11"
                 disabled={busy}
                 onClick={() => onCorrect(other)}
               >
@@ -315,7 +400,7 @@ function ToolRow({
               {tool.sideEffects !== null && (
                 <button
                   type="button"
-                  className="link link-hover"
+                  className="btn btn-xs btn-outline pointer-coarse:min-h-11"
                   disabled={busy}
                   onClick={() => onCorrect(null)}
                 >
@@ -353,37 +438,27 @@ function Group({
   /** A person's own list: the group's choice sets only what the organisation left open. */
   personal: boolean
 }) {
-  const [open, setOpen] = useState(true)
-  const list = useId()
   // Tools the organisation turned off are not the person's to set, so they do not count here.
   const adjustable = personal ? tools.filter(t => t.floor !== 'off') : tools
   const first = adjustable[0]?.approval ?? null
   const same = adjustable.every(t => t.approval === first) ? first : null
   return (
     <div>
-      <div className="flex items-center gap-3 border-b border-[color:var(--border-subtle)] pb-1">
-        <h5 className="min-w-0 flex-1">
-          <button
-            type="button"
-            className="flex items-center gap-1.5 text-sm font-semibold pointer-coarse:min-h-11"
-            aria-expanded={open}
-            aria-controls={list}
-            onClick={() => setOpen(o => !o)}
-          >
-            {label}
-            <span className="font-normal text-muted tabular-nums">{tools.length}</span>
-            <ChevronDownIcon
-              className={`size-4 text-muted transition-transform ${open ? '' : '-rotate-90'}`}
-              aria-hidden
-            />
-          </button>
-        </h5>
+      <div className="flex min-h-9 items-center gap-3 border-b border-[color:var(--border-strong)] pb-2">
+        <h3 className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5 text-sm font-semibold">
+          <span className="whitespace-nowrap">{label}</span>
+          <span className="font-normal text-muted tabular-nums">{tools.length}</span>
+        </h3>
         {adjustable.length > 0 ? (
           <ApprovalMenu
             value={same}
             label={every}
             busy={busy}
-            choices={personal ? personalChoices('ask') : undefined}
+            limit={
+              personal
+                ? { allowed: approval => approval !== 'allow', why: GROUP_ALLOW_NOT_YOURS_WORDS }
+                : undefined
+            }
             onChoose={approval =>
               onSet(
                 adjustable.filter(t => t.approval !== approval),
@@ -398,20 +473,24 @@ function Group({
         {/* Lines the group's choice up with the rows' choices, which have a chevron after them. */}
         <span className="w-6 shrink-0" aria-hidden />
       </div>
-      <ul id={list} aria-label={label} hidden={!open}>
-        {tools.map(tool => (
-          <ToolRow
-            key={tool.name}
-            tool={tool}
-            title={title}
-            busy={busy}
-            asksAnyway={asksAnyway}
-            onChoose={approval => onSet([tool], approval, true)}
-            onCorrect={sideEffects => onCorrect(tool, sideEffects)}
-            onBack={() => onSet([tool], tool.floor ?? tool.approval, true)}
-          />
-        ))}
-      </ul>
+      <ShowMore items={tools} initial={GROUP_INITIAL} noun={label.toLowerCase()}>
+        {shown => (
+          <ul aria-label={label} className={ROWS_CLASS}>
+            {shown.map(tool => (
+              <ToolRow
+                key={tool.name}
+                tool={tool}
+                title={title}
+                busy={busy}
+                asksAnyway={asksAnyway}
+                onChoose={approval => onSet([tool], approval, true)}
+                onCorrect={sideEffects => onCorrect(tool, sideEffects)}
+                onBack={() => onSet([tool], tool.floor ?? tool.approval, true)}
+              />
+            ))}
+          </ul>
+        )}
+      </ShowMore>
     </div>
   )
 }
@@ -513,85 +592,94 @@ export function McpToolPicker({
         onCorrect={(tool, sideEffects) => save([{ name: tool.name, sideEffects }])}
       />
     )
+  const headAction = personal ? (
+    anyOwn && (
+      <button
+        type="button"
+        className="btn btn-sm btn-outline pointer-coarse:min-h-11"
+        disabled={busy}
+        onClick={() => mineReset.mutate()}
+      >
+        {BACK_TO_ORGANISATION_LABEL}
+      </button>
+    )
+  ) : (
+    <button
+      type="button"
+      className="btn btn-sm btn-outline gap-1.5 pointer-coarse:min-h-11"
+      disabled={busy || !canRefresh}
+      title={canRefresh ? undefined : `Connect ${title} first`}
+      onClick={() => refresh.mutate()}
+    >
+      <ArrowPathIcon className="size-4" aria-hidden />
+      {refresh.isPending ? 'Checking…' : 'Check for new tools'}
+    </button>
+  )
   return (
-    <section aria-labelledby={`tools-${connectionId ?? serverId}`} className="space-y-4">
-      <div className="flex items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <h4 id={`tools-${connectionId ?? serverId}`} className="text-sm font-semibold">
-            Tools
-            {usable.length > 0 && (
-              <span className="ml-2 font-normal text-muted tabular-nums">
-                {on} of {usable.length} on
-              </span>
-            )}
-          </h4>
-          <p className="text-sm text-muted">
-            {personal
-              ? MY_TOOLS_HELP
-              : `Choose how chat and agents may use each tool.${data.fetchedAt ? ` Checked ${timeAgo(data.fetchedAt)}.` : ''}`}
-          </p>
-        </div>
-        {personal ? (
-          anyOwn && (
-            <button
-              type="button"
-              className="btn btn-sm btn-ghost pointer-coarse:min-h-11"
-              disabled={busy}
-              onClick={() => mineReset.mutate()}
-            >
-              {BACK_TO_ORGANISATION_LABEL}
-            </button>
-          )
-        ) : (
-          <button
-            type="button"
-            className="btn btn-sm btn-ghost pointer-coarse:min-h-11"
-            disabled={busy || !canRefresh}
-            title={canRefresh ? undefined : `Connect ${title} first`}
-            onClick={() => refresh.mutate()}
-          >
-            <ArrowPathIcon className="size-4" aria-hidden />
-            {refresh.isPending ? 'Checking…' : 'Check for new tools'}
-          </button>
-        )}
-      </div>
-
+    <CardSection
+      title={
+        <>
+          Tools
+          {usable.length > 0 && (
+            <span className="ml-2 text-sm font-normal text-muted tabular-nums">
+              {on} of {usable.length} on
+            </span>
+          )}
+        </>
+      }
+      description={
+        personal
+          ? MY_TOOLS_HELP
+          : `Choose how chat and agents may use each tool.${data.fetchedAt ? ` Checked ${timeAgo(data.fetchedAt)}.` : ''}`
+      }
+      actions={headAction}
+    >
       {note && tools.length > 0 && <p className="text-sm text-muted">{note}</p>}
 
       {tools.length === 0 ? (
-        <p className="text-sm text-muted">
-          {data.fetchedAt
-            ? `${title} has no tools to offer.`
-            : `Connect ${title}, then check for new tools to see what it can do.`}
-        </p>
+        <EmptyState
+          size="sm"
+          icon={WrenchScrewdriverIcon}
+          message={data.fetchedAt ? `${title} has no tools to offer.` : 'No tools yet'}
+          description={
+            data.fetchedAt
+              ? undefined
+              : `Connect ${title}, then check for new tools to see what it can do.`
+          }
+        />
       ) : (
-        <div className="space-y-5">
+        <div className="space-y-8">
           {group(MCP_TOOL_GROUPS.read, 'Every read-only tool', reads)}
           {group(MCP_TOOL_GROUPS.write, 'Every tool that changes things', writes)}
           {refused.length > 0 && (
             <div>
-              <h5 className="border-b border-[color:var(--border-subtle)] pb-1.5 text-sm font-semibold">
+              <h3 className="flex min-h-9 items-center border-b border-[color:var(--border-strong)] pb-2 text-sm font-semibold">
                 {MCP_TOOL_GROUPS.refused}
-              </h5>
-              <ul
-                aria-label={MCP_TOOL_GROUPS.refused}
-                className="divide-y divide-[color:var(--border-subtle)]"
+              </h3>
+              <ShowMore
+                items={refused}
+                initial={GROUP_INITIAL}
+                noun={MCP_TOOL_GROUPS.refused.toLowerCase()}
               >
-                {refused.map(tool => (
-                  <li key={tool.name} className="py-2 text-muted">
-                    <p className="truncate text-sm font-medium">{toolHeading(tool)}</p>
-                    {tool.problem && (
-                      <p className="flex items-start gap-2 text-sm">
-                        <ExclamationTriangleIcon
-                          className="mt-0.5 size-4 shrink-0 text-warning"
-                          aria-hidden
-                        />
-                        <span>{TOOL_PROBLEM_WORDS[tool.problem]}</span>
-                      </p>
-                    )}
-                  </li>
-                ))}
-              </ul>
+                {shown => (
+                  <ul aria-label={MCP_TOOL_GROUPS.refused} className={ROWS_CLASS}>
+                    {shown.map(tool => (
+                      <li key={tool.name} className="py-2 text-muted">
+                        <p className="truncate text-sm font-medium">{toolHeading(tool)}</p>
+                        {tool.problem && (
+                          <p className="flex items-start gap-2 text-sm">
+                            <ExclamationTriangleIcon
+                              className="mt-0.5 size-4 shrink-0 text-warning"
+                              aria-hidden
+                            />
+                            <span>{TOOL_PROBLEM_WORDS[tool.problem]}</span>
+                          </p>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </ShowMore>
             </div>
           )}
         </div>
@@ -616,6 +704,6 @@ export function McpToolPicker({
           update.mutate({ tools: confirming.changes }, { onSuccess: () => setConfirming(null) })
         }
       />
-    </section>
+    </CardSection>
   )
 }

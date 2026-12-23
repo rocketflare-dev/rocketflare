@@ -15,11 +15,15 @@ import type { AnyUiPlugin } from '@rocketflare/kit-sdk/plugin-types'
 import { roleThatCan, roleThatCannot, roleWhere } from '@rocketflare/kit-testkit/fixtures/roles'
 import { instanceOf } from '@rocketflare/kit-ui/components/permissions/AbilityContext'
 import {
-  ASKS_ANYWAY_LABEL,
+  ASKS_ANYWAY_WORDS,
   addressProblemWords,
   allowWritesWords,
   BACK_TO_ORGANISATION_LABEL,
+  backToOrganisationWords,
   EFFECT_LABELS,
+  GROUP_ALLOW_NOT_YOURS_WORDS,
+  LOCKED_BY_ORGANISATION_WORDS,
+  looserThanOrganisationWords,
   MCP_ADD_LABEL,
   MCP_APPROVAL_CHOICES,
   MCP_AUTH_CHOICES,
@@ -34,12 +38,13 @@ import {
   nameProblemWords,
   notAllowedSentence,
   offeredSentence,
+  ownChoiceWords,
   policyOffHint,
   policyOverrideNote,
-  SET_BY_ORGANISATION_LABEL,
   TOOL_PROBLEM_WORDS,
 } from '@rocketflare/kit-ui/display/mcp'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MY_CONNECTIONS_PATH } from '@/ui/pages/integrations-guards'
 import MyConnections from '@/ui/pages/MyConnections'
@@ -216,6 +221,11 @@ function world(
       return toolsAnswer()
     }
     routes[`POST /api/integrations/mcp/servers/${s}/tools/refresh`] = () => toolsAnswer()
+    routes[`PATCH /api/integrations/mcp/servers/${s}`] = (init: RequestInit | undefined) => {
+      const change = body(init)
+      state.servers = state.servers.map(x => (x.id === s ? { ...x, ...change } : x))
+      return state.servers.find(x => x.id === s)
+    }
     routes[`DELETE /api/integrations/mcp/servers/${s}`] = () => {
       state.servers = state.servers.filter(x => x.id !== s)
       return undefined
@@ -257,11 +267,11 @@ async function renderServerTab(
 const card = (name = 'Acme tracker') => screen.getByRole('listitem', { name })
 const inGroup = () => screen.getByRole('tablist', { name: 'Integrations' })
 
-/** The page as a reader sees it before opening anything: no `Details` content. */
+/** The page's plain words: everything but each card's "Technical details" section. */
 function mainViewText(root: HTMLElement): string {
   const clone = root.cloneNode(true) as HTMLElement
-  for (const d of clone.querySelectorAll('details')) {
-    for (const child of [...d.children]) if (child.tagName !== 'SUMMARY') child.remove()
+  for (const h of clone.querySelectorAll('h1, h2, h3, h4, h5, h6')) {
+    if (h.textContent === 'Technical details') h.closest('[role="region"]')?.remove()
   }
   // What the form's fields hold (a typed address) is the person's own text, not the screen's.
   for (const input of clone.querySelectorAll('input, select, textarea')) input.remove()
@@ -323,6 +333,8 @@ describe('Settings → AI tool connections', () => {
     expect(screen.getByRole('radio', { name: /A key/ })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: /Sign in with the service/ })).toBeChecked()
     expect(screen.getByText(/This is how agents will name its tools/)).toBeInTheDocument()
+    // Most services are used with each person's own account, so that is where the choice starts.
+    expect(screen.getByLabelText('Whose account it uses')).toHaveValue('user')
 
     fireEvent.change(screen.getByLabelText('Address'), {
       target: { value: 'http://mcp.acme.example' },
@@ -352,7 +364,7 @@ describe('Settings → AI tool connections', () => {
         title: 'Acme Tracker',
         url: 'https://mcp.acme.example/mcp',
         auth: { kind: 'api_key', place: 'bearer' },
-        ownership: 'org',
+        ownership: 'user',
       })
     )
     // The new connection is a sidebar item and its page opens.
@@ -548,6 +560,106 @@ describe('Settings → AI tool connections', () => {
     )
   })
 
+  it('R2: Edit opens with the current name, address and sign-in, and a new name saves at once', async ({
+    skip,
+  }) => {
+    const role = admin()
+    if (!role) return skip('no role of this app manages integrations')
+    const w = world()
+    const fetchMock = stub(w)
+    await renderServerTab(role)
+    fireEvent.click(within(card()).getByRole('button', { name: 'Edit' }))
+    const heading = await screen.findByRole('heading', { name: 'Edit Acme tracker' })
+    expect(heading).toHaveFocus()
+    expect(screen.getByLabelText('Name')).toHaveValue('Acme tracker')
+    expect(screen.getByLabelText('Address')).toHaveValue('https://tools.acme.example/mcp')
+    expect(screen.getByRole('radio', { name: /Sign in with the service/ })).toBeChecked()
+    expect(mainViewText(document.body)).not.toMatch(JARGON)
+
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Enter a name.')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Acme issues' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(requestBody(fetchMock, `PATCH /api/integrations/mcp/servers/${ID(1)}`)).toEqual({
+        title: 'Acme issues',
+      })
+    )
+    // No question first: a name changes nothing anyone is signed in to.
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(await screen.findByRole('listitem', { name: 'Acme issues' })).toBeInTheDocument()
+  })
+
+  it('R2: a new address asks first, saying everyone is signed out, and Cancel sends nothing', async ({
+    skip,
+  }) => {
+    const role = admin()
+    if (!role) return skip('no role of this app manages integrations')
+    const w = world()
+    const fetchMock = stub(w)
+    await renderServerTab(role)
+    fireEvent.click(within(card()).getByRole('button', { name: 'Edit' }))
+    await screen.findByRole('heading', { name: 'Edit Acme tracker' })
+    fireEvent.change(screen.getByLabelText('Address'), {
+      target: { value: 'https://tools.acme.dev/mcp/' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    let dialog = await screen.findByRole('dialog')
+    expect(
+      within(dialog).getByText(
+        'Changing the address signs everyone out of Acme tracker. They connect again, and you choose its tools again.'
+      )
+    ).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(requestBody(fetchMock, `PATCH /api/integrations/mcp/servers/${ID(1)}`)).toBeUndefined()
+
+    fireEvent.click(screen.getByRole('radio', { name: /No sign-in/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Change it' }))
+    await waitFor(() =>
+      expect(requestBody(fetchMock, `PATCH /api/integrations/mcp/servers/${ID(1)}`)).toEqual({
+        url: 'https://tools.acme.dev/mcp',
+        auth: { kind: 'none' },
+      })
+    )
+    expect(await screen.findByRole('listitem', { name: 'Acme tracker' })).toBeInTheDocument()
+  })
+
+  it('R2: an address nothing answers is said beside the field, in the server’s words', async ({
+    skip,
+  }) => {
+    const role = admin()
+    if (!role) return skip('no role of this app manages integrations')
+    const w = world()
+    stub(w, {
+      [`PATCH /api/integrations/mcp/servers/${ID(1)}`]: new Response(
+        JSON.stringify({
+          error: 'Nothing answered at tools.acme.dev. Check the address.',
+          statusCode: 422,
+          code: 'mcp_server_unreachable',
+        }),
+        { status: 422, headers: { 'Content-Type': 'application/json' } }
+      ),
+    })
+    await renderServerTab(role)
+    fireEvent.click(within(card()).getByRole('button', { name: 'Edit' }))
+    await screen.findByRole('heading', { name: 'Edit Acme tracker' })
+    fireEvent.change(screen.getByLabelText('Address'), {
+      target: { value: 'https://tools.acme.dev/mcp' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Change it' })
+    )
+    expect(
+      await screen.findByText('Nothing answered at tools.acme.dev. Check the address.')
+    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Edit Acme tracker' })).toBeInTheDocument()
+  })
+
   it('R2: the header shows the service’s logo as the app keeps it, its name and its host, and a letter when it has no logo', async ({
     skip,
   }) => {
@@ -725,7 +837,7 @@ describe('Settings → AI tool connections', () => {
     expect(w.state.tools.find(t => t.name === 'broken')?.approval).toBe('allow')
   })
 
-  it('R2: the groups, read-only tools then tools that change things, each A to Z, fold away and the opened row keeps the correction', async ({
+  it('R2: the groups, read-only tools then tools that change things, each A to Z, always shown under their headings, and the opened row keeps the correction', async ({
     skip,
   }) => {
     const role = admin()
@@ -745,18 +857,13 @@ describe('Settings → AI tool connections', () => {
     ])
     for (const list of lists) {
       const names = [...list.querySelectorAll(':scope > li')].map(
-        li => li.querySelector('p')?.textContent ?? ''
+        li => li.querySelector('p, [aria-expanded] > span')?.textContent ?? ''
       )
       expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)))
     }
-    // A group folds away and opens again.
-    const fold = within(c).getByRole('button', { name: /^Read-only tools/ })
-    expect(fold).toHaveAttribute('aria-expanded', 'true')
-    fireEvent.click(fold)
-    expect(fold).toHaveAttribute('aria-expanded', 'false')
-    expect(within(c).queryByRole('button', { name: 'Search issues: Always allow' })).toBeNull()
-    fireEvent.click(fold)
-    expect(within(c).getByRole('button', { name: 'Search issues: Always allow' })).toBeVisible()
+    // Each group is a heading, never a button that folds it away.
+    expect(within(c).getByRole('heading', { name: /^Read-only tools/ })).toBeInTheDocument()
+    expect(within(c).queryByRole('button', { name: /^Read-only tools/ })).toBeNull()
     // The opened row: the whole description, and the admin's word over the service's.
     fireEvent.click(within(c).getByRole('button', { name: 'More about Search issues' }))
     expect(within(c).getByText(/Acme tracker says it only reads/)).toBeInTheDocument()
@@ -777,6 +884,35 @@ describe('Settings → AI tool connections', () => {
     )
   })
 
+  it("R2: a long group shows its first eight tools, Show more shows the rest and Show less folds it back; the group's choice still sets every tool", async ({
+    skip,
+  }) => {
+    const role = admin()
+    if (!role) return skip('no role of this app manages integrations')
+    const names = Array.from({ length: 11 }, (_, i) => `read${String(i + 1).padStart(2, '0')}`)
+    const w = world({ tools: names.map(n => tool(n, { approval: 'ask' })) })
+    const fetchMock = stub(w)
+    await renderServerTab(role)
+    const c = card()
+    const rows = () =>
+      within(within(c).getByRole('list', { name: 'Read-only tools' })).getAllByRole('listitem')
+    await within(c).findByRole('heading', { name: /^Read-only tools/ })
+    expect(rows()).toHaveLength(8)
+    fireEvent.click(within(c).getByRole('button', { name: 'Show 3 more read-only tools' }))
+    expect(rows()).toHaveLength(11)
+    expect(within(c).queryByRole('button', { name: /^Show \d* ?more read-only tools/ })).toBeNull()
+    fireEvent.click(within(c).getByRole('button', { name: 'Show less read-only tools' }))
+    expect(rows()).toHaveLength(8)
+    // The group's choice covers the tools not shown too, in one request.
+    fireEvent.click(within(c).getByRole('button', { name: 'Every read-only tool: Needs approval' }))
+    fireEvent.click(within(c).getByRole('menuitemradio', { name: /^Off/ }))
+    await waitFor(() =>
+      expect(requestBody(fetchMock, `PUT /api/integrations/mcp/servers/${ID(1)}/tools`)).toEqual({
+        tools: names.map(name => ({ name, approval: 'off' })),
+      })
+    )
+  })
+
   it('R7: while every tool asks first, the picker says Always allow is overridden', async ({
     skip,
   }) => {
@@ -791,7 +927,42 @@ describe('Settings → AI tool connections', () => {
         'Every tool asks first: the organisation’s setting overrides Always allow.'
       )
     ).toBeInTheDocument()
-    expect(within(c).getAllByText('Asks first').length).toBeGreaterThan(0)
+    // One quiet icon beside each tool set to Always allow, its words on hover and focus.
+    expect(within(c).getAllByRole('img', { name: ASKS_ANYWAY_WORDS }).length).toBeGreaterThan(0)
+    expect(within(c).queryByText('Asks first')).toBeNull()
+  })
+
+  it('R2: a click anywhere on a row opens it, its choice does not, and the keyboard opens it with Enter or Space', async ({
+    skip,
+  }) => {
+    const role = admin()
+    if (!role) return skip('no role of this app manages integrations')
+    stub(world())
+    await renderServerTab(role)
+    const c = card()
+    const choice = await within(c).findByRole('button', { name: 'Search issues: Always allow' })
+    const toggle = within(c).getByRole('button', { name: 'More about Search issues' })
+    const panelOf = () => document.getElementById(toggle.getAttribute('aria-controls') ?? '')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    // The row's name is the toggle, not only the chevron.
+    fireEvent.click(within(toggle).getByText('Search issues'))
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(panelOf()).not.toBeNull()
+    fireEvent.click(within(toggle).getByText('Search issues'))
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    // The choice sits beside the toggle, never inside it: opening the menu leaves the row closed.
+    expect(toggle.contains(choice)).toBe(false)
+    fireEvent.click(choice)
+    expect(within(c).getByRole('menu', { name: 'Search issues' })).toBeInTheDocument()
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    // A real button: Enter and Space open and close it.
+    const user = userEvent.setup()
+    toggle.focus()
+    await user.keyboard('{Enter}')
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    await user.keyboard(' ')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('R7: the organisation’s setting is shown in plain words, is off until chosen, and a choice is saved', async ({
@@ -1010,7 +1181,7 @@ describe('Settings → AI tool connections', () => {
     expect(within(card()).getByRole('button', { name: 'Remove' })).toBeInTheDocument()
   })
 
-  it('R6 the overview, a connection with its tools opened, and every word the screens use say none of the technical words outside Details', async ({
+  it('R6 the overview, a connection with its tools opened, and every word the screens use say none of the technical words outside Technical details', async ({
     skip,
   }) => {
     // The words themselves, as an app would reword them: every sentence and label in `display/mcp`.
@@ -1020,7 +1191,14 @@ describe('Settings → AI tool connections', () => {
       MCP_KIND_LABEL,
       MCP_POLICY_NOTE,
       MIXED_LABEL,
-      ASKS_ANYWAY_LABEL,
+      ASKS_ANYWAY_WORDS,
+      LOCKED_BY_ORGANISATION_WORDS,
+      GROUP_ALLOW_NOT_YOURS_WORDS,
+      ...(['allow', 'ask'] as const).flatMap(f => [
+        ownChoiceWords(f),
+        backToOrganisationWords(f),
+        looserThanOrganisationWords(f),
+      ]),
       policyOffHint(),
       notAllowedSentence(),
       nameHelp('Acme'),
@@ -1089,8 +1267,8 @@ describe('Settings → AI tool connections', () => {
     expect(main).toMatch(/Agents use it without asking anyone/)
     expect(main).toMatch(/Acme tracker says it only reads/)
     expect(main).not.toMatch(JARGON)
-    // The technical part is there, one click away.
-    const details = within(c).getByText('Details').closest('details') as HTMLElement
+    // The technical part is visible, in its own section at the bottom of the card.
+    const details = within(c).getByRole('region', { name: 'Technical details' })
     expect(details.textContent).toContain('https://tools.acme.example/mcp')
     expect(details.textContent).toContain('tracker_')
     expect(details.textContent).toContain('invalid_token from the mcp endpoint')
@@ -1365,27 +1543,45 @@ describe('My connections: making a connection’s tools stricter', () => {
     expect(within(mine).getByRole('list', { name: MCP_TOOL_GROUPS.write })).toBeInTheDocument()
     // Not the admin's: nothing to check for, nothing to correct.
     expect(within(mine).queryByRole('button', { name: 'Check for new tools' })).toBeNull()
-    // Where the organisation chose Always allow, all three; Needs approval, that and Off.
+    // Where the organisation chose Always allow, all three; Needs approval, that and Off, with
+    // Always allow shown disabled, saying why.
     const choicesOf = (name: string) => {
       fireEvent.click(within(mine).getByRole('button', { name }))
       const menu = within(mine).getByRole('menu')
       const labels = within(menu)
         .getAllByRole('menuitemradio')
-        .map(i => i.querySelector('.font-medium')?.textContent)
+        .map(
+          i =>
+            `${i.querySelector('.font-medium')?.textContent}${(i as HTMLButtonElement).disabled ? ' (disabled)' : ''}`
+        )
+      const text = menu.textContent
       fireEvent.keyDown(document, { key: 'Escape' })
-      return labels
+      return { labels, text }
     }
-    expect(choicesOf('Search issues: Always allow')).toEqual([
+    expect(choicesOf('Search issues: Always allow').labels).toEqual([
       'Always allow',
       'Needs approval',
       'Off',
     ])
-    expect(choicesOf('Create issue: Needs approval')).toEqual(['Needs approval', 'Off'])
-    // Where it chose Off: Off, said, and nothing to choose.
-    expect(within(mine).queryByRole('button', { name: /^Purge everything/ })).toBeNull()
-    expect(within(mine).getByRole('img', { name: 'Purge everything: Off' })).toBeInTheDocument()
-    // "Set by your organisation" sits beside every choice nobody changed.
-    expect(within(mine).getAllByText(SET_BY_ORGANISATION_LABEL)).toHaveLength(4)
+    const ask = choicesOf('Create issue: Needs approval')
+    expect(ask.labels).toEqual(['Always allow (disabled)', 'Needs approval', 'Off'])
+    expect(ask.text).toContain(looserThanOrganisationWords('ask'))
+    // Where it chose Off: Off with a lock, its explanation the lock's name, and nothing to choose.
+    expect(within(mine).queryByRole('button', { name: /^Purge everything:/ })).toBeNull()
+    const lock = within(mine).getByRole('img', {
+      name: `Purge everything: Off. ${LOCKED_BY_ORGANISATION_WORDS}`,
+    })
+    expect(lock).toHaveAttribute('tabindex', '0')
+    expect(lock.closest('[data-tip]')).toHaveAttribute('data-tip', LOCKED_BY_ORGANISATION_WORDS)
+    // A tool that follows the organisation's choice says nothing more: no label, no icon.
+    expect(within(mine).queryByText(/Set by your organisation/)).toBeNull()
+    const searchRow = within(mine)
+      .getByRole('button', { name: 'Search issues: Always allow' })
+      .closest('li') as HTMLElement
+    expect(within(searchRow).queryAllByRole('img')).toHaveLength(0)
+    expect(
+      within(searchRow).queryByRole('button', { name: /^Back to your organisation/ })
+    ).toBeNull()
   })
 
   it('R2: a choice sends that tool alone, and Back to your organisation’s setting is per tool and for all', async ({
@@ -1407,26 +1603,33 @@ describe('My connections: making a connection’s tools stricter', () => {
     )
     fireEvent.click(within(mine).getByRole('menuitemradio', { name: /Off/ }))
     await within(mine).findByRole('button', { name: 'Create issue: Off' })
-    // Two tools are now the person's own: each has its own way back, and so has the list.
-    expect(
-      within(mine).getAllByRole('button', { name: BACK_TO_ORGANISATION_LABEL }).length
-    ).toBeGreaterThanOrEqual(3)
+    // Two tools are now the person's own: each shows a "your own choice" icon and its own way
+    // back, naming the organisation's choice, and the list has one way back for all.
     const row = within(mine)
       .getByRole('button', { name: 'Search issues: Needs approval' })
       .closest('li') as HTMLElement
-    fireEvent.click(within(row).getByRole('button', { name: BACK_TO_ORGANISATION_LABEL }))
+    const ownIcon = within(row).getByRole('img', { name: ownChoiceWords('allow') })
+    expect(ownIcon.closest('[data-tip]')).toHaveAttribute('data-tip', ownChoiceWords('allow'))
+    const createRow = within(mine)
+      .getByRole('button', { name: 'Create issue: Off' })
+      .closest('li') as HTMLElement
+    expect(
+      within(createRow).getByRole('button', { name: backToOrganisationWords('ask') })
+    ).toBeInTheDocument()
+    expect(
+      within(mine).getByRole('button', { name: BACK_TO_ORGANISATION_LABEL })
+    ).toBeInTheDocument()
+    fireEvent.click(within(row).getByRole('button', { name: backToOrganisationWords('allow') }))
     await within(mine).findByRole('button', { name: 'Search issues: Always allow' })
     expect(sent(fetchMock).at(-1)).toEqual({ tools: [{ name: 'search', approval: null }] })
-    // The one above the list comes first.
-    const all = within(mine).getAllByRole('button', {
-      name: BACK_TO_ORGANISATION_LABEL,
-    })[0] as HTMLElement
-    fireEvent.click(all)
+    expect(within(row).queryByRole('img', { name: ownChoiceWords('allow') })).toBeNull()
+    // The one above the list, for all.
+    fireEvent.click(within(mine).getByRole('button', { name: BACK_TO_ORGANISATION_LABEL }))
     await within(mine).findByRole('button', { name: 'Create issue: Needs approval' })
     expect(
       fetchMock.mock.calls.some(([u, i]) => String(u).endsWith(URL_OWN) && i?.method === 'DELETE')
     ).toBe(true)
-    expect(within(mine).queryByRole('button', { name: BACK_TO_ORGANISATION_LABEL })).toBeNull()
+    expect(within(mine).queryByRole('button', { name: /^Back to your organisation/ })).toBeNull()
   })
 
   it('R2: a group sets every tool in it the organisation left open, and never a tool it turned Off', async ({
@@ -1441,7 +1644,8 @@ describe('My connections: making a connection’s tools stricter', () => {
     )
     // A group offers only the stricter choices; Always allow is the organisation's to give.
     const menu = within(mine).getByRole('menu')
-    expect(within(menu).queryByRole('menuitemradio', { name: /Always allow/ })).toBeNull()
+    expect(within(menu).getByRole('menuitemradio', { name: /Always allow/ })).toBeDisabled()
+    expect(menu.textContent).toContain(GROUP_ALLOW_NOT_YOURS_WORDS)
     fireEvent.click(within(menu).getByRole('menuitemradio', { name: /Off/ }))
     await waitFor(() =>
       expect(requestBody(fetchMock, `PUT ${URL_OWN}`)).toEqual({
@@ -1450,7 +1654,7 @@ describe('My connections: making a connection’s tools stricter', () => {
     )
   })
 
-  it('R7: while every tool asks first the list says so, and the organisation’s setting is named beside the tools', async ({
+  it('R7: while every tool asks first the list says so, and an icon beside each tool set to Always allow explains it', async ({
     skip,
   }) => {
     const session = person()
@@ -1458,7 +1662,7 @@ describe('My connections: making a connection’s tools stricter', () => {
     const { routes } = own({ policy: 'trusted_only' })
     const { mine } = await open(session, routes)
     expect(within(mine).getByText(policyOverrideNote('trusted_only') as string)).toBeInTheDocument()
-    expect(within(mine).getAllByText(ASKS_ANYWAY_LABEL).length).toBeGreaterThan(0)
+    expect(within(mine).getAllByRole('img', { name: ASKS_ANYWAY_WORDS }).length).toBeGreaterThan(0)
   })
 
   it('R5: the choices follow the role matrix on the person’s own connection: a role that may only read it sees none', async ({

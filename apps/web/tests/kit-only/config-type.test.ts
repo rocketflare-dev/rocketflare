@@ -67,6 +67,7 @@ interface AppConfigBefore {
   EMBEDDINGS_API_KEY?: string | undefined
   EVENTS_RETENTION_DAYS: number
   FEATURES_ENABLED: string[]
+  FEATURES_DISABLED: string[]
   FILES_BUCKET_NAME?: string | undefined
   GOOGLE_CLIENT_ID?: string | undefined
   GOOGLE_CLIENT_SECRET?: string | undefined
@@ -85,6 +86,7 @@ interface AppConfigBefore {
   MCP_CALLS_PER_TENANT_PER_MINUTE: number
   MCP_CALLS_PER_USER_PER_MINUTE: number
   MCP_CALL_RETENTION_DAYS: number
+  MCP_ENABLED_DEFAULT: boolean
   MCP_GRANT_IDLE_DAYS: number
   MCP_GRANT_MAX_DAYS: number
   MICROSOFT_CLIENT_ID?: string | undefined
@@ -93,6 +95,7 @@ interface AppConfigBefore {
   NO_INDEX: boolean
   OAUTH_ENCRYPTION_KEY?: string | undefined
   OAUTH_ENCRYPTION_KEY_PREVIOUS?: string | undefined
+  INTEGRATIONS_MCP_SERVERS_DEFAULT: 'off' | 'trusted_only' | 'any'
   INTEGRATIONS_REFRESH_CLAIM_SECONDS: number
   INTEGRATIONS_RETENTION_DAYS: number
   INTEGRATIONS_OUTBOUND_MAX_FAILURES: number

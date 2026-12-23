@@ -100,15 +100,26 @@ export async function integrationTools(
   if (!features.includes(INTEGRATIONS_FEATURE)) return []
   const db = ctx.db as unknown as ClientEnv['db']
   const env: ClientEnv = { ...clientEnv, db, cfg: ctx.cfg as unknown as ClientEnv['cfg'], units }
-  const declared = await declaredIntegrationTools(ctx, env)
-  let remote: Tool[] = []
-  try {
-    remote = await remoteMcpTools(ctx, env, new Set(declared.map(t => t.name)))
-  } catch (err) {
-    // One organisation's servers must not take the declared tools down with them. The tool
-    // checks build with no database at all, and see no remote tool (there is none to see).
-    loggerFor(ctx.cfg, {}).warn({ err }, 'remote MCP tools failed; left out')
-  }
+  // Both start together, so their first reads share a round trip; a remote tool named like a
+  // declared one is left out afterwards, never renamed.
+  const [declared, remoteAll] = await Promise.all([
+    declaredIntegrationTools(ctx, env),
+    remoteMcpTools(ctx, env).catch((err: unknown) => {
+      // One organisation's servers must not take the declared tools down with them. The tool
+      // checks build with no database at all, and see no remote tool (there is none to see).
+      loggerFor(ctx.cfg, {}).warn({ err }, 'remote MCP tools failed; left out')
+      return [] as Tool[]
+    }),
+  ])
+  const taken = new Set(declared.map(t => t.name))
+  const remote = remoteAll.filter(tool => {
+    if (!taken.has(tool.name)) return true
+    loggerFor(ctx.cfg, {}).warn(
+      { tool: tool.name },
+      'remote MCP tool left out: another tool has its name'
+    )
+    return false
+  })
   return [...declared, ...remote]
 }
 

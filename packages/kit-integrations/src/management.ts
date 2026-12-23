@@ -55,7 +55,10 @@ export interface ManagementScope extends ConnectScope {
   readonly probe?: ConnectionProbe
 }
 
-/** The probe a scope runs: its own, else the integration's `health` through the real client. */
+/**
+ * The probe a scope runs: its own, else the integration's `health` through the real client. A
+ * person's test of an AI tool connection also fetches its logo again (`probeMcpConnection`).
+ */
 function probeOf(scope: ManagementScope): ConnectionProbe {
   return (
     scope.probe ??
@@ -63,7 +66,8 @@ function probeOf(scope: ManagementScope): ConnectionProbe {
       probeConnection(
         { ...scope.client, db: scope.db, cfg: scope.cfg, units: scope.units },
         row,
-        actingOfAuth(scope.auth)
+        actingOfAuth(scope.auth),
+        { logo: true }
       ))
   )
 }

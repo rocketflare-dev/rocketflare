@@ -213,7 +213,8 @@ export interface PerTenantTaskOptions {
   /**
    * A feature flag the task belongs to: organisations where it is off are skipped like those where
    * the unit is off, and the whole task is skipped where the deployment does not ship the flag
-   * (`environmentGated`, not in `FEATURES_ENABLED`). Logged once per tick.
+   * (in `FEATURES_DISABLED`, or `environmentGated` and not in `FEATURES_ENABLED`). Logged once per
+   * tick.
    */
   feature?: string
 }

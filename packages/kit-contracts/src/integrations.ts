@@ -680,14 +680,21 @@ export function mcpEffectiveApproval(
 /**
  * A logo, as the app keeps and serves it: a `data:` URL of one of these types, at most
  * `MCP_LOGO_MAX_BYTES` decoded. Fetched by the server, never by the browser, so a screen that
- * shows one loads nothing from the vendor. SVG is refused: it can carry script.
+ * shows one loads nothing from the vendor. An SVG is kept only when it holds nothing that could
+ * load or run (`client/mcp-logo.ts` in kit-integrations), and is shown only through `<img>`.
  */
-export const MCP_LOGO_TYPES = ['image/png', 'image/x-icon', 'image/webp', 'image/jpeg'] as const
+export const MCP_LOGO_TYPES = [
+  'image/png',
+  'image/x-icon',
+  'image/webp',
+  'image/jpeg',
+  'image/svg+xml',
+] as const
 export const MCP_LOGO_MAX_BYTES = 64 * 1024
 export const mcpLogoSchema = z
   .string()
   .max(Math.ceil((MCP_LOGO_MAX_BYTES * 4) / 3) + 64)
-  .regex(/^data:image\/(png|x-icon|webp|jpeg);base64,[A-Za-z0-9+/]+=*$/, 'not a logo')
+  .regex(/^data:image\/(png|x-icon|webp|jpeg|svg\+xml);base64,[A-Za-z0-9+/]+=*$/, 'not a logo')
 
 /** One server. Never a credential: only whether the organisation's key or sign-in is held. */
 export const integrationMcpServerSchema = z.object({
@@ -740,6 +747,26 @@ export const addIntegrationMcpServerRequestSchema = z
     path: ['apiKey'],
   })
 export type AddIntegrationMcpServerRequest = z.infer<typeof addIntegrationMcpServerRequestSchema>
+
+/**
+ * `PATCH /api/integrations/mcp/servers/:id`: change its name, address or how it signs in, checked
+ * as the add is. The slug stays (its tools keep their names). A new address or a new kind of sign-in
+ * is another server as far as credentials go: every connection to it is deleted, with its
+ * credentials, its tools and every choice about them. A name alone keeps everything.
+ */
+export const updateIntegrationMcpServerRequestSchema = z
+  .object({
+    title: z.string().trim().min(1).max(120).optional(),
+    url: integrationMcpServerUrlSchema.optional(),
+    auth: integrationMcpAuthSchema.optional(),
+  })
+  .strict()
+  .refine(body => body.title !== undefined || body.url !== undefined || body.auth !== undefined, {
+    message: 'nothing to change',
+  })
+export type UpdateIntegrationMcpServerRequest = z.infer<
+  typeof updateIntegrationMcpServerRequestSchema
+>
 
 /**
  * Why a listed tool can never be offered, whatever the admin decides:
@@ -899,7 +926,7 @@ const mcpToolDecisionSchema = z.object({
 })
 
 /**
- * The data of `integration.mcp_exposure_changed`: which server, whether it was added or removed,
+ * The data of `integration.mcp_exposure_changed`: which server, whether it was added, removed or edited,
  * and each tool whose decision an admin changed, before and after. `null` before: it had no
  * decision (its default stood); `null` after: the server was removed. Names and decisions only,
  * never a tool's schema or a result.
@@ -907,8 +934,14 @@ const mcpToolDecisionSchema = z.object({
 export const integrationMcpExposureChangedSchema = z.object({
   serverId: z.string().uuid(),
   slug: integrationMcpServerSlugSchema,
-  /** `added` or `removed` for the server itself; null for a change to its tools. */
-  server: z.enum(['added', 'removed']).nullable(),
+  /**
+   * `added`, `removed` or `edited` (its name, address or sign-in) for the server itself; null for
+   * a change to its tools. An edit that moved its address or sign-in names every tool's decision
+   * before, and none after.
+   */
+  server: z.enum(['added', 'removed', 'edited']).nullable(),
+  /** For `edited`: which of its fields changed. */
+  fields: z.array(z.enum(['title', 'url', 'auth'])).optional(),
   tools: z.array(
     z.object({
       name: z.string().min(1).max(128),

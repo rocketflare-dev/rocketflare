@@ -80,6 +80,8 @@ above. In an app a ban is a warning: new UI follows the rules, and a style the a
   heading and never on the destructive button, one sentence for a person who may not decide, and a
   409 shown as `alert-info` with a refetch
 - `Modal` asks to close through `onClose` and stays until `open` is false, so a form can confirm first
+- **A settings section is visible under a clear heading**, never behind a disclosure; a long list in one
+  shows its first few items and `ShowMore`
 - Every list renders `PaginationControls`. A form validates with the server's schema and shows
   `FieldError` per field
 - **An autosaving form never loses a keystroke**: one save in flight at a time, and the form is clean

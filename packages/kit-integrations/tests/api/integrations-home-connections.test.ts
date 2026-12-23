@@ -21,7 +21,7 @@ import {
 import { startMcpConnectionAs } from '../../src/mcp-connect'
 import type { IntegrationUnit } from '../../src/registry'
 import { authFor } from './integrations-fixture'
-import { fakeMcpServer, MCP_URL } from './integrations-mcp-fake'
+import { answering, fakeMcpServer, MCP_URL } from './integrations-mcp-fake'
 import { toolUnits } from './integrations-vendor'
 import { cfgZ, connectWith, scopeIn, turnOn, type World, world } from './integrations-world'
 
@@ -86,7 +86,7 @@ const on = (w: World, id: string) =>
 async function addServer(w: World, ownership: 'org' | 'user' | 'both' = 'both', slug = 'acme') {
   const fake = fakeMcpServer()
   await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'any' })
-  const added = await addMcpServerAs(as(w, 'admin'), {
+  const added = await addMcpServerAs(answering(as(w, 'admin')), {
     slug,
     title: slug === 'acme' ? 'Acme' : 'Beta',
     url: MCP_URL,

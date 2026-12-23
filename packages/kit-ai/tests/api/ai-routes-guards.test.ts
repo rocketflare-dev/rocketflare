@@ -320,7 +320,7 @@ describe('the AI, budget and MCP routes', () => {
 
   it('are dark, for every role and before any ability, where the feature is off', async () => {
     // Every probe is refused before it reads anything, so they are asked together.
-    const off = createTestEnv()
+    const off = createTestEnv({ FEATURES_DISABLED: 'mcp' } as never)
     const asks = [
       ...darkCookies.flatMap((cookie, i) =>
         DARK.map(probe => ({ who: `dark #${i + 1}`, probe, cookie, env }))

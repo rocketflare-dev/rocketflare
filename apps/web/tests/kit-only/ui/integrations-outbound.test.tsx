@@ -1,7 +1,8 @@
 /**
- * Settings → an integration → Details → "Sends to <Vendor>": what the app tells the vendor, one
- * dense line each (title, a switch with On or Off beside it, when it last sent, a plain status),
- * "Recent sends" with Replay, and the one control an admin has over a declared webhook: its switch.
+ * Settings → an integration → "Sends to <Vendor>", a visible section of its card: what the app tells
+ * the vendor, one dense line each (title, a switch with On or Off beside it, when it last sent, a
+ * plain status), "Recent sends" (the latest few, Show more) with Replay, and the one control an admin
+ * has over a declared webhook: its switch.
  */
 
 import { roleThatCan, roleThatCannot } from '@rocketflare/kit-testkit/fixtures/roles'
@@ -184,15 +185,21 @@ describe('Settings → an integration → Sends to', () => {
     expect(within(cancelled).queryByRole('button', { name: 'Turn on again' })).toBeNull()
   })
 
-  it('R2: the (i) says what is sent and when, and the address it goes to', async ({ skip }) => {
+  it("R2: the address a send goes to is in the card's Technical details, not on its line", async ({
+    skip,
+  }) => {
     const role = admin()
     if (!role) return skip(SKIP)
     stub()
     const section = await renderShop(role)
-    const placed = lineOf(section, 'When an order is placed')
-    fireEvent.click(within(placed).getByRole('button', { name: 'About When an order is placed' }))
-    expect(within(placed).getByText(/when an order is placed/)).toBeInTheDocument()
-    expect(within(placed).getByText('It goes to https://shop.example.test.')).toBeInTheDocument()
+    expect(section.textContent).not.toContain('https://shop.example.test')
+    const card = screen.getByRole('listitem', { name: 'Shop' })
+    const technical = within(card).getByRole('region', { name: 'Technical details' })
+    await waitFor(() =>
+      expect(technical.textContent).toMatch(
+        /follows orders\.placed · sends to https:\/\/shop\.example\.test/
+      )
+    )
   })
 
   it('R2: the switch calls the route, on and off', async ({ skip }) => {
@@ -285,7 +292,9 @@ describe('Settings → an integration → Sends to', () => {
     await waitFor(() => expect(posted()).toBe(true))
   })
 
-  it('R2: Show more reads the next ten and goes once everything is shown', async ({ skip }) => {
+  it('R2: Recent sends shows the latest five; Show more shows the page, then reads the next ten; Show less folds it', async ({
+    skip,
+  }) => {
     const role = admin()
     if (!role) return skip(SKIP)
     const fetchMock = stub({
@@ -298,14 +307,30 @@ describe('Settings → an integration → Sends to', () => {
         ),
     })
     const section = await renderShop(role)
-    const more = await within(section).findByRole('button', { name: 'Show more' })
+    const rows = () =>
+      within(within(section).getByRole('list', { name: 'Recent sends to Shop' })).getAllByRole(
+        'listitem'
+      )
+    const askedNextTen = () =>
+      fetchMock.mock.calls.some(([url]) =>
+        /\/outbound\/deliveries\?.*pageSize=20$/.test(String(url))
+      )
+    // The button says how many more it brings: the rest of the page, then the next page's.
+    const more = await within(section).findByRole('button', { name: 'Show 5 more recent sends' })
+    expect(rows()).toHaveLength(5)
+    // The first click shows the rest of the page it has, and asks the server for nothing.
     fireEvent.click(more)
-    await waitFor(() =>
-      expect(fetchMock.mock.calls.some(([url]) => String(url).includes('pageSize=20'))).toBe(true)
-    )
-    await waitFor(() =>
-      expect(within(section).queryByRole('button', { name: 'Show more' })).toBeNull()
-    )
+    expect(rows()).toHaveLength(10)
+    expect(askedNextTen()).toBe(false)
+    // The next reads the next ten; once everything is shown, Show more goes.
+    fireEvent.click(within(section).getByRole('button', { name: 'Show 2 more recent sends' }))
+    await waitFor(() => expect(askedNextTen()).toBe(true))
+    await waitFor(() => expect(rows()).toHaveLength(12))
+    expect(
+      within(section).queryByRole('button', { name: /^Show \d* ?more recent sends/ })
+    ).toBeNull()
+    fireEvent.click(within(section).getByRole('button', { name: 'Show less recent sends' }))
+    expect(rows()).toHaveLength(5)
   })
 
   it('R2: a member sees none of it and the routes are not asked', async ({ skip }) => {
@@ -333,14 +358,15 @@ describe('Settings → an integration → Sends to', () => {
     stub()
     const section = await renderShop(role)
     await within(section).findByRole('list', { name: 'Recent sends to Shop' })
-    const clone = section.cloneNode(true) as HTMLElement
-    // The ids and the event are behind "Technical details", the one place for them.
-    for (const d of clone.querySelectorAll('details details')) d.remove()
-    const words = clone.textContent ?? ''
+    const words = section.textContent ?? ''
     expect(words).toMatch(/Sends to Shop/)
     expect(words).toMatch(/Recent sends/)
     expect(words).not.toMatch(/webhook|payload|endpoint|hmac|digest|signature|\bid\b/i)
-    expect(section.querySelector('details details')?.textContent).toMatch(/orders\.placed/)
+    // The ids and the event are in the card's "Technical details", the one place for them.
+    const card = screen.getByRole('listitem', { name: 'Shop' })
+    expect(within(card).getByRole('region', { name: 'Technical details' }).textContent).toMatch(
+      /orders\.placed/
+    )
   })
 
   it('R6: the only control over a send is its switch: no field to edit, add or point it elsewhere', async ({

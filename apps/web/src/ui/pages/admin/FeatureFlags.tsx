@@ -1,7 +1,8 @@
 /**
  * Admin → Feature flags. The two layers are shown separately on purpose.
  *
- * `availableInEnvironment` is CONFIG — `FEATURES_ENABLED` in that deployment's `[vars]`, moved by a
+ * `availableInEnvironment` is CONFIG — `FEATURES_ENABLED` and `FEATURES_DISABLED` in that deployment's
+ * `[vars]`, moved by a
  * redeploy. When it is false the flag is off for everyone whatever its rollout says, so the page
  * says so rather than showing a percentage nobody is receiving.
  *
@@ -69,9 +70,11 @@ function FlagRow({ flag }: { flag: FeatureFlag }) {
       {!flag.availableInEnvironment && (
         <div className="alert alert-warning text-sm">
           <span>
-            Disabled in this environment. <code>{flag.key}</code> is not listed in{' '}
-            <code>FEATURES_ENABLED</code>, so it is off for everyone — including you — whatever the
-            rollout below says. Changing that is a configuration edit and a redeploy.
+            Disabled in this environment. <code>{flag.key}</code> is{' '}
+            {flag.environmentGated ? 'not listed in ' : 'listed in '}
+            <code>{flag.environmentGated ? 'FEATURES_ENABLED' : 'FEATURES_DISABLED'}</code>, so it
+            is off for everyone — including you — whatever the rollout below says. Changing that is
+            a configuration edit and a redeploy.
           </span>
         </div>
       )}

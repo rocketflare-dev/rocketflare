@@ -49,7 +49,7 @@ import { DEFAULT_MCP_SETTINGS } from '../../src/internal/settings'
 const db = setupTestDatabase()
 const env = mcpTestEnv()
 const cfg = loadConfig(env)
-const dark = loadConfig(createTestEnv())
+const dark = loadConfig(createTestEnv({ FEATURES_DISABLED: 'mcp' }))
 const units = kit.units
 const BAD = 'not-a-uuid'
 const ABSENT = '00000000-0000-4000-8000-000000000001'
@@ -107,7 +107,7 @@ const adminCalls = (auth: AuthContext, id = ABSENT) => {
   const deps = { db: untouchable, tenantId: auth.tenantId as string, auth }
   return [
     () => getMcpSettingsAs({ ...deps, cfg }),
-    () => updateMcpSettingsAs({ ...deps, defer: noDefer }, { enabled: true }),
+    () => updateMcpSettingsAs({ ...deps, cfg, defer: noDefer }, { enabled: true }),
     () =>
       listMcpToolsAs({
         ...deps,
@@ -201,7 +201,7 @@ describe("an organisation's surface", () => {
       .returning()
     await expect(
       updateMcpSettingsAs(
-        { ...inA, defer: noDefer },
+        { ...inA, cfg, defer: noDefer },
         { connectPolicy: 'groups', connectGroupIds: [groupB?.id ?? ''] }
       )
     ).rejects.toMatchObject({ statusCode: 400 })
@@ -213,6 +213,7 @@ describe("an organisation's surface", () => {
       db,
       tenantId: tenantA.id,
       auth: authFor(adminA, tenantA, 'admin'),
+      cfg,
       defer: (fn: () => Promise<unknown>) => void work.push(fn),
     }
     const after = await updateMcpSettingsAs(deps, { enabled: true, exposure: 'all' })

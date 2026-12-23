@@ -13,7 +13,7 @@
  *
  * **Who may do what is the role matrix's**, asked of `Integration { integrationId: 'mcp' }`: `read`
  * to list and read the policy, `create` to add, `update` to refresh, choose a tool's approval or
- * set the policy, `delete` to remove. Never a role name. Every entry point asserts for itself in the order
+ * set the policy or edit a server, `delete` to remove. Never a role name. Every entry point asserts for itself in the order
  * `connections.ts` documents: the flag, the row by the caller's tenant (404), then the ability.
  *
  * - **The policy narrows, never grants**: `off` (no row) refuses every add and offers nothing;
@@ -22,7 +22,9 @@
  * - **Each tool has one choice**, a row by name (`approvalOf`): it starts as `mcpDefaultApproval`
  *   says (read-only: allow; else ask) when its server first lists it, and an admin changes it.
  * - **A change to a tool's choice writes `integration.mcp_exposure_changed`**, naming who made it,
- *   with the decisions before and after. Adding and removing a server write it too.
+ *   with the decisions before and after. Adding, editing and removing a server write it too.
+ * - **An address is checked before it is kept** (`assertMcpServerAnswers`): on add and on a new
+ *   address, something must answer it. Any HTTP answer counts, a 401 included.
  * - **No credential leaves**: an API key is sealed in the vault on the way in; a server on the wire
  *   says nothing of how it signs in beyond its kind.
  */
@@ -45,10 +47,12 @@ import {
   mcpLogoSchema,
   mcpToolSideEffects,
   type UpdateIntegrationMcpPolicyRequest,
+  type UpdateIntegrationMcpServerRequest,
   type UpdateIntegrationMcpToolsRequest,
+  updateIntegrationMcpServerRequestSchema,
 } from '@rocketflare/kit-contracts/integrations'
 import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
-import { deploymentFeatures } from '@rocketflare/kit-core/features/internal/resolve'
+import { shipsCoreFeature } from '@rocketflare/kit-core/features/internal/resolve'
 import {
   ApiError,
   BadRequestError,
@@ -77,6 +81,7 @@ import {
   type McpSession,
   type McpToolList,
 } from './client/mcp-transport'
+import type { McpPolicyDefaults } from './config'
 import {
   admitIntegrations,
   type ConnectionRow,
@@ -98,6 +103,7 @@ import { type IntegrationUnit, type RegisteredIntegration, registeredIntegration
 import { revokeAtVendor } from './revoke'
 import {
   integrationConnections,
+  integrationCredentials,
   integrationInstallations,
   integrationMcpServers,
   integrationMcpToolExposures,
@@ -138,9 +144,13 @@ export function approvalOf(
   return row?.approval ?? mcpDefaultApproval(tool, row?.sideEffects ?? null)
 }
 
-/** The organisation's policy; no row is `off`. */
+/**
+ * The organisation's policy; no row is `INTEGRATIONS_MCP_SERVERS_DEFAULT` (`off` unless the app
+ * set one).
+ */
 async function readMcpPolicy(
   db: IntegrationsDatabase,
+  cfg: McpPolicyDefaults,
   tenantId: string
 ): Promise<IntegrationMcpPolicy> {
   const [row] = await db
@@ -149,7 +159,7 @@ async function readMcpPolicy(
     .where(eq(integrationOrgSettings.tenantId, tenantId))
   return row
     ? { mcpServers: row.mcpServers, updatedAt: row.updatedAt, updatedByUserId: row.updatedByUserId }
-    : { mcpServers: 'off', updatedAt: null, updatedByUserId: null }
+    : { mcpServers: cfg.INTEGRATIONS_MCP_SERVERS_DEFAULT, updatedAt: null, updatedByUserId: null }
 }
 
 /** The `mcp` installation the servers' connections hang off, made on first use by the caller. */
@@ -212,12 +222,12 @@ function exposedCount(row: McpServerRow, exposures: readonly ExposureRow[]): num
  * least one tool that is not Off. Only what the reader's own request may see.
  */
 export async function mcpServersForOwnAccounts(
-  scope: Pick<IntegrationsScope, 'db' | 'auth'>
+  scope: Pick<IntegrationsScope, 'db' | 'auth'> & { cfg: McpPolicyDefaults }
 ): Promise<McpServerRow[]> {
-  const { db, auth } = scope
+  const { db, cfg, auth } = scope
   const tenantId = tenantOf(auth)
   if (!auth.ability.can('read', mcpInstance(tenantId))) return []
-  if (!policyOn((await readMcpPolicy(db, tenantId)).mcpServers)) return []
+  if (!policyOn((await readMcpPolicy(db, cfg, tenantId)).mcpServers)) return []
   const rows = await db
     .select()
     .from(integrationMcpServers)
@@ -319,12 +329,12 @@ export async function loadMcpServerFor(
  * could list (the policy is on and a tool is not off), else the 404 of an absent one.
  */
 export async function loadUsableMcpServer(
-  scope: Pick<IntegrationsScope, 'db' | 'auth'>,
+  scope: Pick<IntegrationsScope, 'db' | 'cfg' | 'auth'>,
   id: string
 ): Promise<McpServerRow> {
   const row = await loadMcpServerFor(scope, id, 'read')
   const tenantId = tenantOf(scope.auth)
-  const policy = await readMcpPolicy(scope.db, tenantId)
+  const policy = await readMcpPolicy(scope.db, scope.cfg, tenantId)
   const admitted = policyOn(policy.mcpServers)
   if (scope.auth.ability.can('update', mcpInstance(tenantId))) {
     if (!admitted) {
@@ -344,13 +354,13 @@ export async function loadUsableMcpServer(
 
 /** `GET /api/integrations/mcp/policy`. */
 export async function getMcpPolicyAs(scope: IntegrationsScope): Promise<IntegrationMcpPolicy> {
-  const { db, auth } = scope
+  const { db, cfg, auth } = scope
   admitIntegrations(auth)
   const tenantId = tenantOf(auth)
   if (!auth.ability.can('read', mcpInstance(tenantId))) {
     throw new NotFoundError('Not found: MCP policy')
   }
-  return readMcpPolicy(db, tenantId)
+  return readMcpPolicy(db, cfg, tenantId)
 }
 
 /** `PUT /api/integrations/mcp/policy`: `off` stops every server's tools at once. */
@@ -358,13 +368,13 @@ export async function updateMcpPolicyAs(
   scope: IntegrationsScope,
   request: UpdateIntegrationMcpPolicyRequest
 ): Promise<IntegrationMcpPolicy> {
-  const { db, auth } = scope
+  const { db, cfg, auth } = scope
   admitIntegrations(auth)
   const tenantId = tenantOf(auth)
   const instance = mcpInstance(tenantId)
   if (!auth.ability.can('read', instance)) throw new NotFoundError('Not found: MCP policy')
   assertCanOn(auth.ability, 'update', instance)
-  const before = await readMcpPolicy(db, tenantId)
+  const before = await readMcpPolicy(db, cfg, tenantId)
   const values = { mcpServers: request.mcpServers, updatedByUserId: auth.user.id }
   await db
     .insert(integrationOrgSettings)
@@ -389,7 +399,7 @@ export async function updateMcpPolicyAs(
       auth.actor
     )
   }
-  return readMcpPolicy(db, tenantId)
+  return readMcpPolicy(db, cfg, tenantId)
 }
 
 /**
@@ -399,7 +409,7 @@ export async function updateMcpPolicyAs(
 export async function listMcpServersAs(
   scope: IntegrationsScope
 ): Promise<IntegrationMcpServerListResponse> {
-  const { db, auth } = scope
+  const { db, cfg, auth } = scope
   admitIntegrations(auth)
   const tenantId = tenantOf(auth)
   const instance = mcpInstance(tenantId)
@@ -417,7 +427,7 @@ export async function listMcpServersAs(
   if (auth.ability.can('update', instance)) {
     return { items: rows.map(row => toMcpServer(row, exposures)) }
   }
-  const policy = await readMcpPolicy(db, tenantId)
+  const policy = await readMcpPolicy(db, cfg, tenantId)
   return {
     items: rows
       .filter(row => policyOn(policy.mcpServers) && exposedCount(row, exposures) > 0)
@@ -521,17 +531,53 @@ export function assertMayConnectMcp(
   }
 }
 
+/** How long the address check waits for any answer. */
+export const MCP_ADDRESS_CHECK_TIMEOUT_MS = 5_000
+
+/**
+ * Does anything answer at `url`? One `HEAD`, no credential, no redirect followed (`manual`: workerd
+ * throws on `error`), cut off after `MCP_ADDRESS_CHECK_TIMEOUT_MS`. Any HTTP answer counts, a 401,
+ * a 405 or a redirect included: the address names a server, which is all this asks. A failure to
+ * reach it (no such name, refused, no answer in time) is a 422 naming the host, so a mistyped
+ * address is caught before it is kept. The URL guard is asked again first, so nothing private is
+ * ever called, however the service is reached.
+ */
+async function assertMcpServerAnswers(
+  scope: Pick<IntegrationsScope, 'client'>,
+  url: string
+): Promise<void> {
+  const target = guardedUrl(url)
+  if (!target) throw new BadRequestError('The address is not one the app may call', 'invalid_url')
+  const fetchImpl = scope.client?.fetch ?? fetch
+  try {
+    const response = await fetchImpl(target, {
+      method: 'HEAD',
+      redirect: 'manual',
+      credentials: 'omit',
+      signal: AbortSignal.timeout(MCP_ADDRESS_CHECK_TIMEOUT_MS),
+    })
+    await response.body?.cancel().catch(() => {})
+  } catch {
+    throw new ApiError(
+      422,
+      `Nothing answered at ${target.hostname}. Check the address.`,
+      'mcp_server_unreachable'
+    )
+  }
+}
+
 /**
  * `POST /api/integrations/mcp/servers` → 201. The request is checked again here (the URL's guard,
- * the slug), not only by the route, so a service called any other way holds the same rule. An
- * organisation server with no sign-in, or with the organisation's key, is connected at once; no
- * call reaches the server until its tools are refreshed.
+ * the slug), not only by the route, so a service called any other way holds the same rule. The
+ * address must answer (`assertMcpServerAnswers`). An organisation server with no sign-in, or with
+ * the organisation's key, is connected at once; nothing else reaches the server until its tools
+ * are refreshed.
  */
 export async function addMcpServerAs(
   scope: IntegrationsScope,
   request: AddIntegrationMcpServerRequest
 ): Promise<IntegrationMcpServer> {
-  const { db, units, auth } = scope
+  const { db, cfg, units, auth } = scope
   admitIntegrations(auth)
   const tenantId = tenantOf(auth)
   const instance = mcpInstance(tenantId)
@@ -540,7 +586,7 @@ export async function addMcpServerAs(
   const parsed = addIntegrationMcpServerRequestSchema.safeParse(request)
   if (!parsed.success) throw new ValidationError(parsed.error.issues)
   const body = parsed.data
-  const policy = await readMcpPolicy(db, tenantId)
+  const policy = await readMcpPolicy(db, cfg, tenantId)
   if (!policyOn(policy.mcpServers)) {
     throw new ConflictError(
       'The organisation does not allow MCP servers. Change the policy first.',
@@ -559,6 +605,12 @@ export async function addMcpServerAs(
       'invalid_credentials'
     )
   }
+  // The site's logo is fetched with the address check (no sign-in needed: its `<link rel=icon>`
+  // and favicon), so a server shows its logo from the moment it is added.
+  const [, logo] = await Promise.all([
+    assertMcpServerAnswers(scope, body.url),
+    siteLogo(scope, body.url),
+  ])
   await ensureMcpInstallation(scope)
   let row: McpServerRow | undefined
   try {
@@ -571,6 +623,7 @@ export async function addMcpServerAs(
         url: body.url,
         auth: body.auth,
         ownership: body.ownership,
+        logo,
         createdByUserId: auth.user.id,
         updatedByUserId: auth.user.id,
       })
@@ -599,6 +652,181 @@ export async function addMcpServerAs(
     tools: [],
   })
   return toMcpServer(row, [])
+}
+
+/** The logo of the site an MCP server's address is on, best effort: null when none is found. */
+async function siteLogo(scope: IntegrationsScope, url: string): Promise<string | null> {
+  try {
+    return await fetchMcpLogo(scope.client?.fetch ?? fetch, url, [])
+  } catch {
+    return null
+  }
+}
+
+/** Is `a` the same way of signing in as `b`? The kind decides; a key's place is the same key. */
+function sameSignIn(a: McpServerRow['auth'], b: McpServerRow['auth']): boolean {
+  return a.kind === b.kind
+}
+
+/** Is `a` exactly `b`, the key's place and header included? Field by field: jsonb reorders keys. */
+function sameAuth(a: McpServerRow['auth'], b: McpServerRow['auth']): boolean {
+  if (a.kind !== 'api_key' || b.kind !== 'api_key') return a.kind === b.kind
+  return a.place === b.place && (a.headerName ?? null) === (b.headerName ?? null)
+}
+
+/**
+ * `PATCH /api/integrations/mcp/servers/:id`: change its name, address or how it signs in, checked
+ * as the add is, asking `update`. The slug never changes: its tools keep their names.
+ *
+ * **A new address or a new kind of sign-in is another server as far as credentials go**: the
+ * address must answer first (`assertMcpServerAnswers`), then each connection's sign-in is revoked
+ * at the old server (best effort, before anything is deleted, as a removal does), and in one
+ * transaction every connection is deleted (its credentials and its owner's own choices with it),
+ * the admin's choices for its tools too, and what was found about the old server (its tools,
+ * their caching hints, the protocol, the sign-in discovery and any registered client, the logo).
+ * An organisation server with no sign-in is connected again at once, as the add does; its tools
+ * are listed when they are next checked. A new name alone keeps everything.
+ */
+export async function updateMcpServerAs(
+  scope: IntegrationsScope,
+  id: string,
+  request: UpdateIntegrationMcpServerRequest
+): Promise<IntegrationMcpServer> {
+  const { db, auth } = scope
+  const row = await loadMcpServerFor(scope, id, 'update')
+  const parsed = updateIntegrationMcpServerRequestSchema.safeParse(request)
+  if (!parsed.success) throw new ValidationError(parsed.error.issues)
+  const body = parsed.data
+  const fields: ('title' | 'url' | 'auth')[] = []
+  if (body.title !== undefined && body.title !== row.title) fields.push('title')
+  if (body.url !== undefined && body.url !== row.url) fields.push('url')
+  if (body.auth !== undefined && !sameAuth(body.auth, row.auth)) {
+    fields.push('auth')
+  }
+  if (fields.length === 0) {
+    return toMcpServer(row, await exposuresOf(db, row.tenantId, [row.id]))
+  }
+  const nextAuth = body.auth ?? row.auth
+  const nextUrl = body.url ?? row.url
+  const reset = nextUrl !== row.url || !sameSignIn(nextAuth, row.auth)
+  const scoped = and(
+    eq(integrationMcpServers.tenantId, row.tenantId),
+    eq(integrationMcpServers.id, row.id)
+  )
+  if (!reset) {
+    const [updated] = await db
+      .update(integrationMcpServers)
+      .set({
+        title: body.title ?? row.title,
+        auth: nextAuth,
+        updatedByUserId: auth.user.id,
+      })
+      .where(scoped)
+      .returning()
+    if (!updated) throw new NotFoundError('Not found: MCP server')
+    await recordExposureChange(scope, {
+      serverId: row.id,
+      slug: row.slug,
+      server: 'edited',
+      fields,
+      tools: [],
+    })
+    return toMcpServer(updated, await exposuresOf(db, row.tenantId, [row.id]))
+  }
+
+  const policy = await readMcpPolicy(db, scope.cfg, row.tenantId)
+  if (!policyOn(policy.mcpServers)) {
+    throw new ConflictError(
+      'The organisation does not allow MCP servers. Change the policy first.',
+      'mcp_policy_refused'
+    )
+  }
+  const [, nextLogo] =
+    nextUrl !== row.url
+      ? await Promise.all([assertMcpServerAnswers(scope, nextUrl), siteLogo(scope, nextUrl)])
+      : [undefined, row.logo]
+  const exposures = await exposuresOf(db, row.tenantId, [row.id])
+  const connections = await db
+    .select()
+    .from(integrationConnections)
+    .where(
+      and(
+        eq(integrationConnections.tenantId, row.tenantId),
+        eq(integrationConnections.mcpServerId, row.id)
+      )
+    )
+  for (const connection of connections) {
+    // Best effort, while the old server's sign-in and the credential still exist: a server that
+    // cannot be told never blocks the change.
+    await revokeAtVendor(scope, connection)
+  }
+  const updated = await db.transaction(async tx => {
+    const ids = connections.map(c => c.id)
+    if (ids.length > 0) {
+      await tx
+        .delete(integrationCredentials)
+        .where(
+          and(
+            eq(integrationCredentials.tenantId, row.tenantId),
+            inArray(integrationCredentials.connectionId, ids)
+          )
+        )
+      // A person's own choices for their connection's tools go with it (cascade).
+      await tx
+        .delete(integrationConnections)
+        .where(
+          and(
+            eq(integrationConnections.tenantId, row.tenantId),
+            inArray(integrationConnections.id, ids)
+          )
+        )
+    }
+    await tx
+      .delete(integrationMcpToolExposures)
+      .where(
+        and(
+          eq(integrationMcpToolExposures.tenantId, row.tenantId),
+          eq(integrationMcpToolExposures.serverId, row.id)
+        )
+      )
+    const [saved] = await tx
+      .update(integrationMcpServers)
+      .set({
+        title: body.title ?? row.title,
+        url: nextUrl,
+        auth: nextAuth,
+        tools: [],
+        toolsFetchedAt: null,
+        toolsCache: null,
+        protocol: null,
+        oauth: null,
+        oauthClientEnc: null,
+        logo: nextLogo,
+        updatedByUserId: auth.user.id,
+      })
+      .where(scoped)
+      .returning()
+    return saved
+  })
+  if (!updated) throw new NotFoundError('Not found: MCP server')
+  for (const connection of connections) {
+    recordConnectionActivity(scope, 'integration.removed', connection)
+  }
+  if (updated.ownership !== 'user' && updated.auth.kind === 'none') {
+    await createMcpConnection(scope, updated, { owner: 'org' })
+  }
+  await recordExposureChange(scope, {
+    serverId: row.id,
+    slug: row.slug,
+    server: 'edited',
+    fields,
+    tools: exposures.map(e => ({
+      name: e.toolName,
+      before: { approval: e.approval, sideEffects: e.sideEffects },
+      after: null,
+    })),
+  })
+  return toMcpServer(updated, [])
 }
 
 /** `GET /api/integrations/mcp/servers/:id/tools`: the cache with the admin's decisions. */
@@ -679,6 +907,17 @@ export function mcpClientMetadataUrl(cfg: Pick<IntegrationsScope['cfg'], 'APP_UR
 }
 
 /**
+ * The server knows apps only by a metadata document at the app's own address, and this app's
+ * address (`APP_URL`: localhost, http) is one the server cannot fetch.
+ */
+export const NEEDS_PUBLIC_ADDRESS = (title: string, appUrl: string) =>
+  new ApiError(
+    502,
+    `${title} signs in apps by their public web address, and this app is at ${new URL(appUrl).origin}, which it cannot reach. Run the app on a public https address to connect.`,
+    'mcp_sign_in_unavailable'
+  )
+
+/**
  * Whether the app's own address can be a client id: an https URL on a public host. A local
  * development address cannot, and a server is then asked to register the app instead.
  */
@@ -711,7 +950,7 @@ export function clientMetadataDocument(
   cfg: IntegrationsScope['cfg'],
   units: readonly IntegrationUnit[]
 ): ReturnType<typeof mcpClientMetadata> {
-  if (!deploymentFeatures(cfg as never, units as never).includes(INTEGRATIONS_FEATURE)) {
+  if (!shipsCoreFeature(cfg as never, units as never, INTEGRATIONS_FEATURE)) {
     throw new NotFoundError('Not found', ERROR_CODES.featureDisabled)
   }
   return mcpClientMetadata(cfg)
@@ -838,12 +1077,15 @@ export function credentialRefused(error: unknown): boolean {
 /**
  * Health, for a server's connection: a session opens (`server/discover`, or a legacy server's
  * `initialize`). A refused credential needs a
- * reconnect; anything else is the server not answering. Never the server's text.
+ * reconnect; anything else is the server not answering. Never the server's text. With `logo` (a
+ * person's Test connection, never the hourly check), the hello's icons fetch the logo again, best
+ * effort: none found, or a failure, keeps the one there was.
  */
 export async function probeMcpConnection(
   env: ClientEnv,
   row: ConnectionRow,
-  acting: ActingParty
+  acting: ActingParty,
+  options: { readonly logo?: boolean } = {}
 ): Promise<IntegrationHealth> {
   if (!row.mcpServerId) return { ok: true }
   const [server] = await env.db
@@ -857,7 +1099,8 @@ export async function probeMcpConnection(
     )
   if (!server) return { ok: true }
   try {
-    await mcpSessionFor(env, server, row, acting).open()
+    const hello = await mcpSessionFor(env, server, row, acting).open()
+    if (options.logo) await refreshLogo(env, server, hello.icons)
     return { ok: true }
   } catch (error) {
     if (credentialRefused(error)) {
@@ -873,6 +1116,29 @@ export async function probeMcpConnection(
       code: 'mcp_unreachable',
       message: `${server.title} did not answer. Try again, or check the server's address.`,
     }
+  }
+}
+
+/** The server's logo fetched again from `icons` and its site; kept as it was when none is found. */
+async function refreshLogo(
+  env: ClientEnv,
+  server: McpServerRow,
+  icons: Parameters<typeof fetchMcpLogo>[2]
+): Promise<void> {
+  try {
+    const logo = await fetchMcpLogo(env.fetch ?? fetch, server.url, icons)
+    if (!logo || logo === server.logo) return
+    await env.db
+      .update(integrationMcpServers)
+      .set({ logo })
+      .where(
+        and(
+          eq(integrationMcpServers.tenantId, server.tenantId),
+          eq(integrationMcpServers.id, server.id)
+        )
+      )
+  } catch (err) {
+    loggerFor(env.cfg as never, {}).warn({ err, server: server.slug }, 'MCP logo not refreshed')
   }
 }
 

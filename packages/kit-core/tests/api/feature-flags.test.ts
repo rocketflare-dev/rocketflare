@@ -271,6 +271,21 @@ describe('the environment layer', () => {
     const res = await request('/auth/session', { headers: adminCookie }, { env })
     expect((await json<{ features: string[] }>(res)).features).toContain(KEY)
   })
+  it('FEATURES_DISABLED turns a flag off for everyone, a forced-on override included', async () => {
+    await resetFlag()
+    await setState({ state: 'on' })
+    await setOverride(true)
+    const env = createTestEnv({ FEATURES_DISABLED: KEY })
+    for (const headers of [ownerCookie, adminCookie]) {
+      const res = await request('/auth/session', { headers }, { env })
+      expect((await json<{ features: string[] }>(res)).features).not.toContain(KEY)
+    }
+    // The admin list says so: not available in this environment.
+    const res = await request('/api/admin/feature-flags', { headers: adminCookie }, { env })
+    const items = (await json<{ items: { key: string; availableInEnvironment: boolean }[] }>(res))
+      .items
+    expect(items.find(f => f.key === KEY)?.availableInEnvironment).toBe(false)
+  })
 })
 
 describe('single-tenant mode', () => {

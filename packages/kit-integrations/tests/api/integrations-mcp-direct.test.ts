@@ -42,7 +42,7 @@ import { testConnectionAs } from '../../src/management'
 import { addMcpServerAs, refreshMcpToolsAs, updateMcpPolicyAs } from '../../src/mcp'
 import { startMcpConnectionAs } from '../../src/mcp-connect'
 import type { IntegrationUnit } from '../../src/registry'
-import { type FakeTool, fakeMcpServer, MCP_URL } from './integrations-mcp-fake'
+import { answering, type FakeTool, fakeMcpServer, MCP_URL } from './integrations-mcp-fake'
 import { recordingTracer, toolUnits } from './integrations-vendor'
 import { cfgZ, scopeIn, type World, world } from './integrations-world'
 
@@ -111,7 +111,7 @@ async function declare(w: World, fake: Fake) {
 /** An admin-added server, `acme`, its tools listed. */
 async function addServer(w: World, fake: Fake, setup: { ownership?: 'org' | 'both' } = {}) {
   await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'any' })
-  const added = await addMcpServerAs(as(w, 'admin'), {
+  const added = await addMcpServerAs(answering(as(w, 'admin')), {
     slug: 'acme',
     title: 'Acme',
     url: MCP_URL,

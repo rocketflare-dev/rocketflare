@@ -40,7 +40,6 @@ import {
   availableInEnvironment,
   tenantFeatures,
 } from '@rocketflare/kit-core/features/internal/features'
-import { deploymentFeatures } from '@rocketflare/kit-core/features/internal/resolve'
 import { ApiError, BadRequestError, NotFoundError } from '@rocketflare/kit-core/http/errors'
 import { enforceRateLimit } from '@rocketflare/kit-core/http/middleware/rate-limit'
 import { openSecret } from '@rocketflare/kit-core/identity/providers/internal/keyring'
@@ -502,9 +501,5 @@ async function missAfterWork(
  * its delivery has verified.
  */
 export function webhooksShipped(cfg: IntegrationsConfig, host: HostSlice<'features'>): boolean {
-  return availableInEnvironment(
-    host.contracts,
-    deploymentFeatures(cfg, host.units),
-    INTEGRATIONS_FEATURE
-  )
+  return availableInEnvironment(cfg, host, INTEGRATIONS_FEATURE)
 }

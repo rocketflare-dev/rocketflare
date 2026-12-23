@@ -11,7 +11,9 @@ import {
   integrationConnections,
   integrationCredentials,
   integrationDailyCounters,
+  integrationMcpConnectionToolChoices,
   integrationMcpServers,
+  integrationMcpToolExposures,
 } from '@kit-app/db/schema'
 import type { AddIntegrationMcpServerRequest } from '@rocketflare/kit-contracts/integrations'
 import { systemActor } from '@rocketflare/kit-core/permissions/internal/system-actor'
@@ -35,12 +37,15 @@ import {
   removeMcpServerAs,
   resolveMcpConnection,
   updateMcpPolicyAs,
+  updateMcpServerAs,
   updateMcpToolsAs,
   withFreshMcpTools,
 } from '../../src/mcp'
 import { completeMcpConnectAs, startMcpConnectionAs } from '../../src/mcp-connect'
+import { updateMyMcpToolsAs } from '../../src/mcp-personal'
 import { probeConnection } from '../../src/probe'
 import {
+  answering,
   fakeMcpServer,
   ISSUER,
   ISSUER_2,
@@ -122,7 +127,7 @@ async function connectionsOf(w: World, serverId: string) {
 /** An OAuth server connected for the organisation, through the start and the callback. */
 async function oauthConnected(w: World, server: Fake) {
   await allow(w)
-  const added = await addMcpServerAs(as(w, 'admin'), body({ auth: { kind: 'oauth2' } }))
+  const added = await addMcpServerAs(answering(as(w, 'admin')), body({ auth: { kind: 'oauth2' } }))
   const started = await startMcpConnectionAs(as(w, 'admin', server), added.id, { owner: 'org' })
   if (started.kind !== 'redirect') throw new Error('expected a redirect')
   const url = new URL(started.url)
@@ -138,12 +143,12 @@ describe('the organisation’s policy', () => {
   it('defaults to off, and off refuses every server; every tool asks first adds one', async () => {
     const w = await world(db)
     expect((await getMcpPolicyAs(as(w, 'member'))).mcpServers).toBe('off')
-    expect(await code(() => addMcpServerAs(as(w, 'admin'), body()))).toEqual({
+    expect(await code(() => addMcpServerAs(answering(as(w, 'admin')), body()))).toEqual({
       status: 409,
       code: 'mcp_policy_refused',
     })
     await allow(w, 'trusted_only')
-    const added = await addMcpServerAs(as(w, 'admin'), body())
+    const added = await addMcpServerAs(answering(as(w, 'admin')), body())
     expect(added).toMatchObject({ slug: 'acme', logo: null, exposedToolCount: 0 })
     expect((await getMcpPolicyAs(as(w, 'member'))).mcpServers).toBe('trusted_only')
   })
@@ -153,7 +158,7 @@ describe('who may manage a server', () => {
   it('a member cannot add a server, change its tools or the policy, nor see its picker', async () => {
     const w = await world(db)
     await allow(w)
-    const added = await addMcpServerAs(as(w, 'admin'), body())
+    const added = await addMcpServerAs(answering(as(w, 'admin')), body())
     const member = as(w, 'member')
     for (const run of [
       // A server that would connect nobody: only the ability to add stands in the way.
@@ -179,15 +184,19 @@ describe('who may manage a server', () => {
       'https://localhost/mcp',
       'https://mcp.acme.example.com:8443/mcp',
     ]) {
-      expect((await code(() => addMcpServerAs(as(w, 'admin'), body({ url })))).status).toBe(400)
+      expect(
+        (await code(() => addMcpServerAs(answering(as(w, 'admin')), body({ url })))).status
+      ).toBe(400)
     }
-    await addMcpServerAs(as(w, 'admin'), body())
-    expect(await code(() => addMcpServerAs(as(w, 'admin'), body()))).toEqual({
+    await addMcpServerAs(answering(as(w, 'admin')), body())
+    expect(await code(() => addMcpServerAs(answering(as(w, 'admin')), body()))).toEqual({
       status: 409,
       code: 'mcp_slug_taken',
     })
     // An integration the app declares names its tools with its id: a server may not take it.
-    expect(await code(() => addMcpServerAs(as(w, 'admin'), body({ slug: 'zed' })))).toEqual({
+    expect(
+      await code(() => addMcpServerAs(answering(as(w, 'admin')), body({ slug: 'zed' })))
+    ).toEqual({
       status: 409,
       code: 'mcp_slug_taken',
     })
@@ -197,7 +206,7 @@ describe('who may manage a server', () => {
     const w = await world(db)
     const server = fakeMcpServer()
     await allow(w)
-    const added = await addMcpServerAs(as(w, 'admin'), body())
+    const added = await addMcpServerAs(answering(as(w, 'admin')), body())
     expect((await listMcpServersAs(as(w, 'member'))).items).toEqual([])
     // Listed, its tools start on: the member may use it.
     await refreshMcpToolsAs(as(w, 'admin', server), added.id)
@@ -223,7 +232,7 @@ describe('tools', () => {
     const w = await world(db)
     const server = fakeMcpServer({ pageSize: 2 })
     await allow(w)
-    const added = await addMcpServerAs(as(w, 'admin'), body())
+    const added = await addMcpServerAs(answering(as(w, 'admin')), body())
     const listed = await refreshMcpToolsAs(as(w, 'admin', server), added.id)
     expect(listed.tools.map(t => [t.name, t.approval, t.effectiveSideEffects])).toEqual([
       ['tool_1', 'allow', 'read'],
@@ -285,7 +294,7 @@ describe('tools', () => {
     const server = fakeMcpServer({ accepts: { kind: 'bearer', tokens: new Set(['k-1']) } })
     await allow(w)
     const added = await addMcpServerAs(
-      as(w, 'admin'),
+      answering(as(w, 'admin')),
       body({ auth: { kind: 'api_key', place: 'bearer' }, apiKey: 'k-1' })
     )
     await refreshMcpToolsAs(as(w, 'admin', server), added.id)
@@ -326,6 +335,229 @@ describe('tools', () => {
   })
 })
 
+describe('editing a server', () => {
+  async function serverRow(id: string) {
+    const [row] = await db
+      .select()
+      .from(integrationMcpServers)
+      .where(eq(integrationMcpServers.id, id))
+    return row as typeof integrationMcpServers.$inferSelect
+  }
+
+  async function lastEdit(w: World) {
+    const rows = await db
+      .select()
+      .from(activityEvents)
+      .where(
+        and(
+          eq(activityEvents.tenantId, w.tenant.id),
+          eq(activityEvents.type, 'integration.mcp_exposure_changed')
+        )
+      )
+      .orderBy(activityEvents.createdAt)
+    return rows.filter(r => (r.metadata as { server?: string }).server === 'edited').at(-1)
+  }
+
+  /** A server the organisation and a member are both connected to, its tools listed and chosen. */
+  async function connectedServer(w: World, server: Fake) {
+    await allow(w)
+    const added = await addMcpServerAs(answering(as(w, 'admin')), body({ ownership: 'both' }))
+    await refreshMcpToolsAs(as(w, 'admin', server), added.id)
+    await updateMcpToolsAs(as(w, 'admin'), added.id, {
+      tools: [{ name: 'tool_2', approval: 'off' }],
+    })
+    await startMcpConnectionAs(as(w, 'member', server), added.id, { owner: 'user' })
+    const own = (await connectionsOf(w, added.id)).find(c => c.ownerType === 'user')
+    await updateMyMcpToolsAs(as(w, 'member'), own?.id as string, {
+      tools: [{ name: 'tool_1', approval: 'off' }],
+    })
+    return added
+  }
+
+  async function choicesOf(w: World, connectionIds: string[]) {
+    const rows = await db
+      .select()
+      .from(integrationMcpConnectionToolChoices)
+      .where(eq(integrationMcpConnectionToolChoices.tenantId, w.tenant.id))
+    return rows.filter(r => connectionIds.includes(r.connectionId))
+  }
+
+  it('a new name keeps its connections, its tools and every choice, and keeps its slug', async () => {
+    const w = await world(db)
+    const server = fakeMcpServer()
+    const added = await connectedServer(w, server)
+    const before = await connectionsOf(w, added.id)
+    const calls = server.calls.length
+    const edited = await updateMcpServerAs(as(w, 'admin', server), added.id, { title: 'Acme CRM' })
+    expect(edited).toMatchObject({ title: 'Acme CRM', slug: 'acme', url: MCP_URL, toolCount: 3 })
+    expect(server.calls.length).toBe(calls)
+    expect((await connectionsOf(w, added.id)).map(c => c.id).sort()).toEqual(
+      before.map(c => c.id).sort()
+    )
+    expect(
+      await choicesOf(
+        w,
+        before.map(c => c.id)
+      )
+    ).toHaveLength(1)
+    const tools = await listMcpToolsAs(as(w, 'admin'), added.id)
+    expect(tools.tools.find(t => t.name === 'tool_2')?.approval).toBe('off')
+    expect((await lastEdit(w))?.metadata).toMatchObject({ fields: ['title'], tools: [] })
+  })
+
+  it('a new address signs everyone out: connections, credentials, choices and what was found go', async () => {
+    const w = await world(db)
+    const server = fakeMcpServer()
+    const added = await connectedServer(w, server)
+    const before = await connectionsOf(w, added.id)
+    expect(before.length).toBe(2)
+    const other = 'https://mcp.acme.example.dev/mcp'
+    const edited = await updateMcpServerAs(as(w, 'admin', server), added.id, { url: `${other}/` })
+    expect(edited).toMatchObject({ url: other, slug: 'acme', toolCount: 0, toolsFetchedAt: null })
+    // Something answered the new address first: the fake's 404 is an answer.
+    expect(server.calls.some(c => c.url.href === other && c.method === 'HEAD')).toBe(true)
+    const after = await connectionsOf(w, added.id)
+    // An organisation server with no sign-in is connected again at once, as the add does.
+    expect(after.map(c => c.ownerType)).toEqual(['org'])
+    expect(before.map(c => c.id)).not.toContain(after[0]?.id)
+    const creds = await db
+      .select()
+      .from(integrationCredentials)
+      .where(eq(integrationCredentials.tenantId, w.tenant.id))
+    expect(creds.filter(c => before.some(b => b.id === c.connectionId))).toEqual([])
+    expect(
+      await choicesOf(
+        w,
+        before.map(c => c.id)
+      )
+    ).toEqual([])
+    const exposures = await db
+      .select()
+      .from(integrationMcpToolExposures)
+      .where(
+        and(
+          eq(integrationMcpToolExposures.tenantId, w.tenant.id),
+          eq(integrationMcpToolExposures.serverId, added.id)
+        )
+      )
+    expect(exposures).toEqual([])
+    const row = await serverRow(added.id)
+    expect(row).toMatchObject({
+      tools: [],
+      toolsCache: null,
+      protocol: null,
+      oauth: null,
+      oauthClientEnc: null,
+      logo: null,
+    })
+    const audit = (await lastEdit(w))?.metadata as {
+      fields: string[]
+      tools: { name: string; after: unknown }[]
+    }
+    expect(audit.fields).toEqual(['url'])
+    expect(audit.tools.map(t => t.name).sort()).toEqual(['tool_1', 'tool_2', 'tool_3'])
+    expect(audit.tools.every(t => t.after === null)).toBe(true)
+  })
+
+  it('a new kind of sign-in clears the OAuth discovery and its connections; a key’s place alone does not', async () => {
+    const w = await world(db)
+    const server = fakeMcpServer({ accepts: { kind: 'bearer', tokens: new Set(['access-1']) } })
+    const { added } = await oauthConnected(w, server)
+    expect((await serverRow(added.id)).oauth).not.toBeNull()
+    await updateMcpServerAs(as(w, 'admin', server), added.id, {
+      auth: { kind: 'api_key', place: 'bearer' },
+    })
+    expect(await connectionsOf(w, added.id)).toEqual([])
+    expect((await serverRow(added.id)).oauth).toBeNull()
+    // The old sign-in was revoked at the server it was made with, best effort.
+    expect(server.calls.some(c => c.url.pathname === '/oauth/revoke')).toBe(true)
+
+    const keyed = await addMcpServerAs(
+      answering(as(w, 'admin')),
+      body({ slug: 'keyed', auth: { kind: 'api_key', place: 'bearer' }, apiKey: 'k-1' })
+    )
+    await updateMcpServerAs(as(w, 'admin'), keyed.id, {
+      auth: { kind: 'api_key', place: 'header', headerName: 'X-Acme-Key' },
+    })
+    expect(await connectionsOf(w, keyed.id)).toHaveLength(1)
+  })
+
+  it('a revocation that fails never blocks the change', async () => {
+    const w = await world(db)
+    const server = fakeMcpServer({ accepts: { kind: 'bearer', tokens: new Set(['access-1']) } })
+    const { added } = await oauthConnected(w, server)
+    const failing = (async (input: string | URL, init?: RequestInit) => {
+      if (new URL(String(input)).pathname === '/oauth/revoke') throw new TypeError('refused')
+      return server.fetch(input, init)
+    }) as typeof fetch
+    await updateMcpServerAs(as(w, 'admin', undefined, { client: { fetch: failing } }), added.id, {
+      url: 'https://mcp.acme.example.dev/mcp',
+    })
+    expect(await connectionsOf(w, added.id)).toEqual([])
+  })
+
+  it('an address nothing answers is refused, on add and on edit, and changes nothing', async () => {
+    const w = await world(db)
+    await allow(w)
+    const refused = (async () => {
+      throw new TypeError('fetch failed')
+    }) as unknown as typeof fetch
+    const failing = as(w, 'admin', undefined, { client: { fetch: refused } })
+    const attempt = await code(() => addMcpServerAs(failing, body()))
+    expect(attempt).toEqual({ status: 422, code: 'mcp_server_unreachable' })
+    expect((await listMcpServersAs(as(w, 'admin'))).items).toEqual([])
+    try {
+      await addMcpServerAs(failing, body())
+    } catch (error) {
+      expect((error as Error).message).toBe(
+        'Nothing answered at mcp.acme.example.com. Check the address.'
+      )
+    }
+    const added = await addMcpServerAs(answering(as(w, 'admin')), body())
+    expect(
+      await code(() => updateMcpServerAs(failing, added.id, { url: 'https://crm.example.com/mcp' }))
+    ).toEqual({ status: 422, code: 'mcp_server_unreachable' })
+    expect((await serverRow(added.id)).url).toBe(MCP_URL)
+    expect(await connectionsOf(w, added.id)).toHaveLength(1)
+    // A name alone asks nothing of the server.
+    expect((await updateMcpServerAs(failing, added.id, { title: 'Acme 2' })).title).toBe('Acme 2')
+  })
+
+  it('an address that answers 401 is accepted', async () => {
+    const w = await world(db)
+    await allow(w)
+    const unauthorised = (async () =>
+      new Response('{"error":"invalid_token"}', { status: 401 })) as unknown as typeof fetch
+    const added = await addMcpServerAs(
+      as(w, 'admin', undefined, { client: { fetch: unauthorised } }),
+      body({ auth: { kind: 'oauth2' } })
+    )
+    expect(added.url).toBe(MCP_URL)
+  })
+
+  it('a member is refused 403, another organisation 404, and a bad address 400', async () => {
+    const a = await world(db)
+    const b = await world(db)
+    await allow(a)
+    await allow(b)
+    const added = await addMcpServerAs(answering(as(a, 'admin')), body())
+    expect(
+      (await code(() => updateMcpServerAs(as(a, 'member'), added.id, { title: 'x' }))).status
+    ).toBe(403)
+    const theirs = answering(as(b, 'admin'))
+    const missing = await code(() => updateMcpServerAs(theirs, added.id, { title: 'x' }))
+    expect(missing.status).toBe(404)
+    expect(
+      (
+        await code(() =>
+          updateMcpServerAs(answering(as(a, 'admin')), added.id, { url: 'http://x.com' })
+        )
+      ).status
+    ).toBe(400)
+    expect((await serverRow(added.id)).title).toBe('Acme')
+  })
+})
+
 describe('foundation', () => {
   it('R1 a remote MCP server is an ordinary connection of the foundation: its key sealed in the vault, its calls counted, its health the Test button', async () => {
     const w = await world(db)
@@ -334,7 +566,7 @@ describe('foundation', () => {
     })
     await allow(w)
     const added = await addMcpServerAs(
-      as(w, 'admin'),
+      answering(as(w, 'admin')),
       body({
         auth: { kind: 'api_key', place: 'header', headerName: 'X-Acme-Key' },
         apiKey: 'acme-key-1',
@@ -373,7 +605,7 @@ describe('foundation', () => {
     // A member connecting their own key, which the server refuses, gets no connection.
     server.options.accepts = { kind: 'header', name: 'x-acme-key', keys: new Set(['org-key']) }
     const personal = await addMcpServerAs(
-      as(w, 'admin'),
+      answering(as(w, 'admin')),
       body({
         slug: 'personal',
         ownership: 'both',
@@ -401,7 +633,7 @@ describe('foundation', () => {
     const server = fakeMcpServer()
     const { tracer, spans } = recordingTracer()
     await allow(w)
-    const added = await addMcpServerAs(as(w, 'admin'), body())
+    const added = await addMcpServerAs(answering(as(w, 'admin')), body())
     await refreshMcpToolsAs(
       as(w, 'admin', server, { client: { fetch: server.fetch, tracer } }),
       added.id
@@ -491,7 +723,10 @@ describe('OAuth', () => {
       token_endpoint_auth_method: 'none',
     })
     expect(() =>
-      clientMetadataDocument({ ...APP, FEATURES_ENABLED: [] } as IntegrationsScope['cfg'], [])
+      clientMetadataDocument(
+        { ...APP, FEATURES_DISABLED: ['integrations'] } as IntegrationsScope['cfg'],
+        []
+      )
     ).toThrow(expect.objectContaining({ statusCode: 404, code: 'feature_disabled' }))
   })
 
@@ -567,7 +802,10 @@ describe('OAuth', () => {
     const w3 = await world(db)
     const neither = fakeMcpServer({ asMeta: { client_id_metadata_document_supported: false } })
     await allow(w3)
-    const plain = await addMcpServerAs(as(w3, 'admin'), body({ auth: { kind: 'oauth2' } }))
+    const plain = await addMcpServerAs(
+      answering(as(w3, 'admin')),
+      body({ auth: { kind: 'oauth2' } })
+    )
     expect(
       await code(() => startMcpConnectionAs(as(w3, 'admin', neither), plain.id, { owner: 'org' }))
     ).toEqual({ status: 502, code: 'mcp_sign_in_unavailable' })
@@ -603,7 +841,10 @@ describe('OAuth', () => {
     const w = await world(db)
     const server = fakeMcpServer(options as never)
     await allow(w)
-    const added = await addMcpServerAs(as(w, 'admin'), body({ auth: { kind: 'oauth2' } }))
+    const added = await addMcpServerAs(
+      answering(as(w, 'admin')),
+      body({ auth: { kind: 'oauth2' } })
+    )
     expect(
       await code(() => startMcpConnectionAs(as(w, 'admin', server), added.id, { owner: 'org' }))
     ).toEqual({ status: 502, code: 'mcp_sign_in_unavailable' })
@@ -620,7 +861,7 @@ describe('OAuth', () => {
     const server = fakeMcpServer()
     await allow(w)
     const added = await addMcpServerAs(
-      as(w, 'admin'),
+      answering(as(w, 'admin')),
       body({ auth: { kind: 'oauth2' }, ownership: 'both' })
     )
     const started = await startMcpConnectionAs(as(w, 'admin', server), added.id, { owner: 'org' })
@@ -651,7 +892,7 @@ describe('tenant isolation', () => {
     const server = fakeMcpServer()
     await allow(a)
     await allow(b)
-    const added = await addMcpServerAs(as(a, 'admin'), body())
+    const added = await addMcpServerAs(answering(as(a, 'admin')), body())
     await refreshMcpToolsAs(as(a, 'admin', server), added.id)
     await updateMcpToolsAs(as(a, 'admin'), added.id, {
       tools: [{ name: 'tool_1', approval: 'allow' }],
@@ -672,7 +913,7 @@ describe('tenant isolation', () => {
       expect((await code(run)).status).toBe(404)
     }
     // B's own server may take the same slug: slugs are unique per organisation.
-    expect((await addMcpServerAs(as(b, 'admin'), body())).slug).toBe('acme')
+    expect((await addMcpServerAs(answering(as(b, 'admin')), body())).slug).toBe('acme')
     expect((await listMcpToolsAs(as(a, 'admin'), added.id)).server.exposedToolCount).toBe(3)
   })
 })
@@ -683,7 +924,7 @@ describe('health', () => {
     const server = fakeMcpServer({ era: 'legacy' })
     const { tracer, spans } = recordingTracer()
     await allow(w)
-    const added = await addMcpServerAs(as(w, 'admin'), body())
+    const added = await addMcpServerAs(answering(as(w, 'admin')), body())
     const [row] = await connectionsOf(w, added.id)
     const env = { db: db as never, cfg: APP, units: [], fetch: server.fetch, tracer }
     const actor = systemActor('kit-integrations')
@@ -715,7 +956,7 @@ describe('MCP 2026-07-28', () => {
       const w = await world(db)
       const server = fakeMcpServer({ era })
       await allow(w)
-      const added = await addMcpServerAs(as(w, 'admin'), body())
+      const added = await addMcpServerAs(answering(as(w, 'admin')), body())
       await refreshMcpToolsAs(as(w, 'admin', server), added.id)
       expect((await serverRow(added.id)).protocol).toMatchObject({
         era,
@@ -741,7 +982,10 @@ describe('MCP 2026-07-28', () => {
     const w = await world(db)
     const server = fakeMcpServer()
     await allow(w)
-    const added = await addMcpServerAs(as(w, 'admin'), body({ auth: { kind: 'oauth2' } }))
+    const added = await addMcpServerAs(
+      answering(as(w, 'admin')),
+      body({ auth: { kind: 'oauth2' } })
+    )
     const start = async () => {
       const started = await startMcpConnectionAs(as(w, 'admin', server), added.id, { owner: 'org' })
       return new URL((started as { url: string }).url).searchParams.get('state') as string
@@ -847,7 +1091,10 @@ describe('MCP 2026-07-28', () => {
     const w = await world(db)
     const server = fakeMcpServer()
     await allow(w)
-    const added = await addMcpServerAs(as(w, 'admin'), body({ auth: { kind: 'oauth2' } }))
+    const added = await addMcpServerAs(
+      answering(as(w, 'admin')),
+      body({ auth: { kind: 'oauth2' } })
+    )
     const first = await startMcpConnectionAs(as(w, 'admin', server), added.id, { owner: 'org' })
     const state = new URL((first as { url: string }).url).searchParams.get('state') as string
     server.options.prm = { authorization_servers: [ISSUER_2] }
@@ -869,7 +1116,10 @@ describe('MCP 2026-07-28', () => {
     })
     await allow(w)
     const local = { ...APP, APP_URL: 'http://localhost:3000' } as IntegrationsScope['cfg']
-    const added = await addMcpServerAs(as(w, 'admin'), body({ auth: { kind: 'oauth2' } }))
+    const added = await addMcpServerAs(
+      answering(as(w, 'admin')),
+      body({ auth: { kind: 'oauth2' } })
+    )
     await startMcpConnectionAs(as(w, 'admin', server, { cfg: local }), added.id, { owner: 'org' })
     const registration = JSON.parse(
       server.calls.find(c => c.url.href === REGISTER_URL)?.body as string
@@ -880,11 +1130,48 @@ describe('MCP 2026-07-28', () => {
     })
   })
 
+  it('a server that takes only the metadata document, from a local address, says the app needs a public one', async () => {
+    const w = await world(db)
+    await allow(w)
+    const local = { ...APP, APP_URL: 'http://localhost:3000' } as IntegrationsScope['cfg']
+    const added = await addMcpServerAs(
+      answering(as(w, 'admin')),
+      body({ auth: { kind: 'oauth2' } })
+    )
+    const error = await startMcpConnectionAs(
+      as(w, 'admin', fakeMcpServer(), { cfg: local }),
+      added.id,
+      { owner: 'org' }
+    ).catch((e: unknown) => e)
+    expect(error).toMatchObject({ statusCode: 502, code: 'mcp_sign_in_unavailable' })
+    expect((error as Error).message).toContain('public https address')
+    expect((error as Error).message).toContain('http://localhost:3000')
+  })
+
+  it('a sign-in to an address that does not answer says so, not that the server has no sign-in', async () => {
+    const w = await world(db)
+    await allow(w)
+    const added = await addMcpServerAs(
+      answering(as(w, 'admin')),
+      body({ auth: { kind: 'oauth2' } })
+    )
+    const nowhere = {
+      fetch: async () => {
+        throw new TypeError('fetch failed')
+      },
+    }
+    const error = await startMcpConnectionAs(as(w, 'admin', nowhere as never), added.id, {
+      owner: 'org',
+    }).catch((e: unknown) => e)
+    expect(error).toMatchObject({ statusCode: 502, code: 'mcp_server_unreachable' })
+    expect((error as Error).message).toContain('could not be reached')
+  })
+
   it('the cached tool list honours its ttlMs and cacheScope; a list with no hint is the admin’s to refresh', async () => {
     const w = await world(db)
     const server = fakeMcpServer({ ttlMs: 300_000 })
     await allow(w)
-    const added = await addMcpServerAs(as(w, 'admin'), body())
+    const added = await addMcpServerAs(answering(as(w, 'admin')), body())
     const t0 = new Date('2026-12-22T10:00:00Z')
     const at = (ms: number) => ({
       client: { fetch: server.fetch, now: () => new Date(t0.getTime() + ms) },
@@ -950,7 +1237,7 @@ describe('MCP 2026-07-28', () => {
     const w2 = await world(db)
     const legacy = fakeMcpServer({ era: 'legacy' })
     await allow(w2)
-    const old = await addMcpServerAs(as(w2, 'admin'), body())
+    const old = await addMcpServerAs(answering(as(w2, 'admin')), body())
     await refreshMcpToolsAs(as(w2, 'admin', legacy), old.id)
     expect((await serverRow(old.id)).toolsCache).toMatchObject({ ttlMs: null })
     const calls = legacy.calls.length

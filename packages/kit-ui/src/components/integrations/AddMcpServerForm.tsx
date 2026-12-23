@@ -25,7 +25,10 @@ import { useAddMcpServer } from '../../hooks/useMcpServers'
 import { FieldError } from '../shared'
 
 /** What a refusal from the server says to a person, beside the field it is about. */
-function refusalWords(error: unknown): { field: 'name' | 'form'; text: string } {
+function refusalWords(error: unknown): { field: 'address' | 'name' | 'form'; text: string } {
+  if (error instanceof ApiError && error.code === 'mcp_server_unreachable') {
+    return { field: 'address', text: error.message }
+  }
   if (error instanceof ApiError && error.code === 'mcp_slug_taken') {
     return { field: 'name', text: 'You already have a connection with that name. Choose another.' }
   }
@@ -52,13 +55,14 @@ export function AddMcpServerForm({
   const [address, setAddress] = useState('')
   const [name, setName] = useState('')
   const [signIn, setSignIn] = useState<IntegrationMcpAuth['kind']>('oauth2')
-  const [ownership, setOwnership] = useState<IntegrationOwnership>('org')
+  const [ownership, setOwnership] = useState<IntegrationOwnership>('user')
   const [touched, setTouched] = useState(false)
   const [refusal, setRefusal] = useState<ReturnType<typeof refusalWords> | null>(null)
 
   useEffect(() => heading.current?.focus(), [])
 
-  const addressProblem = touched ? addressProblemWords(address) : null
+  const addressProblem =
+    refusal?.field === 'address' ? refusal.text : touched ? addressProblemWords(address) : null
   const nameProblem =
     refusal?.field === 'name' ? refusal.text : touched ? nameProblemWords(name) : null
 
@@ -92,7 +96,12 @@ export function AddMcpServerForm({
       }}
     >
       <div className="space-y-1">
-        <h2 id={`${id}-title`} ref={heading} tabIndex={-1} className="text-lg font-semibold">
+        <h2
+          id={`${id}-title`}
+          ref={heading}
+          tabIndex={-1}
+          className="text-base font-semibold leading-6"
+        >
           {MCP_ADD_LABEL}
         </h2>
         <p className="text-sm text-secondary">
@@ -107,7 +116,7 @@ export function AddMcpServerForm({
         </label>
         <input
           id={`${id}-address`}
-          className={`input input-bordered w-full ${addressProblem ? 'input-error' : ''}`}
+          className={`input input-bordered w-full max-w-xl ${addressProblem ? 'input-error' : ''}`}
           type="url"
           inputMode="url"
           autoComplete="off"
@@ -116,7 +125,10 @@ export function AddMcpServerForm({
           value={address}
           aria-invalid={addressProblem ? true : undefined}
           aria-describedby={`${id}-address-help`}
-          onChange={e => setAddress(e.target.value)}
+          onChange={e => {
+            setAddress(e.target.value)
+            if (refusal?.field === 'address') setRefusal(null)
+          }}
         />
         <FieldError message={addressProblem} />
         <p id={`${id}-address-help`} className="text-sm text-muted">
@@ -130,7 +142,7 @@ export function AddMcpServerForm({
         </label>
         <input
           id={`${id}-name`}
-          className={`input input-bordered w-full ${nameProblem ? 'input-error' : ''}`}
+          className={`input input-bordered w-full max-w-xl ${nameProblem ? 'input-error' : ''}`}
           autoComplete="off"
           spellCheck={false}
           maxLength={60}
@@ -189,10 +201,19 @@ export function AddMcpServerForm({
       )}
 
       <div className="flex flex-wrap gap-2">
-        <button type="submit" className="btn btn-primary" disabled={add.isPending}>
+        <button
+          type="submit"
+          className="btn btn-sm btn-primary pointer-coarse:min-h-11"
+          disabled={add.isPending}
+        >
           {add.isPending ? 'Adding…' : 'Add'}
         </button>
-        <button type="button" className="btn btn-ghost" onClick={onCancel} disabled={add.isPending}>
+        <button
+          type="button"
+          className="btn btn-sm btn-outline pointer-coarse:min-h-11"
+          onClick={onCancel}
+          disabled={add.isPending}
+        >
           Cancel
         </button>
       </div>

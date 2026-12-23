@@ -10,8 +10,10 @@
  *
  * `only` shows one integration's card, for its own page in Settings.
  *
- * Technical detail (ids, granted permissions, the vendor's own message) sits behind "Details". The
- * sign-in redirect lands back here with `?connected=<id>` or `?integration_error=<code>`: both are
+ * Every section is visible under its own heading (who can connect, updates from and sends to the
+ * vendor, the organisation's own app); a long list shows its latest few with Show more. Technical
+ * detail (ids, granted permissions, the vendor's own message) is the last section, "Technical
+ * details", apart from the plain words above. The sign-in redirect lands back here with `?connected=<id>` or `?integration_error=<code>`: both are
  * shown above the cards, in the page, and cleared from the address.
  */
 import { CheckCircleIcon, ExclamationTriangleIcon, LinkIcon } from '@heroicons/react/24/outline'
@@ -50,11 +52,26 @@ import {
 } from '../../hooks/useIntegrations'
 import { usePermissions } from '../../hooks/usePermissions'
 import { instanceOf } from '../permissions/AbilityContext'
-import { ConfirmModal, EmptyState, SectionPanelSkeleton } from '../shared'
+import { ConfirmModal, EmptyState, SectionPanelSkeleton, SettingToggle, ShowMore } from '../shared'
 import { ApiKeyForm } from './ApiKeyForm'
 import { BaseUrlField } from './BaseUrlField'
-import { addressFieldId, IntegrationOutbound } from './IntegrationOutbound'
-import { IntegrationUpdates } from './IntegrationUpdates'
+import {
+  CardBlock,
+  CardHeader,
+  CardSection,
+  Fact,
+  FactGroup,
+  Facts,
+  NothingConnected,
+  ROWS_CLASS,
+  TechnicalDetails,
+} from './CardSection'
+import {
+  addressFieldId,
+  IntegrationOutbound,
+  IntegrationOutboundFacts,
+} from './IntegrationOutbound'
+import { IntegrationUpdates, IntegrationUpdatesFacts } from './IntegrationUpdates'
 import { OwnAppSection } from './OwnAppSection'
 
 export interface IntegrationCardsProps {
@@ -208,24 +225,29 @@ function ConnectionRow({
   const state = result?.state ?? connection.state
   const checked = checkedSentence(result?.checkedAt ?? connection.healthCheckedAt)
   return (
-    <li className="space-y-1.5 py-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-medium">
-          {connection.label}{' '}
-          <span className="font-normal text-muted">
-            · {statusLabel(state)}
+    <li className="space-y-1.5 py-3 first:pt-0 last:pb-0">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div className="min-w-0">
+          <p className="text-sm font-medium">{connection.label}</p>
+          <p className="text-sm text-muted">
+            {statusLabel(state)}
             {checked && ` · ${checked}`}
-          </span>
-        </p>
+          </p>
+        </div>
         {canAct && (
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn btn-xs btn-ghost" disabled={busy} onClick={onTest}>
+            <button
+              type="button"
+              className="btn btn-sm btn-outline pointer-coarse:min-h-11"
+              disabled={busy}
+              onClick={onTest}
+            >
               {testing ? TESTING_LABEL : ACTION_LABELS.test}
             </button>
             {canReconnect && (
               <button
                 type="button"
-                className="btn btn-xs btn-ghost"
+                className="btn btn-sm btn-outline pointer-coarse:min-h-11"
                 disabled={busy}
                 onClick={onReconnect}
               >
@@ -235,7 +257,7 @@ function ConnectionRow({
             {state !== 'disconnected' && (
               <button
                 type="button"
-                className="btn btn-xs btn-ghost"
+                className="btn btn-sm btn-outline pointer-coarse:min-h-11"
                 disabled={busy}
                 onClick={onTurnOff}
               >
@@ -257,7 +279,7 @@ const SURFACE_WORDS: Readonly<Record<string, string>> = {
   mcp: 'other AI apps',
 }
 
-/** The technical facts of one connection, behind "Details". */
+/** The technical facts of one connection, in a card's "Technical details". */
 export function ConnectionFacts({
   connection,
   heading,
@@ -266,33 +288,30 @@ export function ConnectionFacts({
   heading: string | null
 }) {
   return (
-    <div className="space-y-1">
-      {heading && <p className="text-sm font-medium">{heading}</p>}
-      <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm text-muted">
-        <dt>Connection id</dt>
-        <dd className="break-all">{connection.id}</dd>
+    <FactGroup title={heading ?? undefined}>
+      <Facts>
+        <Fact name="Connection id">
+          <span className="break-all">{connection.id}</span>
+        </Fact>
         {connection.externalAccountId && (
-          <>
-            <dt>Account id</dt>
-            <dd className="break-all">{connection.externalAccountId}</dd>
-          </>
+          <Fact name="Account id">
+            <span className="break-all">{connection.externalAccountId}</span>
+          </Fact>
         )}
         {connection.scopes.length > 0 && (
-          <>
-            <dt>Granted</dt>
-            <dd className="break-all">{connection.scopes.join(', ')}</dd>
-          </>
+          <Fact name="Granted">
+            <ShowMore items={connection.scopes} noun="granted permissions">
+              {shown => <p className="break-all">{shown.join(', ')}</p>}
+            </ShowMore>
+          </Fact>
         )}
         {connection.lastProblem && (
-          <>
-            <dt>Last error</dt>
-            <dd className="break-words">
-              {connection.lastProblem.code}: {connection.lastProblem.message}
-            </dd>
-          </>
+          <Fact name="Last error">
+            {connection.lastProblem.code}: {connection.lastProblem.message}
+          </Fact>
         )}
-      </dl>
-    </div>
+      </Facts>
+    </FactGroup>
   )
 }
 
@@ -305,6 +324,7 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
   const update = useUpdateIntegrationInstallation()
   const [keyFormFor, setKeyFormFor] = useState<{ connectionId?: string } | null>(null)
   const [confirming, setConfirming] = useState<IntegrationConnection | null>(null)
+  const [confirmingOff, setConfirmingOff] = useState(false)
   const [result, setResult] = useState<TestResult | null>(null)
 
   const { integration, installation } = item
@@ -352,6 +372,15 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
       return at && (!latest || at > latest) ? at : latest
     }, null)
   const checked = status === 'none' || status === 'disconnected' ? null : checkedSentence(checkedAt)
+
+  /**
+   * An admin turning off the organisation's last working account turns the integration off too:
+   * otherwise one people may connect themselves stays offered in chat, with a Connect card.
+   */
+  function turnsIntegrationOff(connection: IntegrationConnection | null): boolean {
+    if (!connection || scope !== 'org' || !mayConfigure || off) return false
+    return !connections.some(c => c.id !== connection.id && c.state !== 'disconnected')
+  }
 
   /** Connecting an integration an admin turned off turns it back on first. */
   async function ensureOn() {
@@ -409,179 +438,217 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
           : 'Your administrator has not entered the address yet.'
         : null
 
-  return (
-    <li className="surface-panel space-y-3" aria-label={integration.title}>
-      <div className="flex items-start gap-3">
-        <IntegrationMark title={integration.title} iconUrl={integration.iconUrl} />
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            <h3 className="text-base font-semibold">{integration.title}</h3>
-            <div className="flex items-center gap-2">
-              {checked && <span className="text-xs text-muted">{checked}</span>}
-              <StatusBadge status={status} off={off} />
-            </div>
-          </div>
-          <Sentence item={item} status={status} showProblem={!(failed && !several)} />
-        </div>
-      </div>
+  const actions = (
+    <>
+      {showMain && !reason && (
+        <button
+          type="button"
+          className="btn btn-sm btn-primary pointer-coarse:min-h-11"
+          disabled={busy || (action === 'test' && !target)}
+          onClick={() => void runMain()}
+        >
+          {mainLabel}
+        </button>
+      )}
+      {/* Turned off, where the admin has no Connect of their own that would turn it back on. */}
+      {off && mayConfigure && !allowedHere && (
+        <button
+          type="button"
+          className="btn btn-sm btn-primary pointer-coarse:min-h-11"
+          disabled={busy}
+          onClick={() => update.mutate({ integrationId: integration.id, body: { enabled: true } })}
+        >
+          Turn on
+        </button>
+      )}
+      {integration.many && ready && connections.length > 0 && (
+        <button
+          type="button"
+          className="btn btn-sm btn-outline pointer-coarse:min-h-11"
+          disabled={busy}
+          onClick={() => void start()}
+        >
+          Add another account
+        </button>
+      )}
+      {!several && active.length > 0 && mayManage && !reason && (
+        <button
+          type="button"
+          className="btn btn-sm btn-outline pointer-coarse:min-h-11"
+          disabled={busy}
+          onClick={() => {
+            setResult(null)
+            setConfirming(active[0] as IntegrationConnection)
+          }}
+        >
+          {TURN_OFF_LABEL}
+        </button>
+      )}
+      {/* Nothing of the organisation's to turn off, and still on: people may connect their own. */}
+      {active.length === 0 && mayConfigure && !off && integration.ownership !== 'org' && (
+        <button
+          type="button"
+          className="btn btn-sm btn-outline pointer-coarse:min-h-11"
+          disabled={busy}
+          onClick={() => {
+            setResult(null)
+            setConfirmingOff(true)
+          }}
+        >
+          {TURN_OFF_LABEL}
+        </button>
+      )}
+    </>
+  )
 
-      {integration.permissions.length > 0 && (
-        <ul className="space-y-0.5 pl-[3.25rem] text-sm text-muted">
-          {integration.permissions.map(p => (
-            <li key={p}>{p}</li>
-          ))}
-        </ul>
+  return (
+    <li className="space-y-4" aria-label={integration.title}>
+      <CardHeader
+        mark={<IntegrationMark title={integration.title} iconUrl={integration.iconUrl} />}
+        title={integration.title}
+        status={
+          <>
+            <StatusBadge status={status} off={off} />
+            {checked && <span className="text-xs text-muted">{checked}</span>}
+          </>
+        }
+        sentence={
+          <>
+            <Sentence item={item} status={status} showProblem={!(failed && !several)} />
+            {reason && <p className="text-sm text-muted">{reason}</p>}
+          </>
+        }
+        outcome={several ? undefined : <TestOutcome title={integration.title} result={result} />}
+        actions={actions}
+      >
+        {integration.permissions.length > 0 && (
+          <CardBlock title="What it can do">
+            <ul className="list-disc space-y-0.5 pl-5 text-sm text-secondary">
+              {integration.permissions.map(p => (
+                <li key={p}>{p}</li>
+              ))}
+            </ul>
+          </CardBlock>
+        )}
+        {mayConfigure && integration.baseUrl && (
+          <div className="border-t border-[color:var(--border-subtle)] pt-4">
+            <BaseUrlField
+              field={integration.baseUrl}
+              installation={installation}
+              busy={busy}
+              inputId={addressFieldId(integration.id)}
+              onSave={baseUrl =>
+                update.mutateAsync({ integrationId: integration.id, body: { baseUrl } })
+              }
+            />
+          </div>
+        )}
+        {several && (
+          <CardBlock title="Connected accounts">
+            <ul className={ROWS_CLASS}>
+              {connections.map(c => (
+                <ConnectionRow
+                  key={c.id}
+                  title={integration.title}
+                  connection={c}
+                  result={result?.connectionId === c.id ? result : null}
+                  canAct={mayManage && ready}
+                  busy={busy}
+                  testing={testingId === c.id}
+                  canReconnect={integration.auth.some(a => a !== 'none')}
+                  onTest={() => runTest(c.id)}
+                  onReconnect={() => void start(c.id)}
+                  onTurnOff={() => {
+                    setResult(null)
+                    setConfirming(c)
+                  }}
+                />
+              ))}
+            </ul>
+          </CardBlock>
+        )}
+      </CardHeader>
+
+      {mayConfigure && integration.ownership !== 'org' && installation && (
+        <CardSection title="Who can connect">
+          <SettingToggle
+            id={`integration-${integration.id}-people-connect`}
+            label="Let people connect their own account"
+            description="Each person connects theirs under My connections."
+            checked={installation.policy.allowUserConnections}
+            disabled={busy}
+            onChange={checked => {
+              setResult(null)
+              update.mutate({
+                integrationId: integration.id,
+                body: { policy: { allowUserConnections: checked } },
+              })
+            }}
+          />
+        </CardSection>
       )}
 
-      {mayConfigure && integration.baseUrl && (
-        <BaseUrlField
-          field={integration.baseUrl}
+      {scope === 'org' && mayManage && mayChangeUpdates && integration.webhooks && (
+        <IntegrationUpdates
+          integration={integration}
+          connections={connections}
+          canReplay={mayChangeUpdates}
+          canRotate={mayChangeUpdates}
+        />
+      )}
+      {scope === 'org' && mayChangeUpdates && (
+        <IntegrationOutbound integration={integration} installation={installation} />
+      )}
+      {mayConfigure && integration.auth.includes('oauth2') && !integration.discoversSignIn && (
+        <OwnAppSection
+          integration={integration}
           installation={installation}
           busy={busy}
-          inputId={addressFieldId(integration.id)}
-          onSave={baseUrl =>
-            update.mutateAsync({ integrationId: integration.id, body: { baseUrl } })
-          }
+          onSave={body => update.mutateAsync({ integrationId: integration.id, body })}
         />
       )}
 
-      {several ? (
-        <ul className="divide-y divide-[color:var(--border-subtle)] pl-[3.25rem]">
-          {connections.map(c => (
-            <ConnectionRow
-              key={c.id}
-              title={integration.title}
-              connection={c}
-              result={result?.connectionId === c.id ? result : null}
-              canAct={mayManage && ready}
-              busy={busy}
-              testing={testingId === c.id}
-              canReconnect={integration.auth.some(a => a !== 'none')}
-              onTest={() => runTest(c.id)}
-              onReconnect={() => void start(c.id)}
-              onTurnOff={() => {
-                setResult(null)
-                setConfirming(c)
-              }}
-            />
-          ))}
-        </ul>
-      ) : (
-        <div className="pl-[3.25rem]">
-          <TestOutcome title={integration.title} result={result} />
-        </div>
-      )}
-
-      <div className="flex flex-wrap items-center gap-2 pl-[3.25rem]">
-        {showMain && !reason ? (
-          <button
-            type="button"
-            className="btn btn-sm btn-primary pointer-coarse:min-h-11"
-            disabled={busy || (action === 'test' && !target)}
-            onClick={() => void runMain()}
-          >
-            {mainLabel}
-          </button>
-        ) : (
-          reason && <p className="text-sm text-muted">{reason}</p>
-        )}
-        {!several && active.length > 0 && mayManage && !reason && (
-          <button
-            type="button"
-            className="btn btn-sm btn-ghost pointer-coarse:min-h-11"
-            disabled={busy}
-            onClick={() => {
-              setResult(null)
-              setConfirming(active[0] as IntegrationConnection)
-            }}
-          >
-            {TURN_OFF_LABEL}
-          </button>
-        )}
-        {integration.many && ready && connections.length > 0 && (
-          <button
-            type="button"
-            className="btn btn-sm btn-ghost pointer-coarse:min-h-11"
-            disabled={busy}
-            onClick={() => void start()}
-          >
-            Add another account
-          </button>
-        )}
-      </div>
-
-      {mayConfigure && integration.ownership !== 'org' && installation && (
-        <fieldset className="space-y-1 pl-[3.25rem]">
-          <legend className="text-sm font-medium">Who can connect</legend>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="checkbox checkbox-sm"
-              checked={installation.policy.allowUserConnections}
-              disabled={busy}
-              onChange={e => {
-                setResult(null)
-                update.mutate({
-                  integrationId: integration.id,
-                  body: { policy: { allowUserConnections: e.target.checked } },
-                })
-              }}
-            />
-            Let people connect their own account
-          </label>
-        </fieldset>
-      )}
-
-      <details className="pl-[3.25rem]">
-        <summary className="cursor-pointer text-sm text-muted">Details</summary>
-        <div className="mt-2 space-y-3">
-          <p className="text-sm text-muted">
-            Integration id <span className="break-all">{integration.id}</span>
+      <TechnicalDetails>
+        <FactGroup>
+          <Facts>
+            <Fact name="Integration id">
+              <span className="break-all">{integration.id}</span>
+            </Fact>
             {integration.oauthFlows.length > 0 && (
-              <> · Sign-in: {integration.oauthFlows.join(', ')}</>
+              <Fact name="Sign-in">{integration.oauthFlows.join(', ')}</Fact>
             )}
-          </p>
-          {integration.usedWithoutAsking && integration.usedWithoutAsking.length > 0 && (
-            <div className="text-sm text-muted">
-              <p>Used without asking in:</p>
-              <ul className="list-disc pl-5">
-                {integration.usedWithoutAsking.map(u => (
-                  <li key={u.tool}>
-                    <span className="break-all">{u.tool}</span> (
-                    {u.surfaces.map(s => SURFACE_WORDS[s] ?? s).join(', ')})
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {connections.length === 0 ? (
-            <p className="text-sm text-muted">Nothing is connected yet.</p>
-          ) : (
-            connections.map(c => (
-              <ConnectionFacts key={c.id} connection={c} heading={several ? c.label : null} />
-            ))
-          )}
-          {scope === 'org' && mayManage && mayChangeUpdates && integration.webhooks && (
-            <IntegrationUpdates
-              integration={integration}
-              connections={connections}
-              canReplay={mayChangeUpdates}
-              canRotate={mayChangeUpdates}
-            />
-          )}
-          {scope === 'org' && mayChangeUpdates && (
-            <IntegrationOutbound integration={integration} installation={installation} />
-          )}
-          {mayConfigure && integration.auth.includes('oauth2') && !integration.discoversSignIn && (
-            <OwnAppSection
-              integration={integration}
-              installation={installation}
-              busy={busy}
-              onSave={body => update.mutateAsync({ integrationId: integration.id, body })}
-            />
-          )}
-        </div>
-      </details>
+            {integration.usedWithoutAsking && integration.usedWithoutAsking.length > 0 && (
+              <Fact name="Used without asking in">
+                <ShowMore items={integration.usedWithoutAsking} noun="tools used without asking">
+                  {shown => (
+                    <ul className="space-y-0.5">
+                      {shown.map(u => (
+                        <li key={u.tool}>
+                          <span className="break-all">{u.tool}</span> (
+                          {u.surfaces.map(s => SURFACE_WORDS[s] ?? s).join(', ')})
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </ShowMore>
+              </Fact>
+            )}
+          </Facts>
+        </FactGroup>
+        {connections.length === 0 ? (
+          <NothingConnected />
+        ) : (
+          connections.map(c => (
+            <ConnectionFacts key={c.id} connection={c} heading={several ? c.label : 'Connection'} />
+          ))
+        )}
+        {scope === 'org' && mayManage && mayChangeUpdates && integration.webhooks && (
+          <IntegrationUpdatesFacts integration={integration} />
+        )}
+        {scope === 'org' && mayChangeUpdates && (
+          <IntegrationOutboundFacts integration={integration} installation={installation} />
+        )}
+      </TechnicalDetails>
 
       <ApiKeyForm
         open={keyFormFor !== null}
@@ -606,16 +673,47 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
         }}
       />
       <ConfirmModal
+        isOpen={confirmingOff}
+        title={`Turn off ${integration.title}?`}
+        message={`${integration.title} is turned off for everyone, and its tools leave chat and agents, until an admin connects it again. What it already collected stays.`}
+        confirmText={TURN_OFF_LABEL}
+        confirmButtonClass="btn-error"
+        isLoading={update.isPending}
+        onCancel={() => setConfirmingOff(false)}
+        onConfirm={() =>
+          update.mutate(
+            { integrationId: integration.id, body: { enabled: false } },
+            { onSuccess: () => setConfirmingOff(false) }
+          )
+        }
+      />
+      <ConfirmModal
         isOpen={confirming !== null}
         title={`Turn off ${integration.title}?`}
-        message={`${integration.title} stops working until someone connects it again. What it already collected stays.`}
+        message={
+          turnsIntegrationOff(confirming)
+            ? `${integration.title} is turned off for everyone, and its tools leave chat and agents, until an admin connects it again. What it already collected stays.`
+            : `${integration.title} stops working until someone connects it again. What it already collected stays.`
+        }
         confirmText={TURN_OFF_LABEL}
         confirmButtonClass="btn-error"
         isLoading={turnOff.isPending}
         onCancel={() => setConfirming(null)}
-        onConfirm={() =>
-          confirming && turnOff.mutate(confirming.id, { onSuccess: () => setConfirming(null) })
-        }
+        onConfirm={() => {
+          if (!confirming) return
+          const offForEveryone = turnsIntegrationOff(confirming)
+          turnOff.mutate(confirming.id, {
+            onSuccess: async () => {
+              if (offForEveryone) {
+                await update.mutateAsync({
+                  integrationId: integration.id,
+                  body: { enabled: false },
+                })
+              }
+              setConfirming(null)
+            },
+          })
+        }}
       />
     </li>
   )
@@ -738,7 +836,7 @@ export function IntegrationCards({
           />
         )
       ) : (
-        <ul className="space-y-3">
+        <ul className="space-y-10">
           {items.map(item => (
             <Card key={item.integration.id} item={item} scope={scope} returnTo={returnTo} />
           ))}

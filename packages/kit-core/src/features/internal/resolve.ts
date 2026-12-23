@@ -3,7 +3,8 @@
  *
  * There are two sources, and they answer different questions:
  *
- *   1. `[vars]` (`FEATURES_ENABLED`) — does this surface exist in this deployment at all? Config,
+ *   1. `[vars]` (`FEATURES_ENABLED`, `FEATURES_DISABLED`) — does this surface exist in this
+ *      deployment at all? Config,
  *      because a surface that ships dark has to be dark on the FIRST request of a new deploy,
  *      before any row exists, and config is the only source with no bootstrap problem.
  *   2. `feature_flags` + `tenant_feature_overrides` — among deployments where it exists, which
@@ -15,7 +16,10 @@
  */
 
 import {
+  CORE_FEATURE_FLAGS,
+  type CoreFeatureName,
   evaluateFeaturesIn,
+  type FeatureDefinition,
   type FeatureFlagEvaluationBase,
   type FeatureName,
 } from '@rocketflare/kit-contracts/registry/features'
@@ -33,6 +37,30 @@ export function deploymentFeatures(cfg: CoreConfig, units: readonly CoreUnit[]):
     ...cfg.FEATURES_ENABLED,
     ...units.flatMap(u => u.deploymentFeatures?.(asAppConfig(cfg)) ?? []),
   ]
+}
+
+/**
+ * Does this deployment ship `key` at all, before any rollout: not in `FEATURES_DISABLED`, and, for
+ * an `environmentGated` flag, in `deploymentFeatures`. A key `flags` does not have is never shipped.
+ */
+export function shipsFeature(
+  cfg: CoreConfig,
+  flags: Readonly<Record<string, FeatureDefinition>>,
+  units: readonly CoreUnit[],
+  key: string
+): boolean {
+  const definition = Object.hasOwn(flags, key) ? flags[key] : undefined
+  if (!definition || cfg.FEATURES_DISABLED.includes(key)) return false
+  return !definition.environmentGated || deploymentFeatures(cfg, units).includes(key)
+}
+
+/** `shipsFeature` for one of the kit's own flags, where only the config and the units are at hand. */
+export function shipsCoreFeature(
+  cfg: CoreConfig,
+  units: readonly CoreUnit[],
+  key: CoreFeatureName
+): boolean {
+  return shipsFeature(cfg, CORE_FEATURE_FLAGS, units, key)
 }
 
 /** Who the flags are being resolved for. Either id may be absent (a session with no membership). */
@@ -69,6 +97,7 @@ export async function resolveFeatures(
     tenantId: subject.tenantId,
     userId: subject.userId,
     environmentEnabled: deploymentFeatures(cfg, host.units),
+    environmentDisabled: cfg.FEATURES_DISABLED,
     aheadOfRollout: subject.aheadOfRollout === true,
   })
 }

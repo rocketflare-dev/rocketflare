@@ -17,7 +17,6 @@ import {
   type IntegrationMcpToolProblem,
   type IntegrationOwnership,
   integrationMcpServerSlugSchema,
-  mcpPersonalChoiceAllowed,
   publicHttpsUrlProblem,
 } from '@rocketflare/kit-contracts/integrations'
 
@@ -90,9 +89,6 @@ export function approvalLabel(approval: IntegrationMcpToolApproval): string {
   return MCP_APPROVAL_CHOICES.find(c => c.value === approval)?.label ?? approval
 }
 
-/** Beside a tool's choice in My connections while it is the organisation's own. */
-export const SET_BY_ORGANISATION_LABEL = 'Set by your organisation'
-
 /** Puts a tool, or every tool, back to what the organisation chose. */
 export const BACK_TO_ORGANISATION_LABEL = "Back to your organisation's setting"
 
@@ -100,10 +96,32 @@ export const BACK_TO_ORGANISATION_LABEL = "Back to your organisation's setting"
 export const MY_TOOLS_HELP =
   'Your organisation decides what each tool may do. You can make any of them stricter for your own account, never looser.'
 
-/** Which choices a person is offered where the organisation chose `floor`: that one, and every stricter. */
-export function personalChoices(floor: IntegrationMcpToolApproval): typeof MCP_APPROVAL_CHOICES {
-  return MCP_APPROVAL_CHOICES.filter(c => mcpPersonalChoiceAllowed(floor, c.value))
+/**
+ * A row in a person's own list says nothing while the tool follows the organisation's choice. An
+ * icon shows only where they would otherwise miss something, saying these words on hover and focus.
+ * This one sits beside a tool the organisation turned off: the person cannot turn it on.
+ */
+export const LOCKED_BY_ORGANISATION_WORDS =
+  "Your organisation turned this tool off. You can't turn it on for your own account."
+
+/** Beside a tool the person made stricter: their own choice, and what the organisation chose. */
+export function ownChoiceWords(floor: IntegrationMcpToolApproval): string {
+  return `Your own choice. Your organisation chose ${approvalLabel(floor)}; you made it stricter for your own account.`
 }
+
+/** The per-tool way back, naming what it goes back to. */
+export function backToOrganisationWords(floor: IntegrationMcpToolApproval): string {
+  return `${BACK_TO_ORGANISATION_LABEL}: ${approvalLabel(floor)}`
+}
+
+/** Under a choice a person cannot pick for one tool, because it is looser than the organisation's. */
+export function looserThanOrganisationWords(floor: IntegrationMcpToolApproval): string {
+  return `Your organisation chose ${approvalLabel(floor)}. You can make it stricter for your own account, not looser.`
+}
+
+/** Under Always allow on a group's choice in a person's own list. */
+export const GROUP_ALLOW_NOT_YOURS_WORDS =
+  'Your organisation decides which tools may run without asking.'
 
 /** What the opened row says of the organisation's choice. */
 export function organisationChoseSentence(floor: IntegrationMcpToolApproval): string {
@@ -131,8 +149,12 @@ export function policyOverrideNote(policy: IntegrationMcpServerPolicy): string |
   return null
 }
 
-/** Beside a tool set to Always allow while the organisation's setting makes every tool ask first. */
-export const ASKS_ANYWAY_LABEL = 'Asks first'
+/**
+ * What the icon beside a tool set to Always allow says, on hover and focus, while the
+ * organisation's setting makes every tool ask first.
+ */
+export const ASKS_ANYWAY_WORDS =
+  'Asks first: the organisation’s setting makes every tool ask before it is used, even one set to Always allow.'
 
 /**
  * The confirmation before a tool that changes things, or a group of them, runs without asking.
@@ -171,13 +193,13 @@ export const MCP_AUTH_CHOICES: readonly {
   },
 ]
 
-/** Whose account the connection uses. */
+/** Whose account the connection uses, the most common first (the add form's default). */
 export const MCP_OWNERSHIP_CHOICES: readonly {
   value: IntegrationOwnership
   label: string
 }[] = [
-  { value: 'org', label: 'One account for everyone' },
   { value: 'user', label: 'Each person uses their own account' },
+  { value: 'org', label: 'One account for everyone' },
   { value: 'both', label: 'Either' },
 ]
 
@@ -198,6 +220,19 @@ export function addressProblemWords(value: string): string | null {
     return 'Use an address on the internet, not one inside a private network.'
   }
   return 'Enter the full address, starting with https://'
+}
+
+/** The edit form's warning, before a new address or sign-in is saved. */
+export function editSignsOutSentence(title: string): string {
+  return `Changing the address signs everyone out of ${title}. They connect again, and you choose its tools again.`
+}
+
+/** The name, checked as the server does, said plainly. Null when it is fine. */
+export function titleProblemWords(title: string): string | null {
+  const text = title.trim()
+  if (!text) return 'Enter a name.'
+  if (text.length > 120) return 'Use a shorter name.'
+  return null
 }
 
 /** What agents will call the tools, from the name a person typed: lower case, dashes, 24 letters at most. */

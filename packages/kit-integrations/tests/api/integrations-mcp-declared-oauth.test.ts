@@ -202,14 +202,12 @@ describe('a declared MCP integration signs in by discovery', () => {
     ).toEqual({ status: 502, code: 'mcp_sign_in_unavailable' })
     // The app's own address cannot be a client id (a local development address).
     const local = { ...cfgZ, APP_URL: 'http://localhost:3000' } as IntegrationsScope['cfg']
-    expect(
-      await code(() =>
-        startConnectionAs(as(w, 'admin', fakeMcpServer(), local), 'acme', {
-          method: 'oauth2',
-          owner: 'org',
-        })
-      )
-    ).toEqual({ status: 502, code: 'mcp_sign_in_unavailable' })
+    const fromLocal = await startConnectionAs(as(w, 'admin', fakeMcpServer(), local), 'acme', {
+      method: 'oauth2',
+      owner: 'org',
+    }).catch((e: unknown) => e)
+    expect(fromLocal).toMatchObject({ statusCode: 502, code: 'mcp_sign_in_unavailable' })
+    expect((fromLocal as Error).message).toContain('public https address')
     // An authorization server off the public https hosts is refused, not followed.
     const evil = fakeMcpServer({ asMeta: { token_endpoint: 'http://auth.acme.example.com/token' } })
     expect(

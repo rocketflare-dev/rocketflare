@@ -263,6 +263,12 @@ const coreShape = (defaults: CoreConfigDefaults) => ({
    */
   FEATURES_ENABLED: csvKeys,
   /**
+   * Layer 1's kill switch: the feature keys this deployment turns OFF for every organisation and
+   * person, environment-gated or not, whatever Admin → Feature flags or an organisation's override
+   * says. Blank means none. It wins over `FEATURES_ENABLED` and a unit's `deploymentFeatures`.
+   */
+  FEATURES_DISABLED: csvKeys,
+  /**
    * Generic OpenID Connect sign-in (`providers/oidc.ts`). Unset → no `oidc` provider, the login
    * page is exactly what it was. Set it to the issuer's `issuer` value VERBATIM (trailing slash
    * included when the issuer has one) — discovery must echo it back or sign-in is refused.

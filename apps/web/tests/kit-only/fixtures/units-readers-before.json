@@ -363,6 +363,8 @@
     "PUT /api/integrations/mcp/connections/:id/tools",
     "PUT /api/integrations/mcp/connections/:id/tools",
     "DELETE /api/integrations/mcp/connections/:id/tools",
+    "PATCH /api/integrations/mcp/servers/:id",
+    "PATCH /api/integrations/mcp/servers/:id",
     "DELETE /api/integrations/mcp/servers/:id",
     "GET /api/integrations/webhooks/deliveries",
     "GET /api/integrations/webhooks/deliveries",
@@ -1225,7 +1227,7 @@
     }
   },
   "tenantFeatures": {
-    "none": [],
+    "none": ["mcp"],
     "all": ["mcp"]
   }
 }
