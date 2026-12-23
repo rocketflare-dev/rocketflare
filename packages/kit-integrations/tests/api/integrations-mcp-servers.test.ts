@@ -1134,7 +1134,10 @@ describe('MCP 2026-07-28', () => {
     const w = await world(db)
     await allow(w)
     const local = { ...APP, APP_URL: 'http://localhost:3000' } as IntegrationsScope['cfg']
-    const added = await addMcpServerAs(as(w, 'admin'), body({ auth: { kind: 'oauth2' } }))
+    const added = await addMcpServerAs(
+      answering(as(w, 'admin')),
+      body({ auth: { kind: 'oauth2' } })
+    )
     const error = await startMcpConnectionAs(
       as(w, 'admin', fakeMcpServer(), { cfg: local }),
       added.id,
@@ -1148,7 +1151,10 @@ describe('MCP 2026-07-28', () => {
   it('a sign-in to an address that does not answer says so, not that the server has no sign-in', async () => {
     const w = await world(db)
     await allow(w)
-    const added = await addMcpServerAs(as(w, 'admin'), body({ auth: { kind: 'oauth2' } }))
+    const added = await addMcpServerAs(
+      answering(as(w, 'admin')),
+      body({ auth: { kind: 'oauth2' } })
+    )
     const nowhere = {
       fetch: async () => {
         throw new TypeError('fetch failed')

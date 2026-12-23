@@ -448,7 +448,7 @@ checkout.
 
 An AI client connects at `/mcp` (or `/mcp/t/<slug>` for one organisation) with an OAuth access token and acts as one
 person in one organisation, with that person's permissions and nothing more. The `mcp` flag ships on
-(`FEATURES_DISABLED` turns it off); each organisation's admin turns it on at Settings → MCP, off by default
+(`FEATURES_DISABLED` turns it off); each organisation's admin turns it on at Settings → MCP server, off by default
 (`createMcpConfig` in the app's `src/config.ts` sets where an organisation starts). Tools are the list chat uses,
 filtered by the person's access and the organisation's exposure (`read_only` by default, `all` or `selected`). A unit
 open to the person adds its prompts (slash commands, `mcpPrompts`) and a line to the instructions (`mcpInstructions`).

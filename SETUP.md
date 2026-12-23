@@ -511,7 +511,7 @@ Verify: `pnpm cli features list --json` prints the flags in effect.
 
 ### 2.10 MCP server: let AI clients connect `[ready]`
 The app is an MCP server at `<APP_URL>/mcp` (`docs/CONCEPTS.md` §19), off in each organisation until its admin
-turns it on: as an owner or admin, **Settings → MCP**, turn it on, choose which tools are offered (read-only ones by
+turns it on: as an owner or admin, **Settings → MCP server**, turn it on, choose which tools are offered (read-only ones by
 default) and who may connect (everyone by default). For new organisations to start with it on, compose
 `createMcpConfig({ MCP_ENABLED_DEFAULT: true })` in `apps/web/src/config.ts`.
 

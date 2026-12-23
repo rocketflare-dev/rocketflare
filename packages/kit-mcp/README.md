@@ -40,7 +40,7 @@ the `mcp` flag is off, and 403 until the organisation turns it on.
 - **A limit or a change to how a call runs:** `runMcpToolCall` in `server.ts`, its key in `config.ts`
 - **A setting an organisation starts with:** a key in `createMcpConfig` (`config.ts`), read where the
   settings default (`internal/settings.ts`)
-- **An endpoint for Settings → MCP:** an `…As` entry point in `admin.ts`, called by the app's route. It
+- **An endpoint for Settings → MCP server:** an `…As` entry point in `admin.ts`, called by the app's route. It
   checks the `mcp` flag, then the ability, then the raw id
 - **A table:** `tables/`, re-exported from `schema.ts`
 - **A sweep:** a cron on `unit.ts`, its body in `retention.ts`

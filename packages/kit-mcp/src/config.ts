@@ -21,7 +21,7 @@ export interface McpConfigDefaults {
 export function createMcpConfig(defaults: McpConfigDefaults = {}) {
   return configSlice({
     /**
-     * Whether the MCP server is on in an organisation whose admins have never saved Settings → MCP.
+     * Whether the MCP server is on in an organisation whose admins have never saved Settings → MCP server.
      * Once they save, their choice holds; until then, changing this changes theirs.
      */
     MCP_ENABLED_DEFAULT: optionalBoolean(defaults.MCP_ENABLED_DEFAULT ?? false),

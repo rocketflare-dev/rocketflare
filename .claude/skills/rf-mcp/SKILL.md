@@ -19,7 +19,7 @@ A client signs in with the app's own login and acts as that one person in one or
 
 1. Add `mcp` to `FEATURES_ENABLED`: in `apps/web/.dev.vars` locally; deployed, in the `[vars]` of **both**
    wrangler tomls.
-2. In each organisation, an owner or admin opens **Settings → MCP** and turns it on (it is off by default),
+2. In each organisation, an owner or admin opens **Settings → MCP server** and turns it on (it is off by default),
    chooses **who can connect** (everyone, admins only, or chosen groups) and the **exposure** (read-only tools
    by default; "Enable all" adds write tools; or Selected), and copies the **server URL**.
 3. Check: `curl -si -X POST <APP_URL>/mcp` answers 401 with a `WWW-Authenticate` header. 404 means step 1 is
@@ -40,7 +40,7 @@ A global admin can narrow it per organisation at `/admin/feature-flags`.
 3. **Test** with `callMcpTool(db, '<tool>', { as, tenant })` from `@testkit/integration`: a member of a second
    organisation (rows absent); someone outside the group, for group-visible rows; a write tool under
    `exposure: 'read_only'` (not listed) and with `scopes: ['mcp:read']` (refused).
-4. `pnpm gate`. Then Settings → MCP lists the tool under its provider; a greyed one says why.
+4. `pnpm gate`. Then Settings → MCP server lists the tool under its provider; a greyed one says why.
 
 ## 3. Test it with a real client
 
@@ -75,7 +75,7 @@ Turn MCP on at the tunnel's address, copy the URL shown there, then:
 | 403 `mcp_not_allowed` | not a member, a support role, or outside "who can connect" |
 | 403 `insufficient_scope` | a write tool on a read-only connection: the client asks again, and the person consents |
 | `rate_limited` | wait `retryAfterSeconds`, or raise `MCP_CALLS_PER_GRANT_PER_MINUTE`, `MCP_CALLS_PER_USER_PER_MINUTE` or `MCP_CALLS_PER_TENANT_PER_MINUTE` in both tomls |
-| a tool is greyed in Settings → MCP | `not_on_mcp`: its `surfaces`. `terminal`: no handler. `approval`: an approval-gated tool never reaches MCP |
+| a tool is greyed in Settings → MCP server | `not_on_mcp`: its `surfaces`. `terminal`: no handler. `approval`: an approval-gated tool never reaches MCP |
 | a tool is not offered to the client | a write tool under read-only exposure, or not ticked under Selected |
 | a tool is nowhere | the plugin's flag is off for the organisation, or the server log says `plugin tools failed` or `plugin tool left out` |
 | "The client metadata document could not be used" | the `reason` is in the server log line `oauth: client metadata document refused` |

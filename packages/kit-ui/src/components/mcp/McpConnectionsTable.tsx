@@ -1,5 +1,5 @@
 /**
- * The MCP connections table, in its two places: Settings → MCP (every connection in the
+ * The MCP connections table, in its two places: Settings → MCP server (every connection in the
  * organisation — who, through which client) and Profile → Connected apps (the reader's own, in
  * every organisation). Each row names the client by what its metadata document CLAIMS and by the
  * host its `client_id` was fetched from — the host is the verified part. Revoking asks first; the

@@ -719,7 +719,7 @@ export async function updateMcpServerAs(
     return toMcpServer(updated, await exposuresOf(db, row.tenantId, [row.id]))
   }
 
-  const policy = await readMcpPolicy(db, row.tenantId)
+  const policy = await readMcpPolicy(db, scope.cfg, row.tenantId)
   if (!policyOn(policy.mcpServers)) {
     throw new ConflictError(
       'The organisation does not allow MCP servers. Change the policy first.',

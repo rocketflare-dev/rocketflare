@@ -1183,7 +1183,7 @@
     "kit-integrations": {
       "name": "@rocketflare/kit-integrations",
       "version": "1.14.0",
-      "digest": "f3e30f2ada56857f63d3ba8030f809ca2d1bdcb668a0f41cce832b2fc2b55a89",
+      "digest": "004389bb5c72a8c304634d8850d5342f5ad6b1f4bc60b11f4376c07fc1152215",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1237,7 +1237,7 @@
         "src/management.ts": "7f05e50f42e0f4e27775d1c8049bea0b8309c0f0edb63320742ff99052329812",
         "src/mcp-connect.ts": "7d533edc73cd0a06fb87ceb2ce76ed3c821a215fc69e76dcb0acd2f1f10ecbf5",
         "src/mcp-personal.ts": "9c1970fb1563d21b8a7cf87b2a18829c185d7b5e37f05f2f67e3a2e1f8e97a88",
-        "src/mcp.ts": "8252ecd8976906405c9a77782c4f2a7ea4c4bba84553ae9cc6acd770ff0f276b",
+        "src/mcp.ts": "25e5e609787f07c87a1c8957a2626155d7ebd0afd56a2f516264e3eda44eae89",
         "src/notices.ts": "289e4f7624bac61fa1ffa1aeb938d2e3f6e65a921812d22875eb51088be31bc8",
         "src/outbound-job.ts": "ed702c264ee9435a54eb6b38cd01e2ed5c99503509adbfa6e35995571f0bcebe",
         "src/outbound.ts": "8d3239e0fb5a1de87e4a6d12714274719c4a9be794454da897f135bba6fb1f7c",
@@ -1276,7 +1276,7 @@
         "tests/api/integrations-mcp-direct.test.ts": "e9f1284e3e9c6803520c6b9c8319308c6f8d466a8f932578d70c820bc5114c45",
         "tests/api/integrations-mcp-fake.ts": "d8eeb81956dd0b97a3550e1a93989a66add1de88e392db7540ee4146d1a6faff",
         "tests/api/integrations-mcp-personal.test.ts": "bf5a230e214f6333f351a856bbabcc383d74952e3264a818c17222a6a4a7102a",
-        "tests/api/integrations-mcp-servers.test.ts": "399ba0da51c34cff0b684650a3bb5798c132306adc4748563bebd9a1cbd8fc26",
+        "tests/api/integrations-mcp-servers.test.ts": "eb99c643a95ea1564f9537ed513e4b1e6fafd4c8bc6cb0200d2f86f902abe42b",
         "tests/api/integrations-mcp-tables.test.ts": "4bf9a9677d60073dc91f845b84252bddc122f1dc0322083f73e0b810e1f6e67f",
         "tests/api/integrations-mcp-tools.test.ts": "de056d4d321b9092ffed8b3d7f0798e99b67b1e666f696cf19ee143b79a4445f",
         "tests/api/integrations-mcp-transport.test.ts": "4de229c8a09b35f7841ea1e8e2a8bbe9a15f8d24ebc71b11edb0e2241affb637",
@@ -1318,7 +1318,7 @@
     "kit-mcp": {
       "name": "@rocketflare/kit-mcp",
       "version": "1.14.0",
-      "digest": "3116a96978528922d21a2ad95f1c312423587f39b1c4620a5d3bc99197572c46",
+      "digest": "c978eddbacaabf3ba2f13b86c0972e480037da7674760f41c586cfee04b7a84e",
       "dependencies": {
         "@modelcontextprotocol/server": "2.4.0",
         "drizzle-orm": "0.45.4",
@@ -1332,12 +1332,12 @@
       },
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
-        "README.md": "2aebdd77f1f15824e41f09dfe86cb196b317899a2ea7359ea1df14b99f84a28d",
+        "README.md": "18bf5080c7f54cc738738ffbbf86e549a688ade88f96a27ff6eb180af05920bc",
         "package.json": "4623964c1ec42d904c3aad77c872a58e65d956521fc70d6b422704f96b4503fe",
         "src/admin.ts": "05822d8eb77f09369b378ab0eac7fe4a7ba88a4b9bb9f479b959149177918be7",
         "src/authorization.ts": "ffb4e12c1623067bd8023a55448b623205726636ebac8c7da1a65f5bd7f62830",
         "src/cimd.ts": "21e45ea4bd7bc173d8e2825af0c8f89e6eddd47fa029ae4fa815e5c7a37f7ad8",
-        "src/config.ts": "c1e9992e1378011383654bc3adc776c896188536f0ad46c47b6b1e737619ab1c",
+        "src/config.ts": "b78c0d58033b2d9b656d985dbf304309136f60bd7b25b836db19dda99a737640",
         "src/connections.ts": "1126ac383cabae530e0e0c55075b55fb7c6aa877315e32858e70ac232dbfa6bb",
         "src/internal/caller.ts": "a70c81eda4bd8e18fffd5880aa527e3719caf5f49b4d6f31e0ad4bc1bb35a72a",
         "src/internal/database.ts": "37c4e03478dc4370d488bd0fad0de7e409ba3df239de57ae1935dc260edc0c7a",
@@ -2346,7 +2346,7 @@
     "kit-ui": {
       "name": "@rocketflare/kit-ui",
       "version": "1.14.0",
-      "digest": "9ec33efd7c6b7690a552bfe7fa14f16694828f8859771460c87d290c4bf348cd",
+      "digest": "03e158231da902924c0eeb946e53d9d19936273695c53c4a5efb773d537b3584",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@heroicons/react": "2.2.0",
@@ -2446,7 +2446,7 @@
         "src/components/knowledge/FactParts.tsx": "dd04cc1a12c80cbf1edb31f1f204e1c9beb30ce6e5406d9e4b654f9b704157b8",
         "src/components/knowledge/PossibleMatch.tsx": "e88cdb88d71cda9d07b4eae5dbe2e996b140350944fb65c98f4141f73ff9c1c6",
         "src/components/knowledge/ReviewItem.tsx": "983a419b801a2e8aa95949cd279b15fc1eac0ff3d7230ee636ac1a4218759a13",
-        "src/components/mcp/McpConnectionsTable.tsx": "9507f3058ff8f06f3364a1db44c311cbb57c81ff7f7edafed6dcd6ece161629d",
+        "src/components/mcp/McpConnectionsTable.tsx": "bcb6439d3732855316109e44feeecec84fe8c8d80534c377a130188a2f79bb29",
         "src/components/permissions/AbilityContext.tsx": "50f12c7e57f268d28f544e8d18184032fd4ed026d943cb96b775f32470c2102b",
         "src/components/permissions/IfCan.tsx": "e1f952413e801fcdc23ac2958214687905e4db09bb4fea3f79ac7a5c89c2f224",
         "src/components/permissions/RoleBadge.tsx": "d1a49e6d0a469c107f036f2163720b77665f1e522acbdbd9d1ced1db1035c001",
