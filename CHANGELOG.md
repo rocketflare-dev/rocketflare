@@ -7,6 +7,11 @@ copy of the kit forward without recreating anything its owner deleted.
 If you are running a copy: `pnpm kit:upgrade` tells you which of these you are missing. The 0.x
 notes are on the [`0.52` branch](https://github.com/rocketflare-dev/rocketflare/tree/0.52/docs/upgrades).
 
+## 1.15.0 — 2026-12-23
+
+Chat asks a person before a tool that needs approval runs: a card shows what it will send with Approve and Cancel, and Approve re-checks the tool, then runs it once as them. The kit gains `kit:integrations`: organisations and people connect outside services and remote MCP servers, with sealed credentials, per-tool approval, inbound and outbound webhooks, and health notices. The `mcp` flag ships on with no `FEATURES_ENABLED` entry, a new `FEATURES_DISABLED` var turns any flag off for the whole deployment, and the app can choose in code whether new organisations start with the MCP server on.
+[Porting note](docs/upgrades/1.15.0.md).
+
 ## 1.14.0 — 2026-12-22
 
 The kit's examples move into their own package, added back with `pnpm examples add`; units gain MCP slash commands and instructions and an `openChat` door for their own model loops; mail carries `bcc`, `replyTo` and checked headers; `*.localhost` hosts work in development; and under single tenancy with open sign-up a returning account with no membership joins unless it left or was removed.
