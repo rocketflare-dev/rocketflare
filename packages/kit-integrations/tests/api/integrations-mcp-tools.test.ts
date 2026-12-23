@@ -426,7 +426,7 @@ describe('R7 the organisation’s policy decides, per request', () => {
     // The tools read the same answer, and a server may be added without saving a policy first.
     expect(await policyOf({ db: w.db, cfg: asks } as never, w.tenant.id)).toBe('trusted_only')
     expect(await policyOf({ db: w.db, cfg: cfgZ } as never, w.tenant.id)).toBe('off')
-    await addMcpServerAs(as(w, 'admin', undefined, { cfg: asks }), {
+    await addMcpServerAs(answering(as(w, 'admin', undefined, { cfg: asks })), {
       slug: 'acme',
       title: 'Acme',
       url: MCP_URL,

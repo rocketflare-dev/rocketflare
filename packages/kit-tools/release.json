@@ -10,7 +10,7 @@
     "kit-agents": {
       "name": "@rocketflare/kit-agents",
       "version": "1.14.0",
-      "digest": "df2bd5186f49b3c0d20a193ab2fbdcb117cf16e39425c76cd492f4b6ff764190",
+      "digest": "1a551ddc90df4d44d7d6bd65c41dfe264a02046b925cd806bd4d7b613ca1b3e5",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -109,7 +109,7 @@
         "tests/api/agent-run-committed.test.ts": "556869828eed31d5a290e22bab58dce5cde79c08e9f9e21401e34aadc8398143",
         "tests/api/agent-run-domains.test.ts": "771789c2a4e4d54c769c119ea9ec3c5ef6ffe6ea39668ef2172cc67d7758dd1e",
         "tests/api/agent-run-engine.test.ts": "40ba1f733225bb1a33fe7a54ed4cb8f8fdaabd219d984a9618b78dae72b8906a",
-        "tests/api/agent-run-invocation-cache.test.ts": "cea5bfe64033a133127f32a6794bd8907bae9d14f552bb9aee4241f4d7e7cda9",
+        "tests/api/agent-run-invocation-cache.test.ts": "dc19a616c335644c4d6cc00d0470eaf8abf4f80999b13ca036caede9cf77816a",
         "tests/api/agent-run-model-retry.test.ts": "18106f2582060bac9f6ca70ed158715247edd91bf2d64db0c19dfb354c50ab01",
         "tests/api/agent-run-no-provider.test.ts": "19d9b9327aec34060da30063c32060b4496410478a626d9ff68e3d110454cd6f",
         "tests/api/agent-run-outcome.test.ts": "c45187d502202df12578fbc76132d666c6aa79562d876fdc8579cc4575058023",
@@ -1183,7 +1183,7 @@
     "kit-integrations": {
       "name": "@rocketflare/kit-integrations",
       "version": "1.14.0",
-      "digest": "004389bb5c72a8c304634d8850d5342f5ad6b1f4bc60b11f4376c07fc1152215",
+      "digest": "73d47cef8b16225cb667eb38b581ccd293961f612d2ca702003422051c63c88d",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1278,7 +1278,7 @@
         "tests/api/integrations-mcp-personal.test.ts": "bf5a230e214f6333f351a856bbabcc383d74952e3264a818c17222a6a4a7102a",
         "tests/api/integrations-mcp-servers.test.ts": "eb99c643a95ea1564f9537ed513e4b1e6fafd4c8bc6cb0200d2f86f902abe42b",
         "tests/api/integrations-mcp-tables.test.ts": "4bf9a9677d60073dc91f845b84252bddc122f1dc0322083f73e0b810e1f6e67f",
-        "tests/api/integrations-mcp-tools.test.ts": "de056d4d321b9092ffed8b3d7f0798e99b67b1e666f696cf19ee143b79a4445f",
+        "tests/api/integrations-mcp-tools.test.ts": "89f1ef3f01e0f49d2018eb62424b5f860e18341e87eee7bffed047dd7132de8b",
         "tests/api/integrations-mcp-transport.test.ts": "4de229c8a09b35f7841ea1e8e2a8bbe9a15f8d24ebc71b11edb0e2241affb637",
         "tests/api/integrations-member-ending-paths.test.ts": "ce55aa9e0057db808bd0dc80c0a2ca0b59e463c3e3b0f21f1ac56318486a1929",
         "tests/api/integrations-member-leaving.test.ts": "0ab4ed3b13bb89dc4b0aa3831f3b5487d6f94e2fca80b83191008bf911f151ce",
@@ -1318,7 +1318,7 @@
     "kit-mcp": {
       "name": "@rocketflare/kit-mcp",
       "version": "1.14.0",
-      "digest": "c978eddbacaabf3ba2f13b86c0972e480037da7674760f41c586cfee04b7a84e",
+      "digest": "d3c60b4aecd3808e55879e3442f4a9cc93b05b5e06a3174f16b320e786786d61",
       "dependencies": {
         "@modelcontextprotocol/server": "2.4.0",
         "drizzle-orm": "0.45.4",
@@ -1360,7 +1360,7 @@
         "tests/api/mcp-oauth-admission.test.ts": "74a5dec10b726560aa392ee9d8077b25f09b4e7a9d769e377686b77680d2f9cb",
         "tests/api/mcp-oauth.test.ts": "0d9b455e457d460ac66e36e720fbdd306850d7a5fe34fc6eaf00f782da3a3e6a",
         "tests/api/mcp-prompts.test.ts": "6631cd2a9bdf95639c5890e1aca7cd7782d7980f796d4317462b193b350a707a",
-        "tests/api/mcp-reads-per-method.test.ts": "43868904c0eb77c635ce1247eb3752fca43611a229dae53793e0d057199a7dcb",
+        "tests/api/mcp-reads-per-method.test.ts": "61466cc6dd898b2d02b46fa2984db9ac46c1755641f689eba17bf4c995757a2a",
         "tests/api/mcp-server.test.ts": "ac474c9fa926fb1eaab902e0751890c1883f8aaecef02cb50e11dd53ff59633e",
         "tests/api/mcp-settings.test.ts": "00bdfe2f03730e18bf52171ed2d0ce1f8ff17ca61f92a241472e639faa8b4e01",
         "tests/api/security/mcp-call-limits.test.ts": "ae12fc5c6625258753f752c9d18086fdf6eb4976531a4df5711de03b7d61ca7a",
@@ -1535,7 +1535,7 @@
     "kit-testkit": {
       "name": "@rocketflare/kit-testkit",
       "version": "1.14.0",
-      "digest": "8113d84cabff537dd32e5aaa3dc5c293feadcd9d7737cd02d0bc3e790d8cb02c",
+      "digest": "b62b25c50ca08ec4b68c32ede840c0a168c6899857706cfed6cfe0ecc740678c",
       "dependencies": {
         "@iarna/toml": "2.2.5",
         "@modelcontextprotocol/client": "2.4.0",
@@ -1687,7 +1687,7 @@
         "kit-app/web/src/ui/pages/agents/forms/index.ts": "533b6d1096a89f79a8039725e7d7c7c7cc306055c68bf2975474acf957d0f846",
         "kit-app/web/src/ui/pages/home-links.ts": "5837492261223855ade11d9dc0c01c40190ee2334a861e3c8b8d1e64d8162195",
         "kit-app/web/src/ui/pages/integrations-guards.ts": "219ebef9a55070c4dccdac8b341c65dd636a6bb4e91ae20b30ddf81f51590982",
-        "kit-app/web/src/ui/pages/settings/tabs.ts": "54bce3a08d1d08a512b574ee8f40cf09d5f4f404fa23f73cf9133ffeec4e2bd8",
+        "kit-app/web/src/ui/pages/settings/tabs.ts": "c321380af61f183522139c46535966ca7027372299df9ac276bdc055ec1f7016",
         "kit-app/web/src/ui/public/assets/theme-init.js": "7497f35c52c2677e7ba849d06df442d4edcfd50abbb25ed602b686d9771fdbcf",
         "kit-app/web/src/ui/themes.ts": "5a677f413a1a1dea38f101d9bb1ae1279c48605de9e364a6d3c722c789ef68e9",
         "kit-app/web/src/units/public-functions.json": "c1a40713660243e975413aaac260f09b9384569d7348c58e9c70f2c7fd0799a3",

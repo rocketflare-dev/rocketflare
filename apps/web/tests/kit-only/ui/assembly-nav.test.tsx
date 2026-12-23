@@ -43,7 +43,7 @@ const KIT_TAB_LABELS = new Set([
   'Prompts',
   'Agent models',
   'Usage',
-  'MCP',
+  'MCP server',
 ])
 
 function session(
@@ -158,7 +158,7 @@ describe('the settings tabs', () => {
   })
 
   it('adds MCP where the deployment ships it', async () => {
-    expect(await tabs(session('owner', { features: ['mcp'] }))).toContain('MCP')
+    expect(await tabs(session('owner', { features: ['mcp'] }))).toContain('MCP server')
   })
 
   for (const role of ['admin', 'support'] as const) {

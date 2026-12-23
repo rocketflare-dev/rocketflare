@@ -164,6 +164,9 @@ describe('the Workflow’s steps', () => {
     const firstWrite = execute.findIndex(s => /^(insert|update|delete)/i.test(s.text))
     const prelude = execute.slice(0, firstWrite)
     expect(prelude.length).toBeGreaterThan(8)
-    expect(roundTrips(prelude)).toBe(3)
+    // Then the integrations' reads (the organisation's flags where the run does not carry them, its
+    // turned-on integrations and its AI tool connections), which follow the gates. Accepted by the
+    // owner on 2026-12-23, as for the MCP tool list.
+    expect(roundTrips(prelude)).toBe(4)
   })
 })
