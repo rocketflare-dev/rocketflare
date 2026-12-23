@@ -8,7 +8,7 @@
  * route a client calls, so it has no contract here.
  *
  * The remote MCP servers (`/api/integrations/mcp/…`) are the organisation's: only an admin adds
- * one, chooses how each of its tools may be used, or removes it, or sets the organisation's policy.
+ * one, edits it, chooses how each of its tools may be used, or removes it, or sets the organisation's policy.
  * A member lists only the servers they may use (the policy on, at least one tool not off) and
  * never a server's tool picker. No response carries a credential.
  *
@@ -51,6 +51,7 @@ import {
   updateIntegrationInstallationRequestSchema,
   updateIntegrationMcpMyToolsRequestSchema,
   updateIntegrationMcpPolicyRequestSchema,
+  updateIntegrationMcpServerRequestSchema,
   updateIntegrationMcpToolsRequestSchema,
   updateIntegrationOutboundRequestSchema,
 } from '../integrations'
@@ -214,6 +215,12 @@ const MCP_SERVER_UNREACHABLE = {
   when: 'the server did not answer `tools/list`, or refused the credential; at sign-in, its address did not answer at all',
 }
 
+const MCP_ADDRESS_UNANSWERED = {
+  status: 422,
+  code: 'mcp_server_unreachable',
+  when: 'nothing answered at the address (no such name, refused, or no answer in time); any HTTP answer, a 401 included, counts',
+}
+
 /** `GET /api/integrations/mcp/policy`: which remote MCP servers the organisation allows. */
 export const getIntegrationMcpPolicyRoute = defineRoute({
   id: 'integrations.mcp.policy',
@@ -250,7 +257,20 @@ export const addIntegrationMcpServerRoute = defineRoute({
   body: addIntegrationMcpServerRequestSchema,
   response: integrationMcpServerSchema,
   status: [201],
-  errors: [FORBIDDEN, DARK, MCP_POLICY_REFUSED, MCP_SLUG_TAKEN],
+  errors: [FORBIDDEN, DARK, MCP_POLICY_REFUSED, MCP_SLUG_TAKEN, MCP_ADDRESS_UNANSWERED],
+})
+
+/**
+ * `PATCH /api/integrations/mcp/servers/:id`: change its name, address or sign-in. A new address or
+ * kind of sign-in signs everyone out of it and clears its tools.
+ */
+export const updateIntegrationMcpServerRoute = defineRoute({
+  id: 'integrations.mcp.update-server',
+  method: 'PATCH',
+  path: '/api/integrations/mcp/servers/:id',
+  body: updateIntegrationMcpServerRequestSchema,
+  response: integrationMcpServerSchema,
+  errors: [FORBIDDEN, DARK, NO_SUCH_SERVER, MCP_POLICY_REFUSED, MCP_ADDRESS_UNANSWERED],
 })
 
 /** `GET /api/integrations/mcp/servers/:id/tools`: the cached tool list with the admin's decisions. */

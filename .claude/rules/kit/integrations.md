@@ -90,7 +90,7 @@ its config into the unit's shared `config`. `pnpm cli integrations connect <id>`
   Without `subscribe`, an admin's Rotate shows the new secret once, to paste into the vendor's console
 - Replay (admin only) emits **new** events, so the agents run again; a vendor's resend or a queue retry never
   emits twice
-- The card's Details shows "Updates from <Vendor>" (recent updates, Replay, the address with Copy, Rotate
+- The card shows "Updates from <Vendor>" (recent updates, Replay, the address with Copy, Rotate
   secret); its main lines say none of webhook, endpoint, payload, HMAC or subscription
 - **Local**: `pnpm cli integrations endpoints` and the `pnpm dev` banner name the addresses; a vendor reaches
   them only through the tunnel (`pnpm dev:tunnel`, `SETUP.md` 1.10, read its warning first)
@@ -124,7 +124,7 @@ its config into the unit's shared `config`. `pnpm cli integrations connect <id>`
   message id (`standardWebhooks.sign(secret, ctx.deliveryId, new Date(), body)` for a target that expects
   Standard Webhooks) so the target can drop a repeat. An integration of people's own accounts (`ownership: 'user'`)
   sends nothing: an outbound send is the organisation's
-- The card's Details shows "Sends to <Vendor>": a switch with On or Off beside it per declared send, Turn on again after an automatic shut-off, and "Recent sends" with Replay. Its main lines say none of webhook, payload, endpoint, HMAC or digest
+- The card shows "Sends to <Vendor>": a switch with On or Off beside it per declared send, Turn on again after an automatic shut-off, and "Recent sends" with Replay. Its main lines say none of webhook, payload, endpoint, HMAC or digest
 - The log keeps a digest of what went out, never the body, and a reason in fixed words: never put a body, a URL
   with a secret or the vendor's message in an error you throw. `INTEGRATIONS_OUTBOUND_MAX_FAILURES` deliveries
   failing in a row turn the key off and tell the admins once
@@ -166,7 +166,7 @@ All three sit under the organisation's MCP policy (`off` refuses everything) and
   (`baseUrl` + `path` for a per-organisation address). An ordinary integration (card, switch, connections, health);
   its named tools reach the model as `<id>_<tool>`, egress accepted, `readsContent`. Leave `approval` out unless you
   mean it: absent, only a tool the server marks read-only runs without asking. `'never'` is a reviewed choice per
-  tool, and the card's Details lists it. A named tool the server drops is a health problem; never a `tools()` or
+  tool, and the card's Technical details lists it. A named tool the server drops is a health problem; never a `tools()` or
   `health` of your own. A server that takes OAuth declares `oauth2Auth({ discover: true, scopes: [], pkce: true, flows: ['auth_code'] })`:
   no endpoint, no app of your own, the app's metadata document is its client id
 - **The organisation adds it: an AI tool connection** (`docs/CONCEPTS.md` §17). Never wrap one in a declared
@@ -180,8 +180,9 @@ All three sit under the organisation's MCP policy (`off` refuses everything) and
 
 - **The overview is plain**: one card, one status, one button. "Connected", "Needs attention", "Reconnect
   needed", "Turned off"; "Connect", "Reconnect", "Test connection". Never OAuth, token, scope, webhook,
-  endpoint, tenant or payload in the main view; ids, permissions and the vendor's error sit behind "Details"
-- **A remote MCP server is an "AI tool connection"** on screen, never "server", "MCP" or "slug" outside Details;
+  endpoint, tenant or payload in the main view; ids, permissions and the vendor's error sit in the card's
+  last section, "Technical details"
+- **A remote MCP server is an "AI tool connection"** on screen, never "server", "MCP" or "slug" outside Technical details;
   its words are `@rocketflare/kit-ui/display/mcp`
 - **A declared `baseUrl` is a field on the integration's card**, labelled by the integration; until it is saved the
   card says "Enter the address first" and offers no Connect

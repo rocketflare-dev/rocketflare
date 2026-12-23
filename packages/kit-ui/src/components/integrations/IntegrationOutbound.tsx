@@ -1,14 +1,13 @@
 /**
- * "Sends to <Vendor>", under an integration card's Details: what this app tells the vendor, one
- * dense line each (what it sends, a switch with On or Off beside it, when it last sent, a plain
- * status), and under "Recent sends" what went out, with Replay. The developer declares each one;
- * the only control an admin has over one is its switch (and Turn on again, which is the same
- * switch). Nothing here edits one.
+ * "Sends to <Vendor>", a section of an integration card: what this app tells the vendor, one dense
+ * line each (what it sends, a switch with On or Off beside it, when it last sent, a plain status),
+ * and under "Recent sends" what went out, the latest few with Show more, with Replay. The developer
+ * declares each one; the only control an admin has over one is its switch (and Turn on again, which
+ * is the same switch). Nothing here edits one.
  *
- * Words: the main lines never say webhook, payload, endpoint, HMAC or digest. Ids and the event
- * sit behind "Technical details".
+ * Words: the main lines never say webhook, payload, endpoint, HMAC or digest. Ids, the event and the
+ * address are `IntegrationOutboundFacts`, in the card's "Technical details".
  */
-import { InformationCircleIcon } from '@heroicons/react/24/outline'
 import type {
   IntegrationDescriptor,
   IntegrationInstallation,
@@ -23,7 +22,8 @@ import {
   useReplayIntegrationOutboundDelivery,
   useSetIntegrationOutbound,
 } from '../../hooks/useIntegrations'
-import { ConfirmModal } from '../shared'
+import { ConfirmModal, ShowMore } from '../shared'
+import { CardSection } from './CardSection'
 
 const PAGE = 10
 
@@ -75,23 +75,19 @@ function statusOf(line: OutboundLine): { words: string; bad: boolean } | null {
 
 function OutboundRow({
   line,
-  vendor,
   address,
   busy,
   onSet,
 }: {
   line: OutboundLine
-  vendor: string
   /** What an admin-entered address is now, when this one sends to it. */
   address: string | null
   busy: boolean
   onSet: (on: boolean) => void
 }) {
-  const [open, setOpen] = useState(false)
   const [missing, setMissing] = useState(false)
   const status = statusOf(line)
   const needsAddress = line.target !== 'hosts' && !address
-  const panel = `outbound-${line.integrationId}-${line.key}-about`
   const turnOn = () => {
     if (needsAddress) {
       setMissing(true)
@@ -103,18 +99,7 @@ function OutboundRow({
   return (
     <li className="py-1.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <p className="min-w-0 truncate text-sm">{line.title}</p>
-        <button
-          type="button"
-          className="btn btn-ghost btn-xs btn-circle shrink-0 text-muted pointer-coarse:min-h-11"
-          aria-label={`About ${line.title}`}
-          aria-expanded={open}
-          aria-controls={panel}
-          onClick={() => setOpen(o => !o)}
-        >
-          <InformationCircleIcon className="size-4" aria-hidden />
-        </button>
-        <span className="flex-1" />
+        <p className="min-w-0 flex-1 truncate text-sm">{line.title}</p>
         <time
           className="shrink-0 text-sm text-muted"
           dateTime={line.lastSentAt?.toISOString()}
@@ -159,19 +144,6 @@ function OutboundRow({
                 Go to the address
               </button>
             </span>
-          )}
-        </div>
-      )}
-      {open && (
-        <div id={panel} className="surface-inset mt-1 space-y-1 px-3 py-2 text-sm">
-          <p className="text-secondary">
-            {vendor} is told: {line.title.charAt(0).toLowerCase()}
-            {line.title.slice(1)}.
-          </p>
-          {line.target !== 'hosts' && (
-            <p className="break-all text-muted">
-              {address ? `It goes to ${address}.` : 'It goes to the address you enter above.'}
-            </p>
           )}
         </div>
       )}
@@ -256,8 +228,7 @@ export function IntegrationOutbound({
   const replayingId = replay.isPending ? replay.variables : null
 
   return (
-    <section className="space-y-3" aria-label={`Sends to ${vendor}`}>
-      <h4 className="text-sm font-semibold">Sends to {vendor}</h4>
+    <CardSection title={`Sends to ${vendor}`}>
       <ul
         className="divide-y divide-[color:var(--border-subtle)]"
         aria-label={`What is sent to ${vendor}`}
@@ -266,7 +237,6 @@ export function IntegrationOutbound({
           <OutboundRow
             key={line.key}
             line={line}
-            vendor={vendor}
             address={address}
             busy={busyKey === line.key}
             onSet={enabled => set.mutate({ integrationId: integration.id, key: line.key, enabled })}
@@ -274,19 +244,27 @@ export function IntegrationOutbound({
         ))}
       </ul>
 
-      <details>
-        <summary className="cursor-pointer text-sm text-muted">Recent sends</summary>
-        <div className="mt-1 space-y-2">
-          {log.isPending ? (
-            <p className="text-sm text-muted">Loading…</p>
-          ) : sends.length === 0 ? (
-            <p className="text-sm text-muted">Nothing has been sent to {vendor} yet.</p>
-          ) : (
+      <h5 className="pt-1 text-sm font-medium">Recent sends</h5>
+      {log.isPending ? (
+        <p className="text-sm text-muted">Loading…</p>
+      ) : sends.length === 0 ? (
+        <p className="text-sm text-muted">Nothing has been sent to {vendor} yet.</p>
+      ) : (
+        <ShowMore
+          items={sends}
+          noun="recent sends"
+          more={
+            sends.length < total
+              ? { onMore: () => setSize(n => n + PAGE), pending: log.isFetching }
+              : undefined
+          }
+        >
+          {shown => (
             <ul
               className="divide-y divide-[color:var(--border-subtle)]"
               aria-label={`Recent sends to ${vendor}`}
             >
-              {sends.map(item => (
+              {shown.map(item => (
                 <LogRow
                   key={item.id}
                   item={item}
@@ -297,35 +275,8 @@ export function IntegrationOutbound({
               ))}
             </ul>
           )}
-          {sends.length < total && (
-            <button
-              type="button"
-              className="btn btn-xs btn-ghost pointer-coarse:min-h-11"
-              disabled={log.isFetching}
-              onClick={() => setSize(n => n + PAGE)}
-            >
-              Show more
-            </button>
-          )}
-          <details>
-            <summary className="cursor-pointer text-xs text-muted">Technical details</summary>
-            <ul className="mt-1 space-y-0.5 text-xs text-muted">
-              {items.map(l => (
-                <li key={l.key} className="break-all">
-                  {l.key} · follows {l.event} · sends to{' '}
-                  {l.target !== 'hosts' ? (address ?? 'an address not entered yet') : 'the vendor'}
-                  {l.consecutiveFailures > 0 ? ` · ${l.consecutiveFailures} failed in a row` : ''}
-                </li>
-              ))}
-              {sends.map(s => (
-                <li key={s.id} className="break-all">
-                  {s.id} · event {s.eventId}
-                </li>
-              ))}
-            </ul>
-          </details>
-        </div>
-      </details>
+        </ShowMore>
+      )}
 
       <ConfirmModal
         isOpen={replaying !== null}
@@ -338,6 +289,53 @@ export function IntegrationOutbound({
           replaying && replay.mutate(replaying.id, { onSuccess: () => setReplaying(null) })
         }
       />
-    </section>
+    </CardSection>
+  )
+}
+
+/**
+ * The sends' technical facts, for the card's "Technical details": each line's key, the event it
+ * follows and where it goes, and the ids of the latest sends. It reads the same queries as the
+ * section, so it asks the server for nothing more.
+ */
+export function IntegrationOutboundFacts({
+  integration,
+  installation,
+}: {
+  integration: IntegrationDescriptor
+  installation: IntegrationInstallation | null
+}) {
+  const lines = useIntegrationOutbound(integration.id)
+  const items = lines.data?.items ?? []
+  const log = useIntegrationOutboundDeliveries(integration.id, PAGE, items.length > 0)
+  if (items.length === 0) return null
+  const address = installation?.baseUrl ?? null
+  const sends = log.data?.items ?? []
+  return (
+    <div className="space-y-1">
+      <p className="font-medium">Sends to {integration.title}</p>
+      <ul className="space-y-0.5">
+        {items.map(l => (
+          <li key={l.key} className="break-all">
+            {l.key} · follows {l.event} · sends to{' '}
+            {l.target !== 'hosts' ? (address ?? 'an address not entered yet') : 'the vendor'}
+            {l.consecutiveFailures > 0 ? ` · ${l.consecutiveFailures} failed in a row` : ''}
+          </li>
+        ))}
+      </ul>
+      {sends.length > 0 && (
+        <ShowMore items={sends} noun="send ids">
+          {shown => (
+            <ul className="space-y-0.5" aria-label={`Recent send ids for ${integration.title}`}>
+              {shown.map(s => (
+                <li key={s.id} className="break-all">
+                  {s.id} · event {s.eventId}
+                </li>
+              ))}
+            </ul>
+          )}
+        </ShowMore>
+      )}
+    </div>
   )
 }

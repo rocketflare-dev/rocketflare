@@ -24,9 +24,12 @@
  * - N8 PROMISED: the management of a remote MCP server: `getIntegrationMcpPolicyRoute` and
  *   `listIntegrationMcpToolsRoute` answer the owner what parses; `updateIntegrationMcpPolicyRoute`
  *   takes "every tool asks first"; `updateIntegrationMcpToolsRoute` refuses a tool the server never listed
- *   (400); `refreshIntegrationMcpToolsRoute` with no connection is its 409; a member gets the 403
- *   of each change and of the tool list; an unknown server is the 404 of each; removal answers 204
- *   and the server is gone; dark, each is 404.
+ *   (400); `refreshIntegrationMcpToolsRoute` with no connection is its 409;
+ *   `updateIntegrationMcpServerRoute` renames it and moves its address (keeping its slug); a member
+ *   gets the 403 of each change and of the tool list; an unknown server is the 404 of each; removal
+ *   answers 204 and the server is gone; dark, each is 404.
+ * - Adding a server, or moving its address, first asks whether anything answers there: the
+ *   suite's servers answer through {@link withAnsweringServers}, so no request leaves the process.
  * - N9 PROMISED: `listIntegrationMcpMyToolsRoute`, `updateIntegrationMcpMyToolsRoute` and
  *   `resetIntegrationMcpMyToolsRoute` answer the owner of the connection what parses; a choice for a
  *   tool the server never listed is 400; another person, an unknown id and dark are 404.
@@ -70,6 +73,7 @@ import {
   updateIntegrationInstallationRoute,
   updateIntegrationMcpMyToolsRoute,
   updateIntegrationMcpPolicyRoute,
+  updateIntegrationMcpServerRoute,
   updateIntegrationMcpToolsRoute,
   updateIntegrationOutboundRoute,
 } from '@rocketflare/kit-contracts/routes/integrations'
@@ -107,6 +111,31 @@ const ledger = defineIntegration({
 export const conformanceIntegrationsPlugin = {
   shared: { id: 'conformance-integrations' },
   integrations: [ledger],
+}
+
+/** The host the suite's remote MCP servers are on. */
+const MCP_HOST = 'mcp.conformance-ledger.example.com'
+
+/**
+ * Run `call` while the suite's MCP host answers every request with a 401, as a server that wants a
+ * sign-in does: adding a server checks that something answers its address. Every other request goes
+ * where it would have gone.
+ */
+async function withAnsweringServers<T>(call: () => Promise<T>): Promise<T> {
+  const before = globalThis.fetch
+  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+    const url =
+      typeof input === 'string' ? input : input instanceof URL ? input.href : (input as Request).url
+    if (new URL(url).hostname === MCP_HOST) {
+      return Promise.resolve(new Response(null, { status: 401 }))
+    }
+    return before(input, init)
+  }) as typeof fetch
+  try {
+    return await call()
+  } finally {
+    globalThis.fetch = before
+  }
 }
 
 const SECRET = 'conformance-secret-key'
@@ -320,15 +349,17 @@ export const describeIntegrationsRoutes = conformance(
       const added = (await expectAnswer(
         host,
         addIntegrationMcpServerRoute,
-        await callAs(host, addIntegrationMcpServerRoute, owner, {
-          body: {
-            slug: 'conformance',
-            title: 'Conformance server',
-            url: 'https://mcp.conformance-ledger.example.com/mcp',
-            auth: { kind: 'none' },
-            ownership: 'both',
-          },
-        })
+        await withAnsweringServers(() =>
+          callAs(host, addIntegrationMcpServerRoute, owner, {
+            body: {
+              slug: 'conformance',
+              title: 'Conformance server',
+              url: 'https://mcp.conformance-ledger.example.com/mcp',
+              auth: { kind: 'none' },
+              ownership: 'both',
+            },
+          })
+        )
       )) as { id: string }
       const all = (await expectAnswer(
         host,
@@ -385,15 +416,17 @@ export const describeIntegrationsRoutes = conformance(
       const added = (await expectAnswer(
         host,
         addIntegrationMcpServerRoute,
-        await callAs(host, addIntegrationMcpServerRoute, owner, {
-          body: {
-            slug: 'own-tools',
-            title: 'Own tools server',
-            url: 'https://mcp.conformance-ledger.example.com/own-tools',
-            auth: { kind: 'none' },
-            ownership: 'both',
-          },
-        })
+        await withAnsweringServers(() =>
+          callAs(host, addIntegrationMcpServerRoute, owner, {
+            body: {
+              slug: 'own-tools',
+              title: 'Own tools server',
+              url: 'https://mcp.conformance-ledger.example.com/own-tools',
+              auth: { kind: 'none' },
+              ownership: 'both',
+            },
+          })
+        )
       )) as { id: string }
       await expectAnswer(
         host,
@@ -456,7 +489,7 @@ export const describeIntegrationsRoutes = conformance(
       }
     })
 
-    it('N8 integrations.mcp management: policy and tools parse; every tool asks first; a member gets 403; unknown is 404; removal is 204; dark is 404', async () => {
+    it('N8 integrations.mcp management: policy and tools parse; every tool asks first; edit renames and moves it; a member gets 403; unknown is 404; removal is 204; dark is 404', async () => {
       const { owner, member } = await org()
       await expectAnswer(
         host,
@@ -472,15 +505,17 @@ export const describeIntegrationsRoutes = conformance(
       const added = (await expectAnswer(
         host,
         addIntegrationMcpServerRoute,
-        await callAs(host, addIntegrationMcpServerRoute, owner, {
-          body: {
-            slug: 'managed',
-            title: 'Managed server',
-            url: 'https://mcp.conformance-ledger.example.com/managed',
-            auth: { kind: 'oauth2' },
-            ownership: 'org',
-          },
-        })
+        await withAnsweringServers(() =>
+          callAs(host, addIntegrationMcpServerRoute, owner, {
+            body: {
+              slug: 'managed',
+              title: 'Managed server',
+              url: 'https://mcp.conformance-ledger.example.com/managed',
+              auth: { kind: 'oauth2' },
+              ownership: 'org',
+            },
+          })
+        )
       )) as { id: string }
       const id = added.id
       const tools = (await expectAnswer(
@@ -508,7 +543,29 @@ export const describeIntegrationsRoutes = conformance(
         await callAs(host, refreshIntegrationMcpToolsRoute, owner, params(id)),
         declared(refreshIntegrationMcpToolsRoute, 409, 'not_connected')
       )
+      // A new name keeps its slug; a new address is kept once something answers it.
+      const renamed = (await expectAnswer(
+        host,
+        updateIntegrationMcpServerRoute,
+        await callAs(host, updateIntegrationMcpServerRoute, owner, {
+          ...params(id),
+          body: { title: 'Managed server, renamed' },
+        })
+      )) as { title: string; slug: string }
+      expect(renamed).toMatchObject({ title: 'Managed server, renamed', slug: 'managed' })
+      const moved = (await expectAnswer(
+        host,
+        updateIntegrationMcpServerRoute,
+        await withAnsweringServers(() =>
+          callAs(host, updateIntegrationMcpServerRoute, owner, {
+            ...params(id),
+            body: { url: `https://${MCP_HOST}/moved` },
+          })
+        )
+      )) as { url: string; slug: string }
+      expect(moved).toMatchObject({ url: `https://${MCP_HOST}/moved`, slug: 'managed' })
       const changes = [
+        [updateIntegrationMcpServerRoute, { body: { title: 'Not allowed' } }],
         [listIntegrationMcpToolsRoute, {}],
         [refreshIntegrationMcpToolsRoute, {}],
         [updateIntegrationMcpToolsRoute, { body: { tools: [{ name: 'x', approval: 'allow' }] } }],
@@ -713,6 +770,10 @@ export const describeIntegrationsRoutes = conformance(
       body: { tools: [{ name: 'x', approval: 'off' }] },
     }))
     itRequiresSignIn(host, resetIntegrationMcpMyToolsRoute, one)
+    itRequiresSignIn(host, updateIntegrationMcpServerRoute, () => ({
+      ...one(),
+      body: { title: 'x' },
+    }))
     itRequiresSignIn(host, removeIntegrationMcpServerRoute, one)
     itRequiresSignIn(host, startIntegrationMcpConnectionRoute, () => ({
       ...one(),

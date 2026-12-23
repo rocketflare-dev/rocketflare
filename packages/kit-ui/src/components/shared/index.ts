@@ -36,6 +36,7 @@ export {
 export { SearchInput } from './SearchInput'
 export { SectionPanel, SectionPanelSkeleton, SkeletonRows } from './SectionPanel'
 export { SettingInput, SettingRow, SettingToggle } from './SettingRow'
+export { SHOW_MORE_INITIAL, ShowMore, type ShowMoreProps } from './ShowMore'
 export {
   showToast,
   type Toast,

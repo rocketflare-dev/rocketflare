@@ -25,7 +25,7 @@ import {
   updateIntegrationInstallationRoute,
   updateIntegrationOutboundRoute,
 } from '@rocketflare/kit-contracts/routes/integrations'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '../api/query-keys'
 import { callRoute } from '../api/route-call'
 
@@ -99,6 +99,8 @@ export function useIntegrationDeliveries(integrationId: string, size: number, en
     enabled,
     refetchInterval: query =>
       query.state.data?.items.some(i => i.status === 'received') ? 3000 : false,
+    // Show more asks for a longer page: the rows shown stay while it loads.
+    placeholderData: keepPreviousData,
   })
 }
 
@@ -179,6 +181,8 @@ export function useIntegrationOutboundDeliveries(
     enabled,
     refetchInterval: query =>
       query.state.data?.items.some(i => i.status === 'pending') ? 3000 : false,
+    // Show more asks for a longer page: the rows shown stay while it loads.
+    placeholderData: keepPreviousData,
   })
 }
 

@@ -10,8 +10,10 @@
  *
  * `only` shows one integration's card, for its own page in Settings.
  *
- * Technical detail (ids, granted permissions, the vendor's own message) sits behind "Details". The
- * sign-in redirect lands back here with `?connected=<id>` or `?integration_error=<code>`: both are
+ * Every section is visible under its own heading (who can connect, updates from and sends to the
+ * vendor, the organisation's own app); a long list shows its latest few with Show more. Technical
+ * detail (ids, granted permissions, the vendor's own message) is the last section, "Technical
+ * details", apart from the plain words above. The sign-in redirect lands back here with `?connected=<id>` or `?integration_error=<code>`: both are
  * shown above the cards, in the page, and cleared from the address.
  */
 import { CheckCircleIcon, ExclamationTriangleIcon, LinkIcon } from '@heroicons/react/24/outline'
@@ -50,11 +52,16 @@ import {
 } from '../../hooks/useIntegrations'
 import { usePermissions } from '../../hooks/usePermissions'
 import { instanceOf } from '../permissions/AbilityContext'
-import { ConfirmModal, EmptyState, SectionPanelSkeleton } from '../shared'
+import { ConfirmModal, EmptyState, SectionPanelSkeleton, ShowMore } from '../shared'
 import { ApiKeyForm } from './ApiKeyForm'
 import { BaseUrlField } from './BaseUrlField'
-import { addressFieldId, IntegrationOutbound } from './IntegrationOutbound'
-import { IntegrationUpdates } from './IntegrationUpdates'
+import { CardSection, TechnicalDetails } from './CardSection'
+import {
+  addressFieldId,
+  IntegrationOutbound,
+  IntegrationOutboundFacts,
+} from './IntegrationOutbound'
+import { IntegrationUpdates, IntegrationUpdatesFacts } from './IntegrationUpdates'
 import { OwnAppSection } from './OwnAppSection'
 
 export interface IntegrationCardsProps {
@@ -257,7 +264,7 @@ const SURFACE_WORDS: Readonly<Record<string, string>> = {
   mcp: 'other AI apps',
 }
 
-/** The technical facts of one connection, behind "Details". */
+/** The technical facts of one connection, in a card's "Technical details". */
 export function ConnectionFacts({
   connection,
   heading,
@@ -267,8 +274,8 @@ export function ConnectionFacts({
 }) {
   return (
     <div className="space-y-1">
-      {heading && <p className="text-sm font-medium">{heading}</p>}
-      <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm text-muted">
+      {heading && <p className="font-medium">{heading}</p>}
+      <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
         <dt>Connection id</dt>
         <dd className="break-all">{connection.id}</dd>
         {connection.externalAccountId && (
@@ -280,7 +287,11 @@ export function ConnectionFacts({
         {connection.scopes.length > 0 && (
           <>
             <dt>Granted</dt>
-            <dd className="break-all">{connection.scopes.join(', ')}</dd>
+            <dd className="break-all">
+              <ShowMore items={connection.scopes} noun="granted permissions">
+                {shown => <p>{shown.join(', ')}</p>}
+              </ShowMore>
+            </dd>
           </>
         )}
         {connection.lastProblem && (
@@ -548,8 +559,7 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
       </div>
 
       {mayConfigure && integration.ownership !== 'org' && installation && (
-        <fieldset className="space-y-1 pl-[3.25rem]">
-          <legend className="text-sm font-medium">Who can connect</legend>
+        <CardSection title="Who can connect">
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
@@ -566,59 +576,67 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
             />
             Let people connect their own account
           </label>
-        </fieldset>
+        </CardSection>
       )}
 
-      <details className="pl-[3.25rem]">
-        <summary className="cursor-pointer text-sm text-muted">Details</summary>
-        <div className="mt-2 space-y-3">
-          <p className="text-sm text-muted">
-            Integration id <span className="break-all">{integration.id}</span>
-            {integration.oauthFlows.length > 0 && (
-              <> · Sign-in: {integration.oauthFlows.join(', ')}</>
-            )}
-          </p>
-          {integration.usedWithoutAsking && integration.usedWithoutAsking.length > 0 && (
-            <div className="text-sm text-muted">
-              <p>Used without asking in:</p>
-              <ul className="list-disc pl-5">
-                {integration.usedWithoutAsking.map(u => (
-                  <li key={u.tool}>
-                    <span className="break-all">{u.tool}</span> (
-                    {u.surfaces.map(s => SURFACE_WORDS[s] ?? s).join(', ')})
-                  </li>
-                ))}
-              </ul>
-            </div>
+      {scope === 'org' && mayManage && mayChangeUpdates && integration.webhooks && (
+        <IntegrationUpdates
+          integration={integration}
+          connections={connections}
+          canReplay={mayChangeUpdates}
+          canRotate={mayChangeUpdates}
+        />
+      )}
+      {scope === 'org' && mayChangeUpdates && (
+        <IntegrationOutbound integration={integration} installation={installation} />
+      )}
+      {mayConfigure && integration.auth.includes('oauth2') && !integration.discoversSignIn && (
+        <OwnAppSection
+          integration={integration}
+          installation={installation}
+          busy={busy}
+          onSave={body => update.mutateAsync({ integrationId: integration.id, body })}
+        />
+      )}
+
+      <TechnicalDetails>
+        <p>
+          Integration id <span className="break-all">{integration.id}</span>
+          {integration.oauthFlows.length > 0 && (
+            <> · Sign-in: {integration.oauthFlows.join(', ')}</>
           )}
-          {connections.length === 0 ? (
-            <p className="text-sm text-muted">Nothing is connected yet.</p>
-          ) : (
-            connections.map(c => (
-              <ConnectionFacts key={c.id} connection={c} heading={several ? c.label : null} />
-            ))
-          )}
-          {scope === 'org' && mayManage && mayChangeUpdates && integration.webhooks && (
-            <IntegrationUpdates
-              integration={integration}
-              connections={connections}
-              canReplay={mayChangeUpdates}
-              canRotate={mayChangeUpdates}
-            />
-          )}
-          {scope === 'org' && mayChangeUpdates && (
-            <IntegrationOutbound integration={integration} installation={installation} />
-          )}
-          {mayConfigure && integration.auth.includes('oauth2') && !integration.discoversSignIn && (
-            <OwnAppSection
-              integration={integration}
-              installation={installation}
-              busy={busy}
-              onSave={body => update.mutateAsync({ integrationId: integration.id, body })}
-            />
-          )}
-        </div>
-      </details>
+        </p>
+        {integration.usedWithoutAsking && integration.usedWithoutAsking.length > 0 && (
+          <div>
+            <p>Used without asking in:</p>
+            <ShowMore items={integration.usedWithoutAsking} noun="tools used without asking">
+              {shown => (
+                <ul className="list-disc pl-5">
+                  {shown.map(u => (
+                    <li key={u.tool}>
+                      <span className="break-all">{u.tool}</span> (
+                      {u.surfaces.map(s => SURFACE_WORDS[s] ?? s).join(', ')})
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </ShowMore>
+          </div>
+        )}
+        {connections.length === 0 ? (
+          <p>Nothing is connected yet.</p>
+        ) : (
+          connections.map(c => (
+            <ConnectionFacts key={c.id} connection={c} heading={several ? c.label : null} />
+          ))
+        )}
+        {scope === 'org' && mayManage && mayChangeUpdates && integration.webhooks && (
+          <IntegrationUpdatesFacts integration={integration} />
+        )}
+        {scope === 'org' && mayChangeUpdates && (
+          <IntegrationOutboundFacts integration={integration} installation={installation} />
+        )}
+      </TechnicalDetails>
 
       <ApiKeyForm
         open={keyFormFor !== null}

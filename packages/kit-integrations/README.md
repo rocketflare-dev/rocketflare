@@ -92,7 +92,9 @@ declared integrations' through the same unit builder: each tool not `off` a `Too
 `allow` running unasked and `ask` asking a person (`mcpEffectiveApproval` lays the policy over the choice), marked
 `remoteMcp` so the app's own `/mcp` never serves it, and checked again against the policy and the tool's choice
 before each call. A tool's choice starts as `mcpDefaultApproval` when its server first lists it. The server's logo
-is `client/mcp-logo.ts`, fetched when its tools are checked. Disconnecting or removing revokes an OAuth server's sign-in at the revocation endpoint
+is `client/mcp-logo.ts`, fetched when its tools are checked. An address is kept only once something answers it (on add and on an edit). An edit that moves the address or the kind of sign-in is another server to
+credentials: its connections (credentials and personal choices with them), the admin's tool choices and what was found about the old server are deleted,
+as `updateMcpServerAs` says. Disconnecting, removing or such an edit revokes an OAuth server's sign-in at the revocation endpoint
 it advertised (`revoke.ts`).
 
 **A declared MCP integration** (`defineIntegration({ kind: 'mcp' })`) is an ordinary integration whose MCP half is

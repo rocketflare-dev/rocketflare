@@ -368,3 +368,16 @@ export function fakeMcpServer(options: FakeMcpOptions = {}) {
     rpcs: () => calls.filter(c => c.url.href === MCP_URL).map(c => c.rpc),
   }
 }
+
+/**
+ * `scope` with a `fetch` that answers any address with a 401, for adding a server in a test that
+ * never speaks to it: the add checks that something answers (`assertMcpServerAnswers`). A scope
+ * that already carries a `fetch` keeps it.
+ */
+export function answering<S extends { readonly client?: { readonly fetch?: typeof fetch } }>(
+  scope: S
+): S {
+  if (scope.client?.fetch) return scope
+  const answers = (async () => new Response(null, { status: 401 })) as unknown as typeof fetch
+  return { ...scope, client: { ...scope.client, fetch: answers } }
+}

@@ -1,12 +1,13 @@
 /**
- * "Updates from <Vendor>", under an integration card's Details: what the vendor has sent, newest
- * first, one dense line each (when, a plain status, what it became); the address to give the vendor,
- * with Copy; where the vendor is told by the app, whether updates are on; and Rotate secret. Replay
- * runs a finished or failed update again, for whoever may change the integration.
+ * "Updates from <Vendor>", a section of an integration card: the address to give the vendor, with
+ * Copy; where the vendor is told by the app, whether updates are on; Rotate secret; and under
+ * "Recent updates" what the vendor has sent, newest first, the latest few with Show more, one dense
+ * line each (when, a plain status, what it became). Replay runs a finished or failed update again,
+ * for whoever may change the integration.
  *
  * Words: the main lines never say webhook, endpoint, payload, signature or subscription. Ids and the
- * vendor's own details sit behind "Technical details". A secret is shown once, in the answer to
- * Rotate secret, and never again.
+ * vendor's own details are `IntegrationUpdatesFacts`, in the card's "Technical details". A secret is
+ * shown once, in the answer to Rotate secret, and never again.
  */
 import type {
   IntegrationConnection,
@@ -25,7 +26,8 @@ import {
   useReplayIntegrationDelivery,
   useRotateIntegrationWebhookSecret,
 } from '../../hooks/useIntegrations'
-import { ConfirmModal } from '../shared'
+import { ConfirmModal, ShowMore } from '../shared'
+import { CardSection } from './CardSection'
 
 const PAGE = 10
 
@@ -223,9 +225,7 @@ export function IntegrationUpdates({
   const origin = typeof window === 'undefined' ? '' : window.location.origin
 
   return (
-    <section className="space-y-3" aria-label={`Updates from ${vendor}`}>
-      <h4 className="text-sm font-semibold">Updates from {vendor}</h4>
-
+    <CardSection title={`Updates from ${vendor}`}>
       {hooks.mode === 'app' ? (
         <AddressBlock
           vendor={vendor}
@@ -265,59 +265,39 @@ export function IntegrationUpdates({
         </div>
       )}
 
+      <h5 className="pt-1 text-sm font-medium">Recent updates</h5>
       {list.isPending ? (
         <p className="text-sm text-muted">Loading…</p>
       ) : items.length === 0 ? (
         <p className="text-sm text-muted">Nothing has arrived from {vendor} yet.</p>
       ) : (
-        <ul
-          className="divide-y divide-[color:var(--border-subtle)]"
-          aria-label={`Recent updates from ${vendor}`}
+        <ShowMore
+          items={items}
+          noun="recent updates"
+          more={
+            items.length < total
+              ? { onMore: () => setSize(n => n + PAGE), pending: list.isFetching }
+              : undefined
+          }
         >
-          {items.map(item => (
-            <UpdateRow
-              key={item.id}
-              item={item}
-              canReplay={canReplay}
-              busy={replay.isPending}
-              onReplay={() => setReplaying(item)}
-            />
-          ))}
-        </ul>
+          {shown => (
+            <ul
+              className="divide-y divide-[color:var(--border-subtle)]"
+              aria-label={`Recent updates from ${vendor}`}
+            >
+              {shown.map(item => (
+                <UpdateRow
+                  key={item.id}
+                  item={item}
+                  canReplay={canReplay}
+                  busy={replay.isPending}
+                  onReplay={() => setReplaying(item)}
+                />
+              ))}
+            </ul>
+          )}
+        </ShowMore>
       )}
-      {items.length < total && (
-        <button
-          type="button"
-          className="btn btn-xs btn-ghost pointer-coarse:min-h-11"
-          disabled={list.isFetching}
-          onClick={() => setSize(n => n + PAGE)}
-        >
-          Show more
-        </button>
-      )}
-
-      <details>
-        <summary className="cursor-pointer text-xs text-muted">Technical details</summary>
-        <ul className="mt-1 space-y-0.5 text-xs text-muted">
-          {eps.map(e => (
-            <li key={e.id} className="break-all">
-              Address id {e.id}
-              {e.subscriptionId ? ` · vendor reference ${e.subscriptionId}` : ''}
-              {e.subscriptionExpiresAt
-                ? ` · runs until ${formatDateTime(e.subscriptionExpiresAt)}`
-                : ''}
-              {e.previousSecretValidUntil
-                ? ` · the old secret works until ${formatDateTime(e.previousSecretValidUntil)}`
-                : ''}
-            </li>
-          ))}
-          {items.map(i => (
-            <li key={i.id} className="break-all">
-              {i.deliveryId} · {i.eventCount} {i.eventCount === 1 ? 'event' : 'events'}
-            </li>
-          ))}
-        </ul>
-      </details>
 
       <ConfirmModal
         isOpen={replaying !== null}
@@ -347,6 +327,55 @@ export function IntegrationUpdates({
           })
         }
       />
-    </section>
+    </CardSection>
+  )
+}
+
+/**
+ * The updates' technical facts, for the card's "Technical details": each address's id, the vendor's
+ * reference and when it runs out, and the ids of the latest updates. It reads the same queries as
+ * the section, so it asks the server for nothing more.
+ */
+export function IntegrationUpdatesFacts({ integration }: { integration: IntegrationDescriptor }) {
+  const hooks = integration.webhooks
+  const list = useIntegrationDeliveries(integration.id, PAGE, hooks !== null)
+  const endpoints = useIntegrationWebhookEndpoints(integration.id, hooks?.mode === 'endpoint')
+  if (!hooks) return null
+  const eps = endpoints.data?.items ?? []
+  const items = list.data?.items ?? []
+  if (eps.length === 0 && items.length === 0) return null
+  return (
+    <div className="space-y-1">
+      <p className="font-medium">Updates from {integration.title}</p>
+      {eps.length > 0 && (
+        <ul className="space-y-0.5">
+          {eps.map(e => (
+            <li key={e.id} className="break-all">
+              Address id {e.id}
+              {e.subscriptionId ? ` · vendor reference ${e.subscriptionId}` : ''}
+              {e.subscriptionExpiresAt
+                ? ` · runs until ${formatDateTime(e.subscriptionExpiresAt)}`
+                : ''}
+              {e.previousSecretValidUntil
+                ? ` · the old secret works until ${formatDateTime(e.previousSecretValidUntil)}`
+                : ''}
+            </li>
+          ))}
+        </ul>
+      )}
+      {items.length > 0 && (
+        <ShowMore items={items} noun="update ids">
+          {shown => (
+            <ul className="space-y-0.5" aria-label={`Recent update ids from ${integration.title}`}>
+              {shown.map(i => (
+                <li key={i.id} className="break-all">
+                  {i.deliveryId} · {i.eventCount} {i.eventCount === 1 ? 'event' : 'events'}
+                </li>
+              ))}
+            </ul>
+          )}
+        </ShowMore>
+      )}
+    </div>
   )
 }

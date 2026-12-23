@@ -4,12 +4,12 @@
  * that fixes it, an inline answer to "Test connection", then "Turn off". The logo is the one the app
  * keeps (a `data:` URL), so the page loads nothing from the service; without one it is a letter. In
  * Settings (`scope="org"`) an admin also chooses, tool by tool, whether agents may use it without
- * asking, only after a person approves, or not at all (`McpToolPicker`), and may remove it; in My connections (`scope="mine"`) a person links
+ * asking, only after a person approves, or not at all (`McpToolPicker`), may edit it in place (`EditMcpServerForm`) and may remove it; in My connections (`scope="mine"`) a person links
  * their own account where the organisation allows it, and makes any of its tools stricter than the
  * organisation chose (the same picker, `connectionId`), never looser. What a person may do comes from `can()` over
  * the role matrix (the reserved `mcp` integration), never a role name; the words are
  * `display/mcp.ts` and `display/integrations.ts`. The address, the short name and the service's own
- * errors sit behind "Details".
+ * errors are the card's last section, "Technical details", always visible under its heading.
  */
 import { ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import {
@@ -51,6 +51,8 @@ import {
 import { usePermissions } from '../../hooks/usePermissions'
 import { instanceOf } from '../permissions/AbilityContext'
 import { ConfirmModal, Modal, SectionPanelSkeleton } from '../shared'
+import { TechnicalDetails } from './CardSection'
+import { EditMcpServerForm } from './EditMcpServerForm'
 import {
   ConnectionFacts,
   IntegrationMark,
@@ -151,6 +153,7 @@ export function McpServerCard({
   const [keyFor, setKeyFor] = useState<{ connectionId?: string; as?: 'org' | 'user' } | null>(null)
   const [confirming, setConfirming] = useState<'off' | 'remove' | null>(null)
   const [result, setResult] = useState<TestResult | null>(null)
+  const [editing, setEditing] = useState(false)
 
   const server = servers.data?.items.find(s => s.id === serverId)
   if (servers.isLoading || connectionsQuery.isLoading || policy.isLoading) {
@@ -277,6 +280,14 @@ export function McpServerCard({
       : offeredSentence(server.exposedToolCount, server.toolCount, server.toolsFetchedAt !== null)
   const sentence = showProblem && problem && broken ? problem : description
 
+  if (editing && mayConfigure) {
+    return (
+      <li aria-label={server.title}>
+        <EditMcpServerForm server={server} onDone={() => setEditing(false)} />
+      </li>
+    )
+  }
+
   return (
     <li className="surface-panel space-y-4" aria-label={server.title}>
       <div className="space-y-3">
@@ -366,6 +377,16 @@ export function McpServerCard({
               {TURN_OFF_LABEL}
             </button>
           )}
+          {mayConfigure && (
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost pointer-coarse:min-h-11"
+              disabled={busy}
+              onClick={() => setEditing(true)}
+            >
+              Edit
+            </button>
+          )}
           {mayRemove && (
             <button
               type="button"
@@ -402,34 +423,31 @@ export function McpServerCard({
         </div>
       )}
 
-      <details className="pl-[3.25rem]">
-        <summary className="cursor-pointer text-sm text-muted">Details</summary>
-        <div className="mt-2 space-y-3">
-          <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm text-muted">
-            <dt>Address</dt>
-            <dd className="break-all">{server.url}</dd>
-            <dt>Agents name its tools</dt>
-            <dd className="break-all">{server.slug}_…</dd>
-            <dt>Sign-in</dt>
-            <dd>{MCP_AUTH_CHOICES.find(c => c.value === server.auth.kind)?.label}</dd>
-            <dt>Whose account</dt>
-            <dd>{MCP_OWNERSHIP_CHOICES.find(c => c.value === server.ownership)?.label}</dd>
-            <dt>Protocol</dt>
-            <dd>Model Context Protocol (MCP)</dd>
-          </dl>
-          {connections.length === 0 ? (
-            <p className="text-sm text-muted">Nothing is connected yet.</p>
-          ) : (
-            connections.map(c => (
-              <ConnectionFacts
-                key={c.id}
-                connection={c}
-                heading={connections.length > 1 ? c.label : null}
-              />
-            ))
-          )}
-        </div>
-      </details>
+      <TechnicalDetails>
+        <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
+          <dt>Address</dt>
+          <dd className="break-all">{server.url}</dd>
+          <dt>Agents name its tools</dt>
+          <dd className="break-all">{server.slug}_…</dd>
+          <dt>Sign-in</dt>
+          <dd>{MCP_AUTH_CHOICES.find(c => c.value === server.auth.kind)?.label}</dd>
+          <dt>Whose account</dt>
+          <dd>{MCP_OWNERSHIP_CHOICES.find(c => c.value === server.ownership)?.label}</dd>
+          <dt>Protocol</dt>
+          <dd>Model Context Protocol (MCP)</dd>
+        </dl>
+        {connections.length === 0 ? (
+          <p>Nothing is connected yet.</p>
+        ) : (
+          connections.map(c => (
+            <ConnectionFacts
+              key={c.id}
+              connection={c}
+              heading={connections.length > 1 ? c.label : null}
+            />
+          ))
+        )}
+      </TechnicalDetails>
 
       <KeyModal
         open={keyFor !== null}

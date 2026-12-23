@@ -1,8 +1,8 @@
 /**
- * Settings → an integration → Details → "Updates from <Vendor>": what the vendor sent, one dense
+ * Settings → an integration → "Updates from <Vendor>": what the vendor sent, one dense
  * line each (when, a plain status, what it became), Replay for whoever may change the integration,
  * the address to give the vendor with Copy, and Rotate secret with its once-only answer. The main
- * lines carry no developer words; ids and the vendor's details sit behind "Technical details".
+ * lines carry no developer words; ids and the vendor's details sit in the card's "Technical details".
  */
 
 import { roleThatCan, roleThatCannot } from '@rocketflare/kit-testkit/fixtures/roles'
@@ -306,14 +306,14 @@ describe('Settings → an integration → Updates', () => {
         ),
     })
     const section = await renderCalendar(role)
-    const more = await within(section).findByRole('button', { name: 'Show more' })
-    fireEvent.click(more)
+    const name = 'Show more recent updates'
+    // The first click shows the rest of the page it has; the next reads the next ten.
+    fireEvent.click(await within(section).findByRole('button', { name }))
+    fireEvent.click(within(section).getByRole('button', { name }))
     await waitFor(() =>
       expect(fetchMock.mock.calls.some(([url]) => String(url).includes('pageSize=20'))).toBe(true)
     )
-    await waitFor(() =>
-      expect(within(section).queryByRole('button', { name: 'Show more' })).toBeNull()
-    )
+    await waitFor(() => expect(within(section).queryByRole('button', { name })).toBeNull())
   })
 
   it('R5: the main lines say nothing a person who is not technical must look up', async ({
@@ -325,12 +325,13 @@ describe('Settings → an integration → Updates', () => {
     const section = await renderCalendar(role)
     await within(section).findByRole('list', { name: 'Recent updates from Calendar' })
     await within(section).findByText('Updates on, renews automatically')
-    const clone = section.cloneNode(true) as HTMLElement
-    // Ids and the vendor's own details are behind "Technical details", the one place for them.
-    for (const d of clone.querySelectorAll('details')) d.remove()
-    const words = clone.textContent ?? ''
+    const words = section.textContent ?? ''
     expect(words).toMatch(/Updates from Calendar/)
     expect(words).not.toMatch(/webhook|endpoint|payload|hmac|signature|subscription|\bid\b/i)
-    expect(section.querySelector('details')?.textContent).toMatch(/msg_1/)
+    // Ids and the vendor's own details are in the card's "Technical details", the one place for them.
+    const card = screen.getByRole('listitem', { name: 'Calendar' })
+    expect(within(card).getByRole('region', { name: 'Technical details' }).textContent).toMatch(
+      /msg_1/
+    )
   })
 })

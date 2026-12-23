@@ -171,13 +171,13 @@ export const MCP_AUTH_CHOICES: readonly {
   },
 ]
 
-/** Whose account the connection uses. */
+/** Whose account the connection uses, the most common first (the add form's default). */
 export const MCP_OWNERSHIP_CHOICES: readonly {
   value: IntegrationOwnership
   label: string
 }[] = [
-  { value: 'org', label: 'One account for everyone' },
   { value: 'user', label: 'Each person uses their own account' },
+  { value: 'org', label: 'One account for everyone' },
   { value: 'both', label: 'Either' },
 ]
 
@@ -198,6 +198,19 @@ export function addressProblemWords(value: string): string | null {
     return 'Use an address on the internet, not one inside a private network.'
   }
   return 'Enter the full address, starting with https://'
+}
+
+/** The edit form's warning, before a new address or sign-in is saved. */
+export function editSignsOutSentence(title: string): string {
+  return `Changing the address signs everyone out of ${title}. They connect again, and you choose its tools again.`
+}
+
+/** The name, checked as the server does, said plainly. Null when it is fine. */
+export function titleProblemWords(title: string): string | null {
+  const text = title.trim()
+  if (!text) return 'Enter a name.'
+  if (text.length > 120) return 'Use a shorter name.'
+  return null
 }
 
 /** What agents will call the tools, from the name a person typed: lower case, dashes, 24 letters at most. */

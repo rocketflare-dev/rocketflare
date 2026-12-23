@@ -36,7 +36,7 @@ import {
 import { startMcpConnectionAs } from '../../src/mcp-connect'
 import { listMyMcpToolsAs, resetMyMcpToolsAs, updateMyMcpToolsAs } from '../../src/mcp-personal'
 import { authFor, scopeFor } from './integrations-fixture'
-import { type FakeTool, fakeMcpServer, MCP_URL } from './integrations-mcp-fake'
+import { answering, type FakeTool, fakeMcpServer, MCP_URL } from './integrations-mcp-fake'
 import { toolUnits } from './integrations-vendor'
 import { cfgZ, scopeIn, type World, world } from './integrations-world'
 
@@ -83,7 +83,7 @@ function as(w: World, who: Who, fetching?: typeof fetch) {
 async function setup(w: World, people: Who[] = ['member']) {
   await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'any' })
   const fake = fakeMcpServer({ tools: TOOLS })
-  const added = await addMcpServerAs(as(w, 'admin'), {
+  const added = await addMcpServerAs(answering(as(w, 'admin')), {
     slug: 'acme',
     title: 'Acme',
     url: MCP_URL,

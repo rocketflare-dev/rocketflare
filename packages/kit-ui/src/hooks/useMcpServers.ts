@@ -11,6 +11,7 @@ import type {
   IntegrationMcpServerToolsResponse,
   StartIntegrationMcpConnectionRequest,
   UpdateIntegrationMcpMyToolsRequest,
+  UpdateIntegrationMcpServerRequest,
   UpdateIntegrationMcpToolsRequest,
 } from '@rocketflare/kit-contracts/integrations'
 import {
@@ -26,6 +27,7 @@ import {
   startIntegrationMcpConnectionRoute,
   updateIntegrationMcpMyToolsRoute,
   updateIntegrationMcpPolicyRoute,
+  updateIntegrationMcpServerRoute,
   updateIntegrationMcpToolsRoute,
 } from '@rocketflare/kit-contracts/routes/integrations'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -82,6 +84,24 @@ export function useAddMcpServer() {
     mutationFn: (body: AddIntegrationMcpServerRequest) =>
       // The form words each refusal itself, beside the field it is about.
       callRoute(addIntegrationMcpServerRoute, { body }, { showErrorToast: false }),
+    onSuccess: refetch,
+  })
+}
+
+/**
+ * Change a server's name, address or sign-in. A new address or sign-in signs everyone out of it
+ * and clears its tools, so every integrations query is fetched again.
+ */
+export function useUpdateMcpServer(serverId: string) {
+  const refetch = useRefetch()
+  return useMutation({
+    mutationFn: (body: UpdateIntegrationMcpServerRequest) =>
+      // The form shows each refusal itself, beside the field it is about.
+      callRoute(
+        updateIntegrationMcpServerRoute,
+        { params: { id: serverId }, body },
+        { showErrorToast: false }
+      ),
     onSuccess: refetch,
   })
 }
