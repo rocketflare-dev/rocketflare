@@ -2759,7 +2759,9 @@ export function planItems(plan) {
  * The commands `--apply` runs after writing the files, in order. One marked `readsSources` parses
  * the app's TypeScript (a generator over the packages' sources, drizzle-kit over the schema): while
  * a file the upgrade wrote with conflict markers is unresolved it cannot run, so `--apply` defers
- * it (a `commands-deferred` item) and runs the rest.
+ * it (a `commands-deferred` item) and runs the rest. drizzle-kit waits only for a marker in a file
+ * the schema reaches (`./schema-reach.mjs`). `finish`, when set, is what the person runs for a
+ * deferred or failed command instead of `cmd args`.
  */
 export function upgradeCommands(plan) {
   const name = `kit-${plan.to.replaceAll('.', '-')}`
@@ -2813,6 +2815,10 @@ export function upgradeCommands(plan) {
       readsSources: true,
       cmd: 'pnpm',
       args: ['--filter', './apps/web', 'exec', 'drizzle-kit', 'generate', '--name', name],
+      // What a person runs when it is deferred or left after a failure: `pnpm db:generate` runs
+      // drizzle-kit and then the same foreign-key reorder this run applies (`readGenerated`), so
+      // the migration it writes applies.
+      finish: ['pnpm', 'db:generate', '--name', name],
       capture: true,
       why: 'a migration when the release changed a table (no database is touched; run with no terminal, so a question it would ask is an item, and the new migration is read for destructive SQL)',
     },

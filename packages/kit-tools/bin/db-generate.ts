@@ -9,6 +9,9 @@
  *
  *   pnpm db:generate [drizzle-kit generate flags…]   # e.g. --name kit-mcp-server, --custom
  *   pnpm db:generate --check                          # only the scratch check, after a hand fix
+ *   pnpm db:generate --reorder                        # move each foreign key below the unique
+ *                                                     # index it references in every migration
+ *                                                     # (one another tool wrote), then --check
  *
  * Before drizzle-kit runs, it refuses a schema in which two tables share one SQL name: drizzle-kit
  * would silently keep one and drop the other (`duplicateTableNames`).
@@ -147,8 +150,8 @@ function orderCheck(files: readonly string[]): number {
       console.error(
         `✖ migrations/${file}: statement ${issue.at} adds the foreign key "${issue.constraint}" onto ` +
           `"${issue.references}" (${issue.columns.join(', ')}), which statement ${issue.uniqueAt} only ` +
-          'makes unique — Postgres refuses it (42830). Move the foreign key below it, then run ' +
-          '`pnpm db:generate --check`.'
+          'makes unique — Postgres refuses it (42830). Run `pnpm db:generate --reorder`, which ' +
+          'moves it below that statement and checks again.'
       )
     }
     for (const issue of generatedColumnOrderIssues(sql)) {
@@ -205,6 +208,11 @@ async function duplicateTableCheck(): Promise<number> {
 
 async function main(argv: string[]): Promise<number> {
   if (argv.includes('--check')) return orderCheck(listMigrations()) || scratchCheck([])
+  // A file Postgres refuses (42830) was applied nowhere, so it may still be reordered in place.
+  if (argv.includes('--reorder')) {
+    orderForeignKeysIn(listMigrations())
+    return orderCheck(listMigrations()) || scratchCheck([])
+  }
   if ((await duplicateTableCheck()) !== 0) return 1
   const before = listMigrations()
   // With a terminal drizzle-kit asks its questions on it; without one its output is read.

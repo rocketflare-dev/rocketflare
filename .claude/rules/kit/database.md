@@ -125,6 +125,7 @@ database, the driver seam, the RLS helpers and a kit table's checklist:
 - Without a terminal `db:generate` fails when drizzle-kit has a question (new, or renamed?): run it in one
 - drizzle-kit emits a composite foreign key before the unique index it needs: `db:generate` and
   `kit:upgrade` move it after, and the gate's `migration-order` check fails on one left before
+  (`pnpm db:generate --reorder` moves it)
 - Never edit an applied migration or `apps/web/migrations/meta/`. Custom SQL or a data fix:
   `pnpm db:generate --custom`, edited before it is applied
 - **A plugin ships no migration**: the host generates its DDL. Its `migrations/` holds data fragments

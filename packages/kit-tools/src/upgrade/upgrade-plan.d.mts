@@ -23,6 +23,10 @@ export interface PlannedCommand {
   files?: string[]
   /** Run with no terminal, its output read (`db-generate`). */
   capture?: boolean
+  /** Parses the app's sources: deferred while a conflict marker it would read is left. */
+  readsSources?: boolean
+  /** What a person runs for it once deferred or after a failure (`pnpm db:generate --name …`). */
+  finish?: string[]
 }
 
 export interface Refusal {

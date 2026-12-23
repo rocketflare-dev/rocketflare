@@ -123,7 +123,7 @@ describe('a text conflict', () => {
     expect(r.commands).toContain('pnpm types')
     expect(r.commands).toContain('node packages/kit-tools/bin/test-tiers.mjs --write')
     const after =
-      'node packages/kit-tools/bin/plugin-api-doc.mjs && node packages/kit-tools/bin/unit-doors.mjs && pnpm --filter ./apps/web exec drizzle-kit generate --name kit-1-0-1'
+      'node packages/kit-tools/bin/plugin-api-doc.mjs && node packages/kit-tools/bin/unit-doors.mjs && pnpm db:generate --name kit-1-0-1'
     expect(r.out).toContain(
       `Once every conflict below is resolved (no marker left), run:\n  ${after}`
     )
@@ -151,6 +151,32 @@ describe('a text conflict', () => {
     expect(ok.exitCode, ok.out).toBe(0)
     expect(ok.commands.filter(c => /plugin-api-doc|unit-doors|drizzle-kit/.test(c))).toHaveLength(3)
     expect(ok.plan.items.some((i: { kind: string }) => i.kind === 'commands-deferred')).toBe(false)
+  })
+
+  it('drizzle-kit waits only for a marker in a file the schema reaches', () => {
+    const BARREL = 'apps/web/src/db/schema/index.ts'
+    const run = (barrel: string) => {
+      const { copy } = conflicted()
+      copy.write(BARREL, barrel)
+      copy.commit('a schema barrel')
+      return upgrade(copy, ['--to', '1.0.1', '--apply'])
+    }
+    // The barrel reaches brand.ts only: the marker in alpha.ts does not stop the migration.
+    const apart = run("export * from '../../brand'\nimport type { X } from 'drizzle-orm'\n")
+    expect(apart.exitCode, apart.out).toBe(0)
+    expect(apart.commands.some(c => /drizzle-kit generate/.test(c))).toBe(true)
+    expect(
+      apart.plan.items.find((i: { kind: string }) => i.kind === 'commands-deferred')
+    ).toMatchObject({ commands: ['plugin-api-doc', 'unit-doors'] })
+    // The barrel reaches alpha.ts (a re-export): deferred, and the command
+    // to finish is `pnpm db:generate`, which reorders the foreign keys as the upgrade does.
+    const through = run(
+      "export { brand } from '../../brand'\nexport * from '../../../../../packages/kit-alpha/src/alpha'\n"
+    )
+    expect(through.commands.some(c => /drizzle-kit generate/.test(c))).toBe(false)
+    expect(
+      through.plan.items.find((i: { kind: string }) => i.kind === 'commands-deferred')?.command
+    ).toMatch(/&& pnpm db:generate --name kit-1-0-1$/)
   })
 
   it('the next upgrade merges from the release the app is on: nothing was recorded', () => {

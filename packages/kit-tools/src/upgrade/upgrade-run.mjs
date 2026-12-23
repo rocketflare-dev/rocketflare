@@ -70,6 +70,7 @@ import {
   verifyReleaseTree,
   workDirOf,
 } from './release-tree.mjs'
+import { conflictsInSchema } from './schema-reach.mjs'
 import {
   MIGRATIONS_DIR,
   planItems,
@@ -110,7 +111,8 @@ The plan and the report: .upgrade/<version>/report.md (and report.json, whose \`
 is left: package conflicts first, then plugins, then scaffold diffs). A text conflict is written
 into the file with its markers: resolve it before the gate (kit:verify fails on a marker). While
 one is unresolved, --apply runs every command but those that parse the sources (the plugin API
-doc, the unit doors, drizzle-kit), which it prints to run once the markers are gone.
+doc, the unit doors, and drizzle-kit when the schema reaches a marked file), which it prints to
+run once the markers are gone (the migration as \`pnpm db:generate --name kit-<version>\`).
 Undo an applied upgrade: ${UNDO}
 
 exit: 0 planned, applied (conflicts left to resolve included) or already there · 1 refused, or a
@@ -968,6 +970,7 @@ function applyPlan({ root, plan, workDir, rootRel, run, formatWritten, log, warn
   const commands = plan.commands.map(c => ({
     id: c.id,
     command: [c.cmd, ...c.args].join(' '),
+    ...(c.finish ? { finish: c.finish.join(' ') } : {}),
     status: 'not run',
   }))
   const state = {
@@ -1009,10 +1012,13 @@ function applyPlan({ root, plan, workDir, rootRel, run, formatWritten, log, warn
   let failed = null
   let installed = false
   const deferred = []
+  // drizzle-kit loads only the schema and what it imports: a marker elsewhere does not stop it.
+  const schemaConflicts = conflictsInSchema(root, state.conflicted)
   for (const [i, c] of plan.commands.entries()) {
     // A command that parses the sources cannot read a file holding conflict markers: deferred
     // until the person has resolved them, the rest run.
-    if (c.readsSources && state.conflicted.length > 0) {
+    const blocking = c.id === 'db-generate' ? schemaConflicts : state.conflicted
+    if (c.readsSources && blocking.length > 0) {
       commands[i].status = 'deferred: conflict markers outstanding'
       deferred.push(i)
       writeState(workDir, state)
@@ -1054,10 +1060,11 @@ function applyPlan({ root, plan, workDir, rootRel, run, formatWritten, log, warn
     writeState(workDir, state)
   }
   // After a failure: the deferred commands before it, then it and every one after it, in order.
+  // Each as a person runs it (`finish`: `pnpm db:generate`, which reorders the foreign keys too).
   const rest = failed === null ? [] : commands.filter((_, i) => i >= failed || deferred.includes(i))
-  const resume = rest.length ? rest.map(c => c.command).join(' && ') : null
+  const resume = rest.length ? rest.map(c => c.finish ?? c.command).join(' && ') : null
   const afterConflicts = deferred.length
-    ? deferred.map(i => commands[i].command).join(' && ')
+    ? deferred.map(i => commands[i].finish ?? commands[i].command).join(' && ')
     : null
   if (afterConflicts && failed === null) {
     plan.deferredCommands = {
