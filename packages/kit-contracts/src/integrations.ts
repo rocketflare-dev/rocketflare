@@ -680,14 +680,21 @@ export function mcpEffectiveApproval(
 /**
  * A logo, as the app keeps and serves it: a `data:` URL of one of these types, at most
  * `MCP_LOGO_MAX_BYTES` decoded. Fetched by the server, never by the browser, so a screen that
- * shows one loads nothing from the vendor. SVG is refused: it can carry script.
+ * shows one loads nothing from the vendor. An SVG is kept only when it holds nothing that could
+ * load or run (`client/mcp-logo.ts` in kit-integrations), and is shown only through `<img>`.
  */
-export const MCP_LOGO_TYPES = ['image/png', 'image/x-icon', 'image/webp', 'image/jpeg'] as const
+export const MCP_LOGO_TYPES = [
+  'image/png',
+  'image/x-icon',
+  'image/webp',
+  'image/jpeg',
+  'image/svg+xml',
+] as const
 export const MCP_LOGO_MAX_BYTES = 64 * 1024
 export const mcpLogoSchema = z
   .string()
   .max(Math.ceil((MCP_LOGO_MAX_BYTES * 4) / 3) + 64)
-  .regex(/^data:image\/(png|x-icon|webp|jpeg);base64,[A-Za-z0-9+/]+=*$/, 'not a logo')
+  .regex(/^data:image\/(png|x-icon|webp|jpeg|svg\+xml);base64,[A-Za-z0-9+/]+=*$/, 'not a logo')
 
 /** One server. Never a credential: only whether the organisation's key or sign-in is held. */
 export const integrationMcpServerSchema = z.object({

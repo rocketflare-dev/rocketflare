@@ -173,7 +173,8 @@ Each has a test. Never loosen one to make a change pass.
   not `off`; `ask`, and every tool under "every tool asks first", asks a person each call; a write runs unasked only
   when an admin set it to `allow`; its result is marked as data and capped; it never reaches the app's own `/mcp`
 - **A logo never makes the browser call the vendor**: the server fetches it through the URL guard, pinned to one
-  host, a raster image of at most 64 KB checked by its bytes (SVG refused), and keeps it as a `data:` URL
+  host, an image of at most 64 KB checked by its bytes (an SVG only when `plainSvg` finds nothing that could load
+  or run), and keeps it as a `data:` URL, shown only through `<img>`
 - **A hand-over of a refresh is a claim row**, never a `Map`: one caller wins, a dead holder is outlasted
 - **A person leaving ends their connections** in the same transaction (`onMembershipEnded`)
 - **The installation's policy narrows the matrix and never grants a power**

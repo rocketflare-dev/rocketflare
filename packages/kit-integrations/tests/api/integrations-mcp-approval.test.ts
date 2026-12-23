@@ -32,7 +32,7 @@ import { systemActor } from '@rocketflare/kit-core/permissions/internal/system-a
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { fetchMcpLogo, iconLinks, type McpIcon } from '../../src/client/mcp-logo'
+import { fetchMcpLogo, iconLinks, type McpIcon, plainSvg } from '../../src/client/mcp-logo'
 import { integrationTools } from '../../src/client/tools'
 import type { IntegrationsScope } from '../../src/connections'
 import {
@@ -72,8 +72,26 @@ const TOOLS: FakeTool[] = [
 /** The smallest bytes each sniffer takes for its type. */
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4])
 const ICO = new Uint8Array([0, 0, 1, 0, 1, 0, 16, 16])
-const SVG = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>')
+const utf8 = (text: string) => new TextEncoder().encode(text)
+const SVG = utf8('<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>')
+/** A plain logo: a gradient referenced by fragment, a reused path, a style, a title. */
+const CLEAN_SVG = utf8(`<?xml version="1.0" encoding="UTF-8"?>
+<!-- Acme -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 32 32">
+  <title>Acme &amp; Co</title>
+  <style>.a { fill: url(#g); font-family: 'Open Sans'; }</style>
+  <defs><linearGradient id="g"><stop offset="0" stop-color="#f60"/></linearGradient>
+  <path id="p" d="M0 0h32v32H0z"/></defs>
+  <polygon points="0,0 8,8 0,8" fill="none" stroke="url('#g')"/>
+  <use xlink:href="#p" class="a"/><use href="#p" opacity=".5"/>
+</svg>`)
 const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes))
+const SVG_DATA = `data:image/svg+xml;base64,${b64(CLEAN_SVG)}`
+/** A plain SVG of exactly `size` bytes, padded with a comment. */
+const svgOf = (size: number) => {
+  const shell = '<svg xmlns="http://www.w3.org/2000/svg"><!----></svg>'
+  return shell.replace('<!---->', `<!--${'a'.repeat(size - shell.length)}-->`)
+}
 const PNG_DATA = `data:image/png;base64,${b64(PNG)}`
 
 function as(w: World, who: Who, fetching?: typeof fetch) {
@@ -376,19 +394,81 @@ describe('the logo', () => {
     }
   })
 
-  it('SVG is refused, as a fetched file, as a data URL, and as PNG bytes that are really markup', async () => {
+  it('a plain SVG the server names is kept as an SVG data URL, fetched or as a data URL', async () => {
+    const { fetching } = site({
+      'https://cdn.acme.example.com/logo.svg': () =>
+        image(CLEAN_SVG, 'image/svg+xml; charset=utf-8'),
+    })
+    expect(
+      await fetchMcpLogo(fetching, MCP_URL, [
+        icon('https://cdn.acme.example.com/logo.svg', { mimeType: 'image/svg+xml' }),
+      ])
+    ).toBe(SVG_DATA)
+    expect(await fetchMcpLogo(fetching, MCP_URL, [icon(SVG_DATA)])).toBe(SVG_DATA)
+  })
+
+  it('an SVG with script is refused, as a fetched file, as a data URL, and as markup under another type', async () => {
     const { fetching, asked } = site({
       'https://cdn.acme.example.com/logo.svg': () => image(SVG, 'image/svg+xml'),
-      'https://cdn.acme.example.com/sneaky.png': () => image(SVG, 'image/png'),
+      'https://cdn.acme.example.com/sneaky.png': () => image(CLEAN_SVG, 'image/png'),
+      'https://cdn.acme.example.com/raster.svg': () => image(PNG, 'image/svg+xml'),
     })
     const icons = [
       icon('https://cdn.acme.example.com/logo.svg'),
       icon(`data:image/svg+xml;base64,${b64(SVG)}`),
-      icon(`data:image/png;base64,${b64(SVG)}`),
+      icon(`data:image/png;base64,${b64(CLEAN_SVG)}`),
       icon('https://cdn.acme.example.com/sneaky.png'),
+      icon('https://cdn.acme.example.com/raster.svg'),
     ]
     expect(await fetchMcpLogo(fetching, 'https://10.0.0.2/mcp', icons)).toBeNull()
     expect(asked).toContain('https://cdn.acme.example.com/sneaky.png')
+  })
+
+  it('an SVG holding anything that could load or run is refused, never repaired', () => {
+    expect(plainSvg(CLEAN_SVG)).toBe(true)
+    const svg = (inner: string, attrs = '') =>
+      `<svg xmlns="http://www.w3.org/2000/svg"${attrs}>${inner}</svg>`
+    const refused: Record<string, string> = {
+      script: svg('<script>alert(1)</script>'),
+      'script, upper case': svg('<SCRIPT>alert(1)</SCRIPT>'),
+      foreignObject: svg('<foreignObject><div/></foreignObject>'),
+      iframe: svg('<iframe src="#x"/>'),
+      embed: svg('<embed src="#x"/>'),
+      object: svg('<object data="x"/>'),
+      'use, external href': svg('<use href="https://evil.example.net/s.svg#a"/>'),
+      'use, external xlink:href': svg('<use xlink:href="other.svg#a"/>'),
+      'event handler': svg('', ' onload="alert(1)"'),
+      'event handler, mixed case on a child': svg('<g OnClick="x()"/>'),
+      'event handler, spaced': svg('', ' o n load="alert(1)"'),
+      'javascript: href': svg('<a href="javascript:alert(1)"><path d="M0 0"/></a>'),
+      'javascript:, entity-encoded': svg('<a href="&#106;avascript:alert(1)"/>'),
+      'javascript:, hex entity and spaces': svg('<a href="java&#x09;script&#x3a;x"/>'),
+      'data: href': svg('<image href="data:image/png;base64,iVBORw0KGgo="/>'),
+      'http: xlink:href': svg('<image xlink:href="http://evil.example.net/x.png"/>'),
+      'https: src': svg('<image src="https://evil.example.net/x.png"/>'),
+      'unquoted href': svg('<use href=#a />'),
+      'style url() to a host': svg('<rect style="fill: url(https://evil.example.net/x)"/>'),
+      'style url() to data:': svg('<rect style="background:url(data:image/png;base64,AA)"/>'),
+      '<style> @import': svg('<style>@import "https://evil.example.net/a.css";</style>'),
+      '<style> url() to a host': svg('<style>.a{fill:url("//evil.example.net/x")}</style>'),
+      '<style> CSS escape': svg('<style>.a{fill:\\75rl(x)}</style>'),
+      'paint url() to a file': svg('<rect fill="url(other.svg#g)"/>'),
+      DOCTYPE: `<!DOCTYPE svg [<!ENTITY a "aaaa">]>${svg('<text>&a;</text>')}`,
+      ENTITY: svg('<!ENTITY x SYSTEM "file:///etc/passwd">'),
+      'unknown named entity': svg('<text>&colon;</text>'),
+      'xml-stylesheet': `<?xml-stylesheet href="https://evil.example.net/a.css"?>${svg('')}`,
+      'animation setting href': svg('<set attributeName="href" to="#a"/>'),
+      'animation setting an event handler': svg('<set attributeName="onclick" to="x"/>'),
+      'encoded NUL': svg('<a href="java&#0;script:x"/>'),
+      'root is not svg': '<html><svg xmlns="http://www.w3.org/2000/svg"></svg></html>',
+      'root is a namespaced svg': '<svg:svg xmlns:svg="http://www.w3.org/2000/svg"/>',
+    }
+    for (const [name, markup] of Object.entries(refused)) {
+      expect(plainSvg(utf8(markup)), name).toBe(false)
+    }
+    expect(plainSvg(new Uint8Array([0x3c, 0x73, 0x76, 0x67, 0x20, 0xff, 0x3e])), 'not UTF-8').toBe(
+      false
+    )
   })
 
   it('more than 64 KB is refused, by its length or by what arrives', async () => {
@@ -409,6 +489,17 @@ describe('the logo', () => {
     expect(
       await fetchMcpLogo(fetching, 'https://10.0.0.2/mcp', [
         icon(`data:image/png;base64,${b64(big)}`),
+      ])
+    ).toBeNull()
+    const bigSvg = utf8(svgOf(MCP_LOGO_MAX_BYTES + 1))
+    const svgSite = site({
+      'https://cdn.acme.example.com/big.svg': () => image(bigSvg, 'image/svg+xml'),
+    })
+    expect(plainSvg(bigSvg)).toBe(true)
+    expect(
+      await fetchMcpLogo(svgSite.fetching, 'https://10.0.0.2/mcp', [
+        icon('https://cdn.acme.example.com/big.svg'),
+        icon(`data:image/svg+xml;base64,${b64(bigSvg)}`),
       ])
     ).toBeNull()
   })
@@ -435,6 +526,18 @@ describe('the logo', () => {
     expect(await fetchMcpLogo(favicon.fetching, MCP_URL, [])).toBe(
       `data:image/x-icon;base64,${b64(ICO)}`
     )
+  })
+
+  it('a site whose only icon is an SVG link, its /favicon.ico an HTML page, gets the SVG', async () => {
+    const page = `<html><head><link rel="icon" type="image/svg+xml" href="/favicon.svg"></head></html>`
+    const html = (body: string) =>
+      new Response(body, { status: 200, headers: { 'content-type': 'text/html' } })
+    const { fetching } = site({
+      'https://mcp.acme.example.com/': () => html(page),
+      'https://mcp.acme.example.com/favicon.svg': () => image(CLEAN_SVG, 'image/svg+xml'),
+      'https://mcp.acme.example.com/favicon.ico': () => html('<html></html>'),
+    })
+    expect(await fetchMcpLogo(fetching, MCP_URL, [])).toBe(SVG_DATA)
   })
 
   it('is fetched when the tools are checked, kept on the server, and shown to whoever may list it', async () => {

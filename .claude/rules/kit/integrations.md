@@ -174,7 +174,8 @@ All three sit under the organisation's MCP policy (`off` refuses everything) and
   has ONE choice, `allow`, `ask` or `off` (`mcpDefaultApproval` starts it, an admin changes it), and the
   organisation's setting is laid over it with `mcpEffectiveApproval`: ask that, never re-derive it; a person may make their own connection's tools stricter (`mcp-personal.ts`), never looser, and that is the third argument
 - **A remote server's logo is fetched by the server**, through `client/mcp-logo.ts` (guarded, pinned, a small
-  raster image), and shown as the stored `data:` URL: never an `<img>` pointing at the vendor
+  image; an SVG refused, never repaired, unless `plainSvg` passes it), and shown as the stored `data:` URL through
+  `<img>` only: never an `<img>` pointing at the vendor, never inline SVG
 
 ## Screens and words
 

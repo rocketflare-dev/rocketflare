@@ -278,10 +278,11 @@ describe('tools, their choices and the policy', () => {
     ])
   })
 
-  it('a logo is a small raster data URL, never SVG or a link', () => {
+  it('a logo is a small image data URL, never a link or another type', () => {
     expect(mcpLogoSchema.safeParse('data:image/png;base64,iVBORw0KGgo=').success).toBe(true)
+    expect(mcpLogoSchema.safeParse('data:image/svg+xml;base64,PHN2Zy8+').success).toBe(true)
     for (const value of [
-      'data:image/svg+xml;base64,PHN2Zy8+',
+      'data:image/svg+xml,<svg/>',
       'https://cdn.acme.com/logo.png',
       'data:text/html;base64,PGh0bWw+',
       `data:image/png;base64,${'A'.repeat(100_000)}`,

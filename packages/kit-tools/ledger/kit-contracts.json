@@ -664,7 +664,7 @@
     "kit-contracts/./integrations#IntegrationWebhookSecretRotated": { "kind": "type", "tier": "public", "hash": "039acfb33fe3", "refs": ["integrationWebhookSecretRotatedSchema"] },
     "kit-contracts/./integrations#MCP_INTEGRATION_ID": { "kind": "const", "tier": "public", "hash": "847ef54022d6", "refs": [] },
     "kit-contracts/./integrations#MCP_LOGO_MAX_BYTES": { "kind": "const", "tier": "public", "hash": "601307f02c40", "refs": [] },
-    "kit-contracts/./integrations#MCP_LOGO_TYPES": { "kind": "const", "tier": "public", "hash": "8f0ec43e8c1a", "refs": [] },
+    "kit-contracts/./integrations#MCP_LOGO_TYPES": { "kind": "const", "tier": "public", "hash": "2241f89e8a7d", "refs": [] },
     "kit-contracts/./integrations#MCP_SERVER_SLUG_PATTERN": { "kind": "const", "tier": "public", "hash": "8bed230ab167", "refs": [] },
     "kit-contracts/./integrations#RotateIntegrationWebhookSecretRequest": { "kind": "type", "tier": "public", "hash": "40951dfc5c8d", "refs": ["rotateIntegrationWebhookSecretRequestSchema"] },
     "kit-contracts/./integrations#RotateIntegrationWebhookSecretResponse": { "kind": "type", "tier": "public", "hash": "1ccf88bd12dd", "refs": ["rotateIntegrationWebhookSecretResponseSchema"] },
