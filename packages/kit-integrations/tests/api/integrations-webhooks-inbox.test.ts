@@ -264,10 +264,9 @@ describe('the inbox job: one delivery, one event, one run', () => {
     expect(runs).toHaveLength(1)
 
     const thread = await deliveryThread(scopeOf(a), row?.id ?? '')
-    expect(thread).toEqual({
-      eventIds: events.map(e => e.id),
-      runIds: [runs[0]?.id],
-    })
+    // The events read back in no particular order: compare them as a set.
+    expect([...(thread?.eventIds ?? [])].sort()).toEqual(events.map(e => e.id).sort())
+    expect(thread?.runIds).toEqual([runs[0]?.id])
     const detail = await getDeliveryAs(scopeOf(a), row?.id ?? '')
     expect(detail).toMatchObject({
       id: row?.id,
