@@ -1,8 +1,8 @@
 ---
 breaking: false
 migrations:
-  - "chat_tool_approvals: a tool call chat asked a person to approve, until they answer (0062_kit-chat-tool-approvals)"
-  - "chat_tool_approvals.outcome and continued_at: what the card says happened, and the one continuation (0063_kit-chat-approval-continuation)"
+  - "chat_tool_approvals: a tool call chat asked a person to approve, until they answer"
+  - "chat_tool_approvals.outcome and continued_at: what the card says happened, and the one continuation"
 areas: [api, database, config, ui, security]
 touches_surfaces: []
 requires_surfaces: []
@@ -42,12 +42,14 @@ Chat asks a person before a tool that needs approval runs: a card shows what it 
 - A remote MCP server's tools that ask first (every tool of a server not allowed to run without asking, and a write of any server) are now offered in chat too. They still never reach the app's own `/mcp`, nor does any gated tool.
 - Under an organisation's `approve` limit, a chat tool that asks on every call is no longer refused; `suggest` still refuses it, and a refused tool no longer asks first.
 - New optional variable `CHAT_APPROVAL_TTL_SECONDS` (default 600). A plugin's `streamChat` still withholds gated tools.
+- Chat's composer is one rounded field with the send button inside it, body-size text that grows with the message up to a limit, and a quiet hint below (`ChatPage.tsx`).
 
 ## How to apply
 
-- Run `pnpm db:migrate` to create `chat_tool_approvals` and add its `outcome` and `continued_at`.
-- In `apps/web/src/api/routes/chat.ts`, take the kit's three `…/approvals/:approvalId` routes (read, answer, `…/continue`) if the app keeps its own copy of the file.
-- In `apps/web/src/ui/pages/chat/ChatPage.tsx`, if the app keeps its own copy, hand `useSendMessage`'s `continueAfter` to the transcript's `cardContext` as `continueAfterApproval`.
+- In the app's edited `apps/web/src/api/routes/chat.ts`, add the kit's three `/conversations/:id/approvals/:approvalId` routes (read, answer, `…/continue`) and their imports. <!-- applies: edited apps/web/src/api/routes/chat.ts; done: apps/web/src/api/routes/chat.ts approvals/:approvalId/continue -->
+- In the app's edited `apps/web/src/ui/pages/chat/ChatPage.tsx`, take `continueAfter` from `useSendMessage` and pass it to the transcript's `cardContext` as `continueAfterApproval`. <!-- applies: edited apps/web/src/ui/pages/chat/ChatPage.tsx; done: apps/web/src/ui/pages/chat/ChatPage.tsx continueAfterApproval=\{continueAfter\} -->
+- People see two changes in chat: the composer is one rounded field with the send button inside it and a short hint below, and a tool that needs approval shows a card with Approve and Cancel. <!-- applies: info -->
+- `CHAT_APPROVAL_TTL_SECONDS` (optional, default 600) is how long a person has to answer an approval card; set it in `[vars]` of both tomls only to change it. <!-- applies: info -->
 
 ## Conflicts to expect
 
