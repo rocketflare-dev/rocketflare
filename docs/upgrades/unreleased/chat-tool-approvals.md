@@ -1,14 +1,15 @@
 ---
 breaking: false
 migrations:
-  - "chat_tool_approvals: a tool call chat asked a person to approve, until they answer (0062_kit-chat-tool-approvals)"
-  - "chat_tool_approvals.outcome and continued_at: what the card says happened, and the one continuation (0063_kit-chat-approval-continuation)"
+  - "chat_tool_approvals: a new tenant table with row-level security, a tool call waiting for a person's answer and its outcome"
 areas: [api, database, config, ui, security]
 touches_surfaces: []
 requires_surfaces: []
 manual: false
 exports:
   - row: kit-ai/./config#aiConfig
+    change: compatible
+  - row: kit-testkit/./conformance/routes/host#RouteHost
     change: compatible
   - row: kit-ai/./tool-loop/agent-loop#runStreamingChat
     change: compatible
@@ -36,18 +37,16 @@ exports:
 
 Chat asks a person before a tool that needs approval runs: a card shows what it will send with Approve and Cancel, and Approve re-checks the tool, then runs it once as them.
 
-- A tool with `requiresApproval` (or `requiresApprovalWhen` answering yes) is now offered in the kit's chat. Its call never runs in the turn: it is stored in `chat_tool_approvals` (the input with its digest, the person, the conversation, `expiresAt`), the model is told it is waiting, and the turn shows the card `<unit id>.approve-tool-call` (`CHAT_APPROVAL_CARD`), which the kit's chat renders for every unit.
-- New routes `GET` and `POST /api/chat/conversations/:id/approvals/:approvalId` (`answerChatApproval`, `@rocketflare/kit-agents/interrupts/chat-approvals`): only the person asked, in their own conversation, before it expires and before they write again; one compare-and-set on `pending` (a second answer is 409 `approval_not_pending`). Approve rebuilds the tool for the person and refuses with 409 `approval_unavailable` when it is no longer offered or no longer asks (the policy, the tool's choice, autonomy limit, the unit's door) or its stored input changed; then it runs the stored input under one `tool.called` row whose `approval` names the approval and the approver, inside a trace naming who asked and who approved. The outcome, or the decline, joins the conversation as a `tool` message the next turn reads.
-- Once the person answers (approved and run, or declined), the card says what happened in plain words, with the result's own short summary when the tool gave one ("Approved: published q4-report", "Approved, but it did not work: …", "Declined."), and the assistant goes on by itself: `POST /api/chat/conversations/:id/approvals/:approvalId/continue` (`continueChatApprovalRoute`, `prepareChatTurn`'s `afterApprovalId`) streams a turn over the thread as it stands, reading the outcome once, with no user message added, under the same budget, metering and history rules as a reply. Once per answer (409 `approval_not_continuable`), only the person asked, never after they wrote again, and it never runs the call again. `ChatCardContext.continueAfterApproval` and `useSendMessage().continueAfter` wire it in the browser.
-- A remote MCP server's tools that ask first (every tool of a server not allowed to run without asking, and a write of any server) are now offered in chat too. They still never reach the app's own `/mcp`, nor does any gated tool.
-- Under an organisation's `approve` limit, a chat tool that asks on every call is no longer refused; `suggest` still refuses it, and a refused tool no longer asks first.
-- New optional variable `CHAT_APPROVAL_TTL_SECONDS` (default 600). A plugin's `streamChat` still withholds gated tools.
+- A tool with `requiresApproval` (or `requiresApprovalWhen` answering yes) is now offered in chat. Its call is stored, the card asks, Approve re-checks and runs it under one audit row naming the approver, and the assistant then goes on by itself. Routes under `/api/chat/conversations/:id/approvals/:approvalId` (read, answer, `/continue`). `docs/CONCEPTS.md` §9.
+- A remote MCP server's tools that ask first are now offered in chat too, never on the app's own `/mcp`. Under an organisation's `approve` limit a tool that asks on every call is no longer refused; `suggest` still refuses it.
+- Chat's composer is one rounded field with the send button inside it, text that grows with the message, and a quiet hint below.
 
 ## How to apply
 
-- Run `pnpm db:migrate` to create `chat_tool_approvals` and add its `outcome` and `continued_at`.
-- In `apps/web/src/api/routes/chat.ts`, take the kit's three `…/approvals/:approvalId` routes (read, answer, `…/continue`) if the app keeps its own copy of the file.
-- In `apps/web/src/ui/pages/chat/ChatPage.tsx`, if the app keeps its own copy, hand `useSendMessage`'s `continueAfter` to the transcript's `cardContext` as `continueAfterApproval`.
+- In the app's edited `apps/web/src/api/routes/chat.ts`, add the kit's three `/conversations/:id/approvals/:approvalId` routes (read, answer, `…/continue`) and their imports: the gate's route conformance case `route:chat` C9 fails without them. <!-- applies: edited apps/web/src/api/routes/chat.ts; done: apps/web/src/api/routes/chat.ts approvals/:approvalId/continue -->
+- In the app's edited `apps/web/src/ui/pages/chat/ChatPage.tsx`, take `continueAfter` from `useSendMessage` and pass it to the transcript's `cardContext` as `continueAfterApproval`. <!-- applies: edited apps/web/src/ui/pages/chat/ChatPage.tsx; done: apps/web/src/ui/pages/chat/ChatPage.tsx continueAfterApproval=\{continueAfter\} -->
+- People see two changes in chat: the composer is one rounded field with the send button inside it and a short hint below, and a tool that needs approval shows a card with Approve and Cancel. <!-- applies: info -->
+- `CHAT_APPROVAL_TTL_SECONDS` (optional, default 600) is how long a person has to answer an approval card; set it in `[vars]` of both tomls only to change it. <!-- applies: info -->
 
 ## Conflicts to expect
 

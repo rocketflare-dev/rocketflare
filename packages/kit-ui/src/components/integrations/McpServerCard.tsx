@@ -44,8 +44,8 @@ import {
 import {
   useConnectMcpServer,
   useIntegrationMcpServers,
-  useMcpConnections,
   useMcpPolicy,
+  useMcpServerConnections,
   useRemoveMcpServer,
 } from '../../hooks/useMcpServers'
 import { usePermissions } from '../../hooks/usePermissions'
@@ -151,7 +151,7 @@ export function McpServerCard({
   const { can } = usePermissions()
   const { user } = useAuth()
   const servers = useIntegrationMcpServers()
-  const connectionsQuery = useMcpConnections(scope === 'org' ? 'all' : 'mine')
+  const connectionsQuery = useMcpServerConnections(scope === 'org' ? 'all' : 'mine')
   const policy = useMcpPolicy()
   const connect = useConnectMcpServer()
   const test = useTestIntegrationConnection()

@@ -61,6 +61,13 @@ export function mergeFile(
   | { state: 'conflict'; bytes: Buffer }
   | { state: 'binary' }
 
+/** Whether the app's change to a file since `base` is already in the release's (lines, whitespace ignored). */
+export function changeInRelease(
+  base: { bytes: Buffer },
+  mine: { bytes: Buffer },
+  release: { bytes: Buffer }
+): boolean
+
 /** A three-way merge never written with markers (the scaffold's). */
 export function mergeOrKeep(
   rel: string,

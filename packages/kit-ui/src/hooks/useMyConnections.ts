@@ -9,7 +9,7 @@ import { cardStatus, needsAttention, ownerOf, takesPersonalAccount } from '../di
 import { useAuth } from './useAuth'
 import { useIntegrationOverview } from './useIntegrations'
 import { useMyMcpServers } from './useManageableMcpServers'
-import { useMcpConnections } from './useMcpServers'
+import { useMcpServerConnections } from './useMcpServers'
 
 export interface MyConnectionItem {
   /** The nav item and its `?tab=` value. */
@@ -40,7 +40,7 @@ export function useMyConnections(): {
   const { user } = useAuth()
   const overview = useIntegrationOverview()
   const mcp = useMyMcpServers()
-  const mine = useMcpConnections('mine', mcp.servers.length > 0)
+  const mine = useMcpServerConnections('mine', mcp.servers.length > 0)
   const services: MyConnectionItem[] = (overview.data?.items ?? [])
     .filter(takesPersonalAccount)
     .map(item => ({

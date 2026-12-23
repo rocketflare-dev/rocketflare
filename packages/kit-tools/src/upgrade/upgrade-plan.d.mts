@@ -23,6 +23,10 @@ export interface PlannedCommand {
   files?: string[]
   /** Run with no terminal, its output read (`db-generate`). */
   capture?: boolean
+  /** Parses the app's sources: deferred while a conflict marker it would read is left. */
+  readsSources?: boolean
+  /** What a person runs for it once deferred or after a failure (`pnpm db:generate --name …`). */
+  finish?: string[]
 }
 
 export interface Refusal {
@@ -46,9 +50,10 @@ export interface NoteStep {
   takeKit?: string
   /**
    * `edit`: an anchored edit (`anchored-edits.mjs`) the upgrade made did it; `present`: its done
-   * test (`doneTest`) matched the tree the upgrade leaves (a clean merge carried the change in).
+   * test (`doneTest`) matched the tree the upgrade leaves (a clean merge carried the change in);
+   * `generated`: it only asked for the migration the upgrade generated (`settleGeneratedSteps`).
    */
-  by?: 'edit' | 'present'
+  by?: 'edit' | 'present' | 'generated'
   /**
    * With `by: 'present'`, what the upgrade did to the file that matched: `merged` (a clean merge
    * carried the change in), `replaced` / `added` (it wrote the release's file), `edited` (it made
@@ -332,6 +337,11 @@ export function withAnchoredEdits(
   version: string,
   edits?: AnchoredEditResult[]
 ): NoteStep[]
+/**
+ * After `--apply` generated a migration: each step whose only action is `pnpm db:generate` marked
+ * done (`by: 'generated'`), the last kept to do when nothing else asks for `pnpm db:migrate`.
+ */
+export function settleGeneratedSteps(plan: UpgradePlan): UpgradePlan
 /** A step about a deployed system, or one that holds only for some apps: a person's, whatever it names. */
 export function personStep(text: string): boolean
 /** A porting note's text with each package name in the app's names, as the rename writes them. */

@@ -123,7 +123,7 @@ describe('a text conflict', () => {
     expect(r.commands).toContain('pnpm types')
     expect(r.commands).toContain('node packages/kit-tools/bin/test-tiers.mjs --write')
     const after =
-      'node packages/kit-tools/bin/plugin-api-doc.mjs && node packages/kit-tools/bin/unit-doors.mjs && pnpm --filter ./apps/web exec drizzle-kit generate --name kit-1-0-1'
+      'node packages/kit-tools/bin/plugin-api-doc.mjs && node packages/kit-tools/bin/unit-doors.mjs && pnpm db:generate --name kit-1-0-1'
     expect(r.out).toContain(
       `Once every conflict below is resolved (no marker left), run:\n  ${after}`
     )
@@ -151,6 +151,51 @@ describe('a text conflict', () => {
     expect(ok.exitCode, ok.out).toBe(0)
     expect(ok.commands.filter(c => /plugin-api-doc|unit-doors|drizzle-kit/.test(c))).toHaveLength(3)
     expect(ok.plan.items.some((i: { kind: string }) => i.kind === 'commands-deferred')).toBe(false)
+  })
+
+  it('drizzle-kit waits only for a marker in a file the schema reaches', () => {
+    const BARREL = 'apps/web/src/db/schema/index.ts'
+    const run = (barrel: string) => {
+      const { copy } = conflicted()
+      copy.write(BARREL, barrel)
+      copy.commit('a schema barrel')
+      return upgrade(copy, ['--to', '1.0.1', '--apply'])
+    }
+    // The barrel reaches brand.ts only: the marker in alpha.ts does not stop the migration.
+    const apart = run("export * from '../../brand'\nimport type { X } from 'drizzle-orm'\n")
+    expect(apart.exitCode, apart.out).toBe(0)
+    expect(apart.commands.some(c => /drizzle-kit generate/.test(c))).toBe(true)
+    expect(
+      apart.plan.items.find((i: { kind: string }) => i.kind === 'commands-deferred')
+    ).toMatchObject({ commands: ['plugin-api-doc', 'unit-doors'] })
+    // The barrel reaches alpha.ts (a re-export): deferred, and the command
+    // to finish is `pnpm db:generate`, which reorders the foreign keys as the upgrade does.
+    const through = run(
+      "export { brand } from '../../brand'\nexport * from '../../../../../packages/kit-alpha/src/alpha'\n"
+    )
+    expect(through.commands.some(c => /drizzle-kit generate/.test(c))).toBe(false)
+    expect(
+      through.plan.items.find((i: { kind: string }) => i.kind === 'commands-deferred')?.command
+    ).toMatch(/&& pnpm db:generate --name kit-1-0-1$/)
+  })
+
+  it('a marker in a test file does not stop drizzle-kit, nor an import named in a JSDoc', () => {
+    const TEST = 'packages/kit-alpha/tests/alpha.test.ts'
+    const kit = kitRepo({ [TEST]: 'export const t = 1\n' })
+    const copy = renamedCopy(kit)
+    made.push(copy, kit)
+    copy.write(TEST, 'export const t = 2\n')
+    // The plugin barrel's JSDoc shape: an example path that names no file.
+    copy.write(
+      'apps/web/src/db/schema/index.ts',
+      "/**\n * One line per plugin:\n *\n *     export * from './approvals/db/schema'\n */\nexport * from '../../brand' // see https://example.com/x\n"
+    )
+    copy.commit('the app edits a kit test; a schema barrel')
+    kit.release('1.0.1', { [TEST]: 'export const t = 3\n' })
+    const r = upgrade(copy, ['--to', '1.0.1', '--apply'])
+    expect(r.exitCode, r.out).toBe(0)
+    expect(readFileSync(path.join(copy.root, TEST), 'utf8')).toContain('<<<<<<<')
+    expect(r.commands.some(c => /drizzle-kit generate/.test(c))).toBe(true)
   })
 
   it('the next upgrade merges from the release the app is on: nothing was recorded', () => {
@@ -256,7 +301,10 @@ describe('a conflict that cannot be written with markers', () => {
 
   it('a clean merge that places a name twice: the app file kept, the merge beside the report', () => {
     const base = Buffer.from('export const a = 1\n\nexport const z = 26\n')
-    const mine = Buffer.from('export const a = 1\nexport const b = 2\n\nexport const z = 26\n')
+    // The app's own `c` too: its change is not wholly the release's.
+    const mine = Buffer.from(
+      'export const a = 1\nexport const b = 2\nexport const c = 3\n\nexport const z = 26\n'
+    )
     const target = Buffer.from('export const a = 1\n\nexport const z = 26\nexport const b = 2\n')
     const out = decide({ base, mine, target, parse: null })
     expect(out.writes).toEqual([])
@@ -267,6 +315,71 @@ describe('a conflict that cannot be written with markers', () => {
       kit: 'conflicts/packages/kit-alpha/src/a.ts.new',
     })
     expect(out.conflicts[0].why).toMatch(/declares b 2 times/)
+  })
+
+  it("an app that backported the release's change: the release's file taken, said so", () => {
+    // The app added `b` (as the release does, elsewhere); the release also changes `a` and `z`.
+    const base = Buffer.from('export const a = 1\n\nexport const z = 26\n')
+    const mine = Buffer.from('export const a = 1\n  export const b = 2\n\nexport const z = 26\n')
+    const target = Buffer.from(
+      'export const a = 10\n\nexport const z = 260\nexport const b = 2\nexport const y = 25\n'
+    )
+    const out = decide({ base, mine, target, parse: null })
+    expect(out.conflicts).toEqual([])
+    expect(out.writes).toEqual([
+      { path: 'packages/kit-alpha/src/a.ts', entry: { kind: 'file', bytes: target } },
+    ])
+    expect(out.notes).toEqual([
+      {
+        path: 'packages/kit-alpha/src/a.ts',
+        note: expect.stringContaining("the app's change is already in the release"),
+      },
+    ])
+    // Both placed it at one spot: a clean merge with one `b`, as before.
+    const sameSpot = Buffer.from('export const a = 1\nexport const b = 2\n\nexport const z = 260\n')
+    const clean = decide({ base, mine: sameSpot, target: sameSpot, parse: null })
+    expect(clean.writes).toEqual([])
+    // A line the app removed that the release keeps: not the release's change, so not taken.
+    const k = 'export const k = 0\n'
+    const removed = decide({
+      base: Buffer.from(`${k}${base}`),
+      mine: Buffer.from(`export const b = 2\n${base}`),
+      target: Buffer.from(`${k}${target}`),
+      parse: null,
+    })
+    expect(removed.notes).toEqual([])
+    expect(removed.conflicts).toHaveLength(1)
+  })
+
+  it("a backport with the app's own JSDoc elsewhere: the comments are not compared, the code is", () => {
+    const base = Buffer.from(
+      'export const config = {\n  /** The first. */\n  a: csvList,\n\n  z: flag,\n}\n'
+    )
+    // The app adds `admins` at the end, with its own short JSDoc.
+    const mine = Buffer.from(
+      'export const config = {\n  /** The first. */\n  a: csvList,\n\n  z: flag,\n  // Admins.\n  admins: csvList,\n}\n'
+    )
+    // The release adds it after `a`, with a longer JSDoc, and changes `z` and adds `y`.
+    const target = Buffer.from(
+      'export const config = {\n  /** The first. */\n  a: csvList,\n  /**\n   * The admins: a comma-separated list,\n   * read at sign-in.\n   */\n  admins: csvList,\n\n  z: strictFlag,\n  y: flag,\n}\n'
+    )
+    const out = decide({ base, mine, target, parse: null })
+    expect(out.conflicts).toEqual([])
+    expect(out.writes).toEqual([
+      { path: 'packages/kit-alpha/src/a.ts', entry: { kind: 'file', bytes: target } },
+    ])
+    expect(out.notes[0].note).toContain("the app's change is already in the release")
+    // A code line the app added that the release lacks still keeps the app's file.
+    const more = decide({
+      base,
+      mine: Buffer.from(
+        mine.toString().replace('  admins: csvList,\n', '  admins: csvList,\n  owners: csvList,\n')
+      ),
+      target,
+      parse: null,
+    })
+    expect(more.notes).toEqual([])
+    expect(more.conflicts).toHaveLength(1)
   })
 
   it("the report says plainly that the kit's change is not offered again", () => {

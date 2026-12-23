@@ -682,7 +682,7 @@ describe('the `exports` front-matter key', () => {
 describe('what the release note carries', () => {
   const NOTE = `---\nversion: 1.3.0\nprevious: 1.2.0\ndate: 2026-12-02\nbreaking: false\nmigrations: []\nareas: [api]\ntouches_surfaces: []\nrequires_surfaces: []\nmanual: false\n---\n\n## What changed\n\nA summary sentence.\n\n## How to apply\n\n1. Do it.\n\n## Conflicts to expect\n\nNone.\n\n## Verify\n\n1. \`pnpm gate\` passes.\n`
 
-  it('an `exports` list (added, declared, deprecated; public only) and a table ending What changed', () => {
+  it('an `exports` list (declared, deprecated; public only), the additions summed, and a table ending What changed', () => {
     const diff = diffLedgers(new Map([[A, storedOf(live(A))]]), [
       live(A, { hash: 'h2' }),
       live(B, { deprecated: { use: 'alpha' } }),
@@ -691,18 +691,43 @@ describe('what the release note carries', () => {
     const exp = noteExports({ diff, declarations: [decl(A, 'compatible')] })
     expect(exp).toEqual({
       entries: [
-        { row: B, change: 'added' },
         { row: A, change: 'compatible' },
         { row: B, change: 'deprecated', use: 'alpha' },
       ],
+      added: [{ scope: 'kit-fx/./a', count: 1 }],
       internal: ['kit-fx/./a#inner (added)'],
     })
     const note = withExports(NOTE, exp)
     expect(noteProblems(note, { version: '1.3.0' })).toEqual([])
     expect(parseNote(note)?.data.exports).toEqual(exp.entries)
     expect(note).toContain(
-      `A summary sentence.\n\n| Export | Change | Replacement |\n|---|---|---|\n| \`${B}\` | added |  |\n| \`${A}\` | compatible |  |\n| \`${B}\` | deprecated | \`alpha\` |\n\nKit-internal rows changed (no promise): \`kit-fx/./a#inner (added)\`.\n\n## How to apply`
+      `A summary sentence.\n\n| Export | Change | Replacement |\n|---|---|---|\n| \`${A}\` | compatible |  |\n| \`${B}\` | deprecated | \`alpha\` |\n\n1 public export added: an addition asks nothing of an app; the ledger lists each.\n1 kit-internal row changed (no promise).\n\n## How to apply`
     )
+  })
+
+  it('counts the additions in one sentence, naming a new package; no table without a change to look at', () => {
+    const diff = diffLedgers(new Map([[A, storedOf(live(A))]]), [
+      live(A),
+      live(B),
+      live('kit-fx/./b#one'),
+      live('kit-fx/./b#two'),
+      live('kit-new/./x#one'),
+      live('kit-new/./y#two'),
+    ])
+    const exp = noteExports({ diff, declarations: [] })
+    expect(exp.entries).toEqual([])
+    expect(exp.added).toEqual([
+      { scope: 'kit-fx/./a', count: 1 },
+      { scope: 'kit-fx/./b', count: 2 },
+      { scope: 'kit-new', count: 2, newPackage: true },
+    ])
+    const note = withExports(NOTE, exp)
+    expect(noteProblems(note, { version: '1.3.0' })).toEqual([])
+    expect(parseNote(note)?.data.exports).toBeUndefined()
+    expect(note).toContain(
+      '5 public exports added (new package: `kit-new`): an addition asks nothing of an app; the ledger lists each.'
+    )
+    expect(note).not.toContain('| Export |')
   })
 
   it('nothing to say: the note is byte for byte what it was', () => {

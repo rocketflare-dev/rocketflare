@@ -61,6 +61,10 @@ export function buildScratchRelease(options: {
   env?: NodeJS.ProcessEnv
   say?: (line: string) => void
 }): { dir: string; version: string; sha: string; commit: string }
+export function givenRelease(
+  dir: string,
+  version: string
+): { dir: string; version: string; sha: string; commit: string; built: false }
 export function checkoutState(app: string): CheckoutState
 export function appSpec(
   arg: string,

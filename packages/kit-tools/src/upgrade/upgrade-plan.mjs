@@ -1268,9 +1268,12 @@ function planScaffold(
       plan.scaffold.ownSinceBirth.push({
         path: rel,
         diff: kitDiff(),
-        why: APP_OWNED_PATHS.includes(rel)
-          ? "the app's own assembly or unit list"
-          : "the app's agent guidance",
+        why:
+          rel === 'apps/web/src/kit.ts'
+            ? "the app's own assembly: carry over each kit unit the diff adds to `kitUnits` (the gate's `kit-units` check fails while a shipped kit feature's unit is missing), with its config slice in `src/config.ts`"
+            : APP_OWNED_PATHS.includes(rel)
+              ? "the app's own assembly or unit list"
+              : "the app's agent guidance",
       })
       continue
     }
@@ -1400,7 +1403,7 @@ function planAnchoredEdits(plan, { root, base, target }) {
         continue
       }
       const text = edited.get(rel)?.text ?? entry.bytes.toString('utf8')
-      const r = edit.apply(text, { appPrompts })
+      const r = edit.apply(text, { appPrompts, path: rel })
       if (r.state === 'applied') {
         edited.set(rel, { text: r.text, kind: entry.kind })
         plan.scaffold.patched.push({
@@ -1430,7 +1433,7 @@ function planAnchoredEdits(plan, { root, base, target }) {
     if (!before || !after) continue
     let kitText = before.bytes.toString('utf8')
     for (const edit of crossed.filter(e => e.files.includes(rel))) {
-      const r = edit.apply(kitText, { appPrompts: true })
+      const r = edit.apply(kitText, { appPrompts: true, path: rel })
       if (r.state === 'applied') kitText = r.text
     }
     if (kitText !== after.bytes.toString('utf8')) continue
@@ -2488,6 +2491,47 @@ export function withAnchoredEdits(steps, version, edits = []) {
   })
 }
 
+/**
+ * A step whose only action is generating the release's migration: "Run `pnpm db:generate` then
+ * `pnpm db:migrate`: …" (1.13.0, 1.14.0), "Take the release, then run `pnpm db:generate` and
+ * `pnpm db:migrate`: …" (1.2.0). Not one that names its migration or writes a custom one.
+ */
+const GENERATE_STEP =
+  /^(?:take the release, then )?run `pnpm db:generate`(?: (?:then|and) `pnpm db:migrate`)?\s*[:.]/i
+const MIGRATE_STEP = /`pnpm db:migrate`/
+
+/**
+ * Once `--apply` generated a migration (`plan.database.generated`), with no question left: each
+ * note's step whose only action is `pnpm db:generate` is done (`by: 'generated'`), since the one
+ * migration the upgrade wrote holds every crossed release's tables, and a catch-up over several
+ * releases would otherwise list one per release. Applying it still needs a database: when no step
+ * left to do asks for `pnpm db:migrate` (the target release's own), the last one stays to do.
+ * Released notes are never rewritten, so this is read from their text. `plan.porting` is redone.
+ */
+export function settleGeneratedSteps(plan) {
+  const db = plan.database ?? {}
+  if (!(db.generated?.length > 0) || (db.prompts ?? []).length > 0) return plan
+  const settled = []
+  for (const n of plan.notes ?? []) {
+    n.steps = (n.steps ?? []).map(step => {
+      if (step.state !== 'todo' || !GENERATE_STEP.test(step.text.trim())) return step
+      const done = { ...step, state: 'done', by: 'generated' }
+      settled.push({ note: n, done, step })
+      return done
+    })
+  }
+  if (settled.length === 0) return plan
+  const migrateLeft = (plan.notes ?? []).some(n =>
+    n.steps.some(s => s.state === 'todo' && MIGRATE_STEP.test(s.text))
+  )
+  const last = settled[settled.length - 1]
+  if (!migrateLeft && MIGRATE_STEP.test(last.step.text)) {
+    last.note.steps = last.note.steps.map(s => (s === last.done ? last.step : s))
+  }
+  plan.porting = portingSummary(plan.notes)
+  return plan
+}
+
 // ------------------------------------------------------------------ what is left
 
 /**
@@ -2715,7 +2759,9 @@ export function planItems(plan) {
  * The commands `--apply` runs after writing the files, in order. One marked `readsSources` parses
  * the app's TypeScript (a generator over the packages' sources, drizzle-kit over the schema): while
  * a file the upgrade wrote with conflict markers is unresolved it cannot run, so `--apply` defers
- * it (a `commands-deferred` item) and runs the rest.
+ * it (a `commands-deferred` item) and runs the rest. drizzle-kit waits only for a marker in a file
+ * the schema reaches (`./schema-reach.mjs`). `finish`, when set, is what the person runs for a
+ * deferred or failed command instead of `cmd args`.
  */
 export function upgradeCommands(plan) {
   const name = `kit-${plan.to.replaceAll('.', '-')}`
@@ -2769,6 +2815,10 @@ export function upgradeCommands(plan) {
       readsSources: true,
       cmd: 'pnpm',
       args: ['--filter', './apps/web', 'exec', 'drizzle-kit', 'generate', '--name', name],
+      // What a person runs when it is deferred or left after a failure: `pnpm db:generate` runs
+      // drizzle-kit and then the same foreign-key reorder this run applies (`readGenerated`), so
+      // the migration it writes applies.
+      finish: ['pnpm', 'db:generate', '--name', name],
       capture: true,
       why: 'a migration when the release changed a table (no database is touched; run with no terminal, so a question it would ask is an item, and the new migration is read for destructive SQL)',
     },

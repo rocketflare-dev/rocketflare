@@ -1687,6 +1687,8 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'features/internal/flags',
     'events/internal/registry',
     // The schema helpers, the row-level security builder and the tables other packages reference.
+    // The kit units' ids alone, for a schema barrel's supplements: a schema reaches only leaves.
+    'units/internal/kit-unit-ids',
     'db/internal/columns',
     'db/internal/rls',
     'activity/internal/tables/activity-events',
@@ -1880,6 +1882,9 @@ export const INTERNAL_ENTRIES = Object.freeze({
     // The SQL helpers and the plugin rules the test kit runs (one definition with
     // `pnpm plugin check`).
     'database/internal/sql',
+    // The foreign-key order check the test kit's `migration-order` check runs (one definition with
+    // `pnpm db:generate` and `kit:upgrade`).
+    'database/internal/statement-order',
     'plugins/internal/plugin-lib',
     'plugins/internal/surface',
     // What a plugin may import from the kit, by name: `kit:upgrade` reads a release's ledger.

@@ -22,8 +22,15 @@
 import type { AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
 import { agentRuns } from '@rocketflare/kit-agents/schema'
 import { agentDirectoryOf } from '@rocketflare/kit-agents/unit'
+import { approvalInputDigest } from '@rocketflare/kit-ai/chat/internal/approvals'
 import type { EntityTypeRegistration } from '@rocketflare/kit-ai/knowledge/facts/types'
-import { conversations, documentGroups, documents, messages } from '@rocketflare/kit-ai/schema'
+import {
+  chatToolApprovals,
+  conversations,
+  documentGroups,
+  documents,
+  messages,
+} from '@rocketflare/kit-ai/schema'
 import { accessRequests, groups, groupTypes } from '@rocketflare/kit-core/schema'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { and, eq } from 'drizzle-orm'
@@ -415,6 +422,30 @@ export function appRouteHost(waive: Waivers, features: readonly string[] = []): 
             content: long,
           }))
         )
+      },
+      async chatAsk(org, conversationId) {
+        const userId = owners.get(org.id)
+        if (!userId) throw new Error('not an organisation of this host')
+        const toolCallId = `call_${crypto.randomUUID()}`
+        const input = { note: 'conformance' }
+        const [ask] = await db
+          .insert(chatToolApprovals)
+          .values({
+            tenantId: org.id,
+            conversationId,
+            requestedByUserId: userId,
+            toolCallId,
+            toolName: 'conformance_tool',
+            unit: 'core',
+            reason: 'tool_call',
+            message: 'Run the conformance tool',
+            input,
+            inputDigest: await approvalInputDigest(input),
+            expiresAt: new Date(Date.now() + 10 * 60_000),
+          })
+          .returning({ id: chatToolApprovals.id })
+        if (!ask) throw new Error('no chat ask')
+        return ask.id
       },
       chatReply(text) {
         // The bindings the test env carries are the app's (its registry), which the kit's own typecheck lacks.

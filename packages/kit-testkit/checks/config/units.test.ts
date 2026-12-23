@@ -33,6 +33,7 @@ import {
   publicFunctionsJson,
   publicUnitOf,
   readUnits,
+  scheduledEntries,
   subHourlyCronProblem,
   UNIT_DOORS_FILE,
   unitFindings,
@@ -59,12 +60,15 @@ interface UiHalf {
   readonly queryKeys?: Readonly<Record<string, unknown>>
 }
 
+/** Every unit the app assembles, the kit's included: what the cron dispatcher runs. */
+let assembled: Parameters<typeof scheduledEntries>[0] = []
 /** The app's plugins and domains (not the kit's units), their shared and UI halves. */
 let serverUnits: readonly ServerUnit[] = []
 let sharedUnits: readonly SharedHalf[] = []
 let uiUnits: readonly UiHalf[] = []
 beforeAll(async () => {
   const app = await loadTestApp()
+  assembled = app.kit.units as unknown as typeof assembled
   serverUnits = app.kit.units.filter(u => u.kind !== 'kit') as unknown as readonly ServerUnit[]
   const ids = new Set(serverUnits.map(u => u.id))
   sharedUnits = (app.kit.contracts.units as unknown as readonly SharedHalf[]).filter(s =>
@@ -132,6 +136,35 @@ describe('the public functions the inventory lists', () => {
   })
 })
 
+describe('every unit’s cron tasks', () => {
+  it('run only on an expression both tomls already trigger', () => {
+    // The kit's units, plugins and domains alike: the dispatcher looks a tick's tasks up by its
+    // exact expression, so a task on one no toml triggers never runs. `scheduledEntries` is what
+    // the dispatcher reads, so a kit unit's hourly task is judged where the app moved it
+    // (`createKitAgentsUnit(…, { sweepCron })`).
+    const crons = (file: string) =>
+      new Set(
+        (
+          parseToml(readFileSync(path.join(REPO_ROOT, 'apps/web', file), 'utf8')) as {
+            triggers?: { crons?: string[] }
+          }
+        ).triggers?.crons ?? []
+      )
+    const missing: string[] = []
+    for (const file of ['wrangler.toml', 'wrangler.staging.toml']) {
+      const declared = crons(file)
+      for (const entry of scheduledEntries(assembled)) {
+        if (declared.has(entry.cron)) continue
+        missing.push(
+          `${entry.unit} (${entry.kind}): cron '${entry.cron}' (${entry.tasks.map(t => t.name).join(', ')}) is not in ${file}\n` +
+            "  fix: add it to [triggers] crons in both tomls, or, for the kit's hourly tasks, move them with the agents' sweepCron"
+        )
+      }
+    }
+    expect(missing).toEqual([])
+  })
+})
+
 describe('the app’s domains', () => {
   const domainsOf = () => serverUnits.filter(u => u.kind === 'domain')
   const staticDomains = units.filter(u => u.kind === 'domain')
@@ -185,26 +218,6 @@ describe('the app’s domains', () => {
     const ids = new Set(domains.map(d => d.id))
     for (const ui of uiUnits.filter(u => u.kind === 'domain'))
       expect(ids.has(ui.id), ui.id).toBe(true)
-  })
-
-  it('run their crons only on an expression both tomls already trigger', () => {
-    const crons = (file: string) =>
-      new Set(
-        (
-          parseToml(readFileSync(path.join(REPO_ROOT, 'apps/web', file), 'utf8')) as {
-            triggers?: { crons?: string[] }
-          }
-        ).triggers?.crons ?? []
-      )
-    for (const file of ['wrangler.toml', 'wrangler.staging.toml']) {
-      const declared = crons(file)
-      for (const d of domainsOf()) {
-        for (const expr of Object.keys(d.scheduledTasks ?? {})) {
-          // A domain has no manifest for `pnpm provision` to read a new expression from.
-          expect(declared.has(expr), `${d.id}: cron '${expr}' is not in ${file}`).toBe(true)
-        }
-      }
-    }
   })
 
   it('may run crons more often than hourly, with a warning that it costs money', () => {

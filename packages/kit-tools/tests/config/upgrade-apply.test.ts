@@ -302,7 +302,7 @@ describe('the central case: a release taken with no merge', () => {
     expect(md).toContain('Stopped: pnpm types failed')
     // What is left: the commands deferred for the conflict, the failed one and the rest, in order.
     expect(md).toContain(
-      'node packages/kit-tools/bin/plugin-api-doc.mjs && node packages/kit-tools/bin/unit-doors.mjs && pnpm types && pnpm --filter ./apps/web exec drizzle-kit generate --name kit-1-0-1 && node packages/kit-tools/bin/test-tiers.mjs --write'
+      'node packages/kit-tools/bin/plugin-api-doc.mjs && node packages/kit-tools/bin/unit-doors.mjs && pnpm types && pnpm db:generate --name kit-1-0-1 && node packages/kit-tools/bin/test-tiers.mjs --write'
     )
     expect(md).toContain('git checkout -- . && git clean -fd')
     // The gate never runs, so no test database moved.

@@ -25,7 +25,15 @@ export interface TenantTaskContext extends TaskContext {
 export function iterateTenants(
   name: string,
   forEachTenant: (ctx: TenantTaskContext) => Promise<void>,
-  options: { feature?: string } = {}
+  options: {
+    feature?: string
+    /**
+     * The organisations that may have something to do, read in one query: only these (that are
+     * also organisations, in the same order) are handed to the task, so an organisation with
+     * nothing to do costs nothing beyond that query. Absent, every organisation.
+     */
+    candidates?: (ctx: TaskContext) => Promise<Iterable<string>>
+  } = {}
 ): ScheduledTask {
   return {
     name,
@@ -33,10 +41,13 @@ export function iterateTenants(
     ...(options.feature && { feature: options.feature }),
     async run(ctx) {
       const off = ctx.tenantsOff ?? new Set<string>()
-      const rows = await ctx.db
+      const wanted = options.candidates ? new Set(await options.candidates(ctx)) : null
+      if (wanted?.size === 0) return
+      const all = await ctx.db
         .select({ id: tenants.id })
         .from(tenants)
         .orderBy(asc(tenants.createdAt), asc(tenants.id))
+      const rows = wanted ? all.filter(r => wanted.has(r.id)) : all
       let failed = 0
       for (const { id } of rows) {
         if (off.has(id)) continue

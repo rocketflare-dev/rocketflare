@@ -245,6 +245,44 @@ describe('drizzle-kit generate in --apply', () => {
     expect(readFileSync(r.report?.md ?? '', 'utf8')).toContain('**destructive**')
   })
 
+  it('across several releases, a step that only asked for the generated migration is done; db:migrate is left', () => {
+    const { kit, copy } = scene()
+    const note = (version: string, previous: string, steps: string[]) =>
+      `---\nversion: ${version}\nprevious: ${previous}\ndate: 2026-12-05\nbreaking: false\nmigrations: []\nareas: []\ntouches_surfaces: []\nrequires_surfaces: []\nmanual: true\n---\n\n## What changed\n\nx\n\n## How to apply\n\n${steps.join('\n')}\n\n## Conflicts to expect\n\nNone.\n\n## Verify\n\n- \`pnpm gate\` passes.\n`
+    const always = (text: string) => `- ${text} <!-- applies: always -->`
+    const MIGRATE = 'Run `pnpm db:migrate`: it applies the migration the upgrade generated.'
+    kit.release('1.0.1', {
+      'docs/upgrades/1.0.1.md': note('1.0.1', '1.0.0', [
+        always('Run `pnpm db:generate` then `pnpm db:migrate`: the migration creates `widgets`.'),
+      ]),
+    })
+    kit.release('1.0.2', {
+      [HOME]: "export const title = 'Rocketflare'\nexport const home = '/s'\n",
+      'docs/upgrades/1.0.2.md': note('1.0.2', '1.0.1', [
+        always('Run `pnpm db:generate` then `pnpm db:migrate`: the migration creates `gadgets`.'),
+        always(MIGRATE),
+      ]),
+    })
+    const migration = 'apps/web/migrations/0001_kit-1-0-2.sql'
+    const r = upgrade(copy, ['--to', '1.0.2', '--apply'], {
+      respond: line => {
+        if (!line.includes('drizzle-kit')) return undefined
+        writeFileSync(
+          path.join(copy.root, migration),
+          'CREATE TABLE "widgets" ("id" integer);\n--> statement-breakpoint\nCREATE TABLE "gadgets" ("id" integer);\n'
+        )
+        return { status: 0, output: '' }
+      },
+    })
+    expect(r.exitCode, r.out).toBe(0)
+    const steps = r.plan.items
+      .filter((i: { kind: string }) => i.kind === 'porting-note')
+      .map((i: { step: string }) => i.step)
+    expect(steps).toEqual([MIGRATE])
+    expect(r.plan.porting).toMatchObject({ items: 1, done: 2 })
+    expect(readFileSync(r.report?.md ?? '', 'utf8')).toContain('the migration it generated')
+  })
+
   it('an additive statement a person should read is a migration-review item', () => {
     const { kit, copy } = scene()
     kit.release('1.0.1', {

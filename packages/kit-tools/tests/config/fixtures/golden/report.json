@@ -122,6 +122,7 @@
       "readsSources": true,
       "cmd": "pnpm",
       "args": ["--filter", "./apps/web", "exec", "drizzle-kit", "generate", "--name", "kit-1-0-1"],
+      "finish": ["pnpm", "db:generate", "--name", "kit-1-0-1"],
       "capture": true,
       "why": "a migration when the release changed a table (no database is touched; run with no terminal, so a question it would ask is an item, and the new migration is read for destructive SQL)"
     },

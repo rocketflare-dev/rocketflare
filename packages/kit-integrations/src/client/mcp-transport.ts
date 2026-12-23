@@ -43,6 +43,7 @@
  * header or a body, so it can be logged and shown.
  */
 
+import type { McpEra, McpProtocolRecord, McpToolsCache } from '../table-types'
 import { IntegrationError } from './errors'
 import { encodeMcpHeaderValue, mcpHeaderParams, mcpParamHeaders } from './mcp-headers'
 import { iconsOf, type McpIcon } from './mcp-logo'
@@ -74,14 +75,7 @@ const MODERN_ERRORS = new Set([
   MCP_UNSUPPORTED_VERSION,
 ])
 
-export type McpEra = 'modern' | 'legacy'
-
-/** What a server was found to speak, and when: kept on the server row. */
-export interface McpProtocolRecord {
-  readonly era: McpEra
-  readonly version: string
-  readonly checkedAt: string
-}
+export type { McpEra, McpProtocolRecord, McpToolsCache }
 
 export interface McpLimits {
   /** One exchange, the answer's body included. */
@@ -145,16 +139,6 @@ export interface McpToolList {
   readonly cacheScope: 'public' | 'private' | null
   /** Tools left out because their definition is invalid, and why: for a warning, never shown raw. */
   readonly dropped: readonly { name: string; reason: string }[]
-}
-
-/** The caching hints the last `tools/list` gave, and whose connection fetched it: kept on the row. */
-export interface McpToolsCache {
-  /** Null when the server gave none: the admin's refresh decides. */
-  readonly ttlMs: number | null
-  readonly cacheScope: 'public' | 'private' | null
-  readonly connectionId: string | null
-  /** After a failed re-fetch: not tried again before this. */
-  readonly retryAt: string | null
 }
 
 /** What `tools/call` answered: the content as the server gave it, never read here. */

@@ -592,6 +592,20 @@ export const DIVERGENCES = [
     },
   },
   {
+    id: 'integrations-dropped',
+    reason:
+      'The integrations unit left out of `src/kit.ts`, with the `integrations` flag off in both tomls (`FEATURES_DISABLED`): the `kit-units` check accepts a dropped kit unit whose feature the deployment does not ship. Its config slice stays: the routes the app keeps read it.',
+    source: 'app (a kit unit left out, its feature off)',
+    apply: (_root, ctx) => {
+      ctx.edit(
+        'apps/web/src/kit.ts',
+        ["import { kitIntegrationsUnit } from '@rocketflare/kit-integrations/unit'\n", ''],
+        ['  kitIntegrationsUnit,\n', '']
+      )
+      setVar(ctx, 'FEATURES_DISABLED', 'integrations')
+    },
+  },
+  {
     id: 'evals-removed',
     reason:
       'The developer-run evals removed (`feature-evals`: apps/evals, the rf-evals skill and the eval scripts); it has no recipe, so by its surface paths.',
@@ -865,6 +879,45 @@ export const DIVERGENCES = [
           '})',
         ].join('\n'),
       ])
+    },
+  },
+  {
+    id: 'shared-imports-sdk-types',
+    reason:
+      'An app plugin’s contracts in packages/shared name `PluginContext` from `@rocketflare/kit-sdk/types` (listed under `sharedImports`): the shared program then typechecks `KitSchema`, every kit package’s schema, with no schema registered, so a table importing a runtime module fails it.',
+    source: '1.15 upgrade rehearsal (7× TS2345 from kit-integrations’ tables)',
+    apply: (_root, ctx) => {
+      ctx.write(
+        'packages/shared/src/plugins/field-notes.ts',
+        [
+          '/** The field-notes plugin’s contracts: what its handlers are handed, by name. */',
+          "import type { PluginContext } from '@rocketflare/kit-sdk/types'",
+          '',
+          "export type FieldNotesContext = Pick<PluginContext, 'db' | 'config' | 'logger'>",
+          '',
+        ].join('\n')
+      )
+      const pkg = JSON.parse(ctx.read('packages/shared/package.json'))
+      pkg.dependencies = { ...pkg.dependencies, '@rocketflare/kit-sdk': 'workspace:*' }
+      ctx.write('packages/shared/package.json', `${JSON.stringify(pkg, null, 2)}\n`)
+      const entry = [
+        '  sharedImports: {',
+        "    '@rocketflare/kit-sdk': 'the field-notes plugin’s contracts name its handler context, by type only',",
+        '  },',
+      ].join('\n')
+      const checks = ctx.read('apps/web/src/kit-checks.ts')
+      if (checks.includes('defineKitChecks({})')) {
+        ctx.edit('apps/web/src/kit-checks.ts', [
+          'defineKitChecks({})',
+          `defineKitChecks({\n${entry}\n})`,
+        ])
+      } else {
+        ctx.edit('apps/web/src/kit-checks.ts', [
+          'defineKitChecks({\n',
+          `defineKitChecks({\n${entry}\n`,
+        ])
+      }
+      ctx.state.installNeeded = true
     },
   },
   {

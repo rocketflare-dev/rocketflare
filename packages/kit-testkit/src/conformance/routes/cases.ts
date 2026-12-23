@@ -73,7 +73,7 @@ export const ROUTE_CASES: Readonly<Record<string, Readonly<Record<string, CaseGu
     U11: B,
   },
   'route:budgets': { G1: P, G2: P, G3: P },
-  'route:chat': { C1: B, C2: B, C3: B, C4: B, C5: P, C6: B, C8: P },
+  'route:chat': { C1: B, C2: B, C3: B, C4: B, C5: P, C6: B, C8: P, C9: B },
   'route:documents': {
     D1: B,
     D2: B,

@@ -38,6 +38,11 @@ describe('createKitAgentsUnit({ sweepCron })', () => {
     expect(scheduledTasks).not.toHaveProperty(['16 * * * *'])
   })
 
+  it("carries the expression for the other kit units' hourly tasks (`kitHourlyCron`)", () => {
+    expect(createUnit(agents).kitHourlyCron).toBe(DEFAULT_AGENT_SWEEP_CRON)
+    expect(createUnit(agents, {}, { sweepCron: '*/10 * * * *' }).kitHourlyCron).toBe('*/10 * * * *')
+  })
+
   it('keeps the prunes when the sweep shares their nightly expression', () => {
     const { scheduledTasks } = createKitAgentsUnit(agents, {}, { sweepCron: '0 4 * * *' })
     expect(Object.keys(scheduledTasks)).toEqual(['0 4 * * *'])

@@ -785,6 +785,48 @@ export function mergeOrKeep(rel, input) {
 }
 
 /**
+ * A line as compared for {@link changeInRelease}: whitespace ignored; null for a blank one or a
+ * comment-only one (`/**`, `/*`, ` * …`, `*\/`, `// …`), so an app's backport with its own JSDoc
+ * still counts as the release's change.
+ */
+const lineKey = line => {
+  const key = line.replace(/\s+/g, '')
+  return key === '' || /^(?:\/\/|\/\*|\*)/.test(key) ? null : key
+}
+
+function lineCounts(bytes) {
+  const counts = new Map()
+  for (const line of latin1(bytes).split('\n')) {
+    const key = lineKey(line)
+    if (key !== null) counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+  return counts
+}
+
+/**
+ * Whether the app's change to a file since `base` is already in the release's, line by line with
+ * whitespace and comment-only lines ignored: every code line the app added is in the release at
+ * least as often as in the app's file, and every one it removed is in the release at most as
+ * often. True only for a change to code the app made at all; the order of the lines, and the
+ * comments, are the release's.
+ *
+ * @param {{ bytes: Buffer }} base @param {{ bytes: Buffer }} mine @param {{ bytes: Buffer }} release
+ */
+export function changeInRelease(base, mine, release) {
+  const [b, m, r] = [base, mine, release].map(e => lineCounts(e.bytes))
+  let changed = false
+  for (const key of new Set([...b.keys(), ...m.keys()])) {
+    const inBase = b.get(key) ?? 0
+    const inMine = m.get(key) ?? 0
+    const inRelease = r.get(key) ?? 0
+    if (inMine > inBase && inRelease < inMine) return false
+    if (inMine < inBase && inRelease > inMine) return false
+    if (inMine !== inBase) changed = true
+  }
+  return changed
+}
+
+/**
  * Decide every file of one package. `files` is every package-relative path to consider (the base's
  * and the target's, and any `baseOverride` names); `base` and `target` read a release's file
  * (`{ kind, bytes }` or null, or `{ unknown: true }` when the base's bytes cannot be read) and say
@@ -957,6 +999,18 @@ export function decidePackageFiles(input) {
             }
           : { twice: [], unparsable: null }
     if (broke.lineCountOnly) out.lineCountOnly.push({ path: rel, why: broke.lineCountOnly })
+    // A merge that would not be written clean, of a change the release already makes (an app that
+    // backported it): the release's file is the result, rather than the app's file kept whole and
+    // every other change of the release to it lost.
+    const cleanMerge = merged.state === 'clean' && !broke.twice.length && !broke.unparsable
+    if (!cleanMerge && merged.state !== 'binary' && changeInRelease(before, mine, after)) {
+      out.writes.push({ path: rel, entry: after })
+      out.notes.push({
+        path: rel,
+        note: `the app's change is already in the release: the release's file was taken (every line the app added or removed since ${fromVersion} is so in ${target.version} too)`,
+      })
+      continue
+    }
     const duplicates = broke.twice.length
       ? `the merge ${duplicatesText(broke.twice)} outside any conflict marker, more than either side has (the same block placed twice: keep one)`
       : null

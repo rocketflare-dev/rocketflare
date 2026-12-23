@@ -360,7 +360,7 @@
     "kit-agents/./unit#DEFAULT_AGENT_SWEEP_CRON": { "kind": "const", "tier": "public", "hash": "982a53864018", "refs": [] },
     "kit-agents/./unit#KitAgentsUnitOptions": { "kind": "interface", "tier": "public", "hash": "94ce618aa0f5", "refs": [] },
     "kit-agents/./unit#agentDirectoryOf": { "kind": "function", "tier": "public", "hash": "5c3d235bf33b", "refs": ["AgentDirectory","AnyAgentDefinition","CoreUnit"] },
-    "kit-agents/./unit#createKitAgentsUnit": { "kind": "function", "tier": "public", "hash": "12014e03dc4d", "refs": ["AgentDirectory","AnyAgentDefinition","Database","EventSubscriber","HomeContext","KitAgentsUnitOptions","PromptDefinition","ScheduledTask","TenantSuspendedContext"] },
+    "kit-agents/./unit#createKitAgentsUnit": { "kind": "function", "tier": "public", "hash": "36220a98655b", "refs": ["AgentDirectory","AnyAgentDefinition","Database","EventSubscriber","HomeContext","KitAgentsUnitOptions","PromptDefinition","ScheduledTask","TenantSuspendedContext"] },
     "kit-agents/./unit#sweepLostRunsTask": { "kind": "function", "tier": "public", "hash": "56a722c538f7", "refs": ["AgentDirectory","ScheduledTask"] }
   }
 }

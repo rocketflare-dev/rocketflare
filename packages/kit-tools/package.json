@@ -13,6 +13,7 @@
     "./checks/unscoped": "./src/checks/unscoped.ts",
     "./database/db-roles": "./src/database/db-roles.ts",
     "./database/internal/sql": "./src/database/internal/sql.ts",
+    "./database/internal/statement-order": "./src/database/internal/statement-order.mjs",
     "./database/migrate": "./src/database/migrate.ts",
     "./deploy/worker-build-report": "./src/deploy/worker-build-report.mjs",
     "./design/internal/contrast": "./src/design/internal/contrast.mjs",

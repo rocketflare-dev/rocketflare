@@ -8,13 +8,14 @@
  * An edit is `{ id, version, step, files, what, apply }`: `step` matches the text of the step in
  * release `version`'s "How to apply" that the edit does; `apply(text, ctx)` answers
  * `{ state: 'applied', text }`, `{ state: 'present' }` (the app has it already) or
- * `{ state: 'differs', why }`. Only an exact anchored edit belongs here; anything that reads the
- * app's intent is a person's step.
+ * `{ state: 'differs', why }`; `ctx.path` is the file's. Only an exact anchored edit belongs here;
+ * anything that reads the app's intent is a person's step.
  */
 
 const TOMLS = ['apps/web/wrangler.toml', 'apps/web/wrangler.staging.toml']
 const KIT_TS = 'apps/web/src/kit.ts'
 const APP_PROMPTS = 'apps/web/src/app-prompts.ts'
+const CONFIG_TS = 'apps/web/src/config.ts'
 
 const count = (text, needle) => text.split(needle).length - 1
 
@@ -102,6 +103,128 @@ export function kitAiAppPrompts(text, ctx = {}) {
   return { state: 'applied', text: withImport(edited, PROMPTS_IMPORT, './app-prompts') }
 }
 
+const MCP_IMPORT = "import { kitMcpUnit } from '@rocketflare/kit-mcp/unit'\n"
+const MCP_UNIT = '\n  kitMcpUnit,\n'
+const INTEGRATIONS_IMPORT =
+  "import { kitIntegrationsUnit } from '@rocketflare/kit-integrations/unit'\n"
+
+/** `kitIntegrationsUnit` in the kit's unit list, before `kitMcpUnit` (1.15.0). */
+export function kitIntegrationsUnit(text) {
+  const names = (text.match(/\bkitIntegrationsUnit\b/g) ?? []).length
+  if (text.includes(INTEGRATIONS_IMPORT) && names >= 2) return { state: 'present' }
+  if (names > 0) return { state: 'differs', why: 'it names `kitIntegrationsUnit` already' }
+  if (count(text, MCP_IMPORT) !== 1 || count(text, MCP_UNIT) !== 1) {
+    return { state: 'differs', why: "its kit-mcp import or `kitMcpUnit,` line is not the kit's" }
+  }
+  return {
+    state: 'applied',
+    text: text
+      .replace(MCP_IMPORT, `${INTEGRATIONS_IMPORT}${MCP_IMPORT}`)
+      .replace(MCP_UNIT, '\n  kitIntegrationsUnit,\n  kitMcpUnit,\n'),
+  }
+}
+
+const MCP_CONFIG_IMPORT = "import { mcpConfig } from '@rocketflare/kit-mcp/config'\n"
+const MCP_SLICE = '\n  mcpConfig,\n'
+const INTEGRATIONS_CONFIG_IMPORT =
+  "import { integrationsConfig } from '@rocketflare/kit-integrations/config'\n"
+const INTEGRATIONS_SLICE = [
+  '',
+  '  // What an organisation that never chose starts with: `createIntegrationsConfig({',
+  "  // INTEGRATIONS_MCP_SERVERS_DEFAULT: 'trusted_only' })` for AI tool connections, and",
+  '  // `createMcpConfig({ MCP_ENABLED_DEFAULT: true })` for the MCP server, in place of these two.',
+  '  integrationsConfig,',
+  '',
+].join('\n')
+
+/** `integrationsConfig` among the config slices, before `mcpConfig` (1.15.0). */
+export function integrationsConfigSlice(text) {
+  if (/[iI]ntegrationsConfig/.test(text)) {
+    return /\b(?:integrationsConfig|createIntegrationsConfig\()/.test(text) &&
+      text.includes("'@rocketflare/kit-integrations/config'")
+      ? { state: 'present' }
+      : { state: 'differs', why: 'it names `integrationsConfig` already' }
+  }
+  if (count(text, MCP_CONFIG_IMPORT) !== 1 || count(text, MCP_SLICE) !== 1) {
+    return {
+      state: 'differs',
+      why: "its kit-mcp config import or `mcpConfig,` line is not the kit's",
+    }
+  }
+  return {
+    state: 'applied',
+    text: text
+      .replace(MCP_CONFIG_IMPORT, `${INTEGRATIONS_CONFIG_IMPORT}${MCP_CONFIG_IMPORT}`)
+      .replace(MCP_SLICE, `${INTEGRATIONS_SLICE}  mcpConfig,\n`),
+  }
+}
+
+const DEV_VARS_EXAMPLE = 'apps/web/.dev.vars.example'
+const FEATURES_DISABLED_TOML =
+  'FEATURES_DISABLED = ""                 # Feature flags off here for everyone, whatever Admin says (e.g. "mcp,integrations")'
+const FEATURES_DISABLED_DEV_VARS = [
+  '# Feature flags this machine turns OFF for everyone, gated or not, whatever Admin → Feature flags',
+  "# says (wrangler.toml's FEATURES_DISABLED otherwise applies here too), e.g. FEATURES_DISABLED=mcp",
+  'FEATURES_DISABLED=',
+].join('\n')
+
+/**
+ * `FEATURES_DISABLED` on the line after `FEATURES_ENABLED`, whatever the app set that to (1.15.0):
+ * `= ""` with its comment in a toml, `=` under its comment in `.dev.vars.example`. The kit's added
+ * line sits beside `FEATURES_ENABLED`, so an app that set its own value gets the toml as a
+ * suggestion, and one toml without the var fails `wrangler-parity`. Present when the var is set
+ * already (a clean merge carried the kit's line), so it never lands twice.
+ */
+export function featuresDisabledVar(text, ctx = {}) {
+  if (/^FEATURES_DISABLED\s*=/m.test(text)) return { state: 'present' }
+  const anchors = [...text.matchAll(/^FEATURES_ENABLED\s*=.*$/gm)]
+  if (anchors.length !== 1) {
+    return {
+      state: 'differs',
+      why:
+        anchors.length === 0
+          ? 'it sets no `FEATURES_ENABLED` on a line of its own'
+          : 'it sets `FEATURES_ENABLED` more than once',
+    }
+  }
+  const line = ctx.path === DEV_VARS_EXAMPLE ? FEATURES_DISABLED_DEV_VARS : FEATURES_DISABLED_TOML
+  const at = anchors[0].index + anchors[0][0].length
+  return { state: 'applied', text: `${text.slice(0, at)}\n${line}${text.slice(at)}` }
+}
+
+const VITEST_CONFIG = 'apps/web/vitest.config.ts'
+const TESTKIT_ALIAS = /find: \/\^@testkit\\\/\(([^\n]*)\$\/,/g
+const TESTKIT_ALIAS_ANCHOR = '@testkit\\/(integration|'
+
+/**
+ * `integrations` in the `@testkit` alias of `apps/web/vitest.config.ts` (1.15.0), so
+ * `@testkit/integrations` resolves when a test runs: right after `integration` in the anchored
+ * pattern. An app that kept its edited config as a suggestion otherwise fails `testkit-alias`.
+ */
+export function testkitIntegrationsAlias(text) {
+  const patterns = [...text.matchAll(TESTKIT_ALIAS)]
+  if (patterns.length !== 1) {
+    return {
+      state: 'differs',
+      why:
+        patterns.length === 0
+          ? 'it has no `find: /^@testkit\\/(…)$/` alias'
+          : 'it has more than one `@testkit` alias',
+    }
+  }
+  if (/(?:^|\|)integrations[|)]/.test(patterns[0][1])) return { state: 'present' }
+  if (count(text, TESTKIT_ALIAS_ANCHOR) !== 1) {
+    return {
+      state: 'differs',
+      why: "its `@testkit` alias does not start with the kit's `integration`",
+    }
+  }
+  return {
+    state: 'applied',
+    text: text.replace(TESTKIT_ALIAS_ANCHOR, '@testkit\\/(integration|integrations|'),
+  }
+}
+
 /** The security audit's guide moved into its skill (1.13.0); the rename wrote the old path. */
 export function securityGuidePath(text) {
   if (!text.includes('docs/SECURITY-AUDIT.md')) return { state: 'present' }
@@ -135,5 +258,37 @@ export const ANCHORED_EDITS = Object.freeze([
     files: ['SECURITY.md'],
     what: '`.claude/skills/rf-security/guide.md` in place of `docs/SECURITY-AUDIT.md`',
     apply: securityGuidePath,
+  },
+  {
+    id: 'kit-integrations-unit',
+    version: '1.15.0',
+    step: /`kitIntegrationsUnit` to `kitUnits`/,
+    files: [KIT_TS],
+    what: '`kitIntegrationsUnit` added to `kitUnits` before `kitMcpUnit`, imported from `@rocketflare/kit-integrations/unit`',
+    apply: kitIntegrationsUnit,
+  },
+  {
+    id: 'kit-integrations-config',
+    version: '1.15.0',
+    step: /`integrationsConfig`[\s\S]*to `slices`/,
+    files: [CONFIG_TS],
+    what: '`integrationsConfig` added to the config slices before `mcpConfig`, imported from `@rocketflare/kit-integrations/config`',
+    apply: integrationsConfigSlice,
+  },
+  {
+    id: 'features-disabled-var',
+    version: '1.15.0',
+    step: /Add `FEATURES_DISABLED = ""` to `\[vars\]`/,
+    files: [...TOMLS, DEV_VARS_EXAMPLE],
+    what: '`FEATURES_DISABLED` added after `FEATURES_ENABLED` in both tomls and `.dev.vars.example`',
+    apply: featuresDisabledVar,
+  },
+  {
+    id: 'testkit-integrations-alias',
+    version: '1.15.0',
+    step: /`integrations` to the `@testkit` alias/,
+    files: [VITEST_CONFIG],
+    what: '`integrations` added after `integration` in the `@testkit` alias of `apps/web/vitest.config.ts`',
+    apply: testkitIntegrationsAlias,
   },
 ])

@@ -83,7 +83,7 @@ import {
   toolHeading,
 } from '../../display/mcp'
 import {
-  useMcpTools,
+  useMcpServerTools,
   useMyMcpTools,
   useRefreshMcpTools,
   useResetMyMcpTools,
@@ -512,7 +512,7 @@ export function McpToolPicker({
   connectionId?: string
 }) {
   const personal = connectionId !== undefined
-  const adminTools = useMcpTools(serverId, !personal)
+  const adminTools = useMcpServerTools(serverId, !personal)
   const myTools = useMyMcpTools(connectionId ?? '', personal)
   const refresh = useRefreshMcpTools(serverId)
   const update = useUpdateMcpTools(serverId)

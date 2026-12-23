@@ -440,6 +440,10 @@ export const LAYOUT = Object.freeze({
       home: 'Home is a page every package adds a section to; this is the summary that gathers them, where a reader looks for "home"',
     },
     added: {
+      'units/kit-hourly-cron.ts':
+        "the kit's hourly cron expression alone, private to kit-core: the unit list moves kit units' hourly tasks with it and the dispatcher keys them by it, neither importing the other",
+      'units/internal/kit-unit-ids.ts':
+        "the kit units' ids alone, kit-internal: kit-agents' schema supplements are keyed by them, and a schema reaches only leaves (`units/units.ts` re-exports them)",
       'identity/providers/internal/signed-state.ts':
         'new in 1.x: signed, short-lived state for flows that leave and return (kit-sdk re-exports it for plugins; kit-integrations signs its connect flows with it)',
       'identity/providers/internal/keyring.ts':
@@ -794,7 +798,11 @@ export const LAYOUT = Object.freeze({
     added: {
       'unit.ts': 'new in 1.x: the package’s unit: the rotation job and the membership rule',
       'config.ts': 'new in 1.x: the package’s config slice',
+      'tenants-with-work.ts':
+        'new in 1.x: the organisations each of the unit’s scheduled tasks has anything to do for',
       'schema.ts': 'new in 1.x: the package’s schema slice',
+      'table-types.ts':
+        'the shapes the tables keep in `jsonb` columns, types only, so a table imports no runtime module',
       'tables/mcp.ts':
         'new in 1.x: the organisation’s integration settings and the remote MCP servers’ tables',
       'tables/outbound.ts': 'new in 1.x: the outbound webhooks’ switches and delivery log',
@@ -1468,6 +1476,9 @@ export const LAYOUT = Object.freeze({
       'plugins/examples-copy.mjs':
         'where each part of an example in kit-examples lands in an app, and the import specifiers the copy rewrites (#482): `pnpm examples add` and the kit-only import test read it',
       'plugins/examples-copy.d.mts': 'with its module',
+      'database/internal/statement-order.mjs':
+        'a foreign key drizzle-kit wrote before the unique index it references, found and moved below it: `db:generate`, `kit:upgrade` and the `migration-order` kit check read it',
+      'database/internal/statement-order.d.mts': 'with its module',
       'plugins/examples-add.mjs':
         '`pnpm examples add`: the plan that copies an example from kit-examples into the app and inserts its wiring, refused whole (#482)',
       'plugins/examples-add.d.mts': 'with its module',
@@ -1566,6 +1577,9 @@ export const LAYOUT = Object.freeze({
       'upgrade/step-conditions.mjs':
         'a porting-note step’s `<!-- applies: … -->` condition: the grammar the release check, the fold and `kit:upgrade` read',
       'upgrade/step-conditions.d.mts': 'with its module',
+      'upgrade/schema-reach.mjs':
+        'the files the schema barrel imports, followed with no parser: `kit:upgrade --apply` defers drizzle-kit only for a conflict marker in one',
+      'upgrade/schema-reach.d.mts': 'with its module',
       'plugins/convert/places.mjs':
         'where a plugin’s files are as a tree and as a package, with no parser, so `bin/plugin.mjs` reads it wherever it runs',
       'plugins/convert/places.d.mts': 'with its module',

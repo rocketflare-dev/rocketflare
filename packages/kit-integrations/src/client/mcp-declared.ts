@@ -37,20 +37,14 @@ import type { IntegrationClient, IntegrationDefinition, IntegrationHealth } from
 import { credentialRefused } from '../mcp'
 import type { RegisteredIntegration } from '../registry'
 import { integrationInstallations } from '../schema'
+import type { DeclaredMcpToolsCache } from '../table-types'
 import type { ClientEnv } from './env'
 import { IntegrationError } from './errors'
 import { MCP_TOOL_DESCRIPTION_MAX_CHARS, mcpAgentToolName, mcpToolShapes } from './mcp-tool-shape'
 import { resultText } from './mcp-tools'
 import { createMcpSession, McpClientError, type McpSession } from './mcp-transport'
 
-/** The last `tools/list` of a declared MCP integration, on its installation. */
-export interface DeclaredMcpToolsCache {
-  readonly tools: IntegrationMcpTool[]
-  /** ISO time it was fetched. */
-  readonly fetchedAt: string
-  /** The server's `ttlMs`; null when it gave none (the cache then holds for an hour). */
-  readonly ttlMs: number | null
-}
+export type { DeclaredMcpToolsCache }
 
 /** How long a list whose server gave no `ttlMs` is fresh: the hourly probe refreshes it anyway. */
 export const DECLARED_MCP_TOOLS_DEFAULT_FRESH_MS = 60 * 60 * 1000

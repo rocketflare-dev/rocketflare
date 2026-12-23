@@ -96,6 +96,23 @@ export function buildScratchRelease({ kitRoot, dir, version, date, env, say = ()
   return { dir, version, sha, commit: git(dir, 'rev-parse', 'HEAD') }
 }
 
+/**
+ * A release `--kit` names, already built in `dir`: its commit (the tag `version` when it has one,
+ * else its HEAD) and the version its `package.json` says there, as a built one is recorded.
+ */
+export function givenRelease(dir, version) {
+  const tagged = sh(dir, 'git', ['rev-parse', '--verify', '--quiet', `${version}^{commit}`], {
+    allowFail: true,
+  })
+  const commit = tagged.status === 0 ? tagged.stdout.trim() : git(dir, 'rev-parse', 'HEAD')
+  const manifest = sh(dir, 'git', ['show', `${commit}:package.json`], { allowFail: true })
+  let released = version
+  try {
+    released = JSON.parse(manifest.stdout).version ?? version
+  } catch {}
+  return { dir, version: released, sha: commit, commit, built: false }
+}
+
 // ---------------------------------------------------------------------------------------------
 // The app's worktree
 
@@ -236,7 +253,7 @@ export function summaryMarkdown(run) {
   const lines = [
     `# Upgrade rehearsal: ${run.from ?? '?'} → ${run.version}`,
     '',
-    `Kit ${run.kit.sha?.slice(0, 12) ?? '?'}, scratch release ${run.kit.dir} (${run.kit.built ? 'built' : 'given'}), ${run.startedAt}.`,
+    `Kit ${run.kit.sha?.slice(0, 12) ?? '?'}${run.kit.version ? ` (${run.kit.version})` : ''}, scratch release ${run.kit.dir} (${run.kit.built ? 'built' : 'given'}), ${run.startedAt}.`,
     '',
     '| app | plan | porting items (ungated → gated) | conflicts | kept | merged scaffold | suggestions | taken whole | items | gate |',
     '|---|---|---|---|---|---|---|---|---|---|',

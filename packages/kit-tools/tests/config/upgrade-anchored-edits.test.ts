@@ -8,7 +8,14 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { kitAiAppPrompts, workerFirstInternal } from '../../src/upgrade/anchored-edits.mjs'
+import {
+  featuresDisabledVar,
+  integrationsConfigSlice,
+  kitAiAppPrompts,
+  kitIntegrationsUnit,
+  testkitIntegrationsAlias,
+  workerFirstInternal,
+} from '../../src/upgrade/anchored-edits.mjs'
 import { type Copy, type Kit, kitRepo, renamedCopy } from './fixtures/upgrade-kit'
 import { upgrade } from './fixtures/upgrade-run'
 
@@ -191,5 +198,188 @@ describe('a 1.2.1 app upgraded to 1.5.0', () => {
     expect(leftAlone).toContain(KIT_TS)
     const md = readFileSync(r.report?.md ?? '', 'utf8')
     expect(md).toContain("Not done by the upgrade, the app's lines differ")
+  })
+})
+
+describe('1.15.0’s integrations edits, on the kit’s own 1.14.0 files', () => {
+  const kitTs = at('1.14.0', 'kit.ts.txt')
+  const configTs = at('1.14.0', 'config.ts.txt')
+
+  it('add the unit before kitMcpUnit and the slice before mcpConfig, each with its import', () => {
+    const unit = kitIntegrationsUnit(kitTs)
+    expect(unit.state).toBe('applied')
+    const unitText = (unit as { text: string }).text
+    expect(unitText).toContain(
+      "import { kitIntegrationsUnit } from '@rocketflare/kit-integrations/unit'\nimport { kitMcpUnit }"
+    )
+    expect(unitText).toContain('\n  kitIntegrationsUnit,\n  kitMcpUnit,\n')
+    expect(kitIntegrationsUnit(unitText)).toEqual({ state: 'present' })
+
+    const slice = integrationsConfigSlice(configTs)
+    expect(slice.state).toBe('applied')
+    const sliceText = (slice as { text: string }).text
+    expect(sliceText).toContain(
+      "import { integrationsConfig } from '@rocketflare/kit-integrations/config'\nimport { mcpConfig }"
+    )
+    expect(sliceText).toMatch(/\n {2}integrationsConfig,\n {2}mcpConfig,\n/)
+    expect(integrationsConfigSlice(sliceText)).toEqual({ state: 'present' })
+  })
+
+  it('leave an app’s own shape alone, with why', () => {
+    const noMcp = kitTs.replace('\n  kitMcpUnit,\n', '\n')
+    expect(kitIntegrationsUnit(noMcp).state).toBe('differs')
+    const ownSlice = configTs.replace(
+      '\n  mcpConfig,\n',
+      '\n  createMcpConfig({ MCP_ENABLED_DEFAULT: true }),\n'
+    )
+    expect(integrationsConfigSlice(ownSlice).state).toBe('differs')
+    const ownDefaults = configTs.replace(
+      '\n  mcpConfig,\n',
+      "\n  createIntegrationsConfig({ INTEGRATIONS_MCP_SERVERS_DEFAULT: 'any' }),\n  mcpConfig,\n"
+    )
+    expect(integrationsConfigSlice(ownDefaults).state).toBe('differs')
+  })
+})
+
+describe('1.15.0’s FEATURES_DISABLED edit', () => {
+  const DEV_VARS = 'apps/web/.dev.vars.example'
+  const ENABLED = /^FEATURES_ENABLED = ""(.*)$/m
+  const STEP_FD =
+    '- Add `FEATURES_DISABLED = ""` to `[vars]` in both `apps/web/wrangler.toml` and `apps/web/wrangler.staging.toml`, below `FEATURES_ENABLED`, and `FEATURES_DISABLED=` to `apps/web/.dev.vars.example`. <!-- applies: absent apps/web/wrangler.toml ^FEATURES_DISABLED\\s*= -->'
+  const occurrences = (text: string) => (text.match(/^FEATURES_DISABLED\s*=/gm) ?? []).length
+
+  it('makes exactly the kit’s toml change, whatever FEATURES_ENABLED holds, and knows when it is there', () => {
+    for (const toml of ['wrangler.toml', 'wrangler.staging.toml']) {
+      expect(featuresDisabledVar(at('1.14.0', toml), { path: TOML })).toEqual({
+        state: 'applied',
+        text: at('1.15.0', toml),
+      })
+      expect(featuresDisabledVar(at('1.15.0', toml))).toEqual({ state: 'present' })
+      const mcp = at('1.14.0', toml).replace(ENABLED, 'FEATURES_ENABLED = "mcp"$1')
+      const r = featuresDisabledVar(mcp, { path: TOML })
+      expect(r.state).toBe('applied')
+      const text = (r as { text: string }).text
+      expect(text).toMatch(/^FEATURES_ENABLED = "mcp".*\nFEATURES_DISABLED = "" {17}# /m)
+      expect(occurrences(text)).toBe(1)
+    }
+    const dev = featuresDisabledVar(at('1.14.0', 'dev.vars.example.txt'), { path: DEV_VARS })
+    expect(dev.state).toBe('applied')
+    expect((dev as { text: string }).text).toContain(
+      'FEATURES_ENABLED=\n# Feature flags this machine turns OFF'
+    )
+    expect((dev as { text: string }).text).toMatch(/\nFEATURES_DISABLED=\n/)
+    expect(featuresDisabledVar(at('1.15.0', 'dev.vars.example.txt'))).toEqual({ state: 'present' })
+  })
+
+  it('leaves a file with no FEATURES_ENABLED line, or two, alone with why', () => {
+    const toml = at('1.14.0', 'wrangler.toml')
+    expect(featuresDisabledVar(toml.replace(ENABLED, ''), { path: TOML }).state).toBe('differs')
+    expect(featuresDisabledVar(`${toml}\nFEATURES_ENABLED = "x"\n`, { path: TOML }).state).toBe(
+      'differs'
+    )
+  })
+
+  it('a 1.14.0 app with its own FEATURES_ENABLED: added once in both tomls, the merged one included, the step done', () => {
+    const v14 = {
+      [TOML]: at('1.14.0', 'wrangler.toml'),
+      [STAGING]: at('1.14.0', 'wrangler.staging.toml'),
+      [DEV_VARS]: at('1.14.0', 'dev.vars.example.txt'),
+    }
+    const kit = kitRepo(v14)
+    kit.release('1.14.0')
+    const copy = renamedCopy(kit, '1.14.0')
+    made.push(copy, kit)
+    for (const toml of [TOML, STAGING]) {
+      copy.write(
+        toml,
+        `${copy.read(toml)}\n[[kv_namespaces]]\nbinding = "APP_KV"\nid = "0123abcd"\n`
+      )
+    }
+    // The production toml ships `mcp`, as 1.14 asked: the kit's added line conflicts with it.
+    copy.write(TOML, copy.read(TOML).replace(ENABLED, 'FEATURES_ENABLED = "mcp"$1'))
+    copy.commit('the app')
+    kit.release('1.15.0', {
+      [TOML]: at('1.15.0', 'wrangler.toml'),
+      [STAGING]: at('1.15.0', 'wrangler.staging.toml'),
+      [DEV_VARS]: at('1.15.0', 'dev.vars.example.txt'),
+      'docs/upgrades/1.15.0.md': note('1.15.0', '1.14.0', [STEP_FD]),
+    })
+    const r = upgrade(copy, ['--to', '1.15.0', '--apply'])
+    expect(r.exitCode, r.out).toBe(0)
+
+    const toml = copy.read(TOML)
+    expect(toml).toMatch(/^FEATURES_ENABLED = "mcp".*\nFEATURES_DISABLED = ""/m)
+    expect(toml).toContain('id = "0123abcd"')
+    for (const file of [TOML, STAGING, DEV_VARS]) expect(occurrences(copy.read(file)), file).toBe(1)
+    // The staging toml merged cleanly with the kit's line: the edit found it there.
+    expect(r.plan.scaffold.merged.map((f: { path: string }) => f.path)).toContain(STAGING)
+    const edit = r.plan.anchoredEdits.find((e: { id: string }) => e.id === 'features-disabled-var')
+    expect(edit).toMatchObject({ settled: true })
+    expect(
+      Object.fromEntries(edit.files.map((f: { path: string; state: string }) => [f.path, f.state]))
+    ).toMatchObject({
+      [TOML]: 'applied',
+      [STAGING]: 'present',
+    })
+    // The production toml's whole kit change was the line: no suggestion is left to carry.
+    expect(r.plan.scaffold.suggestions.map((f: { path: string }) => f.path)).not.toContain(TOML)
+    const notes = r.plan.items.filter((i: { kind: string }) => i.kind === 'porting-note')
+    expect(notes).toEqual([])
+  })
+})
+
+describe('1.15.0’s @testkit integrations alias edit', () => {
+  const VITEST = 'apps/web/vitest.config.ts'
+  const ALIAS = /find: (\/\^@testkit[^\n]*\/),\n/
+  const STEP_TA =
+    "- Add `integrations` to the `@testkit` alias in the app's edited `apps/web/vitest.config.ts`, right after `integration`. <!-- applies: edited apps/web/vitest.config.ts; done: apps/web/vitest.config.ts \\|integrations\\| -->"
+
+  it('makes the kit’s pattern change on 1.14.0’s file, and knows when it is there', () => {
+    const r = testkitIntegrationsAlias(at('1.14.0', 'vitest.config.ts.txt'))
+    expect(r.state).toBe('applied')
+    const text = (r as { text: string }).text
+    expect(text.match(ALIAS)?.[1]).toBe(at('1.15.0', 'vitest.config.ts.txt').match(ALIAS)?.[1])
+    expect(testkitIntegrationsAlias(text)).toEqual({ state: 'present' })
+    expect(testkitIntegrationsAlias(at('1.15.0', 'vitest.config.ts.txt'))).toEqual({
+      state: 'present',
+    })
+  })
+
+  it('leaves a config with no alias, or its own, alone with why', () => {
+    const v14 = at('1.14.0', 'vitest.config.ts.txt')
+    expect(testkitIntegrationsAlias(v14.replace(ALIAS, '')).state).toBe('differs')
+    expect(
+      testkitIntegrationsAlias(v14.replace('@testkit\\/(integration|', '@testkit\\/(unit|')).state
+    ).toBe('differs')
+  })
+
+  it('a 1.14.0 app whose edited config is kept as a suggestion: the alias added, the step done', () => {
+    const kit = kitRepo({ [VITEST]: at('1.14.0', 'vitest.config.ts.txt') })
+    kit.release('1.14.0')
+    const copy = renamedCopy(kit, '1.14.0')
+    made.push(copy, kit)
+    // The app rewrote the comment the release changes too: the merge cannot carry the release's.
+    copy.write(
+      VITEST,
+      copy
+        .read(VITEST)
+        .replace('is the harness, `@testkit/unit`', 'is our harness, `@testkit/unit`')
+    )
+    copy.commit('the app')
+    kit.release('1.15.0', {
+      [VITEST]: at('1.15.0', 'vitest.config.ts.txt'),
+      'docs/upgrades/1.15.0.md': note('1.15.0', '1.14.0', [STEP_TA]),
+    })
+    const r = upgrade(copy, ['--to', '1.15.0', '--apply'])
+    expect(r.exitCode, r.out).toBe(0)
+    const text = copy.read(VITEST)
+    expect(text).toContain('is our harness')
+    expect(text.match(ALIAS)?.[1]).toBe(at('1.15.0', 'vitest.config.ts.txt').match(ALIAS)?.[1])
+    const edit = r.plan.anchoredEdits.find(
+      (e: { id: string }) => e.id === 'testkit-integrations-alias'
+    )
+    expect(edit).toMatchObject({ settled: true })
+    expect(edit.files).toEqual([expect.objectContaining({ path: VITEST, state: 'applied' })])
+    expect(r.plan.items.filter((i: { kind: string }) => i.kind === 'porting-note')).toEqual([])
   })
 })

@@ -19,7 +19,7 @@ import { useConnectIntegration, useIntegrationOverview } from '../../hooks/useIn
 import {
   useConnectMcpServer,
   useIntegrationMcpServers,
-  useMcpConnections,
+  useMcpServerConnections,
 } from '../../hooks/useMcpServers'
 import { usePermissions } from '../../hooks/usePermissions'
 import { instanceOf } from '../permissions/AbilityContext'
@@ -97,7 +97,7 @@ function ConnectMcpServer({
   const [done, setDone] = useState(false)
   // Back from the service's sign-in: what it said, and the person's connections as they are now.
   const { outcome } = useRedirectOutcome()
-  const mine = useMcpConnections('mine')
+  const mine = useMcpServerConnections('mine')
 
   const server = servers.data?.items.find(s => s.id === serverId)
   if (!server) return null

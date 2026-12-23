@@ -3,12 +3,17 @@
  * for nothing, or only to take what the upgrade took, are left out; a step naming only files the
  * upgrade replaced whole is listed as done; a scaffold file whose only kit change is the version
  * line the app numbers itself is not listed as "changed by the app" with an empty diff; and a patch
- * that no longer applies is no refusal: its file's conflict is the first item, the note's step after.
- * Local git only.
+ * that no longer applies is no refusal: its file's conflict is the first item, the note's step after;
+ * and a step that only asked for the migration the upgrade generated is done. Local git only.
  */
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
-import { noteSteps, personStep, stepPaths } from '../../src/upgrade/upgrade-plan.mjs'
+import {
+  noteSteps,
+  personStep,
+  settleGeneratedSteps,
+  stepPaths,
+} from '../../src/upgrade/upgrade-plan.mjs'
 import { type Copy, editInCopy, type Kit, kitRepo, renamedCopy } from './fixtures/upgrade-kit'
 import { upgrade } from './fixtures/upgrade-run'
 
@@ -232,5 +237,51 @@ describe('an edit the release makes unnecessary', () => {
     expect(kinds.indexOf('porting-note')).toBeGreaterThan(0)
     const md = readFileSync(r.report?.md ?? '', 'utf8')
     expect(md.indexOf('## Held package files')).toBeLessThan(md.indexOf('## What a person must do'))
+  })
+})
+
+describe('the steps that only ask for the generated migration', () => {
+  const GEN_13 =
+    "Run `pnpm db:generate` then `pnpm db:migrate`: the upgrade generates the `agent_runs.committed` column into the app's journal."
+  const GEN_14 =
+    'Run `pnpm db:generate` then `pnpm db:migrate`: the migration creates `tenant_departures` with its row-level security policy.'
+  const CUSTOM =
+    "After the table's migration, run `pnpm db:generate --custom --name backfill`, put in it the SQL below, then `pnpm db:migrate`."
+  const MIGRATE_15 = "Run `pnpm db:migrate`. The upgrade generated this release's one migration."
+  const todo = (text: string) => ({ text, state: 'todo', paths: [] })
+  const plan = (versions: Record<string, string[]>, generated: number, prompts: string[] = []) =>
+    ({
+      notes: Object.entries(versions).map(([version, steps]) => ({
+        version,
+        steps: steps.map(todo),
+      })),
+      database: {
+        generated: Array.from({ length: generated }, (_, i) => ({ path: `m${i}.sql` })),
+        prompts,
+      },
+    }) as unknown as Parameters<typeof settleGeneratedSteps>[0]
+  const states = (p: ReturnType<typeof plan>) =>
+    p.notes.map(n => n.steps.map(s => `${s.state}${s.by ? `:${s.by}` : ''}`))
+
+  it('marks them done across a catch-up, leaving the target release’s db:migrate and a custom migration', () => {
+    const p = settleGeneratedSteps(
+      plan({ '1.13.0': [GEN_13], '1.14.0': [GEN_14, CUSTOM], '1.15.0': [MIGRATE_15] }, 1)
+    )
+    expect(states(p)).toEqual([['done:generated'], ['done:generated', 'todo'], ['todo']])
+    expect(p.porting).toMatchObject({ items: 2, done: 2 })
+  })
+
+  it('keeps the last one to do when nothing else asks for db:migrate', () => {
+    const p = settleGeneratedSteps(plan({ '1.13.0': [GEN_13], '1.14.0': [GEN_14] }, 1))
+    expect(states(p)).toEqual([['done:generated'], ['todo']])
+  })
+
+  it('leaves them all when no migration was generated, or drizzle-kit stopped to ask', () => {
+    const steps = { '1.13.0': [GEN_13], '1.15.0': [MIGRATE_15] }
+    expect(states(settleGeneratedSteps(plan(steps, 0)))).toEqual([['todo'], ['todo']])
+    expect(states(settleGeneratedSteps(plan(steps, 1, ['a question'])))).toEqual([
+      ['todo'],
+      ['todo'],
+    ])
   })
 })

@@ -262,7 +262,10 @@ export function diffLedgers(before, after) {
       })
     }
   }
-  return { changes, deprecations }
+  // The packages with rows now and none at the ref: a release note sums their additions as one.
+  const hadPkg = new Set([...before.keys()].map(pkgOf))
+  const newPackages = [...new Set(after.map(r => r.pkg))].filter(p => !hadPkg.has(p)).sort()
+  return { changes, deprecations, ...(newPackages.length > 0 ? { newPackages } : {}) }
 }
 
 // ---------------------------------------------------------------- the rule
@@ -504,9 +507,28 @@ export function diffJson(diff, { ref, sinceOf = () => null } = {}) {
 }
 
 /**
- * What a release note carries about its exports: the front-matter entries (public rows only:
- * added, the fragments' declarations, and each new deprecation with its replacement) and the
- * table under "What changed". `diff` null (no baseline) carries the declarations alone.
+ * The public rows a release adds, summed by where they are: a new package as one line, otherwise
+ * one line per subpath (`kit-contracts/./integrations`), sorted. An addition asks nothing of an
+ * app, so the note counts them; the released ledger (`packages/kit-tools/ledger/`) lists each row.
+ */
+export function addedSummary(diff) {
+  const fresh = new Set(diff?.newPackages ?? [])
+  const counts = new Map()
+  for (const c of diff?.changes ?? []) {
+    if (c.kind !== 'added' || c.tier !== 'public') continue
+    const scope = fresh.has(c.pkg) ? c.pkg : c.key.slice(0, c.key.indexOf('#'))
+    counts.set(scope, (counts.get(scope) ?? 0) + 1)
+  }
+  return [...counts]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([scope, count]) => ({ scope, count, ...(fresh.has(scope) ? { newPackage: true } : {}) }))
+}
+
+/**
+ * What a release note carries about its exports: the front-matter entries (public rows only: the
+ * fragments' declarations, and each new deprecation with its replacement), the additions summed
+ * by package or subpath (`addedSummary`), and the table under "What changed". `diff` null (no
+ * baseline) carries the declarations alone.
  */
 export function noteExports({ diff, declarations }) {
   const entries = []
@@ -516,9 +538,6 @@ export function noteExports({ diff, declarations }) {
     if (seen.has(id)) return
     seen.add(id)
     entries.push(e)
-  }
-  for (const c of diff?.changes ?? []) {
-    if (c.kind === 'added' && c.tier === 'public') push({ row: c.key, change: 'added' })
   }
   for (const d of [...declarations].sort((a, b) => (a.row < b.row ? -1 : 1))) {
     push({ row: d.row, change: d.change, ...(d.member ? { member: d.member } : {}) })
@@ -533,12 +552,16 @@ export function noteExports({ diff, declarations }) {
     })
   }
   const internal = (diff?.changes ?? []).filter(c => c.tier !== 'public')
-  return { entries, internal: internal.map(c => `${c.key} (${c.kind})`) }
+  return {
+    entries,
+    added: addedSummary(diff),
+    internal: internal.map(c => `${c.key} (${c.kind})`),
+  }
 }
 
 /** `text` with `exports` in its front matter and the exports table ending "What changed". */
-export function withExports(text, { entries, internal = [] }) {
-  if (entries.length === 0 && internal.length === 0) return text
+export function withExports(text, { entries, added = [], internal = [] }) {
+  if (entries.length === 0 && added.length === 0 && internal.length === 0) return text
   const q = v => (/[:#\s]/.test(v) ? JSON.stringify(v) : v)
   const yaml = [
     'exports:',
@@ -549,16 +572,33 @@ export function withExports(text, { entries, internal = [] }) {
       ...(e.use ? [`    use: ${q(e.use)}`] : []),
     ]),
   ]
+  // An app must look at a changed, deprecated or removed export: those are listed one by one. An
+  // addition asks nothing of it, and a kit-internal row promises nothing: each is one sentence (the
+  // released ledger, `packages/kit-tools/ledger/`, lists every row).
+  const addedCount = added.reduce((n, a) => n + a.count, 0)
+  const fresh = added.filter(a => a.newPackage).map(a => `\`${a.scope}\``)
   const table = [
     '',
-    '| Export | Change | Replacement |',
-    '|---|---|---|',
-    ...entries.map(
-      e =>
-        `| \`${e.row}${e.member ? `.${e.member}` : ''}\` | ${e.change} | ${e.use ? `\`${e.use}\`` : ''} |`
-    ),
+    ...(entries.length > 0
+      ? [
+          '| Export | Change | Replacement |',
+          '|---|---|---|',
+          ...entries.map(
+            e =>
+              `| \`${e.row}${e.member ? `.${e.member}` : ''}\` | ${e.change} | ${e.use ? `\`${e.use}\`` : ''} |`
+          ),
+          '',
+        ]
+      : []),
+    ...(addedCount > 0
+      ? [
+          `${addedCount} public export${addedCount === 1 ? '' : 's'} added${fresh.length > 0 ? ` (new package${fresh.length === 1 ? '' : 's'}: ${fresh.join(', ')})` : ''}: an addition asks nothing of an app; the ledger lists each.`,
+        ]
+      : []),
     ...(internal.length > 0
-      ? ['', `Kit-internal rows changed (no promise): ${internal.map(k => `\`${k}\``).join(', ')}.`]
+      ? [
+          `${internal.length} kit-internal row${internal.length === 1 ? '' : 's'} changed (no promise).`,
+        ]
       : []),
   ]
   const withYaml =

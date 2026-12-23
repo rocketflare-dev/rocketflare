@@ -4,7 +4,7 @@
 
 The unit checks an app's gate runs over its own domains and plugins (`packages/kit-testkit/checks/config/units.test.ts`, docs/CONCEPTS.md §20).
 
-**Functions:** [`declaresTenancy`](#declarestenancy) · [`parseToml`](#parsetoml) · [`publicFunctionsJson`](#publicfunctionsjson) · [`publicUnitOf`](#publicunitof) · [`readUnits`](#readunits) · [`subHourlyCronProblem`](#subhourlycronproblem) · [`unitFindings`](#unitfindings)
+**Functions:** [`declaresTenancy`](#declarestenancy) · [`parseToml`](#parsetoml) · [`publicFunctionsJson`](#publicfunctionsjson) · [`publicUnitOf`](#publicunitof) · [`readUnits`](#readunits) · [`scheduledEntries`](#scheduledentries) · [`subHourlyCronProblem`](#subhourlycronproblem) · [`unitFindings`](#unitfindings)
 
 **Constants:** [`UNIT_DOORS_FILE`](#unit_doors_file)
 
@@ -50,6 +50,16 @@ function. Declared in `packages/kit-tools/src/plugins/internal/units.d.mts`.
 
 ```ts
 function readUnits(repoRoot: string, options?: { manifest?: unknown }): Unit[]
+```
+
+## scheduledEntries
+
+function. Declared in `packages/kit-core/src/jobs/internal/scheduled.ts`.
+
+Every unit's tasks by the expression they run on, in list order.
+
+```ts
+function scheduledEntries(units: readonly CoreUnit[]): ScheduledEntry[]
 ```
 
 ## subHourlyCronProblem
