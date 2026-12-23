@@ -165,6 +165,7 @@
     "./testing/internal/runs": "./src/testing/internal/runs.ts",
     "./testing/internal/storage": "./src/testing/internal/storage.ts",
     "./unit": "./src/unit.ts",
+    "./units/internal/kit-unit-ids": "./src/units/internal/kit-unit-ids.ts",
     "./units/lazy-handler": "./src/units/lazy-handler.ts",
     "./units/live-record": "./src/units/live-record.ts",
     "./units/units": "./src/units/units.ts"

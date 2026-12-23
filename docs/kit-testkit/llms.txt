@@ -372,9 +372,10 @@ parseToml fixtures/units:21-28 function
 publicFunctionsJson fixtures/units:29-36 function
 publicUnitOf fixtures/units:37-46 function — The unit `definePublic` wrapped `fn` for, or undefined for any other value.
 readUnits fixtures/units:47-54 function
-subHourlyCronProblem fixtures/units:55-64 function — The warning for a sub-hourly cron, or null.
-UNIT_DOORS_FILE fixtures/units:65-72 const
-unitFindings fixtures/units:73-79 function
+scheduledEntries fixtures/units:55-64 function — Every unit's tasks by the expression they run on, in list order.
+subHourlyCronProblem fixtures/units:65-74 function — The warning for a sub-hourly cron, or null.
+UNIT_DOORS_FILE fixtures/units:75-82 const
+unitFindings fixtures/units:83-89 function
 UPLOAD_ID fixtures/upload-routes:11-18 const
 UPLOAD_PUT_URL fixtures/upload-routes:19-26 const
 uploadCalls fixtures/upload-routes:27-36 function — The presign body, the PUT's init, and whether confirm was called.

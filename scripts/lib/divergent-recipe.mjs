@@ -882,6 +882,45 @@ export const DIVERGENCES = [
     },
   },
   {
+    id: 'shared-imports-sdk-types',
+    reason:
+      'An app plugin’s contracts in packages/shared name `PluginContext` from `@rocketflare/kit-sdk/types` (listed under `sharedImports`): the shared program then typechecks `KitSchema`, every kit package’s schema, with no schema registered, so a table importing a runtime module fails it.',
+    source: '1.15 upgrade rehearsal (7× TS2345 from kit-integrations’ tables)',
+    apply: (_root, ctx) => {
+      ctx.write(
+        'packages/shared/src/plugins/field-notes.ts',
+        [
+          '/** The field-notes plugin’s contracts: what its handlers are handed, by name. */',
+          "import type { PluginContext } from '@rocketflare/kit-sdk/types'",
+          '',
+          "export type FieldNotesContext = Pick<PluginContext, 'db' | 'config' | 'logger'>",
+          '',
+        ].join('\n')
+      )
+      const pkg = JSON.parse(ctx.read('packages/shared/package.json'))
+      pkg.dependencies = { ...pkg.dependencies, '@rocketflare/kit-sdk': 'workspace:*' }
+      ctx.write('packages/shared/package.json', `${JSON.stringify(pkg, null, 2)}\n`)
+      const entry = [
+        '  sharedImports: {',
+        "    '@rocketflare/kit-sdk': 'the field-notes plugin’s contracts name its handler context, by type only',",
+        '  },',
+      ].join('\n')
+      const checks = ctx.read('apps/web/src/kit-checks.ts')
+      if (checks.includes('defineKitChecks({})')) {
+        ctx.edit('apps/web/src/kit-checks.ts', [
+          'defineKitChecks({})',
+          `defineKitChecks({\n${entry}\n})`,
+        ])
+      } else {
+        ctx.edit('apps/web/src/kit-checks.ts', [
+          'defineKitChecks({\n',
+          `defineKitChecks({\n${entry}\n`,
+        ])
+      }
+      ctx.state.installNeeded = true
+    },
+  },
+  {
     id: 'kit-route-behind-own-flag',
     reason:
       'A kit route mounted behind an environment-gated flag of the app’s own that its deployment ships on (`requireFeature` on the mount), named to the route conformance check under `routeFeatures` in apps/web/src/kit-checks.ts: without it every case behind the gate answered 404 feature_disabled.',

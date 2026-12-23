@@ -49,7 +49,7 @@ Each binding's implementation: `packages/kit-platform-cloudflare/README.md`. Run
   lost (rate limits, nudges, trace export); a typed error where silence would lose data (`JOBS_QUEUE`,
   `FILES`, `AGENT_RUN_WORKFLOW`)
 - `sweepLostRuns` settles agent runs nobody reads: move its hour with `sweepCron` in `src/kit.ts` and both
-  tomls
+  tomls. The kit's other hourly tasks move with it
 - The app's own telemetry joins in `src/kit.ts`: a `Telemetry` on the platform, `instrument` on the database
   opener. Never edit a package for a vendor
 - The `AI` binding bills the account on every call, locally too. `DEV_WORKERS_AI=off` in `.dev.vars`

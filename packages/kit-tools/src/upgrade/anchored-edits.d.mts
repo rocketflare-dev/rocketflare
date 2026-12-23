@@ -8,6 +8,8 @@ export type AnchoredEditOutcome =
 export interface AnchoredEditContext {
   /** Whether `apps/web/src/app-prompts.ts` exports `appPrompts` once the upgrade is written. */
   appPrompts?: boolean
+  /** The file's path in the app, for an edit made in files of two shapes. */
+  path?: string
 }
 
 export interface AnchoredEdit {
@@ -25,3 +27,4 @@ export function securityGuidePath(text: string): AnchoredEditOutcome
 export function kitAiAppPrompts(text: string, ctx?: AnchoredEditContext): AnchoredEditOutcome
 export function kitIntegrationsUnit(text: string): AnchoredEditOutcome
 export function integrationsConfigSlice(text: string): AnchoredEditOutcome
+export function featuresDisabledVar(text: string, ctx?: AnchoredEditContext): AnchoredEditOutcome

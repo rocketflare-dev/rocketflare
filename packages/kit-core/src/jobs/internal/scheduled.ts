@@ -289,20 +289,56 @@ export const prunePendingUploadsTask: ScheduledTask = {
 }
 
 /**
+ * The kit's hourly trigger as both tomls ship it, at :16 so a deployed database compute can
+ * suspend. A kit unit keys its hourly tasks here; an app that moves the agents' sweep
+ * (`kitHourlyCron`) moves them with it.
+ */
+export const KIT_HOURLY_CRON = '16 * * * *'
+
+/** The expression the kit's hourly tasks run on in this assembly: the one a kit unit moved it to. */
+export function kitHourlyCronOf(units: readonly CoreUnit[]): string {
+  return units.find(u => u.kind === 'kit' && u.kitHourlyCron)?.kitHourlyCron ?? KIT_HOURLY_CRON
+}
+
+/** One unit's tasks on one expression, as the dispatcher runs them. */
+export interface ScheduledEntry {
+  readonly unit: string
+  readonly kind: CoreUnit['kind']
+  readonly cron: string
+  readonly tasks: readonly ScheduledTask[]
+}
+
+/**
+ * Every unit's tasks by the expression they run on, in list order. A kit unit's
+ * `KIT_HOURLY_CRON` tasks run on {@link kitHourlyCronOf}; every other key is the unit's own. The
+ * dispatcher and the kit check that each expression is triggered (`checks/config/units.test.ts`)
+ * both read this, so the check sees what the dispatcher runs.
+ */
+export function scheduledEntries(units: readonly CoreUnit[]): ScheduledEntry[] {
+  const hourly = kitHourlyCronOf(units)
+  return units.flatMap(unit =>
+    Object.entries(unit.scheduledTasks ?? {}).map(([cron, tasks]) => ({
+      unit: unit.id,
+      kind: unit.kind,
+      cron: unit.kind === 'kit' && cron === KIT_HOURLY_CRON ? hourly : cron,
+      tasks,
+    }))
+  )
+}
+
+/**
  * Cron expression → tasks, from the units in list order: the kit's first, then every installed
  * plugin's and app domain's, each unit's tasks APPENDED to the expression's list — each task is
  * try/caught on its own, so a plugin's failure cannot stop the kit's prune. A unit naming a new
  * cron expression must also add it to `[triggers]` in BOTH tomls; nothing here can do that, and
- * the parity test is what catches a forgotten one. Derived per tick, never at import.
+ * the units kit check is what catches a forgotten one. Derived per tick, never at import.
  */
 export function scheduledTasksOf(
   units: readonly CoreUnit[]
 ): Record<string, readonly ScheduledTask[]> {
   const registry: Record<string, ScheduledTask[]> = {}
-  for (const unit of units) {
-    for (const [cron, tasks] of Object.entries(unit.scheduledTasks ?? {})) {
-      registry[cron] = [...(registry[cron] ?? []), ...tasks]
-    }
+  for (const { cron, tasks } of scheduledEntries(units)) {
+    registry[cron] = [...(registry[cron] ?? []), ...tasks]
   }
   return registry
 }

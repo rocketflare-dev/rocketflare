@@ -1687,6 +1687,8 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'features/internal/flags',
     'events/internal/registry',
     // The schema helpers, the row-level security builder and the tables other packages reference.
+    // The kit units' ids alone, for a schema barrel's supplements: a schema reaches only leaves.
+    'units/internal/kit-unit-ids',
     'db/internal/columns',
     'db/internal/rls',
     'activity/internal/tables/activity-events',

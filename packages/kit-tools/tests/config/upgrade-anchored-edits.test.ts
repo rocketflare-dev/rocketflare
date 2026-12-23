@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
+  featuresDisabledVar,
   integrationsConfigSlice,
   kitAiAppPrompts,
   kitIntegrationsUnit,
@@ -236,5 +237,92 @@ describe('1.15.0’s integrations edits, on the kit’s own 1.14.0 files', () =>
       "\n  createIntegrationsConfig({ INTEGRATIONS_MCP_SERVERS_DEFAULT: 'any' }),\n  mcpConfig,\n"
     )
     expect(integrationsConfigSlice(ownDefaults).state).toBe('differs')
+  })
+})
+
+describe('1.15.0’s FEATURES_DISABLED edit', () => {
+  const DEV_VARS = 'apps/web/.dev.vars.example'
+  const ENABLED = /^FEATURES_ENABLED = ""(.*)$/m
+  const STEP_FD =
+    '- Add `FEATURES_DISABLED = ""` to `[vars]` in both `apps/web/wrangler.toml` and `apps/web/wrangler.staging.toml`, below `FEATURES_ENABLED`, and `FEATURES_DISABLED=` to `apps/web/.dev.vars.example`. <!-- applies: absent apps/web/wrangler.toml ^FEATURES_DISABLED\\s*= -->'
+  const occurrences = (text: string) => (text.match(/^FEATURES_DISABLED\s*=/gm) ?? []).length
+
+  it('makes exactly the kit’s toml change, whatever FEATURES_ENABLED holds, and knows when it is there', () => {
+    for (const toml of ['wrangler.toml', 'wrangler.staging.toml']) {
+      expect(featuresDisabledVar(at('1.14.0', toml), { path: TOML })).toEqual({
+        state: 'applied',
+        text: at('1.15.0', toml),
+      })
+      expect(featuresDisabledVar(at('1.15.0', toml))).toEqual({ state: 'present' })
+      const mcp = at('1.14.0', toml).replace(ENABLED, 'FEATURES_ENABLED = "mcp"$1')
+      const r = featuresDisabledVar(mcp, { path: TOML })
+      expect(r.state).toBe('applied')
+      const text = (r as { text: string }).text
+      expect(text).toMatch(/^FEATURES_ENABLED = "mcp".*\nFEATURES_DISABLED = "" {17}# /m)
+      expect(occurrences(text)).toBe(1)
+    }
+    const dev = featuresDisabledVar(at('1.14.0', 'dev.vars.example.txt'), { path: DEV_VARS })
+    expect(dev.state).toBe('applied')
+    expect((dev as { text: string }).text).toContain(
+      'FEATURES_ENABLED=\n# Feature flags this machine turns OFF'
+    )
+    expect((dev as { text: string }).text).toMatch(/\nFEATURES_DISABLED=\n/)
+    expect(featuresDisabledVar(at('1.15.0', 'dev.vars.example.txt'))).toEqual({ state: 'present' })
+  })
+
+  it('leaves a file with no FEATURES_ENABLED line, or two, alone with why', () => {
+    const toml = at('1.14.0', 'wrangler.toml')
+    expect(featuresDisabledVar(toml.replace(ENABLED, ''), { path: TOML }).state).toBe('differs')
+    expect(featuresDisabledVar(`${toml}\nFEATURES_ENABLED = "x"\n`, { path: TOML }).state).toBe(
+      'differs'
+    )
+  })
+
+  it('a 1.14.0 app with its own FEATURES_ENABLED: added once in both tomls, the merged one included, the step done', () => {
+    const v14 = {
+      [TOML]: at('1.14.0', 'wrangler.toml'),
+      [STAGING]: at('1.14.0', 'wrangler.staging.toml'),
+      [DEV_VARS]: at('1.14.0', 'dev.vars.example.txt'),
+    }
+    const kit = kitRepo(v14)
+    kit.release('1.14.0')
+    const copy = renamedCopy(kit, '1.14.0')
+    made.push(copy, kit)
+    for (const toml of [TOML, STAGING]) {
+      copy.write(
+        toml,
+        `${copy.read(toml)}\n[[kv_namespaces]]\nbinding = "APP_KV"\nid = "0123abcd"\n`
+      )
+    }
+    // The production toml ships `mcp`, as 1.14 asked: the kit's added line conflicts with it.
+    copy.write(TOML, copy.read(TOML).replace(ENABLED, 'FEATURES_ENABLED = "mcp"$1'))
+    copy.commit('the app')
+    kit.release('1.15.0', {
+      [TOML]: at('1.15.0', 'wrangler.toml'),
+      [STAGING]: at('1.15.0', 'wrangler.staging.toml'),
+      [DEV_VARS]: at('1.15.0', 'dev.vars.example.txt'),
+      'docs/upgrades/1.15.0.md': note('1.15.0', '1.14.0', [STEP_FD]),
+    })
+    const r = upgrade(copy, ['--to', '1.15.0', '--apply'])
+    expect(r.exitCode, r.out).toBe(0)
+
+    const toml = copy.read(TOML)
+    expect(toml).toMatch(/^FEATURES_ENABLED = "mcp".*\nFEATURES_DISABLED = ""/m)
+    expect(toml).toContain('id = "0123abcd"')
+    for (const file of [TOML, STAGING, DEV_VARS]) expect(occurrences(copy.read(file)), file).toBe(1)
+    // The staging toml merged cleanly with the kit's line: the edit found it there.
+    expect(r.plan.scaffold.merged.map((f: { path: string }) => f.path)).toContain(STAGING)
+    const edit = r.plan.anchoredEdits.find((e: { id: string }) => e.id === 'features-disabled-var')
+    expect(edit).toMatchObject({ settled: true })
+    expect(
+      Object.fromEntries(edit.files.map((f: { path: string; state: string }) => [f.path, f.state]))
+    ).toMatchObject({
+      [TOML]: 'applied',
+      [STAGING]: 'present',
+    })
+    // The production toml's whole kit change was the line: no suggestion is left to carry.
+    expect(r.plan.scaffold.suggestions.map((f: { path: string }) => f.path)).not.toContain(TOML)
+    const notes = r.plan.items.filter((i: { kind: string }) => i.kind === 'porting-note')
+    expect(notes).toEqual([])
   })
 })

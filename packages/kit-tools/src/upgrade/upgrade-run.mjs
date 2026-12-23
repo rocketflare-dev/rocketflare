@@ -70,7 +70,13 @@ import {
   verifyReleaseTree,
   workDirOf,
 } from './release-tree.mjs'
-import { MIGRATIONS_DIR, planItems, planUpgrade, writeProblem } from './upgrade-plan.mjs'
+import {
+  MIGRATIONS_DIR,
+  planItems,
+  planUpgrade,
+  settleGeneratedSteps,
+  writeProblem,
+} from './upgrade-plan.mjs'
 import {
   lineCountGroups,
   RUNS_CODE_HEADING,
@@ -1063,7 +1069,9 @@ function applyPlan({ root, plan, workDir, rootRel, run, formatWritten, log, warn
   state.phase = failed === null ? 'done' : 'failed'
   writeState(workDir, state)
   plan.status = failed === null ? 'applied' : 'failed'
-  // What the commands found (a destructive migration, a question) joins the items.
+  // What the commands found (a destructive migration, a question) joins the items; a step that
+  // only asked for the migration the upgrade generated is done.
+  settleGeneratedSteps(plan)
   plan.items = planItems(plan)
   for (const d of plan.database.destructive) {
     warn(`  migration ${d.path}:${d.line}: ${d.kind}: ${d.why}`)

@@ -49,8 +49,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
-import type { McpOAuthDiscovery } from '../client/mcp-oauth'
-import type { McpProtocolRecord, McpToolsCache } from '../client/mcp-transport'
+import type { McpOAuthDiscovery, McpProtocolRecord, McpToolsCache } from './types'
 
 export const integrationOrgSettings = pgTable(
   'integration_org_settings',

@@ -440,6 +440,8 @@ export const LAYOUT = Object.freeze({
       home: 'Home is a page every package adds a section to; this is the summary that gathers them, where a reader looks for "home"',
     },
     added: {
+      'units/internal/kit-unit-ids.ts':
+        "the kit units' ids alone, kit-internal: kit-agents' schema supplements are keyed by them, and a schema reaches only leaves (`units/units.ts` re-exports them)",
       'identity/providers/internal/signed-state.ts':
         'new in 1.x: signed, short-lived state for flows that leave and return (kit-sdk re-exports it for plugins; kit-integrations signs its connect flows with it)',
       'identity/providers/internal/keyring.ts':
@@ -797,6 +799,8 @@ export const LAYOUT = Object.freeze({
       'tenants-with-work.ts':
         'new in 1.x: the organisations each of the unit’s scheduled tasks has anything to do for',
       'schema.ts': 'new in 1.x: the package’s schema slice',
+      'tables/types.ts':
+        'the shapes the tables keep in `jsonb` columns, types only, so a table imports no runtime module',
       'tables/mcp.ts':
         'new in 1.x: the organisation’s integration settings and the remote MCP servers’ tables',
       'tables/outbound.ts': 'new in 1.x: the outbound webhooks’ switches and delivery log',

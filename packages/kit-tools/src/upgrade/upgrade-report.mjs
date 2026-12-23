@@ -224,7 +224,11 @@ export function howToApplyLines(note, at = note.path) {
       ...done.flatMap(s => {
         const [first, ...rest] = s.text.split('\n')
         const how =
-          s.by === 'present' ? ` (${PRESENT_HOW[s.how] ?? 'in place after the upgrade'})` : ''
+          s.by === 'present'
+            ? ` (${PRESENT_HOW[s.how] ?? 'in place after the upgrade'})`
+            : s.by === 'generated'
+              ? ' (done by the upgrade: the migration it generated holds these tables)'
+              : ''
         return [`- ${first}${how}`, ...rest]
       }),
       ''

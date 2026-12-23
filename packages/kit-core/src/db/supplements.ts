@@ -32,7 +32,7 @@
  * a supplement that drops the object (`DROP … IF EXISTS`), kept for as long as older databases may
  * still hold it.
  */
-import { KIT_UNIT_IDS } from '../units/units'
+import { KIT_UNIT_IDS } from '../units/internal/kit-unit-ids'
 
 export interface SqlSupplement {
   /** Stable within its unit; reported, with the unit, when the statement fails. */

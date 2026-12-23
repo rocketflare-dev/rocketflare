@@ -11,7 +11,7 @@
  * app's agents back with `agentDirectoryOf(units)` instead of importing the app's registry.
  */
 import type { PromptDefinition } from '@rocketflare/kit-contracts/ai/prompts'
-import type { ScheduledTask } from '@rocketflare/kit-core/jobs/internal/scheduled'
+import { KIT_HOURLY_CRON, type ScheduledTask } from '@rocketflare/kit-core/jobs/internal/scheduled'
 import { roleMatrixOf } from '@rocketflare/kit-core/permissions/internal'
 import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import type { AgentDirectory, AnyAgentDefinition } from './definition'
@@ -77,8 +77,8 @@ interface KitAgentsUnit extends CoreUnit {
   readonly prompts: Readonly<Record<string, PromptDefinition>>
 }
 
-/** The sweep's default schedule: hourly at :16, so a deployed database compute can suspend. */
-export const DEFAULT_AGENT_SWEEP_CRON = '16 * * * *'
+/** The sweep's default: the kit's hourly trigger (:16, so a database compute can suspend). */
+export const DEFAULT_AGENT_SWEEP_CRON = KIT_HOURLY_CRON
 
 /** What an app may choose about the agents unit beyond its agents and prompts. */
 export interface KitAgentsUnitOptions {
@@ -86,7 +86,9 @@ export interface KitAgentsUnitOptions {
    * When lost runs are settled and pending asks reminded (`sweepLostRuns`, `sendReminders`), as a
    * cron expression both tomls carry. Default {@link DEFAULT_AGENT_SWEEP_CRON}. An app that wants
    * a lost run settled, or an approver reminded, sooner names a tighter one (`'*\/10 * * * *'`),
-   * accepting that a sub-hourly trigger keeps the database compute awake.
+   * accepting that a sub-hourly trigger keeps the database compute awake. The other kit units'
+   * hourly tasks (the integrations health probe) move with it (`kitHourlyCron`), so the tomls
+   * need only this expression.
    */
   readonly sweepCron?: string
 }
@@ -107,6 +109,8 @@ export function createKitAgentsUnit(
     kind: 'kit',
     agentDirectory: agents,
     prompts,
+    // Where the kit's other hourly tasks run: with the sweep (`scheduledEntries`).
+    kitHourlyCron: sweepCron,
     // One expression may carry both the nightly prunes and the sweep: an app's choice of
     // `'0 4 * * *'` runs all four there rather than dropping either pair.
     scheduledTasks:

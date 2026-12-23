@@ -28,28 +28,9 @@
  */
 
 import { publicHttpsUrlProblem } from '@rocketflare/kit-contracts/integrations'
+import type { McpOAuthDiscovery } from '../tables/types'
 
-/** What discovery found: everything the sign-in and every refresh are pinned to. */
-export interface McpOAuthDiscovery {
-  /** The RFC 8707 resource indicator: the protected resource's own identifier. */
-  readonly resource: string
-  readonly issuer: string
-  readonly authorizationEndpoint: string
-  readonly tokenEndpoint: string
-  readonly revocationEndpoint: string | null
-  readonly registrationEndpoint: string | null
-  /** What to ask for: the challenge's `scope`, else the resource's `scopes_supported`. */
-  readonly scopes: readonly string[]
-  /** The server takes a client metadata document URL as a client id. */
-  readonly clientIdMetadataDocument: boolean
-  /**
-   * The server says it names itself on the redirect back (RFC 9207
-   * `authorization_response_iss_parameter_supported`): a redirect without `iss` is then refused.
-   * Absent on a discovery stored before it was read, which counts as false.
-   */
-  readonly issParameterSupported?: boolean
-  readonly discoveredAt: string
-}
+export type { McpOAuthDiscovery }
 
 /** A client the authorization server registered for the app (RFC 7591). Sealed at rest. */
 export interface McpRegisteredClient {

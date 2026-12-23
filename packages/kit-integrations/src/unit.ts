@@ -19,6 +19,7 @@
 import type { ToolSourceUnit } from '@rocketflare/kit-ai/tool-loop/internal/context'
 import type { CoreJobType } from '@rocketflare/kit-contracts/registry/jobs'
 import type { JobHandler } from '@rocketflare/kit-core/jobs/internal/consumer'
+import { KIT_HOURLY_CRON } from '@rocketflare/kit-core/jobs/internal/scheduled'
 import { iterateTenants } from '@rocketflare/kit-core/jobs/internal/tenant-tasks'
 import { roleMatrixOf } from '@rocketflare/kit-core/permissions/internal'
 import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
@@ -153,8 +154,9 @@ export const kitIntegrationsUnit = {
   eventSubscribers: (units: readonly CoreUnit[]) => outboundSubscribers(units),
   scheduledTasks: {
     '0 4 * * *': [rotateIntegrationSecrets, pruneIntegrationData],
-    // Shares the hourly tick the agent sweep already has (both tomls): one wake, not two.
-    '16 * * * *': [integrationsHealthTask],
+    // Shares the hourly tick the agent sweep already has (both tomls): one wake, not two. An app
+    // that moved the sweep (`sweepCron`) moves this with it (`kitHourlyCron`).
+    [KIT_HOURLY_CRON]: [integrationsHealthTask],
   },
   /** The tools every declared integration gives chat, agent runs and MCP (`./client/tools`). */
   tools: ctx => integrationTools(ctx),

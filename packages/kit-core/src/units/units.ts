@@ -34,6 +34,7 @@ import type { Actor } from '../permissions/internal/actor'
 import type { RoleMatrix } from '../permissions/roles'
 import type { Platform } from '../platform/types'
 import type { Realtime } from '../realtime/internal/realtime'
+import { KIT_UNIT_IDS } from './internal/kit-unit-ids'
 
 /** `kit` for the kit's own units; a plugin and an app domain are the units an app governs. */
 export type CoreUnitKind = 'kit' | 'plugin' | 'domain'
@@ -218,6 +219,13 @@ export interface CoreUnit {
   onJobDropped?(db: Database, job: JobEnvelope): Promise<void>
   /** Cron expression → tasks, run after the tasks of the units before this one. */
   readonly scheduledTasks?: Readonly<Record<string, readonly ScheduledTask[]>>
+  /**
+   * A kit unit only: the expression the kit's hourly tasks run on when the app moved it
+   * (`createKitAgentsUnit(…, { sweepCron })` sets it). Every kit unit's task keyed
+   * `KIT_HOURLY_CRON` then runs there (`scheduledEntries`), so an app that replaced the hourly
+   * trigger in its tomls moves them all. Ignored on a plugin or a domain.
+   */
+  readonly kitHourlyCron?: string
   /** Inbound email handlers, matched on the recipient's local part (`email/internal/inbound.ts`). */
   readonly emailHandlers?: readonly EmailHandler[]
   /**
@@ -285,15 +293,7 @@ export interface CoreUnit {
 }
 
 /** The ids of the kit's own units. */
-export const KIT_UNIT_IDS = Object.freeze({
-  core: 'kit:core',
-  ai: 'kit:ai',
-  chat: 'kit:chat',
-  knowledge: 'kit:knowledge',
-  agents: 'kit:agents',
-  integrations: 'kit:integrations',
-  mcp: 'kit:mcp',
-} as const)
+export { KIT_UNIT_IDS }
 
 /**
  * Whether a unit is one an app governs (domain settings, grants, budgets, the inventory). Every

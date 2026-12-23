@@ -12,7 +12,7 @@ import {
 } from '@rocketflare/kit-contracts/integrations'
 import { instanceOf } from '../components/permissions/AbilityContext'
 import { type CardStatus, cardStatus, needsAttention } from '../display/integrations'
-import { useIntegrationMcpServers, useMcpConnections, useMcpPolicy } from './useMcpServers'
+import { useIntegrationMcpServers, useMcpPolicy, useMcpServerConnections } from './useMcpServers'
 import { useNavGuard } from './useNavGuard'
 import { usePermissions } from './usePermissions'
 
@@ -37,7 +37,7 @@ export function useManageableMcpServers(): {
   const mcp = instanceOf('Integration', { integrationId: MCP_INTEGRATION_ID })
   const open = canAccess({ feature: 'integrations' }) && can('update', mcp)
   const servers = useIntegrationMcpServers(open)
-  const connections = useMcpConnections('all', open)
+  const connections = useMcpServerConnections('all', open)
   const policy = useMcpPolicy(open)
   const items = servers.data?.items ?? []
   const orgConnections = (connections.data?.items ?? []).filter(c => c.ownerType === 'org')

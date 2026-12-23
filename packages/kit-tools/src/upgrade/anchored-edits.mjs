@@ -8,8 +8,8 @@
  * An edit is `{ id, version, step, files, what, apply }`: `step` matches the text of the step in
  * release `version`'s "How to apply" that the edit does; `apply(text, ctx)` answers
  * `{ state: 'applied', text }`, `{ state: 'present' }` (the app has it already) or
- * `{ state: 'differs', why }`. Only an exact anchored edit belongs here; anything that reads the
- * app's intent is a person's step.
+ * `{ state: 'differs', why }`; `ctx.path` is the file's. Only an exact anchored edit belongs here;
+ * anything that reads the app's intent is a person's step.
  */
 
 const TOMLS = ['apps/web/wrangler.toml', 'apps/web/wrangler.staging.toml']
@@ -159,6 +159,39 @@ export function integrationsConfigSlice(text) {
   }
 }
 
+const DEV_VARS_EXAMPLE = 'apps/web/.dev.vars.example'
+const FEATURES_DISABLED_TOML =
+  'FEATURES_DISABLED = ""                 # Feature flags off here for everyone, whatever Admin says (e.g. "mcp,integrations")'
+const FEATURES_DISABLED_DEV_VARS = [
+  '# Feature flags this machine turns OFF for everyone, gated or not, whatever Admin → Feature flags',
+  "# says (wrangler.toml's FEATURES_DISABLED otherwise applies here too), e.g. FEATURES_DISABLED=mcp",
+  'FEATURES_DISABLED=',
+].join('\n')
+
+/**
+ * `FEATURES_DISABLED` on the line after `FEATURES_ENABLED`, whatever the app set that to (1.15.0):
+ * `= ""` with its comment in a toml, `=` under its comment in `.dev.vars.example`. The kit's added
+ * line sits beside `FEATURES_ENABLED`, so an app that set its own value gets the toml as a
+ * suggestion, and one toml without the var fails `wrangler-parity`. Present when the var is set
+ * already (a clean merge carried the kit's line), so it never lands twice.
+ */
+export function featuresDisabledVar(text, ctx = {}) {
+  if (/^FEATURES_DISABLED\s*=/m.test(text)) return { state: 'present' }
+  const anchors = [...text.matchAll(/^FEATURES_ENABLED\s*=.*$/gm)]
+  if (anchors.length !== 1) {
+    return {
+      state: 'differs',
+      why:
+        anchors.length === 0
+          ? 'it sets no `FEATURES_ENABLED` on a line of its own'
+          : 'it sets `FEATURES_ENABLED` more than once',
+    }
+  }
+  const line = ctx.path === DEV_VARS_EXAMPLE ? FEATURES_DISABLED_DEV_VARS : FEATURES_DISABLED_TOML
+  const at = anchors[0].index + anchors[0][0].length
+  return { state: 'applied', text: `${text.slice(0, at)}\n${line}${text.slice(at)}` }
+}
+
 /** The security audit's guide moved into its skill (1.13.0); the rename wrote the old path. */
 export function securityGuidePath(text) {
   if (!text.includes('docs/SECURITY-AUDIT.md')) return { state: 'present' }
@@ -208,5 +241,13 @@ export const ANCHORED_EDITS = Object.freeze([
     files: [CONFIG_TS],
     what: '`integrationsConfig` added to the config slices before `mcpConfig`, imported from `@rocketflare/kit-integrations/config`',
     apply: integrationsConfigSlice,
+  },
+  {
+    id: 'features-disabled-var',
+    version: '1.15.0',
+    step: /Add `FEATURES_DISABLED = ""` to `\[vars\]`/,
+    files: [...TOMLS, DEV_VARS_EXAMPLE],
+    what: '`FEATURES_DISABLED` added after `FEATURES_ENABLED` in both tomls and `.dev.vars.example`',
+    apply: featuresDisabledVar,
   },
 ])

@@ -67,7 +67,7 @@ export function useUpdateMcpPolicy() {
 }
 
 /** The connections to servers: `all` an admin's view of every one, `mine` the reader's own. */
-export function useMcpConnections(owner: 'all' | 'mine', enabled = true) {
+export function useMcpServerConnections(owner: 'all' | 'mine', enabled = true) {
   return useQuery({
     queryKey: queryKeys.integrations.mcpConnections(owner),
     queryFn: () =>

@@ -12,7 +12,7 @@
  * (`migrations/0046_kit-ai-usage-run-fk.sql`) runs this same statement instead of dropping it.
  */
 import { sqlSupplements } from '@rocketflare/kit-core/db/supplements'
-import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/internal/kit-unit-ids'
 
 /** The constraint's name: drizzle-kit's own, as `.references()` generated it. */
 export const AI_USAGE_AGENT_RUN_FK = 'ai_usage_agent_run_id_agent_runs_id_fk'

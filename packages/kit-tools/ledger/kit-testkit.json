@@ -372,6 +372,7 @@
     "kit-testkit/./fixtures/units#publicFunctionsJson": { "kind": "function", "tier": "public", "hash": "d38a79758e29", "refs": ["Unit"] },
     "kit-testkit/./fixtures/units#publicUnitOf": { "kind": "function", "tier": "public", "hash": "5fe7bd494e92", "refs": [] },
     "kit-testkit/./fixtures/units#readUnits": { "kind": "function", "tier": "public", "hash": "17412992ff95", "refs": ["Unit"] },
+    "kit-testkit/./fixtures/units#scheduledEntries": { "kind": "function", "tier": "public", "hash": "778658a26024", "refs": ["CoreUnit","ScheduledEntry"] },
     "kit-testkit/./fixtures/units#subHourlyCronProblem": { "kind": "function", "tier": "public", "hash": "2911f1c2bd9b", "refs": [] },
     "kit-testkit/./fixtures/units#unitFindings": { "kind": "function", "tier": "public", "hash": "10327288b1b6", "refs": ["Unit","UnitFinding"] },
     "kit-testkit/./fixtures/upload-routes#UPLOAD_ID": { "kind": "const", "tier": "public", "hash": "c8b237f5cb71", "refs": [] },
