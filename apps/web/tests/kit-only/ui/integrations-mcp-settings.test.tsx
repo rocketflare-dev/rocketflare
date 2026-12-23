@@ -262,11 +262,11 @@ async function renderServerTab(
 const card = (name = 'Acme tracker') => screen.getByRole('listitem', { name })
 const inGroup = () => screen.getByRole('tablist', { name: 'Integrations' })
 
-/** The page as a reader sees it before opening anything: no `Details` content. */
+/** The page's plain words: everything but each card's "Technical details" section. */
 function mainViewText(root: HTMLElement): string {
   const clone = root.cloneNode(true) as HTMLElement
-  for (const d of clone.querySelectorAll('details')) {
-    for (const child of [...d.children]) if (child.tagName !== 'SUMMARY') child.remove()
+  for (const h of clone.querySelectorAll('h4')) {
+    if (h.textContent === 'Technical details') h.closest('section')?.remove()
   }
   // What the form's fields hold (a typed address) is the person's own text, not the screen's.
   for (const input of clone.querySelectorAll('input, select, textarea')) input.remove()
@@ -832,7 +832,7 @@ describe('Settings → AI tool connections', () => {
     expect(w.state.tools.find(t => t.name === 'broken')?.approval).toBe('allow')
   })
 
-  it('R2: the groups, read-only tools then tools that change things, each A to Z, fold away and the opened row keeps the correction', async ({
+  it('R2: the groups, read-only tools then tools that change things, each A to Z, always shown under their headings, and the opened row keeps the correction', async ({
     skip,
   }) => {
     const role = admin()
@@ -856,14 +856,9 @@ describe('Settings → AI tool connections', () => {
       )
       expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)))
     }
-    // A group folds away and opens again.
-    const fold = within(c).getByRole('button', { name: /^Read-only tools/ })
-    expect(fold).toHaveAttribute('aria-expanded', 'true')
-    fireEvent.click(fold)
-    expect(fold).toHaveAttribute('aria-expanded', 'false')
-    expect(within(c).queryByRole('button', { name: 'Search issues: Always allow' })).toBeNull()
-    fireEvent.click(fold)
-    expect(within(c).getByRole('button', { name: 'Search issues: Always allow' })).toBeVisible()
+    // Each group is a heading, never a button that folds it away.
+    expect(within(c).getByRole('heading', { name: /^Read-only tools/ })).toBeInTheDocument()
+    expect(within(c).queryByRole('button', { name: /^Read-only tools/ })).toBeNull()
     // The opened row: the whole description, and the admin's word over the service's.
     fireEvent.click(within(c).getByRole('button', { name: 'More about Search issues' }))
     expect(within(c).getByText(/Acme tracker says it only reads/)).toBeInTheDocument()
@@ -881,6 +876,35 @@ describe('Settings → AI tool connections', () => {
           ([u, i]) => String(u).endsWith('/tools/refresh') && i?.method === 'POST'
         )
       ).toBe(true)
+    )
+  })
+
+  it("R2: a long group shows its first eight tools, Show more shows the rest and Show less folds it back; the group's choice still sets every tool", async ({
+    skip,
+  }) => {
+    const role = admin()
+    if (!role) return skip('no role of this app manages integrations')
+    const names = Array.from({ length: 11 }, (_, i) => `read${String(i + 1).padStart(2, '0')}`)
+    const w = world({ tools: names.map(n => tool(n, { approval: 'ask' })) })
+    const fetchMock = stub(w)
+    await renderServerTab(role)
+    const c = card()
+    const rows = () =>
+      within(within(c).getByRole('list', { name: 'Read-only tools' })).getAllByRole('listitem')
+    await within(c).findByRole('heading', { name: /^Read-only tools/ })
+    expect(rows()).toHaveLength(8)
+    fireEvent.click(within(c).getByRole('button', { name: 'Show more read-only tools' }))
+    expect(rows()).toHaveLength(11)
+    expect(within(c).queryByRole('button', { name: 'Show more read-only tools' })).toBeNull()
+    fireEvent.click(within(c).getByRole('button', { name: 'Show less read-only tools' }))
+    expect(rows()).toHaveLength(8)
+    // The group's choice covers the tools not shown too, in one request.
+    fireEvent.click(within(c).getByRole('button', { name: 'Every read-only tool: Needs approval' }))
+    fireEvent.click(within(c).getByRole('menuitemradio', { name: /^Off/ }))
+    await waitFor(() =>
+      expect(requestBody(fetchMock, `PUT /api/integrations/mcp/servers/${ID(1)}/tools`)).toEqual({
+        tools: names.map(name => ({ name, approval: 'off' })),
+      })
     )
   })
 
@@ -1117,7 +1141,7 @@ describe('Settings → AI tool connections', () => {
     expect(within(card()).getByRole('button', { name: 'Remove' })).toBeInTheDocument()
   })
 
-  it('R6 the overview, a connection with its tools opened, and every word the screens use say none of the technical words outside Details', async ({
+  it('R6 the overview, a connection with its tools opened, and every word the screens use say none of the technical words outside Technical details', async ({
     skip,
   }) => {
     // The words themselves, as an app would reword them: every sentence and label in `display/mcp`.
@@ -1196,8 +1220,8 @@ describe('Settings → AI tool connections', () => {
     expect(main).toMatch(/Agents use it without asking anyone/)
     expect(main).toMatch(/Acme tracker says it only reads/)
     expect(main).not.toMatch(JARGON)
-    // The technical part is there, one click away.
-    const details = within(c).getByText('Details').closest('details') as HTMLElement
+    // The technical part is visible, in its own section at the bottom of the card.
+    const details = within(c).getByRole('region', { name: 'Technical details' })
     expect(details.textContent).toContain('https://tools.acme.example/mcp')
     expect(details.textContent).toContain('tracker_')
     expect(details.textContent).toContain('invalid_token from the mcp endpoint')

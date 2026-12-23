@@ -1133,9 +1133,11 @@ export const LAYOUT = Object.freeze({
       'components/integrations/McpToolPicker.tsx':
         "the tools of one AI tool connection with the admin's switch and override, beside the card that holds it",
       'components/integrations/IntegrationUpdates.tsx':
-        'the card\'s "Updates from <Vendor>": what the vendor sent, Replay, the address with Copy and Rotate secret, under its Details, beside the card that holds it',
+        'the card\'s "Updates from <Vendor>": what the vendor sent, Replay, the address with Copy and Rotate secret, a visible section of the card, beside the card that holds it',
       'components/integrations/IntegrationOutbound.tsx':
-        'the card\'s "Sends to <Vendor>": the declared sends with their switch, Turn on again and Recent sends with Replay, under its Details, beside the card that holds it',
+        'the card\'s "Sends to <Vendor>": the declared sends with their switch, Turn on again and Recent sends with Replay, a visible section of the card, beside the card that holds it',
+      'components/integrations/CardSection.tsx':
+        'the always-visible section of an integration or AI tool connection card, its heading and the quiet "Technical details" last, beside the cards that hold it',
       'components/integrations/McpOverview.tsx':
         "Settings → AI tool connections: the organisation's setting, the list and Add, beside the cards",
       'components/integrations/MyConnectionsView.tsx':
@@ -1149,11 +1151,13 @@ export const LAYOUT = Object.freeze({
       'components/integrations/BaseUrlField.tsx':
         'the address an admin enters for an integration that asks for one, on its card, beside the cards that hold it',
       'components/integrations/OwnAppSection.tsx':
-        'the bring-your-own-app section of a card, behind Details: App ID, write-only App secret and the way back, beside the cards that hold it',
+        'the bring-your-own-app section of a card, visible under its heading: App ID, write-only App secret and the way back, beside the cards that hold it',
       'api/app-version.ts':
         'deploy skew: the build the tab loaded against the one the server runs, the stale mark, the chunk-failure reload and its loop guard, beside the fetch wrapper that reads the header',
       'display/words.ts':
         'the app’s word for an organisation and every form a screen writes, pure so module data and the activity sentences take it: beside the other display wording',
+      'components/shared/ShowMore.tsx':
+        'a long list in place: its first few items, Show more and Show less, behind the shared barrel beside the other blocks',
       'components/shared/URLSectionNav.tsx':
         'sections grouped under headings in a left column, `?tab=` like URLTabs (the settings nav): beside the tab row it grows out of',
       'components/shell/UpdateBanner.tsx':

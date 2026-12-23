@@ -5,9 +5,10 @@
  * - A one-line head: "Tools", how many are on, and Check for new tools. Under it, while the
  *   organisation's setting overrides the tools' own choices ("every tool asks first", or off), a
  *   muted note says so.
- * - Two collapsible groups, "Read-only tools" then "Tools that change things", each A to Z. Each
- *   header carries the same choice as its rows, reading "Mixed" when they differ; choosing there
- *   sets every tool in the group in ONE request. A tool that can never be used sits last, greyed,
+ * - Two groups, always visible under their headings, "Read-only tools" then "Tools that change
+ *   things", each A to Z; a long group shows its first tools and Show more. Each header carries the
+ *   same choice as its rows, reading "Mixed" when they differ; choosing there sets every tool in the
+ *   group (shown or not) in ONE request. A tool that can never be used sits last, greyed,
  *   with the reason.
  * - A row: the tool's name, its description on one line (the whole of it on hover and in the
  *   opened row), and its choice: Always allow, Needs approval or Off. The rare correction of what
@@ -69,9 +70,12 @@ import {
   useUpdateMcpTools,
   useUpdateMyMcpTools,
 } from '../../hooks/useMcpServers'
-import { ConfirmModal, SectionPanelSkeleton } from '../shared'
+import { ConfirmModal, SectionPanelSkeleton, ShowMore } from '../shared'
 
 type Change = UpdateIntegrationMcpToolsRequest['tools'][number]
+
+/** How many tools a group shows before "Show more": one line each, so more than a log's few. */
+const GROUP_INITIAL = 8
 
 /**
  * A tool as the list shows it. In a person's own list `approval` is what they see (their own
@@ -353,8 +357,6 @@ function Group({
   /** A person's own list: the group's choice sets only what the organisation left open. */
   personal: boolean
 }) {
-  const [open, setOpen] = useState(true)
-  const list = useId()
   // Tools the organisation turned off are not the person's to set, so they do not count here.
   const adjustable = personal ? tools.filter(t => t.floor !== 'off') : tools
   const first = adjustable[0]?.approval ?? null
@@ -362,21 +364,9 @@ function Group({
   return (
     <div>
       <div className="flex items-center gap-3 border-b border-[color:var(--border-subtle)] pb-1">
-        <h5 className="min-w-0 flex-1">
-          <button
-            type="button"
-            className="flex items-center gap-1.5 text-sm font-semibold pointer-coarse:min-h-11"
-            aria-expanded={open}
-            aria-controls={list}
-            onClick={() => setOpen(o => !o)}
-          >
-            {label}
-            <span className="font-normal text-muted tabular-nums">{tools.length}</span>
-            <ChevronDownIcon
-              className={`size-4 text-muted transition-transform ${open ? '' : '-rotate-90'}`}
-              aria-hidden
-            />
-          </button>
+        <h5 className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-semibold">
+          {label}
+          <span className="font-normal text-muted tabular-nums">{tools.length}</span>
         </h5>
         {adjustable.length > 0 ? (
           <ApprovalMenu
@@ -398,20 +388,24 @@ function Group({
         {/* Lines the group's choice up with the rows' choices, which have a chevron after them. */}
         <span className="w-6 shrink-0" aria-hidden />
       </div>
-      <ul id={list} aria-label={label} hidden={!open}>
-        {tools.map(tool => (
-          <ToolRow
-            key={tool.name}
-            tool={tool}
-            title={title}
-            busy={busy}
-            asksAnyway={asksAnyway}
-            onChoose={approval => onSet([tool], approval, true)}
-            onCorrect={sideEffects => onCorrect(tool, sideEffects)}
-            onBack={() => onSet([tool], tool.floor ?? tool.approval, true)}
-          />
-        ))}
-      </ul>
+      <ShowMore items={tools} initial={GROUP_INITIAL} noun={label.toLowerCase()}>
+        {shown => (
+          <ul aria-label={label}>
+            {shown.map(tool => (
+              <ToolRow
+                key={tool.name}
+                tool={tool}
+                title={title}
+                busy={busy}
+                asksAnyway={asksAnyway}
+                onChoose={approval => onSet([tool], approval, true)}
+                onCorrect={sideEffects => onCorrect(tool, sideEffects)}
+                onBack={() => onSet([tool], tool.floor ?? tool.approval, true)}
+              />
+            ))}
+          </ul>
+        )}
+      </ShowMore>
     </div>
   )
 }
@@ -573,25 +567,33 @@ export function McpToolPicker({
               <h5 className="border-b border-[color:var(--border-subtle)] pb-1.5 text-sm font-semibold">
                 {MCP_TOOL_GROUPS.refused}
               </h5>
-              <ul
-                aria-label={MCP_TOOL_GROUPS.refused}
-                className="divide-y divide-[color:var(--border-subtle)]"
+              <ShowMore
+                items={refused}
+                initial={GROUP_INITIAL}
+                noun={MCP_TOOL_GROUPS.refused.toLowerCase()}
               >
-                {refused.map(tool => (
-                  <li key={tool.name} className="py-2 text-muted">
-                    <p className="truncate text-sm font-medium">{toolHeading(tool)}</p>
-                    {tool.problem && (
-                      <p className="flex items-start gap-2 text-sm">
-                        <ExclamationTriangleIcon
-                          className="mt-0.5 size-4 shrink-0 text-warning"
-                          aria-hidden
-                        />
-                        <span>{TOOL_PROBLEM_WORDS[tool.problem]}</span>
-                      </p>
-                    )}
-                  </li>
-                ))}
-              </ul>
+                {shown => (
+                  <ul
+                    aria-label={MCP_TOOL_GROUPS.refused}
+                    className="divide-y divide-[color:var(--border-subtle)]"
+                  >
+                    {shown.map(tool => (
+                      <li key={tool.name} className="py-2 text-muted">
+                        <p className="truncate text-sm font-medium">{toolHeading(tool)}</p>
+                        {tool.problem && (
+                          <p className="flex items-start gap-2 text-sm">
+                            <ExclamationTriangleIcon
+                              className="mt-0.5 size-4 shrink-0 text-warning"
+                              aria-hidden
+                            />
+                            <span>{TOOL_PROBLEM_WORDS[tool.problem]}</span>
+                          </p>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </ShowMore>
             </div>
           )}
         </div>

@@ -1,7 +1,7 @@
 /**
  * Settings → Integrations and My connections: one card per integration with ONE plain status and ONE
  * main button; every problem says what happened and carries the button that fixes it; technical
- * detail sits behind "Details"; an API key is write-only. Who sees what follows the role matrix
+ * detail sits in "Technical details"; an API key is write-only. Who sees what follows the role matrix
  * (`Integration`, `IntegrationConnection`), never a role name, so an app changes it in its cells.
  */
 
@@ -181,15 +181,15 @@ async function renderAdminTab(role: NonNullable<ReturnType<typeof manager>>, id 
   return view
 }
 
-/** A card's main-row button: the first in the card, before the ones under Details. */
+/** A card's main-row button: the first in the card, before the ones in its sections. */
 const mainButton = (card: HTMLElement, name: string) =>
   within(card).getAllByRole('button', { name })[0] as HTMLElement
 
-/** The page as a reader sees it before opening anything: no `Details` content. */
+/** The page's plain words: everything but each card's "Technical details" section. */
 function mainViewText(root: HTMLElement): string {
   const clone = root.cloneNode(true) as HTMLElement
-  for (const d of clone.querySelectorAll('details')) {
-    for (const child of [...d.children]) if (child.tagName !== 'SUMMARY') child.remove()
+  for (const h of clone.querySelectorAll('h4')) {
+    if (h.textContent === 'Technical details') h.closest('section')?.remove()
   }
   return clone.textContent ?? ''
 }
@@ -578,8 +578,10 @@ describe('Settings → Integrations', () => {
     stub()
     await renderAdminTab(role)
     const calendar = screen.getByRole('listitem', { name: 'Calendar' })
-    // Nothing of it before "Details" is opened, and a member never sees it at all.
-    expect(mainViewText(calendar)).not.toContain('own Calendar app')
+    // Its own section, visible under its heading; the form opens from its button.
+    expect(
+      within(calendar).getByRole('heading', { name: 'Use your own Calendar app' })
+    ).toBeInTheDocument()
     fireEvent.click(within(calendar).getByRole('button', { name: 'Use your own Calendar app' }))
     await screen.findByLabelText('App secret')
     const words = calendar.textContent ?? ''
@@ -671,7 +673,7 @@ describe('Settings → Integrations', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Ask Dana in IT to approve it.')
   })
 
-  it('R6: the main view uses none of the technical words; they stay behind Details', async ({
+  it('R6: the main view uses none of the technical words; they sit in Technical details', async ({
     skip,
   }) => {
     const role = manager()
@@ -685,10 +687,10 @@ describe('Settings → Integrations', () => {
     expect(main).not.toMatch(
       /oauth|token|scope|webhook|endpoint|mcp|tenant|payload|AADSTS|invalid_grant|Calendars\.Read/i
     )
-    // The technical part is there, one click away.
+    // The technical part is visible, in its own section at the bottom of the card.
     const mail = screen.getByRole('listitem', { name: 'Microsoft 365' })
-    expect(within(mail).getByText('Details')).toBeInTheDocument()
-    expect(mail.textContent).toContain('invalid_grant')
+    const technical = within(mail).getByRole('region', { name: 'Technical details' })
+    expect(technical.textContent).toContain('invalid_grant')
   })
 
   it('R6: each problem state names what happened and what to do, without technical words', async () => {

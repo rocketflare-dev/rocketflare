@@ -1,5 +1,5 @@
 /**
- * "Use your own <Vendor> app", behind a card's Details, for an administrator of an integration that
+ * "Use your own <Vendor> app", a section of an integration card, for an administrator of an integration that
  * signs in with the vendor's own sign-in. In plain words: when to use it, the App ID (shown), the
  * App secret (write-only: this page says "Saved" and when it ends, never the secret), and the way
  * back to the app the person who runs this one provides. A failed save is the app's error toast.
@@ -11,6 +11,7 @@ import type {
 } from '@rocketflare/kit-contracts/integrations'
 import { useState } from 'react'
 import { formatDate } from '../../display/format'
+import { CardSection } from './CardSection'
 
 export interface OwnAppSectionProps {
   integration: IntegrationDescriptor
@@ -56,8 +57,7 @@ export function OwnAppSection({ integration, installation, busy, onSave }: OwnAp
   }
 
   return (
-    <section className="space-y-2" aria-label={`Use your own ${integration.title} app`}>
-      <h4 className="text-sm font-medium">Use your own {integration.title} app</h4>
+    <CardSection title={`Use your own ${integration.title} app`}>
       <p className="text-sm text-muted">
         Your organisation can sign in with its own {integration.title} app instead of the one this
         service provides. Choose this when your company's rules ask for it.
@@ -155,6 +155,6 @@ export function OwnAppSection({ integration, installation, busy, onSave }: OwnAp
           </div>
         </form>
       )}
-    </section>
+    </CardSection>
   )
 }
