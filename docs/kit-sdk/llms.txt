@@ -294,7 +294,7 @@ JobHandler jobs:105-112 type
 JobInput jobs:113-120 type
 JobOf jobs:121-128 type
 JobType jobs:129-136 type
-perTenantTask jobs:137-146 function — A unit's cron task, run by the kit once per organisation — and never for one where the unit is turned off.
+perTenantTask jobs:137-146 function — A unit's cron task, run by the kit once per organisation — and never for a suspended one or one where the unit is turned off.
 PerTenantTaskOptions jobs:147-158 interface — `perTenantTask`'s options.
 ScheduledTask jobs:159-168 type — A cron task.
 StartAgentRun jobs:169-176 type

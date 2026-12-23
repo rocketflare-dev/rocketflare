@@ -138,7 +138,7 @@ type JobType = JobEnvelope['type']
 
 function.
 
-A unit's cron task, run by the kit once per organisation — and never for one where the unit is turned off.
+A unit's cron task, run by the kit once per organisation — and never for a suspended one or one where the unit is turned off.
 
 ```ts
 function perTenantTask( name: string, run: (ctx: TenantCronCtx) => Promise<void>, options: PerTenantTaskOptions = {} ): ScheduledTask
@@ -212,6 +212,6 @@ One organisation's turn of a `perTenantTask`.
 interface TenantCronCtx extends CronCtx
 ```
 
-- `readonly tenantId: string` — Never an organisation where this unit is turned off.
+- `readonly tenantId: string` — Never a suspended organisation, nor one where this unit is turned off.
 
 Inherited from [`CronCtx`](#cronctx-1).
