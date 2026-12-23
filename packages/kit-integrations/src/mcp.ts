@@ -679,6 +679,17 @@ export function mcpClientMetadataUrl(cfg: Pick<IntegrationsScope['cfg'], 'APP_UR
 }
 
 /**
+ * The server knows apps only by a metadata document at the app's own address, and this app's
+ * address (`APP_URL`: localhost, http) is one the server cannot fetch.
+ */
+export const NEEDS_PUBLIC_ADDRESS = (title: string, appUrl: string) =>
+  new ApiError(
+    502,
+    `${title} signs in apps by their public web address, and this app is at ${new URL(appUrl).origin}, which it cannot reach. Run the app on a public https address to connect.`,
+    'mcp_sign_in_unavailable'
+  )
+
+/**
  * Whether the app's own address can be a client id: an https URL on a public host. A local
  * development address cannot, and a server is then asked to register the app instead.
  */

@@ -880,6 +880,21 @@ describe('MCP 2026-07-28', () => {
     })
   })
 
+  it('a server that takes only the metadata document, from a local address, says the app needs a public one', async () => {
+    const w = await world(db)
+    await allow(w)
+    const local = { ...APP, APP_URL: 'http://localhost:3000' } as IntegrationsScope['cfg']
+    const added = await addMcpServerAs(as(w, 'admin'), body({ auth: { kind: 'oauth2' } }))
+    const error = await startMcpConnectionAs(
+      as(w, 'admin', fakeMcpServer(), { cfg: local }),
+      added.id,
+      { owner: 'org' }
+    ).catch((e: unknown) => e)
+    expect(error).toMatchObject({ statusCode: 502, code: 'mcp_sign_in_unavailable' })
+    expect((error as Error).message).toContain('public https address')
+    expect((error as Error).message).toContain('http://localhost:3000')
+  })
+
   it('the cached tool list honours its ttlMs and cacheScope; a list with no hint is the admin’s to refresh', async () => {
     const w = await world(db)
     const server = fakeMcpServer({ ttlMs: 300_000 })

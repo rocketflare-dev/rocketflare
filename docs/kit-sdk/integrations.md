@@ -247,7 +247,7 @@ type. Declared in `packages/kit-integrations/src/client/errors.ts`.
 What the client throws.
 
 ```ts
-type IntegrationErrorCode = | 'host_not_allowed' | 'base_url_missing' | 'redirect_refused' | 'timeout' | 'response_too_large' | 'rate_limited' | 'needs_reconnect' | 'not_connected' | 'credential_missing' | 'token_refused' | 'token_unavailable' | 'request_failed' /** A declared MCP integration's server offers no sign-in this app can use (`mcp-declared-oauth.ts`). */ | 'sign_in_unavailable' /** `ctx …
+type IntegrationErrorCode = | 'host_not_allowed' | 'base_url_missing' | 'redirect_refused' | 'timeout' | 'response_too_large' | 'rate_limited' | 'needs_reconnect' | 'not_connected' | 'credential_missing' | 'token_refused' | 'token_unavailable' | 'request_failed' /** A declared MCP integration's server offers no sign-in this app can use (`mcp-declared-oauth.ts`). */ | 'sign_in_unavailable' /** That …
 ```
 
 ## IntegrationEvents

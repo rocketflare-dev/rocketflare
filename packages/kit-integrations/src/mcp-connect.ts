@@ -79,6 +79,7 @@ import {
   mcpOAuthApp,
   mcpRedirectUri,
   mcpSessionFor,
+  NEEDS_PUBLIC_ADDRESS,
 } from './mcp'
 import { integrationConnections, integrationMcpServers } from './schema'
 
@@ -162,7 +163,10 @@ async function clientIdentity(
   if (discovery.clientIdMetadataDocument && mcpClientMetadataUsable(cfg)) {
     return { clientId: mcpClientMetadataUrl(cfg), sealed: server.oauthClientEnc }
   }
-  if (!discovery.registrationEndpoint) throw SIGN_IN_UNAVAILABLE(server.title)
+  if (!discovery.registrationEndpoint) {
+    if (discovery.clientIdMetadataDocument) throw NEEDS_PUBLIC_ADDRESS(server.title, cfg.APP_URL)
+    throw SIGN_IN_UNAVAILABLE(server.title)
+  }
   const stored = server.oauthClientEnc
     ? JSON.parse(
         await openSecret(cfg, server.oauthClientEnc, { aad: mcpOAuthClientAad(server.id) })

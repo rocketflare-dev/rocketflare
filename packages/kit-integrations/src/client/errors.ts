@@ -19,6 +19,8 @@ export type IntegrationErrorCode =
   | 'request_failed'
   /** A declared MCP integration's server offers no sign-in this app can use (`mcp-declared-oauth.ts`). */
   | 'sign_in_unavailable'
+  /** That server knows apps by their metadata document, and the app's `APP_URL` is not public. */
+  | 'sign_in_needs_public_address'
   /** `ctx.integrations.mcp`: the organisation's MCP policy, or the server's switch, refuses it. */
   | 'mcp_not_allowed'
   /** `ctx.integrations.mcp`: the server does not list the tool named. */

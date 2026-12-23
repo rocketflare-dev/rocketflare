@@ -247,7 +247,7 @@
     "kit-sdk/./integrations#IntegrationDefinition": { "kind": "interface", "tier": "public", "hash": "2c220ea8af61", "refs": ["AgentToolContext","IntegrationAuth","IntegrationClient","IntegrationConnectedContext","IntegrationConnection","IntegrationConsent","IntegrationConsentContinue","IntegrationConsentInput","IntegrationEvents","IntegrationHealth","IntegrationIdentity","IntegrationOutboundWebhook","IntegrationOwnership","IntegrationRevokeContext","IntegrationWebhooks","McpIntegrationSpec","Tool"] },
     "kit-sdk/./integrations#IntegrationDefinitionError": { "kind": "class", "tier": "public", "hash": "f60bbc665873", "refs": [] },
     "kit-sdk/./integrations#IntegrationError": { "kind": "class", "tier": "public", "hash": "0f125827272d", "refs": ["IntegrationErrorCode"] },
-    "kit-sdk/./integrations#IntegrationErrorCode": { "kind": "type", "tier": "public", "hash": "214aa4dd26ab", "refs": [] },
+    "kit-sdk/./integrations#IntegrationErrorCode": { "kind": "type", "tier": "public", "hash": "67a40d446972", "refs": [] },
     "kit-sdk/./integrations#IntegrationEvents": { "kind": "type", "tier": "public", "hash": "3f50217960d1", "refs": [] },
     "kit-sdk/./integrations#IntegrationHealth": { "kind": "type", "tier": "public", "hash": "14a857e84ad4", "refs": [] },
     "kit-sdk/./integrations#IntegrationIdentity": { "kind": "interface", "tier": "public", "hash": "a76a3fad4f7f", "refs": [] },
