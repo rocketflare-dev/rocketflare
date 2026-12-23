@@ -15,11 +15,15 @@ import type { AnyUiPlugin } from '@rocketflare/kit-sdk/plugin-types'
 import { roleThatCan, roleThatCannot, roleWhere } from '@rocketflare/kit-testkit/fixtures/roles'
 import { instanceOf } from '@rocketflare/kit-ui/components/permissions/AbilityContext'
 import {
-  ASKS_ANYWAY_LABEL,
+  ASKS_ANYWAY_WORDS,
   addressProblemWords,
   allowWritesWords,
   BACK_TO_ORGANISATION_LABEL,
+  backToOrganisationWords,
   EFFECT_LABELS,
+  GROUP_ALLOW_NOT_YOURS_WORDS,
+  LOCKED_BY_ORGANISATION_WORDS,
+  looserThanOrganisationWords,
   MCP_ADD_LABEL,
   MCP_APPROVAL_CHOICES,
   MCP_AUTH_CHOICES,
@@ -34,12 +38,13 @@ import {
   nameProblemWords,
   notAllowedSentence,
   offeredSentence,
+  ownChoiceWords,
   policyOffHint,
   policyOverrideNote,
-  SET_BY_ORGANISATION_LABEL,
   TOOL_PROBLEM_WORDS,
 } from '@rocketflare/kit-ui/display/mcp'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MY_CONNECTIONS_PATH } from '@/ui/pages/integrations-guards'
 import MyConnections from '@/ui/pages/MyConnections'
@@ -852,7 +857,7 @@ describe('Settings → AI tool connections', () => {
     ])
     for (const list of lists) {
       const names = [...list.querySelectorAll(':scope > li')].map(
-        li => li.querySelector('p')?.textContent ?? ''
+        li => li.querySelector('p, [aria-expanded] > span')?.textContent ?? ''
       )
       expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)))
     }
@@ -922,7 +927,42 @@ describe('Settings → AI tool connections', () => {
         'Every tool asks first: the organisation’s setting overrides Always allow.'
       )
     ).toBeInTheDocument()
-    expect(within(c).getAllByText('Asks first').length).toBeGreaterThan(0)
+    // One quiet icon beside each tool set to Always allow, its words on hover and focus.
+    expect(within(c).getAllByRole('img', { name: ASKS_ANYWAY_WORDS }).length).toBeGreaterThan(0)
+    expect(within(c).queryByText('Asks first')).toBeNull()
+  })
+
+  it('R2: a click anywhere on a row opens it, its choice does not, and the keyboard opens it with Enter or Space', async ({
+    skip,
+  }) => {
+    const role = admin()
+    if (!role) return skip('no role of this app manages integrations')
+    stub(world())
+    await renderServerTab(role)
+    const c = card()
+    const choice = await within(c).findByRole('button', { name: 'Search issues: Always allow' })
+    const toggle = within(c).getByRole('button', { name: 'More about Search issues' })
+    const panelOf = () => document.getElementById(toggle.getAttribute('aria-controls') ?? '')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    // The row's name is the toggle, not only the chevron.
+    fireEvent.click(within(toggle).getByText('Search issues'))
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(panelOf()).not.toBeNull()
+    fireEvent.click(within(toggle).getByText('Search issues'))
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    // The choice sits beside the toggle, never inside it: opening the menu leaves the row closed.
+    expect(toggle.contains(choice)).toBe(false)
+    fireEvent.click(choice)
+    expect(within(c).getByRole('menu', { name: 'Search issues' })).toBeInTheDocument()
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    // A real button: Enter and Space open and close it.
+    const user = userEvent.setup()
+    toggle.focus()
+    await user.keyboard('{Enter}')
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    await user.keyboard(' ')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('R7: the organisation’s setting is shown in plain words, is off until chosen, and a choice is saved', async ({
@@ -1151,7 +1191,14 @@ describe('Settings → AI tool connections', () => {
       MCP_KIND_LABEL,
       MCP_POLICY_NOTE,
       MIXED_LABEL,
-      ASKS_ANYWAY_LABEL,
+      ASKS_ANYWAY_WORDS,
+      LOCKED_BY_ORGANISATION_WORDS,
+      GROUP_ALLOW_NOT_YOURS_WORDS,
+      ...(['allow', 'ask'] as const).flatMap(f => [
+        ownChoiceWords(f),
+        backToOrganisationWords(f),
+        looserThanOrganisationWords(f),
+      ]),
       policyOffHint(),
       notAllowedSentence(),
       nameHelp('Acme'),
@@ -1496,27 +1543,45 @@ describe('My connections: making a connection’s tools stricter', () => {
     expect(within(mine).getByRole('list', { name: MCP_TOOL_GROUPS.write })).toBeInTheDocument()
     // Not the admin's: nothing to check for, nothing to correct.
     expect(within(mine).queryByRole('button', { name: 'Check for new tools' })).toBeNull()
-    // Where the organisation chose Always allow, all three; Needs approval, that and Off.
+    // Where the organisation chose Always allow, all three; Needs approval, that and Off, with
+    // Always allow shown disabled, saying why.
     const choicesOf = (name: string) => {
       fireEvent.click(within(mine).getByRole('button', { name }))
       const menu = within(mine).getByRole('menu')
       const labels = within(menu)
         .getAllByRole('menuitemradio')
-        .map(i => i.querySelector('.font-medium')?.textContent)
+        .map(
+          i =>
+            `${i.querySelector('.font-medium')?.textContent}${(i as HTMLButtonElement).disabled ? ' (disabled)' : ''}`
+        )
+      const text = menu.textContent
       fireEvent.keyDown(document, { key: 'Escape' })
-      return labels
+      return { labels, text }
     }
-    expect(choicesOf('Search issues: Always allow')).toEqual([
+    expect(choicesOf('Search issues: Always allow').labels).toEqual([
       'Always allow',
       'Needs approval',
       'Off',
     ])
-    expect(choicesOf('Create issue: Needs approval')).toEqual(['Needs approval', 'Off'])
-    // Where it chose Off: Off, said, and nothing to choose.
-    expect(within(mine).queryByRole('button', { name: /^Purge everything/ })).toBeNull()
-    expect(within(mine).getByRole('img', { name: 'Purge everything: Off' })).toBeInTheDocument()
-    // "Set by your organisation" sits beside every choice nobody changed.
-    expect(within(mine).getAllByText(SET_BY_ORGANISATION_LABEL)).toHaveLength(4)
+    const ask = choicesOf('Create issue: Needs approval')
+    expect(ask.labels).toEqual(['Always allow (disabled)', 'Needs approval', 'Off'])
+    expect(ask.text).toContain(looserThanOrganisationWords('ask'))
+    // Where it chose Off: Off with a lock, its explanation the lock's name, and nothing to choose.
+    expect(within(mine).queryByRole('button', { name: /^Purge everything:/ })).toBeNull()
+    const lock = within(mine).getByRole('img', {
+      name: `Purge everything: Off. ${LOCKED_BY_ORGANISATION_WORDS}`,
+    })
+    expect(lock).toHaveAttribute('tabindex', '0')
+    expect(lock.closest('[data-tip]')).toHaveAttribute('data-tip', LOCKED_BY_ORGANISATION_WORDS)
+    // A tool that follows the organisation's choice says nothing more: no label, no icon.
+    expect(within(mine).queryByText(/Set by your organisation/)).toBeNull()
+    const searchRow = within(mine)
+      .getByRole('button', { name: 'Search issues: Always allow' })
+      .closest('li') as HTMLElement
+    expect(within(searchRow).queryAllByRole('img')).toHaveLength(0)
+    expect(
+      within(searchRow).queryByRole('button', { name: /^Back to your organisation/ })
+    ).toBeNull()
   })
 
   it('R2: a choice sends that tool alone, and Back to your organisation’s setting is per tool and for all', async ({
@@ -1538,26 +1603,33 @@ describe('My connections: making a connection’s tools stricter', () => {
     )
     fireEvent.click(within(mine).getByRole('menuitemradio', { name: /Off/ }))
     await within(mine).findByRole('button', { name: 'Create issue: Off' })
-    // Two tools are now the person's own: each has its own way back, and so has the list.
-    expect(
-      within(mine).getAllByRole('button', { name: BACK_TO_ORGANISATION_LABEL }).length
-    ).toBeGreaterThanOrEqual(3)
+    // Two tools are now the person's own: each shows a "your own choice" icon and its own way
+    // back, naming the organisation's choice, and the list has one way back for all.
     const row = within(mine)
       .getByRole('button', { name: 'Search issues: Needs approval' })
       .closest('li') as HTMLElement
-    fireEvent.click(within(row).getByRole('button', { name: BACK_TO_ORGANISATION_LABEL }))
+    const ownIcon = within(row).getByRole('img', { name: ownChoiceWords('allow') })
+    expect(ownIcon.closest('[data-tip]')).toHaveAttribute('data-tip', ownChoiceWords('allow'))
+    const createRow = within(mine)
+      .getByRole('button', { name: 'Create issue: Off' })
+      .closest('li') as HTMLElement
+    expect(
+      within(createRow).getByRole('button', { name: backToOrganisationWords('ask') })
+    ).toBeInTheDocument()
+    expect(
+      within(mine).getByRole('button', { name: BACK_TO_ORGANISATION_LABEL })
+    ).toBeInTheDocument()
+    fireEvent.click(within(row).getByRole('button', { name: backToOrganisationWords('allow') }))
     await within(mine).findByRole('button', { name: 'Search issues: Always allow' })
     expect(sent(fetchMock).at(-1)).toEqual({ tools: [{ name: 'search', approval: null }] })
-    // The one above the list comes first.
-    const all = within(mine).getAllByRole('button', {
-      name: BACK_TO_ORGANISATION_LABEL,
-    })[0] as HTMLElement
-    fireEvent.click(all)
+    expect(within(row).queryByRole('img', { name: ownChoiceWords('allow') })).toBeNull()
+    // The one above the list, for all.
+    fireEvent.click(within(mine).getByRole('button', { name: BACK_TO_ORGANISATION_LABEL }))
     await within(mine).findByRole('button', { name: 'Create issue: Needs approval' })
     expect(
       fetchMock.mock.calls.some(([u, i]) => String(u).endsWith(URL_OWN) && i?.method === 'DELETE')
     ).toBe(true)
-    expect(within(mine).queryByRole('button', { name: BACK_TO_ORGANISATION_LABEL })).toBeNull()
+    expect(within(mine).queryByRole('button', { name: /^Back to your organisation/ })).toBeNull()
   })
 
   it('R2: a group sets every tool in it the organisation left open, and never a tool it turned Off', async ({
@@ -1572,7 +1644,8 @@ describe('My connections: making a connection’s tools stricter', () => {
     )
     // A group offers only the stricter choices; Always allow is the organisation's to give.
     const menu = within(mine).getByRole('menu')
-    expect(within(menu).queryByRole('menuitemradio', { name: /Always allow/ })).toBeNull()
+    expect(within(menu).getByRole('menuitemradio', { name: /Always allow/ })).toBeDisabled()
+    expect(menu.textContent).toContain(GROUP_ALLOW_NOT_YOURS_WORDS)
     fireEvent.click(within(menu).getByRole('menuitemradio', { name: /Off/ }))
     await waitFor(() =>
       expect(requestBody(fetchMock, `PUT ${URL_OWN}`)).toEqual({
@@ -1581,7 +1654,7 @@ describe('My connections: making a connection’s tools stricter', () => {
     )
   })
 
-  it('R7: while every tool asks first the list says so, and the organisation’s setting is named beside the tools', async ({
+  it('R7: while every tool asks first the list says so, and an icon beside each tool set to Always allow explains it', async ({
     skip,
   }) => {
     const session = person()
@@ -1589,7 +1662,7 @@ describe('My connections: making a connection’s tools stricter', () => {
     const { routes } = own({ policy: 'trusted_only' })
     const { mine } = await open(session, routes)
     expect(within(mine).getByText(policyOverrideNote('trusted_only') as string)).toBeInTheDocument()
-    expect(within(mine).getAllByText(ASKS_ANYWAY_LABEL).length).toBeGreaterThan(0)
+    expect(within(mine).getAllByRole('img', { name: ASKS_ANYWAY_WORDS }).length).toBeGreaterThan(0)
   })
 
   it('R5: the choices follow the role matrix on the person’s own connection: a role that may only read it sees none', async ({
