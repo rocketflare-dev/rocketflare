@@ -69,6 +69,8 @@ export interface LedgerDeprecation {
 export interface LedgerDiff {
   changes: LedgerChange[]
   deprecations: LedgerDeprecation[]
+  /** Packages with rows now and none at the ref; absent when there is none. */
+  newPackages?: string[]
 }
 export function diffLedgers(
   before: ReadonlyMap<string, StoredRow>,
@@ -109,13 +111,24 @@ export interface NoteExportEntry {
   member?: string
   use?: string
 }
+/** The public rows a release adds, by new package or by subpath. */
+export interface AddedSummary {
+  scope: string
+  count: number
+  newPackage?: true
+}
+export function addedSummary(diff: LedgerDiff | null): AddedSummary[]
 export function noteExports(options: {
   diff: LedgerDiff | null
   declarations: readonly Declaration[]
-}): { entries: NoteExportEntry[]; internal: string[] }
+}): { entries: NoteExportEntry[]; added: AddedSummary[]; internal: string[] }
 export function withExports(
   text: string,
-  exports: { entries: readonly NoteExportEntry[]; internal?: readonly string[] }
+  exports: {
+    entries: readonly NoteExportEntry[]
+    added?: readonly AddedSummary[]
+    internal?: readonly string[]
+  }
 ): string
 
 export interface LedgerGateResult {

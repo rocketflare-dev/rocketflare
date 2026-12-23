@@ -93,7 +93,7 @@ The four headings are fixed, in that order.
 | `areas` | `api`, `ui`, `shared`, `db`, `cli`, `config`, `docs` |
 | `touches_surfaces`, `requires_surfaces` | required, and may be `[]`: surface ids from `packages/kit-tools/kit.json`. The upgrader does not read them |
 | `manual` | nothing can be applied mechanically: the text is the only instruction |
-| `exports` | optional: one map per public export changed, with `row` (`<package>/<subpath>#<name>`), `change`, and `member` or `use` where they apply |
+| `exports` | optional: one map per public export changed, deprecated or removed, with `row` (`<package>/<subpath>#<name>`), `change`, and `member` or `use` where they apply. Additions are not listed: the table under "What changed" counts them per new package or subpath, and the release's ledger lists each |
 | `replant` | 1.0.0 only |
 
 A list is inline (`[api, ui]`) or one `  - item` per line. Quote an item that holds a comma.

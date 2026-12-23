@@ -456,7 +456,7 @@ exports:
 ```
 
 `pnpm kit:ledger --diff` prints the row keys. A major release lifts the wait, never the
-declaration. Nothing proves `compatible`: it is your word. The release's notes end with a table of the exports it changed. The full rule, with
+declaration. Nothing proves `compatible`: it is your word. The release's notes end with a table of the exports it changed, deprecated or removed, one row each, and its additions counted per new package or subpath. The full rule, with
 members: `docs/upgrades/unreleased/README.md`. `release-check --unreleased` enforces the declarations on a pull request and
 only prints which release may ship them; `pnpm kit:release` enforces the version.
 
