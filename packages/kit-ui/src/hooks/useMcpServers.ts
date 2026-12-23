@@ -132,7 +132,7 @@ export function useConnectMcpServer() {
  * A server's tools with each one's choice. Read only when `enabled`: the server answers 409 while
  * the organisation's setting is off, which the screen never asks about.
  */
-export function useMcpTools(serverId: string, enabled = true) {
+export function useMcpServerTools(serverId: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.integrations.mcpTools(serverId),
     queryFn: () => callRoute(listIntegrationMcpToolsRoute, { params: { id: serverId } }),

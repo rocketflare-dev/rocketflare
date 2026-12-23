@@ -1892,7 +1892,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.14.0",
-      "digest": "2f92c3b164474d032d6f9302f419bee88d09a54335aa5fa693c7c58ae1de691b",
+      "digest": "fe1fd4c110f26564ea5b2b40da960a48a8eb0231d7df3c50242f24e6a0f3bc24",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1972,7 +1972,7 @@
         "ledger/kit-sdk.json": "4a2a7e49510ef9b36b0fb6d9abd2f02e19ae616df3226d24c671740eac246e8d",
         "ledger/kit-testkit.json": "dfb2a438b3504505851a9fc9773e5d1d9cd672caeb98f55f620cf38592f59795",
         "ledger/kit-tools.json": "44483a85ccfc9a22cd1f7afeb88afad155c2d97c612fe22a1200a4bbbc201255",
-        "ledger/kit-ui.json": "e6534b0b1bf4523142344619318a1f3c244124c0969be08084b62adf372dc536",
+        "ledger/kit-ui.json": "dff8b37bd4f55bbc9a5c9b120c3cc9caacbe4891bc00b2fb0ac0addf343ef754",
         "package.json": "971d56e20516ca02d33ba1f8539bf4309420c51fe89b23bbb0d60cc0edc28f42",
         "plugin-surface.json": "bcc4bbdc15307b9dcbec0196d4cfdb2038346704d33c5d420a64cd74056a2a9b",
         "src/checks/driver-results.ts": "fc78f37dbd3f987cb1b14658c4a2d89d3e98b3f6980d6952abbd7926198b6fcd",
@@ -2370,7 +2370,7 @@
     "kit-ui": {
       "name": "@rocketflare/kit-ui",
       "version": "1.14.0",
-      "digest": "25575d36364370b89a35cad4c00b4b35da1a6b9b0f3044b36063f26f4d96b1dc",
+      "digest": "a5bf8b75ba80d216954572f30f8389f2b67f06b1d6d3a46c5132d57ca198d5d8",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@heroicons/react": "2.2.0",
@@ -2462,7 +2462,7 @@
         "src/components/integrations/IntegrationUpdates.tsx": "a6854eb20ab129231692178ed5913911d846da6839cba8a1259f00447f1d2bd6",
         "src/components/integrations/McpOverview.tsx": "161749c4f6957c0d4985ec43c2effe7831fc0806b8f6611980431916a80fc037",
         "src/components/integrations/McpServerCard.tsx": "229370b6269725c3f9fd2ba1cdb7034a004cae35e79730f0959b09c06a3dd877",
-        "src/components/integrations/McpToolPicker.tsx": "e498fd427e3f70bfa3722bdece573cfc005d79ac7299a869ba3bc3cfef373bbe",
+        "src/components/integrations/McpToolPicker.tsx": "adacce936e7649f61bccea351f35104e107b4aa81bc33d15cefb45b5390b196f",
         "src/components/integrations/MyConnectionsView.tsx": "69ad8ed67d1a98fd9c1ed7d5cc959745dd9d5041a6c7b3dd138857e17e49d758",
         "src/components/integrations/OutstandingConnectionsBadge.tsx": "2fc7ad80848e949bef9b21b06b5dde483c656a4ef6f95017b5bab47e2c8d7da9",
         "src/components/integrations/OwnAppSection.tsx": "914d3b004e5549040df5d65364f2bf57ece6e5f3388cbf05c0125bf8a2c47209",
@@ -2578,7 +2578,7 @@
         "src/hooks/useManageableMcpServers.ts": "bbb9923ec677990468116032afcfa8ea7f9162aa4395a543a41c4d5c28f20b07",
         "src/hooks/useMayAnswer.ts": "466d53a1a2f9ac3eaf7c5c0d51857823c09bbb8f230614745179c767d5fd44ea",
         "src/hooks/useMcp.ts": "7fc1b0a5928f105b3bb826f5de8dcd104dc15050891f59a9ad4bf5c472322c1b",
-        "src/hooks/useMcpServers.ts": "4af9e2ce924f7b0492611a95e412ea2cf2804958752ba0ec215c170b9c4838f3",
+        "src/hooks/useMcpServers.ts": "5717407a3c0c5b31ac9d7efb80dd4292a92d5b87f0c7fd1e879b8fa9be809e5a",
         "src/hooks/useMemberAccess.ts": "730159f64d0ff9a90e419ad52dd9f330595a8ca04b9b2149ae9ed4a54ca1da81",
         "src/hooks/useMembers.ts": "c003391528c71883bef74b161dddc15f2b1c0f09960607f94f2ba0575c62c6ef",
         "src/hooks/useModalState.ts": "a0f1cf845b6b9c2e0c87970921828500b67e777f5024e86d9c72fe853533afba",

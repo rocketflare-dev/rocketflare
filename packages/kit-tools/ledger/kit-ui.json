@@ -635,7 +635,7 @@
     "kit-ui/./hooks/useMcpServers#useIntegrationMcpServers": { "kind": "function", "tier": "public", "hash": "5eb3a250a441", "refs": ["IntegrationMcpAuth","IntegrationOwnership"] },
     "kit-ui/./hooks/useMcpServers#useMcpPolicy": { "kind": "function", "tier": "public", "hash": "6b4f095523ec", "refs": ["IntegrationMcpServerPolicy"] },
     "kit-ui/./hooks/useMcpServers#useMcpServerConnections": { "kind": "function", "tier": "public", "hash": "f9ed3013af1c", "refs": ["IntegrationConnectionState","IntegrationOwnerType"] },
-    "kit-ui/./hooks/useMcpServers#useMcpTools": { "kind": "function", "tier": "public", "hash": "3149c99db3f2", "refs": ["IntegrationMcpAuth","IntegrationMcpSideEffects","IntegrationMcpToolApproval","IntegrationOwnership"] },
+    "kit-ui/./hooks/useMcpServers#useMcpServerTools": { "kind": "function", "tier": "public", "hash": "3149c99db3f2", "refs": ["IntegrationMcpAuth","IntegrationMcpSideEffects","IntegrationMcpToolApproval","IntegrationOwnership"] },
     "kit-ui/./hooks/useMcpServers#useMyMcpTools": { "kind": "function", "tier": "public", "hash": "e1dfc2d69c45", "refs": ["IntegrationMcpAuth","IntegrationMcpServerPolicy","IntegrationMcpSideEffects","IntegrationMcpToolApproval","IntegrationOwnership"] },
     "kit-ui/./hooks/useMcpServers#useRefreshMcpTools": { "kind": "function", "tier": "public", "hash": "8ce5bb58f730", "refs": ["IntegrationMcpAuth","IntegrationMcpSideEffects","IntegrationMcpToolApproval","IntegrationOwnership"] },
     "kit-ui/./hooks/useMcpServers#useRemoveMcpServer": { "kind": "function", "tier": "public", "hash": "e354e3d42761", "refs": [] },
