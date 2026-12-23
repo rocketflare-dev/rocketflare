@@ -605,7 +605,12 @@ export async function addMcpServerAs(
       'invalid_credentials'
     )
   }
-  await assertMcpServerAnswers(scope, body.url)
+  // The site's logo is fetched with the address check (no sign-in needed: its `<link rel=icon>`
+  // and favicon), so a server shows its logo from the moment it is added.
+  const [, logo] = await Promise.all([
+    assertMcpServerAnswers(scope, body.url),
+    siteLogo(scope, body.url),
+  ])
   await ensureMcpInstallation(scope)
   let row: McpServerRow | undefined
   try {
@@ -618,6 +623,7 @@ export async function addMcpServerAs(
         url: body.url,
         auth: body.auth,
         ownership: body.ownership,
+        logo,
         createdByUserId: auth.user.id,
         updatedByUserId: auth.user.id,
       })
@@ -646,6 +652,15 @@ export async function addMcpServerAs(
     tools: [],
   })
   return toMcpServer(row, [])
+}
+
+/** The logo of the site an MCP server's address is on, best effort: null when none is found. */
+async function siteLogo(scope: IntegrationsScope, url: string): Promise<string | null> {
+  try {
+    return await fetchMcpLogo(scope.client?.fetch ?? fetch, url, [])
+  } catch {
+    return null
+  }
 }
 
 /** Is `a` the same way of signing in as `b`? The kind decides; a key's place is the same key. */
@@ -726,7 +741,10 @@ export async function updateMcpServerAs(
       'mcp_policy_refused'
     )
   }
-  if (nextUrl !== row.url) await assertMcpServerAnswers(scope, nextUrl)
+  const [, nextLogo] =
+    nextUrl !== row.url
+      ? await Promise.all([assertMcpServerAnswers(scope, nextUrl), siteLogo(scope, nextUrl)])
+      : [undefined, row.logo]
   const exposures = await exposuresOf(db, row.tenantId, [row.id])
   const connections = await db
     .select()
@@ -783,7 +801,7 @@ export async function updateMcpServerAs(
         protocol: null,
         oauth: null,
         oauthClientEnc: null,
-        logo: null,
+        logo: nextLogo,
         updatedByUserId: auth.user.id,
       })
       .where(scoped)

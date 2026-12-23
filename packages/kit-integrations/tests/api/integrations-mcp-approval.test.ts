@@ -569,6 +569,29 @@ describe('the logo', () => {
     expect((await listMcpServersAs(as(w, 'admin'))).items[0]?.logo).toBe(PNG_DATA)
   })
 
+  it('is fetched from the site when the server is added, before anyone connects', async () => {
+    const w = await world(db)
+    const fetching = (async (input: string | URL | Request) => {
+      const url = String(input instanceof Request ? input.url : input)
+      if (url === 'https://mcp.acme.example.com/')
+        return new Response('<link rel="icon" type="image/png" href="/logo.png">', {
+          status: 200,
+          headers: { 'content-type': 'text/html' },
+        })
+      if (url === 'https://mcp.acme.example.com/logo.png') return image(PNG, 'image/png')
+      return new Response(null, { status: 401 })
+    }) as typeof fetch
+    await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'any' })
+    const added = await addMcpServerAs(as(w, 'admin', fetching), {
+      slug: 'acme',
+      title: 'Acme',
+      url: MCP_URL,
+      auth: { kind: 'oauth2' },
+      ownership: 'user',
+    })
+    expect(added.logo).toBe(PNG_DATA)
+  })
+
   it('is fetched again when a person tests the connection, and a test that finds none keeps it', async () => {
     const w = await world(db)
     const fake = fakeMcpServer({

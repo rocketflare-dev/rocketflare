@@ -1183,7 +1183,7 @@
     "kit-integrations": {
       "name": "@rocketflare/kit-integrations",
       "version": "1.14.0",
-      "digest": "30553dc3d3b3af012974b38062d6f2055d0e02c64410f5511dcfc2dd79e9d947",
+      "digest": "ad61155149979972b51c56c3a40fc420f7902a62624355d9ee53797d79bb7cde",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1237,7 +1237,7 @@
         "src/management.ts": "73dd87473f9f8f705191f03dae69750863586f758c266c98fba2532a0208e5bf",
         "src/mcp-connect.ts": "7d533edc73cd0a06fb87ceb2ce76ed3c821a215fc69e76dcb0acd2f1f10ecbf5",
         "src/mcp-personal.ts": "9c1970fb1563d21b8a7cf87b2a18829c185d7b5e37f05f2f67e3a2e1f8e97a88",
-        "src/mcp.ts": "0ebf4c20d6880bbb6fd3a1c9bd601004ce9771887ca91c9a31b8415adc524b4c",
+        "src/mcp.ts": "670d3b4a491600f0d7c4423a7713ec0f6207a5450034985ae2bb3d02eb9ba450",
         "src/notices.ts": "289e4f7624bac61fa1ffa1aeb938d2e3f6e65a921812d22875eb51088be31bc8",
         "src/outbound-job.ts": "ed702c264ee9435a54eb6b38cd01e2ed5c99503509adbfa6e35995571f0bcebe",
         "src/outbound.ts": "8d3239e0fb5a1de87e4a6d12714274719c4a9be794454da897f135bba6fb1f7c",
@@ -1271,7 +1271,7 @@
         "tests/api/integrations-home-connections.test.ts": "f6f86b7b04a2ee4454d272d358d38481191579e93699650a03ada746d4d76b6f",
         "tests/api/integrations-hooks-fixture.ts": "fb9c9336d213025d5cc0af4dea5ee67b825d08c1637425574951cd4ed05a1439",
         "tests/api/integrations-management.test.ts": "afec70e0c6bb5b0dd8b393547608adbc1ce07c4d5824272d08d0efa1ab3b70e6",
-        "tests/api/integrations-mcp-approval.test.ts": "b3dde1b1566987b45752c169cab85c5272993582ec8d1f7d31175c8b84793693",
+        "tests/api/integrations-mcp-approval.test.ts": "93990f9b88e3980b11b6c7e5c529ef3db5d47dc36367edf2191ad2eabd233c35",
         "tests/api/integrations-mcp-declared-oauth.test.ts": "e8bba84eb65e7a65aa1bc8b86c5867d46924baa44160c5fbc6bf4b161f514edc",
         "tests/api/integrations-mcp-direct.test.ts": "e9f1284e3e9c6803520c6b9c8319308c6f8d466a8f932578d70c820bc5114c45",
         "tests/api/integrations-mcp-fake.ts": "d8eeb81956dd0b97a3550e1a93989a66add1de88e392db7540ee4146d1a6faff",
