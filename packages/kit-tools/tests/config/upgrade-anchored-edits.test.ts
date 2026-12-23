@@ -13,6 +13,7 @@ import {
   integrationsConfigSlice,
   kitAiAppPrompts,
   kitIntegrationsUnit,
+  testkitIntegrationsAlias,
   workerFirstInternal,
 } from '../../src/upgrade/anchored-edits.mjs'
 import { type Copy, type Kit, kitRepo, renamedCopy } from './fixtures/upgrade-kit'
@@ -324,5 +325,61 @@ describe('1.15.0’s FEATURES_DISABLED edit', () => {
     expect(r.plan.scaffold.suggestions.map((f: { path: string }) => f.path)).not.toContain(TOML)
     const notes = r.plan.items.filter((i: { kind: string }) => i.kind === 'porting-note')
     expect(notes).toEqual([])
+  })
+})
+
+describe('1.15.0’s @testkit integrations alias edit', () => {
+  const VITEST = 'apps/web/vitest.config.ts'
+  const ALIAS = /find: (\/\^@testkit[^\n]*\/),\n/
+  const STEP_TA =
+    "- Add `integrations` to the `@testkit` alias in the app's edited `apps/web/vitest.config.ts`, right after `integration`. <!-- applies: edited apps/web/vitest.config.ts; done: apps/web/vitest.config.ts \\|integrations\\| -->"
+
+  it('makes the kit’s pattern change on 1.14.0’s file, and knows when it is there', () => {
+    const r = testkitIntegrationsAlias(at('1.14.0', 'vitest.config.ts.txt'))
+    expect(r.state).toBe('applied')
+    const text = (r as { text: string }).text
+    expect(text.match(ALIAS)?.[1]).toBe(at('1.15.0', 'vitest.config.ts.txt').match(ALIAS)?.[1])
+    expect(testkitIntegrationsAlias(text)).toEqual({ state: 'present' })
+    expect(testkitIntegrationsAlias(at('1.15.0', 'vitest.config.ts.txt'))).toEqual({
+      state: 'present',
+    })
+  })
+
+  it('leaves a config with no alias, or its own, alone with why', () => {
+    const v14 = at('1.14.0', 'vitest.config.ts.txt')
+    expect(testkitIntegrationsAlias(v14.replace(ALIAS, '')).state).toBe('differs')
+    expect(
+      testkitIntegrationsAlias(v14.replace('@testkit\\/(integration|', '@testkit\\/(unit|')).state
+    ).toBe('differs')
+  })
+
+  it('a 1.14.0 app whose edited config is kept as a suggestion: the alias added, the step done', () => {
+    const kit = kitRepo({ [VITEST]: at('1.14.0', 'vitest.config.ts.txt') })
+    kit.release('1.14.0')
+    const copy = renamedCopy(kit, '1.14.0')
+    made.push(copy, kit)
+    // The app rewrote the comment the release changes too: the merge cannot carry the release's.
+    copy.write(
+      VITEST,
+      copy
+        .read(VITEST)
+        .replace('is the harness, `@testkit/unit`', 'is our harness, `@testkit/unit`')
+    )
+    copy.commit('the app')
+    kit.release('1.15.0', {
+      [VITEST]: at('1.15.0', 'vitest.config.ts.txt'),
+      'docs/upgrades/1.15.0.md': note('1.15.0', '1.14.0', [STEP_TA]),
+    })
+    const r = upgrade(copy, ['--to', '1.15.0', '--apply'])
+    expect(r.exitCode, r.out).toBe(0)
+    const text = copy.read(VITEST)
+    expect(text).toContain('is our harness')
+    expect(text.match(ALIAS)?.[1]).toBe(at('1.15.0', 'vitest.config.ts.txt').match(ALIAS)?.[1])
+    const edit = r.plan.anchoredEdits.find(
+      (e: { id: string }) => e.id === 'testkit-integrations-alias'
+    )
+    expect(edit).toMatchObject({ settled: true })
+    expect(edit.files).toEqual([expect.objectContaining({ path: VITEST, state: 'applied' })])
+    expect(r.plan.items.filter((i: { kind: string }) => i.kind === 'porting-note')).toEqual([])
   })
 })

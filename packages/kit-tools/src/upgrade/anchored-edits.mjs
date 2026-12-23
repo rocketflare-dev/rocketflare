@@ -192,6 +192,36 @@ export function featuresDisabledVar(text, ctx = {}) {
   return { state: 'applied', text: `${text.slice(0, at)}\n${line}${text.slice(at)}` }
 }
 
+const VITEST_CONFIG = 'apps/web/vitest.config.ts'
+const TESTKIT_ALIAS = /find: \/\^@testkit\\\/\(([^\n]*)\$\/,/g
+const TESTKIT_ALIAS_ANCHOR = '@testkit\\/(integration|'
+
+/**
+ * `integrations` in the `@testkit` alias of `apps/web/vitest.config.ts` (1.15.0), so
+ * `@testkit/integrations` resolves when a test runs: right after `integration` in the anchored
+ * pattern. An app that kept its edited config as a suggestion otherwise fails `testkit-alias`.
+ */
+export function testkitIntegrationsAlias(text) {
+  const patterns = [...text.matchAll(TESTKIT_ALIAS)]
+  if (patterns.length !== 1) {
+    return {
+      state: 'differs',
+      why:
+        patterns.length === 0
+          ? 'it has no `find: /^@testkit\\/(…)$/` alias'
+          : 'it has more than one `@testkit` alias',
+    }
+  }
+  if (/(?:^|\|)integrations[|)]/.test(patterns[0][1])) return { state: 'present' }
+  if (count(text, TESTKIT_ALIAS_ANCHOR) !== 1) {
+    return { state: 'differs', why: "its `@testkit` alias does not start with the kit's `integration`" }
+  }
+  return {
+    state: 'applied',
+    text: text.replace(TESTKIT_ALIAS_ANCHOR, '@testkit\\/(integration|integrations|'),
+  }
+}
+
 /** The security audit's guide moved into its skill (1.13.0); the rename wrote the old path. */
 export function securityGuidePath(text) {
   if (!text.includes('docs/SECURITY-AUDIT.md')) return { state: 'present' }
@@ -249,5 +279,13 @@ export const ANCHORED_EDITS = Object.freeze([
     files: [...TOMLS, DEV_VARS_EXAMPLE],
     what: '`FEATURES_DISABLED` added after `FEATURES_ENABLED` in both tomls and `.dev.vars.example`',
     apply: featuresDisabledVar,
+  },
+  {
+    id: 'testkit-integrations-alias',
+    version: '1.15.0',
+    step: /`integrations` to the `@testkit` alias/,
+    files: [VITEST_CONFIG],
+    what: '`integrations` added after `integration` in the `@testkit` alias of `apps/web/vitest.config.ts`',
+    apply: testkitIntegrationsAlias,
   },
 ])

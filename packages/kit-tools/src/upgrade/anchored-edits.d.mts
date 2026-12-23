@@ -28,3 +28,4 @@ export function kitAiAppPrompts(text: string, ctx?: AnchoredEditContext): Anchor
 export function kitIntegrationsUnit(text: string): AnchoredEditOutcome
 export function integrationsConfigSlice(text: string): AnchoredEditOutcome
 export function featuresDisabledVar(text: string, ctx?: AnchoredEditContext): AnchoredEditOutcome
+export function testkitIntegrationsAlias(text: string): AnchoredEditOutcome
