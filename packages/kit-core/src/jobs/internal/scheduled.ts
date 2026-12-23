@@ -35,6 +35,7 @@ import type { Actor } from '../../permissions/internal/actor'
 import { systemActor } from '../../permissions/internal/system-actor'
 import type { CoreHost, Invocation } from '../../platform/host'
 import type { Platform } from '../../platform/types'
+import { KIT_HOURLY_CRON } from '../../units/internal/kit-hourly-cron'
 import { type CoreUnit, KIT_UNIT_IDS, ownerUnitId } from '../../units/units'
 import { platformActingAs } from './job-actor'
 
@@ -288,12 +289,7 @@ export const prunePendingUploadsTask: ScheduledTask = {
   },
 }
 
-/**
- * The kit's hourly trigger as both tomls ship it, at :16 so a deployed database compute can
- * suspend. A kit unit keys its hourly tasks here; an app that moves the agents' sweep
- * (`kitHourlyCron`) moves them with it.
- */
-export const KIT_HOURLY_CRON = '16 * * * *'
+export { KIT_HOURLY_CRON }
 
 /** The expression the kit's hourly tasks run on in this assembly: the one a kit unit moved it to. */
 export function kitHourlyCronOf(units: readonly CoreUnit[]): string {
@@ -312,7 +308,9 @@ export interface ScheduledEntry {
  * Every unit's tasks by the expression they run on, in list order. A kit unit's
  * `KIT_HOURLY_CRON` tasks run on {@link kitHourlyCronOf}; every other key is the unit's own. The
  * dispatcher and the kit check that each expression is triggered (`checks/config/units.test.ts`)
- * both read this, so the check sees what the dispatcher runs.
+ * both read this, so the check sees what the dispatcher runs. An assembled list
+ * (`checkedUnits`) has its kit units' keys moved already, so this changes nothing there; it still
+ * moves them for a list built by hand (a test's).
  */
 export function scheduledEntries(units: readonly CoreUnit[]): ScheduledEntry[] {
   const hourly = kitHourlyCronOf(units)

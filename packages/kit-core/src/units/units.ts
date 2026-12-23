@@ -34,6 +34,7 @@ import type { Actor } from '../permissions/internal/actor'
 import type { RoleMatrix } from '../permissions/roles'
 import type { Platform } from '../platform/types'
 import type { Realtime } from '../realtime/internal/realtime'
+import { KIT_HOURLY_CRON } from './internal/kit-hourly-cron'
 import { KIT_UNIT_IDS } from './internal/kit-unit-ids'
 
 /** `kit` for the kit's own units; a plugin and an app domain are the units an app governs. */
@@ -222,8 +223,9 @@ export interface CoreUnit {
   /**
    * A kit unit only: the expression the kit's hourly tasks run on when the app moved it
    * (`createKitAgentsUnit(…, { sweepCron })` sets it). Every kit unit's task keyed
-   * `KIT_HOURLY_CRON` then runs there (`scheduledEntries`), so an app that replaced the hourly
-   * trigger in its tomls moves them all. Ignored on a plugin or a domain.
+   * `KIT_HOURLY_CRON` then runs there, so an app that replaced the hourly trigger in its tomls
+   * moves them all: `checkedUnits` rewrites those keys when it joins the list, so `kit.units`
+   * shows what the dispatcher runs. Ignored on a plugin or a domain.
    */
   readonly kitHourlyCron?: string
   /** Inbound email handlers, matched on the recipient's local part (`email/internal/inbound.ts`). */
@@ -345,5 +347,23 @@ export function checkedUnits<T>(source: string, list: readonly (T | undefined)[]
   list.forEach((unit, position) => {
     if (unit === undefined || unit === null) throw new UnitListError(source, position)
   })
-  return list as readonly T[]
+  return withKitHourlyCron(list as readonly T[])
+}
+
+/**
+ * The list with every kit unit's `KIT_HOURLY_CRON` tasks keyed by the expression a kit unit moved
+ * the hourly tasks to (`kitHourlyCron`, the agents' `sweepCron`), appended to any the unit already
+ * runs there: `kit.units[].scheduledTasks` then says what the dispatcher runs. A unit it changes
+ * is a copy; the list is returned as it is when nothing moved.
+ */
+function withKitHourlyCron<T>(list: readonly T[]): readonly T[] {
+  const units = list as readonly CoreUnit[]
+  const hourly = units.find(u => u.kind === 'kit' && u.kitHourlyCron)?.kitHourlyCron
+  if (!hourly || hourly === KIT_HOURLY_CRON) return list
+  return units.map(unit => {
+    const moved = unit.scheduledTasks?.[KIT_HOURLY_CRON]
+    if (unit.kind !== 'kit' || !unit.scheduledTasks || !moved) return unit
+    const { [KIT_HOURLY_CRON]: _, ...rest } = unit.scheduledTasks
+    return { ...unit, scheduledTasks: { ...rest, [hourly]: [...(rest[hourly] ?? []), ...moved] } }
+  }) as readonly T[]
 }

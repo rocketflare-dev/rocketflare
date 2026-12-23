@@ -440,6 +440,8 @@ export const LAYOUT = Object.freeze({
       home: 'Home is a page every package adds a section to; this is the summary that gathers them, where a reader looks for "home"',
     },
     added: {
+      'units/internal/kit-hourly-cron.ts':
+        "the kit's hourly cron expression alone, kit-internal: the unit list moves kit units' hourly tasks with it and the dispatcher keys them by it, neither importing the other",
       'units/internal/kit-unit-ids.ts':
         "the kit units' ids alone, kit-internal: kit-agents' schema supplements are keyed by them, and a schema reaches only leaves (`units/units.ts` re-exports them)",
       'identity/providers/internal/signed-state.ts':
@@ -1575,6 +1577,9 @@ export const LAYOUT = Object.freeze({
       'upgrade/step-conditions.mjs':
         'a porting-note step’s `<!-- applies: … -->` condition: the grammar the release check, the fold and `kit:upgrade` read',
       'upgrade/step-conditions.d.mts': 'with its module',
+      'upgrade/schema-reach.mjs':
+        'the files the schema barrel imports, followed with no parser: `kit:upgrade --apply` defers drizzle-kit only for a conflict marker in one',
+      'upgrade/schema-reach.d.mts': 'with its module',
       'plugins/convert/places.mjs':
         'where a plugin’s files are as a tree and as a package, with no parser, so `bin/plugin.mjs` reads it wherever it runs',
       'plugins/convert/places.d.mts': 'with its module',

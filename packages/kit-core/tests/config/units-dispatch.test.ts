@@ -28,7 +28,13 @@ import {
 } from '../../src/jobs/internal/scheduled'
 import { grantableUnits } from '../../src/org/internal/domain-grants'
 import { unitAccessDefaults } from '../../src/org/internal/domain-settings'
-import { type CoreUnit, isGovernedUnit, KIT_UNIT_IDS, ownerUnitId } from '../../src/units/units'
+import {
+  type CoreUnit,
+  checkedUnits,
+  isGovernedUnit,
+  KIT_UNIT_IDS,
+  ownerUnitId,
+} from '../../src/units/units'
 
 const KIT_IDS: readonly string[] = Object.values(KIT_UNIT_IDS)
 
@@ -166,6 +172,28 @@ describe('cron tasks', () => {
       [KIT_UNIT_IDS.integrations, '*/10 * * * *'],
       [KIT_UNIT_IDS.integrations, '0 4 * * *'],
     ])
+
+    // The assembled list says the same: each kit unit's hourly key is the moved expression, so an
+    // app's own test reading `kit.units[].scheduledTasks` sees what runs; a domain's stays.
+    const joined = checkedUnits('kitUnits', [agents, integrations, domain])
+    expect(joined.map(u => Object.keys(u.scheduledTasks ?? {}))).toEqual([
+      ['*/10 * * * *'],
+      ['0 4 * * *', '*/10 * * * *'],
+      [KIT_HOURLY_CRON],
+    ])
+    expect(joined[1]?.scheduledTasks?.['*/10 * * * *']?.map(t => t.name)).toEqual(['health'])
+    expect(byCron([...joined])).toEqual(byCron([agents, integrations, domain]))
+    // Nothing moved: the list and its units are the ones given.
+    const unmoved = [{ ...agents, kitHourlyCron: KIT_HOURLY_CRON }, integrations]
+    expect(checkedUnits('kitUnits', unmoved)).toBe(unmoved)
+    // A kit unit that already runs tasks there keeps them first.
+    const both: CoreUnit = {
+      ...integrations,
+      scheduledTasks: { '*/10 * * * *': [task('own')], [KIT_HOURLY_CRON]: [task('health')] },
+    }
+    expect(
+      checkedUnits('kitUnits', [agents, both])[1]?.scheduledTasks?.['*/10 * * * *']?.map(t => t.name)
+    ).toEqual(['own', 'health'])
   })
 
   it('requires the choice in the type', () => {
