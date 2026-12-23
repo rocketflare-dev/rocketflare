@@ -1,0 +1,12 @@
+# The security headers of every response the asset layer answers before the Worker runs: the SPA
+# shell on a navigation, and the static files. The Worker's own responses get them from
+# kit-core's security-headers middleware, which sets the same values; keep the two in step (the
+# shell-headers kit check fails when they differ, and prints the lines to write). An app that adds
+# `cspSources` adds the same origins to the policy here.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; font-src 'self' https: data:; connect-src 'self' wss: https:; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: geolocation=(), microphone=(), camera=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains

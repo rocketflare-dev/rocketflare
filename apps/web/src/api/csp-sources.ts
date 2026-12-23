@@ -4,7 +4,9 @@
  * public site's, which has its own). A unit declares its own as `cspSources` on its definition.
  * Each source is an origin, `https://host[:port]`: a keyword (`'unsafe-inline'`, a nonce, a
  * hash), a wildcard, `data:`, `blob:`, `http:`, a path, or a source two declarations name is
- * refused when the app is built (`createSecurityHeaders`). For example:
+ * refused when the app is built (`createSecurityHeaders`). The SPA shell is answered before the
+ * Worker, so add the same origins (and a unit's) to the policy in `src/ui/public/_headers`: the
+ * `shell-headers` kit check prints the line. For example:
  *
  *     scriptSrc: ['https://js.payments.example'],
  *     frameSrc: ['https://js.payments.example', 'https://hooks.payments.example'],

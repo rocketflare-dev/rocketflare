@@ -82,8 +82,9 @@ decision is in kit-core's `identity/`, so an app may rewrite a login route and k
 ## 3. API shell
 
 One Hono app (`apps/web/src/api/index.ts`) in one Worker (`src/worker.ts`). Auth is per mount; an unanswered path
-under an API prefix is a JSON 404, never `index.html`. The content security policy is strict, with no inline script. A
-body is capped at 1 MB.
+under an API prefix is a JSON 404, never `index.html`. The content security policy is strict, with no inline script; the
+SPA shell, answered before the Worker, carries the same headers from `apps/web/src/ui/public/_headers`. A body is
+capped at 1 MB.
 
 **Read**
 - Mounts, routes, streaming, services: `.claude/rules/kit/api.md`; the middleware order,
@@ -147,7 +148,8 @@ against Cloudflare's message.
 
 Email goes through the sender `EMAIL_SENDER` names, by an outbox row and a job; unconfigured, it is logged. Files live
 in R2 under `tenants/<tenantId>/…`, named to a browser only by their `files` row, and downloads stream through the
-Worker under the tenant and visibility checks. An upload is three steps (prepare, a signed `PUT`, confirm) through an
+Worker under the tenant and visibility checks; a file of a unit's upload target also behind that unit's access mode
+and kill switch. An upload is three steps (prepare, a signed `PUT`, confirm) through an
 upload target, never a route body. Only allowlisted types render inline.
 
 **Read**
@@ -230,7 +232,8 @@ facts" are typed facts read from them. Every call writes usage, a span and, for 
   directly; the record is append-only by convention, not tamper-evident
 - **Budgets** are counted, not locked: a burst can overshoot the run cap, and a run overshoots by the calls in flight.
   An override reaches only runs that start after it, and a day is a UTC day
-- **Runs**: no token streaming; cancel takes up to three seconds, and the abandoned call may still be billed; a
+- **Runs**: whoever may see a run (an admin of its unit too) sees its whole content, including the knowledge
+  passages and document titles it retrieved as its requester, documents that viewer may not open; no token streaming; cancel takes up to three seconds, and the abandoned call may still be billed; a
   waiting run lasts as long as the Workflow instance is kept (30 days); reminders and deadlines are applied hourly, so
   an ask with `onTimeout: 'reject'` needs a `hitl.timeout` an hour below `AGENT_INTERRUPT_TIMEOUT`; an ask cannot be amended; two children spawned together may
   each get the whole remaining budget; no batch UI

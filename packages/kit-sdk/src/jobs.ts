@@ -188,14 +188,14 @@ export function jobCtx(ctx: JobContext): JobCtx {
 
 /** One organisation's turn of a `perTenantTask`. */
 export interface TenantCronCtx extends CronCtx {
-  /** Never an organisation where this unit is turned off. */
+  /** Never a suspended organisation, nor one where this unit is turned off. */
   readonly tenantId: string
 }
 
 /**
- * A unit's cron task, run by the kit once per organisation — and never for one where the unit is
- * turned off. Register it under `scheduledTasks` like any task. One organisation failing is logged
- * and the rest still run. A task that must see every organisation is a plain `{ name, run }` with
+ * A unit's cron task, run by the kit once per organisation — and never for a suspended one or one
+ * where the unit is turned off. Register it under `scheduledTasks` like any task. One organisation
+ * failing is logged and the rest still run. A task that must see every organisation is a plain `{ name, run }` with
  * `allTenants: true` — the one explicit opt-out — and skips `ctx.tenantsOff` itself. A unit's task
  * that is neither fails the config test and is refused by the scheduler while the unit is off for
  * any organisation.

@@ -11,6 +11,9 @@
  *   A reader who cannot open the record gets the same 404 as for no file at all. A row whose scope
  *   no unit's target claims and that is not kit-core's own (`avatars`, `uploads`) is read as not
  *   visible, the safe side: it is what a `documents` original reads as once knowledge is removed.
+ * - **A file of a governed unit's target is behind the unit's door**, as its upload is: a person
+ *   the unit is closed to here (access mode, kill switch) gets the same 404, before its owner is
+ *   asked and before delete's 409 or 403.
  * - **What may render on this origin is decided here, not by the caller**: images and PDFs
  *   (`INLINE_MIME_TYPES`) are `inline`, everything else an `attachment`, so a stored `text/html` or
  *   SVG can never execute; only a proven framable type (`isEmbeddableMimeType`, a PDF) asks for the
@@ -39,10 +42,10 @@ import type { Logger } from '../observability/logger'
 import { accessScopeOf } from '../permissions/internal/access'
 import { assertCan, requireUuid } from '../permissions/internal/assert-can'
 import { tenantInstance } from '../permissions/internal/subjects'
-import type { CoreUnit } from '../units/units'
+import { type CoreUnit, isGovernedUnit } from '../units/units'
 import type { StorageService } from './internal/storage'
 import { type FileRow, files } from './internal/tables/files'
-import { type FileOwner, uploadTargets } from './upload-targets'
+import type { FileOwner } from './upload-targets'
 
 /** Who acts, in which tenant, and the storage seam (null = no `FILES` binding). */
 interface FileScope {
@@ -92,12 +95,26 @@ const OWN_SCOPES: ReadonlySet<string> = new Set(['avatars', 'uploads'])
 /**
  * Who owns a row's file: the `owner` of the upload target named by its scope, `null` for one of
  * kit-core's own scopes, `'unclaimed'` for a scope no unit's target claims (its owner removed).
+ * The target is looked up with the unit that declares it (a later unit's target of the same id
+ * wins, as in `uploadTargets`): a file of a governed unit's target is behind that unit's door, so
+ * a person the unit is closed to here (its access mode, its kill switch: not in `auth.domains`)
+ * gets `'closed'`, read by both callers as no file at all.
  */
-function ownerOf(units: readonly CoreUnit[], scope: string): FileOwner | null | 'unclaimed' {
+function ownerOf(
+  units: readonly CoreUnit[],
+  auth: AuthContext,
+  scope: string
+): FileOwner | null | 'unclaimed' | 'closed' {
   if (OWN_SCOPES.has(scope)) return null
-  const target = uploadTargets(units).get(scope)
-  if (!target) return 'unclaimed'
-  return target.owner ?? null
+  let found: { unit: CoreUnit; owner: FileOwner | undefined } | undefined
+  for (const unit of units) {
+    for (const target of unit.uploadTargetHandlers ?? []) {
+      if (target.id === scope) found = { unit, owner: target.owner }
+    }
+  }
+  if (!found) return 'unclaimed'
+  if (isGovernedUnit(found.unit) && !auth.domains.includes(found.unit.id)) return 'closed'
+  return found.owner ?? null
 }
 
 /** The headers a stored object is served with — the inline/attachment rule lives here. */
@@ -138,8 +155,12 @@ export async function openFile(
   // A file that belongs to a record (the original behind a knowledge document) inherits that
   // record's visibility. Without this the restriction is one `/api/files/:id` away from being
   // nothing at all — the id is on the document card of anyone who ever could see it.
-  const owner = ownerOf(units, row.scope)
-  if (owner === 'unclaimed' || (owner && !(await owner.canRead(db, accessScopeOf(auth), row.id)))) {
+  const owner = ownerOf(units, auth, row.scope)
+  if (
+    owner === 'unclaimed' ||
+    owner === 'closed' ||
+    (owner && !(await owner.canRead(db, accessScopeOf(auth), row.id)))
+  ) {
     throw new NotFoundError('File not found')
   }
   const object = await requireStorage(storage).get(row.key)
@@ -173,7 +194,9 @@ export async function deleteFile(
   // A file that belongs to a record (a knowledge-base original) goes with it: delete the record.
   // A reader the owner hides the record from gets the 404 `openFile` gives, never the 409 that
   // would confirm the file exists.
-  const owner = ownerOf(units, row.scope)
+  const owner = ownerOf(units, auth, row.scope)
+  // A file behind a unit's door this person may not pass: the same 404 as no file at all.
+  if (owner === 'closed') throw new NotFoundError('File not found')
   if (owner && owner !== 'unclaimed') {
     if (!(await owner.canRead(db, accessScopeOf(auth), row.id))) {
       throw new NotFoundError('File not found')

@@ -509,6 +509,7 @@
     "kit-core/./identity/idp/internal/idp-tenancy#refusesNonOidcSignIn": { "kind": "function", "tier": "kit-internal", "hash": "91c109f2ad23", "refs": ["CoreConfig","KitDatabase","User"] },
     "kit-core/./identity/idp/internal/idp-tenancy#removeIdpMembership": { "kind": "function", "tier": "kit-internal", "hash": "1bacd9104373", "refs": ["AfterCommitContext","CoreUnit","KitDatabase","Realtime"] },
     "kit-core/./identity/idp/internal/idp-tenancy#upsertIdpMembership": { "kind": "function", "tier": "kit-internal", "hash": "9794461ab434", "refs": ["IdpAppRole","KitDatabase"] },
+    "kit-core/./identity/idp/internal/standard-webhooks#MAX_SIGNATURE_ENTRIES": { "kind": "const", "tier": "kit-internal", "hash": "3e115e9ba3bb", "refs": [] },
     "kit-core/./identity/idp/internal/standard-webhooks#WEBHOOK_TOLERANCE_S": { "kind": "const", "tier": "kit-internal", "hash": "601307f02c40", "refs": [] },
     "kit-core/./identity/idp/internal/standard-webhooks#newStandardWebhookSecret": { "kind": "function", "tier": "kit-internal", "hash": "2492886defa4", "refs": [] },
     "kit-core/./identity/idp/internal/standard-webhooks#signStandardWebhook": { "kind": "function", "tier": "kit-internal", "hash": "0368d8b524df", "refs": [] },

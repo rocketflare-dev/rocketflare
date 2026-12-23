@@ -106,7 +106,7 @@ controls sit on units, each a boundary:
 | Control | Who sets it | What it defends | A finding if |
 |---|---|---|---|
 | Domain grant (`domain_grants`) | Admin+ (`manage Group`) | A group's role INSIDE one unit: only that unit's own subjects follow it | A grant changes a core subject (documents, members, settings), raises an owner, admin or support visitor, survives its group, or reaches another tenant's unit |
-| Access mode (`domain_settings.access`) | Admin+ | `groups`: only granted groups and the tenant's admins open the unit | Any door lets in someone the mode excludes: API mount, UI guard, agent list, `POST /runs`, the tool lists for chat, agents and MCP, the readers of its entity types' facts |
+| Access mode (`domain_settings.access`) | Admin+ | `groups`: only granted groups and the tenant's admins open the unit | Any door lets in someone the mode excludes: API mount, UI guard, agent list, `POST /runs`, the tool lists for chat, agents and MCP, the readers of its entity types' facts, `/api/files/:id` for its upload targets' files |
 | Kill switch (`domain_settings.enabled`) | Admin+ | Off: the unit's code does not run for that organisation, owners and global admins included | Any of its mounts, tools, agents, queued or parked runs, jobs, event handlers, `definePublic` functions, `perTenantTask` crons, or public mounts after `requireOn` runs while it is off there |
 | `dependsOn` and `public.ts` | Code (the boundary check) | A unit reaches another only through its public door, along a declared edge | A domain imports another's internals, or a door's function runs without `definePublic` |
 
@@ -119,6 +119,10 @@ Trust notes:
 - A run is stamped with its agent's unit and visibility at enqueue and never re-derived, so
   opening a unit later never widens an old run. An admin of the unit sees its runs and answers
   its `approvers: 'admin'` asks; a `member` grant reveals nothing.
+- **Run visibility wins over document visibility.** Whoever may see a run (its requester, an admin of its
+  unit) sees its whole content: its steps, tool results and the knowledge passages and document titles the
+  run retrieved as its requester, even a document that viewer cannot open directly. Not a finding. A run
+  whose retrieval reached past its requester's own visibility is one.
 - **Documented as ungated** (not findings unless the code does less):
   - a public mount's door, before its handler proves a tenant
   - a public site's cache hit, between a switch and its propagation
