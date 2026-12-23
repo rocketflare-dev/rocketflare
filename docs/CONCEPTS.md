@@ -400,7 +400,8 @@ for chat, runs and MCP, health notices and the audit record, and shows them in S
 connections and Admin. Access is the `Integration` and `IntegrationConnection` cells of the role matrix. It is not
 login (§2). The `connectors` and `m365` plugins (5.0.0) run on it; `freeagent` still runs its own stack.
 
-An MCP server is used three ways, all under the organisation's MCP policy (`off` until an admin sets it) and an
+An MCP server is used three ways, all under the organisation's MCP policy (`off` until an admin sets it, or `createIntegrationsConfig` in the app's
+`src/config.ts` starts it elsewhere) and an
 on/off switch, each call on one `tool.called` row saying whom it ran as: **code** calls a tool itself with
 `ctx.integrations.mcp(idOrSlug)`, no approval; a **declared MCP integration** (`defineIntegration({ kind: 'mcp' })`)
 offers the model the tools the code names, with the approval each sets; an **AI tool connection** an admin adds at
@@ -446,8 +447,9 @@ checkout.
 ## 19. MCP server
 
 An AI client connects at `/mcp` (or `/mcp/t/<slug>` for one organisation) with an OAuth access token and acts as one
-person in one organisation, with that person's permissions and nothing more. Two switches: `mcp` in
-`FEATURES_ENABLED`, then each organisation's admin at Settings → MCP, off by default. Tools are the list chat uses,
+person in one organisation, with that person's permissions and nothing more. The `mcp` flag ships on
+(`FEATURES_DISABLED` turns it off); each organisation's admin turns it on at Settings → MCP, off by default
+(`createMcpConfig` in the app's `src/config.ts` sets where an organisation starts). Tools are the list chat uses,
 filtered by the person's access and the organisation's exposure (`read_only` by default, `all` or `selected`). A unit
 open to the person adds its prompts (slash commands, `mcpPrompts`) and a line to the instructions (`mcpInstructions`).
 

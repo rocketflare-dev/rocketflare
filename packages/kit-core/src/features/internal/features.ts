@@ -42,15 +42,15 @@ import {
 } from '../../db/internal/request-memo'
 import type { HostSlice } from '../../platform/host'
 import { featureFlags, tenantFeatureOverrides, tenants } from '../../schema'
-import { deploymentFeatures, resolveFeatures } from './resolve'
+import { deploymentFeatures, resolveFeatures, shipsFeature } from './resolve'
 
-/** Is this key permitted in this deployment at all? */
+/** Is this key permitted in this deployment at all (`shipsFeature` over the app's registry)? */
 export function availableInEnvironment(
-  contracts: KitContractsSlice<'features'>,
-  deployed: readonly string[],
+  cfg: CoreConfig,
+  host: HostSlice<'features'>,
   key: FeatureName
 ): boolean {
-  return !contracts.features.FEATURE_FLAGS[key].environmentGated || deployed.includes(key)
+  return shipsFeature(cfg, host.contracts.features.FEATURE_FLAGS, host.units, key)
 }
 
 /** The invocation-memo key of one organisation's flag rows (`db/internal/request-memo.ts`). */
@@ -146,9 +146,9 @@ export async function newTenantFeatures(
 
 /**
  * Where one flag stands for background work over many organisations (a cron task's `feature`):
- * `shipped: false` when this deployment does not ship it at all (an `environmentGated` flag not
- * in `FEATURES_ENABLED`, or a key the registry does not have), else `off`, the organisations
- * among `tenantIds` where it resolves off. No user, as `tenantFeatures`: a flag rolled out by
+ * `shipped: false` when this deployment does not ship it at all (`FEATURES_DISABLED` names it, an
+ * `environmentGated` flag not in `FEATURES_ENABLED`, or a key the registry does not have), else
+ * `off`, the organisations among `tenantIds` where it resolves off. No user, as `tenantFeatures`: a flag rolled out by
  * user buckets is off here. Two queries, whatever the number of organisations.
  */
 export async function featureOffTenants(
@@ -159,10 +159,8 @@ export async function featureOffTenants(
   tenantIds: readonly string[]
 ): Promise<{ shipped: boolean; off: ReadonlySet<string> }> {
   const flags = host.contracts.features.FEATURE_FLAGS as Readonly<Record<string, FeatureDefinition>>
+  if (!shipsFeature(cfg, flags, host.units, key)) return { shipped: false, off: new Set() }
   const environmentEnabled = deploymentFeatures(cfg, host.units)
-  if (!Object.hasOwn(flags, key) || !availableIn(flags, environmentEnabled, key)) {
-    return { shipped: false, off: new Set() }
-  }
   const [flag] = await db
     .select({
       state: featureFlags.state,
@@ -189,22 +187,13 @@ export async function featureOffTenants(
   return { shipped: true, off }
 }
 
-/** `availableInEnvironment` over a plain registry. */
-function availableIn(
-  flags: Readonly<Record<string, FeatureDefinition>>,
-  deployed: readonly string[],
-  key: string
-): boolean {
-  return !flags[key]?.environmentGated || deployed.includes(key)
-}
-
 /** The admin list: every registry entry, its saved state (if any) and its override count. */
 export async function listFeatureFlags(
   db: KitDatabase,
   cfg: CoreConfig,
   host: HostSlice<'features'>
 ): Promise<FeatureFlag[]> {
-  const { units, contracts } = host
+  const { contracts } = host
   const { FEATURE_FLAGS, FEATURE_KEYS } = contracts.features
   const saved = await db
     .select({
@@ -219,7 +208,6 @@ export async function listFeatureFlags(
     })
     .from(featureFlags)
   const byKey = new Map(saved.map(row => [row.key, row]))
-  const deployed = deploymentFeatures(cfg, units)
 
   return FEATURE_KEYS.map(key => {
     const definition = FEATURE_FLAGS[key]
@@ -232,7 +220,7 @@ export async function listFeatureFlags(
       rolloutPercent: row?.rolloutPercent ?? 0,
       rolloutUnit: row?.rolloutUnit ?? definition.defaultRolloutUnit,
       environmentGated: definition.environmentGated,
-      availableInEnvironment: availableInEnvironment(contracts, deployed, key),
+      availableInEnvironment: availableInEnvironment(cfg, host, key),
       overrideCount: Number(row?.overrideCount ?? 0),
       updatedAt: row?.updatedAt ?? null,
     }

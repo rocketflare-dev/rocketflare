@@ -1,8 +1,8 @@
 /**
  * An organisation's MCP settings, and the one rule for which tools a client may see.
  *
- * No row means every default — off, all read-only tools, everyone may connect — so a tenant that
- * never opened the page has nothing to migrate. `exposedOverMcp` is pure and is the ONLY exposure
+ * No row means every default — off (or `MCP_ENABLED_DEFAULT`), all read-only tools, everyone may
+ * connect — so a tenant that never opened the page has nothing to migrate. `exposedOverMcp` is pure and is the ONLY exposure
  * decision: the `/mcp` server and the settings page's "exposed" column both call it, so the page
  * can never claim a tool is hidden that a client can call.
  */
@@ -20,8 +20,14 @@ import type {
 import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
 import { type RoleMatrix, roleHolds, roleProperties } from '@rocketflare/kit-core/permissions/roles'
 import { eq } from 'drizzle-orm'
+import type { McpSliceConfig } from '../config'
 import { type McpSettingsRow, mcpSettings } from '../schema'
 import type { McpDatabase } from './database'
+
+/** What the settings read from the config: the developer's default for an organisation with no row. */
+export type McpSettingsDefaults = Pick<McpSliceConfig, 'MCP_ENABLED_DEFAULT'>
+
+const KIT_DEFAULTS: McpSettingsDefaults = { MCP_ENABLED_DEFAULT: false }
 
 export const DEFAULT_MCP_SETTINGS: McpSettings = {
   enabled: false,
@@ -33,8 +39,11 @@ export const DEFAULT_MCP_SETTINGS: McpSettings = {
   updatedByUserId: null,
 }
 
-export function toMcpSettings(row: McpSettingsRow | undefined): McpSettings {
-  if (!row) return DEFAULT_MCP_SETTINGS
+export function toMcpSettings(
+  row: McpSettingsRow | undefined,
+  defaults: McpSettingsDefaults
+): McpSettings {
+  if (!row) return { ...DEFAULT_MCP_SETTINGS, enabled: defaults.MCP_ENABLED_DEFAULT }
   return {
     enabled: row.enabled,
     exposure: row.exposure,
@@ -46,19 +55,28 @@ export function toMcpSettings(row: McpSettingsRow | undefined): McpSettings {
   }
 }
 
-export async function getMcpSettings(db: McpDatabase, tenantId: string): Promise<McpSettings> {
+/** The organisation's settings; `defaults` (the config) decide an organisation with no row. */
+export async function getMcpSettings(
+  db: McpDatabase,
+  tenantId: string,
+  defaults: McpSettingsDefaults
+): Promise<McpSettings> {
   const [row] = await db.select().from(mcpSettings).where(eq(mcpSettings.tenantId, tenantId))
-  return toMcpSettings(row)
+  return toMcpSettings(row, defaults)
 }
 
-/** Upsert the fields given; returns the settings before and after (for the activity rows). */
+/**
+ * Upsert the fields given; returns the settings before and after (for the activity rows). A field
+ * the patch leaves out keeps its value, `defaults` deciding it for an organisation with no row.
+ */
 export async function updateMcpSettings(
   db: McpDatabase,
   tenantId: string,
   userId: string,
-  patch: UpdateMcpSettingsRequest
+  patch: UpdateMcpSettingsRequest,
+  defaults: McpSettingsDefaults = KIT_DEFAULTS
 ): Promise<{ before: McpSettings; after: McpSettings }> {
-  const before = await getMcpSettings(db, tenantId)
+  const before = await getMcpSettings(db, tenantId, defaults)
   const merged = { ...before, ...patch }
   const values = {
     enabled: merged.enabled,
@@ -73,7 +91,7 @@ export async function updateMcpSettings(
     .values({ tenantId, ...values })
     .onConflictDoUpdate({ target: mcpSettings.tenantId, set: { ...values, updatedAt: new Date() } })
     .returning()
-  return { before, after: toMcpSettings(row) }
+  return { before, after: toMcpSettings(row, defaults) }
 }
 
 /** A tool that changes nothing: no `sideEffects`, and its MCP scope is the read one. */

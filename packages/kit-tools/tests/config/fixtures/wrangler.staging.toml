@@ -60,6 +60,7 @@ AGENT_MAX_ACTIVE_RUNS_PER_TENANT = "50"  # Agents: runs one tenant may have queu
 #   RERANK_MIN_SCORE = "0.15"             # drop reranked search hits below this (0-1, per-model scale)
 #   KNOWLEDGE_TENANT_DAILY_COST_USD = "5" # per tenant per UTC day; only extraction pauses at it
 FEATURES_ENABLED = ""                  # Feature flags: keys this environment ships at all; blank = none (fail-closed)
+FEATURES_DISABLED = ""                 # Feature flags off here for everyone, whatever Admin says (e.g. "mcp,integrations")
 # Direct uploads (services/uploads, opt-in): with these and the key pair, files PUT straight to R2.
 # `pnpm provision cloudflare <env>` writes both; the R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY Worker
 # secrets come from `provision secrets <env>` (docs/DEPLOY.md § Direct uploads).

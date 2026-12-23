@@ -39,8 +39,8 @@ mcpSettingsRouter.get('/settings', async c => {
 })
 
 mcpSettingsRouter.put('/settings', validate('json', updateMcpSettingsRequestSchema), async c => {
-  const { db, tenantId, auth, defer } = withAuthAndDb(c)
-  return c.json(await updateMcpSettingsAs({ db, tenantId, auth, defer }, c.req.valid('json')))
+  const { db, tenantId, cfg, auth, defer } = withAuthAndDb(c)
+  return c.json(await updateMcpSettingsAs({ db, tenantId, cfg, auth, defer }, c.req.valid('json')))
 })
 
 mcpSettingsRouter.get('/tools', async c => {

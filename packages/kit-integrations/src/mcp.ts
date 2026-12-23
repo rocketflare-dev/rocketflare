@@ -48,7 +48,7 @@ import {
   type UpdateIntegrationMcpToolsRequest,
 } from '@rocketflare/kit-contracts/integrations'
 import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
-import { deploymentFeatures } from '@rocketflare/kit-core/features/internal/resolve'
+import { shipsCoreFeature } from '@rocketflare/kit-core/features/internal/resolve'
 import {
   ApiError,
   BadRequestError,
@@ -77,6 +77,7 @@ import {
   type McpSession,
   type McpToolList,
 } from './client/mcp-transport'
+import type { McpPolicyDefaults } from './config'
 import {
   admitIntegrations,
   type ConnectionRow,
@@ -138,9 +139,13 @@ export function approvalOf(
   return row?.approval ?? mcpDefaultApproval(tool, row?.sideEffects ?? null)
 }
 
-/** The organisation's policy; no row is `off`. */
+/**
+ * The organisation's policy; no row is `INTEGRATIONS_MCP_SERVERS_DEFAULT` (`off` unless the app
+ * set one).
+ */
 async function readMcpPolicy(
   db: IntegrationsDatabase,
+  cfg: McpPolicyDefaults,
   tenantId: string
 ): Promise<IntegrationMcpPolicy> {
   const [row] = await db
@@ -149,7 +154,7 @@ async function readMcpPolicy(
     .where(eq(integrationOrgSettings.tenantId, tenantId))
   return row
     ? { mcpServers: row.mcpServers, updatedAt: row.updatedAt, updatedByUserId: row.updatedByUserId }
-    : { mcpServers: 'off', updatedAt: null, updatedByUserId: null }
+    : { mcpServers: cfg.INTEGRATIONS_MCP_SERVERS_DEFAULT, updatedAt: null, updatedByUserId: null }
 }
 
 /** The `mcp` installation the servers' connections hang off, made on first use by the caller. */
@@ -212,12 +217,12 @@ function exposedCount(row: McpServerRow, exposures: readonly ExposureRow[]): num
  * least one tool that is not Off. Only what the reader's own request may see.
  */
 export async function mcpServersForOwnAccounts(
-  scope: Pick<IntegrationsScope, 'db' | 'auth'>
+  scope: Pick<IntegrationsScope, 'db' | 'auth'> & { cfg: McpPolicyDefaults }
 ): Promise<McpServerRow[]> {
-  const { db, auth } = scope
+  const { db, cfg, auth } = scope
   const tenantId = tenantOf(auth)
   if (!auth.ability.can('read', mcpInstance(tenantId))) return []
-  if (!policyOn((await readMcpPolicy(db, tenantId)).mcpServers)) return []
+  if (!policyOn((await readMcpPolicy(db, cfg, tenantId)).mcpServers)) return []
   const rows = await db
     .select()
     .from(integrationMcpServers)
@@ -319,12 +324,12 @@ export async function loadMcpServerFor(
  * could list (the policy is on and a tool is not off), else the 404 of an absent one.
  */
 export async function loadUsableMcpServer(
-  scope: Pick<IntegrationsScope, 'db' | 'auth'>,
+  scope: Pick<IntegrationsScope, 'db' | 'cfg' | 'auth'>,
   id: string
 ): Promise<McpServerRow> {
   const row = await loadMcpServerFor(scope, id, 'read')
   const tenantId = tenantOf(scope.auth)
-  const policy = await readMcpPolicy(scope.db, tenantId)
+  const policy = await readMcpPolicy(scope.db, scope.cfg, tenantId)
   const admitted = policyOn(policy.mcpServers)
   if (scope.auth.ability.can('update', mcpInstance(tenantId))) {
     if (!admitted) {
@@ -344,13 +349,13 @@ export async function loadUsableMcpServer(
 
 /** `GET /api/integrations/mcp/policy`. */
 export async function getMcpPolicyAs(scope: IntegrationsScope): Promise<IntegrationMcpPolicy> {
-  const { db, auth } = scope
+  const { db, cfg, auth } = scope
   admitIntegrations(auth)
   const tenantId = tenantOf(auth)
   if (!auth.ability.can('read', mcpInstance(tenantId))) {
     throw new NotFoundError('Not found: MCP policy')
   }
-  return readMcpPolicy(db, tenantId)
+  return readMcpPolicy(db, cfg, tenantId)
 }
 
 /** `PUT /api/integrations/mcp/policy`: `off` stops every server's tools at once. */
@@ -358,13 +363,13 @@ export async function updateMcpPolicyAs(
   scope: IntegrationsScope,
   request: UpdateIntegrationMcpPolicyRequest
 ): Promise<IntegrationMcpPolicy> {
-  const { db, auth } = scope
+  const { db, cfg, auth } = scope
   admitIntegrations(auth)
   const tenantId = tenantOf(auth)
   const instance = mcpInstance(tenantId)
   if (!auth.ability.can('read', instance)) throw new NotFoundError('Not found: MCP policy')
   assertCanOn(auth.ability, 'update', instance)
-  const before = await readMcpPolicy(db, tenantId)
+  const before = await readMcpPolicy(db, cfg, tenantId)
   const values = { mcpServers: request.mcpServers, updatedByUserId: auth.user.id }
   await db
     .insert(integrationOrgSettings)
@@ -389,7 +394,7 @@ export async function updateMcpPolicyAs(
       auth.actor
     )
   }
-  return readMcpPolicy(db, tenantId)
+  return readMcpPolicy(db, cfg, tenantId)
 }
 
 /**
@@ -399,7 +404,7 @@ export async function updateMcpPolicyAs(
 export async function listMcpServersAs(
   scope: IntegrationsScope
 ): Promise<IntegrationMcpServerListResponse> {
-  const { db, auth } = scope
+  const { db, cfg, auth } = scope
   admitIntegrations(auth)
   const tenantId = tenantOf(auth)
   const instance = mcpInstance(tenantId)
@@ -417,7 +422,7 @@ export async function listMcpServersAs(
   if (auth.ability.can('update', instance)) {
     return { items: rows.map(row => toMcpServer(row, exposures)) }
   }
-  const policy = await readMcpPolicy(db, tenantId)
+  const policy = await readMcpPolicy(db, cfg, tenantId)
   return {
     items: rows
       .filter(row => policyOn(policy.mcpServers) && exposedCount(row, exposures) > 0)
@@ -531,7 +536,7 @@ export async function addMcpServerAs(
   scope: IntegrationsScope,
   request: AddIntegrationMcpServerRequest
 ): Promise<IntegrationMcpServer> {
-  const { db, units, auth } = scope
+  const { db, cfg, units, auth } = scope
   admitIntegrations(auth)
   const tenantId = tenantOf(auth)
   const instance = mcpInstance(tenantId)
@@ -540,7 +545,7 @@ export async function addMcpServerAs(
   const parsed = addIntegrationMcpServerRequestSchema.safeParse(request)
   if (!parsed.success) throw new ValidationError(parsed.error.issues)
   const body = parsed.data
-  const policy = await readMcpPolicy(db, tenantId)
+  const policy = await readMcpPolicy(db, cfg, tenantId)
   if (!policyOn(policy.mcpServers)) {
     throw new ConflictError(
       'The organisation does not allow MCP servers. Change the policy first.',
@@ -722,7 +727,7 @@ export function clientMetadataDocument(
   cfg: IntegrationsScope['cfg'],
   units: readonly IntegrationUnit[]
 ): ReturnType<typeof mcpClientMetadata> {
-  if (!deploymentFeatures(cfg as never, units as never).includes(INTEGRATIONS_FEATURE)) {
+  if (!shipsCoreFeature(cfg as never, units as never, INTEGRATIONS_FEATURE)) {
     throw new NotFoundError('Not found', ERROR_CODES.featureDisabled)
   }
   return mcpClientMetadata(cfg)

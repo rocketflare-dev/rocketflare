@@ -81,7 +81,7 @@ const connectKey = async (who: Person, owner: 'org' | 'user', extra: object = {}
 
 describe('the mount', () => {
   it('is dark where the deployment does not ship integrations: 404 feature_disabled on every route', async () => {
-    const dark = createTestEnv()
+    const dark = createTestEnv({ FEATURES_DISABLED: 'integrations' } as never)
     for (const [method, path, body] of [
       ['GET', '', undefined],
       ['PUT', '/acme/installation', { enabled: true }],

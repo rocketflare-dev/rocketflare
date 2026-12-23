@@ -25,6 +25,7 @@ import { BadRequestError, NotFoundError } from '@rocketflare/kit-core/http/error
 import { assertCanOn, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import { and, eq } from 'drizzle-orm'
 import { mcpToolShapes } from './client/mcp-tool-shape'
+import type { McpPolicyDefaults } from './config'
 import {
   admitIntegrations,
   type ConnectionRow,
@@ -123,6 +124,7 @@ async function loadOwnMcpConnection(
 
 async function respond(
   db: IntegrationsDatabase,
+  cfg: McpPolicyDefaults,
   connection: ConnectionRow,
   server: McpServerRow
 ): Promise<IntegrationMcpMyToolsResponse> {
@@ -140,7 +142,8 @@ async function respond(
     .select({ mcpServers: integrationOrgSettings.mcpServers })
     .from(integrationOrgSettings)
     .where(eq(integrationOrgSettings.tenantId, tenantId))
-  const policy: IntegrationMcpServerPolicy = setting?.mcpServers ?? 'off'
+  const policy: IntegrationMcpServerPolicy =
+    setting?.mcpServers ?? cfg.INTEGRATIONS_MCP_SERVERS_DEFAULT
   const choices = await personalChoicesOf(db, tenantId, connection.id)
   const byName = new Map(exposures.map(e => [e.toolName, e] as const))
   const shapes = mcpToolShapes(server.slug, server.tools)
@@ -177,7 +180,7 @@ export async function listMyMcpToolsAs(
   id: string
 ): Promise<IntegrationMcpMyToolsResponse> {
   const { connection, server } = await loadOwnMcpConnection(scope, id, 'read')
-  return respond(scope.db, connection, server)
+  return respond(scope.db, scope.cfg, connection, server)
 }
 
 /**
@@ -255,7 +258,7 @@ export async function updateMyMcpToolsAs(
         set: { approval: keep },
       })
   }
-  return respond(db, connection, server)
+  return respond(db, scope.cfg, connection, server)
 }
 
 /** `DELETE /api/integrations/mcp/connections/:id/tools`: every tool back to the organisation's choice. */
@@ -272,5 +275,5 @@ export async function resetMyMcpToolsAs(
         eq(integrationMcpConnectionToolChoices.connectionId, connection.id)
       )
     )
-  return respond(scope.db, connection, server)
+  return respond(scope.db, scope.cfg, connection, server)
 }

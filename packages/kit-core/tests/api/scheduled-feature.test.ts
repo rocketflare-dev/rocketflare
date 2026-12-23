@@ -4,8 +4,8 @@
  * - a per-tenant task is not called for an organisation where the flag resolves off, and is for
  *   one where it is on — the same answer a request gets (`tenantFeatures`);
  * - an all-tenants task is told those organisations in `tenantsOff`;
- * - an `environmentGated` flag this deployment does not ship skips the whole task, as does a key
- *   the registry does not know;
+ * - an `environmentGated` flag this deployment does not ship skips the whole task, as do a key in
+ *   `FEATURES_DISABLED` and a key the registry does not know;
  * - a task with no `feature` runs as before.
  *
  * Registers fixture flags (restored after), like `feature-flags.test.ts`; each key is this file's
@@ -127,6 +127,18 @@ describe("a cron task's feature", () => {
     const shipped = perTenant(GATED)
     await tick(shipped.task, createTestEnv({ FEATURES_ENABLED: GATED } as never))
     expect(shipped.ran.sort()).toEqual([on, off].sort())
+  })
+
+  it('skips the whole task when the deployment disables the flag, gated or not', async () => {
+    const { task, ran } = perTenant(ROLLED)
+    await tick(task, createTestEnv({ FEATURES_DISABLED: ROLLED } as never))
+    expect(ran).toEqual([])
+    const gated = perTenant(GATED)
+    await tick(
+      gated.task,
+      createTestEnv({ FEATURES_ENABLED: GATED, FEATURES_DISABLED: GATED } as never)
+    )
+    expect(gated.ran).toEqual([])
   })
 
   it('skips the whole task for a feature the registry does not have', async () => {

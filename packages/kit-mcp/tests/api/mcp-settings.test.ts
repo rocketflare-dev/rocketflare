@@ -37,7 +37,8 @@ describe('/api/mcp/settings', () => {
   it('is dark on a deployment that does not ship the server', async () => {
     const tenant = await createTestTenant(db)
     const { cookie } = await person(tenant.id, 'owner')
-    const res = await request('/api/mcp/settings', { headers: cookie }, { env: createTestEnv() })
+    const dark = createTestEnv({ FEATURES_DISABLED: 'mcp' } as never)
+    const res = await request('/api/mcp/settings', { headers: cookie }, { env: dark })
     expect(res.status).toBe(404)
     expect(await res.json()).toMatchObject({ code: 'feature_disabled' })
   })
@@ -54,6 +55,26 @@ describe('/api/mcp/settings', () => {
     })
     expect(body.serverUrl).toMatch(/\/mcp$/)
     expect(body.organisationServerUrl).toMatch(new RegExp(`/mcp/t/${tenant.slug}$`))
+  })
+
+  it("starts an organisation that never saved at the app's MCP_ENABLED_DEFAULT, until it saves", async () => {
+    const onByDefault = mcpTestEnv({ MCP_ENABLED_DEFAULT: 'true' })
+    const tenant = await createTestTenant(db)
+    const { cookie } = await person(tenant.id, 'admin')
+    const read = async (e = onByDefault) =>
+      (
+        await json<{ settings: { enabled: boolean } }>(
+          await request('/api/mcp/settings', { headers: cookie }, { env: e })
+        )
+      ).settings.enabled
+    expect(await read()).toBe(true)
+    expect(await read(env)).toBe(false)
+    // A save of another field keeps the default it started from…
+    expect((await put(cookie, { exposure: 'all' }, onByDefault)).status).toBe(200)
+    expect(await read(env)).toBe(true)
+    // …and the organisation's own choice holds whatever the default says.
+    expect((await put(cookie, { enabled: false }, onByDefault)).status).toBe(200)
+    expect(await read()).toBe(false)
   })
 
   it('is refused to a member and to a support role', async () => {

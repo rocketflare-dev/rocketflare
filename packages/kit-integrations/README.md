@@ -29,7 +29,7 @@ Imports: `@rocketflare/kit-contracts`, `@rocketflare/kit-core`, `@rocketflare/ki
 one on (`installations.ts`: policy, settings, an own app's client id and sealed secret); a person or an
 admin then makes a connection (`connections.ts`), whose credentials are stored by `credentials.ts`,
 sealed with the row's id as additional data (`management.ts` starts an API-key connection and runs a test), and re-sealed by a nightly job (`rotation.ts`) when
-the key changes. Everything answers 404 unless `FEATURES_ENABLED` names `integrations`.
+the key changes. Everything answers 404 while the `integrations` flag is off.
 
 **A call** (`client/client.ts`): `createIntegrationClient` gives `fetch`, `credentials()` and `sdk()` for one
 connection acting as one party. `fetch` is pinned to `hosts`, attaches the credential, drops it on a redirect
@@ -133,7 +133,8 @@ admins once. Admins switch, read the log and Replay through `outbound.ts`; there
 - **A secret at rest:** `credentials.ts`, bound to its row. Never a column of plain text
 - **A health check or a test of a connection:** `probe.ts`, which says whom it ran as
 - **Something an admin does to a remote MCP server:** an `…As` service in `mcp.ts`, asking the ability of
-  `mcpInstance`; a step of connecting to one, `mcp-connect.ts`; a message of the protocol, `client/mcp-transport.ts`
+  `mcpInstance`; a step of connecting to one, `mcp-connect.ts`; a message of the protocol, `client/mcp-transport.ts`.
+  The policy an organisation starts with is `INTEGRATIONS_MCP_SERVERS_DEFAULT` (`createIntegrationsConfig`)
 - **How a context reaches an integration:** `client/context.ts`, handed by the SDK's contexts, never built by a plugin
 - **A way to call a vendor or to refresh a token:** `client/`, never an integration's own `fetch`. A host is
   allowed only by `hosts`; a message that carries a URL's query, a header or a vendor's body is a leak

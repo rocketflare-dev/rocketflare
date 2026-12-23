@@ -256,11 +256,12 @@ async function kitAgentsTakesEveryHandle(app: Database, mcp: McpDatabase, agents
 
 /** A kit-mcp function takes the app's database and a transaction on its view. */
 async function kitMcpTakesEveryHandle(app: Database, mcp: McpDatabase) {
-  await getMcpSettings(app, 't')
-  await app.transaction(tx => getMcpSettings(tx, 't'))
+  const off = { MCP_ENABLED_DEFAULT: false }
+  await getMcpSettings(app, 't', off)
+  await app.transaction(tx => getMcpSettings(tx, 't', off))
   await mcp.transaction(async tx => {
     expectTypeOf(tx).toEqualTypeOf<McpDatabase>()
-    await getMcpSettings(tx, 't')
+    await getMcpSettings(tx, 't', off)
   })
 }
 
@@ -271,7 +272,7 @@ async function lowerViewIntoAgentsAndMcpFails(ai: AiDatabase, agents: AgentsData
   // @ts-expect-error nor does a transaction opened on it
   await ai.transaction(tx => lastEventSeq(tx, 't', 'r'))
   // @ts-expect-error kit-agents' view has no kit-mcp tables
-  await getMcpSettings(agents, 't')
+  await getMcpSettings(agents, 't', { MCP_ENABLED_DEFAULT: false })
 }
 
 /** Their views into a function still typed `Database` do not compile; `asAppDatabase` widens. */

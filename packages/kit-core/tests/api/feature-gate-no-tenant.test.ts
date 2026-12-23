@@ -2,12 +2,14 @@
  * `requireFeature` for a session with NO organisation. Such a session has no features at all, so
  * the gate used to answer 404 `feature_disabled` where every other tenant-scoped route answers 403
  * `no_tenant` — and the UI, which routes on `no_tenant`, read a missing surface instead. Found in
- * the field. An environment-gated feature this deployment does not ship stays a 404 for everyone.
+ * the field. A feature this deployment does not ship (`FEATURES_DISABLED`, or an environment-gated
+ * one not in `FEATURES_ENABLED`) stays a 404 for everyone.
  */
 
 import { contracts } from '@kit-app/shared/contracts'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import { runsAheadOfRolloutIn } from '@rocketflare/kit-contracts/registry/roles'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -19,8 +21,6 @@ import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.stubEnv('TENANCY_MODE', 'multi')
-// `mcp` is environment-gated: unlisted here, this deployment does not ship it.
-vi.stubEnv('FEATURES_ENABLED', '')
 
 const db = setupTestDatabase()
 
@@ -36,8 +36,9 @@ describe('requireFeature with no organisation selected', () => {
     expect(await json(res)).toMatchObject({ statusCode: 403, code: ERROR_CODES.noTenant })
   })
 
-  it('stays 404 feature_disabled on an environment-gated feature this deployment does not ship', async () => {
-    const res = await request('/api/mcp/settings', { headers: await tenantless() })
+  it('stays 404 feature_disabled on a feature this deployment does not ship', async () => {
+    const env = createTestEnv({ FEATURES_DISABLED: 'mcp' } as never)
+    const res = await request('/api/mcp/settings', { headers: await tenantless() }, { env })
     expect(res.status).toBe(404)
     expect(await json(res)).toMatchObject({ code: ERROR_CODES.featureDisabled })
   })

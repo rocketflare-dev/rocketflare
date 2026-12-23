@@ -9,7 +9,7 @@
  *   organisation's own decision). Every query names the auth context's tenant; a group named in
  *   the connect policy must be this tenant's (`assertGroupsInTenant`).
  * - **A person's own connections, across organisations** (`/api/mcp-connections`): the deployment
- *   gate only (`deploymentFeatures(cfg, units)` ships `mcp`, else 404 `feature_disabled`) — a
+ *   gate only (`shipsCoreFeature(cfg, units, 'mcp')`, else 404 `feature_disabled`) — a
  *   person can always see and end their own, even where an organisation has since turned MCP
  *   off — then a session, never an API key (`assertAccountSession`, 403 `insufficient_scope`),
  *   then the raw id. Every query names the person.
@@ -34,7 +34,7 @@ import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
 import { asAppConfig } from '@rocketflare/kit-core/config/registry'
 import { asAppDatabase } from '@rocketflare/kit-core/db/client'
 import { hasFeature } from '@rocketflare/kit-core/features/internal/flags'
-import { deploymentFeatures } from '@rocketflare/kit-core/features/internal/resolve'
+import { shipsCoreFeature } from '@rocketflare/kit-core/features/internal/resolve'
 import { NotFoundError } from '@rocketflare/kit-core/http/errors'
 import type { Defer } from '@rocketflare/kit-core/http/route-helpers'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
@@ -77,7 +77,7 @@ interface McpAdminScope {
 interface McpOwnScope {
   db: McpDatabase
   cfg: McpConfig
-  /** The installed units: what they add to `FEATURES_ENABLED` decides whether MCP ships at all. */
+  /** The installed units, for whether the deployment ships MCP at all (`shipsCoreFeature`). */
   units: readonly CoreUnit[]
   auth: Pick<AuthContext, 'session' | 'user' | 'actor'>
 }
@@ -94,7 +94,7 @@ function admitAdmin(auth: AuthContext): void {
 
 /** The deployment ships MCP, then a session: an API key acts only within its organisation. */
 function admitOwn(deps: McpOwnScope): void {
-  if (!deploymentFeatures(deps.cfg, deps.units).includes(MCP_FEATURE)) dark()
+  if (!shipsCoreFeature(deps.cfg, deps.units, MCP_FEATURE)) dark()
   assertAccountSession(deps.auth)
 }
 
@@ -107,7 +107,7 @@ export async function getMcpSettingsAs(
   const { db, tenantId, auth, cfg } = deps
   admitAdmin(auth)
   return {
-    settings: await getMcpSettings(db, tenantId),
+    settings: await getMcpSettings(db, tenantId, cfg),
     serverUrl: mcpResourceUrl(cfg),
     organisationServerUrl: mcpResourceUrl(cfg, auth.tenant?.slug),
     serverName: cfg.APP_NAME,
@@ -156,16 +156,20 @@ export function mcpSettingsEvents(
 
 /** `PUT /api/mcp/settings`: any subset; a group must be this tenant's (400 otherwise). */
 export async function updateMcpSettingsAs(
-  deps: McpAdminScope & { defer: Defer },
+  deps: McpAdminScope & {
+    defer: Defer
+    /** The config: `MCP_ENABLED_DEFAULT` decides the switch an organisation with no row keeps. */
+    cfg?: Pick<McpConfig, 'MCP_ENABLED_DEFAULT'>
+  },
   request: UpdateMcpSettingsRequest
 ): Promise<McpSettings> {
-  const { db, tenantId, auth, defer } = deps
+  const { db, tenantId, auth, cfg, defer } = deps
   admitAdmin(auth)
   const patch = { ...request }
   if (patch.connectGroupIds) {
     patch.connectGroupIds = await assertGroupsInTenant(db, tenantId, patch.connectGroupIds)
   }
-  const { before, after } = await updateMcpSettings(db, tenantId, auth.user.id, patch)
+  const { before, after } = await updateMcpSettings(db, tenantId, auth.user.id, patch, cfg)
   for (const event of mcpSettingsEvents(before, after)) {
     defer(() =>
       recordActivityAs(
@@ -199,7 +203,7 @@ export async function listMcpToolsAs(
 ): Promise<McpToolListResponse> {
   const { db, tenantId, auth, cfg, env, platform, units, contracts } = deps
   admitAdmin(auth)
-  const settings = await getMcpSettings(db, tenantId)
+  const settings = await getMcpSettings(db, tenantId, cfg)
   const tools = await listMcpTools(
     db,
     {

@@ -408,7 +408,10 @@ async function currentServer(
   return { ok: true, server: now, connection }
 }
 
-/** The organisation's policy (`mcp.ts`'s rule: no row is `off`), read for this call, never kept. */
+/**
+ * The organisation's policy (`mcp.ts`'s rule: no row is `INTEGRATIONS_MCP_SERVERS_DEFAULT`), read
+ * for this call, never kept.
+ */
 export async function policyOf(
   env: ClientEnv,
   tenantId: string
@@ -417,7 +420,7 @@ export async function policyOf(
     .select({ mcpServers: integrationOrgSettings.mcpServers })
     .from(integrationOrgSettings)
     .where(eq(integrationOrgSettings.tenantId, tenantId))
-  return row?.mcpServers ?? 'off'
+  return row?.mcpServers ?? env.cfg.INTEGRATIONS_MCP_SERVERS_DEFAULT
 }
 
 type ExposureRow = typeof integrationMcpToolExposures.$inferSelect

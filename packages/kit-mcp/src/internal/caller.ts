@@ -158,7 +158,7 @@ export async function resolveMcpMember(
       .limit(1),
     listUserGroups(db, input.tenantId, input.userId),
     listFeatureFlagRows(db, input.tenantId),
-    getMcpSettings(db, input.tenantId),
+    getMcpSettings(db, input.tenantId, cfg),
     listUserDomainGrants(db, input.tenantId, input.userId),
     listDomainSettings(db, input.tenantId),
     input.autonomyLimits ? unitAutonomyLimits(db, input.tenantId) : undefined,

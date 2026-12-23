@@ -1225,7 +1225,7 @@
     }
   },
   "tenantFeatures": {
-    "none": [],
+    "none": ["mcp"],
     "all": ["mcp"]
   }
 }

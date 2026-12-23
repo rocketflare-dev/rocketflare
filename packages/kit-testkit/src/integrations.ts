@@ -309,7 +309,7 @@ export interface DeliverWebhookOptions {
   readonly headers?: Readonly<Record<string, string>>
   /** The query string, for a handshake that carries its token there (`?validationToken=`). */
   readonly query?: Readonly<Record<string, string>>
-  /** The bindings; default a fresh test env. Give the one whose `FEATURES_ENABLED` names `integrations`. */
+  /** The bindings; default a fresh test env. Give one whose `FEATURES_DISABLED` does not name `integrations`. */
   readonly env?: import('@rocketflare/kit-platform-cloudflare/testing/internal/bindings').TestEnv
 }
 
@@ -454,7 +454,6 @@ export interface McpCasesSetup {
 /** A deployment that ships MCP and integrations, as the cases need it. */
 const ON = async () =>
   (await import('./fixtures/mcp')).mcpTestEnv({
-    FEATURES_ENABLED: 'mcp,integrations',
     OAUTH_ENCRYPTION_KEY: TEST_KEY,
   })
 const callMcpTool: typeof import('./fixtures/mcp').callMcpTool = async (...args) =>

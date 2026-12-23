@@ -43,7 +43,7 @@
       },
       {
         "key": "mcp",
-        "environmentGated": true,
+        "environmentGated": false,
         "defaultState": "on",
         "defaultRolloutUnit": "tenant"
       },

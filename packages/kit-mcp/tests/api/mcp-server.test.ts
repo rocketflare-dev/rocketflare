@@ -64,7 +64,7 @@ const bearer = (token: string) => ({ Authorization: `Bearer ${token}` })
 
 describe('the deployment gate', () => {
   it('answers 404 when the deployment does not ship the mcp feature', async () => {
-    const res = await mcpPost(createTestEnv(), '/mcp', LIST)
+    const res = await mcpPost(createTestEnv({ FEATURES_DISABLED: 'mcp' } as never), '/mcp', LIST)
     expect(res.status).toBe(404)
   })
 })

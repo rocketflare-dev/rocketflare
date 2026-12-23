@@ -58,11 +58,12 @@ import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { finishCallback } from '../../src/callback'
-import { MCP_TOOL_RESULT_MAX_CHARS } from '../../src/client/mcp-tools'
+import { MCP_TOOL_RESULT_MAX_CHARS, policyOf } from '../../src/client/mcp-tools'
 import { integrationTools } from '../../src/client/tools'
 import { disconnectConnectionAs, type IntegrationsScope } from '../../src/connections'
 import {
   addMcpServerAs,
+  getMcpPolicyAs,
   listMcpToolsAs,
   refreshMcpToolsAs,
   removeMcpServerAs,
@@ -413,6 +414,28 @@ describe('R7 the organisation’s policy decides, per request', () => {
       })
       expect(fake.calls).toHaveLength(0)
     }
+  })
+
+  it('R7 an organisation that never chose starts at the app’s INTEGRATIONS_MCP_SERVERS_DEFAULT, until it chooses', async () => {
+    const w = await world(db)
+    const asks = { ...cfgZ, INTEGRATIONS_MCP_SERVERS_DEFAULT: 'trusted_only' as const }
+    const policy = async (cfg = cfgZ) =>
+      (await getMcpPolicyAs(as(w, 'member', undefined, { cfg }))).mcpServers
+    expect(await policy()).toBe('off')
+    expect(await policy(asks)).toBe('trusted_only')
+    // The tools read the same answer, and a server may be added without saving a policy first.
+    expect(await policyOf({ db: w.db, cfg: asks } as never, w.tenant.id)).toBe('trusted_only')
+    expect(await policyOf({ db: w.db, cfg: cfgZ } as never, w.tenant.id)).toBe('off')
+    await addMcpServerAs(as(w, 'admin', undefined, { cfg: asks }), {
+      slug: 'acme',
+      title: 'Acme',
+      url: MCP_URL,
+      auth: { kind: 'none' },
+      ownership: 'org',
+    })
+    // Once the organisation saves, its choice holds whatever the default says.
+    await updateMcpPolicyAs(as(w, 'admin', undefined, { cfg: asks }), { mcpServers: 'off' })
+    expect(await policy(asks)).toBe('off')
   })
 
   it('R7 another organisation’s servers never appear, whatever its own policy', async () => {

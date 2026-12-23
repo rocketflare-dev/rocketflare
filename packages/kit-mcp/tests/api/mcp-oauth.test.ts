@@ -105,7 +105,7 @@ describe('discovery documents', () => {
   })
 
   it('every document and endpoint is 404 on a deployment that does not ship mcp', async () => {
-    const off = createTestEnv()
+    const off = createTestEnv({ FEATURES_DISABLED: 'mcp' } as never)
     for (const path of [
       '/.well-known/oauth-protected-resource',
       '/.well-known/oauth-authorization-server',

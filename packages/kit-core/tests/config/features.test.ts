@@ -215,6 +215,28 @@ describe('the environment layer', () => {
       registry[KEY] = original
     }
   })
+
+  it('turns a key off for everyone when the deployment disables it, gated or not, forced on or not', () => {
+    const off = ctx({ environmentDisabled: [KEY] })
+    expect(evaluateFlag(KEY, row({ state: 'on' }), off)).toBe(false)
+    expect(evaluateFlag(KEY, row({ state: 'on', override: true }), off)).toBe(false)
+    expect(evaluateFlag(KEY, row({ override: true }), { ...off, aheadOfRollout: true })).toBe(false)
+    const registry = FEATURE_FLAGS as Record<string, typeof gated>
+    const original = registry[KEY]
+    registry[KEY] = gated
+    try {
+      // Disabled beats enabled when a deployment lists the key in both.
+      expect(
+        evaluateFlag(
+          KEY,
+          row({ state: 'on' }),
+          ctx({ environmentEnabled: [KEY], environmentDisabled: [KEY] })
+        )
+      ).toBe(false)
+    } finally {
+      registry[KEY] = original
+    }
+  })
 })
 
 describe('evaluateFeatures', () => {

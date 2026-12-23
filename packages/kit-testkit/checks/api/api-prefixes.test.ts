@@ -5,8 +5,8 @@
  * list is silently served `index.html`, which reads as "the route works" until somebody parses it.
  *
  * A path under a unit's prefix is an envelope, never HTML. Whether it is 401 (a mount behind
- * `authMiddleware`) or 404 (a prefix with no route there) is the unit's business; both are JSON,
- * and that is what this checks. The kit's own prefixes (`/api`, `/auth`, `/ws`) are kit-core's
+ * `authMiddleware`), 404 (a prefix with no route there) or a document the unit serves there is the
+ * unit's business; each is JSON, an error in the envelope, and that is what this checks. The kit's own prefixes (`/api`, `/auth`, `/ws`) are kit-core's
  * test.
  */
 import { apiPrefixes } from '@rocketflare/kit-core/http/api-prefixes'
@@ -25,7 +25,10 @@ describe('the units’ API prefixes', () => {
         expect(res.headers.get('content-type'), `${path} answered no JSON envelope`).toContain(
           'application/json'
         )
-        expect(await json(res), path).toMatchObject({ statusCode: expect.any(Number) })
+        // An error is the envelope; a success (a discovery document the unit serves) is its JSON.
+        const body = await json<Record<string, unknown>>(res)
+        if (res.status >= 400) expect(body, path).toMatchObject({ statusCode: res.status })
+        else expect(body, path).toEqual(expect.any(Object))
       }
     }
   })

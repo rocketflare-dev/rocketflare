@@ -634,7 +634,7 @@ describe('receiving webhooks', () => {
             eq(integrationConnections.id, gone.connectionId)
           )
         )
-      const dark = createTestEnv({ OAUTH_ENCRYPTION_KEY: KEY })
+      const dark = createTestEnv({ OAUTH_ENCRYPTION_KEY: KEY, FEATURES_DISABLED: 'integrations' })
       const misses = [
         await deliver({ id: crypto.randomUUID() }, {}, { secret: endpoint.secret }),
         await deliver({ id: 'not-a-uuid' }, {}, { secret: endpoint.secret }),

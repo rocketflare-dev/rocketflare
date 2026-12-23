@@ -44,7 +44,9 @@ import { describe, expect, it } from 'vitest'
 import { enqueueRun } from '../../src/runs/internal/runs'
 
 const db = setupTestDatabase()
-const env = createTestEnv()
+// Without integrations: their tools read the organisation's AI tool connections policy in a round
+// trip of their own, after these (`integrationTools`), and this pins the kit's own reads.
+const env = createTestEnv({ FEATURES_DISABLED: 'integrations' } as never)
 const cfg = loadConfig(env)
 
 /** Every client the opener hands out, each with its own recorded statements. */

@@ -96,9 +96,8 @@ export const CORE_FEATURE_FLAGS = {
     environmentGated: false,
   },
   /**
-   * The MCP server and its settings page. Environment-gated: a deployment ships it only when
-   * `FEATURES_ENABLED` names `mcp`; where it ships it is ON for every tenant unless a global admin
-   * narrows the rollout, and each organisation's admins still turn it on for themselves.
+   * The MCP server and its settings page. ON for every tenant unless a global admin narrows the
+   * rollout; each organisation's admins still turn it on for themselves.
    */
   mcp: {
     label: 'MCP server',
@@ -107,14 +106,13 @@ export const CORE_FEATURE_FLAGS = {
       "tools the organisation's admins expose, acting with each member's own permissions.",
     defaultState: 'on',
     defaultRolloutUnit: 'tenant',
-    environmentGated: true,
+    environmentGated: false,
   },
   /**
    * Integrations (`kit:integrations`): connecting the organisation, or each person, to outside
    * services; the Settings → Integrations and My connections pages, and the tools a connection
-   * gives agents. Environment-gated while it is built: a deployment ships it only when
-   * `FEATURES_ENABLED` names `integrations`; where it ships it is ON for every tenant, and each
-   * organisation's admins still turn each integration on.
+   * gives agents. ON for every tenant unless a global admin narrows the rollout; each
+   * organisation's admins still turn each integration, and AI tool connections, on.
    */
   integrations: {
     label: 'Integrations',
@@ -124,7 +122,7 @@ export const CORE_FEATURE_FLAGS = {
       "person's or the organisation's credential.",
     defaultState: 'on',
     defaultRolloutUnit: 'tenant',
-    environmentGated: true,
+    environmentGated: false,
   },
 } satisfies Record<CoreFeatureName, FeatureDefinition>
 
@@ -238,6 +236,11 @@ export interface FeatureEvaluationContext {
   /** Keys this deployment permits at all (`FEATURES_ENABLED`). Only consulted for gated flags. */
   environmentEnabled: readonly string[]
   /**
+   * Keys this deployment turns off for everyone (`FEATURES_DISABLED`), gated or not, whatever the
+   * rollout or an override says. Absent means none.
+   */
+  environmentDisabled?: readonly string[]
+  /**
    * The person's role runs ahead of rollout (`RoleContractOptions.aheadOfRollout`): a flag the
    * deployment ships and the organisation has not overridden is on for them whatever its state,
    * percentage or default. Absent means no.
@@ -260,13 +263,14 @@ function unitIdFor(unit: FeatureRolloutUnit, ctx: FeatureEvaluationContext): str
  * answer two different questions:
  *
  *   1. ENVIRONMENT — does this surface exist in this deployment at all? A `[vars]` decision
- *      (`FEATURES_ENABLED`), fail-closed, no database. This is what lets half-built code be
+ *      (`FEATURES_DISABLED`, then `FEATURES_ENABLED`), fail-closed, no database. This is what lets half-built code be
  *      released to production dark, and it is settled before any row is read.
  *   2. ROLLOUT — among deployments where it exists, which tenants (or users) have it yet? A
  *      database decision a global admin drives from `/admin`: on, off, or a percentage.
  *
  * The composition is total and is written once, here:
  *
+ *   key in FEATURES_DISABLED                         -> false          (layer 1 wins outright)
  *   environmentGated && key not in FEATURES_ENABLED  -> false          (layer 1 wins outright)
  *   a tenant override row exists                     -> override.enabled
  *   state 'on' / 'off'                               -> true / false
@@ -286,7 +290,8 @@ export function evaluateFlagIn<Name extends string>(
 ): boolean {
   const definition: FeatureDefinition | undefined = flags[key]
   if (!definition) return false
-  // Layer 1. An environment that has not opted in never reaches the database state at all.
+  // Layer 1. An environment that turned it off, or has not opted in, never reaches the database.
+  if (ctx.environmentDisabled?.includes(key)) return false
   if (definition.environmentGated && !ctx.environmentEnabled.includes(key)) return false
   // Layer 2. The organisation's override first: the one decision about ONE organisation, which
   // outranks a role the organisation gives its own people.
