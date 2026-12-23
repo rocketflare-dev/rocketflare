@@ -11,7 +11,9 @@
  * `pnpm test web` is the full plan without the other packages.
  *
  * `--kit <id>[,<id>…]|all` adds kit packages' own tests to the run (in an app none are collected,
- * an edited one included: CONCEPTS §13.6); it sets `TEST_KIT_PACKAGES`, the same switch. The `apps/web` `test:*` scripts
+ * an edited one included: CONCEPTS §13.6); it sets `TEST_KIT_PACKAGES`, the same switch. With it a
+ * failing step does not stop the run, so the named packages' tests run even when the app's fail;
+ * the run still exits 1, naming every step that failed. The `apps/web` `test:*` scripts
  * are one-line aliases for these, so no `package.json` names a vitest project.
  *
  * `--changed=<base>` (what `pnpm gate --changed` runs) narrows the run to the tests the change
@@ -411,8 +413,12 @@ const results = []
 /** Each step that ran, with its time: the summary says how much of it came before any test. */
 const timings = []
 let failedStep = null
+const failedSteps = []
+// `--kit`: the package's tests are what was asked for, so an app step that fails before them does
+// not skip them.
+const keepGoing = Boolean(taken.kit)
 for (const [i, step] of plan.steps.entries()) {
-  if (failedStep) {
+  if (failedStep && !keepGoing) {
     results.push({ status: 'not-run' })
     continue
   }
@@ -448,7 +454,8 @@ for (const [i, step] of plan.steps.entries()) {
   const hint = failureHint(step)
   if (hint) console.error(`\n· ${hint}`)
   if (plan.target === 'local' && step.env.DATABASE_DRIVER === 'neon') explainProxy(started)
-  failedStep = step.label
+  failedStep ??= step.label
+  failedSteps.push(step.label)
 }
 rmSync(resultsDir, { recursive: true, force: true })
 // The fixed cost a step pays before any test (`stepTiming`: vitest and its config, then global
@@ -481,6 +488,6 @@ if (recording) {
     }
   }
 }
-if (failedStep) fail(`${failedStep} failed`)
+if (failedStep) fail(`${failedSteps.join('; ')} failed`)
 for (const note of plan.notes) console.log(`\n· ${note}`)
 console.log(`\n✔ pnpm test: ${plan.steps.length} step(s) passed (${plan.target})`)

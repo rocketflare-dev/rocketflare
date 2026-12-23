@@ -1892,7 +1892,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.14.0",
-      "digest": "fe1fd4c110f26564ea5b2b40da960a48a8eb0231d7df3c50242f24e6a0f3bc24",
+      "digest": "6b0a560b343d4efa9a5b73d46ae6ea22ad605d7fb4d7ed90eb717f3dc2004c85",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1951,7 +1951,7 @@
         "bin/test-db-connection.ts": "91df6665879d482ce460421baa983d9b4d07bb8bc79a423bea3fd49cc7780b44",
         "bin/test-db-prune.ts": "5dd263f4dda0ed999b986b322c32b09b41424d74a3a9ae6c965a7e4baa049714",
         "bin/test-tiers.mjs": "8b2f415f06c3313f3dc07faf9cca957065b40bc8d45807b2c36c8925e12cc5a9",
-        "bin/test.mjs": "08fff47830b6cf71c70d0bd2443552d597f4097732c0b48b334b5b9bd77cb2cc",
+        "bin/test.mjs": "29f870829265705586efa1c338eac2e1c3fe1de8c414478c23533b05f750530c",
         "bin/tunnel-dev.mjs": "bbf17abddbb6ea1592aeb119eb50fec2298261d4e42227670bfdfbe9ab598c14",
         "bin/unit-doors.mjs": "f8f40711a8ec95b2392ed27f26b306dce455a748f500faacce28a61c7d93d976",
         "bin/update-check.mjs": "a6d9cdfcc312454ad348993d5c1f74d33ba3667f3032cc411d6fff0d05d42ee5",
