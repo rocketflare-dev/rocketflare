@@ -10,7 +10,7 @@
     "kit-agents": {
       "name": "@rocketflare/kit-agents",
       "version": "1.14.0",
-      "digest": "cf7d06762e5f58f8e5f9d5be35eecc3bc6a998e6fa5ff27f282de7b3fc84ccf2",
+      "digest": "df2bd5186f49b3c0d20a193ab2fbdcb117cf16e39425c76cd492f4b6ff764190",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -109,7 +109,7 @@
         "tests/api/agent-run-committed.test.ts": "556869828eed31d5a290e22bab58dce5cde79c08e9f9e21401e34aadc8398143",
         "tests/api/agent-run-domains.test.ts": "771789c2a4e4d54c769c119ea9ec3c5ef6ffe6ea39668ef2172cc67d7758dd1e",
         "tests/api/agent-run-engine.test.ts": "40ba1f733225bb1a33fe7a54ed4cb8f8fdaabd219d984a9618b78dae72b8906a",
-        "tests/api/agent-run-invocation-cache.test.ts": "45190eae73b8ab9f4264b3a72308362c9074634be22e37960364abb499b2b035",
+        "tests/api/agent-run-invocation-cache.test.ts": "cea5bfe64033a133127f32a6794bd8907bae9d14f552bb9aee4241f4d7e7cda9",
         "tests/api/agent-run-model-retry.test.ts": "18106f2582060bac9f6ca70ed158715247edd91bf2d64db0c19dfb354c50ab01",
         "tests/api/agent-run-no-provider.test.ts": "19d9b9327aec34060da30063c32060b4496410478a626d9ff68e3d110454cd6f",
         "tests/api/agent-run-outcome.test.ts": "c45187d502202df12578fbc76132d666c6aa79562d876fdc8579cc4575058023",
@@ -159,7 +159,7 @@
     "kit-ai": {
       "name": "@rocketflare/kit-ai",
       "version": "1.14.0",
-      "digest": "4a9130c134ed1d09543a34c0a47477ed17a0ef5e8ec89daf87f7a213ea80a594",
+      "digest": "fc6fb688c64b833d56b91e912af8de774dd2754b86c8b3301c8d83fa8c291107",
       "dependencies": {
         "@ag-ui/encoder": "1.0.4",
         "@anthropic-ai/sdk": "1.23.0",
@@ -248,7 +248,7 @@
         "src/knowledge/tables/knowledge-facts.ts": "25f34b9805e18f8b2a9e11541a3f33cf65b3b99d66fedb7cbc14163f52c69754",
         "src/knowledge/tables/knowledge-value-judgements.ts": "a7f8b470376e1a11876dd5cc60406b7dde98fb049d8200875947c7900345fd8e",
         "src/knowledge/tools/get-document.ts": "643278c951227582586373c4487b734cb0ba0b18b568d33a2f9056f269c7c29d",
-        "src/knowledge/tools/index.ts": "1da033818ccc55344191fae9466bc25e545100a134f8cf870449701576a30ecc",
+        "src/knowledge/tools/index.ts": "ed834b7062b408c838182bdfe869130cd142c248516bc86f342c95d74fb5f1fa",
         "src/knowledge/tools/internal/event-summary.ts": "b5f04991364c8b43562ea501f432743940b0cb55374268f06c0e2075e0bb8fb4",
         "src/knowledge/tools/internal/tool-units.ts": "bf27dd762f1e3ec3115c5f86a58834baa35ec77190c8a901461bb226729ddc7f",
         "src/knowledge/tools/list-documents.ts": "c10ab43aff03b8c8010bb4a901fdd8886d2dbc35a627efe09ccae2b4ab37562f",
@@ -1183,7 +1183,7 @@
     "kit-integrations": {
       "name": "@rocketflare/kit-integrations",
       "version": "1.14.0",
-      "digest": "b500381de8025052a52cbe83c90c93552f49725cd74a431d9e08663e70658678",
+      "digest": "d15999db13e26063c85bf9c53888285feea3f09d0cdd07386cc37cc58b1ac7d2",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1218,7 +1218,7 @@
         "src/client/mcp-transport.ts": "b3d6201584346019384cab8c45455f60b66a8963a2c450e77c5f5a40bb478058",
         "src/client/oauth.ts": "8d92d8682993db8f0c55317126a7fc254c443b9ac9eb6f386321268ba46a1f3c",
         "src/client/tokens.ts": "18aeec91c2c8c731027c9750f772892861471273cfcdea3de80a15c4ef0eff7e",
-        "src/client/tools.ts": "621544f66dda2ff8457d3dbe7b5210ec9766adc16312800d7f64ca1ba8011dd9",
+        "src/client/tools.ts": "6f6e189153980eb5dd3cdb62632358bfd77caf1a021485fc03f4151550865acd",
         "src/client/url-guard.ts": "7775c7803fb3250cfdb2218ec33df4885a087d177696a6e871644e32416a3a8e",
         "src/config.ts": "6b78dba12a79b60793265992eb8fc8fd32f212cb3cfbbf3c2ec1ed1e4c540ae8",
         "src/connect.ts": "6e8b4f3f648a8fabff27b2ac7b49d6ffb23184b78b388249de87da5b45afd1f0",
@@ -1318,7 +1318,7 @@
     "kit-mcp": {
       "name": "@rocketflare/kit-mcp",
       "version": "1.14.0",
-      "digest": "82b30bdbad263ece604f05eff8f575b40db9fd6bac23fab3fe1920fd338c5ce6",
+      "digest": "3116a96978528922d21a2ad95f1c312423587f39b1c4620a5d3bc99197572c46",
       "dependencies": {
         "@modelcontextprotocol/server": "2.4.0",
         "drizzle-orm": "0.45.4",
@@ -1360,7 +1360,7 @@
         "tests/api/mcp-oauth-admission.test.ts": "74a5dec10b726560aa392ee9d8077b25f09b4e7a9d769e377686b77680d2f9cb",
         "tests/api/mcp-oauth.test.ts": "0d9b455e457d460ac66e36e720fbdd306850d7a5fe34fc6eaf00f782da3a3e6a",
         "tests/api/mcp-prompts.test.ts": "6631cd2a9bdf95639c5890e1aca7cd7782d7980f796d4317462b193b350a707a",
-        "tests/api/mcp-reads-per-method.test.ts": "77344ae78a89c494c1ec561a29f4ba53ceded4c8b5fff653fa6f9205054a5cdc",
+        "tests/api/mcp-reads-per-method.test.ts": "43868904c0eb77c635ce1247eb3752fca43611a229dae53793e0d057199a7dcb",
         "tests/api/mcp-server.test.ts": "ac474c9fa926fb1eaab902e0751890c1883f8aaecef02cb50e11dd53ff59633e",
         "tests/api/mcp-settings.test.ts": "00bdfe2f03730e18bf52171ed2d0ce1f8ff17ca61f92a241472e639faa8b4e01",
         "tests/api/security/mcp-call-limits.test.ts": "ae12fc5c6625258753f752c9d18086fdf6eb4976531a4df5711de03b7d61ca7a",

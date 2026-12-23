@@ -75,10 +75,11 @@ export async function assembleAgentTools(
 ): Promise<{ tools: Tool[]; owners: Map<string, string> }> {
   const log = loggerFor(ctx.cfg, {})
   const units = openUnits(ctx)
-  // The units' builders and the knowledge tools' reads start together.
-  const [contributed, knowledge] = await Promise.all([
+  // The units' builders, the kit units' (integrations) and the knowledge tools' reads start together.
+  const [contributed, knowledge, kitBuilt] = await Promise.all([
     Promise.allSettled(units.map(async p => (await pluginTools(p, ctx)) ?? [])),
     knowledgeTools(ctx, units, log),
+    buildKitUnitTools(ctx),
   ])
   const owners = new Map<string, string>()
   const fromPlugins = admittedPluginTools(
@@ -97,8 +98,9 @@ export async function assembleAgentTools(
     (pluginId, tool, problem) =>
       loggerFor(ctx.cfg, { pluginId }).warn({ tool }, `plugin tool left out: ${problem}`)
   )
-  const fromKitUnits = await kitUnitTools(
+  const fromKitUnits = admitKitUnitTools(
     ctx,
+    kitBuilt,
     new Set([...knowledge, ...fromPlugins].map(t => t.name))
   )
   for (const { tool, owner } of fromKitUnits) owners.set(tool.name, owner)
@@ -108,19 +110,31 @@ export async function assembleAgentTools(
   return { tools, owners }
 }
 
+type KitUnitBuild = {
+  readonly units: readonly AgentToolContext['units'][number][]
+  readonly built: PromiseSettledResult<Tool[]>[]
+}
+
+/** The kit units' builders, started with the others ({@link admitKitUnitTools} admits their names). */
+async function buildKitUnitTools(ctx: AgentToolContext): Promise<KitUnitBuild> {
+  const units = ctx.units.filter(unit => unit.kind === 'kit' && unit.tools)
+  const built = await Promise.allSettled(
+    units.map(async unit => (await pluginTools(unit, ctx)) ?? [])
+  )
+  return { units, built }
+}
+
 /**
  * The tools a KIT unit contributes through its own `tools` builder (`kit:integrations`, whose
  * tools are the ones the plugins' and domains' integrations declare). Each tool is owned by the
  * unit that declared it, which the builder says with {@link ownTool}, else by the kit unit; names
  * are admitted by the same rule as a plugin's, and a builder that throws is logged and skipped.
  */
-async function kitUnitTools(
+function admitKitUnitTools(
   ctx: AgentToolContext,
+  { units: kitUnits, built }: KitUnitBuild,
   taken: ReadonlySet<string>
-): Promise<{ tool: Tool; owner: string }[]> {
-  const kitUnits = ctx.units.filter(unit => unit.kind === 'kit' && unit.tools)
-  if (kitUnits.length === 0) return []
-  const built = await Promise.allSettled(kitUnits.map(unit => pluginTools(unit, ctx) ?? []))
+): { tool: Tool; owner: string }[] {
   const out: { tool: Tool; owner: string }[] = []
   const names = new Set(taken)
   built.forEach((result, i) => {

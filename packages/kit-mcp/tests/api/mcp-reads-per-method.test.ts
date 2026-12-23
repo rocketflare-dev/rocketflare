@@ -61,9 +61,7 @@ withServerPlugins([
 ] as unknown as AnyServerPlugin[])
 
 const db = setupTestDatabase()
-// Without integrations: their tools read the organisation's AI tool connections policy in a round
-// trip of their own, after these (`integrationTools`), and this pins the kit's own reads.
-const env = mcpTestEnv({ FEATURES_DISABLED: 'integrations' })
+const env = mcpTestEnv()
 const config = loadConfig(env)
 
 const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }
