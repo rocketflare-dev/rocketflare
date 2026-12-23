@@ -36,6 +36,7 @@ import { INTEGRATION_CONNECT_CARD } from '@rocketflare/kit-contracts/integration
 import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
 import { loggerFor } from '@rocketflare/kit-core/observability/logger'
 import { and, eq } from 'drizzle-orm'
+import { requesterMayUse } from '../access'
 import { INTEGRATIONS_FEATURE } from '../connections'
 import type { IntegrationClient } from '../define'
 import { type IntegrationUnit, registeredIntegrations } from '../registry'
@@ -82,6 +83,9 @@ function delegating(integrationId: string): IntegrationClient {
     },
   }
 }
+
+/** What a call answers when its requester may no longer use the integration. */
+const UNAVAILABLE_HINT = 'This integration is not available to you. Ask an admin for access.'
 
 const ownerOf = (c: { ownerType: 'org' | 'user'; ownerUserId: string | null }) =>
   c.ownerType === 'user' ? `user:${c.ownerUserId}` : 'org'
@@ -149,6 +153,8 @@ async function declaredIntegrationTools(ctx: AgentToolContext, env: ClientEnv): 
   for (const registered of declared) {
     const { definition } = registered
     if (!on.has(definition.id)) continue
+    // The requester's ability on this integration, as the screens ask it.
+    if (!requesterMayUse(ctx, definition.id)) continue
     let built: readonly Tool[]
     try {
       built = isDeclaredMcp(definition)
@@ -271,6 +277,10 @@ function wrap(
     ...base,
     async handler(input, call) {
       const outer = activeToolAudit()
+      if (!requesterMayUse(ctx, definition.id)) {
+        outer?.note({ integration: definition.id, connectionId: null, actingAs: null })
+        return JSON.stringify({ error: 'integration_unavailable', hint: UNAVAILABLE_HINT })
+      }
       const resolution = await resolveConnection(env, {
         tenantId: ctx.scope.tenantId,
         integrationId: definition.id,

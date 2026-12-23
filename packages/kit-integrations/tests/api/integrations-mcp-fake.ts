@@ -43,9 +43,9 @@ export interface FakeMcpOptions {
   era?: 'modern' | 'legacy' | 'dual'
   /** The modern versions it takes; any other is refused with `UnsupportedProtocolVersion`. */
   modernVersions?: string[]
-  /** The caching hints on `tools/list` (modern): `ttlMs` (null leaves it out) and `cacheScope`. */
+  /** The caching hints on `tools/list` (modern): `ttlMs` and `cacheScope` (null leaves either out). */
   ttlMs?: number | null
-  cacheScope?: 'public' | 'private'
+  cacheScope?: 'public' | 'private' | null
   tools?: FakeTool[]
   /** Tools per `tools/list` page; every page but the last carries a `nextCursor`. */
   pageSize?: number
@@ -185,7 +185,7 @@ export function fakeMcpServer(options: FakeMcpOptions = {}) {
     }
     const hints = {
       ...(opts.ttlMs === null ? {} : { ttlMs: opts.ttlMs ?? 300_000 }),
-      cacheScope: opts.cacheScope ?? 'public',
+      ...(opts.cacheScope === null ? {} : { cacheScope: opts.cacheScope ?? 'public' }),
     }
     if (method === 'server/discover') {
       return answer({

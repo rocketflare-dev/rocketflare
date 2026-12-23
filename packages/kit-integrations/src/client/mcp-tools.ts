@@ -46,6 +46,7 @@ import { loggerFor } from '@rocketflare/kit-core/observability/logger'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
+import { requesterMayUse } from '../access'
 import type { ConnectionRow } from '../connections'
 import {
   approvalOf,
@@ -86,6 +87,13 @@ const ownerOf = (c: Pick<ConnectionRow, 'ownerType' | 'ownerUserId'>) =>
 
 const answer = (error: string, hint: string) => JSON.stringify({ error, hint })
 
+/** What a call answers when its requester may no longer use the organisation's MCP servers. */
+const unavailable = (server: Pick<McpServerRow, 'title'>) =>
+  [
+    'mcp_tool_unavailable',
+    `${server.title} is not available to you. Ask an admin for access.`,
+  ] as const
+
 /**
  * The remote MCP tools this organisation offers, for `ctx`'s tenant. `taken` are the names already
  * in the set (the declared integrations' tools): a remote tool with one of them is left out, never
@@ -97,6 +105,9 @@ export async function remoteMcpTools(
   taken: ReadonlySet<string> = new Set()
 ): Promise<Tool[]> {
   const tenantId = ctx.scope.tenantId
+  // The requester may read the organisation's MCP servers, or nothing is offered; a scope naming a
+  // person who is no longer the requester uses none.
+  if (!requesterMayUse(ctx, MCP_INTEGRATION_ID)) return []
   const policy = await policyOf(env, tenantId)
   if (policy === 'off') return []
   const servers = await env.db
@@ -190,6 +201,7 @@ function connectTool(
         : []
     },
     async handler() {
+      if (!requesterMayUse(ctx, MCP_INTEGRATION_ID)) return answer(...unavailable(server))
       const acting: ActingParty = requesterUserId
         ? { actor: ctx.actor, userId: requesterUserId, actingAs: 'person', runId: null }
         : { actor: ctx.actor, userId: null, actingAs: `system:${UNIT}`, runId: null }
@@ -260,6 +272,10 @@ function remoteTool(
     ...tool,
     async handler(input, call) {
       const outer = activeToolAudit()
+      if (!requesterMayUse(ctx, MCP_INTEGRATION_ID)) {
+        outer?.note({ integration: MCP_INTEGRATION_ID, mcpServer: server.slug, connectionId: null })
+        return answer(...unavailable(server))
+      }
       const acting: ActingParty = requesterUserId
         ? {
             actor: ctx.actor,

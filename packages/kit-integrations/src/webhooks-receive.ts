@@ -6,7 +6,8 @@
  *
  * The order of work, each step before the next:
  *
- *   1. **Rate limit**, per endpoint (or integration) and client IP: 429.
+ *   1. **Rate limit**, per client IP across every target, then per endpoint (or integration) and
+ *      client IP: 429.
  *   2. **The raw body**, read with a cap (`INTEGRATION_WEBHOOK_MAX_BODY_BYTES`): 413 over it.
  *   3. **Who may have signed it**: an endpoint's own secret (and the one before it while a rotation
  *      overlaps, `previous_secret_valid_until`), or in `app` mode the operator's app secret, named by
@@ -77,6 +78,13 @@ export const INTEGRATION_WEBHOOK_MAX_BODY_BYTES = 256 * 1024
  * what the vendor may send in all.
  */
 export const INTEGRATION_WEBHOOK_RATE_LIMIT = { max: 300, windowSeconds: 60 } as const
+
+/**
+ * Deliveries one client IP may send a minute whatever the target: the bucket every delivery counts
+ * against before an id is looked up, so ids that resolve to nothing cannot each open a fresh
+ * bucket. Generous, because a vendor's address delivers to every organisation's endpoints.
+ */
+const INTEGRATION_WEBHOOK_IP_RATE_LIMIT = { max: 3000, windowSeconds: 60 } as const
 
 /** The largest answer a handshake may give: a token echoed, a challenge, an HMAC. */
 export const INTEGRATION_WEBHOOK_HANDSHAKE_MAX_BYTES = 4096
@@ -152,7 +160,13 @@ export async function receiveWebhook(
   const now = env.now?.() ?? new Date()
   const known = wellFormed(target)
 
-  // 1. Rate limit: per target and IP. A malformed id shares one bucket, so it cannot grow the keys.
+  // 1. Rate limit: per IP across every target first, so ids that resolve to nothing share one
+  // bound; then per target and IP. A malformed id shares one bucket, so it cannot grow the keys.
+  await enforceRateLimit(
+    env.limiter,
+    `rl:hooks:integrations:ip:${delivery.ip}`,
+    INTEGRATION_WEBHOOK_IP_RATE_LIMIT
+  )
   await enforceRateLimit(
     env.limiter,
     `rl:hooks:integrations:${target.mode}:${known ? target.id : '-'}:${delivery.ip}`,

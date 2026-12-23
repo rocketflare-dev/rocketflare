@@ -30,6 +30,7 @@ import {
   ConflictError,
   ForbiddenError,
   isUniqueViolation,
+  NotFoundError,
 } from '@rocketflare/kit-core/http/errors'
 import { openSecret, sealSecret } from '@rocketflare/kit-core/identity/providers/internal/keyring'
 import {
@@ -41,6 +42,7 @@ import { enqueueJob } from '@rocketflare/kit-core/jobs/internal/producer'
 import { actorOfAuth } from '@rocketflare/kit-core/permissions/internal/actor'
 import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
+import { mayRenewOwner } from './access'
 import { installationBaseUrl } from './base-url'
 import { appCredentials } from './client/app'
 import { createIntegrationClient } from './client/client'
@@ -201,15 +203,23 @@ async function consumeOnce(scope: ConnectScope, subject: string): Promise<boolea
   return inserted.length > 0
 }
 
-/** Existing connection to reconnect, loaded under the caller's ability to change it. */
+/**
+ * Existing connection to reconnect, loaded under the caller's ability to change it. It must be of
+ * the owner asked for, and a person's own connection is reconnected only by that person: changing
+ * a connection never lets anyone put their credential behind someone else's account.
+ */
 async function reconnectTarget(
   scope: IntegrationsScope,
   integrationId: string,
+  owner: 'org' | 'user',
   reconnectId: string | undefined
 ): Promise<ConnectionRow | null> {
   if (!reconnectId) return null
   const row = await loadConnectionFor(scope, reconnectId, 'update')
   if (row.integrationId !== integrationId) throw new BadRequestError('Not that integration')
+  if (row.ownerType !== owner || !mayRenewOwner(row, scope.auth.user.id)) {
+    throw new NotFoundError('Not found: connection')
+  }
   return row
 }
 
@@ -246,7 +256,7 @@ export async function startConnectAs(
     input.integrationId,
     input.owner
   )
-  await reconnectTarget(scope, input.integrationId, input.reconnectId)
+  await reconnectTarget(scope, input.integrationId, input.owner, input.reconnectId)
   const oauth = oauthRegistered(registered, input.flow)
   if (input.flow === 'admin_consent' && input.owner !== 'org') {
     throw new BadRequestError('Admin consent connects the organisation', 'flow_not_allowed')
@@ -588,7 +598,12 @@ export async function stepConnectAs(
       'invalid_state'
     )
   }
-  const reconnect = await reconnectTarget(scope, state.integrationId, state.reconnectId)
+  const reconnect = await reconnectTarget(
+    scope,
+    state.integrationId,
+    state.owner,
+    state.reconnectId
+  )
   const oauth = oauthRegistered(registered, state.flow)
   const title = registered.definition.title
   const env = envOf(scope)
@@ -799,7 +814,7 @@ export async function connectClientCredentialsAs(
   input: { integrationId: string; label?: string; reconnectId?: string }
 ): Promise<IntegrationConnection> {
   const { installation, registered } = await assertMayConnect(scope, input.integrationId, 'org')
-  const reconnect = await reconnectTarget(scope, input.integrationId, input.reconnectId)
+  const reconnect = await reconnectTarget(scope, input.integrationId, 'org', input.reconnectId)
   const oauth = oauthRegistered(registered, 'client_credentials')
   const env = envOf(scope)
   const title = registered.definition.title
@@ -845,7 +860,12 @@ export async function connectApiKeyAs(
   }
 ): Promise<IntegrationConnection> {
   const { registered } = await assertMayConnect(scope, input.integrationId, input.owner)
-  const reconnect = await reconnectTarget(scope, input.integrationId, input.reconnectId)
+  const reconnect = await reconnectTarget(
+    scope,
+    input.integrationId,
+    input.owner,
+    input.reconnectId
+  )
   const auth = registered.definition.auth.find(a => a.kind === 'api_key')
   if (auth?.kind !== 'api_key') {
     throw new BadRequestError(

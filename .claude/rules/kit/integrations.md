@@ -190,8 +190,8 @@ All three sit under the organisation's MCP policy (`off` refuses everything) and
 - **Every problem says what happened and what to do**, with the button that fixes it. An app rewords a
   vendor's sign-in error with `errorWords`, never by editing the kit's words
 - A credential is write-only in every form. Show "Saved", never the value
-- Who sees a screen is the ability on the row (`Integration`, `IntegrationConnection`) plus the flag, never a
-  role name. Change it with `withCells` or `withAppRoles` (`.claude/skills/rf-how-do-i/roles.md`)
+- Who sees a screen, and who is offered an integration's tools, is the ability on the row (`Integration`,
+  `IntegrationConnection`) plus the flag, never a role name. Change it with `withCells` or `withAppRoles` (`.claude/skills/rf-how-do-i/roles.md`)
 
 ## Testing
 
