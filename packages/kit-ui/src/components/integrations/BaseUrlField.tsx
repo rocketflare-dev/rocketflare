@@ -37,7 +37,7 @@ export function BaseUrlField({
   return (
     <form
       noValidate
-      className="space-y-1 pl-[3.25rem]"
+      className="space-y-1"
       onSubmit={e => {
         e.preventDefault()
         setTouched(true)
@@ -49,7 +49,7 @@ export function BaseUrlField({
         }
       }}
     >
-      <label htmlFor={id} className="text-sm font-medium">
+      <label htmlFor={id} className="block text-sm font-medium">
         {field.label}
       </label>
       <div className="flex flex-wrap items-start gap-2">

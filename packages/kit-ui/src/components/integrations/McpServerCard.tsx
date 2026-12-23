@@ -51,7 +51,14 @@ import {
 import { usePermissions } from '../../hooks/usePermissions'
 import { instanceOf } from '../permissions/AbilityContext'
 import { ConfirmModal, Modal, SectionPanelSkeleton } from '../shared'
-import { TechnicalDetails } from './CardSection'
+import {
+  CardHeader,
+  Fact,
+  FactGroup,
+  Facts,
+  NothingConnected,
+  TechnicalDetails,
+} from './CardSection'
 import { EditMcpServerForm } from './EditMcpServerForm'
 import {
   ConnectionFacts,
@@ -288,28 +295,92 @@ export function McpServerCard({
     )
   }
 
+  const actions = (
+    <>
+      {canMain && !reason && (
+        <button
+          type="button"
+          className="btn btn-sm btn-primary pointer-coarse:min-h-11"
+          disabled={busy}
+          onClick={() =>
+            action === 'test' && target
+              ? runTest(target.id)
+              : begin(action === 'reconnect' ? target?.id : disconnectedOf(connections)?.id)
+          }
+        >
+          {mainLabel}
+        </button>
+      )}
+      {reason && admitted && mayManageOwn && (
+        <button
+          type="button"
+          className="btn btn-sm btn-primary pointer-coarse:min-h-11"
+          disabled={busy}
+          onClick={() => (mine[0] ? runTest(mine[0].id) : begin(undefined, 'user'))}
+        >
+          {mine[0]
+            ? test.isPending
+              ? TESTING_LABEL
+              : 'Test your account'
+            : 'Connect your own account'}
+        </button>
+      )}
+      {live.length > 0 && mayManage && admitted && (
+        <button
+          type="button"
+          className="btn btn-sm btn-outline pointer-coarse:min-h-11"
+          disabled={busy}
+          onClick={() => {
+            setResult(null)
+            setConfirming('off')
+          }}
+        >
+          {TURN_OFF_LABEL}
+        </button>
+      )}
+      {mayConfigure && (
+        <button
+          type="button"
+          className="btn btn-sm btn-outline pointer-coarse:min-h-11"
+          disabled={busy}
+          onClick={() => setEditing(true)}
+        >
+          Edit
+        </button>
+      )}
+      {mayRemove && (
+        <button
+          type="button"
+          className="btn btn-sm btn-outline text-error pointer-coarse:min-h-11"
+          disabled={busy}
+          onClick={() => setConfirming('remove')}
+        >
+          Remove
+        </button>
+      )}
+    </>
+  )
+
   return (
-    <li className="surface-panel space-y-4" aria-label={server.title}>
-      <div className="space-y-3">
-        <div className="flex items-start gap-3">
-          <IntegrationMark title={server.title} iconUrl={server.logo} />
-          <div className="min-w-0 flex-1 space-y-1">
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-              <div className="min-w-0">
-                <h3 className="text-base font-semibold">{server.title}</h3>
-                <p className="truncate text-sm text-muted">{connectionKindLine(server.url)}</p>
-              </div>
-              <div className="flex items-center gap-2">
-                {checked && admitted && <span className="text-xs text-muted">{checked}</span>}
-                {admitted ? (
-                  <StatusBadge status={status} off={false} />
-                ) : (
-                  <span className="badge badge-neutral badge-soft shrink-0">
-                    {statusLabel('disconnected')}
-                  </span>
-                )}
-              </div>
-            </div>
+    <li className="space-y-4" aria-label={server.title}>
+      <CardHeader
+        mark={<IntegrationMark title={server.title} iconUrl={server.logo} />}
+        title={server.title}
+        subtitle={connectionKindLine(server.url)}
+        status={
+          <>
+            {admitted ? (
+              <StatusBadge status={status} off={false} />
+            ) : (
+              <span className="badge badge-neutral badge-soft shrink-0">
+                {statusLabel('disconnected')}
+              </span>
+            )}
+            {checked && admitted && <span className="text-xs text-muted">{checked}</span>}
+          </>
+        }
+        sentence={
+          <>
             <p
               className={`text-sm text-secondary ${showProblem && broken && problem ? 'flex items-start gap-2' : ''}`}
             >
@@ -321,129 +392,58 @@ export function McpServerCard({
               )}
               <span>{admitted ? sentence : reason}</span>
             </p>
-          </div>
-        </div>
-
-        <div className="pl-[3.25rem]">
-          <TestOutcome title={server.title} result={result} />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 pl-[3.25rem]">
-          {canMain && !reason ? (
-            <button
-              type="button"
-              className="btn btn-sm btn-primary pointer-coarse:min-h-11"
-              disabled={busy}
-              onClick={() =>
-                action === 'test' && target
-                  ? runTest(target.id)
-                  : begin(action === 'reconnect' ? target?.id : disconnectedOf(connections)?.id)
-              }
-            >
-              {mainLabel}
-            </button>
-          ) : (
-            reason &&
-            admitted && (
-              <>
-                <p className="text-sm text-muted">{reason}</p>
-                {mayManageOwn && (
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-primary pointer-coarse:min-h-11"
-                    disabled={busy}
-                    onClick={() => (mine[0] ? runTest(mine[0].id) : begin(undefined, 'user'))}
-                  >
-                    {mine[0]
-                      ? test.isPending
-                        ? TESTING_LABEL
-                        : 'Test your account'
-                      : 'Connect your own account'}
-                  </button>
-                )}
-              </>
-            )
-          )}
-          {live.length > 0 && mayManage && admitted && (
-            <button
-              type="button"
-              className="btn btn-sm btn-ghost pointer-coarse:min-h-11"
-              disabled={busy}
-              onClick={() => {
-                setResult(null)
-                setConfirming('off')
-              }}
-            >
-              {TURN_OFF_LABEL}
-            </button>
-          )}
-          {mayConfigure && (
-            <button
-              type="button"
-              className="btn btn-sm btn-ghost pointer-coarse:min-h-11"
-              disabled={busy}
-              onClick={() => setEditing(true)}
-            >
-              Edit
-            </button>
-          )}
-          {mayRemove && (
-            <button
-              type="button"
-              className="btn btn-sm btn-ghost pointer-coarse:min-h-11"
-              disabled={busy}
-              onClick={() => setConfirming('remove')}
-            >
-              Remove
-            </button>
-          )}
-        </div>
-      </div>
+            {reason && admitted && <p className="text-sm text-muted">{reason}</p>}
+          </>
+        }
+        outcome={<TestOutcome title={server.title} result={result} />}
+        actions={actions}
+      />
 
       {mayConfigure && admitted && (
-        <div className="border-t border-[color:var(--border-subtle)] pt-4">
-          <McpToolPicker
-            serverId={server.id}
-            title={server.title}
-            canRefresh={live.length > 0 || connections.length > 0 || mine.length > 0}
-            policy={rule}
-          />
-        </div>
+        <McpToolPicker
+          serverId={server.id}
+          title={server.title}
+          canRefresh={live.length > 0 || connections.length > 0 || mine.length > 0}
+          policy={rule}
+        />
       )}
 
       {scope === 'mine' && admitted && mayManage && live[0] && (
-        <div className="border-t border-[color:var(--border-subtle)] pt-4">
-          <McpToolPicker
-            serverId={server.id}
-            title={server.title}
-            canRefresh={false}
-            policy={rule}
-            connectionId={live[0].id}
-          />
-        </div>
+        <McpToolPicker
+          serverId={server.id}
+          title={server.title}
+          canRefresh={false}
+          policy={rule}
+          connectionId={live[0].id}
+        />
       )}
 
       <TechnicalDetails>
-        <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
-          <dt>Address</dt>
-          <dd className="break-all">{server.url}</dd>
-          <dt>Agents name its tools</dt>
-          <dd className="break-all">{server.slug}_…</dd>
-          <dt>Sign-in</dt>
-          <dd>{MCP_AUTH_CHOICES.find(c => c.value === server.auth.kind)?.label}</dd>
-          <dt>Whose account</dt>
-          <dd>{MCP_OWNERSHIP_CHOICES.find(c => c.value === server.ownership)?.label}</dd>
-          <dt>Protocol</dt>
-          <dd>Model Context Protocol (MCP)</dd>
-        </dl>
+        <FactGroup>
+          <Facts>
+            <Fact name="Address">
+              <span className="break-all">{server.url}</span>
+            </Fact>
+            <Fact name="Agents name its tools">
+              <span className="break-all">{server.slug}_…</span>
+            </Fact>
+            <Fact name="Sign-in">
+              {MCP_AUTH_CHOICES.find(c => c.value === server.auth.kind)?.label}
+            </Fact>
+            <Fact name="Whose account">
+              {MCP_OWNERSHIP_CHOICES.find(c => c.value === server.ownership)?.label}
+            </Fact>
+            <Fact name="Protocol">Model Context Protocol (MCP)</Fact>
+          </Facts>
+        </FactGroup>
         {connections.length === 0 ? (
-          <p>Nothing is connected yet.</p>
+          <NothingConnected />
         ) : (
           connections.map(c => (
             <ConnectionFacts
               key={c.id}
               connection={c}
-              heading={connections.length > 1 ? c.label : null}
+              heading={connections.length > 1 ? c.label : 'Connection'}
             />
           ))
         )}

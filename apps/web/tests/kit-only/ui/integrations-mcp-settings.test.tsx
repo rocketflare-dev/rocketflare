@@ -265,8 +265,8 @@ const inGroup = () => screen.getByRole('tablist', { name: 'Integrations' })
 /** The page's plain words: everything but each card's "Technical details" section. */
 function mainViewText(root: HTMLElement): string {
   const clone = root.cloneNode(true) as HTMLElement
-  for (const h of clone.querySelectorAll('h4')) {
-    if (h.textContent === 'Technical details') h.closest('section')?.remove()
+  for (const h of clone.querySelectorAll('h1, h2, h3, h4, h5, h6')) {
+    if (h.textContent === 'Technical details') h.closest('[role="region"]')?.remove()
   }
   // What the form's fields hold (a typed address) is the person's own text, not the screen's.
   for (const input of clone.querySelectorAll('input, select, textarea')) input.remove()
@@ -893,9 +893,9 @@ describe('Settings → AI tool connections', () => {
       within(within(c).getByRole('list', { name: 'Read-only tools' })).getAllByRole('listitem')
     await within(c).findByRole('heading', { name: /^Read-only tools/ })
     expect(rows()).toHaveLength(8)
-    fireEvent.click(within(c).getByRole('button', { name: 'Show more read-only tools' }))
+    fireEvent.click(within(c).getByRole('button', { name: 'Show 3 more read-only tools' }))
     expect(rows()).toHaveLength(11)
-    expect(within(c).queryByRole('button', { name: 'Show more read-only tools' })).toBeNull()
+    expect(within(c).queryByRole('button', { name: /^Show \d* ?more read-only tools/ })).toBeNull()
     fireEvent.click(within(c).getByRole('button', { name: 'Show less read-only tools' }))
     expect(rows()).toHaveLength(8)
     // The group's choice covers the tools not shown too, in one request.

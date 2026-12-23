@@ -117,7 +117,12 @@ export function EditMcpServerForm({
       }}
     >
       <div className="space-y-1">
-        <h2 id={`${id}-title`} ref={heading} tabIndex={-1} className="text-lg font-semibold">
+        <h2
+          id={`${id}-title`}
+          ref={heading}
+          tabIndex={-1}
+          className="text-base font-semibold leading-6"
+        >
           Edit {server.title}
         </h2>
         <p className="text-sm text-secondary">
@@ -131,7 +136,7 @@ export function EditMcpServerForm({
         </label>
         <input
           id={`${id}-name`}
-          className={`input input-bordered w-full ${titleProblem ? 'input-error' : ''}`}
+          className={`input input-bordered w-full max-w-xl ${titleProblem ? 'input-error' : ''}`}
           autoComplete="off"
           maxLength={120}
           value={title}
@@ -147,7 +152,7 @@ export function EditMcpServerForm({
         </label>
         <input
           id={`${id}-address`}
-          className={`input input-bordered w-full ${addressProblem ? 'input-error' : ''}`}
+          className={`input input-bordered w-full max-w-xl ${addressProblem ? 'input-error' : ''}`}
           type="url"
           inputMode="url"
           autoComplete="off"
@@ -188,12 +193,16 @@ export function EditMcpServerForm({
       )}
 
       <div className="flex flex-wrap gap-2">
-        <button type="submit" className="btn btn-primary" disabled={update.isPending}>
+        <button
+          type="submit"
+          className="btn btn-sm btn-primary pointer-coarse:min-h-11"
+          disabled={update.isPending}
+        >
           {update.isPending ? 'Saving…' : 'Save'}
         </button>
         <button
           type="button"
-          className="btn btn-ghost"
+          className="btn btn-sm btn-outline pointer-coarse:min-h-11"
           onClick={onDone}
           disabled={update.isPending}
         >

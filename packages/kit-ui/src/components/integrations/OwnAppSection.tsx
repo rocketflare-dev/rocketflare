@@ -11,7 +11,7 @@ import type {
 } from '@rocketflare/kit-contracts/integrations'
 import { useState } from 'react'
 import { formatDate } from '../../display/format'
-import { CardSection } from './CardSection'
+import { CardSection, Fact, Facts } from './CardSection'
 
 export interface OwnAppSectionProps {
   integration: IntegrationDescriptor
@@ -57,48 +57,51 @@ export function OwnAppSection({ integration, installation, busy, onSave }: OwnAp
   }
 
   return (
-    <CardSection title={`Use your own ${integration.title} app`}>
-      <p className="text-sm text-muted">
-        Your organisation can sign in with its own {integration.title} app instead of the one this
-        service provides. Choose this when your company's rules ask for it.
-      </p>
-      {own ? (
-        <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm text-muted">
-          <dt>App ID</dt>
-          <dd className="break-all">{installation?.ownAppClientId}</dd>
-          <dt>App secret</dt>
-          <dd>{saved ? 'Saved' : 'Not saved yet'}</dd>
-          {installation?.ownAppSecretExpiresAt && (
-            <>
-              <dt>Ends on</dt>
-              <dd>{formatDate(installation.ownAppSecretExpiresAt)}</dd>
-            </>
+    <CardSection
+      title={`Use your own ${integration.title} app`}
+      description={`Your organisation can sign in with its own ${integration.title} app instead of the one this service provides. Choose this when your company's rules ask for it.`}
+      actions={
+        <>
+          <button
+            type="button"
+            className="btn btn-sm btn-outline"
+            disabled={busy}
+            onClick={openForm}
+          >
+            {own ? 'Change your app' : `Use your own ${integration.title} app`}
+          </button>
+          {own && (
+            <button
+              type="button"
+              className="btn btn-sm btn-outline"
+              disabled={busy}
+              onClick={() => void onSave({ appMode: 'operator' }).catch(() => undefined)}
+            >
+              Use the provided app again
+            </button>
           )}
-        </dl>
+        </>
+      }
+    >
+      {own ? (
+        <Facts>
+          <Fact name="App ID">
+            <span className="break-all">{installation?.ownAppClientId}</span>
+          </Fact>
+          <Fact name="App secret">{saved ? 'Saved' : 'Not saved yet'}</Fact>
+          {installation?.ownAppSecretExpiresAt && (
+            <Fact name="Ends on">{formatDate(installation.ownAppSecretExpiresAt)}</Fact>
+          )}
+        </Facts>
       ) : (
-        <p className="text-sm text-muted">
+        <p className="text-sm text-secondary">
           Now using the app this service provides for {integration.title}.
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={openForm}>
-          {own ? 'Change your app' : `Use your own ${integration.title} app`}
-        </button>
-        {own && (
-          <button
-            type="button"
-            className="btn btn-sm btn-ghost"
-            disabled={busy}
-            onClick={() => void onSave({ appMode: 'operator' }).catch(() => undefined)}
-          >
-            Use the provided app again
-          </button>
-        )}
-      </div>
       {open && (
         <form
           id={formId}
-          className="space-y-4"
+          className="max-w-xl space-y-4 border-t border-[color:var(--border-subtle)] pt-4"
           onSubmit={e => {
             e.preventDefault()
             void save()
@@ -149,7 +152,12 @@ export function OwnAppSection({ integration, installation, busy, onSave }: OwnAp
             <button type="submit" className="btn btn-sm btn-primary" disabled={!complete || busy}>
               Save
             </button>
-            <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={close}>
+            <button
+              type="button"
+              className="btn btn-sm btn-outline"
+              disabled={busy}
+              onClick={close}
+            >
               Cancel
             </button>
           </div>

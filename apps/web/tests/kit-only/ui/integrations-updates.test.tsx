@@ -306,10 +306,12 @@ describe('Settings → an integration → Updates', () => {
         ),
     })
     const section = await renderCalendar(role)
-    const name = 'Show more recent updates'
-    // The first click shows the rest of the page it has; the next reads the next ten.
-    fireEvent.click(await within(section).findByRole('button', { name }))
-    fireEvent.click(within(section).getByRole('button', { name }))
+    const name = /^Show \d* ?more recent updates/
+    // The first click shows the rest of the page it has; the next reads the next ten (two are left).
+    fireEvent.click(
+      await within(section).findByRole('button', { name: 'Show 5 more recent updates' })
+    )
+    fireEvent.click(within(section).getByRole('button', { name: 'Show 2 more recent updates' }))
     await waitFor(() =>
       expect(fetchMock.mock.calls.some(([url]) => String(url).includes('pageSize=20'))).toBe(true)
     )

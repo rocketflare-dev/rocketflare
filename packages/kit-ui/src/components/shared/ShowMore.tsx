@@ -1,3 +1,4 @@
+import { ChevronDownIcon, ChevronUpIcon } from '@heroicons/react/24/outline'
 import { type ReactNode, useState } from 'react'
 
 /** How many items a long list shows before "Show more". */
@@ -9,15 +10,19 @@ export interface ShowMoreProps<T> {
   initial?: number
   /** Renders the items to show now: the first few, or all of them. */
   children: (shown: readonly T[]) => ReactNode
-  /** What the items are, for the buttons' names: "recent sends" reads "Show more recent sends". */
+  /** What the items are, for the buttons' names: "recent sends" reads "Show 5 more recent sends". */
   noun?: string
-  /** The server holds more than `items`: "Show more" past the end asks for them. */
-  more?: { onMore: () => void; pending?: boolean }
+  /**
+   * The server holds more than `items`: "Show more" past the end asks for them. `count` is how many
+   * the next page brings, when it is known, so the button can say so.
+   */
+  more?: { onMore: () => void; pending?: boolean; count?: number }
 }
 
 /**
- * A long list in place: its first few items, then "Show more" for the rest and "Show less" to fold
- * it back. The section around it stays visible with its heading; only the list's length changes.
+ * A long list in place: its first few items, then a button that says how many more there are
+ * ("Show 19 more") and "Show less" to fold it back. The buttons sit under the list, on its left
+ * edge. The section around it stays visible with its heading; only the list's length changes.
  */
 export function ShowMore<T>({
   items,
@@ -30,17 +35,18 @@ export function ShowMore<T>({
   const long = items.length > initial
   const shown = expanded || !long ? items : items.slice(0, initial)
   const canMore = (long && !expanded) || more !== undefined
-  const name = (verb: string) => (noun ? `${verb} ${noun}` : undefined)
+  const count = long && !expanded ? items.length - initial : more?.count
+  const moreWords = count ? `Show ${count} more` : 'Show more'
   return (
     <>
       {children(shown)}
       {(canMore || (expanded && long)) && (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 pt-3">
           {canMore && (
             <button
               type="button"
-              className="btn btn-xs btn-ghost pointer-coarse:min-h-11"
-              aria-label={name('Show more')}
+              className="btn btn-sm btn-outline gap-1 pointer-coarse:min-h-11"
+              aria-label={noun ? `${moreWords} ${noun}` : undefined}
               disabled={more?.pending === true && (expanded || !long)}
               onClick={() => {
                 if (long && !expanded) setExpanded(true)
@@ -50,16 +56,18 @@ export function ShowMore<T>({
                 }
               }}
             >
-              Show more
+              <ChevronDownIcon className="size-4" aria-hidden />
+              {moreWords}
             </button>
           )}
           {expanded && long && (
             <button
               type="button"
-              className="btn btn-xs btn-ghost pointer-coarse:min-h-11"
-              aria-label={name('Show less')}
+              className="btn btn-sm btn-outline gap-1 pointer-coarse:min-h-11"
+              aria-label={noun ? `Show less ${noun}` : undefined}
               onClick={() => setExpanded(false)}
             >
+              <ChevronUpIcon className="size-4" aria-hidden />
               Show less
             </button>
           )}
