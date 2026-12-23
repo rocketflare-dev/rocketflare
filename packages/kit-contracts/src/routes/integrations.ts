@@ -211,7 +211,7 @@ const MCP_SIGN_IN_UNAVAILABLE = {
 const MCP_SERVER_UNREACHABLE = {
   status: 502,
   code: 'mcp_server_unreachable',
-  when: 'the server did not answer `tools/list`, or refused the credential',
+  when: 'the server did not answer `tools/list`, or refused the credential; at sign-in, its address did not answer at all',
 }
 
 /** `GET /api/integrations/mcp/policy`: which remote MCP servers the organisation allows. */
@@ -340,6 +340,7 @@ export const startIntegrationMcpConnectionRoute = defineRoute({
     ALREADY_CONNECTED,
     CREDENTIAL_REFUSED,
     MCP_SIGN_IN_UNAVAILABLE,
+    MCP_SERVER_UNREACHABLE,
   ],
 })
 

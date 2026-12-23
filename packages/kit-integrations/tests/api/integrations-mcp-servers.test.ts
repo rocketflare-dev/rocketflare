@@ -491,7 +491,10 @@ describe('OAuth', () => {
       token_endpoint_auth_method: 'none',
     })
     expect(() =>
-      clientMetadataDocument({ ...APP, FEATURES_ENABLED: [] } as IntegrationsScope['cfg'], [])
+      clientMetadataDocument(
+        { ...APP, FEATURES_DISABLED: ['integrations'] } as IntegrationsScope['cfg'],
+        []
+      )
     ).toThrow(expect.objectContaining({ statusCode: 404, code: 'feature_disabled' }))
   })
 
@@ -893,6 +896,22 @@ describe('MCP 2026-07-28', () => {
     expect(error).toMatchObject({ statusCode: 502, code: 'mcp_sign_in_unavailable' })
     expect((error as Error).message).toContain('public https address')
     expect((error as Error).message).toContain('http://localhost:3000')
+  })
+
+  it('a sign-in to an address that does not answer says so, not that the server has no sign-in', async () => {
+    const w = await world(db)
+    await allow(w)
+    const added = await addMcpServerAs(as(w, 'admin'), body({ auth: { kind: 'oauth2' } }))
+    const nowhere = {
+      fetch: async () => {
+        throw new TypeError('fetch failed')
+      },
+    }
+    const error = await startMcpConnectionAs(as(w, 'admin', nowhere as never), added.id, {
+      owner: 'org',
+    }).catch((e: unknown) => e)
+    expect(error).toMatchObject({ statusCode: 502, code: 'mcp_server_unreachable' })
+    expect((error as Error).message).toContain('could not be reached')
   })
 
   it('the cached tool list honours its ttlMs and cacheScope; a list with no hint is the admin’s to refresh', async () => {

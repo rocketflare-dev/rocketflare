@@ -266,6 +266,13 @@ export async function startMcpConnectionAs(
       (scope.client?.now ?? (() => new Date()))()
     )
   } catch (error) {
+    if (error instanceof McpOAuthError && error.code === 'unreachable') {
+      throw new ApiError(
+        502,
+        `${server.title} could not be reached at ${new URL(server.url).host}. Check the address.`,
+        'mcp_server_unreachable'
+      )
+    }
     if (error instanceof McpOAuthError) throw SIGN_IN_UNAVAILABLE(server.title)
     throw error
   }
