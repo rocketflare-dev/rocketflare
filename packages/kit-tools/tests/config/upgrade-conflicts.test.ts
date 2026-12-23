@@ -282,7 +282,10 @@ describe('a conflict that cannot be written with markers', () => {
 
   it('a clean merge that places a name twice: the app file kept, the merge beside the report', () => {
     const base = Buffer.from('export const a = 1\n\nexport const z = 26\n')
-    const mine = Buffer.from('export const a = 1\nexport const b = 2\n\nexport const z = 26\n')
+    // The app's own `c` too: its change is not wholly the release's.
+    const mine = Buffer.from(
+      'export const a = 1\nexport const b = 2\nexport const c = 3\n\nexport const z = 26\n'
+    )
     const target = Buffer.from('export const a = 1\n\nexport const z = 26\nexport const b = 2\n')
     const out = decide({ base, mine, target, parse: null })
     expect(out.writes).toEqual([])
@@ -293,6 +296,40 @@ describe('a conflict that cannot be written with markers', () => {
       kit: 'conflicts/packages/kit-alpha/src/a.ts.new',
     })
     expect(out.conflicts[0].why).toMatch(/declares b 2 times/)
+  })
+
+  it("an app that backported the release's change: the release's file taken, said so", () => {
+    // The app added `b` (as the release does, elsewhere); the release also changes `a` and `z`.
+    const base = Buffer.from('export const a = 1\n\nexport const z = 26\n')
+    const mine = Buffer.from('export const a = 1\n  export const b = 2\n\nexport const z = 26\n')
+    const target = Buffer.from(
+      'export const a = 10\n\nexport const z = 260\nexport const b = 2\nexport const y = 25\n'
+    )
+    const out = decide({ base, mine, target, parse: null })
+    expect(out.conflicts).toEqual([])
+    expect(out.writes).toEqual([
+      { path: 'packages/kit-alpha/src/a.ts', entry: { kind: 'file', bytes: target } },
+    ])
+    expect(out.notes).toEqual([
+      {
+        path: 'packages/kit-alpha/src/a.ts',
+        note: expect.stringContaining("the app's change is already in the release"),
+      },
+    ])
+    // Both placed it at one spot: a clean merge with one `b`, as before.
+    const sameSpot = Buffer.from('export const a = 1\nexport const b = 2\n\nexport const z = 260\n')
+    const clean = decide({ base, mine: sameSpot, target: sameSpot, parse: null })
+    expect(clean.writes).toEqual([])
+    // A line the app removed that the release keeps: not the release's change, so not taken.
+    const k = 'export const k = 0\n'
+    const removed = decide({
+      base: Buffer.from(`${k}${base}`),
+      mine: Buffer.from(`export const b = 2\n${base}`),
+      target: Buffer.from(`${k}${target}`),
+      parse: null,
+    })
+    expect(removed.notes).toEqual([])
+    expect(removed.conflicts).toHaveLength(1)
   })
 
   it("the report says plainly that the kit's change is not offered again", () => {

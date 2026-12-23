@@ -1541,7 +1541,7 @@
     "kit-testkit": {
       "name": "@rocketflare/kit-testkit",
       "version": "1.14.0",
-      "digest": "07b08cd18c0c9ff7aa5298b25fda37e8eccf240d4dcff3a91feb9afb77804258",
+      "digest": "4f257fbe30900a4641ffb8d46aad5fa9cdfdefc8deef4da0c5e454ee75bb9241",
       "dependencies": {
         "@iarna/toml": "2.2.5",
         "@modelcontextprotocol/client": "2.4.0",
@@ -1572,7 +1572,7 @@
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "README.md": "79db2f0f0035006a1726acb29137c78eba9dabb496b84b9b6d47f9dbf75e463a",
-        "ROUTE-CASES.md": "3194b4792f9d604047ecaf6f3b2674bd957c9f42cc190d56bd76fcdd14f898a6",
+        "ROUTE-CASES.md": "689effb8aa599487d7e76f27c9849a943ed10f7535610590dd8688b32ec55960",
         "checks/api/agent-recordings.test.ts": "49f2bf2ae2ac87b2a1204d19224edd1eeafc79b7f81541f0f4ed2b14f6b550fa",
         "checks/api/api-prefixes.test.ts": "59c256a3947e492f08258b92d71cccf579d58b39f53151af400c7a890f124941",
         "checks/api/middleware-once.test.ts": "b8d51a77d68eb2898a7eea5fa90c7c76dc619686c5fc4a791dfce887d76f8c49",
@@ -1892,7 +1892,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.14.0",
-      "digest": "2cbe366ff4f094e5e0f82fb05c1739acebd11b1e6d5cf17bbebe96d3962a3c56",
+      "digest": "2f92c3b164474d032d6f9302f419bee88d09a54335aa5fa693c7c58ae1de691b",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -2167,8 +2167,8 @@
         "src/upgrade/legacy-lock.mjs": "0314aa6770fc68a9d0ea0671f937daaf014761f03470ec322a0f0731300b1b26",
         "src/upgrade/moved-tests.d.mts": "2562943c8f25a64ad4f3f366dc580de678b6000b800de3c03cf17e4929888777",
         "src/upgrade/moved-tests.mjs": "4f8e7957e5fa26e5c2fc12d71e032c884aae32a6fce86668fb59988665708e04",
-        "src/upgrade/package-merge.d.mts": "33c77e4bfd8d5576a65792ee29a3d23b1c8a246a93726d87ac19d45755f688bf",
-        "src/upgrade/package-merge.mjs": "b4658129fb85eac72d85a7e531936bc4c8748ed8d605d42d86ae47726b77e0f8",
+        "src/upgrade/package-merge.d.mts": "44dacbcc9ce65a6a12ade3f5351cdb01b51aeaee5913492f0f57b48ee8838df8",
+        "src/upgrade/package-merge.mjs": "e5ff5641b6687260e3ee4ffa5b03be63d8695b00781ff6974413b48abc71222e",
         "src/upgrade/plugin-compat.d.mts": "01e81f57300bbdadcc9f47f40f0098496afd32ef6e717ac1a405fe9376ab24ad",
         "src/upgrade/plugin-compat.mjs": "e06c7c37312610903c29930a190b17655f31cf0ae6096b2640af09ec1c3a1fa7",
         "src/upgrade/release-manifest.d.mts": "1216fe106e090a43d655b8bace36069f95cba0aba699466759e16e6e8342171b",
@@ -2340,7 +2340,7 @@
         "tests/config/upgrade-after-install.test.ts": "3290c20bc5dde25abfd725ba6156ec869924ea333ad0df8050dfa0006c13ec9a",
         "tests/config/upgrade-anchored-edits.test.ts": "bda65246d8749aff03af6e2d70325fba9eae8b8676e39796f4dfda3309c2edf0",
         "tests/config/upgrade-apply.test.ts": "189ab0cb62133f3062a597dcca3b786198ebe9c3b0c1a0f7a13c109c61477436",
-        "tests/config/upgrade-conflicts.test.ts": "1c66265daf7791c5b1e7ccf871289296a6252ec3c3db459abfae18dbd8ce7e26",
+        "tests/config/upgrade-conflicts.test.ts": "568e44d9d6dcaa2c7eeced26ec2fcb750905fa11dfb783f467c92632afe6fbea",
         "tests/config/upgrade-gated-steps.test.ts": "b9667319f09e0fce484f9c2d32f047df01cbff6ac93986161f3ec651c78ea03c",
         "tests/config/upgrade-handover.test.ts": "e847637f66a35d6ca2c012fc8c8577f11db3455b8d2df658074f08502521df3b",
         "tests/config/upgrade-json-merge.test.ts": "7ab93a921ea70bf7a7f9013b12c77f221fea55dbdd726515dd954989957c4f80",
