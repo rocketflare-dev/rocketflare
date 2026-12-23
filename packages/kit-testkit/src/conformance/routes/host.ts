@@ -170,6 +170,11 @@ export interface RouteHost extends Waivable {
     pastTheWindow(org: RouteOrganisation, conversationId: string): Promise<void>
     /** Make the app's chat model answer every following turn with `text`, calling no tool. */
     chatReply(text: string): void
+    /**
+     * A pending tool call chat asked the organisation's owner to approve, on the owner's
+     * conversation `conversationId`; its id.
+     */
+    chatAsk?(org: RouteOrganisation, conversationId: string): Promise<string>
   }
   /** Agents of the app: an exclusive one and a batchable one, each with an input it takes. */
   readonly agents: {

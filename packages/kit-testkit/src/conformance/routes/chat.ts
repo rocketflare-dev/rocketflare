@@ -18,6 +18,9 @@
  * - C8 PROMISED: `getChatApprovalRoute`, `answerChatApprovalRoute` and `continueChatApprovalRoute`
  *   answer an ask that is not the caller's (an unknown id, or one on another member's conversation)
  *   with their declared 404, and nothing runs.
+ * - C9 PROMISED: the same three routes answer the caller's own ask: it reads as pending, a decline
+ *   answers it `cancelled`, and continuing streams the assistant's turn to `RUN_FINISHED`. An app
+ *   that did not mount them fails here, where C8's 404 could not tell.
  */
 import {
   answerChatApprovalRoute,
@@ -45,6 +48,7 @@ import {
   NO_SUCH_ID,
   once,
   type RouteHost,
+  required,
 } from './host'
 
 export const describeChatRoutes = conformance(
@@ -174,6 +178,34 @@ export const describeChatRoutes = conformance(
           declared(continueChatApprovalRoute, 404)
         )
       }
+    })
+
+    it('C9 chat.approvals: the caller reads, declines and continues their own ask', async () => {
+      const o = await org()
+      const id = await create(o.owner)
+      const params = { id, approvalId: await required(host.seed.chatAsk, 'seed.chatAsk')(o, id) }
+      const read = (await expectAnswer(
+        host,
+        getChatApprovalRoute,
+        await callAs(host, getChatApprovalRoute, o.owner, { params })
+      )) as { status: string }
+      expect(read.status).toBe('pending')
+      const answered = (await expectAnswer(
+        host,
+        answerChatApprovalRoute,
+        await callAs(host, answerChatApprovalRoute, o.owner, {
+          params,
+          body: { status: 'cancelled' },
+        })
+      )) as { status: string }
+      expect(answered.status).toBe('cancelled')
+      host.seed.chatReply('Understood.')
+      const events = await expectStream(
+        host,
+        continueChatApprovalRoute,
+        await callAs(host, continueChatApprovalRoute, o.owner, { params })
+      )
+      expect(events.at(-1)?.type).toBe('RUN_FINISHED')
     })
 
     const unknown = () => ({ params: { id: NO_SUCH_ID } })

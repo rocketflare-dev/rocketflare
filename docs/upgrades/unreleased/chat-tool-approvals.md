@@ -9,6 +9,8 @@ manual: false
 exports:
   - row: kit-ai/./config#aiConfig
     change: compatible
+  - row: kit-testkit/./conformance/routes/host#RouteHost
+    change: compatible
   - row: kit-ai/./tool-loop/agent-loop#runStreamingChat
     change: compatible
   - row: kit-contracts/./errors#ERROR_CODES
@@ -41,7 +43,7 @@ Chat asks a person before a tool that needs approval runs: a card shows what it 
 
 ## How to apply
 
-- In the app's edited `apps/web/src/api/routes/chat.ts`, add the kit's three `/conversations/:id/approvals/:approvalId` routes (read, answer, `…/continue`) and their imports. <!-- applies: edited apps/web/src/api/routes/chat.ts; done: apps/web/src/api/routes/chat.ts approvals/:approvalId/continue -->
+- In the app's edited `apps/web/src/api/routes/chat.ts`, add the kit's three `/conversations/:id/approvals/:approvalId` routes (read, answer, `…/continue`) and their imports: the gate's route conformance case `route:chat` C9 fails without them. <!-- applies: edited apps/web/src/api/routes/chat.ts; done: apps/web/src/api/routes/chat.ts approvals/:approvalId/continue -->
 - In the app's edited `apps/web/src/ui/pages/chat/ChatPage.tsx`, take `continueAfter` from `useSendMessage` and pass it to the transcript's `cardContext` as `continueAfterApproval`. <!-- applies: edited apps/web/src/ui/pages/chat/ChatPage.tsx; done: apps/web/src/ui/pages/chat/ChatPage.tsx continueAfterApproval=\{continueAfter\} -->
 - People see two changes in chat: the composer is one rounded field with the send button inside it and a short hint below, and a tool that needs approval shows a card with Approve and Cancel. <!-- applies: info -->
 - `CHAT_APPROVAL_TTL_SECONDS` (optional, default 600) is how long a person has to answer an approval card; set it in `[vars]` of both tomls only to change it. <!-- applies: info -->
