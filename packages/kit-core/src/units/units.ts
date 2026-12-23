@@ -34,8 +34,8 @@ import type { Actor } from '../permissions/internal/actor'
 import type { RoleMatrix } from '../permissions/roles'
 import type { Platform } from '../platform/types'
 import type { Realtime } from '../realtime/internal/realtime'
-import { KIT_HOURLY_CRON } from './internal/kit-hourly-cron'
 import { KIT_UNIT_IDS } from './internal/kit-unit-ids'
+import { KIT_HOURLY_CRON } from './kit-hourly-cron'
 
 /** `kit` for the kit's own units; a plugin and an app domain are the units an app governs. */
 export type CoreUnitKind = 'kit' | 'plugin' | 'domain'

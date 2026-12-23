@@ -37,11 +37,11 @@ describe("the kit's own crons", () => {
   })
 
   it('are each dispatched by a kit unit', () => {
-    // The hourly expression is kit-core's `KIT_HOURLY_CRON`, which the agents and integrations
-    // units key their hourly tasks on.
+    // The hourly expression is kit-core's `KIT_HOURLY_CRON` (a leaf beside the unit list), which
+    // the agents and integrations units key their hourly tasks on.
     const units = [
       'kit-core/unit',
-      'kit-core/jobs/internal/scheduled',
+      'kit-core/units/kit-hourly-cron',
       'kit-agents/unit',
       'kit-mcp/unit',
     ]

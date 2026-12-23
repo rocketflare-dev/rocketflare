@@ -35,7 +35,7 @@ import type { Actor } from '../../permissions/internal/actor'
 import { systemActor } from '../../permissions/internal/system-actor'
 import type { CoreHost, Invocation } from '../../platform/host'
 import type { Platform } from '../../platform/types'
-import { KIT_HOURLY_CRON } from '../../units/internal/kit-hourly-cron'
+import { KIT_HOURLY_CRON } from '../../units/kit-hourly-cron'
 import { type CoreUnit, KIT_UNIT_IDS, ownerUnitId } from '../../units/units'
 import { platformActingAs } from './job-actor'
 
