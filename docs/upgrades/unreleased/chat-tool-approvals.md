@@ -1,8 +1,7 @@
 ---
 breaking: false
 migrations:
-  - "chat_tool_approvals: a tool call chat asked a person to approve, until they answer"
-  - "chat_tool_approvals.outcome and continued_at: what the card says happened, and the one continuation"
+  - "chat_tool_approvals: a new tenant table with row-level security, a tool call waiting for a person's answer and its outcome"
 areas: [api, database, config, ui, security]
 touches_surfaces: []
 requires_surfaces: []
@@ -36,13 +35,9 @@ exports:
 
 Chat asks a person before a tool that needs approval runs: a card shows what it will send with Approve and Cancel, and Approve re-checks the tool, then runs it once as them.
 
-- A tool with `requiresApproval` (or `requiresApprovalWhen` answering yes) is now offered in the kit's chat. Its call never runs in the turn: it is stored in `chat_tool_approvals` (the input with its digest, the person, the conversation, `expiresAt`), the model is told it is waiting, and the turn shows the card `<unit id>.approve-tool-call` (`CHAT_APPROVAL_CARD`), which the kit's chat renders for every unit.
-- New routes `GET` and `POST /api/chat/conversations/:id/approvals/:approvalId` (`answerChatApproval`, `@rocketflare/kit-agents/interrupts/chat-approvals`): only the person asked, in their own conversation, before it expires and before they write again; one compare-and-set on `pending` (a second answer is 409 `approval_not_pending`). Approve rebuilds the tool for the person and refuses with 409 `approval_unavailable` when it is no longer offered or no longer asks (the policy, the tool's choice, autonomy limit, the unit's door) or its stored input changed; then it runs the stored input under one `tool.called` row whose `approval` names the approval and the approver, inside a trace naming who asked and who approved. The outcome, or the decline, joins the conversation as a `tool` message the next turn reads.
-- Once the person answers (approved and run, or declined), the card says what happened in plain words, with the result's own short summary when the tool gave one ("Approved: published q4-report", "Approved, but it did not work: …", "Declined."), and the assistant goes on by itself: `POST /api/chat/conversations/:id/approvals/:approvalId/continue` (`continueChatApprovalRoute`, `prepareChatTurn`'s `afterApprovalId`) streams a turn over the thread as it stands, reading the outcome once, with no user message added, under the same budget, metering and history rules as a reply. Once per answer (409 `approval_not_continuable`), only the person asked, never after they wrote again, and it never runs the call again. `ChatCardContext.continueAfterApproval` and `useSendMessage().continueAfter` wire it in the browser.
-- A remote MCP server's tools that ask first (every tool of a server not allowed to run without asking, and a write of any server) are now offered in chat too. They still never reach the app's own `/mcp`, nor does any gated tool.
-- Under an organisation's `approve` limit, a chat tool that asks on every call is no longer refused; `suggest` still refuses it, and a refused tool no longer asks first.
-- New optional variable `CHAT_APPROVAL_TTL_SECONDS` (default 600). A plugin's `streamChat` still withholds gated tools.
-- Chat's composer is one rounded field with the send button inside it, body-size text that grows with the message up to a limit, and a quiet hint below (`ChatPage.tsx`).
+- A tool with `requiresApproval` (or `requiresApprovalWhen` answering yes) is now offered in chat. Its call is stored, the card asks, Approve re-checks and runs it under one audit row naming the approver, and the assistant then goes on by itself. Routes under `/api/chat/conversations/:id/approvals/:approvalId` (read, answer, `/continue`). `docs/CONCEPTS.md` §9.
+- A remote MCP server's tools that ask first are now offered in chat too, never on the app's own `/mcp`. Under an organisation's `approve` limit a tool that asks on every call is no longer refused; `suggest` still refuses it.
+- Chat's composer is one rounded field with the send button inside it, text that grows with the message, and a quiet hint below.
 
 ## How to apply
 

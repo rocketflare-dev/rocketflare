@@ -227,6 +227,7 @@ Maintainers only, from an up-to-date `main`, with `gh` logged in and Docker runn
    - `⚠ <plugin> fails on main`: from the plugin matrix, which tests `main` as pushed, not your local commits. Decide
      whether the plugin or the kit is fixed first. Without `gh` the matrix is not checked
    - a summary of several sentences: cut it to one, in the note and in `CHANGELOG.md`
+   - a note over 150 lines: fold each additive feature into one block (`docs/upgrades/README.md`, "Writing one")
 3. **Verify**: `node packages/kit-tools/bin/release-check.mjs --tag X.Y.Z && pnpm gate`.
 4. **Commit, check, tag and push** with the line the release prints:
 

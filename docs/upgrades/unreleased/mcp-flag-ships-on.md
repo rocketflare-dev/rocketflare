@@ -18,11 +18,9 @@ exports:
 
 The `mcp` flag ships on with no `FEATURES_ENABLED` entry, a new `FEATURES_DISABLED` var turns any flag off for the whole deployment, and the app can choose in code whether new organisations start with the MCP server on.
 
-- `mcp` is no longer `environmentGated`, so Settings → MCP server appears in every organisation, and the server stays off until the organisation's admin turns it on there. `/mcp` answers a caller with no credential 401 with a `WWW-Authenticate` challenge, a signed-in caller whose organisation has not turned it on 403 (not 404), and 404 only where the flag is off (`FEATURES_DISABLED`).
-- New `[vars]` key `FEATURES_DISABLED` (comma-separated flag keys): a key listed there is off for every organisation and person, gated or not, whatever Admin → Feature flags or an organisation's override says. It wins over `FEATURES_ENABLED` and a unit's `deploymentFeatures`, and also applies to cron tasks, the admin list (shown as not available here) and the public webhook routes.
-- New `createMcpConfig({ MCP_ENABLED_DEFAULT: true })` (`@rocketflare/kit-mcp/config`), used in place of `mcpConfig`, makes the MCP server start on in every organisation whose admins have never saved Settings → MCP server. A deployment can override it with `MCP_ENABLED_DEFAULT` in `[vars]`. With nothing set it stays off.
-- `updateMcpSettingsAs` takes an optional `cfg`, so a save that leaves `enabled` out keeps the app's default.
-- The settings item moves from a "Connections" group into the AI group and is named "MCP server" (`apps/web/src/ui/pages/settings/tabs.ts`), so it is not confused with AI tool connections.
+- Settings → MCP server appears in every organisation, now in the AI group, and the server stays off until the organisation's admin turns it on. `/mcp` answers a caller with no credential 401 with a `WWW-Authenticate` challenge, a signed-in caller whose organisation has not turned it on 403, and 404 only where the flag is off.
+- `FEATURES_DISABLED` (comma-separated flag keys) turns a flag off for every organisation and person, whatever Admin → Feature flags, an override, `FEATURES_ENABLED` or a unit's `deploymentFeatures` says; cron tasks and public routes included. `SETUP.md` 2.8.
+- `createMcpConfig({ MCP_ENABLED_DEFAULT: true })` in place of `mcpConfig` starts the MCP server on in every organisation whose admins never saved its settings. §19.
 
 ## How to apply
 
