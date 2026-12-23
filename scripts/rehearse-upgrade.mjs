@@ -46,6 +46,7 @@ import {
   checkoutState,
   envPairs,
   gateFailures,
+  givenRelease,
   outRefusal,
   readReport,
   refCommit,
@@ -219,14 +220,23 @@ async function main() {
     })
   }
   const kitVersion = JSON.parse(readFileSync(path.join(KIT_ROOT, 'package.json'), 'utf8')).version
-  const version = opts.to ?? nextVersion(kitVersion)
+  let given = null
+  if (opts.kit) {
+    try {
+      given = givenRelease(opts.kit, opts.to ?? nextVersion(kitVersion))
+    } catch (err) {
+      die(`--kit ${opts.kit} is not a release repository: ${err.message}`, 1)
+    }
+  }
+  // A given release's own version, unless `--to` names another.
+  const version = opts.to ?? given?.version ?? nextVersion(kitVersion)
   console.log(
     `· rehearsal ${version} · scratch ${run} · out ${opts.out} · load ${loadavg()[0].toFixed(1)}`
   )
 
   let kit
   if (opts.kit) {
-    kit = { dir: opts.kit, version, sha: null, built: false }
+    kit = given
   } else {
     console.log(`▶ scratch release ${version} from this checkout's HEAD`)
     try {

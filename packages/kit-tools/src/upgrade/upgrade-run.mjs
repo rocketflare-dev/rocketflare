@@ -1013,7 +1013,11 @@ function applyPlan({ root, plan, workDir, rootRel, run, formatWritten, log, warn
   let installed = false
   const deferred = []
   // drizzle-kit loads only the schema and what it imports: a marker elsewhere does not stop it.
-  const schemaConflicts = conflictsInSchema(root, state.conflicted)
+  const schemaConflicts = conflictsInSchema(root, state.conflicted, skipped =>
+    log(
+      `  The schema's reach skipped ${skipped.length} import(s) naming no file: ${skipped.join(', ')}`
+    )
+  )
   for (const [i, c] of plan.commands.entries()) {
     // A command that parses the sources cannot read a file holding conflict markers: deferred
     // until the person has resolved them, the rest run.

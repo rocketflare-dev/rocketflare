@@ -30,6 +30,7 @@ import {
   checkoutState,
   envPairs,
   gateFailures,
+  givenRelease,
   outRefusal,
   refCommit,
   removeWorktree,
@@ -243,5 +244,44 @@ describe('the runner’s parts', () => {
     )
     expect(md).toContain(`scaffold suggestions: \`${SUGGESTED}\``)
     expect(md).toContain('gate: exit 1; test: 1 failed')
+  })
+})
+
+describe('a release given with --kit', () => {
+  it('is recorded by its commit and version, and the summary prints them', () => {
+    const dir = path.join(tmp, 'given')
+    mkdirSync(dir)
+    const git = (...args: string[]) =>
+      execFileSync(
+        'git',
+        [
+          '-c',
+          'user.name=t',
+          '-c',
+          'user.email=t@example.com',
+          '-c',
+          'init.defaultBranch=main',
+          ...args,
+        ],
+        { cwd: dir, encoding: 'utf8' }
+      ).trim()
+    git('init', '-q')
+    writeFileSync(path.join(dir, 'package.json'), '{ "version": "1.7.0" }\n')
+    git('add', '.')
+    git('commit', '-q', '-m', 'Release 1.7.0')
+    git('tag', '-m', 'Release 1.7.0', '1.7.0')
+    const tagged = git('rev-parse', 'HEAD')
+    writeFileSync(path.join(dir, 'later.txt'), 'after the tag\n')
+    git('add', '.')
+    git('commit', '-q', '-m', 'later')
+    const kit = givenRelease(dir, '1.7.0')
+    expect(kit).toEqual({ dir, version: '1.7.0', sha: tagged, commit: tagged, built: false })
+    // No such tag: its HEAD, and the version that commit's package.json says.
+    expect(givenRelease(dir, '9.9.9')).toMatchObject({
+      sha: git('rev-parse', 'HEAD'),
+      version: '1.7.0',
+    })
+    const md = summaryMarkdown({ version: '1.7.0', from: '1.6.0', startedAt: 'now', kit, apps: [] })
+    expect(md).toContain(`Kit ${tagged.slice(0, 12)} (1.7.0), scratch release ${dir} (given)`)
   })
 })

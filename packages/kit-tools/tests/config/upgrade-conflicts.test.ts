@@ -179,6 +179,25 @@ describe('a text conflict', () => {
     ).toMatch(/&& pnpm db:generate --name kit-1-0-1$/)
   })
 
+  it('a marker in a test file does not stop drizzle-kit, nor an import named in a JSDoc', () => {
+    const TEST = 'packages/kit-alpha/tests/alpha.test.ts'
+    const kit = kitRepo({ [TEST]: 'export const t = 1\n' })
+    const copy = renamedCopy(kit)
+    made.push(copy, kit)
+    copy.write(TEST, 'export const t = 2\n')
+    // The plugin barrel's JSDoc shape: an example path that names no file.
+    copy.write(
+      'apps/web/src/db/schema/index.ts',
+      "/**\n * One line per plugin:\n *\n *     export * from './approvals/db/schema'\n */\nexport * from '../../brand' // see https://example.com/x\n"
+    )
+    copy.commit('the app edits a kit test; a schema barrel')
+    kit.release('1.0.1', { [TEST]: 'export const t = 3\n' })
+    const r = upgrade(copy, ['--to', '1.0.1', '--apply'])
+    expect(r.exitCode, r.out).toBe(0)
+    expect(readFileSync(path.join(copy.root, TEST), 'utf8')).toContain('<<<<<<<')
+    expect(r.commands.some(c => /drizzle-kit generate/.test(c))).toBe(true)
+  })
+
   it('the next upgrade merges from the release the app is on: nothing was recorded', () => {
     const { kit, copy } = conflicted()
     expect(upgrade(copy, ['--to', '1.0.1', '--apply']).exitCode).toBe(0)
@@ -330,6 +349,37 @@ describe('a conflict that cannot be written with markers', () => {
     })
     expect(removed.notes).toEqual([])
     expect(removed.conflicts).toHaveLength(1)
+  })
+
+  it("a backport with the app's own JSDoc elsewhere: the comments are not compared, the code is", () => {
+    const base = Buffer.from(
+      'export const config = {\n  /** The first. */\n  a: csvList,\n\n  z: flag,\n}\n'
+    )
+    // The app adds `admins` at the end, with its own short JSDoc.
+    const mine = Buffer.from(
+      'export const config = {\n  /** The first. */\n  a: csvList,\n\n  z: flag,\n  // Admins.\n  admins: csvList,\n}\n'
+    )
+    // The release adds it after `a`, with a longer JSDoc, and changes `z` and adds `y`.
+    const target = Buffer.from(
+      'export const config = {\n  /** The first. */\n  a: csvList,\n  /**\n   * The admins: a comma-separated list,\n   * read at sign-in.\n   */\n  admins: csvList,\n\n  z: strictFlag,\n  y: flag,\n}\n'
+    )
+    const out = decide({ base, mine, target, parse: null })
+    expect(out.conflicts).toEqual([])
+    expect(out.writes).toEqual([
+      { path: 'packages/kit-alpha/src/a.ts', entry: { kind: 'file', bytes: target } },
+    ])
+    expect(out.notes[0].note).toContain("the app's change is already in the release")
+    // A code line the app added that the release lacks still keeps the app's file.
+    const more = decide({
+      base,
+      mine: Buffer.from(
+        mine.toString().replace('  admins: csvList,\n', '  admins: csvList,\n  owners: csvList,\n')
+      ),
+      target,
+      parse: null,
+    })
+    expect(more.notes).toEqual([])
+    expect(more.conflicts).toHaveLength(1)
   })
 
   it("the report says plainly that the kit's change is not offered again", () => {

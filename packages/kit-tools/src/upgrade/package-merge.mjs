@@ -784,8 +784,15 @@ export function mergeOrKeep(rel, input) {
   return { state: 'clean', bytes: merged.bytes, ...lineCountOnly }
 }
 
-/** A line as compared for {@link changeInRelease}: whitespace ignored; null for a blank one. */
-const lineKey = line => line.replace(/\s+/g, '') || null
+/**
+ * A line as compared for {@link changeInRelease}: whitespace ignored; null for a blank one or a
+ * comment-only one (`/**`, `/*`, ` * …`, `*\/`, `// …`), so an app's backport with its own JSDoc
+ * still counts as the release's change.
+ */
+const lineKey = line => {
+  const key = line.replace(/\s+/g, '')
+  return key === '' || /^(?:\/\/|\/\*|\*)/.test(key) ? null : key
+}
 
 function lineCounts(bytes) {
   const counts = new Map()
@@ -798,9 +805,10 @@ function lineCounts(bytes) {
 
 /**
  * Whether the app's change to a file since `base` is already in the release's, line by line with
- * whitespace ignored: every line the app added is in the release at least as often as in the
- * app's file, and every line it removed is in the release at most as often. True only for a
- * change the app made at all; the order of the lines is the release's.
+ * whitespace and comment-only lines ignored: every code line the app added is in the release at
+ * least as often as in the app's file, and every one it removed is in the release at most as
+ * often. True only for a change to code the app made at all; the order of the lines, and the
+ * comments, are the release's.
  *
  * @param {{ bytes: Buffer }} base @param {{ bytes: Buffer }} mine @param {{ bytes: Buffer }} release
  */
