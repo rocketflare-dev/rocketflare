@@ -468,7 +468,7 @@ function Composer({
       </label>
       <textarea
         id="chat-composer"
-        className="textarea textarea-sm w-full resize-none leading-snug"
+        className="textarea w-full text-base leading-7 resize-none field-sizing-content min-h-24 max-h-60"
         rows={2}
         placeholder="Write a message… (Enter to send, Shift+Enter for a new line)"
         value={draft}
@@ -477,12 +477,12 @@ function Composer({
         onKeyDown={onKeyDown}
       />
       {streaming ? (
-        <button type="button" className="btn btn-sm btn-outline gap-1.5" onClick={onStop}>
+        <button type="button" className="btn btn-outline gap-1.5" onClick={onStop}>
           <StopIcon className="w-4 h-4" />
           Stop
         </button>
       ) : (
-        <button type="submit" className="btn btn-sm btn-primary gap-1.5" disabled={!canSend}>
+        <button type="submit" className="btn btn-primary gap-1.5" disabled={!canSend}>
           <PaperAirplaneIcon className="w-4 h-4" />
           Send
         </button>
