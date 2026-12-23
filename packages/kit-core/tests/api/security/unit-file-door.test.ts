@@ -36,7 +36,7 @@ interface Confirmed {
 }
 
 /** A target that records the file under its own id, with an owner that admits every reader or none. */
-function target(id: string, owned: boolean) {
+function target(id: `${string}.${string}`, owned: boolean) {
   return {
     id,
     permission: { action: 'create', subject: 'File' },

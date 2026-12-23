@@ -611,7 +611,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.15.0",
-      "digest": "730c280d92c2b11e2dac095912b39bb44c0102c9607b30b78defcb82b6889256",
+      "digest": "98dd629c81de769fdf3f250d0d34a092718ab314b85858a74dcd2fc3764aac2d",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -953,7 +953,7 @@
         "tests/api/security/tenant-admin-emails.test.ts": "32a274262a98ffd9caffb43bc58f912c1c5fc6e8ab9813014b44eb751d3aa63f",
         "tests/api/security/tenant-creation-features.test.ts": "ec3e93ef92a53e7d71527266d01fbbe2e10f897f3c5edb177a24828065b8ef1d",
         "tests/api/security/tenant-creation.test.ts": "d82878b4db8538fcc121d3bfabe2949d6f13dd89d7c729f701f8703a956682fe",
-        "tests/api/security/unit-file-door.test.ts": "7a58149fab3504690614a88815f6ffb92a34e81b1689bc924cd8c63cf8b9a8c1",
+        "tests/api/security/unit-file-door.test.ts": "95e3f5794a858fa395f072c14cda6f95e39ba8843ecabd503c656c8539ebbeac",
         "tests/api/security/upload-bodies-bypass-the-worker.test.ts": "01522b278fa5e43924354ce12e3756a9846d647536addedcaa92e6b80af65169",
         "tests/api/security/upload-confirm-rechecks-permission.test.ts": "e2c8eb6ad9265f2516a286428c629b3d7743c66c1627250f557a9f3358fb7662",
         "tests/api/security/webhook-signature-entries.test.ts": "d3795d2c639190b1ecb2d7d41fb14aee482d94964bbb413f19922bd994abe60b",
