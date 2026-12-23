@@ -459,34 +459,45 @@ function Composer({
   }
 
   return (
-    <form
-      onSubmit={submit}
-      className="border-t border-[color:var(--border-subtle)] p-3 flex items-end gap-2"
-    >
-      <label htmlFor="chat-composer" className="sr-only">
-        Message
-      </label>
-      <textarea
-        id="chat-composer"
-        className="textarea w-full text-base leading-7 resize-none field-sizing-content min-h-24 max-h-60"
-        rows={2}
-        placeholder="Write a message… (Enter to send, Shift+Enter for a new line)"
-        value={draft}
-        disabled={disabled}
-        onChange={e => setDraft(e.target.value)}
-        onKeyDown={onKeyDown}
-      />
-      {streaming ? (
-        <button type="button" className="btn btn-outline gap-1.5" onClick={onStop}>
-          <StopIcon className="w-4 h-4" />
-          Stop
-        </button>
-      ) : (
-        <button type="submit" className="btn btn-primary gap-1.5" disabled={!canSend}>
-          <PaperAirplaneIcon className="w-4 h-4" />
-          Send
-        </button>
-      )}
+    <form onSubmit={submit} className="px-4 pt-2 pb-3">
+      {/* One rounded field: the message grows inside it, and Send or Stop sits at its end. */}
+      <div className="flex items-end gap-2 rounded-2xl border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] pl-4 pr-2 py-2 focus-within:border-[color:var(--border-strong)]">
+        <label htmlFor="chat-composer" className="sr-only">
+          Message
+        </label>
+        <textarea
+          id="chat-composer"
+          className="w-full resize-none field-sizing-content min-h-7 max-h-60 bg-transparent py-1.5 text-base leading-7 outline-none placeholder:text-muted"
+          rows={1}
+          placeholder="Reply…"
+          value={draft}
+          disabled={disabled}
+          onChange={e => setDraft(e.target.value)}
+          onKeyDown={onKeyDown}
+        />
+        {streaming ? (
+          <button
+            type="button"
+            className="btn btn-sm btn-circle btn-outline shrink-0"
+            onClick={onStop}
+            aria-label="Stop"
+          >
+            <StopIcon className="w-4 h-4" />
+          </button>
+        ) : (
+          <button
+            type="submit"
+            className="btn btn-sm btn-circle btn-primary shrink-0"
+            disabled={!canSend}
+            aria-label="Send"
+          >
+            <PaperAirplaneIcon className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+      <p className="mt-1.5 px-4 text-xs text-muted">
+        Enter to send, Shift+Enter for a new line. AI can make mistakes: check what matters.
+      </p>
     </form>
   )
 }
