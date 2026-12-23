@@ -216,6 +216,11 @@ function world(
       return toolsAnswer()
     }
     routes[`POST /api/integrations/mcp/servers/${s}/tools/refresh`] = () => toolsAnswer()
+    routes[`PATCH /api/integrations/mcp/servers/${s}`] = (init: RequestInit | undefined) => {
+      const change = body(init)
+      state.servers = state.servers.map(x => (x.id === s ? { ...x, ...change } : x))
+      return state.servers.find(x => x.id === s)
+    }
     routes[`DELETE /api/integrations/mcp/servers/${s}`] = () => {
       state.servers = state.servers.filter(x => x.id !== s)
       return undefined
@@ -323,6 +328,8 @@ describe('Settings → AI tool connections', () => {
     expect(screen.getByRole('radio', { name: /A key/ })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: /Sign in with the service/ })).toBeChecked()
     expect(screen.getByText(/This is how agents will name its tools/)).toBeInTheDocument()
+    // Most services are used with each person's own account, so that is where the choice starts.
+    expect(screen.getByLabelText('Whose account it uses')).toHaveValue('user')
 
     fireEvent.change(screen.getByLabelText('Address'), {
       target: { value: 'http://mcp.acme.example' },
@@ -352,7 +359,7 @@ describe('Settings → AI tool connections', () => {
         title: 'Acme Tracker',
         url: 'https://mcp.acme.example/mcp',
         auth: { kind: 'api_key', place: 'bearer' },
-        ownership: 'org',
+        ownership: 'user',
       })
     )
     // The new connection is a sidebar item and its page opens.
@@ -546,6 +553,106 @@ describe('Settings → AI tool connections', () => {
     await waitFor(() =>
       expect(fetchMock.mock.calls.some(([, i]) => i?.method === 'DELETE')).toBe(true)
     )
+  })
+
+  it('R2: Edit opens with the current name, address and sign-in, and a new name saves at once', async ({
+    skip,
+  }) => {
+    const role = admin()
+    if (!role) return skip('no role of this app manages integrations')
+    const w = world()
+    const fetchMock = stub(w)
+    await renderServerTab(role)
+    fireEvent.click(within(card()).getByRole('button', { name: 'Edit' }))
+    const heading = await screen.findByRole('heading', { name: 'Edit Acme tracker' })
+    expect(heading).toHaveFocus()
+    expect(screen.getByLabelText('Name')).toHaveValue('Acme tracker')
+    expect(screen.getByLabelText('Address')).toHaveValue('https://tools.acme.example/mcp')
+    expect(screen.getByRole('radio', { name: /Sign in with the service/ })).toBeChecked()
+    expect(mainViewText(document.body)).not.toMatch(JARGON)
+
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Enter a name.')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Acme issues' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(requestBody(fetchMock, `PATCH /api/integrations/mcp/servers/${ID(1)}`)).toEqual({
+        title: 'Acme issues',
+      })
+    )
+    // No question first: a name changes nothing anyone is signed in to.
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(await screen.findByRole('listitem', { name: 'Acme issues' })).toBeInTheDocument()
+  })
+
+  it('R2: a new address asks first, saying everyone is signed out, and Cancel sends nothing', async ({
+    skip,
+  }) => {
+    const role = admin()
+    if (!role) return skip('no role of this app manages integrations')
+    const w = world()
+    const fetchMock = stub(w)
+    await renderServerTab(role)
+    fireEvent.click(within(card()).getByRole('button', { name: 'Edit' }))
+    await screen.findByRole('heading', { name: 'Edit Acme tracker' })
+    fireEvent.change(screen.getByLabelText('Address'), {
+      target: { value: 'https://tools.acme.dev/mcp/' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    let dialog = await screen.findByRole('dialog')
+    expect(
+      within(dialog).getByText(
+        'Changing the address signs everyone out of Acme tracker. They connect again, and you choose its tools again.'
+      )
+    ).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(requestBody(fetchMock, `PATCH /api/integrations/mcp/servers/${ID(1)}`)).toBeUndefined()
+
+    fireEvent.click(screen.getByRole('radio', { name: /No sign-in/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Change it' }))
+    await waitFor(() =>
+      expect(requestBody(fetchMock, `PATCH /api/integrations/mcp/servers/${ID(1)}`)).toEqual({
+        url: 'https://tools.acme.dev/mcp',
+        auth: { kind: 'none' },
+      })
+    )
+    expect(await screen.findByRole('listitem', { name: 'Acme tracker' })).toBeInTheDocument()
+  })
+
+  it('R2: an address nothing answers is said beside the field, in the server’s words', async ({
+    skip,
+  }) => {
+    const role = admin()
+    if (!role) return skip('no role of this app manages integrations')
+    const w = world()
+    stub(w, {
+      [`PATCH /api/integrations/mcp/servers/${ID(1)}`]: new Response(
+        JSON.stringify({
+          error: 'Nothing answered at tools.acme.dev. Check the address.',
+          statusCode: 422,
+          code: 'mcp_server_unreachable',
+        }),
+        { status: 422, headers: { 'Content-Type': 'application/json' } }
+      ),
+    })
+    await renderServerTab(role)
+    fireEvent.click(within(card()).getByRole('button', { name: 'Edit' }))
+    await screen.findByRole('heading', { name: 'Edit Acme tracker' })
+    fireEvent.change(screen.getByLabelText('Address'), {
+      target: { value: 'https://tools.acme.dev/mcp' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Change it' })
+    )
+    expect(
+      await screen.findByText('Nothing answered at tools.acme.dev. Check the address.')
+    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Edit Acme tracker' })).toBeInTheDocument()
   })
 
   it('R2: the header shows the service’s logo as the app keeps it, its name and its host, and a letter when it has no logo', async ({

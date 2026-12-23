@@ -17,6 +17,7 @@
  * - `POST /mcp/servers/:id/connections` — connect to one (a key or none at once; OAuth answers its URL).
  * - `GET|PUT /mcp/servers/:id/tools`, `POST …/tools/refresh` — its tools, each allow, ask or off.
  * - `GET|PUT|DELETE /mcp/connections/:id/tools` — the reader's own connection: make tools stricter, or back.
+ * - `PATCH /mcp/servers/:id`          — edit its name, address or sign-in (admin).
  * - `DELETE /mcp/servers/:id`         — remove it.
  * - `GET /webhooks/deliveries`, `GET …/:id`, `POST …/:id/replay` — what webhooks delivered (never the
  *   payload), a delivery's events and runs, and run one again (admin).
@@ -44,6 +45,7 @@ import {
   updateIntegrationInstallationRequestSchema,
   updateIntegrationMcpMyToolsRequestSchema,
   updateIntegrationMcpPolicyRequestSchema,
+  updateIntegrationMcpServerRequestSchema,
   updateIntegrationMcpToolsRequestSchema,
   updateIntegrationOutboundRequestSchema,
 } from '@rocketflare/kit-contracts/integrations'
@@ -71,6 +73,7 @@ import {
   refreshMcpToolsAs,
   removeMcpServerAs,
   updateMcpPolicyAs,
+  updateMcpServerAs,
   updateMcpToolsAs,
 } from '@rocketflare/kit-integrations/mcp'
 import { startMcpConnectionAs } from '@rocketflare/kit-integrations/mcp-connect'
@@ -182,6 +185,12 @@ integrationsRouter.put(
 
 integrationsRouter.delete('/mcp/connections/:id/tools', async c =>
   c.json(await resetMyMcpToolsAs(scopeOf(c), c.req.param('id')))
+)
+
+integrationsRouter.patch(
+  '/mcp/servers/:id',
+  validate('json', updateIntegrationMcpServerRequestSchema),
+  async c => c.json(await updateMcpServerAs(scopeOf(c), c.req.param('id'), c.req.valid('json')))
 )
 
 integrationsRouter.delete('/mcp/servers/:id', async c => {

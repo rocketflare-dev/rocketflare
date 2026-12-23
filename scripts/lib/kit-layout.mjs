@@ -1144,6 +1144,8 @@ export const LAYOUT = Object.freeze({
         "the services and AI tool connections a person may link their own account to, one My connections nav item each, with a dot when one needs connecting: over the overview, the servers and the person's own connections, beside `useManageableIntegrations`",
       'components/integrations/AddMcpServerForm.tsx':
         '"Add an AI tool connection": the address, a short name and how it signs in, beside the cards',
+      'components/integrations/EditMcpServerForm.tsx':
+        '"Edit" on an AI tool connection: its name, address and sign-in, and the warning before a new address signs everyone out, beside the add form',
       'components/integrations/BaseUrlField.tsx':
         'the address an admin enters for an integration that asks for one, on its card, beside the cards that hold it',
       'components/integrations/OwnAppSection.tsx':

@@ -742,6 +742,26 @@ export const addIntegrationMcpServerRequestSchema = z
 export type AddIntegrationMcpServerRequest = z.infer<typeof addIntegrationMcpServerRequestSchema>
 
 /**
+ * `PATCH /api/integrations/mcp/servers/:id`: change its name, address or how it signs in, checked
+ * as the add is. The slug stays (its tools keep their names). A new address or a new kind of sign-in
+ * is another server as far as credentials go: every connection to it is deleted, with its
+ * credentials, its tools and every choice about them. A name alone keeps everything.
+ */
+export const updateIntegrationMcpServerRequestSchema = z
+  .object({
+    title: z.string().trim().min(1).max(120).optional(),
+    url: integrationMcpServerUrlSchema.optional(),
+    auth: integrationMcpAuthSchema.optional(),
+  })
+  .strict()
+  .refine(body => body.title !== undefined || body.url !== undefined || body.auth !== undefined, {
+    message: 'nothing to change',
+  })
+export type UpdateIntegrationMcpServerRequest = z.infer<
+  typeof updateIntegrationMcpServerRequestSchema
+>
+
+/**
  * Why a listed tool can never be offered, whatever the admin decides:
  * - `name_clash` — its name, made fit for the model APIs (`<slug>_<tool>`, only A–Z a–z 0–9 _ -,
  *   at most 64), is another of the server's tools' too, so neither is offered (never renamed);
@@ -899,7 +919,7 @@ const mcpToolDecisionSchema = z.object({
 })
 
 /**
- * The data of `integration.mcp_exposure_changed`: which server, whether it was added or removed,
+ * The data of `integration.mcp_exposure_changed`: which server, whether it was added, removed or edited,
  * and each tool whose decision an admin changed, before and after. `null` before: it had no
  * decision (its default stood); `null` after: the server was removed. Names and decisions only,
  * never a tool's schema or a result.
@@ -907,8 +927,14 @@ const mcpToolDecisionSchema = z.object({
 export const integrationMcpExposureChangedSchema = z.object({
   serverId: z.string().uuid(),
   slug: integrationMcpServerSlugSchema,
-  /** `added` or `removed` for the server itself; null for a change to its tools. */
-  server: z.enum(['added', 'removed']).nullable(),
+  /**
+   * `added`, `removed` or `edited` (its name, address or sign-in) for the server itself; null for
+   * a change to its tools. An edit that moved its address or sign-in names every tool's decision
+   * before, and none after.
+   */
+  server: z.enum(['added', 'removed', 'edited']).nullable(),
+  /** For `edited`: which of its fields changed. */
+  fields: z.array(z.enum(['title', 'url', 'auth'])).optional(),
   tools: z.array(
     z.object({
       name: z.string().min(1).max(128),

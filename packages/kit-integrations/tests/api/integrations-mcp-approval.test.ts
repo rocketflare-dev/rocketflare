@@ -44,7 +44,7 @@ import {
   updateMcpToolsAs,
 } from '../../src/mcp'
 import { authFor, scopeFor } from './integrations-fixture'
-import { type FakeTool, fakeMcpServer, MCP_URL } from './integrations-mcp-fake'
+import { answering, type FakeTool, fakeMcpServer, MCP_URL } from './integrations-mcp-fake'
 import { toolUnits } from './integrations-vendor'
 import { cfgZ, scopeIn, type World, world } from './integrations-world'
 
@@ -83,7 +83,7 @@ function as(w: World, who: Who, fetching?: typeof fetch) {
 /** A server with no sign-in under the policy `any`, its tools listed (each on as it starts). */
 async function addServer(w: World, fake: Fake = fakeMcpServer({ tools: TOOLS })) {
   await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'any' })
-  const added = await addMcpServerAs(as(w, 'admin'), {
+  const added = await addMcpServerAs(answering(as(w, 'admin')), {
     slug: 'acme',
     title: 'Acme',
     url: MCP_URL,
@@ -448,7 +448,7 @@ describe('the logo', () => {
         ? image(PNG, 'image/png')
         : fake.fetch(input, init)) as typeof fetch
     await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'any' })
-    const added = await addMcpServerAs(as(w, 'admin'), {
+    const added = await addMcpServerAs(answering(as(w, 'admin')), {
       slug: 'acme',
       title: 'Acme',
       url: MCP_URL,
