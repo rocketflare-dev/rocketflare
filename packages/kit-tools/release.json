@@ -611,7 +611,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.14.0",
-      "digest": "ec0dfa7bdef0137290df6987e5efddcefb7b0fd566e9e9d55bfa51077e0cf65e",
+      "digest": "8cf98322dc0e7525410cf5c4f2b04c70002d135a285efc3f7f6853ef88039aca",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -844,7 +844,7 @@
         "src/units/lazy-handler.ts": "b97f45206c0d5f650d4dc551593f508bcf255529f82adb62a4eaae9f05d63b96",
         "src/units/live-record.ts": "fde0a3b3efc82fd2fe411e1a9f23502adc943914445b9a3d45f73993f6c7929d",
         "src/units/unit-hooks.ts": "877e5a089905394a2ecc79254e1019c40ca86b20b66dab18587256b7d38c5e4b",
-        "src/units/units.ts": "fd0e58cbbd337327bf8bd17d5042fcea452586d21804c76b8ef465eea07f4cc7",
+        "src/units/units.ts": "6fd811b5bbd107c8733dc6f06a962bb1e67bbeef4720df88db52ad97c8372a4f",
         "tests/api/__pins__/role-rules-authority.json": "360a301296e3e3c021f4f85886ff7f895dcbaed561c0bd4eb7dfc616380a46e8",
         "tests/api/__pins__/role-rules-principals.json": "75789168a17bf13196e44f034884d234c33174b489980d81655e1e238d36af81",
         "tests/api/__pins__/role-rules-reads.json": "e1f3d9e0d669529cebebdcc5a691181b390845534da4852ca38820ec02d940b1",
