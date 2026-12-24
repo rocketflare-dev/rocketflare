@@ -613,7 +613,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.15.2",
-      "digest": "620e2e43739a2bb330d82809f1da7ccff8932a42f0fe99d89fa299005e25db69",
+      "digest": "955895ad8edaf1b147949bed6d66a550a40505ba7959d99360a1765abf85e39e",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -650,7 +650,7 @@
         "src/db/CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "src/db/README.md": "f95fba43f8a95b85477b96c05041c8a1fe77f7c3ef57abe19541f7b5cb3587a2",
         "src/db/TABLES.md": "ac56468bb20191a8659bd0a20d5a85ff8ad316440e6d1fa18595faa0f5452b1a",
-        "src/db/client.ts": "3f030b184009673432c2f027cff63976ed232392af5257fd68e3482c7d40f8fc",
+        "src/db/client.ts": "26b8197a443cb35186e9490ef6d8b857761f59685559c4df63f658e0edf9df76",
         "src/db/internal/columns.ts": "0b494d8604ed21b9ebb98019e547e53883d6c0d65a71ad7594df49a2a935ec45",
         "src/db/internal/in-order.ts": "83e1d5cda268c48eef39170db83ddb9841a233623dbbc12cc0ab1b862697869d",
         "src/db/internal/like.ts": "ec9194be79306fa83fdcb5123e473c863b2f3f3f67b49529ec8a343b230ae700",
