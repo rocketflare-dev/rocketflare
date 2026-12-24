@@ -283,6 +283,13 @@ describe.each(MODES)('$TENANCY_MODE, row-level security $TENANT_SCOPE_MODE', mod
       expect(await register(w, newEmail())).toBeDefined()
     })
 
+    it('holds for an account stored in capitals', async () => {
+      const p = await leaver()
+      await db.update(users).set({ email: p.email.toUpperCase() }).where(eq(users.id, p.id))
+      expect(await erase(p.id)).toBe(true)
+      expect(await register(w, p.email)).toBeUndefined()
+    })
+
     it('refuses a link from before it, and is over with an invitation from after it', async () => {
       const email = newEmail()
       const early = await register(w, email)
@@ -345,6 +352,11 @@ describe.each(MODES)('$TENANCY_MODE, row-level security $TENANT_SCOPE_MODE', mod
       const stranger = newEmail()
       expect(await register(w, stranger, {}, under(rotated))).toBeUndefined()
       const asked = await inviteToken(stranger)
+      // Judged by this organisation's departures, not by another's later one.
+      const later = new Date(Date.now() + 86_400_000)
+      await db
+        .insert(tenantErasedDepartures)
+        .values({ tenantId: w.other.tenantId, addressHash: 'x', departedAt: later })
       expect(await redeem(w, asked, under(rotated))).toMatchObject({ ok: true })
       const none = { ...rotated, OAUTH_ENCRYPTION_KEY: undefined }
       const theirs = { binding: w.other.binding }
