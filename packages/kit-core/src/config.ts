@@ -150,6 +150,13 @@ const coreShape = (defaults: CoreConfigDefaults) => ({
    */
   ALLOWED_EMAIL_DOMAINS: csvDomains,
   /**
+   * The public site hosts (`portal.acme.com,…`) on which `ALLOWED_EMAIL_DOMAINS` does not apply:
+   * an external person may register, be invited and sign in there with any address, while staff
+   * keep the fence on the app's own host. Read with `ALLOWED_EMAIL_DOMAINS` only. Unset or blank:
+   * the fence holds on every host.
+   */
+  PUBLIC_SITE_ANY_EMAIL_HOSTS: csvDomains,
+  /**
    * `TENANCY_MODE=single` only: the addresses (`ada@acme.com,bob@acme.com`) that auto-join the one
    * tenant as `admin` instead of the app's join role. Matched on the whole address,
    * case-insensitively, and earned only by the kit's own verified sign-in (a magic link, Google,
@@ -235,6 +242,11 @@ const coreShape = (defaults: CoreConfigDefaults) => ({
   INVITATION_EMAILS_PER_USER_PER_DAY: optionalPositiveInt(500),
   /** Invitation emails one tenant may queue per UTC day, whoever sends them (429 above it). */
   INVITATION_EMAILS_PER_TENANT_PER_DAY: optionalPositiveInt(1000),
+  /**
+   * Registration emails one organisation's public sites may cause per UTC day. Past it nothing more
+   * is sent that day and the visitor sees the usual answer; signing in is not counted.
+   */
+  REGISTRATION_EMAILS_PER_TENANT_PER_DAY: optionalPositiveInt(200),
   /**
    * The host ceiling on an unauthenticated public body, in bytes: a plugin public mount's
    * `bodyLimitBytes` and a public site form's are clamped to it (413 above), and the app's plugin

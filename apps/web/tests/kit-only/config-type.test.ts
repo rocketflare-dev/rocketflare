@@ -73,6 +73,7 @@ interface AppConfigBefore {
   GOOGLE_CLIENT_SECRET?: string | undefined
   IDENTITY_WEBHOOK_SECRET?: string | undefined
   INVITATION_EMAILS_PER_TENANT_PER_DAY: number
+  REGISTRATION_EMAILS_PER_TENANT_PER_DAY: number
   INVITATION_EMAILS_PER_USER_PER_DAY: number
   KNOWLEDGE_TENANT_DAILY_COST_USD?: number | undefined
   LANGFUSE_BASE_URL: string
@@ -131,6 +132,7 @@ interface AppConfigBefore {
   RESEND_API_KEY?: string | undefined
   SIGNUP_MODE: 'open' | 'invite_only' | 'approval'
   ALLOWED_EMAIL_DOMAINS: string[]
+  PUBLIC_SITE_ANY_EMAIL_HOSTS: string[]
   TENANT_ADMIN_EMAILS: string[]
   TENANT_CREATION: 'self_service' | 'admin_only'
   TENANCY_MODE: 'multi' | 'single'
