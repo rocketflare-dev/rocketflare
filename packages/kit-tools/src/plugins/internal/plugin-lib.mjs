@@ -3590,6 +3590,50 @@ export function undeclaredManifestEvents(events = [], sharedSource = '') {
   )
 }
 
+// ---- Roles a plugin offers (plugin.json `roles`) ----
+
+/** Where an app declares its roles (`APP_ROLES`), and the name it gives them. */
+export const APP_ROLES_FILE = 'packages/shared/src/units.ts'
+
+/** `null` when `pluginId` may offer a role keyed `key`. Mirrors `offeredRoleProblem` (kit-contracts). */
+export function offeredRoleProblem(pluginId, key) {
+  return typeof key === 'string' &&
+    key.startsWith(`${pluginId}_`) &&
+    key.length > pluginId.length + 1 &&
+    /^[a-z][a-zA-Z0-9_-]{0,31}$/.test(key)
+    ? null
+    : `${JSON.stringify(key)}, which is not '${pluginId}_<name>' (letters, digits, '-', '_'; at most 32 in all)`
+}
+
+const namesRole = (code, key) => new RegExp(`(?<![\\w-])${key}(?![\\w-])`).test(code)
+
+/** The manifest's `roles` that the plugin's shared entry never names, comments aside. */
+export function undeclaredManifestRoles(roles = [], sharedSource = '') {
+  const code = stripComments(sharedSource)
+  return roles.filter(key => typeof key === 'string' && !namesRole(code, key))
+}
+
+/**
+ * The roles plugin `id` offers that the app has not registered: `APP_ROLES`' file (`source`) spreads
+ * neither `<id>Shared.roles` nor names the key. Read as text, so an app that registers them some
+ * other way is told once more than it needs to be: callers warn, never fail.
+ */
+export function unregisteredRoles(id, roles, source = '') {
+  const offered = (Array.isArray(roles) ? roles : []).filter(key => !offeredRoleProblem(id, key))
+  const code = stripComments(source)
+  if (new RegExp(`\\b${barrelExportName('shared', id)}\\.roles\\b`).test(code)) return []
+  return offered.filter(key => !namesRole(code, key))
+}
+
+/** The lines that register them, for a person to add: the app's roles are the app's own decision. */
+export function roleRegistrationLines(id, specifier) {
+  const name = barrelExportName('shared', id)
+  return [
+    `import { ${name} } from '${specifier}'`,
+    `export const APP_ROLES = defineRoles({ ...${name}.roles })`,
+  ]
+}
+
 /**
  * Tables that two installed plugins both declare.
  *

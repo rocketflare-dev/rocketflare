@@ -55,6 +55,9 @@ export type { Actions, Subjects } from '../registry/permissions'
 export type { RealtimeEvent, RealtimeEventType } from '../registry/realtime'
 /** The rule a unit's entity names follow: its query-key roots, nudges and run subject types. */
 export { UNIT_ENTITY_RE, unitEntityProblem } from '../registry/realtime'
+export type { AddedRole, AddedRoles } from '../registry/roles'
+/** Types the roles a plugin offers in its shared entry's `roles` (the app registers them). */
+export { defineRoles } from '../registry/roles'
 // ---- the plugin interface itself ---------------------------------------------------------------
 export type {
   AgentKeyOf,
@@ -75,6 +78,7 @@ export {
   EVENT_NAME_RE,
   eventNameProblem,
   isPluginId,
+  offeredRoleProblem,
   PLUGIN_ID_RE,
   pluginNamespace,
   RESERVED_UNIT_IDS,

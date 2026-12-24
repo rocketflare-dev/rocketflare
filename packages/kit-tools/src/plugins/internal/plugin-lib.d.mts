@@ -263,6 +263,8 @@ export interface PluginManifest {
   hostFiles?: HostFile[]
   /** D42: the events its shared entry declares, each `<id>.<name>` (never `kit.`). */
   events?: string[]
+  /** The roles its shared entry offers, each `<id>_<name>`; the app registers them in `APP_ROLES`. */
+  roles?: string[]
   requires?: PluginRequires
   dependencies?: Record<string, Record<string, string>>
   bindings?: Array<{
@@ -813,6 +815,11 @@ export function eventClashes(
   manifests?: readonly ({ id?: string; events?: unknown } | null | undefined)[]
 ): { event: string; id: string; others: string[] }[]
 export function undeclaredManifestEvents(events?: readonly unknown[], sharedSource?: string): string[]
+export const APP_ROLES_FILE: string
+export function offeredRoleProblem(pluginId: string, key: unknown): string | null
+export function undeclaredManifestRoles(roles?: readonly unknown[], sharedSource?: string): string[]
+export function unregisteredRoles(id: string, roles: unknown, source?: string): string[]
+export function roleRegistrationLines(id: string, specifier: string): string[]
 export function tableClashes(
   manifests?: ReadonlyArray<PluginManifest | null | undefined>
 ): TableClash[]

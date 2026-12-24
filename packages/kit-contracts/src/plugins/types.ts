@@ -26,6 +26,7 @@
 import type { TypeOf, ZodRawShape, ZodTypeAny } from 'zod'
 import type { FeatureDefinition } from '../registry/features'
 import { KIT_NAME } from '../registry/internal/name'
+import { type AddedRoles, ROLE_KEY_RE } from '../registry/roles'
 import type { DeclaredBy, JobVariant } from '../registry/units'
 
 export type { DeclaredBy, JobVariant } from '../registry/units'
@@ -117,6 +118,31 @@ export interface SharedPlugin {
    * name, never an edited schema.
    */
   readonly events?: Readonly<Record<string, ZodTypeAny>>
+  /**
+   * Tenant roles this plugin OFFERS (`defineRoles`), keyed `<id>_<name>` (`portal_member`), and
+   * listed in `plugin.json`'s `roles`. The host registers none of them: nobody can hold one until
+   * the app adds it to its own `APP_ROLES` (`packages/shared/src/units.ts`),
+   *
+   *     export const APP_ROLES = defineRoles({ ...portalShared.roles })
+   *
+   * which `pnpm plugin add` prints and `pnpm plugin check` warns about while it is missing. Until
+   * then the plugin runs without them. An outside person's role says `external: true`; what a role
+   * may do on the plugin's subjects is the plugin's `grants`, keyed by the same name.
+   */
+  readonly roles?: AddedRoles
+}
+
+// ---- Role keys ---------------------------------------------------------------------------------
+
+/**
+ * `null` when `pluginId` may offer a role keyed `key`, else the sentence saying why not: the key is
+ * stored on memberships, so it carries the plugin's id (`<id>_<name>`) and two plugins never offer
+ * the same one. `pnpm plugin check` applies the same rule to a manifest's `roles`.
+ */
+export function offeredRoleProblem(pluginId: string, key: string): string | null {
+  return key.startsWith(`${pluginId}_`) && ROLE_KEY_RE.test(key) && key.length > pluginId.length + 1
+    ? null
+    : `'${key}' must be '${pluginId}_' and a name (letters, digits, '-', '_'; at most 32 in all)`
 }
 
 // ---- Event names -------------------------------------------------------------------------------

@@ -7,6 +7,7 @@
  */
 import { readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { offeredRoleProblem } from '@rocketflare/kit-contracts/plugins/types'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   applyPackagePlan,
@@ -25,6 +26,7 @@ import {
   renderPackagePlan,
   surfaceVersionEdits,
   undeclaredUsesLine,
+  unsupportedManifestProblems,
 } from '../../src/plugins/package/plugin-package.mjs'
 import { deriveNames } from '../../src/setup/internal/rename-lib.mjs'
 import { identityFormatter } from '../../src/upgrade/upgrade-plan.mjs'
@@ -225,6 +227,91 @@ describe('plugin add (a package)', () => {
     expect(verifyTree(t.root).status).toBe('clean')
     expect(packageFindings(t.root, ID)).toEqual([])
     commit(t, 'add orders')
+  })
+
+  it('prints the lines that register the roles it offers, and writes none of them', () => {
+    const UNITS = 'packages/shared/src/units.ts'
+    const offering = pluginRepo()
+    made.push(offering.root)
+    const manifest = JSON.parse(V100['plugin.json'] as string)
+    manifest.roles = ['orders_buyer', 'orders_agent']
+    const files = {
+      ...V100,
+      'plugin.json': `${JSON.stringify(manifest, null, 2)}\n`,
+      'src/contracts.ts':
+        "export const ordersShared = { id: 'orders', roles: { orders_buyer: {}, orders_agent: {} } }\n",
+    }
+    offering.publish('1.0.0', files)
+    const plan = (t: SealedTree) =>
+      planPackageAdd({
+        root: t.root,
+        release: fetch(t, '1.0.0', offering),
+        names,
+        format: identityFormatter,
+        source: { repo: offering.root, subdir: SUBDIR, version: '1.0.0', commit: null },
+        today: TODAY,
+      })
+    const t = app()
+    const units = 'export const APP_ROLES = defineRoles({}) // not ordersShared.roles yet\n'
+    writeFileSync(path.join(t.root, UNITS), units)
+    commit(t, 'units')
+    const first = unchanged(t, () => plan(t))
+    expect(first.roles).toEqual({
+      offered: ['orders_buyer', 'orders_agent'],
+      file: UNITS,
+      lines: [
+        "import { ordersShared } from '@rocketflare/plugin-orders/contracts'",
+        'export const APP_ROLES = defineRoles({ ...ordersShared.roles })',
+      ],
+    })
+    const text = renderPackagePlan(first).join('\n')
+    for (const line of first.roles?.lines ?? []) expect(text).toContain(line)
+
+    expect(apply(t, first).exitCode).toBe(0)
+    expect(read(t, UNITS)).toBe(units)
+    const roleFindings = () =>
+      packageFindings(t.root, ID).filter(f => f.key.includes(':package-role'))
+    expect(roleFindings()).toMatchObject([
+      { severity: 'warn', key: `${ID}:package-role-unregistered` },
+    ])
+
+    // One of the two by hand, then both by the printed line.
+    writeFileSync(path.join(t.root, UNITS), 'defineRoles({ orders_buyer: {} })\n')
+    expect(roleFindings()[0]?.problem).toContain('the roles orders_agent,')
+    writeFileSync(path.join(t.root, UNITS), 'defineRoles({ ...ordersShared.roles })\n')
+    expect(roleFindings()).toEqual([])
+
+    // Removing the plugin while they are registered says whose memberships to end first.
+    commit(t, 'register')
+    expect(planRemove(t, true).warnings.join('\n')).toContain('orders_buyer, orders_agent')
+
+    // A manifest that has drifted from its contracts fails.
+    writeFileSync(path.join(t.root, PKG, 'src/contracts.ts'), '// orders_buyer\nexport {}\n')
+    expect(roleFindings()).toMatchObject([
+      { severity: 'fail', key: `${ID}:package-role-undeclared` },
+    ])
+  })
+
+  it('refuses a plugin offering a role outside its own name, by the rule the contracts hold', () => {
+    const problems = (roles: unknown) => unsupportedManifestProblems({ id: ID, roles })
+    const long = `orders_${'x'.repeat(40)}`
+    for (const good of ['orders_buyer', 'orders_orgAdmin']) {
+      expect(problems([good]), good).toEqual([])
+      expect(offeredRoleProblem(ID, good), good).toBeNull()
+    }
+    for (const bad of [
+      'admin',
+      'administrator',
+      'invoices_buyer',
+      'orders_',
+      'orders buyer',
+      long,
+    ]) {
+      expect(problems([bad]), bad).toHaveLength(1)
+      expect(offeredRoleProblem(ID, bad), bad).toEqual(expect.any(String))
+    }
+    expect(problems([7])).toHaveLength(1)
+    expect(problems({ orders_buyer: {} })).toHaveLength(1)
   })
 
   it("adds the libraries its scaffold imports to the app's package, leaving one held in range", () => {
