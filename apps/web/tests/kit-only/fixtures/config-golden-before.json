@@ -38,6 +38,8 @@
     "EMAIL_SENDER",
     "EMBEDDINGS_API_KEY",
     "EVENTS_RETENTION_DAYS",
+    "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY",
+    "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY",
     "FEATURES_DISABLED",
     "FEATURES_ENABLED",
     "FILES_BUCKET_NAME",
@@ -139,6 +141,8 @@
     "EMAIL_FROM": "Rocketflare <noreply@example.com>",
     "EMAIL_SENDER": "resend",
     "EVENTS_RETENTION_DAYS": 7,
+    "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+    "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
     "FEATURES_DISABLED": [],
     "FEATURES_ENABLED": [],
     "GOLDEN_DOMAIN_MODE": "a",
@@ -322,6 +326,8 @@
       "EMAIL_SENDER": "cloudflare",
       "EMBEDDINGS_API_KEY": "emb",
       "EVENTS_RETENTION_DAYS": 3,
+      "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 15,
+      "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 10,
       "FEATURES_DISABLED": ["example-hr"],
       "FEATURES_ENABLED": ["mcp", "example-sales"],
       "FILES_BUCKET_NAME": "files-bucket",
@@ -447,6 +453,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@rocketflare.dev>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "FILES_BUCKET_NAME": "rocketflare-files",
@@ -529,6 +537,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@rocketflare.dev>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "FILES_BUCKET_NAME": "rocketflare-files",
@@ -626,6 +636,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@rocketflare.dev>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "FILES_BUCKET_NAME": "rocketflare-files-staging",
@@ -708,6 +720,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@rocketflare.dev>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "FILES_BUCKET_NAME": "rocketflare-files-staging",
@@ -789,6 +803,8 @@
       "EMAIL_FROM": "Rocketflare <noreply@example.com>",
       "EMAIL_SENDER": "resend",
       "EVENTS_RETENTION_DAYS": 7,
+      "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+      "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
       "FEATURES_DISABLED": [],
       "FEATURES_ENABLED": [],
       "GOLDEN_DOMAIN_MODE": "a",
@@ -1027,6 +1043,16 @@
     "EVENTS_RETENTION_DAYS": {
       "ok": {
         "EVENTS_RETENTION_DAYS": 3
+      }
+    },
+    "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": {
+      "ok": {
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 15
+      }
+    },
+    "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": {
+      "ok": {
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 10
       }
     },
     "FEATURES_DISABLED": {
@@ -1873,6 +1899,18 @@
       "ok": {}
     },
     "EVENTS_RETENTION_DAYS='  '": {
+      "ok": {}
+    },
+    "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY=''": {
+      "ok": {}
+    },
+    "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY='  '": {
+      "ok": {}
+    },
+    "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY=''": {
+      "ok": {}
+    },
+    "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY='  '": {
       "ok": {}
     },
     "FEATURES_DISABLED=''": {
@@ -2793,6 +2831,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -2866,6 +2906,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -3784,6 +3826,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -4000,6 +4044,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -4073,6 +4119,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -4504,6 +4552,84 @@
         "issues": [
           {
             "path": ["EVENTS_RETENTION_DAYS"],
+            "code": "too_small",
+            "message": "Too small: expected number to be >0"
+          }
+        ]
+      }
+    },
+    "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY=<number 0>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY: Too small: expected number to be >0",
+        "issues": [
+          {
+            "path": ["EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY"],
+            "code": "too_small",
+            "message": "Too small: expected number to be >0"
+          }
+        ]
+      }
+    },
+    "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY=<object>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY: Invalid input: expected number, received NaN",
+        "issues": [
+          {
+            "path": ["EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY"],
+            "code": "invalid_type",
+            "message": "Invalid input: expected number, received NaN"
+          }
+        ]
+      }
+    },
+    "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY=\"0\"": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY: Too small: expected number to be >0",
+        "issues": [
+          {
+            "path": ["EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY"],
+            "code": "too_small",
+            "message": "Too small: expected number to be >0"
+          }
+        ]
+      }
+    },
+    "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY=<number 0>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY: Too small: expected number to be >0",
+        "issues": [
+          {
+            "path": ["EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY"],
+            "code": "too_small",
+            "message": "Too small: expected number to be >0"
+          }
+        ]
+      }
+    },
+    "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY=<object>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY: Invalid input: expected number, received NaN",
+        "issues": [
+          {
+            "path": ["EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY"],
+            "code": "invalid_type",
+            "message": "Invalid input: expected number, received NaN"
+          }
+        ]
+      }
+    },
+    "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY=\"0\"": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY: Too small: expected number to be >0",
+        "issues": [
+          {
+            "path": ["EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY"],
             "code": "too_small",
             "message": "Too small: expected number to be >0"
           }
@@ -5550,6 +5676,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -5623,6 +5751,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -5865,6 +5995,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -5938,6 +6070,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -6050,6 +6184,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -6123,6 +6259,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -6508,6 +6646,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -6776,6 +6916,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -6849,6 +6991,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -7390,6 +7534,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",

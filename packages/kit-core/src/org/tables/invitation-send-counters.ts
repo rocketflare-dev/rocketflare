@@ -1,7 +1,8 @@
 /**
  * `invitation_send_counters` — how many invitation emails a person and a tenant have queued per
  * UTC day. One row per (scope, day), bumped atomically with an upsert so simultaneous requests
- * cannot pass the limit. `scope` is `user:<id>` or `tenant:<id>`; a person's count deliberately
+ * cannot pass the limit. `scope` is `user:<id>` or `tenant:<id>`, or one of those
+ * `email/invitation-limits.ts` keeps for external people; a person's count deliberately
  * has no tenant in it, so creating another tenant does not reset it. Pruned nightly.
  */
 import { sql } from 'drizzle-orm'

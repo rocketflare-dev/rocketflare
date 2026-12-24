@@ -1,5 +1,5 @@
 {
-  "id": "5c68a477-8cc9-45de-aea3-8789a692401e",
+  "id": "46da699b-87c3-44d1-adb7-a1225b655546",
   "prevId": "bf005933-7b16-49a5-aa81-2742998aee5c",
   "version": "7",
   "dialect": "postgresql",
@@ -6636,9 +6636,21 @@
           "primaryKey": false,
           "notNull": false
         },
+        "intent_invited_as": {
+          "name": "intent_invited_as",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "intent_profile": {
           "name": "intent_profile",
           "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "intent_profile_nonce_hash": {
+          "name": "intent_profile_nonce_hash",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         }
@@ -6745,7 +6757,7 @@
       "checkConstraints": {
         "magic_link_tokens_intent_check": {
           "name": "magic_link_tokens_intent_check",
-          "value": "CASE \"magic_link_tokens\".\"intent_kind\"\n        WHEN 'sign_in' THEN num_nulls(\"magic_link_tokens\".\"intent_host\", \"magic_link_tokens\".\"intent_tenant_id\") = 0 AND num_nonnulls(\"magic_link_tokens\".\"intent_role\", \"magic_link_tokens\".\"intent_plugin_id\", \"magic_link_tokens\".\"intent_invited_by_user_id\", \"magic_link_tokens\".\"intent_profile\") = 0\n        WHEN 'register' THEN num_nulls(\"magic_link_tokens\".\"intent_host\", \"magic_link_tokens\".\"intent_tenant_id\", \"magic_link_tokens\".\"intent_role\", \"magic_link_tokens\".\"intent_plugin_id\") = 0 AND \"magic_link_tokens\".\"intent_invited_by_user_id\" IS NULL\n        WHEN 'invite' THEN num_nulls(\"magic_link_tokens\".\"intent_host\", \"magic_link_tokens\".\"intent_tenant_id\", \"magic_link_tokens\".\"intent_role\", \"magic_link_tokens\".\"intent_plugin_id\", \"magic_link_tokens\".\"intent_invited_by_user_id\") = 0 AND \"magic_link_tokens\".\"intent_profile\" IS NULL\n        ELSE num_nonnulls(\"magic_link_tokens\".\"intent_kind\", \"magic_link_tokens\".\"intent_host\", \"magic_link_tokens\".\"intent_tenant_id\", \"magic_link_tokens\".\"intent_role\", \"magic_link_tokens\".\"intent_plugin_id\", \"magic_link_tokens\".\"intent_invited_by_user_id\", \"magic_link_tokens\".\"intent_profile\") = 0\n      END"
+          "value": "CASE \"magic_link_tokens\".\"intent_kind\"\n        WHEN 'sign_in' THEN num_nulls(\"magic_link_tokens\".\"intent_host\", \"magic_link_tokens\".\"intent_tenant_id\") = 0 AND num_nonnulls(\"magic_link_tokens\".\"intent_role\", \"magic_link_tokens\".\"intent_plugin_id\", \"magic_link_tokens\".\"intent_invited_by_user_id\", \"magic_link_tokens\".\"intent_invited_as\", \"magic_link_tokens\".\"intent_profile\", \"magic_link_tokens\".\"intent_profile_nonce_hash\") = 0\n        WHEN 'register' THEN num_nulls(\"magic_link_tokens\".\"intent_host\", \"magic_link_tokens\".\"intent_tenant_id\", \"magic_link_tokens\".\"intent_role\", \"magic_link_tokens\".\"intent_plugin_id\") = 0 AND num_nonnulls(\"magic_link_tokens\".\"intent_invited_by_user_id\", \"magic_link_tokens\".\"intent_invited_as\") = 0 AND (\"magic_link_tokens\".\"intent_profile\" IS NULL OR \"magic_link_tokens\".\"intent_profile_nonce_hash\" IS NOT NULL)\n        WHEN 'invite' THEN num_nulls(\"magic_link_tokens\".\"intent_host\", \"magic_link_tokens\".\"intent_tenant_id\", \"magic_link_tokens\".\"intent_role\", \"magic_link_tokens\".\"intent_plugin_id\", \"magic_link_tokens\".\"intent_invited_by_user_id\", \"magic_link_tokens\".\"intent_invited_as\") = 0 AND num_nonnulls(\"magic_link_tokens\".\"intent_profile\", \"magic_link_tokens\".\"intent_profile_nonce_hash\") = 0\n        ELSE num_nonnulls(\"magic_link_tokens\".\"intent_kind\", \"magic_link_tokens\".\"intent_host\", \"magic_link_tokens\".\"intent_tenant_id\", \"magic_link_tokens\".\"intent_role\", \"magic_link_tokens\".\"intent_plugin_id\", \"magic_link_tokens\".\"intent_invited_by_user_id\", \"magic_link_tokens\".\"intent_invited_as\", \"magic_link_tokens\".\"intent_profile\", \"magic_link_tokens\".\"intent_profile_nonce_hash\") = 0\n      END"
         }
       },
       "isRLSEnabled": false
@@ -8440,6 +8452,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "external_only": {
+          "name": "external_only",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "created_at": {
           "name": "created_at",

@@ -29,8 +29,8 @@
  * (who joins the single tenant as admin), the same; and for `TENANT_CREATION` (who creates an
  * organisation by hand), the same; and for `ORG_WORD` / `ORG_WORDS` (the app's word for an
  * organisation), the same; and for `CHAT_APPROVAL_TTL_SECONDS` (how long a chat approval waits),
- * the same; and for `PUBLIC_SITE_ANY_EMAIL_HOSTS` and `REGISTRATION_EMAILS_PER_TENANT_PER_DAY`
- * (external people on a public site), the same.
+ * the same; and for `PUBLIC_SITE_ANY_EMAIL_HOSTS`, `REGISTRATION_EMAILS_PER_TENANT_PER_DAY` and
+ * `EXTERNAL_INVITATION_EMAILS_PER_*_PER_DAY` (external people on a public site), the same.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -123,6 +123,8 @@ const VALID: Record<string, string> = {
   MAX_OWNED_TENANTS_PER_USER: '3',
   INVITATION_EMAILS_PER_USER_PER_DAY: '20',
   INVITATION_EMAILS_PER_TENANT_PER_DAY: '40',
+  EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY: '10',
+  EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY: '15',
   REGISTRATION_EMAILS_PER_TENANT_PER_DAY: '30',
   PUBLIC_BODY_MAX_BYTES: '20971520',
   VALIDATION_MESSAGES: 'fields',
@@ -234,6 +236,8 @@ const INVALID_STRINGS: Record<string, string[]> = {
   MAX_OWNED_TENANTS_PER_USER: ['0'],
   INVITATION_EMAILS_PER_USER_PER_DAY: ['0'],
   INVITATION_EMAILS_PER_TENANT_PER_DAY: ['0'],
+  EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY: ['0'],
+  EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY: ['0'],
   REGISTRATION_EMAILS_PER_TENANT_PER_DAY: ['0'],
   PUBLIC_BODY_MAX_BYTES: ['0'],
   VALIDATION_MESSAGES: ['words'],

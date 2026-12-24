@@ -5,7 +5,7 @@
  *
  * The `intent_…` columns are an external person's link (`identity/sign-in/site-links.ts`):
  * all null on an ordinary sign-in link, and set together on one that works on one public site host,
- * for one organisation. Its `token_hash` is taken over a prefixed token, so neither kind of link is
+ * for one organisation. Its `token_hash` carries a prefix no hash has, so neither kind of link is
  * ever found by the other's lookup, a Worker version from before these columns included.
  *
  * Pre-tenant infrastructure: in `RLS_REVOKED_TABLES`, which is why the organisation's column is not
@@ -43,8 +43,12 @@ export const magicLinkTokens = pgTable(
     intentInvitedByUserId: uuid('intent_invited_by_user_id').references(() => users.id, {
       onDelete: 'cascade',
     }),
+    /** The role they held when they did. */
+    intentInvitedAs: text('intent_invited_as'),
     /** What the person typed when they registered, for the plugin: untrusted. Cleared on use. */
     intentProfile: jsonb('intent_profile').$type<Record<string, unknown>>(),
+    /** SHA-256 of what the registering browser alone was handed: only it brings the profile along. */
+    intentProfileNonceHash: text('intent_profile_nonce_hash'),
   },
   table => [
     // Rate-limit "how many links did this address request lately" and expiry sweeps.
@@ -58,10 +62,10 @@ export const magicLinkTokens = pgTable(
     check(
       'magic_link_tokens_intent_check',
       sql`CASE ${table.intentKind}
-        WHEN 'sign_in' THEN num_nulls(${table.intentHost}, ${table.intentTenantId}) = 0 AND num_nonnulls(${table.intentRole}, ${table.intentPluginId}, ${table.intentInvitedByUserId}, ${table.intentProfile}) = 0
-        WHEN 'register' THEN num_nulls(${table.intentHost}, ${table.intentTenantId}, ${table.intentRole}, ${table.intentPluginId}) = 0 AND ${table.intentInvitedByUserId} IS NULL
-        WHEN 'invite' THEN num_nulls(${table.intentHost}, ${table.intentTenantId}, ${table.intentRole}, ${table.intentPluginId}, ${table.intentInvitedByUserId}) = 0 AND ${table.intentProfile} IS NULL
-        ELSE num_nonnulls(${table.intentKind}, ${table.intentHost}, ${table.intentTenantId}, ${table.intentRole}, ${table.intentPluginId}, ${table.intentInvitedByUserId}, ${table.intentProfile}) = 0
+        WHEN 'sign_in' THEN num_nulls(${table.intentHost}, ${table.intentTenantId}) = 0 AND num_nonnulls(${table.intentRole}, ${table.intentPluginId}, ${table.intentInvitedByUserId}, ${table.intentInvitedAs}, ${table.intentProfile}, ${table.intentProfileNonceHash}) = 0
+        WHEN 'register' THEN num_nulls(${table.intentHost}, ${table.intentTenantId}, ${table.intentRole}, ${table.intentPluginId}) = 0 AND num_nonnulls(${table.intentInvitedByUserId}, ${table.intentInvitedAs}) = 0 AND (${table.intentProfile} IS NULL OR ${table.intentProfileNonceHash} IS NOT NULL)
+        WHEN 'invite' THEN num_nulls(${table.intentHost}, ${table.intentTenantId}, ${table.intentRole}, ${table.intentPluginId}, ${table.intentInvitedByUserId}, ${table.intentInvitedAs}) = 0 AND num_nonnulls(${table.intentProfile}, ${table.intentProfileNonceHash}) = 0
+        ELSE num_nonnulls(${table.intentKind}, ${table.intentHost}, ${table.intentTenantId}, ${table.intentRole}, ${table.intentPluginId}, ${table.intentInvitedByUserId}, ${table.intentInvitedAs}, ${table.intentProfile}, ${table.intentProfileNonceHash}) = 0
       END`
     ),
   ]

@@ -243,8 +243,15 @@ const coreShape = (defaults: CoreConfigDefaults) => ({
   /** Invitation emails one tenant may queue per UTC day, whoever sends them (429 above it). */
   INVITATION_EMAILS_PER_TENANT_PER_DAY: optionalPositiveInt(1000),
   /**
-   * Registration emails one organisation's public sites may cause per UTC day. Past it nothing more
-   * is sent that day and the visitor sees the usual answer; signing in is not counted.
+   * The same two for invitations sent by an external user (an outside organisation's own admin),
+   * counted apart, so they never use up what the organisation's staff may send.
+   */
+  EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY: optionalPositiveInt(20),
+  EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY: optionalPositiveInt(200),
+  /**
+   * Registrations one organisation's public sites may take per UTC day, whoever has the address. Past
+   * it nothing is sent for one that day and the visitor sees the usual answer; signing in is not
+   * counted.
    */
   REGISTRATION_EMAILS_PER_TENANT_PER_DAY: optionalPositiveInt(200),
   /**
