@@ -33,13 +33,14 @@ Postgres row-level security now protects organisations from each other by defaul
 - `deliverEvents` and `runQueuedJobs` in the test kit open the database as the app does, so a handler's test meets row-level security.
 - `tenantDatabase` and `withTenantScope` refuse a handle that `openDatabase` did not return, and a transaction already begun.
 - **Fixed: requests that hung under `DATABASE_DRIVER=postgres` behind Hyperdrive.** Since 0.25.0 (postgres.js 4), two queries started together on one request could wait for ever, with or without row-level security. The kit now sends one at a time on each connection, and opens up to five connections for reads started together.
-- An app that pins postgres.js 3.4 gets the same isolation, for one more round trip on each scoped statement.
+- **postgres.js 4 is recommended.** The pin to 3.4 avoided the hang above, which the kit now fixes. An app that keeps 3.4 gets the same isolation, for one more round trip on each scoped statement.
 
 ## How to apply
 
 - Generate the migration with `pnpm db:generate --name kit-former-members`: one `CREATE POLICY` on `users`. <!-- applies: always -->
 - Run `pnpm db:migrate` in every environment before `TENANT_SCOPE_MODE` changes there. Without it every scoped statement fails with `42501`. <!-- applies: always -->
 - Decide whether to turn row-level security on, following `docs/RLS.md` "Turning it on in an app that has `off`": staging first. <!-- applies: grep apps/web/wrangler*.toml ^TENANT_SCOPE_MODE\s*=\s*"off" -->
+- Move a pinned `postgres` 3.4 to 4: delete its override in `pnpm-workspace.yaml`, set `"postgres": "^4.0.0"` in `apps/web/package.json`, run `pnpm install` and `pnpm gate`, and try it on staging first. The pin still works if you need it. <!-- applies: grep pnpm-workspace.yaml postgres:\s*["']?[\^~]?3\. -->
 - Check the app's own reads that cross organisations and wrap each in `asDatabaseOwner`: with row-level security on they come back short, with no error. <!-- applies: always -->
 
 ## Conflicts to expect

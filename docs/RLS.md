@@ -77,7 +77,8 @@ An app made before 1.16 has `TENANT_SCOPE_MODE = "off"` in both tomls, and an up
   10,869 requests at 50 at a time had no failure and no other organisation's rows
 - **Latency there**, 200 of each: one statement 10 / 14 without and 17 / 23 with; five together 12 / 15 and 22 / 26; a
   transaction of two statements 31 / 40 and 34 / 44
-- **postgres.js 3.4**, which an app may pin: the same checks pass. A scoped statement there takes one more round trip
+- **postgres.js 3.4**, which an app may still pin: the same checks pass, but a scoped statement takes one more round trip.
+  Move to 4: the Hyperdrive hang that was the reason for the pin is fixed in the kit
 - **Hyperdrive's cache**: it never answered a statement inside a transaction, so never a scoped one, even for identical
   text from two organisations with its cache on. The kit's other statements are unnamed, which it does not cache either.
   Naming them (postgres.js `prepare: true`) turns the cache on: a read after a write then came back old
