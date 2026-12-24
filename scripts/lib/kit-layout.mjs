@@ -462,7 +462,7 @@ export const LAYOUT = Object.freeze({
         "who a visitor's cookie names, asked again on every request that depends on it, private: loaded by the public-sites middleware on first use",
       'http/middleware/public-site-auth.ts':
         'the `/__auth/*` routes of a public site host, private: loaded by the public-sites middleware on first use',
-      'http/middleware/internal/public-site-page.ts':
+      'http/middleware/public-site-page.ts':
         'the document of a page under `/__auth/` and the check of the look a site gives it, private: `public-site-auth.ts` writes every page with it',
       'http/middleware/internal/public-site-paths.ts':
         'the paths the kit keeps for itself on a public site host, kit-internal: the middleware and the plugin check read them without loading the routes',

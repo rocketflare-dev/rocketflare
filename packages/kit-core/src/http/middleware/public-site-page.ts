@@ -1,5 +1,5 @@
 /**
- * The document of a page under `/__auth/` (`../public-site-auth.ts`): the kit's own, in the look a
+ * The document of a page under `/__auth/` (`public-site-auth.ts`): the kit's own, in the look a
  * site gives it (`publicSites.visitors.page`).
  *
  * A site chooses from what is here: a name, a logo, colours, and a few ways to lay the page out. It
@@ -7,8 +7,8 @@
  * form or load anything. Values that could are refused with the whole look ({@link checkedLook}):
  * text too close to its background is a warning nobody reads.
  */
-import { escapeHtml } from '../../../email/internal/layout'
-import type { VisitorPage, VisitorPageColors } from './public-types'
+import { escapeHtml } from '../../email/internal/layout'
+import type { VisitorPage, VisitorPageColors } from './internal/public-types'
 
 /** As sent to a browser: inline, so it is small. */
 const LOGO_MAX = 64 * 1024
