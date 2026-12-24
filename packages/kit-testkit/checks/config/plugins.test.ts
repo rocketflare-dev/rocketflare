@@ -15,6 +15,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { type AnyAgentDefinition, createAgentDirectory } from '@rocketflare/kit-agents/definition'
 import { agentDirectoryOf } from '@rocketflare/kit-agents/unit'
+import { integrationEventName } from '@rocketflare/kit-contracts/integrations'
 import { isPluginId } from '@rocketflare/kit-contracts/plugins/types'
 import type { AppConfig } from '@rocketflare/kit-core/config/registry'
 import { outsideMountProblems } from '@rocketflare/kit-core/http/outside-mounts'
@@ -239,10 +240,17 @@ describe('installed plugins', () => {
   // handles another unit's events exactly as a plugin does.
   it('declares its events under its own id, once, and subscribes only to declared ones', () => {
     const issues = eventDeclarationIssues({
-      declared: serverUnits().map(u => ({
-        id: u.id,
-        events: Object.keys(u.shared.events ?? {}),
-      })),
+      // A unit's own events under its id, then each integration's under the integration's id
+      // (`<integration id>.<name>`): the names kit-core's event registry holds.
+      declared: [
+        ...serverUnits().map(u => ({ id: u.id, events: Object.keys(u.shared.events ?? {}) })),
+        ...serverUnits().flatMap(u =>
+          (u.integrations ?? []).map(i => ({
+            id: i.id,
+            events: Object.keys(i.events ?? {}).map(name => integrationEventName(i.id, name)),
+          }))
+        ),
+      ],
       handlers: serverUnits().flatMap(u =>
         (u.eventHandlers ?? []).map(h => ({ owner: u.id, event: h.event, name: h.name }))
       ),
