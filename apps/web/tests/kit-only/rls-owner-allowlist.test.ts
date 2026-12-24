@@ -15,7 +15,7 @@ const ALLOWED: Readonly<Record<string, string>> = {
   'kit-core/src/http/route-helpers.ts':
     'withAccountAuth: what a person belongs to spans organisations',
   'kit-core/src/org/internal/tenant-creation.ts':
-    'the ownership limit counts every organisation a person owns',
+    'the ownership limit counts every organisation a person owns; which organisation owns a public surface',
   'kit-core/src/org/invitations.ts':
     "the issuer's platform flag decides, after they may have left; the update names its tenant",
   'kit-core/src/org/members.ts':

@@ -10,6 +10,7 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { testApp } from '@rocketflare/kit-testkit/fixtures/test-app'
 import { eq, sql } from 'drizzle-orm'
+import { drizzle } from 'drizzle-orm/postgres-js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { unseenActors } from '../../src/activity/internal/activity-writer'
 import {
@@ -26,7 +27,11 @@ import {
 } from '../../src/db/client'
 import type { RecordedSpan } from '../../src/observability/internal/recorder'
 import { tracerFor } from '../../src/observability/internal/tracing'
-import { assertMayOwnAnother } from '../../src/org/internal/tenant-creation'
+import {
+  assertMayOwnAnother,
+  getSingleTenant,
+  resolveOwnerTenant,
+} from '../../src/org/internal/tenant-creation'
 import { removeMember } from '../../src/org/members'
 import { listMyTenants } from '../../src/org/tenant-admin'
 import { updateTenant } from '../../src/org/tenants'
@@ -246,7 +251,22 @@ describe('misuse stays closed', () => {
     await handle.db.transaction(async tx => {
       expect(() => tenantDatabase(tx, a.tenant.id)).toThrow('scope the handle it began on')
     })
-    expect(() => tenantDatabase({}, a.tenant.id)).toThrow('not a handle an opener returned')
+    // A handle of the app's own making: refused, not used as it is.
+    const own = drizzle.mock()
+    expect(() => tenantDatabase(own, a.tenant.id)).toThrow('not a handle an opener returned')
+    // What stands for an opener's handle is scoped as that handle is.
+    const standIn = new Proxy(handle.db, {})
+    expect(
+      await tenantDatabase(standIn, a.tenant.id).select({ id: tenants.id }).from(tenants)
+    ).toEqual([{ id: a.tenant.id }])
+  })
+
+  it('another organisation never looks like the single one, or the owner of the public site', async () => {
+    const first = await getSingleTenant(handle.db)
+    const later = [a, b].find(o => o.tenant.id !== first?.id) as typeof a
+    expect((await getSingleTenant(scoped(later)))?.id).toBe(first?.id)
+    const config = { TENANCY_MODE: 'multi' as const }
+    expect((await resolveOwnerTenant(scoped(b), config, a.tenant.slug))?.id).toBe(a.tenant.id)
   })
 
   it('takes an isolation level', async () => {

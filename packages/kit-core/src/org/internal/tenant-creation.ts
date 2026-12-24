@@ -300,9 +300,14 @@ export async function runTenantStatusChangedHooks(
   }
 }
 
-/** `TENANCY_MODE=single`: the one tenant everybody joins — the oldest row. */
+/**
+ * `TENANCY_MODE=single`: the one tenant everybody joins — the oldest row. Read past row-level
+ * security: an organisation that saw only itself would always look like the oldest.
+ */
 export async function getSingleTenant(db: KitDatabase): Promise<Tenant | null> {
-  const [row] = await db.select().from(tenants).orderBy(asc(tenants.createdAt)).limit(1)
+  const [row] = await asDatabaseOwner(db, everywhere =>
+    everywhere.select().from(tenants).orderBy(asc(tenants.createdAt)).limit(1)
+  )
   return row ?? null
 }
 
@@ -327,6 +332,8 @@ async function findOwnerTenant(
 ): Promise<Tenant | null> {
   if (config.TENANCY_MODE === 'single') return getSingleTenant(db)
   if (!ownerSlug) return null
-  const [row] = await db.select().from(tenants).where(eq(tenants.slug, ownerSlug)).limit(1)
+  const [row] = await asDatabaseOwner(db, everywhere =>
+    everywhere.select().from(tenants).where(eq(tenants.slug, ownerSlug)).limit(1)
+  )
   return row ?? null
 }

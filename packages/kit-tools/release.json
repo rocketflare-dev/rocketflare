@@ -613,7 +613,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.15.2",
-      "digest": "afb9aa1c29ef079ef80397294a879e1587d1cdf445e640c41da531627efd6268",
+      "digest": "b76ace3dd892c23cbc3d345bffb87ca5a43a161172085b9d53a535a526b19fa9",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -650,7 +650,7 @@
         "src/db/CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "src/db/README.md": "7a4bae3674aa32a00d53a9aa9f69706a63121d559a4f4d726466ccbdf7f35e12",
         "src/db/TABLES.md": "ac56468bb20191a8659bd0a20d5a85ff8ad316440e6d1fa18595faa0f5452b1a",
-        "src/db/client.ts": "b0770c92369223ba1037b19c7d8e8f75915acd7f9affe7fddff097b1a84c8f0b",
+        "src/db/client.ts": "461cbca3f196f38a76014e2abed33934abf519b95a358c78104bc1854e471e86",
         "src/db/internal/columns.ts": "0b494d8604ed21b9ebb98019e547e53883d6c0d65a71ad7594df49a2a935ec45",
         "src/db/internal/in-order.ts": "83e1d5cda268c48eef39170db83ddb9841a233623dbbc12cc0ab1b862697869d",
         "src/db/internal/like.ts": "ec9194be79306fa83fdcb5123e473c863b2f3f3f67b49529ec8a343b230ae700",
@@ -790,7 +790,7 @@
         "src/org/internal/public-site-switch.ts": "ed96fb5955a66e2dbe3c965d66671bb48f2be4701efa9d976cd027640652b567",
         "src/org/internal/tables/groups.ts": "ce51ddf4f4dd9b27e51d4ae10683f365b52797414921fcd6f414bd077e1a48a3",
         "src/org/internal/tables/tenant-users.ts": "70390e18da2f2ea2a9e77d07d9f096a4e8211a8c8fb8e87bbdadae9ff9b52148",
-        "src/org/internal/tenant-creation.ts": "368e24a17c11bc930d62994f3ec91b96228c7b99665fd8c31adc9285a71d10f7",
+        "src/org/internal/tenant-creation.ts": "e76e060a78ed4f3fdb023f5c3932fa7e2ab69003d75089812db01c9191aec25f",
         "src/org/internal/tenant-status.ts": "940b2c5db7a65aa5e8022514bf09d46d70c20cb0598da12c45242b2124c1d235",
         "src/org/invitation-admin.ts": "6b811ada5fedd990b41575031a6c1c10629584e27ea14894dea8a3fd408d2fe6",
         "src/org/invitations.ts": "8641edb2c20fb72de44e4cdbb29b1122191cc652912f087f95c0bd036673742e",
@@ -963,7 +963,7 @@
         "tests/api/tenancy-single-identity.test.ts": "c85e3d022876fb31d3eadffbaf538b8eb38ccab3779a91433bc6a6ddae681462",
         "tests/api/tenancy-single.test.ts": "1ac76e4ff608f726abc6dbf0ab7a02b2c9c55cfa8725f880e6cd81725f2360de",
         "tests/api/tenant-deleting-hook.test.ts": "ef1f4ce9b6cb3222162e11780f97a96152aec1a16be681014c5f2676e806ae80",
-        "tests/api/tenant-isolation.test.ts": "16e680888078bff8c47c4cf7d0e87d77b5d0808b76d3858697c8ffebcefdbe3b",
+        "tests/api/tenant-isolation.test.ts": "a1f84444133496c0655791481e7c0415734e0de12297e56de8ebf8ff5fcbbfdf",
         "tests/api/tenant-purge.test.ts": "7447df5f53492af3d9a173f684e6d10e6a5ef45ec87f90667e578b70bda08238",
         "tests/api/tenants.test.ts": "c5a5879f9f8a349d03f6a26e2e66a366ed5bf9b81770b8b92a825717e54733a8",
         "tests/api/unit-deployment-features.test.ts": "ab6f85a402893bbb0fd173cc2aafaa223ddad315dc198b09970b40080d8b7341",
@@ -1553,7 +1553,7 @@
     "kit-testkit": {
       "name": "@rocketflare/kit-testkit",
       "version": "1.15.2",
-      "digest": "8dd11bc97297f875b362c9108ee677cd41c3686a01093e3b1e51efe9aa05f1fd",
+      "digest": "17bd01fe1abba70cb7cfc7178ce6b07f851d81cf8232443c41f0708aeaf8314a",
       "dependencies": {
         "@iarna/toml": "2.2.5",
         "@modelcontextprotocol/client": "2.4.0",
@@ -1854,7 +1854,7 @@
         "src/internal/agent-keys.ts": "623c669d8509aa6bd5fb229f4e91e0ce58e487255bc34503c44ce01121fb0f6f",
         "src/internal/agent-runs.ts": "dd39e51817c7d97ab2cb87ff76d84aa35c292701e2a49258af284e007701f51d",
         "src/internal/db-safety.ts": "680e9744cb6dfd0a66e21b638a87da75162c4b023a01adc0f631b8a8ca6820cd",
-        "src/internal/events.ts": "d6ab7a518012951df6c3bfe7d38e574a8b95ebdf633a59fa05331524faf1b70f",
+        "src/internal/events.ts": "bf4d900feec8ba19fbbb80c8e0a579d7f74713922cbaf4118aee2c7e5f30b3c1",
         "src/internal/fixture-events.ts": "02fa9a81b2bc20a8c6ebfda8599c918cfdc09d89487b60d112bee758e2834759",
         "src/internal/oauth.ts": "ef31dc4e0723a2fae0f5a220f1dc0047bb19bc5efe25b83482ae3bf50ec50d1c",
         "src/internal/pins.ts": "4802a5ad0a47b3be611debcf6b5f77ba8f767254cc93160a4218290b3c85b609",

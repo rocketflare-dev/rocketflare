@@ -30,6 +30,7 @@ Postgres row-level security now protects organisations from each other by defaul
 - `@rocketflare/kit-sdk/db` exports `tenantDatabase` and `asDatabaseOwner`, and `workflowCtxOn`'s invocation takes an optional `tenantId`.
 - Spans carry `rocketflare.rls.enabled` and `rocketflare.rls.scoped`, and the request log line `rls`.
 - An organisation can still read the `users` row of people who have left it, so their names stay on their work (a read-only policy).
+- `deliverEvents` and `runQueuedJobs` in the test kit open the database as the app does, so a handler's test meets row-level security.
 - `tenantDatabase` and `withTenantScope` refuse a handle that `openDatabase` did not return, and a transaction already begun.
 
 ## How to apply

@@ -49,10 +49,10 @@ import {
   types as neonTypes,
   type PoolClient,
 } from '@neondatabase/serverless'
-import { sql } from 'drizzle-orm'
+import { is, sql } from 'drizzle-orm'
 import { drizzle as drizzleNeonHttp } from 'drizzle-orm/neon-http'
 import { drizzle as drizzleNeonPool } from 'drizzle-orm/neon-serverless'
-import type { PgDatabase, PgQueryResultHKT, PgTransactionConfig } from 'drizzle-orm/pg-core'
+import { PgDatabase, type PgQueryResultHKT, type PgTransactionConfig } from 'drizzle-orm/pg-core'
 import { drizzle as drizzlePostgres } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { shareRequestMemo } from './internal/request-memo'
@@ -455,8 +455,12 @@ interface OwnerState {
 /** A handle over whatever schema it was opened with: what scoping one needs to know of it. */
 type AnyDatabase = SchemaDatabase<DatabaseSchema>
 
-/** Every handle an opener of this file returned. */
-const owners = new WeakMap<object, OwnerState>()
+/**
+ * Where an opener of this file leaves a handle's {@link OwnerState}. On the handle, so what stands
+ * for one (the test kit's shared handle is a proxy) is scoped as the handle itself is.
+ */
+const OWNER_STATE = Symbol('rocketflare.db.owner')
+const ownerStateOf = (db: object) => (db as { [OWNER_STATE]?: OwnerState })[OWNER_STATE]
 /** Every scoped handle → its tenant, and the owner's handle it came from (none for a transaction). */
 const scopes = new WeakMap<object, { tenantId: string; owner?: object }>()
 /** Every transaction opened on an owner's handle, savepoints included → the handle's mode. */
@@ -470,7 +474,8 @@ function registerOwner(
   scope: OwnerState['scope'],
   preluded = false
 ): void {
-  owners.set(db, { mode, scope, preluded, scoped: new Map() })
+  const state: OwnerState = { mode, scope, preluded, scoped: new Map() }
+  Object.defineProperty(db, OWNER_STATE, { value: state })
   markOwnerTransactions(db as AnyDatabase, mode)
 }
 
@@ -509,7 +514,9 @@ export function tenantDatabase<D extends object>(
     if (outer.tenantId !== tenantId) throw new TenantScopeConflictError(outer.tenantId, tenantId)
     return db
   }
-  const state = owners.get(db)
+  const state = ownerStateOf(db)
+  // Not a database at all (a unit test's stand-in): there is nothing to scope.
+  if (!state && mode === undefined && !is(db, PgDatabase)) return db
   if ((mode ?? state?.mode ?? ownerTransactions.get(db)) === 'off') return db
   assertTenantId(tenantId)
   if (!state) {

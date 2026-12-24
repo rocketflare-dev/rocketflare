@@ -5,7 +5,8 @@
  * agent" without naming a kit internal.
  *
  * Only `event.deliver` messages are taken off the `RecordingQueue`; any other job stays where it is
- * for the test to assert on. Each message is processed on its own, with the test's shared handle.
+ * for the test to assert on. Each message is processed on its own, on a handle opened as the
+ * app opens one, row-level security included.
  */
 
 import type { Database } from '@rocketflare/kit-core/db/client'
@@ -26,7 +27,6 @@ export interface EventDelivery {
 /** Run every queued job whose `type` is `type` through the real consumer; the others stay queued. */
 async function runQueued(
   env: TestEnv,
-  db: Database,
   type: string
 ): Promise<{ body: unknown; outcome: EventDelivery['outcome'] }[]> {
   const queue = stubs(env).queue
@@ -59,7 +59,8 @@ async function runQueued(
         platform: testPlatform(env),
         units: testHost.units,
         contracts: testHost.contracts,
-        createDb: () => ({ db, close: async () => {} }),
+        // The app's own opener, so a handler meets row-level security exactly as it does deployed.
+        createDb: () => testHost.database(env, config),
       }
     )
     out.push({ body: m.body, outcome })
@@ -67,8 +68,8 @@ async function runQueued(
   return out
 }
 
-export async function deliverEvents(env: TestEnv, db: Database): Promise<EventDelivery[]> {
-  const ran = await runQueued(env, db, 'event.deliver')
+export async function deliverEvents(env: TestEnv, _db: Database): Promise<EventDelivery[]> {
+  const ran = await runQueued(env, 'event.deliver')
   return ran.map(({ body, outcome }) => {
     const { subscriber, eventId } = (body as { payload: { subscriber: string; eventId: string } })
       .payload
@@ -84,10 +85,10 @@ export async function deliverEvents(env: TestEnv, db: Database): Promise<EventDe
  */
 export async function runQueuedJobs(
   env: TestEnv,
-  db: Database,
+  _db: Database,
   type: string
 ): Promise<{ payload: unknown; outcome: EventDelivery['outcome'] }[]> {
-  return (await runQueued(env, db, type)).map(({ body, outcome }) => ({
+  return (await runQueued(env, type)).map(({ body, outcome }) => ({
     payload: (body as { payload: unknown }).payload,
     outcome,
   }))
