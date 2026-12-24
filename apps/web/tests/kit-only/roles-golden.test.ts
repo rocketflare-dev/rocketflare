@@ -89,7 +89,9 @@ const unitSubjects = contracts.units
   .flatMap(u => [...((u as { subjects?: readonly string[] }).subjects ?? [])])
 /** Every subject an answer is recorded for. */
 const SUBJECTS: readonly string[] = [
-  ...CORE_SUBJECTS.filter(s => !['Integration', 'IntegrationConnection'].includes(s)),
+  ...CORE_SUBJECTS.filter(
+    s => !['Integration', 'IntegrationConnection', 'ExternalMember'].includes(s)
+  ),
   ...unitSubjects,
   ...featureKeys.map(k => `Feature:${k}`),
   'Feature:not-a-flag',
@@ -158,10 +160,10 @@ function isAddedFlag(subject: string): boolean {
 const CONDITIONED = ['AgentRun', 'Document', 'File', 'Integration', 'IntegrationConnection']
 
 /**
- * The integration subjects are newer than the record: left out of every answer and rule atom here,
+ * The integration subjects and `ExternalMember` are newer than the record: left out of every answer and rule atom here,
  * and pinned by `default-matrix.test.ts`, the roles table and the conformance suite.
  */
-const NEWER_SUBJECTS = ['Integration', 'IntegrationConnection']
+const NEWER_SUBJECTS = ['Integration', 'IntegrationConnection', 'ExternalMember']
 
 /** Inverted and field rules: none. Conditional rules: only on the conditioned subjects. */
 function shape(rules: readonly RuleLike[]) {

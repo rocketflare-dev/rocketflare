@@ -2070,6 +2070,7 @@
       "can manage Notification",
       "can manage Prompt",
       "can manage TenantMember",
+      "can read ExternalMember",
       "can read Tenant",
       "can read Trace"
     ]
@@ -2199,6 +2200,7 @@
       "can manage Prompt",
       "can manage Tenant",
       "can manage TenantMember",
+      "can read ExternalMember",
       "can read Trace"
     ]
   },

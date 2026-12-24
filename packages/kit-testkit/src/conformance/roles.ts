@@ -16,8 +16,8 @@
  *
  * - R1 PROMISED: the matrix kit-core's unit carries passed `checkMatrix`.
  * - R2 PROMISED: the role contracts (`APP_ROLES` through `contracts.roles`) and the matrix name the
- *   same roles, each with a label; a platform role is neither assignable nor an IdP target, and
- *   nobody is assigned `owner` by an identity provider.
+ *   same roles, each with a label; a platform role or an external one is neither assignable nor an
+ *   IdP target, and nobody is assigned `owner` by an identity provider.
  * - R3 PROMISED: `owner` holds `manage` on `Tenant`, `TenantMember` and `Invitation`, on every
  *   record and every field, so an organisation can always be governed.
  * - R4 PROMISED: no tenant role reaches a platform subject (`all`, `User`, `AccessRequest`,
@@ -251,11 +251,11 @@ export const describeRoles = conformance(
       expect(isCheckedMatrix(matrix)).toBe(true)
     })
 
-    it('R2 the role contracts and the matrix name the same roles, labelled; no platform role is assignable', () => {
+    it('R2 the role contracts and the matrix name the same roles, labelled; no platform or external role is assignable', () => {
       expect([...roles.keys].sort()).toEqual(keys().sort())
       for (const key of roles.keys) {
         expect(roles.definitions[key]?.label?.trim(), key).toBeTruthy()
-        if (roleProperties(matrix, key).platform) {
+        if (roleProperties(matrix, key).platform || roles.definitions[key]?.external) {
           expect(roles.assignableRoleSchema.safeParse(key).success, key).toBe(false)
           expect(roles.idpRoleSchema.safeParse(key).success, key).toBe(false)
         }

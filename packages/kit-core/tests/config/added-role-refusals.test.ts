@@ -6,6 +6,7 @@
 import {
   buildRoleContracts,
   CONFINABLE_KIT_PREFIXES,
+  isExternalRoleIn,
   RoleDeclarationError,
 } from '@rocketflare/kit-contracts/registry/roles'
 import { describe, expect, it } from 'vitest'
@@ -209,5 +210,86 @@ describe('an added role is refused', () => {
 
   it('and a declared one, with none of that, is accepted', () => {
     expect(refused(added())).toEqual([])
+  })
+})
+
+describe('an external role', () => {
+  const PARTNER = { label: 'Partner', rank: 50, like: 'member', external: true } as const
+  const external = (extra: Record<string, unknown> = {}) =>
+    buildRoleContracts({ partner: { ...PARTNER, ...extra } as never })
+  const matrixOf = () => withAppRoles(kitRoles, external())
+  const changed = (extra: Record<string, unknown>) => {
+    const m = matrixOf()
+    return {
+      ...m,
+      roles: { ...m.roles, partner: { ...m.roles.partner, ...extra } },
+    } as RoleMatrix<string>
+  }
+
+  it('has every property fixed, written or not, and starts from no cell of its like', () => {
+    const FIXED = {
+      invite: false,
+      idp: false,
+      countsAsMember: false,
+      seesAllRows: false,
+      unitGrantsAs: null,
+      confinedTo: [],
+    }
+    for (const c of [external(), external(FIXED)]) {
+      expect(c.definitions.partner).toMatchObject({ ...FIXED, external: true })
+      expect(c.assignableRoleSchema.safeParse('partner').success).toBe(false)
+      expect(c.idpRoleSchema.safeParse('partner').success).toBe(false)
+      expect(isExternalRoleIn(c, 'partner')).toBe(true)
+      expect(isExternalRoleIn(c, 'member')).toBe(false)
+      expect(isExternalRoleIn(c, 'gone')).toBe(false)
+      expect(isExternalRoleIn(c, null)).toBe(false)
+    }
+    const m = matrixOf()
+    expect(refused(m)).toEqual([])
+    expect(m.roles.partner?.cells).toEqual({ Tenant: ['read'] })
+  })
+
+  it('is refused with any other value for one of them', () => {
+    for (const [extra, says] of [
+      [{ invite: true }, /invite is false/],
+      [{ idp: true }, /idp is false/],
+      [{ countsAsMember: true }, /countsAsMember is false/],
+      [{ seesAllRows: true }, /seesAllRows is false/],
+      [{ unitGrantsAs: 'member' }, /unitGrantsAs is null/],
+      [{ like: 'admin' }, /like is "member"/],
+      [{ confinedTo: ['/api/x'] }, /confinedTo is \[\]/],
+      [{ rank: 100 }, /not below member's \(100\)/],
+      [{ external: 'yes' }, /external is true or false/],
+    ] as const) {
+      expect(() => external(extra), JSON.stringify(extra)).toThrow(says)
+    }
+  })
+
+  it('is refused by the matrix check with a cell or a property an app adds back', () => {
+    for (const cells of [
+      { Document: ['read'] },
+      { TenantMember: ['read'] },
+      { Tenant: ['manage'] },
+      { ExternalMember: ['read'] },
+    ]) {
+      const [violation] = refused(withCells(matrixOf(), 'partner', cells as never))
+      expect(violation, JSON.stringify(cells)).toMatch(/holds no core cell|reads the organisation/)
+    }
+    for (const extra of [{ countsAsMember: true }, { seesAllRows: true }]) {
+      expect(refused(changed(extra)).join(), JSON.stringify(extra)).toMatch(/is false/)
+    }
+    expect(refused(changed({ unitGrantsAs: 'member' })).join()).toMatch(/unitGrantsAs is null/)
+  })
+
+  it('is refused when hand-built contracts open a path or make it assignable', () => {
+    const m = matrixOf() as unknown as { contracts: { definitions: Record<string, object> } }
+    for (const extra of [{ confinedTo: null }, { confinedTo: ['/api/x'] }, { invite: true }]) {
+      const definitions = {
+        ...m.contracts.definitions,
+        partner: { ...m.contracts.definitions.partner, ...extra },
+      }
+      const forged = { ...m, contracts: { ...m.contracts, definitions } }
+      expect(refused(forged as never).join(), JSON.stringify(extra)).toMatch(/an external role's/)
+    }
   })
 })

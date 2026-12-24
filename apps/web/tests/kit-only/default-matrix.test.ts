@@ -85,6 +85,8 @@ const MATRIX: Record<string, Record<BuiltInRole, Level>> = {
   KnowledgeFact: { owner: 'manage', admin: 'manage', support: 'manage', member: 'review' },
   // MCP settings: owners and admins only — never support, which acts for the platform.
   McpSettings: { owner: 'manage', admin: 'manage', support: 'none', member: 'none' },
+  // The people an external role is held by: seen by who runs the organisation, by nobody else.
+  ExternalMember: { owner: 'read', admin: 'read', support: 'none', member: 'none' },
   // Integrations: owners and admins manage; support and members read the status, never a secret;
   // a member manages only the connections that are their own (`ownerType: 'user'`, themselves).
   Integration: { owner: 'manage', admin: 'manage', support: 'read', member: 'read' },

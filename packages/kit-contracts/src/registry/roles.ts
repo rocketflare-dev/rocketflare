@@ -68,6 +68,18 @@ export interface AddedRole {
    * later is shut to it without anyone remembering to shut it. Absent: not confined.
    */
   readonly confinedTo?: readonly string[]
+  /**
+   * An outside person's role (a partner's staff, a member of a public site), as opposed to staff.
+   * It starts from NOTHING rather than from its `like` role: its one core cell reads the
+   * organisation's name and brand, and it receives a unit's grants only where the unit names the
+   * role itself. On the app's own host it is a confined role with no path of its own, so only the
+   * session plumbing (`CONFINED_ROLE_SESSION_PATHS`) answers it. Nobody can be given it: `invite`,
+   * `idp`, `countsAsMember` and `seesAllRows` are false, `unitGrantsAs` is `null` and `confinedTo`
+   * is `[]`, whether written or left out, and any other value is refused. `like` is `'member'`
+   * (nothing is copied from it) and `rank` is below member's 100, so a staff invitation raises it.
+   * The organisation's roster leaves its holders out for everyone without `read ExternalMember`.
+   */
+  readonly external?: boolean
 }
 
 /**
@@ -110,6 +122,8 @@ export interface RoleContract {
   readonly unitGrantsAs: BuiltInRole | null
   /** The path prefixes a confined role's session resolves on (`AddedRole.confinedTo`); else null. */
   readonly confinedTo: readonly string[] | null
+  /** An outside person's role (`AddedRole.external`); absent reads as false. */
+  readonly external?: boolean
 }
 
 /** The kit's four. `owner` is never mapped from an issuer; `support` is never given at all. */
@@ -143,6 +157,7 @@ function role(
     like: null,
     unitGrantsAs,
     confinedTo: null,
+    external: false,
   }
 }
 
@@ -164,7 +179,7 @@ export class RoleDeclarationError extends Error {
 }
 
 /** A role key: a lower-case letter, then letters, digits, `-` or `_`; at most 32. */
-const ROLE_KEY_RE = /^[a-z][a-zA-Z0-9_-]{0,31}$/
+export const ROLE_KEY_RE = /^[a-z][a-zA-Z0-9_-]{0,31}$/
 
 /**
  * Everything the kit's code, its UI and its CLI need to know about the app's roles. Built once by
@@ -245,11 +260,42 @@ function confinementProblems(key: string, decl: AddedRole): string[] {
   return out
 }
 
+/** What `external: true` fixes: the only value each of these fields may be written with. */
+const EXTERNAL_FIXED = {
+  like: 'member',
+  invite: false,
+  idp: false,
+  countsAsMember: false,
+  seesAllRows: false,
+  unitGrantsAs: null,
+} as const satisfies Partial<AddedRole>
+
+/** What is wrong with an external role's declaration (`AddedRole.external`). */
+function externalProblems(key: string, decl: AddedRole): string[] {
+  const out: string[] = []
+  for (const [field, only] of Object.entries(EXTERNAL_FIXED)) {
+    const given: unknown = decl[field as keyof AddedRole]
+    if (given !== undefined && given !== only) {
+      out.push(`${key}: an external role's ${field} is ${JSON.stringify(only)}`)
+    }
+  }
+  const confinedTo: unknown = decl.confinedTo
+  if (confinedTo !== undefined && !(Array.isArray(confinedTo) && confinedTo.length === 0)) {
+    out.push(`${key}: an external role's confinedTo is [] (it reaches no path of this app's host)`)
+  }
+  const member = BUILT_IN_ROLE_CONTRACTS.member.rank
+  if (typeof decl.rank === 'number' && decl.rank >= member) {
+    out.push(`${key}: an external role's rank ${decl.rank} is not below member's (${member})`)
+  }
+  return out
+}
+
 /**
  * The contracts for the kit's four and `added`. Throws {@link RoleDeclarationError} listing every
  * problem: a key named like a built-in role (or `globalAdmin`), a malformed key, a rank at or above
  * `owner`'s or not a number, an unknown base, a join role nobody may be given, a `confinedTo` that
- * is empty, lists a prefix outside `/api/`, or is on a role carrying an admin's authority.
+ * is empty, lists a prefix outside `/api/`, or is on a role carrying an admin's authority, an
+ * `external` role written with any value but the ones it fixes.
  */
 export function buildRoleContracts<const A extends AddedRoles = Record<never, AddedRole>>(
   added: A = {} as A,
@@ -288,7 +334,12 @@ export function buildRoleContracts<const A extends AddedRoles = Record<never, Ad
         `${key}: unitGrantsAs is "admin", "member" or null, never ${JSON.stringify(grantsAs)}`
       )
     }
-    if (decl.confinedTo !== undefined) problems.push(...confinementProblems(key, decl))
+    const external = decl.external === true
+    if (decl.external !== undefined && typeof (decl.external as unknown) !== 'boolean') {
+      problems.push(`${key}: external is true or false`)
+    }
+    if (external) problems.push(...externalProblems(key, decl))
+    else if (decl.confinedTo !== undefined) problems.push(...confinementProblems(key, decl))
     if (!base) continue
     definitions[key] = {
       label: decl.label,
@@ -302,6 +353,9 @@ export function buildRoleContracts<const A extends AddedRoles = Record<never, Ad
       like: decl.like,
       unitGrantsAs: decl.unitGrantsAs === undefined ? decl.like : decl.unitGrantsAs,
       confinedTo: decl.confinedTo ? [...decl.confinedTo] : null,
+      external,
+      // Fixed, whatever was written (a different value is refused above).
+      ...(external && { ...EXTERNAL_FIXED, confinedTo: [] }),
     }
   }
   const keys = Object.keys(definitions)
@@ -365,6 +419,17 @@ export function roleIn(
   return role && Object.hasOwn(roles.definitions, role)
     ? (roles.definitions as Record<string, RoleContract>)[role]
     : undefined
+}
+
+/**
+ * Whether `role` is an outside person's (`AddedRole.external`). False for no role, and for one the
+ * app no longer has: a row left in a dropped role is on the roster again, so an owner can repair it.
+ */
+export function isExternalRoleIn(
+  roles: Pick<RoleContracts, 'definitions'>,
+  role: string | null | undefined
+): boolean {
+  return roleIn(roles, role)?.external === true
 }
 
 /**

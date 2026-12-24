@@ -12,6 +12,7 @@ import { CORE_SUBJECTS } from '@rocketflare/kit-contracts/registry/permissions'
 import {
   type CellRule,
   cellRules,
+  externalRoles,
   type RoleCell,
   type RoleMatrix,
   roleContractsOf,
@@ -59,6 +60,18 @@ export function rolesTable(matrix: RoleMatrix<string>): string {
     ...[...held].filter(k => !contracts.keys.includes(k)),
   ]
   const yes = (on: boolean) => (on ? 'yes' : '—')
+  // Only in an app that has external roles, so everyone else's committed table stays as it is.
+  const external = externalRoles(matrix)
+  const head = [
+    'Role',
+    'Label',
+    'Rank',
+    'Sees every row',
+    'Platform',
+    'Counts as a member',
+    'Unit grants as',
+    ...(external.length > 0 ? ['External'] : []),
+  ]
   const lines = [
     '# Roles',
     '',
@@ -67,8 +80,8 @@ export function rolesTable(matrix: RoleMatrix<string>): string {
     '',
     '## Properties',
     '',
-    '| Role | Label | Rank | Sees every row | Platform | Counts as a member | Unit grants as |',
-    '| --- | --- | --- | --- | --- | --- | --- |',
+    `| ${head.join(' | ')} |`,
+    `| ${head.map(() => '---').join(' | ')} |`,
   ]
   for (const role of roles) {
     const contract = contracts.definitions[role]
@@ -85,6 +98,7 @@ export function rolesTable(matrix: RoleMatrix<string>): string {
         yes(props.platform),
         yes(props.countsAsMember),
         grantsAs,
+        ...(external.length > 0 ? [yes(external.includes(role))] : []),
       ]
         .map(cellText)
         .join(' | ')} |`

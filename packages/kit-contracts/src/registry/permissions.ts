@@ -84,6 +84,12 @@ export const CORE_SUBJECTS = [
    * `manage`; support `read`.
    */
   'IntegrationConnection',
+  /**
+   * The organisation's external users: people holding an `external` role (`./roles.ts`). `read`
+   * lists them on the roster beside the staff; every other reader's roster leaves them out. Owner
+   * and admin hold it; a member and the visiting support role do not. Only `read` means anything.
+   */
+  'ExternalMember',
 ] as const
 export type CoreSubject = (typeof CORE_SUBJECTS)[number]
 

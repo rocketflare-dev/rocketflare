@@ -24,6 +24,9 @@
  * matrix too ({@link rolesThatCan}). The check refuses a change to a built-in role's `platform` or
  * `countsAsMember`; `seesAllRows` is the app's (support's only turned off).
  *
+ * **An external role** (`AddedRole.external`) is an outside person's: {@link withAppRoles} gives it
+ * {@link EXTERNAL_ROLE_CELLS} instead of a copy, and the check refuses any other cell or property.
+ *
  * **A cell may carry conditions and field rules** (`./conditions.ts`): a member's `update`/`delete
  * Document` when they added it (`{ ownerUserId: actorRef('userId') }`), their `AgentRun`s, the roster
  * fields a role reads. A condition names only the fields its subject declares
@@ -45,6 +48,7 @@ import type { RegisteredRole } from '@rocketflare/kit-contracts/registry/registr
 import {
   type BuiltInRole,
   buildRoleContracts,
+  isExternalRoleIn,
   type RoleContract,
   type RoleContracts,
 } from '@rocketflare/kit-contracts/registry/roles'
@@ -251,16 +255,21 @@ function freezeMatrix<R extends string>(matrix: RoleMatrix<R>): RoleMatrix<R> {
  * | McpSettings    | manage | manage | –       | –      (a member's own connections are a service predicate) |
  * | Integration    | manage | manage | read    | read   (status only: no secret is ever returned) |
  * | IntegrationConnection | manage | manage | read | manage when `ownerType: 'user'` and `ownerUserId` is them |
+ * | ExternalMember | read  | read   | –       | –      (the people an `external` role is held by) |
  */
 export const kitRoles: RoleMatrix<BuiltInRole> = deepFreeze({
   roles: {
     owner: {
       ...ORGANISATION_ADMIN,
-      cells: { Tenant: manage, ...adminCells, McpSettings: manage },
+      cells: { Tenant: manage, ...adminCells, McpSettings: manage, ExternalMember: read },
     },
     // Who may connect an AI client, and what it may call, is the organisation's own decision —
     // a visiting support role neither makes nor sees it, so `McpSettings` is not in `adminCells`.
-    admin: { ...ORGANISATION_ADMIN, cells: { Tenant: read, ...adminCells, McpSettings: manage } },
+    // Nor are the organisation's external users (`ExternalMember`): its customers and partners.
+    admin: {
+      ...ORGANISATION_ADMIN,
+      cells: { Tenant: read, ...adminCells, McpSettings: manage, ExternalMember: read },
+    },
     // A global admin visiting from /admin: admin cells, the organisation, and every feature.
     support: {
       seesAllRows: true,
@@ -333,10 +342,14 @@ export function roleContractsOf(matrix: RoleMatrix<string> | undefined): RoleCon
   return (matrix?.contracts ?? KIT_ROLE_CONTRACTS) as RoleContracts<string>
 }
 
+/** Every core cell an external role holds: the organisation's name and brand. */
+export const EXTERNAL_ROLE_CELLS: RoleCells = deepFreeze({ Tenant: ['read'] })
+
 /**
  * `matrix` with every role the app declares (`contracts.roles`, built from its `APP_ROLES`) that
  * it does not hold yet, each a copy of the built-in role it is `like` in `matrix` — its cells,
  * and `seesAllRows` and `countsAsMember` unless the declaration says otherwise, never `platform` —
+ * (an `external` role copies nothing: {@link EXTERNAL_ROLE_CELLS}) —
  * and the contracts recorded, so labels, ranks and the assignable roles travel with the matrix.
  * How an app's `src/kit.ts` adds its roles:
  *
@@ -356,7 +369,7 @@ export function withAppRoles<R extends string>(
     const base = declared.like ? definitionOf(matrix, declared.like) : undefined
     if (!base) throw new RoleMatrixInvariantError([`role "${key}" is like no role of the matrix`])
     roles[key] = {
-      cells: base.cells,
+      cells: declared.external ? EXTERNAL_ROLE_CELLS : base.cells,
       seesAllRows: declared.seesAllRows,
       platform: false,
       countsAsMember: declared.countsAsMember,
@@ -495,6 +508,15 @@ export function organisationAdmins(matrix: RoleMatrix<string>): string[] {
 /** The roles of `matrix` with property `name` on, in the matrix's order. */
 export function rolesWith(matrix: RoleMatrix<string>, name: keyof RoleProperties): string[] {
   return Object.keys(matrix.roles).filter(role => roleProperties(matrix, role)[name])
+}
+
+/**
+ * The external roles of `matrix` (`AddedRole.external`), in its order: what a query over
+ * `tenant_users` leaves out so it lists staff. Empty for an app that declares none.
+ */
+export function externalRoles(matrix: RoleMatrix<string>): string[] {
+  const contracts = roleContractsOf(matrix)
+  return Object.keys(matrix.roles).filter(role => isExternalRoleIn(contracts, role))
 }
 
 /** `can` of a CASL `AbilityBuilder`, as far as the compile calls it. */
@@ -747,7 +769,43 @@ function addedRoleProblems(matrix: RoleMatrix<string>): string[] {
     if (grantsAs !== undefined && grantsAs !== null && !builtIn(grantsAs)) {
       v.push(`${role}: unitGrantsAs "${String(grantsAs)}" is not a built-in role`)
     }
-    if (contract.confinedTo) v.push(...confinedCellProblems(role, definition))
+    if (contract.external) v.push(...externalRoleProblems(role, contract, definition))
+    else if (contract.confinedTo) v.push(...confinedCellProblems(role, definition))
+  }
+  return v
+}
+
+/**
+ * An external role is exactly what `external: true` fixes, in the contracts and in the matrix: no
+ * path (`confinedTo: []`, which is what fences it off the app's host), nobody gives it, it is never
+ * counted, sees every row or borrows a built-in role's unit grants, and holds no core cell but
+ * {@link EXTERNAL_ROLE_CELLS}. Contracts built by hand are checked too, not only
+ * `buildRoleContracts`'s.
+ */
+function externalRoleProblems(
+  role: string,
+  contract: RoleContract,
+  definition: RoleDefinition
+): string[] {
+  const v: string[] = []
+  if (contract.confinedTo?.length !== 0) v.push(`${role}: an external role's confinedTo is []`)
+  for (const name of ['invite', 'idp', 'countsAsMember', 'seesAllRows'] as const) {
+    const inMatrix = (definition as unknown as Readonly<Record<string, unknown>>)[name]
+    if (contract[name] !== false || (inMatrix !== undefined && inMatrix !== false)) {
+      v.push(`${role}: an external role's "${name}" is false`)
+    }
+  }
+  if (contract.unitGrantsAs !== null || definition.unitGrantsAs !== null) {
+    v.push(`${role}: an external role's unitGrantsAs is null (a unit names it in its grants)`)
+  }
+  for (const [subject, cell] of Object.entries(definition.cells ?? {})) {
+    if (cellRules(cell as RoleCell | undefined).length === 0) continue
+    const only = EXTERNAL_ROLE_CELLS[subject as CoreSubject]
+    if (!only || canonicalCell(cell as RoleCell) !== canonicalCell(only as RoleCell)) {
+      v.push(
+        `${role} on ${subject}: an external role holds no core cell but reading Tenant (its powers are a unit's grants)`
+      )
+    }
   }
   return v
 }
