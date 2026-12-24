@@ -67,6 +67,14 @@ export interface PublicSiteCsp {
  */
 export interface PublicSitesDeclaration {
   /**
+   * The config key that lists the hosts and binds each to a tenant (`SITES_HOSTS`), read by the
+   * kit itself (`publicSiteHosts`, `@rocketflare/kit-sdk/public`, documents the entries). Any
+   * problem in it makes the unit dormant, as `hosts` returning `null` does. `hosts` still decides
+   * which hosts are claimed: build it from the same function. Omitted, a host is bound to the one
+   * tenant under `TENANCY_MODE=single` and to none the kit knows under `multi`.
+   */
+  hostsVar?: string
+  /**
    * Hosts this plugin answers (lowercase, no port). `null` means DORMANT: the plugin's config is
    * bad, so every host other than APP_URL's and loopback gets a plain, uncached 503.
    */

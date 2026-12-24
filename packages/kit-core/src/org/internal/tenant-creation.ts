@@ -318,6 +318,20 @@ export async function getSingleTenant(db: KitDatabase): Promise<Tenant | null> {
  */
 export async function resolveOwnerTenant(
   db: KitDatabase,
+  config: Pick<CoreConfig, 'TENANCY_MODE'>
+): Promise<Tenant | null>
+/**
+ * @deprecated Use resolvePublicSiteTenant: naming the owner by slug is deprecated, because a slug can be renamed and
+ * taken by another organisation. Bind the host to a tenant id in its hosts var instead. The call
+ * without a slug (`TENANCY_MODE=single`) is not deprecated.
+ */
+export async function resolveOwnerTenant(
+  db: KitDatabase,
+  config: Pick<CoreConfig, 'TENANCY_MODE'>,
+  ownerSlug?: string
+): Promise<Tenant | null>
+export async function resolveOwnerTenant(
+  db: KitDatabase,
   config: Pick<CoreConfig, 'TENANCY_MODE'>,
   ownerSlug?: string
 ): Promise<Tenant | null> {

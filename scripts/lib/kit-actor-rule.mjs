@@ -181,6 +181,13 @@ export const ACTOR_EXEMPT = Object.freeze([
       'the step under the doors that admit a caller (the documents route’s `create Document`, the SDK’s `ingestDocument(ctx, …)`, an agent’s tool); the jobs it queues are stamped by the producer it is handed',
   }),
   Object.freeze({
+    file: 'kit-core/org/internal/public-site-tenant',
+    name: 'resolvePublicSiteTenant',
+    kind: 'read-only',
+    reason:
+      'which organisation a public host belongs to, from the deployment’s config: the same for every visitor, most of whom are nobody',
+  }),
+  Object.freeze({
     file: 'kit-sdk/ai',
     name: 'chatModelAvailable',
     kind: 'read-only',

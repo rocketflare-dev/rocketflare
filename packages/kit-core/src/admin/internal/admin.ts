@@ -40,6 +40,7 @@ import {
 import type { ValidatedJobs } from '../../jobs/internal/producer'
 import { notify } from '../../notifications/notifications'
 import type { Logger } from '../../observability/logger'
+import { bumpPublicSiteSwitches } from '../../org/internal/public-site-switch'
 import {
   createTenantForUser,
   runTenantStatusChangedHooks,
@@ -448,6 +449,12 @@ export async function setTenantSuspended(db: KitDatabase, input: SetTenantSuspen
     .returning()
   forgetTenantStatus(db, tenantId)
   if (!row) throw new NotFoundError('Organisation not found')
+  // Before the hooks, which may throw: the status is written, so its cached public pages must go.
+  try {
+    await bumpPublicSiteSwitches(input.platform.publicSiteSwitches, input.units)
+  } catch (err) {
+    input.logger.warn({ err, tenantId }, 'tenant status: public-site cache invalidation failed')
+  }
   if (suspended) {
     closeTenantSockets(input.realtime, tenantId)
     await runTenantSuspendedHooks(db, tenantId, input.units, {

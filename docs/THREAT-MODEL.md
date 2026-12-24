@@ -129,7 +129,7 @@ Trust notes:
   whose retrieval reached past its requester's own visibility is one.
 - **Documented as ungated** (not findings unless the code does less):
   - a public mount's door, before its handler proves a tenant
-  - a public site's cache hit, between a switch and its propagation
+  - a public site's cache hit, between a switch, a suspension or a deletion and its propagation
   - a plugin's login method and start route under `multi`
   - a `signIn` or `ssoPolicy` claim that names no tenant
   - `onTenantCreated` and `onTenantDeleted`
@@ -254,6 +254,8 @@ and the tests are the control.
 - Public mounts are confined to `/api/hooks/<id>`, rate-limited per IP and body-capped before the
   router runs. A public site gets the strict public CSP, and a cacheable request reaches its
   router without `Cookie` or `Authorization`.
+- A public site host's organisation (`publicCtx(c).site`) is the deployment's config read by the kit, never
+  the request's or the plugin's. `tenant.by` says whether the config named it by id.
 - `sealSecret` / `openSecret` are AES-GCM under the deployment's key, and `signState` /
   `verifyState` are HMAC with a purpose and an expiry.
 - `pnpm plugin check` and the host's `packages/kit-testkit/checks/config/plugins.test.ts` refuse an id that names the

@@ -130,6 +130,23 @@ example is `packages/plugin-example-feature/plugin.json`. Namespacing by id:
 | `schema.rlsExcluded` | a table with no `tenant_id`, with the reason |
 | `migrations[]` | descriptions, never files: the app generates its own |
 
+### Public site hosts
+
+`publicSites.hostsVar` in the server entry names the same var as the manifest. It is a comma-separated list, which
+`publicSiteHosts(config, '<VAR>')` reads:
+
+| Entry | `TENANCY_MODE=single` | `multi` |
+|---|---|---|
+| `host`, `host=<siteKey>` | the one tenant | no tenant the kit knows (`tenant.by` is `unit`): the plugin finds its owner itself |
+| `host=<tenantId>`, `host=<tenantId>:<siteKey>` | refused | that tenant |
+
+- Only a UUID is read as a tenant id. A mistyped one is a site key, which binds the host to no tenant.
+- One bad entry (a host listed twice, the app's own host, a port, a tenant id under `single`) makes the plugin
+  dormant: its hosts answer 503, the app runs and the log names each problem.
+- A host bound by id answers 404 once its tenant is suspended or deleted, before the plugin's router runs.
+
+### Notes on the fields
+
 - `workflow` and `durable_object` need `className`. **A `durable_object` also needs `storage` (`"sqlite"`
   or `"none"`), which can never be changed afterwards**, and takes no `name`.
 - `minKit`, `hashes`, `requires.kit`, `requires.pluginApi` and `coreEdits` are refused by name. `dev.proxy`

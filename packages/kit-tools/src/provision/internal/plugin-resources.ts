@@ -25,6 +25,10 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
+import {
+  PUBLIC_SITE_HOST,
+  publicSiteEntries,
+} from '@rocketflare/kit-core/http/internal/public-site-hosts'
 /**
  * The binding types provisioning knows how to write, and why the line falls where it does.
  *
@@ -417,17 +421,15 @@ export function pluginTomlVars(plugins: PluginResources[]): Array<{ key: string;
     .map(v => ({ key: v.key, value: hostsVars.has(v.key) ? '' : (v.example ?? '') }))
 }
 
-const SITE_HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/
-
-/** The hosts in one hosts var: comma-separated `host` or `host=anything`, lowercased. */
+/**
+ * The hosts in one hosts var: the kit's entries (`publicSiteEntries`), the host alone, lowercased.
+ * What follows the `=` is not judged: a plugin that does not use the kit's parser has its own form.
+ */
 export function parseHostsVar(value: string): { hosts: string[]; invalid: string[] } {
-  const entries = value
-    .split(',')
-    .map(entry => entry.split('=')[0].trim().toLowerCase())
-    .filter(entry => entry !== '')
+  const entries = publicSiteEntries(value).map(({ host }) => host.trim().toLowerCase())
   return {
-    hosts: [...new Set(entries.filter(e => SITE_HOST.test(e)))],
-    invalid: entries.filter(e => !SITE_HOST.test(e)),
+    hosts: [...new Set(entries.filter(e => PUBLIC_SITE_HOST.test(e)))],
+    invalid: entries.filter(e => !PUBLIC_SITE_HOST.test(e)),
   }
 }
 
@@ -694,6 +696,7 @@ export function pluginParityIssues(
       for (const [env, doc] of envs) issues.push(...publicSiteIssues(plugin, env, doc))
     }
   }
+  for (const [env, doc] of envs) issues.push(...siteHostClashes(plugins, env, doc))
   // Absent is wrangler's default, `none`: only a value set to the other state is wrong.
   if (!plugins.some(p => p.publicSites)) {
     for (const [env, doc] of envs) {
@@ -706,6 +709,40 @@ export function pluginParityIssues(
     }
   }
   return issues
+}
+
+/**
+ * A host two entries claim, in one plugin's var or in two plugins', or the app's own. At run time
+ * the claim is refused and the app runs, so this is where the mistake is seen before a deploy.
+ */
+function siteHostClashes(plugins: PluginResources[], env: EnvName, doc: unknown): string[] {
+  const vars = ((doc as TomlDoc)?.vars ?? {}) as TomlDoc
+  const appHost = hostnameOf(vars.APP_URL)
+  const claimed = new Map<string, string>()
+  const issues: string[] = []
+  for (const plugin of plugins) {
+    const key = plugin.publicSites?.hostsVar
+    const raw = key ? vars[key] : undefined
+    if (!key || typeof raw !== 'string') continue
+    for (const entry of publicSiteEntries(raw)) {
+      const host = entry.host.trim().toLowerCase()
+      const other = claimed.get(host)
+      if (host === appHost)
+        issues.push(`${env}: ${key} claims "${host}", the app's own host (plugin ${plugin.id})`)
+      else if (other)
+        issues.push(`${env}: ${key} claims "${host}", already in ${other} (plugin ${plugin.id})`)
+      else claimed.set(host, key)
+    }
+  }
+  return issues
+}
+
+function hostnameOf(url: unknown): string | undefined {
+  try {
+    return new URL(String(url)).hostname
+  } catch {
+    return undefined
+  }
 }
 
 const notFoundHandling = (doc: unknown): unknown =>

@@ -25,12 +25,25 @@
  * stored pages being served. A declaration may let an isolate reuse its last
  * generation for a few seconds (`generationMaxAgeSeconds`), which takes the counter's read off
  * the hot path.
+ *
+ * Each host has a binding (`http/internal/public-site-hosts.ts`), taken from the deployment's config:
+ * whose organisation it is. A host bound by tenant id answers 404 before the router runs once that
+ * tenant is gone or not active. That is one query, on a miss and on a form, never on a hit: a
+ * suspension or a deletion moves the kill-switch value above, so what was stored is not served.
  */
 import type { Hono, MiddlewareHandler, ExecutionContext as RequestExecution } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { CoreConfig } from '../../config'
 import { asAppConfig } from '../../config/registry'
 import { readPublicSiteSwitch } from '../../org/internal/public-site-switch'
+import { resolvePublicSiteTenant } from '../../org/internal/public-site-tenant'
+import {
+  appHostOf,
+  PUBLIC_SITE_HOST,
+  type PublicSiteBinding,
+  publicSiteHosts,
+  unnamedPublicSiteBinding,
+} from '../internal/public-site-hosts'
 import type { MountedRouter } from '../lazy-router'
 import { loadOnce } from '../load-once'
 import { createRouter } from '../router'
@@ -38,6 +51,7 @@ import type { AppContext, AppEnv, AppVariables } from '../types'
 import { publicBodyCeiling } from './body-limit'
 import { deferOrAwait } from './database'
 import { errorHandler, notFoundHandler } from './error-handler'
+import { bindPublicSite, publicSiteBindingOf } from './internal/public-site-binding'
 import type {
   PublicSiteCsp,
   PublicSiteFormPath,
@@ -49,9 +63,7 @@ import { PUBLIC_MOUNT_RATE_LIMIT } from './public-mounts'
 import { rateLimit } from './rate-limit'
 import { publicSiteCsp } from './security-headers'
 
-/** Lowercase DNS labels, no scheme, port or path. The gate and the runtime read the same rule. */
-export const PUBLIC_SITE_HOST =
-  /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/
+export { PUBLIC_SITE_HOST }
 
 /** A form's body cap when it declares none: enough for a contact form, not for a file. */
 export const DEFAULT_PUBLIC_FORM_BODY_BYTES = 64 * 1024
@@ -77,8 +89,13 @@ interface Site {
   dispatcher: () => Hono<AppEnv> | Promise<Hono<AppEnv>>
 }
 
+interface SiteClaim {
+  site: Site
+  binding: PublicSiteBinding
+}
+
 interface SiteClaims {
-  hosts: ReadonlyMap<string, Site>
+  hosts: ReadonlyMap<string, SiteClaim>
   /** A plugin's `hosts` returned null or threw: foreign hosts get a 503. */
   dormant: boolean
 }
@@ -106,6 +123,8 @@ function buildDispatcher(router: Hono<AppEnv>, unitId: string): Hono<AppEnv> {
       for (const [key, value] of Object.entries(parent.var)) {
         c.set(key as keyof AppVariables, value as never)
       }
+      const binding = publicSiteBindingOf(parent)
+      if (binding) bindPublicSite(c, binding)
     }
     // Whose public site this is, so `publicCtx(c).requireOn(tenantId)` reads its kill switch.
     c.set('unitId', unitId)
@@ -115,17 +134,21 @@ function buildDispatcher(router: Hono<AppEnv>, unitId: string): Hono<AppEnv> {
   return dispatcher
 }
 
-function appHostOf(config: CoreConfig): string {
-  return new URL(config.APP_URL).hostname
-}
-
 /** Evaluate every plugin's claim once per config, so a bad one is logged once per isolate. */
 function resolveClaims(sites: readonly Site[], c: AppContext, config: CoreConfig): SiteClaims {
   const logger = c.get('logger')
   const appHost = appHostOf(config)
-  const hosts = new Map<string, Site>()
+  const hosts = new Map<string, SiteClaim>()
   let dormant = false
   for (const site of sites) {
+    const { hostsVar } = site.declaration
+    const named = hostsVar === undefined ? null : publicSiteHosts(config, hostsVar)
+    if (named && !named.ok) {
+      const problems = named.problems.map(problem => problem.message)
+      logger.error({ plugin: site.id, problems }, 'public site hosts refused; plugin is dormant')
+      dormant = true
+      continue
+    }
     let claimed: readonly string[] | null
     try {
       claimed = site.declaration.hosts(asAppConfig(config))
@@ -139,11 +162,12 @@ function resolveClaims(sites: readonly Site[], c: AppContext, config: CoreConfig
     }
     for (const host of claimed) {
       const owner = hosts.get(host)
-      if (!PUBLIC_SITE_HOST.test(host) || host === appHost || (owner && owner !== site)) {
+      if (!PUBLIC_SITE_HOST.test(host) || host === appHost || (owner && owner.site !== site)) {
         logger.error({ plugin: site.id, host }, 'public site host claim ignored')
         continue
       }
-      hosts.set(host, site)
+      const binding = named?.bindings.get(host) ?? unnamedPublicSiteBinding(config, host)
+      hosts.set(host, { site, binding })
     }
   }
   return { hosts, dormant }
@@ -165,6 +189,11 @@ function declaredCsp(
 }
 
 async function runRouter(c: AppContext, site: Site, request: Request): Promise<Response> {
+  const binding = publicSiteBindingOf(c)
+  if (binding?.tenant.by === 'id') {
+    const tenant = await resolvePublicSiteTenant(c.get('db'), c.get('config'), binding)
+    if (!tenant) return c.text('Not Found', 404, { 'Cache-Control': 'no-store' })
+  }
   const dispatcher = await site.dispatcher()
   parentContexts.set(request, c)
   let ctx: RequestExecution | undefined
@@ -406,11 +435,15 @@ async function answerPage(
   const cache = edgeCache()
   const generation = cache ? await generationOf(c, site, config) : null
   const variantSuffix = generation === null ? '' : cacheVariantSuffix(declaration, c.req.raw)
+  // A host moved to another tenant id without a deploy must not serve the first one's pages.
+  const bound = publicSiteBindingOf(c)?.tenant
+  const version =
+    generation !== null && bound?.by === 'id' ? `${generation}@${bound.tenantId}` : generation
   const key =
-    generation === null
+    version === null
       ? null
       : new Request(
-          `https://${host}/${encodeURIComponent(deploymentOf(config))}/${encodeURIComponent(generation)}${url.pathname}${variantSuffix}`
+          `https://${host}/${encodeURIComponent(deploymentOf(config))}/${encodeURIComponent(version)}${url.pathname}${variantSuffix}`
         )
 
   if (cache && key) {
@@ -478,13 +511,16 @@ export function publicSitesMiddleware(
     // The URL's own host, already lowercase and without a port. Never a forwarded header.
     const url = new URL(c.req.url)
     const host = url.hostname
-    const site = claims.hosts.get(host)
-    if (!site) {
+    const claim = claims.hosts.get(host)
+    if (!claim) {
       if (claims.dormant && host !== appHostOf(config) && !LOOPBACK_HOSTS.has(host)) {
         return c.text('Service Unavailable', 503, { 'Cache-Control': 'no-store' })
       }
       return next()
     }
+
+    const { site, binding } = claim
+    bindPublicSite(c, binding)
 
     const declared = declaredCsp(site, c, host, config, url.pathname)
     c.set('publicSiteCsp', publicSiteCsp(url.origin, declared))

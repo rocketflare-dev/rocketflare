@@ -1673,6 +1673,10 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'admin/internal/admin',
     'http/middleware/internal/permissions',
     'http/middleware/internal/public-types',
+    // A public site host's binding: the SDK hands it to plugins, and provisioning reads the same entries.
+    'http/internal/public-site-hosts',
+    'http/middleware/internal/public-site-binding',
+    'org/internal/public-site-tenant',
     'permissions/internal',
     'permissions/internal/abilities',
     'permissions/internal/domains',

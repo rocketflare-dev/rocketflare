@@ -352,6 +352,35 @@ describe('wrangler parity: public sites', () => {
     )
   })
 
+  it('refuses a host claimed twice, in one var or across plugins, and the app’s own host', () => {
+    const other = validatePluginManifest(
+      {
+        id: 'other-sites',
+        publicSites: { hostsVar: 'OTHER_HOSTS' },
+        vars: [{ key: 'OTHER_HOSTS' }],
+      },
+      'apps/web/src/plugins/other-sites/plugin.json'
+    )
+    const env = (hosts: string, others = '') => {
+      const base = doc(wide, hosts, ['www.example.test', 'docs.example.test', 'app.example.test'])
+      const vars = { ...base.vars, OTHER_HOSTS: others, APP_URL: 'https://app.example.test' }
+      return { ...base, vars }
+    }
+    const issues = (hosts: string, others?: string) =>
+      pluginParityIssues(app, [sites, other], { production: env(hosts, others), staging: env('') })
+    const tenant = '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b'
+    expect(issues(`www.example.test=${tenant}:www`, 'docs.example.test=docs')).toEqual([])
+    expect(issues('www.example.test=www,WWW.example.test=docs')).toEqual([
+      'production: PARITY_HOSTS claims "www.example.test", already in PARITY_HOSTS (plugin parity-sites)',
+    ])
+    expect(issues('www.example.test=www', `www.example.test=${tenant}`)).toEqual([
+      'production: OTHER_HOSTS claims "www.example.test", already in PARITY_HOSTS (plugin other-sites)',
+    ])
+    expect(issues('app.example.test=www')).toEqual([
+      `production: PARITY_HOSTS claims "app.example.test", the app's own host (plugin parity-sites)`,
+    ])
+  })
+
   it('reads each environment from its own toml', () => {
     expect(
       siteHostsFromToml([sites], 'PARITY_HOSTS = "www.example.test=www, docs.example.test"\n')

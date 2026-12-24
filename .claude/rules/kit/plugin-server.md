@@ -42,9 +42,13 @@ Writing an agent: `.claude/rules/kit/agents.md`.
 - `publicSites` answers whole hosts. `hosts` returns `null` on bad config; `cache.generation` and `csp`
   run on cache hits, so neither touches Postgres; scripts load from `/site-assets/` only. A cached request
   reaches the router without cookies, and only a plain 200 is stored. Two units claiming one
-  host fail the gate; at run time the second claim, or one on the app's own host, is ignored and logged.
-  Find the owner with `resolveOwnerTenant(db, config, slug)` (`@rocketflare/kit-sdk/identity`), which refuses a
-  suspended organisation, never with your own query
+  host fail the gate; at run time the second claim, or one on the app's own host, is ignored and logged
+- **A public host's organisation comes from the config**: name the var in `publicSites.hostsVar`, build `hosts`
+  from `publicSiteHosts(config, '<VAR>')`, and read the owner with
+  `resolvePublicSiteTenant(ctx.db, ctx.config, ctx.site)` (all `@rocketflare/kit-sdk/public`), never with your
+  own query. Null means refuse: the tenant is gone or suspended, or under `multi` the entry names no tenant
+  id. An owner named by slug (`resolveOwnerTenant(db, config, slug)`) still works and is deprecated: a slug
+  can be renamed and taken by someone else. The entries: `.claude/skills/rf-plugin/reference.md`, "Public site hosts"
 - A route that serves a framed PDF or image calls `ctx.embeddable(row.contentType)` before any 304.
   `responseHeaders` and `cspSources` add headers and exact https origins; a kit header, a wildcard or `'unsafe-inline'` stops the
   app at start. The app copies a unit's `cspSources` into the policy in `apps/web/src/ui/public/_headers`, which the SPA

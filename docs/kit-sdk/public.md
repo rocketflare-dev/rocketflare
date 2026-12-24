@@ -4,11 +4,13 @@
 
 `PublicCtx` — what a plugin's PUBLIC route handler is handed.
 
-**Functions:** [`memberCan`](#membercan) · [`publicCtx`](#publicctx)
+**Functions:** [`memberCan`](#membercan) · [`publicCtx`](#publicctx) · [`publicSiteHosts`](#publicsitehosts) · [`resolvePublicSiteTenant`](#resolvepublicsitetenant)
 
 **Constants:** [`PUBLIC_MOUNT_ROOT`](#public_mount_root) · [`PUBLIC_SITE_PAGE_CSP_HEADER`](#public_site_page_csp_header)
 
-**Interfaces:** [`PublicCtx`](#publicctx-1)
+**Interfaces:** [`PublicCtx`](#publicctx-1) · [`PublicSiteBinding`](#publicsitebinding) · [`PublicSiteHostProblem`](#publicsitehostproblem)
+
+**Types:** [`PublicSiteHostsResult`](#publicsitehostsresult) · [`PublicSiteTenant`](#publicsitetenant)
 
 ## memberCan
 
@@ -60,6 +62,7 @@ interface PublicCtx extends PluginContext, BackgroundMethods
 
 - `readonly appUrl: string` — `APP_URL` — the origin a third party is told to call back, and to redirect a browser to.
 - `readonly unitId: string | undefined` — The unit whose public mount or public site is answering (from `/api/hooks/<id>`).
+- `readonly site?: PublicSiteBinding` — On a public site host, the host's binding as the deployment's config gives it; absent on a public mount.
 - `requireOn(tenantId: string): Promise<void>` — Call once the handler has proved which organisation the request is about.
 - `defer(fn: () => Promise<unknown>): void` — As on `RequestCtx`.
 - `notFound(message?: string, code?: string): never`
@@ -70,3 +73,68 @@ interface PublicCtx extends PluginContext, BackgroundMethods
 Inherited from [`PluginContext`](types.md#plugincontext).
 
 Inherited from [`BackgroundMethods`](jobs.md#backgroundmethods-1).
+
+## PublicSiteBinding
+
+interface. Declared in `packages/kit-core/src/http/internal/public-site-hosts.ts`.
+
+One public host and what the deployment's config says about it.
+
+```ts
+interface PublicSiteBinding
+```
+
+- `readonly host: string` — Lowercase, no port.
+- `readonly tenant: PublicSiteTenant`
+- `readonly siteKey?: string` — The unit's own name for the site the host shows, when the entry gives one.
+
+## PublicSiteHostProblem
+
+interface. Declared in `packages/kit-core/src/http/internal/public-site-hosts.ts`.
+
+```ts
+interface PublicSiteHostProblem
+```
+
+- `readonly code: 'malformed_entry' | 'duplicate_host' | 'app_host' | 'tenant_not_allowed'`
+- `readonly message: string`
+
+## publicSiteHosts
+
+function. Declared in `packages/kit-core/src/http/internal/public-site-hosts.ts`.
+
+What the deployment's `hostsVar` says.
+
+```ts
+function publicSiteHosts( config: PublicSiteHostsConfig, hostsVar: string ): PublicSiteHostsResult
+```
+
+## PublicSiteHostsResult
+
+type. Declared in `packages/kit-core/src/http/internal/public-site-hosts.ts`.
+
+Every host the var binds, or everything wrong with it.
+
+```ts
+type PublicSiteHostsResult = | { readonly ok: true; readonly bindings: ReadonlyMap<string, PublicSiteBinding> } | { readonly ok: false; readonly problems: readonly PublicSiteHostProblem[] }
+```
+
+## PublicSiteTenant
+
+type. Declared in `packages/kit-core/src/http/internal/public-site-hosts.ts`.
+
+Whose organisation a host is.
+
+```ts
+type PublicSiteTenant = | { readonly by: 'single' } | { readonly by: 'id'; readonly tenantId: string } | { readonly by: 'unit' }
+```
+
+## resolvePublicSiteTenant
+
+function. Declared in `packages/kit-core/src/org/internal/public-site-tenant.ts`.
+
+The tenant `binding` names, or null when it is deleted or not `active`.
+
+```ts
+async function resolvePublicSiteTenant( db: KitDatabase, config: Pick<CoreConfig, 'TENANCY_MODE'>, binding: PublicSiteBinding ): Promise<Tenant | null>
+```
