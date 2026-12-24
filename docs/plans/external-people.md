@@ -26,6 +26,9 @@ identity for people outside every organisation".
 - **Tenants are tenants.** An external user holds a membership *in the owner tenant*, under an
   external role. An outside company is a plugin's row, never a tenant. No linked tenants (#280,
   #288).
+- **Single tenancy comes first.** RocketCRM and today's sites installs run `TENANCY_MODE=single` with
+  row-level security off. Every seam works there with no new required setting, and an app that uses
+  none of the seams behaves as before. Multi tenancy is supported by the same code, not a second path.
 - **One session kind.** Plugins never write `user_sessions`, cookies or `tenant_users`; the kit
   mints every session.
 - **External users live on site hosts.** They sign in on a public site's host and see it there,
@@ -71,8 +74,8 @@ public routes keep the owner's handle. For the seams:
   writing `magic_link_tokens`, need the owner's handle. Each use carries a comment saying why, and
   the tenant is always the host binding's.
 - **A missing `asDatabaseOwner` shows as missing rows, not an error**, so S1′, S4 and S6 run their
-  security tests with `TENANT_SCOPE_MODE=enforce`, and the ones that prove isolation with `off` too:
-  the `tenantId` filter must hold by itself.
+  security tests under `multi` with `enforce`, and under `single` with `off`, where the `tenantId` and
+  role filters must hold by themselves.
 - **New columns and tables** keep `tenantIsolation()`, or their reason in `RLS_EXCLUDED_TABLES`.
 
 ## The seams
@@ -103,11 +106,16 @@ get a fresh-agent attacking review before merge.
 
 ### S5. Hosts bound to a tenant id (#362)
 
-- `SITES_HOSTS` and any plugin `hostsVar` accept `host=<tenantId>[:<siteKey>]`. Under single
-  tenancy a host binds to the one tenant.
+- **Single tenancy needs no tenant id.** `host` and `host=<siteKey>`, today's `SITES_HOSTS` form, keep
+  their meaning for good and bind to the one tenant.
+- **Under multi tenancy** an entry may name its tenant: `host=<tenantId>` or
+  `host=<tenantId>:<siteKey>`. Only a UUID is read as a tenant id, so a site key is never mistaken
+  for one.
 - Boot refuses a host claimed twice, or the app's own host. A deleted tenant's hosts stop
   resolving.
-- The slug form stays readable for one minor, with a deprecation row in the ledger.
+- An owner named by slug (`SITES_OWNER_TENANT`, `resolveOwnerTenant(…, ownerSlug)`) keeps working under
+  multi tenancy, with a deprecation row in the ledger. Visitors (S6) and registration (S4) need a
+  host bound by id there.
 - Later: a `tenant_hosts` table for tenant-owned custom hostnames (Cloudflare for SaaS).
 
 ### S4. Registration into an existing tenant (#361)
