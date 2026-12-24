@@ -92,15 +92,30 @@ get a fresh-agent attacking review before merge.
     brand.
   - It forces `confinedTo: []`, `invite: false`, `idp: false` and `countsAsMember: false`, and
     `checkMatrix` refuses any other value. Domain grants already skip confined roles.
+  - As built, it also forces `seesAllRows: false` and `unitGrantsAs: null`. Without the second, it
+    would receive every unit's `member` grants through its `like`. `rank` must be below member's
+    100, so accepting a staff invitation raises the person instead of being ignored.
   - The confined fence then holds on the main host: only the session paths and sign-out resolve.
     Keys, MCP tokens, `/oauth/authorize`, `/ws`, agent runs and chat are refused. `/auth/cli` gets
     its own test, because it was never traced.
 - **Plugin-offered roles.** A plugin's shared entry may export `roles` (`defineRoles`). Nothing is
   registered until the app adds them to `APP_ROLES`. `plugin add` prints that line, and
-  `plugin check` warns when it is missing.
+  `plugin check` warns when it is missing. As built, each key is `<plugin id>_<name>` and
+  `plugin.json` lists them in `roles`, because `check` never evaluates TypeScript.
 - **The roster.** `listMembers`, every member picker and `TenantMember` reads leave external users
   out, unless the viewer holds a new cell, `read ExternalMember`. Owners and admins hold it by
-  default.
+  default; `support` does not. As built:
+  - A picker sends `GET /api/members?kind=staff`, which leaves them out for admins too. An admin
+    needs to see external users on the People page, never when assigning work.
+  - Changing or removing one is a 404 for a viewer without the cell. Nobody is given an external
+    role by a role change. An admin may change an external user to a staff role through the API; the
+    People page does not offer it.
+  - None can be put in a group, be an agent run's assignee, or receive its admins' notices through
+    a domain grant. The SDK's `provision.listMembers` (SCIM) omits them.
+- **Left for later slices.** S4 checks that the role is offered by the calling plugin and is
+  external in the app's contracts (`isExternalRoleIn`). Unregistering a role while people hold it
+  leaves them unfenced, with no permission, and back on the roster: the docs say to end those
+  memberships first.
 - **The only ways in** are `register` (S4), by the plugin that offers the role, and a visitor
   agent (S7), which is the one allowed exception to the agent-run refusal.
 

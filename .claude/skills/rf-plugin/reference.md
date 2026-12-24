@@ -120,6 +120,7 @@ example is `packages/plugin-example-feature/plugin.json`. Namespacing by id:
 | `requires` | `surfaces` and `plugins` (with `minVersion`) |
 | `bindings[]` | `{ type, binding, name?, consumer?, className?, storage? }`; `type` is `kv`, `queue`, `r2`, `workflow`, `durable_object` or `images` |
 | `crons`, `apiPrefixes`, `events` | written into both tomls, or checked, from here |
+| `roles` | the keys of the shared entry's `roles` (`defineRoles`), each `<id>_<name>`. Offered only: the app registers them in `APP_ROLES` |
 | `vars[]` | `{ key, example?, secret? }`. `secret: true` is a Worker secret, never a `[vars]` key |
 | `publicSites` | `{ "hostsVar": "SITES_HOSTS" }`, for a plugin that fills that slot. The var must be in `vars[]` and not secret: provisioning reads the hosts from it |
 | `workerExports` | the Durable Object and Workflow classes its worker entry re-exports |

@@ -4,7 +4,7 @@
 
 Who is asking, and what they may do.
 
-**Functions:** [`definePublic`](#definepublic) · [`definePublicSql`](#definepublicsql) · [`hasFeature`](#hasfeature) · [`isGlobalAdmin`](#isglobaladmin) · [`isOwnerLevel`](#isownerlevel) · [`requireFeature`](#requirefeature) · [`requireUnitOn`](#requireuniton) · [`seesAllRows`](#seesallrows)
+**Functions:** [`definePublic`](#definepublic) · [`definePublicSql`](#definepublicsql) · [`hasFeature`](#hasfeature) · [`isExternalRole`](#isexternalrole) · [`isGlobalAdmin`](#isglobaladmin) · [`isOwnerLevel`](#isownerlevel) · [`requireFeature`](#requirefeature) · [`requireUnitOn`](#requireuniton) · [`seesAllRows`](#seesallrows)
 
 **Classes:** [`DomainUnavailableError`](#domainunavailableerror)
 
@@ -70,6 +70,16 @@ function. Declared in `packages/kit-core/src/features/internal/flags.ts`.
 
 ```ts
 function hasFeature(auth: { readonly features: readonly string[] }, name: string): boolean
+```
+
+## isExternalRole
+
+function.
+
+Whether `role` (a membership's, as stored) is an outside person's (`external: true` in the app's `APP_ROLES`) rather than staff's.
+
+```ts
+function isExternalRole( ctx: { readonly units: readonly CoreUnit[] }, role: string | null | undefined ): boolean
 ```
 
 ## isGlobalAdmin

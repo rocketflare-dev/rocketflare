@@ -98,16 +98,17 @@ definePublic auth:33-42 function — Wrap a function a unit publishes to other u
 definePublicSql auth:43-52 function — Tag a pure SQL builder a unit publishes to other units (`(…) => SQL`: a fragment over the unit's own tables that the caller puts in a query it runs).
 DomainUnavailableError auth:53-64 class — 404 `domain_unavailable` — the one answer for "not yours" and "off", so neither is told apart.
 hasFeature auth:65-74 function — `true` when this deployment ships the surface AND this organisation has it yet.
-isGlobalAdmin auth:75-84 function — `users.isGlobalAdmin` — the platform flag, independent of any tenant role.
-isOwnerLevel auth:85-94 function — Irreversible tenant actions.
-MembershipRole auth:95-104 type — A role a membership row holds.
-PluginAuth auth:105-126 interface — Who is asking, flattened — the half of the auth context a plugin has any business reading.
-PublicCaller auth:127-139 interface — What a public function's first argument must carry.
-requireFeature auth:140-147 function
-requireUnitOn auth:148-157 function — Refuse unless `unitId` is on for the caller's organisation.
-seesAllRows auth:158-167 function — Row visibility does not narrow this person (in `unit`, else the tenant).
-Subjects auth:168-177 type — The app's subjects; the core subjects and `Feature:*` only when nothing is registered.
-User auth:178-184 type
+isExternalRole auth:75-84 function — Whether `role` (a membership's, as stored) is an outside person's (`external: true` in the app's `APP_ROLES`) rather than staff's.
+isGlobalAdmin auth:85-94 function — `users.isGlobalAdmin` — the platform flag, independent of any tenant role.
+isOwnerLevel auth:95-104 function — Irreversible tenant actions.
+MembershipRole auth:105-114 type — A role a membership row holds.
+PluginAuth auth:115-136 interface — Who is asking, flattened — the half of the auth context a plugin has any business reading.
+PublicCaller auth:137-149 interface — What a public function's first argument must carry.
+requireFeature auth:150-157 function
+requireUnitOn auth:158-167 function — Refuse unless `unitId` is on for the caller's organisation.
+seesAllRows auth:168-177 function — Row visibility does not narrow this person (in `unit`, else the tenant).
+Subjects auth:178-187 type — The app's subjects; the core subjects and `Feature:*` only when nothing is registered.
+User auth:188-194 type
 ChatClient chat:15-27 interface
 ChatDelta chat:28-37 type — What `stream()` yields.
 ChatParams chat:38-58 interface

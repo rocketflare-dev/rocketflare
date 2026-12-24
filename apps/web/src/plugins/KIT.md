@@ -54,6 +54,7 @@ name. Everything carries it:
 | routes | `/api/<id>`, `/api/hooks/<id>` |
 | CLI command, skills | `<id>`, `<id>-<what>` |
 | subjects, prompts, agents, feature keys | prefixed with the id |
+| roles it offers | `<id>_<name>` |
 
 Never `kit.`, the core's namespace.
 

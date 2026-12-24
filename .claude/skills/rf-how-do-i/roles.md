@@ -158,6 +158,7 @@ roles = withCells(roles, 'auditor', {
 | `countsAsMember`, `seesAllRows` | as in step 4 | its base's |
 | `unitGrantsAs` | whose `grants` it receives from each plugin and domain; `null` for none | its base |
 | `confinedTo` | the only API path prefixes it may reach (below) | not confined |
+| `external` | an outside person's role (below); it fixes most of the fields above | `false` |
 
 **A role for an outside party: `confinedTo`.** Shut everywhere except the prefixes you name:
 
@@ -172,6 +173,24 @@ outsider: { label: 'Outsider', rank: 50, like: 'member', idp: false, countsAsMem
   than the kit's `member` on any subject, and never `seesAllRows`
 - A prefix sits under an app unit's `/api/<id>` or outside mount, or is `/api/notifications` or `/api/me`. Add one
   here with a reason, never in a router
+
+**A role for an outside person who never uses this app: `external`.** A customer or a partner's staff, whose pages
+are somewhere else (a plugin's portal):
+
+```ts
+partner: { label: 'Partner', rank: 50, like: 'member', external: true },
+```
+
+- It starts from no cell, not from `member`'s, and can be given none: it reads the organisation's name and brand.
+  Its powers are the `grants` that name it in a domain or plugin
+- On the app's own host it may sign in, switch organisation and sign out. Everything else answers 403
+  `role_confined`, over a session, an API key, the CLI and an MCP token alike
+- Nobody invites a person into it or changes a member to it. An admin may remove one, or change them to a staff role
+- **`read ExternalMember`** decides who sees these people in `GET /api/members`: owners and admins, unless you change
+  the cell. `?kind=staff` leaves them out for everybody: ask for it wherever a person picks a colleague. In your own
+  services, `isExternalRole(ctx, row.role)` (`@rocketflare/kit-sdk/auth`) tells one apart
+- **Before you remove the role, end its memberships.** A person left in a role the app no longer declares holds no
+  permission, but is no longer external either: the roster shows them, and the fence above does not
 
 **The role a person joins with** in a single-tenant app is `member`. To change it:
 `buildKitContracts(CONTRACT_UNITS, APP_ROLES, { joinRole: 'reviewer' })`. Addresses in `TENANT_ADMIN_EMAILS` join as
@@ -227,8 +246,11 @@ Then test your own routes: a role refused what you took away, and one given what
 
 ## 9. Plugins and roles
 
-A plugin never changes the matrix and cannot declare a role.
+A plugin never changes the matrix.
 
+- It may **offer** roles, which nobody can hold until you register them in `APP_ROLES`: `pnpm plugin add` prints the
+  line, `pnpm plugin check` warns while it is missing. Change one by spreading it:
+  `portal_member: { ...portalShared.roles.portal_member, label: 'Client' }`
 - Its `grants` cover its own subjects, keyed by role. An added role gets its `unitGrantsAs` role's entry
 - `ctx.can(action, subject)` and `memberCan` read the app's matrix: ask them, never compare a role's name
 - `ctx.isAdmin` is `seesAllRows` on the person's role; `ctx.unitRole` and `ctx.isUnitAdmin` are the same inside the unit,

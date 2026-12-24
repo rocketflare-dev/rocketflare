@@ -204,10 +204,10 @@ FIXTURE_AGENT fixtures/fixture-agents:13-22 const — An exclusive agent taking 
 FIXTURE_AGENT_B fixtures/fixture-agents:23-32 const — A second exclusive agent taking `{ topic }` — for "another agent beside it".
 FIXTURE_FLAG fixtures/fixture-agents:33-42 const — The fixture unit's own feature flag.
 fixtureServer fixtures/fixture-agents:43-52 const — The server half.
-FixtureServerPlugin fixtures/fixture-agents:53-77 interface — A fixture server plugin as these fixtures build one.
-fixtureShared fixtures/fixture-agents:78-87 const — The shared half.
-SharedBarrelLike fixtures/fixture-agents:88-99 interface — The shared plugin barrel as a `vi.mock` factory receives it.
-withFixtureShared fixtures/fixture-agents:100-108 function — `@rocketflare/shared/plugins` with the fixture plugin appended.
+FixtureServerPlugin fixtures/fixture-agents:53-78 interface — A fixture server plugin as these fixtures build one.
+fixtureShared fixtures/fixture-agents:79-88 const — The shared half.
+SharedBarrelLike fixtures/fixture-agents:89-100 interface — The shared plugin barrel as a `vi.mock` factory receives it.
+withFixtureShared fixtures/fixture-agents:101-109 function — `@rocketflare/shared/plugins` with the fixture plugin appended.
 exemptionHint fixtures/kit-checks:11-20 function — The message a check fails with when the app's own exemption is missing.
 kitCheckInput fixtures/kit-checks:21-30 function — One key's entries, `{}` when the app gave none.
 kitChecks fixtures/kit-checks:31-40 function — The app's inputs, read and checked once; rejects naming every problem.
