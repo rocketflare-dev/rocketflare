@@ -613,7 +613,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.16.0",
-      "digest": "392bfc5a82d243f28abd330c9f5dcdcacc0ae575cecce3a8e228d79f083faa11",
+      "digest": "313d8ff796e38705dd64033e7ab08c15aaf09f70caea471097f8f7488b257fc3",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -951,7 +951,7 @@
         "tests/api/security/api-key-scopes.test.ts": "ceb54838d0d62c8c18b9927b8955189bdca34314173fb6d3355af1e4cbcce503",
         "tests/api/security/cli-login-confirmation.test.ts": "b8809427dcc26cdbf76a680398723e62855e268d97263d449c9456dc4a6b9685",
         "tests/api/security/email-domain-admission.test.ts": "109906ab39ffbe6ed0cc670caa1dcdec963131e769bf74d0719bd7f607392bbc",
-        "tests/api/security/external-invitations.test.ts": "1098d7325a6669019e4a212df23601353be70e0ca144b000d100a92b6e3f0236",
+        "tests/api/security/external-invitations.test.ts": "8871912c0e00a6ba63d7a6449983eb6233c16358a9c7d482ce9992aaa6691f2f",
         "tests/api/security/external-is-not-staff.test.ts": "b774f87565a87200e784bcdab9a9574edcedb72b0c35c5de41214dea0fcfb7d7",
         "tests/api/security/external-registration.test.ts": "9ff1f72035b6b4a10ce6b1b83556aa23936dc16b5ab0bbe9137bfbfbecb272d2",
         "tests/api/security/global-admin-lifecycle.test.ts": "8cdd079812524eeffa9af1e5d4ff0012bd03f4bd8e1be53044ae2d0c17a7f042",

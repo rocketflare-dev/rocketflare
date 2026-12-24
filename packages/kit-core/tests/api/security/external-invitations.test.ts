@@ -555,6 +555,23 @@ describe.each(MODES)('$TENANCY_MODE, row-level security $TENANT_SCOPE_MODE', mod
     await second.close()
   })
 
+  it('two links of one new person, used at once on two connections, make one account and admit both', async () => {
+    const email = newEmail()
+    const [first, other] = [await register(w, email), await register(w, email)]
+    const second = openScoped(mode)
+    let overtaken: ReturnType<typeof redeem> | undefined
+    // The first has written the account and not committed: the second read none, and waits to write it.
+    w.onAdmitted.run = async () => {
+      w.onAdmitted.run = undefined
+      overtaken = redeem(w, other, { db: second.db })
+      overtaken.catch(() => {})
+      await blockedOn('insert into "users"')
+    }
+    expect(await redeem(w, first)).toMatchObject({ ok: true, joined: true })
+    expect(await overtaken).toMatchObject({ ok: true, joined: false, role: PARTNER })
+    await second.close()
+  })
+
   describe('leaving', () => {
     it('ends the person’s sessions, keys and links here, and nothing elsewhere', async () => {
       const { user } = await partner()
