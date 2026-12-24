@@ -20,6 +20,8 @@ exports:
     change: compatible
   - row: kit-core/./org/members#listMembers
     change: compatible
+  - row: kit-tools/./checks/shared-imports#sharedImportsScan
+    change: compatible
   - row: kit-ui/./hooks/useMemberAccess#MemberAccess
     change: compatible
   - row: kit-ui/./hooks/useMembers#MembersFilters

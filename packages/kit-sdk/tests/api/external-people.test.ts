@@ -78,6 +78,10 @@ api.post('/invite', async c =>
 api.post('/revoke', async c =>
   c.json({ revoked: await identityFor(c, ID).revokeInvitation(await c.req.json()) })
 )
+api.post('/out', async c => {
+  await identityFor(c, ID).signOutEverywhere()
+  return c.body(null, 204)
+})
 api.post('/end', async c => {
   await identityFor(c, ID).endMembership(await c.req.json())
   return c.body(null, 204)
@@ -268,5 +272,7 @@ describe('the external half of identityFor', () => {
         .from(magicLinkTokens)
         .where(and(eq(magicLinkTokens.intentTenantId, tenant.id)))
     ).toEqual([])
+    // A session of the app's own is no visitor's.
+    expect((await call(d, 'out', {}, admin.cookie)).status).toBe(401)
   })
 })

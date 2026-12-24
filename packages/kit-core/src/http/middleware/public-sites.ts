@@ -43,6 +43,7 @@ import { bodyLimit } from 'hono/body-limit'
 import type { CoreConfig } from '../../config'
 import { asAppConfig } from '../../config/registry'
 import {
+  clearVisitorCookie,
   cookieJar,
   readVisitorToken,
   setProfileNonceCookie,
@@ -61,7 +62,7 @@ import { deferOrAwait } from './database'
 import { errorHandler, notFoundHandler } from './error-handler'
 import { bindPublicSite, publicSiteBindingOf } from './internal/public-site-binding'
 import { SITE_AUTH_PATHS, SITE_AUTH_PREFIX } from './internal/public-site-paths'
-import { bindPublicSiteVisitor, profileNonceOf } from './internal/public-site-visitor'
+import { bindPublicSiteVisitor, profileNonceOf, wasSignedOut } from './internal/public-site-visitor'
 import type {
   PublicSiteCsp,
   PublicSiteFormPath,
@@ -158,6 +159,7 @@ function buildDispatcher(router: Hono<AppEnv>, unitId: string): Hono<AppEnv> {
     await next()
     const nonce = profileNonceOf(c)
     if (nonce) setProfileNonceCookie(cookieJar(c), nonce)
+    if (wasSignedOut(c)) clearVisitorCookie(cookieJar(c))
   })
   dispatcher.route('/', router)
   return dispatcher

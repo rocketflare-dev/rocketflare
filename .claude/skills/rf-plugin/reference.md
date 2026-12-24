@@ -234,6 +234,7 @@ mints the session and answers the redirect, refusals included. Namespace `subjec
 |---|---|---|
 | `register({ email, role, redirectTo, profile? })` | a declared form of the plugin's public site | the host's |
 | `invite({ email, role, host, redirectTo, description? })`, `revokeInvitation({ invitationId })`, `endMembership({ userId })` | a page the caller is signed in on, the visitor's public site included | the caller's |
+| `signOutEverywhere()` | a declared form of a public site, for the visitor it answers | the host's |
 
 - `register` answers the same for every address, and on a site with `visitors` the kit sets the cookie its
   `profileNonce` is for. Check Turnstile first, call it last, show one message.
@@ -245,6 +246,8 @@ mints the session and answers the redirect, refusals included. Namespace `subjec
 - `description` says what an invitation is for ("Acme Ltd, as an administrator"): one line of at most 160 characters. The
   mail and the link's page quote it. A `mail` of the plugin's own must quote it too, and escape it: a visitor may
   have chosen the name in it.
+- `signOutEverywhere` ends the visitor's sessions on every site of the organisation, this one too, and none on the app's
+  own host. 401 when nobody is signed in.
 - A person who left or was removed cannot register again. An invitation sent afterwards brings them back.
 - An invitation ends with its sender's membership or a block. Revoke it yourself when the sender only loses your
   plugin's right to invite.

@@ -100,6 +100,7 @@ interface PluginIdentity
 - `invite(input: InviteExternalInput): Promise<ExternalInvitation>` — Invite somebody, from any page the caller is signed in on; the organisation is the caller's.
 - `revokeInvitation(input: { invitationId: string }): Promise<boolean>` — End an invitation this plugin sent in the caller's organisation; `false` when it was used, ended or never theirs.
 - `endMembership(input: { userId: string }): Promise<void>` — Remove an external person from the caller's organisation, or let them leave.
+- `signOutEverywhere(): Promise<void>` — On a public site host.
 
 ## PluginIdentityUser
 

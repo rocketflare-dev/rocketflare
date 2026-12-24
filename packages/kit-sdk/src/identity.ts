@@ -51,7 +51,7 @@
  * `SsoCheck` the caller passes: this module never imports a unit list. `provisionFor` mints no
  * session and is not checked.
  *
- * **External people** (`register`, `invite`, `revokeInvitation`, `endMembership`) are the other half:
+ * **External people** (`register`, `invite`, `revokeInvitation`, `endMembership`, `signOutEverywhere`) are the other half:
  * a person outside the organisation, proved by the kit's own emailed link rather than by an identity
  * provider, who joins under an external role this plugin offers and signs in on a public site host.
  * There the plugin names no tenant at all: `register` reads the host's, `invite` the caller's.
@@ -72,6 +72,7 @@ import { publicSiteBindingOf } from '@rocketflare/kit-core/http/middleware/inter
 import {
   publicSiteVisitorOf,
   rememberProfileNonce,
+  rememberSignedOut,
   visitorActor,
 } from '@rocketflare/kit-core/http/middleware/internal/public-site-visitor'
 import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
@@ -98,6 +99,7 @@ import {
   type PluginProviderKey,
 } from '@rocketflare/kit-core/identity/providers/oauth-providers'
 import { cookieJar } from '@rocketflare/kit-core/identity/sessions/cookies'
+import { deleteSiteSessionsOf } from '@rocketflare/kit-core/identity/sessions/internal/site-sessions'
 import {
   type LoginErrorCode,
   loginErrorPath,
@@ -399,6 +401,13 @@ export interface PluginIdentity {
    * hooks and emits `kit.member.left`. They cannot register again; an invitation brings them back.
    */
   endMembership(input: { userId: string }): Promise<void>
+  /**
+   * On a public site host: end every session the visitor has on this organisation's sites, this one
+   * included, and clear its cookie. Only ever the visitor the kit resolved (401 when there is none, or
+   * off a site host), so it takes nobody's id. Their sessions on the app's own host, and on another
+   * organisation's sites, stay; so does a link already in their mail. Call it from a declared form.
+   */
+  signOutEverywhere(): Promise<void>
 }
 
 const PLUGIN_ID = /^[a-z][a-z0-9-]*$/
@@ -778,6 +787,12 @@ export function identityFor(c: AppContext, pluginId: string, sso?: SsoCheck): Pl
         { ...site, realtime: { defer: makeDefer(c), hub: platformOf(c).realtime } },
         { userId, pluginId, caller: siteCallerOf(c) }
       ),
+    async signOutEverywhere() {
+      const visitor = publicSiteVisitorOf(c)
+      if (!visitor) throw new UnauthorizedError()
+      await deleteSiteSessionsOf(db, { userId: visitor.userId, tenantId: visitor.tenantId })
+      rememberSignedOut(c)
+    },
     async signIn(raw) {
       if (raw.emailVerified === false) return refuse('email_unverified')
       const parsed = signInSchemaFor(idpRolesOf(host.units)).safeParse(raw)

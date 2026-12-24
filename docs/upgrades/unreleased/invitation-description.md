@@ -26,6 +26,11 @@ A plugin can say what an invitation to an outside person is for, and the mail an
 - Run `pnpm db:generate` then `pnpm db:migrate`, before deploying: the migration adds one nullable column to
   `magic_link_tokens`, which the Worker version still running ignores. <!-- applies: always -->
 
+## Conflicts to expect
+
+- `packages/kit-core/src/http/middleware/public-site-auth.ts` → the page a link opens reads the link's description → take
+  the kit's and re-make the app's edit.
+
 ## Verify
 
 - `pnpm gate` passes.

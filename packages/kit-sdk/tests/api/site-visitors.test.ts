@@ -305,7 +305,14 @@ site.post('/leave', async c => {
   return c.text('left')
 })
 
-const forms = ['/form', '/join', '/invite', '/leave'].map(path => ({ path }))
+site.post('/out', async c => {
+  c.set('auth', { user: { id: (await c.req.json()).userId } } as never)
+  await identityFor(c, ID).signOutEverywhere()
+  // A bare Response, as `/join` answers.
+  return new Response('out')
+})
+
+const forms = ['/form', '/join', '/invite', '/leave', '/out'].map(path => ({ path }))
 const plugin = {
   id: ID,
   kind: 'plugin',
@@ -1000,6 +1007,42 @@ describe.each(MODES)('who is a visitor: %s', (_name, inMode) => {
       expect(await rows(stays)).toHaveLength(1)
     }))
 
+  it('signs a person out of every site of the organisation, and of nothing else', () =>
+    inMode(async d => {
+      const [me, somebody] = [await partner(d), await partner(d)]
+      await visitorSession(d, me, d.sibling)
+      const own = await createTestSession(d.db, me.user.id, d.tenantId)
+      const elsewhere = d.other
+      if (elsewhere) {
+        await linkUserToTenant(d.db, me.user.id, elsewhere.tenantId, ROLE as never)
+        await visitorSession(d, me, elsewhere.host, elsewhere.tenantId)
+      }
+      const left = async (v: TestVisitor) => {
+        const rows = await d.db
+          .select()
+          .from(userSessions)
+          .where(eq(userSessions.userId, v.user.id))
+        return rows.map(r => r.siteHost).sort()
+      }
+      const before = [d.host, d.sibling, null, ...(elsewhere ? [elsewhere.host] : [])].sort()
+      expect(await left(me)).toEqual(before)
+
+      const out = (headers = {}) => jsonPost(d, '/out', { userId: me.user.id }, headers)
+      expect((await out()).status).toBe(401)
+      expect(await left(me)).toEqual(before)
+
+      const res = await out(me.headers)
+      expect(await res.text()).toBe('out')
+      expect(cookiesOf(res)['__Host-visitor']).toBe('')
+      expect(await left(me)).toEqual([null, ...(elsewhere ? [elsewhere.host] : [])].sort())
+      expect(await left(somebody)).toEqual([d.host])
+      expect(await (await visit(d, me, '/teaser')).text()).toBe('teaser')
+      const app = await get(d, '/auth/session', { ...sessionCookieHeader(own) }, 'app.x.test')
+      expect(app.status).toBe(200)
+      // Whoever still holds the old cookie is nobody, so the call is refused to them.
+      expect((await out(me.headers)).status).toBe(401)
+    }))
+
   it('ends a visit with the organisation, and for a person who had become staff and is removed', () =>
     inMode(async d => {
       const v = await partner(d)
@@ -1091,11 +1134,11 @@ describe.each(MODES)('who is a visitor: %s', (_name, inMode) => {
     }))
 })
 
-async function visitorSession(d: Site, v: TestVisitor, host: string) {
+async function visitorSession(d: Site, v: TestVisitor, host: string, tenantId = d.tenantId) {
   const { createSiteSession } = await import(
     '@rocketflare/kit-core/identity/sessions/internal/site-sessions'
   )
-  const input = { userId: v.user.id, tenantId: d.tenantId, host, ip: null, userAgent: null }
+  const input = { userId: v.user.id, tenantId, host, ip: null, userAgent: null }
   return createSiteSession(d.db, input)
 }
 

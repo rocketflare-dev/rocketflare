@@ -56,3 +56,14 @@ export function rememberProfileNonce(c: AppContext, nonce: string): void {
 export function profileNonceOf(c: AppContext): string | undefined {
   return profileNonces.get(c)
 }
+
+const signedOut = new WeakSet<object>()
+
+/** The visitor's session ended while answering this request: the middleware clears their cookie too. */
+export function rememberSignedOut(c: AppContext): void {
+  signedOut.add(c)
+}
+
+export function wasSignedOut(c: AppContext): boolean {
+  return signedOut.has(c)
+}

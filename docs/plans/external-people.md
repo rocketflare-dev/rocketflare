@@ -324,6 +324,7 @@ As built:
 - **The kit sets the `profileNonce` cookie itself** when a router called `register`. A plugin still gets the value and can ignore it.
 - **`invite`, `revokeInvitation` and `endMembership` take the visitor from the kit's own record of the request**, never from
   `c.get('auth')`, which is ignored on a site host.
+- **`signOutEverywhere()`** takes nobody's id: only the visitor the kit resolved, so a form cannot name somebody else.
 - **In development over http** the cookies take the names `cookieJar` already gives the app's own. Deployed ones are unchanged.
 - **`visitorAs(db, { role, tenantId, host, attrs? })`** takes the database, the tenant and the host as well.
 - **Accepted:** pressing Continue on somebody else's link signs the presser in as them. The page says
