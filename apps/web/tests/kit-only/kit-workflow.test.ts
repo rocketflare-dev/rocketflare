@@ -79,6 +79,8 @@ describe('kit.yml', () => {
     expect(exit).not.toContain('rename.mjs --lock')
     expect(exit).toContain('>> packages/kit-core/src/config.ts')
     expect(exit).toContain("grep -q 'edited .*packages/kit-core/src/config.ts'")
+    // A design in the copy: a package test that reads the app's own fails here.
+    expect(exit).toContain('> docs/design/04-stages.md')
     // No list: every kit package's tests over the fixture app, and the copy's own (`pnpm test
     // --kit all` behind kit:verify). Only `verify test`: its lint, typecheck and build are
     // renamed's (job-paths.test.ts).

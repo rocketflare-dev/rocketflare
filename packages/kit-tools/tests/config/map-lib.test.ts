@@ -5,6 +5,7 @@
  */
 import { execFileSync, spawnSync } from 'node:child_process'
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -51,7 +52,7 @@ import {
   writeState,
 } from '../../src/map/map-state.mjs'
 
-const BIN = path.resolve(__dirname, '../../bin/map.mjs')
+const KIT_TOOLS = path.resolve(__dirname, '../..')
 
 let root: string
 
@@ -493,8 +494,20 @@ describe('the state file', () => {
 })
 
 describe('the command', () => {
-  const cli = (...args: string[]) =>
-    spawnSync(process.execPath, [BIN, ...args], { encoding: 'utf8', input: '' })
+  // `map.mjs` works on the repository it sits in, so it runs from a copy inside the throwaway one:
+  // run in place it would open a build in the app these tests run over, and read that app's design.
+  const cli = (...args: string[]) => {
+    const copy = path.join(root, 'packages/kit-tools')
+    if (!existsSync(copy)) {
+      for (const dir of ['bin', 'src']) {
+        cpSync(path.join(KIT_TOOLS, dir), path.join(copy, dir), { recursive: true })
+      }
+    }
+    return spawnSync(process.execPath, [path.join(copy, 'bin/map.mjs'), ...args], {
+      encoding: 'utf8',
+      input: '',
+    })
+  }
 
   it('--help exits 0; an unknown verb or flag exits 2; --stage without a design names /rf-design', () => {
     expect(cli('--help').status).toBe(0)
@@ -504,6 +517,12 @@ describe('the command', () => {
     const stage = cli('start', '--stage', '1')
     expect(stage.status).toBe(1)
     expect(stage.stderr).toMatch(/rf-design/)
+  })
+
+  it('--stage opens the build in the repository the command sits in', () => {
+    write('docs/design/04-stages.md', '## Stage 1: Bookings\n\n**Done when**:\n- A member books\n')
+    expect(cli('start', '--stage', '1').status).toBe(0)
+    expect(st().stage).toBe(1)
   })
 })
 

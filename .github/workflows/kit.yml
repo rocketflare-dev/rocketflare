@@ -310,6 +310,12 @@ jobs:
           git add -A
           git -c user.name=ci -c user.email=ci@example.com -c commit.gpgsign=false \
             commit --quiet --no-verify -m "Edit kit-core"
+          # An app's design (`/rf-design`), which no package test may read or act on.
+          mkdir -p docs/design
+          printf '# Stages\n\n## Stage 1: Bookings\n\n**Done when**:\n- A member books a drill\n' > docs/design/04-stages.md
+          git add -A
+          git -c user.name=ci -c user.email=ci@example.com -c commit.gpgsign=false \
+            commit --quiet --no-verify -m "Design the app"
       # `pnpm test --kit all` behind kit:verify: `verify test` only, since lint, typecheck and
       # build cannot differ from renamed's, which runs on the same rename whenever this job does
       # (scripts/lib/job-paths.mjs), and the edit above (an unused export) is inert to all three.

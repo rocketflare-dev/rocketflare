@@ -111,7 +111,7 @@ say `neon`. Locally `.dev.vars` overrides it. How the two differ for code:
 | `[[hyperdrive]]` block | in neither toml: a deploy naming a missing id is refused | in both |
 | Read cache | none | none: the kit's statements are unnamed, which Hyperdrive does not cache |
 | Connections one request may open | one | five, for reads started together |
-| Limit | none | one Hyperdrive config per environment, 25 per account |
+| Limit | none | one Hyperdrive config per environment, 100 per account on Workers Paid |
 
 **Choose** `neon` for a Neon database, above all with many apps in one account. Choose `postgres` for any other
 Postgres.
@@ -127,7 +127,9 @@ migrations, direct or pooled) and `.dev.vars` (the local database). Never copy o
 4. Deploy, check `/api/ready`, and compare response times before production.
 5. **Keep the Hyperdrive configs for about a week**: rolling back to a `postgres` version needs its config to exist.
 
-**To `postgres`**: `pnpm provision cloudflare <env> --driver postgres`, commit, deploy.
+**To `postgres`**: `pnpm provision cloudflare <env> --driver postgres`, commit, deploy. First check that `[placement]`
+in both tomls names the database's `region`, not `mode = "smart"`: a statement costs more round trips here than under
+`neon`, so work that runs far from the database slows down more. One unplaced app's queue job took twice as long.
 
 ## Wrangler anatomy: two files, one shape
 
