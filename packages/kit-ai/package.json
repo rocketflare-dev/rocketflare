@@ -67,6 +67,7 @@
     "./spend/tables/ai-usage": "./src/spend/tables/ai-usage.ts",
     "./spend/usage": "./src/spend/usage.ts",
     "./tool-loop/agent-loop": "./src/tool-loop/agent-loop.ts",
+    "./tool-loop/internal/chat-person": "./src/tool-loop/internal/chat-person.ts",
     "./tool-loop/internal/context": "./src/tool-loop/internal/context.ts",
     "./tool-loop/internal/egress": "./src/tool-loop/internal/egress.ts",
     "./tool-loop/internal/egress-guard": "./src/tool-loop/internal/egress-guard.ts",

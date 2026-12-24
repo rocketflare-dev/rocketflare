@@ -55,7 +55,13 @@ import { drizzle as drizzleNeonPool } from 'drizzle-orm/neon-serverless'
 import { PgDatabase, type PgQueryResultHKT, type PgTransactionConfig } from 'drizzle-orm/pg-core'
 import { drizzle as drizzlePostgres } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
-import { readOnlyDatabase, readOnlySource } from './internal/read-only'
+import { fenceTransactions } from './internal/ended-transactions'
+import {
+  READ_ONLY_SETTING,
+  readOnlyDatabase,
+  readOnlySource,
+  readOnlyStatements,
+} from './internal/read-only'
 import { shareRequestMemo } from './internal/request-memo'
 import { APP_ROLE } from './internal/rls'
 
@@ -284,7 +290,7 @@ export function createDatabase<S extends DatabaseSchema>(
   // client sends inside, so nothing a hook does can part a statement from its scope.
   const raw = { reserve: client.reserve.bind(client), begin: client.begin.bind(client) }
   instrument?.(client, url)
-  const db = drizzlePostgres(client, { schema }) as unknown as SchemaDatabase<S>
+  const db = fenceTransactions(drizzlePostgres(client, { schema }) as unknown as SchemaDatabase<S>)
   // After drizzle, which installs its own transparent parsers for the date types on the same map.
   Object.assign(client.options.parsers, ARRAY_PARSERS)
   const PRELUDED = true
@@ -294,7 +300,7 @@ export function createDatabase<S extends DatabaseSchema>(
     tenantId => {
       const scoped = scopedPostgres(client, raw, tenantId, pipeline ? MAX_SHARED : 1)
       instrument?.(scoped, url)
-      return drizzlePostgres(scoped, { schema })
+      return fenceTransactions(drizzlePostgres(scoped, { schema }))
     },
     PRELUDED
   )
@@ -387,7 +393,7 @@ export function createNeonDatabase<S extends DatabaseSchema>(
     if (!poolDb) {
       pool = createNeonPool(url, options.max ?? 1)
       options.instrument?.neonPool?.(pool, url)
-      poolDb = drizzleNeonPool(pool, { schema }) as unknown as Db
+      poolDb = fenceTransactions(drizzleNeonPool(pool, { schema }) as unknown as Db)
     }
     return poolDb
   }
@@ -399,7 +405,7 @@ export function createNeonDatabase<S extends DatabaseSchema>(
   if (options.poolOnly) {
     const db = transactional()
     registerOwner(db, options.tenantScope, tenantId =>
-      drizzleNeonPool(scopedNeonPool(pool as NeonPool, tenantId), { schema })
+      fenceTransactions(drizzleNeonPool(scopedNeonPool(pool as NeonPool, tenantId), { schema }))
     )
     return { db, close }
   }
@@ -414,10 +420,17 @@ export function createNeonDatabase<S extends DatabaseSchema>(
   // neon-http's own `transaction` throws; the pool's is a real interactive transaction.
   db.transaction = ((...args: Parameters<Db['transaction']>) =>
     transactional().transaction(...args)) as Db['transaction']
+  const preluded = (prelude: string, params: string[]) => {
+    const query = preludedNeonHttp(raw, prelude, params)
+    options.instrument?.neonHttp?.(query, url)
+    return drizzleNeonHttp(query, { schema })
+  }
+  // A read-only handle's single statements stay on HTTP, so they never wait for the pool's one
+  // connection while a transaction holds it.
+  readOnlyStatements(db, () => preluded(`select ${READ_ONLY_SETTING}`, []))
   registerOwner(db, options.tenantScope, tenantId => {
-    const scopedHttp = scopedNeonHttp(raw, tenantId)
-    options.instrument?.neonHttp?.(scopedHttp, url)
-    const scoped = drizzleNeonHttp(scopedHttp, { schema })
+    const scoped = preluded(SCOPE_PRELUDE, [tenantId])
+    readOnlyStatements(scoped, () => preluded(`${SCOPE_PRELUDE}, ${READ_ONLY_SETTING}`, [tenantId]))
     scoped.transaction = db.transaction as unknown as typeof scoped.transaction
     return scoped
   })
@@ -801,13 +814,14 @@ function scopedPostgres(
 }
 
 /** neon-http: the prelude and the statement in one non-interactive transaction, one HTTP request. */
-function scopedNeonHttp(
+function preludedNeonHttp(
   http: Pick<NeonQueryFunction<false, false>, 'query' | 'transaction'>,
-  tenantId: string
+  prelude: string,
+  preludeParams: string[]
 ): NeonQueryFunction<false, false> {
   const query = async (text: string, params?: unknown[], options?: object) => {
     const results = await http.transaction(
-      [http.query(SCOPE_PRELUDE, [tenantId]), http.query(text, params)],
+      [http.query(prelude, preludeParams), http.query(text, params)],
       options
     )
     return results[1]

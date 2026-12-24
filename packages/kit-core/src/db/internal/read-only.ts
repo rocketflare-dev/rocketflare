@@ -6,9 +6,10 @@
  *
  * It wraps a handle, so it keeps that handle's organisation; `../client.ts` keeps it read only when
  * it is scoped or stepped to the owner. What it does not stop is code that ends the transaction with
- * raw SQL (`commit`). A write costs nothing more here, a read a few round trips.
+ * raw SQL (`commit`). A single read costs a few round trips more, none where the opener gave it a
+ * way of its own ({@link readOnlyStatements}).
  */
-import { is, sql } from 'drizzle-orm'
+import { is, type SQL, sql } from 'drizzle-orm'
 import {
   PgDatabase,
   type PgDialect,
@@ -21,6 +22,9 @@ import {
 /** What Postgres answers a write in a read-only transaction with. */
 export const READ_ONLY_VIOLATION = '25006'
 
+/** Turns the enclosing transaction read only: a query's select list, so it also takes the snapshot. */
+export const READ_ONLY_SETTING = `set_config('transaction_read_only', 'on', true)`
+
 type AnyDatabase = PgDatabase<PgQueryResultHKT, Record<string, unknown>>
 type Session = PgSession<PgQueryResultHKT, Record<string, unknown>, never>
 type PrepareArgs = Parameters<Session['prepareQuery']>
@@ -28,6 +32,20 @@ type Begin = AnyDatabase['transaction']
 
 const sources = new WeakMap<object, object>()
 const wrapped = new WeakMap<object, object>()
+
+const statements = new WeakMap<object, () => object>()
+
+/**
+ * How `db` runs ONE statement read only without a transaction of its own (`neon`: over HTTP, with
+ * the setting sent before it). The opener says so; a handle with none begins a transaction.
+ */
+export function readOnlyStatements(db: object, make: () => object): void {
+  let made: object | undefined
+  statements.set(db, () => {
+    made ??= make()
+    return made
+  })
+}
 
 /** The handle a read-only one wraps; undefined for any other. */
 export function readOnlySource<D extends object>(db: D): D | undefined {
@@ -46,10 +64,11 @@ export function readOnlyDatabase<D extends object>(db: D): D {
     source.transaction(async tx => {
       // A query, not `SET TRANSACTION`: it takes the snapshot, after which Postgres lets nothing in
       // the transaction turn writing back on.
-      await tx.execute(sql`select set_config('transaction_read_only', 'on', true)`)
+      await tx.execute(sql.raw(`select ${READ_ONLY_SETTING}`))
       return fn(tx)
     }, config)
-  const session = new ReadOnlySession(dialect, begin) as unknown as Session
+  const single = statements.get(db)?.() as { session: Session } | undefined
+  const session = single?.session ?? (new ReadOnlySession(dialect, begin) as unknown as Session)
   const { schema, fullSchema, tableNamesMap } = source._
   const readOnly = new PgDatabase(
     dialect,
@@ -72,6 +91,10 @@ class ReadOnlySession extends PgSession<PgQueryResultHKT, Record<string, unknown
   }
   prepareQuery<T extends PreparedQueryConfig>(...args: PrepareArgs): PgPreparedQuery<T> {
     return new ReadOnlyQuery(this.begin, args) as unknown as PgPreparedQuery<T>
+  }
+  // Each driver's session reads its own shape of a count.
+  count(query: SQL): Promise<number> {
+    return this.begin(tx => (tx as unknown as { session: Session }).session.count(query))
   }
   transaction: Session['transaction'] = (fn, config) =>
     this.begin(tx => fn(tx as never), config) as never

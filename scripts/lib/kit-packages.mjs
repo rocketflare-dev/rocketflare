@@ -1716,6 +1716,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'db/internal/request-memo',
     'db/internal/in-order',
     'db/internal/read-only',
+    'db/internal/ended-transactions',
     'org/internal/tenant-creation',
     // Dispatch: jobs, crons, events, email, realtime, storage, flags, the per-tenant task runner.
     'email/internal/inbound',
@@ -1803,6 +1804,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'tool-loop/internal/surface-limits',
     'tool-loop/internal/untrusted',
     'tool-loop/internal/tool-person',
+    'tool-loop/internal/chat-person',
     'knowledge/tools/internal/tool-units',
     // Knowledge for the SDK, the seed and the eval kit: retrieval, chunking, contextualising,
     // embeddings, extraction, the entity-type registry.

@@ -102,6 +102,8 @@ database, the driver seam, the RLS helpers and a kit table's checklist:
 - **Session state only inside a transaction** (`SET LOCAL`, `set_config(…, true)`,
   `pg_advisory_xact_lock`): outside one it works locally and is gone by the next query deployed. No
   `LISTEN/NOTIFY`, session advisory locks or `PREPARE`
+- **Await everything a transaction runs inside its callback**: afterwards a statement on `tx` is refused
+  (`EndedTransactionError`). Work in `defer` uses the handle, never `tx`
 - `db.transaction` for multi-table writes, kept short: each costs a WebSocket handshake under `neon`
 - **Escape a pattern from input**: `containsPattern(q)`, `prefixPattern(q)`, `escapeLike(q)`, never
   `%${q}%`. A vector is `vectorLiteral(v)` through the `sql` tag, cast `::vector`

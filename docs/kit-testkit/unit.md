@@ -279,7 +279,7 @@ Inherited from `PluginAuth` (`packages/kit-sdk/src/auth.ts`):
 
 - `user: User`
 - `userId: string`
-- `apiKeyId: string | null` — The API key that authenticated this request (its `api_keys.id`), or `null` for a browser session.
+- `apiKeyId: string | null` — The API key that authenticated this request (its `api_keys.id`), or `null` for anything else.
 - `tenantId: string` — The active organisation — the ONLY tenant id a query may filter by.
 - `role: MembershipRole | null` — The TENANT role.
 - `isAdmin: boolean` — Admin-level in the TENANT.

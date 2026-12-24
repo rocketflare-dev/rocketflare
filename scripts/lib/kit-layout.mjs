@@ -508,6 +508,8 @@ export const LAYOUT = Object.freeze({
         'the SQL supplement declaration, public: every unit declares its own with it and the migrator reads them from the composed schema',
       'db/internal/request-memo.ts':
         "facts remembered for one request on its own database client (#462), kit-internal: the database middleware begins it, the kill switch reads through it, and kit-sdk's `db` publishes remember and forget",
+      'db/internal/ended-transactions.ts':
+        'a transaction refuses once its callback has settled, kit-internal: every opener of the database client fences its handles with it',
       'db/internal/read-only.ts':
         'a handle Postgres holds read only, kit-internal: what a tool does for a person over an AI client that may only read (`ctx.asPerson()` in kit-sdk)',
       'db/internal/in-order.ts':
@@ -718,6 +720,8 @@ export const LAYOUT = Object.freeze({
       'models/relations.ts': "the AI base unit's relation part",
       'models/internal/images.ts':
         'image content blocks: the checks every chat client makes before a call that carries one, and what a trace keeps of one',
+      'tool-loop/internal/chat-person.ts':
+        "a chat turn's person, resolved again before a call that acts, and its deferred work, kit-internal: the kit's chat and kit-sdk's `streamChat`",
       'tool-loop/internal/tool-person.ts':
         "the person a tool may call a unit's services as, kit-internal: chat and the MCP server attach them, kit-sdk's `ctx.asPerson()` reads them",
       'tool-loop/internal/untrusted.ts':
