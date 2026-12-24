@@ -123,7 +123,10 @@ export interface DatabaseHandle<S extends DatabaseSchema = RegisteredSchema> {
 }
 
 export interface CreateDatabaseOptions {
-  /** Connections per client. 1 in the Worker (Hyperdrive / Neon pool), 5 for scripts and tests. */
+  /**
+   * Connections per client: 1 by default, and 5 for `postgres` behind a pooler, which opens one only
+   * when reads start together (Hyperdrive's own advice for a Worker). 5 for scripts and tests.
+   */
   max?: number
   /** The app's driver hooks (a tracing library's SQL instrumentation); absent = nothing wrapped. */
   instrument?: DatabaseInstrumentation
@@ -132,6 +135,12 @@ export interface CreateDatabaseOptions {
    * of a raw opener: scripts, fixtures) answers the same handle. `openDatabase` reads it from `env`.
    */
   tenantScope?: TenantScopeMode
+  /**
+   * `postgres` only. False waits for each statement (each transaction, when scoped) to be answered
+   * before the next is sent. Hyperdrive stalls on overlapping ones, so `openDatabase` turns it off
+   * behind a pooler; true (the default) sends reads started together in one trip.
+   */
+  pipeline?: boolean
 }
 
 /**
@@ -237,8 +246,16 @@ export function openDatabase<S extends DatabaseSchema>(
   const opened = { ...options, tenantScope: options.tenantScope ?? tenantScopeMode(env) }
   return databaseDriver(env) === 'neon'
     ? createNeonDatabase(url, schema, { ...opened, localProxy: env.NEON_LOCAL_PROXY })
-    : createDatabase(url, schema, opened)
+    : createDatabase(url, schema, {
+        ...opened,
+        ...(url === env.poolerUrl
+          ? { max: opened.max ?? POOLER_CONNECTIONS, pipeline: false }
+          : {}),
+      })
 }
+
+/** What one invocation may open to Hyperdrive, so reads that start together are answered together. */
+const POOLER_CONNECTIONS = 5
 
 /**
  * A postgres.js handle. postgres.js connects lazily, so a handle that never runs a query costs
@@ -249,10 +266,12 @@ export function createDatabase<S extends DatabaseSchema>(
   schema: S,
   options: CreateDatabaseOptions = {}
 ): DatabaseHandle<S> {
+  const pipeline = options.pipeline ?? true
   const client = postgres(url, {
     max: options.max ?? 1,
-    // Hyperdrive and other transaction-mode poolers do not support named prepared
-    // statements across queries; unnamed (per-query) is the only safe mode.
+    ...(pipeline ? {} : { max_pipeline: 1 }),
+    // Unnamed statements. Named ones save nothing on a client that lives for one request, and they
+    // turn on Hyperdrive's read cache, which would answer a session or role read after it changed.
     prepare: false,
     // Skips the startup round-trip that lists custom types; the app only uses builtins
     // (pgvector's `vector` is sent/received as text by drizzle).
@@ -272,7 +291,7 @@ export function createDatabase<S extends DatabaseSchema>(
     db,
     options.tenantScope,
     tenantId => {
-      const scoped = scopedPostgres(client, raw, tenantId)
+      const scoped = scopedPostgres(client, raw, tenantId, pipeline ? MAX_SHARED : 1)
       instrument?.(scoped, url)
       return drizzlePostgres(scoped, { schema })
     },
@@ -413,22 +432,15 @@ const SCOPE_PRELUDE = `select set_config('role', '${APP_ROLE}', true), set_confi
  * The same for `postgres`, as text with no parameter: one costs a round trip of its own, to ask the
  * server for its type. `SET`, not a query, so `SET TRANSACTION` (an isolation level) may follow it.
  */
-function scopeCommands(tenantId: string): [string, string] {
+function scopeCommands(tenantId: string): string {
   assertTenantId(tenantId)
-  return [`set local role ${APP_ROLE}`, `set local app.tenant_id = '${tenantId}'`]
+  return `set local role ${APP_ROLE}; set local app.tenant_id = '${tenantId}'`
 }
 
 /** A tenant id is written into SQL text, so nothing but a UUID gets this far. */
 function assertTenantId(tenantId: string): void {
   if (!UUID_RE.test(tenantId)) throw new Error(`tenantDatabase: '${tenantId}' is not a UUID`)
 }
-
-/**
- * Ends every scoped statement the `postgres` driver sends. Hyperdrive caches a read by its text,
- * and two organisations send the same text when a query forgot its tenant; it never caches a text
- * naming a volatile function, comments included (its docs, "Query caching").
- */
-const NEVER_CACHED = '\n/* RANDOM() */'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -633,16 +645,17 @@ const MAX_SHARED = 100
 function scopedPostgres(
   client: postgres.Sql,
   raw: Pick<postgres.Sql, 'reserve' | 'begin'>,
-  tenantId: string
+  tenantId: string,
+  maxShared: number
 ): postgres.Sql {
   const scope = scopeCommands(tenantId)
-  // Statements in flight together share one hold on the connection (a Worker has only one), so
-  // reads started together still travel together. A held connection sends in strict order, so each
+  // Statements in flight together share one hold on the connection where they may be
+  // (`pipeline`), so reads started together still travel together. A held connection sends in strict order, so each
   // block below stays whole; the last one out lets go.
   let held: { lease: Promise<postgres.ReservedSql>; using: number; taken: number } | undefined
   const run = async (query: string, params: unknown[] | undefined, values: boolean) => {
-    // Handed on after MAX_SHARED statements, so whatever else waits for the connection gets a turn.
-    if (!held || held.taken >= MAX_SHARED) held = { lease: raw.reserve(), using: 0, taken: 0 }
+    // Handed on after `maxShared` statements, so whatever else waits for the connection gets a turn.
+    if (!held || held.taken >= maxShared) held = { lease: raw.reserve(), using: 0, taken: 0 }
     const hold = held
     hold.using++
     hold.taken++
@@ -650,10 +663,9 @@ function scopedPostgres(
       const connection = await hold.lease
       // Sent together, answered in order: no round trip beyond the statement's own. A failure aborts the rest, and COMMIT of
       // an aborted transaction is a ROLLBACK.
-      const statement = connection.unsafe(`${query}${NEVER_CACHED}`, params as never)
+      const statement = connection.unsafe(query, params as never)
       const sent = [
-        connection.unsafe('begin'),
-        ...scope.map(command => connection.unsafe(command)),
+        connection.unsafe(`begin; ${scope}`),
         values ? statement.values() : statement,
         connection.unsafe('commit'),
       ]
@@ -676,14 +688,17 @@ function scopedPostgres(
   const members: Record<string, unknown> = {
     options: client.options,
     // The prelude leaves with the body's first statement, never after it: a transaction sends in
-    // the order it is asked, and this asks first. If it fails the transaction is aborted, so
+    // the order it is asked, and `execute()` asks now (a query is otherwise sent when awaited). If it fails the transaction is aborted, so
     // nothing in the body can run unscoped.
     begin: (body: (tx: postgres.TransactionSql) => Promise<unknown>) =>
       raw.begin(async tx => {
-        const prelude = Promise.all(scope.map(command => tx.unsafe(command))).then(
-          () => null,
-          (err: unknown) => ({ err })
-        )
+        const prelude = tx
+          .unsafe(scope)
+          .execute()
+          .then(
+            () => null,
+            (err: unknown) => ({ err })
+          )
         const outcome = await body(tx).then(
           value => ({ value }),
           (err: unknown) => ({ err })

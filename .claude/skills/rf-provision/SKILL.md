@@ -44,7 +44,7 @@ driver"):
 
 - **`neon`**, what the tomls say in a fresh copy: the database is Neon. No Hyperdrive, so many apps fit in one
   account.
-- **`postgres`**: the database is not Neon, or one app wants Hyperdrive's read cache.
+- **`postgres`**: the database is not Neon.
 
 Say what the tomls say now (`grep DATABASE_DRIVER apps/web/wrangler.toml`; missing means `postgres`). To choose
 the other, pass `--driver <d>`. **A deployment that is already live never switches through `all`**: follow

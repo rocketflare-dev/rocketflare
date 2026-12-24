@@ -32,6 +32,7 @@ Postgres row-level security now protects organisations from each other by defaul
 - An organisation can still read the `users` row of people who have left it, so their names stay on their work (a read-only policy).
 - `deliverEvents` and `runQueuedJobs` in the test kit open the database as the app does, so a handler's test meets row-level security.
 - `tenantDatabase` and `withTenantScope` refuse a handle that `openDatabase` did not return, and a transaction already begun.
+- **Fixed: requests that hung under `DATABASE_DRIVER=postgres` behind Hyperdrive.** Since 0.25.0 (postgres.js 4), two queries started together on one request could wait for ever, with or without row-level security. The kit now sends one at a time on each connection, and opens up to five connections for reads started together.
 
 ## How to apply
 

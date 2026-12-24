@@ -109,11 +109,12 @@ say `neon`. Locally `.dev.vars` overrides it. How the two differ for code:
 | Reaches | Neon only, over HTTPS and WebSocket | any Postgres, through Hyperdrive |
 | The Worker holds | the `DATABASE_URL` secret, the **pooled** URL | the `[[hyperdrive]]` binding, on the **direct** host |
 | `[[hyperdrive]]` block | in neither toml: a deploy naming a missing id is refused | in both |
-| Read cache | none | Hyperdrive's, 60 s by default |
+| Read cache | none | none: the kit's statements are unnamed, which Hyperdrive does not cache |
+| Connections one request may open | one | five, for reads started together |
 | Limit | none | one Hyperdrive config per environment, 25 per account |
 
 **Choose** `neon` for a Neon database, above all with many apps in one account. Choose `postgres` for any other
-Postgres, or for Hyperdrive's read cache.
+Postgres.
 
 **Three stores are called `DATABASE_URL`**: the Worker secret (`neon`, pooled), the GitHub Environment secret (the
 migrations, direct or pooled) and `.dev.vars` (the local database). Never copy one into another.
