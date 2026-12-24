@@ -7,7 +7,7 @@
  */
 
 import { createApp } from '@kit-app/api/index'
-import { tenantUsers, userSessions, users } from '@kit-app/db/schema'
+import { tenants, tenantUsers, userSessions, users } from '@kit-app/db/schema'
 import { kit } from '@kit-app/kit'
 import { buildRoleContracts } from '@rocketflare/kit-contracts/registry/roles'
 import { checkMatrix, kitRoles, withAppRoles } from '@rocketflare/kit-core/permissions/internal'
@@ -57,6 +57,7 @@ const state = vi.hoisted(() => ({
   verify: (() => true) as (request: { form: Record<string, string>; ip: string }) => boolean,
   mail: null as null | ((content: Record<string, unknown>) => object),
   visitors: true,
+  logs: [] as string[],
   onAdmitted: [] as { profile?: unknown }[],
 }))
 
@@ -79,6 +80,30 @@ vi.mock('@rocketflare/kit-core/db/client', async importOriginal => {
       }
       return handle
     },
+  }
+})
+
+vi.mock('@rocketflare/kit-core/observability/logger', async importOriginal => {
+  const real = await importOriginal<typeof import('@rocketflare/kit-core/observability/logger')>()
+  type Logger = ReturnType<typeof real.createLogger>
+  const LEVELS = ['debug', 'info', 'warn', 'error', 'child', 'setBindings']
+  // Every line and every field a child logger is given, whatever the level written.
+  const recording = (logger: Logger): Logger =>
+    new Proxy(logger, {
+      get(target, prop) {
+        const own = Reflect.get(target, prop, target)
+        if (typeof own !== 'function') return own
+        return (...args: unknown[]) => {
+          if (LEVELS.includes(String(prop))) state.logs.push(JSON.stringify(args))
+          const answer = own.apply(target, args)
+          return prop === 'child' ? recording(answer) : answer
+        }
+      },
+    })
+  return {
+    ...real,
+    createLogger: (options: Parameters<typeof real.createLogger>[0]) =>
+      recording(real.createLogger(options)),
   }
 })
 
@@ -253,7 +278,7 @@ beforeEach(() => {
   cache = new MemoryCache()
   copies.clear()
   vi.stubGlobal('caches', { default: cache })
-  Object.assign(state, initial, { renders: [], onAdmitted: [], db: state.db })
+  Object.assign(state, initial, { renders: [], onAdmitted: [], logs: [], db: state.db })
 })
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -614,6 +639,26 @@ describe.each(MODES)('signing in on a site host: %s', (_name, inMode) => {
       expect((await formPost(d, '/__auth/request', sent)).headers.get('location')).toBe('/')
     }))
 
+  it('logs why a link was refused, and never a token, an address or a cookie', () =>
+    inMode(async d => {
+      const { user } = await partner(d)
+      await formPost(d, '/__auth/request', { email: user.email })
+      const link = linkIn(d, user.email)
+      const used = await openLink(d, link)
+      await openLink(d, link)
+      await get(d, '/hidden', cookieHeader(used.jar))
+      await d.db.update(users).set({ blockedAt: new Date() }).where(eq(users.id, user.id))
+      await formPost(d, '/__auth/request', { email: user.email })
+      const all = state.logs.join('')
+      expect(all).toContain('"reason":"invalid_token"')
+      expect(all).toContain('/__auth/confirm')
+      const secret = [link.searchParams.get('token'), used.jar['__Host-visitor']]
+      for (const value of [...secret, user.email]) {
+        expect(value).toBeTruthy()
+        expect(all).not.toContain(value)
+      }
+    }))
+
   it('replaces whoever was signed in before', () =>
     inMode(async d => {
       const [first, second] = [await partner(d), await partner(d)]
@@ -755,6 +800,32 @@ describe.each(MODES)('who is a visitor: %s', (_name, inMode) => {
           .where(and(eq(userSessions.userId, v.user.id), isNotNull(userSessions.siteHost)))
       expect(await rows(leaver)).toEqual([])
       expect(await rows(stays)).toHaveLength(1)
+    }))
+
+  it('ends a visit with the organisation, and for a person who had become staff and is removed', () =>
+    inMode(async d => {
+      const v = await partner(d)
+      const admin = await createTestUser(d.db)
+      await linkUserToTenant(d.db, admin.id, d.tenantId, 'owner')
+      const cookie = sessionCookieHeader(await createTestSession(d.db, admin.id, d.tenantId))
+      await d.db
+        .update(tenantUsers)
+        .set({ role: 'member' })
+        .where(and(eq(tenantUsers.userId, v.user.id), eq(tenantUsers.tenantId, d.tenantId)))
+      const removed = await request(
+        `https://app.x.test/api/members/${v.user.id}`,
+        { method: 'DELETE', headers: { Origin: 'https://app.x.test', ...cookie } },
+        { env: d.env, app }
+      )
+      expect(removed.status, await removed.clone().text()).toBeLessThan(300)
+      const left = await d.db.select().from(userSessions).where(eq(userSessions.userId, v.user.id))
+      expect(left).toEqual([])
+      expect(await visitorSession(d, v, d.host)).toBeNull()
+
+      const other = await partner(d)
+      const suspended = { status: 'suspended' } as const
+      await d.db.update(tenants).set(suspended).where(eq(tenants.id, d.tenantId))
+      expect(await (await visit(d, other, '/teaser')).text()).not.toContain('hello')
     }))
 
   it('takes the caller of an invitation from the session, never from what a router was told', () =>
@@ -1018,6 +1089,34 @@ describe('the mail', () => {
       }
       await formPost(d, '/__auth/request', { email: user.email })
       expect(d.mail.sent[1]?.subject).toBe(`Sign in to ${d.tenantName}`)
+    }))
+})
+
+describe('a host that moved', () => {
+  it('to another organisation knows nobody who signed in to the first', () =>
+    multi(async d => {
+      const v = await partner(d)
+      await linkUserToTenant(d.db, v.user.id, d.other?.tenantId as string, ROLE as never)
+      const env = createTestEnv({
+        ...d.env,
+        PORTAL_HOSTS: `${d.host}=${d.other?.tenantId}`,
+      } as never)
+      const res = await v.request('/teaser', {}, { env, app })
+      expect(await res.text()).toBe('teaser')
+    }))
+})
+
+describe('an app that registered no external role', () => {
+  it('has no visitors, whatever its site declares', () =>
+    multi(async d => {
+      const without = createApp([...kit.units, plugin] as never) as never
+      const res = await request(
+        `https://${d.host}/__auth/callback?token=x`,
+        {},
+        { env: d.env, app: without }
+      )
+      expect(res.status).toBe(404)
+      expect(state.renders.at(-1)?.path).toBe('/__auth/callback')
     }))
 })
 
