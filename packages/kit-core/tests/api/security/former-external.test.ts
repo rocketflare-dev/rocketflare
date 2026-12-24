@@ -124,6 +124,44 @@ describe.each(MODES)('$TENANCY_MODE, row-level security $TENANT_SCOPE_MODE', mod
     return tokenIn(sent.at(-1)?.text ?? '')
   }
 
+  /**
+   * `check` over a database where a table of the app's, whose one column is `column`, refers to the
+   * person. The tables are temporary and stand beside `users`: a foreign key to `users` itself takes
+   * a lock on it that deadlocks with the tests running at the same time. The refusal is Postgres's
+   * own, raised where the account would be deleted.
+   */
+  async function referredTo(
+    id: string,
+    column: string,
+    check: (on: World['deps']['db']) => Promise<void>
+  ) {
+    type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
+    const over = (tx: Tx): Tx =>
+      new Proxy(tx, {
+        get(target, key, receiver) {
+          if (key === 'transaction') {
+            return (run: (inner: Tx) => Promise<unknown>) =>
+              target.transaction(inner => run(over(inner)))
+          }
+          if (key === 'delete') {
+            return (table: unknown) =>
+              table === users
+                ? { where: () => target.execute(sql`delete from app_people where id = ${id}`) }
+                : target.delete(table as typeof users)
+          }
+          return Reflect.get(target, key, receiver)
+        },
+      })
+    await db.transaction(async tx => {
+      await tx.execute(sql.raw('create temp table app_people (id uuid primary key) on commit drop'))
+      await tx.execute(sql.raw(`create temp table app_notes (${column}) on commit drop`))
+      for (const table of ['app_people', 'app_notes']) {
+        await tx.execute(sql`insert into ${sql.identifier(table)} values (${id})`)
+      }
+      await check(over(tx) as never)
+    })
+  }
+
   describe('the account', () => {
     it('goes with what is the person’s, and the organisation’s records stay with nobody named', async () => {
       const p = await leaver()
@@ -249,32 +287,24 @@ describe.each(MODES)('$TENANCY_MODE, row-level security $TENANT_SCOPE_MODE', mod
 
     // Of the app's own: refused outright, set to nothing where something must be, or a rule broken by it.
     it.each([
-      ['23503', 'u uuid references users(id)'],
-      ['23502', 'u uuid not null references users(id) on delete set null'],
-      ['23514', 'u uuid references users(id) on delete set null check (u is not null)'],
-      ['23001', 'u uuid references users(id) on delete cascade'],
+      ['23503', 'u uuid references app_people(id)'],
+      ['23502', 'u uuid not null references app_people(id) on delete set null'],
+      ['23514', 'u uuid references app_people(id) on delete set null check (u is not null)'],
+      ['23001', 'u uuid references app_people(id) on delete cascade'],
     ])('stays when a table refuses to lose the person: %s', async (code, column) => {
       const p = await leaver()
-      const rollback = new Error('rollback')
-      await db
-        .transaction(async tx => {
-          await tx.execute(sql.raw(`create table former_external_ref (${column})`))
-          await tx.execute(sql`insert into former_external_ref values (${p.id})`)
-          if (code === '23001') {
-            await tx.execute(
-              sql.raw(`create function former_external_no() returns trigger language plpgsql as
-                $$ begin raise exception 'no' using errcode = 'restrict_violation'; end $$;
-                create trigger t before delete on former_external_ref
-                for each row execute function former_external_no()`)
-            )
-          }
-          expect(await erase(p.id, w.tenantId, { db: tx })).toBe(false)
-          expect(await tx.select().from(users).where(eq(users.id, p.id))).toHaveLength(1)
-          throw rollback
-        })
-        .catch(err => {
-          if (err !== rollback) throw err
-        })
+      await referredTo(p.id, column, async on => {
+        if (code === '23001') {
+          await on.execute(
+            sql.raw(`create or replace function pg_temp.app_no() returns trigger language plpgsql as
+              $$ begin raise exception 'no' using errcode = 'restrict_violation'; end $$;
+              create trigger t before delete on app_notes
+              for each row execute function pg_temp.app_no()`)
+          )
+        }
+        expect(await erase(p.id, w.tenantId, { db: on })).toBe(false)
+        expect(await on.select().from(users).where(eq(users.id, p.id))).toHaveLength(1)
+      })
       await kept(p.id, 'referenced')
       expect(w.logs.at(-1)).toContain(code)
     })
@@ -563,13 +593,10 @@ describe.each(MODES)('$TENANCY_MODE, row-level security $TENANT_SCOPE_MODE', mod
         metadata,
       }
       const [made] = await db.insert(activityEvents).values(line).returning()
-      await db.transaction(async tx => {
-        await tx.execute(sql.raw('create table former_external_ref (u uuid references users(id))'))
-        await tx.execute(sql`insert into former_external_ref values (${p.id})`)
-        expect(await erase(p.id, w.tenantId, { db: tx })).toBe(false)
+      await referredTo(p.id, 'u uuid references app_people(id)', async on => {
+        expect(await erase(p.id, w.tenantId, { db: on })).toBe(false)
         const byId = eq(activityEvents.id, made?.id as string)
-        expect((await tx.select().from(activityEvents).where(byId))[0]?.metadata).toEqual(metadata)
-        await tx.execute(sql.raw('drop table former_external_ref'))
+        expect((await on.select().from(activityEvents).where(byId))[0]?.metadata).toEqual(metadata)
       })
     })
 
