@@ -15,7 +15,8 @@ The installed-plugins kit check counts the events an integration declares.
 
 ## How to apply
 
-Nothing to do: take the kit's files.
+- Re-make, in the app's own edit of `packages/kit-testkit/checks/config/plugins.test.ts`, the event check's `declared` list reading each server unit's `integrations` events under `<integration id>.<name>`. <!-- applies: edited packages/kit-testkit/checks/config/plugins.test.ts -->
+- Add each unit's integrations' events, named `<integration id>.<name>`, to the `declared` list an app test of its own passes to `eventDeclarationIssues` from `@rocketflare/kit-testkit/fixtures/plugins`. <!-- applies: grep apps/web/tests eventDeclarationIssues\( -->
 
 ## Conflicts to expect
 
