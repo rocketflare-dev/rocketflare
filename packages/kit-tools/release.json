@@ -613,7 +613,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.16.0",
-      "digest": "8a28616fa5f1c80500cdb57fb5d54a50f44e6db9f57c24b7c7659449fa0247d0",
+      "digest": "e2608c67c6f91a2e59ecabaa34118bd4f36d14017d952e2b86dfa6ab65311f6e",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -963,7 +963,7 @@
         "tests/api/security/external-invitations.test.ts": "8871912c0e00a6ba63d7a6449983eb6233c16358a9c7d482ce9992aaa6691f2f",
         "tests/api/security/external-is-not-staff.test.ts": "b774f87565a87200e784bcdab9a9574edcedb72b0c35c5de41214dea0fcfb7d7",
         "tests/api/security/external-registration.test.ts": "9ff1f72035b6b4a10ce6b1b83556aa23936dc16b5ab0bbe9137bfbfbecb272d2",
-        "tests/api/security/former-external.test.ts": "9337682b331ede1dbe81f36f5e4d65d5979c589d1cbfa84eed50580f9778fcce",
+        "tests/api/security/former-external.test.ts": "e3db1053a2cb5eb2630d869371398791106767476bf48605c51412be5d6a0dbd",
         "tests/api/security/global-admin-lifecycle.test.ts": "8cdd079812524eeffa9af1e5d4ff0012bd03f4bd8e1be53044ae2d0c17a7f042",
         "tests/api/security/identity-events.test.ts": "7ffe30c50b13531af4fabf8de537a3218cc9c66924988f0c16edf1d2520c64c3",
         "tests/api/security/idp-managed-oidc-sign-in-only.test.ts": "e34fb324f4719fc78866cbd0980ffa9748791ec44d494758eba926e688276100",

@@ -516,7 +516,12 @@ describe.each(MODES)('$TENANCY_MODE, row-level security $TENANT_SCOPE_MODE', mod
       const p = await leaver()
       const onlyAsked = await createTestTenant(db)
       const upper = p.email.toUpperCase()
-      const row = async (tenantId: string, subjectType: string, metadata: object, type = 'x.y') => {
+      const row = async (
+        tenantId: string,
+        subjectType: string,
+        metadata: Record<string, unknown>,
+        type = 'x.y'
+      ) => {
         const values = { tenantId, type, subjectType, subjectId: crypto.randomUUID(), metadata }
         const [made] = await db.insert(activityEvents).values(values).returning()
         return async () => {
