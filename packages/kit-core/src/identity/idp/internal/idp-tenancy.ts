@@ -76,6 +76,7 @@ import {
 } from '../../../units/unit-hooks'
 import type { AfterCommitContext, CoreUnit } from '../../../units/units'
 import { findUserByEmail } from '../../admission'
+import { markLetIn } from '../../external-only'
 import { findProviderLink } from '../../providers/oauth-providers'
 import {
   deleteUserSessions,
@@ -406,6 +407,7 @@ export async function upsertIdpMembership(
         .onConflictDoNothing()
         .returning({ userId: tenantUsers.userId })
       if (!inserted) continue
+      await markLetIn(db, userId)
       await recordActivityAs(
         db,
         {
@@ -441,6 +443,7 @@ export async function upsertIdpMembership(
       )
       .returning({ userId: tenantUsers.userId })
     if (updated) {
+      await markLetIn(db, userId)
       if (current.role !== role) {
         await recordActivityAs(
           db,

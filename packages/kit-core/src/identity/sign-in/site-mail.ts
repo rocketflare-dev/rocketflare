@@ -57,5 +57,6 @@ ${emailButton(mail.url, button)}
 </body></html>`,
     text: `${line}\n\n${button}: ${mail.url}\n\n${terms}`,
     link: mail.url,
+    confidential: true,
   }
 }

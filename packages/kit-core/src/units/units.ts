@@ -123,8 +123,8 @@ export interface ExternalMemberAdmitted {
   readonly invitationId?: string
   readonly invitedByUserId?: string
   /**
-   * What was passed to `register`. UNTRUSTED: typed by whoever filled in the form, who need not be
-   * the person who owns the address. Parse it, and escape it wherever it is shown.
+   * What was passed to `register`, when the browser that registered is the one that used the link;
+   * absent otherwise. UNTRUSTED all the same: parse it, and escape it wherever it is shown.
    */
   readonly profile?: Readonly<Record<string, unknown>>
 }
@@ -216,7 +216,10 @@ export interface UnitHooks {
   /**
    * Inside the transaction that uses the person's link and writes their membership, for the unit
    * that offers the role alone (`identity/sign-in/site-redemption.ts`). A throw rolls all
-   * of it back, and the link still works. `tx` is the owner's handle: name the tenant in every query.
+   * of it back, and the link still works. `tx` is limited to the organisation, as a request's handle
+   * is; where row-level security is off (`TENANT_SCOPE_MODE`) nothing limits it but the hook's own
+   * queries, so name `event.tenantId` in each. Not called for an invited member who holds another
+   * plugin's role.
    */
   onExternalMemberAdmitted?(tx: Database, event: ExternalMemberAdmitted): Promise<void>
   /** `tx` is the transaction that removed the membership or set the block. */

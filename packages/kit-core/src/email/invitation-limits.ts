@@ -6,6 +6,7 @@
  */
 import { sql } from 'drizzle-orm'
 import type { CoreConfig } from '../config'
+import { hashToken } from '../crypto/internal/hash'
 import type { KitDatabase } from '../db/client'
 import { RateLimitedError } from '../http/errors'
 import { invitationSendCounters } from '../org/tables/invitation-send-counters'
@@ -53,15 +54,52 @@ export async function chargeInvitationEmail(
   const allowed =
     (await charge(tx, `user:${input.userId}`, cfg.INVITATION_EMAILS_PER_USER_PER_DAY)) &&
     (await charge(tx, `tenant:${input.tenantId}`, cfg.INVITATION_EMAILS_PER_TENANT_PER_DAY))
-  if (!allowed) {
-    throw new RateLimitedError(
-      'The daily limit on invitation emails has been reached',
-      secondsToNextUtcDay()
-    )
-  }
+  if (!allowed) throw dailyLimitReached()
 }
 
-/** Count one registration email against the organisation; false once its day's are used up. */
+const dailyLimitReached = () =>
+  new RateLimitedError(
+    'The daily limit on invitation emails has been reached',
+    secondsToNextUtcDay()
+  )
+
+/**
+ * The same for an external person who invites (an outside organisation's own admin), against counts of
+ * their own: however many they send, the organisation's staff can still send theirs.
+ */
+export async function chargeExternalInvitation(
+  tx: KitDatabase,
+  cfg: Pick<
+    CoreConfig,
+    'EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY' | 'EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY'
+  >,
+  { tenantId, userId }: { tenantId: string; userId: string }
+): Promise<void> {
+  const perUser = cfg.EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY
+  const perTenant = cfg.EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY
+  const allowed =
+    (await charge(tx, `external-user:${userId}`, perUser)) &&
+    (await charge(tx, `external-tenant:${tenantId}`, perTenant))
+  if (!allowed) throw dailyLimitReached()
+}
+
+/** Invitation emails one address may get in a day from ALL of an organisation's external inviters. */
+export const EXTERNAL_INVITATIONS_PER_RECIPIENT_PER_DAY = 3
+
+/**
+ * Count one such invitation against the person invited; false past the limit, which the caller keeps
+ * to itself: an inviter would learn that somebody else had asked them. The scope holds a hash, so
+ * the counters name nobody.
+ */
+export async function chargeInvitedRecipient(
+  tx: KitDatabase,
+  { tenantId, email }: { tenantId: string; email: string }
+): Promise<boolean> {
+  const scope = `external-recipient:${await hashToken(`${tenantId}:${email}`)}`
+  return charge(tx, scope, EXTERNAL_INVITATIONS_PER_RECIPIENT_PER_DAY)
+}
+
+/** Count one registration against the organisation; false once its day's are used up. */
 export function chargeRegistrationEmail(
   db: KitDatabase,
   cfg: Pick<CoreConfig, 'REGISTRATION_EMAILS_PER_TENANT_PER_DAY'>,

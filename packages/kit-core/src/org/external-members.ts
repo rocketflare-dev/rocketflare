@@ -39,6 +39,41 @@ export function visibleGroupMembers(auth: Reader | undefined, alias: SQL): SQL {
   return sql`not exists (select 1 from "tenant_users" tu where tu.tenant_id = ${alias}.tenant_id and tu.user_id = ${alias}.user_id and tu.role not in (${staff}))`
 }
 
+/** An activity row, as far as it says whose it is. */
+interface ActivityRow {
+  userId: string | null
+  subjectType: string | null
+  subjectId: string | null
+  metadata: Record<string, unknown>
+}
+
+const PERSON_SUBJECTS = ['TenantMember', 'user']
+/** Where the kit's own rows name a role. */
+const ROLE_KEYS = ['role', 'from', 'to']
+
+/** The person a row is about, when it is about one. */
+export const personIn = (row: Pick<ActivityRow, 'subjectType' | 'subjectId'>): string | null =>
+  PERSON_SUBJECTS.includes(row.subjectType ?? '') ? row.subjectId : null
+
+/**
+ * A row for this reader: about a person they may not be told of (`named`, {@link namedTo} over
+ * {@link personIn}), it says neither who nor, in any row, a role that is not staff's.
+ */
+export function withoutExternal<R extends ActivityRow>(auth: Reader, row: R, named: boolean): R {
+  if (seesExternal(auth)) return row
+  const staff = staffRoles(rolesOf(auth))
+  const metadata = Object.fromEntries(
+    Object.entries(row.metadata).filter(
+      ([key, value]) =>
+        !(ROLE_KEYS.includes(key) && typeof value === 'string' && !staff.includes(value))
+    )
+  ) as R['metadata']
+  const subject = personIn(row)
+  if (subject === null || named) return { ...row, metadata }
+  // Somebody who joined or left by themselves is who acted, too.
+  return { ...row, metadata, subjectId: null, userId: row.userId === subject ? null : row.userId }
+}
+
 /**
  * Whether this reader may be told who `userId` is, over the people a page names. A person who left
  * holds no role to judge by, so in an app with external roles only the platform's admins among them

@@ -102,6 +102,8 @@ export interface World {
   /** What the services are handed; a case overrides a part. */
   deps: Parameters<typeof requestSiteRegistration>[0]
   onAdmitted: { run?: OnAdmitted }
+  /** Each registration link's token → the nonce its browser was handed. */
+  nonces: Map<string, string>
 }
 
 /** One deployment of two organisations, each with its host. */
@@ -136,6 +138,7 @@ export async function createWorld(
     admitted: [],
     heard: [],
     onAdmitted: {},
+    nonces: new Map(),
   } as unknown as World
   const hosts = [world.binding, world.sibling, world.other.binding]
   world.units = [
@@ -202,15 +205,24 @@ export const openScoped = (mode: Mode) =>
 /** A visitor's request from an address of its own, with its deferred half; answers the link's token. */
 async function answered(
   w: World,
-  ask: (deps: World['deps']) => Promise<void>,
+  ask: (deps: World['deps']) => Promise<unknown>,
   deps: Partial<World['deps']>
 ): Promise<string | undefined> {
   const work: Promise<unknown>[] = []
   const before = w.sent.length
-  await ask({ ...w.deps, ip: uniqueId(), ...deps, defer: fn => void work.push(fn()) })
+  const handed = await ask({
+    ...w.deps,
+    ip: uniqueId(),
+    ...deps,
+    defer: fn => void work.push(fn()),
+  })
   await Promise.all(work)
   const mail = w.sent[before]
-  return mail && tokenIn(mail.text)
+  if (!mail) return undefined
+  const token = tokenIn(mail.text)
+  const nonce = (handed as { profileNonce?: string } | undefined)?.profileNonce
+  if (nonce) w.nonces.set(token, nonce)
+  return token
 }
 
 export const tokenIn = (text: string) => /token=([\w-]+)/.exec(text)?.[1] as string
@@ -241,8 +253,10 @@ export const redeem = (
   w: World,
   token: string | undefined,
   deps: Partial<Parameters<typeof redeemSiteLink>[0]> = {},
-  binding: PublicSiteBinding | undefined = w.binding
-) => redeemSiteLink({ ...w.deps, ...deps }, { token: token ?? '', binding })
+  binding: PublicSiteBinding | undefined = w.binding,
+  /** The registering browser's own, unless a case says otherwise. */
+  profileNonce: string | undefined = w.nonces.get(token ?? '')
+) => redeemSiteLink({ ...w.deps, ...deps }, { token: token ?? '', binding, profileNonce })
 
 /** A member of the organisation, as the plugin's route hands them over. */
 export async function member(db: KitDatabase, tenantId: string, role: string) {

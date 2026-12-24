@@ -12,8 +12,11 @@ import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { hashToken } from '../../../src/crypto/internal/hash'
-import type { DatabaseHandle } from '../../../src/db/client'
-import { requestSiteSignIn } from '../../../src/identity/sign-in/internal/site-access'
+import { asDatabaseOwner, type DatabaseHandle } from '../../../src/db/client'
+import {
+  requestSiteRegistration,
+  requestSiteSignIn,
+} from '../../../src/identity/sign-in/internal/site-access'
 import {
   consumeMagicLinkToken,
   issueMagicLinkToken,
@@ -55,6 +58,27 @@ describe.each(MODES)('$TENANCY_MODE, row-level security $TENANT_SCOPE_MODE', mod
   const refused = (reason: string) => ({ ok: false, reason })
   const suspend = () =>
     db.update(tenants).set({ status: 'suspended' }).where(eq(tenants.id, w.tenantId))
+
+  /** Everybody a visitor could ask about, and whether they are mailed. */
+  async function people() {
+    const make = async (role: string | null, extra: object = {}) => {
+      const user = await createTestUser(db, { email: newEmail(), ...extra })
+      if (role) await linkUserToTenant(db, user.id, w.tenantId, role as never)
+      return user.email
+    }
+    const left = await make(null)
+    const { id } = (await userBy(db, left)) as { id: string }
+    await recordDeparture(db, { tenantId: w.tenantId, userId: id, how: 'removed' })
+    return {
+      new: newEmail(),
+      elsewhere: await make(null),
+      partner: await make(PARTNER),
+      staff: await make('member'),
+      blocked: await make(PARTNER, { blockedAt: new Date() }),
+      admin: await make(null, { isGlobalAdmin: true }),
+      left,
+    }
+  }
 
   describe('registering', () => {
     it('writes nobody until the link is used, then a verified member of the host’s organisation', async () => {
@@ -161,11 +185,18 @@ describe.each(MODES)('$TENANCY_MODE, row-level security $TENANT_SCOPE_MODE', mod
     })
 
     it('is nothing to the app’s own sign-in, by the service or the route', async () => {
-      const token = (await register(w, newEmail())) as string
+      const email = newEmail()
+      const token = (await register(w, email)) as string
       expect(await consumeMagicLinkToken(db, token)).toMatchObject({ ok: false })
-      // Nor to a Worker from before the column: the row is not under the hash it looks for.
-      const theirs = eq(magicLinkTokens.tokenHash, await hashToken(token))
-      expect(await db.select().from(magicLinkTokens).where(theirs)).toEqual([])
+      // Nor to a Worker from before the column, which hashes whatever is posted and looks for that:
+      // no string hashes to what is stored.
+      const [{ tokenHash: stored } = { tokenHash: '' }] = await linksTo(db, email)
+      expect(stored).toMatch(/^site:/)
+      expect(await hashToken('x')).not.toContain(':')
+      for (const posted of [token, stored, `site-link:${token}`, `site:${token}`]) {
+        const theirs = eq(magicLinkTokens.tokenHash, await hashToken(posted))
+        expect(await db.select().from(magicLinkTokens).where(theirs), posted).toEqual([])
+      }
       const res = await request('/auth/magic-link/verify', {
         method: 'POST',
         headers: {
@@ -192,6 +223,7 @@ describe.each(MODES)('$TENANCY_MODE, row-level security $TENANT_SCOPE_MODE', mod
           intentRole: PARTNER,
           intentPluginId: PORTAL,
           intentInvitedByUserId: user.id,
+          intentInvitedAs: 'admin',
         })
         .where(eq(magicLinkTokens.email, email))
       expect(await consumeMagicLinkToken(db, token)).toMatchObject({ ok: false })
@@ -292,27 +324,6 @@ describe.each(MODES)('$TENANCY_MODE, row-level security $TENANT_SCOPE_MODE', mod
   })
 
   describe('an address', () => {
-    /** Everybody a visitor could ask about, and whether they are mailed. */
-    async function people() {
-      const make = async (role: string | null, extra: object = {}) => {
-        const user = await createTestUser(db, { email: newEmail(), ...extra })
-        if (role) await linkUserToTenant(db, user.id, w.tenantId, role as never)
-        return user.email
-      }
-      const left = await make(null)
-      const { id } = (await userBy(db, left)) as { id: string }
-      await recordDeparture(db, { tenantId: w.tenantId, userId: id, how: 'removed' })
-      return {
-        new: newEmail(),
-        elsewhere: await make(null),
-        partner: await make(PARTNER),
-        staff: await make('member'),
-        blocked: await make(PARTNER, { blockedAt: new Date() }),
-        admin: await make(null, { isGlobalAdmin: true }),
-        left,
-      }
-    }
-
     it('answers one way whoever it is, and is mailed only when it may come in', async () => {
       const all = await people()
       const registered: string[] = []
@@ -402,10 +413,30 @@ describe.each(MODES)('$TENANCY_MODE, row-level security $TENANT_SCOPE_MODE', mod
       for (let i = 0; i < 4; i++) sent.push(!!(await register(w, newEmail())))
       expect(sent).toEqual([true, true, false, false])
       expect(await signIn(w, member.email)).toBeTruthy()
-      expect(await register(w, member.email)).toBeTruthy()
+      // Nor does the form say who has an account, once the day is used up.
+      expect(await register(w, member.email)).toBeUndefined()
       // Another organisation has its own day.
       const other = { binding: w.other.binding }
       expect(await register(w, newEmail(), other)).toBeTruthy()
+    })
+
+    it('counts every registration, whoever has the address', async () => {
+      const all = await people()
+      for (const [who, email] of Object.entries(all)) {
+        w = await createWorld(db, scoped.db, mode, { REGISTRATION_EMAILS_PER_TENANT_PER_DAY: '1' })
+        if (who !== 'new' && who !== 'elsewhere') {
+          const user = (await userBy(db, email)) as { id: string }
+          const role = who === 'staff' ? 'member' : PARTNER
+          if (who !== 'left') await linkUserToTenant(db, user.id, w.tenantId, role as never)
+        }
+        await register(w, email)
+        expect(await register(w, newEmail()), who).toBeUndefined()
+      }
+      // One refused before the address is even looked at is a registration too.
+      w = await createWorld(db, scoped.db, mode, { REGISTRATION_EMAILS_PER_TENANT_PER_DAY: '1' })
+      const required = { sso: async () => ({ required: true, blocks: ['core'] }) as never }
+      await register(w, newEmail(), {}, required)
+      expect(await register(w, newEmail())).toBeUndefined()
     })
 
     it('counts simultaneous registrations one by one', async () => {
@@ -506,6 +537,124 @@ describe.each(MODES)('$TENANCY_MODE, row-level security $TENANT_SCOPE_MODE', mod
       w.onAdmitted.run = undefined
       expect(await redeem(w, token)).toMatchObject({ ok: true, joined: true })
       expect(w.admitted.at(-1)?.profile).toEqual({ a: 1 })
+    })
+  })
+
+  describe('the browser that registered', () => {
+    const profile = { company: 'Typed by a stranger' }
+
+    it('alone gives the plugin the profile; from any other the person is admitted without it', async () => {
+      const strangers = await register(w, newEmail(), { profile })
+      for (const nonce of ['', 'made-up', strangers as string]) {
+        const token = await register(w, newEmail(), { profile })
+        const done = await redeem(w, token, {}, w.binding, nonce)
+        expect(done, nonce).toMatchObject({ ok: true, joined: true })
+        expect(w.admitted.at(-1), nonce).not.toHaveProperty('profile')
+      }
+      const token = await register(w, newEmail(), { profile })
+      const theirs = w.nonces.get(strangers as string)
+      await redeem(w, token, {}, w.binding, theirs)
+      expect(w.admitted.at(-1)).not.toHaveProperty('profile')
+      await redeem(w, strangers)
+      expect(w.admitted.at(-1)?.profile).toEqual(profile)
+    })
+
+    it('without one there is no profile either', async () => {
+      const token = (await register(w, newEmail(), { profile })) as string
+      w.nonces.delete(token)
+      expect(await redeem(w, token)).toMatchObject({ ok: true, joined: true })
+      expect(w.admitted.at(-1)).not.toHaveProperty('profile')
+    })
+
+    it('is handed a nonce before the address is read, the same shape whoever it is', async () => {
+      const all = await people()
+      const shapes = new Set<string>()
+      const seen = new Set<string>()
+      for (const email of Object.values(all)) {
+        const deps = { ...w.deps, defer: () => {} }
+        const what = { binding: w.binding, pluginId: PORTAL, role: PARTNER, email }
+        const answer = await requestSiteRegistration(deps, what)
+        shapes.add(`${Object.keys(answer)} ${answer.profileNonce.length}`)
+        seen.add(answer.profileNonce)
+      }
+      expect(shapes.size).toBe(1)
+      expect(seen.size).toBe(Object.keys(all).length)
+    })
+
+    it('is remembered by a hash, cleared with the profile', async () => {
+      const email = newEmail()
+      const token = (await register(w, email, { profile })) as string
+      const [open] = await linksTo(db, email)
+      expect(open?.intentProfileNonceHash).toBeTruthy()
+      expect(JSON.stringify(open)).not.toContain(w.nonces.get(token))
+      await redeem(w, token)
+      const [used] = await linksTo(db, email)
+      expect(used).toMatchObject({ intentProfile: null, intentProfileNonceHash: null })
+    })
+  })
+
+  describe('the plugin’s hook', () => {
+    it('has the organisation’s own handle: it reads and writes no other’s rows', async () => {
+      const enforced = mode.TENANT_SCOPE_MODE === 'enforce'
+      const theirs = await createTestUser(db)
+      await linkUserToTenant(db, theirs.id, w.other.tenantId, 'member')
+      let seen: string[] = []
+      let owner = 0
+      w.onAdmitted.run = async (tx, event) => {
+        const inside = async (on: typeof tx) =>
+          (await on.select({ id: tenants.id }).from(tenants)).map(t => t.id)
+        seen = [...(await inside(tx)), ...(await tx.transaction(inside))]
+        // The person just admitted is one it may read, and its writes are part of the whole.
+        expect(await tx.select().from(users).where(eq(users.id, event.userId))).toHaveLength(1)
+        await tx.insert(activityEvents).values({ tenantId: event.tenantId, type: 'fixture.told' })
+        owner = (await asDatabaseOwner(tx, inside)).length
+      }
+      const email = newEmail()
+      expect(await redeem(w, await register(w, email))).toMatchObject({ ok: true })
+      // Without row-level security the plugin's own filter is all there is.
+      if (enforced) expect(new Set(seen)).toEqual(new Set([w.tenantId]))
+      else expect(seen.length).toBeGreaterThan(2)
+      expect(owner).toBeGreaterThan(1)
+      const told = and(
+        eq(activityEvents.tenantId, w.tenantId),
+        eq(activityEvents.type, 'fixture.told')
+      )
+      expect(await db.select().from(activityEvents).where(told)).toHaveLength(1)
+
+      w.onAdmitted.run = async tx => {
+        await tx.insert(activityEvents).values({ tenantId: w.other.tenantId, type: 'fixture.told' })
+      }
+      const second = newEmail()
+      const token = await register(w, second)
+      if (!enforced) return
+      await expect(redeem(w, token)).rejects.toThrow()
+      expect(await userBy(db, second)).toBeUndefined()
+      w.onAdmitted.run = undefined
+      expect(await redeem(w, token)).toMatchObject({ ok: true })
+    })
+  })
+
+  describe('with no mail sender', () => {
+    const silent = async (APP_ENV: string) => {
+      w = await createWorld(db, scoped.db, mode, { APP_ENV, EMAIL_SENDER: 'resend' })
+      const deps = { platform: { ...w.deps.platform, mailer: undefined } } as never
+      const email = newEmail()
+      await register(w, email, {}, deps)
+      await register(w, email, {}, deps)
+      return { email, log: w.logs.join('\n') }
+    }
+
+    it.each(['staging', 'production'])('logs neither the person nor the link in %s', async env => {
+      const { email, log } = await silent(env)
+      expect(log).toContain('not delivered')
+      for (const secret of [email, 'token=', w.tenantName, 'Confirm']) {
+        expect(log, secret).not.toContain(secret)
+      }
+    })
+
+    it('logs the link in development, where it is how a developer signs in', async () => {
+      const { log } = await silent('development')
+      expect(log).toContain('/__auth/callback?token=')
     })
   })
 

@@ -32,6 +32,7 @@ import { accessRequestDecidedEmail } from '../../email/outbound'
 import { ConflictError, ForbiddenError, isUniqueViolation, NotFoundError } from '../../http/errors'
 import { asCount, pageWindow } from '../../http/pagination'
 import { emailDomainAllowed, nameFromEmail } from '../../identity/admission'
+import { markLetIn } from '../../identity/external-only'
 import {
   deleteUserSessions,
   updateSelectedTenant,
@@ -183,6 +184,7 @@ export async function decideAccessRequest(
           invitedByUserId: input.admin.id,
         })
         .onConflictDoNothing()
+      await markLetIn(db, userId)
       tenantId = tenant.id
       tenantName = tenant.name
     } else {

@@ -14,6 +14,7 @@ import { and, eq, isNull } from 'drizzle-orm'
 import { recordActivityAs } from '../activity/activity'
 import { asDatabaseOwner, type KitDatabase } from '../db/client'
 import { announceMember } from '../events/member-events'
+import { ConflictError } from '../http/errors'
 import { deleteUserSessionsInTenant } from '../identity/sessions/internal/sessions'
 import { endSiteLinksOf } from '../identity/sign-in/site-links'
 import { apiKeys } from '../identity/tables/api-keys'
@@ -34,14 +35,14 @@ import {
 } from '../units/unit-hooks'
 import type { AfterCommitContext, CoreUnit, MembershipEnded } from '../units/units'
 import { recordDeparture } from './departures'
-import { tenantUsers } from './internal/tables/tenant-users'
+import { type MembershipRole, tenantUsers } from './internal/tables/tenant-users'
 import { revokeInvitationsIssuedBy } from './invitations'
 import { tenantUserSettings } from './tables/tenant-user-settings'
 
 export interface EndMembershipInput {
   tenantId: string
   userId: string
-  /** The role the row holds, as read by the caller's own check. */
+  /** The role the caller's own check was made on; a row that holds another by then stays (409). */
   role: string
   actorUserId: string
   /** Who the activity row is written as (`auth.actor`). */
@@ -69,9 +70,24 @@ export async function endMembership(db: KitDatabase, input: EndMembershipInput):
   // (a revocation at an outside service, network I/O). The transaction below then deletes them.
   await runBeforeMembershipEndedHooks(db, ended, { after, units, actor: input.runsAs })
   const revokedInvitations = await db.transaction(async tx => {
-    await tx
+    // The role the caller was allowed to end, and no other: it was read before the units' own work,
+    // which takes as long as an outside service does.
+    const [deleted] = await tx
       .delete(tenantUsers)
-      .where(and(eq(tenantUsers.tenantId, tenantId), eq(tenantUsers.userId, userId)))
+      .where(
+        and(
+          eq(tenantUsers.tenantId, tenantId),
+          eq(tenantUsers.userId, userId),
+          eq(tenantUsers.role, input.role as MembershipRole)
+        )
+      )
+      .returning({ userId: tenantUsers.userId })
+    if (!deleted) {
+      throw new ConflictError(
+        'This membership has just changed. Reload and try again.',
+        'membership_changed'
+      )
+    }
     // The organisation's record that they are out: sign-in does not let them back in by itself.
     await recordDeparture(tx, { tenantId, userId, how })
     await tx

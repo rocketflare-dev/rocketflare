@@ -39,12 +39,16 @@ import { forgetTenantStatus } from './internal/tenant-status'
  * offers a button the server refuses. Single mode is the route's own 404 (`requireMultiTenant`).
  * Under IdP-managed tenancy the issuer decides which organisations exist; a person whose access
  * request is pending or rejected waits for an admin; under `TENANT_CREATION=admin_only` everybody
- * but a global admin does (checked first, so a pending requester gets that code too). The
+ * but a global admin does (checked first, so a pending requester gets that code too). Somebody whose
+ * account came from a public site (`users.external_only`) was never let in: unless sign-up is open,
+ * they wait as a requester does. The
  * owned-organisation ceiling is checked at creation, where the count is read under the lock.
  */
 export function tenantCreationRefusal(
   cfg: CoreConfig,
-  auth: Pick<AuthContext, 'isGlobalAdmin' | 'tenantId' | 'accessRequestStatus'>
+  auth: Pick<AuthContext, 'isGlobalAdmin' | 'tenantId' | 'accessRequestStatus'> & {
+    user?: { externalOnly?: boolean }
+  }
 ): ConflictError | ForbiddenError | null {
   if (isIdpManaged(cfg)) {
     return new ConflictError(
@@ -65,6 +69,12 @@ export function tenantCreationRefusal(
   ) {
     return new ForbiddenError(
       'Your access request has not been approved',
+      ERROR_CODES.pendingApproval
+    )
+  }
+  if (!auth.isGlobalAdmin && auth.user?.externalOnly && cfg.SIGNUP_MODE !== 'open') {
+    return new ForbiddenError(
+      'An administrator has not let you in yet',
       ERROR_CODES.pendingApproval
     )
   }

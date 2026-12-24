@@ -21,6 +21,7 @@ import { prefixPattern } from '../../db/internal/like'
 import { newTenantFeatures } from '../../features/internal/features'
 import { ConflictError, ForbiddenError } from '../../http/errors'
 import { asCount } from '../../http/pagination'
+import { markLetIn } from '../../identity/external-only'
 import type { Logger } from '../../observability/logger'
 import type { Actor } from '../../permissions/internal/actor'
 import type { HostSlice } from '../../platform/host'
@@ -187,6 +188,7 @@ export async function createTenantForUser(
       idpSyncedAt: input.idpSyncedAt ?? null,
       invitedByUserId: input.invitedByUserId ?? null,
     })
+    await markLetIn(tx, input.userId)
     await tx.insert(tenantSettings).values({ tenantId: tenant.id }).onConflictDoNothing()
     await recordActivityAs(
       tx,

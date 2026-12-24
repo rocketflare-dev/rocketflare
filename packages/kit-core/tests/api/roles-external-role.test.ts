@@ -586,6 +586,65 @@ describe.each([
       expect(theirs.get(gone.id)).toBeNull()
     })
 
+    it('is told of no row about them whose they are, nor what role they hold', async () => {
+      const o = await org(role)
+      const support = await person(o.tenant.id, 'support')
+      const about = (userId: string, type: string, metadata: Record<string, unknown>) => ({
+        tenantId: o.tenant.id,
+        userId,
+        type,
+        subjectType: type === 'member.role_unknown' ? 'user' : 'TenantMember',
+        subjectId: userId,
+        metadata,
+      })
+      await db
+        .insert(activityEvents)
+        .values([
+          about(o.partner.id, 'member.joined', { via: 'site_registration', role }),
+          about(o.partner.id, 'member.role_unknown', { role }),
+          about(o.partner.id, 'member.role_changed', { from: role, to: 'member' }),
+          { ...about(o.partner.id, 'member.removed', { role, self: false }), userId: o.owner.id },
+          about(o.member.id, 'member.joined', { via: 'invitation', role: 'member' }),
+        ])
+      const read = async (cookie: Record<string, string>) => {
+        const feed = await call('/api/activity?pageSize=100', { headers: cookie })
+        const home = await call('/api/home/summary', { headers: cookie })
+        expect([feed.status, home.status]).toEqual([200, 200])
+        const { items } = await json<{ items: object[] }>(feed)
+        const { activity } = await json<{ activity: object[] }>(home)
+        return {
+          items: items.filter(i => 'type' in i && String(i.type).startsWith('member.')),
+          activity,
+        }
+      }
+      const theirs = await read(support.cookie)
+      expect(theirs.items).toHaveLength(5)
+      expect(theirs.activity.length).toBeGreaterThan(0)
+      for (const rows of [theirs.items, theirs.activity]) {
+        expect(JSON.stringify(rows)).not.toContain(o.partner.id)
+        expect(JSON.stringify(rows)).not.toContain(role)
+        expect(rows).toContainEqual(
+          expect.objectContaining({
+            subjectId: o.member.id,
+            metadata: { via: 'invitation', role: 'member' },
+          })
+        )
+        expect(rows).toContainEqual(
+          expect.objectContaining({ type: 'member.role_changed', metadata: { to: 'member' } })
+        )
+      }
+      const all = await read(o.owner.cookie)
+      for (const rows of [all.items, all.activity]) {
+        expect(rows).toContainEqual(
+          expect.objectContaining({
+            userId: o.partner.id,
+            subjectId: o.partner.id,
+            metadata: { via: 'site_registration', role },
+          })
+        )
+      }
+    })
+
     it('neither sees nor counts them in a group', async () => {
       const o = await org(role)
       const support = await person(o.tenant.id, 'support')

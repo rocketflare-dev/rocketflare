@@ -25,6 +25,7 @@ import { ConflictError, ForbiddenError, NotFoundError } from '../http/errors'
 import { isOwnerLevel, rolesOf } from '../http/middleware/internal/permissions'
 import { asCount, pageWindow } from '../http/pagination'
 import type { AuthContext } from '../http/types'
+import { markLetIn } from '../identity/external-only'
 import { userSessions } from '../identity/tables/user-sessions'
 import { users } from '../identity/tables/users'
 import { type Actor, actorOfAuth } from '../permissions/internal/actor'
@@ -199,6 +200,7 @@ export async function changeMemberRole(
       .set({ role: input.role })
       .where(and(eq(tenantUsers.tenantId, input.tenantId), eq(tenantUsers.userId, targetUserId)))
       .returning()
+    await markLetIn(tx, targetUserId)
     // The target's pending invitations last only as far as the new role could issue them.
     const revokedInvitations = await revokeInvitationsIssuedBy(tx, {
       tenantId: input.tenantId,

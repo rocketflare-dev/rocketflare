@@ -10,22 +10,29 @@
  *   again when the link is used, since the app may drop the role in between.
  * - **A visitor learns nothing about an address.** Registering and signing in throw only for what is
  *   the same whoever is asked about; everything that depends on the address runs deferred, after the
- *   answer. An invitation tells staff what is wrong with the address; an external caller (an
- *   organisation's own admin) is told only about their own request, and the mail goes out as it would
- *   for anybody.
+ *   answer. An invitation tells staff what is wrong with the address of a MEMBER here, and nothing of
+ *   any other account; an external caller (an organisation's own admin) is told only about their own
+ *   request, and the mail goes out as it would for anybody.
  *
  * Every function takes any handle and works on the owner's: finding a person by email and the link
  * table itself cross organisations, so each query names its own tenant.
  */
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
-import { isExternalRoleIn } from '@rocketflare/kit-contracts/registry/roles'
+import { isExternalRoleIn, roleIn } from '@rocketflare/kit-contracts/registry/roles'
 import { and, eq, gt, isNull } from 'drizzle-orm'
 import { z } from 'zod'
 import { type CoreConfig, isOidcOnly } from '../../../config'
+import { randomToken } from '../../../crypto/internal/ids'
 import { type KitDatabase, ownerDatabase, pgErrorCode } from '../../../db/client'
-import { enqueueOutboxEmail, writeOutboxEmail } from '../../../email/internal/outbox'
 import {
+  enqueueOutboxEmail,
+  SITE_INVITATION,
+  writeOutboxEmail,
+} from '../../../email/internal/outbox'
+import {
+  chargeExternalInvitation,
   chargeInvitationEmail,
+  chargeInvitedRecipient,
   chargeRegistrationEmail,
   INVITATION_RESEND_COOLDOWN_SECONDS,
   INVITATION_TTL_MS,
@@ -149,6 +156,19 @@ export function isExternalHere(units: readonly CoreUnit[], role: string): boolea
   return !!matrix && isExternalRoleIn(roleContractsOf(matrix), role)
 }
 
+/**
+ * What an inviter's role is in this app, or undefined for one it does not declare: nobody invites on
+ * the strength of a role with no meaning, and its holder is not staff.
+ */
+export function inviterStanding(
+  units: readonly CoreUnit[],
+  role: string
+): { external: boolean; rank: number } | undefined {
+  const matrix = roleMatrixIfAny(units)
+  const declared = matrix && roleIn(roleContractsOf(matrix), role)
+  return declared && { external: declared.external === true, rank: declared.rank }
+}
+
 function assertOffered(units: readonly CoreUnit[], pluginId: string, role: string): void {
   if (offersExternalRole(units, pluginId, role)) return
   throw new ForbiddenError(
@@ -252,7 +272,10 @@ async function answerVisitor(
   db: KitDatabase,
   site: { host: string; tenant: Tenant },
   request: { email: string; redirectTo: string },
-  registration: { role: string; pluginId: string; profile: Record<string, unknown> | null } | null
+  registration: Pick<
+    Extract<SiteLinkIntent, { kind: 'register' }>,
+    'role' | 'pluginId' | 'profile' | 'profileNonce'
+  > | null
 ): Promise<void> {
   const { host, tenant } = site
   const { email, redirectTo } = request
@@ -260,6 +283,13 @@ async function answerVisitor(
   const notSent = (reason: string) =>
     deps.logger.info({ tenantId: tenant.id, host, reason }, 'site link: not sent')
 
+  // First, and of every registration: were it only of those that will be mailed, a day used up would
+  // say which addresses had an account. Counted for registrations alone, so using it up never stops a
+  // member from signing in.
+  if (registration && !(await chargeRegistrationEmail(db, deps.config, tenant.id))) {
+    deps.logger.warn({ tenantId: tenant.id, host }, 'site link: daily registration limit reached')
+    return
+  }
   const refused = await siteAddressRefusal(deps, host, email)
   if (refused) return notSent(refused)
   const { user, role } = await standingOf(db, tenant.id, email)
@@ -277,11 +307,6 @@ async function answerVisitor(
   // What was typed for an existing member is dropped: anybody can type their address into the form.
   if (role !== undefined || !registration) {
     return sendSiteLink(deps, db, tenant, { ...link, kind: 'sign_in' })
-  }
-  // Counted for registrations alone, so filling it up never stops a member from signing in.
-  if (!(await chargeRegistrationEmail(db, deps.config, tenant.id))) {
-    deps.logger.warn({ tenantId: tenant.id, host }, 'site link: daily registration limit reached')
-    return
   }
   await sendSiteLink(deps, db, tenant, { ...link, kind: 'register', ...registration })
 }
@@ -308,12 +333,14 @@ async function limitVisitor(deps: SiteVisitorDeps, host: string): Promise<void> 
 
 /**
  * Ask to join as `role` (`identityFor(c, pluginId).register`). Throws for the host, the role, a
- * malformed input or too many requests; otherwise answers nothing, whatever the address is.
+ * malformed input or too many requests; otherwise answers one thing whatever the address is: a nonce
+ * for the browser that asked, made before the address is read. Whoever uses the link without it joins
+ * without the profile, so nobody can put words in the mouth of somebody else's address.
  */
 export async function requestSiteRegistration(
   deps: SiteVisitorDeps,
   input: VisitorRequest & { pluginId: string; role: string; profile?: unknown }
-): Promise<void> {
+): Promise<{ profileNonce: string }> {
   const db = ownerDatabase(deps.db)
   const { pluginId, role } = input
   assertOffered(deps.units, pluginId, role)
@@ -321,8 +348,10 @@ export async function requestSiteRegistration(
   await requireUnitOn({ db, tenantId: site.tenant.id }, pluginId)
   await limitVisitor(deps, site.host)
   const request = { email: parseEmail(input.email), redirectTo: safeRedirectPath(input.redirectTo) }
-  const registration = { role, pluginId, profile: parseProfile(input.profile) }
+  const profileNonce = randomToken(32)
+  const registration = { role, pluginId, profile: parseProfile(input.profile), profileNonce }
   deferAnswer(deps, db, site, request, registration)
+  return { profileNonce }
 }
 
 /** Ask for a sign-in link on a site host: `requestSiteRegistration`'s rules, for a member only. */
@@ -352,7 +381,10 @@ export interface SiteInvitation {
   expiresAt: Date
 }
 
-/** What staff are told about an address before inviting it. */
+/**
+ * What staff are told about an address before inviting it: only what concerns a member here. That any
+ * other account exists, let alone is blocked, is not this organisation's to learn; its link says no.
+ */
 async function assertInvitableAccount(
   deps: SiteAccessDeps,
   db: KitDatabase,
@@ -360,7 +392,8 @@ async function assertInvitableAccount(
   email: string
 ): Promise<void> {
   const { user, role } = await standingOf(db, tenantId, email)
-  const refused = user && (await siteAccountRefusal(db, deps.config, deps.units, user, role))
+  if (!user || role === undefined) return
+  const refused = await siteAccountRefusal(db, deps.config, deps.units, user, role)
   if (refused === 'not_external') {
     throw new ConflictError('This person is staff here already', 'already_staff')
   }
@@ -386,6 +419,8 @@ export async function inviteToSite(
   const { caller, pluginId, role } = input
   const { tenantId } = caller
   assertOffered(deps.units, pluginId, role)
+  const standing = inviterStanding(deps.units, caller.role)
+  if (!standing) throw new ForbiddenError('Your role here may not invite anybody')
   await requireUnitOn({ db, tenantId }, pluginId)
   const host = input.host.trim().toLowerCase()
   const binding = publicSiteBindingFor(deps.units, deps.config, deps.logger, host)
@@ -398,7 +433,7 @@ export async function inviteToSite(
     )
   }
   const email = parseEmail(input.email)
-  const staff = !isExternalHere(deps.units, caller.role)
+  const staff = !standing.external
   const refused = await siteAddressRefusal(deps, host, email)
   // The deployment's own rules are nobody's secret; who runs single sign-on is, except to staff.
   if (refused && (staff || refused !== 'sso_required')) {
@@ -415,9 +450,21 @@ export async function inviteToSite(
   requireJobsQueue(jobs)
   const redirectTo = safeRedirectPath(input.redirectTo)
   const { issued, queued } = await db.transaction(async tx => {
+    const by = { tenantId, userId: caller.user.id }
     // First: it locks the caller's counter, so their own double click waits here.
-    await chargeInvitationEmail(tx, deps.config, { tenantId, userId: caller.user.id })
-    await replaceInvitation(tx, { tenantId, pluginId, email, invitedByUserId: caller.user.id })
+    await (staff ? chargeInvitationEmail : chargeExternalInvitation)(tx, deps.config, by)
+    const mine = { tenantId, pluginId, email, invitedByUserId: caller.user.id }
+    await assertNotJustInvited(tx, mine)
+    const mailed = staff || (await chargeInvitedRecipient(tx, { tenantId, email }))
+    if (!mailed) {
+      // Nothing more is mailed today, and nobody is told: a link of theirs that was mailed still stands.
+      const standing = await outstandingInvitation(tx, mine)
+      if (standing) return { issued: standing }
+    }
+    await tx
+      .update(magicLinkTokens)
+      .set({ consumedAt: new Date() })
+      .where(and(invitationsBy(mine), isNull(magicLinkTokens.consumedAt)))
     const issued = await issueSiteLink(tx, {
       kind: 'invite',
       host,
@@ -428,7 +475,9 @@ export async function inviteToSite(
       role,
       pluginId,
       invitedByUserId: caller.user.id,
+      invitedAs: caller.role,
     })
+    if (!mailed) return { issued }
     const mail = siteLinkEmail({
       kind: 'invite',
       to: email,
@@ -437,44 +486,60 @@ export async function inviteToSite(
       organisation: tenant.name,
       inviter: caller.user.name,
     })
-    const queued = await writeOutboxEmail(tx, { ...mail, reason: 'site_invitation', tenantId })
+    const queued = await writeOutboxEmail(tx, { ...mail, reason: SITE_INVITATION, tenantId })
     return { issued, queued }
   })
-  await enqueueOutboxEmail(jobs, queued)
+  if (queued) await enqueueOutboxEmail(jobs, queued)
   return { invitationId: issued.id, expiresAt: issued.expiresAt }
 }
 
-/**
- * This caller's earlier invitation of the same address gives way to the new one, or a 429 when it is
- * minutes old. Theirs alone: that somebody else invited the address is not theirs to learn.
- */
-async function replaceInvitation(
-  tx: KitDatabase,
-  by: { tenantId: string; pluginId: string; email: string; invitedByUserId: string }
-): Promise<void> {
-  const earlier = and(
+interface OneInviter {
+  tenantId: string
+  pluginId: string
+  email: string
+  invitedByUserId: string
+}
+
+/** This caller's invitations of the address: that somebody else invited it is not theirs to learn. */
+const invitationsBy = (by: OneInviter) =>
+  and(
     eq(magicLinkTokens.email, by.email),
     eq(magicLinkTokens.intentKind, 'invite'),
     eq(magicLinkTokens.intentTenantId, by.tenantId),
     eq(magicLinkTokens.intentPluginId, by.pluginId),
     eq(magicLinkTokens.intentInvitedByUserId, by.invitedByUserId)
   )
+
+/** The one that can still be used; each new one ends the last. */
+async function outstandingInvitation(tx: KitDatabase, by: OneInviter) {
+  const [row] = await tx
+    .select({ id: magicLinkTokens.id, expiresAt: magicLinkTokens.expiresAt })
+    .from(magicLinkTokens)
+    .where(
+      and(
+        invitationsBy(by),
+        isNull(magicLinkTokens.consumedAt),
+        gt(magicLinkTokens.expiresAt, new Date())
+      )
+    )
+    .limit(1)
+  return row
+}
+
+/** 429 when this caller invited the address minutes ago, whatever became of it. */
+async function assertNotJustInvited(tx: KitDatabase, by: OneInviter): Promise<void> {
   const cooldownMs = INVITATION_RESEND_COOLDOWN_SECONDS * 1000
+  const since = new Date(Date.now() - cooldownMs)
   const [recent] = await tx
     .select({ createdAt: magicLinkTokens.createdAt })
     .from(magicLinkTokens)
-    .where(and(earlier, gt(magicLinkTokens.createdAt, new Date(Date.now() - cooldownMs))))
+    .where(and(invitationsBy(by), gt(magicLinkTokens.createdAt, since)))
     .limit(1)
-  if (recent) {
-    throw new RateLimitedError(
-      'This address was invited a moment ago. Try again shortly.',
-      Math.max(1, Math.ceil((recent.createdAt.getTime() + cooldownMs - Date.now()) / 1000))
-    )
-  }
-  await tx
-    .update(magicLinkTokens)
-    .set({ consumedAt: new Date() })
-    .where(and(earlier, isNull(magicLinkTokens.consumedAt)))
+  if (!recent) return
+  throw new RateLimitedError(
+    'This address was invited a moment ago. Try again shortly.',
+    Math.max(1, Math.ceil((recent.createdAt.getTime() + cooldownMs - Date.now()) / 1000))
+  )
 }
 
 /** End an unused invitation of this plugin's in the caller's organisation; false when none was. */

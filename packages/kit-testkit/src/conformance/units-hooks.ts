@@ -42,7 +42,7 @@
  *   `onTenantDeleting(db, tenant, env)` — before the cascade, in list order, a refusal or a failure
  *   stopping the delete (`packages/kit-core/tests/api/tenant-deleting-hook.test.ts`);
  *   `onExternalMemberAdmitted(tx, event)` — in the transaction that admits an external person, the
- *   unit that asked for them alone, a throw rolling it back
+ *   unit that asked for them alone, limited to that organisation, a throw rolling it back
  *   (`packages/kit-core/tests/api/security/external-registration.test.ts`); the seed hooks (`seed`, `seedDemo`) — every
  *   `pnpm seed`, in unit order, re-runnable (`packages/kit-tools/src/seed/seed.ts`). No hook is handed an actor:
  *   a hook acts as its unit, and `onMembershipEnded` names who acted (`actorUserId`).

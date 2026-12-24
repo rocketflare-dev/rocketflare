@@ -19,7 +19,7 @@
 import { KIT_MEMBER_JOINED_EVENT } from '@rocketflare/kit-contracts/registry/agents'
 import { and, eq, sql } from 'drizzle-orm'
 import { recordActivityAs } from '../../activity/activity'
-import { asAppDatabase, type KitDatabase, ownerDatabase } from '../../db/client'
+import { asAppDatabase, asTenant, type KitDatabase, ownerDatabase } from '../../db/client'
 import { announceMember } from '../../events/member-events'
 import type { PublicSiteBinding } from '../../http/internal/public-site-hosts'
 import { barredFromRejoining } from '../../org/departures'
@@ -35,12 +35,13 @@ import type { MagicLinkToken } from '../tables/magic-link-tokens'
 import { type User, users } from '../tables/users'
 import { safeRedirectPath } from './internal/login-redirects'
 import {
+  inviterStanding,
   offersExternalRole,
   type SiteAccessDeps,
   siteAccountRefusal,
   siteAddressRefusal,
 } from './internal/site-access'
-import { consumeSiteLink, findSiteLink } from './site-links'
+import { consumeSiteLink, findSiteLink, profileFor } from './site-links'
 
 export type SiteLinkRefusal =
   /** Unknown, used, ended, for another host, or an ordinary sign-in link. */
@@ -87,7 +88,15 @@ class Refused extends Error {
 
 export async function redeemSiteLink(
   deps: SiteAccessDeps & { realtime?: Realtime },
-  input: { token: string; binding: PublicSiteBinding | undefined }
+  input: {
+    token: string
+    binding: PublicSiteBinding | undefined
+    /**
+     * What `register` handed the browser, if this is that one. Absent or another's, the person is
+     * admitted all the same and the plugin is told nothing of what the form said.
+     */
+    profileNonce?: string | null
+  }
 ): Promise<SiteLinkRedemption> {
   const { config, units, logger } = deps
   // The person may be new, and the link table is no organisation's: the owner's handle throughout.
@@ -109,7 +118,8 @@ export async function redeemSiteLink(
 
   let admitted: Admission
   try {
-    admitted = await admitWithRetry(db, deps, link, tenant.id)
+    const profile = await profileFor(link, input.profileNonce)
+    admitted = await admitWithRetry(db, deps, { ...link, intentProfile: profile }, tenant.id)
   } catch (err) {
     if (err instanceof Refused) return refuse(err.reason)
     throw err
@@ -186,7 +196,9 @@ async function admit(
     const refused = await siteAccountRefusal(tx, config, units, user, held)
     if (refused) throw new Refused(refused)
   }
-  if (link.intentKind === 'invite') await assertInvitationStands(tx, link, tenantId, user?.id)
+  if (link.intentKind === 'invite') {
+    await assertInvitationStands(tx, units, link, tenantId, user?.id)
+  }
   if (held === undefined) {
     if (link.intentKind === 'sign_in') throw new Refused('not_a_member')
     if (
@@ -210,7 +222,9 @@ async function admit(
   }
   const joined = held === undefined
   const role = held ?? (await join(tx, link, tenantId, user.id))
-  if (joined || link.intentKind === 'invite') {
+  // Somebody already here under another plugin's role is none of this one's.
+  const theirs = offersExternalRole(units, link.intentPluginId ?? '', role)
+  if (theirs && (joined || link.intentKind === 'invite')) {
     await tellPlugin(tx, units, link, { tenantId, userId: user.id, role, joined })
   }
   return { user, role, joined }
@@ -261,11 +275,13 @@ async function lockMembership(
 }
 
 /**
- * An invitation is as good as its sender is now, and newer than the last time the person left: it is
+ * An invitation is as good as its sender is now: the kit cannot ask whether the plugin would still let
+ * them invite, so a role it does not declare, or one below the role they invited as, ends it. And it is newer than the last time the person left: it is
  * how somebody who left is asked back, as a staff invitation is.
  */
 async function assertInvitationStands(
   tx: KitDatabase,
+  units: readonly CoreUnit[],
   link: MagicLinkToken,
   tenantId: string,
   userId: string | undefined
@@ -283,7 +299,10 @@ async function assertInvitationStands(
       and(eq(tenantUsers.userId, users.id), eq(tenantUsers.tenantId, tenantId))
     )
     .where(eq(users.id, inviterId))
-  if (!inviter || inviter.blockedAt || !(inviter.isGlobalAdmin || inviter.role)) {
+  const now = inviterStanding(units, inviter?.role ?? '')
+  const then = inviterStanding(units, link.intentInvitedAs as string)
+  const mayStill = inviter?.isGlobalAdmin || (now && then && now.rank >= then.rank)
+  if (!inviter || inviter.blockedAt || !mayStill) {
     throw new Refused('invitation_revoked')
   }
   if (!userId) return
@@ -298,7 +317,12 @@ async function assertInvitationStands(
 async function createUser(tx: KitDatabase, email: string): Promise<User> {
   const [user] = await tx
     .insert(users)
-    .values({ email, name: nameFromEmail(email), emailVerifiedAt: new Date() })
+    .values({
+      email,
+      name: nameFromEmail(email),
+      emailVerifiedAt: new Date(),
+      externalOnly: true,
+    })
     .onConflictDoNothing()
     .returning()
   // Somebody else created the account a moment ago (another link, a sign-in on the app's own host):
@@ -360,6 +384,9 @@ async function tellPlugin(
   }
   for (const unit of units) {
     if ((unit as { shared?: { id: string } }).shared?.id !== link.intentPluginId) continue
-    await unit.hooks?.onExternalMemberAdmitted?.(asAppDatabase(tx), event)
+    // A plugin's code, in the owner's transaction: it gets the one organisation's rows.
+    await asTenant(tx, who.tenantId, async own =>
+      unit.hooks?.onExternalMemberAdmitted?.(asAppDatabase(own), event)
+    )
   }
 }

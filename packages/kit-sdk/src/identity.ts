@@ -283,10 +283,21 @@ export interface RegisterExternalInput {
   redirectTo?: string | null
   /**
    * What else the form asked for: a JSON object of at most 4 KB (400 above it). Kept with the link
-   * and handed to `hooks.onExternalMemberAdmitted` when it is used, UNTRUSTED: it was typed by
-   * whoever filled in the form. Dropped when the person is a member already.
+   * and handed to `hooks.onExternalMemberAdmitted` when it is used in the browser that filled in the
+   * form ({@link ExternalRegistration}), UNTRUSTED. Dropped, and the person admitted all the same,
+   * from any other browser; dropped too when they are a member already.
    */
   profile?: Readonly<Record<string, unknown>>
+}
+
+/** What `register` answers, the same whoever has the address. */
+export interface ExternalRegistration {
+  /**
+   * Proof that this browser filled in the form, without which the link's `profile` is dropped. It
+   * belongs in a cookie of the site host, read back when the link is used; never in the mail, a URL
+   * or a log.
+   */
+  profileNonce: string
 }
 
 /** `identityFor(c, id).invite(…)`: a signed-in person asks somebody to join. */
@@ -329,8 +340,8 @@ export interface PluginIdentity {
   provision: PluginProvision
   /**
    * Mail the person a link that confirms their address and joins them to the organisation this
-   * request's PUBLIC SITE HOST is bound to. Answers nothing, and the same nothing, whether the
-   * address is new, a member's (who gets a sign-in link), barred, or over a limit: show one message.
+   * request's PUBLIC SITE HOST is bound to. Answers the same whether the address is new, a member's
+   * (who gets a sign-in link), barred, or over a limit: show one message.
    * The work that depends on the address is deferred, so make this the handler's last call, and check
    * the form's Turnstile token before it.
    *
@@ -341,7 +352,7 @@ export interface PluginIdentity {
    * Nothing is written about the person until they use the link. Then, in one transaction, the kit
    * writes the account and the membership and runs `hooks.onExternalMemberAdmitted`.
    */
-  register(input: RegisterExternalInput): Promise<void>
+  register(input: RegisterExternalInput): Promise<ExternalRegistration>
   /**
    * Invite somebody, from any page the caller is signed in on; the organisation is the caller's. THE
    * PLUGIN DECIDES WHO MAY INVITE: the kit checks only that this is a signed-in member (never an API
@@ -350,16 +361,23 @@ export interface PluginIdentity {
    * who was removed or left.
    *
    * Beside `register`'s errors: 403 `email_domain_not_allowed` or `oidc_only`; 429 within five
-   * minutes of the caller's last invitation of the address, or past the daily invitation limits. Staff
-   * are also told 409 `already_staff` or `blocked`, and 403 `sso_required`. An EXTERNAL caller is
-   * never told anything about the address: the mail goes out and its link is refused.
+   * minutes of the caller's last invitation of the address, or past the daily invitation limits (an
+   * external caller's are their own, and smaller); 403 for a role the app does not declare. Staff are
+   * also told 409 `already_staff`, `blocked` or `oidc_only` of a member HERE, and 403 `sso_required`.
+   * Of any other account nobody is told anything, and an EXTERNAL caller of none: the mail goes out
+   * and its link is refused.
+   *
+   * One person gets at most three mails a day from an organisation's external callers together. Past
+   * that the answer is as ever and nothing is sent; it may name the caller's earlier invitation again,
+   * which then still stands.
    */
   invite(input: InviteExternalInput): Promise<ExternalInvitation>
   /**
    * End an invitation this plugin sent in the caller's organisation; `false` when it was used, ended
    * or never theirs. The plugin decides who may. The kit ends one by itself when its sender leaves the
    * organisation or is blocked, but knows nothing of the plugin's own reasons (they lost the right to
-   * invite, or the outside organisation was suspended): call this then.
+   * invite, or the outside organisation was suspended): call this then. It also ends one, when it is
+   * used, whose sender now holds a lower role than they invited as.
    */
   revokeInvitation(input: { invitationId: string }): Promise<boolean>
   /**

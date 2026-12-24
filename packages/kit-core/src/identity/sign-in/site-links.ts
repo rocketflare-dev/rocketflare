@@ -3,10 +3,11 @@
  * (mint, find, use up, the URL, and ending those a membership or a block ends); who may have one is `./internal/site-access.ts`, and what using it does is
  * `./site-redemption.ts`.
  *
- * It works on ONE public site host, for one organisation. Its hash is taken over a prefixed token, so
- * the app's own `/auth/magic-link/verify` never finds it, and this lookup never finds an ordinary
- * sign-in link: neither depends on the other remembering to look at `intent_kind`. That covers the
- * Worker version still running while a deploy rolls out, which has never heard of the column.
+ * It works on ONE public site host, for one organisation. What is stored is `site:<hash>`, which is no
+ * hash of anything, so the app's own `/auth/magic-link/verify` never finds it whatever is posted, and
+ * this lookup never finds an ordinary sign-in link: neither depends on the other remembering to look
+ * at `intent_kind`. That covers the Worker version still running while a deploy rolls out, which has
+ * never heard of the column.
  */
 import { and, eq, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import type { CoreConfig } from '../../config'
@@ -15,6 +16,9 @@ import { randomToken } from '../../crypto/internal/ids'
 import { asDatabaseOwner, type KitDatabase } from '../../db/client'
 import { type MagicLinkToken, magicLinkTokens } from '../tables/magic-link-tokens'
 import { users } from '../tables/users'
+
+/** What a link that can no longer be used has forgotten. */
+const ENDED = { intentProfile: null, intentProfileNonceHash: null }
 
 /** The page a link opens. It shows a form and uses nothing up: mail scanners open every link. */
 export const SITE_LINK_PATH = '/__auth/callback'
@@ -34,8 +38,17 @@ export type SiteLinkIntent = {
       role: string
       pluginId: string
       profile: Record<string, unknown> | null
+      /** Handed to the browser that registered; without it at the end, the profile is dropped. */
+      profileNonce: string
     }
-  | { kind: 'invite'; role: string; pluginId: string; invitedByUserId: string }
+  | {
+      kind: 'invite'
+      role: string
+      pluginId: string
+      invitedByUserId: string
+      /** The role the inviter held: a lower one by the time the link is used ends it. */
+      invitedAs: string
+    }
 )
 
 export interface IssuedSiteLink {
@@ -45,7 +58,7 @@ export interface IssuedSiteLink {
   expiresAt: Date
 }
 
-const siteTokenHash = (token: string) => hashToken(`site-link:${token}`)
+const siteTokenHash = async (token: string) => `site:${await hashToken(token)}`
 
 export async function issueSiteLink(
   db: KitDatabase,
@@ -70,8 +83,14 @@ export async function issueSiteLink(
         intentRole: intent.role,
         intentPluginId: intent.pluginId,
       }),
-      ...(intent.kind === 'register' && { intentProfile: intent.profile }),
-      ...(intent.kind === 'invite' && { intentInvitedByUserId: intent.invitedByUserId }),
+      ...(intent.kind === 'register' && {
+        intentProfile: intent.profile,
+        intentProfileNonceHash: await hashToken(intent.profileNonce),
+      }),
+      ...(intent.kind === 'invite' && {
+        intentInvitedByUserId: intent.invitedByUserId,
+        intentInvitedAs: intent.invitedAs,
+      }),
     })
     .returning({ id: magicLinkTokens.id })
   if (!row) throw new Error('issueSiteLink: insert returned no row')
@@ -101,11 +120,20 @@ export async function findSiteLink(
   return row
 }
 
+/** What was typed into the form, for the browser that typed it: null for any other. */
+export async function profileFor(
+  link: MagicLinkToken,
+  nonce: string | null | undefined
+): Promise<Record<string, unknown> | null> {
+  if (!nonce || !link.intentProfileNonceHash) return null
+  return (await hashToken(nonce)) === link.intentProfileNonceHash ? link.intentProfile : null
+}
+
 /** Use the link up; false when another request, or an ending, already has. The atomic claim. */
 export async function consumeSiteLink(tx: KitDatabase, id: string): Promise<boolean> {
   const rows = await tx
     .update(magicLinkTokens)
-    .set({ consumedAt: new Date(), intentProfile: null })
+    .set({ ...ENDED, consumedAt: new Date() })
     .where(and(eq(magicLinkTokens.id, id), isNull(magicLinkTokens.consumedAt)))
     .returning({ id: magicLinkTokens.id })
   return rows.length === 1
@@ -136,7 +164,6 @@ export function siteLinkUrl(
  * nightly prune deletes them.
  */
 const outstanding = and(isNotNull(magicLinkTokens.intentKind), isNull(magicLinkTokens.consumedAt))
-const ENDED = { intentProfile: null }
 
 /**
  * A membership of `tenantId` ended: every link of that organisation sent TO the person, and every

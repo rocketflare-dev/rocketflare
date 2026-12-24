@@ -34,6 +34,7 @@ import type { AppConfig } from '@rocketflare/kit-core/config/registry'
 import {
   affected,
   asDatabaseOwner,
+  asTenant,
   type CreateDatabaseOptions,
   DATABASE_DRIVERS,
   type DatabaseHandle,
@@ -412,6 +413,72 @@ export const describeDatabase = conformance(
         both.every((r, i) => r.length === 1 && r[0]?.id === (i % 2 ? mine.id : theirs.id))
       ).toBe(true)
       expect((await all(db)).length).toBeGreaterThan(1)
+    })
+
+    it('a transaction of the owner’s steps into one organisation and back, a throw included', async () => {
+      const { db } = open()
+      const mine = await createTestTenant(fixtures)
+      const theirs = await createTestTenant(fixtures)
+      const ids = async (on: typeof db) =>
+        (await on.select({ id: tenants.id }).from(tenants)).map(t => t.id)
+      const whoAndWhere = async (on: typeof db) =>
+        rows<{ who: string; at: string | null }>(
+          await on.execute(
+            sql`select current_user::text as who, nullif(current_setting('app.tenant_id', true), '') as at`
+          )
+        )[0]
+      await db.transaction(async tx => {
+        const before = await whoAndWhere(tx)
+        await asTenant(
+          tx,
+          mine.id,
+          async inside => {
+            expect(await ids(inside)).toEqual([mine.id])
+            // A savepoint is the organisation's too, and either may step out to the owner and back.
+            expect(await inside.transaction(ids)).toEqual([mine.id])
+            expect((await asDatabaseOwner(inside, ids)).length).toBeGreaterThan(1)
+            await inside.transaction(async point => {
+              expect((await asDatabaseOwner(point, ids)).length).toBeGreaterThan(1)
+              expect(await ids(point)).toEqual([mine.id])
+            })
+            expect(tenantDatabase(inside, mine.id)).toBe(inside)
+            expect(() => tenantDatabase(inside, theirs.id)).toThrow('scoped to')
+            await expect(asTenant(inside, theirs.id, ids, 'enforce')).rejects.toThrow('scoped to')
+          },
+          'enforce'
+        )
+        expect(await whoAndWhere(tx)).toEqual(before)
+        expect((await ids(tx)).length).toBeGreaterThan(1)
+
+        // The caller may catch it and go on: the transaction is the owner's again.
+        const failing = asTenant(
+          tx,
+          mine.id,
+          async () => {
+            throw new Error('the unit’s own')
+          },
+          'enforce'
+        )
+        await expect(failing).rejects.toThrow('the unit’s own')
+        expect(await whoAndWhere(tx)).toEqual(before)
+
+        // A failed statement aborts to the savepoint, and the first error is the one reported.
+        const refused = tx.transaction(point =>
+          asTenant(
+            point,
+            mine.id,
+            inside => inside.insert(domainSettings).values({ tenantId: theirs.id, domain: 'x' }),
+            'enforce'
+          )
+        )
+        expect(pgErrorCode(await refused.catch(err => err))).toBe('42501')
+        expect(await whoAndWhere(tx)).toEqual(before)
+        expect((await ids(tx)).length).toBeGreaterThan(1)
+      })
+      // Off, the handle is as it was: a unit's own filter is all there is.
+      await db.transaction(async tx => {
+        expect((await asTenant(tx, mine.id, ids, 'off')).length).toBeGreaterThan(1)
+      })
     })
 
     it('a scoped handle keeps its scope whatever a tracing hook does to the client', async () => {

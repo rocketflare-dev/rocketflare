@@ -500,6 +500,8 @@ export const LAYOUT = Object.freeze({
         "the app's own telemetry beside the kit's, public: `kit.platform` adds a span sink and a log transmit as `platform.telemetry`",
       'observability/log-error.ts':
         "the logger's error serializer, private: `observability/logger.ts` serialises `err` and `error` with it, named fields only and a failed query's values scrubbed",
+      'identity/external-only.ts':
+        'whether an account came from a public site and was never staff, private: admission reads it, and every write of a staff membership clears it',
       'identity/email-domains.ts':
         'the `ALLOWED_EMAIL_DOMAINS` fence, a leaf so invitations and admission both import it without a cycle; published through `identity/admission`',
       'email/internal/layout.ts':

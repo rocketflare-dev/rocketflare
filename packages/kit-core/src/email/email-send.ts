@@ -14,7 +14,7 @@
 import type { JobOf } from '@rocketflare/kit-contracts/registry/jobs'
 import { and, eq } from 'drizzle-orm'
 import type { JobContext } from '../jobs/internal/consumer'
-import { CLEARED_CONTENT, outboxRowWhere } from './internal/outbox'
+import { CLEARED_CONTENT, outboxRowWhere, SITE_INVITATION } from './internal/outbox'
 import { sendEmail } from './outbound'
 import { emailOutbox } from './tables/email-outbox'
 
@@ -36,6 +36,7 @@ export async function handleEmailSend(job: JobOf<'email.send'>, ctx: JobContext)
     html: row.html,
     text: row.text ?? '',
     link: row.link ?? undefined,
+    confidential: row.reason === SITE_INVITATION,
   }
   const result = await sendEmail(ctx.config, logger, message, ctx.platform.mailer)
   if (result.error) {

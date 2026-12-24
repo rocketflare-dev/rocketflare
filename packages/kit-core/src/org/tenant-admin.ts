@@ -255,7 +255,7 @@ export async function createTenantAs(
       AuthContext,
       'session' | 'isGlobalAdmin' | 'tenantId' | 'accessRequestStatus' | 'actor'
     > & {
-      user: { id: string }
+      user: { id: string; externalOnly?: boolean }
     }
     /** `platform.locks`; `null` (no lock store bound) = the create simply runs. */
     locks: Locks | null

@@ -498,6 +498,9 @@ function markOwnerTransactions(db: AnyDatabase, mode: TenantScopeMode): void {
     begin(async tx => {
       ownerTransactions.set(tx, mode)
       markOwnerTransactions(tx as unknown as AnyDatabase, mode)
+      // A savepoint opened while its transaction is one organisation's ({@link asTenant}) is too.
+      const within = scopes.get(db)
+      if (within && !within.owner) markScoped(tx as unknown as AnyDatabase, within.tenantId)
       return fn(tx)
     }, config)) as AnyDatabase['transaction']
 }
@@ -632,6 +635,47 @@ export async function asDatabaseOwner<D extends object, T>(
     throw err
   }
   await stepDown()
+  return result
+}
+
+/**
+ * The other way: run `fn` for one organisation in the middle of the OWNER's transaction, for work
+ * that crosses organisations and then hands a unit's own code a handle. `fn` gets the SAME
+ * transaction, stepped down to the app role and `tenantId` until it ends, so the work stays atomic;
+ * then, a throw included, the transaction is the owner's again. As with {@link asDatabaseOwner},
+ * await everything `fn` starts, and start nothing beside it.
+ *
+ * On anything but an owner's transaction it is {@link tenantDatabase}. Under `off`, the handle as it
+ * is: no policy answers there, so what `fn` runs must name the organisation itself.
+ */
+export async function asTenant<D extends object, T>(
+  db: D,
+  tenantId: string,
+  fn: (db: D) => Promise<T>,
+  mode?: TenantScopeMode
+): Promise<T> {
+  const begun = ownerTransactions.get(db)
+  if (begun === undefined || scopes.has(db)) return fn(tenantDatabase(db, tenantId, mode))
+  if ((mode ?? begun) === 'off') return fn(db)
+  assertTenantId(tenantId)
+  const tx = db as unknown as AnyDatabase
+  const become = (role: string, tenant: string) =>
+    tx.execute(
+      sql`select set_config('role', ${role}, true), set_config('app.tenant_id', ${tenant}, true)`
+    )
+  await become(APP_ROLE, tenantId)
+  scopes.set(db, { tenantId })
+  let result: T
+  try {
+    result = await fn(db)
+  } catch (err) {
+    scopes.delete(db)
+    // Refused only when the transaction is already aborted, which runs nothing more.
+    await become('none', '').catch(() => {})
+    throw err
+  }
+  scopes.delete(db)
+  await become('none', '')
   return result
 }
 

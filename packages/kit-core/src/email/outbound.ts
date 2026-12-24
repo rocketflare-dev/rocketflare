@@ -20,6 +20,11 @@ export interface EmailMessage {
   text: string
   /** The one URL the recipient must reach — logged prominently when email is not configured. */
   link?: string
+  /**
+   * That this person got this message is itself a secret (an external person's link: its subject says
+   * whose site they are on). Outside `APP_ENV=development` no log names it, them or the link.
+   */
+  confidential?: boolean
 }
 
 export interface EmailResult {
@@ -57,10 +62,18 @@ export async function sendEmail(
     }
     return await sendViaResend(cfg, logger, message)
   } catch (err) {
+    if (message.confidential && !isDevelopment(cfg)) {
+      // A provider's error may quote the address.
+      const error = err instanceof Error ? err.name : 'Error'
+      logger.error({ error }, 'Email delivery failed')
+      return { delivered: false, error }
+    }
     logger.error({ err }, 'Email delivery failed')
     return { delivered: false, error: err instanceof Error ? err.message : String(err) }
   }
 }
+
+const isDevelopment = (cfg: CoreConfig) => cfg.APP_ENV === 'development'
 
 /** A subject is a mail header: each run of control characters or line separators is one space. */
 function singleLine(value: string): string {
@@ -68,6 +81,10 @@ function singleLine(value: string): string {
 }
 
 function logUndelivered(cfg: CoreConfig, logger: EmailLogger, message: EmailMessage): EmailResult {
+  if (message.confidential && !isDevelopment(cfg)) {
+    logger.warn(NOT_CONFIGURED[cfg.EMAIL_SENDER])
+    return { delivered: false }
+  }
   const link = cfg.APP_ENV === 'production' ? undefined : message.link
   logger.info(
     { to: message.to, subject: message.subject, link },
@@ -104,7 +121,8 @@ async function sendViaResend(
   })
   if (!res.ok) {
     const body = await res.text()
-    logger.error({ status: res.status, body }, 'Resend rejected the email')
+    const quoted = message.confidential && !isDevelopment(cfg) ? {} : { body }
+    logger.error({ status: res.status, ...quoted }, 'Resend rejected the email')
     return { delivered: false, error: `Resend ${res.status}` }
   }
   const data = (await res.json().catch(() => ({}))) as { id?: string }

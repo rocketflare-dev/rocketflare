@@ -13,7 +13,7 @@
 import type { CreateAccessRequest } from '@rocketflare/kit-contracts/identity/access-requests'
 import type { SessionResponse, TenantSummary } from '@rocketflare/kit-contracts/identity/auth'
 import type { TenantRole } from '@rocketflare/kit-contracts/org/tenants'
-import { and, desc, eq, isNull, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { recordActivityAs } from '../activity/activity'
 import type { CoreConfig } from '../config'
 import type { KitDatabase } from '../db/client'
@@ -24,10 +24,12 @@ import { createTenantForUser, getSingleTenant } from '../org/internal/tenant-cre
 import { issuerMayIssue } from '../org/invitations'
 import { tenantCreationRefusal } from '../org/tenants'
 import { packRules, type RoleMatrix, roleContractsOf, roleMatrixOf } from '../permissions/internal'
+import { staffRoles } from '../permissions/roles'
 import type { HostSlice } from '../platform/host'
 import { accessRequests, teamInvitations, tenants, tenantUsers, type User, users } from '../schema'
 import { assertAccountSession } from './api-keys/internal/api-key-session'
 import { emailDomainAllowed } from './email-domains'
+import { markLetIn } from './external-only'
 
 export { emailDomainAllowed }
 
@@ -160,6 +162,46 @@ async function joinsOnReturn(
   return !(await hasPendingInvitation(db, roleMatrixOf(host.units), user.email))
 }
 
+/** Whether they hold a staff role anywhere: a membership some code of the app's own may have written. */
+async function isStaffAnywhere(
+  db: KitDatabase,
+  units: HostSlice<'features'>['units'],
+  userId: string
+): Promise<boolean> {
+  const roles = staffRoles(roleMatrixOf(units)) as (typeof tenantUsers.$inferSelect.role)[]
+  const [row] = await db
+    .select({ userId: tenantUsers.userId })
+    .from(tenantUsers)
+    .where(and(eq(tenantUsers.userId, userId), inArray(tenantUsers.role, roles)))
+    .limit(1)
+  return row !== undefined
+}
+
+/**
+ * Whether somebody whose account came from a public site, and who was never staff, may sign in to
+ * the app: what `SIGNUP_MODE` says of a stranger, since nobody has let them in. While they hold an
+ * external membership they may, confined to what its role reaches. Under `approval` the first sign-in
+ * asks for access; a later one does not ask again.
+ */
+async function admitsFormerExternal(
+  db: KitDatabase,
+  cfg: CoreConfig,
+  user: User,
+  input: AdmitInput,
+  host: HostSlice<'features'>
+): Promise<boolean> {
+  if (cfg.SIGNUP_MODE === 'open' || input.admittedBy === 'idp') return true
+  if ((await membershipCount(db, user.id)) > 0) return true
+  if (await hasPendingInvitation(db, roleMatrixOf(host.units), user.email)) return true
+  if (cfg.SIGNUP_MODE === 'invite_only') return false
+  const asked = await db.query.accessRequests.findFirst({
+    columns: { id: true },
+    where: sql`lower(${accessRequests.email}) = ${user.email.toLowerCase()}`,
+  })
+  if (!asked) await ensureAccessRequest(db, { email: user.email, userId: user.id })
+  return true
+}
+
 async function createUser(
   db: KitDatabase,
   input: AdmitInput,
@@ -210,6 +252,13 @@ export async function admitUser(
       )
     }
     if (input.avatarUrl && !existing.avatarUrl) patch.avatarUrl = input.avatarUrl
+    if (existing.externalOnly) {
+      if (bootstrap || (await isStaffAnywhere(db, host.units, existing.id))) {
+        patch.externalOnly = false
+      } else if (!(await admitsFormerExternal(db, cfg, existing, input, host))) {
+        return { ok: false, reason: 'not_invited' }
+      }
+    }
     let user = existing
     if (Object.keys(patch).length > 0) {
       const [updated] = await db
@@ -399,6 +448,7 @@ export async function onNoTenant(
       .insert(tenantUsers)
       .values({ tenantId: single.id, userId: user.id, role })
       .onConflictDoNothing()
+    await markLetIn(db, user.id)
     if (asAdmin) {
       logger.warn(
         { tenantId: single.id, userId: user.id },

@@ -38,6 +38,7 @@ import {
 import { isOwnerLevel, type RoleView } from '../http/middleware/internal/permissions'
 import { asCount, pageWindow } from '../http/pagination'
 import { emailDomainAllowed } from '../identity/email-domains'
+import { markLetIn } from '../identity/external-only'
 import { endSiteLinksIssuedBy } from '../identity/sign-in/site-links'
 import { requireJobsQueue, type ValidatedJobs } from '../jobs/internal/producer'
 import { notify, notifyMany } from '../notifications/notifications'
@@ -604,6 +605,9 @@ async function issuerMayStillIssue(
   return issuerMayIssue(roles, issuer, inv.role)
 }
 
+/** Another way in (a site link, a second accept) wrote the membership between our read and our write. */
+class JoinedMeanwhile extends Error {}
+
 /**
  * Accept: ONE transaction — membership upsert (never demoting), `acceptedAt`, session points at
  * the tenant. The signed-in user's email must match the invitation (403 `invitation_email_mismatch`),
@@ -668,7 +672,7 @@ export async function acceptInvitation(
     )
   }
 
-  const result = await db.transaction(async tx => {
+  const accept = async (tx: KitDatabase) => {
     // A suspended organisation takes no one in: refused before anything is written, the invitation
     // left pending for when it is reactivated. FOR SHARE holds the row, so a suspend racing this
     // accept waits for it to commit, or this read waits for the suspend and sees it.
@@ -705,12 +709,17 @@ export async function acceptInvitation(
       await assertMayOwnAnother(tx, input.user.id, input.maxOwnedTenants)
     }
     if (!existing) {
-      await tx.insert(tenantUsers).values({
-        tenantId: inv.tenantId,
-        userId: input.user.id,
-        role: inv.role,
-        invitedByUserId: inv.invitedByUserId,
-      })
+      const [inserted] = await tx
+        .insert(tenantUsers)
+        .values({
+          tenantId: inv.tenantId,
+          userId: input.user.id,
+          role: inv.role,
+          invitedByUserId: inv.invitedByUserId,
+        })
+        .onConflictDoNothing()
+        .returning({ userId: tenantUsers.userId })
+      if (!inserted) throw new JoinedMeanwhile()
       joined = true
     } else if (
       existing.source !== 'idp' &&
@@ -723,6 +732,7 @@ export async function acceptInvitation(
         .set({ role: inv.role })
         .where(and(eq(tenantUsers.tenantId, inv.tenantId), eq(tenantUsers.userId, input.user.id)))
     }
+    await markLetIn(tx, input.user.id)
     await tx
       .update(teamInvitations)
       .set({ acceptedAt: new Date() })
@@ -789,7 +799,15 @@ export async function acceptInvitation(
       invitation: inv,
       joined,
     }
-  })
+  }
+  let result: Awaited<ReturnType<typeof accept>>
+  try {
+    result = await db.transaction(accept)
+  } catch (err) {
+    if (!(err instanceof JoinedMeanwhile)) throw err
+    // The row is there now: decide again, over what it holds.
+    result = await db.transaction(accept)
+  }
   // Two nudges, deliberately: the People page lists members AND pending invitations, and accept
   // changes both. Deferred, so they fire after the transaction has committed.
   nudge(input.realtime, realtimeEvent('invitation.changed', inv.tenantId, { id: inv.id }))
