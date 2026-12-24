@@ -26,7 +26,7 @@
  */
 import { isKitRepository } from '../../repository/kit-repository.mjs'
 import { applyReplacements, isExcluded } from '../../setup/internal/rename-lib.mjs'
-import { conditionProblems } from '../step-conditions.mjs'
+import { conditionProblems, splitStepCondition, stepTexts } from '../step-conditions.mjs'
 
 // ---------------------------------------------------------------- globs
 
@@ -55,6 +55,17 @@ export function globToRegExp(glob) {
 /** True when `relPath` matches any glob in `globs`. */
 export function matchesAny(relPath, globs) {
   return globs.some(g => globToRegExp(g).test(relPath))
+}
+
+/**
+ * Whether a step condition's `glob` covers `relPath`. A glob with no wildcard names a file or a
+ * folder, and a folder covers every file in it. One with a wildcard is read as written: `p*` is the
+ * files at the root, never what is under `packages/`.
+ */
+export function underGlob(relPath, glob) {
+  if (glob.includes('*')) return matchesAny(relPath, [glob])
+  const named = glob.replace(/\/+$/, '')
+  return relPath === named || relPath.startsWith(`${named}/`)
 }
 
 // ---------------------------------------------------------------- kit-only tests
@@ -1122,6 +1133,41 @@ export function sectionOf(body, heading) {
     .trim()
 }
 
+/** Why a glob can match nothing the upgrader reads, or null. */
+function deadGlob(glob, { files, notRead }) {
+  if (/[?[\]{}!]/.test(glob)) return `'${glob}' reads only * and **`
+  const segments = glob.replace(/\/$/, '').split('/')
+  if (segments.some(s => s === '' || s === '.')) return `'${glob}' has a '.' or empty segment`
+  // One path the glob covers: when the upgrader skips it, it skips what the glob is about.
+  const sample = glob.replaceAll('**/', '').replace(/\*+/g, 'x').replace(/\/$/, '/x')
+  if (matchesAny(sample, notRead)) return `'${glob}' names files the upgrader never reads`
+  if (!files || !glob.includes('*') || files.some(f => underGlob(f, glob))) return null
+  return files.some(f => underGlob(f.slice(0, Math.max(0, f.lastIndexOf('/'))), glob))
+    ? `'${glob}' names folders, not files (end it with /**)`
+    : null
+}
+
+/**
+ * Every condition of a "How to apply" section that no app can meet, as `step <n>: <why>`. `files`:
+ * the paths the kit ships or shipped at its last release (none: only what the text alone shows).
+ * An app may have any other file, so a glob that matches none of these passes.
+ */
+export function deadConditions(howToApply, { files = null, notRead = [] } = {}) {
+  return stepTexts(howToApply).flatMap((text, i) => {
+    const { condition } = splitStepCondition(text)
+    if (!condition) return []
+    const why = [condition.glob, condition.done?.glob]
+      .filter(g => g !== undefined)
+      .map(g => deadGlob(g, { files, notRead }))
+    if (condition.kind === 'edited' && files) {
+      const named = condition.path
+      const shipped = files.some(f => (named.endsWith('/') ? f.startsWith(named) : f === named))
+      if (!shipped) why.push(`edited: the kit ships no such file as '${named}'`)
+    }
+    return why.filter(Boolean).map(w => `step ${i + 1}: ${w}`)
+  })
+}
+
 /**
  * Everything wrong with one fragment, as sentences — `noteProblems` (the note schema, so a
  * fragment's lists, booleans, migrations and surfaces obey exactly the rules a note's do) plus
@@ -1173,6 +1219,10 @@ export function fragmentProblems(text, options = {}) {
   // show the step to every app, with a warning, so the kit's check refuses it.
   for (const p of conditionProblems(sectionOf(body, '## How to apply') ?? '')) {
     problems.push(say(`'## How to apply' ${p}`))
+  }
+  const { files, notRead } = options
+  for (const p of deadConditions(sectionOf(body, '## How to apply') ?? '', { files, notRead })) {
+    problems.push(say(`'## How to apply' ${p}, so the step would never be shown`))
   }
   return [...new Set(problems)]
 }

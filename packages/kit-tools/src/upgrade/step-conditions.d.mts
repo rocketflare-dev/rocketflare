@@ -1,6 +1,6 @@
 /** Hand-written types for `step-conditions.mjs` (the workspace has no `allowJs`). */
 export interface StepCondition {
-  kind: 'always' | 'info' | 'edited' | 'exists' | 'grep' | 'absent'
+  kind: 'always' | 'info' | 'edited' | 'exists' | 'grep' | 'present' | 'absent'
   /** The condition as written, after `applies:`. */
   source: string
   path?: string

@@ -54,6 +54,8 @@ export function listFragments(notesDir?: string, options?: { root?: string }): N
 export function fragmentCheckOptions(root?: string): {
   surfaceIds: string[] | null
   retiredSurfaceIds?: Record<string, string>
+  files?: readonly string[] | null
+  notRead?: readonly string[]
   manifestFile?: string
 }
 /**

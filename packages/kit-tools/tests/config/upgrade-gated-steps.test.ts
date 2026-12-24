@@ -284,6 +284,50 @@ describe('the upgrade, gated', () => {
     expect(stepsOf(again).map(s => s.state)).toEqual(['todo', 'not-applicable', 'todo', 'todo'])
   })
 
+  it('a glob without a wildcard that names a folder reads every file in it, and only in it', () => {
+    const { kit, copy } = scene()
+    copy.write('apps/web/src/partners/index.ts', 'cspSources: []\n')
+    copy.write('apps/web/srcs.ts', 'elsewhere()\n')
+    copy.commit('the app')
+    kit.release('1.0.1', {
+      'docs/upgrades/1.0.1.md': note(
+        [
+          '- Folder. <!-- applies: grep apps/web/src cspSources\\s*: -->',
+          '- Folder, slash. <!-- applies: grep apps/web/src/ cspSources\\s*: -->',
+          '- One file. <!-- applies: grep apps/web/src/partners/index.ts cspSources -->',
+          '- Its neighbour. <!-- applies: grep apps/web/src elsewhere -->',
+          '- A star stays one level. <!-- applies: grep apps/* cspSources -->',
+          '- Lacks it. <!-- applies: absent apps/web/src cspSources -->',
+          '- In already. <!-- applies: always; done: apps/web/src cspSources -->',
+        ].join('\n')
+      ),
+    })
+    const r = upgrade(copy, ['--to', '1.0.1'])
+    expect(r.exitCode, r.out).toBe(0)
+    expect(stepsOf(r).map(s => s.state)).toEqual([
+      'todo',
+      'todo',
+      'todo',
+      'not-applicable',
+      'not-applicable',
+      'not-applicable',
+      'done',
+    ])
+  })
+
+  it('present is true of a line the app has as the kit shipped it, which grep leaves out', () => {
+    const { kit, copy } = scene({ 'apps/web/src/mode.ts': 'MODE = "off"\n' })
+    const steps = [
+      '- Theirs. <!-- applies: grep apps/web/src/*.ts ^MODE = "off" -->',
+      '- Decide. <!-- applies: present apps/web/src/*.ts ^MODE = "off" -->',
+      '- Not here. <!-- applies: present apps/web/src/*.ts ^MODE = "on" -->',
+    ].join('\n')
+    kit.release('1.0.1', { 'docs/upgrades/1.0.1.md': note(steps) })
+    const r = upgrade(copy, ['--to', '1.0.1'])
+    expect(r.exitCode, r.out).toBe(0)
+    expect(stepsOf(r).map(s => s.state)).toEqual(['not-applicable', 'todo', 'not-applicable'])
+  })
+
   it('a condition it cannot read: the step is an item and the report warns, naming it', () => {
     const { kit, copy } = scene()
     kit.release('1.0.1', {

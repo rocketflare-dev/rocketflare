@@ -6,6 +6,8 @@ import type { Names } from '../../setup/internal/rename-lib.d.mts'
 
 export function globToRegExp(glob: string): RegExp
 export function matchesAny(relPath: string, globs: readonly string[]): boolean
+/** Whether a step condition's glob covers the path: a folder named without a wildcard is all of it. */
+export function underGlob(relPath: string, glob: string): boolean
 
 export type SurfaceKind = 'example' | 'optional-feature' | 'plugin'
 export interface PluginSource {
@@ -254,6 +256,9 @@ export interface NoteCheckOptions {
   /** `.rocketflare.json`'s `retiredSurfaces`: removed on purpose, still named by older notes. */
   retiredSurfaceIds?: Record<string, string>
   manifestFile?: string
+  /** What the kit ships, and what the upgrader never reads: for `deadConditions`. */
+  files?: readonly string[] | null
+  notRead?: readonly string[]
 }
 
 /**
@@ -283,6 +288,11 @@ export function sectionOf(body: string, heading: string): string | null
 export function fragmentProblems(
   text: string,
   options?: Omit<NoteCheckOptions, 'version' | 'expectPrevious'>
+): string[]
+/** The conditions no app can meet: a dead glob, or `edited` of a file the kit does not ship. */
+export function deadConditions(
+  howToApply: string,
+  options?: { files?: readonly string[] | null; notRead?: readonly string[] }
 ): string[]
 export function compareVersions(a: string, b: string): -1 | 0 | 1
 export const VERSION_RE: RegExp
