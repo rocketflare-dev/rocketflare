@@ -613,7 +613,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.15.2",
-      "digest": "b76ace3dd892c23cbc3d345bffb87ca5a43a161172085b9d53a535a526b19fa9",
+      "digest": "61bee5762e0191d32f452b1c9d3e1041402b8ba276e715ee0c5eeafa20cdedab",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -750,7 +750,7 @@
         "src/identity/sign-in/magic-link-sign-in.ts": "2ca245f63ea22d1e867ee8f781e12ae3c8dcace481c5edfc7c00446f022bf3d8",
         "src/identity/sign-in/magic-link.ts": "15c009f65cb0aaa1be2f38fe3c99b4ecf074a38d6ca3fb5aedd6c9cbe674b407",
         "src/identity/sign-in/oauth-sign-in.ts": "49d04f35932b9cbff3178a990c14eae75d7527a76880db99e1415a4846768ef9",
-        "src/identity/sign-in/sso-policy.ts": "6378a9fdf49398fd4e804952b79d6ed8ae5828ad7b6b75580ef49b14fa6c8ec8",
+        "src/identity/sign-in/sso-policy.ts": "dd88095c4a4fafe9c831d3b0a1ec194b3f0f22d03f9db647d7bc1d23d5cdf5e6",
         "src/identity/tables/access-requests.ts": "4021187a1c7448d2e2b1f1bec692d8f8ae078ebae3b4fc24e7f39c7270cd3228",
         "src/identity/tables/api-keys.ts": "c7afd90a0fc6c6ae671979c3aa991ff8ee244f4dacc0bf7861592cd2c4bea9e3",
         "src/identity/tables/magic-link-tokens.ts": "844e450fb4d67e13fcd269d93731ebee284a3e206e6c4a4939390c33ef03f42f",
@@ -963,7 +963,7 @@
         "tests/api/tenancy-single-identity.test.ts": "c85e3d022876fb31d3eadffbaf538b8eb38ccab3779a91433bc6a6ddae681462",
         "tests/api/tenancy-single.test.ts": "1ac76e4ff608f726abc6dbf0ab7a02b2c9c55cfa8725f880e6cd81725f2360de",
         "tests/api/tenant-deleting-hook.test.ts": "ef1f4ce9b6cb3222162e11780f97a96152aec1a16be681014c5f2676e806ae80",
-        "tests/api/tenant-isolation.test.ts": "a1f84444133496c0655791481e7c0415734e0de12297e56de8ebf8ff5fcbbfdf",
+        "tests/api/tenant-isolation.test.ts": "90c9ad40655ed91633f932a0b6814ddd88115b0a0d7f92839484a78d1fe9ff61",
         "tests/api/tenant-purge.test.ts": "7447df5f53492af3d9a173f684e6d10e6a5ef45ec87f90667e578b70bda08238",
         "tests/api/tenants.test.ts": "c5a5879f9f8a349d03f6a26e2e66a366ed5bf9b81770b8b92a825717e54733a8",
         "tests/api/unit-deployment-features.test.ts": "ab6f85a402893bbb0fd173cc2aafaa223ddad315dc198b09970b40080d8b7341",
@@ -1553,7 +1553,7 @@
     "kit-testkit": {
       "name": "@rocketflare/kit-testkit",
       "version": "1.15.2",
-      "digest": "17bd01fe1abba70cb7cfc7178ce6b07f851d81cf8232443c41f0708aeaf8314a",
+      "digest": "50b976e8cea13a479268b76c3401ea8d33d3ef6f71d83bd8b2852a00e653fcf3",
       "dependencies": {
         "@iarna/toml": "2.2.5",
         "@modelcontextprotocol/client": "2.4.0",
@@ -1667,7 +1667,7 @@
         "kit-app/web/src/api/routes/groups.ts": "ed44166d2c4025e60d296c1216c07dbf99f241b9f1d98a3a9bb08001cbba1490",
         "kit-app/web/src/api/routes/health.ts": "cd087acb3c775b811546b3fa4ef2718b6e2ac0e9c9eca23c33088815e4c31215",
         "kit-app/web/src/api/routes/home.ts": "517468cb495ff526e0b28b671d15f6a7ae2aa0a906f9c5579184ca70fd077189",
-        "kit-app/web/src/api/routes/integrations-callback.ts": "0cbc793051579c0ef1c778f2cfb970ef0ca67aa020aaa55945d469ee79332a52",
+        "kit-app/web/src/api/routes/integrations-callback.ts": "9f87980c633c6a37aadd11dd0014c989c2c72696b829db7df07a255dff88db10",
         "kit-app/web/src/api/routes/integrations-hooks.ts": "0ce9c63351632fbd747de8b9856d23f926ddf62b9982aedbcb6721450f64fa33",
         "kit-app/web/src/api/routes/integrations.ts": "537f1936dbe8411489b9b6be90f93bf253760ff5fc9ddce63c32bf2799d34a46",
         "kit-app/web/src/api/routes/invitations.ts": "9e68830ccddd45be67f279ef22b087d58c003a6a91f951b817f671015488ae7a",

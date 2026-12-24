@@ -14,6 +14,8 @@ const ALLOWED: Readonly<Record<string, string>> = {
   'kit-core/src/http/middleware/auth.ts': 'a credential is read before any organisation is known',
   'kit-core/src/http/route-helpers.ts':
     'withAccountAuth: what a person belongs to spans organisations',
+  'kit-core/src/identity/sign-in/sso-policy.ts':
+    'whether an email must use single sign-on is asked of every organisation; unseen would mean no',
   'kit-core/src/org/internal/tenant-creation.ts':
     'the ownership limit counts every organisation a person owns; which organisation owns a public surface',
   'kit-core/src/org/invitations.ts':

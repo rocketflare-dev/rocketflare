@@ -25,6 +25,7 @@ import {
   tenantDatabase,
   tenantScopeMode,
 } from '../../src/db/client'
+import { evaluateSsoPolicy } from '../../src/identity/sign-in/sso-policy'
 import type { RecordedSpan } from '../../src/observability/internal/recorder'
 import { tracerFor } from '../../src/observability/internal/tracing'
 import {
@@ -267,6 +268,22 @@ describe('misuse stays closed', () => {
     expect((await getSingleTenant(scoped(later)))?.id).toBe(first?.id)
     const config = { TENANCY_MODE: 'multi' as const }
     expect((await resolveOwnerTenant(scoped(b), config, a.tenant.slug))?.id).toBe(a.tenant.id)
+  })
+
+  it('single sign-on another organisation requires is still required', async () => {
+    const ssoPolicy = async (db: { select: DatabaseHandle['db']['select'] }) => {
+      const seen = await db
+        .select({ id: tenants.id })
+        .from(tenants)
+        .where(eq(tenants.id, a.tenant.id))
+      return seen.length ? { required: true as const, methodId: 'sso' } : null
+    }
+    const asked = [{ shared: { id: 'probe' }, ssoPolicy }] as unknown as Parameters<
+      typeof evaluateSsoPolicy
+    >[0]
+    const config = testHost.config(createTestEnv())
+    const decision = await evaluateSsoPolicy(asked, scoped(b), config, 'someone@example.test')
+    expect(decision.required).toBe(true)
   })
 
   it('takes an isolation level', async () => {
