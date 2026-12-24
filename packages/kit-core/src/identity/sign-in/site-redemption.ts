@@ -23,6 +23,7 @@ import { asAppDatabase, asTenant, type KitDatabase, ownerDatabase } from '../../
 import { announceMember } from '../../events/member-events'
 import type { PublicSiteBinding } from '../../http/internal/public-site-hosts'
 import { barredFromRejoining } from '../../org/departures'
+import { erasedDepartureAt } from '../../org/erased-departures'
 import { isUnitOff } from '../../org/internal/domain-switch'
 import { resolvePublicSiteTenant } from '../../org/internal/public-site-tenant'
 import { type MembershipRole, tenantUsers } from '../../org/internal/tables/tenant-users'
@@ -199,14 +200,13 @@ async function admit(
     if (refused) throw new Refused(refused)
   }
   if (link.intentKind === 'invite') {
-    await assertInvitationStands(tx, units, link, tenantId, user?.id)
+    await assertInvitationStands(tx, deps, link, tenantId, user?.id)
   }
   if (held === undefined) {
     if (link.intentKind === 'sign_in') throw new Refused('not_a_member')
     if (
       link.intentKind === 'register' &&
-      user &&
-      (await barredFromRejoining(tx, tenantId, user.id))
+      (await barredFromRejoining(tx, config, tenantId, { id: user?.id, email: link.email }))
     ) {
       throw new Refused('departed')
     }
@@ -285,7 +285,7 @@ async function lockMembership(
  */
 async function assertInvitationStands(
   tx: KitDatabase,
-  units: readonly CoreUnit[],
+  { config, units }: Pick<SiteAccessDeps, 'config' | 'units'>,
   link: MagicLinkToken,
   tenantId: string,
   userId: string | undefined
@@ -309,6 +309,9 @@ async function assertInvitationStands(
   if (!inviter || inviter.blockedAt || !mayStill) {
     throw new Refused('invitation_revoked')
   }
+  // Of an account since deleted, whether or not there is another by now.
+  const erased = await erasedDepartureAt(tx, config, tenantId, link.email)
+  if (erased && erased >= link.createdAt) throw new Refused('departed')
   if (!userId) return
   const [departure] = await tx
     .select({ at: tenantDepartures.departedAt })

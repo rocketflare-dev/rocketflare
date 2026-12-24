@@ -45,6 +45,21 @@ describe('activitySentence', () => {
     expect(activitySentence(input)).toBe(expected)
   })
 
+  it('never takes a person whose account is gone for the system', () => {
+    const gone = (type: string) => ({ ...event(type, {}, null), actorKind: 'person' as const })
+    expect(activitySentence(gone('group.member_added'))).toMatch(/^Someone added/)
+    expect(activitySentence(event('group.member_added', {}, null))).toMatch(/^The system added/)
+    expect(activitySentence(event('member.joined', {}, null))).toBe(
+      'Someone joined the organisation'
+    )
+    expect(activitySentence(event('member.account_deleted', {}, null))).toBe(
+      'The account of someone who had left was deleted'
+    )
+    expect(activitySentence(event('member.account_deleted'))).toBe(
+      'Ana deleted the account of someone who had left'
+    )
+  })
+
   it('says what happened when there is no one of the team to name', () => {
     expect(activitySentence({ ...event('tenant.created', {}, null), userId: 'gone' })).toBe(
       'The organisation was created'

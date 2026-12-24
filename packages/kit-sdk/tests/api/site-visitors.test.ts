@@ -312,7 +312,12 @@ site.post('/out', async c => {
   return new Response('out')
 })
 
-const forms = ['/form', '/join', '/invite', '/leave', '/out'].map(path => ({ path }))
+site.post('/forget', async c => {
+  const input = await c.req.json()
+  return c.json(await identityFor(c, ID).provision.deleteFormerExternal(input))
+})
+
+const forms = ['/form', '/join', '/invite', '/leave', '/out', '/forget'].map(path => ({ path }))
 const plugin = {
   id: ID,
   kind: 'plugin',
@@ -1041,6 +1046,37 @@ describe.each(MODES)('who is a visitor: %s', (_name, inMode) => {
       expect(app.status).toBe(200)
       // Whoever still holds the old cookie is nobody, so the call is refused to them.
       expect((await out(me.headers)).status).toBe(401)
+    }))
+
+  it('forgets a person who has left, for the organisation they left, while the plugin is on', () =>
+    inMode(async d => {
+      const v = await partner(d)
+      await d.db.update(users).set({ externalOnly: true }).where(eq(users.id, v.user.id))
+      const forget = async (tenantId: string, userId: string = v.user.id) => {
+        const res = await jsonPost(d, '/forget', { tenantId, userId })
+        return res.status === 200 ? res.json() : res.status
+      }
+      const account = () => d.db.select().from(users).where(eq(users.id, v.user.id))
+      expect(await forget(d.tenantId)).toBe(false)
+      await visit(d, v, '/leave', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: v.user.id }),
+      })
+      expect(await forget(crypto.randomUUID())).toBe(404)
+      expect(await forget(d.tenantId, 'nonsense')).toBe(false)
+      if (d.other) expect(await forget(d.other.tenantId)).toBe(false)
+      const off = { tenantId: d.tenantId, domain: ID }
+      await d.db.insert(domainSettings).values({ ...off, enabled: false } as never)
+      expect(await forget(d.tenantId)).toBe(404)
+      await d.db.delete(domainSettings).where(eq(domainSettings.tenantId, d.tenantId))
+      expect(await account()).toHaveLength(1)
+
+      expect(await forget(d.tenantId)).toBe(true)
+      expect(await account()).toEqual([])
+      const sent = d.mail.sent.length
+      expect((await jsonPost(d, '/join', { email: v.user.email, company: 'x' })).status).toBe(200)
+      expect(d.mail.sent).toHaveLength(sent)
     }))
 
   it('ends a visit with the organisation, and for a person who had become staff and is removed', () =>

@@ -18,6 +18,8 @@ const ALLOWED: Readonly<Record<string, string>> = {
     "extending a visitor's session, a table the app role may not touch; keyed by its id",
   'kit-core/src/http/route-helpers.ts':
     'withAccountAuth: what a person belongs to spans organisations',
+  'kit-core/src/identity/internal/former-external.ts':
+    'whether anything still needs an account is asked of every organisation; keyed by the person',
   'kit-core/src/identity/sessions/internal/site-sessions.ts':
     'sessions are a table the app role may not touch; each query names the host and its organisation',
   'kit-core/src/identity/sign-in/internal/site-access.ts':

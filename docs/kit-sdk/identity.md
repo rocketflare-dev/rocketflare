@@ -168,6 +168,7 @@ interface PluginProvision
 - `removeMembership(input: { tenantId: string; userId: string }): Promise<boolean>` — The MEMBERSHIP only — the IdP no longer grants this tenant (a role mapping or group change).
 - `deprovision(input: { tenantId: string; userId: string }): Promise<PluginDeprovisionResult>` — A leaver (SCIM `active: false`, gone from the directory).
 - `listMembers(input: { tenantId: string }): Promise<PluginMember[]>` — Every member of the tenant, oldest first, with `source` — what a SCIM `GET /Users` lists.
+- `deleteFormerExternal(input: { tenantId: string; userId: string }): Promise<boolean>` — Delete the account of an external person who has left `tenantId`, once nothing needs it.
 
 ## PluginSignInInput
 

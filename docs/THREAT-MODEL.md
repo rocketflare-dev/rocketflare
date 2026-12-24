@@ -59,7 +59,10 @@ registration or invitation: a plugin that offers the role and a host bound to th
 account made that way (`users.external_only`) is no admission to the app: `SIGNUP_MODE` treats its owner as a stranger until
 something makes them staff. A removal or a departure is one too: every path that ends a
 membership records it (`tenant_departures`), and sign-in's single-tenant join never undoes it. Nor does a registration
-on a public site; an invitation sent after the departure does.
+on a public site; an invitation sent after the departure does. Deleting an external person's account
+(`packages/kit-core/src/identity/internal/former-external.ts`) keeps each departure as an HMAC of the address, under a key of the
+organisation's own sealed with `OAUTH_ENCRYPTION_KEY`, and every check of a departure asks both. It fails shut when that key cannot be opened. A `users`
+row deleted in any other way takes its departures with it.
 
 ## Trust boundaries and untrusted input
 

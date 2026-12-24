@@ -88,6 +88,7 @@
     "./identity/idp/identity-events-router": "./src/identity/idp/identity-events-router.ts",
     "./identity/idp/internal/idp-tenancy": "./src/identity/idp/internal/idp-tenancy.ts",
     "./identity/idp/internal/standard-webhooks": "./src/identity/idp/internal/standard-webhooks.ts",
+    "./identity/internal/former-external": "./src/identity/internal/former-external.ts",
     "./identity/profile": "./src/identity/profile.ts",
     "./identity/providers": "./src/identity/providers/index.ts",
     "./identity/providers/internal/keyring": "./src/identity/providers/internal/keyring.ts",

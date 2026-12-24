@@ -227,6 +227,14 @@ As built:
 - **`invite` takes a `description`**, for a portal whose people belong to different firms. Text that a mail program would link is
   broken up rather than refused, because a firm may be called Booking.com. The page a link opens now reads the link, and a
   link that does not work gets the page of one with no description.
+- **Deleting an account.** `provisionFor(ctx, id).deleteFormerExternal({ tenantId, userId })`, on the cookie-free half so that
+  a `kit.member.left` handler can call it after a removal on the People page. The row is locked for the whole decision.
+  - It stays for a person who is a member anywhere, was ever staff, is a global admin, is blocked (the block is on the
+    row), has a staff invitation waiting or owns a stored file (`files` cascades, and the file may be the organisation's).
+  - The answer is a boolean: the reason can lie in another organisation.
+  - **The departure is an HMAC of the address under a random key per organisation**, sealed with `OAUTH_ENCRYPTION_KEY`.
+    Hashing with that key itself would lose every departure when it is rotated, because no hash can be made again without the
+    address. With the key unreadable, nobody registers there and an invitation still works.
 - **Events.** No member event existed. The activity types `member.joined` and `member.removed` did, and are reused.
   `kit.member.joined` and `kit.member.left` are emitted for external people only, after the commit, best effort.
 - **The domain fence's opt-out is `PUBLIC_SITE_ANY_EMAIL_HOSTS`**, a list of hosts, not part of a plugin's

@@ -11,9 +11,11 @@
  *   departure; the next membership to end rewrites the row. A row that outlives a membership
  *   ended by a path that writes none keeps the person out, never lets them in.
  * - **Keyed by the user, with no email.** It cascades with the `users` row, as every row about the
- *   person does: deleting the user is how a person is erased, and their departures go with them.
- *   A later account at the same address is a new person to the app, and joins as any new account
- *   does; a person who must never return is blocked, which keeps the user row.
+ *   person does. The kit's own deletion of an account (`identity/internal/former-external.ts`) first
+ *   leaves an unreadable trace of each departure (`./erased-departures.ts`), so the address still does
+ *   not walk back in. A row deleted any other way takes its departures along: a later account at the
+ *   address is a new person to the app. A person who must never return is blocked, which keeps the
+ *   user row.
  * - `tenantIsolation()`: an organisation's connection reads and writes its own rows only. Sign-in
  *   reads it on the owner connection, as it reads `tenant_users`.
  * - `how` is text with a TS enum, like `tenant_users.source`: table definitions are the same in

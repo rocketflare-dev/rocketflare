@@ -317,7 +317,8 @@ async function answerVisitor(
 
   if (role === undefined) {
     if (!registration) return notSent('not_a_member')
-    if (user && (await barredFromRejoining(db, tenant.id, user.id))) return notSent('departed')
+    const who = { id: user?.id, email }
+    if (await barredFromRejoining(db, deps.config, tenant.id, who)) return notSent('departed')
   } else if (!(await roleIsOpen(db, deps.units, tenant.id, role))) {
     return notSent('role_unavailable')
   }

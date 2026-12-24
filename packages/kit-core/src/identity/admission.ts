@@ -19,7 +19,7 @@ import type { CoreConfig } from '../config'
 import type { KitDatabase } from '../db/client'
 import type { AuthContext } from '../http/types'
 import type { Logger } from '../observability/logger'
-import { hadMembershipHistory, hasDeparted } from '../org/departures'
+import { barredFromRejoining } from '../org/departures'
 import { createTenantForUser, getSingleTenant } from '../org/internal/tenant-creation'
 import { issuerMayIssue } from '../org/invitations'
 import { tenantCreationRefusal } from '../org/tenants'
@@ -156,10 +156,19 @@ async function joinsOnReturn(
   if ((await membershipCount(db, user.id)) > 0) return false
   const single = await getSingleTenant(db)
   if (!single) return false
-  if (await hasDeparted(db, single.id, user.id)) return false
-  // People who left before departures were recorded: the tenant's old activity history.
-  if (await hadMembershipHistory(db, single.id, user.id)) return false
+  if (await barredFromRejoining(db, cfg, single.id, user)) return false
   return !(await hasPendingInvitation(db, roleMatrixOf(host.units), user.email))
+}
+
+/** Under single tenancy, whether the person left THE tenant or was removed from it. */
+export async function barredFromSingle(
+  db: KitDatabase,
+  cfg: CoreConfig,
+  user: Pick<User, 'id' | 'email'>
+): Promise<boolean> {
+  if (cfg.TENANCY_MODE !== 'single') return false
+  const single = await getSingleTenant(db)
+  return single ? barredFromRejoining(db, cfg, single.id, user) : false
 }
 
 /** Whether they hold a staff role anywhere: a membership some code of the app's own may have written. */
@@ -303,7 +312,11 @@ export async function admitUser(
       return { ok: false, reason: 'not_invited' }
     case 'open': {
       const user = await createUser(db, { ...input, email }, { isGlobalAdmin: false })
-      await onNoTenant(db, cfg, user, logger, host, { proof: input.proof })
+      // After the insert, which waits for an account of theirs being deleted at this moment. Somebody
+      // who left before it was deleted gets what they would with it: a session, and no organisation.
+      if (!(await barredFromSingle(db, cfg, user))) {
+        await onNoTenant(db, cfg, user, logger, host, { proof: input.proof })
+      }
       return { ok: true, user, created: true }
     }
     case 'approval': {

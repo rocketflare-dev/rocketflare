@@ -27,6 +27,7 @@ import { pruneMagicLinkTokens } from '../../identity/sign-in/magic-link'
 import { userSessions } from '../../identity/tables/user-sessions'
 import { type Logger, loggerFor } from '../../observability/logger'
 import { aiSpans } from '../../observability/tables/ai-spans'
+import { resealDepartureKeys } from '../../org/erased-departures'
 import { tenantsWithUnitOff } from '../../org/internal/domain-switch'
 import { pruneTenantCreationCounters } from '../../org/internal/tenant-creation'
 import { pruneInvitationSendCounters, pruneInvitations } from '../../org/invitations'
@@ -287,6 +288,22 @@ export const prunePendingUploadsTask: ScheduledTask = {
   async run({ db, platform, logger }) {
     const result = await prunePendingUploads(db, platform)
     logger.info(result, 'prunePendingUploads: removed expired direct uploads')
+  },
+}
+
+/** After `OAUTH_ENCRYPTION_KEY` was replaced: seal what deleted accounts' departures need under the new one. */
+export const resealDepartureKeysTask: ScheduledTask = {
+  name: 'resealDepartureKeys',
+  allTenants: true,
+  async run({ db, config, logger }) {
+    const report = await resealDepartureKeys(db, config)
+    if (report.resealed > 0) logger.info(report, 'resealDepartureKeys: re-sealed departure keys')
+    if (report.failed > 0) {
+      logger.warn(
+        report,
+        'resealDepartureKeys: keys that neither encryption key opens; put the old key back in OAUTH_ENCRYPTION_KEY_PREVIOUS, or nobody new registers or joins by themselves there'
+      )
+    }
   },
 }
 

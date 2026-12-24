@@ -6,6 +6,8 @@
 import { and, eq, sql } from 'drizzle-orm'
 import { activityEvents } from '../activity/internal/tables/activity-events'
 import type { KitDatabase } from '../db/client'
+import type { KeyringConfig } from '../identity/providers/internal/keyring'
+import { erasedDepartureAt } from './erased-departures'
 import { type DepartureKind, tenantDepartures } from './tables/tenant-departures'
 
 /** Record (or rewrite) that `userId`'s membership of `tenantId` ended, and how. */
@@ -63,12 +65,18 @@ export async function hadMembershipHistory(
   return row !== undefined
 }
 
-/** Whether `userId` may not join `tenantId` by signing in: a departure, or history from before them. */
+/**
+ * Whether the person may not join `tenantId` by themselves: a departure of theirs, history from before
+ * departures were recorded, or a departure of an account since deleted that had this address. Asked of
+ * an address with no account too (`id` absent): a deleted one may have been there.
+ */
 export async function barredFromRejoining(
   db: KitDatabase,
+  config: KeyringConfig,
   tenantId: string,
-  userId: string
+  person: { id?: string; email: string }
 ): Promise<boolean> {
-  if (await hasDeparted(db, tenantId, userId)) return true
-  return hadMembershipHistory(db, tenantId, userId)
+  if (person.id && (await hasDeparted(db, tenantId, person.id))) return true
+  if (person.id && (await hadMembershipHistory(db, tenantId, person.id))) return true
+  return (await erasedDepartureAt(db, config, tenantId, person.email)) !== null
 }

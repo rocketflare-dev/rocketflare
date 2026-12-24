@@ -303,7 +303,7 @@
     "kit-ui/./display/activity-words#RoleWords": { "kind": "type", "tier": "public", "hash": "8d1e1ee1a2f5", "refs": ["RoleContracts"] },
     "kit-ui/./display/activity-words#activityGroupSentence": { "kind": "function", "tier": "public", "hash": "7397605ef925", "refs": ["ActivityEvent","ActivityGroup"] },
     "kit-ui/./display/activity-words#activityGroupSentenceIn": { "kind": "function", "tier": "public", "hash": "2742b23857c5", "refs": ["ActivityEvent","ActivityGroup","OrgWords","RoleWords"] },
-    "kit-ui/./display/activity-words#activitySentence": { "kind": "function", "tier": "public", "hash": "8dd8a4a8eb9d", "refs": ["ActivityEvent","OrgWords","RoleWords"] },
+    "kit-ui/./display/activity-words#activitySentence": { "kind": "function", "tier": "public", "hash": "94037a1ad1d6", "refs": ["ActivityEvent","OrgWords","RoleWords"] },
     "kit-ui/./display/activity-words#agentKeyWords": { "kind": "function", "tier": "public", "hash": "073360756d39", "refs": [] },
     "kit-ui/./display/activity-words#groupActivity": { "kind": "function", "tier": "public", "hash": "bec37c54fb8f", "refs": ["ActivityEvent","ActivityGroup"] },
     "kit-ui/./display/domain-flows#FlowBox": { "kind": "interface", "tier": "public", "hash": "8a6c19a51acf", "refs": [] },

@@ -480,6 +480,12 @@ export const LAYOUT = Object.freeze({
         'who gets an external link and by which door, kit-internal: kit-sdk hands it to plugins as `identityFor`',
       'identity/sign-in/site-redemption.ts':
         "using an external person's link, private: the sign-in on a public site host calls it",
+      'identity/internal/former-external.ts':
+        'deleting the account of an external person who has left, kit-internal: kit-sdk hands it to plugins as `deleteFormerExternal`',
+      'org/tables/erased-departures.ts':
+        "the departures of deleted accounts, by a keyed hash of the address, and each organisation's sealed key, public through the schema slice",
+      'org/erased-departures.ts':
+        'writing and reading those departures and re-sealing the keys, private: `org/departures.ts` asks them beside its own',
       'org/end-membership.ts':
         "the one step that ends a membership, private: under `removeMember` and a plugin's `endMembership`",
       'email/invitation-limits.ts':

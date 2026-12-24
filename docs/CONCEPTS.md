@@ -11,7 +11,7 @@ This document is the kit's, and `kit:upgrade` replaces it. An app records its ow
 Every row of domain data belongs to a tenant, and the schema is the same for one tenant or many. `TENANCY_MODE` is
 `multi` (a person joins many organisations) or `single` (moving to `multi` needs no migration); `SIGNUP_MODE` is
 `invite_only`, `approval` or `open`. Under `single` and `open`, an account with no membership joins at sign-in unless
-it left or was removed (`tenant_departures`). Roles are `owner | admin | member`,
+it left or was removed (`tenant_departures`, which outlives the kit's own deletion of an external person's account). Roles are `owner | admin | member`,
 `support` for a visiting global admin, and any the app declares; a role may be confined to named API prefixes, or
 `external`, for an outside person who reaches nothing on the app's own host and whom only owners and admins see. A role the app no longer declares is treated the same way. Groups
 restrict reads of documents and other restrictable rows, and grant `member` or `admin` inside one unit. An admin opens
@@ -84,7 +84,9 @@ decision is in kit-core's `identity/`, so an app may rewrite a login route and k
 - **External people**: a public site signs in by emailed link only; the last link asked for does not end the earlier
   ones; somebody mailed another person's link who presses Continue is signed in as that person; an external person who invites is not told that the invitation cannot work, and nor are staff when the reason is an
   account elsewhere; what a form asked for reaches the plugin only when the link is opened in the same browser;
-  `kit.member.joined` and `kit.member.left` are sent for external people only
+  `kit.member.joined` and `kit.member.left` are sent for external people only; an account that owns a stored file is
+  never deleted, and with `OAUTH_ENCRYPTION_KEY` replaced outright an organisation that deleted one admits nobody by
+  registration
 - **SSO required**: sessions that already exist are not ended, API keys are untouched, and linking a provider to a
   signed-in account is not checked
 

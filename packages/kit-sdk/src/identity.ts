@@ -93,6 +93,7 @@ import {
   removeIdpMembership,
   upsertIdpMembership,
 } from '@rocketflare/kit-core/identity/idp/internal/idp-tenancy'
+import { deleteFormerExternal } from '@rocketflare/kit-core/identity/internal/former-external'
 import {
   findProviderLink,
   linkPluginIdentity,
@@ -279,6 +280,21 @@ export interface PluginProvision {
    * External users (people holding an `external` role) are left out: no directory manages them.
    */
   listMembers(input: { tenantId: string }): Promise<PluginMember[]>
+  /**
+   * Delete the account of an external person who has left `tenantId`, once nothing needs it: they are
+   * in no organisation at all, never were staff, are no global admin, are not blocked, have no staff
+   * invitation waiting and own no stored file. Call it after `endMembership`, or from a
+   * `kit.member.left` handler, which covers a removal on the People page. The plugin decides who may.
+   *
+   * `true` when the account is gone. `false` when it stays, or there was none; the log says why. The
+   * reason may lie in another organisation, so it is not answered.
+   *
+   * What refers to the person goes or stays as each table's `ON DELETE` says; a table that refuses
+   * keeps the account. They still cannot register again, nor join by signing in: each organisation
+   * they left keeps a keyed hash of the address, never the address. An invitation brings them back, as
+   * a new account. Needs `OAUTH_ENCRYPTION_KEY`; without it every account stays.
+   */
+  deleteFormerExternal(input: { tenantId: string; userId: string }): Promise<boolean>
 }
 
 /** `identityFor(c, id).register(…)`: somebody asks to join, on a public site host. */
@@ -671,6 +687,13 @@ export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvis
         ctx.logger.info({ plugin: pluginId, userId }, 'identity.deprovision: blocked (single)')
       }
       return { ...result, sessionsEnded: result.sessionsEnded + ended, blocked: true }
+    },
+
+    async deleteFormerExternal({ tenantId, userId }) {
+      await requireTenant(ctx, tenantId, pluginId)
+      if (!z.string().uuid().safeParse(userId).success) return false
+      const { config, logger, actor } = ctx
+      return deleteFormerExternal({ db, config, logger, actor }, { tenantId, userId })
     },
 
     async listMembers({ tenantId }) {

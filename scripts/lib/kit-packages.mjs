@@ -1686,6 +1686,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'org/internal/public-site-tenant',
     // An external person's registration and invitation: `identityFor(c, id)` in kit-sdk.
     'identity/sign-in/internal/site-access',
+    'identity/internal/former-external',
     'permissions/internal',
     'permissions/internal/abilities',
     'permissions/internal/domains',

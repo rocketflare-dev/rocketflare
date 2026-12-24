@@ -119,6 +119,8 @@ const ADDED_SINCE = new Set([
   'TenantDeparture type',
   'tenantDepartures const',
   'tenantDeparturesRelations const',
+  'tenantDepartureKeys const',
+  'tenantErasedDepartures const',
 ])
 
 /**
@@ -153,6 +155,8 @@ const TABLES_ADDED_SINCE = new Set([
   'integrationOutboundState',
   'integrationDeliveries',
   'tenantDepartures',
+  'tenantDepartureKeys',
+  'tenantErasedDepartures',
 ])
 
 /** The record, less the example domains the kit's app no longer composes (`./added-plugins.ts`). */

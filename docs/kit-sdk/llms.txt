@@ -235,12 +235,12 @@ PluginIdentity identity:87-104 interface — `identityFor(c, pluginId)`.
 PluginIdentityUser identity:105-120 interface — A person as this module answers them.
 PluginLoginMethodDeclaration identity:121-136 interface — What a plugin declares; the host namespaces `id` as `<plugin id>:<id>` on the wire.
 PluginMember identity:137-154 interface — One row of `listMembers`.
-PluginProvision identity:155-171 interface — Tenant-explicit user and membership writes with no session.
-PluginSignInInput identity:172-192 interface — What a plugin's IdP proved about the person, handed to `signIn`.
-provisionFor identity:193-202 function — The cookie-free half.
-RegisterExternalInput identity:203-217 interface — `identityFor(c, id).register(…)`.
-resolveOwnerTenant identity:218-228 function — The tenant that owns a public surface.
-SsoRequirement identity:229-243 interface — What a plugin's `ssoPolicy` answers for an email whose domain one of its connections claims.
+PluginProvision identity:155-172 interface — Tenant-explicit user and membership writes with no session.
+PluginSignInInput identity:173-193 interface — What a plugin's IdP proved about the person, handed to `signIn`.
+provisionFor identity:194-203 function — The cookie-free half.
+RegisterExternalInput identity:204-218 interface — `identityFor(c, id).register(…)`.
+resolveOwnerTenant identity:219-229 function — The tenant that owns a public surface.
+SsoRequirement identity:230-244 interface — What a plugin's `ssoPolicy` answers for an email whose domain one of its connections claims.
 apiKeyAuth integrations:17-26 function — `apiKeyAuth({ fields, place })`.
 ApiKeyAuth integrations:27-42 interface — An API-key credential.
 ApiKeyPlacement integrations:43-52 type — Where an API key goes on a request.
