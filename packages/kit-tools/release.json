@@ -613,7 +613,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.15.2",
-      "digest": "9534f747c2ee5fadbed16424c2e250feaa729945a45c97cd1defbf4435aac145",
+      "digest": "ad8a0060de77364d6b3170fee19c41bdf46ad9a92022828ea10f4bc0ed667fa0",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -963,7 +963,7 @@
         "tests/api/tenancy-single-identity.test.ts": "c85e3d022876fb31d3eadffbaf538b8eb38ccab3779a91433bc6a6ddae681462",
         "tests/api/tenancy-single.test.ts": "1ac76e4ff608f726abc6dbf0ab7a02b2c9c55cfa8725f880e6cd81725f2360de",
         "tests/api/tenant-deleting-hook.test.ts": "ef1f4ce9b6cb3222162e11780f97a96152aec1a16be681014c5f2676e806ae80",
-        "tests/api/tenant-isolation.test.ts": "e46aabcdf2c05304c3a04350b0ed3a91493ce25954e4b4b20eaeec68f9a0fe47",
+        "tests/api/tenant-isolation.test.ts": "c22dda1cbe739496f132c6d6493b3f79ebc80e4d46c5b59247f729372dc00690",
         "tests/api/tenant-purge.test.ts": "7447df5f53492af3d9a173f684e6d10e6a5ef45ec87f90667e578b70bda08238",
         "tests/api/tenants.test.ts": "c5a5879f9f8a349d03f6a26e2e66a366ed5bf9b81770b8b92a825717e54733a8",
         "tests/api/unit-deployment-features.test.ts": "ab6f85a402893bbb0fd173cc2aafaa223ddad315dc198b09970b40080d8b7341",
@@ -1907,7 +1907,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.15.2",
-      "digest": "430a1e65811c29b5a455e2d928d5e74a5f43cae3f34f7b5dc7112b529e10152c",
+      "digest": "e716763e9fffae7527da595e2311fec0cecc3f6b67ebe5c3b01f6379d1c59b96",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1995,7 +1995,7 @@
         "src/checks/node-apis.ts": "a3679f1739df824a800cb1be7db8bd7844397ef8f37abf944820353d3a928d5c",
         "src/checks/shared-imports.ts": "d2c7b36f4360e3196beddefcb513973ea5d3f3c47a23a36cd17aa624047fd312",
         "src/checks/unscoped.ts": "d34ac2343db2cbc36d73bacce89716c3d8da1b3cde35f419405aad1b7f88f36d",
-        "src/database/db-roles.ts": "da29fdbf7f9ac169661a95db36153c37632f232693389d4d9fa85d82e3c1bd7e",
+        "src/database/db-roles.ts": "b184f2c09d2ca5ddcd2dfd7c1bc58e28dfddf1b3a7665c9fc3854d1b431e1e87",
         "src/database/internal/sql.ts": "ba0b5c4cf08ef7d28a032bb436ccb42a0d46f98b7a250def886f19e9d6c74b80",
         "src/database/internal/statement-order.d.mts": "0a35fd74554fcc742fa81cc4b2ef9e34cb7bbbb6dc033f5789f2e18133b5157f",
         "src/database/internal/statement-order.mjs": "1d95e137eb25b0dc65ead8dcc67e149974689991baeb395982450cd01a83da3f",

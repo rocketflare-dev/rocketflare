@@ -4,6 +4,7 @@
  * that is about a person or the whole deployment still sees what it must.
  */
 
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { createTestSession, createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
@@ -229,7 +230,7 @@ describe('what a trace says of it', () => {
   it('every span carries the setting and whether its own handle was held to one organisation', async () => {
     const flagsOf = async (mode: 'off' | 'enforce', db: () => object) => {
       const spans: RecordedSpan[] = []
-      const cfg = testHost.config({ ...process.env, TENANT_SCOPE_MODE: mode })
+      const cfg = testHost.config(createTestEnv({ TENANT_SCOPE_MODE: mode }))
       const tracer = tracerFor(cfg, { store: async batch => void spans.push(...batch), db })
       const trace = tracer.startTrace({ name: 'rls' })
       trace.span({ name: 'child' }).end()

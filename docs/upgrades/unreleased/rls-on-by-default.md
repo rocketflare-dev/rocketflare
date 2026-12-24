@@ -5,6 +5,17 @@ areas: [db, api, jobs, agents, mcp, config, docs]
 touches_surfaces: []
 requires_surfaces: []
 manual: true
+exports:
+  - row: kit-core/./config#coreConfig
+    change: compatible
+  - row: kit-core/./db/client#CoreSchema
+    change: compatible
+  - row: kit-core/./db/client#CreateDatabaseOptions
+    change: compatible
+  - row: kit-core/./db/client#DatabaseEnv
+    change: compatible
+  - row: kit-sdk/./workflow#workflowCtxOn
+    change: compatible
 ---
 
 ## What changed

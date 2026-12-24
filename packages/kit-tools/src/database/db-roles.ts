@@ -574,7 +574,7 @@ export async function applyDbRoles(options: ApplyDbRolesOptions = {}): Promise<A
 
     log(
       `Role '${appRole}' ready [${phase}] (nosuperuser, nobypassrls` +
-        `${appPassword ? '' : ', nologin — policies resolve but nothing can connect as it'})`
+        `${appPassword ? '' : ', nologin — the Worker switches to it for each organisation'})`
     )
     return {
       loginConfigured: appPassword !== null,
