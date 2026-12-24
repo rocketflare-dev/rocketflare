@@ -230,7 +230,7 @@ async function journey(env: TestEnv, on: Db, p: Person) {
   const { queue, hub } = stubs(env)
   const inChat = await chat(p, env, 'person_save', { name: 'chat' })
   expect(inChat.answer).toContain('"id"')
-  expect(await saved(on, p.tenantId)).toHaveLength(1)
+  await vi.waitFor(async () => expect(await saved(on, p.tenantId)).toHaveLength(1))
 
   const asked = await chat(p, env, 'person_save_asked', { name: 'approved' })
   expect(await types(on, p.tenantId)).toBe(1)

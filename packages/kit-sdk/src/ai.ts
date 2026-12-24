@@ -294,14 +294,15 @@ export interface ToolCtx {
    *       return JSON.stringify(await publishPageAs(me, input))
    *     }
    *
-   * Their roles, groups, flags and units are today's, resolved for this chat message, this approval
-   * or this MCP call. **Call it in the handler**, never while building the list: in an agent run it
+   * Their roles, groups, flags and units are today's: resolved for this approval, this MCP call, and
+   * in chat for this message, then again before each call of a tool that writes or may send data out. **Call it in the handler**, never while building the list: in an agent run it
    * throws 403 `tool_needs_person`, whoever started the run, so such a tool declares
    * `surfaces: ['chat', 'mcp']`. A role confined to its own paths is 403 `role_confined`.
    *
    * Over an AI client that may only read, whatever the tool declares, the database, the store and
    * every effect refuse a change with 403 `read_only_connection`. That covers what goes through this
-   * context: `ToolCtx`'s own `db`, `env` and `storage()`, and a `fetch`, are the tool's to answer for
+   * context, and a change `defer`red there is refused after the tool has answered, so only the log says
+   * it: `ToolCtx`'s own `db`, `env` and `storage()`, and a `fetch`, are the tool's to answer for
    * with `sideEffects` and `egress`.
    */
   asPerson(): PersonCtx

@@ -49,18 +49,17 @@ import { ConflictError, isUniqueViolation } from '@rocketflare/kit-core/http/err
 import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
 import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
 import { streamDatabase, withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
-import type { AppContext } from '@rocketflare/kit-core/http/types'
+import type { AppContext, AuthContext } from '@rocketflare/kit-core/http/types'
 import { enqueueJob } from '@rocketflare/kit-core/jobs/internal/producer'
 import { withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
 import { accessScopeOf } from '@rocketflare/kit-core/permissions/internal/access'
 import { actorOfAuth } from '@rocketflare/kit-core/permissions/internal/actor'
 import { requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import { authRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
-import { trackDeferred } from '@rocketflare/kit-core/platform/internal/deferred'
 import type { Defer } from '@rocketflare/kit-core/platform/types'
 import { and, desc, eq } from 'drizzle-orm'
 import { stream } from 'hono/streaming'
-import { toolsFor, unitOfTool } from '../knowledge/tools'
+import { ownTool, toolsFor, unitOfTool } from '../knowledge/tools'
 import { CHAT_GET_DOCUMENT_MAX_CHARS } from '../knowledge/tools/get-document'
 import { workersAiStreamsTools } from '../models/internal/client'
 import { AiError, describeAiError, normalizeAiError } from '../models/internal/errors'
@@ -73,6 +72,7 @@ import { conversations, messages } from '../schema'
 import { assertChatBudget } from '../spend/internal/budgets'
 import { recordUsage } from '../spend/usage'
 import { runStreamingChat, type Tool } from '../tool-loop/agent-loop'
+import { toolsForTurn, turnEffects } from '../tool-loop/internal/chat-person'
 import type { AgentToolContext } from '../tool-loop/internal/context'
 import type { EgressProvenance } from '../tool-loop/internal/egress-guard'
 import { requesterUrlsFromTexts } from '../tool-loop/internal/requester-urls'
@@ -166,13 +166,8 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
       const bytes = await encoder.encode(event)
       if (bytes) await s.write(bytes)
     }
-    // What a tool's service defers runs on the stream's handle, so the close below waits for it.
-    const deferred = trackDeferred(null)
-    const tools = await params.buildTools(sdb, fn => {
-      const work = fn().catch(err => logger.warn({ err }, 'Deferred side effect failed'))
-      deferred.waitUntil(work)
-      waitUntilOf(c)?.(work)
-    })
+    const effects = turnEffects(c, logger)
+    const tools = await params.buildTools(sdb, effects.defer)
     const text = aguiTextSegmenter(emit, assistantMessageId)
     // A unit tool's cards (`Tool.cards`): sent as its own CUSTOM events and kept on the call's
     // record, so a reloaded thread shows them again. A card outside the unit's namespace is dropped.
@@ -371,20 +366,10 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
         // The connection went away while we were reporting the failure; nothing left to say.
       }
     } finally {
-      await deferred.closeWhenSettled(handle.close)
+      await effects.close(handle.close)
       await tracer.flush()
     }
   })
-}
-
-/** The runtime's `waitUntil`, so work outlives a client that hangs up; none in a test or a script. */
-function waitUntilOf(c: AppContext): ((work: Promise<unknown>) => void) | null {
-  try {
-    const runtime = c.executionCtx
-    return work => runtime.waitUntil(work)
-  } catch {
-    return null
-  }
 }
 
 /**
@@ -397,17 +382,20 @@ export function chatToolsFor(
   db: Database,
   requesterUrls: ReadonlySet<string> = new Set(),
   /** Where the tools' services put work for after the answer; a stream hands its own. */
-  defer?: Defer
+  defer?: Defer,
+  /** The request's person, or the same one resolved again since. */
+  auth: AuthContext = withAuthAndDb(c).auth
 ): Promise<Tool[]> {
   const route = withAuthAndDb(c)
-  const { cfg, auth } = route
+  const { cfg } = route
   if (!cfg.CHAT_KNOWLEDGE_TOOLS) return Promise.resolve([])
   const { units, contracts } = hostOf(c)
+  const platform = platformOf(c)
   const ctx: AgentToolContext = {
     db,
     cfg,
     env: c.env,
-    platform: platformOf(c),
+    platform,
     units,
     contracts,
     actor: actorOfAuth(auth),
@@ -430,7 +418,7 @@ export function chatToolsFor(
     'chat',
     withToolPerson(ctx, {
       auth,
-      platform: platformOf(c),
+      platform,
       logger: route.logger,
       tracer: route.tracer,
       defer: defer ?? route.defer,
@@ -635,7 +623,14 @@ export async function prepareChatTurn(
     resolved,
     // `AGENT_MAX_TURNS` (30) is a budget for a Workflow step with a ten-minute timeout; an
     // interactive reply shares the Worker's CPU and subrequest budget, so it gets the lower cap.
-    buildTools: (sdb, defer) => chatToolsFor(c, sdb, requesterUrls, defer),
+    buildTools: async (sdb, defer) => {
+      const tools = await toolsForTurn(c, sdb, auth, person =>
+        chatToolsFor(c, sdb, requesterUrls, defer, person)
+      )
+      return tools.map(({ tool, built }) =>
+        tool === built ? tool : ownTool(tool, unitOfTool(built))
+      )
+    },
     egress: { requesterUrls, earlierCalls },
     maxTurns: Math.min(cfg.AGENT_MAX_TURNS, CHAT_MAX_TOOL_TURNS),
     isFirstUserTurn,

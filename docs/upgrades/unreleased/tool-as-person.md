@@ -36,13 +36,22 @@ A tool can call the service a page's route calls, as the person asking, in chat,
 - Over an MCP connection without `mcp:write`, or in an organisation that exposes read-only tools, whatever goes through
   `asPerson()` may only read, even when the tool wrongly says that it reads: 403 `read_only_connection`. Postgres itself
   refuses the writes. A tool's own `ctx.db`, `ctx.env` and `fetch` are held only by what the tool declares, as before
+- `ToolCtx` has a new member: a test or a helper that writes one out by hand needs `asPerson`. Build it with
+  `makeToolCtx`
+- `SELECT … FOR UPDATE` counts as a write on such a connection
 - `makeToolCtx` and `makeAgentToolContext` take `asPerson`, `true` or `'read-only'`, for a unit test
+- In chat, and in a unit's own `streamChat`, a call of a tool that writes or may send data out now asks who the person is
+  at that moment and builds `tools(ctx)` again for them. Somebody removed, signed out, given another role or switched to
+  another organisation while a reply runs is held to it from the next such call
+- `apiKeyId` was always `null` for an AI client over MCP, not only for a browser session: `actor.via` tells them apart
 
-Tools that do not call it, approvals, and which tools reach MCP are unchanged.
+Approvals, and which tools reach MCP, are unchanged.
 
 ## How to apply
 
-Nothing to do.
+- Check each tool with `sideEffects` or `egress` whose `tools(ctx)` builder keeps something for a turn's later calls, such
+  as a list declared inside it: move that outside the builder.
+  <!-- applies: grep apps/web/src/** streamChat\( -->
 
 ## Conflicts to expect
 

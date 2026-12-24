@@ -29,7 +29,11 @@ editing `buildAgentTools`. MCP's known gaps: `docs/CONCEPTS.md` §19; trying it 
   call it with `requestCtx(c)` in the route and `ctx.asPerson()` in the tool's handler. Declare
   `surfaces: ['chat', 'mcp']`: an agent run has nobody to act as and gets 403 `tool_needs_person`. Never
   call it while building the list, never catch that 403 to do the work another way, and never write
-  through `ctx.db` or `ctx.env` instead: only `asPerson()` holds a read-only MCP connection to reading
+  through `ctx.db` or `ctx.env` instead: only `asPerson()` holds a read-only MCP connection to reading.
+  There, `SELECT … FOR UPDATE` counts as a write, and a write put in `defer` fails after the answer, in the
+  log only: await what the answer reports
+- **In chat a call that writes or may send data out runs a freshly built tool**, for the person as they are at
+  that call: `tools(ctx)` is called again, so keep nothing a turn's calls share inside it
 - Offer a write tool on `ctx.can('manage', YOUR_SUBJECT)`, never on `scope.bypass`, which is row
   visibility
 

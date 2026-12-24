@@ -27,6 +27,8 @@ export interface ToolPerson {
   tracer: Tracer
   /** Settled before the tool context's database handle closes. */
   defer: Defer
+  /** The unit acting, where the tool context does not say (a unit's own chat). */
+  unitId?: string
   /** The connection may only read: no write and no effect goes through the person's context. */
   readOnly: boolean
 }
@@ -63,7 +65,9 @@ export function toolPersonOf(ctx: AgentToolContext): ToolPerson & { tenantId: st
   }
   const { auth } = person
   const { tenantId } = ctx.scope
-  if (auth.tenantId !== tenantId || auth.user.id !== ctx.requester?.userId) {
+  // A unit's own chat names its reader as the actor alone (`streamChat` in kit-sdk).
+  const asker = ctx.requester?.userId ?? (ctx.actor.kind === 'person' ? ctx.actor.userId : null)
+  if (auth.tenantId !== tenantId || auth.user.id !== asker) {
     throw new Error('asPerson: the person is not the one this tool context was built for')
   }
   refuseConfinedRole(ctx.units, auth.tenantUser?.role ?? null, auth.isGlobalAdmin)

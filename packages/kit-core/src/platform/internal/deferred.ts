@@ -22,12 +22,24 @@ export interface DeferredWork extends WaitUntil {
    * Run `close` once every promise handed to `waitUntil` — including any handed over while waiting
    * — has settled. With a runtime the wait itself is handed to its `waitUntil` and this resolves at
    * once; without one (Node tooling, a test with no execution context) it resolves after the close.
-   * The first call wins: a second returns the same promise and never closes twice.
+   * The first call wins: a second returns the same promise and never closes twice. `withinMs` closes
+   * after that long whatever has not settled.
    */
-  closeWhenSettled(close: () => Promise<void>): Promise<void>
+  closeWhenSettled(close: () => Promise<void>, withinMs?: number): Promise<void>
 }
 
 const ignore = () => {}
+
+/** `work`, or `ms` if that is sooner. */
+async function within(work: Promise<void>, ms: number | undefined): Promise<void> {
+  if (ms === undefined) return work
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const limit = new Promise<void>(resolve => {
+    timer = setTimeout(resolve, ms)
+  })
+  await Promise.race([work, limit])
+  clearTimeout(timer)
+}
 
 /** A tracker over the runtime's `waitUntil`, or over nothing (`null`): the work still runs. */
 export function trackDeferred(runtime: WaitUntil | null): DeferredWork {
@@ -47,9 +59,9 @@ export function trackDeferred(runtime: WaitUntil | null): DeferredWork {
       pending.add(tracked)
       runtime?.waitUntil(promise)
     },
-    closeWhenSettled(close) {
+    closeWhenSettled(close, withinMs) {
       if (closing) return closing
-      const done = settled().then(() => close())
+      const done = within(settled(), withinMs).then(() => close())
       if (runtime) {
         runtime.waitUntil(done)
         closing = Promise.resolve()

@@ -28,7 +28,7 @@ CLI commands and their tests) is copied here under `<id>/` and is the app's.
   `ctx.notFound()` does not narrow
 - Use `ctx.platform` for the queue, storage, hub and models; `ctx.env` only for the plugin's own bindings
 - **On an API-key request `ctx.userId` is the key's creator.** Key a per-client limit or an audit line on
-  `ctx.apiKeyId`
+  `ctx.apiKeyId`. It is `null` for an AI client over MCP too: `ctx.actor.via` says which way in it was
 - Pass `ctx.actor` on; never build one
 - **Never read a barrel's value while a module loads**: in the import cycle it is `undefined`, a crash the
   compiler cannot see. Use `import type`, or import the file that defines the value

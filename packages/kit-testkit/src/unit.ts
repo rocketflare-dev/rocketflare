@@ -916,7 +916,7 @@ function toolPerson(options: ToolCtxOptions, builder: string, ctx: AgentToolCont
     logger,
     tracer: noopTracer,
     defer: fn => {
-      void fn().catch(err => logger.warn({ err }, 'Deferred side effect failed'))
+      void (async () => fn())().catch(err => logger.warn({ err }, 'Deferred side effect failed'))
     },
     readOnly: options.asPerson === 'read-only',
   }

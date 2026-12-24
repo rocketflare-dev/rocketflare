@@ -1,0 +1,88 @@
+/**
+ * A chat turn's tools and the person who asked, for the kit's chat and a unit's own (`streamChat`
+ * in kit-sdk). A turn outlives the request that authenticated them, so two things the request had
+ * for nothing are done here: a call that acts asks who they are NOW, as every MCP call does, and
+ * what a tool's service defers keeps the turn's database open without keeping the reply open.
+ */
+import { forgetForRequest } from '@rocketflare/kit-core/db/internal/request-memo'
+import { ForbiddenError } from '@rocketflare/kit-core/http/errors'
+import { reauthenticate } from '@rocketflare/kit-core/http/middleware/auth'
+import type { AppContext, AuthContext } from '@rocketflare/kit-core/http/types'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { trackDeferred } from '@rocketflare/kit-core/platform/internal/deferred'
+import type { Defer, WaitUntil } from '@rocketflare/kit-core/platform/types'
+import type { AiInferenceDatabase } from '../../models/internal/database'
+import type { Tool } from '../agent-loop'
+import { acts, approvedAlways } from './governance'
+
+/**
+ * `was`, resolved again from the request's credential on the turn's own `db`: their role, groups,
+ * flags and units today. `null` once they are signed out, blocked, removed from this organisation or
+ * switched to another, or it is suspended.
+ */
+async function personNow(
+  c: AppContext,
+  db: AiInferenceDatabase,
+  was: AuthContext
+): Promise<AuthContext | null> {
+  // The turn remembers what it read of the organisation when it began; this asks again.
+  forgetForRequest(db, `${was.tenantId}:`)
+  const now = await reauthenticate(c, db)
+  return now?.tenantId === was.tenantId ? now : null
+}
+
+/**
+ * `tools` for one turn, built by `build` for `auth`. Before each call of one that acts (writes, or
+ * may send data out) the person is resolved again and the list built again for them, and the call
+ * runs that list's tool: gone from it, or now asking for approval, it does not run. Reading tools
+ * run as the turn began.
+ */
+export async function toolsForTurn(
+  c: AppContext,
+  db: AiInferenceDatabase,
+  auth: AuthContext,
+  build: (auth: AuthContext) => Promise<Tool[]>
+): Promise<{ tool: Tool; built: Tool }[]> {
+  return (await build(auth)).map(built => {
+    if (!built.handler || !acts(built)) return { tool: built, built }
+    const handler: NonNullable<Tool['handler']> = async (input, call) => {
+      const person = await personNow(c, db, auth)
+      const now = person && (await build(person)).find(t => t.name === built.name)
+      if (!now?.handler || (approvedAlways(now) && !approvedAlways(built))) {
+        throw new ForbiddenError(
+          `You may no longer use ${built.name} here: your access, or the organisation you are in, changed since you asked, so it did not run.`
+        )
+      }
+      return now.handler(input, call)
+    }
+    return { tool: { ...built, handler }, built }
+  })
+}
+
+/** The longest a turn's database waits for deferred work: a Worker's own limit after a response is 30 s. */
+const EFFECTS_MAX_MS = 25_000
+
+/**
+ * Where a turn's tools put work for after the answer. It starts at once, on the turn's database,
+ * so `close` ends that database only when the work has settled (or after {@link EFFECTS_MAX_MS}):
+ * past the end of the reply where there is a runtime to wait, before it where there is none.
+ */
+export function turnEffects(
+  c: AppContext,
+  logger: Pick<Logger, 'warn'>
+): { defer: Defer; close: (end: () => Promise<void>) => Promise<void> } {
+  let runtime: WaitUntil | null = null
+  try {
+    runtime = c.executionCtx
+  } catch {
+    // Node tooling and some tests have none.
+  }
+  const deferred = trackDeferred(runtime)
+  return {
+    defer: fn =>
+      deferred.waitUntil(
+        (async () => fn())().catch(err => logger.warn({ err }, 'Deferred side effect failed'))
+      ),
+    close: end => deferred.closeWhenSettled(end, EFFECTS_MAX_MS),
+  }
+}
