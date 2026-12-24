@@ -68,6 +68,7 @@ import {
   publicSitesProblems,
   SUPPORTED_PLUGIN_BINDING_TYPES,
 } from '../../plugins/internal/plugin-lib.mjs'
+import { domainPublicSites } from '../../plugins/internal/units.mjs'
 import type { BindingBlock, MigrationBlock } from '../patch-toml'
 import { readTomlString } from '../patch-toml'
 
@@ -139,6 +140,8 @@ export interface PluginResources {
   vars: PluginVar[]
   /** Present when this plugin serves public sites; `hostsVar` is its `[vars]` key. */
   publicSites?: { hostsVar: string }
+  /** Set for an app domain that serves public sites ({@link domainSiteResources}). */
+  kind?: 'domain'
 }
 
 /** One resource for `cf-provision.sh` to find-or-create. */
@@ -348,6 +351,26 @@ export function readPluginResources(rootDir: string, surfaces: SurfaceLike[]): P
   }
   return out
 }
+
+/**
+ * The app's domains that serve public sites, in the shape a plugin's declarations have, so the
+ * tomls send their hosts to the Worker and route them. A domain's vars are the app's own lines.
+ */
+export function domainSiteResources(rootDir: string): PluginResources[] {
+  return domainPublicSites(rootDir).map(({ id, entry, hostsVar }) => ({
+    id,
+    kind: 'domain',
+    anchor: entry,
+    bindings: [],
+    crons: [],
+    apiPrefixes: [],
+    vars: [],
+    publicSites: { hostsVar: hostsVar ?? '' },
+  }))
+}
+
+/** How an issue names the unit. */
+const unitName = (unit: PluginResources) => `${unit.kind ?? 'plugin'} ${unit.id}`
 
 /**
  * Every resource one environment needs, for `cf-provision.sh` to find-or-create. Two plugins
@@ -703,7 +726,7 @@ export function pluginParityIssues(
       const handling = notFoundHandling(doc)
       if (handling !== undefined && handling !== 'single-page-application') {
         issues.push(
-          `${env}: [assets] not_found_handling is ${JSON.stringify(handling)}, want "single-page-application" (no installed plugin declares publicSites)`
+          `${env}: [assets] not_found_handling is ${JSON.stringify(handling)}, want "single-page-application" (no installed plugin or domain declares publicSites)`
         )
       }
     }
@@ -728,9 +751,9 @@ function siteHostClashes(plugins: PluginResources[], env: EnvName, doc: unknown)
       const host = entry.host.trim().toLowerCase()
       const other = claimed.get(host)
       if (host === appHost)
-        issues.push(`${env}: ${key} claims "${host}", the app's own host (plugin ${plugin.id})`)
+        issues.push(`${env}: ${key} claims "${host}", the app's own host (${unitName(plugin)})`)
       else if (other)
-        issues.push(`${env}: ${key} claims "${host}", already in ${other} (plugin ${plugin.id})`)
+        issues.push(`${env}: ${key} claims "${host}", already in ${other} (${unitName(plugin)})`)
       else claimed.set(host, key)
     }
   }
@@ -757,25 +780,25 @@ function publicSiteIssues(plugin: PluginResources, env: EnvName, doc: unknown): 
   const workerFirst = list(doc, 'assets.run_worker_first')
   if (JSON.stringify(workerFirst) !== JSON.stringify(PUBLIC_SITES_WORKER_FIRST)) {
     issues.push(
-      `${env}: [assets] run_worker_first must be ${JSON.stringify(PUBLIC_SITES_WORKER_FIRST)} (plugin ${plugin.id} declares publicSites); \`pnpm provision cloudflare ${env}\` writes it`
+      `${env}: [assets] run_worker_first must be ${JSON.stringify(PUBLIC_SITES_WORKER_FIRST)} (${unitName(plugin)} declares publicSites); \`pnpm provision cloudflare ${env}\` writes it`
     )
   }
   const handling = notFoundHandling(doc)
   if (handling !== undefined && handling !== PUBLIC_SITES_NOT_FOUND_HANDLING) {
     issues.push(
-      `${env}: [assets] not_found_handling must be "${PUBLIC_SITES_NOT_FOUND_HANDLING}" (plugin ${plugin.id} declares publicSites); \`pnpm provision cloudflare ${env}\` writes it`
+      `${env}: [assets] not_found_handling must be "${PUBLIC_SITES_NOT_FOUND_HANDLING}" (${unitName(plugin)} declares publicSites); \`pnpm provision cloudflare ${env}\` writes it`
     )
   }
   const key = plugin.publicSites?.hostsVar as string
   const raw = (doc as TomlDoc)?.vars && ((doc as TomlDoc).vars as TomlDoc)[key]
   const { hosts, invalid } = parseHostsVar(typeof raw === 'string' ? raw : '')
   for (const entry of invalid)
-    issues.push(`${env}: ${key} holds "${entry}", which is not a host (plugin ${plugin.id})`)
+    issues.push(`${env}: ${key} holds "${entry}", which is not a host (${unitName(plugin)})`)
   const routed = rows(doc, 'routes').map(r => String(r.pattern ?? '').toLowerCase())
   for (const host of hosts) {
     if (!routed.some(p => p === host || p.startsWith(`${host}/`)))
       issues.push(
-        `${env}: "${host}" in ${key} has no route in that toml (plugin ${plugin.id}); \`pnpm provision urls\` writes it`
+        `${env}: "${host}" in ${key} has no route in that toml (${unitName(plugin)}); \`pnpm provision urls\` writes it`
       )
   }
   return issues

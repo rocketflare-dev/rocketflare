@@ -7,7 +7,8 @@
  * the kit's as shipped (`fixtures/wrangler{,.staging}.toml`); what the app's checkout has installed, against its own tomls, is the app's
  * `packages/kit-testkit/checks/config/wrangler-parity.test.ts`. No database.
  */
-import fs from 'node:fs'
+import fs, { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import TOML from '@iarna/toml'
 import {
@@ -20,6 +21,7 @@ import {
   PUBLIC_SITES_WORKER_FIRST as WRITTEN_WORKER_FIRST,
 } from '../../src/plugins/internal/plugin-lib.mjs'
 import {
+  domainSiteResources,
   pluginBindingBlocks,
   pluginMigrationBlocks,
   pluginParityIssues,
@@ -287,6 +289,37 @@ describe('wrangler parity: public sites', () => {
         staging: doc(wide, ''),
       })
     ).toEqual([])
+  })
+
+  it('a domain with public sites is held to the same, and its hosts are routed', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'domain-sites-'))
+    try {
+      const put = (file: string, text: string) => {
+        mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
+        writeFileSync(path.join(root, file), text)
+      }
+      put('apps/web/src/app.ts', "import { hr } from './hr'\nexport const APP_DOMAINS = [hr]\n")
+      put(
+        'apps/web/src/hr/index.ts',
+        "export const hr = defineDomain({ id: 'hr', shared, publicSites: { hostsVar: 'PARITY_HOSTS', hosts, router } })\n"
+      )
+      const domains = domainSiteResources(root)
+      expect(pluginTomlVars(domains)).toEqual([])
+      expect(siteHostsFromToml(domains, 'PARITY_HOSTS = "hr.example.test"\n')).toEqual([
+        'hr.example.test',
+      ])
+      expect(
+        pluginParityIssues(app, domains, {
+          production: doc(narrow, ''),
+          staging: doc(wide, 'hr.example.test'),
+        })
+      ).toEqual([
+        expect.stringMatching(/^production: \[assets\] run_worker_first .*\(domain hr declares/),
+        expect.stringMatching(/^staging: "hr.example.test" .* has no route .*\(domain hr\)/),
+      ])
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 
   it('a toml still on a prefix list fails, whether or not it is provisioned', () => {

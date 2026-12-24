@@ -38,8 +38,7 @@ A plugin can delete the account of an outside person who has left, and the addre
 
 ## How to apply
 
-- Run `pnpm db:generate` then `pnpm db:migrate`, before deploying: the migration creates two tables, which the Worker
-  version still running ignores. <!-- applies: always -->
+None.
 
 ## Conflicts to expect
 

@@ -207,7 +207,7 @@ describe('installed plugins', () => {
     const cfg = config(createTestEnv())
     expect(
       publicSiteIssues(
-        publicSiteClaims(serverPlugins() as never, cfg),
+        publicSiteClaims(serverUnits() as never, cfg),
         new URL(cfg.APP_URL).hostname,
         cfg.PUBLIC_BODY_MAX_BYTES
       )
@@ -297,7 +297,7 @@ describe('installed plugins', () => {
   })
 
   it('answers personAttributes for roles it offers itself, and no other', () => {
-    for (const { shared, personAttributes } of serverPlugins()) {
+    for (const { shared, personAttributes } of serverUnits()) {
       const offered = Object.keys(shared.roles ?? {})
       const foreign = Object.keys(personAttributes ?? {}).filter(role => !offered.includes(role))
       expect(foreign, shared.id).toEqual([])

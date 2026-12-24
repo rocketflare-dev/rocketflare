@@ -284,8 +284,8 @@ export function pluginIds(repoRoot) {
 }
 
 /**
- * `{ dependsOn, tablePrefix, tables, problems }` read from the object literal handed to
- * `defineDomain(...)` in a domain's `index.ts`. These three are read from SOURCE, so they must be
+ * `{ dependsOn, tablePrefix, tables, publicSites, problems }` read from the object literal handed to
+ * `defineDomain(...)` in a domain's `index.ts`. The first three are read from SOURCE, so they must be
  * literals; anything else is a problem naming the property, never a silently empty edge list.
  */
 export function readDomainDefinition(source, file = 'index.ts') {
@@ -307,6 +307,7 @@ export function readDomainDefinition(source, file = 'index.ts') {
     dependsOn: [],
     tablePrefix: null,
     tables: null,
+    publicSites: null,
     problems: [],
   }
   if (!literal) return out
@@ -338,8 +339,28 @@ export function readDomainDefinition(source, file = 'index.ts') {
         })
       } else out.tablePrefix = value
     }
+    if (key === 'publicSites') {
+      const named = (prop.value.type === 'ObjectExpression' ? prop.value.properties : []).find(
+        p => p.type === 'Property' && !p.computed && p.key.name === 'hostsVar'
+      )
+      out.publicSites = { hostsVar: named ? stringOf(named.value) : null }
+    }
   }
   return out
+}
+
+/**
+ * The domains that serve public sites, as provisioning needs them: a domain has no `plugin.json`,
+ * so its `publicSites` is read from `defineDomain`. `hostsVar` is null when it is not written there
+ * as a literal; the tomls still send the site's paths to the Worker, and its hosts get no route.
+ */
+export function domainPublicSites(repoRoot) {
+  return appDomainIds(repoRoot).flatMap(id => {
+    const entry = `apps/web/src/${id}/index.ts`
+    if (!exists(repoRoot, entry)) return []
+    const { publicSites } = readDomainDefinition(read(repoRoot, entry), entry)
+    return publicSites ? [{ id, entry, hostsVar: publicSites.hostsVar }] : []
+  })
 }
 
 /**
@@ -481,7 +502,14 @@ export function readUnits(repoRoot, { manifest = null } = {}) {
     const files = trees.flatMap(t => sourceFilesUnder(repoRoot, t))
     const entry = `apps/web/src/${id}/index.ts`
     const problems = []
-    let definition = { found: false, dependsOn: [], tablePrefix: null, tables: null, problems: [] }
+    let definition = {
+      found: false,
+      dependsOn: [],
+      tablePrefix: null,
+      tables: null,
+      publicSites: null,
+      problems: [],
+    }
     if (exists(repoRoot, entry)) {
       definition = readDomainDefinition(read(repoRoot, entry), entry)
       for (const p of definition.problems) {

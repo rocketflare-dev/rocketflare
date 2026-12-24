@@ -719,21 +719,18 @@ export type { UnitKind } from '@rocketflare/kit-contracts/plugins/types'
  * exactly as it reads a plugin.
  *
  * Left out on purpose: `requires` (a domain is not installed into anything); the identity slots
- * (`loginMethods`, `ssoPolicy`, `personAttributes`), which are capabilities another app would want, so a plugin's;
- * `apiPrefixes` and `publicSites`, which need a toml edit that `pnpm provision` makes from a plugin
- * manifest a domain does not have; and the deprecated `agentTools`, which is not offered to new
- * code.
+ * (`loginMethods`, `ssoPolicy`), which are capabilities another app would want, so a plugin's;
+ * `apiPrefixes`, which needs a toml edit that `pnpm provision` makes from a plugin manifest a domain
+ * does not have; and the deprecated `agentTools`, which is not offered to new code.
+ *
+ * `publicSites`, its `visitors` included, and `personAttributes` are a domain's as well. With no
+ * manifest to read, `pnpm provision` takes `hostsVar` from `defineDomain`, so write it there as a
+ * literal; the app adds the var to both tomls itself. A domain answers `personAttributes` for the
+ * roles in its own `shared.roles`, as a plugin does.
  */
 export type DomainServerSlots<S extends SharedPlugin = SharedPlugin> = Omit<
   ServerPlugin<S>,
-  | 'shared'
-  | 'requires'
-  | 'loginMethods'
-  | 'ssoPolicy'
-  | 'publicSites'
-  | 'personAttributes'
-  | 'apiPrefixes'
-  | 'agentTools'
+  'shared' | 'requires' | 'loginMethods' | 'ssoPolicy' | 'apiPrefixes' | 'agentTools'
 >
 
 /** What `defineDomain` takes: the domain's id and contracts, its edges, and its slots. */

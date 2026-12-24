@@ -14,6 +14,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   appDomainIds,
   dependencyCycles,
+  domainPublicSites,
   incomingPluginFindings,
   readDomainDefinition,
   readUnits,
@@ -84,6 +85,19 @@ describe('reading the app from source', () => {
     expect(read.tables).toEqual(['t'])
     const bad = readDomainDefinition("defineDomain({ id: 'x', dependsOn: DEPS })")
     expect(bad.problems.map(p => p.property)).toEqual(['dependsOn'])
+  })
+
+  it('finds the domains that serve public sites, and the var each names as a literal', () => {
+    const files = {
+      'apps/web/src/app.ts': appTs('hr', 'docs', 'sales'),
+      'apps/web/src/hr/index.ts': domain('hr', ", publicSites: { hostsVar: 'HR_HOSTS', hosts }"),
+      'apps/web/src/docs/index.ts': domain('docs', ', publicSites: docsSite'),
+      'apps/web/src/sales/index.ts': domain('sales'),
+    }
+    expect(domainPublicSites(repo(files)).map(({ id, hostsVar }) => [id, hostsVar])).toEqual([
+      ['hr', 'HR_HOSTS'],
+      ['docs', null],
+    ])
   })
 })
 

@@ -33,6 +33,8 @@ A public site can sign outside people in by an emailed link, on its own host, an
 
 - `publicSites.visitors` turns it on for a plugin's or domain's site, and `personAttributes` gives each visitor what the
   plugin knows about them. `.claude/skills/rf-plugin/reference.md`, "Public site hosts"
+- A domain may declare `publicSites` and `personAttributes` in `defineDomain`, as a plugin does. Provisioning and the toml
+  checks read its `hostsVar` there
 - On such a site, and nowhere else, the kit answers `/__auth/*`. `plugin check` and the gate refuse a public site that
   declares a form there
 - Mail to an outside person comes from the organisation's name at the `EMAIL_FROM` address, or the name the site gives.
@@ -43,10 +45,9 @@ A public site can sign outside people in by an emailed link, on its own host, an
 
 ## How to apply
 
-- Run `pnpm db:generate` then `pnpm db:migrate`, before deploying: the migration adds one nullable column to
-  `user_sessions` and one to `email_outbox`, which the Worker version still running ignores. <!-- applies: always -->
 - Set `redact_query_string = true` under `[observability]`, above `[observability.logs]`, in `apps/web/wrangler.toml` and
-  `apps/web/wrangler.staging.toml`, unless the merge brought it. <!-- applies: always -->
+  `apps/web/wrangler.staging.toml`, unless the merge brought it.
+  <!-- applies: absent apps/web/wrangler*.toml ^redact_query_string\s*=\s*true -->
 
 ## Conflicts to expect
 

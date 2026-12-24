@@ -40,6 +40,7 @@ import {
   staticImports,
 } from '@rocketflare/kit-tools/plugins/internal/surface'
 import {
+  domainSiteResources,
   type EnvName,
   type PluginResources,
   pluginParityIssues,
@@ -397,7 +398,7 @@ export interface PublicSiteClaim {
   csp?: readonly PublicSiteCsp[]
 }
 
-/** The claims of every installed plugin that declares `publicSites`. */
+/** The claims of every plugin and domain that declares `publicSites`. */
 export function publicSiteClaims(
   plugins: readonly AnyServerPlugin[],
   config: AppConfig
@@ -570,7 +571,7 @@ export function installedPluginTomlIssues(
   const staging = read('wrangler.staging.toml')
   return pluginParityIssues(
     String(production.name),
-    installedPlugins(repoRoot),
+    [...installedPlugins(repoRoot), ...domainSiteResources(repoRoot)],
     { production, staging },
     options
   )

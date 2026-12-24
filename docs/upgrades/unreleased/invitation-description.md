@@ -24,8 +24,7 @@ A plugin can say what an invitation to an outside person is for, and the mail an
 
 ## How to apply
 
-- Run `pnpm db:generate` then `pnpm db:migrate`, before deploying: the migration adds one nullable column to
-  `magic_link_tokens`, which the Worker version still running ignores. <!-- applies: always -->
+None.
 
 ## Conflicts to expect
 

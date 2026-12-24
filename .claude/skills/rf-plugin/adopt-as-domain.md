@@ -3,7 +3,7 @@
 Move one only when it holds this app's own concepts, no other app installs it and no other repository imports its
 entries; otherwise it works as it is. The id and every table name stay, so there is no migration.
 
-**Before you start.** A domain cannot fill `loginMethods`, `ssoPolicy`, `publicSites` or `apiPrefixes`. A plugin that does
+**Before you start.** A domain cannot fill `loginMethods`, `ssoPolicy` or `apiPrefixes`. A plugin that does
 keeps those in a plugin: split them into a small plugin of their own, or leave the whole thing a
 plugin. A plugin never imports a domain, so another plugin that imports this one's entries, or
 names it in `requires.plugins`, moves with it or first. Start from a clean branch.

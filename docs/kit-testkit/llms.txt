@@ -285,7 +285,7 @@ pluginImportIssue fixtures/plugins:233-242 function — The import rule as one m
 publicMountIssues fixtures/plugins:243-252 function — Where a plugin may mount a route with NO auth.
 publicMountOptionIssues fixtures/plugins:253-262 function — The guards a public mount may declare (`PluginPublicMount`'s third element).
 PublicSiteClaim fixtures/plugins:263-277 interface — One plugin's `publicSites`, evaluated against a config so the rule below stays pure.
-publicSiteClaims fixtures/plugins:278-287 function — The claims of every installed plugin that declares `publicSites`.
+publicSiteClaims fixtures/plugins:278-287 function — The claims of every plugin and domain that declares `publicSites`.
 publicSiteIssues fixtures/plugins:288-297 function — What a plugin's public hosts must obey.
 queryKeyRootIssues fixtures/plugins:298-307 function — Roots a plugin declares that do not carry its namespace.
 RESERVED_PLUGIN_IDS fixtures/plugins:308-315 const

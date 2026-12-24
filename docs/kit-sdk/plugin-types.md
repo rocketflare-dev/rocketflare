@@ -165,10 +165,10 @@ type.
 The `ServerPlugin` slots an app domain may fill.
 
 ```ts
-type DomainServerSlots<S extends SharedPlugin = SharedPlugin> = Omit< ServerPlugin<S>, | 'shared' | 'requires' | 'loginMethods' | 'ssoPolicy' | 'publicSites' | 'personAttributes' | 'apiPrefixes' | 'agentTools' >
+type DomainServerSlots<S extends SharedPlugin = SharedPlugin> = Omit< ServerPlugin<S>, | 'shared' | 'requires' | 'loginMethods' | 'ssoPolicy' | 'apiPrefixes' | 'agentTools' >
 ```
 
-Members of [`ServerPlugin`](plugin-types-2.md#serverplugin), without `shared`, `requires`, `loginMethods`, `ssoPolicy`, `publicSites`, `personAttributes`, `apiPrefixes`, `agentTools`.
+Members of [`ServerPlugin`](plugin-types-2.md#serverplugin), without `shared`, `requires`, `loginMethods`, `ssoPolicy`, `apiPrefixes`, `agentTools`.
 
 ## DomainUiDefinition
 

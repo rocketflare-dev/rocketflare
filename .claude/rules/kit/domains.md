@@ -49,7 +49,9 @@ Read the file you need, never the whole folder. `example-hr` is the small one. T
   `/api/<id>`, query keys `<id>:…`, tables from
   its prefix (the id's first segment and `_`, or `tablePrefix`, or an exact `tables` list)
 - **Write `dependsOn`, `tablePrefix` and `tables` as literals**: the boundary check reads them from source
-- **A domain cannot fill** `loginMethods`, `ssoPolicy`, `publicSites` or `apiPrefixes`: those are a plugin's
+- **A domain cannot fill** `loginMethods`, `ssoPolicy` or `apiPrefixes`: those are a plugin's. It may serve
+  `publicSites`: write `hostsVar` as a literal in `defineDomain`, add the var to both tomls, then run
+  `pnpm provision cloudflare <env>` and `pnpm provision urls`
 - **`access` is live** (`'tenant'`, the default, or `'groups'`): it holds for every organisation that has not
   chosen in Settings → Domains, so changing it in code changes who gets in at the next deploy. For an organisation
   that must not change, save its mode there first

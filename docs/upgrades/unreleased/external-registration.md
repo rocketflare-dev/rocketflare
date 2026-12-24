@@ -67,8 +67,9 @@ A plugin can register outside people on its public site, or invite them, under a
 
 ## How to apply
 
-- Run `pnpm db:generate` then `pnpm db:migrate`, before deploying: the migration adds nullable columns to
-  `magic_link_tokens` and one with a default to `users`, which the Worker version still running ignores. <!-- applies: always -->
+- Run `pnpm db:generate` then `pnpm db:migrate`: two new tables, and nullable or defaulted columns on `users`,
+  `user_sessions`, `magic_link_tokens` and `email_outbox`. Migrate before deploying; the Worker version still running
+  ignores them. <!-- applies: always -->
 
 ## Conflicts to expect
 

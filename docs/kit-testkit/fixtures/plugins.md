@@ -279,7 +279,7 @@ interface PublicSiteClaim
 
 function.
 
-The claims of every installed plugin that declares `publicSites`.
+The claims of every plugin and domain that declares `publicSites`.
 
 ```ts
 function publicSiteClaims( plugins: readonly AnyServerPlugin[], config: AppConfig ): PublicSiteClaim[]

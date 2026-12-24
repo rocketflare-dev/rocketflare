@@ -17,6 +17,7 @@ import {
   users,
 } from '@kit-app/db/schema'
 import { kit } from '@kit-app/kit'
+import type { SharedPlugin } from '@rocketflare/kit-contracts/plugins/types'
 import { buildRoleContracts } from '@rocketflare/kit-contracts/registry/roles'
 import type { Database } from '@rocketflare/kit-core/db/client'
 import { checkMatrix, kitRoles, withAppRoles } from '@rocketflare/kit-core/permissions/internal'
@@ -40,6 +41,7 @@ import { type TestVisitor, visitorAs } from '@rocketflare/kit-testkit/fixtures/v
 import { and, eq, isNotNull } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { rememberForRequest } from '../../src/db'
+import { defineDomain } from '../../src/domain'
 import { createRouter } from '../../src/http'
 import { identityFor } from '../../src/identity'
 import {
@@ -399,6 +401,20 @@ const apartApp = appOf(Object.defineProperties({}, people), {
   shared: { id: 'site-fixture', label: 'site-fixture' },
   publicSites: publicSites.value,
 })
+/** The same site and people as an app's own domain declares them. */
+const domainApp = appOf(
+  defineDomain({
+    id: ID,
+    shared: plugin.shared as unknown as SharedPlugin,
+    personAttributes: { [ROLE]: async (_ctx, person) => ({ org: `domain of ${person.role}` }) },
+    publicSites: {
+      hostsVar: 'PORTAL_HOSTS',
+      hosts: plugin.publicSites.hosts,
+      router: site,
+      visitors: true,
+    },
+  })
+)
 let app = oneApp
 
 class MemoryCache {
@@ -641,6 +657,17 @@ describe.each(MODES)('signing in on a site host: %s', (_name, inMode) => {
       expect(cookiesOf(out)['__Host-visitor']).toBe('')
       // The row is gone, so the cookie is worth nothing to whoever kept it.
       expect(await (await get(d, '/teaser', me)).text()).toBe('teaser')
+    }))
+
+  it('serves a site, its visitors and their attributes for a domain of the app', () =>
+    inMode(async d => {
+      app = domainApp
+      const { user } = await partner(d)
+      await formPost(d, '/__auth/request', { email: user.email })
+      const used = await openLink(d, linkIn(d, user.email))
+      expect(used.res.status).toBe(303)
+      const page = await get(d, '/hidden', cookieHeader(used.jar))
+      expect(await page.text()).toBe(`hello ${user.email} of domain of ${ROLE}`)
     }))
 
   it('shows a page that uses nothing up, is never stored and sends no referrer', () =>
