@@ -69,6 +69,7 @@ import {
   toolInputSchema,
 } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import { noRequesterUrls } from '@rocketflare/kit-ai/tool-loop/internal/requester-urls'
+import { toolPersonOf } from '@rocketflare/kit-ai/tool-loop/internal/tool-person'
 import type { AiProvider } from '@rocketflare/kit-contracts/ai/config'
 import type { PromptKey } from '@rocketflare/kit-contracts/ai/prompts'
 import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
@@ -107,6 +108,7 @@ import { boundIntegrations } from './context-integrations'
 import { tenantEmitter } from './emit'
 import type { ContextIntegrations } from './integrations'
 import type { PluginIngestResult, PluginIngestTextInput } from './knowledge'
+import { type PersonCtx, personCtx, readOnlyPersonCtx } from './person'
 import { filesStorage } from './storage'
 import type { Database, PluginBindings, PluginConfig, PluginContext, PluginPlatform } from './types'
 
@@ -173,6 +175,7 @@ export type { EgressGuard } from '@rocketflare/kit-ai/tool-loop/internal/egress-
  */
 export type AgentToolContext = CoreAgentToolContext
 export type { ToolRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
+export type { PersonCtx } from './person'
 /** One agent an event can start, as an agent picker lists it (`listBindableAgents`). */
 export type { BindableAgent }
 /** A tool whose input schema failed to convert is a tool the model cannot see — fail loudly. */
@@ -282,6 +285,26 @@ export interface ToolCtx {
    * and the span say so.
    */
   integrations: ContextIntegrations
+  /**
+   * The person who asked, as a route's service takes them: call the function your screen's route
+   * calls, and it checks, records and refuses exactly as it does there.
+   *
+   *     handler: async input => {
+   *       const me: PersonCtx = ctx.asPerson()
+   *       return JSON.stringify(await publishPageAs(me, input))
+   *     }
+   *
+   * Their roles, groups, flags and units are today's, resolved for this chat message, this approval
+   * or this MCP call. **Call it in the handler**, never while building the list: in an agent run it
+   * throws 403 `tool_needs_person`, whoever started the run, so such a tool declares
+   * `surfaces: ['chat', 'mcp']`. A role confined to its own paths is 403 `role_confined`.
+   *
+   * Over an AI client that may only read, whatever the tool declares, the database, the store and
+   * every effect refuse a change with 403 `read_only_connection`. That covers what goes through this
+   * context: `ToolCtx`'s own `db`, `env` and `storage()`, and a `fetch`, are the tool's to answer for
+   * with `sideEffects` and `egress`.
+   */
+  asPerson(): PersonCtx
 }
 
 /** One lazy read, shared by every call of the returned function. */
@@ -334,6 +357,20 @@ export function toolCtx(ctx: AgentToolContext): ToolCtx {
       },
       ctx.scope.tenantId
     ),
+    asPerson: () => {
+      const { readOnly, ...person } = toolPersonOf(ctx)
+      const deps = {
+        ...person,
+        // The tool's own handle: the stream's in chat, and the organisation's under row-level security.
+        db: ctx.db,
+        config: ctx.cfg,
+        env: ctx.env as PluginBindings,
+        units: ctx.units,
+        contracts: ctx.contracts,
+        ...(ctx.unitId !== undefined && { unitId: ctx.unitId }),
+      }
+      return readOnly ? readOnlyPersonCtx(deps) : personCtx(deps)
+    },
   }
 }
 

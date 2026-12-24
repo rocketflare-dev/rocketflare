@@ -483,6 +483,8 @@ open to the person adds its prompts (slash commands, `mcpPrompts`) and a line to
 - ChatGPT cannot connect to a local dev server
 - A public host name pointing at a private address is stopped by the platform, not the document fetch
 - No resources, approval tools or agents
+- A read-only connection holds what a tool does through `ctx.asPerson()`. A tool that writes through its own `ctx.db`
+  or `ctx.env`, calls out with `fetch`, or ends the transaction in raw SQL is held only by what it declares
 
 An integration's tools (§17) are in that list too.
 

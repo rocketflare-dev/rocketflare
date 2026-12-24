@@ -219,6 +219,13 @@ type FakeRequestCtx = RequestCtx & RecordsAgentRuns & { readonly deferred: Reado
 
 Members of `RequestCtx` (`packages/kit-sdk/src/http.ts`):
 
+- `uuid(name: string): string` — A `:id`-style parameter that must be a UUID.
+- `valid<T>(target: 'json' | 'query' | 'param' | 'form' | 'header' | 'cookie'): T` — The value `validate('json' | 'query' | 'param', schema)` already parsed.
+- `embeddable(contentType: string): boolean` — Let a same-origin page FRAME this one response (`X-Frame-Options: SAMEORIGIN` + CSP `frame-ancestors 'self'` instead of `DENY` + `'none'`) — the opt-in `/api/files/:id` uses for the document viewer's PDF embed.
+- `detached(): DetachedCtx` — A snapshot of this context that outlives the handler.
+
+Inherited from `PersonCtx` (`packages/kit-sdk/src/person.ts`):
+
 - `readonly scope: AccessScope` — Tenant-wide visibility scope — hand it to a predicate, never to a query as a tenant id.
   - `tenantId: string`
   - `userId: string | null`
@@ -233,10 +240,7 @@ Members of `RequestCtx` (`packages/kit-sdk/src/http.ts`):
 - `guard(action: Actions, subject: Subjects): void` — 403 unless this role may `action` the `subject`.
 - `can(action: Actions, subject: Subjects): boolean` — The same question without throwing — for branching, e.g. "may they also see the archived ones".
 - `hasFeature(name: string): boolean` — `true` when this deployment ships the feature AND this organisation has it.
-- `uuid(name: string): string` — A `:id`-style parameter that must be a UUID.
-- `valid<T>(target: 'json' | 'query' | 'param' | 'form' | 'header' | 'cookie'): T` — The value `validate('json' | 'query' | 'param', schema)` already parsed.
 - `page<T>( items: T[], total: number, query: PaginationQuery ): { items: T[]; pagination: PaginationMeta }` — `{ items, pagination }` — the one list shape every consumer parses.
-- `embeddable(contentType: string): boolean` — Let a same-origin page FRAME this one response (`X-Frame-Options: SAMEORIGIN` + CSP `frame-ancestors 'self'` instead of `DENY` + `'none'`) — the opt-in `/api/files/:id` uses for the document viewer's PDF embed.
 - `defer(fn: () => Promise<unknown>): void` — Run something that may outlive the response (an email, an audit write, a nudge).
 - `enqueue(input: JobInput, options?: { delaySeconds?: number }): Promise<JobEnvelope>` — Hand work to `JOBS_QUEUE`.
 - `enqueueMany(inputs: readonly JobInput[], options?: { delaySeconds?: number }): Promise<void>` — `enqueue` for several jobs in one send.
@@ -256,7 +260,6 @@ Members of `RequestCtx` (`packages/kit-sdk/src/http.ts`):
 - `unauthorized(message?: string): never` — Throw a 401 in the error envelope.
 - `conflict(message?: string, code?: string, details?: unknown): never` — Throw a 409 in the error envelope, `details` carried as is.
 - `unavailable(message?: string, code?: string): never` — Throw a 503 in the error envelope.
-- `detached(): DetachedCtx` — A snapshot of this context that outlives the handler.
 - `readonly realtime: Realtime` — The realtime handle, for a plugin service that takes `realtime?` the way core services do.
   - `defer: Defer`
   - `hub: RealtimeHub | null`

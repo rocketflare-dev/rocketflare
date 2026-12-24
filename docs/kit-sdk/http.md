@@ -6,7 +6,7 @@
 
 **Functions:** [`clearFlowCookie`](#clearflowcookie) · [`cookieJar`](#cookiejar) · [`createRouter`](#createrouter) · [`pageWindow`](#pagewindow) · [`rateLimit`](#ratelimit) · [`readFlowCookie`](#readflowcookie) · [`requestCtx`](#requestctx) · [`setFlowCookie`](#setflowcookie) · [`validate`](#validate)
 
-**Interfaces:** [`CookieJar`](#cookiejar-1) · [`DetachedCtx`](#detachedctx) · [`PluginPublicMountOptions`](#pluginpublicmountoptions) · [`PublicSiteCsp`](#publicsitecsp) · [`PublicSiteFormPath`](#publicsiteformpath) · [`PublicSitesDeclaration`](#publicsitesdeclaration) · [`RequestCtx`](#requestctx-1) · [`RequestVisibility`](#requestvisibility) · [`UnitCookieJar`](#unitcookiejar) · [`UnitRateLimitOptions`](#unitratelimitoptions)
+**Interfaces:** [`CookieJar`](#cookiejar-1) · [`DetachedCtx`](#detachedctx) · [`PersonCtx`](#personctx) · [`PluginPublicMountOptions`](#pluginpublicmountoptions) · [`PublicSiteCsp`](#publicsitecsp) · [`PublicSiteFormPath`](#publicsiteformpath) · [`PublicSitesDeclaration`](#publicsitesdeclaration) · [`RequestCtx`](#requestctx-1) · [`RequestVisibility`](#requestvisibility) · [`UnitCookieJar`](#unitcookiejar) · [`UnitRateLimitOptions`](#unitratelimitoptions)
 
 **Types:** [`AppRouter`](#approuter) · [`PluginMount`](#pluginmount) · [`PluginPublicMount`](#pluginpublicmount)
 
@@ -89,6 +89,47 @@ function. Declared in `packages/kit-core/src/http/pagination.ts`.
 ```ts
 function pageWindow(query: PaginationQuery): { limit: number; offset: number }
 ```
+
+## PersonCtx
+
+interface. Declared in `packages/kit-sdk/src/person.ts`.
+
+The signed-in person, their organisation, and what a service does for them.
+
+```ts
+interface PersonCtx extends PluginContext, PluginAuth
+```
+
+- `readonly scope: AccessScope` — Tenant-wide visibility scope — hand it to a predicate, never to a query as a tenant id.
+- `readonly groups: readonly GroupRef[]` — The reader's groups in this organisation, each with the name of the TYPE it belongs to.
+- `readonly visibility: RequestVisibility` — Read and write who may see one of this plugin's own rows — see `RequestVisibility`.
+- `guard(action: Actions, subject: Subjects): void` — 403 unless this role may `action` the `subject`.
+- `can(action: Actions, subject: Subjects): boolean` — The same question without throwing — for branching, e.g. "may they also see the archived ones".
+- `hasFeature(name: string): boolean` — `true` when this deployment ships the feature AND this organisation has it.
+- `page<T>( items: T[], total: number, query: PaginationQuery ): { items: T[]; pagination: PaginationMeta }` — `{ items, pagination }` — the one list shape every consumer parses.
+- `defer(fn: () => Promise<unknown>): void` — Run something that may outlive the response (an email, an audit write, a nudge).
+- `enqueue(input: JobInput, options?: { delaySeconds?: number }): Promise<JobEnvelope>` — Hand work to `JOBS_QUEUE`.
+- `enqueueMany(inputs: readonly JobInput[], options?: { delaySeconds?: number }): Promise<void>` — `enqueue` for several jobs in one send.
+- `nudge(entity: string, id?: string): void` — Tell this organisation's open tabs that a family of rows moved.
+- `storage(): StorageService` — R2, or a 503 `storage_not_configured` — loud, because a silently absent bucket loses bytes.
+- `emit: TenantEmit` — Emit a declared plugin event in THIS organisation.
+- `durableObject<Id, Stub>(namespace: DurableObjectNamespaceLike<Id, Stub>, key?: string): Stub` — A per-tenant Durable Object stub.
+- `startAgentRun( input: Omit<StartAgentRunInput, 'tenantId' | 'triggeredBy'> ): Promise<StartedAgentRun>` — Start an agent run AS the signed-in person, in this organisation.
+- `answerAgentRun( runId: string, answer: { interruptId: string; status: 'resolved' | 'cancelled'; payload?: unknown } ): Promise<AgentRunInterrupt>` — Answer an ask on a run of THIS unit's own agent, as the signed-in person.
+- `cancelAgentRun(runId: string): Promise<AgentRun>` — Cancel a run of THIS unit's own agent, as the signed-in person, under the unit's own route guard, as `answerAgentRun`.
+- `settleAgentRun(runId: string): Promise<AgentRunStatus>` — Settle one of this organisation's runs against the run engine now (`settleAgentRun` in `./agent-runs`, which says what settles).
+- `readonly ai: UnitAi` — One structured model call in this organisation, on this unit's own prompt, as the signed-in person.
+- `notFound(message?: string, code?: string): never` — Throw a 404 in the error envelope.
+- `badRequest(message?: string, code?: string, details?: unknown): never` — Throw a 400 in the error envelope, `details` carried as is.
+- `forbidden(message?: string, code?: string): never` — Throw a 403 in the error envelope.
+- `unauthorized(message?: string): never` — Throw a 401 in the error envelope.
+- `conflict(message?: string, code?: string, details?: unknown): never` — Throw a 409 in the error envelope, `details` carried as is.
+- `unavailable(message?: string, code?: string): never` — Throw a 503 in the error envelope.
+- `readonly realtime: Realtime` — The realtime handle, for a plugin service that takes `realtime?` the way core services do.
+
+Inherited from [`PluginContext`](types.md#plugincontext).
+
+Inherited from [`PluginAuth`](auth.md#pluginauth).
 
 ## PluginMount
 
@@ -206,47 +247,19 @@ interface.
 What a route handler is handed.
 
 ```ts
-interface RequestCtx extends PluginContext, PluginAuth
+interface RequestCtx extends PersonCtx
 ```
 
-- `readonly scope: AccessScope` — Tenant-wide visibility scope — hand it to a predicate, never to a query as a tenant id.
-- `readonly groups: readonly GroupRef[]` — The reader's groups in this organisation, each with the name of the TYPE it belongs to.
-- `readonly visibility: RequestVisibility` — Read and write who may see one of this plugin's own rows — see `RequestVisibility`.
-- `guard(action: Actions, subject: Subjects): void` — 403 unless this role may `action` the `subject`.
-- `can(action: Actions, subject: Subjects): boolean` — The same question without throwing — for branching, e.g. "may they also see the archived ones".
-- `hasFeature(name: string): boolean` — `true` when this deployment ships the feature AND this organisation has it.
 - `uuid(name: string): string` — A `:id`-style parameter that must be a UUID.
 - `valid<T>(target: 'json' | 'query' | 'param' | 'form' | 'header' | 'cookie'): T` — The value `validate('json' | 'query' | 'param', schema)` already parsed.
-- `page<T>( items: T[], total: number, query: PaginationQuery ): { items: T[]; pagination: PaginationMeta }` — `{ items, pagination }` — the one list shape every consumer parses.
 - `embeddable(contentType: string): boolean` — Let a same-origin page FRAME this one response (`X-Frame-Options: SAMEORIGIN` + CSP `frame-ancestors 'self'` instead of `DENY` + `'none'`) — the opt-in `/api/files/:id` uses for the document viewer's PDF embed.
-- `defer(fn: () => Promise<unknown>): void` — Run something that may outlive the response (an email, an audit write, a nudge).
-- `enqueue(input: JobInput, options?: { delaySeconds?: number }): Promise<JobEnvelope>` — Hand work to `JOBS_QUEUE`.
-- `enqueueMany(inputs: readonly JobInput[], options?: { delaySeconds?: number }): Promise<void>` — `enqueue` for several jobs in one send.
-- `nudge(entity: string, id?: string): void` — Tell this organisation's open tabs that a family of rows moved.
-- `storage(): StorageService` — R2, or a 503 `storage_not_configured` — loud, because a silently absent bucket loses bytes.
-- `emit: TenantEmit` — Emit a declared plugin event in THIS organisation.
-- `durableObject<Id, Stub>(namespace: DurableObjectNamespaceLike<Id, Stub>, key?: string): Stub` — A per-tenant Durable Object stub.
-- `startAgentRun( input: Omit<StartAgentRunInput, 'tenantId' | 'triggeredBy'> ): Promise<StartedAgentRun>` — Start an agent run AS the signed-in person, in this organisation.
-- `answerAgentRun( runId: string, answer: { interruptId: string; status: 'resolved' | 'cancelled'; payload?: unknown } ): Promise<AgentRunInterrupt>` — Answer an ask on a run of THIS unit's own agent, as the signed-in person.
-- `cancelAgentRun(runId: string): Promise<AgentRun>` — Cancel a run of THIS unit's own agent, as the signed-in person, under the unit's own route guard, as `answerAgentRun`.
-- `settleAgentRun(runId: string): Promise<AgentRunStatus>` — Settle one of this organisation's runs against the run engine now (`settleAgentRun` in `./agent-runs`, which says what settles).
-- `readonly ai: UnitAi` — One structured model call in this organisation, on this unit's own prompt, as the signed-in person.
-- `notFound(message?: string, code?: string): never` — Throw a 404 in the error envelope.
-- `badRequest(message?: string, code?: string, details?: unknown): never` — Throw a 400 in the error envelope, `details` carried as is.
-- `forbidden(message?: string, code?: string): never` — Throw a 403 in the error envelope.
-- `unauthorized(message?: string): never` — Throw a 401 in the error envelope.
-- `conflict(message?: string, code?: string, details?: unknown): never` — Throw a 409 in the error envelope, `details` carried as is.
-- `unavailable(message?: string, code?: string): never` — Throw a 503 in the error envelope.
 - `detached(): DetachedCtx` — A snapshot of this context that outlives the handler.
-- `readonly realtime: Realtime` — The realtime handle, for a plugin service that takes `realtime?` the way core services do.
 
-Inherited from [`PluginContext`](types.md#plugincontext).
-
-Inherited from [`PluginAuth`](auth.md#pluginauth).
+Inherited from [`PersonCtx`](ai-2.md#personctx).
 
 ## RequestVisibility
 
-interface.
+interface. Declared in `packages/kit-sdk/src/person.ts`.
 
 Reading and writing who may see one of a plugin's own rows.
 

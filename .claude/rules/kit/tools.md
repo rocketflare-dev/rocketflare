@@ -25,6 +25,11 @@ editing `buildAgentTools`. MCP's known gaps: `docs/CONCEPTS.md` §19; trying it 
 - Read restrictable rows through the visibility helpers: `searchKnowledge(ctx, …)`,
   `visibleDocuments(scope)`, or `sharedWithMyGroups` for your own. Never `fullAccessScope`, never a
   raw query over `documents`. A hidden row and an unknown id get the same answer
+- **A tool that does what a page does calls the page's service**: type the service's parameter `PersonCtx`,
+  call it with `requestCtx(c)` in the route and `ctx.asPerson()` in the tool's handler. Declare
+  `surfaces: ['chat', 'mcp']`: an agent run has nobody to act as and gets 403 `tool_needs_person`. Never
+  call it while building the list, never catch that 403 to do the work another way, and never write
+  through `ctx.db` or `ctx.env` instead: only `asPerson()` holds a read-only MCP connection to reading
 - Offer a write tool on `ctx.can('manage', YOUR_SUBJECT)`, never on `scope.bypass`, which is row
   visibility
 

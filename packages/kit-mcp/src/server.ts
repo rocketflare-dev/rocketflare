@@ -14,11 +14,14 @@
 import { McpServer, type ScopeChallengeHandler } from '@modelcontextprotocol/server'
 import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import { mcpToolProfile } from '@rocketflare/kit-ai/tool-loop/internal/surfaces'
+import { ReadOnlyConnectionError } from '@rocketflare/kit-ai/tool-loop/internal/tool-person'
 import {
   capUntrusted,
   untrustedNotice as sourceNotice,
 } from '@rocketflare/kit-ai/tool-loop/internal/untrusted'
 import type { McpCallOutcome, McpPromptDef } from '@rocketflare/kit-contracts/mcp'
+import { pgErrorCode } from '@rocketflare/kit-core/db/client'
+import { READ_ONLY_VIOLATION } from '@rocketflare/kit-core/db/internal/read-only'
 import { isApiError } from '@rocketflare/kit-core/http/errors'
 import type { Defer } from '@rocketflare/kit-core/http/route-helpers'
 import type { Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
@@ -190,7 +193,9 @@ export async function runMcpToolCall(
     if (!tool.handler)
       return finish(errorResult('unknown_tool', 'No such tool.'), 'error', 'unknown_tool')
     raw = await tool.handler(input)
-  } catch (err) {
+  } catch (thrown) {
+    // Postgres refused a write a read-only connection's tool made as the person.
+    const err = pgErrorCode(thrown) === READ_ONLY_VIOLATION ? new ReadOnlyConnectionError() : thrown
     if (isApiError(err)) {
       const code = err.code ?? 'tool_failed'
       return finish(

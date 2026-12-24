@@ -57,37 +57,38 @@ McpToolScope ai:508-517 type — The OAuth scope an MCP call needs.
 ModelCallOptions ai:518-531 interface — Per-call model options, accepted by the tool loop, a structured call, `ctx.decide`, an agent's `meta.modelCall` and a unit's `ctx.ai.structured`.
 ModelPrivacy ai-2:9-18 type — How private one model call is.
 OnceOptions ai-2:19-31 interface — How a replay treats one `ctx.once` — see AgentContext.once.
-PickOptions ai-2:32-48 interface
-PickResult ai-2:49-61 interface
-PluginAgent ai-2:62-99 type — A plugin's agent, as `ServerPlugin.agents` takes it.
-PluginStructuredOptions ai-2:100-124 type — `callStructuredTool` minus what the runtime supplies.
-PluginToolLoopOptions ai-2:125-158 type — `runToolLoop` minus what the runtime supplies.
-recordUsage ai-2:159-168 function — Returns the cost it froze onto the row (null when the model has no price).
-SiftOptions ai-2:169-185 interface
-SiftResult ai-2:186-197 interface
-StopReason ai-2:198-205 type
-StreamingToolCall ai-2:206-219 interface
-StructuredCallOptions ai-2:220-240 interface — What `ctx.ai.structured` takes.
-StructuredOutputError ai-2:241-250 class
-Tool ai-2:251-282 interface — A tool the model may call.
-ToolApproval ai-2:283-300 interface — An answered gate, as the loop consumes it — keyed by `toolCallId` in RunToolLoopOptions.approvals, built by the runtime from the resolved rows.
-ToolAuthorization ai-2:301-310 type — `true` / `{ allow: true }` runs the call; `false` / `{ allow: false, reason }` refuses it.
-ToolCallInfo ai-2:311-323 interface — What a handler is told about the call it is answering.
-ToolCallToAuthorize ai-2:324-338 interface — What RunToolLoopOptions.authorizeTool is asked about.
-toolCtx ai-2:339-348 function — Adapt the runtime's tool context.
-ToolCtx ai-2:349-376 interface — What `ServerPlugin.tools(ctx)` is handed, spelled as the plugin surface rather than as the runtime's internal shape.
-toolInputSchema ai-2:377-386 function — JSON Schema (draft-07, `$schema` stripped) for a tool input.
-ToolLoopCheckpoint ai-2:387-401 interface — Everything a later attempt needs to carry on where this one stopped.
-ToolLoopExhaustion ai-2:402-411 type — Why a loop under a AgentPolicy ran out of road.
-ToolLoopResult ai-2:412-428 interface
-ToolLoopStep ai-2:429-441 interface
-ToolMcpOptions ai-2:442-456 interface — A tool's MCP presentation; see Tool.mcp.
-ToolRequester ai-2:457-473 interface — Who is behind a tool call, as the caller already knows it.
-ToolSurface ai-2:474-481 type
-unitAi ai-2:482-491 function — `ctx.ai` for a context bound to one organisation (a route's, an event handler's).
-UnitAi ai-2:492-503 interface — `ctx.ai` on a route, an event handler and (with a `tenantId`) a job.
-UnitAiDeps ai-2:504-521 interface — What a context's `ai` is built from.
-UsageInput ai-2:522-539 interface
+PersonCtx ai-2:32-72 interface — The signed-in person, their organisation, and what a service does for them.
+PickOptions ai-2:73-89 interface
+PickResult ai-2:90-102 interface
+PluginAgent ai-2:103-140 type — A plugin's agent, as `ServerPlugin.agents` takes it.
+PluginStructuredOptions ai-2:141-165 type — `callStructuredTool` minus what the runtime supplies.
+PluginToolLoopOptions ai-2:166-199 type — `runToolLoop` minus what the runtime supplies.
+recordUsage ai-2:200-209 function — Returns the cost it froze onto the row (null when the model has no price).
+SiftOptions ai-2:210-226 interface
+SiftResult ai-2:227-238 interface
+StopReason ai-2:239-246 type
+StreamingToolCall ai-2:247-260 interface
+StructuredCallOptions ai-2:261-281 interface — What `ctx.ai.structured` takes.
+StructuredOutputError ai-2:282-291 class
+Tool ai-2:292-323 interface — A tool the model may call.
+ToolApproval ai-2:324-341 interface — An answered gate, as the loop consumes it — keyed by `toolCallId` in RunToolLoopOptions.approvals, built by the runtime from the resolved rows.
+ToolAuthorization ai-2:342-351 type — `true` / `{ allow: true }` runs the call; `false` / `{ allow: false, reason }` refuses it.
+ToolCallInfo ai-2:352-364 interface — What a handler is told about the call it is answering.
+ToolCallToAuthorize ai-2:365-379 interface — What RunToolLoopOptions.authorizeTool is asked about.
+toolCtx ai-2:380-389 function — Adapt the runtime's tool context.
+ToolCtx ai-2:390-418 interface — What `ServerPlugin.tools(ctx)` is handed, spelled as the plugin surface rather than as the runtime's internal shape.
+toolInputSchema ai-2:419-428 function — JSON Schema (draft-07, `$schema` stripped) for a tool input.
+ToolLoopCheckpoint ai-2:429-443 interface — Everything a later attempt needs to carry on where this one stopped.
+ToolLoopExhaustion ai-2:444-453 type — Why a loop under a AgentPolicy ran out of road.
+ToolLoopResult ai-2:454-470 interface
+ToolLoopStep ai-2:471-482 interface
+ToolMcpOptions ai-3:9-23 interface — A tool's MCP presentation; see Tool.mcp.
+ToolRequester ai-3:24-40 interface — Who is behind a tool call, as the caller already knows it.
+ToolSurface ai-3:41-48 type
+unitAi ai-3:49-58 function — `ctx.ai` for a context bound to one organisation (a route's, an event handler's).
+UnitAi ai-3:59-70 interface — `ctx.ai` on a route, an event handler and (with a `tenantId`) a job.
+UnitAiDeps ai-3:71-88 interface — What a context's `ai` is built from.
+UsageInput ai-3:89-106 interface
 PluginPages assembly:11-27 interface — What a plugin's UI assembly attaches to its engine's UI half.
 PluginRoutes assembly:28-42 interface — What a plugin's server assembly attaches to its engine.
 withPages assembly:43-52 function — The UI half of a plugin as installed.
@@ -211,21 +212,22 @@ CookieJar http:41-54 interface — Read the request's cookies, write the respons
 createRouter http:55-62 function
 DetachedCtx http:63-84 interface — What survives the handler.
 pageWindow http:85-92 function
-PluginMount http:93-102 type — One entry of the mount table in `api/index.ts`.
-PluginPublicMount http:103-112 type — One UNAUTHENTICATED mount.
-PluginPublicMountOptions http:113-125 interface — How the host guards one public mount before its router runs.
-PublicSiteCsp http:126-141 interface — Developer-declared additions to the strict public CSP.
-PublicSiteFormPath http:142-153 interface
-PublicSitesDeclaration http:154-171 interface — A public website answered from the Worker on its own hostnames (`http/middleware/public-sites.ts`).
-rateLimit http:172-181 function — Rate-limit one of a unit's routes.
-readFlowCookie http:182-191 function — Read a unit's own flow cookie (`setFlowCookie` says which names).
-requestCtx http:192-201 function — Build a plugin's request context from the core one.
-RequestCtx http:202-246 interface — What a route handler is handed.
-RequestVisibility http:247-260 interface — Reading and writing who may see one of a plugin's own rows.
-setFlowCookie http:261-270 function — A unit's own in-flight auth flow (an OAuth connect's state, PKCE verifier, return path), held in a short-lived cookie the kit's own sign-in uses too.
-UnitCookieJar http:271-284 interface — A unit's own cookies, as cookieJar hands them out.
-UnitRateLimitOptions http:285-299 interface — A unit route's own rate limit.
-validate http:300-306 function
+PersonCtx http:93-133 interface — The signed-in person, their organisation, and what a service does for them.
+PluginMount http:134-143 type — One entry of the mount table in `api/index.ts`.
+PluginPublicMount http:144-153 type — One UNAUTHENTICATED mount.
+PluginPublicMountOptions http:154-166 interface — How the host guards one public mount before its router runs.
+PublicSiteCsp http:167-182 interface — Developer-declared additions to the strict public CSP.
+PublicSiteFormPath http:183-194 interface
+PublicSitesDeclaration http:195-212 interface — A public website answered from the Worker on its own hostnames (`http/middleware/public-sites.ts`).
+rateLimit http:213-222 function — Rate-limit one of a unit's routes.
+readFlowCookie http:223-232 function — Read a unit's own flow cookie (`setFlowCookie` says which names).
+requestCtx http:233-242 function — Build a plugin's request context from the core one.
+RequestCtx http:243-259 interface — What a route handler is handed.
+RequestVisibility http:260-273 interface — Reading and writing who may see one of a plugin's own rows.
+setFlowCookie http:274-283 function — A unit's own in-flight auth flow (an OAuth connect's state, PKCE verifier, return path), held in a short-lived cookie the kit's own sign-in uses too.
+UnitCookieJar http:284-297 interface — A unit's own cookies, as cookieJar hands them out.
+UnitRateLimitOptions http:298-312 interface — A unit route's own rate limit.
+validate http:313-319 function
 ExternalInvitation identity:13-23 interface
 ExternalRegistration identity:24-35 interface — What `register` answers, the same whoever has the address.
 identityFor identity:36-45 function — Both halves, bound to this request and this plugin's namespace.

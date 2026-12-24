@@ -75,6 +75,7 @@
     "./tool-loop/internal/requester-urls": "./src/tool-loop/internal/requester-urls.ts",
     "./tool-loop/internal/surface-limits": "./src/tool-loop/internal/surface-limits.ts",
     "./tool-loop/internal/surfaces": "./src/tool-loop/internal/surfaces.ts",
+    "./tool-loop/internal/tool-person": "./src/tool-loop/internal/tool-person.ts",
     "./tool-loop/internal/untrusted": "./src/tool-loop/internal/untrusted.ts",
     "./unit": "./src/unit.ts"
   },

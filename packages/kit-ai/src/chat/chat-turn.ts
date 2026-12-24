@@ -56,6 +56,8 @@ import { accessScopeOf } from '@rocketflare/kit-core/permissions/internal/access
 import { actorOfAuth } from '@rocketflare/kit-core/permissions/internal/actor'
 import { requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import { authRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
+import { trackDeferred } from '@rocketflare/kit-core/platform/internal/deferred'
+import type { Defer } from '@rocketflare/kit-core/platform/types'
 import { and, desc, eq } from 'drizzle-orm'
 import { stream } from 'hono/streaming'
 import { toolsFor, unitOfTool } from '../knowledge/tools'
@@ -71,8 +73,10 @@ import { conversations, messages } from '../schema'
 import { assertChatBudget } from '../spend/internal/budgets'
 import { recordUsage } from '../spend/usage'
 import { runStreamingChat, type Tool } from '../tool-loop/agent-loop'
+import type { AgentToolContext } from '../tool-loop/internal/context'
 import type { EgressProvenance } from '../tool-loop/internal/egress-guard'
 import { requesterUrlsFromTexts } from '../tool-loop/internal/requester-urls'
+import { withToolPerson } from '../tool-loop/internal/tool-person'
 import {
   historyMessages,
   pendingCompaction,
@@ -113,7 +117,7 @@ interface ChatTurnParams {
    * Response is returned, so every tool call would fail after the first frame — as an error frame,
    * intermittently, only where `waitUntil` really runs.
    */
-  buildTools: (db: Database) => Promise<Tool[]>
+  buildTools: (db: Database, defer: Defer) => Promise<Tool[]>
   /** Hard cap on model turns for THIS run (interactive, so lower than a Workflow's). */
   maxTurns: number
   /**
@@ -162,7 +166,13 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
       const bytes = await encoder.encode(event)
       if (bytes) await s.write(bytes)
     }
-    const tools = await params.buildTools(sdb)
+    // What a tool's service defers runs on the stream's handle, so the close below waits for it.
+    const deferred = trackDeferred(null)
+    const tools = await params.buildTools(sdb, fn => {
+      const work = fn().catch(err => logger.warn({ err }, 'Deferred side effect failed'))
+      deferred.waitUntil(work)
+      waitUntilOf(c)?.(work)
+    })
     const text = aguiTextSegmenter(emit, assistantMessageId)
     // A unit tool's cards (`Tool.cards`): sent as its own CUSTOM events and kept on the call's
     // record, so a reloaded thread shows them again. A card outside the unit's namespace is dropped.
@@ -361,10 +371,20 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
         // The connection went away while we were reporting the failure; nothing left to say.
       }
     } finally {
-      await handle.close()
+      await deferred.closeWhenSettled(handle.close)
       await tracer.flush()
     }
   })
+}
+
+/** The runtime's `waitUntil`, so work outlives a client that hangs up; none in a test or a script. */
+function waitUntilOf(c: AppContext): ((work: Promise<unknown>) => void) | null {
+  try {
+    const runtime = c.executionCtx
+    return work => runtime.waitUntil(work)
+  } catch {
+    return null
+  }
 }
 
 /**
@@ -375,12 +395,15 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
 export function chatToolsFor(
   c: AppContext,
   db: Database,
-  requesterUrls: ReadonlySet<string> = new Set()
+  requesterUrls: ReadonlySet<string> = new Set(),
+  /** Where the tools' services put work for after the answer; a stream hands its own. */
+  defer?: Defer
 ): Promise<Tool[]> {
-  const { cfg, auth } = withAuthAndDb(c)
+  const route = withAuthAndDb(c)
+  const { cfg, auth } = route
   if (!cfg.CHAT_KNOWLEDGE_TOOLS) return Promise.resolve([])
   const { units, contracts } = hostOf(c)
-  return toolsFor('chat', {
+  const ctx: AgentToolContext = {
     db,
     cfg,
     env: c.env,
@@ -402,7 +425,18 @@ export function chatToolsFor(
     // What this person typed — their own turns (a conversation has one owner) and this one. Never
     // the assistant's turns, a tool result or the summary of older turns.
     requesterUrls,
-  })
+  }
+  return toolsFor(
+    'chat',
+    withToolPerson(ctx, {
+      auth,
+      platform: platformOf(c),
+      logger: route.logger,
+      tracer: route.tracer,
+      defer: defer ?? route.defer,
+      readOnly: false,
+    })
+  )
 }
 
 /**
@@ -601,7 +635,7 @@ export async function prepareChatTurn(
     resolved,
     // `AGENT_MAX_TURNS` (30) is a budget for a Workflow step with a ten-minute timeout; an
     // interactive reply shares the Worker's CPU and subrequest budget, so it gets the lower cap.
-    buildTools: sdb => chatToolsFor(c, sdb, requesterUrls),
+    buildTools: (sdb, defer) => chatToolsFor(c, sdb, requesterUrls, defer),
     egress: { requesterUrls, earlierCalls },
     maxTurns: Math.min(cfg.AGENT_MAX_TURNS, CHAT_MAX_TOOL_TURNS),
     isFirstUserTurn,

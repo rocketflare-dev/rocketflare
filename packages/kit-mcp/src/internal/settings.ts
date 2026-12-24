@@ -14,6 +14,7 @@ import {
 } from '@rocketflare/kit-ai/tool-loop/internal/surfaces'
 import type {
   McpConnectPolicy,
+  McpScope,
   McpSettings,
   UpdateMcpSettingsRequest,
 } from '@rocketflare/kit-contracts/mcp'
@@ -102,6 +103,18 @@ export async function updateMcpSettings(
 /** A tool that changes nothing: no `sideEffects`, and its MCP scope is the read one. */
 export function isReadOnlyTool(tool: Tool): boolean {
   return tool.sideEffects !== true && mcpToolProfile(tool).scope === 'mcp:read'
+}
+
+/**
+ * May nothing be changed over this connection: its token lacks `mcp:write`, or the organisation
+ * exposes read-only tools alone. A tool says itself whether it reads; this holds what it does as the
+ * person to it (`ToolPerson.readOnly`), when it says so wrongly.
+ */
+export function isReadOnlyConnection(caller: {
+  scopes: readonly McpScope[]
+  settings: Pick<McpSettings, 'exposure'>
+}): boolean {
+  return !caller.scopes.includes('mcp:write') || caller.settings.exposure === 'read_only'
 }
 
 /**

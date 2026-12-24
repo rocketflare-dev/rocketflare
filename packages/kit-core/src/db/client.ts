@@ -55,6 +55,7 @@ import { drizzle as drizzleNeonPool } from 'drizzle-orm/neon-serverless'
 import { PgDatabase, type PgQueryResultHKT, type PgTransactionConfig } from 'drizzle-orm/pg-core'
 import { drizzle as drizzlePostgres } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
+import { readOnlyDatabase, readOnlySource } from './internal/read-only'
 import { shareRequestMemo } from './internal/request-memo'
 import { APP_ROLE } from './internal/rls'
 
@@ -507,7 +508,7 @@ function markOwnerTransactions(db: AnyDatabase, mode: TenantScopeMode): void {
 
 /** The tenant `db` is scoped to; undefined for the owner's handle. */
 export function scopedTenantOf(db: object): string | undefined {
-  return scopes.get(db)?.tenantId
+  return scopes.get(readOnlySource(db) ?? db)?.tenantId
 }
 
 /**
@@ -524,6 +525,8 @@ export function tenantDatabase<D extends object>(
   tenantId: string,
   mode?: TenantScopeMode
 ): D {
+  const source = readOnlySource(db)
+  if (source) return readOnlyDatabase(tenantDatabase(source, tenantId, mode))
   const outer = scopes.get(db)
   if (outer) {
     if (outer.tenantId !== tenantId) throw new TenantScopeConflictError(outer.tenantId, tenantId)
@@ -586,6 +589,8 @@ function markScoped(tx: AnyDatabase, tenantId: string): void {
  * scoped transaction there is no other handle to give, so it throws: use {@link asDatabaseOwner}.
  */
 export function ownerDatabase<D extends object>(db: D): D {
+  const source = readOnlySource(db)
+  if (source) return readOnlyDatabase(ownerDatabase(source))
   const scope = scopes.get(db)
   if (!scope) return db
   if (!scope.owner) throw new Error('ownerDatabase: inside a transaction, use asDatabaseOwner')
@@ -605,6 +610,8 @@ export async function asDatabaseOwner<D extends object, T>(
   db: D,
   fn: (db: D) => Promise<T>
 ): Promise<T> {
+  const source = readOnlySource(db)
+  if (source) return asDatabaseOwner(source, owner => fn(readOnlyDatabase(owner)))
   const tx = db as unknown as AnyDatabase
   const already = stepped.get(db)
   const scope = scopes.get(db)
