@@ -1437,6 +1437,18 @@ export const DIVERGENCES = [
     },
   },
   {
+    id: 'own-design',
+    reason:
+      'A design of its own (`/rf-design`) in docs/design/, with a stage `pnpm map` can start.',
+    source: 'app',
+    apply: (_root, ctx) => {
+      ctx.write(
+        'docs/design/04-stages.md',
+        '# Stages\n\n## Stage 1: Dispatch\n\n**Goal**: a crew gets its jobs.\n\n**Done when**:\n- A dispatcher assigns a ticket to a crew\n'
+      )
+    },
+  },
+  {
     id: 'replanted-own-folder',
     reason: 'A replant record in .rocketflare.json and the app’s own code in a folder of its own.',
     source: 'exit job',
