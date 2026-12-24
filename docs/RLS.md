@@ -68,9 +68,14 @@ An app made before this release has `TENANT_SCOPE_MODE = "off"` in both tomls, a
 - **Round trips**, on `postgres` through a connection delayed by 80 ms: no more than the owner's handle takes, for one
   statement, five started together, and a transaction. On `neon` a statement is still one request, and a transaction
   costs one more trip
-- **Not measured: Hyperdrive, and latency from a deployed Worker.** Compare p95 on staging before production. Every
-  scoped statement ends with a comment that keeps it out of Hyperdrive's query cache, because the cache matches on the
-  text and two organisations can send the same text
+- **On Cloudflare with Neon**: a two-organisation app on `neon`, Worker and database both in London, Postgres 17. 600
+  requests from both organisations, 40 at a time, each with seven unfiltered reads: none saw another organisation's
+  rows. Unfiltered updates and deletes touched nothing, and a queued job saw its own organisation only
+- **Latency there**, timed in the Worker, 240 of each, median then p95 in ms: one statement 6 / 7 without and 8 / 10
+  with; five together 6 / 8 and 10 / 13; a transaction of two statements 14 / 19 and 18 / 25
+- **Not measured: Hyperdrive.** Compare p95 on staging before production. Every scoped statement ends with a comment
+  that keeps it out of Hyperdrive's query cache, because the cache matches on the text and two organisations can send
+  the same text
 
 ## Rollback
 
