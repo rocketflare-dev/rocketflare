@@ -84,14 +84,7 @@ export const CARRIERS = Object.freeze([
     file: 'packages/kit-testkit/src/internal/events.ts',
     name: 'runQueuedJobs',
     reason:
-      "`@testkit/integration`: hands the test's handle to the real jobs consumer as `createDb`, so a queued job of any one type (a webhook's `integrations.inbox`, a plugin's own) runs as it does in production",
-  }),
-  Object.freeze({
-    type: 'Database',
-    file: 'packages/kit-testkit/src/internal/events.ts',
-    name: 'runQueued',
-    reason:
-      "`@testkit/integration`: hands the test's handle to the real jobs consumer as `createDb`, so a queued job of any one type (a webhook's `integrations.inbox`, a plugin's own) runs as it does in production",
+      "`@testkit/integration`: keeps the promised signature: the queued jobs run on the app's own opener, so the test's handle is not used",
   }),
   Object.freeze({
     type: 'AppConfig',
