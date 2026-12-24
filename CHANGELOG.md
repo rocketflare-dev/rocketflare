@@ -7,6 +7,11 @@ copy of the kit forward without recreating anything its owner deleted.
 If you are running a copy: `pnpm kit:upgrade` tells you which of these you are missing. The 0.x
 notes are on the [`0.52` branch](https://github.com/rocketflare-dev/rocketflare/tree/0.52/docs/upgrades).
 
+## 1.16.1 — 2026-12-24
+
+An upgrade across 1.16.0 keeps an app's own `TENANT_SCOPE_MODE` line, so row-level security turns on only when the app turns it on.
+[Porting note](docs/upgrades/1.16.1.md).
+
 ## 1.16.0 — 2026-12-24
 
 Postgres row-level security now protects organisations from each other by default in a multi-tenant app. An app that already sets `TENANT_SCOPE_MODE = "off"` keeps it off until it changes the line.

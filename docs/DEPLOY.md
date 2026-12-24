@@ -129,7 +129,7 @@ migrations, direct or pooled) and `.dev.vars` (the local database). Never copy o
 
 **To `postgres`**: `pnpm provision cloudflare <env> --driver postgres`, commit, deploy. First check that `[placement]`
 in both tomls names the database's `region`, not `mode = "smart"`: a statement costs more round trips here than under
-`neon`, so work that runs far from the database slows down more. One unplaced app's queue job took twice as long.
+`neon`, so work that runs far from the database slows down more.
 
 ## Wrangler anatomy: two files, one shape
 
