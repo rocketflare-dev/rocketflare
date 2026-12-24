@@ -58,13 +58,17 @@ branch it on the driver. For a new divergence:
 
 ## Row-level security
 
-RLS ships inert: the policies exist everywhere and nothing connects as the app role.
+On by default when `TENANCY_MODE=multi` (`docs/RLS.md`). `tenantDatabase(db, tenantId)` gives a handle whose every
+statement runs as the app role, for one organisation. A request, a tenant's job and an agent run already have one.
 
 - A table with `tenant_id` calls `tenantIsolation('<table>')`. One without is in `RLS_EXCLUDED_TABLES`
   (`internal/rls.ts`) with its reason; if it holds sign-in secrets it is in `RLS_REVOKED_TABLES` too
 - Never inline a copy of the predicate (drizzle-kit compares the SQL text), and never `FORCE ROW LEVEL
   SECURITY`: the owner connection must bypass it
-- Only `documents` and `chunks` carry `platformReadable()`
+- Only `documents` and `chunks` carry `platformReadable()`, and only `users` `formerMemberReadable()`: an organisation keeps
+  the names of people who have left it
+- Work that crosses organisations on purpose uses `asDatabaseOwner` or `ownerDatabase`, with a line in
+  `apps/web/tests/kit-only/rls-owner-allowlist.test.ts` saying why. Forgotten, the rows are missing and nothing fails
 
 ## Adding a kit table
 

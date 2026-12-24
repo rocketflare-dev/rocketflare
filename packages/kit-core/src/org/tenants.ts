@@ -20,7 +20,7 @@ import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/reg
 import { and, eq } from 'drizzle-orm'
 import type { CoreConfig } from '../config'
 import { isIdpManaged } from '../config'
-import type { KitDatabase } from '../db/client'
+import { asDatabaseOwner, type KitDatabase } from '../db/client'
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../http/errors'
 import { operationLock } from '../http/middleware/rate-limit'
 import type { AuthContext } from '../http/types'
@@ -95,10 +95,14 @@ export async function updateTenant(
   realtime?: Realtime
 ) {
   if (patch.slug) {
-    const clash = await db.query.tenants.findFirst({
-      columns: { id: true },
-      where: eq(tenants.slug, patch.slug),
-    })
+    const slug = patch.slug
+    // A slug is unique across organisations, so the clash is one this organisation cannot see.
+    const clash = await asDatabaseOwner(db, everywhere =>
+      everywhere.query.tenants.findFirst({
+        columns: { id: true },
+        where: eq(tenants.slug, slug),
+      })
+    )
     if (clash && clash.id !== tenantId)
       throw new ConflictError('That slug is already taken', 'slug_taken')
   }

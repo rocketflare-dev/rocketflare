@@ -134,7 +134,8 @@ interface AppConfigBefore {
   TENANT_ADMIN_EMAILS: string[]
   TENANT_CREATION: 'self_service' | 'admin_only'
   TENANCY_MODE: 'multi' | 'single'
-  TENANT_SCOPE_MODE: 'off' | 'enforce'
+  /** Unset follows `TENANCY_MODE` (`tenantScopeMode`). */
+  TENANT_SCOPE_MODE?: 'off' | 'enforce' | undefined
   TYPESAFE_API_KEY?: string | undefined
   ORG_WORD: string
   ORG_WORDS: string

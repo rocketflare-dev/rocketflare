@@ -732,7 +732,11 @@ describe.skipIf(EPHEMERAL || OTHER_PLUGINS)(
         roleMap: { [legacy]: role },
         added: new Set(TABLES_SINCE_0X),
       })
-      expect(compared.differences, 'after').toEqual([])
+      // The one rule 1.x added to a table 0.x had: reading people who are no longer members.
+      expect(
+        compared.differences.filter(d => !d.includes('users.users_former_member_read')),
+        'after'
+      ).toEqual([])
       expect(compared.added.filter(l => l.startsWith('table ')).sort()).toEqual(
         TABLES_SINCE_0X.map(t => `table ${t} (0 rows)`).sort()
       )

@@ -38,7 +38,7 @@
 
 import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import type { AppConfig } from '@rocketflare/kit-core/config/registry'
-import type { DatabaseHandle } from '@rocketflare/kit-core/db/client'
+import { type DatabaseHandle, tenantDatabase } from '@rocketflare/kit-core/db/client'
 import type { Actor } from '@rocketflare/kit-core/permissions/internal/actor'
 import { systemActor } from '@rocketflare/kit-core/permissions/internal/system-actor'
 import type { Duration, Step, StepOptions } from '@rocketflare/kit-core/platform/types'
@@ -104,6 +104,12 @@ interface WorkflowInvocation {
    */
   actor?: Actor
   /**
+   * The organisation the run works for (its row's or its params', never a guess): every step's `db`
+   * is then scoped to it. Absent: the actor's, when it has one; else the steps get the owner's
+   * handle and scope it themselves (`tenantDatabase`).
+   */
+  tenantId?: string
+  /**
    * The unit whose Workflow this is (a plugin's id, a domain's): whose system actor the steps run
    * as when no `actor` is handed in, as a queued job with no stamp runs as its unit's. Absent too:
    * kit-core's. A step always carries an actor.
@@ -135,6 +141,7 @@ export function workflowCtxOn(step: Step, invocation: WorkflowInvocation): Workf
   // This module dispatches a plugin's Workflow steps, so it is one of the places a system actor
   // is built (`permissions/internal/system-actor`).
   const actor = invocation.actor ?? systemActor(invocation.unit ?? KIT_UNIT_IDS.core)
+  const tenantId = invocation.tenantId ?? ('tenantId' in actor ? actor.tenantId : null)
   const seen = new Set<string>()
 
   function run<T>(
@@ -150,7 +157,7 @@ export function workflowCtxOn(step: Step, invocation: WorkflowInvocation): Workf
       const realtime = stepRealtime(platform.realtime)
       try {
         return await fn({
-          db: handle.db,
+          db: tenantId ? tenantDatabase(handle.db, tenantId) : handle.db,
           config,
           logger: logger.child({ step: name }),
           env,

@@ -433,6 +433,11 @@ addition, one per deployment. Vars go in **both** tomls; keys and headers are se
   the backend
 - **`OBSERVABILITY_CAPTURE_CONTENT = "true"` records prompts, answers and tool data, here and in the backend**
 
+- **Every span says whether row-level security held it**: `rocketflare.rls.enabled` is the setting, and
+  `rocketflare.rls.scoped` is whether the work's database handle was limited to one organisation as the span opened.
+  Each request's log line carries the same pair as `rls`. Enabled and not scoped is right for sign-in, `/api/admin/*`
+  and cleanup; on anything else, look at it
+
 Verify: send a chat message, and it is in the backend within a minute. A failed export never fails a request: look in
 `wr tail` for `tracing: OTLP export returned a non-OK status`.
 

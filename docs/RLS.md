@@ -1,74 +1,74 @@
 # Row-level security
 
-**Isolation is the tenant predicate in every query.** Postgres row-level security (RLS) ships inert
-(`TENANT_SCOPE_MODE=off`): every tenant table has its policies, but the Worker connects as the owner, which
-bypasses them. The predicate stays in every query whatever this setting says.
+Two things keep organisations apart. **Every query filters by its organisation**, and Postgres row-level security
+(RLS) checks again underneath: if a query forgets its filter, Postgres still answers with that organisation's rows only.
 
-RLS defends against a forgotten predicate. It does not defend against SQL injection: the app role can set the
-tenant itself.
+| `TENANT_SCOPE_MODE` | What happens |
+|---|---|
+| not set | `enforce` under `TENANCY_MODE = "multi"`, `off` under `"single"`, where there is no other organisation to keep out |
+| `"enforce"` | work done for an organisation runs as the `rocketflare_app` role, which the policies bind |
+| `"off"` | everything runs as the tables' owner, which bypasses them. The filter in each query is all there is |
 
-**Do not set `enforce` yet.** The kit opens no connection as the app role, and the measurements below have not
-been run.
+**It does not defend against SQL injection**: injected SQL could name another organisation, or step back to the owner.
+It is a net under a forgotten filter, so the filter stays in every query.
 
-## What ships
+## How it works
+
+The Worker keeps its one login, the owner's. `tenantDatabase(db, tenantId)` (`packages/kit-core/src/db/client.ts`) gives a
+handle over the same connection whose every statement goes out in a transaction of its own:
+
+```sql
+begin; select set_config('role', 'rocketflare_app', true), set_config('app.tenant_id', '<id>', true); <statement>; commit;
+```
+
+Both settings end with the transaction, so nothing is held open across a model call and nothing reaches the pooler's next
+borrower. `db.transaction` sets them once, at its start. There is no second password, secret or Hyperdrive config.
+
+| Scoped to its organisation | On the owner's handle |
+|---|---|
+| a request, once it has signed in; a stream it opens | sign-in, `/auth/*`, a person's own account pages |
+| `/mcp`, once the token names the caller | `/api/admin/*` |
+| a job whose payload has a `tenantId` | `tenant.purge`, and a sweep over every organisation |
+| every step of an agent run | migrations, seeds and scripts |
+| an integration's webhook, once it names its organisation | public hooks, until their handler scopes itself |
+
+`asDatabaseOwner(db, fn)` steps past RLS for a statement that crosses organisations by design; `ownerDatabase(db)` gives
+the owner's handle outside a transaction. Each use says why in a comment, and
+`apps/web/tests/kit-only/rls-owner-allowlist.test.ts` lists the kit's.
 
 The policies, the excluded tables and the coverage check: `packages/kit-core/src/db/README.md`, "Row-level security".
-The check proves that a policy exists, not that it is enforced. Every tenant may read a row of `documents` or `chunks`
-that has no tenant (the app's own guide); only the owner connection writes one.
 
-| Piece | Where | What it does |
-|---|---|---|
-| the role and grants steps of `pnpm db:migrate` | `packages/kit-tools/src/database/db-roles.ts` | create `rocketflare_app`, which cannot log in, is no superuser and does not bypass RLS; grant it data access; revoke the sign-in tables |
-| `withTenantScope(db, tenantId, mode, fn)` | `packages/kit-core/src/db/internal/tenant-scope.ts` | under `enforce`, runs `fn` in a transaction that sets `app.tenant_id` for that transaction only |
+## Is it on?
 
-The tenant must be set inside a transaction because both deployed paths (Hyperdrive, Neon's pooler) reset a
-connection between uses.
+Each request's log line carries `rls: { enabled, scoped }`, and each span `rocketflare.rls.enabled` and
+`rocketflare.rls.scoped`: the setting, and whether that work's handle was held to one organisation. Enabled and not scoped is
+right for the second column above. On anything else, look at it.
 
-## The spike: measure before `enforce`
+## Turning it on in an app that has `off`
 
-Run it for the driver the deployment uses, from `wrangler dev --remote` or a deployed preview Worker.
+An app made before this release has `TENANT_SCOPE_MODE = "off"` in both tomls, and an upgrade leaves it.
 
-- **`postgres`**: a Neon branch or your own Postgres, and two Hyperdrive configs on the direct host, one for
-  the owner and one for `rocketflare_app`
-- **`neon`**: the branch's pooled host for both roles. Skip step 2
+1. Run `pnpm db:migrate` against the environment: it lets the owner switch to the role. **Before the setting**, or every
+   scoped statement fails with `42501`
+2. `pnpm test`, with `TENANT_SCOPE_MODE=enforce` in `apps/web/.env.test`
+3. Look for reads that cross organisations. **Postgres hides rows without an error**, so one comes back empty instead of
+   failing: a list that is too short, a count that is too low, a 404 for a row that exists. Wrap it in `asDatabaseOwner`
+4. Delete the line, or set `"enforce"`, in `wrangler.staging.toml`. Leave staging for a while, then do production
+5. Watch the error rate, SQLSTATE `42501` and p95
 
-1. **Correctness.** Send 200 concurrent requests alternating tenants A and B through the transactional path.
-   No row crosses. A `select count(*)` with no predicate, inside the transaction, counts only the tenant's
-   rows. A query outside any transaction on the app connection returns no rows
-2. **Cache leak** (`postgres`). With caching on, tenant A runs `select * from <table>` with no predicate in its
-   transaction, then tenant B runs the same statement. If B sees A's rows, the app's Hyperdrive must be created
-   with `--caching-disabled`. Repeat with caching off to confirm
-3. **Latency.** Compare p50 and p95 of `BEGIN`, `set_config`, one select and `COMMIT` with a bare select, with
-   and without the `[placement]` the toml sets
-4. **Roles.** Run `pnpm db:migrate` against the branch as the project owner. `pg_roles` shows
-   `rolbypassrls = false` for `rocketflare_app`, and the owner still bypasses the policies
-5. **Pool.** Hold the transaction open for 2 seconds in 50 concurrent requests, and watch the connection count
-   and error rate
+## What has been measured
 
-**Go** if 1 passes, 2 is safe with caching off, and 3 adds less than about 10 ms at p95. Otherwise leave it
-`off`. Record the result in your own documents (`docs/app/`).
-
-## Turning `enforce` on (only after a Go)
-
-1. Open a connection as the app role and hand it to every caller of `withTenantScope`: the kit reads none. Then
-   give the Worker its credential, per environment:
-   - `postgres`: `pnpm --filter @rocketflare/web exec wrangler hyperdrive create <app>-<env>-app --connection-string="<app role url, direct host>" --caching-disabled`,
-     and a `[[hyperdrive]] binding = "HYPERDRIVE_APP"` block in **both** tomls, with a
-     `localConnectionString`
-   - `neon`: `pnpm --filter @rocketflare/web exec wrangler secret put APP_DATABASE_URL`, with the app role's
-     pooled URI
-2. Set `APP_DATABASE_URL` in the migration environment (the GitHub Environment secret, and
-   `apps/web/.dev.vars` locally). Its user must be `rocketflare_app`. Run `pnpm db:migrate` against each
-   database: it gives the role a login with that URL's password
-3. Set `TENANT_SCOPE_MODE = "enforce"` in `[vars]`: staging first, leave it there for a while, then production
-4. Watch the error rate, the count of SQLSTATE `42501`, p95 and the connection count. **A 404 for a row the
-   person should see** is the sign of a legitimate cross-tenant read with no escape hatch
-   (`packages/kit-testkit/checks/config/unscoped-allowlist.test.ts` lists the allowed ones)
+- **Correctness**, on `postgres` against a local Postgres 17 and on `neon` through its local proxy: no row crosses in 200
+  interleaved statements, and a statement with no filter sees one organisation
+- **Round trips**: a statement costs none extra, and statements that start together still travel together. A
+  transaction's settings travel with its first statement on `postgres`, and cost one more trip on `neon`
+- **Not measured: Hyperdrive, and latency from a deployed Worker.** Compare p95 on staging before production. Every
+  scoped statement ends with a comment that keeps it out of Hyperdrive's query cache, because the cache matches on the
+  text and two organisations can send the same text
 
 ## Rollback
 
-Set `TENANT_SCOPE_MODE = "off"` and deploy. There is no migration to reverse. Unsetting `APP_DATABASE_URL` does
-not take the role's login away.
+Set `TENANT_SCOPE_MODE = "off"` and deploy. There is no migration to reverse.
 
 ## After a replant: the app role's old name
 
@@ -94,7 +94,7 @@ Only for an app replanted from 0.x, whose role was `<snake>_app`. `.rocketflare.
   1. `TENANT_SCOPE_MODE=off`, and deploy
   2. `APP_DATABASE_URL` as `rocketflare_app` in the migration environment, with the same password
   3. `pnpm db:migrate`
-  4. The new user in the Worker's app-role connection, and deploy
+  4. The new user in the app's own app-role connection, if it has one, and deploy
   5. `enforce` again
 
 **Undo**: `ALTER ROLE rocketflare_app RENAME TO <snake>_app;` as the migration owner. The 0.x code then works

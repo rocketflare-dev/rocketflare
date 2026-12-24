@@ -36,7 +36,7 @@ describe('loadConfig', () => {
     // A copy's .env.test may say single; either is the .env.test shape.
     expect(['multi', 'single']).toContain(cfg.TENANCY_MODE)
     expect(cfg.SIGNUP_MODE).toBe('invite_only')
-    expect(cfg.TENANT_SCOPE_MODE).toBe('off')
+    expect(cfg.TENANT_SCOPE_MODE).toBe('enforce')
     expect(configuredOAuthProviders(cfg)).toEqual(['google', 'microsoft'])
   })
 

@@ -12,12 +12,13 @@
 import type { MiddlewareHandler } from 'hono'
 import { requestId } from 'hono/request-id'
 import { pinoLogger } from 'hono-pino'
+import { scopedTenantOf, tenantScopeMode } from '../../db/client'
 import type { LoggedError } from '../../observability/log-error'
 import { serializeError } from '../../observability/log-error'
 import { createLogger, type Logger, loggerOptionsFor } from '../../observability/logger'
 import type { Telemetry } from '../../observability/telemetry'
 import type { ConfigLoader, PlatformFactory } from '../../platform/host'
-import type { AppEnv } from '../types'
+import type { AppContext, AppEnv } from '../types'
 
 const rootLoggers = new WeakMap<object, Logger>()
 
@@ -52,6 +53,19 @@ export function requestLogPath(path: string): string {
   return path.replace(/^\/api\/invite\/[^/]+/, '/api/invite/[redacted]')
 }
 
+/** Row-level security for this request: on in this deployment, and holding its database handle. */
+function rlsBindings(c: AppContext) {
+  const config = c.get('config')
+  const db = c.get('db')
+  if (!config || !db) return {}
+  return {
+    rls: {
+      enabled: tenantScopeMode(config) === 'enforce',
+      scoped: scopedTenantOf(db) !== undefined,
+    },
+  }
+}
+
 /** `hono/request-id`: honours an incoming `X-Request-Id`, else `crypto.randomUUID()`; echoed on the response. */
 export const requestIdMiddleware: MiddlewareHandler<AppEnv> = requestId()
 
@@ -71,7 +85,7 @@ export const requestLogger = <E>(
       referRequestIdKey: 'requestId',
       // One compact line per request; the defaults dump every request/response header.
       onReqBindings: c => ({ req: { method: c.req.method, url: requestLogPath(c.req.path) } }),
-      onResBindings: c => ({ res: { status: c.res.status } }),
+      onResBindings: c => ({ res: { status: c.res.status }, ...rlsBindings(c as AppContext) }),
       // hono-pino's default message is the raw `c.error.message`: a failed query's values. The
       // error's scrubbed message instead (`serializeError`).
       onResMessage: c =>

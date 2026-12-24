@@ -111,7 +111,8 @@ export function describeRlsCoverage(): void {
     it('policies use one shared predicate on the tenant GUC', async () => {
       const live = await rows<{ policyname: string; qual: string; with_check: string }>(sql`
         SELECT policyname::text, qual::text, with_check::text FROM pg_policies
-        WHERE schemaname = 'public' AND policyname NOT LIKE '%\\_platform\\_read'`)
+        WHERE schemaname = 'public' AND policyname NOT LIKE '%\\_platform\\_read'
+          AND policyname <> 'users_former_member_read'`)
       expect(live.length).toBeGreaterThan(0)
       for (const p of live) {
         expect(p.qual, p.policyname).toContain("current_setting('app.tenant_id'")

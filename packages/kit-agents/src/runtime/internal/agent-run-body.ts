@@ -42,10 +42,11 @@ import {
 } from '@rocketflare/kit-contracts/registry/agents'
 import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
-import type {
-  DatabaseHandle,
-  DatabaseSchema,
-  SchemaDatabase,
+import {
+  type DatabaseHandle,
+  type DatabaseSchema,
+  type SchemaDatabase,
+  tenantDatabase,
 } from '@rocketflare/kit-core/db/client'
 import { loggerFor } from '@rocketflare/kit-core/observability/logger'
 import { roleMatrixOf } from '@rocketflare/kit-core/permissions/internal/abilities'
@@ -125,7 +126,7 @@ export async function runAgentRun(
   step: Step,
   {
     env,
-    openDatabase,
+    openDatabase: open,
     config: cfg,
     platform,
     units,
@@ -135,6 +136,11 @@ export async function runAgentRun(
     maxInterruptRounds = MAX_INTERRUPT_ROUNDS,
   }: AgentRunDeps
 ): Promise<ExecuteOutcome> {
+  // Every step works in the run's organisation: Postgres answers it with those rows only.
+  const openDatabase = () => {
+    const handle = open()
+    return { ...handle, db: tenantDatabase(handle.db, params.tenantId) }
+  }
   const logger = loggerFor(
     cfg,
     { handler: 'workflow', workflow: 'agent-run', ...params },

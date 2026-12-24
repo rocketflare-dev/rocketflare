@@ -36,7 +36,7 @@ import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/reg
 import { recordActivityAs } from '../activity/activity'
 import type { CoreConfig } from '../config'
 import { isIdpManaged } from '../config'
-import type { KitDatabase } from '../db/client'
+import { type KitDatabase, ownerDatabase } from '../db/client'
 import { ConflictError, ForbiddenError } from '../http/errors'
 import { holdsIn, isOwnerLevel } from '../http/middleware/internal/permissions'
 import { operationLock } from '../http/middleware/rate-limit'
@@ -235,7 +235,8 @@ export async function listMyTenants(scope: {
   auth: Pick<AuthContext, 'session' | 'tenantId' | 'actor'> & { user: { id: string } }
 }): Promise<{ items: TenantSummary[]; total: number }> {
   const { db, auth } = scope
-  const summaries = await listTenantSummaries(db, auth.user.id)
+  // Their memberships span organisations, whichever one the request is in.
+  const summaries = await listTenantSummaries(ownerDatabase(db), auth.user.id)
   const items = isApiKeySession(auth) ? summaries.filter(t => t.id === auth.tenantId) : summaries
   return { items, total: items.length }
 }

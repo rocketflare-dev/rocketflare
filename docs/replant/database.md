@@ -103,7 +103,7 @@ hand-over: drop the checkout's pre-replant test database by name, and `pnpm test
 
 Then staging (its deploy migrates), then production: the deploy workflow's `db:migrate:ci` runs
 before the Worker. The 0.x Worker keeps working against the migrated database in between: the
-new columns are nullable, and in `TENANT_SCOPE_MODE=off` nothing connects as the role.
+new columns are nullable, and in `TENANT_SCOPE_MODE=off` nothing runs as the role.
 
 **Who runs it.** The migration owner, which created the 0.x role and so holds admin option on it.
 If another role created it, the role phase stops with 42501 and prints the statement for a

@@ -2,7 +2,7 @@
  * A unit's cron task, run once per organisation by the kit: `perTenantTask` lists the active
  * tenants (a suspended organisation runs nothing), leaves out every one where the task's unit is
  * turned off (Settings → Domains), and hands the
- * task each remaining `tenantId` in turn. A LEAF — the schema and types only — because
+ * task each remaining `tenantId` in turn, with a `db` scoped to it. A LEAF — the schema and types only — because
  * `@rocketflare/kit-sdk/jobs` re-exports it and is evaluated before the unit list is.
  *
  * A unit's task that must see EVERY organisation (a cleanup that also clears an organisation
@@ -10,6 +10,7 @@
  * `allTenants: true`, and gets `ctx.tenantsOff` to skip by hand where that is right.
  */
 import { asc, eq } from 'drizzle-orm'
+import { tenantDatabase } from '../../db/client'
 import { tenants } from '../../org/tables/tenants'
 import type { ScheduledTask, TaskContext } from './scheduled'
 
@@ -57,7 +58,7 @@ export function iterateTenants(
       for (const { id } of rows) {
         if (off.has(id)) continue
         try {
-          await forEachTenant({ ...ctx, tenantId: id })
+          await forEachTenant({ ...ctx, tenantId: id, db: tenantDatabase(ctx.db, id) })
         } catch (err) {
           failed++
           ctx.logger.error({ err, tenantId: id }, `${name}: failed for one organisation`)

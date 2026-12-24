@@ -4,7 +4,7 @@
 
 Database access and the lifecycle contexts that have a `db` but no request.
 
-**Functions:** [`affected`](#affected) · [`allTables`](#alltables) · [`containsPattern`](#containspattern) · [`escapeLike`](#escapelike) · [`forgetForRequest`](#forgetforrequest) · [`isUniqueViolation`](#isuniqueviolation) · [`pgErrorCode`](#pgerrorcode) · [`prefixPattern`](#prefixpattern) · [`rememberForRequest`](#rememberforrequest) · [`rows`](#rows) · [`transaction`](#transaction)
+**Functions:** [`affected`](#affected) · [`allTables`](#alltables) · [`asDatabaseOwner`](#asdatabaseowner) · [`containsPattern`](#containspattern) · [`escapeLike`](#escapelike) · [`forgetForRequest`](#forgetforrequest) · [`isUniqueViolation`](#isuniqueviolation) · [`pgErrorCode`](#pgerrorcode) · [`prefixPattern`](#prefixpattern) · [`rememberForRequest`](#rememberforrequest) · [`rows`](#rows) · [`tenantDatabase`](#tenantdatabase) · [`transaction`](#transaction)
 
 **Interfaces:** [`HookCtx`](#hookctx) · [`SeedCtx`](#seedctx)
 
@@ -38,6 +38,16 @@ The merged drizzle schema.
 
 ```ts
 type AllTables = RegisteredSchema
+```
+
+## asDatabaseOwner
+
+function. Declared in `packages/kit-core/src/db/client.ts`.
+
+Run `fn` as the tables' owner, past row-level security.
+
+```ts
+async function asDatabaseOwner<D extends object, T>( db: D, fn: (db: D) => Promise<T> ): Promise<T>
 ```
 
 ## containsPattern
@@ -159,6 +169,16 @@ type. Declared in `packages/kit-core/src/org/tables/tenants.ts`.
 
 ```ts
 type Tenant = typeof tenants.$inferSelect
+```
+
+## tenantDatabase
+
+function. Declared in `packages/kit-core/src/db/client.ts`.
+
+`db` scoped to one organisation.
+
+```ts
+function tenantDatabase<D extends object>( db: D, tenantId: string, mode?: TenantScopeMode ): D
 ```
 
 ## transaction

@@ -161,8 +161,12 @@ const coreShape = (defaults: CoreConfigDefaults) => ({
    * addresses out of git. Unset or blank: everyone joins with the join role.
    */
   TENANT_ADMIN_EMAILS: csvList,
-  /** `enforce` wraps tenant-scoped work in a transaction with `set_config(..., true)`. */
-  TENANT_SCOPE_MODE: z.enum(['off', 'enforce']).default('off'),
+  /**
+   * Row-level security (docs/RLS.md): `enforce` has Postgres itself answer an organisation's work
+   * with that organisation's rows only; `off` leaves it to the predicate in each query. Unset:
+   * `enforce` under `TENANCY_MODE=multi`, `off` under `single` (`tenantScopeMode`, `db/client.ts`).
+   */
+  TENANT_SCOPE_MODE: z.enum(['off', 'enforce']).optional(),
   /**
    * Consulted only with `APP_ENV=development` and an `http:` `APP_URL`; undeclared in the tomls.
    * `port` (missing): the auth cookies are named for the port (`dev-session-3000`) and not

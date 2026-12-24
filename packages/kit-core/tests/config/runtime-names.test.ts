@@ -109,6 +109,8 @@ describe('traces', () => {
       integrationMcpServerId: 'rocketflare.integration.mcp_server_id',
       provider: 'rocketflare.provider',
       rfConversationId: 'rocketflare.conversation_id',
+      rlsEnabled: 'rocketflare.rls.enabled',
+      rlsScoped: 'rocketflare.rls.scoped',
       runId: 'rocketflare.run_id',
       runPending: 'rocketflare.run.pending',
       tags: 'rocketflare.tags',

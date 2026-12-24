@@ -26,6 +26,7 @@ export {
 } from './db/internal/columns'
 export {
   APP_ROLE,
+  formerMemberReadable,
   membershipIsolation,
   platformReadable,
   RLS_EXCLUDED_TABLES,

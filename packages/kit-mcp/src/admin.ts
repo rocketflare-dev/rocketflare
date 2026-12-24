@@ -32,7 +32,7 @@ import type { McpConnection } from '@rocketflare/kit-contracts/oauth'
 import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
 import { asAppConfig } from '@rocketflare/kit-core/config/registry'
-import { asAppDatabase } from '@rocketflare/kit-core/db/client'
+import { asAppDatabase, ownerDatabase } from '@rocketflare/kit-core/db/client'
 import { hasFeature } from '@rocketflare/kit-core/features/internal/flags'
 import { shipsCoreFeature } from '@rocketflare/kit-core/features/internal/resolve'
 import { NotFoundError } from '@rocketflare/kit-core/http/errors'
@@ -301,7 +301,8 @@ export async function listMyMcpConnectionsAs(
   status: ConnectionStatusFilter
 ): Promise<McpConnection[]> {
   admitOwn(deps)
-  return listMcpConnections(deps.db, deps.cfg, { userId: deps.auth.user.id, status })
+  // The person's own connections, in every organisation they belong to.
+  return listMcpConnections(ownerDatabase(deps.db), deps.cfg, { userId: deps.auth.user.id, status })
 }
 
 /** `DELETE /api/mcp-connections/:id`: one of the person's own; anyone else's is 404. */
@@ -310,7 +311,7 @@ export async function revokeMyMcpConnectionAs(
   rawId: string | undefined
 ): Promise<void> {
   admitOwn(deps)
-  await revokeOwnConnection(deps.db, {
+  await revokeOwnConnection(ownerDatabase(deps.db), {
     userId: deps.auth.user.id,
     grantId: requireUuid(rawId, 'id'),
     actor: deps.auth.actor,

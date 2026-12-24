@@ -91,6 +91,7 @@ const ADDED_SINCE = new Set([
   'DEPARTURE_KINDS const',
   'DepartureKind type',
   'emailOutbox const',
+  'formerMemberReadable function',
   'integrationActAsConsents const',
   'integrationConnections const',
   'integrationDailyCounters const',

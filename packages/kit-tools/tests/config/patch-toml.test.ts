@@ -376,7 +376,9 @@ describe('patch-toml: DATABASE_DRIVER and the [[hyperdrive]] block', () => {
   })
 
   it('inserts DATABASE_DRIVER after TENANT_SCOPE_MODE when a (pre-0.15) toml has none', () => {
-    const old = stagingText.replace(/^DATABASE_DRIVER\s*=[^\n]*\n(?:[ \t]+#[^\n]*\n)*/m, '')
+    const old = stagingText
+      .replace(/^DATABASE_DRIVER\s*=[^\n]*\n(?:[ \t]+#[^\n]*\n)*/m, '')
+      .replace(/^# TENANT_SCOPE_MODE/m, 'TENANT_SCOPE_MODE')
     expect(readTomlString(old, 'DATABASE_DRIVER')).toBeUndefined()
     expect(readDatabaseDriver(old)).toBe('postgres')
     const out = patchToml(old, { databaseDriver: 'neon' })

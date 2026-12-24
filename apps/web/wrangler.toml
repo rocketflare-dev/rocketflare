@@ -34,7 +34,7 @@ EMAIL_SENDER = "resend"                # resend | cloudflare (docs/DEPLOY.md § 
 TENANCY_MODE = "multi"                 # multi | single   (docs/CONCEPTS.md → Tenancy)
 SIGNUP_MODE = "invite_only"            # open | invite_only | approval
 #   TENANT_CREATION = "admin_only"     # self_service (default) | admin_only: only a global admin creates an organisation by hand
-TENANT_SCOPE_MODE = "off"              # off | enforce    (docs/RLS.md — enforce needs an app-role connection)
+# TENANT_SCOPE_MODE = "off"            # off | enforce    (docs/RLS.md; unset: enforce for "multi", off for "single")
 DATABASE_DRIVER = "neon"               # neon | postgres (docs/DEPLOY.md § Database driver). Missing = postgres.
                                        # neon: the DATABASE_URL Worker secret (pooled Neon URI), no Hyperdrive.
                                        # postgres: the [[hyperdrive]] block below, any Postgres. Locally .dev.vars wins.

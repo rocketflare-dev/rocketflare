@@ -1,0 +1,35 @@
+---
+breaking: false
+migrations: [0069_kit-former-members]
+areas: [db, api, jobs, agents, mcp, config, docs]
+touches_surfaces: []
+requires_surfaces: []
+manual: true
+---
+
+## What changed
+
+Postgres row-level security now protects organisations from each other by default in a multi-tenant app. An app that already sets `TENANT_SCOPE_MODE = "off"` keeps it off until it changes the line.
+
+- Unset, `TENANT_SCOPE_MODE` is `enforce` under `TENANCY_MODE=multi` and `off` under `single`; the shipped tomls no longer set it.
+- A signed-in request, a job with a `tenantId`, an agent run and an `/mcp` call each get a `db` that Postgres limits to their organisation.
+- The Worker keeps its one database login: `pnpm db:migrate` lets that login switch to `rocketflare_app`, with no new secret or Hyperdrive.
+- `@rocketflare/kit-sdk/db` exports `tenantDatabase` and `asDatabaseOwner`, and `workflowCtxOn`'s invocation takes an optional `tenantId`.
+- Spans carry `rocketflare.rls.enabled` and `rocketflare.rls.scoped`, and the request log line `rls`.
+- An organisation can still read the names of people who have left it (a policy on `users`).
+
+## How to apply
+
+- Run `pnpm db:migrate` in every environment before `TENANT_SCOPE_MODE` changes there. Without it every scoped statement fails with `42501`. <!-- applies: always -->
+- Decide whether to turn row-level security on, following `docs/RLS.md` "Turning it on in an app that has `off`": staging first. <!-- applies: grep apps/web/wrangler*.toml ^TENANT_SCOPE_MODE\s*=\s*"off" -->
+- Check the app's own reads that cross organisations and wrap each in `asDatabaseOwner`: with row-level security on they come back short, with no error. <!-- applies: always -->
+
+## Conflicts to expect
+
+- `apps/web/wrangler.toml` and `apps/web/wrangler.staging.toml` → the `TENANT_SCOPE_MODE` line is now a comment → keep the app's own line until it turns row-level security on.
+- `apps/web/.env.test` → `TENANT_SCOPE_MODE=enforce` → take the kit's.
+
+## Verify
+
+- `pnpm test api` passes with `TENANT_SCOPE_MODE=enforce` in `apps/web/.env.test`.
+- `pnpm gate` passes.

@@ -21,6 +21,7 @@ export const tracerMiddleware = createMiddleware<AppEnv>(async (c, next) => {
     logger: c.get('logger'),
     store: ownConnectionSpanStore(c.get('openDatabase') ?? null),
     telemetry: platformOf(c).telemetry,
+    db: () => c.get('db'),
     origin: { kind: 'request' },
   })
   c.set('tracer', tracer)

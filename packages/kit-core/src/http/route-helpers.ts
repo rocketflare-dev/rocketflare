@@ -18,7 +18,7 @@
  */
 import type { PinoLogger } from 'hono-pino'
 import type { AppConfig } from '../config/registry'
-import type { Database, DatabaseHandle } from '../db/client'
+import { type Database, type DatabaseHandle, ownerDatabase } from '../db/client'
 import { assertAccountSession } from '../identity/api-keys/internal/api-key-session'
 import { noopTracer, type Tracer } from '../observability/internal/tracer'
 import { requireUuid } from '../permissions/internal/assert-can'
@@ -80,11 +80,12 @@ export function withAuth(c: AppContext): TenantFreeRouteContext {
  * Tenant-free, and reaching past the current organisation into the person's account. An API key
  * belongs to ONE organisation: it may act there and on its creator's own profile, never on the
  * creator's other organisations, invitations or access requests — so a key is refused here.
+ * Its `db` is the owner's handle: what the person belongs to spans organisations.
  */
 export function withAccountAuth(c: AppContext): TenantFreeRouteContext {
   const ctx = withAuth(c)
   assertAccountSession(ctx.auth)
-  return ctx
+  return { ...ctx, db: ownerDatabase(ctx.db) }
 }
 
 /** A router mounted without `tracerMiddleware` (tests of a bare router) still gets a tracer. */

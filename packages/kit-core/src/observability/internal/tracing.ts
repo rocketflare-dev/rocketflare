@@ -9,10 +9,12 @@
  * (`platform.telemetry`, `../telemetry.ts`); the no-op when there is none.
  */
 import type { CoreConfig } from '../../config'
+import { scopedTenantOf, tenantScopeMode } from '../../db/client'
 import type { Logger } from '../logger'
 import { createOtlpExporter, type OtlpProtocol } from '../otlp-fetch'
 import type { Telemetry, TraceOrigin } from '../telemetry'
 import { withActiveSpan } from './context'
+import { ATTR } from './genai-attributes'
 import { createTracer, type SpanSink } from './recorder'
 import { noopTracer, type TraceHandle, type TraceParams, type Tracer } from './tracer'
 
@@ -112,6 +114,11 @@ export interface TracerForOptions {
    * sinks, beside the two above and unchanged by them. Consulted only with `origin` given.
    */
   telemetry?: Telemetry | null
+  /**
+   * The database handle the traced work uses, asked as each span opens (a request's becomes its
+   * organisation's once it has signed in): says whether row-level security held it.
+   */
+  db?: () => object | undefined
   /** Which tracer this is, for the app's `spanSink`. */
   origin?: TraceOrigin
 }
@@ -147,8 +154,16 @@ export function tracerFor(cfg: CoreConfig, options: TracerForOptions = {}): Trac
   const appSink = options.origin && options.telemetry?.spanSink?.(options.origin)
   if (appSink) sinks.push(appSink)
   if (sinks.length === 0) return noopTracer
+  const rlsEnabled = tenantScopeMode(cfg) === 'enforce'
   return createTracer({
     sinks,
+    attributes: () => {
+      const db = options.db?.()
+      return {
+        [ATTR.rlsEnabled]: rlsEnabled,
+        ...(db && { [ATTR.rlsScoped]: scopedTenantOf(db) !== undefined }),
+      }
+    },
     captureContent: cfg.OBSERVABILITY_CAPTURE_CONTENT,
     logger: options.logger,
   })

@@ -19,7 +19,7 @@ import { recordActivityAs } from '../activity/activity'
 import { type CoreConfig, orgWordsOf } from '../config'
 import { hashToken } from '../crypto/internal/hash'
 import { randomToken } from '../crypto/internal/ids'
-import type { KitDatabase } from '../db/client'
+import { asDatabaseOwner, type KitDatabase } from '../db/client'
 import { enqueueOutboxEmail, type OutboxRef, writeOutboxEmail } from '../email/internal/outbox'
 import { invitationEmail } from '../email/outbound'
 import {
@@ -492,20 +492,23 @@ export async function revokeInvitationsIssuedBy(
   input: { tenantId: string; userId: string; roles?: readonly InvitationRole[] }
 ): Promise<string[]> {
   if (input.roles?.length === 0) return []
-  const revoked = await tx
-    .update(teamInvitations)
-    .set({ revokedAt: new Date() })
-    .where(
-      and(
-        eq(teamInvitations.tenantId, input.tenantId),
-        eq(teamInvitations.invitedByUserId, input.userId),
-        input.roles ? inArray(teamInvitations.role, [...input.roles]) : undefined,
-        isNull(teamInvitations.acceptedAt),
-        isNull(teamInvitations.revokedAt),
-        sql`NOT EXISTS (SELECT 1 FROM ${users} WHERE ${users.id} = ${input.userId} AND ${users.isGlobalAdmin})`
+  // The issuer's platform flag decides, whether or not the organisation can still see them.
+  const revoked = await asDatabaseOwner(tx, owner =>
+    owner
+      .update(teamInvitations)
+      .set({ revokedAt: new Date() })
+      .where(
+        and(
+          eq(teamInvitations.tenantId, input.tenantId),
+          eq(teamInvitations.invitedByUserId, input.userId),
+          input.roles ? inArray(teamInvitations.role, [...input.roles]) : undefined,
+          isNull(teamInvitations.acceptedAt),
+          isNull(teamInvitations.revokedAt),
+          sql`NOT EXISTS (SELECT 1 FROM ${users} WHERE ${users.id} = ${input.userId} AND ${users.isGlobalAdmin})`
+        )
       )
-    )
-    .returning({ id: teamInvitations.id })
+      .returning({ id: teamInvitations.id })
+  )
   return revoked.map(row => row.id)
 }
 

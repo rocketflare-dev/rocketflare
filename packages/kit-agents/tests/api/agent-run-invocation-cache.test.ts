@@ -167,6 +167,7 @@ describe('the Workflow’s steps', () => {
     // Then the integrations' reads (the organisation's flags where the run does not carry them, its
     // turned-on integrations and its AI tool connections), which follow the gates. Accepted by the
     // owner on 2026-12-23, as for the MCP tool list.
-    expect(roundTrips(prelude)).toBe(4)
+    // (The first write's transaction names its organisation in the same trip as the write.)
+    expect(roundTrips(prelude, s => !s.text.includes('set_config'))).toBe(4)
   })
 })

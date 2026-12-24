@@ -484,6 +484,13 @@
       "when": 1797975823710,
       "tag": "0068_kit-integrations-webhooks-outbound",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1798094712129,
+      "tag": "0069_kit-former-members",
+      "breakpoints": true
     }
   ]
 }

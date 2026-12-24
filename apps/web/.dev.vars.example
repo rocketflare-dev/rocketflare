@@ -175,6 +175,6 @@ OTEL_EXPORTER_OTLP_HEADERS=
 # Link-out for `traces show`: {traceId} is substituted.
 OBSERVABILITY_TRACE_URL=
 
-# --- RLS (see docs/RLS.md) — leave as-is unless running the enforce spike ---------------
+# --- RLS (docs/RLS.md): needs nothing here. Only for a connection of your own as the app role ---
 # App-role credential for packages/kit-tools/src/database/db-roles.ts; username must equal APP_ROLE in src/db/schema/rls.ts
 APP_DATABASE_URL=

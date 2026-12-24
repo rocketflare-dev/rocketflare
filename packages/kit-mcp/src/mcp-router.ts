@@ -18,17 +18,17 @@
  * 6. the caller's tools: `toolsFor('mcp')` built from THEIR access scope and CASL grant, then
  *    the organisation's exposure — once, outside the SDK's server factory — and the prompts and
  *    instruction lines of the units open to them (`mcpPromptsFor`, `mcpUnitInstructionsFor`);
- * 7. the SDK's handler, inside the tenant scope, with the response buffered so no tool runs
- *    after the scope's transaction has closed.
+ * 7. the SDK's handler, on the organisation's database handle, with the response buffered so no
+ *    tool runs after that handle has closed.
  *
  * The SDK and `server.ts` are imported at step 7, on the first call that reaches it, never at
  * Worker startup (CONCEPTS §10, "Worker startup"): a deployment without `mcp` never compiles them.
  */
 
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
-import { withTenantScope } from '@rocketflare/kit-core/db/internal/tenant-scope'
 import { shipsCoreFeature } from '@rocketflare/kit-core/features/internal/resolve'
 import { NotFoundError } from '@rocketflare/kit-core/http/errors'
+import { scopeToTenant } from '@rocketflare/kit-core/http/middleware/auth'
 import { allowedOrigins } from '@rocketflare/kit-core/http/middleware/cors'
 import { isAllowedOrigin } from '@rocketflare/kit-core/http/middleware/csrf'
 import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
@@ -213,68 +213,69 @@ async function serve(c: AppContext, slug: string | undefined): Promise<Response>
     }
   })()
 
-  return withTenantScope(db, auth.tenantId, cfg.TENANT_SCOPE_MODE, async sdb => {
-    const tools = !forTools
-      ? []
-      : await mcpToolsFor({
-          db: sdb,
-          cfg,
-          env: c.env,
-          // A tool's enqueue is the caller's: stamped with the person the token was issued to.
-          platform: platformActingAs(platformOf(c), auth.actor),
-          ...hostOf(c),
-          auth,
-          settings: caller.settings,
-        })
-    // Pure, from the caller already resolved: only a message that may read the list builds it.
-    const prompts =
-      message.method === undefined || message.method.startsWith('prompts/')
-        ? mcpPromptsFor({ units: unitsOf(c), auth })
-        : []
-    // On every message, not only with the tools: `initialize`, which carries the instructions,
-    // builds no tool list.
-    const unitInstructions = mcpUnitInstructionsFor({ units: unitsOf(c), auth })
+  // From here on the organisation's own handle, as `authMiddleware` does for every other request.
+  scopeToTenant(c, auth.tenantId)
+  const sdb = c.get('db')
+  const tools = !forTools
+    ? []
+    : await mcpToolsFor({
+        db: sdb,
+        cfg,
+        env: c.env,
+        // A tool's enqueue is the caller's: stamped with the person the token was issued to.
+        platform: platformActingAs(platformOf(c), auth.actor),
+        ...hostOf(c),
+        auth,
+        settings: caller.settings,
+      })
+  // Pure, from the caller already resolved: only a message that may read the list builds it.
+  const prompts =
+    message.method === undefined || message.method.startsWith('prompts/')
+      ? mcpPromptsFor({ units: unitsOf(c), auth })
+      : []
+  // On every message, not only with the tools: `initialize`, which carries the instructions,
+  // builds no tool list.
+  const unitInstructions = mcpUnitInstructionsFor({ units: unitsOf(c), auth })
 
-    const [{ createMcpHandler }, { buildMcpServer }] = await Promise.all([
-      import('@modelcontextprotocol/server'),
-      import('./server'),
-    ])
-    const handler = createMcpHandler(
-      () =>
-        buildMcpServer(
-          {
-            caller,
-            cfg,
-            db,
-            rateLimiter: platformOf(c).rateLimiter,
-            logger: c.get('logger'),
-            tracer,
-            defer,
-          },
-          tools,
-          prompts,
-          unitInstructions
-        ),
-      {
-        // `auto` answers one JSON body unless a handler emits a message before its result, which
-        // none here does; `json` would say the same and log a warning on every request.
-        responseMode: 'auto',
-        onerror: err => c.get('logger').debug({ err }, 'mcp: request rejected'),
-      }
-    )
-    const res = await handler.fetch(c.req.raw, {
-      authInfo: {
-        token: '',
-        clientId: caller.grant.clientId,
-        scopes: caller.scopes,
-        resourceMetadataUrl: mcpResourceMetadataUrl(resource),
-      },
-    })
-    // Buffered inside the scope: the 2025-era leg answers as an SSE stream whose body is written
-    // as the handler runs, and a tool must never run after the scoped transaction has ended.
-    const body = await res.arrayBuffer()
-    return new Response(body, { status: res.status, headers: res.headers })
+  const [{ createMcpHandler }, { buildMcpServer }] = await Promise.all([
+    import('@modelcontextprotocol/server'),
+    import('./server'),
+  ])
+  const handler = createMcpHandler(
+    () =>
+      buildMcpServer(
+        {
+          caller,
+          cfg,
+          db: sdb,
+          rateLimiter: platformOf(c).rateLimiter,
+          logger: c.get('logger'),
+          tracer,
+          defer,
+        },
+        tools,
+        prompts,
+        unitInstructions
+      ),
+    {
+      // `auto` answers one JSON body unless a handler emits a message before its result, which
+      // none here does; `json` would say the same and log a warning on every request.
+      responseMode: 'auto',
+      onerror: err => c.get('logger').debug({ err }, 'mcp: request rejected'),
+    }
+  )
+  const res = await handler.fetch(c.req.raw, {
+    authInfo: {
+      token: '',
+      clientId: caller.grant.clientId,
+      scopes: caller.scopes,
+      resourceMetadataUrl: mcpResourceMetadataUrl(resource),
+    },
   })
+  // Buffered: the 2025-era leg answers as an SSE stream whose body is written as the handler
+  // runs, and a tool must never run after the request's handle has closed.
+  const body = await res.arrayBuffer()
+  return new Response(body, { status: res.status, headers: res.headers })
 }
 
 mcpRouter.all('/', c => serve(c, undefined))
