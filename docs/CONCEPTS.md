@@ -36,8 +36,9 @@ surface. A suspended organisation is closed and runs nothing; a deleted one casc
 - **Roles**: conditions exist on runs, documents and files only, and "only their own documents" cannot be expressed
   for reads; built-in labels are fixed; there are no per-tenant roles; a published plugin that compares built-in names
   ignores an added role; a role without `read Document` still reads documents through the knowledge tools
-- **External roles**: nothing in the kit registers a person into one yet, so a membership in one is written by the app's
-  or a plugin's own code; inviting an address tells a role that may not see them that it is a member; the screen they get after signing in on the app's host does not say why it is empty
+- **External roles**: a person is registered or invited into one by the plugin that offers it (`identityFor(c, id)`,
+  "Identity and SSO" in `.claude/skills/rf-plugin/reference.md`), but the page their link opens, and a session on a
+  public site, are not built yet, so a registration cannot be finished; inviting an address as staff tells a role that may not see them that it is a member; the screen they get after signing in on the app's host does not say why it is empty
 - **Units**: login methods, `ssoPolicy` and tenant hooks are not gated by the switch, because they run before an
   organisation is known; a public site may serve a cached page for about a minute after it is turned off; an
   organisation that never chose an access mode follows the unit's declared default when the code changes it
@@ -79,6 +80,9 @@ decision is in kit-core's `identity/`, so an app may rewrite a login route and k
   joined by hand
 - **Plugin sign-in**: the kit trusts the plugin for the subject, the email and the organisation, and nothing checks
   that the id given to `identityFor` is the caller's own. `deprovision` blocks the person only in `single` mode
+- **External people**: a public site signs in by emailed link only; the mail has one plain layout; the last link asked
+  for does not end the earlier ones; an external person who invites is not told that the invitation cannot work;
+  `kit.member.joined` and `kit.member.left` are sent for external people only
 - **SSO required**: sessions that already exist are not ended, API keys are untouched, and linking a provider to a
   signed-in account is not checked
 

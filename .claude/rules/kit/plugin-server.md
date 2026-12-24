@@ -72,6 +72,10 @@ Writing an agent: `.claude/rules/kit/agents.md`.
   session, cookie or membership. **Both trust you about the tenant: prove it first**
 - `linkByEmail: true` only for a domain the connection proved it owns, or one tenant's provider can
   sign in as anyone
+- An outside person joins by `identityFor(c, '<id>').register(…)` on a public site host or `.invite(…)` from a
+  signed-in page, under an external role your shared entry offers. **The kit does not ask whether the caller may
+  invite, revoke or remove: check it first.** Write their profile in `onExternalMemberAdmitted`, never before: until
+  the link is used nobody has proved the address
 - `ssoPolicy` answers `required` only for a proved domain, with `tenantId`, and `connectionId` when
   tenants have their own connections. **Every new sign-in path asks the policy before it admits**, and
   a policy that throws refuses the sign-in
@@ -140,7 +144,8 @@ Writing an agent: `.claude/rules/kit/agents.md`.
   `onTenantStatusChanged`), through its `after.platform`: those jobs run as your unit, so they are not
   refused for the person who acted
 - **Part of the operation, and a throw fails it**: `onMembershipEnded` (inside the transaction: write on
-  `tx`, no network) and `onTenantSuspended`. Use them for access that must end with the operation
+  `tx`, no network), `onExternalMemberAdmitted` (the same, for the plugin that offers the role; `event.profile` is
+  untrusted input, so parse it) and `onTenantSuspended`. Use them for access that must end with the operation
 - `onTenantDeleting` runs before the cascade and may `{ refuse: '<reason>' }`, a 409 nothing overrides; one
   that throws or outlives 10 s is a 409 a global admin may force past. Do nothing irreversible outside
   Postgres there. `onTenantDeleted` is for state the cascade cannot reach: derive a Durable

@@ -201,6 +201,23 @@ mints the session and answers the redirect, refusals included. Namespace `subjec
 | `domain_unavailable` | the plugin is turned off there |
 | always refused | linking by email to a `BOOTSTRAP_ADMIN_EMAILS` address |
 
+**`identityFor(c, '<id>')` for outside people**, under an external role the shared entry offers in `roles`:
+
+| Call | From | Organisation |
+|---|---|---|
+| `register({ email, role, redirectTo, profile? })` | a declared form of the plugin's public site | the host's |
+| `invite({ email, role, host, redirectTo })`, `revokeInvitation({ invitationId })`, `endMembership({ userId })` | a page the caller is signed in on | the caller's |
+
+- `register` answers nothing, and the same nothing for every address. Check Turnstile first, call it last, show one message.
+- Nobody is written until the link is used. `hooks.onExternalMemberAdmitted(tx, event)` then runs in the transaction
+  that writes the membership. `event.profile` is what the form sent (4 KB of JSON at most), unproved and untrusted.
+- `kit.member.joined` and `kit.member.left` follow the commit, best effort, for external people only.
+- A person who left or was removed cannot register again. An invitation sent afterwards brings them back.
+- An invitation ends with its sender's membership or a block. Revoke it yourself when the sender only loses your
+  plugin's right to invite.
+- Under `TENANCY_MODE=multi` the host must be bound by tenant id ("Public site hosts"), else 403 `site_not_bound`.
+- Codes, limits and what staff are told that an outside inviter is not: the doc comments in `packages/kit-sdk/src/identity.ts`.
+
 **`provisionFor(ctx, '<id>')`** is the half without a cookie, for SCIM or a sync job: `findUser`,
 `upsertUser`, `setMembership`, `removeMembership`, `deprovision`, `listMembers`. A suspended tenant answers
 403 `tenant_suspended`.

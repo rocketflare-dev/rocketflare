@@ -54,8 +54,10 @@ counts as deployed.
 Every role boundary is a security boundary: the app's matrix (`kit.roles` in `apps/web/src/kit.ts`,
 `.claude/skills/rf-how-do-i/roles.md`) and the rules that read it (`packages/kit-core/src/permissions/`). `TENANCY_MODE`,
 `SIGNUP_MODE`, `OIDC_MANAGED_TENANCY` and `AUTH_OIDC_ONLY` each change who may be admitted, and each
-is a promise to check in every path that admits someone. A removal or a departure is one too: every path that ends a
-membership records it (`tenant_departures`), and sign-in's single-tenant join never undoes it.
+is a promise to check in every path that admits someone. `SIGNUP_MODE` does not govern an external person's
+registration or invitation: a plugin that offers the role and a host bound to the organisation do. A removal or a departure is one too: every path that ends a
+membership records it (`tenant_departures`), and sign-in's single-tenant join never undoes it. Nor does a registration
+on a public site; an invitation sent after the departure does.
 
 ## Trust boundaries and untrusted input
 
@@ -256,6 +258,13 @@ and the tests are the control.
   router without `Cookie` or `Authorization`.
 - A public site host's organisation (`publicCtx(c).site`) is the deployment's config read by the kit, never
   the request's or the plugin's. `tenant.by` says whether the config named it by id.
+- An external person's link (`identityFor(c, id).register` and `.invite`,
+  `packages/kit-core/src/identity/sign-in/`) works once, on the host and for the organisation
+  it was sent for, and gives only an external role the calling plugin offers. It is never redeemable at the app's own
+  sign-in, nor an ordinary link on a site host. Using it changes no existing membership and no platform right. A
+  registering visitor is told nothing about an address, whatever it is; staff who invite are told; an external person
+  who invites is not. What the visitor typed (`event.profile`) reaches the plugin unproved. Who may invite, revoke
+  and remove is the plugin's to check.
 - `sealSecret` / `openSecret` are AES-GCM under the deployment's key, and `signState` /
   `verifyState` are HMAC with a purpose and an expiry.
 - `pnpm plugin check` and the host's `packages/kit-testkit/checks/config/plugins.test.ts` refuse an id that names the

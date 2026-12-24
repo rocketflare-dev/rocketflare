@@ -4,7 +4,7 @@
 
 The Worker half of a plugin.
 
-**Interfaces:** [`AfterCommitContext`](#aftercommitcontext) · [`AuthedOutsideMount`](#authedoutsidemount) · [`ChatCardContext`](#chatcardcontext) · [`ChatCardProps`](#chatcardprops) · [`DomainDefinition`](#domaindefinition) · [`DomainUiDefinition`](#domainuidefinition) · [`McpPromptDef`](#mcppromptdef) · [`MembershipEnded`](#membershipended) · [`NavBadgeSource`](#navbadgesource) · [`PluginNavGroup`](#pluginnavgroup) · [`PluginPublicMountOptions`](#pluginpublicmountoptions) · [`PluginRequires`](#pluginrequires) · [`PluginRouteFields`](#pluginroutefields) · [`PluginSeedContext`](#pluginseedcontext) · [`PluginSettingsTab`](#pluginsettingstab) · [`PublicOutsideMount`](#publicoutsidemount) · [`PublicSiteCsp`](#publicsitecsp) · [`PublicSiteFormPath`](#publicsiteformpath) · [`PublicSitesDeclaration`](#publicsitesdeclaration) · [`ServerDomain`](#serverdomain) · [`ServerPlugin`](plugin-types-2.md#serverplugin) · [`TenantDeletionRefusal`](plugin-types-2.md#tenantdeletionrefusal) · [`TenantSuspendedContext`](plugin-types-2.md#tenantsuspendedcontext) · [`UiDomain`](plugin-types-2.md#uidomain) · [`UiPlugin`](plugin-types-2.md#uiplugin) · [`UnitSection`](plugin-types-2.md#unitsection) · [`UnitSectionProps`](plugin-types-2.md#unitsectionprops) · [`UserMenuLink`](plugin-types-2.md#usermenulink)
+**Interfaces:** [`AfterCommitContext`](#aftercommitcontext) · [`AuthedOutsideMount`](#authedoutsidemount) · [`ChatCardContext`](#chatcardcontext) · [`ChatCardProps`](#chatcardprops) · [`DomainDefinition`](#domaindefinition) · [`DomainUiDefinition`](#domainuidefinition) · [`ExternalMemberAdmitted`](#externalmemberadmitted) · [`McpPromptDef`](#mcppromptdef) · [`MembershipEnded`](#membershipended) · [`NavBadgeSource`](#navbadgesource) · [`PluginNavGroup`](#pluginnavgroup) · [`PluginPublicMountOptions`](#pluginpublicmountoptions) · [`PluginRequires`](#pluginrequires) · [`PluginRouteFields`](#pluginroutefields) · [`PluginSeedContext`](#pluginseedcontext) · [`PluginSettingsTab`](#pluginsettingstab) · [`PublicOutsideMount`](#publicoutsidemount) · [`PublicSiteCsp`](#publicsitecsp) · [`PublicSiteFormPath`](#publicsiteformpath) · [`PublicSitesDeclaration`](#publicsitesdeclaration) · [`ServerDomain`](#serverdomain) · [`ServerPlugin`](plugin-types-2.md#serverplugin) · [`TenantDeletionRefusal`](plugin-types-2.md#tenantdeletionrefusal) · [`TenantSuspendedContext`](plugin-types-2.md#tenantsuspendedcontext) · [`UiDomain`](plugin-types-2.md#uidomain) · [`UiPlugin`](plugin-types-2.md#uiplugin) · [`UnitSection`](plugin-types-2.md#unitsection) · [`UnitSectionProps`](plugin-types-2.md#unitsectionprops) · [`UserMenuLink`](plugin-types-2.md#usermenulink)
 
 **Types:** [`AnyServerDomain`](#anyserverdomain) · [`AnyServerPlugin`](#anyserverplugin) · [`AnyUiDomain`](#anyuidomain) · [`AnyUiPlugin`](#anyuiplugin) · [`ChatCards`](#chatcards) · [`DomainServerSlots`](#domainserverslots) · [`MountedRouter`](#mountedrouter) · [`NotificationLinkFn`](#notificationlinkfn) · [`NotificationLinks`](#notificationlinks) · [`PluginHeaderItem`](#pluginheaderitem) · [`PluginHeaderPlacement`](#pluginheaderplacement) · [`PluginHomeCard`](#pluginhomecard) · [`PluginMount`](#pluginmount) · [`PluginPublicMount`](#pluginpublicmount) · [`PluginRoute`](#pluginroute) · [`PluginRouteTier`](#pluginroutetier) · [`RouterLoader`](#routerloader) · [`ServerUnit`](plugin-types-2.md#serverunit) · [`UiUnit`](plugin-types-2.md#uiunit) · [`UnitKind`](plugin-types-2.md#unitkind) · [`UnitOutsideMount`](plugin-types-2.md#unitoutsidemount)
 
@@ -183,6 +183,26 @@ interface DomainUiDefinition<S extends SharedPlugin = SharedPlugin> extends Omit
 - `id: S['id']`
 - `shared: S`
 - `dependsOn?: readonly string[]` — The units whose page slots this domain's `sections` fill.
+
+## ExternalMemberAdmitted
+
+interface. Declared in `packages/kit-core/src/units/units.ts`.
+
+An external person used the link this unit had the kit send them (`identityFor`).
+
+```ts
+interface ExternalMemberAdmitted
+```
+
+- `readonly tenantId: string`
+- `readonly userId: string`
+- `readonly email: string` — Lower case, and proved.
+- `readonly role: string` — The role they hold now.
+- `readonly via: 'registration' | 'invitation'`
+- `readonly joined: boolean` — False when an invited person was already a member.
+- `readonly invitationId?: string` — What `invite` answered, and who called it.
+- `readonly invitedByUserId?: string`
+- `readonly profile?: Readonly<Record<string, unknown>>` — What was passed to `register`.
 
 ## McpPromptDef
 

@@ -375,6 +375,9 @@ Verify: `/admin` opens.
 - **Turning it on does not end anyone's session.** It stops the API keys and AI-client connections of people outside
   it; to sign them out now, block them in `/admin`
 
+- It covers people who register or are invited on a public site too. `PUBLIC_SITE_ANY_EMAIL_HOSTS=portal.acme.com`
+  lets any address in on the hosts it lists, and there alone
+
 Absent: every domain. Verify: a magic link asked for at another domain never arrives, and inviting one is refused.
 
 ### 2.4c Who joins a single tenant as admin (`TENANT_ADMIN_EMAILS`)

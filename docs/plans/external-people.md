@@ -48,9 +48,9 @@ identity for people outside every organisation".
 | A confined role (`AddedRole.confinedTo`) copies `member`'s cells, `read TenantMember` included. `invite`, `idp` and `countsAsMember` are not forced, and a plugin cannot offer a role | `packages/kit-contracts/src/registry/roles.ts:34,70`; `packages/kit-core/src/permissions/roles.ts:348-366`; `.claude/skills/rf-how-do-i/roles.md`, "Known gaps" |
 | Staff list every member, so they would list every external user too | `packages/kit-core/src/org/members.ts:63-100` |
 | Built (S5): a host binds to a tenant id. Naming the owner by slug still works, deprecated | `packages/kit-core/src/http/internal/public-site-hosts.ts`; CONCEPTS §16 |
-| No sign-up into an existing tenant. `identityFor` has only `signIn` and `provision`, which take an `IdpAppRole` | `packages/kit-sdk/src/identity.ts:153,223,253-274`; `packages/kit-core/src/identity/admission.ts:186,363,422` |
-| `magic_link_tokens` carries no host, tenant or role | `packages/kit-core/src/identity/tables/magic-link-tokens.ts:10-28` |
-| Links and mail are built from `APP_URL` and `APP_NAME` | `magic-link-sign-in.ts:63,109`; `packages/kit-core/src/org/invitations.ts:75`; `packages/kit-core/src/email/outbound.ts:135-211` |
+| Built (S4): sign-up into an existing tenant, by registration or invitation | `packages/kit-core/src/identity/sign-in/internal/site-access.ts`, `../site-redemption.ts` |
+| Built (S4): `magic_link_tokens` carries a host, a tenant, a role and the plugin that asked | `packages/kit-core/src/identity/tables/magic-link-tokens.ts` |
+| Built (S4): an external person's link is the bound host's, and its mail names the organisation. S6 gives it the site's own layout | `site-links.ts`, `site-mail.ts` in `packages/kit-core/src/identity/sign-in/` |
 | A session falls back to the oldest membership | `packages/kit-core/src/identity/sessions/internal/sessions.ts:84,172-175` |
 | Public sites have no visitor. They drop `cookie` and `authorization` on the render that fills the cache, and copy every outer variable into it | `packages/kit-core/src/http/middleware/public-sites.ts:86-114,252,271-275` |
 | Grants and services cannot see anything about the person but `userId` | `packages/kit-core/src/permissions/conditions.ts:31`; `abilities.ts:30-45` |
@@ -186,6 +186,40 @@ carries a `PublicSiteBinding { host, tenant, siteKey? }`, where `tenant.by` is `
 - **Events.** `kit.member.joined` and `kit.member.left` (#287).
 - **Leaving.** Removing an external user's membership goes through the kit, which ends their
   sessions and writes `tenant_departures`.
+
+As built:
+
+- **The columns are `intent_host`, `intent_tenant_id`, `intent_role`, `intent_plugin_id`**, with `intent_kind`
+  (`register`, `invite` or `sign_in`), `intent_invited_by_user_id` and `intent_profile`. The table is excluded from
+  row-level security, and the kit's check refuses a `tenant_id` column on an excluded table.
+- **Neither kind of link can be used as the other.** An intent's token is hashed under a prefix of its own, so the
+  main host's lookup cannot find it, even in the previous Worker version while a deploy rolls out. Both lookups also
+  check `intent_kind`.
+- **Any refusal leaves the link unused**: only a redemption that succeeds consumes it. Everything checked at sending is
+  checked again (host, tenant, role, plugin, address policy, inviter), and the tenant, person and membership rows are locked.
+- **The answer to `register` is sent before anything about the address is read.** The work is deferred, and the log
+  carries a reason, the tenant and the host, never the address.
+- **`profile`** is a JSON object of at most 4 KB, stored on the link and cleared when it is used. The plugin gets it in
+  `hooks.onExternalMemberAdmitted(tx, event)`, INSIDE the transaction that writes the membership: a throw rolls everything back.
+  It is dropped for somebody who is already a member.
+- **Departures.** A registration never undoes one. An invitation sent after it does, as a staff invitation does today.
+  A link of either kind from before it is refused.
+- **Inviting.** Staff are told `already_staff`, `blocked` or `sso_required`. An external caller gets the same answer for
+  every address, and the mail is sent: redemption refuses it. An invitation counts against the staff invitation limits,
+  not the shared recipient bucket, whose 429 would tell an inviter that somebody has been signing in.
+- **`endMembership({ userId })`** is a third call, for the plugin whose role the person holds; the People page's removal takes the
+  same path. For anybody who is not staff, sessions selected to the tenant are deleted and API keys there revoked. For
+  staff only their links are new; the rest is as it was.
+- **Events.** No member event existed. The activity types `member.joined` and `member.removed` did, and are reused.
+  `kit.member.joined` and `kit.member.left` are emitted for external people only, after the commit, best effort.
+- **The domain fence's opt-out is `PUBLIC_SITE_ANY_EMAIL_HOSTS`**, a list of hosts, not part of a plugin's
+  declaration: relaxing the deployment's own fence is the deployment's decision. It needs no setting when the fence is unset.
+- **The daily cap** is `REGISTRATION_EMAILS_PER_TENANT_PER_DAY`, 200 by default. A member's sign-in link never counts, so
+  a flood of registrations cannot lock members out.
+- **For S6:** `POST /__auth/request` calls `requestSiteSignIn`, `POST /__auth/confirm` calls `redeemSiteLink` and
+  mints the pinned session from its answer, and `SITE_LINK_PATH` is where mail points. Its renderer replaces
+  `siteLinkEmail`. An organisation's admin who invites from a site host needs the visitor as `invite`'s caller, which
+  today is `c.get('auth')` alone.
 
 ### S6. Signed-in visitors on site hosts (#363)
 

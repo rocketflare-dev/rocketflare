@@ -6,9 +6,20 @@
 
 **Functions:** [`identityFor`](#identityfor) · [`provisionFor`](#provisionfor) · [`resolveOwnerTenant`](#resolveownertenant)
 
-**Interfaces:** [`PluginDeprovisionResult`](#plugindeprovisionresult) · [`PluginIdentity`](#pluginidentity) · [`PluginIdentityUser`](#pluginidentityuser) · [`PluginLoginMethodDeclaration`](#pluginloginmethoddeclaration) · [`PluginMember`](#pluginmember) · [`PluginProvision`](#pluginprovision) · [`PluginSignInInput`](#pluginsignininput) · [`SsoRequirement`](#ssorequirement)
+**Interfaces:** [`ExternalInvitation`](#externalinvitation) · [`InviteExternalInput`](#inviteexternalinput) · [`PluginDeprovisionResult`](#plugindeprovisionresult) · [`PluginIdentity`](#pluginidentity) · [`PluginIdentityUser`](#pluginidentityuser) · [`PluginLoginMethodDeclaration`](#pluginloginmethoddeclaration) · [`PluginMember`](#pluginmember) · [`PluginProvision`](#pluginprovision) · [`PluginSignInInput`](#pluginsignininput) · [`RegisterExternalInput`](#registerexternalinput) · [`SsoRequirement`](#ssorequirement)
 
 **Types:** [`IdpAppRole`](#idpapprole)
+
+## ExternalInvitation
+
+interface.
+
+```ts
+interface ExternalInvitation
+```
+
+- `invitationId: string` — Keep it beside the plugin's own row.
+- `expiresAt: Date`
 
 ## identityFor
 
@@ -29,6 +40,21 @@ An app role an issuer role may map to.
 ```ts
 type IdpAppRole = Exclude<RegisteredRole, 'owner' | 'support'>
 ```
+
+## InviteExternalInput
+
+interface.
+
+`identityFor(c, id).invite(…)`.
+
+```ts
+interface InviteExternalInput
+```
+
+- `email: string`
+- `role: string` — As in RegisterExternalInput.
+- `host: string` — The public site host they will sign in on, which must be bound to the caller's organisation.
+- `redirectTo?: string | null`
 
 ## PluginDeprovisionResult
 
@@ -57,6 +83,10 @@ interface PluginIdentity
 
 - `signIn(input: PluginSignInInput): Promise<Response>` — Finish a sign-in the plugin's IdP proved.
 - `provision: PluginProvision`
+- `register(input: RegisterExternalInput): Promise<void>` — Mail the person a link that confirms their address and joins them to the organisation this request's PUBLIC SITE HOST is bound to.
+- `invite(input: InviteExternalInput): Promise<ExternalInvitation>` — Invite somebody, from any page the caller is signed in on; the organisation is the caller's.
+- `revokeInvitation(input: { invitationId: string }): Promise<boolean>` — End an invitation this plugin sent in the caller's organisation; `false` when it was used, ended or never theirs.
+- `endMembership(input: { userId: string }): Promise<void>` — Remove an external person from the caller's organisation, or let them leave.
 
 ## PluginIdentityUser
 
@@ -155,6 +185,21 @@ The cookie-free half.
 ```ts
 function provisionFor(ctx: PluginContext, pluginId: string): PluginProvision
 ```
+
+## RegisterExternalInput
+
+interface.
+
+`identityFor(c, id).register(…)`.
+
+```ts
+interface RegisterExternalInput
+```
+
+- `email: string`
+- `role: string` — One of this plugin's own `shared.roles`, `external: true` and registered in `APP_ROLES`.
+- `redirectTo?: string | null` — The path on the site to land on once the link is used; anything but a path is `/`.
+- `profile?: Readonly<Record<string, unknown>>` — What else the form asked for.
 
 ## resolveOwnerTenant
 
