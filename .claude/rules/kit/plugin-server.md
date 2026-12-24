@@ -49,9 +49,8 @@ Writing an agent: `.claude/rules/kit/agents.md`.
   own query. Null means refuse: the tenant is gone or suspended, or under `multi` the entry names no tenant
   id. An owner named by slug (`resolveOwnerTenant(db, config, slug)`) still works and is deprecated: a slug
   can be renamed and taken by someone else. The entries: `.claude/skills/rf-plugin/reference.md`, "Public site hosts"
-- **A page that differs for a signed-in visitor** (`publicSites.visitors`) sets `PUBLIC_SITE_BY_VISITOR_HEADER`, or
-  `no-store` where that would reveal it, on the anonymous answer: without either, the visitor gets the anonymous
-  page. `publicCtx(c).visitor` carries no ability, so scope every query by its `tenantId` and `attrs`. How: "Public
+- **A page that differs for a signed-in visitor** (`publicSites.visitors`) sets `PUBLIC_SITE_BY_VISITOR_HEADER` on the
+  anonymous answer, and every 404 is `no-store` and alike: without the header, the visitor gets the anonymous page. `publicCtx(c).visitor` carries no ability, so scope every query by its `tenantId` and `attrs`. How: "Public
   site hosts" there
 - A route that serves a framed PDF or image calls `ctx.embeddable(row.contentType)` before any 304.
   `responseHeaders` and `cspSources` add headers and exact https origins; a kit header, a wildcard or `'unsafe-inline'` stops the
@@ -160,8 +159,8 @@ Writing an agent: `.claude/rules/kit/agents.md`.
 - Every query filters by the context's `tenantId`. Raw SQL goes through `rows()` / `affected()`, a pattern from
   input through `containsPattern(q)` (`@rocketflare/kit-sdk/db`), and session state (`SET LOCAL`) only inside a
   transaction. The rest: `.claude/rules/kit/database.md`, "Queries"
-- A fact read on every invocation goes through `rememberForRequest`, keyed `<tenantId>:<id>:…`, and is
-  forgotten by its writes. No query per row (`.claude/rules/kit/api.md`)
+- A fact read on every invocation goes through `rememberForRequest`, keyed `<tenantId>:<id>:…` **and by everything
+  else its value depends on, the person or the site's visitor included**, and is forgotten by its writes. No query per row (`.claude/rules/kit/api.md`)
 - Server code is in every isolate's start-up: load heavy code lazily
   (`.claude/rules/kit/worker-startup.md`)
 

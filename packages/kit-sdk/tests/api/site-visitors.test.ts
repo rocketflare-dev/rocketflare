@@ -941,12 +941,13 @@ describe.each(MODES)('who is a visitor: %s', (_name, inMode) => {
 
   it('signs nobody in while the site itself is off, and still signs them out', () =>
     inMode(async d => {
+      app = apartApp
       const v = await partner(d)
       await formPost(d, '/__auth/request', { email: v.user.email })
       const link = linkIn(d, v.user.email)
       const opened = await get(d, `${link.pathname}${link.search}`)
       const flow = cookiesOf(opened)['__Host-visitor_flow'] ?? ''
-      const row = { tenantId: d.tenantId, domain: ID, enabled: false }
+      const row = { tenantId: d.tenantId, domain: 'site-fixture', enabled: false }
       await d.db.insert(domainSettings).values(row as never)
       const page = await get(d, `${link.pathname}${link.search}`)
       expect([page.status, page.headers.getSetCookie()]).toEqual([400, []])
@@ -1430,6 +1431,12 @@ describe('an app that registered no external role', () => {
       )
       expect(res.status).toBe(404)
       expect(state.renders.at(-1)?.path).toBe('/__auth/callback')
+      const read = await request(
+        `https://${d.host}/everyone`,
+        { headers: { Origin: 'https://app.x.test' } },
+        { env: d.env, app: without }
+      )
+      expect(read.headers.get('access-control-allow-origin')).toBe('https://app.x.test')
     }))
 })
 

@@ -412,7 +412,7 @@ secrets. One token may serve both environments, but **limit it to this one accou
 | To see | Use |
 |---|---|
 | Live logs | `wr tail [-c wrangler.staging.toml] [--status error]` |
-| Past logs | dashboard → the Worker → Logs. **They record each request's full URL, query string included: treat access to them as sensitive.** On a busy app, lower `head_sampling_rate` in both tomls rather than turn invocation logs off |
+| Past logs | dashboard → the Worker → Logs. They record each request's URL without its query string, which can hold a sign-in link's token (`redact_query_string = true` in both tomls: keep it), and its headers, so treat access to them as sensitive. On a busy app, lower `head_sampling_rate` in both tomls rather than turn invocation logs off |
 | What is deployed | `wr deployments list` |
 | Jobs that failed every retry | dashboard → Queues → `<app>-jobs-dlq[-staging]` → Messages |
 | An agent run | `pnpm cli traces show <runId>`, or `wr workflows instances describe <app>-agent-run[-staging] <instanceId>`. The instance id is `agent_runs.instance_id`: the run's id, or `<runId>-r1` and on after a restart |

@@ -249,8 +249,9 @@ As built:
   that fills the cache, and a test asserts that render has no visitor.
 - **The cache split stays narrow:**
   - the router marks a gated answer for an anonymous visitor, and that answer carries `no-cache`
-  - caches are bypassed only for a marked entry when a visitor is present on this host, so a junk
-    cookie costs nothing and page requests keep no rate limit
+  - caches are bypassed only for a marked entry when a visitor is present on this host. A junk cookie
+    costs one indexed query on a marked page or a 404, and nothing on any other stored page; accepted,
+    so page requests keep no rate limit
   - a variant never reads credentials
   - no `Vary: Cookie`
   - no `Set-Cookie` on a cached answer.
@@ -303,8 +304,16 @@ As built:
 - **The mark is `PUBLIC_SITE_BY_VISITOR_HEADER`** (`@rocketflare/kit-sdk/public`), and the kit strips it from every answer. The
   router is always asked anonymously first, with no visitor. Only when that answer is marked, or `no-store` or `private`, is the
   session read and the router asked again. An unmarked copy is served to anybody with no query.
-- **A gated 404 answers `no-store` instead of the mark**, since the mark would reveal the page to whoever reads the copy. Its
-  cost is an anonymous render on every request, because nothing is stored.
+- **Every 404 is `no-store` on a site with visitors**, whatever the router says, so a gated page is not told from a missing one by
+  its headers or its cost. Each is an anonymous render on every request, because nothing is stored.
+- **A visit has a database client of its own**, for the session, the attributes and the render. The anonymous render of the same
+  request may still be running (a streamed body, a deferred copy), and one client would share what `rememberForRequest` holds.
+  A signed-in page that misses the cache therefore uses two connections, a marked hit one. The two renders still share the
+  request's logger and tracer, which a router only writes to, and `c.env` and the execution context, which are the isolate's
+  and the invocation's.
+- **Turned off means no signing in.** With the site's unit off, `/__auth/request`, the callback and `confirm` refuse; signing out
+  still works. With every plugin that offers the person's role off, no link is sent and none is redeemed, on the usual pages.
+- **A site with visitors answers no cross-origin read**, `APP_URL`'s included. Other sites are unchanged.
 - **A fresh generation is not an option**: declaring `visitors` implies it, so a site cannot forget it.
 - **A form from another origin arrives anonymous** instead of being refused, because sites accept embedded forms today. The
   `/__auth/*` posts refuse it. A `no-referrer` page may send `Origin: null`, so `confirm` also accepts an unknown origin with the
@@ -314,8 +323,8 @@ As built:
   `c.get('auth')`, which is ignored on a site host.
 - **In development over http** the cookies take the names `cookieJar` already gives the app's own. Deployed ones are unchanged.
 - **`visitorAs(db, { role, tenantId, host, attrs? })`** takes the database, the tenant and the host as well.
-- **Accepted:** pressing Continue on somebody else's link signs the presser in as them. The page names the host alone,
-  because naming the account would show an address to whoever holds a link.
+- **Accepted:** pressing Continue on somebody else's link signs the presser in as them. The page says
+  to continue only with a link one asked for, and names the account that would be replaced, never the link's own.
 
 ### S2-lite. Attributes on the visitor (#359, first half)
 

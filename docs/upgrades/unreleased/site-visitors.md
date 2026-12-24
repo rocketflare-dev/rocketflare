@@ -2,7 +2,7 @@
 breaking: false
 migrations:
   - "`user_sessions` gains a nullable `site_host` and `email_outbox` a nullable `from_name`"
-areas: [auth, plugins, email, db, api, docs]
+areas: [auth, plugins, email, db, api, config, docs]
 touches_surfaces: []
 requires_surfaces: []
 manual: false
@@ -38,12 +38,15 @@ A public site can sign outside people in by an emailed link, on its own host, an
 - Mail to an outside person comes from the organisation's name at the `EMAIL_FROM` address, or the name the site gives.
   Other mail is unchanged
 - The header `x-public-site-by-visitor` is the kit's: it is removed from every public site's answers
+- `redact_query_string` keeps query strings, where a sign-in link's token is, out of Cloudflare's logs and traces
 - A site that does not declare `visitors`, and sign-in on the app's own host, work as before, with no new setting
 
 ## How to apply
 
 - Run `pnpm db:generate` then `pnpm db:migrate`, before deploying: the migration adds one nullable column to
   `user_sessions` and one to `email_outbox`, which the Worker version still running ignores. <!-- applies: always -->
+- Set `redact_query_string = true` under `[observability]`, above `[observability.logs]`, in `apps/web/wrangler.toml` and
+  `apps/web/wrangler.staging.toml`, unless the merge brought it. <!-- applies: always -->
 
 ## Conflicts to expect
 

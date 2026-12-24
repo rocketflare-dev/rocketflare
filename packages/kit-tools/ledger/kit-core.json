@@ -664,6 +664,7 @@
     "kit-core/./identity/sign-in/internal/site-access#requestSiteRegistration": { "kind": "function", "tier": "kit-internal", "hash": "b4fe0b12fe0d", "refs": ["PublicSiteBinding","SiteVisitorDeps"] },
     "kit-core/./identity/sign-in/internal/site-access#requestSiteSignIn": { "kind": "function", "tier": "kit-internal", "hash": "a98389b52eaf", "refs": ["PublicSiteBinding","SiteVisitorDeps"] },
     "kit-core/./identity/sign-in/internal/site-access#revokeSiteInvitation": { "kind": "function", "tier": "kit-internal", "hash": "49d19150a836", "refs": ["SiteAccessDeps","SiteCaller"] },
+    "kit-core/./identity/sign-in/internal/site-access#roleIsOpen": { "kind": "function", "tier": "kit-internal", "hash": "31a9fe5e2add", "refs": ["CoreUnit","KitDatabase"] },
     "kit-core/./identity/sign-in/internal/site-access#siteAccountRefusal": { "kind": "function", "tier": "kit-internal", "hash": "70ad095b26b3", "refs": ["CoreConfig","CoreUnit","KitDatabase","User"] },
     "kit-core/./identity/sign-in/internal/site-access#siteAddressRefusal": { "kind": "function", "tier": "kit-internal", "hash": "41931650b23d", "refs": ["SiteAccessDeps"] },
     "kit-core/./identity/sign-in/internal/site-access#unitsOffering": { "kind": "function", "tier": "kit-internal", "hash": "3be25206a882", "refs": ["CoreUnit"] },

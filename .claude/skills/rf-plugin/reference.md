@@ -155,13 +155,19 @@ under `multi`, a host bound by id; without them the site stays anonymous.
 | `POST /__auth/logout` | `redirectTo` |
 
 - `verify({ form, ip }, site)` is your human check (Turnstile), run before anything else: anything but `true` refuses.
-  `mail(content, site)` answers `{ subject, html, text, fromName? }`; escape what you put in the HTML.
+  `mail(content, site)` answers `{ subject, html, text, fromName? }`. **Escape everything you put in the HTML**: the
+  organisation's and the inviter's names are typed by people.
 - `publicCtx(c).visitor` is `{ userId, tenantId, email, name, role, attrs }` or null, and `c.get('db')` is then limited to
   the organisation. Filter by it as well: RLS may be off.
 - **The router is asked as an anonymous visitor first.** Set `PUBLIC_SITE_BY_VISITOR_HEADER` to `1` on an answer that
-  would differ for somebody signed in, or answer `no-store` where saying so would reveal the page (a gated 404). Only
-  then is it asked again as the visitor. An answer with neither is everybody's.
-- A copy you store yourself (R2) keeps the header, and is neither read nor written when there is a visitor.
+  would differ for somebody signed in. Only then, or after a `no-store`, is it asked again as the visitor: an answer
+  with neither is everybody's.
+- **A 404 never says whether the page is there**: answer a gated page and a missing one alike, body included, and send
+  `no-store` on every 404. On these sites the kit makes each one `no-store`.
+- A copy you store yourself (R2) keeps the header. While there is a visitor, neither read nor write one, in deferred
+  work included.
+- A `rememberForRequest` key, or any cache of yours, names the visitor whenever the value depends on who is asking.
+- An attribute that is missing or not what you expect means no access, never all of it.
 - `personAttributes: { '<role>': async ({ db, config, logger }, person) => ({ … }) }` in the server entry fills
   `visitor.attrs`. It runs on each request with a visitor. A throw answers 503; return `{}` for somebody with nothing.
 - Test with `visitorAs(db, { role, tenantId, host })` from the test kit.

@@ -261,14 +261,15 @@ and the tests are the control.
 - **A signed-in visitor of a public site** (`publicSites.visitors`, `publicCtx(c).visitor`) is decided by the kit on
   each request that needs them: a session made for this host and its organisation, a membership there, an external
   role, and a plugin offering it that is on. A staff or global admin session is anonymous there. The render a cache
-  keeps never has a visitor, and an answer made for one is never stored. The visitor is no `c.get('auth')` and has no
+  keeps never has a visitor, shares no database client or remembered value with the visitor's, and an answer made for one
+  is never stored. A gated page and a missing one both answer a `no-store` 404; making their bodies alike is the plugin's. The visitor is no `c.get('auth')` and has no
   ability: **what a page shows them is the plugin's to decide, by its own queries**. A form posted from another origin
   arrives with none.
 - `/__auth/*` on such a site takes posts from its own origin only, and opening an emailed link uses nothing. The
   Continue button binds the sign-in to the browser that opened the link, not to the person it was mailed to: whoever
   talks somebody into pressing it on the attacker's own link signs them in as the attacker. The link's token is in
-  the query of one `no-store`, `no-referrer` page. The kit logs only the path; what the platform records of a URL is
-  the operator's setting, as for the app's own links.
+  the query of one `no-store`, `no-referrer` page. The kit logs only the path, and both tomls keep query strings out of
+  Cloudflare's logs and traces (`redact_query_string`).
 - A public site host's organisation (`publicCtx(c).site`) is the deployment's config read by the kit, never
   the request's or the plugin's. `tenant.by` says whether the config named it by id.
 - An external person's link (`identityFor(c, id).register` and `.invite`,
