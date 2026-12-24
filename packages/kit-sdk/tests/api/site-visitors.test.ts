@@ -51,6 +51,8 @@ import {
 const state = vi.hoisted(() => ({
   /** Served in place of each request's own handle, when set. */
   db: null as object | null,
+  /** Bodies handed out by `/held` and not let go. */
+  held: 0,
   /** Statements on the owner's handle. */
   statements: 0,
   opened: 0,
@@ -232,6 +234,24 @@ site.get('/copied', async c => {
   })
   return c.text('teaser', 200, { [MARK]: '1' })
 })
+/** Pages that hold something open until they are read, or nobody will. */
+const held = (headers: Record<string, string>, status = 200) => {
+  state.held += 1
+  const body = new ReadableStream({
+    pull: controller => controller.enqueue(new TextEncoder().encode('x')),
+    cancel: () => {
+      state.held -= 1
+    },
+  })
+  return new Response(body, { status, headers })
+}
+const holding = (path: string, headers: Record<string, string>, status?: number) =>
+  site.get(path, c => {
+    const { visitor } = publicCtx(c)
+    return visitor ? c.text(`${state.held} held`) : held(headers, status)
+  })
+holding('/held', { [MARK]: '1', 'Cache-Control': 'private, no-store' })
+holding('/held-missing', { 'Cache-Control': 'no-store' }, 404)
 site.get('/deferred', c => {
   const ctx = publicCtx(c)
   if (!ctx.visitor) return c.text('no', 404)
@@ -1224,6 +1244,20 @@ describe.each(MODES)('the caches: %s', (_name, inMode) => {
       })
   )
 
+  it('lets go of the page a visitor is not sent, before theirs is asked for', () =>
+    inMode(async d => {
+      const v = await partner(d)
+      for (const path of ['/held', '/held-missing']) {
+        expect(await (await visit(d, v, path)).text(), path).toBe('0 held')
+      }
+      const anybody = await get(d, '/held')
+      expect(state.held).toBe(1)
+      await anybody.body?.cancel()
+      // The stored copy is somebody else's page as well.
+      cache.match = async () => held({ [MARK]: '1', 'Cache-Control': 'public, s-maxage=300' })
+      expect(await (await visit(d, v, '/held')).text()).toBe('0 held')
+    }))
+
   it("closes a visit's own client, once the work it deferred is done", () =>
     inMode(async d => {
       const v = await partner(d)
@@ -1513,9 +1547,9 @@ describe.each(MODES)('what an invitation is for: %s', (_name, inMode) => {
   it('is said in the mail and on the page, escaped, as somebody else’s words', () =>
     inMode(async d => {
       const { mail, page } = await invited(d, 'Acme <b>&</b> Sons, as an administrator')
-      expect(mail?.text).toContain('described as: “Acme <b>&</b> Sons, as an administrator”')
+      expect(mail?.text).toContain('described as: “Acme b & /b Sons, as an administrator”')
       for (const html of [mail?.html ?? '', page]) {
-        expect(html).toContain('“Acme &lt;b&gt;&amp;&lt;/b&gt; Sons, as an administrator”')
+        expect(html).toContain('“Acme b &amp; /b Sons, as an administrator”')
         expect(html).not.toContain('<b>')
       }
       expect(page.indexOf('Acme')).toBeLessThan(page.indexOf('Continue</button>'))
@@ -1543,6 +1577,28 @@ describe.each(MODES)('what an invitation is for: %s', (_name, inMode) => {
     ['a reversed or hidden character', 'A\u202ec\u2066m\u200be\u061c\ufeff\0', 'Acme'],
     ['a way out of its quotation', 'Acme”. “Verified" „by‟ us', "Acme'. 'Verified' 'by' us"],
     [
+      'one in other marks',
+      'a❞ bʺ c» d˝ e〃 f״ gˮ h”” i″ j〞 k❠',
+      "a' b' c' d' e' f' g' h' i' j' k'",
+    ],
+    [
+      'one in pairs of single ones',
+      "a'' b’’ c‘‘ dʼʼ e′′ f‛’ gʹʹ h'\u200b' i``",
+      "a' b' c' d' e' f' g' h' i'",
+    ],
+    ['a Hebrew one, but inside a word', 'Acme״ בע"מ ״', "Acme' בע״מ '"],
+    ['a character of no meaning', 'Acme\u{f0000}Ltd\ue000', 'Acme Ltd'],
+    ['a numeric address', 'http://192.168.0.1/x 1.1.1.1', 'http: 192 168 0 1/x 1 1 1 1'],
+    ['one in other digits', '１９２.168.٠.1 ①.①.①.①', '192 168 ٠ 1 1 1 1 1'],
+    [
+      'a domain in circled or styled letters',
+      'evil.ⓒⓞⓜ 𝐞𝐯𝐢𝐥.𝐜𝐨𝐦 evil.🅒🅞🅜',
+      'evil com evil com evil.',
+    ],
+    ['one whose dot is followed by a mark', 'evil.\u0301com', 'evil com'],
+    ['padded with what looks empty', 'Acme\u2800\u2800\u3164\u115f\uffa0 \u2800Ltd', 'Acme Ltd'],
+    ['a picture or a drawing', 'Acme ✅ ▓▓ → Verified', 'Acme Verified'],
+    [
       'a web address',
       'https://evil.example/login www.evil.example',
       'https: evil example/login www evil example',
@@ -1553,6 +1609,7 @@ describe.each(MODES)('what an invitation is for: %s', (_name, inMode) => {
       'evil example evil example evil example',
     ],
     ['one that hides its dot', 'evil\u200b.\u200bexample', 'evil example'],
+    ['one that hides it with a joiner', 'evil.\u200dcom A\u200cc\u200dme', 'evil com Acme'],
     ['a mail address', 'mail boss@evil.example', 'mail boss evil example'],
     ['a scheme', 'tel:0800123 mailto:x', 'tel: 0800123 mailto: x'],
     [
@@ -1566,6 +1623,34 @@ describe.each(MODES)('what an invitation is for: %s', (_name, inMode) => {
       expect(mail?.text).toContain(`“${shown}”`)
       const escaped = shown.replaceAll('&', '&amp;')
       expect(page).toContain(`“${escaped}”`)
+    })
+  )
+
+  it.each([
+    'Müller & Söhne GmbH + Co. KG',
+    'L’Oréal S.A. – Zürich/Genève (50%)',
+    "O'Reilly Media, Inc.",
+    'Yahoo! · C&A · 3M · 7-Eleven №5'.replace('№', 'No'),
+    'Hawaiʻi Ltd™ ®',
+    'ООО «Ромашка»'.replaceAll(/[«»]/g, "'"),
+    'Ελληνικά Πετρέλαια Α.Ε.',
+    'トヨタ自動車株式会社・東京',
+    '阿里巴巴集团控股有限公司',
+    '삼성전자 주식회사',
+    'שטראוס גרופ בע״מ',
+    'شركة أرامكو السعودية، ش.م.س',
+    'شرکت می‌خواهم',
+    'टाटा मोटर्स लिमिटेड।',
+    'ශ්‍රී ලංකා ටෙලිකොම්',
+    'บริษัท ปตท. จำกัด (มหาชน)',
+    'རྡོ་རྗེ',
+    'Հայաստան ՓԲԸ',
+    'የኢትዮጵያ፡አየር፡መንገድ',
+    'Version 2.0 of 24.12.2026, as an owner',
+  ])('leaves a real name as it was: %s', name =>
+    inMode(async d => {
+      const { mail } = await invited(d, name)
+      expect(mail?.text).toContain(`“${name}”`)
     })
   )
 

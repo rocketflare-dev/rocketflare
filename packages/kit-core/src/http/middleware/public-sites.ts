@@ -345,6 +345,14 @@ async function answerVisitor(c: AppContext, site: Site, visit: PublicSiteVisit):
   }
 }
 
+/**
+ * A page nobody will read: what it streams from is freed now. Not waited for: while a copy of it is
+ * being stored, this half's cancellation settles only with the other's.
+ */
+function letGo(response: Response): void {
+  void response.body?.cancel().catch(() => {})
+}
+
 const methodNotAllowed = (c: AppContext, allow: string) =>
   c.text('Method Not Allowed', 405, { Allow: allow })
 
@@ -593,7 +601,9 @@ async function answerPage(
     })
     if (entry) {
       const visit = token && isMarked(entry) ? await visitFor(c, token) : null
-      return visit ? answerVisitor(c, site, visit) : fromCacheEntry(entry, head)
+      if (!visit) return fromCacheEntry(entry, head)
+      letGo(entry)
+      return answerVisitor(c, site, visit)
     }
   }
 
@@ -633,7 +643,10 @@ async function answerPage(
   }
   if (key && token && dependsOnVisitor(answered)) {
     const visit = await visitFor(c, token)
-    if (visit) return answerVisitor(c, site, visit)
+    if (visit) {
+      letGo(answered)
+      return answerVisitor(c, site, visit)
+    }
   }
   return key && head ? new Response(null, answered) : answered
 }

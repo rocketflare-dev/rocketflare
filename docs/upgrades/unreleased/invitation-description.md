@@ -17,7 +17,8 @@ exports:
 
 A plugin can say what an invitation to an outside person is for, and the mail and the link's page show it.
 
-- `identityFor(c, id).invite` takes an optional `description`, and a site's own `mail` gets it cleaned.
+- `identityFor(c, id).invite` takes an optional `description`, and a site's own `mail` gets it cleaned: letters
+  of any script and ordinary signs stay, quotation marks become `'`, and what a mail program would link is broken up.
   `.claude/skills/rf-plugin/reference.md`, "Identity and SSO"
 - An invitation without one reads as before
 
