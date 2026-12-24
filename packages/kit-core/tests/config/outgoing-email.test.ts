@@ -91,7 +91,10 @@ describe('senderFor', () => {
       '"Rocket" <noreply@mail.example.test>'
     )
     expect(senderFor(from, undefined)).toBe(from.EMAIL_FROM)
-    expect(senderFor(from, ' "\r\n<> ')).toBe(from.EMAIL_FROM)
+    // Nothing left of the name: no name, rather than the app's.
+    for (const blank of ['', ' "\r\n<> ', '@;:,']) {
+      expect(senderFor(from, blank)).toBe('noreply@mail.example.test')
+    }
   })
 
   it('lets a name add no address, no header and no unbounded length', () => {

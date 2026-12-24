@@ -53,7 +53,7 @@ import { requireJobsQueue } from '../../../jobs/internal/producer'
 import type { Logger } from '../../../observability/logger'
 import { barredFromRejoining } from '../../../org/departures'
 import { endMembership } from '../../../org/end-membership'
-import { requireUnitOn } from '../../../org/internal/domain-switch'
+import { isUnitOff, requireUnitOn } from '../../../org/internal/domain-switch'
 import { resolvePublicSiteTenant } from '../../../org/internal/public-site-tenant'
 import { tenantUsers } from '../../../org/internal/tables/tenant-users'
 import type { Tenant } from '../../../org/tables/tenants'
@@ -142,6 +142,19 @@ export function unitsOffering(units: readonly CoreUnit[], role: string): CoreUni
     const { shared } = unit as { shared?: { roles?: Readonly<Record<string, unknown>> } }
     return !!shared?.roles && Object.hasOwn(shared.roles, role)
   })
+}
+
+/** Is a plugin that offers `role` on for this organisation? Its holder is nobody here while none is. */
+export async function roleIsOpen(
+  db: KitDatabase,
+  units: readonly CoreUnit[],
+  tenantId: string,
+  role: string
+): Promise<boolean> {
+  for (const { id } of unitsOffering(units, role)) {
+    if (!(await isUnitOff(db, tenantId, id))) return true
+  }
+  return false
 }
 
 /** Is `role` one that `pluginId` offers AND the app registered as external? */
@@ -304,6 +317,8 @@ async function answerVisitor(
   if (role === undefined) {
     if (!registration) return notSent('not_a_member')
     if (user && (await barredFromRejoining(db, tenant.id, user.id))) return notSent('departed')
+  } else if (!(await roleIsOpen(db, deps.units, tenant.id, role))) {
+    return notSent('role_unavailable')
   }
   if (!(await recipientMailAllowed(deps.platform.rateLimiter, email))) {
     return notSent('recipient_limit')

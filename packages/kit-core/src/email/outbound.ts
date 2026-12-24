@@ -84,14 +84,15 @@ function singleLine(value: string): string {
 
 /**
  * `EMAIL_FROM`, with its display name replaced. The name may be an organisation's own: whatever could
- * end it early, start another address or another header is dropped, never escaped.
+ * end it early, start another address or another header is dropped, never escaped. A name with nothing
+ * left gives the bare address: `EMAIL_FROM`'s own name is the app's, which the reader may not know.
  */
 export function senderFor(cfg: Pick<CoreConfig, 'EMAIL_FROM'>, name: string | undefined): string {
   const cleaned = singleLine((name ?? '').replace(/["\\<>@,;:]/g, ' ')).replace(/ {2,}/g, ' ')
   const display = [...cleaned].slice(0, 100).join('').trim()
-  if (!display) return cfg.EMAIL_FROM
-  const address = /<([^<>]+)>\s*$/.exec(cfg.EMAIL_FROM)?.[1] ?? cfg.EMAIL_FROM
-  return `"${display}" <${address.trim()}>`
+  if (name === undefined) return cfg.EMAIL_FROM
+  const address = (/<([^<>]+)>\s*$/.exec(cfg.EMAIL_FROM)?.[1] ?? cfg.EMAIL_FROM).trim()
+  return display ? `"${display}" <${address}>` : address
 }
 
 function logUndelivered(cfg: CoreConfig, logger: EmailLogger, message: EmailMessage): EmailResult {

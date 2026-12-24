@@ -16,7 +16,7 @@
  *
  * What may be remembered: a fact that does not change within one invocation apart from a write the
  * same invocation makes, which then calls `forgetForRequest` for the keys it touched. A key starts
- * with the tenant id and names everything else the value depends on; the kit's own keys are
+ * with the tenant id and names everything else the value depends on, the person included; the kit's own keys are
  * `<tenantId>:kit:<fact>` (`invocationKey`), a unit's `<tenantId>:<unitId>:…`. The in-flight
  * promise is shared, so parallel callers wait on one statement; a rejected load is dropped, never
  * kept, and the next caller reads again.

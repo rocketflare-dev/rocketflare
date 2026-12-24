@@ -37,16 +37,20 @@ import {
 import {
   createSiteSession,
   deleteSiteSession,
+  resolveSiteSession,
 } from '../../identity/sessions/internal/site-sessions'
 import { safeRedirectPath } from '../../identity/sign-in/internal/login-redirects'
 import {
   requestSiteSignIn,
   type SiteVisitorDeps,
+  unitsOffering,
 } from '../../identity/sign-in/internal/site-access'
 import { loginRequestMeta } from '../../identity/sign-in/login'
 import { SITE_LINK_PATH } from '../../identity/sign-in/site-links'
 import { redeemSiteLink } from '../../identity/sign-in/site-redemption'
 import { evaluateSsoPolicyForAll } from '../../identity/sign-in/sso-policy'
+import { isUnitOff } from '../../org/internal/domain-switch'
+import { resolvePublicSiteTenant } from '../../org/internal/public-site-tenant'
 import type { Realtime } from '../../realtime/internal/realtime'
 import { ApiError, RateLimitedError } from '../errors'
 import type { PublicSiteBinding } from '../internal/public-site-hosts'
@@ -217,9 +221,17 @@ async function assertPerson(c: AppContext, site: AuthSite, form: Fields): Promis
   if (passed !== true) throw new ApiError(403, 'The check did not pass', 'verification_failed')
 }
 
+/** Is the unit that serves this site turned off for the host's organisation, or that one gone? */
+async function isClosed(c: AppContext, site: AuthSite): Promise<boolean> {
+  const db = ownerDatabase(c.get('db'))
+  const tenant = await resolvePublicSiteTenant(db, c.get('config'), site.binding)
+  return !tenant || (await isUnitOff(db, tenant.id, site.id))
+}
+
 async function request(c: AppContext, site: AuthSite, form: Fields): Promise<Response> {
   // First: a program learns nothing and causes nothing, not even a query.
   await assertPerson(c, site, form)
+  if (await isClosed(c, site)) throw new ApiError(403, 'Not available', 'site_unavailable')
   const { email = '', redirectTo, sentTo } = form
   await requestSiteSignIn(depsOf(c), { binding: site.binding, email, redirectTo })
   // The same whoever has the address: what depends on it is deferred.
@@ -231,20 +243,37 @@ async function request(c: AppContext, site: AuthSite, form: Fields): Promise<Res
   })
 }
 
+/** The address of whoever this browser is signed in as here already: theirs, never the link's. */
+async function signedInAs(
+  c: AppContext,
+  site: AuthSite,
+  token: string | undefined
+): Promise<string | null> {
+  if (!token) return null
+  const session = await resolveSiteSession(ownerDatabase(c.get('db')), token, site.binding)
+  if (!session) return null
+  const offering = unitsOffering(unitsOf(c), session.role)
+  return offering.some(unit => !session.unitsOff.includes(unit.id)) ? session.email : null
+}
+
 const FLOW = /^[\w-]{43}$/
 
 async function callback(c: AppContext, site: AuthSite): Promise<Response> {
   const token = c.req.query('token') ?? ''
   if (!token || token.length > 256) return refusedLink(c)
   if (c.req.method === 'HEAD') return c.body(null, 200, { 'Cache-Control': 'no-store' })
+  if (await isClosed(c, site)) return refusedLink(c)
   const jar = cookieJar(c)
+  const signedIn = await signedInAs(c, site, readVisitorToken(jar))
   // Kept when there is one, so a second link opened in another tab does not break the first.
   const held = readFlowCookie(jar, VISITOR_FLOW_COOKIE_NAME)
   const flow = held && FLOW.test(held) ? held : randomToken(32)
   setFlowCookie(jar, VISITOR_FLOW_COOKIE_NAME, flow)
   return page(c, {
     title: `Sign in to ${site.binding.host}`,
-    body: `<form method="post" action="${SITE_AUTH_PATHS.confirm}">
+    body: `<p>Continue only if you asked for this link.</p>
+${signedIn ? `<p>You are signed in as ${escapeHtml(signedIn)}. Continuing replaces that.</p>` : ''}
+<form method="post" action="${SITE_AUTH_PATHS.confirm}">
 <input type="hidden" name="token" value="${escapeHtml(token)}">
 <input type="hidden" name="flow" value="${flow}">
 <p><button type="submit">Continue</button></p>
@@ -259,6 +288,7 @@ async function confirm(c: AppContext, site: AuthSite, form: Fields): Promise<Res
     c.get('logger').info({ host: site.binding.host, reason: 'flow_mismatch' }, 'site link: refused')
     return refusedLink(c)
   }
+  if (await isClosed(c, site)) return refusedLink(c)
   const deps = depsOf(c)
   const redeemed = await redeemSiteLink(deps, {
     token: form.token ?? '',

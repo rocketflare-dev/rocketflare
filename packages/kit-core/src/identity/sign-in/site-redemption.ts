@@ -37,6 +37,7 @@ import { safeRedirectPath } from './internal/login-redirects'
 import {
   inviterStanding,
   offersExternalRole,
+  roleIsOpen,
   type SiteAccessDeps,
   siteAccountRefusal,
   siteAddressRefusal,
@@ -209,6 +210,8 @@ async function admit(
     ) {
       throw new Refused('departed')
     }
+  } else if (!(await roleIsOpen(tx, units, tenantId, held))) {
+    throw new Refused('role_unavailable')
   }
   if (!(await consumeSiteLink(tx, link.id))) throw new Refused('invalid_token')
 

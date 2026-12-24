@@ -7,9 +7,10 @@
  */
 
 import { createApp } from '@kit-app/api/index'
-import { tenants, tenantUsers, userSessions, users } from '@kit-app/db/schema'
+import { domainSettings, tenants, tenantUsers, userSessions, users } from '@kit-app/db/schema'
 import { kit } from '@kit-app/kit'
 import { buildRoleContracts } from '@rocketflare/kit-contracts/registry/roles'
+import type { Database } from '@rocketflare/kit-core/db/client'
 import { checkMatrix, kitRoles, withAppRoles } from '@rocketflare/kit-core/permissions/internal'
 import { createKitCoreUnit } from '@rocketflare/kit-core/unit'
 import {
@@ -30,6 +31,7 @@ import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { type TestVisitor, visitorAs } from '@rocketflare/kit-testkit/fixtures/visitors'
 import { and, eq, isNotNull } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { rememberForRequest } from '../../src/db'
 import { createRouter } from '../../src/http'
 import { identityFor } from '../../src/identity'
 import {
@@ -40,19 +42,24 @@ import {
 
 const state = vi.hoisted(() => ({
   /** Served in place of each request's own handle, when set. */
-  db: null as unknown,
+  db: null as object | null,
   /** Statements on the owner's handle. */
   statements: 0,
+  opened: 0,
+  closed: [] as string[],
+  /** Settled by a visitor's render: what an anonymous one still running waits for. */
+  gate: null as null | { promise: Promise<void>; resolve: () => void },
+  variantSaw: [] as (string | null)[],
   renders: [] as { path: string; visitor: string | undefined; cookie: string | undefined }[],
   generation: 'g1',
   generationReads: 0,
   maxAgeSeconds: 0,
   /** What `/restricted` does now. */
   restricted: false,
-  attrs: (async () => ({ org: 'acme' })) as (person: {
-    userId: string
-    role: string
-  }) => Promise<Record<string, unknown>>,
+  attrs: (async () => ({ org: 'acme' })) as (
+    person: { userId: string; role: string },
+    db: Database
+  ) => Promise<Record<string, unknown>>,
   attrCalls: 0,
   verify: (() => true) as (request: { form: Record<string, string>; ip: string }) => boolean,
   mail: null as null | ((content: Record<string, unknown>) => object),
@@ -67,7 +74,22 @@ vi.mock('@rocketflare/kit-core/db/client', async importOriginal => {
     ...real,
     openDatabase: (...args: Parameters<typeof real.openDatabase>) => {
       const handle = real.openDatabase(...args)
-      if (state.db) return { ...handle, db: state.db as typeof handle.db }
+      const nth = ++state.opened
+      const close = handle.close
+      handle.close = async () => {
+        state.closed.push(`client ${nth}`)
+        await close()
+      }
+      if (state.db) {
+        // Each request opens a client of its own, over the one transaction.
+        const db = new Proxy(state.db, {
+          get: (tx, key) =>
+            typeof key === 'symbol' && !(key in tx)
+              ? Reflect.get(handle.db, key)
+              : Reflect.get(tx, key),
+        })
+        return { ...handle, db: db as typeof handle.db }
+      }
       for (const method of ['select', 'execute', 'transaction', 'insert', 'update', 'delete']) {
         const db = handle.db as unknown as Record<string, (...a: unknown[]) => unknown>
         const own = db[method]
@@ -168,6 +190,68 @@ site.get('/restricted', c => {
   if (!state.restricted) return c.text('open')
   return c.text('members only', 200, { [MARK]: '1' })
 })
+/** Who this page is for, remembered as a careless plugin does: the key does not say who asked. */
+const audience = (c: Parameters<typeof publicCtx>[0]) => {
+  const { db: own, visitor, site: at } = publicCtx(c)
+  return rememberForRequest(
+    own,
+    `${at?.host}:${ID}:audience`,
+    async () => visitor?.email ?? 'nobody'
+  )
+}
+const forVisitor = async (c: Parameters<typeof publicCtx>[0]) => {
+  const answer = `for ${await audience(c)}`
+  state.gate?.resolve()
+  return new Response(answer)
+}
+site.get('/streamed', async c => {
+  if (publicCtx(c).visitor) return forVisitor(c)
+  const body = new ReadableStream({
+    async start(controller) {
+      await state.gate?.promise
+      controller.enqueue(new TextEncoder().encode(`for ${await audience(c)}`))
+      controller.close()
+    },
+  })
+  return new Response(body, { headers: { [MARK]: '1' } })
+})
+site.get('/copied', async c => {
+  const ctx = publicCtx(c)
+  if (ctx.visitor) return forVisitor(c)
+  ctx.defer(async () => {
+    await state.gate?.promise
+    copies.set('/copied', new Response(`for ${await audience(c)}`))
+  })
+  return c.text('teaser', 200, { [MARK]: '1' })
+})
+site.get('/deferred', c => {
+  const ctx = publicCtx(c)
+  if (!ctx.visitor) return c.text('no', 404)
+  ctx.defer(async () => {
+    await new Promise(done => setTimeout(done, 20))
+    state.closed.push('work done')
+  })
+  return c.text('yes')
+})
+site.get('/missing', c => c.text('Not Found', 404))
+site.get('/missing-kept', c =>
+  c.text('Not Found', 404, { 'Cache-Control': 'max-age=60', 'CDN-Cache-Control': 'max-age=60' })
+)
+site.get('/validated', c => {
+  const { visitor } = publicCtx(c)
+  if (c.req.header('if-none-match') || c.req.header('if-modified-since')) return c.body(null, 304)
+  return visitor ? c.text(hello(visitor)) : c.text('teaser', 200, { [MARK]: '1' })
+})
+site.get('/kept-by-others', c =>
+  publicCtx(c).visitor
+    ? c.text('theirs', 200, {
+        'CDN-Cache-Control': 'max-age=60',
+        'Cloudflare-CDN-Cache-Control': 'max-age=60',
+        'Surrogate-Control': 'max-age=60',
+        Expires: 'Fri, 01 Jan 2100 00:00:00 GMT',
+      })
+    : c.text('anybody', 200, { [MARK]: '1' })
+)
 site.get('/sets-cookie', c => {
   const { visitor } = publicCtx(c)
   if (visitor) return c.text('theirs', 200, { 'Set-Cookie': 'seen=1' })
@@ -219,9 +303,9 @@ const plugin = {
   kind: 'plugin',
   shared: { id: ID, label: ID, roles: { [ROLE]: contracts.definitions[ROLE as never] } },
   personAttributes: {
-    [ROLE]: async (_ctx: unknown, person: { userId: string; role: string }) => {
+    [ROLE]: async ({ db }: { db: Database }, person: { userId: string; role: string }) => {
       state.attrCalls += 1
-      return state.attrs(person)
+      return state.attrs(person, db)
     },
   },
   hooks: {
@@ -252,15 +336,30 @@ const plugin = {
       },
       generationMaxAgeSeconds: () => state.maxAgeSeconds,
       ttlSeconds: 300,
+      variant: (r: Request) => {
+        state.variantSaw.push(r.headers.get('cookie'), r.headers.get('authorization'))
+        return null
+      },
     },
   },
 }
-const app = createApp([
-  ...kit.units.map(u =>
-    u.id === 'kit:core' ? createKitCoreUnit(checkMatrix(withAppRoles(kitRoles, contracts))) : u
-  ),
-  plugin,
-] as never) as never
+const appOf = (...plugins: unknown[]) =>
+  createApp([
+    ...kit.units.map(u =>
+      u.id === 'kit:core' ? createKitCoreUnit(checkMatrix(withAppRoles(kitRoles, contracts))) : u
+    ),
+    ...plugins,
+  ] as never) as never
+const oneApp = appOf(plugin)
+/** The site is one plugin's and the people another's, as with sites and a portal. */
+const { publicSites, ...people } = Object.getOwnPropertyDescriptors(plugin)
+const apartApp = appOf(Object.defineProperties({}, people), {
+  id: 'site-fixture',
+  kind: 'plugin',
+  shared: { id: 'site-fixture', label: 'site-fixture' },
+  publicSites: publicSites.value,
+})
+let app = oneApp
 
 class MemoryCache {
   readonly store = new Map<string, Response>()
@@ -275,10 +374,18 @@ let cache: MemoryCache
 
 const initial = { ...state }
 beforeEach(() => {
+  app = oneApp
   cache = new MemoryCache()
   copies.clear()
   vi.stubGlobal('caches', { default: cache })
-  Object.assign(state, initial, { renders: [], onAdmitted: [], logs: [], db: state.db })
+  Object.assign(state, initial, {
+    renders: [],
+    onAdmitted: [],
+    logs: [],
+    closed: [],
+    variantSaw: [],
+    db: state.db,
+  })
 })
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -515,6 +622,43 @@ describe.each(MODES)('signing in on a site host: %s', (_name, inMode) => {
       const again = await openLink(d, link)
       expect(again.res.status).toBe(400)
       expect(again.jar['__Host-visitor']).toBeUndefined()
+    }))
+
+  it('says to continue only with a link you asked for, and who you would stop being', () =>
+    inMode(async d => {
+      const [first, second] = [await partner(d), await partner(d)]
+      await formPost(d, '/__auth/request', { email: second.user.email })
+      const link = linkIn(d, second.user.email)
+      const open = async (headers = {}) =>
+        (await get(d, `${link.pathname}${link.search}`, headers)).text()
+      const stranger = await open()
+      expect(stranger).toContain('Continue only if you asked for this link.')
+      expect(stranger).not.toContain('You are signed in')
+      const signedIn = await open(first.headers)
+      expect(signedIn).toContain(`You are signed in as ${first.user.email}. Continuing replaces`)
+      for (const html of [stranger, signedIn, await open({ Cookie: '__Host-visitor=junk' })]) {
+        expect(html).not.toContain(second.user.email)
+      }
+    }))
+
+  it('lets no page frame any answer under /__auth/', () =>
+    inMode(async d => {
+      const answers = [
+        await get(d, '/__auth/callback'),
+        await get(d, `/__auth/callback?token=${'x'.repeat(43)}`),
+        await get(d, '/__auth/request'),
+        await get(d, '/__auth/nothing'),
+        await formPost(d, '/__auth/request', { email: 'nope' }),
+        await formPost(d, '/__auth/request', { email: newEmail() }),
+        await formPost(d, '/__auth/confirm', {}),
+        await formPost(d, '/__auth/logout', {}),
+      ]
+      for (const [i, res] of answers.entries()) {
+        expect(res.headers.get('x-frame-options'), String(i)).toBe('DENY')
+        expect(res.headers.get('content-security-policy'), String(i)).toContain(
+          "frame-ancestors 'none'"
+        )
+      }
     }))
 
   it('will not use a link for one host on another', () =>
@@ -774,9 +918,54 @@ describe.each(MODES)('who is a visitor: %s', (_name, inMode) => {
       })
     }))
 
+  it('signs nobody in while the plugin that offers their role is off, and says nothing of it', () =>
+    inMode(async d => {
+      app = apartApp
+      const { user } = await partner(d)
+      await formPost(d, '/__auth/request', { email: user.email })
+      const link = linkIn(d, user.email)
+      const row = { tenantId: d.tenantId, domain: ID, enabled: false }
+      await d.db.insert(domainSettings).values(row as never)
+      const asked = await formPost(d, '/__auth/request', { email: user.email })
+      const stranger = await formPost(d, '/__auth/request', { email: newEmail() })
+      expect([asked.status, await asked.text()]).toEqual([stranger.status, await stranger.text()])
+      expect(asked.status).toBe(200)
+      expect(d.mail.sent).toHaveLength(1)
+      const used = await openLink(d, link)
+      expect(used.res.status).toBe(400)
+      expect(used.jar['__Host-visitor']).toBeUndefined()
+      await d.db.delete(domainSettings).where(eq(domainSettings.tenantId, d.tenantId))
+      // Refused, so not used up.
+      expect((await openLink(d, link)).res.status).toBe(303)
+    }))
+
+  it('signs nobody in while the site itself is off, and still signs them out', () =>
+    inMode(async d => {
+      const v = await partner(d)
+      await formPost(d, '/__auth/request', { email: v.user.email })
+      const link = linkIn(d, v.user.email)
+      const opened = await get(d, `${link.pathname}${link.search}`)
+      const flow = cookiesOf(opened)['__Host-visitor_flow'] ?? ''
+      const row = { tenantId: d.tenantId, domain: ID, enabled: false }
+      await d.db.insert(domainSettings).values(row as never)
+      const page = await get(d, `${link.pathname}${link.search}`)
+      expect([page.status, page.headers.getSetCookie()]).toEqual([400, []])
+      const fields = { token: link.searchParams.get('token') ?? '', flow }
+      const headers = { Cookie: `__Host-visitor_flow=${flow}` }
+      const used = await formPost(d, '/__auth/confirm', fields, headers)
+      expect(used.status).toBe(400)
+      expect(await used.text()).toBe(await page.text())
+      for (const email of [v.user.email, newEmail()]) {
+        expect((await formPost(d, '/__auth/request', { email })).status).toBe(403)
+      }
+      expect(d.mail.sent).toHaveLength(1)
+      expect((await formPost(d, '/__auth/logout', {}, v.headers)).status).toBe(303)
+      const rows = await d.db.select().from(userSessions).where(eq(userSessions.userId, v.user.id))
+      expect(rows).toEqual([])
+    }))
+
   it('answers as anonymous while the plugin that offers the role is off', () =>
     inMode(async d => {
-      const { domainSettings } = await import('@kit-app/db/schema')
       const v = await partner(d)
       const row = { tenantId: d.tenantId, domain: ID, enabled: false }
       await d.db.insert(domainSettings).values(row as never)
@@ -926,6 +1115,115 @@ describe.each(MODES)('the caches: %s', (_name, inMode) => {
       }
     }))
 
+  it.each(['/streamed', '/copied'])(
+    'keeps what a visit remembers from the anonymous render still running: %s',
+    path =>
+      inMode(async d => {
+        const v = await partner(d)
+        // What the attributes loader remembers is the visitor's too.
+        state.attrs = async (_person, own) => ({
+          org: await rememberForRequest(own, `${d.host}:${ID}:audience`, async () => v.user.email),
+        })
+        let resolve = () => {}
+        const promise = new Promise<void>(done => {
+          resolve = done
+        })
+        state.gate = { promise, resolve }
+        expect(await (await visit(d, v, path)).text()).toBe(`for ${v.user.email}`)
+        const kept = path === '/copied' ? copies.get(path) : [...cache.store.values()].at(-1)
+        expect(await kept?.clone().text()).toBe('for nobody')
+        if (path === '/streamed') expect(await (await get(d, path)).text()).toBe('for nobody')
+      })
+  )
+
+  it("closes a visit's own client, once the work it deferred is done", () =>
+    inMode(async d => {
+      const v = await partner(d)
+      state.opened = 0
+      state.closed = []
+      expect(await (await visit(d, v, '/deferred')).text()).toBe('yes')
+      expect(state.closed).toEqual(['work done', 'client 2', 'client 1'])
+      state.opened = 0
+      state.closed = []
+      await get(d, '/hidden', { Cookie: '__Host-visitor=junk' })
+      await jsonPost(d, '/form', {}, v.headers)
+      expect(state.opened).toBe(4)
+      expect(state.closed).toHaveLength(4)
+    }))
+
+  it('answers a page that is hidden as one that does not exist, at the same cost', () =>
+    inMode(async d => {
+      const answer = async (path: string, headers = {}, method = 'GET') => {
+        state.statements = 0
+        const url = `https://${d.host}${path}`
+        const res = await request(url, { method, headers }, { env: d.env, app })
+        const names = [...res.headers.keys()].sort()
+        return [res.status, res.headers.get('cache-control'), names, state.statements]
+      }
+      for (const method of ['GET', 'HEAD']) {
+        for (const headers of [{}, { Cookie: '__Host-visitor=junk' }]) {
+          const hidden = await answer('/hidden', headers, method)
+          expect(hidden[1]).toBe('no-store')
+          for (const path of ['/missing', '/missing-kept']) {
+            expect(await answer(path, headers, method), path).toEqual(hidden)
+          }
+        }
+      }
+      expect((await get(d, '/nowhere-at-all')).headers.get('cache-control')).toBe('no-store')
+      state.visitors = false
+      expect((await get(d, '/missing-kept')).headers.get('cache-control')).toBe('max-age=60')
+    }))
+
+  it('never lets a router say that nothing changed to somebody who has signed in', () =>
+    inMode(async d => {
+      const v = await partner(d)
+      const validators: Record<string, string>[] = [
+        { 'If-None-Match': '"v1"' },
+        { 'If-Modified-Since': 'Fri, 01 Jan 2100 00:00:00 GMT' },
+      ]
+      for (const validator of validators) {
+        const res = await visit(d, v, '/validated', { headers: validator })
+        expect([res.status, await res.text()]).toEqual([200, `hello ${v.user.email} of acme`])
+        cache.store.clear()
+        expect((await get(d, '/validated', validator)).status).toBe(304)
+      }
+    }))
+
+  it("takes every other cache's instructions off a visitor's answer", () =>
+    inMode(async d => {
+      const res = await visit(d, await partner(d), '/kept-by-others')
+      expect(await res.text()).toBe('theirs')
+      const names = ['cdn-cache-control', 'cloudflare-cdn-cache-control', 'surrogate-control']
+      for (const name of [...names, 'expires']) expect(res.headers.get(name), name).toBeNull()
+    }))
+
+  it('shows what picks a shared copy no credential', () =>
+    inMode(async d => {
+      const v = await partner(d)
+      const headers = { Authorization: 'Bearer notasecret' }
+      await visit(d, v, '/everyone', { headers })
+      expect(state.variantSaw).toEqual([null, null])
+    }))
+
+  it('lets no other origin read a page, the app’s own included', () =>
+    inMode(async d => {
+      const v = await partner(d)
+      const from = async (path: string, host: string, method = 'GET') => {
+        const headers = { ...v.headers, Origin: 'https://app.x.test' }
+        const res = await request(
+          `https://${host}${path}`,
+          { method, headers },
+          { env: d.env, app }
+        )
+        return res.headers.get('access-control-allow-origin')
+      }
+      expect(await from('/teaser', d.host)).toBeNull()
+      expect(await from('/teaser', d.host, 'OPTIONS')).toBeNull()
+      expect(await from('/api/health', 'app.x.test')).toBe('https://app.x.test')
+      state.visitors = false
+      expect(await from('/teaser', d.host)).toBe('https://app.x.test')
+    }))
+
   it('fills the shared copy from a render with no visitor and no cookie of theirs', () =>
     inMode(async d => {
       const v = await partner(d)
@@ -1055,6 +1353,21 @@ describe('the mail', () => {
       for (const sent of d.mail.sent) {
         expect(sent.from).toEqual({ name: d.tenantName, email: 'post@mail.x.test' })
       }
+    })
+  )
+
+  it.each(MODES)('never says the app’s name for want of another: %s', (_name, inMode) =>
+    inMode(async d => {
+      const { user } = await partner(d)
+      const ask = () => formPost(d, '/__auth/request', { email: user.email })
+      state.mail = m => ({ subject: 'Ours', html: '', text: `${m.url}`, fromName: '' })
+      await ask()
+      state.mail = null
+      await d.db.update(tenants).set({ name: '@@' }).where(eq(tenants.id, d.tenantId))
+      await ask()
+      expect(d.mail.sent).toHaveLength(2)
+      expect(words(d)).not.toContain('Backoffice9000')
+      expect(words(d)).toContain('post@mail.x.test')
     })
   )
 

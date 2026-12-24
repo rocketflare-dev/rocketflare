@@ -24,7 +24,8 @@ from kit-core's root.
 - **Set `embeddable` only in a route that has proved the content type**, before any 304. Never by path,
   never for SVG
 - **A site's visitor is resolved inside the nested dispatch, never on the outer context** (`public-sites.ts`): the outer
-  variables are copied into the render the cache keeps
+  variables are copied into the render the cache keeps. It has a database client of its own, since that render may still
+  be running and what one remembers (`rememberForRequest`) the other must not read
 - Defer through `deferOrAwait(c, fn)`, never `c.executionCtx.waitUntil`: the database client closes only
   after what it tracked has settled
 - `resolveCookieAuthAllowingSuspended` is for `GET /auth/session` and `POST /auth/select-tenant` only,

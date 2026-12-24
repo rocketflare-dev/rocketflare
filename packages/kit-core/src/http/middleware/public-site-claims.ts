@@ -7,6 +7,8 @@
 import type { CoreConfig } from '../../config'
 import { asAppConfig } from '../../config/registry'
 import type { Logger } from '../../observability/logger'
+import { roleMatrixIfAny } from '../../permissions/internal/abilities'
+import { externalRoles } from '../../permissions/roles'
 import type { CoreUnit } from '../../units/units'
 import {
   appHostOf,
@@ -97,6 +99,17 @@ export function publicSiteClaimFor(
     byConfig.set(config, hosts)
   }
   return hosts.get(host)
+}
+
+/** Are there visitors here at all: declared, for a host with an organisation, in an app with a role. */
+export function siteHasVisitors(
+  units: readonly CoreUnit[],
+  { visitors }: Pick<PublicSitesDeclaration, 'visitors'>,
+  { tenant }: PublicSiteBinding
+): boolean {
+  if (!visitors || tenant.by === 'unit') return false
+  const matrix = roleMatrixIfAny(units)
+  return matrix !== undefined && externalRoles(matrix).length > 0
 }
 
 /** {@link publicSiteClaimFor}'s binding alone. */

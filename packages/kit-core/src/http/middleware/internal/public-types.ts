@@ -157,8 +157,8 @@ export interface PublicSitesDeclaration {
    * - The router reads the person from `publicCtx(c).visitor`, on a page or a declared form's POST.
    *   Every page is asked for anonymously first, and stored as before.
    * - **An answer that depends on the visitor MUST say so when it is given to nobody**: set
-   *   `PUBLIC_SITE_BY_VISITOR_HEADER` on it, or, for one that must not be told apart (a 404 for a
-   *   page that exists), `Cache-Control: no-store`. Only then is the router asked again as the
+   *   `PUBLIC_SITE_BY_VISITOR_HEADER` on it, or `Cache-Control: no-store`, which every
+   *   404 gets here, so that a gated page is not told from a missing one. Only then is the router asked again as the
    *   visitor, and that second answer is never stored.
    */
   visitors?: true | PublicSiteVisitors
