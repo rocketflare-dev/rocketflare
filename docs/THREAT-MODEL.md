@@ -63,7 +63,8 @@ membership records it (`tenant_departures`), and sign-in's single-tenant join ne
   work takes it from a payload a server-side producer wrote, and re-reads rows with that tenant.
 - Isolation is the predicate in every query, with row-level security under it
   (`TENANT_SCOPE_MODE`, `enforce` by default when `TENANCY_MODE=multi`). **Where it is `off`, and on the
-  owner's handle (sign-in, `/api/admin/*`, sweeps, `asDatabaseOwner`), one missed `tenantId` is a
+  owner's handle (sign-in, `/api/admin/*`, `/oauth/*`, public hooks and inbound email before they scope
+  themselves, sweeps, `asDatabaseOwner`), one missed `tenantId` is a
   cross-tenant read** and no second layer catches it. It does not stop injected SQL.
 - Text from documents, uploads, tool results, summaries and web sources is untrusted when it reaches a
   model or the page that renders model output.

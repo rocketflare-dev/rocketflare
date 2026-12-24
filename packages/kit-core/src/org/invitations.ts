@@ -16,6 +16,7 @@ import type { PaginationQuery } from '@rocketflare/kit-contracts/pagination'
 import { roleIn, roleRankIn } from '@rocketflare/kit-contracts/registry/roles'
 import { and, desc, eq, inArray, isNull, lte, sql } from 'drizzle-orm'
 import { recordActivityAs } from '../activity/activity'
+import { unseenActors } from '../activity/internal/activity-writer'
 import { type CoreConfig, orgWordsOf } from '../config'
 import { hashToken } from '../crypto/internal/hash'
 import { randomToken } from '../crypto/internal/ids'
@@ -117,8 +118,17 @@ export async function listInvitations(db: KitDatabase, tenantId: string, query: 
       .offset(offset),
     db.select({ count: sql`count(*)` }).from(teamInvitations).where(pendingWhere(tenantId)),
   ])
+  const unseen = await unseenActors(
+    db,
+    rows.map(r => (r.invitedByName ? null : r.invitation.invitedByUserId))
+  )
   return {
-    items: rows.map(r => toInvitation(r.invitation, r.invitedByName)),
+    items: rows.map(r =>
+      toInvitation(
+        r.invitation,
+        r.invitedByName ?? unseen.get(r.invitation.invitedByUserId)?.name ?? null
+      )
+    ),
     total: asCount(count?.count),
   }
 }

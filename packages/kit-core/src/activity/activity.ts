@@ -19,7 +19,7 @@ import { asCount, pageWindow } from '../http/pagination'
 import type { AuthContext } from '../http/types'
 import { users } from '../identity/tables/users'
 import type { Actor } from '../permissions/internal/actor'
-import { writeActivity } from './internal/activity-writer'
+import { unseenActors, writeActivity } from './internal/activity-writer'
 import { activityEvents } from './internal/tables/activity-events'
 
 export interface ActivityInput {
@@ -91,9 +91,16 @@ export async function listActivity(scope: ActivityReadScope, query: ActivityList
     db.select({ count: sql`count(*)` }).from(activityEvents).where(where),
   ])
   // With the three actor columns: who each row was written as (`actorKind`, `actorUnit`, `actorVia`).
+  const unseen = await unseenActors(
+    db,
+    rows.map(r => (r.actorEmail ? null : r.event.userId))
+  )
   const items = rows.map(({ event, ...r }) => ({
     ...event,
-    actor: r.actorName && r.actorEmail ? { name: r.actorName, email: r.actorEmail } : null,
+    actor:
+      r.actorName && r.actorEmail
+        ? { name: r.actorName, email: r.actorEmail }
+        : (unseen.get(event.userId ?? '') ?? null),
   }))
   return { items, total: asCount(total?.count) }
 }

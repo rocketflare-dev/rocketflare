@@ -410,6 +410,20 @@ export function createNeonDatabase<S extends DatabaseSchema>(
 const SCOPE_PRELUDE = `select set_config('role', '${APP_ROLE}', true), set_config('app.tenant_id', $1, true)`
 
 /**
+ * The same for `postgres`, as text with no parameter: one costs a round trip of its own, to ask the
+ * server for its type. `SET`, not a query, so `SET TRANSACTION` (an isolation level) may follow it.
+ */
+function scopeCommands(tenantId: string): [string, string] {
+  assertTenantId(tenantId)
+  return [`set local role ${APP_ROLE}`, `set local app.tenant_id = '${tenantId}'`]
+}
+
+/** A tenant id is written into SQL text, so nothing but a UUID gets this far. */
+function assertTenantId(tenantId: string): void {
+  if (!UUID_RE.test(tenantId)) throw new Error(`tenantDatabase: '${tenantId}' is not a UUID`)
+}
+
+/**
  * Ends every scoped statement the `postgres` driver sends. Hyperdrive caches a read by its text,
  * and two organisations send the same text when a query forgot its tenant; it never caches a text
  * naming a volatile function, comments included (its docs, "Query caching").
@@ -445,6 +459,10 @@ type AnyDatabase = SchemaDatabase<DatabaseSchema>
 const owners = new WeakMap<object, OwnerState>()
 /** Every scoped handle → its tenant, and the owner's handle it came from (none for a transaction). */
 const scopes = new WeakMap<object, { tenantId: string; owner?: object }>()
+/** Every transaction opened on an owner's handle, savepoints included → the handle's mode. */
+const ownerTransactions = new WeakMap<object, TenantScopeMode>()
+/** Every scoped transaction now stepped back to the owner, and how many calls hold it there. */
+const stepped = new WeakMap<object, { scope: { tenantId: string }; count: number }>()
 
 function registerOwner(
   db: object,
@@ -453,6 +471,18 @@ function registerOwner(
   preluded = false
 ): void {
   owners.set(db, { mode, scope, preluded, scoped: new Map() })
+  markOwnerTransactions(db as AnyDatabase, mode)
+}
+
+/** Remembers the transactions of an owner's handle, so {@link tenantDatabase} can refuse one. */
+function markOwnerTransactions(db: AnyDatabase, mode: TenantScopeMode): void {
+  const begin = db.transaction.bind(db)
+  db.transaction = ((fn, config) =>
+    begin(async tx => {
+      ownerTransactions.set(tx, mode)
+      markOwnerTransactions(tx as unknown as AnyDatabase, mode)
+      return fn(tx)
+    }, config)) as AnyDatabase['transaction']
 }
 
 /** The tenant `db` is scoped to; undefined for the owner's handle. */
@@ -465,6 +495,9 @@ export function scopedTenantOf(db: object): string | undefined {
  * answers with that organisation's rows only. Asked of a handle already scoped to it, the same
  * handle; to another one, {@link TenantScopeConflictError}. Under `off`, `db` itself. `mode`
  * overrides the opener's (a test's raw handle).
+ *
+ * A handle it cannot scope is refused, never handed back as the owner's: a transaction already
+ * begun on the owner's handle (scope the handle, then begin), or one no opener here returned.
  */
 export function tenantDatabase<D extends object>(
   db: D,
@@ -477,8 +510,8 @@ export function tenantDatabase<D extends object>(
     return db
   }
   const state = owners.get(db)
-  if ((mode ?? state?.mode ?? 'off') === 'off') return db
-  if (!UUID_RE.test(tenantId)) throw new Error(`tenantDatabase: '${tenantId}' is not a UUID`)
+  if ((mode ?? state?.mode ?? ownerTransactions.get(db)) === 'off') return db
+  assertTenantId(tenantId)
   if (!state) {
     throw new Error(
       'tenantDatabase: not a handle an opener returned (inside a transaction, scope the handle it began on)'
@@ -519,7 +552,8 @@ function markScoped(tx: AnyDatabase, tenantId: string): void {
   const nested = tx.transaction.bind(tx)
   tx.transaction = ((fn, config) =>
     nested(async inner => {
-      markScoped(inner, tenantId)
+      // Not while it is stepped back to the owner: a savepoint has the role it was opened under.
+      if (scopes.has(tx)) markScoped(inner, tenantId)
       return fn(inner)
     }, config)) as AnyDatabase['transaction']
 }
@@ -549,21 +583,37 @@ export async function asDatabaseOwner<D extends object, T>(
   db: D,
   fn: (db: D) => Promise<T>
 ): Promise<T> {
-  const scope = scopes.get(db)
-  if (!scope) return fn(db)
-  if (scope.owner) return fn(scope.owner as D)
   const tx = db as unknown as AnyDatabase
-  await tx.execute(sql`select set_config('role', 'none', true)`)
-  scopes.delete(tx)
-  try {
-    const result = await fn(db)
-    await tx.execute(sql`select set_config('role', ${APP_ROLE}, true)`)
-    return result
-  } finally {
-    // On a throw the transaction is aborted, or rolled back to a savepoint that restores the role
-    // with everything else; either way the handle is the organisation's again.
-    scopes.set(tx, scope)
+  const already = stepped.get(db)
+  const scope = scopes.get(db)
+  if (!already && !scope) return fn(db)
+  if (scope?.owner) return fn(scope.owner as D)
+  // Calls that overlap or nest share one step: the last to end steps back down.
+  const step = already ?? { scope: scope as { tenantId: string }, count: 0 }
+  step.count++
+  if (!already) {
+    stepped.set(db, step)
+    scopes.delete(db)
   }
+  const stepDown = async () => {
+    step.count--
+    if (step.count > 0) return
+    stepped.delete(db)
+    scopes.set(db, step.scope)
+    await tx.execute(sql.raw(`set local role ${APP_ROLE}`))
+  }
+  let result: T
+  try {
+    if (!already) await tx.execute(sql.raw('set local role none'))
+    result = await fn(db)
+  } catch (err) {
+    // A caller may catch this and carry on in the transaction, so it must be the organisation's
+    // again. Refused only when the transaction is already aborted, which runs nothing more.
+    await stepDown().catch(() => {})
+    throw err
+  }
+  await stepDown()
+  return result
 }
 
 /** How many scoped statements may share one hold on the connection. */
@@ -578,6 +628,7 @@ function scopedPostgres(
   raw: Pick<postgres.Sql, 'reserve' | 'begin'>,
   tenantId: string
 ): postgres.Sql {
+  const scope = scopeCommands(tenantId)
   // Statements in flight together share one hold on the connection (a Worker has only one), so
   // reads started together still travel together. A held connection sends in strict order, so each
   // block below stays whole; the last one out lets go.
@@ -590,19 +641,19 @@ function scopedPostgres(
     hold.taken++
     try {
       const connection = await hold.lease
-      // Sent together, answered in order: one round trip. A failure aborts the rest, and COMMIT of
+      // Sent together, answered in order: no round trip beyond the statement's own. A failure aborts the rest, and COMMIT of
       // an aborted transaction is a ROLLBACK.
       const statement = connection.unsafe(`${query}${NEVER_CACHED}`, params as never)
       const sent = [
         connection.unsafe('begin'),
-        connection.unsafe(SCOPE_PRELUDE, [tenantId]),
+        ...scope.map(command => connection.unsafe(command)),
         values ? statement.values() : statement,
         connection.unsafe('commit'),
       ]
       const settled = await Promise.allSettled(sent)
       const failed = settled.find(r => r.status === 'rejected')
       if (failed) throw failed.reason
-      return (settled[2] as PromiseFulfilledResult<unknown>).value
+      return (settled.at(-2) as PromiseFulfilledResult<unknown>).value
     } finally {
       hold.using--
       if (hold.using === 0) {
@@ -622,7 +673,7 @@ function scopedPostgres(
     // nothing in the body can run unscoped.
     begin: (body: (tx: postgres.TransactionSql) => Promise<unknown>) =>
       raw.begin(async tx => {
-        const prelude = tx.unsafe(SCOPE_PRELUDE, [tenantId]).then(
+        const prelude = Promise.all(scope.map(command => tx.unsafe(command))).then(
           () => null,
           (err: unknown) => ({ err })
         )

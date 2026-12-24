@@ -9,6 +9,8 @@ import { sourceFiles, WEB_ROOT } from '@rocketflare/kit-testkit/fixtures/source-
 import { expect, it } from 'vitest'
 
 const ALLOWED: Readonly<Record<string, string>> = {
+  'kit-core/src/activity/internal/activity-writer.ts':
+    'the name and email of a platform admin who acted here without being a member',
   'kit-core/src/http/middleware/auth.ts': 'a credential is read before any organisation is known',
   'kit-core/src/http/route-helpers.ts':
     'withAccountAuth: what a person belongs to spans organisations',

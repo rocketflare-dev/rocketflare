@@ -11,6 +11,7 @@ import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { testApp } from '@rocketflare/kit-testkit/fixtures/test-app'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { unseenActors } from '../../src/activity/internal/activity-writer'
 import {
   asDatabaseOwner,
   type DatabaseHandle,
@@ -211,6 +212,61 @@ describe('when it is on', () => {
     )
     expect(tenantScopeMode({ TENANT_SCOPE_MODE: 'off' })).toBe('off')
     expect(() => tenantScopeMode({ TENANT_SCOPE_MODE: 'on' })).toThrow('must be off or enforce')
+  })
+})
+
+describe('misuse stays closed', () => {
+  const whoami = async (tx: Pick<DatabaseHandle['db'], 'execute'>) =>
+    rows<{ r: string }>(await tx.execute(sql`select current_user::text as r`))[0]?.r
+
+  it('a throw caught inside a transaction leaves it the organisation’s', async () => {
+    await scoped().transaction(async tx => {
+      await asDatabaseOwner(tx, async () => {
+        throw new Error('not found')
+      }).catch(() => {})
+      expect(await whoami(tx)).toBe('rocketflare_app')
+      expect(await tx.select({ id: tenants.id }).from(tenants)).toEqual([{ id: a.tenant.id }])
+    })
+  })
+
+  it('overlapping and nested steps past it end with the last one', async () => {
+    await scoped().transaction(async tx => {
+      const slow = asDatabaseOwner(tx, async o => {
+        await o.execute(sql`select pg_sleep(0.05)`)
+        return whoami(o)
+      })
+      const quick = asDatabaseOwner(tx, o => asDatabaseOwner(o, whoami))
+      const seen = await Promise.all([slow, quick])
+      expect(seen).not.toContain('rocketflare_app')
+      expect(await whoami(tx)).toBe('rocketflare_app')
+    })
+  })
+
+  it('refuses to scope a transaction already begun as the owner, and an unknown handle', async () => {
+    await handle.db.transaction(async tx => {
+      expect(() => tenantDatabase(tx, a.tenant.id)).toThrow('scope the handle it began on')
+    })
+    expect(() => tenantDatabase({}, a.tenant.id)).toThrow('not a handle an opener returned')
+  })
+
+  it('takes an isolation level', async () => {
+    const level = await scoped().transaction(
+      async tx =>
+        rows<{ l: string }>(
+          await tx.execute(sql`select current_setting('transaction_isolation') as l`)
+        ),
+      { isolationLevel: 'serializable' }
+    )
+    expect(level).toEqual([{ l: 'serializable' }])
+  })
+
+  it('still names a platform admin who acted without being a member', async () => {
+    const [admin] = await fixtures
+      .insert(users)
+      .values({ email: `${crypto.randomUUID()}@example.test`, name: 'Pat Platform' })
+      .returning()
+    const seen = await unseenActors(scoped(), [admin?.id ?? null, null])
+    expect([...seen.values()]).toEqual([{ name: 'Pat Platform', email: admin?.email }])
   })
 })
 

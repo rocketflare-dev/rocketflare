@@ -6,6 +6,8 @@ touches_surfaces: []
 requires_surfaces: []
 manual: true
 exports:
+  - row: kit-tools/./database/db-roles#ApplyDbRolesOptions
+    change: compatible
   - row: kit-core/./config#coreConfig
     change: compatible
   - row: kit-core/./db/client#CoreSchema
@@ -27,7 +29,8 @@ Postgres row-level security now protects organisations from each other by defaul
 - The Worker keeps its one database login: `pnpm db:migrate` lets that login switch to `rocketflare_app`, with no new secret or Hyperdrive.
 - `@rocketflare/kit-sdk/db` exports `tenantDatabase` and `asDatabaseOwner`, and `workflowCtxOn`'s invocation takes an optional `tenantId`.
 - Spans carry `rocketflare.rls.enabled` and `rocketflare.rls.scoped`, and the request log line `rls`.
-- An organisation can still read the names of people who have left it (a policy on `users`).
+- An organisation can still read the `users` row of people who have left it, so their names stay on their work (a read-only policy).
+- `tenantDatabase` and `withTenantScope` refuse a handle that `openDatabase` did not return, and a transaction already begun.
 
 ## How to apply
 
@@ -38,6 +41,7 @@ Postgres row-level security now protects organisations from each other by defaul
 
 ## Conflicts to expect
 
+- `apps/web/src/api/routes/integrations-callback.ts` → connects on the organisation's handle → take the kit's.
 - `apps/web/wrangler.toml` and `apps/web/wrangler.staging.toml` → the `TENANT_SCOPE_MODE` line is now a comment → keep the app's own line until it turns row-level security on.
 - `apps/web/.env.test` → `TENANT_SCOPE_MODE=enforce` → take the kit's.
 

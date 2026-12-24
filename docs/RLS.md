@@ -18,7 +18,7 @@ The Worker keeps its one login, the owner's. `tenantDatabase(db, tenantId)` (`pa
 handle over the same connection whose every statement goes out in a transaction of its own:
 
 ```sql
-begin; select set_config('role', 'rocketflare_app', true), set_config('app.tenant_id', '<id>', true); <statement>; commit;
+begin; set local role rocketflare_app; set local app.tenant_id = '<id>'; <statement>; commit;
 ```
 
 Both settings end with the transaction, so nothing is held open across a model call and nothing reaches the pooler's next
@@ -30,10 +30,15 @@ borrower. `db.transaction` sets them once, at its start. There is no second pass
 | `/mcp`, once the token names the caller | `/api/admin/*` |
 | a job whose payload has a `tenantId` | `tenant.purge`, and a sweep over every organisation |
 | every step of an agent run | migrations, seeds and scripts |
-| an integration's webhook, once it names its organisation | public hooks, until their handler scopes itself |
+| an integration's webhook, once it names its organisation | public hooks and inbound email, until their handler scopes itself |
+| the end of connecting an integration | `/oauth/*`, the membership check of `/ws`, writing traces, `onTenantCreated` and `onTenantDeleted` |
 
 `asDatabaseOwner(db, fn)` steps past RLS for a statement that crosses organisations by design; `ownerDatabase(db)` gives
-the owner's handle outside a transaction. Each use says why in a comment.
+the owner's handle outside a transaction. Each use says why in a comment. Scope a handle before you begin a
+transaction on it: `tenantDatabase` refuses one the owner has already begun.
+
+The role's own `statement_timeout` and `lock_timeout` apply when something logs in as it, so not to the Worker's
+statements.
 
 The policies, the excluded tables and the coverage check: `packages/kit-core/src/db/README.md`, "Row-level security".
 
@@ -47,8 +52,9 @@ right for the second column above. On anything else, look at it.
 
 An app made before this release has `TENANT_SCOPE_MODE = "off"` in both tomls, and an upgrade leaves it.
 
-1. Run `pnpm db:migrate` against the environment: it lets the owner switch to the role. **Before the setting**, or every
-   scoped statement fails with `42501`
+1. Run `pnpm db:migrate` against the environment: it lets the user in `DATABASE_URL` switch to the role. **Before the
+   setting**, or every scoped statement fails with `42501`. If the Worker logs in as another user (its Hyperdrive config),
+   grant that one too. If the user may not grant it, the command prints what a superuser must run
 2. `pnpm test`, with `TENANT_SCOPE_MODE=enforce` in `apps/web/.env.test`
 3. Look for reads that cross organisations. **Postgres hides rows without an error**, so one comes back empty instead of
    failing: a list that is too short, a count that is too low, a 404 for a row that exists. Wrap it in `asDatabaseOwner`
@@ -59,8 +65,9 @@ An app made before this release has `TENANT_SCOPE_MODE = "off"` in both tomls, a
 
 - **Correctness**, on `postgres` against a local Postgres 17 and on `neon` through its local proxy: no row crosses in 200
   interleaved statements, and a statement with no filter sees one organisation
-- **Round trips**: a statement costs none extra, and statements that start together still travel together. A
-  transaction's settings travel with its first statement on `postgres`, and cost one more trip on `neon`
+- **Round trips**, on `postgres` through a connection delayed by 80 ms: no more than the owner's handle takes, for one
+  statement, five started together, and a transaction. On `neon` a statement is still one request, and a transaction
+  costs one more trip
 - **Not measured: Hyperdrive, and latency from a deployed Worker.** Compare p95 on staging before production. Every
   scoped statement ends with a comment that keeps it out of Hyperdrive's query cache, because the cache matches on the
   text and two organisations can send the same text

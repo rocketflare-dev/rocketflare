@@ -8,6 +8,7 @@
     "kit-core/./activity/activity#ActivityReadScope": { "kind": "interface", "tier": "public", "hash": "425ef0b2d1f8", "refs": ["AuthContext","KitDatabase"] },
     "kit-core/./activity/activity#listActivity": { "kind": "function", "tier": "public", "hash": "c585c3957a96", "refs": ["ActivityListQuery","ActivityReadScope"] },
     "kit-core/./activity/activity#recordActivityAs": { "kind": "function", "tier": "public", "hash": "2b4ae16937bd", "refs": ["ActivityInput","Actor","KitDatabase"] },
+    "kit-core/./activity/internal/activity-writer#unseenActors": { "kind": "function", "tier": "kit-internal", "hash": "ba7be27ef83b", "refs": ["KitDatabase"] },
     "kit-core/./activity/internal/activity-writer#writeActivity": { "kind": "function", "tier": "kit-internal", "hash": "2b4ae16937bd", "refs": ["ActivityInput","Actor","KitDatabase"] },
     "kit-core/./activity/internal/tables/activity-events#ActivityEvent": { "kind": "type", "tier": "kit-internal", "hash": "c48cbf19e10b", "refs": [] },
     "kit-core/./activity/internal/tables/activity-events#NewActivityEvent": { "kind": "type", "tier": "kit-internal", "hash": "4638a47c8355", "refs": [] },
