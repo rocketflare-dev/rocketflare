@@ -220,6 +220,21 @@ export interface RoleContractOptions<R extends string> {
   readonly aheadOfRollout?: readonly R[]
 }
 
+/** Every field an added role may be declared with; any other key is refused. */
+const DECLARATION_KEYS = {
+  label: true,
+  rank: true,
+  tone: true,
+  invite: true,
+  idp: true,
+  countsAsMember: true,
+  seesAllRows: true,
+  like: true,
+  unitGrantsAs: true,
+  confinedTo: true,
+  external: true,
+} as const satisfies Record<keyof AddedRole, true>
+
 /** A confined role's prefix: below `/api`, whole safe segments, no `.` segment or trailing `/`. */
 const CONFINED_PREFIX_RE = /^\/api(\/[A-Za-z0-9_~-][A-Za-z0-9._~-]*)+$/
 
@@ -292,7 +307,7 @@ function externalProblems(key: string, decl: AddedRole): string[] {
 
 /**
  * The contracts for the kit's four and `added`. Throws {@link RoleDeclarationError} listing every
- * problem: a key named like a built-in role (or `globalAdmin`), a malformed key, a rank at or above
+ * problem: a key named like a built-in role (or `globalAdmin`), a malformed key, a field no role has, a rank at or above
  * `owner`'s or not a number, an unknown base, a join role nobody may be given, a `confinedTo` that
  * is empty, lists a prefix outside `/api/`, or is on a role carrying an admin's authority, an
  * `external` role written with any value but the ones it fixes.
@@ -308,6 +323,14 @@ export function buildRoleContracts<const A extends AddedRoles = Record<never, Ad
     if (Object.hasOwn(BUILT_IN_ROLE_CONTRACTS, key) || key === 'globalAdmin') {
       problems.push(`"${key}" is a built-in role's name`)
       continue
+    }
+    // A misspelt `external` or `confinedTo` would otherwise declare an ordinary member of staff.
+    for (const field of Object.keys(decl)) {
+      if (!Object.hasOwn(DECLARATION_KEYS, field)) {
+        problems.push(
+          `${key}: "${field}" is not a field of a role (${Object.keys(DECLARATION_KEYS).join(', ')})`
+        )
+      }
     }
     if (!ROLE_KEY_RE.test(key)) problems.push(`"${key}" is not a role key (${ROLE_KEY_RE})`)
     const base = BUILT_IN_ROLE_CONTRACTS[decl.like as RoleBase] as RoleContract | undefined
@@ -422,8 +445,9 @@ export function roleIn(
 }
 
 /**
- * Whether `role` is an outside person's (`AddedRole.external`). False for no role, and for one the
- * app no longer has: a row left in a dropped role is on the roster again, so an owner can repair it.
+ * Whether the app declares `role` external (`AddedRole.external`). False for no role, and for one the
+ * app no longer has, which the server treats as external in every way but one: an owner or an admin
+ * may give its holder a role that exists.
  */
 export function isExternalRoleIn(
   roles: Pick<RoleContracts, 'definitions'>,

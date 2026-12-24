@@ -87,6 +87,32 @@ describe('an added role is refused', () => {
     ])
   })
 
+  it('when a field is misspelt, so it never declares staff by accident', () => {
+    const outside = { label: 'Partner', rank: 50, like: 'member' }
+    for (const field of ['externl', 'External', 'confinedto', 'permissions']) {
+      expect(
+        () => buildRoleContracts({ partner: { ...outside, [field]: true } as never }),
+        field
+      ).toThrow(new RegExp(`partner: "${field}" is not a field of a role`))
+    }
+    expect(() =>
+      buildRoleContracts({
+        partner: { ...outside, external: true } as never,
+        all: {
+          ...REVIEWER,
+          tone: 'info',
+          invite: true,
+          idp: true,
+          countsAsMember: true,
+          seesAllRows: false,
+          unitGrantsAs: null,
+          confinedTo: ['/api/x'],
+          external: false,
+        } as never,
+      })
+    ).not.toThrow()
+  })
+
   it('when it is confined to nothing, to a path outside /api/, or with an admin’s authority', () => {
     const confined = (extra: Record<string, unknown>) => () =>
       buildRoleContracts({ outsider: { ...REVIEWER, ...extra } as never })
