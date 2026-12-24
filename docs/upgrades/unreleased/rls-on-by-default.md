@@ -33,6 +33,7 @@ Postgres row-level security now protects organisations from each other by defaul
 - `deliverEvents` and `runQueuedJobs` in the test kit open the database as the app does, so a handler's test meets row-level security.
 - `tenantDatabase` and `withTenantScope` refuse a handle that `openDatabase` did not return, and a transaction already begun.
 - **Fixed: requests that hung under `DATABASE_DRIVER=postgres` behind Hyperdrive.** Since 0.25.0 (postgres.js 4), two queries started together on one request could wait for ever, with or without row-level security. The kit now sends one at a time on each connection, and opens up to five connections for reads started together.
+- An app that pins postgres.js 3.4 gets the same isolation, for one more round trip on each scoped statement.
 
 ## How to apply
 

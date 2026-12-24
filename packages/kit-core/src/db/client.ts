@@ -653,7 +653,16 @@ function scopedPostgres(
   // (`pipeline`), so reads started together still travel together. A held connection sends in strict order, so each
   // block below stays whole; the last one out lets go.
   let held: { lease: Promise<postgres.ReservedSql>; using: number; taken: number } | undefined
+  // postgres.js 3.4 (an app may pin it) never answers `reserve()` on a connection it has to open while
+  // `fetch_types` is off. Its `begin` works, for one more round trip. `stats` came with 4.
+  const canReserve = 'stats' in client
   const run = async (query: string, params: unknown[] | undefined, values: boolean) => {
+    if (!canReserve) {
+      return begin(async tx => {
+        const statement = tx.unsafe(query, params as never)
+        return await (values ? statement.values() : statement)
+      })
+    }
     // Handed on after `maxShared` statements, so whatever else waits for the connection gets a turn.
     if (!held || held.taken >= maxShared) held = { lease: raw.reserve(), using: 0, taken: 0 }
     const hold = held
@@ -685,29 +694,30 @@ function scopedPostgres(
       }
     }
   }
-  const members: Record<string, unknown> = {
-    options: client.options,
-    // The prelude leaves with the body's first statement, never after it: a transaction sends in
-    // the order it is asked, and `execute()` asks now (a query is otherwise sent when awaited). If it fails the transaction is aborted, so
-    // nothing in the body can run unscoped.
-    begin: (body: (tx: postgres.TransactionSql) => Promise<unknown>) =>
-      raw.begin(async tx => {
-        const prelude = tx
-          .unsafe(scope)
-          .execute()
-          .then(
-            () => null,
-            (err: unknown) => ({ err })
-          )
-        const outcome = await body(tx).then(
-          value => ({ value }),
+  // The prelude leaves with the body's first statement, never after it: a transaction sends in
+  // the order it is asked, and `execute()` asks now (a query is otherwise sent when awaited). If it fails the transaction is aborted, so
+  // nothing in the body can run unscoped.
+  const begin = (body: (tx: postgres.TransactionSql) => Promise<unknown>) =>
+    raw.begin(async tx => {
+      const prelude = tx
+        .unsafe(scope)
+        .execute()
+        .then(
+          () => null,
           (err: unknown) => ({ err })
         )
-        const failed = await prelude
-        if (failed) throw failed.err
-        if ('err' in outcome) throw outcome.err
-        return outcome.value
-      }),
+      const outcome = await body(tx).then(
+        value => ({ value }),
+        (err: unknown) => ({ err })
+      )
+      const failed = await prelude
+      if (failed) throw failed.err
+      if ('err' in outcome) throw outcome.err
+      return outcome.value
+    })
+  const members: Record<string, unknown> = {
+    options: client.options,
+    begin,
     unsafe: (query: string, params?: unknown[]) => {
       // postgres.js's `unsafe()` in the two ways drizzle and a hook use it: lazy, sent once however
       // often it is awaited, and `.values()` settles the row shape if called in the same tick.
