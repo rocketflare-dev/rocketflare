@@ -7,6 +7,7 @@
  */
 import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
 import type { AppConfig } from '../../../config/registry'
+import type { Database } from '../../../db/client'
 import type { MountedRouter } from '../../lazy-router'
 
 /**
@@ -96,6 +97,52 @@ export interface VisitorSiteContext {
   config: AppConfig
 }
 
+/** Which of the kit's pages under `/__auth/` a site is asked to give its look to. */
+export interface VisitorPageContent {
+  /**
+   * `sign_in` and `invite`: the page a link opens, with its button. `sent`: "Check your email".
+   * `refused`: a link that does not work, or an address that is none.
+   */
+  kind: 'sign_in' | 'invite' | 'sent' | 'refused'
+  /** The organisation whose site it is. */
+  org: string
+}
+
+/** Each `#rrggbb`. The text must be readable on both the background and the surface (4.5 to 1). */
+export interface VisitorPageColors {
+  background: string
+  /** Behind the text, in the `card` layout. */
+  surface: string
+  text: string
+  /** The button. The kit picks its label black or white. */
+  accent: string
+}
+
+/**
+ * How a site's sign-in pages look: values, never markup. The kit writes the page, its words, its
+ * warnings and its form. One value it cannot use (logged) and the page is the kit's own.
+ */
+export interface VisitorPage {
+  /** What the site calls itself, at most 80 characters; default the organisation's name. */
+  siteName?: string
+  /** A `data:image/…;base64,` URL (PNG, JPEG, WebP, GIF or SVG), at most 64 KiB; shown 40px high. */
+  logo?: string
+  /** Without `dark` the page is light for everybody. Without either, the kit's, light and dark. */
+  colors?: { light: VisitorPageColors; dark?: VisitorPageColors }
+  /** `card`, the default: on a surface with an edge. `plain`: straight on the background. */
+  layout?: 'card' | 'plain'
+  align?: 'start' | 'center'
+  corners?: 'square' | 'soft' | 'round'
+  font?: 'sans' | 'serif' | 'mono'
+}
+
+/** Where a page's look is asked for: with the organisation, and its rows to read a theme from. */
+export interface VisitorPageContext extends VisitorSiteContext {
+  tenantId: string
+  /** Limited to the organisation where row-level security is on; name the tenant anyway. */
+  db: Database
+}
+
 /** What {@link PublicSitesDeclaration.visitors} may say beside `true`. */
 export interface PublicSiteVisitors {
   /**
@@ -116,6 +163,16 @@ export interface PublicSiteVisitors {
     content: VisitorMailContent,
     site: VisitorSiteContext
   ) => VisitorMail | Promise<VisitorMail>
+  /**
+   * The look of the kit's pages under `/__auth/`: a name, a logo, colours and layout. The words, the
+   * warnings, the form and the headers stay the kit's. Without it, or when it throws or answers
+   * something the page may not hold (logged), the page is the kit's own. Asked for on each page view, so
+   * keep it to one indexed query; not asked for a request refused before the organisation is read.
+   */
+  page?: (
+    content: VisitorPageContent,
+    site: VisitorPageContext
+  ) => VisitorPage | Promise<VisitorPage>
 }
 
 /**

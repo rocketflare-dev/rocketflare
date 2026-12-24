@@ -145,7 +145,7 @@ example is `packages/plugin-example-feature/plugin.json`. Namespacing by id:
   dormant: its hosts answer 503, the app runs and the log names each problem.
 - A host bound by id answers 404 once its tenant is suspended or deleted, before the plugin's router runs.
 
-**Signed-in visitors**: `publicSites.visitors: true`, or `{ verify, mail }`. It needs an external role in the app and,
+**Signed-in visitors**: `publicSites.visitors: true`, or `{ verify, mail, page }`. It needs an external role in the app and,
 under `multi`, a host bound by id; without them the site stays anonymous.
 
 | Path, the kit's on that host | Takes |
@@ -157,6 +157,10 @@ under `multi`, a host bound by id; without them the site stays anonymous.
 - `verify({ form, ip }, site)` is your human check (Turnstile), run before anything else: anything but `true` refuses.
   `mail(content, site)` answers `{ subject, html, text, fromName? }`. **Escape everything you put in the HTML**: the
   organisation's and the inviter's names are typed by people.
+- `page({ kind, org }, { host, siteKey, config, tenantId, db })` answers how the `/__auth/` pages look: `{ siteName, logo,
+  colors: { light, dark }, layout, align, corners, font }`, each optional. They are values, never markup: the words, the
+  warnings and the form are the kit's. A throw, text too pale to read or a logo that is not a `data:` image shows the
+  kit's own page and logs why.
 - `publicCtx(c).visitor` is `{ userId, tenantId, email, name, role, attrs }` or null, and `c.get('db')` is then limited to
   the organisation. Filter by it as well: RLS may be off.
 - **The router is asked as an anonymous visitor first.** Set `PUBLIC_SITE_BY_VISITOR_HEADER` to `1` on an answer that

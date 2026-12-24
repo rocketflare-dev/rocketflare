@@ -28,7 +28,7 @@ None.
 
 ## Conflicts to expect
 
-- `packages/kit-core/src/http/middleware/public-site-auth.ts` → the page a link opens reads the link's description → take
+- `packages/kit-core/src/http/middleware/public-site-auth.ts` → the page a link opens reads the link's invitation → take
   the kit's and re-make the app's edit.
 
 ## Verify

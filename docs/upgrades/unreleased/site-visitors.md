@@ -37,6 +37,8 @@ A public site can sign outside people in by an emailed link, on its own host, an
   checks read its `hostsVar` there
 - On such a site, and nowhere else, the kit answers `/__auth/*`. `plugin check` and the gate refuse a public site that
   declares a form there
+- `visitors.page` gives the kit's sign-in pages the site's name, logo, colours and layout. The page an invitation opens
+  says who sent it and to which organisation, and to close it if it was not expected
 - Mail to an outside person comes from the organisation's name at the `EMAIL_FROM` address, or the name the site gives.
   Other mail is unchanged
 - The header `x-public-site-by-visitor` is the kit's: it is removed from every public site's answers

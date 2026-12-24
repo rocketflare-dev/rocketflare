@@ -4,9 +4,9 @@
 
 The Worker half of a plugin.
 
-**Interfaces:** [`AfterCommitContext`](#aftercommitcontext) · [`AuthedOutsideMount`](#authedoutsidemount) · [`ChatCardContext`](#chatcardcontext) · [`ChatCardProps`](#chatcardprops) · [`DomainDefinition`](#domaindefinition) · [`DomainUiDefinition`](#domainuidefinition) · [`ExternalMemberAdmitted`](#externalmemberadmitted) · [`ExternalPerson`](#externalperson) · [`McpPromptDef`](#mcppromptdef) · [`MembershipEnded`](#membershipended) · [`NavBadgeSource`](#navbadgesource) · [`PluginNavGroup`](#pluginnavgroup) · [`PluginPublicMountOptions`](#pluginpublicmountoptions) · [`PluginRequires`](#pluginrequires) · [`PluginRouteFields`](#pluginroutefields) · [`PluginSeedContext`](#pluginseedcontext) · [`PluginSettingsTab`](#pluginsettingstab) · [`PublicOutsideMount`](#publicoutsidemount) · [`PublicSiteCsp`](#publicsitecsp) · [`PublicSiteFormPath`](#publicsiteformpath) · [`PublicSitesDeclaration`](#publicsitesdeclaration) · [`PublicSiteVisitors`](#publicsitevisitors) · [`ServerDomain`](plugin-types-2.md#serverdomain) · [`ServerPlugin`](plugin-types-2.md#serverplugin) · [`TenantDeletionRefusal`](plugin-types-2.md#tenantdeletionrefusal) · [`TenantSuspendedContext`](plugin-types-2.md#tenantsuspendedcontext) · [`UiDomain`](plugin-types-2.md#uidomain) · [`UiPlugin`](plugin-types-2.md#uiplugin) · [`UnitSection`](plugin-types-2.md#unitsection) · [`UnitSectionProps`](plugin-types-2.md#unitsectionprops) · [`UserMenuLink`](plugin-types-2.md#usermenulink) · [`VisitorMail`](plugin-types-2.md#visitormail) · [`VisitorMailContent`](plugin-types-2.md#visitormailcontent) · [`VisitorSiteContext`](plugin-types-2.md#visitorsitecontext)
+**Interfaces:** [`AfterCommitContext`](#aftercommitcontext) · [`AuthedOutsideMount`](#authedoutsidemount) · [`ChatCardContext`](#chatcardcontext) · [`ChatCardProps`](#chatcardprops) · [`DomainDefinition`](#domaindefinition) · [`DomainUiDefinition`](#domainuidefinition) · [`ExternalMemberAdmitted`](#externalmemberadmitted) · [`ExternalPerson`](#externalperson) · [`McpPromptDef`](#mcppromptdef) · [`MembershipEnded`](#membershipended) · [`NavBadgeSource`](#navbadgesource) · [`PluginNavGroup`](#pluginnavgroup) · [`PluginPublicMountOptions`](#pluginpublicmountoptions) · [`PluginRequires`](#pluginrequires) · [`PluginRouteFields`](#pluginroutefields) · [`PluginSeedContext`](#pluginseedcontext) · [`PluginSettingsTab`](#pluginsettingstab) · [`PublicOutsideMount`](#publicoutsidemount) · [`PublicSiteCsp`](#publicsitecsp) · [`PublicSiteFormPath`](#publicsiteformpath) · [`PublicSitesDeclaration`](#publicsitesdeclaration) · [`PublicSiteVisitors`](plugin-types-2.md#publicsitevisitors) · [`ServerDomain`](plugin-types-2.md#serverdomain) · [`ServerPlugin`](plugin-types-2.md#serverplugin) · [`TenantDeletionRefusal`](plugin-types-2.md#tenantdeletionrefusal) · [`TenantSuspendedContext`](plugin-types-2.md#tenantsuspendedcontext) · [`UiDomain`](plugin-types-2.md#uidomain) · [`UiPlugin`](plugin-types-2.md#uiplugin) · [`UnitSection`](plugin-types-2.md#unitsection) · [`UnitSectionProps`](plugin-types-2.md#unitsectionprops) · [`UserMenuLink`](plugin-types-2.md#usermenulink) · [`VisitorMail`](plugin-types-2.md#visitormail) · [`VisitorMailContent`](plugin-types-2.md#visitormailcontent) · [`VisitorPage`](plugin-types-2.md#visitorpage) · [`VisitorPageColors`](plugin-types-2.md#visitorpagecolors) · [`VisitorPageContent`](plugin-types-2.md#visitorpagecontent) · [`VisitorPageContext`](plugin-types-2.md#visitorpagecontext) · [`VisitorSiteContext`](plugin-types-2.md#visitorsitecontext)
 
-**Types:** [`AnyServerDomain`](#anyserverdomain) · [`AnyServerPlugin`](#anyserverplugin) · [`AnyUiDomain`](#anyuidomain) · [`AnyUiPlugin`](#anyuiplugin) · [`ChatCards`](#chatcards) · [`DomainServerSlots`](#domainserverslots) · [`MountedRouter`](#mountedrouter) · [`NotificationLinkFn`](#notificationlinkfn) · [`NotificationLinks`](#notificationlinks) · [`PersonAttributes`](#personattributes) · [`PluginHeaderItem`](#pluginheaderitem) · [`PluginHeaderPlacement`](#pluginheaderplacement) · [`PluginHomeCard`](#pluginhomecard) · [`PluginMount`](#pluginmount) · [`PluginPublicMount`](#pluginpublicmount) · [`PluginRoute`](#pluginroute) · [`PluginRouteTier`](#pluginroutetier) · [`RouterLoader`](#routerloader) · [`ServerUnit`](plugin-types-2.md#serverunit) · [`UiUnit`](plugin-types-2.md#uiunit) · [`UnitKind`](plugin-types-2.md#unitkind) · [`UnitOutsideMount`](plugin-types-2.md#unitoutsidemount)
+**Types:** [`AnyServerDomain`](#anyserverdomain) · [`AnyServerPlugin`](#anyserverplugin) · [`AnyUiDomain`](#anyuidomain) · [`AnyUiPlugin`](#anyuiplugin) · [`ChatCards`](#chatcards) · [`DomainServerSlots`](#domainserverslots) · [`MountedRouter`](#mountedrouter) · [`NotificationLinkFn`](#notificationlinkfn) · [`NotificationLinks`](#notificationlinks) · [`PersonAttributes`](#personattributes) · [`PluginHeaderItem`](#pluginheaderitem) · [`PluginHeaderPlacement`](#pluginheaderplacement) · [`PluginHomeCard`](#pluginhomecard) · [`PluginMount`](#pluginmount) · [`PluginPublicMount`](#pluginpublicmount) · [`PluginRoute`](#pluginroute) · [`PluginRouteTier`](#pluginroutetier) · [`RouterLoader`](plugin-types-2.md#routerloader) · [`ServerUnit`](plugin-types-2.md#serverunit) · [`UiUnit`](plugin-types-2.md#uiunit) · [`UnitKind`](plugin-types-2.md#unitkind) · [`UnitOutsideMount`](plugin-types-2.md#unitoutsidemount)
 
 ## AfterCommitContext
 
@@ -165,7 +165,7 @@ type.
 The `ServerPlugin` slots an app domain may fill.
 
 ```ts
-type DomainServerSlots<S extends SharedPlugin = SharedPlugin> = Omit< ServerPlugin<S>, | 'shared' | 'requires' | 'loginMethods' | 'ssoPolicy' | 'apiPrefixes' | 'agentTools' >
+type DomainServerSlots<S extends SharedPlugin = SharedPlugin> = Omit< ServerPlugin<S>, 'shared' | 'requires' | 'loginMethods' | 'ssoPolicy' | 'apiPrefixes' | 'agentTools' >
 ```
 
 Members of [`ServerPlugin`](plugin-types-2.md#serverplugin), without `shared`, `requires`, `loginMethods`, `ssoPolicy`, `apiPrefixes`, `agentTools`.
@@ -542,26 +542,3 @@ interface PublicSitesDeclaration
 - `forms?: readonly PublicSiteFormPath[]`
 - `visitors?: true | PublicSiteVisitors` — Let external people (a role the app registered with `external: true`) sign in on these hosts.
 - `` cache?: { generation: (env: RegisteredBindings, config: AppConfig) => Promise<string | null> /** A function receives the request's pathname, for a path that may live longer than a page. */ ttlSeconds: number | ((pathname: string) => number) /** * Stored separately for each value: a format negotiated from `Accept`, for example. Return * `null` for no variant. Keep the set of values small and fixed, … `` — Omitted = no caching.
-
-## PublicSiteVisitors
-
-interface. Declared in `packages/kit-core/src/http/middleware/internal/public-types.ts`.
-
-What PublicSitesDeclaration.visitors may say beside `true`.
-
-```ts
-interface PublicSiteVisitors
-```
-
-- `verify?: ( request: { form: Readonly<Record<string, string>>; ip: string }, site: VisitorSiteContext ) => boolean | Promise<boolean>` — Is a person, not a program, asking for a link? Run on `POST /__auth/request` before the address is read.
-- `mail?: ( content: VisitorMailContent, site: VisitorSiteContext ) => VisitorMail | Promise<VisitorMail>` — The layout and words of the mail that carries a link.
-
-## RouterLoader
-
-type. Declared in `packages/kit-core/src/http/lazy-router.ts`.
-
-A router loaded on first use.
-
-```ts
-type RouterLoader = () => Promise<Hono<AppEnv>>
-```

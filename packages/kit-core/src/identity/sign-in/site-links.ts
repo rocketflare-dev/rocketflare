@@ -127,14 +127,27 @@ export async function findSiteLink(
   return row
 }
 
-/** What the page a link opens may say it is for: null for a link that would not work, whyever. */
-export async function siteLinkDescription(
+/** An invitation's link, as the page it opens may tell of it. */
+export interface SiteInvitation {
+  /** Who sent it; null when they gave no name. */
+  inviter: string | null
+  description: string | null
+}
+
+/** The invitation this link is; null for any other link, and for one that would not work, whyever. */
+export async function siteInvitation(
   db: KitDatabase,
   token: string,
   at: { host: string; tenantId: string }
-): Promise<string | null> {
+): Promise<SiteInvitation | null> {
   const link = await findSiteLink(db, token, at)
-  return link && link.expiresAt.getTime() >= Date.now() ? link.intentDescription : null
+  if (link?.intentKind !== 'invite' || link.expiresAt.getTime() < Date.now()) return null
+  const [inviter] = await db
+    .select({ name: users.name })
+    .from(users)
+    .where(eq(users.id, link.intentInvitedByUserId as string))
+    .limit(1)
+  return { inviter: inviter?.name || null, description: link.intentDescription }
 }
 
 /** What was typed into the form, for the browser that typed it: null for any other. */

@@ -6,6 +6,30 @@ The Worker half of a plugin.
 
 The contents are in [`@rocketflare/kit-sdk/plugin-types`](plugin-types.md).
 
+## PublicSiteVisitors
+
+interface. Declared in `packages/kit-core/src/http/middleware/internal/public-types.ts`.
+
+What PublicSitesDeclaration.visitors may say beside `true`.
+
+```ts
+interface PublicSiteVisitors
+```
+
+- `verify?: ( request: { form: Readonly<Record<string, string>>; ip: string }, site: VisitorSiteContext ) => boolean | Promise<boolean>` — Is a person, not a program, asking for a link? Run on `POST /__auth/request` before the address is read.
+- `mail?: ( content: VisitorMailContent, site: VisitorSiteContext ) => VisitorMail | Promise<VisitorMail>` — The layout and words of the mail that carries a link.
+- `page?: ( content: VisitorPageContent, site: VisitorPageContext ) => VisitorPage | Promise<VisitorPage>` — The look of the kit's pages under `/__auth/`.
+
+## RouterLoader
+
+type. Declared in `packages/kit-core/src/http/lazy-router.ts`.
+
+A router loaded on first use.
+
+```ts
+type RouterLoader = () => Promise<Hono<AppEnv>>
+```
+
 ## ServerDomain
 
 interface.
@@ -284,6 +308,67 @@ interface VisitorMailContent
 - `inviter?: string` — Who sent an invitation.
 - `description?: string` — What an invitation says it is for, when the plugin that sent it said.
 - `org: string` — The organisation whose site it is.
+
+## VisitorPage
+
+interface. Declared in `packages/kit-core/src/http/middleware/internal/public-types.ts`.
+
+How a site's sign-in pages look.
+
+```ts
+interface VisitorPage
+```
+
+- `siteName?: string` — What the site calls itself, at most 80 characters; default the organisation's name.
+- `logo?: string` — A `data:image/…;base64,` URL (PNG, JPEG, WebP, GIF or SVG), at most 64 KiB; shown 40px high.
+- `colors?: { light: VisitorPageColors; dark?: VisitorPageColors }` — Without `dark` the page is light for everybody.
+- `layout?: 'card' | 'plain'` — `card`, the default.
+- `align?: 'start' | 'center'`
+- `corners?: 'square' | 'soft' | 'round'`
+- `font?: 'sans' | 'serif' | 'mono'`
+
+## VisitorPageColors
+
+interface. Declared in `packages/kit-core/src/http/middleware/internal/public-types.ts`.
+
+Each `#rrggbb`.
+
+```ts
+interface VisitorPageColors
+```
+
+- `background: string`
+- `surface: string` — Behind the text, in the `card` layout.
+- `text: string`
+- `accent: string` — The button.
+
+## VisitorPageContent
+
+interface. Declared in `packages/kit-core/src/http/middleware/internal/public-types.ts`.
+
+Which of the kit's pages under `/__auth/` a site is asked to give its look to.
+
+```ts
+interface VisitorPageContent
+```
+
+- `kind: 'sign_in' | 'invite' | 'sent' | 'refused'` — `sign_in` and `invite`.
+- `org: string` — The organisation whose site it is.
+
+## VisitorPageContext
+
+interface. Declared in `packages/kit-core/src/http/middleware/internal/public-types.ts`.
+
+Where a page's look is asked for.
+
+```ts
+interface VisitorPageContext extends VisitorSiteContext
+```
+
+- `tenantId: string`
+- `db: Database` — Limited to the organisation where row-level security is on; name the tenant anyway.
+
+Inherited from [`VisitorSiteContext`](#visitorsitecontext).
 
 ## VisitorSiteContext
 

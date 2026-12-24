@@ -75,6 +75,7 @@ const state = vi.hoisted(() => ({
   attrCalls: 0,
   verify: (() => true) as (request: { form: Record<string, string>; ip: string }) => boolean,
   mail: null as null | ((content: Record<string, unknown>) => object),
+  page: null as null | ((content: object, site: Record<string, unknown>) => unknown),
   visitors: true,
   logs: [] as string[],
   onAdmitted: [] as { profile?: unknown }[],
@@ -369,6 +370,7 @@ const plugin = {
       return {
         verify: (r: Parameters<typeof state.verify>[0]) => state.verify(r),
         ...(state.mail && { mail: state.mail }),
+        ...(state.page && { page: state.page }),
       }
     },
     cache: {
@@ -707,6 +709,200 @@ describe.each(MODES)('signing in on a site host: %s', (_name, inMode) => {
         expect(html).not.toContain(second.user.email)
       }
     }))
+
+  it('tells an invited person who invited them, where and what for, not that they asked', () =>
+    inMode(async d => {
+      const v = await partner(d, { user: { name: 'Ana <b>Boss</b>' } })
+      const email = newEmail()
+      const res = await jsonPost(
+        d,
+        '/invite',
+        { email, host: d.host, description: 'Acme Ltd, as an administrator' },
+        v.headers
+      )
+      expect(await res.text()).toBe('invited')
+      const [mail] = await d.db.select().from(emailOutbox).where(eq(emailOutbox.recipient, email))
+      const link = new URL(mail?.link ?? '')
+      const open = async (url = link) => (await get(d, `${url.pathname}${url.search}`)).text()
+      const html = await open()
+      expect(html).toMatch(new RegExp(`<h1>You\\S*re invited to ${d.tenantName}</h1>`))
+      expect(html).toContain(
+        `<bdi>Ana &lt;b&gt;Boss&lt;/b&gt;</bdi> has invited you to join <bdi>${d.tenantName}</bdi>.`
+      )
+      expect(html).toContain('“Acme Ltd, as an administrator”')
+      expect(html).toContain("If you weren't expecting this, close this page.")
+      expect(html).not.toContain('asked for this link')
+      for (const secret of [d.host, email]) expect(html).not.toContain(secret)
+
+      // Used up, it is told from a link that never was by nobody.
+      expect((await openLink(d, link)).res.status).toBe(303)
+      const never = new URL(link)
+      never.searchParams.set('token', 'x'.repeat(43))
+      const alike = (page: string) => page.replace(/value="[^"]*"/g, '')
+      expect(alike(await open())).toBe(alike(await open(never)))
+      expect(await open()).toContain('Continue only if you asked for this link.')
+      expect(await open()).toContain(`<h1>Sign in to ${d.tenantName}</h1>`)
+    }))
+
+  describe('in the look the site gives', () => {
+    const LOGO = 'data:image/png;base64,iVBORw0KGgo='
+    const LIGHT = { background: '#fff7ed', surface: '#ffffff', text: '#431407', accent: '#c2410c' }
+    const DARK = { background: '#1c0a00', surface: '#2a1204', text: '#ffedd5', accent: '#fdba74' }
+    /** Everything the kit answers with on these paths: a link's page, its refusal, a request's two. */
+    const pages = async (d: Site) => {
+      const { user, headers } = await partner(d)
+      await formPost(d, '/__auth/request', { email: user.email })
+      const link = linkIn(d, user.email)
+      return {
+        link: await get(d, `${link.pathname}${link.search}`, headers),
+        refused: await formPost(d, '/__auth/confirm', {}),
+        sent: await formPost(d, '/__auth/request', { email: newEmail() }),
+        wrong: await formPost(d, '/__auth/request', { email: 'nope' }),
+      }
+    }
+    const textsOf = async (all: Record<string, Response>) =>
+      Object.fromEntries(
+        await Promise.all(Object.entries(all).map(async ([k, r]) => [k, await r.text()] as const))
+      ) as Record<string, string>
+    /** What the kit alone writes: the page below its header, tokens and addresses aside. */
+    const kitPart = (html: string) =>
+      html
+        .slice(html.indexOf('<h1>'))
+        .replace(/value="[^"]*"/g, '')
+        .replace(/signed in as \S+\./, 'signed in as X.')
+
+    it('takes its name, logo and colours, and leaves the words, the form and the headers', () =>
+      inMode(async d => {
+        const plain = await pages(d)
+        const plainHeaders = Object.fromEntries(plain.link.headers)
+        const plainText = await textsOf(plain)
+        const asked: unknown[] = []
+        state.page = async (content, site) => {
+          const rows = await (site.db as Database)
+            .select({ name: tenants.name })
+            .from(tenants)
+            .where(eq(tenants.id, site.tenantId as string))
+          asked.push([content, site.host, site.tenantId, rows])
+          return { siteName: 'Partners & Co', logo: LOGO, colors: { light: LIGHT, dark: DARK } }
+        }
+        const styled = await pages(d)
+        const headers = Object.fromEntries(styled.link.headers)
+        const text = await textsOf(styled)
+        expect(asked).toEqual(
+          ['sent', 'sign_in', 'refused', 'sent', 'refused'].map(kind => [
+            { kind, org: d.tenantName },
+            d.host,
+            d.tenantId,
+            [{ name: d.tenantName }],
+          ])
+        )
+        for (const [name, html] of Object.entries(text)) {
+          expect(html, name).toContain(`<img src="${LOGO}" alt="">`)
+          expect(html, name).toContain('Partners &amp; Co')
+          for (const color of [...Object.values(LIGHT), ...Object.values(DARK)]) {
+            expect(html, name).toContain(color)
+          }
+          expect(html, name).not.toContain(d.host)
+          const kit = kitPart(plainText[name] ?? '')
+          expect(kitPart(html), name).toBe(kit.replaceAll(d.tenantName, 'Partners &amp; Co'))
+        }
+        for (const name of ['cache-control', 'referrer-policy', 'x-frame-options']) {
+          expect(headers[name], name).toBe(plainHeaders[name])
+        }
+      }))
+
+    it('is one style of the kit’s, with no script, nothing from outside and no frame', () =>
+      inMode(async d => {
+        const answers = [await get(d, '/__auth/callback?token=x')]
+        state.page = () => ({ logo: LOGO, colors: { light: LIGHT } })
+        answers.push(await get(d, '/__auth/callback?token=x'))
+        for (const [i, res] of answers.entries()) {
+          const html = await res.text()
+          const styles = [...html.matchAll(/<style>(.*?)<\/style>/gs)].map(m => m[1] ?? '')
+          expect(styles).toHaveLength(1)
+          expect(styles[0]).not.toMatch(/url\(|@import/)
+          const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(styles[0]))
+          const hash = btoa(String.fromCharCode(...new Uint8Array(digest)))
+          expect(res.headers.get('content-security-policy')).toBe(
+            [
+              "default-src 'none'",
+              `style-src 'sha256-${hash}'`,
+              ...(i === 1 ? ['img-src data:'] : []),
+              `form-action https://${d.host}`,
+              "base-uri 'none'",
+              "frame-ancestors 'none'",
+            ].join('; ')
+          )
+          expect(html).not.toMatch(/<script|<link|\son\w+=/)
+        }
+      }))
+
+    it('is the kit’s own when the site’s throws or answers what a page may not hold', () =>
+      inMode(async d => {
+        const light = (more: object) => ({ colors: { light: { ...LIGHT, ...more } } })
+        const wrong: [string, () => unknown][] = [
+          [
+            'Error',
+            () => {
+              throw new Error('quoted-secret')
+            },
+          ],
+          ['no answer', () => null],
+          ['siteName', () => ({ siteName: ' ' })],
+          ['siteName', () => ({ siteName: 'quoted-secret'.repeat(9) })],
+          ['siteName', () => ({ siteName: { toString: () => 'quoted-secret' } })],
+          ['logo', () => ({ logo: 'https://quoted-secret.test/logo.png' })],
+          ['logo', () => ({ logo: 'data:text/html;base64,iVBORw0KGgo=' })],
+          ['logo', () => ({ logo: `${LOGO}"><p>quoted-secret` })],
+          ['logo', () => ({ logo: `data:image/png;base64,${'A'.repeat(70_000)}` })],
+          ['accent', () => light({ accent: '#000;}form{display:none}' })],
+          ['background', () => light({ background: 'url(https://quoted-secret.test)' })],
+          ['surface', () => light({ surface: undefined })],
+          ['text on surface', () => light({ text: '#fdfdfd', background: '#000000' })],
+          ['text on background', () => light({ text: '#777777', background: '#707070' })],
+          ['colors.dark', () => ({ colors: { light: LIGHT, dark: { ...DARK, text: '#1c0a00' } } })],
+          ['layout', () => ({ layout: 'none;}p{display:none' })],
+          ['align', () => ({ align: 'constructor' })],
+          ['corners', () => ({ corners: 1 })],
+          ['font', () => ({ font: 'toString' })],
+        ]
+        const open = async () => (await get(d, '/__auth/callback?token=x')).text()
+        const strip = (html: string) => html.replace(/value="[^"]*"/g, '')
+        const kit = strip(await open())
+        for (const [why, answer] of wrong) {
+          state.page = answer
+          state.logs.length = 0
+          expect(strip(await open()), why).toBe(kit)
+          const logged = state.logs.filter(line => line.includes('visitor page'))
+          expect(logged, why).toHaveLength(1)
+          expect(logged[0]).toContain(why)
+          expect(state.logs.join(), why).not.toContain('quoted-secret')
+        }
+      }))
+
+    it('writes a site’s name as text', () =>
+      inMode(async d => {
+        state.page = () => ({ siteName: '<img src=x onerror=alert(1)>' })
+        const html = await (await get(d, '/__auth/callback?token=x')).text()
+        expect(html).toContain('Sign in to &lt;img src=x onerror=alert(1)&gt;')
+        expect(html).not.toContain('<img')
+      }))
+
+    it('is not asked for by a request refused before the organisation is read', () =>
+      inMode(async d => {
+        let asked = 0
+        state.page = () => {
+          asked += 1
+          return {}
+        }
+        const elsewhere = { Origin: 'https://evil.example' }
+        expect((await formPost(d, '/__auth/request', {}, elsewhere)).status).toBe(403)
+        state.verify = () => false
+        expect((await formPost(d, '/__auth/request', { email: newEmail() })).status).toBe(403)
+        expect(asked).toBe(0)
+        expect(state.logs.filter(line => line.includes('visitor page'))).toEqual([])
+      }))
+  })
 
   it('lets no page frame any answer under /__auth/', () =>
     inMode(async d => {
@@ -1579,7 +1775,7 @@ describe.each(MODES)('what an invitation is for: %s', (_name, inMode) => {
         expect(html).toContain('“Acme b &amp; /b Sons, as an administrator”')
         expect(html).not.toContain('<b>')
       }
-      expect(page.indexOf('Acme')).toBeLessThan(page.indexOf('Continue</button>'))
+      expect(page.indexOf('Acme')).toBeLessThan(page.indexOf('Accept the invitation</button>'))
     }))
 
   it('is handed to the site’s own mail, already cleaned', () =>
@@ -1687,7 +1883,9 @@ describe.each(MODES)('what an invitation is for: %s', (_name, inMode) => {
       expect(without.mail?.text).not.toContain('described as')
       expect(without.page).not.toContain('described as')
       const empty = await invited(d, ' \u200b\n ')
-      expect(alike(empty.page)).toBe(alike(without.page))
+      // Each has an inviter of its own.
+      const unnamed = (html: string) => alike(html).replace(/<bdi>[^<]*<\/bdi> has/, 'X has')
+      expect(unnamed(empty.page)).toBe(unnamed(without.page))
       expect(empty.mail?.text).not.toContain('described as')
     }))
 

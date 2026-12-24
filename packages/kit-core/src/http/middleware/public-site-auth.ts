@@ -17,11 +17,12 @@
  *
  * The callback's URL holds the link's token, so that page is never stored and sends no referrer.
  * Every refusal of a link shows one page; `redeemSiteLink` logs why, and no address.
+ * How a page looks is the site's to say (`visitors.page`); what it says and does is written here.
  */
 import { bodyLimit } from 'hono/body-limit'
 import { asAppConfig } from '../../config/registry'
 import { randomToken } from '../../crypto/internal/ids'
-import { ownerDatabase, pgErrorCode } from '../../db/client'
+import { asAppDatabase, ownerDatabase, pgErrorCode, tenantDatabase } from '../../db/client'
 import { escapeHtml } from '../../email/internal/layout'
 import {
   clearFlowCookie,
@@ -47,7 +48,11 @@ import {
 } from '../../identity/sign-in/internal/site-access'
 import { describedAs } from '../../identity/sign-in/invitation-description'
 import { loginRequestMeta } from '../../identity/sign-in/login'
-import { SITE_LINK_PATH, siteLinkDescription } from '../../identity/sign-in/site-links'
+import {
+  SITE_LINK_PATH,
+  type SiteInvitation,
+  siteInvitation,
+} from '../../identity/sign-in/site-links'
 import { redeemSiteLink } from '../../identity/sign-in/site-redemption'
 import { evaluateSsoPolicyForAll } from '../../identity/sign-in/sso-policy'
 import { isUnitOff } from '../../org/internal/domain-switch'
@@ -57,8 +62,15 @@ import { ApiError, RateLimitedError } from '../errors'
 import type { PublicSiteBinding } from '../internal/public-site-hosts'
 import { makeDefer } from '../route-helpers'
 import type { AppContext } from '../types'
+import {
+  checkedLook,
+  KIT_LOOK,
+  type Look,
+  sitePage,
+  VisitorPageError,
+} from './internal/public-site-page'
 import { SITE_AUTH_PATHS } from './internal/public-site-paths'
-import type { PublicSitesDeclaration } from './internal/public-types'
+import type { PublicSitesDeclaration, VisitorPageContent } from './internal/public-types'
 import { platformOf } from './platform'
 import { clientIp, enforceRateLimit } from './rate-limit'
 import { unitsOf } from './units'
@@ -68,50 +80,66 @@ const BODY_BYTES = 16 * 1024
 /** All of these POSTs together, per IP address and host. Asking for a link has its own, smaller. */
 const RATE_LIMIT = { max: 30, windowSeconds: 60 }
 
-const STYLE =
-  'body{font:16px/1.5 system-ui,sans-serif;max-width:26rem;margin:15vh auto;padding:0 1rem;color:#1f2328;background:#fff}h1{font-size:1.4rem;line-height:1.3}button{font:inherit;padding:.6rem 1.2rem;border:0;border-radius:.4rem;color:#fff;background:#1f2328;cursor:pointer}a{color:inherit}'
+type PageKind = VisitorPageContent['kind']
 
-let styleHash: Promise<string> | undefined
-
-/** This page's policy: its one style, and a form that posts to this host. */
-async function pageCsp(origin: string): Promise<string> {
-  styleHash ??= crypto.subtle
-    .digest('SHA-256', new TextEncoder().encode(STYLE))
-    .then(digest => btoa(String.fromCharCode(...new Uint8Array(digest))))
-  return [
-    "default-src 'none'",
-    `style-src 'sha256-${await styleHash}'`,
-    `form-action ${origin}`,
-    "base-uri 'none'",
-    "frame-ancestors 'none'",
-  ].join('; ')
+/** The site's own look for this page, or the kit's: with no organisation to ask for, or none that works. */
+async function lookFor(c: AppContext, site: AuthSite, kind: PageKind): Promise<Look> {
+  const { visitors } = site.declaration
+  const { tenant } = site
+  if (!tenant || typeof visitors !== 'object' || !visitors.page) return KIT_LOOK
+  const { host, siteKey } = site.binding
+  const config = asAppConfig(c.get('config'))
+  try {
+    return checkedLook(
+      await visitors.page(
+        { kind, org: tenant.name },
+        {
+          host,
+          ...(siteKey === undefined ? {} : { siteKey }),
+          config,
+          tenantId: tenant.id,
+          db: asAppDatabase(tenantDatabase(ownerDatabase(c.get('db')), tenant.id)),
+        }
+      )
+    )
+  } catch (err) {
+    // A thrown error may quote rows. The kit's own names the value it refused, and no more.
+    const error = err instanceof VisitorPageError ? err.message : (err as Error)?.name
+    const what = { plugin: site.id, host, error, pg: pgErrorCode(err) }
+    c.get('logger').error(what, "visitor page: the kit's own shown")
+    return KIT_LOOK
+  }
 }
 
 interface Page {
-  title: string
+  kind: PageKind
+  /** Told what the site calls itself; null when no organisation is behind the page. */
+  title: (siteName: string | null) => string
   body: string
   status?: 200 | 400 | 403 | 413 | 429 | 500
 }
 
-async function page(c: AppContext, { title, body, status = 200 }: Page): Promise<Response> {
-  c.set('publicSiteCsp', await pageCsp(new URL(c.req.url).origin))
-  c.set('noReferrer', true)
-  return c.html(
-    `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${escapeHtml(title)}</title><style>${STYLE}</style></head>
-<body><main><h1>${escapeHtml(title)}</h1>
-${body}</main></body></html>`,
-    status,
-    { 'Cache-Control': 'no-store' }
+async function page(c: AppContext, site: AuthSite, given: Page): Promise<Response> {
+  const { kind, title, body, status = 200 } = given
+  const look = await lookFor(c, site, kind)
+  const siteName = look.siteName ?? site.tenant?.name ?? null
+  const { html, csp } = await sitePage(
+    new URL(c.req.url).origin,
+    { title: title(siteName), body, siteName },
+    look
   )
+  c.set('publicSiteCsp', csp)
+  c.set('noReferrer', true)
+  return c.html(html, status, { 'Cache-Control': 'no-store' })
 }
 
 const HOME = '<p><a href="/">Back to the site</a></p>'
 
 /** One page for every reason: it says nothing about the link, the person or their account. */
-const refusedLink = (c: AppContext) =>
-  page(c, {
-    title: 'This link does not work',
+const refusedLink = (c: AppContext, site: AuthSite) =>
+  page(c, site, {
+    kind: 'refused',
+    title: () => 'This link does not work',
     body: `<p>It may have expired or been used already. Open the link in your email again, or ask for a new one.</p>${HOME}`,
     status: 400,
   })
@@ -119,7 +147,7 @@ const refusedLink = (c: AppContext) =>
 /** A script asked (`Accept: application/json`), rather than a form. */
 const wantsJson = (c: AppContext) => /\bapplication\/json\b/i.test(c.req.header('accept') ?? '')
 
-async function refused(c: AppContext, err: ApiError): Promise<Response> {
+async function refused(c: AppContext, site: AuthSite, err: ApiError): Promise<Response> {
   if (err instanceof RateLimitedError && err.retryAfterSeconds) {
     c.header('Retry-After', String(err.retryAfterSeconds))
   }
@@ -136,7 +164,12 @@ async function refused(c: AppContext, err: ApiError): Promise<Response> {
         : err.statusCode === 413
           ? (['This request is too large', 'Go back and try again.', 413] as const)
           : (['We could not do that', 'Go back and try again.', 403] as const)
-  return page(c, { title, body: `<p>${line}</p>${HOME}`, status })
+  return page(c, site, {
+    kind: 'refused',
+    title: () => title,
+    body: `<p>${line}</p>${HOME}`,
+    status,
+  })
 }
 
 /**
@@ -176,6 +209,8 @@ interface AuthSite {
   id: string
   declaration: PublicSitesDeclaration
   binding: PublicSiteBinding
+  /** Set by {@link openTenantId}. A request refused before that has none, and asks no renderer. */
+  tenant?: { id: string; name: string } | null
 }
 
 function depsOf(c: AppContext): SiteVisitorDeps & { realtime: Realtime } {
@@ -226,7 +261,8 @@ async function assertPerson(c: AppContext, site: AuthSite, form: Fields): Promis
 async function openTenantId(c: AppContext, site: AuthSite): Promise<string | null> {
   const db = ownerDatabase(c.get('db'))
   const tenant = await resolvePublicSiteTenant(db, c.get('config'), site.binding)
-  return !tenant || (await isUnitOff(db, tenant.id, site.id)) ? null : tenant.id
+  site.tenant = !tenant || (await isUnitOff(db, tenant.id, site.id)) ? null : tenant
+  return site.tenant?.id ?? null
 }
 
 async function request(c: AppContext, site: AuthSite, form: Fields): Promise<Response> {
@@ -238,8 +274,9 @@ async function request(c: AppContext, site: AuthSite, form: Fields): Promise<Res
   // The same whoever has the address: what depends on it is deferred.
   if (wantsJson(c)) return c.json({ ok: true }, 202, { 'Cache-Control': 'no-store' })
   if (sentTo) return c.redirect(safeRedirectPath(sentTo), 303)
-  return page(c, {
-    title: 'Check your email',
+  return page(c, site, {
+    kind: 'sent',
+    title: () => 'Check your email',
     body: `<p>If this address can sign in here, a link is on its way. It works for 15 minutes.</p>${HOME}`,
   })
 }
@@ -261,46 +298,62 @@ const FLOW = /^[\w-]{43}$/
 
 async function callback(c: AppContext, site: AuthSite): Promise<Response> {
   const token = c.req.query('token') ?? ''
-  if (!token || token.length > 256) return refusedLink(c)
-  if (c.req.method === 'HEAD') return c.body(null, 200, { 'Cache-Control': 'no-store' })
+  const readable = token !== '' && token.length <= 256
+  if (readable && c.req.method === 'HEAD') {
+    return c.body(null, 200, { 'Cache-Control': 'no-store' })
+  }
+  // Asked before any refusal, so each one has the site's look.
   const tenantId = await openTenantId(c, site)
-  if (!tenantId) return refusedLink(c)
-  // A link that does not work gets the same page as one that says nothing.
+  if (!readable || !tenantId) return refusedLink(c, site)
+  // A link that does not work gets the same page as one that only signs in.
   const { host } = site.binding
-  const about = await siteLinkDescription(ownerDatabase(c.get('db')), token, { host, tenantId })
+  const invitation = await siteInvitation(ownerDatabase(c.get('db')), token, { host, tenantId })
   const jar = cookieJar(c)
   const signedIn = await signedInAs(c, site, readVisitorToken(jar))
   // Kept when there is one, so a second link opened in another tab does not break the first.
   const held = readFlowCookie(jar, VISITOR_FLOW_COOKIE_NAME)
   const flow = held && FLOW.test(held) ? held : randomToken(32)
   setFlowCookie(jar, VISITOR_FLOW_COOKIE_NAME, flow)
-  return page(c, {
-    title: `Sign in to ${site.binding.host}`,
-    body: `${about ? `<p>${escapeHtml(describedAs(about))}</p>\n` : ''}<p>Continue only if you asked for this link.</p>
+  const org = site.tenant?.name ?? ''
+  return page(c, site, {
+    kind: invitation ? 'invite' : 'sign_in',
+    title: name => (invitation ? `You're invited to ${name}` : `Sign in to ${name}`),
+    body: `${invitation ? invitationLines(invitation, org) : '<p>Continue only if you asked for this link.</p>'}
 ${signedIn ? `<p>You are signed in as ${escapeHtml(signedIn)}. Continuing replaces that.</p>` : ''}
 <form method="post" action="${SITE_AUTH_PATHS.confirm}">
 <input type="hidden" name="token" value="${escapeHtml(token)}">
 <input type="hidden" name="flow" value="${flow}">
-<p><button type="submit">Continue</button></p>
+<button type="submit">${invitation ? 'Accept the invitation' : 'Continue'}</button>
 </form>`,
   })
 }
 
+/** Who invited them, to which organisation, what for, and what to do about one they did not expect. */
+function invitationLines({ inviter, description }: SiteInvitation, org: string): string {
+  return [
+    // A name may be written right to left: it must not turn the sentence round.
+    `<p><bdi>${escapeHtml(inviter ?? 'Someone')}</bdi> has invited you to join <bdi>${escapeHtml(org)}</bdi>.</p>`,
+    ...(description ? [`<p>${escapeHtml(describedAs(description))}</p>`] : []),
+    "<p>If you weren't expecting this, close this page.</p>",
+  ].join('\n')
+}
+
 async function confirm(c: AppContext, site: AuthSite, form: Fields): Promise<Response> {
   const jar = cookieJar(c)
+  const open = await openTenantId(c, site)
   const flow = readFlowCookie(jar, VISITOR_FLOW_COOKIE_NAME)
   if (!flow || !FLOW.test(flow) || form.flow !== flow) {
     c.get('logger').info({ host: site.binding.host, reason: 'flow_mismatch' }, 'site link: refused')
-    return refusedLink(c)
+    return refusedLink(c, site)
   }
-  if (!(await openTenantId(c, site))) return refusedLink(c)
+  if (!open) return refusedLink(c, site)
   const deps = depsOf(c)
   const redeemed = await redeemSiteLink(deps, {
     token: form.token ?? '',
     binding: site.binding,
     profileNonce: jar.get(VISITOR_PROFILE_COOKIE_NAME),
   })
-  if (!redeemed.ok) return refusedLink(c)
+  if (!redeemed.ok) return refusedLink(c, site)
   const { user, tenantId, host, redirectTo } = redeemed
   const session = await createSiteSession(deps.db, {
     userId: user.id,
@@ -308,7 +361,7 @@ async function confirm(c: AppContext, site: AuthSite, form: Fields): Promise<Res
     host,
     ...loginRequestMeta(c.req.raw.headers),
   })
-  if (!session) return refusedLink(c)
+  if (!session) return refusedLink(c, site)
   // Whoever was signed in here before is not any more.
   const previous = readVisitorToken(jar)
   if (previous) await deleteSiteSession(deps.db, previous, host)
@@ -337,12 +390,16 @@ const POSTS: Readonly<
 }
 
 /** Answer any request under `/__auth/`. */
-export async function answerSiteAuth(c: AppContext, site: AuthSite): Promise<Response> {
+export async function answerSiteAuth(
+  c: AppContext,
+  site: Omit<AuthSite, 'tenant'>
+): Promise<Response> {
+  const at: AuthSite = { ...site }
   const { method, path } = c.req
   const plain = (body: string, status: 404 | 405, allow?: string) =>
     c.text(body, status, { 'Cache-Control': 'no-store', ...(allow && { Allow: allow }) })
   if (path === SITE_LINK_PATH) {
-    if (method === 'GET' || method === 'HEAD') return callback(c, site)
+    if (method === 'GET' || method === 'HEAD') return callback(c, at)
     return plain('Method Not Allowed', 405, 'GET, HEAD')
   }
   const handler = Object.hasOwn(POSTS, path) ? POSTS[path] : undefined
@@ -354,9 +411,9 @@ export async function answerSiteAuth(c: AppContext, site: AuthSite): Promise<Res
     if (from === 'other' || (from === 'unknown' && handler !== confirm)) throw notFromHere()
     const key = `rl:site-auth:${site.binding.host}:${clientIp(c.req.raw.headers)}`
     await enforceRateLimit(platformOf(c).rateLimiter, key, RATE_LIMIT)
-    return await handler(c, site, await readForm(c))
+    return await handler(c, at, await readForm(c))
   } catch (err) {
-    if (err instanceof ApiError) return refused(c, err)
+    if (err instanceof ApiError) return refused(c, at, err)
     // A database error quotes its parameters, an address among them: log its code alone.
     const what = {
       host: site.binding.host,
@@ -365,7 +422,7 @@ export async function answerSiteAuth(c: AppContext, site: AuthSite): Promise<Res
       pg: pgErrorCode(err),
     }
     c.get('logger').error(what, 'site sign-in failed')
-    if (handler === confirm) return refusedLink(c)
-    return refused(c, new ApiError(500, 'Something went wrong'))
+    if (handler === confirm) return refusedLink(c, at)
+    return refused(c, at, new ApiError(500, 'Something went wrong'))
   }
 }
