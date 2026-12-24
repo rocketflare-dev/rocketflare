@@ -40,7 +40,8 @@ import { cronCtx, jobCtx } from '../../src/jobs'
 import { workflowCtxOn } from '../../src/workflow'
 
 const PUBLIC = { kind: 'public' }
-const db = {} as Database
+// No organisation is suspended: the cron dispatcher's one read of them answers none.
+const db = { select: () => ({ from: () => ({ where: async () => [] }) }) } as unknown as Database
 
 describe('the core contexts hold it by type', () => {
   it('JobContext, TaskContext and EventContext carry a required actor', () => {

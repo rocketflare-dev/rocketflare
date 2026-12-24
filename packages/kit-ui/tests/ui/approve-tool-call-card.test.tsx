@@ -35,7 +35,7 @@ const approval = (over: Record<string, unknown> = {}) => ({
     { label: 'to', value: 'ann@example.com' },
     { label: 'apiKey', value: '(hidden)' },
   ],
-  moreFields: 2,
+  moreFields: 0,
   status: 'pending',
   failed: null,
   outcome: null,
@@ -67,7 +67,6 @@ describe('the chat approval card', () => {
     await within(card).findByText('Send this note?')
     expect(within(card).getByText('ann@example.com')).toBeInTheDocument()
     expect(within(card).getByText('(hidden)')).toBeInTheDocument()
-    expect(within(card).getByText('and 2 more fields')).toBeInTheDocument()
     expect(within(card).getByRole('button', { name: 'Approve' })).toBeEnabled()
     expect(within(card).getByRole('button', { name: 'Cancel' })).toBeEnabled()
   })

@@ -12,7 +12,8 @@ approvals): `.claude/rules/kit/agents.md`.
   handler runs, checkpoints, then raises. A resumed turn runs through the same `executeToolUses`: never
   fork it, or the gate is skipped on resume
 - An approval covers the tool and the arguments the person was shown, once per attempt
-- A call that a rule forbids is refused in `authorizeTool`, before the gates are collected
+- A call that a rule forbids is refused in `authorizeTool`, before the gates are collected; an approver's
+  edited input is judged by it again, just before the handler runs
 - `runHandler` rethrows `InterruptRequested` and nothing else; any other error is a result the model reads
 - **A side effect is recorded as `started` before it runs.** A record that stayed `started` settles as an
   unknown outcome the model is told about, never as a second run, unless the tool is `durable`

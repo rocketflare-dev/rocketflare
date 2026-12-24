@@ -12,10 +12,13 @@ function orgs(ids: readonly string[]) {
   const db = {
     select: () => ({
       from: () => ({
-        orderBy: async () => {
-          state.reads++
-          return ids.map(id => ({ id }))
-        },
+        // The active organisations: `ids` are all active here.
+        where: () => ({
+          orderBy: async () => {
+            state.reads++
+            return ids.map(id => ({ id }))
+          },
+        }),
       }),
     }),
   }

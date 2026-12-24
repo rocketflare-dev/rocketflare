@@ -71,8 +71,9 @@ export interface TaskContext {
    * its work, start a run, write its rows) it skips for one in this set, and only work that is
    * nobody's behaviour (a retention prune of expired rows) may still cover it. Work it enqueues
    * there is refused anyway (a job of an off unit is dropped, an agent run refused). It also holds
-   * the organisations where the task's `feature` is off. Absent for a kit unit's task with no
-   * `feature`, which nothing turns off.
+   * the organisations where the task's `feature` is off, and every suspended organisation, for
+   * every task: a suspended organisation runs nothing. Absent only when no organisation is in it
+   * for a kit unit's task with no `feature`.
    */
   tenantsOff?: ReadonlySet<string>
   /**
@@ -359,6 +360,15 @@ function unitIdOfTask(task: ScheduledTask, units: readonly CoreUnit[]): string {
   return unit?.id ?? KIT_UNIT_IDS.core
 }
 
+/** Every suspended organisation: none of its work runs on a tick. */
+async function suspendedTenants(db: KitDatabase): Promise<ReadonlySet<string>> {
+  const rows = await db
+    .select({ id: tenants.id })
+    .from(tenants)
+    .where(eq(tenants.status, 'suspended'))
+  return new Set(rows.map(r => r.id))
+}
+
 /** The task's feature across every organisation: shipped at all, and where it is off. */
 async function featureGate(
   db: KitDatabase,
@@ -400,6 +410,8 @@ export async function dispatchScheduled(
   const handle = inv.openDatabase()
   const reports: TaskReport[] = []
   try {
+    // A suspended organisation runs nothing: every task of the tick is told, read once.
+    const suspended = await suspendedTenants(handle.db)
     for (const task of tasks) {
       const started = Date.now()
       const taskLogger = logger.child({ task: task.name })
@@ -433,6 +445,7 @@ export async function dispatchScheduled(
         if (unit && tenantsOff?.size && !declaresTenancy(task)) {
           throw new UnitTaskUndeclaredError(unit, task.name)
         }
+        if (suspended.size > 0) tenantsOff = new Set([...(tenantsOff ?? []), ...suspended])
         const actor = systemActor(unitIdOfTask(task, host.units))
         await task.run({
           env,

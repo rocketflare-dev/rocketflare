@@ -82,8 +82,9 @@ decision is in kit-core's `identity/`, so an app may rewrite a login route and k
 ## 3. API shell
 
 One Hono app (`apps/web/src/api/index.ts`) in one Worker (`src/worker.ts`). Auth is per mount; an unanswered path
-under an API prefix is a JSON 404, never `index.html`. The content security policy is strict, with no inline script. A
-body is capped at 1 MB.
+under an API prefix is a JSON 404, never `index.html`. The content security policy is strict, with no inline script; the
+SPA shell, answered before the Worker, carries the same headers from `apps/web/src/ui/public/_headers`. A body is
+capped at 1 MB.
 
 **Read**
 - Mounts, routes, streaming, services: `.claude/rules/kit/api.md`; the middleware order,
@@ -147,7 +148,8 @@ against Cloudflare's message.
 
 Email goes through the sender `EMAIL_SENDER` names, by an outbox row and a job; unconfigured, it is logged. Files live
 in R2 under `tenants/<tenantId>/…`, named to a browser only by their `files` row, and downloads stream through the
-Worker under the tenant and visibility checks. An upload is three steps (prepare, a signed `PUT`, confirm) through an
+Worker under the tenant and visibility checks; a file of a unit's upload target also behind that unit's access mode
+and kill switch. An upload is three steps (prepare, a signed `PUT`, confirm) through an
 upload target, never a route body. Only allowlisted types render inline.
 
 **Read**
@@ -195,12 +197,14 @@ tables rebuilt by cron. The kit owns `activity_events` only.
 `kit-ai` holds models, chat, knowledge and prompts; `kit-agents` holds agent runs, budgets and the audit record.
 `kit:ai`, `kit:chat` and `kit:knowledge` are separate units an app may leave out. One resolver picks every model: the
 prompt's, the organisation's, the platform key's, Workers AI, else 503. Chat streams AG-UI and calls tools, for at
-most six turns; a tool that asks first shows the person a card with Approve and Cancel and runs only on Approve,
-re-checked then (`chat_tool_approvals`); once answered, the card says what happened and the assistant goes on by itself,
+most six turns; a tool that asks first shows the person a card with every field the call runs with (its input as the
+tool's schema parsed it) and Approve and Cancel, and runs only on Approve, re-checked then (`chat_tool_approvals`); once answered, the card says what happened and the assistant goes on by itself,
 once, with no message of the person's. One tool list serves chat, agents and MCP, each tool declaring whether it can send data out; the
 "Autonomy tier" of a set is computed (the unit inventory, Settings → Domains, lists it), and "The trifecta" (a tool
 that reads content beside one that can send it out) is refused everywhere. An agent run is a row, then a durable
-Workflow instance that can ask a person, decide, spawn children and be replayed. Budgets cap spend per run, agent,
+Workflow instance that can ask a person, decide, spawn children and be replayed; a run whose requester was removed or
+blocked settles cancelled at its next attempt, and an approver's edit to a tool call is judged by the loop's policy
+(`authorizeTool`) before it runs. Budgets cap spend per run, agent,
 domain and tenant. Documents are chunked, embedded and searched by meaning and keyword; a unit that indexes records
 declares what they are (`knowledgeDescription`), and chat's prompt names them while search is offered; "Knowledge
 facts" are typed facts read from them. Every call writes usage, a span and, for agents, an audit record.
@@ -228,7 +232,8 @@ facts" are typed facts read from them. Every call writes usage, a span and, for 
   directly; the record is append-only by convention, not tamper-evident
 - **Budgets** are counted, not locked: a burst can overshoot the run cap, and a run overshoots by the calls in flight.
   An override reaches only runs that start after it, and a day is a UTC day
-- **Runs**: no token streaming; cancel takes up to three seconds, and the abandoned call may still be billed; a
+- **Runs**: whoever may see a run (an admin of its unit too) sees its whole content, including the knowledge
+  passages and document titles it retrieved as its requester, documents that viewer may not open; no token streaming; cancel takes up to three seconds, and the abandoned call may still be billed; a
   waiting run lasts as long as the Workflow instance is kept (30 days); reminders and deadlines are applied hourly, so
   an ask with `onTimeout: 'reject'` needs a `hitl.timeout` an hour below `AGENT_INTERRUPT_TIMEOUT`; an ask cannot be amended; two children spawned together may
   each get the whole remaining budget; no batch UI
@@ -397,8 +402,8 @@ A vendor an organisation connects is an **integration**: a `defineIntegration` i
 (`kit:integrations`, flag `integrations`). The kit holds the installation, the connections (the organisation's or a
 person's) with sealed, rotated credentials, the sign-in flows, the host-pinned client, whose credential acts, tools
 for chat, runs and MCP, health notices and the audit record, and shows them in Settings → Integrations, My
-connections and Admin. Access is the `Integration` and `IntegrationConnection` cells of the role matrix. It is not
-login (§2). The `connectors` and `m365` plugins (5.0.0) run on it; `freeagent` still runs its own stack.
+connections and Admin. Access, a model's tools included, is the `Integration` and `IntegrationConnection` cells of the role
+matrix; a person's own connection is reconnected only by them. It is not login (§2). The `connectors` and `m365` plugins (5.0.0) run on it; `freeagent` still runs its own stack.
 
 An MCP server is used three ways, all under the organisation's MCP policy (`off` until an admin sets it, or `createIntegrationsConfig` in the app's
 `src/config.ts` starts it elsewhere) and an
@@ -412,7 +417,7 @@ operating it, `SETUP.md` and `docs/DEPLOY.md`.
 
 **Known gaps**
 - Inbound webhooks: a `webhooks` declaration in `endpoint` mode (a URL and secret per connection, subscribed, renewed and unsubscribed for the vendor) or `app` mode (one URL, the operator's secret, the organisation found by the vendor's account). A delivery is verified, deduplicated and stored, then becomes typed events that start runs on one thread; admins read it, Replay it and rotate secrets under "Updates from <Vendor>". Gaps: `eventTrigger`'s typed names do not see integration events (a cast), and a payload is kept only for `INTEGRATIONS_RETENTION_DAYS`
-- Outbound webhooks are declared by the developer (`outbound` on the integration: the event, a title, the handler, `target` the declared hosts or the address an admin entered); an admin only turns each on (off until then) or off, reads the delivery log and Replays one (`/api/integrations/outbound`). An event sends one delivery per organisation connection, once (the row is unique on connection, key and event), retried by the queue's backoff and `failed` after four tries or at once on a 4xx; `INTEGRATIONS_OUTBOUND_MAX_FAILURES` failed deliveries in a row turn the key off with a reason and tell the admins once. The log keeps a digest of what went out, never the payload, and Replay runs the handler again on the event. An admin does it from "Sends to <Vendor>" on the integration's card. An admin-entered address is kept whole (https, public host, no port, user name or fragment; the path and query stay), and a handler posts to `client.baseUrl` as entered or appends a `/path`. An integration of people's own accounts (`ownership: 'user'`) sends nothing, and a send is never batched or ordered.
+- Outbound webhooks are declared by the developer (`outbound` on the integration: the event, a title, the handler, `target` the declared hosts or the address an admin entered); an admin only turns each on (off until then) or off, reads the delivery log and Replays one (`/api/integrations/outbound`). An event sends one delivery per organisation connection, once (the row is unique on connection, key and event), retried by the queue's backoff and `failed` after four tries or at once on a 4xx; `INTEGRATIONS_OUTBOUND_MAX_FAILURES` failed deliveries in a row turn the key off with a reason and tell the admins once. The log keeps a digest of what went out, never the payload, and Replay runs the handler again on the event. An admin does it from "Sends to <Vendor>" on the integration's card. An admin-entered address is kept whole (https, public host, no port, user name or fragment; the path and query stay), and a handler posts to `client.baseUrl` as entered or appends a `/path`. Changing the address holds people's own connections for reconnect. An integration of people's own accounts (`ownership: 'user'`) sends nothing, and a send is never batched or ordered.
 - The remote MCP client speaks MCP 2026-07-28 and falls back to the 2025 revisions. It lists and calls tools only:
   no resources, prompts, subscriptions, sampling or elicitation (an `input_required` result is refused), no
   step-up on a 403 (the person reconnects), no pre-registered client (the app's metadata document, else a

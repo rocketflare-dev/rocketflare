@@ -314,6 +314,10 @@ split the step.
   the environment
 - `NO_INDEX = "true"`, as staging has, covers what the Worker answers. Static files take theirs from a `_headers` file
   in `apps/web/src/ui/public/`. `robots.txt` must allow crawling, or a crawler never sees the noindex
+- The SPA shell and static files are answered before the Worker runs, so their CSP, `X-Frame-Options` and the other
+  security headers come from `apps/web/src/ui/public/_headers`, which the build copies into `dist/ui`. Keep it equal
+  to what the Worker sends: an origin added through `cspSources` goes in its policy too, and the `shell-headers` kit
+  check fails with the lines to write. `pnpm dev` (Vite) does not apply it; `wrangler dev` over a build does
 - Keep `AGENT_INTERRUPT_TIMEOUT` below the 30 days Cloudflare keeps a waiting Workflow
 
 ## Neon: project, branches, hosts

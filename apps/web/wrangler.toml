@@ -106,7 +106,9 @@ head_sampling_rate = 1
 invocation_logs = true
 
 # React SPA served from Workers Static Assets, deployed atomically with the Worker. API
-# routes are matched by Hono first; the catch-all serves assets with SPA fallback.
+# routes are matched by Hono first; the catch-all serves assets with SPA fallback. What the asset
+# layer answers (the SPA shell, static files) takes its security headers from
+# `src/ui/public/_headers`, kept equal to the Worker's (the shell-headers kit check).
 [assets]
 directory = "./dist/ui"
 binding = "ASSETS"

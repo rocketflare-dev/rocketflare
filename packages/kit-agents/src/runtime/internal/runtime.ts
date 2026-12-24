@@ -600,8 +600,18 @@ export async function executeRun(
     }
     if (await cancelRead) throw new AgentCancelledError()
     // Past the gates (a suspended organisation's or a turned-off unit's run resolves no model):
-    // the rest of the prelude starts at once, alongside the version check, and is judged after it.
+    // the rest of the prelude starts at once; its requester is judged first, the rest after the
+    // version check.
     const prelude = startRunReads(db, cfg, options, run, agent.meta)
+    // A person's run goes on only while that person still holds access. Once they are removed
+    // from the organisation or blocked, the run settles cancelled here, queued or resumed, before
+    // any model call or tool — as a follow-up for them is refused (`startFollowUp`).
+    if (run.requestedByUserId !== null && !(await prelude.requester).requester) {
+      await cancelRun(db, tenantId, runId)
+      await expireInterrupts(db, tenantId, runId, realtime)
+      await emit({ type: 'status', data: { status: 'cancelled', reason: 'requester_lost_access' } })
+      return { runId, status: 'cancelled' }
+    }
     // Before anything is asked: a run that recorded another `meta.version` meets the agent's
     // `onVersionChange` here, and `fail` / `rerun` settle it without running the agent.
     const version = await checkRunVersion(
@@ -784,7 +794,8 @@ export async function executeRun(
                 : run.requestedByUserId === null
                   ? // Nobody's doors to ask for a system run: only the units turned off stay out.
                     { unitsOff: await unitsOff(db, tenantId) }
-                  : // A requester who lost access (removed, blocked): their scope opens no unit.
+                  : // A requester who lost access settled the run cancelled above; were one to
+                    // reach here, their scope would open no unit.
                     {}),
               ...(run.actAsUserId && {
                 actAs: { userId: run.actAsUserId, triggerKey: run.agentKey },

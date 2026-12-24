@@ -46,11 +46,15 @@ argument, and a use inside an audited tool call is noted on that call's row. **A
 `probe.ts` (`probeConnection`): the declared `health(client)` through the client, for a person's Test and
 for a scheduled probe alike. **Tools**
 (`client/tools.ts`) are built by this package's unit for every declared integration and enrich the one
-`tool.called` audit row, in a run or not.
+`tool.called` audit row, in a run or not. A requester gets an integration's tools, and the remote MCP servers',
+only while they may `read` its `Integration` instance, asked again before each call (`access.ts`); a scope that
+names a person who is no longer the requester gets none. **A person's own connection** is reconnected only by
+that person (`mayRenewOwner`), and an admin's change of an installation's address holds it for reconnect with
+its credentials deleted, while the organisation's connections follow the new address.
 
 **Receiving webhooks** (`webhooks-receive.ts`, `webhooks-router.ts`): the public routes
 `/api/hooks/integrations/e/:endpointId` and `/a/:integrationId` call `receiveWebhook`, which holds every check in
-order (rate limit per endpoint and IP, a body cap, the handshake, verify, the organisation, the inbox row deduplicated
+order (rate limit per IP across every target, then per endpoint and IP, a body cap, the handshake, verify, the organisation, the inbox row deduplicated
 on the delivery id, then 202 and the `integrations.inbox` job with ids only) and answers every miss with one 404. Its
 two reads before an organisation is known, each returning only a tenant id, are `webhook-routing.ts`. Standard
 Webhooks is kit-core's code, re-exported as `standard-webhooks.ts`. `integrationWebhookRouter` mounts the same at a
@@ -85,13 +89,15 @@ are `client/mcp-headers.ts`); OAuth discovery and registration are `client/mcp-o
 7591 only where required and kept per issuer, RFC 9207's `iss`, every URL guarded, what was found kept on the row).
 The app's client id is its own metadata document (`mcpClientMetadata`), the callback the foundation's (`callback.ts`
 hands an MCP state to `completeMcpConnectAs`). Health is a session opening. A cached tool list with the server's
-`ttlMs` is fetched again when it runs out (`withFreshMcpTools`). Who may do what is `Integration { integrationId: 'mcp' }`; the
+`ttlMs` is fetched again when it runs out (`withFreshMcpTools`), over any connection only when the server marked it
+`public`, else only over the connection that fetched it. Who may do what is `Integration { integrationId: 'mcp' }`; the
 organisation's policy (`integration_org_settings`) narrows it. **Its tools** (`client/mcp-tools.ts`) join the
 declared integrations' through the same unit builder: each tool not `off` a `Tool` named by
 `client/mcp-tool-shape.ts` (`<slug>_<tool>`, its schema checked; the admin's tool list says why one is refused),
 `allow` running unasked and `ask` asking a person (`mcpEffectiveApproval` lays the policy over the choice), marked
 `remoteMcp` so the app's own `/mcp` never serves it, and checked again against the policy and the tool's choice
-before each call. A tool's choice starts as `mcpDefaultApproval` when its server first lists it. The server's logo
+before each call. A tool's choice starts as `mcpDefaultApproval` when its server first lists it over the organisation's
+connection or for someone who may manage the servers, never from a member's own connection. The server's logo
 is `client/mcp-logo.ts`, fetched when its tools are checked. An address is kept only once something answers it (on add and on an edit). An edit that moves the address or the kind of sign-in is another server to
 credentials: its connections (credentials and personal choices with them), the admin's tool choices and what was found about the old server are deleted,
 as `updateMcpServerAs` says. Disconnecting, removing or such an edit revokes an OAuth server's sign-in at the revocation endpoint
@@ -166,6 +172,8 @@ Each has a test. Never loosen one to make a change pass.
 - **Everything an MCP server's discovery names goes through the URL guard**: its resource metadata only on
   its own host, the authorization server and its endpoints https on public hosts, and the token requests
   pinned to the endpoint found; a change to a tool's choice writes `integration.mcp_exposure_changed`
+- **A person's own connection takes a credential only from that person**: a reconnect by anyone else is a 404, and
+  an installation's new address holds it for reconnect with its credentials deleted
 - **A person's token is never borrowed silently**: no requester means the organisation's connection;
   `actAs` needs that person's own consent
 - **Who a call ran as is always recorded**: on its span and on the existing `tool.called` row, never a second row

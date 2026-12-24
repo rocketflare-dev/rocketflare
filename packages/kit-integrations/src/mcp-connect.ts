@@ -40,6 +40,7 @@ import {
 import { openSecret, sealSecret } from '@rocketflare/kit-core/identity/providers/internal/keyring'
 import { actorOfAuth } from '@rocketflare/kit-core/permissions/internal/actor'
 import { and, eq } from 'drizzle-orm'
+import { mayRenewOwner } from './access'
 import type { ClientEnv } from './client/env'
 import { IntegrationError, OAuthGrantError } from './client/errors'
 import {
@@ -94,7 +95,10 @@ const SIGN_IN_UNAVAILABLE = (title: string) =>
     'mcp_sign_in_unavailable'
   )
 
-/** The connection `connectionId` to renew: the caller may change it, and it is this server's and owner's. */
+/**
+ * The connection `connectionId` to renew: the caller may change it, it is this server's and owner's,
+ * and a person's own connection only by that person.
+ */
 async function reconnectTarget(
   scope: IntegrationsScope,
   server: McpServerRow,
@@ -103,7 +107,11 @@ async function reconnectTarget(
 ): Promise<ConnectionRow | null> {
   if (!connectionId) return null
   const row = await loadConnectionFor(scope, connectionId, 'update')
-  if (row.mcpServerId !== server.id || row.ownerType !== owner) {
+  if (
+    row.mcpServerId !== server.id ||
+    row.ownerType !== owner ||
+    !mayRenewOwner(row, scope.auth.user.id)
+  ) {
     throw new NotFoundError('Not found: connection')
   }
   return row

@@ -17,7 +17,8 @@
  *  6. **Approve**, before anything runs: the stored input still matches its digest; the tool is
  *     REBUILT for the person (`buildTools`, chat's own list: surfaces, the unit's door, the
  *     organisation's policy, a remote server's trust and exposure, autonomy limits, the trifecta)
- *     and must still be there and still ask; a guarded URL is judged again (a credential in it, or
+ *     and must still be there and still ask; the stored input, parsed by the tool's schema, is
+ *     still the value the card shows (the turn stored the schema's output); a guarded URL is judged again (a credential in it, or
  *     none at all, is refused; the person approved the URL itself). Any of them → 409
  *     `approval_unavailable` with `details.reason`, nothing run, the ask left pending
  *  7. ONE compare-and-set `pending → resolved`: a second Approve is 409 `approval_not_pending`, so
@@ -139,6 +140,12 @@ export async function answerChatApproval(
       'not_offered',
       'This can no longer run here: the organisation changed how this tool may be used. Ask again.'
     )
+  }
+  // What runs is the stored input parsed by today's schema: it must be the value the person was
+  // shown, field for field, or nothing runs.
+  const reparsed = tool.schema.safeParse(row.input)
+  if (!reparsed.success || (await approvalInputDigest(reparsed.data)) !== row.inputDigest) {
+    throw unavailable('input_changed', 'What was asked about no longer matches. Ask again.')
   }
   if (tool.egressGuard) {
     const verdict = judgeEgressCall(tool, row.input, () => new Set())

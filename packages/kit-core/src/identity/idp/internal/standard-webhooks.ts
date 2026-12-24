@@ -39,7 +39,25 @@ export function webhookHeaders(get: (name: string) => string | undefined) {
   return id && timestamp && signature ? { id, timestamp, signature } : null
 }
 
-/** True when the body was signed with `secret` in the last five minutes (either way of `now`). */
+/**
+ * The most `webhook-signature` entries a request may carry. A sender signs with one secret, two
+ * during a rotation; a header with more is refused before any MAC is computed.
+ */
+export const MAX_SIGNATURE_ENTRIES = 8
+
+/** Equal bytes, compared in time that depends only on the lengths. */
+function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false
+  let diff = 0
+  for (let i = 0; i < a.length; i++) diff |= (a[i] ?? 0) ^ (b[i] ?? 0)
+  return diff === 0
+}
+
+/**
+ * True when the body was signed with `secret` in the last five minutes (either way of `now`). One
+ * MAC is computed per call, whatever the header holds, and each `v1,` entry is compared with it in
+ * constant time; a header of more than {@link MAX_SIGNATURE_ENTRIES} entries is refused.
+ */
 export async function verifyStandardWebhook(
   secret: string,
   headers: { id: string; timestamp: string; signature: string },
@@ -48,27 +66,33 @@ export async function verifyStandardWebhook(
 ): Promise<boolean> {
   if (!secret.startsWith(SECRET_PREFIX)) return false
   if (!/^\d+$/.test(headers.timestamp)) return false
+  const entries = headers.signature.split(' ').filter(entry => entry !== '')
+  if (entries.length > MAX_SIGNATURE_ENTRIES) return false
   const secretKey = base64Bytes(secret.slice(SECRET_PREFIX.length))
   if (!secretKey || secretKey.length === 0) return false
   const timestamp = Number(headers.timestamp)
   if (Math.abs(now.getTime() / 1000 - timestamp) > WEBHOOK_TOLERANCE_S) return false
+  const candidates: Uint8Array[] = []
+  for (const entry of entries) {
+    const [version, value] = entry.split(',')
+    if (version !== 'v1' || !value) continue
+    const given = base64Bytes(value)
+    if (given) candidates.push(given)
+  }
+  if (candidates.length === 0) return false
   const key = await crypto.subtle.importKey(
     'raw',
     secretKey,
     { name: 'HMAC', hash: 'SHA-256' },
     false,
-    ['verify']
+    ['sign']
   )
   const content = new TextEncoder().encode(`${headers.id}.${headers.timestamp}.${body}`)
-  for (const entry of headers.signature.split(' ')) {
-    const [version, value] = entry.split(',')
-    if (version !== 'v1' || !value) continue
-    const given = base64Bytes(value)
-    if (!given) continue
-    // `verify` compares in constant time.
-    if (await crypto.subtle.verify('HMAC', key, given, content)) return true
-  }
-  return false
+  const expected = new Uint8Array(await crypto.subtle.sign('HMAC', key, content))
+  let match = false
+  // Every candidate is compared, so the time does not say which entry matched.
+  for (const given of candidates) match = sameBytes(expected, given) || match
+  return match
 }
 
 /** Bytes to base64 with `btoa` (no `Buffer` in a Worker). */

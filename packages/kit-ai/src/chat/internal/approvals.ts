@@ -23,8 +23,13 @@ import { type ChatToolApprovalRow, chatToolApprovals } from '../tables/tool-appr
 
 /** `sha256:<hex>` over the canonical JSON of a call's input: equal inputs, equal digests. */
 export async function approvalInputDigest(input: unknown): Promise<string> {
-  const canonical = stableStringify(JSON.parse(JSON.stringify(input ?? null)))
+  const canonical = stableStringify(asStoredJson(input))
   return `sha256:${await hashToken(canonical)}`
+}
+
+/** The input as `jsonb` holds it: what is stored, digested, shown and run are one value. */
+function asStoredJson(input: unknown): unknown {
+  return JSON.parse(JSON.stringify(input ?? null)) ?? null
 }
 
 /** What the person is asked: the tool's own question, else its words for the call, else its name. */
@@ -49,7 +54,9 @@ export function approvalCard(unit: string, approvalId: string): UnitChatCard {
 
 /**
  * Store a gated call as a pending ask, in the person's own conversation, for `ttlSeconds`. The
- * model's call id makes it idempotent: the same call asked twice is one row.
+ * model's call id makes it idempotent: the same call asked twice is one row. `input` is the call's
+ * input as the tool's schema parsed it (`ChatApprovalAsk`): the row stores, digests and shows that
+ * value, and the answer runs it.
  */
 export async function askChatApproval(
   db: AiDatabase,
@@ -64,6 +71,7 @@ export async function askChatApproval(
     ttlSeconds: number
   }
 ): Promise<ChatToolApprovalRow> {
+  const input = asStoredJson(ask.input ?? {})
   const values = {
     tenantId: ask.tenantId,
     conversationId: ask.conversationId,
@@ -73,8 +81,8 @@ export async function askChatApproval(
     unit: ask.unit,
     reason: aguiReasonFor('approval', ask.toolCallId),
     message: approvalMessageOf(ask.tool),
-    input: ask.input ?? {},
-    inputDigest: await approvalInputDigest(ask.input ?? {}),
+    input,
+    inputDigest: await approvalInputDigest(input),
     expiresAt: new Date(Date.now() + ask.ttlSeconds * 1000),
   }
   const [row] = await db.insert(chatToolApprovals).values(values).onConflictDoNothing().returning()
@@ -93,8 +101,7 @@ export async function askChatApproval(
   return existing
 }
 
-/** The most input fields a card lists, and the characters of one value. */
-export const APPROVAL_MAX_FIELDS = 12
+/** The characters of one value a card shows. */
 export const APPROVAL_MAX_VALUE_CHARS = 280
 
 /** A key whose value is never shown, whatever it holds. */
@@ -102,19 +109,20 @@ const SECRET_KEY =
   /pass(word)?|secret|token|api[-_]?key|authori[sz]ation|credential|cookie|private/i
 
 /**
- * What the person reads of the input: each top-level field as text, capped, a secret-looking key
- * shown as hidden and a secret-looking value redacted. Pure.
+ * What the person reads of the input: EVERY top-level field the call runs with, as text, each
+ * value capped, a secret-looking key shown as hidden and a secret-looking value redacted. No field
+ * is left out: the stored input is the schema's output, so its fields are the tool's own. Pure.
  */
 export function approvalFields(input: unknown): Pick<ChatApproval, 'fields' | 'moreFields'> {
   const entries =
     input && typeof input === 'object' && !Array.isArray(input)
       ? Object.entries(input as Record<string, unknown>)
       : [['input', input] as const]
-  const fields = entries.slice(0, APPROVAL_MAX_FIELDS).map(([label, value]) => ({
+  const fields = entries.map(([label, value]) => ({
     label: String(label),
     value: SECRET_KEY.test(String(label)) ? '(hidden)' : readable(value),
   }))
-  return { fields, moreFields: Math.max(0, entries.length - APPROVAL_MAX_FIELDS) }
+  return { fields, moreFields: 0 }
 }
 
 function readable(value: unknown): string {

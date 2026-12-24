@@ -827,6 +827,8 @@ export const LAYOUT = Object.freeze({
       'registry.ts': 'new in 1.x: the units’ integrations, composed and validated',
       'installations.ts': 'new in 1.x: an organisation’s installations and the overview',
       'connections.ts': 'new in 1.x: connections, with their ability checks',
+      'access.ts':
+        'who may use an integration’s tools and give a connection a new credential, private: the tools and the reconnects ask it',
       'management.ts':
         'new in 1.x: starting an API-key connection and testing one, for the management routes',
       'callback.ts':
