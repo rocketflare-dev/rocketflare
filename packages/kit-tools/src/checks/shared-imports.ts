@@ -68,15 +68,24 @@ export function sharedImportsScan(
     path.basename(root) === 'shared' ? SHARED_ALLOWED : CONTRACTS_ALLOWED
 
   /**
-   * An installed plugin package (`@rocketflare/plugin-<id>`), which `packages/shared` names in its
-   * plugin barrel alone: `plugin add` writes the import there and the dependency in its manifest.
+   * An installed plugin package (`@rocketflare/plugin-<id>`). `plugin add` writes its import in the
+   * plugin barrel, and the dependency in the manifest (`file` null). `units.ts`, where the app
+   * registers the roles a plugin offers, may name its `/contracts` entry and no other.
    */
   const PLUGIN_PACKAGE = /^@[^/]+\/plugin-[a-z][a-z0-9-]*$/
   const PLUGIN_BARREL = 'src/plugins/index.ts'
-  const pluginPackageAllowed = (root: string, module: string, file: string | null) =>
+  const ROLES_FILE = 'src/units.ts'
+  const pluginPackageAllowed = (
+    root: string,
+    module: string,
+    file: string | null,
+    specifier?: string
+  ) =>
     path.basename(root) === 'shared' &&
     PLUGIN_PACKAGE.test(module) &&
-    (file === null || file === PLUGIN_BARREL)
+    (file === null ||
+      file === PLUGIN_BARREL ||
+      (file === ROLES_FILE && specifier === `${module}/contracts`))
 
   /**
    * The modules that read the plugin barrel. Each one owns a set a plugin extends — agent keys, job
@@ -125,6 +134,8 @@ export function sharedImportsScan(
     file: string
     /** The package root — `@casl/ability/extra` counts as `@casl/ability`; the allow-list is per package. */
     module: string
+    /** As written, subpath included. */
+    specifier: string
     typeOnly: boolean
   }
 
@@ -155,7 +166,7 @@ export function sharedImportsScan(
             const typeOnly = ts.isImportDeclaration(node)
               ? Boolean(node.importClause?.isTypeOnly)
               : node.isTypeOnly
-            found.push({ root, file, module: packageOf(module), typeOnly })
+            found.push({ root, file, module: packageOf(module), specifier: module, typeOnly })
           }
         }
         ts.forEachChild(node, visit)
@@ -166,6 +177,7 @@ export function sharedImportsScan(
           root,
           file,
           module: packageOf(m[1] as string),
+          specifier: m[1] as string,
           typeOnly: false,
         }))
       )
@@ -180,7 +192,9 @@ export function sharedImportsScan(
   const unlisted = (repoRoot: string = REPO_ROOT) =>
     specifiers(repoRoot)
       .filter(
-        s => !(s.module in allowedFor(s.root)) && !pluginPackageAllowed(s.root, s.module, s.file)
+        s =>
+          !(s.module in allowedFor(s.root)) &&
+          !pluginPackageAllowed(s.root, s.module, s.file, s.specifier)
       )
       .map(s => `${s.file} imports ${s.module}`)
 

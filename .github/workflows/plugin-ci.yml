@@ -417,6 +417,45 @@ jobs:
           if [ -n "$PLUGIN_SUBDIR" ]; then args+=(--subdir "$PLUGIN_SUBDIR"); fi
           pnpm plugin "${args[@]}" "${dirty[@]}"
           pnpm db:generate --name "plugin-$id-ci"
+          # **The roles a plugin offers are registered**, as its adopter registers them: `plugin add`
+          # only prints the lines, because an app's roles are the app's decision. Without this a
+          # plugin's tests would meet roles that the kit does not know. Inline for the reason
+          # resolve.mjs is: the clone is a released kit. `tests/kit-only/plugin-ci.test.ts` runs it.
+          cat > "$RUNNER_TEMP/register-roles.mjs" <<'ROLES'
+          import { readFileSync, writeFileSync } from 'node:fs'
+          import path from 'node:path'
+          const offering = process.argv.slice(2).filter(dir => {
+            const { roles } = JSON.parse(readFileSync(path.join(dir, 'plugin.json'), 'utf8'))
+            return Array.isArray(roles) && roles.length > 0
+          })
+          if (offering.length > 0) {
+            const units = 'packages/shared/src/units.ts'
+            const barrel = readFileSync('packages/shared/src/plugins/index.ts', 'utf8')
+            const empty = 'export const APP_ROLES = defineRoles({})'
+            const source = readFileSync(units, 'utf8')
+            if (!source.includes(empty)) throw new Error(`${units} has no empty APP_ROLES to fill`)
+            const names = []
+            const imports = offering.map(dir => {
+              const { name } = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8'))
+              const line = barrel.split('\n').find(l => l.includes(`'${name}/contracts'`))
+              const shared = /^import \{ (\w+) \} from /.exec(line ?? '')?.[1]
+              if (!shared) throw new Error(`the shared plugin barrel does not import ${name}/contracts`)
+              names.push(`...${shared}.roles`)
+              return line
+            })
+            const filled = source.replace(empty, `export const APP_ROLES = defineRoles({ ${names.join(', ')} })`)
+            // After the header comment, so that it stays the file's first thing.
+            writeFileSync(units, filled.replace(/^import /m, `${imports.join('\n')}\nimport `))
+            console.log(`registered in ${units}: ${names.join(', ')}`)
+          }
+          ROLES
+          plugin_dirs=()
+          for dir in $PLUGIN_DEPS "$PLUGIN_SUBDIR"; do plugin_dirs+=("$GITHUB_WORKSPACE/plugin/$dir"); done
+          node "$RUNNER_TEMP/register-roles.mjs" "${plugin_dirs[@]}"
+          if ! git diff --quiet -- packages/shared/src/units.ts; then
+            pnpm exec biome check --write packages/shared/src/units.ts
+            pnpm --filter ./apps/web roles:table
+          fi
           # This clone is the kit repository (`.rocketflare.json` names no app), where every package
           # folder is the kit's and `release.json` must describe the tree: `kit:verify --strict`, the
           # gate's first step, and kit-tools' own verify test fail on a plugin package it does not

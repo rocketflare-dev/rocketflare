@@ -71,8 +71,22 @@ describe('packages/shared imports', () => {
       write('packages/shared/src/plugins/index.ts', plugin)
       write('packages/shared/src/elsewhere.ts', plugin)
       write('packages/kit-contracts/src/plugin.ts', plugin)
+      // `units.ts` registers the roles a plugin offers, from its contracts entry and no other.
+      write(
+        'packages/shared/src/units.ts',
+        `${plugin}${['server', 'contracts/more', 'ui']
+          .map(entry => `import '@rocketflare/plugin-${entry.replace('/', '-')}/${entry}'\n`)
+          .join(
+            ''
+          )}import '@rocketflare/plugin-root'\nvoid import('@rocketflare/plugin-lazy/server')\n`
+      )
       expect(unlisted(root)).toEqual([
         'src/elsewhere.ts imports @rocketflare/plugin-orders',
+        'src/units.ts imports @rocketflare/plugin-server',
+        'src/units.ts imports @rocketflare/plugin-contracts-more',
+        'src/units.ts imports @rocketflare/plugin-ui',
+        'src/units.ts imports @rocketflare/plugin-root',
+        'src/units.ts imports @rocketflare/plugin-lazy',
         'src/core.ts imports @rocketflare/kit-core',
         'src/members.ts imports postgres',
         'src/plugin.ts imports @rocketflare/plugin-orders',

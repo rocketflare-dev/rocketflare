@@ -37,7 +37,8 @@ offer roles to register. A role the app no longer declares now reaches nothing.
   added `like: 'admin'` gets it too
 - `GET /api/members?kind=staff` lists staff only, for pickers; `isExternalRole(ctx, role)` in `@rocketflare/kit-sdk/auth`
 - A plugin offers roles in its shared entry and in `"roles"` of `plugin.json`; `pnpm plugin add` prints the line that
-  registers them and `pnpm plugin check` warns while it is missing
+  registers them and `pnpm plugin check` warns while it is missing. The `shared-imports` check accepts that import, of the
+  plugin's `/contracts` entry in `packages/shared/src/units.ts` and nothing else of a plugin's there
 - **A person whose stored role the app does not declare now gets 403 `role_confined`** on every route but the session's,
   over a session, an API key, the CLI, MCP and the websocket. Before, such a person only lost their permissions.
   Owners and admins see them on the People page and give them a role; other roles, pickers and

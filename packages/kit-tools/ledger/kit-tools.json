@@ -20,7 +20,7 @@
     "kit-tools/./checks/node-apis#findNodeApis": { "kind": "function", "tier": "public", "hash": "999d96dbaa0d", "refs": ["CheckFinding"] },
     "kit-tools/./checks/node-apis#nodeApiFindings": { "kind": "function", "tier": "public", "hash": "7759f76c2c10", "refs": ["CheckFinding"] },
     "kit-tools/./checks/node-apis#nodeApiScannedFiles": { "kind": "function", "tier": "public", "hash": "edca3a7c2a92", "refs": [] },
-    "kit-tools/./checks/shared-imports#sharedImportsScan": { "kind": "function", "tier": "public", "hash": "8bcb8f0286d3", "refs": [] },
+    "kit-tools/./checks/shared-imports#sharedImportsScan": { "kind": "function", "tier": "public", "hash": "a723e94aed94", "refs": [] },
     "kit-tools/./checks/unscoped#CORE_UNSCOPED_ALLOWLIST": { "kind": "const", "tier": "public", "hash": "fd7d7a041f91", "refs": [] },
     "kit-tools/./checks/unscoped#TenantQuery": { "kind": "interface", "tier": "public", "hash": "cc8bd06ac172", "refs": [] },
     "kit-tools/./checks/unscoped#tenantQueries": { "kind": "function", "tier": "public", "hash": "0f865a835d9c", "refs": ["TenantQuery"] },
