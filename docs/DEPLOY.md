@@ -226,7 +226,10 @@ you wrote by hand.
 **A plugin that serves public sites** (the `sites` plugin) names a var listing its hosts. `--production-site-hosts` and
 `--staging-site-hosts` take its value, and `urls` then writes the app and every site host as zone routes with their DNS
 records. It refuses while the app itself is on `workers.dev`. After changing the var, run `pnpm provision urls` and
-deploy. Removing a host from the var does not remove its route: delete that line too, or the host shows the app.
+deploy. Under `TENANCY_MODE=multi` an entry can name its organisation by id, `www.example.com=<tenant id>` or
+`www.example.com=<tenant id>:<site>`, when the plugin supports it: a rename cannot move the host to another
+organisation. `pnpm gate` fails on a host listed twice, by one plugin or two, and on the app's own. Removing a host
+from the var does not remove its route: delete that line too, or the host shows the app.
 
 While such a plugin is installed, `[assets]` sends every path but `/assets/*` and `/site-assets/*` to the Worker.
 Removing it restores the earlier lines; when `pnpm plugin check` then names a missing prefix, run

@@ -47,7 +47,7 @@ identity for people outside every organisation".
 |---|---|
 | A confined role (`AddedRole.confinedTo`) copies `member`'s cells, `read TenantMember` included. `invite`, `idp` and `countsAsMember` are not forced, and a plugin cannot offer a role | `packages/kit-contracts/src/registry/roles.ts:34,70`; `packages/kit-core/src/permissions/roles.ts:348-366`; `.claude/skills/rf-how-do-i/roles.md`, "Known gaps" |
 | Staff list every member, so they would list every external user too | `packages/kit-core/src/org/members.ts:63-100` |
-| A host binds to a tenant by slug, which can be renamed or reused | `resolveOwnerTenant`, `packages/kit-core/src/org/internal/tenant-creation.ts:311-328`; CONCEPTS §16 |
+| Built (S5): a host binds to a tenant id. Naming the owner by slug still works, deprecated | `packages/kit-core/src/http/internal/public-site-hosts.ts`; CONCEPTS §16 |
 | No sign-up into an existing tenant. `identityFor` has only `signIn` and `provision`, which take an `IdpAppRole` | `packages/kit-sdk/src/identity.ts:153,223,253-274`; `packages/kit-core/src/identity/admission.ts:186,363,422` |
 | `magic_link_tokens` carries no host, tenant or role | `packages/kit-core/src/identity/tables/magic-link-tokens.ts:10-28` |
 | Links and mail are built from `APP_URL` and `APP_NAME` | `magic-link-sign-in.ts:63,109`; `packages/kit-core/src/org/invitations.ts:75`; `packages/kit-core/src/email/outbound.ts:135-211` |
@@ -106,16 +106,26 @@ get a fresh-agent attacking review before merge.
 
 ### S5. Hosts bound to a tenant id (#362)
 
+Built. A unit names its var in `publicSites.hostsVar`; the kit parses it, and each request on a site host
+carries a `PublicSiteBinding { host, tenant, siteKey? }`, where `tenant.by` is `single`, `id` or `unit`.
+
 - **Single tenancy needs no tenant id.** `host` and `host=<siteKey>`, today's `SITES_HOSTS` form, keep
   their meaning for good and bind to the one tenant.
 - **Under multi tenancy** an entry may name its tenant: `host=<tenantId>` or
   `host=<tenantId>:<siteKey>`. Only a UUID is read as a tenant id, so a site key is never mistaken
   for one.
-- Boot refuses a host claimed twice, or the app's own host. A deleted tenant's hosts stop
-  resolving.
+- Under single tenancy an entry that names a tenant id is refused: ignoring the id would serve the one
+  tenant on a host meant for another.
+- A host claimed twice, or the app's own host, is refused, and never stops the app from starting. The gate
+  fails on it in either toml. At run time one bad entry makes that unit dormant (503 on its hosts, the
+  problem logged), as a bad value does today; between two units the first keeps the host.
+- A deleted or suspended tenant's hosts stop resolving. A host bound by id is checked before its router
+  runs, one query on a miss and none on a hit; stored pages go because the change moves the kill-switch value
+  in the cache key. A deletion does it from `tenant.purge`. Both reach every location within about a minute.
 - An owner named by slug (`SITES_OWNER_TENANT`, `resolveOwnerTenant(…, ownerSlug)`) keeps working under
   multi tenancy, with a deprecation row in the ledger. Visitors (S6) and registration (S4) need a
-  host bound by id there.
+  host bound by id there: `resolvePublicSiteTenant(db, config, binding)` answers null for `unit`, so they
+  take their tenant from it and refuse on null. `publicSiteBindingOf(c)` is the request's binding.
 - Later: a `tenant_hosts` table for tenant-owned custom hostnames (Cloudflare for SaaS).
 
 ### S4. Registration into an existing tenant (#361)

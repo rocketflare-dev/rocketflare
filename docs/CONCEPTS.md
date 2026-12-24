@@ -391,7 +391,8 @@ MCP prompts, upload targets, events, agents, sign-in, inbound email, hooks, cron
 - **Events**: code outside a unit can neither declare nor subscribe; an emit is not in the caller's transaction; no
   order between events; no log page, and no replay after `EVENTS_RETENTION_DAYS`
 - **Public surfaces**: the rate limit is approximate and keyed on the IP; under `TENANCY_MODE=multi` a public site
-  finds its owner by slug, which can be renamed and reused
+  whose hosts var names no tenant id finds its owner by slug, which can be renamed and reused (deprecated); a tenant
+  cannot add a host of its own; a suspended or deleted tenant's cached page may be served for about a minute more
 - **`streamChat`** stores no turn, takes no feedback, and has no daily cap but the unit's; `openChat` (a unit's own
   model loop) stops at a cap only before its next call
 - **UI**: `sections` and `chatCards` have no `load` form, so one slow chunk holds its neighbours; header items get no
