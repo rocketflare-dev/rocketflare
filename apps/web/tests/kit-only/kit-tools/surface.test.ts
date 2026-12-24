@@ -27,6 +27,6 @@ describe('readLedger', () => {
     }
     // The capability index's own first row, as a canary that the key shape still matches reality.
     expect(ledger.has('@rocketflare/kit-sdk/http', 'requestCtx')).toBe(true)
-    expect(ledger.has('@rocketflare/kit-sdk/http', 'RequestCtx.guard')).toBe(true)
+    expect(ledger.has('@rocketflare/kit-sdk/http', 'PersonCtx.guard')).toBe(true)
   })
 })

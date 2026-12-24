@@ -11,24 +11,24 @@ For looking things up mid-run. Known gaps: `docs/CONCEPTS.md` §16; the seam,
 
 ## What you want to do
 
-The one name to import for each job. A dotted name is a member of a context type (`RequestCtx.guard` is
-`ctx.guard(…)`). For a signature, read the entry file.
+The one name to import for each job. A dotted name is a member of a context type (`PersonCtx.guard` is
+`ctx.guard(…)`); a route's `RequestCtx` has every `PersonCtx` member. For a signature, read the entry file.
 
 | To… | Use | From |
 |---|---|---|
 | Handle a request | `requestCtx` | `@rocketflare/kit-sdk/http` |
 | Build a router, validate a body | `createRouter` | `@rocketflare/kit-sdk/http` |
-| Check what a role may do | `RequestCtx.guard` | `@rocketflare/kit-sdk/http` |
-| Check what a row-level reader may see | `RequestCtx.scope` | `@rocketflare/kit-sdk/http` |
+| Check what a role may do | `PersonCtx.guard` | `@rocketflare/kit-sdk/http` |
+| Check what a row-level reader may see | `PersonCtx.scope` | `@rocketflare/kit-sdk/http` |
 | Check whether this deployment ships a surface | `hasFeature` | `@rocketflare/kit-sdk/auth` |
 | Gate a whole mount on a feature flag | `requireFeature` | `@rocketflare/kit-sdk/auth` |
 | Attach the scaffold's routes to the engine | `withRoutes` | `@rocketflare/kit-sdk/assembly` |
 | Attach the scaffold's pages and nav to the engine's UI half | `withPages` | `@rocketflare/kit-sdk/assembly` |
 | Read a `:id` parameter safely | `RequestCtx.uuid` | `@rocketflare/kit-sdk/http` |
-| Answer a paginated list | `RequestCtx.page` | `@rocketflare/kit-sdk/http` |
-| Fail with the shared error envelope | `RequestCtx.notFound` | `@rocketflare/kit-sdk/http` |
-| Run a side effect after the response | `RequestCtx.defer` | `@rocketflare/kit-sdk/http` |
-| Enqueue a job | `RequestCtx.enqueue` | `@rocketflare/kit-sdk/http` |
+| Answer a paginated list | `PersonCtx.page` | `@rocketflare/kit-sdk/http` |
+| Fail with the shared error envelope | `PersonCtx.notFound` | `@rocketflare/kit-sdk/http` |
+| Run a side effect after the response | `PersonCtx.defer` | `@rocketflare/kit-sdk/http` |
+| Enqueue a job | `PersonCtx.enqueue` | `@rocketflare/kit-sdk/http` |
 | Handle a job | `jobCtx` | `@rocketflare/kit-sdk/jobs` |
 | Run a scheduled task (once per organisation; `allTenants: true` is the one opt-out) | `perTenantTask` | `@rocketflare/kit-sdk/jobs` |
 | Publish a function to other units | `definePublic` | `@rocketflare/kit-sdk/auth` |
@@ -36,12 +36,12 @@ The one name to import for each job. A dotted name is a member of a context type
 | Keep knowledge to the people who may open your unit | `ingestDocument` with `domain: '<your id>'` (the source's namespace; never `knowledgeSources` keyed on `scope.bypass`) | `@rocketflare/kit-sdk/knowledge` |
 | Run a durable multi-step workflow | `workflowCtxOn` | `@rocketflare/kit-sdk/workflow` |
 | Park a run until somebody answers | `WorkflowCtx.waitForEvent` | `@rocketflare/kit-sdk/workflow` |
-| Tell open tabs a family of rows moved | `RequestCtx.nudge` | `@rocketflare/kit-sdk/http` |
+| Tell open tabs a family of rows moved | `PersonCtx.nudge` | `@rocketflare/kit-sdk/http` |
 | Notify one person | `notify` | `@rocketflare/kit-sdk/events` |
 | Write to the audit log, as who acted | `recordActivityAs` | `@rocketflare/kit-sdk/events` |
 | Know who a call acts for (to pass it on) | `PluginContext.actor` (on every context, `ToolCtx` included) | `@rocketflare/kit-sdk/types` |
 | Reach a per-tenant Durable Object | `durableObject` | `@rocketflare/kit-sdk/events` |
-| Store or read a file | `RequestCtx.storage` | `@rocketflare/kit-sdk/http` |
+| Store or read a file | `PersonCtx.storage` | `@rocketflare/kit-sdk/http` |
 | Reach the runtime from any context (queue, store, hub, models) | `PluginContext.platform` | `@rocketflare/kit-sdk/types` |
 | Write several rows as one transaction | `transaction` | `@rocketflare/kit-sdk/db` |
 | Seed a new organisation | `HookCtx` | `@rocketflare/kit-sdk/db` |
@@ -61,8 +61,8 @@ The one name to import for each job. A dotted name is a member of a context type
 | Ledger a model call | `recordUsage` | `@rocketflare/kit-sdk/ai` |
 | Trace a model call | `withAgentTrace` | `@rocketflare/kit-sdk/observability` |
 | Restrict a row to groups | `sharedWithMyGroups` | `@rocketflare/kit-sdk/access` |
-| Read or write who may see a row | `RequestCtx.visibility` | `@rocketflare/kit-sdk/http` |
-| Read the reader’s groups and their types | `RequestCtx.groups` | `@rocketflare/kit-sdk/http` |
+| Read or write who may see a row | `PersonCtx.visibility` | `@rocketflare/kit-sdk/http` |
+| Read the reader’s groups and their types | `PersonCtx.groups` | `@rocketflare/kit-sdk/http` |
 | Escape a handler with a snapshot | `RequestCtx.detached` | `@rocketflare/kit-sdk/http` |
 | Read what other plugins contributed (`extensions(ctx, key)`) | `extensions` | `@rocketflare/kit-sdk/units` |
 | Hand a library the whole schema (`allTables(ctx.db)`) | `allTables` | `@rocketflare/kit-sdk/db` |
