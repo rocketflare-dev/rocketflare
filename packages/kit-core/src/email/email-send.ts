@@ -36,6 +36,7 @@ export async function handleEmailSend(job: JobOf<'email.send'>, ctx: JobContext)
     html: row.html,
     text: row.text ?? '',
     link: row.link ?? undefined,
+    fromName: row.fromName ?? undefined,
     confidential: row.reason === SITE_INVITATION,
   }
   const result = await sendEmail(ctx.config, logger, message, ctx.platform.mailer)

@@ -54,6 +54,7 @@ import type {
   AfterCommitContext,
   ExternalMemberAdmitted,
   MembershipEnded,
+  PersonAttributes,
   TenantDeletionRefusal,
   TenantSuspendedContext,
 } from '@rocketflare/kit-core/units/units'
@@ -90,6 +91,10 @@ export type {
   PublicSiteCsp,
   PublicSiteFormPath,
   PublicSitesDeclaration,
+  PublicSiteVisitors,
+  VisitorMail,
+  VisitorMailContent,
+  VisitorSiteContext,
 } from '@rocketflare/kit-core/http/middleware/internal/public-types'
 // An outside mount (`ServerPlugin.outsideMounts`) is kit-core's too: the host splits it into its
 // two mount tables (`@rocketflare/kit-core/http/outside-mounts`).
@@ -101,7 +106,9 @@ export type {
 export type {
   AfterCommitContext,
   ExternalMemberAdmitted,
+  ExternalPerson,
   MembershipEnded,
+  PersonAttributes,
   TenantDeletionRefusal,
   TenantSuspendedContext,
 } from '@rocketflare/kit-core/units/units'
@@ -215,6 +222,18 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
    * and sets the public CSP (`@rocketflare/kit-core/http/middleware/public-sites`).
    */
   publicSites?: PublicSitesDeclaration
+  /**
+   * What this plugin knows of an external person that pages and queries scope by (the outside
+   * organisation they belong to, say), by external role: each key is one of this plugin's own
+   * `shared.roles`. Asked once for each request a public site answers as that person, and never for
+   * staff, whoever's site it is; the answer is `publicCtx(c).visitor.attrs`. It reaches no ability.
+   *
+   * It costs every signed-in page view: keep it to one indexed query, on `ctx.db`, which is limited to
+   * `person.tenantId`; name that tenant all the same. Answer `{}` for somebody the plugin no longer
+   * lets in, and have pages treat a missing attribute as no access. A throw refuses the request
+   * (503): a page is never rendered with attributes nobody could read.
+   */
+  personAttributes?: Readonly<Record<string, PersonAttributes>>
   /**
    * Sign-in methods for the login page, read per request by `GET /auth/methods` (so `cfg` may
    * decide: a dev-only method, one per configured connection). Each button navigates to its
@@ -700,7 +719,7 @@ export type { UnitKind } from '@rocketflare/kit-contracts/plugins/types'
  * exactly as it reads a plugin.
  *
  * Left out on purpose: `requires` (a domain is not installed into anything); the identity slots
- * (`loginMethods`, `ssoPolicy`), which are capabilities another app would want, so a plugin's;
+ * (`loginMethods`, `ssoPolicy`, `personAttributes`), which are capabilities another app would want, so a plugin's;
  * `apiPrefixes` and `publicSites`, which need a toml edit that `pnpm provision` makes from a plugin
  * manifest a domain does not have; and the deprecated `agentTools`, which is not offered to new
  * code.
@@ -712,6 +731,7 @@ export type DomainServerSlots<S extends SharedPlugin = SharedPlugin> = Omit<
   | 'loginMethods'
   | 'ssoPolicy'
   | 'publicSites'
+  | 'personAttributes'
   | 'apiPrefixes'
   | 'agentTools'
 >

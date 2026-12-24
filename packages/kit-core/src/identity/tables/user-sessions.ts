@@ -31,6 +31,12 @@ export const userSessions = pgTable(
      * person signs in again and is reconciled from fresh claims.
      */
     maxExpiresAt: timestamp('max_expires_at', { withTimezone: true }),
+    /**
+     * Set on an external person's session: the one public site host it works on
+     * (`../sessions/internal/site-sessions.ts`), for the organisation in `selectedTenantId`, which
+     * nothing changes. Its `tokenHash` is `site:<hash>`, so the app's own lookup never finds it.
+     */
+    siteHost: text('site_host'),
     ip: text('ip'),
     userAgent: text('user_agent'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

@@ -61,6 +61,12 @@ export {
  * a second tenant is what proves the predicate; a builder from `@testkit/unit` proves the branch.
  */
 export { json, type RequestOptions, request } from './fixtures/request'
+/**
+ * `visitorAs(db, { role, tenantId, host, attrs? })`: a real external person signed in on a public site
+ * host, and `visitor.request(path)`, their browser. For a page that shows one thing to a stranger and
+ * another to a partner, and for proving that one partner's page never shows another's rows.
+ */
+export { type TestVisitor, type VisitorOptions, visitorAs } from './fixtures/visitors'
 
 // ---- a deterministic model --------------------------------------------------------------------
 

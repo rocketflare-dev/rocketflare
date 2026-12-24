@@ -222,6 +222,20 @@ interface TestUploadFile
 - `name: string`
 - `type: string`
 
+## TestVisitor
+
+interface. Declared in `packages/kit-testkit/src/fixtures/visitors.ts`.
+
+```ts
+interface TestVisitor
+```
+
+- `user: User`
+- `tenantId: string`
+- `host: string`
+- `headers: { Cookie: string }` — The `Cookie` header alone, for a request the test builds itself.
+- `request(path: string, init?: RequestInit, options?: RequestOptions): Promise<Response>` — `path` on their host, as their browser sends it.
+
 ## toolJson
 
 function. Declared in `packages/kit-testkit/src/fixtures/mcp.ts`.
@@ -249,6 +263,29 @@ Unique suffix for parallel-safe fixtures, and SLUG-SAFE.
 ```ts
 function uniqueId(): string
 ```
+
+## visitorAs
+
+function. Declared in `packages/kit-testkit/src/fixtures/visitors.ts`.
+
+```ts
+async function visitorAs(db: KitDatabase, options: VisitorOptions): Promise<TestVisitor>
+```
+
+## VisitorOptions
+
+interface. Declared in `packages/kit-testkit/src/fixtures/visitors.ts`.
+
+```ts
+interface VisitorOptions
+```
+
+- `role: RegisteredRole | (string & {})` — An external role, registered in the app and offered by an installed plugin.
+- `tenantId: string`
+- `host: string` — The site host they are signed in on, as its hosts var names it.
+- `attrs?: Readonly<Record<string, unknown>>` — What `visitor.attrs` holds for this person, instead of what the plugin's own `personAttributes` would answer.
+- `user?: Partial<NewUser>`
+- `units?: readonly CoreUnit[]` — The units of the app under test, when it is not the app's own (`createApp(units)`).
 
 ## waitOnExecutionContext
 

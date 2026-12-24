@@ -135,19 +135,24 @@ function parseProfile(raw: unknown): Record<string, unknown> | null {
   return value
 }
 
+/** The plugins that offer `role`, when the app registered it as external; none otherwise. */
+export function unitsOffering(units: readonly CoreUnit[], role: string): CoreUnit[] {
+  if (!isExternalHere(units, role)) return []
+  return units.filter(unit => {
+    const { shared } = unit as { shared?: { roles?: Readonly<Record<string, unknown>> } }
+    return !!shared?.roles && Object.hasOwn(shared.roles, role)
+  })
+}
+
 /** Is `role` one that `pluginId` offers AND the app registered as external? */
 export function offersExternalRole(
   units: readonly CoreUnit[],
   pluginId: string,
   role: string
 ): boolean {
-  const matrix = roleMatrixIfAny(units)
-  if (!matrix || !isExternalRoleIn(roleContractsOf(matrix), role)) return false
-  return units.some(unit => {
-    const shared = (unit as { shared?: { id: string; roles?: Readonly<Record<string, unknown>> } })
-      .shared
-    return shared?.id === pluginId && !!shared.roles && Object.hasOwn(shared.roles, role)
-  })
+  return unitsOffering(units, role).some(
+    unit => (unit as { shared?: { id: string } }).shared?.id === pluginId
+  )
 }
 
 /** Is `role` external in this app, whoever offers it? */
@@ -253,12 +258,11 @@ async function sendSiteLink(
   intent: SiteLinkIntent
 ): Promise<void> {
   const { token } = await issueSiteLink(db, intent)
-  const mail = siteLinkEmail({
+  const mail = await siteLinkEmail(deps, intent.host, intent.email, {
     kind: intent.kind,
-    to: intent.email,
     url: siteLinkUrl(deps.config, intent.host, token),
     expiresIn: '15 minutes',
-    organisation: tenant.name,
+    org: tenant.name,
   })
   await sendEmail(deps.config, deps.logger, mail, deps.platform.mailer)
 }
@@ -478,12 +482,11 @@ export async function inviteToSite(
       invitedAs: caller.role,
     })
     if (!mailed) return { issued }
-    const mail = siteLinkEmail({
+    const mail = await siteLinkEmail(deps, host, email, {
       kind: 'invite',
-      to: email,
       url: siteLinkUrl(deps.config, host, issued.token),
       expiresIn: '7 days',
-      organisation: tenant.name,
+      org: tenant.name,
       inviter: caller.user.name,
     })
     const queued = await writeOutboxEmail(tx, { ...mail, reason: SITE_INVITATION, tenantId })

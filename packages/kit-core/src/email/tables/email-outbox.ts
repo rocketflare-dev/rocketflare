@@ -4,7 +4,7 @@
  * travel in a queue message (which the platform stores outside the database's region). The caller
  * writes the row beside its cause, in the same transaction where it has one, then enqueues.
  *
- * - **Content is short-lived.** `recipient`, `subject`, `html`, `text` and `link` are set while
+ * - **Content is short-lived.** `recipient`, `subject`, `html`, `text`, `link` and `from_name` are set while
  *   the row is `pending` and cleared when it settles: `sent` (the provider took it), `logged` (no
  *   sender configured: the dev fallback logged it), `dropped` (its organisation was no longer
  *   active). What stays is what support needs: `reason`, the tenant, the status, the provider's id
@@ -46,6 +46,8 @@ export const emailOutbox = pgTable(
     text: text('text'),
     /** The one URL the dev fallback logs loudly. */
     link: text('link'),
+    /** The sender's display name, when not `EMAIL_FROM`'s own; the address is always that one's. */
+    fromName: text('from_name'),
     /** The provider's message id, when it answered one. */
     providerId: text('provider_id'),
     /** When the row settled (sent, logged or dropped). */

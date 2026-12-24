@@ -76,13 +76,13 @@ const known = new WeakMap<
   WeakMap<CoreConfig, PublicSiteClaims<Claimant>['hosts']>
 >()
 
-/** The binding of `host` when some unit serves it here; undefined for any other host. */
-export function publicSiteBindingFor(
+/** The unit that serves `host` here and the host's binding; undefined for any other host. */
+export function publicSiteClaimFor(
   units: readonly CoreUnit[],
   config: CoreConfig,
   logger: Pick<Logger, 'error'>,
   host: string
-): PublicSiteBinding | undefined {
+): { site: Claimant; binding: PublicSiteBinding } | undefined {
   let byConfig = known.get(units)
   if (!byConfig) {
     byConfig = new WeakMap()
@@ -96,5 +96,12 @@ export function publicSiteBindingFor(
     hosts = claimPublicSiteHosts(sites, config, logger).hosts
     byConfig.set(config, hosts)
   }
-  return hosts.get(host)?.binding
+  return hosts.get(host)
+}
+
+/** {@link publicSiteClaimFor}'s binding alone. */
+export function publicSiteBindingFor(
+  ...args: Parameters<typeof publicSiteClaimFor>
+): PublicSiteBinding | undefined {
+  return publicSiteClaimFor(...args)?.binding
 }

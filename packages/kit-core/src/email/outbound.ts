@@ -20,6 +20,8 @@ export interface EmailMessage {
   text: string
   /** The one URL the recipient must reach — logged prominently when email is not configured. */
   link?: string
+  /** The sender's display name in place of `EMAIL_FROM`'s; the address stays that one's. */
+  fromName?: string
   /**
    * That this person got this message is itself a secret (an external person's link: its subject says
    * whose site they are on). Outside `APP_ENV=development` no log names it, them or the link.
@@ -80,6 +82,18 @@ function singleLine(value: string): string {
   return value.replace(/[\p{Cc}\u2028\u2029]+/gu, ' ').trim()
 }
 
+/**
+ * `EMAIL_FROM`, with its display name replaced. The name may be an organisation's own: whatever could
+ * end it early, start another address or another header is dropped, never escaped.
+ */
+export function senderFor(cfg: Pick<CoreConfig, 'EMAIL_FROM'>, name: string | undefined): string {
+  const cleaned = singleLine((name ?? '').replace(/["\\<>@,;:]/g, ' ')).replace(/ {2,}/g, ' ')
+  const display = [...cleaned].slice(0, 100).join('').trim()
+  if (!display) return cfg.EMAIL_FROM
+  const address = /<([^<>]+)>\s*$/.exec(cfg.EMAIL_FROM)?.[1] ?? cfg.EMAIL_FROM
+  return `"${display}" <${address.trim()}>`
+}
+
 function logUndelivered(cfg: CoreConfig, logger: EmailLogger, message: EmailMessage): EmailResult {
   if (message.confidential && !isDevelopment(cfg)) {
     logger.warn(NOT_CONFIGURED[cfg.EMAIL_SENDER])
@@ -112,7 +126,7 @@ async function sendViaResend(
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      from: cfg.EMAIL_FROM,
+      from: senderFor(cfg, message.fromName),
       to: message.to,
       subject: message.subject,
       html: message.html,
@@ -135,7 +149,7 @@ async function sendViaMailer(
   message: EmailMessage
 ): Promise<EmailResult> {
   const { id } = await mailer.send({
-    from: cfg.EMAIL_FROM,
+    from: senderFor(cfg, message.fromName),
     to: message.to,
     subject: message.subject,
     html: message.html,

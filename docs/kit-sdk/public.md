@@ -6,9 +6,9 @@
 
 **Functions:** [`memberCan`](#membercan) · [`publicCtx`](#publicctx) · [`publicSiteHosts`](#publicsitehosts) · [`resolvePublicSiteTenant`](#resolvepublicsitetenant)
 
-**Constants:** [`PUBLIC_MOUNT_ROOT`](#public_mount_root) · [`PUBLIC_SITE_PAGE_CSP_HEADER`](#public_site_page_csp_header)
+**Constants:** [`PUBLIC_MOUNT_ROOT`](#public_mount_root) · [`PUBLIC_SITE_BY_VISITOR_HEADER`](#public_site_by_visitor_header) · [`PUBLIC_SITE_PAGE_CSP_HEADER`](#public_site_page_csp_header)
 
-**Interfaces:** [`PublicCtx`](#publicctx-1) · [`PublicSiteBinding`](#publicsitebinding) · [`PublicSiteHostProblem`](#publicsitehostproblem)
+**Interfaces:** [`PublicCtx`](#publicctx-1) · [`PublicSiteBinding`](#publicsitebinding) · [`PublicSiteHostProblem`](#publicsitehostproblem) · [`PublicSiteVisitor`](#publicsitevisitor)
 
 **Types:** [`PublicSiteHostsResult`](#publicsitehostsresult) · [`PublicSiteTenant`](#publicsitetenant)
 
@@ -30,6 +30,16 @@ The prefix every public mount lives under; the plugin's id is the next segment.
 
 ```ts
 const PUBLIC_MOUNT_ROOT = '/api/hooks'
+```
+
+## PUBLIC_SITE_BY_VISITOR_HEADER
+
+const. Declared in `packages/kit-core/src/http/middleware/public-sites.ts`.
+
+Set by a router (to `1`) on an answer that would differ for a signed-in visitor.
+
+```ts
+const PUBLIC_SITE_BY_VISITOR_HEADER = 'x-public-site-by-visitor'
 ```
 
 ## PUBLIC_SITE_PAGE_CSP_HEADER
@@ -63,6 +73,7 @@ interface PublicCtx extends PluginContext, BackgroundMethods
 - `readonly appUrl: string` — `APP_URL` — the origin a third party is told to call back, and to redirect a browser to.
 - `readonly unitId: string | undefined` — The unit whose public mount or public site is answering (from `/api/hooks/<id>`).
 - `readonly site?: PublicSiteBinding` — On a public site host, the host's binding as the deployment's config gives it; absent on a public mount.
+- `readonly visitor?: PublicSiteVisitor` — On a public site with `publicSites.visitors`, the external person who is signed in on this host.
 - `requireOn(tenantId: string): Promise<void>` — Call once the handler has proved which organisation the request is about.
 - `defer(fn: () => Promise<unknown>): void` — As on `RequestCtx`.
 - `notFound(message?: string, code?: string): never`
@@ -128,6 +139,21 @@ Whose organisation a host is.
 ```ts
 type PublicSiteTenant = | { readonly by: 'single' } | { readonly by: 'id'; readonly tenantId: string } | { readonly by: 'unit' }
 ```
+
+## PublicSiteVisitor
+
+interface. Declared in `packages/kit-core/src/http/middleware/internal/public-site-visitor.ts`.
+
+```ts
+interface PublicSiteVisitor
+```
+
+- `readonly userId: string`
+- `readonly tenantId: string` — The organisation the host is bound to.
+- `readonly email: string`
+- `readonly name: string`
+- `readonly role: string` — An external role, as the app registered it.
+- `readonly attrs: Readonly<Record<string, unknown>>` — What the plugin that offers the role answered for them (`ServerPlugin.personAttributes`).
 
 ## resolvePublicSiteTenant
 

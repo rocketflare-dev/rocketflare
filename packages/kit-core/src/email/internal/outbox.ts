@@ -44,6 +44,7 @@ export async function writeOutboxEmail(db: KitDatabase, email: OutboxEmail): Pro
       html: email.html,
       text: email.text,
       link: email.link ?? null,
+      fromName: email.fromName ?? null,
     })
     .returning({ id: emailOutbox.id })
   if (!row) throw new Error('writeOutboxEmail: insert returned no row')
@@ -94,6 +95,7 @@ export const CLEARED_CONTENT = {
   html: null,
   text: null,
   link: null,
+  fromName: null,
 } as const
 
 /**

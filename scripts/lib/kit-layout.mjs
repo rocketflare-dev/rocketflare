@@ -456,6 +456,16 @@ export const LAYOUT = Object.freeze({
         "the one parser of a public site's hosts var, kit-internal: the public-sites middleware, provisioning and kit-sdk (for plugins) read it",
       'http/middleware/internal/public-site-binding.ts':
         "the binding of the public host a request arrived on, kit-internal: the public-sites middleware records it, kit-sdk's `publicCtx` reads it",
+      'http/middleware/internal/public-site-visitor.ts':
+        "the signed-in visitor one nested dispatch answers, kit-internal: the public-sites middleware records them, kit-sdk's `publicCtx` and `identityFor` read them",
+      'http/middleware/public-site-visits.ts':
+        "who a visitor's cookie names, asked again on every request that depends on it, private: loaded by the public-sites middleware on first use",
+      'http/middleware/public-site-auth.ts':
+        'the `/__auth/*` routes of a public site host, private: loaded by the public-sites middleware on first use',
+      'http/middleware/internal/public-site-paths.ts':
+        'the paths the kit keeps for itself on a public site host, kit-internal: the middleware and the plugin check read them without loading the routes',
+      'identity/sessions/internal/site-sessions.ts':
+        "an external person's session on one public site host, kit-internal: the sign-in there mints it and kit-testkit's `visitorAs` does",
       'org/internal/public-site-tenant.ts':
         'the organisation a public host is bound to, kit-internal: kit-sdk re-exports it for plugins',
       'http/middleware/public-site-claims.ts':
@@ -1714,6 +1724,8 @@ export const LAYOUT = Object.freeze({
         'the units the app under test composes, read from the list it hands the test kit: what an app test and a conformance suite ask before asserting over a unit',
       'fixtures/sse.ts':
         'the fake event-stream answers the chat tests read, the app’s and kit-ui’s alike: a fixture, where it was an app test helper',
+      'fixtures/visitors.ts':
+        'a signed-in visitor of a public site and the requests their browser sends, public beside the other sign-in fixtures: `integration` offers it',
       'fixtures/statements.ts':
         'every statement a database handle sends, as text: how a test counts what one invocation reads, out of the database conformance suite',
       'fixtures/upload-routes.ts':

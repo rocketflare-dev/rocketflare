@@ -41,6 +41,8 @@ const ALLOWED_KEYS: Record<string, readonly string[]> = {
     'kit-core/permissions/internal/index',
     'kit-core/http/middleware/auth',
     'kit-core/permissions/internal/member-ability',
+    // A visitor of a public site, only as who invites or leaves (`identityFor`): no ability.
+    'kit-core/http/middleware/internal/public-site-visitor',
   ],
   PUBLIC_ACTOR: [
     'kit-core/permissions/internal/actor',

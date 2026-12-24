@@ -389,8 +389,9 @@ export async function deleteUserSessions(db: KitDatabase, userId: string): Promi
 
 /**
  * Deprovisioning from ONE tenant: every session of one user that is pinned to (selects) that
- * tenant. Sessions selected to another tenant, or to none, are left alone — `resolveSession`
- * re-resolves membership on every request, so they never act in a tenant the person has left.
+ * tenant, those on its public site hosts included. Sessions selected to another tenant, or to none,
+ * are left alone — `resolveSession` re-resolves membership on every request, so they never act in a
+ * tenant the person has left.
  */
 export async function deleteUserSessionsInTenant(
   db: KitDatabase,

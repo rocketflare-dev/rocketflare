@@ -1,0 +1,1057 @@
+// @vitest-isolate
+/**
+ * Signed-in visitors of a public site, through the real app: a fixture plugin that offers an external
+ * role, serves a site whose pages differ for a visitor, and keeps copies of its own as a site with an
+ * R2 cache does. Every case about who may see what runs twice: an app of one organisation with
+ * row-level security off, and one of many with it enforced.
+ */
+
+import { createApp } from '@kit-app/api/index'
+import { tenantUsers, userSessions, users } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
+import { buildRoleContracts } from '@rocketflare/kit-contracts/registry/roles'
+import { checkMatrix, kitRoles, withAppRoles } from '@rocketflare/kit-core/permissions/internal'
+import { createKitCoreUnit } from '@rocketflare/kit-core/unit'
+import {
+  createTestEnv,
+  RecordingSendEmail,
+  type TestEnv,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import {
+  createTestSession,
+  createTestTenant,
+  createTestUser,
+  linkUserToTenant,
+  sessionCookieHeader,
+  uniqueId,
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { request } from '@rocketflare/kit-testkit/fixtures/request'
+import { type TestVisitor, visitorAs } from '@rocketflare/kit-testkit/fixtures/visitors'
+import { and, eq, isNotNull } from 'drizzle-orm'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createRouter } from '../../src/http'
+import { identityFor } from '../../src/identity'
+import {
+  PUBLIC_SITE_BY_VISITOR_HEADER as MARK,
+  type PublicSiteVisitor,
+  publicCtx,
+} from '../../src/public'
+
+const state = vi.hoisted(() => ({
+  /** Served in place of each request's own handle, when set. */
+  db: null as unknown,
+  /** Statements on the owner's handle. */
+  statements: 0,
+  renders: [] as { path: string; visitor: string | undefined; cookie: string | undefined }[],
+  generation: 'g1',
+  generationReads: 0,
+  maxAgeSeconds: 0,
+  /** What `/restricted` does now. */
+  restricted: false,
+  attrs: (async () => ({ org: 'acme' })) as (person: {
+    userId: string
+    role: string
+  }) => Promise<Record<string, unknown>>,
+  attrCalls: 0,
+  verify: (() => true) as (request: { form: Record<string, string>; ip: string }) => boolean,
+  mail: null as null | ((content: Record<string, unknown>) => object),
+  visitors: true,
+  onAdmitted: [] as { profile?: unknown }[],
+}))
+
+vi.mock('@rocketflare/kit-core/db/client', async importOriginal => {
+  const real = await importOriginal<typeof import('@rocketflare/kit-core/db/client')>()
+  return {
+    ...real,
+    openDatabase: (...args: Parameters<typeof real.openDatabase>) => {
+      const handle = real.openDatabase(...args)
+      if (state.db) return { ...handle, db: state.db as typeof handle.db }
+      for (const method of ['select', 'execute', 'transaction', 'insert', 'update', 'delete']) {
+        const db = handle.db as unknown as Record<string, (...a: unknown[]) => unknown>
+        const own = db[method]
+        Object.defineProperty(db, method, {
+          value(...called: unknown[]) {
+            state.statements += 1
+            return own?.apply(db, called)
+          },
+        })
+      }
+      return handle
+    },
+  }
+})
+
+vi.mock('@kit-app/shared/plugins/index', async importOriginal => {
+  const real = await importOriginal<typeof import('@kit-app/shared/plugins/index')>()
+  const { z } = await import('zod')
+  const vars = { id: 'portal-vars', config: { PORTAL_HOSTS: z.string().optional() } }
+  return { ...real, SHARED_PLUGINS: [vars], sharedPlugins: [vars] }
+})
+
+const db = setupTestDatabase()
+type Db = typeof db
+const ID = 'portal-fixture'
+const ROLE = 'fixturePartner'
+const DROPPED = 'fixtureDropped'
+const external = { rank: 50, like: 'member', external: true }
+const contracts = buildRoleContracts({
+  [ROLE]: { label: 'Partner', ...external },
+  // Registered by the app, offered by no plugin.
+  [DROPPED]: { label: 'Dropped', ...external },
+} as never)
+
+/** The plugin's own copies, as the sites plugin keeps in R2: by path, with the mark, nobody's when visited. */
+const copies = new Map<string, Response>()
+
+const site = createRouter()
+const hello = (v: PublicSiteVisitor) => `hello ${v.email} of ${v.attrs.org}`
+site.use('*', async (c, next) => {
+  const { visitor } = publicCtx(c)
+  state.renders.push({
+    path: c.req.path,
+    visitor: visitor?.userId,
+    cookie: c.req.header('cookie'),
+  })
+  await next()
+})
+site.get('/everyone', c => c.text('for everyone'))
+site.get('/teaser', async c => {
+  const { visitor } = publicCtx(c)
+  if (visitor) return c.text(hello(visitor))
+  const kept = copies.get('/teaser')
+  if (kept) return kept.clone()
+  const res = c.text('teaser', 200, { [MARK]: '1', ETag: '"v1"', 'Cache-Control': 'max-age=60' })
+  copies.set('/teaser', res.clone())
+  return res
+})
+site.get('/redirected', c => {
+  const { visitor } = publicCtx(c)
+  if (visitor) return c.text(`${hello(visitor)} ${new URL(c.req.url).search}`)
+  return c.body(null, 302, {
+    Location: '/sign-in',
+    [MARK]: '1',
+    'Cache-Control': 'private, no-store',
+  })
+})
+site.get('/hidden', c => {
+  const { visitor } = publicCtx(c)
+  if (visitor) return c.text(hello(visitor))
+  return c.text('Not Found', 404, { 'Cache-Control': 'no-store' })
+})
+site.get('/restricted', c => {
+  if (!state.restricted) return c.text('open')
+  return c.text('members only', 200, { [MARK]: '1' })
+})
+site.get('/sets-cookie', c => {
+  const { visitor } = publicCtx(c)
+  if (visitor) return c.text('theirs', 200, { 'Set-Cookie': 'seen=1' })
+  return c.text('anybody', 200, { [MARK]: '1' })
+})
+site.get('/rows', async c => {
+  const { visitor, db: own } = publicCtx(c)
+  if (!visitor) return c.text('no', 404, { 'Cache-Control': 'no-store' })
+  // Deliberately without a tenant filter: what row-level security leaves.
+  const rows = await own.select({ tenantId: tenantUsers.tenantId }).from(tenantUsers)
+  return c.json([...new Set(rows.map(r => r.tenantId))])
+})
+site.get('/context', c => {
+  const ctx = publicCtx(c)
+  if (!ctx.visitor) return c.text('no', 404, { 'Cache-Control': 'no-store' })
+  return c.json({
+    visitor: ctx.visitor,
+    auth: c.get('auth') ?? null,
+    actor: ctx.actor.kind,
+    headers: Object.fromEntries(c.req.raw.headers),
+  })
+})
+site.post('/form', c => c.json({ visitor: publicCtx(c).visitor?.userId ?? null }))
+site.post('/join', async c => {
+  const { email, company } = await c.req.json()
+  await identityFor(c, ID).register({ email, role: ROLE, profile: { company } })
+  // A bare Response: the kit's cookie must reach the browser whatever a handler returns.
+  return new Response('sent')
+})
+site.post('/invite', async c => {
+  // What a hostile page or a careless router might try.
+  c.set('auth', {
+    user: { id: 'x', name: 'Boss' },
+    tenantId: 'y',
+    tenantUser: { role: 'owner' },
+  } as never)
+  const { email, host } = await c.req.json()
+  await identityFor(c, ID).invite({ email, role: ROLE, host })
+  return c.text('invited')
+})
+site.post('/leave', async c => {
+  await identityFor(c, ID).endMembership(await c.req.json())
+  return c.text('left')
+})
+
+const forms = ['/form', '/join', '/invite', '/leave'].map(path => ({ path }))
+const plugin = {
+  id: ID,
+  kind: 'plugin',
+  shared: { id: ID, label: ID, roles: { [ROLE]: contracts.definitions[ROLE as never] } },
+  personAttributes: {
+    [ROLE]: async (_ctx: unknown, person: { userId: string; role: string }) => {
+      state.attrCalls += 1
+      return state.attrs(person)
+    },
+  },
+  hooks: {
+    onExternalMemberAdmitted: async (_tx: unknown, event: { profile?: unknown }) => {
+      state.onAdmitted.push(event)
+    },
+  },
+  publicSites: {
+    hostsVar: 'PORTAL_HOSTS',
+    hosts: (config: unknown) =>
+      ((config as { PORTAL_HOSTS?: string }).PORTAL_HOSTS ?? '')
+        .split(',')
+        .filter(Boolean)
+        .map(entry => entry.split('=')[0]),
+    router: site,
+    forms,
+    get visitors() {
+      if (!state.visitors) return undefined
+      return {
+        verify: (r: Parameters<typeof state.verify>[0]) => state.verify(r),
+        ...(state.mail && { mail: state.mail }),
+      }
+    },
+    cache: {
+      generation: async () => {
+        state.generationReads += 1
+        return state.generation
+      },
+      generationMaxAgeSeconds: () => state.maxAgeSeconds,
+      ttlSeconds: 300,
+    },
+  },
+}
+const app = createApp([
+  ...kit.units.map(u =>
+    u.id === 'kit:core' ? createKitCoreUnit(checkMatrix(withAppRoles(kitRoles, contracts))) : u
+  ),
+  plugin,
+] as never) as never
+
+class MemoryCache {
+  readonly store = new Map<string, Response>()
+  async match(key: Request) {
+    return this.store.get(key.url)?.clone()
+  }
+  async put(key: Request, response: Response) {
+    this.store.set(key.url, new Response(await response.arrayBuffer(), response))
+  }
+}
+let cache: MemoryCache
+
+const initial = { ...state }
+beforeEach(() => {
+  cache = new MemoryCache()
+  copies.clear()
+  vi.stubGlobal('caches', { default: cache })
+  Object.assign(state, initial, { renders: [], onAdmitted: [], db: state.db })
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+interface Site {
+  env: TestEnv
+  mail: RecordingSendEmail
+  host: string
+  /** Another host of the same organisation. */
+  sibling: string
+  /** Another organisation and its host; absent in an app of one. */
+  other?: { tenantId: string; host: string }
+  tenantId: string
+  tenantName: string
+  db: Db
+  logs: string[]
+}
+
+function deploy(
+  on: Db,
+  mode: 'multi' | 'single',
+  tenant: { id: string; name: string },
+  other?: { id: string },
+  vars: Record<string, string> = {}
+): Site {
+  const name = uniqueId().toLowerCase()
+  const [host, sibling, theirs] = ['portal', 'docs', 'other'].map(n => `${n}-${name}.x.test`) as [
+    string,
+    string,
+    string,
+  ]
+  const mail = new RecordingSendEmail()
+  const hosts =
+    mode === 'multi'
+      ? [`${host}=${tenant.id}`, `${sibling}=${tenant.id}`, `${theirs}=${other?.id}`]
+      : [host, sibling]
+  const env = createTestEnv({
+    TENANCY_MODE: mode,
+    TENANT_SCOPE_MODE: mode === 'multi' ? 'enforce' : 'off',
+    PORTAL_HOSTS: hosts.join(),
+    APP_NAME: 'Backoffice9000',
+    APP_ENV: 'production',
+    APP_URL: 'https://app.x.test',
+    EMAIL_SENDER: 'cloudflare',
+    EMAIL_FROM: 'Backoffice9000 <post@mail.x.test>',
+    EMAIL: mail,
+    ...vars,
+  } as never)
+  const found = { tenantId: tenant.id, tenantName: tenant.name }
+  return {
+    env,
+    mail,
+    host,
+    sibling,
+    ...(other && { other: { tenantId: other.id, host: theirs } }),
+    ...found,
+    db: on,
+    logs: [],
+  }
+}
+
+/** The one tenant of `single` is the oldest: made in a transaction nobody else sees. */
+async function single(check: (d: Site) => Promise<void>, vars?: Record<string, string>) {
+  const rollback = new Error('rollback')
+  await db
+    .transaction(async tx => {
+      const on = tx as unknown as Db
+      const tenant = await createTestTenant(on, { createdAt: new Date(0) })
+      state.db = tx
+      await check(deploy(on, 'single', tenant, undefined, vars))
+      throw rollback
+    })
+    .catch(err => {
+      if (err !== rollback) throw err
+    })
+    .finally(() => {
+      state.db = null
+    })
+}
+
+async function multi(check: (d: Site) => Promise<void>, vars?: Record<string, string>) {
+  await check(deploy(db, 'multi', await createTestTenant(db), await createTestTenant(db), vars))
+}
+
+const MODES = [
+  ['one organisation, row-level security off', single],
+  ['one of many, row-level security enforced', multi],
+] as const
+
+const get = (d: Site, path: string, headers: Record<string, string> = {}, host = d.host) =>
+  request(`https://${host}${path}`, { headers, redirect: 'manual' }, { env: d.env, app })
+
+const partner = (d: Site, more: Partial<Parameters<typeof visitorAs>[1]> = {}) =>
+  visitorAs(d.db, { role: ROLE, tenantId: d.tenantId, host: d.host, ...more })
+
+const visit = async (d: Site, v: TestVisitor, path: string, init?: RequestInit) =>
+  v.request(path, init, { env: d.env, app })
+
+const formPost = (
+  d: Site,
+  path: string,
+  fields: Record<string, string>,
+  headers: Record<string, string> = {},
+  host = d.host
+) =>
+  request(
+    `https://${host}${path}`,
+    {
+      method: 'POST',
+      redirect: 'manual',
+      headers: {
+        Origin: `https://${host}`,
+        'cf-connecting-ip': uniqueId(),
+        'Content-Type': 'application/x-www-form-urlencoded',
+        ...headers,
+      },
+      body: new URLSearchParams(fields).toString(),
+    },
+    { env: d.env, app }
+  )
+
+const jsonPost = (
+  d: Site,
+  path: string,
+  body: object,
+  headers: Record<string, string> = {},
+  host = d.host
+) =>
+  request(
+    `https://${host}${path}`,
+    {
+      method: 'POST',
+      headers: { Origin: `https://${host}`, 'cf-connecting-ip': uniqueId(), ...headers },
+    },
+    { env: d.env, app, json: body }
+  )
+
+const newEmail = () => `person_${uniqueId().toLowerCase()}@example.test`
+const cookiesOf = (res: Response) => {
+  const jar: Record<string, string> = {}
+  for (const line of res.headers.getSetCookie()) {
+    const [pair = ''] = line.split(';')
+    const at = pair.indexOf('=')
+    jar[pair.slice(0, at)] = pair.slice(at + 1)
+  }
+  return jar
+}
+const cookieHeader = (jar: Record<string, string>) => ({
+  Cookie: Object.entries(jar)
+    .filter(([, value]) => value)
+    .map(([k, v]) => `${k}=${v}`)
+    .join('; '),
+})
+const linkIn = (d: Site, email: string) => {
+  const mail = d.mail.sent.filter(m => m.to === email).at(-1)
+  const url = /https:\/\/\S+\/__auth\/callback\?token=[\w-]+/.exec(mail?.text ?? '')?.[0]
+  if (!url) throw new Error('no link was sent')
+  return new URL(url)
+}
+
+/** Open the mailed link and press the button, in the browser that holds `jar`. */
+async function openLink(
+  d: Site,
+  link: URL,
+  jar: Record<string, string> = {},
+  host = link.hostname
+) {
+  const page = await get(d, `${link.pathname}${link.search}`, cookieHeader(jar), host)
+  const html = await page.text()
+  const field = (name: string) => new RegExp(`name="${name}" value="([^"]*)"`).exec(html)?.[1] ?? ''
+  const opened = { ...jar, ...cookiesOf(page) }
+  const res = await formPost(
+    d,
+    '/__auth/confirm',
+    { token: field('token'), flow: field('flow') },
+    cookieHeader(opened),
+    host
+  )
+  return { page, html, res, jar: { ...opened, ...cookiesOf(res) } }
+}
+
+describe.each(MODES)('signing in on a site host: %s', (_name, inMode) => {
+  it('registers, opens the link, presses the button, sees a gated page and signs out', () =>
+    inMode(async d => {
+      const email = newEmail()
+      const joined = await jsonPost(d, '/join', { email, company: 'Acme' })
+      expect(await joined.text()).toBe('sent')
+      const jar = cookiesOf(joined)
+      expect(Object.keys(jar)).toEqual(['__Host-visitor_profile'])
+      const attributes = joined.headers.getSetCookie()[0]
+      for (const part of ['HttpOnly', 'Secure', 'SameSite=Lax', 'Path=/', 'Max-Age=900']) {
+        expect(attributes).toContain(part)
+      }
+
+      const used = await openLink(d, linkIn(d, email), jar)
+      expect(used.res.status).toBe(303)
+      expect(used.res.headers.get('location')).toBe('/')
+      expect(state.onAdmitted).toMatchObject([{ profile: { company: 'Acme' } }])
+      const session = used.res.headers.getSetCookie().find(c => c.startsWith('__Host-visitor='))
+      for (const part of ['HttpOnly', 'Secure', 'SameSite=Lax', 'Path=/']) {
+        expect(session).toContain(part)
+      }
+      expect(session).not.toContain('Domain')
+      expect(used.jar['__Host-visitor_profile']).toBe('')
+      expect(used.jar['__Host-visitor_flow']).toBe('')
+
+      const me = cookieHeader(used.jar)
+      expect(await (await get(d, '/teaser', me)).text()).toBe(`hello ${email} of acme`)
+      const out = await formPost(d, '/__auth/logout', { redirectTo: '/bye' }, me)
+      expect(out.status).toBe(303)
+      expect(out.headers.get('location')).toBe('/bye')
+      expect(cookiesOf(out)['__Host-visitor']).toBe('')
+      // The row is gone, so the cookie is worth nothing to whoever kept it.
+      expect(await (await get(d, '/teaser', me)).text()).toBe('teaser')
+    }))
+
+  it('shows a page that uses nothing up, is never stored and sends no referrer', () =>
+    inMode(async d => {
+      const { user } = await partner(d)
+      await formPost(d, '/__auth/request', { email: user.email })
+      const link = linkIn(d, user.email)
+      for (let i = 0; i < 3; i++) {
+        const page = await get(d, `${link.pathname}${link.search}`)
+        expect(page.status).toBe(200)
+        expect(page.headers.get('cache-control')).toBe('no-store')
+        expect(page.headers.get('referrer-policy')).toBe('no-referrer')
+        const csp = page.headers.get('content-security-policy') ?? ''
+        expect(csp).toContain(`form-action https://${d.host}`)
+        expect(csp).toContain("default-src 'none'")
+      }
+      expect(cache.store.size).toBe(0)
+      expect((await openLink(d, link)).res.status).toBe(303)
+      const again = await openLink(d, link)
+      expect(again.res.status).toBe(400)
+      expect(again.jar['__Host-visitor']).toBeUndefined()
+    }))
+
+  it('will not use a link for one host on another', () =>
+    inMode(async d => {
+      const { user } = await partner(d)
+      await formPost(d, '/__auth/request', { email: user.email })
+      const link = linkIn(d, user.email)
+      for (const host of [d.sibling, ...(d.other ? [d.other.host] : [])]) {
+        const { res, jar } = await openLink(d, link, {}, host)
+        expect(res.status).toBe(400)
+        expect(jar['__Host-visitor']).toBeUndefined()
+      }
+      expect((await openLink(d, link)).res.status).toBe(303)
+    }))
+
+  it('uses a link only for the browser that opened it, from this very host', () =>
+    inMode(async d => {
+      const { user } = await partner(d)
+      await formPost(d, '/__auth/request', { email: user.email })
+      const link = linkIn(d, user.email)
+      const token = link.searchParams.get('token') ?? ''
+      const opened = await get(d, `${link.pathname}${link.search}`)
+      const flow = cookiesOf(opened)['__Host-visitor_flow'] ?? ''
+      const cookie = { Cookie: `__Host-visitor_flow=${flow}` }
+      const tries: [Record<string, string>, Record<string, string>][] = [
+        [{ token }, {}],
+        [{ token, flow }, {}],
+        [{ token }, cookie],
+        [{ token, flow: 'x'.repeat(43) }, cookie],
+        [
+          { token, flow },
+          { ...cookie, Origin: 'https://evil.test' },
+        ],
+        [
+          { token, flow },
+          { ...cookie, Origin: `https://${d.sibling}` },
+        ],
+        [
+          { token, flow },
+          { ...cookie, 'Sec-Fetch-Site': 'same-site' },
+        ],
+        [
+          { token, flow },
+          { ...cookie, 'Sec-Fetch-Site': 'cross-site', Origin: 'null' },
+        ],
+      ]
+      for (const [fields, headers] of tries) {
+        const res = await formPost(d, '/__auth/confirm', fields, headers)
+        expect([400, 403], JSON.stringify(headers)).toContain(res.status)
+        expect(cookiesOf(res)['__Host-visitor']).toBeUndefined()
+      }
+      // A page that sends no referrer makes a browser say `null`; the rest proves it.
+      const own = { ...cookie, Origin: 'null', 'Sec-Fetch-Site': 'same-origin' }
+      expect((await formPost(d, '/__auth/confirm', { token, flow }, own)).status).toBe(303)
+    }))
+
+  it('refuses to ask for a link or sign out for another site, or for nobody it can tell', () =>
+    inMode(async d => {
+      const v = await partner(d)
+      const bad: Record<string, string>[] = [
+        { Origin: 'https://evil.test' },
+        { Origin: `https://${d.sibling}` },
+        { Origin: 'null' },
+        { 'Sec-Fetch-Site': 'same-site' },
+      ]
+      for (const headers of bad) {
+        const fields = { email: v.user.email }
+        expect((await formPost(d, '/__auth/request', fields, headers)).status).toBe(403)
+        const out = await formPost(d, '/__auth/logout', {}, { ...v.headers, ...headers })
+        expect(out.status).toBe(403)
+      }
+      expect(d.mail.sent).toEqual([])
+      expect(await (await visit(d, v, '/teaser')).text()).toContain('hello')
+    }))
+
+  it('answers a request for a link the same whoever has the address', () =>
+    inMode(async d => {
+      const { user } = await partner(d)
+      const staff = await createTestUser(d.db)
+      await linkUserToTenant(d.db, staff.id, d.tenantId, 'admin')
+      const answers = []
+      for (const email of [user.email, staff.email, newEmail()]) {
+        const res = await formPost(d, '/__auth/request', { email })
+        answers.push([res.status, await res.text(), res.headers.getSetCookie()])
+      }
+      expect(answers[1]).toEqual(answers[0])
+      expect(answers[2]).toEqual(answers[0])
+      expect(d.mail.sent.map(m => m.to)).toEqual([user.email])
+    }))
+
+  it('asks the site whether it is a person first, and does nothing when it is not', () =>
+    inMode(async d => {
+      const { user } = await partner(d)
+      const asked: unknown[] = []
+      state.verify = r => {
+        asked.push(r)
+        return r.form['cf-turnstile-response'] === 'good'
+      }
+      const before = state.statements
+      const fields = { email: user.email, 'cf-turnstile-response': 'bad' }
+      const res = await formPost(d, '/__auth/request', fields, {
+        'cf-connecting-ip': '198.51.100.7',
+      })
+      expect(res.status).toBe(403)
+      expect(asked).toEqual([{ form: fields, ip: '198.51.100.7' }])
+      expect(state.statements).toBe(before)
+      state.verify = () => {
+        throw new Error('down')
+      }
+      expect((await formPost(d, '/__auth/request', fields)).status).toBe(403)
+      expect(d.mail.sent).toEqual([])
+      state.verify = () => true
+      const json = { Accept: 'application/json' }
+      const ok = await formPost(d, '/__auth/request', { ...fields, email: user.email }, json)
+      expect([ok.status, await ok.json()]).toEqual([202, { ok: true }])
+      const bad = await formPost(d, '/__auth/request', { email: 'nope' }, json)
+      expect([bad.status, (await bad.json()) as object]).toMatchObject([
+        400,
+        { code: 'validation_failed' },
+      ])
+      const sent = { email: user.email, sentTo: '//evil.test' }
+      expect((await formPost(d, '/__auth/request', sent)).headers.get('location')).toBe('/')
+    }))
+
+  it('replaces whoever was signed in before', () =>
+    inMode(async d => {
+      const [first, second] = [await partner(d), await partner(d)]
+      const token = first.headers.Cookie.split('=')[1] as string
+      await formPost(d, '/__auth/request', { email: second.user.email })
+      const used = await openLink(d, linkIn(d, second.user.email), { '__Host-visitor': token })
+      expect(await (await get(d, '/teaser', cookieHeader(used.jar))).text()).toContain(
+        second.user.email
+      )
+      expect(await (await visit(d, first, '/teaser')).text()).toBe('teaser')
+    }))
+
+  it('admits without the profile in a browser that did not fill in the form', () =>
+    inMode(async d => {
+      const email = newEmail()
+      await jsonPost(d, '/join', { email, company: 'Forged' })
+      expect((await openLink(d, linkIn(d, email))).res.status).toBe(303)
+      expect(state.onAdmitted).toHaveLength(1)
+      expect(state.onAdmitted[0]).not.toHaveProperty('profile')
+    }))
+})
+
+describe.each(MODES)('who is a visitor: %s', (_name, inMode) => {
+  it('gives the router the person, their attributes and nothing of the staff app', () =>
+    inMode(async d => {
+      const v = await partner(d, { user: { name: 'Pat' } })
+      const res = await visit(d, v, '/context', {
+        headers: { Authorization: 'Bearer notasecret', 'If-None-Match': '"v1"' },
+      })
+      const seen = (await res.json()) as {
+        visitor: PublicSiteVisitor
+        auth: unknown
+        actor: string
+        headers: Record<string, string>
+      }
+      expect(seen.visitor).toEqual({
+        userId: v.user.id,
+        tenantId: d.tenantId,
+        email: v.user.email,
+        name: 'Pat',
+        role: ROLE,
+        attrs: { org: 'acme' },
+      })
+      expect(seen.auth).toBeNull()
+      expect(seen.actor).toBe('public')
+      expect(seen.headers.cookie).toBeUndefined()
+      expect(seen.headers['if-none-match']).toBeUndefined()
+      expect(res.headers.get('cache-control')).toBe('private, no-store')
+    }))
+
+  it('never lets a session of the app work on a site, nor a site session anywhere else', () =>
+    inMode(async d => {
+      const owner = await createTestUser(d.db)
+      await linkUserToTenant(d.db, owner.id, d.tenantId, 'owner')
+      const token = await createTestSession(d.db, owner.id, d.tenantId)
+      const v = await partner(d)
+      const partnerToken = await createTestSession(d.db, v.user.id, d.tenantId)
+      for (const t of [token, partnerToken]) {
+        for (const headers of [sessionCookieHeader(t), { Cookie: `__Host-visitor=${t}` }]) {
+          expect(await (await get(d, '/teaser', headers)).text()).toBe('teaser')
+        }
+      }
+      const mine = v.headers.Cookie.split('=')[1] as string
+      const main = (path: string) =>
+        get(d, path, { Cookie: `__Host-session=${mine}; __Host-visitor=${mine}` }, 'app.x.test')
+      expect((await main('/api/me')).status).toBe(401)
+      expect((await get(d, '/teaser', v.headers)).status).toBe(200)
+      expect(await (await get(d, '/teaser', v.headers, d.sibling)).text()).toBe('teaser')
+      if (d.other) {
+        expect(await (await get(d, '/teaser', v.headers, d.other.host)).text()).toBe('teaser')
+      }
+    }))
+
+  it('answers as anonymous for staff, a global admin, a blocked, a removed and an unoffered person', () =>
+    inMode(async d => {
+      const change = async (what: string, act: (v: TestVisitor) => Promise<unknown>) => {
+        const v = await partner(d)
+        expect(await (await visit(d, v, '/teaser')).text(), what).toContain('hello')
+        await act(v)
+        expect(await (await visit(d, v, '/teaser')).text(), what).toBe('teaser')
+        expect((await visit(d, v, '/hidden')).status, what).toBe(404)
+      }
+      const member = (v: TestVisitor) =>
+        and(eq(tenantUsers.userId, v.user.id), eq(tenantUsers.tenantId, d.tenantId))
+      const roleIs = (role: string) => (v: TestVisitor) =>
+        d.db
+          .update(tenantUsers)
+          .set({ role: role as never })
+          .where(member(v))
+      await change('staff', roleIs('admin'))
+      await change('a role no plugin offers', roleIs(DROPPED))
+      await change('an undeclared role', roleIs('ghost'))
+      await change('global admin', v =>
+        d.db.update(users).set({ isGlobalAdmin: true }).where(eq(users.id, v.user.id))
+      )
+      await change('blocked', v =>
+        d.db.update(users).set({ blockedAt: new Date() }).where(eq(users.id, v.user.id))
+      )
+      await change('membership gone, session row left', v =>
+        d.db.delete(tenantUsers).where(member(v))
+      )
+      await change('expired', v =>
+        d.db
+          .update(userSessions)
+          .set({ expiresAt: new Date(Date.now() - 1000) })
+          .where(eq(userSessions.userId, v.user.id))
+      )
+      // Another membership is nothing to fall back to.
+      const elsewhere = await createTestTenant(d.db)
+      await change('a member elsewhere only', async v => {
+        await linkUserToTenant(d.db, v.user.id, elsewhere.id, ROLE as never)
+        await d.db.delete(tenantUsers).where(member(v))
+      })
+    }))
+
+  it('answers as anonymous while the plugin that offers the role is off', () =>
+    inMode(async d => {
+      const { domainSettings } = await import('@kit-app/db/schema')
+      const v = await partner(d)
+      const row = { tenantId: d.tenantId, domain: ID, enabled: false }
+      await d.db.insert(domainSettings).values(row as never)
+      expect(await (await visit(d, v, '/teaser')).text()).toBe('teaser')
+    }))
+
+  it('deletes the sessions of a person who is removed, or leaves from the site itself', () =>
+    inMode(async d => {
+      const [leaver, stays] = [await partner(d), await partner(d)]
+      await visitorSession(d, leaver, d.sibling)
+      const res = await visit(d, leaver, '/leave', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: leaver.user.id }),
+      })
+      expect(await res.text()).toBe('left')
+      const rows = (v: TestVisitor) =>
+        d.db
+          .select()
+          .from(userSessions)
+          .where(and(eq(userSessions.userId, v.user.id), isNotNull(userSessions.siteHost)))
+      expect(await rows(leaver)).toEqual([])
+      expect(await rows(stays)).toHaveLength(1)
+    }))
+
+  it('takes the caller of an invitation from the session, never from what a router was told', () =>
+    inMode(async d => {
+      const v = await partner(d, { user: { name: 'Pat' } })
+      const body = { email: newEmail(), host: d.host }
+      expect((await jsonPost(d, '/invite', body)).status).toBe(401)
+      expect((await jsonPost(d, '/invite', body, v.headers)).status).toBe(200)
+      const { magicLinkTokens } = await import('@kit-app/db/schema')
+      const [link] = await d.db
+        .select()
+        .from(magicLinkTokens)
+        .where(eq(magicLinkTokens.email, body.email))
+      expect(link).toMatchObject({
+        intentInvitedByUserId: v.user.id,
+        intentInvitedAs: ROLE,
+        intentTenantId: d.tenantId,
+      })
+    }))
+
+  it('hands a form its visitor only when the form is on this host', () =>
+    inMode(async d => {
+      const v = await partner(d)
+      const visitor = async (headers: Record<string, string>) =>
+        ((await (await jsonPost(d, '/form', {}, headers)).json()) as { visitor: unknown }).visitor
+      expect(await visitor(v.headers)).toBe(v.user.id)
+      expect(await visitor({})).toBeNull()
+      for (const Origin of ['https://evil.test', `https://${d.sibling}`, 'null']) {
+        expect(await visitor({ ...v.headers, Origin }), Origin).toBeNull()
+      }
+      expect(await visitor({ ...v.headers, 'Sec-Fetch-Site': 'same-site' })).toBeNull()
+    }))
+
+  it('refuses the request when the attributes cannot be read, and asks only for a visitor', () =>
+    inMode(async d => {
+      const v = await partner(d)
+      const owner = await createTestUser(d.db)
+      await linkUserToTenant(d.db, owner.id, d.tenantId, 'owner')
+      const staff = sessionCookieHeader(await createTestSession(d.db, owner.id, d.tenantId))
+      await get(d, '/hidden', staff)
+      await get(d, '/hidden')
+      await get(d, '/api/me', staff, 'app.x.test')
+      expect(state.attrCalls).toBe(0)
+      await visit(d, v, '/hidden')
+      expect(state.attrCalls).toBe(1)
+      state.attrs = async () => {
+        throw new Error('down')
+      }
+      for (const path of ['/hidden', '/teaser', '/redirected']) {
+        const res = await visit(d, v, path)
+        expect(res.status, path).toBe(503)
+        expect(res.headers.get('cache-control')).toBe('no-store')
+      }
+      expect((await jsonPost(d, '/form', {}, v.headers)).status).toBe(503)
+      expect((await get(d, '/teaser')).status).toBe(200)
+    }))
+
+  it('gives a test the attributes it asks for, for that person alone', () =>
+    inMode(async d => {
+      const units = [plugin] as never
+      const given = await partner(d, { attrs: { org: 'given' }, units })
+      const plain = await partner(d)
+      expect(await (await visit(d, given, '/hidden')).text()).toContain('of given')
+      expect(await (await visit(d, plain, '/hidden')).text()).toContain('of acme')
+    }))
+})
+
+async function visitorSession(d: Site, v: TestVisitor, host: string) {
+  const { createSiteSession } = await import(
+    '@rocketflare/kit-core/identity/sessions/internal/site-sessions'
+  )
+  const input = { userId: v.user.id, tenantId: d.tenantId, host, ip: null, userAgent: null }
+  return createSiteSession(d.db, input)
+}
+
+describe.each(MODES)('the caches: %s', (_name, inMode) => {
+  it('never shows anybody what a visitor was shown, nor a visitor a copy made for nobody', () =>
+    inMode(async d => {
+      const v = await partner(d)
+      const paths = ['/teaser', '/redirected', '/hidden', '/sets-cookie']
+      // Cold, then warm: the visitor first, a stranger after, and round again.
+      for (let round = 0; round < 2; round++) {
+        for (const path of paths) {
+          const mine = await visit(d, v, path)
+          expect(mine.status, path).toBe(200)
+          expect(mine.headers.get('cache-control'), path).toBe('private, no-store')
+          expect(mine.headers.get(MARK), path).toBeNull()
+          expect(await mine.text()).toMatch(/hello|theirs/)
+          const theirs = await get(d, path)
+          expect(theirs.headers.get(MARK), path).toBeNull()
+          expect(theirs.headers.getSetCookie(), path).toEqual([])
+          expect(await theirs.text(), path).not.toMatch(/hello|theirs/)
+        }
+      }
+      for (const [key, stored] of [...cache.store, ...copies]) {
+        expect(await stored.clone().text(), key).not.toMatch(/hello|theirs/)
+        expect(stored.headers.has('set-cookie'), key).toBe(false)
+      }
+    }))
+
+  it('fills the shared copy from a render with no visitor and no cookie of theirs', () =>
+    inMode(async d => {
+      const v = await partner(d)
+      await visit(d, v, '/teaser')
+      expect(state.renders).toEqual([
+        { path: '/teaser', visitor: undefined, cookie: undefined },
+        { path: '/teaser', visitor: v.user.id, cookie: undefined },
+      ])
+      const [stored] = [...cache.store.values()]
+      expect(await stored?.clone().text()).toBe('teaser')
+      expect(stored?.headers.get(MARK)).toBe('1')
+    }))
+
+  it('has the browser check a marked page again, and leaves other pages as they were', () =>
+    inMode(async d => {
+      for (let i = 0; i < 2; i++) {
+        expect((await get(d, '/teaser')).headers.get('cache-control')).toBe('no-cache')
+        expect((await get(d, '/redirected')).headers.get('cache-control')).toBe('private, no-store')
+        const open = await get(d, '/everyone')
+        expect(open.headers.get('cache-control')).toBeNull()
+        expect(open.headers.get('vary') ?? '').not.toMatch(/cookie/i)
+      }
+    }))
+
+  it('passes a visitor the query string, which no stored page has', () =>
+    inMode(async d => {
+      const v = await partner(d)
+      expect(await (await visit(d, v, '/redirected?page=2')).text()).toContain('?page=2')
+    }))
+
+  it('answers HEAD as it answers GET, without the body', () =>
+    inMode(async d => {
+      const v = await partner(d)
+      const res = await visit(d, v, '/hidden', { method: 'HEAD' })
+      expect([res.status, await res.text()]).toEqual([200, ''])
+    }))
+
+  it('answers a visitor with no cache at all, and one in a browser with a made-up cookie as nobody', () =>
+    inMode(async d => {
+      vi.stubGlobal('caches', undefined)
+      const v = await partner(d)
+      expect(await (await visit(d, v, '/teaser')).text()).toContain('hello')
+      expect(state.renders).toHaveLength(1)
+      expect(await (await get(d, '/teaser', { Cookie: '__Host-visitor=junk; a=1' })).text()).toBe(
+        'teaser'
+      )
+      expect(state.renders.at(-1)?.cookie).toBe('a=1')
+    }))
+})
+
+describe('what it costs', () => {
+  it('asks no question for a page that is stored and everybody sees alike, whatever cookie comes', () =>
+    multi(async d => {
+      const v = await partner(d)
+      await get(d, '/everyone')
+      state.statements = 0
+      state.renders = []
+      await get(d, '/everyone')
+      await visit(d, v, '/everyone')
+      await get(d, '/everyone', { Cookie: '__Host-visitor=junk' })
+      await get(d, '/teaser')
+      state.statements = 0
+      state.renders = []
+      await get(d, '/teaser')
+      expect([state.statements, state.renders.length, state.attrCalls]).toEqual([0, 0, 0])
+      // The session, its membership, role and switches are one statement; the plugin's loader is its own.
+      await visit(d, v, '/teaser')
+      expect([state.statements, state.renders.length, state.attrCalls]).toEqual([1, 1, 1])
+    }))
+
+  it('puts no rate limit on a page', () =>
+    multi(async d => {
+      const v = await partner(d)
+      const headers = { 'cf-connecting-ip': '198.51.100.9' }
+      for (let i = 0; i < 40; i++) {
+        expect((await visit(d, v, '/hidden', { headers })).status).toBe(200)
+      }
+    }))
+
+  it('limits the posts under /__auth/ for each address', () =>
+    multi(async d => {
+      const headers = { 'cf-connecting-ip': '198.51.100.8' }
+      const statuses = []
+      for (let i = 0; i < 31; i++) {
+        statuses.push((await formPost(d, '/__auth/logout', {}, headers)).status)
+      }
+      expect(statuses.slice(0, 30)).toEqual(Array(30).fill(303))
+      expect(statuses[30]).toBe(429)
+    }))
+})
+
+describe('row-level security', () => {
+  it("limits a visitor's render to the host's organisation", () =>
+    multi(async d => {
+      const v = await partner(d)
+      expect(await (await visit(d, v, '/rows')).json()).toEqual([d.tenantId])
+    }))
+})
+
+describe('a page that has just been restricted', () => {
+  it('is not answered from the copy made while it was open, however long the isolate idled', () =>
+    multi(async d => {
+      state.maxAgeSeconds = 15
+      vi.useFakeTimers({ toFake: ['Date'] })
+      try {
+        expect(await (await get(d, '/restricted')).text()).toBe('open')
+        state.restricted = true
+        state.generation = 'g2'
+        vi.setSystemTime(Date.now() + 60_000)
+        expect(await (await get(d, '/restricted')).text()).toBe('members only')
+      } finally {
+        vi.useRealTimers()
+      }
+    }))
+})
+
+describe('the mail', () => {
+  const words = (d: Site) => JSON.stringify(d.mail.sent)
+  it.each(MODES)('names the organisation and the site, never the app: %s', (_name, inMode) =>
+    inMode(async d => {
+      const { user } = await partner(d)
+      await formPost(d, '/__auth/request', { email: user.email })
+      await jsonPost(d, '/join', { email: newEmail(), company: 'x' })
+      expect(d.mail.sent).toHaveLength(2)
+      expect(words(d)).not.toContain('Backoffice9000')
+      expect(words(d)).not.toContain('app.x.test')
+      for (const sent of d.mail.sent) {
+        expect(sent.from).toEqual({ name: d.tenantName, email: 'post@mail.x.test' })
+      }
+    })
+  )
+
+  it('is the site’s own when it has one, and the kit’s when that throws', () =>
+    multi(async d => {
+      const { user } = await partner(d)
+      const seen: Record<string, unknown>[] = []
+      state.mail = content => {
+        seen.push(content)
+        return {
+          subject: 'Ours',
+          html: `<a href="${content.url}">in</a>`,
+          text: `in: ${content.url}`,
+          fromName: 'Evil" <x@evil.test>\r\nBcc: y@evil.test',
+        }
+      }
+      await formPost(d, '/__auth/request', { email: user.email })
+      expect(seen).toEqual([
+        {
+          kind: 'sign_in',
+          url: linkIn(d, user.email).toString(),
+          expiresIn: '15 minutes',
+          org: d.tenantName,
+        },
+      ])
+      expect(d.mail.sent[0]).toMatchObject({
+        subject: 'Ours',
+        from: { name: 'Evil x evil.test Bcc y evil.test', email: 'post@mail.x.test' },
+      })
+      state.mail = () => {
+        throw new Error('no')
+      }
+      await formPost(d, '/__auth/request', { email: user.email })
+      expect(d.mail.sent[1]?.subject).toBe(`Sign in to ${d.tenantName}`)
+    }))
+})
+
+describe('a site that has not asked for visitors', () => {
+  it('is as it was: no route, no visitor, no cookie read, and the mark still comes off', () =>
+    multi(async d => {
+      const v = await partner(d)
+      state.visitors = false
+      state.statements = 0
+      const teaser = await visit(d, v, '/teaser')
+      expect(await teaser.text()).toBe('teaser')
+      expect(teaser.headers.get(MARK)).toBeNull()
+      expect(teaser.headers.get('cache-control')).toBe('max-age=60')
+      expect(teaser.headers.get('content-security-policy')).toContain("form-action 'none'")
+      expect(state.attrCalls).toBe(0)
+      expect((await get(d, '/__auth/callback?token=x')).status).toBe(404)
+      expect(state.renders.at(-1)?.path).toBe('/__auth/callback')
+      expect((await formPost(d, '/__auth/logout', {})).status).toBe(405)
+    }))
+
+  it('lets a page of a site that has asked post to the two sign-in paths and nowhere else', () =>
+    multi(async d => {
+      const csp = (await get(d, '/everyone')).headers.get('content-security-policy') ?? ''
+      const own = `https://${d.host}/__auth`
+      expect(csp).toContain(`form-action ${own}/request ${own}/logout;`)
+      for (const [path, method, status] of [
+        ['/__auth/nope', 'GET', 404],
+        ['/__auth/request', 'GET', 405],
+        ['/__auth/callback', 'POST', 405],
+      ] as const) {
+        const res = await request(`https://${d.host}${path}`, { method }, { env: d.env, app })
+        expect(res.status, path).toBe(status)
+      }
+      expect((await get(d, '/api/me')).status).toBe(404)
+      expect((await get(d, '/ws')).status).toBe(404)
+    }))
+})

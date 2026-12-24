@@ -30,14 +30,30 @@
  * whose organisation it is. A host bound by tenant id answers 404 before the router runs once that
  * tenant is gone or not active. That is one query, on a miss and on a form, never on a hit: a
  * suspension or a deletion moves the kill-switch value above, so what was stored is not served.
+ *
+ * **Signed-in visitors** (`PublicSitesDeclaration.visitors`) change none of that for a request without
+ * their cookie. With it, a page is still looked up, and rendered, anonymously first, and only an answer
+ * that says it depends on the visitor (`PUBLIC_SITE_BY_VISITOR_HEADER`, or one no cache may hold) is
+ * asked for again as them (`answerPage`). So a page everybody sees alike costs a visitor, or a made-up
+ * cookie, nothing; and what a visitor is shown is never stored, here or in the browser. The visitor is
+ * handed to that one dispatch alone, never to the render that fills the cache.
  */
 import type { Hono, MiddlewareHandler, ExecutionContext as RequestExecution } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { CoreConfig } from '../../config'
 import { asAppConfig } from '../../config/registry'
+import { tenantDatabase } from '../../db/client'
+import {
+  cookieJar,
+  readVisitorToken,
+  setProfileNonceCookie,
+  withoutVisitorCookies,
+} from '../../identity/sessions/cookies'
 import { readPublicSiteSwitch } from '../../org/internal/public-site-switch'
 import { resolvePublicSiteTenant } from '../../org/internal/public-site-tenant'
-import { appHostOf, PUBLIC_SITE_HOST } from '../internal/public-site-hosts'
+import { roleMatrixIfAny } from '../../permissions/internal/abilities'
+import { externalRoles } from '../../permissions/roles'
+import { appHostOf, PUBLIC_SITE_HOST, type PublicSiteBinding } from '../internal/public-site-hosts'
 import type { MountedRouter } from '../lazy-router'
 import { loadOnce } from '../load-once'
 import { createRouter } from '../router'
@@ -46,6 +62,12 @@ import { publicBodyCeiling } from './body-limit'
 import { deferOrAwait } from './database'
 import { errorHandler, notFoundHandler } from './error-handler'
 import { bindPublicSite, publicSiteBindingOf } from './internal/public-site-binding'
+import { SITE_AUTH_PATHS, SITE_AUTH_PREFIX } from './internal/public-site-paths'
+import {
+  bindPublicSiteVisitor,
+  type PublicSiteVisitor,
+  profileNonceOf,
+} from './internal/public-site-visitor'
 import type {
   PublicSiteCsp,
   PublicSiteFormPath,
@@ -57,6 +79,7 @@ import { PUBLIC_MOUNT_RATE_LIMIT } from './public-mounts'
 import { claimPublicSiteHosts, type PublicSiteClaims } from './public-site-claims'
 import { rateLimit } from './rate-limit'
 import { publicSiteCsp } from './security-headers'
+import { unitsOf } from './units'
 
 export { PUBLIC_SITE_HOST }
 
@@ -74,6 +97,16 @@ const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
  */
 export const PUBLIC_SITE_PAGE_CSP_HEADER = 'x-public-site-page-csp'
 
+/**
+ * Set by a router (to `1`) on an answer that would differ for a signed-in visitor: a teaser, a
+ * redirect to the sign-in page, a public page with a part of it left out. The kit keeps it on the
+ * stored copy, never answers a visitor from that copy, and removes it from every response. An answer
+ * whose very mark would tell a stranger something (a 404 for a page that exists) is not marked but
+ * sent with `Cache-Control: no-store`, which does the same for a visitor. A router that keeps
+ * copies of its own must keep the mark with them, and look at none while it has a visitor.
+ */
+export const PUBLIC_SITE_BY_VISITOR_HEADER = 'x-public-site-by-visitor'
+
 /** A stored entry's `Cache-Control` drives the edge; the router's own value rides beside it. */
 const ROUTER_CACHE_CONTROL = 'x-public-site-cache-control'
 
@@ -84,8 +117,14 @@ interface Site {
   dispatcher: () => Hono<AppEnv> | Promise<Hono<AppEnv>>
 }
 
+interface Dispatch {
+  parent: AppContext
+  /** Who is answered; absent for everybody else, and always for a render that is stored. */
+  visitor?: PublicSiteVisitor
+}
+
 /** How a nested dispatch finds the outer context: no other argument survives `fetch`. */
-const parentContexts = new WeakMap<Request, AppContext>()
+const dispatches = new WeakMap<Request, Dispatch>()
 
 function dispatcherFor(
   router: MountedRouter,
@@ -102,17 +141,24 @@ function buildDispatcher(router: Hono<AppEnv>, unitId: string): Hono<AppEnv> {
   dispatcher.onError(errorHandler)
   dispatcher.notFound(notFoundHandler)
   dispatcher.use('*', async (c, next) => {
-    const parent = parentContexts.get(c.req.raw)
+    const { parent, visitor } = dispatches.get(c.req.raw) ?? {}
     if (parent) {
       for (const [key, value] of Object.entries(parent.var)) {
         c.set(key as keyof AppVariables, value as never)
       }
       const binding = publicSiteBindingOf(parent)
       if (binding) bindPublicSite(c, binding)
+      if (visitor) {
+        bindPublicSiteVisitor(c, visitor)
+        // A proved organisation, so its rows alone, as for a signed-in request on the app's host.
+        c.set('db', tenantDatabase(parent.get('db'), visitor.tenantId))
+      }
     }
     // Whose public site this is, so `publicCtx(c).requireOn(tenantId)` reads its kill switch.
     c.set('unitId', unitId)
     await next()
+    const nonce = profileNonceOf(c)
+    if (nonce) setProfileNonceCookie(cookieJar(c), nonce)
   })
   dispatcher.route('/', router)
   return dispatcher
@@ -133,14 +179,20 @@ function declaredCsp(
   }
 }
 
-async function runRouter(c: AppContext, site: Site, request: Request): Promise<Response> {
+async function runRouter(
+  c: AppContext,
+  site: Site,
+  request: Request,
+  visitor?: PublicSiteVisitor
+): Promise<Response> {
   const binding = publicSiteBindingOf(c)
-  if (binding?.tenant.by === 'id') {
+  // A visitor's own query has just answered it: their organisation is the host's, and active.
+  if (binding?.tenant.by === 'id' && !visitor) {
     const tenant = await resolvePublicSiteTenant(c.get('db'), c.get('config'), binding)
     if (!tenant) return c.text('Not Found', 404, { 'Cache-Control': 'no-store' })
   }
   const dispatcher = await site.dispatcher()
-  parentContexts.set(request, c)
+  dispatches.set(request, { parent: c, ...(visitor && { visitor }) })
   let ctx: RequestExecution | undefined
   try {
     ctx = c.executionCtx
@@ -188,6 +240,96 @@ function applyPageCsp(
   return stripped
 }
 
+/** Are there visitors here at all: declared, for a host with an organisation, in an app with a role. */
+function hasVisitors(c: AppContext, site: Site, binding: PublicSiteBinding): boolean {
+  if (!site.declaration.visitors || binding.tenant.by === 'unit') return false
+  const matrix = roleMatrixIfAny(unitsOf(c))
+  return matrix !== undefined && externalRoles(matrix).length > 0
+}
+
+const loadVisits = loadOnce(() => import('./public-site-visits'))
+const loadSiteAuth = loadOnce(() => import('./public-site-auth'))
+
+/** Who the cookie names, or null. Any failure to find out refuses the request (`Unanswerable`). */
+async function visitorFor(c: AppContext, token: string): Promise<PublicSiteVisitor | null> {
+  const binding = publicSiteBindingOf(c)
+  if (!binding) return null
+  try {
+    const { resolvePublicSiteVisitor } = await loadVisits()
+    return await resolvePublicSiteVisitor(c, binding, token)
+  } catch (err) {
+    c.get('logger').error({ err, host: binding.host }, 'public site visitor could not be read')
+    throw new Unanswerable()
+  }
+}
+
+/** The visitor could not be read: neither their page nor a stranger's is the right answer. */
+class Unanswerable extends Error {}
+
+/** `request` without the visitor's own cookies: the kit resolves them, and a router never needs one. */
+function withoutVisitor(c: AppContext, request: Request): Request {
+  const cookies = request.headers.get('cookie')
+  if (cookies === null) return request
+  const kept = withoutVisitorCookies(c.get('config'), cookies)
+  if (kept === cookies) return request
+  const headers = new Headers(request.headers)
+  if (kept === null) headers.delete('cookie')
+  else headers.set('cookie', kept)
+  return new Request(request, { headers })
+}
+
+const isMarked = (response: Response) => response.headers.has(PUBLIC_SITE_BY_VISITOR_HEADER)
+
+const NOT_STORABLE = /\b(?:no-store|private)\b/i
+
+/** Would the router answer somebody signed in differently? What it says of its anonymous answer. */
+const dependsOnVisitor = (response: Response) =>
+  isMarked(response) || NOT_STORABLE.test(response.headers.get('cache-control') ?? '')
+
+/**
+ * Take the mark off, whoever is answered. On a site with visitors, a browser checks a marked page
+ * again each time, so the one it kept from before signing in is not shown after.
+ */
+function withoutMark(response: Response, visitors: boolean): Response {
+  if (!isMarked(response)) return response
+  const headers = new Headers(response.headers)
+  headers.delete(PUBLIC_SITE_BY_VISITOR_HEADER)
+  if (visitors && !/\b(?:no-store|no-cache)\b/i.test(headers.get('cache-control') ?? '')) {
+    headers.set('cache-control', 'no-cache')
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  })
+}
+
+/** What the router answers `visitor`: never looked up, never stored, not by their browser either. */
+async function answerVisitor(
+  c: AppContext,
+  site: Site,
+  visitor: PublicSiteVisitor
+): Promise<Response> {
+  const request = withoutVisitor(c, c.req.raw)
+  const headers = new Headers(request.headers)
+  // The anonymous copy may carry the same validator: a 304 would leave it on the screen.
+  headers.delete('if-none-match')
+  headers.delete('if-modified-since')
+  const response = await runRouter(
+    c,
+    site,
+    new Request(request.url, { method: 'GET', headers }),
+    visitor
+  )
+  const own = new Headers(response.headers)
+  own.set('cache-control', 'private, no-store')
+  return new Response(c.req.method === 'HEAD' ? null : response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: own,
+  })
+}
+
 const methodNotAllowed = (c: AppContext, allow: string) =>
   c.text('Method Not Allowed', 405, { Allow: allow })
 
@@ -195,7 +337,8 @@ async function answerForm(
   c: AppContext,
   site: Site,
   host: string,
-  form: PublicSiteFormPath
+  form: PublicSiteFormPath,
+  visitors: boolean
 ): Promise<Response> {
   const limit = bodyLimit({
     maxSize: Math.min(
@@ -208,7 +351,17 @@ async function answerForm(
   const { max, windowSeconds } = form.rateLimit ?? PUBLIC_MOUNT_RATE_LIMIT
   await rateLimit({ name: `site-form:${host}:${form.path}`, max, windowSeconds })(c, async () => {
     const refused = await limit(c, async () => {
-      response = await runRouter(c, site, c.req.raw)
+      // A form posted from anywhere else is a stranger's, whatever cookie the browser added to it.
+      const token = visitors ? readVisitorToken(cookieJar(c)) : undefined
+      const { requestOrigin } = token ? await loadSiteAuth() : {}
+      const own = requestOrigin?.(c.req.url, c.req.raw.headers) === 'own'
+      const visitor = token && own ? await visitorFor(c, token) : null
+      const request = visitors ? withoutVisitor(c, c.req.raw) : c.req.raw
+      response = await runRouter(c, site, request, visitor ?? undefined)
+      if (visitor) {
+        response = new Response(response.body, response)
+        response.headers.set('cache-control', 'private, no-store')
+      }
     })
     if (refused) response = refused
   })
@@ -247,7 +400,7 @@ function isStorable(response: Response, coveredVary: readonly string[]): boolean
     response.status === 200 &&
     !response.headers.has('set-cookie') &&
     varyIsCovered(response, coveredVary) &&
-    !/\b(?:no-store|private)\b/i.test(response.headers.get('cache-control') ?? '')
+    !NOT_STORABLE.test(response.headers.get('cache-control') ?? '')
   )
 }
 
@@ -288,7 +441,10 @@ function cacheVariantSuffix(declaration: PublicSitesDeclaration, request: Reques
   return variant ? `?v=${encodeURIComponent(variant)}` : ''
 }
 
-/** Past `generationMaxAgeSeconds`, a memo up to this many times older is served while it refreshes. */
+/**
+ * Past `generationMaxAgeSeconds`, a memo up to this many times older is served while it refreshes.
+ * Not on a site with visitors, which waits for the fresh one.
+ */
 export const GENERATION_STALE_FACTOR = 30
 
 interface GenerationMemo {
@@ -337,7 +493,12 @@ async function readGeneration(
   }
 }
 
-async function generationOf(c: AppContext, site: Site, config: CoreConfig): Promise<string | null> {
+async function generationOf(
+  c: AppContext,
+  site: Site,
+  config: CoreConfig,
+  visitors: boolean
+): Promise<string | null> {
   const declared = site.declaration.cache?.generationMaxAgeSeconds
   const maxAgeMs =
     1000 *
@@ -352,7 +513,8 @@ async function generationOf(c: AppContext, site: Site, config: CoreConfig): Prom
   const memo = memos.get(site.id)
   const age = memo ? Date.now() - memo.at : Number.POSITIVE_INFINITY
   if (memo && age <= maxAgeMs) return memo.value
-  if (memo && age <= maxAgeMs * GENERATION_STALE_FACTOR) {
+  // A page just restricted must not be answered from the copy made while it was public.
+  if (memo && !visitors && age <= maxAgeMs * GENERATION_STALE_FACTOR) {
     if (!memo.refreshing) {
       memo.refreshing = true
       await deferOrAwait(c, async () => {
@@ -367,18 +529,30 @@ async function generationOf(c: AppContext, site: Site, config: CoreConfig): Prom
   return value
 }
 
+/**
+ * A GET. For a visitor (`token`), in order:
+ *
+ * 1. The stored copy, when it is not marked: everybody's page, no query.
+ * 2. No copy: the router is asked anonymously, and the answer stored, as for anybody.
+ * 3. That answer, or the marked copy, depends on the visitor: read who they are. Nobody, and it is
+ *    the answer; somebody, and the router is asked again as them.
+ *
+ * With nothing to look up (no cache, or this request is not cached) who they are is read first.
+ */
 async function answerPage(
   c: AppContext,
   site: Site,
   host: string,
   url: URL,
-  config: CoreConfig
+  config: CoreConfig,
+  visitors: boolean
 ): Promise<Response> {
   const declaration = site.declaration
   const head = c.req.method === 'HEAD'
   const logger = c.get('logger')
   const cache = edgeCache()
-  const generation = cache ? await generationOf(c, site, config) : null
+  const token = visitors ? readVisitorToken(cookieJar(c)) : undefined
+  const generation = cache ? await generationOf(c, site, config, visitors) : null
   const variantSuffix = generation === null ? '' : cacheVariantSuffix(declaration, c.req.raw)
   // A host moved to another tenant id without a deploy must not serve the first one's pages.
   const bound = publicSiteBindingOf(c)?.tenant
@@ -396,7 +570,15 @@ async function answerPage(
       logger.warn({ err, plugin: site.id }, 'public site cache lookup failed')
       return undefined
     })
-    if (entry) return fromCacheEntry(entry, head)
+    if (entry) {
+      const visitor = token && isMarked(entry) ? await visitorFor(c, token) : null
+      return visitor ? answerVisitor(c, site, visitor) : fromCacheEntry(entry, head)
+    }
+  }
+
+  if (!key && token) {
+    const visitor = await visitorFor(c, token)
+    if (visitor) return answerVisitor(c, site, visitor)
   }
 
   // What gets stored is served to everyone at this path, so it is rendered without the query
@@ -407,7 +589,9 @@ async function answerPage(
         method: 'GET',
         headers: withoutCredentials(c.req.raw.headers),
       })
-    : c.req.raw
+    : visitors
+      ? withoutVisitor(c, c.req.raw)
+      : c.req.raw
 
   const response = await runRouter(c, site, request)
   const answered = key ? withOriginalQuery(response, url.search) : response
@@ -422,6 +606,10 @@ async function answerPage(
         logger.warn({ err, plugin: site.id }, 'public site cache put failed')
       })
     )
+  }
+  if (key && token && dependsOnVisitor(answered)) {
+    const visitor = await visitorFor(c, token)
+    if (visitor) return answerVisitor(c, site, visitor)
   }
   return key && head ? new Response(null, answered) : answered
 }
@@ -467,16 +655,35 @@ export function publicSitesMiddleware(
     const { site, binding } = claim
     bindPublicSite(c, binding)
 
-    const declared = declaredCsp(site, c, host, config, url.pathname)
+    const visitors = hasVisitors(c, site, binding)
+    if (visitors && url.pathname.startsWith(SITE_AUTH_PREFIX)) {
+      const { answerSiteAuth } = await loadSiteAuth()
+      return answerSiteAuth(c, { ...site, binding })
+    }
+
+    const declared = { ...declaredCsp(site, c, host, config, url.pathname) }
+    if (visitors) {
+      const posts = [SITE_AUTH_PATHS.request, SITE_AUTH_PATHS.logout]
+      declared.formAction = [...(declared.formAction ?? []), ...posts]
+    }
     c.set('publicSiteCsp', publicSiteCsp(url.origin, declared))
 
     // Plain text, not the API envelope: this host has no API, and a visitor's browser reads it.
     const method = c.req.method
-    if (method === 'GET' || method === 'HEAD') {
-      return applyPageCsp(c, await answerPage(c, site, host, url, config), declared, url.origin)
-    }
+    const finish = (response: Response) =>
+      applyPageCsp(c, withoutMark(response, visitors), declared, url.origin)
     const form = site.declaration.forms?.find(f => f.path === url.pathname)
-    if (method === 'POST' && form) return answerForm(c, site, host, form)
+    try {
+      if (method === 'GET' || method === 'HEAD') {
+        return finish(await answerPage(c, site, host, url, config, visitors))
+      }
+      if (method === 'POST' && form) {
+        return withoutMark(await answerForm(c, site, host, form, visitors), visitors)
+      }
+    } catch (err) {
+      if (!(err instanceof Unanswerable)) throw err
+      return c.text('Service Unavailable', 503, { 'Cache-Control': 'no-store' })
+    }
     return methodNotAllowed(c, form ? 'GET, HEAD, POST' : 'GET, HEAD')
   }
 }

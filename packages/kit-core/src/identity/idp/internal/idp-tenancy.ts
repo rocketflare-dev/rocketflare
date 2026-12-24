@@ -83,6 +83,7 @@ import {
   deleteUserSessionsInTenant,
   userTenantIds,
 } from '../../sessions/internal/sessions'
+import { deleteSiteSessionsOf } from '../../sessions/internal/site-sessions'
 import { endSiteLinksOf } from '../../sign-in/site-links'
 
 export type IdpLogger = Pick<Logger, 'info' | 'warn'>
@@ -657,6 +658,7 @@ async function removeIdpMemberships(
         .where(
           and(eq(tenantUserSettings.tenantId, tenantId), eq(tenantUserSettings.userId, userId))
         )
+      await deleteSiteSessionsOf(tx, { tenantId, userId })
       // A session pinned to a tenant the person just lost falls back to another membership.
       await tx
         .update(userSessions)

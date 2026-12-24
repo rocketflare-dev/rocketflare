@@ -380,6 +380,9 @@ UPLOAD_ID fixtures/upload-routes:11-18 const
 UPLOAD_PUT_URL fixtures/upload-routes:19-26 const
 uploadCalls fixtures/upload-routes:27-36 function — The presign body, the PUT's init, and whether confirm was called.
 uploadRoutes fixtures/upload-routes:37-43 function
+TestVisitor fixtures/visitors:11-24 interface
+visitorAs fixtures/visitors:25-32 function
+VisitorOptions fixtures/visitors:33-46 interface
 aguiFrames integration:17-26 function — Parse an AG-UI SSE body into the typed events it carried.
 aguiTypes integration:27-36 function — The event types of a run, in order — what a sequence assertion actually cares about.
 appRoleMatrix integration:37-46 function — The matrix in force.
@@ -462,13 +465,16 @@ testKitUi integration-2:176-183 function
 TestMcpConnection integration-2:184-196 interface
 TestSeed integration-2:197-212 interface — Plain, JSON-serialisable — vitest's `provide()` requires it.
 TestUploadFile integration-2:213-224 interface
-toolJson integration-2:225-234 function — The text of a tool result with the untrusted-data notice line removed, parsed as JSON.
-unauthorizedResponse integration-2:235-242 const
-uniqueId integration-2:243-252 function — Unique suffix for parallel-safe fixtures, and SLUG-SAFE.
-waitOnExecutionContext integration-2:253-262 function — Await everything passed to `waitUntil`, including promises enqueued while draining.
-withAppRoleMatrix integration-2:263-272 function — Run this plugin package's test file under the app's composed matrix instead of the kit's default.
-withKitDefaultRoles integration-2:273-282 function — Run this file's tests under the kit's default cells (kitDefaultRoleMatrix).
-withRoleMatrix integration-2:283-291 function — Run this file's tests under `matrix` (a value, or a function read when the file starts).
+TestVisitor integration-2:225-238 interface
+toolJson integration-2:239-248 function — The text of a tool result with the untrusted-data notice line removed, parsed as JSON.
+unauthorizedResponse integration-2:249-256 const
+uniqueId integration-2:257-266 function — Unique suffix for parallel-safe fixtures, and SLUG-SAFE.
+visitorAs integration-2:267-274 function
+VisitorOptions integration-2:275-289 interface
+waitOnExecutionContext integration-2:290-299 function — Await everything passed to `waitUntil`, including promises enqueued while draining.
+withAppRoleMatrix integration-2:300-309 function — Run this plugin package's test file under the app's composed matrix instead of the kit's default.
+withKitDefaultRoles integration-2:310-319 function — Run this file's tests under the kit's default cells (kitDefaultRoleMatrix).
+withRoleMatrix integration-2:320-328 function — Run this file's tests under `matrix` (a value, or a function read when the file starts).
 connectAs integrations:13-22 function — Connect `integration` for `tenant`, as `user`, with `creds` (a name → value map, each sealed to its row as the vault does), skipping the consent a person would give.
 ConnectedAs integrations:23-33 interface
 ConnectOptions integrations:34-47 interface

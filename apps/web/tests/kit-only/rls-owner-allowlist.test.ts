@@ -12,8 +12,14 @@ const ALLOWED: Readonly<Record<string, string>> = {
   'kit-core/src/activity/internal/activity-writer.ts':
     'the name and email of a platform admin who acted here without being a member',
   'kit-core/src/http/middleware/auth.ts': 'a credential is read before any organisation is known',
+  'kit-core/src/http/middleware/public-site-auth.ts':
+    'signing in on a public site: the emailed link and the session belong to no organisation',
+  'kit-core/src/http/middleware/public-site-visits.ts':
+    "extending a visitor's session, a table the app role may not touch; keyed by its id",
   'kit-core/src/http/route-helpers.ts':
     'withAccountAuth: what a person belongs to spans organisations',
+  'kit-core/src/identity/sessions/internal/site-sessions.ts':
+    'sessions are a table the app role may not touch; each query names the host and its organisation',
   'kit-core/src/identity/sign-in/internal/site-access.ts':
     'whether an email has an account, and its emailed links, belong to no organisation; each query names its own',
   'kit-core/src/identity/sign-in/site-links.ts':

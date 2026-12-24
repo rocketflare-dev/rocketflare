@@ -498,6 +498,13 @@
       "when": 1798117280503,
       "tag": "0070_site_links",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1798120016595,
+      "tag": "0071_site_sessions",
+      "breakpoints": true
     }
   ]
 }

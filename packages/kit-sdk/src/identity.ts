@@ -69,6 +69,11 @@ import {
 } from '@rocketflare/kit-core/http/errors'
 import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
 import { publicSiteBindingOf } from '@rocketflare/kit-core/http/middleware/internal/public-site-binding'
+import {
+  publicSiteVisitorOf,
+  rememberProfileNonce,
+  visitorActor,
+} from '@rocketflare/kit-core/http/middleware/internal/public-site-visitor'
 import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
 import { clientIp } from '@rocketflare/kit-core/http/middleware/rate-limit'
 import { makeDefer } from '@rocketflare/kit-core/http/route-helpers'
@@ -293,9 +298,9 @@ export interface RegisterExternalInput {
 /** What `register` answers, the same whoever has the address. */
 export interface ExternalRegistration {
   /**
-   * Proof that this browser filled in the form, without which the link's `profile` is dropped. It
-   * belongs in a cookie of the site host, read back when the link is used; never in the mail, a URL
-   * or a log.
+   * Proof that this browser filled in the form, without which the link's `profile` is dropped. On a
+   * site with `publicSites.visitors` the kit sets it as a cookie on the handler's response and reads
+   * it back when the link is used: do nothing with it, and never put it in a mail, a URL or a log.
    */
   profileNonce: string
 }
@@ -686,8 +691,18 @@ export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvis
   }
 }
 
-/** The person signed in to an organisation who is asking, or a refusal; an API key is not one. */
+/**
+ * The person signed in to an organisation who is asking, or a refusal; an API key is not one. On a
+ * public site host that is the visitor the kit resolved and nobody else: whatever a site's router
+ * put in `auth` is not looked at.
+ */
 function siteCallerOf(c: AppContext): SiteCaller {
+  if (publicSiteBindingOf(c)) {
+    const visitor = publicSiteVisitorOf(c)
+    if (!visitor) throw new UnauthorizedError()
+    const { userId, name, tenantId, role } = visitor
+    return { user: { id: userId, name }, tenantId, role, actor: visitorActor(visitor) }
+  }
   const auth = c.get('auth')
   if (!auth) throw new UnauthorizedError()
   assertAccountSession(auth)
@@ -740,11 +755,14 @@ export function identityFor(c: AppContext, pluginId: string, sso?: SsoCheck): Pl
 
   return {
     provision,
-    register: input =>
-      requestSiteRegistration(
+    register: async input => {
+      const registration = await requestSiteRegistration(
         { ...site, defer: makeDefer(c), ip: clientIp(c.req.raw.headers) },
         { ...input, pluginId, binding: publicSiteBindingOf(c) }
-      ),
+      )
+      rememberProfileNonce(c, registration.profileNonce)
+      return registration
+    },
     invite: async input => inviteToSite(site, { ...input, pluginId, caller: siteCallerOf(c) }),
     revokeInvitation: async ({ invitationId }) =>
       revokeSiteInvitation(site, { invitationId, pluginId, caller: siteCallerOf(c) }),

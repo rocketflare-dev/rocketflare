@@ -296,6 +296,14 @@ describe('installed plugins', () => {
     }
   })
 
+  it('answers personAttributes for roles it offers itself, and no other', () => {
+    for (const { shared, personAttributes } of serverPlugins()) {
+      const offered = Object.keys(shared.roles ?? {})
+      const foreign = Object.keys(personAttributes ?? {}).filter(role => !offered.includes(role))
+      expect(foreign, shared.id).toEqual([])
+    }
+  })
+
   it('namespaces every query-key root it declares', () => {
     const issues = uiPlugins().flatMap(p =>
       queryKeyRootIssues(p.shared.id, Object.keys(p.queryKeys ?? {}))

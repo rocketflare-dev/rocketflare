@@ -6,7 +6,8 @@
  *
  * Staff keep their session, which falls back to another organisation. A person who is NOT staff
  * (an external role, or one the app no longer declares) has nowhere to fall back to: the sessions
- * selected to this organisation are deleted, and the keys they once made here are revoked.
+ * selected to this organisation are deleted, and the keys they once made here are revoked. Sessions on
+ * its public site hosts are deleted for both.
  */
 import { KIT_MEMBER_LEFT_EVENT } from '@rocketflare/kit-contracts/registry/agents'
 import { isExternalRoleIn } from '@rocketflare/kit-contracts/registry/roles'
@@ -16,6 +17,7 @@ import { asDatabaseOwner, type KitDatabase } from '../db/client'
 import { announceMember } from '../events/member-events'
 import { ConflictError } from '../http/errors'
 import { deleteUserSessionsInTenant } from '../identity/sessions/internal/sessions'
+import { deleteSiteSessionsOf } from '../identity/sessions/internal/site-sessions'
 import { endSiteLinksOf } from '../identity/sign-in/site-links'
 import { apiKeys } from '../identity/tables/api-keys'
 import { userSessions } from '../identity/tables/user-sessions'
@@ -93,6 +95,8 @@ export async function endMembership(db: KitDatabase, input: EndMembershipInput):
     await tx
       .delete(tenantUserSettings)
       .where(and(eq(tenantUserSettings.tenantId, tenantId), eq(tenantUserSettings.userId, userId)))
+    // Whoever they are: a person made staff may still hold the session they had as a visitor.
+    await deleteSiteSessionsOf(tx, { tenantId, userId })
     // The app role may not touch sessions at all.
     await asDatabaseOwner(tx, async owner => {
       if (outsider) return deleteUserSessionsInTenant(owner, userId, tenantId)

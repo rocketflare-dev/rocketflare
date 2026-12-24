@@ -43,6 +43,10 @@ import {
 import type { PublicSiteBinding } from '@rocketflare/kit-core/http/internal/public-site-hosts'
 import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
 import { publicSiteBindingOf } from '@rocketflare/kit-core/http/middleware/internal/public-site-binding'
+import {
+  type PublicSiteVisitor,
+  publicSiteVisitorOf,
+} from '@rocketflare/kit-core/http/middleware/internal/public-site-visitor'
 import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
 import { makeDefer } from '@rocketflare/kit-core/http/route-helpers'
 import type { AppContext } from '@rocketflare/kit-core/http/types'
@@ -67,8 +71,16 @@ export {
   type PublicSiteTenant,
   publicSiteHosts,
 } from '@rocketflare/kit-core/http/internal/public-site-hosts'
-/** See `@rocketflare/kit-core/http/middleware/public-sites`: a page's own additions to the public CSP. */
-export { PUBLIC_SITE_PAGE_CSP_HEADER } from '@rocketflare/kit-core/http/middleware/public-sites'
+/** The signed-in person a public site answers (`publicCtx(c).visitor`): never staff. */
+export type { PublicSiteVisitor } from '@rocketflare/kit-core/http/middleware/internal/public-site-visitor'
+/**
+ * Two headers a site's router sets for the kit, which removes both (`@rocketflare/kit-core/http/middleware/public-sites`):
+ * a page's own additions to the public CSP; and the mark of an answer that depends on the visitor.
+ */
+export {
+  PUBLIC_SITE_BY_VISITOR_HEADER,
+  PUBLIC_SITE_PAGE_CSP_HEADER,
+} from '@rocketflare/kit-core/http/middleware/public-sites'
 /** The active tenant a binding names, or null: it is gone, suspended, or the config names none. */
 export { resolvePublicSiteTenant } from '@rocketflare/kit-core/org/internal/public-site-tenant'
 
@@ -82,6 +94,14 @@ export interface PublicCtx extends PluginContext, BackgroundMethods {
    * public mount. `resolvePublicSiteTenant(ctx.db, ctx.config, ctx.site)` is its organisation.
    */
   readonly site?: PublicSiteBinding
+  /**
+   * On a public site with `publicSites.visitors`, the external person who is signed in on this host.
+   * Absent for anybody else, for a render that is stored, on a form posted from another site, and on
+   * a public mount. While it is set, `db` is limited to `visitor.tenantId` where row-level security
+   * is on; scope each query by the tenant and by `attrs` all the same. They hold no ability: the
+   * actor is still the public one, and the kit's own services refuse them.
+   */
+  readonly visitor?: PublicSiteVisitor
   /**
    * Call once the handler has proved which organisation the request is about: 404
    * `domain_unavailable` while this unit is turned off there. One primary-key read.
@@ -146,12 +166,14 @@ export function publicCtx(c: AppContext): PublicCtx {
   }
   const unitId = publicUnitOf(c)
   const site = publicSiteBindingOf(c)
+  const visitor = publicSiteVisitorOf(c)
   return {
     ...base,
     ...backgroundMethods(base),
     appUrl: base.config.APP_URL,
     unitId,
     ...(site ? { site } : {}),
+    ...(visitor ? { visitor } : {}),
     requireOn: async tenantId => {
       if (unitId && (await isUnitOff(base.db, tenantId, unitId))) {
         throw new DomainUnavailableError(unitId)

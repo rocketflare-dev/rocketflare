@@ -129,6 +129,22 @@ export interface ExternalMemberAdmitted {
   readonly profile?: Readonly<Record<string, unknown>>
 }
 
+/** Whose attributes a unit is asked for: a visitor of a public site ({@link PersonAttributes}). */
+export interface ExternalPerson {
+  readonly tenantId: string
+  readonly userId: string
+  readonly email: string
+  /** The external role the unit offers and they hold. */
+  readonly role: string
+}
+
+/** What a plugin knows of an external person that its pages and queries scope by. */
+export type PersonAttributes = (
+  /** `db` is limited to the organisation where row-level security is on; name the tenant anyway. */
+  ctx: { readonly db: Database; readonly config: AppConfig; readonly logger: Pick<Logger, 'warn'> },
+  person: ExternalPerson
+) => Promise<Readonly<Record<string, unknown>>>
+
 /**
  * A unit's deliberate "this organisation is not deleted", returned from `onTenantDeleting`: the
  * delete answers 409 `tenant_deletion_refused` with `refuse` as its message. A domain rule, not a
@@ -323,6 +339,8 @@ export interface CoreUnit {
   readonly apiPrefixes?: readonly string[]
   /** Public sites the unit serves on hosts it claims (`middleware/public-sites.ts`). */
   readonly publicSites?: PublicSitesDeclaration
+  /** By external role the unit offers: what a public site's visitor carries (`visitor.attrs`). */
+  readonly personAttributes?: Readonly<Record<string, PersonAttributes>>
 }
 
 /** The ids of the kit's own units. */

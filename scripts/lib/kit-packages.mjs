@@ -1510,6 +1510,7 @@ const TESTKIT_ENTRIES = Object.freeze([
   'fixtures/ui',
   'fixtures/units',
   'fixtures/upload-routes',
+  'fixtures/visitors',
   // What the app's vitest config runs around the tests, and reads to split its projects.
   'setup/api-setup',
   'setup/isolation',
@@ -1669,6 +1670,8 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'identity/sign-in/internal/plugin-login-methods',
     // The session resolver the database conformance suite reads through the driver.
     'identity/sessions/internal/sessions',
+    // A visitor's session on a public site host, which kit-testkit's `visitorAs` mints.
+    'identity/sessions/internal/site-sessions',
     // The suspension the units' hooks conformance suite drives (`setTenantSuspended`).
     'admin/internal/admin',
     'http/middleware/internal/permissions',
@@ -1676,6 +1679,10 @@ export const INTERNAL_ENTRIES = Object.freeze({
     // A public site host's binding: the SDK hands it to plugins, and provisioning reads the same entries.
     'http/internal/public-site-hosts',
     'http/middleware/internal/public-site-binding',
+    // Its visitor: `publicCtx(c).visitor` and an invitation's caller in kit-sdk.
+    'http/middleware/internal/public-site-visitor',
+    // The paths the kit keeps on such a host, which the plugin checks refuse to a form.
+    'http/middleware/internal/public-site-paths',
     'org/internal/public-site-tenant',
     // An external person's registration and invitation: `identityFor(c, id)` in kit-sdk.
     'identity/sign-in/internal/site-access',

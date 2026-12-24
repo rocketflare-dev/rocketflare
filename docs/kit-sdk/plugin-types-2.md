@@ -6,6 +6,26 @@ The Worker half of a plugin.
 
 The contents are in [`@rocketflare/kit-sdk/plugin-types`](plugin-types.md).
 
+## ServerDomain
+
+interface.
+
+A domain as the registries see it.
+
+```ts
+interface ServerDomain<S extends SharedPlugin = SharedPlugin> extends ServerPlugin<S>
+```
+
+- `readonly id: string`
+- `readonly kind: 'domain'`
+- `readonly dependsOn: readonly string[]`
+- `readonly access?: DomainAccess`
+- `readonly budget?: UnitBudget`
+  - `dailyCostUsd?: number` — What the unit's (or the agent's) runs may spend per UTC day, in USD, per tenant.
+  - `maxActiveRuns?: number` — Runs queued, running or waiting at once, per tenant.
+
+Inherited from [`ServerPlugin`](#serverplugin).
+
 ## ServerPlugin
 
 interface.
@@ -22,6 +42,7 @@ interface ServerPlugin<S extends SharedPlugin = SharedPlugin>
 - `publicMounts?: readonly PluginPublicMount[]` — Routes a third party calls with no session or key — an admin-consent callback, a webhook.
 - `outsideMounts?: readonly UnitOutsideMount[]` — Routes at an exact path below `/api` OUTSIDE the unit's own `/api/<id>` and `/api/hooks/<id>`, each declared with a `reason`.
 - `publicSites?: PublicSitesDeclaration` — Whole websites on hostnames of their own.
+- `personAttributes?: Readonly<Record<string, PersonAttributes>>` — What this plugin knows of an external person that pages and queries scope by (the outside organisation they belong to, say), by external role.
 - `loginMethods?: (cfg: AppConfig) => readonly PluginLoginMethodDeclaration[]` — Sign-in methods for the login page, read per request by `GET /auth/methods` (so `cfg` may decide: a dev-only method, one per configured connection).
 - `ssoPolicy?: SsoPolicy` — "SSO required" for the emails one of this plugin's connections claims (a DNS-verified domain).
 - `apiPrefixes?: readonly string[]` — Extra path prefixes the Worker owns, unioned into `API_PREFIXES` — so an unmatched path under one is a JSON 404 rather than `index.html`.
@@ -231,3 +252,48 @@ interface UserMenuLink
 - `icon: ComponentType<{ className?: string }>`
 - `guard?: NavGuard`
 - `badge?: ComponentType` — A count or mark shown at the end of the link, read when the menu is opened; renders nothing to hide.
+
+## VisitorMail
+
+interface. Declared in `packages/kit-core/src/http/middleware/internal/public-types.ts`.
+
+One rendered mail.
+
+```ts
+interface VisitorMail
+```
+
+- `subject: string` — One line; a line break becomes a space.
+- `html: string`
+- `text: string`
+- `fromName?: string` — The sender's display name; default the organisation's.
+
+## VisitorMailContent
+
+interface. Declared in `packages/kit-core/src/http/middleware/internal/public-types.ts`.
+
+What a public site's mail to an external person says, for the site to lay out and word.
+
+```ts
+interface VisitorMailContent
+```
+
+- `kind: 'sign_in' | 'register' | 'invite'`
+- `url: string` — The link the person must reach.
+- `expiresIn: string` — "15 minutes", "7 days".
+- `inviter?: string` — Who sent an invitation.
+- `org: string` — The organisation whose site it is.
+
+## VisitorSiteContext
+
+interface. Declared in `packages/kit-core/src/http/middleware/internal/public-types.ts`.
+
+Where a mail renderer or a check is running.
+
+```ts
+interface VisitorSiteContext
+```
+
+- `host: string`
+- `siteKey?: string` — The site the hosts var names for the host (`PublicSiteBinding.siteKey`).
+- `config: AppConfig`

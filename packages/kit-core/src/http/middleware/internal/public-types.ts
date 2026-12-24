@@ -59,6 +59,59 @@ export interface PublicSiteCsp {
   formAction?: readonly string[]
 }
 
+/** What a public site's mail to an external person says, for the site to lay out and word. */
+export interface VisitorMailContent {
+  kind: 'sign_in' | 'register' | 'invite'
+  /** The link the person must reach. Put it in `html` and in `text`; never log it. */
+  url: string
+  /** "15 minutes", "7 days". */
+  expiresIn: string
+  /** Who sent an invitation. */
+  inviter?: string
+  /** The organisation whose site it is. */
+  org: string
+}
+
+/** One rendered mail. The kit addresses and sends it. */
+export interface VisitorMail {
+  /** One line; a line break becomes a space. */
+  subject: string
+  html: string
+  text: string
+  /** The sender's display name; default the organisation's. The address stays `EMAIL_FROM`'s. */
+  fromName?: string
+}
+
+/** Where a mail renderer or a check is running: the site's host and the deployment's config. */
+export interface VisitorSiteContext {
+  host: string
+  /** The site the hosts var names for the host (`PublicSiteBinding.siteKey`). */
+  siteKey?: string
+  config: AppConfig
+}
+
+/** What {@link PublicSitesDeclaration.visitors} may say beside `true`. */
+export interface PublicSiteVisitors {
+  /**
+   * Is a person, not a program, asking for a link? Run on `POST /__auth/request` before the address
+   * is read: check the form's Turnstile token here. `form` holds the request's text fields.
+   * `false` or a throw refuses the request. Without it only the per-IP limits stand in the way.
+   */
+  verify?: (
+    request: { form: Readonly<Record<string, string>>; ip: string },
+    site: VisitorSiteContext
+  ) => boolean | Promise<boolean>
+  /**
+   * The layout and words of the mail that carries a link. Escape every value put in `html`. Without
+   * it, or when it throws (logged), the kit's own plain mail is sent. An invitation is rendered
+   * inside a transaction: no network call.
+   */
+  mail?: (
+    content: VisitorMailContent,
+    site: VisitorSiteContext
+  ) => VisitorMail | Promise<VisitorMail>
+}
+
 /**
  * A public website answered from the Worker on its own hostnames
  * (`http/middleware/public-sites.ts`). The host owns the request's order: cache lookup, rate limit
@@ -94,6 +147,21 @@ export interface PublicSitesDeclaration {
    */
   csp?: (host: string, config: AppConfig, pathname: string) => PublicSiteCsp
   forms?: readonly PublicSiteFormPath[]
+  /**
+   * Let external people (a role the app registered with `external: true`) sign in on these hosts.
+   * Off unless declared, and without effect in an app with no external role or on a host bound to no
+   * organisation. Staff are never visitors: on a site host their session does not exist.
+   *
+   * - The kit answers everything under `/__auth/`; the router never sees it. A page's own form posts
+   *   `email` and `redirectTo` to `/__auth/request`, or nothing to `/__auth/logout`.
+   * - The router reads the person from `publicCtx(c).visitor`, on a page or a declared form's POST.
+   *   Every page is asked for anonymously first, and stored as before.
+   * - **An answer that depends on the visitor MUST say so when it is given to nobody**: set
+   *   `PUBLIC_SITE_BY_VISITOR_HEADER` on it, or, for one that must not be told apart (a 404 for a
+   *   page that exists), `Cache-Control: no-store`. Only then is the router asked again as the
+   *   visitor, and that second answer is never stored.
+   */
+  visitors?: true | PublicSiteVisitors
   /** Omitted = no caching. `generation` must not touch Postgres; null = do not cache this request. */
   cache?: {
     generation: (env: RegisteredBindings, config: AppConfig) => Promise<string | null>
@@ -113,8 +181,9 @@ export interface PublicSitesDeclaration {
      * How long one isolate may reuse the last `generation` it read, in seconds; omitted or 0 = read
      * it on every request. Past that age the memo is still served once more while a fresh read
      * runs in the background (up to `GENERATION_STALE_FACTOR` times the age; older is awaited), so
-     * a publish shows within roughly this window. A function receives the config, for a window
-     * that only production uses.
+     * a publish shows within roughly this window. On a site with `visitors` an older memo is always
+     * awaited, so a page just restricted is not answered from the copy made while it was public.
+     * A function receives the config, for a window that only production uses.
      */
     generationMaxAgeSeconds?: number | ((config: AppConfig) => number)
   }

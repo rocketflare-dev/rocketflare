@@ -140,6 +140,11 @@ export interface AppVariables {
   embeddable?: boolean
   /** The public CSP of a site host, set by `middleware/public-sites.ts`; applied on hits and misses. */
   publicSiteCsp?: string
+  /**
+   * Send `Referrer-Policy: no-referrer`: the page a visitor's emailed link opens, whose URL holds
+   * the link's token. It can only make the header stricter.
+   */
+  noReferrer?: true
 }
 
 export type AppEnv = { Bindings: RegisteredBindings; Variables: AppVariables }

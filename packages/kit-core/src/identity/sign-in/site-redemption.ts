@@ -1,7 +1,7 @@
 /**
  * Using an external person's link: the one step that writes. `POST /__auth/confirm` on a public site
- * host calls it and, on `ok`, mints a session pinned to that host for `user` in `tenantId`; this
- * module mints none and sets no cookie.
+ * host (`http/middleware/public-site-auth.ts`) calls it and, on `ok`, mints a session pinned to
+ * that host for `user` in `tenantId`; this module mints none and sets no cookie.
  *
  * Its own way in, beside `admitUser`: it reads no `SIGNUP_MODE`, never runs `onNoTenant`, and never
  * promotes a `BOOTSTRAP_ADMIN_EMAILS` or `TENANT_ADMIN_EMAILS` address. The only row it can give is
@@ -103,25 +103,26 @@ export async function redeemSiteLink(
   const db = ownerDatabase(deps.db)
   const { binding } = input
   const tenant = binding ? await resolvePublicSiteTenant(db, config, binding) : null
-  if (!binding || !tenant) return { ok: false, reason: 'site_unavailable' }
-  const { host } = binding
-  const link = await findSiteLink(db, input.token, { host, tenantId: tenant.id })
-  if (!link) return { ok: false, reason: 'invalid_token' }
-  const refuse = (reason: SiteLinkRefusal): SiteLinkRedemption => {
-    logger.info({ tenantId: tenant.id, host, kind: link.intentKind, reason }, 'site link: refused')
+  const refuse = (reason: SiteLinkRefusal, kind?: string | null): SiteLinkRedemption => {
+    const where = { tenantId: tenant?.id, host: binding?.host }
+    logger.info({ ...where, kind, reason }, 'site link: refused')
     return { ok: false, reason }
   }
-  if (link.expiresAt.getTime() < Date.now()) return refuse('expired')
+  if (!binding || !tenant) return refuse('site_unavailable')
+  const { host } = binding
+  const link = await findSiteLink(db, input.token, { host, tenantId: tenant.id })
+  if (!link) return refuse('invalid_token')
+  if (link.expiresAt.getTime() < Date.now()) return refuse('expired', link.intentKind)
   // Outside the transaction: a plugin's single sign-on policy may take its time.
   const address = await siteAddressRefusal(deps, host, link.email)
-  if (address) return refuse(address)
+  if (address) return refuse(address, link.intentKind)
 
   let admitted: Admission
   try {
     const profile = await profileFor(link, input.profileNonce)
     admitted = await admitWithRetry(db, deps, { ...link, intentProfile: profile }, tenant.id)
   } catch (err) {
-    if (err instanceof Refused) return refuse(err.reason)
+    if (err instanceof Refused) return refuse(err.reason, link.intentKind)
     throw err
   }
   const { user, role, joined } = admitted
