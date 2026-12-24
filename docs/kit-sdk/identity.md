@@ -6,7 +6,7 @@
 
 **Functions:** [`identityFor`](#identityfor) · [`provisionFor`](#provisionfor) · [`resolveOwnerTenant`](#resolveownertenant)
 
-**Interfaces:** [`ExternalInvitation`](#externalinvitation) · [`InviteExternalInput`](#inviteexternalinput) · [`PluginDeprovisionResult`](#plugindeprovisionresult) · [`PluginIdentity`](#pluginidentity) · [`PluginIdentityUser`](#pluginidentityuser) · [`PluginLoginMethodDeclaration`](#pluginloginmethoddeclaration) · [`PluginMember`](#pluginmember) · [`PluginProvision`](#pluginprovision) · [`PluginSignInInput`](#pluginsignininput) · [`RegisterExternalInput`](#registerexternalinput) · [`SsoRequirement`](#ssorequirement)
+**Interfaces:** [`ExternalInvitation`](#externalinvitation) · [`ExternalRegistration`](#externalregistration) · [`InviteExternalInput`](#inviteexternalinput) · [`PluginDeprovisionResult`](#plugindeprovisionresult) · [`PluginIdentity`](#pluginidentity) · [`PluginIdentityUser`](#pluginidentityuser) · [`PluginLoginMethodDeclaration`](#pluginloginmethoddeclaration) · [`PluginMember`](#pluginmember) · [`PluginProvision`](#pluginprovision) · [`PluginSignInInput`](#pluginsignininput) · [`RegisterExternalInput`](#registerexternalinput) · [`SsoRequirement`](#ssorequirement)
 
 **Types:** [`IdpAppRole`](#idpapprole)
 
@@ -20,6 +20,18 @@ interface ExternalInvitation
 
 - `invitationId: string` — Keep it beside the plugin's own row.
 - `expiresAt: Date`
+
+## ExternalRegistration
+
+interface.
+
+What `register` answers, the same whoever has the address.
+
+```ts
+interface ExternalRegistration
+```
+
+- `profileNonce: string` — Proof that this browser filled in the form, without which the link's `profile` is dropped.
 
 ## identityFor
 
@@ -83,7 +95,7 @@ interface PluginIdentity
 
 - `signIn(input: PluginSignInInput): Promise<Response>` — Finish a sign-in the plugin's IdP proved.
 - `provision: PluginProvision`
-- `register(input: RegisterExternalInput): Promise<void>` — Mail the person a link that confirms their address and joins them to the organisation this request's PUBLIC SITE HOST is bound to.
+- `register(input: RegisterExternalInput): Promise<ExternalRegistration>` — Mail the person a link that confirms their address and joins them to the organisation this request's PUBLIC SITE HOST is bound to.
 - `invite(input: InviteExternalInput): Promise<ExternalInvitation>` — Invite somebody, from any page the caller is signed in on; the organisation is the caller's.
 - `revokeInvitation(input: { invitationId: string }): Promise<boolean>` — End an invitation this plugin sent in the caller's organisation; `false` when it was used, ended or never theirs.
 - `endMembership(input: { userId: string }): Promise<void>` — Remove an external person from the caller's organisation, or let them leave.

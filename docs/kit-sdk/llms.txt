@@ -226,20 +226,21 @@ UnitCookieJar http:270-283 interface — A unit's own cookies, as cookieJar hand
 UnitRateLimitOptions http:284-298 interface — A unit route's own rate limit.
 validate http:299-305 function
 ExternalInvitation identity:13-23 interface
-identityFor identity:24-33 function — Both halves, bound to this request and this plugin's namespace.
-IdpAppRole identity:34-43 type — An app role an issuer role may map to.
-InviteExternalInput identity:44-58 interface — `identityFor(c, id).invite(…)`.
-PluginDeprovisionResult identity:59-73 interface — What `provision.deprovision` did in the tenant.
-PluginIdentity identity:74-90 interface — `identityFor(c, pluginId)`.
-PluginIdentityUser identity:91-106 interface — A person as this module answers them.
-PluginLoginMethodDeclaration identity:107-122 interface — What a plugin declares; the host namespaces `id` as `<plugin id>:<id>` on the wire.
-PluginMember identity:123-140 interface — One row of `listMembers`.
-PluginProvision identity:141-157 interface — Tenant-explicit user and membership writes with no session.
-PluginSignInInput identity:158-178 interface — What a plugin's IdP proved about the person, handed to `signIn`.
-provisionFor identity:179-188 function — The cookie-free half.
-RegisterExternalInput identity:189-203 interface — `identityFor(c, id).register(…)`.
-resolveOwnerTenant identity:204-214 function — The tenant that owns a public surface.
-SsoRequirement identity:215-229 interface — What a plugin's `ssoPolicy` answers for an email whose domain one of its connections claims.
+ExternalRegistration identity:24-35 interface — What `register` answers, the same whoever has the address.
+identityFor identity:36-45 function — Both halves, bound to this request and this plugin's namespace.
+IdpAppRole identity:46-55 type — An app role an issuer role may map to.
+InviteExternalInput identity:56-70 interface — `identityFor(c, id).invite(…)`.
+PluginDeprovisionResult identity:71-85 interface — What `provision.deprovision` did in the tenant.
+PluginIdentity identity:86-102 interface — `identityFor(c, pluginId)`.
+PluginIdentityUser identity:103-118 interface — A person as this module answers them.
+PluginLoginMethodDeclaration identity:119-134 interface — What a plugin declares; the host namespaces `id` as `<plugin id>:<id>` on the wire.
+PluginMember identity:135-152 interface — One row of `listMembers`.
+PluginProvision identity:153-169 interface — Tenant-explicit user and membership writes with no session.
+PluginSignInInput identity:170-190 interface — What a plugin's IdP proved about the person, handed to `signIn`.
+provisionFor identity:191-200 function — The cookie-free half.
+RegisterExternalInput identity:201-215 interface — `identityFor(c, id).register(…)`.
+resolveOwnerTenant identity:216-226 function — The tenant that owns a public surface.
+SsoRequirement identity:227-241 interface — What a plugin's `ssoPolicy` answers for an email whose domain one of its connections claims.
 apiKeyAuth integrations:17-26 function — `apiKeyAuth({ fields, place })`.
 ApiKeyAuth integrations:27-42 interface — An API-key credential.
 ApiKeyPlacement integrations:43-52 type — Where an API key goes on a request.

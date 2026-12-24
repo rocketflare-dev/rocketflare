@@ -190,10 +190,12 @@ carries a `PublicSiteBinding { host, tenant, siteKey? }`, where `tenant.by` is `
 As built:
 
 - **The columns are `intent_host`, `intent_tenant_id`, `intent_role`, `intent_plugin_id`**, with `intent_kind`
-  (`register`, `invite` or `sign_in`), `intent_invited_by_user_id` and `intent_profile`. The table is excluded from
+  (`register`, `invite` or `sign_in`), `intent_invited_by_user_id`, `intent_invited_as`, `intent_profile` and
+  `intent_profile_nonce_hash`. The table is excluded from
   row-level security, and the kit's check refuses a `tenant_id` column on an excluded table.
-- **Neither kind of link can be used as the other.** An intent's token is hashed under a prefix of its own, so the
-  main host's lookup cannot find it, even in the previous Worker version while a deploy rolls out. Both lookups also
+- **Neither kind of link can be used as the other.** What is stored for an intent is `site:<hash>`, which is no
+  hash of anything, so the main host's lookup cannot find it whatever is posted, even in the previous Worker version while a
+  deploy rolls out. Both lookups also
   check `intent_kind`.
 - **Any refusal leaves the link unused**: only a redemption that succeeds consumes it. Everything checked at sending is
   checked again (host, tenant, role, plugin, address policy, inviter), and the tenant, person and membership rows are locked.
@@ -201,12 +203,24 @@ As built:
   carries a reason, the tenant and the host, never the address.
 - **`profile`** is a JSON object of at most 4 KB, stored on the link and cleared when it is used. The plugin gets it in
   `hooks.onExternalMemberAdmitted(tx, event)`, INSIDE the transaction that writes the membership: a throw rolls everything back.
-  It is dropped for somebody who is already a member.
+  It is dropped for somebody who is already a member. `tx` is limited to the organisation (`asTenant`,
+  `kit-core/src/db/client.ts`); with row-level security off, the plugin's own filter is all there is. An invited member who holds
+  another plugin's role is not reported.
+- **A profile belongs to the browser that typed it.** Anybody can register anybody's address, and the owner's click would
+  admit what a stranger wrote. `register` answers a `profileNonce`; its hash is on the link, and a redemption without it
+  admits the person and drops the profile.
 - **Departures.** A registration never undoes one. An invitation sent after it does, as a staff invitation does today.
   A link of either kind from before it is refused.
-- **Inviting.** Staff are told `already_staff`, `blocked` or `sso_required`. An external caller gets the same answer for
-  every address, and the mail is sent: redemption refuses it. An invitation counts against the staff invitation limits,
-  not the shared recipient bucket, whose 429 would tell an inviter that somebody has been signing in.
+- **An external account is not an admission.** Redemption marks an account it creates `users.external_only`, cleared by every
+  write of a staff membership. While it is set, `SIGNUP_MODE` treats the person as a stranger at sign-in, once they hold no
+  membership, and they found no organisation unless sign-up is open.
+- **Inviting.** Staff are told `already_staff`, `blocked` or `oidc_only` of a member here, and `sso_required` of a domain; of
+  any other account, nothing. An external caller gets the same answer for every address. The mail is sent and redemption
+  refuses it. Staff's invitations count against the staff limits; an external caller's against smaller ones of their own,
+  and one address gets three a day from an organisation's external callers together. Past that nothing is sent, nobody is told,
+  and an earlier link of the same caller stands and is answered again.
+- **An invitation is as good as its sender's role.** The kit cannot ask the plugin whether they may still invite, so it keeps
+  the role they invited as: a lower one, or one the app no longer declares, ends it.
 - **`endMembership({ userId })`** is a third call, for the plugin whose role the person holds; the People page's removal takes the
   same path. For anybody who is not staff, sessions selected to the tenant are deleted and API keys there revoked. For
   staff only their links are new; the rest is as it was.
@@ -214,12 +228,14 @@ As built:
   `kit.member.joined` and `kit.member.left` are emitted for external people only, after the commit, best effort.
 - **The domain fence's opt-out is `PUBLIC_SITE_ANY_EMAIL_HOSTS`**, a list of hosts, not part of a plugin's
   declaration: relaxing the deployment's own fence is the deployment's decision. It needs no setting when the fence is unset.
-- **The daily cap** is `REGISTRATION_EMAILS_PER_TENANT_PER_DAY`, 200 by default. A member's sign-in link never counts, so
-  a flood of registrations cannot lock members out.
+- **The daily cap** is `REGISTRATION_EMAILS_PER_TENANT_PER_DAY`, 200 by default. Every registration counts, before the
+  address is read: counting only those that will be mailed would say who has an account. So a day used up sends a member
+  who registers nothing either, while signing in never counts, and a flood cannot lock members out.
+- **Logs.** With no sender, or a sender that fails, a site link's recipient, subject and URL are logged in development alone.
 - **For S6:** `POST /__auth/request` calls `requestSiteSignIn`, `POST /__auth/confirm` calls `redeemSiteLink` and
   mints the pinned session from its answer, and `SITE_LINK_PATH` is where mail points. Its renderer replaces
   `siteLinkEmail`. An organisation's admin who invites from a site host needs the visitor as `invite`'s caller, which
-  today is `c.get('auth')` alone.
+  today is `c.get('auth')` alone. What S6 must hold to is in its own section.
 
 ### S6. Signed-in visitors on site hosts (#363)
 
@@ -255,6 +271,20 @@ As built:
   - The From display name may change, but the address stays `EMAIL_FROM`'s.
   - Tests pin that visitor mail never says `APP_NAME` and never links to `APP_URL`.
 - **The site host still answers no** `/api`, `/ws` or `/mcp`.
+- **Required, from the review of S4:**
+  - On every request, check again that the membership exists in the host's tenant, that its role is external, and
+    that the plugin that offers it is on. The session row alone proves none of them.
+  - Removing a person deletes their host-pinned sessions, whatever tenant the session row selects.
+  - A link is consumed only by a same-origin POST, protected against login CSRF: nobody can sign a visitor in to an
+    account that is not theirs.
+  - The callback is `no-store` and `no-referrer`, and never cached by any layer. A token is never logged, request
+    logs and traces included.
+  - One refusal page for every reason. The log carries `redeemSiteLink`'s code and no address.
+  - Turnstile is checked first. Nothing is queried after `register`, whose own deferred work would otherwise show in
+    the answer's timing.
+  - `invite` from a site host gets its caller from the visitor the server resolved, never from what the page sent.
+  - `register`'s `profileNonce` goes into a `__Host-` cookie on the site host (`HttpOnly`, `Secure`, `SameSite=Lax`, 15
+    minutes), set whatever the address is. `POST /__auth/confirm` passes it to `redeemSiteLink` and clears it.
 - **Testkit:** `visitorAs({ org, role, tier })` creates a real signed-in visitor on a site host.
   `renderBlock(key, props, visitor)` and `callBlockApi(key, path, visitor)` run a block as the site
   does. Sites' org-isolation check is built on them.

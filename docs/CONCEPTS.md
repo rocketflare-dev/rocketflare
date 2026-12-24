@@ -81,7 +81,8 @@ decision is in kit-core's `identity/`, so an app may rewrite a login route and k
 - **Plugin sign-in**: the kit trusts the plugin for the subject, the email and the organisation, and nothing checks
   that the id given to `identityFor` is the caller's own. `deprovision` blocks the person only in `single` mode
 - **External people**: a public site signs in by emailed link only; the mail has one plain layout; the last link asked
-  for does not end the earlier ones; an external person who invites is not told that the invitation cannot work;
+  for does not end the earlier ones; an external person who invites is not told that the invitation cannot work, and nor are staff when the reason is an
+  account elsewhere; what a form asked for reaches the plugin only when the link is opened in the same browser;
   `kit.member.joined` and `kit.member.left` are sent for external people only
 - **SSO required**: sessions that already exist are not ended, API keys are untouched, and linking a provider to a
   signed-in account is not checked

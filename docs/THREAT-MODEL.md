@@ -55,7 +55,9 @@ Every role boundary is a security boundary: the app's matrix (`kit.roles` in `ap
 `.claude/skills/rf-how-do-i/roles.md`) and the rules that read it (`packages/kit-core/src/permissions/`). `TENANCY_MODE`,
 `SIGNUP_MODE`, `OIDC_MANAGED_TENANCY` and `AUTH_OIDC_ONLY` each change who may be admitted, and each
 is a promise to check in every path that admits someone. `SIGNUP_MODE` does not govern an external person's
-registration or invitation: a plugin that offers the role and a host bound to the organisation do. A removal or a departure is one too: every path that ends a
+registration or invitation: a plugin that offers the role and a host bound to the organisation do. An
+account made that way (`users.external_only`) is no admission to the app: `SIGNUP_MODE` treats its owner as a stranger until
+something makes them staff. A removal or a departure is one too: every path that ends a
 membership records it (`tenant_departures`), and sign-in's single-tenant join never undoes it. Nor does a registration
 on a public site; an invitation sent after the departure does.
 
@@ -262,8 +264,9 @@ and the tests are the control.
   `packages/kit-core/src/identity/sign-in/`) works once, on the host and for the organisation
   it was sent for, and gives only an external role the calling plugin offers. It is never redeemable at the app's own
   sign-in, nor an ordinary link on a site host. Using it changes no existing membership and no platform right. A
-  registering visitor is told nothing about an address, whatever it is; staff who invite are told; an external person
-  who invites is not. What the visitor typed (`event.profile`) reaches the plugin unproved. Who may invite, revoke
+  registering visitor is told nothing about an address, whatever it is; staff who invite are told of members here alone;
+  an external person who invites is told of none. What the visitor typed (`event.profile`) reaches the plugin
+  unproved, and only from the browser that typed it. The plugin's hook runs limited to the organisation. Who may invite, revoke
   and remove is the plugin's to check.
 - `sealSecret` / `openSecret` are AES-GCM under the deployment's key, and `signState` /
   `verifyState` are HMAC with a purpose and an expiry.

@@ -145,7 +145,7 @@ Writing an agent: `.claude/rules/kit/agents.md`.
   refused for the person who acted
 - **Part of the operation, and a throw fails it**: `onMembershipEnded` (inside the transaction: write on
   `tx`, no network), `onExternalMemberAdmitted` (the same, for the plugin that offers the role; `event.profile` is
-  untrusted input, so parse it) and `onTenantSuspended`. Use them for access that must end with the operation
+  untrusted input and often absent, so parse it; name the tenant in every query, since RLS may be off) and `onTenantSuspended`. Use them for access that must end with the operation
 - `onTenantDeleting` runs before the cascade and may `{ refuse: '<reason>' }`, a 409 nothing overrides; one
   that throws or outlives 10 s is a 409 a global admin may force past. Do nothing irreversible outside
   Postgres there. `onTenantDeleted` is for state the cascade cannot reach: derive a Durable

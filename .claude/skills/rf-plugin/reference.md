@@ -208,10 +208,13 @@ mints the session and answers the redirect, refusals included. Namespace `subjec
 | `register({ email, role, redirectTo, profile? })` | a declared form of the plugin's public site | the host's |
 | `invite({ email, role, host, redirectTo })`, `revokeInvitation({ invitationId })`, `endMembership({ userId })` | a page the caller is signed in on | the caller's |
 
-- `register` answers nothing, and the same nothing for every address. Check Turnstile first, call it last, show one message.
+- `register` answers `{ profileNonce }`, the same for every address: proof of this browser, for the site's cookie, never the
+  page. Check Turnstile first, call it last, show one message.
 - Nobody is written until the link is used. `hooks.onExternalMemberAdmitted(tx, event)` then runs in the transaction
-  that writes the membership. `event.profile` is what the form sent (4 KB of JSON at most), unproved and untrusted.
+  that writes the membership. `event.profile` is what the form sent (4 KB of JSON at most), untrusted, and absent when the link was opened in another browser.
 - `kit.member.joined` and `kit.member.left` follow the commit, best effort, for external people only.
+- Staff who invite are told only about members here. External inviters have daily limits of their own
+  (`EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY` and `…_PER_TENANT_…`), and `invite` may answer an earlier invitation's id again.
 - A person who left or was removed cannot register again. An invitation sent afterwards brings them back.
 - An invitation ends with its sender's membership or a block. Revoke it yourself when the sender only loses your
   plugin's right to invite.

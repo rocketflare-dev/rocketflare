@@ -202,7 +202,7 @@ interface ExternalMemberAdmitted
 - `readonly joined: boolean` — False when an invited person was already a member.
 - `readonly invitationId?: string` — What `invite` answered, and who called it.
 - `readonly invitedByUserId?: string`
-- `readonly profile?: Readonly<Record<string, unknown>>` — What was passed to `register`.
+- `readonly profile?: Readonly<Record<string, unknown>>` — What was passed to `register`, when the browser that registered is the one that used the link; absent otherwise.
 
 ## McpPromptDef
 
