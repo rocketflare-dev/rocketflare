@@ -1552,7 +1552,7 @@
     "kit-testkit": {
       "name": "@rocketflare/kit-testkit",
       "version": "1.15.1",
-      "digest": "84bf4fc5f87c8dfae7bbeafc2fbfeb552f70b22f1ba05cbc03fa7fa166e8cbaf",
+      "digest": "bcf70587e8e262b7b29488dd9cc05492a440a09f32e2cdef18b5c708c7c8347f",
       "dependencies": {
         "@iarna/toml": "2.2.5",
         "@modelcontextprotocol/client": "2.4.0",
@@ -1604,7 +1604,7 @@
         "checks/config/migration-order.test.ts": "e4d5fd724955d7790f4b4ae66e67a3d5e5111effbfb61b7ce23f369f34c43107",
         "checks/config/module-registry.test.ts": "816f421182a1f36c8baf6d7fcbe62eaca8e147f53fe132a0fc7fbe5d82a3aa85",
         "checks/config/node-apis.test.ts": "76bdd2344d8e61ae8be4e6137942a262f1d6b6f256d331bc06f880bd52bd21d6",
-        "checks/config/plugins.test.ts": "d55e9027d39345d0b49fb91c17eca15eddc1524d45829921529390aeeeef8739",
+        "checks/config/plugins.test.ts": "7e2a22e31dd2aaaac551017fb8b00cf883c66f1cf9382174ae3b2e57d81db2ca",
         "checks/config/roles-table.test.ts": "631500ea446644a245cfd9de5c332cf6b44a426612ab9e674379e1f4755a3c95",
         "checks/config/runtime-names.test.ts": "34c9a80c028347712b7cef8bf043b56468bacb99bb7498fafff1013339cd2fda",
         "checks/config/shared-imports.test.ts": "674bc25676f8c60bcdbc3d01c763d28273d11ed1b5906751eb2357c9c9c88e8d",
