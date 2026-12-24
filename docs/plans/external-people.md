@@ -161,6 +161,15 @@ carries a `PublicSiteBinding { host, tenant, siteKey? }`, where `tenant.by` is `
 - **The link** is the kit's own magic link. Its intent is stored as columns on `magic_link_tokens`:
   `host`, `tenant_id`, `role` and `plugin_id`. The row is single use, with a 15-minute expiry, and
   verifying it checks the host.
+- **Inviting is a second call**, `identityFor(c, pluginId).invite({ email, role, host, redirectTo })`,
+  because staff invite from the app's own host, where no site host is bound.
+  - The tenant is the signed-in caller's. `host` must be a site host bound to that tenant.
+  - The role rules are `register`'s. The plugin checks who may invite; the kit refuses a caller with
+    no session in that tenant.
+  - It writes the same intent row, with the lifetime of the kit's staff invitations instead of 15
+    minutes, so an invited person gets one mail and one link. The plugin can revoke it.
+  - The answer may name the outcome, since the caller is staff or an organisation's admin, but an
+    organisation's admin is never told whether the address already has an account.
 - **Admission is its own branch.** It:
   - never calls `onNoTenant`, and never promotes a `BOOTSTRAP_ADMIN_EMAILS` address
   - respects `tenant_departures`
