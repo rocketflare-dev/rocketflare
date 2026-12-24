@@ -7,6 +7,11 @@ copy of the kit forward without recreating anything its owner deleted.
 If you are running a copy: `pnpm kit:upgrade` tells you which of these you are missing. The 0.x
 notes are on the [`0.52` branch](https://github.com/rocketflare-dev/rocketflare/tree/0.52/docs/upgrades).
 
+## 1.15.2 — 2026-12-24
+
+The installed-plugins kit check counts the events an integration declares.
+[Porting note](docs/upgrades/1.15.2.md).
+
 ## 1.15.1 — 2026-12-24
 
 Agent runs, chat approvals, integration connections, unit files and cron act only for whom they may, and the SPA shell carries the kit's security headers.
