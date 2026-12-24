@@ -82,6 +82,7 @@ import {
   deleteUserSessionsInTenant,
   userTenantIds,
 } from '../../sessions/internal/sessions'
+import { endSiteLinksOf } from '../../sign-in/site-links'
 
 export type IdpLogger = Pick<Logger, 'info' | 'warn'>
 
@@ -659,6 +660,7 @@ async function removeIdpMemberships(
         .set({ selectedTenantId: null })
         .where(and(eq(userSessions.userId, userId), eq(userSessions.selectedTenantId, tenantId)))
       await revokeInvitationsIssuedBy(tx, { tenantId, userId })
+      await endSiteLinksOf(tx, { tenantId, userId })
       await runMembershipEndedHooks(tx, units, {
         userId,
         tenantId,

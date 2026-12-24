@@ -52,6 +52,7 @@ import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/acc
 import type { Tenant } from '@rocketflare/kit-core/schema'
 import type {
   AfterCommitContext,
+  ExternalMemberAdmitted,
   MembershipEnded,
   TenantDeletionRefusal,
   TenantSuspendedContext,
@@ -99,6 +100,7 @@ export type {
 } from '@rocketflare/kit-core/http/outside-mounts'
 export type {
   AfterCommitContext,
+  ExternalMemberAdmitted,
   MembershipEnded,
   TenantDeletionRefusal,
   TenantSuspendedContext,
@@ -514,6 +516,19 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
      * the membership, never at a later sweep: a grant that outlives its holder is live access.
      */
     onMembershipEnded?: (tx: Database, event: MembershipEnded) => Promise<void>
+    /**
+     * An external person this plugin registered or invited (`identityFor(c, id)`) used their link.
+     * Run INSIDE the transaction that uses the link and writes the membership, for this plugin
+     * alone: write what belongs with the membership (their profile, the organisation they joined)
+     * here, and there is never a member without it. A throw rolls everything back and the link still
+     * works. Writes on `tx` only: no network call, no queue; `kit.member.joined` follows the commit.
+     *
+     * `event.profile` is what `register` was given: UNTRUSTED, typed by whoever filled in the form.
+     * Parse it with a schema. `tx` is not limited to the organisation: put `event.tenantId` in every
+     * query. Not called for a plain sign-in. An invited person who was already a member arrives
+     * with `joined: false`.
+     */
+    onExternalMemberAdmitted?: (tx: Database, event: ExternalMemberAdmitted) => Promise<void>
     /**
      * The same endings AFTER their transaction has committed: best-effort, called once per act
      * with every ending it made (a provider's sync may end several, never none), unit by unit in

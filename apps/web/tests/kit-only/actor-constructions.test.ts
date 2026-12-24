@@ -28,6 +28,8 @@ const ALLOWED_KEYS: Record<string, readonly string[]> = {
     'kit-core/jobs/internal/scheduled',
     'kit-core/email/internal/inbound',
     'kit-core/events/event-deliver',
+    // An external person's invitation mail: the kit's own job, whoever caused it.
+    'kit-core/identity/sign-in/internal/site-access',
     // An after-commit unit hook's platform, re-stamped for its unit (`afterCommitFor`).
     'kit-core/units/unit-hooks',
     'kit-agents/runs/run-actor',

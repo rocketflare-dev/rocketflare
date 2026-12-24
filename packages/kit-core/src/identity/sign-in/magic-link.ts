@@ -3,6 +3,9 @@
  * `magic_link_tokens`, 15-minute expiry, consumed atomically (`UPDATE … WHERE consumed_at IS NULL
  * RETURNING`) so a double-click yields `invalid_token` for the second request. Keyed by email —
  * the user row may not exist yet; `admitUser` decides that at verify time.
+ *
+ * An external person's link is a row of the same table with an intent (`./site-links.ts`):
+ * it works on its public site host alone, and never here.
  */
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import { hashToken } from '../../crypto/internal/hash'
@@ -48,7 +51,13 @@ export async function consumeMagicLinkToken(
   const [row] = await db
     .update(magicLinkTokens)
     .set({ consumedAt: new Date() })
-    .where(and(eq(magicLinkTokens.tokenHash, tokenHash), isNull(magicLinkTokens.consumedAt)))
+    .where(
+      and(
+        eq(magicLinkTokens.tokenHash, tokenHash),
+        isNull(magicLinkTokens.consumedAt),
+        isNull(magicLinkTokens.intentKind)
+      )
+    )
     .returning({
       email: magicLinkTokens.email,
       redirectTo: magicLinkTokens.redirectTo,

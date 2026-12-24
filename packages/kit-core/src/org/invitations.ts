@@ -22,6 +22,11 @@ import { hashToken } from '../crypto/internal/hash'
 import { randomToken } from '../crypto/internal/ids'
 import { asDatabaseOwner, type KitDatabase } from '../db/client'
 import { enqueueOutboxEmail, type OutboxRef, writeOutboxEmail } from '../email/internal/outbox'
+import {
+  chargeInvitationEmail,
+  INVITATION_RESEND_COOLDOWN_SECONDS,
+  INVITATION_TTL_MS,
+} from '../email/invitation-limits'
 import { invitationEmail } from '../email/outbound'
 import {
   ApiError,
@@ -33,6 +38,7 @@ import {
 import { isOwnerLevel, type RoleView } from '../http/middleware/internal/permissions'
 import { asCount, pageWindow } from '../http/pagination'
 import { emailDomainAllowed } from '../identity/email-domains'
+import { endSiteLinksIssuedBy } from '../identity/sign-in/site-links'
 import { requireJobsQueue, type ValidatedJobs } from '../jobs/internal/producer'
 import { notify, notifyMany } from '../notifications/notifications'
 import type { Logger } from '../observability/logger'
@@ -57,11 +63,6 @@ import {
   users,
 } from '../schema'
 import { assertMayOwnAnother } from './internal/tenant-creation'
-
-const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000
-
-/** How long after an invitation email another can be sent for the same invitation. */
-const INVITATION_RESEND_COOLDOWN_SECONDS = 300
 
 function invitationStatus(
   row: Pick<TeamInvitation, 'acceptedAt' | 'revokedAt' | 'expiresAt'>
@@ -181,46 +182,6 @@ export function rolesNotIssuableBy(roles: RoleMatrix<string>, role: string): Inv
   return roleContractsOf(roles).keys.filter(
     r => isAssignable(roles, r) && !roleMayIssue(roles, role, r as InvitationRole)
   ) as InvitationRole[]
-}
-
-/** Seconds until the next UTC day, when the send counters start again. */
-function secondsToNextUtcDay(): number {
-  const now = Date.now()
-  return Math.max(1, Math.ceil((86_400_000 - (now % 86_400_000)) / 1000))
-}
-
-/**
- * Count one invitation email against the sender and the tenant, or refuse it with a 429. An upsert
- * per scope is the atomic claim: the conditional update takes the row lock, so simultaneous sends
- * cannot pass the limit. Runs inside the caller's transaction, so a refused or failed send leaves
- * both counters where they were.
- */
-async function chargeInvitationEmail(
-  tx: KitDatabase,
-  cfg: CoreConfig,
-  input: { tenantId: string; userId: string }
-): Promise<void> {
-  const scopes = [
-    { scope: `user:${input.userId}`, limit: cfg.INVITATION_EMAILS_PER_USER_PER_DAY },
-    { scope: `tenant:${input.tenantId}`, limit: cfg.INVITATION_EMAILS_PER_TENANT_PER_DAY },
-  ]
-  for (const { scope, limit } of scopes) {
-    const [counted] = await tx
-      .insert(invitationSendCounters)
-      .values({ scope, sent: 1 })
-      .onConflictDoUpdate({
-        target: [invitationSendCounters.scope, invitationSendCounters.day],
-        set: { sent: sql`${invitationSendCounters.sent} + 1` },
-        setWhere: sql`${invitationSendCounters.sent} < ${limit}`,
-      })
-      .returning({ sent: invitationSendCounters.sent })
-    if (!counted) {
-      throw new RateLimitedError(
-        'The daily limit on invitation emails has been reached',
-        secondsToNextUtcDay()
-      )
-    }
-  }
 }
 
 /** Nightly prune: counters from before yesterday can no longer limit anything. */
@@ -532,6 +493,7 @@ export async function revokeEveryInvitationIssuedBy(
   tx: KitDatabase,
   userId: string
 ): Promise<{ id: string; tenantId: string }[]> {
+  await endSiteLinksIssuedBy(tx, userId)
   return tx
     .update(teamInvitations)
     .set({ revokedAt: new Date() })

@@ -196,7 +196,7 @@ export const LAYOUT = Object.freeze({
       'http/middleware': 'every middleware, one file each, mounted in the order api/index.ts gives',
       identity: 'who a person is and how they prove it: admission, profile, users',
       'identity/sign-in':
-        'the sign-in flows: magic link, OAuth/OIDC, dev and CLI login, SSO policy',
+        "the sign-in flows: magic link, OAuth/OIDC, dev and CLI login, SSO policy, an external person's link to a public site",
       'identity/sessions': 'cookie sessions and the session actions',
       'identity/api-keys': 'tenant API keys: verification and administration',
       'identity/providers': 'the OAuth/OIDC provider registry and linked provider identities',
@@ -458,6 +458,22 @@ export const LAYOUT = Object.freeze({
         "the binding of the public host a request arrived on, kit-internal: the public-sites middleware records it, kit-sdk's `publicCtx` reads it",
       'org/internal/public-site-tenant.ts':
         'the organisation a public host is bound to, kit-internal: kit-sdk re-exports it for plugins',
+      'http/middleware/public-site-claims.ts':
+        'which unit serves which public host, private: the public-sites middleware and an invitation read the same answer',
+      'identity/sign-in/site-links.ts':
+        "an external person's emailed link, private: the token engine under site-access and site-redemption",
+      'identity/sign-in/site-mail.ts':
+        "the mail that carries an external person's link, private beside its one sender",
+      'identity/sign-in/internal/site-access.ts':
+        'who gets an external link and by which door, kit-internal: kit-sdk hands it to plugins as `identityFor`',
+      'identity/sign-in/site-redemption.ts':
+        "using an external person's link, private: the sign-in on a public site host calls it",
+      'org/end-membership.ts':
+        "the one step that ends a membership, private: under `removeMember` and a plugin's `endMembership`",
+      'email/invitation-limits.ts':
+        "an invitation's lifetime, cooldown and daily counters, private: the organisation's invitations and an external person's share them",
+      'events/member-events.ts':
+        '`kit.member.joined` and `kit.member.left`, private: emitted after the commit that joined or ended',
       'http/lazy-router.ts':
         'a mount whose router is a loader, loaded on its first request and dispatched in the same context, public: the app mounts with it (worker-startup plan §2.4)',
       'http/outside-mounts.ts':

@@ -37,13 +37,7 @@ import type { CoreConfig } from '../../config'
 import { asAppConfig } from '../../config/registry'
 import { readPublicSiteSwitch } from '../../org/internal/public-site-switch'
 import { resolvePublicSiteTenant } from '../../org/internal/public-site-tenant'
-import {
-  appHostOf,
-  PUBLIC_SITE_HOST,
-  type PublicSiteBinding,
-  publicSiteHosts,
-  unnamedPublicSiteBinding,
-} from '../internal/public-site-hosts'
+import { appHostOf, PUBLIC_SITE_HOST } from '../internal/public-site-hosts'
 import type { MountedRouter } from '../lazy-router'
 import { loadOnce } from '../load-once'
 import { createRouter } from '../router'
@@ -60,6 +54,7 @@ import type {
 } from './internal/public-types'
 import { platformOf } from './platform'
 import { PUBLIC_MOUNT_RATE_LIMIT } from './public-mounts'
+import { claimPublicSiteHosts, type PublicSiteClaims } from './public-site-claims'
 import { rateLimit } from './rate-limit'
 import { publicSiteCsp } from './security-headers'
 
@@ -87,17 +82,6 @@ interface Site {
   declaration: PublicSitesDeclaration
   /** The plugin's router inside its own dispatch; built on first use when the router is a loader. */
   dispatcher: () => Hono<AppEnv> | Promise<Hono<AppEnv>>
-}
-
-interface SiteClaim {
-  site: Site
-  binding: PublicSiteBinding
-}
-
-interface SiteClaims {
-  hosts: ReadonlyMap<string, SiteClaim>
-  /** A plugin's `hosts` returned null or threw: foreign hosts get a 503. */
-  dormant: boolean
 }
 
 /** How a nested dispatch finds the outer context: no other argument survives `fetch`. */
@@ -132,45 +116,6 @@ function buildDispatcher(router: Hono<AppEnv>, unitId: string): Hono<AppEnv> {
   })
   dispatcher.route('/', router)
   return dispatcher
-}
-
-/** Evaluate every plugin's claim once per config, so a bad one is logged once per isolate. */
-function resolveClaims(sites: readonly Site[], c: AppContext, config: CoreConfig): SiteClaims {
-  const logger = c.get('logger')
-  const appHost = appHostOf(config)
-  const hosts = new Map<string, SiteClaim>()
-  let dormant = false
-  for (const site of sites) {
-    const { hostsVar } = site.declaration
-    const named = hostsVar === undefined ? null : publicSiteHosts(config, hostsVar)
-    if (named && !named.ok) {
-      const problems = named.problems.map(problem => problem.message)
-      logger.error({ plugin: site.id, problems }, 'public site hosts refused; plugin is dormant')
-      dormant = true
-      continue
-    }
-    let claimed: readonly string[] | null
-    try {
-      claimed = site.declaration.hosts(asAppConfig(config))
-    } catch (err) {
-      logger.error({ err, plugin: site.id }, 'public site hosts() threw; plugin is dormant')
-      claimed = null
-    }
-    if (claimed === null) {
-      dormant = true
-      continue
-    }
-    for (const host of claimed) {
-      const owner = hosts.get(host)
-      if (!PUBLIC_SITE_HOST.test(host) || host === appHost || (owner && owner.site !== site)) {
-        logger.error({ plugin: site.id, host }, 'public site host claim ignored')
-        continue
-      }
-      const binding = named?.bindings.get(host) ?? unnamedPublicSiteBinding(config, host)
-      hosts.set(host, { site, binding })
-    }
-  }
-  return { hosts, dormant }
 }
 
 function declaredCsp(
@@ -498,13 +443,13 @@ export function publicSitesMiddleware(
   if (sites.length === 0) return (_c, next) => next()
 
   // `loadConfig` caches per env, so this is once per isolate rather than once per request.
-  const claimsByConfig = new WeakMap<CoreConfig, SiteClaims>()
+  const claimsByConfig = new WeakMap<CoreConfig, PublicSiteClaims<Site>>()
 
   return async (c, next) => {
     const config = c.get('config')
     let claims = claimsByConfig.get(config)
     if (!claims) {
-      claims = resolveClaims(sites, c, config)
+      claims = claimPublicSiteHosts(sites, config, c.get('logger'))
       claimsByConfig.set(config, claims)
     }
 

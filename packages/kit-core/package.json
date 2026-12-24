@@ -99,6 +99,7 @@
     "./identity/sign-in/dev-login": "./src/identity/sign-in/dev-login.ts",
     "./identity/sign-in/internal/login-redirects": "./src/identity/sign-in/internal/login-redirects.ts",
     "./identity/sign-in/internal/plugin-login-methods": "./src/identity/sign-in/internal/plugin-login-methods.ts",
+    "./identity/sign-in/internal/site-access": "./src/identity/sign-in/internal/site-access.ts",
     "./identity/sign-in/login": "./src/identity/sign-in/login.ts",
     "./identity/sign-in/magic-link-sign-in": "./src/identity/sign-in/magic-link-sign-in.ts",
     "./identity/sign-in/oauth-sign-in": "./src/identity/sign-in/oauth-sign-in.ts",

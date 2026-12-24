@@ -384,8 +384,43 @@ export const runSettledPayloadSchema = z.object({
 })
 export type RunSettledPayload = z.infer<typeof runSettledPayloadSchema>
 
+/**
+ * Emitted by the kit, after the commit, when a person joins or leaves an organisation. Today only
+ * for an external user (`AddedRole.external`); staff will follow, so read `external`. Identifiers
+ * only, as above. The same acts are the activity log's `member.joined` and `member.removed`.
+ */
+export const KIT_MEMBER_JOINED_EVENT = 'kit.member.joined'
+export const KIT_MEMBER_LEFT_EVENT = 'kit.member.left'
+
+const memberEventFields = {
+  userId: z.string().uuid(),
+  /** The role they joined with, or held when they left. */
+  role: z.string().min(1),
+  external: z.boolean(),
+}
+export const memberJoinedPayloadSchema = z.object({
+  ...memberEventFields,
+  via: z.enum(['registration', 'invitation']),
+  /** The plugin that offers the role and asked for them. */
+  pluginId: z.string().min(1),
+  /** What `identityFor(c, id).invite` answered; null for a registration. */
+  invitationId: z.string().uuid().nullable(),
+})
+export type MemberJoinedPayload = z.infer<typeof memberJoinedPayloadSchema>
+
+export const memberLeftPayloadSchema = z.object({
+  ...memberEventFields,
+  /** `left`: they ended it themselves. */
+  how: z.enum(['removed', 'left']),
+})
+export type MemberLeftPayload = z.infer<typeof memberLeftPayloadSchema>
+
 /** Every event the kit emits, name → payload schema: the `kit.` namespace's whole content. */
-export const KIT_EVENTS = { [KIT_RUN_SETTLED_EVENT]: runSettledPayloadSchema } as const
+export const KIT_EVENTS = {
+  [KIT_RUN_SETTLED_EVENT]: runSettledPayloadSchema,
+  [KIT_MEMBER_JOINED_EVENT]: memberJoinedPayloadSchema,
+  [KIT_MEMBER_LEFT_EVENT]: memberLeftPayloadSchema,
+} as const
 
 // ---- Bindable agents -------------------------------------------------------------------------
 
