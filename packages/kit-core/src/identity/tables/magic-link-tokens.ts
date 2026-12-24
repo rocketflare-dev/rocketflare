@@ -45,6 +45,8 @@ export const magicLinkTokens = pgTable(
     }),
     /** The role they held when they did. */
     intentInvitedAs: text('intent_invited_as'),
+    /** What an `invite` says it is for, cleaned (`sign-in/invitation-description.ts`). Cleared on use. */
+    intentDescription: text('intent_description'),
     /** What the person typed when they registered, for the plugin: untrusted. Cleared on use. */
     intentProfile: jsonb('intent_profile').$type<Record<string, unknown>>(),
     /** SHA-256 of what the registering browser alone was handed: only it brings the profile along. */
@@ -67,6 +69,10 @@ export const magicLinkTokens = pgTable(
         WHEN 'invite' THEN num_nulls(${table.intentHost}, ${table.intentTenantId}, ${table.intentRole}, ${table.intentPluginId}, ${table.intentInvitedByUserId}, ${table.intentInvitedAs}) = 0 AND num_nonnulls(${table.intentProfile}, ${table.intentProfileNonceHash}) = 0
         ELSE num_nonnulls(${table.intentKind}, ${table.intentHost}, ${table.intentTenantId}, ${table.intentRole}, ${table.intentPluginId}, ${table.intentInvitedByUserId}, ${table.intentInvitedAs}, ${table.intentProfile}, ${table.intentProfileNonceHash}) = 0
       END`
+    ),
+    check(
+      'magic_link_tokens_description_check',
+      sql`${table.intentDescription} IS NULL OR ${table.intentKind} IS NOT DISTINCT FROM 'invite'`
     ),
   ]
 )

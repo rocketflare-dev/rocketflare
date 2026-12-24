@@ -68,9 +68,10 @@ import { emailDomainAllowed, findUserByEmail } from '../../admission'
 import { refusesNonOidcSignIn } from '../../idp/internal/idp-tenancy'
 import { magicLinkTokens } from '../../tables/magic-link-tokens'
 import type { User } from '../../tables/users'
+import { parseInvitationDescription } from '../invitation-description'
 import { MAGIC_LINK_TTL_MS } from '../magic-link'
 import { recipientMailAllowed } from '../magic-link-sign-in'
-import { issueSiteLink, type SiteLinkIntent, siteLinkUrl } from '../site-links'
+import { ENDED, issueSiteLink, type SiteLinkIntent, siteLinkUrl } from '../site-links'
 import { siteLinkEmail } from '../site-mail'
 import { type SsoCheck, ssoAllows } from '../sso-policy'
 import { safeRedirectPath } from './login-redirects'
@@ -432,6 +433,7 @@ export async function inviteToSite(
     role: string
     host: string
     redirectTo?: string | null
+    description?: string | null
   }
 ): Promise<SiteInvitation> {
   const db = ownerDatabase(deps.db)
@@ -452,6 +454,7 @@ export async function inviteToSite(
     )
   }
   const email = parseEmail(input.email)
+  const description = parseInvitationDescription(input.description)
   const staff = !standing.external
   const refused = await siteAddressRefusal(deps, host, email)
   // The deployment's own rules are nobody's secret; who runs single sign-on is, except to staff.
@@ -482,7 +485,7 @@ export async function inviteToSite(
     }
     await tx
       .update(magicLinkTokens)
-      .set({ consumedAt: new Date() })
+      .set({ ...ENDED, consumedAt: new Date() })
       .where(and(invitationsBy(mine), isNull(magicLinkTokens.consumedAt)))
     const issued = await issueSiteLink(tx, {
       kind: 'invite',
@@ -495,6 +498,7 @@ export async function inviteToSite(
       pluginId,
       invitedByUserId: caller.user.id,
       invitedAs: caller.role,
+      description,
     })
     if (!mailed) return { issued }
     const mail = await siteLinkEmail(deps, host, email, {
@@ -503,6 +507,7 @@ export async function inviteToSite(
       expiresIn: '7 days',
       org: tenant.name,
       inviter: caller.user.name,
+      ...(description && { description }),
     })
     const queued = await writeOutboxEmail(tx, { ...mail, reason: SITE_INVITATION, tenantId })
     return { issued, queued }
@@ -568,7 +573,7 @@ export async function revokeSiteInvitation(
   if (!z.string().uuid().safeParse(input.invitationId).success) return false
   const ended = await ownerDatabase(deps.db)
     .update(magicLinkTokens)
-    .set({ consumedAt: new Date() })
+    .set({ ...ENDED, consumedAt: new Date() })
     .where(
       and(
         eq(magicLinkTokens.id, input.invitationId),

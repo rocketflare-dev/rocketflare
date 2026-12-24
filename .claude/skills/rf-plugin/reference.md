@@ -233,7 +233,7 @@ mints the session and answers the redirect, refusals included. Namespace `subjec
 | Call | From | Organisation |
 |---|---|---|
 | `register({ email, role, redirectTo, profile? })` | a declared form of the plugin's public site | the host's |
-| `invite({ email, role, host, redirectTo })`, `revokeInvitation({ invitationId })`, `endMembership({ userId })` | a page the caller is signed in on, the visitor's public site included | the caller's |
+| `invite({ email, role, host, redirectTo, description? })`, `revokeInvitation({ invitationId })`, `endMembership({ userId })` | a page the caller is signed in on, the visitor's public site included | the caller's |
 
 - `register` answers the same for every address, and on a site with `visitors` the kit sets the cookie its
   `profileNonce` is for. Check Turnstile first, call it last, show one message.
@@ -242,6 +242,9 @@ mints the session and answers the redirect, refusals included. Namespace `subjec
 - `kit.member.joined` and `kit.member.left` follow the commit, best effort, for external people only.
 - Staff who invite are told only about members here. External inviters have daily limits of their own
   (`EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY` and `…_PER_TENANT_…`), and `invite` may answer an earlier invitation's id again.
+- `description` says what an invitation is for ("Acme Ltd, as an administrator"): one line of at most 160 characters. The
+  mail and the link's page quote it. A `mail` of the plugin's own must quote it too, and escape it: a visitor may
+  have chosen the name in it.
 - A person who left or was removed cannot register again. An invitation sent afterwards brings them back.
 - An invitation ends with its sender's membership or a block. Revoke it yourself when the sender only loses your
   plugin's right to invite.

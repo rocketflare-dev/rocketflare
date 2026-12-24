@@ -313,6 +313,13 @@ export interface InviteExternalInput {
   /** The public site host they will sign in on, which must be bound to the caller's organisation. */
   host: string
   redirectTo?: string | null
+  /**
+   * What the invitation is for, in a few words: "Acme Ltd, as an administrator". The mail and the page
+   * its link opens show it, in quotation marks and never as the organisation's own words. Plain text of
+   * at most 160 characters (400 above it) on one line; what would make a link or an address of it is
+   * taken out, so "Booking.com" is shown as "Booking com".
+   */
+  description?: string | null
 }
 
 export interface ExternalInvitation {

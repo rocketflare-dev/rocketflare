@@ -67,6 +67,7 @@ interface InviteExternalInput
 - `role: string` — As in RegisterExternalInput.
 - `host: string` — The public site host they will sign in on, which must be bound to the caller's organisation.
 - `redirectTo?: string | null`
+- `description?: string | null` — What the invitation is for, in a few words.
 
 ## PluginDeprovisionResult
 

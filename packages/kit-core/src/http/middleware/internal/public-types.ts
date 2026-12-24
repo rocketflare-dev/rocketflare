@@ -68,6 +68,12 @@ export interface VisitorMailContent {
   expiresIn: string
   /** Who sent an invitation. */
   inviter?: string
+  /**
+   * What an invitation says it is for, when the plugin that sent it said. One line, with nothing in it
+   * that a mail program makes a link of; but an outside person may have had a hand in it, so print it
+   * as a quotation, never as the organisation's own words, and escape it in `html`.
+   */
+  description?: string
   /** The organisation whose site it is. */
   org: string
 }

@@ -474,6 +474,8 @@ export const LAYOUT = Object.freeze({
         "an external person's emailed link, private: the token engine under site-access and site-redemption",
       'identity/sign-in/site-mail.ts':
         "the mail that carries an external person's link, private beside its one sender",
+      'identity/sign-in/invitation-description.ts':
+        "what an external person's invitation says it is for, private: cleaned once, printed by the mail and the link's page",
       'identity/sign-in/internal/site-access.ts':
         'who gets an external link and by which door, kit-internal: kit-sdk hands it to plugins as `identityFor`',
       'identity/sign-in/site-redemption.ts':

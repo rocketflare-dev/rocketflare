@@ -505,6 +505,13 @@
       "when": 1798120016595,
       "tag": "0071_site_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1798130639935,
+      "tag": "0072_invitation_description",
+      "breakpoints": true
     }
   ]
 }

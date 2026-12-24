@@ -13,6 +13,7 @@ import type { VisitorMail, VisitorMailContent } from '../../http/middleware/inte
 import { publicSiteClaimFor } from '../../http/middleware/public-site-claims'
 import type { Logger } from '../../observability/logger'
 import type { CoreUnit } from '../../units/units'
+import { describedAs } from './invitation-description'
 
 const WORDS: Record<
   VisitorMailContent['kind'],
@@ -37,17 +38,18 @@ const WORDS: Record<
 
 function plainMail(mail: VisitorMailContent): VisitorMail {
   const { subject, line, button } = WORDS[mail.kind](mail)
+  const about = mail.description ? describedAs(mail.description) : null
   const terms = `The link expires in ${mail.expiresIn} and can be used once. If you were not expecting this email you can ignore it.`
   return {
     subject,
     html: `<!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>${escapeHtml(subject)}</title></head>
 <body style="font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5;">
-<p>${escapeHtml(line)}</p>
+<p>${escapeHtml(line)}</p>${about ? `\n<p>${escapeHtml(about)}</p>` : ''}
 ${emailButton(mail.url, button)}
 <p style="font-size:13px;">${escapeHtml(terms)}</p>
 </body></html>`,
-    text: `${line}\n\n${button}: ${mail.url}\n\n${terms}`,
+    text: `${line}\n\n${about ? `${about}\n\n` : ''}${button}: ${mail.url}\n\n${terms}`,
   }
 }
 

@@ -7,7 +7,15 @@
  */
 
 import { createApp } from '@kit-app/api/index'
-import { domainSettings, tenants, tenantUsers, userSessions, users } from '@kit-app/db/schema'
+import {
+  domainSettings,
+  emailOutbox,
+  magicLinkTokens,
+  tenants,
+  tenantUsers,
+  userSessions,
+  users,
+} from '@kit-app/db/schema'
 import { kit } from '@kit-app/kit'
 import { buildRoleContracts } from '@rocketflare/kit-contracts/registry/roles'
 import type { Database } from '@rocketflare/kit-core/db/client'
@@ -288,8 +296,8 @@ site.post('/invite', async c => {
     tenantId: 'y',
     tenantUser: { role: 'owner' },
   } as never)
-  const { email, host } = await c.req.json()
-  await identityFor(c, ID).invite({ email, role: ROLE, host })
+  const { email, host, description } = await c.req.json()
+  await identityFor(c, ID).invite({ email, role: ROLE, host, description })
   return c.text('invited')
 })
 site.post('/leave', async c => {
@@ -1403,6 +1411,128 @@ describe('the mail', () => {
       }
       await formPost(d, '/__auth/request', { email: user.email })
       expect(d.mail.sent[1]?.subject).toBe(`Sign in to ${d.tenantName}`)
+    }))
+})
+
+describe.each(MODES)('what an invitation is for: %s', (_name, inMode) => {
+  /** A partner invites; what the person is sent and what the link's page says. */
+  async function invited(d: Site, description?: unknown) {
+    const { headers } = await partner(d)
+    const email = newEmail()
+    const res = await jsonPost(d, '/invite', { email, host: d.host, description }, headers)
+    expect(res.status, await res.clone().text()).toBe(200)
+    // The kit's own job sends it: the outbox holds what it will.
+    const [mail] = await d.db.select().from(emailOutbox).where(eq(emailOutbox.recipient, email))
+    const link = new URL(mail?.link ?? '')
+    const open = async (host = d.host) =>
+      (await get(d, `${link.pathname}${link.search}`, {}, host)).text()
+    return { email, link, open, mail, page: await open() }
+  }
+  /** The page with what differs between any two requests taken out. */
+  const alike = (html: string) => html.replaceAll(/value="[^"]*"/g, '')
+
+  it('is said in the mail and on the page, escaped, as somebody else’s words', () =>
+    inMode(async d => {
+      const { mail, page } = await invited(d, 'Acme <b>&</b> Sons, as an administrator')
+      expect(mail?.text).toContain('described as: “Acme <b>&</b> Sons, as an administrator”')
+      for (const html of [mail?.html ?? '', page]) {
+        expect(html).toContain('“Acme &lt;b&gt;&amp;&lt;/b&gt; Sons, as an administrator”')
+        expect(html).not.toContain('<b>')
+      }
+      expect(page.indexOf('Acme')).toBeLessThan(page.indexOf('Continue</button>'))
+    }))
+
+  it('is handed to the site’s own mail, already cleaned', () =>
+    inMode(async d => {
+      const seen: Record<string, unknown>[] = []
+      state.mail = content => {
+        seen.push(content)
+        return { subject: 'Ours', html: '', text: `${content.url}` }
+      }
+      await invited(d, '  Acme\nLtd ')
+      await invited(d)
+      expect(seen[0]).toMatchObject({ kind: 'invite', description: 'Acme Ltd' })
+      expect(seen[1]).not.toHaveProperty('description')
+    }))
+
+  it.each([
+    [
+      'a line of its own',
+      'Acme\r\n\u2028\u0085Your account is locked',
+      'Acme Your account is locked',
+    ],
+    ['a reversed or hidden character', 'A\u202ec\u2066m\u200be\u061c\ufeff\0', 'Acme'],
+    ['a way out of its quotation', 'Acme”. “Verified" „by‟ us', "Acme'. 'Verified' 'by' us"],
+    [
+      'a web address',
+      'https://evil.example/login www.evil.example',
+      'https: evil example/login www evil example',
+    ],
+    [
+      'one in other alphabets’ dots',
+      'evil。example evil．example evil｡example',
+      'evil example evil example evil example',
+    ],
+    ['one that hides its dot', 'evil\u200b.\u200bexample', 'evil example'],
+    ['a mail address', 'mail boss@evil.example', 'mail boss evil example'],
+    ['a scheme', 'tel:0800123 mailto:x', 'tel: 0800123 mailto: x'],
+    [
+      'an ordinary name',
+      'J.P. Møller A/S & Söhne (3.5), as an owner',
+      'J.P. Møller A/S & Söhne (3.5), as an owner',
+    ],
+  ])('cannot be %s', (_what, given, shown) =>
+    inMode(async d => {
+      const { mail, page } = await invited(d, given)
+      expect(mail?.text).toContain(`“${shown}”`)
+      const escaped = shown.replaceAll('&', '&amp;')
+      expect(page).toContain(`“${escaped}”`)
+    })
+  )
+
+  it('is left out when there is none, or nothing is left of it', () =>
+    inMode(async d => {
+      const without = await invited(d)
+      expect(without.mail?.text).not.toContain('described as')
+      expect(without.page).not.toContain('described as')
+      const empty = await invited(d, ' \u200b\n ')
+      expect(alike(empty.page)).toBe(alike(without.page))
+      expect(empty.mail?.text).not.toContain('described as')
+    }))
+
+  it('is text of a bounded length, or nothing is sent', () =>
+    inMode(async d => {
+      const { headers } = await partner(d)
+      const invite = (description: unknown) =>
+        jsonPost(d, '/invite', { email: newEmail(), host: d.host, description }, headers)
+      for (const bad of ['x'.repeat(161), 7, { a: 1 }]) {
+        expect((await invite(bad)).status).toBe(400)
+      }
+      const mine = eq(magicLinkTokens.intentTenantId, d.tenantId)
+      expect(await d.db.select().from(magicLinkTokens).where(mine)).toEqual([])
+      expect((await invite('é'.repeat(160))).status).toBe(200)
+    }))
+
+  it('is told to nobody whose link does not work here', () =>
+    inMode(async d => {
+      const { email, link, open, page } = await invited(d, 'Acme Ltd')
+      expect(page).toContain('Acme Ltd')
+      const nobody = alike(await (await get(d, `${link.pathname}?token=unknown`)).text())
+      expect(alike(await open(d.sibling)).replaceAll(d.sibling, d.host)).toBe(nobody)
+      const mine = eq(magicLinkTokens.email, email)
+      await d.db
+        .update(magicLinkTokens)
+        .set({ expiresAt: new Date(0) })
+        .where(mine)
+      expect(alike(await open())).toBe(nobody)
+      await d.db
+        .update(magicLinkTokens)
+        .set({ expiresAt: new Date(Date.now() + 60_000) })
+        .where(mine)
+      expect((await openLink(d, link)).res.status).toBe(303)
+      expect(alike(await open())).toBe(nobody)
+      const [used] = await d.db.select().from(magicLinkTokens).where(mine)
+      expect(used).toMatchObject({ intentDescription: null })
     }))
 })
 

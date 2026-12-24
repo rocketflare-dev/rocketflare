@@ -18,7 +18,11 @@ import { type MagicLinkToken, magicLinkTokens } from '../tables/magic-link-token
 import { users } from '../tables/users'
 
 /** What a link that can no longer be used has forgotten. */
-const ENDED = { intentProfile: null, intentProfileNonceHash: null }
+export const ENDED = {
+  intentProfile: null,
+  intentProfileNonceHash: null,
+  intentDescription: null,
+}
 
 /** The page a link opens. It shows a form and uses nothing up: mail scanners open every link. */
 export const SITE_LINK_PATH = '/__auth/callback'
@@ -48,6 +52,8 @@ export type SiteLinkIntent = {
       invitedByUserId: string
       /** The role the inviter held: a lower one by the time the link is used ends it. */
       invitedAs: string
+      /** As `parseInvitationDescription` leaves it. */
+      description: string | null
     }
 )
 
@@ -90,6 +96,7 @@ export async function issueSiteLink(
       ...(intent.kind === 'invite' && {
         intentInvitedByUserId: intent.invitedByUserId,
         intentInvitedAs: intent.invitedAs,
+        intentDescription: intent.description,
       }),
     })
     .returning({ id: magicLinkTokens.id })
@@ -118,6 +125,16 @@ export async function findSiteLink(
     )
     .limit(1)
   return row
+}
+
+/** What the page a link opens may say it is for: null for a link that would not work, whyever. */
+export async function siteLinkDescription(
+  db: KitDatabase,
+  token: string,
+  at: { host: string; tenantId: string }
+): Promise<string | null> {
+  const link = await findSiteLink(db, token, at)
+  return link && link.expiresAt.getTime() >= Date.now() ? link.intentDescription : null
 }
 
 /** What was typed into the form, for the browser that typed it: null for any other. */

@@ -282,6 +282,7 @@ interface VisitorMailContent
 - `url: string` — The link the person must reach.
 - `expiresIn: string` — "15 minutes", "7 days".
 - `inviter?: string` — Who sent an invitation.
+- `description?: string` — What an invitation says it is for, when the plugin that sent it said.
 - `org: string` — The organisation whose site it is.
 
 ## VisitorSiteContext

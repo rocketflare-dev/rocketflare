@@ -224,6 +224,9 @@ As built:
 - **`endMembership({ userId })`** is a third call, for the plugin whose role the person holds; the People page's removal takes the
   same path. For anybody who is not staff, sessions selected to the tenant are deleted and API keys there revoked. For
   staff only their links are new; the rest is as it was.
+- **`invite` takes a `description`**, for a portal whose people belong to different firms. Text that a mail program would link is
+  broken up rather than refused, because a firm may be called Booking.com. The page a link opens now reads the link, and a
+  link that does not work gets the page of one with no description.
 - **Events.** No member event existed. The activity types `member.joined` and `member.removed` did, and are reused.
   `kit.member.joined` and `kit.member.left` are emitted for external people only, after the commit, best effort.
 - **The domain fence's opt-out is `PUBLIC_SITE_ANY_EMAIL_HOSTS`**, a list of hosts, not part of a plugin's
