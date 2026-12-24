@@ -8,7 +8,9 @@
  * An edit is `{ id, version, step, files, what, apply }`: `step` matches the text of the step in
  * release `version`'s "How to apply" that the edit does; `apply(text, ctx)` answers
  * `{ state: 'applied', text }`, `{ state: 'present' }` (the app has it already) or
- * `{ state: 'differs', why }`; `ctx.path` is the file's. Only an exact anchored edit belongs here;
+ * `{ state: 'differs', why }`; `ctx.path` is the file's, `ctx.before` the app's text before the upgrade.
+ * An edit with `keeps` puts back something of the app's, so it runs on a file the plan writes whole
+ * too. Only an exact anchored edit belongs here;
  * anything that reads the app's intent is a person's step.
  */
 
@@ -234,6 +236,27 @@ export function securityGuidePath(text) {
   }
 }
 
+const SCOPE_MODE_LINE = /^TENANT_SCOPE_MODE\s*=.*$/m
+const SCOPE_MODE_COMMENT = /^#\s*TENANT_SCOPE_MODE\s*=.*$/m
+
+/**
+ * The app's own `TENANT_SCOPE_MODE` line, kept (1.16.0). The kit's tomls turned the line into a
+ * comment, whose default is `enforce` under `TENANCY_MODE = "multi"`: a line still as the kit once
+ * shipped it merged into that comment without a conflict, which turned row-level security on in an
+ * app that had it off. Turning it on is the app's decision (`docs/RLS.md`).
+ */
+export function ownTenantScopeMode(text, ctx = {}) {
+  const own = ctx.before?.match(SCOPE_MODE_LINE)?.[0]
+  if (!own || SCOPE_MODE_LINE.test(text)) return { state: 'present' }
+  if (SCOPE_MODE_COMMENT.test(text)) {
+    return { state: 'applied', text: text.replace(SCOPE_MODE_COMMENT, () => own) }
+  }
+  if (/^\[vars\]$/m.test(text)) {
+    return { state: 'applied', text: text.replace(/^\[vars\]$/m, () => `[vars]\n${own}`) }
+  }
+  return { state: 'differs', why: 'it has no `[vars]` table to keep `TENANT_SCOPE_MODE` in' }
+}
+
 export const ANCHORED_EDITS = Object.freeze([
   {
     id: 'worker-first-internal',
@@ -290,5 +313,15 @@ export const ANCHORED_EDITS = Object.freeze([
     files: [VITEST_CONFIG],
     what: '`integrations` added after `integration` in the `@testkit` alias of `apps/web/vitest.config.ts`',
     apply: testkitIntegrationsAlias,
+  },
+  {
+    id: 'own-tenant-scope-mode',
+    version: '1.16.0',
+    // No step of the note: whether to turn row-level security on stays a person's to decide.
+    step: /(?!)/,
+    files: TOMLS,
+    keeps: true,
+    what: "the app's own `TENANT_SCOPE_MODE` line kept: row-level security changes only when the app changes it",
+    apply: ownTenantScopeMode,
   },
 ])

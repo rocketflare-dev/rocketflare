@@ -13,6 +13,7 @@ import {
   integrationsConfigSlice,
   kitAiAppPrompts,
   kitIntegrationsUnit,
+  ownTenantScopeMode,
   testkitIntegrationsAlias,
   workerFirstInternal,
 } from '../../src/upgrade/anchored-edits.mjs'
@@ -381,5 +382,56 @@ describe('1.15.0’s @testkit integrations alias edit', () => {
     expect(edit).toMatchObject({ settled: true })
     expect(edit.files).toEqual([expect.objectContaining({ path: VITEST, state: 'applied' })])
     expect(r.plan.items.filter((i: { kind: string }) => i.kind === 'porting-note')).toEqual([])
+  })
+})
+
+describe('1.16.0’s TENANT_SCOPE_MODE line', () => {
+  const OFF = 'TENANT_SCOPE_MODE = "off"              # off | enforce'
+  const COMMENT =
+    '# TENANT_SCOPE_MODE = "off"            # unset: enforce for "multi", off for "single"'
+  const toml = (mode: string) =>
+    `name = "app"\n\n[vars]\nTENANCY_MODE = "multi"\nSIGNUP_MODE = "open"\n${mode}\nDATABASE_DRIVER = "neon"\n`
+
+  function upgraded(edit: (text: string) => string) {
+    const kit = kitRepo({ [TOML]: toml(OFF), [STAGING]: toml(OFF) })
+    kit.release('1.15.2')
+    const copy = renamedCopy(kit, '1.15.2')
+    made.push(copy, kit)
+    for (const file of [TOML, STAGING]) copy.write(file, edit(copy.read(file)))
+    copy.commit('the app')
+    kit.release('1.16.0', {
+      [TOML]: toml(COMMENT),
+      [STAGING]: toml(COMMENT),
+      'docs/upgrades/1.16.0.md': note('1.16.0', '1.15.2', ['1. Decide whether to turn it on.']),
+    })
+    const r = upgrade(copy, ['--to', '1.16.0', '--apply'])
+    expect(r.exitCode, r.out).toBe(0)
+    return { copy, r }
+  }
+
+  it.each([
+    ['tomls the app never edited, written whole', (text: string) => text],
+    ['tomls that merge cleanly', (text: string) => `${text}\n[[kv_namespaces]]\nid = "0123abcd"\n`],
+  ])('stays the app’s in %s', (_, edit) => {
+    const { copy, r } = upgraded(edit)
+    for (const file of [TOML, STAGING]) {
+      expect(copy.read(file).match(/^.*TENANT_SCOPE_MODE.*$/gm), file).toEqual([OFF])
+    }
+    // Turning it on is still the person's step.
+    expect(r.plan.items.filter((i: { kind: string }) => i.kind === 'porting-note')).toHaveLength(1)
+  })
+
+  it('stays unset where the app had not set it', () => {
+    const { copy } = upgraded(text => text.replace(`${OFF}\n`, ''))
+    for (const file of [TOML, STAGING]) {
+      expect(copy.read(file)).not.toMatch(/^TENANT_SCOPE_MODE/m)
+    }
+  })
+
+  it('goes back under [vars] when the release’s file does not name it', () => {
+    expect(ownTenantScopeMode('[vars]\nA = "1"\n', { before: `[vars]\n${OFF}\n` })).toEqual({
+      state: 'applied',
+      text: `[vars]\n${OFF}\nA = "1"\n`,
+    })
   })
 })

@@ -1365,7 +1365,8 @@ function planScaffold(
 /**
  * The anchored edits (`./anchored-edits.mjs`) of the releases this upgrade crosses, made in the
  * app's files where their anchors are the kit's lines. A file the plan writes whole already has the
- * release's change; a file the app lacks, or whose lines differ, leaves the edit to a person. A
+ * release's change, so only an edit that `keeps` something of the app's is made in it; a file the app
+ * lacks, or whose lines differ, leaves the edit to a person. A
  * scaffold file listed as the app's, whose whole kit change the edits make (the base release's file
  * edited is the release's), is no longer listed: nothing is left to carry over.
  */
@@ -1392,18 +1393,19 @@ function planAnchoredEdits(plan, { root, base, target }) {
   for (const edit of crossed) {
     const files = []
     for (const rel of edit.files) {
-      if (written(rel) && !merged.has(rel) && !edited.has(rel)) {
+      if (written(rel) && !merged.has(rel) && !edited.has(rel) && !edit.keeps) {
         files.push({ path: rel, state: 'taken' })
         continue
       }
-      const planned = merged.has(rel) ? written(rel) : null
+      const planned = written(rel) ?? null
       const entry = planned ? { kind: planned.kind, bytes: planned.bytes } : readEntry(root, rel)
       if (!entry || entry.kind === 'directory' || entry.kind === 'symlink') {
         files.push({ path: rel, state: 'differs', why: 'the app has no such file' })
         continue
       }
       const text = edited.get(rel)?.text ?? entry.bytes.toString('utf8')
-      const r = edit.apply(text, { appPrompts, path: rel })
+      const before = readEntry(root, rel)?.bytes?.toString('utf8')
+      const r = edit.apply(text, { appPrompts, path: rel, before })
       if (r.state === 'applied') {
         edited.set(rel, { text: r.text, kind: entry.kind })
         plan.scaffold.patched.push({
@@ -1424,7 +1426,7 @@ function planAnchoredEdits(plan, { root, base, target }) {
     })
   }
   for (const [rel, { text, kind }] of edited) {
-    const planned = merged.has(rel) ? written(rel) : null
+    const planned = written(rel)
     if (planned) planned.bytes = Buffer.from(text, 'utf8')
     else write(plan, rel, { kind, bytes: Buffer.from(text, 'utf8') }, 'patched')
     // The kit's whole change to the file, made by the edits: nothing left to carry by hand.
