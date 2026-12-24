@@ -8,7 +8,7 @@
  *
  * The key is a random one, and not `OAUTH_ENCRYPTION_KEY` itself, so that replacing that one re-seals
  * a single value here: a hash cannot be made again without the address. Private readers and writers:
- * `org/erased-departures.ts`.
+ * `identity/erased-departures.ts`.
  */
 import { pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core'
 import { tenantRef, timestamps } from '../../db/internal/columns'

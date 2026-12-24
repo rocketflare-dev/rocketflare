@@ -1,19 +1,19 @@
 /**
- * Departures that outlive the account they were about (`./tables/erased-departures.ts`). Read
- * wherever a departure is (`./departures.ts`); written only by the deletion of the account, in its
+ * Departures that outlive the account they were about (`org/tables/erased-departures.ts`). Read
+ * wherever a departure is (`org/departures.ts`); written only by the deletion of the account, in its
  * transaction. An organisation that has erased nobody costs one read and needs no key. Private to
  * kit-core.
  */
 import { and, eq, max, sql } from 'drizzle-orm'
 import { randomToken } from '../crypto/internal/ids'
 import type { KitDatabase } from '../db/client'
+import { tenantDepartureKeys, tenantErasedDepartures } from '../org/tables/erased-departures'
 import {
   type KeyringConfig,
   openSecret,
   resealSecret,
   sealSecret,
-} from '../identity/providers/internal/keyring'
-import { tenantDepartureKeys, tenantErasedDepartures } from './tables/erased-departures'
+} from './providers/internal/keyring'
 
 const aadOf = (tenantId: string) => ({ aad: `tenant_departure_keys:${tenantId}` })
 

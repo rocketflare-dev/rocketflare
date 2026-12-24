@@ -1,7 +1,7 @@
 /**
  * Deleting the account of an external person who has left (`provisionFor(ctx, id).deleteFormerExternal`):
  * the one place in the kit that deletes a `users` row. It goes only when nothing in the deployment
- * still needs it, and the organisations the person left keep that they did (`org/erased-departures.ts`).
+ * still needs it, and the organisations the person left keep that they did (`identity/erased-departures.ts`).
  *
  * One transaction, holding the row `FOR UPDATE` from before the first question to the end. Whatever
  * would give the person something new writes a row that refers to theirs (a membership, a session, a
@@ -21,11 +21,11 @@ import type { CoreConfig } from '../../config'
 import { type KitDatabase, ownerDatabase, pgErrorCode } from '../../db/client'
 import { files } from '../../files/internal/tables/files'
 import type { Logger } from '../../observability/logger'
-import { recordErasedDeparture } from '../../org/erased-departures'
 import { tenantUsers } from '../../org/internal/tables/tenant-users'
 import { teamInvitations } from '../../org/tables/team-invitations'
 import { tenantDepartures } from '../../org/tables/tenant-departures'
 import type { Actor } from '../../permissions/internal/actor'
+import { recordErasedDeparture } from '../erased-departures'
 import { users } from '../tables/users'
 
 /** Why the account stays, for the log. */

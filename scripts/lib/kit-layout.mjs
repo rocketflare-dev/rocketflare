@@ -484,7 +484,7 @@ export const LAYOUT = Object.freeze({
         'deleting the account of an external person who has left, kit-internal: kit-sdk hands it to plugins as `deleteFormerExternal`',
       'org/tables/erased-departures.ts':
         "the departures of deleted accounts, by a keyed hash of the address, and each organisation's sealed key, public through the schema slice",
-      'org/erased-departures.ts':
+      'identity/erased-departures.ts':
         'writing and reading those departures and re-sealing the keys, private: `org/departures.ts` asks them beside its own',
       'org/end-membership.ts':
         "the one step that ends a membership, private: under `removeMember` and a plugin's `endMembership`",

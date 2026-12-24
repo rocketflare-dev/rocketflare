@@ -6,8 +6,8 @@
 import { and, eq, sql } from 'drizzle-orm'
 import { activityEvents } from '../activity/internal/tables/activity-events'
 import type { KitDatabase } from '../db/client'
+import { erasedDepartureAt } from '../identity/erased-departures'
 import type { KeyringConfig } from '../identity/providers/internal/keyring'
-import { erasedDepartureAt } from './erased-departures'
 import { type DepartureKind, tenantDepartures } from './tables/tenant-departures'
 
 /** Record (or rewrite) that `userId`'s membership of `tenantId` ended, and how. */
