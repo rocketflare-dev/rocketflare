@@ -20,7 +20,7 @@ import type { AgentHitl } from '@rocketflare/kit-contracts/registry/agents'
 import type { KitDatabase } from '@rocketflare/kit-core/db/client'
 import { notifyMany } from '@rocketflare/kit-core/notifications/notifications'
 import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
-import { externalRoles, type RoleMatrix } from '@rocketflare/kit-core/permissions/roles'
+import { type RoleMatrix, staffRoles } from '@rocketflare/kit-core/permissions/roles'
 import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import { domainGrants, groupMembers, tenantUsers } from '@rocketflare/kit-core/schema'
 import { and, eq, inArray, type SQL, sql } from 'drizzle-orm'
@@ -84,8 +84,8 @@ async function assigneeIds(
     .select({ userId: tenantUsers.userId, role: tenantUsers.role })
     .from(tenantUsers)
     .where(and(eq(tenantUsers.tenantId, ask.tenantId), inArray(tenantUsers.userId, candidates)))
-  const external = matrix ? externalRoles(matrix) : []
-  return members.filter(m => !external.includes(m.role)).map(m => m.userId)
+  const staff = matrix && staffRoles(matrix)
+  return members.filter(m => !staff || staff.includes(m.role)).map(m => m.userId)
 }
 
 export async function tenantAdmins(
@@ -138,9 +138,9 @@ export async function runAdmins(
         eq(domainGrants.role, 'admin')
       )
     )
-  const external = externalRoles(matrix)
-  const staff = granted.filter(g => !external.includes(g.role))
-  return [...new Set([...admins, ...staff.map(g => g.userId)])]
+  const staff = staffRoles(matrix)
+  const unitAdmins = granted.filter(g => staff.includes(g.role))
+  return [...new Set([...admins, ...unitAdmins.map(g => g.userId)])]
 }
 
 /**

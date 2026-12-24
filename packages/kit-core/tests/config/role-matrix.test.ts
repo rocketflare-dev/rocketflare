@@ -18,9 +18,13 @@ import { kit } from '@kit-app/kit'
 import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
 import { ACTIONS, CORE_SUBJECTS } from '@rocketflare/kit-contracts/registry/permissions'
 import type { RegisteredRole } from '@rocketflare/kit-contracts/registry/registry'
+import { buildRoleContracts } from '@rocketflare/kit-contracts/registry/roles'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import { tenantAuthContext } from '../../src/http/middleware/auth'
+import { contractsMiddleware } from '../../src/http/middleware/contracts'
+import { unitsMiddleware } from '../../src/http/middleware/units'
+import { createRouter } from '../../src/http/router'
 import {
   type AbilityContext,
   abilityFromPackedRules,
@@ -423,6 +427,47 @@ describe('unit-grant confinement (reported, not yet refused)', () => {
         'ApiKey'
       )
     ).toBe(true)
+  })
+})
+
+describe('a unit’s grant to an external role', () => {
+  const external = checkMatrix(
+    withAppRoles(
+      kitRoles,
+      buildRoleContracts({
+        partner: { label: 'Partner', rank: 50, like: 'member', external: true },
+        reviewer: { label: 'Reviewer', rank: 150, like: 'member' },
+      })
+    )
+  )
+  const withGrant = (role: string, rule: Parameters<typeof grant>[0]): CoreUnit[] => [
+    createKitCoreUnit(external),
+    { id: 'leads', kind: 'plugin', grants: { [role]: grant(rule) } } as CoreUnit,
+  ]
+  const ask = async (units: CoreUnit[]) => {
+    const app = createRouter()
+    app.onError((err, c) => c.text(err.message, 500))
+    app.use('*', unitsMiddleware(units), contractsMiddleware(kit.contracts))
+    app.get('/', c => c.text('ok'))
+    return (await app.request('/')).text()
+  }
+
+  it('is refused before the first answer when it names one of the kit’s subjects, or all', async () => {
+    for (const subject of ['Document', 'all']) {
+      expect(await ask(withGrant('partner', can => can('read', subject)))).toMatch(
+        new RegExp(`external roles refused:\\s+unit "leads" grants partner on ${subject}`)
+      )
+    }
+    const flag = kit.contracts.features.FEATURE_KEYS[0] as string
+    const behindAFlag = withGrant('partner', (can, _cannot, ctx) => {
+      if (ctx.features.includes(flag as never)) can('read', 'Document')
+    })
+    expect(await ask(behindAFlag)).toMatch(/external roles refused/)
+  })
+
+  it('is let through on the unit’s own subject, and for staff only reported', async () => {
+    expect(await ask(withGrant('partner', can => can('read', 'Lead')))).toBe('ok')
+    expect(await ask(withGrant('reviewer', can => can('read', 'Document')))).toBe('ok')
   })
 })
 

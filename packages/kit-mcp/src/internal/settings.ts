@@ -18,7 +18,12 @@ import type {
   UpdateMcpSettingsRequest,
 } from '@rocketflare/kit-contracts/mcp'
 import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
-import { type RoleMatrix, roleHolds, roleProperties } from '@rocketflare/kit-core/permissions/roles'
+import {
+  type RoleMatrix,
+  roleHolds,
+  roleProperties,
+  staffRoles,
+} from '@rocketflare/kit-core/permissions/roles'
 import { eq } from 'drizzle-orm'
 import type { McpSliceConfig } from '../config'
 import { type McpSettingsRow, mcpSettings } from '../schema'
@@ -124,7 +129,8 @@ export function exposedOverMcp(
  * May a person with this role and these groups connect a client under `policy`? A role that sets
  * the policy (`manage McpSettings` in `roles`: owner and admin in the kit's matrix) always may; a
  * platform role (`support`) never — a visiting support role acts for the platform, and a client
- * acting as one would carry that reach out of the app.
+ * acting as one would carry that reach out of the app. Nor may an external role, or one the app no
+ * longer declares: "everyone" is everyone on the organisation's staff.
  */
 export function mayConnect(
   policy: { connectPolicy: McpConnectPolicy; connectGroupIds: readonly string[] },
@@ -132,7 +138,7 @@ export function mayConnect(
   groupIds: readonly string[],
   roles: RoleMatrix<string>
 ): boolean {
-  if (roleProperties(roles, role).platform) return false
+  if (roleProperties(roles, role).platform || !staffRoles(roles).includes(role)) return false
   if (roleHolds(roles, role, 'manage', 'McpSettings')) return true
   switch (policy.connectPolicy) {
     case 'everyone':

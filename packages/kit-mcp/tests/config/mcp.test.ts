@@ -5,11 +5,17 @@
 
 import { loadConfig } from '@kit-app/config'
 import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import { buildRoleContracts } from '@rocketflare/kit-contracts/registry/roles'
 import {
   assertNoReservedPluginPaths,
   isReservedPath,
 } from '@rocketflare/kit-core/http/api-prefixes'
-import { kitRoles, withCells } from '@rocketflare/kit-core/permissions/internal'
+import {
+  checkMatrix,
+  kitRoles,
+  withAppRoles,
+  withCells,
+} from '@rocketflare/kit-core/permissions/internal'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { KIT_NAME } from '@rocketflare/kit-testkit/fixtures/kit-name'
 import { describe, expect, it } from 'vitest'
@@ -86,6 +92,20 @@ describe('who may connect', () => {
     expect(mayConnect(policy('admins'), 'member', ['g'], kitRoles)).toBe(false)
     expect(mayConnect(policy('groups', ['g']), 'member', ['g'], kitRoles)).toBe(true)
     expect(mayConnect(policy('groups', ['g']), 'member', ['h'], kitRoles)).toBe(false)
+  })
+  it('nobody outside staff under any policy: an external role, or one nobody declares', () => {
+    const roles = checkMatrix(
+      withAppRoles(
+        kitRoles,
+        buildRoleContracts({
+          partner: { label: 'Partner', rank: 50, like: 'member', external: true },
+        })
+      )
+    )
+    for (const p of [policy('everyone'), policy('groups', ['g'])]) {
+      expect(mayConnect(p, 'partner' as never, ['g'], roles)).toBe(false)
+      expect(mayConnect(p, 'retired' as never, ['g'], kitRoles)).toBe(false)
+    }
   })
   it("reads the app's matrix: an admin who does not set the policy is a member under it", () => {
     const roles = withCells(kitRoles, 'admin', { McpSettings: [] })

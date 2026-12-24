@@ -136,7 +136,13 @@ describe('a departure keeps the person out', () => {
 
   it('a member the identity provider removed does not rejoin by signing in', async () => {
     const user = await createTestUser(db, { email: address() })
-    await upsertIdpMembership(db, { tenantId: tenant.id, userId: user.id, role: 'member' })
+    await upsertIdpMembership(db, {
+      tenantId: tenant.id,
+      userId: user.id,
+      role: 'member',
+      units: kit.units,
+      logger,
+    })
     expect(
       await removeIdpMembership(db, { tenantId: tenant.id, userId: user.id, units: kit.units })
     ).toBe(true)

@@ -31,17 +31,22 @@ export async function writeActivity(
 /**
  * Name and email of the people who acted on a tenant's rows but whom it cannot see: a platform
  * admin who never was a member. `userIds` come from rows already read under the tenant, so this
- * gives it the two fields the log shows and nothing else of theirs.
+ * reads the two fields the log shows, and the flag that says whose they are (`namedTo`).
  */
 export async function unseenActors(
   db: KitDatabase,
   userIds: readonly (string | null)[]
-): Promise<Map<string, { name: string; email: string }>> {
+): Promise<Map<string, { name: string; email: string; isGlobalAdmin: boolean }>> {
   const ids = [...new Set(userIds.filter(id => id !== null))]
   if (ids.length === 0) return new Map()
   const rows = await asDatabaseOwner(db, everyone =>
     everyone
-      .select({ id: users.id, name: users.name, email: users.email })
+      .select({
+        id: users.id,
+        name: users.name,
+        email: users.email,
+        isGlobalAdmin: users.isGlobalAdmin,
+      })
       .from(users)
       .where(inArray(users.id, ids))
   )

@@ -35,6 +35,7 @@ import { hashToken, safeEqual } from '../crypto/internal/hash'
 import { newId, randomToken } from '../crypto/internal/ids'
 import type { KitDatabase } from '../db/client'
 import { ApiError, BadRequestError, NotFoundError, ServiceUnavailableError } from '../http/errors'
+import { refuseConfinedRole } from '../http/middleware/auth'
 import { platformOf } from '../http/middleware/platform'
 import { unitsOf } from '../http/middleware/units'
 import { withAuthAndDb } from '../http/route-helpers'
@@ -218,7 +219,7 @@ export async function confirmUpload(
   c: AppContext,
   uploadId: string
 ): Promise<{ status: 200 | 201; body: unknown }> {
-  const { db, tenantId, user, logger } = withAuthAndDb(c)
+  const { db, tenantId, user, logger, auth } = withAuthAndDb(c)
   const mine = and(
     eq(pendingUploads.id, uploadId),
     eq(pendingUploads.tenantId, tenantId),
@@ -247,6 +248,12 @@ export async function confirmUpload(
     throw err
   }
 
+  // The session's fence leaves this one path to us (`http/middleware/auth.ts`).
+  try {
+    refuseConfinedRole(unitsOf(c), auth.tenantUser?.role ?? null, auth.isGlobalAdmin)
+  } catch (err) {
+    await fail(err as ApiError)
+  }
   if (Date.now() > confirmDeadline(row)) {
     await fail(new ApiError(410, 'This upload has expired', ERROR_CODES.uploadExpired))
   }

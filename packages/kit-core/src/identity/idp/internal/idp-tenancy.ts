@@ -54,6 +54,8 @@ import { createTenantForUser, uniqueSlug } from '../../../org/internal/tenant-cr
 import { forgetTenantStatus } from '../../../org/internal/tenant-status'
 import { revokeInvitationsIssuedBy } from '../../../org/invitations'
 import { endSupportMemberships, runBeforeSupportEnded } from '../../../org/members'
+import { roleMatrixIfAny } from '../../../permissions/internal/abilities'
+import { externalRoles, staffRoles } from '../../../permissions/roles'
 import type { HostSlice } from '../../../platform/host'
 import { closeUserSockets, type Realtime } from '../../../realtime/internal/realtime'
 import {
@@ -214,6 +216,8 @@ export async function reconcileIdpClaims(
       userId: user.id,
       role: org.appRole,
       syncedAt: at,
+      units: host.units,
+      logger,
     })
     tenantIds.push(tenant.id)
   }
@@ -352,7 +356,23 @@ async function findOrgTenant(db: KitDatabase, externalOrgId: string): Promise<Te
 }
 
 /**
- * Insert or update the `idp` row; an `owner` or `support` row is the app's and stays as is. Each
+ * Whether a membership is an external user's, or may have been: no identity provider makes staff
+ * of one, though an admin may by hand. A role the app no longer declares counts, unless the row is
+ * the provider's own (`idp`): no provider can grant an external role, so that person was staff, and
+ * its next word is what moves them to a role that exists.
+ */
+function heldOutsideStaff(
+  units: readonly CoreUnit[],
+  row: { role: string; source: MembershipSource }
+): boolean {
+  const matrix = roleMatrixIfAny(units)
+  if (!matrix || staffRoles(matrix).includes(row.role)) return false
+  return row.source !== 'idp' || externalRoles(matrix).includes(row.role)
+}
+
+/**
+ * Insert or update the `idp` row; an `owner` or `support` row is the app's and stays as is, and so
+ * does a person's who is not staff ({@link heldOutsideStaff}). Each
  * write applies only to the row as read and never over a stamp newer than `syncedAt` (default:
  * now), so an owner promotion or an identity event in between wins; a row removed in between is
  * inserted again, since the caller grants it.
@@ -363,7 +383,15 @@ async function findOrgTenant(db: KitDatabase, externalOrgId: string): Promise<Te
  */
 export async function upsertIdpMembership(
   db: KitDatabase,
-  input: { tenantId: string; userId: string; role: IdpAppRole; syncedAt?: Date }
+  input: {
+    tenantId: string
+    userId: string
+    role: IdpAppRole
+    syncedAt?: Date
+    /** The app's units: whose role matrix says which roles are staff's. */
+    units: readonly CoreUnit[]
+    logger: IdpLogger
+  }
 ): Promise<void> {
   const { tenantId, userId, role } = input
   const at = input.syncedAt ?? new Date()
@@ -392,6 +420,13 @@ export async function upsertIdpMembership(
       return
     }
     if (current.role === 'owner' || current.role === 'support') return
+    if (heldOutsideStaff(input.units, current)) {
+      input.logger.warn(
+        { tenantId, userId, role: current.role, granted: role },
+        'IdP membership not written: the person holds a role that is not staff here'
+      )
+      return
+    }
     const [updated] = await db
       .update(tenantUsers)
       .set({ role, source: 'idp', idpSyncedAt: at })
@@ -850,7 +885,7 @@ export async function applyIdentityEvent(
       }
       // Changes a membership that exists; the sign-in that grants the org creates it.
       const [before] = await db
-        .select({ role: tenantUsers.role })
+        .select({ role: tenantUsers.role, source: tenantUsers.source })
         .from(tenantUsers)
         .where(
           and(
@@ -860,7 +895,7 @@ export async function applyIdentityEvent(
             staleBefore(at)
           )
         )
-      if (!before) return 'stale'
+      if (!before || heldOutsideStaff(units, before)) return 'stale'
       await db
         .update(tenantUsers)
         .set({ role, idpSyncedAt: at })

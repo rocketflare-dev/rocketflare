@@ -252,7 +252,7 @@ export async function listGroupsAs(
 ): Promise<{ items: Group[]; total: number }> {
   const { db, tenantId, auth } = scope
   assertCan(auth.ability, 'manage', 'Group')
-  const items = await listGroups(db, tenantId, filter)
+  const items = await listGroups(db, tenantId, filter, auth)
   return { items, total: items.length }
 }
 
@@ -263,7 +263,7 @@ export async function getGroupAs(
 ): Promise<GroupDetail> {
   const { db, tenantId, auth } = scope
   assertCan(auth.ability, 'manage', 'Group')
-  return getGroup(db, tenantId, requireUuid(groupId, 'id'))
+  return getGroup(db, tenantId, requireUuid(groupId, 'id'), auth)
 }
 
 /** `POST /`: 404 for a type of another tenant, 409 `group_exists`; `group.created`. */
@@ -301,7 +301,7 @@ export async function updateGroupAs(
   const { db, tenantId, auth, defer, realtime } = deps
   assertCan(auth.ability, 'manage', 'Group')
   const id = requireUuid(groupId, 'id')
-  const row = await updateGroup(db, tenantId, id, patch)
+  const row = await updateGroup(db, tenantId, id, patch, auth)
   defer(() =>
     recordActivityAs(
       db,
@@ -388,7 +388,7 @@ export async function addGroupMembersAs(
   )
   nudgeGroups(realtime, tenantId, id)
   nudgeAccessChanged(realtime, tenantId, userIds)
-  return getGroup(db, tenantId, id)
+  return getGroup(db, tenantId, id, auth)
 }
 
 /** `DELETE /:id/members/:userId`: 404 for an absent or foreign group; idempotent for the person. */

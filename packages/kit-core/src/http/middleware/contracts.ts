@@ -7,10 +7,18 @@
  */
 import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import { createMiddleware } from 'hono/factory'
+import { assertExternalGrants } from '../../permissions/unit-grants'
 import type { AppContext, AppEnv } from '../types'
 
 export function contractsMiddleware(contracts: KitContracts) {
+  // On the first request with a unit list, as `unitsMiddleware` checks its own.
+  let checked = false
   return createMiddleware<AppEnv>(async (c, next) => {
+    const units = c.get('units')
+    if (units && !checked) {
+      assertExternalGrants(units, contracts.features.FEATURE_KEYS)
+      checked = true
+    }
     c.set('contracts', contracts)
     await next()
   })

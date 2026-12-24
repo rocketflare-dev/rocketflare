@@ -527,8 +527,15 @@ describe('a stored role the app does not declare', () => {
         )
       )
     expect(rows.map(r => r.metadata)).toEqual([{ role: 'ghost' }])
-    const roster = await request('/api/members?pageSize=100', { headers: o.cookies.owner }, { app })
-    expect(roster.status).toBe(200)
+    // An app with no external role hides one too: the holder may have been external.
+    const roster = async (role: Role) => {
+      const res = await request('/api/members?pageSize=100', { headers: o.cookies[role] }, { app })
+      expect(res.status).toBe(200)
+      return (await json<{ items: { userId: string }[] }>(res)).items.map(m => m.userId)
+    }
+    expect(await roster('owner')).toContain(o.ids.member)
+    expect(await roster('fixtureReviewer')).toEqual(expect.not.arrayContaining([o.ids.member]))
+    expect(await roster('fixtureReviewer')).toHaveLength(3)
     const repaired = await request(
       `/api/members/${o.ids.member}`,
       { method: 'PATCH', headers: o.cookies.owner },
@@ -540,5 +547,18 @@ describe('a stored role the app does not declare', () => {
     expect(
       unknownRoleOf(buildAbility({ role: 'member', isGlobalAdmin: false, features: [] }, UNITS))
     ).toBeUndefined()
+  })
+  it('still names whoever left in the activity feed, with no external role to protect', async () => {
+    const o = await org()
+    const support = await createTestUser(db)
+    await linkUserToTenant(db, support.id, o.tenant.id, 'support')
+    const headers = sessionCookieHeader(await createTestSession(db, support.id, o.tenant.id))
+    const gone = await createTestUser(db)
+    await db
+      .insert(activityEvents)
+      .values({ tenantId: o.tenant.id, userId: gone.id, type: 'test.acted' })
+    const res = await request('/api/activity?type=test.acted', { headers }, { app })
+    const { items } = await json<{ items: { actor: unknown }[] }>(res)
+    expect(items.map(i => i.actor)).toEqual([{ name: gone.name, email: gone.email }])
   })
 })

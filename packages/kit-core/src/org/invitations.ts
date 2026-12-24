@@ -305,6 +305,7 @@ export async function createInvitation(
     .where(and(eq(tenantUsers.tenantId, input.tenantId), sql`lower(${users.email}) = ${email}`))
     .limit(1)
   if (member.length > 0)
+    // Said of an external user too, whoever asks: hiding it would tell the sender an untruth.
     throw new ConflictError('Already a member of this organisation', 'already_member')
 
   const pending = await db.query.teamInvitations.findFirst({

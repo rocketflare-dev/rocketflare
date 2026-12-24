@@ -11,6 +11,10 @@
  * - The roster: only a holder of `read ExternalMember` lists, counts, changes or removes one; no
  *   picker (`kind=staff`), group, role change or SCIM listing takes one for staff.
  *
+ * - A role the app no longer declares (`retired`) is fenced, hidden and repaired the same way.
+ * - An identity provider never changes one; the activity feed and a group's page name none to a
+ *   reader who may not know of them.
+ *
  * What the declaration refuses is `tests/config/added-role-refusals.test.ts`.
  */
 
@@ -18,6 +22,7 @@ import { createApp } from '@kit-app/api/index'
 import { AGENTS } from '@kit-app/api/services/agents/registry'
 import { loadConfig } from '@kit-app/config'
 import {
+  activityEvents,
   apiKeys,
   domainGrants,
   domainSettings,
@@ -25,7 +30,9 @@ import {
   groups,
   groupTypes,
   mcpGrants,
+  tenants,
   tenantUsers,
+  users,
 } from '@kit-app/db/schema'
 import { kit } from '@kit-app/kit'
 import { recipientsFor } from '@rocketflare/kit-agents/interrupts/internal/hitl'
@@ -35,7 +42,7 @@ import type { Member } from '@rocketflare/kit-contracts/org/tenants'
 import { buildRoleContracts } from '@rocketflare/kit-contracts/registry/roles'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { isExternalRole } from '@rocketflare/kit-sdk/auth'
-import { provisionFor } from '@rocketflare/kit-sdk/identity'
+import { identityFor, provisionFor } from '@rocketflare/kit-sdk/identity'
 import {
   bearerHeader,
   createTestApiKey,
@@ -60,6 +67,7 @@ import {
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { createRouter } from '../../src/http/router'
+import { applyIdentityEvent, reconcileIdpClaims } from '../../src/identity/idp/internal/idp-tenancy'
 import { openDomainsFor } from '../../src/org/internal/domain-settings'
 import { getSingleTenant } from '../../src/org/internal/tenant-creation'
 import { changeMemberRole } from '../../src/org/members'
@@ -76,6 +84,8 @@ import { type CoreUnit, KIT_UNIT_IDS } from '../../src/units/units'
 
 const db = setupTestDatabase()
 const PARTNER = 'fixturePartner' as never
+/** Stored on a row, declared by nobody: what a removed role leaves behind. */
+const RETIRED = 'retired' as never
 const UNIT = 'external-fixture'
 const UPGRADE = { Upgrade: 'websocket', Connection: 'Upgrade' }
 
@@ -84,6 +94,17 @@ const APP_ROLES = buildRoleContracts({
 })
 const router = createRouter()
 router.get('/', c => c.json({ ok: true }))
+/** What a sign-in plugin does with an assertion its identity provider made. */
+const signInRouter = createRouter()
+signInRouter.post('/sign-in', async c => {
+  const { tenantId, email } = await c.req.json()
+  const assertion = { subject: `sub-${email}`, email, emailVerified: true, linkByEmail: true }
+  return identityFor(c as never, UNIT, async () => ({ required: false }) as never).signIn({
+    ...assertion,
+    tenantId,
+    role: 'admin',
+  } as never)
+})
 const UNITS = [
   ...kit.units.map(u =>
     u.id === KIT_UNIT_IDS.core
@@ -96,6 +117,7 @@ const UNITS = [
     kind: 'plugin',
     shared: { id: UNIT, label: UNIT },
     mounts: [[`/api/${UNIT}`, router]],
+    publicMounts: [[`/api/hooks/${UNIT}`, signInRouter]],
   } as unknown as CoreUnit,
 ]
 const app = createApp(UNITS as never) as never
@@ -115,14 +137,14 @@ describe.each([
     return { id: user.id, email: user.email, token, cookie: sessionCookieHeader(token) }
   }
 
-  async function org() {
+  async function org(role: string = PARTNER) {
     const tenant = await createTestTenant(db)
     return {
       tenant,
       owner: await person(tenant.id, 'owner'),
       admin: await person(tenant.id, 'admin'),
       member: await person(tenant.id, 'member'),
-      partner: await person(tenant.id, PARTNER),
+      partner: await person(tenant.id, role),
     }
   }
 
@@ -151,9 +173,9 @@ describe.each([
     ['GET', `/api/${UNIT}`],
   ]
 
-  describe('the fence', () => {
+  describe.each([PARTNER, RETIRED] as string[])('the fence, for a holder of %s', role => {
     it('refuses every route over a cookie and an API key, and a member reaches them', async () => {
-      const o = await org()
+      const o = await org(role)
       const { key } = await createTestApiKey(db, o.tenant.id, o.partner.id, { scopes: ['*'] })
       for (const [method, path] of DOORS) {
         const send = (headers: Record<string, string>) =>
@@ -168,16 +190,23 @@ describe.each([
     })
 
     it('answers the session, the organisation switch and sign-out, and nothing it can do', async () => {
-      const o = await org()
+      const o = await org(role)
       const res = await call('/auth/session', { headers: o.partner.cookie })
       expect(res.status).toBe(200)
       const session = await json<SessionResponse>(res)
-      expect(session.tenant).toMatchObject({ id: o.tenant.id, role: PARTNER })
+      expect(session.tenant).toMatchObject({ id: o.tenant.id, role })
       const ability = abilityFromPackedRules(session.permissions as never)
-      expect(ability.can('read', 'Tenant')).toBe(true)
+      expect(ability.can('read', 'Tenant')).toBe(role === PARTNER)
       for (const subject of ['TenantMember', 'ExternalMember', 'Document', 'Notification']) {
         expect(ability.can('read', subject as never), subject).toBe(false)
       }
+      // Nothing it could open or use, though its colleagues have both.
+      expect(session).toMatchObject({ domains: [], features: [] })
+      const staff = await json<SessionResponse>(
+        await call('/auth/session', { headers: o.member.cookie })
+      )
+      expect(staff.domains).toContain(UNIT)
+      expect(staff.features).toContain('mcp')
       const picked = await call(
         '/auth/select-tenant',
         { method: 'POST', headers: o.partner.cookie },
@@ -191,7 +220,7 @@ describe.each([
     })
 
     it('refuses an MCP token it was granted while staff', async () => {
-      const o = await org()
+      const o = await org(role)
       await enableMcp(db as never, o.tenant.id, o.owner.id, { connectPolicy: 'everyone' })
       const list = async (userId: string) => {
         const { path, accessToken } = await connectMcp(db as never, env, {
@@ -212,7 +241,7 @@ describe.each([
     })
 
     it('starts no OAuth connection, from its own organisation or another it is staff in', async () => {
-      const o = await org()
+      const o = await org(role)
       await enableMcp(db as never, o.tenant.id, o.owner.id, { connectPolicy: 'everyone' })
       await seedOAuthClient(db as never)
       const start = (cookie: Record<string, string>) =>
@@ -232,19 +261,27 @@ describe.each([
       expect(details.status).toBe(200)
       const { organisations } = await json<{ organisations: { id: string }[] }>(details)
       expect(organisations.map(t => t.id)).not.toContain(o.tenant.id)
-      const consent = await call(
-        '/oauth/consent',
-        { method: 'POST', headers: cookie },
-        { json: { request: id, decision: 'approve', tenantId: o.tenant.id, scopes: ['mcp:read'] } }
-      )
-      expect(consent.status).toBeGreaterThanOrEqual(400)
-      expect(
-        await db.query.mcpGrants.findMany({ where: eq(mcpGrants.userId, o.partner.id) })
-      ).toEqual([])
+      const approve = () =>
+        call(
+          '/oauth/consent',
+          { method: 'POST', headers: cookie },
+          { json: { requestId: id, approve: true, tenantId: o.tenant.id } }
+        )
+      const granted = () =>
+        db.query.mcpGrants.findMany({ where: eq(mcpGrants.userId, o.partner.id) })
+      await refused(await approve(), 'consent')
+      expect(await granted()).toEqual([])
+      // The same request is approved once they are staff there: only the role refused it.
+      await db
+        .update(tenantUsers)
+        .set({ role: 'member' })
+        .where(and(eq(tenantUsers.tenantId, o.tenant.id), eq(tenantUsers.userId, o.partner.id)))
+      expect((await approve()).status).toBe(200)
+      expect(await granted()).toHaveLength(1)
     })
 
     it('mints no key through the CLI sign-in', async () => {
-      const o = await org()
+      const o = await org(role)
       const uri = 'http://localhost:4242/callback'
       const page = `/auth/cli?redirect_uri=${encodeURIComponent(uri)}`
       const confirm = (headers: Record<string, string>) =>
@@ -259,7 +296,7 @@ describe.each([
     })
 
     it('is refused the socket, from its own organisation or another', async () => {
-      const o = await org()
+      const o = await org(role)
       const socket = (headers: Record<string, string>, tenantId = o.tenant.id) =>
         call(`/ws?tenantId=${tenantId}`, { headers: { ...headers, ...UPGRADE } })
       await refused(await socket(o.partner.cookie), 'its own')
@@ -318,7 +355,7 @@ describe.each([
     })
   })
 
-  describe('the roster', () => {
+  describe.each([PARTNER, RETIRED] as string[])('the roster, with a holder of %s', role => {
     const roster = async (cookie: Record<string, string>, query = 'pageSize=100') => {
       const res = await call(`/api/members?${query}`, { headers: cookie })
       expect(res.status).toBe(200)
@@ -327,7 +364,7 @@ describe.each([
     }
 
     it('lists and counts them for owner and admin alone, and for nobody who asks for staff', async () => {
-      const o = await org()
+      const o = await org(role)
       const support = await person(o.tenant.id, 'support')
       const staff = [o.owner.id, o.admin.id, o.member.id, support.id]
       for (const who of [o.owner, o.admin]) {
@@ -351,7 +388,7 @@ describe.each([
     })
 
     it('hides one from an acting role that cannot read them: 404, as for a stranger', async () => {
-      const o = await org()
+      const o = await org(role)
       const support = await person(o.tenant.id, 'support')
       const target = `/api/members/${o.partner.id}`
       const change = (who: { cookie: Record<string, string> }, role: string) =>
@@ -360,6 +397,18 @@ describe.each([
       expect((await call(target, { method: 'DELETE', headers: support.cookie })).status).toBe(404)
       // An admin may end the membership.
       expect((await call(target, { method: 'DELETE', headers: o.admin.cookie })).status).toBe(204)
+    })
+
+    it('is repaired by an admin, by hand, and is staff from then on', async () => {
+      const o = await org(role)
+      const res = await call(
+        `/api/members/${o.partner.id}`,
+        { method: 'PATCH', headers: o.admin.cookie },
+        { json: { role: 'member' } }
+      )
+      expect(res.status).toBe(200)
+      expect((await roster(o.member.cookie)).ids).toContain(o.partner.id)
+      expect((await call('/api/me', { headers: o.partner.cookie })).status).toBe(200)
     })
 
     it('makes nobody external by a role change, at the route or in the service', async () => {
@@ -395,7 +444,7 @@ describe.each([
     })
 
     it('puts none in a group, from the group or from the person', async () => {
-      const o = await org()
+      const o = await org(role)
       const headers = o.owner.cookie
       const typeRes = await call(
         '/api/groups/types',
@@ -437,7 +486,7 @@ describe.each([
       // In single mode the one organisation is the oldest row, whichever test made it.
       const tenant =
         mode.TENANCY_MODE === 'single' ? ((await getSingleTenant(db)) ?? o.tenant) : o.tenant
-      const partner = await person(tenant.id, PARTNER)
+      const partner = await person(tenant.id, role)
       const member = await person(tenant.id, 'member')
       const ctx = {
         db,
@@ -453,9 +502,207 @@ describe.each([
       expect(ids).toContain(member.id)
       expect(ids).not.toContain(partner.id)
       expect(isExternalRole(ctx, PARTNER)).toBe(true)
-      for (const role of ['owner', 'member', 'gone', null]) {
-        expect(isExternalRole(ctx, role), String(role)).toBe(false)
+      // Nor is a role nobody declares staff's.
+      expect(isExternalRole(ctx, RETIRED)).toBe(true)
+      for (const staff of ['owner', 'member', null]) {
+        expect(isExternalRole(ctx, staff), String(staff)).toBe(false)
       }
+    })
+  })
+
+  it('records a role nobody declares once, where its holder is refused', async () => {
+    const o = await org(RETIRED)
+    const { key } = await createTestApiKey(db, o.tenant.id, o.partner.id, { scopes: ['*'] })
+    for (const headers of [o.partner.cookie, bearerHeader(key), o.partner.cookie]) {
+      await refused(await call('/api/me', { headers }), 'me')
+    }
+    const recorded = await db
+      .select({ metadata: activityEvents.metadata, userId: activityEvents.userId })
+      .from(activityEvents)
+      .where(
+        and(
+          eq(activityEvents.tenantId, o.tenant.id),
+          eq(activityEvents.type, 'member.role_unknown')
+        )
+      )
+    expect(recorded).toEqual([{ metadata: { role: RETIRED }, userId: o.partner.id }])
+  })
+
+  describe.each([PARTNER, RETIRED] as string[])('a reader who may not know of %s', role => {
+    it('is told no name or email in the activity feed, while the row stays', async () => {
+      const o = await org(role)
+      const support = await person(o.tenant.id, 'support')
+      const gone = await createTestUser(db)
+      const admin = await createTestUser(db, { isGlobalAdmin: true })
+      for (const userId of [o.partner.id, o.member.id, gone.id, admin.id]) {
+        await db
+          .insert(activityEvents)
+          .values({ tenantId: o.tenant.id, userId, type: 'test.acted' })
+      }
+      const feed = async (cookie: Record<string, string>) => {
+        const res = await call('/api/activity?type=test.acted&pageSize=100', { headers: cookie })
+        expect(res.status).toBe(200)
+        const { items } = await json<{ items: { userId: string; actor: unknown }[] }>(res)
+        return new Map(items.map(i => [i.userId, i.actor]))
+      }
+      const all = await feed(o.owner.cookie)
+      expect(all.get(o.partner.id)).toMatchObject({ email: o.partner.email })
+      const theirs = await feed(support.cookie)
+      expect(theirs.size).toBe(4)
+      expect(theirs.get(o.partner.id)).toBeNull()
+      expect(theirs.get(o.member.id)).toMatchObject({ email: o.member.email })
+      expect(theirs.get(admin.id)).toMatchObject({ email: admin.email })
+      // Somebody who left may have been an external user: nothing says, so nobody is named.
+      expect(theirs.get(gone.id)).toBeNull()
+    })
+
+    it('neither sees nor counts them in a group', async () => {
+      const o = await org(role)
+      const support = await person(o.tenant.id, 'support')
+      const [type] = await db
+        .insert(groupTypes)
+        .values({ tenantId: o.tenant.id, name: `Type ${uniqueId()}` })
+        .returning()
+      const [group] = await db
+        .insert(groups)
+        .values({ tenantId: o.tenant.id, groupTypeId: type?.id as string, name: 'Sales' })
+        .returning()
+      const groupId = group?.id as string
+      for (const userId of [o.partner.id, o.member.id]) {
+        await db.insert(groupMembers).values({ tenantId: o.tenant.id, groupId, userId })
+      }
+      const read = async (cookie: Record<string, string>) => {
+        const one = await json<{ memberCount: number; members: { userId: string }[] }>(
+          await call(`/api/groups/${groupId}`, { headers: cookie })
+        )
+        const list = await json<{ items: { memberCount: number }[] }>(
+          await call('/api/groups', { headers: cookie })
+        )
+        return {
+          ids: one.members.map(m => m.userId).sort(),
+          counts: [one.memberCount, list.items[0]?.memberCount],
+        }
+      }
+      expect(await read(o.owner.cookie)).toEqual({
+        ids: [o.partner.id, o.member.id].sort(),
+        counts: [2, 2],
+      })
+      expect(await read(support.cookie)).toEqual({ ids: [o.member.id], counts: [1, 1] })
+    })
+  })
+
+  describe('an identity provider', () => {
+    const lines: string[] = []
+    const logger = {
+      info: (_: unknown, m?: string) => void lines.push(String(m)),
+      warn: (_: unknown, m?: string) => void lines.push(String(m)),
+      error() {},
+      debug() {},
+    }
+    const host = () => ({
+      db,
+      env,
+      config: loadConfig(env),
+      units: UNITS,
+      contracts: kit.contracts,
+      platform: testPlatform(env),
+      logger,
+    })
+    const held = async (tenantId: string, userId: string) => {
+      const row = await db.query.tenantUsers.findFirst({
+        where: and(eq(tenantUsers.tenantId, tenantId), eq(tenantUsers.userId, userId)),
+      })
+      return { role: row?.role, source: row?.source }
+    }
+    const theTenant = async () => {
+      const own = await createTestTenant(db)
+      // In single mode the one organisation is the oldest row, whichever test made it.
+      return mode.TENANCY_MODE === 'single' ? ((await getSingleTenant(db)) ?? own) : own
+    }
+
+    it.each([PARTNER, RETIRED] as string[])(
+      'leaves a holder of %s as they are when a plugin provisions them, and says so',
+      async role => {
+        const tenant = await theTenant()
+        const them = await person(tenant.id, role)
+        const staff = await person(tenant.id, 'member')
+        const provision = provisionFor(host() as never, UNIT)
+        const set = (userId: string) =>
+          provision.setMembership({ tenantId: tenant.id, userId, role: 'admin' })
+        lines.length = 0
+        expect(await set(them.id)).toMatchObject({ role })
+        expect(await held(tenant.id, them.id)).toEqual({ role, source: 'manual' })
+        expect(lines.join()).toMatch(/not staff/)
+        expect(await set(staff.id)).toMatchObject({ role: 'admin', source: 'idp' })
+      }
+    )
+
+    it('signs one in without raising them', async () => {
+      const tenant = await theTenant()
+      const them = await person(tenant.id, PARTNER)
+      const res = await call(
+        `/api/hooks/${UNIT}/sign-in`,
+        { method: 'POST' },
+        {
+          json: { tenantId: tenant.id, email: them.email },
+        }
+      )
+      expect(res.status).toBe(302)
+      expect(res.headers.get('set-cookie')).toBeTruthy()
+      expect(await held(tenant.id, them.id)).toEqual({ role: PARTNER, source: 'manual' })
+    })
+
+    it('leaves one as they are when the claims or an event name a staff role', async () => {
+      const externalOrgId = `org_${uniqueId()}`
+      const tenant = await createTestTenant(db)
+      await db.update(tenants).set({ externalOrgId }).where(eq(tenants.id, tenant.id))
+      const them = await person(tenant.id, PARTNER)
+      const staff = await person(tenant.id, 'member')
+      const { config, units, contracts } = host()
+      for (const who of [them, staff]) {
+        const user = await db.query.users.findFirst({ where: eq(users.id, who.id) })
+        await reconcileIdpClaims(
+          db as never,
+          user as never,
+          {
+            orgs: [{ id: externalOrgId, name: tenant.name, role: 'admin', appRole: 'admin' }],
+            admit: false,
+            globalAdmin: false,
+            issuedAt: new Date(),
+          } as never,
+          logger,
+          { units, contracts } as never,
+          config
+        )
+      }
+      expect(await held(tenant.id, them.id)).toEqual({ role: PARTNER, source: 'manual' })
+      expect(await held(tenant.id, staff.id)).toEqual({ role: 'admin', source: 'idp' })
+      // A row the issuer once wrote, made external since: an event does not raise it either.
+      const written = await person(tenant.id, PARTNER)
+      await db.update(tenantUsers).set({ source: 'idp' }).where(eq(tenantUsers.userId, written.id))
+      const outcome = await applyIdentityEvent(
+        db as never,
+        { ...config, OIDC_ROLE_MAP: { admin: 'admin' } } as never,
+        { units },
+        {
+          type: 'membership.role_changed',
+          occurredAt: new Date().toISOString(),
+          data: { email: written.email, orgId: externalOrgId, role: 'admin' },
+        } as never
+      )
+      expect(outcome).toBe('stale')
+      expect(await held(tenant.id, written.id)).toEqual({ role: PARTNER, source: 'idp' })
+    })
+
+    it('still maps a row it wrote itself out of a role the app dropped', async () => {
+      const tenant = await theTenant()
+      const them = await person(tenant.id, RETIRED)
+      await db.update(tenantUsers).set({ source: 'idp' }).where(eq(tenantUsers.userId, them.id))
+      const provision = provisionFor(host() as never, UNIT)
+      const listed = await provision.listMembers({ tenantId: tenant.id })
+      expect(listed.map(m => m.userId)).toContain(them.id)
+      await provision.setMembership({ tenantId: tenant.id, userId: them.id, role: 'member' })
+      expect(await held(tenant.id, them.id)).toEqual({ role: 'member', source: 'idp' })
     })
   })
 })

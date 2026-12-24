@@ -511,12 +511,21 @@ export function rolesWith(matrix: RoleMatrix<string>, name: keyof RoleProperties
 }
 
 /**
- * The external roles of `matrix` (`AddedRole.external`), in its order: what a query over
- * `tenant_users` leaves out so it lists staff. Empty for an app that declares none.
+ * The external roles of `matrix` (`AddedRole.external`), in its order. Empty for an app that declares none.
  */
 export function externalRoles(matrix: RoleMatrix<string>): string[] {
   const contracts = roleContractsOf(matrix)
   return Object.keys(matrix.roles).filter(role => isExternalRoleIn(contracts, role))
+}
+
+/**
+ * The roles of `matrix` whose holders are the organisation's own people: every one it declares but
+ * the external ones. A query names these rather than leaving the external ones out, so a role the
+ * app no longer declares is nobody's staff.
+ */
+export function staffRoles(matrix: RoleMatrix<string>): string[] {
+  const external = externalRoles(matrix)
+  return Object.keys(matrix.roles).filter(role => !external.includes(role))
 }
 
 /** `can` of a CASL `AbilityBuilder`, as far as the compile calls it. */

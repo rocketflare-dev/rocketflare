@@ -95,7 +95,7 @@ import { isUnitOff, requireUnitOn } from '@rocketflare/kit-core/org/internal/dom
 import { getSingleTenant } from '@rocketflare/kit-core/org/internal/tenant-creation'
 import { roleMatrixIfAny } from '@rocketflare/kit-core/permissions/internal/abilities'
 import { PUBLIC_ACTOR } from '@rocketflare/kit-core/permissions/internal/actor'
-import { externalRoles, roleContractsOf } from '@rocketflare/kit-core/permissions/roles'
+import { externalRoles, roleContractsOf, staffRoles } from '@rocketflare/kit-core/permissions/roles'
 import { collectingRealtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import {
   oauthProviders,
@@ -104,7 +104,7 @@ import {
   type User,
   users,
 } from '@rocketflare/kit-core/schema'
-import { and, eq, notInArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, notInArray, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { MembershipRole } from './auth'
 import type { PluginContext } from './types'
@@ -485,6 +485,8 @@ export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvis
         tenantId,
         userId,
         role: idpRolesOf(units).parse(role),
+        units,
+        logger: ctx.logger,
       })
       // The IdP (re)admits them: a block its own deprovision set goes; nobody else's does.
       if (await liftIdpBlock(db, { userId, source: provider })) {
@@ -541,8 +543,18 @@ export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvis
     async listMembers({ tenantId }) {
       await requireTenant(ctx, tenantId, pluginId)
       const matrix = roleMatrixIfAny(units)
-      const external = (matrix ? externalRoles(matrix) : []) as MembershipRole[]
-      const staffOnly = external.length > 0 ? notInArray(tenantUsers.role, external) : undefined
+      const staff = matrix && (staffRoles(matrix) as MembershipRole[])
+      const external = matrix && (externalRoles(matrix) as MembershipRole[])
+      // Staff, and the rows a provider wrote in a role the app dropped: it still manages those.
+      const staffOnly =
+        staff &&
+        or(
+          inArray(tenantUsers.role, staff),
+          and(
+            eq(tenantUsers.source, 'idp'),
+            external?.length ? notInArray(tenantUsers.role, external) : undefined
+          )
+        )
       const rows = await db
         .select({
           userId: tenantUsers.userId,
@@ -690,6 +702,8 @@ export function identityFor(c: AppContext, pluginId: string, sso?: SsoCheck): Pl
           tenantId: grants.tenantId,
           userId: user.id,
           role: grants.role,
+          units: host.units,
+          logger,
         })
       }
       let selected: string | null = null
