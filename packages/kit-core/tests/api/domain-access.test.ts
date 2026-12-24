@@ -446,7 +446,11 @@ describe('the kill switch', () => {
     expect(status[A_TASK.name]).toBe('ok')
     expect(perTenantRan).toContain(on.tenantId)
     expect(perTenantRan).not.toContain(off.tenantId)
-    expect(cronRan[0]?.split(',')).toEqual([off.tenantId])
+    // `tenantsOff` also holds every suspended organisation, and other files leave some in the
+    // shared database: judge only this test's two.
+    const told = cronRan[0]?.split(',') ?? []
+    expect(told).toContain(off.tenantId)
+    expect(told).not.toContain(on.tenantId)
   })
 
   it('refuses a plain cron task of the unit while it is off for any organisation', async () => {
