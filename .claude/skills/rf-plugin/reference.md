@@ -145,6 +145,27 @@ example is `packages/plugin-example-feature/plugin.json`. Namespacing by id:
   dormant: its hosts answer 503, the app runs and the log names each problem.
 - A host bound by id answers 404 once its tenant is suspended or deleted, before the plugin's router runs.
 
+**Signed-in visitors**: `publicSites.visitors: true`, or `{ verify, mail }`. It needs an external role in the app and,
+under `multi`, a host bound by id; without them the site stays anonymous.
+
+| Path, the kit's on that host | Takes |
+|---|---|
+| `POST /__auth/request` | `email`, `redirectTo`, `sentTo` (the page to show next), and what `verify` reads. JSON gets `202 { ok: true }`, whatever the address |
+| `GET /__auth/callback`, `POST /__auth/confirm` | the emailed link, and its Continue button |
+| `POST /__auth/logout` | `redirectTo` |
+
+- `verify({ form, ip }, site)` is your human check (Turnstile), run before anything else: anything but `true` refuses.
+  `mail(content, site)` answers `{ subject, html, text, fromName? }`; escape what you put in the HTML.
+- `publicCtx(c).visitor` is `{ userId, tenantId, email, name, role, attrs }` or null, and `c.get('db')` is then limited to
+  the organisation. Filter by it as well: RLS may be off.
+- **The router is asked as an anonymous visitor first.** Set `PUBLIC_SITE_BY_VISITOR_HEADER` to `1` on an answer that
+  would differ for somebody signed in, or answer `no-store` where saying so would reveal the page (a gated 404). Only
+  then is it asked again as the visitor. An answer with neither is everybody's.
+- A copy you store yourself (R2) keeps the header, and is neither read nor written when there is a visitor.
+- `personAttributes: { '<role>': async ({ db, config, logger }, person) => ({ … }) }` in the server entry fills
+  `visitor.attrs`. It runs on each request with a visitor. A throw answers 503; return `{}` for somebody with nothing.
+- Test with `visitorAs(db, { role, tenantId, host })` from the test kit.
+
 ### Notes on the fields
 
 - `workflow` and `durable_object` need `className`. **A `durable_object` also needs `storage` (`"sqlite"`
@@ -206,10 +227,10 @@ mints the session and answers the redirect, refusals included. Namespace `subjec
 | Call | From | Organisation |
 |---|---|---|
 | `register({ email, role, redirectTo, profile? })` | a declared form of the plugin's public site | the host's |
-| `invite({ email, role, host, redirectTo })`, `revokeInvitation({ invitationId })`, `endMembership({ userId })` | a page the caller is signed in on | the caller's |
+| `invite({ email, role, host, redirectTo })`, `revokeInvitation({ invitationId })`, `endMembership({ userId })` | a page the caller is signed in on, the visitor's public site included | the caller's |
 
-- `register` answers `{ profileNonce }`, the same for every address: proof of this browser, for the site's cookie, never the
-  page. Check Turnstile first, call it last, show one message.
+- `register` answers the same for every address, and on a site with `visitors` the kit sets the cookie its
+  `profileNonce` is for. Check Turnstile first, call it last, show one message.
 - Nobody is written until the link is used. `hooks.onExternalMemberAdmitted(tx, event)` then runs in the transaction
   that writes the membership. `event.profile` is what the form sent (4 KB of JSON at most), untrusted, and absent when the link was opened in another browser.
 - `kit.member.joined` and `kit.member.left` follow the commit, best effort, for external people only.

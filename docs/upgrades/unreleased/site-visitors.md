@@ -1,0 +1,57 @@
+---
+breaking: false
+migrations:
+  - "`user_sessions` gains a nullable `site_host` and `email_outbox` a nullable `from_name`"
+areas: [auth, plugins, email, db, api, docs]
+touches_surfaces: []
+requires_surfaces: []
+manual: false
+exports:
+  - row: kit-core/./http/types#AppVariables
+    change: compatible
+  - row: kit-core/./schema#emailOutbox
+    change: compatible
+  - row: kit-core/./schema#userSessions
+    change: compatible
+  - row: kit-core/./units/units#CoreUnit
+    change: compatible
+  - row: kit-sdk/./http#PublicSitesDeclaration
+    change: compatible
+  - row: kit-sdk/./plugin-types#DomainServerSlots
+    change: compatible
+  - row: kit-sdk/./plugin-types#PublicSitesDeclaration
+    change: compatible
+  - row: kit-sdk/./plugin-types#ServerPlugin
+    change: compatible
+  - row: kit-sdk/./public#PublicCtx
+    change: compatible
+---
+
+## What changed
+
+A public site can sign outside people in by an emailed link, on its own host, and show them pages and answers of their own.
+
+- `publicSites.visitors` turns it on for a plugin's or domain's site, and `personAttributes` gives each visitor what the
+  plugin knows about them. `.claude/skills/rf-plugin/reference.md`, "Public site hosts"
+- On such a site, and nowhere else, the kit answers `/__auth/*`. `plugin check` and the gate refuse a public site that
+  declares a form there
+- Mail to an outside person comes from the organisation's name at the `EMAIL_FROM` address, or the name the site gives.
+  Other mail is unchanged
+- The header `x-public-site-by-visitor` is the kit's: it is removed from every public site's answers
+- A site that does not declare `visitors`, and sign-in on the app's own host, work as before, with no new setting
+
+## How to apply
+
+- Run `pnpm db:generate` then `pnpm db:migrate`, before deploying: the migration adds one nullable column to
+  `user_sessions` and one to `email_outbox`, which the Worker version still running ignores. <!-- applies: always -->
+
+## Conflicts to expect
+
+- `packages/kit-core/src/http/middleware/public-sites.ts` → a page can be rendered again for a signed-in visitor, and
+  the visitor's cookies are removed from what a router reads → take the kit's and re-make the app's edit.
+- `packages/kit-core/src/identity/sign-in/site-mail.ts` → the site's own renderer is asked first → take the kit's and
+  re-make the app's edit.
+
+## Verify
+
+- `pnpm gate` passes.

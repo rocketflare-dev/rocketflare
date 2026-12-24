@@ -50,9 +50,9 @@ identity for people outside every organisation".
 | Built (S5): a host binds to a tenant id. Naming the owner by slug still works, deprecated | `packages/kit-core/src/http/internal/public-site-hosts.ts`; CONCEPTS §16 |
 | Built (S4): sign-up into an existing tenant, by registration or invitation | `packages/kit-core/src/identity/sign-in/internal/site-access.ts`, `../site-redemption.ts` |
 | Built (S4): `magic_link_tokens` carries a host, a tenant, a role and the plugin that asked | `packages/kit-core/src/identity/tables/magic-link-tokens.ts` |
-| Built (S4): an external person's link is the bound host's, and its mail names the organisation. S6 gives it the site's own layout | `site-links.ts`, `site-mail.ts` in `packages/kit-core/src/identity/sign-in/` |
+| Built (S4): an external person's link is the bound host's, and its mail names the organisation. Built (S6): the site's own layout | `site-links.ts`, `site-mail.ts` in `packages/kit-core/src/identity/sign-in/` |
 | A session falls back to the oldest membership | `packages/kit-core/src/identity/sessions/internal/sessions.ts:84,172-175` |
-| Public sites have no visitor. They drop `cookie` and `authorization` on the render that fills the cache, and copy every outer variable into it | `packages/kit-core/src/http/middleware/public-sites.ts:86-114,252,271-275` |
+| Built (S6): a site that declares `visitors` has them. Before, sites dropped `cookie` and `authorization` on the render that fills the cache, and copied every outer variable into it | `packages/kit-core/src/http/middleware/public-sites.ts:86-114,252,271-275` |
 | Grants and services cannot see anything about the person but `userId` | `packages/kit-core/src/permissions/conditions.ts:31`; `abilities.ts:30-45` |
 
 What already exists and is reused:
@@ -292,6 +292,31 @@ As built:
   helper sends requests as them. The kit knows nothing of organisations or blocks, so sites builds
   `renderBlock` and its org-isolation check on these, and portal adds the organisation.
 
+As built:
+
+- **`visitors` is `true` or `{ verify?, mail? }`.** The kit has no Turnstile check, so the site supplies one: `verify` runs
+  first and anything but `true` refuses. `mail` is the renderer; the From name is the organisation's unless it says otherwise.
+  Visitors stay off when the app registered no external role, or the host's binding is `unit`.
+- **The session** is a `user_sessions` row with `site_host`, stored as `site:<hash>`, so the main host's lookup cannot find it, in
+  the previous Worker version either. One query per request checks the host, the host's tenant, the expiry, the tenant's
+  status, a block, the platform flag and the membership; the role must be external, and offered by a unit that is on.
+- **The mark is `PUBLIC_SITE_BY_VISITOR_HEADER`** (`@rocketflare/kit-sdk/public`), and the kit strips it from every answer. The
+  router is always asked anonymously first, with no visitor. Only when that answer is marked, or `no-store` or `private`, is the
+  session read and the router asked again. An unmarked copy is served to anybody with no query.
+- **A gated 404 answers `no-store` instead of the mark**, since the mark would reveal the page to whoever reads the copy. Its
+  cost is an anonymous render on every request, because nothing is stored.
+- **A fresh generation is not an option**: declaring `visitors` implies it, so a site cannot forget it.
+- **A form from another origin arrives anonymous** instead of being refused, because sites accept embedded forms today. The
+  `/__auth/*` posts refuse it. A `no-referrer` page may send `Origin: null`, so `confirm` also accepts an unknown origin with the
+  flow nonce, which is in the form and in a `__Host-` cookie.
+- **The kit sets the `profileNonce` cookie itself** when a router called `register`. A plugin still gets the value and can ignore it.
+- **`invite`, `revokeInvitation` and `endMembership` take the visitor from the kit's own record of the request**, never from
+  `c.get('auth')`, which is ignored on a site host.
+- **In development over http** the cookies take the names `cookieJar` already gives the app's own. Deployed ones are unchanged.
+- **`visitorAs(db, { role, tenantId, host, attrs? })`** takes the database, the tenant and the host as well.
+- **Accepted:** pressing Continue on somebody else's link signs the presser in as them. The page names the host alone,
+  because naming the account would show an address to whoever holds a link.
+
 ### S2-lite. Attributes on the visitor (#359, first half)
 
 - `ServerPlugin.personAttributes` is declared per offered external role. It runs once per visitor
@@ -299,6 +324,9 @@ As built:
 - It is attached to the visitor (`visitor.attrs`), never to CASL. Blocks and their services scope
   with it.
 - A loader that throws fails the request closed. A suspended or removed organisation returns `{}`.
+- As built: `personAttributes: { [role]: (ctx: { db, config, logger }, person) => Promise<Record<string, unknown>> }`, plugins
+  only. The kit's gate fails when a key is not a role the plugin offers. The `{}` above is for the
+  plugin's own organisation, a partner's firm; a suspended tenant has no visitor at all, so its loader is not reached.
 - **Later, the full S2:** `attrRef('<pluginId>.<key>')` in CASL conditions, which every ability
   path would load. It is needed only if external users ever reach ability-checked routes.
 

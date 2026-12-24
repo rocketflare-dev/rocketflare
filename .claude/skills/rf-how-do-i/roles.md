@@ -187,7 +187,9 @@ partner: { label: 'Partner', rank: 50, like: 'member', external: true },
   Its powers are the `grants` that name it in a domain or plugin
 - On the app's own host it may sign in, switch organisation and sign out. Everything else answers 403
   `role_confined`, over a session, an API key, the CLI and an MCP token alike
-- Nobody invites a person into it or changes a member to it. An admin may remove one, or change them to a staff role
+- On a public site that declares `visitors` they are signed in by an emailed link, on that host alone, and see what
+  the plugin's pages show them (`.claude/skills/rf-plugin/reference.md`, "Public site hosts")
+- Nobody invites a person into it from the People page or changes a member to it. An admin may remove one, or change them to a staff role
 - **`read ExternalMember`** decides who sees these people in `GET /api/members`: owners and admins, unless you change
   the cell. `?kind=staff` leaves them out for everybody: ask for it wherever a person picks a colleague. In your own
   services, `isExternalRole(ctx, row.role)` (`@rocketflare/kit-sdk/auth`) tells one apart. Without the cell, a group

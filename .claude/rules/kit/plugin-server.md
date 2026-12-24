@@ -49,6 +49,10 @@ Writing an agent: `.claude/rules/kit/agents.md`.
   own query. Null means refuse: the tenant is gone or suspended, or under `multi` the entry names no tenant
   id. An owner named by slug (`resolveOwnerTenant(db, config, slug)`) still works and is deprecated: a slug
   can be renamed and taken by someone else. The entries: `.claude/skills/rf-plugin/reference.md`, "Public site hosts"
+- **A page that differs for a signed-in visitor** (`publicSites.visitors`) sets `PUBLIC_SITE_BY_VISITOR_HEADER`, or
+  `no-store` where that would reveal it, on the anonymous answer: without either, the visitor gets the anonymous
+  page. `publicCtx(c).visitor` carries no ability, so scope every query by its `tenantId` and `attrs`. How: "Public
+  site hosts" there
 - A route that serves a framed PDF or image calls `ctx.embeddable(row.contentType)` before any 304.
   `responseHeaders` and `cspSources` add headers and exact https origins; a kit header, a wildcard or `'unsafe-inline'` stops the
   app at start. The app copies a unit's `cspSources` into the policy in `apps/web/src/ui/public/_headers`, which the SPA

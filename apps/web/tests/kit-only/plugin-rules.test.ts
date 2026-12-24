@@ -190,6 +190,11 @@ describe('public sites', () => {
     expect(publicSiteIssues([site], 'www.example.com')[0]).toMatch(/app's own host/)
   })
 
+  it('refuses a form under the paths the kit signs visitors in on', () => {
+    const forms = [{ path: '/__auth/request' }]
+    expect(publicSiteIssues([{ ...site, forms }])[0]).toMatch(/the kit's own/)
+  })
+
   it('refuses a form path that is not exact and absolute, or a limit over the max', () => {
     for (const path of ['forms/contact', '//forms', '/forms?x=1', '/forms/:id', '/forms/*']) {
       expect(publicSiteIssues([{ ...site, forms: [{ path }] }])[0]).toMatch(/exact absolute path/)

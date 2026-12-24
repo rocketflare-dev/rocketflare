@@ -613,7 +613,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.16.0",
-      "digest": "2ae24327de09b0e28fbdba07bbf028732d75a3ff30d871d2a25afd0698965f84",
+      "digest": "e2526c8aac8f85027219f5520d220de10764ec6f904936b0b2e57f58efcdd62e",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -693,7 +693,7 @@
         "src/http/lazy-router.ts": "dfb945a1fceec225431271476a7612df492aac133527ec9a88398126c7cb5fbe",
         "src/http/load-once.ts": "9be1a121987f34af83d394e110b71962e94a72596be9318309a252c6aec2677c",
         "src/http/middleware/CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
-        "src/http/middleware/README.md": "101f8cb53a233ec12b09f93758de335457977e116b9206f736b7470f5810be76",
+        "src/http/middleware/README.md": "3ac7ba3043f036a74a351b3e8131f811bacb0a633721a59e8e7249a9382ec472",
         "src/http/middleware/app-build.ts": "af0f9ee6818b8e61cecf524ba1689c35259cbf57570cd3a0e896956b9f889fa4",
         "src/http/middleware/auth.ts": "db18b47d6c1446db151ef4f9d28a16ae7bf302a47ae7bbed35a2afd1229d2c5e",
         "src/http/middleware/body-limit.ts": "936551bd7a880ae9eae769f859a33d81b21e034edfc513edbdecee50c2d7929e",
@@ -1021,7 +1021,7 @@
         "tests/config/logger-browser.test.ts": "0c09e241899e415a9fe5c9854474c0daf190dbf4146dac9aee3f5c0587caa92f",
         "tests/config/logger-errors.test.ts": "6a596d9a9507fd3f49ad98d85e1a158955b864bd4a8c67a9caf356551e2cee39",
         "tests/config/observability.test.ts": "52ad6b9562373760714b5b46e793417cdda1fe5cf0bb02a1f336771d20762763",
-        "tests/config/outgoing-email.test.ts": "3f47932ea908b6f63767785ffbcfc4bff0e752dc55b3a63bfe41af8095e1853a",
+        "tests/config/outgoing-email.test.ts": "530b7a55d37d45d3c642e8a06371e8f24ee3d366b8916364cdc6004b63b3394a",
         "tests/config/outside-mounts.test.ts": "23cecb4c57e2bb983fad944c195c69e6a000c001cdd3704ffd75bb5206c1cf25",
         "tests/config/permissions.test.ts": "14cb40fa6f56a404e03f6560e275c78f1e46c03be02e16c2a7a184796665c931",
         "tests/config/plugin-login-methods.test.ts": "3245888ea532807a146eec2ae3d195624aec55b23056425069db45ab62298d9a",
@@ -1481,7 +1481,7 @@
     "kit-sdk": {
       "name": "@rocketflare/kit-sdk",
       "version": "1.16.0",
-      "digest": "006281b3769c63bc2182de1b5341a7c3c7f5dc7dc226456a7f043c3985240f71",
+      "digest": "9c478f06bf3017aefe68da3f0a699ec90f0fc1884b6586acaf6d5d78c4106c3f",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1558,7 +1558,7 @@
         "tests/api/security/plugin-upload-confirm-rechecks-permission.test.ts": "0598db2460a2b927fb21ca5469b25665b4b4a4901355e5abcfd11ee604ee9afa",
         "tests/api/security/stream-chat-tool-judgement.test.ts": "71358d6c0e3f7bde9f90a9b6c330eb8e2b8838d064624b228a256fdab2d8e98b",
         "tests/api/security/stream-chat-unpriced-under-unit-cap.test.ts": "bd985d6c01f0f0d7da55bcf8260082da9b64d5dfd0398d27cb0175b4ebf7e1b6",
-        "tests/api/site-visitors.test.ts": "8c9a50b49531a46e1b66b6d024ac68f2efa0d26854538646cdb021869545d50a",
+        "tests/api/site-visitors.test.ts": "96acddea38ba383944d86fcc0138fab11d8431f9565828ce0c85702731824923",
         "tests/api/store-file.test.ts": "e718228be9afe6a22ed546f96fa787fe8970260150b40704757f1c8fea0eb065",
         "tests/api/unit-ai-structured.test.ts": "aea361178ed97a839a679b13481ee6a504fdf44e4b5278200ade1d157d756d3f",
         "tests/config/assembly.test.ts": "32f3fae4baf3cc86de7672ea502e1d7d94192109817f6e0fc044bd4a77dc347d",

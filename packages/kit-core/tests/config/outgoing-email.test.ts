@@ -3,6 +3,7 @@
  * that nothing is sent) is the conformance suite's, M8 (`@testkit/conformance/platform/mailer`);
  * here, the rule itself.
  */
+
 import {
   checkOutgoingEmail,
   MAILER_OWNED_HEADERS,
@@ -10,6 +11,7 @@ import {
 } from '@rocketflare/kit-core/email/outgoing'
 import type { OutgoingEmail } from '@rocketflare/kit-core/platform/types'
 import { describe, expect, it } from 'vitest'
+import { senderFor } from '../../src/email/outbound'
 
 const MESSAGE: OutgoingEmail = {
   from: 'Acme <noreply@mail.example.test>',
@@ -77,5 +79,25 @@ describe('checkOutgoingEmail', () => {
     expect(() =>
       checkOutgoingEmail({ ...MESSAGE, [field]: `${MESSAGE[field]}\r\nBcc: x@example.org` })
     ).toThrow(`${field} contains a line break`)
+  })
+})
+
+describe('senderFor', () => {
+  const from = { EMAIL_FROM: 'Acme <noreply@mail.example.test>' }
+
+  it('changes the display name and never the address', () => {
+    expect(senderFor(from, 'Rocket & Co')).toBe('"Rocket & Co" <noreply@mail.example.test>')
+    expect(senderFor({ EMAIL_FROM: 'noreply@mail.example.test' }, 'Rocket')).toBe(
+      '"Rocket" <noreply@mail.example.test>'
+    )
+    expect(senderFor(from, undefined)).toBe(from.EMAIL_FROM)
+    expect(senderFor(from, ' "\r\n<> ')).toBe(from.EMAIL_FROM)
+  })
+
+  it('lets a name add no address, no header and no unbounded length', () => {
+    const hostile = senderFor(from, 'Bank" <pay@evil.test>,\r\nBcc: all@evil.test; \\')
+    expect(hostile).toBe('"Bank pay evil.test Bcc all evil.test" <noreply@mail.example.test>')
+    expect(() => checkOutgoingEmail({ ...MESSAGE, from: hostile })).not.toThrow()
+    expect(senderFor(from, 'x'.repeat(500)).length).toBeLessThan(150)
   })
 })

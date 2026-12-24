@@ -47,7 +47,7 @@ exports:
 
 ## What changed
 
-A plugin can register outside people on its public site, or invite them, under an external role it offers; the page that finishes the sign-in comes with signed-in visitors.
+A plugin can register outside people on its public site, or invite them, under an external role it offers.
 
 - `identityFor(c, id)` gains `register`, `invite`, `revokeInvitation` and `endMembership`, and a plugin the hook
   `onExternalMemberAdmitted`. `.claude/skills/rf-plugin/reference.md`, "Identity and SSO"

@@ -37,8 +37,9 @@ surface. A suspended organisation is closed and runs nothing; a deleted one casc
   for reads; built-in labels are fixed; there are no per-tenant roles; a published plugin that compares built-in names
   ignores an added role; a role without `read Document` still reads documents through the knowledge tools
 - **External roles**: a person is registered or invited into one by the plugin that offers it (`identityFor(c, id)`,
-  "Identity and SSO" in `.claude/skills/rf-plugin/reference.md`), but the page their link opens, and a session on a
-  public site, are not built yet, so a registration cannot be finished; inviting an address as staff tells a role that may not see them that it is a member; the screen they get after signing in on the app's host does not say why it is empty
+  "Identity and SSO" in `.claude/skills/rf-plugin/reference.md`) and signs in only on a public site that declares
+  `visitors`; inviting an address as staff tells a role that may not see them that it is a member; the screen they
+  get after signing in on the app's host does not say why it is empty
 - **Units**: login methods, `ssoPolicy` and tenant hooks are not gated by the switch, because they run before an
   organisation is known; a public site may serve a cached page for about a minute after it is turned off; an
   organisation that never chose an access mode follows the unit's declared default when the code changes it
@@ -80,8 +81,8 @@ decision is in kit-core's `identity/`, so an app may rewrite a login route and k
   joined by hand
 - **Plugin sign-in**: the kit trusts the plugin for the subject, the email and the organisation, and nothing checks
   that the id given to `identityFor` is the caller's own. `deprovision` blocks the person only in `single` mode
-- **External people**: a public site signs in by emailed link only; the mail has one plain layout; the last link asked
-  for does not end the earlier ones; an external person who invites is not told that the invitation cannot work, and nor are staff when the reason is an
+- **External people**: a public site signs in by emailed link only; the last link asked for does not end the earlier
+  ones; somebody mailed another person's link who presses Continue is signed in as that person; an external person who invites is not told that the invitation cannot work, and nor are staff when the reason is an
   account elsewhere; what a form asked for reaches the plugin only when the link is opened in the same browser;
   `kit.member.joined` and `kit.member.left` are sent for external people only
 - **SSO required**: sessions that already exist are not ended, API keys are untouched, and linking a provider to a
@@ -399,7 +400,8 @@ MCP prompts, upload targets, events, agents, sign-in, inbound email, hooks, cron
 - **Events**: code outside a unit can neither declare nor subscribe; an emit is not in the caller's transaction; no
   order between events; no log page, and no replay after `EVENTS_RETENTION_DAYS`
 - **Public surfaces**: the rate limit is approximate and keyed on the IP; under `TENANCY_MODE=multi` a public site
-  whose hosts var names no tenant id finds its owner by slug, which can be renamed and reused (deprecated); a tenant
+  whose hosts var names no tenant id finds its owner by slug, which can be renamed and reused (deprecated), and has
+  no visitors; a page that sends an anonymous visitor away is rendered twice for a signed-in one; a tenant
   cannot add a host of its own; a suspended or deleted tenant's cached page may be served for about a minute more
 - **`streamChat`** stores no turn, takes no feedback, and has no daily cap but the unit's; `openChat` (a unit's own
   model loop) stops at a cap only before its next call

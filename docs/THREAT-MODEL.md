@@ -40,7 +40,7 @@ counts as deployed.
 | Member | Use what the CASL matrix grants in their tenant; see documents visible to them | Reach another tenant; read a restricted document; raise their own role |
 | Admin | Manage their tenant within the matrix | Create or remove an owner; extract a stored credential |
 | Owner | Everything in their tenant | Reach another tenant |
-| Outside person (a role marked `external`, or one the app no longer declares) | On the app's host: sign in, switch organisation, sign out. Elsewhere, what a plugin's grants name for the role | Reach any other route over a session, key, CLI or MCP token; be raised by a group's grant; appear to staff without `read ExternalMember`; become staff through an identity provider |
+| Outside person (a role marked `external`, or one the app no longer declares) | On the app's host: sign in, switch organisation, sign out. On a public site that declares `visitors`: what its router shows them. Elsewhere, what a plugin's grants name for the role | Reach any other route over a session, key, CLI or MCP token; use a site's session on another host or on the app's; see a page made for somebody else; be raised by a group's grant; appear to staff without `read ExternalMember`; become staff through an identity provider |
 | API key | Act as its tenant and role, within its stated scopes and expiry; read its creator's profile, and with a write scope edit it (`PATCH /api/me`, which the CLI uses) | Exceed either; create another key; reach `/api/admin/*`; list or act in its creator's other organisations, invitations or access requests |
 | Support, global admin | Cross-tenant work through `/api/admin/*` and the audited entry path | Keep elevated access after losing the role |
 | Document author (including a colleague or an uploaded file's source) | Supply text that the model reads | Steer another user's model turn into disclosure or an action |
@@ -258,6 +258,17 @@ and the tests are the control.
 - Public mounts are confined to `/api/hooks/<id>`, rate-limited per IP and body-capped before the
   router runs. A public site gets the strict public CSP, and a cacheable request reaches its
   router without `Cookie` or `Authorization`.
+- **A signed-in visitor of a public site** (`publicSites.visitors`, `publicCtx(c).visitor`) is decided by the kit on
+  each request that needs them: a session made for this host and its organisation, a membership there, an external
+  role, and a plugin offering it that is on. A staff or global admin session is anonymous there. The render a cache
+  keeps never has a visitor, and an answer made for one is never stored. The visitor is no `c.get('auth')` and has no
+  ability: **what a page shows them is the plugin's to decide, by its own queries**. A form posted from another origin
+  arrives with none.
+- `/__auth/*` on such a site takes posts from its own origin only, and opening an emailed link uses nothing. The
+  Continue button binds the sign-in to the browser that opened the link, not to the person it was mailed to: whoever
+  talks somebody into pressing it on the attacker's own link signs them in as the attacker. The link's token is in
+  the query of one `no-store`, `no-referrer` page. The kit logs only the path; what the platform records of a URL is
+  the operator's setting, as for the app's own links.
 - A public site host's organisation (`publicCtx(c).site`) is the deployment's config read by the kit, never
   the request's or the plugin's. `tenant.by` says whether the config named it by id.
 - An external person's link (`identityFor(c, id).register` and `.invite`,
