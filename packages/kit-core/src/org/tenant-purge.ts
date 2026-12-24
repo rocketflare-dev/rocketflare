@@ -16,6 +16,7 @@
 import type { JobOf } from '@rocketflare/kit-contracts/registry/jobs'
 import { purgeTenantObjects } from '../files/internal/storage'
 import type { JobContext } from '../jobs/internal/consumer'
+import { bumpPublicSiteSwitches } from './internal/public-site-switch'
 import { runTenantDeletedHooks } from './internal/tenant-creation'
 
 export async function handleTenantPurge(
@@ -30,6 +31,16 @@ export async function handleTenantPurge(
   // entirely. Both halves are idempotent, so a retry re-running the hooks costs nothing.
   await runTenantDeletedHooks(ctx.db, tenantId, ctx.units, ctx.env, ctx.logger)
 
+  // Both are tried on every delivery, so an outage of one never costs the other its retries.
+  const outcomes = await Promise.allSettled([
+    // The public pages an edge still holds: nothing on a cache hit asks whether the tenant exists.
+    bumpPublicSiteSwitches(ctx.platform.publicSiteSwitches, ctx.units),
+    purgeStorage(ctx, tenantId, tenantSlug),
+  ])
+  for (const outcome of outcomes) if (outcome.status === 'rejected') throw outcome.reason
+}
+
+async function purgeStorage(ctx: JobContext, tenantId: string, tenantSlug?: string): Promise<void> {
   const storage = ctx.platform.storage
   if (!storage) {
     // Permanent, so ACK rather than throw: no R2 binding means no objects were ever written, and

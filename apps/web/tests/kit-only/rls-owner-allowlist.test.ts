@@ -16,6 +16,8 @@ const ALLOWED: Readonly<Record<string, string>> = {
     'withAccountAuth: what a person belongs to spans organisations',
   'kit-core/src/identity/sign-in/sso-policy.ts':
     'whether an email must use single sign-on is asked of every organisation; unseen would mean no',
+  'kit-core/src/org/internal/public-site-tenant.ts':
+    "a public host's organisation is the one its config names by id, not the caller's",
   'kit-core/src/org/internal/tenant-creation.ts':
     'the ownership limit counts every organisation a person owns; which organisation owns a public surface',
   'kit-core/src/org/invitations.ts':

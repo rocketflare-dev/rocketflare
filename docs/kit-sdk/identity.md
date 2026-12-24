@@ -163,6 +163,7 @@ function. Declared in `packages/kit-core/src/org/internal/tenant-creation.ts`.
 The tenant that owns a public surface.
 
 ```ts
+async function resolveOwnerTenant( db: KitDatabase, config: Pick<CoreConfig, 'TENANCY_MODE'> ): Promise<Tenant | null>
 async function resolveOwnerTenant( db: KitDatabase, config: Pick<CoreConfig, 'TENANCY_MODE'>, ownerSlug?: string ): Promise<Tenant | null>
 ```
 

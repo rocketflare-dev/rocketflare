@@ -40,7 +40,9 @@ import {
   NotFoundError,
   UnauthorizedError,
 } from '@rocketflare/kit-core/http/errors'
+import type { PublicSiteBinding } from '@rocketflare/kit-core/http/internal/public-site-hosts'
 import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
+import { publicSiteBindingOf } from '@rocketflare/kit-core/http/middleware/internal/public-site-binding'
 import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
 import { makeDefer } from '@rocketflare/kit-core/http/route-helpers'
 import type { AppContext } from '@rocketflare/kit-core/http/types'
@@ -53,14 +55,33 @@ import type { PluginContext } from './types'
 /** The prefix every public mount lives under; the plugin's id is the next segment. */
 export const PUBLIC_MOUNT_ROOT = '/api/hooks'
 
+/**
+ * The kit's reading of a public site's hosts var: each host, whose organisation it is and the site
+ * it shows. `publicSiteHosts(config, 'SITES_HOSTS')` is for `publicSites.hosts`, a cron or an admin
+ * route; a request on the site reads its own binding from `publicCtx(c).site`.
+ */
+export {
+  type PublicSiteBinding,
+  type PublicSiteHostProblem,
+  type PublicSiteHostsResult,
+  type PublicSiteTenant,
+  publicSiteHosts,
+} from '@rocketflare/kit-core/http/internal/public-site-hosts'
 /** See `@rocketflare/kit-core/http/middleware/public-sites`: a page's own additions to the public CSP. */
 export { PUBLIC_SITE_PAGE_CSP_HEADER } from '@rocketflare/kit-core/http/middleware/public-sites'
+/** The active tenant a binding names, or null: it is gone, suspended, or the config names none. */
+export { resolvePublicSiteTenant } from '@rocketflare/kit-core/org/internal/public-site-tenant'
 
 export interface PublicCtx extends PluginContext, BackgroundMethods {
   /** `APP_URL` — the origin a third party is told to call back, and to redirect a browser to. */
   readonly appUrl: string
   /** The unit whose public mount or public site is answering (from `/api/hooks/<id>`). */
   readonly unitId: string | undefined
+  /**
+   * On a public site host, the host's binding as the deployment's config gives it; absent on a
+   * public mount. `resolvePublicSiteTenant(ctx.db, ctx.config, ctx.site)` is its organisation.
+   */
+  readonly site?: PublicSiteBinding
   /**
    * Call once the handler has proved which organisation the request is about: 404
    * `domain_unavailable` while this unit is turned off there. One primary-key read.
@@ -124,11 +145,13 @@ export function publicCtx(c: AppContext): PublicCtx {
     actor: PUBLIC_ACTOR,
   }
   const unitId = publicUnitOf(c)
+  const site = publicSiteBindingOf(c)
   return {
     ...base,
     ...backgroundMethods(base),
     appUrl: base.config.APP_URL,
     unitId,
+    ...(site ? { site } : {}),
     requireOn: async tenantId => {
       if (unitId && (await isUnitOff(base.db, tenantId, unitId))) {
         throw new DomainUnavailableError(unitId)

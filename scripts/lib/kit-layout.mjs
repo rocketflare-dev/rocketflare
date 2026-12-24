@@ -452,6 +452,12 @@ export const LAYOUT = Object.freeze({
         'the build the Worker runs on every API answer (`X-App-Build`) and its reader, public: the app mounts it on `/api/*` and its health route answers the build',
       'http/validation-message.ts':
         "the words of a 400 validation_failed message in the app's chosen wording (`VALIDATION_MESSAGES`), private beside `validate`, which is its only caller",
+      'http/internal/public-site-hosts.ts':
+        "the one parser of a public site's hosts var, kit-internal: the public-sites middleware, provisioning and kit-sdk (for plugins) read it",
+      'http/middleware/internal/public-site-binding.ts':
+        "the binding of the public host a request arrived on, kit-internal: the public-sites middleware records it, kit-sdk's `publicCtx` reads it",
+      'org/internal/public-site-tenant.ts':
+        'the organisation a public host is bound to, kit-internal: kit-sdk re-exports it for plugins',
       'http/lazy-router.ts':
         'a mount whose router is a loader, loaded on its first request and dispatched in the same context, public: the app mounts with it (worker-startup plan §2.4)',
       'http/outside-mounts.ts':

@@ -64,7 +64,7 @@ The names units import and the guides name, by package and subpath (generated). 
 |jobs:{jobCtx,JobCtx,JobHandler,perTenantTask}
 |knowledge:{EntityTypeRegistration,ingestDocument,ingestDocumentFile,ingestPlatformDocument,knowledgeSearchTool,searchKnowledge}
 |plugin-types:{AnyServerDomain,AnyServerPlugin,AnyUiDomain,AnyUiPlugin,PluginRouteTier,ServerPlugin,ServerUnit,UiPlugin,UiUnit}
-|public:{memberCan,PUBLIC_MOUNT_ROOT,publicCtx,PublicCtx}
+|public:{memberCan,PUBLIC_MOUNT_ROOT,publicCtx,PublicCtx,publicSiteHosts,resolvePublicSiteTenant}
 |schema-symbols:{activityEvents,agentRuns,documents,groups,integrationConnections,tenantIsolation,tenantRef,tenants,tenantUsers,timestamps,users}
 |secrets:{openSecret,sealSecret,signState,verifyState}
 |types:{Database,KitConfig,KitSchema,PluginConfig,PluginContext}
