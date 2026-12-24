@@ -98,6 +98,8 @@ mode = "smart"                          # `pnpm provision neon` writes region = 
 #                  # raise it, raise it identically in wrangler.staging.toml (parity test).
 
 [observability]
+# A URL's query string can hold a sign-in link's token: kept out of every log and trace.
+redact_query_string = true
 [observability.logs]
 enabled = true
 head_sampling_rate = 1

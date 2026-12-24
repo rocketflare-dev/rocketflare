@@ -677,7 +677,8 @@ export function publicSitesMiddleware(
     const { site, binding } = claim
     bindPublicSite(c, binding)
 
-    const visitors = siteHasVisitors(unitsOf(c), site.declaration, binding)
+    const visitors =
+      !!site.declaration.visitors && siteHasVisitors(unitsOf(c), site.declaration, binding)
     if (visitors && url.pathname.startsWith(SITE_AUTH_PREFIX)) {
       const { answerSiteAuth } = await loadSiteAuth()
       return answerSiteAuth(c, { ...site, binding })

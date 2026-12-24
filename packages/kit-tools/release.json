@@ -613,7 +613,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.16.0",
-      "digest": "93472934e9c2451222f7e6eb74fe8c20aa6937aec9756f09204988979e7d3b81",
+      "digest": "b53e9794fbf21b64e212fd00321d81490c36765215c6abb95c35ce1a4d71c191",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -715,7 +715,7 @@
         "src/http/middleware/public-site-auth.ts": "c56468704f6f8d533d27123fbbadbc9318b8b4a24b01a42c9321a7989ccad2de",
         "src/http/middleware/public-site-claims.ts": "2129cb098e96ad997e5b184a1c559b3aaf0dfc953f9201dde952ca616cd116cc",
         "src/http/middleware/public-site-visits.ts": "25e739910d0c87de58dd184b4ec68a29c6f830994f16bdea90d5ea1002d492c9",
-        "src/http/middleware/public-sites.ts": "9a12bed56333dc442b9cbd86f04468524bb647dc3ab885aa67b509c2be7fa4a3",
+        "src/http/middleware/public-sites.ts": "187e72748277a6a41c3f30a38dba13c974b2babd082fda239aff9a2b774bb484",
         "src/http/middleware/rate-limit.ts": "aafe36a2d0592186a6648802be1b1232be2660fa077ee8911ca2aea2f643cd5e",
         "src/http/middleware/request-logger.ts": "30ed8d6565ac9d650b6701917bd9864a2d842f491886c469c25eb9d67e5d88ba",
         "src/http/middleware/response-headers.ts": "a4216e61b6da669bdcd501840bd3a903f02864a58836175c3e8a1c0e5b73944e",
@@ -1942,7 +1942,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.16.0",
-      "digest": "36f091badec8407e5dd63391f1cadc41b259ceb9ec92cc64f60ca6be3e1aa748",
+      "digest": "88b2ed9c4043b3879ca98f124c3548a5bdfd0e5bddc9ba7eabbe4201a571b5b2",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -2305,8 +2305,8 @@
         "tests/config/fixtures/sealed-tree.ts": "ae6ac96877e67225c442b91663a8c9547ff780a8ba5615e8c28726b604685e19",
         "tests/config/fixtures/upgrade-kit.ts": "7ec88b212e1a41de6432a99c6d2a1a90c498b7835d00e4cb1bbc141d6534c43b",
         "tests/config/fixtures/upgrade-run.ts": "b66de7d07cf9f0be26787810cfc157c8af582c319e9b890fea6e73ae6d44ec90",
-        "tests/config/fixtures/wrangler.staging.toml": "fd1765ad793aac843a56dafda8952682db2a9dd461812f62d2d1b08c00c52971",
-        "tests/config/fixtures/wrangler.toml": "dfd57c8fdf030ae41e2b4a9abdbf36f63c5f779bd3df88af3c5fb9d21baad899",
+        "tests/config/fixtures/wrangler.staging.toml": "b1a08acd448779378c9a636391dca2968466f467509136a18fdcf3d0a51bb6f6",
+        "tests/config/fixtures/wrangler.toml": "635d978992b37226bbae21a31dc5fd8fdc2e176648232f0a03f4570818e0d601",
         "tests/config/gate-changed.test.ts": "86299a736e93c98ee5590140599972cb0286957414adcaaea8644bc6df73e2a6",
         "tests/config/gate-record.test.ts": "1e602345bce335913d7e848df8566368efb14ed44d78aef555c5d4ac8d96901f",
         "tests/config/gate.test.ts": "e2ef263fd7d9b22fd05b173073276c73977150661df9b5ca33b38572b1147810",
