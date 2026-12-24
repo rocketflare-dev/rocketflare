@@ -6,6 +6,8 @@ touches_surfaces: []
 requires_surfaces: []
 manual: false
 exports:
+  - row: kit-contracts/./checks#KIT_CHECK_KEYS
+    change: compatible
   - row: kit-contracts/./plugins/api#SharedPlugin
     change: compatible
   - row: kit-contracts/./plugins/types#SharedPlugin
