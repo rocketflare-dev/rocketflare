@@ -1,295 +1,259 @@
-# External people: kit seams for consumers and outside organisations
+# External people: kit seams for partner and member portals
 
-Status: design, not started. Target: kit 1.1 (additive; nothing here changes a 1.0 public row).
-Read against `main` at 5344cd79e.
+Status: in progress on `kit/external-people`. Target: kit 1.17.0, which ships every seam v1 needs in one minor. The
+seams are additive, so nothing here changes a 1.x public row.
+
+This revision was read against `main` at 0caffe4df (1.15.0), on 2026-12-24, so its line numbers are
+from then. "Row-level security" below covers what 1.16.0 changed. It replaces the
+2026-12-07 design, which had a second SPA shell per host (S3 "areas") and separate `consumers` and
+`portal` plugins. The commercial side is `rocketflare-commercial-plugins/docs/plans/consumers-and-portal.md`.
+The first app to use it is RocketCRM's partner portal.
 
 ## Why
 
-Two kinds of people sign in to an app but are not its staff:
+Some people sign in to an app without being its staff:
 
-- **Consumers (B2C).** People who register on a tenant's public site, sign in there, and see
-  pages that anonymous visitors do not. The app chooses the word they see ("member", "customer",
-  "subscriber"). The kit's own `member` role is a different thing, so the design never calls them
-  members.
-- **Outside organisations (B2B).** People at a customer, supplier or partner company who sign in
-  to a portal on its own hostname, one host per relationship kind. The portal looks like the app
-  (the kit chrome) and shows different content.
+- **Members (B2C):** people who register on a tenant's public site and see what anonymous visitors
+  do not.
+- **Organisations' people (B2B):** a partner's, customer's or supplier's staff, who see their own
+  firm's records, manage their colleagues and use tools the app offers them.
 
-Both are meant to be plugins. Neither can be one today. CONCEPTS §1 says so in its known gaps:
-an identity for people outside every organisation, other than a link or an API key, is not
-built. This plan lists the seams the kit needs so that a plugin can build either one without editing kit code.
+In the docs both are **external users**, as opposed to staff. CONCEPTS §1 lists the gap: "no
+identity for people outside every organisation".
 
 ## Settled
 
-- **Tenants are tenants.** An outsider is a person with a membership *in the owner tenant*, under a
-  role that holds almost nothing. An outside company is a row a plugin keeps, never a tenant. No
-  linked tenants (#280, #288).
-- **One session kind.** Plugins never write `user_sessions`, cookies or `tenant_users`
-  (`.claude/rules/kit/plugin-server.md`, "Signing people in"). Every seam below mints the kit's own session.
-- **Additive.** Each seam is a new optional slot, a new option or a new table. A 1.0 app that
-  installs neither plugin sees no change.
+- **Tenants are tenants.** An external user holds a membership *in the owner tenant*, under an
+  external role. An outside company is a plugin's row, never a tenant. No linked tenants (#280,
+  #288).
+- **One session kind.** Plugins never write `user_sessions`, cookies or `tenant_users`; the kit
+  mints every session.
+- **External users live on site hosts.** They sign in on a public site's host and see it there,
+  as pages, gated pages and app blocks (see the commercial plan). There is no second kit shell.
+  On the app's own host, an external user can only sign out.
+- **The kit knows nothing of organisations or tiers.** It gives a visitor and that visitor's
+  attributes. Sites defines what a block sees, and the `portal` plugin fills it in.
+- **v1 limits:**
+  - sign-in by magic link only
+  - joining by invitation or registration only, never by email domain
+  - no agent runs or chat for external users until S7.
 
 ## What is missing today
 
 | Gap | Where |
 |---|---|
-| A plugin cannot offer a role. No base role sits below `member`, and `member` reads the members list, chat and documents | `.claude/skills/rf-how-do-i/roles.md`, "Known gaps"; `packages/kit-core/src/permissions/roles.ts:246-299` |
-| No role can be kept out of the main shell. `ProtectedRoute` checks only signed-in and has-a-tenant, and `Layout` always renders the app's one nav | `packages/kit-ui/src/components/guards/ProtectedRoute.tsx:28-44`; `packages/kit-ui/src/components/shell/Layout.tsx:89` |
-| No signed-in surface on another host. `publicSites` is GET/HEAD plus form POSTs, drops `cookie` and `authorization` on a render that fills the cache, and refuses to cache a `Set-Cookie` | `packages/kit-core/src/http/middleware/public-sites.ts:233-258, 406-413, 475-481` |
-| No sign-up into an existing tenant. `SIGNUP_MODE=open` creates a personal workspace, and nothing can hook `admitUser` or `onNoTenant` | `packages/kit-core/src/identity/admission.ts:151-229, 311-370` |
-| The identity seam takes only an `IdpAppRole` | `packages/kit-sdk/src/identity.ts:153, 223, 299` |
-| Grants cannot see the person. `RoleGrant` gets the role, features and domain roles, but no user id and no attributes | `packages/kit-core/src/permissions/internal/abilities.ts:47`; #280 "Plugin grants can't see the person" |
-| A host binds to a tenant by slug, and a slug can be renamed or reused | `docs/CONCEPTS.md` §16, "Public surfaces"; `packages/kit-core/src/org/internal/tenant-creation.ts:304` |
+| A confined role (`AddedRole.confinedTo`) copies `member`'s cells, `read TenantMember` included. `invite`, `idp` and `countsAsMember` are not forced, and a plugin cannot offer a role | `packages/kit-contracts/src/registry/roles.ts:34,70`; `packages/kit-core/src/permissions/roles.ts:348-366`; `.claude/skills/rf-how-do-i/roles.md`, "Known gaps" |
+| Staff list every member, so they would list every external user too | `packages/kit-core/src/org/members.ts:63-100` |
+| A host binds to a tenant by slug, which can be renamed or reused | `resolveOwnerTenant`, `packages/kit-core/src/org/internal/tenant-creation.ts:311-328`; CONCEPTS §16 |
+| No sign-up into an existing tenant. `identityFor` has only `signIn` and `provision`, which take an `IdpAppRole` | `packages/kit-sdk/src/identity.ts:153,223,253-274`; `packages/kit-core/src/identity/admission.ts:186,363,422` |
+| `magic_link_tokens` carries no host, tenant or role | `packages/kit-core/src/identity/tables/magic-link-tokens.ts:10-28` |
+| Links and mail are built from `APP_URL` and `APP_NAME` | `magic-link-sign-in.ts:63,109`; `packages/kit-core/src/org/invitations.ts:75`; `packages/kit-core/src/email/outbound.ts:135-211` |
+| A session falls back to the oldest membership | `packages/kit-core/src/identity/sessions/internal/sessions.ts:84,172-175` |
+| Public sites have no visitor. They drop `cookie` and `authorization` on the render that fills the cache, and copy every outer variable into it | `packages/kit-core/src/http/middleware/public-sites.ts:86-114,252,271-275` |
+| Grants and services cannot see anything about the person but `userId` | `packages/kit-core/src/permissions/conditions.ts:31`; `abilities.ts:30-45` |
+
+What already exists and is reused:
+- the confined role's fence (`refuseConfinedRole`, `packages/kit-core/src/http/middleware/auth.ts:485-501`), which covers cookies, keys, MCP tokens, `/oauth/authorize`, `/ws`, agent runs and chat
+- `tenant_departures` (`admission.ts:142-158`)
+- public mounts (`publicCtx`, `memberCan`)
+- the development rule that allows a `*.localhost` request's own origin
+- the kit's agent budgets.
+
+## Row-level security (since 1.16.0)
+
+Under `TENANCY_MODE=multi` a signed-in request's `db` is limited to its organisation by default;
+public routes keep the owner's handle. For the seams:
+
+- **A visitor's render is scoped.** When S6 resolves a visitor, the nested dispatch gets
+  `tenantDatabase(db, <the host's tenant>)`. The outer context and the render that fills the cache
+  keep the handle they have today.
+- **Registration crosses organisations on purpose.** Finding a user by email, and reading or
+  writing `magic_link_tokens`, need the owner's handle. Each use carries a comment saying why, and
+  the tenant is always the host binding's.
+- **A missing `asDatabaseOwner` shows as missing rows, not an error**, so S1′, S4 and S6 run their
+  security tests with `TENANT_SCOPE_MODE=enforce`, and the ones that prove isolation with `off` too:
+  the `tenantId` filter must hold by itself.
+- **New columns and tables** keep `tenantIsolation()`, or their reason in `RLS_EXCLUDED_TABLES`.
 
 ## The seams
 
-Build them in the order S1, S5, S2, S4, S3, S6. A B2B portal plugin needs S1–S5 and a B2C plugin
-needs S1, S4, S5 and S6. Each seam lands with its CONCEPTS section, ledger rows, a porting-note
-fragment, `docs/plugin-api.md`, and a conformance suite for any contract a sealed caller depends on.
+1.17.0 builds S1′, S5, S4, S6 and S2-lite. Each slice lands with its CONCEPTS known-gaps change, a
+porting-note fragment, `docs/plugin-api.md`, ledger rows and a mutation table. S1′, S4 and S6 each
+get a fresh-agent attacking review before merge.
 
-A fresh-agent attacking review of the first draft found five blockers and nine other problems.
-They are folded into the seams below and listed under "Review findings" at the end.
+### S1′. External roles, built on the confined role (#358)
 
-### S1. Plugin-offered roles and an `external` base
+- **`external: true` on `AddedRole`.** It is a flag, not a third `RoleBase`, so `MembershipRole`
+  is unchanged.
+  - An external role starts from an empty matrix. Its only core cell reads the tenant's name and
+    brand.
+  - It forces `confinedTo: []`, `invite: false`, `idp: false` and `countsAsMember: false`, and
+    `checkMatrix` refuses any other value. Domain grants already skip confined roles.
+  - The confined fence then holds on the main host: only the session paths and sign-out resolve.
+    Keys, MCP tokens, `/oauth/authorize`, `/ws`, agent runs and chat are refused. `/auth/cli` gets
+    its own test, because it was never traced.
+- **Plugin-offered roles.** A plugin's shared entry may export `roles` (`defineRoles`). Nothing is
+  registered until the app adds them to `APP_ROLES`. `plugin add` prints that line, and
+  `plugin check` warns when it is missing.
+- **The roster.** `listMembers`, every member picker and `TenantMember` reads leave external users
+  out, unless the viewer holds a new cell, `read ExternalMember`. Owners and admins hold it by
+  default.
+- **The only ways in** are `register` (S4), by the plugin that offers the role, and a visitor
+  agent (S7), which is the one allowed exception to the agent-run refusal.
 
-- A plugin's shared entry may export `roles` built with `defineRoles`. As 1.0's roles design has it, nothing is registered until the app adds the role to
-  `APP_ROLES`. `plugin add` prints the line to add, and `plugin check` warns when an installed
-  plugin's role is missing from the app's registry.
-- **`external` is a base, not a fifth built-in role.** Adding a built-in role would change
-  `MembershipRole`, which is not additive. `RoleBase` (`packages/kit-contracts/src/registry/roles.ts:34`)
-  grows from `'admin' | 'member'` to `'admin' | 'member' | 'external'`, and `withAppRoles`
-  (`packages/kit-core/src/permissions/roles.ts:333`) builds an `external`-based role from an empty
-  matrix instead of copying a built-in role's cells. The only core cell it holds is reading the
-  tenant's name and brand. Plugin `grants` add the rest.
-- **An `external` role forces these properties**, and `checkMatrix` refuses any other value:
-  - `invite: false`: staff cannot invite an external role through the kit's invitations.
-  - `idp: false`: no identity plugin's `signIn` and no `OIDC_ROLE_MAP` can assign it.
-  - `unitGrantsAs: null`: a domain grant never raises it. `permissions/internal/domains.ts:41-46`
-    skips external roles.
-  - `countsAsMember: false`.
-- **The one way in** is `register` (S4) by the plugin that offers the role. The existing
-  `invite` / `idp` flags carry the rest, so no new `assignable` property is needed.
-- **The kit's own surfaces leave external people out**, and the tests cover each:
-  - The members list, every member picker and `TenantMember` reads exclude external roles unless
-    the viewer holds a new cell, `read ExternalMember`. Today `countsAsMember` is read only by the
-    home and admin counts (`home.ts:85`, `admin.ts:261`), and `member` reads `TenantMember`
-    (`roles.ts:271`). Without this, every staff member could list every customer's email.
-  - Refuse `/auth/cli`: `confirmCliLogin` mints a `scopes: ['*']` key with no role check
-    (`packages/kit-core/src/identity/sign-in/cli-login.ts:113-118`).
-  - Refuse `/oauth/authorize`, and `mayConnect` is false for an external role (MCP's default
-    `connectPolicy: 'everyone'`, `packages/kit-mcp/src/internal/settings.ts:117-121`).
-  - Refuse agent runs and chat unless a grant names them.
-  - Refuse `/ws`, or tag sockets by role so tenant-wide nudges (`realtime.ts:30-34`) never reach
-    one.
-- Extends #280.
+### S5. Hosts bound to a tenant id (#362)
 
-### S2. Grants see the person
+- `SITES_HOSTS` and any plugin `hostsVar` accept `host=<tenantId>[:<siteKey>]`. Under single
+  tenancy a host binds to the one tenant.
+- Boot refuses a host claimed twice, or the app's own host. A deleted tenant's hosts stop
+  resolving.
+- The slug form stays readable for one minor, with a deprecation row in the ledger.
+- Later: a `tenant_hosts` table for tenant-owned custom hostnames (Cloudflare for SaaS).
 
-- **The reference.** Extend the existing `actorRef` (`packages/kit-core/src/permissions/internal/abilities.ts:43-47`)
-  with an attribute reference, `attrRef('<pluginId>.<key>')`. A missing attribute matches nothing,
-  as `actor` already does. A plain `{ partnerId: undefined }` condition must never be used: CASL
-  matches it against any subject without that field.
-- **The loader.** `ServerPlugin.personAttributes` is declared per offered role and runs only for a
-  membership holding one of those roles. Staff requests pay nothing.
-- **One place.** The attributes load in the one shared ability builder, so every ability path
-  gets them: session, API key (`tenantAuthContext`), agent run, job and MCP (`member-ability.ts`
-  and its callers). They do not load in `resolveSession`, which is one statement, not a
-  transaction.
-- **Failure and staleness.** A loader that throws fails the request closed. A suspended or removed
-  organisation returns `{}`, so its people match nothing on the next request.
-- `packRules` ships the resolved rules to the UI, never the raw attributes. Row reads still filter
-  in SQL: the attribute is a CASL condition and a value for the plugin's query helper, not a
-  replacement for `tenantId` filtering or RLS.
+### S4. Registration into an existing tenant (#361)
 
-### S3. Areas: a second signed-in shell on its own host
-
-**Server.** `ServerPlugin.areas: [{ id, roles: string[] }]`, with the area's hosts bound through
-S5.
-
-- An area host serves the app as normal: the SPA from `ASSETS`, `/api`, `/auth` and `/ws`. This
-  differs from `publicSites`, which takes a host whole. `/mcp`, `/oauth`, `/auth/cli` and API keys
-  answer 404 there.
-- The session cookie is `__Host-session`, with no `Domain`, so each host has its own session.
-- **The session is pinned to the host's tenant.**
-  - On a bound host, `resolveSession` (`packages/kit-core/src/identity/sessions/internal/sessions.ts:166-172`)
-    selects `tu.tenant_id = hostTenant` with no fallback: no membership there means no tenant.
-  - The auth middleware never rewrites `selected_tenant_id` on a bound host (`auth.ts:140-145`).
-  - `establishSession` receives `selectedTenantId` explicitly instead of using `defaultTenantFor`
-    (`login.ts:63`).
-  - Without this, a removed partner's session would move silently to another tenant.
-- **The fence is one global middleware.** It is an `app.use('*')` right after the database
-  middleware, keyed on the request host, not per mount: `/ws`, `/api/admin`,
-  `/api/invite/:token/accept`, `/auth/select-tenant` and the public mounts resolve the cookie
-  themselves (`apps/web/src/api/index.ts:207-245`). It applies to the cookie and to Bearer
-  credentials.
-  - On an area host: a session whose role is not in the area's `roles` gets 403 `area_forbidden`.
-  - On the main host: a session whose role is `external`-based gets 403 on everything except
-    signing out and `GET /api/health`. This holds for every external role, with or without an
-    area.
-- **Origins per host.** The allowed origin for CORS, CSRF and `/ws` is the request's own declared
-  origin, the main host's or the area host's, never a union. Today `allowedOrigins` is one global
-  set used with credentials. Sibling subdomains are same-site, so a union would give an area page
-  credentialed CORS to the main host.
-- **Links come from the binding.** Magic-link, invitation and email links today are built from
-  `APP_URL` (`magic-link-sign-in.ts:63-67`). They are built from the area's host as bound by S5
-  for `(tenantId, area)`, never from the request's host. A staff member approving a partner on
-  the main host still sends a link to the partner's area host.
-- **OAuth.** Each provider needs the area's callback registered. `SETUP.md` gets a step for it.
-- **Local development.** Cookie naming reads `APP_URL` (`cookies.ts:48-59`), so area hosts in
-  development need their own story, for example `*.localhost` names on the dev port.
-
-**UI.** `UiPlugin.areas: [{ id, nav, home, routes, AuthFrame?, brand? }]`.
-
-- `GET /api/health` on an area host reports `area: '<id>'`. `createKitUi` then mounts only that
-  area's routes inside `Layout`, with the area's nav and its login frame. The kit's own pages
-  (settings, members, chat, admin) are not mounted.
-- `Layout` takes an optional `nav` prop; today it is fixed at `Layout.tsx:89`. The header keeps
-  `UserMenu` (profile and sign-out) and drops `OrgSwitcher`.
-- On the main host, `ProtectedRoute` sends an area role to that area's host. This is cosmetic: the
-  server fence holds.
-- `loginMethods` declare the areas they appear in. The default is the main host only.
-
-### S4. Registration into an existing tenant
-
-- **The call.** `identityFor(c, pluginId).register({ email, role, area?, redirectTo, profile? })`.
-  - The tenant comes from the S5 binding of the host or area, never from the plugin. The plugin's
-    `signIn` can already assign any role an issuer may map to, `admin` included, which shows why
-    the plugin must not choose.
-  - The role must be an `external`-based role the calling plugin offers and the app registered.
-- **The link.** The kit sends its own magic link, so the kit proves the email. The intent is stored
-  as columns on `magic_link_tokens`: `host`, `tenant_id`, `role`, `plugin_id`. That table is already
-  single use with a 15-minute TTL, so no separate HMAC is needed. Verify checks that the row's
-  host matches the request's.
-- **Admission is its own branch.** It is `plugin-registration`, beside `admitUser`'s existing
-  branches, and it:
-  - never calls `onNoTenant`. That step would join the person as `member` under single tenancy
-    (`admission.ts:339-342`), or give them an `owner` workspace under multi (`:357-365`).
-  - never promotes a `BOOTSTRAP_ADMIN_EMAILS` address (`:163`, `:176-181`)
+- **The call** is `identityFor(c, pluginId).register({ email, role, redirectTo, profile? })`.
+  - The tenant comes from the binding of the host the request arrived on (S5), never from the
+    plugin.
+  - The role must be an external role that the calling plugin offers and the app registered.
+- **The link** is the kit's own magic link. Its intent is stored as columns on `magic_link_tokens`:
+  `host`, `tenant_id`, `role` and `plugin_id`. The row is single use, with a 15-minute expiry, and
+  verifying it checks the host.
+- **Admission is its own branch.** It:
+  - never calls `onNoTenant`, and never promotes a `BOOTSTRAP_ADMIN_EMAILS` address
+  - respects `tenant_departures`
   - inserts the membership in the same transaction as the user
-  - never changes an existing membership row: a staff member who registers keeps their role.
-- **The SSO policy.** `sso_required` for the email's domain refuses registration with the same
-  neutral answer.
-- **The domain fence.** `ALLOWED_EMAIL_DOMAINS` still applies unless the host's binding opts out.
-  The opt-out covers ordinary sign-in on that host too (`admission.ts:145`); otherwise a partner
-  could register and never sign in again.
-- **No enumeration.** `register` answers the same way whether the email exists, is already a
-  member, or is refused. A person who is already a member gets a sign-in link instead.
-- **Limits.**
-  - Per IP, with Turnstile from the caller.
-  - Per recipient, in the same `RECIPIENT_MAIL_MAX` bucket as sign-in (`magic-link-sign-in.ts:120`).
-  - A daily cap per tenant.
-- **OAuth.** The kit's OAuth sign-in carries the same intent row, so "Register with Google" works.
-- **Events.** Emits `kit.member.joined` and `kit.member.left` (with #287).
-- **Approval** stays the plugin's business: it keeps its own pending table and calls `register`
-  once a staff member approves.
+  - never changes an existing membership, so a staff member who registers keeps their role.
+- **Policy.** `sso_required` refuses registration with the same neutral answer as any other
+  refusal. `ALLOWED_EMAIL_DOMAINS` applies unless the host's binding opts out, and that opt-out
+  covers sign-in on that host too.
+- **Abuse.** Every answer looks the same; a person who is already a member gets a sign-in link.
+  The limits are per IP (with the caller's Turnstile), the shared `RECIPIENT_MAIL_MAX` bucket, and
+  a daily cap per tenant.
+- **Links come from the binding.** Every visitor-facing link is built from the bound site host,
+  never `APP_URL` or the request's `Host`.
+- **Events.** `kit.member.joined` and `kit.member.left` (#287).
+- **Leaving.** Removing an external user's membership goes through the kit, which ends their
+  sessions and writes `tenant_departures`.
 
-### S5. Tenant-bound hosts
+### S6. Signed-in visitors on site hosts (#363)
 
-- **v1 is config bound by id, with no table.** A host binds to a tenant id (or the single tenant),
-  never a slug: `SITES_HOSTS` and each area's hosts var take `host=<tenantId>[:<siteKey>]`. That
-  alone closes the slug-reuse gap in `docs/CONCEPTS.md` §16. Boot refuses a host claimed twice,
-  or one that is the app's own host.
-- A deleted tenant's hosts stop resolving, because the id no longer exists.
-- **Later.** A `tenant_hosts` table, for tenant-owned hosts through Cloudflare for SaaS custom
-  hostnames with verification. Seeding it from config never re-binds an existing host.
-
-### S6. Visitor-aware public sites
-
-- **Opt-in.** `publicSites.visitors: true` per plugin. Only an `external`-based role with no area
-  is a visitor. A staff session, a global admin included, is never a visitor: a global admin's
-  ability is `manage all`. On a site host a staff session is ignored, and the request is served
-  as anonymous.
-- **Where the visitor comes from.** It is resolved inside the nested dispatch, from the request the
-  router is handed, and never set on the outer context. `dispatcherFor` copies every outer variable
-  into the dispatch (`packages/kit-core/src/http/middleware/public-sites.ts:86-92`), so a visitor
-  on the outer context would reach the cookie-stripped render that fills the cache (`:409-414`).
-  A test asserts the cache-filling path has no visitor.
-- **The cache split is narrow.**
-  - The router marks a gated page's anonymous answer with a header, and that answer carries
-    `Cache-Control: no-cache`. A member's browser then never keeps the teaser after sign-in.
-  - Both caches are bypassed only when the cached entry is marked gated and the session resolves
-    to a visitor on this host. A junk cookie on an ungated page costs nothing, which keeps the
-    owner's rule of no rate limit on page requests.
-  - A cache variant never reads credentials. `cache.variant(c.req.raw)` sees the cookie and the
-    render does not.
-  - `Vary: Cookie` is not used: `isStorable` refuses it (`:243-251`).
-- **The plugin's own caches.** The sites R2 snapshot (sites `public/answers.ts:269-304`) skips
-  both its read and its write when a visitor is present. Changing a page's access bumps the
-  generation of both caches.
-- **Sign-in on the site host.**
-  - `POST /__auth/request`: email and Turnstile token.
-  - `GET /__auth/callback`: shows a confirm form and consumes nothing, which keeps the
-    scanner-safe step at `magic-link-sign-in.ts:173`.
-  - `POST /__auth/confirm`: consumes the token.
-  - `POST /__auth/logout`.
-  - All of them follow the form-POST rules: same-origin check, body limit, per-IP rate limit, and
-    the declared-path allowlist.
-  - Registration forms call `register` (S4) from the plugin's form handler.
+- **Opt-in.** `publicSites.visitors: true`. Only an external role is a visitor. A staff session,
+  a global admin included, is ignored on a site host and served as anonymous.
+- **A session pinned to the host.** Each site host has its own `__Host-` cookie. On a bound host,
+  `resolveSession` selects the host's tenant's membership, with no fallback, so a removed partner's
+  session resolves no tenant.
+- **Where the visitor is resolved.** Inside the nested dispatch, from the request the router
+  receives, never on the outer context. `dispatcherFor` copies outer variables into the render
+  that fills the cache, and a test asserts that render has no visitor.
+- **The cache split stays narrow:**
+  - the router marks a gated answer for an anonymous visitor, and that answer carries `no-cache`
+  - caches are bypassed only for a marked entry when a visitor is present on this host, so a junk
+    cookie costs nothing and page requests keep no rate limit
+  - a variant never reads credentials
+  - no `Vary: Cookie`
+  - no `Set-Cookie` on a cached answer.
+- **Sign-in on the site host:**
+  - `POST /__auth/request` takes an email and a Turnstile token
+  - `GET /__auth/callback` shows a confirm form and consumes nothing
+  - `POST /__auth/confirm` consumes the token
+  - `POST /__auth/logout`
+  - all of them follow the form-POST rules: a same-origin check, the body limit, a per-IP rate
+    limit, and the declared-path allowlist
+  - the prefix is fixed by the kit.
+  - v1 is magic link only. The per-host `redirect_uri` and flow cookie are built now, so Google
+    and Microsoft on a site host need no rework of sessions.
+- **Visitor-aware form POSTs.** A plugin's declared form handler receives the visitor.
+- **Visitor mail.** A site host's declaration supplies a mail renderer for its visitors' mail:
+  - It receives typed content (`{ kind, url, expiresIn, inviter?, org? }`) and owns the layout
+    and wording. Without one, the kit's shell is used.
+  - The From display name may change, but the address stays `EMAIL_FROM`'s.
+  - Tests pin that visitor mail never says `APP_NAME` and never links to `APP_URL`.
 - **The site host still answers no** `/api`, `/ws` or `/mcp`.
-- **Plugin access decisions.** The sites plugin decides whether to render a page, redirect to
-  sign-in, or render a teaser. The kit provides only the visitor and the cache split.
+- **Testkit:** `visitorAs({ org, role, tier })` creates a real signed-in visitor on a site host.
+  `renderBlock(key, props, visitor)` and `callBlockApi(key, path, visitor)` run a block as the site
+  does. Sites' org-isolation check is built on them.
+
+### S2-lite. Attributes on the visitor (#359, first half)
+
+- `ServerPlugin.personAttributes` is declared per offered external role. It runs once per visitor
+  request, and only for those roles, so staff requests pay nothing.
+- It is attached to the visitor (`visitor.attrs`), never to CASL. Blocks and their services scope
+  with it.
+- A loader that throws fails the request closed. A suspended or removed organisation returns `{}`.
+- **Later, the full S2:** `attrRef('<pluginId>.<key>')` in CASL conditions, which every ability
+  path would load. It is needed only if external users ever reach ability-checked routes.
+
+## Later seams
+
+- **S6b. A visitor API for app blocks**, built with sites 1.2:
+  - cookie-authenticated JSON under `/__blocks/<key>/*` on a site host, and nothing else
+  - a same-origin check plus a required custom header, no CORS
+  - the body limit, a per-visitor rate limit
+  - never cached
+  - refused to anonymous callers unless the block declares otherwise.
+- **S7. Visitor agents:**
+  - `defineVisitorAgent({ key, audience, tools, knowledge, budget })`
+  - Tools are an explicit allowlist of `defineVisitorTool`s, which get the visitor context; a
+    staff tool is refused by type.
+  - Only knowledge collections marked visitor-visible are reachable.
+  - Budgets run per visitor-day and per org-day.
+  - The run's requester is the visitor, recorded in the normal agent-run audit. This is the only
+    path on which a requester may be an external user.
+  - Never staff knowledge, app data outside the tools, or MCP.
+  - The chat UI is an app block island using `streamChat`.
+- **S3. Areas** (#360): a second kit SPA shell on its own host. It is parked. App blocks cover
+  what the portal needs, and S3 returns only if a portal needs the kit's own screens.
+- **Google and Microsoft sign-in on site hosts.** This needs each host's callback registered,
+  and S4's intent carried through OAuth.
+- **Verified domains:** "request to join" for an organisation by verified email domain, always
+  with the org admin's approval (in the commercial plan).
 
 ## Security tests each seam ships
 
-- **Hosts.**
-  - A magic link minted for host A cannot be redeemed on host B.
-  - A main-host session never works on an area or site host, and the reverse.
-  - A removed partner's session resolves no tenant.
-- **Cache.**
-  - The anonymous request after a signed-in one gets the anonymous body, from both the edge
-    cache and R2.
-  - A signed-in request with a stale entry renders fresh.
-  - `Set-Cookie` never arrives on a cached response.
-  - The cache-filling render has no visitor.
-- **Registration.**
-  - Single and multi tenancy never produce a `member` or `owner` row.
-  - A bootstrap admin email is never promoted.
-  - An existing staff membership is unchanged.
-  - The answers cannot be told apart.
-  - The recipient and tenant caps hold.
-- **Roles.**
-  - An external role reaches nothing in the kit matrix: the members list, invitations, chat,
-    documents, agents, MCP, `/auth/cli`, `/ws` and domain grants.
-  - It also reaches nothing over a Bearer key or an MCP token.
-- **Attributes.** A missing attribute matches nothing on each of the five ability paths.
+- **Hosts:**
+  - a link minted for host A cannot be redeemed on host B
+  - a main-host session never works on a site host, and the reverse
+  - a removed external user's session resolves no tenant.
+- **Cache:**
+  - the anonymous request after a signed-in one gets the anonymous body, from the edge cache and
+    from the plugin's R2 copy
+  - a stale entry never answers a visitor
+  - `Set-Cookie` never arrives on a cached answer
+  - the render that fills the cache has no visitor.
+- **Registration:**
+  - single and multi tenancy never produce a `member` or `owner` row
+  - a bootstrap admin email is never promoted
+  - an existing staff membership is unchanged
+  - a departed account is not readmitted silently
+  - the answers cannot be told apart
+  - the recipient and tenant caps hold.
+- **Roles.** An external role reaches nothing in the kit matrix: the members list, invitations,
+  chat, documents, agents, MCP, `/auth/cli`, `/ws` and domain grants. That holds over a session, a
+  key and an MCP token.
+- **Mail.** Visitor mail never names `APP_NAME` and never links to `APP_URL`.
+- **Attributes.** A throwing loader fails closed, and staff requests never run it.
 
-Each access-control change reports a mutation table (kit-maintainer rule), and S3, S4 and S6 each
-get a fresh-agent attacking review before merge.
+## Review findings carried from the first draft
 
-## Review findings (first draft, all folded in above)
+The 2026-12-07 draft's attacking review found five blockers. Each one still applies to this
+design and is answered here:
 
-| # | Severity | Finding | Fixed in |
-|---|---|---|---|
-| 1 | blocker | Registration under `open` joins as `member` (single) or creates an `owner` workspace (multi); bootstrap admin promotion | S4 own branch |
-| 2 | blocker | Outer context variables are copied into the cache-filling dispatch | S6 visitor resolved inside dispatch |
-| 3 | blocker | The sites R2 snapshot is shared per path | S6 plugin caches |
-| 4 | blocker | The session falls back to another tenant's membership | S3 pinned session |
-| 5 | blocker | External roles without an area unfenced; CLI keys and MCP open to them | S1 surfaces, S3 fence on `external` |
-| 6 | high | `like: 'external'` absent; `invite`/`idp`/`unitGrantsAs` defaults open access | S1 forced properties |
-| 7 | high | Staff can list every customer through `TenantMember` | S1 `read ExternalMember` |
-| 8 | high | Links built from `APP_URL` or the request host | S3 links from the binding, S4 intent row |
-| 9 | high | Attributes reach one of five ability paths; `undefined` condition matches | S2 `attrRef`, shared builder |
-| 10 | high | One global origin set | S3 origins per host |
-| 11 | medium | Attribute cost on every request | S2 per role |
-| 12 | medium | The fence cannot be per mount; `/ws` nudges reach externals | S3 global fence, S1 `/ws` |
-| 13 | medium | Cache split DoS, teaser stays after sign-in, variant reads cookies; staff visitor contradiction | S6 |
-| 14 | medium | Tenant from the plugin, mail caps, SSO policy, domain fence, consuming GET | S4, S6 |
+| Finding | Answered by |
+|---|---|
+| Registration under `open` joins as `member`, or creates an `owner` workspace; bootstrap promotion | S4's own branch |
+| Outer context variables are copied into the dispatch that fills the cache | S6: the visitor is resolved inside the dispatch |
+| The sites R2 snapshot is shared per path | The commercial plan: R2 is skipped for visitors |
+| The session falls back to another tenant's membership | S6: the session is pinned to the host |
+| External roles unfenced; CLI keys and MCP open to them | S1′: built on the confined fence, with `confinedTo: []` |
 
-## Open questions
-
-1. May staff preview an area? Options: a separate account, a time-boxed "view as" session, or
-   the area admitting `admin` read-only.
-2. One person who is both a B2C consumer and a B2B contact of the same tenant: one membership
-   holds one role. Options: role precedence, or two roles per membership (a 1.x change to
-   `tenant_users`).
-3. Does an area host need its own brand config (`APP_NAME` and logo per area), or does the plugin
-   pass a brand?
-4. S6's `/__auth/*`: a fixed kit prefix, or declared by the plugin like its form paths?
-5. The reviewer suggested a v1 area under a path on the main host (`/portal/*`), which avoids
-   host-aware OAuth, email, CORS and CSRF. The owner chose hosts from day one, so this plan keeps
-   hosts. A path area remains possible later as a cheaper mode.
+Two others carry over: staff listing every customer through `TenantMember` is answered by S1′'s
+`read ExternalMember`, and links built from `APP_URL` are answered by S4's binding links and S6's
+mail.
 
 ## Not in scope
 
-Paid tiers and billing. Tenant-owned custom domains. SAML or OIDC for an outside company's own IdP
-(the sso plugin can do it once S3 exists). Linked tenants (rejected).
+- paid tiers and billing
+- tenant-owned custom domains
+- an outside organisation's own IdP (the sso plugin, later)
+- linked tenants (rejected).
