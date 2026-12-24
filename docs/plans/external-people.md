@@ -285,9 +285,12 @@ As built:
   - `invite` from a site host gets its caller from the visitor the server resolved, never from what the page sent.
   - `register`'s `profileNonce` goes into a `__Host-` cookie on the site host (`HttpOnly`, `Secure`, `SameSite=Lax`, 15
     minutes), set whatever the address is. `POST /__auth/confirm` passes it to `redeemSiteLink` and clears it.
-- **Testkit:** `visitorAs({ org, role, tier })` creates a real signed-in visitor on a site host.
-  `renderBlock(key, props, visitor)` and `callBlockApi(key, path, visitor)` run a block as the site
-  does. Sites' org-isolation check is built on them.
+- **The generation is never served stale to a gated page.** After idling, an isolate may answer one
+  request from its last generation while it refreshes. A declaration can ask for a fresh read, so a
+  page just restricted is not answered from an old copy.
+- **Testkit:** `visitorAs({ role, attrs? })` creates a real signed-in visitor on a site host, and a
+  helper sends requests as them. The kit knows nothing of organisations or blocks, so sites builds
+  `renderBlock` and its org-isolation check on these, and portal adds the organisation.
 
 ### S2-lite. Attributes on the visitor (#359, first half)
 
