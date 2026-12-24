@@ -5,7 +5,23 @@ areas: [mcp, agents, plugins, docs]
 touches_surfaces: []
 requires_surfaces: []
 manual: false
-exports: []
+exports:
+  - row: kit-ai/./chat/chat-turn#PreparedChatTurn
+    change: compatible
+  - row: kit-ai/./chat/chat-turn#chatToolsFor
+    change: compatible
+  - row: kit-ai/./chat/chat-turn#streamChatTurn
+    change: compatible
+  - row: kit-contracts/./errors#ERROR_CODES
+    change: compatible
+  - row: kit-contracts/./plugins/api#ERROR_CODES
+    change: compatible
+  - row: kit-sdk/./ai#ToolCtx
+    change: compatible
+  - row: kit-sdk/./http#RequestCtx
+    change: compatible
+  - row: kit-testkit/./unit#ToolCtxOptions
+    change: compatible
 ---
 
 ## What changed

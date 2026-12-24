@@ -117,7 +117,7 @@ interface ChatTurnParams {
    * Response is returned, so every tool call would fail after the first frame — as an error frame,
    * intermittently, only where `waitUntil` really runs.
    */
-  buildTools: (db: Database, defer: Defer) => Promise<Tool[]>
+  buildTools: (db: Database, defer?: Defer) => Promise<Tool[]>
   /** Hard cap on model turns for THIS run (interactive, so lower than a Workflow's). */
   maxTurns: number
   /**

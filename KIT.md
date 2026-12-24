@@ -48,7 +48,7 @@ The names units import and the guides name, by package and subpath (generated). 
 |root: docs/kit-sdk (@rocketflare/kit-sdk)
 |access:{sharedWithMyGroups}
 |agent-runs:{eventBinding,eventTrigger,settleAgentRun}
-|ai:{AgentContext,agentCtx,AgentCtx,AgentToolContext,ChatMessage,defineTool,PluginAgent,Tool,toolCtx,ToolCtx}
+|ai:{AgentContext,agentCtx,AgentCtx,AgentToolContext,ChatMessage,defineTool,PersonCtx,PluginAgent,Tool,toolCtx,ToolCtx}
 |assembly:{withPages,withRoutes}
 |auth:{AbilityCheck,definePublic,definePublicSql,DomainUnavailableError,hasFeature,isExternalRole,isOwnerLevel,requireFeature,seesAllRows,staffOnly,User}
 |chat:{streamChat}
@@ -58,7 +58,7 @@ The names units import and the guides name, by package and subpath (generated). 
 |emit:{DeliveredEvent,eventCtx,EventCtx,EventHandler,EventName}
 |errors:{ApiError,ForbiddenError}
 |events:{recordActivityAs}
-|http:{cookieJar,createRouter,rateLimit,requestCtx,RequestCtx,setFlowCookie,validate}
+|http:{cookieJar,createRouter,PersonCtx,rateLimit,requestCtx,RequestCtx,setFlowCookie,validate}
 |identity:{identityFor,IdpAppRole,provisionFor,resolveOwnerTenant,SsoRequirement}
 |integrations:{defineIntegration,integrationWebhookRouter,oauth2Auth,standardWebhooks}
 |jobs:{jobCtx,JobCtx,JobHandler,perTenantTask}

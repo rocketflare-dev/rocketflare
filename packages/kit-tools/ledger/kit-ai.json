@@ -6,10 +6,10 @@
   "rows": {
     "kit-ai/./chat/agui-router#aguiRouter": { "kind": "const", "tier": "public", "hash": "40502c31a67a", "refs": ["AppEnv"] },
     "kit-ai/./chat/chat-turn#HISTORY_FETCH_LIMIT": { "kind": "const", "tier": "public", "hash": "601307f02c40", "refs": [] },
-    "kit-ai/./chat/chat-turn#PreparedChatTurn": { "kind": "interface", "tier": "public", "hash": "a080169fcc4e", "refs": ["ChatMessage","ConversationRow","Database","Defer","EgressProvenance","KitAguiEvent","KitNoticeCode","MessageRow","ResolvedChat","SystemPrompt","Tool"] },
+    "kit-ai/./chat/chat-turn#PreparedChatTurn": { "kind": "interface", "tier": "public", "hash": "2fa674685c42", "refs": ["ChatMessage","ConversationRow","Database","Defer","EgressProvenance","KitAguiEvent","KitNoticeCode","MessageRow","ResolvedChat","SystemPrompt","Tool"] },
     "kit-ai/./chat/chat-turn#chatToolsFor": { "kind": "function", "tier": "public", "hash": "07d210085dac", "refs": ["AppContext","Database","Defer","Tool"] },
     "kit-ai/./chat/chat-turn#prepareChatTurn": { "kind": "function", "tier": "public", "hash": "f0b8fd355f7b", "refs": ["AppContext","ConversationRow","KitAguiEvent","MessageRow","PreparedChatTurn","ResolvedChat"] },
-    "kit-ai/./chat/chat-turn#streamChatTurn": { "kind": "function", "tier": "public", "hash": "f0abefd493c9", "refs": ["AppContext","ChatMessage","ConversationRow","Database","Defer","EgressProvenance","KitAguiEvent","KitNoticeCode","MessageRow","ResolvedChat","SystemPrompt","Tool"] },
+    "kit-ai/./chat/chat-turn#streamChatTurn": { "kind": "function", "tier": "public", "hash": "1356a89bc8fe", "refs": ["AppContext","ChatMessage","ConversationRow","Database","Defer","EgressProvenance","KitAguiEvent","KitNoticeCode","MessageRow","ResolvedChat","SystemPrompt","Tool"] },
     "kit-ai/./chat/conversations#compactConversationAs": { "kind": "function", "tier": "public", "hash": "27ab4972cb8a", "refs": ["AiConfig","AiDatabase","AuthContext","CompactConversationResponse","Logger","ValidatedJobs"] },
     "kit-ai/./chat/conversations#conversationForTurnAs": { "kind": "function", "tier": "public", "hash": "4da52c3a0c64", "refs": ["AiDatabase","AuthContext","ConversationRow"] },
     "kit-ai/./chat/conversations#conversationStatsAs": { "kind": "function", "tier": "public", "hash": "ae913bff7a3f", "refs": ["AgentToolContext","AiConfig","AiDatabase","AuthContext","ConversationStats"] },
