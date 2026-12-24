@@ -512,6 +512,62 @@ describe.each(MODES)('$TENANCY_MODE, row-level security $TENANT_SCOPE_MODE', mod
       expect(await linksTo(db, bystander)).toHaveLength(1)
     })
 
+    it('is blanked in the log of every organisation they left, and of no other', async () => {
+      const p = await leaver()
+      const onlyAsked = await createTestTenant(db)
+      const upper = p.email.toUpperCase()
+      const row = async (tenantId: string, subjectType: string, metadata: object, type = 'x.y') => {
+        const values = { tenantId, type, subjectType, subjectId: crypto.randomUUID(), metadata }
+        const [made] = await db.insert(activityEvents).values(values).returning()
+        return async () => {
+          const byId = eq(activityEvents.id, made?.id as string)
+          return (await db.select().from(activityEvents).where(byId))[0]
+        }
+      }
+      await db.insert(activityEvents).values({
+        tenantId: w.other.tenantId,
+        type: 'member.removed',
+        subjectType: 'TenantMember',
+        subjectId: p.id,
+      })
+      const asked = { email: p.email, role: 'member' }
+      const mine = await row(w.tenantId, 'Invitation', asked, 'member.invited')
+      const logged = await row(w.other.tenantId, 'Invitation', { ...asked, email: ` ${upper}` })
+      const nested = await row(w.tenantId, 'user', { to: [{ login: upper }], n: 1, none: null })
+      const others = { email: `x${p.email}`, role: 'member', note: `not ${p.email}` }
+      const theirs = await row(w.tenantId, 'Invitation', others)
+      const elsewhere = await row(onlyAsked.id, 'Invitation', asked)
+      const before = await mine()
+
+      expect(await erase(p.id)).toBe(true)
+
+      expect(await mine()).toEqual({ ...before, metadata: { email: null, role: 'member' } })
+      expect((await logged())?.metadata).toEqual({ email: null, role: 'member' })
+      expect((await nested())?.metadata).toEqual({ to: [{ login: null }], n: 1, none: null })
+      expect((await theirs())?.metadata).toEqual(others)
+      expect((await elsewhere())?.metadata).toEqual(asked)
+    })
+
+    it('stays in the log when the account does', async () => {
+      const p = await leaver()
+      const metadata = { email: p.email }
+      const line = {
+        tenantId: w.tenantId,
+        type: 'member.invited',
+        subjectType: 'Invitation',
+        metadata,
+      }
+      const [made] = await db.insert(activityEvents).values(line).returning()
+      await db.transaction(async tx => {
+        await tx.execute(sql.raw('create table former_external_ref (u uuid references users(id))'))
+        await tx.execute(sql`insert into former_external_ref values (${p.id})`)
+        expect(await erase(p.id, w.tenantId, { db: tx })).toBe(false)
+        const byId = eq(activityEvents.id, made?.id as string)
+        expect((await tx.select().from(activityEvents).where(byId))[0]?.metadata).toEqual(metadata)
+        await tx.execute(sql.raw('drop table former_external_ref'))
+      })
+    })
+
     it('cannot be tried against the count of its invitations, which goes on', async () => {
       const email = newEmail()
       const inviter = async () => (await member(db, w.tenantId, PARTNER)).caller

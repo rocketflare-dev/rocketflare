@@ -27,8 +27,10 @@ A plugin can delete the account of an outside person who has left, and the addre
   `.claude/skills/rf-plugin/reference.md`, "Identity and SSO"
 - The organisations the person left keep a keyed hash of the address. It needs `OAUTH_ENCRYPTION_KEY`; without the
   key nothing is deleted
-- The person's sign-in links and decided access requests go with the account. The email outbox, the activity log's
-  `member.invited` lines and staff invitations that are over keep an address as long as they did before
+- The person's sign-in links and decided access requests go with the account. The activity log of
+  each organisation they left keeps its lines and loses the address: "Ana invited someone". The email outbox and staff
+  invitations that are over keep an address as long as they did before, as does the log of an organisation that only
+  invited them
 - Sending a staff invitation, or sending it again, locks the invited address's account, if it has one, until it is written
 - A nightly task, `resealDepartureKeys`, moves the hashes' keys to a new `OAUTH_ENCRYPTION_KEY`
 - The activity log says "someone" instead of "system" for what was done by a person it no longer names

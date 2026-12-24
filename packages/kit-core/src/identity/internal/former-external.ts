@@ -14,10 +14,13 @@
  * links to providers, keys, settings, group places, notifications, conversations) is deleted, and what
  * is the organisation's (activity, runs, documents, usage) stays with nobody named. `files` cascades
  * too, and a file may be the organisation's, so a person who still has one is kept. What is keyed by the
- * address and not by the person goes here: their links and their decided requests for access.
+ * address and not by the person goes here: their links and their decided requests for access. The log of
+ * each organisation they left forgets the address too. One that only ever invited them keeps its own
+ * record of the invitation.
  */
 import { and, eq, gt, isNotNull, isNull, lte, ne, or, sql } from 'drizzle-orm'
 import { recordActivityAs } from '../../activity/activity'
+import { blankAddress } from '../../activity/internal/activity-writer'
 import type { CoreConfig } from '../../config'
 import { type KitDatabase, ownerDatabase, pgErrorCode } from '../../db/client'
 import { files } from '../../files/internal/tables/files'
@@ -135,6 +138,7 @@ async function erase(
   for (const departure of all) {
     await recordErasedDeparture(tx, config, { ...departure, email: user.email })
   }
+  await blankAddress(tx, { tenantIds: all.map(d => d.tenantId), email: user.email })
   await tx.delete(accessRequests).where(theirRequests)
   // Not an invitation that still stands: another organisation's, or one from after they left.
   await tx

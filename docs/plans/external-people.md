@@ -237,6 +237,9 @@ As built:
   - "Ever staff" is `users.external_only`, which every writer of a staff membership or the platform role clears, and
     every ending of one: an app's own code writes memberships too. `let-in-writers.test.ts` holds the kit's to it.
   - Sending or resending a staff invitation locks the account first, so one never crosses a deletion.
+  - The log of every organisation the person left keeps its rows and loses the address (`metadata`, null), in rows about a
+    person or an invitation. An organisation that only ever invited them keeps its record. Inviting an outside person
+    writes no activity row, so there is nothing to mask there.
   - The person's links and decided access requests go with the account; an invitation that still stands does not. The count
     of outside invitations to an address stays, under a keyed hash, so deleting an account does not start a new count.
   - The answer is a boolean: the reason can lie in another organisation.

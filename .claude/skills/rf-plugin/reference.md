@@ -261,7 +261,8 @@ mints the session and answers the redirect, refusals included. Namespace `subjec
 - `removeMembership` drops the `idp` row and unpins sessions.
 - `deleteFormerExternal({ tenantId, userId })` deletes the account of an outside person who left, when nothing in the
   deployment needs it. Call it from your `kit.member.left` handler. Rows of yours that refer to them follow your `onDelete`:
-  `set null` for what the organisation keeps. They still cannot register again. `false`: the account stays, and the log says why.
+  `set null` for what the organisation keeps. In activity rows, name a person by id, never by address. They still cannot
+  register again. `false`: the account stays, and the log says why.
 - `deprovision` is a **leaver** (SCIM `active: false`): the same, and it deletes the sessions pinned to that
   tenant. Under `TENANCY_MODE=multi` it is never a block and never touches another tenant.
 - Under `TENANCY_MODE=single` every method takes only the one tenant's id, and `deprovision` **blocks** the

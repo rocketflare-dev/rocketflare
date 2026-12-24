@@ -47,7 +47,8 @@ interface ActivityRow {
   metadata: Record<string, unknown>
 }
 
-const PERSON_SUBJECTS = ['TenantMember', 'user']
+/** The subject types of a row about a person, whose id its `subjectId` is. */
+export const PERSON_SUBJECTS = ['TenantMember', 'user']
 /** Where the kit's own rows name a role. */
 const ROLE_KEYS = ['role', 'from', 'to']
 

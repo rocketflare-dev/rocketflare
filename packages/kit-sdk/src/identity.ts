@@ -290,7 +290,9 @@ export interface PluginProvision {
    * reason may lie in another organisation, so it is not answered.
    *
    * What refers to the person goes or stays as each table's `ON DELETE` says; a table that refuses
-   * keeps the account. Their unused links and decided access requests go too. They still cannot register again, nor join by signing in: each organisation
+   * keeps the account. Their unused links and decided access requests go too, and their
+   * address is blanked in the activity of the organisations they left, in rows whose subject is a
+   * person or an invitation: a row of yours about anything else should hold their id, not the address. They still cannot register again, nor join by signing in: each organisation
    * they left keeps a keyed hash of the address, never the address. An invitation brings them back, as
    * a new account. Needs `OAUTH_ENCRYPTION_KEY`; without it every account stays, and after it was
    * replaced with no `OAUTH_ENCRYPTION_KEY_PREVIOUS`, so does that of anybody who left an organisation

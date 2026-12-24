@@ -28,6 +28,8 @@ describe('activitySentence', () => {
       event('member.invited', { email: 'bob@example.test', role: 'admin' }),
       'Ana invited bob@example.test as admin',
     ],
+    // The address of somebody whose account was deleted since.
+    [event('member.invited', { email: null, role: 'admin' }), 'Ana invited someone as admin'],
     [event('member.bulk_invited', { invited: 3 }), 'Ana invited 3 people'],
     [event('member.joined', { via: 'invitation' }), 'Ana joined'],
     [event('api_key.created', { name: 'CI' }), 'Ana created the API key “CI”'],
