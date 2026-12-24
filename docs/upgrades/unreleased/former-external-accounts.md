@@ -7,9 +7,15 @@ touches_surfaces: []
 requires_surfaces: []
 manual: false
 exports:
+  - row: kit-core/./db/client#CoreSchema
+    change: compatible
+  - row: kit-core/./unit#createKitCoreUnit
+    change: compatible
   - row: kit-sdk/./identity#PluginIdentity
     change: compatible
   - row: kit-sdk/./identity#PluginProvision
+    change: compatible
+  - row: kit-ui/./display/activity-words#activitySentence
     change: compatible
 ---
 
