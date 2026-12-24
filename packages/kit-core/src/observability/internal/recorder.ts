@@ -66,6 +66,8 @@ export type SpanSink = (spans: RecordedSpan[]) => Promise<void>
 export interface RecorderOptions {
   sinks: SpanSink[]
   captureContent: boolean
+  /** Read as each span opens, and put on it. */
+  attributes?: () => SpanAttributes
   logger?: Pick<Logger, 'warn' | 'debug'>
 }
 
@@ -137,6 +139,7 @@ export function createTracer(options: RecorderOptions): Tracer {
     const attributes: SpanAttributes = {
       ...kindAttributes(init.kind),
       ...contextAttributes(scope),
+      ...options.attributes?.(),
       ...init.attributes,
     }
     let ended = false

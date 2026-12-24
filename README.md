@@ -133,7 +133,7 @@ The guides under `.claude/skills/` are plain Markdown: read them yourself, or le
 | [`.claude/skills/rf-how-do-i/roles.md`](.claude/skills/rf-how-do-i/roles.md) | you change who may do what |
 | [`.claude/skills/rf-evals/reference.md`](.claude/skills/rf-evals/reference.md) | you want to know whether a prompt or model change helped |
 | [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md), [`.claude/skills/rf-security/guide.md`](.claude/skills/rf-security/guide.md) | you review security |
-| [`docs/RLS.md`](docs/RLS.md) | you turn on database-enforced isolation |
+| [`docs/RLS.md`](docs/RLS.md) | you want to know how the database keeps organisations apart, or turn that on in an older app |
 | [`docs/plugin-api.md`](docs/plugin-api.md) | you write a domain or a plugin: every name it may import |
 | [`.claude/skills/rf-provision/deployer.md`](.claude/skills/rf-provision/deployer.md) | you build a service that deploys kit apps |
 | [`CLAUDE.md`](CLAUDE.md), [`KIT.md`](KIT.md) | you are a coding agent: start here |

@@ -27,7 +27,10 @@ database, the driver seam, the RLS helpers and a kit table's checklist:
 ## Tenant isolation
 
 - **Every query filters by `tenantId` from the auth context**, never from a client-supplied id. RLS
-  ships inert, so this predicate is the isolation
+  checks again underneath (`TENANT_SCOPE_MODE`), and is a net for a forgotten predicate, never a reason to leave it out
+- **`ctx.db` shows one organisation's rows.** A read that should cross organisations comes back short, with no error:
+  wrap it in `asDatabaseOwner(db, db => …)` and say why. Work that has only just proved its organisation (a public
+  hook, an inbound email) takes `tenantDatabase(db, tenantId)`
 - Every domain table has `tenantId: tenantRef(tenants)`, first in every composite index, and
   `tenantIsolation('<table>')` in its `extraConfig`. A table with no tenant is listed with its
   reason: `RLS_EXCLUDED_TABLES` (kit) or `rlsExcludedTables` (a plugin)

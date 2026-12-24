@@ -179,7 +179,6 @@
     "TENANCY_MODE": "multi",
     "TENANT_ADMIN_EMAILS": [],
     "TENANT_CREATION": "self_service",
-    "TENANT_SCOPE_MODE": "off",
     "VALIDATION_MESSAGES": "paths"
   },
   "none": {
@@ -489,7 +488,6 @@
         "TENANCY_MODE": "multi",
         "TENANT_ADMIN_EMAILS": [],
         "TENANT_CREATION": "self_service",
-        "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
       }
     },
@@ -571,7 +569,6 @@
         "TENANCY_MODE": "multi",
         "TENANT_ADMIN_EMAILS": [],
         "TENANT_CREATION": "self_service",
-        "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
       }
     },
@@ -666,7 +663,6 @@
         "TENANCY_MODE": "multi",
         "TENANT_ADMIN_EMAILS": [],
         "TENANT_CREATION": "self_service",
-        "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
       }
     },
@@ -748,7 +744,6 @@
         "TENANCY_MODE": "multi",
         "TENANT_ADMIN_EMAILS": [],
         "TENANT_CREATION": "self_service",
-        "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
       }
     }
@@ -827,7 +822,7 @@
       "TENANCY_MODE": "multi",
       "TENANT_ADMIN_EMAILS": [],
       "TENANT_CREATION": "self_service",
-      "TENANT_SCOPE_MODE": "off",
+      "TENANT_SCOPE_MODE": "enforce",
       "VALIDATION_MESSAGES": "paths"
     }
   },
@@ -2802,7 +2797,6 @@
         "TENANCY_MODE": "multi",
         "TENANT_ADMIN_EMAILS": [],
         "TENANT_CREATION": "self_service",
-        "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
       }
     },
@@ -2874,7 +2868,6 @@
         "TENANCY_MODE": "multi",
         "TENANT_ADMIN_EMAILS": [],
         "TENANT_CREATION": "self_service",
-        "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
       }
     },
@@ -3791,7 +3784,6 @@
         "TENANCY_MODE": "multi",
         "TENANT_ADMIN_EMAILS": [],
         "TENANT_CREATION": "self_service",
-        "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
       }
     },
@@ -4006,7 +3998,6 @@
         "TENANCY_MODE": "multi",
         "TENANT_ADMIN_EMAILS": [],
         "TENANT_CREATION": "self_service",
-        "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
       }
     },
@@ -4078,7 +4069,6 @@
         "TENANCY_MODE": "multi",
         "TENANT_ADMIN_EMAILS": [],
         "TENANT_CREATION": "self_service",
-        "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
       }
     },
@@ -5554,7 +5544,6 @@
         "TENANCY_MODE": "multi",
         "TENANT_ADMIN_EMAILS": [],
         "TENANT_CREATION": "self_service",
-        "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
       }
     },
@@ -5626,7 +5615,6 @@
         "TENANCY_MODE": "multi",
         "TENANT_ADMIN_EMAILS": [],
         "TENANT_CREATION": "self_service",
-        "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
       }
     },
@@ -5867,7 +5855,6 @@
         "TENANCY_MODE": "multi",
         "TENANT_ADMIN_EMAILS": [],
         "TENANT_CREATION": "self_service",
-        "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
       }
     },
@@ -5939,7 +5926,6 @@
         "TENANCY_MODE": "multi",
         "TENANT_ADMIN_EMAILS": [],
         "TENANT_CREATION": "self_service",
-        "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
       }
     },
@@ -6050,7 +6036,6 @@
         "TENANCY_MODE": "multi",
         "TENANT_ADMIN_EMAILS": [],
         "TENANT_CREATION": "self_service",
-        "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
       }
     },
@@ -6122,7 +6107,6 @@
         "TENANCY_MODE": "multi",
         "TENANT_ADMIN_EMAILS": [],
         "TENANT_CREATION": "self_service",
-        "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
       }
     },
@@ -6506,7 +6490,6 @@
         "TENANCY_MODE": "multi",
         "TENANT_ADMIN_EMAILS": [],
         "TENANT_CREATION": "self_service",
-        "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
       }
     },
@@ -6773,7 +6756,6 @@
         "TENANCY_MODE": "multi",
         "TENANT_ADMIN_EMAILS": [],
         "TENANT_CREATION": "self_service",
-        "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
       }
     },
@@ -6845,7 +6827,6 @@
         "TENANCY_MODE": "multi",
         "TENANT_ADMIN_EMAILS": [],
         "TENANT_CREATION": "self_service",
-        "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
       }
     },
@@ -7308,7 +7289,6 @@
         "TENANCY_MODE": "multi",
         "TENANT_ADMIN_EMAILS": [],
         "TENANT_CREATION": "self_service",
-        "TENANT_SCOPE_MODE": "off",
         "VALIDATION_MESSAGES": "paths"
       }
     },

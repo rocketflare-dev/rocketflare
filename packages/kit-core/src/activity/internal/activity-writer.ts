@@ -4,7 +4,9 @@
  * so do the places that hold an actor of their own (the job consumer, an event delivery, a job's
  * `startAgentRun`), so system work is recorded as system work.
  */
-import type { KitDatabase } from '../../db/client'
+import { inArray } from 'drizzle-orm'
+import { asDatabaseOwner, type KitDatabase } from '../../db/client'
+import { users } from '../../identity/tables/users'
 import { type Actor, actorColumns } from '../../permissions/internal/actor'
 import type { ActivityInput } from '../activity'
 import { activityEvents } from './tables/activity-events'
@@ -24,4 +26,24 @@ export async function writeActivity(
     metadata: input.metadata ?? {},
     ...actorColumns(actor),
   })
+}
+
+/**
+ * Name and email of the people who acted on a tenant's rows but whom it cannot see: a platform
+ * admin who never was a member. `userIds` come from rows already read under the tenant, so this
+ * gives it the two fields the log shows and nothing else of theirs.
+ */
+export async function unseenActors(
+  db: KitDatabase,
+  userIds: readonly (string | null)[]
+): Promise<Map<string, { name: string; email: string }>> {
+  const ids = [...new Set(userIds.filter(id => id !== null))]
+  if (ids.length === 0) return new Map()
+  const rows = await asDatabaseOwner(db, everyone =>
+    everyone
+      .select({ id: users.id, name: users.name, email: users.email })
+      .from(users)
+      .where(inArray(users.id, ids))
+  )
+  return new Map(rows.map(({ id, ...person }) => [id, person]))
 }

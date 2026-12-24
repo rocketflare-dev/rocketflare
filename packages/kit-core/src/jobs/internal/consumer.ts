@@ -29,7 +29,7 @@ import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/reg
 import { eq } from 'drizzle-orm'
 import { writeActivity } from '../../activity/internal/activity-writer'
 import type { AppConfig } from '../../config/registry'
-import type { DatabaseHandle } from '../../db/client'
+import { type DatabaseHandle, tenantDatabase } from '../../db/client'
 import { users } from '../../identity/tables/users'
 import { databaseSpanStore } from '../../observability/internal/span-store'
 import type { Tracer } from '../../observability/internal/tracer'
@@ -439,10 +439,15 @@ function hostFor(deps: JobsConsumerDeps, dispatch: JobDispatchTable): JobsDispat
     logger: deps.logger,
     openSession(job, logger) {
       const handle = deps.createDb()
+      // A job that names its organisation runs in it: Postgres answers its handler with that
+      // organisation's rows only. The checks below and a teardown stay on the owner's handle.
+      const tenantId = RUN_FOR_ANY_TENANT.has(job.type) ? null : tenantIdOf(job)
+      const db = tenantId ? tenantDatabase(handle.db, tenantId) : handle.db
       const tracer = tracerFor(deps.config, {
         logger,
         store: databaseSpanStore(handle.db),
         telemetry: deps.platform.telemetry,
+        db: () => db,
         origin: { kind: 'job' },
       })
       // The unit whose job this is: what its follow-on jobs are stamped with, and whose system
@@ -452,7 +457,7 @@ function hostFor(deps: JobsConsumerDeps, dispatch: JobDispatchTable): JobsDispat
         env: deps.env,
         config: deps.config,
         logger,
-        db: handle.db,
+        db,
         tracer,
         platform: platformActingAs(deps.platform, systemActor(unit)),
         units: deps.units,

@@ -324,6 +324,7 @@ export async function recordRunStarted(
       logger,
       store: databaseSpanStore(db),
       telemetry,
+      db: () => db,
       origin: { kind: 'agent-run' },
     })
     if (!tracer.enabled) return
@@ -566,6 +567,7 @@ export async function executeRun(
     logger,
     store: databaseSpanStore(db),
     telemetry: options.platform.telemetry,
+    db: () => db,
     origin: { kind: 'agent-step', remoteParentSpanId: rootSpanIdForRun(runId) },
   })
   const checkCancelled = async () => {
@@ -1339,6 +1341,7 @@ export async function recordRunRoot(
       logger,
       store: databaseSpanStore(db),
       telemetry,
+      db: () => db,
       origin: { kind: 'agent-run' },
     })
     if (!tracer.enabled) return

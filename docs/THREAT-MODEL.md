@@ -61,8 +61,11 @@ membership records it (`tenant_departures`), and sign-in's single-tenant join ne
 - HTTP: paths, query strings, bodies, uploads, cookies, `Origin`, `returnUrl`-style parameters.
 - Tenant identity comes from the authenticated context only, never a client-supplied value. Background
   work takes it from a payload a server-side producer wrote, and re-reads rows with that tenant.
-- Isolation is application predicates. Row-level security is inert by default, so **one missed
-  `tenantId` is a cross-tenant read**, and no second layer catches it.
+- Isolation is the predicate in every query, with row-level security under it
+  (`TENANT_SCOPE_MODE`, `enforce` by default when `TENANCY_MODE=multi`). **Where it is `off`, and on the
+  owner's handle (sign-in, `/api/admin/*`, `/oauth/*`, public hooks and inbound email before they scope
+  themselves, sweeps, `asDatabaseOwner`), one missed `tenantId` is a
+  cross-tenant read** and no second layer catches it. It does not stop injected SQL.
 - Text from documents, uploads, tool results, summaries and web sources is untrusted when it reaches a
   model or the page that renders model output.
 - Server-side fetches of a configured URL (`baseUrl`) are attacker-influenced: stored credentials must

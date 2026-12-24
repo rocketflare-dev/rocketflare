@@ -5,7 +5,9 @@
  *
  * The owner (DATABASE_URL's user) owns every table and bypasses RLS — on Neon it is a
  * `neon_superuser` member (BYPASSRLS, CREATEROLE, but NOT a superuser), locally a real superuser —
- * so policies are inert on that connection by design. `rocketflare_app` is the role the policies
+ * so policies do not bind that login by design. The Worker logs in as it and switches to
+ * `rocketflare_app` for each organisation's statements (`tenantDatabase`), which the grants phase
+ * lets it do. That is the role the policies
  * name: NOSUPERUSER, NOBYPASSRLS, DML only on `public`, and LOGIN only once `APP_DATABASE_URL`
  * supplies a credential. Only a superuser may even name SUPERUSER/BYPASSRLS/REPLICATION in an
  * ALTER ROLE, so those are set only when the owner is one; on Neon they stay at CREATE ROLE's
@@ -44,8 +46,11 @@
  * one (renaming changes the login name, and Postgres clears an MD5 password on rename). An app
  * made from 1.0 has no such key, and its role phase sends exactly the statements it always did.
  */
-import { pgErrorCode } from '@rocketflare/kit-core/db/client'
+import { existsSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+import { pgErrorCode, tenantScopeMode } from '@rocketflare/kit-core/db/client'
 import { APP_ROLE, RLS_REVOKED_TABLES } from '@rocketflare/kit-core/db/internal/rls'
+import { readTomlString } from '../provision/patch-toml'
 import {
   kitManifestProblem,
   legacyRoleProblem,
@@ -108,6 +113,8 @@ export interface ApplyDbRolesOptions {
   databaseUrl?: string
   /** Connection string of the app role (default: APP_DATABASE_URL). Username must equal APP_ROLE. */
   appDatabaseUrl?: string
+  /** Row-level security is on, so an owner that may not switch to the role fails the run, not warns. */
+  enforced?: boolean
   phase?: DbRolesPhase
   quiet?: boolean
   /** Where `DATABASE_DRIVER` / `NEON_LOCAL_PROXY` are read from. Default `process.env`. */
@@ -336,16 +343,23 @@ export async function applyDbRoles(options: ApplyDbRolesOptions = {}): Promise<A
       role_ident: string
       role_lit: string
       owner_ident: string
+      owner_lit: string
       password_lit: string
     }>(
       `SELECT quote_ident($1::text)   AS role_ident,
               quote_literal($1::text) AS role_lit,
               quote_ident($2::text)   AS owner_ident,
+              quote_literal($2::text) AS owner_lit,
               quote_literal($3::text) AS password_lit`,
       [appRole, owner, appPassword ?? '']
     )
     if (!quoted) throw new Error('Failed to quote role identifiers')
-    const { role_ident: role, role_lit: roleLit, owner_ident: ownerIdent } = quoted
+    const {
+      role_ident: role,
+      role_lit: roleLit,
+      owner_ident: ownerIdent,
+      owner_lit: ownerLit,
+    } = quoted
 
     // A role-wide setting (database 0 in pg_db_role_setting), written only when it differs.
     const roleSetting = (name: string, value: string): [string, string] => [
@@ -406,6 +420,25 @@ export async function applyDbRoles(options: ApplyDbRolesOptions = {}): Promise<A
              ) THEN
                ALTER ROLE ${role} NOSUPERUSER NOBYPASSRLS NOREPLICATION;
              END IF;
+           END $do$`,
+        ],
+        [
+          // The Worker logs in as the owner and steps DOWN to this role for each statement it runs
+          // for an organisation (`db/client.ts`), so the owner must be allowed to. A superuser
+          // already is; a creator with CREATEROLE holds the admin option that lets it grant this
+          // (Postgres 16+), but not the right itself. INHERIT FALSE: the owner gains nothing else;
+          // 15 and older have no such option, and know the right as plain membership. EXECUTE keeps
+          // the newer grammar out of an older server's sight. Refused, it is reported below.
+          'let the owner switch to it',
+          `DO $do$ BEGIN
+             IF current_setting('server_version_num')::int >= 160000 THEN
+               IF NOT pg_has_role(${ownerLit}, ${roleLit}, 'SET') THEN
+                 EXECUTE 'GRANT ${role} TO ${ownerIdent} WITH INHERIT FALSE, SET TRUE';
+               END IF;
+             ELSIF NOT pg_has_role(${ownerLit}, ${roleLit}, 'MEMBER') THEN
+               GRANT ${role} TO ${ownerIdent};
+             END IF;
+           EXCEPTION WHEN insufficient_privilege THEN NULL;
            END $do$`,
         ],
         roleSetting('statement_timeout', '30s'),
@@ -551,9 +584,26 @@ export async function applyDbRoles(options: ApplyDbRolesOptions = {}): Promise<A
       )
     }
 
+    if (wantsRole) {
+      const [may] = await sql.query<{ switch: boolean }>(
+        `SELECT CASE WHEN current_setting('server_version_num')::int >= 160000
+                     THEN pg_has_role($1::text, $2::text, 'SET')
+                     ELSE pg_has_role($1::text, $2::text, 'MEMBER') END AS switch`,
+        [owner, appRole]
+      )
+      if (!may?.switch) {
+        const problem =
+          `'${owner}' may not switch to '${appRole}', which row-level security needs ` +
+          `(TENANT_SCOPE_MODE=enforce, docs/RLS.md), and may not grant itself that. A superuser, or ` +
+          `the role that created '${appRole}', runs: GRANT ${appRole} TO ${owner}; then migrate again.`
+        if (options.enforced) throw new Error(problem)
+        console.warn(`! ${problem}`)
+      }
+    }
+
     log(
       `Role '${appRole}' ready [${phase}] (nosuperuser, nobypassrls` +
-        `${appPassword ? '' : ', nologin — policies resolve but nothing can connect as it'})`
+        `${appPassword ? '' : ', nologin — the Worker switches to it for each organisation'})`
     )
     return {
       loginConfigured: appPassword !== null,
@@ -593,6 +643,21 @@ export function legacyRoleFromManifest(root: string): string | undefined {
   return replanted?.legacyRole
 }
 
+/** Whether either of the app's tomls has row-level security on (`tenantScopeMode`). */
+export function enforcedByToml(root: string): boolean {
+  return ['wrangler.toml', 'wrangler.staging.toml'].some(name => {
+    const file = path.join(root, 'apps/web', name)
+    if (!existsSync(file)) return false
+    const text = readFileSync(file, 'utf8')
+    return (
+      tenantScopeMode({
+        TENANT_SCOPE_MODE: readTomlString(text, 'TENANT_SCOPE_MODE'),
+        TENANCY_MODE: readTomlString(text, 'TENANCY_MODE'),
+      }) === 'enforce'
+    )
+  })
+}
+
 /**
  * `pnpm db:roles` (`bin/db-roles.ts`): the phase `--phase=` names, applied; exits the process.
  * `root` is the repository's, whose `.rocketflare.json` may name a legacy role.
@@ -600,8 +665,10 @@ export function legacyRoleFromManifest(root: string): string | undefined {
 export async function dbRolesCli(options: { root?: string } = {}): Promise<never> {
   try {
     const legacyRole = options.root ? legacyRoleFromManifest(options.root) : undefined
+    const enforced = options.root ? enforcedByToml(options.root) : false
     await applyDbRoles({
       phase: parsePhaseArg(process.argv.slice(2)),
+      enforced,
       ...(legacyRole ? { legacyRole } : {}),
     })
   } catch (error) {

@@ -9,7 +9,7 @@
 import { sql } from 'drizzle-orm'
 import { boolean, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { timestamps } from '../../db/internal/columns'
-import { membershipIsolation } from '../../db/internal/rls'
+import { formerMemberReadable, membershipIsolation } from '../../db/internal/rls'
 
 export const GLOBAL_ADMIN_SOURCES = ['manual', 'idp'] as const
 export type GlobalAdminSource = (typeof GLOBAL_ADMIN_SOURCES)[number]
@@ -57,6 +57,7 @@ export const users = pgTable(
     uniqueIndex('users_email_lower_idx').on(sql`lower(${table.email})`),
     // Scoped by MEMBERSHIP of the active tenant — see rls.ts.
     membershipIsolation(),
+    formerMemberReadable(),
   ]
 )
 

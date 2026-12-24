@@ -23,7 +23,7 @@ function. Declared in `packages/kit-testkit/src/internal/events.ts`.
 `runQueuedJobs(env, db, type)` — run the queued jobs of one `type` (`integrations.inbox`, a plugin's own) through the real consumer and say whether each acked or would be retried.
 
 ```ts
-async function runQueuedJobs( env: TestEnv, db: Database, type: string ): Promise<{ payload: unknown; outcome: EventDelivery['outcome'] }[]>
+async function runQueuedJobs( env: TestEnv, _db: Database, type: string ): Promise<{ payload: unknown; outcome: EventDelivery['outcome'] }[]>
 ```
 
 ## SCHEDULED_TASKS

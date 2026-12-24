@@ -166,15 +166,16 @@ describe('inside withTenantScope (enforce)', () => {
     expect(seen).toEqual({ before: false, inScope: true, after: true })
   })
 
-  it('forgets what a rolled-back scope read from its own uncommitted write', async () => {
+  it('forgets what a scope that threw had read, so the next read is afresh', async () => {
     const a = await organisation()
     const seen = await inRequest(async requestDb => {
       let inScope: boolean | undefined
       await withTenantScope(requestDb, a.tenantId, 'enforce', async tx => {
         await setDomainSettings(tx, a.tenantId, UNIT, { enabled: false }, a.adminId)
         inScope = await isUnitOff(tx, a.tenantId, UNIT)
-        throw new Error('roll back')
+        throw new Error('stop')
       }).catch(() => {})
+      await setDomainSettings(db, a.tenantId, UNIT, { enabled: true }, a.adminId)
       const after = await isUnitOff(requestDb, a.tenantId, UNIT)
       return { inScope, after }
     })

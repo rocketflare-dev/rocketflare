@@ -16,8 +16,7 @@ import { and, asc, eq, like, sql } from 'drizzle-orm'
 import { recordActivityAs } from '../../activity/activity'
 import type { CoreConfig } from '../../config'
 import { randomToken } from '../../crypto/internal/ids'
-import type { KitDatabase } from '../../db/client'
-import { asAppDatabase } from '../../db/client'
+import { asAppDatabase, asDatabaseOwner, type KitDatabase } from '../../db/client'
 import { prefixPattern } from '../../db/internal/like'
 import { newTenantFeatures } from '../../features/internal/features'
 import { ConflictError, ForbiddenError } from '../../http/errors'
@@ -108,20 +107,24 @@ function tenantLimitReached(): ForbiddenError {
  * 403 `tenant_limit_reached` when `userId` already owns `max` organisations — the check every path
  * that GIVES someone ownership makes (creating one, a promotion to owner, accepting an owner
  * invitation). Takes a lock on the user row, so simultaneous grants cannot pass the ceiling; call
- * it inside the transaction that writes the owner row. A global admin is exempt.
+ * it inside the transaction that writes the owner row. A global admin is exempt. It counts across
+ * organisations, so it steps past row-level security (`asDatabaseOwner`).
  */
 export async function assertMayOwnAnother(tx: KitDatabase, userId: string, max: number) {
-  const [user] = await tx
-    .select({ isGlobalAdmin: users.isGlobalAdmin })
-    .from(users)
-    .where(eq(users.id, userId))
-    .for('update')
-  if (!user || user.isGlobalAdmin) return
-  const [owned] = await tx
-    .select({ count: sql`count(*)` })
-    .from(tenantUsers)
-    .where(and(eq(tenantUsers.userId, userId), eq(tenantUsers.role, 'owner')))
-  if (asCount(owned?.count) >= max) throw tenantLimitReached()
+  const owned = await asDatabaseOwner(tx, async everywhere => {
+    const [user] = await everywhere
+      .select({ isGlobalAdmin: users.isGlobalAdmin })
+      .from(users)
+      .where(eq(users.id, userId))
+      .for('update')
+    if (!user || user.isGlobalAdmin) return null
+    const [row] = await everywhere
+      .select({ count: sql`count(*)` })
+      .from(tenantUsers)
+      .where(and(eq(tenantUsers.userId, userId), eq(tenantUsers.role, 'owner')))
+    return asCount(row?.count)
+  })
+  if (owned !== null && owned >= max) throw tenantLimitReached()
 }
 
 /**
@@ -297,9 +300,14 @@ export async function runTenantStatusChangedHooks(
   }
 }
 
-/** `TENANCY_MODE=single`: the one tenant everybody joins — the oldest row. */
+/**
+ * `TENANCY_MODE=single`: the one tenant everybody joins — the oldest row. Read past row-level
+ * security: an organisation that saw only itself would always look like the oldest.
+ */
 export async function getSingleTenant(db: KitDatabase): Promise<Tenant | null> {
-  const [row] = await db.select().from(tenants).orderBy(asc(tenants.createdAt)).limit(1)
+  const [row] = await asDatabaseOwner(db, everywhere =>
+    everywhere.select().from(tenants).orderBy(asc(tenants.createdAt)).limit(1)
+  )
   return row ?? null
 }
 
@@ -324,6 +332,8 @@ async function findOwnerTenant(
 ): Promise<Tenant | null> {
   if (config.TENANCY_MODE === 'single') return getSingleTenant(db)
   if (!ownerSlug) return null
-  const [row] = await db.select().from(tenants).where(eq(tenants.slug, ownerSlug)).limit(1)
+  const [row] = await asDatabaseOwner(db, everywhere =>
+    everywhere.select().from(tenants).where(eq(tenants.slug, ownerSlug)).limit(1)
+  )
   return row ?? null
 }

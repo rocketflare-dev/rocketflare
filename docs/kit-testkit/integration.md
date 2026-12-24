@@ -230,7 +230,7 @@ function customEvents(events: KitAguiEvent[]): { name: string; value: unknown }[
 function. Declared in `packages/kit-testkit/src/internal/events.ts`.
 
 ```ts
-async function deliverEvents(env: TestEnv, db: Database): Promise<EventDelivery[]>
+async function deliverEvents(env: TestEnv, _db: Database): Promise<EventDelivery[]>
 ```
 
 ## directUpload

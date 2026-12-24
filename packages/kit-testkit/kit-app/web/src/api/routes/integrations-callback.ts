@@ -15,6 +15,7 @@
  * id a remote MCP server knows the app by.
  */
 
+import { tenantDatabase } from '@rocketflare/kit-core/db/client'
 import { reauthenticate } from '@rocketflare/kit-core/http/middleware/auth'
 import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
 import { unitsOf } from '@rocketflare/kit-core/http/middleware/units'
@@ -37,7 +38,8 @@ integrationsCallbackRouter.get('/', async c => {
   const auth = await reauthenticate(c, db)
   const scope = auth
     ? {
-        db,
+        // Theirs once they have proved who they are; the state must then name the same one.
+        db: auth.tenantId ? tenantDatabase(db, auth.tenantId) : db,
         cfg,
         auth,
         defer: makeDefer(c),

@@ -397,11 +397,16 @@ describe('the call log, the limits and the span', () => {
     expect(rows[0]).toMatchObject({ tool: 'list_documents', outcome: 'ok', userId: owner.id })
     expect(Object.keys(rows[0] ?? {})).not.toContain('arguments')
     const spans = await db
-      .select({ name: aiSpans.name, toolName: aiSpans.toolName })
+      .select({ name: aiSpans.name, toolName: aiSpans.toolName, attributes: aiSpans.attributes })
       .from(aiSpans)
       .where(eq(aiSpans.tenantId, tenant.id))
     expect(spans.map(s => s.name)).toContain('mcp list_documents')
     expect(spans.map(s => s.toolName)).toContain('list_documents')
+    // The tool ran on the organisation's own database handle, and its trace says so.
+    expect(spans.find(s => s.toolName === 'list_documents')?.attributes).toMatchObject({
+      'rocketflare.rls.enabled': true,
+      'rocketflare.rls.scoped': true,
+    })
   })
 
   it('answers a tool error, not a 429, once the per-connection cap is reached', async () => {

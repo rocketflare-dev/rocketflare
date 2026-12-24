@@ -60,6 +60,10 @@ export const ATTR = {
 
   tenantId: 'rocketflare.tenant_id',
   runId: 'rocketflare.run_id',
+  /** Row-level security is on in this deployment (`tenantScopeMode`). */
+  rlsEnabled: 'rocketflare.rls.enabled',
+  /** Postgres was limiting this work to one organisation's rows when the span opened. */
+  rlsScoped: 'rocketflare.rls.scoped',
   /** On the `run started` span: the run had not settled when this was exported. */
   runPending: 'rocketflare.run.pending',
   rfConversationId: 'rocketflare.conversation_id',

@@ -45,7 +45,7 @@ async function prepareTestDatabase(): Promise<TestSeed> {
   // This checkout's own database (packages/kit-tools/src/gate/test-db.mjs), created on its first run.
   await ensureTestDatabase()
   // The role RLS policies target must exist before a migration can reference it. With
-  // APP_DATABASE_URL unset the role is created NOLOGIN and the policies are inert.
+  // APP_DATABASE_URL unset the role is created NOLOGIN, which is all a scoped statement needs.
   await applyDbRoles({ phase: 'role', quiet: true })
   await runTestMigrations()
   // Grants + REVOKE of the infrastructure tables, only now that the tables exist.

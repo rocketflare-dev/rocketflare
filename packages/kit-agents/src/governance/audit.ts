@@ -30,6 +30,7 @@ import {
   type AuditEventType,
   type AuditExportQuery,
 } from '@rocketflare/kit-contracts/ai/audit'
+import { unseenActors } from '@rocketflare/kit-core/activity/internal/activity-writer'
 import { hashToken } from '@rocketflare/kit-core/crypto/internal/hash'
 import { stableStringify } from '@rocketflare/kit-core/crypto/internal/stable-stringify'
 import { ForbiddenError } from '@rocketflare/kit-core/http/errors'
@@ -574,13 +575,17 @@ export async function exportAudit(
           : [asc(auditEvents.at), asc(auditEvents.id)])
       )
       .limit(Math.min(AUDIT_EXPORT_BATCH, cap - count, AUDIT_EXPORT_MAX_LIMIT))
+    const unseen = await unseenActors(
+      db,
+      rows.map(r => (r.actorEmail ? null : r.event.actorUserId))
+    )
     for (const { event, actorEmail } of rows) {
       await write({
         id: event.id,
         type: event.type,
         at: event.at,
         actorUserId: event.actorUserId,
-        actorEmail: actorEmail ?? null,
+        actorEmail: actorEmail ?? unseen.get(event.actorUserId ?? '')?.email ?? null,
         runId: event.runId,
         agentKey: event.agentKey,
         domain: event.domain,

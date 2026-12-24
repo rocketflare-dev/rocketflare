@@ -4,9 +4,8 @@
  * a policy, the set of policies in Postgres equals the set the app's schema declares, the
  * unpolicied tables are exactly the kit's `RLS_EXCLUDED_TABLES` and those the composed units
  * exclude (a plugin's `rlsExcludedTables`), the platform-read tables are exactly those the composed
- * units declare (`platformReadTables`), and the revoked tables grant NOTHING to the app role. Runs
- * in `off` mode: the policies exist and are inert (the owner connection bypasses them); the role
- * cannot bypass RLS.
+ * units declare (`platformReadTables`), and the revoked tables grant NOTHING to the app role. It
+ * reads the catalog as the owner, so it holds in `off` mode too; the role cannot bypass RLS.
  *
  * Harm: a tenant table without `tenantIsolation()` fails in every app. There is no app exemption:
  * a table with no `tenant_id` and no policy belongs in the kit's list or its unit's.
@@ -111,7 +110,8 @@ export function describeRlsCoverage(): void {
     it('policies use one shared predicate on the tenant GUC', async () => {
       const live = await rows<{ policyname: string; qual: string; with_check: string }>(sql`
         SELECT policyname::text, qual::text, with_check::text FROM pg_policies
-        WHERE schemaname = 'public' AND policyname NOT LIKE '%\\_platform\\_read'`)
+        WHERE schemaname = 'public' AND policyname NOT LIKE '%\\_platform\\_read'
+          AND policyname <> 'users_former_member_read'`)
       expect(live.length).toBeGreaterThan(0)
       for (const p of live) {
         expect(p.qual, p.policyname).toContain("current_setting('app.tenant_id'")

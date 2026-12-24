@@ -128,18 +128,20 @@ usageFeatureIssue chat:227-235 function — Why `feature` is not a usage label `
 affected db:13-22 function — The number of rows an `insert` / `update` / `delete` without `.returning()` touched.
 allTables db:23-32 function — The whole schema namespace the database handle was opened over, for a library that takes one (drizzle-cube's `createCubeApp({ schema })`), or a kit table no schema symbol names (`allTables(ctx.db).featureFlags`).
 AllTables db:33-42 type — The merged drizzle schema.
-containsPattern db:43-52 function — `%q%`.
-escapeLike db:53-62 function — `q` with `\`, `%` and `_` escaped, for use inside a pattern.
-forgetForRequest db:63-72 function — Forget every key starting `prefix` in the memo `db` belongs to.
-HookCtx db:73-88 interface — A lifecycle hook.
-isUniqueViolation db:89-98 function — A unique / primary-key violation (`23505`), under either driver.
-pgErrorCode db:99-108 function — The Postgres SQLSTATE (`23505`, `40001`…) of a driver error, wherever it hangs.
-prefixPattern db:109-118 function — `q%`.
-rememberForRequest db:119-128 function — `load()`, remembered under `key` for the rest of the invocation `db` belongs to.
-rows db:129-138 function — The rows of a raw `db.execute(sql…)`, whichever driver ran it.
-SeedCtx db:139-155 interface — `pnpm seed` (`hooks.seed`, every run) or `pnpm seed --demo` (`hooks.seedDemo`), after the core block.
-Tenant db:156-163 type
-transaction db:164-172 function — Run several writes as one transaction.
+asDatabaseOwner db:43-52 function — Run `fn` as the tables' owner, past row-level security.
+containsPattern db:53-62 function — `%q%`.
+escapeLike db:63-72 function — `q` with `\`, `%` and `_` escaped, for use inside a pattern.
+forgetForRequest db:73-82 function — Forget every key starting `prefix` in the memo `db` belongs to.
+HookCtx db:83-98 interface — A lifecycle hook.
+isUniqueViolation db:99-108 function — A unique / primary-key violation (`23505`), under either driver.
+pgErrorCode db:109-118 function — The Postgres SQLSTATE (`23505`, `40001`…) of a driver error, wherever it hangs.
+prefixPattern db:119-128 function — `q%`.
+rememberForRequest db:129-138 function — `load()`, remembered under `key` for the rest of the invocation `db` belongs to.
+rows db:139-148 function — The rows of a raw `db.execute(sql…)`, whichever driver ran it.
+SeedCtx db:149-165 interface — `pnpm seed` (`hooks.seed`, every run) or `pnpm seed --demo` (`hooks.seedDemo`), after the core block.
+Tenant db:166-173 type
+tenantDatabase db:174-183 function — `db` scoped to one organisation.
+transaction db:184-192 function — Run several writes as one transaction.
 defineDomain domain:9-16 function
 defineDomainUi domain:17-26 function — The UI half.
 domainIdProblem domain:27-35 function — `null` when `id` may name a domain, else why not.

@@ -55,6 +55,7 @@
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type { IdpAppRole } from '@rocketflare/kit-contracts/identity/internal/idp'
 import type { MembershipSource } from '@rocketflare/kit-contracts/org/tenants'
+import { ownerDatabase } from '@rocketflare/kit-core/db/client'
 import { ConflictError, ForbiddenError, NotFoundError } from '@rocketflare/kit-core/http/errors'
 import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
 import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
@@ -405,7 +406,9 @@ async function userBySubject(
 /** The cookie-free half: usable from any `PluginContext` — a public handler, a job, a cron. */
 export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvision {
   const provider = providerKeyOf(pluginId)
-  const { db, units } = ctx
+  const { units } = ctx
+  // People, links and sessions are accounts, not one organisation's rows.
+  const db = ownerDatabase(ctx.db)
   // What each unit's `afterMembershipEnded` is handed once a removal or block has committed.
   const after = { platform: ctx.platform, config: ctx.config, logger: ctx.logger }
   // No `waitUntil` on this surface (a queue consumer can call it): the socket closes are awaited.
@@ -560,7 +563,7 @@ export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvis
  * way, no caller can sign anybody in without asking it.
  */
 export function identityFor(c: AppContext, pluginId: string, sso?: SsoCheck): PluginIdentity {
-  const db = c.get('db')
+  const db = ownerDatabase(c.get('db'))
   const config = c.get('config')
   const logger = c.get('logger')
   const provider = providerKeyOf(pluginId)

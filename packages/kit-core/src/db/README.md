@@ -31,8 +31,8 @@ What each one does:
 
 | | `neon` | `postgres` |
 |---|---|---|
-| A query | one HTTPS request on a fresh connection, with no read cache | postgres.js, over TCP or Hyperdrive |
-| `db.transaction` | a WebSocket pool of one, opened on first use | the same connection |
+| A query | one HTTPS request on a fresh connection | postgres.js, over TCP or Hyperdrive |
+| `db.transaction` | a WebSocket pool of one, opened on first use | one of the request's connections |
 | URL, the first that is set | `PREVIEW_DATABASE_URL`, `DATABASE_URL` | `PREVIEW_DATABASE_URL`, the `HYPERDRIVE` binding, `DATABASE_URL` |
 | With none of them | the config is refused at startup | opening the database fails |
 
@@ -58,13 +58,17 @@ branch it on the driver. For a new divergence:
 
 ## Row-level security
 
-RLS ships inert: the policies exist everywhere and nothing connects as the app role.
+On by default when `TENANCY_MODE=multi` (`docs/RLS.md`). `tenantDatabase(db, tenantId)` gives a handle whose every
+statement runs as the app role, for one organisation. A request, a tenant's job and an agent run already have one.
 
 - A table with `tenant_id` calls `tenantIsolation('<table>')`. One without is in `RLS_EXCLUDED_TABLES`
   (`internal/rls.ts`) with its reason; if it holds sign-in secrets it is in `RLS_REVOKED_TABLES` too
 - Never inline a copy of the predicate (drizzle-kit compares the SQL text), and never `FORCE ROW LEVEL
   SECURITY`: the owner connection must bypass it
-- Only `documents` and `chunks` carry `platformReadable()`
+- Only `documents` and `chunks` carry `platformReadable()`, and only `users` `formerMemberReadable()`: an organisation keeps
+  the names of people who have left it
+- Work that crosses organisations on purpose uses `asDatabaseOwner` or `ownerDatabase`, and a comment
+  saying why. Forgotten, the rows are missing and nothing fails
 
 ## Adding a kit table
 

@@ -37,6 +37,7 @@ import {
   type IntegrationWebhookMode,
   integrationWebhookEndpointIdSchema,
 } from '@rocketflare/kit-contracts/integrations'
+import { tenantDatabase } from '@rocketflare/kit-core/db/client'
 import {
   availableInEnvironment,
   tenantFeatures,
@@ -223,11 +224,14 @@ export async function receiveWebhook(
   }
   if (!(await admitted(env, entry, tenantId, resolved))) return miss(env, target, 'not admitted')
 
+  // The organisation is known and has admitted the delivery: what follows is written as it.
+  const db = tenantDatabase(env.db, tenantId)
+
   // 7. The delivery id.
   const deliveryId = await deliveryIdOf(hooks, request, payload, rawBody)
 
   // 8. The inbox row; a retry of a delivery hits the unique index and is the same row.
-  const [row] = await env.db
+  const [row] = await db
     .insert(integrationInbox)
     .values({
       tenantId,
@@ -254,7 +258,7 @@ export async function receiveWebhook(
       payload: { tenantId, inboxId: row.id },
     })
   } catch (err) {
-    await env.db
+    await db
       .delete(integrationInbox)
       .where(and(eq(integrationInbox.tenantId, tenantId), eq(integrationInbox.id, row.id)))
     throw err

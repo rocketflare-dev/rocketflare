@@ -85,7 +85,10 @@ export interface AuthContext {
 export interface AppVariables {
   /** Validated config — routes read this, never `c.env`. */
   config: AppConfig
-  /** Per-request drizzle handle (owner connection). */
+  /**
+   * Per-request drizzle handle: the owner's until `authMiddleware` knows the organisation, then
+   * that organisation's (`tenantDatabase`). `/api/admin/*` and public routes keep the owner's.
+   */
   db: Database
   /** Ends the request's DB client; the database middleware schedules it in `waitUntil`. */
   dbClose?: () => Promise<void>

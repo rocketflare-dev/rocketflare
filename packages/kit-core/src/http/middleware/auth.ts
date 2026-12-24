@@ -27,7 +27,7 @@ import {
 import { createMiddleware } from 'hono/factory'
 import { recordActivityAs } from '../../activity/activity'
 import type { CoreConfig } from '../../config'
-import type { KitDatabase } from '../../db/client'
+import { type KitDatabase, ownerDatabase, tenantDatabase } from '../../db/client'
 import { listFeatureFlagRows, primeFeatureFlagRows } from '../../features/internal/features'
 import { API_KEY_SESSION_PREFIX } from '../../identity/api-keys/internal/api-key-session'
 import {
@@ -507,8 +507,26 @@ export const authMiddleware = createMiddleware<AppEnv>(async (c, next) => {
     : await resolveCookieAuth(c)
   if (!auth) throw new UnauthorizedError('Authentication required')
   setAuth(c, auth)
+  scopeToTenant(c, auth.tenantId)
   await next()
 })
+
+/**
+ * From here on the request's database is the organisation's own (`tenantDatabase`), and so is every
+ * further handle it opens (a stream's). The credential was read, and is touched, on the owner's
+ * handle; `/api/admin/*` and a session with no organisation keep it. `/mcp`, which signs people in by
+ * OAuth token rather than through this middleware, calls it once it knows the caller.
+ */
+export function scopeToTenant(c: AppContext, tenantId: string | null): void {
+  if (!tenantId) return
+  c.set('db', tenantDatabase(c.get('db'), tenantId))
+  const open = c.get('openDatabase')
+  if (!open) return
+  c.set('openDatabase', () => {
+    const handle = open()
+    return { ...handle, db: tenantDatabase(handle.db, tenantId) }
+  })
+}
 
 /**
  * The request's credential (its Bearer key, else its session cookie) resolved again exactly as
@@ -519,7 +537,8 @@ export const authMiddleware = createMiddleware<AppEnv>(async (c, next) => {
  * of the context returned (the tenant it serves, the row it shows). Touches nothing.
  */
 export async function reauthenticate(c: AppContext, db: KitDatabase): Promise<AuthContext | null> {
-  const read: CredentialRead = { db, touch: false }
+  // A credential is read as `authMiddleware` read it: before any organisation, on the owner's handle.
+  const read: CredentialRead = { db: ownerDatabase(db), touch: false }
   try {
     const bearer = bearerToken(c)
     if (bearer) return await resolveBearerAuth(c, bearer, read)

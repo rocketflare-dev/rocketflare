@@ -16,7 +16,7 @@ import type { Member, TenantRole } from '@rocketflare/kit-contracts/org/tenants'
 import type { PaginationQuery } from '@rocketflare/kit-contracts/pagination'
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { recordActivityAs } from '../activity/activity'
-import type { KitDatabase } from '../db/client'
+import { asDatabaseOwner, type KitDatabase } from '../db/client'
 import { ConflictError, ForbiddenError, NotFoundError } from '../http/errors'
 import { isOwnerLevel, rolesOf } from '../http/middleware/internal/permissions'
 import { asCount, pageWindow } from '../http/pagination'
@@ -388,15 +388,18 @@ export async function removeMember(
         )
       )
     // Sessions pinned to this tenant fall back to another membership on the next request.
-    await tx
-      .update(userSessions)
-      .set({ selectedTenantId: null })
-      .where(
-        and(
-          eq(userSessions.userId, targetUserId),
-          eq(userSessions.selectedTenantId, input.tenantId)
+    // The app role may not touch sessions at all.
+    await asDatabaseOwner(tx, owner =>
+      owner
+        .update(userSessions)
+        .set({ selectedTenantId: null })
+        .where(
+          and(
+            eq(userSessions.userId, targetUserId),
+            eq(userSessions.selectedTenantId, input.tenantId)
+          )
         )
-      )
+    )
     // What the units end with the membership (the kit's MCP: their AI-client connections here),
     // in the same transaction.
     await runMembershipEndedHooks(tx, input.units, ended)

@@ -45,7 +45,7 @@ import type { CoreConfig } from '../../config'
 import type { AppConfig } from '../../config/registry'
 import { asAppConfig } from '../../config/registry'
 import type { Database, KitDatabase } from '../../db/client'
-import { asAppDatabase } from '../../db/client'
+import { asAppDatabase, asDatabaseOwner } from '../../db/client'
 import type { Logger } from '../../observability/logger'
 import { isUnitOff } from '../../org/internal/domain-switch'
 import { isBootstrapAdmin } from '../admission'
@@ -203,8 +203,12 @@ export async function evaluateSsoPolicy(
   )
   if (asking.length === 0) return NOT_REQUIRED
   const normalised = email.trim().toLowerCase()
+  // Past row-level security, whoever asks: the domain may be another organisation's, and one that
+  // cannot be seen reads as "no requirement", which would let the person in.
   const claims = (
-    await Promise.all(asking.map(p => claimOf(p, db, cfg, normalised, logger)))
+    await asDatabaseOwner(db, everywhere =>
+      Promise.all(asking.map(p => claimOf(p, everywhere, cfg, normalised, logger)))
+    )
   ).filter((c): c is SsoClaim => c !== null)
   if (claims.length === 0) return NOT_REQUIRED
   if (isBootstrapAdmin(cfg, normalised)) {

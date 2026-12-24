@@ -102,19 +102,20 @@ hash; no OpenAPI.
 
 Postgres 17 with pgvector, through one of two drivers behind one seam (`DATABASE_DRIVER`: `neon` or `postgres`). One
 client per invocation. Migrations go forward only, generated from the table files and proved on a scratch database.
-Row-level security ships inert behind the tenant predicate. Each checkout has its own development and test database.
+Every query filters by its organisation, and row-level security checks again underneath: on by default in an app with
+many organisations. Each checkout has its own development and test database.
 
 **Read**
 - Tables, queries, migrations, SQL supplements, the cross-tenant allow-list: `.claude/rules/kit/database.md`
 - The driver seam and RLS helpers: `packages/kit-core/src/db/README.md`; choosing a driver, `docs/DEPLOY.md`,
-  "Database driver"; turning enforcement on, `docs/RLS.md`
+  "Database driver"; how row-level security works and turning it on, `docs/RLS.md`
 - "The gate", the test databases, "Ephemeral test database" (`TEST_DATABASE_BRANCH`, `TEST_DATABASE_ENDPOINT`):
   `.claude/rules/kit/testing.md`, "Commands" and "Database discipline"; root `KIT.md`, "Commands"
 - Local databases: `SETUP.md` 1.4 and 1.8
 
 **Known gaps**
-- RLS is inert: `TENANT_SCOPE_MODE=enforce` waits on the spike in `docs/RLS.md`, which has not been run
-- No read replicas, and no read cache under `neon`, which pays a round trip per query
+- RLS does not stop SQL injection, and it adds a few milliseconds to a query: about 2 on Neon and 7 through Hyperdrive (`docs/RLS.md`)
+- No read replicas and no read cache: every query reaches Postgres
 - The driver guard catches only the divergences it knows: a new kind shows in production, or in a run of the whole
   suite under `neon`
 - Work a streaming body defers after its handler returned is not waited for: write through `streamDatabase`

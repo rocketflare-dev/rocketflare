@@ -16,10 +16,11 @@ import type { PaginationQuery } from '@rocketflare/kit-contracts/pagination'
 import { roleIn, roleRankIn } from '@rocketflare/kit-contracts/registry/roles'
 import { and, desc, eq, inArray, isNull, lte, sql } from 'drizzle-orm'
 import { recordActivityAs } from '../activity/activity'
+import { unseenActors } from '../activity/internal/activity-writer'
 import { type CoreConfig, orgWordsOf } from '../config'
 import { hashToken } from '../crypto/internal/hash'
 import { randomToken } from '../crypto/internal/ids'
-import type { KitDatabase } from '../db/client'
+import { asDatabaseOwner, type KitDatabase } from '../db/client'
 import { enqueueOutboxEmail, type OutboxRef, writeOutboxEmail } from '../email/internal/outbox'
 import { invitationEmail } from '../email/outbound'
 import {
@@ -117,8 +118,17 @@ export async function listInvitations(db: KitDatabase, tenantId: string, query: 
       .offset(offset),
     db.select({ count: sql`count(*)` }).from(teamInvitations).where(pendingWhere(tenantId)),
   ])
+  const unseen = await unseenActors(
+    db,
+    rows.map(r => (r.invitedByName ? null : r.invitation.invitedByUserId))
+  )
   return {
-    items: rows.map(r => toInvitation(r.invitation, r.invitedByName)),
+    items: rows.map(r =>
+      toInvitation(
+        r.invitation,
+        r.invitedByName ?? unseen.get(r.invitation.invitedByUserId)?.name ?? null
+      )
+    ),
     total: asCount(count?.count),
   }
 }
@@ -492,20 +502,23 @@ export async function revokeInvitationsIssuedBy(
   input: { tenantId: string; userId: string; roles?: readonly InvitationRole[] }
 ): Promise<string[]> {
   if (input.roles?.length === 0) return []
-  const revoked = await tx
-    .update(teamInvitations)
-    .set({ revokedAt: new Date() })
-    .where(
-      and(
-        eq(teamInvitations.tenantId, input.tenantId),
-        eq(teamInvitations.invitedByUserId, input.userId),
-        input.roles ? inArray(teamInvitations.role, [...input.roles]) : undefined,
-        isNull(teamInvitations.acceptedAt),
-        isNull(teamInvitations.revokedAt),
-        sql`NOT EXISTS (SELECT 1 FROM ${users} WHERE ${users.id} = ${input.userId} AND ${users.isGlobalAdmin})`
+  // The issuer's platform flag decides, whether or not the organisation can still see them.
+  const revoked = await asDatabaseOwner(tx, owner =>
+    owner
+      .update(teamInvitations)
+      .set({ revokedAt: new Date() })
+      .where(
+        and(
+          eq(teamInvitations.tenantId, input.tenantId),
+          eq(teamInvitations.invitedByUserId, input.userId),
+          input.roles ? inArray(teamInvitations.role, [...input.roles]) : undefined,
+          isNull(teamInvitations.acceptedAt),
+          isNull(teamInvitations.revokedAt),
+          sql`NOT EXISTS (SELECT 1 FROM ${users} WHERE ${users.id} = ${input.userId} AND ${users.isGlobalAdmin})`
+        )
       )
-    )
-    .returning({ id: teamInvitations.id })
+      .returning({ id: teamInvitations.id })
+  )
   return revoked.map(row => row.id)
 }
 

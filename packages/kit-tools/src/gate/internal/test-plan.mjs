@@ -163,7 +163,7 @@ function driverEnv(target, driver, proxy = PROXY_URL) {
   if (target === 'remote') {
     // `.env.test`'s local URLs must not win: dotenv never overwrites a variable that is already
     // set, so the branch's DATABASE_URL stands, and the app-role URL is blanked (unset, the app
-    // role is created NOLOGIN and the policies stay inert — packages/kit-testkit/src/setup/setup.ts).
+    // role is created NOLOGIN, which is all a scoped statement needs: packages/kit-testkit/src/setup/setup.ts).
     return {
       NODE_ENV: 'test',
       DATABASE_DRIVER: 'neon',

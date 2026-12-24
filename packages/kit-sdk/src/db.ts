@@ -27,7 +27,25 @@ import type { PluginContext } from './types'
  * config test fails on anything else — including session state (`SET`, `set_config(…, false)`,
  * session advisory locks) outside `transaction()`.
  */
-export { affected, isUniqueViolation, pgErrorCode, rows } from '@rocketflare/kit-core/db/client'
+/**
+ * Row-level security, for a plugin (`docs/RLS.md`). A request with an organisation, a job whose
+ * payload names a `tenantId`, a per-tenant cron task and an agent's tools already carry a `db`
+ * scoped to that organisation: Postgres shows it no other's rows. Two cases need a word:
+ *
+ * - `tenantDatabase(ctx.db, tenantId)` scopes a handle that has no organisation yet, once you have
+ *   PROVED which one the work is for: a public hook after its signature, an inbound email, an
+ *   all-tenants sweep acting on one row.
+ * - `asDatabaseOwner(ctx.db, db => …)` steps past it for a statement that crosses organisations
+ *   by design. The file belongs in the plugin's `unscopedAllowlist`, with the reason.
+ */
+export {
+  affected,
+  asDatabaseOwner,
+  isUniqueViolation,
+  pgErrorCode,
+  rows,
+  tenantDatabase,
+} from '@rocketflare/kit-core/db/client'
 
 /**
  * A `LIKE` / `ILIKE` pattern built from input, escaped: `%`, `_` and `\` match themselves, so a

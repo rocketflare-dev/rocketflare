@@ -109,11 +109,12 @@ say `neon`. Locally `.dev.vars` overrides it. How the two differ for code:
 | Reaches | Neon only, over HTTPS and WebSocket | any Postgres, through Hyperdrive |
 | The Worker holds | the `DATABASE_URL` secret, the **pooled** URL | the `[[hyperdrive]]` binding, on the **direct** host |
 | `[[hyperdrive]]` block | in neither toml: a deploy naming a missing id is refused | in both |
-| Read cache | none | Hyperdrive's, 60 s by default |
+| Read cache | none | none: the kit's statements are unnamed, which Hyperdrive does not cache |
+| Connections one request may open | one | five, for reads started together |
 | Limit | none | one Hyperdrive config per environment, 25 per account |
 
 **Choose** `neon` for a Neon database, above all with many apps in one account. Choose `postgres` for any other
-Postgres, or for Hyperdrive's read cache.
+Postgres.
 
 **Three stores are called `DATABASE_URL`**: the Worker secret (`neon`, pooled), the GitHub Environment secret (the
 migrations, direct or pooled) and `.dev.vars` (the local database). Never copy one into another.
@@ -432,6 +433,11 @@ addition, one per deployment. Vars go in **both** tomls; keys and headers are se
 - `OBSERVABILITY_TRACE_URL`, such as `https://cloud.langfuse.com/project/<id>/traces/{traceId}`, makes the CLI link to
   the backend
 - **`OBSERVABILITY_CAPTURE_CONTENT = "true"` records prompts, answers and tool data, here and in the backend**
+
+- **Every span says whether row-level security held it**: `rocketflare.rls.enabled` is the setting, and
+  `rocketflare.rls.scoped` is whether the work's database handle was limited to one organisation as the span opened.
+  Each request's log line carries the same pair as `rls`. Enabled and not scoped is right for sign-in, `/api/admin/*`
+  and cleanup; on anything else, look at it
 
 Verify: send a chat message, and it is in the backend within a minute. A failed export never fails a request: look in
 `wr tail` for `tracing: OTLP export returned a non-OK status`.

@@ -24,6 +24,18 @@
  * or banned outside it by `packages/kit-testkit/checks/config/driver-results.test.ts`, and the driver kit check
  * (`packages/kit-testkit/checks/driver/`) proves the result under both drivers in every gate.
  *
+ * **Tenant isolation** (`db/README.md`, "Row-level security"). A handle is one of two kinds:
+ *
+ * - the OWNER's, what every opener returns: it owns the tables, so row-level security does not
+ *   apply to it. Pre-tenant work (sign-in), platform administration, sweeps and scripts use it;
+ * - an ORGANISATION's (`tenantDatabase`), derived from it over the same client: every statement
+ *   runs in a transaction of its own that first switches to the app role and names the tenant
+ *   (`SCOPE_PRELUDE`), so Postgres answers with that tenant's rows only, whatever the query forgot.
+ *
+ * The scope belongs to the statement, not to a connection: nothing is held open across a model
+ * call or a stream, and nothing survives into the pooler's next borrower. Under
+ * `TENANT_SCOPE_MODE=off` the two kinds are the same handle.
+ *
  * **Instrumentation** (`options.instrument`, `DatabaseInstrumentation`): each driver's own client
  * is handed to the app's hook before drizzle wraps it — postgres.js, neon-http, the Neon `Pool` —
  * so a tracing library wraps it at its query function. Absent, nothing is wrapped. It is the one
@@ -37,11 +49,14 @@ import {
   types as neonTypes,
   type PoolClient,
 } from '@neondatabase/serverless'
+import { is, sql } from 'drizzle-orm'
 import { drizzle as drizzleNeonHttp } from 'drizzle-orm/neon-http'
 import { drizzle as drizzleNeonPool } from 'drizzle-orm/neon-serverless'
-import type { PgDatabase, PgQueryResultHKT, PgTransactionConfig } from 'drizzle-orm/pg-core'
+import { PgDatabase, type PgQueryResultHKT, type PgTransactionConfig } from 'drizzle-orm/pg-core'
 import { drizzle as drizzlePostgres } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
+import { shareRequestMemo } from './internal/request-memo'
+import { APP_ROLE } from './internal/rls'
 
 /** A schema module's namespace: tables, relations, and whatever else the module exports. */
 export type DatabaseSchema = Record<string, unknown>
@@ -108,10 +123,24 @@ export interface DatabaseHandle<S extends DatabaseSchema = RegisteredSchema> {
 }
 
 export interface CreateDatabaseOptions {
-  /** Connections per client. 1 in the Worker (Hyperdrive / Neon pool), 5 for scripts and tests. */
+  /**
+   * Connections per client: 1 by default, and 5 for `postgres` behind a pooler, which opens one only
+   * when reads start together (Hyperdrive's own advice for a Worker). 5 for scripts and tests.
+   */
   max?: number
   /** The app's driver hooks (a tracing library's SQL instrumentation); absent = nothing wrapped. */
   instrument?: DatabaseInstrumentation
+  /**
+   * What `tenantDatabase` does on this handle: `enforce` scopes every statement, `off` (the default
+   * of a raw opener: scripts, fixtures) answers the same handle. `openDatabase` reads it from `env`.
+   */
+  tenantScope?: TenantScopeMode
+  /**
+   * `postgres` only. False waits for each statement (each transaction, when scoped) to be answered
+   * before the next is sent. Hyperdrive stalls on overlapping ones, so `openDatabase` turns it off
+   * behind a pooler; true (the default) sends reads started together in one trip.
+   */
+  pipeline?: boolean
 }
 
 /**
@@ -124,6 +153,10 @@ export interface CreateDatabaseOptions {
  * hook reads its host, never records it whole.
  */
 export interface DatabaseInstrumentation {
+  /**
+   * Called again with each organisation-scoped client a handle gives out: the statements it is
+   * asked for, not the transaction that scopes them.
+   */
   postgres?(client: postgres.Sql, url: string): void
   neonHttp?(sql: NeonQueryFunction<false, false>, url: string): void
   neonPool?(pool: NeonPool, url: string): void
@@ -147,6 +180,25 @@ export interface DatabaseEnv {
   DATABASE_URL?: string
   /** Local only: the Neon proxy in front of the compose Postgres (`http://localhost:4444`). */
   NEON_LOCAL_PROXY?: string
+  /** `off | enforce`; missing means {@link tenantScopeMode}'s default for `TENANCY_MODE`. */
+  TENANT_SCOPE_MODE?: string
+  TENANCY_MODE?: string
+}
+
+export type TenantScopeMode = 'off' | 'enforce'
+
+/**
+ * Whether row-level security is enforced: `TENANT_SCOPE_MODE` when it is set; otherwise `enforce`
+ * for an app with many organisations and `off` for `TENANCY_MODE=single`, where there is no other
+ * organisation to keep out. Throws on any other value, rather than guessing.
+ */
+export function tenantScopeMode(
+  env: Pick<DatabaseEnv, 'TENANT_SCOPE_MODE' | 'TENANCY_MODE'>
+): TenantScopeMode {
+  const value = env.TENANT_SCOPE_MODE?.trim()
+  if (!value) return env.TENANCY_MODE === 'single' ? 'off' : 'enforce'
+  if (value === 'off' || value === 'enforce') return value
+  throw new Error(`TENANT_SCOPE_MODE must be off or enforce, got "${value}"`)
 }
 
 /** The driver `env` selects. Throws on a value that is neither, rather than guessing. */
@@ -191,10 +243,19 @@ export function openDatabase<S extends DatabaseSchema>(
   options: Omit<CreateNeonDatabaseOptions, 'localProxy'> = {}
 ): DatabaseHandle<S> {
   const url = resolveDatabaseUrl(env)
+  const opened = { ...options, tenantScope: options.tenantScope ?? tenantScopeMode(env) }
   return databaseDriver(env) === 'neon'
-    ? createNeonDatabase(url, schema, { ...options, localProxy: env.NEON_LOCAL_PROXY })
-    : createDatabase(url, schema, options)
+    ? createNeonDatabase(url, schema, { ...opened, localProxy: env.NEON_LOCAL_PROXY })
+    : createDatabase(url, schema, {
+        ...opened,
+        ...(url === env.poolerUrl
+          ? { max: opened.max ?? POOLER_CONNECTIONS, pipeline: false }
+          : {}),
+      })
 }
+
+/** What one invocation may open to Hyperdrive, so reads that start together are answered together. */
+const POOLER_CONNECTIONS = 5
 
 /**
  * A postgres.js handle. postgres.js connects lazily, so a handle that never runs a query costs
@@ -205,20 +266,37 @@ export function createDatabase<S extends DatabaseSchema>(
   schema: S,
   options: CreateDatabaseOptions = {}
 ): DatabaseHandle<S> {
+  const pipeline = options.pipeline ?? true
   const client = postgres(url, {
     max: options.max ?? 1,
-    // Hyperdrive and other transaction-mode poolers do not support named prepared
-    // statements across queries; unnamed (per-query) is the only safe mode.
+    ...(pipeline ? {} : { max_pipeline: 1 }),
+    // Unnamed statements. Named ones save nothing on a client that lives for one request, and they
+    // turn on Hyperdrive's read cache, which would answer a session or role read after it changed.
     prepare: false,
     // Skips the startup round-trip that lists custom types; the app only uses builtins
     // (pgvector's `vector` is sent/received as text by drizzle).
     fetch_types: false,
     onnotice: () => {},
   })
-  options.instrument?.postgres?.(client, url)
+  const instrument = options.instrument?.postgres
+  // Before the hook wraps them: it is given the scoped client itself (below), never what that
+  // client sends inside, so nothing a hook does can part a statement from its scope.
+  const raw = { reserve: client.reserve.bind(client), begin: client.begin.bind(client) }
+  instrument?.(client, url)
   const db = drizzlePostgres(client, { schema }) as unknown as SchemaDatabase<S>
   // After drizzle, which installs its own transparent parsers for the date types on the same map.
   Object.assign(client.options.parsers, ARRAY_PARSERS)
+  const PRELUDED = true
+  registerOwner(
+    db,
+    options.tenantScope,
+    tenantId => {
+      const scoped = scopedPostgres(client, raw, tenantId, pipeline ? MAX_SHARED : 1)
+      instrument?.(scoped, url)
+      return drizzlePostgres(scoped, { schema })
+    },
+    PRELUDED
+  )
   let closed: Promise<void> | undefined
   return {
     db,
@@ -317,16 +395,385 @@ export function createNeonDatabase<S extends DatabaseSchema>(
     closed ??= pool ? pool.end().catch(() => {}) : Promise.resolve()
     return closed
   }
-  if (options.poolOnly) return { db: transactional(), close }
+  if (options.poolOnly) {
+    const db = transactional()
+    registerOwner(db, options.tenantScope, tenantId =>
+      drizzleNeonPool(scopedNeonPool(pool as NeonPool, tenantId), { schema })
+    )
+    return { db, close }
+  }
 
   const http = neon(url)
+  // Before the hook wraps `query`: a wrapped one may send the statement by itself, outside the
+  // transaction that scopes it. The scoped query function is shown to the hook instead.
+  const raw = { query: http.query, transaction: http.transaction }
   // Before drizzle, which reads the function's `query` once, when it is made.
   options.instrument?.neonHttp?.(http, url)
   const db = drizzleNeonHttp(http, { schema }) as unknown as Db
   // neon-http's own `transaction` throws; the pool's is a real interactive transaction.
   db.transaction = ((...args: Parameters<Db['transaction']>) =>
     transactional().transaction(...args)) as Db['transaction']
+  registerOwner(db, options.tenantScope, tenantId => {
+    const scopedHttp = scopedNeonHttp(raw, tenantId)
+    options.instrument?.neonHttp?.(scopedHttp, url)
+    const scoped = drizzleNeonHttp(scopedHttp, { schema })
+    scoped.transaction = db.transaction as unknown as typeof scoped.transaction
+    return scoped
+  })
   return { db, close }
+}
+
+// ---- Tenant isolation ----------------------------------------------------------------------
+
+/** Switches to the app role and names the tenant, for the enclosing transaction only. */
+const SCOPE_PRELUDE = `select set_config('role', '${APP_ROLE}', true), set_config('app.tenant_id', $1, true)`
+
+/**
+ * The same for `postgres`, as text with no parameter: one costs a round trip of its own, to ask the
+ * server for its type. `SET`, not a query, so `SET TRANSACTION` (an isolation level) may follow it.
+ */
+function scopeCommands(tenantId: string): string {
+  assertTenantId(tenantId)
+  return `set local role ${APP_ROLE}; set local app.tenant_id = '${tenantId}'`
+}
+
+/** A tenant id is written into SQL text, so nothing but a UUID gets this far. */
+function assertTenantId(tenantId: string): void {
+  if (!UUID_RE.test(tenantId)) throw new Error(`tenantDatabase: '${tenantId}' is not a UUID`)
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/**
+ * Work for one organisation was handed another's handle. Refused rather than served: the statements
+ * would run under the first organisation's scope and quietly find nothing.
+ */
+export class TenantScopeConflictError extends Error {
+  constructor(outer: string, inner: string) {
+    super(`tenant scope for '${inner}' asked of a handle scoped to '${outer}'`)
+    this.name = 'TenantScopeConflictError'
+  }
+}
+
+interface OwnerState {
+  readonly mode: TenantScopeMode
+  readonly scope: (tenantId: string) => object
+  /** The scoped client sends each transaction's prelude itself (`postgres`). */
+  readonly preluded: boolean
+  /** One scoped handle per tenant, for the life of this client. */
+  readonly scoped: Map<string, object>
+}
+
+/** A handle over whatever schema it was opened with: what scoping one needs to know of it. */
+type AnyDatabase = SchemaDatabase<DatabaseSchema>
+
+/**
+ * Where an opener of this file leaves a handle's {@link OwnerState}. On the handle, so what stands
+ * for one (the test kit's shared handle is a proxy) is scoped as the handle itself is.
+ */
+const OWNER_STATE = Symbol('rocketflare.db.owner')
+const ownerStateOf = (db: object) => (db as { [OWNER_STATE]?: OwnerState })[OWNER_STATE]
+/** Every scoped handle → its tenant, and the owner's handle it came from (none for a transaction). */
+const scopes = new WeakMap<object, { tenantId: string; owner?: object }>()
+/** Every transaction opened on an owner's handle, savepoints included → the handle's mode. */
+const ownerTransactions = new WeakMap<object, TenantScopeMode>()
+/** Every scoped transaction now stepped back to the owner, and how many calls hold it there. */
+const stepped = new WeakMap<object, { scope: { tenantId: string }; count: number }>()
+
+function registerOwner(
+  db: object,
+  mode: TenantScopeMode = 'off',
+  scope: OwnerState['scope'],
+  preluded = false
+): void {
+  const state: OwnerState = { mode, scope, preluded, scoped: new Map() }
+  Object.defineProperty(db, OWNER_STATE, { value: state })
+  markOwnerTransactions(db as AnyDatabase, mode)
+}
+
+/** Remembers the transactions of an owner's handle, so {@link tenantDatabase} can refuse one. */
+function markOwnerTransactions(db: AnyDatabase, mode: TenantScopeMode): void {
+  const begin = db.transaction.bind(db)
+  db.transaction = ((fn, config) =>
+    begin(async tx => {
+      ownerTransactions.set(tx, mode)
+      markOwnerTransactions(tx as unknown as AnyDatabase, mode)
+      return fn(tx)
+    }, config)) as AnyDatabase['transaction']
+}
+
+/** The tenant `db` is scoped to; undefined for the owner's handle. */
+export function scopedTenantOf(db: object): string | undefined {
+  return scopes.get(db)?.tenantId
+}
+
+/**
+ * `db` scoped to one organisation: over the same client, a handle whose every statement Postgres
+ * answers with that organisation's rows only. Asked of a handle already scoped to it, the same
+ * handle; to another one, {@link TenantScopeConflictError}. Under `off`, `db` itself. `mode`
+ * overrides the opener's (a test's raw handle).
+ *
+ * A handle it cannot scope is refused, never handed back as the owner's: a transaction already
+ * begun on the owner's handle (scope the handle, then begin), or one no opener here returned.
+ */
+export function tenantDatabase<D extends object>(
+  db: D,
+  tenantId: string,
+  mode?: TenantScopeMode
+): D {
+  const outer = scopes.get(db)
+  if (outer) {
+    if (outer.tenantId !== tenantId) throw new TenantScopeConflictError(outer.tenantId, tenantId)
+    return db
+  }
+  const state = ownerStateOf(db)
+  // Not a database at all (a unit test's stand-in): there is nothing to scope.
+  if (!state && mode === undefined && !is(db, PgDatabase)) return db
+  if ((mode ?? state?.mode ?? ownerTransactions.get(db)) === 'off') return db
+  assertTenantId(tenantId)
+  if (!state) {
+    throw new Error(
+      'tenantDatabase: not a handle an opener returned (inside a transaction, scope the handle it began on)'
+    )
+  }
+  let scoped = state.scoped.get(tenantId)
+  if (!scoped) {
+    scoped = state.scope(tenantId)
+    scopeTransactions(scoped as AnyDatabase, tenantId, state.preluded)
+    scopes.set(scoped, { tenantId, owner: db })
+    shareRequestMemo(db, scoped)
+    state.scoped.set(tenantId, scoped)
+  }
+  return scoped as D
+}
+
+/**
+ * `db.transaction` on a scoped handle: the prelude first, then `fn` on a handle that knows it.
+ * `preluded` when the driver's client has sent the prelude itself (`scopedPostgres`).
+ */
+function scopeTransactions(db: AnyDatabase, tenantId: string, preluded: boolean): void {
+  const begin = db.transaction.bind(db)
+  db.transaction = ((fn, config) =>
+    begin(async tx => {
+      if (!preluded) {
+        await tx.execute(
+          sql`select set_config('role', ${APP_ROLE}, true), set_config('app.tenant_id', ${tenantId}, true)`
+        )
+      }
+      markScoped(tx, tenantId)
+      return fn(tx)
+    }, config)) as AnyDatabase['transaction']
+}
+
+/** A scoped transaction, and every savepoint opened in it. */
+function markScoped(tx: AnyDatabase, tenantId: string): void {
+  scopes.set(tx, { tenantId })
+  const nested = tx.transaction.bind(tx)
+  tx.transaction = ((fn, config) =>
+    nested(async inner => {
+      // Not while it is stepped back to the owner: a savepoint has the role it was opened under.
+      if (scopes.has(tx)) markScoped(inner, tenantId)
+      return fn(inner)
+    }, config)) as AnyDatabase['transaction']
+}
+
+/**
+ * The owner's handle a scoped one came from, or `db` itself when it is the owner's: for a request
+ * whose work is a person's account rather than one organisation (`withAccountAuth`). Inside a
+ * scoped transaction there is no other handle to give, so it throws: use {@link asDatabaseOwner}.
+ */
+export function ownerDatabase<D extends object>(db: D): D {
+  const scope = scopes.get(db)
+  if (!scope) return db
+  if (!scope.owner) throw new Error('ownerDatabase: inside a transaction, use asDatabaseOwner')
+  return scope.owner as D
+}
+
+/**
+ * Run `fn` as the tables' owner, past row-level security: for the few statements that cross
+ * organisations or touch a table the app role may not (`RLS_REVOKED_TABLES`) in the middle of an
+ * organisation's work. Every caller is on the cross-tenant allow-list with its reason.
+ *
+ * On a scoped handle `fn` gets the owner's handle it came from. Inside a scoped transaction it gets
+ * the SAME transaction, stepped back to the owner until `fn` ends, so the work stays atomic; await
+ * everything `fn` starts, and start nothing beside it. On the owner's own handle, that handle.
+ */
+export async function asDatabaseOwner<D extends object, T>(
+  db: D,
+  fn: (db: D) => Promise<T>
+): Promise<T> {
+  const tx = db as unknown as AnyDatabase
+  const already = stepped.get(db)
+  const scope = scopes.get(db)
+  if (!already && !scope) return fn(db)
+  if (scope?.owner) return fn(scope.owner as D)
+  // Calls that overlap or nest share one step: the last to end steps back down.
+  const step = already ?? { scope: scope as { tenantId: string }, count: 0 }
+  step.count++
+  if (!already) {
+    stepped.set(db, step)
+    scopes.delete(db)
+  }
+  const stepDown = async () => {
+    step.count--
+    if (step.count > 0) return
+    stepped.delete(db)
+    scopes.set(db, step.scope)
+    await tx.execute(sql.raw(`set local role ${APP_ROLE}`))
+  }
+  let result: T
+  try {
+    if (!already) await tx.execute(sql.raw('set local role none'))
+    result = await fn(db)
+  } catch (err) {
+    // A caller may catch this and carry on in the transaction, so it must be the organisation's
+    // again. Refused only when the transaction is already aborted, which runs nothing more.
+    await stepDown().catch(() => {})
+    throw err
+  }
+  await stepDown()
+  return result
+}
+
+/** How many scoped statements may share one hold on the connection. */
+const MAX_SHARED = 100
+
+/**
+ * The members of a postgres.js client drizzle calls. Calling anything else is refused by name, so a drizzle
+ * upgrade that starts calling another fails the driver check instead of running unscoped.
+ */
+function scopedPostgres(
+  client: postgres.Sql,
+  raw: Pick<postgres.Sql, 'reserve' | 'begin'>,
+  tenantId: string,
+  maxShared: number
+): postgres.Sql {
+  const scope = scopeCommands(tenantId)
+  // Statements in flight together share one hold on the connection where they may be
+  // (`pipeline`), so reads started together still travel together. A held connection sends in strict order, so each
+  // block below stays whole; the last one out lets go.
+  let held: { lease: Promise<postgres.ReservedSql>; using: number; taken: number } | undefined
+  const run = async (query: string, params: unknown[] | undefined, values: boolean) => {
+    // Handed on after `maxShared` statements, so whatever else waits for the connection gets a turn.
+    if (!held || held.taken >= maxShared) held = { lease: raw.reserve(), using: 0, taken: 0 }
+    const hold = held
+    hold.using++
+    hold.taken++
+    try {
+      const connection = await hold.lease
+      // Sent together, answered in order: no round trip beyond the statement's own. A failure aborts the rest, and COMMIT of
+      // an aborted transaction is a ROLLBACK.
+      const statement = connection.unsafe(query, params as never)
+      const sent = [
+        connection.unsafe(`begin; ${scope}`),
+        values ? statement.values() : statement,
+        connection.unsafe('commit'),
+      ]
+      const settled = await Promise.allSettled(sent)
+      const failed = settled.find(r => r.status === 'rejected')
+      if (failed) throw failed.reason
+      return (settled.at(-2) as PromiseFulfilledResult<unknown>).value
+    } finally {
+      hold.using--
+      if (hold.using === 0) {
+        if (held === hold) held = undefined
+        // A hold that never opened has nothing to let go of; its statements have already failed.
+        await hold.lease.then(
+          connection => connection.release(),
+          () => {}
+        )
+      }
+    }
+  }
+  const members: Record<string, unknown> = {
+    options: client.options,
+    // The prelude leaves with the body's first statement, never after it: a transaction sends in
+    // the order it is asked, and `execute()` asks now (a query is otherwise sent when awaited). If it fails the transaction is aborted, so
+    // nothing in the body can run unscoped.
+    begin: (body: (tx: postgres.TransactionSql) => Promise<unknown>) =>
+      raw.begin(async tx => {
+        const prelude = tx
+          .unsafe(scope)
+          .execute()
+          .then(
+            () => null,
+            (err: unknown) => ({ err })
+          )
+        const outcome = await body(tx).then(
+          value => ({ value }),
+          (err: unknown) => ({ err })
+        )
+        const failed = await prelude
+        if (failed) throw failed.err
+        if ('err' in outcome) throw outcome.err
+        return outcome.value
+      }),
+    unsafe: (query: string, params?: unknown[]) => {
+      // postgres.js's `unsafe()` in the two ways drizzle and a hook use it: lazy, sent once however
+      // often it is awaited, and `.values()` settles the row shape if called in the same tick.
+      let raws = false
+      let rows: Promise<unknown> | undefined
+      const statement = {
+        values: () => {
+          raws = true
+          return statement
+        },
+        // biome-ignore lint/suspicious/noThenProperty: it is a lazy thenable on purpose, as postgres.js's own is
+        then: (ok?: (v: unknown) => unknown, bad?: (e: unknown) => unknown) => {
+          rows ??= Promise.resolve().then(() => run(query, params, raws))
+          return rows.then(ok, bad)
+        },
+      }
+      return statement
+    },
+  }
+  return new Proxy(members, {
+    get(target, member) {
+      if (typeof member === 'string' && member !== 'then' && !(member in target)) {
+        return () => {
+          throw new Error(`the scoped postgres.js client has no '${member}' (db/client.ts)`)
+        }
+      }
+      return target[member as string]
+    },
+  }) as unknown as postgres.Sql
+}
+
+/** neon-http: the prelude and the statement in one non-interactive transaction, one HTTP request. */
+function scopedNeonHttp(
+  http: Pick<NeonQueryFunction<false, false>, 'query' | 'transaction'>,
+  tenantId: string
+): NeonQueryFunction<false, false> {
+  const query = async (text: string, params?: unknown[], options?: object) => {
+    const results = await http.transaction(
+      [http.query(SCOPE_PRELUDE, [tenantId]), http.query(text, params)],
+      options
+    )
+    return results[1]
+  }
+  return Object.assign(query, { query }) as unknown as NeonQueryFunction<false, false>
+}
+
+/** The WebSocket pool (scripts, fixtures): one client per statement, inside its own transaction. */
+function scopedNeonPool(pool: NeonPool, tenantId: string): NeonPool {
+  const query = async (...args: unknown[]) => {
+    const client = await pool.connect()
+    try {
+      await client.query('begin')
+      await client.query(SCOPE_PRELUDE, [tenantId])
+      const result = await (client.query as (...a: unknown[]) => Promise<unknown>)(...args)
+      await client.query('commit')
+      return result
+    } catch (err) {
+      await client.query('rollback').catch(() => {})
+      throw err
+    } finally {
+      client.release()
+    }
+  }
+  return new Proxy(pool, {
+    get: (target, member) => (member === 'query' ? query : Reflect.get(target, member, target)),
+  })
 }
 
 /**
@@ -441,6 +888,7 @@ export function getScriptDatabase<S extends DatabaseSchema>(
     DATABASE_DRIVER: env.DATABASE_DRIVER,
     NEON_LOCAL_PROXY: env.NEON_LOCAL_PROXY,
     DATABASE_URL: url,
+    TENANT_SCOPE_MODE: 'off',
   }
   const key = `${databaseDriver(scoped)} ${url}`
   let bySchema = scriptHandles.get(schema)

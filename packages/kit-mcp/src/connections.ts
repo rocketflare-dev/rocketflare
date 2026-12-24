@@ -11,6 +11,7 @@
 import type { McpScope } from '@rocketflare/kit-contracts/mcp'
 import type { McpConnection } from '@rocketflare/kit-contracts/oauth'
 import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
+import { ownerDatabase } from '@rocketflare/kit-core/db/client'
 import { NotFoundError } from '@rocketflare/kit-core/http/errors'
 import type { Actor } from '@rocketflare/kit-core/permissions/internal/actor'
 import { tenants, users } from '@rocketflare/kit-core/schema'
@@ -46,12 +47,10 @@ export async function listMcpConnections(
       grant: mcpGrants,
       tenant: { id: tenants.id, name: tenants.name, slug: tenants.slug },
       user: { id: users.id, email: users.email, name: users.name },
-      clientName: oauthClients.clientName,
     })
     .from(mcpGrants)
     .innerJoin(tenants, eq(tenants.id, mcpGrants.tenantId))
     .innerJoin(users, eq(users.id, mcpGrants.userId))
-    .leftJoin(oauthClients, eq(oauthClients.clientId, mcpGrants.clientId))
     .where(
       and(
         isNotNull(mcpGrants.activatedAt),
@@ -63,6 +62,18 @@ export async function listMcpConnections(
     .orderBy(desc(mcpGrants.createdAt))
     .limit(500)
   const ids = rows.map(r => r.grant.id)
+  // The registered clients are the deployment's, in a table the app role may not read.
+  const clientIds = [...new Set(rows.map(r => r.grant.clientId))]
+  const names = new Map(
+    clientIds.length === 0
+      ? []
+      : (
+          await ownerDatabase(db)
+            .select({ id: oauthClients.clientId, name: oauthClients.clientName })
+            .from(oauthClients)
+            .where(inArray(oauthClients.clientId, clientIds))
+        ).map(client => [client.id, client.name] as const)
+  )
   const counts = new Map<string, number>()
   if (ids.length > 0) {
     const tenantIds = [...new Set(rows.map(r => r.grant.tenantId))]
@@ -80,13 +91,13 @@ export async function listMcpConnections(
     for (const c of calls) if (c.grantId) counts.set(c.grantId, Number(c.calls))
   }
   return rows
-    .map(({ grant, tenant, user, clientName }) => ({
+    .map(({ grant, tenant, user }) => ({
       id: grant.id,
       tenant,
       user,
       client: {
         clientId: grant.clientId,
-        name: clientName ?? null,
+        name: names.get(grant.clientId) ?? null,
         verifiedHost: hostOf(grant.clientId),
       },
       scopes: grant.scopes as McpScope[],

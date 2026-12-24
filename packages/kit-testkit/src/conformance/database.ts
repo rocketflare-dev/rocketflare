@@ -33,12 +33,14 @@ import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/reg
 import type { AppConfig } from '@rocketflare/kit-core/config/registry'
 import {
   affected,
+  asDatabaseOwner,
   type CreateDatabaseOptions,
   DATABASE_DRIVERS,
   type DatabaseHandle,
   isUniqueViolation,
   pgErrorCode,
   rows,
+  tenantDatabase,
 } from '@rocketflare/kit-core/db/client'
 import { beginRequestMemo } from '@rocketflare/kit-core/db/internal/request-memo'
 import { withTenantScope } from '@rocketflare/kit-core/db/internal/tenant-scope'
@@ -80,7 +82,7 @@ import {
 import { setupTestDatabase } from '../fixtures/db'
 import { testHost } from '../fixtures/entry-points'
 import { FIXTURE_AGENT, fixtureServer } from '../fixtures/fixture-agents'
-import { statementRecorder } from '../fixtures/statements'
+import { statementRecorder, statementsOn } from '../fixtures/statements'
 import { conformance, whenComposed } from './index'
 
 /** What a runtime hands the database suites: its driver, opened its own way. */
@@ -380,6 +382,69 @@ export const describeDatabase = conformance(
         rows<{ t: string }>(await scoped.execute(sql`select current_setting('app.tenant_id') as t`))
       )
       expect(seen[0]?.t).toBe(tenant.id)
+    })
+
+    it('a scoped handle answers a forgotten predicate with its own rows, alone and in a transaction, and is traced', async () => {
+      const { instrument, statements } = statementRecorder()
+      const { db } = open({ instrument })
+      const mine = await createTestTenant(fixtures)
+      const theirs = await createTestTenant(fixtures)
+      const scoped = tenantDatabase(db, mine.id, 'enforce')
+      const all = (on: typeof db) => on.select({ id: tenants.id }).from(tenants)
+      expect(await all(scoped)).toEqual([{ id: mine.id }])
+      expect(statementsOn(statements, 'tenants', 'from')).toBe(1)
+      expect(await scoped.transaction(tx => all(tx))).toEqual([{ id: mine.id }])
+      expect(
+        await scoped.transaction(tx => asDatabaseOwner(tx, async o => (await all(o)).length))
+      ).toBeGreaterThan(1)
+      const raw = await scoped.execute(sql`select id::text as id from tenants`)
+      expect(rows(raw)).toEqual([{ id: mine.id }])
+      const write = scoped
+        .insert(domainSettings)
+        .values({ tenantId: theirs.id, domain: 'x', enabled: true })
+      expect(await write.then(() => 'written', pgErrorCode)).toBe('42501')
+      const both = await Promise.all(
+        Array.from({ length: 20 }, (_, i) =>
+          all(tenantDatabase(db, i % 2 ? mine.id : theirs.id, 'enforce'))
+        )
+      )
+      expect(
+        both.every((r, i) => r.length === 1 && r[0]?.id === (i % 2 ? mine.id : theirs.id))
+      ).toBe(true)
+      expect((await all(db)).length).toBeGreaterThan(1)
+    })
+
+    it('a scoped handle keeps its scope whatever a tracing hook does to the client', async () => {
+      // A vendor's hook may send a statement early (await it at once) or late (after work of its own).
+      const eager = (call: () => PromiseLike<unknown>) => {
+        const sent = call()
+        sent.then(
+          () => {},
+          () => {}
+        )
+        return sent
+      }
+      const wrap = (target: object, name: string) => {
+        const client = target as Record<string, (...args: unknown[]) => PromiseLike<unknown>>
+        const original = client[name] as (...args: unknown[]) => PromiseLike<unknown>
+        client[name] = (...args) => eager(() => original.apply(client, args))
+      }
+      const { db } = open({
+        instrument: {
+          postgres: client => wrap(client, 'unsafe'),
+          neonHttp: query => wrap(query, 'query'),
+          neonPool: pool => wrap(pool, 'query'),
+        },
+      })
+      const mine = await createTestTenant(fixtures)
+      await createTestTenant(fixtures)
+      const scoped = tenantDatabase(db, mine.id, 'enforce')
+      const all = (on: typeof db) => on.select({ id: tenants.id }).from(tenants)
+      expect(await Promise.all([all(scoped), all(scoped)])).toEqual([
+        [{ id: mine.id }],
+        [{ id: mine.id }],
+      ])
+      expect(await scoped.transaction(tx => all(tx))).toEqual([{ id: mine.id }])
     })
 
     it('a request reads a unit switch once, its tenant scope shares it, the next request reads afresh', async () => {

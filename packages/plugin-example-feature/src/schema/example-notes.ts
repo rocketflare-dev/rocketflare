@@ -4,8 +4,8 @@
  *
  * Everything here is the core schema convention, unchanged, because that is the point: `tenantRef()`
  * first so the FK and the cascade are spelled once, `timestamps()` for `timestamptz` columns, every
- * index led by `tenant_id`, and `tenantIsolation()` so the RLS policy exists whether or not
- * `TENANT_SCOPE_MODE` is ever flipped to `enforce`. `rls-coverage.test.ts` reads the catalog, so a
+ * index led by `tenant_id`, and `tenantIsolation()` so Postgres keeps organisations
+ * apart in this table too (`docs/RLS.md`). `rls-coverage.test.ts` reads the catalog, so a
  * plugin table with no policy fails the host's suite exactly as a core one would.
  *
  * The only plugin-specific rule is the NAME: a prefix derived from the plugin's id — its first

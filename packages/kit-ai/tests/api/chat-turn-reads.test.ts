@@ -115,6 +115,9 @@ async function send(path: string, headers: Record<string, string>, body: unknown
   return { res, requestClient: () => opened[0] as ReturnType<typeof statementRecorder> }
 }
 
+/** The organisation's "last seen", at most once an hour: every other turn does not send it. */
+const notTheHourlyTouch = (s: { text: string }) => !/^update "tenants" set "last_acc/.test(s.text)
+
 describe('a chat turn before its stream', () => {
   it('/api/agui/run: one wave of reads, then the two writes; the transcript is not read again', async () => {
     const a = await member()
@@ -132,7 +135,7 @@ describe('a chat turn before its stream', () => {
     const { statements, timeline } = requestClient()
     // The session; the caps, the thread, the replay, the prompt and the history together; the
     // adopted conversation; the user turn.
-    expect(roundTrips(timeline)).toBe(4)
+    expect(roundTrips(timeline, notTheHourlyTouch)).toBe(4)
     expect(statementsOn(statements, 'ai_usage', 'from')).toBe(2)
     expect(statementsOn(statements, 'messages', 'from')).toBe(2)
     expect(statements.filter(s => /^insert into "messages"/.test(s))).toHaveLength(1)
@@ -168,7 +171,7 @@ describe('a chat turn before its stream', () => {
     const { statements, timeline } = requestClient()
     // The session; the conversation, the caps and the prompt; the history (it needs the row);
     // the user turn.
-    expect(roundTrips(timeline)).toBe(4)
+    expect(roundTrips(timeline, notTheHourlyTouch)).toBe(4)
     expect(statementsOn(statements, 'messages', 'from')).toBe(1)
   })
 
