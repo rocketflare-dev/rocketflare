@@ -1874,7 +1874,7 @@ export function planPackageRemove(input) {
   const offered = Array.isArray(pluginJson.roles) ? pluginJson.roles : []
   if (offered.length > 0 && unregisteredRoles(id, offered, appRolesSource(root)).length === 0)
     plan.warnings.push(
-      `${APP_ROLES_FILE} registers its roles (${offered.join(', ')}): end those people's memberships first, then take them out of APP_ROLES. A membership whose role the app no longer declares holds no permission, but is no longer an external user either`
+      `${APP_ROLES_FILE} registers its roles (${offered.join(', ')}): end those people's memberships first, then take them out of APP_ROLES. A membership whose role the app no longer declares reaches nothing in the app until an owner or an admin gives the person another role`
     )
   plan.declarations = declarationsOf(pluginJson)
   finishWrites(plan, { root, format, texts, records, sidecar: input.sidecar ?? null })

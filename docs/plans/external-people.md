@@ -110,12 +110,21 @@ get a fresh-agent attacking review before merge.
   - Changing or removing one is a 404 for a viewer without the cell. Nobody is given an external
     role by a role change. An admin may change an external user to a staff role through the API; the
     People page does not offer it.
+  - `support` is told no name or email of theirs in the activity feed, and neither sees nor counts
+    one left in a group. A person who has left is unnamed too, because no role remains to judge by.
+    An invitation still answers 409 `already_member`: accepted, since hiding it means lying to
+    whoever sent it.
   - None can be put in a group, be an agent run's assignee, or receive its admins' notices through
     a domain grant. The SDK's `provision.listMembers` (SCIM) omits them.
 - **Left for later slices.** S4 checks that the role is offered by the calling plugin and is
-  external in the app's contracts (`isExternalRoleIn`). Unregistering a role while people hold it
-  leaves them unfenced, with no permission, and back on the roster: the docs say to end those
-  memberships first.
+  external in the app's contracts (`isExternalRoleIn`). S6 resolves a visitor's features and open
+  units itself (`openDomainsFor`): the session resolved on the main host carries none.
+- **As built after review.** A role the app does not declare is confined to nothing on every
+  credential path, so unregistering one never lifts the fence. Its holders are staff to nobody but
+  the owners and admins who repair them. An identity provider changes no external row, nor an
+  undeclared one it did not write. An undeclared field in `APP_ROLES` is refused. A unit's grant to
+  an external role on a core subject is refused on the first request, because a site host has no
+  fence behind it. A global admin outranks the role.
 - **The only ways in** are `register` (S4), by the plugin that offers the role, and a visitor
   agent (S7), which is the one allowed exception to the agent-run refusal.
 

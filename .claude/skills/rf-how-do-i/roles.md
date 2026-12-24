@@ -160,6 +160,8 @@ roles = withCells(roles, 'auditor', {
 | `confinedTo` | the only API path prefixes it may reach (below) | not confined |
 | `external` | an outside person's role (below); it fixes most of the fields above | `false` |
 
+Any other field, a misspelt one included, is refused.
+
 **A role for an outside party: `confinedTo`.** Shut everywhere except the prefixes you name:
 
 ```ts
@@ -188,9 +190,13 @@ partner: { label: 'Partner', rank: 50, like: 'member', external: true },
 - Nobody invites a person into it or changes a member to it. An admin may remove one, or change them to a staff role
 - **`read ExternalMember`** decides who sees these people in `GET /api/members`: owners and admins, unless you change
   the cell. `?kind=staff` leaves them out for everybody: ask for it wherever a person picks a colleague. In your own
-  services, `isExternalRole(ctx, row.role)` (`@rocketflare/kit-sdk/auth`) tells one apart
-- **Before you remove the role, end its memberships.** A person left in a role the app no longer declares holds no
-  permission, but is no longer external either: the roster shows them, and the fence above does not
+  services, `isExternalRole(ctx, row.role)` (`@rocketflare/kit-sdk/auth`) tells one apart. Without the cell, a group
+  leaves them out and the activity log does not name them, nor anyone who has left. Inviting an address that is
+  already a member still answers 409 `already_member`, whoever asks
+- **An identity provider never makes staff of one**: a sign-in, SCIM or an issuer's event leaves the membership as it
+  is and logs it. Only an owner or an admin changes it, by hand
+- **A global admin is not fenced.** The platform flag outranks any role, this one included: never set it on an
+  outside person
 
 **The role a person joins with** in a single-tenant app is `member`. To change it:
 `buildKitContracts(CONTRACT_UNITS, APP_ROLES, { joinRole: 'reviewer' })`. Addresses in `TENANT_ADMIN_EMAILS` join as
@@ -205,7 +211,9 @@ argument. It does not reach a flag the deployment does not ship, and an organisa
 **A domain may name an added role** in its own `grants`: `grants: { reviewer: can => can('read', ORDER_SUBJECT) }`.
 
 **Removing a role: first give everyone who holds it another one.** A person left in a role the app no longer declares
-can do nothing in the organisation, until an owner gives them one that exists.
+is treated as an external user, whatever the role was: 403 `role_confined`, and off the roster for everyone without
+`read ExternalMember`. An owner or an admin gives them one that exists; an identity provider does so only for a
+membership it wrote itself.
 
 ## 6. What no matrix changes
 
@@ -215,7 +223,7 @@ can do nothing in the organisation, until an owner gives them one that exists.
   revokes what they could no longer issue
 - **Support** may lose cells, never gain or change one. It is given only from `/admin`:
   entering an organisation there creates a real `support` membership, which goes when the global admin flag does
-- **The global admin** may do everything
+- **The global admin** may do everything, whatever role they hold in the organisation, a confined or external one included
 - **An added role** holds at most `read` on `Tenant`, and is never `platform`
 - **Tenant isolation**: a record of another organisation is refused before any rule is read
 - **`User`, `AccessRequest` and `FeatureFlag`** belong to the platform, never to a tenant role
@@ -232,6 +240,7 @@ once.
 | `RoleDeclarationError` ("The app's roles were refused") | `APP_ROLES`, `joinRole` or `aheadOfRollout` in `packages/shared/src/units.ts` |
 | `RoleMatrixInvariantError` ("The role matrix (kit.roles) was refused") | the `roles` lines in `apps/web/src/kit.ts` |
 | `confined roles refused: …`, on the first request | a `confinedTo` prefix no app unit owns |
+| `external roles refused: …`, on the first request | a domain or plugin whose `grants` give an external role one of the kit's subjects, or `all` |
 | a config error naming `OIDC_ROLE_MAP` | a role an issuer may not give: `owner`, `support`, one with `idp: false`, or one not declared |
 
 ## 8. What to run afterwards
@@ -262,7 +271,10 @@ A plugin never changes the matrix.
   `packages/kit-contracts/src/registry/roles.ts`, and the dev sign-in buttons do not follow it
 - **Some plugins compare role names**, and ignore an added role there
 - **The app cannot override a plugin's grant** for one role
-- **A plugin's grant on a subject that is not its own** is logged at start, not refused
+- **A plugin's grant on a subject that is not its own** is logged at start, not refused,
+  unless it is one of the kit's subjects given to an external role
+- **Taking `read Document` from a role** closes the documents pages and API to it, not the knowledge tools of chat,
+  agents and MCP, which follow each document's visibility
 - **`seesAllRows: false` on admin** does not narrow the kit's admin pages (Settings, activity, the run inspector) or a
   plugin's, which read `ctx.isAdmin`
 - **The kit's route conformance suites** run under the kit's own cells, so they do not check your routes under yours

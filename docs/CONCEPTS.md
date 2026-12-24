@@ -13,7 +13,7 @@ Every row of domain data belongs to a tenant, and the schema is the same for one
 `invite_only`, `approval` or `open`. Under `single` and `open`, an account with no membership joins at sign-in unless
 it left or was removed (`tenant_departures`). Roles are `owner | admin | member`,
 `support` for a visiting global admin, and any the app declares; a role may be confined to named API prefixes, or
-`external`, for an outside person who reaches nothing on the app's own host and whom only owners and admins see. Groups
+`external`, for an outside person who reaches nothing on the app's own host and whom only owners and admins see. A role the app no longer declares is treated the same way. Groups
 restrict reads of documents and other restrictable rows, and grant `member` or `admin` inside one unit. An admin opens
 a unit to chosen groups or turns it off for the organisation (Settings → Domains). `/admin` is the only cross-tenant
 surface. A suspended organisation is closed and runs nothing; a deleted one cascades, then its files are purged.
@@ -35,9 +35,9 @@ surface. A suspended organisation is closed and runs nothing; a deleted one casc
   change only at its next step or turn. A unit's key is not checked against the kit's
 - **Roles**: conditions exist on runs, documents and files only, and "only their own documents" cannot be expressed
   for reads; built-in labels are fixed; there are no per-tenant roles; a published plugin that compares built-in names
-  ignores an added role
+  ignores an added role; a role without `read Document` still reads documents through the knowledge tools
 - **External roles**: nothing in the kit registers a person into one yet, so a membership in one is written by the app's
-  or a plugin's own code; the screen they get after signing in on the app's host does not say why it is empty
+  or a plugin's own code; inviting an address tells a role that may not see them that it is a member; the screen they get after signing in on the app's host does not say why it is empty
 - **Units**: login methods, `ssoPolicy` and tenant hooks are not gated by the switch, because they run before an
   organisation is known; a public site may serve a cached page for about a minute after it is turned off; an
   organisation that never chose an access mode follows the unit's declared default when the code changes it

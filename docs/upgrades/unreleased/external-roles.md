@@ -28,8 +28,8 @@ exports:
 
 ## What changed
 
-An app can declare a role for outside people (`external: true`), who reach nothing on the app's own host and stay off the
-staff roster, and a plugin can offer roles that the app registers.
+An app can declare a role for outside people (`external: true`), kept off its own host and the staff roster; a plugin can
+offer roles to register. A role the app no longer declares now reaches nothing.
 
 - `external: true` in `APP_ROLES`: no core permission but the organisation's name, 403 `role_confined` everywhere but
   the session routes, never invited, mapped from an IdP or counted. `.claude/skills/rf-how-do-i/roles.md` §5
@@ -38,10 +38,19 @@ staff roster, and a plugin can offer roles that the app registers.
 - `GET /api/members?kind=staff` lists staff only, for pickers; `isExternalRole(ctx, role)` in `@rocketflare/kit-sdk/auth`
 - A plugin offers roles in its shared entry and in `"roles"` of `plugin.json`; `pnpm plugin add` prints the line that
   registers them and `pnpm plugin check` warns while it is missing
-- With no external role declared, every list, picker and check answers as before
+- **A person whose stored role the app does not declare now gets 403 `role_confined`** on every route but the session's,
+  over a session, an API key, the CLI, MCP and the websocket. Before, such a person only lost their permissions.
+  Owners and admins see them on the People page and give them a role; other roles, pickers and
+  groups leave them out, and an identity provider moves them only if it wrote the membership
+- **An unknown field in `APP_ROLES` is refused at start**, so a misspelt one no longer passes unnoticed
+- A unit's grant that gives an external role one of the kit's subjects stops the app on its first request
+- With every stored role declared and no external role, every list, picker and check answers as before
 
 ## How to apply
 
+- Before deploying, look for people the stricter rule would shut out: `select role, count(*) from tenant_users group by
+  role`. Give everyone in a role that is not built in or in `APP_ROLES` one that is, on the People page.
+  <!-- applies: always -->
 - Run `pnpm web roles:table` and commit `docs/roles-table.md`: the table gains the `ExternalMember` row.
   <!-- applies: always -->
 - Before declaring an external role, add `kind: 'staff'` to each `useMembers(...)` call, or `kind=staff` to each
