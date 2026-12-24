@@ -33,8 +33,7 @@ borrower. `db.transaction` sets them once, at its start. There is no second pass
 | an integration's webhook, once it names its organisation | public hooks, until their handler scopes itself |
 
 `asDatabaseOwner(db, fn)` steps past RLS for a statement that crosses organisations by design; `ownerDatabase(db)` gives
-the owner's handle outside a transaction. Each use says why in a comment, and
-`apps/web/tests/kit-only/rls-owner-allowlist.test.ts` lists the kit's.
+the owner's handle outside a transaction. Each use says why in a comment.
 
 The policies, the excluded tables and the coverage check: `packages/kit-core/src/db/README.md`, "Row-level security".
 

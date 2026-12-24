@@ -1,6 +1,6 @@
 ---
 breaking: false
-migrations: [0069_kit-former-members]
+migrations: ["a read policy on users for people who have left an organisation"]
 areas: [db, api, jobs, agents, mcp, config, docs]
 touches_surfaces: []
 requires_surfaces: []
@@ -31,6 +31,7 @@ Postgres row-level security now protects organisations from each other by defaul
 
 ## How to apply
 
+- Generate the migration with `pnpm db:generate --name kit-former-members`: one `CREATE POLICY` on `users`. <!-- applies: always -->
 - Run `pnpm db:migrate` in every environment before `TENANT_SCOPE_MODE` changes there. Without it every scoped statement fails with `42501`. <!-- applies: always -->
 - Decide whether to turn row-level security on, following `docs/RLS.md` "Turning it on in an app that has `off`": staging first. <!-- applies: grep apps/web/wrangler*.toml ^TENANT_SCOPE_MODE\s*=\s*"off" -->
 - Check the app's own reads that cross organisations and wrap each in `asDatabaseOwner`: with row-level security on they come back short, with no error. <!-- applies: always -->

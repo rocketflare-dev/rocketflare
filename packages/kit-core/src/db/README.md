@@ -67,8 +67,8 @@ statement runs as the app role, for one organisation. A request, a tenant's job 
   SECURITY`: the owner connection must bypass it
 - Only `documents` and `chunks` carry `platformReadable()`, and only `users` `formerMemberReadable()`: an organisation keeps
   the names of people who have left it
-- Work that crosses organisations on purpose uses `asDatabaseOwner` or `ownerDatabase`, with a line in
-  `apps/web/tests/kit-only/rls-owner-allowlist.test.ts` saying why. Forgotten, the rows are missing and nothing fails
+- Work that crosses organisations on purpose uses `asDatabaseOwner` or `ownerDatabase`, and a comment
+  saying why. Forgotten, the rows are missing and nothing fails
 
 ## Adding a kit table
 

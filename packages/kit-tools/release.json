@@ -613,7 +613,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.15.2",
-      "digest": "ad8a0060de77364d6b3170fee19c41bdf46ad9a92022828ea10f4bc0ed667fa0",
+      "digest": "22e4ed3b63f71e24a91fba97b714eca219df9fa2666e4e028d36381b4ee38072",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -648,7 +648,7 @@
         "src/crypto/internal/ids.ts": "68cbb846e329adc3f6f0ea59db90efb78f09839ab5141cd6268dbde4a4e45d2d",
         "src/crypto/internal/stable-stringify.ts": "97f672edcdbc6925d9b0d26c69ecd8bb2becdbf84af9e59dc38726fa388a0189",
         "src/db/CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
-        "src/db/README.md": "788c9d450999b7a498d91b64043820cc91680d2ee56e9c9ce07bd44345579809",
+        "src/db/README.md": "7a4bae3674aa32a00d53a9aa9f69706a63121d559a4f4d726466ccbdf7f35e12",
         "src/db/TABLES.md": "ac56468bb20191a8659bd0a20d5a85ff8ad316440e6d1fa18595faa0f5452b1a",
         "src/db/client.ts": "8ebe738b6e004955b0c2d82582b8392e71081b53807dc18ad516a57973cebf12",
         "src/db/internal/columns.ts": "0b494d8604ed21b9ebb98019e547e53883d6c0d65a71ad7594df49a2a935ec45",
