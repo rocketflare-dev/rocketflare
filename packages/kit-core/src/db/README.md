@@ -31,8 +31,8 @@ What each one does:
 
 | | `neon` | `postgres` |
 |---|---|---|
-| A query | one HTTPS request on a fresh connection, with no read cache | postgres.js, over TCP or Hyperdrive |
-| `db.transaction` | a WebSocket pool of one, opened on first use | the same connection |
+| A query | one HTTPS request on a fresh connection | postgres.js, over TCP or Hyperdrive |
+| `db.transaction` | a WebSocket pool of one, opened on first use | one of the request's connections |
 | URL, the first that is set | `PREVIEW_DATABASE_URL`, `DATABASE_URL` | `PREVIEW_DATABASE_URL`, the `HYPERDRIVE` binding, `DATABASE_URL` |
 | With none of them | the config is refused at startup | opening the database fails |
 

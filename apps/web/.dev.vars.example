@@ -176,5 +176,5 @@ OTEL_EXPORTER_OTLP_HEADERS=
 OBSERVABILITY_TRACE_URL=
 
 # --- RLS (docs/RLS.md): needs nothing here. Only for a connection of your own as the app role ---
-# App-role credential for packages/kit-tools/src/database/db-roles.ts; username must equal APP_ROLE in src/db/schema/rls.ts
+# App-role credential for packages/kit-tools/src/database/db-roles.ts; username must equal APP_ROLE in packages/kit-core/src/db/internal/rls.ts
 APP_DATABASE_URL=

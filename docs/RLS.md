@@ -50,7 +50,7 @@ right for the second column above. On anything else, look at it.
 
 ## Turning it on in an app that has `off`
 
-An app made before this release has `TENANT_SCOPE_MODE = "off"` in both tomls, and an upgrade leaves it.
+An app made before 1.16 has `TENANT_SCOPE_MODE = "off"` in both tomls, and an upgrade leaves it.
 
 1. Run `pnpm db:migrate` against the environment: it lets the user in `DATABASE_URL` switch to the role. **Before the
    setting**, or every scoped statement fails with `42501`. If the Worker logs in as another user (its Hyperdrive config),
@@ -65,7 +65,7 @@ An app made before this release has `TENANT_SCOPE_MODE = "off"` in both tomls, a
 
 - **Correctness**, on `postgres` against a local Postgres 17 and on `neon` through its local proxy: no row crosses in 200
   interleaved statements, and a statement with no filter sees one organisation
-- **Round trips**, on `postgres` through a connection delayed by 80 ms: no more than the owner's handle takes, for one
+- **Round trips**, on `postgres` without Hyperdrive, through a connection delayed by 80 ms: no more than the owner's handle takes, for one
   statement, five started together, and a transaction. On `neon` a statement is still one request, and a transaction
   costs one more trip
 - **On Cloudflare with Neon**: a two-organisation app on `neon`, Worker and database both in London, Postgres 17. 600

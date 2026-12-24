@@ -10,7 +10,7 @@
     "kit-agents": {
       "name": "@rocketflare/kit-agents",
       "version": "1.15.2",
-      "digest": "bb2234519bfc0ed9ed5f6ea01b9f0e552fcff5272d5f66d60231899d12b71fe8",
+      "digest": "1097b05144b22b03badb1c7dde005ca01629edfc5b6e4084926e72cff28e2813",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -64,7 +64,7 @@
         "src/runs/run-actions.ts": "532a93034047ebc1a5edaa7edadbfdef28c8a840e62cfc6ef2088db3ec8fefa4",
         "src/runs/run-actor.ts": "5fecea27f99f7d04bb7751acd9368ef2e84514fb4f76a5e9f09402c27a4ab8a0",
         "src/runs/run-reads.ts": "c310813ac2662969b91f092a8df2bf68ff6075fa0261c1024cf9eb99eb33f55d",
-        "src/runs/run-stream.ts": "59ae9dba01d80e300ae13d120c763604159d2e47465c1eced78eb7455d08298e",
+        "src/runs/run-stream.ts": "fb190ba7f0c16131fba76fefacf3e202ecd3f1ea4fa1628cc84b9bcaf081faba",
         "src/runs/stats.ts": "6e7dc4cce0b9f8504bfd32a1a6fec18e9dd54a43c346c3a2477bd093bb9fbe3d",
         "src/runs/sweeps.ts": "d9e68da23394d0d4c957761baf425572fa19daf34b5fdfeee4dd422bc313aa02",
         "src/runs/tables/agent-run-artifacts.ts": "7e1ceaaf6e6dc63b9df6feb8cd57cdd7ba5aeb7cc2dcf0cc30f11e4119ea24ee",
@@ -613,7 +613,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.15.2",
-      "digest": "109d230ce00e4ff78aa7b9d193689cf7892c561ebab1be5526f293720c425601",
+      "digest": "620e2e43739a2bb330d82809f1da7ccff8932a42f0fe99d89fa299005e25db69",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -648,13 +648,13 @@
         "src/crypto/internal/ids.ts": "68cbb846e329adc3f6f0ea59db90efb78f09839ab5141cd6268dbde4a4e45d2d",
         "src/crypto/internal/stable-stringify.ts": "97f672edcdbc6925d9b0d26c69ecd8bb2becdbf84af9e59dc38726fa388a0189",
         "src/db/CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
-        "src/db/README.md": "7a4bae3674aa32a00d53a9aa9f69706a63121d559a4f4d726466ccbdf7f35e12",
+        "src/db/README.md": "f95fba43f8a95b85477b96c05041c8a1fe77f7c3ef57abe19541f7b5cb3587a2",
         "src/db/TABLES.md": "ac56468bb20191a8659bd0a20d5a85ff8ad316440e6d1fa18595faa0f5452b1a",
         "src/db/client.ts": "3f030b184009673432c2f027cff63976ed232392af5257fd68e3482c7d40f8fc",
         "src/db/internal/columns.ts": "0b494d8604ed21b9ebb98019e547e53883d6c0d65a71ad7594df49a2a935ec45",
         "src/db/internal/in-order.ts": "83e1d5cda268c48eef39170db83ddb9841a233623dbbc12cc0ab1b862697869d",
         "src/db/internal/like.ts": "ec9194be79306fa83fdcb5123e473c863b2f3f3f67b49529ec8a343b230ae700",
-        "src/db/internal/request-memo.ts": "c74f0235db01dcfe7713cd4ce8b67d08257609acfcebf1dd3f1c395258d5bc30",
+        "src/db/internal/request-memo.ts": "84089f62b4bfd5d6d4c7ba2836fcd1c7e9a98d60a87c021182ceddf88348c352",
         "src/db/internal/rls.ts": "13ab5f3f0624dc6eade5c5129779c62d536e3eeebef8fce3c7fc42d714ea6043",
         "src/db/internal/tenant-scope.ts": "dd08ae6f6b536a0a5b6ce4ddfb896d2a9f8c526b1901ac2aff89007a653d167f",
         "src/db/internal/text.ts": "5885e62cb6f64b0cd90d78a15ebfdaf0e09a15515be1e215df35c97d775b3956",
@@ -785,7 +785,7 @@
         "src/org/group-admin.ts": "ca64f3bf0afa220511ec74272c2ff48da2ec61268183473d7256d1d0d7c8f21c",
         "src/org/internal/domain-grants.ts": "86379179ea61059ca66fae09ba48e27b0d2b97750cc6394f05ca2a943003dad0",
         "src/org/internal/domain-settings.ts": "1d68476ae8b91126cb87e374982bed6d420f033585c6197882ffe5153a5ddbfa",
-        "src/org/internal/domain-switch.ts": "472b6203f706b37406f484874cf48a70fcb0e895b7f45623fea3423e87b2d6e8",
+        "src/org/internal/domain-switch.ts": "c8c2238daee5876b15ad98bafa9568c7c0c84df643dc58d99f87d881398ef01c",
         "src/org/internal/groups.ts": "73e1489164f0c0bf43b579cb7f9da377a8d02f004ff55e764e6652d9147b5c76",
         "src/org/internal/public-site-switch.ts": "ed96fb5955a66e2dbe3c965d66671bb48f2be4701efa9d976cd027640652b567",
         "src/org/internal/tables/groups.ts": "ce51ddf4f4dd9b27e51d4ae10683f365b52797414921fcd6f414bd077e1a48a3",
@@ -1337,7 +1337,7 @@
     "kit-mcp": {
       "name": "@rocketflare/kit-mcp",
       "version": "1.15.2",
-      "digest": "89e891035d55a9c88ca08916bf9aac9341f8d26dd64a6a58804c74364a7532a1",
+      "digest": "c3aa0abd94546d29cb80c2c555497008df925fb6afb31ac0243ad8edf038778f",
       "dependencies": {
         "@modelcontextprotocol/server": "2.4.0",
         "drizzle-orm": "0.45.4",
@@ -1362,7 +1362,7 @@
         "src/internal/database.ts": "37c4e03478dc4370d488bd0fad0de7e409ba3df239de57ae1935dc260edc0c7a",
         "src/internal/settings.ts": "6b640bed6a79214e702b152f7f46695e11ecebaeb203dc71fd68ac7fed6421ad",
         "src/internal/tokens.ts": "0485db2239388d985e1941c8b8806c040f9f3e95a045dc9ab90c3dbda84abcd9",
-        "src/internal/tools.ts": "efe986521e0e12ceac67832267f9c18b800abbf155dcddc1d66afc6018258bc7",
+        "src/internal/tools.ts": "a5040ce9a739aa446021a7714cec27433fe34faf88649b25d12838d8e2f6a8fb",
         "src/limits.ts": "1fa18b259342904a306c50b9b126daf23a2131fc952fe7f6d66839950391b4d1",
         "src/listing.ts": "39650e8b20f618fda4dea89f662ca3b2af3dbe8f43dee925790c82292bab1a66",
         "src/mcp-router.ts": "326a87dcb593b4db6ca1e8b60c360c6132602b5cf2d41a642c410cea4000e0fe",
@@ -1554,7 +1554,7 @@
     "kit-testkit": {
       "name": "@rocketflare/kit-testkit",
       "version": "1.15.2",
-      "digest": "50b976e8cea13a479268b76c3401ea8d33d3ef6f71d83bd8b2852a00e653fcf3",
+      "digest": "4fed1098c354553f14666ce554bf251d204be9c72192178c4ded205a1f8dd79c",
       "dependencies": {
         "@iarna/toml": "2.2.5",
         "@modelcontextprotocol/client": "2.4.0",
@@ -1782,7 +1782,7 @@
         "src/conformance/platform/runs.ts": "ca47d55878579ea8b4481c8d2f86770b55d2c03a7f493c9c073f212250ba3e94",
         "src/conformance/platform/storage.ts": "e63e18467af0b5b5ae2cfaf6e9b48517d5ff0dfd80e165fb1a458dc7414a243d",
         "src/conformance/platform/switches.ts": "232521af35b504c998ead6620166782550b731a3a3ee5e5f31c81e27d6edb6a1",
-        "src/conformance/rls-coverage.ts": "cd17afdfba4581357a28193b78ea4a56651efb3e17c171b5e39337d22566347d",
+        "src/conformance/rls-coverage.ts": "37f4e65b00c029daa261d6f9ad8709aa8b38cb8ec569953ad252af378a5cacde",
         "src/conformance/roles-host.ts": "43ee6f494f6093c3a1337c4c7a764600a567bccd44e68af48cc315215a0d94e7",
         "src/conformance/roles.ts": "26d407fbb1c8dc2d47ac193b3983006361de5a27ddcd2124c0c7c7b7dfceeb02",
         "src/conformance/routes/access.ts": "b5b80460d7f80a361c5cd67e687994eb784e9052340cbd60691555e19b9b03bb",
@@ -1872,7 +1872,7 @@
         "src/setup/latency.ts": "9470c12796964206e5c6bf90be102124b30eb3f51e5fbd2b8e37a55b5adfd837",
         "src/setup/network-guard.ts": "ebea6da122ce9af13ba8f750c2d9272712348b9c7ea0420fdee246ca8af8fbf3",
         "src/setup/pkg-vitest.config.ts": "3f77b131650e83f104ff709dff31a96f35f844085b9b16180aac23704bbff5d0",
-        "src/setup/setup.ts": "12d4b12e1352f39c1bebf11b05548887c7769e6903faf1d7b36f9e61c5dafecb",
+        "src/setup/setup.ts": "184502dc38ad35114a74fcf1e0b0e7ee3e584a8aaa574fefc958148927578cf4",
         "src/startup-error.ts": "93d3beb449207f3c013b63d68e3f6327fc6f02b3798da6ba9b5a11d7c32fad92",
         "src/unit.ts": "9f9ebb35f8ac1eba24caaac3b106413104b0bbe6258b5cd31c79e6ad37e3db48",
         "tests/api/roles-conformance-matrices.test.ts": "79032f948cb45afba1d60f6146a981e0583ebc109a01657eaf528bdf27becccf",
@@ -1908,7 +1908,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.15.2",
-      "digest": "1a74453e91b66a84e08a76df6b7090fa5efb64d5a0b8702e0a65d189876f64ea",
+      "digest": "562d4d366dff0cde7658de7c21cfda3edb447abb7c6f1b081f1caad2b7ba41a7",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -2056,7 +2056,7 @@
         "src/gate/internal/test-db-history.d.mts": "e0dd39153f1bdfeac522dd913b6f3c32516f99c96fef23b9ce6e8a8915aa7407",
         "src/gate/internal/test-db-history.mjs": "6d188bde93bf453986fd5daf6c01dfc75019a93654ffab32b17e10cf85549684",
         "src/gate/internal/test-plan.d.mts": "4ad664f935f658b3c373787eb3bf33b543889ddf7fe28f97d6e8a3681b6c4d8b",
-        "src/gate/internal/test-plan.mjs": "d054e8a73a1685e01469860ce2f7b5aa05f518a146abfbed164ff465abc83ddf",
+        "src/gate/internal/test-plan.mjs": "c952a0e07bdeed1fa598776cca42ea9c75537d49613af5f4207cec93c03227aa",
         "src/gate/test-db.d.mts": "52b0832d53c12599853e031e31a791cce826f199958d98cbb30b3b13116aaf03",
         "src/gate/test-db.mjs": "7956ff0b264ed0ba7f504ba95f0296f9fd590072cd3459a64b788e623861fa0d",
         "src/gate/test-lock.d.mts": "351938fd38cb6552a1b5935485e9fbb827e82813837ff0310d355b5010c74553",
@@ -2730,7 +2730,7 @@
     "plugin-example-feature": {
       "name": "@rocketflare/plugin-example-feature",
       "version": "1.15.2",
-      "digest": "d845cde3b94cb620ff4a931c78e641cfc5fb0ee6416f79a8c95543ae00c357cf",
+      "digest": "d150d5c7f6e0e6c43e258edb6b497dc53ac7241a3ab266e14428fbacd348dded",
       "dependencies": {
         "@tanstack/react-query": "5.105.1",
         "drizzle-orm": "0.45.4",
@@ -2766,7 +2766,7 @@
         "src/knowledge/entity-types.ts": "b3bcb5ea66616c7ae7538016121df1706032def36b263a4c74819d05bdfe9c82",
         "src/public.ts": "35155eb344ad3c2e20877f1ad42954e5733476357c134c9768dbfa855cb190a1",
         "src/registry.test-d.ts": "6c4803caa89ce51822f0b55dd216dacd5db7fa60a4e5e88d5b4b2e66779e9eb9",
-        "src/schema/example-notes.ts": "678d5eab186355493037cf8814acb526f06e986fa83cd820fb69235f47c8cb90",
+        "src/schema/example-notes.ts": "4ffc88bbbd1ccd1998d713185c0cd9c65941c23900512719e4cf4bce6299cdea",
         "src/schema/index.ts": "19b9af60adb0c5757560a1d97db60e05f121e365e35f08db6e3fafa8d22896f4",
         "src/server.ts": "8e5a7c063b6993f86ac111e5ddea115c6ad9e388740c31c39a6672a7f3c334cb",
         "src/services/hooks.ts": "4caf199a177cb9b5a0d1e057843e942ccefbcb25c3883c32bacc85b7901c37db",

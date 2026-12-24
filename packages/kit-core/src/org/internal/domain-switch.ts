@@ -31,7 +31,7 @@ const settingsKey = (tenantId: string) => invocationKey(tenantId, 'domain-settin
 
 /**
  * One organisation's stored `domain_settings` rows (empty for one that never changed a unit), read
- * once per invocation: on the invocation's client (and `withTenantScope`'s transaction on it) the
+ * once per invocation: on the invocation's client (and its handle scoped to an organisation) the
  * rows are remembered until it ends or a setting is written (`forgetUnitSwitches`); on any other
  * client they are read every time. `listDomainSettings` and `isUnitOff` both read them here.
  */

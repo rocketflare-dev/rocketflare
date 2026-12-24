@@ -221,9 +221,7 @@ export async function runStreamBody(
       lastCheck = now()
     }
 
-    // Two statements, concurrently (postgres.js pipelines them on one connection; neon-http sends
-    // two requests). The run
-    // row is how a settle or a park is noticed: a finished run stops writing events, so waiting
+    // Two statements, started together: the driver decides how they travel. The run row is how a settle or a park is noticed: a finished run stops writing events, so waiting
     // for a row that will never come is waiting forever.
     const [rows, latest] = await Promise.all([
       tailRunEvents(db, tenantId, runId, cursor),

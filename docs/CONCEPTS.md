@@ -114,7 +114,7 @@ many organisations. Each checkout has its own development and test database.
 - Local databases: `SETUP.md` 1.4 and 1.8
 
 **Known gaps**
-- RLS does not stop SQL injection, it adds a few milliseconds to a query: about 2 on Neon and 7 through Hyperdrive (`docs/RLS.md`)
+- RLS does not stop SQL injection, and it adds a few milliseconds to a query: about 2 on Neon and 7 through Hyperdrive (`docs/RLS.md`)
 - No read replicas and no read cache: every query reaches Postgres
 - The driver guard catches only the divergences it knows: a new kind shows in production, or in a run of the whole
   suite under `neon`

@@ -28,7 +28,7 @@ import type { McpDatabase } from './database'
 import { exposedOverMcp } from './settings'
 
 export async function mcpToolsFor(input: {
-  /** A handle scoped to the member's tenant (`withTenantScope`). */
+  /** A handle scoped to the member's tenant (`tenantDatabase`). */
   db: McpDatabase
   cfg: McpConfig
   env: RegisteredBindings

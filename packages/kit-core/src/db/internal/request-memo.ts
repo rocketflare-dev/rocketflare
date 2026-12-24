@@ -10,10 +10,9 @@
  * `rememberForRequest` runs the load every time. The names say "request" because kit-sdk's `db`
  * published them before the memo reached the other invocations.
  *
- * The one client that joins an invocation's memo is `withTenantScope`'s transaction
- * (`TENANT_SCOPE_MODE=enforce`, `shareRequestMemo`): it IS the invocation's work, on its tenant,
- * and the scope clears the whole memo if the transaction rolls back, so a value read from an
- * uncommitted write never outlives it.
+ * The one other client that joins an invocation's memo is its handle scoped to an organisation
+ * (`tenantDatabase`, `shareRequestMemo`): it IS the invocation's work. `withTenantScope` clears the
+ * whole memo when its work throws, so a value read from a write that was rolled back never outlives it.
  *
  * What may be remembered: a fact that does not change within one invocation apart from a write the
  * same invocation makes, which then calls `forgetForRequest` for the keys it touched. A key starts
@@ -51,7 +50,7 @@ export function primeForRequest<T>(db: object, key: string, value: T): void {
 }
 
 /**
- * Let `to` (a transaction on the request's client: `withTenantScope`'s) read and fill the memo
+ * Let `to` (the request's handle scoped to its organisation: `tenantDatabase`'s) read and fill the memo
  * `from` began. Nothing happens when `from` began none.
  */
 export function shareRequestMemo(from: object, to: object): void {
