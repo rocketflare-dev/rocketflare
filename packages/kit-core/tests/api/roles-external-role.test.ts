@@ -79,6 +79,11 @@ import {
   withAppRoles,
 } from '../../src/permissions/internal'
 import { resolveDomainRoles } from '../../src/permissions/internal/domains'
+import {
+  authRequester,
+  memberAbility,
+  runRequester,
+} from '../../src/permissions/internal/member-ability'
 import { createKitCoreUnit } from '../../src/unit'
 import { type CoreUnit, KIT_UNIT_IDS } from '../../src/units/units'
 
@@ -278,6 +283,22 @@ describe.each([
         .where(and(eq(tenantUsers.tenantId, o.tenant.id), eq(tenantUsers.userId, o.partner.id)))
       expect((await approve()).status).toBe(200)
       expect(await granted()).toHaveLength(1)
+    })
+
+    it('has no callback, run or chat act for it', async () => {
+      const o = await org(role)
+      const config = loadConfig(env)
+      const host = { units: UNITS, contracts: kit.contracts } as never
+      const asMember = (userId: string) =>
+        memberAbility(db as never, config, host, o.tenant.id, userId)
+      const asRequester = (userId: string) =>
+        runRequester(db as never, config, host, o.tenant.id, userId)
+      for (const actFor of [asMember, asRequester]) {
+        await expect(actFor(o.partner.id)).rejects.toMatchObject({ code: ERROR_CODES.roleConfined })
+        await expect(actFor(o.member.id)).resolves.toBeTruthy()
+      }
+      const auth = (role: string) => ({ tenantUser: { role }, isGlobalAdmin: false }) as never
+      expect(() => authRequester(auth(role), UNITS)).toThrow(/shared with it/)
     })
 
     it('mints no key through the CLI sign-in', async () => {
@@ -512,8 +533,12 @@ describe.each([
 
   it('records a role nobody declares once, where its holder is refused', async () => {
     const o = await org(RETIRED)
-    const { key } = await createTestApiKey(db, o.tenant.id, o.partner.id, { scopes: ['*'] })
-    for (const headers of [o.partner.cookie, bearerHeader(key), o.partner.cookie]) {
+    // One who only ever comes by key is recorded too.
+    const byKey = await person(o.tenant.id, RETIRED)
+    const keyOf = async (userId: string) =>
+      bearerHeader((await createTestApiKey(db, o.tenant.id, userId, { scopes: ['*'] })).key)
+    const partnerKey = await keyOf(o.partner.id)
+    for (const headers of [o.partner.cookie, partnerKey, o.partner.cookie, await keyOf(byKey.id)]) {
       await refused(await call('/api/me', { headers }), 'me')
     }
     const recorded = await db
@@ -525,7 +550,12 @@ describe.each([
           eq(activityEvents.type, 'member.role_unknown')
         )
       )
-    expect(recorded).toEqual([{ metadata: { role: RETIRED }, userId: o.partner.id }])
+    const expected = [o.partner.id, byKey.id].map(userId => ({
+      metadata: { role: RETIRED },
+      userId,
+    }))
+    expect(recorded).toHaveLength(2)
+    expect(recorded).toEqual(expect.arrayContaining(expected))
   })
 
   describe.each([PARTNER, RETIRED] as string[])('a reader who may not know of %s', role => {

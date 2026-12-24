@@ -66,6 +66,7 @@ describe('upload confirm asks the permission again', () => {
     it(`${target}: refuses a person who lost the permission after prepare`, async () => {
       const { confirmed, recorded, stored } = await upload(target, true)
       expect(confirmed.status).toBe(403)
+      expect(await confirmed.json()).toMatchObject({ code: 'role_confined' })
       expect(recorded).toHaveLength(0)
       expect(stored).toEqual([])
     })

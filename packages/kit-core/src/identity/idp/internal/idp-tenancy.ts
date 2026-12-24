@@ -372,10 +372,10 @@ function heldOutsideStaff(
 
 /**
  * Insert or update the `idp` row; an `owner` or `support` row is the app's and stays as is, and so
- * does a person's who is not staff ({@link heldOutsideStaff}). Each
- * write applies only to the row as read and never over a stamp newer than `syncedAt` (default:
- * now), so an owner promotion or an identity event in between wins; a row removed in between is
- * inserted again, since the caller grants it.
+ * does the row of a person who is not staff ({@link heldOutsideStaff}). Each write applies only to
+ * the row as read and never over a stamp newer than `syncedAt` (default: now), so an owner promotion
+ * or an identity event in between wins; a row removed in between is inserted again, since the caller
+ * grants it.
  *
  * Tenant-explicit and trusting: the CALLER has proved the issuer's right to name this tenant (the
  * OIDC reconcile from verified claims, a plugin from its own connection —

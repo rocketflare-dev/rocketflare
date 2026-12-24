@@ -93,7 +93,7 @@ export function describeUnitGrantScope(finding: UnitGrantScopeFinding): string {
 
 /**
  * Refuse an app in which a unit grants an external role (`AddedRole.external`) anything on a core
- * subject, or on `all`: the kit gives an outside person none of those, and where a unit serves them
+ * subject (`all` is one): the kit gives an outside person none of those, and where a unit serves them
  * on a host of its own no fence stands behind the grant. `contractsMiddleware` asks it on the first
  * request, so no request is answered until the grant is gone.
  */
@@ -104,7 +104,7 @@ export function assertExternalGrants(
   const matrix = roleMatrixIfAny(units)
   const external = matrix ? externalRoles(matrix) : []
   if (external.length === 0) return
-  const problems = unitGrantScope(units, [], [...CORE_SUBJECTS, 'all'], features)
+  const problems = unitGrantScope(units, [], CORE_SUBJECTS, features)
     .filter(finding => finding.owner === 'core' && external.includes(finding.role))
     .map(({ unit, role, subject }) => `unit "${unit}" grants ${role} on ${subject}`)
   if (problems.length > 0) {
