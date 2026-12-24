@@ -55,11 +55,11 @@ beforeAll(async () => {
     const answered = messages((type, body) => {
       if (type === 'Z' && body.toString() === 'I') ready = idle = true
     }, false)
-    client.on('data', d => {
+    client.on('data', (d: Buffer) => {
       sent(d)
       upstream.write(d)
     })
-    upstream.on('data', d => {
+    upstream.on('data', (d: Buffer) => {
       answered(d)
       client.write(d)
     })

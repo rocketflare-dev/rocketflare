@@ -613,7 +613,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.15.2",
-      "digest": "72666c36eaa0bec3d0cf935896c0900593b3891009c374561f84b9fde83f82fc",
+      "digest": "109d230ce00e4ff78aa7b9d193689cf7892c561ebab1be5526f293720c425601",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -909,7 +909,7 @@
         "tests/api/plugin-request-ctx.test.ts": "d91805625cbfd2aae51b1b1fc1c803bda378b1f58038d27bb328e07b8c382ae1",
         "tests/api/plugin-resolve-owner-tenant.test.ts": "6602ec69183540b9e6efcde8e5d580c516f624487a50d1abd3e5158972316acf",
         "tests/api/plugin-tenant-status-hook.test.ts": "1185be86893f47e77aca06fd775c80671080613d2782292f33dfad5e735dcb6e",
-        "tests/api/pooler-pipeline.test.ts": "4224105c4300087e60a2720392bf51220e01dda05b4a1cfd6f00adc15e64d0ae",
+        "tests/api/pooler-pipeline.test.ts": "f9139872e7550464c4973044e4b4c51bae1169ab213c51f33c329419499a1736",
         "tests/api/rate-limit.test.ts": "49621952a9c7cd8a176a5d5c4632c287d0ac70f45a564c4e35a2ecbad1ff1d00",
         "tests/api/realtime-nudges.test.ts": "9e6502eb540014bb5d0e9ece6c2fd615d6921fc1d80acfbdb986a048cfa41e52",
         "tests/api/role-rules-authority.test.ts": "ef92636c8483781602ea8bede3597fa361ff0bf4ab4fead7df1253b61e7b8cab",
