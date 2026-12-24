@@ -16,6 +16,7 @@ import { recordActivityAs } from '../activity/activity'
 import { asDatabaseOwner, type KitDatabase } from '../db/client'
 import { announceMember } from '../events/member-events'
 import { ConflictError } from '../http/errors'
+import { isStaffRole, markLetIn } from '../identity/external-only'
 import { deleteUserSessionsInTenant } from '../identity/sessions/internal/sessions'
 import { deleteSiteSessionsOf } from '../identity/sessions/internal/site-sessions'
 import { endSiteLinksOf } from '../identity/sign-in/site-links'
@@ -23,7 +24,7 @@ import { apiKeys } from '../identity/tables/api-keys'
 import { userSessions } from '../identity/tables/user-sessions'
 import { roleMatrixIfAny } from '../permissions/internal/abilities'
 import type { Actor } from '../permissions/internal/actor'
-import { roleContractsOf, staffRoles } from '../permissions/roles'
+import { roleContractsOf } from '../permissions/roles'
 import {
   closeUserSockets,
   nudge,
@@ -60,7 +61,7 @@ export interface EndMembershipInput {
 export async function endMembership(db: KitDatabase, input: EndMembershipInput): Promise<void> {
   const { tenantId, userId, units, after, realtime } = input
   const matrix = roleMatrixIfAny(units)
-  const outsider = matrix !== undefined && !staffRoles(matrix).includes(input.role)
+  const outsider = !isStaffRole(units, input.role)
   const how = input.actorUserId === userId ? 'left' : 'removed'
   const ended: MembershipEnded = {
     userId,
@@ -72,6 +73,9 @@ export async function endMembership(db: KitDatabase, input: EndMembershipInput):
   // (a revocation at an outside service, network I/O). The transaction below then deletes them.
   await runBeforeMembershipEndedHooks(db, ended, { after, units, actor: input.runsAs })
   const revokedInvitations = await db.transaction(async tx => {
+    // Whoever wrote their membership, they were staff. Before it is locked, which is the order a
+    // visitor's link takes the two in; as the owner, who sees them once it is gone too.
+    if (!outsider) await asDatabaseOwner(tx, owner => markLetIn(owner, userId))
     // The role the caller was allowed to end, and no other: it was read before the units' own work,
     // which takes as long as an outside service does.
     const [deleted] = await tx

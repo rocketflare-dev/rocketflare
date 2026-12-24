@@ -247,6 +247,22 @@ function assertInvitableDomain(
 }
 
 /**
+ * Hold the account of `email`, if there is one, until this transaction ends: an account being deleted
+ * at this moment (`identity/internal/former-external.ts`) is then gone already, or is kept because of
+ * the invitation. First in its transaction, as the deletion takes it; of the owner, since whose
+ * account it is is no concern of this organisation's, and nothing is told of it.
+ */
+async function holdAccountOf(tx: KitDatabase, email: string): Promise<void> {
+  await asDatabaseOwner(tx, owner =>
+    owner
+      .select({ id: users.id })
+      .from(users)
+      .where(sql`lower(${users.email}) = ${email.toLowerCase()}`)
+      .for('key share')
+  )
+}
+
+/**
  * Insert the row and queue the email. Throws 409 when the address is a member or already invited,
  * 403 `email_domain_not_allowed` when `ALLOWED_EMAIL_DOMAINS` would never let it sign in.
  */
@@ -281,6 +297,7 @@ export async function createInvitation(
   const tokenHash = await hashToken(token)
   const name = await tenantName(db, cfg, input.tenantId)
   const { row, email: queued } = await db.transaction(async tx => {
+    await holdAccountOf(tx, email)
     await chargeInvitationEmail(tx, cfg, {
       tenantId: input.tenantId,
       userId: input.inviter.id,
@@ -399,6 +416,7 @@ export async function resendInvitation(
   const tokenHash = await hashToken(token)
   const name = await tenantName(db, cfg, input.tenantId)
   const { row, email: queued } = await db.transaction(async tx => {
+    await holdAccountOf(tx, existing.email)
     // The conditional update is the claim: of simultaneous resends exactly one matches.
     const [row] = await tx
       .update(teamInvitations)

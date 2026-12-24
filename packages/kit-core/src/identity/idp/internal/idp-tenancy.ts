@@ -76,7 +76,7 @@ import {
 } from '../../../units/unit-hooks'
 import type { AfterCommitContext, CoreUnit } from '../../../units/units'
 import { findUserByEmail } from '../../admission'
-import { markLetIn } from '../../external-only'
+import { isStaffRole, markLetIn } from '../../external-only'
 import { findProviderLink } from '../../providers/oauth-providers'
 import {
   deleteUserSessions,
@@ -618,7 +618,11 @@ async function removeIdpMemberships(
   realtime?: Realtime
 ): Promise<string[]> {
   const stale = await db
-    .select({ tenantId: tenantUsers.tenantId, userId: tenantUsers.userId })
+    .select({
+      tenantId: tenantUsers.tenantId,
+      userId: tenantUsers.userId,
+      role: tenantUsers.role,
+    })
     .from(tenantUsers)
     .where(
       and(
@@ -641,9 +645,11 @@ async function removeIdpMemberships(
       { after, units }
     )
   }
-  const removed: typeof stale = []
+  const removed: { tenantId: string; userId: string }[] = []
   await db.transaction(async tx => {
-    for (const { tenantId, userId } of stale) {
+    for (const { tenantId, userId, role } of stale) {
+      // Before the membership is locked, which is the order a visitor's link takes the two in.
+      if (isStaffRole(units, role)) await markLetIn(tx, userId)
       const row = and(eq(tenantUsers.tenantId, tenantId), eq(tenantUsers.userId, userId))
       // The staleness check again: a sign-in or event that stamped the row since the read wins.
       const [gone] = await tx
@@ -706,9 +712,10 @@ async function reconcileGlobalAdmin(
   realtime?: Realtime
 ): Promise<User> {
   const { globalAdmin } = wanted
-  let patch: Partial<Pick<User, 'isGlobalAdmin' | 'globalAdminSource'>> | null = null
+  let patch: Partial<Pick<User, 'isGlobalAdmin' | 'globalAdminSource' | 'externalOnly'>> | null =
+    null
   if (globalAdmin && !user.isGlobalAdmin) {
-    patch = { isGlobalAdmin: true, globalAdminSource: 'idp' }
+    patch = { isGlobalAdmin: true, globalAdminSource: 'idp', externalOnly: false }
     logger.warn({ userId: user.id }, 'IdP-managed tenancy: the global-admin claim → GLOBAL ADMIN')
   } else if (!globalAdmin && user.isGlobalAdmin && user.globalAdminSource === 'idp') {
     logger.warn(
@@ -747,7 +754,7 @@ async function clearIdpGlobalAdmin(
   const { updated, endedTenantIds } = await db.transaction(async tx => {
     const [row] = await tx
       .update(users)
-      .set({ isGlobalAdmin: false, globalAdminSource: null })
+      .set({ isGlobalAdmin: false, globalAdminSource: null, externalOnly: false })
       .where(
         and(eq(users.id, userId), eq(users.isGlobalAdmin, true), eq(users.globalAdminSource, 'idp'))
       )
@@ -914,6 +921,7 @@ export async function applyIdentityEvent(
             staleBefore(at)
           )
         )
+      await markLetIn(db, user.id)
       if (before.role !== role) {
         await recordActivityAs(
           db,

@@ -6,9 +6,10 @@
  */
 import { sql } from 'drizzle-orm'
 import type { CoreConfig } from '../config'
-import { hashToken } from '../crypto/internal/hash'
+import { hashToken, keyedHash } from '../crypto/internal/hash'
 import type { KitDatabase } from '../db/client'
 import { RateLimitedError } from '../http/errors'
+import { hmacKeyFor } from '../identity/providers/internal/signed-state'
 import { invitationSendCounters } from '../org/tables/invitation-send-counters'
 
 export const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000
@@ -86,17 +87,25 @@ export async function chargeExternalInvitation(
 /** Invitation emails one address may get in a day from ALL of an organisation's external inviters. */
 export const EXTERNAL_INVITATIONS_PER_RECIPIENT_PER_DAY = 3
 
+const RECIPIENT_KEY_INFO = 'invited-recipient:v1'
+
 /**
  * Count one such invitation against the person invited; false past the limit, which the caller keeps
  * to itself: an inviter would learn that somebody else had asked them. The scope holds a hash, so
- * the counters name nobody.
+ * the counters name nobody; with an `OAUTH_ENCRYPTION_KEY` it is a keyed one, which a copy of the
+ * database cannot be searched with. So the count can outlive the account of whoever was invited, and
+ * deleting that starts no new one. (Without the key no account is deleted.)
  */
 export async function chargeInvitedRecipient(
   tx: KitDatabase,
+  cfg: Pick<CoreConfig, 'OAUTH_ENCRYPTION_KEY'>,
   { tenantId, email }: { tenantId: string; email: string }
 ): Promise<boolean> {
-  const scope = `external-recipient:${await hashToken(`${tenantId}:${email}`)}`
-  return charge(tx, scope, EXTERNAL_INVITATIONS_PER_RECIPIENT_PER_DAY)
+  const who = `${tenantId}:${email}`
+  const hash = cfg.OAUTH_ENCRYPTION_KEY
+    ? await keyedHash(await hmacKeyFor(cfg, RECIPIENT_KEY_INFO), who)
+    : await hashToken(who)
+  return charge(tx, `external-recipient:${hash}`, EXTERNAL_INVITATIONS_PER_RECIPIENT_PER_DAY)
 }
 
 /** Count one registration against the organisation; false once its day's are used up. */

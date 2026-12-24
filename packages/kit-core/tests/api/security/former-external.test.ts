@@ -6,14 +6,17 @@
  */
 import { loadConfig } from '@kit-app/config'
 import {
+  accessRequests,
   activityEvents,
   files,
+  invitationSendCounters,
   magicLinkTokens,
   oauthProviders,
   teamInvitations,
   tenantDepartureKeys,
   tenantErasedDepartures,
   tenants,
+  tenantUsers,
   userSessions,
   users,
 } from '@kit-app/db/schema'
@@ -29,13 +32,22 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { type DatabaseHandle, type KitDatabase, rows } from '../../../src/db/client'
+import { enterSupport, leaveSupport, setGlobalAdmin } from '../../../src/admin/internal/admin'
+import { hashToken } from '../../../src/crypto/internal/hash'
+import { type DatabaseHandle, type KitDatabase, rows, tenantDatabase } from '../../../src/db/client'
 import { APP_ROLE } from '../../../src/db/internal/rls'
 import { admitUser } from '../../../src/identity/admission'
 import { resealDepartureKeys } from '../../../src/identity/erased-departures'
+import {
+  applyIdentityEvent,
+  reconcileIdpClaims,
+  removeIdpMembership,
+} from '../../../src/identity/idp/internal/idp-tenancy'
 import { deleteFormerExternal } from '../../../src/identity/internal/former-external'
 import { endSiteMembership } from '../../../src/identity/sign-in/internal/site-access'
+import { endMembership } from '../../../src/org/end-membership'
 import { getSingleTenant } from '../../../src/org/internal/tenant-creation'
+import { createInvitation, resendInvitation } from '../../../src/org/invitations'
 import { personActor } from '../../../src/permissions/internal'
 import {
   createWorld,
@@ -96,9 +108,15 @@ describe.each(MODES)('$TENANCY_MODE, row-level security $TENANT_SCOPE_MODE', mod
     expect(await erasedIn(w.tenantId, w.other.tenantId), why).toEqual([])
     expect(w.logs.at(-1), why).toContain(`"reason":"${why}"`)
   }
-  /** As if a link had not ended with the membership: what a race with the ending leaves. */
-  const revive = (email: string) =>
-    db.update(magicLinkTokens).set({ consumedAt: null }).where(eq(magicLinkTokens.email, email))
+  /** Give back links that ended or were deleted: what a race with either leaves. */
+  const revive = async (links: Awaited<ReturnType<typeof linksTo>>) => {
+    for (const link of links) {
+      await db
+        .insert(magicLinkTokens)
+        .values({ ...link, consumedAt: null })
+        .onConflictDoUpdate({ target: magicLinkTokens.id, set: { consumedAt: null } })
+    }
+  }
   const inviteToken = async (email: string) => {
     await invite(w, admin.caller, email)
     const { emailOutbox } = await import('@kit-app/db/schema')
@@ -229,15 +247,27 @@ describe.each(MODES)('$TENANCY_MODE, row-level security $TENANT_SCOPE_MODE', mod
       await kept(p.id, 'no_encryption_key')
     })
 
-    it('stays when a table refuses to lose the person', async () => {
+    // Of the app's own: refused outright, set to nothing where something must be, or a rule broken by it.
+    it.each([
+      ['23503', 'u uuid references users(id)'],
+      ['23502', 'u uuid not null references users(id) on delete set null'],
+      ['23514', 'u uuid references users(id) on delete set null check (u is not null)'],
+      ['23001', 'u uuid references users(id) on delete cascade'],
+    ])('stays when a table refuses to lose the person: %s', async (code, column) => {
       const p = await leaver()
       const rollback = new Error('rollback')
       await db
         .transaction(async tx => {
-          await tx.execute(
-            sql.raw('create table former_external_ref (u uuid references users(id))')
-          )
+          await tx.execute(sql.raw(`create table former_external_ref (${column})`))
           await tx.execute(sql`insert into former_external_ref values (${p.id})`)
+          if (code === '23001') {
+            await tx.execute(
+              sql.raw(`create function former_external_no() returns trigger language plpgsql as
+                $$ begin raise exception 'no' using errcode = 'restrict_violation'; end $$;
+                create trigger t before delete on former_external_ref
+                for each row execute function former_external_no()`)
+            )
+          }
           expect(await erase(p.id, w.tenantId, { db: tx })).toBe(false)
           expect(await tx.select().from(users).where(eq(users.id, p.id))).toHaveLength(1)
           throw rollback
@@ -246,6 +276,47 @@ describe.each(MODES)('$TENANCY_MODE, row-level security $TENANT_SCOPE_MODE', mod
           if (err !== rollback) throw err
         })
       await kept(p.id, 'referenced')
+      expect(w.logs.at(-1)).toContain(code)
+    })
+
+    it('stays when the organisation’s key can no longer be opened', async () => {
+      expect(await erase((await leaver()).id)).toBe(true)
+      const p = await leaver()
+      const config = { ...w.deps.config, OAUTH_ENCRYPTION_KEY: 'another-key-notasecret-0123456789' }
+      expect(await erase(p.id, w.tenantId, { config })).toBe(false)
+      expect(await accountOf(p.id)).toBeDefined()
+      expect(await erasedIn(w.tenantId)).toHaveLength(1)
+      expect(w.logs.at(-1)).toContain('"reason":"encryption_key_unreadable"')
+      expect(await erase(p.id)).toBe(true)
+    })
+
+    it('stays while they ask for access, and goes with the request once that is decided', async () => {
+      for (const named of [true, false]) {
+        const p = await leaver()
+        const [asked] = await db
+          .insert(accessRequests)
+          .values({ email: p.email, userId: named ? p.id : null })
+          .returning()
+        if (named) {
+          // Under an address they have since changed.
+          await db
+            .update(accessRequests)
+            .set({ email: newEmail() })
+            .where(eq(accessRequests.id, asked?.id as string))
+        }
+        expect(await erase(p.id)).toBe(false)
+        await kept(p.id, 'access_requested')
+        await db
+          .update(accessRequests)
+          .set({ status: 'rejected', decidedAt: new Date() })
+          .where(eq(accessRequests.id, asked?.id as string))
+        expect(await erase(p.id)).toBe(true)
+        const left = eq(accessRequests.id, asked?.id as string)
+        expect(await db.select().from(accessRequests).where(left)).toEqual([])
+        await db
+          .delete(tenantErasedDepartures)
+          .where(eq(tenantErasedDepartures.tenantId, w.tenantId))
+      }
     })
 
     it('goes once a staff invitation is over', async () => {
@@ -265,15 +336,211 @@ describe.each(MODES)('$TENANCY_MODE, row-level security $TENANT_SCOPE_MODE', mod
     })
   })
 
+  describe('of somebody who was staff', () => {
+    const patch = (id: string, set: object) => db.update(users).set(set).where(eq(users.id, id))
+    const user = async (id: string) => (await accountOf(id)) as NonNullable<User>
+    type User = Awaited<ReturnType<typeof accountOf>>
+    const host = () => ({ units: w.units, contracts: kit.contracts }) as never
+    const globalAdmin = async (userId: string, isGlobalAdmin: boolean) =>
+      setGlobalAdmin(db, {
+        userId,
+        isGlobalAdmin,
+        actor: admin.user,
+        actingAs: null,
+        units: w.units,
+      })
+    const claim = async (id: string, granted: boolean) =>
+      reconcileIdpClaims(
+        db,
+        await user(id),
+        { orgs: [], admit: true, globalAdmin: granted, issuedAt: new Date() },
+        w.deps.logger,
+        host(),
+        w.deps.config
+      )
+    const seat = (id: string, tenantId: string, role: string, source = 'manual') =>
+      db.insert(tenantUsers).values({ tenantId, userId: id, role, source } as never)
+    /** `endMembership` as the People page calls it: on the caller's own organisation's handle. */
+    const endIn = (id: string, tenantId: string, role: string) =>
+      endMembership(
+        mode.TENANT_SCOPE_MODE === 'enforce' ? tenantDatabase(scoped.db, tenantId) : db,
+        {
+          tenantId,
+          userId: id,
+          role,
+          actorUserId: admin.user.id,
+          actor: null,
+          runsAs: undefined,
+          units: w.units,
+        }
+      )
+    const removed = (id: string, tenantId: string) =>
+      removeIdpMembership(db, { tenantId, userId: id, units: w.units })
+
+    it.each<[string, (id: string) => Promise<unknown>]>([
+      [
+        'a global admin, made in the console',
+        async id => {
+          await globalAdmin(id, true)
+          await patch(id, { isGlobalAdmin: false })
+        },
+      ],
+      [
+        'a global admin of the app’s own making',
+        async id => {
+          await patch(id, { isGlobalAdmin: true })
+          await globalAdmin(id, false)
+        },
+      ],
+      [
+        'a global admin, made by the identity provider',
+        async id => {
+          await claim(id, true)
+          await patch(id, { isGlobalAdmin: false })
+        },
+      ],
+      [
+        'a global admin, unmade by it',
+        async id => {
+          await patch(id, { isGlobalAdmin: true, globalAdminSource: 'idp' })
+          await claim(id, false)
+        },
+      ],
+      [
+        'support',
+        async id => {
+          await patch(id, { isGlobalAdmin: true })
+          await createTestSession(db, id, null as never)
+          const [session] = await db.select().from(userSessions).where(eq(userSessions.userId, id))
+          const [tenantId, sessionId] = [w.other.tenantId, session?.id as string]
+          const person = await user(id)
+          await enterSupport(db, tenantId, person, sessionId, null)
+          const { units } = w
+          await leaveSupport(db, { tenantId, admin: person, sessionId, actor: null, units })
+          await patch(id, { isGlobalAdmin: false })
+        },
+      ],
+      [
+        'a member of the app’s own making',
+        async id => {
+          await seat(id, w.other.tenantId, 'member')
+          await endIn(id, w.other.tenantId, 'member')
+        },
+      ],
+      [
+        'one whose membership the identity provider ended',
+        async id => {
+          await seat(id, w.other.tenantId, 'member', 'idp')
+          expect(await removed(id, w.other.tenantId)).toBe(true)
+        },
+      ],
+      [
+        'one whose role it changed',
+        async id => {
+          const org = `org-${id}`
+          const patchOrg = { externalOrgId: org }
+          await db.update(tenants).set(patchOrg).where(eq(tenants.id, w.other.tenantId))
+          await seat(id, w.other.tenantId, 'member', 'idp')
+          const data = { email: (await user(id)).email, orgId: org, role: 'boss' }
+          const occurredAt = new Date().toISOString()
+          const event = { id, type: 'membership.role_changed', occurredAt, data }
+          const cfg = { ...w.deps.config, OIDC_ROLE_MAP: { boss: 'admin' } }
+          const done = await applyIdentityEvent(
+            db,
+            cfg as never,
+            { units: w.units },
+            event as never
+          )
+          expect(done).toBe('applied')
+          await db.delete(tenantUsers).where(eq(tenantUsers.userId, id))
+        },
+      ],
+    ])('stays: %s', async (_what, was) => {
+      const p = await leaver()
+      await was(p.id)
+      expect(await erase(p.id)).toBe(false)
+      await kept(p.id, 'not_external')
+    })
+
+    it('goes when what ended was an outside role, whoever ended it, or one the app dropped', async () => {
+      for (const role of [PARTNER, 'droppedRole']) {
+        const [p, q] = [await leaver(), await leaver()]
+        await seat(p.id, w.other.tenantId, role)
+        await endIn(p.id, w.other.tenantId, role)
+        expect(await erase(p.id), role).toBe(true)
+        await seat(q.id, w.other.tenantId, role, 'idp')
+        expect(await removed(q.id, w.other.tenantId)).toBe(true)
+        expect(await erase(q.id), role).toBe(true)
+      }
+    })
+  })
+
+  describe('the address', () => {
+    it('is in no link afterwards, but for an invitation that still stands', async () => {
+      const p = await leaver()
+      await db.insert(magicLinkTokens).values({
+        email: p.email,
+        tokenHash: `plain-${p.id}`,
+        expiresAt: new Date(Date.now() + 60_000),
+      })
+      await register(w, p.email, { binding: w.other.binding })
+      const there = await member(db, w.other.tenantId, 'admin')
+      const at = { host: w.other.binding.host }
+      const { invitationId } = await invite(w, there.caller, p.email, at)
+      const over = await invite(
+        w,
+        (await member(db, w.other.tenantId, 'admin')).caller,
+        p.email,
+        at
+      )
+      await db
+        .update(magicLinkTokens)
+        .set({ expiresAt: new Date(0) })
+        .where(eq(magicLinkTokens.id, over.invitationId))
+      const { invitationId: revoked } = await invite(w, admin.caller, p.email)
+      await db
+        .update(magicLinkTokens)
+        .set({ consumedAt: new Date() })
+        .where(eq(magicLinkTokens.id, revoked))
+      const bystander = newEmail()
+      await register(w, bystander)
+      expect(await linksTo(db, p.email)).toHaveLength(6)
+
+      expect(await erase(p.id)).toBe(true)
+
+      expect((await linksTo(db, p.email)).map(l => l.id)).toEqual([invitationId])
+      expect(await linksTo(db, bystander)).toHaveLength(1)
+    })
+
+    it('cannot be tried against the count of its invitations, which goes on', async () => {
+      const email = newEmail()
+      const inviter = async () => (await member(db, w.tenantId, PARTNER)).caller
+      for (let i = 0; i < 3; i++) expect((await invite(w, await inviter(), email)).queued).toBe(1)
+      const { emailOutbox } = await import('@kit-app/db/schema')
+      const [mail] = await db.select().from(emailOutbox).where(eq(emailOutbox.recipient, email))
+      const done = await redeem(w, tokenIn(mail?.text ?? ''))
+      if (!done.ok) throw new Error(done.reason)
+      await end(done.user.id)
+      expect(await erase(done.user.id)).toBe(true)
+
+      const tried = await hashToken(`${w.tenantId}:${email}`)
+      const scopes = (await db.select().from(invitationSendCounters)).map(c => c.scope)
+      expect(scopes.filter(s => s.includes(tried) || s.includes(email))).toEqual([])
+      expect((await invite(w, await inviter(), email)).queued).toBe(0)
+      expect((await invite(w, await inviter(), newEmail())).queued).toBe(1)
+    })
+  })
+
   describe('the departure', () => {
     it('keeps the address from registering again, there and nowhere else', async () => {
       const p = await leaver()
+      const links = await linksTo(db, p.email)
       await erase(p.id)
       const upper = p.email.toUpperCase()
       expect(await register(w, upper)).toBeUndefined()
       expect(w.logs.at(-1)).toContain('departed')
       // A link from before, as if nothing had ended it.
-      await revive(p.email)
+      await revive(links)
       const [link] = await linksTo(db, p.email)
       expect(link?.intentKind).toBe('register')
       const elsewhere = await register(w, p.email, { binding: w.other.binding })
@@ -297,8 +564,9 @@ describe.each(MODES)('$TENANCY_MODE, row-level security $TENANT_SCOPE_MODE', mod
       const asked = await inviteToken(email)
       if (!first.ok) throw new Error(first.reason)
       await end(first.user.id)
+      const before = await linksTo(db, email)
       expect(await erase(first.user.id)).toBe(true)
-      await revive(email)
+      await revive(before)
       expect(await redeem(w, early)).toEqual(refused('departed'))
       expect(await redeem(w, asked)).toEqual(refused('departed'))
       expect(await userBy(db, email)).toBeUndefined()
@@ -313,8 +581,9 @@ describe.each(MODES)('$TENANCY_MODE, row-level security $TENANT_SCOPE_MODE', mod
       // And away again: the later departure is the one that counts.
       if (!back.ok) return
       await end(back.user.id)
+      const again = await linksTo(db, email)
       expect(await erase(back.user.id)).toBe(true)
-      await revive(email)
+      await revive(again)
       const links = await linksTo(db, email)
       expect(links.length).toBeGreaterThan(1)
       const [trace] = await erasedIn(w.tenantId)
@@ -335,6 +604,35 @@ describe.each(MODES)('$TENANCY_MODE, row-level security $TENANT_SCOPE_MODE', mod
       expect(await erase(p.id)).toBe(true)
       expect(await erasedIn(w.tenantId, w.other.tenantId)).toHaveLength(2)
       expect(await register(w, email, { binding: w.other.binding })).toBeUndefined()
+    })
+
+    it('is kept by an organisation that has only its activity log to say so', async () => {
+      const p = await leaver()
+      const line = { userId: null, subjectType: 'TenantMember', subjectId: p.id }
+      const [first, last] = [new Date(Date.now() - 9_000_000), new Date(Date.now() - 6_000_000)]
+      await db.insert(activityEvents).values([
+        { ...line, tenantId: w.other.tenantId, type: 'member.removed', createdAt: last },
+        { ...line, tenantId: w.other.tenantId, type: 'member.joined', createdAt: first },
+        {
+          ...line,
+          tenantId: w.tenantId,
+          type: 'member.joined',
+          createdAt: new Date(Date.now() + 9e6),
+        },
+      ] as never)
+      const elsewhere = await createTestTenant(db)
+      const theirs = { ...line, subjectId: admin.user.id, type: 'member.joined' }
+      await db.insert(activityEvents).values({ ...theirs, tenantId: elsewhere.id } as never)
+      // The log alone is no reason to ask.
+      expect(await erase(p.id, w.other.tenantId)).toBe(false)
+      expect(await erase(p.id)).toBe(true)
+      const kept = await erasedIn(w.tenantId, w.other.tenantId)
+      const at = (id: string) => kept.find(d => d.tenantId === id)?.departedAt
+      expect(at(w.other.tenantId)).toEqual(last)
+      expect(await erasedIn(elsewhere.id)).toEqual([])
+      // Where there is a departure, that is when they left.
+      expect(at(w.tenantId)?.getTime()).toBeLessThanOrEqual(Date.now())
+      expect(await register(w, p.email, { binding: w.other.binding })).toBeUndefined()
     })
 
     it('outlives the encryption key it was sealed under, and fails shut without it', async () => {
@@ -392,11 +690,12 @@ describe.each(MODES)('$TENANCY_MODE, row-level security $TENANT_SCOPE_MODE', mod
     async function whileOpen<T>(
       first: (tx: KitDatabase) => Promise<unknown>,
       during: () => Promise<T>,
-      finish: 'commit' | 'rollback' = 'commit'
+      finish: 'commit' | 'rollback' = 'commit',
+      on: KitDatabase = db
     ): Promise<T> {
       const rollback = new Error('rollback')
       let out: T | undefined
-      await db
+      await on
         .transaction(async tx => {
           await first(tx)
           out = await during()
@@ -430,7 +729,7 @@ describe.each(MODES)('$TENANCY_MODE, row-level security $TENANT_SCOPE_MODE', mod
       const { id } = first.user
       await end(id)
       const asked = await inviteToken(email)
-      await revive(email)
+      await revive(await linksTo(db, email))
       // The deletion stops half way, at the organisation's key, with the account locked.
       const started = await whileOpen(
         tx => tx.insert(tenantDepartureKeys).values({ tenantId: w.tenantId, keyEnc: 'x' }),
@@ -460,6 +759,55 @@ describe.each(MODES)('$TENANCY_MODE, row-level security $TENANT_SCOPE_MODE', mod
       const back = await redeem(w, asked)
       expect(back).toMatchObject({ ok: true, joined: true })
       expect(back.ok && back.user.id).not.toBe(id)
+    })
+
+    const staffInvitation = (on: KitDatabase, email: string) =>
+      createInvitation(on, w.deps.config, w.deps.logger, w.deps.platform.jobs, {
+        tenantId: w.tenantId,
+        email,
+        role: 'member',
+        inviter: admin.user,
+        actor: { isGlobalAdmin: false, tenantUser: { role: 'admin' } },
+      })
+    /** The handle an organisation's request has, which sees no account but its members'. */
+    const own = () =>
+      mode.TENANT_SCOPE_MODE === 'enforce' ? tenantDatabase(scoped.db, w.tenantId) : scoped.db
+
+    it('waits for a staff invitation being sent, or sent again, and then keeps the account', async () => {
+      const [p, q] = [await leaver(), await leaver()]
+      const old = await createTestInvitation(db, {
+        tenantId: w.tenantId,
+        email: q.email,
+        invitedByUserId: admin.user.id,
+      })
+      const past = new Date(Date.now() - 86_400_000)
+      await db
+        .update(teamInvitations)
+        .set({ expiresAt: past, lastSentAt: past })
+        .where(eq(teamInvitations.id, old.id))
+      const cases: [string, (tx: KitDatabase) => Promise<unknown>][] = [
+        [p.id, tx => staffInvitation(tx, p.email.toUpperCase())],
+        [
+          q.id,
+          tx =>
+            resendInvitation(tx, w.deps.config, w.deps.logger, w.deps.platform.jobs, {
+              tenantId: w.tenantId,
+              id: old.id,
+              inviter: admin.user,
+              actor: { isGlobalAdmin: false, tenantUser: { role: 'admin' } },
+            }),
+        ],
+      ]
+      for (const [id, send] of cases) {
+        const during = async () => {
+          const deletion = erase(id, w.tenantId, { db })
+          await blockedOn('for update')
+          return { deletion }
+        }
+        const pending = await whileOpen(send, during, 'commit', own())
+        expect(await pending.deletion).toBe(false)
+        await kept(id, 'invited')
+      }
     })
 
     it('happens once', async () => {

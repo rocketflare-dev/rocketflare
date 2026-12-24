@@ -31,13 +31,13 @@ const ALLOWED: Readonly<Record<string, string>> = {
   'kit-core/src/identity/sign-in/sso-policy.ts':
     'whether an email must use single sign-on is asked of every organisation; unseen would mean no',
   'kit-core/src/org/end-membership.ts':
-    'removing a member ends or unpins their session, a table the app role may not touch',
+    'removing a member ends or unpins their session, a table the app role may not touch, and marks an account it no longer sees',
   'kit-core/src/org/internal/public-site-tenant.ts':
     "a public host's organisation is the one its config names by id, not the caller's",
   'kit-core/src/org/internal/tenant-creation.ts':
     'the ownership limit counts every organisation a person owns; which organisation owns a public surface',
   'kit-core/src/org/invitations.ts':
-    "the issuer's platform flag decides, after they may have left; the update names its tenant",
+    "the issuer's platform flag decides, after they may have left; the update names its tenant. The invited account is locked, by its address, and not read",
   'kit-core/src/org/tenant-admin.ts': "a person's own list of organisations",
   'kit-core/src/org/tenants.ts': 'a slug is unique across organisations; only its id is read',
   'kit-mcp/src/admin.ts':

@@ -509,6 +509,7 @@ export async function enterSupport(
   })
   if (!existing) {
     await db.insert(tenantUsers).values({ tenantId, userId: admin.id, role: 'support' })
+    await markLetIn(db, admin.id)
     await recordActivityAs(
       db,
       {
@@ -729,6 +730,8 @@ export async function setGlobalAdmin(
       .set({
         isGlobalAdmin: input.isGlobalAdmin,
         globalAdminSource: input.isGlobalAdmin ? 'manual' : null,
+        // Taken away as much as given: whoever loses the role was one of the platform's people.
+        externalOnly: false,
       })
       .where(eq(users.id, input.userId))
       .returning()

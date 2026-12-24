@@ -224,13 +224,21 @@ As built:
 - **`endMembership({ userId })`** is a third call, for the plugin whose role the person holds; the People page's removal takes the
   same path. For anybody who is not staff, sessions selected to the tenant are deleted and API keys there revoked. For
   staff only their links are new; the rest is as it was.
-- **`invite` takes a `description`**, for a portal whose people belong to different firms. Text that a mail program would link is
-  broken up rather than refused, because a firm may be called Booking.com. The page a link opens now reads the link, and a
-  link that does not work gets the page of one with no description.
+- **`invite` takes a `description`**, for a portal whose people belong to different firms. Its characters
+  are normalised and held to a list, so names in any script stay and quotation marks, pictures and blanks do not. Text that a
+  mail program would link is broken up rather than refused, because a firm may be called Booking.com. The page a link opens
+  now reads the link, and a link that does not work gets the page of one with no description.
 - **Deleting an account.** `provisionFor(ctx, id).deleteFormerExternal({ tenantId, userId })`, on the cookie-free half so that
   a `kit.member.left` handler can call it after a removal on the People page. The row is locked for the whole decision.
   - It stays for a person who is a member anywhere, was ever staff, is a global admin, is blocked (the block is on the
-    row), has a staff invitation waiting or owns a stored file (`files` cascades, and the file may be the organisation's).
+    row), has a staff invitation or an access request waiting, or owns a stored file (`files` cascades, and the file may be the
+    organisation's). A table of the app's own that cannot lose the person keeps the account too, as does a departure key that
+    no longer opens.
+  - "Ever staff" is `users.external_only`, which every writer of a staff membership or the platform role clears, and
+    every ending of one: an app's own code writes memberships too. `let-in-writers.test.ts` holds the kit's to it.
+  - Sending or resending a staff invitation locks the account first, so one never crosses a deletion.
+  - The person's links and decided access requests go with the account; an invitation that still stands does not. The count
+    of outside invitations to an address stays, under a keyed hash, so deleting an account does not start a new count.
   - The answer is a boolean: the reason can lie in another organisation.
   - **The departure is an HMAC of the address under a random key per organisation**, sealed with `OAUTH_ENCRYPTION_KEY`.
     Hashing with that key itself would lose every departure when it is rotated, because no hash can be made again without the

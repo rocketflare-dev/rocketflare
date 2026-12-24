@@ -3,12 +3,13 @@
  * membership of an organisation, and read by sign-in. A `support` row is the platform's, never a
  * membership the organisation granted, so its end writes none. Private to kit-core.
  */
-import { and, eq, sql } from 'drizzle-orm'
+import { and, asc, eq, isNotNull, max, sql } from 'drizzle-orm'
 import { activityEvents } from '../activity/internal/tables/activity-events'
 import type { KitDatabase } from '../db/client'
 import { erasedDepartureAt } from '../identity/erased-departures'
 import type { KeyringConfig } from '../identity/providers/internal/keyring'
 import { type DepartureKind, tenantDepartures } from './tables/tenant-departures'
+import { tenants } from './tables/tenants'
 
 /** Record (or rewrite) that `userId`'s membership of `tenantId` ended, and how. */
 export async function recordDeparture(
@@ -63,6 +64,44 @@ export async function hadMembershipHistory(
     )
     .limit(1)
   return row !== undefined
+}
+
+/** One organisation the person has left, and when. */
+export interface Departure {
+  tenantId: string
+  departedAt: Date
+}
+
+/** Every departure of the person's, by organisation. The owner's handle: it asks every one. */
+export function departuresOf(db: KitDatabase, userId: string): Promise<Departure[]> {
+  return db
+    .select({ tenantId: tenantDepartures.tenantId, departedAt: tenantDepartures.departedAt })
+    .from(tenantDepartures)
+    .where(eq(tenantDepartures.userId, userId))
+    .orderBy(asc(tenantDepartures.tenantId))
+}
+
+/**
+ * Every organisation whose log `hadMembershipHistory` would find the person in, with its last line
+ * about them. The owner's handle. One index lookup per organisation: the log has none by person.
+ */
+export async function membershipHistoryOf(db: KitDatabase, userId: string): Promise<Departure[]> {
+  const last = db
+    .select({ at: max(activityEvents.createdAt).as('at') })
+    .from(activityEvents)
+    .where(
+      and(
+        eq(activityEvents.tenantId, tenants.id),
+        eq(activityEvents.subjectType, 'TenantMember'),
+        eq(activityEvents.subjectId, userId)
+      )
+    )
+    .as('last')
+  const found = await db
+    .select({ tenantId: tenants.id, departedAt: last.at })
+    .from(tenants)
+    .innerJoinLateral(last, isNotNull(last.at))
+  return found as Departure[]
 }
 
 /**

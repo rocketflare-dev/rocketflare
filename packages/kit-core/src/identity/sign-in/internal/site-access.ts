@@ -478,7 +478,7 @@ export async function inviteToSite(
     await (staff ? chargeInvitationEmail : chargeExternalInvitation)(tx, deps.config, by)
     const mine = { tenantId, pluginId, email, invitedByUserId: caller.user.id }
     await assertNotJustInvited(tx, mine)
-    const mailed = staff || (await chargeInvitedRecipient(tx, { tenantId, email }))
+    const mailed = staff || (await chargeInvitedRecipient(tx, deps.config, { tenantId, email }))
     if (!mailed) {
       // Nothing more is mailed today, and nobody is told: a link of theirs that was mailed still stands.
       const standing = await outstandingInvitation(tx, mine)

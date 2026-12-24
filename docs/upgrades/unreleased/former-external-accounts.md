@@ -27,6 +27,9 @@ A plugin can delete the account of an outside person who has left, and the addre
   `.claude/skills/rf-plugin/reference.md`, "Identity and SSO"
 - The organisations the person left keep a keyed hash of the address. It needs `OAUTH_ENCRYPTION_KEY`; without the
   key nothing is deleted
+- The person's sign-in links and decided access requests go with the account. The email outbox, the activity log's
+  `member.invited` lines and staff invitations that are over keep an address as long as they did before
+- Sending a staff invitation, or sending it again, locks the invited address's account, if it has one, until it is written
 - A nightly task, `resealDepartureKeys`, moves the hashes' keys to a new `OAUTH_ENCRYPTION_KEY`
 - The activity log says "someone" instead of "system" for what was done by a person it no longer names
 - Nothing is deleted unless a plugin asks. An app that has deleted nobody signs people in as before
@@ -40,6 +43,10 @@ A plugin can delete the account of an outside person who has left, and the addre
 
 - `packages/kit-core/src/identity/admission.ts` → a first sign-in under `SIGNUP_MODE=open` also asks for a departure → take
   the kit's and re-make the app's edit.
+- `packages/kit-core/src/org/invitations.ts` → `createInvitation` and `resendInvitation` lock the account first → take the
+  kit's and re-make the app's edit.
+- `packages/kit-core/src/org/end-membership.ts` → ending a staff membership records that the person was staff → take the
+  kit's and re-make the app's edit.
 - `apps/web/src/ui/pages/Activity.tsx` → the actor's fallback word → take the kit's line.
 
 ## Verify

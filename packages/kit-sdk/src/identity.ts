@@ -282,17 +282,19 @@ export interface PluginProvision {
   listMembers(input: { tenantId: string }): Promise<PluginMember[]>
   /**
    * Delete the account of an external person who has left `tenantId`, once nothing needs it: they are
-   * in no organisation at all, never were staff, are no global admin, are not blocked, have no staff
-   * invitation waiting and own no stored file. Call it after `endMembership`, or from a
+   * in no organisation at all, never were staff, are no global admin, are not blocked, have neither a
+   * staff invitation nor an access request waiting and own no stored file. Call it after `endMembership`, or from a
    * `kit.member.left` handler, which covers a removal on the People page. The plugin decides who may.
    *
    * `true` when the account is gone. `false` when it stays, or there was none; the log says why. The
    * reason may lie in another organisation, so it is not answered.
    *
    * What refers to the person goes or stays as each table's `ON DELETE` says; a table that refuses
-   * keeps the account. They still cannot register again, nor join by signing in: each organisation
+   * keeps the account. Their unused links and decided access requests go too. They still cannot register again, nor join by signing in: each organisation
    * they left keeps a keyed hash of the address, never the address. An invitation brings them back, as
-   * a new account. Needs `OAUTH_ENCRYPTION_KEY`; without it every account stays.
+   * a new account. Needs `OAUTH_ENCRYPTION_KEY`; without it every account stays, and after it was
+   * replaced with no `OAUTH_ENCRYPTION_KEY_PREVIOUS`, so does that of anybody who left an organisation
+   * with hashes under the old one.
    */
   deleteFormerExternal(input: { tenantId: string; userId: string }): Promise<boolean>
 }
